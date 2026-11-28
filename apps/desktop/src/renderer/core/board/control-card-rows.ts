@@ -37,6 +37,25 @@ export function afterReadEntry(item: {
   };
 }
 
+/**
+ * One unchecked 课后读 of an earlier month, in the same item shape as a
+ * `calendar.mjs` `readingDue` entry, so `afterReadEntry` parses it and the row
+ * builder needs no second code path. Unchecked readings before this month are
+ * gone from the calendar month; `shelf.list` still holds them on the book page.
+ */
+export function bookAfterReadItem(
+  book: { slug: string },
+  after: { index: number; label: string; course: string },
+  courseName: string,
+): { slug: string; title: string; book: string; index: number } {
+  return {
+    slug: `${after.course}#讲后读-${book.slug}-${after.index}`,
+    title: `讲后读 · ${after.label} · ${courseName}`,
+    book: book.slug,
+    index: after.index,
+  };
+}
+
 /** A 讲后读 calendar title as shown to the learner: 「课后读 · …」 (the data keeps 讲后读). */
 export function afterReadTitle(title: string): string {
   if (title.startsWith("讲后读 · "))

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarMonth, CourseSummary, CycleDay, ShelfBook, ShelfToday } from "@shared/data-protocol.js";
+import type {
+  CalendarMonth,
+  CourseSummary,
+  CycleDay,
+  ShelfAfterRead,
+  ShelfBook,
+  ShelfListItem,
+  ShelfToday,
+} from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import {
   controlCard,
@@ -431,6 +439,157 @@ describe("controlCard", () => {
       ],
     });
     expect(reads[1]?.sub).toBeNull();
+  });
+
+  describe("课后读 from earlier months", () => {
+    const book = (slug: string, afterReads: ShelfAfterRead[]): ShelfListItem =>
+      ({
+        slug,
+        title: slug,
+        short: slug,
+        slot: "planned",
+        order: 1,
+        status: "reading",
+        total: 10,
+        position: 0,
+        started: "2026-11-01",
+        end: "2026-12-31",
+        target: null,
+        targetLate: null,
+        extracts: [],
+        coreRead: [],
+        afterReads,
+        upcoming: [],
+      }) as ShelfListItem;
+    const ar = (
+      index: number,
+      label: string,
+      course: string,
+      date: string,
+      done = false,
+    ): ShelfAfterRead => ({ index, label, pages: "pp.1–2", course, date, done, readOn: done ? date : null });
+
+    it("上个月没读的照样出行", () => {
+      const view = controlCard({
+        today: "2026-12-01",
+        day: day({}),
+        calendar: month({}),
+        queue: [],
+        books: [
+          book("epp", [
+            ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10"),
+            ar(2, "§2.3", "discrete-math-epp", "2026-11-12"),
+          ]),
+        ],
+      });
+      const rows = view?.rows.filter((row) => row.action?.kind === "afterRead") ?? [];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.text).toBe("课后读 · 离散 §1.1–1.4、§2.3");
+      expect(rows[0]?.sub).toBe(strings.control.card.afterReadManySub("2026-11-10", 2));
+      expect(rows[0]?.action).toEqual({
+        kind: "afterRead",
+        slug: "discrete-math-epp",
+        entries: [
+          { book: "epp", index: 1 },
+          { book: "epp", index: 2 },
+        ],
+      });
+    });
+
+    it("勾过的不出", () => {
+      const view = controlCard({
+        today: "2026-12-01",
+        day: day({}),
+        calendar: month({}),
+        queue: [],
+        books: [
+          book("epp", [
+            ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10"),
+            ar(2, "§2.3", "discrete-math-epp", "2026-11-12", true),
+          ]),
+        ],
+      });
+      const rows = view?.rows.filter((row) => row.action?.kind === "afterRead") ?? [];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.text).toBe("课后读 · 离散 §1.1–1.4");
+      expect(rows[0]?.sub).toBe(strings.control.card.missedSub("2026-11-10"));
+    });
+
+    it("本月的不从书页重复取", () => {
+      const view = controlCard({
+        today: "2026-12-01",
+        day: day({}),
+        calendar: month({}),
+        queue: [],
+        books: [book("epp", [ar(3, "§3.1", "discrete-math-epp", "2026-12-01")])],
+      });
+      expect(view?.rows.some((row) => row.action?.kind === "afterRead")).toBe(false);
+    });
+
+    it("和日历合并成一行、按日期排", () => {
+      const view = controlCard({
+        today: "2026-12-01",
+        day: day({}),
+        calendar: month({
+          "2026-12-01": {
+            records: [],
+            plans: [],
+            readingDue: [
+              {
+                slug: "discrete-math-epp#讲后读-epp-5",
+                title: "讲后读 · §3.3 · 离散数学",
+                book: "epp",
+                index: 5,
+              },
+            ],
+            log: [],
+            note: null,
+          },
+        }),
+        queue: [],
+        books: [book("epp", [ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10")])],
+      });
+      const rows = view?.rows.filter((row) => row.action?.kind === "afterRead") ?? [];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.text).toBe("课后读 · 离散 §1.1–1.4、§3.3");
+      expect(rows[0]?.action).toEqual({
+        kind: "afterRead",
+        slug: "discrete-math-epp",
+        entries: [
+          { book: "epp", index: 1 },
+          { book: "epp", index: 5 },
+        ],
+      });
+      expect(rows[0]?.sub).toBe(strings.control.card.afterReadManySub("2026-11-10", 2));
+    });
+
+    it("两本书两门课", () => {
+      const view = controlCard({
+        today: "2026-12-01",
+        day: day({}),
+        calendar: month({}),
+        queue: [],
+        books: [
+          book("epp", [ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10")]),
+          book("ctm", [ar(1, "Ch1–Ch2", "ctm", "2026-11-16")]),
+        ],
+      });
+      const texts = (view?.rows.filter((row) => row.action?.kind === "afterRead") ?? []).map(
+        (row) => row.text,
+      );
+      expect(texts).toEqual(["课后读 · 离散 §1.1–1.4", "课后读 · CTM Ch1–Ch2"]);
+    });
+
+    it("日历还没载入时不出课后读行", () => {
+      const view = controlCard({
+        today: "2026-12-01",
+        day: day({}),
+        calendar: null,
+        queue: [],
+        books: [book("epp", [ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10")])],
+      });
+      expect(view?.rows.some((row) => row.action?.kind === "afterRead")).toBe(false);
+    });
   });
 
   it("a 讲后读 item without book/index produces no row (legacy title-only shape is dropped)", () => {

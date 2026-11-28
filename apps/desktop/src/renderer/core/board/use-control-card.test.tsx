@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
-import type { CycleDay, ShelfBook, ShelfToday } from "@shared/data-protocol.js";
+import type { CycleDay, ShelfBook, ShelfListItem, ShelfToday } from "@shared/data-protocol.js";
 import type { ControlCardProps } from "../../skins/contract.js";
 import { strings } from "../strings.js";
 import { useControlCard, type ControlCardInput } from "./use-control-card.js";
@@ -132,6 +132,44 @@ describe("useControlCard", () => {
       index: 1,
       today: TODAY,
     });
+  });
+
+  it("keeps an unchecked 课后读 from an earlier month on the card", async () => {
+    // The calendar month only holds this month; an earlier unchecked reading
+    // survives only because `shelf.list` carries the book's whole 课后读 list.
+    clientMock.data.mockImplementation((request: { kind: string }) =>
+      Promise.resolve({
+        ok: true,
+        data: request.kind === "calendar.month" ? { month: TODAY.slice(0, 7), days: {} } : {},
+      }),
+    );
+    const earlier: ShelfListItem = {
+      slug: "epp",
+      title: "epp",
+      short: "epp",
+      slot: "planned",
+      order: 1,
+      status: "reading",
+      total: 10,
+      position: 0,
+      started: "1999-12-01",
+      end: "2000-02-01",
+      target: null,
+      targetLate: null,
+      extracts: [],
+      coreRead: [],
+      afterReads: [
+        { index: 1, label: "Ch1–Ch2", pages: "pp.1–2", course: "ctm", date: "2000-01-05", done: false, readOn: null },
+      ],
+      upcoming: [],
+    };
+    const base = input();
+    render(
+      <Harness props={{ ...base, shelf: { ...base.shelf, list: resource([earlier]) } }} />,
+    );
+    await act(async () => {});
+    const row = captured?.view.rows.find((entry) => entry.action?.kind === "afterRead");
+    expect(row?.text.startsWith("课后读 · ")).toBe(true);
   });
 
   it("one tick on a merged row writes every 课后读 of the course, in order", async () => {
