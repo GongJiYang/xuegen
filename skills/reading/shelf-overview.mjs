@@ -29,6 +29,7 @@ import {
   recordDate,
 } from "./bookshelf.mjs";
 import { afterReadPages, parseAfterReads, parsePageList } from "./shelf-after.mjs";
+import { isArchived } from "../course/course-parse.mjs";
 import {
   addDays,
   completedIds,
@@ -154,7 +155,8 @@ function escapeRe(text) {
 
 // 扫 wiki/courses/*.md 里链着 [[shelf/<slug>]] 的课程页 → 课次列表：
 // date 是「今天开课」的投影日（shiftSchedule），plannedDate 是课程页上的原排日。
-// 只看 kind "new" 的行；排期标记不完整的课程页跳过。
+// 只看 kind "new" 的行；排期标记不完整的课程页跳过；停用的课（`## Key Facts`
+// 里有「- 状态：停用」）不算主课，正文里还链着书页也不列。
 async function courseLessons(vault, slug, today) {
   const dir = join(vault, "wiki", "courses");
   if (!existsSync(dir)) return [];
@@ -164,6 +166,7 @@ async function courseLessons(vault, slug, today) {
     if (!name.endsWith(".md") || name.startsWith(".")) continue;
     const text = await readFile(join(dir, name), "utf8");
     if (!link.test(text)) continue;
+    if (isArchived(text)) continue;
     let schedule;
     try {
       schedule = readSchedule(text);
@@ -199,6 +202,30 @@ async function courseLessons(vault, slug, today) {
 
 // ---- 自读块 ----
 
+// 分段 → 自读块，每块记下它来自第几段（section，从 1 起）。导读书一段一块；
+// 自读书按 chunksOf 逐段切（chunksOf 本来就是按分段顺序逐段切，这里按段单独调一次
+// 只为记下段号）。相邻两节共用边界页时按段号归节，不按页码找。
+function sectionChunks(segments, slot) {
+  const chunks = [];
+  segments.forEach((segment, i) => {
+    const section = i + 1;
+    const own =
+      slot === "guided"
+        ? [{ from: segment.from, to: segment.to }]
+        : chunksOf([segment]).map((chunk) => ({ from: chunk.from, to: chunk.to }));
+    for (const chunk of own) {
+      chunks.push({
+        index: chunks.length + 1,
+        title: segment.title,
+        from: chunk.from,
+        to: chunk.to,
+        section,
+      });
+    }
+  });
+  return chunks;
+}
+
 // 一本书的全部自读块 → [{index, from, to, date, done}]；date 为 null 是没排上日期的
 // （排队书没串出日期、暂停书的未读块）。已读块的日期取读书记录，没记录用排期给的。
 async function selfReadBlocks(vault, slug, page, today) {
@@ -207,15 +234,13 @@ async function selfReadBlocks(vault, slug, page, today) {
   const position = bookPosition(page);
   const segments = parseSegments(page.body);
   // 导读的一段 = `## 分段` 里的一行，不按 10 页切。
-  const chunks =
-    slot === "guided"
-      ? segments.map((segment, i) => ({ index: i + 1, from: segment.from, to: segment.to }))
-      : chunksOf(segments);
+  const chunks = sectionChunks(segments, slot);
   if (slot === "guided" && status !== "paused") {
-    return guidedRows(page, today).map((row) => ({
+    return guidedRows(page, today).map((row, i) => ({
       index: row.index,
       from: row.from,
       to: row.to,
+      section: i + 1,
       date: row.date,
       done: row.done,
     }));
@@ -272,7 +297,12 @@ export async function overview(vault, slug, today) {
 
   const blocks = await selfReadBlocks(vault, slug, page, today);
   for (const block of blocks) {
-    const at = sections.findIndex((item) => block.from >= item.from && block.from <= item.to);
+    // 块跟着它来自的那一段走（共用边界页时不会落进前一节）；段号缺失才按页码找。
+    const bySection = block.section === undefined ? -1 : block.section - 1;
+    const at =
+      bySection >= 0 && bySection < sections.length
+        ? bySection
+        : sections.findIndex((item) => block.from >= item.from && block.from <= item.to);
     if (at !== -1) blockLists[at].push(block);
   }
   // 未读且排在今天的块只在「在读」时出现（排队书还没开始读，不算今天在读）。

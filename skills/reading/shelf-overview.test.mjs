@@ -87,6 +87,42 @@ function courseText(firstLine) {
   ].join("\n");
 }
 
+// 停用课：同样链着测试书、有排期，但 ## Key Facts 里写了「- 状态：停用」——不该算主课。
+function archivedCourseText(firstLine) {
+  return [
+    "# 课",
+    "",
+    firstLine,
+    "",
+    "## Key Facts",
+    "- 状态：停用（2026-11-15，改成书房导读 [[shelf/book]]）",
+    "",
+    "## 计划表",
+    "",
+    renderTable(C_ROWS, SUN, C_DAYS, "anki"),
+    "",
+    "## Learning Record",
+    "",
+  ].join("\n");
+}
+
+// 相邻两节共用边界页（pp.9 两节都有）的书页：自读块按「来自哪一段」归节。
+function edgePage({ slot = "planned" } = {}) {
+  const fm = [
+    "kind: book",
+    `slot: ${slot}`,
+    "order: 1",
+    "status: reading",
+    'title: "Edge Book"',
+    'short: "EB"',
+    "started: 2026-11-20",
+    "position: 0",
+  ];
+  if (slot === "guided") fm.push("days: mon,wed", "subject: x");
+  const body = ["# Edge Book", "", "## 分段", "1. Ch1 上 pp.1–9", "2. Ch1 下 pp.9–15", ""];
+  return `---\n${fm.join("\n")}\n---\n\n${body.join("\n")}`;
+}
+
 // 临时库：wiki/shelf + 两门课。c 链着测试书，other 不链（不该出现在结果里）。
 async function makeVault() {
   const vault = await mkdtemp(join(tmpdir(), "shelf-overview-test-"));
@@ -270,6 +306,54 @@ test("overview：导读书一段一块，不按 10 页切", async () => {
     assert.equal(result.slot, "guided");
     for (const section of result.sections) assert.equal(section.blocks.total, 1);
     assert.equal(result.sections[0].blocks.read, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：停用的课不算主课", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage());
+    await writeFile(
+      join(vault, "wiki", "courses", "old.md"),
+      archivedCourseText(BOOK_LINK),
+    );
+    const result = await overview(vault, "book", TODAY);
+    for (const section of result.sections) {
+      for (const lesson of section.lessons) assert.notEqual(lesson.course, "old");
+    }
+    // 没停用的课照旧出现（别把课次全筛没了）。
+    assert.deepEqual(
+      result.sections[0].lessons.map((lesson) => lesson.course),
+      ["c"],
+    );
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：相邻两节共用边界页时，自读块按分段归节", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFile(join(vault, "wiki", "shelf", "edge.md"), edgePage());
+    const result = await overview(vault, "edge", TODAY);
+    assert.equal(result.sections.length, 2);
+    assert.equal(result.sections[0].blocks.total, 1);
+    assert.equal(result.sections[1].blocks.total, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：导读书相邻两节共用边界页时，也是一节一块", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFile(join(vault, "wiki", "shelf", "edge.md"), edgePage({ slot: "guided" }));
+    const result = await overview(vault, "edge", TODAY);
+    assert.equal(result.slot, "guided");
+    assert.equal(result.sections[0].blocks.total, 1);
+    assert.equal(result.sections[1].blocks.total, 1);
   } finally {
     await rm(vault, { recursive: true, force: true });
   }
