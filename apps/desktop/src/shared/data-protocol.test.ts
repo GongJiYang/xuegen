@@ -24,6 +24,7 @@ describe("isDataRequest", () => {
       { kind: "reading.review", slug: "a", outcome: "postpone" },
       { kind: "shelf.today", today: "2026-11-09" },
       { kind: "shelf.list" },
+      { kind: "shelf.overview", slug: "epp", today: "2026-11-28" },
       { kind: "shelf.done", slug: "discrete-math-epp", today: "2026-11-10" },
       {
         kind: "shelf.extract",
@@ -119,6 +120,8 @@ describe("isDataRequest", () => {
       { kind: "shelf.today", today: "2026-13-40" },
       { kind: "shelf.today", today: "11-09" },
       { kind: "shelf.today", today: 20261109 },
+      { kind: "shelf.overview", slug: "../x", today: "2026-11-28" },
+      { kind: "shelf.overview", slug: "epp", today: "2026-13-01" },
       { kind: "shelf.done", slug: "epp", today: "2026-13-40" },
       { kind: "shelf.done", slug: "Epp", today: "2026-11-10" },
       { kind: "shelf.done", slug: "judgment/../up", today: "2026-11-10" },

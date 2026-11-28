@@ -194,6 +194,23 @@ describe("shelf data requests", () => {
     }
   });
 
+  it("shelf.overview returns the book's whole-book progress", async () => {
+    touch(
+      join(shelfDir(), "epp.md"),
+      bookPage(
+        { order: "1", status: "reading", title: "Epp", short: "Epp", started: "2026-11-09", position: 0 },
+        ["# Epp", "", "## 分段", "1. Ch1 pp.1–36", "2. Ch2 pp.37–65", ""].join("\n"),
+      ),
+    );
+    const result = await handleDataRequest({ kind: "shelf.overview", slug: "epp", today: "2026-11-10" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const data = result.data as { slug: string; sections: unknown[] };
+      expect(data.slug).toBe("epp");
+      expect(data.sections.length).toBeGreaterThan(0);
+    }
+  });
+
   it("shelf.done advances the position and starts the next queued book", async () => {
     touch(
       join(shelfDir(), "epp.md"),

@@ -13,6 +13,7 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
+import type { ShelfOverview } from "./shelf-overview.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority, mirroring `reading-queue.mjs`. */
@@ -690,7 +691,7 @@ export type DataRequest =
   | { kind: "reading.add"; source: string; priority: ReadingPriority; due: ReadingDue }
   | { kind: "reading.review"; slug: string; outcome: ReadingOutcome; position?: string }
   | { kind: "shelf.today"; today: string }
-  | { kind: "shelf.list"; from?: string; to?: string }
+  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string }
   | { kind: "shelf.done"; slug: string; today: string }
   | { kind: "shelf.afterDone"; book: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
@@ -737,12 +738,11 @@ export interface DataResponseMap {
   "wiki.read": WikiPage;
   "reading.today": ReadingItem[];
   "reading.stats": ReadingStats;
-  "reading.sources": ReadingSource[];
-  "reading.queue": ReadingQueueItem[];
+  "reading.sources": ReadingSource[]; "reading.queue": ReadingQueueItem[];
   "reading.add": { slug: string; title: string; priority: string; due: string };
   "reading.review": { slug: string; outcome: string; status: string; due: string };
   "shelf.today": ShelfToday;
-  "shelf.list": ShelfListItem[];
+  "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview;
   "shelf.done": { slug: string; position: number; total: number; finished: boolean; next: string | null };
   "shelf.afterDone": {
     slug: string;

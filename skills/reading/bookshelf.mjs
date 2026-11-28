@@ -181,7 +181,7 @@ function parsePage(text, file) {
   };
 }
 
-function field(page, key) {
+export function field(page, key) {
   const found = page.fields.find((entry) => entry.key === key);
   return found ? found.value : "";
 }
@@ -271,7 +271,7 @@ function shelfName() {
 
 // ---- 书页字段访问（frontmatter 原样是字符串，这里统一落成可用值）----
 
-function bookSlot(page) {
+export function bookSlot(page) {
   const slot = field(page, "slot");
   return slot === "free" || slot === "guided" ? slot : "planned";
 }
@@ -293,7 +293,7 @@ function bookLimit(page) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-function bookStatus(page) {
+export function bookStatus(page) {
   const status = field(page, "status");
   return STATUSES.includes(status) ? status : "queued";
 }
@@ -305,7 +305,7 @@ function bookOrder(page) {
   return Number.isInteger(n) ? n : null;
 }
 
-function bookPosition(page) {
+export function bookPosition(page) {
   const n = Number(field(page, "position"));
   return Number.isInteger(n) && n >= 0 ? n : 0;
 }
@@ -316,16 +316,16 @@ function bookStarted(page) {
 }
 
 // 目标日期：合法 YYYY-MM-DD 原样返回；空、缺失、乱写都为 null。
-function bookTarget(page) {
+export function bookTarget(page) {
   const target = field(page, "target");
   return isDate(target) ? target : null;
 }
 
-function bookTitle(page, slug) {
+export function bookTitle(page, slug) {
   return field(page, "title") || slug;
 }
 
-function bookShort(page, slug) {
+export function bookShort(page, slug) {
   return field(page, "short") || field(page, "title") || slug;
 }
 
@@ -541,7 +541,7 @@ function lastRecordDate(body) {
 
 // `- <日期>: 第 <n> 段 …` 这种读书记录里，第 n 段最后一条的日期；没有为 null。
 // 「讲后读 … 已读」的记录没有「第 n 段」，不算。
-function recordDate(body, index) {
+export function recordDate(body, index) {
   const range = sectionRange(body, "## 读书记录");
   if (!range) return null;
   const matcher = new RegExp(`^-\\s+(\\d{4}-\\d{2}-\\d{2}):\\s+第\\s+${index}\\s+段\\s`);
@@ -574,7 +574,7 @@ function nextReadDay(page, today) {
 
 // ---- 读取书页 ----
 
-async function loadBooks(vault) {
+export async function loadBooks(vault) {
   const dir = shelfDir(vault);
   if (!existsSync(dir)) return [];
   const entries = await readdir(dir);
@@ -590,7 +590,7 @@ async function loadBooks(vault) {
   return books;
 }
 
-async function loadBook(vault, slug) {
+export async function loadBook(vault, slug) {
   if (!validSlug(slug)) fail(`slug 非法：${slug}`);
   const file = join(shelfDir(vault), `${slug}.md`);
   if (!existsSync(file)) fail(`书页不存在：${file}`);
@@ -605,7 +605,7 @@ async function loadBook(vault, slug) {
 // 导读书的排期行：已读段按读书记录的日期（没记录按 started 起每导读日一段顺推），
 // 未读段从「下一个导读日」起往后排；resume 当天恢复的书从再下一个导读日起
 // （自读的「恢复＝明天接着排」对导读就是「下一个导读日」）。
-function guidedRows(page, today) {
+export function guidedRows(page, today) {
   const position = bookPosition(page);
   const readDates = new Map();
   for (let index = 1; index <= position; index += 1) {
@@ -625,7 +625,7 @@ function guidedRows(page, today) {
 
 // 排期表：已读的块按实际记录日期（没记录就按 started 顺推），未读的块从
 // 「下一段该读的那天」起每天一块。
-function planRows(page, today) {
+export function planRows(page, today) {
   const started = bookStarted(page) || today;
   const position = bookPosition(page);
   const next = nextReadDay(page, today);

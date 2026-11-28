@@ -90,6 +90,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
             isIsoDate(value.to) &&
             value.from <= value.to))
       );
+    case "shelf.overview":
+      return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug) && typeof value.today === "string" && isIsoDate(value.today);
     case "shelf.done":
       return (
         typeof value.slug === "string" &&
