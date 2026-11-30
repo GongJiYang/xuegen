@@ -2,7 +2,8 @@
  * The 总控 今日卡: what today holds, from local data only.
  *
  * Rows come from the cycle day (lessons, missed lessons), the calendar month
- * (讲后读 rows the course pages schedule), the bookshelf (书房在读的书), and
+ * (讲后读 rows the course pages schedule) plus unchecked ones of earlier months
+ * from `shelf.list`, the bookshelf (书房在读的书), and
  * the reading queue — never from a model call, so the card is on screen the
  * instant the 总控 session opens. Pure: today and every input are arguments.
  *
@@ -17,11 +18,12 @@ import type {
   CourseSummary,
   CycleDay,
   ReadingQueueItem,
+  ShelfListItem,
   ShelfToday,
 } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { ankiDueCount, cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
-import { afterReadEntry, afterReadTitle, guidedRows, readingDue, shelfRows } from "./control-card-rows.js";
+import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, readingDue, shelfRows } from "./control-card-rows.js";
 import { verifyDone } from "./planbook-items.js";
 
 export { afterReadTitle } from "./control-card-rows.js";
@@ -103,6 +105,8 @@ interface ControlCardInput {
   bookNames?: Record<string, string>;
   /** The calendar month containing today (`calendar.month`), or null. */
   calendar: CalendarMonth | null;
+  /** `shelf.list`: unchecked 课后读 dated before this month come from here (the calendar holds only this month). */
+  books?: ShelfListItem[];
   /** The whole reading queue (`reading.queue`). */
   queue: ReadingQueueItem[];
   /** `shelf.today`: the books the 书房 is currently reading. */
@@ -220,12 +224,38 @@ function lessonGroup(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
 }
 
 /**
- * Due 讲后读 rows of the calendar month, up to today: one row per course, its
- * ranges joined, so two readings landing on one day never read as two chores.
+ * Due 讲后读 rows up to today — this month's from the calendar, earlier unchecked
+ * ones from `shelf.list` — one row per course, its ranges joined, so two readings
+ * landing on one day never read as two chores.
  */
 function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   const card = strings.control.card;
   if (input.calendar === null) return [];
+  const monthStart = `${input.today.slice(0, 7)}-01`;
+  // Unchecked readings dated before this month are no longer in the calendar
+  // month; they stay on the card until ticked (user 11-27). Map them to the same
+  // shape as `calendar.mjs`'s `collectAfterReads` so `afterReadEntry` parses them.
+  const items: {
+    date: string;
+    item: { slug: string; title: string; book?: string; index?: number };
+  }[] = [];
+  for (const book of input.books ?? []) {
+    for (const after of book.afterReads) {
+      if (after.done || after.date >= monthStart) continue;
+      items.push({
+        date: after.date,
+        item: bookAfterReadItem(book, after, day.names[after.course] ?? after.course),
+      });
+    }
+  }
+  for (const date of Object.keys(input.calendar.days)) {
+    if (date > input.today) continue;
+    for (const item of input.calendar.days[date]?.readingDue ?? []) {
+      items.push({ date, item });
+    }
+  }
+  items.sort((a, b) => compareText(a.date, b.date));
+
   const byCourse = new Map<
     string,
     {
@@ -236,20 +266,16 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
       first: string;
     }
   >();
-  for (const date of Object.keys(input.calendar.days).sort()) {
-    if (date > input.today) continue;
-    for (const item of input.calendar.days[date]?.readingDue ?? []) {
-      const entry = afterReadEntry(item);
-      if (entry === null) continue;
-      const group =
-        byCourse.get(entry.slug) ?? { labels: [], titles: [], ranges: [], entries: [], first: date };
-      group.labels.push(entry.label);
-      group.entries.push({ book: entry.book, index: entry.index });
-      group.titles.push(afterReadTitle(item.title));
-      // 核心页 is the skill's word, never shown.
-      group.ranges.push(entry.label.replace(/\s*核心页$/, ""));
-      byCourse.set(entry.slug, group);
-    }
+  for (const { date, item } of items) {
+    const entry = afterReadEntry(item);
+    if (entry === null) continue;
+    const group = byCourse.get(entry.slug) ?? { labels: [], titles: [], ranges: [], entries: [], first: date };
+    group.labels.push(entry.label);
+    group.entries.push({ book: entry.book, index: entry.index });
+    group.titles.push(afterReadTitle(item.title));
+    // 核心页 is the skill's word, never shown.
+    group.ranges.push(entry.label.replace(/\s*核心页$/, ""));
+    byCourse.set(entry.slug, group);
   }
   return [...byCourse].map(([slug, group]) => {
     const short = day.names[slug];

@@ -103,6 +103,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         courses: input.courses.state.status === "ready" ? input.courses.state.value : [],
         anki: input.anki.state.status === "ready" ? input.anki.state.value : null,
         bookNames: bookShorts(input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : null),
+        books: input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : [],
         verifiedOn: input.verifiedOn,
       }),
     [
