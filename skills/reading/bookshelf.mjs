@@ -18,10 +18,13 @@
 //   node bookshelf.mjs target <vault> <slug> (--date YYYY-MM-DD | --clear) [--json]
 //   node bookshelf.mjs week <vault> [--today YYYY-MM-DD] [--from YYYY-MM-DD] [--json]
 //   node bookshelf.mjs check <vault> [<slug>] [--json]
+//   node bookshelf.mjs draft <list|check|accept|drop> <vault> [<slug>] [--option <排法>] [--today YYYY-MM-DD] [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
-// 写入命令（done / after / extract / card / pause / resume / target）写完、重画 index.md 后
-// 各记一笔 jj（库是 jj 仓库时）；提交失败或跳过不阻断，--json 里有 committed。
+// 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop）
+// 写完各记一笔 jj（库是 jj 仓库时；除 draft drop 外都先重画 index.md）；
+// 提交失败或跳过不阻断，--json 里有 committed。
 // 书页 frontmatter：kind/slot/order/status/title/short/source/file/page_offset/started/position/target；
+// 加书草稿另有 reason（学根写的「为什么这样切」）；
 // 导读书（slot: guided）另有 subject/days/limit：subject 是周期页模板辅助列的科目 slug，
 // days 是导读日（mon,wed 逗号分隔），limit 是每次 ≤ N 分钟（只作提示）。
 // 正文 `## 分段` 每行 `N. <标题> pp.<起>–<止>`；`## 排期` 两个 xuegen:shelf 标记间由本脚本生成；
@@ -36,7 +39,9 @@
 // `pace: segments` 的自读书 `## 分段` 一行一段（学根按目录切，≤ 20 页），`days`
 // 写了就只在那几天读；没有 pace 的旧书照旧按 10 页切、每天一块。
 // 书房每天合计 ≤ 30 页（自读 + 导读，课后读不算），`week` 报告、不拦。
-import { readFile, writeFile, readdir, rename, mkdir } from "node:fs/promises";
+// 加书先写草稿 `wiki/shelf/.drafts/<slug>.md`，`draft check` 给几种排法，
+// 用户选了 `draft accept --option` 才搬进书房。
+import { readFile, writeFile, readdir, rename, mkdir, unlink } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,6 +74,7 @@ const FIELD_ORDER = [
   "limit",
   "title",
   "short",
+  "reason",
   "source",
   "file",
   "page_offset",
@@ -77,7 +83,7 @@ const FIELD_ORDER = [
   "target",
 ];
 // 始终以双引号写入的字符串字段；未加引号的 `[[...]]` 会被 YAML 当作嵌套列表。
-const STRING_FIELDS = new Set(["title", "short", "source", "file"]);
+const STRING_FIELDS = new Set(["title", "short", "reason", "source", "file"]);
 const STATUSES = ["queued", "reading", "paused", "done"];
 const BAD_SLUG = /[/\\:*?"<>|#^[\]]/;
 const SEGMENT_RE = /^\s*\d+\.\s+(.+?)\s+pp\.\s*(\d+)\s*[–-]\s*(\d+)\s*$/;
@@ -230,6 +236,10 @@ function setField(page, key, value) {
   const found = page.fields.find((entry) => entry.key === key);
   if (found) found.value = value;
   else page.fields.push({ key, value });
+}
+
+function removeField(page, key) {
+  page.fields = page.fields.filter((entry) => entry.key !== key);
 }
 
 // 转义 `\` 与 `"`，得到可作为 YAML 双引号标量的内层文本。
@@ -1016,10 +1026,14 @@ function appendRecord(body, date, message) {
 
 // ---- jj：写命令写完、重画 index.md 后各记一笔 ----
 
-// 提交这次写过的文件：书页 + 重画过的 index.md（一笔）。
+// 提交这次写过的文件：书页 + extraPaths（例如加书时删掉的草稿）+ 重画过的 index.md（一笔）。
 // 返回 "ok" | "skipped" | "failed: …"，不抛。
-function commitShelf(vault, message, slugs) {
-  const paths = [...slugs.map((slug) => `wiki/shelf/${slug}.md`), `wiki/shelf/${INDEX_FILE}`];
+function commitShelf(vault, message, slugs, extraPaths = []) {
+  const paths = [
+    ...slugs.map((slug) => `wiki/shelf/${slug}.md`),
+    ...extraPaths,
+    `wiki/shelf/${INDEX_FILE}`,
+  ];
   return jjCommit(vault, message, paths);
 }
 
@@ -1435,15 +1449,44 @@ async function commandIndex(vault, options, today) {
   output(options, { file, text }, () => `${text}${options.write ? `\n（已写入 ${file}）` : ""}`);
 }
 
+function weekdayOf(date) {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
 // date 所在那周的周一（一周从周一开始、周日结束）。
 function mondayOf(date) {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return addDays(date, -((day + 6) % 7));
+  return addDays(date, -((weekdayOf(date) + 6) % 7));
+}
+
+// 在读的书每天读多少页：Map<date, { total, books: Map<slug, { slug, short, slot, pages }> }>，
+// 只含 [from, to] 里有读的日子。只算在读的书：已读的段按读书记录的日期计、
+// missed 的行不算。week 拿它补成整周；加书草稿拿它算「这天已经排了多少页」。
+export function loadByDate(books, today, from, to) {
+  const byDate = new Map();
+  for (const { slug, page } of books) {
+    if (bookStatus(page) !== "reading") continue;
+    const slot = bookSlot(page);
+    const rows =
+      slot === "guided"
+        ? guidedRows(page, today)
+        : scheduleRows(page, bookStarted(page) || today, today);
+    for (const row of rows) {
+      if (row.missed === true) continue;
+      if (row.date < from || row.date > to) continue;
+      const day = byDate.get(row.date) ?? { total: 0, books: new Map() };
+      const pages = row.to - row.from + 1;
+      day.total += pages;
+      const entry = day.books.get(slug) ?? { slug, short: bookShort(page, slug), slot, pages: 0 };
+      entry.pages += pages;
+      day.books.set(slug, entry);
+      byDate.set(row.date, day);
+    }
+  }
+  return byDate;
 }
 
 // week：from 起 7 天（默认 today 所在那周的周一到周日）每天的合计页数。
-// 只算在读的书：已读的段按读书记录的日期计、missed 的行不算；每天合计超过
-// DAILY_CAP 就标 over——只报告，不拦写入。
+// 每天合计超过 DAILY_CAP 就标 over——只报告，不拦写入。
 async function commandWeek(vault, options, today) {
   let from;
   if (options.from === undefined) {
@@ -1454,42 +1497,22 @@ async function commandWeek(vault, options, today) {
     from = String(options.from);
   }
   const to = addDays(from, 6);
-  const days = Array.from({ length: 7 }, (_, i) => ({
-    date: addDays(from, i),
-    weekday: WEEKDAY_ORDER[i],
-    total: 0,
-    books: new Map(),
-  }));
-  for (const { slug, page } of await loadBooks(vault)) {
-    if (bookStatus(page) !== "reading") continue;
-    const slot = bookSlot(page);
-    const rows =
-      slot === "guided"
-        ? guidedRows(page, today)
-        : scheduleRows(page, bookStarted(page) || today, today);
-    for (const row of rows) {
-      if (row.missed === true) continue;
-      const at = daysBetween(from, row.date);
-      if (at < 0 || at > 6) continue;
-      const day = days[at];
-      const pages = row.to - row.from + 1;
-      day.total += pages;
-      const entry = day.books.get(slug) ?? { slug, short: bookShort(page, slug), slot, pages: 0 };
-      entry.pages += pages;
-      day.books.set(slug, entry);
-    }
-  }
+  const byDate = loadByDate(await loadBooks(vault), today, from, to);
   const result = {
     from,
     to,
     cap: DAILY_CAP,
-    days: days.map((day) => ({
-      date: day.date,
-      weekday: day.weekday,
-      total: day.total,
-      over: day.total > DAILY_CAP,
-      books: [...day.books.values()].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)),
-    })),
+    days: WEEKDAY_ORDER.map((weekday, i) => {
+      const date = addDays(from, i);
+      const day = byDate.get(date) ?? { total: 0, books: new Map() };
+      return {
+        date,
+        weekday,
+        total: day.total,
+        over: day.total > DAILY_CAP,
+        books: [...day.books.values()].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)),
+      };
+    }),
   };
   output(options, result, () =>
     result.days
@@ -1532,6 +1555,371 @@ async function commandCheck(vault, positional, options) {
   );
 }
 
+// ---- 加书草稿：wiki/shelf/.drafts/<slug>.md ----
+// 学根把新书页先写成草稿（格式同书页，另有字符串字段 reason 写「为什么这样切」），
+// draft check 校验并给出几种排法，用户点了一种 draft accept 才搬进书房。
+
+function draftsDir(vault) {
+  return join(shelfDir(vault), ".drafts");
+}
+
+// loadBooks 的草稿版：读 .drafts/ 下的书页（loadBooks 跳过 . 开头的名字，草稿不算书）。
+async function loadDrafts(vault) {
+  const dir = draftsDir(vault);
+  if (!existsSync(dir)) return [];
+  const entries = await readdir(dir);
+  const drafts = [];
+  for (const name of entries.sort()) {
+    if (!name.endsWith(".md") || name.startsWith(".")) continue;
+    const file = join(dir, name);
+    const page = parsePage(await readFile(file, "utf8"), file);
+    if (field(page, "kind") !== "book") continue;
+    page.slug = basename(name, ".md");
+    drafts.push({ slug: page.slug, page, file });
+  }
+  return drafts;
+}
+
+async function loadDraft(vault, slug) {
+  if (!validSlug(slug)) fail(`slug 非法：${slug}`);
+  const file = join(draftsDir(vault), `${slug}.md`);
+  if (!existsSync(file)) fail(`没有 ${slug} 的草稿`);
+  const page = parsePage(await readFile(file, "utf8"), file);
+  if (field(page, "kind") !== "book") fail(`不是书页（kind 不是 book）：${file}`);
+  page.slug = slug;
+  return { slug, page, file };
+}
+
+// 草稿的一段 = `## 分段` 的一行（草稿只走新格式，不按 10 页切；导读一行也是一节）。
+function draftChunks(page) {
+  return parseSegments(page.body).map((segment, i) => ({ index: i + 1, ...segment }));
+}
+
+// 草稿的读书日：导读必须有 days；自读 days 没写 = 每天（null）。
+function draftDays(page) {
+  return bookSlot(page) === "guided" ? bookGuidedDays(page) : selfDays(page);
+}
+
+// 超段的段：导读不受限；自读一段超过 SEGMENT_CAP 页先改草稿再收。
+function draftProblems(slug, page) {
+  if (bookSlot(page) === "guided") return [];
+  return draftChunks(page)
+    .filter((chunk) => chunk.to - chunk.from + 1 > SEGMENT_CAP)
+    .map((chunk) => ({ slug, index: chunk.index, title: chunk.title, pages: chunk.to - chunk.from + 1 }));
+}
+
+// 把草稿的段依次排在读书日上：第 i 段 = 从 start 起第 i-1 个读书日（start 当天算第 0 个）。
+function draftRows(chunks, days, start) {
+  return chunks.map((chunk) => ({
+    index: chunk.index,
+    date: readDayAt(days, start, chunk.index - 1),
+    pages: chunk.to - chunk.from + 1,
+  }));
+}
+
+// 每行那天书房已有的合计 + 这行页数：maxDaily 是各行合计的最大值，
+// overDays 是合计 > DAILY_CAP 的日子（行序即日期升序）。
+function draftDaily(rows, books, today) {
+  let maxDaily = 0;
+  const overDays = [];
+  if (rows.length === 0) return { maxDaily, overDays };
+  const loads = loadByDate(books, today, rows[0].date, rows[rows.length - 1].date);
+  for (const row of rows) {
+    const total = (loads.get(row.date)?.total ?? 0) + row.pages;
+    if (total > maxDaily) maxDaily = total;
+    if (total > DAILY_CAP) overDays.push(row.date);
+  }
+  return { maxDaily, overDays };
+}
+
+// 占位者与插队位置：计划内在读（或暂停）的书占着计划内的位子，queue 排法把草稿
+// 插成 order = 占位者 order + 1，order >= 它的非导读排队书各 +1（bumped）。
+// 没有占位者返回 null——queue 排法也就不出。
+function queuePlacement(books) {
+  const waiting = books
+    .filter(({ page }) => bookSlot(page) !== "guided")
+    .map(({ slug, page, file }) => ({
+      slug,
+      page,
+      file,
+      status: bookStatus(page),
+      order: bookOrder(page),
+    }))
+    .sort(compareBooks);
+  const occupant = waiting.find(
+    (book) =>
+      bookSlot(book.page) === "planned" && (book.status === "reading" || book.status === "paused"),
+  );
+  if (occupant === undefined) return null;
+  const order = (occupant.order ?? 0) + 1;
+  const bumped = waiting.filter(
+    (book) => book.status === "queued" && book.order !== null && book.order >= order,
+  );
+  return { order, bumped };
+}
+
+// 改字段的页拷贝：check 算排法不动原页；value 为 null 表示删掉这个字段。
+function withFields(page, updates) {
+  const clone = { ...page, fields: page.fields.map((entry) => ({ ...entry })) };
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === null) removeField(clone, key);
+    else setField(clone, key, value);
+  }
+  return clone;
+}
+
+// 星期序号（getUTCDay：0 = 周日）→ days 原串里的名字。
+const WEEKDAY_TOKEN = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+// 排 days 原串或挑轻日子时的顺序：周一在前、周日最后。
+const weekdayRank = (weekday) => (weekday + 6) % 7;
+
+// light-days 排法：把草稿排在「加起来也不超上限」的星期。load(w) = start 起 28 天里
+// 每个星期 w 现有合计的最大值（没读为 0）；load + segMax <= DAILY_CAP 的星期是候选，
+// 按 load 升序（相同按周一到周日）取前 n 个（n = 草稿 days 的个数，没写为 7；
+// 候选不够就全取）。挑出来的 days 按周一到周日写回原串；排完仍超上限就不出这一项。
+function lightDaysOption(chunks, daysCount, books, today, start, segMax) {
+  const loads = loadByDate(books, today, start, addDays(start, 27));
+  const weekly = new Map(Array.from({ length: 7 }, (_, w) => [w, 0]));
+  for (const [date, day] of loads) {
+    const w = weekdayOf(date);
+    if (day.total > weekly.get(w)) weekly.set(w, day.total);
+  }
+  const picked = [1, 2, 3, 4, 5, 6, 0]
+    .filter((w) => weekly.get(w) + segMax <= DAILY_CAP)
+    .sort((a, b) => weekly.get(a) - weekly.get(b) || weekdayRank(a) - weekdayRank(b))
+    .slice(0, daysCount)
+    .sort((a, b) => weekdayRank(a) - weekdayRank(b));
+  if (picked.length === 0) return null;
+  const rows = draftRows(chunks, picked, start);
+  const { maxDaily, overDays } = draftDaily(rows, books, today);
+  if (overDays.length > 0) return null;
+  return {
+    kind: "light-days",
+    days: picked.map((w) => WEEKDAY_TOKEN[w]).join(","),
+    start: rows[0].date,
+    end: rows[rows.length - 1].date,
+    maxDaily,
+    overDays,
+    shifted: [],
+  };
+}
+
+// queue 排法：草稿当 queued 插进计划内队伍，用 queueSpans 串出它的 start / end；
+// shifted 是排队链上预计读完被挪后的书（按 slug 排）。没有占位者、或草稿是导读
+// （不进计划内队伍）时不出这一项。占位者暂停时串不出日期，start / end 给空串。
+function queueOption(draft, chunks, daysRaw, books, today) {
+  const placement = queuePlacement(books);
+  if (placement === null) return null;
+  const before = queueSpans(books, today);
+  const bumpedSlugs = new Set(placement.bumped.map((book) => book.slug));
+  const hypothetical = books.map((book) =>
+    bumpedSlugs.has(book.slug)
+      ? { ...book, page: withFields(book.page, { order: String(bookOrder(book.page) + 1) }) }
+      : book,
+  );
+  hypothetical.push({
+    slug: draft.slug,
+    file: draft.file,
+    page: withFields(draft.page, {
+      status: "queued",
+      order: String(placement.order),
+      position: "0",
+      started: null,
+    }),
+  });
+  const after = queueSpans(hypothetical, today);
+  const span = after.get(draft.slug);
+  if (span === undefined) return null;
+  const shifted = [];
+  for (const book of books) {
+    const was = before.get(book.slug)?.end;
+    const now = after.get(book.slug)?.end;
+    if (was !== undefined && now !== undefined && was !== now) {
+      shifted.push({ slug: book.slug, short: bookShort(book.page, book.slug), from: was, to: now });
+    }
+  }
+  shifted.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  let maxDaily = 0;
+  let overDays = [];
+  if (span.start !== "") {
+    const rows = draftRows(chunks, draftDays(draft.page), span.start);
+    ({ maxDaily, overDays } = draftDaily(rows, books, today));
+  }
+  return { kind: "queue", days: daysRaw, start: span.start, end: span.end, maxDaily, overDays, shifted };
+}
+
+// 一本草稿的体检 + 排法：draft check / list 的结果，accept 也用它找选中的排法。
+// 开始日 S = 明天。fits（照排不超上限）时只有 as-is；否则依次给 light-days、
+// queue、ignore-cap，recommended 是第一项的 kind。
+export function draftReport(slug, page, books, today) {
+  const chunks = draftChunks(page);
+  const segPages = chunks.map((chunk) => chunk.to - chunk.from + 1);
+  const segMax = segPages.length === 0 ? 0 : Math.max(...segPages);
+  const daysRaw = field(page, "days");
+  const days = draftDays(page);
+  const rows = draftRows(chunks, days, addDays(today, 1));
+  const daily = draftDaily(rows, books, today);
+  const asIs = {
+    kind: "as-is",
+    days: daysRaw === "" ? null : daysRaw,
+    start: rows[0]?.date ?? "",
+    end: rows.length === 0 ? "" : rows[rows.length - 1].date,
+    maxDaily: daily.maxDaily,
+    overDays: daily.overDays,
+    shifted: [],
+  };
+  const fits = asIs.overDays.length === 0;
+  const options = [asIs];
+  if (!fits) {
+    const light = lightDaysOption(
+      chunks,
+      days === null ? 7 : days.length,
+      books,
+      today,
+      addDays(today, 1),
+      segMax,
+    );
+    const queue = queueOption({ slug, page, file: "" }, chunks, asIs.days, books, today);
+    options.length = 0;
+    if (light !== null) options.push(light);
+    if (queue !== null) options.push(queue);
+    options.push({ ...asIs, kind: "ignore-cap" });
+  }
+  return {
+    slug,
+    title: bookTitle(page, slug),
+    short: bookShort(page, slug),
+    slot: bookSlot(page),
+    reason: field(page, "reason") || null,
+    pages: segPages.reduce((sum, n) => sum + n, 0),
+    segments: chunks.length,
+    segmentPages: { min: segPages.length === 0 ? 0 : Math.min(...segPages), max: segMax },
+    problems: draftProblems(slug, page),
+    fits,
+    recommended: options[0].kind,
+    options,
+  };
+}
+
+// draft check / list 的文字输出：一行概要，超段的段一行一个，每种排法一行。
+function draftReportText(report) {
+  const lines = [
+    `《${report.title}》${report.pages} 页 · ${report.segments} 段 · ` +
+      `每段 ${report.segmentPages.min}–${report.segmentPages.max} 页`,
+  ];
+  for (const problem of report.problems) {
+    lines.push(`第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${SEGMENT_CAP} 页`);
+  }
+  for (const option of report.options) {
+    lines.push(
+      `${option.kind}：${option.days ?? "每天"} · ${option.start.slice(5)} 开始 · ` +
+        `预计 ${option.end.slice(5)} 读完 · 每天最多 ${option.maxDaily} 页` +
+        (option.overDays.length > 0
+          ? ` · ${option.overDays.map((date) => date.slice(5)).join("、")} 超过 ${DAILY_CAP} 页`
+          : "") +
+        (option.shifted.length > 0
+          ? ` · ${option.shifted.map((book) => `${book.short} 挪到 ${book.to.slice(5)}`).join("、")}`
+          : ""),
+    );
+  }
+  return lines.join("\n");
+}
+
+async function commandDraftList(vault, options, today) {
+  const books = await loadBooks(vault);
+  const reports = [];
+  for (const { slug, page } of await loadDrafts(vault)) {
+    reports.push(draftReport(slug, page, books, today));
+  }
+  reports.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  output(options, reports, () =>
+    reports.length === 0 ? "没有加书草稿。" : reports.map(draftReportText).join("\n"),
+  );
+}
+
+async function commandDraftCheck(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("draft check 需要 slug");
+  const { page } = await loadDraft(vault, slug);
+  const report = draftReport(slug, page, await loadBooks(vault), today);
+  output(options, report, () => draftReportText(report));
+}
+
+// accept：把草稿按选中的排法搬进书房。校验顺序：草稿在不在 → 书房有没有同名 →
+// 有没有超段的段 → --option 是不是算出来的排法之一。
+async function commandDraftAccept(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("draft accept 需要 slug");
+  const draft = await loadDraft(vault, slug);
+  if (existsSync(join(shelfDir(vault), `${slug}.md`))) fail(`书房里已经有 ${slug}`);
+  const books = await loadBooks(vault);
+  const report = draftReport(slug, draft.page, books, today);
+  if (report.problems.length > 0) fail(`有段超过 ${SEGMENT_CAP} 页，先改草稿`);
+  const kind = options.option;
+  if (typeof kind !== "string" || kind === "") fail("draft accept 需要 --option <排法>");
+  const chosen = report.options.find((option) => option.kind === kind);
+  if (chosen === undefined) fail(`这本没有 ${kind} 这种排法`);
+
+  const page = draft.page;
+  const bumped = [];
+  if (chosen.kind === "queue") {
+    // 排进计划内队伍：order 插在占位者后面，被挤的排队书 order 各 +1；不写排期。
+    const placement = queuePlacement(books);
+    setField(page, "status", "queued");
+    setField(page, "order", String(placement.order));
+    setField(page, "position", "0");
+    removeField(page, "started");
+    for (const book of placement.bumped) {
+      setField(book.page, "order", String(bookOrder(book.page) + 1));
+      await writeAtomic(book.file, renderPage(book.page.fields, book.page.body));
+      bumped.push(book.slug);
+    }
+  } else {
+    // as-is / light-days / ignore-cap 都开读：started = 排法的开始日，
+    // days 用排法的那组（null 就是每天，删掉 days 字段），排期表照排法写。
+    setField(page, "status", "reading");
+    setField(page, "started", chosen.start);
+    setField(page, "position", "0");
+    if (chosen.days === null) removeField(page, "days");
+    else setField(page, "days", chosen.days);
+    removeField(page, "order");
+    page.body = withPlan(
+      page.body,
+      renderPlanTable(
+        bookSlot(page) === "guided" ? guidedRows(page, today) : planRows(page, today).rows,
+      ),
+    );
+  }
+  await writeAtomic(join(shelfDir(vault), `${slug}.md`), renderPage(page.fields, page.body));
+  await unlink(draft.file);
+  await writeIndex(vault, today);
+  // 草稿路径也进这一笔：jj 里看得到草稿被搬走。
+  const committed = commitShelf(vault, `加书 ${slug} ${today}`, [slug, ...bumped], [
+    `wiki/shelf/.drafts/${slug}.md`,
+  ]);
+  output(
+    options,
+    { slug, option: chosen.kind, status: bookStatus(page), start: chosen.start, end: chosen.end, committed },
+    `draft accept: ${slug} 按 ${chosen.kind} 加进书房` +
+      `（${chosen.start.slice(5)} 起，预计 ${chosen.end.slice(5)} 读完）${commitNote(committed)}`,
+  );
+}
+
+async function commandDraftDrop(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("draft drop 需要 slug");
+  const draft = await loadDraft(vault, slug);
+  await unlink(draft.file);
+  const committed = jjCommit(vault, `放弃加书 ${slug} ${today}`, [
+    `wiki/shelf/.drafts/${slug}.md`,
+  ]);
+  output(
+    options,
+    { slug, dropped: true, committed },
+    `draft drop: ${slug} 的草稿已删${commitNote(committed)}`,
+  );
+}
+
 // 统一输出：--json 输出机器可读，否则调用 render（字符串或函数）。
 function output(options, data, render) {
   if (options.json) {
@@ -1563,6 +1951,10 @@ function usage() {
     "  node bookshelf.mjs target <vault> <slug> (--date YYYY-MM-DD | --clear) [--json]",
     "  node bookshelf.mjs week <vault> [--today YYYY-MM-DD] [--from YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs check <vault> [<slug>] [--json]",
+    "  node bookshelf.mjs draft list <vault> [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs draft check <vault> <slug> [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs draft accept <vault> <slug> --option <排法> [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs draft drop <vault> <slug> [--today YYYY-MM-DD] [--json]",
     "",
     "<vault> 为 Wiki 库根目录，须包含 wiki/ 子目录；书页在 wiki/shelf/<slug>.md。",
     "done：记完一段（position+1、追加读书记录）；读完时置 done，计划内的书自动开",
@@ -1580,10 +1972,14 @@ function usage() {
     "week：一周（默认 today 所在那周的周一到周日，--from 要周一）每天在读书目",
     "的页数合计，超过 30 页标出来——只报告，不拦。",
     "check：检查 pace: segments 的自读书每段 ≤ 20 页，超的段列出来；不写文件。",
+    "draft：加书草稿（wiki/shelf/.drafts/<slug>.md）。list / check 给体检与排法：",
+    "fits 直接收（as-is），否则给 light-days（挑读得少的日子）、queue（排进计划内",
+    "队伍）、ignore-cap（照排、不管每天上限）；accept 按 --option 搬进书房，drop 删草稿。",
     "书页 frontmatter 的 pace: segments 表示 `## 分段` 每行就是一天读的一段（不按",
     "10 页切）；days（mon,wed 逗号分隔）写了就只在那几天读，没写每天读。",
-    "写入命令（done / after / extract / card / pause / resume / target）写完、重画 index.md 后",
-    "各记一笔 jj（库是 jj 仓库时）；提交失败或跳过不阻断，--json 里有 committed。",
+    "写入命令（done / after / extract / card / pause / resume / target / draft accept /",
+    "draft drop）写完各记一笔 jj（库是 jj 仓库时；draft drop 不重画 index.md）；",
+    "提交失败或跳过不阻断，--json 里有 committed。",
     "",
     "选项：",
     "  --today YYYY-MM-DD  注入「今天」（测试用），默认本地日期",
@@ -1666,6 +2062,22 @@ async function main() {
     const vault = vaultArg();
     requireVault(vault);
     await commandCheck(vault, positional.slice(1), options);
+  } else if (command === "draft") {
+    const sub = positional[0];
+    if (!["list", "check", "accept", "drop"].includes(sub)) {
+      fail(sub === undefined ? "draft 需要子命令 list / check / accept / drop" : `未知 draft 子命令：${sub}`);
+    }
+    const vault = resolve(positional[1] ?? fail(`draft ${sub} 需要 vault 路径`));
+    requireVault(vault);
+    if (sub === "list") {
+      await commandDraftList(vault, options, today);
+    } else if (sub === "check") {
+      await commandDraftCheck(vault, positional.slice(2), options, today);
+    } else if (sub === "accept") {
+      await commandDraftAccept(vault, positional.slice(2), options, today);
+    } else {
+      await commandDraftDrop(vault, positional.slice(2), options, today);
+    }
   } else {
     fail(`未知命令：${command}`);
   }
