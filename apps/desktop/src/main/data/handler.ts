@@ -26,6 +26,7 @@ import { listReadingSources } from "./sources.js";
 import { listOtherSessions, listSessions } from "./sessions.js";
 import { checkRunResponse, lastCheck } from "./check.js";
 import { shelfAfterDone } from "./shelf-after-done.js";
+import { shelfPacingArgs } from "./shelf-pacing.js";
 import { listStudied } from "./studied.js";
 import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
@@ -183,6 +184,8 @@ async function handleScriptRequest(
       }
       return runScript("reading/bookshelf.mjs", withToday(args, today));
     }
+    case "shelf.week": case "shelf.drafts": case "shelf.draftAccept": case "shelf.draftDrop":
+      return runScript("reading/bookshelf.mjs", shelfPacingArgs(vault.vault, request));
     case "shelf.overview":
       return runScript("reading/shelf-overview.mjs", ["overview", vault.vault, request.slug, "--today", request.today, "--json"]);
     case "shelf.done":
