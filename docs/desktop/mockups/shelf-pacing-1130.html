@@ -1,0 +1,177 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>书房排书重设计（11-30）</title>
+<style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g4:#e8e8e7;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a4:#d6ecfb;--a9:#1aa3ff;--a11:#0a65a0;--warn:#8a5a00;--warnbg:#fbf1dc;--done:#2f7a50;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1240px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:112ch}.lead b{color:var(--g12)}
+.card{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:18px 22px}
+.pair{display:grid;grid-template-columns:420px 1fr;gap:20px;align-items:start}
+.sec{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--g11);margin:0 0 10px}.sec b{font-size:14px;color:var(--g12);font-weight:600}
+.meta{font-size:12px;line-height:16px;color:var(--g11)}
+.warn{color:var(--warn)}
+.lnk{color:var(--a11);font-size:13px;cursor:pointer}
+.row{padding:8px 0;border-top:1px solid var(--g6)}
+.row p{margin:0}.row .nm{display:flex;gap:8px;align-items:baseline}.row .nm b{font-weight:500}
+.tag{font-size:12px;line-height:16px;padding:0 6px;border:1px solid var(--g6);border-radius:4px;color:var(--g11)}
+.acts{display:flex;gap:14px;margin-top:4px}
+/* week load strip */
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:124px;position:relative;margin:4px 0 6px}
+.wk .col{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;line-height:16px;color:var(--g11)}
+.wk .stack{width:22px;display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden}
+.wk .stack i{display:block;border-top:1px solid var(--card)}
+.wk .n{color:var(--g12)}.wk .n.over{color:var(--warn);font-weight:600}
+.cap{position:absolute;left:0;right:0;border-top:1px dashed var(--g8)}
+.cap span{position:absolute;right:0;top:-16px;font-size:12px;color:var(--g11)}
+.k-epp{background:#7fa894}.k-c{background:#9cb8d4}.k-alg{background:#c9b48a}.k-new{background:var(--a9)}
+.lg{display:flex;gap:12px;font-size:12px;color:var(--g11);margin-top:6px;flex-wrap:wrap}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+/* add form */
+.form{display:grid;grid-template-columns:72px 1fr;gap:10px 12px;align-items:center;margin-top:10px}
+.form label{font-size:12px;color:var(--g11)}
+.in{border:none;border-bottom:1px solid var(--g7);padding:4px 0;font:inherit;width:100%;background:transparent}
+.seg{display:inline-flex;border:1px solid var(--g7);border-radius:4px;overflow:hidden}
+.seg span{padding:2px 10px;font-size:13px;color:var(--g11)}.seg span+span{border-left:1px solid var(--g7)}.seg .on{background:var(--g12);color:#fff}
+.btn{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--g12);color:#fff;font-size:13px}
+.btn.ghost{background:transparent;color:var(--g12);border:1px solid var(--g7)}
+/* preview card in 总控 feed */
+.feed{background:var(--g2);border-radius:12px;padding:16px}
+.ask{font-size:13px;color:var(--g11);margin:0 0 8px;text-align:right}
+.pv{background:var(--card);border:1px solid var(--g7);border-radius:10px;padding:16px 18px}
+.pv h3{font-size:15px;margin:0 0 8px}
+.pv p{margin:0 0 6px}
+.pv table{border-collapse:collapse;width:100%;font-size:13px;line-height:18px;margin:10px 0}
+.pv th{font-size:12px;color:var(--g11);font-weight:500;text-align:left;padding:4px 8px;border-bottom:1px solid var(--g6)}
+.pv td{padding:4px 8px;border-bottom:1px solid var(--g3)}
+.pv td.pg{color:var(--g11);font-size:12px}
+.pv .why{background:var(--g2);border-radius:6px;padding:8px 10px;font-size:13px;color:var(--g11);margin:8px 0}
+.pv .bar{display:flex;gap:10px;margin-top:12px;align-items:center}
+.choice{border:1px solid var(--g7);border-radius:8px;padding:8px 10px;margin:6px 0;display:flex;gap:10px;align-items:baseline}
+.choice.on{border-color:var(--a11);background:#f3f9fe}
+.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--g8);flex:none;transform:translateY(2px)}.choice.on .dot{border:4px solid var(--a11)}
+.flag{font-size:12px;background:var(--warnbg);color:var(--warn);border-radius:4px;padding:1px 6px}
+table.spec{border-collapse:collapse;font-size:13px;line-height:20px;margin-top:8px;width:100%;background:var(--card)}
+table.spec td,table.spec th{border-top:1px solid var(--g7);padding:6px 10px;vertical-align:top;text-align:left}
+table.spec th{color:var(--g11);font-weight:500}
+table.spec td:first-child{white-space:nowrap;font-weight:700}
+table.spec tr.ask td:first-child{color:#b3261e}
+</style>
+<div class="doc">
+<h1>书房排书重设计</h1>
+<p class="lead" style="background:#e3f1e8;border-radius:6px;padding:6px 10px;color:#1f2124"><b>11-30 用户批准</b>：上限一段 ≤ 20 页、每天合计 ≤ 30 页；课后读不算进每天合计；导读书不受「一段 ≤ 20 页」限制；不加「默认陪读」开关；「计划内 / 计划外」改成一个「排队」列表。</p>
+<p class="lead">按你 11-16 定的规矩重画「加一本书」：<b>每本书怎么切段、一周读几天由学根按目录定，脚本只管上限；不限几本书，只限每天合计读多少页；PDF 不在库里就复制一份进 <code>raw/books/</code>；加书时先给一张大白话的预览，你点一下才写进去。</b>下面的数字用你真实库 11-30 这周的排期（Epp 自读、C 语言和数据结构导读）；新加的书用《The Mom Test》做例子，它的目录和页数是示意的。</p>
+
+<h2>① 总控「书房」块：多一条「这周每天读多少页」</h2>
+<p class="lead">块顶上加 7 根小柱：每天各本书要读的页数叠在一起，虚线是每天上限（暂定 30 页，要你定）。<b>你现在的排期里，周二、周四已经超了</b>（数据结构导读那两节各 34、28 页，加上 Epp）。超了的那天数字变橙色，不弹提醒、不催。书一行一行照旧，「改读法」换成第 ④ 条的小选单。</p>
+<div class="pair">
+<div class="card">
+  <p class="sec"><b>书房</b>3 本在读 · 1 本排队</p>
+  <div class="wk">
+    <div class="cap" style="bottom:calc(19px + 30*1.6px)"><span>每天 30 页</span></div>
+    <div class="col"><span class="n">20</span><span class="stack"><i class="k-epp" style="height:14.4px"></i><i class="k-c" style="height:17.6px"></i></span><span>一</span></div>
+    <div class="col"><span class="n over">43</span><span class="stack"><i class="k-epp" style="height:14.4px"></i><i class="k-alg" style="height:54.4px"></i></span><span>二</span></div>
+    <div class="col"><span class="n">26</span><span class="stack"><i class="k-epp" style="height:14.4px"></i><i class="k-c" style="height:27.2px"></i></span><span>三</span></div>
+    <div class="col"><span class="n over">37</span><span class="stack"><i class="k-epp" style="height:14.4px"></i><i class="k-alg" style="height:44.8px"></i></span><span>四</span></div>
+    <div class="col"><span class="n">10</span><span class="stack"><i class="k-epp" style="height:16px"></i></span><span>五</span></div>
+    <div class="col"><span class="n">10</span><span class="stack"><i class="k-epp" style="height:16px"></i></span><span>六</span></div>
+    <div class="col"><span class="n">9</span><span class="stack"><i class="k-epp" style="height:14.4px"></i></span><span>日</span></div>
+  </div>
+  <div class="lg"><span><i class="k-epp"></i>Epp 自读</span><span><i class="k-c"></i>C 语言 导读</span><span><i class="k-alg"></i>数据结构 导读</span></div>
+  <div style="margin-top:12px">
+    <div class="row"><p class="nm"><b>Epp</b><span class="tag">自读</span><span class="meta">0 / 81 段</span></p><p class="meta">每天约 10 页 · 预计 02-18 读完</p><p class="acts"><span class="lnk">暂停</span><span class="lnk">改读法</span><span class="lnk">设目标日期</span></p></div>
+    <div class="row"><p class="nm"><b>C 语言</b><span class="tag">导读</span><span class="meta">0 / 14 节</span></p><p class="meta">周一、周三 · 预计 01-13 读完</p></div>
+    <div class="row"><p class="nm"><b>数据结构</b><span class="tag">导读</span><span class="meta">1 / 25 节</span></p><p class="meta">周二、周四 · 一节 28–34 页</p></div>
+    <div class="row"><p class="nm"><b>CTM</b><span class="tag">排队</span></p><p class="meta">Epp 读完后 02-19 开始</p></div>
+  </div>
+  <p style="margin:10px 0 0"><span class="lnk">加一本书</span></p>
+</div>
+<div>
+<p class="lead" style="margin-top:0">柱子只回答一件事：<b>哪天读得多</b>。点某一天的柱子 → 下面写出那天各本读哪几页（和今日卡一样的写法）。<br>颜色只区分书（最多 4 本，第 5 本起合成「其他」），文字都用正文颜色；页数写在柱子上，不用看图例也能读。<br>课后读的页<b>不算在柱子里</b>：它们跟着主课走、还在累计（Epp 欠 48 页、CTM 欠 47 页），算进来柱子会一直顶破上限——要不要算，见第 ⑥ 条问题 2。</p>
+</div>
+</div>
+
+<h2>② 加一本书：只填三样</h2>
+<p class="lead">书名或 PDF（可以把文件拖进来）· 自读还是导读 · 目标日期（可选）。点「让学根排一下」后，学根去找原文、读目录、定节奏，回到总控给第 ③ 条那张预览卡。<b>表单里不再出现「建一门带读课」</b>（导读只是书房的一种读法，完成只记在书页上）。陪读不用在这里选：每一段在今日卡上本来就有「陪读 →」，哪天想要就点。</p>
+<div class="card" style="max-width:560px">
+  <p class="sec"><b>加一本书</b></p>
+  <div class="form">
+    <label>书</label><input class="in" value="The Mom Test（~/Downloads/the-mom-test.pdf）">
+    <label>读法</label><span><span class="seg"><span class="on">自读</span><span>导读</span></span> <span class="meta" style="margin-left:8px">自读：每天一段；导读：只在导读日读一节</span></span>
+    <label>目标日期</label><input class="in" placeholder="可不填，例如 2027-01-15">
+  </div>
+  <p style="margin:14px 0 0;display:flex;gap:12px;align-items:center"><span class="btn">让学根排一下</span><span class="lnk">取消</span></p>
+</div>
+
+<h2>③ 学根排好的预览（总控右边对话里的一张卡）</h2>
+<p class="lead">不再是一大段聊天文字。卡上只有：一句话总结、一张分段表、为什么这样切、加上以后每天合计多少页、两三条「学根会替你做」的说明。没有 frontmatter、文件名、命令、路径。<b>只在真有两种选法时才问</b>（见下一张）。</p>
+<div class="pair" style="grid-template-columns:540px 1fr">
+<div class="feed">
+  <p class="ask">加一本书：The Mom Test · 自读</p>
+  <div class="pv">
+    <h3>《The Mom Test》这样读</h3>
+    <p>全书 7 章、132 页。切成 <b>9 段</b>，每段 12–18 页，按章读，一章太长的拆成两段。<b>每周读 5 天</b>（周一到周五），<b>12-01 开始，预计 12-11 读完</b>。</p>
+    <div class="why">为什么：这本是讲怎么跟客户聊天的小书，例子多、读得快，一段 15 页左右正好一口气读完；周末空着，不跟 Epp 挤。</div>
+    <table>
+      <tr><th>段</th><th>章节</th><th>页</th><th>哪天</th></tr>
+      <tr><td>1</td><td>前言 + Ch1 The Mom Test</td><td class="pg">pp.1–16</td><td>12-01 周二</td></tr>
+      <tr><td>2</td><td>Ch2 Avoiding bad data（上）</td><td class="pg">pp.17–30</td><td>12-02 周三</td></tr>
+      <tr><td>3</td><td>Ch2（下）</td><td class="pg">pp.31–42</td><td>12-03 周四</td></tr>
+      <tr><td colspan="4" class="meta">… 另外 6 段，到 12-11 周五</td></tr>
+    </table>
+    <p class="meta">加上以后每天合计：周一 34 · 周二 <span class="warn">58</span> · 周三 41 · 周四 <span class="warn">52</span> · 周五 25（上限 30）</p>
+    <p class="meta">· 这个 PDF 不在库里：学根会复制一份到库里的书目录，原文件不动。<br>· 读完的段在今日卡上勾；想有人陪着读，点那一段的「陪读 →」。</p>
+    <div class="bar"><span class="btn">照这样排</span><span class="btn ghost">改一改…</span><span class="lnk">不加了</span></div>
+  </div>
+</div>
+<div>
+<p class="lead" style="margin-top:0">这张卡里每天合计已经超了（周二 58、周四 52），所以实际不会这样出，会出右下那张「要你选」的卡。这张只是给你看正常情况下卡长什么样。<br><br>「照这样排」= 写书页、排期、目录页，记一笔改动（可以在改动记录里撤销）。<br>「改一改…」= 光标落到对话框，你直接说「一周读 3 天」「段切大点」，学根重出一张卡。<br>「不加了」= 什么都不写。</p>
+</div>
+</div>
+
+<h2>④ 加上以后超过每天上限：只问这一件事</h2>
+<div class="pair" style="grid-template-columns:540px 1fr">
+<div class="feed">
+  <div class="pv">
+    <h3>《The Mom Test》放不下，选一种</h3>
+    <p>每段 12–18 页，共 9 段。现在周二、周四已经超过每天 30 页，再加它每天会到 41–58 页。</p>
+    <div class="choice on"><span class="dot"></span><div><b>只排在读得少的日子</b><br><span class="meta">周五、周六、周日各读一段 → 12-04 开始，预计 12-20 读完；每天合计最多 28 页</span></div></div>
+    <div class="choice"><span class="dot"></span><div><b>排队，等 Epp 读完再开始</b><br><span class="meta">02-19 开始，预计 03-03 读完；CTM 往后挪约两周（预计 05-21 读完）</span></div></div>
+    <div class="choice"><span class="dot"></span><div><b>这本照每天读，先不管上限</b><br><span class="meta">12-01 开始，预计 12-11 读完；这两周周二、周四超过 50 页</span></div></div>
+    <div class="bar"><span class="btn">照选的排</span><span class="btn ghost">改一改…</span><span class="lnk">不加了</span></div>
+  </div>
+</div>
+<div>
+<p class="lead" style="margin-top:0">学根先算好每种选法的开始 / 读完日期和每天最多多少页，再让你挑；默认选中「最早读完又不超上限」的那种。<br><br>已经超了的周二、周四（数据结构导读一节太长），这张卡不顺手改，要不要把那本拆小，见第 ⑥ 条问题 3。</p>
+</div>
+</div>
+
+<h2>⑤ 改读法：一个小选单，不再发一段话给学根</h2>
+<div class="pair">
+<div class="card">
+  <div class="row" style="border-top:none"><p class="nm"><b>Epp</b><span class="tag">自读</span><span class="meta">0 / 81 段</span></p>
+  <div style="margin-top:8px;padding:10px 12px;border:1px solid var(--g7);border-radius:8px">
+    <p class="meta" style="margin:0 0 6px">怎么读这本</p>
+    <div class="choice on" style="margin:4px 0"><span class="dot"></span><div><b>自读</b> <span class="meta">每天一段，学根按目录切</span></div></div>
+    <div class="choice" style="margin:4px 0"><span class="dot"></span><div><b>导读</b> <span class="meta">只在导读日读一节，概览和术语</span></div></div>
+    <div class="choice" style="margin:4px 0"><span class="dot"></span><div><b>换个节奏</b> <span class="meta">告诉学根一周几天、一段多大，重新排</span></div></div>
+    <p style="margin:8px 0 0;display:flex;gap:12px"><span class="btn">好</span><span class="lnk">取消</span></p>
+  </div></div>
+</div>
+<div><p class="lead" style="margin-top:0">点「好」以后同样出第 ③ / ④ 那样的预览卡，确认了才改。现在「改读法」发给学根的那段话里还写着「讲后读」「带读」「数据上是 course 的带读课」，这次一起换掉。</p></div>
+</div>
+
+<h2>⑥ 改动清单和要你定的</h2>
+<table class="spec">
+<tr><th>#</th><th>改什么 / 问什么</th><th>来源</th></tr>
+<tr><td>1</td><td>书的分段按目录切，一段多大、一周几天由学根定；脚本只卡上限：<b>一段 ≤ 20 页，每天合计 ≤ 30 页</b>（自读 + 导读）。旧规矩「一段 ≤ 10 页、计划内一次一本、计划外最多一本」作废，书的本数不限</td><td>你 11-16 定</td></tr>
+<tr><td>2</td><td>PDF 不在库里 → 默认复制进库里的书目录，原文件不动，不再问</td><td>你 11-16 定</td></tr>
+<tr><td>3</td><td>加书 / 改读法都先出预览卡（第 ③ ④ 条），卡上不出现 frontmatter、文件名、命令、路径；只在真有几种选法时才问</td><td>你 11-16 定</td></tr>
+<tr><td>4</td><td>「加一本书」表单只剩三样，去掉「建一门带读课」；「改读法」改成小选单</td><td>你 11-16 定；画法是我出的</td></tr>
+<tr><td>5</td><td>书房块顶上加「这周每天读多少页」7 根小柱</td><td>我建议（你说过「加书预览要显示每天总量」）</td></tr>
+<tr class="ask"><td>问 1</td><td>上限就用<b>一段 ≤ 20 页、每天合计 ≤ 30 页</b>吗？</td><td>11-16 是我提的数，你没定</td></tr>
+<tr class="ask"><td>问 2</td><td>课后读的页算不算进每天合计？我建议<b>不算</b>：它跟着主课、还在累计，算进来会一直超</td><td></td></tr>
+<tr class="ask"><td>问 3</td><td>数据结构导读一节 28–34 页，现在让周二、周四超上限。要不要按新规矩把它拆小（一节拆两次读，读完日期会往后挪）？还是导读书不受「一段 ≤ 20 页」限制？</td><td></td></tr>
+<tr class="ask"><td>问 4</td><td>「任何书都可以陪读」：今日卡上每一段已经都有「陪读 →」了（自读、导读、课后读），所以我<b>没有</b>再加「这本书默认陪读」的开关。这样可以吗？</td><td>你 11-16 定的第 3 条</td></tr>
+<tr class="ask"><td>问 5</td><td>「计划内 / 计划外」这两个分组还要吗？不限本数以后，它只剩「读完自动开下一本」一个作用（CTM 排在 Epp 后面）。我建议改成书房里一个「排队」列表，读完一本自动开排在最前的那本</td><td></td></tr>
+</table>
+</div>

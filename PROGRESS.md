@@ -1,9 +1,9 @@
-# PROGRESS（更新于 2026-11-30，已装 0.19.1；desktop 最新 f5d9cdb：PR #42、#44 已于 11-30 合并，#40、#43 已关）
+# PROGRESS（更新于 2026-11-30，已装 0.19.1；desktop 最新 68fb74b：PR #45 书房进度表界面 11-30 合并）
 
 ## ▶ 下一步（新会话直接从这里开始）
 11-28 用户定：**书房优先**。PR #42（#40 跨月课后读）、PR #44（#43 `shelf.overview`）11-30 已合并，issue 已关。顺序：
-1. **书房进度表界面已做完，PR 等合并**（DeepSeek B1–B3 + 返修 r1/r2；单 `docs/desktop/batch-shelf-overview-*.md`）：用户 11-30 批准 `mockups/shelf-overview-1130.html` 方案 B（三行对照代替横轴三条道）、按书切换改方框、排队书不画「今天」、弹框里下面各本书不再画细进度条。全检过（1866 测试），用户 11-30 看过截图同意；分支 `shelf-overview-ui` 已开 PR 等合并（合并后删 `/tmp/xg-shelf`（先 `chmod -R u+w`））。
-2. 书房**排书重设计**（11-16 定：每天总量上限、AI 按目录排节奏、任何书可陪读、PDF 默认复制进 `raw/books/`、加书预览大白话 + 显示每天总量、旧加书表单「建一门带读课」要改）出稿给用户批。
+1. ✅ 书房进度表界面（PR #45，11-30 合并；设计稿 `mockups/shelf-overview-1130.html` 方案 B）。`/tmp/xg-shelf` 已删。
+2. 书房**排书重设计**（11-16 定：每天总量上限、AI 按目录排节奏、任何书可陪读、PDF 默认复制进 `raw/books/`、加书预览大白话 + 显示每天总量、旧加书表单「建一门带读课」要改）：11-30 出稿 `mockups/shelf-pacing-1130.html`，**11-30 用户批准**（一段 ≤ 20 页、每天合计 ≤ 30 页；课后读不算；导读不受 20 页限；不加默认陪读开关；计划内 / 计划外改成排队列表）。分 7 批，见 `docs/desktop/batch-shelf-pacing-0-plan.md`：B1–B3 Devin（脚本、草稿、数据），B4 Claude（技能与提示），B5–B7 DeepSeek（界面）。下一步写 B1 单。
 3. 之后 #41（`cycle.mjs --today` 内存顺延投影；单 `docs/platform/batch-rest-2-cycle-project.md`，issue 已开，没贴 agent-ready）→ 给 #35 贴回 agent-ready → #38。
 
 ## 11-27～11-28 休息后复学（用户 11-19～11-26 休息一周）
@@ -17,11 +17,12 @@
 P4 · 设计稿 2/3 已批 + 书房：
 - 历史与撤销（`history-1118.html`）：后端 ✅（PR #34）；界面 core #35 排队（agent-ready 暂时摘掉）；Bear 弹框等 #35 合并后写。
 - 「第 n/8 步」（`steps-1118.html`）：纯函数 ✅（PR #36）；接 Bear #38 排队。
-- 书房进度表：数据 ✅（PR #44）；界面 PR 待合并（11-30）。排书重设计未出稿。
+- 书房进度表：数据 ✅（PR #44）；界面 ✅（PR #45）。排书重设计未出稿。
 
 ## 已完成（最近的在前）
 | 批次 | 结果 | 提交 |
 |---|---|---|
+| 书房进度表界面 | 按书切换（方框）、三行对照（主课讲 / 课后读 / 自读）、逐节表、这本不读；DeepSeek B1–B3 + 返修 r1/r2 | PR #45（11-30 合并） |
 | #43 书房进度表数据 | `skills/reading/shelf-overview.mjs overview` + 数据种类 `shelf.overview`（类型 `shared/shelf-overview.ts`）；返修一轮；Claude 真实库复验 | PR #44（11-30 合并） |
 | #40 跨月课后读 | 今日卡从 `shelf.list` 补上本月以前没勾的课后读，同课合一行 | PR #42（11-30 合并） |
 | v0.19.1 | 滚轮修复、P3 小修、改动记录后端、`core/flow`；全检 + CI 绿；release + notes | 78154d1 |
