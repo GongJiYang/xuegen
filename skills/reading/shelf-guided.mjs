@@ -38,7 +38,7 @@ export function parseDays(text) {
 }
 
 // 从 from 起第 k 个导读日（k = 0 是 from 当天在内的第一个导读日）。
-function guidedDayAt(days, from, k) {
+export function guidedDayAt(days, from, k) {
   let seen = -1;
   for (let offset = 0; ; offset += 1) {
     const date = addDays(from, offset);

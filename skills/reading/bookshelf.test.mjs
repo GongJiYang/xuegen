@@ -20,6 +20,7 @@ import {
   parsePageList,
   parseSegments,
   queueEnds,
+  selfChunks,
 } from "./bookshelf.mjs";
 
 const run = promisify(execFile);
@@ -2280,5 +2281,260 @@ test("导读：pause 后 today 不列；resume 后从下一个导读日接着排
   const thu = await jsonB(["today", vault, "--today", "2026-11-19"]);
   assert.equal(thu.guided.length, 1);
   assert.equal(thu.guided[0].nextDay, "2026-11-19");
+  await rm(vault, { recursive: true, force: true });
+});
+
+// ---- B1：pace: segments 自读书——按目录切的段、days 读书日、week、check ----
+
+// 2026-11-30 是周一；12-01 周二、12-02 周三、12-04 周五、12-07 下周一。
+const MOM_BODY =
+  "# Mom\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 pp.17–30\n3. Ch2 下 pp.31–42\n\n## 读书记录\n";
+const MOM_FIELDS = {
+  kind: "book",
+  slot: "free",
+  status: "reading",
+  pace: "segments",
+  days: "mon,wed,fri",
+  title: '"The Mom Test"',
+  short: '"Mom"',
+  started: "2026-12-01",
+  position: 0,
+};
+const C_BODY = "# C\n\n## 分段\n1. Ch1 pp.1–11\n2. Ch2 pp.13–29\n\n## 读书记录\n";
+const C_FIELDS = {
+  kind: "book",
+  slot: "guided",
+  status: "reading",
+  days: "mon,wed",
+  limit: 45,
+  title: '"Effective C"',
+  short: '"C"',
+  started: "2026-11-30",
+  position: 0,
+};
+
+test("selfChunks：pace: segments 的书一行一段；没有 pace 的旧书照旧 chunksOf", () => {
+  const paced = viewPage(Object.entries(MOM_FIELDS), MOM_BODY);
+  assert.deepEqual(selfChunks(paced), [
+    { index: 1, title: "Ch1", from: 1, to: 16 },
+    { index: 2, title: "Ch2 上", from: 17, to: 30 },
+    { index: 3, title: "Ch2 下", from: 31, to: 42 },
+  ]);
+  const old = viewPage(Object.entries(EPP_FIELDS), EPP_BODY);
+  assert.deepEqual(selfChunks(old), chunksOf(parseSegments(EPP_BODY.split("\n"))));
+});
+
+test("pace：days mon,wed,fri 的书 plan 只排读书日（started 12-01 周二起）", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const plan = await jsonB(["plan", vault, "mom", "--today", "2026-11-30"]);
+  assert.deepEqual(
+    plan.rows.map((row) => [row.date, row.from, row.to]),
+    [
+      ["2026-12-02", 1, 16],
+      ["2026-12-04", 17, 30],
+      ["2026-12-07", 31, 42],
+    ],
+  );
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("pace：不写 days 就是每天读", async () => {
+  const vault = await makeVault();
+  const { days: _days, ...noDays } = MOM_FIELDS;
+  await writeBook(vault, "mom", noDays, MOM_BODY);
+  const plan = await jsonB(["plan", vault, "mom", "--today", "2026-11-30"]);
+  assert.deepEqual(
+    plan.rows.map((row) => row.date),
+    ["2026-12-01", "2026-12-02", "2026-12-03"],
+  );
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("pace：list 里 total 是段数、end 是最后一个读书日", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const list = await jsonB(["list", vault, "--today", "2026-11-30"]);
+  const mom = list.find((item) => item.slug === "mom");
+  assert.equal(mom.total, 3);
+  assert.equal(mom.end, "2026-12-07");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("pace：done 记一段后未读段顺到后面的读书日；当天再 done 拦截", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const done = await jsonB(["done", vault, "mom", "--today", "2026-12-02"]);
+  assert.equal(done.position, 1);
+  const plan = await jsonB(["plan", vault, "mom", "--today", "2026-12-02"]);
+  assert.deepEqual(
+    plan.rows.filter((row) => row.index > 1).map((row) => row.date),
+    ["2026-12-04", "2026-12-07"],
+  );
+  const again = await b(["done", vault, "mom", "--today", "2026-12-02"], { expectFail: true });
+  assert.match(again.stderr, /今天这段已记过/);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("pace：排队链接在在读书后面、按读书日排（free 与 planned 共一条队）", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
+  await writeBook(
+    vault,
+    "ctm2",
+    {
+      kind: "book",
+      slot: "planned",
+      order: 2,
+      status: "queued",
+      pace: "segments",
+      days: "mon,wed,fri",
+      title: '"Ctm2"',
+      short: '"Ctm2"',
+      started: '""',
+      position: 0,
+    },
+    MOM_BODY,
+  );
+  const list = await jsonB(["list", vault, "--today", "2026-11-30"]);
+  const ctm2 = list.find((item) => item.slug === "ctm2");
+  // epp 7 块 11-30 起到 12-06 读完；ctm2 从 12-07 周一起：12-07、12-09、12-11。
+  assert.equal(ctm2.end, "2026-12-11");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("pace：读完自动开下一本（free 排队书也接）", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", { ...MOM_FIELDS, position: 2 }, MOM_BODY);
+  await writeBook(
+    vault,
+    "next1",
+    {
+      kind: "book",
+      slot: "free",
+      order: 1,
+      status: "queued",
+      pace: "segments",
+      title: '"Next"',
+      short: '"N"',
+      started: '""',
+      position: 0,
+    },
+    MOM_BODY,
+  );
+  const done = await jsonB(["done", vault, "mom", "--today", "2026-12-07"]);
+  assert.equal(done.finished, true);
+  assert.equal(done.next, "next1");
+  const next = await readBook(vault, "next1");
+  assert.match(next, /^status: reading$/m);
+  assert.match(next, /^started: 2026-12-08$/m);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("week：一周各天页数合计、每天上限 30 页、超了标 over", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
+  await writeBook(vault, "c", C_FIELDS, C_BODY);
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const week = await jsonB(["week", vault, "--today", "2026-11-30"]);
+  assert.equal(week.from, "2026-11-30");
+  assert.equal(week.to, "2026-12-06");
+  assert.equal(week.cap, 30);
+  assert.equal(week.days.length, 7);
+  assert.deepEqual(
+    week.days.map((day) => day.date),
+    [
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+    ],
+  );
+  assert.deepEqual(
+    week.days.map((day) => day.weekday),
+    ["一", "二", "三", "四", "五", "六", "日"],
+  );
+  assert.deepEqual(
+    week.days.map((day) => day.total),
+    [20, 9, 42, 9, 24, 10, 9],
+  );
+  assert.deepEqual(
+    week.days.map((day) => day.over),
+    [false, false, true, false, false, false, false],
+  );
+  assert.deepEqual(week.days[2].books, [
+    { slug: "c", short: "C", slot: "guided", pages: 17 },
+    { slug: "epp", short: "Epp", slot: "planned", pages: 9 },
+    { slug: "mom", short: "Mom", slot: "free", pages: 16 },
+  ]);
+  // --from 必须是周一；给了就从那天起 7 天。
+  const fromNext = await jsonB(["week", vault, "--today", "2026-11-30", "--from", "2026-12-07"]);
+  assert.equal(fromNext.from, "2026-12-07");
+  assert.equal(fromNext.to, "2026-12-13");
+  assert.equal(fromNext.days[0].total, 12, "mom 第 3 段排在 12-07");
+  const badFrom = await b(
+    ["week", vault, "--today", "2026-11-30", "--from", "2026-12-08"],
+    { expectFail: true },
+  );
+  assert.match(badFrom.stderr, /--from 要是周一/);
+  // 已读的段按读书记录日期计入；missed 的行不算。
+  // epp done 后 position 1：第 1 块记在 11-30；12-01/12-02 的段标 missed 不算、
+  // 未读段从今天（12-03）顺延；mom 原定 12-02 的段顺延到 12-04；导读书 c 顺延出本周。
+  await jsonB(["done", vault, "epp", "--today", "2026-11-30"]);
+  const after = await jsonB(["week", vault, "--today", "2026-12-03"]);
+  assert.deepEqual(
+    after.days.map((day) => day.total),
+    [9, 0, 0, 9, 25, 9, 10],
+  );
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("check：paced 书超过 20 页的段报出来；导读与旧书不报；不写文件、退出码 0", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  // 导读书一段 34 页不受 20 页上限约束；旧书没有 pace 也不查。
+  await writeBook(vault, "c", C_FIELDS, "# C\n\n## 分段\n1. Ch1 pp.1–34\n\n## 读书记录\n");
+  await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
+  const ok = await jsonB(["check", vault]);
+  assert.deepEqual(ok, { ok: true, cap: 20, problems: [] });
+  const okText = await b(["check", vault]);
+  assert.match(okText.stdout, /^check: 都不超过 20 页$/m);
+
+  const fatBody =
+    "# Mom\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 pp.17–30\n3. Ch2 下 pp.31–52\n\n## 读书记录\n";
+  await writeBook(vault, "mom", MOM_FIELDS, fatBody);
+  const fat = await readBook(vault, "mom");
+  const bad = await jsonB(["check", vault]);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.cap, 20);
+  assert.deepEqual(bad.problems, [{ slug: "mom", index: 3, title: "Ch2 下", pages: 22 }]);
+  const single = await jsonB(["check", vault, "mom"]);
+  assert.deepEqual(single.problems, bad.problems);
+  const badText = await b(["check", vault]);
+  assert.match(badText.stdout, /^mom 第 3 段 Ch2 下 22 页，超过 20 页$/m);
+  assert.equal(await readBook(vault, "mom"), fat, "check 不改书页");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("today：self 列所有在读的非导读书，按 compareBooks 排", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
+  await writeBook(vault, "c", C_FIELDS, C_BODY);
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const result = await jsonB(["today", vault, "--today", "2026-12-02"]);
+  assert.deepEqual(
+    result.self.map((view) => view.slug),
+    ["epp", "mom"],
+    "epp 有 order 1 在前，mom 在后；导读书 c 不进 self",
+  );
+  assert.equal(result.self[0].slot, "planned");
+  assert.equal(result.self[1].slot, "free");
+  assert.equal(result.planned.slug, "epp");
+  assert.equal(result.free.slug, "mom");
+  assert.equal(result.guided.length, 1);
+  assert.equal(result.guided[0].slug, "c");
   await rm(vault, { recursive: true, force: true });
 });

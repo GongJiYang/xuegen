@@ -16,6 +16,8 @@
 //   node bookshelf.mjs extract <vault> <slug> --page <n> --text <原句> [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs card <vault> <slug> --index <逗号分隔的序号> [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs target <vault> <slug> (--date YYYY-MM-DD | --clear) [--json]
+//   node bookshelf.mjs week <vault> [--today YYYY-MM-DD] [--from YYYY-MM-DD] [--json]
+//   node bookshelf.mjs check <vault> [<slug>] [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
 // 写入命令（done / after / extract / card / pause / resume / target）写完、重画 index.md 后
 // 各记一笔 jj（库是 jj 仓库时）；提交失败或跳过不阻断，--json 里有 committed。
@@ -31,6 +33,9 @@
 // 读完自动开 order 最小的 queued；计划外同时最多一本在读。只排页码与日期，不估时长。
 // 导读书一段 = `## 分段` 里的一行（不按 10 页切），只在 days 的星期读，
 // 同日可读两段、读完不开下一本；排期算法在 shelf-guided.mjs。
+// `pace: segments` 的自读书 `## 分段` 一行一段（学根按目录切，≤ 20 页），`days`
+// 写了就只在那几天读；没有 pace 的旧书照旧按 10 页切、每天一块。
+// 书房每天合计 ≤ 30 页（自读 + 导读，课后读不算），`week` 报告、不拦。
 import { readFile, writeFile, readdir, rename, mkdir } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve, basename } from "node:path";
@@ -44,7 +49,7 @@ import {
   parseAfterReads,
   parsePageList,
 } from "./shelf-after.mjs";
-import { guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
+import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
 // 页码列表的解析与格式化挪在 shelf-after.mjs（课后读与 coreOverlap 共用），这里继续导出。
@@ -59,6 +64,7 @@ const FIELD_ORDER = [
   "order",
   "status",
   "subject",
+  "pace",
   "days",
   "limit",
   "title",
@@ -367,6 +373,38 @@ export function chunksOf(segments) {
   return chunks;
 }
 
+// 用户 11-30 定：自读一段 ≤ 20 页（导读不受限），书房每天合计 ≤ 30 页（课后读不算）。
+export const SEGMENT_CAP = 20;
+export const DAILY_CAP = 30;
+
+// 新加的自读书写 `pace: segments`：`## 分段` 每行就是一天读的一段（学根按目录切）。
+export function isPaced(page) {
+  return bookSlot(page) !== "guided" && field(page, "pace") === "segments";
+}
+
+// 自读书的块：pace: segments 一行一块；旧书按 10 页切。
+export function selfChunks(page) {
+  const segments = parseSegments(page.body);
+  return isPaced(page) ? segments.map((segment, i) => ({ index: i + 1, ...segment })) : chunksOf(segments);
+}
+
+// 自读书一周哪几天读：`days` 没写 = 每天（null）；导读书不走这里。
+function selfDays(page) {
+  if (bookSlot(page) === "guided") return null;
+  const raw = field(page, "days");
+  if (raw === "") return null;
+  try {
+    return parseDays(raw);
+  } catch (error) {
+    fail(`${page.slug ?? ""} 的 days 写错了：${error.message}`);
+  }
+}
+
+// 从 from 起第 k 个读书日（k = 0 是 from 当天或之后的第一个）；没有 days 就是每天。
+function readDayAt(days, from, k) {
+  return days === null ? addDays(from, k) : guidedDayAt(days, from, k);
+}
+
 // 解析 `## 讲后读已读` 一节的各行 → [{pages, course, label, date}]（pages 保留原文），
 // 不匹配的行忽略；没有该节返回 []。旧书页的 `## 核心页已读` 同样认（两节都在就都读）。
 export function parseCoreRead(body) {
@@ -419,9 +457,9 @@ export function parseExtracts(body) {
 export function bookView(page, today) {
   const slot = bookSlot(page);
   const segments = parseSegments(page.body);
-  // 导读的一段 = `## 分段` 里的一行，不按 10 页切；其余书仍走 chunksOf。
+  // 导读的一段 = `## 分段` 里的一行，不按 10 页切；自读书走 selfChunks。
   const chunks =
-    slot === "guided" ? segments.map((segment, i) => ({ index: i + 1, ...segment })) : chunksOf(segments);
+    slot === "guided" ? segments.map((segment, i) => ({ index: i + 1, ...segment })) : selfChunks(page);
   const total = chunks.length;
   const position = bookPosition(page);
   const started = bookStarted(page);
@@ -451,10 +489,10 @@ export function bookView(page, today) {
       plannedEnd = nominal.length === 0 ? started || today : nominal[nominal.length - 1].date;
     }
   } else {
-    plannedEnd = addDays(started || today, Math.max(total - 1, 0));
+    plannedEnd = readDayAt(selfDays(page), started || today, Math.max(total - 1, 0));
     end = finished
       ? (lastRecord ?? today)
-      : addDays(nextReadDay(page, today), total - position - 1);
+      : readDayAt(selfDays(page), nextReadDay(page, today), total - position - 1);
   }
   const chunk = finished ? null : chunks[position];
   const doneToday = position > 0 && recordDate(page.body, position) === today;
@@ -494,36 +532,48 @@ export function bookView(page, today) {
   };
 }
 
-// 计划内排队书的预计读完日期（入参是 loadBooks 的结果）：按 order 升序（无 order 排最后）
-// 串起来，第一本从在读的计划内书 end 的次日起（没有在读的从 today 起），
-// 每本 end = start + total - 1，下一本接着前一本。只算 slot: planned 且 status: queued。
+// 排队书的预计起讫（入参是 loadBooks 的结果）：所有非导读的 queued 书按 order 升序
+// （无 order 排最后）串起来，第一本从占位者的 end 的次日起（没有占位者从 today 起），
+// 每本 start = 链上起点当天或之后的第一个读书日、end = 从 start 起第 total-1 个读书日，
+// 下一本接着前一本 end 的次日。占位者是「计划内」在读或暂停的书（旧数据里没有
+// free 占位；free 在读的书不顶位）。暂停的占位者哪天恢复未知，排队书的预计读完
+// 给不出来（空串，同「没日期」写空串的约定），但位子不被让出。
 // 排队书还没开始读，日期不能从今天算——否则会和在读的书重叠。
-// 返回 Map<slug, end>；非排队书不出现在 Map 里。
-export function queueEnds(books, today) {
-  const ends = new Map();
-  const planned = books
-    .filter(({ page }) => bookSlot(page) === "planned")
+// 返回 Map<slug, {start, end}>；非排队书不出现在 Map 里。
+function queueSpans(books, today) {
+  const spans = new Map();
+  const waiting = books
+    .filter(({ page }) => bookSlot(page) !== "guided")
     .map(({ slug, page }) => ({ slug, page, status: bookStatus(page), order: bookOrder(page) }))
     .sort(compareBooks);
-  // 暂停的计划内书仍占着「一次一本」的位子：它哪天恢复未知，排队书的预计读完
-  // 给不出来（空串，同「没日期」写空串的约定），但位子不被让出。
-  const occupant = planned.find((book) => book.status === "reading" || book.status === "paused");
+  const occupant = waiting.find(
+    (book) =>
+      bookSlot(book.page) === "planned" && (book.status === "reading" || book.status === "paused"),
+  );
   let start =
     occupant === undefined
       ? today
       : occupant.status === "paused"
         ? null
         : addDays(bookView(occupant.page, today).end, 1);
-  for (const { slug, page } of planned.filter((book) => book.status === "queued")) {
+  for (const { slug, page } of waiting.filter((book) => book.status === "queued")) {
     if (start === null) {
-      ends.set(slug, "");
+      spans.set(slug, { start: "", end: "" });
       continue;
     }
-    const total = chunksOf(parseSegments(page.body)).length;
-    const end = addDays(start, Math.max(total - 1, 0));
-    ends.set(slug, end);
+    const total = selfChunks(page).length;
+    const first = readDayAt(selfDays(page), start, 0);
+    const end = readDayAt(selfDays(page), first, Math.max(total - 1, 0));
+    spans.set(slug, { start: first, end });
     start = addDays(end, 1);
   }
+  return spans;
+}
+
+// queueSpans 的 end 视图：Map<slug, end>。
+export function queueEnds(books, today) {
+  const ends = new Map();
+  for (const [slug, span] of queueSpans(books, today)) ends.set(slug, span.end);
   return ends;
 }
 
@@ -629,15 +679,16 @@ export function planRows(page, today) {
   const started = bookStarted(page) || today;
   const position = bookPosition(page);
   const next = nextReadDay(page, today);
-  const chunks = chunksOf(parseSegments(page.body));
+  const days = selfDays(page);
+  const chunks = selfChunks(page);
   return {
     started,
     rows: chunks.map((chunk) => ({
       index: chunk.index,
       date:
         chunk.index <= position
-          ? (recordDate(page.body, chunk.index) ?? addDays(started, chunk.index - 1))
-          : addDays(next, chunk.index - position - 1),
+          ? (recordDate(page.body, chunk.index) ?? readDayAt(days, started, chunk.index - 1))
+          : readDayAt(days, next, chunk.index - position - 1),
       title: chunk.title,
       from: chunk.from,
       to: chunk.to,
@@ -660,8 +711,9 @@ export function planRows(page, today) {
 function scheduleRows(page, start, today) {
   const position = bookPosition(page);
   const status = bookStatus(page);
+  const days = selfDays(page);
   const rows = [];
-  for (const chunk of chunksOf(parseSegments(page.body))) {
+  for (const chunk of selfChunks(page)) {
     const base = {
       index: chunk.index,
       title: chunk.title,
@@ -671,17 +723,17 @@ function scheduleRows(page, start, today) {
     if (chunk.index <= position) {
       rows.push({
         ...base,
-        date: recordDate(page.body, chunk.index) ?? addDays(start, chunk.index - 1),
+        date: recordDate(page.body, chunk.index) ?? readDayAt(days, start, chunk.index - 1),
         done: true,
       });
       continue;
     }
     if (status === "queued") {
-      rows.push({ ...base, date: addDays(start, chunk.index - 1), done: false });
+      rows.push({ ...base, date: readDayAt(days, start, chunk.index - 1), done: false });
       continue;
     }
     if (status !== "reading") continue;
-    const planned = addDays(start, chunk.index - 1);
+    const planned = readDayAt(days, start, chunk.index - 1);
     if (planned < today) rows.push({ ...base, date: planned, done: false, missed: true });
   }
   if (status === "reading") {
@@ -769,14 +821,15 @@ function compareBooks(a, b) {
 
 async function commandList(vault, options, today) {
   const books = await loadBooks(vault);
-  const queue = queueEnds(books, today);
+  const queue = queueSpans(books, today);
   const range = scheduleRange(options);
   const items = books.map(({ slug, page }) => {
     const view = bookView(page, today);
     const status = bookStatus(page);
-    // 排队书的预计读完日期由 queueEnds 串接得出，不是从今天算；暂停的书
+    const chained = queue.get(slug);
+    // 排队书的预计读完日期由 queueSpans 串接得出，不是从今天算；暂停的书
     // 不再往后排，「没日期」照 done 书的写法给空串（同排队书的 started ""）。
-    const end = status === "paused" ? "" : (queue.get(slug) ?? view.end);
+    const end = status === "paused" ? "" : (chained?.end ?? view.end);
     const item = {
       slug,
       title: view.title,
@@ -816,20 +869,19 @@ async function commandList(vault, options, today) {
       item.nextDay = view.nextDay;
     }
     if (range !== null) {
-      // 排队书没有 started：queueEnds 给的是串接后的预计读完，
-      // 起点 = 读完日 − (段数 − 1)，与 queueEnds 的算法互逆；
+      // 排队书没有 started：queueSpans 给的是串接后的预计起讫，
+      // 起点直接取链上的 start（有 days 的书是链上起点后的第一个读书日）；
       // 被暂停书卡住的排队书没有预计日，不给日程。
-      const chainedEnd = queue.get(slug);
       const start =
-        status === "queued" && chainedEnd !== undefined && chainedEnd !== ""
-          ? addDays(chainedEnd, 1 - Math.max(view.total, 1))
+        status === "queued" && chained !== undefined && chained.end !== ""
+          ? chained.start
           : bookStarted(page) || today;
       item.schedule =
         view.slot === "guided"
           ? guidedRows(page, today).filter(
               (row) => row.date >= range.from && row.date <= range.to,
             )
-          : status === "queued" && chainedEnd === ""
+          : status === "queued" && chained?.end === ""
             ? []
             : scheduleRows(page, start, today).filter(
                 (row) => row.date >= range.from && row.date <= range.to,
@@ -874,7 +926,17 @@ async function commandToday(vault, options, today) {
     .filter((book) => bookSlot(book.page) === "guided" && bookStatus(book.page) === "reading")
     .map((book) => bookView(book.page, today))
     .filter((view) => view.nextDay === today);
+  // self：所有在读的非导读书（planned + free），按 compareBooks 排。
+  // 书架还没有 pace: segments 的书时不加这个键——全旧书的输出一字不差。
+  const self = books
+    .filter((book) => bookSlot(book.page) !== "guided" && bookStatus(book.page) === "reading")
+    .sort((a, b) => compareBooks(
+      { slug: a.slug, status: "reading", order: bookOrder(a.page) },
+      { slug: b.slug, status: "reading", order: bookOrder(b.page) },
+    ))
+    .map((book) => bookView(book.page, today));
   const result = { planned: pick("planned"), free: pick("free"), guided };
+  if (books.some((book) => isPaced(book.page))) result.self = self;
   output(options, result, () => {
     const line = (label, view) => {
       if (view === null) return `${label}：没有在读的书。`;
@@ -969,12 +1031,12 @@ function commitNote(committed) {
   return `\n（没有记进 jj：${reason}）`;
 }
 
-// 读完一本计划内的书后，自动开 order 最小的 planned queued：
+// 读完一本书后，自动开 order 最小的非导读 queued：
 // status → reading、started → 明天、position → 0，并写入它的排期表。
 async function startNextPlanned(vault, today) {
   const books = await loadBooks(vault);
   const queued = books
-    .filter((book) => bookSlot(book.page) === "planned" && bookStatus(book.page) === "queued")
+    .filter((book) => bookSlot(book.page) !== "guided" && bookStatus(book.page) === "queued")
     .sort((a, b) => compareBooks(
       { slug: a.slug, status: "queued", order: bookOrder(a.page) },
       { slug: b.slug, status: "queued", order: bookOrder(b.page) },
@@ -1001,7 +1063,7 @@ async function commandDone(vault, positional, options, today) {
   const chunks =
     slot === "guided"
       ? parseSegments(page.body).map((segment, i) => ({ index: i + 1, ...segment }))
-      : chunksOf(parseSegments(page.body));
+      : selfChunks(page);
   const position = bookPosition(page);
   const chunk = chunks[position];
   if (!chunk) fail(`${slug} 没有下一段（position=${position}，共 ${chunks.length} 段）`);
@@ -1031,7 +1093,11 @@ async function commandDone(vault, positional, options, today) {
   await writeAtomic(file, renderPage(page.fields, page.body));
 
   let next = null;
-  if (finished && bookSlot(page) === "planned") next = await startNextPlanned(vault, today);
+  // 读完自动开下一本：planned 照旧；paced 自读书（pace: segments）也接。
+  // 旧的 free 书（没写 pace）不触发——计划外读完不开下一本是旧行为，不能动。
+  if (finished && (bookSlot(page) === "planned" || isPaced(page))) {
+    next = await startNextPlanned(vault, today);
+  }
   await writeIndex(vault, today);
   // 自动开的下一本书页也写过了，进同一笔。
   const committed = commitShelf(vault, `读书 ${slug} ${today}`, next ? [slug, next] : [slug]);
@@ -1281,6 +1347,8 @@ function indexLine(view, status, end, shelfName, after) {
 }
 
 const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
+// week 命令的输出按周一起排：from 一定是周一，第 i 天就是这个数组的第 i 项。
+const WEEKDAY_ORDER = ["一", "二", "三", "四", "五", "六", "日"];
 
 // 导读书的 index 行：`- [[shelf/<slug>|<short>]] · <title> · <n>/<N> 节 · 每周 <一、三> · 预计 <日期> 读完`；
 // 暂停的导读书没有预计日，写「已暂停」。
@@ -1367,6 +1435,103 @@ async function commandIndex(vault, options, today) {
   output(options, { file, text }, () => `${text}${options.write ? `\n（已写入 ${file}）` : ""}`);
 }
 
+// date 所在那周的周一（一周从周一开始、周日结束）。
+function mondayOf(date) {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((day + 6) % 7));
+}
+
+// week：from 起 7 天（默认 today 所在那周的周一到周日）每天的合计页数。
+// 只算在读的书：已读的段按读书记录的日期计、missed 的行不算；每天合计超过
+// DAILY_CAP 就标 over——只报告，不拦写入。
+async function commandWeek(vault, options, today) {
+  let from;
+  if (options.from === undefined) {
+    from = mondayOf(today);
+  } else {
+    if (!isDate(String(options.from))) fail(`--from 日期非法：${options.from}`);
+    if (mondayOf(String(options.from)) !== String(options.from)) fail("--from 要是周一");
+    from = String(options.from);
+  }
+  const to = addDays(from, 6);
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    date: addDays(from, i),
+    weekday: WEEKDAY_ORDER[i],
+    total: 0,
+    books: new Map(),
+  }));
+  for (const { slug, page } of await loadBooks(vault)) {
+    if (bookStatus(page) !== "reading") continue;
+    const slot = bookSlot(page);
+    const rows =
+      slot === "guided"
+        ? guidedRows(page, today)
+        : scheduleRows(page, bookStarted(page) || today, today);
+    for (const row of rows) {
+      if (row.missed === true) continue;
+      const at = daysBetween(from, row.date);
+      if (at < 0 || at > 6) continue;
+      const day = days[at];
+      const pages = row.to - row.from + 1;
+      day.total += pages;
+      const entry = day.books.get(slug) ?? { slug, short: bookShort(page, slug), slot, pages: 0 };
+      entry.pages += pages;
+      day.books.set(slug, entry);
+    }
+  }
+  const result = {
+    from,
+    to,
+    cap: DAILY_CAP,
+    days: days.map((day) => ({
+      date: day.date,
+      weekday: day.weekday,
+      total: day.total,
+      over: day.total > DAILY_CAP,
+      books: [...day.books.values()].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)),
+    })),
+  };
+  output(options, result, () =>
+    result.days
+      .map(
+        (day) =>
+          `${day.date.slice(5)} 周${day.weekday} ${day.total} 页` +
+          (day.books.length === 0
+            ? ""
+            : `（${day.books.map((book) => `${book.short} ${book.pages}`).join(" · ")}）`) +
+          (day.over ? `，超过 ${DAILY_CAP} 页` : ""),
+      )
+      .join("\n"),
+  );
+}
+
+// check：paced 自读书（pace: segments）的段长体检——一段超过 SEGMENT_CAP 页就报出来。
+// 只报告：不写任何文件，ok: false 退出码仍是 0。给了 slug 只查那本。
+async function commandCheck(vault, positional, options) {
+  const targets =
+    positional[0] === undefined ? await loadBooks(vault) : [await loadBook(vault, positional[0])];
+  const problems = [];
+  for (const { slug, page } of targets) {
+    if (!isPaced(page)) continue;
+    for (const chunk of selfChunks(page)) {
+      const pages = chunk.to - chunk.from + 1;
+      if (pages > SEGMENT_CAP) {
+        problems.push({ slug, index: chunk.index, title: chunk.title, pages });
+      }
+    }
+  }
+  output(options, { ok: problems.length === 0, cap: SEGMENT_CAP, problems }, () =>
+    problems.length === 0
+      ? `check: 都不超过 ${SEGMENT_CAP} 页`
+      : problems
+          .map(
+            (problem) =>
+              `${problem.slug} 第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${SEGMENT_CAP} 页`,
+          )
+          .join("\n"),
+  );
+}
+
 // 统一输出：--json 输出机器可读，否则调用 render（字符串或函数）。
 function output(options, data, render) {
   if (options.json) {
@@ -1396,6 +1561,8 @@ function usage() {
     "  node bookshelf.mjs extract <vault> <slug> --page <n> --text <原句> [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs card <vault> <slug> --index <逗号分隔的序号> [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs target <vault> <slug> (--date YYYY-MM-DD | --clear) [--json]",
+    "  node bookshelf.mjs week <vault> [--today YYYY-MM-DD] [--from YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs check <vault> [<slug>] [--json]",
     "",
     "<vault> 为 Wiki 库根目录，须包含 wiki/ 子目录；书页在 wiki/shelf/<slug>.md。",
     "done：记完一段（position+1、追加读书记录）；读完时置 done，计划内的书自动开",
@@ -1410,6 +1577,11 @@ function usage() {
     "extract：在 `## 摘录` 末尾存一句摘录（行尾标 `#待做卡`）。",
     "card：把 `## 摘录` 里指定序号的 `#待做卡` 改成 `#卡/<today>`。",
     "target：设/清书页的目标日期（frontmatter 裸日期），只和预计读完对比，不改排期。",
+    "week：一周（默认 today 所在那周的周一到周日，--from 要周一）每天在读书目",
+    "的页数合计，超过 30 页标出来——只报告，不拦。",
+    "check：检查 pace: segments 的自读书每段 ≤ 20 页，超的段列出来；不写文件。",
+    "书页 frontmatter 的 pace: segments 表示 `## 分段` 每行就是一天读的一段（不按",
+    "10 页切）；days（mon,wed 逗号分隔）写了就只在那几天读，没写每天读。",
     "写入命令（done / after / extract / card / pause / resume / target）写完、重画 index.md 后",
     "各记一笔 jj（库是 jj 仓库时）；提交失败或跳过不阻断，--json 里有 committed。",
     "",
@@ -1486,6 +1658,14 @@ async function main() {
     const vault = vaultArg();
     requireVault(vault);
     await commandTarget(vault, positional.slice(1), options, today);
+  } else if (command === "week") {
+    const vault = vaultArg();
+    requireVault(vault);
+    await commandWeek(vault, options, today);
+  } else if (command === "check") {
+    const vault = vaultArg();
+    requireVault(vault);
+    await commandCheck(vault, positional.slice(1), options);
   } else {
     fail(`未知命令：${command}`);
   }
