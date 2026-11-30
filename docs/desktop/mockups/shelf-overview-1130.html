@@ -1,0 +1,146 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>书房进度表 · 进度条重画（11-30）</title>
+<style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g4:#e8e8e7;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a9:#1aa3ff;--a11:#0a65a0;--a4:#d6ecfb;--warn:#8a5a00;--done:#2f7a50;--card:#ffffff}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1240px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}h3{font-size:14px;margin:0 0 10px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:110ch}.lead b{color:var(--g12)}
+.dlg{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:20px 24px 24px;margin-top:10px}
+.opts{display:grid;grid-template-columns:1fr;gap:16px}
+.tag{display:inline-block;font-size:12px;line-height:16px;padding:1px 6px;border-radius:4px;background:var(--g4);color:var(--g11);margin-left:8px;vertical-align:1px}
+.tag.rec{background:var(--a4);color:var(--a11)}
+/* boxed book switcher = .bear-pb-seg */
+.seg{display:inline-flex;border:1px solid var(--g7);border-radius:4px;overflow:hidden;margin-bottom:16px}
+.seg span{padding:4px 12px;font-size:14px;line-height:20px;color:var(--g11)}
+.seg span+span{border-left:1px solid var(--g7)}
+.seg .on{background:var(--g12);color:var(--card)}
+.title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.title b{font-size:16px;line-height:24px}.title span{font-size:13px;color:var(--g11)}
+/* 方案 B：三行对照 */
+.cmp{display:grid;grid-template-columns:56px 200px 1fr;gap:10px 14px;align-items:center;font-size:14px;line-height:20px}
+.cmp .lb{color:var(--g11);font-size:13px}
+.cmp .tx small{color:var(--g11);font-size:13px}
+.bar{position:relative;height:8px;background:var(--g4);border-radius:4px;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0}
+.bar i.done{left:0;background:var(--done);border-radius:4px}
+.bar i.today{background:var(--a9);border-left:2px solid var(--card)}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chips i{width:12px;height:12px;border-radius:3px;border:1.5px solid var(--g8)}
+.chips i.owe{border-color:var(--warn)}
+.chips i.ok{background:var(--done);border-color:var(--done)}
+.q{color:var(--g11)}
+/* 方案 A：精简横轴 */
+.ov{display:grid;grid-template-columns:56px 1fr 190px;gap:8px 12px;align-items:center;font-size:13px;line-height:16px;color:var(--g11)}
+.axis{position:relative;height:16px;font-size:12px}.axis span{position:absolute;transform:translateX(-50%)}
+.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
+.lane{position:relative;height:10px;background:var(--g3);border-radius:3px}
+.lane i{position:absolute;top:0;bottom:0;border-radius:2px}
+.lane i.done{background:var(--done)}.lane i.today{background:var(--a9)}
+.lane i.owe{background:var(--warn)}.lane i.later{background:var(--g8)}
+.lane i.skip{background:repeating-linear-gradient(45deg,var(--g7) 0 3px,var(--g3) 3px 6px)}
+.ov .end{color:var(--g12)}
+/* 方案 C */
+.txt p{margin:0 0 6px}.txt b{font-weight:600}
+/* spec */
+table.spec{border-collapse:collapse;font-size:13px;line-height:20px;margin-top:8px;width:100%;background:var(--card)}
+table.spec td,table.spec th{border-top:1px solid var(--g7);padding:6px 10px;vertical-align:top;text-align:left}
+table.spec th{color:var(--g11);font-weight:500}
+table.spec td:first-child{white-space:nowrap;font-weight:700}
+table.spec tr.ask td:first-child{color:#b3261e}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+</style>
+<div class="doc">
+<h1>书房进度表 · 进度条重画</h1>
+<p class="lead">你 11-30 说进度条「看着奇怪、无效」。问题在于：横轴 759 页，三条道都是一格格「排着」的空框，真正有内容的只有左边一小段；课后读是细到看不清的刻度；还得对着图例才看得懂。<b>你打开这里想知道的其实是三件事：主课讲到哪、课后读欠多少、自读跟得上吗。</b>下面三种画法都用 Epp 11-30 的真实数据，请挑一种。表格（逐节表）不动。</p>
+
+<h2>方案 B · 三行对照（推荐）</h2>
+<p class="lead">每种读法一行：一根短条 + 一句话。主课和自读两根条用同一把尺（这本要读的 737 页），所以长短能直接比；课后读按「处」画小方块，橙框 = 已经讲过、还没读，灰框 = 课还没讲。没有图例、没有页码轴（逐节表里有）。</p>
+<div class="dlg">
+  <div class="seg"><span class="on">Epp</span><span>C 语言（导读）</span><span>数据结构（导读）</span><span>CTM（排队）</span></div>
+  <div class="title"><b>Discrete Mathematics with Applications（Epp, 5th ed）</b><span>每天一段（≤ 10 页）· 没设目标日期</span></div>
+  <div class="cmp">
+    <span class="lb">主课讲</span>
+    <div class="bar"><i class="done" style="width:17.6%"></i><i class="today" style="left:17.6%;width:3.9%"></i></div>
+    <span class="tx">讲到 p.130（D1–D4）· 今天 D5 讲 §3.3–3.4 <small>· 预计 01-04 讲完</small></span>
+
+    <span class="lb">课后读</span>
+    <div class="chips"><i class="owe"></i><i class="owe"></i><i class="owe"></i><i class="owe"></i><i></i></div>
+    <span class="tx">还欠 4 处 · 48 页 <small>· 最早原排 11-10 · 第 5 处等 D5 讲完</small></span>
+
+    <span class="lb">自读</span>
+    <div class="bar"></div>
+    <span class="tx">0 / 81 段 · 今天第 1 段 pp.1–9 <small>· 预计 02-18 读完 · 比主课晚 130 页</small></span>
+  </div>
+</div>
+
+<div class="pair">
+<div>
+<p class="lead" style="margin-top:16px"><b>导读书</b>（照 <code>converge.html</code> 只一行）：</p>
+<div class="dlg">
+  <div class="seg"><span>Epp</span><span class="on">C 语言（导读）</span><span>数据结构（导读）</span><span>CTM（排队）</span></div>
+  <div class="title"><b>Effective C（第 2 版）</b><span>导读日读一节</span></div>
+  <div class="cmp">
+    <span class="lb">导读</span>
+    <div class="bar"></div>
+    <span class="tx">0 / 14 节 · 今天第 1 节 pp.1–11 <small>· 预计 01-13 读完</small></span>
+  </div>
+</div>
+</div>
+<div>
+<p class="lead" style="margin-top:16px"><b>排队的书</b>：自读还没开始，<b>不画「今天」</b>，只说什么时候开始。</p>
+<div class="dlg">
+  <div class="seg"><span>Epp</span><span>C 语言（导读）</span><span>数据结构（导读）</span><span class="on">CTM（排队）</span></div>
+  <div class="title"><b>Concepts, Techniques, and Models…（Van Roy & Haridi）</b></div>
+  <div class="cmp">
+    <span class="lb">主课讲</span>
+    <div class="bar"><i class="done" style="width:23.2%"></i></div>
+    <span class="tx">讲到 p.165（D1–D3）<small>· 明天 D4 · 预计 12-29 讲完</small></span>
+    <span class="lb">课后读</span>
+    <div class="chips"><i class="owe"></i><i class="owe"></i><i class="owe"></i></div>
+    <span class="tx">还欠 3 处 · 47 页 <small>· 最早原排 11-16</small></span>
+    <span class="lb">自读</span>
+    <div class="bar"></div>
+    <span class="tx q">排队 · Epp 读完后 02-19 开始 <small>· 预计 05-08 读完</small></span>
+  </div>
+</div>
+</div>
+</div>
+
+<h2>方案 A · 保留页码横轴，只画有用的</h2>
+<p class="lead">还是按页码画三条道，但去掉一格格的「排着」空框，只画：讲过 / 读过（绿）、今天（蓝）、欠着的课后读（橙）、课还没讲的课后读（灰）、这本不读（斜纹）。每条道右边直接写数字，图例只留两项。好处是能看到「在书里的位置」；缺点是书刚开头时三条道大多还是空的。</p>
+<div class="dlg">
+  <div class="ov">
+    <span></span>
+    <div class="axis"><span style="left:0">p.1</span><span style="left:14.1%">Ch3</span><span style="left:21.1%">Ch4</span><span style="left:33.9%">Ch5</span><span style="left:49.6%">Ch6</span><span style="left:64.1%">Ch8</span><span style="left:74.2%">Ch9</span><span style="left:89.2%">Ch10</span><span style="left:100%">p.759</span></div>
+    <span></span>
+    <span>主课讲</span>
+    <div class="lane"><i class="done" style="left:0;width:17.1%"></i><i class="today" style="left:17.3%;width:3.6%"></i><i class="skip" style="left:86.2%;width:2.9%"></i></div>
+    <span class="end">讲到 p.130 · 今天 D5</span>
+    <span>课后读</span>
+    <div class="lane"><i class="owe" style="left:0;width:0.7%"></i><i class="owe" style="left:0.8%;width:0.8%"></i><i class="owe" style="left:2.2%;width:0.7%"></i><i class="owe" style="left:3.1%;width:0.6%"></i><i class="owe" style="left:5.2%;width:2%"></i><i class="owe" style="left:8.6%;width:1.3%"></i><i class="owe" style="left:14.3%;width:2.3%"></i><i class="later" style="left:17.4%;width:2.8%"></i><i class="skip" style="left:86.2%;width:2.9%"></i></div>
+    <span class="end">还欠 4 处 · 48 页</span>
+    <span>自读</span>
+    <div class="lane"><i class="today" style="left:0;width:1.2%"></i><i class="skip" style="left:86.2%;width:2.9%"></i></div>
+    <span class="end">0 / 81 段 · 预计 02-18</span>
+  </div>
+  <p style="font-size:12px;color:var(--g11);margin:10px 0 0">绿 讲过 / 读过　蓝 今天　橙 欠着</p>
+</div>
+
+<h2>方案 C · 不画图，只写三句话</h2>
+<p class="lead">最省地方；但看不出「比例」。</p>
+<div class="dlg txt">
+  <p><b>主课讲</b>　讲到 p.130（D1–D4），今天 D5 讲 §3.3–3.4，预计 01-04 讲完。</p>
+  <p><b>课后读</b>　还欠 4 处、48 页，最早原排 11-10。</p>
+  <p><b>自读</b>　　0 / 81 段，今天第 1 段 pp.1–9，预计 02-18 读完。</p>
+</div>
+
+<h2>改动清单</h2>
+<table class="spec">
+<tr><th>#</th><th>改什么</th><th>来源</th></tr>
+<tr><td>1</td><td>排队的书不画「今天读到这」，图例 / 文字里也不出现「今天」；自读那行写「排队 · X 读完后 MM-DD 开始」</td><td>你 11-30 定（去掉）</td></tr>
+<tr><td>2</td><td>按书切换改成方框分段按钮，样子同总控「周 / 月」（<code>.bear-pb-seg</code>：1px 灰框、4px 圆角、选中深底白字）</td><td>你 11-30 定（改方框）</td></tr>
+<tr class="ask"><td>3</td><td>进度条换成方案 B（三行对照）／ A ／ C，挑一个</td><td>你 11-30 说「无效可视化」；画法是我出的</td></tr>
+<tr class="ask"><td>4</td><td>弹框下面原来那块「书房 · 计划内」里也有一根进度条（现在是 0% 的空条），和上面重复。建议<b>弹框里不再显示这块的标题、空条和「已读 0 / 81 段」</b>，只留「今天 / 接下来几天 / 摘录」；侧栏抽屉里（没有进度表）照旧</td><td>我建议</td></tr>
+</table>
+</div>

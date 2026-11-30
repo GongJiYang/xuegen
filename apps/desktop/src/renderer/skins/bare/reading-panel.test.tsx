@@ -5,9 +5,11 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReadingPanelProps } from "../contract.js";
 import type { ShelfBookView } from "../../core/board/shelf-view.js";
+import type { ShelfOverview } from "@shared/shelf-overview.js";
+import { shelfOverviewView } from "../../core/shelf-overview/view.js";
 import { strings } from "../../core/strings.js";
 import { ReadingPanel } from "./panels.js";
 
@@ -28,6 +30,21 @@ const BOOK: ShelfBookView = {
   extracts: [{ page: 16, text: "乙", carded: null }],
   pending: 1,
 };
+
+const OVERVIEW: ShelfOverview = {
+  slug: "bt", title: "Book Title", short: "BT", slot: "planned", status: "reading",
+  today: "2026-11-30",
+  axis: { from: 1, to: 10 },
+  chapters: [{ label: "Ch1", page: 1 }],
+  nowPage: 1, target: null, targetPage: null, coreRead: [],
+  sections: [{
+    index: 1, title: "Ch1", from: 1, to: 10, lessons: [], afterReads: [],
+    blocks: { total: 1, read: 0, first: "2026-11-30", last: "2026-11-30", today: null },
+  }],
+  skips: [],
+};
+
+const TABLE = shelfOverviewView(OVERVIEW);
 
 function baseProps(overrides: Partial<ReadingPanelProps> = {}): ReadingPanelProps {
   return {
@@ -50,5 +67,30 @@ describe("Bare reading panel · 书房", () => {
     expect(screen.getByText(`${BOOK.title} · ${strings.reading.shelfMeta(1, 81, BOOK.end)}`)).toBeTruthy();
     expect(screen.getByText(BOOK.next ?? "")).toBeTruthy();
     expect(screen.getByRole("button", { name: strings.reading.shelfCards(1) })).toBeTruthy();
+  });
+
+  it("shows the whole-book progress table and switches books", () => {
+    const onSelect = vi.fn();
+    render(
+      <ReadingPanel
+        {...baseProps({
+          shelfOverview: {
+            tabs: [
+              { slug: "epp", label: "Epp" },
+              { slug: "ctm", label: "CTM（排队）" },
+            ],
+            selected: "epp",
+            onSelect,
+            view: { status: "ready", value: TABLE },
+          },
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "CTM（排队）" }));
+    expect(onSelect).toHaveBeenCalledWith("ctm");
+    expect(screen.getByText(TABLE.meta)).toBeTruthy();
+    const row = TABLE.rows[0]!;
+    expect(screen.getByText(`${row.title} · ${row.pages} · ${row.self.text}`)).toBeTruthy();
   });
 });

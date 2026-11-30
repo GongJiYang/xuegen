@@ -17,6 +17,7 @@ import type { ShelfBookView } from "../../core/board/shelf-view.js";
 import { dueLabel, isDueNow } from "../../core/board/reading-due.js";
 import { todayKey } from "../../core/today.js";
 import { ReadingRow } from "./reading-row.js";
+import { ShelfOverviewBlock } from "./shelf-overview.js";
 import { strings } from "../../core/strings.js";
 
 const PRIORITIES: { id: ReadingPriority; label: string }[] = [
@@ -94,7 +95,7 @@ function BookBlock({ book, onShelfCards }: { book: ShelfBookView; onShelfCards: 
   );
 }
 
-export function ReadingPanel({ shelf, queue, sources, onAdd, onClip, onReview, onShelfCards, focus, onFocusHandled }: ReadingPanelProps) {
+export function ReadingPanel({ shelf, queue, sources, shelfOverview, onAdd, onClip, onReview, onShelfCards, focus, onFocusHandled }: ReadingPanelProps) {
   const [value, setValue] = useState("");
   const [priority, setPriority] = useState<ReadingPriority>("medium");
   const [dueToday, setDueToday] = useState(true);
@@ -139,6 +140,7 @@ export function ReadingPanel({ shelf, queue, sources, onAdd, onClip, onReview, o
 
   return (
     <section className="bear-read" aria-label={strings.tools.reading}>
+      {shelfOverview !== undefined && <ShelfOverviewBlock panel={shelfOverview} />}
       {shelf.status === "loading" && <p className="bear-muted">{strings.today.loading}</p>}
       {shelf.status === "error" && <p role="alert">{shelf.message}</p>}
       {shelf.status === "ready" &&

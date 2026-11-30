@@ -46,7 +46,7 @@ import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
 import type { PinBoard } from "../core/chat/pin-board.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
-import type { ShelfPanelView } from "../core/board/shelf-view.js";
+import type { ShelfOverviewProps, ShelfPanelView } from "../core/board/shelf-view.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
@@ -667,7 +667,7 @@ export interface AddedReading {
   due: string;
 }
 
-export interface ReadingPanelProps extends ToolPanelProps {
+export interface ReadingPanelProps extends ToolPanelProps, ShelfOverviewProps {
   /** The 书房 section above the queue (`shelf.list` through `shelfPanel`). */
   shelf: AsyncState<ShelfPanelView>;
   /** The whole queue (excluding done), sorted by due date. */
