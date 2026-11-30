@@ -2,7 +2,7 @@
 
 ## ▶ 下一步（新会话直接从这里开始）
 11-28 用户定：**书房优先**。PR #42（#40 跨月课后读）、PR #44（#43 `shelf.overview`）11-30 已合并，issue 已关。顺序：
-1. **书房进度表界面已做完，没提交**（DeepSeek B1–B3 + 返修 r1/r2；单 `docs/desktop/batch-shelf-overview-*.md`）：用户 11-30 批准 `mockups/shelf-overview-1130.html` 方案 B（三行对照代替横轴三条道）、按书切换改方框、排队书不画「今天」、弹框里下面各本书不再画细进度条。全检过（1866 测试），用户 11-30 看过截图同意；分支 `shelf-overview-ui` 已开 PR 等合并（合并后删 `/tmp/xg-shelf`（先 `chmod -R u+w`））。
+1. **书房进度表界面已做完，PR 等合并**（DeepSeek B1–B3 + 返修 r1/r2；单 `docs/desktop/batch-shelf-overview-*.md`）：用户 11-30 批准 `mockups/shelf-overview-1130.html` 方案 B（三行对照代替横轴三条道）、按书切换改方框、排队书不画「今天」、弹框里下面各本书不再画细进度条。全检过（1866 测试），用户 11-30 看过截图同意；分支 `shelf-overview-ui` 已开 PR 等合并（合并后删 `/tmp/xg-shelf`（先 `chmod -R u+w`））。
 2. 书房**排书重设计**（11-16 定：每天总量上限、AI 按目录排节奏、任何书可陪读、PDF 默认复制进 `raw/books/`、加书预览大白话 + 显示每天总量、旧加书表单「建一门带读课」要改）出稿给用户批。
 3. 之后 #41（`cycle.mjs --today` 内存顺延投影；单 `docs/platform/batch-rest-2-cycle-project.md`，issue 已开，没贴 agent-ready）→ 给 #35 贴回 agent-ready → #38。
 
