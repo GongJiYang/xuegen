@@ -2538,3 +2538,301 @@ test("today：self 列所有在读的非导读书，按 compareBooks 排", async
   assert.equal(result.guided[0].slug, "c");
   await rm(vault, { recursive: true, force: true });
 });
+
+// ---- B2：加书草稿 draft list / check / accept / drop ----
+
+// 草稿：学根写在 wiki/shelf/.drafts/<slug>.md，格式同书页，多一个 reason 字段。
+const DRAFT_MOM_FIELDS = {
+  kind: "book",
+  slot: "free",
+  pace: "segments",
+  days: "mon,tue,wed,thu,fri",
+  title: '"The Mom Test"',
+  short: '"Mom"',
+  reason: '"例子多、读得快，一段 15 页左右正好一口气读完"',
+};
+const DRAFT_MOM_BODY =
+  "# The Mom Test\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 pp.17–30\n3. Ch2 下 pp.31–42\n\n## 读书记录\n";
+const DRAFT_MOM_FAT_BODY =
+  "# The Mom Test\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 pp.17–30\n3. Ch2 下 pp.31–52\n\n## 读书记录\n";
+// ctm2：旧书（没有 pace），7 块每天一块，planned 排队 order 2，排在 epp 后 12-07 至 12-13。
+const CTM2_FIELDS = {
+  kind: "book",
+  slot: "planned",
+  order: 2,
+  status: "queued",
+  title: '"CTM2"',
+  short: '"CTM2"',
+  started: '""',
+  position: 0,
+};
+
+async function writeDraft(vault, slug, fields, body) {
+  const file = join(vault, "wiki", "shelf", ".drafts", `${slug}.md`);
+  await mkdir(dirname(file), { recursive: true });
+  const fm = Object.entries(fields).map(([key, value]) => `${key}: ${value}`);
+  const text = ["---", ...fm, "---", "", body].join("\n");
+  await writeFile(file, `${text}${text.endsWith("\n") ? "" : "\n"}`, "utf8");
+  return file;
+}
+
+function draftFile(vault, slug) {
+  return join(vault, "wiki", "shelf", ".drafts", `${slug}.md`);
+}
+
+// B2 测试库：epp 在读（11-30 起 7 块）、c 导读（周一三）、ctm2 排队。
+async function makeDraftVault() {
+  const vault = await makeVault();
+  await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
+  await writeBook(vault, "c", C_FIELDS, C_BODY);
+  await writeBook(vault, "ctm2", CTM2_FIELDS, EPP_BODY);
+  return vault;
+}
+
+test("draft check：不 fits 时给 light-days / queue / ignore-cap 三种排法", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const check = await jsonB(["draft", "check", vault, "mom", "--today", "2026-11-30"]);
+  assert.deepEqual(check, {
+    slug: "mom",
+    title: "The Mom Test",
+    short: "Mom",
+    slot: "free",
+    reason: "例子多、读得快，一段 15 页左右正好一口气读完",
+    pages: 42,
+    segments: 3,
+    segmentPages: { min: 12, max: 16 },
+    problems: [],
+    fits: false,
+    recommended: "light-days",
+    options: [
+      {
+        kind: "light-days",
+        days: "mon,tue,thu,fri,sun",
+        start: "2026-12-01",
+        end: "2026-12-04",
+        maxDaily: 25,
+        overDays: [],
+        shifted: [],
+      },
+      {
+        kind: "queue",
+        days: "mon,tue,wed,thu,fri",
+        start: "2026-12-07",
+        end: "2026-12-09",
+        maxDaily: 16,
+        overDays: [],
+        shifted: [{ slug: "ctm2", short: "CTM2", from: "2026-12-13", to: "2026-12-16" }],
+      },
+      {
+        kind: "ignore-cap",
+        days: "mon,tue,wed,thu,fri",
+        start: "2026-12-01",
+        end: "2026-12-03",
+        maxDaily: 40,
+        overDays: ["2026-12-02"],
+        shifted: [],
+      },
+    ],
+  });
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft check：fits 时只给 as-is（删掉导读 c 后 12-02 不再超上限）", async () => {
+  const vault = await makeDraftVault();
+  await rm(join(vault, "wiki", "shelf", "c.md"));
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const check = await jsonB(["draft", "check", vault, "mom", "--today", "2026-11-30"]);
+  assert.equal(check.fits, true);
+  assert.equal(check.recommended, "as-is");
+  assert.deepEqual(check.options, [
+    {
+      kind: "as-is",
+      days: "mon,tue,wed,thu,fri",
+      start: "2026-12-01",
+      end: "2026-12-03",
+      maxDaily: 25,
+      overDays: [],
+      shifted: [],
+    },
+  ]);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft check：超过 20 页的段进 problems、排法照算；导读草稿一段 34 页不报", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_FAT_BODY);
+  const check = await jsonB(["draft", "check", vault, "mom", "--today", "2026-11-30"]);
+  assert.deepEqual(check.problems, [{ slug: "mom", index: 3, title: "Ch2 下", pages: 22 }]);
+  assert.ok(check.options.length > 0, "problems 不挡排法计算");
+
+  await writeDraft(
+    vault,
+    "g34",
+    {
+      kind: "book",
+      slot: "guided",
+      days: "mon,wed",
+      title: '"G34"',
+      short: '"G34"',
+      reason: '"导读一段可以长"',
+    },
+    "# G34\n\n## 分段\n1. S pp.1–34\n\n## 读书记录\n",
+  );
+  const guided = await jsonB(["draft", "check", vault, "g34", "--today", "2026-11-30"]);
+  assert.deepEqual(guided.problems, []);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft list：每个草稿的 check 结果按 slug 排；没有 .drafts 目录时是 []", async () => {
+  const vault = await makeDraftVault();
+  assert.deepEqual(await jsonB(["draft", "list", vault, "--today", "2026-11-30"]), []);
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  await writeDraft(
+    vault,
+    "abc",
+    { kind: "book", slot: "free", pace: "segments", title: '"Abc"', short: '"Abc"', reason: '"短"' },
+    "# Abc\n\n## 分段\n1. S pp.1–5\n\n## 读书记录\n",
+  );
+  const list = await jsonB(["draft", "list", vault, "--today", "2026-11-30"]);
+  assert.deepEqual(
+    list.map((item) => item.slug),
+    ["abc", "mom"],
+  );
+  const check = await jsonB(["draft", "check", vault, "mom", "--today", "2026-11-30"]);
+  assert.deepEqual(
+    list.find((item) => item.slug === "mom"),
+    check,
+    "list 的每一项就是那一本的 draft check 结果",
+  );
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft accept light-days：搬进书房、按排法改字段、写排期、删草稿、进 index", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const result = await jsonB([
+    "draft", "accept", vault, "mom", "--option", "light-days", "--today", "2026-11-30",
+  ]);
+  assert.deepEqual(result, {
+    slug: "mom",
+    option: "light-days",
+    status: "reading",
+    start: "2026-12-01",
+    end: "2026-12-04",
+    committed: "skipped",
+  });
+  const page = await readBook(vault, "mom");
+  assert.match(page, /^status: reading$/m);
+  assert.match(page, /^started: 2026-12-01$/m);
+  assert.match(page, /^position: 0$/m);
+  assert.match(page, /^days: mon,tue,thu,fri,sun$/m);
+  assert.match(page, /^reason: "例子多、读得快，一段 15 页左右正好一口气读完"$/m);
+  assert.doesNotMatch(page, /^order:/m, "自读书不写 order");
+  assert.match(page, /^\| 1 \| 2026-12-01 \| Ch1 pp\.1–16 \|$/m);
+  assert.match(page, /^\| 2 \| 2026-12-03 \| Ch2 上 pp\.17–30 \|$/m);
+  assert.match(page, /^\| 3 \| 2026-12-04 \| Ch2 下 pp\.31–42 \|$/m);
+  assert.ok(!existsSync(draftFile(vault, "mom")), "草稿应被删掉");
+  const index = await readFile(join(vault, "wiki", "shelf", "index.md"), "utf8");
+  assert.match(index, /\[\[shelf\/mom\|Mom\]\]/, index);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft accept queue：排队进书房，ctm2 的 order 与预计读完往后挪", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const result = await jsonB([
+    "draft", "accept", vault, "mom", "--option", "queue", "--today", "2026-11-30",
+  ]);
+  assert.deepEqual(result, {
+    slug: "mom",
+    option: "queue",
+    status: "queued",
+    start: "2026-12-07",
+    end: "2026-12-09",
+    committed: "skipped",
+  });
+  const page = await readBook(vault, "mom");
+  assert.match(page, /^status: queued$/m);
+  assert.match(page, /^order: 2$/m);
+  assert.match(page, /^days: mon,tue,wed,thu,fri$/m);
+  assert.doesNotMatch(page, /^started:/m, "排队书不写 started");
+  assert.doesNotMatch(page, /xuegen:shelf:start/, "排队书不写排期表");
+  assert.match(await readBook(vault, "ctm2"), /^order: 3$/m, "ctm2 被挤到 order 3");
+  const list = await jsonB(["list", vault, "--today", "2026-11-30"]);
+  assert.equal(list.find((item) => item.slug === "mom").end, "2026-12-09");
+  assert.equal(list.find((item) => item.slug === "ctm2").end, "2026-12-16");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft accept ignore-cap：同照排（days 不变、明天起读、12-03 读完）", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const result = await jsonB([
+    "draft", "accept", vault, "mom", "--option", "ignore-cap", "--today", "2026-11-30",
+  ]);
+  assert.deepEqual(result, {
+    slug: "mom",
+    option: "ignore-cap",
+    status: "reading",
+    start: "2026-12-01",
+    end: "2026-12-03",
+    committed: "skipped",
+  });
+  const page = await readBook(vault, "mom");
+  assert.match(page, /^status: reading$/m);
+  assert.match(page, /^started: 2026-12-01$/m);
+  assert.match(page, /^days: mon,tue,wed,thu,fri$/m);
+  assert.match(page, /^\| 1 \| 2026-12-01 \|/m);
+  assert.match(page, /^\| 3 \| 2026-12-03 \|/m);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft accept：四种错误——排法不存在、段超页、书房已有同名、没有草稿", async () => {
+  const vault = await makeDraftVault();
+  // 删掉 c 后 fits：options 只有 as-is，给 queue 报「没有这种排法」。
+  await rm(join(vault, "wiki", "shelf", "c.md"));
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const noQueue = await b(
+    ["draft", "accept", vault, "mom", "--option", "queue", "--today", "2026-11-30"],
+    { expectFail: true },
+  );
+  assert.match(noQueue.stderr, /这本没有 queue 这种排法/);
+
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_FAT_BODY);
+  const fat = await b(
+    ["draft", "accept", vault, "mom", "--option", "ignore-cap", "--today", "2026-11-30"],
+    { expectFail: true },
+  );
+  assert.match(fat.stderr, /有段超过 20 页，先改草稿/);
+
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const exists = await b(
+    ["draft", "accept", vault, "mom", "--option", "as-is", "--today", "2026-11-30"],
+    { expectFail: true },
+  );
+  assert.match(exists.stderr, /书房里已经有 mom/);
+
+  const missing = await b(
+    ["draft", "accept", vault, "ghost", "--option", "as-is", "--today", "2026-11-30"],
+    { expectFail: true },
+  );
+  assert.match(missing.stderr, /没有 ghost 的草稿/);
+  // 报错都不应留下 mom 书页的半截改动之外的文件：mom 是上面手写的那本。
+  assert.match(await readBook(vault, "mom"), /^status: reading$/m);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft drop：删草稿，再删报「没有草稿」", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
+  const result = await jsonB(["draft", "drop", vault, "mom", "--today", "2026-11-30"]);
+  assert.deepEqual(result, { slug: "mom", dropped: true, committed: "skipped" });
+  assert.ok(!existsSync(draftFile(vault, "mom")));
+  const again = await b(["draft", "drop", vault, "mom", "--today", "2026-11-30"], {
+    expectFail: true,
+  });
+  assert.match(again.stderr, /没有 mom 的草稿/);
+  await rm(vault, { recursive: true, force: true });
+});
