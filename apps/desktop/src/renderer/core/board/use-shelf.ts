@@ -18,6 +18,7 @@
 
 import { useRef } from "react";
 import type { ShelfListItem, ShelfToday } from "@shared/data-protocol.js";
+import type { ShelfWeek } from "@shared/shelf-draft.js";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
 import { useBoardResource, type BoardResource } from "./use-resource.js";
@@ -28,6 +29,8 @@ export interface ShelfResource {
   list: BoardResource<ShelfListItem[]>;
   /** The 书房 dialog's progress table: the picked book's `shelf.overview`. */
   overview: ShelfOverviewResource;
+  /** 这周每天读多少页（`shelf.week`）。 */
+  week: BoardResource<ShelfWeek>;
   /** Record today's block of `slug` as read; reloads `today` and `list`. */
   done(slug: string): Promise<boolean>;
   /** Save one extract line; reloads `list`. Resolves the failure message, or null on success. */
@@ -41,17 +44,20 @@ export function useShelf(): ShelfResource {
   const today = useBoardResource(() => client.data({ kind: "shelf.today", today: todayKey() }), []);
   const list = useBoardResource(() => client.data({ kind: "shelf.list" }), []);
   const overview = useShelfOverview(list.state);
+  const week = useBoardResource(() => client.data({ kind: "shelf.week", today: todayKey() }), []);
 
   const reload = (): void => {
     today.reload();
     list.reload();
     overview.reload();
+    week.reload();
   };
 
   return {
     today,
     list,
     overview,
+    week,
     reload,
     done: async (slug) => {
       const key = `done:${slug}`;

@@ -20,6 +20,7 @@ import { DomainStrip } from "./domain-strip.js";
 import { Cards, Progress, WeekControls } from "./control-panel-blocks.js";
 import { StudiedRow } from "./studied-row.js";
 import { RecallBlock } from "./recall-block.js";
+import { ShelfWeekStrip } from "./shelf-week.js";
 
 /**
  * 总控 v3 ①: the six tiles are one status line, each a button that jumps to its
@@ -245,6 +246,7 @@ export function ControlPanel(props: ControlPanelProps) {
             </>
           }
         >
+          {props.shelfWeek != null && <ShelfWeekStrip view={props.shelfWeek} />}
           <ShelfList rows={props.shelf} onAsk={props.onAsk} />
           <Unplanned items={props.unplanned} />
         </Block>

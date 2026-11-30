@@ -101,6 +101,7 @@ function input(overrides: Partial<ControlPlanInput> = {}): ControlPlanInput {
       today: resource({ planned: null, guided: [], free: null }),
       list: resource([]),
       overview: { tabs: [], selected: null, select: vi.fn(), state: { status: "ready", value: null }, reload: vi.fn() },
+      week: { state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() },
       done: vi.fn(),
       extract: vi.fn(),
       reload: vi.fn(),
