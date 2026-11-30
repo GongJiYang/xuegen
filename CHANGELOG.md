@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scripts / desktop: 书房 — `shelf-overview.mjs overview` gives one book's whole-book progress (sections with main-course lessons, 课后读, 自读 blocks, 不读 destinations); data kind `shelf.overview`.
+
 ## v0.19.1 — 2026-11-18
 
 - Fix: scrolling the wheel outside the answer (side margins, 今日要点 rail, below the composer) no longer slides the whole window up over a big blank area — the thread pane now contains the absolutely positioned table captions and KaTeX MathML that were stretching the document (`.bear-pane { position: relative }`); `npm run proof -- overflow` checks it.

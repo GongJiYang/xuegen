@@ -183,15 +183,10 @@ async function handleScriptRequest(
       }
       return runScript("reading/bookshelf.mjs", withToday(args, today));
     }
+    case "shelf.overview":
+      return runScript("reading/shelf-overview.mjs", ["overview", vault.vault, request.slug, "--today", request.today, "--json"]);
     case "shelf.done":
-      return runScript("reading/bookshelf.mjs", [
-        "done",
-        vault.vault,
-        request.slug,
-        "--today",
-        request.today,
-        "--json",
-      ]);
+      return runScript("reading/bookshelf.mjs", ["done", vault.vault, request.slug, "--today", request.today, "--json"]);
     case "shelf.afterDone":
       return shelfAfterDone(vault.vault, request);
     case "shelf.extract":

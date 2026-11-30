@@ -53,6 +53,7 @@ node "$Q" verify "$W"                                                         # 
   node "$B" plan "<库根>" <slug> --write     # 生成排期表（不手改）
   node "$B" index "<库根>" --write           # 更新 wiki/shelf/index.md
   ```
+  整本书进度表的数据：`node shelf-overview.mjs overview "<库根>" <书> --json`（只读；书房弹框用）。
   frontmatter：`kind: book`、`slot: planned|free`、`order`（计划内排第几本）、`status: queued|reading`（计划内只有第一本是 reading）、`title`、`short`（两三个字的短名，如 Epp）、`source`（登记页链接）、`file`（PDF 库内路径）、`page_offset`、`started`（reading 的写开始日期）、`position: 0`。
 - **读**：今天读哪段看 `node "$B" today "<库根>" --json`；读的时候按页读（`pdftotext -f -l`），不整章导出、不整段打印进对话。读完一段由用户在界面点「读完这段」，或在对话里说读完了——这时运行 `node "$B" done "<库根>" <slug>`，不手改 `position` 和读书记录。
 - **日期**：排期表里读过的段记实际读完的日子，没读的段从「下一段该读的那天」（今天已读完就是明天，不早于开始日）逐日往后排；预计读完日期也这样算。`plan --write` 时开始日为空会写回当天。

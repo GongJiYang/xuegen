@@ -1,0 +1,401 @@
+#!/usr/bin/env node
+// shelf-overview.mjs 的测试：node:test + node:assert，无第三方依赖。
+// 每个测试在 os.tmpdir() 下建临时 Wiki，不触碰真实库。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { overview } from "./shelf-overview.mjs";
+import { parseDays, parseRest, planSchedule, renderTable } from "../course/course-schedule.mjs";
+
+const run = promisify(execFile);
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPT = join(HERE, "shelf-overview.mjs");
+
+const TODAY = "2026-11-23";
+const BOOK_LINK = "原书见 [[shelf/book|Test Book]]";
+
+// 测试书页：三段（1–20、21–25、26–40）→ 5 块（每块 ≤ 10 页）；
+// position 1：第 1 块已读（记录 11-20）；target 11-24。
+function bookPage({ status = "reading", slot = "planned", position = 1, extraFm = "", records = true } = {}) {
+  const fm = [
+    "kind: book",
+    `slot: ${slot}`,
+    "order: 1",
+    `status: ${status}`,
+    'title: "Test Book"',
+    'short: "TB"',
+    "started: 2026-11-20",
+  ];
+  if (position !== null) fm.push(`position: ${position}`);
+  fm.push("target: 2026-11-24");
+  if (extraFm !== "") fm.push(extraFm);
+  const body = [
+    "# Test Book",
+    "",
+    "## 分段",
+    "1. Ch1 §1.1–1.2 pp.1–20",
+    "2. Ch1 §1.3 pp.21–25",
+    "3. Ch2 §2.1–2.2 pp.26–40",
+    "",
+    "## 不读",
+    "Ch2 §2.3 pp.41–50（后续周期 C2 算法）· Ch3 pp.51 起（后续周期 C3 计算理论）",
+    "",
+    "## 课后读",
+    "- [ ] §1.1–1.2 · pp.3–5、8 · c · 2026-11-17",
+    "- [x] §1.3 · pp.21–22 · c · 2026-11-19 · 读于 2026-11-20",
+    "",
+    "## 读书记录",
+    ...(records ? ["- 2026-11-20: 第 1 段 Ch1 §1.1–1.2 pp.1–10 读完"] : []),
+    "",
+  ];
+  return `---\n${fm.join("\n")}\n---\n\n${body.join("\n")}`;
+}
+
+// 课程页：三个课次排进 mon,wed 的上课日（D1 11-16、D2 11-18、D3 11-23），
+// Learning Record 记过 D1。写法照 skills/cycle-plan/cycle.test.mjs 的 courseText。
+const SUN = parseRest("sun");
+const C_DAYS = parseDays("mon,wed", SUN);
+const C_ROWS = planSchedule(
+  [
+    { content: "a", material: "Book §1.1–1.2" },
+    { content: "b", material: "Book §1.3（§2.1 略读）" },
+    { content: "c", material: "Book Ch2 §2.1–2.2" },
+  ],
+  { start: "2026-11-16", end: "2026-12-31", rest: SUN, days: C_DAYS, reviews: "anki" },
+);
+
+function courseText(firstLine) {
+  return [
+    "# 课",
+    "",
+    firstLine,
+    "",
+    "## 计划表",
+    "",
+    renderTable(C_ROWS, SUN, C_DAYS, "anki"),
+    "",
+    "## Learning Record",
+    "",
+    "### 2026-11-16-01",
+    "完成：D1",
+    "",
+  ].join("\n");
+}
+
+// 停用课：同样链着测试书、有排期，但 ## Key Facts 里写了「- 状态：停用」——不该算主课。
+function archivedCourseText(firstLine) {
+  return [
+    "# 课",
+    "",
+    firstLine,
+    "",
+    "## Key Facts",
+    "- 状态：停用（2026-11-15，改成书房导读 [[shelf/book]]）",
+    "",
+    "## 计划表",
+    "",
+    renderTable(C_ROWS, SUN, C_DAYS, "anki"),
+    "",
+    "## Learning Record",
+    "",
+  ].join("\n");
+}
+
+// 相邻两节共用边界页（pp.9 两节都有）的书页：自读块按「来自哪一段」归节。
+function edgePage({ slot = "planned" } = {}) {
+  const fm = [
+    "kind: book",
+    `slot: ${slot}`,
+    "order: 1",
+    "status: reading",
+    'title: "Edge Book"',
+    'short: "EB"',
+    "started: 2026-11-20",
+    "position: 0",
+  ];
+  if (slot === "guided") fm.push("days: mon,wed", "subject: x");
+  const body = ["# Edge Book", "", "## 分段", "1. Ch1 上 pp.1–9", "2. Ch1 下 pp.9–15", ""];
+  return `---\n${fm.join("\n")}\n---\n\n${body.join("\n")}`;
+}
+
+// 临时库：wiki/shelf + 两门课。c 链着测试书，other 不链（不该出现在结果里）。
+async function makeVault() {
+  const vault = await mkdtemp(join(tmpdir(), "shelf-overview-test-"));
+  await mkdir(join(vault, "wiki", "shelf"), { recursive: true });
+  await mkdir(join(vault, "wiki", "courses"), { recursive: true });
+  await writeFile(join(vault, "wiki", "courses", "c.md"), courseText(BOOK_LINK));
+  await writeFile(join(vault, "wiki", "courses", "other.md"), courseText("别的课，不链书"));
+  return vault;
+}
+
+async function writeBook(vault, text) {
+  await writeFile(join(vault, "wiki", "shelf", "book.md"), text);
+}
+
+test("overview：横轴、章节、自读块、课次、课后读、不读", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage());
+    const result = await overview(vault, "book", TODAY);
+    assert.equal(result.slug, "book");
+    assert.equal(result.title, "Test Book");
+    assert.equal(result.short, "TB");
+    assert.equal(result.slot, "planned");
+    assert.equal(result.status, "reading");
+    assert.equal(result.today, TODAY);
+    assert.deepEqual(result.axis, { from: 1, to: 40 });
+    assert.deepEqual(result.chapters, [
+      { label: "Ch1", page: 1 },
+      { label: "Ch2", page: 26 },
+    ]);
+    assert.equal(result.nowPage, 11);
+    assert.equal(result.target, "2026-11-24");
+    assert.equal(result.targetPage, 25);
+
+    assert.equal(result.sections.length, 3);
+    assert.deepEqual(result.sections[0].blocks, {
+      total: 2,
+      read: 1,
+      first: "2026-11-20",
+      last: "2026-11-23",
+      today: { index: 2, from: 11, to: 20 },
+    });
+    assert.deepEqual(result.sections[1].blocks, {
+      total: 1,
+      read: 0,
+      first: "2026-11-24",
+      last: "2026-11-24",
+      today: null,
+    });
+    assert.deepEqual(result.sections[2].blocks, {
+      total: 2,
+      read: 0,
+      first: "2026-11-25",
+      last: "2026-11-26",
+      today: null,
+    });
+
+    // D2 没学，今天 11-23（周一，上课日）开课顺延一个上课日：D2 → 11-23、D3 → 11-25。
+    assert.deepEqual(result.sections[0].lessons, [
+      {
+        course: "c",
+        id: "D1",
+        date: "2026-11-16",
+        plannedDate: "2026-11-16",
+        done: true,
+        skim: false,
+      },
+    ]);
+    assert.deepEqual(result.sections[1].lessons, [
+      {
+        course: "c",
+        id: "D2",
+        date: "2026-11-23",
+        plannedDate: "2026-11-18",
+        done: false,
+        skim: false,
+      },
+    ]);
+    assert.deepEqual(result.sections[2].lessons, [
+      {
+        course: "c",
+        id: "D2",
+        date: "2026-11-23",
+        plannedDate: "2026-11-18",
+        done: false,
+        skim: true,
+      },
+      {
+        course: "c",
+        id: "D3",
+        date: "2026-11-25",
+        plannedDate: "2026-11-23",
+        done: false,
+        skim: false,
+      },
+    ]);
+    for (const section of result.sections) {
+      for (const lesson of section.lessons) assert.notEqual(lesson.course, "other");
+    }
+
+    assert.deepEqual(result.sections[0].afterReads, [
+      {
+        index: 1,
+        label: "§1.1–1.2",
+        pages: "3–5、8",
+        ranges: [
+          { from: 3, to: 5 },
+          { from: 8, to: 8 },
+        ],
+        course: "c",
+        date: "2026-11-17",
+        done: false,
+        readOn: null,
+      },
+    ]);
+    assert.deepEqual(result.sections[1].afterReads, [
+      {
+        index: 2,
+        label: "§1.3",
+        pages: "21–22",
+        ranges: [{ from: 21, to: 22 }],
+        course: "c",
+        date: "2026-11-19",
+        done: true,
+        readOn: "2026-11-20",
+      },
+    ]);
+    assert.deepEqual(result.sections[2].afterReads, []);
+    assert.deepEqual(result.coreRead, [{ from: 21, to: 22 }]);
+    assert.deepEqual(result.skips, [
+      { title: "Ch2 §2.3", from: 41, to: 50, dest: "C2 算法" },
+      { title: "Ch3", from: 51, to: null, dest: "C3 计算理论" },
+    ]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：排队书的日期按 queueEnds 串接，从今天起", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage({ status: "queued", position: null, records: false }));
+    const result = await overview(vault, "book", TODAY);
+    assert.equal(result.status, "queued");
+    assert.equal(result.sections[0].blocks.read, 0);
+    assert.equal(result.sections[0].blocks.today, null);
+    // 库里没有在读的计划内书：第 1 块从今天 11-23 起，第 5 块排到 11-27。
+    assert.equal(result.sections[0].blocks.first, "2026-11-23");
+    assert.equal(result.sections[0].blocks.last, "2026-11-24");
+    assert.equal(result.sections[2].blocks.first, "2026-11-26");
+    assert.equal(result.sections[2].blocks.last, "2026-11-27");
+    assert.equal(result.nowPage, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：暂停书的未读块没有日期，today 为 null", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage({ status: "paused" }));
+    const result = await overview(vault, "book", TODAY);
+    assert.equal(result.status, "paused");
+    assert.equal(result.sections[0].blocks.read, 1);
+    assert.equal(result.sections[0].blocks.first, "2026-11-20");
+    assert.equal(result.sections[0].blocks.last, null);
+    assert.equal(result.sections[0].blocks.today, null);
+    assert.equal(result.sections[1].blocks.first, null);
+    assert.equal(result.sections[1].blocks.last, null);
+    assert.equal(result.sections[1].blocks.today, null);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：导读书一段一块，不按 10 页切", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage({ slot: "guided", extraFm: "days: mon,wed\nsubject: x" }));
+    const result = await overview(vault, "book", TODAY);
+    assert.equal(result.slot, "guided");
+    for (const section of result.sections) assert.equal(section.blocks.total, 1);
+    assert.equal(result.sections[0].blocks.read, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：停用的课不算主课", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage());
+    await writeFile(
+      join(vault, "wiki", "courses", "old.md"),
+      archivedCourseText(BOOK_LINK),
+    );
+    const result = await overview(vault, "book", TODAY);
+    for (const section of result.sections) {
+      for (const lesson of section.lessons) assert.notEqual(lesson.course, "old");
+    }
+    // 没停用的课照旧出现（别把课次全筛没了）。
+    assert.deepEqual(
+      result.sections[0].lessons.map((lesson) => lesson.course),
+      ["c"],
+    );
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：相邻两节共用边界页时，自读块按分段归节", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFile(join(vault, "wiki", "shelf", "edge.md"), edgePage());
+    const result = await overview(vault, "edge", TODAY);
+    assert.equal(result.sections.length, 2);
+    assert.equal(result.sections[0].blocks.total, 1);
+    assert.equal(result.sections[1].blocks.total, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：导读书相邻两节共用边界页时，也是一节一块", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFile(join(vault, "wiki", "shelf", "edge.md"), edgePage({ slot: "guided" }));
+    const result = await overview(vault, "edge", TODAY);
+    assert.equal(result.slot, "guided");
+    assert.equal(result.sections[0].blocks.total, 1);
+    assert.equal(result.sections[1].blocks.total, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("CLI：overview --json 与函数结果一致；书页不存在退 1；不改文件", async () => {
+  const vault = await makeVault();
+  try {
+    const bookFile = join(vault, "wiki", "shelf", "book.md");
+    await writeFile(bookFile, bookPage());
+    const expected = await overview(vault, "book", TODAY);
+    const { stdout } = await run("node", [
+      SCRIPT,
+      "overview",
+      vault,
+      "book",
+      "--today",
+      TODAY,
+      "--json",
+    ]);
+    assert.deepEqual(JSON.parse(stdout), expected);
+
+    await assert.rejects(
+      run("node", [SCRIPT, "overview", vault, "missing", "--json"]),
+      (error) => {
+        assert.equal(error.code, 1);
+        assert.match(error.stderr, /书页不存在/);
+        return true;
+      },
+    );
+
+    // 只读：跑完两页文件逐字不变。
+    assert.equal(await readFile(bookFile, "utf8"), bookPage());
+    assert.equal(
+      await readFile(join(vault, "wiki", "courses", "c.md"), "utf8"),
+      courseText(BOOK_LINK),
+    );
+    assert.equal(
+      await readFile(join(vault, "wiki", "courses", "other.md"), "utf8"),
+      courseText("别的课，不链书"),
+    );
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
