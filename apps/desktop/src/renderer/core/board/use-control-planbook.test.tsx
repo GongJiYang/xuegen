@@ -138,6 +138,7 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
       shelf: {
         today: resource({ planned: null, guided: [], free: null }),
         list: resource([]),
+        week: resource({ from: "2026-11-30", to: "2026-12-06", cap: 30, days: [] }),
         done: vi.fn(),
         extract: vi.fn(),
         reload: vi.fn(),

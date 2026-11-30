@@ -26,6 +26,7 @@ import type { PlanDay, PlanWeek } from "./planbook.js";
 import type { AsyncState } from "./state.js";
 import { usePlanbook } from "./use-planbook.js";
 import type { ShelfResource } from "./use-shelf.js";
+import { shelfWeekView, type ShelfWeekView } from "../shelf-week/view.js";
 import type { CardsResource } from "./use-cards.js";
 import type { BoardResource } from "./use-resource.js";
 import type { AnkiStatus } from "@shared/data-protocol.js";
@@ -33,6 +34,8 @@ import type { AnkiStatus } from "@shared/data-protocol.js";
 export interface ControlPanelData {
   tiles: PanelTile[];
   shelf: ShelfRow[] | null;
+  /** 书房块顶上「这周每天读多少页」；加载中 / 出错为 null（不画）。 */
+  shelfWeek: ShelfWeekView | null;
   unplanned: UnplannedMaterial[] | null;
   overview: CycleOverview | null;
   cards: CardsStats | null;
@@ -93,6 +96,8 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
     shelfItems !== null && overview !== null
       ? shelfRows({ today, shelf: shelfItems, overview, week: weekValue })
       : null;
+  const weekLoad = readyValue(input.shelf.week.state);
+  const shelfWeek = weekLoad === null ? null : shelfWeekView(weekLoad, today);
   const unplanned = subjects !== null ? unplannedMaterials(subjects) : null;
   const otherValue =
     other.state.status === "ready" &&
@@ -101,5 +106,5 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
       ? other.state.value.day
       : null;
   const shown = input.shownDay === null ? dayValue : otherValue;
-  return { tiles, shelf, unplanned, overview, cards, day: shown, week: weekValue };
+  return { tiles, shelf, shelfWeek, unplanned, overview, cards, day: shown, week: weekValue };
 }

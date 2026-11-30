@@ -240,6 +240,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   const panelProps: ControlPanelHookProps = {
     tiles: panel.tiles,
     shelf: panel.shelf,
+    shelfWeek: panel.shelfWeek,
     unplanned: panel.unplanned,
     overview: panel.overview,
     cards: panel.cards,

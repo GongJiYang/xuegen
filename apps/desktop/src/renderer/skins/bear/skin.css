@@ -28,6 +28,8 @@
   --card: #ffffff;
   --accent-3: #e9f4fe; --accent-4: #d6ecfb; --accent-9: #1aa3ff; --accent-11: #0a65a0;
   --warn-9: #c98a12; --warn-11: #8a5a00; --done-11: #2f7a50;
+  /* 书房周柱的类别色（前四本书 + 其他），dataviz 校验过 */
+  --series-1: #2a78d6; --series-2: #1baf7a; --series-3: #eda100; --series-4: #6250d6; --series-0: #b8b8b4;
   /* 字号与行高成对 */
   --fs-1: 12px; --lh-1: 16px; --fs-2: 14px; --lh-2: 20px; --fs-3: 16px; --lh-3: 24px;
   --fs-4: 18px; --lh-4: 26px; --fs-6: 24px; --lh-6: 30px;
@@ -59,6 +61,7 @@
     --card: #1c1c1b;
     --accent-3: #0f2a3d; --accent-4: #133a55; --accent-9: #1aa3ff; --accent-11: #6cc3ff;
     --warn-9: #d99a2b; --warn-11: #e8b45a; --done-11: #6cc092;
+    --series-1: #3987e5; --series-2: #199e70; --series-3: #c98500; --series-4: #9085e9; --series-0: #5c5c59;
     --danger: #f2766b;
     color-scheme: dark;
   }
@@ -5825,4 +5828,111 @@
 [data-skin="bear"] .bear-read:has(> .bear-shov):not(.bear-drawer .bear-read) .bear-shelf-book > .bear-shelf-bar,
 [data-skin="bear"] .bear-read:has(> .bear-shov):not(.bear-drawer .bear-read) .bear-shelf-book > .bear-shelf-bar + .bear-shelf-meta {
   display: none;
+}
+
+/* 书房「这周每天读多少页」（shelf-pacing-1130 ①）：7 根叠起来的小柱，虚线是每天上限。 */
+[data-skin="bear"] .bear-swk { margin: 0 0 var(--sp-3); }
+[data-skin="bear"] .bear-swk-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: end;
+  height: 96px;
+}
+[data-skin="bear"] .bear-swk-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--gray-8);
+  pointer-events: none;
+}
+[data-skin="bear"] .bear-swk-cap span {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+  background: var(--card);
+  padding-left: var(--sp-1);
+}
+[data-skin="bear"] .bear-swk-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+}
+[data-skin="bear"] .bear-swk-col:hover,
+[data-skin="bear"] .bear-swk-col[aria-pressed="true"] { background: var(--gray-3); }
+[data-skin="bear"] .bear-swk-col:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 1px;
+}
+[data-skin="bear"] .bear-swk-n {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--gray-12);
+  min-height: 16px;
+}
+[data-skin="bear"] .bear-swk-n.is-over {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+[data-skin="bear"] .bear-swk-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 20px;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+}
+[data-skin="bear"] .bear-swk-stack i { display: block; min-height: 2px; }
+[data-skin="bear"] .bear-swk-stack i + i { border-bottom: 2px solid var(--card); }
+[data-skin="bear"] .bear-swk .is-c1 { background: var(--series-1); }
+[data-skin="bear"] .bear-swk .is-c2 { background: var(--series-2); }
+[data-skin="bear"] .bear-swk .is-c3 { background: var(--series-3); }
+[data-skin="bear"] .bear-swk .is-c4 { background: var(--series-4); }
+[data-skin="bear"] .bear-swk .is-c0 { background: var(--series-0); }
+[data-skin="bear"] .bear-swk-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  text-align: center;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-swk-days .is-today {
+  color: var(--gray-12);
+  font-weight: 600;
+}
+[data-skin="bear"] .bear-swk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-swk-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--sp-1);
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+[data-skin="bear"] .bear-swk-detail {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--gray-12);
 }
