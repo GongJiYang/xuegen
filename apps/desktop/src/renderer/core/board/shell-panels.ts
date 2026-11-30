@@ -14,6 +14,7 @@ import type { SessionsView, ShellPanels, SkillsPanelProps, ToolFocus } from "../
 import type { NewCourseRequest } from "./course-prompts.js";
 import { groupProgress } from "./progress-groups.js";
 import { shelfPanel } from "./shelf-view.js";
+import { overviewPanel } from "../shelf-overview/panel.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
 import type { BoardResource } from "./use-resource.js";
@@ -106,6 +107,7 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
           : reading.shelf.list.state,
       queue: reading.queue.state,
       sources: reading.sources.state,
+      shelfOverview: overviewPanel(reading.shelf.overview),
       onAdd: input.onReadingAdd,
       onClip: input.onReadingClip,
       onReview: (slug, outcome, position) => {

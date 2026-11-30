@@ -5620,3 +5620,209 @@
   color: var(--gray-11);
   white-space: nowrap;
 }
+
+/* 书房进度表（batch6-shelf ④ 第 6–8 条）：只在总控弹框里，抽屉 380px 放不下。 */
+[data-skin="bear"] .bear-drawer .bear-shov {
+  display: none;
+}
+[data-skin="bear"] .bear-shov {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-5);
+  border-bottom: 1px solid var(--hairline);
+}
+[data-skin="bear"] .bear-shov-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-3);
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+}
+[data-skin="bear"] .bear-shov-title b {
+  font-weight: 600;
+}
+[data-skin="bear"] .bear-shov-meta {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+/* 按书切换：方框分段按钮，同总控「周 / 月」（.bear-pb-seg），用户 11-30 定。 */
+[data-skin="bear"] .bear-shov-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  border: 1px solid var(--gray-7);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+[data-skin="bear"] .bear-shov-tab {
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--gray-11);
+  background: transparent;
+}
+[data-skin="bear"] .bear-shov-tab + .bear-shov-tab {
+  border-left: 1px solid var(--gray-7);
+}
+[data-skin="bear"] .bear-shov-tab:hover {
+  background: var(--gray-4);
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-shov-tab[data-state="checked"] {
+  background: var(--gray-12);
+  color: var(--card);
+}
+[data-skin="bear"] .bear-shov-tab:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: -2px;
+}
+
+/* 三行对照（shelf-overview-1130 方案 B）：行名 56px · 短条 200px · 一句话。 */
+[data-skin="bear"] .bear-shov-sum {
+  display: grid;
+  grid-template-columns: 56px 200px minmax(0, 1fr);
+  gap: 10px var(--sp-3);
+  align-items: center;
+}
+[data-skin="bear"] .bear-shov-sum-label {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-sum-text {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-shov-sum-note {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--gray-4);
+  overflow: hidden;
+}
+[data-skin="bear"] .bear-shov-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+}
+[data-skin="bear"] .bear-shov-bar .is-done {
+  left: 0;
+  border-radius: 4px;
+  background: var(--done);
+}
+[data-skin="bear"] .bear-shov-bar .is-today {
+  background: var(--accent-9);
+}
+[data-skin="bear"] .bear-shov-bar .is-done + .is-today {
+  border-left: 2px solid var(--card);
+}
+[data-skin="bear"] .bear-shov-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+[data-skin="bear"] .bear-shov-chips i {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--gray-8);
+  border-radius: 3px;
+}
+[data-skin="bear"] .bear-shov-chips .is-owe {
+  border-color: var(--warn-text);
+}
+[data-skin="bear"] .bear-shov-chips .is-done {
+  border-color: var(--done);
+  background: var(--done);
+}
+[data-skin="bear"] .bear-shov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+[data-skin="bear"] .bear-shov-table th {
+  padding: 6px var(--sp-2);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: 500;
+  text-align: left;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-table td {
+  padding: 6px var(--sp-2);
+  border-bottom: 1px solid var(--gray-3);
+  vertical-align: top;
+}
+[data-skin="bear"] .bear-shov-c-title {
+  width: 22%;
+}
+[data-skin="bear"] .bear-shov-c-pg {
+  width: 9%;
+}
+[data-skin="bear"] .bear-shov-table td.bear-shov-pg {
+  padding-top: var(--sp-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  white-space: nowrap;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-table tr.is-current td {
+  background: var(--gray-2);
+}
+[data-skin="bear"] .bear-shov-table tr.is-chapter td {
+  padding-top: 14px;
+}
+[data-skin="bear"] .bear-shov-lecture .bear-shov-cell.is-done::before,
+[data-skin="bear"] .bear-shov-self .bear-shov-cell.is-done::before {
+  content: "✓ ";
+  color: var(--done);
+}
+[data-skin="bear"] .bear-shov-cell.is-now {
+  font-weight: 500;
+  color: var(--accent-11);
+}
+[data-skin="bear"] .bear-shov-cell.is-mute,
+[data-skin="bear"] .bear-shov-skips td {
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-note {
+  display: block;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-fold {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-top: calc(-1 * var(--sp-3));
+  padding: var(--sp-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-shov-fold button {
+  margin-left: auto;
+}
+
+/* 总控弹框里上面已有进度表：下面各本书不再画细进度条和紧跟它的「已读 n / N 段 …」（用户 11-30）；
+   抽屉里没有进度表，照旧画。 */
+[data-skin="bear"] .bear-read:has(> .bear-shov):not(.bear-drawer .bear-read) .bear-shelf-book > .bear-shelf-bar,
+[data-skin="bear"] .bear-read:has(> .bear-shov):not(.bear-drawer .bear-read) .bear-shelf-book > .bear-shelf-bar + .bear-shelf-meta {
+  display: none;
+}

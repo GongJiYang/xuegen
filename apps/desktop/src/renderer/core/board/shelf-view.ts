@@ -11,6 +11,8 @@ import type { ShelfListItem, ShelfUpcoming } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
 
+export type { ShelfOverviewProps } from "../shelf-overview/panel.js";
+
 export interface ShelfBookView {
   slug: string;
   title: string;

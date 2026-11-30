@@ -12,6 +12,8 @@
  * second click while the first is still in flight sends nothing: the hook's
  * return value only updates after the await, which is exactly the window a
  * double click lands in.
+ *
+ * It also feeds the 书房 dialog's progress table (`overview`).
  */
 
 import { useRef } from "react";
@@ -19,10 +21,13 @@ import type { ShelfListItem, ShelfToday } from "@shared/data-protocol.js";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
 import { useBoardResource, type BoardResource } from "./use-resource.js";
+import { useShelfOverview, type ShelfOverviewResource } from "../shelf-overview/use-shelf-overview.js";
 
 export interface ShelfResource {
   today: BoardResource<ShelfToday>;
   list: BoardResource<ShelfListItem[]>;
+  /** The 书房 dialog's progress table: the picked book's `shelf.overview`. */
+  overview: ShelfOverviewResource;
   /** Record today's block of `slug` as read; reloads `today` and `list`. */
   done(slug: string): Promise<boolean>;
   /** Save one extract line; reloads `list`. Resolves the failure message, or null on success. */
@@ -35,15 +40,18 @@ export function useShelf(): ShelfResource {
   const inFlight = useRef<Set<string>>(new Set());
   const today = useBoardResource(() => client.data({ kind: "shelf.today", today: todayKey() }), []);
   const list = useBoardResource(() => client.data({ kind: "shelf.list" }), []);
+  const overview = useShelfOverview(list.state);
 
   const reload = (): void => {
     today.reload();
     list.reload();
+    overview.reload();
   };
 
   return {
     today,
     list,
+    overview,
     reload,
     done: async (slug) => {
       const key = `done:${slug}`;
