@@ -1609,11 +1609,14 @@ function draftProblems(slug, page) {
 }
 
 // 把草稿的段依次排在读书日上：第 i 段 = 从 start 起第 i-1 个读书日（start 当天算第 0 个）。
+// 行同时是 draft check / list 每种排法输出的 rows：{index, title, from, to, date}。
 function draftRows(chunks, days, start) {
   return chunks.map((chunk) => ({
     index: chunk.index,
+    title: chunk.title,
+    from: chunk.from,
+    to: chunk.to,
     date: readDayAt(days, start, chunk.index - 1),
-    pages: chunk.to - chunk.from + 1,
   }));
 }
 
@@ -1625,7 +1628,7 @@ function draftDaily(rows, books, today) {
   if (rows.length === 0) return { maxDaily, overDays };
   const loads = loadByDate(books, today, rows[0].date, rows[rows.length - 1].date);
   for (const row of rows) {
-    const total = (loads.get(row.date)?.total ?? 0) + row.pages;
+    const total = (loads.get(row.date)?.total ?? 0) + (row.to - row.from + 1);
     if (total > maxDaily) maxDaily = total;
     if (total > DAILY_CAP) overDays.push(row.date);
   }
@@ -1701,6 +1704,7 @@ function lightDaysOption(chunks, daysCount, books, today, start, segMax) {
     maxDaily,
     overDays,
     shifted: [],
+    rows,
   };
 }
 
@@ -1741,11 +1745,22 @@ function queueOption(draft, chunks, daysRaw, books, today) {
   shifted.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
   let maxDaily = 0;
   let overDays = [];
+  // 占位者暂停时串不出日期，start / end 与逐段日子都给不出来（空）。
+  let rows = [];
   if (span.start !== "") {
-    const rows = draftRows(chunks, draftDays(draft.page), span.start);
+    rows = draftRows(chunks, draftDays(draft.page), span.start);
     ({ maxDaily, overDays } = draftDaily(rows, books, today));
   }
-  return { kind: "queue", days: daysRaw, start: span.start, end: span.end, maxDaily, overDays, shifted };
+  return {
+    kind: "queue",
+    days: daysRaw,
+    start: span.start,
+    end: span.end,
+    maxDaily,
+    overDays,
+    shifted,
+    rows,
+  };
 }
 
 // 一本草稿的体检 + 排法：draft check / list 的结果，accept 也用它找选中的排法。
@@ -1767,6 +1782,7 @@ export function draftReport(slug, page, books, today) {
     maxDaily: daily.maxDaily,
     overDays: daily.overDays,
     shifted: [],
+    rows,
   };
   const fits = asIs.overDays.length === 0;
   const options = [asIs];

@@ -2614,6 +2614,11 @@ test("draft check：不 fits 时给 light-days / queue / ignore-cap 三种排法
         maxDaily: 25,
         overDays: [],
         shifted: [],
+        rows: [
+          { index: 1, title: "Ch1", from: 1, to: 16, date: "2026-12-01" },
+          { index: 2, title: "Ch2 上", from: 17, to: 30, date: "2026-12-03" },
+          { index: 3, title: "Ch2 下", from: 31, to: 42, date: "2026-12-04" },
+        ],
       },
       {
         kind: "queue",
@@ -2623,6 +2628,11 @@ test("draft check：不 fits 时给 light-days / queue / ignore-cap 三种排法
         maxDaily: 16,
         overDays: [],
         shifted: [{ slug: "ctm2", short: "CTM2", from: "2026-12-13", to: "2026-12-16" }],
+        rows: [
+          { index: 1, title: "Ch1", from: 1, to: 16, date: "2026-12-07" },
+          { index: 2, title: "Ch2 上", from: 17, to: 30, date: "2026-12-08" },
+          { index: 3, title: "Ch2 下", from: 31, to: 42, date: "2026-12-09" },
+        ],
       },
       {
         kind: "ignore-cap",
@@ -2632,6 +2642,11 @@ test("draft check：不 fits 时给 light-days / queue / ignore-cap 三种排法
         maxDaily: 40,
         overDays: ["2026-12-02"],
         shifted: [],
+        rows: [
+          { index: 1, title: "Ch1", from: 1, to: 16, date: "2026-12-01" },
+          { index: 2, title: "Ch2 上", from: 17, to: 30, date: "2026-12-02" },
+          { index: 3, title: "Ch2 下", from: 31, to: 42, date: "2026-12-03" },
+        ],
       },
     ],
   });
@@ -2654,6 +2669,11 @@ test("draft check：fits 时只给 as-is（删掉导读 c 后 12-02 不再超上
       maxDaily: 25,
       overDays: [],
       shifted: [],
+      rows: [
+        { index: 1, title: "Ch1", from: 1, to: 16, date: "2026-12-01" },
+        { index: 2, title: "Ch2 上", from: 17, to: 30, date: "2026-12-02" },
+        { index: 3, title: "Ch2 下", from: 31, to: 42, date: "2026-12-03" },
+      ],
     },
   ]);
   await rm(vault, { recursive: true, force: true });

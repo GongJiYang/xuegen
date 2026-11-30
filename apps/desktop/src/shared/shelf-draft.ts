@@ -24,6 +24,8 @@ export interface ShelfDraftOption {
   maxDaily: number;
   overDays: string[];
   shifted: { slug: string; short: string; from: string; to: string }[];
+  /** Every segment's day under this option, in order. */
+  rows: { index: number; title: string; from: number; to: number; date: string }[];
 }
 export interface ShelfDraftProblem { slug: string; index: number; title: string; pages: number }
 /** One draft of `bookshelf.mjs draft list --json`. */
