@@ -13,7 +13,7 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
-import type { ShelfOverview } from "./shelf-overview.js";
+import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority, mirroring `reading-queue.mjs`. */
@@ -691,7 +691,7 @@ export type DataRequest =
   | { kind: "reading.add"; source: string; priority: ReadingPriority; due: ReadingDue }
   | { kind: "reading.review"; slug: string; outcome: ReadingOutcome; position?: string }
   | { kind: "shelf.today"; today: string }
-  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string }
+  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest
   | { kind: "shelf.done"; slug: string; today: string }
   | { kind: "shelf.afterDone"; book: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
@@ -730,7 +730,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

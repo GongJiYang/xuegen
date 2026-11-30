@@ -29,6 +29,10 @@
 - wiki.read → wiki-page.ts（只读，限 wiki/ 内的 .md）
 - shelf.today / shelf.list → skills/reading/bookshelf.mjs（today / list，只读）
 - shelf.overview → skills/reading/shelf-overview.mjs overview（只读）：一本书的整本进度表（分段 × 主课课次 / 课后读 / 自读块 / 不读去向）
+- shelf.week → skills/reading/bookshelf.mjs week（只读）：周一到周日每天在读书目的页数合计，超每日上限标出
+- shelf.drafts → skills/reading/bookshelf.mjs draft list（只读）：`wiki/shelf/.drafts/` 加书草稿的体检与可选排法
+- shelf.draftAccept → skills/reading/bookshelf.mjs draft accept（写）：按 `--option` 把草稿搬进书房并重写 index.md
+- shelf.draftDrop → skills/reading/bookshelf.mjs draft drop（写）：删草稿，不重画 index.md
 - shelf.done → skills/reading/bookshelf.mjs done（写书页 position/读书记录，读完自动开下一本并重写 index.md）
 - shelf.extract → skills/reading/bookshelf.mjs extract（在 `## 摘录` 记一句 `#待做卡`）
 - shelf.card → skills/reading/bookshelf.mjs card（把摘录的 `#待做卡` 标成 `#卡/<日期>`）

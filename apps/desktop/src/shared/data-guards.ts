@@ -5,6 +5,7 @@
  * case here and a new response type in `DataResponseMap`.
  */
 import type { DataRequest, ReadingDue, ReadingOutcome, ReadingPriority } from "./data-protocol.js";
+import { SHELF_DRAFT_OPTIONS } from "./shelf-draft.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -92,6 +93,30 @@ export function isDataRequest(value: unknown): value is DataRequest {
       );
     case "shelf.overview":
       return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug) && typeof value.today === "string" && isIsoDate(value.today);
+    case "shelf.week":
+      return (
+        typeof value.today === "string" &&
+        isIsoDate(value.today) &&
+        (value.from === undefined || (typeof value.from === "string" && isIsoDate(value.from)))
+      );
+    case "shelf.drafts":
+      return typeof value.today === "string" && isIsoDate(value.today);
+    case "shelf.draftAccept":
+      return (
+        typeof value.slug === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
+        typeof value.today === "string" &&
+        isIsoDate(value.today) &&
+        typeof value.option === "string" &&
+        (SHELF_DRAFT_OPTIONS as readonly string[]).includes(value.option)
+      );
+    case "shelf.draftDrop":
+      return (
+        typeof value.slug === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
+        typeof value.today === "string" &&
+        isIsoDate(value.today)
+      );
     case "shelf.done":
       return (
         typeof value.slug === "string" &&

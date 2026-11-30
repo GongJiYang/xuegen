@@ -2,7 +2,7 @@
 // Shelf requests end to end: a temporary XUEGEN_HOME + vault, then the real
 // handler, which runs skills/reading/bookshelf.mjs against that vault.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ShelfListItem } from "../../shared/data-protocol.js";
@@ -209,6 +209,100 @@ describe("shelf data requests", () => {
       expect(data.slug).toBe("epp");
       expect(data.sections.length).toBeGreaterThan(0);
     }
+  });
+
+  it("shelf.week returns the 7-day page totals", async () => {
+    touch(
+      join(shelfDir(), "epp.md"),
+      bookPage(
+        { order: "1", status: "reading", title: "Epp", short: "Epp", started: "2026-11-30", position: 0 },
+        ["# Epp", "", "## 分段", "1. Ch1 pp.1–20", "2. Ch2 pp.21–40", ""].join("\n"),
+      ),
+    );
+    const result = await handleDataRequest({ kind: "shelf.week", today: "2026-11-30" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const week = result.data as { from: string; to: string; cap: number; days: { date: string; total: number }[] };
+      expect(week.from).toBe("2026-11-30");
+      expect(week.to).toBe("2026-12-06");
+      expect(week.cap).toBe(30);
+      expect(week.days.length).toBe(7);
+    }
+  });
+
+  it("shelf.drafts lists the pending draft with its options", async () => {
+    touch(
+      join(shelfDir(), ".drafts", "mom.md"),
+      [
+        "---",
+        "kind: book",
+        "slot: free",
+        "status: queued",
+        'title: "Mom"',
+        'short: "Mom"',
+        "pace: segments",
+        'reason: "想按段读"',
+        "---",
+        "",
+        "# Mom",
+        "",
+        "## 分段",
+        "1. Part A pp.1–15",
+        "2. Part B pp.16–30",
+        "3. Part C pp.31–45",
+        "",
+      ].join("\n"),
+    );
+    const result = await handleDataRequest({ kind: "shelf.drafts", today: "2026-11-30" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const drafts = result.data as { slug: string; options: unknown[] }[];
+      expect(drafts.length).toBe(1);
+      expect(drafts[0]?.slug).toBe("mom");
+      expect(drafts[0]?.options.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("shelf.draftAccept moves the draft into the shelf; shelf.draftDrop then fails", async () => {
+    touch(
+      join(shelfDir(), ".drafts", "mom.md"),
+      [
+        "---",
+        "kind: book",
+        "slot: free",
+        "status: queued",
+        'title: "Mom"',
+        'short: "Mom"',
+        "pace: segments",
+        'reason: "想按段读"',
+        "---",
+        "",
+        "# Mom",
+        "",
+        "## 分段",
+        "1. Part A pp.1–15",
+        "2. Part B pp.16–30",
+        "3. Part C pp.31–45",
+        "",
+      ].join("\n"),
+    );
+    const drafts = await handleDataRequest({ kind: "shelf.drafts", today: "2026-11-30" });
+    expect(drafts.ok).toBe(true);
+    if (!drafts.ok) return;
+    const mom = (drafts.data as { recommended: "as-is" | "light-days" | "queue" | "ignore-cap" }[])[0];
+
+    const accepted = await handleDataRequest({
+      kind: "shelf.draftAccept",
+      slug: "mom",
+      option: mom?.recommended ?? "as-is",
+      today: "2026-11-30",
+    });
+    expect(accepted.ok).toBe(true);
+    expect(existsSync(join(shelfDir(), "mom.md"))).toBe(true);
+    expect(existsSync(join(shelfDir(), ".drafts", "mom.md"))).toBe(false);
+
+    const dropped = await handleDataRequest({ kind: "shelf.draftDrop", slug: "mom", today: "2026-11-30" });
+    expect(dropped.ok).toBe(false);
   });
 
   it("shelf.done advances the position and starts the next queued book", async () => {
