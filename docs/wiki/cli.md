@@ -169,7 +169,7 @@
 | `wiki.read` | `main/data/wiki-page.ts` 读取页面（`:307`） |
 **规则与限制**：
 - 全表看 `handler.ts` 的 `switch (request.kind)`；运行时校验在 `shared/data-guards.ts`，格式非法直接回 `invalid-request`，不碰库（`apps/desktop/src/main/index.ts:333-335`）。
-- 脚本默认 15 秒超时，`cards.sync` 首次全量同步给 120 秒（`apps/desktop/src/main/data/scripts.ts:15,28`；`handler.ts:34`）。
+- 脚本默认 15 秒超时，`cards.sync` 首次全量同步给 120 秒（`apps/desktop/src/main/data/scripts.ts:16,29`；`handler.ts:43,240`）。
 - 脚本报错、超时、输出非 JSON 都折成 `script-failed`（`scripts.ts:72-96`）；加一个 kind 要同时改 `DataRequest`、`DataResponseMap`、`data-guards.ts` 的 switch（`apps/desktop/src/shared/data-guards.ts:1-7`）。
 
 **背后是谁**：[`apps/desktop/src/main/data/handler.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/handler.ts)、[`shared/data-protocol.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)、[`shared/data-guards.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-guards.ts)、[`main/data/scripts.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/scripts.ts)。
