@@ -51,7 +51,9 @@ export default defineConfig({
       },
       {
         text: "功能",
-        items: [],
+        items: [
+          { text: "领域", link: "/domain" },
+        ],
       },
     ],
     outline: { label: "本页目录" },
