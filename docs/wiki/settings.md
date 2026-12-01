@@ -48,7 +48,7 @@
 **在哪、怎么用**：技能面板里的「库检查」一块（`checkStrings.title`）。顶行是「上次 {时间}」或「还没检查过」（`last`/`never`），右边按钮「检查」（`run`）或「重新检查」（`rerun`）。结果分「库」和「课程」两组，各有说明文字（`vaultHint`/`coursesHint`）；没问题时打 ✓「没有问题」，有问题时标「n 个问题」并展开逐条列出。有问题时在总控会话里还多一个「交给总控 →」（`ask`）。
 **会发生什么**：点检查后同时跑库检查和课程检查，分两组显示结果。每条问题写成「位置 · 问题」；点「交给总控 →」把整份问题清单发进总控对话，让学根逐条改。这里只报告，不在这里改文件，没有一键修复。
 **规则与限制**：
-- 库检查跑 `skills/wiki-save/vault-lint.mjs <vault> --json`，课程检查跑 `skills/course/course-state.mjs verify <vault>/wiki/courses --json`（`apps/desktop/src/main/data/check.ts:108-111`）。
+- 库检查跑 `skills/wiki-save/vault-lint.mjs <vault> --json`，课程检查跑 `skills/course/course-state.mjs verify <vault>/wiki/courses --json`（`apps/desktop/src/main/data/check.ts:85-86`）。
 - 库组的问题种类：文件名/目录名不合规、生成文件位置、空目录、概念页缺三位编号、卡片页缺同名概念页、链接没写全、断链、概念页缺来源（`apps/desktop/src/renderer/core/check/strings.ts:21-31`）。
 - 课程组的问题种类：课程目录不是只读、课程页不是只读、缺状态标记、缺固定段落、缺「当前周」、看板不存在、看板过期、看板不是只读（`strings.ts:32-41`）；认不出的种类显示「有一处要看」（`strings.ts:43`）。
 - 检查结果存成 `<home>/check-last.json`，打开面板时先读上次结果；时间按本地 `MM-DD HH:mm` 显示（`check.ts:63-72`、`apps/desktop/src/renderer/core/check/check-view.ts:34-40`）。
