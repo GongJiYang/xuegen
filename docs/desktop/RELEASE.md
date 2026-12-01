@@ -4,6 +4,7 @@
 
 ## 步骤
 
+0. 更新架构图：发版前在本机跑 `scripts/wiki/update-graph.sh`（装 understand-anything 插件 → Devin 增量更新 `.ua/` → 卸插件 → 导出公开版图谱），然后把 `docs/wiki/graph-data/` 随版本一起提交；推送后 Pages 自动更新。
 1. 工作区干净、全部检查通过：`apps/desktop` 下 `npm run typecheck && npm run lint && npm test`，仓库根 `npm test && npm run lint:skills`。
 2. 定版本号（`x.y.z`，只增不减）：新功能升 y，修复升 z。改 `apps/desktop/package.json` 的 `version`。
 3. `CHANGELOG.md`：把 `## Unreleased` 下的条目移到新标题 `## v<版本> — YYYY-MM-DD`，`## Unreleased` 留空。另写一份给用户看的更新说明 `/tmp/xuegen-notes.md`：3–8 行，每行 `- ` 开头、一句中文、说用户能感到的变化（界面会把这些行显示在「看看改了什么」里）。

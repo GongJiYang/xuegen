@@ -1,0 +1,81 @@
+name: 文档站
+
+# 文档站（VitePress 骨架 + understand-anything 看板演示模式）发布到 GitHub Pages。
+# 地址：https://gongjiyang.github.io/xuegen/
+# 只在 docs/wiki/ 或本文件变化时构建；图数据由本机 scripts/wiki/export-graph.mjs 导出后随提交一起推送。
+
+on:
+  push:
+    branches: [desktop]
+    paths:
+      - "docs/wiki/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 看板：understand-anything 2.9.8 的演示模式（静态、无密钥）。
+      # 提交钉死，升级看板要同时改这里和本机插件版本。
+      - name: 构建看板
+        run: |
+          set -euo pipefail
+          git clone https://github.com/Egonex-AI/Understand-Anything.git /tmp/ua
+          git -C /tmp/ua checkout b232f356446295e4eaa05b9b285e08ce5cd5e8a0
+          cd /tmp/ua/understand-anything-plugin
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter @understand-anything/core build
+          cd packages/dashboard
+          VITE_GRAPH_URL=/xuegen/graph/data/knowledge-graph.json \
+          VITE_META_URL=/xuegen/graph/data/meta.json \
+            npx vite build --config vite.config.demo.ts --base /xuegen/graph/ --outDir /tmp/graph-dist
+
+      - name: 构建文档
+        run: |
+          set -euo pipefail
+          cd docs/wiki
+          npm ci
+          npm run build
+
+      - name: 合并看板与文档
+        run: |
+          set -euo pipefail
+          mkdir -p docs/wiki/.vitepress/dist/graph/data
+          cp -r /tmp/graph-dist/* docs/wiki/.vitepress/dist/graph/
+          # 图数据由本机 export-graph.mjs 导出后随提交推送；还没导过就跳过，别让整站发不出去。
+          if compgen -G "docs/wiki/graph-data/*.json" > /dev/null; then
+            cp docs/wiki/graph-data/*.json docs/wiki/.vitepress/dist/graph/data/
+          else
+            echo "::warning::docs/wiki/graph-data/ 里没有 JSON：先在本机跑 node scripts/wiki/export-graph.mjs"
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/wiki/.vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

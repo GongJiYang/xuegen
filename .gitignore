@@ -21,3 +21,4 @@ docs/**/batch*.md
 docs/platform/
 docs/desktop/mockups/fix-*/
 /link-target
+.ua/

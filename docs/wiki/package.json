@@ -1,0 +1,15 @@
+{
+  "name": "@gongjiyang/xuegen-wiki",
+  "version": "0.1.0",
+  "private": true,
+  "description": "学根文档站（VitePress），源文件是 docs/wiki/ 下的 Markdown",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev .",
+    "build": "vitepress build .",
+    "preview": "vitepress preview ."
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}
