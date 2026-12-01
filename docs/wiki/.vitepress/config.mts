@@ -52,8 +52,11 @@ export default defineConfig({
       {
         text: "功能",
         items: [
+          { text: "对话区", link: "/chat" },
           { text: "课程会话（开课、上课、收课）", link: "/course" },
           { text: "书房", link: "/shelf" },
+          { text: "领域", link: "/domain" },
+          { text: "Anki 与卡片", link: "/anki" },
         ],
       },
     ],
