@@ -163,14 +163,33 @@ test("subjects：pages 降序、同数按 id 升序；跳过 . 开头文件", ()
     assert.equal(pp.pages, 4);
     assert.equal(pp.terms, 6); // alpha 3 条 + beta/gamma/delta 各 1 条
     assert.equal(pp.hasSummary, true);
+    // 最近一节课是 D2（11-14）：它名下的组只剩 020-beta 一页
+    // （010-alpha 被更早的 D1 抢先，999-missing 页不存在）。
+    assert.deepEqual(pp.latest, { label: "CTM D2", date: "2026-11-14", pages: 1 });
     assert.deepEqual(rows[1], {
       id: "a-empty",
       title: "空科目",
       pages: 0,
       terms: 0,
       hasSummary: false,
+      latest: null,
     });
     assert.equal(rows[2].hasSummary, false); // 空小结算没有
+    assert.equal(rows[2].latest, null); // 没有存库记录 → 无最近一节课
+  }));
+
+test("subjects：latest 是最近一节课存的概念页数", () =>
+  withVault(async (vault) => {
+    const rows = await run(["subjects", vault, "--json"]);
+    const pp = rows.find((row) => row.id === "programming-paradigms");
+    // 两节课存过页：日期较新的 D2（11-14）是最近一节课；它名下 kind:"page"
+    // 的条目只有 020-beta 一页（010-alpha 归更早的 D1）。
+    assert.equal(pp.latest.label, "CTM D2");
+    assert.equal(pp.latest.date, "2026-11-14");
+    assert.equal(pp.latest.pages, 1);
+    // 没有概念目录的科目没有最近一节课。
+    assert.equal(rows.find((row) => row.id === "a-empty").latest, null);
+    assert.equal(rows.find((row) => row.id === "b-blank").latest, null);
   }));
 
 test("glossary：summary 原样保留换行；组按日期倒序，未被存的页进 other", () =>

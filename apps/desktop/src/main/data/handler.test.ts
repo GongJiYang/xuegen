@@ -198,7 +198,16 @@ describe("handleDataRequest", () => {
     const subjects = await handleDataRequest({ kind: "domain.subjects" });
     expect(subjects).toEqual({
       ok: true,
-      data: [{ id: "demo", title: "演示科目", pages: 1, terms: 2, hasSummary: true }],
+      data: [
+        {
+          id: "demo",
+          title: "演示科目",
+          pages: 1,
+          terms: 2,
+          hasSummary: true,
+          latest: { label: "Demo D1", date: "2026-10-21", pages: 1 },
+        },
+      ],
     });
     const glossary = await handleDataRequest({ kind: "domain.glossary", subject: "demo" });
     expect(glossary).toEqual({

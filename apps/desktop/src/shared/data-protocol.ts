@@ -13,7 +13,7 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
-import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
+import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority, mirroring `reading-queue.mjs`. */
@@ -67,14 +67,7 @@ export interface TermGroup {
   terms: TermLink[];
 }
 
-/** One subject row of `domain.mjs subjects --json`. */
-export interface DomainSubject {
-  id: string;
-  title: string;
-  pages: number;
-  terms: number;
-  hasSummary: boolean;
-}
+export type { DomainSubject } from "./domain-subject.js";
 
 /**
  * One glossary entry of `domain.mjs glossary --json`: the concept page itself

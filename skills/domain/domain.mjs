@@ -211,12 +211,22 @@ async function subjects(root) {
     const page = await subjectPage(root, id);
     const entries = await pageEntries(root, id);
     const terms = [...entries.values()].reduce((sum, list) => sum + list.length, 0);
+    // 最近一节课：glossary 的 groups 已按日期倒序，第一个就是；page 为 null 的
+    // 科目 glossary 会 fail，不调、直接 null。
+    let latest = null;
+    if (page !== null) {
+      const g = (await glossary(root, id)).groups[0];
+      if (g) {
+        latest = { label: g.label, date: g.date, pages: g.terms.filter((t) => t.kind === "page").length };
+      }
+    }
     rows.push({
       id,
       title: page?.title ?? id,
       pages: entries.size,
       terms,
       hasSummary: page?.summary != null,
+      latest,
     });
   }
   return rows.sort((a, b) => b.pages - a.pages || a.id.localeCompare(b.id, "zh-Hans-CN"));
