@@ -51,7 +51,9 @@ export default defineConfig({
       },
       {
         text: "功能",
-        items: [],
+        items: [
+          { text: "书房", link: "/shelf" },
+        ],
       },
     ],
     outline: { label: "本页目录" },
