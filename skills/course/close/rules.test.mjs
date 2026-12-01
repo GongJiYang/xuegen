@@ -298,6 +298,93 @@ test("checkSubjectPreference：「讲解偏好」不超过 15 行（不含标题
   assert.deepEqual(checkSubjectPreference(base, spaced), [], "空行不计数");
 });
 
+// ---- 收课暂存里的科目页：「## 领域小结」一节同样可改（用户 2026-12-01 定） ----
+
+/** 一份同时带「## 讲解偏好」与「## 领域小结」的科目页（两节后面还有别的节，用来测越界改动）。 */
+const SUBJECT_BOTH = [
+  "# 离散数学",
+  "",
+  "## 资料登记",
+  "",
+  "- 教材：Epp",
+  "",
+  "## 讲解偏好",
+  "",
+  "- 例子要短（2026-11-08）",
+  "",
+  "## 领域小结",
+  "",
+  "- 更新于 11-11 收课 · Epp D1–D2",
+  "- 学了命题与联结词",
+  "",
+  "## Materials",
+  "",
+  "- [[reading/epp|Epp]]",
+  "",
+].join("\n");
+
+test("checkSubjectPreference：改「领域小结」节通过；「讲解偏好」与「领域小结」一起改也通过", () => {
+  const summary = SUBJECT_BOTH.replace(
+    "- 学了命题与联结词",
+    "- 学了命题与联结词\n- 联结词上建真值表 [[knowledge/concepts/discrete-math/truth-table|真值表]]",
+  );
+  assert.deepEqual(checkSubjectPreference(SUBJECT_BOTH, summary), []);
+  const both = summary.replace(
+    "- 例子要短（2026-11-08）",
+    "- 例子要短（2026-11-08）\n- 先给证明策略（2026-12-01）",
+  );
+  assert.deepEqual(checkSubjectPreference(SUBJECT_BOTH, both), []);
+});
+
+test("checkSubjectPreference：基线没有「领域小结」时只许在文末新建；插在中间拒", () => {
+  const appended = `${SUBJECT_WITH_PREF}\n## 领域小结\n\n- 学了命题与联结词\n`;
+  assert.deepEqual(checkSubjectPreference(SUBJECT_WITH_PREF, appended), [], "文末新建这一节可以");
+  // 插在中间（偏好节之前）＝节后还有内容，不是「在文末新建」
+  const inserted = SUBJECT_WITH_PREF.replace(
+    "## 讲解偏好",
+    "## 领域小结\n\n- 学了命题与联结词\n\n## 讲解偏好",
+  );
+  assert.deepEqual(checkSubjectPreference(SUBJECT_WITH_PREF, inserted).map((p) => p.kind), ["subject-scope"]);
+  // 两节都是新建时两节都在末尾、顺序不限
+  const bare = "# 离散数学\n\n## 资料登记\n\n- 教材：Epp\n";
+  const bothAtEnd = `${bare}\n## 领域小结\n\n- 学了命题\n\n## 讲解偏好\n\n- 先给证明策略\n`;
+  assert.deepEqual(checkSubjectPreference(bare, bothAtEnd), []);
+  const swapped = `${bare}\n## 讲解偏好\n\n- 先给证明策略\n\n## 领域小结\n\n- 学了命题\n`;
+  assert.deepEqual(checkSubjectPreference(bare, swapped), []);
+});
+
+test("checkSubjectPreference：基线有「领域小结」、新内容整节删掉 → subject-scope", () => {
+  const removed = SUBJECT_BOTH.replace("## 领域小结\n\n- 更新于 11-11 收课 · Epp D1–D2\n- 学了命题与联结词\n\n", "");
+  assert.deepEqual(
+    checkSubjectPreference(SUBJECT_BOTH, removed).map((p) => [p.kind, p.detail]),
+    [["subject-scope", "收课只能改本科目页的「讲解偏好」「领域小结」两节（不能整节删掉）"]],
+  );
+});
+
+test("checkSubjectPreference：「领域小结」不超过 20 行（不含标题与空行）", () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `- 小结 ${i + 1}`).join("\n");
+  const ok20 = SUBJECT_BOTH.replace("- 更新于 11-11 收课 · Epp D1–D2\n- 学了命题与联结词", lines(20));
+  assert.deepEqual(checkSubjectPreference(SUBJECT_BOTH, ok20), [], "20 行正好可以");
+  const bad21 = SUBJECT_BOTH.replace("- 更新于 11-11 收课 · Epp D1–D2\n- 学了命题与联结词", lines(21));
+  const problems = checkSubjectPreference(SUBJECT_BOTH, bad21);
+  assert.deepEqual(problems.map((p) => p.kind), ["subject-lines"]);
+  assert.match(problems[0].detail, /领域小结不超过 20 行/);
+  // 空行不算；标题行本身也不算
+  const spaced = SUBJECT_BOTH.replace(
+    "- 更新于 11-11 收课 · Epp D1–D2\n- 学了命题与联结词",
+    lines(20).split("\n").join("\n\n"),
+  );
+  assert.deepEqual(checkSubjectPreference(SUBJECT_BOTH, spaced), [], "空行不计数");
+});
+
+test("checkSubjectPreference：改了两节之外的一行 → subject-scope（detail 点出两节）", () => {
+  const outside = SUBJECT_BOTH.replace("- [[reading/epp|Epp]]", "- [[reading/rosen|Rosen]]");
+  assert.deepEqual(
+    checkSubjectPreference(SUBJECT_BOTH, outside).map((p) => [p.kind, p.detail]),
+    [["subject-scope", "收课只能改本科目页的「讲解偏好」「领域小结」两节"]],
+  );
+});
+
 test("checkConceptPage：要有 frontmatter 与 sources:", () => {
   assert.equal(checkConceptPage(CONCEPT()), null);
   assert.match(checkConceptPage("# 真值表\n"), /frontmatter/);
