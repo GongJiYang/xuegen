@@ -64,7 +64,7 @@
 **规则与限制**：
 - 只撤最近一条本课的「收课」提交；`存档点`、`偏好` 的提交不在撤销范围（`apps/desktop/src/agent/tools/course-close-tool.ts:55-62`、`skills/course/course-close.mjs:219`）。
 - 需要库在 jj 下；不是 jj 仓库会报错（`skills/course/course-close.mjs:288`）。
-- 收课之后这些文件又被改过就拒绝撤销，避免盖掉后来的改动（`skills/course/course-close.mjs:337`）。
+- 收课之后这些文件又被改过就拒绝撤销，避免盖掉后来的改动（`skills/course/course-close.mjs:349`，`guardLaterChanges`）。
 - 没有可恢复的已有文件时只列新建页、不提交（`skills/course/course-close.mjs:341-378`）。
 
 **背后是谁**：按钮 [core/chat/lesson-actions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/lesson-actions.ts)；工具 [agent/tools/course-close-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)；撤销实现 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs)（`cmdUndo`）与 `skills/course/close/restore.mjs`、`jj.mjs`。
@@ -126,7 +126,7 @@
 - 只对主课做周核实（`skills/course/SKILL.md:192`）。
 - 出的是无提示题，覆盖本周最核心的关系，不用讲解代替出题（`skills/course/references/weekly-check.md:1-6`）。
 - 「已收课」只来自课程页里这条「周核实」任务被勾上；今天点了核实不等于做完（`apps/desktop/src/renderer/core/board/control-card.ts:172` 起）。
-- 今日卡和这里显示同一套状态，判断来源是设置里的 `verifiedOn`（`apps/desktop/src/renderer/core/board/use-shell-panels.ts:41-48`）。
+- 今日卡和这里显示同一套状态，判断来源是设置里的 `verifiedOn`（`apps/desktop/src/renderer/core/board/control-card.ts:118-119`，设置值由 `apps/desktop/src/renderer/App.tsx:180` 传入）。
 
 **背后是谁**：界面 [bear/cycle-today.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/cycle-today.tsx)、[bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)、[bear/today-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/today-panel.tsx)；消息与状态 [core/board/use-shell-panels.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shell-panels.ts)、[core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；技能 [skills/course/references/weekly-check.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/references/weekly-check.md)。
 **相关**：[收课](#收课) · [开课](#开课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -139,7 +139,7 @@
 
 **规则与限制**：
 - 排课是给「已登记没排期」的资料用的；周期课的日期一律服从周期模板，不按表单的开始/截止/休息日（`skills/course/SKILL.md:144-152`）。
-- 主课按周期主项日排，加 `elastic`，不设完结；辅助科目按导读日排（`apps/desktop/src/renderer/core/board/course-prompts.ts:106-130`）。
+- 主课按周期主项日排，加 `elastic`，不设完结（`apps/desktop/src/renderer/core/board/course-prompts.ts:106-130`）；辅助科目不建课，导读在书房里读（`skills/course/SKILL.md:149`）。
 - 日期仍只由 `course-schedule.mjs` 算；`course-schedule plan` 只替换课程页计划表标记之间的表格（`skills/course/course-schedule.mjs:1-18`）。
 - 排不下时脚本报错并给「建议截止日期」，由用户决定延后还是删减，模型不擅自压缩（`skills/course/SKILL.md:173`）。
 - 界面按钮只发提示词，不直接写课程页（`apps/desktop/src/renderer/skins/bear/progress-panel.tsx:150-158`）。
