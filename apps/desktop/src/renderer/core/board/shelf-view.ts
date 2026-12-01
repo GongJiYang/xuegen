@@ -13,6 +13,7 @@ import { compareText } from "../../../shared/text-order.js";
 
 export type { ShelfOverviewProps } from "../shelf-overview/panel.js";
 export type { ShelfWeekProps } from "../shelf-week/panel.js";
+export type { ShelfDraftsProps } from "../shelf-draft/panel.js";
 
 export interface ShelfBookView {
   slug: string;

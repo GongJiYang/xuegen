@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { strings } from "../../core/strings.js";
+import { domainMergeStrings } from "../../core/domain/strings.js";
 import { DomainStrip } from "./domain-strip.js";
 
 afterEach(cleanup);
@@ -22,10 +23,11 @@ interface Subject {
   title: string;
   pages: number;
   terms: number;
+  fresh: number;
 }
 
-function subject(id: string, title: string, pages: number, terms = pages * 2): Subject {
-  return { id, title, pages, terms };
+function subject(id: string, title: string, pages: number, terms = pages * 2, fresh = 0): Subject {
+  return { id, title, pages, terms, fresh };
 }
 
 /** Six subjects, already in the order the row should show them. */
@@ -52,7 +54,8 @@ describe("DomainStrip", () => {
   it("shows four chips and folds the rest behind 另外 N 个", () => {
     render(<DomainStrip domains={SIX} onOpen={vi.fn()} />);
     expect(screen.getByRole("heading", { name: d.stripTitle })).toBeDefined();
-    expect(screen.getByText(d.stripNote)).toBeDefined();
+    expect(screen.getByText(domainMergeStrings.stripNote)).toBeDefined();
+    expect(screen.getByText(domainMergeStrings.stripNote).textContent).toBe("每节课存的词都在这里；只读，不改计划");
     for (const shown of SIX.slice(0, 4)) {
       expect(screen.getByRole("button", { name: new RegExp(shown.title) })).toBeDefined();
     }
@@ -107,5 +110,19 @@ describe("DomainStrip", () => {
     expect(full.className).not.toContain("is-empty");
     expect(full.textContent).toContain(d.chip(12, 41));
     expect(empty.textContent).toContain(d.chip(0, 0));
+  });
+
+  it("marks the newest lesson's pages as 「新 3」 on the subject's chip", () => {
+    render(<DomainStrip domains={[subject("dm", "离散数学", 29, 29, 3)]} onOpen={vi.fn()} />);
+    const chip = screen.getByRole("button", { name: new RegExp("离散数学") });
+    expect(chip.textContent).toContain(domainMergeStrings.fresh(3));
+    expect(chip.querySelector(".bear-ds-fresh")?.textContent).toBe("新 3");
+  });
+
+  it("leaves the chip unmarked when nothing is new", () => {
+    render(<DomainStrip domains={[subject("dm", "离散数学", 29, 29, 0)]} onOpen={vi.fn()} />);
+    const chip = screen.getByRole("button", { name: new RegExp("离散数学") });
+    expect(chip.querySelector(".bear-ds-fresh")).toBeNull();
+    expect(chip.textContent).not.toContain("新");
   });
 });

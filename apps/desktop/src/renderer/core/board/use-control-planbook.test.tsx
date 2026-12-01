@@ -139,7 +139,10 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
         today: resource({ planned: null, guided: [], free: null }),
         list: resource([]),
         week: resource({ from: "2026-11-30", to: "2026-12-06", cap: 30, days: [] }),
+        drafts: { state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() },
         done: vi.fn(),
+        acceptDraft: vi.fn(),
+        dropDraft: vi.fn(),
         extract: vi.fn(),
         reload: vi.fn(),
       },
@@ -178,7 +181,7 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
     verifiedOn: {},
     showStudied: true,
     // The 领域 row reads the subject list; a fake keeps this assembly test free of requests.
-    domainSession: { current: null, subjects: null, open: vi.fn() },
+    domainSession: { current: null, subjects: null, open: vi.fn(), send: vi.fn() },
     ...overrides,
   };
 }

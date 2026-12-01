@@ -8,6 +8,7 @@ import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
 import type { ChatMessage } from "@shared/protocol.js";
 import { splitActionMarker, withActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
+import { daysBetween } from "./plan-view.js";
 
 /** One lesson's share of the glossary (`其他` for the ungrouped tail). */
 export interface DomainSection {
@@ -62,15 +63,26 @@ export function countEntries(sections: DomainSection[]): number {
   return sections.reduce((total, section) => total + section.entries.length, 0);
 }
 
-/** The message that opens a 领域 session, folded to its tab label like every other action. */
-export function domainOpenMessage(subject: string, title: string): string {
-  return withActionMarker(strings.domain.openPrompt(title, subject), "domain", {
+/**
+ * The user's first question in a 领域 session, wrapped: the domain marker (what
+ * `domainOf` and the session list read back) + the skill prefix + their words.
+ * The transcript strips the prefix again (`domainQuestion`), so the bubble shows
+ * only what they typed.
+ */
+export function domainAskMessage(subject: string, title: string, question: string): string {
+  return withActionMarker(`${strings.domain.askPrefix(title, subject)}${question}`, "domain", {
     slug: subject,
     // The marker carries the plain subject title; the 「领域 · 」 prefix is the
-    // tab label's job (see `strings.domain.tabTitle`), so folding the message
-    // never doubles it.
+    // tab label's job (see `strings.domain.tabTitle`).
     title,
   });
+}
+
+/** The user's own words out of a marked 领域 question body, or null when it is not one (old 打开 messages). */
+export function domainQuestion(body: string, subject: string | null, title: string | null): string | null {
+  if (subject === null || title === null) return null;
+  const prefix = strings.domain.askPrefix(title, subject);
+  return body.startsWith(prefix) ? body.slice(prefix.length) : null;
 }
 
 /**
@@ -128,4 +140,25 @@ export function findPage(
     if (entry !== undefined) return { entry, label: section.label };
   }
   return null;
+}
+
+/** How long a lesson's pages count as 「新」 (days, the lesson day included). */
+export const FRESH_DAYS = 7;
+
+/** 「新 N」 on a 领域 chip: the newest lesson's page count when it is within FRESH_DAYS of today, else 0. */
+export function freshPages(latest: { date: string; pages: number } | null, today: string): number {
+  if (latest === null || latest.pages === 0) return 0;
+  const age = daysBetween(latest.date, today);
+  return age >= 0 && age < FRESH_DAYS ? latest.pages : 0;
+}
+
+/** The label of the glossary group to mark 「新」 (the newest, within FRESH_DAYS), or null. */
+export function freshGroupLabel(glossary: DomainGlossary, today: string): string | null {
+  const first = glossary.groups[0];
+  return first !== undefined && freshPages({ date: first.date, pages: 1 }, today) > 0 ? first.label : null;
+}
+
+/** The tab label: 「领域 · <科目>」 for a 领域 session, else `fallback`. */
+export function domainTabTitle(current: { title: string } | null, fallback: string | null): string | null {
+  return current === null ? fallback : strings.domain.tabTitle(current.title);
 }

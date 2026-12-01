@@ -1,0 +1,128 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>术语并进领域（12-01）</title>
+<style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a11:#0a65a0;--new:#2f7a50;--newbg:#e7f3ec;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1240px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:112ch}.lead b{color:var(--g12)}
+.card{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:18px 22px}
+.sec{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--g11);margin:0 0 10px}.sec b{font-size:14px;color:var(--g12);font-weight:600}
+.meta{font-size:12px;line-height:16px;color:var(--g11)}
+.lnk{color:var(--a11);font-size:13px}
+.strike{text-decoration:line-through;color:var(--g8)}
+.gone{border:1px dashed var(--g8);border-radius:10px;padding:10px 14px;color:var(--g11);background:var(--g2)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--g7);border-radius:8px;padding:6px 12px;font-size:13px;display:flex;gap:8px;align-items:baseline;background:var(--card)}
+.chip .meta{font-size:12px}
+.badge{font-size:12px;line-height:16px;background:var(--newbg);color:var(--new);border-radius:4px;padding:0 6px}
+/* domain tab */
+.tab{display:flex;gap:18px;border-bottom:1px solid var(--g6);padding:0 0 8px;font-size:13px;color:var(--g11)}.tab b{color:var(--g12);border-bottom:2px solid var(--g12);padding-bottom:6px}
+.dom{display:grid;grid-template-columns:300px 1fr;gap:0;min-height:560px}
+.left{border-right:1px solid var(--g6);padding:14px 16px 14px 0}
+.find{border:none;border-bottom:1px solid var(--g7);padding:4px 0;width:100%;font:inherit;color:var(--g11);margin:0 0 12px}
+.grp{margin:0 0 14px}
+.grp h4{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--g11);display:flex;gap:6px;align-items:baseline}
+.term{padding:5px 8px;border-radius:6px;font-size:13px;line-height:18px}
+.term small{display:block;font-size:12px;line-height:16px;color:var(--g11)}
+.term.on{background:var(--g3)}
+.main{padding:14px 0 0 28px;display:flex;flex-direction:column}
+.main .src{font-size:12px;color:var(--g11);margin:0 0 4px}
+.main h3{font-size:18px;margin:0 0 10px}
+.main p{max-width:64ch;margin:0 0 10px;line-height:24px}
+.rel{display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+.pager{display:flex;justify-content:space-between;font-size:13px;color:var(--a11);margin:14px 0 0;max-width:64ch}
+.sum{background:var(--g2);border-radius:8px;padding:12px 14px;max-width:64ch;margin:0 0 16px}
+.sum ol{margin:6px 0 0;padding-left:20px;line-height:22px}
+.composer{margin-top:auto;border:1px solid var(--g7);border-radius:10px;padding:10px 12px;color:var(--g11);font-size:13px;max-width:64ch}
+.composer .meta{margin-top:6px}
+table.spec{border-collapse:collapse;font-size:13px;line-height:20px;margin-top:8px;width:100%;background:var(--card)}
+table.spec td,table.spec th{border-top:1px solid var(--g7);padding:6px 10px;vertical-align:top;text-align:left}
+table.spec th{color:var(--g11);font-weight:500}
+table.spec td:first-child{white-space:nowrap;font-weight:700}
+table.spec tr.ask td:first-child{color:#b3261e}
+</style>
+<div class="doc">
+<h1>术语并进领域</h1>
+<p class="lead">用户 12-01：总控上「术语」和「领域」两块看着重复——领域点进去也是术语，外面又有一个术语；术语只显示两周；点领域就会自动向学根提一次问。<br>
+<b>改法：总控只留「领域」一行入口；每节课存的概念页（术语）全部收进领域页，按课次从新到旧排，不限两周；打开领域只是看，不发任何话，想问时在底下自己打字。</b>沿用 11-11 批准的 <code>domain.html</code> 布局，只改下面三处。</p>
+
+<h2>① 总控：去掉「术语」块，领域一行标出最近新加的词</h2>
+<p class="lead">术语块原来的用处是「最近课上存了哪些词」——改成在领域按钮上标「新 3」（最近一节课存的词数，7 天内的课才标）。点按钮 = 打开那一科的领域页。</p>
+<div class="card">
+  <div class="gone"><span class="strike">术语 3 个 · 离散 D5 · 11-18　多重量词与量词顺序　多重量词的否定　量词版推理规则与两种谬误</span>　← 整块去掉</div>
+  <div style="height:16px"></div>
+  <div class="sec"><b>领域</b>每节课存的词都在这里；只读，不改计划</div>
+  <div class="chips">
+    <span class="chip">离散数学 <span class="meta">29 个词</span> <span class="badge">新 3</span></span>
+    <span class="chip">编程语言与编程范式 <span class="meta">30 个词</span></span>
+    <span class="chip">人工智能与机器学习 <span class="meta">30 个词</span></span>
+    <span class="chip">C 与系统编程 <span class="meta">19 个词</span></span>
+    <span class="chip">另外 4 个 ▾</span>
+  </div>
+  <p class="meta" style="margin-top:8px">「新 3」：离散 D5（11-18）存了 3 个词。说明行由「忘了的词去这里问」改成「每节课存的词都在这里」。</p>
+</div>
+
+<h2>② 领域页：打开只是看；左边按课次列全部词，点了中间读</h2>
+<p class="lead">打开不再自动发「先说这个领域有几页概念页」那句话，所以不调模型、不花钱。左栏 = 原来的术语块搬进来：一节课一组，从新到旧，<b>全部课次</b>，每个词下面一行定义（概念页第一句）。最近一节课的组标「新」。中间默认显示领域小结（见 ③），点了词就显示那一页概念页。</p>
+<div class="card">
+  <div class="tab"><span>总控 · C1</span><b>领域 · 离散数学</b><span>＋</span></div>
+  <div class="dom">
+    <div class="left">
+      <input class="find" value="找词：中文、英文都行">
+      <div class="grp"><h4>离散 D5 · 11-18 <span class="badge">新</span></h4>
+        <div class="term on">多重量词与量词顺序<small>∀∃ 和 ∃∀ 换顺序意思就变了</small></div>
+        <div class="term">多重量词的否定<small>否定时每个量词翻面，谓词取反</small></div>
+        <div class="term">量词版推理规则与两种谬误<small>全称例示、全称肯定前件式……</small></div>
+      </div>
+      <div class="grp"><h4>离散 D4 · 11-16</h4>
+        <div class="term">谓词与真值集<small>带变量的句子；真值集是让它为真的那些值</small></div>
+        <div class="term">全称与存在量词<small>∀ 对所有、∃ 至少有一个</small></div>
+      </div>
+      <div class="grp"><h4>离散 D3 · 11-11</h4>
+        <div class="term">复合命题逻辑<small>有效、关键行、反例赋值、两种谬误</small></div>
+      </div>
+      <div class="grp"><h4>离散 D1 · 11-07</h4>
+        <div class="term">变量与三类陈述<small>变量占位符、三类陈述、量化叠加</small></div>
+        <div class="term">集合、元素与子集<small>∈ 与 ⊆ 的区别</small></div>
+        <div class="meta" style="padding:2px 8px">还有 3 个 ▾</div>
+      </div>
+    </div>
+    <div class="main">
+      <p class="src">概念页 · 离散 D5 · 11-18 · Epp §3.3 pp.142–147</p>
+      <h3>多重量词与量词顺序</h3>
+      <p>一句话里有两个量词时，先后顺序决定意思。「∀x ∃y」是对每个 x 各自找一个 y；「∃y ∀x」是先定下一个 y，对所有 x 都成立——后者强得多。</p>
+      <p>读法：从左往右，一层一层地「挑」。例子：每个学生都有一本借书证（∀∃）≠ 有一本借书证属于每个学生（∃∀）。</p>
+      <div class="rel"><span class="meta">相关词</span><span class="lnk">全称与存在量词</span><span class="lnk">多重量词的否定</span></div>
+      <div class="pager"><span>← 上一个</span><span>下一个 →</span></div>
+      <div style="height:24px"></div>
+      <div class="composer">问离散数学：比如「∀∃ 和 ∃∀ 有什么不同来着」<div class="meta">打字按 Enter 才会问学根；只按这个科目的概念页和学习记录回答，带出处</div></div>
+    </div>
+  </div>
+</div>
+
+<h2>③ 领域小结：收课时顺手更新（要你定）</h2>
+<p class="lead">11-11 的设计里，领域页中间默认显示「领域小结」（≤ 20 行，到目前为止学了什么，每条链到概念页），「由收课时写进科目页」。但收课技能里一直没写这一步，所以现在所有科目都没有小结。打开领域、还没点词时，中间显示它：</p>
+<div class="card">
+  <div class="sum"><b>离散数学 · 领域小结</b> <span class="meta">更新于 11-18 收课 · 离散 D1–D5</span>
+    <ol>
+      <li>命题逻辑：复合命题、真值表、<span class="lnk">有效与可靠</span>，两种谬误（肯定后件、否定前件）。</li>
+      <li>谓词把变量放进句子；<span class="lnk">全称与存在量词</span>给它定范围。</li>
+      <li>两个量词时顺序要紧：<span class="lnk">∀∃ ≠ ∃∀</span>；否定时逐个翻面。</li>
+      <li>还没验收过的：D2（自报学过）。</li>
+    </ol>
+  </div>
+  <p class="meta">没有小结时这一块写「还没有小结——下次收课时会写」，中间改为直接显示最近一节课的第一个词。</p>
+</div>
+
+<h2>改动清单</h2>
+<table class="spec">
+<tr><th>地方</th><th>现在</th><th>改成</th></tr>
+<tr><td>总控「术语」块</td><td>最近 14 天课上存的词，一节一行</td><td>去掉（词都在领域页里）</td></tr>
+<tr><td>总控「领域」一行</td><td>科目按钮 · 页数 · 词数</td><td>加「新 N」（最近 7 天内最后一节课存的词数）；说明行改成「每节课存的词都在这里」</td></tr>
+<tr><td>打开领域</td><td>开会话，并自动发一句话，学根回「这个领域有几页、多少词」</td><td>只开标签页，不发话、不调模型；底下输入框打字才问</td></tr>
+<tr><td>领域左栏</td><td>按课次分组的词表（已是全部课次）</td><td>保留；组按日期从新到旧；最近一组标「新」；每个词下面一行定义</td></tr>
+<tr><td>领域中间默认</td><td>领域小结（实际都为空）</td><td>同左；③ 定了才会有内容</td></tr>
+<tr class="ask"><td>要你定</td><td colspan="2">③ 收课时要不要顺手写 / 更新这一科的「领域小结」（≤ 20 行，改的是科目页一节，随收课一起提交）。要的话改 course 技能，不动界面。</td></tr>
+</table>
+</div>

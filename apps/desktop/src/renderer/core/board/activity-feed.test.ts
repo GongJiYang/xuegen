@@ -51,6 +51,20 @@ describe("activityCards", () => {
     expect(cards[0]?.messages.map((message) => message.id)).toEqual(["u1", "a1", "a2"]);
   });
 
+  it("summarises the final reply, not the narration before the tools", () => {
+    const cards = activityCards({
+      messages: [
+        user("u1", "加一本书"),
+        answer("a1", "我先读取 wiki-save 技能，并定位库根目录。", { toolCalls: [call("read SKILL.md")] }),
+        answer("a2", "《Brisk》排好了，在右边那张卡上选一下。\n\n（说明：……）"),
+      ],
+      changes: {},
+      names: {},
+      streaming: false,
+    });
+    expect(cards[0]?.summary).toBe("《Brisk》排好了，在右边那张卡上选一下。");
+  });
+
   it("words a turn's schedule changes and folds a marked message into its label", () => {
     const [card] = activityCards({
       messages: [user("u1", withActionMarker("请把 C 语言停一周", "plan")), answer("a1", "好。")],

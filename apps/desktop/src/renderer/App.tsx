@@ -33,7 +33,7 @@ import { useChatColumn } from "./core/board/use-chat-column.js";
 import { useSessionList } from "./core/board/use-session-list.js";
 import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
-import { useDomainSession } from "./core/board/use-domain-session.js";
+import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
 import { useDomain } from "./core/board/use-domain.js";
 import { DomainSlot } from "./core/board/domain-slot.js";
 import { controlView } from "./core/board/bot-state.js";
@@ -189,7 +189,7 @@ export function App() {
     cycleId,
     sessionList,
     courseTitles,
-    currentTitle: activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null,
+    currentTitle: domainTabTitle(domainSession.current, activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null),
     setActiveCourse,
   });
   const chat = useChatColumn();
@@ -344,7 +344,7 @@ export function App() {
         <Composer
           streaming={controller.streaming}
           disabled={controller.disabled}
-          onSend={(text) => controller.send(exercise.answering === null ? text : strings.content.exerciseAnswerPrefix(exercise.answering, text))}
+          onSend={(text) => domainSession.send(exercise.answering === null ? text : strings.content.exerciseAnswerPrefix(exercise.answering, text))}
           onStop={controller.stop}
           carriedDraft={controller.carriedDraft}
           onCarriedDraftTaken={controller.takeCarriedDraft}

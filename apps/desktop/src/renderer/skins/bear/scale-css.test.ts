@@ -49,7 +49,7 @@ describe("bear scale in CSS", () => {
 
   it("uses --gray-11, not --gray-8, for text one has to read", () => {
     const readable = [
-      `${PREFIX}.bear-cp-termfilter button small`,
+      `${PREFIX}.bear-dp-def`,
       `${PREFIX}.bear-pb-it.is-ghost`,
       `${PREFIX}.bear-pb-it.is-ghost small`,
       `${PREFIX}.bear-ds-chip.is-empty,\n${PREFIX}.bear-ds-chip.is-more`,
@@ -88,16 +88,10 @@ describe("bear scale in CSS", () => {
     expect(body).toContain("justify-content: flex-start");
   });
 
-  it("keeps 术语's caption on the far right of its head", () => {
-    const body = rule(`${PREFIX}.bear-cp-terms .bear-cp-head > .bear-cp-meta`);
-    expect(body).toContain("margin-left: auto");
-  });
-
   it("pairs every scale font-size with its line-height", () => {
     const pairs = [
-      [`${PREFIX}.bear-cp-termcount`, "1"],
-      [`${PREFIX}.bear-cp-termfilter button`, "1"],
-      [`${PREFIX}.bear-cp-termlesson`, "1"],
+      [`${PREFIX}.bear-ds-fresh`, "1"],
+      [`${PREFIX}.bear-dp-def`, "1"],
       [`${PREFIX}.bear-ds-chip span`, "1"],
       [`${PREFIX}.bear-pb-it small`, "1"],
       [`${PREFIX}.bear-ds-chip`, "2"],

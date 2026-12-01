@@ -6,7 +6,9 @@
 
 import { useEffect } from "react";
 import type { DomainPanelProps } from "../contract.js";
-import { countEntries } from "../../core/board/domain.js";
+import { countEntries, freshGroupLabel } from "../../core/board/domain.js";
+import { todayKey } from "../../core/today.js";
+import { domainMergeStrings } from "../../core/domain/strings.js";
 import { strings } from "../../core/strings.js";
 
 /** True when the event comes from a field, where ← → belong to the caret. */
@@ -34,7 +36,9 @@ export function DomainPanel(props: DomainPanelProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, domain]);
 
-  const summary = domain.glossary !== null && domain.glossary !== "failed" ? domain.glossary.summary : null;
+  const glossary = domain.glossary !== null && domain.glossary !== "failed" ? domain.glossary : null;
+  const freshLabel = glossary === null ? null : freshGroupLabel(glossary, todayKey());
+  const summary = glossary?.summary ?? null;
 
   return (
     <div className="bear-dp">
@@ -78,7 +82,12 @@ export function DomainPanel(props: DomainPanelProps) {
         )}
         {domain.sections.map((section) => (
           <section key={section.label} className="bear-dp-sec">
-            <h5 className="bear-dp-group">{section.label}</h5>
+            <h5 className="bear-dp-group">
+              {section.label}
+              {section.label === freshLabel && (
+                <em className="bear-ds-fresh">{domainMergeStrings.freshGroup}</em>
+              )}
+            </h5>
             <ul>
               {section.entries.map((entry, index) => (
                 <li key={`${entry.path}|${entry.kind}|${entry.term}|${index}`}>
@@ -91,6 +100,7 @@ export function DomainPanel(props: DomainPanelProps) {
                   >
                     <span>{entry.term}</span>
                     {entry.en !== null && <small>{entry.en}</small>}
+                    {entry.definition !== null && <span className="bear-dp-def">{entry.definition}</span>}
                   </button>
                 </li>
               ))}

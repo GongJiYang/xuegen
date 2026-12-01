@@ -6,13 +6,13 @@
  * The glossary itself lives in `use-domain.ts`; this hook only knows sessions.
  */
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { DomainSubject } from "@shared/data-protocol.js";
 import type { SessionRole } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
-import { domainOf, domainOpenMessage } from "./domain.js";
+import { domainOf, domainAskMessage } from "./domain.js";
 import type { SessionGroup } from "./session-list.js";
 import { useBoardResource, type LoadResult } from "./use-resource.js";
 
@@ -26,6 +26,8 @@ export interface DomainSession {
   subjects: DomainSubject[] | null;
   /** Open (or reopen today's) 领域 session for a subject. */
   open(subject: string, title: string): void;
+  /** Send from the composer: the first question of a fresh 领域 session goes out wrapped (`domainAskMessage`), anything else as typed. */
+  send(text: string): void;
 }
 
 export interface DomainSessionInput {
@@ -54,7 +56,15 @@ function todayRow(groups: SessionGroup[], subject: string): string | null {
 
 export function useDomainSession(input: DomainSessionInput): DomainSession {
   const { controller, sessionGroups, setActiveCourse, enabled } = input;
-  const current = useMemo(() => domainOf(controller.messages), [controller.messages]);
+  // A fresh 领域 session has no messages yet, so nothing marks it as one: remember
+  // which subject it was opened for until the first question carries the marker.
+  const [pending, setPending] = useState<{ subject: string; title: string; file: string } | null>(null);
+  // Every `open` bumps the count; a late `.then` (the slower of two quick clicks)
+  // then knows it is stale and must not name the session 12-01 asked for first.
+  const opening = useRef(0);
+  const marked = useMemo(() => domainOf(controller.messages), [controller.messages]);
+  const waiting = pending !== null && marked === null && controller.sessionFile === pending.file ? pending : null;
+  const current = marked ?? (waiting === null ? null : { subject: waiting.subject, title: waiting.title });
   const resource = useBoardResource(
     () => (enabled ? client.data({ kind: "domain.subjects" }) : NEVER),
     [enabled],
@@ -66,22 +76,34 @@ export function useDomainSession(input: DomainSessionInput): DomainSession {
     (subject: string, title: string) => {
       const role: SessionRole = { kind: "domain", subject };
       const file = todayRow(sessionGroups, subject);
+      const turn = (opening.current += 1);
       controller.guardSwitch(() => {
         // A 领域 session is not a course: no course page owns the left column.
         setActiveCourse(null);
         if (file !== null) {
+          setPending(null);
           void controller.openSession(file, role);
           return;
         }
-        // Nothing from today: a fresh session, then the instruction that opens
-        // the 领域 (the marker on it is what `domainOf` reads back).
+        // Nothing from today: a fresh session and no message — opening only shows the
+        // glossary; the first question the user types carries the 领域 marker.
         void controller.openSession(null, role).then((opened) => {
-          if (opened !== null) controller.sendCommand(domainOpenMessage(subject, title));
+          if (turn !== opening.current) return;
+          setPending(opened === null ? null : { subject, title, file: opened });
         });
       });
     },
     [controller, sessionGroups, setActiveCourse],
   );
 
-  return { current, subjects, open };
+  const send = useCallback(
+    (text: string) => {
+      controller.send(waiting === null ? text : domainAskMessage(waiting.subject, waiting.title, text.trim()));
+    },
+    [controller, waiting],
+  );
+
+  return { current, subjects, open, send };
 }
+
+export { domainTabTitle } from "./domain.js";

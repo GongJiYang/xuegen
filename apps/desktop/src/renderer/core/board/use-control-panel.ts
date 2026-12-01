@@ -26,7 +26,7 @@ import type { PlanDay, PlanWeek } from "./planbook.js";
 import type { AsyncState } from "./state.js";
 import { usePlanbook } from "./use-planbook.js";
 import type { ShelfResource } from "./use-shelf.js";
-import { shelfWeekView, type ShelfWeekView } from "../shelf-week/view.js";
+import { shelfColorOrder, shelfWeekView, type ShelfWeekView } from "../shelf-week/view.js";
 import type { CardsResource } from "./use-cards.js";
 import type { BoardResource } from "./use-resource.js";
 import type { AnkiStatus } from "@shared/data-protocol.js";
@@ -97,7 +97,8 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
       ? shelfRows({ today, shelf: shelfItems, overview, week: weekValue })
       : null;
   const weekLoad = readyValue(input.shelf.week.state);
-  const shelfWeek = weekLoad === null ? null : shelfWeekView(weekLoad, today);
+  const shelfWeek =
+    weekLoad === null ? null : shelfWeekView(weekLoad, today, shelfColorOrder(shelfItems ?? []));
   const unplanned = subjects !== null ? unplannedMaterials(subjects) : null;
   const otherValue =
     other.state.status === "ready" &&

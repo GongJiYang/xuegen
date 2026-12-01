@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { MessageRenderer } from "./message-renderer.js";
 import { strings } from "../strings.js";
+import { domainAskMessage } from "../board/domain.js";
 import type { ChatMessage } from "@shared/protocol.js";
 import type {
   AssistantMessageProps,
@@ -136,6 +137,31 @@ describe("MessageRenderer user message", () => {
       />,
     );
     expect(screen.getByTestId("user-body").textContent).toBe("接着上次");
+  });
+
+  it("shows a 领域 question as the user typed it, not folded", () => {
+    render(
+      <MessageRenderer
+        slots={fakeSlots}
+        content={fakeContent}
+        message={{
+          id: "u3",
+          role: "user",
+          markdown: domainAskMessage("ctm", "计算思维", "闭包是什么"),
+          streaming: false,
+          toolCalls: [],
+        }}
+        thinking={false}
+        onRetry={() => undefined}
+        onExerciseAnswer={() => undefined}
+        onExerciseHint={() => undefined}
+        onExerciseSkip={() => undefined}
+      />,
+    );
+    const body = screen.getByTestId("user-body").textContent ?? "";
+    expect(body).toBe("闭包是什么");
+    expect(body).not.toContain("/skill:domain");
+    expect(document.querySelector("details")).toBeNull();
   });
 });
 

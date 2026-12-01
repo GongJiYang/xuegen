@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { strings } from "../../core/strings.js";
+import { domainMergeStrings } from "../../core/domain/strings.js";
 import { compareText } from "../../../shared/text-order.js";
 
 export interface DomainStripSubject {
@@ -13,6 +14,8 @@ export interface DomainStripSubject {
   title: string;
   pages: number;
   terms: number;
+  /** 「新 N」的 N：最近 7 天内那节课存了几页概念页；0 不标。 */
+  fresh: number;
 }
 
 /** How many chips show before the rest fold away. */
@@ -51,13 +54,14 @@ export function DomainStrip({
     >
       {subject.title}
       <span>{d.chip(subject.pages, subject.terms)}</span>
+      {subject.fresh > 0 && <em className="bear-ds-fresh">{domainMergeStrings.fresh(subject.fresh)}</em>}
     </button>
   );
   return (
     <section className="bear-cp-block bear-ds" id="bear-cp-domain">
       <header className="bear-cp-head">
         <h2>{d.stripTitle}</h2>
-        <span className="bear-cp-meta">{d.stripNote}</span>
+        <span className="bear-cp-meta">{domainMergeStrings.stripNote}</span>
       </header>
       <div className="bear-ds-chips">
         {shown.map(chip)}

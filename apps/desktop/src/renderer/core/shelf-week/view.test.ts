@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ShelfWeek } from "@shared/shelf-draft.js";
-import { shelfWeekView } from "./view.js";
+import { shelfColorOrder, shelfWeekView, type ShelfWeekView } from "./view.js";
 
 const book = (slug: string, short: string, slot: "planned" | "free" | "guided", pages: number) =>
   ({ slug, short, slot, pages });
@@ -96,13 +96,48 @@ describe("shelfWeekView", () => {
     expect(manyView.legend.at(-1)).toEqual({ color: 0, text: "其他" });
   });
 
-  it("整周没排书", () => {
-    const blank: ShelfWeek = {
+  it("整周没排书", () => {    const blank: ShelfWeek = {
       ...WEEK,
       days: WEEK.days.map((day) => ({ ...day, total: 0, over: false, books: [] })),
     };
     const blankView = shelfWeekView(blank, "2026-12-01");
     expect(blankView.summary).toBe("这周没有排书");
     expect(blankView.capAt).toBe(100);
+  });
+
+  it("加书不改原来几本的颜色：按开读先后分", () => {
+    const before = shelfWeekView(WEEK, "2026-12-01", ["epp", "sedgewick-algorithms"]);
+    const withNew: ShelfWeek = {
+      ...WEEK,
+      days: WEEK.days.map((day) =>
+        day.date === "2026-11-30"
+          ? { ...day, total: day.total + 5, books: [...day.books, book("coolbriskwalk", "Brisk", "free", 5)] }
+          : day,
+      ),
+    };
+    const after = shelfWeekView(withNew, "2026-12-01", ["epp", "sedgewick-algorithms", "coolbriskwalk"]);
+    const colorIn = (bar: ShelfWeekView["bars"][number] | undefined, slug: string) =>
+      bar?.segments.find((seg) => seg.slug === slug)?.color;
+    const epp = colorIn(before.bars[0], "epp");
+    const sedgewick = colorIn(before.bars[1], "sedgewick-algorithms");
+    expect(epp).toBeGreaterThan(0);
+    expect(sedgewick).toBeGreaterThan(0);
+    expect(colorIn(after.bars[0], "epp")).toBe(epp);
+    expect(colorIn(after.bars[1], "sedgewick-algorithms")).toBe(sedgewick);
+    const brisk = colorIn(after.bars[0], "coolbriskwalk");
+    expect(brisk).toBeGreaterThan(0);
+    expect(brisk).not.toBe(epp);
+    expect(brisk).not.toBe(sedgewick);
+  });
+
+  it("shelfColorOrder：开读早的在前，没开读的排最后", () => {
+    expect(
+      shelfColorOrder([
+        { slug: "epp", started: "2026-11-10" },
+        { slug: "ctm", started: "" },
+        { slug: "brisk", started: "2026-12-04" },
+        { slug: "effective-c", started: "2026-11-10" },
+      ]),
+    ).toEqual(["effective-c", "epp", "brisk", "ctm"]);
   });
 });

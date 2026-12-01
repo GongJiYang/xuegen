@@ -15,6 +15,7 @@ import { parseContent } from "../content/parse-content.js";
 import { activityOf } from "./activity.js";
 import { actionLabel, legacyCommandLabel, splitActionMarker } from "./action-marker.js";
 import { splitStyleTag } from "./style-prefix.js";
+import { domainQuestion } from "../board/domain.js";
 import type { ContentNode } from "../content/nodes.js";
 import type { ContentRenderers, SkinSlots } from "../../skins/contract.js";
 
@@ -103,8 +104,16 @@ export function MessageRenderer({
       styled.startsWith(candidate),
     );
     const marked = splitActionMarker(note ? styled.slice(note.length).trimStart() : styled);
-    const label = marked.action ? actionLabel(marked.action, marked.courseTitle) : legacyCommandLabel(marked.body);
-    return <slots.UserMessage message={message} body={marked.body} styleTag={styleTag} actionLabel={label} />;
+    // A 领域 question keeps the user's words in the clear: the wrapper only exists
+    // on the wire, while old 打开领域 messages still fold to their label.
+    const asked = marked.action === "domain" ? domainQuestion(marked.body, marked.slug, marked.courseTitle) : null;
+    const label =
+      asked !== null
+        ? null
+        : marked.action
+          ? actionLabel(marked.action, marked.courseTitle)
+          : legacyCommandLabel(marked.body);
+    return <slots.UserMessage message={message} body={asked ?? marked.body} styleTag={styleTag} actionLabel={label} />;
   }
 
   return (

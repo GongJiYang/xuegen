@@ -10,6 +10,7 @@ import type { ChatMessage } from "@shared/protocol.js";
 import type { ControlFeedView } from "../contract.js";
 import { CARD_CHANGES, type ActivityCard } from "../../core/board/activity-feed.js";
 import { strings } from "../../core/strings.js";
+import { DraftCard } from "./draft-card.js";
 import { Reader } from "./reader.js";
 
 function Card({ card, last, feed }: { card: ActivityCard; last: boolean; feed: ControlFeedView }) {
@@ -100,6 +101,7 @@ export function ControlFeed({
   renderMessage(message: ChatMessage, thinking: boolean): ReactNode;
 }) {
   const paneRef = useRef<HTMLDivElement | null>(null);
+  const drafts = feed.drafts;
   const last = feed.cards[feed.cards.length - 1];
   // A new card, and the running card's progress, keep the newest card in view.
   const follow = `${feed.cards.length}|${last?.busy ? `${last.steps}` : "idle"}`;
@@ -126,6 +128,8 @@ export function ControlFeed({
             <Card key={card.id} card={card} last={index === feed.cards.length - 1} feed={feed} />
           ))
         )}
+        {drafts !== undefined &&
+          drafts.cards.map((card) => <DraftCard key={card.slug} card={card} panel={drafts} />)}
         <Reader feed={feed} renderMessage={renderMessage} />
       </div>
     </div>

@@ -1,10 +1,24 @@
-# PROGRESS（更新于 2026-11-30，已装 0.19.1；desktop 最新 68fb74b：PR #45 书房进度表界面 11-30 合并）
+# PROGRESS（更新于 2026-12-01 早，已装 0.19.1；desktop 最新 e712c30：#47 #50 #52 #53 #55 #56 已合并）
 
 ## ▶ 下一步（新会话直接从这里开始）
-11-28 用户定：**书房优先**。PR #42（#40 跨月课后读）、PR #44（#43 `shelf.overview`）11-30 已合并，issue 已关。顺序：
-1. ✅ 书房进度表界面（PR #45，11-30 合并；设计稿 `mockups/shelf-overview-1130.html` 方案 B）。`/tmp/xg-shelf` 已删。
-2. 书房**排书重设计**（11-16 定：每天总量上限、AI 按目录排节奏、任何书可陪读、PDF 默认复制进 `raw/books/`、加书预览大白话 + 显示每天总量、旧加书表单「建一门带读课」要改）：11-30 出稿 `mockups/shelf-pacing-1130.html`，**11-30 用户批准**（一段 ≤ 20 页、每天合计 ≤ 30 页；课后读不算；导读不受 20 页限；不加默认陪读开关；计划内 / 计划外改成排队列表）。分 7 批，见 `docs/desktop/batch-shelf-pacing-0-plan.md`：B1–B3 Devin（脚本、草稿、数据），B4 Claude（技能与提示），B5–B7 DeepSeek（界面）。下一步写 B1 单。
-3. 之后 #41（`cycle.mjs --today` 内存顺延投影；单 `docs/platform/batch-rest-2-cycle-project.md`，issue 已开，没贴 agent-ready）→ 给 #35 贴回 agent-ready → #38。
+**发版点（用户 11-30 定）**：书房排书重设计做完 → 真机走一遍 → 发 v0.20.0（`docs/desktop/RELEASE.md`；用户说「发版」才发；`ci-green.mjs` 不绿不发）。
+设计稿 `docs/desktop/mockups/shelf-pacing-1130.html`（11-30 批准），任务单都在 `docs/desktop/batch-shelf-pacing-*.md`（gitignored）。
+- **12-01 已做完（未提交，工作区里）**：B6a、B6b、B6c、B7；真机走一遍（真模型，测试根 `/tmp/xg-pace`）：加书 → 卡 → 照这样排 → 进书房、小柱更新 → 改读法（导读、周一三）全通。返修 B6d（分段表不折行，DeepSeek 卡住、Claude 停进程复验）、B8（动态卡摘要取最后一句、小柱颜色按开读先后、改读法别猜日子、分段表写短）都已验收。
+- **#57 → PR #58 已合并**（12-01，本地已快进）：Claude 在 `/tmp/xg-pace` 复验过（照这样排后科目页 ◌ → ○ 已排期，已登记没排里消失）。
+4. 发版：**用户 12-01 定领域合并做完就直接发 v0.20.0**（含提交）→ 全检 + 发版。
+4b. **术语并进领域**（设计稿 `docs/desktop/mockups/domain-merge-1201.html`，12-01 批；③ 领域小结：要，收课时顺手写）：
+   - #59 → PR #60（Devin）：`domain.mjs subjects` 带 `latest`；已合并（本地已快进并与 B1 的测试改动合好，tsc + 38 条测试过）。
+   - #61 → PR #62 已合并：收课校验允许改「## 领域小结」（≤ 20 行）+ course 技能第 8 步写小结。
+   - 领域 B1（DeepSeek，未提交）：打开领域不发话，第一问带标记、显示原话。真机验过：打开不发话 ✓、气泡原话 ✓；**出过一次问错科目**（在离散数学里问，标记成了 programming-paradigms，复现两次都正常，原因未查明）。
+   - 12-01 讨论定：概念页够用（今日要点框不另存）；不补写旧小结；「新 N」标 7 天内；问答范围放宽（原书页、跨科目、库外可答但开头标明，不翻会话）→ #63（Devin，技能文字）。
+   - B2（DeepSeek，单 `docs/desktop/batch-domain-merge-b2-bear.md`）在做：去术语块、新 N、词下一行定义、最新组标新、标签页「领域 · X」、问错科目的竞态测试：去掉总控术语块、领域按钮「新 N」、标签页显示「领域 · X」（现在新开的显示「自由提问」）、领域会话聊天栏空提示、词下一行定义、最新一组标「新」。
+5. **发版后（用户 12-01 定的优先级）**：① understand-anything（插件在 `~/.claude/plugins/cache/understand-anything/understand-anything/2.9.7`）给项目建知识图谱 + 写项目 GitHub wiki（覆盖所有功能），**都交 DeepSeek**；② 「适配任何计划」：需新界面，Claude 设计（先问用户范围，之前没找到记录）。再往后才是原来的：#41（`cycle.mjs --today` 内存顺延投影；单 `docs/platform/batch-rest-2-cycle-project.md`）→ 给 #35 贴回 agent-ready → #38。
+
+## 11-30 做完的（书房）
+- 书房进度表界面（PR #45）：三行对照 + 方框按书切换 + 逐节表。
+- 排书重设计：B1 脚本 `pace: segments` / `days` / `week` / `check`（#47）；B2 草稿 `draft list|check|accept|drop`（#50，Devin 服务断连一次，原 #48 重开为 #49）；B2b 每种排法带 `rows`（#55）；B3 桌面数据 `shelf.week / shelf.drafts / shelf.draftAccept / shelf.draftDrop`（#53）；B4 前半 reading 技能新规矩（#52）；B5 书房块「这周每天读多少页」7 根小柱（#56，颜色 `--series-1..4`）。
+- 真实库现状：周二 43 页、周四 37 页超过 30 页（数据结构导读一节 28–34 页；用户定导读不受 20 页限，不改）。
+- 待以后：超上限的橙色数字和数据结构那本柱子的黄橙色有点像（小单再说）。`ROUTE-1109.md` 11-17 那 19 行误随 #45 提交了，用户说留着。
 
 ## 11-27～11-28 休息后复学（用户 11-19～11-26 休息一周）
 - 审核结论：没学的课开课时整体顺延，不砍课；书房 / 导读没读自动往后挪；Anki 只一行到期数。查出 2 个问题 → #40（跨月丢课后读）、#41（开课前进度 / 周表 / 月表按旧日期）。
@@ -17,11 +31,12 @@
 P4 · 设计稿 2/3 已批 + 书房：
 - 历史与撤销（`history-1118.html`）：后端 ✅（PR #34）；界面 core #35 排队（agent-ready 暂时摘掉）；Bear 弹框等 #35 合并后写。
 - 「第 n/8 步」（`steps-1118.html`）：纯函数 ✅（PR #36）；接 Bear #38 排队。
-- 书房进度表：数据 ✅（PR #44）；界面 ✅（PR #45）。排书重设计未出稿。
+- 书房进度表 ✅（PR #44、#45）。排书重设计：B1–B5 ✅，剩 B6a / B6b / B7 + 真机走一遍，然后发版。
 
 ## 已完成（最近的在前）
 | 批次 | 结果 | 提交 |
 |---|---|---|
+| 排书重设计 B1–B5 | 脚本 pace/days/week/check、草稿 draft、桌面数据、技能新规矩、每天页数小柱 | PR #47 #50 #52 #53 #55 #56（11-30 合并） |
 | 书房进度表界面 | 按书切换（方框）、三行对照（主课讲 / 课后读 / 自读）、逐节表、这本不读；DeepSeek B1–B3 + 返修 r1/r2 | PR #45（11-30 合并） |
 | #43 书房进度表数据 | `skills/reading/shelf-overview.mjs overview` + 数据种类 `shelf.overview`（类型 `shared/shelf-overview.ts`）；返修一轮；Claude 真实库复验 | PR #44（11-30 合并） |
 | #40 跨月课后读 | 今日卡从 `shelf.list` 补上本月以前没勾的课后读，同课合一行 | PR #42（11-30 合并） |
@@ -46,6 +61,9 @@ P4 · 设计稿 2/3 已批 + 书房：
   - DeepSeek（`pi -p`）可能改完文件后卡住不退出：看门狗按「文件 / 输出 15 分钟没变化」判断，不按 sortie.log（`CI passing` 一类例行行会不停刷新）；卡住就核对改动、复跑检查，能用就停进程、代为提交推送并在 PR 上写明。
   - 看门狗只匹配 `msg="worker exiting"`、`msg="handoff transition`、`level=ERROR`、`msg="budget` 等，别匹配裸词 `budget` / `needs-human`（例行行里有 `budget_exhausted=0`、`status=needs-human-review`，会误报）。
   - 机器负载高时根 `npm test` 要 10 分钟以上，放后台跑。
+  - **（11-30）Devin 服务断连**（`session/prompt error -32010 … cognition unavailable`）会连错 5 次、用完 `max_sessions: 5` 就不再派（`effort budget exhausted`）：先试 `devin -p "reply with OK only" < /dev/null` 确认恢复，再关掉旧 issue、用同一份单重开一个（DB 里的次数清不掉）。
+  - **看门狗写法**：日志行是 `msg=… issue_id=…`（msg 在前），不要按「issue 号在前」匹配；用 `msg="issue dispatched|msg="worker exiting|msg="handoff transition|msg="budget|level=(WARN|ERROR)`；管道里别接 `cut`（会缓冲，事件发不出来），每级 grep 都加 `--line-buffered`；macOS `find -newermt "-20 seconds"` 不认，用 `stat -f %m` 比较最新修改时间。
+  - Sortie 在 `/Users/gjy/pi-learning/factory`（不在 xuegen 里）；11-30 15:19 起在跑。
 - max-lines 到顶的文件（`core/strings.ts`、`contract.ts` 568、`App.tsx`、`data-protocol.ts` 543、`handler.ts` 311、`slots.tsx` 391）：新文案放 `core/<模块>/strings.ts`；新类型放 `shared/<模块>.ts`；腾行只许降 baseline（data-protocol 可把两条映射合一行，照 `history.list`）。
 - 发版：用户说「发版」；`docs/desktop/RELEASE.md`；`ci-green.mjs` 不绿不发；只 `git add` CHANGELOG 与版本号。
 - 测试：`proof -- fixture|start|shot|contrast|eval|overflow|stop`；真模型用 `/tmp/accrel`；真实库要测就 `cp -cR ~/xuegen-data/vault /tmp/vault-xxx`（用完 `chmod -R u+w` 再删，课程页是只读的）；命令前加 `env -u NODE_OPTIONS`。

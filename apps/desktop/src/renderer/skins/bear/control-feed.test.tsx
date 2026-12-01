@@ -5,9 +5,11 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
+import type { ShelfDraft } from "@shared/shelf-draft.js";
 import type { ControlFeedView } from "../contract.js";
 import type { ActivityCard } from "../../core/board/activity-feed.js";
+import { draftCardView } from "../../core/shelf-draft/view.js";
 import { strings } from "../../core/strings.js";
 import { ControlFeed } from "./control-feed.js";
 
@@ -105,5 +107,64 @@ describe("Bear 动态卡：结果在先", () => {
     ]);
     expect(element.querySelector(".bear-feed-undone")?.textContent).toBe(strings.planChanges.undone);
     expect(element.textContent).toContain("D3 标成做完了");
+  });
+});
+
+describe("Bear 总控右栏：加书草稿卡", () => {
+  const DRAFT: ShelfDraft = {
+    slug: "mom",
+    title: "The Mom Test",
+    short: "Mom",
+    slot: "free",
+    reason: "例子多、读得快",
+    pages: 42,
+    segments: 3,
+    segmentPages: { min: 12, max: 16 },
+    problems: [],
+    fits: false,
+    recommended: "light-days",
+    options: [
+      {
+        kind: "light-days",
+        days: "mon,tue,thu,fri,sun",
+        start: "2026-12-01",
+        end: "2026-12-04",
+        maxDaily: 25,
+        overDays: [],
+        shifted: [],
+        rows: [{ index: 1, title: "Ch1", from: 1, to: 16, date: "2026-12-01" }],
+      },
+    ],
+  };
+
+  function show(feed: ControlFeedView): HTMLElement {
+    const { container } = render(<ControlFeed feed={feed} older={null} renderMessage={() => null} />);
+    return container;
+  }
+
+  it("draws the draft card when the feed carries drafts, and nothing when it does not", () => {
+    const base: ControlFeedView = {
+      cards: [],
+      caption: "",
+      onShowAnswer: vi.fn(),
+      onShowInWeek: vi.fn(),
+      onUndo: vi.fn(),
+      reader: null,
+      readerNav: null,
+      onCloseReader: vi.fn(),
+    };
+    show({
+      ...base,
+      drafts: {
+        cards: [draftCardView(DRAFT)],
+        busy: null,
+        error: null,
+        onAccept: vi.fn(),
+        onDrop: vi.fn(),
+      },
+    });
+    expect(screen.getByRole("article", { name: "《The Mom Test》放不下，选一种" })).toBeTruthy();
+    cleanup();
+    expect(show(base).querySelector(".bear-draft")).toBeNull();
   });
 });

@@ -18,7 +18,7 @@
 
 import { useRef } from "react";
 import type { ShelfListItem, ShelfToday } from "@shared/data-protocol.js";
-import type { ShelfWeek } from "@shared/shelf-draft.js";
+import type { ShelfDraft, ShelfDraftOptionKind, ShelfWeek } from "@shared/shelf-draft.js";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
 import { useBoardResource, type BoardResource } from "./use-resource.js";
@@ -31,8 +31,14 @@ export interface ShelfResource {
   overview: ShelfOverviewResource;
   /** 这周每天读多少页（`shelf.week`）。 */
   week: BoardResource<ShelfWeek>;
+  /** 加书草稿（`shelf.drafts`）：学根写好、等用户在卡上选的书。 */
+  drafts: BoardResource<ShelfDraft[]>;
   /** Record today's block of `slug` as read; reloads `today` and `list`. */
   done(slug: string): Promise<boolean>;
+  /** 照某种排法把草稿搬进书房；成功重读整个书房，返回 null，失败返回错误文字。 */
+  acceptDraft(slug: string, option: ShelfDraftOptionKind): Promise<string | null>;
+  /** 丢掉草稿；成功重读 drafts，返回 null，失败返回错误文字。 */
+  dropDraft(slug: string): Promise<string | null>;
   /** Save one extract line; reloads `list`. Resolves the failure message, or null on success. */
   extract(slug: string, page: number, text: string): Promise<string | null>;
   reload(): void;
@@ -45,12 +51,14 @@ export function useShelf(): ShelfResource {
   const list = useBoardResource(() => client.data({ kind: "shelf.list" }), []);
   const overview = useShelfOverview(list.state);
   const week = useBoardResource(() => client.data({ kind: "shelf.week", today: todayKey() }), []);
+  const drafts = useBoardResource(() => client.data({ kind: "shelf.drafts", today: todayKey() }), []);
 
   const reload = (): void => {
     today.reload();
     list.reload();
     overview.reload();
     week.reload();
+    drafts.reload();
   };
 
   return {
@@ -58,6 +66,7 @@ export function useShelf(): ShelfResource {
     list,
     overview,
     week,
+    drafts,
     reload,
     done: async (slug) => {
       const key = `done:${slug}`;
@@ -68,6 +77,38 @@ export function useShelf(): ShelfResource {
         const result = await client.data({ kind: "shelf.done", slug, today: todayKey() });
         if (result.ok) reload();
         return result.ok;
+      } finally {
+        inFlight.current.delete(key);
+      }
+    },
+    acceptDraft: async (slug, option) => {
+      const key = `draft:${slug}`;
+      // A second click while this draft's write is still in flight sends nothing.
+      if (inFlight.current.has(key)) return null;
+      inFlight.current.add(key);
+      try {
+        const result = await client.data({ kind: "shelf.draftAccept", slug, option, today: todayKey() });
+        if (result.ok) {
+          reload();
+          return null;
+        }
+        return result.error;
+      } finally {
+        inFlight.current.delete(key);
+      }
+    },
+    dropDraft: async (slug) => {
+      const key = `draft:${slug}`;
+      // Dropping the same draft twice is one drop: the second sends nothing.
+      if (inFlight.current.has(key)) return null;
+      inFlight.current.add(key);
+      try {
+        const result = await client.data({ kind: "shelf.draftDrop", slug, today: todayKey() });
+        if (result.ok) {
+          drafts.reload();
+          return null;
+        }
+        return result.error;
       } finally {
         inFlight.current.delete(key);
       }

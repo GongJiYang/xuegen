@@ -4213,12 +4213,6 @@
   font-size: 12px;
   line-height: 16px;
 }
-[data-skin="bear"] .bear-cp-add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-}
 [data-skin="bear"] .bear-cp-list-head {
   color: var(--gray-11);
   font-size: var(--fs-1);
@@ -4285,96 +4279,6 @@
   display: flex;
   gap: var(--sp-2);
   margin-left: auto;
-}
-
-[data-skin="bear"] .bear-cp-termcount {
-  margin-left: var(--sp-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: 400;
-  color: var(--gray-11);
-}
-[data-skin="bear"] .bear-cp-termfilter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
-  margin-bottom: var(--sp-2);
-}
-[data-skin="bear"] .bear-cp-termfilter button {
-  font: inherit;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  padding: 0 var(--sp-2);
-  border: 1px solid var(--gray-6);
-  border-radius: 999px;
-  background: none;
-  color: var(--gray-11);
-  cursor: pointer;
-}
-[data-skin="bear"] .bear-cp-termfilter button small {
-  color: inherit;
-  font-size: inherit;
-}
-[data-skin="bear"] .bear-cp-termfilter button[aria-pressed="true"] {
-  border-color: var(--accent-8);
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-cp-termrows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-}
-[data-skin="bear"] .bear-cp-termrows li {
-  display: grid;
-  grid-template-columns: 9em 1fr;
-  gap: var(--sp-3);
-  align-items: baseline;
-  padding: var(--sp-2) 0;
-  border-top: 1px solid var(--gray-4);
-}
-[data-skin="bear"] .bear-cp-termrows li:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-/* One column (control-v3 ①): 术语 is as tall as its rows, up to a scroll cap. */
-[data-skin="bear"] .bear-cp-terms .bear-cp-termrows {
-  max-height: 320px;
-}
-[data-skin="bear"] .bear-cp-termlesson {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--gray-11);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-[data-skin="bear"] .bear-cp-termlist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1) var(--sp-3);
-}
-[data-skin="bear"] .bear-cp-term {
-  font: inherit;
-  padding: 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  color: var(--ink);
-  border-bottom: 1px solid var(--gray-7);
-}
-[data-skin="bear"] .bear-cp-term:hover {
-  color: var(--accent-11);
-  border-bottom-color: var(--accent-11);
-}
-[data-skin="bear"] .bear-cp-term.is-missing {
-  cursor: default;
-  color: var(--gray-8);
-  border-bottom-style: dashed;
 }
 
 /* ── 总控 right column feed, reader, change banner and grid marks (mockup control-activity) ── */
@@ -5153,10 +5057,6 @@
 [data-skin="bear"] .bear-cp .bear-cp-head {
   justify-content: flex-start;
 }
-/* 术语的说明在最右（control-v3-fix ①）。 */
-[data-skin="bear"] .bear-cp-terms .bear-cp-head > .bear-cp-meta {
-  margin-left: auto;
-}
 
 /* 「＋」: 开一门课 above the session list (user 11-15). */
 [data-skin="bear"] .bear-sessions-courses {
@@ -5294,6 +5194,19 @@
   line-height: var(--lh-1);
   color: var(--gray-11);
 }
+[data-skin="bear"] .bear-dp-def {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--gray-11);
+}
+[data-skin="bear"] .bear-dp-group .bear-ds-fresh {
+  margin-left: var(--sp-2);
+}
 [data-skin="bear"] .bear-dp-item:hover {
   background: var(--gray-3);
 }
@@ -5301,6 +5214,9 @@
   background: var(--accent-3);
 }
 [data-skin="bear"] .bear-dp-item.is-on small {
+  color: var(--accent-11);
+}
+[data-skin="bear"] .bear-dp-item.is-on .bear-dp-def {
   color: var(--accent-11);
 }
 [data-skin="bear"] .bear-dp-item:focus-visible {
@@ -5379,6 +5295,15 @@
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   color: var(--gray-11);
+}
+[data-skin="bear"] .bear-ds-fresh {
+  padding: 0 var(--sp-1);
+  font-style: normal;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--done-11);
+  border: 1px solid currentColor;
+  border-radius: var(--r-1);
 }
 [data-skin="bear"] .bear-ds-chip:hover {
   background: var(--gray-3);
@@ -5935,4 +5860,221 @@
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   color: var(--gray-12);
+}
+
+/* 加一本书（shelf-pacing-1130 ②）：标题行下浮出的小框，三样。 */
+[data-skin="bear"] .bear-cp-head-acts {
+  position: relative;
+}
+[data-skin="bear"] .bear-cp-addbook {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  z-index: 20;
+  width: 380px;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--gray-7);
+  border-radius: var(--r-2);
+  background: var(--card);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  text-align: left;
+}
+[data-skin="bear"] .bear-cp-addbook-h {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: 600;
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-cp-addbook-grid {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  align-items: center;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-cp-addbook-grid .bear-cp-input {
+  width: 100%;
+}
+[data-skin="bear"] .bear-cp-addbook-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+[data-skin="bear"] .bear-cp-addbook-mode small {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-cp-addbook-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 0;
+}
+
+/* 加书草稿卡（shelf-pacing-1130 ③ ④）：总控右栏对话后面的一张卡。 */
+[data-skin="bear"] .bear-draft {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--gray-7);
+  border-radius: var(--r-2);
+  background: var(--card);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+/* 卡在 .bear-body 里，正文的段距 / 字号不要漏进来。 */
+[data-skin="bear"] .bear-draft p {
+  margin: 0;
+}
+[data-skin="bear"] .bear-draft-acts button {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-draft .bear-draft-h {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: 600;
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-draft .bear-draft-sum {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-draft .bear-draft-why {
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-1);
+  background: var(--gray-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-draft-table {
+  width: 100%;
+  margin: var(--sp-2) 0;
+  border-collapse: collapse;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-skin="bear"] .bear-draft-table th {
+  padding: var(--sp-1) var(--sp-2);
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 500;
+  text-align: left;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-draft-table td {
+  padding: var(--sp-1) var(--sp-2);
+  border-bottom: 1px solid var(--gray-3);
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-draft-table .bear-draft-pg,
+[data-skin="bear"] .bear-draft-table .bear-draft-more {
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-draft-table .bear-draft-idx,
+[data-skin="bear"] .bear-draft-table .bear-draft-pg,
+[data-skin="bear"] .bear-draft-table .bear-draft-day {
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-draft .bear-draft-meta {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-draft-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+}
+[data-skin="bear"] .bear-draft-choice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--gray-7);
+  border-radius: var(--r-2);
+  background: transparent;
+  text-align: left;
+}
+[data-skin="bear"] .bear-draft-choice[data-state="checked"] {
+  border-color: var(--accent-11);
+  background: var(--accent-3);
+}
+[data-skin="bear"] .bear-draft-choice:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 1px;
+}
+[data-skin="bear"] .bear-draft-dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--gray-8);
+  border-radius: 50%;
+  transform: translateY(1px);
+}
+[data-skin="bear"] .bear-draft-choice[data-state="checked"] .bear-draft-dot {
+  border: 4px solid var(--accent-11);
+}
+[data-skin="bear"] .bear-draft-choice-text b {
+  display: block;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: 600;
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-draft-choice-text small {
+  display: block;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-draft .bear-draft-problems,
+[data-skin="bear"] .bear-draft .bear-draft-err {
+  margin: var(--sp-2) 0 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--warn-text);
+}
+[data-skin="bear"] .bear-draft-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+/* 改读法小选单（shelf-pacing-1130 ⑤）：就地展开，三选一，复用草稿卡的 .bear-draft-choice。 */
+[data-skin="bear"] .bear-cp-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--gray-7);
+  border-radius: var(--r-2);
+}
+[data-skin="bear"] .bear-cp-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+[data-skin="bear"] .bear-cp-mode-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
 }

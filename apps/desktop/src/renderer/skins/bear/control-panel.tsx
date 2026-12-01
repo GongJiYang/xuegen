@@ -1,7 +1,8 @@
 /**
  * Bear 总控面板 (design `?d=dash`, PANEL-PLAN): one page for the 总控 session.
  *
- * Top: one status line. Then 今天, 本周 / 本月, 术语, 领域 in one column (control-v3 ①); below:
+ * Top: one status line. Then 今天, 本周 / 本月, 领域 in one column (control-v3 ①, 术语 merged
+ * into 领域 12-01); below:
  * 总进度, 书房, 卡片 in three columns. 今天右边放得下时并排「开课前回想一下」（recall.html）。Every
  * block has its own loading state (checklist 1.3); copy comes from
  * `strings.panel` and `strings.planbook`, styles only use Bear tokens.
@@ -12,7 +13,6 @@ import type { ControlPanelProps } from "../contract.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
 import { PlanbookBody } from "./planbook.js";
-import { TermsBlock } from "./terms-block.js";
 import { ChangesBanner } from "./changes-banner.js";
 import { AddBook, ShelfList, Unplanned } from "./control-shelf.js";
 import { NextCycleBanner, NextCycleWizard } from "./next-cycle.js";
@@ -222,7 +222,6 @@ export function ControlPanel(props: ControlPanelProps) {
           />
         </Block>
       </div>
-      <TermsBlock terms={props.terms} onOpenTerm={props.onOpenTerm} />
       {props.domains !== undefined && props.onOpenDomain && (
         <DomainStrip domains={props.domains} onOpen={props.onOpenDomain} />
       )}

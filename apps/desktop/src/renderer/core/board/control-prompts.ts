@@ -20,70 +20,66 @@ export interface AskBook {
 
 /** What the 加书 dialog collected. */
 export interface AddBookRequest {
-  /** The full title the user typed (the book has no shelf page yet). */
+  /** 书名，或一个 PDF 路径（用户可以直接粘路径）。 */
   title: string;
+  /** 建议的文件名（学根可以改）。 */
   slug: string;
-  /** The subject a 带读 course belongs to; "" when the book is read on its own. */
-  subject: string;
   mode: "guide" | "self";
-  /** The weekdays a 带读 book is read on (「周一」…); empty means 学根 asks. */
-  days: string[];
   /** Target finish date `YYYY-MM-DD`, or null for none. */
   target: string | null;
 }
 
-/** 「目标日期 2027-01-15（bookshelf.mjs target …，只用来对比）」，or nothing. */
-function targetClause(slug: string, target: string | null): string {
-  if (target === null) return "";
-  return ` 目标日期 ${target}（node bookshelf.mjs target "<库根>" ${slug} --date ${target}；它只用来对比，不为赶目标加页数、不改每天一段的规矩）。`;
-}
-
-/** The 自读 path: the reading skill builds the shelf page and the daily blocks. */
-function selfBookText(request: AddBookRequest): string {
-  const { slug } = request;
+/** 加书：先写草稿、出预览，用户在右边那张卡上选排法（reading 技能「加书」）。 */
+function draftText(request: AddBookRequest): string {
+  const mode = request.mode === "guide" ? "导读" : "自读";
+  const shape =
+    request.mode === "guide"
+      ? "slot: guided、days 用周模板里导读排的那几天、limit: 45、一节一段（不受 20 页限）；"
+      : "slot: free、pace: segments、一段 ≤ 20 页、按书的难易定一周读哪几天（days）；";
+  const target = request.target === null ? "" : `、target: ${request.target}`;
   return (
-    `/skill:reading 把《${request.title}》（${slug}）加进书房自读：` +
-    "先找原文（库里的 raw/books/ 下或我给的路径）并在 wiki/knowledge/sources/ 登记，再建 " +
-    `wiki/shelf/${slug}.md（## 分段 按目录的章、节顺序列，每天一段、一段 ≤ 10 页），` +
-    `然后跑 node bookshelf.mjs plan "<库根>" ${slug} --write 与 node bookshelf.mjs index "<库根>" --write。` +
-    "计划外已经有一本在读时，先问我是换掉还是排队。" +
-    targetClause(slug, request.target)
-  );
-}
-
-/** The 带读 path: an aux course in the cycle, planned on the chosen weekdays. */
-function guideBookText(request: AddBookRequest): string {
-  const days = request.days.length > 0 ? `只排在${request.days.join("、")}` : "先问我要排哪几天";
-  const subject = request.subject === "" ? "" : `（科目：${request.subject}）`;
-  return (
-    `/skill:course 把《${request.title}》（${request.slug}）排成带读：` +
-    `按 course 技能「学习周期里的课」建一门带读课${subject}，${days}，` +
-    "每次不超过 45 分钟、只做概览与术语、不出检查题；同一天只排一本带读，和已有的带读撞上就先问我换哪天。" +
-    "书页按 reading 技能的「带读」读法处理。" +
-    targetClause(request.slug, request.target)
+    `/skill:reading 加一本书进书房（${mode}）：「${request.title}」，建议文件名 ${request.slug}。` +
+    "按 reading 技能「加书」一节做：找原文（不在库里的 PDF 直接复制进 raw/books/，原文件不动），" +
+    `读目录，写草稿 wiki/shelf/.drafts/${request.slug}.md——\n${shape}\n` +
+    `写上 reason（一两句大白话：为什么这样切、为什么这几天）${target}。` +
+    "然后跑 draft check，有段超过 20 页就改草稿再跑。" +
+    "最后只回一句「排好了，在右边那张卡上选一下」——不要贴分段表、命令或路径，也不要替我选排法。"
   );
 }
 
 /** 加书: put a book into 书房, read on its own or as a 带读 course. */
 export function addBookPrompt(request: AddBookRequest): string {
-  const text = request.mode === "guide" ? guideBookText(request) : selfBookText(request);
   // The book is not on the shelf yet, so the marker carries the title the user typed.
-  return withActionMarker(`${text}\n${strings.panel.askConfirm}`, "ask", {
+  // 选排法在右边那张卡上，聊天里不再确认一遍。
+  return withActionMarker(draftText(request), "ask", {
     slug: request.slug,
     title: request.title,
   });
 }
 
-/** 改读法: ask which of the three readings the user wants, then change it by the skill. */
-export function changeModePrompt(book: AskBook): string {
-  const text =
-    `/skill:reading 改《${book.short}》（${book.slug}）的读法：先问我想换成哪一种——` +
-    "讲后读（跟主项课：课上定要读的页、隔天读）、带读（学根陪读，每次 ≤ 45 分钟，数据上是 course 的带读课）、" +
-    "自读（自己读原文，每天一段）；我说定之后再按 reading 与 course 技能改。";
-  return withActionMarker(`${text}\n${strings.panel.askConfirm}`, "ask", {
-    slug: book.slug,
-    title: book.short,
-  });
+/** 改读法: the small menu picked 自读 / 导读 / 换个节奏; 总控 changes the book page the same way. */
+export function changeModePrompt(book: AskBook, choice: "self" | "guide" | "pace"): string {
+  const head = `/skill:reading 把《${book.short}》（${book.slug}）`;
+  const plan = '改完跑 node bookshelf.mjs plan "<库根>" ' + book.slug + " --write 与 index \"<库根>\" --write。";
+  const byChoice = {
+    self:
+      `${head}改成自读：按 reading 技能的新规矩改书页——slot: free、pace: segments（按目录切，一段 ≤ 20 页；` +
+      `已读过的段不动、读到哪不变）、days 按书的难易定、写上 reason；${plan}`,
+    guide:
+      `${head}改成导读：slot: guided、days 用周模板里导读排的那几天、limit: 45、一节一段（不受 20 页限；` +
+      `已读过的段不动）；${plan}`,
+    pace:
+      `${head}换个节奏：先问我一周想读几天、一段大概多少页，再按新规矩改 days 与 ## 分段` +
+      `（一段 ≤ 20 页，已读过的段不动），${plan}`,
+  } as const;
+  return withActionMarker(
+    `${byChoice[choice]}回话里别说这本书是哪天排的、哪天开始的（书页的 started 是开读日，不是排的日子）。\n${strings.panel.askConfirm}`,
+    "ask",
+    {
+      slug: book.slug,
+      title: book.short,
+    },
+  );
 }
 
 /** 设目标: set or clear the target finish date through `bookshelf.mjs target`. */

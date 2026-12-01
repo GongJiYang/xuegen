@@ -20,6 +20,7 @@ import { useStudied } from "./use-studied.js";
 import { termTrail, type TermStop } from "./terms.js";
 import { activityCards, lastUserId } from "./activity-feed.js";
 import { planMarks, changeLine } from "./plan-diff.js";
+import { freshPages } from "./domain.js";
 import { usePlanChanges } from "./use-plan-changes.js";
 import { useReader } from "./use-reader.js";
 import { useNextCycle } from "./use-next-cycle.js";
@@ -42,6 +43,7 @@ import type { CycleResource } from "./use-cycle.js";
 import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
+import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
 
 export interface ControlPlanbookInput {
   cycle: CycleResource;
@@ -130,6 +132,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
       cycle.reload();
     },
   );
+  const drafts = useDraftsPanel(reading.shelf);
   const bookNames = bookShorts(
     reading.shelf.list.state.status === "ready" ? reading.shelf.list.state.value : null,
   );
@@ -223,6 +226,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
         reader: reader.view,
         readerNav,
         onCloseReader: reader.close,
+        drafts,
       }
     : null;
   const latest = changes.latest;
@@ -282,6 +286,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
             title: item.title,
             pages: item.pages,
             terms: item.terms,
+            fresh: freshPages(item.latest, todayKey()),
           })),
     onOpenDomain: (id, title) => input.domainSession.open(id, title),
     ...(nextCycle === undefined ? {} : { nextCycle }),

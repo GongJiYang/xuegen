@@ -5,11 +5,15 @@ import { splitActionMarker, withActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
 import {
   countEntries,
+  domainAskMessage,
   domainOf,
-  domainOpenMessage,
+  domainQuestion,
   domainSections,
+  domainTabTitle,
   filterSections,
   findPage,
+  freshGroupLabel,
+  freshPages,
   neighbour,
 } from "./domain.js";
 
@@ -162,17 +166,17 @@ describe("countEntries", () => {
   });
 });
 
-describe("domainOpenMessage", () => {
+describe("domainAskMessage", () => {
   it("carries the domain marker with the subject as slug and the plain title", () => {
-    const marker = splitActionMarker(domainOpenMessage("paradigm", "编程范式"));
+    const marker = splitActionMarker(domainAskMessage("paradigm", "编程范式", "闭包是什么"));
     expect(marker.action).toBe("domain");
     expect(marker.slug).toBe("paradigm");
     expect(marker.courseTitle).toBe("编程范式");
-    expect(marker.body).toBe(strings.domain.openPrompt("编程范式", "paradigm"));
+    expect(marker.body).toBe(strings.domain.askPrefix("编程范式", "paradigm") + "闭包是什么");
   });
 
   it("survives a round trip through domainOf", () => {
-    const messages = [message("user", domainOpenMessage("paradigm", "编程范式"))];
+    const messages = [message("user", domainAskMessage("paradigm", "编程范式", "x"))];
     expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
   });
 
@@ -184,6 +188,22 @@ describe("domainOpenMessage", () => {
       ),
     ];
     expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
+  });
+});
+
+describe("domainQuestion", () => {
+  it("reads the user's own words back out of a 领域 question body", () => {
+    const body = splitActionMarker(domainAskMessage("paradigm", "编程范式", "闭包是什么")).body;
+    expect(domainQuestion(body, "paradigm", "编程范式")).toBe("闭包是什么");
+  });
+
+  it("is null for body text that is not a wrapped 领域 question", () => {
+    expect(domainQuestion("打开这个领域", "paradigm", "编程范式")).toBeNull();
+  });
+
+  it("is null without a subject", () => {
+    const body = splitActionMarker(domainAskMessage("paradigm", "编程范式", "闭包是什么")).body;
+    expect(domainQuestion(body, null, "编程范式")).toBeNull();
   });
 });
 
@@ -233,5 +253,32 @@ describe("findPage", () => {
 
   it("returns null for a course page, which is not in the glossary", () => {
     expect(findPage(sections, "wiki/courses/ctm/2026-11-14")).toBeNull();
+  });
+});
+
+describe("freshPages / freshGroupLabel / domainTabTitle", () => {
+  it("counts the newest lesson's pages while it is inside the 7 days", () => {
+    // 第 6 天：11-25 → 12-01。
+    expect(freshPages({ date: "2026-11-25", pages: 3 }, "2026-12-01")).toBe(3);
+    // 第 7 天：已经不算「新」。
+    expect(freshPages({ date: "2026-11-24", pages: 3 }, "2026-12-01")).toBe(0);
+  });
+
+  it("is 0 for an empty lesson, no lesson at all, and a date in the future", () => {
+    expect(freshPages({ date: "2026-11-30", pages: 0 }, "2026-12-01")).toBe(0);
+    expect(freshPages(null, "2026-12-01")).toBe(0);
+    expect(freshPages({ date: "2026-12-02", pages: 3 }, "2026-12-01")).toBe(0);
+  });
+
+  it("marks the newest glossary group only when it is inside the 7 days", () => {
+    expect(freshGroupLabel(glossary(), "2026-11-15")).toBe("CTM D2 · 11-14");
+    expect(freshGroupLabel(glossary(), "2026-12-01")).toBeNull();
+    expect(freshGroupLabel({ ...glossary(), groups: [] }, "2026-11-15")).toBeNull();
+  });
+
+  it("titles a 领域 session 「领域 · <科目>」 and keeps the fallback otherwise", () => {
+    expect(domainTabTitle({ title: "离散数学" }, "CTM")).toBe(strings.domain.tabTitle("离散数学"));
+    expect(domainTabTitle(null, "CTM")).toBe("CTM");
+    expect(domainTabTitle(null, null)).toBeNull();
   });
 });

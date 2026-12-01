@@ -119,8 +119,9 @@ describe("Bear 总控 status strip", () => {
 });
 
 /**
- * control-v3 ①: 今天, 本周, 术语, 领域 are one column of blocks — no outer frames,
- * no two-column wrapper. The day's caption moves into the block head.
+ * control-v3 ①: 今天, 本周 (本月), 领域 are one column of blocks — no outer frames,
+ * no two-column wrapper. The day's caption moves into the block head. The old
+ * 「术语」 block is gone (术语并进领域, 12-01): its words live in the 领域 page.
  */
 describe("Bear 总控面板布局", () => {
   const day: PlanDay = {
@@ -200,7 +201,7 @@ describe("Bear 总控面板布局", () => {
     expect(classes.filter((name) => retired.some((tail) => name.endsWith(tail)))).toEqual([]);
   });
 
-  it("stacks strip → today → week → terms → domain → row3 in one column", () => {
+  it("stacks strip → today → week → domain → row3 in one column, with no 术语 block", () => {
     const { container } = render(<ControlPanel {...props()} />);
     const panel = container.querySelector(".bear-cp");
     if (panel === null) throw new Error("no .bear-cp");
@@ -208,17 +209,19 @@ describe("Bear 总控面板布局", () => {
       if (el.classList.contains("bear-cp-strip")) return "strip";
       if (el.id === "bear-cp-today") return "today";
       if (el.id === "bear-cp-week" || el.querySelector("#bear-cp-week") !== null) return "week";
-      if (el.classList.contains("bear-cp-terms")) return "terms";
       if (el.classList.contains("bear-cp-row3")) return "row3";
       return "other";
     });
-    expect(slots).toEqual(["strip", "today", "week", "terms", "row3"]);
+    expect(slots).toEqual(["strip", "today", "week", "row3"]);
+    // 术语并进领域（12-01）：总控上不再有那个块，也不再有它的标题。
+    expect(container.querySelector(".bear-cp-terms")).toBeNull();
+    expect(screen.queryByText(strings.panel.blockTerms)).toBeNull();
 
     cleanup();
     const withDomain = render(
       <ControlPanel
         {...props({
-          domains: [{ id: "pl", title: "编程范式", pages: 3, terms: 5 }],
+          domains: [{ id: "pl", title: "编程范式", pages: 3, terms: 5, fresh: 0 }],
           onOpenDomain: vi.fn(),
         })}
       />,
@@ -229,12 +232,11 @@ describe("Bear 总控面板布局", () => {
       if (el.classList.contains("bear-cp-strip")) return "strip";
       if (el.id === "bear-cp-today") return "today";
       if (el.id === "bear-cp-week" || el.querySelector("#bear-cp-week") !== null) return "week";
-      if (el.classList.contains("bear-cp-terms")) return "terms";
       if (el.id === "bear-cp-domain") return "domain";
       if (el.classList.contains("bear-cp-row3")) return "row3";
       return "other";
     });
-    expect(slots2).toEqual(["strip", "today", "week", "terms", "domain", "row3"]);
+    expect(slots2).toEqual(["strip", "today", "week", "domain", "row3"]);
   });
 
   it("shows the day caption beside the 今天 heading", () => {

@@ -86,6 +86,14 @@ export function firstSentence(markdown: string): string | null {
   return clip(end === -1 ? plain : plain.slice(0, end + 1), SUMMARY_MAX);
 }
 
+/** The turn's answer: the last reply that called no tools (the model's final word), else every reply. */
+function answerText(answers: readonly ChatMessage[]): string {
+  const final = [...answers]
+    .reverse()
+    .find((message) => message.toolCalls.length === 0 && message.markdown.trim() !== "");
+  return final !== undefined ? final.markdown : answers.map((message) => message.markdown).join("\n");
+}
+
 function groupTurns(messages: readonly ChatMessage[]): ChatMessage[][] {
   const turns: ChatMessage[][] = [];
   for (const message of messages) {
@@ -123,7 +131,7 @@ export function activityCards(input: {
     return {
       id: head.id,
       ask: head.role === "user" ? askLine(head.markdown) : "",
-      summary: firstSentence(answers.map((message) => message.markdown).join("\n")),
+      summary: firstSentence(answerText(answers)),
       changes: changes === undefined ? null : changes.map((change) => changeLine(change, input.names)),
       undo: input.undo?.[head.id] ?? null,
       steps: calls.length,

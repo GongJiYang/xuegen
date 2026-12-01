@@ -15,10 +15,17 @@ import type { DomainTerm } from "@shared/data-protocol.js";
 import type { DomainPanelProps } from "../contract.js";
 import type { DomainPage, DomainState } from "../../core/board/use-domain.js";
 import { countEntries, type DomainSection } from "../../core/board/domain.js";
+import { setTodayOverride } from "../../core/today.js";
+import { domainMergeStrings } from "../../core/domain/strings.js";
 import { strings } from "../../core/strings.js";
 import { DomainPanel } from "./domain-panel.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setTodayOverride(null);
+});
+
+const TODAY = "2026-12-01";
 
 const d = strings.domain;
 
@@ -230,5 +237,69 @@ describe("Bear 领域页", () => {
     render(<DomainPanel {...props({ domain: state({ step }) })} />);
     await userEvent.keyboard("{ArrowLeft}{ArrowRight}");
     expect(step).not.toHaveBeenCalled();
+  });
+
+  it("writes one line of definition under each term that has one", () => {
+    const definition = "∀∃ 和 ∃∀ 换顺序意思就变了";
+    const withDefinition: DomainTerm = { ...store, definition };
+    const { container, unmount } = render(
+      <DomainPanel
+        {...props({
+          domain: state({ sections: [{ label: "CTM D1", entries: [withDefinition, closure] }] }),
+        })}
+      />,
+    );
+    const defs = [...container.querySelectorAll(".bear-dp-def")];
+    expect(defs).toHaveLength(1);
+    expect(defs[0]?.textContent).toBe(definition);
+    unmount();
+
+    // definition: null 的词只出词和英文，不留空的定义行。
+    render(
+      <DomainPanel
+        {...props({ domain: state({ sections: [{ label: "CTM D1", entries: [closure] }] }) })}
+      />,
+    );
+    expect(screen.getByText("闭包")).toBeTruthy();
+    expect(document.querySelector(".bear-dp-def")).toBeNull();
+  });
+
+  it("marks the newest lesson group 「新」 while it is inside the 7 days", () => {
+    setTodayOverride(TODAY);
+    const domain = state({
+      glossary: {
+        subject: "pp",
+        title: "编程范式",
+        summary: null,
+        groups: [
+          { label: "CTM D2", course: "ctm", lesson: "D2", date: "2026-11-30", terms: [closure] },
+          { label: "CTM D1", course: "ctm", lesson: "D1", date: "2026-11-10", terms: [store] },
+        ],
+        other: [],
+      },
+    });
+    const { container } = render(<DomainPanel {...props({ domain })} />);
+    const groups = [...container.querySelectorAll(".bear-dp-group")];
+    expect(groups[0]?.textContent).toContain("CTM D2");
+    expect(groups[0]?.querySelector(".bear-ds-fresh")?.textContent).toBe(domainMergeStrings.freshGroup);
+    expect(groups[1]?.querySelector(".bear-ds-fresh")).toBeNull();
+  });
+
+  it("marks no group when the newest lesson is older than the 7 days", () => {
+    setTodayOverride(TODAY);
+    const domain = state({
+      glossary: {
+        subject: "pp",
+        title: "编程范式",
+        summary: null,
+        groups: [
+          { label: "CTM D2", course: "ctm", lesson: "D2", date: "2026-11-18", terms: [closure] },
+          { label: "CTM D1", course: "ctm", lesson: "D1", date: "2026-11-10", terms: [store] },
+        ],
+        other: [],
+      },
+    });
+    const { container } = render(<DomainPanel {...props({ domain })} />);
+    expect(container.querySelector(".bear-dp-group .bear-ds-fresh")).toBeNull();
   });
 });

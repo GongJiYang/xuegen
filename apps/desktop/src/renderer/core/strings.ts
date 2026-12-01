@@ -569,8 +569,8 @@ export const strings = {
     chip: (pages: number, terms: number): string =>
       terms > 0 ? `${pages} 页 · ${terms} 个词` : `${pages} 页`,
     moreSubjects: (count: number): string => `另外 ${count} 个`,
-    openPrompt: (title: string, subject: string): string =>
-      `/skill:domain 打开「${title}」领域（${subject}）：先用一句话说这个领域现在有几页概念页、多少个词，然后等我问。`,
+    askPrefix: (title: string, subject: string): string =>
+      `/skill:domain 在「${title}」领域（${subject}）里回答我下面这个问题：\n\n`,
   },
   planbook: {
     views: { day: "日", week: "周", month: "月" },
