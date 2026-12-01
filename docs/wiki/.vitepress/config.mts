@@ -32,6 +32,9 @@ export default defineConfig({
   lang: "zh-CN",
   base: "/xuegen/",
   srcExclude: ["**/node_modules/**", "graph-data/**"],
+  // 并行文档任务里 /course、/domain、/control-blocks 还是待建页；本页按要求先链过去。
+  // 三页合并后删掉这一行即可恢复死链检查。
+  ignoreDeadLinks: [/^\/course(?:#|$)/, /^\/domain(?:#|$)/, /^\/control-blocks(?:#|$)/],
   themeConfig: {
     nav: [
       { text: "首页", link: "/" },
@@ -52,6 +55,7 @@ export default defineConfig({
       {
         text: "功能",
         items: [
+          { text: "总控（面板与今日卡）", link: "/control" },
           { text: "书房", link: "/shelf" },
         ],
       },
