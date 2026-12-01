@@ -56,6 +56,7 @@ export default defineConfig({
           { text: "书房", link: "/shelf" },
           { text: "领域", link: "/domain" },
           { text: "Anki 与卡片", link: "/anki" },
+          { text: "日历", link: "/calendar" },
         ],
       },
     ],
