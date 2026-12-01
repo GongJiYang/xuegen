@@ -51,7 +51,7 @@ export default defineConfig({
       },
       {
         text: "功能",
-        items: [],
+        items: [{ text: "Anki 与卡片", link: "/anki" }],
       },
     ],
     outline: { label: "本页目录" },
