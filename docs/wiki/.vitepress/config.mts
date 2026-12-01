@@ -52,6 +52,7 @@ export default defineConfig({
       {
         text: "功能",
         items: [
+          { text: "对话区", link: "/chat" },
           { text: "书房", link: "/shelf" },
         ],
       },
