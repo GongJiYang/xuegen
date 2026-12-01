@@ -1,0 +1,201 @@
+# 库与命令行脚本
+
+> 本页对应功能清单「库与命令行脚本（无界面）」一组；核对于 2026-12-02，代码提交 6df72fe。
+
+这一组是桌面上看不见的底座：终端入口、把数据根接到 Wiki 库、维护课程状态文件与看板、库的检查与改名、库的改动记录、领域数据，以及会话的角色权限、Agent 工具和数据通道。它们没有按钮，要么在终端或脚本里跑，要么由学根在会话里调用。
+
+## `xuegen` CLI
+
+**在哪、怎么用**：终端敲 `env -u NODE_OPTIONS xuegen` 开始学习；带一句目标 `env -u NODE_OPTIONS xuegen "我想理解条件独立"`；`-c` 继续当前目录最近会话、`-r` 选历史会话、`-p "…"` 非交互输出、`mcp list` 查论文与网页工具、`--runtime-help` 看底层选项、`--version` 看版本。
+**会发生什么**：不带本地处理的参数时，脚本建好状态目录（默认 `~/.xuegen`，可用 `XUEGEN_HOME` 改），首次复制 `defaults/settings.json`，补上 `tuiMode: "regular"`，再设置隔离用的环境变量并启动底层运行时。`install / remove / uninstall / list / config / auth / mcp` 原样透传给运行时；`--help`、`--version`、`update` 由脚本自己处理。
+**规则与限制**：
+- 状态目录以 `0700` 创建，已有 `settings.json` 不覆盖（`bin/xuegen.mjs:35-38`）。
+- `update` 子命令不发版，只提示到源码目录跑 `git pull --ff-only && npm ci --ignore-scripts` 并退出码 2（`bin/xuegen.mjs:31-33`）。
+- 透传子命令集合固定在 `bin/xuegen.mjs:59`；`/login`、`/model` 是会话内命令，不是 CLI 参数（`bin/xuegen.mjs:25`）。
+- 会话参数先关扩展、技能、模板、主题、上下文文件，再挂上学根的 `skills/` 与 `instructions.md`（`bin/xuegen.mjs:60-68`）。
+
+**背后是谁**：[`bin/xuegen.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/bin/xuegen.mjs)；底层运行时 `@earendil-works/pi-coding-agent`。
+**相关**：[对话区](/chat) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 数据根接线（指向 Wiki 库）
+
+**在哪、怎么用**：新电脑上一次性跑 `env -u NODE_OPTIONS node bin/xuegen-data-root.mjs <数据根> [--home <XUEGEN_HOME>] [--learning <路径>] [--dry-run]`。
+**会发生什么**：先确认 `<数据根>` 下 `vault/`、`sessions/`、`workspace/` 三个目录都在；再建 `<XUEGEN_HOME>/sessions → <数据根>/sessions`、`<learning> → <数据根>/workspace` 两条链接，并把 `<XUEGEN_HOME>/wiki.json` 写成 `{ "root": "<数据根>/vault" }`。`--dry-run` 只打印计划、不改任何文件。
+**规则与限制**：
+- 不新建库：三个目录缺任何一个就报错退出（`bin/xuegen-data-root.mjs:128-149`）。
+- 旧中文布局（`库/ 会话/ 工作区/`）会被认出并拒绝，提示先改名（`bin/xuegen-data-root.mjs:15,135-146`）。
+- 已有链接或真实目录不覆盖；先预检两条链接与 `wiki.json`，全通过才动手，避免半套接线（`bin/xuegen-data-root.mjs:86-103,170-198`）。
+- 写 `wiki.json` 用临时文件 + rename（`bin/xuegen-data-root.mjs:63-68,197`）。
+
+**背后是谁**：[`bin/xuegen-data-root.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/bin/xuegen-data-root.mjs)；测试 `scripts/xuegen-data-root.test.mjs`。
+**相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 课程状态文件（wiki/courses/*.md 只读锁、list、verify）
+
+**在哪、怎么用**：脚本命令，界面只读展示。
+- `env -u NODE_OPTIONS node skills/course/course-state.mjs lock <文件或目录...>` / `unlock <…>`
+- `env -u NODE_OPTIONS node skills/course/course-state.mjs list <courses目录> [--json]`
+- `env -u NODE_OPTIONS node skills/course/course-state.mjs verify <courses目录> [看板文件] [--json]`
+- `env -u NODE_OPTIONS node skills/course/course-state.mjs dashboard <courses目录> <输出文件>`
+
+**会发生什么**：`lock` 把文件设成 `0444`、目录设成 `0555`，`unlock` 恢复 `0644 / 0755`；`list` 解析每门课的当前周、本周与总目标完成数、上次记录、下次起点；`verify` 查目录/文件只读锁、状态标记、必备段落、看板是否存在及是否过期；`dashboard` 从课程页生成只读看板并 `chmod 0444`。
+**规则与限制**：
+- 目录用 `0555`，否则只读文件仍可被删除（`skills/course/course-state.mjs:105-114`）。
+- `verify` 的 `--json` 是标志，第二个非 `--` 位置参数才是看板文件（`skills/course/course-state.mjs:239-243`）。
+- 问题种类固定：目录可写、非只读、缺标记、缺段落、缺当前周、看板缺失/过期/非只读（`skills/course/course-state.mjs:116-141`）。
+- 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:128`）。
+
+**背后是谁**：[`skills/course/course-state.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-state.mjs)、共享解析 `skills/course/course-parse.mjs`；数据种类 `courses.list`、`check.run`。
+**相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 课程看板渲染（wiki/_generated/courses.md/.html）
+
+**在哪、怎么用**：收课提交时自动重画；也可对学根说「看下看板」。手动跑：
+- `env -u NODE_OPTIONS node skills/course/render-board.mjs <wiki/courses 目录> <输出 html>`
+- `env -u NODE_OPTIONS node skills/course/render-snapshot.mjs OUTPUT.png < report.json`
+
+**会发生什么**：`render-board.mjs` 把课程页渲染成一张自包含静态 HTML（无表单、按钮、编辑入口），写出后设 `0444`；Markdown 看板由 `course-state.mjs dashboard` 生成。收课 `commit` 前会同时重画这两份，和本次改动一起记进 jj。`render-snapshot.mjs` 从 stdin 读 JSON，起本机 Chrome/Chromium 无头渲染成 PNG。
+**规则与限制**：
+- `render-board.mjs` 缺两个参数就退出码 2，不联网、不写状态文件（`skills/course/render-board.mjs:17-20`；输出页只读 `:437-438`）。
+- 看板重画由 `skills/course/close/board.mjs` 串起，失败只返回中文原因、不拖垮已落盘的收课（`skills/course/close/board.mjs:22-40`）。
+- `render-snapshot.mjs` 要求 Chrome/Chromium，找不到就报错并保留 Markdown；报告字段与日期先校验，`source` 必须存在（`skills/course/render-snapshot.mjs:13-30`）。
+- 本命令只读课程页并生成派生页，不直接改课程状态源。
+
+**背后是谁**：[`skills/course/render-board.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-board.mjs)、[`render-snapshot.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-snapshot.mjs)、[`close/board.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/close/board.mjs)；技能 [skills/course-board](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course-board/SKILL.md)。
+**相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 库 lint 与改名（结构检查、新旧布局都认）
+
+**在哪、怎么用**：「技能」工具「库检查」块点「检查」走 lint；改名工具没有界面入口，命令行手跑。
+- `env -u NODE_OPTIONS node skills/wiki-save/vault-lint.mjs <库根> [--json]`
+- `env -u NODE_OPTIONS node skills/wiki-save/rename-vault.mjs <库根> <map.json> [--apply]`
+
+**会发生什么**：`vault-lint.mjs` 查 `wiki/` 与 `clippings/` 的文件和目录名、`raw/` 前两层分区名、生成物位置、空目录、概念页编号、卡片页与概念页对应、`[[…]]` 断链与 frontmatter；有问题退出码 1，`--json` 恒为 0。`rename-vault.mjs` 默认试运行只打印计划；`--apply` 才改写链接、改目录、搬文件、删空目录。
+**规则与限制**：
+- lint 不查 `raw/` 里的原料文件名，也不查库规则文档里的示例链接（`skills/wiki-save/vault-lint.mjs:1-21,30-40`）。
+- 改名脚本前置检查不过就什么都不动；`--apply` 中途出错即停并打印已做到哪步，不做 jj 提交（`skills/wiki-save/rename-vault.mjs:1-10`）。
+- 有 `--skip-jj-check` / `--skip-process-check` 两个跳过前置检查的开关（`skills/wiki-save/rename-vault.mjs:4`）。
+
+**背后是谁**：[`skills/wiki-save/vault-lint.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/vault-lint.mjs)、[`rename-vault.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/rename-vault.mjs)；数据种类 `check.run`、`check.last`。
+**相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 库的改动记录（谁改了什么，可撤销）
+
+**在哪、怎么用**：暂无界面入口，命令行手跑。
+- `env -u NODE_OPTIONS node skills/course/history.mjs list <库根> --days <N> [--json]`
+- `env -u NODE_OPTIONS node skills/course/history.mjs undo <库根> --ids <id,id,…> --workspace <工作区> [--json]`
+
+**会发生什么**：`list` 读库根 `jj` 历史（`::@`）里最近 N 天的提交，按描述第一个词分出动作、对象 slug 和新建页数，并标出哪条还能撤。`undo` 把选中条目撤回到最早那条之前：新建的页保留，`wiki/log.md`、`wiki/index.md` 的行也保留，其余文件恢复、课程页锁回只读、看板重画，再记一条「撤销 …」提交。
+**规则与限制**：
+- 库必须在 jj 下；`--days` 只收 1–90 的整数（`skills/course/history.mjs:188-195`）。
+- 手工整理、撤销记录本身、只动看板的提交、之后又被改过的提交都不可撤（`skills/course/history.mjs:1-6`）。
+- 全是新建页时没有可恢复文件，不调 `jj restore`、不提交（`skills/course/history.mjs:249-253`）。
+- v0.19.1 只上后端，界面无调用（`CHANGELOG.md:21`）。
+
+**背后是谁**：[`skills/course/history.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/history.mjs)、[`apps/desktop/src/main/data/history.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/history.ts)；数据种类 `history.list`、`history.undo`。
+**相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 领域数据（词表、领域小结、概念页列表）
+
+**在哪、怎么用**：领域页展示；脚本只读。
+- `env -u NODE_OPTIONS node skills/domain/domain.mjs subjects <库根> --json`
+- `env -u NODE_OPTIONS node skills/domain/domain.mjs glossary <库根> <科目id> --json`
+
+**会发生什么**：`subjects` 给出各科目的概念页数、词条总数、有没有「## 领域小结」；`glossary` 给一个科目的词表：每个概念页一条 `page`，正文里的 `**中文**（English）` 词条为 `term`，按收课时存库记录分组，没进记录的进 `other`。两个命令都不写文件。
+**规则与限制**：
+- 只读：不写文件（`skills/domain/domain.mjs:1-8`）。
+- 科目 id 必须是 `[a-z0-9-]`（`skills/domain/domain.mjs:22`）。
+- 跳过库内符号链接，不把库外内容读进词表（`skills/domain/domain.mjs:38-55`）。
+- 数据通道 `domain.subjects` / `domain.glossary` 分别转成这两条命令（`apps/desktop/src/main/data/handler.ts:137-139`）。
+
+**背后是谁**：[`skills/domain/domain.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/domain.mjs)；数据种类 `domain.subjects`、`domain.glossary`；界面 `apps/desktop/src/renderer/skins/bear/domain-panel.tsx`。
+**相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 文章知识架构（学习内容抽象成文章骨架）
+
+**在哪、怎么用**：对学根说「整理今天学的内容」「做成文章结构」「抽象成知识架构」「告诉我每个知识点的精准抽象」等。
+**会发生什么**：学根在回复里给出知识地图：中心问题、最小可定义知识点、父子/依赖/因果/对比/应用关系，以及每个知识点的前提、边界和证据状态。默认不写文件，只在用户明确要求保存时才按目标位置写入。
+**规则与限制**：
+- 默认范围是当前会话今天已讨论的内容，用户指定主题/时间/材料时遵从指定（`skills/article/SKILL.md:13`）。
+- 只用实际对话、实际读取的文件和执行结果；没有来源的标「待核实」，不补造事实（`skills/article/SKILL.md:14`）。
+- 不自动写 Wiki、notes 或文章文件（`skills/article/SKILL.md:15`）。
+
+**背后是谁**：技能 [skills/article](https://github.com/GongJiYang/xuegen/blob/desktop/skills/article/SKILL.md)；无脚本、无数据种类、无界面元素。
+**相关**：[对话区](/chat) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 会话角色与写权限守卫（control / course / domain / free + 沙盒 + 审计）
+
+**在哪、怎么用**：无界面，在每次工具调用前自动跑。角色分总控（control）、课程（course，带 slug）、领域（domain，只读）、自由（free）；会话没带角色时从 transcript 的标记和 `desktop.json` 推断，认不出就是 free（`apps/desktop/src/agent/guard/session-role.ts:52-74`）。
+**会发生什么**：`tool_call` 依次判断：领域会话里除读工具和 bash 外一律拒；读工具查凭据；写工具先硬性禁区、再查可写范围与角色清单；bash 查命令文本；最后看 `course_close` / `course_plan` / `cycle_open` / `calendar_write`。放行的路径工具会把 `input.path` 改写成已检查过的绝对路径，再交给工具执行。每次判定（允许或拒绝）都写一行 JSONL 到 `<XUEGEN_HOME>/guard.log`。
+**规则与限制**：
+- 判定顺序在 `decide`（`apps/desktop/src/agent/guard/roles.ts:111-137`）；写规则分硬拒绝、库/工作区/临时目录、角色可写集（`roles.ts:218-243,252-316`）。
+- 未列出的工具默认放行并审计，唯独领域会话一律拒（`apps/desktop/src/agent/guard/extension.ts:189-215`）。
+- 内部检查出错、沙盒启动失败都 fail closed，拒绝这次调用（`extension.ts:222-240`；`sandboxWrap` `:130-160`）。
+- 审计日志超过 5 MB 轮转为 `guard.log.1`，写失败只打 stderr、不影响判定（`apps/desktop/src/agent/guard/audit.ts:25-41`）。
+- macOS 上合法 bash 会被改写进 seatbelt 沙盒，按角色给读写清单；`XUEGEN_SANDBOX=off` 可关（`apps/desktop/src/agent/session.ts:127-138`；`apps/desktop/src/agent/sandbox/config.ts`）。
+
+**背后是谁**：[`guard/roles.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[`extension.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/extension.ts)、[`bash.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/bash.ts)、[`session-role.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/session-role.ts)、[`audit.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/audit.ts)、[`agent/sandbox/`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/sandbox/config.ts)。
+**相关**：见会话与标签页页（权限表） · 课程会话页（收课权限） · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## Agent 工具（course_close / course_plan / calendar_write / cycle_open）
+
+**在哪、怎么用**：会话里由学根调用，受限角色。`course_close` 只给课程会话且只能收本课；`course_plan`、`cycle_open` 只给总控；`calendar_write` 所有角色都能用（`apps/desktop/src/agent/guard/roles.ts:131-136,143-175`）。
+**会发生什么**：每个工具在 agent 自己的 Node 里、沙盒外跑对应脚本，把调用映射成 argv 再回传 stdout。`course_close` 收课事务（stage → add → check → commit，另有 snapshot / after-read / archive / undo）；`course_plan` 建课改计划；`cycle_open` 开新周期；`calendar_write` 调 `calendar.mjs write`，原子写入、空正文删文件。失败时脚本非零退出，但其 JSON 问题仍返回给模型。
+**规则与限制**：
+- `course_plan` / `cycle_open` 带 staging 时必须在 `<工作区>/.close` / `.cycle` 里（`roles.ts:143-175`）。
+- `course_close` 的 `slug` 必须等于本课，staging 必须是本课的 `.close/<slug>-*`；`add` 只收库内相对路径（`roles.ts:177-199`）。
+- 工具自身负责参数形状与中文报错，guard 只管谁能调、能调哪（各 `*-tool.ts` 文件头）。
+- 这些工具不进 bash 沙盒；脚本路径见各工具文件头（例如 `apps/desktop/src/agent/tools/course-close-tool.ts:1-16`）。
+
+**背后是谁**：[`agent/tools/course-close-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)、[`course-plan-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)、[`calendar-write-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/calendar-write-tool.ts)、[`cycle-open-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/cycle-open-tool.ts)、共享的 `run-script.ts`。
+**相关**：见课程会话页（收课与改计划） · [对话区](/chat) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 数据通道本体（kind → 脚本分派、运行时校验）
+
+**在哪、怎么用**：渲染层统一经它取数，每页的数据请求都走 `DataRequest` → `DataResponse`。这里是产生库副作用的唯一入口，没有「运行任意脚本」的通道。
+**会发生什么**：主进程先在边界用 `isDataRequest` 校验请求，再交给 `handleDataRequest` 的 `switch` 映射到白名单脚本子命令，脚本输出必须是合法 JSON。最常用的 10 个 kind：
+
+| kind | 分派到的脚本命令（`handler.ts`） |
+|---|---|
+| `courses.list` | `course/course-state.mjs list <vault>/wiki/courses --json`（`:128`） |
+| `terms.list` | `course/course-terms.mjs list …`（`:130`） |
+| `domain.subjects` | `domain/domain.mjs subjects …`（`:137`） |
+| `reading.today` | `reading/reading-queue.mjs today …`（`:141`） |
+| `shelf.list` | `reading/bookshelf.mjs list …`（`:178`） |
+| `cards.stats` | `wiki-save/flashcards.mjs stats …`（`:219`） |
+| `calendar.month` | `calendar/calendar.mjs month …`（`:242`） |
+| `cycle.day` | `cycle-plan/cycle.mjs day …`（`:253`） |
+| `check.run` | `main/data/check.ts`（vault-lint + course-state verify，`:293`） |
+| `wiki.read` | `main/data/wiki-page.ts` 读取页面（`:307`） |
+**规则与限制**：
+- 全表看 `handler.ts` 的 `switch (request.kind)`；运行时校验在 `shared/data-guards.ts`，格式非法直接回 `invalid-request`，不碰库（`apps/desktop/src/main/index.ts:333-335`）。
+- 脚本默认 15 秒超时，`cards.sync` 首次全量同步给 120 秒（`apps/desktop/src/main/data/scripts.ts:15,28`；`handler.ts:34`）。
+- 脚本报错、超时、输出非 JSON 都折成 `script-failed`（`scripts.ts:72-96`）；加一个 kind 要同时改 `DataRequest`、`DataResponseMap`、`data-guards.ts` 的 switch（`apps/desktop/src/shared/data-guards.ts:1-7`）。
+
+**背后是谁**：[`apps/desktop/src/main/data/handler.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/handler.ts)、[`shared/data-protocol.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)、[`shared/data-guards.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-guards.ts)、[`main/data/scripts.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/scripts.ts)。
+**相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 没归进任何功能的
+
+data-protocol 里有、但渲染层没有任何调用的 `kind`；以及脚本里有、但没有界面入口的命令。
+
+**数据种类（kind）：**
+
+| kind | 现状 | 它做什么（出处） |
+|---|---|---|
+| `cards.sync` | 通道存在且 main 端有实现，但渲染层无一处调用——同步实际由收课 / 制卡提示词驱动学根跑脚本完成。疑似死通道或漏接按钮。 | 直连 AnkiConnect 把未同步卡片写进 Anki 并回填 `<!--ID:-->`（`apps/desktop/src/main/data/handler.ts:233`） |
+| `history.list` | v0.19.1 引入，CHANGELOG 注明「backend only, no UI」。main 端与脚本已实现，无渲染层调用。 | 列出库根 jj 最近 N 天的改动条目及能否撤销（`apps/desktop/src/main/data/handler.ts:289`） |
+| `history.undo` | 同上，撤销库改动的通道无界面。 | 把选中的改动撤回到最早那条之前（`apps/desktop/src/main/data/handler.ts:290`） |
+| `shelf.card` | 通道与脚本都在，但「把 N 句做成卡 →」按钮是发提示词给总控跑脚本，不直接调此 kind。 | 把书页里指定的摘录序号标成已做卡（`apps/desktop/src/main/data/handler.ts:208`） |
+
+**脚本 / 技能命令（无界面入口，只能对学根说或手跑）：**
+
+| 命令 | 说明 | 它做什么（出处） |
+|---|---|---|
+| `skills/course/history.mjs list / undo` | 对应上面两个 history kind，后端就绪无 UI。 | 列改动、撤改动，revert 后重画看板（`skills/course/history.mjs:8-9`） |
+| `skills/wiki-save/rename-vault.mjs` | 一次性改名工具（旧库布局 → 新布局），无界面入口。 | 按 map.json 改写链接、改目录名、搬文件（`skills/wiki-save/rename-vault.mjs:4-10`） |
+| `skills/reading/bookshelf.mjs index / plan / check` | 重建索引、重写排期表、校验分段页数：只对学根说才触发，无按钮。 | `index` 重建目录页、`plan` 重写排期表、`check` 校验分段页数（`skills/reading/bookshelf.mjs:11-12,20`） |
+| `skills/course/course-close.mjs after-read / archive / recover / schedule / snapshot` | 收课事务内部的子命令，由 `course_close` 工具串起，无单独入口。 | 分别写课后读、归档旧记录、补完中断提交、重排课次、出学习快照（`skills/course/course-close.mjs:17-22`） |
+| `skills/course/course-schedule.mjs next` | 算下一节，被课程页与排程内部使用，无单独入口。 | 按课程页算下一节与日期（`skills/course/course-schedule.mjs:6`） |
+| `skills/wiki-save/flashcards.mjs stats` | 被 `cards.stats` kind 包了一层进界面；脚本本身无独立命令行入口需求。 | 统计卡片总数、待同步与各牌组张数（`skills/wiki-save/flashcards.mjs:4`） |
+| `scripts/ci-green.mjs`、`scripts/lint-wording.mjs`、`scripts/lint-skills.mjs`、`scripts/feature-steps.mjs` | 开发 / 发版守卫脚本，不属于产品功能。 | 等 CI 绿、查界面用词、查技能规范、抽流程步骤（各文件头：`scripts/ci-green.mjs:2`、`scripts/lint-wording.mjs:2`、`scripts/lint-skills.mjs:2`、`scripts/feature-steps.mjs:2`） |
