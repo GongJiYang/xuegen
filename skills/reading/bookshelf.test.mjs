@@ -2740,6 +2740,7 @@ test("draft accept light-days：搬进书房、按排法改字段、写排期、
     status: "reading",
     start: "2026-12-01",
     end: "2026-12-04",
+    subject: null,
     committed: "skipped",
   });
   const page = await readBook(vault, "mom");
@@ -2758,6 +2759,32 @@ test("draft accept light-days：搬进书房、按排法改字段、写排期、
   await rm(vault, { recursive: true, force: true });
 });
 
+test("draft accept：草稿有 source 时顺手把科目页那行从 ◌ 改成 ○ 已排期", async () => {
+  const vault = await makeDraftVault();
+  await writeDraft(
+    vault,
+    "mom",
+    { ...DRAFT_MOM_FIELDS, source: "[[knowledge/sources/mom-test|The Mom Test]]" },
+    DRAFT_MOM_BODY,
+  );
+  const subjectFile = join(vault, "wiki", "subjects", "biz.md");
+  await mkdir(dirname(subjectFile), { recursive: true });
+  await writeFile(
+    subjectFile,
+    "- ◌ 未制定计划 · 拓展 · [[knowledge/sources/mom-test|The Mom Test]]\n",
+    "utf8",
+  );
+  const result = await jsonB([
+    "draft", "accept", vault, "mom", "--option", "light-days", "--today", "2026-11-30",
+  ]);
+  assert.equal(result.subject, "wiki/subjects/biz.md");
+  assert.equal(
+    await readFile(subjectFile, "utf8"),
+    "- ○ 已排期 · 拓展 · [[knowledge/sources/mom-test|The Mom Test]] → [[shelf/mom|Mom]]\n",
+  );
+  await rm(vault, { recursive: true, force: true });
+});
+
 test("draft accept queue：排队进书房，ctm2 的 order 与预计读完往后挪", async () => {
   const vault = await makeDraftVault();
   await writeDraft(vault, "mom", DRAFT_MOM_FIELDS, DRAFT_MOM_BODY);
@@ -2770,6 +2797,7 @@ test("draft accept queue：排队进书房，ctm2 的 order 与预计读完往�
     status: "queued",
     start: "2026-12-07",
     end: "2026-12-09",
+    subject: null,
     committed: "skipped",
   });
   const page = await readBook(vault, "mom");
@@ -2797,6 +2825,7 @@ test("draft accept ignore-cap：同照排（days 不变、明天起读、12-03 �
     status: "reading",
     start: "2026-12-01",
     end: "2026-12-03",
+    subject: null,
     committed: "skipped",
   });
   const page = await readBook(vault, "mom");
