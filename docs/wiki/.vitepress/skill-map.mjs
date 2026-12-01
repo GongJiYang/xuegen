@@ -73,6 +73,22 @@ export function checkSkillMap(map, skillNames) {
   return problems;
 }
 
+export function shorten(text) {
+  if (!text) return "";
+  const candidates = [text.indexOf("。"), text.indexOf("；")].filter(
+    (index) => index !== -1,
+  );
+  let out = text;
+  if (candidates.length > 0) {
+    out = text.slice(0, Math.min(...candidates)) + "。";
+  }
+  const chars = Array.from(out);
+  if (chars.length > 60) {
+    return chars.slice(0, 60).join("") + "…";
+  }
+  return out;
+}
+
 export function usedBy(steps, skill) {
   return steps
     .filter((step) => Array.isArray(step.skills) && step.skills.includes(skill))

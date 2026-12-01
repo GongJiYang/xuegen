@@ -106,17 +106,19 @@ function usedOn(name) {
           <div class="sm-ln">{{ lane }}</div>
           <div class="sm-steps">
             <template v-for="(step, index) in stepsIn(lane)" :key="step.name">
-              <span v-if="index > 0" class="sm-arr">→</span>
-              <button
-                type="button"
-                class="sm-step"
-                :class="stepClass(step)"
-                @mouseenter="setFocus(step)"
-                @focus="setFocus(step)"
-              >
-                {{ step.name }}
-                <small v-if="step.hint">{{ step.hint }}</small>
-              </button>
+              <span class="sm-cell">
+                <span v-if="index > 0" class="sm-arr">→</span>
+                <button
+                  type="button"
+                  class="sm-step"
+                  :class="stepClass(step)"
+                  @mouseenter="setFocus(step)"
+                  @focus="setFocus(step)"
+                >
+                  {{ step.name }}
+                  <small v-if="step.hint">{{ step.hint }}</small>
+                </button>
+              </span>
             </template>
           </div>
         </div>
@@ -135,7 +137,7 @@ function usedOn(name) {
                 :href="'https://github.com/GongJiYang/xuegen/blob/desktop/skills/' + skillName + '/SKILL.md'"
                 target="_blank"
                 rel="noreferrer"
-                >skills/{{ skillName }}/SKILL.md ↗</a
+                >skills/{{ skillName }}/SKILL.md</a
               >
             </p>
           </div>
@@ -192,7 +194,7 @@ function usedOn(name) {
 }
 .sm-map {
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr 260px;
   gap: 20px;
   align-items: start;
   margin-top: 16px;
@@ -214,7 +216,12 @@ function usedOn(name) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+}
+.sm-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .sm-arr {
   color: var(--vp-c-text-3);

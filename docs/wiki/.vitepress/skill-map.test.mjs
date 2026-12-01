@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseFrontmatter, checkSkillMap } from "./skill-map.mjs";
+import { parseFrontmatter, checkSkillMap, shorten } from "./skill-map.mjs";
 
 test("parseFrontmatter 读出 name 与 description", () => {
   const result = parseFrontmatter("---\nname: course\ndescription: 课程的状态\n---\n# x");
@@ -82,4 +82,17 @@ test("开发时步骤里的技能必须在 dev.skills 里有说明", () => {
   const problems = checkSkillMap(map, ["a"]);
   assert.equal(problems.length, 1);
   assert.ok(problems[0].includes("missing"));
+});
+
+test("shorten 截到先出现的「；」，并把「；」换成「。」", () => {
+  assert.equal(shorten("甲；乙。"), "甲。");
+});
+
+test("shorten 截到先出现的「。」", () => {
+  assert.equal(shorten("甲。乙；"), "甲。");
+});
+
+test("shorten 没有「。；」且超过 60 字时取前 60 字加省略号", () => {
+  const text = "字".repeat(70);
+  assert.equal(shorten(text), "字".repeat(60) + "…");
 });

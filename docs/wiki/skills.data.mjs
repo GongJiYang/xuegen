@@ -1,22 +1,11 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseFrontmatter, checkSkillMap } from "./.vitepress/skill-map.mjs";
+import { parseFrontmatter, checkSkillMap, shorten } from "./.vitepress/skill-map.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const skillsDir = join(root, "skills");
-
-function shorten(text) {
-  if (!text) return "";
-  const stop = text.indexOf("。");
-  if (stop !== -1) {
-    return text.slice(0, stop + 1);
-  }
-  const chars = Array.from(text);
-  if (chars.length <= 80) return text;
-  return chars.slice(0, 80).join("") + "…";
-}
 
 function listScripts(dir) {
   return readdirSync(dir)
