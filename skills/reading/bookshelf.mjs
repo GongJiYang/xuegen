@@ -55,6 +55,7 @@ import {
   parsePageList,
 } from "./shelf-after.mjs";
 import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
+import { markSubjectScheduled } from "./shelf-subject.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
 // 页码列表的解析与格式化挪在 shelf-after.mjs（课后读与 coreOverlap 共用），这里继续导出。
@@ -1907,17 +1908,22 @@ async function commandDraftAccept(vault, positional, options, today) {
     );
   }
   await writeAtomic(join(shelfDir(vault), `${slug}.md`), renderPage(page.fields, page.body));
+  // 顺手把科目页里这本资料那行从 ◌ 未制定计划改成 ○ 已排期（排队也是已排期）。
+  const subject = await markSubjectScheduled(vault, field(page, "source"), slug, bookShort(page, slug));
   await unlink(draft.file);
   await writeIndex(vault, today);
   // 草稿路径也进这一笔：jj 里看得到草稿被搬走。
   const committed = commitShelf(vault, `加书 ${slug} ${today}`, [slug, ...bumped], [
     `wiki/shelf/.drafts/${slug}.md`,
+    ...(subject ? [subject] : []),
   ]);
   output(
     options,
-    { slug, option: chosen.kind, status: bookStatus(page), start: chosen.start, end: chosen.end, committed },
+    { slug, option: chosen.kind, status: bookStatus(page), start: chosen.start, end: chosen.end, subject, committed },
     `draft accept: ${slug} 按 ${chosen.kind} 加进书房` +
-      `（${chosen.start.slice(5)} 起，预计 ${chosen.end.slice(5)} 读完）${commitNote(committed)}`,
+      `（${chosen.start.slice(5)} 起，预计 ${chosen.end.slice(5)} 读完）` +
+      (subject === null ? "" : "，科目页已改为已排期") +
+      commitNote(committed),
   );
 }
 
