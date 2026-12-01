@@ -86,27 +86,18 @@
 
 ## 加一本书
 
-**在哪、怎么用**：书房块头「加一本书」（`strings.panel.shelfAdd`）就地开小框，只填三样：书（书名或 PDF 路径）、读法（自读 / 导读）、目标日期（可不填）；「让学根排一下」（`shelfDraftStrings.form.send`）发出，「取消」关掉。
-**会发生什么**：点发送只把提示词交给总控（`addBookPrompt`），界面不写库。学根按 reading 技能读目录、在 `wiki/shelf/.drafts/<slug>.md` 写草稿、跑 `draft check`，右栏动态出草稿卡：放得下写「《X》这样读」（`headingFits`）+ 分段表 +「加上以后每天合计最多 n 页（上限 30 页）」，放不下写「《X》放不下，选一种」（`headingChoose`）并给几种排法。按钮「照这样排 / 照选的排」（`accept`/`acceptChosen`）、「改一改…」（`edit`）、「不加了」（`drop`）。
-**规则与限制**：
-- 表单只三样；目标日期空着或必须是 `YYYY-MM-DD`（`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:155-181`）。
-- 自读一段 ≤ 20 页（`SEGMENT_CAP`），书房每天合计 ≤ 30 页（`DAILY_CAP`）；草稿有超段问题时接受钮禁用（`apps/desktop/src/renderer/core/shelf-draft/view.ts:15-17`、`apps/desktop/src/renderer/skins/bear/draft-card.tsx:96-101`）。
-- 四种排法：照这样排 / 只排在读得少的日子 / 排队等前一本 / 照每天读先不管上限（`as-is`/`light-days`/`queue`/`ignore-cap`，`apps/desktop/src/renderer/core/shelf-draft/strings.ts:20-25`）。
-- 接受走 `shelf.draftAccept` → `bookshelf.mjs draft accept --option`，草稿搬进书房；「不加了」走 `draft drop` 只删草稿（`apps/desktop/src/main/data/handler.ts:187`、`skills/reading/bookshelf.mjs:20-23,42-43`）。
-- 「改一改…」不写字、不发消息，只把光标放到对话输入框（`apps/desktop/src/renderer/skins/bear/draft-card.tsx:18-23`）。
+**在哪、怎么用**：书房块头「加一本书」就地开小框，填书、读法、目标日期三样，点「让学根排一下」发出。
+**会发生什么**：点发送只把提示词交给总控，右栏动态出草稿卡；详见 [书房 · 加一本书](/shelf#加一本书)。
+**规则与限制**：表单只三样、目标日期空着或必须是 `YYYY-MM-DD`（`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:155-181`）；界面不写库，写库在接受草稿时。
 
-**背后是谁**：表单 [bear/control-shelf.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-shelf.tsx)；草稿卡 [bear/draft-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/draft-card.tsx)；视图 [core/shelf-draft/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-draft/view.ts)；提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)；数据种类 `shelf.drafts`、`shelf.draftAccept`、`shelf.draftDrop`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)。
+**背后是谁**：[bear/control-shelf.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-shelf.tsx)、[bear/draft-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/draft-card.tsx)。
 **相关**：[加一本书](/shelf#加一本书) · [书房块](#书房块) · [书房](/shelf) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 「这周每天读多少页」
 
-**在哪、怎么用**：总控书房块顶部（`<ShelfWeekStrip>`），七根叠起来的小柱，一天一根；虚线是每天上限（`shelfWeekStrings.cap`「每天 n 页」），柱顶是当天页数，下面是星期。点某根柱子在图下方看那天读了哪几本、各多少页。
-**会发生什么**：每段一本书、按书分色，前 4 本依次 1–4，第 5 本起合成「其他」（`legend`「{书} {读法}」）；底行总结「这周每天读 a–b 页，都不超过 30 页」或「… n 天超过 30 页」（`summary`）。这周没排书写「这周没有排书」（`empty`）。只读，不写库。
-**规则与限制**：
-- 只在总控书房块里画，书房弹框没有这张图（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240`）。
-- 颜色按书走不按柱高走：这周的书按书房里开读早的排，前 4 本各一色，其余颜色 0（`apps/desktop/src/renderer/core/shelf-week/view.ts:54-70,124-145`）。
-- 柱高按这一周最大的一天和上限里较大的做比例（`apps/desktop/src/renderer/core/shelf-week/view.ts:73-76`）。
-- 上限来自 `shelf.week`；书房每天合计 ≤ 30 页，超过的柱子标 `over`（`skills/reading/bookshelf.mjs:388-389`、`apps/desktop/src/renderer/core/shelf-week/view.ts:99-106`）。
+**在哪、怎么用**：总控书房块顶部，七根叠起来的小柱，一天一根。
+**会发生什么**：柱顶是当天页数、虚线是每天上限，点柱子看那天读了哪几本；详见 [书房 · 这周每天读多少页](/shelf#这周每天读多少页)。
+**规则与限制**：只在总控书房块里画，书房弹框没有这张图（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240`）。
 
 **背后是谁**：图 [bear/shelf-week.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shelf-week.tsx)；纯函数 [core/shelf-week/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-week/view.ts)；文案 [core/shelf-week/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-week/strings.ts)；数据种类 `shelf.week`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`week`）。
 **相关**：[这周每天读多少页](/shelf#这周每天读多少页) · [书房块](#书房块) · [书房](/shelf) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
