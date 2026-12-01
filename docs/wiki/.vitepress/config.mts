@@ -51,7 +51,7 @@ export default defineConfig({
       },
       {
         text: "功能",
-        items: [],
+        items: [{ text: "课程会话（开课、上课、收课）", link: "/course" }],
       },
     ],
     outline: { label: "本页目录" },
