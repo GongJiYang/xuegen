@@ -13,7 +13,7 @@ description: 用户忘了某个学过的词或概念、问「X 是什么来着�
 
 ## 范围
 
-- 只查：这个科目的知识页 `wiki/knowledge/concepts/<科目>/`、科目页 `wiki/subjects/<科目>.md`（含「## 领域小结」）、这个科目下各门课的课程页 `## Learning Record` 与 `wiki/courses/<slug>/records/`。
+- 只查：这个科目的知识页 `wiki/knowledge/concepts/<科目>/`、科目页 `wiki/subjects/<科目>.md`（含「## 领域小结」）（收课时由 course 技能更新，见 course「收课」第 8 步）、这个科目下各门课的课程页 `## Learning Record` 与 `wiki/courses/<slug>/records/`。
 - 不查：会话记录、闪卡、`raw/` 原书、别的科目。用户问的是别的科目的词，说出它在哪个科目，请用户去那个领域问。
 - 词表与小结用本技能目录的脚本取（只读）：`node domain.mjs subjects "<库根>" --json`（各科目的概念页数、词数、有没有小结）、`node domain.mjs glossary "<库根>" <科目> --json`（按课次分组的词表 + 小结原文）。
 

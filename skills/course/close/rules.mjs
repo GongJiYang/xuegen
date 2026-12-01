@@ -1,6 +1,6 @@
 // 收课校验规则：全部纯函数，不读文件、不起子进程，供测试直接调用。
 // 独占的知识：什么路径属于这门课、log 只能追加、index 不许删行、课程页与概念页的合法形状、
-// 以及收课暂存里的科目页只能改「## 讲解偏好」一节。
+// 以及收课暂存里的科目页只能改「## 讲解偏好」「## 领域小结」两节。
 // 对外接口：planCheck 汇总校验，以及各 check*/is*/owned*/subjectOf/stagingName 判定函数；
 // addedCompletedIds/checkSelfReport 是计划暂存「自报」提交（用户说学过、直接勾课次）的校验。
 // 调用方：staging.mjs 的 gatherCheck；course-close.mjs 的 cmd* 与测试转出。
@@ -12,6 +12,8 @@ import { AFTER_HEADING, parseAfterReads } from "../../reading/shelf-after.mjs";
 const COURSE_PAGE_MAX_LINES = 200;
 const PREF_HEADING_RE = /^##\s+讲解偏好\s*$/;
 const PREF_MAX_LINES = 15;
+const SUMMARY_HEADING_RE = /^##\s+领域小结\s*$/;
+const SUMMARY_MAX_LINES = 20;
 const RECORD_SECTION_RE = /^##\s+Learning Record\s*$/;
 const DONE_LINE_RE = /完成[:：]/;
 
@@ -50,8 +52,9 @@ export function bookOf(courseText) {
  * 课程页与科目页、index、log——总控不写知识页。
  *
  * 收课暂存也含 `wiki/subjects/<subject>.md`：用户 2026-11-08 要求课上说的「以后讲
- * 离散都…」当场记进本科目页。那不是放开整页写入——`planCheck` 只许改
- * 「## 讲解偏好」一节（见 checkSubjectPreference），别的行一行都不能动。
+ * 离散都…」当场记进本科目页，2026-12-01 又定收课时顺手更新「领域小结」。那不是放开
+ * 整页写入——`planCheck` 只许改「## 讲解偏好」「## 领域小结」两节
+ * （见 checkSubjectPreference），别的行一行都不能动。
  *
  * book 非 null 时两种 kind 都加 `wiki/shelf/<book>.md`（收敛 A2：课后读写进
  * 本课链着的书页，planCheck 只许改它的「## 课后读」一节，见 checkAfterReadSection）。
@@ -156,10 +159,10 @@ export function checkCoursePage(text, slug) {
   return problems;
 }
 
-/** text 里「## 讲解偏好」一节的 { start: 标题行下标, end: 下一个 ## 的下标或行数 }；没有返回 null。 */
-function prefSection(text) {
+/** text 里标题匹配 headingRe 的一节的 { lines, start: 标题行下标, end: 下一个 ## 的下标或行数 }；没有返回 null。 */
+function sectionOf(text, headingRe) {
   const lines = text.split("\n");
-  const start = lines.findIndex((line) => PREF_HEADING_RE.test(line.trim()));
+  const start = lines.findIndex((line) => headingRe.test(line.trim()));
   if (start === -1) return null;
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i += 1) {
@@ -171,47 +174,80 @@ function prefSection(text) {
   return { lines, start, end };
 }
 
-/** 去掉「讲解偏好」一节后的行（节不存在就是全文的行），用来逐行比对节外内容。 */
-function linesOutsidePref(text) {
-  const section = prefSection(text);
+/** 去掉「讲解偏好」「领域小结」两节（各自存在时）后的行，用来逐行比对节外内容。 */
+function linesOutsideSections(text) {
   const lines = text.split("\n");
-  if (section === null) return lines;
-  return [...lines.slice(0, section.start), ...lines.slice(section.end)];
+  const sections = [sectionOf(text, PREF_HEADING_RE), sectionOf(text, SUMMARY_HEADING_RE)]
+    .filter((section) => section !== null)
+    .sort((a, b) => a.start - b.start);
+  const out = [];
+  let cursor = 0;
+  for (const section of sections) {
+    out.push(...lines.slice(cursor, section.start));
+    cursor = section.end;
+  }
+  out.push(...lines.slice(cursor));
+  return out;
 }
 
 /**
- * 收课暂存的科目页校验（用户 2026-11-08 要求课上记「以后讲<科目>都…」）：
- * 相对基线 baseText，只有「## 讲解偏好」标题行到下一个 `## ` 之间的内容可以变，
- * 节外每一行必须完全相同；基线没有这一节时只许在文末追加这一节。
- * 这一节的行数（不含标题与空行）不超过 15 行。
+ * 收课暂存的科目页校验（用户 2026-11-08 要求课上记「以后讲<科目>都…」；
+ * 2026-12-01 又定收课时顺手更新本科目的「领域小结」）：
+ * 相对基线 baseText，只有「## 讲解偏好」「## 领域小结」两节（标题行到下一个 `## ` 之间）
+ * 的内容可以变，节外每一行必须完全相同；基线没有哪一节时只许在文末新建这一节
+ * （去掉新建节后其余内容与基线逐行相同、新建节在末尾；两节都是新建时两节都在末尾、
+ * 顺序不限）；基线有的节不许整节删掉。
+ * 「讲解偏好」一节非空行不超过 15 行，「领域小结」一节非空行不超过 20 行。
  * 返回 [{ kind, detail }]（空 = 通过）；kind 为 subject-scope / subject-lines。
  */
 export function checkSubjectPreference(baseText, newText) {
   const problems = [];
-  // 基线没有这一节：只许在文末新建（新内容必须以基线全文开头，同 log.md 的追加规则）。
-  // 中间插一节、或改掉原来的行，都不算「在文末新建」。
-  if (prefSection(baseText) === null) {
-    if (checkAppendOnly(baseText, newText) !== null) {
-      problems.push({ kind: "subject-scope", detail: "收课只能改本科目页的「讲解偏好」一节" });
+  const basePref = sectionOf(baseText, PREF_HEADING_RE);
+  const baseSummary = sectionOf(baseText, SUMMARY_HEADING_RE);
+  const newPref = sectionOf(newText, PREF_HEADING_RE);
+  const newSummary = sectionOf(newText, SUMMARY_HEADING_RE);
+  // 「领域小结」进了这份文件（基线或新内容里有）才在报错里点出两节；
+  // 不涉小结时保持原来的「一节」文案，旧断言按原文匹配。
+  const scopeDetail =
+    baseSummary !== null || newSummary !== null
+      ? "收课只能改本科目页的「讲解偏好」「领域小结」两节"
+      : "收课只能改本科目页的「讲解偏好」一节";
+  // 基线有、新内容整节不见了的节：等于删了它，不算「只改这两节」。
+  for (const gone of [basePref !== null && newPref === null, baseSummary !== null && newSummary === null]) {
+    if (gone) problems.push({ kind: "subject-scope", detail: `${scopeDetail}（不能整节删掉）` });
+  }
+  // 两节之外的行必须与基线逐行相同。
+  const before = linesOutsideSections(baseText);
+  const after = linesOutsideSections(newText);
+  const sameOutside = before.length === after.length && before.every((line, index) => line === after[index]);
+  if (!sameOutside) {
+    problems.push({ kind: "subject-scope", detail: scopeDetail });
+  }
+  // 基线没有、新内容有的节只许在文末新建：新建节的区间合起来必须盖到文件结尾
+  // （节外行不能落在任何一个新建节之后；两节都新建时相邻接龙、顺序不限）。
+  const fresh = [];
+  if (basePref === null && newPref !== null) fresh.push(newPref);
+  if (baseSummary === null && newSummary !== null) fresh.push(newSummary);
+  fresh.sort((a, b) => a.start - b.start);
+  if (fresh.length > 0) {
+    let covered = fresh[0].start;
+    for (const section of fresh) {
+      if (section.start > covered) break;
+      covered = Math.max(covered, section.end);
     }
-  } else if (prefSection(newText) === null) {
-    // 基线有这一节、新内容整节不见了：等于删了偏好，不算「只改这一节」。
-    problems.push({ kind: "subject-scope", detail: "收课只能改本科目页的「讲解偏好」一节（不能整节删掉）" });
-  } else {
-    const before = linesOutsidePref(baseText);
-    const after = linesOutsidePref(newText);
-    const sameOutside = before.length === after.length && before.every((line, index) => line === after[index]);
-    if (!sameOutside) {
-      problems.push({ kind: "subject-scope", detail: "收课只能改本科目页的「讲解偏好」一节" });
+    if (covered < fresh[fresh.length - 1].lines.length) {
+      problems.push({ kind: "subject-scope", detail: scopeDetail });
     }
   }
-  const section = prefSection(newText);
-  const count =
-    section === null
-      ? 0
-      : section.lines.slice(section.start + 1, section.end).filter((line) => line.trim() !== "").length;
-  if (count > PREF_MAX_LINES) {
-    problems.push({ kind: "subject-lines", detail: `讲解偏好不超过 ${PREF_MAX_LINES} 行（现在 ${count} 行）` });
+  for (const [section, max, name] of [
+    [newPref, PREF_MAX_LINES, "讲解偏好"],
+    [newSummary, SUMMARY_MAX_LINES, "领域小结"],
+  ]) {
+    if (section === null) continue;
+    const count = section.lines.slice(section.start + 1, section.end).filter((line) => line.trim() !== "").length;
+    if (count > max) {
+      problems.push({ kind: "subject-lines", detail: `${name}不超过 ${max} 行（现在 ${count} 行）` });
+    }
   }
   return problems;
 }
@@ -595,7 +631,7 @@ export function planCheck(manifest, staged, current) {
           problems.push({ path, ...problem });
         }
       } else if (subjectPage && (manifest.kind ?? "close") !== "plan") {
-        // 收课暂存的本科目页：只许改「## 讲解偏好」一节（计划暂存不设此限，总控能改整页）。
+        // 收课暂存的本科目页：只许改「## 讲解偏好」「## 领域小结」两节（计划暂存不设此限，总控能改整页）。
         // 基线文本取库里的那份：冲突检查已保证它与 stage 时的基线一致。
         const baseText = inBase && cur && typeof cur.text === "string" ? cur.text : null;
         if (baseText === null) {
