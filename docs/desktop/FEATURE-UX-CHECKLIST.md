@@ -106,7 +106,7 @@
 - 说清能做什么、不能做什么（入口按钮的悬停说明写「会改什么」）。[HAX 18 条](https://www.microsoft.com/en-us/haxtoolkit/ai-guidelines/)
 - 能停：回答中 Esc / ■ 停止，停止清排队、原话回输入框。
 - 能纠正：改库前给看改动，用户说可以才写；写了能撤销；风格只管本次会话（G8）。[PAIR 反馈与控制](https://pair.withgoogle.com/guidebook/patterns/feedback-and-control)
-- 标来源：讲课、领域问答说依据（科目页、课程页、原书页码）；库里没有就直说没有，不编引用。
+- 标来源：讲课、领域问答说依据（科目页、课程页、原书页码）；库里没有就直说没有，不编引用；领域问答在库里和书上都没有时可以用学根自己的知识答，但开头写明不在库里（用户 2026-12-01 定）。
 - 不把不确定说成确定：日期、进度、第几周一律以脚本输出为准，模型不自己推算；估不准的不估（G7）。[PAIR 信任校准](https://pair.withgoogle.com/guidebook/patterns/calibration-of-trust)
 - 出错：断线自动重试的提示不刷屏，恢复后只留一行；失败时库不留半截（事务）。[PAIR 优雅失败](https://pair.withgoogle.com/guidebook/patterns/errors-and-graceful-failure)
 
