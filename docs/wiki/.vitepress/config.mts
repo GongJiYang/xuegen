@@ -32,8 +32,6 @@ export default defineConfig({
   lang: "zh-CN",
   base: "/xuegen/",
   srcExclude: ["**/node_modules/**", "graph-data/**"],
-  // 「总控（动态与各块）」页随下一个 PR 合并；合并时删掉这一行。
-  ignoreDeadLinks: [/^\/control-blocks(?:#|$)/],
   themeConfig: {
     nav: [
       { text: "首页", link: "/" },
