@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-- Scripts / desktop: 书房 — `shelf-overview.mjs overview` gives one book's whole-book progress (sections with main-course lessons, 课后读, 自读 blocks, 不读 destinations); data kind `shelf.overview`.
+## v0.20.0 — 2026-12-01
+
+- Desktop: 书房 progress table — a book's whole-book view (主课讲 / 课后读 / 自读 rows, per-section table, 「这本不读」), switched per book; data `shelf.overview` from `shelf-overview.mjs overview`.
+- Desktop + skills: 加书 is redesigned — the form asks only for the book (title or PDF path), 自读 / 导读 and an optional target date; 总控 writes a draft and the right column shows a preview card (segments, which days, why, daily total vs the 30-page cap) with 照这样排 / 改一改… / 不加了, or 「选一种」 when it doesn't fit; scripts `bookshelf.mjs pace / days / week / check` and `draft list|check|accept|drop`, data `shelf.week / shelf.drafts / shelf.draftAccept / shelf.draftDrop`.
+- Desktop: 书房 block shows 「这周每天读多少页」 as 7 small stacked bars; colors follow when each book started, so adding a book doesn't repaint the others.
+- Desktop: a book row's 「改读法」 opens a small menu (自读 / 导读 / 换个节奏) instead of asking in chat first; 讲后读 / 带读 are gone from the wording.
+- Skills: `draft accept` also marks the material's row on the subject page 「○ 已排期」 with a link to the shelf page, so it leaves 「已登记没排」.
+- Desktop: 总控 feed cards summarise 总控's final reply instead of the narration before its tools.
+- Desktop: 术语 merges into 领域 — the 总控 术语 block is gone; 领域 chips show 「新 N」 for pages saved in the last 7 days; the 领域 page lists every lesson's terms newest first with a one-line definition and marks the newest group 「新」; the tab reads 「领域 · <科目>」.
+- Desktop: opening 领域 no longer asks 学根 anything — the first question you type carries the 领域 marker and shows as you typed it; fixed a race where opening two subjects quickly could ask the wrong one.
+- Skills: 收课 now updates the subject page's 「## 领域小结」 (≤ 20 lines; the close check allows that section and 讲解偏好 only); 领域 answers may read the cited textbook pages and other subjects' pages, and when neither the vault nor the book has it, answer from 学根's own knowledge, saying so up front.
+- Fix: 今日卡 picks up 课后读 left unticked from earlier months, one line per course.
 
 ## v0.19.1 — 2026-11-18
 
