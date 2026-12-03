@@ -42,18 +42,40 @@ function mount(): void {
   render(<Harness />);
 }
 
-function calls(kind: "shelf.done" | "shelf.extract"): number {
+function calls(kind: string): number {
   return clientMock.data.mock.calls.filter((call: { kind: string }[]) => call[0]?.kind === kind).length;
 }
+
+/** The most recent request of one kind the hook sent. */
+function lastCall(kind: string): Record<string, unknown> | undefined {
+  return clientMock.data.mock.calls
+    .map((call: Record<string, unknown>[]) => call[0])
+    .filter((request) => request?.kind === kind)
+    .pop();
+}
+
+const WRITE_KINDS = new Set([
+  "shelf.done",
+  "shelf.extract",
+  "shelf.mode",
+  "shelf.cards",
+  "shelf.digestSeen",
+]);
 
 beforeEach(() => {
   writes = [];
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: { kind: string }) => {
-    if (request.kind === "shelf.done" || request.kind === "shelf.extract") {
+    if (WRITE_KINDS.has(request.kind)) {
       const pending = deferred();
       writes.push({ request, pending });
       return pending.promise;
+    }
+    if (request.kind === "shelf.digestShow") {
+      return Promise.resolve({
+        ok: true,
+        data: { slug: "epp", index: 2, heading: "要点 · 第 2 段", text: "这段说归纳法。" },
+      });
     }
     return Promise.resolve({ ok: true, data: request.kind === "shelf.list" ? [] : null });
   });
@@ -203,5 +225,116 @@ describe("useShelf 写入连点", () => {
       writes[1]!.pending.resolve({ ok: true, data: {} });
       await Promise.resolve();
     });
+  });
+
+  it("setMode 发 shelf.mode 请求并带今天；成功后重载 today 与 list", async () => {
+    mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const todayBefore = calls("shelf.today");
+    const listBefore = calls("shelf.list");
+
+    let result!: Promise<boolean>;
+    await act(async () => {
+      result = shelf!.setMode("epp", "proxy");
+      await Promise.resolve();
+    });
+    expect(lastCall("shelf.mode")).toMatchObject({ kind: "shelf.mode", slug: "epp", mode: "proxy" });
+    expect(typeof lastCall("shelf.mode")?.today).toBe("string");
+
+    await act(async () => {
+      writes[writes.length - 1]!.pending.resolve({ ok: true, data: { slug: "epp", mode: "proxy" } });
+      await result;
+    });
+    await expect(result).resolves.toBe(true);
+    expect(calls("shelf.today")).toBeGreaterThan(todayBefore);
+    expect(calls("shelf.list")).toBeGreaterThan(listBefore);
+  });
+
+  it("setMode 未返回时再点同一本，只发一次请求", async () => {
+    mount();
+    let second!: Promise<boolean>;
+    await act(async () => {
+      void shelf!.setMode("epp", "proxy");
+      second = shelf!.setMode("epp", "course");
+      await Promise.resolve();
+    });
+    expect(calls("shelf.mode")).toBe(1);
+    await expect(second).resolves.toBe(false);
+
+    await act(async () => {
+      writes[writes.length - 1]!.pending.resolve({ ok: true, data: {} });
+      await Promise.resolve();
+    });
+  });
+
+  it("setCards 发 shelf.cards；成功后只重载 list 与 today，不重读 week", async () => {
+    mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const weekBefore = calls("shelf.week");
+    const listBefore = calls("shelf.list");
+    const todayBefore = calls("shelf.today");
+
+    let result!: Promise<boolean>;
+    await act(async () => {
+      result = shelf!.setCards("epp", "on");
+      await Promise.resolve();
+    });
+    expect(lastCall("shelf.cards")).toEqual({ kind: "shelf.cards", slug: "epp", cards: "on" });
+
+    await act(async () => {
+      writes[writes.length - 1]!.pending.resolve({ ok: true, data: { slug: "epp", cards: "on" } });
+      await result;
+    });
+    await expect(result).resolves.toBe(true);
+    expect(calls("shelf.list")).toBeGreaterThan(listBefore);
+    expect(calls("shelf.today")).toBeGreaterThan(todayBefore);
+    expect(calls("shelf.week")).toBe(weekBefore);
+  });
+
+  it("digestShow 只读要点：返回 heading 与 text，不触发重载", async () => {
+    mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const todayBefore = calls("shelf.today");
+
+    let digest: { heading: string; text: string } | null = null;
+    await act(async () => {
+      digest = await shelf!.digestShow("epp", 2);
+    });
+    expect(lastCall("shelf.digestShow")).toEqual({ kind: "shelf.digestShow", slug: "epp", index: 2 });
+    expect(digest).toEqual({ heading: "要点 · 第 2 段", text: "这段说归纳法。" });
+    expect(calls("shelf.today")).toBe(todayBefore);
+  });
+
+  it("digestSeen 发 shelf.digestSeen 并带今天；成功后重载 today", async () => {
+    mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const todayBefore = calls("shelf.today");
+
+    let result!: Promise<boolean>;
+    await act(async () => {
+      result = shelf!.digestSeen("epp", 2);
+      await Promise.resolve();
+    });
+    expect(lastCall("shelf.digestSeen")).toMatchObject({
+      kind: "shelf.digestSeen",
+      slug: "epp",
+      index: 2,
+    });
+    expect(typeof lastCall("shelf.digestSeen")?.today).toBe("string");
+
+    await act(async () => {
+      writes[writes.length - 1]!.pending.resolve({ ok: true, data: { slug: "epp", index: 2, seen: true } });
+      await result;
+    });
+    await expect(result).resolves.toBe(true);
+    expect(calls("shelf.today")).toBeGreaterThan(todayBefore);
   });
 });

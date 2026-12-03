@@ -18,6 +18,7 @@
 
 import { useRef } from "react";
 import type { ShelfListItem, ShelfToday } from "@shared/data-protocol.js";
+import type { ShelfCards, ShelfMode } from "@shared/shelf-reading.js";
 import type { ShelfDraft, ShelfDraftOptionKind, ShelfWeek } from "@shared/shelf-draft.js";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
@@ -41,11 +42,20 @@ export interface ShelfResource {
   dropDraft(slug: string): Promise<string | null>;
   /** Save one extract line; reloads `list`. Resolves the failure message, or null on success. */
   extract(slug: string, page: number, text: string): Promise<string | null>;
+  /** 改读法（自己读 / 代读 / 跟课读，`shelf.mode`）；成功后重读整个书房。 */
+  setMode(slug: string, mode: ShelfMode): Promise<boolean>;
+  /** 做卡开关（`shelf.cards`）；成功后重读 `list` 与 `today`。 */
+  setCards(slug: string, cards: ShelfCards): Promise<boolean>;
+  /** 回读某段的代读要点（`shelf.digestShow`，只读、不重载）。 */
+  digestShow(slug: string, index: number): Promise<{ heading: string; text: string } | null>;
+  /** 记「第 N 段要点已看」（`shelf.digestSeen`）；成功后重读 `today`。 */
+  digestSeen(slug: string, index: number): Promise<boolean>;
   reload(): void;
 }
 
 export function useShelf(): ShelfResource {
-  // Keys of the writes in flight (`done:<slug>`, `extract:<slug>:<page>:<text>`).
+  // Keys of the writes in flight (`done:<slug>`, `extract:<slug>:<page>:<text>`,
+  // `mode:<slug>`, `cards:<slug>`, `seen:<slug>:<index>`).
   const inFlight = useRef<Set<string>>(new Set());
   const today = useBoardResource(() => client.data({ kind: "shelf.today", today: todayKey() }), []);
   const list = useBoardResource(() => client.data({ kind: "shelf.list" }), []);
@@ -125,6 +135,50 @@ export function useShelf(): ShelfResource {
           return null;
         }
         return result.error;
+      } finally {
+        inFlight.current.delete(key);
+      }
+    },
+    setMode: async (slug, mode) => {
+      const key = `mode:${slug}`;
+      // A click while this book's write is still in flight sends nothing.
+      if (inFlight.current.has(key)) return false;
+      inFlight.current.add(key);
+      try {
+        const result = await client.data({ kind: "shelf.mode", slug, mode, today: todayKey() });
+        if (result.ok) reload();
+        return result.ok;
+      } finally {
+        inFlight.current.delete(key);
+      }
+    },
+    setCards: async (slug, cards) => {
+      const key = `cards:${slug}`;
+      if (inFlight.current.has(key)) return false;
+      inFlight.current.add(key);
+      try {
+        const result = await client.data({ kind: "shelf.cards", slug, cards });
+        if (result.ok) {
+          list.reload();
+          today.reload();
+        }
+        return result.ok;
+      } finally {
+        inFlight.current.delete(key);
+      }
+    },
+    digestShow: async (slug, index) => {
+      const result = await client.data({ kind: "shelf.digestShow", slug, index });
+      return result.ok ? { heading: result.data.heading, text: result.data.text } : null;
+    },
+    digestSeen: async (slug, index) => {
+      const key = `seen:${slug}:${index}`;
+      if (inFlight.current.has(key)) return false;
+      inFlight.current.add(key);
+      try {
+        const result = await client.data({ kind: "shelf.digestSeen", slug, index, today: todayKey() });
+        if (result.ok) today.reload();
+        return result.ok;
       } finally {
         inFlight.current.delete(key);
       }

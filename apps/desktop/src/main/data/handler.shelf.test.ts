@@ -457,4 +457,26 @@ describe("shelf data requests", () => {
       expect(result.error).toContain("书页不存在");
     }
   });
+
+  it("shelf.mode and shelf.cards update the book's reading fields", async () => {
+    touch(
+      join(shelfDir(), "epp.md"),
+      bookPage(
+        { order: "1", status: "reading", title: "Epp", short: "Epp", started: "2026-11-09", position: 0 },
+        ["# Epp", "", "## 分段", "1. Ch1 pp.1–10", "", "## 读书记录", ""].join("\n"),
+      ),
+    );
+    const cards = await handleDataRequest({ kind: "shelf.cards", slug: "epp", cards: "on" });
+    expect(cards).toEqual({ ok: true, data: { slug: "epp", cards: "on", committed: "skipped" } });
+    const mode = await handleDataRequest({ kind: "shelf.mode", slug: "epp", mode: "proxy", today: "2026-11-10" });
+    expect(mode).toEqual({ ok: true, data: { slug: "epp", mode: "proxy", committed: "skipped" } });
+    const page = readFileSync(join(shelfDir(), "epp.md"), "utf8");
+    expect(page).toContain("cards: on");
+    expect(page).toContain("mode: proxy");
+  });
+
+  it("papers.list returns empty inbox and done lists on an empty vault", async () => {
+    const result = await handleDataRequest({ kind: "papers.list" });
+    expect(result).toEqual({ ok: true, data: { inbox: [], done: [] } });
+  });
 });
