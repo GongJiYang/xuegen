@@ -32,8 +32,6 @@ export default defineConfig({
   lang: "zh-CN",
   base: "/xuegen/",
   srcExclude: ["**/node_modules/**", "graph-data/**"],
-  // 「总控（动态与各块）」页随下一个 PR 合并；合并时删掉这一行。
-  ignoreDeadLinks: [/^\/control-blocks(?:#|$)/],
   themeConfig: {
     nav: [
       { text: "首页", link: "/" },
@@ -56,6 +54,7 @@ export default defineConfig({
         items: [
           { text: "对话区", link: "/chat" },
           { text: "总控（面板与今日卡）", link: "/control" },
+          { text: "总控（动态与各块）", link: "/control-blocks" },
           { text: "课程会话（开课、上课、收课）", link: "/course" },
           { text: "书房", link: "/shelf" },
           { text: "领域", link: "/domain" },
