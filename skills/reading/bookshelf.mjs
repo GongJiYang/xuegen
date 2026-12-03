@@ -988,10 +988,11 @@ async function commandList(vault, options, today) {
                 .rows.filter((row) => row.index > bookPosition(page))
                 .slice(0, 5),
     };
-    // 导读书带科目与节奏信息（subject / days 原串 / limit 分钟 / nextDay 下一个导读日）。
+    // 所有书都带 days 原串（没写为 null）；读法的日程信息下面再补。
+    item.days = field(page, "days") || null;
+    // 导读书带科目与节奏信息（subject / limit 分钟 / nextDay 下一个导读日）。
     if (view.slot === "guided") {
       item.subject = view.subject;
-      item.days = view.days;
       item.limit = view.limit;
       item.nextDay = view.nextDay;
     }

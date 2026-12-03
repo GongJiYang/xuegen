@@ -243,6 +243,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   const panelProps: ControlPanelHookProps = {
     tiles: panel.tiles,
     shelf: panel.shelf,
+    shelfCourse: panel.shelfCourse,
     shelfWeek: panel.shelfWeek,
     papers: reading.papers.list.state.status === "ready" ? reading.papers.list.state.value : null,
     onSetMode: (slug, mode) => void reading.shelf.setMode(slug, mode),

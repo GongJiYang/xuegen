@@ -78,6 +78,9 @@ describe("Bear 改读法：就地展开的三选一（设计稿 ⑤）", () => {
     warn: false,
     status: "reading",
     target: null,
+    readMode: "self",
+    cards: "off",
+    progress: "3 / 81 段",
   };
   const m = shelfDraftStrings.mode;
 

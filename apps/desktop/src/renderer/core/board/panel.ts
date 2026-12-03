@@ -17,6 +17,8 @@ import type {
   SubjectsOverview,
 } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
+import { shelfReadingStrings } from "../shelf-reading/strings.js";
+import { compareText } from "../../../shared/text-order.js";
 import { ankiDueCount } from "./cycle-today.js";
 import type { PlanDay, PlanWeek } from "./planbook.js";
 
@@ -149,6 +151,19 @@ export interface ShelfRow {
   warn: boolean;
   status: "reading" | "paused" | "queued";
   target: string | null;
+  /** 读法（reading-redesign-1203 ①）：跟课读的书不进这些行。 */
+  readMode: "self" | "proxy";
+  cards: "on" | "off";
+  /** 第一行右边的进度字：自己读「0 / 26 段」，代读「要点 2 / 12 段」。 */
+  progress: string;
+}
+
+export interface CourseShelfRow {
+  slug: string;
+  short: string;
+  title: string;
+  unread: number;
+  meta: string;
 }
 
 export interface ShelfRowsInput {
@@ -187,15 +202,26 @@ function bookRow(
 ): ShelfRow {
   const warn = false;
   const guided = item.slot === "guided";
+  const readMode = item.mode === "proxy" ? "proxy" : "self";
+  const unit = guided ? "节" : "段";
   const days = guided ? (overview.cycle?.subjectDays[item.subject ?? ""] ?? []) : [];
-  const meta =
+  const readDay =
+    item.status !== "reading"
+      ? ""
+      : guided
+        ? days.join("、")
+        : shelfReadingStrings.days(item.days ?? null, readMode === "proxy");
+  const mainMeta =
     item.status === "paused"
       ? strings.panel.bookPaused(item.position)
-      : guided
-        ? strings.panel.guideMeta(days, item.end)
-        : item.status === "queued"
-          ? strings.panel.bookQueued(after.get(item.slug) ?? null, item.end)
+      : item.status === "queued"
+        ? strings.panel.bookQueued(after.get(item.slug) ?? null, item.end)
+        : guided
+          ? strings.panel.guideMeta([], item.end)
           : strings.panel.bookMeta(item.end, item.target);
+  const meta = [readDay, mainMeta, shelfReadingStrings.cardsState(item.cards === "on")]
+    .filter((part) => part !== "")
+    .join(" · ");
   return {
     kind: "book",
     slug: item.slug,
@@ -204,11 +230,17 @@ function bookRow(
     mode: guided ? "guide" : afterSelf ? "after-self" : "self",
     done: item.position,
     total: item.total,
-    unit: guided ? "节" : "段",
+    unit,
     meta,
     warn,
     status: item.status,
     target: item.target,
+    readMode,
+    cards: item.cards,
+    progress:
+      readMode === "proxy"
+        ? shelfReadingStrings.digestProgress(item.digests.length, item.total)
+        : `${item.position} / ${item.total} ${unit}`,
   };
 }
 
@@ -227,6 +259,9 @@ function guideRow(course: CycleOverview["courses"][number], overview: CycleOverv
     warn: false,
     status: "reading",
     target: null,
+    readMode: "self",
+    cards: "off",
+    progress: `${course.done} / ${course.total} 节`,
   };
 }
 
@@ -247,13 +282,32 @@ export function shelfRows(input: ShelfRowsInput): ShelfRow[] {
   const guides = input.overview.courses
     .filter((course) => course.role === "aux")
     .map((course) => guideRow(course, input.overview));
-  const books = input.shelf.filter((item): item is ShelfBook => item.status !== "done");
+  const books = input.shelf.filter(
+    (item): item is ShelfBook => item.status !== "done" && item.mode !== "course",
+  );
   return [
     ...books.filter((item) => item.status === "reading").map(book),
     ...guides,
     ...books.filter((item) => item.status === "paused").map(book),
     ...books.filter((item) => item.status === "queued").map(book),
   ];
+}
+
+/** 主课教材（跟课读）小节：mode course 且没读完的书，按 short 排；meta 是 courseUnread。 */
+export function courseShelfRows(shelf: ShelfListItem[]): CourseShelfRow[] {
+  return shelf
+    .filter((item) => item.mode === "course" && item.status !== "done")
+    .map((item) => {
+      const unread = item.afterReads.filter((row) => !row.done).length;
+      return {
+        slug: item.slug,
+        short: item.short,
+        title: item.title,
+        unread,
+        meta: shelfReadingStrings.courseUnread(unread),
+      };
+    })
+    .sort((left, right) => compareText(left.short, right.short));
 }
 
 export interface UnplannedMaterial {

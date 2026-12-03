@@ -15,6 +15,7 @@ import type {
 import { ankiDueCount } from "./cycle-today.js";
 import {
   bookTitle,
+  courseShelfRows,
   panelTiles,
   shelfRows,
   unplannedMaterials,
@@ -367,7 +368,9 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
       target: "2027-01-15",
     });
     // 预计日与目标日两个平日子（panel v2）：不写「会晚 N 天」。
-    expect(epp.meta).toBe("预计 01-30 读完 · 目标 01-15");
+    expect(epp.meta).toBe("每天 · 预计 01-30 读完 · 目标 01-15 · 做卡 关");
+    expect(epp.progress).toBe("3 / 81 段");
+    expect(epp.readMode).toBe("self");
   });
 
   it("导读课行：星期来自 subjectDays，预计日期是课程的 end", () => {
@@ -381,10 +384,10 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
 
   it("暂停的 meta 是「已暂停 · 读到第 n 段」；排队的 meta 写前一本并放最后", () => {
     const rows = shelfRows({ today: TODAY, shelf, overview, week: WEEK });
-    expect(rows.find((row) => row.slug === "htsp")?.meta).toBe("已暂停 · 读到第 3 段");
+    expect(rows.find((row) => row.slug === "htsp")?.meta).toBe("已暂停 · 读到第 3 段 · 做卡 关");
     const last = rows[rows.length - 1];
     expect(last?.slug).toBe("ctm");
-    expect(last?.meta).toBe("排在 Epp 后面 · 预计 02-10 读完");
+    expect(last?.meta).toBe("排在 Epp 后面 · 预计 02-10 读完 · 做卡 关");
   });
 
   it("导读书（slot guided）行：mode guide、单位「节」、meta 用科目的导读日与书自己的 end", () => {
@@ -420,9 +423,80 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
     });
     const row = rows.find((entry) => entry.slug === "ds-book");
     expect(row).toMatchObject({ kind: "book", mode: "guide", unit: "节", done: 1, total: 14 });
-    expect(row?.meta).toBe(strings.panel.guideMeta(["周二", "周四"], "2026-12-29"));
+    expect(row?.meta).toBe(`${strings.panel.guideMeta(["周二", "周四"], "2026-12-29")} · 做卡 关`);
     // 自读书照旧：还是「段」、还是 bookMeta。
     expect(rows.find((entry) => entry.slug === "epp")).toMatchObject({ mode: "after-self", unit: "段" });
+  });
+
+  it("自己读：读日 + 预计 + 做卡；进度是 position / total 段", () => {
+    const self = book({
+      slug: "self-book",
+      short: "自己读",
+      title: "自己读",
+      mode: "self",
+      days: "mon,fri,sat",
+      status: "reading",
+      position: 0,
+      total: 26,
+      end: "2027-01-30",
+      cards: "off",
+    });
+    const rows = shelfRows({ today: TODAY, shelf: [self], overview, week: WEEK });
+    const row = rows.find((entry) => entry.slug === "self-book");
+    expect(row?.progress).toBe("0 / 26 段");
+    expect(row?.meta).toBe("周一、五、六 · 预计 01-30 读完 · 做卡 关");
+    expect(row?.readMode).toBe("self");
+    expect(row?.cards).toBe("off");
+  });
+
+  it("代读：每天一段 + 要点进度 + 做卡开", () => {
+    const proxy = book({
+      slug: "proxy-book",
+      short: "代读",
+      title: "代读",
+      mode: "proxy",
+      days: null,
+      status: "reading",
+      position: 0,
+      total: 12,
+      digests: [1, 2],
+      end: "2026-12-13",
+      cards: "on",
+    });
+    const rows = shelfRows({ today: TODAY, shelf: [proxy], overview, week: WEEK });
+    const row = rows.find((entry) => entry.slug === "proxy-book");
+    expect(row?.progress).toBe("要点 2 / 12 段");
+    expect(row?.meta).toBe("每天一段 · 预计 12-13 读完 · 做卡 开");
+    expect(row?.readMode).toBe("proxy");
+  });
+
+  it("跟课读的教材不进书房行；courseShelfRows 给出没读完的，unread 只数没勾的", () => {
+    const course = book({
+      slug: "epp-course",
+      short: "Epp",
+      title: "Epp 教材",
+      mode: "course",
+      status: "reading",
+      afterReads: [
+        { index: 1, label: "§1.1", pages: "1–5", course: "discrete-math-epp", date: "2026-11-11", done: true, readOn: "2026-11-11" },
+        { index: 2, label: "§1.2", pages: "6–9", course: "discrete-math-epp", date: "2026-11-12", done: false, readOn: null },
+        { index: 3, label: "§1.3", pages: "10–12", course: "discrete-math-epp", date: "2026-11-13", done: false, readOn: null },
+      ],
+    });
+    const rows = shelfRows({ today: TODAY, shelf: [course], overview, week: WEEK });
+    expect(rows.map((row) => row.slug)).not.toContain("epp-course");
+    const courses = courseShelfRows([course]);
+    expect(courses).toEqual([
+      { slug: "epp-course", short: "Epp", title: "Epp 教材", unread: 2, meta: "课后读 2 条没读" },
+    ]);
+  });
+
+  it("暂停的书：meta 以「已暂停」开头、以「做卡 关」结尾，中间没有读日", () => {
+    const rows = shelfRows({ today: TODAY, shelf, overview, week: WEEK });
+    const paused = rows.find((row) => row.slug === "htsp");
+    expect(paused?.meta.startsWith("已暂停")).toBe(true);
+    expect(paused?.meta.endsWith("做卡 关")).toBe(true);
+    expect(paused?.meta).not.toContain("周");
   });
 
   it("本周有 lane after 且 slug 相同 → after-self，不看 coreRead", () => {

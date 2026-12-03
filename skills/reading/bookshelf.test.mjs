@@ -2367,6 +2367,17 @@ test("pace：list 里 total 是段数、end 是最后一个读书日", async () 
   await rm(vault, { recursive: true, force: true });
 });
 
+test("pace：list 每本书都带 days 原串，没写 days 的是 null", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  const { days: _days, ...noDays } = MOM_FIELDS;
+  await writeBook(vault, "epp", noDays, EPP_BODY);
+  const list = await jsonB(["list", vault, "--today", "2026-11-30"]);
+  assert.equal(list.find((item) => item.slug === "mom").days, "mon,wed,fri");
+  assert.equal(list.find((item) => item.slug === "epp").days, null);
+  await rm(vault, { recursive: true, force: true });
+});
+
 test("pace：done 记一段后未读段顺到后面的读书日；当天再 done 拦截", async () => {
   const vault = await makeVault();
   await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
