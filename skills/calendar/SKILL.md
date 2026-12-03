@@ -7,9 +7,9 @@ description: 用户要求安排某天/某周（「在周五安排…」「11 月
 
 - 分工：问「今天 / 这周学什么」这类学习安排交给 `cycle-plan`（总控简报）；要挪动或加课次（「周五加一节 CTM」）交给 `course`（改计划，必要时 `--extra`），日历只把用户原话记成笔记。本技能不改课程排期。
 
-负责「把库里已有的日期信息按天聚合」与「用户手写日历笔记」。日程的**真相源**在各自的位置：课程计划在学习记录与计划表，阅读到期在阅读页 `due`，活动痕迹在 `wiki/log.md`。本技能只读取它们、不修改；唯一可写的是 `wiki/calendar/`。
+负责「把库里已有的日期信息按天聚合」与「用户手写日历笔记」。日程的**真相源**在各自的位置：课程计划在学习记录与计划表，课后读在书页 `## 课后读`，活动痕迹在 `wiki/log.md`。本技能只读取它们、不修改；唯一可写的是 `wiki/calendar/`。
 
-排程阅读交给 `reading`，课程进度与计划表交给 `course`，本技能不替它们写状态。
+书房与课后读交给 `reading`，课程进度与计划表交给 `course`，本技能不替它们写状态。
 
 ## 输入与脚本
 
@@ -33,12 +33,12 @@ node "$C" get "$W" 2026-10-22 --json   # 某天详情
 |---|---|---|
 | 学习记录 | `wiki/courses/<slug>.md` 的 `## Learning Record` 下 `### YYYY-MM-DD-NN` | ● |
 | 计划表 | 课程 `## 计划表` 表格里带 `MM-DD` 的行（如 `\| D2 \| 10-22 \| … \|`），年份取课程上下文 | ◆ |
-| 阅读到期 | `wiki/reading/<slug>.md` 的 frontmatter `due` | ▲ |
+| 课后读 | `wiki/shelf/<书>.md` 的 `## 课后读` 里没勾的行 | ▲ |
 | 活动日志 | `wiki/log.md` 的 `## [YYYY-MM-DD] …` | log |
 | 手写笔记 | `wiki/calendar/YYYY-MM-DD.md` 正文 | ✎ |
 
 - `month` 返回 `{month, days}`，`days` 只含有内容的日期，每项形如
-  `{records:[{course,heading}], plans:[{course,label}], readingDue:[{slug,title}], log:[string], note:string|null}`。
+  `{records:[{course,heading}], plans:[{course,label}], readingDue:[{slug,title,book,index}], log:[string], note:string|null}`。
 - `get` 返回单日同样的结构。
 - 日期一律 `YYYY-MM-DD`；月份为 `YYYY-MM`。
 
@@ -52,6 +52,6 @@ node "$C" get "$W" 2026-10-22 --json   # 某天详情
 
 ## 边界与返回
 
-- 不写入 `wiki/courses/`、`wiki/reading/`、`wiki/log.md`；它们是只读来源。要改阅读排程用 `reading`，要收课用 `course`。
+- 不写入 `wiki/courses/`、`wiki/shelf/`、`wiki/log.md`；它们是只读来源。要记课后读读完用 `reading`，要收课用 `course`。
 - `raw/`、`clippings/`、`wiki/prompts/`、凭据目录一律只读。
 - 回复简短：本次是「查看」还是「写入」、涉及哪些日期、有几条学习记录、几项计划、几篇到期阅读；写笔记时说「记在 11-05 了」，不贴文件路径。

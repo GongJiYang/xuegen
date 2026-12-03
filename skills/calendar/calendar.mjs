@@ -142,21 +142,6 @@ async function loadCourses(vault) {
   return courses;
 }
 
-// 阅读页 frontmatter 的 due → { date: { readingDue: [{slug, title}] } }
-async function collectReadingDue(vault) {
-  const dir = join(wikiDir(vault), "reading");
-  if (!existsSync(dir)) return [];
-  const names = await readdir(dir);
-  const found = [];
-  for (const name of names.filter((n) => n.endsWith(".md") && !n.startsWith(".")).sort()) {
-    const text = await readFile(join(dir, name), "utf8");
-    const due = frontmatterField(text, "due");
-    if (!due || !isDate(due)) continue;
-    found.push({ date: due, slug: basename(name, ".md"), title: pageTitle(text) });
-  }
-  return found;
-}
-
 // 单行 frontmatter 字段值（双引号包裹则去引号）。
 function frontmatterField(text, key) {
   const lines = text.split("\n");
@@ -170,14 +155,6 @@ function frontmatterField(text, key) {
       if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
       return value;
     }
-  }
-  return "";
-}
-
-function pageTitle(text) {
-  for (const line of text.split("\n")) {
-    const match = line.match(/^#\s+(.+)$/);
-    if (match) return match[1].trim();
   }
   return "";
 }
@@ -239,9 +216,6 @@ async function collectMonth(vault, month) {
     for (const plan of collectCoursePlans(course)) {
       if (inMonth(plan.date)) bucket(plan.date).plans.push({ course: plan.course, label: plan.label });
     }
-  }
-  for (const item of await collectReadingDue(vault)) {
-    if (inMonth(item.date)) bucket(item.date).readingDue.push({ slug: item.slug, title: item.title });
   }
   const courseTitles = new Map(courses.map((course) => [course.slug, course.title]));
   for (const item of await collectAfterReads(vault, courseTitles)) {
