@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  bookCards,
+  bookMode,
   bookView,
   chunksOf,
   formatPageList,
@@ -2883,5 +2885,171 @@ test("draft drop：删草稿，再删报「没有草稿」", async () => {
     expectFail: true,
   });
   assert.match(again.stderr, /没有 mom 的草稿/);
+  await rm(vault, { recursive: true, force: true });
+});
+
+// ---- D1：读法 mode（self 自己读 / proxy 代读 / course 跟课读）与做卡开关 cards ----
+
+test("bookMode：没写或乱写 → self；写了合法值原样", () => {
+  assert.equal(bookMode(viewPage([], "")), "self");
+  assert.equal(bookMode(viewPage([["mode", "proxy"]], "")), "proxy");
+  assert.equal(bookMode(viewPage([["mode", "course"]], "")), "course");
+  assert.equal(bookMode(viewPage([["mode", "xyz"]], "")), "self");
+});
+
+test("bookCards：只有写了 on 才是开", () => {
+  assert.equal(bookCards(viewPage([], "")), "off");
+  assert.equal(bookCards(viewPage([["cards", "on"]], "")), "on");
+  assert.equal(bookCards(viewPage([["cards", "yes"]], "")), "off");
+});
+
+test("bookView：返回 mode 与 cards；没写 mode 的旧书是 self / off", () => {
+  const body = "## 分段\n1. Ch1 pp.1–10";
+  const base = [["slot", "planned"], ["status", "reading"], ["position", "0"]];
+  const view = bookView(viewPage([...base, ["mode", "proxy"], ["cards", "on"]], body), "2026-12-01");
+  assert.equal(view.mode, "proxy");
+  assert.equal(view.cards, "on");
+  const old = bookView(viewPage(base, body), "2026-12-01");
+  assert.equal(old.mode, "self");
+  assert.equal(old.cards, "off");
+});
+
+// D1 临时库三本书：a 自己读（paced，在读）、b 代读（planned 在读）、
+// c 跟课读教材（暂停，`## 课后读` 一条没勾一条已勾）。
+const D1_A_FIELDS = {
+  kind: "book",
+  slot: "free",
+  status: "reading",
+  mode: "self",
+  pace: "segments",
+  title: '"A"',
+  short: '"A"',
+  started: "2026-11-30",
+  position: 0,
+};
+const D1_A_BODY = "# A\n\n## 分段\n1. Ch1 pp.1–10\n2. Ch2 pp.11–20\n\n## 读书记录\n";
+const D1_B_FIELDS = {
+  kind: "book",
+  slot: "planned",
+  order: 1,
+  status: "reading",
+  mode: "proxy",
+  title: '"B"',
+  short: '"B"',
+  started: "2026-11-30",
+  position: 0,
+};
+const D1_B_BODY = "# B\n\n## 分段\n1. Ch1 pp.1–10\n\n## 读书记录\n";
+const D1_C_FIELDS = {
+  kind: "book",
+  slot: "planned",
+  status: "paused",
+  mode: "course",
+  title: '"C教材"',
+  short: '"C"',
+  position: 0,
+};
+const D1_C_BODY =
+  "# C\n\n## 课后读\n" +
+  "- [ ] §3.2 · pp.30–35 · dm · 2026-12-01\n" +
+  "- [x] §3.1 · pp.20–25 · dm · 2026-11-28 · 读于 2026-11-29\n\n" +
+  "## 读书记录\n";
+
+async function makeD1Vault() {
+  const vault = await makeVault();
+  await writeBook(vault, "a", D1_A_FIELDS, D1_A_BODY);
+  await writeBook(vault, "b", D1_B_FIELDS, D1_B_BODY);
+  await writeBook(vault, "c", D1_C_FIELDS, D1_C_BODY);
+  return vault;
+}
+
+test("mode：week 只算自己读（a）的页数，代读 b 与跟课 c 不进每天页数", async () => {
+  const vault = await makeD1Vault();
+  const week = await jsonB(["week", vault, "--today", "2026-12-02"]);
+  const slugs = [...new Set(week.days.flatMap((day) => day.books.map((book) => book.slug)))];
+  assert.deepEqual(slugs, ["a"], "week 的 books 里只有 a");
+  assert.ok(
+    week.days.some((day) => day.total === 10),
+    "a 在读的日子有页数",
+  );
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("mode：today 的 self 里有 a、b（代读照常出现），没有 c", async () => {
+  const vault = await makeD1Vault();
+  const result = await jsonB(["today", vault, "--today", "2026-12-02"]);
+  assert.deepEqual(
+    result.self.map((view) => view.slug).sort(),
+    ["a", "b"],
+  );
+  assert.equal(result.planned.slug, "b");
+  assert.equal(result.planned.mode, "proxy");
+  assert.equal(result.free.slug, "a");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("mode：list 里 c 的 upcoming 是 []、mode 是 course，a/b 各带 mode 与 cards", async () => {
+  const vault = await makeD1Vault();
+  const list = await jsonB(["list", vault, "--today", "2026-12-02"]);
+  const c = list.find((item) => item.slug === "c");
+  assert.equal(c.mode, "course");
+  assert.deepEqual(c.upcoming, []);
+  assert.equal(list.find((item) => item.slug === "a").mode, "self");
+  assert.equal(list.find((item) => item.slug === "b").mode, "proxy");
+  for (const item of list) assert.equal(item.cards, "off");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("mode：list --from/--to 时 c 的 schedule 是 []", async () => {
+  const vault = await makeD1Vault();
+  const list = await jsonB([
+    "list", vault, "--today", "2026-12-02", "--from", "2026-11-30", "--to", "2026-12-06",
+  ]);
+  const c = list.find((item) => item.slug === "c");
+  assert.deepEqual(c.schedule, []);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("mode：index 有「主课教材（跟课读）」一节，c 那行写课后读条数、不在暂停组", async () => {
+  const vault = await makeD1Vault();
+  await b(["index", vault, "--today", "2026-12-02", "--write"]);
+  const index = await readFile(join(vault, "wiki", "shelf", "index.md"), "utf8");
+  const courseBlock = (index.split("## 主课教材（跟课读）")[1] ?? "").split("\n## ")[0];
+  assert.match(courseBlock, /- \[\[shelf\/c\|C\]\] · C教材 · 课后读 1 条没读/);
+  const pausedBlock = (index.split("## 暂停")[1] ?? "").split("\n## ")[0];
+  assert.doesNotMatch(pausedBlock, /shelf\/c/, "c 不在暂停组");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("mode：对跟课读的教材 done 报错，提示课后读用 after done", async () => {
+  const vault = await makeD1Vault();
+  const result = await b(["done", vault, "c", "--today", "2026-12-02"], { expectFail: true });
+  assert.match(result.stderr, /跟课读/);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("mode 命令：改读法写 frontmatter、记一条「改读法」、重画 index", async () => {
+  const vault = await makeD1Vault();
+  const result = await jsonB(["mode", vault, "a", "--set", "proxy", "--today", "2026-12-02"]);
+  assert.deepEqual(result, { slug: "a", mode: "proxy", committed: "skipped" });
+  const page = await readBook(vault, "a");
+  assert.match(page, /^slot: free\nmode: proxy\n/m, "mode 按 FIELD_ORDER 写在 slot 后");
+  assert.match(page, /^- 2026-12-02: 改读法：代读$/m);
+  const bad = await b(["mode", vault, "a", "--set", "bad"], { expectFail: true });
+  assert.match(bad.stderr, /--set self \/ proxy \/ course/);
+  const noSlug = await b(["mode", vault, "--set", "proxy"], { expectFail: true });
+  assert.match(noSlug.stderr, /mode 需要 slug/);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("cards 命令：写 frontmatter cards、不追加读书记录", async () => {
+  const vault = await makeD1Vault();
+  const result = await jsonB(["cards", vault, "a", "--set", "on"]);
+  assert.deepEqual(result, { slug: "a", cards: "on", committed: "skipped" });
+  const page = await readBook(vault, "a");
+  assert.match(page, /^cards: on$/m);
+  assert.doesNotMatch(page, /- \d{4}-\d{2}-\d{2}: /, "cards 不追加读书记录");
+  const bad = await b(["cards", vault, "a", "--set", "bad"], { expectFail: true });
+  assert.match(bad.stderr, /--set on \/ off/);
   await rm(vault, { recursive: true, force: true });
 });

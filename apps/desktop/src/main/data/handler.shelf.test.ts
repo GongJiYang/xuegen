@@ -92,6 +92,8 @@ describe("shelf data requests", () => {
           title: "Discrete Mathematics with Applications",
           short: "Epp",
           slot: "planned",
+          mode: "self",
+          cards: "off",
           total: 4,
           position: 0,
           chunk: { index: 1, title: "Ch1", from: 1, to: 9 },
