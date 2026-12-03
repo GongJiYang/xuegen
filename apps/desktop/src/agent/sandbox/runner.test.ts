@@ -16,7 +16,6 @@ import { sandboxTmpDir, toolHint } from "./runner.js";
 /** 与 `rulePaths` 同形状的一小份：其余规则为空，只留提示用得上的四组。 */
 const emptyRules: RulePaths = {
   knowledge: [],
-  extracts: [],
   flashcards: [],
   sources: [],
   synthesis: [],
@@ -30,7 +29,6 @@ const emptyRules: RulePaths = {
   index: [],
   profile: [],
   shelf: [],
-  reading: [],
   clippings: [],
   raw: [],
   calendar: [],

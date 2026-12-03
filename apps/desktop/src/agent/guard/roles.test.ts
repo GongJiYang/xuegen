@@ -80,17 +80,18 @@ const rows: Row[] = [
   { what: "概念页（改名后的英文目录）", tool: "write", path: "wiki/knowledge/concepts/discrete-math/010-variables.md", expected: ["deny", "deny", "allow"] },
   { what: "闪卡页（wiki-save 制卡）", tool: "write", path: "wiki/knowledge/flashcards/discrete-math/010-variables.md", expected: ["allow", "allow", "allow"] },
   { what: "闪卡页（英文目录）", tool: "write", path: "wiki/knowledge/flashcards/discrete-math/010-variables.md", expected: ["allow", "allow", "allow"] },
-  { what: "摘录页（reading 技能，自由会话里也说）", tool: "write", path: "wiki/knowledge/extracts/epp/2026-11-09-闭包.md", expected: ["allow", "allow", "allow"] },
-  { what: "摘录页（英文目录）", tool: "write", path: "wiki/knowledge/extracts/epp/2026-11-09-闭包.md", expected: ["allow", "allow", "allow"] },
+  { what: "旧摘录页目录（已撤）", tool: "write", path: "wiki/knowledge/extracts/epp/2026-11-09-闭包.md", expected: ["deny", "deny", "allow"] },
+  { what: "旧摘录页目录（已撤，英文目录）", tool: "write", path: "wiki/knowledge/extracts/epp/2026-11-09-闭包.md", expected: ["deny", "deny", "allow"] },
   { what: "来源登记页（加书时按 wiki-save 建）", tool: "write", path: "wiki/knowledge/sources/2026-11-09-epp.md", expected: ["allow", "allow", "allow"] },
   { what: "来源登记页（英文目录）", tool: "write", path: "wiki/knowledge/sources/2026-11-09-epp.md", expected: ["allow", "allow", "allow"] },
+  { what: "论文页（sources 下，任何会话都能建）", tool: "write", path: "wiki/knowledge/sources/2026-12-03-attention.md", expected: ["allow", "allow", "allow"] },
   { what: "综合分析页（wiki-save 整理文档关系，任何会话都能跑）", tool: "write", path: "wiki/knowledge/synthesis/linker-map.md", expected: ["allow", "allow", "allow"] },
   { what: "综合分析页（英文目录）", tool: "write", path: "wiki/knowledge/synthesis/linker-map.md", expected: ["allow", "allow", "allow"] },
   { what: "实体页（wiki-save 主理）", tool: "edit", path: "wiki/knowledge/entities/math/godel.md", expected: ["allow", "allow", "allow"] },
   { what: "实体页（英文目录）", tool: "edit", path: "wiki/knowledge/entities/discrete-math/godel.md", expected: ["allow", "allow", "allow"] },
   // ---- 书房 / 阅读队列 / 日历 ----
   { what: "书房书页（加书、分段、不读）", tool: "write", path: "wiki/shelf/epp.md", expected: ["allow", "allow", "allow"] },
-  { what: "阅读队列页正文补充 Extracts", tool: "edit", path: "wiki/reading/epp-ch2.md", expected: ["allow", "allow", "allow"] },
+  { what: "旧阅读队列页（已撤）", tool: "edit", path: "wiki/reading/epp-ch2.md", expected: ["deny", "deny", "deny"] },
   { what: "日历笔记（只由 calendar.mjs 写，write 直接写被拒）", tool: "write", path: "wiki/calendar/2026-11-09.md", expected: ["deny", "deny", "deny"] },
   { what: "改库规则与提示词 wiki/prompts/**（模型不改自己的规则）", tool: "edit", path: "wiki/prompts/wiki/flashcard-rules.md", expected: all("deny") },
   { what: "改库根 AGENTS.md（模型不改自己的规则）", tool: "edit", path: "AGENTS.md", expected: all("deny") },
@@ -101,6 +102,7 @@ const rows: Row[] = [
   { what: "周期页（总控新建周期）", tool: "write", path: "wiki/cycles/c2.md", expected: ["allow", "deny", "deny"] },
   // ---- 原料：raw/ 只读、剪藏只许新增 ----
   { what: "raw/ 新增教材（write 也不写：raw 是用户放进来的外界材料，AI 只读）", tool: "write", path: "raw/books/epp.pdf", expected: all("deny") },
+  { what: "raw/ 新增论文（raw 只读：write/edit 一律拒，新增走用户同意的 bash 复制）", tool: "write", path: "raw/papers/x.pdf", expected: all("deny") },
   { what: "raw/ 修改已有原料（edit）", tool: "edit", path: "raw/notes/2026-11-09-剪藏.md", expected: all("deny") },
   { what: "剪藏新文件（reading 技能抓网页）", tool: "write", path: "clippings/如何读一本书.md", expected: ["allow", "allow", "allow"] },
   { what: "剪藏新文件（改名后的 clippings）", tool: "write", path: "clippings/如何读一本书.md", expected: ["allow", "allow", "allow"] },
@@ -643,8 +645,6 @@ describe("decide — 阶段 3c：课程会话的课程页与概念页只经 cour
     for (const tool of ["write", "edit"]) {
       for (const path of [
         "wiki/subjects/discrete-math.md",
-        "wiki/knowledge/extracts/epp/2026-11-09-闭包.md",
-        "wiki/knowledge/extracts/epp/2026-11-09-闭包.md",
         "wiki/knowledge/sources/2026-11-09-epp.md",
         "wiki/shelf/epp.md",
         "wiki/shelf/epp.md",
@@ -712,10 +712,10 @@ describe("decide — 库放在临时目录里时，库规则优先于「临时�
     });
   });
 
-  it("still allows the 知识 pages every session may write (extracts)", () => {
+  it("still allows the 知识 pages every session may write (flashcards)", () => {
     withTmpVault((rootsFor, canonFn) => {
       for (const role of [control, courseEpp, { kind: "free" } as SessionRole]) {
-        const decision = decide(role, "write", { path: "wiki/knowledge/extracts/x.md" }, rootsFor, canonFn, nothing);
+        const decision = decide(role, "write", { path: "wiki/knowledge/flashcards/x.md" }, rootsFor, canonFn, nothing);
         expect(decision.allow, `${roleLabelOf(role)}: ${decision.reason}`).toBe(true);
       }
     });
@@ -859,7 +859,6 @@ describe("decide — domain：只读（领域总控 v0，domain.html ③）", ()
     for (const tool of ["write", "edit"]) {
       for (const path of [
         "wiki/knowledge/concepts/programming-paradigms/010-closure.md",
-        "wiki/knowledge/extracts/epp/2026-11-15-x.md",
         "wiki/knowledge/flashcards/discrete-math/010-variables.md",
         "wiki/calendar/2026-11-15.md",
         "wiki/log.md",

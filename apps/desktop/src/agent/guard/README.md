@@ -12,7 +12,7 @@
   - 读：**递归工具（`grep` / `find`）多一条祖先拒绝**。它们会走遍 path 下的整个子树，所以搜索根落在某个凭据目录（或 `<home>`）的祖先里时也拒（`grep ~`、`find /`、`grep ~/.config`、`grep ~/Library`），原因写明这个目录里含凭据目录 X、请缩小搜索范围。`read` 与不递归的 `ls`（Pi 的 `ls` 只列一层，没有递归参数）不受此限，`ls ~` 放行。
   - 写：先过硬性拒绝（`.git`、`.jj`、程序目录、`<home>`、`wiki/prompts/**` 与库根 `AGENTS.md`、库根本身、`raw/`）；然后剪藏目录只许新增（`write` 到不存在的路径放行，覆盖与 `edit` 一律拒绝）；最后按角色清单。
   - **库优先于「临时目录 / 工作区可写」**（11-09 真机验收返修）：目标在库内（`within(target, roots.vault)`）时只按库的规则判，工作区与临时目录的放行只适用于库外；工作区落在库里时同理。库可能整个放在临时目录下（测试库、备份、`~/.xuegen` 之外的自选位置），若先看 `rules.tmp`，库里的每一条规则都会被一句「临时目录可写」盖掉。判定函数在 `vault-paths.ts`：`isInVault` / `isOutsideVaultScratch`；`roles.ts` 与 `bash.ts` 共用同一对谓词，不各写一份。
-  - 角色清单：总控写意图页（`profile.md`、`subjects*`、`cycles/`），课程页与看板只经 `course_plan` 计划事务（整理批 1）；课程写本科目页（讲解偏好），课程页与概念页只经 `course_close` 收课写入（阶段 3，见「专用工具」）；自由写 `knowledge/`。所有角色都能写工作区、`/private/tmp`、`log.md`、`index.md`、书房、阅读队列、摘录、闪卡、来源登记、分析与实体页（这些出自任何会话都能跑的工作流）。
+  - 角色清单：总控写意图页（`profile.md`、`subjects*`、`cycles/`），课程页与看板只经 `course_plan` 计划事务（整理批 1）；课程写本科目页（讲解偏好），课程页与概念页只经 `course_close` 收课写入（阶段 3，见「专用工具」）；自由写 `knowledge/`。所有角色都能写工作区、`/private/tmp`、`log.md`、`index.md`、书房、闪卡、来源登记（含论文页）、分析与实体页（这些出自任何会话都能跑的工作流）。
   - 日历笔记 `wiki/calendar/**` 任何角色都不直接写（只经 `calendar.mjs`，原子写入且正文为空时删文件）。
   - bash：只拦能在命令文本上确定的三类——命令里出现凭据路径、递归删除（`rm -r` / `-rf` / `-fr` / `-Rf` / `--recursive`）的目标不在工作区或 `/private/tmp`（同样库优先：目标在库内时即使也在临时目录里也拒）、非 `course-state.mjs` 的 `chmod`/`chflags` 课程页。其余放行并审计；放行后命令改写进阶段 4a 的系统沙盒（`../sandbox/`）执行——写受保护位置、读凭据、连外网由操作系统拦下。
 - `session-role.ts`：纯函数 `roleFromHints` + `inferSessionRole`。从会话文件开头的 `⟦xuegen:open|slug|…⟧` 标记、`desktop.json` 的记忆映射、旧式开课文本推出角色，推不出按 `free`。

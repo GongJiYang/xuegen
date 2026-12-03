@@ -15,13 +15,13 @@
  *   (`clippings`) may only grow — a `write` to a path that does not
  *   exist yet passes, an existing file is never overwritten or edited (原料不变).
  * - 知识 (`wiki/knowledge`): 概念页只经 `course_close` 收课写入（阶段 3）；the
- *   extract, card, source, entity and synthesis pages come out of the reading
+ *   card, source, entity and synthesis pages come out of the reading
  *   and wiki-save workflows any session can run, so those stay open to every
  *   role — and free sessions still write knowledge pages directly.
  * - 意图 (`profile.md`、`subjects*`、`cycles/`) and plan-level 进度
  *   (`courses/*.md`、课程看板) belong to the 总控 session；课程页同样只经
  *   `course_close`，不经 write/edit。
- * - 进度 pages no course owns (`shelf/`、`reading/`、`log.md`、`index.md`) are
+ * - 进度 pages no course owns (`shelf/`、`log.md`、`index.md`) are
  *   written from whatever session the user is in; 日历 (`calendar/`) is written
  *   only through `calendar.mjs`, so no role writes it with a file tool.
  * - 库规则 (`wiki/prompts/**`、库根 `AGENTS.md`) are never written: the model
@@ -233,8 +233,7 @@ function decideWrite(
   if (!within(target, roots.vault) && !isOutsideVaultScratch(target, roots, rules)) {
     return deny(`${roleLabel(role)}只能写库、工作区和 /private/tmp；${target} 不在可写范围。`);
   }
-  // 原料只许新增：剪藏目录里可以放一份新文件，既有文件不许改（准则第 1 条）。`reading`
-  // 的剪藏流程就是用 write 存 `clippings/<标题>.md`，所以这条例外是必要的。
+  // 原料只许新增：剪藏目录里可以放一份新文件，既有文件不许改（准则第 1 条）。
   if (withinAny(target, rules.clippings)) return decideRawWrite(role, tool, target, exists);
   if (writeAllowed(role, target, roots, rules)) return ALLOW;
   return deny(writeDenyReason(role, target, rules));
@@ -277,10 +276,7 @@ function writeAllowed(role: SessionRole, target: string, roots: Roots, rules: Ru
   // workflows produce: the user can run those from any session, so denying them
   // would refuse a normal flow.
   if (withinAny(target, rules.shelf)) return true;
-  if (withinAny(target, rules.reading)) return true;
-  // 摘录、卡片、来源登记出自 reading 与 wiki-save：阅读面板在任何会话里都能用，
-  // 只认课程会话会把正常流程拦下（误拦之三）。
-  if (withinAny(target, rules.extracts)) return true;
+  // 卡片、来源登记（含论文页）出自 wiki-save 与 reading：任何会话都能用，只认课程会话会把正常流程拦下（误拦之三）。
   if (withinAny(target, rules.flashcards)) return true;
   if (withinAny(target, rules.sources)) return true;
   // wiki-save「整理文档关系」也产分析与实体页，同样可能发生在任何会话里。
@@ -338,7 +334,7 @@ function writeDenyReason(role: SessionRole, target: string, rules: RulePaths): s
       : `${roleLabel(role)}不能改科目页；讲解偏好和资料登记都在课程会话或总控会话里做。`;
   }
   if (role.kind === "control" && withinAny(target, rules.knowledge)) {
-    return "总控会话不写知识页：知识在课程收课时写，请到那门课的会话里做（摘录、卡片、来源登记不受此限）。";
+    return "总控会话不写知识页：知识在课程收课时写，请到那门课的会话里做（卡片、来源登记不受此限）。";
   }
   if (role.kind !== "control" && isAnyFile(target, rules.profile)) {
     return `${roleLabel(role)}不能写全局偏好页；只有用户明确要求时由总控会话写。`;
