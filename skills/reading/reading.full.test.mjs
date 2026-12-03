@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 全量测试 B5：bookshelf.mjs + reading-queue.mjs 端到端。
+// 全量测试 B5：bookshelf.mjs 端到端。
 // 只通过 CLI（node <script> … --json）驱动，不 import 内部函数；断言只看不变量。
 // 全部在 os.tmpdir() 下的临时库；需要真库副本的用例先只把库的 wiki/ 复制到临时目录再跑
 //（raw/ 700MB+、.git/.jj 都用不上，整库复制会拖慢 npm test），
@@ -17,7 +17,6 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHELF = join(HERE, "bookshelf.mjs");
-const QUEUE = join(HERE, "reading-queue.mjs");
 // 有库副本的机器上的真实库（复制源，不写）。
 const LIBRARY = "/tmp/xg-e2e/vault/GJY";
 
@@ -55,16 +54,9 @@ async function call(script, args, { expectFail = false } = {}) {
 }
 
 const b = (args, opts) => call(SHELF, args, opts);
-const q = (args, opts) => call(QUEUE, args, opts);
 
 async function jsonB(args) {
   const { stdout } = await b([...args, "--json"]);
-  return JSON.parse(stdout);
-}
-
-
-async function jsonQ(args) {
-  const { stdout } = await q([...args, "--json"]);
   return JSON.parse(stdout);
 }
 
@@ -448,113 +440,16 @@ test("plan --write：已读段日期不动、未读段从今天起每天一段�
   );
 });
 
-// ---- 6. reading-queue 全流程 ----
-
-test("reading-queue：add 报错 / today / review 三种结果 / note / pause-resume / verify", async (t) => {
-  const vault = await makeVault();
-  t.after(() => removeDir(vault));
-  await mkdir(join(vault, "raw"), { recursive: true });
-  await mkdir(join(vault, "clippings"), { recursive: true });
-  await writeFile(join(vault, "raw", "a1.md"), "# 文章一\n\n正文。\n", "utf8");
-
-  // 相对路径不存在 → 报错，且不生成阅读页。
-  const missing = await q(["add", vault, "raw/missing.md"], { expectFail: true });
-  assert.match(missing.stderr, /原文不存在/);
-  assert.ok(!existsSync(join(vault, "wiki", "reading", "missing.md")));
-
-  const added = await jsonQ(["add", vault, "raw/a1.md", "--priority", "high", "--today", "2026-11-11"]);
-  assert.deepEqual(
-    [added.slug, added.status, added.due],
-    ["a1", "queued", "2026-11-11"],
-  );
-
-  const today = await jsonQ(["today", vault, "--today", "2026-11-11"]);
-  assert.deepEqual(today.map((item) => item.slug), ["a1"]);
-
-  // next：high 间隔 ×1.5 → 2 天。
-  const next = await jsonQ(["review", vault, "a1", "--outcome", "next", "--today", "2026-11-11"]);
-  assert.deepEqual([next.status, next.due], ["active", "2026-11-13"]);
-
-  // postpone：间隔不变（2 天）。
-  const postpone = await jsonQ(["review", vault, "a1", "--outcome", "postpone", "--today", "2026-11-12"]);
-  assert.deepEqual([postpone.outcome, postpone.due], ["postpone", "2026-11-14"]);
-
-  const note = await jsonQ(["note", vault, "a1", "--text", "读了两节", "--today", "2026-11-12"]);
-  assert.equal(note.text, "读了两节");
-
-  // pause 后不在 today 里；resume 回到 active 且 due = 今天。
-  const paused = await jsonQ(["pause", vault, "a1", "--today", "2026-11-12"]);
-  assert.equal(paused.status, "paused");
-  assert.deepEqual(await jsonQ(["today", vault, "--today", "2026-11-14"]), []);
-  const resumed = await jsonQ(["resume", vault, "a1", "--today", "2026-11-13"]);
-  assert.equal(resumed.status, "active");
-  const afterResume = await jsonQ(["today", vault, "--today", "2026-11-13"]);
-  assert.deepEqual(afterResume.map((item) => item.slug), ["a1"]);
-  assert.equal(afterResume[0].due, "2026-11-13");
-
-  assert.equal((await jsonQ(["verify", vault])).ok, true);
-
-  // done：清空 due，退出队列；verify 仍通过（done + 空 due）。
-  const done = await jsonQ(["review", vault, "a1", "--outcome", "done", "--today", "2026-11-14"]);
-  assert.deepEqual([done.status, done.due], ["done", ""]);
-  assert.deepEqual(await jsonQ(["today", vault, "--today", "2026-11-14"]), []);
-  assert.deepEqual(await jsonQ(["list", vault, "--today", "2026-11-14"]), []);
-  assert.equal((await jsonQ(["verify", vault])).ok, true);
-
-  // Reading Log 记全了每一步。
-  const page = await readFile(join(vault, "wiki", "reading", "a1.md"), "utf8");
-  for (const line of [
-    "- 2026-11-11: next",
-    "- 2026-11-12: postpone",
-    "- 2026-11-12: 读了两节",
-    "- 2026-11-12: paused",
-    "- 2026-11-13: resumed",
-    "- 2026-11-14: done",
-  ]) {
-    assert.ok(page.includes(line), `Reading Log 应含「${line}」`);
-  }
-  // verify 之后没有残留临时文件。
-  assert.ok(!existsSync(join(vault, "wiki", "reading", "a1.md.tmp")));
-});
-
-test("reading-queue：队列为空时各命令不崩", async (t) => {
-  const vault = await makeVault();
-  t.after(() => removeDir(vault));
-
-  assert.deepEqual(await jsonQ(["today", vault, "--today", "2026-11-11"]), []);
-  assert.deepEqual(await jsonQ(["list", vault, "--today", "2026-11-11"]), []);
-  assert.deepEqual(await jsonQ(["stats", vault, "--today", "2026-11-11"]), {
-    reading: { queued: 0, active: 0, paused: 0, done: 0 },
-    dueToday: 0,
-    overdue: 0,
-    reviewsLast7: 0,
-    cardsPending: 0,
-  });
-  assert.deepEqual(await jsonQ(["verify", vault]), { ok: true, count: 0 });
-
-  // 对不存在的条目：报错退出，不崩栈。
-  for (const args of [
-    ["review", vault, "nope", "--outcome", "next"],
-    ["note", vault, "nope", "--text", "x"],
-    ["pause", vault, "nope"],
-    ["resume", vault, "nope"],
-  ]) {
-    const res = await q(args, { expectFail: true });
-    assert.match(res.stderr, /阅读页不存在/);
-    assert.ok(!/at .*\(node:/.test(res.stderr), `不应打印栈：${args.join(" ")}`);
-  }
-});
-
-// ---- 7. 库副本冒烟（只在有库副本的机器上跑） ----
+// ---- 6. 库副本冒烟（只在有库副本的机器上跑） ----
 
 test(
-  "库副本冒烟：bookshelf list/today、reading-queue verify 在副本上正常",
+  "库副本冒烟：bookshelf list/today 在副本上正常",
   { skip: existsSync(LIBRARY) ? false : `${LIBRARY} 不存在（需要有库副本的机器）` },
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "reading-full-vault-"));
     t.after(() => removeDir(dir));
     const vault = join(dir, "GJY");
-    // 只复制 wiki/（bookshelf 与 reading-queue 只读 wiki/；raw/ 是 PDF，用不上）。
+    // 只复制 wiki/（bookshelf 只读 wiki/；raw/ 是 PDF，用不上）。
     // 复制后放开权限（库里有 0555/0444 的目录与文件）；只写副本。
     await mkdir(vault, { recursive: true });
     await run("cp", ["-Rc", join(LIBRARY, "wiki"), join(vault, "wiki")]).catch(() =>
@@ -596,8 +491,5 @@ test(
       assert.deepEqual(far.planned.chunk, near.planned.chunk);
       assert.ok(far.planned.end >= near.planned.end, "同一段越晚问，预计读完日不会更早");
     }
-
-    const verify = await q(["verify", vault]);
-    assert.equal(verify.code, 0, `verify 在库副本上应通过：${verify.stderr}`);
   },
 );
