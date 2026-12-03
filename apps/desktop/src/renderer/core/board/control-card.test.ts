@@ -94,7 +94,7 @@ describe("controlCard", () => {
       "2026-11-10": {
         records: [],
         plans: [],
-        readingDue: [{ slug: "ctm#讲后读-t-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "t", index: 1 }],
+        readingDue: [{ slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 }],
         log: [],
         note: null,
       },
@@ -104,7 +104,7 @@ describe("controlCard", () => {
         readingDue: [
           {
             slug: "discrete-math-epp#讲后读-epp-2",
-            title: "讲后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）",
+            title: "课后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）",
             book: "epp",
             index: 2,
           },
@@ -115,7 +115,7 @@ describe("controlCard", () => {
       "2026-11-12": {
         records: [],
         plans: [],
-        readingDue: [{ slug: "ctm#讲后读-t-3", title: "讲后读 · Ch3 · CTM", book: "t", index: 3 }],
+        readingDue: [{ slug: "ctm#讲后读-t-3", title: "课后读 · Ch3 · CTM", book: "t", index: 3 }],
         log: [],
         note: null,
       },
@@ -368,7 +368,7 @@ describe("controlCard", () => {
     expect(unknown?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki");
   });
 
-  it("takes the 课后读 label from between 「讲后读 · 」 and 「 · 课名」, keeping the course name's parens", () => {
+  it("takes the 课后读 label from between 「课后读 · 」 and 「 · 课名」, keeping the course name's parens", () => {
     const calendar = month({
       [TODAY]: {
         records: [],
@@ -376,11 +376,11 @@ describe("controlCard", () => {
         readingDue: [
           {
             slug: "epp#讲后读-epp-1",
-            title: "讲后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）",
+            title: "课后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）",
             book: "epp",
             index: 1,
           },
-          { slug: "plain#讲后读-b-2", title: "讲后读 · 第 3 章 · 普通书名", book: "b", index: 2 },
+          { slug: "plain#讲后读-b-2", title: "课后读 · 第 3 章 · 普通书名", book: "b", index: 2 },
         ],
         log: [],
         note: null,
@@ -404,7 +404,7 @@ describe("controlCard", () => {
   it("merges one course's 课后读 into one row: ranges joined, 「原排 … 起」 from the earliest, one tick reads them all", () => {
     const due = (n: number, range: string) => ({
       slug: `discrete-math-epp#讲后读-epp-${n}`,
-      title: `讲后读 · ${range} · 离散数学`,
+      title: `课后读 · ${range} · 离散数学`,
       book: "epp",
       index: n,
     });
@@ -419,7 +419,7 @@ describe("controlCard", () => {
       "2026-11-09": entry([due(1, "§1.1–1.4")]),
       "2026-11-10": entry([due(2, "§2.1–2.2"), due(3, "§2.3")]),
       [TODAY]: entry([
-        { slug: "ctm#讲后读-t-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
+        { slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
       ]),
     });
     const view = controlCard({ today: TODAY, day: day({}), calendar, queue: [] });
@@ -537,7 +537,7 @@ describe("controlCard", () => {
             readingDue: [
               {
                 slug: "discrete-math-epp#讲后读-epp-5",
-                title: "讲后读 · §3.3 · 离散数学",
+                title: "课后读 · §3.3 · 离散数学",
                 book: "epp",
                 index: 5,
               },
@@ -686,7 +686,7 @@ describe("withPendingRead", () => {
       records: [],
       plans: [],
       readingDue: [
-        { slug: "ctm#讲后读-t-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
+        { slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
       ],
       log: [],
       note: null,
@@ -770,7 +770,7 @@ const AFTER_READ_MONTH = month({
     records: [],
     plans: [],
     readingDue: [
-      { slug: "ctm#讲后读-t-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
+      { slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
     ],
     log: [],
     note: null,
@@ -1293,7 +1293,7 @@ describe("lesson refs (总控 v3)", () => {
       [CARD]: {
         records: [],
         plans: [],
-        readingDue: [{ slug: "ctm#讲后读-t-1", title: "讲后读 · Ch3 · CTM", book: "t", index: 1 }],
+        readingDue: [{ slug: "ctm#讲后读-t-1", title: "课后读 · Ch3 · CTM", book: "t", index: 1 }],
         log: [],
         note: null,
       },

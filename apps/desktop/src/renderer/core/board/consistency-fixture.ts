@@ -41,9 +41,9 @@ export const COURSE_B = "discrete-math-epp";
 /** 带读课 C：今天这节已收课。 */
 export const COURSE_C = "effective-c";
 
-/** The 讲后读 title `calendar.mjs` writes today (no internal word 核心页, no nested parens). */
-export const AFTER_READ_TITLE = "讲后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）";
-/** The section range inside that title, which every 讲后读 row must keep. */
+/** The 课后读 title `calendar.mjs` writes today (no internal word 核心页, no nested parens). */
+export const AFTER_READ_TITLE = "课后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）";
+/** The section range inside that title, which every 课后读 row must keep. */
 export const AFTER_READ_RANGE = "§1.1–1.4";
 
 /** 导读书：覆盖辅助科目 data-structures，周二 / 周四读，今天是导读日。 */

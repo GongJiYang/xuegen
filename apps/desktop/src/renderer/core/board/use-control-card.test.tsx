@@ -21,7 +21,7 @@ const MONTH = {
     [TODAY]: {
       records: [],
       plans: [],
-      readingDue: [{ slug: "ctm#讲后读-t-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "t", index: 1 }],
+      readingDue: [{ slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 }],
       log: [],
       note: null,
     },
@@ -184,8 +184,8 @@ describe("useControlCard", () => {
         [TODAY]: {
           ...MONTH.days[TODAY],
           readingDue: [
-            { slug: "ctm#讲后读-t-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
-            { slug: "ctm#讲后读-t-2", title: "讲后读 · Ch2 §2.4 · CTM", book: "t", index: 2 },
+            { slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
+            { slug: "ctm#讲后读-t-2", title: "课后读 · Ch2 §2.4 · CTM", book: "t", index: 2 },
           ],
         },
       },

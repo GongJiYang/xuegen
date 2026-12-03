@@ -278,7 +278,7 @@ export const SAMPLE_SESSION_GROUPS: SessionGroup[] = [
   },
 ];
 
-/** The 讲后读 rows the 总控 今日卡 reads out of the calendar month. */
+/** The 课后读 rows the 总控 今日卡 reads out of the calendar month. */
 const CONTROL_CALENDAR: CalendarMonth = {
   month: "2026-11",
   days: {
@@ -286,7 +286,7 @@ const CONTROL_CALENDAR: CalendarMonth = {
       records: [],
       plans: [],
       readingDue: [
-        { slug: "ctm#讲后读-ctm-book-1", title: "讲后读 · Ch2 §2.2 · CTM", book: "ctm-book", index: 1 },
+        { slug: "ctm#讲后读-ctm-book-1", title: "课后读 · Ch2 §2.2 · CTM", book: "ctm-book", index: 1 },
       ],
       log: [],
       note: null,
@@ -297,7 +297,7 @@ const CONTROL_CALENDAR: CalendarMonth = {
       readingDue: [
         {
           slug: "discrete-math-epp#讲后读-epp-2",
-          title: "讲后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）",
+          title: "课后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）",
           book: "epp",
           index: 2,
         },

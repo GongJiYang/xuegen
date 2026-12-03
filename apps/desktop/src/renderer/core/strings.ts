@@ -754,7 +754,7 @@ export const strings = {
     shelfFreeEmpty: "还没有。跟总控说「我想读《…》」，学根登记这本书、切好每天一段、算出读完日期。",
     shelfArticles: "文章与摘录",
     shelfMeta: (position: number, total: number, end: string): string =>
-      `已读 ${position} / ${total} 段 · 每天一段（≤ 10 页）· 预计 ${end} 读完`,
+      `已读 ${position} / ${total} 段 · 每天一段（≤ 20 页）· 预计 ${end} 读完`,
     shelfGuidedMeta: (position: number, total: number, end: string): string =>
       `已读 ${position} / ${total} 节 · 导读日读一节（≤ 45 分钟）· 预计 ${end} 读完`,
     shelfToday: (chunk: string): string => `今天：${chunk}`,
@@ -1032,7 +1032,7 @@ export const strings = {
     blockShelf: "书房",
     blockShelfCaption: "书房排期 · 不设完结",
     shelfOpen: "打开书房 →",
-    shelfDialogCaption: "自读每天一段（≤ 10 页）；导读在导读日读一节",
+    shelfDialogCaption: "自读每天一段（≤ 20 页）；导读在导读日读一节",
     blockCards: "卡片",
     blockUnplanned: "已登记、没排",
     blockTerms: "术语",

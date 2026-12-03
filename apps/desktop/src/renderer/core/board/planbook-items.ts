@@ -1,5 +1,5 @@
 /**
- * The planbook's per-date grid items: the cycle's lessons, the calendar's 讲后读
+ * The planbook's per-date grid items: the cycle's lessons, the calendar's 课后读
  * rows, the shelf's self-reading and 导读 blocks, and a 整合日's 周核实.
  *
  * Pure helpers of `planbook.ts` — every input is an argument and `today` comes
@@ -17,7 +17,7 @@ import type { PlanItem, PlanLane, PlanMark, PlanbookInput, PlanWeek } from "./pl
  * done → `done`; else by date: past `warn`, future `plan`, today `now` for a
  * main lesson and `plan` for every reading lane.
  *
- * The design marks only today's main lesson ●: 讲后读 / 导读 / 自读 stay ○ even on
+ * The design marks only today's main lesson ●: 课后读 / 导读 / 自读 stay ○ even on
  * the current day (`plan2.jsx` `WEEK`, 11-11), so the today column is not bolded
  * from top to bottom.
  */
@@ -50,7 +50,7 @@ export function lessonItems(input: PlanbookInput, date: string): PlanItem[] {
   return items;
 }
 
-/** One calendar 讲后读 row as a grid item, before the per-course merge. */
+/** One calendar 课后读 row as a grid item, before the per-course merge. */
 function afterReadItem(
   input: PlanbookInput,
   due: { slug: string; title: string; book?: string; index?: number },
@@ -58,12 +58,14 @@ function afterReadItem(
 ): PlanItem | null {
   const entry = afterReadEntry(due);
   if (entry === null) return null;
-  // The lane already says 讲后读; drop the title's 「讲后读 · 」/「讲后读 」 lead.
-  const text = due.title.startsWith("讲后读 · ")
-    ? due.title.slice("讲后读 · ".length)
-    : due.title.startsWith("讲后读 ")
-      ? due.title.slice("讲后读 ".length)
-      : due.title;
+  // The lane already says 课后读; drop the title's 「课后读 · 」/「讲后读 · 」/「讲后读 」 lead.
+  const text = due.title.startsWith("课后读 · ")
+    ? due.title.slice("课后读 · ".length)
+    : due.title.startsWith("讲后读 · ")
+      ? due.title.slice("讲后读 · ".length)
+      : due.title.startsWith("讲后读 ")
+        ? due.title.slice("讲后读 ".length)
+        : due.title;
   const name =
     input.cycleMonths
       .map((month) => month.names[entry.slug])
@@ -104,7 +106,7 @@ function mergeByCourse(items: PlanItem[]): PlanItem[] {
 }
 
 /**
- * 讲后读 items of one date (the `readingDue` rows whose slug marks them). The
+ * 课后读 items of one date (the `readingDue` rows whose slug marks them). The
  * calendar lists only unread ones, so a past one is still owed: it leaves its
  * own day and shows on today, with `from` (user 11-11: no 「!」 left hanging).
  */

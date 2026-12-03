@@ -87,11 +87,11 @@ const CAL_NOV: CalendarMonth = {
   month: "2026-11",
   days: {
     "2026-11-10": calDay([
-      { slug: "discrete-math#讲后读-epp-1", title: "讲后读 · Ch2 §2.1 · 离散", book: "epp", index: 1 },
+      { slug: "discrete-math#讲后读-epp-1", title: "课后读 · Ch2 §2.1 · 离散", book: "epp", index: 1 },
     ]),
     "2026-11-12": calDay([
-      { slug: "discrete-math#讲后读-epp-2", title: "讲后读 · Ch2 §2.2 · 离散", book: "epp", index: 2 },
-      { slug: "ctm#讲后读-t-1", title: "讲后读 · Ch1 §1.3 · CTM", book: "t", index: 1 },
+      { slug: "discrete-math#讲后读-epp-2", title: "课后读 · Ch2 §2.2 · 离散", book: "epp", index: 2 },
+      { slug: "ctm#讲后读-t-1", title: "课后读 · Ch1 §1.3 · CTM", book: "t", index: 1 },
       // 不是「#讲后读-」的阅读到期项不进讲后读行。
       { slug: "article-x", title: "某篇文章" },
     ]),
@@ -385,17 +385,17 @@ describe("buildWeek", () => {
               "2026-11-12": calDay([
                 {
                   slug: "discrete-math#讲后读-epp-2",
-                  title: "讲后读 · Ch2 §2.2 · 离散",
+                  title: "课后读 · Ch2 §2.2 · 离散",
                   book: "epp",
                   index: 2,
                 },
                 {
                   slug: "discrete-math#讲后读-epp-4",
-                  title: "讲后读 · Ch2 §2.4 · 离散",
+                  title: "课后读 · Ch2 §2.4 · 离散",
                   book: "epp",
                   index: 4,
                 },
-                { slug: "ctm#讲后读-t-1", title: "讲后读 · Ch1 §1.3 · CTM", book: "t", index: 1 },
+                { slug: "ctm#讲后读-t-1", title: "课后读 · Ch1 §1.3 · CTM", book: "t", index: 1 },
               ]),
             },
           },
@@ -518,7 +518,7 @@ describe("buildWeek", () => {
             "2026-11-11": calDay([
               {
                 slug: "discrete-math#讲后读-epp-3",
-                title: "讲后读 · Ch2 §2.3 · 离散",
+                title: "课后读 · Ch2 §2.3 · 离散",
                 book: "epp",
                 index: 3,
               },
