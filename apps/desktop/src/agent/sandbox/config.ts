@@ -33,14 +33,12 @@ function lit(path: string): FilesystemPathEntry {
 
 /**
  * Vault locations every role may write — the "any session" group of
- * `writeAllowed` in `../guard/roles.ts` (书房, 阅读队列, 摘录, 卡片, 来源登记,
+ * `writeAllowed` in `../guard/roles.ts` (书房, 卡片, 来源登记,
  * 分析, 实体页, plus the append-only registers `log.md` and `index.md`).
  * 与 roles.ts writeAllowed 对应，改一处要改两处。
  */
 const ANY_SESSION_WRITE: readonly (keyof RulePaths)[] = [
   "shelf",
-  "reading",
-  "extracts",
   "flashcards",
   "sources",
   "synthesis",

@@ -161,8 +161,6 @@ describe("sandboxConfigFor — 形状", () => {
       expect(allowWrite).toEqual(expect.arrayContaining([W, ...rules.tmp]));
       const anySession = [
         "shelf",
-        "reading",
-        "extracts",
         "flashcards",
         "sources",
         "synthesis",

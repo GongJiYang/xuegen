@@ -44,8 +44,6 @@ const SHELF = "wiki/shelf";
 export interface RulePaths {
   /** `wiki/knowledge`: every 知识 page. */
   knowledge: string[];
-  /** `wiki/knowledge/extracts`: 摘录页 (reading workflow, any session). */
-  extracts: string[];
   /** `wiki/knowledge/flashcards`: 卡片页 (wiki-save workflow, any session). */
   flashcards: string[];
   /** `wiki/knowledge/sources`: 来源登记页 (registration, any session). */
@@ -67,8 +65,6 @@ export interface RulePaths {
   profile: string[];
   /** `wiki/shelf`: 整本书的进度页 (reading workflow, any session). */
   shelf: string[];
-  /** `wiki/reading`: 阅读队列页 (reading workflow, any session). */
-  reading: string[];
   /** 剪藏目录 (`clippings`): 原料，只许新增. */
   clippings: string[];
   /** `raw/`: 原料，只许新增、不许改. */
@@ -88,7 +84,6 @@ export function rulePaths(roots: Roots, canon: CanonFn): RulePaths {
   const all = (paths: readonly string[]): string[] => paths.map(at);
   return {
     knowledge: all([KNOWLEDGE]),
-    extracts: all([`${KNOWLEDGE}/extracts`]),
     flashcards: all([`${KNOWLEDGE}/flashcards`]),
     sources: all([`${KNOWLEDGE}/sources`]),
     synthesis: all([`${KNOWLEDGE}/synthesis`]),
@@ -102,7 +97,6 @@ export function rulePaths(roots: Roots, canon: CanonFn): RulePaths {
     index: all(["wiki/index.md"]),
     profile: all(["wiki/profile.md"]),
     shelf: all([SHELF]),
-    reading: all(["wiki/reading"]),
     clippings: all(["clippings"]),
     raw: all(["raw"]),
     calendar: all(["wiki/calendar"]),
