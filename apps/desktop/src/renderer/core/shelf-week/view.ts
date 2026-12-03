@@ -132,7 +132,7 @@ export function shelfWeekView(week: ShelfWeek, today: string, order: readonly st
   const legend: ShelfWeekView["legend"] = books
     .filter((book) => colors.get(book.slug) !== 0)
     .sort((a, b) => (colors.get(a.slug) ?? 0) - (colors.get(b.slug) ?? 0))
-    .map((book) => ({ color: colors.get(book.slug) ?? 0, text: s.legend(book.short, s.slot[book.slot]) }));
+    .map((book) => ({ color: colors.get(book.slug) ?? 0, text: s.legend(book.short) }));
   if (books.some((book) => colors.get(book.slug) === 0)) legend.push({ color: 0, text: s.other });
   const read = week.days.filter((day) => day.total > 0).map((day) => day.total);
   const over = week.days.filter((day) => day.over).length;

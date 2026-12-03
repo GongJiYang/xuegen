@@ -41,7 +41,7 @@ describe("shelfWeekView", () => {
       ["epp", 2],
     ]);
     expect(view.bars[1]?.segments.map((seg) => seg.color)).toEqual([2, 3]);
-    expect(view.legend.map((item) => item.text)).toEqual(["C 语言 导读", "Epp 自读", "数据结构 导读"]);
+    expect(view.legend.map((item) => item.text)).toEqual(["C 语言", "Epp", "数据结构"]);
   });
 
   it("叠段顺序与那天的明细", () => {

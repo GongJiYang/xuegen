@@ -58,7 +58,7 @@ import type { AboutView } from "../core/update/about.js";
 import type { CheckView } from "../core/check/check-view.js";
 import type { PrefsView } from "../core/prefs/prefs-view.js";
 import type { PlanView } from "../core/board/planbook-nav.js";
-import type { PanelTile, ShelfRow, UnplannedMaterial } from "../core/board/panel.js";
+import type { CourseShelfRow, PanelTile, ShelfRow, UnplannedMaterial } from "../core/board/panel.js";
 import type { PlanDay, PlanWeek } from "../core/board/planbook.js";
 import type { StudiedEntry } from "../core/board/studied.js";
 import type { TermLessonView } from "../core/board/terms.js";
@@ -880,8 +880,8 @@ export interface ControlPanelProps extends ShelfWeekProps {
   onToday(): void;
   todayDisabled: boolean;
   onPrint(): void;
-  /** 书房 rows (在读 → 带读 → 暂停 → 排队); null while loading. */
-  shelf: ShelfRow[] | null;
+  /** 书房 rows (在读 → 带读 → 暂停 → 排队) 与主课教材（跟课读）小节; null while loading. */
+  shelf: ShelfRow[] | null; shelfCourse: CourseShelfRow[] | null;
   /** 已登记、没排的资料; null while loading. */
   unplanned: UnplannedMaterial[] | null;
   /** 总进度: the overview (null while loading). */
