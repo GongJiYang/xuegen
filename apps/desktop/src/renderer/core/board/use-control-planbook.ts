@@ -22,7 +22,6 @@ import { activityCards, lastUserId } from "./activity-feed.js";
 import { planMarks, changeLine } from "./plan-diff.js";
 import { freshPages } from "./domain.js";
 import { usePlanChanges } from "./use-plan-changes.js";
-import { useReader } from "./use-reader.js";
 import { useNextCycle } from "./use-next-cycle.js";
 import type { ControlFeedView, PlanChangesView, ReaderNav } from "../../skins/contract.js";
 import { strings } from "../strings.js";
@@ -44,6 +43,7 @@ import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
 import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
+import { useDigestReader } from "./use-digest-reader.js";
 
 export interface ControlPlanbookInput {
   cycle: CycleResource;
@@ -93,6 +93,7 @@ export interface ControlPlanbook {
 
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
   const { cycle, reading, anki, controller, control, fold, courses, calendar } = input;
+  const { reader, viewDigest, viewPaper } = useDigestReader(reading.shelf);
   const plan = useControlPlan({
     today: cycle.today,
     tomorrow: cycle.tomorrow,
@@ -115,6 +116,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
       }),
     verifiedOn: input.verifiedOn,
     onAsk: controller.send,
+    onViewDigest: viewDigest,
     refresh: () => {
       courses.reload();
       calendar.resource.reload();
@@ -183,7 +185,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
       controller.setOnceNote(strings.chat.undoneNote);
     },
   });
-  const reader = useReader();
   const nextCycle = useNextCycle({
     enabled: control.isControl,
     overview: panel.overview,
@@ -251,6 +252,8 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onPaperPriority: (slug, priority) => void reading.papers.setPriority(slug, priority),
     onPaperCards: (slug, cards) => void reading.papers.setCards(slug, cards),
     onPaperDrop: (slug) => void reading.papers.drop(slug),
+    onViewDigest: viewDigest,
+    onViewPaper: viewPaper,
     unplanned: panel.unplanned,
     overview: panel.overview,
     cards: panel.cards,

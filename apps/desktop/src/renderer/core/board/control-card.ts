@@ -22,7 +22,7 @@ import type {
 } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { ankiDueCount, cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
-import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, shelfRows } from "./control-card-rows.js";
+import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, proxyRows, shelfRows } from "./control-card-rows.js";
 import { verifyDone } from "./planbook-items.js";
 
 export { afterReadTitle } from "./control-card-rows.js";
@@ -47,7 +47,11 @@ export type ControlCardAction =
   | { kind: "undoShelf" }
   | { kind: "extract"; slug: string; pages: string }
   /** 陪读: open a 自由 session that reads this block with the learner; records nothing. */
-  | { kind: "accompany"; prompt: string };
+  | { kind: "accompany"; prompt: string }
+  /** 代读「写今天的要点」：交给总控（reading 技能「代读：写今天的要点」）。 */
+  | { kind: "digestWrite"; slug: string; short: string }
+  /** 代读「看要点」：打开阅读框显示这一段要点，并记「要点已看」。 */
+  | { kind: "digestView"; slug: string; short: string; index: number };
 
 /**
  * How a row gets done (panel v2, user 11-13), which the skin shows as three
@@ -298,12 +302,13 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
   });
 }
 
-/** The 阅读 group: 导读 rows first, then 课后读, then the 书房 rows. */
+/** The 阅读 group: 导读 rows first, then 课后读, the 书房 rows, then 代读 rows. */
 function readGroup(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   return [
     ...(input.shelf ? guidedRows(input.shelf) : []),
     ...afterReadRows(input, day),
     ...(input.shelf ? shelfRows(input.shelf) : []),
+    ...(input.shelf ? proxyRows(input.shelf) : []),
   ];
 }
 

@@ -29,7 +29,7 @@ import {
 import { useBoardResource, type BoardResource } from "./use-resource.js";
 import { bookShorts } from "./cycle-today.js";
 import { todayKey } from "../today.js";
-import { askLessonPrompt, moveLessonPrompt, selfReportPrompt } from "./control-prompts.js";
+import { askLessonPrompt, digestTodayPrompt, moveLessonPrompt, selfReportPrompt } from "./control-prompts.js";
 import type { ShelfResource } from "./use-shelf.js";
 
 /** How long 「读完了」/「读完这段」 can be undone before the write runs. */
@@ -60,6 +60,8 @@ export interface ControlCardInput {
   onAskBrief(): void;
   /** 陪读: open a 自由 session and send the (marked) reading prompt. */
   onAccompany(prompt: string): void;
+  /** 代读「看要点」: open the reader on a stored digest. */
+  onViewDigest?: (slug: string, short: string, index: number) => void;
   /** Send 总控 a message (the 「⋯」 menu's items); absent hides the menu. */
   onAsk?: (text: string) => void;
   /** settings `verifiedOn`: a course whose 周核实 started today reads as done. */
@@ -206,6 +208,10 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         return;
       case "accompany":
         return input.onAccompany(action.prompt);
+      case "digestWrite":
+        return input.onAsk?.(digestTodayPrompt({ slug: action.slug, short: action.short }));
+      case "digestView":
+        return input.onViewDigest?.(action.slug, action.short, action.index);
       default:
         return assertNever(action);
     }

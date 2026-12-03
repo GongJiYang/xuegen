@@ -11,4 +11,8 @@ export interface ShelfReadingProps {
   onPaperPriority?: ((slug: string, priority: PaperPriority) => void) | undefined;
   onPaperCards?: ((slug: string, cards: ShelfCards) => void) | undefined;
   onPaperDrop?: ((slug: string) => void) | undefined;
+  /** 看代读书第 index 段的要点（阅读框）。 */
+  onViewDigest?: ((slug: string, short: string, index: number) => void) | undefined;
+  /** 看论文要点（打开它的 sources 页）。 */
+  onViewPaper?: ((slug: string, title: string) => void) | undefined;
 }

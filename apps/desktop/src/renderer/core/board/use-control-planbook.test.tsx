@@ -387,4 +387,19 @@ describe("useControlPlanbook 组装", () => {
       cards: "on",
     });
   });
+
+  it("onViewDigest 先读要点、打开阅读框，再记「要点已看」（U4a）", async () => {
+    const digestShow = vi.fn(() => Promise.resolve({ heading: "第 2 段", text: "## 一句话\n要点。" }));
+    const digestSeen = vi.fn(() => Promise.resolve(true));
+    const reading = {
+      ...input().reading,
+      shelf: { ...input().reading.shelf, digestShow, digestSeen },
+    };
+    const hook = render(input({ reading }));
+    await settle();
+    act(() => hook.current().panelProps.onViewDigest?.("systems", "Systems", 2));
+    await settle();
+    expect(digestShow).toHaveBeenCalledWith("systems", 2);
+    expect(digestSeen).toHaveBeenCalledWith("systems", 2);
+  });
 });

@@ -5,6 +5,7 @@ import {
   addBookPrompt,
   askLessonPrompt,
   changeModePrompt,
+  digestTodayPrompt,
   moveLessonPrompt,
   pausePrompt,
   resumePrompt,
@@ -16,6 +17,14 @@ import {
 const EPP = { slug: "epp", short: "Epp" };
 
 describe("总控书房按钮发给总控的话", () => {
+  it("代读 · 写今天的要点：话里含要点与书名", () => {
+    const marked = splitActionMarker(digestTodayPrompt(EPP));
+    expect(marked.action).toBe("ask");
+    expect(marked.courseTitle).toBe("Epp 写今天的要点");
+    expect(marked.body).toContain("写今天的要点");
+    expect(marked.body).toContain("epp");
+  });
+
   it("加书 · 自己读：一段 ≤ 20 页，带 mode: self 与 cards: off", () => {
     const marked = splitActionMarker(
       addBookPrompt({
