@@ -1,12 +1,12 @@
 /**
- * The reading side of the 总控 今日卡: 课后读 titles and rows, the 书房
- * rows, and the single 读书 queue row.
+ * The reading side of the 总控 今日卡: 课后读 titles and rows, and the 书房
+ * rows.
  *
  * Pure, like `control-card.ts` itself: every title, book and date is an
  * argument, and `control-card.ts` re-exports the names callers already import.
  */
 
-import type { ReadingQueueItem, ShelfBook, ShelfToday } from "@shared/data-protocol.js";
+import type { ShelfBook, ShelfToday } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import type { ControlCardRow } from "./control-card.js";
 
@@ -68,11 +68,6 @@ export function afterReadTitle(title: string): string {
   if (title.startsWith("讲后读 "))
     return `${strings.control.card.afterReadPrefix}${title.slice("讲后读 ".length)}`;
   return title;
-}
-
-/** The 读书 row: due is `YYYY-MM-DD`; an empty `due` is unscheduled, not due. */
-export function readingDue(item: ReadingQueueItem, today: string): boolean {
-  return item.due !== "" && item.due <= today;
 }
 
 /** The sub line of an unread 自读 block: 第 n / N 段, plus the 课后读 overlap note. */

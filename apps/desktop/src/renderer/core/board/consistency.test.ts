@@ -37,7 +37,6 @@ import {
   CYCLE_MONTH,
   GUIDED,
   OVERVIEW,
-  QUEUE,
   SHELF,
   SHELF_LIST,
   TODAY,
@@ -52,7 +51,6 @@ const CARD = controlCard({
   today: TODAY,
   day: CYCLE_DAY,
   calendar: CALENDAR_MONTH,
-  queue: QUEUE,
   shelf: SHELF,
   anki: ANKI,
 });
@@ -417,7 +415,6 @@ describe("同一份数据进四处视图", () => {
         today: verifyDate,
         day: verifyDay,
         calendar: CALENDAR_MONTH,
-        queue: QUEUE,
         courses,
         verifiedOn,
       });
@@ -498,7 +495,6 @@ describe("同一份数据进四处视图", () => {
       today: TODAY,
       day: missedDay,
       calendar: CALENDAR_MONTH,
-      queue: QUEUE,
       shelf: SHELF,
       anki: ANKI,
     });

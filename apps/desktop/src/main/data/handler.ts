@@ -119,7 +119,7 @@ async function handleScriptRequest(
 
   // The XUEGEN_TODAY override is injected as `--today` only into script calls
   // that carry no date of their own *and* whose script accepts the flag
-  // (reading-queue.mjs / bookshelf.mjs: every command). A request that already
+  // (bookshelf.mjs: every command). A request that already
   // carries a date — the renderer computed it with the same override — and a
   // script without the flag (course-state.mjs, flashcards.mjs, anki-sync.mjs)
   // are both left exactly as before.
@@ -138,41 +138,8 @@ async function handleScriptRequest(
       return runScript("domain/domain.mjs", ["subjects", vault.vault, "--json"]);
     case "domain.glossary":
       return runScript("domain/domain.mjs", ["glossary", vault.vault, request.subject, "--json"]);
-    case "reading.today":
-      return runScript(
-        "reading/reading-queue.mjs",
-        withToday(["today", vault.vault, "--limit", String(request.limit), "--json"], today),
-      );
-    case "reading.stats":
-      return runScript("reading/reading-queue.mjs", withToday(["stats", vault.vault, "--json"], today));
     case "reading.sources":
       return { ok: true, data: listReadingSources(vault.vault) };
-    case "reading.queue":
-      return runScript("reading/reading-queue.mjs", withToday(["list", vault.vault, "--json"], today));
-    case "reading.add":
-      return runScript(
-        "reading/reading-queue.mjs",
-        withToday(
-          [
-            "add",
-            vault.vault,
-            request.source,
-            "--priority",
-            request.priority,
-            "--due",
-            request.due,
-            "--json",
-          ],
-          today,
-        ),
-      );
-    case "reading.review": {
-      // `--position` is optional: omit it entirely (rather than passing an empty
-      // value) so the script leaves the stored position untouched.
-      const args = ["review", vault.vault, request.slug, "--outcome", request.outcome, "--json"];
-      if (request.position !== undefined) args.splice(args.length - 1, 0, "--position", request.position);
-      return runScript("reading/reading-queue.mjs", withToday(args, today));
-    }
     case "shelf.today":
       return runScript("reading/bookshelf.mjs", ["today", vault.vault, "--today", request.today, "--json"]);
     case "shelf.list": {

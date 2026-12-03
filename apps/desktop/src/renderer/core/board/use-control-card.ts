@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AnkiStatus, CourseSummary, CycleDay, ReadingQueueItem } from "@shared/data-protocol.js";
+import type { AnkiStatus, CourseSummary, CycleDay } from "@shared/data-protocol.js";
 import { assertNever } from "@shared/protocol.js";
 import type { ControlCardExtract, ControlCardProps, ToolId } from "../../skins/contract.js";
 import * as client from "../client.js";
@@ -44,8 +44,6 @@ export interface ControlCardInput {
   /** `cycle.today` and `cycle.tomorrow`. */
   today: BoardResource<CycleDay>;
   tomorrow: BoardResource<CycleDay>;
-  /** `reading.queue`. */
-  queue: BoardResource<ReadingQueueItem[]>;
   /** `anki.status`, the same resource the 今天 window reads: the Anki row's today count. */
   anki: BoardResource<AnkiStatus>;
   /** `shelf.today` / `shelf.list` plus the 书房 writes. */
@@ -98,7 +96,6 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         day: input.today.state.status === "ready" ? input.today.state.value : null,
         tomorrow: input.tomorrow.state.status === "ready" ? input.tomorrow.state.value : null,
         calendar: month.state.status === "ready" ? month.state.value : null,
-        queue: input.queue.state.status === "ready" ? input.queue.state.value : [],
         shelf: input.shelf.today.state.status === "ready" ? input.shelf.today.state.value : null,
         courses: input.courses.state.status === "ready" ? input.courses.state.value : [],
         anki: input.anki.state.status === "ready" ? input.anki.state.value : null,
@@ -111,7 +108,6 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
       input.today.state,
       input.tomorrow.state,
       month.state,
-      input.queue.state,
       input.shelf.today.state,
       input.shelf.list.state,
       input.courses.state,
@@ -185,8 +181,6 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         return input.onStudy(action.slug);
       case "verify":
         return input.onVerify(action.slug);
-      case "read":
-        return input.onOpenTool("reading");
       case "anki":
         return input.onOpenTool("cards");
       case "afterRead":

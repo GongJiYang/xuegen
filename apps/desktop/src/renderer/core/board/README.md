@@ -17,7 +17,7 @@
 | `session-list.ts` | 纯函数：`sessionGroups` 把主进程给的 `SessionMeta` 折成按天分组的行（总控 / 课程 / 自由；课程标题「课次 + 内容」，自由会话用第一句话）；`roleOfRow` 把行翻成打开会话时的 `SessionRole`（认不出的一律 `free`）。 |
 | `use-session-list.ts` | `useSessionList`：每个会话文件拉一次 `sessions.list`、打开列表时再拉一次；返回 `SessionsView` 与 `requestOpen`（`⋯` 菜单、`/会话列表` 用）。弹框打开时另拉 `sessions.others`，给『其他位置的会话』（`core/other-sessions/`）。 |
 | `use-skills-panel.ts` | 技能面板的获取结果与待审阅状态（`useSkillsPanel`）。 |
-| `use-reading.ts` | `reading.today` / `reading.stats` / `reading.sources` + 加入、复习；`isWebUrl`、`clipPrompt` 纯函数。 |
+| `use-reading.ts` | `reading.sources`（新建课程的候选原文）+ 书房（`useShelf`）。 |
 | `use-shelf.ts` | `shelf.today` / `shelf.list` + 写完一段（`shelf.done`）、存摘录（`shelf.extract`），供今日卡的书房行用。 |
 | `shelf-view.ts` | `shelfPanel` 纯函数：`shelf.list` → 阅读面板的书房一节视图（在读 planned/free、排队预计读完、摘录待做卡数）。 |
 | `use-cards.ts` | `cards.stats` + 存卡；`useAnki` 只读 AnkiConnect 状态。 |
@@ -29,8 +29,8 @@
 | `progress-groups.ts` | 把科目骨架（subjects.list）和课程列表组合成总进度的主项 / 路线外 / 已学专题，并给课程打记号（纯函数）。 |
 | `use-subjects.ts` | 读当天的 subjects.list。 |
 | `default-style.ts` | `defaultStyleLabel` 纯函数：活动课程的科目页写了默认风格时「默认」单选显示「默认 · X」。 |
-| `control-card.ts` | `controlCard` 纯函数：周期日 + 日历讲后读 + 书房行 + 阅读队列 → 总控今日卡的行（本地数据，不调模型）；「没学」用 `mergeOverdue` 一门课一行。按三组抽成 `lessonGroup` / `readGroup` / `reviewRows`，只负责拼行；`afterReadTitle` 与 `control-card-pending.ts` 的名字在此再导出。 |
-| `control-card-rows.ts` | 今日卡的阅读行：讲后读标题解析与「课后读」行（`afterReadEntry`、`afterReadTitle`）、`readingDue`、书房行（`bookRow`、`shelfRows`）。 |
+| `control-card.ts` | `controlCard` 纯函数：周期日 + 日历讲后读 + 书房行 → 总控今日卡的行（本地数据，不调模型）；「没学」用 `mergeOverdue` 一门课一行。按三组抽成 `lessonGroup` / `readGroup` / `reviewRows`，只负责拼行；`afterReadTitle` 与 `control-card-pending.ts` 的名字在此再导出。 |
+| `control-card-rows.ts` | 今日卡的阅读行：讲后读标题解析与「课后读」行（`afterReadEntry`、`afterReadTitle`）、书房行（`bookRow`、`shelfRows`）。 |
 | `control-card-pending.ts` | 今日卡的行后处理：「读完了」/「读完这段」的十秒撤销窗口（`withPendingRead`、`withPendingShelf`）、`withExtractCount` 摘句计数、`parsePageInput` 页码解析。 |
 | `consistency-fixture.ts` / `consistency.test.ts` | 跨处一致性夹具与测试：同一天的数据（`CycleDay` / `CycleMonth` / `CycleOverview` / `AnkiStatus` / `ShelfToday` / 日历月）同时喂给今日卡、右侧今天面板、总进度、日历当天详情的视图函数，断言完成状态、Anki 张数、讲后读文字、带读叫法四处一致（`CHECK-PROCESS-1111.md` 第 2 项）。 |
 | `use-control-card.ts` | `useControlCard`：今日卡 props；行按钮走「今天」窗口的同一组动作；「读完了」写 `shelf.afterDone` 后刷新课程、日历与书房；「读完这段」（10 秒可撤销）写 `shelf.done`；摘几句写 `shelf.extract`。 |

@@ -660,7 +660,7 @@ export interface PlanUndoResult {
   board: string;
 }
 
-/** One source file that can still be added to the reading queue. */
+/** 新建课程选教材时的候选原文（`raw/`、`clippings/` 下的文件）。 */
 export interface ReadingSource {
   /** Vault-relative path under `raw/` or `clippings/`, e.g. `raw/papers/x.pdf`. */
   path: string;
@@ -677,12 +677,7 @@ export type DataRequest =
   | { kind: "domain.subjects" }
   | { kind: "domain.glossary"; subject: string }
   | { kind: "wiki.read"; path: string }
-  | { kind: "reading.today"; limit: number }
-  | { kind: "reading.stats" }
   | { kind: "reading.sources" }
-  | { kind: "reading.queue" }
-  | { kind: "reading.add"; source: string; priority: ReadingPriority; due: ReadingDue }
-  | { kind: "reading.review"; slug: string; outcome: ReadingOutcome; position?: string }
   | { kind: "shelf.today"; today: string }
   | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest
   | { kind: "shelf.done"; slug: string; today: string }
@@ -729,11 +724,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap {
   "domain.subjects": DomainSubject[];
   "domain.glossary": DomainGlossary;
   "wiki.read": WikiPage;
-  "reading.today": ReadingItem[];
-  "reading.stats": ReadingStats;
-  "reading.sources": ReadingSource[]; "reading.queue": ReadingQueueItem[];
-  "reading.add": { slug: string; title: string; priority: string; due: string };
-  "reading.review": { slug: string; outcome: string; status: string; due: string };
+  "reading.sources": ReadingSource[];
   "shelf.today": ShelfToday;
   "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview;
   "shelf.done": { slug: string; position: number; total: number; finished: boolean; next: string | null };

@@ -12,7 +12,6 @@
  */
 
 import { useCallback, useMemo, useState } from "react";
-import type { ReadingDue, ReadingPriority } from "@shared/data-protocol.js";
 import { useChat } from "./core/chat/useChat.js";
 import { MessageRenderer } from "./core/chat/message-renderer.js";
 import { useSettings } from "./core/settings/use-settings.js";
@@ -22,7 +21,7 @@ import { useCourses } from "./core/board/use-courses.js";
 import { useActiveCourse, useCourseSessions } from "./core/board/use-course-sessions.js";
 import { useBoardReload } from "./core/board/use-board-reload.js";
 import { useSessionFreshness } from "./core/board/use-session-freshness.js";
-import { useReading, clipPrompt } from "./core/board/use-reading.js";
+import { useReading } from "./core/board/use-reading.js";
 import { useCards, useAnki } from "./core/board/use-cards.js";
 import { useCalendar } from "./core/board/use-calendar.js";
 import { useCycle } from "./core/board/use-cycle.js";
@@ -220,17 +219,10 @@ export function App() {
 
   useBodyScaleShortcuts(skin, settings.bodyFont, settings.bodyScale, update);
 
-  const handleReadingAdd = useCallback(
-    async (source: string, priority: ReadingPriority, due: ReadingDue) => {
-      const result = await reading.add(source, priority, due);
-      return result.ok ? { title: result.data.title, due: result.data.due } : null;
-    },
-    [reading],
-  );
-  const handleReadingClip = useCallback(
-    (url: string, priority: ReadingPriority, due: ReadingDue) => controller.send(clipPrompt(url, priority, due)),
-    [controller],
-  );
+  // 渐进阅读已撤；界面下一批删这个入口。
+  const handleReadingAdd = useCallback(async () => null, []);
+  // 渐进阅读已撤；界面下一批删这个入口。
+  const handleReadingClip = useCallback(() => {}, []);
 
   // 「检查理解」 state and row actions (B10), owned here so they survive a skin switch.
   const exercise = useExerciseActions(controller, () => setFocusRequest((value) => value + 1));
