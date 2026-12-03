@@ -17,7 +17,7 @@
 | `session-list.ts` | 纯函数：`sessionGroups` 把主进程给的 `SessionMeta` 折成按天分组的行（总控 / 课程 / 自由；课程标题「课次 + 内容」，自由会话用第一句话）；`roleOfRow` 把行翻成打开会话时的 `SessionRole`（认不出的一律 `free`）。 |
 | `use-session-list.ts` | `useSessionList`：每个会话文件拉一次 `sessions.list`、打开列表时再拉一次；返回 `SessionsView` 与 `requestOpen`（`⋯` 菜单、`/会话列表` 用）。弹框打开时另拉 `sessions.others`，给『其他位置的会话』（`core/other-sessions/`）。 |
 | `use-skills-panel.ts` | 技能面板的获取结果与待审阅状态（`useSkillsPanel`）。 |
-| `use-reading.ts` | `reading.today` / `reading.stats` / `reading.sources` + 加入、复习；`isWebUrl`、`clipPrompt` 纯函数。 |
+| `use-reading.ts` | `reading.sources`（新建课程的候选原文）+ 书房（`useShelf`）。 |
 | `use-shelf.ts` | `shelf.today` / `shelf.list` + 写完一段（`shelf.done`）、存摘录（`shelf.extract`），供今日卡的书房行用。 |
 | `shelf-view.ts` | `shelfPanel` 纯函数：`shelf.list` → 阅读面板的书房一节视图（在读 planned/free、排队预计读完、摘录待做卡数）。 |
 | `use-cards.ts` | `cards.stats` + 存卡；`useAnki` 只读 AnkiConnect 状态。 |

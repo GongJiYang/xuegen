@@ -506,52 +506,6 @@ describe("handleDataRequest", () => {
     }
   });
 
-  it("reading.add passes the chosen priority and due through to the queue", async () => {
-    touch(join(vault, "raw", "paper.md"), "# 论文\n\n正文。\n");
-    const add = await handleDataRequest({
-      kind: "reading.add",
-      source: "raw/paper.md",
-      priority: "low",
-      due: "today",
-    });
-    expect(add.ok).toBe(true);
-    if (add.ok) {
-      expect((add.data as { priority: string }).priority).toBe("low");
-      const due = (add.data as { due: string }).due;
-      // 「今天就读」 forces today's date even for a low-priority item.
-      expect(due).toBe(localDate());
-    }
-    const queue = await handleDataRequest({ kind: "reading.queue" });
-    if (queue.ok) {
-      const data = queue.data as { slug: string; priority: string }[];
-      expect(data).toHaveLength(1);
-      expect(data[0]?.priority).toBe("low");
-    }
-  });
-
-  it("reading.add resolves 「今天就读」 against XUEGEN_TODAY when it is set", async () => {
-    touch(join(vault, "raw", "paper.md"), "# 论文\n\n正文。\n");
-    const previous = process.env.XUEGEN_TODAY;
-    process.env.XUEGEN_TODAY = "2026-11-12";
-    try {
-      const add = await handleDataRequest({
-        kind: "reading.add",
-        source: "raw/paper.md",
-        priority: "low",
-        due: "today",
-      });
-      expect(add.ok).toBe(true);
-      if (add.ok) {
-        // With the override the script receives `--today 2026-11-12`, so
-        // `--due today` lands on the pinned day, not the real one.
-        expect((add.data as { due: string }).due).toBe("2026-11-12");
-      }
-    } finally {
-      if (previous === undefined) delete process.env.XUEGEN_TODAY;
-      else process.env.XUEGEN_TODAY = previous;
-    }
-  });
-
   it("returns vault-missing when wiki.json is absent", async () => {
     rmSync(join(home, "wiki.json"));
     const result = await handleDataRequest({ kind: "courses.list" });

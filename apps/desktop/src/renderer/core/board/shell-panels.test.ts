@@ -58,15 +58,6 @@ const EPP: ShelfListItem = {
 
 function input(list: BoardResource<ShelfListItem[]>, onDraftCards = vi.fn()): ShellPanelsInput {
   const reading = {
-    items: ready([]),
-    queue: ready([]),
-    stats: ready({
-      reading: { queued: 0, active: 0, paused: 0, done: 0 },
-      dueToday: 0,
-      overdue: 0,
-      reviewsLast7: 0,
-      cardsPending: 0,
-    }),
     sources: ready([]),
     shelf: {
       today: ready({ planned: null, guided: [], free: null }),
@@ -77,8 +68,6 @@ function input(list: BoardResource<ShelfListItem[]>, onDraftCards = vi.fn()): Sh
       extract: vi.fn(),
     },
     reload: vi.fn(),
-    add: vi.fn(),
-    review: vi.fn(),
   } as unknown as ReadingResource;
   return {
     courses: ready([]) as CoursesResource,
@@ -150,6 +139,22 @@ function input(list: BoardResource<ShelfListItem[]>, onDraftCards = vi.fn()): Sh
 }
 
 describe("shellPanels: the 书房 section", () => {
+  it("feeds the skin fixed empty queue values while 渐进阅读 is gone", () => {
+    const panels = shellPanels(input(ready([EPP])));
+    expect(panels.today.readingDue).toEqual({
+      status: "ready",
+      value: {
+        reading: { queued: 0, active: 0, paused: 0, done: 0 },
+        dueToday: 0,
+        overdue: 0,
+        reviewsLast7: 0,
+        cardsPending: 0,
+      },
+    });
+    expect(panels.reading.queue).toEqual({ status: "ready", value: [] });
+    expect(() => panels.reading.onReview("a", "done")).not.toThrow();
+  });
+
   it("hands the panel a panel view once the list is loaded", () => {
     const panels = shellPanels(input(ready([EPP])));
     expect(panels.reading.shelf.status).toBe("ready");

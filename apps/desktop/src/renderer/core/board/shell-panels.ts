@@ -6,7 +6,7 @@
  * an assembly of hooks rather than a wall of object literals.
  */
 
-import type { ReadingDue, ReadingPriority } from "@shared/data-protocol.js";
+import type { ReadingDue, ReadingPriority, ReadingStats } from "@shared/data-protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
 import type { SubjectsOverview } from "@shared/data-protocol.js";
 import type { TeachingStyle } from "@shared/protocol.js";
@@ -25,6 +25,15 @@ import type { useCards, useAnki } from "./use-cards.js";
 import type { CoursesResource } from "./use-courses.js";
 import type { useReading } from "./use-reading.js";
 import type { AddedReading } from "../../skins/contract.js";
+
+/** 渐进阅读已撤，皮肤下一批删这个字段前先给 0。 */
+const EMPTY_READING_STATS: ReadingStats = {
+  reading: { queued: 0, active: 0, paused: 0, done: 0 },
+  dueToday: 0,
+  overdue: 0,
+  reviewsLast7: 0,
+  cardsPending: 0,
+};
 
 export interface ShellPanelsInput {
   courses: CoursesResource;
@@ -69,7 +78,7 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
     today: {
       todayPlan: input.todayPlan,
       tomorrowPlan: input.tomorrowPlan,
-      readingDue: reading.stats.state,
+      readingDue: { status: "ready", value: EMPTY_READING_STATS },
       cards: cards.stats.state,
       resume: input.resume,
       onResume: input.onResume,
@@ -105,14 +114,12 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
         reading.shelf.list.state.status === "ready"
           ? { status: "ready", value: shelfPanel(reading.shelf.list.state.value, input.today) }
           : reading.shelf.list.state,
-      queue: reading.queue.state,
+      queue: { status: "ready", value: [] },
       sources: reading.sources.state,
       shelfOverview: overviewPanel(reading.shelf.overview),
       onAdd: input.onReadingAdd,
       onClip: input.onReadingClip,
-      onReview: (slug, outcome, position) => {
-        void reading.review(slug, outcome, position);
-      },
+      onReview: () => {},
       onShelfCards: (slug) => {
         if (reading.shelf.list.state.status !== "ready") return;
         const book = reading.shelf.list.state.value.find((item) => item.slug === slug);

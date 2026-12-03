@@ -1,7 +1,6 @@
 // @vitest-environment node
 // Exercises the reading-source listing against a temporary vault: only `.md` /
-// `.pdf` under `raw/` and `clippings/` are offered, newest first, and files
-// already linked from a reading page are excluded.
+// `.pdf` under `raw/` and `clippings/` are offered, newest first.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +47,7 @@ describe("listReadingSources", () => {
     expect(listReadingSources(vault).map((source) => source.path)).toEqual(["raw/keep.md"]);
   });
 
-  it("excludes files already linked from a reading page", () => {
+  it("keeps files already linked from a reading page", () => {
     write("raw/articles/x.md", 1_000);
     write("raw/articles/y.md", 2_000);
     writeFileSync(
@@ -56,7 +55,10 @@ describe("listReadingSources", () => {
       '---\nsource: "[[raw/articles/x]]"\npriority: high\n---\n\n# X\n',
       "utf8",
     );
-    expect(listReadingSources(vault).map((source) => source.path)).toEqual(["raw/articles/y.md"]);
+    expect(listReadingSources(vault).map((source) => source.path)).toEqual([
+      "raw/articles/y.md",
+      "raw/articles/x.md",
+    ]);
   });
 
   it("returns an empty list when there are no source directories", () => {

@@ -4,7 +4,7 @@
  * stays exhaustive over `DataRequest["kind"]`: a new request kind needs a new
  * case here and a new response type in `DataResponseMap`.
  */
-import type { DataRequest, ReadingDue, ReadingOutcome, ReadingPriority } from "./data-protocol.js";
+import type { DataRequest } from "./data-protocol.js";
 import { SHELF_DRAFT_OPTIONS } from "./shelf-draft.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -25,18 +25,6 @@ function isIsoMonth(text: string): boolean {
   return month >= 1 && month <= 12;
 }
 
-function isPriority(value: unknown): value is ReadingPriority {
-  return value === "high" || value === "medium" || value === "low";
-}
-
-function isOutcome(value: unknown): value is ReadingOutcome {
-  return value === "next" || value === "postpone" || value === "done";
-}
-
-function isReadingDue(value: unknown): value is ReadingDue {
-  return value === "today" || value === "scheduled";
-}
-
 /**
  * Runtime guard for renderer -> main data requests.
  *
@@ -47,9 +35,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
   if (!isRecord(value)) return false;
   switch (value.kind) {
     case "courses.list":
-    case "reading.stats":
     case "reading.sources":
-    case "reading.queue":
     case "cards.stats":
     case "anki.status":
     case "skills.list":
@@ -64,20 +50,6 @@ export function isDataRequest(value: unknown): value is DataRequest {
       // The path is re-checked against `<vault>/wiki/` in the main process; here
       // it only has to be a plausible absolute `.md` path.
       return typeof value.path === "string" && value.path.startsWith("/") && value.path.endsWith(".md");
-    case "reading.today":
-      return typeof value.limit === "number" && Number.isInteger(value.limit) && value.limit >= 0;
-    case "reading.add":
-      return (
-        typeof value.source === "string" &&
-        isPriority(value.priority) &&
-        (value.due === undefined || isReadingDue(value.due))
-      );
-    case "reading.review":
-      return (
-        typeof value.slug === "string" &&
-        isOutcome(value.outcome) &&
-        (value.position === undefined || typeof value.position === "string")
-      );
     case "shelf.today":
       return typeof value.today === "string" && isIsoDate(value.today);
     case "shelf.list":
