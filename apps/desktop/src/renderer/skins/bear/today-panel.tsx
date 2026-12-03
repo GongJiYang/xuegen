@@ -52,7 +52,6 @@ function Count({ label, value }: { label: string; value: number | null }) {
 export function TodayPanel({
   todayPlan,
   tomorrowPlan,
-  readingDue,
   cards,
   resume,
   startedToday,
@@ -93,7 +92,6 @@ export function TodayPanel({
       </section>
     );
   }
-  const due = readingDue.status === "ready" ? readingDue.value.dueToday : null;
   const pending = cards.status === "ready" ? cards.value.unsynced : null;
   const resumeLabel = !agentReady
     ? strings.today.preparing
@@ -120,7 +118,6 @@ export function TodayPanel({
       <PlanList title={strings.today.todayPlan} items={todayPlan} empty={strings.today.todayPlanEmpty} />
       <PlanList title={strings.today.tomorrowPlan} items={tomorrowPlan} empty={strings.today.tomorrowPlanEmpty} />
       <dl className="bear-counts">
-        <Count label={strings.today.readingDue} value={due} />
         <Count label={strings.today.cardsPending} value={pending} />
       </dl>
     </section>

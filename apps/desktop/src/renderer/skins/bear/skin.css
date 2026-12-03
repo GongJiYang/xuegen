@@ -1624,103 +1624,6 @@
 }
 /* ── 阅读 (BE-4) ───────────────────────────────────────────────────────── */
 
-[data-skin="bear"] .bear-tabpanels .bear-read-scope {
-  margin: 0 0 1em;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-field {
-  width: 100%;
-  caret-color: var(--accent-11);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-cands {
-  margin: 0.3em 0 0;
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-cands li {
-  padding: 0;
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-cands button {
-  width: 100%;
-  padding: 0.3em 0.4em;
-  border-radius: var(--r-1);
-  text-align: left;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--soft);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-cands button:hover {
-  background: var(--code-bg);
-  color: var(--ink);
-}
-[data-skin="bear"] .bear-read-row {
-  display: flex;
-  align-items: baseline;
-  gap: 1.2em;
-  margin-top: 0.6em;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  color: var(--soft);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-toggle.is-on {
-  color: var(--ink);
-}
-[data-skin="bear"] .bear-read-toggle .bear-box {
-  margin-top: 0;
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-submit {
-  margin-left: auto;
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-note {
-  margin: 0.5em 0 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-list li.bear-read-item {
-  display: block;
-  padding: 0.6em 0;
-  margin-bottom: var(--sp-3);
-}
-[data-skin="bear"] .bear-read-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1em;
-}
-[data-skin="bear"] .bear-read-title {
-  min-width: 0;
-  color: var(--ink);
-}
-[data-skin="bear"] .bear-read-due {
-  flex: none;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--soft);
-  font-variant-numeric: tabular-nums;
-}
-[data-skin="bear"] .bear-read-due.is-now {
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-read-meta {
-  display: flex;
-  gap: 0.7em;
-  margin-top: 0.1em;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--soft);
-}
-[data-skin="bear"] .bear-read-high {
-  color: var(--ink);
-}
-[data-skin="bear"] .bear-tabpanels .bear-read-foot {
-  margin-top: 1.6em;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-}
 
 /* ── 阅读 · 书房 (batch-shelf-2c) ───────────────────────────────────────── */
 
@@ -1840,17 +1743,6 @@
   margin: 0.3em 0;
   font-size: var(--fs-1);
   line-height: var(--lh-1);
-}
-[data-skin="bear"] .bear-extracts {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-top: 1em;
-  padding: 0.1em 0 0.1em 0.9em;
-  border-left: 2px solid var(--accent);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--ink);
 }
 [data-skin="bear"] .bear-newcard {
   margin: 0.4em 0 0.8em;
