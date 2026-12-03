@@ -97,14 +97,16 @@ export function Unplanned({ items }: { items: UnplannedMaterial[] | null }) {
   );
 }
 
-/** 加一本书（设计稿 shelf-pacing-1130 ②）：只填三样——书、读法、目标日期。 */
+/** 加一本书（设计稿 reading-redesign-1203 ②）：书、读法、做卡、目标日期。 */
 export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [mode, setMode] = useState<"self" | "guide">("self");
+  const [mode, setMode] = useState<"self" | "proxy">("self");
+  const [cards, setCards] = useState<"off" | "on">("off");
   const [target, setTarget] = useState("");
   const [error, setError] = useState<string | null>(null);
   const f = shelfDraftStrings.form;
+  const r = shelfReadingStrings;
   const panel = strings.panel;
   if (!open) {
     return (
@@ -126,7 +128,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
     }
     // The slug is a suggestion; 总控 confirms the book (and its file name) before writing.
     const slug = suggestBookSlug(name);
-    onAsk(addBookPrompt({ title: name, slug, mode, target: date === "" ? null : date }));
+    onAsk(addBookPrompt({ title: name, slug, mode, cards, target: date === "" ? null : date }));
     setOpen(false);
     setTitle("");
     setTarget("");
@@ -153,7 +155,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         <span>{f.mode}</span>
         <span className="bear-cp-addbook-mode">
           <span className="bear-pb-seg">
-            {(["self", "guide"] as const).map((value) => (
+            {(["self", "proxy"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
@@ -161,11 +163,25 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
                 aria-pressed={mode === value}
                 onClick={() => setMode(value)}
               >
-                {f.modes[value]}
+                {r.modes[value]}
               </button>
             ))}
           </span>
-          <small>{f.modeHint}</small>
+          <small>{mode === "proxy" ? r.formHintProxy : r.formHintSelf}</small>
+        </span>
+        <span>{r.formCards}</span>
+        <span className="bear-pb-seg">
+          {(["off", "on"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={cards === value ? "is-on" : ""}
+              aria-pressed={cards === value}
+              onClick={() => setCards(value)}
+            >
+              {r.cardsWords[value]}
+            </button>
+          ))}
         </span>
         <label htmlFor="bear-addbook-target">{f.target}</label>
         <input
@@ -184,7 +200,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
       )}
       <p className="bear-cp-addbook-acts">
         <button type="button" className="bear-btn-primary" onClick={submit}>
-          {f.send}
+          {r.formSendBook}
         </button>
         <button type="button" className="bear-cp-link" onClick={close}>
           {f.cancel}

@@ -35,25 +35,61 @@ describe("Bear 加一本书：三样", () => {
     expect(dialog.textContent).toContain(f.book);
     expect(dialog.textContent).toContain(f.mode);
     expect(dialog.textContent).toContain(f.target);
-    expect(dialog.textContent).toContain(f.modeHint);
+    expect(dialog.textContent).toContain(shelfReadingStrings.formHintSelf);
   });
 
-  it("sends a PDF path's file name as the slug and 导读 as slot: guided", async () => {
+  it("读法两个按钮是「自己读」「代读」，选代读后小字跟着变", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: strings.panel.shelfAdd }));
+    expect(screen.getByRole("button", { name: s.modes.self })).toBeTruthy();
+    expect(screen.getByRole("button", { name: s.modes.proxy })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: s.modes.proxy }));
+    expect(screen.getByText(shelfReadingStrings.formHintProxy)).toBeTruthy();
+    expect(screen.queryByText(shelfReadingStrings.formHintSelf)).toBeNull();
+  });
+
+  it("「做卡」默认「关」被按下", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: strings.panel.shelfAdd }));
+    expect(screen.getByText(shelfReadingStrings.formCards)).toBeTruthy();
+    const off = screen.getByRole("button", { name: shelfReadingStrings.cardsWords.off });
+    expect(off.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      screen.getByRole("button", { name: shelfReadingStrings.cardsWords.on }).getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+
+  it("选代读 + 开提交 → 话里含代读、mode: proxy、cards: on", async () => {
     const { onAsk } = open();
     await userEvent.click(screen.getByRole("button", { name: strings.panel.shelfAdd }));
     await userEvent.type(screen.getByLabelText(f.book), "~/Downloads/the-mom-test.pdf");
-    await userEvent.click(screen.getByRole("button", { name: f.modes.guide }));
-    await userEvent.click(screen.getByRole("button", { name: f.send }));
+    await userEvent.click(screen.getByRole("button", { name: s.modes.proxy }));
+    await userEvent.click(screen.getByRole("button", { name: shelfReadingStrings.cardsWords.on }));
+    await userEvent.click(screen.getByRole("button", { name: shelfReadingStrings.formSendBook }));
     expect(onAsk).toHaveBeenCalledTimes(1);
     const text = String(onAsk.mock.calls[0]?.[0] ?? "");
     expect(text).toContain("the-mom-test");
-    expect(text).toContain("slot: guided");
+    expect(text).toContain("代读");
+    expect(text).toContain("mode: proxy");
+    expect(text).toContain("cards: on");
+  });
+
+  it("默认提交：mode: self、cards: off，不含 slot: guided", async () => {
+    const { onAsk } = open();
+    await userEvent.click(screen.getByRole("button", { name: strings.panel.shelfAdd }));
+    await userEvent.type(screen.getByLabelText(f.book), "Discrete Mathematics");
+    await userEvent.click(screen.getByRole("button", { name: shelfReadingStrings.formSendBook }));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    const text = String(onAsk.mock.calls[0]?.[0] ?? "");
+    expect(text).toContain("mode: self");
+    expect(text).toContain("cards: off");
+    expect(text).not.toContain("slot: guided");
   });
 
   it("asks for a title before sending anything", async () => {
     const { onAsk } = open();
     await userEvent.click(screen.getByRole("button", { name: strings.panel.shelfAdd }));
-    await userEvent.click(screen.getByRole("button", { name: f.send }));
+    await userEvent.click(screen.getByRole("button", { name: shelfReadingStrings.formSendBook }));
     expect(screen.getByRole("alert").textContent).toBe(strings.panel.addTitleMissing);
     expect(onAsk).not.toHaveBeenCalled();
   });

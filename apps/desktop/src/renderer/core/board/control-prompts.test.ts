@@ -16,12 +16,13 @@ import {
 const EPP = { slug: "epp", short: "Epp" };
 
 describe("总控书房按钮发给总控的话", () => {
-  it("加书：让学根先写草稿、出预览，自读一段 ≤ 20 页", () => {
+  it("加书 · 自己读：一段 ≤ 20 页，带 mode: self 与 cards: off", () => {
     const marked = splitActionMarker(
       addBookPrompt({
         title: "Discrete Mathematics",
         slug: "epp",
         mode: "self",
+        cards: "off",
         target: "2027-01-15",
       }),
     );
@@ -29,27 +30,33 @@ describe("总控书房按钮发给总控的话", () => {
     expect(marked.courseTitle).toBe("Discrete Mathematics");
     expect(marked.body).toContain("/skill:reading");
     expect(marked.body).toContain(".drafts/epp.md");
+    expect(marked.body).toContain("自己读");
     expect(marked.body).toContain("pace: segments");
+    expect(marked.body).toContain("mode: self");
+    expect(marked.body).toContain("cards: off");
     expect(marked.body).toContain("target: 2027-01-15");
-    expect(marked.body).not.toContain("带读");
+    expect(marked.body).not.toContain("slot: guided");
     expect(marked.body).not.toContain("≤ 10 页");
     expect(marked.body).not.toContain("先在聊天里");
   });
 
-  it("加书：导读一节一段、每次 ≤ 45 分钟", () => {
+  it("加书 · 代读：话里含代读、mode: proxy、cards: on", () => {
     const marked = splitActionMarker(
       addBookPrompt({
         title: "SICP",
         slug: "sicp",
-        mode: "guide",
+        mode: "proxy",
+        cards: "on",
         target: null,
       }),
     );
     expect(marked.action).toBe("ask");
-    expect(marked.body).toContain("slot: guided");
-    expect(marked.body).toContain("limit: 45");
+    expect(marked.body).toContain("代读");
+    expect(marked.body).toContain("mode: proxy");
+    expect(marked.body).toContain("cards: on");
+    expect(marked.body).toContain("slot: free");
+    expect(marked.body).not.toContain("slot: guided");
     expect(marked.body).not.toContain("/skill:course");
-    expect(marked.body).not.toContain("带读课");
   });
 
   it("改读法 · 自读：slot: free、按目录切一段 ≤ 20 页，已读过的段不动", () => {
