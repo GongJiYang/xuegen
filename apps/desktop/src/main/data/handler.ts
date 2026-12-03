@@ -27,6 +27,7 @@ import { listOtherSessions, listSessions } from "./sessions.js";
 import { checkRunResponse, lastCheck } from "./check.js";
 import { shelfAfterDone } from "./shelf-after-done.js";
 import { shelfPacingArgs } from "./shelf-pacing.js";
+import { shelfReadingCall } from "./shelf-reading.js";
 import { listStudied } from "./studied.js";
 import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
@@ -183,6 +184,10 @@ async function handleScriptRequest(
         request.today,
         "--json",
       ]);
+    case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show": {
+      const call = shelfReadingCall(vault.vault, request);
+      return runScript(call.script, call.args);
+    }
     case "cards.stats":
       return runScript("wiki-save/flashcards.mjs", ["stats", vault.vault, "--json"]);
     case "cards.add":

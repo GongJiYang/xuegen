@@ -9,6 +9,7 @@
 - `skills.ts`：合并内置/个人/待审核技能目录，启用/禁用记在 `desktop.json` 的 `disabledSkills`；`skills.fetch` 只 `git clone` 到 `skills-pending/`（仅 https），不自动启用；启用待审核技能时用 `skills.setEnabled` 把它移动到 `~/.xuegen/skills/`。**新启用/禁用的技能要等下一次会话**（agent 重新加载 resource loader）才对学根生效；`/` 菜单里 `disabledSkills` 的过滤是即时的（每次 `list-commands` 重新计算）。
 - `sources.ts`：`reading.sources` —— 列出库内 `raw/`、`clippings/` 下的 `.md`/`.pdf`（按修改时间倒序，最多 50 条），供新建课程选教材的候选原文。
 - `cycle-next.ts`：`cycle.mjs accept / preview` 的 JSON 输出 → `CycleAccept` / `CyclePreview`（逐字段守卫，坏输出降级）。
+- `shelf-reading.ts`：读书重设计（12-03）的读法 / 做卡 / 代读要点与论文请求 → `bookshelf.mjs`（mode / cards / digest show|seen）与 `papers.mjs`（list / priority / cards / drop / show）的脚本与参数。
 - `plan-undo.ts`：`plan-undo.mjs list / undo` 的 JSON 输出 → `PlanCommit[]` / `PlanUndoResult`（「开周期」提交也在列）。
 - `history.ts`：`history.mjs list / undo` 的 JSON 输出 → `HistoryEntry[]` / `HistoryUndoResult`（「改动记录」的后端）。
 - `studied.ts`：`sessions.studied` —— 从 `<home>/sessions/`（含直接子目录）的会话文件里读出当天每门课的上课时段（开课/核实标记定课程，`studiedInTranscript` / `mergeStudied` 为纯函数，`listStudied` 是薄外壳）。
@@ -36,4 +37,7 @@
 - shelf.done → skills/reading/bookshelf.mjs done（写书页 position/读书记录，读完自动开下一本并重写 index.md）
 - shelf.extract → skills/reading/bookshelf.mjs extract（在 `## 摘录` 记一句 `#待做卡`）
 - shelf.card → skills/reading/bookshelf.mjs card（把摘录的 `#待做卡` 标成 `#卡/<日期>`）
+- shelf.mode / shelf.cards → skills/reading/bookshelf.mjs mode / cards（写）：改读法、做卡开关
+- shelf.digestShow / shelf.digestSeen → skills/reading/bookshelf.mjs digest show / seen：回读一段代读要点（只读）/ 记「已看」
+- papers.list / papers.priority / papers.cards / papers.drop / papers.show → skills/reading/papers.mjs：论文待读清单（list 只读，priority / cards / drop 写）、单篇连同 `## 要点` 回读（show 只读）
 - cards.sync → skills/wiki-save/anki-sync.mjs push（未同步卡片直连 AnkiConnect 写入并回填 `<!--ID:-->`；`dryRun` 只扫描不连接不写）
