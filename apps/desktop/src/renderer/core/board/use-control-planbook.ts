@@ -10,7 +10,7 @@
  */
 
 import type { ControlCardProps, ControlPanelProps, PlanbookProps, ToolId } from "../../skins/contract.js";
-import type { ReadingQueueItem, SubjectsOverview } from "@shared/data-protocol.js";
+import type { SubjectsOverview } from "@shared/data-protocol.js";
 import type { BoardResource } from "./use-resource.js";
 import type { CardsResource } from "./use-cards.js";
 import { useControlPanel } from "./use-control-panel.js";
@@ -44,13 +44,6 @@ import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
 import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
-
-// 渐进阅读已撤：今日卡链路还吃 `reading.queue` 的形状（B3 合入后删除），先给固定的空资源。
-const EMPTY_READING_QUEUE: BoardResource<ReadingQueueItem[]> = {
-  state: { status: "ready", value: [] },
-  reload: () => {},
-  mutate: (write) => write(),
-};
 
 export interface ControlPlanbookInput {
   cycle: CycleResource;
@@ -103,7 +96,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   const plan = useControlPlan({
     today: cycle.today,
     tomorrow: cycle.tomorrow,
-    queue: EMPTY_READING_QUEUE,
     anki,
     shelf: reading.shelf,
     courses,

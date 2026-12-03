@@ -327,7 +327,6 @@ export const SAMPLE_CONTROL_CARD = must(controlCard({
     names: { "discrete-math-epp": "离散", ctm: "CTM", "effective-c": "Effective C" },
   },
   calendar: CONTROL_CALENDAR,
-  queue: [],
 }));
 
 /** 今日卡 · 低强度日：读书 + Anki。 */
@@ -335,7 +334,6 @@ export const SAMPLE_CONTROL_CARD_LIGHT = must(controlCard({
   today: "2026-11-11",
   day: { ...SAMPLE_CYCLE_DAY, type: "低强度", subject: null, course: null, lessons: [], overdue: [] },
   calendar: CONTROL_CALENDAR,
-  queue: SAMPLE_SOURCES,
 }));
 
 /** 今日卡 · 「读完了」等撤销：该行变 ✓ + 「撤销 · N」。 */
@@ -385,7 +383,6 @@ export const SAMPLE_CONTROL_CARD_SHELF = must(controlCard({
     names: { "discrete-math-epp": "离散", ctm: "CTM", "effective-c": "Effective C" },
   },
   calendar: CONTROL_CALENDAR,
-  queue: [],
   shelf: SAMPLE_SHELF_TODAY,
 }));
 
@@ -395,7 +392,6 @@ export const SAMPLE_CONTROL_CARD_SHELF_DONE = withExtractCount(
     today: "2026-11-11",
     day: SAMPLE_CYCLE_DAY,
     calendar: CONTROL_CALENDAR,
-    queue: [],
     shelf: {
       planned: SAMPLE_SHELF_TODAY.planned === null ? null : {
         ...SAMPLE_SHELF_TODAY.planned,

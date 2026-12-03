@@ -65,13 +65,12 @@ function courseSummary(slug: string, verified: boolean): CourseSummary {
 
 describe("controlCard", () => {
   it("returns null outside every cycle or without a day", () => {
-    expect(controlCard({ today: TODAY, day: null, calendar: EMPTY_MONTH, queue: [] })).toBeNull();
+    expect(controlCard({ today: TODAY, day: null, calendar: EMPTY_MONTH })).toBeNull();
     expect(
       controlCard({
         today: TODAY,
         day: day({ cycle: null, week: null, type: null }),
         calendar: EMPTY_MONTH,
-        queue: [],
       }),
     ).toBeNull();
   });
@@ -81,7 +80,6 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({ type: "休息", weekday: "周日" }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.headline).toBe("C1 · 第 1 周 · 周日 · 休息日");
     expect(view?.rows).toEqual([
@@ -130,7 +128,6 @@ describe("controlCard", () => {
         overdue: [{ course: "ctm", id: "D1", date: "2026-11-10", content: "Ch1" }],
       }),
       calendar,
-      queue: [],
     });
     // Panel v2: nothing is a yellow warning any more — a lesson not taken on its
     // day and an overdue 课后读 are plain ○ rows with a grey 「原排 …」 sub.
@@ -171,7 +168,6 @@ describe("controlCard", () => {
         overdue: [{ course: "ctm", id: "D1", date: "2026-11-10", content: "Ch1" }],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.rows.slice(0, 1)).toEqual([
       {
@@ -209,7 +205,6 @@ describe("controlCard", () => {
         ],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.rows.slice(0, 1).map((row) => row.mark)).toEqual(["now"]);
     expect(view?.rows[0]?.button).toBe(strings.control.card.study);
@@ -222,7 +217,6 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({ type: "整合", subject: null, course: null }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.rows.slice(0, 2)).toEqual([
       {
@@ -253,7 +247,6 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({ type: "整合", subject: null, course: null }),
       calendar: EMPTY_MONTH,
-      queue: [],
       verifiedOn: { "discrete-math-epp": TODAY, ctm: "2026-11-04" },
     });
     expect(started?.rows[0]).toEqual({
@@ -281,7 +274,6 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({ type: "整合", subject: null, course: null }),
       calendar: EMPTY_MONTH,
-      queue: [],
       courses,
       verifiedOn: { "discrete-math-epp": TODAY, ctm: TODAY },
     });
@@ -300,45 +292,11 @@ describe("controlCard", () => {
     expect(view?.rows[1]?.button).toBe(strings.control.card.verifyBack);
   });
 
-  it("light day marks due reading as now; other days mark it plan", () => {
-    const queue = [
-      {
-        slug: "jepa",
-        title: "LeCun 论文",
-        priority: "medium",
-        due: "2026-11-11",
-        position: "第 3 页",
-        status: "active",
-      },
-      { slug: "later", title: "之后", priority: "low", due: "2026-11-20", position: "", status: "queued" },
-      { slug: "unscheduled", title: "没排期", priority: "low", due: "", position: "", status: "queued" },
-    ];
-    const light = controlCard({
-      today: TODAY,
-      day: day({ type: "低强度", subject: null, course: null }),
-      calendar: EMPTY_MONTH,
-      queue,
-    });
-    expect(light?.rows[0]).toEqual({
-      group: "read",
-      mark: "now",
-      text: "读书：LeCun 论文 · 从 第 3 页",
-      button: strings.control.card.read,
-      action: { kind: "read" },
-      hint: null,
-    });
-    const deep = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, queue });
-    expect(deep?.rows[0]?.mark).toBe("plan");
-    // 未到期与没排期的不出现。
-    expect(light?.rows.some((row) => row.text.includes("之后") || row.text.includes("没排期"))).toBe(false);
-  });
-
   it("spells the Anki row with today's due count when Anki is running", () => {
     const running = controlCard({
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       anki: ANKI_RUNNING,
     });
     const ankiRow = running?.rows.find((row) => row.action?.kind === "anki");
@@ -351,7 +309,6 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       anki: ANKI_CLOSED,
     });
     expect(closed?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki");
@@ -360,11 +317,10 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       anki: { running: true },
     });
     expect(nothing?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki · 今天 0 张");
-    const unknown = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, queue: [] });
+    const unknown = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH });
     expect(unknown?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki");
   });
 
@@ -386,7 +342,7 @@ describe("controlCard", () => {
         note: null,
       },
     });
-    const view = controlCard({ today: TODAY, day: day({}), calendar, queue: [] });
+    const view = controlCard({ today: TODAY, day: day({}), calendar });
     // 数据里仍写「讲后读」，给人看的是「课后读」。
     expect(view?.rows[0]?.text).toBe("课后读 · §1.1–1.4 · 离散数学（Epp, 5th ed）");
     expect(view?.rows[0]?.action).toEqual({
@@ -422,7 +378,7 @@ describe("controlCard", () => {
         { slug: "ctm#讲后读-t-1", title: "课后读 · Ch2 §2.2 · CTM", book: "t", index: 1 },
       ]),
     });
-    const view = controlCard({ today: TODAY, day: day({}), calendar, queue: [] });
+    const view = controlCard({ today: TODAY, day: day({}), calendar });
     const reads = view?.rows.filter((row) => row.action?.kind === "afterRead") ?? [];
     expect(reads.map((row) => row.text)).toEqual([
       "课后读 · 离散 §1.1–1.4、§2.1–2.2、§2.3",
@@ -474,7 +430,6 @@ describe("controlCard", () => {
         today: "2026-12-01",
         day: day({}),
         calendar: month({}),
-        queue: [],
         books: [
           book("epp", [
             ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10"),
@@ -501,7 +456,6 @@ describe("controlCard", () => {
         today: "2026-12-01",
         day: day({}),
         calendar: month({}),
-        queue: [],
         books: [
           book("epp", [
             ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10"),
@@ -520,7 +474,6 @@ describe("controlCard", () => {
         today: "2026-12-01",
         day: day({}),
         calendar: month({}),
-        queue: [],
         books: [book("epp", [ar(3, "§3.1", "discrete-math-epp", "2026-12-01")])],
       });
       expect(view?.rows.some((row) => row.action?.kind === "afterRead")).toBe(false);
@@ -546,7 +499,6 @@ describe("controlCard", () => {
             note: null,
           },
         }),
-        queue: [],
         books: [book("epp", [ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10")])],
       });
       const rows = view?.rows.filter((row) => row.action?.kind === "afterRead") ?? [];
@@ -568,7 +520,6 @@ describe("controlCard", () => {
         today: "2026-12-01",
         day: day({}),
         calendar: month({}),
-        queue: [],
         books: [
           book("epp", [ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10")]),
           book("ctm", [ar(1, "Ch1–Ch2", "ctm", "2026-11-16")]),
@@ -585,7 +536,6 @@ describe("controlCard", () => {
         today: "2026-12-01",
         day: day({}),
         calendar: null,
-        queue: [],
         books: [book("epp", [ar(1, "§1.1–1.4", "discrete-math-epp", "2026-11-10")])],
       });
       expect(view?.rows.some((row) => row.action?.kind === "afterRead")).toBe(false);
@@ -602,7 +552,7 @@ describe("controlCard", () => {
         note: null,
       },
     });
-    const view = controlCard({ today: TODAY, day: day({}), calendar, queue: [] });
+    const view = controlCard({ today: TODAY, day: day({}), calendar });
     expect(view?.rows.some((row) => row.action?.kind === "afterRead")).toBe(false);
   });
 
@@ -617,7 +567,6 @@ describe("controlCard", () => {
         ],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.rows.slice(0, 1)).toEqual([
       {
@@ -644,7 +593,6 @@ describe("controlCard", () => {
       today: TODAY,
       day: day({ overdue: [{ course: "ctm", id: "D1", content: "Ch1", date: "2026-11-10" }] }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(one?.rows[0]?.text).toBe(strings.control.card.missedRow("CTM", "D1", "Ch1"));
     expect(one?.rows[0]?.sub).toBe("原排 11-10");
@@ -662,7 +610,6 @@ describe("controlCard", () => {
         ],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.rows.slice(0, 2).map((row) => row.text)).toEqual([
       strings.control.card.missedMany("离散", "D0", 2),
@@ -694,7 +641,7 @@ describe("withPendingRead", () => {
   });
 
   it("turns the matching 读完了 row into ✓ with a 撤销 button, leaving the rest", () => {
-    const view = controlCard({ today: TODAY, day: day({}), calendar, queue: [] });
+    const view = controlCard({ today: TODAY, day: day({}), calendar });
     if (view === null) throw new Error("sample inside a cycle");
     const shown = withPendingRead(view, {
       slug: "ctm",
@@ -718,7 +665,7 @@ describe("withPendingRead", () => {
   });
 
   it("leaves the view untouched with a null or unmatched pending", () => {
-    const view = controlCard({ today: TODAY, day: day({}), calendar, queue: [] });
+    const view = controlCard({ today: TODAY, day: day({}), calendar });
     if (view === null) throw new Error("sample inside a cycle");
     expect(withPendingRead(view, null)).toBe(view);
     expect(
@@ -777,15 +724,6 @@ const AFTER_READ_MONTH = month({
   },
 });
 
-const DUE_ITEM = {
-  slug: "jepa",
-  title: "LeCun 论文",
-  priority: "medium" as const,
-  due: TODAY,
-  position: "",
-  status: "active" as const,
-};
-
 /** One 导读书 due today, as `bookshelf today --json`'s `guided` reports it. */
 function guidedBook(overrides: Partial<ShelfBook> = {}): ShelfBook {
   return book({
@@ -812,7 +750,6 @@ describe("controlCard 导读行", () => {
       today: TODAY,
       day: day({}),
       calendar: AFTER_READ_MONTH,
-      queue: [],
       shelf: { planned: null, guided: [guidedBook()], free: null },
     });
     expect(view?.rows[0]).toEqual({
@@ -844,7 +781,6 @@ describe("controlCard 导读行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: null, guided: [guidedBook({ limit: null })], free: null },
     });
     expect(view?.rows[0]?.sub).toBe("第 2 / 8 节");
@@ -856,7 +792,6 @@ describe("controlCard 导读行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: {
         planned: null,
         guided: [
@@ -884,20 +819,30 @@ describe("controlCard 导读行", () => {
 });
 
 describe("controlCard 书房行", () => {
-  it("sits after the 课后读 rows and before the reading queue", () => {
+  it("sits after the 课后读 rows", () => {
     const view = controlCard({
       today: TODAY,
       day: day({}),
       calendar: AFTER_READ_MONTH,
-      queue: [DUE_ITEM],
       shelf: { planned: book(), guided: [], free: null },
     });
     const texts = view?.rows.map((row) => row.text) ?? [];
     expect(texts[0]).toBe("课后读 · CTM Ch2 §2.2");
     expect(texts[1]).toBe("自读 · Epp Ch1 §1.1–1.4 · pp.10–18");
     // 计划外没有书时不提示这一行（加不加书由用户自己决定）。
-    expect(texts[2]).toBe("读书：LeCun 论文");
-    expect(texts.at(-1)).toBe("Anki");
+    expect(texts[2]).toBe("Anki");
+  });
+
+  it("keeps the 阅读 group to 导读 / 课后读 / 书房 rows with no queue rows", () => {
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: AFTER_READ_MONTH,
+      shelf: { planned: book(), guided: [guidedBook()], free: null },
+    });
+    const reads = view?.rows.filter((row) => row.group === "read") ?? [];
+    expect(reads.length).toBeGreaterThanOrEqual(3);
+    expect(reads.map((row) => row.action?.kind)).not.toContain("read");
   });
 
   it("shows 书房 rows on a rest day too, after the faint line", () => {
@@ -905,7 +850,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({ type: "休息", weekday: "周日", lessons: [], overdue: [] }),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book(), guided: [], free: null },
     });
     expect(view?.rows.map((row) => row.mark)).toEqual(["faint", "plan"]);
@@ -920,7 +864,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book({ late: 1, end: "2027-01-29" }), guided: [], free: null },
     });
     expect(late?.rows[0]?.mark).toBe("plan");
@@ -929,7 +872,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book(), guided: [], free: null },
     });
     expect(plan?.rows[0]?.mark).toBe("plan");
@@ -937,7 +879,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: {
         planned: book({
           position: 2,
@@ -956,7 +897,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book({ late: 2, end: "2027-01-30", coreOverlap: "pp.12–15" }), guided: [], free: null },
     });
     expect(view?.rows[0]?.sub).toBe([card.shelfDay(2, 81), card.shelfCore("pp.12–15")].join(" · "));
@@ -966,7 +906,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book(), guided: [], free: null },
     });
     expect(plain?.rows[0]?.sub).toBe(card.shelfDay(2, 81));
@@ -978,7 +917,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book(), guided: [], free: null },
     });
     expect(view?.rows[0]).toEqual({
@@ -1000,7 +938,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: {
         planned: book({
           position: 2,
@@ -1029,7 +966,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: {
         planned: book({
           position: 4,
@@ -1062,7 +998,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book({ resumedToday: true }), guided: [], free: null },
     });
     expect(view?.rows[0]).toEqual({
@@ -1080,7 +1015,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book(), guided: [], free: null },
     });
     expect(plain?.rows[0]?.button).toBe(card.shelfDone);
@@ -1092,7 +1026,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: {
         planned: book({ position: 81, chunk: null, doneToday: false, doneChunk: null }),
         guided: [], free: book({ slug: "free", short: "Free", slot: "free", position: 81, chunk: null }),
@@ -1108,7 +1041,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book(), guided: [], free: null },
     });
     expect(withPlanned?.rows.map((row) => row.text)).toEqual(["自读 · Epp Ch1 §1.1–1.4 · pp.10–18", "Anki"]);
@@ -1117,7 +1049,6 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: book({ position: 81, chunk: null }), guided: [], free: null },
     });
     expect(finished?.rows.map((row) => row.text)).toEqual(["Anki"]);
@@ -1126,21 +1057,20 @@ describe("controlCard 书房行", () => {
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      queue: [],
       shelf: { planned: null, guided: [], free: book({ slot: "free", slug: "free", short: "Free" }) },
     });
     expect(onlyFree?.rows.map((row) => row.text)).toEqual([
       "自读（计划外）· Free Ch1 §1.1–1.4 · pp.10–18",
       "Anki",
     ]);
-    const none = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, queue: [], shelf: null });
+    const none = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, shelf: null });
     expect(none?.rows.map((row) => row.text)).toEqual(["Anki"]);
   });
 });
 
 describe("withPendingShelf", () => {
   const shelf: ShelfToday = { planned: book(), guided: [], free: null };
-  const view = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, queue: [], shelf });
+  const view = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, shelf });
   if (view === null) throw new Error("sample inside a cycle");
 
   it("turns the matching 书房 row into ✓ with 「已记下」 and a 撤销 button", () => {
@@ -1227,7 +1157,6 @@ describe("lesson refs (总控 v3)", () => {
         lessons: [{ course: "ctm", id: "D3", content: "Ch3", done: false }],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     const row = view?.rows.find((entry) => entry.group === "lesson");
     expect(row?.lessons).toEqual([
@@ -1245,7 +1174,6 @@ describe("lesson refs (总控 v3)", () => {
         lessons: [{ course: "ctm", id: "D3", content: "Ch3", done: true }],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     const row = view?.rows.find((entry) => entry.group === "lesson");
     expect(row?.mark).toBe("done");
@@ -1263,7 +1191,6 @@ describe("lesson refs (总控 v3)", () => {
         ],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     const row = view?.rows.find((entry) => entry.missed === true);
     expect(row?.missed).toBe(true);
@@ -1282,7 +1209,6 @@ describe("lesson refs (总控 v3)", () => {
         lessons: [{ course: "ctm", id: "D1", content: "Ch1", done: false }],
       }),
       calendar: EMPTY_MONTH,
-      queue: [],
     });
     expect(view?.rows.some((entry) => entry.group === "lesson")).toBe(false);
     expect(view?.rows.map((entry) => entry.text)).toEqual(["Anki"]);
@@ -1302,7 +1228,6 @@ describe("lesson refs (总控 v3)", () => {
       today: CARD,
       day: day({ type: "整合", subject: null, course: null }),
       calendar,
-      queue: [],
       anki: { running: true, due: [{ deck: "离散", count: 12 }] },
     });
     const verify = view?.rows.filter((entry) => entry.action?.kind === "verify") ?? [];
