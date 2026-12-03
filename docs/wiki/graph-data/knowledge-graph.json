@@ -3987,10 +3987,10 @@
       "name": "afterReadTitle",
       "filePath": "apps/desktop/src/renderer/core/board/control-card-rows.ts",
       "lineRange": [
-        60,
-        66
+        64,
+        71
       ],
-      "summary": "把数据里的「讲后读 · …」标题改写成界面用词「课后读 · …」。",
+      "summary": "把旧数据的讲后读标题改写成界面用词「课后读 · …」，已是新标题则原样返回。",
       "tags": [
         "utility",
         "formatting",
@@ -5164,9 +5164,9 @@
       "filePath": "apps/desktop/src/renderer/core/board/planbook-items.ts",
       "lineRange": [
         54,
-        82
+        84
       ],
-      "summary": "单条讲后读项→格子项：剥「讲后读 ·」前缀、取课程短名+范围，过期的带 from 原排日。",
+      "summary": "单条课后读项→格子项：剥新旧标题前缀、取课程短名+范围，过期的带 from 原排日。",
       "tags": [
         "view-model",
         "after-read",

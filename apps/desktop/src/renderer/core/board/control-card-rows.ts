@@ -1,5 +1,5 @@
 /**
- * The reading side of the 总控 今日卡: 讲后读 (课后读) titles and rows, the 书房
+ * The reading side of the 总控 今日卡: 课后读 titles and rows, the 书房
  * rows, and the single 读书 queue row.
  *
  * Pure, like `control-card.ts` itself: every title, book and date is an
@@ -13,10 +13,10 @@ import type { ControlCardRow } from "./control-card.js";
 /**
  * A calendar readingDue item's course slug, the 课后读 label it shows, and the
  * book-page row 「读完了」 writes back to — or null when the item is not a
- * 讲后读 row (its slug carries `#讲后读-`) or lacks the `book`/`index` fields
+ * 课后读 row (its slug carries `#讲后读-`) or lacks the `book`/`index` fields
  * the write needs.
  *
- * The title reads 「讲后读 · <标签> · <课程标题>」 (calendar.mjs), so the label
+ * The title reads 「课后读 · <标签> · <课程标题>」 (old data still says 「讲后读 · …」), so the label
  * is the middle segment.
  */
 export function afterReadEntry(item: {
@@ -27,7 +27,11 @@ export function afterReadEntry(item: {
 }): { slug: string; label: string; book: string; index: number } | null {
   const hash = item.slug.indexOf("#讲后读-");
   if (hash === -1 || item.book === undefined || item.index === undefined) return null;
-  const body = item.title.startsWith("讲后读 · ") ? item.title.slice("讲后读 · ".length) : item.title;
+  const body = item.title.startsWith("课后读 · ")
+    ? item.title.slice("课后读 · ".length)
+    : item.title.startsWith("讲后读 · ")
+      ? item.title.slice("讲后读 · ".length)
+      : item.title;
   const cut = body.lastIndexOf(" · ");
   return {
     slug: item.slug.slice(0, hash),
@@ -50,14 +54,15 @@ export function bookAfterReadItem(
 ): { slug: string; title: string; book: string; index: number } {
   return {
     slug: `${after.course}#讲后读-${book.slug}-${after.index}`,
-    title: `讲后读 · ${after.label} · ${courseName}`,
+    title: `课后读 · ${after.label} · ${courseName}`,
     book: book.slug,
     index: after.index,
   };
 }
 
-/** A 讲后读 calendar title as shown to the learner: 「课后读 · …」 (the data keeps 讲后读). */
+/** A 课后读 calendar title as shown to the learner: 「课后读 · …」. */
 export function afterReadTitle(title: string): string {
+  if (title.startsWith("课后读 · ")) return title;
   if (title.startsWith("讲后读 · "))
     return `${strings.control.card.afterReadPrefix}${title.slice("讲后读 · ".length)}`;
   if (title.startsWith("讲后读 "))

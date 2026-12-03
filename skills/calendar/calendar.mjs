@@ -104,7 +104,7 @@ function bodyLines(text) {
 }
 
 // 书页 `## 课后读` 里没勾的行 → 排在哪天的 readingDue。
-// 标题对用户读作「讲后读 · <标签> · <课程标题>」（课程标题取课程页的 H1，
+// 标题对用户读作「课后读 · <标签> · <课程标题>」（课程标题取课程页的 H1，
 // 没有这门课就用 slug）；slug 写 `<课程>#讲后读-<书>-<序号>`，另带 book / index 给「读完」回写用。
 async function collectAfterReads(vault, courseTitles) {
   const dir = join(wikiDir(vault), "shelf");
@@ -121,7 +121,7 @@ async function collectAfterReads(vault, courseTitles) {
       found.push({
         date: entry.date,
         slug: `${entry.course}#讲后读-${book}-${entry.index}`,
-        title: `讲后读 · ${entry.label} · ${title}`,
+        title: `课后读 · ${entry.label} · ${title}`,
         book,
         index: entry.index,
       });

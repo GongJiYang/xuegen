@@ -263,7 +263,7 @@ test("讲后读：书页 `## 课后读` 里未勾的行进当天 readingDue，�
 
   const day = await jsonCal(["get", vault, "2026-11-10"]);
   assert.deepEqual(day.readingDue, [
-    { slug: "mono#讲后读-epp-1", title: "讲后读 · §1.1–1.4 · mono", book: "epp", index: 1 },
+    { slug: "mono#讲后读-epp-1", title: "课后读 · §1.1–1.4 · mono", book: "epp", index: 1 },
   ]);
 
   const prev = await jsonCal(["get", vault, "2026-11-09"]);
@@ -304,7 +304,7 @@ test("讲后读：课程页 Today 里的旧「讲后读」行不再读；没有�
   assert.deepEqual(day.readingDue, [
     {
       slug: "no-such-course#讲后读-epp-1",
-      title: "讲后读 · §1.1–1.4 · no-such-course",
+      title: "课后读 · §1.1–1.4 · no-such-course",
       book: "epp",
       index: 1,
     },

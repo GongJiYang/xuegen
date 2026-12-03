@@ -198,7 +198,7 @@ describe("Bear Shell control-session dialog (批 6b-2)", () => {
     if (top === null) throw new Error("dialog has no top row");
     const cap = top.querySelector(".bear-dlg-cap");
     expect(cap?.textContent).toBe(strings.panel.shelfDialogCaption);
-    expect(strings.panel.shelfDialogCaption).toBe("自读每天一段（≤ 10 页）；导读在导读日读一节");
+    expect(strings.panel.shelfDialogCaption).toBe("自读每天一段（≤ 20 页）；导读在导读日读一节");
     // The dialog holds the 阅读 panel itself (ReadingPanel's root is .bear-read).
     expect(dialog.querySelector(".bear-read")).not.toBeNull();
     // The caption sits after the title and before the close button.
