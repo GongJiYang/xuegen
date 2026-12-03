@@ -12,6 +12,7 @@ import {
   pausePrompt,
   resumePrompt,
   setTargetPrompt,
+  suggestBookSlug,
 } from "../../core/board/control-prompts.js";
 
 export function ShelfList({ rows, onAsk }: { rows: ShelfRow[] | null; onAsk: ControlPanelProps["onAsk"] }) {
@@ -158,14 +159,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
       return setError(panel.targetInvalid);
     }
     // The slug is a suggestion; 总控 confirms the book (and its file name) before writing.
-    // A pasted PDF path suggests the file's own name instead of the whole path.
-    const stem = /\.pdf$/i.test(name) ? (name.split(/[\\/]/).pop() ?? name).replace(/\.pdf$/i, "") : name;
-    const slug =
-      stem
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 40) || "book";
+    const slug = suggestBookSlug(name);
     onAsk(addBookPrompt({ title: name, slug, mode, target: date === "" ? null : date }));
     setOpen(false);
     setTitle("");

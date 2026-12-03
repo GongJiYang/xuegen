@@ -10,6 +10,7 @@ import {
   resumePrompt,
   selfReportPrompt,
   setTargetPrompt,
+  suggestBookSlug,
 } from "./control-prompts.js";
 
 const EPP = { slug: "epp", short: "Epp" };
@@ -142,5 +143,41 @@ describe("lesson menu prompts", () => {
     expect(marked.body.startsWith("/skill:")).toBe(false);
     expect(marked.body).toContain("不改任何文件");
     expect(marked.courseTitle).toBe("CTM D3 讲什么");
+  });
+});
+
+describe("suggestBookSlug", () => {
+  it("pasted epub path suggests the file's own name", () => {
+    expect(
+      suggestBookSlug("/Users/gjy/Library/Application Support/com.x/Books/abc/Models.epub"),
+    ).toBe("models");
+  });
+
+  it("Windows pdf path suggests the file's own name", () => {
+    expect(suggestBookSlug("C:\\Books\\Effective C.pdf")).toBe("effective-c");
+  });
+
+  it("drops paired brackets from a file name", () => {
+    expect(
+      suggestBookSlug(
+        "Models Attract Women Through Honesty (Mark Manson) (z-library.sk, 1lib.sk).epub",
+      ),
+    ).toBe("models-attract-women-through-honesty");
+  });
+
+  it("falls back to book when nothing usable remains", () => {
+    expect(suggestBookSlug("算法（第 4 版）")).toBe("book");
+  });
+
+  it("slugifies a plain title", () => {
+    expect(suggestBookSlug("Effective C")).toBe("effective-c");
+  });
+
+  it("caps the slug at 40 characters without a trailing dash", () => {
+    const slug = suggestBookSlug(
+      "Structure and Interpretation of Computer Programs Second Edition",
+    );
+    expect(slug.length).toBeLessThanOrEqual(40);
+    expect(slug.endsWith("-")).toBe(false);
   });
 });
