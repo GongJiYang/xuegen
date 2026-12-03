@@ -14,13 +14,13 @@ import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
 import { PlanbookBody } from "./planbook.js";
 import { ChangesBanner } from "./changes-banner.js";
-import { AddBook, ShelfList, Unplanned } from "./control-shelf.js";
 import { NextCycleBanner, NextCycleWizard } from "./next-cycle.js";
 import { DomainStrip } from "./domain-strip.js";
 import { Cards, Progress, WeekControls } from "./control-panel-blocks.js";
 import { StudiedRow } from "./studied-row.js";
 import { RecallBlock } from "./recall-block.js";
-import { ShelfWeekStrip } from "./shelf-week.js";
+import { ShelfTabs } from "./control-shelf-tabs.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 
 /**
  * 总控 v3 ①: the six tiles are one status line, each a button that jumps to its
@@ -119,6 +119,10 @@ const BLOCK_IDS: Record<PanelTile["key"], string> = {
 };
 
 export function ControlPanel(props: ControlPanelProps) {
+  const readingCount =
+    props.shelf === null ? null : props.shelf.filter((row) => row.kind === "book" && row.status === "reading").length;
+  const shelfCaption =
+    readingCount === null ? undefined : shelfReadingStrings.caption(readingCount, props.papers?.inbox.length ?? 0);
   const weekRef = useRef<HTMLDivElement | null>(null);
   const weekFocus = props.weekFocus ?? 0;
   useEffect(() => {
@@ -236,18 +240,14 @@ export function ControlPanel(props: ControlPanelProps) {
         <Block
           id="bear-cp-shelf"
           title={strings.panel.blockShelf}
+          caption={shelfCaption}
           actions={
-            <>
-              <AddBook onAsk={props.onAsk} />
-              <button type="button" className="bear-cp-link" onClick={props.onOpenShelf}>
-                {strings.panel.shelfOpen}
-              </button>
-            </>
+            <button type="button" className="bear-cp-link" onClick={props.onOpenShelf}>
+              {strings.panel.shelfOpen}
+            </button>
           }
         >
-          {props.shelfWeek != null && <ShelfWeekStrip view={props.shelfWeek} />}
-          <ShelfList rows={props.shelf} onAsk={props.onAsk} />
-          <Unplanned items={props.unplanned} />
+          <ShelfTabs {...props} />
         </Block>
         <Block
           id="bear-cp-cards"

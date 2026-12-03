@@ -30,4 +30,44 @@ export const shelfReadingStrings = {
   },
   courseHeading: "主课教材（跟课读）",
   courseUnread: (n: number): string => (n === 0 ? "课后读都读完了" : `课后读 ${n} 条没读`),
+  tabBooks: "书",
+  tabPapers: (inbox: number): string => (inbox > 0 ? `论文 ${inbox}` : "论文"),
+  /** 书房块标题旁：「3 本在读 · 2 篇待读」；没有待读就只写前半。 */
+  caption: (reading: number, inbox: number): string =>
+    inbox > 0 ? `${reading} 本在读 · ${inbox} 篇待读` : `${reading} 本在读`,
+  weekNote: "柱子只算自己读的页；代读不占你的时间，不算。",
+  modeTitle: "改读法",
+  modeHints: {
+    self: "每天一段读原文，卡住点陪读",
+    proxy: "学根每天读一段、写要点，你看要点",
+    course: "主课教材：只留课后读，不排期",
+  } as const,
+  repace: "换个节奏",
+  ok: "好",
+  cancel: "取消",
+  inbox: "待读",
+  done: "读完",
+  papersLoading: "加载中…",
+  inboxEmpty: "还没有待读的论文。",
+  doneEmpty: "还没有读完的论文。",
+  priority: { high: "高", medium: "中", low: "低" } as const,
+  /** 待读论文的 meta：「arXiv 1706.03762 · 15 页 · 12-03 收进来」；没有页数就省掉那段；url 不是 arXiv 写「PDF」。 */
+  paperMeta: (url: string, pages: number | null, added: string): string => {
+    const arxiv = /arxiv\.org\/(?:abs|pdf)\/([0-9.]+)/.exec(url);
+    const source = arxiv === null ? "PDF" : `arXiv ${arxiv[1]}`;
+    const parts = [source];
+    if (pages !== null) parts.push(`${pages} 页`);
+    parts.push(`${added.slice(5)} 收进来`);
+    return parts.join(" · ");
+  },
+  /** 读完论文的 meta：「12-01 · 做卡 关」。 */
+  paperDoneMeta: (read: string, cardsOn: boolean): string =>
+    `${read.slice(5)} · 做卡 ${cardsOn ? "开" : "关"}`,
+  actProxy: "代读",
+  actSelf: "自己读",
+  actPriority: "改优先级",
+  actDrop: "不读了",
+  actDropConfirm: "确定不读了？",
+  addPaper: "加论文",
+  findPaper: "找论文",
 };

@@ -1,35 +1,44 @@
 // Bear 总控 「书房」 block pieces: the reading list, 已登记没排, 加一本书 and 设目标日期.
 
 import { useState, type KeyboardEvent } from "react";
-import { RadioGroup } from "radix-ui";
 import type { ControlPanelProps } from "../contract.js";
-import type { ShelfRow, UnplannedMaterial } from "../../core/board/panel.js";
+import type { CourseShelfRow, ShelfRow, UnplannedMaterial } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
 import { shelfDraftStrings } from "../../core/shelf-draft/strings.js";
-import {
-  addBookPrompt,
-  changeModePrompt,
-  pausePrompt,
-  resumePrompt,
-  setTargetPrompt,
-  suggestBookSlug,
-} from "../../core/board/control-prompts.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
+import { addBookPrompt, pausePrompt, resumePrompt, suggestBookSlug } from "../../core/board/control-prompts.js";
+import { ModeMenu, TargetEditor } from "./control-shelf-acts.js";
 
-export function ShelfList({ rows, onAsk }: { rows: ShelfRow[] | null; onAsk: ControlPanelProps["onAsk"] }) {
+export function ShelfList({
+  rows,
+  shelfCourse,
+  onAsk,
+  onSetMode,
+  onSetCards,
+}: {
+  rows: ShelfRow[] | null;
+  shelfCourse?: CourseShelfRow[] | null;
+  onAsk: ControlPanelProps["onAsk"];
+  onSetMode: ControlPanelProps["onSetMode"];
+  onSetCards: ControlPanelProps["onSetCards"];
+}) {
   if (rows === null) return <p className="bear-cp-meta">{strings.panel.blockLoading}</p>;
-  if (rows.length === 0) return <p className="bear-cp-meta">{strings.panel.shelfEmpty}</p>;
+  const s = shelfReadingStrings;
+  const courseRows = shelfCourse ?? [];
+  const hasCourse = courseRows.length > 0;
   return (
     <>
+      {rows.length === 0 && !hasCourse && <p className="bear-cp-meta">{strings.panel.shelfEmpty}</p>}
       {rows.map((row) => {
         const book = { slug: row.slug, short: row.short };
         return (
           <div key={`${row.kind}-${row.slug}`} className="bear-cp-row">
             <p className="bear-cp-name">
               {row.short}
-              <span className="bear-cp-tag">{strings.panel.shelfModes[row.mode]}</span>
-              <span className="bear-cp-num">
-                {row.done} / {row.total} {row.unit}
+              <span className={`bear-cp-tag${row.readMode === "proxy" ? " is-proxy" : ""}`}>
+                {s.modes[row.readMode]}
               </span>
+              <span className="bear-cp-num">{row.progress}</span>
             </p>
             <p className={`bear-cp-meta${row.warn ? " is-warn" : ""}`}>{row.meta}</p>
             {row.kind === "book" && (
@@ -41,13 +50,34 @@ export function ShelfList({ rows, onAsk }: { rows: ShelfRow[] | null; onAsk: Con
                 >
                   {row.status === "paused" ? strings.panel.bookResume : strings.panel.bookPause}
                 </button>
-                <ModeMenu book={book} mode={row.mode} onAsk={onAsk} />
-                <TargetEditor book={book} target={row.target} onAsk={onAsk} />
+                <ModeMenu book={book} mode={row.readMode} onAsk={onAsk} onSetMode={onSetMode} />
+                <button
+                  type="button"
+                  className="bear-cp-link"
+                  aria-pressed={row.cards === "on"}
+                  onClick={() => onSetCards?.(row.slug, row.cards === "on" ? "off" : "on")}
+                >
+                  {s.cardsToggle(row.cards === "on")}
+                </button>
+                {row.readMode === "self" && <TargetEditor book={book} target={row.target} onAsk={onAsk} />}
               </div>
             )}
           </div>
         );
       })}
+      {hasCourse && (
+        <>
+          <p className="bear-cp-sub">{s.courseHeading}</p>
+          {courseRows.map((row) => (
+            <div key={row.slug} className="bear-cp-row">
+              <p className="bear-cp-name">
+                {row.short}
+                <span className="bear-cp-meta">{row.meta}</span>
+              </p>
+            </div>
+          ))}
+        </>
+      )}
     </>
   );
 }
@@ -64,70 +94,6 @@ export function Unplanned({ items }: { items: UnplannedMaterial[] | null }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** 改读法（设计稿 shelf-pacing-1130 ⑤）：就地展开三选一的小选单，点「好」才发话给总控。 */
-type ModeChoice = "self" | "guide" | "pace";
-
-function ModeMenu({
-  book,
-  mode,
-  onAsk,
-}: {
-  book: { slug: string; short: string };
-  mode: ShelfRow["mode"];
-  onAsk: ControlPanelProps["onAsk"];
-}) {
-  const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<ModeChoice>(mode === "guide" ? "guide" : "self");
-  const m = shelfDraftStrings.mode;
-  if (!open) {
-    return (
-      <button type="button" className="bear-cp-link" onClick={() => setOpen(true)}>
-        {strings.panel.bookMode}
-      </button>
-    );
-  }
-  return (
-    <span
-      className="bear-cp-mode"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
-      }}
-    >
-      <RadioGroup.Root
-        className="bear-cp-mode-list"
-        value={choice}
-        onValueChange={(value) => setChoice(value as ModeChoice)}
-        aria-label={m.title}
-      >
-        {(["self", "guide", "pace"] as const).map((key) => (
-          <RadioGroup.Item key={key} value={key} className="bear-draft-choice">
-            <span className="bear-draft-dot" aria-hidden="true" />
-            <span className="bear-draft-choice-text">
-              <b>{m.options[key].title}</b>
-              <small>{m.options[key].hint}</small>
-            </span>
-          </RadioGroup.Item>
-        ))}
-      </RadioGroup.Root>
-      <span className="bear-cp-mode-acts">
-        <button
-          type="button"
-          className="bear-btn-primary"
-          onClick={() => {
-            setOpen(false);
-            onAsk(changeModePrompt(book, choice));
-          }}
-        >
-          {m.ok}
-        </button>
-        <button type="button" className="bear-cp-link" onClick={() => setOpen(false)}>
-          {m.cancel}
-        </button>
-      </span>
-    </span>
   );
 }
 
@@ -225,71 +191,5 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         </button>
       </p>
     </div>
-  );
-}
-
-/** 设目标日期: a small date field under the book row. Only sends to 总控 once the date is valid. */
-function TargetEditor({
-  book,
-  target,
-  onAsk,
-}: {
-  book: { slug: string; short: string };
-  target: string | null;
-  onAsk: ControlPanelProps["onAsk"];
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(target ?? "");
-  const [error, setError] = useState<string | null>(null);
-  if (!open) {
-    return (
-      <button type="button" className="bear-cp-link" onClick={() => setOpen(true)}>
-        {target === null ? strings.panel.bookTarget : strings.panel.bookTargetChange}
-      </button>
-    );
-  }
-  const submit = (): void => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft) || Number.isNaN(Date.parse(draft))) {
-      setError(strings.panel.targetInvalid);
-      return;
-    }
-    setError(null);
-    setOpen(false);
-    onAsk(setTargetPrompt(book, draft));
-  };
-  return (
-    <span className="bear-cp-target">
-      <input
-        className="bear-cp-input"
-        placeholder="2027-01-15"
-        value={draft}
-        aria-label={strings.panel.targetLabel(book.short)}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") submit();
-          if (event.key === "Escape") setOpen(false);
-        }}
-      />
-      <button type="button" className="bear-cp-link" onClick={submit}>
-        {strings.panel.targetSave}
-      </button>
-      {target !== null && (
-        <button
-          type="button"
-          className="bear-cp-link"
-          onClick={() => {
-            setOpen(false);
-            onAsk(setTargetPrompt(book, null));
-          }}
-        >
-          {strings.panel.targetClear}
-        </button>
-      )}
-      {error !== null && (
-        <span role="alert" className="bear-cp-meta is-warn">
-          {error}
-        </span>
-      )}
-    </span>
   );
 }
