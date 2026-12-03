@@ -19,11 +19,14 @@
 //   node bookshelf.mjs week <vault> [--today YYYY-MM-DD] [--from YYYY-MM-DD] [--json]
 //   node bookshelf.mjs check <vault> [<slug>] [--json]
 //   node bookshelf.mjs draft <list|check|accept|drop> <vault> [<slug>] [--option <排法>] [--today YYYY-MM-DD] [--json]
+//   node bookshelf.mjs mode <vault> <slug> --set self|proxy|course [--today YYYY-MM-DD] [--json]
+//   node bookshelf.mjs cards <vault> <slug> --set on|off [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
-// 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop）
+// 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop / mode / cards）
 // 写完各记一笔 jj（库是 jj 仓库时；除 draft drop 外都先重画 index.md）；
 // 提交失败或跳过不阻断，--json 里有 committed。
 // 书页 frontmatter：kind/slot/order/status/title/short/source/file/page_offset/started/position/target；
+// 另有 mode（self 自己读 / proxy 代读 / course 跟课读；没写 = self）与 cards（on / off；没写 = off）。course 的书不排期、不进每天页数，只留课后读与摘录；proxy 的书照常排段，但不算进每天页数。
 // 加书草稿另有 reason（学根写的「为什么这样切」）；
 // 导读书（slot: guided）另有 subject/days/limit：subject 是周期页模板辅助列的科目 slug，
 // days 是导读日（mon,wed 逗号分隔），limit 是每次 ≤ N 分钟（只作提示）。
@@ -67,6 +70,8 @@ const PLAN_END = "<!-- xuegen:shelf:end -->";
 const FIELD_ORDER = [
   "kind",
   "slot",
+  "mode",
+  "cards",
   "order",
   "status",
   "subject",
@@ -86,6 +91,7 @@ const FIELD_ORDER = [
 // 始终以双引号写入的字符串字段；未加引号的 `[[...]]` 会被 YAML 当作嵌套列表。
 const STRING_FIELDS = new Set(["title", "short", "reason", "source", "file"]);
 const STATUSES = ["queued", "reading", "paused", "done"];
+const MODES = ["self", "proxy", "course"];
 const BAD_SLUG = /[/\\:*?"<>|#^[\]]/;
 const SEGMENT_RE = /^\s*\d+\.\s+(.+?)\s+pp\.\s*(\d+)\s*[–-]\s*(\d+)\s*$/;
 const RECORD_RE = /^-\s+(\d{4}-\d{2}-\d{2}):/;
@@ -291,6 +297,17 @@ function shelfName() {
 export function bookSlot(page) {
   const slot = field(page, "slot");
   return slot === "free" || slot === "guided" ? slot : "planned";
+}
+
+// 读法：mode 写了合法值就用它，没写或乱写 = self（旧书页都没有 mode）。
+export function bookMode(page) {
+  const mode = field(page, "mode");
+  return MODES.includes(mode) ? mode : "self";
+}
+
+// 做卡开关：只有写了 on 才是开。
+export function bookCards(page) {
+  return field(page, "cards") === "on" ? "on" : "off";
 }
 
 // 导读书的 frontmatter：days 原串（解析交给 shelf-guided 的 parseDays，坏值抛错）、
@@ -523,6 +540,8 @@ export function bookView(page, today) {
     title: bookTitle(page, typeof page.slug === "string" ? page.slug : ""),
     short: bookShort(page, typeof page.slug === "string" ? page.slug : ""),
     slot,
+    mode: bookMode(page),
+    cards: bookCards(page),
     subject: bookSubject(page),
     days: slot === "guided" ? field(page, "days") : null,
     limit: slot === "guided" ? bookLimit(page) : null,
@@ -554,7 +573,7 @@ export function bookView(page, today) {
 function queueSpans(books, today) {
   const spans = new Map();
   const waiting = books
-    .filter(({ page }) => bookSlot(page) !== "guided")
+    .filter(({ page }) => bookSlot(page) !== "guided" && bookMode(page) !== "course")
     .map(({ slug, page }) => ({ slug, page, status: bookStatus(page), order: bookOrder(page) }))
     .sort(compareBooks);
   const occupant = waiting.find(
@@ -846,6 +865,8 @@ async function commandList(vault, options, today) {
       title: view.title,
       short: view.short,
       slot: view.slot,
+      mode: view.mode,
+      cards: view.cards,
       order: bookOrder(page),
       status,
       total: view.total,
@@ -862,7 +883,7 @@ async function commandList(vault, options, today) {
       afterReads: parseAfterReads(page.body),
       // 不在读的书没有日程（排队书没开始、暂停书不再往后排、读完的书没有下一段）。
       upcoming:
-        status !== "reading"
+        status !== "reading" || view.mode === "course"
           ? []
           : view.slot === "guided"
             ? guidedRows(page, today)
@@ -888,15 +909,17 @@ async function commandList(vault, options, today) {
           ? chained.start
           : bookStarted(page) || today;
       item.schedule =
-        view.slot === "guided"
-          ? guidedRows(page, today).filter(
-              (row) => row.date >= range.from && row.date <= range.to,
-            )
-          : status === "queued" && chained?.end === ""
-            ? []
-            : scheduleRows(page, start, today).filter(
+        view.mode === "course"
+          ? []
+          : view.slot === "guided"
+            ? guidedRows(page, today).filter(
                 (row) => row.date >= range.from && row.date <= range.to,
-              );
+              )
+            : status === "queued" && chained?.end === ""
+              ? []
+              : scheduleRows(page, start, today).filter(
+                  (row) => row.date >= range.from && row.date <= range.to,
+                );
     }
     return item;
   });
@@ -906,7 +929,7 @@ async function commandList(vault, options, today) {
     return items
       .map(
         (item) =>
-          `${item.slug}｜${item.title}｜${item.slot}｜${item.status}｜` +
+          `${item.slug}｜${item.title}｜${item.mode}｜${item.status}｜` +
           `${item.position}/${item.total} 段｜` +
           (item.status === "paused"
             ? "已暂停"
@@ -925,7 +948,12 @@ async function commandToday(vault, options, today) {
   const books = await loadBooks(vault);
   const pick = (slot) => {
     const reading = books
-      .filter((book) => bookSlot(book.page) === slot && bookStatus(book.page) === "reading")
+      .filter(
+        (book) =>
+          bookSlot(book.page) === slot &&
+          bookStatus(book.page) === "reading" &&
+          bookMode(book.page) !== "course",
+      )
       .sort((a, b) => compareBooks(
         { slug: a.slug, status: "reading", order: bookOrder(a.page) },
         { slug: b.slug, status: "reading", order: bookOrder(b.page) },
@@ -934,13 +962,23 @@ async function commandToday(vault, options, today) {
   };
   // 导读：所有 slot: guided 且在读、且今天排了一段的书（今天不是它的导读日就不列）。
   const guided = books
-    .filter((book) => bookSlot(book.page) === "guided" && bookStatus(book.page) === "reading")
+    .filter(
+      (book) =>
+        bookSlot(book.page) === "guided" &&
+        bookStatus(book.page) === "reading" &&
+        bookMode(book.page) !== "course",
+    )
     .map((book) => bookView(book.page, today))
     .filter((view) => view.nextDay === today);
   // self：所有在读的非导读书（planned + free），按 compareBooks 排。
   // 书架还没有 pace: segments 的书时不加这个键——全旧书的输出一字不差。
   const self = books
-    .filter((book) => bookSlot(book.page) !== "guided" && bookStatus(book.page) === "reading")
+    .filter(
+      (book) =>
+        bookSlot(book.page) !== "guided" &&
+        bookStatus(book.page) === "reading" &&
+        bookMode(book.page) !== "course",
+    )
     .sort((a, b) => compareBooks(
       { slug: a.slug, status: "reading", order: bookOrder(a.page) },
       { slug: b.slug, status: "reading", order: bookOrder(b.page) },
@@ -1051,7 +1089,12 @@ function commitNote(committed) {
 async function startNextPlanned(vault, today) {
   const books = await loadBooks(vault);
   const queued = books
-    .filter((book) => bookSlot(book.page) !== "guided" && bookStatus(book.page) === "queued")
+    .filter(
+      (book) =>
+        bookSlot(book.page) !== "guided" &&
+        bookStatus(book.page) === "queued" &&
+        bookMode(book.page) !== "course",
+    )
     .sort((a, b) => compareBooks(
       { slug: a.slug, status: "queued", order: bookOrder(a.page) },
       { slug: b.slug, status: "queued", order: bookOrder(b.page) },
@@ -1072,6 +1115,9 @@ async function commandDone(vault, positional, options, today) {
   if (!slug) fail("done 需要 slug");
   const { page, file } = await loadBook(vault, slug);
   const status = bookStatus(page);
+  if (bookMode(page) === "course") {
+    fail(`${slug} 是跟课读的教材，没有自己的分段；课后读用 after done`);
+  }
   if (status !== "reading") fail(`${slug} 状态为 ${status}，只有在读的书可以记读完`);
   const slot = bookSlot(page);
   // 导读的一段 = `## 分段` 里的一行，不按 10 页切。
@@ -1346,6 +1392,44 @@ async function commandTarget(vault, positional, options, today) {
   );
 }
 
+// 改读法：frontmatter mode ← self / proxy / course，读书记录加一条「改读法」，重画 index。
+async function commandMode(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("mode 需要 slug");
+  const value = String(options.set ?? "");
+  if (!MODES.includes(value)) fail("mode 要 --set self / proxy / course");
+  const { page, file } = await loadBook(vault, slug);
+  setField(page, "mode", value);
+  const name = { self: "自己读", proxy: "代读", course: "跟课读" }[value];
+  page.body = appendRecord(page.body, today, `改读法：${name}`);
+  await writeAtomic(file, renderPage(page.fields, page.body));
+  await writeIndex(vault, today);
+  const committed = commitShelf(vault, `读法 ${slug} ${value} ${today}`, [slug]);
+  output(
+    options,
+    { slug, mode: value, committed },
+    () => `mode: ${slug} ${name}${commitNote(committed)}`,
+  );
+}
+
+// 做卡开关：frontmatter cards ← on / off；只改字段不记读书记录，重画 index。
+async function commandCards(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("cards 需要 slug");
+  const value = String(options.set ?? "");
+  if (value !== "on" && value !== "off") fail("cards 要 --set on / off");
+  const { page, file } = await loadBook(vault, slug);
+  setField(page, "cards", value);
+  await writeAtomic(file, renderPage(page.fields, page.body));
+  await writeIndex(vault, today);
+  const committed = commitShelf(vault, `做卡 ${slug} ${value}`, [slug]);
+  output(
+    options,
+    { slug, cards: value, committed },
+    () => `cards: ${slug} ${{ on: "开", off: "关" }[value]}${commitNote(committed)}`,
+  );
+}
+
 // ---- index.md ----
 
 function indexLine(view, status, end, shelfName, after) {
@@ -1380,9 +1464,10 @@ function renderIndex(books, today, shelfName) {
   const queue = queueEnds(books, today);
   const groups = { reading: [], paused: [], queued: [], done: [] };
   const guidedLines = [];
+  const courseLines = [];
   // 每本排队书的前一本：计划内占位（在读或暂停）的书，或上一本排队书。
   const planned = books
-    .filter(({ page }) => bookSlot(page) === "planned")
+    .filter(({ page }) => bookSlot(page) === "planned" && bookMode(page) !== "course")
     .map(({ slug, page }) => ({ slug, page, status: bookStatus(page), order: bookOrder(page) }))
     .sort(compareBooks);
   const after = new Map();
@@ -1393,6 +1478,17 @@ function renderIndex(books, today, shelfName) {
   }
   for (const { slug, page } of books) {
     const status = bookStatus(page);
+    // 跟课读的教材不排期、不进其他组，单列一节只写课后读还剩几条没读。
+    if (bookMode(page) === "course") {
+      const unread = parseAfterReads(page.body).filter((row) => !row.done).length;
+      courseLines.push({
+        slug,
+        order: bookOrder(page),
+        status,
+        line: `- [[${shelfName}/${slug}|${bookShort(page, slug)}]] · ${bookTitle(page, slug)} · 课后读 ${unread} 条没读`,
+      });
+      continue;
+    }
     const view = bookView(page, today);
     // 导读书不进在读/暂停/排队三组：读完的进「读完」，其余单列一节「导读」。
     if (view.slot === "guided" && status !== "done") {
@@ -1419,11 +1515,14 @@ function renderIndex(books, today, shelfName) {
   for (const [status, heading] of [
     ["reading", "## 在读"],
     ["guided", "## 导读"],
+    ["course", "## 主课教材（跟课读）"],
     ["paused", "## 暂停"],
     ["queued", "## 排队"],
     ["done", "## 读完"],
   ]) {
-    const group = (status === "guided" ? guidedLines : groups[status]).sort(compareBooks);
+    const group = (
+      status === "guided" ? guidedLines : status === "course" ? courseLines : groups[status]
+    ).sort(compareBooks);
     // 空组也保留标题：界面按标题定位，缺一组会让人以为文件坏了。
     blocks.push(
       group.length === 0 ? heading : [heading, "", ...group.map((item) => item.line)].join("\n"),
@@ -1460,12 +1559,12 @@ function mondayOf(date) {
 }
 
 // 在读的书每天读多少页：Map<date, { total, books: Map<slug, { slug, short, slot, pages }> }>，
-// 只含 [from, to] 里有读的日子。只算在读的书：已读的段按读书记录的日期计、
-// missed 的行不算。week 拿它补成整周；加书草稿拿它算「这天已经排了多少页」。
+// 只含 [from, to] 里有读的日子。只算自己读（mode self）的在读书：已读的段按读书记录的
+// 日期计、missed 的行不算。week 拿它补成整周；加书草稿拿它算「这天已经排了多少页」。
 export function loadByDate(books, today, from, to) {
   const byDate = new Map();
   for (const { slug, page } of books) {
-    if (bookStatus(page) !== "reading") continue;
+    if (bookStatus(page) !== "reading" || bookMode(page) !== "self") continue;
     const slot = bookSlot(page);
     const rows =
       slot === "guided"
@@ -1977,6 +2076,8 @@ function usage() {
     "  node bookshelf.mjs draft check <vault> <slug> [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs draft accept <vault> <slug> --option <排法> [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs draft drop <vault> <slug> [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs mode <vault> <slug> --set self|proxy|course [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs cards <vault> <slug> --set on|off [--json]",
     "",
     "<vault> 为 Wiki 库根目录，须包含 wiki/ 子目录；书页在 wiki/shelf/<slug>.md。",
     "done：记完一段（position+1、追加读书记录）；读完时置 done，计划内的书自动开",
@@ -2000,7 +2101,7 @@ function usage() {
     "书页 frontmatter 的 pace: segments 表示 `## 分段` 每行就是一天读的一段（不按",
     "10 页切）；days（mon,wed 逗号分隔）写了就只在那几天读，没写每天读。",
     "写入命令（done / after / extract / card / pause / resume / target / draft accept /",
-    "draft drop）写完各记一笔 jj（库是 jj 仓库时；draft drop 不重画 index.md）；",
+    "draft drop / mode / cards）写完各记一笔 jj（库是 jj 仓库时；draft drop 不重画 index.md）；",
     "提交失败或跳过不阻断，--json 里有 committed。",
     "",
     "选项：",
@@ -2076,6 +2177,14 @@ async function main() {
     const vault = vaultArg();
     requireVault(vault);
     await commandTarget(vault, positional.slice(1), options, today);
+  } else if (command === "mode") {
+    const vault = vaultArg();
+    requireVault(vault);
+    await commandMode(vault, positional.slice(1), options, today);
+  } else if (command === "cards") {
+    const vault = vaultArg();
+    requireVault(vault);
+    await commandCards(vault, positional.slice(1), options, today);
   } else if (command === "week") {
     const vault = vaultArg();
     requireVault(vault);
