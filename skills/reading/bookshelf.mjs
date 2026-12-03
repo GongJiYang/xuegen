@@ -21,8 +21,12 @@
 //   node bookshelf.mjs draft <list|check|accept|drop> <vault> [<slug>] [--option <排法>] [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs mode <vault> <slug> --set self|proxy|course [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs cards <vault> <slug> --set on|off [--json]
+//   node bookshelf.mjs digest next <vault> <slug> [--today YYYY-MM-DD] [--json]
+//   node bookshelf.mjs digest save <vault> <slug> --index N --text-file <路径> [--today YYYY-MM-DD] [--json]
+//   node bookshelf.mjs digest seen <vault> <slug> --index N [--today YYYY-MM-DD] [--json]
+//   node bookshelf.mjs digest show <vault> <slug> --index N [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
-// 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop / mode / cards）
+// 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop / mode / cards / digest save / digest seen）
 // 写完各记一笔 jj（库是 jj 仓库时；除 draft drop 外都先重画 index.md）；
 // 提交失败或跳过不阻断，--json 里有 committed。
 // 书页 frontmatter：kind/slot/order/status/title/short/source/file/page_offset/started/position/target；
@@ -35,6 +39,8 @@
 // （旧书页里这一节叫 `## 核心页已读`，读取兼容，再写入时就地改名）；
 // `## 课后读` 每行 `- [ ] <标签> · pp.<页码列表> · <课程slug> · <排在哪天>`，勾掉的多 ` · 读于 <日期>`；
 // `## 摘录` 每行 `- p.<页码>: <原句> <标记>`，标记是行尾的 `#待做卡` 或 `#卡/<日期>`。
+// 代读书的要点每段一节 `## 要点 · 第 N 段　<段名>（pp.a–b）`，按段号升序放在
+// `## 读书记录` 之前（有 `## 摘录` 就在它之后）；要点由模型写好、digest save 落盘。
 // 规则：每天一段（每块 ≤ 10 页），计划内一次只读一本，
 // 读完自动开 order 最小的 queued；计划外同时最多一本在读。只排页码与日期，不估时长。
 // 导读书一段 = `## 分段` 里的一行（不按 10 页切），只在 days 的星期读，
@@ -101,6 +107,7 @@ const CORE_READ_RE =
 const CORE_READ_HEADING = "## 讲后读已读";
 const LEGACY_CORE_READ_HEADING = "## 核心页已读";
 const EXTRACT_RE = /^-\s+p\.(\d+):\s+(.*?)\s+(#待做卡|#卡\/(\d{4}-\d{2}-\d{2}))\s*$/;
+const DIGEST_RE = /^##\s+要点\s+·\s+第\s+(\d+)\s+段/;
 
 function fail(message) {
   process.stderr.write(`bookshelf: ${message}\n`);
@@ -470,6 +477,91 @@ export function parseExtracts(body) {
   return extracts;
 }
 
+// ---- 代读要点（`## 要点 · 第 N 段　<段名>（pp.a–b）`，每段一节）----
+
+// 解析书页里的要点节 → [{index, heading}]，按出现顺序；heading 是去掉 `## ` 的标题文字。
+export function parseDigests(body) {
+  const digests = [];
+  for (const line of body) {
+    const match = line.match(DIGEST_RE);
+    if (!match) continue;
+    digests.push({ index: Number(match[1]), heading: line.trim().replace(/^##\s+/, "") });
+  }
+  return digests;
+}
+
+// 第 index 段要点节的正文：标题下一行到下一个 `## ` 之前（去首尾空行）；没有该节返回 null。
+export function digestText(body, index) {
+  for (let at = 0; at < body.length; at += 1) {
+    const match = body[at].match(DIGEST_RE);
+    if (!match || Number(match[1]) !== index) continue;
+    let end = body.length;
+    for (let i = at + 1; i < body.length; i += 1) {
+      if (/^##\s/.test(body[i])) {
+        end = i;
+        break;
+      }
+    }
+    const lines = body.slice(at + 1, end);
+    let start = 0;
+    let last = lines.length;
+    while (start < last && lines[start].trim() === "") start += 1;
+    while (last > start && lines[last - 1].trim() === "") last -= 1;
+    return lines.slice(start, last).join("\n");
+  }
+  return null;
+}
+
+// 写入/替换第 index 段的要点节：已有同段号的节就整节替换；没有就插在「段号比它大的
+// 第一个要点节」之前，没有更大的就插在 `## 读书记录` 之前（没有读书记录节就加在文末）。
+// 节与前后各留一个空行；heading 不含 `## `（这里补）。
+export function withDigest(body, index, heading, text) {
+  const content = text.split("\n");
+  while (content.length > 0 && content[0].trim() === "") content.shift();
+  while (content.length > 0 && content[content.length - 1].trim() === "") content.pop();
+  const section = [`## ${heading}`, "", ...content, ""];
+  const headings = [];
+  body.forEach((line, at) => {
+    const match = line.match(DIGEST_RE);
+    if (match) headings.push({ at, index: Number(match[1]) });
+  });
+  const copy = body.slice();
+  const same = headings.find((entry) => entry.index === index);
+  if (same !== undefined) {
+    let end = body.length;
+    for (let i = same.at + 1; i < body.length; i += 1) {
+      if (/^##\s/.test(body[i])) {
+        end = i;
+        break;
+      }
+    }
+    copy.splice(same.at, end - same.at, ...section);
+    return copy;
+  }
+  const larger = headings.find((entry) => entry.index > index);
+  const at =
+    larger !== undefined
+      ? larger.at
+      : copy.findIndex((line) => line.trim() === "## 读书记录");
+  if (at === -1) {
+    if (copy.length > 0 && copy[copy.length - 1].trim() !== "") copy.push("");
+    copy.push(...section);
+    return copy;
+  }
+  const needsBlank = at > 0 && copy[at - 1].trim() !== "";
+  copy.splice(at, 0, ...(needsBlank ? ["", ...section] : section));
+  return copy;
+}
+
+// `## 读书记录` 里今天有「第 index 段要点已看」记录（「段」与「要点」之间没有空格，
+// 与 recordDate 的「第 N 段 pp.…」区分）时返回 true。
+export function digestSeen(body, index, today) {
+  const range = sectionRange(body, "## 读书记录");
+  if (!range) return false;
+  const matcher = new RegExp(`^-\\s+${today}:\\s+第\\s+${index}\\s+段要点已看`);
+  return body.slice(range.start, range.end).some((line) => matcher.test(line));
+}
+
 // 单本视图。page 是 parsePage 结果并带 slug 属性（loadBooks 会附上）。
 // plannedEnd：按计划（started 起每天一段）读完的日子；started 为空时用 today 起算。
 // end：预计读完 = 下一段该读的那天 + 剩余段数 - 1；读完了 = 最后一条读书记录的日期。
@@ -553,6 +645,8 @@ export function bookView(page, today) {
     afterReads: parseAfterReads(page.body),
     doneToday,
     doneChunk,
+    digests: parseDigests(page.body).map((digest) => digest.index),
+    digestSeenToday: doneToday ? digestSeen(page.body, position, today) : false,
     resumedToday: resumedToday(page.body, today),
     plannedEnd,
     end,
@@ -881,6 +975,7 @@ async function commandList(vault, options, today) {
       extracts: parseExtracts(page.body),
       coreRead: parseCoreRead(page.body),
       afterReads: parseAfterReads(page.body),
+      digests: view.digests,
       // 不在读的书没有日程（排队书没开始、暂停书不再往后排、读完的书没有下一段）。
       upcoming:
         status !== "reading" || view.mode === "course"
@@ -1117,6 +1212,9 @@ async function commandDone(vault, positional, options, today) {
   const status = bookStatus(page);
   if (bookMode(page) === "course") {
     fail(`${slug} 是跟课读的教材，没有自己的分段；课后读用 after done`);
+  }
+  if (bookMode(page) === "proxy") {
+    fail(`${slug} 是代读的书，读完一段由 digest save 记`);
   }
   if (status !== "reading") fail(`${slug} 状态为 ${status}，只有在读的书可以记读完`);
   const slot = bookSlot(page);
@@ -1428,6 +1526,143 @@ async function commandCards(vault, positional, options, today) {
     { slug, cards: value, committed },
     () => `cards: ${slug} ${{ on: "开", off: "关" }[value]}${commitNote(committed)}`,
   );
+}
+
+// ---- digest：代读书的要点（读原文、写要点是模型的事，脚本只管状态与写文件）----
+
+// 分段切块，同 commandDone：导读一段 = `## 分段` 一行，其余走 selfChunks。
+function bookChunks(page) {
+  return bookSlot(page) === "guided"
+    ? parseSegments(page.body).map((segment, i) => ({ index: i + 1, ...segment }))
+    : selfChunks(page);
+}
+
+// digest 的 --index N：缺或不是 ≥1 的整数都拒。
+function digestIndex(options, sub) {
+  if (options.index === undefined) fail(`digest ${sub} 需要 --index N`);
+  const index = Number(options.index);
+  if (!Number.isInteger(index) || index < 1) fail(`--index 非法：${options.index}`);
+  return index;
+}
+
+// digest next：下一段要代读的块（只读）。要点点了才写——written 是该段要点节已存在。
+async function commandDigestNext(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("digest next 需要 slug");
+  const { page } = await loadBook(vault, slug);
+  if (bookMode(page) !== "proxy") fail(`${slug} 不是代读的书`);
+  const status = bookStatus(page);
+  if (status !== "reading") fail(`${slug} 状态为 ${status}，只有在读的书可以记读完`);
+  const chunks = bookChunks(page);
+  const position = bookPosition(page);
+  const index = position + 1;
+  const chunk = chunks[position] ?? null;
+  const result = {
+    slug,
+    title: bookTitle(page, slug),
+    file: field(page, "file"),
+    page_offset: field(page, "page_offset"),
+    index,
+    chunk: chunk === null ? null : { title: chunk.title, from: chunk.from, to: chunk.to },
+    written: parseDigests(page.body).some((digest) => digest.index === index),
+    doneToday: bookView(page, today).doneToday,
+  };
+  output(options, result, () =>
+    chunk === null
+      ? `${result.title}：已读完全部分段`
+      : `第 ${index} 段 ${chunk.title} pp.${chunk.from}–${chunk.to}` +
+        `（PDF/epub：${result.file}，页码偏移 ${result.page_offset}）`,
+  );
+}
+
+// digest save：把模型写好的要点存成 `## 要点 · 第 N 段` 一节，并像 done 一样推进：
+// position = N、追加读书记录「代读要点已写」、读完置 done、没读完重算排期表。
+// 一天只写一段（下一段明天再写）；要点要按顺序写（N 必须是 position + 1）。
+async function commandDigestSave(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("digest save 需要 slug");
+  const { page, file } = await loadBook(vault, slug);
+  if (bookMode(page) !== "proxy") fail(`${slug} 不是代读的书`);
+  const status = bookStatus(page);
+  if (status !== "reading") fail(`${slug} 状态为 ${status}，只有在读的书可以记读完`);
+  const index = digestIndex(options, "save");
+  const position = bookPosition(page);
+  if (index !== position + 1) fail(`要点要按顺序写：下一段是第 ${position + 1} 段`);
+  if (bookView(page, today).doneToday) fail("今天这段要点已写过，明天再写下一段");
+  if (typeof options["text-file"] !== "string") fail("digest save 需要 --text-file <路径>");
+  const text = await readFile(resolve(options["text-file"]), "utf8");
+  if (text.trim() === "") fail("--text-file 内容为空");
+  const slot = bookSlot(page);
+  const chunks = bookChunks(page);
+  const chunk = chunks[position];
+  if (!chunk) fail(`${slug} 没有下一段（position=${position}，共 ${chunks.length} 段）`);
+  const heading = `要点 · 第 ${index} 段　${chunk.title}（pp.${chunk.from}–${chunk.to}）`;
+  page.body = withDigest(page.body, index, heading, text);
+  setField(page, "position", String(index));
+  page.body = appendRecord(
+    page.body,
+    today,
+    `第 ${index} 段 pp.${chunk.from}–${chunk.to} 代读要点已写`,
+  );
+  const finished = index >= chunks.length;
+  if (finished) setField(page, "status", "done");
+  // 没读完就把排期表按「今天已经写了这段要点」重算（同 commandDone）。
+  if (!finished) {
+    page.body = withPlan(
+      page.body,
+      renderPlanTable(slot === "guided" ? guidedRows(page, today) : planRows(page, today).rows),
+    );
+  }
+  await writeAtomic(file, renderPage(page.fields, page.body));
+  await writeIndex(vault, today);
+  const committed = commitShelf(vault, `代读 ${slug} 第 ${index} 段 ${today}`, [slug]);
+  output(
+    options,
+    { slug, index, total: chunks.length, finished, committed },
+    `digest save: ${slug} 第 ${index}/${chunks.length} 段要点已写` +
+      (finished ? "（读完）" : "") +
+      commitNote(committed),
+  );
+}
+
+// digest seen：用户看过第 N 段要点，读书记录加「第 N 段要点已看」（不重画 index）。
+// 今天已记过就什么都不写。
+async function commandDigestSeen(vault, positional, options, today) {
+  const slug = positional[0];
+  if (!slug) fail("digest seen 需要 slug");
+  const index = digestIndex(options, "seen");
+  const { page, file } = await loadBook(vault, slug);
+  if (!parseDigests(page.body).some((digest) => digest.index === index)) {
+    fail(`${slug} 没有第 ${index} 段的要点`);
+  }
+  if (digestSeen(page.body, index, today)) {
+    output(
+      options,
+      { slug, index, seen: true, committed: "skipped" },
+      `digest seen: ${slug} 第 ${index} 段今天已记过「已看」`,
+    );
+    return;
+  }
+  page.body = appendRecord(page.body, today, `第 ${index} 段要点已看`);
+  await writeAtomic(file, renderPage(page.fields, page.body));
+  const committed = commitShelf(vault, `要点已看 ${slug} 第 ${index} 段`, [slug]);
+  output(
+    options,
+    { slug, index, seen: true, committed },
+    `digest seen: ${slug} 第 ${index} 段要点已看${commitNote(committed)}`,
+  );
+}
+
+// digest show：回读第 N 段要点节的标题与正文（只读）。
+async function commandDigestShow(vault, positional, options) {
+  const slug = positional[0];
+  if (!slug) fail("digest show 需要 slug");
+  const index = digestIndex(options, "show");
+  const { page } = await loadBook(vault, slug);
+  const digest = parseDigests(page.body).find((entry) => entry.index === index);
+  if (digest === undefined) fail(`${slug} 没有第 ${index} 段的要点`);
+  const text = digestText(page.body, index);
+  output(options, { slug, index, heading: digest.heading, text }, `## ${digest.heading}\n\n${text}`);
 }
 
 // ---- index.md ----
@@ -2078,6 +2313,10 @@ function usage() {
     "  node bookshelf.mjs draft drop <vault> <slug> [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs mode <vault> <slug> --set self|proxy|course [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs cards <vault> <slug> --set on|off [--json]",
+    "  node bookshelf.mjs digest next <vault> <slug> [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs digest save <vault> <slug> --index N --text-file <路径> [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs digest seen <vault> <slug> --index N [--today YYYY-MM-DD] [--json]",
+    "  node bookshelf.mjs digest show <vault> <slug> --index N [--json]",
     "",
     "<vault> 为 Wiki 库根目录，须包含 wiki/ 子目录；书页在 wiki/shelf/<slug>.md。",
     "done：记完一段（position+1、追加读书记录）；读完时置 done，计划内的书自动开",
@@ -2100,9 +2339,12 @@ function usage() {
     "队伍）、ignore-cap（照排、不管每天上限）；accept 按 --option 搬进书房，drop 删草稿。",
     "书页 frontmatter 的 pace: segments 表示 `## 分段` 每行就是一天读的一段（不按",
     "10 页切）；days（mon,wed 逗号分隔）写了就只在那几天读，没写每天读。",
+    "digest：代读书（mode: proxy）的要点。next 给下一段该读的块；save 把要点写进",
+    "`## 要点 · 第 N 段` 一节并推进进度（一天一段、按顺序）；seen 记「要点已看」；",
+    "show 回读某段要点。",
     "写入命令（done / after / extract / card / pause / resume / target / draft accept /",
-    "draft drop / mode / cards）写完各记一笔 jj（库是 jj 仓库时；draft drop 不重画 index.md）；",
-    "提交失败或跳过不阻断，--json 里有 committed。",
+    "draft drop / mode / cards / digest save / digest seen）写完各记一笔 jj（库是 jj",
+    "仓库时；draft drop 不重画 index.md）；提交失败或跳过不阻断，--json 里有 committed。",
     "",
     "选项：",
     "  --today YYYY-MM-DD  注入「今天」（测试用），默认本地日期",
@@ -2193,6 +2435,26 @@ async function main() {
     const vault = vaultArg();
     requireVault(vault);
     await commandCheck(vault, positional.slice(1), options);
+  } else if (command === "digest") {
+    const sub = positional[0];
+    if (!["next", "save", "seen", "show"].includes(sub)) {
+      fail(
+        sub === undefined
+          ? "digest 需要子命令 next / save / seen / show"
+          : `未知 digest 子命令：${sub}`,
+      );
+    }
+    const vault = resolve(positional[1] ?? fail(`digest ${sub} 需要 vault 路径`));
+    requireVault(vault);
+    if (sub === "next") {
+      await commandDigestNext(vault, positional.slice(2), options, today);
+    } else if (sub === "save") {
+      await commandDigestSave(vault, positional.slice(2), options, today);
+    } else if (sub === "seen") {
+      await commandDigestSeen(vault, positional.slice(2), options, today);
+    } else {
+      await commandDigestShow(vault, positional.slice(2), options);
+    }
   } else if (command === "draft") {
     const sub = positional[0];
     if (!["list", "check", "accept", "drop"].includes(sub)) {

@@ -100,6 +100,8 @@ describe("shelf data requests", () => {
           coreOverlap: null,
           doneToday: false,
           doneChunk: null,
+          digests: [],
+          digestSeenToday: false,
           resumedToday: false,
           plannedEnd: "2026-11-12",
           end: "2026-11-13",
