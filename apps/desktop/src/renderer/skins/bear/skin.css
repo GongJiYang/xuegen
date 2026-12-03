@@ -3975,6 +3975,8 @@
 [data-skin="bear"] .bear-cp-sub + .bear-cp-row { border-top: 0; }
 [data-skin="bear"] .bear-cp-weeknote { margin: 0 0 var(--sp-2); }
 [data-skin="bear"] .bear-cp-foot { display: flex; gap: var(--sp-3); margin: var(--sp-3) 0 0; font-size: var(--fs-1); line-height: var(--lh-1); }
+[data-skin="bear"] .bear-cp-foot { position: relative; }
+[data-skin="bear"] .bear-cp-foot .bear-cp-addbook { top: auto; right: auto; bottom: calc(100% + var(--sp-1)); left: 0; }
 [data-skin="bear"] .bear-cp-name .bear-cp-meta { font-weight: 400; }
 [data-skin="bear"] .bear-cp-bar {
   height: 3px;

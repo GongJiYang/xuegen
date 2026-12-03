@@ -124,6 +124,13 @@ describe("Bear 论文栏：待读 / 读完", () => {
 });
 
 describe("Bear 加论文表单（读书重设计 ②）", () => {
+  it("展开的表单挂在前一块的底部行 .bear-cp-foot 里，向上弹", async () => {
+    renderPapers();
+    await userEvent.click(screen.getByRole("button", { name: s.addPaper }));
+    const dialog = screen.getByRole("dialog", { name: s.formPaperTitle });
+    expect(dialog.closest(".bear-cp-foot")).not.toBeNull();
+  });
+
   it("点「加论文」出 dialog，空链接点「收进来」出 alert 且不发", async () => {
     const { onAsk } = renderPapers();
     await userEvent.click(screen.getByRole("button", { name: s.addPaper }));
