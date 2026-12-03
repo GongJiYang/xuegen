@@ -2,9 +2,8 @@
  * Bear 卡片 panel.
  *
  * Anki's connection on one line (with today's reviews, or 重试 when Anki is
- * closed), the total and unsynced counts as two large numbers, a highlighted
- * line when extracts wait to become cards (让学根起草), then the decks: name,
- * total, and unsynced / due-today counts. 「＋ 新卡片」
+ * closed), the total and unsynced counts as two large numbers, then the decks:
+ * name, total, and unsynced / due-today counts. 「＋ 新卡片」
  * folds the new-card form above the deck list.
  */
 
@@ -92,7 +91,7 @@ function NewCardForm({
   );
 }
 
-export function CardsPanel({ cards, anki, onAdd, onRetryAnki, onDraft }: CardsPanelProps) {
+export function CardsPanel({ cards, anki, onAdd, onRetryAnki }: CardsPanelProps) {
   const [creating, setCreating] = useState(false);
   const [savedDeck, setSavedDeck] = useState<string | null>(null);
   const stats = cards.status === "ready" ? cards.value : null;
@@ -139,15 +138,6 @@ export function CardsPanel({ cards, anki, onAdd, onRetryAnki, onDraft }: CardsPa
             </div>
           </dl>
           <p className="bear-muted bear-card-note">{strings.cards.syncNote}</p>
-
-          {stats.pendingExtracts > 0 && (
-            <div className="bear-extracts">
-              <span>{strings.cards.extractsCount(stats.pendingExtracts)}</span>
-              <button type="button" className="bear-link bear-link-accent" onClick={onDraft}>
-                {strings.cards.draft}
-              </button>
-            </div>
-          )}
 
           <h3 className="bear-section">
             <span>{strings.cards.decksCaption}</span>

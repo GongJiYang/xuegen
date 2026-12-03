@@ -49,28 +49,17 @@ describe("Bear 卡片 panel", () => {
     expect(onRetryAnki).toHaveBeenCalledTimes(1);
   });
 
-  it("offers 让学根起草 only when extracts are waiting", async () => {
+  it("no longer offers 让学根起草 even when extracts are waiting", () => {
     const sample = SAMPLE_PANELS.cards.cards;
     if (sample.status !== "ready") throw new Error("sample cards are not ready");
-    const onDraft = vi.fn();
-    const { unmount } = render(
+    render(
       <CardsPanel
         {...baseProps({
           cards: { status: "ready", value: { ...sample.value, pendingExtracts: 2 } },
-          onDraft,
         })}
       />,
     );
-    expect(screen.getByText(strings.cards.extractsCount(2))).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: strings.cards.draft }));
-    expect(onDraft).toHaveBeenCalledTimes(1);
-    unmount();
-
-    render(
-      <CardsPanel
-        {...baseProps({ cards: { status: "ready", value: { ...sample.value, pendingExtracts: 0 } } })}
-      />,
-    );
+    expect(screen.queryByText(strings.cards.extractsCount(2))).toBeNull();
     expect(screen.queryByRole("button", { name: strings.cards.draft })).toBeNull();
   });
 
