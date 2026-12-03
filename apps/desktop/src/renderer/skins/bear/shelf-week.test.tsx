@@ -74,7 +74,7 @@ describe("Bear 书房这周每天读多少页", () => {
   it("图例按颜色列这周的书", () => {
     strip();
     const items = [...document.querySelectorAll(".bear-swk-legend li")].map((item) => item.textContent);
-    expect(items).toEqual(["C 语言 导读", "Epp 自读", "数据结构 导读"]);
+    expect(items).toEqual(["C 语言", "Epp", "数据结构"]);
   });
 
   it("今天那格加粗", () => {

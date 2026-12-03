@@ -11,6 +11,7 @@ import type {
   CycleSlot,
   SubjectsOverview,
 } from "@shared/data-protocol.js";
+import type { Paper } from "@shared/shelf-reading.js";
 import { setTodayOverride } from "../today.js";
 import type { ControlPlanbookInput } from "./use-control-planbook.js";
 import { useControlPlanbook, type ControlPlanbook } from "./use-control-planbook.js";
@@ -144,6 +145,18 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
         acceptDraft: vi.fn(),
         dropDraft: vi.fn(),
         extract: vi.fn(),
+        setMode: vi.fn(),
+        setCards: vi.fn(),
+        digestShow: vi.fn(),
+        digestSeen: vi.fn(),
+        reload: vi.fn(),
+      },
+      papers: {
+        list: resource({ inbox: [], done: [] }),
+        setPriority: vi.fn(),
+        setCards: vi.fn(),
+        drop: vi.fn(),
+        show: vi.fn(),
         reload: vi.fn(),
       },
       add: vi.fn(),
@@ -324,5 +337,54 @@ describe("useControlPlanbook 组装", () => {
     act(() => hook.current().panelProps.onOpenShelf());
     expect(openTool).toHaveBeenCalledWith("reading");
     expect(openTool).toHaveBeenCalledTimes(1);
+  });
+
+  it("papers 就绪时 panel props 带上待读 / 读完两组", async () => {
+    const paper: Paper = {
+      slug: "attention",
+      title: "Attention Is All You Need",
+      authors: "Vaswani et al.",
+      year: "2017",
+      url: "https://arxiv.org/abs/1706.03762",
+      file: "raw/papers/attention.pdf",
+      pages: 15,
+      priority: "high",
+      cards: "on",
+      mode: "",
+      added: "2026-12-03",
+      read: "",
+    };
+    const reading = {
+      ...input().reading,
+      papers: {
+        ...input().reading.papers,
+        list: resource({ inbox: [paper], done: [] }),
+      },
+    };
+    const hook = render(input({ reading }));
+    await settle();
+    expect(hook.current().panelProps.papers?.inbox[0]?.slug).toBe("attention");
+    expect(hook.current().panelProps.papers?.done).toEqual([]);
+  });
+
+  it("onSetCards 把做卡开关直接写给书页", async () => {
+    const setCards = vi.fn(async (slug: string, cards: "on" | "off") => {
+      await clientMock.data({ kind: "shelf.cards", slug, cards });
+      return true;
+    });
+    const reading = {
+      ...input().reading,
+      shelf: { ...input().reading.shelf, setCards },
+    };
+    const hook = render(input({ reading }));
+    await settle();
+    act(() => hook.current().panelProps.onSetCards?.("models-mark-manson", "on"));
+    await settle();
+    expect(setCards).toHaveBeenCalledWith("models-mark-manson", "on");
+    expect(clientMock.data).toHaveBeenCalledWith({
+      kind: "shelf.cards",
+      slug: "models-mark-manson",
+      cards: "on",
+    });
   });
 });

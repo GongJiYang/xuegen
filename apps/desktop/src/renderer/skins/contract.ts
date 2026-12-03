@@ -46,7 +46,7 @@ import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
 import type { PinBoard } from "../core/chat/pin-board.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
-import type { ShelfDraftsProps, ShelfOverviewProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js";
+import type { ShelfDraftsProps, ShelfOverviewProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { ShelfReadingProps } from "../core/shelf-reading/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
@@ -58,7 +58,7 @@ import type { AboutView } from "../core/update/about.js";
 import type { CheckView } from "../core/check/check-view.js";
 import type { PrefsView } from "../core/prefs/prefs-view.js";
 import type { PlanView } from "../core/board/planbook-nav.js";
-import type { PanelTile, ShelfRow, UnplannedMaterial } from "../core/board/panel.js";
+import type { CourseShelfRow, PanelTile, ShelfRow, UnplannedMaterial } from "../core/board/panel.js";
 import type { PlanDay, PlanWeek } from "../core/board/planbook.js";
 import type { StudiedEntry } from "../core/board/studied.js";
 import type { TermLessonView } from "../core/board/terms.js";
@@ -865,7 +865,7 @@ export interface PlanbookProps {
  * the chat column stays beside it. Every block gets its own loading / error
  * state (checklist 1.3), so the props carry the per-block view models as-is.
  */
-export interface ControlPanelProps extends ShelfWeekProps {
+export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   tiles: PanelTile[];
   /** 今天: the planbook's day view for today (null until loaded). */
   day: PlanDay | null;
@@ -880,8 +880,8 @@ export interface ControlPanelProps extends ShelfWeekProps {
   onToday(): void;
   todayDisabled: boolean;
   onPrint(): void;
-  /** 书房 rows (在读 → 带读 → 暂停 → 排队); null while loading. */
-  shelf: ShelfRow[] | null;
+  /** 书房 rows (在读 → 带读 → 暂停 → 排队) 与主课教材（跟课读）小节; null while loading. */
+  shelf: ShelfRow[] | null; shelfCourse: CourseShelfRow[] | null;
   /** 已登记、没排的资料; null while loading. */
   unplanned: UnplannedMaterial[] | null;
   /** 总进度: the overview (null while loading). */

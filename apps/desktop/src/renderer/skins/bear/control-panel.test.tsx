@@ -147,6 +147,7 @@ describe("Bear 总控面板布局", () => {
     todayDisabled: false,
     onPrint: vi.fn(),
     shelf: null,
+    shelfCourse: null,
     unplanned: null,
     overview: null,
     cards: null,
