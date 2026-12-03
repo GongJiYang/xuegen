@@ -1,4 +1,6 @@
 import { defineConfig } from "vitepress";
+import { fileURLToPath } from "node:url";
+import { loadFeatureItems } from "./sidebar.mjs";
 
 /**
  * 中文本地搜索：minisearch 默认按空白切词，中文整段会变成一个词条，搜不到。
@@ -53,16 +55,7 @@ export default defineConfig({
       },
       {
         text: "功能",
-        items: [
-          { text: "对话区", link: "/chat" },
-          { text: "总控（面板与今日卡）", link: "/control" },
-          { text: "总控（动态与各块）", link: "/control-blocks" },
-          { text: "课程会话（开课、上课、收课）", link: "/course" },
-          { text: "书房", link: "/shelf" },
-          { text: "领域", link: "/domain" },
-          { text: "Anki 与卡片", link: "/anki" },
-          { text: "技能与设置", link: "/settings" },
-        ],
+        items: loadFeatureItems(fileURLToPath(new URL("..", import.meta.url))),
       },
     ],
     outline: { label: "本页目录" },

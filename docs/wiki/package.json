@@ -8,7 +8,7 @@
     "dev": "vitepress dev .",
     "build": "vitepress build .",
     "preview": "vitepress preview .",
-    "test": "node --test .vitepress/skill-map.test.mjs"
+    "test": "node --test .vitepress/skill-map.test.mjs .vitepress/sidebar.test.mjs"
   },
   "devDependencies": {
     "vitepress": "1.6.4"
