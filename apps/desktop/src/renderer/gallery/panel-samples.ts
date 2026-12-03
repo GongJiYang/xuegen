@@ -6,7 +6,9 @@
  * are the real November-2026 grid, so the calendar sample matches the design.
  */
 
-import type { AnkiStatus, CalendarMonth, CardsStats, CourseSummary, CycleDay, CycleMonth, CycleOverview, ReadingItem, ReadingSource, ReadingStats, ShelfListItem, ShelfToday, SkillInfo, SkillReview, SubjectsOverview } from "@shared/data-protocol.js";
+import type { AnkiStatus, CalendarMonth, CardsStats, CourseSummary, CycleDay, CycleMonth, CycleOverview, ReadingItem, ReadingSource, ReadingStats, ShelfToday, SkillInfo, SkillReview, SubjectsOverview } from "@shared/data-protocol.js";
+import { SAMPLE_SHELF_LIST } from "./shelf-samples.js";
+export { SAMPLE_CONTROL_SHELF_LIST, SAMPLE_PAPERS, SAMPLE_SHELF_COURSE, SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY } from "./shelf-samples.js";
 import { groupProgress } from "../core/board/progress-groups.js";
 import { shelfPanel, type ShelfPanelView } from "../core/board/shelf-view.js";
 import { monthGrid } from "../core/board/use-calendar.js";
@@ -412,67 +414,6 @@ export const SAMPLE_CONTROL_CARD_SHELF_PENDING = withPendingShelf(SAMPLE_CONTROL
   slug: "epp",
   left: 7,
 });
-
-/** 书房 list 样例（batch-shelf-2c）：Epp 在读 + CTM 排队，日期对齐 2026-11-11。 */
-export const SAMPLE_SHELF_LIST: ShelfListItem[] = [
-  {
-    slug: "epp",
-    title: "Discrete Mathematics and Its Applications",
-    short: "Epp",
-    slot: "planned", mode: "self", cards: "off", digests: [],
-    order: 1,
-    status: "reading",
-    total: 81,
-    position: 1,
-    started: "2026-11-10",
-    end: "2027-01-28",
-    target: null,
-    targetLate: null,
-    extracts: [
-      { index: 1, page: 14, text: "A universal statement says that a certain property is true for all elements of a set.", carded: "2026-11-09" },
-      { index: 2, page: 16, text: "An existential statement says that there is at least one thing for which the property is true.", carded: null },
-      { index: 3, page: 17, text: "The most common way to prove a universal statement is by generalizing from the generic particular.", carded: null },
-    ],
-    coreRead: [
-      { pages: "12–15", course: "discrete-math-epp", label: "§1.3 变量与量化", date: "2026-11-09" },
-      { pages: "3–5", course: "discrete-math-epp", label: "§1.1 命题形式", date: "2026-11-06" },
-    ],
-    afterReads: [
-      { index: 1, label: "§1.1–1.4", pages: "1–5、7–12", course: "discrete-math-epp", date: "2026-11-11", done: false, readOn: null },
-    ],
-    upcoming: [
-      { index: 2, date: "2026-11-11", title: "Ch1 §1.1–1.4", from: 10, to: 18 },
-      { index: 3, date: "2026-11-12", title: "Ch1 §1.5–1.8", from: 19, to: 27 },
-      { index: 4, date: "2026-11-13", title: "Ch2 §2.1–2.2", from: 28, to: 36 },
-      { index: 5, date: "2026-11-14", title: "Ch2 §2.3–2.4", from: 37, to: 45 },
-      { index: 6, date: "2026-11-15", title: "Ch2 §2.5", from: 46, to: 52 },
-    ],
-  },
-  {
-    slug: "ctm",
-    title: "Concepts, Techniques, and Models of Computer Programming",
-    short: "CTM",
-    slot: "planned", mode: "self", cards: "off", digests: [],
-    order: 2,
-    status: "queued",
-    total: 79,
-    position: 0,
-    started: "",
-    end: "2027-01-28",
-    target: null,
-    targetLate: null,
-    extracts: [],
-    coreRead: [],
-    afterReads: [],
-    upcoming: [
-      { index: 1, date: "2026-11-11", title: "Ch1 §1.1–1.5", from: 1, to: 9 },
-      { index: 2, date: "2026-11-12", title: "Ch1 §1.6–1.10", from: 10, to: 18 },
-      { index: 3, date: "2026-11-13", title: "Ch1 §1.11–1.15", from: 19, to: 27 },
-      { index: 4, date: "2026-11-14", title: "Ch1 §1.16–1.18", from: 28, to: 34 },
-      { index: 5, date: "2026-11-15", title: "Ch2 §2.1", from: 35, to: 43 },
-    ],
-  },
-];
 
 /** 书房全空时的面板值（list 为空 → planned/free 都没有、queue 空）。 */
 export const SAMPLE_SHELF_EMPTY: ShelfPanelView = shelfPanel([], "2026-11-11");

@@ -11,7 +11,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { strings } from "../../core/strings.js";
 import { shelfDraftStrings } from "../../core/shelf-draft/strings.js";
-import type { ShelfRow } from "../../core/board/panel.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
+import type { ControlPanelProps } from "../contract.js";
+import type { CourseShelfRow, ShelfRow } from "../../core/board/panel.js";
+import { ShelfTabs } from "./control-shelf-tabs.js";
 import { AddBook, ShelfList } from "./control-shelf.js";
 
 afterEach(cleanup);
@@ -64,70 +67,234 @@ describe("Bear 加一本书：三样", () => {
   });
 });
 
-describe("Bear 改读法：就地展开的三选一（设计稿 ⑤）", () => {
-  const EPP_ROW: ShelfRow = {
-    kind: "book",
-    slug: "epp",
-    short: "Epp",
-    title: "Discrete Mathematics",
-    mode: "self",
-    done: 3,
-    total: 81,
-    unit: "段",
-    meta: "每天约 10 页",
-    warn: false,
-    status: "reading",
-    target: null,
-    readMode: "self",
-    cards: "off",
-    progress: "3 / 81 段",
-  };
-  const m = shelfDraftStrings.mode;
+const EPP_ROW: ShelfRow = {
+  kind: "book",
+  slug: "models-mark-manson",
+  short: "Models",
+  title: "Models",
+  mode: "self",
+  done: 3,
+  total: 81,
+  unit: "段",
+  meta: "每天约 10 页 · 做卡 开",
+  warn: false,
+  status: "reading",
+  target: null,
+  readMode: "self",
+  cards: "on",
+  progress: "3 / 81 段",
+};
 
-  function openMenu(row: ShelfRow = EPP_ROW): { onAsk: ReturnType<typeof vi.fn> } {
-    const onAsk = vi.fn();
-    render(<ShelfList rows={[row]} onAsk={onAsk} />);
-    return { onAsk };
-  }
+const PROXY_ROW: ShelfRow = {
+  ...EPP_ROW,
+  slug: "thinking-in-systems",
+  short: "Systems",
+  readMode: "proxy",
+  cards: "on",
+  progress: "要点 2 / 12 段",
+  meta: "每天一段 · 预计 12-13 读完 · 做卡 开",
+};
 
-  it("点「改读法」出三选一，自读那本默认选中自读", async () => {
-    openMenu();
+const s = shelfReadingStrings;
+
+function renderList(
+  row: ShelfRow = EPP_ROW,
+  over: { shelfCourse?: CourseShelfRow[] | null } = {},
+): {
+  onAsk: ReturnType<typeof vi.fn>;
+  onSetMode: ReturnType<typeof vi.fn>;
+  onSetCards: ReturnType<typeof vi.fn>;
+} {
+  const onAsk = vi.fn();
+  const onSetMode = vi.fn();
+  const onSetCards = vi.fn();
+  render(
+    <ShelfList
+      rows={[row]}
+      shelfCourse={over.shelfCourse ?? null}
+      onAsk={onAsk}
+      onSetMode={onSetMode}
+      onSetCards={onSetCards}
+    />,
+  );
+  return { onAsk, onSetMode, onSetCards };
+}
+
+describe("Bear 改读法：就地展开的三选一（读书重设计 ①）", () => {
+  it("点「改读法」出三选一，默认选中当前读法", async () => {
+    renderList();
     await userEvent.click(screen.getByRole("button", { name: strings.panel.bookMode }));
-    const group = screen.getByRole("radiogroup", { name: m.title });
+    const group = screen.getByRole("radiogroup", { name: s.modeTitle });
     expect(group).toBeTruthy();
-    const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
-    expect(m.options.self.title).toBe("自读");
-    expect((screen.getByRole("radio", { name: new RegExp(m.options.self.title) }) as HTMLElement).dataset.state).toBe(
-      "checked",
-    );
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(
+      (screen.getByRole("radio", { name: new RegExp(s.modes.self) }) as HTMLElement).dataset.state,
+    ).toBe("checked");
   });
 
-  it("导读书默认选中导读", async () => {
-    openMenu({ ...EPP_ROW, slug: "ctm", short: "CTM", mode: "guide" });
+  it("代读那本默认选中代读", async () => {
+    renderList(PROXY_ROW);
     await userEvent.click(screen.getByRole("button", { name: strings.panel.bookMode }));
-    expect((screen.getByRole("radio", { name: new RegExp(m.options.guide.title) }) as HTMLElement).dataset.state).toBe(
-      "checked",
-    );
+    expect(
+      (screen.getByRole("radio", { name: new RegExp(s.modes.proxy) }) as HTMLElement).dataset.state,
+    ).toBe("checked");
   });
 
-  it("选导读再点「好」：交给总控的话含 slot: guided，选单收起", async () => {
-    const { onAsk } = openMenu();
+  it("选「代读」点「好」→ onSetMode，不发 onAsk，选单收起", async () => {
+    const { onAsk, onSetMode } = renderList();
     await userEvent.click(screen.getByRole("button", { name: strings.panel.bookMode }));
-    await userEvent.click(screen.getByRole("radio", { name: new RegExp(m.options.guide.title) }));
-    await userEvent.click(screen.getByRole("button", { name: m.ok }));
-    expect(onAsk).toHaveBeenCalledTimes(1);
-    const text = String(onAsk.mock.calls[0]?.[0] ?? "");
-    expect(text).toContain("slot: guided");
+    await userEvent.click(screen.getByRole("radio", { name: new RegExp(s.modes.proxy) }));
+    await userEvent.click(screen.getByRole("button", { name: s.ok }));
+    expect(onSetMode).toHaveBeenCalledWith("models-mark-manson", "proxy");
+    expect(onAsk).not.toHaveBeenCalled();
     expect(screen.queryByRole("radiogroup")).toBeNull();
-    expect(screen.getByRole("button", { name: strings.panel.bookMode })).toBeTruthy();
+  });
+
+  it("选当前读法点「好」不调用", async () => {
+    const { onAsk, onSetMode } = renderList();
+    await userEvent.click(screen.getByRole("button", { name: strings.panel.bookMode }));
+    await userEvent.click(screen.getByRole("button", { name: s.ok }));
+    expect(onSetMode).not.toHaveBeenCalled();
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it("「换个节奏」→ onAsk 收到含 /skill:reading 的话", async () => {
+    const { onAsk, onSetMode } = renderList();
+    await userEvent.click(screen.getByRole("button", { name: strings.panel.bookMode }));
+    await userEvent.click(screen.getByRole("button", { name: s.repace }));
+    expect(onSetMode).not.toHaveBeenCalled();
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    expect(String(onAsk.mock.calls[0]?.[0] ?? "")).toContain("/skill:reading");
   });
 
   it("点「取消」不发话，选单收起", async () => {
-    const { onAsk } = openMenu();
+    const { onAsk, onSetMode } = renderList();
     await userEvent.click(screen.getByRole("button", { name: strings.panel.bookMode }));
-    await userEvent.click(screen.getByRole("button", { name: m.cancel }));
+    await userEvent.click(screen.getByRole("button", { name: s.cancel }));
     expect(onAsk).not.toHaveBeenCalled();
+    expect(onSetMode).not.toHaveBeenCalled();
     expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+});
+
+describe("Bear 书房行：标签、进度、做卡、目标日期", () => {
+  it("代读行标签带 is-proxy、文字「代读」，进度「要点 2 / 12 段」", () => {
+    renderList(PROXY_ROW);
+    const tag = document.querySelector(".bear-cp-tag");
+    expect(tag?.classList.contains("is-proxy")).toBe(true);
+    expect(tag?.textContent).toBe("代读");
+    expect(document.querySelector(".bear-cp-num")?.textContent).toBe("要点 2 / 12 段");
+  });
+
+  it("自己读行有「设目标日期」，代读行没有", () => {
+    const self = renderList();
+    expect(screen.getByRole("button", { name: strings.panel.bookTarget })).toBeTruthy();
+    expect(self.onAsk).not.toHaveBeenCalled();
+    cleanup();
+    renderList(PROXY_ROW);
+    expect(screen.queryByRole("button", { name: strings.panel.bookTarget })).toBeNull();
+  });
+
+  it("「做卡：关」点一下 → onSetCards(slug, off)；aria-pressed 随 cards", async () => {
+    const { onSetCards } = renderList({ ...EPP_ROW, cards: "on" });
+    const button = screen.getByRole("button", { name: s.cardsToggle(true) });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(button);
+    expect(onSetCards).toHaveBeenCalledWith("models-mark-manson", "off");
+  });
+
+  it("shelfCourse 两行在主课教材小标题下，没有暂停 / 改读法", () => {
+    renderList(EPP_ROW, {
+      shelfCourse: [
+        { slug: "epp", short: "Epp", title: "Epp", unread: 2, meta: "课后读 2 条没读" },
+        { slug: "ctm", short: "CTM", title: "CTM", unread: 1, meta: "课后读 1 条没读" },
+      ],
+    });
+    expect(screen.getByText(s.courseHeading)).toBeTruthy();
+    expect(screen.getByText("课后读 2 条没读")).toBeTruthy();
+    expect(screen.getByText("课后读 1 条没读")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: strings.panel.bookPause })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: strings.panel.bookMode })).toHaveLength(1);
+  });
+
+  it("没有在读的书时，主课教材仍然显示", () => {
+    render(
+      <ShelfList
+        rows={[]}
+        shelfCourse={[{ slug: "epp", short: "Epp", title: "Epp", unread: 2, meta: "课后读 2 条没读" }]}
+        onAsk={vi.fn()}
+        onSetMode={vi.fn()}
+        onSetCards={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(strings.panel.shelfEmpty)).toBeNull();
+    expect(screen.getByText(s.courseHeading)).toBeTruthy();
+    expect(screen.getByText("课后读 2 条没读")).toBeTruthy();
+  });
+});
+
+describe("Bear 书房块：书 / 论文两个 tab", () => {
+  const base = (over: Partial<ControlPanelProps> = {}): ControlPanelProps =>
+    ({
+      shelf: [EPP_ROW, PROXY_ROW],
+      shelfCourse: null,
+      unplanned: null,
+      papers: { inbox: [], done: [] },
+      shelfWeek: null,
+      onAsk: vi.fn(),
+      onSetMode: vi.fn(),
+      onSetCards: vi.fn(),
+      onPaperPriority: vi.fn(),
+      onPaperDrop: vi.fn(),
+      ...over,
+    }) as ControlPanelProps;
+
+  it("两个 tab，「书」默认选中", () => {
+    render(<ShelfTabs {...base()} />);
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+    expect(tabs[1]?.getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("点「论文 2」看到待读 / 读完，书栏的「加一本书」不见", async () => {
+    render(
+      <ShelfTabs
+        {...base({
+          papers: {
+            inbox: [
+              {
+                slug: "a",
+                title: "A",
+                authors: "",
+                year: "",
+                url: "",
+                file: "",
+                pages: 1,
+                priority: "high",
+                cards: "off",
+                mode: "",
+                added: "2026-12-03",
+                read: "",
+              },
+            ],
+            done: [],
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole("button", { name: strings.panel.shelfAdd })).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: s.tabPapers(1) }));
+    expect(screen.getByText(s.inbox)).toBeTruthy();
+    expect(screen.getByText(s.done)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: strings.panel.shelfAdd })).toBeNull();
+  });
+
+  it("左右方向键在两个 tab 间切换", async () => {
+    render(<ShelfTabs {...base()} />);
+    const booksTab = screen.getByRole("tab", { name: s.tabBooks });
+    booksTab.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: s.tabPapers(0) }).getAttribute("aria-selected")).toBe("true");
   });
 });

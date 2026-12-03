@@ -10,7 +10,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { PanelTile } from "../../core/board/panel.js";
+import type { PanelTile, ShelfRow } from "../../core/board/panel.js";
+import type { Paper } from "@shared/shelf-reading.js";
 import type { PlanDay } from "../../core/board/planbook.js";
 import type { RecallGroup } from "../../core/board/recall.js";
 import type { ControlPanelProps } from "../contract.js";
@@ -275,18 +276,62 @@ describe("Bear 总控面板布局", () => {
     expect(empty.container.querySelector(".bear-cp-studied")).toBeNull();
   });
 
-  it("puts 打开书房 → after 加一本书 in the 书房 block head and reports onOpenShelf", async () => {
+  it("puts only 打开书房 → in the 书房 block head; 加一本书 moves to the foot", async () => {
     const onOpenShelf = vi.fn();
     const { container } = render(<ControlPanel {...props({ onOpenShelf })} />);
     const acts = container.querySelector("#bear-cp-shelf .bear-cp-head-acts");
     if (acts === null) throw new Error("书房 block has no actions");
     const labels = [...acts.querySelectorAll("button")].map((b) => b.textContent);
-    expect(labels).toEqual([strings.panel.shelfAdd, strings.panel.shelfOpen]);
-    expect(strings.panel.shelfOpen).toBe("打开书房 →");
-    const open = [...acts.querySelectorAll("button")][1];
+    expect(labels).toEqual([strings.panel.shelfOpen]);
+    expect(container.querySelector("#bear-cp-shelf .bear-cp-foot")?.textContent).toBe(strings.panel.shelfAdd);
+    const open = acts.querySelector("button");
     if (!(open instanceof HTMLButtonElement)) throw new Error("no 打开书房 button");
     await userEvent.click(open);
     expect(onOpenShelf).toHaveBeenCalledTimes(1);
+  });
+
+  it("captions the 书房 block with the number of reading books and inbox papers", () => {
+    const row = (slug: string, status: ShelfRow["status"]): ShelfRow => ({
+      kind: "book",
+      slug,
+      short: slug,
+      title: slug,
+      mode: "self",
+      done: 0,
+      total: 10,
+      unit: "段",
+      meta: "",
+      warn: false,
+      status,
+      target: null,
+      readMode: "self",
+      cards: "off",
+      progress: "0 / 10 段",
+    });
+    const paper: Paper = {
+      slug: "p",
+      title: "P",
+      authors: "",
+      year: "",
+      url: "",
+      file: "",
+      pages: null,
+      priority: "high",
+      cards: "off",
+      mode: "",
+      added: "2026-12-03",
+      read: "",
+    };
+    const { container } = render(
+      <ControlPanel
+        {...props({
+          shelf: [row("a", "reading"), row("b", "reading"), row("c", "reading"), row("d", "queued")],
+          papers: { inbox: [paper, { ...paper, slug: "q" }], done: [] },
+        })}
+      />,
+    );
+    const caption = container.querySelector("#bear-cp-shelf .bear-cp-head .bear-cp-meta");
+    expect(caption?.textContent).toBe("3 本在读 · 2 篇待读");
   });
 
   it("puts 开课前回想一下 beside 今天 when there is room (recall.html ①)", () => {
