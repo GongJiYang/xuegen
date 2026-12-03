@@ -1,4 +1,6 @@
 import { defineConfig } from "vitepress";
+import { fileURLToPath } from "node:url";
+import { loadFeatureItems } from "./sidebar.mjs";
 
 /**
  * 中文本地搜索：minisearch 默认按空白切词，中文整段会变成一个词条，搜不到。
@@ -36,6 +38,7 @@ export default defineConfig({
     nav: [
       { text: "首页", link: "/" },
       { text: "功能清单", link: "/FEATURES" },
+      { text: "技能地图", link: "/skills" },
       // 不是 VitePress 页面，而是 Pages 上同级的 /xuegen/graph/（看板演示构建的产物）。
       // 写 `/graph/`，VitePress 会把 base 拼在前面，正好落到 /xuegen/graph/；
       // 它不归 SPA 路由管，`target: "_self"` 保证在当前标签页打开。
@@ -47,17 +50,12 @@ export default defineConfig({
         items: [
           { text: "首页", link: "/" },
           { text: "功能清单", link: "/FEATURES" },
+          { text: "技能地图", link: "/skills" },
         ],
       },
       {
         text: "功能",
-        items: [
-          { text: "对话区", link: "/chat" },
-          { text: "书房", link: "/shelf" },
-          { text: "领域", link: "/domain" },
-          { text: "Anki 与卡片", link: "/anki" },
-          { text: "会话与标签页", link: "/sessions" },
-        ],
+        items: loadFeatureItems(fileURLToPath(new URL("..", import.meta.url))),
       },
     ],
     outline: { label: "本页目录" },
