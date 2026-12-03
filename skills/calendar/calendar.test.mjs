@@ -110,7 +110,7 @@ test("month：plan 年份取课程上下文（记录年份）", async () => {
   await rm(vault, { recursive: true, force: true });
 });
 
-test("month：聚合阅读到期（frontmatter due）", async () => {
+test("month：旧阅读页的 due 不再进日历", async () => {
   const vault = await makeVault();
   const dir = join(vault, "wiki", "reading");
   await mkdir(dir, { recursive: true });
@@ -119,14 +119,8 @@ test("month：聚合阅读到期（frontmatter due）", async () => {
     '---\nsource: "[[raw/a]]"\npriority: high\nstatus: queued\ndue: 2026-10-05\ninterval_days: 1\nlast_read: ""\nposition: ""\n---\n\n# 文章 A\n',
     "utf8",
   );
-  await writeFile(
-    join(dir, "b.md"),
-    '---\nsource: "[[raw/b]]"\npriority: low\nstatus: done\ndue: ""\ninterval_days: 1\nlast_read: 2026-10-02\nposition: ""\n---\n\n# 文章 B\n',
-    "utf8",
-  );
   const { days } = await jsonCal(["month", vault, "2026-10"]);
-  assert.deepEqual(days["2026-10-05"].readingDue, [{ slug: "a", title: "文章 A" }]);
-  assert.ok(!days["2026-10-02"], "done 且 due 为空的条目不产生日期");
+  assert.ok(!days["2026-10-05"], "旧阅读页不再产生日历条目");
   await rm(vault, { recursive: true, force: true });
 });
 
