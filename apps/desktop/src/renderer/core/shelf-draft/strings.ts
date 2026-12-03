@@ -39,11 +39,8 @@ export const shelfDraftStrings = {
     book: "书",
     bookPlaceholder: "书名，或 PDF 路径",
     mode: "读法",
-    modes: { self: "自读", guide: "导读" } as const,
-    modeHint: "自读：每天一段；导读：只在导读日读一节",
     target: "目标日期",
     targetPlaceholder: "可不填，例如 2027-01-15",
-    send: "让学根排一下",
     cancel: "取消",
   },
   /** 分段表的表头（设计稿 ③）。 */

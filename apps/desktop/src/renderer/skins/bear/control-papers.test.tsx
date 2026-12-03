@@ -108,9 +108,11 @@ describe("Bear 论文栏：待读 / 读完", () => {
     expect(onPaperDrop).toHaveBeenCalledWith(ATTENTION.slug);
   });
 
-  it("papers === null 显示「加载中…」", () => {
+  it("papers === null 显示「加载中…」，底部仍有「加论文」「找论文」", () => {
     renderPapers({ papers: null });
     expect(screen.getByText(s.papersLoading)).toBeTruthy();
+    expect(screen.getByRole("button", { name: s.addPaper })).toBeTruthy();
+    expect(screen.getByRole("button", { name: s.findPaper })).toBeTruthy();
   });
 
   it("读完行有读法标签，meta「12-01 · 做卡 关」", () => {
@@ -118,5 +120,43 @@ describe("Bear 论文栏：待读 / 读完", () => {
     expect(screen.getByText(DONE.title)).toBeTruthy();
     expect(screen.getByText("12-01 · 做卡 关")).toBeTruthy();
     expect(screen.getAllByText(s.modes.proxy).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Bear 加论文表单（读书重设计 ②）", () => {
+  it("点「加论文」出 dialog，空链接点「收进来」出 alert 且不发", async () => {
+    const { onAsk } = renderPapers();
+    await userEvent.click(screen.getByRole("button", { name: s.addPaper }));
+    const dialog = screen.getByRole("dialog", { name: s.formPaperTitle });
+    expect(dialog).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: s.formPaperSend }));
+    expect(screen.getByRole("alert").textContent).toBe(s.formPaperMissing);
+    expect(onAsk).not.toHaveBeenCalled();
+  });
+
+  it("填 arXiv、选「高」「开」→ onAsk 含链接、优先级 高、做卡 开", async () => {
+    const { onAsk } = renderPapers();
+    await userEvent.click(screen.getByRole("button", { name: s.addPaper }));
+    await userEvent.type(
+      screen.getByLabelText(s.formPaperLink),
+      "https://arxiv.org/abs/1706.03762",
+    );
+    await userEvent.click(screen.getByRole("button", { name: s.priority.high }));
+    await userEvent.click(screen.getByRole("button", { name: s.cardsWords.on }));
+    await userEvent.click(screen.getByRole("button", { name: s.formPaperSend }));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    const text = String(onAsk.mock.calls[0]?.[0] ?? "");
+    expect(text).toContain("https://arxiv.org/abs/1706.03762");
+    expect(text).toContain("优先级 高");
+    expect(text).toContain("做卡 开");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Esc 收起表单", async () => {
+    renderPapers();
+    await userEvent.click(screen.getByRole("button", { name: s.addPaper }));
+    await userEvent.type(screen.getByLabelText(s.formPaperLink), "{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: s.addPaper })).toBeTruthy();
   });
 });

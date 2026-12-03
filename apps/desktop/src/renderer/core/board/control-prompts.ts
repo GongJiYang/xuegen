@@ -52,18 +52,18 @@ export interface AddBookRequest {
   title: string;
   /** 建议的文件名（学根可以改）。 */
   slug: string;
-  mode: "guide" | "self";
+  mode: "self" | "proxy";
+  cards: "on" | "off";
   /** Target finish date `YYYY-MM-DD`, or null for none. */
   target: string | null;
 }
 
 /** 加书：先写草稿、出预览，用户在右边那张卡上选排法（reading 技能「加书」）。 */
 function draftText(request: AddBookRequest): string {
-  const mode = request.mode === "guide" ? "导读" : "自读";
+  const mode = request.mode === "proxy" ? "代读" : "自己读";
   const shape =
-    request.mode === "guide"
-      ? "slot: guided、days 用周模板里导读排的那几天、limit: 45、一节一段（不受 20 页限）；"
-      : "slot: free、pace: segments、一段 ≤ 20 页、按书的难易定一周读哪几天（days）；";
+    "slot: free、pace: segments、一段 ≤ 20 页、按书的难易定一周读哪几天（days）；" +
+    `mode: ${request.mode}、cards: ${request.cards}；`;
   const target = request.target === null ? "" : `、target: ${request.target}`;
   return (
     `/skill:reading 加一本书进书房（${mode}）：「${request.title}」，建议文件名 ${request.slug}。` +
