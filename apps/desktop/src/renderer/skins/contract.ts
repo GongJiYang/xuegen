@@ -46,7 +46,7 @@ import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
 import type { PinBoard } from "../core/chat/pin-board.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
-import type { ShelfDraftsProps, ShelfOverviewProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js";
+import type { ShelfDraftsProps, ShelfOverviewProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { ShelfReadingProps } from "../core/shelf-reading/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
@@ -865,7 +865,7 @@ export interface PlanbookProps {
  * the chat column stays beside it. Every block gets its own loading / error
  * state (checklist 1.3), so the props carry the per-block view models as-is.
  */
-export interface ControlPanelProps extends ShelfWeekProps {
+export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   tiles: PanelTile[];
   /** 今天: the planbook's day view for today (null until loaded). */
   day: PlanDay | null;
