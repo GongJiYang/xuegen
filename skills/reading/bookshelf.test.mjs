@@ -16,13 +16,17 @@ import {
   bookMode,
   bookView,
   chunksOf,
+  digestSeen,
+  digestText,
   formatPageList,
   parseCoreRead,
+  parseDigests,
   parseExtracts,
   parsePageList,
   parseSegments,
   queueEnds,
   selfChunks,
+  withDigest,
 } from "./bookshelf.mjs";
 
 const run = promisify(execFile);
@@ -3052,4 +3056,232 @@ test("cards 命令：写 frontmatter cards、不追加读书记录", async () =>
   const bad = await b(["cards", vault, "a", "--set", "bad"], { expectFail: true });
   assert.match(bad.stderr, /--set on \/ off/);
   await rm(vault, { recursive: true, force: true });
+});
+
+// ---- D2：代读要点（digest next / save / seen / show，`## 要点 · 第 N 段`）----
+
+const D2_DIGEST_BODY = [
+  "# B",
+  "",
+  "## 要点 · 第 1 段　Ch1 Basics（pp.1–20）",
+  "",
+  "第一段要点。",
+  "",
+  "## 要点 · 第 3 段　Ch3 Resilience（pp.41–60）",
+  "",
+  "第三段要点。",
+  "",
+  "## 读书记录",
+  "",
+  "- 2026-12-01: 第 1 段 pp.1–20 代读要点已写",
+].join("\n");
+
+test("parseDigests：按出现顺序给段号与去掉 ## 的标题", () => {
+  const body = D2_DIGEST_BODY.split("\n");
+  assert.deepEqual(parseDigests(body), [
+    { index: 1, heading: "要点 · 第 1 段　Ch1 Basics（pp.1–20）" },
+    { index: 3, heading: "要点 · 第 3 段　Ch3 Resilience（pp.41–60）" },
+  ]);
+  assert.deepEqual(parseDigests(["# B", "", "## 读书记录"]), []);
+});
+
+test("digestText：取标题下一行到下一个 ## 前的正文；没有返回 null", () => {
+  const body = D2_DIGEST_BODY.split("\n");
+  assert.equal(digestText(body, 1), "第一段要点。");
+  assert.equal(digestText(body, 3), "第三段要点。");
+  assert.equal(digestText(body, 2), null);
+  assert.equal(digestText(body, 9), null);
+});
+
+test("withDigest：插在段号更大的要点节之前，节前后各一个空行", () => {
+  const body = D2_DIGEST_BODY.split("\n");
+  const next = withDigest(body, 2, "要点 · 第 2 段　Ch2 Zoo（pp.21–40）", "第二段要点。");
+  const at = (mark) => next.findIndex((line) => line.startsWith(mark));
+  const [i1, i2, i3, ir] = [
+    at("## 要点 · 第 1 段"),
+    at("## 要点 · 第 2 段"),
+    at("## 要点 · 第 3 段"),
+    at("## 读书记录"),
+  ];
+  assert.ok(i1 !== -1 && i1 < i2 && i2 < i3 && i3 < ir, "第 2 段插在第 1、3 段之间，读书记录之前");
+  assert.equal(next[i2 - 1], "", "新节前一个空行");
+  assert.equal(next[i3 - 1], "", "新节后一个空行");
+  assert.equal(digestText(next, 2), "第二段要点。");
+});
+
+test("withDigest：同段号整节替换；没有读书记录节时加在文末", () => {
+  const body = D2_DIGEST_BODY.split("\n");
+  const replaced = withDigest(body, 1, "要点 · 第 1 段　Ch1 Basics（pp.1–20）", "新正文。");
+  assert.equal(digestText(replaced, 1), "新正文。");
+  assert.equal(digestText(replaced, 3), "第三段要点。");
+  assert.equal(
+    replaced.filter((line) => line.startsWith("## 要点 · 第 1 段")).length,
+    1,
+    "替换不添第二个同段号节",
+  );
+
+  const tail = withDigest(
+    ["# B", "", "## 分段", "1. Ch1 pp.1–20"],
+    1,
+    "要点 · 第 1 段　Ch1（pp.1–20）",
+    "正文。",
+  );
+  assert.deepEqual(tail.slice(-4), ["## 要点 · 第 1 段　Ch1（pp.1–20）", "", "正文。", ""]);
+  assert.equal(tail[tail.length - 5], "", "文末新节前一个空行");
+});
+
+test("digestSeen：「第 N 段要点已看」按日期认；「代读要点已写」不算", () => {
+  const body = [
+    "## 读书记录",
+    "",
+    "- 2026-12-01: 第 1 段 pp.1–20 代读要点已写",
+    "- 2026-12-01: 第 1 段要点已看",
+    "- 2026-12-02: 第 2 段 pp.21–40 代读要点已写",
+  ];
+  assert.equal(digestSeen(body, 1, "2026-12-01"), true);
+  assert.equal(digestSeen(body, 1, "2026-12-02"), false);
+  assert.equal(digestSeen(body, 2, "2026-12-02"), false);
+  assert.equal(digestSeen(["# B"], 1, "2026-12-01"), false);
+});
+
+// D2 临时库：一本 mode: proxy、pace: segments、3 段的在读书。
+const D2_FIELDS = {
+  kind: "book",
+  slot: "planned",
+  order: 1,
+  status: "reading",
+  mode: "proxy",
+  pace: "segments",
+  title: '"Thinking in Systems"',
+  short: '"Systems"',
+  file: '"systems.epub"',
+  page_offset: 2,
+  started: "2026-11-30",
+  position: 0,
+};
+const D2_BODY =
+  "# Thinking in Systems\n\n## 分段\n" +
+  "1. Ch1 Basics pp.1–20\n" +
+  "2. Ch2 Zoo pp.21–40\n" +
+  "3. Ch3 Resilience pp.41–60\n\n" +
+  "## 读书记录\n";
+
+async function makeD2Vault() {
+  const vault = await makeVault();
+  await writeBook(vault, "sys", D2_FIELDS, D2_BODY);
+  return vault;
+}
+
+test("digest next：给下一段的段号、块与写没写过", async () => {
+  const vault = await makeD2Vault();
+  const result = await jsonB(["digest", "next", vault, "sys", "--today", "2026-12-01"]);
+  assert.equal(result.slug, "sys");
+  assert.equal(result.index, 1);
+  assert.deepEqual(result.chunk, { title: "Ch1 Basics", from: 1, to: 20 });
+  assert.equal(result.written, false);
+  assert.equal(result.doneToday, false);
+  assert.equal(result.file, "systems.epub");
+  assert.equal(String(result.page_offset), "2");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("digest save：按顺序写要点节、推进 position、追加读书记录", async () => {
+  const vault = await makeD2Vault();
+  const textFile = join(vault, "digest.txt");
+  await writeFile(textFile, "第 1 段要点正文。\n");
+
+  const order = await b(
+    ["digest", "save", vault, "sys", "--index", "2", "--text-file", textFile, "--today", "2026-12-01"],
+    { expectFail: true },
+  );
+  assert.match(order.stderr, /按顺序写：下一段是第 1 段/);
+
+  const save = await jsonB([
+    "digest", "save", vault, "sys", "--index", "1", "--text-file", textFile, "--today", "2026-12-01",
+  ]);
+  assert.deepEqual(save, { slug: "sys", index: 1, total: 3, finished: false, committed: "skipped" });
+
+  const page = await readBook(vault, "sys");
+  const digestAt = page.indexOf("## 要点 · 第 1 段　Ch1 Basics（pp.1–20）");
+  const recordAt = page.indexOf("## 读书记录");
+  assert.ok(digestAt !== -1 && digestAt < recordAt, "要点节在读书记录之前");
+  assert.match(page, /position: 1\n/);
+  assert.match(page, /- 2026-12-01: 第 1 段 pp\.1–20 代读要点已写\n?$/);
+  assert.match(page, /第 1 段要点正文。/);
+
+  const sameDay = await b(
+    ["digest", "save", vault, "sys", "--index", "2", "--text-file", textFile, "--today", "2026-12-01"],
+    { expectFail: true },
+  );
+  assert.match(sameDay.stderr, /今天这段要点已写过/);
+
+  await writeFile(textFile, "第 2 段要点正文。\n");
+  const nextDay = await jsonB([
+    "digest", "save", vault, "sys", "--index", "2", "--text-file", textFile, "--today", "2026-12-02",
+  ]);
+  assert.equal(nextDay.index, 2);
+  assert.equal(nextDay.finished, false);
+
+  const list = await jsonB(["list", vault, "--today", "2026-12-02"]);
+  assert.deepEqual(list.find((item) => item.slug === "sys").digests, [1, 2]);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("digest seen：记「第 N 段要点已看」，同日重记不再写；show 回读要点", async () => {
+  const vault = await makeD2Vault();
+  const textFile = join(vault, "digest.txt");
+  await writeFile(textFile, "第 1 段要点正文。\n");
+  await jsonB([
+    "digest", "save", vault, "sys", "--index", "1", "--text-file", textFile, "--today", "2026-12-01",
+  ]);
+
+  const today = await jsonB(["today", vault, "--today", "2026-12-01"]);
+  assert.equal(today.planned.slug, "sys");
+  assert.equal(today.planned.doneToday, true);
+  assert.equal(today.planned.digestSeenToday, false);
+
+  const noDigest = await b(["digest", "seen", vault, "sys", "--index", "2", "--today", "2026-12-01"], {
+    expectFail: true,
+  });
+  assert.match(noDigest.stderr, /没有第 2 段的要点/);
+
+  const seen = await jsonB(["digest", "seen", vault, "sys", "--index", "1", "--today", "2026-12-01"]);
+  assert.equal(seen.seen, true);
+  const page = await readBook(vault, "sys");
+  assert.match(page, /- 2026-12-01: 第 1 段要点已看/);
+
+  const again = await jsonB(["digest", "seen", vault, "sys", "--index", "1", "--today", "2026-12-01"]);
+  assert.deepEqual(again, { slug: "sys", index: 1, seen: true, committed: "skipped" });
+  const page2 = await readBook(vault, "sys");
+  assert.equal((page2.match(/第 1 段要点已看/g) ?? []).length, 1, "已看不重复写");
+
+  const today2 = await jsonB(["today", vault, "--today", "2026-12-01"]);
+  assert.equal(today2.planned.digestSeenToday, true);
+
+  const show = await jsonB(["digest", "show", vault, "sys", "--index", "1"]);
+  assert.equal(show.index, 1);
+  assert.equal(show.heading, "要点 · 第 1 段　Ch1 Basics（pp.1–20）");
+  assert.equal(show.text, "第 1 段要点正文。");
+  const showMissing = await b(["digest", "show", vault, "sys", "--index", "3"], { expectFail: true });
+  assert.match(showMissing.stderr, /没有第 3 段的要点/);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("digest：代读书不算 week 页数；done 被拒；self 书没有 digest next", async () => {
+  const vault = await makeD2Vault();
+  const week = await jsonB(["week", vault, "--today", "2026-12-02"]);
+  const slugs = [...new Set(week.days.flatMap((day) => day.books.map((book) => book.slug)))];
+  assert.deepEqual(slugs, [], "代读书不进每天页数");
+
+  const done = await b(["done", vault, "sys", "--today", "2026-12-02"], { expectFail: true });
+  assert.match(done.stderr, /代读/);
+  await rm(vault, { recursive: true, force: true });
+
+  const vault2 = await makeVault();
+  await writeBook(vault2, "epp", EPP_FIELDS, EPP_BODY);
+  const next = await b(["digest", "next", vault2, "epp", "--today", "2026-12-02"], {
+    expectFail: true,
+  });
+  assert.match(next.stderr, /不是代读的书/);
+  await rm(vault2, { recursive: true, force: true });
 });
