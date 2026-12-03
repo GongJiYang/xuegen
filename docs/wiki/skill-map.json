@@ -1,0 +1,51 @@
+{
+  "app": {
+    "lanes": ["每天", "读书", "每周与周期", "回顾"],
+    "steps": [
+      { "lane": "每天", "name": "今天学什么", "hint": "今日卡 · 让总控说说", "skills": ["cycle-plan"], "doc": "/control" },
+      { "lane": "每天", "name": "开课", "hint": "开课 → · 顺延", "skills": ["course", "teach"], "doc": "/course#开课" },
+      { "lane": "每天", "name": "讲课", "hint": "今日要点 · 画图", "skills": ["teach", "diagram"], "doc": "/course#讲课" },
+      { "lane": "每天", "name": "检查理解", "hint": "我来回答 / 给点提示 / 跳过", "skills": ["teach"], "doc": "/course#讲课" },
+      { "lane": "每天", "name": "收课", "hint": "收课 ▾ · 概念页 · 领域小结", "skills": ["course"], "doc": "/course#收课" },
+      { "lane": "每天", "name": "制卡", "hint": "收课后提议 · 同步 Anki", "skills": ["course", "wiki-save"], "doc": "/anki" },
+      { "lane": "读书", "name": "加一本书", "hint": "草稿卡 · 排书", "skills": ["reading"], "doc": "/shelf#加一本书" },
+      { "lane": "读书", "name": "自读 / 导读", "hint": "读完这段 · 陪读 →", "skills": ["reading", "teach"], "doc": "/shelf" },
+      { "lane": "读书", "name": "课后读", "hint": "收课时排 · 读完了", "skills": ["reading", "course"], "doc": "/shelf#课后读" },
+      { "lane": "读书", "name": "摘几句 → 做卡", "hint": "", "skills": ["reading", "wiki-save"], "doc": "/shelf" },
+      { "lane": "读书", "name": "阅读队列", "hint": "文章 / 论文", "skills": ["reading"], "doc": "/shelf#阅读队列" },
+      { "lane": "每周与周期", "name": "周核实", "hint": "整合日 · 无提示题", "skills": ["course", "teach"], "doc": "/course#周核实" },
+      { "lane": "每周与周期", "name": "改计划 / 顺延", "hint": "总控 · course_plan", "skills": ["course"], "doc": "/course" },
+      { "lane": "每周与周期", "name": "停用 / 恢复", "hint": "总进度 ⋯", "skills": ["course"], "doc": "/course" },
+      { "lane": "每周与周期", "name": "开下一周期", "hint": "五步向导", "skills": ["cycle-plan"], "doc": "/control-blocks" },
+      { "lane": "回顾", "name": "领域问答", "hint": "X 是什么来着", "skills": ["domain"], "doc": "/domain" },
+      { "lane": "回顾", "name": "日历", "hint": "某天做了什么", "skills": ["calendar"] },
+      { "lane": "回顾", "name": "课程看板", "hint": "", "skills": ["course-board"] },
+      { "lane": "回顾", "name": "整理成文章", "hint": "对学根说", "skills": ["article"] }
+    ]
+  },
+  "dev": {
+    "lanes": ["每次会话", "每一批", "发版"],
+    "skills": {
+      "session-handoff": { "description": "会话交接：存档时写 PROGRESS.md，新会话先读它接着做。", "where": "Claude 全局技能" },
+      "frontend-design": { "description": "界面设计稿的视觉方向。", "where": "工作区 .claude/skills" },
+      "xuegen-arch-gate": { "description": "每批代码的架构关卡：任务单写清约束，回来按清单审查、真机验收。", "where": "工作区 .claude/skills" },
+      "test-driven-development": { "description": "先写测试、看它失败，再写实现。", "where": "工作区 .claude/skills" },
+      "verification-before-completion": { "description": "说「做完了」之前先跑验证命令、看输出。", "where": "工作区 .claude/skills" },
+      "webapp-testing": { "description": "用 Playwright 驱动界面做验收截图。", "where": "工作区 .claude/skills" },
+      "correct": { "description": "找出 agent 反复犯的错，把它改成做不出来。", "where": "工作区 .claude/skills" },
+      "xuegen-skin-ledger": { "description": "维护皮肤功能台账 SKIN-LEDGER.md。", "where": "工作区 .claude/skills" }
+    },
+    "steps": [
+      { "lane": "每次会话", "name": "接续", "hint": "读 PROGRESS", "skills": ["session-handoff"] },
+      { "lane": "每次会话", "name": "存档", "hint": "写 PROGRESS", "skills": ["session-handoff"] },
+      { "lane": "每一批", "name": "设计稿", "hint": "界面先出稿给用户批", "skills": ["frontend-design"] },
+      { "lane": "每一批", "name": "写任务单", "hint": "Claude", "skills": ["xuegen-arch-gate"] },
+      { "lane": "每一批", "name": "写代码", "hint": "Devin / DeepSeek（Sortie 派）", "skills": ["test-driven-development"] },
+      { "lane": "每一批", "name": "审核", "hint": "Claude 逐条核", "skills": ["xuegen-arch-gate", "verification-before-completion"] },
+      { "lane": "每一批", "name": "真机验收", "hint": "proof / CDP", "skills": ["webapp-testing"] },
+      { "lane": "每一批", "name": "防再犯", "hint": "", "skills": ["correct"] },
+      { "lane": "每一批", "name": "台账", "hint": "界面行为变了才更新", "skills": ["xuegen-skin-ledger"] },
+      { "lane": "发版", "name": "发版", "hint": "RELEASE.md · 图谱更新", "skills": ["verification-before-completion"] }
+    ]
+  }
+}
