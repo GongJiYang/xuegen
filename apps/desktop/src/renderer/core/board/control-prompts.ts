@@ -11,6 +11,34 @@
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
 
+const BOOK_FILE_EXTENSION = /\.(pdf|epub|mobi|azw3|djvu)$/i;
+
+/**
+ * Suggest a book's file name from what the user typed (a title or a pasted path).
+ *
+ * A pasted path must not become a slug of the whole path, so take the last segment
+ * and drop the book extension first. Paired brackets usually hold author / source
+ * noise (「(Mark Manson)」「(z-library.sk…)」), so strip them before slugifying.
+ */
+export function suggestBookSlug(name: string): string {
+  let stem = name.trim();
+  if (stem.includes("/") || stem.includes("\\") || BOOK_FILE_EXTENSION.test(stem)) {
+    stem = stem.split(/[\\/]/).pop() ?? stem;
+    stem = stem.replace(BOOK_FILE_EXTENSION, "");
+  }
+  stem = stem
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/（[^）]*）/g, " ");
+  return (
+    stem
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "book"
+  );
+}
+
 /** The book a 书房 row stands for. */
 export interface AskBook {
   slug: string;
@@ -39,7 +67,7 @@ function draftText(request: AddBookRequest): string {
   const target = request.target === null ? "" : `、target: ${request.target}`;
   return (
     `/skill:reading 加一本书进书房（${mode}）：「${request.title}」，建议文件名 ${request.slug}。` +
-    "按 reading 技能「加书」一节做：找原文（不在库里的 PDF 直接复制进 raw/books/，原文件不动），" +
+    "按 reading 技能「加书」一节做：找原文（不在库里的书文件——PDF、epub 等——直接复制进 raw/books/<文件名>.<原扩展名>，原文件不动；没有登记页就建一个），" +
     `读目录，写草稿 wiki/shelf/.drafts/${request.slug}.md——\n${shape}\n` +
     `写上 reason（一两句大白话：为什么这样切、为什么这几天）${target}。` +
     "然后跑 draft check，有段超过 20 页就改草稿再跑。" +
