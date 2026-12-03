@@ -36,6 +36,7 @@ export default defineConfig({
     nav: [
       { text: "首页", link: "/" },
       { text: "功能清单", link: "/FEATURES" },
+      { text: "技能地图", link: "/skills" },
       // 不是 VitePress 页面，而是 Pages 上同级的 /xuegen/graph/（看板演示构建的产物）。
       // 写 `/graph/`，VitePress 会把 base 拼在前面，正好落到 /xuegen/graph/；
       // 它不归 SPA 路由管，`target: "_self"` 保证在当前标签页打开。
@@ -47,6 +48,7 @@ export default defineConfig({
         items: [
           { text: "首页", link: "/" },
           { text: "功能清单", link: "/FEATURES" },
+          { text: "技能地图", link: "/skills" },
         ],
       },
       {
