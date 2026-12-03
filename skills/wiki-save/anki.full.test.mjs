@@ -480,7 +480,7 @@ test("push：连不上 Anki 时中文报错、退出码 1、文件一字不改",
 
 // ---------------------------------------------------------------- 7. flashcards：stats / add
 
-test("stats：多牌组 + 未同步计数 + 待制卡摘录", async () => {
+test("stats：多牌组 + 未同步计数 + 摘录页已撤", async () => {
   const vault = await makeVault();
   try {
     await writeCard(
@@ -489,14 +489,11 @@ test("stats：多牌组 + 未同步计数 + 待制卡摘录", async () => {
       `TARGET DECK\nMME\n\n${BLOCK("问一", "答一")}\n\n${["START", "Basic", "问二", "Back: 答二", "<!--ID: 1-->", "END"].join("\n")}\n`,
     );
     await writeCard(vault, "link/b.md", `TARGET DECK\nLink\n\n${BLOCK("问三", "答三")}\n`);
-    const extracts = join(vault, "wiki", "knowledge", "extracts", "src");
-    await mkdir(extracts, { recursive: true });
-    await writeFile(join(extracts, "e.md"), "---\ncards: pending\n---\n\n# E\n", "utf8");
 
     const stats = await fcJson(["stats", vault]);
     assert.equal(stats.total, 3);
     assert.equal(stats.unsynced, 2);
-    assert.equal(stats.pendingExtracts, 1);
+    assert.equal(stats.pendingExtracts, 0);
     assert.deepEqual(
       stats.decks.map((deck) => [deck.deck, deck.total, deck.unsynced]),
       [
@@ -506,7 +503,7 @@ test("stats：多牌组 + 未同步计数 + 待制卡摘录", async () => {
     );
     // 输出是 JSON：非 --json 时是人类可读摘要。
     const human = await fcRun(["stats", vault]);
-    assert.match(human, /卡片 3｜待同步 2｜待制卡摘录 1/);
+    assert.match(human, /^卡片 3｜待同步 2$/m);
   } finally {
     await rm(vault, { recursive: true, force: true });
   }

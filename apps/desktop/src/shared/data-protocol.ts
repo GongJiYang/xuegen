@@ -16,7 +16,7 @@ import type { DesktopSettings } from "./protocol.js";
 import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js";
 import type { UpdateStatus } from "./update.js";
 
-/** Reading priority, mirroring `reading-queue.mjs`. */
+/** Reading priority of a queue item. */
 export type ReadingPriority = "high" | "medium" | "low";
 
 /**
@@ -27,7 +27,7 @@ export type ReadingPriority = "high" | "medium" | "low";
  */
 export type ReadingDue = "today" | "scheduled";
 
-/** Reading outcome for a session, mirroring `reading-queue.mjs`. */
+/** Reading outcome for a queue review session. */
 export type ReadingOutcome = "next" | "postpone" | "done";
 
 /** One course as returned by `course-state.mjs list --json`. */
@@ -108,7 +108,7 @@ export interface WikiPage {
   markdown: string;
 }
 
-/** One due reading item as returned by `reading-queue.mjs today --json`. */
+/** One due reading item of the queue. */
 export interface ReadingItem {
   slug: string;
   title: string;
@@ -118,10 +118,10 @@ export interface ReadingItem {
   status: string;
 }
 
-/** The whole queue (excluding `done`), from `reading-queue.mjs list --json`. */
+/** The whole queue (excluding `done`). */
 export type ReadingQueueItem = ReadingItem;
 
-/** Queue statistics from `reading-queue.mjs stats --json`. */
+/** Queue statistics. */
 export interface ReadingStats {
   reading: { queued: number; active: number; paused: number; done: number };
   dueToday: number;

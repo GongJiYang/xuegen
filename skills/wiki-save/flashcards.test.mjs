@@ -101,7 +101,7 @@ test("stats：不扫描 wiki/prompts/ 与库根 AGENTS.md 里的示例块", asyn
   await rm(vault, { recursive: true, force: true });
 });
 
-test("stats：pendingExtracts 统计 cards: pending 的摘录", async () => {
+test("stats：摘录页已撤，pendingExtracts 恒为 0", async () => {
   const vault = await makeVault();
   const dir = join(vault, "wiki", "knowledge", "extracts", "src");
   await mkdir(dir, { recursive: true });
@@ -109,7 +109,7 @@ test("stats：pendingExtracts 统计 cards: pending 的摘录", async () => {
   await writeFile(join(dir, "e2.md"), "---\ncards: done\n---\n\n# E2\n", "utf8");
   await writeFile(join(dir, "e3.md"), "---\ncards: pending\n---\n\n# E3\n", "utf8");
   const res = await jsonFc(["stats", vault]);
-  assert.equal(res.pendingExtracts, 2);
+  assert.equal(res.pendingExtracts, 0);
   await rm(vault, { recursive: true, force: true });
 });
 
@@ -230,7 +230,7 @@ test("知识目录：只有旧 wiki/知识/ 时不再读它（stats 为 0）", a
   await writeFile(join(vault, "wiki", "知识", "extracts", "e.md"), "---\ncards: pending\n---\n# E\n", "utf8");
   const res = await jsonFc(["stats", vault]);
   assert.equal(res.total, 0, "旧目录里的卡不再计入");
-  assert.equal(res.pendingExtracts, 0, "旧目录里的摘录不再计入");
+  assert.equal(res.pendingExtracts, 0, "摘录页已撤");
   const add = await jsonFc(["add", vault, "--deck", "Geo", "--front", "F", "--back", "B"]);
   assert.equal(add.file, join(vault, "wiki", "knowledge", "flashcards", "Geo", "inbox.md"));
   await rm(vault, { recursive: true, force: true });

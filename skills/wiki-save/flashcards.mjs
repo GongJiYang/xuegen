@@ -135,15 +135,6 @@ function nextNonEmpty(lines, from) {
   return null;
 }
 
-/** 摘录页 frontmatter `cards: pending` 计数。 */
-function isPendingExtract(text) {
-  const lines = text.split("\n");
-  if (lines[0] !== "---") return false;
-  const end = lines.indexOf("---", 1);
-  if (end === -1) return false;
-  return lines.slice(1, end).some((line) => /^\s*cards:\s*pending\s*$/.test(line));
-}
-
 async function commandStats(vault, options) {
   const files = await walkMarkdown(join(knowledgeDir(vault), "flashcards"));
   const decks = new Map();
@@ -164,21 +155,17 @@ async function commandStats(vault, options) {
     entry.files.push(relativeToVault(vault, file));
     decks.set(key, entry);
   }
-  const extractFiles = await walkMarkdown(join(knowledgeDir(vault), "extracts"));
-  let pendingExtracts = 0;
-  for (const file of extractFiles) {
-    if (isPendingExtract(await readFile(file, "utf8"))) pendingExtracts += 1;
-  }
   const result = {
     total,
     unsynced: total - synced,
     // 缺 END 的块：既不算「卡片」也不算「待同步」，单独报出来（push 会把它们列进 failed）。
     broken,
     decks: [...decks.values()].sort((a, b) => (a.deck < b.deck ? -1 : 1)),
-    pendingExtracts,
+    // 摘录页已撤（读书重设计 12-03）；字段先留 0，桌面端界面批次删掉后再去掉。
+    pendingExtracts: 0,
   };
   output(options, result, () => {
-    const lines = [`卡片 ${total}｜待同步 ${total - synced}｜待制卡摘录 ${pendingExtracts}`];
+    const lines = [`卡片 ${total}｜待同步 ${total - synced}`];
     if (broken > 0) lines.push(`注意：${broken} 块缺 END（不会被同步，请补上 END）`);
     for (const deck of result.decks) {
       lines.push(`${deck.deck}｜${deck.total}（待同步 ${deck.unsynced}）｜${deck.files.length} 个文件`);
@@ -304,4 +291,4 @@ main().catch((error) => {
   fail(error instanceof Error ? error.message : String(error));
 });
 
-export { parseFlashcardFile, isPendingExtract };
+export { parseFlashcardFile };
