@@ -96,7 +96,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   const plan = useControlPlan({
     today: cycle.today,
     tomorrow: cycle.tomorrow,
-    queue: reading.queue,
     anki,
     shelf: reading.shelf,
     courses,

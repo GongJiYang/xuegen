@@ -56,7 +56,6 @@ function input(overrides: Partial<ControlCardInput> = {}): ControlCardInput {
   return {
     today: resource(day()),
     tomorrow: resource(day()),
-    queue: resource([]),
     anki: resource({ running: true, due: [{ deck: "离散", count: 74 }] }),
     shelf: {
       today: resource({ planned: null, guided: [], free: null }),

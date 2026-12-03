@@ -95,7 +95,6 @@ function input(overrides: Partial<ControlPlanInput> = {}): ControlPlanInput {
   return {
     today: resource(day()),
     tomorrow: resource(day()),
-    queue: resource([]),
     anki: resource({ running: false }),
     shelf: {
       today: resource({ planned: null, guided: [], free: null }),

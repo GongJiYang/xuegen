@@ -3,9 +3,9 @@
  *
  * Rows come from the cycle day (lessons, missed lessons), the calendar month
  * (讲后读 rows the course pages schedule) plus unchecked ones of earlier months
- * from `shelf.list`, the bookshelf (书房在读的书), and
- * the reading queue — never from a model call, so the card is on screen the
- * instant the 总控 session opens. Pure: today and every input are arguments.
+ * from `shelf.list`, and the bookshelf (书房在读的书) — never from a model call,
+ * so the card is on screen the instant the 总控 session opens. Pure: today and
+ * every input are arguments.
  *
  * The reading rows and the undo windows live in `control-card-rows.ts` and
  * `control-card-pending.ts`; their names are re-exported here so callers keep
@@ -17,13 +17,12 @@ import type {
   CalendarMonth,
   CourseSummary,
   CycleDay,
-  ReadingQueueItem,
   ShelfListItem,
   ShelfToday,
 } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { ankiDueCount, cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
-import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, readingDue, shelfRows } from "./control-card-rows.js";
+import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, shelfRows } from "./control-card-rows.js";
 import { verifyDone } from "./planbook-items.js";
 
 export { afterReadTitle } from "./control-card-rows.js";
@@ -40,7 +39,6 @@ export type ControlCardMark = "now" | "warn" | "plan" | "faint" | "done";
 export type ControlCardAction =
   | { kind: "study"; slug: string }
   | { kind: "verify"; slug: string }
-  | { kind: "read" }
   | { kind: "anki" }
   /** Every book-page row of the group: one course's 课后读 due by today are one row (user 11-11). */
   | { kind: "afterRead"; slug: string; entries: { book: string; index: number }[] }
@@ -107,8 +105,6 @@ interface ControlCardInput {
   calendar: CalendarMonth | null;
   /** `shelf.list`: unchecked 课后读 dated before this month come from here (the calendar holds only this month). */
   books?: ShelfListItem[];
-  /** The whole reading queue (`reading.queue`). */
-  queue: ReadingQueueItem[];
   /** `shelf.today`: the books the 书房 is currently reading. */
   shelf?: ShelfToday | null;
   /** `courses.list`: the 周核实 task states the verify rows read. */
@@ -302,31 +298,12 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
   });
 }
 
-/** The reading queue's rows due today — bold only on a 低强度 day. */
-function queueRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
-  const card = strings.control.card;
-  const rows: ControlCardRow[] = [];
-  for (const item of input.queue) {
-    if (!readingDue(item, input.today)) continue;
-    rows.push({
-      group: "read",
-      mark: day.type === "低强度" ? "now" : "plan",
-      text: card.readRow(item.title, item.position),
-      button: card.read,
-      action: { kind: "read" },
-      hint: null,
-    });
-  }
-  return rows;
-}
-
-/** The 阅读 group: 导读 rows first, then 讲后读, the 书房 rows, and the queue. */
+/** The 阅读 group: 导读 rows first, then 课后读, then the 书房 rows. */
 function readGroup(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   return [
     ...(input.shelf ? guidedRows(input.shelf) : []),
     ...afterReadRows(input, day),
     ...(input.shelf ? shelfRows(input.shelf) : []),
-    ...queueRows(input, day),
   ];
 }
 

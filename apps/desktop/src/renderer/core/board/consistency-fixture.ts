@@ -24,7 +24,6 @@ import type {
   CycleDay,
   CycleMonth,
   CycleOverview,
-  ReadingQueueItem,
   ShelfListItem,
   ShelfToday,
 } from "@shared/data-protocol.js";
@@ -373,6 +372,3 @@ export const SHELF_LIST: ShelfListItem[] = [
     ],
   },
 ];
-
-/** The reading queue is empty: this fixture is about lessons, 讲后读 and Anki. */
-export const QUEUE: ReadingQueueItem[] = [];
