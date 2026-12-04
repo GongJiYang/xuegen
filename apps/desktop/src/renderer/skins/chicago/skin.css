@@ -900,13 +900,6 @@
   text-decoration: underline;
 }
 
-[data-skin="chicago"] .chicago-read-today {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 16px;
-}
-
 [data-skin="chicago"] .chicago-rule {
   border-top: 1px solid var(--ink);
   margin: 8px -12px;
@@ -1371,17 +1364,6 @@
 }
 
 /* ── lists ─────────────────────────────────────────────────── */
-[data-skin="chicago"] .chicago-list .chicago-it {
-  border-top: 1px dotted var(--ink);
-  padding: 6px 0;
-  display: grid;
-  gap: 2px;
-}
-
-[data-skin="chicago"] .chicago-list .chicago-it:first-child {
-  border-top: 0;
-}
-
 /* The due tag stays on one line; the title beside it may wrap. */
 [data-skin="chicago"] .chicago-tag {
   border: 1px solid var(--ink);

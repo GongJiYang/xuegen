@@ -14,7 +14,7 @@ System 6 风格的黑白像素界面。视觉基准与像素细节见 `docs/desk
 | `icons.tsx` | 五个工具的 16×16 像素图（`ICON_ART`）；`toolDescriptors` 与两色 SVG data URL。 |
 | `today-panel.tsx` | 「今天」窗口：计数 + 接着上次卡片 +「继续学习」/「回到这门课」。 |
 | `progress-panel.tsx` | 总进度：每门课可展开，本周任务、下次起点、每课风格单选、开始学习/回到这门课。 |
-| `reading-panel.tsx` | 阅读：加入阅读（候选来自 `reading.sources`）+ 今天该读 + 下次接着读 / 推迟 / 读完。 |
+| `reading-panel.tsx` | 阅读：书房的两本书、摘录与「做成卡」。 |
 | `cards-panel.tsx` | 卡片：新卡表单、总数 / 待同步、各牌组同步比例、Anki 状态与重试。 |
 | `calendar-panel.tsx` | 日历：月网格（周一起）、●◆▲✎ 标记（`Fusion12Diagram`）、◀▶ 翻月、当天详情。 |
 | `skills-panel.tsx` | 技能：启用勾选、`/skill:名`、说明、来源标签、安装表单。 |

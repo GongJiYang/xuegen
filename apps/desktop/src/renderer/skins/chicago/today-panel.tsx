@@ -1,10 +1,10 @@
 /**
  * Chicago 今天 window body.
  *
- * Rolling counts (今天计划 / 明天 / 到期阅读 / 待同步卡片) plus the 接着上次 card, ported
+ * Rolling counts (今天计划 / 明天 / 待同步卡片) plus the 接着上次 card, ported
  * from the design's `#today`. 「今天计划」 replaces the old opaque 课程活动 count: it
  * shows the number of concrete items and, on hover/click, lists them (the day's
- * course records, plan rows, and reading due). The resume card comes from the
+ * course records and plan rows). The resume card comes from the
  * pure `resumePoint` result; while the agent is starting it is disabled and
  * reads 准备中… instead of dropping the click.
  */
@@ -54,7 +54,6 @@ function PlanCount({ label, items, empty }: { label: string; items: TodayPlanIte
 export function TodayPanel({
   todayPlan,
   tomorrowPlan,
-  readingDue,
   cards,
   resume,
   startedToday,
@@ -63,7 +62,6 @@ export function TodayPanel({
   cycleToday,
   onOpenControl,
 }: TodayPanelProps) {
-  const dueToday = readingDue.status === "ready" ? readingDue.value.dueToday : "—";
   const pending = cards.status === "ready" ? cards.value.unsynced : "—";
   const cycleLine = cycleToday.status === "ready" ? cycleHeadline(cycleToday.value) : null;
   return (
@@ -80,7 +78,6 @@ export function TodayPanel({
       )}
       <PlanCount label={strings.today.todayPlan} items={todayPlan} empty={strings.today.todayPlanEmpty} />
       <PlanCount label={strings.today.tomorrowPlan} items={tomorrowPlan} empty={strings.today.tomorrowPlanEmpty} />
-      <Count label={strings.today.readingDue} value={dueToday} />
       <Count label={strings.today.cardsPending} value={pending} />
       {resume ? (
         <div className="chicago-resume">

@@ -69,6 +69,11 @@ describe("Bare reading panel · 书房", () => {
     expect(screen.getByRole("button", { name: strings.reading.shelfCards(1) })).toBeTruthy();
   });
 
+  it("no longer shows the reading queue's scope hint", () => {
+    render(<ReadingPanel {...baseProps()} />);
+    expect(screen.queryByText("文章、论文、网页放这里；整本书在上面的书房，每天一段。")).toBeNull();
+  });
+
   it("shows the whole-book progress table and switches books", () => {
     const onSelect = vi.fn();
     render(

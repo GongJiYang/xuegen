@@ -8,7 +8,6 @@
  * `progress-panel.tsx`, the remaining panels in `panels-more.tsx`.
  */
 
-import { useState } from "react";
 import type { ReadingPanelProps, TodayPanelProps, ToolDockProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { cycleHeadline } from "../../core/board/cycle-today.js";
@@ -45,7 +44,6 @@ export function ToolDock({ tools, active, onOpen, todayActive, onOpenToday }: To
 export function TodayPanel({
   todayPlan,
   tomorrowPlan,
-  readingDue,
   cards,
   resume,
   startedToday,
@@ -67,8 +65,6 @@ export function TodayPanel({
       <dl>
         <dt>{strings.today.todayPlan}</dt>
         <dd>{todayPlan.length}</dd>
-        <dt>{strings.today.readingDue}</dt>
-        <dd>{readingDue.status === "ready" ? readingDue.value.dueToday : "—"}</dd>
         <dt>{strings.today.cardsPending}</dt>
         <dd>{cards.status === "ready" ? cards.value.unsynced : "—"}</dd>
       </dl>
@@ -117,64 +113,7 @@ export function TodayPanel({
   );
 }
 
-/** The add form: a vault path adds directly, an http(s) URL is handed to the agent. */
-function ReadingForm({ sources, onAdd, onClip }: Pick<ReadingPanelProps, "sources" | "onAdd" | "onClip">) {
-  const [value, setValue] = useState("");
-  const [priority, setPriority] = useState<"high" | "medium" | "low">("medium");
-  const [dueToday, setDueToday] = useState(true);
-
-  function submit(): void {
-    const text = value.trim();
-    if (!text) return;
-    const due = dueToday ? "today" : "scheduled";
-    if (/^https?:\/\//i.test(text)) onClip(text, priority, due);
-    else void onAdd(text, priority, due);
-    setValue("");
-  }
-
-  return (
-    <div data-slot="reading-add">
-      <h3>{strings.reading.addCaption}</h3>
-      <input
-        aria-label={strings.reading.addCaption}
-        placeholder={strings.reading.addPlaceholder}
-        value={value}
-        list="reading-sources"
-        onChange={(event) => setValue(event.target.value)}
-      />
-      <datalist id="reading-sources">
-        {sources.status === "ready" && sources.value.map((source) => <option key={source.path} value={source.path} />)}
-      </datalist>
-      <fieldset>
-        <legend>{strings.reading.priorityLabel}</legend>
-        {(["high", "medium", "low"] as const).map((id) => (
-          <label key={id}>
-            <input
-              type="radio"
-              name="reading-priority"
-              checked={priority === id}
-              onChange={() => setPriority(id)}
-            />
-            {id === "high"
-              ? strings.reading.priorityHigh
-              : id === "medium"
-                ? strings.reading.priorityMedium
-                : strings.reading.priorityLow}
-          </label>
-        ))}
-      </fieldset>
-      <label>
-        <input type="checkbox" checked={dueToday} onChange={(event) => setDueToday(event.target.checked)} />
-        {strings.reading.readToday}
-      </label>
-      <button type="button" onClick={submit}>
-        {strings.reading.add}
-      </button>
-    </div>
-  );
-}
-
-export function ReadingPanel({ shelf, queue, sources, shelfOverview, onAdd, onClip, onReview, onShelfCards }: ReadingPanelProps) {
+export function ReadingPanel({ shelf, shelfOverview, onShelfCards }: ReadingPanelProps) {
   return (
     <section data-slot="reading" aria-label={strings.tools.reading}>
       {shelf.status === "loading" && <p>{strings.today.loading}</p>}
@@ -242,34 +181,6 @@ export function ReadingPanel({ shelf, queue, sources, shelfOverview, onAdd, onCl
           ))}
         </div>
       )}
-      <p>{strings.reading.scopeHint}</p>
-      <ReadingForm sources={sources} onAdd={onAdd} onClip={onClip} />
-      {queue.status === "loading" && <p>{strings.today.loading}</p>}
-      {queue.status === "error" && <p role="alert">{queue.message}</p>}
-      {queue.status === "ready" &&
-        (queue.value.length === 0 ? (
-          <p>{strings.reading.empty}</p>
-        ) : (
-          <ul>
-            {queue.value.map((item) => (
-              <li key={item.slug}>
-                <h4>{item.title}</h4>
-                <p>
-                  {item.priority} · {item.position || strings.reading.notStarted}
-                </p>
-                <button type="button" onClick={() => onReview(item.slug, "next")}>
-                  {strings.reading.next}
-                </button>
-                <button type="button" onClick={() => onReview(item.slug, "postpone")}>
-                  {strings.reading.postpone}
-                </button>
-                <button type="button" onClick={() => onReview(item.slug, "done")}>
-                  {strings.reading.done}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ))}
     </section>
   );
 }

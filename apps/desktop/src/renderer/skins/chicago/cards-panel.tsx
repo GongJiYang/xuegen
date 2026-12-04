@@ -13,7 +13,7 @@ import { strings } from "../../core/strings.js";
 import { Area, BarRow, Caption, Count, Field, InRow } from "./widgets.js";
 import { Failed, Loading } from "./panel-shared.js";
 
-export function CardsPanel({ cards, anki, onAdd, onRetryAnki, onDraft }: CardsPanelProps) {
+export function CardsPanel({ cards, anki, onAdd, onRetryAnki }: CardsPanelProps) {
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
   const [deck, setDeck] = useState("");
@@ -93,14 +93,6 @@ export function CardsPanel({ cards, anki, onAdd, onRetryAnki, onDraft }: CardsPa
       {running && anki.status === "ready" && (
         <Count label={strings.cards.reviewedToday} value={anki.value.reviewedToday ?? 0} />
       )}
-      <InRow spread>
-        <span className="chicago-small">
-          {cards.status === "ready" ? cards.value.pendingExtracts : 0} {strings.cards.pendingExtracts}
-        </span>
-        <button type="button" className="chicago-btn" onClick={onDraft}>
-          {strings.cards.draft}
-        </button>
-      </InRow>
     </div>
   );
 }
