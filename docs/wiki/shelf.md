@@ -4,13 +4,13 @@ order: 50
 
 # 书房
 
-> 本页对应功能清单「书房」一组；核对于 2026-12-04，代码提交 1c55e7c。
+> 本页对应功能清单「书房」一组；核对于 2026-12-04，代码提交 639f607。
 
 这一组是「整本书读到哪」，加上论文。每本书一种读法（自己读 / 代读 / 跟课读）、一个做卡开关；论文收进书房待读，点了才读，不排日子。阅读面板只管书；论文只在总控书房块的「论文」页签里。大部分按钮只是把话交给总控，真正改库的是 reading 技能里的脚本。
 
 ## 书房
 
-**在哪、怎么用**：非总控会话里是右侧抽屉的「阅读」工具（`strings.tools.reading`，⌘1–⌘5 切换）；总控会话里点书房块的「打开书房 →」开成弹框。自上而下：整本进度表 →「书房 · 在读」→「按星期读」→「排队」→「书房 · 也在读」。每本书一块：进度条、进度说明、下一段，再往下可折叠「接下来几天」「课后读已读」「摘录」，「把 n 句做成卡 →」（`strings.reading.shelfCards`；`apps/desktop/src/renderer/core/strings.ts:207-214`、`apps/desktop/src/renderer/core/strings.ts:740-767`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:79-137`）。
+**在哪、怎么用**：非总控会话里是右侧抽屉的「阅读」工具（`strings.tools.reading`，⌘1–⌘5 切换，`apps/desktop/src/renderer/skins/bear/shell.tsx:166-186`）；总控会话里点书房块的「打开书房 →」开成弹框。自上而下：整本进度表 →「书房 · 在读」→「按星期读」→「排队」→「书房 · 也在读」。每本书一块：进度条、进度说明、下一段，再往下可折叠「接下来几天」「课后读已读」「摘录」，「把 n 句做成卡 →」（`strings.reading.shelfCards`；`apps/desktop/src/renderer/core/strings.ts:207-214`、`apps/desktop/src/renderer/core/strings.ts:740-767`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:79-137`）。
 **会发生什么**：打开只读，不发消息、不调模型。计划外没有书时显示「还没有。跟总控说「我想读《…》」…」（`shelfFreeEmpty`）；每本书显示「已读 n / N 段 · 每天一段（≤ 20 页）· 预计 … 读完」或按星期读的「… 按星期读，一次一节 · 预计 … 读完」（`shelfMeta`/`shelfGuidedMeta`）。摘录按句列原句和页码，待做卡的标「待做卡」。
 **规则与限制**：
 - 书分四种槽位：`slot: planned` 的在读一本进「书房 · 在读」，`slot: free` 的在读一本进「书房 · 也在读」，`slot: guided` 的在读或暂停的按 slug 排序进「按星期读」，`status: queued` 的按 `order` 进「排队」（`apps/desktop/src/renderer/core/board/shelf-view.ts:99-128`）。
@@ -18,7 +18,7 @@ order: 50
 - 「接下来几天」只列 `upcoming` 里今天之后的行；「课后读已读」按日期倒序（`apps/desktop/src/renderer/core/board/shelf-view.ts:84-93`）。
 - 这一块不画读法：代读书、跟课读教材在这个面板里和普通书块长得一样（`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:15-77` 里没有读法标签）。
 - 整本进度表只在弹框里出，抽屉宽度下被 CSS 隐藏（`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:1-12`）。
-- 这一块的数据只来自 `shelf.list`，界面不写库（`apps/desktop/src/main/data/handler.ts:146-153`）。
+- 这一块的数据只来自 `shelf.list`，界面不写库（`apps/desktop/src/main/data/handler.ts:146`）。
 
 **背后是谁**：面板 [bear/reading-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/reading-panel.tsx)；纯函数 [core/board/shelf-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/shelf-view.ts)、[core/board/use-shelf.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shelf.ts)；数据种类 `shelf.list`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)。
 **相关**：[打开书房 →](#打开书房-→) · [三种读法与改读法](#三种读法与改读法) · [论文](#论文) · [功能清单的「书房」一组](/FEATURES#书房) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -117,7 +117,7 @@ order: 50
 - 折叠窗口是今天 + 后面 6 节（`FOLD_WINDOW = 6`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:55,137`）。
 - 「主课讲」「课后读」两列只在书里真有这样的条目时才出（`hasLecture` / `hasAfter`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:159-170`）；按星期读的书只出「按星期读」一列（`apps/desktop/src/renderer/core/shelf-overview/view.ts:150-156`）。
 - 课次来自 `wiki/courses/*.md` 里链着 `[[shelf/<slug>]]` 的课程页排期表，今天开课就整体投影（`skills/reading/shelf-overview.mjs:6-7`）。
-- 只读，不写文件（`skills/reading/shelf-overview.mjs:3`）；数据种类 `shelf.overview`（`apps/desktop/src/main/data/handler.ts:157-158`）。
+- 只读，不写文件（`skills/reading/shelf-overview.mjs:3`）；数据种类 `shelf.overview`（`apps/desktop/src/main/data/handler.ts:157`）。
 
 **背后是谁**：界面 [bear/shelf-overview.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shelf-overview.tsx)；纯函数 [core/shelf-overview/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-overview/view.ts)、[core/shelf-overview/summary.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-overview/summary.ts)；数据种类 `shelf.overview`；脚本 [skills/reading/shelf-overview.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/shelf-overview.mjs)。
 **相关**：[书房](#书房-1) · [打开书房 →](#打开书房-→) · [功能清单的「书房」一组](/FEATURES#书房) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -168,7 +168,7 @@ order: 50
 **会发生什么**：勾「读完了」先等 10 秒撤销窗，再调 `shelf.afterDone` → `bookshelf.mjs after done`，只改书页 `## 课后读` 那一行（末尾加「读于 YYYY-MM-DD」）并在 `## 读书记录` 加一行，不算读完一段、不调模型。课讲完后由收课把条目写进书页；读过的核心页照读不跳，今日卡读到那几页会提一句（`apps/desktop/src/renderer/core/board/use-control-card.ts:121-176`、`apps/desktop/src/main/data/shelf-after-done.ts:10-39`、`skills/reading/SKILL.md:45-46`）。
 **规则与限制**：
 - 撤销窗 10 秒（`UNDO_WINDOW_MS = 10_000`，`apps/desktop/src/renderer/core/board/use-control-card.ts:36`）。
-- 行来自计划本某天的到期阅读 + 书页 `## 课后读` 里更早的未勾行，按课程 slug 合并（`apps/desktop/src/renderer/core/board/control-card.ts:231-303`）；写入只走 `shelf.afterDone`（`apps/desktop/src/main/data/handler.ts:157-162`、`apps/desktop/src/main/data/shelf-after-done.ts:14-39`）。
+- 行来自计划本某天的到期阅读 + 书页 `## 课后读` 里更早的未勾行，按课程 slug 合并（`apps/desktop/src/renderer/core/board/control-card.ts:231-303`）；写入只走 `shelf.afterDone`（`apps/desktop/src/main/data/handler.ts:161`、`apps/desktop/src/main/data/shelf-after-done.ts:14-39`）。
 - 书页每行 `- [ ] <标签> · pp.<页码列表> · <课程slug> · <排在哪天>`，勾掉后多 ` · 读于 <日期>`（`skills/reading/SKILL.md:46`）。
 - 课后读只属跟课读的教材；收课时用 `after add` 写入，`## 课后读` 在 `## 排期` 之后；课后读不再写进课程页（`skills/reading/SKILL.md:45-46`）。
 - 核心页照读不跳，今日卡读到这几页时提一句（`skills/reading/SKILL.md:45`）。
@@ -179,12 +179,12 @@ order: 50
 ## 摘几句 → 做成卡
 
 **在哪、怎么用**：今日卡上一行已经记下读完的阅读，点「摘几句」（`strings.control.card.extract`）就地开小表单：页码（`extractPage`）+ 原句（`extractText`），「存进书页」（`extractSave`）/「取消」（`extractCancel`）。攒了几句后，书房书块底部「把 n 句做成卡 →」（`strings.reading.shelfCards`）把话交给总控起草卡片（`apps/desktop/src/renderer/core/strings.ts:372-379`、`apps/desktop/src/renderer/core/strings.ts:757-767`、`apps/desktop/src/renderer/core/board/control-card-rows.ts:101-115`、`apps/desktop/src/renderer/skins/bear/control-card.tsx:49-109`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:45-72`）。
-**会发生什么**：存一句 → `shelf.extract` → `bookshelf.mjs extract`，在书页 `## 摘录` 追加 `- p.<页>: <原句> #待做卡`，只存原句和页码、不调模型。点「把 n 句做成卡 →」发出 `shelfCardsPrompt`，学根按做卡规则起草、在回复里列草稿；用户确认后写进 Anki 牌组「`书房::<短名>`」，再跑 `bookshelf.mjs card` 把这几句标成 `#卡/<日期>`（`apps/desktop/src/renderer/core/board/use-control-card.ts:233-269`、`apps/desktop/src/renderer/core/board/use-shelf.ts:126-140`、`apps/desktop/src/main/data/handler.ts:163-186`、`apps/desktop/src/renderer/core/strings.ts:766-767`、`skills/reading/SKILL.md:47-51`）。
+**会发生什么**：存一句 → `shelf.extract` → `bookshelf.mjs extract`，在书页 `## 摘录` 追加 `- p.<页>: <原句> #待做卡`，只存原句和页码、不调模型。点「把 n 句做成卡 →」发出 `shelfCardsPrompt`，学根按做卡规则起草、在回复里列草稿；用户确认后写进 Anki 牌组「`书房::<短名>`」，再跑 `bookshelf.mjs card` 把这几句标成 `#卡/<日期>`（`apps/desktop/src/renderer/core/board/use-control-card.ts:233-269`、`apps/desktop/src/renderer/core/board/use-shelf.ts:126-140`、`apps/desktop/src/main/data/handler.ts:163`、`apps/desktop/src/renderer/core/strings.ts:766`、`skills/reading/SKILL.md:47-51`）。
 **规则与限制**：
 - 摘录只存原句和页码，不调模型（`apps/desktop/src/renderer/core/strings.ts:379`、`skills/reading/SKILL.md:47`）。
 - 书页 `## 摘录` 每行 `- p.<页>: <原句> <标记>`，标记是 `#待做卡` 或 `#卡/<日期>`（`skills/reading/bookshelf.mjs:41`）。
 - 做卡：一句原文出 0–2 张，只在回复里列草稿、用户说可以前不写库；写完先同步 Anki 再 `bookshelf.mjs card`（`skills/reading/SKILL.md:48-53`）。
-- 数据种类 `shelf.extract` 有界面调用；`shelf.card` 这个种类存在，但渲染层从不发它——标已做卡是学根自己跑脚本（`apps/desktop/src/main/data/handler.ts:176-186`）。
+- 数据种类 `shelf.extract` 有界面调用；`shelf.card` 这个种类存在，但渲染层从不发它——标已做卡是学根自己跑脚本（`apps/desktop/src/main/data/handler.ts:176`）。
 
 **背后是谁**：今日卡表单 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；书房书块 [bear/reading-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/reading-panel.tsx)；写入 hook [core/board/use-shelf.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shelf.ts)；数据种类 `shelf.extract`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`extract`/`card`）、[skills/wiki-save](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save)。
 **相关**：[书房](#书房-1) · [课后读](#课后读) · [做卡开关](#做卡开关) · [功能清单的「书房」一组](/FEATURES#书房) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

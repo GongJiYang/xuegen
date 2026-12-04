@@ -4,7 +4,7 @@ order: 20
 
 # 总控（面板与今日卡）
 
-> 本页对应功能清单「总控（面板各块）」一组的前 12 个功能；后 11 个见 [总控（动态与各块）](/control-blocks)。核对于 2026-12-01，代码提交 effe70c。
+> 本页对应功能清单「总控（面板各块）」一组的前 12 个功能；后 11 个见 [总控（动态与各块）](/control-blocks)。核对于 2026-12-04，代码提交 639f607。
 
 这一组是总控会话里的那一整页面板和「今天」那张卡。左半是今天、本周 / 本月、领域、总进度、书房、卡片，右半是动态和输入区；今日卡把今天要做的事按上课、阅读、复习列出来，每行右边是按钮或勾选框。
 
@@ -15,7 +15,7 @@ order: 20
 **规则与限制**：
 - 一个周期一个总控会话，记在设置 `controlSessions` 里；没开过就新建，已经就是这个会话时只把光标放回输入框（`apps/desktop/src/renderer/core/board/use-control-session.ts:66-83`）。
 - 总控会话里没有「课程与计划」抽屉，⌘1–⌘5 不生效；面板上的「技能与设置 / 新卡片 / 打开书房 →」把对应工具开成弹框（`apps/desktop/src/renderer/skins/bear/shell.tsx:113-124`）。
-- 面板数据来自 `cycle.overview`、`cycle.day`、`cycle.month`、`subjects.list`、`shelf.list`、`cards.stats`、`anki.status` 等；每个 kind 在 `apps/desktop/src/main/data/handler.ts` 里分派到脚本，界面不直接写库（`apps/desktop/src/main/data/handler.ts:253-290`）。
+- 面板数据来自 `cycle.overview`、`cycle.day`、`cycle.month`、`subjects.list`、`shelf.list`、`cards.stats`、`anki.status` 等；每个 kind 在 `apps/desktop/src/main/data/handler.ts` 里分派到脚本，界面不直接写库（`apps/desktop/src/main/data/handler.ts:129-279`）。
 
 **背后是谁**：界面 [bear/shell.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell.tsx)、[bear/control-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel.tsx)；装配 [core/board/use-control-planbook.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-planbook.ts)、[core/board/use-control-session.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-session.ts)；数据种类 `cycle.overview`、`cycle.day`、`cycle.month`、`subjects.list`、`shelf.list`、`cards.stats`、`anki.status`。
 **相关**：[状态行](#状态行六磁贴--两条链接) · [今日卡](#今日卡逐行事项--每行按钮--撤销) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -41,7 +41,7 @@ order: 20
 - 只有周期内（`day.cycle !== null`）才出卡，否则不显示（`apps/desktop/src/renderer/core/board/control-card.ts:360-362`）。
 - 组顺序固定 `lesson → read → review`（`apps/desktop/src/renderer/skins/bear/control-card.tsx:18`）；复习行休息日不出（`apps/desktop/src/renderer/core/board/control-card.ts:338-340`）。
 - 写失败在卡底显示一行错误；有写入或模型在回答时所有行按钮禁用（`apps/desktop/src/renderer/core/board/use-control-card.ts:287`、`apps/desktop/src/renderer/skins/bear/control-card.tsx:155-176`）。
-- 数据来自 `cycle.day`、`calendar.month`、`shelf.today`、`shelf.list`、`reading.queue`、`anki.status`、`courses.list`（`apps/desktop/src/renderer/core/board/control-card.ts:9-26`）。
+- 数据来自 `cycle.day`、`calendar.month`、`shelf.today`、`shelf.list`、`anki.status`、`courses.list`（`apps/desktop/src/renderer/core/board/control-card.ts:99-120`）。
 
 **背后是谁**：界面 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；纯函数 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)、[core/board/control-card-rows.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-rows.ts)；动作与撤销 [core/board/use-control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-card.ts)。
 **相关**：[读完这段与摘几句](#读完这段阅读行10-秒撤销摘几句表单) · [读完了课后读](#读完了课后读勾选10-秒撤销) · [功能清单的「总控（面板各块）」](/FEATURES#总控面板各块) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -60,13 +60,13 @@ order: 20
 
 ## 「读完这段」阅读行（10 秒撤销 + 「摘几句」表单）
 
-**在哪、怎么用**：今日卡「阅读」组里正在读的书的行，前缀「自读 · 」「自读（计划外）· 」或「导读 · 」（`strings.control.card.shelfPlanned`/`shelfFree`/`guidedPrefix`）。未读的行右侧是「读完这段」（`strings.control.card.shelfDone`，悬停 `shelfDoneHint`）；已经记下这段的行，按钮变成「摘几句」（`strings.control.card.extract`）。
+**在哪、怎么用**：今日卡「阅读」组里正在读的书的行，前缀一律是「自己读 · 」（`strings.control.card.shelfPlanned`/`shelfFree`/`guidedPrefix` 三个都是这个字，`apps/desktop/src/renderer/core/strings.ts:354-357`）；代读的书另有一种行，前缀是 `shelfReadingStrings.digestSubTodo` / `digestSubDone`（「代读 · pp.74–107」「代读 · 学根已读 pp.74–107」），链到 [代读与要点](/shelf#代读与要点)。未读的行右侧是「读完这段」（`strings.control.card.shelfDone`，悬停 `shelfDoneHint`）；已经记下这段的行，按钮变成「摘几句」（`strings.control.card.extract`）。
 **会发生什么**：点「读完这段」，行立刻变成 ✓、副行「已记下」、按钮变成「撤销 · n」倒计时；10 秒内点「撤销」就取消，什么都不写；过了 10 秒才真正调 `shelf.done` → `bookshelf.mjs done`，改书页 `wiki/shelf/<书>.md` 的 `position` 和「## 读书记录」，明天换下一段。失败时卡底提示「没能记进书房，请再点一次「读完这段」。」（`shelfDoneFailed`）。已记下的行点「摘几句」就地开表单：页码（`extractPage`）+ 原句（`extractText`），「存进书页」（`extractSave`）→ `shelf.extract` → `bookshelf.mjs extract`，往书页「## 摘录」加一行 `- p.<页>: <原句> #待做卡`，成功后行副行多「· 摘了 n 句」。
 **规则与限制**：
 - 撤销窗 10 秒（`UNDO_WINDOW_MS = 10_000`，`apps/desktop/src/renderer/core/board/use-control-card.ts:36`），写库发生在窗口到期时（`apps/desktop/src/renderer/core/board/use-control-card.ts:165-175`）。
 - 窗口里再点一次「读完」会把先前那条立刻写掉；点「撤销」只取消不写（`apps/desktop/src/renderer/core/board/use-control-card.ts:194-207`）。
 - 摘几句在点「存进书页」时立刻写库；页码接受 `p.11` / `p 11` / `11`，1–99999，原句不能空（`apps/desktop/src/renderer/core/board/control-card-pending.ts:86-91`、`apps/desktop/src/renderer/core/board/use-control-card.ts:244-260`）。
-- 摘录只存原句和页码，不调模型（`strings.control.card.extractNote`）；书页「## 摘录」每行末尾标 `#待做卡` 或 `#卡/<日期>`（`skills/reading/bookshelf.mjs:34`）。
+- 摘录只存原句和页码，不调模型（`strings.control.card.extractNote`）；书页「## 摘录」每行末尾标 `#待做卡` 或 `#卡/<日期>`（`skills/reading/bookshelf.mjs:41`）。
 - 写完的书页在 `wiki/shelf/<书>.md`（`skills/reading/SKILL.md:45`）。
 
 **背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行 [core/board/control-card-rows.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-rows.ts)；撤销与表单 [core/board/use-control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-card.ts)、[core/board/control-card-pending.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-pending.ts)；数据种类 `shelf.done`、`shelf.extract`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`done`/`extract`）。
@@ -93,7 +93,7 @@ order: 20
 - 陪读只陪着读懂，不出检查题、不收课、不改书页和课程页；读完仍由用户在今日卡上自己勾（`skills/reading/SKILL.md:70-78`）。
 - 模型正在回答时先走切换守卫，用户选「等它说完」就不切（`apps/desktop/src/renderer/core/board/use-control-planbook.ts:109-116`）。
 - 已记下这段的书房行不挂「陪读 →」（`apps/desktop/src/renderer/core/board/control-card-rows.ts:100-107`）；撤销窗里也把它收起（`apps/desktop/src/renderer/core/board/control-card-pending.ts:18-42`）。
-- 提示词按自读 / 导读的书页段和课后读两种写法生成（`apps/desktop/src/renderer/core/strings.ts:341-348`）。
+- 提示词只有两种：书页段用 `accompanyBookPrompt`（`/skill:reading 陪读《书名》（书房 slug）…`），课后读用 `accompanyAfterReadPrompt`（`/skill:reading 陪读「标题」（课程 X 的课后读）…`），两者都写「按 reading 技能「陪读」一节做」，原文里没有「自读 / 导读」字样（`apps/desktop/src/renderer/core/strings.ts:340-348`）。
 
 **背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行 [core/board/control-card-rows.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-rows.ts)；开自由会话 [core/board/use-control-planbook.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-planbook.ts)；数据种类 提示词消息；技能 [skills/reading](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/SKILL.md)。
 **相关**：[读完这段与摘几句](#读完这段阅读行10-秒撤销摘几句表单) · [读完了（课后读）](#读完了课后读勾选10-秒撤销) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -142,9 +142,9 @@ order: 20
 **在哪、怎么用**：今日卡底下的一行「今天学过」（`strings.control.card.studied`），后面按今天上过的主课列出「课名 时间」，比如「离散 09:10–10:05」。没有就不画这一行。
 **会发生什么**：打开总控会话时读当天的学习时段（`sessions.studied`），只读呈现，点不了。列表按开始时间排（数据通道已排好序）。
 **规则与限制**：
-- 只列 `role === "main"` 的课；导读课等其它记录会在这里被丢掉（`apps/desktop/src/renderer/core/board/studied.ts:28-43`）。
+- 只列 `role === "main"` 的课；导读课等其它记录会在这里被丢掉（源码注释原话「a 导读课 or anything else」，`apps/desktop/src/renderer/core/board/studied.ts:29-44`）。
 - 数据由主进程扫会话记录得到：一段要带 `⟦xuegen:open|resume|verify|<slug>|…⟧` 标记才算某门课的学习时间（`apps/desktop/src/main/data/studied.ts:1-30`）。
-- 标签：上课有钉住的要点标题就用它；周核实用「{课} 周核实」；否则用课短名（`apps/desktop/src/renderer/core/board/studied.ts:33-43`）。
+- 标签：上课有钉住的要点标题就用它；周核实用「{课} 周核实」；否则用课短名（`apps/desktop/src/renderer/core/board/studied.ts:35-39`）。
 - 在「技能与设置」里可以关掉（`strings.control.card.studiedSetting`，设置项 `showStudied` 默认开）；关掉或读失败就不显示，不弹提示（`apps/desktop/src/renderer/core/board/use-studied.ts:18-26`）。
 
 **背后是谁**：界面 [bear/studied-row.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/studied-row.tsx)；视图 [core/board/studied.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/studied.ts)、[core/board/use-studied.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-studied.ts)；读取 [main/data/studied.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/studied.ts)；数据种类 `sessions.studied`。

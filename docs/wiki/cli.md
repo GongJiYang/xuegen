@@ -4,7 +4,7 @@ order: 120
 
 # 库与命令行脚本
 
-> 本页对应功能清单「库与命令行脚本（无界面）」一组；核对于 2026-12-02，代码提交 6df72fe。
+> 本页对应功能清单「库与命令行脚本（无界面）」一组；核对于 2026-12-04，代码提交 639f607。
 
 这一组是桌面上看不见的底座：终端入口、把数据根接到 Wiki 库、维护课程状态文件与看板、库的检查与改名、库的改动记录、领域数据，以及会话的角色权限、Agent 工具和数据通道。它们没有按钮，要么在终端或脚本里跑，要么由学根在会话里调用。
 
@@ -47,7 +47,7 @@ order: 120
 - 目录用 `0555`，否则只读文件仍可被删除（`skills/course/course-state.mjs:105-114`）。
 - `verify` 的 `--json` 是标志，第二个非 `--` 位置参数才是看板文件（`skills/course/course-state.mjs:239-243`）。
 - 问题种类固定：目录可写、非只读、缺标记、缺段落、缺当前周、看板缺失/过期/非只读（`skills/course/course-state.mjs:116-141`）。
-- 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:128`）。
+- 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:129`）。
 
 **背后是谁**：[`skills/course/course-state.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-state.mjs)、共享解析 `skills/course/course-parse.mjs`；数据种类 `courses.list`、`check.run`。
 **相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -110,7 +110,7 @@ order: 120
 - 只读：不写文件（`skills/domain/domain.mjs:1-8`）。
 - 科目 id 必须是 `[a-z0-9-]`（`skills/domain/domain.mjs:22`）。
 - 跳过库内符号链接，不把库外内容读进词表（`skills/domain/domain.mjs:38-55`）。
-- 数据通道 `domain.subjects` / `domain.glossary` 分别转成这两条命令（`apps/desktop/src/main/data/handler.ts:137-139`）。
+- 数据通道 `domain.subjects` / `domain.glossary` 分别转成这两条命令（`apps/desktop/src/main/data/handler.ts:138-140`）。
 
 **背后是谁**：[`skills/domain/domain.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/domain.mjs)；数据种类 `domain.subjects`、`domain.glossary`；界面 `apps/desktop/src/renderer/skins/bear/domain-panel.tsx`。
 **相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -161,19 +161,20 @@ order: 120
 
 | kind | 分派到的脚本命令（`handler.ts`） |
 |---|---|
-| `courses.list` | `course/course-state.mjs list <vault>/wiki/courses --json`（`:128`） |
-| `terms.list` | `course/course-terms.mjs list …`（`:130`） |
-| `domain.subjects` | `domain/domain.mjs subjects …`（`:137`） |
-| `reading.today` | `reading/reading-queue.mjs today …`（`:141`） |
-| `shelf.list` | `reading/bookshelf.mjs list …`（`:178`） |
-| `cards.stats` | `wiki-save/flashcards.mjs stats …`（`:219`） |
-| `calendar.month` | `calendar/calendar.mjs month …`（`:242`） |
-| `cycle.day` | `cycle-plan/cycle.mjs day …`（`:253`） |
-| `check.run` | `main/data/check.ts`（vault-lint + course-state verify，`:293`） |
-| `wiki.read` | `main/data/wiki-page.ts` 读取页面（`:307`） |
+| `courses.list` | `course/course-state.mjs list <vault>/wiki/courses --json`（`:129`） |
+| `terms.list` | `course/course-terms.mjs list …`（`:131`） |
+| `domain.subjects` | `domain/domain.mjs subjects …`（`:138`） |
+| `shelf.today` | `reading/bookshelf.mjs today …`（`:144`） |
+| `shelf.list` | `reading/bookshelf.mjs list …`（`:146`） |
+| `cards.stats` | `wiki-save/flashcards.mjs stats …`（`:191`） |
+| `calendar.month` | `calendar/calendar.mjs month …`（`:214`） |
+| `cycle.day` | `cycle-plan/cycle.mjs day …`（`:225`） |
+| `check.run` | `main/data/check.ts`（vault-lint + course-state verify，`:265`） |
+| `wiki.read` | `main/data/wiki-page.ts` 读取页面（`:279`） |
 **规则与限制**：
+- `reading.*` 现在只剩 `reading.sources`（列库内 `raw/`、`clippings/` 下的候选原文，`handler.ts:142`、`main/data/sources.ts:54`）；`reading.today` / `reading.stats` / `reading.queue` / `reading.add` / `reading.review` 都已删，`skills/reading/` 下也没有对应脚本了。
 - 全表看 `handler.ts` 的 `switch (request.kind)`；运行时校验在 `shared/data-guards.ts`，格式非法直接回 `invalid-request`，不碰库（`apps/desktop/src/main/index.ts:333-335`）。
-- 脚本默认 15 秒超时，`cards.sync` 首次全量同步给 120 秒（`apps/desktop/src/main/data/scripts.ts:16,29`；`handler.ts:43,240`）。
+- 脚本默认 15 秒超时，`cards.sync` 首次全量同步给 120 秒（`apps/desktop/src/main/data/scripts.ts:16,29`；`handler.ts:43,212`）。
 - 脚本报错、超时、输出非 JSON 都折成 `script-failed`（`scripts.ts:72-96`）；加一个 kind 要同时改 `DataRequest`、`DataResponseMap`、`data-guards.ts` 的 switch（`apps/desktop/src/shared/data-guards.ts:1-7`）。
 
 **背后是谁**：[`apps/desktop/src/main/data/handler.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/handler.ts)、[`shared/data-protocol.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)、[`shared/data-guards.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-guards.ts)、[`main/data/scripts.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/scripts.ts)。
@@ -187,10 +188,10 @@ data-protocol 里有、但渲染层没有任何调用的 `kind`；以及脚本�
 
 | kind | 现状 | 它做什么（出处） |
 |---|---|---|
-| `cards.sync` | 通道存在且 main 端有实现，但渲染层无一处调用——同步实际由收课 / 制卡提示词驱动学根跑脚本完成。疑似死通道或漏接按钮。 | 直连 AnkiConnect 把未同步卡片写进 Anki 并回填 `<!--ID:-->`（`apps/desktop/src/main/data/handler.ts:233`） |
-| `history.list` | v0.19.1 引入，CHANGELOG 注明「backend only, no UI」。main 端与脚本已实现，无渲染层调用。 | 列出库根 jj 最近 N 天的改动条目及能否撤销（`apps/desktop/src/main/data/handler.ts:289`） |
-| `history.undo` | 同上，撤销库改动的通道无界面。 | 把选中的改动撤回到最早那条之前（`apps/desktop/src/main/data/handler.ts:290`） |
-| `shelf.card` | 通道与脚本都在，但「把 N 句做成卡 →」按钮是发提示词给总控跑脚本，不直接调此 kind。 | 把书页里指定的摘录序号标成已做卡（`apps/desktop/src/main/data/handler.ts:208`） |
+| `cards.sync` | 通道存在且 main 端有实现，但渲染层无一处调用——同步实际由收课 / 制卡提示词驱动学根跑脚本完成。疑似死通道或漏接按钮。 | 直连 AnkiConnect 把未同步卡片写进 Anki 并回填 `<!--ID:-->`（`apps/desktop/src/main/data/handler.ts:205`） |
+| `history.list` | v0.19.1 引入，CHANGELOG 注明「backend only, no UI」。main 端与脚本已实现，无渲染层调用。 | 列出库根 jj 最近 N 天的改动条目及能否撤销（`apps/desktop/src/main/data/handler.ts:261`） |
+| `history.undo` | 同上，撤销库改动的通道无界面。 | 把选中的改动撤回到最早那条之前（`apps/desktop/src/main/data/handler.ts:262`） |
+| `shelf.card` | 通道与脚本都在，但「把 N 句做成卡 →」按钮是发提示词给总控跑脚本，不直接调此 kind。 | 把书页里指定的摘录序号标成已做卡（`apps/desktop/src/main/data/handler.ts:176`） |
 
 **脚本 / 技能命令（无界面入口，只能对学根说或手跑）：**
 
