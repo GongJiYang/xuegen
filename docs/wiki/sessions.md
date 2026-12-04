@@ -4,7 +4,7 @@ order: 100
 
 # 会话与标签页
 
-> 本页对应功能清单「会话与标签页」一组；核对于 2026-12-01，代码提交 6df72fe。
+> 本页对应功能清单「会话与标签页」一组；核对于 2026-12-04，代码提交 639f607。
 
 这一组是「同时开着好几个会话时怎么找回来」。标题栏左边一条页签，放今天的总控和今天开过的课；「＋」（或没页签时的标题 ▾）点开按天分组的会话列表、别处开过的会话，还能开一个不限主题的自由会话。打开今天以前的旧课程会话时，对话栏顶部会提醒你开今天这一节。
 
@@ -33,7 +33,7 @@ order: 100
 - 行按开始时间倒序、按本地日分组合并（`session-list.ts:218-230`）；开始时间取自会话文件名的时间戳（`apps/desktop/src/main/data/sessions.ts:19`）。
 - 点一行经 `guardSwitch`，打开时的角色由行推断：总控→control、课程→course、领域→只读 domain、其余→free（`session-list.ts:113-122`、`apps/desktop/src/renderer/core/board/use-session-list.ts:107-119`）。
 - 列表在每次打开时重新拉一次，新开的会话才看得到（`use-session-list.ts:49-69`）。
-- 「开一门课」只列没学完的课，本周期主课在前、导读在后，其余按标题排序（`apps/desktop/src/renderer/core/board/open-courses.ts:48-80`）。
+- 「开一门课」只列没学完的课，本周期主课（`day.roles[slug] === "main"`）在前、导读（`aux`）在后，其余按标题排序（`apps/desktop/src/renderer/core/board/open-courses.ts:48-81`）。
 
 **背后是谁**：界面 [bear/sessions-popover.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sessions-popover.tsx)；纯函数 [core/board/session-list.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/session-list.ts)、[core/board/open-courses.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/open-courses.ts)；取数 [core/board/use-session-list.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-session-list.ts)；数据种类 `sessions.list`；脚本 [main/data/sessions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/sessions.ts)。
 **相关**：[其他位置的会话](#其他位置的会话) · [标签页](#标签页) · [自由会话](#自由会话) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -59,12 +59,13 @@ order: 100
 
 | 会话种类 | 能写的库内位置 | 出处 |
 |---|---|---|
-| 自由会话 | 所有会话都能写的：`wiki/shelf`、`wiki/reading`、`wiki/knowledge` 的 `extracts`/`flashcards`/`sources`/`synthesis`/`entities`、`wiki/log.md`、`wiki/index.md`；**再加** `wiki/knowledge`（概念页等知识页可直接写）。不能写 `wiki/cycles`、`wiki/subjects*`、`wiki/profile.md`、`wiki/courses*` | `apps/desktop/src/agent/guard/roles.ts:279-311` |
-| 课程会话 | 共享位置；再加 `wiki/subjects`（本科目页）；知识页与课程页只能经 `course_close` 收课写（「讲解偏好」只改这一节，由收课暂存校验） | `roles.ts:302-305,322-324,177-189`；`skills/course/close/rules.mjs:203` |
-| 总控会话 | 共享位置；再加 `wiki/cycles`、`wiki/subjects*`、`wiki/profile.md`；课程页只经 `course_plan`；不直接写知识页 | `roles.ts:291-301,326-342,143-155` |
-| 领域会话 | 只读，写工具一律拒 | `roles.ts:125-127,272,306-307` |
+| 自由会话 | 所有会话都能写的：`wiki/shelf`、`wiki/knowledge` 的 `flashcards`/`sources`/`synthesis`/`entities`、`wiki/log.md`、`wiki/index.md`；**再加** `wiki/knowledge`（概念页等知识页可直接写）。不能写 `wiki/cycles`、`wiki/subjects*`、`wiki/profile.md`、`wiki/courses*` | `apps/desktop/src/agent/guard/roles.ts:278-287,304-308` |
+| 课程会话 | 共享位置；再加 `wiki/subjects`（本科目页）；知识页与课程页只能经 `course_close` 收课写（「讲解偏好」只改这一节，由收课暂存校验） | `roles.ts:278-287,298-301,318-320,169-186`；`skills/course/close/rules.mjs:203` |
+| 总控会话 | 共享位置；再加 `wiki/cycles`、`wiki/subjects*`、`wiki/profile.md`；课程页只经 `course_plan`；不直接写知识页 | `roles.ts:278-287,289-297,322-342,140-152` |
+| 领域会话 | 只读，写工具一律拒 | `roles.ts:123-127,271,302-303` |
 
-- `course_close` 只有课程会话能用，`course_plan` / `cycle_open` 只有总控能用（`roles.ts:143-189`）；日历笔记任何角色都只经 `calendar.mjs` 写，不用文件工具（`roles.ts:346-350`）。
+- `course_close` 只有课程会话能用（`roles.ts:169-186`），`course_plan` / `cycle_open` 只有总控能用（`roles.ts:140-167`）；日历笔记任何角色都只经 `calendar.mjs` / `calendar_write` 写，不用文件工具（`roles.ts:133-135,344-347`）。
+- `wiki/reading` 和 `wiki/knowledge` 下的 `extracts` 子目录已经不在任何规则路径里（`apps/desktop/src/agent/guard/vault-paths.ts:81-108` 的 `rulePaths` 里没有这两项），写权限清单里也不再有它们。
 
 **背后是谁**：开新会话 [core/chat/useChat.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/useChat.ts)、[core/board/use-course-sessions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-course-sessions.ts:387-393)；命令 [core/commands/run-command.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/commands/run-command.ts:43)；角色与写权限 [agent/guard/roles.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[agent/guard/vault-paths.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/vault-paths.ts)（`rulePaths`）。
 **相关**：[会话列表（按天分组弹层）](#会话列表按天分组弹层) · [标签页](#标签页) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

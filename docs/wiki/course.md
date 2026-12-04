@@ -4,7 +4,7 @@ order: 40
 
 # 课程会话（开课、上课、收课）
 
-> 本页对应功能清单「课程会话（开课、上课、收课）」一组；核对于 2026-12-01，代码提交 be9417b。
+> 本页对应功能清单「课程会话（开课、上课、收课）」一组；核对于 2026-12-04，代码提交 639f607。
 
 这一组是一节课从开始到写进库的全过程：点开课、跟着学根学、到「今天学到这里」把结果收进课程页，再决定撤销、改计划、停用或恢复这门课。课上的偏好会记到科目页，整合日还要做周核实；没排课的教材可以在这里排进周期。
 
@@ -33,7 +33,7 @@ order: 40
 **规则与限制**：
 - 「今日要点」标题写「今日要点 · 课程短名 课次」，4–8 条，每条一行术语加定义；同一节课只出一个框（`skills/teach/SKILL.md:57-63`）。
 - 「检查理解」一题一个 `> [!question]` 框，框里只放题干、不放答案；按钮是「我来回答 / 给点提示 / 跳过」（`skills/teach/SKILL.md:71-84`）。
-- 陪读（书房导读、课后读、自读）不出检查理解题，只帮用户读懂那几页（`skills/teach/SKILL.md:54`）。
+- 陪读（书房导读、课后读、自读）不出检查理解题，只帮用户读懂那几页——括号里这三个叫法是技能原文，照抄（`skills/teach/SKILL.md:54`）。
 - 字符图放在 ` ```text ` 围栏里，画完必须跑 `diagram-check.mjs` 校验；节点超过 6 个或连线会交叉时改用 mermaid（`skills/diagram/SKILL.md:10,22,33,46-51`）。
 - 讲课阶段不写任何库文件（`skills/course/SKILL.md:121`）。
 
@@ -99,7 +99,7 @@ order: 40
 - 停用行格式与恢复的顺延由脚本统一处理，原因默认「用户在总进度里停用」（`skills/course/course-stop.mjs:3-6,20`）。
 - 停用课不进周期、不进看板主表（`skills/course/SKILL.md:176`）；停用课也不开课、不收课（`skills/course/SKILL.md:122`）。
 - 恢复只补回上课日，不从停用日往前追（`skills/course/course-stop.mjs:5-6`）。
-- 数据通道 `course.stop` / `course.resume` 在 main 端分派到脚本（`apps/desktop/src/main/data/handler.ts:295-301`），界面不直接写课程页。
+- 数据通道 `course.stop` / `course.resume` 在 main 端分派到脚本（`apps/desktop/src/main/data/handler.ts:267-268`），界面不直接写课程页。
 
 **背后是谁**：界面 [bear/course-stop.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/course-stop.tsx)、[bear/control-panel-blocks.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx)；文案 [core/course-stop/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/course-stop/strings.ts)；视图 [core/course-stop/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/course-stop/view.ts)；脚本 [skills/course/course-stop.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-stop.mjs)。
 **相关**：[改计划 / 顺延](#改计划-顺延) · [开课](#开课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -115,9 +115,9 @@ order: 40
 - 与旧行冲突时只原地替换冲突的那一条，其余几条原样保留（`skills/course/SKILL.md:123`）。
 - 「偏好」提交不被「撤销这次收课」撤销（`apps/desktop/src/agent/tools/course-close-tool.ts:55-62`）。
 - 说「这次…」只在本会话照做，不写文件；`profile.md` 只在用户明确要求时写（`skills/course/SKILL.md:123`）。
-- 课程会话用编辑工具只能写本科目页（`apps/desktop/src/agent/guard/roles.ts:303-320`）。
+- 课程会话用编辑工具只能写本科目页（`apps/desktop/src/agent/guard/roles.ts:298-301,318-320`）。
 
-**背后是谁**：界面 [bear/prefs-block.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/prefs-block.tsx)；视图与数据 [core/prefs/use-prefs.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/prefs/use-prefs.ts)；文案 [core/prefs/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/prefs/strings.ts)；数据种类 `prefs.list` / `prefs.remove`（`apps/desktop/src/main/data/handler.ts:303-305`）；脚本 [skills/course/subject-prefs.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/subject-prefs.mjs)；技能规则 [skills/course/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)。
+**背后是谁**：界面 [bear/prefs-block.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/prefs-block.tsx)；视图与数据 [core/prefs/use-prefs.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/prefs/use-prefs.ts)；文案 [core/prefs/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/prefs/strings.ts)；数据种类 `prefs.list` / `prefs.remove`（`apps/desktop/src/main/data/handler.ts:275-277`）；脚本 [skills/course/subject-prefs.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/subject-prefs.mjs)；技能规则 [skills/course/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)。
 **相关**：[收课](#收课) · [领域小结](https://gongjiyang.github.io/xuegen/domain) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 周核实
@@ -142,10 +142,10 @@ order: 40
 **会发生什么**：按钮把这门资料按当前周期的主课 / 导读位次预填（星期、周期结束日、主课或辅助角色），发一条 `/skill:course 新建课程…` 提示词给总控。总控用 `course_plan` 走暂存：建课程页、用 `schedule` 调 `course-schedule plan` 把课次排到周期结束、校验后提交，登记索引与科目页资料行，再刷新看板。新建的课之后就能从今天页或总进度「开课 →」开始上。
 
 **规则与限制**：
-- 排课是给「已登记没排期」的资料用的；周期课的日期一律服从周期模板，不按表单的开始/截止/休息日（`skills/course/SKILL.md:144-152`）。
-- 主课按周期主项日排，加 `elastic`，不设完结（`apps/desktop/src/renderer/core/board/course-prompts.ts:106-130`）；辅助科目不建课，导读在书房里读（`skills/course/SKILL.md:149`）。
+- 排课是给「已登记没排期」的资料用的；周期课的日期一律服从周期模板，不按表单的开始/截止/休息日（`skills/course/SKILL.md:146-153`）。
+- 主课按周期主项日排，加 `elastic`；辅助课（`placement.role === "aux"`）的提示词写「只铺课、加 elastic，不设完结」（`apps/desktop/src/renderer/core/board/course-prompts.ts:105-131`，`elastic` 在 `:118-119`）；辅助科目不建课，导读在书房里按星期读（`skills/course/SKILL.md:152`）。
 - 日期仍只由 `course-schedule.mjs` 算；`course-schedule plan` 只替换课程页计划表标记之间的表格（`skills/course/course-schedule.mjs:1-18`）。
-- 排不下时脚本报错并给「建议截止日期」，由用户决定延后还是删减，模型不擅自压缩（`skills/course/SKILL.md:173`）。
+- 排不下时脚本报错并给「建议截止日期」，由用户决定延后还是删减，模型不擅自压缩（`skills/course/SKILL.md:153`）。
 - 界面按钮只发提示词，不直接写课程页（`apps/desktop/src/renderer/skins/bear/progress-panel.tsx:150-158`）。
 
 **背后是谁**：界面 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)、[bear/plan-progress.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-progress.tsx)、[bear/progress-groups.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-groups.tsx)；周期位次 [core/board/plan-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/plan-view.ts)（`cyclePlacement`）；提示词 [core/board/course-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/course-prompts.ts)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。
