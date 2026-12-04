@@ -1352,4 +1352,47 @@ describe("controlCard 代读行", () => {
       false,
     );
   });
+
+  it("a 按星期读 (guided) proxy book gets 写今天的要点 and never 读完这段", () => {
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: EMPTY_MONTH,
+      shelf: {
+        planned: null,
+        guided: [proxyBook({ slug: "algs", title: "Algorithms", short: "算法", slot: "guided" })],
+        free: null,
+      },
+    });
+    expect(view?.rows.some((row) => row.action?.kind === "shelfDone")).toBe(false);
+    const write = view?.rows.find((row) => row.action?.kind === "digestWrite");
+    expect(write?.button).toBe("写今天的要点");
+    expect(write?.action).toEqual({ kind: "digestWrite", slug: "algs", short: "算法" });
+  });
+
+  it("a 按星期读 (guided) self book still gets 读完这段", () => {
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: EMPTY_MONTH,
+      shelf: {
+        planned: null,
+        guided: [proxyBook({ slug: "algs", title: "Algorithms", short: "算法", slot: "guided", mode: "self" })],
+        free: null,
+      },
+    });
+    expect(view?.rows.some((row) => row.action?.kind === "shelfDone")).toBe(true);
+    expect(view?.rows.some((row) => row.action?.kind === "digestWrite")).toBe(false);
+  });
+
+  it("a guided proxy book listed in both lists yields one 写今天的要点 row", () => {
+    const guidedProxy = proxyBook({ slug: "algs", title: "Algorithms", short: "算法", slot: "guided" });
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: EMPTY_MONTH,
+      shelf: { planned: null, guided: [guidedProxy], free: null, self: [guidedProxy] },
+    });
+    expect(view?.rows.filter((row) => row.action?.kind === "digestWrite")).toHaveLength(1);
+  });
 });

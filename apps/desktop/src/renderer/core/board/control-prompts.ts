@@ -85,23 +85,15 @@ export function addBookPrompt(request: AddBookRequest): string {
   });
 }
 
-/** 改读法: the small menu picked 自读 / 导读 / 换个节奏; 总控 changes the book page the same way. */
-export function changeModePrompt(book: AskBook, choice: "self" | "guide" | "pace"): string {
+/** 换个节奏: 总控 asks for the pace first, then changes the book page the same way. */
+export function changePacePrompt(book: AskBook): string {
   const head = `/skill:reading 把《${book.short}》（${book.slug}）`;
   const plan = '改完跑 node bookshelf.mjs plan "<库根>" ' + book.slug + " --write 与 index \"<库根>\" --write。";
-  const byChoice = {
-    self:
-      `${head}改成自读：按 reading 技能的新规矩改书页——slot: free、pace: segments（按目录切，一段 ≤ 20 页；` +
-      `已读过的段不动、读到哪不变）、days 按书的难易定、写上 reason；${plan}`,
-    guide:
-      `${head}改成导读：slot: guided、days 用周模板里导读排的那几天、limit: 45、一节一段（不受 20 页限；` +
-      `已读过的段不动）；${plan}`,
-    pace:
-      `${head}换个节奏：先问我一周想读几天、一段大概多少页，再按新规矩改 days 与 ## 分段` +
-      `（一段 ≤ 20 页，已读过的段不动），${plan}`,
-  } as const;
+  const text =
+    `${head}换个节奏：先问我一周想读几天、一段大概多少页，再按新规矩改 days 与 ## 分段` +
+    `（一段 ≤ 20 页，已读过的段不动），${plan}`;
   return withActionMarker(
-    `${byChoice[choice]}回话里别说这本书是哪天排的、哪天开始的（书页的 started 是开读日，不是排的日子）。\n${strings.panel.askConfirm}`,
+    `${text}回话里别说这本书是哪天排的、哪天开始的（书页的 started 是开读日，不是排的日子）。\n${strings.panel.askConfirm}`,
     "ask",
     {
       slug: book.slug,

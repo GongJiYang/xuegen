@@ -86,6 +86,23 @@ describe("Bear Planbook", () => {
     expect(screen.getByText(strings.planbook.ankiToday(42))).toBeTruthy();
   });
 
+  it("周视图表头与月视图说明用新行道名：按星期读 / 自己读，不再写导读 / 自读", () => {
+    const { container } = render(<Planbook {...props({})} />);
+    const labels = [...container.querySelectorAll(".bear-pb-lh b")].map((node) => node.textContent ?? "");
+    expect(labels).toContain("按星期读");
+    expect(labels).toContain("自己读");
+    expect(labels).not.toContain("导读");
+    expect(labels).not.toContain("自读");
+    expect(strings.planbook.monthFoot).toBe(
+      "上行主课，下行按星期读的书。自己读的书每天都有，不在月视图里逐格列。",
+    );
+    cleanup();
+    const month = render(
+      <Planbook {...props({ view: "month", week: null, month: [day("2026-11-11", "深度")] })} />,
+    );
+    expect(month.container.querySelector(".bear-pb-foot")?.textContent).toBe(strings.planbook.monthFoot);
+  });
+
   it("点格子调 onOpenDay", async () => {
     const onOpenDay = vi.fn();
     const { container } = render(<Planbook {...props({ onOpenDay })} />);

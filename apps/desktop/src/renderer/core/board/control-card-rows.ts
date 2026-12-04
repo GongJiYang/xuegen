@@ -165,12 +165,19 @@ export function shelfRows(shelf: ShelfToday): ControlCardRow[] {
  * The 代读 rows: every in-reading proxy book, one row each. A block still to
  * write today asks 「写今天的要点」; a written one opens 「看要点」 and shows
  * done once seen. A finished proxy book produces no row.
+ *
+ * 按星期读 (guided) proxy books are included: they read like any other proxy
+ * book, and a 读完这段 row would be rejected by `bookshelf.mjs done`.
  */
 export function proxyRows(shelf: ShelfToday): ControlCardRow[] {
   const card = shelfReadingStrings;
   const rows: ControlCardRow[] = [];
-  for (const book of shelf.self ?? []) {
+  const books = [...(shelf.self ?? []), ...shelf.guided.filter((book) => book.mode === "proxy")];
+  const seen = new Set<string>();
+  for (const book of books) {
     if (book.mode !== "proxy") continue;
+    if (seen.has(book.slug)) continue;
+    seen.add(book.slug);
     if (book.doneToday && book.doneChunk !== null) {
       rows.push({
         group: "read",
@@ -199,11 +206,14 @@ export function proxyRows(shelf: ShelfToday): ControlCardRow[] {
 /**
  * The 导读 rows: the guided books due today, one row each. They sit in the
  * 阅读 group before 课后读 and mark done through the same `shelfDone` path.
+ * A proxy book among them is skipped: it only gets its digest rows from
+ * `proxyRows`, since `bookshelf.mjs done` refuses a 读完一段 on a proxy book.
  */
 export function guidedRows(shelf: ShelfToday): ControlCardRow[] {
   const card = strings.control.card;
   const rows: ControlCardRow[] = [];
   for (const book of shelf.guided) {
+    if (book.mode === "proxy") continue;
     const row = bookRow(card.guidedPrefix, book, guidedSub);
     if (row !== null) rows.push(row);
   }

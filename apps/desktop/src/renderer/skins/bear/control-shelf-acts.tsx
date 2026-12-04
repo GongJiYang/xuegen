@@ -5,7 +5,7 @@ import { RadioGroup } from "radix-ui";
 import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
-import { changeModePrompt, setTargetPrompt } from "../../core/board/control-prompts.js";
+import { changePacePrompt, setTargetPrompt } from "../../core/board/control-prompts.js";
 
 type ModeChoice = "self" | "proxy" | "course";
 
@@ -73,7 +73,7 @@ export function ModeMenu({
           className="bear-cp-link"
           onClick={() => {
             setOpen(false);
-            onAsk(changeModePrompt(book, "pace"));
+            onAsk(changePacePrompt(book));
           }}
         >
           {s.repace}
