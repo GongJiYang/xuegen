@@ -121,11 +121,11 @@ const NARROW_BY_DESIGN = new Set<keyof RulePaths>(["courses", "coursesBoard", "c
  */
 const BASH_ONLY = new Set<keyof RulePaths>(["rawIntake"]);
 
-const ALLOWED_DOMAINS = ["127.0.0.1:8765"];
+const ALLOWED_DOMAINS = ["127.0.0.1:8765", "arxiv.org", "export.arxiv.org"];
 
 describe("sandboxConfigFor — 形状", () => {
   for (const { name, role } of ROLES) {
-    it(`${name}：网络只放 127.0.0.1:8765，不设 allowLocalBinding`, () => {
+    it(`${name}：网络只放 127.0.0.1:8765 与 arXiv，不设 allowLocalBinding`, () => {
       const config = sandboxConfigFor(role, roots, canon);
       expect(config.network.allowedDomains).toEqual(ALLOWED_DOMAINS);
       // 11-10 定：不开本地端口绑定，Anki 走代理的放行域名。

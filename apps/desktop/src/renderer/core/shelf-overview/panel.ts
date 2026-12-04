@@ -24,7 +24,7 @@ export function overviewPanel(resource: ShelfOverviewResource): ShelfOverviewPan
     onSelect: resource.select,
     view:
       state.status === "ready"
-        ? { status: "ready", value: state.value === null ? null : shelfOverviewView(state.value) }
+        ? { status: "ready", value: state.value === null ? null : shelfOverviewView(state.value, resource.item) }
         : state,
   };
 }
