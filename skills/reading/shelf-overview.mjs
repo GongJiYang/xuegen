@@ -20,6 +20,7 @@ import {
   chunksOf,
   field,
   guidedRows,
+  isPaced,
   loadBook,
   loadBooks,
   parseCoreRead,
@@ -203,16 +204,17 @@ async function courseLessons(vault, slug, today) {
 // ---- 自读块 ----
 
 // 分段 → 自读块，每块记下它来自第几段（section，从 1 起）。导读书一段一块；
-// 自读书按 chunksOf 逐段切（chunksOf 本来就是按分段顺序逐段切，这里按段单独调一次
+// `pace: segments` 的自读书也一段一块（与 `bookshelf.mjs selfChunks` 一致）；
+// 其余自读书按 chunksOf 逐段切（chunksOf 本来就是按分段顺序逐段切，这里按段单独调一次
 // 只为记下段号）。相邻两节共用边界页时按段号归节，不按页码找。
-function sectionChunks(segments, slot) {
+function sectionChunks(segments, page) {
   const chunks = [];
+  const oneEach = bookSlot(page) === "guided" || isPaced(page);
   segments.forEach((segment, i) => {
     const section = i + 1;
-    const own =
-      slot === "guided"
-        ? [{ from: segment.from, to: segment.to }]
-        : chunksOf([segment]).map((chunk) => ({ from: chunk.from, to: chunk.to }));
+    const own = oneEach
+      ? [{ from: segment.from, to: segment.to }]
+      : chunksOf([segment]).map((chunk) => ({ from: chunk.from, to: chunk.to }));
     for (const chunk of own) {
       chunks.push({
         index: chunks.length + 1,
@@ -234,7 +236,7 @@ async function selfReadBlocks(vault, slug, page, today) {
   const position = bookPosition(page);
   const segments = parseSegments(page.body);
   // 导读的一段 = `## 分段` 里的一行，不按 10 页切。
-  const chunks = sectionChunks(segments, slot);
+  const chunks = sectionChunks(segments, page);
   if (slot === "guided" && status !== "paused") {
     return guidedRows(page, today).map((row, i) => ({
       index: row.index,
