@@ -154,7 +154,7 @@ function selfRow(overview: ShelfOverview, guided: boolean, hasLecture: boolean, 
   return { kind, label, bar: { done, today }, chips: null, text, note: note.join(" · ") };
 }
 
-/** The 三行对照: 主课讲 / 课后读 / 自读, or one 导读 row for a guided book. */
+/** The 三行对照: 主课讲 / 课后读 / 自己读, or one 按星期读 row for a guided book. */
 export function summaryOf(overview: ShelfOverview, guided: boolean, hasLecture: boolean, hasAfter: boolean): OverviewSummary[] {
   const scope = overview.sections.reduce((sum, section) => sum + spanOf(section), 0);
   if (guided) return [selfRow(overview, true, false, scope)];

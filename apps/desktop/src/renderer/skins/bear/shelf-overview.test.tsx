@@ -14,7 +14,7 @@ import { ShelfOverviewBlock } from "./shelf-overview.js";
 
 afterEach(cleanup);
 
-/** Section `i` of 1..9: ten pages each, one lesson, one 自读 block. */
+/** Section `i` of 1..9: ten pages each, one lesson, one 自己读 block. */
 function section(i: number): ShelfOverviewSection {
   const date = `2026-12-0${i}`;
   return {

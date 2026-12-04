@@ -1,6 +1,6 @@
 /**
- * The 书房 progress table of one book: the 三行对照 summary (主课讲 / 课后读 / 自读,
- * or one 导读 row) and one row per `## 分段` section (design ④ 6–8; summary
+ * The 书房 progress table of one book: the 三行对照 summary (主课讲 / 课后读 / 自己读,
+ * or one 按星期读 row) and one row per `## 分段` section (design ④ 6–8; summary
  * redrawn 11-30, shelf-overview-1130 方案 B).
  *
  * Data: `shelf.overview`. Pure functions only — today and the target date come
@@ -31,7 +31,7 @@ export interface OverviewRow {
   /** null when the book has no 主课讲 / 课后读 column. */
   lecture: OverviewCell | null;
   after: OverviewCell | null;
-  /** The 自读 cell, or the 导读 cell for a guided book. */
+  /** The 自己读 cell, or the 按星期读 cell for a guided book. */
   self: OverviewCell;
 }
 export interface OverviewSkipRow { title: string; pages: string; text: string }

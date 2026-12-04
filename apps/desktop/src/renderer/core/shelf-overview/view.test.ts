@@ -47,7 +47,7 @@ const withBlocks = (
 
 describe("shelfOverviewView · 表", () => {
   it("names the columns of a planned book", () => {
-    expect(view.columns).toEqual(["章节", "页", "主课讲", "课后读", "自读"]);
+    expect(view.columns).toEqual(["章节", "页", "主课讲", "课后读", "自己读"]);
   });
 
   it("fills one row per section", () => {
@@ -89,15 +89,15 @@ describe("shelfOverviewView · 表", () => {
   });
 });
 
-describe("shelfOverviewView · 导读书与别的书", () => {
-  it("keeps a guided book on one 导读 row", () => {
+describe("shelfOverviewView · 按星期读书与别的书", () => {
+  it("keeps a guided book on one 按星期读 row", () => {
     const guided = shelfOverviewView({ ...BOOK, slot: "guided" });
-    expect(guided.columns).toEqual(["章节", "页", "导读"]);
+    expect(guided.columns).toEqual(["章节", "页", "按星期读"]);
     expect(guided.rows.every((row) => row.lecture === null && row.after === null)).toBe(true);
     expect(guided.rows[1]?.self).toEqual({ text: "今天读 · pp.21–30", note: null, tone: "now" });
     expect(guided.rows[0]?.self).toEqual({ text: "读过", note: "11-28 – 11-29", tone: "done" });
     expect(guided.meta).toBe("目标 12-10");
-    expect(guided.summary).toEqual([{ kind: "guided", label: "导读", bar: { done: 25, today: 12.5 }, chips: null, text: "2 / 8 节 · 今天读 pp.21–30", note: "预计 12-05 读完" }]);
+    expect(guided.summary).toEqual([{ kind: "guided", label: "按星期读", bar: { done: 25, today: 12.5 }, chips: null, text: "2 / 8 节 · 今天读 pp.21–30", note: "预计 12-05 读完" }]);
   });
 
   it("drops the rows a book has no data for", () => {
@@ -107,13 +107,13 @@ describe("shelfOverviewView · 导读书与别的书", () => {
       sections: BOOK.sections.map((section) => ({ ...section, lessons: [], afterReads: [] })),
     });
     expect(bare.summary.map((row) => row.kind)).toEqual(["self"]);
-    expect(bare.columns).toEqual(["章节", "页", "自读"]);
+    expect(bare.columns).toEqual(["章节", "页", "自己读"]);
     expect(bare.rows.every((row) => row.lecture === null && row.after === null)).toBe(true);
   });
 
   it("opens on the last section once everything is read", () => {
     const done = shelfOverviewView(withBlocks({ ...BOOK, nowPage: null }, (blocks) => ({ ...blocks, read: blocks.total, today: null })));
-    expect(done.summary.at(-1)).toEqual({ kind: "self", label: "自读", bar: { done: 100, today: null }, chips: null, text: "8 / 8 段 · 读完", note: null });
+    expect(done.summary.at(-1)).toEqual({ kind: "self", label: "自己读", bar: { done: 100, today: null }, chips: null, text: "8 / 8 段 · 读完", note: null });
     expect(done.rows.map((row) => row.current)).toEqual([false, false, false, true]);
     expect(done.rows.map((row) => row.folded)).toEqual([true, true, true, false]);
     expect(done.foldCount).toBe(3);
@@ -125,7 +125,7 @@ describe("shelfOverviewView · 导读书与别的书", () => {
     );
     expect(undated.rows[0]?.self.text).toBe("2 段 · 还没排日子");
     expect(undated.meta).toBe("目标 12-10");
-    expect(undated.summary.at(-1)).toEqual({ kind: "self", label: "自读", bar: { done: 0, today: null }, chips: null, text: "0 / 8 段", note: "还没排日子 · 比主课晚 20 页" });
+    expect(undated.summary.at(-1)).toEqual({ kind: "self", label: "自己读", bar: { done: 0, today: null }, chips: null, text: "0 / 8 段", note: "还没排日子 · 比主课晚 20 页" });
     expect(undated.rows.map((row) => row.current)).toEqual([true, false, false, false]);
   });
 });
@@ -137,7 +137,7 @@ describe("shelfOverviewView · 三行对照", () => {
         text: "讲到 p.20（D1）· 下一讲 D2 · 12-02", note: "预计 12-02 讲完" },
       { kind: "after", label: "课后读", bar: null, chips: ["owe"],
         text: "还欠 1 处 · 6 页", note: "最早原排 11-21" },
-      { kind: "self", label: "自读", bar: { done: 25, today: 12.5 }, chips: null,
+      { kind: "self", label: "自己读", bar: { done: 25, today: 12.5 }, chips: null,
         text: "2 / 8 段 · 今天第 3 段 · pp.21–30", note: "预计 12-05 读完" },
     ]);
   });
@@ -172,19 +172,19 @@ describe("shelfOverviewView · 三行对照", () => {
       text: "不欠 · 读过 1 处", note: null });
   });
 
-  it("says how far 自读 trails the lectures", () => {
+  it("says how far 自己读 trails the lectures", () => {
     const behind = shelfOverviewView({ ...BOOK, nowPage: 1, sections: BOOK.sections.map((section) => ({
       ...section,
       blocks: { ...section.blocks, read: 0, today: section.index === 1 ? { index: 1, from: 1, to: 10 } : null },
     })) });
-    expect(behind.summary[2]).toEqual({ kind: "self", label: "自读", bar: { done: 0, today: 12.5 }, chips: null,
+    expect(behind.summary[2]).toEqual({ kind: "self", label: "自己读", bar: { done: 0, today: 12.5 }, chips: null,
       text: "0 / 8 段 · 今天第 1 段 · pp.1–10", note: "预计 12-05 读完 · 比主课晚 20 页" });
   });
 
   it("never says 今天 for a queued book", () => {
     const queued = shelfOverviewView(withBlocks({ ...BOOK, status: "queued", nowPage: 1 },
       (blocks) => ({ ...blocks, read: 0, today: null })));
-    expect(queued.summary.at(-1)).toEqual({ kind: "self", label: "自读", bar: { done: 0, today: null }, chips: null,
+    expect(queued.summary.at(-1)).toEqual({ kind: "self", label: "自己读", bar: { done: 0, today: null }, chips: null,
       text: "排队", note: "11-28 开始 · 预计 12-05 读完" });
     expect(queued.summary.some((row) => row.text.includes("今天第"))).toBe(false);
   });
@@ -192,7 +192,7 @@ describe("shelfOverviewView · 三行对照", () => {
   it("marks a paused book without a finish date", () => {
     const paused = shelfOverviewView({ ...BOOK, status: "paused", sections: BOOK.sections.map((section) => ({
       ...section, blocks: { ...section.blocks, today: null } })) });
-    expect(paused.summary.at(-1)).toEqual({ kind: "self", label: "自读", bar: { done: 25, today: null }, chips: null,
+    expect(paused.summary.at(-1)).toEqual({ kind: "self", label: "自己读", bar: { done: 25, today: null }, chips: null,
       text: "2 / 8 段 · 暂停", note: null });
   });
 });
@@ -220,8 +220,8 @@ describe("book 切换", () => {
   it("groups the books by slot and status", () => {
     expect(tabs).toEqual([
       { slug: "a", label: "A" },
-      { slug: "g", label: "G（导读）" },
-      { slug: "h", label: "H（导读 · 暂停）" },
+      { slug: "g", label: "G（按星期读）" },
+      { slug: "h", label: "H（按星期读 · 暂停）" },
       { slug: "f", label: "F" },
       { slug: "c", label: "C（排队）" },
       { slug: "b", label: "B（排队）" },
