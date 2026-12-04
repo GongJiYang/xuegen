@@ -581,8 +581,8 @@ export type ToolId = "progress" | "reading" | "cards" | "calendar" | "skills";
 /**
  * A field inside a tool window a command can focus once it is open.
  *
- * Used by `/加入阅读`, which opens the reading window and puts the cursor in the
- * add box.
+ * Used by `/阅读`, which opens the reading window and puts the cursor in the
+ * reading field. The bare skin's add box still uses it.
  */
 export type ToolFocus = "reading-add";
 
@@ -688,8 +688,9 @@ export interface ReadingPanelProps extends ToolPanelProps, ShelfOverviewProps {
   /**
    * A field the panel should focus as soon as it is mounted/shown.
    *
-   * `/加入阅读` opens the reading window with `reading-add`, so the cursor lands
-   * in the add box; the panel reports back via {@link onFocusHandled}.
+   * `/阅读` opens the reading window with `reading-add`, so the cursor lands
+   * in the reading field; the bare skin's add box still uses it. The panel
+   * reports back via {@link onFocusHandled}.
    */
   focus?: ToolFocus | undefined;
   /** Called once the requested focus has been applied, so core clears it. */

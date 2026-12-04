@@ -43,7 +43,6 @@ export const BUILTIN_COMMANDS: SlashCommand[] = [
   { command: "/进度", group: "打开", description: strings.commands.progress },
   { command: "/日历", group: "打开", description: strings.commands.calendar },
   { command: "/阅读", group: "打开", description: strings.commands.readingOpen },
-  { command: "/加入阅读", group: "打开", description: strings.commands.addReading },
   { command: "/技能", group: "打开", description: strings.commands.skills },
 ];
 

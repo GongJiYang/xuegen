@@ -22,7 +22,7 @@ describe("commandEffect", () => {
 
   it("maps tool commands", () => {
     expect(commandEffect("/进度")).toEqual({ kind: "tool", tool: "progress" });
-    expect(commandEffect("/加入阅读")).toEqual({ kind: "tool", tool: "reading", focus: "reading-add" });
+    expect(commandEffect("/加入阅读")).not.toEqual({ kind: "tool", tool: "reading", focus: "reading-add" });
     expect(commandEffect("/阅读")).toEqual({ kind: "tool", tool: "reading", focus: "reading-add" });
     expect(commandEffect("/日历")).toEqual({ kind: "tool", tool: "calendar" });
     expect(commandEffect("/技能")).toEqual({ kind: "tool", tool: "skills" });

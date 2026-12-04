@@ -69,7 +69,7 @@ export interface ShellPanelsArgs {
   startedToday: Record<string, boolean>;
   resume: ResumePoint | null;
   agentReady: boolean;
-  /** The tool field to focus once its window opens (`/加入阅读`). */
+  /** The tool field to focus once its window opens (`/阅读`). */
   pendingFocus: ToolFocus | null;
   onFocusHandled(): void;
   /** `controller.sendCommand` — the card-drafting prompt goes through it. */

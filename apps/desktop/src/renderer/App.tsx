@@ -197,7 +197,7 @@ export function App() {
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
-  // reading add box after /加入阅读). Cleared after the panel consumes it.
+  // reading field after /阅读). Cleared after the panel consumes it.
   const [pendingFocus, setPendingFocus] = useState<ToolFocus | null>(null);
   const updateBar = useUpdate();
 

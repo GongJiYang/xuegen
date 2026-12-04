@@ -152,8 +152,7 @@ export const strings = {
     progress: "总进度",
     calendar: "日历",
     skills: "全部技能",
-    addReading: "把文章加入阅读队列",
-    readingOpen: "阅读队列",
+    readingOpen: "书房：在读的书和论文",
     makeCards: "起草卡片，确认后才写",
     unknown: "没有这个命令",
     skillFallback: "使用该技能",
@@ -720,12 +719,9 @@ export const strings = {
     priorityHigh: "高",
     priorityMedium: "中",
     priorityLow: "低",
-    todayCaption: "今天该读",
     queueCaption: (dueToday: number, total: number): string => `今天该读（${dueToday}）· 队列共 ${total} 篇`,
     added: (title: string, due: string): string => `已加入：${title}，${due}`,
     dueToday: "今天",
-    dueOverdue: (days: number): string => `逾期 ${days} 天`,
-    dueNone: "未排期",
     next: "下次接着读",
     postpone: "推迟",
     done: "读完",
@@ -737,22 +733,15 @@ export const strings = {
     empty: "队列是空的。上面粘贴一篇文章开始。",
     footnote: "读原文和跟学根学可以分开两天：这里只管读与摘录。",
     clipped: "已交给学根剪藏",
-    noUrlHint: "输入库内路径，或粘贴网址交给学根剪藏。",
     notStarted: "未开始",
     readOn: "接着读",
     clip: "剪藏",
-    priorityMark: "优先",
-    positionAt: (position: string): string => `读到 ${position}`,
     later: "之后",
-    nowEmpty: "今天没有要读的。",
-    laterEmpty: "队列里没有其他文章。",
-    errorNoSource: "原文必须位于 raw/ 或 clippings/ 下。",
     shelfPlanned: "书房 · 在读",
     shelfGuided: "按星期读",
     shelfQueue: "排队",
     shelfFree: "书房 · 也在读",
     shelfFreeEmpty: "还没有。跟总控说「我想读《…》」，学根登记这本书、切好每天一段、算出读完日期。",
-    shelfArticles: "文章与摘录",
     shelfMeta: (position: number, total: number, end: string): string =>
       `已读 ${position} / ${total} 段 · 每天一段（≤ 20 页）· 预计 ${end} 读完`,
     shelfGuidedMeta: (position: number, total: number, end: string): string =>
@@ -805,7 +794,6 @@ export const strings = {
     unsyncedCount: (n: number): string => `待同步 ${n}`,
     dueTodayCount: (n: number): string => `今日到期 ${n}`,
     reviewedTodayCount: (n: number): string => `今日已复习 ${n}`,
-    extractsCount: (n: number): string => `${n} 条摘录待制卡`,
     saved: (deck: string): string => `已存入 ${deck}`,
   },
   calendar: {
@@ -983,11 +971,6 @@ export const strings = {
     tileCards: (count: number): string => (count === 0 ? "全部已同步" : `${count} 张待同步`),
     tileCardsSub: (total: number, decks: number): string => `共 ${total} 张 · ${decks} 个牌组`,
     tileCardsBroken: (total: number, broken: number): string => `共 ${total} 张 · ${broken} 张格式不全`,
-    /** The mode tag a 书房 row shows next to its progress. */
-    shelfModes: { "after-self": "课后读 + 自读", self: "自读", guide: "导读" } as Record<
-      "after-self" | "self" | "guide",
-      string
-    >,
     /** A reading book's meta: 「预计 01-30 读完 · 目标 01-15，会晚 15 天」. */
     bookMeta: (end: string, target: string | null): string =>
       `预计 ${end.slice(5)} 读完` +

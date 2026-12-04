@@ -58,7 +58,7 @@ describe("command table", () => {
     const all = allCommands(SKILLS);
     expect(filterCommands(all, "").some((entry) => entry.group === "技能")).toBe(false);
     expect(filterCommands(all, "深度").map((entry) => entry.command)).toEqual(["/深度"]);
-    expect(filterCommands(all, "阅读").map((entry) => entry.command)).toEqual(["/阅读", "/加入阅读"]);
+    expect(filterCommands(all, "阅读").map((entry) => entry.command)).toEqual(["/阅读"]);
     expect(filterCommands(all, "字符图").map((entry) => entry.command)).toEqual(["/skill:diagram"]);
   });
 
