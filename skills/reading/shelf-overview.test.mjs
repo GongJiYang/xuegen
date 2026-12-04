@@ -311,6 +311,62 @@ test("overview：导读书一段一块，不按 10 页切", async () => {
   }
 });
 
+// pace: segments 的自读书：`## 分段` 一行就是一块（与 bookshelf.mjs selfChunks 一致）。
+// 相邻两段共用边界页 17，position 2：前两段已读。
+function pacedPage({ paced = true } = {}) {
+  const fm = [
+    "kind: book",
+    "slot: free",
+    "status: reading",
+    'title: "Paced Book"',
+    'short: "PB"',
+    "started: 2026-11-20",
+    "position: 2",
+  ];
+  if (paced) fm.push("pace: segments");
+  const body = [
+    "# Paced Book",
+    "",
+    "## 分段",
+    "1. Ch1 §1.1 pp.6–17",
+    "2. Ch1 §1.2 pp.17–28",
+    "3. Ch2 §2.1 pp.29–45",
+    "",
+    "## 读书记录",
+    "- 2026-11-21: 第 1 段 Ch1 §1.1 pp.6–17 读完",
+    "- 2026-11-22: 第 2 段 Ch1 §1.2 pp.17–28 读完",
+    "",
+  ];
+  return `---\n${fm.join("\n")}\n---\n\n${body.join("\n")}`;
+}
+
+test("overview：pace: segments 的自读书一段一块，不按 10 页切", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, pacedPage());
+    const result = await overview(vault, "book", TODAY);
+    assert.equal(result.slot, "free");
+    for (const section of result.sections) assert.equal(section.blocks.total, 1);
+    assert.equal(result.sections[0].blocks.read, 1);
+    assert.equal(result.sections[1].blocks.read, 1);
+    assert.equal(result.sections[2].blocks.read, 0);
+    assert.equal(result.nowPage, 29);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：自读书没写 pace 仍按 10 页切", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, pacedPage({ paced: false }));
+    const result = await overview(vault, "book", TODAY);
+    assert.equal(result.sections[0].blocks.total, 2);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
 test("overview：停用的课不算主课", async () => {
   const vault = await makeVault();
   try {
