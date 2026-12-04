@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v0.21.0 — 2026-12-04
+
+- Desktop + skills: 读书重设计 — every book has one 读法: 自己读 (read it yourself), 代读 (学根 reads a segment a day and writes 要点 into the book page 「## 要点 · 第 N 段」, only when you press 「写今天的要点」) or 跟课读 (a main course's textbook keeps only its 课后读, no schedule); plus a per-book 做卡 switch. Scripts `bookshelf.mjs mode / cards / digest next|save|seen|show`; data `shelf.mode / shelf.cards / shelf.digestShow / shelf.digestSeen`.
+- Desktop + skills: papers join 书房 — 「论文」 tab with 待读 (by priority, never scheduled, read only when you press 代读 / 自己读) and 读完 with 「看要点」; 「加论文」 form (arXiv link or PDF path, priority, 做卡); one page per paper in `knowledge/sources/`, five-part 要点. New `papers.mjs`; data `papers.*`. The sandbox now reaches arxiv.org, and bash may copy / download originals into `raw/books/` and `raw/papers/` only.
+- Desktop: 今日卡 shows a 代读 row per book (「写今天的要点」 → 「看要点」, ticked once seen); 本周 / 月 grids skip 代读 books; 计划本 lanes are 主课 / 课后读 / 按星期读 / 自己读.
+- Desktop: 书房 dialog follows the 读法 — the book switcher tags 按星期读 / 代读 / 跟课读 instead of 排队 / 暂停; a 跟课读 book's progress table shows only 主课讲 and 课后读; a 代读 book's shows one 代读 row and each section's 要点.
+- Removed 渐进阅读: the reading queue, 摘录页, 剪藏, the 「文章与摘录」 panel and `/加入阅读` are gone (`reading-queue.mjs` deleted); 书页「## 摘录」 and 课后读 stay.
+- Skills: 收课 card drafts go to a chapter sub-deck (e.g. `Mathematics::DiscreteMath::EppCh3`, `Programming::CTM::Ch3`), never straight into the subject deck.
+- Fix: the whole-book progress table counted each `pace: segments` segment twice (Models showed 52 segments instead of 26).
+- Fix: adding a book from an epub path no longer produced a broken file name, and the epub is copied into the vault; wording unified (书房 ≤ 20 页, 课后读, 课程会话全程中文).
+- Fix: skills switched off in the 技能 panel are no longer loaded at all (from the next new session), so the model can't pick them on its own; they were only hidden from the / menu before.
+- Docs: the GitHub wiki site — every feature group has a page (源码出处 for each fact), a 技能地图 page, and a sidebar generated from each page's `order:`.
+
 ## v0.20.0 — 2026-12-01
 
 - Desktop: 书房 progress table — a book's whole-book view (主课讲 / 课后读 / 自读 rows, per-section table, 「这本不读」), switched per book; data `shelf.overview` from `shelf-overview.mjs overview`.
