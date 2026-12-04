@@ -55,7 +55,7 @@ description: 书房里整本书的读法与进度（「我想读《…》」、�
 ## 论文
 
 - 论文一篇一页：`wiki/knowledge/sources/<日期>-<slug>.md`，要点写在页里 `## 要点`；**不排日子、不上今日卡**，待读按优先级（高 → 中 → 低）。
-- **收进来**（用户粘链接 / PDF 路径，或界面「加论文」发来的话）：arXiv 链接 → `curl -L -o "<库根>/raw/papers/<slug>.pdf" https://arxiv.org/pdf/<编号>`；本地 PDF → `cp`；读首页取标题、作者、年份、页数；`node "$P" add "<库根>" --title … --file raw/papers/<slug>.pdf --url … --authors … --year … --pages … --priority <高中低对应 high/medium/low，没说就 medium> --cards <on/off，没说 off>`。只收进来，**不读**。超过 60 页的提醒用户「这更像一本书，要不要用加一本书」。
+- **收进来**（用户粘链接 / PDF 路径，或界面「加论文」发来的话）：arXiv 链接 → `curl -L -o "<库根>/raw/papers/<slug>.pdf" https://arxiv.org/pdf/<编号>`；本地 PDF → `cp`；读首页取标题、作者、年份、页数；`node "$P" add "<库根>" --title … --file raw/papers/<slug>.pdf --url … --authors … --year … --pages … --priority <高中低对应 high/medium/low，没说就 medium> --cards <on/off，没说 off>`。只收进来，**不读**。超过 60 页的提醒用户「这更像一本书，要不要用加一本书」。沙盒只放行 arXiv；别的网址下载会被拦，请用户先把 PDF 存到本机再给路径。
 - **找论文**：用户说方向时用 arXiv 工具搜，列 3–5 篇（标题、年份、一句话），用户说「收这篇」才收。
 - **代读**（用户点「代读」或说「代读这篇」）：一次读完全文（`pdftotext` 每次 ≤ 10 页），写要点五栏（`### 要解决什么问题`、`### 怎么做的`、`### 结果`、`### 局限`、`### 跟你在学的`，每条带页码）到临时文件，`node "$P" done "<库根>" <slug> --mode proxy --text-file <临时文件>`；对话里一句「要点写好了」。
 - **自己读**：照下面「陪读」陪用户读这篇；用户说读完了，学根照同样五栏写要点、`done --mode self`，请用户看一眼核对。

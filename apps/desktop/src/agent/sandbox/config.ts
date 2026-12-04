@@ -107,7 +107,9 @@ function withoutVault(root: string, vault: string): boolean {
  *
  * `allowLocalBinding` is deliberately unset: it would open every local port,
  * while AnkiConnect on `127.0.0.1:8765` is already reachable as an allowed
- * domain literal through the proxy (see the batch self-test).
+ * domain literal through the proxy (see the batch self-test). The two arXiv
+ * domains are for 书房「加论文」downloading PDFs (approved by the user on
+ * 12-04); no other external network access is allowed.
  */
 export function sandboxConfigFor(role: SessionRole, roots: Roots, canon: CanonFn): SandboxRuntimeConfig {
   const rules = rulePaths(roots, canon);
@@ -121,7 +123,7 @@ export function sandboxConfigFor(role: SessionRole, roots: Roots, canon: CanonFn
   ).filter((root) => withoutVault(root, roots.vault));
   return {
     network: {
-      allowedDomains: ["127.0.0.1:8765"],
+      allowedDomains: ["127.0.0.1:8765", "arxiv.org", "export.arxiv.org"],
       deniedDomains: [],
     },
     filesystem: {
