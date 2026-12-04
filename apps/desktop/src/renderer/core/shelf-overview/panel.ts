@@ -14,6 +14,8 @@ export interface ShelfOverviewPanel {
 export interface ShelfOverviewProps {
   /** The 书房 dialog's whole-book progress (batch6-shelf ④ 6–8); absent where nothing feeds it (the gallery). */
   shelfOverview?: ShelfOverviewPanel | undefined;
+  /** 弹框里的「看要点」: close the dialog and open the digest in the 总控 reader. */
+  onViewDigest?: ((slug: string, short: string, index: number) => void) | undefined;
 }
 
 export function overviewPanel(resource: ShelfOverviewResource): ShelfOverviewPanel {

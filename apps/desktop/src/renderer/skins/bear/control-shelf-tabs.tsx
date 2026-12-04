@@ -58,6 +58,7 @@ export function ShelfTabs(props: ControlPanelProps) {
             onSetMode={props.onSetMode}
             onSetCards={props.onSetCards}
             onViewDigest={props.onViewDigest}
+            onOpenBook={(slug) => props.onOpenShelf(slug)}
           />
           <Unplanned items={props.unplanned} />
           <p className="bear-cp-foot">

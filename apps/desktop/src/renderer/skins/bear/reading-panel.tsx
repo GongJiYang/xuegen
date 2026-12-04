@@ -10,6 +10,7 @@ import type { ReadingPanelProps } from "../contract.js";
 import type { ShelfBookView } from "../../core/board/shelf-view.js";
 import { ShelfOverviewBlock } from "./shelf-overview.js";
 import { strings } from "../../core/strings.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 
 /** One book of the 书房 section: progress, next blocks, core pages, extracts. */
 function BookBlock({ book, onShelfCards }: { book: ShelfBookView; onShelfCards: ReadingPanelProps["onShelfCards"] }) {
@@ -76,17 +77,19 @@ function BookBlock({ book, onShelfCards }: { book: ShelfBookView; onShelfCards: 
   );
 }
 
-export function ReadingPanel({ shelf, shelfOverview, onShelfCards }: ReadingPanelProps) {
+export function ReadingPanel({ shelf, shelfOverview, onShelfCards, onViewDigest }: ReadingPanelProps) {
+  const proxy = shelf.status === "ready" ? (shelf.value.proxy ?? []) : [];
   return (
     <section className="bear-read" aria-label={strings.tools.reading}>
-      {shelfOverview !== undefined && <ShelfOverviewBlock panel={shelfOverview} />}
+      {shelfOverview !== undefined && <ShelfOverviewBlock panel={shelfOverview} onViewDigest={onViewDigest} />}
       {shelf.status === "loading" && <p className="bear-muted">{strings.today.loading}</p>}
       {shelf.status === "error" && <p role="alert">{shelf.message}</p>}
       {shelf.status === "ready" &&
         (shelf.value.planned !== null ||
           shelf.value.guided.length > 0 ||
           shelf.value.free !== null ||
-          shelf.value.queue.length > 0) && (
+          shelf.value.queue.length > 0 ||
+          proxy.length > 0) && (
           <>
             {shelf.value.planned !== null && (
               <>
@@ -119,6 +122,32 @@ export function ReadingPanel({ shelf, shelfOverview, onShelfCards }: ReadingPane
                     <p className="bear-shelf-meta">
                       {strings.reading.shelfQueued(book.total, book.after, book.end)}
                     </p>
+                  </div>
+                ))}
+              </>
+            )}
+            {proxy.length > 0 && (
+              <>
+                <h3 className="bear-section">
+                  <span>{shelfReadingStrings.dialogProxy}</span>
+                  <span className="bear-section-count">{proxy.length}</span>
+                </h3>
+                {proxy.map((book) => (
+                  <div key={book.slug} className="bear-shelf-q">
+                    <p className="bear-shelf-title">
+                      {book.title}{" "}
+                      <span className="bear-cp-tag is-proxy">{shelfReadingStrings.modes.proxy}</span>
+                    </p>
+                    <p className="bear-shelf-meta">{book.meta}</p>
+                    {book.lastDigest !== null && onViewDigest !== undefined && (
+                      <button
+                        type="button"
+                        className="bear-link bear-link-accent"
+                        onClick={() => onViewDigest(book.slug, book.short, book.lastDigest as number)}
+                      >
+                        {shelfReadingStrings.viewDigestArrow}
+                      </button>
+                    )}
                   </div>
                 ))}
               </>

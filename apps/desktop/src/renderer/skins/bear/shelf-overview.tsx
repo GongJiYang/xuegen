@@ -11,7 +11,7 @@
 
 import { Fragment, useState } from "react";
 import { RadioGroup } from "radix-ui";
-import type { ShelfOverviewPanel } from "../../core/shelf-overview/panel.js";
+import type { ShelfOverviewPanel, ShelfOverviewProps } from "../../core/shelf-overview/panel.js";
 import type {
   OverviewCell,
   OverviewSummary,
@@ -20,13 +20,36 @@ import type {
   ChipState,
 } from "../../core/shelf-overview/view.js";
 import { shelfOverviewStrings as s } from "../../core/shelf-overview/strings.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { strings } from "../../core/strings.js";
 
-function Cell({ column, cell }: { column: "lecture" | "after" | "self"; cell: OverviewCell }) {
+function Cell({
+  column,
+  cell,
+  view,
+  onViewDigest,
+}: {
+  column: "lecture" | "after" | "self";
+  cell: OverviewCell;
+  view: ShelfOverviewView;
+  onViewDigest?: ShelfOverviewProps["onViewDigest"];
+}) {
   return (
     <td className={`bear-shov-${column}`}>
       <span className={`bear-shov-cell is-${cell.tone}`}>{cell.text}</span>
       {cell.note !== null && <small className="bear-shov-note">{cell.note}</small>}
+      {cell.digest !== undefined && onViewDigest !== undefined && (
+        <>
+          {" "}
+          <button
+            type="button"
+            className="bear-link bear-link-accent"
+            onClick={() => onViewDigest(view.slug, view.short, cell.digest as number)}
+          >
+            {shelfReadingStrings.digestView}
+          </button>
+        </>
+      )}
     </td>
   );
 }
@@ -68,7 +91,13 @@ function Summary({ rows }: { rows: OverviewSummary[] }) {
 }
 
 /** One book's summary, table and 这本不读 rows; mounted with `key={slug}` so the fold resets on a book change. */
-function BookOverview({ view }: { view: ShelfOverviewView }) {
+function BookOverview({
+  view,
+  onViewDigest,
+}: {
+  view: ShelfOverviewView;
+  onViewDigest?: ShelfOverviewProps["onViewDigest"];
+}) {
   const [expanded, setExpanded] = useState(false);
   const rows = expanded ? view.rows : view.rows.filter((row) => !row.folded);
   return (
@@ -102,9 +131,9 @@ function BookOverview({ view }: { view: ShelfOverviewView }) {
             >
               <td>{row.title}</td>
               <td className="bear-shov-pg">{row.pages}</td>
-              {row.lecture !== null && <Cell column="lecture" cell={row.lecture} />}
-              {row.after !== null && <Cell column="after" cell={row.after} />}
-              {row.self !== null && <Cell column="self" cell={row.self} />}
+              {row.lecture !== null && <Cell column="lecture" cell={row.lecture} view={view} onViewDigest={onViewDigest} />}
+              {row.after !== null && <Cell column="after" cell={row.after} view={view} onViewDigest={onViewDigest} />}
+              {row.self !== null && <Cell column="self" cell={row.self} view={view} onViewDigest={onViewDigest} />}
             </tr>
           ))}
         </tbody>
@@ -139,7 +168,13 @@ function BookOverview({ view }: { view: ShelfOverviewView }) {
   );
 }
 
-export function ShelfOverviewBlock({ panel }: { panel: ShelfOverviewPanel }) {
+export function ShelfOverviewBlock({
+  panel,
+  onViewDigest,
+}: {
+  panel: ShelfOverviewPanel;
+  onViewDigest?: ShelfOverviewProps["onViewDigest"];
+}) {
   const { view } = panel;
   return (
     <section className="bear-shov" aria-label={strings.panel.blockShelf}>
@@ -160,7 +195,9 @@ export function ShelfOverviewBlock({ panel }: { panel: ShelfOverviewPanel }) {
       )}
       {view.status === "loading" && <p className="bear-muted">{strings.today.loading}</p>}
       {view.status === "error" && <p role="alert">{view.message}</p>}
-      {view.status === "ready" && view.value !== null && <BookOverview key={view.value.slug} view={view.value} />}
+      {view.status === "ready" && view.value !== null && (
+        <BookOverview key={view.value.slug} view={view.value} onViewDigest={onViewDigest} />
+      )}
     </section>
   );
 }

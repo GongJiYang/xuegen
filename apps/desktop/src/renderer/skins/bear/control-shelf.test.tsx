@@ -293,6 +293,30 @@ describe("Bear 书房行：标签、进度、做卡、目标日期", () => {
     expect(screen.getByText(s.courseHeading)).toBeTruthy();
     expect(screen.getByText("课后读 2 条没读")).toBeTruthy();
   });
+
+  it("给了 onOpenBook 时主课教材书名是按钮，点了以 slug 调用（shelf-dialog-1204 ⑤）", async () => {
+    const onOpenBook = vi.fn();
+    render(
+      <ShelfList
+        rows={[]}
+        shelfCourse={[{ slug: "ctm", short: "CTM", title: "CTM", unread: 1, meta: "课后读 1 条没读" }]}
+        onAsk={vi.fn()}
+        onSetMode={vi.fn()}
+        onSetCards={vi.fn()}
+        onOpenBook={onOpenBook}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "CTM" }));
+    expect(onOpenBook).toHaveBeenCalledWith("ctm");
+  });
+
+  it("不给 onOpenBook 时主课教材书名还是纯文字", () => {
+    renderList(EPP_ROW, {
+      shelfCourse: [{ slug: "ctm", short: "CTM", title: "CTM", unread: 1, meta: "课后读 1 条没读" }],
+    });
+    expect(screen.queryByRole("button", { name: "CTM" })).toBeNull();
+    expect(screen.getByText("CTM")).toBeTruthy();
+  });
 });
 
 describe("Bear 书房块：书 / 论文两个 tab", () => {

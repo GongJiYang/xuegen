@@ -70,6 +70,8 @@ export interface ShellPanelsInput {
   onOpenControl: (() => void) | null;
   /** The session list's groups + pick action, for the calendar's 「这天的会话」. */
   sessions: SessionsView;
+  /** 书房弹框「看要点」: open a stored 代读 digest in the 总控 reader. */
+  onViewDigest?: ((slug: string, short: string, index: number) => void) | undefined;
 }
 
 export function shellPanels(input: ShellPanelsInput): ShellPanels {
@@ -117,6 +119,7 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
       queue: { status: "ready", value: [] },
       sources: reading.sources.state,
       shelfOverview: overviewPanel(reading.shelf.overview),
+      onViewDigest: input.onViewDigest,
       onAdd: input.onReadingAdd,
       onClip: input.onReadingClip,
       onReview: () => {},

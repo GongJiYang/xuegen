@@ -16,6 +16,7 @@ export function ShelfList({
   onSetMode,
   onSetCards,
   onViewDigest,
+  onOpenBook,
 }: {
   rows: ShelfRow[] | null;
   shelfCourse?: CourseShelfRow[] | null;
@@ -23,6 +24,8 @@ export function ShelfList({
   onSetMode: ControlPanelProps["onSetMode"];
   onSetCards: ControlPanelProps["onSetCards"];
   onViewDigest?: ControlPanelProps["onViewDigest"];
+  /** 主课教材书名点开书房弹框并选中这本（shelf-dialog-1204 ⑤）。 */
+  onOpenBook?: (slug: string) => void;
 }) {
   if (rows === null) return <p className="bear-cp-meta">{strings.panel.blockLoading}</p>;
   const s = shelfReadingStrings;
@@ -83,7 +86,13 @@ export function ShelfList({
           {courseRows.map((row) => (
             <div key={row.slug} className="bear-cp-row">
               <p className="bear-cp-name">
-                {row.short}
+                {onOpenBook === undefined ? (
+                  row.short
+                ) : (
+                  <button type="button" className="bear-link" onClick={() => onOpenBook(row.slug)}>
+                    {row.short}
+                  </button>
+                )}
                 <span className="bear-cp-meta">{row.meta}</span>
               </p>
             </div>

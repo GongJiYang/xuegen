@@ -4,19 +4,21 @@ order: 50
 
 # 书房
 
-> 本页对应功能清单「书房」一组；核对于 2026-12-04，代码提交 639f607。
+> 本页对应功能清单「书房」一组；核对于 2026-12-04，代码提交 6d17db4。
 
 这一组是「整本书读到哪」，加上论文。每本书一种读法（自己读 / 代读 / 跟课读）、一个做卡开关；论文收进书房待读，点了才读，不排日子。阅读面板只管书；论文只在总控书房块的「论文」页签里。大部分按钮只是把话交给总控，真正改库的是 reading 技能里的脚本。
 
 ## 书房
 
-**在哪、怎么用**：非总控会话里是右侧抽屉的「阅读」工具（`strings.tools.reading`，⌘1–⌘5 切换，`apps/desktop/src/renderer/skins/bear/shell.tsx:166-186`）；总控会话里点书房块的「打开书房 →」开成弹框。自上而下：整本进度表 →「书房 · 在读」→「按星期读」→「排队」→「书房 · 也在读」。每本书一块：进度条、进度说明、下一段，再往下可折叠「接下来几天」「课后读已读」「摘录」，「把 n 句做成卡 →」（`strings.reading.shelfCards`；`apps/desktop/src/renderer/core/strings.ts:207-214`、`apps/desktop/src/renderer/core/strings.ts:740-767`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:79-137`）。
+**在哪、怎么用**：非总控会话里是右侧抽屉的「阅读」工具（`strings.tools.reading`，⌘1–⌘5 切换，`apps/desktop/src/renderer/skins/bear/shell.tsx:166-186`）；总控会话里点书房块的「打开书房 →」开成弹框。自上而下：整本进度表 →「书房 · 在读」→「按星期读」→「排队」→「代读」→「书房 · 也在读」。每本书一块：进度条、进度说明、下一段，再往下可折叠「接下来几天」「课后读已读」「摘录」，「把 n 句做成卡 →」；「代读」节每行是书名 + 代读标签 + 要点进度，写过要点的行尾有「看要点 →」（`shelfReadingStrings.dialogProxy`/`viewDigestArrow`；`apps/desktop/src/renderer/core/strings.ts:207-214`、`apps/desktop/src/renderer/core/strings.ts:740-767`、`apps/desktop/src/renderer/core/shelf-reading/strings.ts:33-35`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:80-170`）。
 **会发生什么**：打开只读，不发消息、不调模型。计划外没有书时显示「还没有。跟总控说「我想读《…》」…」（`shelfFreeEmpty`）；每本书显示「已读 n / N 段 · 每天一段（≤ 20 页）· 预计 … 读完」或按星期读的「… 按星期读，一次一节 · 预计 … 读完」（`shelfMeta`/`shelfGuidedMeta`）。摘录按句列原句和页码，待做卡的标「待做卡」。
 **规则与限制**：
-- 书分四种槽位：`slot: planned` 的在读一本进「书房 · 在读」，`slot: free` 的在读一本进「书房 · 也在读」，`slot: guided` 的在读或暂停的按 slug 排序进「按星期读」，`status: queued` 的按 `order` 进「排队」（`apps/desktop/src/renderer/core/board/shelf-view.ts:99-128`）。
+- 书分四种槽位：`slot: planned` 的在读一本进「书房 · 在读」，`slot: free` 的在读一本进「书房 · 也在读」，`slot: guided` 的在读或暂停的按 slug 排序进「按星期读」，`status: queued` 的按 `order` 进「排队」；跟课读、代读的书不进这四节（`apps/desktop/src/renderer/core/board/shelf-view.ts:112-133`）。
+- 代读的书（`mode: proxy`、在读或暂停）单列一节「代读」，排在「排队」后，按 slug 排序；meta 是「要点 n / N 段 · 下一段 …」，写完就只有前半句（`apps/desktop/src/renderer/core/board/shelf-view.ts:135-148`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:129-154`）。
+- 「看要点 →」（`viewDigestArrow`）只在写过要点的代读书行尾出；点它先关弹框，再在右栏阅读框打开最近那段要点（`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:142-149`、`apps/desktop/src/renderer/core/board/use-digest-reader.ts:27-37`）。
 - 排队书的预计读完日期是从上一本（先计划内，再按 order）往后接，没人在读就从今天算（`apps/desktop/src/renderer/core/board/shelf-view.ts:108-124`）。
 - 「接下来几天」只列 `upcoming` 里今天之后的行；「课后读已读」按日期倒序（`apps/desktop/src/renderer/core/board/shelf-view.ts:84-93`）。
-- 这一块不画读法：代读书、跟课读教材在这个面板里和普通书块长得一样（`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:15-77` 里没有读法标签）。
+- 自读的书块不画读法标签；代读节每行带「代读」小标签（`bear-cp-tag is-proxy`）；跟课读教材不进这个面板的书单（`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:15-77`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:137-139`、`apps/desktop/src/renderer/core/board/shelf-view.ts:114`）。
 - 整本进度表只在弹框里出，抽屉宽度下被 CSS 隐藏（`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:1-12`）。
 - 这一块的数据只来自 `shelf.list`，界面不写库（`apps/desktop/src/main/data/handler.ts:146`）。
 
@@ -26,9 +28,9 @@ order: 50
 ## 打开书房 →
 
 **在哪、怎么用**：总控「书房」块块头右侧的「打开书房 →」（`strings.panel.shelfOpen`）；块头旁边还有一行说明「n 本在读 · m 篇待读」（`shelfReadingStrings.caption`，没有待读论文时只写「n 本在读」）。点了在总控会话里浮出一个弹框，标题「书房」（`strings.panel.blockShelf`）、副标题说明（`strings.panel.shelfDialogCaption`）、右上「关闭」（`strings.panel.dialogClose`）。非总控会话里同样的工具是抽屉页签，不是弹框（`apps/desktop/src/renderer/core/shelf-reading/strings.ts:33-37`、`apps/desktop/src/renderer/core/strings.ts:1015-1018`、`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240-251`、`apps/desktop/src/renderer/skins/bear/shell.tsx:290-310`）。
-**会发生什么**：弹框里嵌的就是「阅读」工具：整本进度表、书房 · 在读 / 按星期读 / 排队 / 书房 · 也在读各书。弹框不新开会话、不改库。论文不在弹框里——论文只在总控书房块的「论文」页签（`apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx:67-75`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:79-137`）。
+**会发生什么**：弹框里嵌的就是「阅读」工具：整本进度表、书房 · 在读 / 按星期读 / 排队 / 代读 / 书房 · 也在读各书。弹框不新开会话、不改库。论文不在弹框里——论文只在总控书房块的「论文」页签（`apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx:67-75`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:80-170`）。
 **规则与限制**：
-- 按钮只调 `openTool("reading")`，没有别的逻辑（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240-251`、`apps/desktop/src/renderer/core/board/use-control-planbook.ts:277-283`）。
+- 按钮只调 `openTool("reading")`；「主课教材（跟课读）」行的书名也是入口：点它先在弹框切书按钮条上 `select(slug)` 选中这本，再 `openTool("reading")` 开弹框（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240-251`、`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:86-96`、`apps/desktop/src/renderer/core/board/use-control-planbook.ts:285-289`）。
 - 弹框标题和说明只在 `dialogTool === "reading"` 时显示（`apps/desktop/src/renderer/skins/bear/shell.tsx:298-305`）。
 - 说明文案现在是「自己读每天一段（≤ 20 页）；按星期读的书一次一节；代读只写要点、不算页数」（`apps/desktop/src/renderer/core/strings.ts:1018`）。
 - 抽屉宽度下不显示整本进度表，见上节。
@@ -110,12 +112,13 @@ order: 50
 
 ## 整本进度表
 
-**在哪、怎么用**：书房**弹框**最上面（抽屉宽度下被 CSS 隐藏）。先是一条按书切换的按钮条「选一本书」（`shelfOverviewStrings.pick`），选中的书显示书名 + 目标行（`target`，没设就写「没设目标日期」）→ 三行对照（`lanes`：主课讲 / 课后读 / 自己读；按星期读的书只有一行「按星期读」）→ 逐节表（`columns`：章节 / 页 / 各读法）→ 底部「这本不读 · 留到 …」（`skip`；`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:1-10`、`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:142-165`、`apps/desktop/src/renderer/core/shelf-overview/strings.ts:2-5`、`apps/desktop/src/renderer/core/shelf-overview/strings.ts:26-49`）。
+**在哪、怎么用**：书房**弹框**最上面（抽屉宽度下被 CSS 隐藏）。先是一条按书切换的按钮条「选一本书」（`shelfOverviewStrings.pick`），按钮上标读法——「书名（跟课读）」「书名（代读 · 排队）」这样（`tab`/`tabTags`）。选中的书显示书名 + 目标行（`target`，跟课读的书写「跟课读」`courseMeta`，没设目标就写「没设目标日期」）→ 对照行（`lanes`：自读书主课讲 / 课后读 / 自己读，按星期读的只一行「按星期读」，跟课读的只有主课讲 + 课后读，代读的只一行「代读」`proxyRow`）→ 逐节表（`columns`：章节 / 页 / 各读法；代读书是章节 / 页 / 代读，每节一格写要点进度）→ 底部「这本不读 · 留到 …」（`skip`；`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:1-10`、`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:142-165`、`apps/desktop/src/renderer/core/shelf-overview/strings.ts:2-19`、`apps/desktop/src/renderer/core/shelf-overview/strings.ts:26-52`、`apps/desktop/src/renderer/core/shelf-overview/view.ts:198-238`、`apps/desktop/src/renderer/core/shelf-overview/summary.ts:185-214`）。
 **会发生什么**：默认选中书房列表第一本；切换书就重新读那一本。表格默认只开今天那一节和后面 6 节，其余折成「另外 n 节」（`fold`），点「展开 / 收起」（`expand`/`collapse`）看全表。都只读，不改任何文件（`apps/desktop/src/renderer/core/shelf-overview/use-shelf-overview.ts:24-37`、`apps/desktop/src/renderer/core/shelf-overview/view.ts:54-55`、`apps/desktop/src/renderer/core/shelf-overview/view.ts:110-143`、`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:90-123`、`skills/reading/shelf-overview.mjs:3-7`）。
 **规则与限制**：
-- 书单来自 `shelf.list`，与书房各块同一份；用户没选就显示第一个页签（`apps/desktop/src/renderer/core/shelf-overview/use-shelf-overview.ts:24-37`、`apps/desktop/src/renderer/core/shelf-overview/view.ts:205-220`）。
-- 折叠窗口是今天 + 后面 6 节（`FOLD_WINDOW = 6`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:55,137`）。
-- 「主课讲」「课后读」两列只在书里真有这样的条目时才出（`hasLecture` / `hasAfter`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:159-170`）；按星期读的书只出「按星期读」一列（`apps/desktop/src/renderer/core/shelf-overview/view.ts:150-156`）。
+- 书单来自 `shelf.list`，与书房各块同一份；用户没选就显示第一个页签（`apps/desktop/src/renderer/core/shelf-overview/use-shelf-overview.ts:24-37`、`apps/desktop/src/renderer/core/shelf-overview/view.ts:276-289`）。点总控书房块「主课教材（跟课读）」行的书名会先 `select(slug)` 再开弹框，页签就停在这本上（`apps/desktop/src/renderer/core/board/use-control-planbook.ts:285-289`）。
+- 折叠窗口是今天 + 后面 6 节（`FOLD_WINDOW = 6`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:65,185`）；跟课读的书开在第一节还没讲的（`courseIndex`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:129-133`）。
+- 「主课讲」「课后读」两列只在书里真有这样的条目时才出（`hasLecture` / `hasAfter`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:214-215`）；按星期读的书只出「按星期读」一列，跟课读的书不出「自己读」列，代读书只出「代读」一列（`apps/desktop/src/renderer/core/shelf-overview/view.ts:198-206`）。
+- 代读格一节一个：还没写的节灰「还没写」，读到一半的节「下一段 · 日期」+「要点 n / N 段」，读满没写要点的节「要点 n / N 段」，全读过没要点的节「自己读过 · 日期」，全写过要点的节「✓ 要点 · 日期」并出「看要点」（`digestView`），点它先关弹框、再在右栏阅读框打开这节最近写的那段要点（`proxyCell`，`apps/desktop/src/renderer/core/shelf-overview/view.ts:137-157`、`apps/desktop/src/renderer/skins/bear/shelf-overview.tsx:41-52`）。
 - 课次来自 `wiki/courses/*.md` 里链着 `[[shelf/<slug>]]` 的课程页排期表，今天开课就整体投影（`skills/reading/shelf-overview.mjs:6-7`）。
 - 只读，不写文件（`skills/reading/shelf-overview.mjs:3`）；数据种类 `shelf.overview`（`apps/desktop/src/main/data/handler.ts:157`）。
 

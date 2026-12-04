@@ -9,6 +9,7 @@
 
 import type { ShelfListItem, ShelfUpcoming } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
+import { shelfReadingStrings } from "../shelf-reading/strings.js";
 import { compareText } from "../../../shared/text-order.js";
 
 export type { ShelfOverviewProps } from "../shelf-overview/panel.js";
@@ -44,12 +45,24 @@ export interface ShelfQueued {
   end: string;
 }
 
+export interface ShelfProxyView {
+  slug: string;
+  title: string;
+  short: string;
+  /** 「要点 1 / 26 段 · 下一段 12-05：Ch1 不需要感（上） · pp.29–45」；写完了只有前半句。 */
+  meta: string;
+  /** 最近写过要点的段号，没写过为 null（「看要点 →」只在非 null 时出）。 */
+  lastDigest: number | null;
+}
+
 export interface ShelfPanelView {
   planned: ShelfBookView | null;
   /** The 导读书 (slot `guided`) still on the board, by slug. */
   guided: ShelfBookView[];
   queue: ShelfQueued[];
   free: ShelfBookView | null;
+  /** 代读的书（mode proxy，在读或暂停），按 slug 排；没有时为空数组。 */
+  proxy?: ShelfProxyView[];
 }
 
 // Same UTC day math as `skills/reading/bookshelf.mjs`'s `addDays`.
@@ -97,8 +110,10 @@ function bookView(item: ShelfListItem, today: string): ShelfBookView {
 }
 
 export function shelfPanel(list: ShelfListItem[], today: string): ShelfPanelView {
-  const plannedItem = list.find((item) => item.slot === "planned" && item.status === "reading") ?? null;
-  const freeItem = list.find((item) => item.slot === "free" && item.status === "reading") ?? null;
+  // 跟课读、代读的书不进「在读 / 排队 / 也在读 / 按星期读」四块（shelf-dialog-1204 ④）。
+  const own = list.filter((item) => item.mode !== "course" && item.mode !== "proxy");
+  const plannedItem = own.find((item) => item.slot === "planned" && item.status === "reading") ?? null;
+  const freeItem = own.find((item) => item.slot === "free" && item.status === "reading") ?? null;
   const planned = plannedItem === null ? null : bookView(plannedItem, today);
 
   // Queue order follows `order` (null last); each book starts the day after the
@@ -107,7 +122,7 @@ export function shelfPanel(list: ShelfListItem[], today: string): ShelfPanelView
   const queue: ShelfQueued[] = [];
   let start = planned === null ? today : addDays(planned.end, 1);
   let after = planned?.short ?? null;
-  const queued = list
+  const queued = own
     .filter((item) => item.slot === "planned" && item.status === "queued")
     .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));
   for (const item of queued) {
@@ -117,13 +132,29 @@ export function shelfPanel(list: ShelfListItem[], today: string): ShelfPanelView
     start = addDays(end, 1);
   }
 
+  const proxy = list
+    .filter((item) => item.mode === "proxy" && (item.status === "reading" || item.status === "paused"))
+    .sort((a, b) => compareText(a.slug, b.slug))
+    .map((item) => {
+      const view = bookView(item, today);
+      const head = shelfReadingStrings.digestProgress(item.digests.length, item.total);
+      return {
+        slug: item.slug,
+        title: item.title,
+        short: item.short,
+        meta: view.next === null ? head : `${head} · ${view.next}`,
+        lastDigest: item.digests.length > 0 ? Math.max(...item.digests) : null,
+      };
+    });
+
   return {
     planned,
-    guided: list
+    guided: own
       .filter((item) => item.slot === "guided" && (item.status === "reading" || item.status === "paused"))
       .sort((left, right) => compareText(left.slug, right.slug))
       .map((item) => bookView(item, today)),
     queue,
     free: freeItem === null ? null : bookView(freeItem, today),
+    proxy,
   };
 }

@@ -9,6 +9,7 @@ import type { ShelfOverview, ShelfOverviewSection } from "@shared/shelf-overview
 import { shelfOverviewView } from "../../core/shelf-overview/view.js";
 import type { ShelfOverviewPanel } from "../../core/shelf-overview/panel.js";
 import { shelfOverviewStrings } from "../../core/shelf-overview/strings.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { strings } from "../../core/strings.js";
 import { ShelfOverviewBlock } from "./shelf-overview.js";
 
@@ -181,6 +182,39 @@ describe("Bear 书房进度表", () => {
     expect(self.querySelector(".is-today")).toBeNull();
     expect(self.querySelector(".is-done")).toBeNull();
     expect(container.querySelector(".bear-shov-sum")?.textContent).not.toContain("今天第");
+  });
+
+  it("shows 「看要点」 on a fully digested 代读 section and calls onViewDigest（shelf-dialog-1204）", async () => {
+    // §2 is today's section: one block, read and digested → its cell carries digest 2.
+    const proxy = shelfOverviewView(OVERVIEW, { mode: "proxy", digests: [2], position: 2 });
+    const onViewDigest = vi.fn();
+    render(
+      <ShelfOverviewBlock
+        panel={panel({ view: { status: "ready", value: proxy } })}
+        onViewDigest={onViewDigest}
+      />,
+    );
+    const cell = screen.getByRole("button", { name: shelfReadingStrings.digestView });
+    await userEvent.click(cell);
+    expect(onViewDigest).toHaveBeenCalledWith("epp", "Epp", 2);
+  });
+
+  it("shows no 「看要点」 without onViewDigest, or before anything is digested", () => {
+    const proxy = shelfOverviewView(OVERVIEW, { mode: "proxy", digests: [2], position: 2 });
+    const { unmount } = render(
+      <ShelfOverviewBlock panel={panel({ view: { status: "ready", value: proxy } })} />,
+    );
+    expect(screen.queryByRole("button", { name: shelfReadingStrings.digestView })).toBeNull();
+    unmount();
+
+    const unread = shelfOverviewView(OVERVIEW, { mode: "proxy", digests: [], position: 0 });
+    render(
+      <ShelfOverviewBlock
+        panel={panel({ view: { status: "ready", value: unread } })}
+        onViewDigest={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: shelfReadingStrings.digestView })).toBeNull();
   });
 
   it("draws no 自己读 column and no empty cells for a 跟课读 book", () => {

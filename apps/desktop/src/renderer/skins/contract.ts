@@ -911,7 +911,7 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   /** Open the 新卡片 dialog (the cards tool: deck table and the new-card form). */
   onOpenCards(): void;
   /** 打开书房弹框（原「阅读」页）。 */
-  onOpenShelf(): void;
+  onOpenShelf(slug?: string): void;
   /** 术语: recent lessons' concept pages (null while loading, "failed" on an error). */
   terms: TermLessonView[] | null | "failed";
   /** Open a 术语's page in the reader. */

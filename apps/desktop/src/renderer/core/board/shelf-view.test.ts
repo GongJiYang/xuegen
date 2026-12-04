@@ -179,7 +179,7 @@ describe("shelfPanel: the queue", () => {
   });
 
   it("returns planned/free null and an empty queue for an empty shelf", () => {
-    expect(shelfPanel([], TODAY)).toEqual({ planned: null, queue: [], free: null, guided: [] });
+    expect(shelfPanel([], TODAY)).toEqual({ planned: null, queue: [], free: null, guided: [], proxy: [] });
   });
 });
 
@@ -219,5 +219,50 @@ describe("shelfPanel: the 导读书", () => {
       TODAY,
     );
     expect(panel.guided[0]?.next?.startsWith("下一节 11-13：")).toBe(true);
+  });
+});
+
+describe("shelfPanel: 跟课读与代读不进弹框书单（shelf-dialog-1204 ④）", () => {
+  it("course 不进排队，proxy 单列一节带「看要点」的段号", () => {
+    const panel = shelfPanel(
+      [
+        book({ slug: "epp", position: 3, total: 81, end: "2027-01-28" }),
+        book({ slug: "ctm", mode: "course", slot: "planned", status: "queued", order: 2, total: 79, end: "" }),
+        book({
+          slug: "models",
+          mode: "proxy",
+          slot: "free",
+          status: "reading",
+          digests: [2],
+          position: 2,
+          total: 26,
+          upcoming: upcoming("2026-11-12", 1, "Ch1 不需要感（上）"),
+        }),
+      ],
+      TODAY,
+    );
+    expect(panel.planned?.slug).toBe("epp");
+    // 跟课读的 CTM 不进「排队」，代读的 Models 也不进「计划外」。
+    expect(panel.queue).toEqual([]);
+    expect(panel.free).toBeNull();
+    expect(panel.proxy).toHaveLength(1);
+    expect(panel.proxy?.[0]?.slug).toBe("models");
+    expect(panel.proxy?.[0]?.meta.startsWith("要点 1 / 26 段")).toBe(true);
+    expect(panel.proxy?.[0]?.lastDigest).toBe(2);
+  });
+
+  it("collects 暂停的代读书, and a book without digests has no 「看要点」", () => {
+    const panel = shelfPanel(
+      [
+        book({ slug: "paused-proxy", mode: "proxy", status: "paused", digests: [], position: 0 }),
+        book({ slug: "read-proxy", mode: "proxy", status: "reading", digests: [1, 3], position: 3 }),
+        book({ slug: "done-proxy", mode: "proxy", status: "done", digests: [1], position: 1 }),
+      ],
+      TODAY,
+    );
+    expect(panel.proxy?.map((entry) => entry.slug)).toEqual(["paused-proxy", "read-proxy"]);
+    expect(panel.proxy?.[0]?.lastDigest).toBeNull();
+    expect(panel.proxy?.[0]?.meta.startsWith("要点 0 /")).toBe(true);
+    expect(panel.proxy?.[1]?.lastDigest).toBe(3);
   });
 });
