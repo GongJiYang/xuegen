@@ -773,7 +773,7 @@ describe("controlCard 导读行", () => {
         },
       },
       mark: "plan",
-      text: "导读 · 算法 §1.3 背包、队列和栈 · pp.74–107",
+      text: "自己读 · 算法 §1.3 背包、队列和栈 · pp.74–107",
       sub: "第 2 / 8 节 · ≤ 20 分钟",
       button: strings.control.card.shelfDone,
       action: { kind: "shelfDone", slug: "algs" },
@@ -816,7 +816,7 @@ describe("controlCard 导读行", () => {
       group: "read",
       side: null,
       mark: "done",
-      text: "导读 · 算法 §1.3 背包、队列和栈 · pp.74–107",
+      text: "自己读 · 算法 §1.3 背包、队列和栈 · pp.74–107",
       sub: card.shelfDoneSub({ from: 108, to: 140 }),
       button: card.extract,
       action: { kind: "extract", slug: "algs", pages: "pp.74–107" },
@@ -835,7 +835,7 @@ describe("controlCard 书房行", () => {
     });
     const texts = view?.rows.map((row) => row.text) ?? [];
     expect(texts[0]).toBe("课后读 · CTM Ch2 §2.2");
-    expect(texts[1]).toBe("自读 · Epp Ch1 §1.1–1.4 · pp.10–18");
+    expect(texts[1]).toBe("自己读 · Epp Ch1 §1.1–1.4 · pp.10–18");
     // 计划外没有书时不提示这一行（加不加书由用户自己决定）。
     expect(texts[2]).toBe("Anki");
   });
@@ -861,7 +861,7 @@ describe("controlCard 书房行", () => {
     });
     expect(view?.rows.map((row) => row.mark)).toEqual(["faint", "plan"]);
     expect(view?.rows[0]?.text).toBe(strings.plan.restItem);
-    expect(view?.rows[1]?.text).toBe("自读 · Epp Ch1 §1.1–1.4 · pp.10–18");
+    expect(view?.rows[1]?.text).toBe("自己读 · Epp Ch1 §1.1–1.4 · pp.10–18");
   });
 
   it("marks a late block plan too (no warning), an on-time block plan, a block done today done", () => {
@@ -933,7 +933,7 @@ describe("controlCard 书房行", () => {
         action: { kind: "accompany", prompt: card.accompanyBookPrompt(book().title, "epp", book().chunk!) },
       },
       mark: "plan",
-      text: "自读 · Epp Ch1 §1.1–1.4 · pp.10–18",
+      text: "自己读 · Epp Ch1 §1.1–1.4 · pp.10–18",
       sub: card.shelfDay(2, 81),
       button: card.shelfDone,
       action: { kind: "shelfDone", slug: "epp" },
@@ -959,7 +959,7 @@ describe("controlCard 书房行", () => {
       group: "read",
       side: null,
       mark: "done",
-      text: "自读 · Epp Ch1 §1.1–1.4 · pp.10–18",
+      text: "自己读 · Epp Ch1 §1.1–1.4 · pp.10–18",
       sub: card.shelfDoneSub({ from: 19, to: 27 }),
       button: card.extract,
       action: { kind: "extract", slug: "epp", pages: "pp.10–18" },
@@ -989,14 +989,14 @@ describe("controlCard 书房行", () => {
       group: "read",
       side: null,
       mark: "done",
-      text: "自读 · Epp Ch1 · pp.28–36",
+      text: "自己读 · Epp Ch1 · pp.28–36",
       sub: card.shelfFinished,
       button: card.extract,
       action: { kind: "extract", slug: "epp", pages: "pp.28–36" },
       hint: card.extractHint,
     });
     // The planned slot is a finished book (no row of its own): only the finished block and Anki.
-    expect(view?.rows.map((row) => row.text)).toEqual(["自读 · Epp Ch1 · pp.28–36", "Anki"]);
+    expect(view?.rows.map((row) => row.text)).toEqual(["自己读 · Epp Ch1 · pp.28–36", "Anki"]);
   });
 
   it("a book resumed today shows the block without the 读完这段 button", () => {
@@ -1010,7 +1010,7 @@ describe("controlCard 书房行", () => {
     expect(view?.rows[0]).toEqual({
       group: "read",
       mark: "plan",
-      text: "自读 · Epp Ch1 §1.1–1.4 · pp.10–18",
+      text: "自己读 · Epp Ch1 §1.1–1.4 · pp.10–18",
       sub: card.shelfResumed,
       button: null,
       action: null,
@@ -1038,8 +1038,8 @@ describe("controlCard 书房行", () => {
         guided: [], free: book({ slug: "free", short: "Free", slot: "free", position: 81, chunk: null }),
       },
     });
-    expect(view?.rows.some((row) => row.text.startsWith("自读 · "))).toBe(false);
-    expect(view?.rows.some((row) => row.text.startsWith("自读（计划外）· "))).toBe(false);
+    expect(view?.rows.some((row) => row.text.startsWith("自己读 · "))).toBe(false);
+    expect(view?.rows.some((row) => row.text.startsWith("自己读 · "))).toBe(false);
     expect(view?.rows.map((row) => row.text)).toEqual(["Anki"]);
   });
 
@@ -1050,7 +1050,7 @@ describe("controlCard 书房行", () => {
       calendar: EMPTY_MONTH,
       shelf: { planned: book(), guided: [], free: null },
     });
-    expect(withPlanned?.rows.map((row) => row.text)).toEqual(["自读 · Epp Ch1 §1.1–1.4 · pp.10–18", "Anki"]);
+    expect(withPlanned?.rows.map((row) => row.text)).toEqual(["自己读 · Epp Ch1 §1.1–1.4 · pp.10–18", "Anki"]);
     // A finished planned book produces no row of its own either.
     const finished = controlCard({
       today: TODAY,
@@ -1067,7 +1067,7 @@ describe("controlCard 书房行", () => {
       shelf: { planned: null, guided: [], free: book({ slot: "free", slug: "free", short: "Free" }) },
     });
     expect(onlyFree?.rows.map((row) => row.text)).toEqual([
-      "自读（计划外）· Free Ch1 §1.1–1.4 · pp.10–18",
+      "自己读 · Free Ch1 §1.1–1.4 · pp.10–18",
       "Anki",
     ]);
     const none = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, shelf: null });
@@ -1087,7 +1087,7 @@ describe("withPendingShelf", () => {
       group: "read",
       side: null,
       mark: "done",
-      text: "自读 · Epp Ch1 §1.1–1.4 · pp.10–18",
+      text: "自己读 · Epp Ch1 §1.1–1.4 · pp.10–18",
       sub: card.shelfPendingSub,
       button: card.undo(7),
       action: { kind: "undoShelf" },
@@ -1109,7 +1109,7 @@ describe("withExtractCount", () => {
     rows: [
       {
         mark: "done",
-        text: "自读 · Epp Ch1 §1.1–1.4 · pp.10–18",
+        text: "自己读 · Epp Ch1 §1.1–1.4 · pp.10–18",
         sub: strings.control.card.shelfDoneSub({ from: 19, to: 27 }),
         button: strings.control.card.extract,
         action: { kind: "extract", slug: "epp", pages: "pp.10–18" },

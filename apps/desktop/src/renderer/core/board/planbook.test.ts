@@ -469,6 +469,24 @@ describe("buildWeek", () => {
     expect(laneItems(dayOf(buildWeek(read), "2026-11-09"), "self")[0]?.mark).toBe("done");
   });
 
+  it("代读书不排进格子：自读与导读行都不出现，改成自己读才出现", () => {
+    const proxy: ShelfListItem = {
+      ...SHELF[1]!,
+      mode: "proxy",
+      schedule: [
+        { index: 1, date: "2026-11-10", title: "§1.1–1.2", from: 1, to: 73, done: false },
+        { index: 2, date: "2026-11-11", title: "§1.3 栈与队列", from: 74, to: 107, done: false },
+      ],
+    };
+    const hidden = buildWeek(input({ shelf: [proxy] }));
+    const hiddenItems = hidden.days.flatMap((day) => [...laneItems(day, "self"), ...laneItems(day, "guide")]);
+    expect(hiddenItems.some((item) => item.slug === proxy.slug)).toBe(false);
+
+    const shown = buildWeek(input({ shelf: [{ ...proxy, mode: "self" }] }));
+    const shownItems = shown.days.flatMap((day) => [...laneItems(day, "self"), ...laneItems(day, "guide")]);
+    expect(shownItems.some((item) => item.slug === proxy.slug)).toBe(true);
+  });
+
   it("自读：今天 11-12、Epp 11-09 起一段没读 → 今天读第 1 段（§1.1–1.4）", () => {
     const shelf: ShelfListItem[] = [
       {

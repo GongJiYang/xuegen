@@ -428,6 +428,42 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
     expect(rows.find((entry) => entry.slug === "epp")).toMatchObject({ mode: "after-self", unit: "段" });
   });
 
+  it("按星期读的书，读日取书页自己的 days，不用周期页的 subjectDays", () => {
+    const guidedOverview: CycleOverview = {
+      ...overview,
+      cycle:
+        overview.cycle === null
+          ? null
+          : {
+              ...overview.cycle,
+              subjectDays: {
+                ...overview.cycle.subjectDays,
+                "data-structures-algorithms": ["周一", "周三"],
+              },
+            },
+    };
+    const guided = book({
+      slug: "ds-book",
+      short: "数据结构",
+      title: "数据结构",
+      slot: "guided",
+      subject: "data-structures-algorithms",
+      days: "tue,thu",
+      status: "reading",
+      position: 1,
+      total: 14,
+      end: "2026-12-29",
+    });
+    const rows = shelfRows({
+      today: TODAY,
+      shelf: [guided],
+      overview: guidedOverview,
+      week: WEEK,
+    });
+    const row = rows.find((entry) => entry.slug === "ds-book");
+    expect(row?.meta.startsWith("周二、四")).toBe(true);
+  });
+
   it("自己读：读日 + 预计 + 做卡；进度是 position / total 段", () => {
     const self = book({
       slug: "self-book",

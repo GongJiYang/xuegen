@@ -352,10 +352,10 @@ export const strings = {
       studyHint: "打开这门课今天的会话，开始讲",
       verifyHint: "打开这门课，逐项核实本周任务",
       afterReadHint: "在课程页把这行打勾（记「用户自报」），并记进书房的书页；10 秒内可撤销",
-      shelfPlanned: "自读 · ",
-      shelfFree: "自读（计划外）· ",
+      shelfPlanned: "自己读 · ",
+      shelfFree: "自己读 · ",
       /** A 导读 row: 「导读 · 数据结构 §1.3 · pp.74–107」. */
-      guidedPrefix: "导读 · ",
+      guidedPrefix: "自己读 · ",
       guidedSub: (n: number, total: number, limit: number | null): string =>
         `第 ${n} / ${total} 节${limit === null ? "" : ` · ≤ ${limit} 分钟`}`,
       shelfChunk: (short: string, chunk: { title: string; from: number; to: number }): string =>
@@ -747,16 +747,16 @@ export const strings = {
     nowEmpty: "今天没有要读的。",
     laterEmpty: "队列里没有其他文章。",
     errorNoSource: "原文必须位于 raw/ 或 clippings/ 下。",
-    shelfPlanned: "书房 · 计划内",
-    shelfGuided: "导读",
+    shelfPlanned: "书房 · 在读",
+    shelfGuided: "按星期读",
     shelfQueue: "排队",
-    shelfFree: "书房 · 计划外",
+    shelfFree: "书房 · 也在读",
     shelfFreeEmpty: "还没有。跟总控说「我想读《…》」，学根登记这本书、切好每天一段、算出读完日期。",
     shelfArticles: "文章与摘录",
     shelfMeta: (position: number, total: number, end: string): string =>
       `已读 ${position} / ${total} 段 · 每天一段（≤ 20 页）· 预计 ${end} 读完`,
     shelfGuidedMeta: (position: number, total: number, end: string): string =>
-      `已读 ${position} / ${total} 节 · 导读日读一节（≤ 45 分钟）· 预计 ${end} 读完`,
+      `已读 ${position} / ${total} 节 · 按星期读，一次一节 · 预计 ${end} 读完`,
     shelfToday: (chunk: string): string => `今天：${chunk}`,
     shelfNextOn: (date: string, chunk: string): string => `下一段 ${date}：${chunk}`,
     shelfNextGuidedOn: (date: string, chunk: string): string => `下一节 ${date}：${chunk}`,
@@ -1032,7 +1032,7 @@ export const strings = {
     blockShelf: "书房",
     blockShelfCaption: "书房排期 · 不设完结",
     shelfOpen: "打开书房 →",
-    shelfDialogCaption: "自读每天一段（≤ 20 页）；导读在导读日读一节",
+    shelfDialogCaption: "自己读每天一段（≤ 20 页）；按星期读的书一次一节；代读只写要点、不算页数",
     blockCards: "卡片",
     blockUnplanned: "已登记、没排",
     blockTerms: "术语",
