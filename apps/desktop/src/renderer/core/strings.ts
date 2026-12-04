@@ -840,7 +840,7 @@ export const strings = {
     sourceBuiltin: "内置",
     sourcePersonal: "个人",
     sourcePending: "待审核",
-    footnote: "关闭的技能不会被自动选用，也不出现在 / 菜单。",
+    footnote: "关闭的技能不会被自动选用（从下一个新会话起），也不出现在 / 菜单。",
     expand: "展开全文",
     collapse: "收起",
     empty: "还没有技能。",
