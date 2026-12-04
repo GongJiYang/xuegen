@@ -104,7 +104,7 @@ function BookOverview({ view }: { view: ShelfOverviewView }) {
               <td className="bear-shov-pg">{row.pages}</td>
               {row.lecture !== null && <Cell column="lecture" cell={row.lecture} />}
               {row.after !== null && <Cell column="after" cell={row.after} />}
-              <Cell column="self" cell={row.self} />
+              {row.self !== null && <Cell column="self" cell={row.self} />}
             </tr>
           ))}
         </tbody>

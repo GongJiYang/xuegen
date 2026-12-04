@@ -18,6 +18,8 @@ export interface ShelfOverviewResource {
   selected: string | null;
   select(slug: string): void;
   state: AsyncState<ShelfOverview | null>;
+  /** The picked book's `shelf.list` row (its 读法), or null until the list is ready. */
+  item: ShelfListItem | null;
   reload(): void;
 }
 
@@ -25,6 +27,7 @@ export function useShelfOverview(list: AsyncState<ShelfListItem[]>): ShelfOvervi
   const [picked, setPicked] = useState<string | null>(null);
   const tabs = list.status === "ready" ? bookTabs(list.value) : [];
   const selected = pickBook(tabs, picked);
+  const item = list.status === "ready" ? (list.value.find((book) => book.slug === selected) ?? null) : null;
   const today = todayKey();
   const resource = useBoardResource<ShelfOverview | null>(
     () =>
@@ -33,5 +36,5 @@ export function useShelfOverview(list: AsyncState<ShelfListItem[]>): ShelfOvervi
         : client.data({ kind: "shelf.overview", slug: selected, today }),
     [selected, today],
   );
-  return { tabs, selected, select: setPicked, state: resource.state, reload: resource.reload };
+  return { tabs, selected, select: setPicked, state: resource.state, item, reload: resource.reload };
 }

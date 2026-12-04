@@ -183,6 +183,15 @@ describe("Bear 书房进度表", () => {
     expect(container.querySelector(".bear-shov-sum")?.textContent).not.toContain("今天第");
   });
 
+  it("draws no 自己读 column and no empty cells for a 跟课读 book", () => {
+    const course = shelfOverviewView(OVERVIEW, { mode: "course", digests: [], position: 0 });
+    const { container } = render(<ShelfOverviewBlock panel={panel({ view: { status: "ready", value: course } })} />);
+    const heads = [...container.querySelectorAll(".bear-shov-table thead th")].map((th) => th.textContent);
+    expect(heads).toEqual(course.columns);
+    expect(heads).not.toContain("自己读");
+    expect([...bodyRows(container)].every((row) => row.querySelectorAll("td").length === course.columns.length)).toBe(true);
+  });
+
   it("lists 这本不读 with its page range and where it went", () => {
     render(<ShelfOverviewBlock panel={panel()} />);
     expect(screen.getByText("这本不读 · 留到 C6 概率论")).toBeTruthy();

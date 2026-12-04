@@ -94,6 +94,19 @@ describe("useShelfOverview", () => {
     expect(hook!.state).toEqual({ status: "ready", value: { slug: "b" } });
   });
 
+  it("hands the picked book's 读法 row along", async () => {
+    render(<Harness list={{ status: "ready", value: [A, B] }} />);
+    await settle();
+    expect(hook!.item).toEqual(A);
+
+    await act(async () => {
+      hook!.select("b");
+      await Promise.resolve();
+    });
+    await settle();
+    expect(hook!.item).toEqual(B);
+  });
+
   it("asks for nothing, and stays null, when the shelf has no book", async () => {
     render(<Harness list={{ status: "ready", value: [] }} />);
     await settle();

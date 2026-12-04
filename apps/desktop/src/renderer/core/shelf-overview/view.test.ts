@@ -45,6 +45,24 @@ const withBlocks = (
   sections: overview.sections.map((section) => ({ ...section, blocks: patch(section.blocks) })),
 });
 
+/** Four sections of one block each: 1 read alone, 2 read and digested, 3 next, 4 not yet. */
+const PROXY_BOOK: ShelfOverview = {
+  ...BOOK,
+  slug: "px", title: "Proxy Book", short: "PX", today: "2026-12-04",
+  coreRead: [],
+  sections: [
+    { index: 1, title: "§1", from: 1, to: 20, lessons: [], afterReads: [],
+      blocks: { total: 1, read: 1, first: "2026-12-03", last: "2026-12-03", today: null } },
+    { index: 2, title: "§2", from: 21, to: 40, lessons: [], afterReads: [],
+      blocks: { total: 1, read: 1, first: "2026-12-04", last: "2026-12-04", today: null } },
+    { index: 3, title: "§3", from: 41, to: 60, lessons: [], afterReads: [],
+      blocks: { total: 1, read: 0, first: "2026-12-05", last: "2026-12-05", today: null } },
+    { index: 4, title: "§4", from: 81, to: 100, lessons: [], afterReads: [],
+      blocks: { total: 1, read: 0, first: "2026-12-07", last: "2026-12-07", today: null } },
+  ],
+  skips: [],
+};
+
 describe("shelfOverviewView · 表", () => {
   it("names the columns of a planned book", () => {
     expect(view.columns).toEqual(["章节", "页", "主课讲", "课后读", "自己读"]);
@@ -123,7 +141,7 @@ describe("shelfOverviewView · 按星期读书与别的书", () => {
     const undated = shelfOverviewView(
       withBlocks({ ...BOOK, nowPage: 1 }, (blocks) => ({ ...blocks, read: 0, first: null, last: null, today: null })),
     );
-    expect(undated.rows[0]?.self.text).toBe("2 段 · 还没排日子");
+    expect(undated.rows[0]?.self?.text).toBe("2 段 · 还没排日子");
     expect(undated.meta).toBe("目标 12-10");
     expect(undated.summary.at(-1)).toEqual({ kind: "self", label: "自己读", bar: { done: 0, today: null }, chips: null, text: "0 / 8 段", note: "还没排日子 · 比主课晚 20 页" });
     expect(undated.rows.map((row) => row.current)).toEqual([true, false, false, false]);
@@ -197,6 +215,35 @@ describe("shelfOverviewView · 三行对照", () => {
   });
 });
 
+describe("shelfOverviewView · 读法", () => {
+  it("keeps a 跟课读 book on 主课讲 / 课后读 only", () => {
+    const course = shelfOverviewView(BOOK, { mode: "course", digests: [], position: 0 });
+    expect(course.columns).toEqual(["章节", "页", "主课讲", "课后读"]);
+    expect(course.summary.map((row) => row.kind)).toEqual(["lecture", "after"]);
+    expect(course.rows.every((row) => row.self === null)).toBe(true);
+    expect(course.meta).toBe("跟课读");
+  });
+
+  it("fills a 代读 book with what has been digested", () => {
+    const proxy = shelfOverviewView(PROXY_BOOK, { mode: "proxy", digests: [2], position: 2 });
+    expect(proxy.columns).toEqual(["章节", "页", "代读"]);
+    expect(proxy.rows.map((row) => row.self?.text)).toEqual([
+      "自己读过 · 12-03",
+      "✓ 要点 · 12-04",
+      "下一段 · 12-05",
+      "还没写",
+    ]);
+    expect(proxy.summary).toEqual([
+      { kind: "proxy", label: "代读", bar: { done: 25, today: null }, chips: null,
+        text: "要点 1 / 4 段", note: "今天第 2 段已写 · 下一段 12-05 · 预计 12-07 写完" },
+    ]);
+  });
+
+  it("draws a 自己读 book exactly as before", () => {
+    expect(shelfOverviewView(BOOK, { mode: "self", digests: [], position: 0 })).toEqual(shelfOverviewView(BOOK));
+  });
+});
+
 describe("book 切换", () => {
   const item = (
     slug: string,
@@ -233,5 +280,31 @@ describe("book 切换", () => {
     expect(pickBook(tabs, "zz")).toBe("a");
     expect(pickBook(tabs, null)).toBe("a");
     expect(pickBook([], "a")).toBeNull();
+  });
+
+  it("tags each book with its 读法 and groups 代读 before 跟课读", () => {
+    const withMode = (
+      slug: string,
+      short: string,
+      slot: ShelfListItem["slot"],
+      status: ShelfListItem["status"],
+      order: number | null,
+      mode: ShelfListItem["mode"],
+    ) => ({ slug, short, slot, status, order, mode }) as ShelfListItem;
+
+    const mixed = bookTabs([
+      withMode("self", "自读书", "planned", "reading", 1, "self"),
+      withMode("guided", "导读书", "guided", "reading", 1, "self"),
+      withMode("proxy", "代读书", "planned", "reading", 1, "proxy"),
+      withMode("ctm", "CTM", "planned", "queued", 1, "course"),
+      withMode("epp", "Epp", "planned", "paused", 2, "course"),
+    ]);
+    expect(mixed.map((tab) => tab.label)).toEqual([
+      "自读书",
+      "导读书（按星期读）",
+      "代读书（代读）",
+      "CTM（跟课读）",
+      "Epp（跟课读）",
+    ]);
   });
 });

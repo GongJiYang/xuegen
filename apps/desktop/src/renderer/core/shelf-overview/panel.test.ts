@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ShelfListItem } from "@shared/data-protocol.js";
 import type { ShelfOverview } from "@shared/shelf-overview.js";
 import type { AsyncState } from "../board/state.js";
 import { overviewPanel, type ShelfOverviewPanel } from "./panel.js";
@@ -24,6 +25,7 @@ function resource(state: AsyncState<ShelfOverview | null>): ShelfOverviewResourc
     selected: "epp",
     select: vi.fn(),
     state,
+    item: null,
     reload: vi.fn(),
   };
 }
@@ -46,6 +48,14 @@ describe("overviewPanel", () => {
     const panel = overviewPanel(resource({ status: "ready", value: OVERVIEW }));
     if (panel.view.status !== "ready" || panel.view.value === null) throw new Error("expected a ready table");
     expect(panel.view.value).toEqual(shelfOverviewView(OVERVIEW));
+  });
+
+  it("draws the picked book's 读法", () => {
+    const source = { ...resource({ status: "ready", value: OVERVIEW }), item: { mode: "course", digests: [], position: 0 } as unknown as ShelfListItem };
+    const panel = overviewPanel(source);
+    if (panel.view.status !== "ready" || panel.view.value === null) throw new Error("expected a ready table");
+    expect(panel.view.value.meta).toBe("跟课读");
+    expect(panel.view.value.rows.every((row) => row.self === null)).toBe(true);
   });
 
   it("hands the pick and the tabs to the skin unchanged", () => {
