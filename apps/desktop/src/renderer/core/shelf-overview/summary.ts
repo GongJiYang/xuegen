@@ -8,9 +8,10 @@
  */
 
 import type { ShelfOverview, ShelfOverviewSection } from "@shared/shelf-overview.js";
+import type { OverviewReading } from "./view.js";
 import { shelfOverviewStrings as s } from "./strings.js";
 
-export type SummaryKind = "lecture" | "after" | "self" | "guided";
+export type SummaryKind = "lecture" | "after" | "self" | "guided" | "proxy";
 export type ChipState = "owe" | "wait" | "done";
 /** Percent of the book's section pages, rounded to 2 decimals; `today` is the width of today's stretch, drawn right after `done`. */
 export interface SummaryBar { done: number; today: number | null }
@@ -155,12 +156,60 @@ function selfRow(overview: ShelfOverview, guided: boolean, hasLecture: boolean, 
 }
 
 /** The 三行对照: 主课讲 / 课后读 / 自己读, or one 按星期读 row for a guided book. */
-export function summaryOf(overview: ShelfOverview, guided: boolean, hasLecture: boolean, hasAfter: boolean): OverviewSummary[] {
+export function summaryOf(overview: ShelfOverview, guided: boolean, hasLecture: boolean, hasAfter: boolean, withSelf = true): OverviewSummary[] {
   const scope = overview.sections.reduce((sum, section) => sum + spanOf(section), 0);
   if (guided) return [selfRow(overview, true, false, scope)];
   const rows: OverviewSummary[] = [];
   if (hasLecture) rows.push(lectureRow(overview, scope));
   if (hasAfter) rows.push(afterRow(overview));
-  rows.push(selfRow(overview, false, hasLecture, scope));
+  if (withSelf) rows.push(selfRow(overview, false, hasLecture, scope));
   return rows;
+}
+
+/** The section holding book block `k` (numbered across the whole book), or null when it lies outside. */
+function holderOf(overview: ShelfOverview, k: number): ShelfOverviewSection | null {
+  let first = 1;
+  for (const section of overview.sections) {
+    if (k >= first && k < first + section.blocks.total) return section;
+    first += section.blocks.total;
+  }
+  return null;
+}
+
+/** Blocks of `section` already read, given the book's `position`. */
+function readIn(section: ShelfOverviewSection, first: number, position: number): number {
+  return Math.max(0, Math.min(section.blocks.total, position - first + 1));
+}
+
+/** The one row of a 代读 book: how many 要点 are written, and what comes next. */
+export function proxyRow(overview: ShelfOverview, reading: OverviewReading): OverviewSummary {
+  const total = overview.sections.reduce((sum, section) => sum + section.blocks.total, 0);
+  const done = reading.digests.length;
+  const notes: string[] = [];
+  const lastWritten = reading.digests.length > 0 ? Math.max(...reading.digests) : null;
+  const writtenIn = lastWritten === null ? null : holderOf(overview, lastWritten);
+  if (lastWritten !== null && writtenIn !== null && writtenIn.blocks.last === overview.today) {
+    notes.push(s.summary.proxyToday(lastWritten));
+  }
+  const next = holderOf(overview, reading.position + 1);
+  let first = 1;
+  for (const section of overview.sections) {
+    if (section === next) break;
+    first += section.blocks.total;
+  }
+  if (next !== null && next.blocks.first !== null && readIn(next, first, reading.position) === 0) {
+    notes.push(s.summary.proxyNext(mmdd(next.blocks.first)));
+  }
+  const lastSection = overview.sections[overview.sections.length - 1];
+  if (lastSection !== undefined && lastSection.blocks.last !== null) {
+    notes.push(s.summary.proxyEnd(mmdd(lastSection.blocks.last)));
+  }
+  return {
+    kind: "proxy",
+    label: s.lanes.proxy,
+    bar: { done: pctOf(done, total), today: null },
+    chips: null,
+    text: s.summary.proxyBlocks(done, total),
+    note: notes.length > 0 ? notes.join(" · ") : null,
+  };
 }

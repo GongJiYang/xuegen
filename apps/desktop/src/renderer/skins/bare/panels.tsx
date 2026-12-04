@@ -197,7 +197,7 @@ export function ReadingPanel({ shelf, queue, sources, shelfOverview, onAdd, onCl
               <ul>
                 {shelfOverview.view.value.rows.map((row) => (
                   <li key={row.key}>
-                    {row.title} · {row.pages} · {row.self.text}
+                    {row.title} · {row.pages} · {row.self?.text}
                   </li>
                 ))}
               </ul>

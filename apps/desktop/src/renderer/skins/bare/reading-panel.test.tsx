@@ -91,6 +91,6 @@ describe("Bare reading panel · 书房", () => {
     expect(onSelect).toHaveBeenCalledWith("ctm");
     expect(screen.getByText(TABLE.meta)).toBeTruthy();
     const row = TABLE.rows[0]!;
-    expect(screen.getByText(`${row.title} · ${row.pages} · ${row.self.text}`)).toBeTruthy();
+    expect(screen.getByText(`${row.title} · ${row.pages} · ${row.self?.text}`)).toBeTruthy();
   });
 });
