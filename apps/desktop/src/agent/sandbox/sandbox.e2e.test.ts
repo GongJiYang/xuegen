@@ -34,6 +34,7 @@ const DARWIN = process.platform === "darwin";
 /** The TMPDIR the sandbox hands its children (see `sandboxTmpDir` in `./runner.ts`). */
 const SANDBOX_TMP = "/private/tmp/claude";
 
+const controlRole: SessionRole = { kind: "control" };
 const courseRole: SessionRole = { kind: "course", slug: "discrete-math-epp" };
 const freeRole: SessionRole = { kind: "free" };
 
@@ -63,11 +64,15 @@ async function bench(): Promise<Bench> {
   const workspace = join(base, "workspace");
   const home = join(base, "home");
   // 库的形状：课程目录（总控独占）、概念目录（只许自由会话经 bash 写）、卡片目录
-  // （任何会话都能写，Anki 用例要回填 ID）。目录先建好，写失败才只可能是沙盒拦的。
+  // （任何会话都能写，Anki 用例要回填 ID）、原料目录（raw/books 与 raw/papers 是
+  // bash intake；raw/other 代表没放开的子目录）。目录先建好，写失败才只可能是沙盒拦的。
   for (const dir of [
     join(vault, "wiki", "courses"),
     join(vault, "wiki", "knowledge", "concepts"),
     join(vault, "wiki", "knowledge", "flashcards"),
+    join(vault, "raw", "books"),
+    join(vault, "raw", "papers"),
+    join(vault, "raw", "other"),
     workspace,
     home,
   ]) {
@@ -175,6 +180,29 @@ describe.skipIf(!DARWIN)("沙盒真实生效（真 seatbelt）", () => {
       const asFree = await kit.run(`write-concept-free-${index}`, `echo hi > ${concept}`, freeRole);
       expect(asFree.code, `${dir}: 自由会话应当写得动概念页 ${asFree.stderr}`).toBe(0);
       expect(existsSync(concept), `${dir}: 自由会话写的概念页应当落盘`).toBe(true);
+    }
+  });
+
+  it("bash 能把书和论文原文复制进 raw/books、raw/papers；raw/ 其余位置仍拦（用户 12-04 批）", async () => {
+    const source = join(kit.workspace, "book.pdf");
+    writeFileSync(source, "原始材料\n", "utf8");
+
+    // 两个 intake 目录：cp 成功，文件落盘。
+    for (const dir of ["books", "papers"]) {
+      const target = join(kit.vault, "raw", dir, "x.pdf");
+      const run = await kit.run(`cp-raw-${dir}`, `cp ${source} ${target}`, controlRole);
+      expect(run.code, `cp 进 raw/${dir}：${run.stderr}`).toBe(0);
+      expect(readFileSync(target, "utf8")).toBe("原始材料\n");
+    }
+
+    // `raw/` 直接子文件与没登记的子目录照旧写不了。
+    for (const [index, target] of [
+      join(kit.vault, "raw", "x.pdf"),
+      join(kit.vault, "raw", "other", "x.pdf"),
+    ].entries()) {
+      const run = await kit.run(`cp-raw-denied-${index}`, `cp ${source} ${target}`, controlRole);
+      expect(run.code, `${target} 不该写得动：${run.stderr}`).not.toBe(0);
+      expect(existsSync(target), `${target} 不该存在`).toBe(false);
     }
   });
 

@@ -31,6 +31,7 @@ const emptyRules: RulePaths = {
   shelf: [],
   clippings: [],
   raw: [],
+  rawIntake: [],
   calendar: [],
   vaultRules: [],
   version: [],

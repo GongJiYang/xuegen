@@ -252,8 +252,8 @@ function hardDenyReason(target: string, roots: Roots, rules: RulePaths): string 
   if (withinAny(target, rules.version)) return "库的版本目录";
   if (within(target, roots.repo)) return "程序代码目录";
   if (within(target, roots.home)) return "学根自己的目录";
-  // `raw/` 是用户放进来的外界材料，AI 只读（准则第 1 条「原料…AI 只读」）。教材进
-  // `raw/books/` 由用户同意后用 bash 复制（`cp`，不移动原文件），不经 write/edit。
+  // `raw/` 是用户放进来的外界材料，write/edit 一律拒。书和论文的原文只经 bash
+  // 复制 / 下载进 `raw/books/`、`raw/papers/`（沙盒放行这两处，用户 12-04 批）。
   if (withinAny(target, rules.raw)) return "原料目录 raw/（原料 AI 只读，新增也走复制不当写入）";
   // 库规则 `wiki/prompts/**`（制卡规则等）与库根 `AGENTS.md`：wiki-save 与 cycle-plan 都写明
   // 「不修改规则文件或库内原有 prompts」，而模型正在按这些规则做事——不能改自己遵守的规则。

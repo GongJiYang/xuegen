@@ -8,9 +8,10 @@
  *    `{ path, literal: true }` 的绝对路径；`denyRead` 就是 `deniedReadPaths`；
  *    `allowWrite` / `denyWrite` 覆盖各自那一组 `rulePaths` 键。
  * 2. 一致性（核心）：沙盒放行的写，guard 的 `write/edit` 也必须放行——沙盒绝不
- *    比 guard 宽。反方向不要求（guard 放行的课程页、看板、周期、日历由专用工具
- *    独占，bash 一律拦），但「guard 放行而沙盒拦」的样本必须全部落在那几类里，
- *    多出别的键就是手抄漏了。
+ *    比 guard 宽。唯一例外是 `rawIntake`（`raw/books`、`raw/papers`）：书和论文
+ *    原文只经 bash 复制 / 下载进来，write/edit 仍拒（用户 12-04 批）。反方向不要求
+ *    （guard 放行的课程页、看板、周期、日历由专用工具独占，bash 一律拦），但
+ *    「guard 放行而沙盒拦」的样本必须全部落在那几类里，多出别的键就是手抄漏了。
  * 3. 课程会话不能经 bash 写课程页与概念页；自由会话写概念页放行。
  * 4. 库路径里带 glob 字符（`[`、`*`）时，条目仍按字面路径送达沙盒。
  *
@@ -113,6 +114,13 @@ function samples(rules: RulePaths): Sample[] {
  */
 const NARROW_BY_DESIGN = new Set<keyof RulePaths>(["courses", "coursesBoard", "cycles", "calendar", "clippings"]);
 
+/**
+ * 「沙盒放行、guard 的 write/edit 拦」是刻意的键：书和论文原文只经 bash 复制 /
+ * 下载进 `raw/books`、`raw/papers`（write/edit 一律拒，用户 12-04 批）。这些样本
+ * 两头都要钉住：沙盒必须放行、write/edit 必须拒。
+ */
+const BASH_ONLY = new Set<keyof RulePaths>(["rawIntake"]);
+
 const ALLOWED_DOMAINS = ["127.0.0.1:8765", "arxiv.org", "export.arxiv.org"];
 
 describe("sandboxConfigFor — 形状", () => {
@@ -136,18 +144,21 @@ describe("sandboxConfigFor — 形状", () => {
       expect(denyRead).toEqual(deniedReadPaths(roots, canon).map(canon));
       expect(new Set(denyRead)).toEqual(new Set(deniedReadPaths(roots, canon)));
 
-      // denyWrite：版本目录（.git/.jj）、raw/、库规则（wiki/prompts、库根 AGENTS.md）、
+      // denyWrite：版本目录（.git/.jj）、库规则（wiki/prompts、库根 AGENTS.md）、
       // 课程页与看板（两种拼写）、周期、日历，外加 repo 与 home。
       expect(denyWrite).toEqual(expect.arrayContaining([R, H]));
-      for (const key of ["version", "raw", "vaultRules", "courses", "coursesBoard", "cycles", "calendar"] as const) {
+      for (const key of ["version", "vaultRules", "courses", "coursesBoard", "cycles", "calendar"] as const) {
         expect(denyWrite, `denyWrite 少了 ${key}`).toEqual(expect.arrayContaining(rules[key]));
       }
+      // `raw/` 不能进 denyWrite：denyWrite 会从 allowWrite 里挖掉子目录，留着它
+      // `raw/books`、`raw/papers` 这两个 bash intake 目录就放不开；`raw/` 其它位置
+      // 靠「不在任何 allowWrite 里」拦。
+      expect(denyWrite).not.toContain(`${V}/raw`);
       // 名字对齐本单列举的路径，防止 rulePaths 某天悄悄改名。
       expect(denyWrite).toEqual(
         expect.arrayContaining([
           `${V}/.git`,
           `${V}/.jj`,
-          `${V}/raw`,
           `${V}/wiki/prompts`,
           `${V}/AGENTS.md`,
           `${V}/wiki/courses`,
@@ -170,12 +181,24 @@ describe("sandboxConfigFor — 形状", () => {
       ] as const;
       for (const key of anySession) expect(allowWrite, `allowWrite 少了 ${key}`).toEqual(expect.arrayContaining(rules[key]));
     });
+
+    it(`${name}：raw/books、raw/papers 放给 bash（书和论文原文），raw/ 其余位置不放`, () => {
+      const config = sandboxConfigFor(role, roots, canon);
+      const allowWrite = pathsOf(config.filesystem.allowWrite);
+      expect(allowWrite).toContain(`${V}/raw/books`);
+      expect(allowWrite).toContain(`${V}/raw/papers`);
+      // 只放这两个子目录：`raw/` 本身不挖开，`raw/notes` 这类位置照旧写不了。
+      expect(allowWrite).not.toContain(`${V}/raw`);
+      expect(sandboxAllowsWrite(config, `${V}/raw/papers/x.pdf`)).toBe(true);
+      expect(sandboxAllowsWrite(config, `${V}/raw/x.pdf`)).toBe(false);
+      expect(sandboxAllowsWrite(config, `${V}/raw/other/x.pdf`)).toBe(false);
+    });
   }
 });
 
 describe("sandboxConfigFor — 与 guard 一致（沙盒不比 guard 宽）", () => {
   for (const { name, role } of ROLES) {
-    it(`${name}：沙盒放行的每一处，decide(role, "write") 也放行`, () => {
+    it(`${name}：沙盒放行的每一处 decide(role, "write") 也放行（rawIntake 例外：只给 bash，write/edit 仍拒）`, () => {
       const config = sandboxConfigFor(role, roots, canon);
       const rules = rulePaths(roots, canon);
       /** guard 放行、沙盒拦下的样本：只允许落在专用工具独占的位置。 */
@@ -183,6 +206,12 @@ describe("sandboxConfigFor — 与 guard 一致（沙盒不比 guard 宽）", ()
 
       for (const sample of samples(rules)) {
         const decision = decide(role, "write", { path: sample.path }, roots, canon, nothing);
+        if (sample.key !== null && BASH_ONLY.has(sample.key)) {
+          // bash 放、write/edit 拒，两头反着钉。
+          expect(sandboxAllowsWrite(config, sample.path), `${name} 沙盒该放行 ${sample.path}`).toBe(true);
+          expect(decision.allow, `${name} write/edit 不该放行 ${sample.path}`).toBe(false);
+          continue;
+        }
         if (sandboxAllowsWrite(config, sample.path)) {
           expect(decision.allow, `${name} 沙盒放行 ${sample.path} 但 guard 拦了：${decision.reason}`).toBe(true);
         } else if (decision.allow) {
@@ -277,6 +306,9 @@ describe("sandboxConfigFor — 领域会话只读", () => {
     const allowWrite = pathsOf(config.filesystem.allowWrite);
     expect(allowWrite).toEqual(expect.arrayContaining([W, ...rulePaths(roots, canon).tmp]));
     expect(allowWrite.every((path) => !within(path, V))).toBe(true);
+    // 领域会话只读：连 bash intake 目录也不放。
+    expect(allowWrite).not.toContain(`${V}/raw/books`);
+    expect(allowWrite).not.toContain(`${V}/raw/papers`);
 
     // 库内每条规则路径的样本在沙盒里都不可写（课程页、概念页、log.md、摘录……
     // 一个不放；临时目录规则在库外，本来就允许）。
