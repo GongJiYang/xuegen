@@ -21,7 +21,7 @@ export interface RunCommandInput {
   selectStyle: SessionStyle["select"];
   /** `setActiveTool`: open the named tool window. */
   setActiveTool: Dispatch<SetStateAction<ToolId | null>>;
-  /** `setPendingFocus`: a tool field to focus once its window opens (`/加入阅读`). */
+  /** `setPendingFocus`: a tool field to focus once its window opens (`/阅读`). */
   setPendingFocus: Dispatch<SetStateAction<ToolFocus | null>>;
   /** 继续学习: resume the most recent course. */
   resume(): void;
@@ -55,7 +55,7 @@ export function useRunCommand(input: RunCommandInput): (command: SlashCommand) =
           return selectStyle(effect.style);
         case "tool": {
           setActiveTool(effect.tool);
-          // A command that names a field (e.g. /加入阅读) focuses it once the
+          // A command that names a field (e.g. /阅读) focuses it once the
           // window is open, so the user can type immediately.
           if (effect.focus) setPendingFocus(effect.focus);
           return;

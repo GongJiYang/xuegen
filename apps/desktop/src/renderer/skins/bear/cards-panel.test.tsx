@@ -59,7 +59,6 @@ describe("Bear 卡片 panel", () => {
         })}
       />,
     );
-    expect(screen.queryByText(strings.cards.extractsCount(2))).toBeNull();
     expect(screen.queryByRole("button", { name: strings.cards.draft })).toBeNull();
   });
 

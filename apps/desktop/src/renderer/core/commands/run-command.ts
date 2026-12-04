@@ -49,7 +49,6 @@ export function commandEffect(command: string): CommandEffect {
     case "/进度":
       return { kind: "tool", tool: "progress" };
     case "/阅读":
-    case "/加入阅读":
       return { kind: "tool", tool: "reading", focus: "reading-add" };
     case "/制卡":
       // 说明 is 「把这次学到的内容起草成卡片」: it must ask 学根 to draft, not

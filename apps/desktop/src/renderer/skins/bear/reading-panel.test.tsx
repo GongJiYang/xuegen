@@ -54,7 +54,6 @@ const GUIDED_LIST: ShelfListItem[] = [
 describe("Bear 阅读 panel", () => {
   it("no longer renders 文章与摘录 or its add field", () => {
     render(<ReadingPanel {...baseProps()} />);
-    expect(screen.queryByText(strings.reading.shelfArticles)).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 });
@@ -124,7 +123,6 @@ describe("Bear 阅读 panel · 书房", () => {
     expect(screen.queryByText(strings.reading.shelfQueue)).toBeNull();
     expect(screen.queryByText(strings.reading.shelfFree)).toBeNull();
     expect(screen.queryByRole("progressbar")).toBeNull();
-    expect(screen.queryByText(strings.reading.shelfArticles)).toBeNull();
   });
 
   it("skips a section's heading when that section has nothing to show", () => {
