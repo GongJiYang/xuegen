@@ -69,6 +69,8 @@ export interface RulePaths {
   clippings: string[];
   /** `raw/`: 原料，只许新增、不许改. */
   raw: string[];
+  /** `raw/books`、`raw/papers`：书和论文的原文由 bash 复制 / 下载进来（只沙盒用；write/edit 仍按 raw 拒）. */
+  rawIntake: string[];
   /** `wiki/calendar`: 手写日历笔记，只由 `calendar.mjs` 写. */
   calendar: string[];
   /** 库规则与提示词：`wiki/prompts/**`、库根 `AGENTS.md`（只读：模型不改自己遵守的规则）. */
@@ -99,6 +101,7 @@ export function rulePaths(roots: Roots, canon: CanonFn): RulePaths {
     shelf: all([SHELF]),
     clippings: all(["clippings"]),
     raw: all(["raw"]),
+    rawIntake: all(["raw/books", "raw/papers"]),
     calendar: all(["wiki/calendar"]),
     vaultRules: all(["wiki/prompts", "AGENTS.md"]),
     version: all([".git", ".jj"]),

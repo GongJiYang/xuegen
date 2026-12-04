@@ -34,8 +34,10 @@ function lit(path: string): FilesystemPathEntry {
 /**
  * Vault locations every role may write — the "any session" group of
  * `writeAllowed` in `../guard/roles.ts` (书房, 卡片, 来源登记,
- * 分析, 实体页, plus the append-only registers `log.md` and `index.md`).
- * 与 roles.ts writeAllowed 对应，改一处要改两处。
+ * 分析, 实体页, plus the append-only registers `log.md` and `index.md`,
+ * 以及书和论文原文 `raw/books`、`raw/papers`——只 bash；guard 的
+ * write/edit 仍拒，用户 12-04 批).
+ * 与 roles.ts writeAllowed 对应，改一处要改两处；rawIntake 例外：只给 bash。
  */
 const ANY_SESSION_WRITE: readonly (keyof RulePaths)[] = [
   "shelf",
@@ -45,6 +47,7 @@ const ANY_SESSION_WRITE: readonly (keyof RulePaths)[] = [
   "entities",
   "log",
   "index",
+  "rawIntake",
 ];
 
 /**
@@ -63,15 +66,16 @@ const ROLE_WRITE: Record<SessionRole["kind"], readonly (keyof RulePaths)[]> = {
 
 /**
  * No wrapped command may write these, whatever the role allows: the vault's
- * version directories, 原料 `raw/`, the vault's own rules (`wiki/prompts`,
+ * version directories, the vault's own rules (`wiki/prompts`,
  * root `AGENTS.md`), and everything only the dedicated tools may produce —
- * course pages plus the generated board (`wiki/_generated/courses.md`), 周期, 日历. denyWrite
+ * course pages plus the generated board (`wiki/_generated/courses.md`), 周期, 日历
+ * (`raw/` 不在这里：它本来就不在任何 allowWrite 里，只有 `raw/books`、
+ * `raw/papers` 经 ANY_SESSION_WRITE 放给 bash). denyWrite
  * carves out of allowWrite, and the seatbelt layer also pins every entry and
  * its ancestors against rename/move (issue #8).
  */
 const DENY_WRITE: readonly (keyof RulePaths)[] = [
   "version",
-  "raw",
   "vaultRules",
   "courses",
   "coursesBoard",
