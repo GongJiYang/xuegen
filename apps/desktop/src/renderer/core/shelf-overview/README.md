@@ -1,7 +1,7 @@
 # shelf-overview — 书房弹框的整本书进度表
 
-一本书的全部进度：上面「三行对照」——主课讲 / 课后读 / 自读各一行，短条或小方块加一句话（导读
-书只一行「导读」，设计稿 `docs/desktop/mockups/shelf-overview-1130.html` 方案 B）；下面逐节一行
+一本书的全部进度：上面「三行对照」——主课讲 / 课后读 / 自己读各一行，短条或小方块加一句话（按星期读
+书只一行「按星期读」，设计稿 `docs/desktop/mockups/shelf-overview-1130.html` 方案 B）；下面逐节一行
 的表格、不读的页与去向、按书切换的标签（`batch6-shelf.html` ④ 6–8）。
 
 数据来自 `shelf.overview`（`skills/reading/shelf-overview.mjs`，类型在 `src/shared/shelf-overview.ts`）。

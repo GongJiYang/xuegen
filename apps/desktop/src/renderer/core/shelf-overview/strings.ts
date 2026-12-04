@@ -1,10 +1,10 @@
 /** 书房进度表（batch6-shelf.html ④ 第 6–8 条；进度条 11-30 改成 shelf-overview-1130.html 方案 B）。core/strings.ts 已到上限，所以单放。 */
 export const shelfOverviewStrings = {
   pick: "选一本书",
-  lanes: { lecture: "主课讲", after: "课后读", self: "自读", guided: "导读" },
-  columns: { title: "章节", pages: "页", lecture: "主课讲", after: "课后读", self: "自读", guided: "导读" },
+  lanes: { lecture: "主课讲", after: "课后读", self: "自己读", guided: "按星期读" },
+  columns: { title: "章节", pages: "页", lecture: "主课讲", after: "课后读", self: "自己读", guided: "按星期读" },
   queued: "排队",
-  guided: "导读",
+  guided: "按星期读",
   paused: "暂停",
   tab: (short: string, tags: string[]): string => (tags.length > 0 ? `${short}（${tags.join(" · ")}）` : short),
   pages: (from: number, to: number | null): string => (to === null ? `pp.${from} 起` : `pp.${from}–${to}`),
