@@ -210,9 +210,11 @@ function bookRow(
   const readDay =
     item.status !== "reading"
       ? ""
-      : guided
-        ? days.join("、")
-        : shelfReadingStrings.days(item.days ?? null, readMode === "proxy");
+      : item.days
+        ? shelfReadingStrings.days(item.days, readMode === "proxy")
+        : guided
+          ? days.join("、")
+          : shelfReadingStrings.days(null, readMode === "proxy");
   const mainMeta =
     item.status === "paused"
       ? strings.panel.bookPaused(item.position)

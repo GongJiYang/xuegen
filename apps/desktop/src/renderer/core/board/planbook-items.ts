@@ -127,11 +127,15 @@ export function afterReadItems(input: PlanbookInput, date: string): PlanItem[] {
   return mergeByCourse(items);
 }
 
-/** date → self-reading items, indexed once for the whole range (导读书走 guide 行). */
+/**
+ * date → self-reading items, indexed once for the whole range (导读书走 guide 行).
+ * 代读书不排进格子（用户 12-04）。
+ */
 export function selfItemsByDate(input: PlanbookInput): Map<string, PlanItem[]> {
   const byDate = new Map<string, PlanItem[]>();
   for (const book of input.shelf) {
     if (book.slot === "guided") continue;
+    if (book.mode === "proxy") continue;
     for (const row of book.schedule ?? []) {
       const text = `${book.short} ${row.title} pp.${row.from}–${row.to}`;
       const item: PlanItem = {
@@ -152,11 +156,15 @@ export function selfItemsByDate(input: PlanbookInput): Map<string, PlanItem[]> {
   return byDate;
 }
 
-/** date → 导读 items of the guided books' schedule, indexed once for the range. */
+/**
+ * date → 导读 items of the guided books' schedule, indexed once for the range.
+ * 代读书不排进格子（用户 12-04）。
+ */
 export function guidedItemsByDate(input: PlanbookInput): Map<string, PlanItem[]> {
   const byDate = new Map<string, PlanItem[]>();
   for (const book of input.shelf) {
     if (book.slot !== "guided") continue;
+    if (book.mode === "proxy") continue;
     for (const row of book.schedule ?? []) {
       const item: PlanItem = {
         lane: "guide",
