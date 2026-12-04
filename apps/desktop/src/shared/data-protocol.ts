@@ -13,7 +13,7 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
-import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap } from "./shelf-reading.js";
+import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority of a queue item. */
@@ -179,7 +179,7 @@ export interface ShelfBook extends ShelfTodayReadingFields {
 }
 
 /** The currently-reading planned and free books, from `bookshelf.mjs today --json`. */
-export interface ShelfToday {
+export interface ShelfToday extends ShelfTodaySelf {
   planned: ShelfBook | null;
   /** 导读 books due today (slot `guided`), shown before 课后读 in the 阅读 group. */
   guided: ShelfBook[];

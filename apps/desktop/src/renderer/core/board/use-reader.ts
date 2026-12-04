@@ -27,6 +27,7 @@ export interface Reader {
   view: ReaderView | null;
   openTurn(card: ActivityCard): void;
   openPage(path: string, title: string, sub?: string): void;
+  openMarkdown(title: string, sub: string, markdown: string, path: string | null): void;
   close(): void;
 }
 
@@ -66,6 +67,25 @@ export function useReader(): Reader {
           toolCalls: [],
         };
         setView({ ...base, title: result.data.title, messages: [page], loading: false, error: null });
+      });
+    },
+    openMarkdown: (title, sub, markdown, path) => {
+      request.current += 1;
+      const message: ChatMessage = {
+        id: path ?? "digest",
+        role: "assistant",
+        markdown,
+        streaming: false,
+        toolCalls: [],
+      };
+      setView({
+        title,
+        sub,
+        messages: [message],
+        loading: false,
+        error: null,
+        external: path === null ? null : obsidianUrl(path),
+        path,
       });
     },
     close: () => {

@@ -176,6 +176,14 @@ export function moveLessonPrompt(lesson: AskLesson): string {
   });
 }
 
+/** 代读「写今天的要点」: today's proxy digest, written only after this click. */
+export function digestTodayPrompt(book: AskBook): string {
+  const text =
+    `/skill:reading 给《${book.short}》（${book.slug}）写今天的要点：按 reading 技能「代读：写今天的要点」一节做，` +
+    "先跑 digest next 取今天这段，读原文后写要点四栏并 digest save 进书页；对话里只回一两句，不贴全文。";
+  return withActionMarker(text, "ask", { slug: book.slug, title: `${book.short} 写今天的要点` });
+}
+
 /** 这节讲什么: a short answer from the course page and the book; nothing is written. */
 export function askLessonPrompt(lesson: AskLesson): string {
   const text =

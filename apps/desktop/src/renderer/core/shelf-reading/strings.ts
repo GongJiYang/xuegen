@@ -82,4 +82,12 @@ export const shelfReadingStrings = {
   formPaperMissing: "先填链接或 PDF 路径。",
   formPaperSend: "收进来",
   cardsWords: { off: "关", on: "开" } as const,
+  digestRow: (short: string, index: number): string => `${short} · 第 ${index} 段要点`,
+  digestSubTodo: (chunk: { from: number; to: number }): string => `代读 · pp.${chunk.from}–${chunk.to}`,
+  digestSubDone: (chunk: { from: number; to: number }): string =>
+    `代读 · 学根已读 pp.${chunk.from}–${chunk.to}`,
+  digestWrite: "写今天的要点",
+  digestView: "看要点",
+  digestTitle: (short: string, index: number): string => `${short} · 第 ${index} 段要点`,
+  paperDigestSub: "论文要点",
 };

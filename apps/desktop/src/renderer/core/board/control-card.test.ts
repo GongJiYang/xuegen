@@ -1268,3 +1268,88 @@ describe("陪读 prompt", () => {
     );
   });
 });
+
+// ---- 代读行（proxyRows / ShelfToday.self）----
+
+/** A 代读 book whose digest for `index` is (or is not yet) written today. */
+function proxyBook(overrides: Partial<ShelfBook> = {}): ShelfBook {
+  return book({
+    slug: "systems",
+    title: "Systems",
+    short: "Systems",
+    mode: "proxy",
+    position: 3,
+    chunk: { index: 3, title: "第 3 段", from: 35, to: 58 },
+    ...overrides,
+  });
+}
+
+describe("controlCard 代读行", () => {
+  it("shows 写今天的要点 for a proxy book still to write, last in the 阅读 group", () => {
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: AFTER_READ_MONTH,
+      shelf: { planned: null, guided: [], free: null, self: [proxyBook()] },
+    });
+    const reads = view?.rows.filter((row) => row.group === "read") ?? [];
+    const last = reads.at(-1);
+    expect(last?.text).toBe("Systems · 第 3 段要点");
+    expect(last?.sub).toBe("代读 · pp.35–58");
+    expect(last?.button).toBe("写今天的要点");
+    expect(last?.action).toEqual({ kind: "digestWrite", slug: "systems", short: "Systems" });
+    expect(last?.mark).toBe("plan");
+  });
+
+  it("shows 看要点 once written today, plan until seen and done after", () => {
+    const card: ShelfToday = {
+      planned: null,
+      guided: [],
+      free: null,
+      self: [
+        proxyBook({
+          doneToday: true,
+          doneChunk: { index: 3, title: "第 3 段", from: 35, to: 58 },
+          digestSeenToday: false,
+        }),
+      ],
+    };
+    const unseen = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, shelf: card });
+    const unseenRow = unseen?.rows.find((row) => row.action?.kind === "digestView");
+    expect(unseenRow?.text).toBe("Systems · 第 3 段要点");
+    expect(unseenRow?.sub).toBe("代读 · 学根已读 pp.35–58");
+    expect(unseenRow?.button).toBe("看要点");
+    expect(unseenRow?.mark).toBe("plan");
+    expect(unseenRow?.action).toEqual({ kind: "digestView", slug: "systems", short: "Systems", index: 3 });
+
+    const seen = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: EMPTY_MONTH,
+      shelf: { ...card, self: [proxyBook({ ...card.self![0]!, digestSeenToday: true })] },
+    });
+    expect(seen?.rows.find((row) => row.action?.kind === "digestView")?.mark).toBe("done");
+  });
+
+  it("never gives a proxy book a 读完这段 row even when it sits in a shelf slot", () => {
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: EMPTY_MONTH,
+      shelf: { planned: null, guided: [], free: proxyBook({ slot: "free" }), self: [proxyBook()] },
+    });
+    expect(view?.rows.some((row) => row.action?.kind === "shelfDone")).toBe(false);
+  });
+
+  it("shows no 代读 row when today has no self list", () => {
+    const view = controlCard({
+      today: TODAY,
+      day: day({}),
+      calendar: EMPTY_MONTH,
+      shelf: { planned: null, guided: [], free: null },
+    });
+    expect(view?.rows.some((row) => row.action?.kind === "digestWrite" || row.action?.kind === "digestView")).toBe(
+      false,
+    );
+  });
+});

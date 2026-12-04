@@ -8,6 +8,7 @@
 
 import type { ShelfBook, ShelfToday } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
+import { shelfReadingStrings } from "../shelf-reading/strings.js";
 import type { ControlCardRow } from "./control-card.js";
 
 /**
@@ -148,13 +149,49 @@ function bookRow(prefix: string, book: ShelfBook, unreadSub: (book: ShelfBook) =
 export function shelfRows(shelf: ShelfToday): ControlCardRow[] {
   const card = strings.control.card;
   const rows: ControlCardRow[] = [];
-  if (shelf.planned !== null) {
+  // 代读书只走 `proxyRows`（写 / 看要点），不出「读完这段」。
+  if (shelf.planned !== null && shelf.planned.mode !== "proxy") {
     const row = bookRow(card.shelfPlanned, shelf.planned, selfSub);
     if (row !== null) rows.push(row);
   }
-  if (shelf.free !== null) {
+  if (shelf.free !== null && shelf.free.mode !== "proxy") {
     const row = bookRow(card.shelfFree, shelf.free, selfSub);
     if (row !== null) rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * The 代读 rows: every in-reading proxy book, one row each. A block still to
+ * write today asks 「写今天的要点」; a written one opens 「看要点」 and shows
+ * done once seen. A finished proxy book produces no row.
+ */
+export function proxyRows(shelf: ShelfToday): ControlCardRow[] {
+  const card = shelfReadingStrings;
+  const rows: ControlCardRow[] = [];
+  for (const book of shelf.self ?? []) {
+    if (book.mode !== "proxy") continue;
+    if (book.doneToday && book.doneChunk !== null) {
+      rows.push({
+        group: "read",
+        mark: book.digestSeenToday ? "done" : "plan",
+        text: card.digestRow(book.short, book.doneChunk.index),
+        sub: card.digestSubDone(book.doneChunk),
+        button: card.digestView,
+        action: { kind: "digestView", slug: book.slug, short: book.short, index: book.doneChunk.index },
+        hint: null,
+      });
+    } else if (!book.doneToday && book.chunk !== null) {
+      rows.push({
+        group: "read",
+        mark: "plan",
+        text: card.digestRow(book.short, book.chunk.index),
+        sub: card.digestSubTodo(book.chunk),
+        button: card.digestWrite,
+        action: { kind: "digestWrite", slug: book.slug, short: book.short },
+        hint: null,
+      });
+    }
   }
   return rows;
 }

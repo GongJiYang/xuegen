@@ -2,6 +2,8 @@
  * 读书重设计（12-03）：书的读法 / 做卡 / 代读要点，与论文。data-protocol.ts 已到行数上限，所以单放。
  */
 
+import type { ShelfBook } from "./data-protocol.js";
+
 export type ShelfMode = "self" | "proxy" | "course";
 export type ShelfCards = "on" | "off";
 
@@ -16,6 +18,11 @@ export interface ShelfReadingFields {
 /** `today --json` 里每本书另带：今天写的那段要点是否已看。 */
 export interface ShelfTodayReadingFields extends ShelfReadingFields {
   digestSeenToday: boolean;
+}
+
+/** `today --json` 多带的 `self`：所有在读的非导读书（有 pace: segments 的书时脚本才给）。 */
+export interface ShelfTodaySelf {
+  self?: ShelfBook[];
 }
 
 export type PaperPriority = "high" | "medium" | "low";

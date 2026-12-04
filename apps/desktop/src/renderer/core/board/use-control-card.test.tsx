@@ -532,3 +532,67 @@ describe("useControlCard 「⋯」菜单", () => {
     expect(onAsk).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("useControlCard 代读行", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    clientMock.data.mockImplementation((request: { kind: string }) =>
+      Promise.resolve({ ok: true, data: request.kind === "calendar.month" ? MONTH : {} }),
+    );
+  });
+
+  function proxyProps(overrides: Partial<ShelfBook> = {}, onAsk = vi.fn(), onViewDigest = vi.fn()): ControlCardInput {
+    return input({
+      shelf: {
+        ...shelfInput({ planned: null, guided: [], free: null }).shelf,
+        today: resource({
+          planned: null,
+          guided: [],
+          free: null,
+          self: [
+            shelfBook({
+              slug: "systems",
+              short: "Systems",
+              mode: "proxy",
+              position: 3,
+              chunk: { index: 3, title: "第 3 段", from: 35, to: 58 },
+              ...overrides,
+            }),
+          ],
+        }),
+      },
+      onAsk,
+      onViewDigest,
+    });
+  }
+
+  it("点「写今天的要点」把那段话交给总控", async () => {
+    const onAsk = vi.fn();
+    render(<Harness props={proxyProps({}, onAsk)} />);
+    await act(async () => {});
+    const row = captured?.view.rows.find((entry) => entry.action?.kind === "digestWrite");
+    if (!row) throw new Error("expected a digestWrite row");
+    act(() => captured?.onAction(row));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    expect(onAsk.mock.calls[0]?.[0]).toContain("写今天的要点");
+    expect(onAsk.mock.calls[0]?.[0]).toContain("systems");
+  });
+
+  it("点「看要点」回调 onViewDigest(slug, short, index)", async () => {
+    const onViewDigest = vi.fn();
+    render(
+      <Harness
+        props={proxyProps(
+          { doneToday: true, doneChunk: { index: 3, title: "第 3 段", from: 35, to: 58 }, digestSeenToday: false },
+          vi.fn(),
+          onViewDigest,
+        )}
+      />,
+    );
+    await act(async () => {});
+    const row = captured?.view.rows.find((entry) => entry.action?.kind === "digestView");
+    if (!row) throw new Error("expected a digestView row");
+    act(() => captured?.onAction(row));
+    expect(onViewDigest).toHaveBeenCalledWith("systems", "Systems", 3);
+  });
+});
