@@ -402,4 +402,33 @@ describe("useControlPlanbook 组装", () => {
     expect(digestShow).toHaveBeenCalledWith("systems", 2);
     expect(digestSeen).toHaveBeenCalledWith("systems", 2);
   });
+
+  it("onViewPaper 走 papers.show 读回要点（不拼 wiki 相对路径）", async () => {
+    const paper: Paper = {
+      slug: "2026-11-30-why-fp",
+      title: "Why FP",
+      authors: "Hughes",
+      year: "1989",
+      url: "",
+      file: "raw/papers/why-fp.pdf",
+      pages: 20,
+      priority: "medium",
+      cards: "off",
+      mode: "self",
+      added: "2026-11-30",
+      read: "2026-12-01",
+    };
+    const show = vi.fn(() => Promise.resolve({ ...paper, digest: "函数式更易推理。" }));
+    const reading = {
+      ...input().reading,
+      papers: { ...input().reading.papers, show },
+    };
+    const hook = render(input({ reading }));
+    await settle();
+    act(() => hook.current().panelProps.onViewPaper?.("2026-11-30-why-fp", "Why FP"));
+    await settle();
+    expect(show).toHaveBeenCalledWith("2026-11-30-why-fp");
+    expect(hook.current().feed?.reader?.title).toBe("Why FP");
+    expect(hook.current().feed?.reader?.external).toBeNull();
+  });
 });

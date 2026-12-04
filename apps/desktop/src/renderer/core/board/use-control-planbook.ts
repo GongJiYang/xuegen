@@ -93,7 +93,7 @@ export interface ControlPlanbook {
 
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
   const { cycle, reading, anki, controller, control, fold, courses, calendar } = input;
-  const { reader, viewDigest, viewPaper } = useDigestReader(reading.shelf);
+  const { reader, viewDigest, viewPaper } = useDigestReader(reading.shelf, reading.papers);
   const plan = useControlPlan({
     today: cycle.today,
     tomorrow: cycle.tomorrow,
