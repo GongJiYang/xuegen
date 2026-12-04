@@ -122,13 +122,13 @@ order: 21
 
 ## 本周 / 本月块
 
-**在哪、怎么用**：面板第二块，标题「本周」或「本月」（`strings.panel.blockWeek`/`blockMonth`），上面「周 / 月」切换（`strings.planbook.views`）、范围名和翻页「‹ 上一周 · 本周 · 下一周 ›」（`planbook.paging`）。周视图五行道：主课 / 课后读 / 导读 / 自读 / Anki（`planbook.lanes`）；月视图每天写主课和导读的短名，没有课就写类型（「整合」「低强度」）。
+**在哪、怎么用**：面板第二块，标题「本周」或「本月」（`strings.panel.blockWeek`/`blockMonth`），上面「周 / 月」切换（`strings.planbook.views`）、范围名和翻页「‹ 上一周 · 本周 · 下一周 ›」（`planbook.paging`）。周视图五行道：主课 / 课后读 / 按星期读 / 自己读 / Anki（`planbook.lanes`）；月视图每天写主课和按星期读的短名，没有课就写类型（「整合」「低强度」）。
 **会发生什么**：点任意格子跳到那天的日视图（面板「今天」块），不新开会话；翻页换周或换月。格子里的事项带标记（✓ 做完 / ● 今天 / ○ 之后 / ☐ 读完勾选 / ↷ 挪到了后面），底部有图例；被总控改过的事项还会带改动小字或灰影。
 **规则与限制**：
 - 只提供周、月两个视图，默认周；翻页用 `planbook.paging` 的上一 / 现在 / 下一（`apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx:113-141`、`apps/desktop/src/renderer/core/board/use-control-plan.ts:60-66`）。
-- 周格子固定四行道（`main/after/guide/self`），下面再单独一行 Anki：今天那格写到期张数和「打开 →」，其他天只写灰字，休息日空着（`apps/desktop/src/renderer/skins/bear/planbook.tsx:23-24,89-181`）。行道名照抄源码：主课 / 课后读 / 导读 / 自读 / Anki（`strings.planbook.lanes`）。
-- **代读书不排进格子**：`mode: "proxy"` 的书在「自读」行和「导读」行里都被跳过，不占周 / 月格子（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。
-- 月视图只写每天的主课和导读各一行，自读和课后读不逐格列（`apps/desktop/src/renderer/core/board/planbook.ts:105`、`apps/desktop/src/renderer/skins/bear/planbook.tsx:228-282`、`strings.planbook.monthFoot`）。
+- 周格子固定四行道（`main/after/guide/self`），下面再单独一行 Anki：今天那格写到期张数和「打开 →」，其他天只写灰字，休息日空着（`apps/desktop/src/renderer/skins/bear/planbook.tsx:23-24,89-181`）。行道名照抄源码：主课 / 课后读 / 按星期读 / 自己读 / Anki（`strings.planbook.lanes`）。
+- **代读书不排进格子**：`mode: "proxy"` 的书在「自己读」行和「按星期读」行里都被跳过，不占周 / 月格子（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。
+- 月视图只写每天的主课和按星期读各一行，自己读的书和课后读不逐格列（`apps/desktop/src/renderer/core/board/planbook.ts:105`、`apps/desktop/src/renderer/skins/bear/planbook.tsx:228-282`、`strings.planbook.monthFoot`）。
 - 数据来自 `cycle.month`、`calendar.month`、`shelf.list`、`anki.status`，周视图另读 `cycle.overview` 和 `courses.list`（`apps/desktop/src/renderer/core/board/use-planbook.ts:53-66`）；界面不写库。
 
 **背后是谁**：周 / 月视图 [bear/planbook.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/planbook.tsx)；切换与翻页 [bear/control-panel-blocks.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx)；外壳 [bear/control-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel.tsx)；视图模型 [core/board/planbook.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/planbook.ts)；数据种类 `cycle.month`、`calendar.month`、`shelf.list`、`cycle.overview`、`courses.list`。

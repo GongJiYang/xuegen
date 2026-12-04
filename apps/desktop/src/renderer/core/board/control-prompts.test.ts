@@ -4,7 +4,7 @@ import { splitActionMarker } from "../chat/action-marker.js";
 import {
   addBookPrompt,
   askLessonPrompt,
-  changeModePrompt,
+  changePacePrompt,
   digestTodayPrompt,
   moveLessonPrompt,
   pausePrompt,
@@ -68,33 +68,8 @@ describe("总控书房按钮发给总控的话", () => {
     expect(marked.body).not.toContain("/skill:course");
   });
 
-  it("改读法 · 自读：slot: free、按目录切一段 ≤ 20 页，已读过的段不动", () => {
-    const marked = splitActionMarker(changeModePrompt(EPP, "self"));
-    expect(marked.action).toBe("ask");
-    expect(marked.courseTitle).toBe("Epp");
-    expect(marked.body).toContain("pace: segments");
-    expect(marked.body).toContain("≤ 20 页");
-    expect(marked.body).toContain("slot: free");
-    expect(marked.body).toContain(strings.panel.askConfirm);
-    expect(marked.body).toContain("别说这本书是哪天排的");
-    expect(marked.body).not.toContain("讲后读");
-    expect(marked.body).not.toContain("带读");
-  });
-
-  it("改读法 · 导读：slot: guided、limit: 45、一节一段", () => {
-    const marked = splitActionMarker(changeModePrompt(EPP, "guide"));
-    expect(marked.action).toBe("ask");
-    expect(marked.courseTitle).toBe("Epp");
-    expect(marked.body).toContain("slot: guided");
-    expect(marked.body).toContain("limit: 45");
-    expect(marked.body).toContain(strings.panel.askConfirm);
-    expect(marked.body).toContain("别说这本书是哪天排的");
-    expect(marked.body).not.toContain("讲后读");
-    expect(marked.body).not.toContain("带读");
-  });
-
   it("改读法 · 换个节奏：先问一周几天、一段多大，再改 days 与分段", () => {
-    const marked = splitActionMarker(changeModePrompt(EPP, "pace"));
+    const marked = splitActionMarker(changePacePrompt(EPP));
     expect(marked.action).toBe("ask");
     expect(marked.courseTitle).toBe("Epp");
     expect(marked.body).toContain("一周想读几天");

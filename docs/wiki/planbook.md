@@ -26,12 +26,12 @@ order: 30
 ## 计划本（日 / 周 / 月三视图）
 
 **在哪、怎么用**：Bear 主界面没有独立的计划本页；日视图是总控面板里的「今天」块（`PlanbookBody` 的 day），周 / 月视图是同一面板的「本周 / 本月」块（`strings.panel.blockWeek`/`blockMonth`）。周 / 月的块头只有「周 / 月」两个切换（`strings.planbook.views`，`apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx:113-129`），配「{范围}」标题和「‹ 上一周 · 本周 · 下一周 ›」翻页（`planbook.paging`）。日视图块头有「回到今天」（`strings.panel.backToToday`）和「打印」（`strings.panel.todayPrint`）。见别的日子时点一格，或点块里的格子 / 事项看那天（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:158-169`）。
-**会发生什么**：周视图画成「主课 / 课后读 / 导读 / 自读」四行道（`strings.planbook.lanes`），下面单列一行 Anki；月视图每天写主课、导读各一行短名，没课就写类型（整合 / 低强度）。**代读的书不排进格子**：`mode: "proxy"` 的书在「自读」行和「导读」行里都被跳过（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。点某天格子把「今天」块切到那天：非当天清单只读，底下写「这天只能看；要开课或勾读完，点「回到今天」。」（`planbook.otherDayNote`）。「回到今天」切回今天；「打印」调浏览器打印（`window.print()`），打印样式只留下计划本，隐藏标题栏、右栏聊天和抽屉（`apps/desktop/src/renderer/core/board/planbook-props.ts:47`、`apps/desktop/src/renderer/skins/bear/skin.css:3975-4000`）。只切视图和读数据，不改库。
+**会发生什么**：周视图画成「主课 / 课后读 / 按星期读 / 自己读」四行道（`strings.planbook.lanes`），下面单列一行 Anki；月视图每天写主课、按星期读各一行短名，没课就写类型（整合 / 低强度）。**代读的书不排进格子**：`mode: "proxy"` 的书在「自己读」行和「按星期读」行里都被跳过（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。点某天格子把「今天」块切到那天：非当天清单只读，底下写「这天只能看；要开课或勾读完，点「回到今天」。」（`planbook.otherDayNote`）。「回到今天」切回今天；「打印」调浏览器打印（`window.print()`），打印样式只留下计划本，隐藏标题栏、右栏聊天和抽屉（`apps/desktop/src/renderer/core/board/planbook-props.ts:47`、`apps/desktop/src/renderer/skins/bear/skin.css:3975-4000`）。只切视图和读数据，不改库。
 **规则与限制**：
 - 翻页按视图走：日 ±1 天、周 ±7 天、月跳到上 / 下个月 1 号（`apps/desktop/src/renderer/core/board/planbook-nav.ts:21-26`）。
 - 「今天 / 本周 / 本月」在当前范围里时按钮禁用（`apps/desktop/src/renderer/core/board/planbook-nav.ts:58-62`）。
 - 周视图四行道 + 单独 Anki 行；今天那格 Anki 写「n 张 · 打开 →」（`planbook.ankiToday`/`ankiOpen`），别的天只写灰字、休息日空着（`apps/desktop/src/renderer/skins/bear/planbook.tsx:23-24,89-181`）。
-- 月视图只写主课和导读，自读和课后读不逐格列（`apps/desktop/src/renderer/core/board/planbook.ts:105`、`apps/desktop/src/renderer/skins/bear/planbook.tsx:228-282`、`strings.planbook.monthFoot`）。
+- 月视图只写主课和按星期读的书，自己读的书和课后读不逐格列（`apps/desktop/src/renderer/core/board/planbook.ts:105`、`apps/desktop/src/renderer/skins/bear/planbook.tsx:228-282`、`strings.planbook.monthFoot`）。
 - 点格子只在面板里换「今天」块，不新开会话（`apps/desktop/src/renderer/core/board/use-control-planbook.ts:265-267`）；数据来自 `cycle.day`、`cycle.month`、`cycle.overview`、`calendar.month`、`shelf.list`、`courses.list`。
 - 和总控页重复：总控页也有同样的块。
 
@@ -58,7 +58,7 @@ order: 30
 **规则与限制**：
 - 被改的事项加 `is-changed` 类并在下面显示变更小字（`apps/desktop/src/renderer/skins/bear/planbook.tsx:112-116,129`）。
 - 被删的事项从 `marks.ghosts[date]` 按道次画成灰影（`apps/desktop/src/renderer/skins/bear/planbook.tsx:97-110`）。
-- 月视图只在主课 / 导读短名上加 `is-changed`（`apps/desktop/src/renderer/skins/bear/planbook.tsx:260-274`）。
+- 月视图只在主课 / 按星期读短名上加 `is-changed`（`apps/desktop/src/renderer/skins/bear/planbook.tsx:260-274`）。
 - 差异由 `planDiff` 比较这一轮前后的 `cycle.month` 算出（`apps/desktop/src/renderer/core/board/plan-diff.ts`）；这一轮能否撤销另查 `plan.undoable`（`apps/desktop/src/renderer/core/board/use-plan-changes.ts:101-116`）。
 - 和总控页重复：总控页也有同样的块，横幅与撤销的细节看总控页。
 
