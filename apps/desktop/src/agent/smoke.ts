@@ -6,6 +6,7 @@
  */
 
 import { createXuegenSession, listAvailableModels, readInstructions, skillsDir } from "./session.js";
+import { readDisabledSkills } from "./skill-paths.js";
 
 function assert(condition: boolean, message: string): void {
   if (condition) {
@@ -24,12 +25,17 @@ async function main(): Promise<void> {
     console.log(`  cwd:  ${cwd}`);
     console.log(`  home: ${home}`);
 
+    const disabled = new Set(readDisabledSkills(home));
     const skillNames = session.resourceLoader
       .getSkills()
       .skills.map((skill) => skill.name)
       .sort();
-    const expected = ["article", "calendar", "course", "course-board", "teach", "wiki-save"];
+    // Disabled skills are not loaded at all now (issue 160), so a real home
+    // with desktop.json toggles must not assert them.
+    const expected = ["article", "calendar", "course", "course-board", "teach", "wiki-save"]
+      .filter((name) => !disabled.has(name));
     console.log(`  skills (${skillsDir}): ${skillNames.join(", ")}`);
+    if (disabled.size > 0) console.log(`  disabled (skipped): ${[...disabled].join(", ")}`);
     for (const name of expected) {
       assert(skillNames.includes(name), `skill loaded: ${name}`);
     }

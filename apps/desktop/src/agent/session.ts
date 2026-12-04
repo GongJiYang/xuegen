@@ -22,10 +22,11 @@
  */
 
 import { applyXuegenEnvironment, repoRoot, stableRoot } from "./environment.js";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isOwnSessionFile } from "./session-file.js";
+import { enabledSkillDirs, readDisabledSkills } from "./skill-paths.js";
 import { withTransientRetry } from "./transient-error.js";
 import { createGuardExtension } from "./guard/extension.js";
 import { guardRoots, nodePathFacts } from "./guard/facts.js";
@@ -49,18 +50,21 @@ import type { CommandInfo, ModelInfo, SessionRole } from "../shared/protocol.js"
 export const skillsDir = join(repoRoot, "skills");
 
 /**
- * Skill directories the agent loads: the repository `skills/` plus the user's
- * `~/.xuegen/skills/` when it exists. Kept in the order Pi should resolve name
+ * Skill directories the agent loads: every skill under the repository
+ * `skills/` and the user's `~/.xuegen/skills/` that is not disabled
+ * (`desktop.json` `disabledSkills`). Kept in the order Pi should resolve name
  * clashes (builtin first).
  *
  * The repository path goes through `stableRoot(home)`: Pi writes it into the
  * system prompt, and a transcript keeps replaying whatever path it saw, so it
  * must not move with the installation (see `stableRoot` in `environment.ts`).
  */
-export function skillPaths(home: string): string[] {
+export function skillPaths(home: string, disabled: readonly string[] = []): string[] {
   const personal = join(home, "skills");
   const builtin = join(stableRoot(home), "skills");
-  return existsSync(personal) ? [builtin, personal] : [builtin];
+  // Hand Pi each skill directory individually (a directory holding SKILL.md is
+  // discovered as a skill root); the disabled ones are never handed over.
+  return [...enabledSkillDirs(builtin, disabled), ...enabledSkillDirs(personal, disabled)];
 }
 
 /**
@@ -158,7 +162,7 @@ export async function createXuegenSession(
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: true,
-    additionalSkillPaths: skillPaths(home),
+    additionalSkillPaths: skillPaths(home, readDisabledSkills(home)),
     appendSystemPrompt: [readInstructions(home)],
     // Named inline extensions so the startup diagnostics (and the smoke test)
     // show `<inline:tool-search>` / `<inline:mcp>` instead of opaque indices.
