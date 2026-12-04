@@ -57,6 +57,7 @@ export function ShelfTabs(props: ControlPanelProps) {
             onAsk={props.onAsk}
             onSetMode={props.onSetMode}
             onSetCards={props.onSetCards}
+            onViewDigest={props.onViewDigest}
           />
           <Unplanned items={props.unplanned} />
           <p className="bear-cp-foot">
@@ -69,6 +70,7 @@ export function ShelfTabs(props: ControlPanelProps) {
           onAsk={props.onAsk}
           onPaperPriority={props.onPaperPriority}
           onPaperDrop={props.onPaperDrop}
+          onViewPaper={props.onViewPaper}
         />
       )}
     </>

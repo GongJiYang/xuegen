@@ -468,6 +468,15 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
     expect(row?.progress).toBe("要点 2 / 12 段");
     expect(row?.meta).toBe("每天一段 · 预计 12-13 读完 · 做卡 开");
     expect(row?.readMode).toBe("proxy");
+    expect(row?.lastDigest).toBe(2);
+  });
+
+  it("代读还没写过要点时 lastDigest 为 null；自己读的书也是 null", () => {
+    const proxy = book({ slug: "proxy-none", mode: "proxy", digests: [] });
+    const self = book({ slug: "self-none", mode: "self", digests: [] });
+    const rows = shelfRows({ today: TODAY, shelf: [proxy, self], overview, week: WEEK });
+    expect(rows.find((entry) => entry.slug === "proxy-none")?.lastDigest).toBeNull();
+    expect(rows.find((entry) => entry.slug === "self-none")?.lastDigest).toBeNull();
   });
 
   it("跟课读的教材不进书房行；courseShelfRows 给出没读完的，unread 只数没勾的", () => {

@@ -119,6 +119,7 @@ const EPP_ROW: ShelfRow = {
   readMode: "self",
   cards: "on",
   progress: "3 / 81 段",
+  lastDigest: null,
 };
 
 const PROXY_ROW: ShelfRow = {
@@ -129,6 +130,7 @@ const PROXY_ROW: ShelfRow = {
   cards: "on",
   progress: "要点 2 / 12 段",
   meta: "每天一段 · 预计 12-13 读完 · 做卡 开",
+  lastDigest: 2,
 };
 
 const s = shelfReadingStrings;
@@ -140,10 +142,12 @@ function renderList(
   onAsk: ReturnType<typeof vi.fn>;
   onSetMode: ReturnType<typeof vi.fn>;
   onSetCards: ReturnType<typeof vi.fn>;
+  onViewDigest: ReturnType<typeof vi.fn>;
 } {
   const onAsk = vi.fn();
   const onSetMode = vi.fn();
   const onSetCards = vi.fn();
+  const onViewDigest = vi.fn();
   render(
     <ShelfList
       rows={[row]}
@@ -151,10 +155,32 @@ function renderList(
       onAsk={onAsk}
       onSetMode={onSetMode}
       onSetCards={onSetCards}
+      onViewDigest={onViewDigest}
     />,
   );
-  return { onAsk, onSetMode, onSetCards };
+  return { onAsk, onSetMode, onSetCards, onViewDigest };
 }
+
+describe("Bear 书房代读行：看要点（读书重设计 ①）", () => {
+  it("代读行有「看要点」，是操作行第一个按钮，点了 onViewDigest(slug, short, lastDigest)", async () => {
+    const { onViewDigest } = renderList(PROXY_ROW);
+    const acts = document.querySelector(".bear-cp-acts");
+    const first = acts?.querySelector("button");
+    expect(first?.textContent).toBe(s.digestView);
+    await userEvent.click(screen.getByRole("button", { name: s.digestView }));
+    expect(onViewDigest).toHaveBeenCalledWith("thinking-in-systems", "Systems", 2);
+  });
+
+  it("lastDigest 为 null 的代读行没有「看要点」", () => {
+    renderList({ ...PROXY_ROW, lastDigest: null });
+    expect(screen.queryByRole("button", { name: s.digestView })).toBeNull();
+  });
+
+  it("自己读的行没有「看要点」", () => {
+    renderList(EPP_ROW);
+    expect(screen.queryByRole("button", { name: s.digestView })).toBeNull();
+  });
+});
 
 describe("Bear 改读法：就地展开的三选一（读书重设计 ①）", () => {
   it("点「改读法」出三选一，默认选中当前读法", async () => {

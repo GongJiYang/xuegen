@@ -220,11 +220,13 @@ export function ShelfPapers({
   onAsk,
   onPaperPriority,
   onPaperDrop,
+  onViewPaper,
 }: {
   papers: PaperList | null | undefined;
   onAsk: ControlPanelProps["onAsk"];
   onPaperPriority: ControlPanelProps["onPaperPriority"];
   onPaperDrop: ControlPanelProps["onPaperDrop"];
+  onViewPaper?: ControlPanelProps["onViewPaper"];
 }) {
   const s = shelfReadingStrings;
   if (papers === null || papers === undefined) {
@@ -259,6 +261,15 @@ export function ShelfPapers({
             </span>
           </p>
           <p className="bear-cp-meta">{s.paperDoneMeta(paper.read, paper.cards === "on")}</p>
+          <div className="bear-cp-acts">
+            <button
+              type="button"
+              className="bear-cp-link"
+              onClick={() => onViewPaper?.(paper.slug, paper.title)}
+            >
+              {s.digestView}
+            </button>
+          </div>
         </div>
       ))}
       <PapersFoot onAsk={onAsk} />

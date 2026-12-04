@@ -15,12 +15,14 @@ export function ShelfList({
   onAsk,
   onSetMode,
   onSetCards,
+  onViewDigest,
 }: {
   rows: ShelfRow[] | null;
   shelfCourse?: CourseShelfRow[] | null;
   onAsk: ControlPanelProps["onAsk"];
   onSetMode: ControlPanelProps["onSetMode"];
   onSetCards: ControlPanelProps["onSetCards"];
+  onViewDigest?: ControlPanelProps["onViewDigest"];
 }) {
   if (rows === null) return <p className="bear-cp-meta">{strings.panel.blockLoading}</p>;
   const s = shelfReadingStrings;
@@ -31,6 +33,7 @@ export function ShelfList({
       {rows.length === 0 && !hasCourse && <p className="bear-cp-meta">{strings.panel.shelfEmpty}</p>}
       {rows.map((row) => {
         const book = { slug: row.slug, short: row.short };
+        const lastDigest = row.lastDigest;
         return (
           <div key={`${row.kind}-${row.slug}`} className="bear-cp-row">
             <p className="bear-cp-name">
@@ -43,6 +46,15 @@ export function ShelfList({
             <p className={`bear-cp-meta${row.warn ? " is-warn" : ""}`}>{row.meta}</p>
             {row.kind === "book" && (
               <div className="bear-cp-acts">
+                {row.readMode === "proxy" && lastDigest !== null && (
+                  <button
+                    type="button"
+                    className="bear-cp-link"
+                    onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}
+                  >
+                    {s.digestView}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="bear-cp-link"
