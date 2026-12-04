@@ -89,6 +89,8 @@ export interface ControlPlanbook {
   older: { label: string; onToggle(): void } | null;
   /** The 总控 right column as cards and the reader; null outside 总控. */
   feed: ControlFeedView | null;
+  /** Open a stored 代读 digest in the 总控 reader (the shelf dialog's 「看要点」). */
+  viewDigest(slug: string, short: string, index: number): void;
 }
 
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
@@ -280,7 +282,11 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onAskBrief: control.askBrief,
     busy: controller.streaming,
     onOpenCards: () => input.openTool("cards"),
-    onOpenShelf: () => input.openTool("reading"),
+    onOpenShelf: (slug?: string) => {
+      // A 主课教材 book name: pre-select it in the dialog's switcher (shelf-dialog-1204 ⑤).
+      if (slug !== undefined) input.reading.shelf.overview.select(slug);
+      input.openTool("reading");
+    },
     terms,
     onOpenTerm: openTerm,
     recall,
@@ -308,7 +314,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     card: plan.card,
     panelProps,
     older: plan.older,
-    feed,
+    feed, viewDigest,
   };
 }
 

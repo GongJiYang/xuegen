@@ -239,6 +239,12 @@ describe("shelfOverviewView · 读法", () => {
     ]);
   });
 
+  it("marks a fully digested section's cell with its newest digest for 「看要点」", () => {
+    const proxy = shelfOverviewView(PROXY_BOOK, { mode: "proxy", digests: [2], position: 2 });
+    expect(proxy.rows.map((row) => row.self?.digest ?? null)).toEqual([null, 2, null, null]);
+    expect(proxy.short).toBe("PX");
+  });
+
   it("draws a 自己读 book exactly as before", () => {
     expect(shelfOverviewView(BOOK, { mode: "self", digests: [], position: 0 })).toEqual(shelfOverviewView(BOOK));
   });

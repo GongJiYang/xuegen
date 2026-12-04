@@ -242,7 +242,7 @@ export function ControlPanel(props: ControlPanelProps) {
           title={strings.panel.blockShelf}
           caption={shelfCaption}
           actions={
-            <button type="button" className="bear-cp-link" onClick={props.onOpenShelf}>
+            <button type="button" className="bear-cp-link" onClick={() => props.onOpenShelf()}>
               {strings.panel.shelfOpen}
             </button>
           }

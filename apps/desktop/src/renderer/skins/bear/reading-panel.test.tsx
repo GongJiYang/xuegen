@@ -11,7 +11,8 @@ import type { ReadingPanelProps } from "../contract.js";
 import type { ShelfListItem } from "@shared/data-protocol.js";
 import { shelfPanel, type ShelfPanelView } from "../../core/board/shelf-view.js";
 import { strings } from "../../core/strings.js";
-import { SAMPLE_PANELS, SAMPLE_SHELF_LIST } from "../../gallery/panel-samples.js";
+import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
+import { SAMPLE_PANELS, SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY } from "../../gallery/panel-samples.js";
 
 afterEach(cleanup);
 
@@ -166,6 +167,27 @@ describe("Bear 阅读 panel · 书房", () => {
   it("shows no 导读 heading when there is no guide book", () => {
     render(<ReadingPanel {...baseProps({ shelf: ready(shelf), queue: queue() })} />);
     expect(screen.queryByText(strings.reading.shelfGuided)).toBeNull();
+  });
+
+  it("lists 代读 books in their own section with 「看要点 →」(shelf-dialog-1204 ④)", async () => {
+    const onViewDigest = vi.fn();
+    const withProxy = shelfPanel([...SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY], "2026-11-11");
+    render(<ReadingPanel {...baseProps({ shelf: ready(withProxy), onViewDigest })} />);
+
+    const heading = screen
+      .getAllByRole("heading")
+      .find((node) => node.textContent?.includes(shelfReadingStrings.dialogProxy));
+    expect(heading).toBeTruthy();
+    expect(heading?.querySelector(".bear-section-count")?.textContent).toBe("1");
+    expect(screen.getByText("要点 2 / 12 段")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: shelfReadingStrings.viewDigestArrow }));
+    expect(onViewDigest).toHaveBeenCalledWith("thinking-in-systems", "Systems", 2);
+  });
+
+  it("shows no 代读 section when the shelf has no proxy book", () => {
+    render(<ReadingPanel {...baseProps({ shelf: ready(shelf) })} />);
+    expect(screen.queryByText(shelfReadingStrings.dialogProxy)).toBeNull();
+    expect(screen.queryByRole("button", { name: shelfReadingStrings.viewDigestArrow })).toBeNull();
   });
 
   it("renders one loading line while the shelf loads", () => {

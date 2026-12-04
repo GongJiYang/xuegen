@@ -269,8 +269,8 @@ export function App() {
     handleStartSession,
     studyCourse,
     setEditingDay,
-    handleReadingAdd,
-    handleReadingClip,
+    handleReadingAdd, handleReadingClip,
+    onViewDigest: (slug: string, short: string, index: number) => { setActiveTool(null); planbook.viewDigest(slug, short, index); },
   });
 
   if (!skin) {

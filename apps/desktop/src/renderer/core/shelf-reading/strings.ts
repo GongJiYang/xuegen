@@ -29,6 +29,10 @@ export const shelfReadingStrings = {
     return `周${names[0]}${names.slice(1).map((name) => `、${name}`).join("")}`;
   },
   courseHeading: "主课教材（跟课读）",
+  /** 书房弹框里代读书单列一节的标题（shelf-dialog-1204 ④）。 */
+  dialogProxy: "代读",
+  /** 代读节里的「看要点 →」链接文字。 */
+  viewDigestArrow: "看要点 →",
   courseUnread: (n: number): string => (n === 0 ? "课后读都读完了" : `课后读 ${n} 条没读`),
   tabBooks: "书",
   tabPapers: (inbox: number): string => (inbox > 0 ? `论文 ${inbox}` : "论文"),

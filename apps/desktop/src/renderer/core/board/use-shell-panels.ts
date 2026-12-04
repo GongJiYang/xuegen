@@ -90,6 +90,8 @@ export interface ShellPanelsArgs {
   setEditingDay: Dispatch<SetStateAction<{ date: string; text: string } | null>>;
   handleReadingAdd(source: string, priority: ReadingPriority, due: ReadingDue): Promise<AddedReading | null>;
   handleReadingClip(url: string, priority: ReadingPriority, due: ReadingDue): void;
+  /** 书房弹框「看要点」: close the dialog, open the digest in the 总控 reader. */
+  onViewDigest?: (slug: string, short: string, index: number) => void;
 }
 
 export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
@@ -131,5 +133,6 @@ export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
       input.handleStartSession(slug, verifyMessage(slug, courseTitleOf(input.courses, slug))),
     onOpenControl: cycleId ? control.openControl : null,
     sessions: sessionList.view,
+    onViewDigest: input.onViewDigest,
   });
 }

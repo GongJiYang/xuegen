@@ -20,7 +20,13 @@ export type { ChipState, OverviewSummary, SummaryBar, SummaryKind } from "./summ
 /** What `shelf.list` knows about the picked book's 读法; null until the list is ready. */
 export type OverviewReading = Pick<ShelfListItem, "mode" | "digests" | "position">;
 
-export interface OverviewCell { text: string; note: string | null; tone: "done" | "now" | "mute" | "plain" }
+export interface OverviewCell {
+  text: string;
+  note: string | null;
+  tone: "done" | "now" | "mute" | "plain";
+  /** 代读 cell only: the newest digested block of a fully digested section → 「看要点」. */
+  digest?: number;
+}
 export interface OverviewRow {
   key: string;
   title: string;
@@ -41,6 +47,7 @@ export interface OverviewSkipRow { title: string; pages: string; text: string }
 export interface ShelfOverviewView {
   slug: string;
   title: string;
+  short: string;
   meta: string;
   summary: OverviewSummary[];
   columns: string[];
@@ -137,7 +144,8 @@ function proxyCell(section: ShelfOverviewSection, firstBlock: number, reading: O
   const digested = reading.digests.filter(inside).length;
   const dated = (text: (date: string) => string): string =>
     blocks.last === null ? s.proxyCell.part(digested, total) : text(mmdd(blocks.last));
-  if (read === total && digested === total) return { text: dated(s.proxyCell.digested), note: null, tone: "done" };
+  if (read === total && digested === total)
+    return { text: dated(s.proxyCell.digested), note: null, tone: "done", digest: Math.max(...reading.digests.filter(inside)) };
   if (read === total && digested === 0) return { text: dated(s.proxyCell.selfRead), note: null, tone: "done" };
   if (read === total) return { text: s.proxyCell.part(digested, total), note: rangeOf(blocks), tone: "done" };
   if (inside(reading.position + 1)) {
@@ -221,6 +229,7 @@ export function shelfOverviewView(overview: ShelfOverview, reading: OverviewRead
   return {
     slug: overview.slug,
     title: overview.title,
+    short: overview.short,
     meta: course ? s.courseMeta : metaOf(overview),
     summary: proxy ? [proxyRow(overview, reading)] : summaryOf(overview, guided, hasLecture, hasAfter, !course),
     columns: columnsOf(guided, proxy, course, hasLecture, hasAfter),
