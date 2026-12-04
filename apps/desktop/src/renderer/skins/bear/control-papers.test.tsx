@@ -54,19 +54,22 @@ function renderPapers(over: { papers?: PaperList | null; } = {}): {
   onAsk: ReturnType<typeof vi.fn>;
   onPaperPriority: ReturnType<typeof vi.fn>;
   onPaperDrop: ReturnType<typeof vi.fn>;
+  onViewPaper: ReturnType<typeof vi.fn>;
 } {
   const onAsk = vi.fn();
   const onPaperPriority = vi.fn();
   const onPaperDrop = vi.fn();
+  const onViewPaper = vi.fn();
   render(
     <ShelfPapers
       papers={over.papers === undefined ? PAPERS : over.papers}
       onAsk={onAsk}
       onPaperPriority={onPaperPriority}
       onPaperDrop={onPaperDrop}
+      onViewPaper={onViewPaper}
     />,
   );
-  return { onAsk, onPaperPriority, onPaperDrop };
+  return { onAsk, onPaperPriority, onPaperDrop, onViewPaper };
 }
 
 describe("Bear 论文栏：待读 / 读完", () => {
@@ -120,6 +123,13 @@ describe("Bear 论文栏：待读 / 读完", () => {
     expect(screen.getByText(DONE.title)).toBeTruthy();
     expect(screen.getByText("12-01 · 做卡 关")).toBeTruthy();
     expect(screen.getAllByText(s.modes.proxy).length).toBeGreaterThan(0);
+  });
+
+  it("读完的论文有「看要点」，点了 onViewPaper(slug, title)；待读的没有", async () => {
+    const { onViewPaper } = renderPapers();
+    expect(screen.getAllByRole("button", { name: s.digestView })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: s.digestView }));
+    expect(onViewPaper).toHaveBeenCalledWith(DONE.slug, DONE.title);
   });
 });
 

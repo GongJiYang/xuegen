@@ -156,6 +156,8 @@ export interface ShelfRow {
   cards: "on" | "off";
   /** 第一行右边的进度字：自己读「0 / 26 段」，代读「要点 2 / 12 段」。 */
   progress: string;
+  /** 最后一段已写要点的段号；没写过为 null（代读书「看要点」打开它）。 */
+  lastDigest: number | null;
 }
 
 export interface CourseShelfRow {
@@ -241,6 +243,7 @@ function bookRow(
       readMode === "proxy"
         ? shelfReadingStrings.digestProgress(item.digests.length, item.total)
         : `${item.position} / ${item.total} ${unit}`,
+    lastDigest: item.digests.length > 0 ? Math.max(...item.digests) : null,
   };
 }
 
@@ -262,6 +265,7 @@ function guideRow(course: CycleOverview["courses"][number], overview: CycleOverv
     readMode: "self",
     cards: "off",
     progress: `${course.done} / ${course.total} 节`,
+    lastDigest: null,
   };
 }
 
