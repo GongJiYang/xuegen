@@ -85,7 +85,7 @@ PROMPT="$(cat <<EOF
 5. 所有 node 命令前加 env -u NODE_OPTIONS（本机 NODE_OPTIONS 指向一个已删除的文件，不去掉会报错）。python 用 /opt/homebrew/bin/python3（系统自带的 3.9 跑不了合并脚本）。
 6. 只写 $REPO_ROOT/.ua/ 下的文件。不改仓库里任何其他文件，尤其不要写 docs/wiki/graph-data/；不 git add / commit / stash / push。
 7. 不要启动 dashboard，不要安装或启用自动更新钩子。
-8. 插件根目录是：PLUGIN_ROOT=$PLUGIN_ROOT。技能里找插件根的步骤一律用这个路径；不要用 ~/.understand-anything-plugin 或 ~/.understand-anything/repo（那是旧版，缺脚本）。packages/core/dist 已由外层脚本确认或编译。
+8. 插件根目录是：PLUGIN_ROOT=${PLUGIN_ROOT}。技能里找插件根的步骤一律用这个路径；不要用 ~/.understand-anything-plugin 或 ~/.understand-anything/repo（那是旧版，缺脚本）。packages/core/dist 已由外层脚本确认或编译。
 9. 这是非交互模式，需要人确认的命令会被拒绝：不要联网安装东西，不要删仓库外的文件；被拒就换只读或只写 .ua/ 的做法，不要停下。
 10. 跑完报告：knowledge-graph.json 的节点数、边数、层数、导览步数；本次增量重分析了几个文件 / 几批、失败重试了几次。
 EOF
