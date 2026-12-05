@@ -303,6 +303,40 @@ describe("BearSidebar 角标与周期", () => {
 });
 
 /** 总控改版 7/7：⌘K 侧栏搜索会话。 */
+describe("BearSidebar 滚动提示", () => {
+  function setScroll(el: Element, { scrollHeight, clientHeight, scrollTop }: { scrollHeight: number; clientHeight: number; scrollTop: number }): void {
+    Object.defineProperty(el, "scrollHeight", { configurable: true, value: scrollHeight });
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: clientHeight });
+    Object.defineProperty(el, "scrollTop", { configurable: true, value: scrollTop });
+  }
+
+  it("还能往下滚时给滚动区加 data-more，到底后去掉", () => {
+    const { container } = renderSidebar();
+    const main = container.querySelector(".bear-side-main");
+    expect(main).not.toBeNull();
+    if (main === null) return;
+
+    setScroll(main, { scrollHeight: 500, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(main);
+    expect(main.getAttribute("data-more")).toBe("true");
+
+    setScroll(main, { scrollHeight: 500, clientHeight: 300, scrollTop: 200 });
+    fireEvent.scroll(main);
+    expect(main.getAttribute("data-more")).toBeNull();
+  });
+
+  it("内容装得下时一开始就没有 data-more", () => {
+    const { container } = renderSidebar();
+    const main = container.querySelector(".bear-side-main");
+    expect(main).not.toBeNull();
+    if (main === null) return;
+
+    setScroll(main, { scrollHeight: 300, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(main);
+    expect(main.getAttribute("data-more")).toBeNull();
+  });
+});
+
 describe("BearSidebar 搜索", () => {
   function folders(): Folder[] {
     return [

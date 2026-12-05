@@ -69,6 +69,21 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-side-foot`).replace(/\s+/g, " ")).toContain("flex:none");
   });
 
+  it("separates the cycle row from the scrolling list with a hairline", () => {
+    const body = rule(`${PREFIX}.bear-side-cycle`).replace(/\s+/g, " ");
+    expect(body).toContain("flex:none");
+    expect(body).toContain("border-top:1px solid var(--hairline)");
+    expect(body).toContain("padding-top:var(--sp-2)");
+    expect(body).toContain("margin-top:var(--sp-1)");
+  });
+
+  it("fades the bottom edge only when the list can still scroll", () => {
+    expect(rule(`${PREFIX}.bear-side-main`).replace(/\s+/g, " ")).not.toContain("mask-image");
+    expect(rule(`${PREFIX}.bear-side-main[data-more]`).replace(/\s+/g, " ")).toContain(
+      "mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), transparent)",
+    );
+  });
+
   it("gives the card panel heading a gap before its action", () => {
     const body = rule(`${PREFIX}.bear-cards .bear-section`).replace(/\s+/g, " ");
     expect(body).toContain("display:flex");

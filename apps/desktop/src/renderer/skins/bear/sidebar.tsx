@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
@@ -62,6 +62,23 @@ export function BearSidebar(props: {
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;
+  const mainRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const main = mainRef.current;
+    if (main === null) return;
+    const update = (): void => {
+      setMore(main.scrollHeight - main.scrollTop - main.clientHeight > 1);
+    };
+    update();
+    main.addEventListener("scroll", update);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(main);
+    return () => {
+      main.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, [collapsed, search.query, folders]);
   const tile = (key: PanelTile["key"]): PanelTile | undefined => tiles.find((item) => item.key === key);
   const badge = (key: PanelTile["key"], prefix = ""): { text: string; warn: boolean } | undefined => {
     const found = tile(key);
@@ -98,7 +115,7 @@ export function BearSidebar(props: {
           ◧
         </button>
       </div>
-      <div className="bear-side-main">
+      <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
         <Item
           label={navStrings.today}
           glyph="◉"
