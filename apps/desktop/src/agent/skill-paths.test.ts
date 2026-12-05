@@ -74,6 +74,17 @@ describe("enabledSkillDirs", () => {
     expect(enabledSkillDirs(skills, ["b"])).toEqual([join(skills, "a")]);
   });
 
+  it("keeps only the directories the keep predicate accepts", () => {
+    const skills = fixtureRoot();
+    expect(enabledSkillDirs(skills, [], (name) => name !== "b")).toEqual([join(skills, "a")]);
+  });
+
+  it("applies disabled and keep together", () => {
+    const skills = fixtureRoot();
+    expect(enabledSkillDirs(skills, ["a"], (name) => name !== "b")).toEqual([]);
+    expect(enabledSkillDirs(skills, ["a"], () => true)).toEqual([join(skills, "b")]);
+  });
+
   it("returns [] when the root does not exist", () => {
     expect(enabledSkillDirs(join(root, "missing"), [])).toEqual([]);
   });

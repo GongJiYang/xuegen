@@ -23,7 +23,11 @@ export function readDisabledSkills(home: string): string[] {
   }
 }
 
-export function enabledSkillDirs(root: string, disabled: readonly string[]): string[] {
+export function enabledSkillDirs(
+  root: string,
+  disabled: readonly string[],
+  keep?: (name: string) => boolean,
+): string[] {
   const excluded = new Set(disabled);
   let entries: Dirent[];
   try {
@@ -37,6 +41,7 @@ export function enabledSkillDirs(root: string, disabled: readonly string[]): str
       (entry) =>
         entry.isDirectory() &&
         !excluded.has(entry.name) &&
+        (keep === undefined || keep(entry.name)) &&
         existsSync(join(root, entry.name, "SKILL.md")),
     )
     .sort((a, b) => compareText(a.name, b.name))

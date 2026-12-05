@@ -26,6 +26,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isOwnSessionFile } from "./session-file.js";
+import { rolePrompt, roleSkillFilter } from "./role-skills.js";
 import { enabledSkillDirs, readDisabledSkills } from "./skill-paths.js";
 import { withTransientRetry } from "./transient-error.js";
 import { createGuardExtension } from "./guard/extension.js";
@@ -59,12 +60,19 @@ export const skillsDir = join(repoRoot, "skills");
  * system prompt, and a transcript keeps replaying whatever path it saw, so it
  * must not move with the installation (see `stableRoot` in `environment.ts`).
  */
-export function skillPaths(home: string, disabled: readonly string[] = []): string[] {
+export function skillPaths(
+  home: string,
+  disabled: readonly string[] = [],
+  keep?: (name: string) => boolean,
+): string[] {
   const personal = join(home, "skills");
   const builtin = join(stableRoot(home), "skills");
   // Hand Pi each skill directory individually (a directory holding SKILL.md is
   // discovered as a skill root); the disabled ones are never handed over.
-  return [...enabledSkillDirs(builtin, disabled), ...enabledSkillDirs(personal, disabled)];
+  return [
+    ...enabledSkillDirs(builtin, disabled, keep),
+    ...enabledSkillDirs(personal, disabled, keep),
+  ];
 }
 
 /**
@@ -117,11 +125,32 @@ export async function createXuegenSession(
 ): Promise<XuegenSessionBundle> {
   const { home, cwd } = applyXuegenEnvironment();
 
-  // The guard reads its role lazily: an explicit `options.role` applies from
-  // the start, while a restored session's role is inferred from its transcript
-  // once the session exists (below) — before any tool call can run.
+  const {
+    createAgentSession,
+    createMcpExtension,
+    createToolSearchExtension,
+    DefaultResourceLoader,
+    SessionManager,
+    SettingsManager,
+  } = await import("@earendil-works/pi-coding-agent");
+
+  // The session manager is created first so a restored session's file is known
+  // before the resource loader decides which skills to load: `sessionFile` /
+  // `continueRecent` carry no explicit role, so the opening marker is read from
+  // that file's head. A brand-new session has no file yet and is `free`.
+  const sessionManager = options.sessionFile
+    ? isOwnSessionFile(home, options.sessionFile)
+      ? SessionManager.open(options.sessionFile)
+      : SessionManager.create(cwd)
+    : options.continueRecent === false
+      ? SessionManager.create(cwd)
+      : SessionManager.continueRecent(cwd);
+
+  // The guard reads its role lazily, so assigning it now is enough.
+  const role = {
+    current: options.role ?? inferSessionRole(home, sessionManager.getSessionFile() ?? null),
+  };
   const facts = nodePathFacts();
-  const role = { current: options.role ?? ({ kind: "free" } as SessionRole) };
   let sessionId = "";
   const roots = guardRoots(home, cwd, facts);
   // The sandbox gets the same canonicalization the guard checks with, so the
@@ -142,15 +171,6 @@ export async function createXuegenSession(
     ...(sandbox !== undefined ? { sandbox } : {}),
   });
 
-  const {
-    createAgentSession,
-    createMcpExtension,
-    createToolSearchExtension,
-    DefaultResourceLoader,
-    SessionManager,
-    SettingsManager,
-  } = await import("@earendil-works/pi-coding-agent");
-
   const resourceLoader = new DefaultResourceLoader({
     cwd,
     agentDir: home,
@@ -162,8 +182,8 @@ export async function createXuegenSession(
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: true,
-    additionalSkillPaths: skillPaths(home, readDisabledSkills(home)),
-    appendSystemPrompt: [readInstructions(home)],
+    additionalSkillPaths: skillPaths(home, readDisabledSkills(home), roleSkillFilter(role.current)),
+    appendSystemPrompt: [readInstructions(home), rolePrompt(role.current)],
     // Named inline extensions so the startup diagnostics (and the smoke test)
     // show `<inline:tool-search>` / `<inline:mcp>` instead of opaque indices.
     // The guard runs first so its check precedes every other `tool_call`
@@ -187,14 +207,6 @@ export async function createXuegenSession(
   // servers and the deferred-exposure tools they expose still come from the
   // agent directory (`home`), not the project.
   const settingsManager = SettingsManager.create(cwd, home, { projectTrusted: false });
-
-  const sessionManager = options.sessionFile
-    ? isOwnSessionFile(home, options.sessionFile)
-      ? SessionManager.open(options.sessionFile)
-      : SessionManager.create(cwd)
-    : options.continueRecent === false
-      ? SessionManager.create(cwd)
-      : SessionManager.continueRecent(cwd);
 
   const { session, modelFallbackMessage } = await createAgentSession({
     cwd,
@@ -225,9 +237,6 @@ export async function createXuegenSession(
   }
 
   sessionId = session.sessionId;
-  if (options.role === undefined) {
-    role.current = inferSessionRole(home, session.sessionFile ?? null);
-  }
 
   return modelFallbackMessage === undefined
     ? { session, cwd, home, role: role.current }
@@ -284,11 +293,16 @@ export function findModel(session: AgentSession, provider: string, id: string) {
  * the agent can actually invoke. Disabled skills are filtered here (not at load
  * time) so toggling one only needs a fresh `list-commands` call.
  */
-export function listCommands(session: AgentSession, disabledSkills: string[]): CommandInfo[] {
+export function listCommands(
+  session: AgentSession,
+  disabledSkills: string[],
+  role?: SessionRole,
+): CommandInfo[] {
   const disabled = new Set(disabledSkills);
+  const keep = role === undefined ? undefined : roleSkillFilter(role);
   return session.resourceLoader
     .getSkills()
-    .skills.filter((skill) => !disabled.has(skill.name))
+    .skills.filter((skill) => !disabled.has(skill.name) && (keep === undefined || keep(skill.name)))
     .map((skill) => ({ name: skill.name, description: skill.description ?? "", source: "skill" as const }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
