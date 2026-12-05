@@ -27,4 +27,7 @@ export const navStrings = {
   busy: "回答中…",
   /** 今天页对话里折起来的一行「改了计划：…」（总控改版 3/7 ①）。 */
   changesFold: (count: number): string => `改了计划：${count} 处`,
+  /** 钉板挪到对话右边后可收起（总控改版 5/7）。 */
+  pinCollapse: "收起钉板 →",
+  pinExpand: "固定在右边",
 } as const;
