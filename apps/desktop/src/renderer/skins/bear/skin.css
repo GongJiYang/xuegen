@@ -554,23 +554,25 @@
 }
 [data-skin="bear"] .bear-crow {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--sp-2);
+}
+/* Once the field wraps past one line the controls drop to its last line. */
+[data-skin="bear"] .bear-ccard[data-multiline] .bear-crow {
+  align-items: flex-end;
 }
 [data-skin="bear"] .bear-cinput {
   display: block;
   flex: 1;
   min-width: 0;
-  align-self: center;
-  min-height: 1.75em;
-  padding: 4px 0;
+  padding: 5px 0;
   border: 0;
   outline: none;
   resize: none;
   background: transparent;
-  font-family: var(--font-body);
-  font-size: var(--bear-body-size);
-  line-height: 1.75;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 22px;
   color: var(--ink);
   caret-color: var(--accent-11);
 }
@@ -604,10 +606,9 @@
   border-radius: 12px;
   padding: 1px 8px;
   white-space: nowrap;
-  max-width: 12em;
+  max-width: 16em;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 5px;
 }
 [data-skin="bear"] .bear-cchip:hover {
   background: var(--gray-4);
@@ -625,7 +626,6 @@
   font-size: 12px;
   line-height: 18px;
   color: var(--gray-12);
-  margin-bottom: 5px;
   transition: background 120ms ease-out, border-color 120ms ease-out;
 }
 [data-skin="bear"] .bear-clesson:not(:disabled):hover {
@@ -662,9 +662,9 @@
   background: var(--gray-12);
   color: var(--card);
 }
-[data-skin="bear"] .bear-csend:disabled {
-  background: var(--rule);
-  color: var(--card);
+[data-skin="bear"] button.bear-csend:disabled {
+  background: var(--gray-6);
+  color: var(--gray-11);
   opacity: 1;
 }
 [data-skin="bear"] .bear-csend.is-stop {

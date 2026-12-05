@@ -40,7 +40,10 @@ export function ModelChip(): ReactElement | null {
   const { models, current, onSelect } = model;
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger className="bear-cchip bear-cmodel" title={strings.topBar.modelTitle}>
+      <DropdownMenuTrigger
+        className="bear-cchip bear-cmodel"
+        title={current?.name ?? strings.topBar.modelTitle}
+      >
         {current?.name ?? strings.topBar.modelPlaceholder}
       </DropdownMenuTrigger>
       <DropdownMenuPortal>

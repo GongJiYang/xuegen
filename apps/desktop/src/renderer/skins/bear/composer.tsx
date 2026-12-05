@@ -103,13 +103,17 @@ export function Composer({
     if (style !== "default") onStyle("default");
   }, [style, onStyle]);
 
-  // Grow with the content, up to MAX_LINES; beyond that the field scrolls.
+  // Grow with the content, up to MAX_LINES; beyond that the field scrolls. The
+  // card aligns its row to the middle for a single line and to the bottom once
+  // the field wraps, so the buttons sit beside the text instead of below it.
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
     field.style.height = "auto";
-    const line = parseFloat(getComputedStyle(field).lineHeight) || 24;
+    const line = parseFloat(getComputedStyle(field).lineHeight) || 22;
+    const lines = Math.max(1, Math.round(field.scrollHeight / line));
     field.style.height = `${Math.min(field.scrollHeight, line * MAX_LINES)}px`;
+    field.closest(".bear-ccard")?.toggleAttribute("data-multiline", lines > 1);
   }, [value]);
 
   const hasText = value.trim().length > 0;

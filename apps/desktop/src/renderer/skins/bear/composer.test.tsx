@@ -308,6 +308,21 @@ describe("Bear composer", () => {
     expect(chip.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("flags the card as multiline only when the field wraps past one line", async () => {
+    const { container } = render(<Composer {...baseProps()} />);
+    const field = screen.getByRole("textbox");
+    const card = container.querySelector(".bear-ccard");
+    expect(card?.hasAttribute("data-multiline")).toBe(false);
+
+    Object.defineProperty(field, "scrollHeight", { configurable: true, value: 44 });
+    fireEvent.change(field, { target: { value: "第一行\n第二行" } });
+    await waitFor(() => expect(card?.hasAttribute("data-multiline")).toBe(true));
+
+    Object.defineProperty(field, "scrollHeight", { configurable: true, value: 22 });
+    fireEvent.change(field, { target: { value: "只有一行" } });
+    await waitFor(() => expect(card?.hasAttribute("data-multiline")).toBe(false));
+  });
+
   it("draws the current model chip and switches models from it", async () => {
     const onSelect = vi.fn();
     render(
@@ -317,6 +332,7 @@ describe("Bear composer", () => {
     );
     const trigger = screen.getByRole("button", { name: SAMPLE_MODELS[0]!.name });
     expect(trigger.className).toContain("bear-cmodel");
+    expect(trigger.getAttribute("title")).toBe(SAMPLE_MODELS[0]!.name);
 
     await userEvent.click(trigger);
     await userEvent.click(await screen.findByRole("menuitemradio", { name: SAMPLE_MODELS[1]!.name }));
