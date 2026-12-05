@@ -8,7 +8,7 @@
  * `strings.panel` and `strings.planbook`, styles only use Bear tokens.
  */
 
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useRef, type ReactNode } from "react";
 import type { ControlPanelProps } from "../contract.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
@@ -21,6 +21,7 @@ import { StudiedRow } from "./studied-row.js";
 import { RecallBlock } from "./recall-block.js";
 import { ShelfTabs } from "./control-shelf-tabs.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
+import { NavSectionContext, showBlock } from "./nav-section.js";
 
 /**
  * 总控 v3 ①: the six tiles are one status line, each a button that jumps to its
@@ -115,6 +116,7 @@ const BLOCK_IDS: Record<PanelTile["key"], string> = {
 };
 
 export function ControlPanel(props: ControlPanelProps) {
+  const section = useContext(NavSectionContext);
   const readingCount =
     props.shelf === null ? null : props.shelf.filter((row) => row.kind === "book" && row.status === "reading").length;
   const shelfCaption =
@@ -139,15 +141,18 @@ export function ControlPanel(props: ControlPanelProps) {
       ?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   };
   return (
-    <div className="bear-cp">
-      <StatusStrip
-        tiles={props.tiles}
-        onJump={jump}
-        onOpenSkills={props.onOpenSkills}
-        onAskBrief={props.onAskBrief}
-        busy={props.busy}
-      />
-      <Block
+    <div className="bear-cp" data-section={section !== "all" ? section : undefined}>
+      {showBlock(section, "strip") && (
+        <StatusStrip
+          tiles={props.tiles}
+          onJump={jump}
+          onOpenSkills={props.onOpenSkills}
+          onAskBrief={props.onAskBrief}
+          busy={props.busy}
+        />
+      )}
+      {showBlock(section, "today") && (
+        <Block
         id="bear-cp-today"
         title={strings.panel.blockToday}
         caption={
@@ -201,7 +206,9 @@ export function ControlPanel(props: ControlPanelProps) {
           </div>
         )}
       </Block>
-      <div ref={weekRef}>
+      )}
+      {showBlock(section, "week") && (
+        <div ref={weekRef}>
         <Block
           id="bear-cp-week"
           title={props.view === "month" ? strings.panel.blockMonth : strings.panel.blockWeek}
@@ -222,40 +229,49 @@ export function ControlPanel(props: ControlPanelProps) {
           />
         </Block>
       </div>
-      {props.domains !== undefined && props.onOpenDomain && (
+      )}
+      {showBlock(section, "domain") && props.domains !== undefined && props.onOpenDomain && (
         <DomainStrip domains={props.domains} onOpen={props.onOpenDomain} />
       )}
       <div className="bear-cp-row3">
-        <Block
-          id="bear-cp-progress"
-          title={strings.panel.blockProgress}
-          caption={strings.panel.blockProgressCaption}
-        >
-          <Progress overview={props.overview} courseStop={props.courseStop} />
-        </Block>
-        <Block
-          id="bear-cp-shelf"
-          title={strings.panel.blockShelf}
-          caption={shelfCaption}
-          actions={
-            <button type="button" className="bear-cp-link" onClick={() => props.onOpenShelf()}>
-              {strings.panel.shelfOpen}
-            </button>
-          }
-        >
-          <ShelfTabs {...props} />
-        </Block>
-        <Block
-          id="bear-cp-cards"
-          title={strings.panel.blockCards}
-          actions={
-            <button type="button" className="bear-cp-link" onClick={props.onOpenCards}>
-              {strings.panel.cardsNew}
-            </button>
-          }
-        >
-          <Cards stats={props.cards} />
-        </Block>
+        {showBlock(section, "progress") && (
+          <Block
+            id="bear-cp-progress"
+            title={strings.panel.blockProgress}
+            caption={strings.panel.blockProgressCaption}
+          >
+            <Progress overview={props.overview} courseStop={props.courseStop} />
+          </Block>
+        )}
+        {showBlock(section, "shelf") && (
+          <Block
+            id="bear-cp-shelf"
+            title={strings.panel.blockShelf}
+            caption={shelfCaption}
+            actions={
+              section !== "shelf" ? (
+                <button type="button" className="bear-cp-link" onClick={() => props.onOpenShelf()}>
+                  {strings.panel.shelfOpen}
+                </button>
+              ) : undefined
+            }
+          >
+            <ShelfTabs {...props} />
+          </Block>
+        )}
+        {showBlock(section, "cards") && (
+          <Block
+            id="bear-cp-cards"
+            title={strings.panel.blockCards}
+            actions={
+              <button type="button" className="bear-cp-link" onClick={props.onOpenCards}>
+                {strings.panel.cardsNew}
+              </button>
+            }
+          >
+            <Cards stats={props.cards} />
+          </Block>
+        )}
       </div>
       {props.nextCycle !== undefined && <NextCycleWizard view={props.nextCycle} />}
     </div>

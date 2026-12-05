@@ -40,4 +40,19 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:36px");
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:60px minmax(0,1fr)");
   });
+
+  it("gives the card panel heading a gap before its action", () => {
+    const body = rule(`${PREFIX}.bear-cards .bear-section`).replace(/\s+/g, " ");
+    expect(body).toContain("display:flex");
+    expect(body).toContain("gap:var(--sp-3)");
+  });
+
+  it("separates the shelf progress sub-heading from the block above", () => {
+    const body = rule(`${PREFIX}.bear-page-sub`).replace(/\s+/g, " ");
+    expect(body).toContain("border-top:1px solid var(--hairline)");
+  });
+
+  it("hides the session-list caret on full pages", () => {
+    expect(rule(`${PREFIX}.bear-app[data-page] .bear-title-caret`).replace(/\s+/g, " ")).toContain("display:none");
+  });
 });

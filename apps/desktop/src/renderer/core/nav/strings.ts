@@ -5,10 +5,13 @@ export const navStrings = {
   today: "今天",
   planbook: "计划本",
   shelf: "书房",
+  shelfProgress: "每本书的进度",
+  domain: "领域",
   cards: "卡片",
   courses: "课程",
   skills: "技能与设置",
   collapse: "收起侧栏",
   expand: "展开侧栏",
+  backToChat: "和总控聊",
   busy: "回答中…",
 } as const;

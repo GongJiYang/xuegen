@@ -17,6 +17,7 @@ import type { RecallGroup } from "../../core/board/recall.js";
 import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { ControlPanel, StatusStrip } from "./control-panel.js";
+import { NavSectionContext, type NavSection } from "./nav-section.js";
 
 afterEach(cleanup);
 
@@ -360,5 +361,100 @@ describe("Bear 总控面板布局", () => {
     const labels2 = [...head2.querySelectorAll("button")].map((b) => b.textContent);
     expect(labels2).toEqual([strings.panel.backToToday, strings.panel.todayPrint]);
     expect(labels2).not.toContain(strings.panel.todaySettings);
+  });
+});
+
+/**
+ * 页面化（总控改版 2/7）：NavSectionContext 决定这一页只画哪几块；不包 Provider
+ * 时默认 all，上面的原有用例照旧。
+ */
+describe("Bear 总控面板按页裁剪", () => {
+  const day: PlanDay = {
+    date: "2026-11-17",
+    weekday: "周二",
+    type: "深度",
+    isToday: true,
+    items: [],
+    ankiDue: null,
+  };
+
+  const props = (over: Partial<ControlPanelProps> = {}): ControlPanelProps => ({
+    tiles: [],
+    day,
+    week: null,
+    month: null,
+    view: "week",
+    onView: vi.fn(),
+    label: "",
+    onPrev: vi.fn(),
+    onNext: vi.fn(),
+    onToday: vi.fn(),
+    todayDisabled: false,
+    onPrint: vi.fn(),
+    shelf: null,
+    shelfCourse: null,
+    unplanned: null,
+    overview: null,
+    cards: null,
+    todayCard: null,
+    tomorrow: null,
+    onOpenDay: vi.fn(),
+    onOpenAnki: vi.fn(),
+    onAsk: vi.fn(),
+    onOpenSkills: vi.fn(),
+    onAskBrief: vi.fn(),
+    busy: false,
+    shownToday: true,
+    onBackToToday: vi.fn(),
+    onOpenCards: vi.fn(),
+    onOpenShelf: vi.fn(),
+    terms: null,
+    onOpenTerm: vi.fn(),
+    changes: null,
+    studied: [],
+    ...over,
+  });
+
+  function renderPage(section: NavSection) {
+    return render(
+      <NavSectionContext.Provider value={section}>
+        <ControlPanel {...props()} />
+      </NavSectionContext.Provider>,
+    );
+  }
+
+  it("planbook 页只有周表块和总进度块", () => {
+    const { container } = renderPage("planbook");
+    expect(container.querySelector("#bear-cp-week")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-progress")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-today")).toBeNull();
+    expect(container.querySelector("#bear-cp-shelf")).toBeNull();
+    expect(container.querySelector("#bear-cp-cards")).toBeNull();
+    expect(container.querySelector(".bear-cp-strip")).toBeNull();
+    expect(container.querySelector(".bear-cp")?.getAttribute("data-section")).toBe("planbook");
+  });
+
+  it("shelf 页只有书房块，且不再画「打开书房 →」", () => {
+    const { container } = renderPage("shelf");
+    const shelf = container.querySelector("#bear-cp-shelf");
+    expect(shelf).not.toBeNull();
+    expect(shelf?.textContent).not.toContain(strings.panel.shelfOpen);
+    expect(container.querySelector("#bear-cp-today")).toBeNull();
+    expect(container.querySelector("#bear-cp-week")).toBeNull();
+    expect(container.querySelector("#bear-cp-progress")).toBeNull();
+    expect(container.querySelector("#bear-cp-cards")).toBeNull();
+    expect(container.querySelector(".bear-cp-strip")).toBeNull();
+    expect(container.querySelector(".bear-cp")?.getAttribute("data-section")).toBe("shelf");
+  });
+
+  it("不包 Provider 时默认 all，所有块都在", () => {
+    const { container } = render(<ControlPanel {...props()} />);
+    expect(container.querySelector(".bear-cp-strip")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-today")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-week")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-progress")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-shelf")).not.toBeNull();
+    expect(container.querySelector("#bear-cp-cards")).not.toBeNull();
+    expect(container.querySelector(".bear-cp")?.hasAttribute("data-section")).toBe(false);
   });
 });
