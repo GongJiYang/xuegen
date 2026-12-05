@@ -27,7 +27,7 @@ import { hasAnswer } from "../chat/has-answer.js";
 import { findNewCourseSlug } from "./course-claim.js";
 import { courseIntro, type CourseIntro, type CourseIntroState } from "./course-intro.js";
 import { introStrings } from "./intro-strings.js";
-import { editPlanPrompt, newCoursePrompt, type NewCourseRequest } from "./course-prompts.js";
+import { newCoursePrompt, type NewCourseRequest } from "./course-prompts.js";
 import { openingAction, startedTodayMap } from "./opening-action.js";
 import { startsFresh } from "./session-freshness.js";
 import { resumePrompt, studyPrompt, todayKey, type ResumePoint } from "../today.js";
@@ -104,7 +104,6 @@ export interface CourseSessionActions {
   /** Continue a course in a fresh session today (after a 存档), sending `text`. */
   handleContinueFresh(slug: string, text: string): void;
   handleNewCourse(request: NewCourseRequest): void;
-  handleEditPlan(course: CourseSummary, change: string): void;
   handleNewSession(): void;
 }
 
@@ -366,15 +365,6 @@ export function useCourseSessions(
     [courses.state, controller, setActiveCourse],
   );
 
-  const handleEditPlan = useCallback(
-    (course: CourseSummary, change: string) => {
-      // A plan change belongs to the course's own session, like 开始学习, but it
-      // is not an opening: no intro card, and it never marks the day as started.
-      startSession(course.slug, editPlanPrompt(course, change), null, null, true);
-    },
-    [startSession],
-  );
-
   // Claim the course a 「新课程」 request created: the first slug that was not in
   // the list before the request. The settings write goes through a microtask so
   // this effect never sets state synchronously (the project lint rule).
@@ -428,7 +418,6 @@ export function useCourseSessions(
     handleStartSession,
     handleContinueFresh,
     handleNewCourse,
-    handleEditPlan,
     handleNewSession,
   };
 }

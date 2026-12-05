@@ -129,8 +129,8 @@ function newCourseBody(request: NewCourseRequest): string {
     `/skill:course 新建课程「${request.title.trim()}」。`,
     material,
     `从 ${request.startDate} 开始，${request.endDate} 前学完，${REST_NAMES[request.rest]}，原书「${READING_NAMES[request.reading]}」${styleClause(request.style)}。`,
-    "每节时长由你按资料难度和篇幅估，写在每个课次里；教材有目录就按目录切课次。",
-    `请绑定资料、建课程文件，列出课次后用 course-schedule.mjs 排出到截止日期的逐日计划（--start ${request.startDate} --end ${request.endDate} --rest ${request.rest}，含间隔复习），并刷新课程看板；`,
+    "不估每节时长；教材有目录就按目录切课次，只列课次内容，不写日期。",
+    `按 course 技能「逐日排期」：course_plan stage → 在暂存里写课程页和课次 → schedule（--start ${request.startDate} --end ${request.endDate} --rest ${request.rest}）→ check → commit；不要在 bash 里带 --write。`,
     "建好后先用三五行告诉我第一周安排和截止日期，再开始第一课。",
   ].join("");
 }
