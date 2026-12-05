@@ -22,7 +22,7 @@ import { RecallBlock } from "./recall-block.js";
 import { ShelfTabs } from "./control-shelf-tabs.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { NavSectionContext, showBlock } from "./nav-section.js";
-import { TilesSinkContext } from "./tiles-context.js";
+import { DomainsSinkContext, TilesSinkContext } from "./tiles-context.js";
 
 /**
  * 总控 v3 ①: the six tiles are one status line, each a button that jumps to its
@@ -122,6 +122,29 @@ export function ControlPanel(props: ControlPanelProps) {
   useEffect(() => {
     sink?.(props.tiles);
   }, [sink, props.tiles]);
+  const domainsSink = useContext(DomainsSinkContext);
+  const onOpenDomain = useRef(props.onOpenDomain);
+  useEffect(() => {
+    onOpenDomain.current = props.onOpenDomain;
+  }, [props.onOpenDomain]);
+  const domains = props.domains;
+  // The panel rebuilds `props.domains` every render; emit only when its content
+  // actually changes, or setting the sink would loop forever.
+  const domainSignature =
+    domains === undefined || domains === null
+      ? null
+      : domains.map((domain) => `${domain.id}\u0001${domain.title}`).join("\u0002");
+  const sentDomainSignature = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (domainsSink === null || domains === undefined || domains === null || props.onOpenDomain === undefined) return;
+    if (sentDomainSignature.current === domainSignature) return;
+    sentDomainSignature.current = domainSignature;
+    const list = domains.map((domain) => ({ id: domain.id, title: domain.title }));
+    domainsSink({
+      domains: list,
+      open: (id) => onOpenDomain.current?.(id, list.find((domain) => domain.id === id)?.title ?? ""),
+    });
+  }, [domainsSink, domains, domainSignature, props.onOpenDomain]);
   const readingCount =
     props.shelf === null ? null : props.shelf.filter((row) => row.kind === "book" && row.status === "reading").length;
   const shelfCaption =
