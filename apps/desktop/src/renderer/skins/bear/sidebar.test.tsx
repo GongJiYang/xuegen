@@ -143,6 +143,12 @@ describe("BearSidebar", () => {
 });
 
 describe("BearSidebar 科目文件夹", () => {
+  it("「＋ 科目」按钮点开后出现占位「科目名」的输入框", async () => {
+    renderSidebar();
+    await userEvent.click(screen.getByText("＋ 科目"));
+    expect(screen.getByPlaceholderText("科目名")).toBeTruthy();
+  });
+
   it("渲染科目文件夹和组标题", () => {
     const { container } = renderSidebar({ folders: [folder()] });
     expect(container.querySelector(".bear-side-group-label")?.textContent).toBe(navStrings.subjects);

@@ -36,9 +36,37 @@ describe("bear sidebar layout in CSS", () => {
   });
 
   it("enlarges the sidebar logo and its collapsed column", () => {
-    expect(rule(`${PREFIX}.bear-side-logo`).replace(/\s+/g, " ")).toContain("height:44px");
-    expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:36px");
+    expect(rule(`${PREFIX}.bear-side-logo`).replace(/\s+/g, " ")).toContain("height:56px");
+    expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:44px");
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:60px minmax(0,1fr)");
+  });
+
+  it("makes the search and toggle buttons the same 28px target", () => {
+    for (const selector of [".bear-side-search-btn", ".bear-side-toggle"]) {
+      const body = rule(`${PREFIX}${selector}`).replace(/\s+/g, " ");
+      expect(body).toContain("width:28px");
+      expect(body).toContain("height:28px");
+      expect(body).toContain("font-size:16px");
+      expect(body).toContain("display:inline-flex");
+      expect(body).toContain("align-items:center");
+      expect(body).toContain("justify-content:center");
+    }
+    expect(rule(`${PREFIX}.bear-side-search-btn`).replace(/\s+/g, " ")).toContain("margin-left:auto");
+    expect(rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ")).not.toContain("margin-left:auto");
+  });
+
+  it("focuses the folder name input with an accent ring", () => {
+    expect(rule(`${PREFIX}.bear-side-folder-input:focus`).replace(/\s+/g, " ")).toContain(
+      "box-shadow:0 0 0 2px var(--accent-4)",
+    );
+    expect(rule(`${PREFIX}.bear-side-search:focus`).replace(/\s+/g, " ")).toContain(
+      "box-shadow:0 0 0 2px var(--accent-4)",
+    );
+  });
+
+  it("keeps the cycle and foot from being squeezed by a long folder list", () => {
+    expect(rule(`${PREFIX}.bear-side-cycle`).replace(/\s+/g, " ")).toContain("flex:none");
+    expect(rule(`${PREFIX}.bear-side-foot`).replace(/\s+/g, " ")).toContain("flex:none");
   });
 
   it("gives the card panel heading a gap before its action", () => {
