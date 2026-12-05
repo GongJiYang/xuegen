@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.22.0 — 2026-12-05
+
+- Desktop: 总控 is chat-first — a sidebar (学根 avatar, 今天 / 计划本 / 书房 / 领域 / 卡片 with badges, subject folders, search ⌘K, collapse ⌘B) replaces the session tabs; 计划本 / 书房 / 领域 open as pages; the 今日卡 sits at the top of the 总控 chat; plan changes fold into one 「改了计划」 line; one 总控 session per day with 「昨天的交接」 and 往日总控 (#169–#170, #209).
+- Desktop: opening any session no longer makes 学根 answer by itself — a course shows its intro card with 「开始上课」 / 「接着上次」, or your first words carry the opening; yesterday's handoff rides in front of your first 总控 message, folded (#212).
+- Desktop: the input bar is a rounded strip — 「＋」 opens the / menu, the model name sits beside a round send button, course chips 总结 / 制卡 / 收课 on the right; the 默认 / 大白话 / 细讲 / 深度 picker is gone (#215). The / menu keeps only /总结 /制卡 /收课 (#228).
+- Desktop: sidebar — bigger avatar, search icon, 「＋ 科目」, a course's sessions file under its subject (no more 「离散」 next to 「离散数学」), empty folders hidden, 「开课」 / 「接着上课」 rows, scroll fade above the cycle line; opening a subject from the 领域 page now switches to that session (#213, #214, #218, #223).
+- Desktop + scripts: 每日必做 — the 今日卡's 「复习 · Anki」 row is replaced by your own daily list, ticked without asking 学根 (`skills/routine/routine.mjs`, data `routine.list / routine.edit`) (#224, #230). 技能与设置 always opens as a dialog without the old tabs (#217).
+- Agent: each session role loads only its skills and gets one line saying what the session is for; 代读 / 陪读 markers are no longer mistaken for a course (#235). Refresh notes and the handoff now go after `/skill:<name>`, so skills expand again (#236). 改计划 is sent to 总控, and 建课 no longer asks the model to estimate durations or schedule via bash (#237). `instructions.md` rewritten for today's course-page tools, all-Chinese replies, and no reading 学根 source / printing env (#238).
+- Security: bash commands run with `*_API_KEY` / `*_TOKEN` / secrets unset, so `env` can't leak credentials into the chat (#234).
+
 ## v0.21.0 — 2026-12-04
 
 - Desktop + skills: 读书重设计 — every book has one 读法: 自己读 (read it yourself), 代读 (学根 reads a segment a day and writes 要点 into the book page 「## 要点 · 第 N 段」, only when you press 「写今天的要点」) or 跟课读 (a main course's textbook keeps only its 课后读, no schedule); plus a per-book 做卡 switch. Scripts `bookshelf.mjs mode / cards / digest next|save|seen|show`; data `shelf.mode / shelf.cards / shelf.digestShow / shelf.digestSeen`.
