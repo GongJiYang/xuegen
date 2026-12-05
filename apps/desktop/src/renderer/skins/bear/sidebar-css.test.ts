@@ -41,18 +41,23 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:60px minmax(0,1fr)");
   });
 
-  it("makes the search and toggle buttons the same 28px target", () => {
-    for (const selector of [".bear-side-search-btn", ".bear-side-toggle"]) {
-      const body = rule(`${PREFIX}${selector}`).replace(/\s+/g, " ");
-      expect(body).toContain("width:28px");
-      expect(body).toContain("height:28px");
-      expect(body).toContain("font-size:16px");
-      expect(body).toContain("display:inline-flex");
-      expect(body).toContain("align-items:center");
-      expect(body).toContain("justify-content:center");
-    }
-    expect(rule(`${PREFIX}.bear-side-search-btn`).replace(/\s+/g, " ")).toContain("margin-left:auto");
-    expect(rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ")).not.toContain("margin-left:auto");
+  it("makes the search and toggle buttons a 32px target", () => {
+    const search = rule(`${PREFIX}.bear-side-search-btn`).replace(/\s+/g, " ");
+    expect(search).toContain("width:32px");
+    expect(search).toContain("height:32px");
+    expect(search).toContain("display:inline-flex");
+    expect(search).toContain("align-items:center");
+    expect(search).toContain("justify-content:center");
+    expect(search).toContain("margin-left:auto");
+
+    const toggle = rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ");
+    expect(toggle).toContain("width:32px");
+    expect(toggle).toContain("height:32px");
+    expect(toggle).toContain("font-size:18px");
+    expect(toggle).toContain("display:inline-flex");
+    expect(toggle).toContain("align-items:center");
+    expect(toggle).toContain("justify-content:center");
+    expect(toggle).not.toContain("margin-left:auto");
   });
 
   it("focuses the folder name input with an accent ring", () => {

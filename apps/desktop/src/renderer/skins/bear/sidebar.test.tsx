@@ -369,7 +369,16 @@ describe("BearSidebar 搜索", () => {
     ];
   }
 
-  it("点 ⌕ 出搜索框", async () => {
+  it("搜索按钮用内联 SVG 图标", () => {
+    renderSidebar({ folders: folders() });
+    const button = screen.getByRole("button", { name: navStrings.search });
+    const svg = button.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute("width")).toBe("18");
+    expect(svg?.getAttribute("height")).toBe("18");
+  });
+
+  it("点搜索按钮出搜索框", async () => {
     renderSidebar({ folders: folders() });
     expect(screen.queryByPlaceholderText(navStrings.searchPlaceholder)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: navStrings.search }));
