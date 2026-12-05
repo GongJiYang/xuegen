@@ -5968,17 +5968,20 @@
 [data-skin="bear"] .bear-app > .bear-root { min-width:0; min-height:0; }
 [data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; background:var(--gray-2); border-right:1px solid var(--hairline); font-family:var(--font-ui); font-size:13px; line-height:20px; overflow:hidden; transition:width 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side { transition:none; } }
-[data-skin="bear"] .bear-side-brand { display:flex; align-items:center; gap:var(--sp-2); padding:2px 6px 10px; }
-[data-skin="bear"] .bear-side-logo { height:44px; width:auto; flex:none; }
+[data-skin="bear"] .bear-side-brand { display:flex; align-items:center; gap:var(--sp-2); padding:4px 6px 12px; }
+[data-skin="bear"] .bear-side-logo { height:56px; width:auto; flex:none; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-brand { flex-direction:column; gap:6px; padding:2px 0 10px; }
-[data-skin="bear"] .bear-side[data-collapsed] .bear-side-logo { height:36px; }
-[data-skin="bear"] .bear-side-name { font-size:18px; line-height:26px; color:var(--ink); }
-[data-skin="bear"] .bear-side-search-btn { width:24px; height:24px; color:var(--soft); border-radius:var(--r-1); }
-[data-skin="bear"] .bear-side-search { width:100%; height:28px; margin:4px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); }
+[data-skin="bear"] .bear-side[data-collapsed] .bear-side-logo { height:44px; }
+[data-skin="bear"] .bear-side-name { font-size:22px; line-height:30px; color:var(--ink); }
+[data-skin="bear"] .bear-side-search-btn { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; margin-left:auto; color:var(--soft); border-radius:var(--r-1); }
+[data-skin="bear"] .bear-side-search-btn:hover, [data-skin="bear"] .bear-side-toggle:hover { background:var(--gray-4); color:var(--ink); }
+[data-skin="bear"] .bear-side-search { display:block; box-sizing:border-box; width:100%; height:28px; margin:4px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); outline:none; }
+[data-skin="bear"] .bear-side-search:focus { border-color:var(--accent-8); box-shadow:0 0 0 2px var(--accent-4); }
 [data-skin="bear"] .bear-side-empty { font-size:var(--fs-1); color:var(--soft); padding:4px 8px; }
-[data-skin="bear"] .bear-side-toggle { margin-left:auto; width:24px; height:24px; border-radius:var(--r-1); color:var(--soft); }
-[data-skin="bear"] .bear-side[data-collapsed] .bear-side-toggle { margin-left:0; }
+[data-skin="bear"] .bear-side-toggle { width:32px; height:32px; font-size:18px; line-height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r-1); color:var(--soft); }
+[data-skin="bear"] .bear-side[data-collapsed] .bear-side-search-btn, [data-skin="bear"] .bear-side[data-collapsed] .bear-side-toggle { margin-left:0; }
 [data-skin="bear"] .bear-side-main { flex:1; min-height:0; overflow-y:auto; }
+[data-skin="bear"] .bear-side-main[data-more] { mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
 [data-skin="bear"] .bear-side-item { display:flex; align-items:center; gap:var(--sp-2); width:100%; height:32px; padding:0 var(--sp-2); border-radius:6px; color:var(--ink); text-align:left; white-space:nowrap; }
 [data-skin="bear"] .bear-side-item:hover { background:var(--gray-4); }
 [data-skin="bear"] .bear-side-item.is-on { background:var(--gray-4); font-weight:600; }
@@ -5988,7 +5991,7 @@
 [data-skin="bear"] .bear-side-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-skin="bear"] .bear-side-group { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:14px var(--sp-2) var(--sp-1); }
 [data-skin="bear"] .bear-side-busy { font-size:var(--fs-1); color:var(--accent-11); flex:none; }
-[data-skin="bear"] .bear-side-foot { border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }
+[data-skin="bear"] .bear-side-foot { flex:none; border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }
 
 /* 页面化（总控改版 2/7）：侧栏页占满中间，单块页不再三列挤着。 */
 [data-skin="bear"] .bear-app[data-page] .bear-pb-area { max-width:none; }
@@ -6026,7 +6029,7 @@
 [data-skin="bear"] .bear-side-badge { margin-left:auto; font-size:var(--fs-1); color:var(--soft); white-space:nowrap; }
 [data-skin="bear"] .bear-side-badge[data-warn] { color:var(--warn-text); }
 [data-skin="bear"] .bear-side-item.is-on .bear-side-badge { color:var(--accent-11); font-weight:600; }
-[data-skin="bear"] .bear-side-cycle { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:0 var(--sp-2) var(--sp-2); }
+[data-skin="bear"] .bear-side-cycle { flex:none; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); border-top:1px solid var(--hairline); padding:0 var(--sp-2) var(--sp-2); padding-top:var(--sp-2); margin-top:var(--sp-1); }
 [data-skin="bear"] .bear-side-cycle b { color:var(--ink); }
 
 /* 书房页「按星期读」标题和计数贴在一起：数字离标题一点。 */
@@ -6035,7 +6038,8 @@
 /* 科目文件夹（总控改版 4/7）：科目分组、自建文件夹、拖放、更多与「在 X 里问」。 */
 [data-skin="bear"] .bear-side-group { display:flex; align-items:center; }
 [data-skin="bear"] .bear-side-newfolder { margin-left:auto; color:var(--accent-11); font-size:var(--fs-1); }
-[data-skin="bear"] .bear-side-folder-input { width:100%; height:28px; margin:2px 0 4px; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); }
+[data-skin="bear"] .bear-side-folder-input { display:block; box-sizing:border-box; width:100%; height:28px; margin:6px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); outline:none; }
+[data-skin="bear"] .bear-side-folder-input:focus { border-color:var(--accent-8); box-shadow:0 0 0 2px var(--accent-4); }
 [data-skin="bear"] .bear-side-folder[data-drop="true"] { background:var(--accent-3); border-radius:6px; }
 [data-skin="bear"] .bear-side-sub { padding-left:30px; height:28px; font-size:var(--fs-1); color:var(--ink); }
 [data-skin="bear"] .bear-side-dot { width:7px; height:7px; border-radius:50%; background:var(--accent-9); margin-left:auto; flex:none; }

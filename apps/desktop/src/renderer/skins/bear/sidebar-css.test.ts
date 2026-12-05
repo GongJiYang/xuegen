@@ -36,9 +36,57 @@ describe("bear sidebar layout in CSS", () => {
   });
 
   it("enlarges the sidebar logo and its collapsed column", () => {
-    expect(rule(`${PREFIX}.bear-side-logo`).replace(/\s+/g, " ")).toContain("height:44px");
-    expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:36px");
+    expect(rule(`${PREFIX}.bear-side-logo`).replace(/\s+/g, " ")).toContain("height:56px");
+    expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:44px");
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:60px minmax(0,1fr)");
+  });
+
+  it("makes the search and toggle buttons a 32px target", () => {
+    const search = rule(`${PREFIX}.bear-side-search-btn`).replace(/\s+/g, " ");
+    expect(search).toContain("width:32px");
+    expect(search).toContain("height:32px");
+    expect(search).toContain("display:inline-flex");
+    expect(search).toContain("align-items:center");
+    expect(search).toContain("justify-content:center");
+    expect(search).toContain("margin-left:auto");
+
+    const toggle = rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ");
+    expect(toggle).toContain("width:32px");
+    expect(toggle).toContain("height:32px");
+    expect(toggle).toContain("font-size:18px");
+    expect(toggle).toContain("display:inline-flex");
+    expect(toggle).toContain("align-items:center");
+    expect(toggle).toContain("justify-content:center");
+    expect(toggle).not.toContain("margin-left:auto");
+  });
+
+  it("focuses the folder name input with an accent ring", () => {
+    expect(rule(`${PREFIX}.bear-side-folder-input:focus`).replace(/\s+/g, " ")).toContain(
+      "box-shadow:0 0 0 2px var(--accent-4)",
+    );
+    expect(rule(`${PREFIX}.bear-side-search:focus`).replace(/\s+/g, " ")).toContain(
+      "box-shadow:0 0 0 2px var(--accent-4)",
+    );
+  });
+
+  it("keeps the cycle and foot from being squeezed by a long folder list", () => {
+    expect(rule(`${PREFIX}.bear-side-cycle`).replace(/\s+/g, " ")).toContain("flex:none");
+    expect(rule(`${PREFIX}.bear-side-foot`).replace(/\s+/g, " ")).toContain("flex:none");
+  });
+
+  it("separates the cycle row from the scrolling list with a hairline", () => {
+    const body = rule(`${PREFIX}.bear-side-cycle`).replace(/\s+/g, " ");
+    expect(body).toContain("flex:none");
+    expect(body).toContain("border-top:1px solid var(--hairline)");
+    expect(body).toContain("padding-top:var(--sp-2)");
+    expect(body).toContain("margin-top:var(--sp-1)");
+  });
+
+  it("fades the bottom edge only when the list can still scroll", () => {
+    expect(rule(`${PREFIX}.bear-side-main`).replace(/\s+/g, " ")).not.toContain("mask-image");
+    expect(rule(`${PREFIX}.bear-side-main[data-more]`).replace(/\s+/g, " ")).toContain(
+      "mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), transparent)",
+    );
   });
 
   it("gives the card panel heading a gap before its action", () => {
