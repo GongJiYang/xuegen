@@ -7,6 +7,7 @@ import { navStrings } from "../../core/nav/strings.js";
 import { todayKey } from "../../core/today.js";
 import { useSidebarCollapsed } from "../../core/nav/use-sidebar-collapsed.js";
 import { useNavPage, type NavPage } from "../../core/nav/use-nav-page.js";
+import { useFollowSession } from "../../core/nav/use-follow-session.js";
 import { strings } from "../../core/strings.js";
 import { BearSidebar } from "./sidebar.js";
 import { Shell } from "./shell.js";
@@ -32,6 +33,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const customApi = useCustomFolders();
   const view = sidebarView(props.tabs, props.sessions);
+  useFollowSession(view.todayActive, page, setPage);
   const folders = buildFolders({
     groups: props.sessions.groups,
     courses: view.courses,
