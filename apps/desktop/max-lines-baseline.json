@@ -2,7 +2,7 @@
   "src/main/data/handler.ts": 311,
   "src/renderer/App.tsx": 392,
   "src/renderer/core/board/consistency-fixture.ts": 319,
-  "src/renderer/core/strings.ts": 1055,
+  "src/renderer/core/strings.ts": 1044,
   "src/renderer/gallery/Gallery.tsx": 466,
   "src/renderer/gallery/panel-samples.ts": 539,
   "src/renderer/skins/bare/index.tsx": 322,

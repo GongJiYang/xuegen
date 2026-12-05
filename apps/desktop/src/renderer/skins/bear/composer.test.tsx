@@ -45,7 +45,7 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
   };
 }
 
-const NEW_SESSION: SlashCommand = { command: "/新会话", group: "会话", description: "开一个空白会话" };
+const MAKE_CARDS: SlashCommand = { command: "/制卡", group: "上课", description: "起草卡片，确认后才写" };
 
 describe("Bear composer", () => {
   it("sends on Enter, not on Shift+Enter", async () => {
@@ -191,8 +191,8 @@ describe("Bear composer", () => {
       <Composer
         {...baseProps({
           commandsOpen: true,
-          commands: [NEW_SESSION],
-          commandGroups: [{ group: "会话", commands: [NEW_SESSION] }],
+          commands: [MAKE_CARDS],
+          commandGroups: [{ group: "上课", commands: [MAKE_CARDS] }],
           selectedCommand: 0,
           onSelectCommand,
           onRunCommand,
@@ -204,7 +204,7 @@ describe("Bear composer", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(onSelectCommand).toHaveBeenCalledWith(0);
     await userEvent.keyboard("{Enter}");
-    expect(onRunCommand).toHaveBeenCalledWith(NEW_SESSION);
+    expect(onRunCommand).toHaveBeenCalledWith(MAKE_CARDS);
   });
 
   it("shows the 「正在回答：第 N 题」 banner while answering", () => {

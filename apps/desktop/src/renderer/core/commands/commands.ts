@@ -2,20 +2,19 @@
  * The composer's `/` menu: the built-in command table and the pure functions
  * that filter and drive it.
  *
- * Commands are grouped the way the design lists them (风格 / 上课 / 会话 / 打开 /
- * 技能). Built-in commands are fixed; the 技能 group also carries one entry
- * per enabled agent skill (`/skill:<name>`). Filtering, selection movement, and
- * grouping are pure functions with tests; executing a command is left to the
- * caller, which owns the style store, the tool windows, and the composer.
+ * Commands are grouped the way the design lists them (上课 / 技能). Built-in
+ * commands are fixed; the 技能 group also carries one entry per enabled agent
+ * skill (`/skill:<name>`). Filtering, selection movement, and grouping are pure
+ * functions with tests; executing a command is left to the caller, which owns
+ * the composer.
  */
 
 import type { CommandInfo } from "@shared/protocol.js";
-import type { TeachingStyle } from "@shared/protocol.js";
 import { strings } from "../strings.js";
 import { skillLabel } from "../board/skills-description.js";
 
 /** The groups the menu shows, in order. */
-export const COMMAND_GROUPS = ["风格", "上课", "会话", "打开", "技能"] as const;
+export const COMMAND_GROUPS = ["上课", "技能"] as const;
 
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
@@ -30,37 +29,10 @@ export interface SlashCommand {
 
 /** The built-in commands, in display order. */
 export const BUILTIN_COMMANDS: SlashCommand[] = [
-  { command: "/默认", group: "风格", description: strings.commands.styleDefault },
-  { command: "/大白话", group: "风格", description: strings.commands.stylePlain },
-  { command: "/细讲", group: "风格", description: strings.commands.styleDetailed },
-  { command: "/深度", group: "风格", description: strings.commands.styleDeep },
   { command: "/总结", group: "上课", description: strings.commands.summarize },
   { command: "/制卡", group: "上课", description: strings.commands.makeCards },
   { command: "/收课", group: "上课", description: strings.commands.endToday },
-  { command: "/新会话", group: "会话", description: strings.commands.newSession },
-  { command: "/会话列表", group: "会话", description: strings.commands.sessionList },
-  { command: "/总控", group: "会话", description: strings.commands.control },
-  { command: "/进度", group: "打开", description: strings.commands.progress },
-  { command: "/日历", group: "打开", description: strings.commands.calendar },
-  { command: "/阅读", group: "打开", description: strings.commands.readingOpen },
-  { command: "/技能", group: "打开", description: strings.commands.skills },
 ];
-
-/** The style a `/风格` command selects, or null for a non-style command. */
-export function styleOfCommand(command: string): TeachingStyle | null {
-  switch (command) {
-    case "/默认":
-      return "default";
-    case "/大白话":
-      return "plain";
-    case "/细讲":
-      return "detailed";
-    case "/深度":
-      return "deep";
-    default:
-      return null;
-  }
-}
 
 /**
  * Build the full command list: built-ins plus one `/skill:<name>` per agent
@@ -95,17 +67,29 @@ export function allCommands(
 }
 
 /**
+ * The empty-query list: built-ins when present, otherwise the skill commands.
+ *
+ * Outside a course session there are no built-ins, so returning the filtered
+ * non-skill list would leave the `/` menu empty; the skills are the useful list
+ * there.
+ */
+function emptyQueryList(commands: SlashCommand[]): SlashCommand[] {
+  const builtins = commands.filter((entry) => entry.group !== "技能");
+  return builtins.length > 0 ? builtins : commands;
+}
+
+/**
  * Filter commands by a query (the text typed after `/`).
  *
- * An empty query returns everything except the 技能 group: the full skill list
- * lives in the 「/技能」 window, so the menu stays short until the user types.
- * A non-empty query matches when it appears in the command, the description, or
- * the group (case-insensitive), so typing "阅读" surfaces the 阅读 commands and
+ * An empty query returns the built-in commands when there are any; outside a
+ * course session there are none, so it falls back to the 技能 group instead of
+ * an empty menu. A non-empty query matches when it appears in the command, the
+ * description, or the group (case-insensitive), so typing "制卡" surfaces it and
  * typing "skill" surfaces every skill.
  */
 export function filterCommands(commands: SlashCommand[], query: string): SlashCommand[] {
   const needle = query.trim().toLowerCase();
-  if (!needle) return commands.filter((entry) => entry.group !== "技能");
+  if (!needle) return emptyQueryList(commands);
   return commands.filter(
     (entry) =>
       entry.command.toLowerCase().includes(needle) ||
@@ -147,12 +131,11 @@ function rankCommand(entry: SlashCommand, needle: string): number | null {
  * Matches are ranked by how the query addresses the command: an exact name
  * match first, then a name prefix, then a name substring, then a description or
  * group hit. Ties keep the table order, so the result is stable. An empty
- * query drops the 技能 group (the full skill list lives in 「/技能」; typed
- * queries still search skills) and returns the rest in table order.
+ * query lists the built-ins when there are any, otherwise the 技能 group.
  */
 export function rankCommands(commands: SlashCommand[], query: string): SlashCommand[] {
   const needle = query.trim().toLowerCase();
-  if (!needle) return commands.filter((entry) => entry.group !== "技能");
+  if (!needle) return emptyQueryList(commands);
   const ranked: { entry: SlashCommand; rank: number; index: number }[] = [];
   commands.forEach((entry, index) => {
     const rank = rankCommand(entry, needle);
