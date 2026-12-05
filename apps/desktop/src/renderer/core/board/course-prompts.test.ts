@@ -17,12 +17,16 @@ describe("course prompts", () => {
     expect(text).toContain("资料：raw/books/csapp.pdf。");
     expect(text).toContain("从 2026-11-10 开始");
     expect(text).toContain("原书「先读后讲」");
-    expect(text).toContain("每节时长由你按资料难度和篇幅估");
+    expect(text).not.toContain("每节时长由你");
+    expect(text).not.toContain("course-schedule.mjs");
+    expect(text).toContain("不估每节时长");
+    expect(text).toContain("只列课次内容，不写日期");
     expect(text).not.toContain("每天学");
     expect(text).toContain("默认讲解风格「大白话」");
     expect(text).toContain("先问我确认");
     expect(text).toContain("2026-12-08 前学完，周六日休息");
-    expect(text).toContain("course-schedule.mjs");
+    expect(text).toContain("course_plan stage");
+    expect(text).toContain("不要在 bash 里带 --write");
     expect(text).toContain("--start 2026-11-10 --end 2026-12-08 --rest sat,sun");
   });
 

@@ -135,7 +135,6 @@ export function App() {
     handleStartSession,
     handleContinueFresh,
     handleNewCourse,
-    handleEditPlan,
     handleNewSession,
   } = useCourseSessions(controller, settings, update, courses, resume, activeCourse, setActiveCourse, () => setFocusRequest((value) => value + 1));
   const cycleId = cycle.today.state.status === "ready" ? cycle.today.state.value.cycle : null;
@@ -257,7 +256,6 @@ export function App() {
     handleResume,
     handleStudy,
     handleNewCourse,
-    handleEditPlan,
     handleStartSession,
     studyCourse,
     setEditingDay,

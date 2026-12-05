@@ -26,6 +26,8 @@ export interface ControlSession {
   openControl(): void;
   /** 「让总控说说」: send the daily-brief prompt, folded as 「今日简报」. */
   askBrief(): void;
+  /** Send `text` in the 总控 session, switching to it first when needed. */
+  sendInControl(text: string): void;
 }
 
 /**
@@ -125,33 +127,40 @@ export function useControlSession(
     });
   }, [controller, cycleId, isControl, requestFocus, setActiveCourse, settings.controlSessions, update, handoff]);
 
-  const askBrief = useCallback(() => {
-    if (cycleId === null) return;
-    // A brief is an instruction, not a lesson: sendCommand, folded as 「今日简报」.
-    const send = (): void => controller.sendCommand(withActionMarker(strings.control.briefPrompt, "brief"));
-    const remembered = settings.controlSessions[cycleId] ?? null;
-    const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());
-    const known = stale ? null : remembered;
-    if (isControl && !stale) {
-      send();
-      return;
-    }
-    // Not in the 总控 session: switch over first, then send — the same
-    // openSession().then(...) shape as openControl, behind the same guard.
-    controller.guardSwitch(() => {
-      setActiveCourse(null);
-      void controller.openSession(known, { kind: "control" }).then(async (opened) => {
-        if (!opened) return;
-        if (opened !== known)
-          update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
-        if (stale) {
-          const text = await handoff();
-          if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
-        }
+  const sendInControl = useCallback(
+    (text: string) => {
+      if (cycleId === null) return;
+      const send = (): void => controller.sendCommand(text);
+      const remembered = settings.controlSessions[cycleId] ?? null;
+      const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());
+      const known = stale ? null : remembered;
+      if (isControl && !stale) {
         send();
+        return;
+      }
+      // Not in the 总控 session: switch over first, then send — the same
+      // openSession().then(...) shape as openControl, behind the same guard.
+      controller.guardSwitch(() => {
+        setActiveCourse(null);
+        void controller.openSession(known, { kind: "control" }).then(async (opened) => {
+          if (!opened) return;
+          if (opened !== known)
+            update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
+          if (stale) {
+            const note = await handoff();
+            if (note) controller.setPreface(withActionMarker(strings.control.handoffPrompt(note), "handoff"));
+          }
+          send();
+        });
       });
-    });
-  }, [controller, cycleId, isControl, setActiveCourse, settings.controlSessions, update, handoff]);
+    },
+    [controller, cycleId, isControl, setActiveCourse, settings.controlSessions, update, handoff],
+  );
+
+  const askBrief = useCallback(() => {
+    // A brief is an instruction, not a lesson: sendCommand, folded as 「今日简报」.
+    sendInControl(withActionMarker(strings.control.briefPrompt, "brief"));
+  }, [sendInControl]);
 
   // Land on this cycle's 总控 session the first time the agent is ready — once
   // per run. What is on screen at that moment never counts as a choice: startup
@@ -165,5 +174,5 @@ export function useControlSession(
     void Promise.resolve().then(openControl);
   }, [ready, cycleId, controller.streaming, openControl]);
 
-  return { isControl, cycle: isControl ? (cycleId ?? guessed) : null, openControl, askBrief };
+  return { isControl, cycle: isControl ? (cycleId ?? guessed) : null, openControl, askBrief, sendInControl };
 }

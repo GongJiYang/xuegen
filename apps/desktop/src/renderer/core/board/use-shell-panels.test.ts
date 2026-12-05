@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import type { CourseSummary } from "@shared/data-protocol.js";
 import type { BoardResource } from "./use-resource.js";
 import type { CoursesResource } from "./use-courses.js";
 import { strings } from "../strings.js";
 import { actionLabel, splitActionMarker } from "../chat/action-marker.js";
-import { courseTitleOf, draftedCardsMessage, verifyMessage } from "./use-shell-panels.js";
+import { courseTitleOf, draftedCardsMessage, useShellPanels, verifyMessage, type ShellPanelsArgs } from "./use-shell-panels.js";
+import { editPlanPrompt } from "./course-prompts.js";
+
+vi.mock("./shell-panels.js", () => ({ shellPanels: vi.fn((input: unknown) => input) }));
 
 function ready<T>(value: T): BoardResource<T> {
   return {
@@ -58,5 +63,34 @@ describe("面板代发的课程指令", () => {
     const once = draftedCardsMessage(undefined);
     expect(draftedCardsMessage(once)).toBe(once);
     expect(once.match(/⟦xuegen:/g)?.length).toBe(1);
+  });
+});
+
+describe("useShellPanels — 改计划发到总控", () => {
+  it("routes onEditPlan through control.sendInControl with the plan prompt", () => {
+    const sendInControl = vi.fn();
+    const course = {
+      slug: "ctm",
+      title: "CTM 7 周",
+      file: "wiki/courses/ctm.md",
+    } as CourseSummary;
+    const input = {
+      control: { sendInControl, openControl: vi.fn() },
+      cycleId: "C1",
+      controller: { sendCommand: vi.fn() },
+      sessionStyle: { courseStyles: {} },
+      sessionList: { view: {} },
+    } as unknown as ShellPanelsArgs;
+    const { result } = renderHook(() => useShellPanels(input));
+
+    act(() => {
+      (result.current as unknown as { onEditPlan(course: CourseSummary, change: string): void }).onEditPlan(
+        course,
+        " 少一点 ",
+      );
+    });
+
+    expect(sendInControl).toHaveBeenCalledWith(editPlanPrompt(course, " 少一点 "));
+    expect(sendInControl.mock.calls[0]?.[0]).toContain("修改「CTM 7 周」的学习计划");
   });
 });

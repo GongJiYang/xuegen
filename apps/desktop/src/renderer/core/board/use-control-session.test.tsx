@@ -161,6 +161,64 @@ describe("useControlSession", () => {
   });
 });
 
+describe("useControlSession — sendInControl", () => {
+  it("sends straight through when the 总控 session is already open", () => {
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: "/sessions/c1.jsonl" },
+    };
+    const controller = fakeController({ sessionFile: "/sessions/c1.jsonl" });
+    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} />);
+    act(() => captured?.sendInControl("x"));
+    expect(controller.sendCommand).toHaveBeenCalledWith("x");
+    expect(controller.openSession).not.toHaveBeenCalled();
+  });
+
+  it("opens the 总控 session first when another session is open", async () => {
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: "/sessions/c1.jsonl" },
+    };
+    const controller = fakeController({ sessionFile: "/sessions/course.jsonl" });
+    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} />);
+
+    await act(async () => {
+      captured?.sendInControl("x");
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith("/sessions/c1.jsonl", { kind: "control" });
+    expect(controller.sendCommand).toHaveBeenCalledWith("x");
+  });
+
+  it("stages the day's handoff as the preface before sending on a stale 总控", async () => {
+    const stale = `${new Date(Date.now() - 2 * 86_400_000).toISOString().replace(/[:.]/g, "-")}_x.jsonl`;
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: stale },
+    };
+    const controller = fakeController();
+    const handoff = vi.fn(async () => "昨天改了计划");
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        cycleId="C1"
+        ready={false}
+        handoff={handoff}
+      />,
+    );
+
+    await act(async () => {
+      captured?.sendInControl("x");
+    });
+
+    expect(controller.setPreface).toHaveBeenCalledTimes(1);
+    const staged = splitActionMarker(controller.setPreface.mock.calls[0]?.[0] ?? "");
+    expect(staged.action).toBe("handoff");
+    expect(controller.sendCommand).toHaveBeenCalledWith("x");
+  });
+});
+
 describe("useControlSession — session-switch guard", () => {
   it("openControl goes through guardSwitch, not straight to openSession", () => {
     const held: (() => void)[] = [];

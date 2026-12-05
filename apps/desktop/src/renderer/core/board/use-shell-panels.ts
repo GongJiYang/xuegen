@@ -18,7 +18,7 @@ import { todayKey } from "../today.js";
 import type { SessionStyle } from "../chat/use-session-style.js";
 import type { useChat } from "../chat/useChat.js";
 import type { BoardResource } from "./use-resource.js";
-import type { NewCourseRequest } from "./course-prompts.js";
+import { editPlanPrompt, type NewCourseRequest } from "./course-prompts.js";
 import type { CoursesResource } from "./use-courses.js";
 import type { useReading } from "./use-reading.js";
 import type { useCards, useAnki } from "./use-cards.js";
@@ -74,7 +74,7 @@ export interface ShellPanelsArgs {
   onFocusHandled(): void;
   /** `controller.sendCommand` — the card-drafting prompt goes through it. */
   controller: ReturnType<typeof useChat>;
-  /** `control` — only its `openControl` is read. */
+  /** `control` — its `openControl` and `sendInControl` are read. */
   control: ReturnType<typeof useControlSession>;
   cycleId: string | null;
   sessionList: ReturnType<typeof useSessionList>;
@@ -82,7 +82,6 @@ export interface ShellPanelsArgs {
   handleResume(): void;
   handleStudy(course: CourseSummary): void;
   handleNewCourse(request: NewCourseRequest): void;
-  handleEditPlan(course: CourseSummary, change: string): void;
   handleStartSession(slug: string, text: string): void;
   /** `studyCourse`: start today's lesson of the named course. */
   studyCourse(slug: string): void;
@@ -119,7 +118,7 @@ export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
     onCourseStyle: sessionStyle.setCourse,
     onStudy: input.handleStudy,
     onNewCourse: input.handleNewCourse,
-    onEditPlan: input.handleEditPlan,
+    onEditPlan: (course, change) => control.sendInControl(editPlanPrompt(course, change)),
     onReadingAdd: input.handleReadingAdd,
     onReadingClip: input.handleReadingClip,
     onDraftCards: (prompt) => controller.sendCommand(draftedCardsMessage(prompt)),
