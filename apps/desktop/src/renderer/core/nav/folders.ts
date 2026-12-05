@@ -217,7 +217,10 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       full: course.label,
       busy: course.busy,
       active: course.active,
-      started: false,
+      // A `course:` tab only exists for a course opened today (session-tabs
+      // filters on courseStartedOn), so it is proof the lesson was started even
+      // when the session list has not picked up the new transcript yet.
+      started: prefix === "course:",
       open: course.open,
     });
     todaySlugByKey.set(key, slug);
@@ -227,13 +230,17 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const today = todayByKey.get(found.key) ?? null;
     const subjectId = found.subjectId;
     const todaySlug = todaySlugByKey.get(found.key);
-    // Count today's session before the same-course rows are filtered out below.
+    // The course tab already proves it: the session list only covers the open
+    // session's workspace and misses a brand-new transcript until it is written,
+    // so counting rows alone would flip 「接着上课」 back to 「开课」. Still count
+    // today's rows too, for a course opened without a tab (outside a cycle).
     const started =
       today !== null &&
-      found.rows.some((row) => {
-        const meta = rowMeta.get(row.file);
-        return meta !== undefined && meta.date === todayDate && meta.kind === "course" && meta.slug === todaySlug;
-      });
+      (today.started ||
+        found.rows.some((row) => {
+          const meta = rowMeta.get(row.file);
+          return meta !== undefined && meta.date === todayDate && meta.kind === "course" && meta.slug === todaySlug;
+        }));
     const rows =
       today === null
         ? found.rows

@@ -292,13 +292,55 @@ describe("buildFolders", () => {
   it("今天没有该课的课程会话时 started 为 false", () => {
     const folders = buildFolders({
       groups: [],
-      courses: [{ key: "course:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courses: [{ key: "open:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
       courseRows,
       domains: domains(),
       custom: [],
     });
     const discrete = folders.find((folder) => folder.key === "subject:discrete");
     expect(discrete?.today?.started).toBe(false);
+  });
+
+  it("今天有这门课的课程会话、且它就是当前会话时 started 为 true", () => {
+    const folders = buildFolders({
+      groups: groups(),
+      courses: [{ key: "course:epp", label: "离散", active: true, busy: false, open: vi.fn() }],
+      courseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.started).toBe(true);
+  });
+
+  it("当前会话就是这门课、会话列表还没收录它时 started 为 true", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散", active: true, busy: false, open: vi.fn() }],
+      courseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.started).toBe(true);
+  });
+
+  it("今天开过的课即使不在当前工作区的会话列表里，也仍算接着上课", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [
+        { key: "course:epp", label: "离散", active: true, busy: false, open: vi.fn() },
+        { key: "course:ctm", label: "编程范式", active: false, busy: false, open: vi.fn() },
+      ],
+      courseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    expect(folders.find((folder) => folder.key === "subject:discrete")?.today?.started).toBe(true);
+    expect(folders.find((folder) => folder.key === "subject:ctm-subject")?.today?.started).toBe(true);
   });
 
   it("昨天的课程会话不算今天已开始", () => {
@@ -322,7 +364,8 @@ describe("buildFolders", () => {
     ];
     const folders = buildFolders({
       groups: yesterday,
-      courses: [{ key: "course:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      // Not opened today, so the sidebar offers it as `open:` rather than a tab.
+      courses: [{ key: "open:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
       courseRows,
       domains: domains(),
       custom: [],
