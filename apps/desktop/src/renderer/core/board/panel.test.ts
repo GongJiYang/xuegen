@@ -6,13 +6,12 @@
 
 import { describe, expect, it } from "vitest";
 import type {
-  AnkiStatus,
   CardsStats,
   CycleOverview,
   ShelfListItem,
   SubjectsOverview,
 } from "@shared/data-protocol.js";
-import { ankiDueCount } from "./cycle-today.js";
+import type { RoutineState } from "@shared/routine.js";
 import {
   bookTitle,
   courseShelfRows,
@@ -46,6 +45,14 @@ const PLANBOOK: PlanbookInput = {
 const DAY = buildDay(PLANBOOK, TODAY);
 const WEEK = buildWeek(PLANBOOK);
 
+const ROUTINE: RoutineState = {
+  date: TODAY,
+  due: ["背单词 30 个", "锻炼 20 分钟"],
+  done: ["背单词 30 个"],
+  items: [],
+  week: [],
+};
+
 const CARDS: CardsStats = {
   total: 505,
   unsynced: 39,
@@ -61,7 +68,7 @@ function input(overrides: Partial<PanelTilesInput> = {}): PanelTilesInput {
     day: DAY,
     week: WEEK,
     shelf: SHELF_LIST,
-    anki: ANKI,
+    routine: ROUTINE,
     cards: CARDS,
     ...overrides,
   };
@@ -224,19 +231,22 @@ describe("panelTiles: six tiles, normal / loading", () => {
     });
   });
 
-  it("anki: 连接时「N 张 · 今天到期 · Anki 已打开」；没开时写「没开」不提没刷", () => {
-    const normal = tile(panelTiles(input()), "anki");
-    expect(normal).toEqual({ key: "anki", value: "42 张", sub: "今天到期 · Anki 已打开", warn: false });
-
-    const off: AnkiStatus = { running: false };
-    expect(tile(panelTiles(input({ anki: off })), "anki")).toEqual({
-      key: "anki",
-      value: "没开",
-      sub: "打开 Anki 后显示今天的张数",
+  it("routine: 已勾 / 应做；没加载时留空，今天没有必做时不显示数字", () => {
+    expect(tile(panelTiles(input()), "routine")).toEqual({
+      key: "routine",
+      value: "1/2",
+      sub: "每日必做",
       warn: false,
     });
-    expect(tile(panelTiles(input({ anki: null })), "anki")).toEqual({
-      key: "anki",
+
+    expect(tile(panelTiles(input({ routine: { ...ROUTINE, due: [], done: [] } })), "routine")).toEqual({
+      key: "routine",
+      value: "",
+      sub: "每日必做",
+      warn: false,
+    });
+    expect(tile(panelTiles(input({ routine: null })), "routine")).toEqual({
+      key: "routine",
       value: "",
       sub: "",
       warn: false,
@@ -269,7 +279,7 @@ describe("panelTiles: six tiles, normal / loading", () => {
       day: null,
       week: null,
       shelf: null,
-      anki: null,
+      routine: null,
       cards: null,
     });
     expect(tiles.map((item) => [item.key, item.value, item.sub])).toEqual([
@@ -277,7 +287,7 @@ describe("panelTiles: six tiles, normal / loading", () => {
       ["today", "", ""],
       ["week", "", ""],
       ["shelf", "", ""],
-      ["anki", "", ""],
+      ["routine", "", ""],
       ["cards", "", ""],
     ]);
   });
@@ -612,12 +622,12 @@ describe("unplannedMaterials: 只取 ◌（mark none）", () => {
 });
 
 describe("跨处一致：面板与既有视图数的是同一件事", () => {
-  it("今天完成数 = buildDay 的 done 项数；Anki 张数 = ankiDueCount（今日卡同一函数）", () => {
+  it("今天完成数 = buildDay 的 done 项数；每日必做角标 = 今日卡里已勾的 due 个数", () => {
     const tiles = panelTiles(input());
     const todayDone = DAY.items.filter((item) => item.mark === "done").length;
     expect(tile(tiles, "today").value).toBe(`${todayDone} / ${DAY.items.length} 项`);
-    const due = ankiDueCount(ANKI);
-    expect(tile(tiles, "anki").value).toBe(`${due ?? 0} 张`);
+    const done = ROUTINE.due.filter((name) => ROUTINE.done.includes(name)).length;
+    expect(tile(tiles, "routine").value).toBe(`${done}/${ROUTINE.due.length}`);
   });
 });
 

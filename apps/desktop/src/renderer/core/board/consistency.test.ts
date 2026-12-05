@@ -52,7 +52,6 @@ const CARD = controlCard({
   day: CYCLE_DAY,
   calendar: CALENDAR_MONTH,
   shelf: SHELF,
-  anki: ANKI,
 });
 
 /** The 今日卡 rows that open a course session (the lesson rows). */
@@ -210,23 +209,24 @@ describe("同一份数据进四处视图", () => {
     expect(calendarLesson(COURSE_C)).toEqual({ id: "D3", done: true, aux: true });
   });
 
-  it("Anki 张数：今日卡文字里的数字 = 右侧面板的数字 = 42", () => {
-    const expected = 20 + 22;
-
-    const cardRow = (CARD?.rows ?? []).find((row) => row.action?.kind === "anki");
-    expect(cardRow).toBeDefined();
-    const cardText = cardRow?.text ?? "";
-    expect(cardText).toBe(strings.control.card.ankiRowDue(expected));
-
-    // 右侧今天面板：CycleToday 的 ankiMeta。
-    const panelDue = ankiDueCount(ANKI);
-    expect(panelDue).toBe(expected);
-    const panelText = panelDue === null ? strings.cycle.ankiOff : strings.cycle.ankiDue(panelDue);
-    expect(panelText).toBe(strings.cycle.ankiDue(expected));
-
-    // 比的是两处文字里各自显示的数字，不是直接比 42。
-    expect(numbersIn(cardText)).toEqual([expected]);
-    expect(numbersIn(cardText)).toEqual(numbersIn(panelText));
+  it("每日必做：今日卡的两行与 routine 数据一致（不再有 Anki 行）", () => {
+    const routine = {
+      date: TODAY,
+      due: ["背单词 30 个", "锻炼 20 分钟"],
+      done: ["背单词 30 个"],
+      items: [],
+      week: [],
+    };
+    const card = controlCard({
+      today: TODAY,
+      day: CYCLE_DAY,
+      calendar: CALENDAR_MONTH,
+      shelf: SHELF,
+      routine,
+    });
+    const rows = (card?.rows ?? []).filter((row) => row.group === "review");
+    expect(rows.map((row) => row.text)).toEqual(routine.due);
+    expect((CARD?.rows ?? []).some((row) => row.text.includes("Anki"))).toBe(false);
   });
 
   it("课后读：今日卡与日历当天详情都不含「核心页」，都含「§1.1–1.4」", () => {
@@ -496,7 +496,6 @@ describe("同一份数据进四处视图", () => {
       day: missedDay,
       calendar: CALENDAR_MONTH,
       shelf: SHELF,
-      anki: ANKI,
     });
     const missedRows = (card?.rows ?? []).filter(
       (row) => row.action?.kind === "study" && (row.sub ?? "").startsWith("原排"),

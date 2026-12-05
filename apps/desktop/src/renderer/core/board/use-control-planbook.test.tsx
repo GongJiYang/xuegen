@@ -164,7 +164,11 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
       review: vi.fn(),
       reload: vi.fn(),
     } as unknown as ControlPlanbookInput["reading"],
-    anki: resource({ running: false }),
+    routine: {
+      state: { date: TODAY, due: [], done: [], items: [], week: [] },
+      error: null,
+      edit: vi.fn(),
+    },
     controller: {
       streaming: false,
       messages: [],

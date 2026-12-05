@@ -75,6 +75,25 @@ function foldButton(): HTMLButtonElement | null {
   return document.querySelector<HTMLButtonElement>(".bear-cc-fold-btn");
 }
 
+describe("Bear 今日卡 · 每日必做", () => {
+  it("已勾的行勾选框可点，点了触发 routineUncheck", () => {
+    const onAction = vi.fn();
+    const row: ControlCardRow = {
+      group: "review",
+      mark: "done",
+      text: "背单词 30 个",
+      button: null,
+      action: { kind: "routineUncheck", name: "背单词 30 个" },
+      hint: null,
+    };
+    render(<ControlCard {...{ ...props([row]), onAction }} />);
+    const box = screen.getByRole("checkbox");
+    expect((box as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(box);
+    expect(onAction).toHaveBeenCalledWith(row);
+  });
+});
+
 describe("Bear 今日卡 · 之前没上的 N 节", () => {
   it("keeps today's rows and folds the missed ones under one line", () => {
     render(<ControlCard {...props([today, missedC, missedCtm])} />);

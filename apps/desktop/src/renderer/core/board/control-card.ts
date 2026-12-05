@@ -13,15 +13,15 @@
  */
 
 import type {
-  AnkiStatus,
   CalendarMonth,
   CourseSummary,
   CycleDay,
   ShelfListItem,
   ShelfToday,
 } from "@shared/data-protocol.js";
+import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
-import { ankiDueCount, cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
+import { cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
 import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, proxyRows, shelfRows } from "./control-card-rows.js";
 import { verifyDone } from "./planbook-items.js";
 
@@ -39,7 +39,8 @@ export type ControlCardMark = "now" | "warn" | "plan" | "faint" | "done";
 export type ControlCardAction =
   | { kind: "study"; slug: string }
   | { kind: "verify"; slug: string }
-  | { kind: "anki" }
+  | { kind: "routineCheck"; name: string }
+  | { kind: "routineUncheck"; name: string }
   /** Every book-page row of the group: one course's 课后读 due by today are one row (user 11-11). */
   | { kind: "afterRead"; slug: string; entries: { book: string; index: number }[] }
   | { kind: "undoRead" }
@@ -56,7 +57,8 @@ export type ControlCardAction =
 /**
  * How a row gets done (panel v2, user 11-13), which the skin shows as three
  * groups: 上课 opens a session and is done at 收课; 阅读 is done the moment it
- * is ticked; 复习 only opens Anki. Absent on the rest day's single faint line.
+ * is ticked; 每日必做 is ticked and writes nothing to 学根. Absent on the rest
+ * day's single faint line.
  */
 export type ControlCardGroup = "lesson" | "read" | "review";
 
@@ -113,8 +115,8 @@ interface ControlCardInput {
   shelf?: ShelfToday | null;
   /** `courses.list`: the 周核实 task states the verify rows read. */
   courses?: CourseSummary[];
-  /** `anki.status`: adds today's due count to the Anki row when Anki is running. */
-  anki?: AnkiStatus | null;
+  /** 今天该做的每日必做与已勾的（`routine.list`）。 */
+  routine?: RoutineState | null;
   /** slug → the day its 周核实 was last started (settings `verifiedOn`). */
   verifiedOn?: Record<string, string>;
 }
@@ -313,24 +315,23 @@ function readGroup(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
 }
 
 /**
- * The 复习 group: one line, with today's count when Anki is open; a closed /
- * unknown Anki just says 「Anki」 (no 「未打开」 nudge — the count is not the
- * learner's task).
+ * The 每日必做 group: one tickable row per item due today. A tick only writes
+ * the routine page; it never sends a message to 学根.
  */
-function reviewRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
-  if (day.type === "休息") return [];
-  const card = strings.control.card;
-  const due = input.anki ? ankiDueCount(input.anki) : null;
-  return [
-    {
+function routineRows(input: ControlCardInput): ControlCardRow[] {
+  const routine = input.routine;
+  if (!routine || routine.due.length === 0) return [];
+  return routine.due.map((name) => {
+    const done = routine.done.includes(name);
+    return {
       group: "review",
-      mark: "plan",
-      text: due === null ? card.ankiRow : card.ankiRowDue(due),
-      button: card.anki,
-      action: { kind: "anki" },
+      mark: done ? "done" : "plan",
+      text: name,
+      button: null,
+      action: done ? { kind: "routineUncheck", name } : { kind: "routineCheck", name },
       hint: null,
-    },
-  ];
+    };
+  });
 }
 
 /**
@@ -350,12 +351,12 @@ export function controlCard(input: ControlCardInput): ControlCardView | null {
     // Reading happens every day, rest days included (per the learner).
     const rest = { mark: "faint" as const, text, button: null, action: null, hint: null };
     const books = input.shelf ? [...guidedRows(input.shelf), ...shelfRows(input.shelf)] : [];
-    return { headline, rows: [rest, ...books] };
+    return { headline, rows: [rest, ...books, ...routineRows(input)] };
   }
 
   return {
     headline,
-    rows: [...lessonGroup(input, day), ...readGroup(input, day), ...reviewRows(input, day)],
+    rows: [...lessonGroup(input, day), ...readGroup(input, day), ...routineRows(input)],
   };
 }
 

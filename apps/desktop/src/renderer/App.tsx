@@ -23,6 +23,7 @@ import { useBoardReload } from "./core/board/use-board-reload.js";
 import { useSessionFreshness } from "./core/board/use-session-freshness.js";
 import { useReading } from "./core/board/use-reading.js";
 import { useCards, useAnki } from "./core/board/use-cards.js";
+import { useRoutine } from "./core/board/use-routine.js";
 import { useCalendar } from "./core/board/use-calendar.js";
 import { useCycle } from "./core/board/use-cycle.js";
 import { useSubjects } from "./core/board/use-subjects.js";
@@ -82,8 +83,7 @@ export function App() {
 
   const courses = useCourses();
   const reading = useReading();
-  const cards = useCards();
-  const anki = useAnki();
+  const cards = useCards(), anki = useAnki(), routine = useRoutine();
   const calendar = useCalendar(currentMonth());
   const cycle = useCycle(todayKey(), addDays(todayKey(), 1), calendar.month);
   const subjects = useSubjects(todayKey());
@@ -166,7 +166,7 @@ export function App() {
   const planbook = useControlPlanbook({
     cycle,
     reading,
-    anki,
+    routine,
     controller,
     control,
     fold,

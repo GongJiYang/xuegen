@@ -56,7 +56,11 @@ function input(overrides: Partial<ControlCardInput> = {}): ControlCardInput {
   return {
     today: resource(day()),
     tomorrow: resource(day()),
-    anki: resource({ running: true, due: [{ deck: "离散", count: 74 }] }),
+    routine: {
+      state: { date: TODAY, due: [], done: [], items: [], week: [] },
+      error: null,
+      edit: vi.fn(),
+    },
     shelf: {
       today: resource({ planned: null, guided: [], free: null }),
       list: resource([]),
@@ -112,6 +116,28 @@ describe("useControlCard", () => {
     captured = null;
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it("点每日必做的一行调用 routine.edit(check, name)", async () => {
+    const edit = vi.fn();
+    const base = input();
+    render(
+      <Harness
+        props={{
+          ...base,
+          routine: {
+            ...base.routine,
+            state: { date: TODAY, due: ["背单词 30 个"], done: [], items: [], week: [] },
+            edit,
+          },
+        }}
+      />,
+    );
+    await act(async () => {});
+    const row = captured?.view.rows.find((entry) => entry.action?.kind === "routineCheck");
+    if (!row) throw new Error("expected a routineCheck row");
+    act(() => captured?.onAction(row));
+    expect(edit).toHaveBeenCalledWith("check", "背单词 30 个");
   });
 
   it("waits out the undo window: nothing written within 10 s, one write after", async () => {

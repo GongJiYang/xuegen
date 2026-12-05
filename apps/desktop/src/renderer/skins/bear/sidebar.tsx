@@ -62,11 +62,14 @@ export function BearSidebar(props: {
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;
-  const tile = (key: PanelTile["key"]): PanelTile | undefined => tiles.find((item) => item.key === key);
-  const badge = (key: PanelTile["key"], prefix = ""): { text: string; warn: boolean } | undefined => {
+  const tile = (key: string): PanelTile | undefined => tiles.find((item) => item.key === key);
+  // The 卡片 badge still asks for the old Anki key until its own batch moves it;
+  // no such tile exists now, so the badge simply stays hidden.
+  const badge = (key: PanelTile["key"] | "anki", prefix = ""): { text: string; warn: boolean } | undefined => {
     const found = tile(key);
     if (found === undefined) return undefined;
-    return { text: `${prefix}${found.value}${strings.panel.tileSuffix[key]}`, warn: found.warn };
+    const suffix = key === "anki" ? "" : strings.panel.tileSuffix[key];
+    return { text: `${prefix}${found.value}${suffix}`, warn: found.warn };
   };
   const cycle = tile("cycle");
   const create = (): void => {

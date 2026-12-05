@@ -13,6 +13,7 @@
  */
 
 import type { CardsStats, CycleOverview, ShelfListItem, SubjectsOverview } from "@shared/data-protocol.js";
+import type { RoutineState } from "@shared/routine.js";
 import { todayKey } from "../today.js";
 import {
   courseShelfRows,
@@ -31,7 +32,7 @@ import type { ShelfResource } from "./use-shelf.js";
 import { shelfColorOrder, shelfWeekView, type ShelfWeekView } from "../shelf-week/view.js";
 import type { CardsResource } from "./use-cards.js";
 import type { BoardResource } from "./use-resource.js";
-import type { AnkiStatus } from "@shared/data-protocol.js";
+import type { RoutineController } from "./use-routine.js";
 
 export interface ControlPanelData {
   tiles: PanelTile[];
@@ -51,7 +52,7 @@ export interface ControlPanelData {
 export interface ControlPanelInput {
   shelf: ShelfResource;
   cards: CardsResource;
-  anki: BoardResource<AnkiStatus>;
+  routine: RoutineController;
   overview: BoardResource<CycleOverview>;
   subjects: BoardResource<SubjectsOverview>;
   /** Whether the open session is the 总控 one (no requests otherwise). */
@@ -79,7 +80,7 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
   const week = usePlanbook("week", today, input.enabled, input.verifiedOn);
   const shelfItems: ShelfListItem[] | null = readyValue(input.shelf.list.state);
   const overview = readyValue(input.overview.state);
-  const anki = readyValue(input.anki.state);
+  const routine: RoutineState | null = input.routine.state;
   const cards = readyValue(input.cards.stats.state);
   const subjects = readyValue(input.subjects.state);
   const dayValue =
@@ -93,7 +94,7 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
     day: dayValue,
     week: weekValue,
     shelf: shelfItems,
-    anki,
+    routine,
     cards,
   });
   const shelf =

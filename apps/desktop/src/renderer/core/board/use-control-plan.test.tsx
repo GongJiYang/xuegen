@@ -95,7 +95,11 @@ function input(overrides: Partial<ControlPlanInput> = {}): ControlPlanInput {
   return {
     today: resource(day()),
     tomorrow: resource(day()),
-    anki: resource({ running: false }),
+    routine: {
+      state: { date: TODAY, due: [], done: [], items: [], week: [] },
+      error: null,
+      edit: vi.fn(),
+    },
     shelf: {
       today: resource({ planned: null, guided: [], free: null }),
       list: resource([]),

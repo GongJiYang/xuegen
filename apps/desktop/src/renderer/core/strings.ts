@@ -299,9 +299,6 @@ export const strings = {
       verifyBackSession: "回到会话 →",
       read: "开始读 →",
       anki: "打开 Anki →",
-      /** The 今日卡's Anki row: plain, or with today's due count when Anki is open. */
-      ankiRow: "Anki",
-      ankiRowDue: (count: number): string => `Anki · 今天 ${count} 张`,
       afterRead: "读完了",
       /** The 讲后读 rows' shown name (the data keeps 讲后读). */
       afterReadPrefix: "课后读 · ",
@@ -310,7 +307,7 @@ export const strings = {
       groups: {
         lesson: { title: "上课", note: "进会话讲，讲完在会话里收课才算完成" },
         read: { title: "阅读", note: "读完勾一下就记下；想让学根陪着读，点「陪读 →」" },
-        review: { title: "复习", note: "在 Anki 里刷，学根不记" },
+        review: { title: "每日必做", note: "勾了就算今天做了，学根不管" },
       } as Record<"lesson" | "read" | "review", { title: string; note: string }>,
       /** The 「⋯」 menu on a not-done 上课 row (总控 v3, user 11-15). */
       menu: {
@@ -993,18 +990,18 @@ export const strings = {
       today: "今天",
       week: "本周",
       shelf: "书房",
-      anki: "Anki",
+      routine: "每日必做",
       cards: "卡片",
-    } as Record<"cycle" | "today" | "week" | "shelf" | "anki" | "cards", string>,
+    } as Record<"cycle" | "today" | "week" | "shelf" | "routine" | "cards", string>,
     /** Text after a tile's value (control-v3 ①: 「Anki 42 张到期」). */
     tileSuffix: {
       cycle: "",
       today: "",
       week: "",
       shelf: "",
-      anki: "到期",
+      routine: "",
       cards: "",
-    } as Record<"cycle" | "today" | "week" | "shelf" | "anki" | "cards", string>,
+    } as Record<"cycle" | "today" | "week" | "shelf" | "routine" | "cards", string>,
     /** The strip's right-hand link: ask the 总控 for today's brief. */
     askToday: "让总控说说今天",
     blockToday: "今天",
