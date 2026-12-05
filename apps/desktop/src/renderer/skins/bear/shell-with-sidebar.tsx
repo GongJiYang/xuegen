@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import type { ShellProps } from "../contract.js";
 import { sidebarView } from "../../core/nav/sidebar-view.js";
 import { buildFolders } from "../../core/nav/folders.js";
@@ -16,6 +16,7 @@ import { ToolPanel } from "./tool-panel.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
 import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-context.js";
+import { ComposerModelContext } from "./composer-model.js";
 
 /** 页面化后侧栏这些页在标题栏上的名字（session 不算一页标题）。 */
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
@@ -42,11 +43,18 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     custom: customApi.folders,
     today: todayKey(),
   });
+  const model = useMemo(
+    () => ({ models: props.models, current: props.currentModel, onSelect: props.onSelectModel }),
+    [props.models, props.currentModel, props.onSelectModel],
+  );
+  const wrap = (node: ReactElement): ReactElement => (
+    <ComposerModelContext.Provider value={model}>{node}</ComposerModelContext.Provider>
+  );
   if (props.focusMode) {
-    return (
+    return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
         <Shell {...props} />
-      </DomainsSinkContext.Provider>
+      </DomainsSinkContext.Provider>,
     );
   }
   const goPage = (next: NavPage): void => {
@@ -57,7 +65,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     const todayCard = view.todayActive ? (
       <NavSectionContext.Provider value="today">{props.planbook}</NavSectionContext.Provider>
     ) : null;
-    return (
+    return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
         <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} />
@@ -75,10 +83,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           </TodayCardContext.Provider>
         </TilesSinkContext.Provider>
       </div>
-      </DomainsSinkContext.Provider>
+      </DomainsSinkContext.Provider>,
     );
   }
-  return (
+  return wrap(
     <DomainsSinkContext.Provider value={setDomains}>
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-page={page}>
       <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} />
@@ -114,6 +122,6 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
         </NavSectionContext.Provider>
       </TilesSinkContext.Provider>
     </div>
-    </DomainsSinkContext.Provider>
+    </DomainsSinkContext.Provider>,
   );
 }

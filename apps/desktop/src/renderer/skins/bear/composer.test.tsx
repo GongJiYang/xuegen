@@ -12,12 +12,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Composer } from "./composer.js";
+import { ComposerModelContext } from "./composer-model.js";
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { composerStrings } from "../../core/chat/composer-strings.js";
 import type { SlashCommand } from "../../core/commands/commands.js";
 import { clearBackToLatest, publishBackToLatest } from "./back-to-latest.js";
+import { SAMPLE_MODELS } from "../../gallery/samples.js";
 
 afterEach(cleanup);
+
+// jsdom has no Web Animations API; the dropdown's staggered rows call
+// `element.animate` when the menu opens, so give it a cancellable stub.
+if (typeof Element.prototype.animate !== "function") {
+  Element.prototype.animate = vi.fn(() => ({
+    cancel: vi.fn(),
+    finish: vi.fn(),
+    play: vi.fn(),
+    pause: vi.fn(),
+    finished: Promise.resolve(),
+  })) as unknown as Element["animate"];
+  Element.prototype.getAnimations = vi.fn(() => []) as unknown as Element["getAnimations"];
+}
 
 function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
   return {
@@ -27,7 +43,7 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onStop: vi.fn(),
     carriedDraft: null,
     onCarriedDraftTaken: vi.fn(),
-    style: "plain",
+    style: "default",
     onStyle: vi.fn(),
     commandsOpen: false,
     commandGroups: [],
@@ -237,5 +253,94 @@ describe("Bear composer", () => {
     await userEvent.click(button);
     expect(jump).toHaveBeenCalledTimes(1);
     clearBackToLatest(published);
+  });
+
+  it("has no style radios and moves the Enter hint to the field's title", () => {
+    render(<Composer {...baseProps()} />);
+    for (const label of ["默认", "大白话", "细讲", "深度"]) {
+      expect(screen.queryByRole("radio", { name: label })).toBeNull();
+    }
+    expect(screen.queryByText(strings.input.enterHint)).toBeNull();
+    expect(screen.getByRole("textbox").getAttribute("title")).toBe(strings.input.enterHint);
+  });
+
+  it("opens the / menu with the ＋ button without overwriting a draft", async () => {
+    const onInput = vi.fn();
+    render(<Composer {...baseProps({ onInput })} />);
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+
+    await userEvent.click(screen.getByRole("button", { name: composerStrings.commands }));
+    expect(onInput).toHaveBeenCalledWith("/");
+    expect(field.value).toBe("/");
+    expect(document.activeElement).toBe(field);
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "已有文字");
+    await userEvent.click(screen.getByRole("button", { name: composerStrings.commands }));
+    expect(field.value).toBe("已有文字");
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("resets a leftover lesson style to default", async () => {
+    const onStyle = vi.fn();
+    render(<Composer {...baseProps({ style: "plain", onStyle })} />);
+    await waitFor(() => expect(onStyle).toHaveBeenCalledWith("default"));
+    expect(onStyle).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reset a style that is already default", () => {
+    const onStyle = vi.fn();
+    render(<Composer {...baseProps({ style: "default", onStyle })} />);
+    expect(onStyle).not.toHaveBeenCalled();
+  });
+
+  it("puts lesson chips before the send button in the same row", () => {
+    const run = vi.fn();
+    const { container } = render(
+      <Composer {...baseProps({ lessonActions: [{ label: "总结", hint: "总结这一节", run, options: [] }] })} />,
+    );
+    const row = container.querySelector(".bear-crow");
+    expect(row).not.toBeNull();
+    const chip = screen.getByRole("button", { name: "总结" });
+    const send = screen.getByRole("button", { name: strings.input.send });
+    expect(row?.contains(chip)).toBe(true);
+    expect(row?.contains(send)).toBe(true);
+    expect(chip.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("flags the card as multiline only when the field wraps past one line", async () => {
+    const { container } = render(<Composer {...baseProps()} />);
+    const field = screen.getByRole("textbox");
+    const card = container.querySelector(".bear-ccard");
+    expect(card?.hasAttribute("data-multiline")).toBe(false);
+
+    Object.defineProperty(field, "scrollHeight", { configurable: true, value: 44 });
+    fireEvent.change(field, { target: { value: "第一行\n第二行" } });
+    await waitFor(() => expect(card?.hasAttribute("data-multiline")).toBe(true));
+
+    Object.defineProperty(field, "scrollHeight", { configurable: true, value: 22 });
+    fireEvent.change(field, { target: { value: "只有一行" } });
+    await waitFor(() => expect(card?.hasAttribute("data-multiline")).toBe(false));
+  });
+
+  it("draws the current model chip and switches models from it", async () => {
+    const onSelect = vi.fn();
+    render(
+      <ComposerModelContext.Provider value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect }}>
+        <Composer {...baseProps()} />
+      </ComposerModelContext.Provider>,
+    );
+    const trigger = screen.getByRole("button", { name: SAMPLE_MODELS[0]!.name });
+    expect(trigger.className).toContain("bear-cmodel");
+    expect(trigger.getAttribute("title")).toBe(SAMPLE_MODELS[0]!.name);
+
+    await userEvent.click(trigger);
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: SAMPLE_MODELS[1]!.name }));
+    expect(onSelect).toHaveBeenCalledWith(SAMPLE_MODELS[1]!.provider, SAMPLE_MODELS[1]!.id);
+  });
+
+  it("draws no model chip without the composer model context", () => {
+    render(<Composer {...baseProps()} />);
+    expect(screen.queryByRole("button", { name: SAMPLE_MODELS[0]!.name })).toBeNull();
   });
 });

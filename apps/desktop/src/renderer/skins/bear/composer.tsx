@@ -1,11 +1,11 @@
 /**
  * Bear composer.
  *
- * One white card with a hairline border: an auto-growing field (1–8 lines) in
- * the body font, and a foot row with the session style as underlined text
- * options, the Enter hint, and a round send button (↑) that turns into ■ stop
- * while 学根 answers with nothing typed. Answering a 「检查理解」 question shows a
- * strip at the top of the card. Behaviour matches Chicago's: Enter sends,
+ * One rounded bar with a hairline border: a ＋ button that opens the `/` menu,
+ * an auto-growing field (1–8 lines) in the body font, the course chips and a
+ * model chip, and a round send button (↑) that turns into ■ stop while 学根
+ * answers with nothing typed. Answering a 「检查理解」 question shows a strip at
+ * the top of the card. Behaviour matches Chicago's: Enter sends,
  * Shift+Enter wraps, Escape stops a running answer (with the field's text left
  * untouched), the `/` menu takes over arrows/Enter/Escape while open, a `/skill:`
  * command inserts into the field, and an unknown `/xxx` is never sent to the
@@ -14,7 +14,6 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { RadioGroup } from "radix-ui";
 import {
   Root as DropdownMenu,
   Content as DropdownMenuContent,
@@ -22,11 +21,12 @@ import {
   Portal as DropdownMenuPortal,
   Trigger as DropdownMenuTrigger,
 } from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
-import { TEACHING_STYLE_LABELS } from "@shared/protocol.js";
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { composerStrings } from "../../core/chat/composer-strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
 import { SlashMenu } from "./slash-menu.js";
+import { ModelChip } from "./composer-model.js";
 import { useBackToLatest } from "./back-to-latest.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
@@ -78,7 +78,6 @@ export function Composer({
   onCancelAnswer,
   focusRequest,
   lessonActions,
-  defaultStyleLabel,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
@@ -98,16 +97,31 @@ export function Composer({
     if (focusRequest > 0) fieldRef.current?.focus();
   }, [focusRequest]);
 
-  // Grow with the content, up to MAX_LINES; beyond that the field scrolls.
+  // Nothing on screen changes the style any more, so a lesson style left over
+  // from an older session must not stay applied.
+  useEffect(() => {
+    if (style !== "default") onStyle("default");
+  }, [style, onStyle]);
+
+  // Grow with the content, up to MAX_LINES; beyond that the field scrolls. The
+  // card aligns its row to the middle for a single line and to the bottom once
+  // the field wraps, so the buttons sit beside the text instead of below it.
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
     field.style.height = "auto";
-    const line = parseFloat(getComputedStyle(field).lineHeight) || 24;
+    const line = parseFloat(getComputedStyle(field).lineHeight) || 22;
+    const lines = Math.max(1, Math.round(field.scrollHeight / line));
     field.style.height = `${Math.min(field.scrollHeight, line * MAX_LINES)}px`;
+    field.closest(".bear-ccard")?.toggleAttribute("data-multiline", lines > 1);
   }, [value]);
 
   const hasText = value.trim().length > 0;
+
+  const write = useCallback((next: string): void => {
+    setValue(next);
+    onInput(next);
+  }, [onInput]);
 
   const submit = useCallback(() => {
     const text = value.trim();
@@ -122,18 +136,21 @@ export function Composer({
     if (now - lastSendAt.current < SEND_DEBOUNCE_MS) return;
     lastSendAt.current = now;
     onSend(text);
-    setValue("");
-    onInput("");
-  }, [onSend, value, onInput, commands]);
+    write("");
+  }, [onSend, value, write, commands]);
+
+  // A leading `/` is what opens the command menu; an existing draft is kept.
+  const openCommands = (): void => {
+    if (value === "") write("/");
+    fieldRef.current?.focus();
+  };
 
   function runCommand(command: (typeof commands)[number]): void {
     if (command.command.startsWith("/skill:")) {
-      setValue(`${command.command} `);
-      onInput(`${command.command} `);
+      write(`${command.command} `);
       return;
     }
-    setValue("");
-    onInput("");
+    write("");
     onRunCommand(command);
   }
 
@@ -147,8 +164,7 @@ export function Composer({
   const restore = useCallback(
     (back: string): void => {
       const next = hasText ? `${back}\n${value}` : back;
-      setValue(next);
-      onInput(next);
+      write(next);
       requestAnimationFrame(() => {
         const field = fieldRef.current;
         if (!field) return;
@@ -156,7 +172,7 @@ export function Composer({
         field.setSelectionRange(back.length, back.length);
       });
     },
-    [hasText, value, onInput],
+    [hasText, value, write],
   );
 
   /** Stop the answer and put withdrawn queued messages back into the field. */
@@ -263,40 +279,32 @@ export function Composer({
             )}
           </div>
         )}
-        <textarea
-          ref={fieldRef}
-          className="bear-cinput"
-          rows={1}
-          value={value}
-          disabled={disabled}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setUnknownCommand(false);
-            onInput(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          placeholder={placeholder}
-          aria-label={strings.input.placeholder}
-        />
-        <div className="bear-cfoot">
-          <RadioGroup.Root
-            className="bear-cstyles"
-            value={style}
-            orientation="horizontal"
-            aria-label={strings.input.styleLabel}
-            onValueChange={(next) => onStyle(next as typeof style)}
+        <div className="bear-crow">
+          <button
+            type="button"
+            className="bear-cplus"
+            aria-label={composerStrings.commands}
+            title="/"
+            disabled={disabled}
+            onClick={openCommands}
           >
-            {TEACHING_STYLE_LABELS.map((entry) => (
-              <RadioGroup.Item
-                key={entry.id}
-                value={entry.id}
-                className="bear-cstyle"
-                aria-label={entry.id === "default" ? defaultStyleLabel : entry.label}
-              >
-                {entry.id === "default" ? defaultStyleLabel : entry.label}
-              </RadioGroup.Item>
-            ))}
-          </RadioGroup.Root>
+            ＋
+          </button>
+          <textarea
+            ref={fieldRef}
+            className="bear-cinput"
+            rows={1}
+            value={value}
+            disabled={disabled}
+            title={strings.input.enterHint}
+            onChange={(event) => {
+              setUnknownCommand(false);
+              write(event.target.value);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder={placeholder}
+            aria-label={strings.input.placeholder}
+          />
           {lessonActions.length > 0 && (
             <span className="bear-clessons">
               {lessonActions.map((action) => {
@@ -335,7 +343,7 @@ export function Composer({
               })}
             </span>
           )}
-          <span className="bear-chint">{strings.input.enterHint}</span>
+          <ModelChip />
           {showStop ? (
             <button type="button" className="bear-csend is-stop" aria-label={strings.input.stop} onClick={stopAndRestore}>
               <StopIcon />
