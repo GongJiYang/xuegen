@@ -67,6 +67,24 @@ test("缺少 SKILL.md 报错", async () => {
   }
 });
 
+test(".script-only 标记允许只有脚本、没有 SKILL.md 的目录，但仍检查脚本", async () => {
+  const root = await makeSkills();
+  try {
+    const dir = join(root, "tool-only");
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, ".script-only"), "", "utf8");
+    await writeFile(join(dir, "tool.mjs"), 'if (resolve(process.argv[1]) === import.meta.url) main();\n', "utf8");
+    await writeFile(join(dir, "tool.test.mjs"), "// test\n", "utf8");
+    const { code, stdout } = await lint(root, { json: true });
+    assert.equal(code, 1);
+    const report = JSON.parse(stdout);
+    assert.ok(!report.errors.some((e) => e.rule === "skill-md-exists"));
+    assert.ok(report.errors.some((e) => e.rule === "script-main-check" && e.skill === "tool-only"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("frontmatter 缺失或不可解析报错", async () => {
   const root = await makeSkills();
   try {
