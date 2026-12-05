@@ -6,7 +6,7 @@ export const TilesSinkContext = createContext<((tiles: PanelTile[]) => void) | n
 
 /** 总控面板把科目列表和「打开这一科」发给侧栏（科目文件夹的「在 X 里问」）。 */
 export interface DomainsSink {
-  domains: { id: string; title: string }[];
+  domains: { id: string; title: string; courses?: string[] }[];
   open(id: string): void;
 }
 
