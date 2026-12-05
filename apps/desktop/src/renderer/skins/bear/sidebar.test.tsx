@@ -208,7 +208,7 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "D5", full: "离散 D5", busy: true, active: false, open },
+          today: { label: "D5", full: "离散 D5", busy: true, active: false, started: false, open },
           dot: "today",
         }),
       ],
@@ -222,13 +222,26 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "", full: "离散", busy: false, active: false, open: vi.fn() },
+          today: { label: "", full: "离散", busy: false, active: false, started: false, open: vi.fn() },
           dot: "today",
         }),
       ],
     });
     expect(screen.getByTitle("离散").textContent).toContain(navStrings.startLesson);
     expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.lessonPrefix);
+  });
+
+  it("今天上过、没有课次的课显示「接着上课」", () => {
+    renderSidebar({
+      folders: [
+        folder({
+          today: { label: "", full: "离散", busy: false, active: false, started: true, open: vi.fn() },
+          dot: "today",
+        }),
+      ],
+    });
+    expect(screen.getByTitle("离散").textContent).toContain(navStrings.continueLesson);
+    expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.startLesson);
   });
 
   it("新建文件夹：输入名字回车后出现并调 create", async () => {

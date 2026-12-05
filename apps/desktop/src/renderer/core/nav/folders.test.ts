@@ -275,6 +275,62 @@ describe("buildFolders", () => {
     const first = folders[0];
     expect(first?.key).toBe("subject:discrete");
   });
+
+  it("今天已有该课的课程会话、标签无课次时 started 为 true", () => {
+    const folders = buildFolders({
+      groups: groups(),
+      courses: [{ key: "course:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courseRows,
+      domains: domains(),
+      custom: [],
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.started).toBe(true);
+    expect(discrete?.today?.label).toBe("");
+  });
+
+  it("今天没有该课的课程会话时 started 为 false", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courseRows,
+      domains: domains(),
+      custom: [],
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.started).toBe(false);
+  });
+
+  it("昨天的课程会话不算今天已开始", () => {
+    const yesterday = [
+      {
+        date: "2026-11-16",
+        label: "昨天",
+        rows: [
+          {
+            file: "e0",
+            time: "11:30",
+            kind: "course" as const,
+            slug: "epp",
+            tag: "离散",
+            title: "D4 逻辑",
+            count: 2,
+            current: false,
+          },
+        ],
+      },
+    ];
+    const folders = buildFolders({
+      groups: yesterday,
+      courses: [{ key: "course:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.started).toBe(false);
+  });
 });
 
 function searchFolders(): Folder[] {
@@ -287,7 +343,7 @@ function searchFolders(): Folder[] {
         { file: "e1", title: "D5 量词", time: "11:30", current: false },
         { file: "e2", title: "D4 逻辑", time: "10:00", current: true },
       ],
-      today: { label: "D5", full: "离散 D5", busy: false, active: true, open: vi.fn() },
+      today: { label: "D5", full: "离散 D5", busy: false, active: true, started: false, open: vi.fn() },
       ask: null,
       dot: "today",
     },
@@ -296,7 +352,7 @@ function searchFolders(): Folder[] {
       name: "编程范式",
       custom: false,
       rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false }],
-      today: { label: "D1", full: "编程范式 D1", busy: false, active: false, open: vi.fn() },
+      today: { label: "D1", full: "编程范式 D1", busy: false, active: false, started: false, open: vi.fn() },
       ask: null,
       dot: "today",
     },

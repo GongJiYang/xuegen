@@ -22,6 +22,7 @@ export const navStrings = {
   removeConfirm: (name: string): string => `删除文件夹「${name}」？里面的会话不会删，会回到原来的科目。`,
   lessonPrefix: "课 · ",
   startLesson: "开课",
+  continueLesson: "接着上课",
   skills: "技能与设置",
   collapse: "收起侧栏",
   expand: "展开侧栏",
