@@ -10,7 +10,7 @@ description: 书房里整本书的读法与进度（「我想读《…》」、�
 ## 入口与配置
 
 1. `cat "$XUEGEN_HOME/wiki.json"`（没有这个变量就是 `~/.xuegen/wiki.json`）取库根。
-2. 原文在 `raw/books/`、`raw/papers/`，**只读**；书和论文的原文进库只能用 bash 复制或下载（`cp`、`curl -L -o`），不能用写文件工具（守卫会拒，见 `apps/desktop/src/agent/guard/roles.ts:255-257`）。
+2. 原文在 `raw/books/`、`raw/papers/`，**只读**；书和论文的原文进库只能用 bash 复制或下载（`cp`、`curl -L -o`），不能用写文件工具（会被拦下）；被拦就如实告诉用户，不读学根源码找原因。
 3. 脚本报错就停下如实说，不手改 frontmatter、不改用别的方式写状态文件。规则以库内为准；本文件与库规则冲突时，说明冲突并询问。
 4. 命令里的变量：`B="<本技能目录>/bookshelf.mjs"`、`P="<本技能目录>/papers.mjs"`。
 
