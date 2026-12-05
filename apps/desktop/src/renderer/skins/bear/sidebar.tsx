@@ -1,6 +1,9 @@
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
+import type { Folder } from "../../core/nav/folders.js";
+import { FolderView } from "./sidebar-folders.js";
+import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
@@ -47,8 +50,14 @@ export function BearSidebar(props: {
   onToggle(): void;
   onOpenTool(tool: ToolId): void;
   tiles: PanelTile[];
+  folders: Folder[];
+  customApi: CustomFoldersApi;
+  onPickSession(file: string): void;
 }): ReactElement {
-  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles } = props;
+  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession } =
+    props;
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState("");
   const tile = (key: PanelTile["key"]): PanelTile | undefined => tiles.find((item) => item.key === key);
   const badge = (key: PanelTile["key"], prefix = ""): { text: string; warn: boolean } | undefined => {
     const found = tile(key);
@@ -56,6 +65,11 @@ export function BearSidebar(props: {
     return { text: `${prefix}${found.value}${strings.panel.tileSuffix[key]}`, warn: found.warn };
   };
   const cycle = tile("cycle");
+  const create = (): void => {
+    customApi.create(draft);
+    setDraft("");
+    setCreating(false);
+  };
   return (
     <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
       <div className="bear-side-brand">
@@ -84,30 +98,69 @@ export function BearSidebar(props: {
             view.onToday?.();
           }}
         />
-        <Item label={navStrings.planbook} glyph="▦" active={page === "planbook"} collapsed={collapsed} badge={badge("week", "本周 ")} onClick={() => onPage("planbook")} />
-        <Item label={navStrings.shelf} glyph="❒" active={page === "shelf"} collapsed={collapsed} badge={badge("shelf")} onClick={() => onPage("shelf")} />
-        <Item label={navStrings.domain} glyph="◇" active={page === "domain"} collapsed={collapsed} onClick={() => onPage("domain")} />
-        <Item label={navStrings.cards} glyph="▤" active={page === "cards"} collapsed={collapsed} badge={badge("anki", "Anki ")} onClick={() => onPage("cards")} />
-        {view.courses.length > 0 && !collapsed && <div className="bear-side-group">{navStrings.courses}</div>}
-        {!collapsed &&
-          view.courses.map((course) => (
-            <button
-              key={course.key}
-              type="button"
-              className={`bear-side-item bear-side-course${page === "session" && course.active ? " is-on" : ""}`}
-              aria-current={page === "session" && course.active ? "page" : undefined}
-              onClick={() => {
-                onPage("session");
-                course.open();
-              }}
-              title={course.label}
-            >
-              <span className="bear-side-glyph" aria-hidden="true">
-                ·
-              </span>
-              <span className="bear-side-text">{course.label}</span>
-              {course.busy && <span className="bear-side-busy">{navStrings.busy}</span>}
+        <Item
+          label={navStrings.planbook}
+          glyph="▦"
+          active={page === "planbook"}
+          collapsed={collapsed}
+          badge={badge("week", "本周 ")}
+          onClick={() => onPage("planbook")}
+        />
+        <Item
+          label={navStrings.shelf}
+          glyph="❒"
+          active={page === "shelf"}
+          collapsed={collapsed}
+          badge={badge("shelf")}
+          onClick={() => onPage("shelf")}
+        />
+        <Item
+          label={navStrings.domain}
+          glyph="◇"
+          active={page === "domain"}
+          collapsed={collapsed}
+          onClick={() => onPage("domain")}
+        />
+        <Item
+          label={navStrings.cards}
+          glyph="▤"
+          active={page === "cards"}
+          collapsed={collapsed}
+          badge={badge("anki", "Anki ")}
+          onClick={() => onPage("cards")}
+        />
+        {!collapsed && (
+          <div className="bear-side-group">
+            <span className="bear-side-group-label">{navStrings.subjects}</span>
+            <button type="button" className="bear-side-newfolder" onClick={() => setCreating(true)}>
+              {navStrings.newFolder}
             </button>
+          </div>
+        )}
+        {!collapsed && creating && (
+          <input
+            className="bear-side-folder-input"
+            placeholder={navStrings.folderNamePlaceholder}
+            value={draft}
+            autoFocus
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") create();
+              if (event.key === "Escape") setCreating(false);
+            }}
+            onBlur={() => setCreating(false)}
+          />
+        )}
+        {!collapsed &&
+          folders.map((folder) => (
+            <FolderView
+              key={folder.key}
+              folder={folder}
+              defaultOpen={folder.today !== null || folder.rows.some((row) => row.current)}
+              onPage={onPage}
+              onPickSession={onPickSession}
+              customApi={customApi}
+            />
           ))}
       </div>
       {!collapsed && cycle !== undefined && (
@@ -116,7 +169,12 @@ export function BearSidebar(props: {
         </div>
       )}
       <div className="bear-side-foot">
-        <Item label={navStrings.skills} glyph="⚙" collapsed={collapsed} onClick={() => onOpenTool("skills")} />
+        <Item
+          label={navStrings.skills}
+          glyph="⚙"
+          collapsed={collapsed}
+          onClick={() => onOpenTool("skills")}
+        />
       </div>
     </nav>
   );
