@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AnkiStatus, CourseSummary, CycleDay } from "@shared/data-protocol.js";
+import type { CourseSummary, CycleDay } from "@shared/data-protocol.js";
 import { assertNever } from "@shared/protocol.js";
 import type { ControlCardExtract, ControlCardProps, ToolId } from "../../skins/contract.js";
 import * as client from "../client.js";
@@ -27,6 +27,7 @@ import {
   type LessonRef,
 } from "./control-card.js";
 import { useBoardResource, type BoardResource } from "./use-resource.js";
+import type { RoutineController } from "./use-routine.js";
 import { bookShorts } from "./cycle-today.js";
 import { todayKey } from "../today.js";
 import { askLessonPrompt, digestTodayPrompt, moveLessonPrompt, selfReportPrompt } from "./control-prompts.js";
@@ -44,8 +45,8 @@ export interface ControlCardInput {
   /** `cycle.today` and `cycle.tomorrow`. */
   today: BoardResource<CycleDay>;
   tomorrow: BoardResource<CycleDay>;
-  /** `anki.status`, the same resource the 今天 window reads: the Anki row's today count. */
-  anki: BoardResource<AnkiStatus>;
+  /** 每日必做：今天该做的与已勾的，whose ticks write the routine page. */
+  routine: RoutineController;
   /** `shelf.today` / `shelf.list` plus the 书房 writes. */
   shelf: ShelfResource;
   /** `courses.list`: the 周核实 task states the verify rows read. */
@@ -100,7 +101,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         calendar: month.state.status === "ready" ? month.state.value : null,
         shelf: input.shelf.today.state.status === "ready" ? input.shelf.today.state.value : null,
         courses: input.courses.state.status === "ready" ? input.courses.state.value : [],
-        anki: input.anki.state.status === "ready" ? input.anki.state.value : null,
+        routine: input.routine.state,
         bookNames: bookShorts(input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : null),
         books: input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : [],
         verifiedOn: input.verifiedOn,
@@ -113,7 +114,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
       input.shelf.today.state,
       input.shelf.list.state,
       input.courses.state,
-      input.anki.state,
+      input.routine.state,
       input.verifiedOn,
     ],
   );
@@ -183,8 +184,10 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         return input.onStudy(action.slug);
       case "verify":
         return input.onVerify(action.slug);
-      case "anki":
-        return input.onOpenTool("cards");
+      case "routineCheck":
+        return input.routine.edit("check", action.name);
+      case "routineUncheck":
+        return input.routine.edit("uncheck", action.name);
       case "afterRead":
       case "shelfDone": {
         // A second click inside the window commits the parked one now instead of dropping it.

@@ -298,20 +298,22 @@ describe("BearSidebar 角标与周期", () => {
     { key: "today", value: "0 / 4 项", sub: "", warn: false },
     { key: "week", value: "3 / 17 项", sub: "", warn: false },
     { key: "shelf", value: "3 本在读", sub: "", warn: false },
-    { key: "anki", value: "42 张", sub: "", warn: true },
+    { key: "routine", value: "1/2", sub: "每日必做", warn: false },
     { key: "cards", value: "全部已同步", sub: "", warn: false },
   ];
 
-  it("今天 / 计划本 / 书房 / 卡片各有角标，文字与原统计条一致", () => {
+  it("今天 / 计划本 / 书房各有角标，文字与原统计条一致", () => {
     const { container } = renderSidebar({ tiles });
     const badges = [...container.querySelectorAll(".bear-side-badge")].map((el) => el.textContent);
-    expect(badges).toEqual(["0 / 4 项", "本周 3 / 17 项", "3 本在读", "Anki 42 张到期"]);
+    expect(badges).toEqual(["0 / 4 项", "本周 3 / 17 项", "3 本在读"]);
   });
 
   it("warn 的角标带 data-warn", () => {
-    const { container } = renderSidebar({ tiles });
+    const { container } = renderSidebar({
+      tiles: [{ key: "shelf", value: "3 本在读", sub: "", warn: true }],
+    });
     const warn = container.querySelector(".bear-side-badge[data-warn]");
-    expect(warn?.textContent).toBe("Anki 42 张到期");
+    expect(warn?.textContent).toBe("3 本在读");
   });
 
   it("底部有一行周期进度", () => {

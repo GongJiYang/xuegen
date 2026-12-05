@@ -30,7 +30,7 @@ import { withActionMarker } from "../chat/action-marker.js";
 import { todayKey } from "../today.js";
 import type { useChat } from "../chat/useChat.js";
 import { bookShorts, tomorrowLine } from "./cycle-today.js";
-import type { useAnki } from "./use-cards.js";
+import type { useRoutine } from "./use-routine.js";
 import type { useCalendar } from "./use-calendar.js";
 import type { CoursesResource } from "./use-courses.js";
 import type { useControlFold } from "./use-control-fold.js";
@@ -48,7 +48,7 @@ import { useDigestReader } from "./use-digest-reader.js";
 export interface ControlPlanbookInput {
   cycle: CycleResource;
   reading: ReturnType<typeof useReading>;
-  anki: ReturnType<typeof useAnki>;
+  routine: ReturnType<typeof useRoutine>;
   controller: ReturnType<typeof useChat>;
   control: ReturnType<typeof useControlSession>;
   fold: ReturnType<typeof useControlFold>;
@@ -94,12 +94,12 @@ export interface ControlPlanbook {
 }
 
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
-  const { cycle, reading, anki, controller, control, fold, courses, calendar } = input;
+  const { cycle, reading, routine, controller, control, fold, courses, calendar } = input;
   const { reader, viewDigest, viewPaper } = useDigestReader(reading.shelf, reading.papers);
   const plan = useControlPlan({
     today: cycle.today,
     tomorrow: cycle.tomorrow,
-    anki,
+    routine,
     shelf: reading.shelf,
     courses,
     streaming: controller.streaming,
@@ -152,7 +152,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     shownDay,
     shelf: reading.shelf,
     cards: input.cards,
-    anki,
+    routine,
     overview: cycle.overview,
     subjects: input.subjects,
     enabled: control.isControl,

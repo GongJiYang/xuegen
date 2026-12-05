@@ -27,7 +27,7 @@ const tiles: PanelTile[] = [
   { key: "today", value: "0 / 4 项", sub: "低强度日", warn: false },
   { key: "week", value: "3 / 17 项", sub: "还剩 14 项", warn: false },
   { key: "shelf", value: "3 本在读", sub: "Epp 预计 02-02 读完", warn: false },
-  { key: "anki", value: "42 张", sub: "今天到期", warn: false },
+  { key: "routine", value: "1/2", sub: "每日必做", warn: false },
   { key: "cards", value: "全部已同步", sub: "共 501 张", warn: false },
 ];
 
@@ -71,9 +71,9 @@ describe("Bear 总控 status strip", () => {
 
   it("marks a tile that is in a warning state", () => {
     render(
-      <StatusStrip tiles={[{ key: "anki", value: "42 张", sub: "今天到期", warn: true }]} {...stripProps} />,
+      <StatusStrip tiles={[{ key: "routine", value: "1/2", sub: "每日必做", warn: true }]} {...stripProps} />,
     );
-    expect(screen.getByRole("button", { name: /Anki/ }).className).toContain("is-warn");
+    expect(screen.getByRole("button", { name: /每日必做/ }).className).toContain("is-warn");
   });
 
   it("puts a · separator between neighbouring chips (control-v3 ①)", () => {
@@ -86,10 +86,10 @@ describe("Bear 总控 status strip", () => {
     }
   });
 
-  it("appends the tile suffix after the value only for Anki (「Anki 42 张到期」)", () => {
+  it("每日必做格显示 label + 已勾/应做，没有后缀", () => {
     const { container } = render(<StatusStrip tiles={tiles} {...stripProps} />);
     const chips = [...container.querySelectorAll(".bear-cp-chip")].map((chip) => chip.textContent);
-    expect(chips[4]).toBe(`Anki 42 张${strings.panel.tileSuffix.anki}`);
+    expect(chips[4]).toBe(`每日必做 1/2${strings.panel.tileSuffix.routine}`);
     expect(chips[1]).toBe("今天 0 / 4 项");
     expect(chips[3]).toBe("书房 3 本在读");
     expect(chips[5]).toBe("卡片 全部已同步");

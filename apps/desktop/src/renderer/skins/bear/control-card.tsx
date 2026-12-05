@@ -11,6 +11,7 @@ import { Fragment, useState } from "react";
 import type { ControlCardExtract, ControlCardProps, ControlLessonMenu } from "../contract.js";
 import type { ControlCardGroup, ControlCardMark, ControlCardRow } from "../../core/board/control-card.js";
 import { strings } from "../../core/strings.js";
+import { routineStrings } from "../../core/board/routine-strings.js";
 import { LessonMenuButton } from "./lesson-menu.js";
 
 const MARK: Record<ControlCardMark, string> = { now: "●", warn: "!", plan: "○", faint: "◌", done: "✓" };
@@ -40,8 +41,8 @@ function foldNames(rows: ControlCardRow[]): string {
  */
 function checkState(row: ControlCardRow): "off" | "on" | null {
   const kind = row.action?.kind;
-  if (kind === "afterRead" || kind === "shelfDone") return "off";
-  if (kind === "undoRead" || kind === "undoShelf") return "on";
+  if (kind === "afterRead" || kind === "shelfDone" || kind === "routineCheck") return "off";
+  if (kind === "undoRead" || kind === "undoShelf" || kind === "routineUncheck") return "on";
   if (row.group === "read" && row.mark === "done") return "on";
   return null;
 }
@@ -126,7 +127,10 @@ function Row({
   extract: ControlCardProps["extract"];
 }) {
   const check = checkState(row);
-  const undo = row.action?.kind === "undoRead" || row.action?.kind === "undoShelf";
+  const undo =
+    row.action?.kind === "undoRead" ||
+    row.action?.kind === "undoShelf" ||
+    row.action?.kind === "routineUncheck";
   return (
     <>
       <li data-mark={row.mark} data-group={row.group}>
@@ -139,7 +143,13 @@ function Row({
             type="button"
             role="checkbox"
             aria-checked={check === "on"}
-            aria-label={`${row.text} · ${check === "on" ? strings.control.card.checkedLabel : strings.control.card.afterRead}`}
+            aria-label={`${row.text} · ${
+              check === "on"
+                ? strings.control.card.checkedLabel
+                : row.group === "review"
+                  ? routineStrings.check
+                  : strings.control.card.afterRead
+            }`}
             className={`bear-cc-box${check === "on" ? " is-on" : ""}`}
             disabled={busy || (check === "on" && !undo)}
             title={row.hint ?? undefined}

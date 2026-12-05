@@ -107,12 +107,11 @@ function Block({
   );
 }
 
-const BLOCK_IDS: Record<PanelTile["key"], string> = {
+const BLOCK_IDS: Partial<Record<PanelTile["key"], string>> = {
   cycle: "bear-cp-progress",
   today: "bear-cp-today",
   week: "bear-cp-week",
   shelf: "bear-cp-shelf",
-  anki: "bear-cp-today",
   cards: "bear-cp-cards",
 };
 
@@ -156,17 +155,13 @@ export function ControlPanel(props: ControlPanelProps) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     weekRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   }, [weekFocus]);
-  // Anki lives in the session, not in a block of this page, so it opens the
-  // Anki session instead of scrolling.
+  // 每日必做 has no block on this page (its own page is a later batch): the
+  // tile click does nothing until that page takes over.
   const jump = (key: PanelTile["key"]): void => {
-    if (key === "anki") {
-      props.onOpenAnki();
-      return;
-    }
+    const id = BLOCK_IDS[key];
+    if (id === undefined) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document
-      .getElementById(BLOCK_IDS[key])
-      ?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    document.getElementById(id)?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   };
   return (
     <div className="bear-cp" data-section={section !== "all" ? section : undefined}>

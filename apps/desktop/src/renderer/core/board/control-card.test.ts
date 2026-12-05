@@ -8,6 +8,7 @@ import type {
   ShelfListItem,
   ShelfToday,
 } from "@shared/data-protocol.js";
+import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
 import {
   controlCard,
@@ -76,7 +77,7 @@ describe("controlCard", () => {
     ).toBeNull();
   });
 
-  it("rest day with no lessons: one faint line, no Anki", () => {
+  it("rest day with no lessons: one faint line, no routine rows", () => {
     const view = controlCard({
       today: TODAY,
       day: day({ type: "休息", weekday: "周日" }),
@@ -88,7 +89,7 @@ describe("controlCard", () => {
     ]);
   });
 
-  it("deep day: main lessons (aux produces no row), overdue, 讲后读, Anki — in that order", () => {
+  it("deep day: main lessons (aux produces no row), overdue, 讲后读 — in that order", () => {
     const calendar = month({
       "2026-11-10": {
         records: [],
@@ -133,8 +134,8 @@ describe("controlCard", () => {
     // Panel v2: nothing is a yellow warning any more — a lesson not taken on its
     // day and an overdue 课后读 are plain ○ rows with a grey 「原排 …」 sub.
     // 导读课改书房导读后 the aux 课次 (effective-c) produces no 上课 row.
-    expect(view?.rows.map((row) => row.mark)).toEqual(["now", "plan", "plan", "plan", "plan"]);
-    expect(view?.rows.map((row) => row.group)).toEqual(["lesson", "lesson", "read", "read", "review"]);
+    expect(view?.rows.map((row) => row.mark)).toEqual(["now", "plan", "plan", "plan"]);
+    expect(view?.rows.map((row) => row.group)).toEqual(["lesson", "lesson", "read", "read"]);
     expect(view?.rows[0]?.text).toBe("离散 D3 · Ch2 §2.3：有效论证");
     expect(view?.rows.some((row) => row.text.includes("Effective C"))).toBe(false);
     expect(view?.rows[1]?.text).toBe(strings.control.card.missedRow("CTM", "D1", "Ch1"));
@@ -144,7 +145,6 @@ describe("controlCard", () => {
     expect(view?.rows[2]?.sub).toBe(strings.control.card.missedSub("2026-11-10"));
     expect(view?.rows[3]?.text).toBe("课后读 · 离散 §1.1–1.4");
     expect(view?.rows[3]?.sub).toBeNull();
-    expect(view?.rows[4]?.text).toBe("Anki");
     expect(view?.rows[2]?.action).toEqual({
       kind: "afterRead",
       slug: "ctm",
@@ -155,7 +155,6 @@ describe("controlCard", () => {
       slug: "discrete-math-epp",
       entries: [{ book: "epp", index: 2 }],
     });
-    expect(view?.rows[4]?.action).toEqual({ kind: "anki" });
   });
 
   it("a done main lesson: ✓ mark and the 回到这节课 → button; the rest stay as they are", () => {
@@ -209,8 +208,8 @@ describe("controlCard", () => {
     });
     expect(view?.rows.slice(0, 1).map((row) => row.mark)).toEqual(["now"]);
     expect(view?.rows[0]?.button).toBe(strings.control.card.study);
-    // The aux 课次 produces no row: the Anki row is next.
-    expect(view?.rows[1]?.action?.kind).toBe("anki");
+    // The aux 课次 produces no row, so nothing follows the main lesson.
+    expect(view?.rows).toHaveLength(1);
   });
 
   it("verify day, not started: ○ + 开始 →, one row per main course", () => {
@@ -293,36 +292,57 @@ describe("controlCard", () => {
     expect(view?.rows[1]?.button).toBe(strings.control.card.verifyBack);
   });
 
-  it("spells the Anki row with today's due count when Anki is running", () => {
-    const running = controlCard({
+  it("每日必做: one review row per due item, done ones untick on click", () => {
+    const view = controlCard({
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      anki: ANKI_RUNNING,
+      routine: ROUTINE,
     });
-    const ankiRow = running?.rows.find((row) => row.action?.kind === "anki");
-    expect(ankiRow?.text).toBe("Anki · 今天 74 张");
-    expect(ankiRow?.button).toBe(strings.control.card.anki);
+    const rows = view?.rows.filter((row) => row.group === "review") ?? [];
+    expect(rows).toEqual([
+      {
+        group: "review",
+        mark: "done",
+        text: "背单词 30 个",
+        button: null,
+        action: { kind: "routineUncheck", name: "背单词 30 个" },
+        hint: null,
+      },
+      {
+        group: "review",
+        mark: "plan",
+        text: "锻炼 20 分钟",
+        button: null,
+        action: { kind: "routineCheck", name: "锻炼 20 分钟" },
+        hint: null,
+      },
+    ]);
+    expect(view?.rows.some((row) => row.text.includes("Anki"))).toBe(false);
   });
 
-  it("keeps the Anki row plain when Anki is closed or was not read", () => {
-    const closed = controlCard({
+  it("每日必做: nothing due today means no review rows", () => {
+    const view = controlCard({
       today: TODAY,
       day: day({}),
       calendar: EMPTY_MONTH,
-      anki: ANKI_CLOSED,
+      routine: { ...ROUTINE, due: [], done: [] },
     });
-    expect(closed?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki");
-    // Running with nothing due says so instead of falling back to the plain row.
-    const nothing = controlCard({
+    expect(view?.rows.some((row) => row.group === "review")).toBe(false);
+  });
+
+  it("休息日也出每日必做的两行（阅读行之后）", () => {
+    const view = controlCard({
       today: TODAY,
-      day: day({}),
+      day: day({ type: "休息", weekday: "周日", lessons: [], overdue: [] }),
       calendar: EMPTY_MONTH,
-      anki: { running: true },
+      routine: ROUTINE,
     });
-    expect(nothing?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki · 今天 0 张");
-    const unknown = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH });
-    expect(unknown?.rows.find((row) => row.action?.kind === "anki")?.text).toBe("Anki");
+    expect(view?.rows[0]?.mark).toBe("faint");
+    expect(view?.rows.filter((row) => row.group === "review").map((row) => row.text)).toEqual([
+      "背单词 30 个",
+      "锻炼 20 分钟",
+    ]);
   });
 
   it("takes the 课后读 label from between 「课后读 · 」 and 「 · 课名」, keeping the course name's parens", () => {
@@ -664,8 +684,6 @@ describe("withPendingRead", () => {
       action: { kind: "undoRead" },
       hint: null,
     });
-    // The Anki row is untouched.
-    expect(shown.rows.some((entry) => entry.action?.kind === "anki")).toBe(true);
   });
 
   it("leaves the view untouched with a null or unmatched pending", () => {
@@ -710,15 +728,14 @@ function book(overrides: Partial<ShelfBook> = {}): ShelfBook {
   };
 }
 
-/** A 课后读 row due today, so the card has a row before the 书房 rows. */
-const ANKI_RUNNING = {
-  running: true,
-  due: [
-    { deck: "离散", count: 70 },
-    { deck: "CTM", count: 4 },
-  ],
+/** 每日必做 with one done and one still due. */
+const ROUTINE: RoutineState = {
+  date: TODAY,
+  due: ["背单词 30 个", "锻炼 20 分钟"],
+  done: ["背单词 30 个"],
+  items: [],
+  week: [],
 };
-const ANKI_CLOSED = { running: false };
 
 const AFTER_READ_MONTH = month({
   [TODAY]: {
@@ -781,7 +798,6 @@ describe("controlCard 导读行", () => {
       hint: strings.control.card.shelfDoneHint,
     });
     expect(view?.rows[1]?.text).toBe("课后读 · CTM Ch2 §2.2");
-    expect(view?.rows.at(-1)?.text).toBe("Anki");
   });
 
   it("drops the minute part when the book has no limit", () => {
@@ -837,8 +853,7 @@ describe("controlCard 书房行", () => {
     const texts = view?.rows.map((row) => row.text) ?? [];
     expect(texts[0]).toBe("课后读 · CTM Ch2 §2.2");
     expect(texts[1]).toBe("自己读 · Epp Ch1 §1.1–1.4 · pp.10–18");
-    // 计划外没有书时不提示这一行（加不加书由用户自己决定）。
-    expect(texts[2]).toBe("Anki");
+    expect(texts).toHaveLength(2);
   });
 
   it("keeps the 阅读 group to 导读 / 课后读 / 书房 rows with no queue rows", () => {
@@ -996,8 +1011,8 @@ describe("controlCard 书房行", () => {
       action: { kind: "extract", slug: "epp", pages: "pp.28–36" },
       hint: card.extractHint,
     });
-    // The planned slot is a finished book (no row of its own): only the finished block and Anki.
-    expect(view?.rows.map((row) => row.text)).toEqual(["自己读 · Epp Ch1 · pp.28–36", "Anki"]);
+    // The planned slot is a finished book (no row of its own): only the finished block.
+    expect(view?.rows.map((row) => row.text)).toEqual(["自己读 · Epp Ch1 · pp.28–36"]);
   });
 
   it("a book resumed today shows the block without the 读完这段 button", () => {
@@ -1040,8 +1055,7 @@ describe("controlCard 书房行", () => {
       },
     });
     expect(view?.rows.some((row) => row.text.startsWith("自己读 · "))).toBe(false);
-    expect(view?.rows.some((row) => row.text.startsWith("自己读 · "))).toBe(false);
-    expect(view?.rows.map((row) => row.text)).toEqual(["Anki"]);
+    expect(view?.rows).toHaveLength(0);
   });
 
   it("no 计划外 hint line, whether or not a planned book exists", () => {
@@ -1051,7 +1065,7 @@ describe("controlCard 书房行", () => {
       calendar: EMPTY_MONTH,
       shelf: { planned: book(), guided: [], free: null },
     });
-    expect(withPlanned?.rows.map((row) => row.text)).toEqual(["自己读 · Epp Ch1 §1.1–1.4 · pp.10–18", "Anki"]);
+    expect(withPlanned?.rows.map((row) => row.text)).toEqual(["自己读 · Epp Ch1 §1.1–1.4 · pp.10–18"]);
     // A finished planned book produces no row of its own either.
     const finished = controlCard({
       today: TODAY,
@@ -1059,7 +1073,7 @@ describe("controlCard 书房行", () => {
       calendar: EMPTY_MONTH,
       shelf: { planned: book({ position: 81, chunk: null }), guided: [], free: null },
     });
-    expect(finished?.rows.map((row) => row.text)).toEqual(["Anki"]);
+    expect(finished?.rows).toHaveLength(0);
     // A free book of its own still shows, with the 计划外 prefix.
     const onlyFree = controlCard({
       today: TODAY,
@@ -1069,10 +1083,9 @@ describe("controlCard 书房行", () => {
     });
     expect(onlyFree?.rows.map((row) => row.text)).toEqual([
       "自己读 · Free Ch1 §1.1–1.4 · pp.10–18",
-      "Anki",
     ]);
     const none = controlCard({ today: TODAY, day: day({}), calendar: EMPTY_MONTH, shelf: null });
-    expect(none?.rows.map((row) => row.text)).toEqual(["Anki"]);
+    expect(none?.rows).toHaveLength(0);
   });
 });
 
@@ -1094,8 +1107,8 @@ describe("withPendingShelf", () => {
       action: { kind: "undoShelf" },
       hint: null,
     });
-    // The other rows stay as they were (the Anki row after it keeps its action).
-    expect(shown.rows[1]?.action).toEqual({ kind: "anki" });
+    // The other rows stay as they were.
+    expect(shown.rows).toHaveLength(view.rows.length);
   });
 
   it("leaves the view untouched with a null or unmatched pending", () => {
@@ -1116,7 +1129,14 @@ describe("withExtractCount", () => {
         action: { kind: "extract", slug: "epp", pages: "pp.10–18" },
         hint: null,
       },
-      { mark: "plan", text: "Anki", button: strings.control.card.anki, action: { kind: "anki" }, hint: null },
+      {
+        group: "review",
+        mark: "plan",
+        text: "背单词 30 个",
+        button: null,
+        action: { kind: "routineCheck", name: "背单词 30 个" },
+        hint: null,
+      },
     ],
   };
 
@@ -1219,10 +1239,10 @@ describe("lesson refs (总控 v3)", () => {
       calendar: EMPTY_MONTH,
     });
     expect(view?.rows.some((entry) => entry.group === "lesson")).toBe(false);
-    expect(view?.rows.map((entry) => entry.text)).toEqual(["Anki"]);
+    expect(view?.rows).toHaveLength(0);
   });
 
-  it("周核实、讲后读 and Anki rows carry no refs", () => {
+  it("周核实、讲后读 and 每日必做 rows carry no refs", () => {
     const calendar = month({
       [CARD]: {
         records: [],
@@ -1236,17 +1256,17 @@ describe("lesson refs (总控 v3)", () => {
       today: CARD,
       day: day({ type: "整合", subject: null, course: null }),
       calendar,
-      anki: { running: true, due: [{ deck: "离散", count: 12 }] },
+      routine: ROUTINE,
     });
     const verify = view?.rows.filter((entry) => entry.action?.kind === "verify") ?? [];
     const read = view?.rows.find((entry) => entry.action?.kind === "afterRead");
-    const anki = view?.rows.find((entry) => entry.action?.kind === "anki");
+    const routine = view?.rows.find((entry) => entry.group === "review");
     expect(verify.length).toBeGreaterThan(0);
     expect(read).toBeDefined();
-    expect(anki).toBeDefined();
+    expect(routine).toBeDefined();
     for (const row of verify) expect(row.lessons).toBeUndefined();
     expect(read?.lessons).toBeUndefined();
-    expect(anki?.lessons).toBeUndefined();
+    expect(routine?.lessons).toBeUndefined();
   });
 });
 

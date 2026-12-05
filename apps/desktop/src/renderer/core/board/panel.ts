@@ -10,20 +10,20 @@
  */
 
 import type {
-  AnkiStatus,
   CardsStats,
   CycleOverview,
   ShelfListItem,
   SubjectsOverview,
 } from "@shared/data-protocol.js";
+import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
 import { shelfReadingStrings } from "../shelf-reading/strings.js";
 import { compareText } from "../../../shared/text-order.js";
-import { ankiDueCount } from "./cycle-today.js";
 import type { PlanDay, PlanWeek } from "./planbook.js";
+import { routineStrings } from "./routine-strings.js";
 
 export interface PanelTile {
-  key: "cycle" | "today" | "week" | "shelf" | "anki" | "cards";
+  key: "cycle" | "today" | "week" | "shelf" | "routine" | "cards";
   value: string;
   sub: string;
   warn: boolean;
@@ -35,7 +35,7 @@ export interface PanelTilesInput {
   day: PlanDay | null;
   week: PlanWeek | null;
   shelf: ShelfListItem[] | null;
-  anki: AnkiStatus | null;
+  routine: RoutineState | null;
   cards: CardsStats | null;
 }
 
@@ -104,13 +104,12 @@ function shelfTile(shelf: ShelfListItem[] | null, overview: CycleOverview | null
   };
 }
 
-function ankiTile(anki: AnkiStatus | null): PanelTile {
-  if (anki === null) return loading("anki");
-  const due = ankiDueCount(anki);
-  if (due === null) {
-    return { key: "anki", value: strings.panel.tileAnkiOff, sub: strings.panel.tileAnkiOffSub, warn: false };
-  }
-  return { key: "anki", value: strings.panel.tileAnki(due), sub: strings.panel.tileAnkiSub, warn: false };
+function routineTile(routine: RoutineState | null): PanelTile {
+  if (routine === null) return loading("routine");
+  const due = routine.due.length;
+  if (due === 0) return { key: "routine", value: "", sub: routineStrings.tileSub, warn: false };
+  const done = routine.due.filter((name) => routine.done.includes(name)).length;
+  return { key: "routine", value: `${done}/${due}`, sub: routineStrings.tileSub, warn: false };
 }
 
 function cardsTile(cards: CardsStats | null): PanelTile {
@@ -133,7 +132,7 @@ export function panelTiles(input: PanelTilesInput): PanelTile[] {
     todayTile(input.day),
     weekTile(input.week),
     shelfTile(input.shelf, input.overview),
-    ankiTile(input.anki),
+    routineTile(input.routine),
     cardsTile(input.cards),
   ];
 }
