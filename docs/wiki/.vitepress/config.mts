@@ -39,6 +39,7 @@ export default defineConfig({
       { text: "首页", link: "/" },
       { text: "功能清单", link: "/FEATURES" },
       { text: "技能地图", link: "/skills" },
+      { text: "设计准则", link: "/principles" },
       { text: "设计稿", link: "/designs" },
       // 不是 VitePress 页面，而是 Pages 上同级的 /xuegen/graph/（看板演示构建的产物）。
       // 写 `/graph/`，VitePress 会把 base 拼在前面，正好落到 /xuegen/graph/；
@@ -52,6 +53,7 @@ export default defineConfig({
           { text: "首页", link: "/" },
           { text: "功能清单", link: "/FEATURES" },
           { text: "技能地图", link: "/skills" },
+          { text: "设计准则", link: "/principles" },
           { text: "设计稿", link: "/designs" },
         ],
       },

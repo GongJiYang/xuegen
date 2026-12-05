@@ -1,5 +1,7 @@
 # 学根对照 agent 工程准则的体检（2026-12-05）
 
+> 本报告的结论已并进文档站「设计准则」（`docs/wiki/principles.md`），以那一页为准；本文件留作体检原始记录。
+
 对照材料：Anthropic《Building effective agents》《Effective context engineering for AI agents》《Writing tools for agents》《Trustworthy agents》，OpenAI《A practical guide to building AI agents》，HumanLayer《12-factor agents》。每条不足都已开单（见末尾「对应的单」）。
 
 ## 一、已经做得对的（保持）
