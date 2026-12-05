@@ -34,4 +34,10 @@ describe("bear sidebar layout in CSS", () => {
     const body = rule(`${PREFIX}.bear-app > .bear-root`);
     expect(body.replace(/\s+/g, " ")).toContain("min-height:0");
   });
+
+  it("enlarges the sidebar logo and its collapsed column", () => {
+    expect(rule(`${PREFIX}.bear-side-logo`).replace(/\s+/g, " ")).toContain("height:44px");
+    expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:36px");
+    expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:60px minmax(0,1fr)");
+  });
 });
