@@ -4,6 +4,7 @@ import { sidebarView } from "../../core/nav/sidebar-view.js";
 import { buildFolders } from "../../core/nav/folders.js";
 import { useCustomFolders } from "../../core/nav/use-custom-folders.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { todayKey } from "../../core/today.js";
 import { useSidebarCollapsed } from "../../core/nav/use-sidebar-collapsed.js";
 import { useNavPage, type NavPage } from "../../core/nav/use-nav-page.js";
 import { strings } from "../../core/strings.js";
@@ -37,6 +38,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     courseRows: props.sessions.courses ?? [],
     domains,
     custom: customApi.folders,
+    today: todayKey(),
   });
   if (props.focusMode) {
     return (

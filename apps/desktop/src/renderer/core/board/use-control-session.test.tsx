@@ -49,14 +49,18 @@ function Harness({
   cycleId,
   ready,
   cycleLoading = false,
+  update = vi.fn(),
+  handoff = async () => null,
 }: {
   controller: ChatController;
   settings?: DesktopSettings;
   cycleId: string | null;
   ready: boolean;
   cycleLoading?: boolean;
+  update?: (patch: Partial<DesktopSettings>) => void;
+  handoff?: () => Promise<string | null>;
 }) {
-  const control = useControlSession(controller, settings, vi.fn(), cycleId, vi.fn(), vi.fn(), ready, cycleLoading);
+  const control = useControlSession(controller, settings, update, cycleId, vi.fn(), vi.fn(), ready, cycleLoading, handoff);
   useEffect(() => {
     captured = control;
   });
@@ -161,5 +165,81 @@ describe("useControlSession — session-switch guard", () => {
     expect(controller.openSession).not.toHaveBeenCalled();
     expect(controller.sendCommand).not.toHaveBeenCalled();
     expect(held).toHaveLength(1);
+  });
+});
+
+describe("useControlSession — 每天一个总控会话", () => {
+  /** A session file whose study day is `offsetDays` from now (local study day). */
+  function fileAt(offsetDays: number): string {
+    return `${new Date(Date.now() + offsetDays * 86_400_000).toISOString().replace(/[:.]/g, "-")}_x.jsonl`;
+  }
+
+  it("昨天的总控会话过期：新开一个、写回 settings、先发交接", async () => {
+    const stale = fileAt(-2);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: stale },
+    };
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
+    });
+    const update = vi.fn();
+    const handoff = vi.fn(async () => "昨天改了计划");
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        cycleId="C1"
+        ready={false}
+        update={update}
+        handoff={handoff}
+      />,
+    );
+
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
+    expect(update).toHaveBeenCalledWith({
+      controlSessions: {
+        C1: "/sessions/new.jsonl",
+        [`past-control:${stale}`]: stale,
+      },
+    });
+    expect(handoff).toHaveBeenCalledTimes(1);
+    const sent = splitActionMarker(controller.sendCommand.mock.calls[0]?.[0] ?? "");
+    expect(sent.action).toBe("handoff");
+    expect(sent.body).toBe(strings.control.handoffPrompt("昨天改了计划"));
+  });
+
+  it("今天的总控会话照旧打开，不发交接", async () => {
+    const today = fileAt(0);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: today },
+    };
+    const controller = fakeController();
+    const update = vi.fn();
+    const handoff = vi.fn(async () => "不该发");
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        cycleId="C1"
+        ready={false}
+        update={update}
+        handoff={handoff}
+      />,
+    );
+
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(today, { kind: "control" });
+    expect(update).not.toHaveBeenCalled();
+    expect(handoff).not.toHaveBeenCalled();
+    expect(controller.sendCommand).not.toHaveBeenCalled();
   });
 });

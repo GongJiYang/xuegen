@@ -16,6 +16,7 @@ export const navStrings = {
   more: "更多…",
   less: "收起",
   other: "其他",
+  pastControl: "往日总控",
   rename: "改名",
   removeFolder: "删除文件夹",
   removeConfirm: (name: string): string => `删除文件夹「${name}」？里面的会话不会删，会回到原来的科目。`,

@@ -28,6 +28,7 @@ import { useCycle } from "./core/board/use-cycle.js";
 import { useSubjects } from "./core/board/use-subjects.js";
 import { isControlSession, useControlSession } from "./core/board/use-control-session.js";
 import { useControlPlanbook } from "./core/board/use-control-planbook.js";
+import { useHandoff } from "./core/board/use-handoff.js";
 import { useChatColumn } from "./core/board/use-chat-column.js";
 import { useSessionList } from "./core/board/use-session-list.js";
 import { useActiveTool } from "./core/board/use-active-tool.js";
@@ -144,8 +145,9 @@ export function App() {
   const freshness = useSessionFreshness(controller, courses, activeCourse, openSessionFile, settings,
     handleStudy, handleContinueFresh, openIsControl);
   const agentReady = controller.agentStatus === "ready" && !controller.disabled;
+  const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
-    () => setFocusRequest((value) => value + 1), agentReady, cycle.today.state.status === "loading");
+    () => setFocusRequest((value) => value + 1), agentReady, cycle.today.state.status === "loading", handoff.handoff);
   const studyCourse = (slug: string): void => {
     const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined;
     if (course) handleStudy(course);
@@ -180,6 +182,7 @@ export function App() {
     showStudied: settings.showStudied,
     domainSession,
   });
+  handoff.setCard(planbook.card?.view ?? null);
   const tabs = useSessionTabs({
     controller,
     settings,

@@ -358,3 +358,11 @@ export function controlCard(input: ControlCardInput): ControlCardView | null {
     rows: [...lessonGroup(input, day), ...readGroup(input, day), ...reviewRows(input, day)],
   };
 }
+
+/** The unfinished rows' titles for the handoff note, at most 6. */
+export function owedItems(card: ControlCardView | null): string[] {
+  return (card?.rows ?? [])
+    .filter((row) => row.mark !== "done" && row.mark !== "faint")
+    .slice(0, 6)
+    .map((row) => row.text);
+}

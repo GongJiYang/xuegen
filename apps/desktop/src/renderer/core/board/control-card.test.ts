@@ -11,6 +11,7 @@ import type {
 import { strings } from "../strings.js";
 import {
   controlCard,
+  owedItems,
   parsePageInput,
   withExtractCount,
   withPendingRead,
@@ -1394,5 +1395,34 @@ describe("controlCard 代读行", () => {
       shelf: { planned: null, guided: [guidedProxy], free: null, self: [guidedProxy] },
     });
     expect(view?.rows.filter((row) => row.action?.kind === "digestWrite")).toHaveLength(1);
+  });
+});
+
+describe("owedItems", () => {
+  it("只留未完成行的标题，最多 6 条", () => {
+    const row = (mark: ControlCardView["rows"][number]["mark"], text: string) => ({
+      mark,
+      text,
+      button: null,
+      action: null,
+      hint: null,
+    });
+    const card: ControlCardView = {
+      headline: "C1",
+      rows: [
+        row("now", "离散 D5"),
+        row("done", "已经做完"),
+        row("faint", "休息"),
+        row("plan", "读 §1"),
+        row("plan", "读 §2"),
+        row("plan", "读 §3"),
+        row("plan", "读 §4"),
+        row("plan", "读 §5"),
+        row("plan", "读 §6"),
+        row("plan", "读 §7"),
+      ],
+    };
+    expect(owedItems(card)).toEqual(["离散 D5", "读 §1", "读 §2", "读 §3", "读 §4", "读 §5"]);
+    expect(owedItems(null)).toEqual([]);
   });
 });

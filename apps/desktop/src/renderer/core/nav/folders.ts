@@ -25,7 +25,7 @@ export interface FolderRow {
 }
 
 export interface Folder {
-  /** "subject:<id>" | "course:<slug>" | "custom:<id>" | "other" */
+  /** "subject:<id>" | "course:<slug>" | "custom:<id>" | "past-control" | "other" */
   key: string;
   name: string;
   custom: boolean;
@@ -58,6 +58,8 @@ export interface BuildFoldersInput {
   courseRows: { slug: string; label: string }[];
   domains: DomainSource | null;
   custom: CustomFolder[];
+  /** `YYYY-MM-DD` of today, for placing today's 总控 row; defaults to the newest group's day. */
+  today?: string;
 }
 
 /** The lesson part of a course label: after its last space, or the whole label. */
@@ -100,7 +102,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   const { domains, custom } = input;
   const drafts = new Map<string, FolderDraft>();
   const rowMeta = new Map<string, RowMeta>();
-  const todayDate = input.groups[0]?.date;
+  const todayDate = input.today ?? input.groups[0]?.date;
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
@@ -146,13 +148,19 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
 
   for (const group of input.groups) {
     for (const row of group.rows) {
-      if (row.kind === "control") continue;
       const folderRow: FolderRow = {
         file: row.file,
         title: row.title,
         time: row.time,
         current: row.current,
       };
+      // Today's 总控 session is the one on screen; earlier days' sessions stay
+      // reachable under 「往日总控」 (collapsed, since no row is current/today).
+      if (row.kind === "control") {
+        if (group.date === todayDate || row.current) continue;
+        draft("past-control", navStrings.pastControl, false, null).rows.push(folderRow);
+        continue;
+      }
       rowMeta.set(row.file, { date: group.date, kind: row.kind, slug: row.slug });
       const customId = claimedBy.get(row.file);
       if (customId !== undefined) {
@@ -230,6 +238,8 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   return folders.sort((a, b) => {
     if (a.key === "other") return 1;
     if (b.key === "other") return -1;
+    if (a.key === "past-control") return 1;
+    if (b.key === "past-control") return -1;
     if (a.custom !== b.custom) return a.custom ? 1 : -1;
     const aToday = a.today !== null ? 0 : 1;
     const bToday = b.today !== null ? 0 : 1;
