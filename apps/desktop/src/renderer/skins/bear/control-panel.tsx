@@ -31,7 +31,6 @@ import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 export function StatusStrip({
   tiles,
   onJump,
-  onOpenSkills,
   onAskBrief,
   busy,
 }: {
@@ -71,9 +70,6 @@ export function StatusStrip({
         </Fragment>
       ))}
       <span className="bear-cp-strip-acts">
-        <button type="button" className="bear-cp-link" onClick={onOpenSkills}>
-          {strings.panel.todaySettings}
-        </button>
         <button type="button" className="bear-cp-link" disabled={busy} onClick={onAskBrief}>
           {strings.panel.askToday}
         </button>

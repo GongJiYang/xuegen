@@ -6005,6 +6005,5 @@
 [data-skin="bear"] .bear-side-glyph { width:18px; text-align:center; color:var(--soft); flex:none; }
 [data-skin="bear"] .bear-side-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-skin="bear"] .bear-side-group { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:14px var(--sp-2) var(--sp-1); }
-[data-skin="bear"] .bear-side-course { padding-left:var(--sp-3); }
 [data-skin="bear"] .bear-side-busy { font-size:var(--fs-1); color:var(--accent-11); flex:none; }
 [data-skin="bear"] .bear-side-foot { border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }

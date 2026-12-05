@@ -66,4 +66,18 @@ describe("BearSidebar", () => {
     );
     expect(screen.getByText(navStrings.busy)).toBeTruthy();
   });
+
+  it("每个课程行都有 glyph，与上面四项文字左边对齐", () => {
+    const { container } = render(
+      <BearSidebar
+        view={view({ courses: [{ key: "course:epp", label: "EPP", active: false, busy: false, open: vi.fn() }] })}
+        collapsed={false}
+        onToggle={vi.fn()}
+        onOpenTool={vi.fn()}
+      />,
+    );
+    const rows = [...container.querySelectorAll(".bear-side-course")];
+    expect(rows).toHaveLength(1);
+    for (const row of rows) expect(row.querySelector(".bear-side-glyph")).not.toBeNull();
+  });
 });

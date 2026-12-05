@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { ShellProps } from "../contract.js";
 import { sidebarView } from "../../core/nav/sidebar-view.js";
+import { navStrings } from "../../core/nav/strings.js";
 import { useSidebarCollapsed } from "../../core/nav/use-sidebar-collapsed.js";
 import { BearSidebar } from "./sidebar.js";
 import { Shell } from "./shell.js";
@@ -13,7 +14,12 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   return (
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"}>
       <BearSidebar view={view} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} />
-      <Shell {...props} tabs={null} />
+      <Shell
+        {...props}
+        tabs={null}
+        control={null}
+        sessionTitle={view.todayActive ? navStrings.today : props.sessionTitle}
+      />
     </div>
   );
 }

@@ -93,20 +93,15 @@ describe("Bear 总控 status strip", () => {
     expect(chips[5]).toBe("卡片 全部已同步");
   });
 
-  it("ends with 技能与设置 and 让总控说说今天, the latter disabled while busy", async () => {
-    const onOpenSkills = vi.fn();
+  it("统计条右边只剩让总控说说今天，busy 时仍禁用", async () => {
     const onAskBrief = vi.fn();
-    const first = render(
-      <StatusStrip tiles={tiles} {...stripProps} onOpenSkills={onOpenSkills} onAskBrief={onAskBrief} />,
-    );
+    const first = render(<StatusStrip tiles={tiles} {...stripProps} onAskBrief={onAskBrief} />);
     const acts = first.container.querySelector(".bear-cp-strip-acts");
     if (acts === null) throw new Error("strip has no right-hand actions");
     const buttons = [...acts.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual([strings.panel.todaySettings, strings.panel.askToday]);
-    const [skills, brief] = buttons;
-    if (skills === undefined || brief === undefined) throw new Error("strip acts has fewer than two buttons");
-    await userEvent.click(skills);
-    expect(onOpenSkills).toHaveBeenCalledTimes(1);
+    expect(buttons.map((b) => b.textContent)).toEqual([strings.panel.askToday]);
+    const [brief] = buttons;
+    if (brief === undefined) throw new Error("strip acts has no brief button");
     await userEvent.click(brief);
     expect(onAskBrief).toHaveBeenCalledTimes(1);
     expect(brief.disabled).toBe(false);

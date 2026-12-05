@@ -75,6 +75,9 @@ export function BearSidebar(props: {
               onClick={course.open}
               title={course.label}
             >
+              <span className="bear-side-glyph" aria-hidden="true">
+                ·
+              </span>
               <span className="bear-side-text">{course.label}</span>
               {course.busy && <span className="bear-side-busy">{navStrings.busy}</span>}
             </button>

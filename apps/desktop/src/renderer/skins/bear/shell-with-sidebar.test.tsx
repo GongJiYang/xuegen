@@ -5,6 +5,7 @@ import { ShellWithSidebar } from "./shell-with-sidebar.js";
 import type { ShellProps, ToolDescriptor } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
+import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../gallery/panel-samples.js";
 import { SAMPLE_MODELS } from "../../gallery/samples.js";
 
@@ -90,5 +91,33 @@ describe("ShellWithSidebar", () => {
     expect(container.querySelector(".bear-app")).not.toBeNull();
     expect(container.querySelector(".bear-side")).not.toBeNull();
     expect(container.querySelector(".bear-tabsbar")).toBeNull();
+  });
+
+  it("总控会话时标题就叫「今天」，且头像只留侧栏那一个", () => {
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ control: { mood: "idle" }, sessionTitle: "计划本" })} />,
+    );
+    const title = container.querySelector(".bear-title");
+    if (title === null) throw new Error("title bar has no title");
+    expect(title.textContent).toContain(navStrings.today);
+    expect(title.textContent).not.toContain(navStrings.planbook);
+    expect(container.querySelector(".bear-title .bear-bot")).toBeNull();
+  });
+
+  it("课程会话时标题用传入的 sessionTitle", () => {
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: false, busy: false },
+        { key: "course:ctm", label: "CTM", active: true, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ tabs: courseTabs, sessionTitle: "CTM 7 周", control: { mood: "idle" } })} />,
+    );
+    const title = container.querySelector(".bear-title");
+    if (title === null) throw new Error("title bar has no title");
+    expect(title.textContent).toContain("CTM 7 周");
+    expect(title.textContent).not.toContain(navStrings.today);
   });
 });
