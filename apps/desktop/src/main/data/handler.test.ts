@@ -206,6 +206,7 @@ describe("handleDataRequest", () => {
           terms: 2,
           hasSummary: true,
           latest: { label: "Demo D1", date: "2026-10-21", pages: 1 },
+          courses: [],
         },
       ],
     });

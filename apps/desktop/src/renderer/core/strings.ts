@@ -281,7 +281,7 @@ export const strings = {
     /** The empty transcript under the 今日卡 before the first control message. */
     emptyToday: "今天还没跟总控说话。点「让总控说说」看今日简报，或直接问怎么安排。",
     briefPrompt: "/skill:cycle-plan 给出今天的简报（按每日简报格式），只安排、不讲课。",
-    handoffPrompt: (text: string): string => `（这是脚本整理的昨天交接，不是提问。读完记住，只回「收到」，不要展开。）\n\n${text}`,
+    handoffPrompt: (text: string): string => `（以下是脚本整理的昨天交接，供参考，不是提问；不必复述，直接回应我接下来说的话。）\n\n${text}`,
     card: {
       askBrief: "让总控说说",
       foot: "想改计划，直接在右边跟总控说。",

@@ -13,7 +13,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import { parseContent } from "../content/parse-content.js";
 import { activityOf } from "./activity.js";
-import { actionLabel, legacyCommandLabel, splitActionMarker } from "./action-marker.js";
+import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "./action-marker.js";
 import { splitStyleTag } from "./style-prefix.js";
 import { domainQuestion } from "../board/domain.js";
 import type { ContentNode } from "../content/nodes.js";
@@ -103,17 +103,25 @@ export function MessageRenderer({
     const note = [strings.chat.refreshNote, strings.chat.controlRefreshNote, strings.chat.undoneNote].find((candidate) =>
       styled.startsWith(candidate),
     );
-    const marked = splitActionMarker(note ? styled.slice(note.length).trimStart() : styled);
-    // A 领域 question keeps the user's words in the clear: the wrapper only exists
-    // on the wire, while old 打开领域 messages still fold to their label.
-    const asked = marked.action === "domain" ? domainQuestion(marked.body, marked.slug, marked.courseTitle) : null;
-    const label =
-      asked !== null
-        ? null
-        : marked.action
-          ? actionLabel(marked.action, marked.courseTitle)
-          : legacyCommandLabel(marked.body);
-    return <slots.UserMessage message={message} body={asked ?? marked.body} styleTag={styleTag} actionLabel={label} />;
+    const afterNote = note ? styled.slice(note.length).trimStart() : styled;
+    // One bubble for one piece of text: a marked preface folds to its label, the
+    // learner's own words stay in the clear.
+    const userBubble = (text: string, tag: string | null): ReactNode => {
+      const marked = splitActionMarker(text);
+      // A 领域 question keeps the user's words in the clear: the wrapper only exists
+      // on the wire, while old 打开领域 messages still fold to their label.
+      const asked = marked.action === "domain" ? domainQuestion(marked.body, marked.slug, marked.courseTitle) : null;
+      const label =
+        asked !== null
+          ? null
+          : marked.action
+            ? actionLabel(marked.action, marked.courseTitle)
+            : legacyCommandLabel(marked.body);
+      return <slots.UserMessage message={message} body={asked ?? marked.body} styleTag={tag} actionLabel={label} />;
+    };
+    const { preface, rest } = splitPreface(afterNote);
+    if (preface !== null) return <>{userBubble(preface, null)}{userBubble(rest, styleTag)}</>;
+    return userBubble(afterNote, styleTag);
   }
 
   return (

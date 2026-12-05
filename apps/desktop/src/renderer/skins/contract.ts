@@ -390,7 +390,7 @@ export interface PlanChangesView {
   onUndo(): void;
 }
 
-export interface CourseIntroCardProps { card: CourseIntro; }
+export interface CourseIntroCardProps { card: CourseIntro; start?: { label: string; run: () => void } | null; }
 
 export interface UserMessageProps {
   message: ChatMessage;
@@ -927,7 +927,7 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   /** 开下一周期: the 本周 banner and the wizard. A skin without it shows neither. */
   nextCycle?: NextCycleView;
   /** 领域 row at the bottom (control-v3 ①): every subject, null while loading; absent hides the row；`fresh` = 「新 N」的 N，0 不标 */
-  domains?: { id: string; title: string; pages: number; terms: number; fresh: number }[] | null;
+  domains?: { id: string; title: string; pages: number; terms: number; fresh: number; courses?: string[] }[] | null;
   onOpenDomain?: (id: string, title: string) => void;
   /** 总进度里停用 / 恢复（logic-ui-1116 B）. */
   courseStop?: CourseStopProps;

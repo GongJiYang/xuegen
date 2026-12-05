@@ -114,7 +114,7 @@ export function Thread({
     const published = publishBackToLatest(atBottom, scrollToBottom);
     return () => clearBackToLatest(published);
   }, [atBottom, scrollToBottom]);
-  const card = intro ? <CourseIntroCard card={intro.card} /> : null;
+  const card = intro ? <CourseIntroCard card={intro.card} start={intro.start ?? null} /> : null;
   // Before the opening prompt arrives, the card belongs after the transcript.
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
@@ -210,7 +210,7 @@ export function Thread({
   );
 }
 
-export function CourseIntroCard({ card }: CourseIntroCardProps) {
+export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
   const lines = courseIntroLines(card);
   const ref = useRef<HTMLElement | null>(null);
   useMotion(bearMotion, "appear", ref, [card.title]);
@@ -220,6 +220,7 @@ export function CourseIntroCard({ card }: CourseIntroCardProps) {
       <p>{lines.last}</p>
       <p>{lines.next}</p>
       <p>{lines.week}</p>
+      {start && <button type="button" className="bear-btn-primary bear-intro-start" onClick={start.run}>{start.label}</button>}
     </section>
   );
 }

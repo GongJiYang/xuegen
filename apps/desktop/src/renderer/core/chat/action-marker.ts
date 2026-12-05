@@ -55,6 +55,26 @@ export function splitActionMarker(body: string): { action: ActionKind | null; sl
   return { action, slug, courseTitle: match[3] ?? null, body: body.slice(0, match.index).trimEnd() };
 }
 
+/**
+ * Put a staged preface (an opening prompt or yesterday's handoff) in front of
+ * the learner's own words. The two are sent as one message; the transcript
+ * splits them back into a folded line and the original text.
+ */
+export function withPreface(preface: string, text: string): string {
+  return `${preface}\n\n${text}`;
+}
+
+const PREFACE = /^([\s\S]*?\n⟦xuegen:[a-z-]+(?:\|[^|⟧\n]*\|[^⟧\n]+)?⟧)\n\n(?=\S)([\s\S]*)$/;
+
+/** Split a message that carries a staged preface back into the preface and the rest. */
+export function splitPreface(body: string): { preface: string | null; rest: string } {
+  const match = PREFACE.exec(body);
+  if (!match?.[1] || match[2] === undefined || splitActionMarker(match[1]).action === null) {
+    return { preface: null, rest: body };
+  }
+  return { preface: match[1], rest: match[2] };
+}
+
 /** The folded label: 「开今天的课 · 离散数学（Epp, 5th ed）」, or just the action name. */
 export function actionLabel(action: ActionKind, courseTitle: string | null): string {
   const name = strings.actions[action];

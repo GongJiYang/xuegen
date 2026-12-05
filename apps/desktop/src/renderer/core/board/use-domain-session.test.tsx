@@ -17,8 +17,8 @@ vi.mock("../client.js", () => ({ data: clientMock.data }));
 
 const TODAY = "2026-11-15";
 const SUBJECTS: DomainSubject[] = [
-  { id: "paradigm", title: "编程语言与编程范式", pages: 12, terms: 30, hasSummary: true, latest: null },
-  { id: "ctm", title: "计算思维", pages: 5, terms: 9, hasSummary: false, latest: null },
+  { id: "paradigm", title: "编程语言与编程范式", pages: 12, terms: 30, hasSummary: true, latest: null, courses: [] },
+  { id: "ctm", title: "计算思维", pages: 5, terms: 9, hasSummary: false, latest: null, courses: [] },
 ];
 
 function domainMessage(subject = "paradigm", title = "编程语言与编程范式"): ChatMessage {

@@ -18,14 +18,15 @@
  * opening does not lock the course out for the rest of the day.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CourseSummary } from "@shared/data-protocol.js";
 import type { ChatMessage, DesktopSettings } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
-import { splitActionMarker } from "../chat/action-marker.js";
+import { splitActionMarker, splitPreface } from "../chat/action-marker.js";
 import { hasAnswer } from "../chat/has-answer.js";
 import { findNewCourseSlug } from "./course-claim.js";
 import { courseIntro, type CourseIntro, type CourseIntroState } from "./course-intro.js";
+import { introStrings } from "./intro-strings.js";
 import { editPlanPrompt, newCoursePrompt, type NewCourseRequest } from "./course-prompts.js";
 import { openingAction, startedTodayMap } from "./opening-action.js";
 import { startsFresh } from "./session-freshness.js";
@@ -45,7 +46,7 @@ export function alreadyAsked(history: ChatMessage[], text: string): boolean {
   if (asked.action === null) return false;
   return history.some((message) => {
     if (message.role !== "user") return false;
-    const sent = splitActionMarker(message.markdown);
+    const sent = splitActionMarker(splitPreface(message.markdown).preface ?? message.markdown);
     return sent.action === asked.action && sent.slug === asked.slug;
   });
 }
@@ -168,10 +169,14 @@ export function useCourseSessions(
       // A click while this course's session is still opening starts no second
       // session: nothing is sent and no card is shown for the dropped click.
       if (opening.current.has(slug)) return;
-      // A course-management request (改计划) is an instruction, not a lesson:
-      // it goes out without the session style prefix.
-      const deliver = (message: string): void =>
-        command ? controller.sendCommand(message) : controller.send(message);
+      // An opening (card !== null) is staged, not sent: the card's 开始上课
+      // button sends it, or the learner's next words carry it. Anything else is
+      // a course-management request (改计划, 周核实): send it right away.
+      const deliver = (message: string): void => {
+        if (card !== null) controller.setPreface(message);
+        else if (command) controller.sendCommand(message);
+        else controller.send(message);
+      };
       // A remembered session from an earlier day is stale: 改计划 / 周核实 open a fresh one too.
       // No remembered file is not stale — the open session then belongs to this run.
       const remembered = settings.courseSessions[slug];
@@ -262,7 +267,7 @@ export function useCourseSessions(
    * out.
    */
   const switchOnly = useCallback(
-    (slug: string, retryText: string | null) => {
+    (slug: string, retryText: string | null, card: CourseIntro | null) => {
       const known = settings.courseSessions[slug] ?? null;
       // No remembered file: nothing switches, the open session just becomes
       // this course's — no guard needed.
@@ -282,7 +287,10 @@ export function useCourseSessions(
           if (Object.keys(patch).length > 0) update(patch);
           // No session was opened, so there is nowhere to retry the opening.
           if (retryText === null || opened === null) return;
-          if (!answeredRef.current) controller.send(retryText);
+          if (!answeredRef.current) {
+            controller.setPreface(retryText);
+            if (card) setIntro({ card, beforeIndex: messagesLength.current });
+          }
         });
       });
     },
@@ -308,7 +316,7 @@ export function useCourseSessions(
         return;
       }
       if (action === "switch-only" && settings.courseSessions[slug]) {
-        switchOnly(slug, fallbackText);
+        switchOnly(slug, fallbackText, card);
         return;
       }
       startSession(slug, fallbackText, card, today, false, true);
@@ -392,10 +400,29 @@ export function useCourseSessions(
     });
   }, [controller, setActiveCourse]);
 
+  // Only show 开始上课 while an opening is actually staged for this session; the
+  // button sends exactly that staged preface.
+  const introView = useMemo(
+    () =>
+      intro === null
+        ? null
+        : {
+            ...intro,
+            start:
+              controller.preface === null
+                ? null
+                : {
+                    label: splitActionMarker(controller.preface).action === "resume" ? introStrings.resume : introStrings.start,
+                    run: controller.sendPreface,
+                  },
+          },
+    [intro, controller.preface, controller.sendPreface],
+  );
+
   return {
     activeCourse,
     startedToday,
-    intro,
+    intro: introView,
     handleStudy,
     handleResume,
     handleStartSession,

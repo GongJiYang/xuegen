@@ -130,8 +130,14 @@ export function FolderView(props: {
                 folder.today?.open();
               }}
             >
-              {navStrings.lessonPrefix}
-              {folder.today.label}
+              {folder.today.label === "" ? (
+                navStrings.startLesson
+              ) : (
+                <>
+                  {navStrings.lessonPrefix}
+                  {folder.today.label}
+                </>
+              )}
               {folder.today.busy && <span className="bear-side-busy">{navStrings.busy}</span>}
             </button>
           )}

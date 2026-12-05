@@ -1,6 +1,6 @@
 // buildFolders：课程 / 领域会话按科目归档，自建文件夹先认领，free 进「其他」。
 import { describe, expect, it, vi } from "vitest";
-import { buildFolders, filterFolders, lessonOnly, type CustomFolder, type Folder } from "./folders.js";
+import { buildFolders, filterFolders, lessonOnly, lessonPart, type CustomFolder, type Folder } from "./folders.js";
 import type { DomainSource } from "./folders.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 
@@ -119,7 +119,84 @@ describe("buildFolders", () => {
     expect(mine?.name).toBe("考研");
     expect(mine?.rows.map((row) => row.file)).toEqual(["ctm1"]);
     const ctm = folders.find((folder) => folder.key === "subject:ctm-subject");
-    expect(ctm?.rows.map((row) => row.file)).not.toContain("ctm1");
+    expect(ctm).toBeUndefined();
+  });
+
+  it("科目页链着的课程按 slug 归到科目，不再另建课程文件夹", () => {
+    const linked: DomainSource = {
+      domains: [{ id: "discrete-math", title: "离散数学", courses: ["discrete-math-epp"] }],
+      open: vi.fn(),
+    };
+    const linkedGroups = [
+      {
+        date: "2026-11-17",
+        label: "今天",
+        rows: [
+          {
+            file: "d1",
+            time: "09:00",
+            kind: "course" as const,
+            slug: "discrete-math-epp",
+            tag: "离散",
+            title: "D1 集合",
+            count: 1,
+            current: false,
+          },
+        ],
+      },
+    ];
+    const folders = buildFolders({
+      groups: linkedGroups,
+      courses: [],
+      courseRows: [{ slug: "discrete-math-epp", label: "离散" }],
+      domains: linked,
+      custom: [],
+    });
+    expect(folders.map((folder) => folder.key)).toEqual(["subject:discrete-math"]);
+    expect(folders[0]?.name).toBe("离散数学");
+    expect(folders[0]?.rows.map((row) => row.file)).toEqual(["d1"]);
+    expect(folders.some((folder) => folder.name === "离散")).toBe(false);
+  });
+
+  it("没会话、今天没课的科目和课程不出现；空的自建分组保留", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [],
+      courseRows: [{ slug: "c", label: "C 语言" }],
+      domains: domains(),
+      custom: [{ id: "empty", name: "考研", files: [] }],
+    });
+    expect(folders.map((folder) => folder.key)).toEqual(["custom:empty"]);
+  });
+
+  it("「其他」「往日总控」没有行时不出现", () => {
+    const folders = buildFolders({ groups: [], courses: [], courseRows: [], domains: null, custom: [] });
+    expect(folders).toEqual([]);
+  });
+
+  it("lessonPart：课程标签有课次时取最后一段，没有课次为空", () => {
+    expect(lessonPart("离散 D5")).toBe("D5");
+    expect(lessonPart("编程范式（CTM） D5")).toBe("D5");
+    expect(lessonPart("离散")).toBe("");
+  });
+
+  it("没有课次的今天课程 today.label 为空", () => {
+    const noLesson = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: domains(),
+      custom: [],
+    });
+    expect(noLesson.find((folder) => folder.key === "subject:discrete")?.today?.label).toBe("");
+    const withLesson = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散 D5", active: false, busy: false, open: vi.fn() }],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: domains(),
+      custom: [],
+    });
+    expect(withLesson.find((folder) => folder.key === "subject:discrete")?.today?.label).toBe("D5");
   });
 
   it("往日总控单独成夹，当前总控不出现在侧栏", () => {

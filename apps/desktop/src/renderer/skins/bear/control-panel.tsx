@@ -133,13 +133,13 @@ export function ControlPanel(props: ControlPanelProps) {
   const domainSignature =
     domains === undefined || domains === null
       ? null
-      : domains.map((domain) => `${domain.id}\u0001${domain.title}`).join("\u0002");
+      : domains.map((domain) => `${domain.id}\u0001${domain.title}\u0001${(domain.courses ?? []).join(",")}`).join("\u0002");
   const sentDomainSignature = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (domainsSink === null || domains === undefined || domains === null || props.onOpenDomain === undefined) return;
     if (sentDomainSignature.current === domainSignature) return;
     sentDomainSignature.current = domainSignature;
-    const list = domains.map((domain) => ({ id: domain.id, title: domain.title }));
+    const list = domains.map((domain) => ({ id: domain.id, title: domain.title, courses: domain.courses ?? [] }));
     domainsSink({
       domains: list,
       open: (id) => onOpenDomain.current?.(id, list.find((domain) => domain.id === id)?.title ?? ""),

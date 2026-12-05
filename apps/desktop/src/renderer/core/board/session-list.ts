@@ -10,7 +10,7 @@ import type { CycleLesson, SessionMeta } from "@shared/data-protocol.js";
 import type { SessionRole } from "@shared/protocol.js";
 import { strings } from "../strings.js";
 import { isoDate } from "../format.js";
-import { splitActionMarker, type ActionKind } from "../chat/action-marker.js";
+import { splitActionMarker, splitPreface, type ActionKind } from "../chat/action-marker.js";
 import { splitStyleTag } from "../chat/style-prefix.js";
 import { localDayOf } from "./session-freshness.js";
 
@@ -160,7 +160,8 @@ function rowTitle(
 
 function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
   const date = localDayOf(meta.startedAt, ctx.tzOffsetMinutes);
-  const marker = splitActionMarker(splitStyleTag(meta.firstUser).body);
+  const first = splitStyleTag(meta.firstUser).body;
+  const marker = splitActionMarker(splitPreface(first).preface ?? first);
   const control = ctx.controlFiles.includes(meta.file);
   // 领域标记的 slug 位是科目 id，不是课程 slug——不当成课程行（否则重开会拿到
   // 课程角色的写权限）。

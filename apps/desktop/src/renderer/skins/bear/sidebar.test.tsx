@@ -218,6 +218,19 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByText(navStrings.busy)).toBeTruthy();
   });
 
+  it("今天的课没有课次时显示「开课」", () => {
+    renderSidebar({
+      folders: [
+        folder({
+          today: { label: "", full: "离散", busy: false, active: false, open: vi.fn() },
+          dot: "today",
+        }),
+      ],
+    });
+    expect(screen.getByTitle("离散").textContent).toContain(navStrings.startLesson);
+    expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.lessonPrefix);
+  });
+
   it("新建文件夹：输入名字回车后出现并调 create", async () => {
     const api = customApi();
     renderSidebar({ api });

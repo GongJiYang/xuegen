@@ -6,7 +6,7 @@
  */
 
 import type { ChatMessage } from "@shared/protocol.js";
-import { actionLabel, legacyCommandLabel, splitActionMarker } from "../chat/action-marker.js";
+import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "../chat/action-marker.js";
 import { splitStyleTag } from "../chat/style-prefix.js";
 import { activityOf } from "../chat/activity.js";
 import { strings } from "../strings.js";
@@ -55,7 +55,10 @@ const NOTES = [strings.chat.refreshNote, strings.chat.controlRefreshNote, string
 function askLine(markdown: string): string {
   const { body: styled } = splitStyleTag(markdown);
   const note = NOTES.find((candidate) => styled.startsWith(candidate));
-  const marked = splitActionMarker(note ? styled.slice(note.length).trimStart() : styled);
+  const afterNote = note ? styled.slice(note.length).trimStart() : styled;
+  // A staged preface is not what the learner said: show the words after it.
+  const { preface, rest } = splitPreface(afterNote);
+  const marked = splitActionMarker(preface !== null ? rest : afterNote);
   if (marked.action !== null) return actionLabel(marked.action, marked.courseTitle);
   const legacy = legacyCommandLabel(marked.body);
   if (legacy !== null) return legacy;
