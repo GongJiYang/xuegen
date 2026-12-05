@@ -15,6 +15,7 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionRole } from "../../shared/protocol.js";
+import { isCourseSessionAction } from "../../shared/session-actions.js";
 import { textFromContent } from "../event-mapper.js";
 
 /** The action marker a UI-sent message ends with: `⟦xuegen:<action>|<slug>|<title>⟧`. */
@@ -58,7 +59,11 @@ export function roleFromHints(hints: SessionRoleHints): SessionRole {
     if (!marker) continue;
     // 领域会话的标记同样带一个 slug 位（科目 id），先于通用的课程分支判。
     if (marker[1] === "domain" && marker[2] !== undefined) return { kind: "domain", subject: marker[2] };
-    if (marker[2] !== undefined) return { kind: "course", slug: marker[2] };
+    // Only a course action marker names a course: 代读 / 陪读 (`ask`, `accompany`,
+    // `clip`, …) also fill the second slot with a book slug.
+    if (marker[2] !== undefined && isCourseSessionAction(marker[1] ?? null)) {
+      return { kind: "course", slug: marker[2] };
+    }
     // The 今日简报 only ever goes to the 总控 session.
     if (marker[1] === "brief") return { kind: "control" };
   }

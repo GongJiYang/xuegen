@@ -86,6 +86,23 @@ describe("roleOfRow", () => {
     expect(roleOfRow(row)).toEqual({ kind: "domain", subject: "programming-paradigms" });
   });
 
+  it("does not treat a 代读 / 陪读 ask marker as a course row", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-00-00-000Z_ask.jsonl",
+          Date.UTC(2026, 10, 8, 12, 0),
+          "陪读这段\n⟦xuegen:ask|models-mark-manson|Models⟧",
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "free", slug: null, tag: "自由" });
+    expect(roleOfRow(row)).toEqual({ kind: "free" });
+  });
+
   it("names a domain row 「领域 · 科目标题」 from the marker title", () => {
     const row = sessionGroups(
       [
