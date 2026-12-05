@@ -25,6 +25,7 @@ export const ACTION_KINDS = [
   "accompany",
   "next-cycle",
   "domain",
+  "handoff",
 ] as const;
 export type ActionKind = (typeof ACTION_KINDS)[number];
 

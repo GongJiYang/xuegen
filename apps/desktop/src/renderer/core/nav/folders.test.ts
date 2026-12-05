@@ -122,13 +122,39 @@ describe("buildFolders", () => {
     expect(ctm?.rows.map((row) => row.file)).not.toContain("ctm1");
   });
 
-  it("control 不进侧栏，free 进「其他」且「其他」排最后", () => {
-    const folders = buildFolders({ groups: groups(), courses, courseRows, domains: domains(), custom });
+  it("往日总控单独成夹，当前总控不出现在侧栏", () => {
+    const withYesterdayControl = [
+      ...groups(),
+      {
+        date: "2026-11-16",
+        label: "昨天",
+        rows: [
+          {
+            file: "ctrl-old",
+            time: "07:00",
+            kind: "control" as const,
+            slug: null,
+            tag: "总控",
+            title: "今日简报",
+            count: 1,
+            current: false,
+          },
+        ],
+      },
+    ];
+    const folders = buildFolders({
+      groups: withYesterdayControl,
+      courses,
+      courseRows,
+      domains: domains(),
+      custom,
+    });
     const files = folders.flatMap((folder) => folder.rows.map((row) => row.file));
     expect(files).not.toContain("ctrl");
+    const past = folders.find((folder) => folder.key === "past-control");
+    expect(past?.name).toBe("往日总控");
+    expect(past?.rows.map((row) => row.file)).toEqual(["ctrl-old"]);
     expect(folders[folders.length - 1]?.key).toBe("other");
-    expect(folders[folders.length - 1]?.name).toBe("其他");
-    expect(folders[folders.length - 1]?.rows.map((row) => row.file)).toEqual(["free1"]);
   });
 
   it("没有科目列表时所有 ask 都是 null", () => {

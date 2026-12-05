@@ -11,9 +11,11 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { DesktopSettings } from "@shared/protocol.js";
+import { compareText } from "@shared/text-order.js";
 import type { ChatController } from "../chat/useChat.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
+import { isStaleControl } from "./control-day.js";
 
 export interface ControlSession {
   /** True while the open session is this cycle's 总控 session. */
@@ -26,13 +28,22 @@ export interface ControlSession {
   askBrief(): void;
 }
 
+/**
+ * Keys under which replaced 总控 files are kept. Their value is still a 总控
+ * file (the guard and session list rely on it), but the key is not a cycle.
+ */
+export const PAST_CONTROL_PREFIX = "past-control:";
+/** How many replaced 总控 files to keep before dropping the oldest. */
+export const PAST_CONTROL_KEEP = 30;
+
 /** Whether `sessionFile` is the 总控 session of `cycleId`. */
 export function isControlSession(
   settings: Pick<DesktopSettings, "controlSessions">,
   cycleId: string | null,
   sessionFile: string | null,
 ): boolean {
-  return cycleId !== null && sessionFile !== null && settings.controlSessions[cycleId] === sessionFile;
+  if (cycleId === null || sessionFile === null || cycleId.startsWith(PAST_CONTROL_PREFIX)) return false;
+  return settings.controlSessions[cycleId] === sessionFile;
 }
 
 /** The cycle whose remembered 总控 session `sessionFile` is, or null. */
@@ -41,7 +52,31 @@ export function controlCycleOf(
   sessionFile: string | null,
 ): string | null {
   if (sessionFile === null) return null;
-  return Object.entries(settings.controlSessions).find(([, file]) => file === sessionFile)?.[0] ?? null;
+  return (
+    Object.entries(settings.controlSessions).find(
+      ([key, file]) => !key.startsWith(PAST_CONTROL_PREFIX) && file === sessionFile,
+    )?.[0] ?? null
+  );
+}
+
+/** Remember `opened` for the cycle, keeping the replaced file as a past 总控 row. */
+function withOpenedControl(
+  current: Record<string, string>,
+  cycleId: string,
+  replaced: string | null,
+  opened: string,
+): Record<string, string> {
+  const next = { ...current, [cycleId]: opened };
+  if (replaced !== null && replaced !== opened) next[`${PAST_CONTROL_PREFIX}${replaced}`] = replaced;
+  const past = Object.keys(next).filter((key) => key.startsWith(PAST_CONTROL_PREFIX));
+  if (past.length > PAST_CONTROL_KEEP) {
+    // File names start with an ISO timestamp, so a string sort is chronological.
+    past
+      .sort((a, b) => compareText(next[a] ?? "", next[b] ?? ""))
+      .slice(0, past.length - PAST_CONTROL_KEEP)
+      .forEach((key) => delete next[key]);
+  }
+  return next;
 }
 
 export function useControlSession(
@@ -59,46 +94,64 @@ export function useControlSession(
    * session flashes as a plain chat transcript until `cycleId` arrives.
    */
   cycleLoading = false,
+  /** The note yesterday leaves today, sent right after a stale 总控 session is replaced. */
+  handoff: () => Promise<string | null> = async () => null,
 ): ControlSession {
   const guessed = cycleLoading ? controlCycleOf(settings, controller.sessionFile) : null;
   const isControl = isControlSession(settings, cycleId, controller.sessionFile) || guessed !== null;
 
   const openControl = useCallback(() => {
     if (cycleId === null) return;
-    if (isControl) {
+    // A session from an earlier study day is not today's 总控: open a fresh one,
+    // remember it, and let the script-built handoff be the first thing it reads.
+    const remembered = settings.controlSessions[cycleId] ?? null;
+    const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());
+    const known = stale ? null : remembered;
+    if (isControl && !stale) {
       requestFocus();
       return;
     }
-    const known = settings.controlSessions[cycleId] ?? null;
     controller.guardSwitch(() => {
       setActiveCourse(null);
-      void controller.openSession(known, { kind: "control" }).then((opened) => {
-        if (opened && opened !== known)
-          update({ controlSessions: { ...settings.controlSessions, [cycleId]: opened } });
+      void controller.openSession(known, { kind: "control" }).then(async (opened) => {
+        if (!opened) return;
+        if (opened !== known)
+          update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
+        if (stale) {
+          const text = await handoff();
+          if (text) controller.sendCommand(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
+        }
       });
     });
-  }, [controller, cycleId, isControl, requestFocus, setActiveCourse, settings.controlSessions, update]);
+  }, [controller, cycleId, isControl, requestFocus, setActiveCourse, settings.controlSessions, update, handoff]);
 
   const askBrief = useCallback(() => {
     if (cycleId === null) return;
     // A brief is an instruction, not a lesson: sendCommand, folded as 「今日简报」.
     const send = (): void => controller.sendCommand(withActionMarker(strings.control.briefPrompt, "brief"));
-    if (isControl) {
+    const remembered = settings.controlSessions[cycleId] ?? null;
+    const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());
+    const known = stale ? null : remembered;
+    if (isControl && !stale) {
       send();
       return;
     }
     // Not in the 总控 session: switch over first, then send — the same
     // openSession().then(...) shape as openControl, behind the same guard.
-    const known = settings.controlSessions[cycleId] ?? null;
     controller.guardSwitch(() => {
       setActiveCourse(null);
-      void controller.openSession(known, { kind: "control" }).then((opened) => {
+      void controller.openSession(known, { kind: "control" }).then(async (opened) => {
         if (!opened) return;
-        if (opened !== known) update({ controlSessions: { ...settings.controlSessions, [cycleId]: opened } });
+        if (opened !== known)
+          update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
+        if (stale) {
+          const text = await handoff();
+          if (text) controller.sendCommand(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
+        }
         send();
       });
     });
-  }, [controller, cycleId, isControl, setActiveCourse, settings.controlSessions, update]);
+  }, [controller, cycleId, isControl, setActiveCourse, settings.controlSessions, update, handoff]);
 
   // Land on this cycle's 总控 session the first time the agent is ready — once
   // per run. What is on screen at that moment never counts as a choice: startup
