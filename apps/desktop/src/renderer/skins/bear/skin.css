@@ -2490,7 +2490,8 @@
 [data-skin="bear"] .bear-pin-anchor {
   position: absolute;
   top: 0;
-  left: 0;
+  left: auto;
+  right: 0;
   width: 0;
   height: 100%;
   z-index: 3;
@@ -2501,7 +2502,8 @@
 [data-skin="bear"] .bear-pin-rail {
   position: absolute;
   top: 1.2em;
-  right: var(--sp-5);
+  right: auto;
+  left: var(--sp-5);
   width: 270px;
   max-height: calc(100% - 2.4em);
   overflow-y: auto;
@@ -2574,10 +2576,25 @@
 [data-skin="bear"] .bear-pin-jump:hover {
   color: var(--ink);
 }
+[data-skin="bear"] .bear-pin-collapse {
+  display: block;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-1);
+  color: var(--accent-11);
+  min-height: 24px;
+}
+[data-skin="bear"] .bear-pin-expand {
+  display: block;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-1);
+  color: var(--accent-11);
+  min-height: 24px;
+}
 [data-skin="bear"] .bear-pin-chipwrap {
   position: absolute;
   top: 0.4em;
-  left: 0;
+  left: auto;
+  right: var(--sp-4);
 }
 /* When the pin rail folds into the chip, the chip sits on a paper-coloured bar
    across the top: the transcript starts below it and scrolls under the bar,
@@ -2606,6 +2623,9 @@
   white-space: nowrap;
 }
 [data-skin="bear"] .bear-pin-pop {
+  position: relative;
+  right: 0;
+  left: auto;
   margin-top: var(--sp-2);
   width: 320px;
   max-height: 70vh;

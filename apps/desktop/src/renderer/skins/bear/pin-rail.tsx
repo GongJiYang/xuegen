@@ -1,14 +1,15 @@
 /**
  * Bear pin rail (design `?d=pin`): the lesson's 今日要点 and the latest round of
- * questions, pinned in the blank margin left of the column. When the margin is
- * too narrow (drawer open, small window) it folds into a chip that opens the
- * same content as a popover. Jump links scroll the transcript back to the
- * source message.
+ * questions, pinned in the blank margin right of the column (task #206). When
+ * the margin is too narrow (drawer open, small window) or the user collapsed it,
+ * it folds into a chip that opens the same content as a popover. Jump links
+ * scroll the transcript back to the source message.
  */
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { PinBoard } from "../../core/chat/pin-board.js";
 import { strings } from "../../core/strings.js";
+import { navStrings } from "../../core/nav/strings.js";
 import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import { hastToReact } from "../../core/content/hast-react.js";
 
@@ -18,8 +19,26 @@ function Inline({ text }: { text: string }) {
   return <span className="bear-pin-md">{hastToReact(tree)}</span>;
 }
 
-/** Rail width plus a gap, in px: the left margin must be at least this wide. */
+/** Rail width plus a gap, in px: the right margin must be at least this wide. */
 const NEEDED = 300;
+
+export const PIN_HIDDEN_KEY = "xuegen.pin.hidden";
+
+function readHidden(): boolean {
+  try {
+    return window.localStorage.getItem(PIN_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeHidden(hidden: boolean): void {
+  try {
+    window.localStorage.setItem(PIN_HIDDEN_KEY, hidden ? "1" : "0");
+  } catch {
+    // Storage can be unavailable (private mode); the toggle still works in memory.
+  }
+}
 
 function jumpTo(pane: RefObject<HTMLElement | null>, messageId: string): void {
   const target = pane.current?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
@@ -109,7 +128,7 @@ function Sections({
   );
 }
 
-/** Whether the margin left of `anchor` (inside its `.bear-col`) fits the rail; follows window and drawer changes. */
+/** Whether the blank margin right of `anchor` (inside its `.bear-col`) fits the rail; follows window and drawer changes. */
 function useWideMargin(anchor: RefObject<HTMLElement | null>): boolean {
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -117,8 +136,8 @@ function useWideMargin(anchor: RefObject<HTMLElement | null>): boolean {
     const column = element?.closest(".bear-col");
     if (!element || !column) return;
     const measure = (): void => {
-      const left = element.getBoundingClientRect().left - column.getBoundingClientRect().left;
-      setWide(left >= NEEDED);
+      const right = column.getBoundingClientRect().right - element.getBoundingClientRect().right;
+      setWide(right >= NEEDED);
     };
     measure();
     if (typeof ResizeObserver === "undefined") {
@@ -135,13 +154,25 @@ function useWideMargin(anchor: RefObject<HTMLElement | null>): boolean {
 export function PinRail({ pin, pane }: { pin: PinBoard; pane: RefObject<HTMLElement | null> }) {
   const anchor = useRef<HTMLDivElement | null>(null);
   const wide = useWideMargin(anchor);
+  const [hidden, setHidden] = useState(readHidden);
   const [open, setOpen] = useState(false);
   const chip = strings.chat.pinChip(pin.defs?.items.length ?? 0, pin.questions?.items.length ?? 0);
+  const updateHidden = (next: boolean): void => {
+    setHidden(next);
+    writeHidden(next);
+  };
   return (
     <div ref={anchor} className="bear-pin-anchor">
-      {wide ? (
+      {wide && !hidden ? (
         <aside className="bear-pin-rail" aria-label={strings.chat.pinDefs}>
           <Sections pin={pin} pane={pane} />
+          <button
+            type="button"
+            className="bear-pin-collapse"
+            onClick={() => updateHidden(true)}
+          >
+            {navStrings.pinCollapse}
+          </button>
         </aside>
       ) : (
         <div className="bear-pin-chipwrap">
@@ -156,6 +187,15 @@ export function PinRail({ pin, pane }: { pin: PinBoard; pane: RefObject<HTMLElem
           {open && (
             <div className="bear-pin-pop">
               <Sections pin={pin} pane={pane} onJump={() => setOpen(false)} />
+              {hidden && (
+                <button
+                  type="button"
+                  className="bear-pin-expand"
+                  onClick={() => updateHidden(false)}
+                >
+                  {navStrings.pinExpand}
+                </button>
+              )}
             </div>
           )}
         </div>
