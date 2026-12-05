@@ -1,6 +1,6 @@
 // buildFolders：课程 / 领域会话按科目归档，自建文件夹先认领，free 进「其他」。
 import { describe, expect, it, vi } from "vitest";
-import { buildFolders, lessonOnly, type CustomFolder } from "./folders.js";
+import { buildFolders, filterFolders, lessonOnly, type CustomFolder, type Folder } from "./folders.js";
 import type { DomainSource } from "./folders.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 
@@ -197,5 +197,64 @@ describe("buildFolders", () => {
     const folders = buildFolders({ groups: groups(), courses, courseRows, domains: domains(), custom });
     const first = folders[0];
     expect(first?.key).toBe("subject:discrete");
+  });
+});
+
+function searchFolders(): Folder[] {
+  return [
+    {
+      key: "subject:discrete",
+      name: "离散数学",
+      custom: false,
+      rows: [
+        { file: "e1", title: "D5 量词", time: "11:30", current: false },
+        { file: "e2", title: "D4 逻辑", time: "10:00", current: true },
+      ],
+      today: { label: "D5", full: "离散 D5", busy: false, active: true, open: vi.fn() },
+      ask: null,
+      dot: "today",
+    },
+    {
+      key: "subject:ctm",
+      name: "编程范式",
+      custom: false,
+      rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false }],
+      today: { label: "D1", full: "编程范式 D1", busy: false, active: false, open: vi.fn() },
+      ask: null,
+      dot: "today",
+    },
+  ];
+}
+
+describe("filterFolders", () => {
+  it("空 query 原样返回同一个数组", () => {
+    const folders = searchFolders();
+    expect(filterFolders(folders, "")).toBe(folders);
+    expect(filterFolders(folders, "   ")).toBe(folders);
+  });
+
+  it("「量词」只留含它的行和文件夹", () => {
+    const folders = filterFolders(searchFolders(), "量词");
+    expect(folders.map((folder) => folder.key)).toEqual(["subject:discrete"]);
+    expect(folders[0]?.rows.map((row) => row.file)).toEqual(["e1"]);
+  });
+
+  it("不区分大小写", () => {
+    const folders = filterFolders(searchFolders(), "ctm d1");
+    expect(folders.map((folder) => folder.key)).toEqual(["subject:ctm"]);
+    expect(folders[0]?.rows.map((row) => row.file)).toEqual(["c1"]);
+  });
+
+  it("today 行按 label / full 匹配也留", () => {
+    const folders = filterFolders(searchFolders(), "离散");
+    expect(folders.map((folder) => folder.key)).toEqual(["subject:discrete"]);
+    expect(folders[0]?.rows).toEqual([]);
+    expect(filterFolders(searchFolders(), "离散 D5").map((folder) => folder.key)).toEqual([
+      "subject:discrete",
+    ]);
+  });
+
+  it("没有任何匹配的文件夹去掉", () => {
+    expect(filterFolders(searchFolders(), "没有这个")).toEqual([]);
   });
 });

@@ -280,7 +280,7 @@ describe("Bear Shell control-session dialog (批 6b-2)", () => {
   });
 });
 
-describe("Bear Shell session tabs (tabs.html)", () => {
+describe("Bear Shell session shortcuts", () => {
   const tabs = (onPick = vi.fn()): ShellProps["tabs"] => ({
     items: [
       { key: "control", label: "总控 · C1", active: false, busy: false },
@@ -290,21 +290,17 @@ describe("Bear Shell session tabs (tabs.html)", () => {
     onPick,
   });
 
-  it("replaces the title with the tabs: the open one is current and carries the busy dot; ＋ stays", () => {
+  it("不再画旧标签条：标题照常显示，标签按钮都没了", () => {
     render(<Shell {...baseProps({ tabs: tabs(), sessionTitle: "CTM 7 周" })} />);
-    expect(screen.queryByText("CTM 7 周")).toBeNull();
-    const current = screen.getByRole("button", { name: /离散 D4/ });
-    expect(current.getAttribute("aria-current")).toBe("page");
-    expect(current.querySelector(".bear-stab-dot")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "总控 · C1" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.getByRole("button", { name: "＋" })).toBeTruthy();
+    expect(screen.getByText("CTM 7 周")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "总控 · C1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /离散 D4/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "＋" })).toBeNull();
   });
 
-  it("picks a tab on click and steps with ⌃Tab / ⌃⇧Tab", async () => {
+  it("⌃Tab / ⌃⇧Tab 切换会话", () => {
     const onPick = vi.fn();
     render(<Shell {...baseProps({ tabs: tabs(onPick) })} />);
-    await userEvent.click(screen.getByRole("button", { name: "CTM D1" }));
-    expect(onPick).toHaveBeenLastCalledWith("course:ctm");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true }));
     expect(onPick).toHaveBeenLastCalledWith("course:ctm");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: true }));
@@ -318,10 +314,5 @@ describe("Bear Shell session tabs (tabs.html)", () => {
     window.dispatchEvent(event);
     expect(onPick).toHaveBeenLastCalledWith("control");
     expect(event.defaultPrevented).toBe(true);
-  });
-
-  it("hides the tabs in focus mode", () => {
-    render(<Shell {...baseProps({ tabs: tabs(), focusMode: true })} />);
-    expect(screen.queryByRole("button", { name: "总控 · C1" })).toBeNull();
   });
 });

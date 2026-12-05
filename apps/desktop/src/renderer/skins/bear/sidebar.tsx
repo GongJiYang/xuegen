@@ -1,7 +1,8 @@
 import { useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
-import type { Folder } from "../../core/nav/folders.js";
+import { filterFolders, type Folder } from "../../core/nav/folders.js";
+import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
 import { FolderView } from "./sidebar-folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
@@ -58,6 +59,9 @@ export function BearSidebar(props: {
     props;
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
+  const search = useSidebarSearch(collapsed, onToggle);
+  const filtering = search.query.trim() !== "";
+  const shown = filtering ? filterFolders(folders, search.query) : folders;
   const tile = (key: PanelTile["key"]): PanelTile | undefined => tiles.find((item) => item.key === key);
   const badge = (key: PanelTile["key"], prefix = ""): { text: string; warn: boolean } | undefined => {
     const found = tile(key);
@@ -75,6 +79,15 @@ export function BearSidebar(props: {
       <div className="bear-side-brand">
         <img className="bear-side-logo" src={logo} alt="" />
         {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
+        <button
+          type="button"
+          className="bear-side-search-btn"
+          aria-label={navStrings.search}
+          title="⌘K"
+          onClick={search.toggle}
+        >
+          ⌕
+        </button>
         <button
           type="button"
           className="bear-side-toggle"
@@ -129,6 +142,18 @@ export function BearSidebar(props: {
           badge={badge("anki", "Anki ")}
           onClick={() => onPage("cards")}
         />
+        {!collapsed && search.open && (
+          <input
+            className="bear-side-search"
+            placeholder={navStrings.searchPlaceholder}
+            value={search.query}
+            autoFocus
+            onChange={(event) => search.setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") search.close();
+            }}
+          />
+        )}
         {!collapsed && (
           <div className="bear-side-group">
             <span className="bear-side-group-label">{navStrings.subjects}</span>
@@ -136,6 +161,9 @@ export function BearSidebar(props: {
               {navStrings.newFolder}
             </button>
           </div>
+        )}
+        {!collapsed && filtering && shown.length === 0 && (
+          <p className="bear-side-empty">{navStrings.noMatch}</p>
         )}
         {!collapsed && creating && (
           <input
@@ -152,11 +180,11 @@ export function BearSidebar(props: {
           />
         )}
         {!collapsed &&
-          folders.map((folder) => (
+          shown.map((folder) => (
             <FolderView
-              key={folder.key}
+              key={filtering ? `${folder.key}:search` : folder.key}
               folder={folder}
-              defaultOpen={folder.today !== null || folder.rows.some((row) => row.current)}
+              defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)}
               onPage={onPage}
               onPickSession={onPickSession}
               customApi={customApi}

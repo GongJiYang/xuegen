@@ -3101,29 +3101,7 @@
   font-size: 0.75em;
 }
 
-/* Session tabs (tabs.html): 「总控」, today's courses, 「＋」. The open tab is
-   ink + accent underline; the strip shrinks tabs with an ellipsis rather than
-   wrapping the title bar. */
-[data-skin="bear"] .bear-tabsbar {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  flex: 1 1 0;
-  overflow: hidden;
-  margin-bottom: -0.4em;
-}
-[data-skin="bear"] .bear-tabsbar + .bear-bar-gap {
-  display: none;
-}
-[data-skin="bear"] .bear-tabsbar-measure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  visibility: hidden;
-  pointer-events: none;
-}
+/* Session popover's 「＋」 trigger and folded-tab rows (the title tab strip is gone). */
 [data-skin="bear"] .bear-stab {
   display: inline-flex;
   align-items: center;
@@ -3134,26 +3112,6 @@
   border-bottom: 2px solid transparent;
   color: var(--soft);
   white-space: nowrap;
-}
-[data-skin="bear"] .bear-stab[hidden] {
-  display: none;
-}
-[data-skin="bear"] .bear-stab:first-child {
-  padding-left: 0;
-}
-[data-skin="bear"] .bear-tabsbar > .bear-stab.is-on {
-  flex: 0 1 auto;
-}
-[data-skin="bear"] .bear-stab-name {
-  min-width: 0;
-  max-width: 14em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-[data-skin="bear"] .bear-stab.is-on {
-  color: var(--ink);
-  font-weight: 500;
-  border-bottom-color: var(--accent-11);
 }
 [data-skin="bear"] .bear-stab-dot {
   flex: none;
@@ -6014,6 +5972,9 @@
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-brand { flex-direction:column; gap:6px; padding:2px 0 10px; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-logo { height:36px; }
 [data-skin="bear"] .bear-side-name { font-size:18px; line-height:26px; color:var(--ink); }
+[data-skin="bear"] .bear-side-search-btn { width:24px; height:24px; color:var(--soft); border-radius:var(--r-1); }
+[data-skin="bear"] .bear-side-search { width:100%; height:28px; margin:4px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); }
+[data-skin="bear"] .bear-side-empty { font-size:var(--fs-1); color:var(--soft); padding:4px 8px; }
 [data-skin="bear"] .bear-side-toggle { margin-left:auto; width:24px; height:24px; border-radius:var(--r-1); color:var(--soft); }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-toggle { margin-left:0; }
 [data-skin="bear"] .bear-side-main { flex:1; min-height:0; overflow-y:auto; }
