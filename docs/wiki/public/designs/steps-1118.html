@@ -1,0 +1,147 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>第 n/8 步与工具行人话 · 设计稿（11-18）</title>
+<style>
+:root{--g1:#161615;--g2:#1c1c1b;--g3:#232322;--g4:#2a2a29;--g6:#2e2e2c;--g7:#3e3e3b;--g8:#62625f;--g11:#a9a9a3;--g12:#ededeb;--a6:#1d4a6b;--a9:#1aa3ff;--a11:#6cc3ff;--done:#6cc092;--warn:#e0b25c;--paper:#161615;--hlb:#e0b25c}
+*{box-sizing:border-box}
+body{margin:0;background:#0e0e0d;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1400px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h3{font-size:15px;margin:40px 0 6px}
+.lead,.note{color:var(--g11);margin:0 0 14px;max-width:110ch}.note b,.lead b{color:var(--g12)}
+.lnk{color:var(--a11);font-size:12px;line-height:16px;font-weight:500}
+.sub,.m{font-size:12px;line-height:16px;color:var(--g11)}
+.chg{outline:1px dashed var(--hlb);outline-offset:4px;border-radius:3px;position:relative}
+.chg::after{content:attr(data-n);position:absolute;top:-12px;right:-12px;background:var(--hlb);color:#1a1405;font-size:12px;line-height:16px;font-weight:700;border-radius:8px;padding:0 5px}
+.ask{outline-color:#ff8a8a}.ask::after{background:#ff8a8a}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
+.cap{font-size:12px;color:var(--g11);margin-bottom:6px}
+/* dialog */
+.dlg{width:640px;background:var(--g1);border:1px solid var(--g7);border-radius:12px;overflow:hidden}
+.dlg-h{display:flex;align-items:baseline;gap:12px;padding:16px 24px 12px;border-bottom:1px solid var(--g6)}
+.dlg-h b{font-size:16px;line-height:24px}.dlg-h .x{margin-left:auto;font-size:12px;color:var(--g11)}
+.dlg-b{padding:8px 24px 24px}
+.sec{padding:12px 0;border-bottom:1px solid var(--g4)}
+.sec h4{margin:0 0 6px;font-size:14px;line-height:20px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+.sec h4 .m{font-weight:400}.sec h4 .lnk{margin-left:auto}
+.ln{display:flex;gap:12px;align-items:baseline;padding:4px 0}
+.ln .t{flex:1;min-width:0}
+.btn2{border:1px solid var(--g7);border-radius:4px;padding:1px 8px;font-size:12px;line-height:16px;color:var(--g12)}
+.ok{color:var(--done)}.wn{color:var(--warn)}
+ul.iss{margin:4px 0 0;padding-left:18px;font-size:12px;line-height:16px;color:var(--g11)}ul.iss li{margin:2px 0}
+code{font:12px ui-monospace,Menlo,monospace;color:var(--g11)}
+/* panel */
+.panel{background:var(--paper);border:1px solid var(--g7);border-radius:10px;padding:16px 20px}
+.ph{font-size:16px;line-height:24px;font-weight:600;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+.row{display:flex;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--g3)}
+.row .t{flex:1}.row .dots{color:var(--g11);padding:0 4px;border-radius:4px}
+.row .dots.on{background:var(--g4);color:var(--g12)}
+.menu{position:absolute;right:0;top:28px;width:200px;background:var(--g2);border:1px solid var(--g7);border-radius:8px;padding:4px 0;box-shadow:0 8px 24px #0008;z-index:2}
+.menu div{padding:6px 12px}.menu div:hover{background:var(--g4)}
+.fold{padding:8px 0;font-size:12px;line-height:16px;color:var(--g11)}
+.confirm{width:440px;background:var(--g1);border:1px solid var(--g7);border-radius:12px;padding:20px 24px}
+.confirm b{font-size:16px;line-height:24px;display:block;margin-bottom:8px}
+.confirm p{margin:0 0 8px;color:var(--g11)}
+.acts{display:flex;gap:12px;justify-content:flex-end;margin-top:16px}
+.prim{background:var(--g12);color:#111;border-radius:4px;padding:2px 12px;font-weight:600}
+/* popover */
+.pop{width:360px;background:var(--g2);border:1px solid var(--g7);border-radius:8px;padding:8px 0}
+.pop .gh{font-size:12px;line-height:16px;color:var(--g11);padding:6px 14px}
+.pop .it{padding:6px 14px;display:flex;justify-content:space-between}
+.pop .it .m{margin-left:12px}
+/* chat */
+.chat{width:560px;background:var(--paper);border:1px solid var(--g7);border-radius:10px;padding:16px 20px}
+.err{font-size:12px;line-height:16px;color:var(--g11);border-left:2px solid var(--g7);padding:2px 10px;margin:8px 0}
+.msg{margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;line-height:20px;margin-top:8px}
+th,td{border-bottom:1px solid var(--g6);padding:6px 10px;text-align:left;vertical-align:top}
+th{color:var(--g11);font-weight:500}
+
+.th{width:600px;background:var(--paper);border:1px solid var(--g7);border-radius:10px;padding:16px 24px;font-size:15px;line-height:24px}
+.act{display:flex;gap:10px;align-items:center;color:var(--g11);font-size:13px;line-height:20px;margin:8px 0}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--a9)}
+.tg{font-size:12px;line-height:16px;color:var(--g11);margin:8px 0}
+.st{margin:6px 0 6px 14px;font-size:12px;line-height:18px}
+.st .h{color:var(--g12);font-weight:600}
+.st .r{color:var(--g11);padding-left:14px}
+.st .r.raw{font:11px ui-monospace,Menlo,monospace;color:var(--g8);padding-left:28px}
+.q{border-left:2px solid var(--g7);padding:0 12px;color:var(--g11);margin:8px 0}
+</style>
+<div class="doc">
+<h1>「第 n/8 步」与工具行人话 · 设计稿（P4 第 2 份，11-18 用户已批）</h1>
+<p class="lead">现在一轮回答里，进行中只写「正在思考」，答完折成「学根做了 12 步操作」，展开是原始命令（<code>bash {"command":"cd … pdftotext -f 145 …"}</code>）。改成：<b>进行中说走到固定流程的第几步</b>，<b>答完折叠行说走完了哪个流程</b>，<b>展开后按步骤分组、每行人话</b>，原始命令再点一下才出现。步骤表已有（<code>scripts/feature-steps.mjs --json</code> 从 SKILL.md 抽：开课 8 步、收课 0–10、改计划 5 步、周核实、今日简报）。</p>
+
+<h3>A · 进行中：动态行</h3>
+<div class="pair">
+<div class="th">
+  <div class="q">开课</div>
+  <div class="act chg" data-n="A"><span class="dot"></span>开课 · 第 6/8 步 · 读原书 pp.145–154<span class="m">· 12 秒</span></div>
+</div>
+<div><p class="note">认得出是哪个流程（开课 / 收课 / 改计划 / 周核实 / 今日简报）时，「正在思考」换成「<b>流程 · 第 n/总 步 · 这一步在做的事</b>」；认不出（自由提问、讲课中跑例子）时只写当前操作的人话：「正在跑一段例子代码」「正在读原书 pp.168–176」。都没有时照旧「正在思考」。</p>
+<p class="note">第几步<b>从工具调用推出来</b>（见 D），模型不用多说话。只会往前走，不会倒退；讲课（第 8 步）开始后不再显示步数。</p></div>
+</div>
+
+<h3>B · 答完：折叠行</h3>
+<div class="pair">
+<div class="th">
+  <div class="tg chg" data-n="B">▸ 开课 · 8 步走完 · 21 个操作</div>
+  <div>今日要点 · 尾调用与迭代 …</div>
+</div>
+<div><p class="note">原「学根做了 21 步操作」→「<b>开课 · 8 步走完 · 21 个操作</b>」。没走完（中途停止 / 出错）写「开课 · 走到第 3 步 · 5 个操作」。认不出流程时「<b>21 个操作</b>」（去掉「学根做了 … 步」，免得和流程的「步」混）。</p></div>
+</div>
+
+<h3>C · 展开：按步骤分组，每行人话</h3>
+<div class="pair">
+<div class="th">
+  <div class="tg">▾ 开课 · 8 步走完 · 21 个操作</div>
+  <div class="st chg" data-n="C">
+    <div class="h">2 · 读课程页和偏好</div>
+    <div class="r">读课程页 CTM · 读讲解偏好（编程范式）</div>
+    <div class="h">3 · 顺延排期</div>
+    <div class="r">顺延：没有要挪的课</div>
+    <div class="h">4 · 查今天的周期</div>
+    <div class="r">查今天的周期：CTM 是主项</div>
+    <div class="h">6 · 定这节要读的页</div>
+    <div class="r">读原书 pp.145–154 · 读原书 pp.149–158 ▸</div>
+    <div class="r raw">pdftotext -f 149 -l 158 raw/books/ctm.pdf -</div>
+    <div class="h">讲课中</div>
+    <div class="r">跑例子代码 ×9 · 画图 ×3 · 读原书 ×4</div>
+    <div class="h m">其他</div>
+    <div class="r">读技能说明 ×3</div>
+  </div>
+</div>
+<div><p class="note">只列真有操作的步骤（1、5、7 没有工具调用，不出现）。同类操作合并成「×N」。每行点「▸」看原始命令和结果（现在的详情原样保留）。「读技能说明」这类内部动作放最后「其他」，用灰字。</p>
+<p class="note">人话只说做了什么和对象（课程短名、页码），不出现路径、脚本名、参数名（G4）。</p></div>
+</div>
+
+<h3>D · 怎么认步骤（规则表，纯函数）</h3>
+<table>
+<tr><th>看到的工具调用</th><th>人话</th><th>步骤</th></tr>
+<tr><td><code>read …/wiki/courses/&lt;slug&gt;.md</code></td><td>读课程页 &lt;短名&gt;</td><td>开课 2 / 收课 1</td></tr>
+<tr><td>bash 里 <code>profile.md</code> / <code>讲解偏好</code></td><td>读讲解偏好</td><td>开课 2</td></tr>
+<tr><td><code>course_close {action:"shift"}</code></td><td>顺延（结果一句）</td><td>开课 3</td></tr>
+<tr><td>bash 里 <code>cycle.mjs day</code></td><td>查今天的周期</td><td>开课 4</td></tr>
+<tr><td>bash 里 <code>pdftotext -f a -l b</code></td><td>读原书 pp.a–b</td><td>开课 6（之后算「讲课中」）</td></tr>
+<tr><td>回答里出现「今日要点」框</td><td>—</td><td>开课 7 → 之后 8</td></tr>
+<tr><td><code>course_close {action:"stage"|"check"|"commit"|"snapshot"|"after-read"|"archive"}</code></td><td>收课：暂存 / 校验 / 提交 / 截图 / 记课后读 / 归档</td><td>收课 1 / 8 / 8 / 7 / 8 / 8</td></tr>
+<tr><td><code>course_plan {…}</code></td><td>改计划：暂存 / 排期 / 校验 / 提交</td><td>改计划 4</td></tr>
+<tr><td>bash 里 <code>python3</code> / <code>node -e</code>（不在库目录）</td><td>跑例子代码</td><td>讲课中</td></tr>
+<tr><td><code>read …/skills/…/SKILL.md</code></td><td>读技能说明</td><td>其他</td></tr>
+<tr><td>其余</td><td>运行命令 / 读文件 &lt;文件名&gt;</td><td>其他</td></tr>
+</table>
+<p class="note">流程由会话种类和第一条消息定：课程会话里带「开课」标记的是开课、「收课」标记的是收课；总控里改计划、周核实、今日简报同理（已有的动作标记）。认不出就不显示步数，只显示人话。</p>
+
+<h3>E · 要用户定的（11-18 用户已定：三条都按建议）</h3>
+<table>
+<tr><th>#</th><th>问题</th><th>建议</th></tr>
+<tr><td>1</td><td>步数从哪来</td><td>从工具调用推（本稿，不改模型、不多花字）。另一种：让模型每步说一句「[第 3 步]」——准，但多占回答、模型会漏。</td></tr>
+<tr><td>2</td><td>展开后要不要按步骤分组</td><td>分组（本稿）。或者只把每行换成人话、不分组，更简单。</td></tr>
+<tr><td>3</td><td>做哪些流程</td><td>先做开课、收课（每天都用），改计划 / 周核实 / 简报下一批。</td></tr>
+</table>
+
+<h3>F · 依据</h3>
+<table>
+<tr><th>#</th><th>规则</th><th>本稿怎么做</th></tr>
+<tr><td>1</td><td>系统状态可见（NN/g #1）</td><td>进行中说第几步、在做什么，不只是「正在思考」</td></tr>
+<tr><td>2</td><td>不出现脚本名、路径（G4）</td><td>人话行只写动作 + 对象；原始命令藏在「▸」里</td></tr>
+<tr><td>3</td><td>说明 AI 在做什么（HAX G1/G2）</td><td>折叠行写走完了哪个流程，用户知道它照规矩来了</td></tr>
+<tr><td>4</td><td>少即是多（Bear）</td><td>默认折叠，同类合并 ×N，内部动作灰字放最后</td></tr>
+</table>
+</div>

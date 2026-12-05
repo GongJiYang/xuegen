@@ -1,0 +1,212 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>读书重设计（12-03）</title>
+<style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a9:#1aa3ff;--a11:#0a65a0;--warn:#8a5a00;--warnbg:#fbf1dc;--done:#2f7a50;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1240px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:112ch}.lead b{color:var(--g12)}
+.ok{background:#e3f1e8;border-radius:6px;padding:6px 10px;color:var(--g12)}
+.card{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:18px 22px}
+.pair{display:grid;grid-template-columns:420px 1fr;gap:20px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.sec{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--g11);margin:0 0 10px}.sec b{font-size:14px;color:var(--g12);font-weight:600}
+.sub{font-size:12px;color:var(--g11);margin:14px 0 2px;font-weight:600}
+.meta{font-size:12px;line-height:16px;color:var(--g11)}
+.lnk{color:var(--a11);font-size:13px;cursor:pointer}
+.row{padding:8px 0;border-top:1px solid var(--g6)}
+.row p{margin:0}.row .nm{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.row .nm b{font-weight:500}
+.tag{font-size:12px;line-height:16px;padding:0 6px;border:1px solid var(--g6);border-radius:4px;color:var(--g11)}
+.tag.px{border-color:#b9d9f0;color:var(--a11)}
+.acts{display:flex;gap:14px;margin-top:4px;flex-wrap:wrap}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--g6);margin:0 0 6px}
+.tabs span{padding:4px 0;font-size:13px;color:var(--g11);cursor:pointer}.tabs .on{color:var(--g12);border-bottom:2px solid var(--g12);font-weight:600}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:96px;position:relative;margin:4px 0 6px}
+.wk .col{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;line-height:16px;color:var(--g11)}
+.wk .stack{width:22px;display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden}
+.wk .stack i{display:block;border-top:1px solid var(--card)}
+.wk .n{color:var(--g12)}.wk .n.over{color:var(--warn);font-weight:600}
+.cap{position:absolute;left:0;right:0;border-top:1px dashed var(--g8)}.cap span{position:absolute;right:0;top:-16px;font-size:12px;color:var(--g11)}
+.k1{background:#9cb8d4}.k2{background:#c9b48a}.k3{background:#7fa894}
+.form{display:grid;grid-template-columns:72px 1fr;gap:10px 12px;align-items:center;margin-top:10px}
+.form label{font-size:12px;color:var(--g11)}
+.in{border:none;border-bottom:1px solid var(--g7);padding:4px 0;font:inherit;width:100%;background:transparent;color:var(--g11)}
+.seg{display:inline-flex;border:1px solid var(--g7);border-radius:4px;overflow:hidden}
+.seg span{padding:2px 10px;font-size:13px;color:var(--g11);cursor:pointer}.seg span+span{border-left:1px solid var(--g7)}.seg .on{background:var(--g12);color:#fff}
+.hint{grid-column:2;font-size:12px;line-height:16px;color:var(--g11);margin-top:-4px}
+.btn{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--g12);color:#fff;font-size:13px}
+.btn.ghost{background:transparent;color:var(--g12);border:1px solid var(--g7)}
+.today{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:14px 18px}
+.trow{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--g6)}
+.trow .box{width:14px;height:14px;border:1.5px solid var(--g8);border-radius:3px;flex:none;transform:translateY(2px)}
+.trow .t{flex:1}.trow .t small{display:block;font-size:12px;line-height:16px;color:var(--g11)}
+.page{background:var(--card);border:1px solid var(--g7);border-radius:10px;padding:16px 20px;font-size:13px;line-height:20px}
+.page h3{font-size:15px;margin:0 0 6px}.page h4{font-size:13px;margin:14px 0 4px}
+.page ul{margin:4px 0;padding-left:18px}.page li{margin:2px 0}
+.page .src{color:var(--g11);font-size:12px}
+.page code{font-size:12px;background:var(--g2);padding:0 4px;border-radius:3px}
+table.spec{border-collapse:collapse;font-size:13px;line-height:20px;margin-top:8px;width:100%;background:var(--card)}
+table.spec td,table.spec th{border-top:1px solid var(--g7);padding:6px 10px;vertical-align:top;text-align:left}
+table.spec th{color:var(--g11);font-weight:500}
+table.spec td:first-child{white-space:nowrap;font-weight:600}
+table.spec tr.ask td:first-child{color:#b3261e}
+.map{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.map .card h3{font-size:15px;margin:0 0 6px}.map .card p{margin:4px 0}
+.gone{color:var(--g11);text-decoration:line-through}
+@media (max-width:900px){.pair,.three,.map{grid-template-columns:1fr}}
+</style>
+<div class="doc">
+<h1>读书重设计</h1>
+<p class="lead ok"><b>12-03 你已定</b>：代读要点写在书页里，每段一节「## 要点 · 第 N 段」；代读的书每天推一段，文章 / 论文一次读完；C 语言、数据结构算书房里的普通书；渐进阅读队列撤掉，论文进书房；论文<b>点了才读</b>、<b>不排日子</b>、要点<b>一篇一页放 <code>knowledge/sources/</code></b>。</p>
+<p class="lead ok"><b>12-03 用户批准本稿</b>，另定：代读要点<b>点了才写</b>（今日卡「写今天的要点」）；Epp 的 0/81 段自读排期删掉、只留课后读；论文自己读完后要点由学根写、用户核对。</p>
+<p class="lead">这份稿只画你会看到、会点的地方。书名、页数用你真实库 12-03 的书（Models、C 语言、数据结构、Epp、CTM）；论文和要点内容是示意。最后一张表列出每处改动和要你再定的几件。</p>
+
+<h2>⓪ 理顺以后：读书只分三处，每本书只有一种读法</h2>
+<div class="map">
+  <div class="card"><h3>主课教材 · 跟课读</h3><p class="meta">Epp、CTM</p><p>读什么、哪天读，开课 / 收课时定（课后读）。今日卡出「课后读」，可以陪读。</p><p class="meta">不在书房整本排期——同一本书只有一套进度。</p></div>
+  <div class="card"><h3>书房 · 书</h3><p class="meta">Models、C 语言、数据结构</p><p><b>自己读</b>：每天一段读原文，卡住点陪读。<br><b>代读</b>：学根每天读一段，写进书页「要点 · 第 N 段」，你看要点。</p><p class="meta">做卡：每本书一个开关。</p></div>
+  <div class="card"><h3>书房 · 论文</h3><p class="meta">arXiv 链接、PDF</p><p>收进「待读」，按优先级排，<b>不排日子</b>。你点「代读」学根一次读完写要点；点「自己读」就陪你读，读完也出要点。</p><p class="meta">要点一篇一页：<code>knowledge/sources/</code>。</p></div>
+</div>
+<p class="lead" style="margin-top:12px">撤掉：<span class="gone">渐进阅读队列（间隔复读）</span>、<span class="gone"><code>wiki/reading/</code></span>、<span class="gone"><code>knowledge/extracts/</code> 摘录页</span>、<span class="gone">「导读」这个读法</span>、<span class="gone">「剪藏」按钮</span>（改成「加论文」）。摘句只剩一处：书页「## 摘录」。</p>
+
+<h2>① 总控「书房」块：分「书」和「论文」两栏</h2>
+<div class="pair">
+<div class="card">
+  <p class="sec"><b>书房</b>3 本在读 · 2 篇待读</p>
+  <div class="tabs"><span class="on">书</span><span>论文 2</span></div>
+  <div class="wk">
+    <div class="cap" style="bottom:calc(19px + 30*1.4px)"><span>每天 30 页</span></div>
+    <div class="col"><span class="n">23</span><span class="stack"><i class="k1" style="height:15.4px"></i><i class="k3" style="height:16.8px"></i></span><span>一</span></div>
+    <div class="col"><span class="n over">34</span><span class="stack"><i class="k2" style="height:47.6px"></i></span><span>二</span></div>
+    <div class="col"><span class="n">17</span><span class="stack"><i class="k1" style="height:23.8px"></i></span><span>三</span></div>
+    <div class="col"><span class="n">28</span><span class="stack"><i class="k2" style="height:39.2px"></i></span><span>四</span></div>
+    <div class="col"><span class="n">12</span><span class="stack"><i class="k3" style="height:16.8px"></i></span><span>五</span></div>
+    <div class="col"><span class="n">17</span><span class="stack"><i class="k3" style="height:23.8px"></i></span><span>六</span></div>
+    <div class="col"><span class="n">0</span><span class="stack"></span><span>日</span></div>
+  </div>
+  <div class="lg" style="display:flex;gap:12px;font-size:12px;color:var(--g11);flex-wrap:wrap"><span><i class="k1" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px"></i>C 语言</span><span><i class="k2" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px"></i>数据结构</span><span><i class="k3" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px"></i>Models</span></div>
+  <p class="meta" style="margin:4px 0 8px">柱子只算<b>自己读</b>的页；代读不占你的时间，不算。（12-07 这周的真实排期；周二数据结构一节 34 页，超 30 页上限的数字照旧标橙。）</p>
+  <div class="row"><p class="nm"><b>Models</b><span class="tag">自己读</span><span class="meta">0 / 26 段</span></p><p class="meta">周一、五、六 · 预计 01-30 读完 · 做卡 关</p><p class="acts"><span class="lnk">暂停</span><span class="lnk">改读法</span><span class="lnk">做卡：开</span></p></div>
+  <div class="row"><p class="nm"><b>C 语言</b><span class="tag">自己读</span><span class="meta">0 / 14 节</span></p><p class="meta">周一、三 · 预计 01-18 读完 · 做卡 关</p></div>
+  <div class="row"><p class="nm"><b>数据结构</b><span class="tag">自己读</span><span class="meta">1 / 14 节</span></p><p class="meta">周二、四 · 预计 01-12 读完 · 做卡 关</p></div>
+  <div class="row"><p class="nm"><b>Thinking in Systems</b><span class="tag px">代读</span><span class="meta">要点 2 / 12 段</span></p><p class="meta">每天一段 · 预计 12-13 读完 · 做卡 开</p><p class="acts"><span class="lnk">看要点</span><span class="lnk">暂停</span><span class="lnk">改读法</span></p></div>
+  <p class="sub">主课教材（跟课读）</p>
+  <div class="row"><p class="nm"><b>Epp</b><span class="meta">课后读 2 条没读</span></p></div>
+  <div class="row"><p class="nm"><b>CTM</b><span class="meta">课后读 1 条没读</span></p></div>
+  <p style="margin:10px 0 0"><span class="lnk">加一本书</span></p>
+</div>
+<div>
+<p class="lead" style="margin-top:0"><b>一个块、两栏</b>：「书」是默认栏，「论文 2」的数字是待读篇数。读法只剩两个词：<b>自己读</b>（灰框）和<b>代读</b>（蓝框），一眼能分。</p>
+<p class="lead">代读的书不写「每天约几页」，写「要点 n / 总段数」——你关心的是要点出到哪了。<b>做卡</b>状态写在第二行末尾，开关在「改读法」旁边，点一下就切，不弹框。</p>
+<p class="lead">主课教材单独一小节，只显示还有几条课后读没读；不排期、没有进度条、没有「改读法」——它跟课走。点书名打开现在那个整本进度表（主课讲到哪、课后读到哪）。</p>
+<p class="lead">示例里的 <i>Thinking in Systems</i> 是为了画出代读那一行，不是你库里的书。</p>
+</div>
+</div>
+
+<div class="pair" style="margin-top:20px">
+<div class="card">
+  <p class="sec"><b>书房</b>3 本在读 · 2 篇待读</p>
+  <div class="tabs"><span>书</span><span class="on">论文 2</span></div>
+  <p class="sub" style="margin-top:6px">待读</p>
+  <div class="row"><p class="nm"><b>Attention Is All You Need</b><span class="tag">高</span></p><p class="meta">arXiv 1706.03762 · 15 页 · 12-03 收进来</p><p class="acts"><span class="lnk">代读</span><span class="lnk">自己读</span><span class="lnk">改优先级</span><span class="lnk">不读了</span></p></div>
+  <div class="row"><p class="nm"><b>Out of the Tar Pit</b><span class="tag">中</span></p><p class="meta">PDF · 66 页 · 12-02 收进来</p><p class="acts"><span class="lnk">代读</span><span class="lnk">自己读</span><span class="lnk">改优先级</span><span class="lnk">不读了</span></p></div>
+  <p class="sub">读完</p>
+  <div class="row"><p class="nm"><b>Why Functional Programming Matters</b><span class="tag px">代读</span></p><p class="meta">12-01 · 卡片 4 张</p><p class="acts"><span class="lnk">看要点</span></p></div>
+  <p style="margin:10px 0 0"><span class="lnk">加论文</span><span class="lnk" style="margin-left:14px">找论文</span></p>
+</div>
+<div>
+<p class="lead" style="margin-top:0"><b>待读按优先级排</b>（高 → 中 → 低，同级按收进来的先后），没有日期、不上今日卡、不催。</p>
+<p class="lead">每篇两个主按钮：<b>代读</b>——学根马上一次读完，在对话里说一句「要点写好了」，「读完」那一栏出现这篇；<b>自己读</b>——开一个陪读会话陪你读这篇，读完你说「读完了」，学根照同样格式写要点，你看一眼核对。</p>
+<p class="lead"><b>找论文</b>：在总控对话里说方向（「找几篇讲 difference lists 的」），学根用已经装好的 arXiv 工具搜，列 3–5 篇给你挑，你点「收进来」才进待读。</p>
+<p class="lead">「读完」栏写读法、日期、做了几张卡；点「看要点」打开 <code>knowledge/sources/</code> 里那一页。</p>
+</div>
+</div>
+
+<h2>② 加一本书、加论文：两个表单，字段一样多</h2>
+<div class="three">
+<div class="card">
+  <p class="sec"><b>加一本书</b></p>
+  <div class="form">
+    <label>书名 / 路径</label><span class="in">Thinking in Systems</span>
+    <label>读法</label><span><span class="seg"><span>自己读</span><span class="on">代读</span></span></span>
+    <p class="hint">代读：学根每天读一段，写进书页「要点」。</p>
+    <label>做卡</label><span><span class="seg"><span>关</span><span class="on">开</span></span></span>
+    <label>目标日期</label><span class="in">可不填</span>
+  </div>
+  <p style="margin:14px 0 0"><span class="btn">排一下</span> <span class="btn ghost">取消</span></p>
+</div>
+<div class="card">
+  <p class="sec"><b>加论文</b></p>
+  <div class="form">
+    <label>链接 / 路径</label><span class="in">https://arxiv.org/abs/1706.03762</span>
+    <label>优先级</label><span><span class="seg"><span class="on">高</span><span>中</span><span>低</span></span></span>
+    <label>做卡</label><span><span class="seg"><span class="on">关</span><span>开</span></span></span>
+  </div>
+  <p class="meta" style="margin:10px 0 0">只收进「待读」，不读、不花模型额度。读法到时候在待读里点。</p>
+  <p style="margin:14px 0 0"><span class="btn">收进来</span> <span class="btn ghost">取消</span></p>
+</div>
+<div>
+<p class="lead" style="margin-top:0"><b>加书</b>和现在一样先写草稿、在右边出预览卡、你选排法才进书房——只是表单里「导读 / 自读」换成「<b>自己读 / 代读</b>」，多一个「做卡」。代读的书也按目录切段，预览卡写「每天读一段，要点写进书页」，不画页数柱。</p>
+<p class="lead"><b>加论文</b>不用预览：学根下载 / 复制 PDF 进 <code>raw/papers/</code>，读标题、作者、页数，建一页 <code>knowledge/sources/</code> 登记页（要点栏先空着），就进待读。粘的是书不是论文（比如 300 页），它会提醒你改用「加一本书」。</p>
+</div>
+</div>
+
+<h2>③ 今日卡：自己读、代读、课后读各一种写法；论文不上卡</h2>
+<div class="pair">
+<div class="today">
+  <p class="sec"><b>今天</b>12-07 周一</p>
+  <div class="trow"><span class="box"></span><span class="t">离散数学 · 开课<small>主课</small></span><span class="lnk">开课</span></div>
+  <div class="trow"><span class="box"></span><span class="t">课后读 · Epp §3.3–3.4 pp.121–140<small>离散数学 D6 定的</small></span><span class="lnk">陪读</span></div>
+  <div class="trow"><span class="box"></span><span class="t">Models · 第 2 段 引言：Movement pp.17–28<small>自己读</small></span><span class="lnk">陪读</span></div>
+  <div class="trow"><span class="box"></span><span class="t">C 语言 · 第 1 段 Ch1 起步 pp.1–11<small>自己读</small></span><span class="lnk">陪读</span></div>
+  <div class="trow"><span class="box"></span><span class="t">Thinking in Systems · 第 3 段要点<small>代读 · 学根已读 pp.35–58</small></span><span class="lnk">看要点</span></div>
+  <div class="trow"><span class="box"></span><span class="t">Anki · 到期 18 张</span></div>
+</div>
+<div>
+<p class="lead" style="margin-top:0">三种读书行，第二行小字说清是哪种：<b>课后读</b>（哪节课定的）、<b>自己读</b>、<b>代读</b>。勾方框 = 读完了 / 要点看过了，和现在一样。</p>
+<p class="lead"><b>代读那一行的要点什么时候写？</b>这是要你定的第 1 条（见最后一张表）。稿里画的是「已经写好」的样子；如果选「点了才写」，这一行会先显示「<span class="lnk">写今天的要点</span>」，点了几十秒后变成「看要点」。</p>
+<p class="lead">论文<b>不上今日卡</b>（你定的：不排日子）。待读里有高优先级的论文时，书房块标题写「2 篇待读」，就这一处提示。</p>
+</div>
+</div>
+
+<h2>④ 要点长什么样</h2>
+<div class="pair">
+<div class="page">
+  <p class="src">wiki/shelf/thinking-in-systems.md（节选）</p>
+  <h3>## 要点 · 第 3 段　Ch2 A Brief Visit to the Systems Zoo（pp.35–58）</h3>
+  <p class="src">学根代读于 2026-12-07 · 原文 <code>raw/books/thinking-in-systems.epub</code></p>
+  <h4>一句话</h4><p>同一个「存量 + 两个反馈回路」的骨架，换上不同的数字，就能解释恒温器、人口、库存这些看起来毫不相干的系统。</p>
+  <h4>要点</h4>
+  <ul><li>平衡回路把存量拉向目标，但信息有延迟时会过冲、来回振荡（p.39 恒温器例）。</li><li>两个回路抢同一个存量时，谁「占上风」决定走向；占上风的回路会换手（p.44 人口例）。</li><li>库存系统里，<b>缩短反应延迟反而让振荡更厉害</b>——反直觉，作者的重点（pp.51–53）。</li></ul>
+  <h4>跟你在学的</h4><p>和 CTM 的「声明式 vs 有状态」无直接关系；和离散的递推关系可类比（p.44 的人口方程）。</p>
+  <h4>没读懂 / 存疑</h4><p>p.56 的图 2-12 坐标没标单位，结论按正文写。</p>
+</div>
+<div class="page">
+  <p class="src">wiki/knowledge/sources/2026-12-03-attention-is-all-you-need.md</p>
+  <h3># Attention Is All You Need</h3>
+  <p class="src">Vaswani 等 · 2017 · arXiv 1706.03762 · 15 页 · 原文 <code>raw/papers/attention-is-all-you-need.pdf</code><br>读法：代读 · 2026-12-03 · 做卡：关</p>
+  <h4>要解决什么问题</h4><p>RNN 序列模型一步一步算、没法并行，长距离依赖难学（p.2）。</p>
+  <h4>怎么做的</h4><p>整个去掉循环，只用注意力：多头自注意力 + 位置编码（pp.3–6）。</p>
+  <h4>结果</h4><p>WMT14 英德 28.4 BLEU，训练成本是之前最好模型的几分之一（p.8 表 2）。</p>
+  <h4>局限</h4><p>注意力随序列长度平方增长（p.7 表 1）；只在翻译上验证。</p>
+  <h4>跟你在学的</h4><p>（没有直接关系的话写「无」，不硬凑。）</p>
+</div>
+</div>
+<p class="lead" style="margin-top:12px">书的要点四栏（一句话、要点、跟你在学的、没读懂 / 存疑），论文五栏（问题、做法、结果、局限、跟你在学的）。<b>每条要点都带页码</b>；没读懂的地方写出来，不硬编。做卡开着时，要点写完后学根在对话里提 0–5 张卡的草稿，你确认才写入——和现在制卡一样。</p>
+
+<h2>⑤ 改动清单与要你再定的</h2>
+<table class="spec">
+<tr><th>项</th><th>怎么做</th><th>谁做</th></tr>
+<tr class="ask"><td>要你定 1</td><td><b>代读的书，每天的要点什么时候写？</b>（a）每天第一次打开学根时自动写今天那段；（b）今日卡上点「写今天的要点」才写。<b>我建议 (b)</b>：和论文「点了才读」一致，没打开就不花额度，漏一天也只是那一段往后挪。</td><td>—</td></tr>
+<tr class="ask"><td>要你定 2</td><td><b>教材离开书房排期</b>：Epp 现在是「书房自读（已暂停）+ 课后读」。改后 Epp、CTM 只留课后读，不再有整本自读进度。<b>Epp 的 0/81 段自读排期就删掉</b>，可以吗？</td><td>—</td></tr>
+<tr class="ask"><td>要你定 3</td><td><b>论文自己读完后的要点</b>：我写在稿里是「学根照同样格式写、你核对」。也可以改成「你自己写几句、学根补页码」。我建议前者。</td><td>—</td></tr>
+<tr><td>书页字段</td><td><code>slot: planned/free/guided</code> 换成 <code>mode: self | proxy | course</code>（自己读 / 代读 / 跟课），加 <code>cards: on | off</code>；旧书一次迁移：Models / C 语言 / 数据结构 → self，Epp / CTM → course。</td><td>Devin（脚本 + 迁移）</td></tr>
+<tr><td>代读脚本</td><td><code>bookshelf.mjs</code> 加 <code>digest</code>：取今天那段页码、检查书页里有没有这段的「## 要点」、写入后推进进度；模型负责读和写要点，脚本只管状态。</td><td>Devin</td></tr>
+<tr><td>论文</td><td>新脚本 <code>papers.mjs</code>：<code>add / list / done / drop / priority</code>；状态写在 sources 登记页 frontmatter（<code>kind: paper</code>、<code>status: inbox | done</code>、<code>priority</code>、<code>mode</code>、<code>cards</code>）。原文进 <code>raw/papers/</code>。</td><td>Devin</td></tr>
+<tr><td>撤掉</td><td><code>reading-queue.mjs</code>、<code>wiki/reading/</code>、<code>extracts/</code> 摘录页、技能里「渐进阅读」「摘录」「每日阅读」「节奏与计划」四节；桌面数据 <code>reading.*</code> 队列那几种；书房面板「文章与摘录」；「剪藏」按钮。你的库里这些都是空的，不用迁数据。</td><td>Devin（后端）+ DeepSeek（界面）</td></tr>
+<tr><td>技能</td><td>reading 只管书房（书 + 论文）：加书、自己读、代读、陪读、摘句、做卡开关；教材的课后读写在 course（已经是这样，只把说明挪过去）。「导读」这个词全库换成「自己读」。</td><td>DeepSeek（技能文字）</td></tr>
+<tr><td>界面</td><td>① 书房块两栏 + 主课教材小节；② 两个表单；③ 今日卡代读行；④ 书房弹框里「看要点」。照这份稿逐像素写极细任务单。</td><td>DeepSeek</td></tr>
+<tr><td>文档站</td><td>书房、计划本、Anki 三页跟着改。</td><td>DeepSeek</td></tr>
+</table>
+</div>
+</html>

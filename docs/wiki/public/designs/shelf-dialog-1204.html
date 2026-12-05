@@ -1,0 +1,174 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>书房弹框跟上读法</title><style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a9:#1aa3ff;--a11:#0a65a0;--warn:#8a5a00;--warnbg:#fbf1dc;--done:#2f7a50;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1240px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:112ch}.lead b{color:var(--g12)}
+.ok{background:#e3f1e8;border-radius:6px;padding:6px 10px;color:var(--g12)}
+.card{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:18px 22px}
+.pair{display:grid;grid-template-columns:420px 1fr;gap:20px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.sec{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--g11);margin:0 0 10px}.sec b{font-size:14px;color:var(--g12);font-weight:600}
+.sub{font-size:12px;color:var(--g11);margin:14px 0 2px;font-weight:600}
+.meta{font-size:12px;line-height:16px;color:var(--g11)}
+.lnk{color:var(--a11);font-size:13px;cursor:pointer}
+.row{padding:8px 0;border-top:1px solid var(--g6)}
+.row p{margin:0}.row .nm{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.row .nm b{font-weight:500}
+.tag{font-size:12px;line-height:16px;padding:0 6px;border:1px solid var(--g6);border-radius:4px;color:var(--g11)}
+.tag.px{border-color:#b9d9f0;color:var(--a11)}
+.acts{display:flex;gap:14px;margin-top:4px;flex-wrap:wrap}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--g6);margin:0 0 6px}
+.tabs span{padding:4px 0;font-size:13px;color:var(--g11);cursor:pointer}.tabs .on{color:var(--g12);border-bottom:2px solid var(--g12);font-weight:600}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:96px;position:relative;margin:4px 0 6px}
+.wk .col{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;line-height:16px;color:var(--g11)}
+.wk .stack{width:22px;display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden}
+.wk .stack i{display:block;border-top:1px solid var(--card)}
+.wk .n{color:var(--g12)}.wk .n.over{color:var(--warn);font-weight:600}
+.cap{position:absolute;left:0;right:0;border-top:1px dashed var(--g8)}.cap span{position:absolute;right:0;top:-16px;font-size:12px;color:var(--g11)}
+.k1{background:#9cb8d4}.k2{background:#c9b48a}.k3{background:#7fa894}
+.form{display:grid;grid-template-columns:72px 1fr;gap:10px 12px;align-items:center;margin-top:10px}
+.form label{font-size:12px;color:var(--g11)}
+.in{border:none;border-bottom:1px solid var(--g7);padding:4px 0;font:inherit;width:100%;background:transparent;color:var(--g11)}
+.seg{display:inline-flex;border:1px solid var(--g7);border-radius:4px;overflow:hidden}
+.seg span{padding:2px 10px;font-size:13px;color:var(--g11);cursor:pointer}.seg span+span{border-left:1px solid var(--g7)}.seg .on{background:var(--g12);color:#fff}
+.hint{grid-column:2;font-size:12px;line-height:16px;color:var(--g11);margin-top:-4px}
+.btn{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--g12);color:#fff;font-size:13px}
+.btn.ghost{background:transparent;color:var(--g12);border:1px solid var(--g7)}
+.today{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:14px 18px}
+.trow{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--g6)}
+.trow .box{width:14px;height:14px;border:1.5px solid var(--g8);border-radius:3px;flex:none;transform:translateY(2px)}
+.trow .t{flex:1}.trow .t small{display:block;font-size:12px;line-height:16px;color:var(--g11)}
+.page{background:var(--card);border:1px solid var(--g7);border-radius:10px;padding:16px 20px;font-size:13px;line-height:20px}
+.page h3{font-size:15px;margin:0 0 6px}.page h4{font-size:13px;margin:14px 0 4px}
+.page ul{margin:4px 0;padding-left:18px}.page li{margin:2px 0}
+.page .src{color:var(--g11);font-size:12px}
+.page code{font-size:12px;background:var(--g2);padding:0 4px;border-radius:3px}
+table.spec{border-collapse:collapse;font-size:13px;line-height:20px;margin-top:8px;width:100%;background:var(--card)}
+table.spec td,table.spec th{border-top:1px solid var(--g7);padding:6px 10px;vertical-align:top;text-align:left}
+table.spec th{color:var(--g11);font-weight:500}
+table.spec td:first-child{white-space:nowrap;font-weight:600}
+table.spec tr.ask td:first-child{color:#b3261e}
+.map{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.map .card h3{font-size:15px;margin:0 0 6px}.map .card p{margin:4px 0}
+.gone{color:var(--g11);text-decoration:line-through}
+@media (max-width:900px){.pair,.three,.map{grid-template-columns:1fr}}
+</style><style>
+.dlg{background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:18px 22px}
+.dlg .hd{display:flex;align-items:baseline;gap:10px;margin:0 0 12px}.dlg .hd b{font-size:16px}
+.pick{display:inline-flex;border:1px solid var(--g7);border-radius:6px;overflow:hidden;margin:0 0 14px;flex-wrap:wrap}
+.pick span{padding:4px 12px;font-size:13px;color:var(--g11);border-right:1px solid var(--g7)}.pick span:last-child{border-right:none}
+.pick .on{background:var(--g12);color:#fff}
+.pick em{font-style:normal;color:inherit;opacity:.75}
+.bk{display:flex;gap:10px;align-items:baseline;margin:0 0 10px}.bk b{font-size:15px}
+.lane{display:grid;grid-template-columns:64px 200px 1fr;gap:12px;align-items:center;margin:6px 0;font-size:13px}
+.lane .nm{font-size:12px;color:var(--g11)}
+.bar{height:8px;border-radius:4px;background:var(--g3);position:relative;overflow:hidden}.bar i{position:absolute;left:0;top:0;bottom:0;background:#7fa894;border-radius:4px}
+.bar.px i{background:#9cb8d4}
+.chips span{display:inline-block;width:10px;height:10px;border:1.5px solid #c9a24a;border-radius:2px;margin-right:3px}
+table.ov{border-collapse:collapse;width:100%;font-size:13px;line-height:20px;margin-top:10px}
+table.ov th{font-size:12px;color:var(--g11);font-weight:500;text-align:left;padding:4px 8px;border-bottom:1px solid var(--g6)}
+table.ov td{padding:6px 8px;border-bottom:1px solid var(--g6);vertical-align:top}
+table.ov .pg{color:var(--g11);font-size:12px}
+table.ov .ok{background:none;padding:0;color:var(--done)}
+.new{outline:2px dashed var(--a9);outline-offset:3px;border-radius:4px}
+.del{outline:2px dashed #d0574f;outline-offset:3px;border-radius:4px}
+.note{font-size:12px;line-height:18px;color:var(--g11);margin-top:10px}
+.lsec{font-size:12px;color:var(--g11);font-weight:600;margin:16px 0 4px}
+.lrow{padding:6px 0;border-top:1px solid var(--g6)}.lrow p{margin:0}
+</style></head><body><div class="doc">
+<h1>书房弹框跟上读法（12-04，补 reading-redesign-1203 ④）</h1>
+<p class="lead">问题：总控书房块已经照 12-03 设计稿改了，但「打开书房 →」弹框里的<b>切书按钮、整本进度表、下面的书单</b>还按旧状态排，不看读法——跟课读的 CTM 标「排队」、Epp 标「暂停」，CTM 还有「自己读 · 还没排日子」和「共 79 段 · 预计 2027-02-20 读完」；代读的 Models 像自己读的书一样写「下一段」。下面是改后的样子。<b>蓝虚框＝新的或改的，红虚框＝去掉的。</b>弹框标题、说明、关闭，以及自己读 / 按星期读的书，一律不动。</p>
+
+<h2>① 切书按钮：标读法，不标旧状态</h2>
+<p class="lead">括号里写这本书的读法；只有自己读的书才可能再带「暂停 / 排队」。顺序：自己读（在读 → 按星期读 → 暂停 → 排队）→ 代读 → 跟课读。</p>
+<div class="card">
+<p class="meta">现在</p>
+<div class="pick"><span>C 语言（按星期读）</span><span>数据结构（按星期读）</span><span>Models</span><span class="on">CTM（排队）</span><span>Epp（暂停）</span></div>
+<p class="meta">改后</p>
+<div class="pick"><span>C 语言（按星期读）</span><span>数据结构（按星期读）</span><span class="new">Models<em>（代读）</em></span><span class="on new">CTM<em>（跟课读）</em></span><span class="new">Epp<em>（跟课读）</em></span></div>
+</div>
+
+<h2>② 跟课读的书（CTM）：只有「主课讲」和「课后读」</h2>
+<p class="lead">设计稿 12-03 原话：「点书名打开现在那个整本进度表（主课讲到哪、课后读到哪）」「Epp、CTM 只留课后读，不再有整本自读进度」。所以去掉「自己读」那一行和那一列，别的照旧。</p>
+<div class="pair">
+<div class="dlg">
+<p class="meta" style="margin:0 0 8px">现在</p>
+<div class="bk"><b>Concepts, Techniques, and Models of Computer Programming</b><span class="meta">没设目标日期</span></div>
+<div class="lane"><span class="nm">主课讲</span><div class="bar"><i style="width:21%"></i></div><span>讲到 p.165（D1–D3）· 下一讲 D4 · 12-08</span></div>
+<div class="lane"><span class="nm">课后读</span><span class="chips"><span></span><span></span><span></span></span><span>还欠 3 处 · 47 页</span></div>
+<div class="lane del"><span class="nm">自己读</span><div class="bar"></div><span>排队 · 还没排日子</span></div>
+<table class="ov"><tr><th>章节</th><th>页</th><th>主课讲</th><th>课后读</th><th class="del">自己读</th></tr>
+<tr><td>Ch1</td><td class="pg">pp.1–28</td><td><span class="ok">✓</span> D1 · 11-12</td><td>☐ pp.9–11…</td><td class="del">3 段 · 还没排日子</td></tr>
+<tr><td>Ch2 §2.1–2.3</td><td class="pg">pp.29–55</td><td>—</td><td>—</td><td class="del">3 段 · 还没排日子</td></tr></table>
+</div>
+<div class="dlg">
+<p class="meta" style="margin:0 0 8px">改后</p>
+<div class="bk"><b>Concepts, Techniques, and Models of Computer Programming</b><span class="meta">跟课读 · 编程范式（CTM）</span></div>
+<div class="lane"><span class="nm">主课讲</span><div class="bar"><i style="width:21%"></i></div><span>讲到 p.165（D1–D3）· 下一讲 D4 · 12-08 · <span class="meta">预计 01-05 讲完</span></span></div>
+<div class="lane"><span class="nm">课后读</span><span class="chips"><span></span><span></span><span></span></span><span>还欠 3 处 · 47 页 · <span class="meta">最早原排 12-06</span></span></div>
+<table class="ov"><tr><th>章节</th><th>页</th><th>主课讲</th><th>课后读</th></tr>
+<tr><td>Ch1 Introduction to Programming Concepts</td><td class="pg">pp.1–28</td><td><span class="ok">✓</span> D1 · 11-12</td><td>☐ pp.9–11、14–16、20、22、42–47、49–50<br><span class="meta">12-06</span></td></tr>
+<tr><td>Ch2 §2.1–2.3</td><td class="pg">pp.29–55</td><td>—</td><td>—</td></tr>
+<tr><td>Ch3 §3.5–3.7</td><td class="pg">pp.166–209</td><td>D4 · 12-08</td><td>开课时定</td></tr>
+<tr><td colspan="4" class="meta">另外 13 节 <span class="lnk" style="float:right">展开</span></td></tr>
+<tr><td>Ch10–Ch12</td><td class="pg">pp.679–778</td><td colspan="2">这本不读 · 留到 C5 编程语言理论</td></tr></table>
+<p class="note">书名后面的「没设目标日期」换成「跟课读 · &lt;课程名&gt;」：跟课读的书没有自己的读完日期，也没有「设目标日期」。</p>
+</div></div>
+
+<h2>③ 代读的书（Models）：一行「代读」，每节看要点</h2>
+<p class="lead">代读只管「要点写到哪」：上面一行进度，表里每节写这一节的要点写了几段，写过的可以直接点开看。读法本来是自己读的那几段（Models 第 1 段是 12-03 你自己读的）照旧显示「自己读过」。</p>
+<div class="dlg" style="max-width:820px">
+<div class="bk"><b>Models（Mark Manson）</b><span class="meta">代读 · 预计 01-29 写完 · 没设目标日期</span></div>
+<div class="lane new"><span class="nm">代读</span><div class="bar px"><i style="width:8%"></i></div><span>要点 1 / 26 段 · 今天第 2 段已写 · <span class="meta">下一段 12-05</span></span></div>
+<table class="ov"><tr><th>章节</th><th>页</th><th class="new">代读</th></tr>
+<tr><td>序言 + 给女性与 LGBT 读者的话</td><td class="pg">pp.6–17</td><td>自己读过 · 12-03</td></tr>
+<tr><td>引言：Movement</td><td class="pg">pp.17–28</td><td><span class="ok">✓</span> 要点 · 12-04 <span class="lnk">看要点</span></td></tr>
+<tr><td>Ch1 不需要感（上）</td><td class="pg">pp.29–45</td><td>下一段 · 12-05</td></tr>
+<tr><td>Ch1 不需要感（下）</td><td class="pg">pp.46–62</td><td class="meta">还没写</td></tr>
+<tr><td colspan="3" class="meta">另外 22 节 <span class="lnk" style="float:right">展开</span></td></tr></table>
+<p class="note">「看要点」和今日卡、书房块上的「看要点」是同一个：在右栏阅读框里打开那一段，并记一笔「要点已看」。</p>
+</div>
+
+<h2>④ 弹框下半的书单：跟课读的书不进来，代读单列一节</h2>
+<p class="lead">跟课读的书已经在总控书房块的「主课教材（跟课读）」里，弹框书单不再列它（也就不会出现「排队 · 共 79 段」）。代读的书从「书房 · 也在读」里挪到新的一节「代读」，写要点进度，不写「下一段 … 读」。</p>
+<div class="pair">
+<div class="dlg">
+<p class="meta" style="margin:0 0 8px">现在</p>
+<p class="lsec">按星期读　2</p>
+<div class="lrow"><p><b>Effective C（第 2 版）</b></p><p class="meta">下一节 12-07：Ch1 起步 · pp.1–11</p></div>
+<div class="lrow"><p><b>算法（第 4 版）</b></p><p class="meta">下一节 12-08：§1.3 背包、队列和栈 · pp.74–107</p></div>
+<div class="del"><p class="lsec">排队　1</p>
+<div class="lrow"><p><b>Concepts, Techniques, and Models …</b></p><p class="meta">共 79 段 · 预计 2027-02-20 读完</p></div></div>
+<p class="lsec">书房 · 也在读</p>
+<div class="lrow del"><p><b>Models（Mark Manson）</b></p><p class="meta">下一段 12-05：Ch1 不需要感（上） · pp.29–45</p></div>
+</div>
+<div class="dlg">
+<p class="meta" style="margin:0 0 8px">改后</p>
+<p class="lsec">按星期读　2</p>
+<div class="lrow"><p><b>Effective C（第 2 版）</b></p><p class="meta">下一节 12-07：Ch1 起步 · pp.1–11</p></div>
+<div class="lrow"><p><b>算法（第 4 版）</b></p><p class="meta">下一节 12-08：§1.3 背包、队列和栈 · pp.74–107</p></div>
+<div class="new"><p class="lsec">代读　1</p>
+<div class="lrow"><p><b>Models（Mark Manson）</b> <span class="tag px">代读</span></p><p class="meta">要点 1 / 26 段 · 下一段 12-05：Ch1 不需要感（上） · pp.29–45</p><p class="acts"><span class="lnk">看要点 →</span></p></div></div>
+<p class="lsec">书房 · 也在读</p>
+<p class="meta">还没有。跟总控说「我想读《…》」，学根登记这本书、切好每天一段、算出读完日期。</p>
+</div></div>
+<p class="note">「看要点 →」打开最近写的那一段。「排队」「书房 · 在读」「书房 · 也在读」里只剩自己读的书；这一节没有书时照旧不出标题。</p>
+
+<h2>⑤ 总控书房块：主课教材的书名能点</h2>
+<p class="lead">12-03 设计稿写了「点书名打开整本进度表」，现在没做。改后：点「CTM」「Epp」打开书房弹框，切书按钮直接选中这本（落在②那张表）。只改书名变成链接，样子不变。</p>
+<div class="card" style="max-width:460px">
+<p class="sub">主课教材（跟课读）</p>
+<div class="row"><p class="nm"><b class="lnk new">CTM</b><span class="meta">课后读 3 条没读</span></p></div>
+<div class="row"><p class="nm"><b class="lnk new">Epp</b><span class="meta">课后读 5 条没读</span></p></div>
+</div>
+
+<h2>⑥ 改动清单与要你定的</h2>
+<table class="spec">
+<tr><th>项</th><th>怎么做</th><th>谁做</th></tr>
+<tr><td>界面 1</td><td>切书按钮标读法（①）；跟课读的进度表去掉自己读行与列、书名旁写「跟课读 · 课程名」（②）；代读的进度表一行「代读」+ 每节要点格（③）。进度表数据 <code>shelf.overview</code> 没有读法，界面按 slug 对上 <code>shelf.list</code> 里的 <code>mode</code>、<code>digests</code>，不改后端。</td><td>MiniMax（极细任务单）</td></tr>
+<tr><td>界面 2</td><td>弹框书单不列跟课读的书、新加「代读」一节（④）；主课教材书名可点、打开弹框并选中这本（⑤）。</td><td>MiniMax（极细任务单）</td></tr>
+<tr><td>文档</td><td>文档站 <code>shelf.md</code>「书房」「整本进度表」两节跟上。</td><td>随界面 2 一起</td></tr>
+<tr class="ask"><td>要你定</td><td><b>真实库要不要清旧状态？</b>CTM 书页还是 <code>status: queued</code>、Epp 是 <code>status: paused</code>（改版前自己读留下的）。界面改好后不会再显示，所以不清也行；清的话把两本的 <code>status</code> 改成 <code>reading</code>、删掉旧的自读分段（12-03 你批过「Epp 的 0/81 段自读排期删掉」），先备份、改完 vault-lint、提交库。我建议<b>清</b>，免得以后别的地方再读到旧状态。</td><td>Claude（你同意后）</td></tr>
+</table>
+</div></body></html>

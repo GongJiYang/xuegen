@@ -1,0 +1,131 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>历史与撤销 · 设计稿（11-18）</title>
+<style>
+:root{--g1:#161615;--g2:#1c1c1b;--g3:#232322;--g4:#2a2a29;--g6:#2e2e2c;--g7:#3e3e3b;--g8:#62625f;--g11:#a9a9a3;--g12:#ededeb;--a6:#1d4a6b;--a9:#1aa3ff;--a11:#6cc3ff;--done:#6cc092;--warn:#e0b25c;--paper:#161615;--hlb:#e0b25c}
+*{box-sizing:border-box}
+body{margin:0;background:#0e0e0d;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1400px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h3{font-size:15px;margin:40px 0 6px}
+.lead,.note{color:var(--g11);margin:0 0 14px;max-width:110ch}.note b,.lead b{color:var(--g12)}
+.lnk{color:var(--a11);font-size:12px;line-height:16px;font-weight:500}
+.sub,.m{font-size:12px;line-height:16px;color:var(--g11)}
+.chg{outline:1px dashed var(--hlb);outline-offset:4px;border-radius:3px;position:relative}
+.chg::after{content:attr(data-n);position:absolute;top:-12px;right:-12px;background:var(--hlb);color:#1a1405;font-size:12px;line-height:16px;font-weight:700;border-radius:8px;padding:0 5px}
+.ask{outline-color:#ff8a8a}.ask::after{background:#ff8a8a}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
+.cap{font-size:12px;color:var(--g11);margin-bottom:6px}
+/* dialog */
+.dlg{width:640px;background:var(--g1);border:1px solid var(--g7);border-radius:12px;overflow:hidden}
+.dlg-h{display:flex;align-items:baseline;gap:12px;padding:16px 24px 12px;border-bottom:1px solid var(--g6)}
+.dlg-h b{font-size:16px;line-height:24px}.dlg-h .x{margin-left:auto;font-size:12px;color:var(--g11)}
+.dlg-b{padding:8px 24px 24px}
+.sec{padding:12px 0;border-bottom:1px solid var(--g4)}
+.sec h4{margin:0 0 6px;font-size:14px;line-height:20px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+.sec h4 .m{font-weight:400}.sec h4 .lnk{margin-left:auto}
+.ln{display:flex;gap:12px;align-items:baseline;padding:4px 0}
+.ln .t{flex:1;min-width:0}
+.btn2{border:1px solid var(--g7);border-radius:4px;padding:1px 8px;font-size:12px;line-height:16px;color:var(--g12)}
+.ok{color:var(--done)}.wn{color:var(--warn)}
+ul.iss{margin:4px 0 0;padding-left:18px;font-size:12px;line-height:16px;color:var(--g11)}ul.iss li{margin:2px 0}
+code{font:12px ui-monospace,Menlo,monospace;color:var(--g11)}
+/* panel */
+.panel{background:var(--paper);border:1px solid var(--g7);border-radius:10px;padding:16px 20px}
+.ph{font-size:16px;line-height:24px;font-weight:600;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+.row{display:flex;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--g3)}
+.row .t{flex:1}.row .dots{color:var(--g11);padding:0 4px;border-radius:4px}
+.row .dots.on{background:var(--g4);color:var(--g12)}
+.menu{position:absolute;right:0;top:28px;width:200px;background:var(--g2);border:1px solid var(--g7);border-radius:8px;padding:4px 0;box-shadow:0 8px 24px #0008;z-index:2}
+.menu div{padding:6px 12px}.menu div:hover{background:var(--g4)}
+.fold{padding:8px 0;font-size:12px;line-height:16px;color:var(--g11)}
+.confirm{width:440px;background:var(--g1);border:1px solid var(--g7);border-radius:12px;padding:20px 24px}
+.confirm b{font-size:16px;line-height:24px;display:block;margin-bottom:8px}
+.confirm p{margin:0 0 8px;color:var(--g11)}
+.acts{display:flex;gap:12px;justify-content:flex-end;margin-top:16px}
+.prim{background:var(--g12);color:#111;border-radius:4px;padding:2px 12px;font-weight:600}
+/* popover */
+.pop{width:360px;background:var(--g2);border:1px solid var(--g7);border-radius:8px;padding:8px 0}
+.pop .gh{font-size:12px;line-height:16px;color:var(--g11);padding:6px 14px}
+.pop .it{padding:6px 14px;display:flex;justify-content:space-between}
+.pop .it .m{margin-left:12px}
+/* chat */
+.chat{width:560px;background:var(--paper);border:1px solid var(--g7);border-radius:10px;padding:16px 20px}
+.err{font-size:12px;line-height:16px;color:var(--g11);border-left:2px solid var(--g7);padding:2px 10px;margin:8px 0}
+.msg{margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;line-height:20px;margin-top:8px}
+th,td{border-bottom:1px solid var(--g6);padding:6px 10px;text-align:left;vertical-align:top}
+th{color:var(--g11);font-weight:500}
+</style>
+<div class="doc">
+<h1>历史与撤销 · 设计稿（P4 第 1 份，11-18 用户已批）</h1>
+<p class="lead">库里每次改动都记了一条 jj（收课、改计划、顺延、自报、卡片、偏好、停用……），但界面上看不到，撤销也分散：计划只能撤「这一轮」、收课要在课程会话里让学根去撤、「读完了」只有 10 秒。改成：<b>总控顶栏一个「改动记录」入口</b>，按天列出改了什么（人话，不出现提交号、脚本名），<b>每门课最新的那条</b>可以直接撤销。</p>
+
+<h3>A · 入口：总控顶栏，和「技能与设置」并排</h3>
+<div class="pair">
+<div class="panel" style="padding:10px 16px">
+  <div class="ln" style="font-size:12px;line-height:16px"><span class="t m">C1 · 第 3 周 预计 12-20 收尾 · 今天 0 / 3 项 · 本周 1 / 12 项 · …</span><span class="lnk chg" data-n="A">改动记录</span><span class="lnk">技能与设置</span><span class="lnk">让总控说说今天</span></div>
+</div>
+<div><p class="note">只在总控有这个入口（改动大多是总控和收课做的；一处看，一处撤）。课程会话不加。原「动态」卡上的「撤销这次改动」保留（刚改完马上撤，最顺手），它撤的就是这里最上面那几条。</p></div>
+</div>
+
+<h3>B · 「改动记录」弹框</h3>
+<div class="pair">
+<div class="dlg">
+  <div class="dlg-h"><b>改动记录</b><span class="m">只列学根改的；最近 30 天</span><span class="x">关闭</span></div>
+  <div class="dlg-b">
+    <div class="sec"><h4>今天 · 11-18 周三</h4>
+      <div class="ln"><span class="m" style="width:40px">14:05</span><span class="t">停用 · CTM</span><span class="lnk chg" data-n="B1">撤销</span></div>
+    </div>
+    <div class="sec"><h4>昨天 · 11-17 周二</h4>
+      <div class="ln"><span class="m" style="width:40px">18:46</span><span class="t">收课 · CTM D5 <span class="m">· 勾了 D5，写了 4 张概念页</span></span><span class="m">已被后面的改动盖过</span></div>
+      <div class="ln"><span class="m" style="width:40px">10:41</span><span class="t">做卡片 · 离散 谓词与量词 <span class="m">· 6 张</span></span><span class="lnk">撤销</span></div>
+    </div>
+    <div class="sec"><h4>11-16 周一</h4>
+      <div class="ln"><span class="m" style="width:40px">19:06</span><span class="t">自报学过 · 离散 D4</span><span class="lnk">撤销</span></div>
+      <div class="ln"><span class="m" style="width:40px">18:51</span><span class="t">收课 · 离散 D4</span><span class="m"></span></div>
+      <div class="ln"><span class="m" style="width:40px">09:19</span><span class="t">改计划 · 离散、CTM、C 语言、算法 <span class="m">· 4 门一起</span></span><span class="m"></span></div>
+      <div class="ln chg" data-n="B2"><span class="m" style="width:40px"></span><span class="t m">▸ 排课后读 5 次 · 书房重画 1 次</span></div>
+    </div>
+    <div class="fold chg" data-n="B3">▸ 手工整理 6 次（迁库、改名、补记……，只能看，不能在这里撤）</div>
+    <div class="fold">▸ 更早（11-09 起）</div>
+  </div>
+</div>
+<div>
+<p class="note"><b>B1</b> 每门课只有<b>最新</b>那条有「撤销」；同一门课更早的条目不出按钮，后面写着为什么（「已被后面的改动盖过」只在用户点开 / 悬停时出现，平时那一格空着，免得满屏灰字）。撤销后这条变成灰的「已撤销」，并新增一条「撤销 · …」记录（jj 本来就这样记），不会真的删历史。</p>
+<p class="note"><b>B2</b> 同一时刻一串小改动（排课后读、书房重画）收成一行，点开看。</p>
+<p class="note"><b>B3</b> 不是学根写的提交（描述不是「收课 / 计划 / 顺延 / 开周期 / 自报 / 存档点 / 偏好 / 卡片 / 停用 / 恢复 / 排课后读」开头的）归进「手工整理」，只能看。</p>
+<p class="note">每行文案：<b>动作 · 课程短名 + 课次</b>，后面小字一句结果（勾了哪些、写了几页、几张卡）。动作词：收课、改计划、顺延、开周期、自报学过、存档、记偏好、做卡片、停用、恢复。课程用短名（离散、CTM），与周表格一致。</p>
+</div>
+</div>
+
+<h3>C · 点「撤销」：先说清楚会退回什么</h3>
+<div class="pair">
+<div class="confirm">
+  <b>撤销「收课 · CTM D5」？</b>
+  <p>课程页退回到 11-17 收课前：D5 不再算学过，下一节回到 D5。</p>
+  <p>这次新写的 4 张概念页和 6 张卡片<b>保留</b>，要删在聊天里说。Anki 里已同步的卡不动。</p>
+  <div class="acts"><span>取消</span><span class="prim">撤销</span></div>
+</div>
+<div><p class="note">每种动作的说明不同（改计划：「4 门课的排期退回到 11-16 09:19 之前」；做卡片：「卡片页退回，Anki 里已同步的 6 张不动，要删在 Anki 里删」）。默认焦点在「取消」。撤不了时（文件在那之后被别处改过）按钮仍在，点了说原因，不静默失败。撤销进行中这一行写「正在撤销…」，完成后周表格、今天、总进度跟着刷新。</p></div>
+</div>
+
+<h3>D · 要用户定的（11-18 用户已定：四条都按建议）</h3>
+<table>
+<tr><th>#</th><th>问题</th><th>建议</th></tr>
+<tr><td>1</td><td>入口放哪</td><td>总控顶栏「改动记录」（本稿）。另一种：放进「技能与设置」弹框当一块——少一个入口，但藏得深。</td></tr>
+<tr><td>2</td><td>能撤到多远</td><td>每门课只撤最新一条（本稿）。要连撤，撤完一条后下一条自动变成可撤。</td></tr>
+<tr><td>3</td><td>「做卡片」要不要能撤</td><td>能撤卡片页，Anki 不动（本稿）。或者干脆不给撤，只能看。</td></tr>
+<tr><td>4</td><td>课程会话里的「/撤销收课」</td><td>保留（在课上撤最顺手），两边撤的是同一件事。</td></tr>
+</table>
+
+<h3>E · 后端（Devin，单独一张单）</h3>
+<p class="note"><code>history.list { days }</code>：读 jj（<code>--ignore-working-copy</code>），按描述前缀分类成 <code>{ id, at, action, slugs, lesson, summary, undoable, reason }</code>，手工提交标 <code>manual</code>；<code>history.undo { id }</code>：收课走 <code>course_close undo</code>、计划类走 <code>plan-undo</code>、卡片 / 偏好 / 停用走 jj 恢复那次改动的文件，拒绝时返回原因。界面只认这两个。</p>
+
+<h3>F · 依据</h3>
+<table>
+<tr><th>#</th><th>规则</th><th>本稿怎么做</th></tr>
+<tr><td>1</td><td>状态收敛：一件事一个地方（11-15）</td><td>改动只在「改动记录」看和撤；动态卡上的「撤销这次改动」是同一条的快捷方式</td></tr>
+<tr><td>2</td><td>不出现脚本名、路径、提交号（G4）</td><td>只写动作 + 课程短名 + 一句结果</td></tr>
+<tr><td>3</td><td>危险操作先确认、说清后果（NN/g、HIG）</td><td>确认框写清退回什么、保留什么，默认焦点「取消」</td></tr>
+<tr><td>4</td><td>少即是多（Bear）</td><td>一行一条，按钮只在能撤的行；小改动折叠</td></tr>
+<tr><td>5</td><td>出错要说原因（HAX）</td><td>撤不了时说为什么，不静默</td></tr>
+</table>
+</div>

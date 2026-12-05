@@ -1,0 +1,291 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>总控改成对话优先</title><style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g4:#e8e8e7;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a4:#d6ecfb;--a9:#1aa3ff;--a11:#0a65a0;--warn:#8a5a00;--done:#2f7a50;--card:#fff;--side:#f3f3f1}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1320px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:116ch}.lead b{color:var(--g12)}
+.note{font-size:12px;line-height:18px;color:var(--g11);margin-top:8px;max-width:116ch}
+.new{outline:2px dashed var(--a9);outline-offset:2px;border-radius:6px}
+
+/* 窗口 */
+.win{width:1180px;height:720px;background:var(--g1);border:1px solid var(--g7);border-radius:10px;overflow:hidden;display:flex;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+/* 侧栏 */
+.side{width:248px;flex:none;background:var(--side);border-right:1px solid var(--g6);display:flex;flex-direction:column;padding:10px 8px;font-size:13px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 10px}.brand b{font-size:15px}.brand .sp{flex:1}.ic{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;color:var(--g11);border-radius:4px;font-size:13px}
+.it{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:6px;color:var(--g12);white-space:nowrap}
+.it .gl{width:18px;text-align:center;color:var(--g11);font-size:13px}
+.it .bd{margin-left:auto;font-size:12px;color:var(--g11)}
+.it .bd.hot{color:var(--a11);font-weight:600}
+.it.on{background:var(--g4);font-weight:600}
+.grp{font-size:12px;color:var(--g11);padding:14px 8px 4px;display:flex}.grp .sp{flex:1}
+.it .dot{width:7px;height:7px;border-radius:50%;background:var(--a9);margin-left:auto;flex:none}
+.it .ring{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--g8);margin-left:auto;flex:none}
+.it .run{font-size:11px;color:var(--a11);margin-left:auto}
+.it small{color:var(--g11);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.scroll{flex:1;overflow:hidden}
+.foot{border-top:1px solid var(--g6);padding-top:8px;margin-top:6px}
+.cyc{font-size:12px;color:var(--g11);padding:0 8px 6px}
+.cyc b{color:var(--g12);font-weight:600}
+.bar{height:4px;border-radius:2px;background:var(--g6);margin:4px 8px 8px;position:relative;overflow:hidden}.bar i{position:absolute;left:0;top:0;bottom:0;width:36%;background:var(--a9)}
+/* 主区 */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:46px;display:flex;align-items:center;gap:14px;padding:0 20px;flex:none;font-size:13px;color:var(--g11)}
+.top b{color:var(--g12);font-size:15px}.top .sp{flex:1}
+.col{width:700px;margin:0 auto;flex:1;overflow:hidden;padding-top:4px}
+.p{font-size:15px;line-height:25px;margin:0 0 12px}
+.you{display:flex;justify-content:flex-end;margin:0 0 14px}.you span{background:var(--g3);border-radius:16px;padding:8px 14px;font-size:15px;line-height:23px;max-width:80%}
+.fold{font-size:12px;color:var(--g11);margin:0 0 10px}
+.comp{width:700px;margin:8px auto 16px;border:1px solid var(--g7);border-radius:22px;background:var(--card);padding:8px 10px 8px 14px;display:flex;align-items:center;gap:10px;flex:none}
+.comp .plus{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--g11);font-size:18px}
+.comp .ph{flex:1;font-size:15px;color:var(--g8)}
+.comp .chip{font-size:12px;color:var(--g11);border:1px solid var(--g7);border-radius:12px;padding:1px 8px}
+.comp .send{width:30px;height:30px;border-radius:50%;background:var(--g12);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+/* 今日卡 */
+.today{border:1px solid var(--g7);border-radius:12px;background:var(--card);padding:12px 16px;margin:0 0 16px}
+.today .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.today .hd b{font-size:15px}.today .hd span{font-size:12px;color:var(--g11)}.today .hd .sp{flex:1}
+.lane{font-size:12px;color:var(--g11);margin:8px 0 2px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--g6);font-size:14px}
+.row .ck{width:14px;height:14px;border:1.5px solid var(--g8);border-radius:50%;flex:none}.row .ck.sq{border-radius:3px}
+.row .t{flex:1;min-width:0}.row .t small{display:block;font-size:12px;line-height:16px;color:var(--g11)}
+.row .go{font-size:13px;color:var(--a11);white-space:nowrap}
+.row .go.pri{background:var(--g12);color:#fff;border-radius:6px;padding:2px 10px}
+.tomorrow{font-size:12px;color:var(--g11);margin-top:8px}
+/* 计划本页 */
+.page{flex:1;overflow:hidden;padding:4px 28px}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--g6);margin:0 0 10px;font-size:13px}.tabs span{padding:6px 0;color:var(--g11)}.tabs .on{color:var(--g12);border-bottom:2px solid var(--g12);font-weight:600}
+table.wk{border-collapse:collapse;width:100%;font-size:12px;line-height:16px;background:var(--card)}
+table.wk th,table.wk td{border:1px solid var(--g6);padding:6px 6px;vertical-align:top;text-align:left}
+table.wk th{font-weight:600}.wk .lab{color:var(--g11);width:72px}.wk .now{background:var(--g3)}
+.blocks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.blk{border:1px solid var(--g7);border-radius:10px;background:var(--card);padding:10px 14px;font-size:13px}
+.blk b{font-size:14px}.blk .meta{font-size:12px;color:var(--g11)}
+.pb{height:6px;border-radius:3px;background:var(--g6);margin:4px 0 8px;position:relative;overflow:hidden}.pb i{position:absolute;left:0;top:0;bottom:0;background:var(--a9)}
+.ask{position:absolute;right:24px;bottom:20px;background:var(--g12);color:#fff;border-radius:18px;padding:7px 14px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+/* 钉板（右） */
+.rail{width:240px;flex:none;border-left:1px solid var(--g6);padding:14px 14px;font-size:12px;line-height:18px;color:var(--g11)}
+.rail b{color:var(--g12);font-size:13px}.rail ul{margin:4px 0 12px;padding-left:16px}.rail li{margin:3px 0;color:var(--g12)}
+table.spec{border-collapse:collapse;font-size:13px;line-height:20px;margin-top:8px;width:100%;background:var(--card)}
+table.spec td,table.spec th{border-top:1px solid var(--g7);padding:6px 10px;vertical-align:top;text-align:left}
+table.spec th{color:var(--g11);font-weight:500}
+table.spec td:first-child{white-space:nowrap;font-weight:600}
+table.spec tr.ask2 td:first-child{color:#b3261e}
+.mini{display:flex;gap:16px;align-items:flex-start}
+</style></head><body><div class="doc">
+
+<h1>总控改成「对话优先」（12-05 设计稿 · 第 2 版，已批）</h1>
+<p class="lead">现在：总控页左边是一长条计划面板（今天、明天、周表、领域、总进度、书房、卡片），右边只有一条窄窄的聊天；会话靠顶上的标签切换。<br>
+<b>改成：</b>像 ChatGPT 那样，<b>左边一条侧栏</b>管导航（今天 / 计划本 / 书房 / 领域 / 卡片，下面是<b>按科目分的文件夹</b>），<b>中间是对话</b>。今天要做的事收成对话顶上的一张<b>今日卡</b>；周表、书房、进度这些大块挪进侧栏里各自的<b>页面</b>，要看时点开。<br>
+蓝色虚线框 = 跟现在比变化最大的地方。窗口按 1280×780 等比缩小，Bear 浅色。</p>
+
+<h2>① 今天（总控）：今日卡 + 对话</h2>
+<div class="win">
+  <div class="side new">
+    <div class="brand"><b>学根</b><span class="sp"></span><span class="ic">⌕</span><span class="ic">◧</span></div>
+    <div style="height:2px"></div>
+    <div class="it on"><span class="gl">◉</span>今天<span class="bd hot">0 / 3</span></div>
+    <div class="it"><span class="gl">▦</span>计划本<span class="bd">本周 0 / 9</span></div>
+    <div class="it"><span class="gl">❒</span>书房<span class="bd">2 本在读</span></div>
+    <div class="it"><span class="gl">◇</span>领域<span class="bd">16 个词</span></div>
+    <div class="it"><span class="gl">▤</span>卡片<span class="bd">Anki 42 到期</span></div>
+    <div class="scroll new">
+      <div class="grp">科目<span class="sp"></span><span title="新建文件夹" style="color:var(--a11)">＋ 文件夹</span></div>
+      <div class="it"><span class="gl">▾</span>离散数学<span class="dot" title="今天要上"></span></div>
+      <div class="it" style="padding-left:30px"><small style="color:var(--g12)">课 · D5</small></div>
+      <div class="it" style="padding-left:30px"><small style="color:var(--g12)">陪读 · Epp §1.1–1.2</small></div>
+      <div class="it" style="padding-left:30px"><small style="color:var(--g12)">问一问 · 量词的否定</small></div>
+      <div class="it" style="padding-left:30px"><small style="color:var(--a11)">＋ 在离散数学里问</small></div>
+      <div class="it"><span class="gl">▸</span>编程范式<span class="dot"></span></div>
+      <div class="it"><span class="gl">▸</span>C 语言<span class="ring"></span></div>
+      <div class="it"><span class="gl">▸</span>考研数学 <small>我建的</small></div>
+    </div>
+    <div class="foot">
+      <div class="cyc"><b>C1 · 第 5 周</b>　预计 12-20 收尾</div>
+      <div class="bar"><i></i></div>
+      <div class="it"><span class="gl">⚙</span>技能与设置</div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="top"><b>今天</b><span>12-05 周六 · 低强度日</span><span class="sp"></span><span>上下文 3%</span><span>⋯</span></div>
+    <div class="col">
+      <div class="today new">
+        <div class="hd"><b>今天要做的</b><span>0 / 3</span><span class="sp"></span><span class="go" style="font-size:12px;color:var(--a11)">打印</span></div>
+        <div class="lane">上课 · 之前没上的 12 节，开课后后面的课跟着挪</div>
+        <div class="row"><span class="ck"></span><span class="t">离散数学（Epp）D5 起 6 节<small>原排 11-16</small></span><span class="go pri">开课</span></div>
+        <div class="row"><span class="ck"></span><span class="t">编程范式（CTM）D5 起 6 节<small>原排 11-17</small></span><span class="go">开课</span></div>
+        <div class="lane">阅读</div>
+        <div class="row"><span class="ck sq"></span><span class="t">课后读 · Epp §1.1–1.2<small>原排 11-17</small></span><span class="go">陪读</span></div>
+        <div class="row"><span class="ck sq"></span><span class="t">自己读 · HTSP pp.11–20<small>第 2 / 3 段</small></span><span class="go">陪读</span></div>
+        <div class="lane">复习</div>
+        <div class="row"><span class="ck"></span><span class="t">Anki · 今天 42 张</span><span class="go">打开 Anki</span></div>
+        <div class="tomorrow">明天：周日 · 休息日　·　<span style="color:var(--a11)">看这周 →</span></div>
+      </div>
+      <div class="fold">▸ 今日简报（学根 08:00 写的）</div>
+      <div class="you"><span>这周离散只剩两天了，能不能把 D6 挪到下周一？</span></div>
+      <p class="p">可以。D6 挪到 12-07（周一）后，D7–D10 各往后一天，C1 收尾从 12-20 变成 12-21。改动已经标在计划本的周表上了。</p>
+      <p class="fold">▸ 改了计划：离散数学 D6 → 12-07（共 5 节顺延一天）　<span style="color:var(--a11)">撤销</span></p>
+    </div>
+    <div class="comp"><span class="plus">＋</span><span class="ph">问学根，或输入 / 查看功能</span><span class="chip">DeepSeek V4.1</span><span class="send">↑</span></div>
+  </div>
+</div>
+<p class="note">顶上那条统计（C1 第 5 周 · 今天 0/1 · 本周 0/9 · 书房 2 本 · Anki 42 · 卡片同步）拆进侧栏：每个入口右边一个小数字，周期进度放侧栏底部。原来右边那列「动态」（总控改了什么）变成对话里折起来的一行「改了计划：… 撤销」。输入框下面的「默认 / 大白话 / 细讲 / 深度」去掉（已批：讲课风格交给 AI）；「＋」就是原来的「/」菜单。</p>
+
+<h2>② 点科目文件夹里的课：课程会话占满中间</h2>
+<p class="lead">顶上的会话标签不要了，会话都收在侧栏的<b>科目文件夹</b>里切换。正在说话的会话在侧栏里显示「回答中…」，<b>切走不打断</b>（这要 ROUTE 4b，一个会话一个进程；4b 做完前，切走时还是先问一句）。钉板从左边挪到右边，可以收起。</p>
+<div class="win" style="height:600px">
+  <div class="side">
+    <div class="brand"><b>学根</b><span class="sp"></span><span class="ic">⌕</span><span class="ic">◧</span></div>
+    <div style="height:2px"></div>
+    <div class="it"><span class="gl">◉</span>今天<span class="bd hot">0 / 3</span></div>
+    <div class="it"><span class="gl">▦</span>计划本<span class="bd">本周 0 / 9</span></div>
+    <div class="it"><span class="gl">❒</span>书房<span class="bd">2 本在读</span></div>
+    <div class="it"><span class="gl">◇</span>领域<span class="bd">16 个词</span></div>
+    <div class="it"><span class="gl">▤</span>卡片<span class="bd">Anki 42 到期</span></div>
+    <div class="scroll">
+      <div class="grp">科目<span class="sp"></span><span style="color:var(--a11)">＋ 文件夹</span></div>
+      <div class="it"><span class="gl">▾</span>离散数学</div>
+      <div class="it on new" style="padding-left:30px"><small style="color:var(--g12)">课 · D5</small><span class="run">回答中…</span></div>
+      <div class="it" style="padding-left:30px"><small style="color:var(--g12)">问一问 · 量词的否定</small></div>
+      <div class="it"><span class="gl">▸</span>编程范式<span class="dot"></span></div>
+      <div class="it"><span class="gl">▸</span>C 语言<span class="ring"></span></div>
+    </div>
+    <div class="foot"><div class="cyc"><b>C1 · 第 5 周</b>　预计 12-20 收尾</div><div class="bar"><i></i></div><div class="it"><span class="gl">⚙</span>技能与设置</div></div>
+  </div>
+  <div class="main">
+    <div class="top"><b>离散数学 · D5</b><span>§3.2 量词的否定</span><span class="sp"></span><span>上下文 18%</span><span>课程与计划</span><span>⋯</span></div>
+    <div style="flex:1;display:flex;min-height:0">
+      <div class="col" style="width:600px;flex:none;margin:0 auto;padding-top:8px">
+        <p class="p">一句话：<b>否定号穿过量词时，量词翻面</b>（∀ ↔ ∃），里面的谓词取反。</p>
+        <p class="p">条件句 P(x)→Q(x) 取反得到 P(x)∧¬Q(x)，所以「不是所有 P 都是 Q」等于「有一个 P 不是 Q」。</p>
+        <div style="border-left:2px solid var(--a9);padding-left:12px;margin:0 0 12px"><div style="font-size:12px;color:var(--a11)">检查理解</div><p class="p" style="margin:2px 0">1　写出 ¬∀x∈D, P(x)→Q(x) 的等价形式。</p><div style="font-size:13px;color:var(--g11)">没答　<span style="color:var(--a11)">去回答</span></div></div>
+      </div>
+      <div class="rail new"><b>今日要点</b> <span style="float:right">▾</span>
+        <ul><li><b>全称量词</b>：对所有…都…</li><li><b>存在量词</b>：至少有一个…</li><li><b>量词否定</b>：¬ 穿过时量词翻面</li></ul>
+        <b>检查理解 · 第 2 轮</b> <span style="float:right">▾</span>
+        <ul><li>写出 ¬∀x∈D, P(x)→Q(x) 的等价形式</li></ul>
+        <span style="color:var(--a11)">收起钉板 →</span></div>
+    </div>
+    <div class="comp" style="width:620px;margin-left:calc((100% - 240px - 620px)/2)"><span class="plus">＋</span><span class="ph">问学根</span><span class="chip">总结</span><span class="chip">制卡</span><span class="chip">收课 ▾</span><span class="send">↑</span></div>
+  </div>
+</div>
+<p class="note">「上课」按钮（总结 / 制卡 / 收课 ▾）照旧在输入框里（已批：不改）。点侧栏的「今天」回到总控；科目旁的小圆点 = 今天有课要上，空心圈 = 今天不排。答题栏打开时盖在钉板上面。</p>
+
+<h2>③ 侧栏里的页面：计划本 / 书房 / 领域 / 卡片</h2>
+<p class="lead">原来总控左边那些大块，各自成一页，占满中间。页面里只看、勾选、点按钮；要改计划就点右下角「问总控」，跳回「今天」并把问题带过去。</p>
+<div class="win" style="height:640px">
+  <div class="side">
+    <div class="brand"><b>学根</b><span class="sp"></span><span class="ic">⌕</span><span class="ic">◧</span></div>
+    <div style="height:2px"></div>
+    <div class="it"><span class="gl">◉</span>今天<span class="bd hot">0 / 3</span></div>
+    <div class="it on"><span class="gl">▦</span>计划本<span class="bd">本周 0 / 9</span></div>
+    <div class="it"><span class="gl">❒</span>书房<span class="bd">2 本在读</span></div>
+    <div class="it"><span class="gl">◇</span>领域<span class="bd">16 个词</span></div>
+    <div class="it"><span class="gl">▤</span>卡片<span class="bd">Anki 42 到期</span></div>
+    <div class="scroll"><div class="grp">科目<span class="sp"></span><span style="color:var(--a11)">＋ 文件夹</span></div><div class="it"><span class="gl">▸</span>离散数学<span class="dot"></span></div><div class="it"><span class="gl">▸</span>编程范式<span class="dot"></span></div><div class="it"><span class="gl">▸</span>C 语言<span class="ring"></span></div></div>
+    <div class="foot"><div class="cyc"><b>C1 · 第 5 周</b>　预计 12-20 收尾</div><div class="bar"><i></i></div><div class="it"><span class="gl">⚙</span>技能与设置</div></div>
+  </div>
+  <div class="main" style="position:relative">
+    <div class="top"><b>计划本</b><span>C1 · 第 5 周 · 11-30 — 12-06</span><span class="sp"></span><span class="new" style="color:var(--a11);padding:0 4px">＋ 新计划</span><span style="color:var(--a11)">‹ 上一周</span><span>本周</span><span style="color:var(--a11)">下一周 ›</span></div>
+    <div class="page">
+      <div class="tabs"><span class="on">周</span><span>月</span><span>总进度</span><span>最近改动</span></div>
+      <table class="wk"><tr><th class="lab"></th><th>一 11-30</th><th>二 12-01</th><th>三 12-02</th><th>四 12-03</th><th>五 12-04</th><th class="now">六 12-05 今天</th><th>日 12-06</th></tr>
+      <tr><td class="lab">主课</td><td>↷ 离散 D9</td><td>↷ CTM D9</td><td>↷ 离散 D10</td><td>↷ CTM D10</td><td>○ 两门周核实</td><td class="now"></td><td>休息日</td></tr>
+      <tr><td class="lab">课后读</td><td></td><td></td><td></td><td></td><td></td><td class="now">↷ 离散 §1.1–1.2</td><td></td></tr>
+      <tr><td class="lab">自己读</td><td></td><td></td><td></td><td></td><td></td><td class="now">☐ HTSP pp.11–20</td><td>☐ HTSP pp.21–30</td></tr>
+      <tr><td class="lab">Anki</td><td>Anki</td><td>Anki</td><td>Anki</td><td>Anki</td><td>Anki</td><td class="now">○ 42 张</td><td></td></tr></table>
+      <div class="blocks">
+        <div class="blk"><b>总进度</b> <span class="meta">只算主课</span><div style="margin-top:8px">离散数学（Epp）<span class="meta" style="float:right">4 / 14</span></div><div class="pb"><i style="width:29%"></i></div>编程范式（CTM）<span class="meta" style="float:right">4 / 14</span><div class="pb"><i style="width:29%"></i></div><div class="meta">C1 按现在的进度 12-20 收尾 · 下个周期 C2 预计 12-28 开始</div></div>
+        <div class="blk"><b>本周目标 / 复盘</b><div class="meta" style="margin-top:8px">本周没有周核实</div><div class="meta" style="margin-top:6px">12-11 周五整合日由总控和你一起写</div></div>
+      </div>
+    </div>
+    <span class="ask new">问总控 ↗</span>
+  </div>
+</div>
+<p class="note">书房页 = 现在的书房弹框内容（书 / 论文、每天页数小柱、书单、加一本书）；领域页 = 现在的领域块 + 概念页列表；卡片页 = Anki 到期数 + 牌组 + 待同步的新卡。这几页的内容和按钮都不改，只是换了地方。</p>
+
+<h2>④ 侧栏收起 / 窗口变窄</h2>
+<div class="mini">
+<div class="win" style="width:560px;height:360px">
+  <div class="side new" style="width:52px;padding:10px 6px;align-items:center">
+    <span class="ic" style="margin-bottom:10px">◧</span><div style="height:10px"></div>
+    <span class="ic" style="background:var(--g4)">◉</span><span class="ic">▦</span><span class="ic">❒</span><span class="ic">◇</span><span class="ic">▤</span>
+  </div>
+  <div class="main"><div class="top"><b>今天</b><span class="sp"></span><span>⋯</span></div><div class="col" style="width:440px"><div class="today" style="padding:10px 12px"><div class="hd"><b>今天要做的</b><span>0 / 3</span></div><div class="row"><span class="ck"></span><span class="t">离散数学 D5 起 6 节</span><span class="go pri">开课</span></div></div></div>
+  <div class="comp" style="width:440px"><span class="plus">＋</span><span class="ph">问学根</span><span class="send">↑</span></div></div>
+</div>
+<p class="note" style="max-width:520px">点侧栏左上角 ◧ 收成一列图标（52px），再点展开；记住上次的状态。窗口宽度 &lt; 900px 时侧栏自动收起，点图标临时展开成浮层，选完自动收回。⌘B 切换收起 / 展开。</p>
+</div>
+
+<h2>⑤ 科目文件夹：会话按科目归档</h2>
+<div class="card" style="background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:14px 18px;font-size:13px;line-height:21px">
+<ul style="margin:0;padding-left:18px">
+<li><b>自动建</b>：每个科目（subjects.md 里的）一个文件夹；这门课的课程会话、陪读、问领域、随手问都自动归进来。</li>
+<li><b>自己建</b>：「＋ 文件夹」新建（如「考研数学」「工作」），会话可以拖进去；文件夹可改名、删除（删文件夹不删会话，会话回到它的科目）。</li>
+<li><b>没有「新会话」按钮</b>：要问和某科目有关的问题，在那个文件夹里点「＋ 在 X 里问」——开一个只带这一科背景的会话；和学习计划有关的一律在「今天」（总控）问。</li>
+<li>文件夹里默认只列最近 5 个会话，「更多…」展开；顶上 ⌕ 搜索所有会话。</li>
+</ul>
+</div>
+
+<h2>⑥ 防止总控上下文越来越脏</h2>
+<div class="card" style="background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:14px 18px;font-size:13px;line-height:21px">
+<p style="margin:0 0 6px">只剩总控一个入口，最怕它的上下文越攒越长、越来越乱。四层办法：</p>
+<ol style="margin:0;padding-left:18px">
+<li><b>每天一个总控会话</b>：每天第一次打开「今天」时自动换新会话（凌晨 4 点算新一天）。昨天的会话进「计划本 · 最近改动」可回看。</li>
+<li><b>交接条</b>：新会话开头自动带一段很短的「昨天的交接」（改了什么计划、还欠什么、你提过的偏好），由脚本从库里拼，不靠模型记；计划本身本来就在库里，换会话不丢东西。</li>
+<li><b>随手问分流</b>：在「今天」里问到某科的知识点（不是计划），学根回一句「这个在离散数学里问更合适」并给一个按钮，一点就带着问题开到那个科目文件夹里。</li>
+<li><b>兜底</b>：照旧 60% 存档点 + 自动压缩（不改）。</li>
+</ol>
+</div>
+
+<h2>⑦ 「新计划」入口（适配任何计划）</h2>
+<div class="card" style="background:var(--card);border:1px solid var(--g7);border-radius:12px;padding:14px 18px;font-size:13px;line-height:21px">
+<p style="margin:0 0 6px">两个入口：计划本页右上角「＋ 新计划」（见 ③），和输入框「＋」菜单里的「新计划 / 导入计划」。点了开一个<b>定计划会话</b>，由新的 plan-intake 技能主持：</p>
+<ol style="margin:0;padding-left:18px">
+<li>先问来源：从零开始，还是导入一份（粘贴、文件、网页链接：课程大纲、考试复习表、书单、别人的路线）。</li>
+<li><b>循环提问</b>：目标和截止日、每周能用的时间、哪些天不学、科目之间的轻重、已有基础、怎么检验——一次只问一两件，答完再追问，直到节奏定下来。</li>
+<li>出<b>计划草稿卡</b>（科目、课程、每周节奏、关键日期），你在卡上改 / 接受；接受后才写进库（建课、排期都走现有脚本）。</li>
+</ol>
+<p style="margin:6px 0 0;color:var(--g11)">本次只写单（用户 12-05），界面细节等单子开工前再出稿。</p>
+</div>
+
+<h2>⑧ 现在的东西都去哪了</h2>
+<table class="spec">
+<tr><th>现在</th><th>改成</th></tr>
+<tr><td>顶上会话标签（总控 · C1、课程、＋）</td><td>侧栏「今天」+ 科目文件夹；不再有标签，也没有「新会话」</td></tr>
+<tr><td>统计条（周期、今天、本周、书房、Anki、卡片）</td><td>侧栏每个入口右边的小数字；周期进度在侧栏底部</td></tr>
+<tr><td>今天 / 明天（上课、阅读、复习）</td><td>「今天」页对话顶上的今日卡（可折叠；有对话后自动收成一行「今天要做的 0 / 3 ▸」）</td></tr>
+<tr><td>本周 / 月周表、总进度、本周目标与复盘</td><td>「计划本」页（周 / 月 / 总进度 / 最近改动）</td></tr>
+<tr><td>领域块</td><td>「领域」页</td></tr>
+<tr><td>书房块 + 书房弹框</td><td>「书房」页（合成一个，不再有弹框）</td></tr>
+<tr><td>卡片块、Anki 行</td><td>「卡片」页；今日卡里仍有 Anki 一行</td></tr>
+<tr><td>右栏「动态」</td><td>对话里折起来的「改了计划：… 撤销」；全部记录在计划本「最近改动」</td></tr>
+<tr><td>「让总控说说今天」、今日简报</td><td>今日卡下面折起来的「今日简报」一行</td></tr>
+<tr><td>技能与设置</td><td>侧栏底部</td></tr>
+<tr><td>其他位置的会话（⋯ 菜单里的会话列表）</td><td>科目文件夹 + 顶上的搜索 ⌕</td></tr>
+</table>
+
+<h2>⑨ 已定（12-05）</h2>
+<table class="spec">
+<tr><th>#</th><th>问题</th><th>定了</th></tr>
+<tr><td>1</td><td>今日卡放哪</td><td>对话顶上，有对话后收成一行</td></tr>
+<tr><td>2</td><td>计划本 / 书房 / 领域 / 卡片</td><td>各成一页</td></tr>
+<tr><td>3</td><td>会话标签、新会话、最近</td><td>都去掉；会话收进科目文件夹，可自建文件夹</td></tr>
+<tr><td>4</td><td>钉板</td><td>挪到右边，可收起</td></tr>
+<tr><td>5</td><td>皮肤</td><td>只做 Bear</td></tr>
+<tr><td>6</td><td>上下文污染</td><td>每天一个总控会话 + 交接条 + 随手问分流 + 原有压缩</td></tr>
+<tr><td>7</td><td>新计划</td><td>计划本「＋ 新计划」+「＋」菜单；plan-intake 技能循环提问；本次只写单</td></tr>
+</table>
+
+<h2>⑩ 自检（UI 规则）</h2>
+<table class="spec">
+<tr><th>项</th><th>数值 / 做法</th><th>依据</th></tr>
+<tr><td>侧栏</td><td>展开 248px、收起 52px；入口行高 32px，图标 18px；分组标题 12px 灰</td><td>HIG Sidebars；NN/g 导航可见</td></tr>
+<tr><td>正文宽度</td><td>对话列 700px（中文约 46 字一行），输入框同宽</td><td>Refactoring UI：每行 45–75 字符</td></tr>
+<tr><td>对比度</td><td>侧栏底 #f3f3f1 上的灰字 #63635f ≈ 5.6:1；入口选中底 #e8e8e7 上黑字 ≈ 14:1</td><td>WCAG AA 4.5:1</td></tr>
+<tr><td>键盘</td><td>⌘B 收起侧栏；⌘K 搜索会话；↑↓ 在侧栏里移动，←→ 收起 / 展开文件夹，Enter 打开</td><td>NN/g 快捷键；HIG Keyboard</td></tr>
+<tr><td>状态</td><td>回答中的会话在侧栏显示「回答中…」；今天要上的课一个实心点</td><td>NN/g 系统状态可见</td></tr>
+<tr><td>深色</td><td>侧栏底比主区深一级（Bear 深色 --gray-2 / --gray-1），其余沿用 Bear 变量</td><td>—</td></tr>
+<tr><td>动效</td><td>侧栏收起 / 展开 160ms；页面切换不做动画</td><td>只做小动效（记忆约定）</td></tr>
+</table>
+
+</div></body></html>
