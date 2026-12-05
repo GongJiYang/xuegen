@@ -9,12 +9,12 @@
  * presentation and leaves this state untouched, so the conversation survives.
  */
 
-import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AgentToHostMessage, ChatMessage, SessionRole, TeachingStyle } from "@shared/protocol.js";
 import { chatReducer, initialChatState, isThinking } from "./chat-reducer.js";
 import { useSwitchGuard } from "./use-switch-guard.js";
 import { withStylePrefix } from "./style-prefix.js";
-import { splitActionMarker } from "./action-marker.js";
+import { splitActionMarker, withPreface } from "./action-marker.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
@@ -55,6 +55,14 @@ export function useChat(
     onceNoteRef.current = null;
     return once ?? refreshNoteRef.current;
   };
+  // A staged preface belongs to the session it was set for, like a once note.
+  // The ref mirrors the state so `send` reads it synchronously.
+  const [preface, setPrefaceState] = useState<string | null>(null);
+  const prefaceRef = useRef<string | null>(null);
+  const setPreface = useCallback((text: string | null) => {
+    prefaceRef.current = text;
+    setPrefaceState(text);
+  }, []);
 
   /** Whether the last status snapshot reported a running turn. */
   const streamingRef = useRef(false);
@@ -169,8 +177,12 @@ export function useChat(
     // Text the UI sends for the user (开课 and other marked actions) is not theirs to edit.
     const own = splitActionMarker(trimmed).action === null ? trimmed : null;
     if (streamingRef.current) queuedSentRef.current = [...queuedSentRef.current, own];
+    // A staged preface rides in front of this message, then belongs to no one.
+    const pre = prefaceRef.current;
+    if (pre !== null) setPreface(null);
+    const stated = pre !== null ? withPreface(pre, trimmed) : trimmed;
     const note = takeNote();
-    const body = note ? `${note} ${trimmed}` : trimmed;
+    const body = note ? `${note} ${stated}` : stated;
     // The style marker rides on the wire only; the transcript strips it back into
     // a tag on display (see `splitStyleTag`), so the raw prefix is never shown.
     client.send({
@@ -178,7 +190,7 @@ export function useChat(
       text: withStylePrefix(styleRef.current, body),
       sessionId: sessionIdRef.current,
     });
-  }, []);
+  }, [setPreface]);
 
   // A command is not something the user typed into the field, so `stop` never
   // puts it back.
@@ -186,13 +198,24 @@ export function useChat(
     const trimmed = text.trim();
     if (!trimmed) return;
     if (streamingRef.current) queuedSentRef.current = [...queuedSentRef.current, null];
+    const pre = prefaceRef.current;
+    if (pre !== null) setPreface(null);
+    const stated = pre !== null ? withPreface(pre, trimmed) : trimmed;
     const note = takeNote();
     client.send({
       type: "prompt",
-      text: note ? `${note} ${trimmed}` : trimmed,
+      text: note ? `${note} ${stated}` : stated,
       sessionId: sessionIdRef.current,
     });
-  }, []);
+  }, [setPreface]);
+
+  const sendPreface = useCallback(() => {
+    const pre = prefaceRef.current;
+    if (pre === null) return;
+    // Clear first so `send` does not prepend the preface a second time.
+    setPreface(null);
+    send(pre);
+  }, [send, setPreface]);
 
   const compact = useCallback(() => client.send({ type: "compact", sessionId: sessionIdRef.current }), []);
 
@@ -210,6 +233,7 @@ export function useChat(
   const openSession = useCallback((sessionFile: string | null, role: SessionRole) => {
     // A once note belongs to the session it was set for, never to the next one.
     onceNoteRef.current = null;
+    setPreface(null);
     dispatch({ kind: "clear-messages" });
     resetScrollMemory();
     const requestId = `open-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -217,14 +241,15 @@ export function useChat(
       openRequests.current.set(requestId, resolvePromise);
       client.send({ type: "open-session", requestId, sessionFile, role });
     });
-  }, []);
+  }, [setPreface]);
   const continueSession = useCallback(() => {
     // A once note belongs to the session it was set for, never to the next one.
     onceNoteRef.current = null;
+    setPreface(null);
     dispatch({ kind: "clear-messages" });
     resetScrollMemory();
     client.send({ type: "continue-session" });
-  }, []);
+  }, [setPreface]);
   const setModel = useCallback((provider: string, id: string) => {
     client.send({ type: "set-model", provider, id });
   }, []);
@@ -268,6 +293,9 @@ export function useChat(
       compact,
       send,
       sendCommand,
+      preface,
+      setPreface,
+      sendPreface,
       setRefreshNote,
       setOnceNote,
       stop,
@@ -292,6 +320,9 @@ export function useChat(
     compact,
     send,
     sendCommand,
+    preface,
+    setPreface,
+    sendPreface,
     setRefreshNote,
     setOnceNote,
     stop,

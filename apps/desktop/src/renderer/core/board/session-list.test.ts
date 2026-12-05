@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionMeta } from "@shared/data-protocol.js";
 import { sessionGroups, roleOfRow, type SessionListContext } from "./session-list.js";
+import { withActionMarker, withPreface } from "../chat/action-marker.js";
 
 const DIR = "/home/sessions";
 
@@ -278,5 +279,19 @@ describe("sessionGroups", () => {
       tag: "CTM",
       title: "开今天的课",
     });
+  });
+});
+
+describe("sessionGroups — a first message with a staged preface", () => {
+  it("still reads the course marker in the preface, not the user's words after it", () => {
+    const firstUser = withPreface(
+      withActionMarker("开始今天的课", "open", { slug: "ctm", title: "CTM 7 周" }),
+      "我先问个问题",
+    );
+    const row = sessionGroups(
+      [meta("2026-11-08T11-00-00-000Z_ctm.jsonl", Date.UTC(2026, 10, 8, 11, 0), firstUser, null, 2)],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "course", slug: "ctm", tag: "CTM", title: "开今天的课" });
   });
 });

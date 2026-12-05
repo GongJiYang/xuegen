@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import type { AgentToHostMessage, HostToAgentMessage } from "@shared/protocol.js";
 import { useChat } from "./useChat.js";
-import { withActionMarker } from "./action-marker.js";
+import { withActionMarker, withPreface } from "./action-marker.js";
 import * as client from "../client.js";
 
 /** Capture the subscriber so the test can push agent events. */
@@ -431,5 +431,59 @@ describe("useChat stop hands back only queued messages", () => {
       back = bridge.controller().stop();
     });
     expect(back).toBeNull();
+  });
+});
+
+describe("useChat preface", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" });
+
+  it("attaches a staged preface to the next send and clears it", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    act(() => {
+      captured?.setPreface(preface);
+    });
+    expect(captured?.preface).toBe(preface);
+    act(() => {
+      captured?.send("你好");
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      type: "prompt",
+      text: expect.stringContaining(withPreface(preface, "你好")),
+      sessionId: undefined,
+    });
+    expect(captured?.preface).toBeNull();
+  });
+
+  it("sendPreface sends only the staged preface", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    act(() => {
+      captured?.setPreface(preface);
+      captured?.sendPreface();
+    });
+    expect(send).toHaveBeenLastCalledWith({
+      type: "prompt",
+      text: expect.stringContaining(preface),
+      sessionId: undefined,
+    });
+    expect(send.mock.calls.filter(([message]) => message.type === "prompt")).toHaveLength(1);
+    expect(captured?.preface).toBeNull();
+  });
+
+  it("drops a staged preface when switching sessions", () => {
+    vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    act(() => {
+      captured?.setPreface(preface);
+    });
+    act(() => {
+      void captured?.openSession("/home/sessions/course.jsonl", { kind: "course", slug: "epp" });
+    });
+    expect(captured?.preface).toBeNull();
   });
 });

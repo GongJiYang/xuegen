@@ -57,12 +57,14 @@ function fakeController(overrides: Partial<ChatController> = {}) {
     // Everything here reads `messages`, never the just-arrived history.
     openedHistory: () => [],
     sendCommand: vi.fn(),
+    setPreface: vi.fn(),
     openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
     // The guard passes the switch straight through unless a test replaces it.
     guardSwitch: vi.fn((run: () => void) => run()),
     ...overrides,
   } as unknown as ChatController & {
     sendCommand: ReturnType<typeof vi.fn>;
+    setPreface: ReturnType<typeof vi.fn>;
     openSession: ReturnType<typeof vi.fn>;
     guardSwitch: ReturnType<typeof vi.fn>;
   };
@@ -235,9 +237,40 @@ describe("useControlSession — 每天一个总控会话", () => {
       },
     });
     expect(handoff).toHaveBeenCalledTimes(1);
+    expect(controller.sendCommand).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledTimes(1);
+    const staged = splitActionMarker(controller.setPreface.mock.calls[0]?.[0] ?? "");
+    expect(staged.action).toBe("handoff");
+    expect(staged.body).toBe(strings.control.handoffPrompt("昨天改了计划"));
+  });
+
+  it("askBrief stages yesterday's handoff ahead of the brief", async () => {
+    const stale = fileAt(-2);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: stale },
+    };
+    const controller = fakeController();
+    const handoff = vi.fn(async () => "昨天改了计划");
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        cycleId="C1"
+        ready={false}
+        handoff={handoff}
+      />,
+    );
+
+    await act(async () => {
+      captured?.askBrief();
+    });
+
+    const staged = splitActionMarker(controller.setPreface.mock.calls[0]?.[0] ?? "");
+    expect(staged.action).toBe("handoff");
     const sent = splitActionMarker(controller.sendCommand.mock.calls[0]?.[0] ?? "");
-    expect(sent.action).toBe("handoff");
-    expect(sent.body).toBe(strings.control.handoffPrompt("昨天改了计划"));
+    expect(sent.action).toBe("brief");
+    expect(sent.body).toBe(strings.control.briefPrompt);
   });
 
   it("替换旧会话时只保留最近 30 个 past-control 条目", async () => {
