@@ -228,3 +228,42 @@ describe("ShellWithSidebar 今天页标记", () => {
     expect(container.querySelector(".bear-app")?.hasAttribute("data-today")).toBe(false);
   });
 });
+
+/** 领域页点科目打开会话后，侧栏当前页要自动回到会话页。 */
+describe("ShellWithSidebar 跟随会话", () => {
+  it("领域页打开别的会话后回到会话页", async () => {
+    const todayTabs = {
+      items: [{ key: "control", label: "总控", active: true, busy: false }],
+      onPick: vi.fn(),
+    };
+    const { container, rerender } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          tabs: todayTabs,
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.domain}"]`)!);
+    expect(container.querySelector('.bear-app[data-page="domain"]')).not.toBeNull();
+
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: false, busy: false },
+        { key: "course:x", label: "离散", active: true, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    rerender(
+      <ShellWithSidebar
+        {...baseProps({
+          tabs: courseTabs,
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false);
+  });
+});
