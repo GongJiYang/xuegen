@@ -1,11 +1,9 @@
 /**
- * Bear tool dock — the drawer's label row.
+ * Bear tool dock — a standalone row of text labels (今天 plus the five tools).
  *
- * A row of text labels (今天 plus the five tools) with a 1px `--ink` underline
- * on the active entry. In the Shell's drawer these same labels are Radix tab
- * triggers; rendered standalone (gallery, contract test) they are plain
- * buttons calling the same callbacks, so the slot never depends on a Tabs
- * context.
+ * A 1px `--ink` underline marks the active entry. Only the gallery and the
+ * contract test render it now: the Shell drawer shows one tool at a time and
+ * no longer renders a label row, and the slot never depends on a Tabs context.
  */
 
 import type { ToolDockProps } from "../contract.js";
