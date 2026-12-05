@@ -6024,6 +6024,16 @@
 /* 今天页聊天栏常开：藏掉「收起聊天 / 和总控聊」（它是标题栏里唯一不带 aria-haspopup 的 .bear-btn） */
 [data-skin="bear"] .bear-app[data-today] .bear-bar > .bear-btn:not([aria-haspopup]) { display:none; }
 [data-skin="bear"] .bear-today-card { border:1px solid var(--rule); border-radius:12px; background:var(--card); padding:var(--sp-3) var(--sp-4); margin:var(--sp-4) 0; }
+/* 今日卡在 .bear-body 里：复位成计划本面板原样（正文的字号 / 字体 / 标题前缀不要漏进来）。 */
+[data-skin="bear"] .bear-body .bear-today-card { font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); }
+[data-skin="bear"] .bear-body .bear-today-card h1::before,
+[data-skin="bear"] .bear-body .bear-today-card h2::before,
+[data-skin="bear"] .bear-body .bear-today-card h3::before,
+[data-skin="bear"] .bear-body .bear-today-card h4::before { content:none; }
+[data-skin="bear"] .bear-body .bear-today-card h1,
+[data-skin="bear"] .bear-body .bear-today-card h2,
+[data-skin="bear"] .bear-body .bear-today-card h3,
+[data-skin="bear"] .bear-body .bear-today-card h4 { margin:0; }
 
 /* 今天页里原来右栏「动态」的折叠行。 */
 [data-skin="bear"] .bear-change-row { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); margin:var(--sp-2) 0 var(--sp-3); }
