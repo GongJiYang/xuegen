@@ -14,7 +14,12 @@
  */
 
 import type { DataRequest, DataResultFor } from "./data-protocol.js";
+import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
+import { isExerciseRequest } from "./exercise.js";
 import type { UpdateStatus } from "./update.js";
+import { normalizeBackgroundColor, normalizeDisabledSkills, normalizeSkinOptions } from "./settings-normalize.js";
+
+export { normalizeDisabledSkills, normalizeSkinOptions } from "./settings-normalize.js";
 
 /** The Electron IPC channel name for agent traffic, shared by main and preload. */
 export const IPC_CHANNEL = "xuegen";
@@ -190,7 +195,8 @@ export type HostToAgentMessage =
    * null for a brand-new one. Each course keeps its own session so contexts never
    * mix. The agent answers with `session-opened` carrying the same `requestId`.
    */
-  | { type: "open-session"; requestId: string; sessionFile: string | null; role?: SessionRole };
+  | { type: "open-session"; requestId: string; sessionFile: string | null; role?: SessionRole }
+  | ExerciseRequest;
 
 /** Events the agent process sends back to the host. */
 export type AgentToHostEvent =
@@ -228,7 +234,8 @@ export type AgentToHostEvent =
   /** Sent by the main process (not the agent): the in-app update's state changed. */
   | { type: "update-status"; status: UpdateStatus }
   | { type: "fatal"; error: string }
-  | { type: "error"; error: string };
+  | { type: "error"; error: string }
+  | ExerciseReply;
 
 /**
  * What actually crosses the agent → host boundary: an event plus the id of the
@@ -490,6 +497,8 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
       return typeof value.provider === "string" && typeof value.id === "string";
     case "set-thinking-level":
       return isThinkingLevel(value.level);
+    case "exercise":
+      return isExerciseRequest(value);
     default:
       return false;
   }
@@ -506,43 +515,6 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
 export function isDesktopSettings(value: unknown): value is DesktopSettings {
   if (!isRecord(value)) return false;
   return typeof value.skin === "string" && typeof value.bodyScale === "number";
-}
-
-/** A hex colour (`#rgb` / `#rrggbb`) from a persisted value, or empty to drop it. */
-function normalizeBackgroundColor(value: unknown): string {
-  if (typeof value !== "string") return "";
-  return /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(value.trim()) ? value.trim() : "";
-}
-
-/**
- * Coerce a persisted `skinOptions` value into `{ skinId: { key: value } }`.
- *
- * Only string leaves survive: a hand-edited file with a number or a nested
- * object under an option key is dropped rather than crashing a skin that reads
- * it. This is the one place non-string option values are filtered out.
- */
-export function normalizeSkinOptions(value: unknown): Record<string, Record<string, string>> {
-  if (!isRecord(value)) return {};
-  const result: Record<string, Record<string, string>> = {};
-  for (const [skinId, options] of Object.entries(value)) {
-    if (!isRecord(options)) continue;
-    const clean: Record<string, string> = {};
-    for (const [key, optionValue] of Object.entries(options)) {
-      if (typeof optionValue === "string") clean[key] = optionValue;
-    }
-    if (Object.keys(clean).length > 0) result[skinId] = clean;
-  }
-  return result;
-}
-
-/** Coerce a persisted `disabledSkills` value into a list of unique skill names. */
-export function normalizeDisabledSkills(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  for (const entry of value) {
-    if (typeof entry === "string" && entry.trim() !== "") seen.add(entry.trim());
-  }
-  return [...seen];
 }
 
 /** Coerce a persisted `courseSessions` value into `{ slug: sessionFile }`. */

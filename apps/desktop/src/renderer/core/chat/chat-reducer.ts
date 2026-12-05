@@ -209,6 +209,9 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "update-status":
       // The update bar listens to this itself (core/update/use-update).
       return state;
+    case "exercise-reply":
+      // The answer panel consumes these in a later batch; they never enter chat.
+      return state;
     case "commands":
       // The agent lists `/skill:<name>` entries, filtered to enabled skills at
       // query time; the composer's `/` menu appends them to its built-ins.
