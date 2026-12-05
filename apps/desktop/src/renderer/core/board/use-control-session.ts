@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { DesktopSettings } from "@shared/protocol.js";
+import { compareText } from "@shared/text-order.js";
 import type { ChatController } from "../chat/useChat.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
@@ -27,13 +28,22 @@ export interface ControlSession {
   askBrief(): void;
 }
 
+/**
+ * Keys under which replaced 总控 files are kept. Their value is still a 总控
+ * file (the guard and session list rely on it), but the key is not a cycle.
+ */
+export const PAST_CONTROL_PREFIX = "past-control:";
+/** How many replaced 总控 files to keep before dropping the oldest. */
+export const PAST_CONTROL_KEEP = 30;
+
 /** Whether `sessionFile` is the 总控 session of `cycleId`. */
 export function isControlSession(
   settings: Pick<DesktopSettings, "controlSessions">,
   cycleId: string | null,
   sessionFile: string | null,
 ): boolean {
-  return cycleId !== null && sessionFile !== null && settings.controlSessions[cycleId] === sessionFile;
+  if (cycleId === null || sessionFile === null || cycleId.startsWith(PAST_CONTROL_PREFIX)) return false;
+  return settings.controlSessions[cycleId] === sessionFile;
 }
 
 /** The cycle whose remembered 总控 session `sessionFile` is, or null. */
@@ -42,7 +52,11 @@ export function controlCycleOf(
   sessionFile: string | null,
 ): string | null {
   if (sessionFile === null) return null;
-  return Object.entries(settings.controlSessions).find(([, file]) => file === sessionFile)?.[0] ?? null;
+  return (
+    Object.entries(settings.controlSessions).find(
+      ([key, file]) => !key.startsWith(PAST_CONTROL_PREFIX) && file === sessionFile,
+    )?.[0] ?? null
+  );
 }
 
 /** Remember `opened` for the cycle, keeping the replaced file as a past 总控 row. */
@@ -53,7 +67,15 @@ function withOpenedControl(
   opened: string,
 ): Record<string, string> {
   const next = { ...current, [cycleId]: opened };
-  if (replaced !== null && replaced !== opened) next[`past-control:${replaced}`] = replaced;
+  if (replaced !== null && replaced !== opened) next[`${PAST_CONTROL_PREFIX}${replaced}`] = replaced;
+  const past = Object.keys(next).filter((key) => key.startsWith(PAST_CONTROL_PREFIX));
+  if (past.length > PAST_CONTROL_KEEP) {
+    // File names start with an ISO timestamp, so a string sort is chronological.
+    past
+      .sort((a, b) => compareText(next[a] ?? "", next[b] ?? ""))
+      .slice(0, past.length - PAST_CONTROL_KEEP)
+      .forEach((key) => delete next[key]);
+  }
   return next;
 }
 

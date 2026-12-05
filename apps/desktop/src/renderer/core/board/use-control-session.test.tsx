@@ -5,7 +5,13 @@ import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from "@shared/protocol
 import type { ChatController } from "../chat/useChat.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
-import { isControlSession, useControlSession, type ControlSession } from "./use-control-session.js";
+import {
+  PAST_CONTROL_KEEP,
+  controlCycleOf,
+  isControlSession,
+  useControlSession,
+  type ControlSession,
+} from "./use-control-session.js";
 
 describe("isControlSession", () => {
   const settings = { controlSessions: { C1: "/sessions/c1.jsonl" } };
@@ -19,6 +25,27 @@ describe("isControlSession", () => {
     expect(isControlSession(settings, null, "/sessions/c1.jsonl")).toBe(false);
     expect(isControlSession(settings, "C1", null)).toBe(false);
     expect(isControlSession(settings, "C2", "/sessions/c1.jsonl")).toBe(false);
+  });
+
+  it("is false for a past-control entry, even when named by its key", () => {
+    const withPast = {
+      controlSessions: { C1: "/sessions/c1.jsonl", "past-control:/sessions/old.jsonl": "/sessions/old.jsonl" },
+    };
+    expect(isControlSession(withPast, "past-control:/sessions/old.jsonl", "/sessions/old.jsonl")).toBe(false);
+  });
+});
+
+describe("controlCycleOf", () => {
+  it("returns the cycle whose current 总控 session it is", () => {
+    const settings = { controlSessions: { C1: "/sessions/c1.jsonl" } };
+    expect(controlCycleOf(settings, "/sessions/c1.jsonl")).toBe("C1");
+  });
+
+  it("skips past-control entries so an old 总控 file is not read as a cycle", () => {
+    const settings = {
+      controlSessions: { C1: "/sessions/c1.jsonl", "past-control:/sessions/old.jsonl": "/sessions/old.jsonl" },
+    };
+    expect(controlCycleOf(settings, "/sessions/old.jsonl")).toBeNull();
   });
 });
 
@@ -211,6 +238,36 @@ describe("useControlSession — 每天一个总控会话", () => {
     const sent = splitActionMarker(controller.sendCommand.mock.calls[0]?.[0] ?? "");
     expect(sent.action).toBe("handoff");
     expect(sent.body).toBe(strings.control.handoffPrompt("昨天改了计划"));
+  });
+
+  it("替换旧会话时只保留最近 30 个 past-control 条目", async () => {
+    const stale = fileAt(-1);
+    const past: Record<string, string> = {};
+    for (let index = 0; index < PAST_CONTROL_KEEP; index += 1) {
+      // Oldest first, so the first file is the one that must fall off.
+      const file = fileAt(-(index + 2));
+      past[`past-control:${file}`] = file;
+    }
+    const oldest = fileAt(-(PAST_CONTROL_KEEP + 1));
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { ...past, C1: stale },
+    };
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
+    });
+    const update = vi.fn();
+    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} update={update} />);
+
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    const written = update.mock.calls[0]?.[0]?.controlSessions ?? {};
+    const remaining = Object.keys(written).filter((key) => key.startsWith("past-control:"));
+    expect(remaining).toHaveLength(PAST_CONTROL_KEEP);
+    expect(written[`past-control:${oldest}`]).toBeUndefined();
+    expect(written[`past-control:${stale}`]).toBe(stale);
   });
 
   it("今天的总控会话照旧打开，不发交接", async () => {
