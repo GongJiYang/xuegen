@@ -39,6 +39,8 @@ export interface Folder {
     full: string;
     busy: boolean;
     active: boolean;
+    /** 今天已有这门课的课程会话。 */
+    started: boolean;
     open: () => void;
   } | null;
   /** 「＋ 在 X 里问」; null for folders with no subject or no domain sink. */
@@ -215,6 +217,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       full: course.label,
       busy: course.busy,
       active: course.active,
+      started: false,
       open: course.open,
     });
     todaySlugByKey.set(key, slug);
@@ -224,6 +227,13 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const today = todayByKey.get(found.key) ?? null;
     const subjectId = found.subjectId;
     const todaySlug = todaySlugByKey.get(found.key);
+    // Count today's session before the same-course rows are filtered out below.
+    const started =
+      today !== null &&
+      found.rows.some((row) => {
+        const meta = rowMeta.get(row.file);
+        return meta !== undefined && meta.date === todayDate && meta.kind === "course" && meta.slug === todaySlug;
+      });
     const rows =
       today === null
         ? found.rows
@@ -239,7 +249,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       name: found.name,
       custom: found.custom,
       rows,
-      today,
+      today: today === null ? null : { ...today, started },
       ask: subjectId !== null && domains !== null ? () => domains.open(subjectId) : null,
       dot: today !== null ? "today" : "none",
     };

@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
@@ -62,6 +62,23 @@ export function BearSidebar(props: {
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;
+  const mainRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const main = mainRef.current;
+    if (main === null) return;
+    const update = (): void => {
+      setMore(main.scrollHeight - main.scrollTop - main.clientHeight > 1);
+    };
+    update();
+    main.addEventListener("scroll", update);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(main);
+    return () => {
+      main.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, [collapsed, search.query, folders]);
   const tile = (key: string): PanelTile | undefined => tiles.find((item) => item.key === key);
   // The 卡片 badge still asks for the old Anki key until its own batch moves it;
   // no such tile exists now, so the badge simply stays hidden.
@@ -89,7 +106,19 @@ export function BearSidebar(props: {
           title="⌘K"
           onClick={search.toggle}
         >
-          ⌕
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
         </button>
         <button
           type="button"
@@ -101,7 +130,7 @@ export function BearSidebar(props: {
           ◧
         </button>
       </div>
-      <div className="bear-side-main">
+      <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
         <Item
           label={navStrings.today}
           glyph="◉"

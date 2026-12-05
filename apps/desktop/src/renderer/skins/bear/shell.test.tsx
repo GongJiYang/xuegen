@@ -98,33 +98,36 @@ function baseProps(overrides: Partial<ShellProps> = {}): ShellProps {
 }
 
 describe("Bear Shell", () => {
-  it("starts closed on the app's default tool, then opens on a requested tool's tab", () => {
+  const drawerTitle = (): string | null =>
+    document.querySelector(".bear-drawer .bear-dlg-title")?.textContent ?? null;
+
+  it("starts closed on the app's default tool, then opens the drawer on the requested tool", () => {
     const { rerender } = render(<Shell {...baseProps({ activeTool: "progress" })} />);
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(document.querySelector(".bear-drawer")).toBeNull();
     rerender(<Shell {...baseProps({ activeTool: "calendar" })} />);
-    expect(screen.getByRole("tab", { name: strings.tools.calendar }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(document.querySelector(".bear-drawer")).not.toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(drawerTitle()).toBe(strings.tools.calendar);
     rerender(<Shell {...baseProps({ activeTool: "progress" })} />);
-    const tab = screen.getByRole("tab", { name: strings.tools.progress });
-    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(drawerTitle()).toBe(strings.tools.progress);
     // The progress panel's content is inside the drawer.
     expect(screen.getByRole("button", { name: strings.progress.newCourse })).toBeTruthy();
   });
 
-  it("reports onOpenTool when a tool tab is clicked", async () => {
+  it("switches the drawer tool from a ⌘2 shortcut", () => {
     const onOpenTool = vi.fn();
-    const { rerender } = render(<Shell {...baseProps({ activeTool: null, onOpenTool })} />);
-    rerender(<Shell {...baseProps({ activeTool: "progress", onOpenTool })} />);
-    await userEvent.click(screen.getByRole("tab", { name: strings.tools.reading }));
+    render(<Shell {...baseProps({ activeTool: "progress", onOpenTool })} />);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "2", metaKey: true, cancelable: true }));
     expect(onOpenTool).toHaveBeenCalledWith("reading");
   });
 
-  it("opens the drawer from the 学习 title-bar button", async () => {
+  it("opens the drawer from the 课程与计划 title-bar button without tabs", async () => {
     render(<Shell {...baseProps()} />);
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(document.querySelector(".bear-drawer")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: strings.topBar.coursesAndPlans }));
-    expect(screen.getByRole("tab", { name: strings.today.title })).toBeTruthy();
+    expect(document.querySelector(".bear-drawer")).not.toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(drawerTitle()).toBe(strings.tools.progress);
   });
 
   it("keeps only the ⋯ menu in the title bar in focus mode", () => {
@@ -276,7 +279,37 @@ describe("Bear Shell control-session dialog (批 6b-2)", () => {
     const { rerender } = render(<Shell {...baseProps({ planbook: null, activeTool: "progress" })} />);
     rerender(<Shell {...baseProps({ planbook: null, activeTool: "reading" })} />);
     expect(document.querySelector(".bear-dlg")).toBeNull();
-    expect(screen.getByRole("tab", { name: strings.tools.reading })).toBeTruthy();
+    expect(document.querySelector(".bear-drawer")).not.toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+});
+
+describe("课程会话里技能与设置一律弹框、抽屉无页签 (12-05)", () => {
+  it("课程会话点技能与设置用弹框，不是抽屉", () => {
+    const { rerender } = render(<Shell {...baseProps({ planbook: null, activeTool: "progress" })} />);
+    rerender(<Shell {...baseProps({ planbook: null, activeTool: "skills" })} />);
+    expect(document.querySelector(".bear-dlg")).not.toBeNull();
+    expect(document.querySelector(".bear-drawer")).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("课程会话打开总进度仍用抽屉，标题是总进度且无页签", () => {
+    const { rerender } = render(<Shell {...baseProps({ planbook: null, activeTool: null })} />);
+    rerender(<Shell {...baseProps({ planbook: null, activeTool: "progress" })} />);
+    expect(document.querySelector(".bear-drawer")).not.toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(document.querySelector(".bear-drawer .bear-dlg-title")?.textContent).toBe(
+      strings.tools.progress,
+    );
+  });
+
+  it("总控会话打开技能与设置仍是弹框", () => {
+    const plan = <div className="bear-pb-stub" />;
+    const { rerender } = render(<Shell {...baseProps({ planbook: plan, activeTool: "reading" })} />);
+    rerender(<Shell {...baseProps({ planbook: plan, activeTool: "skills" })} />);
+    const dialog = screen.getByRole("dialog", { name: strings.tools.skills });
+    expect(dialog.classList.contains("bear-dlg")).toBe(true);
+    expect(document.querySelector(".bear-drawer")).toBeNull();
   });
 });
 

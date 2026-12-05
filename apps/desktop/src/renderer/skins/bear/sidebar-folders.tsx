@@ -131,7 +131,7 @@ export function FolderView(props: {
               }}
             >
               {folder.today.label === "" ? (
-                navStrings.startLesson
+                folder.today.started ? navStrings.continueLesson : navStrings.startLesson
               ) : (
                 <>
                   {navStrings.lessonPrefix}

@@ -143,6 +143,12 @@ describe("BearSidebar", () => {
 });
 
 describe("BearSidebar 科目文件夹", () => {
+  it("「＋ 科目」按钮点开后出现占位「科目名」的输入框", async () => {
+    renderSidebar();
+    await userEvent.click(screen.getByText("＋ 科目"));
+    expect(screen.getByPlaceholderText("科目名")).toBeTruthy();
+  });
+
   it("渲染科目文件夹和组标题", () => {
     const { container } = renderSidebar({ folders: [folder()] });
     expect(container.querySelector(".bear-side-group-label")?.textContent).toBe(navStrings.subjects);
@@ -202,7 +208,7 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "D5", full: "离散 D5", busy: true, active: false, open },
+          today: { label: "D5", full: "离散 D5", busy: true, active: false, started: false, open },
           dot: "today",
         }),
       ],
@@ -216,13 +222,26 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "", full: "离散", busy: false, active: false, open: vi.fn() },
+          today: { label: "", full: "离散", busy: false, active: false, started: false, open: vi.fn() },
           dot: "today",
         }),
       ],
     });
     expect(screen.getByTitle("离散").textContent).toContain(navStrings.startLesson);
     expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.lessonPrefix);
+  });
+
+  it("今天上过、没有课次的课显示「接着上课」", () => {
+    renderSidebar({
+      folders: [
+        folder({
+          today: { label: "", full: "离散", busy: false, active: false, started: true, open: vi.fn() },
+          dot: "today",
+        }),
+      ],
+    });
+    expect(screen.getByTitle("离散").textContent).toContain(navStrings.continueLesson);
+    expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.startLesson);
   });
 
   it("新建文件夹：输入名字回车后出现并调 create", async () => {
@@ -312,6 +331,40 @@ describe("BearSidebar 角标与周期", () => {
 });
 
 /** 总控改版 7/7：⌘K 侧栏搜索会话。 */
+describe("BearSidebar 滚动提示", () => {
+  function setScroll(el: Element, { scrollHeight, clientHeight, scrollTop }: { scrollHeight: number; clientHeight: number; scrollTop: number }): void {
+    Object.defineProperty(el, "scrollHeight", { configurable: true, value: scrollHeight });
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: clientHeight });
+    Object.defineProperty(el, "scrollTop", { configurable: true, value: scrollTop });
+  }
+
+  it("还能往下滚时给滚动区加 data-more，到底后去掉", () => {
+    const { container } = renderSidebar();
+    const main = container.querySelector(".bear-side-main");
+    expect(main).not.toBeNull();
+    if (main === null) return;
+
+    setScroll(main, { scrollHeight: 500, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(main);
+    expect(main.getAttribute("data-more")).toBe("true");
+
+    setScroll(main, { scrollHeight: 500, clientHeight: 300, scrollTop: 200 });
+    fireEvent.scroll(main);
+    expect(main.getAttribute("data-more")).toBeNull();
+  });
+
+  it("内容装得下时一开始就没有 data-more", () => {
+    const { container } = renderSidebar();
+    const main = container.querySelector(".bear-side-main");
+    expect(main).not.toBeNull();
+    if (main === null) return;
+
+    setScroll(main, { scrollHeight: 300, clientHeight: 300, scrollTop: 0 });
+    fireEvent.scroll(main);
+    expect(main.getAttribute("data-more")).toBeNull();
+  });
+});
+
 describe("BearSidebar 搜索", () => {
   function folders(): Folder[] {
     return [
@@ -331,7 +384,16 @@ describe("BearSidebar 搜索", () => {
     ];
   }
 
-  it("点 ⌕ 出搜索框", async () => {
+  it("搜索按钮用内联 SVG 图标", () => {
+    renderSidebar({ folders: folders() });
+    const button = screen.getByRole("button", { name: navStrings.search });
+    const svg = button.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute("width")).toBe("18");
+    expect(svg?.getAttribute("height")).toBe("18");
+  });
+
+  it("点搜索按钮出搜索框", async () => {
     renderSidebar({ folders: folders() });
     expect(screen.queryByPlaceholderText(navStrings.searchPlaceholder)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: navStrings.search }));

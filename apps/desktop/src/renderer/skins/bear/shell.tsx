@@ -7,14 +7,14 @@
  * that opens the drawer, and the 「⋯」 menu; in focus mode only 「⋯」 remains.
  * Notices line up at the top of the column, one per line.
  *
- * The drawer (a Radix dialog that slides in from the right (180ms tween)) holds the tool tabs:
- * 今天 plus the five tools, switched through core's `onOpenTool`. When
- * `activeTool` is set the drawer opens on that tab; 「今天」 is a local view —
- * it is not a `ToolId`, so selecting it only flips the tab.
+ * The drawer (a Radix dialog that slides in from the right (180ms tween)) shows
+ * one tool at a time, switched through core's `onOpenTool`. 技能与设置 is
+ * always a dialog, in both the course and the control session; there are no
+ * tabs.
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Dialog as RadixDialog, Tabs as RadixTabs } from "radix-ui";
+import { Dialog as RadixDialog } from "radix-ui";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Root as Popover,
@@ -27,7 +27,6 @@ import { strings } from "../../core/strings.js";
 import { bearBodyScale } from "./body-scale.js";
 import { MoreMenu } from "./menu.js";
 import { Notice } from "./slots.js";
-import { TodayPanel } from "./today-panel.js";
 import { ToolPanel } from "./tool-panel.js";
 import { SessionsButton } from "./sessions-popover.js";
 import { useTabShortcuts } from "./use-tab-shortcuts.js";
@@ -36,9 +35,6 @@ import { useDark } from "./use-dark.js";
 /** The paper colour the window should open with (anti-flash). */
 const BEAR_PAPER = "#fbfbfa";
 const BEAR_PAPER_DARK = "#161615";
-
-/** The drawer's 今天 tab value; tool tabs use their `ToolId`. */
-const TODAY_TAB = "today";
 
 /** The drawer slides in from the right: one short tween, no flip, no spring. */
 const DRAWER_SLIDE = { type: "tween", duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
@@ -82,9 +78,8 @@ export function Shell(props: ShellProps) {
   } = props;
 
   // Drawer state is derived, never synced in an effect: `requested` is the
-  // 学习 button, `dismissedFor` remembers the tool the user closed the drawer
-  // on, and `picked` is a 今天 selection valid only while `activeTool` stands
-  // (a new activeTool always wins the tab, per the contract).
+  // 学习 button and `dismissedFor` remembers the tool the user closed the
+  // drawer on (a new activeTool always wins, per the contract).
   const [requested, setRequested] = useState(false);
   // The tool open at mount counts as dismissed: the app's default tool suits a
   // side-window skin, but Bear starts with the drawer closed.
@@ -104,7 +99,6 @@ export function Shell(props: ShellProps) {
     setSeenRequest(toolRequest ?? 0);
     setDismissedFor(null);
   }
-  const [picked, setPicked] = useState<{ tool: ToolId | null } | null>(null);
   const [lastTool, setLastTool] = useState<ToolId>(tools[0]?.id ?? "progress");
   const reduceMotion = useReducedMotion();
   const dark = useDark();
@@ -112,16 +106,18 @@ export function Shell(props: ShellProps) {
   // The control session is one page (the panel holds what the drawer would):
   // no 课程与计划 button, no drawer, no ⌘1–5 (user 11-12).
   const hasDrawer = props.planbook === null;
-  const open = hasDrawer && (requested || (activeTool !== null && activeTool !== dismissedFor));
-  // In the control session the panel's 技能与设置 / 新卡片 / 书房 open their tool
-  // in a dialog instead (the startup tool counts as dismissed, as for the drawer).
+  // 技能与设置 is always a dialog; in the control session the panel's 新卡片 /
+  // 书房 open their tool in a dialog too (the startup tool counts as dismissed).
+  const open =
+    hasDrawer &&
+    activeTool !== "skills" &&
+    (requested || (activeTool !== null && activeTool !== dismissedFor));
   const dialogTool =
-    !hasDrawer &&
-    (activeTool === "skills" || activeTool === "cards" || activeTool === "reading") &&
-    activeTool !== dismissedFor
+    activeTool !== dismissedFor &&
+    (activeTool === "skills" || (!hasDrawer && (activeTool === "cards" || activeTool === "reading")))
       ? activeTool
       : null;
-  const tab = picked !== null && picked.tool === activeTool ? TODAY_TAB : (activeTool ?? lastTool);
+  const tab: ToolId = activeTool ?? lastTool;
 
   // Mirror the window background so it opens in the paper colour (anti-flash).
   useEffect(() => {
@@ -130,26 +126,12 @@ export function Shell(props: ShellProps) {
 
   const openTool = useCallback(
     (tool: ToolId): void => {
-      setPicked(null);
       setLastTool(tool);
       setDismissedFor(null);
       setRequested(true);
       onOpenTool(tool);
     },
     [onOpenTool],
-  );
-
-  const onTab = useCallback(
-    (value: string): void => {
-      // 「今天」 is not a ToolId: selecting it only flips the tab, kept valid
-      // while `activeTool` is unchanged.
-      if (value === TODAY_TAB) {
-        setPicked({ tool: activeTool });
-        return;
-      }
-      openTool(value as ToolId);
-    },
-    [activeTool, openTool],
   );
 
   const onDrawerOpenChange = useCallback(
@@ -324,33 +306,19 @@ export function Shell(props: ShellProps) {
                   transition={reduceMotion ? { duration: 0 } : DRAWER_SLIDE}
                 >
                   <RadixDialog.Title className="bear-vh">{strings.tools.dockLabel}</RadixDialog.Title>
-                  <RadixTabs.Root className="bear-drawer-body" value={tab} onValueChange={onTab}>
+                  <div className="bear-drawer-body">
                     <div className="bear-drawer-top">
-                      <RadixTabs.List className="bear-tabs">
-                        <RadixTabs.Trigger className="bear-tab" value={TODAY_TAB}>
-                          {strings.today.title}
-                        </RadixTabs.Trigger>
-                        {tools.map((tool) => (
-                          <RadixTabs.Trigger key={tool.id} className="bear-tab" value={tool.id}>
-                            {tool.name}
-                          </RadixTabs.Trigger>
-                        ))}
-                      </RadixTabs.List>
+                      <span className="bear-dlg-title">
+                        {tools.find((tool) => tool.id === tab)?.name ?? ""}
+                      </span>
                       <RadixDialog.Close className="bear-drawer-close">
                         {strings.chat.dismiss}
                       </RadixDialog.Close>
                     </div>
                     <div className="bear-tabpanels">
-                      <RadixTabs.Content value={TODAY_TAB}>
-                        <TodayPanel {...panels.today} />
-                      </RadixTabs.Content>
-                      {tools.map((tool) => (
-                        <RadixTabs.Content key={tool.id} value={tool.id}>
-                          <ToolPanel tool={tool.id} panels={panels} onAsked={() => onDrawerOpenChange(false)} />
-                        </RadixTabs.Content>
-                      ))}
+                      <ToolPanel tool={tab} panels={panels} onAsked={() => onDrawerOpenChange(false)} />
                     </div>
-                  </RadixTabs.Root>
+                  </div>
                 </motion.div>
               </RadixDialog.Content>
             </RadixDialog.Portal>

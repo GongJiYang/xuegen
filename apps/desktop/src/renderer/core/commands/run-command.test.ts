@@ -12,20 +12,21 @@ function promptParts(command: string): { body: string; action: string | null } {
 }
 
 describe("commandEffect", () => {
-  it("maps style commands", () => {
-    expect(commandEffect("/默认")).toEqual({ kind: "style", style: "default" });
-    expect(commandEffect("/大白话")).toEqual({ kind: "style", style: "plain" });
-    expect(commandEffect("/细讲")).toEqual({ kind: "style", style: "detailed" });
-    expect(commandEffect("/深度")).toEqual({ kind: "style", style: "deep" });
-    expect(commandEffect("/总控")).toEqual({ kind: "control" });
+  it("maps the removed style commands to nothing", () => {
+    expect(commandEffect("/默认")).toEqual({ kind: "none" });
+    expect(commandEffect("/大白话")).toEqual({ kind: "none" });
+    expect(commandEffect("/细讲")).toEqual({ kind: "none" });
+    expect(commandEffect("/深度")).toEqual({ kind: "none" });
   });
 
-  it("maps tool commands", () => {
-    expect(commandEffect("/进度")).toEqual({ kind: "tool", tool: "progress" });
-    expect(commandEffect("/加入阅读")).not.toEqual({ kind: "tool", tool: "reading", focus: "reading-add" });
-    expect(commandEffect("/阅读")).toEqual({ kind: "tool", tool: "reading", focus: "reading-add" });
-    expect(commandEffect("/日历")).toEqual({ kind: "tool", tool: "calendar" });
-    expect(commandEffect("/技能")).toEqual({ kind: "tool", tool: "skills" });
+  it("maps the removed session and tool commands to nothing", () => {
+    expect(commandEffect("/新会话")).toEqual({ kind: "none" });
+    expect(commandEffect("/会话列表")).toEqual({ kind: "none" });
+    expect(commandEffect("/总控")).toEqual({ kind: "none" });
+    expect(commandEffect("/进度")).toEqual({ kind: "none" });
+    expect(commandEffect("/阅读")).toEqual({ kind: "none" });
+    expect(commandEffect("/日历")).toEqual({ kind: "none" });
+    expect(commandEffect("/技能")).toEqual({ kind: "none" });
   });
 
   it("sends the cards draft prompt instead of only opening the window", () => {
@@ -40,11 +41,6 @@ describe("commandEffect", () => {
     expect(parts.body).toBe(strings.commands.summarizePrompt);
     expect(strings.commands.summarizePrompt).toContain("[!abstract]");
     expect(strings.commands.summarizePrompt).toContain("[!question]");
-  });
-
-  it("maps the session commands", () => {
-    expect(commandEffect("/新会话")).toEqual({ kind: "new-session" });
-    expect(commandEffect("/会话列表")).toEqual({ kind: "sessions" });
   });
 
   it("maps end-of-day to its prompt", () => {

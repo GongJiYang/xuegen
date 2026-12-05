@@ -14,6 +14,7 @@
 import { mkdirSync } from "node:fs";
 import type { SessionRole } from "../../shared/protocol.js";
 import { rulePaths, type CanonFn, type Roots, type RulePaths } from "../guard/vault-paths.js";
+import { withoutSecrets, secretEnvNames } from "../secret-env.js";
 import { sandboxConfigFor } from "./config.js";
 
 /** What the guard's bash path gets: wrap on the way in, annotate on the way out. */
@@ -93,9 +94,10 @@ export async function createSandboxRunner(roots: Roots, canon: CanonFn): Promise
   let initialized = false;
   return {
     async wrap(command, commandId, role) {
+      const safe = withoutSecrets(command, secretEnvNames(process.env));
       // Xuegen ships on macOS only today; elsewhere the command runs as-is and
       // the guard's text-level bash checks are the whole protection.
-      if (process.platform !== "darwin") return command;
+      if (process.platform !== "darwin") return safe;
       const config = sandboxConfigFor(role, roots, canon);
       // Every wrap, not just the first: macOS clears /tmp, so a directory made
       // at start-up can vanish during a long session. mkdir -p is cheap when it exists.
@@ -113,9 +115,9 @@ export async function createSandboxRunner(roots: Roots, canon: CanonFn): Promise
       // role's filesystem lists apply per command and a role change needs no
       // reset. (The proxy reads network.* from the session config, but that
       // section is identical across roles anyway.)
-      return SandboxManager.wrapWithSandbox(command, undefined, config, undefined, {
+      return SandboxManager.wrapWithSandbox(safe, undefined, config, undefined, {
         commandId,
-        commandText: command,
+        commandText: safe,
       });
     },
     annotate(commandId, stderr) {

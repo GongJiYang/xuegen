@@ -82,6 +82,32 @@ describe("roleFromHints", () => {
     }
   });
 
+  it("does not treat a 代读 / 陪读 ask marker as a course", () => {
+    expect(
+      roleFromHints(
+        hints({
+          userTexts: [
+            "陪读这段\n⟦xuegen:ask|models-mark-manson|Models⟧",
+          ],
+        }),
+      ),
+    ).toEqual({ kind: "free" });
+  });
+
+  it("still reads a course action marker with a slug", () => {
+    expect(
+      roleFromHints(hints({ userTexts: ["开课\n⟦xuegen:open|ctm|CTM⟧"] })),
+    ).toEqual({ kind: "course", slug: "ctm" });
+  });
+
+  it("reads a domain marker as domain, not course", () => {
+    expect(
+      roleFromHints(
+        hints({ userTexts: ["问领域\n⟦xuegen:domain|discrete-math|离散数学⟧"] }),
+      ),
+    ).toEqual({ kind: "domain", subject: "discrete-math" });
+  });
+
   it("treats the daily brief as 总控 (it only ever goes there)", () => {
     expect(roleFromHints(hints({ userTexts: ["今天的安排\n⟦xuegen:brief⟧"] }))).toEqual({ kind: "control" });
   });

@@ -10,6 +10,7 @@ import type { CycleLesson, SessionMeta } from "@shared/data-protocol.js";
 import type { SessionRole } from "@shared/protocol.js";
 import { strings } from "../strings.js";
 import { isoDate } from "../format.js";
+import { isCourseSessionAction } from "@shared/session-actions.js";
 import { splitActionMarker, splitPreface, type ActionKind } from "../chat/action-marker.js";
 import { splitStyleTag } from "../chat/style-prefix.js";
 import { localDayOf } from "./session-freshness.js";
@@ -166,7 +167,10 @@ function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
   // 领域标记的 slug 位是科目 id，不是课程 slug——不当成课程行（否则重开会拿到
   // 课程角色的写权限）。
   const domain = marker.action === "domain";
-  const slug = control ? null : domain ? marker.slug : slugOf(meta, marker.slug, ctx);
+  // Only a course action marker names a course; 代读 / 陪读 `ask` / `accompany`
+  // markers also carry a book slug in the second slot and must stay free.
+  const courseSlug = isCourseSessionAction(marker.action) ? marker.slug : null;
+  const slug = control ? null : domain ? marker.slug : slugOf(meta, courseSlug, ctx);
   const kind: SessionRow["kind"] = control
     ? "control"
     : domain

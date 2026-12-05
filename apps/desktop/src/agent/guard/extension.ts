@@ -26,6 +26,7 @@ import { join } from "node:path";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import type { SessionRole } from "../../shared/protocol.js";
 import type { SandboxRunner } from "../sandbox/runner.js";
+import { secretEnvNames, withoutSecrets } from "../secret-env.js";
 import { appendAudit } from "./audit.js";
 import { existsOnDisk, nodePathFacts } from "./facts.js";
 import { canonicalParts, expandTilde, type CanonicalPath, type PathFacts } from "./path.js";
@@ -242,8 +243,13 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
       // Only the sandboxed bash path goes async: `Pi` accepts a promise here,
       // while every other call keeps its plain return so the decision path
       // stays synchronous.
-      if (event.toolName === "bash" && options.sandbox !== undefined) {
-        return sandboxWrap(input, event.toolCallId, role);
+      if (event.toolName === "bash") {
+        if (options.sandbox !== undefined) {
+          return sandboxWrap(input, event.toolCallId, role);
+        }
+        // No sandbox (XUEGEN_SANDBOX=off or a non-macOS host): still keep the
+        // agent's credentials out of the bash child process.
+        input.command = withoutSecrets(String(input.command), secretEnvNames(process.env));
       }
       return undefined;
     });
