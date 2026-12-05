@@ -23,7 +23,7 @@ import {
   UserMessage,
 } from "./slots.js";
 import { Composer } from "./composer.js";
-import { Shell } from "./shell.js";
+import { ShellWithSidebar } from "./shell-with-sidebar.js";
 import { ToolDock } from "./tool-dock.js";
 import { TodayPanel } from "./today-panel.js";
 import { ProgressPanel } from "./progress-panel.js";
@@ -43,7 +43,7 @@ import { bearMotion } from "./motion.js";
 import { BEAR_BODY_SCALE_STEPS } from "./body-scale.js";
 
 const slots: SkinSlots = {
-  Shell,
+  Shell: ShellWithSidebar,
   Thread,
   UserMessage,
   AssistantMessage,

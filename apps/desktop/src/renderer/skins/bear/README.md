@@ -9,6 +9,7 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `body-scale.ts`：字号档位 `[0.875, 1, 1.125, 1.25, 1.5]`（基准 16px）与最近档吸附。
 - `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `menu.tsx`：标题栏、「⋯」菜单与右侧抽屉。
+- `sidebar.tsx` / `shell-with-sidebar.tsx`：总控改版的左侧栏（学根头像 + 今天 / 计划本 / 书房 / 卡片 + 课程 + 收起），在外层包住 `shell.tsx`。
 - `composer.tsx` / `slash-menu.tsx` / `tool-dock.tsx`：输入区、`/` 菜单、抽屉标签条。
 - `today-panel.tsx` 等 `*-panel.tsx` 与 `day-editor.tsx`：BE-2 完善前的最小可用版。
-- `assets/`：`bear-diagram-mono.woff2`（代码与字符图的半宽等宽字体，Iosevka 子集，SIL OFL 1.1，许可见 `OFL-Iosevka.txt`；由 `apps/desktop/scripts/make-bear-diagram-font.py` 生成）。
+- `assets/`：`xuegen-head.png`（学根头像，侧栏与应用图标共用）；`bear-diagram-mono.woff2`（代码与字符图的半宽等宽字体，Iosevka 子集，SIL OFL 1.1，许可见 `OFL-Iosevka.txt`；由 `apps/desktop/scripts/make-bear-diagram-font.py` 生成）。
