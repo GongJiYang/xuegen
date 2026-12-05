@@ -14,7 +14,7 @@ export function showBlock(
     case "all":
       return true;
     case "today":
-      return block === "strip" || block === "today";
+      return block === "today";
     case "planbook":
       return block === "week" || block === "progress";
     case "shelf":

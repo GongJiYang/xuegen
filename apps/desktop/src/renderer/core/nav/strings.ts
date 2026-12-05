@@ -14,4 +14,6 @@ export const navStrings = {
   expand: "展开侧栏",
   backToChat: "和总控聊",
   busy: "回答中…",
+  /** 今天页对话里折起来的一行「改了计划：…」（总控改版 3/7 ①）。 */
+  changesFold: (count: number): string => `改了计划：${count} 处`,
 } as const;

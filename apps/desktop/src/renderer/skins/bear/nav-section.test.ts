@@ -13,8 +13,8 @@ describe("showBlock", () => {
     expect(visible("all")).toEqual([...BLOCKS]);
   });
 
-  it("today 只显示统计条和今天", () => {
-    expect(visible("today")).toEqual(["strip", "today"]);
+  it("today 只显示今天（统计条的数字进了侧栏）", () => {
+    expect(visible("today")).toEqual(["today"]);
   });
 
   it("planbook 只显示周表和总进度", () => {

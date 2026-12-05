@@ -210,3 +210,21 @@ describe("ShellWithSidebar 页面化", () => {
     expect(container.querySelector("#bear-cp-cards")).toBeNull();
   });
 });
+
+/** 总控改版 3/7 ①：今天页带 data-today，切到计划本页就没有。 */
+describe("ShellWithSidebar 今天页标记", () => {
+  it("今天页 .bear-app 有 data-today", () => {
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ control: { mood: "idle" }, planbook: <div className="fake-planbook" /> })} />,
+    );
+    expect(container.querySelector(".bear-app")?.hasAttribute("data-today")).toBe(true);
+  });
+
+  it("计划本页没有 data-today", async () => {
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ control: { mood: "idle" }, planbook: <div className="fake-planbook" /> })} />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.planbook}"]`)!);
+    expect(container.querySelector(".bear-app")?.hasAttribute("data-today")).toBe(false);
+  });
+});
