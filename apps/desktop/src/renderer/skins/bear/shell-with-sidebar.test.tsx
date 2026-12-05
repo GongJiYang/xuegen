@@ -1,6 +1,7 @@
 // ShellWithSidebar：普通模式多一条侧栏并把标签移进去，专注模式照旧。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
 import type { ShellProps, ToolDescriptor } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
@@ -119,5 +120,57 @@ describe("ShellWithSidebar", () => {
     if (title === null) throw new Error("title bar has no title");
     expect(title.textContent).toContain("CTM 7 周");
     expect(title.textContent).not.toContain(navStrings.today);
+  });
+});
+
+/**
+ * 页面化（总控改版 2/7）：侧栏选中某一页后，Shell 收起聊天栏，只画这一页，
+ * 标题栏改成页名；课程会话里选页先切回总控。
+ */
+describe("ShellWithSidebar 页面化", () => {
+  it("点「计划本」后标题栏是「计划本」，聊天栏收起", async () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.planbook}"]`)!);
+    const title = container.querySelector(".bear-title");
+    if (title === null) throw new Error("title bar has no title");
+    expect(title.textContent).toContain(navStrings.planbook);
+    const chat = container.querySelector(".bear-pb-chat");
+    expect(chat).not.toBeNull();
+    expect(chat?.hasAttribute("hidden")).toBe(true);
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("planbook");
+  });
+
+  it("课程会话里点「书房」先切回总控", async () => {
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: false, busy: false },
+        { key: "course:ctm", label: "CTM", active: true, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const { container } = render(<ShellWithSidebar {...baseProps({ tabs: courseTabs, sessionTitle: "CTM" })} />);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    expect(courseTabs.onPick).toHaveBeenCalledWith("control");
+  });
+
+  it("书房页在下面接上完整书房面板", async () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    expect(container.querySelector(".bear-read")).not.toBeNull();
+    expect(container.querySelector(".fake-planbook")).not.toBeNull();
   });
 });

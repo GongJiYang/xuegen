@@ -6007,3 +6007,8 @@
 [data-skin="bear"] .bear-side-group { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:14px var(--sp-2) var(--sp-1); }
 [data-skin="bear"] .bear-side-busy { font-size:var(--fs-1); color:var(--accent-11); flex:none; }
 [data-skin="bear"] .bear-side-foot { border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }
+
+/* 页面化（总控改版 2/7）：侧栏页占满中间，单块页不再三列挤着。 */
+[data-skin="bear"] .bear-app[data-page] .bear-pb-area { max-width:none; }
+[data-skin="bear"] .bear-cp[data-section] .bear-cp-row3 { display:block; }
+[data-skin="bear"] .bear-page-loading { color:var(--soft); padding:var(--sp-5); }
