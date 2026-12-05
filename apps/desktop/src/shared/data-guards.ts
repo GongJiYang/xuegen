@@ -7,6 +7,7 @@
 import type { DataRequest } from "./data-protocol.js";
 import { SHELF_DRAFT_OPTIONS } from "./shelf-draft.js";
 import { isShelfReadingRequest } from "./shelf-reading.js";
+import { isRoutineRequest } from "./routine.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -135,6 +136,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
       );
     case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show":
       return isShelfReadingRequest(value);
+    case "routine.list": case "routine.edit":
+      return isRoutineRequest(value);
     case "cards.add":
       return (
         typeof value.deck === "string" && typeof value.front === "string" && typeof value.back === "string"

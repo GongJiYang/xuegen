@@ -735,6 +735,46 @@ describe("handleDataRequest", () => {
     if (!gone.ok) expect(gone.error).toContain("这条偏好已经不在了");
   });
 
+  it("routine.list reads the routine page through routine.mjs", async () => {
+    const page = join(vault, "wiki", "routine.md");
+    touch(
+      page,
+      [
+        "# 每日必做",
+        "",
+        "## 条目",
+        "- 背单词 30 个 · 一二三四五六日",
+        "- 锻炼 20 分钟 · 一三六",
+        "",
+        "## 记录",
+        "- 2026-12-05：锻炼 20 分钟",
+        "",
+      ].join("\n"),
+    );
+    const result = await handleDataRequest({ kind: "routine.list", date: "2026-12-05" });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        items: [
+          { name: "背单词 30 个", days: [1, 2, 3, 4, 5, 6, 7] },
+          { name: "锻炼 20 分钟", days: [1, 3, 6] },
+        ],
+        date: "2026-12-05",
+        due: ["背单词 30 个", "锻炼 20 分钟"],
+        done: ["锻炼 20 分钟"],
+        week: expect.any(Array),
+      },
+    });
+    const checked = await handleDataRequest({
+      kind: "routine.edit",
+      op: "check",
+      name: "背单词 30 个",
+      date: "2026-12-05",
+    });
+    expect(checked.ok).toBe(true);
+    expect(readFileSync(page, "utf8")).toContain("- 2026-12-05：背单词 30 个；锻炼 20 分钟");
+  });
+
   it("anki.status reports not running when Anki is unreachable", async () => {
     // Stub fetch to simulate a closed Anki: the real probe would otherwise hit a
     // developer's running AnkiConnect on 127.0.0.1:8765 and report running:true,

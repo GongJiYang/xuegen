@@ -9,6 +9,7 @@
 - `skills.ts`：合并内置/个人/待审核技能目录，启用/禁用记在 `desktop.json` 的 `disabledSkills`；`skills.fetch` 只 `git clone` 到 `skills-pending/`（仅 https），不自动启用；启用待审核技能时用 `skills.setEnabled` 把它移动到 `~/.xuegen/skills/`。**新启用/禁用的技能要等下一次会话**（agent 重新加载 resource loader）才对学根生效；`/` 菜单里 `disabledSkills` 的过滤是即时的（每次 `list-commands` 重新计算）。
 - `sources.ts`：`reading.sources` —— 列出库内 `raw/`、`clippings/` 下的 `.md`/`.pdf`（按修改时间倒序，最多 50 条），供新建课程选教材的候选原文。
 - `cycle-next.ts`：`cycle.mjs accept / preview` 的 JSON 输出 → `CycleAccept` / `CyclePreview`（逐字段守卫，坏输出降级）。
+- `routine.ts`：每日必做请求 → `routine/routine.mjs` 的脚本与参数（list 只读；add / rename / days / move / remove / check / uncheck 写）。
 - `shelf-reading.ts`：读书重设计（12-03）的读法 / 做卡 / 代读要点与论文请求 → `bookshelf.mjs`（mode / cards / digest show|seen）与 `papers.mjs`（list / priority / cards / drop / show）的脚本与参数。
 - `plan-undo.ts`：`plan-undo.mjs list / undo` 的 JSON 输出 → `PlanCommit[]` / `PlanUndoResult`（「开周期」提交也在列）。
 - `history.ts`：`history.mjs list / undo` 的 JSON 输出 → `HistoryEntry[]` / `HistoryUndoResult`（「改动记录」的后端）。
