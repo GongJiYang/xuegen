@@ -479,6 +479,7 @@
   margin: 0;
   color: var(--soft);
 }
+[data-skin="bear"] .bear-intro-start { margin-top: var(--sp-2); }
 
 /* 「回到最新」: hangs above the composer's top edge, so it never covers the transcript. */
 [data-skin="bear"] .bear-back {

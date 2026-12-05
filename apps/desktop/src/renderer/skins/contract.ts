@@ -390,7 +390,7 @@ export interface PlanChangesView {
   onUndo(): void;
 }
 
-export interface CourseIntroCardProps { card: CourseIntro; }
+export interface CourseIntroCardProps { card: CourseIntro; start?: { label: string; run: () => void } | null; }
 
 export interface UserMessageProps {
   message: ChatMessage;

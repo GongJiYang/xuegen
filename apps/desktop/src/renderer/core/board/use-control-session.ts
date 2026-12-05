@@ -119,7 +119,7 @@ export function useControlSession(
           update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
         if (stale) {
           const text = await handoff();
-          if (text) controller.sendCommand(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
+          if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
         }
       });
     });
@@ -146,7 +146,7 @@ export function useControlSession(
           update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
         if (stale) {
           const text = await handoff();
-          if (text) controller.sendCommand(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
+          if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
         }
         send();
       });

@@ -10,6 +10,7 @@ import { afterEach } from "vitest";
 import { MessageRenderer } from "./message-renderer.js";
 import { strings } from "../strings.js";
 import { domainAskMessage } from "../board/domain.js";
+import { withActionMarker, withPreface } from "./action-marker.js";
 import type { ChatMessage } from "@shared/protocol.js";
 import type {
   AssistantMessageProps,
@@ -46,8 +47,13 @@ function FakeExercise({ title, nodes, renderContent, onAnswer, onHint, onSkip }:
   );
 }
 
-function FakeUser({ body }: UserMessageProps) {
-  return <div data-testid="user-body">{body}</div>;
+function FakeUser({ body, actionLabel }: UserMessageProps) {
+  return (
+    <div>
+      <span data-testid="user-body">{body}</span>
+      {actionLabel && <span data-testid="user-action">{actionLabel}</span>}
+    </div>
+  );
 }
 
 function FakeAssistant({ nodes, streaming, renderContent }: AssistantMessageProps) {
@@ -162,6 +168,35 @@ describe("MessageRenderer user message", () => {
     expect(body).toBe("闭包是什么");
     expect(body).not.toContain("/skill:domain");
     expect(document.querySelector("details")).toBeNull();
+  });
+});
+
+describe("MessageRenderer preface", () => {
+  it("renders a staged preface as its own folded line above the user's words", () => {
+    const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" });
+    render(
+      <MessageRenderer
+        slots={fakeSlots}
+        content={fakeContent}
+        message={{
+          id: "u-preface",
+          role: "user",
+          markdown: withPreface(preface, "我先问个问题"),
+          streaming: false,
+          toolCalls: [],
+        }}
+        thinking={false}
+        onRetry={() => undefined}
+        onExerciseAnswer={() => undefined}
+        onExerciseHint={() => undefined}
+        onExerciseSkip={() => undefined}
+      />,
+    );
+    expect(screen.getAllByTestId("user-body").map((node) => node.textContent)).toEqual([
+      "开始今天的课",
+      "我先问个问题",
+    ]);
+    expect(screen.getByTestId("user-action").textContent).toBe("开今天的课 · 离散");
   });
 });
 

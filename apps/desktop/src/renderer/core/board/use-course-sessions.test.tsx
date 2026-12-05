@@ -10,7 +10,7 @@ import { act, render } from "@testing-library/react";
 import { DEFAULT_DESKTOP_SETTINGS, type ChatMessage, type DesktopSettings } from "@shared/protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
 import type { ChatController } from "../chat/useChat.js";
-import type { ResumePoint } from "../today.js";
+import { studyPrompt, type ResumePoint } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 import { dateKey } from "./use-calendar.js";
 import { verifyMessage } from "./use-shell-panels.js";
@@ -54,20 +54,27 @@ function fakeController(
   messages: ChatMessage[] = [],
   history: ChatMessage[] = [],
 ) {
-  return {
+  const controller = {
     messages,
+    preface: null as string | null,
     openedHistory: vi.fn(() => history),
     send: vi.fn(),
     sendCommand: vi.fn(),
+    setPreface: vi.fn((text: string | null) => {
+      controller.preface = text;
+    }),
+    sendPreface: vi.fn(),
     setRefreshNote: vi.fn(),
     openSession: vi.fn().mockResolvedValue(sessionFile),
     newSession: vi.fn(),
     continueSession: vi.fn(),
     // The guard passes the switch straight through unless a test replaces it.
     guardSwitch: vi.fn((run: () => void) => run()),
-  } as unknown as ChatController & {
+  };
+  return controller as unknown as ChatController & {
     send: ReturnType<typeof vi.fn>;
     sendCommand: ReturnType<typeof vi.fn>;
+    setPreface: ReturnType<typeof vi.fn>;
     openSession: ReturnType<typeof vi.fn>;
     guardSwitch: ReturnType<typeof vi.fn>;
   };
@@ -271,8 +278,31 @@ describe("useCourseSessions — opening card", () => {
         week: { done: 1, total: 3 },
       },
       beforeIndex: 0,
+      start: null,
     });
     expect(controller.send).not.toHaveBeenCalled();
+  });
+
+  it("stages the opening prompt instead of sending on 开始学习", async () => {
+    const controller = fakeController("/home/sessions/new.jsonl");
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([studyCourse])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(studyCourse);
+      await Promise.resolve();
+    });
+
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.sendCommand).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(studyCourse));
+    expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 
   it("does not show a card for 改计划", async () => {
@@ -409,7 +439,7 @@ describe("useCourseSessions — returning to a course", () => {
     expect(actions?.intro).toBeNull();
   });
 
-  it("sends the opening again when today's session has no answer from 学根", async () => {
+  it("stages the opening again when today's session has no answer from 学根", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 9));
     // The opening failed (network, quota, an error turn): the day is recorded but
@@ -441,8 +471,9 @@ describe("useCourseSessions — returning to a course", () => {
     });
 
     expect(controller.openSession).toHaveBeenCalledWith("/home/sessions/ctm.jsonl", { kind: "course", slug: "ctm" });
-    expect(controller.send).toHaveBeenCalledTimes(1);
-    expect(controller.send).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
+    expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 
   it("only focuses the composer when already in that course", () => {
@@ -471,7 +502,7 @@ describe("useCourseSessions — returning to a course", () => {
     expect(controller.openSession).not.toHaveBeenCalled();
   });
 
-  it("sends and records the day when opening the course", async () => {
+  it("stages the opening and records the day", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 9));
     const controller = fakeController("/home/sessions/new.jsonl");
@@ -493,7 +524,8 @@ describe("useCourseSessions — returning to a course", () => {
 
     // The day's first lesson does not reuse yesterday's session.
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
-    expect(controller.send).toHaveBeenCalledTimes(1);
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ courseStartedOn: { ctm: today } }),
     );
@@ -523,10 +555,11 @@ describe("useCourseSessions — returning to a course", () => {
     });
 
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
-    expect(controller.send).toHaveBeenCalledTimes(1);
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
   });
 
-  it("degrades to sending when today's course has no recorded session", async () => {
+  it("stages the opening when today's course has no recorded session", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 9));
     const controller = fakeController();
@@ -545,11 +578,12 @@ describe("useCourseSessions — returning to a course", () => {
       await Promise.resolve();
     });
 
-    expect(controller.send).toHaveBeenCalledTimes(1);
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
     expect(actions?.intro).not.toBeNull();
   });
 
-  it("records the day when 继续学习 sends", async () => {
+  it("stages the opening and records the day for 继续学习", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 9));
     const controller = fakeController("/home/sessions/new.jsonl");
@@ -569,7 +603,9 @@ describe("useCourseSessions — returning to a course", () => {
       await Promise.resolve();
     });
 
-    expect(controller.send).toHaveBeenCalledWith(expect.stringContaining("继续"));
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("继续"));
+    expect(actions?.intro?.start?.label).toBe("接着上次");
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ courseStartedOn: { ctm: today } }),
     );

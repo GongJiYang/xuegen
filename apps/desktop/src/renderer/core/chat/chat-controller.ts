@@ -48,6 +48,16 @@ export interface ChatController {
    * the whole instruction, so the session style must not ride along (B9).
    */
   sendCommand(text: string): void;
+  /**
+   * A preface (an opening prompt or yesterday's handoff) staged for the next
+   * message: it rides in front of the learner's words, or alone via {@link
+   * sendPreface}. Null when nothing is staged.
+   */
+  preface: string | null;
+  /** Stage (or clear with null) the preface for this session's next message. */
+  setPreface(text: string | null): void;
+  /** Send the staged preface on its own (the 开始上课 / 接着上次 button). */
+  sendPreface(): void;
   /** A note put in front of the next prompts (send and sendCommand) until set back to null. */
   setRefreshNote(note: string | null): void;
   /** A note put in front of the next prompt only, in place of the refresh note. */

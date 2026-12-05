@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { strings } from "../strings.js";
-import { actionLabel, legacyCommandLabel, splitActionMarker, withActionMarker } from "./action-marker.js";
+import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface, withActionMarker, withPreface } from "./action-marker.js";
 import { splitStyleTag } from "./style-prefix.js";
 
 describe("withActionMarker / splitActionMarker", () => {
@@ -81,5 +81,29 @@ describe("legacyCommandLabel", () => {
   it("names a bare /skill: prefix just 旧指令", () => {
     expect(legacyCommandLabel("/skill:")).toBe("旧指令");
     expect(legacyCommandLabel("/skill: 帮我做点什么")).toBe("旧指令");
+  });
+});
+
+describe("withPreface / splitPreface", () => {
+  const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散数学" });
+
+  it("round-trips a preface plus the user's words", () => {
+    const text = withPreface(preface, "我先问个问题");
+    expect(text).toBe(`${preface}\n\n我先问个问题`);
+    expect(splitPreface(text)).toEqual({ preface, rest: "我先问个问题" });
+  });
+
+  it("returns no preface when there is none", () => {
+    expect(splitPreface("普通的一条消息")).toEqual({ preface: null, rest: "普通的一条消息" });
+  });
+
+  it("treats a marker without the blank-line preface shape as no preface", () => {
+    expect(splitPreface(`${preface}普通正文`)).toEqual({ preface: null, rest: `${preface}普通正文` });
+  });
+
+  it("keeps the user's own marked message as the rest", () => {
+    const rest = withActionMarker("总结", "summary");
+    const text = withPreface(preface, rest);
+    expect(splitPreface(text)).toEqual({ preface, rest });
   });
 });
