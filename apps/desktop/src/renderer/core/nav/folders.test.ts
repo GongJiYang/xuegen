@@ -1,6 +1,6 @@
 // buildFolders：课程 / 领域会话按科目归档，自建文件夹先认领，free 进「其他」。
 import { describe, expect, it, vi } from "vitest";
-import { buildFolders, type CustomFolder } from "./folders.js";
+import { buildFolders, lessonOnly, type CustomFolder } from "./folders.js";
 import type { DomainSource } from "./folders.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 
@@ -104,9 +104,9 @@ describe("buildFolders", () => {
     const discrete = folders.find((folder) => folder.key === "subject:discrete");
     expect(discrete).toBeDefined();
     expect(discrete?.name).toBe("离散数学");
-    expect(discrete?.rows.map((row) => row.file)).toEqual(["e1", "e2", "dom1"]);
-    expect(discrete?.rows[1]?.current).toBe(true);
-    expect(discrete?.today?.label).toBe("离散 D5");
+    expect(discrete?.rows.map((row) => row.file)).toEqual(["dom1"]);
+    expect(discrete?.today?.label).toBe("D5");
+    expect(discrete?.today?.full).toBe("离散 D5");
     expect(discrete?.today?.busy).toBe(true);
     expect(discrete?.dot).toBe("today");
     discrete?.ask?.();
@@ -135,6 +135,36 @@ describe("buildFolders", () => {
     const folders = buildFolders({ groups: groups(), courses: [], courseRows, domains: null, custom });
     expect(folders.every((folder) => folder.ask === null)).toBe(true);
     expect(folders.every((folder) => folder.today === null)).toBe(true);
+  });
+
+  it("lessonOnly 只留课次：最后一个空格之后", () => {
+    expect(lessonOnly("编程范式（CTM） D5")).toBe("D5");
+    expect(lessonOnly("离散")).toBe("离散");
+  });
+
+  it("有 today 时当天同课程的 course 行不重复列出，前一天的行还在", () => {
+    const withYesterday = [
+      ...groups(),
+      {
+        date: "2026-11-16",
+        label: "昨天",
+        rows: [
+          {
+            file: "e0",
+            time: "11:30",
+            kind: "course" as const,
+            slug: "epp",
+            tag: "离散",
+            title: "D4 逻辑",
+            count: 2,
+            current: false,
+          },
+        ],
+      },
+    ];
+    const folders = buildFolders({ groups: withYesterday, courses, courseRows, domains: domains(), custom: [] });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.rows.map((row) => row.file)).toEqual(["dom1", "e0"]);
   });
 
   it("今天有课的科目排在前面", () => {

@@ -32,7 +32,15 @@ export interface Folder {
   /** Newest first, as the session groups arrive. */
   rows: FolderRow[];
   /** Today's lesson for this subject, from the sidebar's course tabs. */
-  today: { label: string; busy: boolean; active: boolean; open: () => void } | null;
+  today: {
+    /** Only the lesson part, e.g. "D5"; shown after 「课 · 」. */
+    label: string;
+    /** The full course label, for the hover title. */
+    full: string;
+    busy: boolean;
+    active: boolean;
+    open: () => void;
+  } | null;
   /** 「＋ 在 X 里问」; null for folders with no subject or no domain sink. */
   ask: (() => void) | null;
   dot: "today" | "none";
@@ -50,6 +58,12 @@ export interface BuildFoldersInput {
   courseRows: { slug: string; label: string }[];
   domains: DomainSource | null;
   custom: CustomFolder[];
+}
+
+/** The lesson part of a course label: after its last space, or the whole label. */
+export function lessonOnly(label: string): string {
+  const cut = label.lastIndexOf(" ");
+  return cut < 0 ? label : label.slice(cut + 1);
 }
 
 /** The part of a course label before its parenthetical edition hint. */
@@ -76,9 +90,17 @@ interface FolderDraft {
   rows: FolderRow[];
 }
 
+interface RowMeta {
+  date: string;
+  kind: string;
+  slug: string | null;
+}
+
 export function buildFolders(input: BuildFoldersInput): Folder[] {
   const { domains, custom } = input;
   const drafts = new Map<string, FolderDraft>();
+  const rowMeta = new Map<string, RowMeta>();
+  const todayDate = input.groups[0]?.date;
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
@@ -131,6 +153,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         time: row.time,
         current: row.current,
       };
+      rowMeta.set(row.file, { date: group.date, kind: row.kind, slug: row.slug });
       const customId = claimedBy.get(row.file);
       if (customId !== undefined) {
         draft(
@@ -158,6 +181,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   }
 
   const todayByKey = new Map<string, Folder["today"]>();
+  const todaySlugByKey = new Map<string, string>();
   for (const course of input.courses) {
     const prefix = course.key.startsWith("course:")
       ? "course:"
@@ -169,21 +193,34 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const key = targetForCourse(slug, course.label);
     if (todayByKey.has(key)) continue;
     todayByKey.set(key, {
-      label: course.label,
+      label: lessonOnly(course.label),
+      full: course.label,
       busy: course.busy,
       active: course.active,
       open: course.open,
     });
+    todaySlugByKey.set(key, slug);
   }
 
   const folders: Folder[] = [...drafts.values()].map((found) => {
     const today = todayByKey.get(found.key) ?? null;
     const subjectId = found.subjectId;
+    const todaySlug = todaySlugByKey.get(found.key);
+    const rows =
+      today === null
+        ? found.rows
+        : found.rows.filter((row) => {
+            const meta = rowMeta.get(row.file);
+            if (meta === undefined) return true;
+            const isToday = meta.date === todayDate;
+            const sameCourse = meta.kind === "course" && meta.slug === todaySlug;
+            return !(isToday && sameCourse);
+          });
     return {
       key: found.key,
       name: found.name,
       custom: found.custom,
-      rows: found.rows,
+      rows,
       today,
       ask: subjectId !== null && domains !== null ? () => domains.open(subjectId) : null,
       dot: today !== null ? "today" : "none",

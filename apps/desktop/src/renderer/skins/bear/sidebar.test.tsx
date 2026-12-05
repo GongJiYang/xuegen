@@ -202,12 +202,13 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "离散 D5", busy: true, active: false, open },
+          today: { label: "D5", full: "离散 D5", busy: true, active: false, open },
           dot: "today",
         }),
       ],
     });
-    expect(screen.getByTitle("离散 D5").textContent).toContain(`${navStrings.lessonPrefix}离散 D5`);
+    expect(screen.getByTitle("离散 D5").textContent).toContain(`${navStrings.lessonPrefix}D5`);
+    expect(screen.getByTitle("离散 D5").textContent).not.toContain("离散 D5");
     expect(screen.getByText(navStrings.busy)).toBeTruthy();
   });
 

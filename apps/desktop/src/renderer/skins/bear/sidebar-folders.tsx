@@ -124,7 +124,7 @@ export function FolderView(props: {
             <button
               type="button"
               className={"bear-side-item bear-side-sub" + (folder.today.active ? " is-on" : "")}
-              title={folder.today.label}
+              title={folder.today.full}
               onClick={() => {
                 onPage("session");
                 folder.today?.open();
