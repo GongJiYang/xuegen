@@ -124,7 +124,6 @@ export function App() {
     useActiveCourse(settings);
   const sessionStyle = useSessionStyle(activeCourse);
   // Destructured so runCommand can name it in its dependency array.
-  const selectStyle = sessionStyle.select;
   const controller = useChat(sessionStyle.style, settings.disabledSkills);
   if (controller.sessionFile !== openSessionFile) setOpenSessionFile(controller.sessionFile);
   const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null);
@@ -231,17 +230,7 @@ export function App() {
   const exercise = useExerciseActions(controller, () => setFocusRequest((value) => value + 1));
 
   // Execute a `/` command by routing its pure effect to the right action.
-  const runCommand = useRunCommand({
-    slash,
-    selectStyle,
-    setActiveTool,
-    setPendingFocus,
-    resume: handleResume,
-    newSession: handleNewSession,
-    openSessions: requestOpenSessions,
-    controller,
-    control,
-  });
+  const runCommand = useRunCommand({ slash, controller });
 
   const panels = useShellPanels({
     courses,

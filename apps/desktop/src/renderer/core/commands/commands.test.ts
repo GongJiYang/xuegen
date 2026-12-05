@@ -10,7 +10,6 @@ import {
   opensSlashMenu,
   rankCommands,
   slashToken,
-  styleOfCommand,
 } from "./commands.js";
 
 const SKILLS: CommandInfo[] = [
@@ -20,6 +19,11 @@ const SKILLS: CommandInfo[] = [
 ];
 
 describe("command table", () => {
+  it("keeps only the three 上课 commands as built-ins", () => {
+    expect(BUILTIN_COMMANDS.map((entry) => entry.command)).toEqual(["/总结", "/制卡", "/收课"]);
+    expect(BUILTIN_COMMANDS.every((entry) => entry.group === "上课")).toBe(true);
+  });
+
   it("appends one /skill: entry per agent command", () => {
     const all = allCommands(SKILLS);
     expect(all).toHaveLength(BUILTIN_COMMANDS.length + SKILLS.length);
@@ -33,7 +37,6 @@ describe("command table", () => {
     expect(all.map((entry) => entry.command)).not.toContain("/总结");
     expect(all.map((entry) => entry.command)).not.toContain("/制卡");
     expect(all.map((entry) => entry.command)).not.toContain("/收课");
-    expect(all.some((entry) => entry.command === "/新会话")).toBe(true);
     expect(allCommands(SKILLS, [], true).some((entry) => entry.group === "上课")).toBe(true);
   });
 
@@ -46,19 +49,39 @@ describe("command table", () => {
     ).toHaveLength(0);
   });
 
-  it("maps style commands to their style id", () => {
-    expect(styleOfCommand("/默认")).toBe("default");
-    expect(styleOfCommand("/大白话")).toBe("plain");
-    expect(styleOfCommand("/细讲")).toBe("detailed");
-    expect(styleOfCommand("/深度")).toBe("deep");
-    expect(styleOfCommand("/收课")).toBeNull();
+  it("shows only the three built-ins on an empty query in a course session", () => {
+    const all = allCommands(SKILLS);
+    expect(filterCommands(all, "").map((entry) => entry.command)).toEqual(["/总结", "/制卡", "/收课"]);
+    expect(rankCommands(all, "").map((entry) => entry.command)).toEqual(["/总结", "/制卡", "/收课"]);
+  });
+
+  it("shows the skills on an empty query outside a course session", () => {
+    const all = allCommands(SKILLS, [], false);
+    expect(all.every((entry) => entry.group === "技能")).toBe(true);
+    expect(filterCommands(all, "").map((entry) => entry.command)).toEqual([
+      "/skill:diagram",
+      "/skill:wiki-save",
+      "/skill:teach",
+    ]);
+    expect(rankCommands(all, "").map((entry) => entry.command)).toEqual([
+      "/skill:diagram",
+      "/skill:wiki-save",
+      "/skill:teach",
+    ]);
+  });
+
+  it("does not match the removed commands when typing their names", () => {
+    const all = allCommands(SKILLS);
+    expect(filterCommands(all, "新会话").map((entry) => entry.command)).not.toContain("/新会话");
+    expect(filterCommands(all, "进度").map((entry) => entry.command)).not.toContain("/进度");
+    expect(filterCommands(all, "总结").map((entry) => entry.command)).toEqual(["/总结"]);
   });
 
   it("filters by command, description, and group", () => {
     const all = allCommands(SKILLS);
     expect(filterCommands(all, "").some((entry) => entry.group === "技能")).toBe(false);
-    expect(filterCommands(all, "深度").map((entry) => entry.command)).toEqual(["/深度"]);
-    expect(filterCommands(all, "阅读").map((entry) => entry.command)).toEqual(["/阅读"]);
+    expect(filterCommands(all, "制卡").map((entry) => entry.command)).toEqual(["/制卡"]);
+    expect(filterCommands(all, "起草").map((entry) => entry.command)).toEqual(["/制卡"]);
     expect(filterCommands(all, "字符图").map((entry) => entry.command)).toEqual(["/skill:diagram"]);
   });
 
@@ -77,31 +100,21 @@ describe("command table", () => {
 
   it("ranks an exact name match first so Enter runs the intended command", () => {
     const all = allCommands(SKILLS);
-    expect(rankCommands(all, "进度")[0]?.command).toBe("/进度");
     expect(rankCommands(all, "收课")[0]?.command).toBe("/收课");
+    expect(rankCommands(all, "总结")[0]?.command).toBe("/总结");
   });
 
   it("ranks a name prefix above a description hit", () => {
     const all = allCommands(SKILLS);
-    // 「技能」 is an exact built-in name, so it leads over any group-based hit.
-    expect(rankCommands(all, "技能")[0]?.command).toBe("/技能");
-    // 「深」 is a name prefix of /深度, which must beat 细讲 (description mentions 讲).
-    expect(rankCommands(all, "深")[0]?.command).toBe("/深度");
-  });
-
-  it("ranks a name substring above a description-only hit", () => {
-    const all = allCommands(SKILLS);
-    expect(rankCommands(all, "日历")[0]?.command).toBe("/日历");
-    expect(rankCommands(all, "阅读")[0]?.command).toBe("/阅读");
+    expect(rankCommands(all, "制")[0]?.command).toBe("/制卡");
+    expect(rankCommands(all, "收")[0]?.command).toBe("/收课");
   });
 
   it("keeps the table order for equal ranks and returns the list for an empty query", () => {
     const all = allCommands(SKILLS);
     expect(rankCommands(all, "")).toEqual(BUILTIN_COMMANDS);
-    const ranked = rankCommands(all, "日");
-    // 日历 (name prefix) — only the exact/name matches survive ahead of
-    // description or group hits.
-    expect(ranked.length).toBeGreaterThan(0);
+    const ranked = rankCommands(all, "课");
+    expect(ranked[0]?.command).toBe("/收课");
   });
 
   it("moves the selection with wraparound and handles an empty list", () => {
@@ -117,22 +130,18 @@ describe("command table", () => {
     expect(opensSlashMenu(" 继续")).toBe(false);
   });
 
-  it("lists the session commands and the skills tool", () => {
-    const commands = BUILTIN_COMMANDS.map((entry) => entry.command);
-    expect(commands).toContain("/新会话");
-    expect(commands).toContain("/总控");
-    expect(commands).toContain("/技能");
-  });
-
   it("extracts only the leading slash token", () => {
     expect(slashToken("/skill:diagram 画一下")).toBe("/skill:diagram");
-    expect(slashToken("  /进度 ")).toBe("/进度");
+    expect(slashToken("  /制卡 ")).toBe("/制卡");
     expect(slashToken("你好")).toBeNull();
   });
 
   it("flags an unknown slash command but allows skills and plain text", () => {
     const all = allCommands(SKILLS);
-    expect(isUnknownCommand("/新会话", all)).toBe(false);
+    expect(isUnknownCommand("/总结", all)).toBe(false);
+    expect(isUnknownCommand("/总控", all)).toBe(true);
+    expect(isUnknownCommand("/新会话", all)).toBe(true);
+    expect(isUnknownCommand("/进度", all)).toBe(true);
     expect(isUnknownCommand("/skill:diagram", all)).toBe(false);
     expect(isUnknownCommand("/skill:article 帮我写", all)).toBe(false);
     expect(isUnknownCommand("普通消息", all)).toBe(false);
