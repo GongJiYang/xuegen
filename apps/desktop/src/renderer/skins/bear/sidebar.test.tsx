@@ -295,3 +295,60 @@ describe("BearSidebar 角标与周期", () => {
     expect(container.querySelector(".bear-side-cycle")).toBeNull();
   });
 });
+
+/** 总控改版 7/7：⌘K 侧栏搜索会话。 */
+describe("BearSidebar 搜索", () => {
+  function folders(): Folder[] {
+    return [
+      folder({
+        key: "subject:discrete",
+        name: "离散数学",
+        rows: [
+          { file: "e1", title: "D5 量词", time: "11:30", current: false },
+          { file: "e2", title: "D4 逻辑", time: "10:00", current: false },
+        ],
+      }),
+      folder({
+        key: "subject:ctm",
+        name: "编程范式",
+        rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false }],
+      }),
+    ];
+  }
+
+  it("点 ⌕ 出搜索框", async () => {
+    renderSidebar({ folders: folders() });
+    expect(screen.queryByPlaceholderText(navStrings.searchPlaceholder)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: navStrings.search }));
+    expect(screen.getByPlaceholderText(navStrings.searchPlaceholder)).toBeTruthy();
+  });
+
+  it("输入后只剩匹配的文件夹且已展开", async () => {
+    renderSidebar({ folders: folders() });
+    await userEvent.click(screen.getByRole("button", { name: navStrings.search }));
+    await userEvent.type(screen.getByPlaceholderText(navStrings.searchPlaceholder), "量词");
+    expect(screen.getByTitle("离散数学")).toBeTruthy();
+    expect(screen.queryByTitle("编程范式")).toBeNull();
+    expect(screen.getByTitle("D5 量词")).toBeTruthy();
+    expect(screen.queryByTitle("D4 逻辑")).toBeNull();
+  });
+
+  it("无匹配显示「没有找到」", async () => {
+    renderSidebar({ folders: folders() });
+    await userEvent.click(screen.getByRole("button", { name: navStrings.search }));
+    await userEvent.type(screen.getByPlaceholderText(navStrings.searchPlaceholder), "不存在");
+    expect(screen.getByText(navStrings.noMatch)).toBeTruthy();
+  });
+
+  it("Esc 收起搜索框并恢复全部文件夹", async () => {
+    renderSidebar({ folders: folders() });
+    await userEvent.click(screen.getByRole("button", { name: navStrings.search }));
+    const input = screen.getByPlaceholderText(navStrings.searchPlaceholder);
+    await userEvent.type(input, "量词");
+    expect(screen.queryByTitle("编程范式")).toBeNull();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByPlaceholderText(navStrings.searchPlaceholder)).toBeNull();
+    expect(screen.getByTitle("离散数学")).toBeTruthy();
+    expect(screen.getByTitle("编程范式")).toBeTruthy();
+  });
+});

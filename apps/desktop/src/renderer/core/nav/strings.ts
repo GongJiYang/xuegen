@@ -31,4 +31,8 @@ export const navStrings = {
   /** 钉板挪到对话右边后可收起（总控改版 5/7）。 */
   pinCollapse: "收起钉板 →",
   pinExpand: "固定在右边",
+  /** 侧栏搜索会话（总控改版 7/7）。 */
+  search: "搜索会话",
+  searchPlaceholder: "搜索会话标题",
+  noMatch: "没有找到",
 } as const;

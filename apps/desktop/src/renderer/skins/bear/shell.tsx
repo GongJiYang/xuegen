@@ -30,7 +30,6 @@ import { Notice } from "./slots.js";
 import { TodayPanel } from "./today-panel.js";
 import { ToolPanel } from "./tool-panel.js";
 import { SessionsButton } from "./sessions-popover.js";
-import { SessionTabs } from "./session-tabs.js";
 import { useTabShortcuts } from "./use-tab-shortcuts.js";
 import { useDark } from "./use-dark.js";
 
@@ -197,12 +196,9 @@ export function Shell(props: ShellProps) {
       data-focus={focusMode ? "true" : undefined}
     >
       <header className="bear-bar">
-        {!focusMode &&
-          (props.tabs !== null ? (
-            <SessionTabs tabs={props.tabs} sessions={props.sessions} />
-          ) : (
-            <SessionsButton sessions={props.sessions} control={props.control} title={props.sessionTitle} />
-          ))}
+        {!focusMode && (
+          <SessionsButton sessions={props.sessions} control={props.control} title={props.sessionTitle} />
+        )}
         <span className="bear-bar-gap" />
         {!focusMode && (
           <>

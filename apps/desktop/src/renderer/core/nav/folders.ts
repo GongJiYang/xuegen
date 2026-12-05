@@ -247,3 +247,19 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     return compareText(a.name, b.name);
   });
 }
+
+/** Search titles inside each folder; today's lesson matches by label or full name. */
+export function filterFolders(folders: Folder[], query: string): Folder[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return folders;
+  const result: Folder[] = [];
+  for (const folder of folders) {
+    const rows = folder.rows.filter((row) => row.title.toLowerCase().includes(needle));
+    const todayMatches =
+      folder.today !== null &&
+      (folder.today.label.toLowerCase().includes(needle) || folder.today.full.toLowerCase().includes(needle));
+    if (rows.length === 0 && !todayMatches) continue;
+    result.push({ ...folder, rows });
+  }
+  return result;
+}
