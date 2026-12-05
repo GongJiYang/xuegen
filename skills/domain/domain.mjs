@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 领域总控数据（只读，不写文件）：
-//   subjects — 各科目的概念页数、词条总数、有没有「## 领域小结」；
+//   subjects — 各科目的概念页数、词条总数、有没有「## 领域小结」，以及每科链着的
+//   课程 slug（courses）；
 //   glossary — 一个科目的词表：每个概念页一条 kind:"page"（H1 去「书：」前缀）加
 //   正文里 **中文**（English）的 kind:"term" 词条，按「哪节课收课时存的」分组
 //   （沿用 course-terms.mjs 的存库记录；一个页被几节课存过只算最早那组），
@@ -208,6 +209,12 @@ async function subjects(root) {
     // 列出来点进去只会报「科目 id 非法」。
     if (!SUBJECT_ID_RE.test(id)) continue;
     if (await linkedEntry(real, join(dir, name))) continue;
+    const text = await readFile(join(dir, name), "utf8").catch(() => "");
+    // 科目页链着的课程（[[courses/<slug>]]）：侧栏据此把课归到科目，不再靠标题前缀猜。
+    const courses = [];
+    for (const match of text.matchAll(/\[\[courses\/([a-z0-9][a-z0-9-]*)/g)) {
+      if (!courses.includes(match[1])) courses.push(match[1]);
+    }
     const page = await subjectPage(root, id);
     const entries = await pageEntries(root, id);
     const terms = [...entries.values()].reduce((sum, list) => sum + list.length, 0);
@@ -227,6 +234,7 @@ async function subjects(root) {
       terms,
       hasSummary: page?.summary != null,
       latest,
+      courses,
     });
   }
   return rows.sort((a, b) => b.pages - a.pages || a.id.localeCompare(b.id, "zh-Hans-CN"));

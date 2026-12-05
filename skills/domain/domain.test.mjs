@@ -166,6 +166,7 @@ test("subjects：pages 降序、同数按 id 升序；跳过 . 开头文件", ()
     // 最近一节课是 D2（11-14）：它名下的组只剩 020-beta 一页
     // （010-alpha 被更早的 D1 抢先，999-missing 页不存在）。
     assert.deepEqual(pp.latest, { label: "CTM D2", date: "2026-11-14", pages: 1 });
+    assert.deepEqual(pp.courses, ["ctm"]);
     assert.deepEqual(rows[1], {
       id: "a-empty",
       title: "空科目",
@@ -173,9 +174,23 @@ test("subjects：pages 降序、同数按 id 升序；跳过 . 开头文件", ()
       terms: 0,
       hasSummary: false,
       latest: null,
+      courses: [],
     });
     assert.equal(rows[2].hasSummary, false); // 空小结算没有
     assert.equal(rows[2].latest, null); // 没有存库记录 → 无最近一节课
+  }));
+
+test("subjects：courses 收集科目页链着的课程 slug，去重保序；没链接为 []", () =>
+  withVault(async (vault) => {
+    await writeFile(
+      join(vault, "wiki", "subjects", "c-links.md"),
+      "# 链接科目\n\n- [[courses/ctm|CTM]]\n- [[courses/ctm]]\n- [[courses/discrete-math-epp]]\n",
+      "utf8",
+    );
+    const rows = await run(["subjects", vault, "--json"]);
+    const links = rows.find((row) => row.id === "c-links");
+    assert.deepEqual(links.courses, ["ctm", "discrete-math-epp"]);
+    assert.deepEqual(rows.find((row) => row.id === "a-empty").courses, []);
   }));
 
 test("subjects：latest 是最近一节课存的概念页数", () =>

@@ -13,7 +13,7 @@ import { navStrings } from "./strings.js";
 
 /** Structurally the DomainsSink the 总控 panel sends; core names it without a skin import. */
 export interface DomainSource {
-  domains: { id: string; title: string }[];
+  domains: { id: string; title: string; courses?: string[] }[];
   open(id: string): void;
 }
 
@@ -68,6 +68,12 @@ export function lessonOnly(label: string): string {
   return cut < 0 ? label : label.slice(cut + 1);
 }
 
+/** The lesson part of a course label, or "" when the label names no lesson. */
+export function lessonPart(label: string): string {
+  const cut = label.lastIndexOf(" ");
+  return cut < 0 ? "" : label.slice(cut + 1);
+}
+
 /** The part of a course label before its parenthetical edition hint. */
 function shortName(label: string): string {
   const cut = [label.indexOf("（"), label.indexOf("(")].filter((index) => index >= 0);
@@ -75,9 +81,11 @@ function shortName(label: string): string {
   return label.slice(0, first).trim() || label.trim();
 }
 
-/** The subject whose title matches the course name (or is its prefix). */
-function subjectFor(name: string, domains: DomainSource | null): { id: string; title: string } | null {
+/** The subject that links this course slug, else whose title matches the course name (or is its prefix). */
+function subjectFor(slug: string, name: string, domains: DomainSource | null): { id: string; title: string } | null {
   if (domains === null) return null;
+  const linked = domains.domains.find((domain) => domain.courses?.includes(slug) === true);
+  if (linked !== undefined) return linked;
   const matches = domains.domains.filter((domain) => name === domain.title || name.startsWith(domain.title));
   // A longer title is the more specific match when one subject is a prefix of another.
   matches.sort((a, b) => b.title.length - a.title.length);
@@ -113,7 +121,8 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     return next;
   }
 
-  // Every subject has a folder, even before its first session.
+  // Subjects need a folder for their sessions and today's lesson; empty ones are
+  // dropped when the folders are filtered, unless a user folder.
   for (const domain of domains?.domains ?? []) {
     draft(`subject:${domain.id}`, domain.title, false, domain.id);
   }
@@ -125,14 +134,15 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const cached = courseTarget.get(slug);
     if (cached !== undefined) return cached;
     const name = shortName(courseLabels.get(slug) ?? fallbackTag ?? slug);
-    const subject = subjectFor(name, domains);
+    const subject = subjectFor(slug, name, domains);
     const key = subject !== null ? `subject:${subject.id}` : `course:${slug}`;
     draft(key, subject !== null ? subject.title : name, false, subject?.id ?? null);
     courseTarget.set(slug, key);
     return key;
   }
 
-  // Courses without a session also get their folder, so today's lesson has a home.
+  // A course needs a folder for its sessions or today's lesson; empty ones are
+  // dropped by the filter below.
   for (const row of input.courseRows) {
     targetForCourse(row.slug, row.label);
   }
@@ -201,7 +211,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const key = targetForCourse(slug, course.label);
     if (todayByKey.has(key)) continue;
     todayByKey.set(key, {
-      label: lessonOnly(course.label),
+      label: lessonPart(course.label),
       full: course.label,
       busy: course.busy,
       active: course.active,
@@ -235,7 +245,11 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     };
   });
 
-  return folders.sort((a, b) => {
+  // A folder appears only when it has a session or today's lesson, except user
+  // folders, which stay even when empty.
+  const visible = folders.filter((folder) => folder.custom || folder.rows.length > 0 || folder.today !== null);
+
+  return visible.sort((a, b) => {
     if (a.key === "other") return 1;
     if (b.key === "other") return -1;
     if (a.key === "past-control") return 1;
