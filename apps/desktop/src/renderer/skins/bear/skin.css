@@ -540,9 +540,9 @@
   padding: 0.6em 0 1.1em;
 }
 [data-skin="bear"] .bear-ccard {
-  padding: var(--sp-3) var(--sp-3) var(--sp-2) var(--sp-4);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--gray-7);
+  border-radius: 22px;
   background: var(--card);
   transition: border-color 120ms ease-out;
 }
@@ -552,11 +552,18 @@
 [data-skin="bear"] .bear-ccard:focus-within {
   border-color: var(--accent-11);
 }
+[data-skin="bear"] .bear-crow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
 [data-skin="bear"] .bear-cinput {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  align-self: center;
   min-height: 1.75em;
-  padding: 0;
+  padding: 4px 0;
   border: 0;
   outline: none;
   resize: none;
@@ -573,48 +580,52 @@
 [data-skin="bear"] .bear-cinput::placeholder {
   color: var(--gray-11);
 }
-[data-skin="bear"] .bear-cfoot {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: var(--sp-2);
+[data-skin="bear"] .bear-cplus {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
   align-items: center;
-  gap: var(--sp-4);
-  margin-top: var(--sp-1);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
+  justify-content: center;
+  font-size: 18px;
+  color: var(--gray-11);
 }
-[data-skin="bear"] .bear-cstyles {
-  display: flex;
-  gap: var(--sp-3);
-}
-[data-skin="bear"] .bear-cstyle {
-  padding: var(--sp-1) 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--soft);
-  box-shadow: inset 0 -1px 0 transparent;
-  transition: color 120ms ease-out, box-shadow 120ms ease-out;
-}
-[data-skin="bear"] .bear-cstyle:hover {
+[data-skin="bear"] .bear-cplus:not(:disabled):hover {
+  background: var(--gray-4);
   color: var(--ink);
 }
-[data-skin="bear"] .bear-cstyle[data-state="checked"] {
+[data-skin="bear"] .bear-cchip {
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--gray-11);
+  border: 1px solid var(--gray-7);
+  border-radius: 12px;
+  padding: 1px 8px;
+  white-space: nowrap;
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 5px;
+}
+[data-skin="bear"] .bear-cchip:hover {
+  background: var(--gray-4);
   color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--accent-11);
 }
 [data-skin="bear"] .bear-clessons {
   display: flex;
   gap: var(--sp-2);
-  margin-left: auto;
   font-family: var(--font-ui);
 }
 [data-skin="bear"] .bear-clesson {
-  padding: var(--sp-1) var(--sp-2);
+  padding: 1px 8px;
   border: 1px solid var(--gray-7);
-  border-radius: var(--r-1);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 18px;
   color: var(--gray-12);
+  margin-bottom: 5px;
   transition: background 120ms ease-out, border-color 120ms ease-out;
 }
 [data-skin="bear"] .bear-clesson:not(:disabled):hover {
@@ -634,14 +645,10 @@
   text-align: right;
   color: var(--gray-11);
 }
-[data-skin="bear"] .bear-chint {
-  margin-left: auto;
-  color: var(--gray-11);
-}
 [data-skin="bear"] .bear-csend {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -3476,14 +3483,8 @@
 }
 
 /* The composer's bottom row wraps as a whole group; no label ever breaks mid-word. */
-[data-skin="bear"] .bear-cstyle,
-[data-skin="bear"] .bear-clesson,
-[data-skin="bear"] .bear-chint {
+[data-skin="bear"] .bear-clesson {
   white-space: nowrap;
-}
-/* With the lesson buttons on the row, the Enter hint gives way so the send button stays on the same line. */
-[data-skin="bear"] .bear-cfoot:has(.bear-clessons) .bear-chint {
-  display: none;
 }
 
 /* ── 总控周计划本 (design ?d=plan2, PLANBOOK-1111 3b) ──────────────────────
