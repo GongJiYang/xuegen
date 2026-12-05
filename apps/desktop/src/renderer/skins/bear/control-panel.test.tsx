@@ -18,6 +18,7 @@ import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { ControlPanel, StatusStrip } from "./control-panel.js";
 import { NavSectionContext, type NavSection } from "./nav-section.js";
+import { TilesSinkContext } from "./tiles-context.js";
 
 afterEach(cleanup);
 
@@ -456,5 +457,84 @@ describe("Bear 总控面板按页裁剪", () => {
     expect(container.querySelector("#bear-cp-shelf")).not.toBeNull();
     expect(container.querySelector("#bear-cp-cards")).not.toBeNull();
     expect(container.querySelector(".bear-cp")?.hasAttribute("data-section")).toBe(false);
+  });
+});
+
+/**
+ * 总控改版 3/7 ①：今天页不再画统计条（数字进侧栏），「让总控说说今天」移到
+ * 今天块的标题栏；面板把 tiles 交给 TilesSinkContext，侧栏记住最后一次。
+ */
+describe("Bear 总控面板：今天页与侧栏数字", () => {
+  const day: PlanDay = {
+    date: "2026-11-17",
+    weekday: "周二",
+    type: "深度",
+    isToday: true,
+    items: [],
+    ankiDue: null,
+  };
+
+  const props = (over: Partial<ControlPanelProps> = {}): ControlPanelProps => ({
+    tiles,
+    day,
+    week: null,
+    month: null,
+    view: "week",
+    onView: vi.fn(),
+    label: "",
+    onPrev: vi.fn(),
+    onNext: vi.fn(),
+    onToday: vi.fn(),
+    todayDisabled: false,
+    onPrint: vi.fn(),
+    shelf: null,
+    shelfCourse: null,
+    unplanned: null,
+    overview: null,
+    cards: null,
+    todayCard: null,
+    tomorrow: null,
+    onOpenDay: vi.fn(),
+    onOpenAnki: vi.fn(),
+    onAsk: vi.fn(),
+    onOpenSkills: vi.fn(),
+    onAskBrief: vi.fn(),
+    busy: false,
+    shownToday: true,
+    onBackToToday: vi.fn(),
+    onOpenCards: vi.fn(),
+    onOpenShelf: vi.fn(),
+    terms: null,
+    onOpenTerm: vi.fn(),
+    changes: null,
+    studied: [],
+    ...over,
+  });
+
+  it("今天页不画统计条，今天块里有「让总控说说今天」并调 onAskBrief", async () => {
+    const onAskBrief = vi.fn();
+    const { container } = render(
+      <NavSectionContext.Provider value="today">
+        <ControlPanel {...props({ onAskBrief })} />
+      </NavSectionContext.Provider>,
+    );
+    expect(container.querySelector(".bear-cp-strip")).toBeNull();
+    const head = container.querySelector("#bear-cp-today .bear-cp-head");
+    if (head === null) throw new Error("今天 has no head");
+    const brief = [...head.querySelectorAll("button")].find((b) => b.textContent === strings.panel.askToday);
+    if (!(brief instanceof HTMLButtonElement)) throw new Error("今天块没有「让总控说说今天」");
+    await userEvent.click(brief);
+    expect(onAskBrief).toHaveBeenCalledTimes(1);
+  });
+
+  it("提供 TilesSinkContext 时 sink 收到 props.tiles", () => {
+    const sink = vi.fn();
+    render(
+      <TilesSinkContext.Provider value={sink}>
+        <ControlPanel {...props()} />
+      </TilesSinkContext.Provider>,
+    );
+    expect(sink).toHaveBeenCalled();
+    expect(sink).toHaveBeenLastCalledWith(tiles);
   });
 });

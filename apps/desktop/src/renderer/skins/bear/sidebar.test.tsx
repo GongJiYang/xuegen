@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { BearSidebar } from "./sidebar.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
+import type { PanelTile } from "../../core/board/panel.js";
 import { navStrings } from "../../core/nav/strings.js";
 
 afterEach(cleanup);
@@ -24,12 +25,14 @@ function renderSidebar({
   onOpenTool = vi.fn(),
   collapsed = false,
   sidebarView = view(),
+  tiles = [],
 }: {
   page?: NavPage;
   onPage?: (page: NavPage) => void;
   onOpenTool?: (tool: string) => void;
   collapsed?: boolean;
   sidebarView?: SidebarView;
+  tiles?: PanelTile[];
 } = {}) {
   return render(
     <BearSidebar
@@ -39,6 +42,7 @@ function renderSidebar({
       collapsed={collapsed}
       onToggle={vi.fn()}
       onOpenTool={onOpenTool as never}
+      tiles={tiles}
     />,
   );
 }
@@ -132,5 +136,42 @@ describe("BearSidebar", () => {
     const rows = [...container.querySelectorAll(".bear-side-course")];
     expect(rows).toHaveLength(1);
     for (const row of rows) expect(row.querySelector(".bear-side-glyph")).not.toBeNull();
+  });
+});
+
+/** 总控改版 3/7 ①：统计数字进侧栏角标，周期进度在底部。 */
+describe("BearSidebar 角标与周期", () => {
+  const tiles: PanelTile[] = [
+    { key: "cycle", value: "C1 · 第 2 周", sub: "预计 12-29 收尾", warn: false },
+    { key: "today", value: "0 / 4 项", sub: "", warn: false },
+    { key: "week", value: "3 / 17 项", sub: "", warn: false },
+    { key: "shelf", value: "3 本在读", sub: "", warn: false },
+    { key: "anki", value: "42 张", sub: "", warn: true },
+    { key: "cards", value: "全部已同步", sub: "", warn: false },
+  ];
+
+  it("今天 / 计划本 / 书房 / 卡片各有角标，文字与原统计条一致", () => {
+    const { container } = renderSidebar({ tiles });
+    const badges = [...container.querySelectorAll(".bear-side-badge")].map((el) => el.textContent);
+    expect(badges).toEqual(["0 / 4 项", "本周 3 / 17 项", "3 本在读", "Anki 42 张到期"]);
+  });
+
+  it("warn 的角标带 data-warn", () => {
+    const { container } = renderSidebar({ tiles });
+    const warn = container.querySelector(".bear-side-badge[data-warn]");
+    expect(warn?.textContent).toBe("Anki 42 张到期");
+  });
+
+  it("底部有一行周期进度", () => {
+    const { container } = renderSidebar({ tiles });
+    const cycle = container.querySelector(".bear-side-cycle");
+    expect(cycle?.textContent).toContain("C1 · 第 2 周");
+    expect(cycle?.textContent).toContain("预计 12-29 收尾");
+  });
+
+  it("收起时没有角标和周期", () => {
+    const { container } = renderSidebar({ collapsed: true, tiles });
+    expect(container.querySelector(".bear-side-badge")).toBeNull();
+    expect(container.querySelector(".bear-side-cycle")).toBeNull();
   });
 });

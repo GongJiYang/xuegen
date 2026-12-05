@@ -8,7 +8,7 @@
  * Text comes from `core/strings.ts`; only markup and class names live here.
  */
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 
 import {
@@ -47,6 +47,9 @@ import { AnswerStatus } from "./answer-status.js";
 import { bearMotion } from "./motion.js";
 import { PinRail } from "./pin-rail.js";
 import { ControlFeed } from "./control-feed.js";
+import { ChangeRow, changeRowsByMessage } from "./change-row.js";
+import { DraftCard } from "./draft-card.js";
+import { TodayCardContext } from "./today-context.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 
 /**
@@ -130,14 +133,19 @@ export function Thread({
         {note.text}
       </p>
     ));
+  // 今天页（总控改版 3/7 ①）：今日卡画在最上面，改了计划的卡片折成行跟在消息后。
+  const todayCard = useContext(TodayCardContext);
+  const changeRows = todayCard !== null && feed ? changeRowsByMessage(feed.cards) : null;
+  const drafts = todayCard !== null ? feed?.drafts : undefined;
 
-  if (feed) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
+  if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
 
   return (
     <div className="bear-thread-wrap">
       {pin && <PinRail pin={pin} pane={paneRef} />}
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
+        {todayCard !== null && <div className="bear-today-card">{todayCard}</div>}
         {older && (
           <button type="button" className="bear-cc-older" onClick={older.onToggle}>
             {older.label}
@@ -158,6 +166,7 @@ export function Thread({
             const turn = turns[index] ?? null;
             const open = turn !== null && openTurns.has(turn.key);
             const hasText = message.markdown.trim() !== "" || !!message.errorMessage;
+            const changeCard = changeRows?.get(message.id);
             return (
               <Fragment key={message.id}>
                 {notes(index)}
@@ -184,11 +193,16 @@ export function Thread({
                 >
                   {renderMessage(message, thinkingFor(messages, index, thinking))}
                 </div>
+                {changeCard !== undefined && feed !== null && feed !== undefined && (
+                  <ChangeRow card={changeCard} onUndo={feed.onUndo} />
+                )}
               </Fragment>
             );
           })
         )}
         {activity && <ActivityLine activity={activity} />}
+        {drafts !== undefined &&
+          drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
         {messages.length > 0 && notes(messages.length)}
         {messages.length > 0 && cardIndex === messages.length && card}
       </div>

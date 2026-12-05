@@ -6016,3 +6016,36 @@
 [data-skin="bear"] .bear-page-sub { margin:var(--sp-6) 0 var(--sp-3); padding-top:var(--sp-4); border-top:1px solid var(--hairline); font-size:var(--fs-3); line-height:var(--lh-3); font-weight:600; color:var(--ink); }
 [data-skin="bear"] .bear-app[data-page] .bear-title-caret { display:none; }
 [data-skin="bear"] .bear-app[data-page] .bear-title-btn { pointer-events:none; }
+
+/* 总控改版 3/7 ①：今天页 = 一列对话（今日卡在上，对话在下），隐掉左侧计划本栏。 */
+[data-skin="bear"] .bear-app[data-today] .bear-pb-area { display:none; }
+[data-skin="bear"] .bear-app[data-today] .bear-pb-chat { flex:1; width:auto; background:var(--paper); border-left:none; }
+[data-skin="bear"] .bear-app[data-today] .bear-pb-chat .bear-column { max-width:46em; margin:0 auto; padding:0 var(--sp-5); }
+/* 今天页聊天栏常开：藏掉「收起聊天 / 和总控聊」（它是标题栏里唯一不带 aria-haspopup 的 .bear-btn） */
+[data-skin="bear"] .bear-app[data-today] .bear-bar > .bear-btn:not([aria-haspopup]) { display:none; }
+[data-skin="bear"] .bear-today-card { border:1px solid var(--rule); border-radius:12px; background:var(--card); padding:var(--sp-3) var(--sp-4); margin:var(--sp-4) 0; }
+/* 今日卡在 .bear-body 里：复位成计划本面板原样（正文的字号 / 字体 / 标题前缀不要漏进来）。 */
+[data-skin="bear"] .bear-body .bear-today-card { font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); }
+[data-skin="bear"] .bear-body .bear-today-card h1::before,
+[data-skin="bear"] .bear-body .bear-today-card h2::before,
+[data-skin="bear"] .bear-body .bear-today-card h3::before,
+[data-skin="bear"] .bear-body .bear-today-card h4::before { content:none; }
+[data-skin="bear"] .bear-body .bear-today-card h1,
+[data-skin="bear"] .bear-body .bear-today-card h2,
+[data-skin="bear"] .bear-body .bear-today-card h3,
+[data-skin="bear"] .bear-body .bear-today-card h4 { margin:0; }
+
+/* 今天页里原来右栏「动态」的折叠行。 */
+[data-skin="bear"] .bear-change-row { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); margin:var(--sp-2) 0 var(--sp-3); }
+[data-skin="bear"] .bear-change-row ul { margin:var(--sp-1) 0; padding-left:1.2em; }
+[data-skin="bear"] .bear-change-undo { color:var(--accent-11); margin-top:var(--sp-1); }
+
+/* 侧栏角标与底部周期进度（统计条拆进侧栏）。 */
+[data-skin="bear"] .bear-side-badge { margin-left:auto; font-size:var(--fs-1); color:var(--soft); white-space:nowrap; }
+[data-skin="bear"] .bear-side-badge[data-warn] { color:var(--warn-text); }
+[data-skin="bear"] .bear-side-item.is-on .bear-side-badge { color:var(--accent-11); font-weight:600; }
+[data-skin="bear"] .bear-side-cycle { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:0 var(--sp-2) var(--sp-2); }
+[data-skin="bear"] .bear-side-cycle b { color:var(--ink); }
+
+/* 书房页「按星期读」标题和计数贴在一起：数字离标题一点。 */
+[data-skin="bear"] .bear-read .bear-section-count { margin-left:var(--sp-2); }

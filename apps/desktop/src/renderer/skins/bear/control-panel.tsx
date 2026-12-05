@@ -22,6 +22,7 @@ import { RecallBlock } from "./recall-block.js";
 import { ShelfTabs } from "./control-shelf-tabs.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { NavSectionContext, showBlock } from "./nav-section.js";
+import { TilesSinkContext } from "./tiles-context.js";
 
 /**
  * 总控 v3 ①: the six tiles are one status line, each a button that jumps to its
@@ -117,6 +118,10 @@ const BLOCK_IDS: Record<PanelTile["key"], string> = {
 
 export function ControlPanel(props: ControlPanelProps) {
   const section = useContext(NavSectionContext);
+  const sink = useContext(TilesSinkContext);
+  useEffect(() => {
+    sink?.(props.tiles);
+  }, [sink, props.tiles]);
   const readingCount =
     props.shelf === null ? null : props.shelf.filter((row) => row.kind === "book" && row.status === "reading").length;
   const shelfCaption =
@@ -165,6 +170,16 @@ export function ControlPanel(props: ControlPanelProps) {
             {!props.shownToday && (
               <button type="button" className="bear-cp-link" onClick={props.onBackToToday}>
                 {strings.panel.backToToday}
+              </button>
+            )}
+            {section === "today" && (
+              <button
+                type="button"
+                className="bear-cp-link"
+                disabled={props.busy}
+                onClick={props.onAskBrief}
+              >
+                {strings.panel.askToday}
               </button>
             )}
             <button type="button" className="bear-cp-link" onClick={props.onPrint}>

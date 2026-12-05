@@ -55,4 +55,19 @@ describe("bear sidebar layout in CSS", () => {
   it("hides the session-list caret on full pages", () => {
     expect(rule(`${PREFIX}.bear-app[data-page] .bear-title-caret`).replace(/\s+/g, " ")).toContain("display:none");
   });
+
+  it("resets the today card inside the transcript to panel type", () => {
+    const body = rule(`${PREFIX}.bear-body .bear-today-card`).replace(/\s+/g, " ");
+    expect(body).toContain("font-family:var(--font-ui)");
+    expect(body).toContain("font-size:var(--fs-2)");
+    expect(body).toContain("line-height:var(--lh-2)");
+  });
+
+  it("drops the markdown ### prefix and heading margins inside the today card", () => {
+    const flat = CSS.replace(/\s+/g, " ");
+    expect(flat).toContain(`${PREFIX}.bear-body .bear-today-card h2::before,`);
+    expect(flat).toMatch(/\.bear-body \.bear-today-card h4::before \{ content:none; \}/);
+    expect(flat).toContain(`${PREFIX}.bear-body .bear-today-card h2,`);
+    expect(flat).toMatch(/\.bear-body \.bear-today-card h4 \{ margin:0; \}/);
+  });
 });
