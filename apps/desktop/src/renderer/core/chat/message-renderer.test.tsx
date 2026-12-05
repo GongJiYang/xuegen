@@ -200,6 +200,48 @@ describe("MessageRenderer preface", () => {
   });
 });
 
+describe("MessageRenderer skill notes and handoff preface", () => {
+  function renderUser(markdown: string): void {
+    render(
+      <MessageRenderer
+        slots={fakeSlots}
+        content={fakeContent}
+        message={{ id: "u-skill", role: "user", markdown, streaming: false, toolCalls: [] }}
+        thinking={false}
+        onRetry={() => undefined}
+        onExerciseAnswer={() => undefined}
+        onExerciseHint={() => undefined}
+        onExerciseSkip={() => undefined}
+      />,
+    );
+  }
+
+  it("drops a note that follows the /skill command instead of showing it", () => {
+    renderUser(`/skill:reading ${strings.chat.controlRefreshNote} 陪读这一章⟦xuegen:accompany⟧`);
+    expect(screen.getByTestId("user-action").textContent).toBe(strings.actions.accompany);
+    expect(screen.getByTestId("user-body").textContent).not.toContain(strings.chat.controlRefreshNote);
+  });
+
+  it("folds an expanded skill with yesterday's handoff into two labelled blocks", () => {
+    const markdown = [
+      '<skill name="cycle-plan">技能正文</skill>',
+      "",
+      "（以下是脚本整理的昨天交接）",
+      "",
+      "交接内容",
+      "⟦xuegen:handoff⟧",
+      "",
+      "给出今天的简报",
+      "⟦xuegen:brief⟧",
+    ].join("\n");
+    renderUser(markdown);
+    expect(screen.getAllByTestId("user-action").map((node) => node.textContent)).toEqual([
+      strings.actions.handoff,
+      strings.actions.brief,
+    ]);
+  });
+});
+
 describe("MessageRenderer exercise routing", () => {
   it("routes a question callout to the Exercise slot", () => {
     renderMessage("> [!question] 检查理解\n> X 是多少？\n");

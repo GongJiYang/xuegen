@@ -14,7 +14,8 @@ import type { AgentToHostMessage, ChatMessage, SessionRole, TeachingStyle } from
 import { chatReducer, initialChatState, isThinking } from "./chat-reducer.js";
 import { useSwitchGuard } from "./use-switch-guard.js";
 import { withStylePrefix } from "./style-prefix.js";
-import { splitActionMarker, withPreface } from "./action-marker.js";
+import { splitActionMarker } from "./action-marker.js";
+import { composeOutgoing } from "./compose-outgoing.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
@@ -180,9 +181,7 @@ export function useChat(
     // A staged preface rides in front of this message, then belongs to no one.
     const pre = prefaceRef.current;
     if (pre !== null) setPreface(null);
-    const stated = pre !== null ? withPreface(pre, trimmed) : trimmed;
-    const note = takeNote();
-    const body = note ? `${note} ${stated}` : stated;
+    const body = composeOutgoing(trimmed, takeNote(), pre);
     // The style marker rides on the wire only; the transcript strips it back into
     // a tag on display (see `splitStyleTag`), so the raw prefix is never shown.
     client.send({
@@ -200,11 +199,9 @@ export function useChat(
     if (streamingRef.current) queuedSentRef.current = [...queuedSentRef.current, null];
     const pre = prefaceRef.current;
     if (pre !== null) setPreface(null);
-    const stated = pre !== null ? withPreface(pre, trimmed) : trimmed;
-    const note = takeNote();
     client.send({
       type: "prompt",
-      text: note ? `${note} ${stated}` : stated,
+      text: composeOutgoing(trimmed, takeNote(), pre),
       sessionId: sessionIdRef.current,
     });
   }, [setPreface]);

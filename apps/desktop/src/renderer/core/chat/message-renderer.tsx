@@ -8,13 +8,13 @@
  * core pipeline and handed to the skin's content renderers.
  */
 
-import { strings } from "../strings.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import { parseContent } from "../content/parse-content.js";
 import { activityOf } from "./activity.js";
 import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "./action-marker.js";
 import { splitStyleTag } from "./style-prefix.js";
+import { stripLeadingNote } from "./strip-note.js";
 import { domainQuestion } from "../board/domain.js";
 import type { ContentNode } from "../content/nodes.js";
 import type { ContentRenderers, SkinSlots } from "../../skins/contract.js";
@@ -100,10 +100,7 @@ export function MessageRenderer({
   if (message.role === "user") {
     const { body: styled, styleTag } = splitStyleTag(message.markdown);
     // The 「先重读课程页 / 先重读技能」 note is an instruction to 学根, not something the user wrote.
-    const note = [strings.chat.refreshNote, strings.chat.controlRefreshNote, strings.chat.undoneNote].find((candidate) =>
-      styled.startsWith(candidate),
-    );
-    const afterNote = note ? styled.slice(note.length).trimStart() : styled;
+    const afterNote = stripLeadingNote(styled);
     // One bubble for one piece of text: a marked preface folds to its label, the
     // learner's own words stay in the clear.
     const userBubble = (text: string, tag: string | null): ReactNode => {

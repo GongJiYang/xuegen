@@ -88,6 +88,22 @@ describe("activityCards", () => {
     expect(card?.ask).toBe("用三句话说说抽屉原理");
   });
 
+  it("drops a refresh note that follows a /skill command", () => {
+    const [card] = activityCards({
+      messages: [
+        user(
+          "u1",
+          `/skill:reading ${strings.chat.controlRefreshNote} 陪读这一章\n⟦xuegen:accompany⟧`,
+        ),
+      ],
+      changes: {},
+      names: {},
+      streaming: false,
+    });
+    expect(card?.ask).toBe(strings.actions.accompany);
+    expect(card?.ask).not.toContain(strings.chat.controlRefreshNote);
+  });
+
   it("marks only the last turn busy while streaming, with its latest step", () => {
     const cards = activityCards({
       messages: [
