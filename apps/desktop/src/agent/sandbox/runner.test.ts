@@ -9,9 +9,28 @@
  *    取值顺序必须与它一致（`CLAUDE_CODE_TMPDIR` → `CLAUDE_TMPDIR` → `/tmp/claude`）。
  */
 
-import { describe, expect, it } from "vitest";
-import type { RulePaths } from "../guard/vault-paths.js";
-import { sandboxTmpDir, toolHint } from "./runner.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Roots, RulePaths } from "../guard/vault-paths.js";
+import { createSandboxRunner, sandboxTmpDir, toolHint } from "./runner.js";
+
+const { wrapWithSandbox } = vi.hoisted(() => ({ wrapWithSandbox: vi.fn() }));
+
+vi.mock("@anthropic-ai/sandbox-runtime", () => ({
+  SandboxManager: {
+    initialize: vi.fn(async () => undefined),
+    wrapWithSandbox,
+    annotateStderrWithSandboxFailures: (_commandId: string, stderr: string) => stderr,
+    reset: vi.fn(async () => undefined),
+  },
+}));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.clearAllMocks();
+});
 
 /** 与 `rulePaths` 同形状的一小份：其余规则为空，只留提示用得上的四组。 */
 const emptyRules: RulePaths = {
@@ -140,5 +159,30 @@ describe("sandboxTmpDir：与 sandbox-runtime 的 TMPDIR 取值顺序一致", ()
   it("空字符串视为未设（与 sandbox-runtime 的 || 一致）", () => {
     expect(sandboxTmpDir({ CLAUDE_CODE_TMPDIR: "", CLAUDE_TMPDIR: "/b" })).toBe("/b");
     expect(sandboxTmpDir({ CLAUDE_CODE_TMPDIR: "" })).toBe("/private/tmp/claude");
+  });
+});
+
+describe("createSandboxRunner.wrap：bash 子进程看不到凭据", () => {
+  const roots: Roots = { vault: "/v/vault", workspace: "/v/workspace", home: "/v/home", repo: "/v/repo" };
+
+  it.skipIf(process.platform !== "darwin")("包进沙盒的命令先 unset API_KEY 等变量", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "xuegen-runner-secret-"));
+    // Neutralize whatever the developer's shell exported, then set one known key.
+    for (const name of Object.keys(process.env)) {
+      if (/(API_KEY|_TOKEN|_SECRET|SECRET_KEY|PASSWORD|ACCESS_KEY)$/i.test(name)) vi.stubEnv(name, "");
+    }
+    vi.stubEnv("X_API_KEY", "sk");
+    vi.stubEnv("CLAUDE_CODE_TMPDIR", dir);
+    wrapWithSandbox.mockImplementation(async (command: string) => command);
+
+    try {
+      const runner = await createSandboxRunner(roots, (path) => path);
+      const wrapped = await runner.wrap("env", "cmd-1", { kind: "free" });
+      expect(wrapped).toBe("unset X_API_KEY; env");
+      expect(wrapWithSandbox).toHaveBeenCalledTimes(1);
+      expect(wrapWithSandbox.mock.calls[0]?.[0]).toBe("unset X_API_KEY; env");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

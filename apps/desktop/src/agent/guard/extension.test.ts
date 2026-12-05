@@ -10,7 +10,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionRole } from "../../shared/protocol.js";
 import { createGuardExtension, type GuardOptions } from "./extension.js";
 import type { AuditEntry } from "./audit.js";
@@ -28,6 +28,7 @@ function tempDir(): string {
 
 afterEach(() => {
   for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });
+  vi.unstubAllEnvs();
 });
 
 interface ToolCallEvent {
@@ -636,7 +637,15 @@ describe("createGuardExtension — tool_result 的沙盒原因（阶段 4a）", 
 });
 
 describe("createGuardExtension — 没接沙盒时与阶段 2/3 完全一样", () => {
-  it("bash 命令不被改写、处理器同步返回（不是 Promise）", () => {
+  /** Blank out whatever credentials this machine exported, so the command is only rewritten by the test. */
+  function clearSecretEnv(): void {
+    for (const name of Object.keys(process.env)) {
+      if (/(API_KEY|_TOKEN|_SECRET|SECRET_KEY|PASSWORD|ACCESS_KEY)$/i.test(name)) vi.stubEnv(name, "");
+    }
+  }
+
+  it("没有凭据变量时 bash 命令不被改写、处理器同步返回（不是 Promise）", () => {
+    clearSecretEnv();
     const guard = harness(options());
     const event = bashEvent("echo hi");
     const verdict = guard.call(event);
@@ -645,5 +654,17 @@ describe("createGuardExtension — 没接沙盒时与阶段 2/3 完全一样", (
     expect(event.input.command).toBe("echo hi");
     // 同步：接沙盒的那条路径才返回 Promise。
     expect(verdict instanceof Promise).toBe(false);
+  });
+
+  it("没接沙盒时也在命令前 unset 凭据变量（环境里的 API_KEY 不进 bash 子进程）", () => {
+    clearSecretEnv();
+    vi.stubEnv("X_API_KEY", "sk");
+    const guard = harness(options());
+    const event = bashEvent("env");
+
+    const verdict = guard.call(event);
+
+    expect(verdict).toBeUndefined();
+    expect(event.input.command).toBe("unset X_API_KEY; env");
   });
 });

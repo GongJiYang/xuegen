@@ -2,7 +2,7 @@
 
 负责：用 Pi SDK 创建与 CLI 等价的 Xuegen 会话（隔离环境变量须在 import Pi 前设置；加载仓库 `skills/` 与存在时的 `~/.xuegen/skills/`；追加 `instructions.md`；只启用 MCP 与 tool-search，不加载 codemode；拒绝项目信任，等价 CLI `--no-approve`），把 Pi 事件转换成 `shared/` 定义的消息。
 
-不负责：窗口、文件监听、界面状态。
+不负责：窗口、文件监听、界面状态。bash 子进程拿不到 `*_API_KEY` / `*_TOKEN` 等变量（`secret-env.ts` 在每个 bash 命令前 `unset` 它们，有沙盒和没沙盒都一样）。
 
 模块：
 
