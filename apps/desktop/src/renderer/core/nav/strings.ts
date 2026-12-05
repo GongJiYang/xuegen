@@ -5,6 +5,7 @@ export const navStrings = {
   today: "今天",
   planbook: "计划本",
   shelf: "书房",
+  shelfProgress: "每本书的进度",
   domain: "领域",
   cards: "卡片",
   courses: "课程",

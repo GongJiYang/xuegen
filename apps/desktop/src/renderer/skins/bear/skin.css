@@ -6012,3 +6012,7 @@
 [data-skin="bear"] .bear-app[data-page] .bear-pb-area { max-width:none; }
 [data-skin="bear"] .bear-cp[data-section] .bear-cp-row3 { display:block; }
 [data-skin="bear"] .bear-page-loading { color:var(--soft); padding:var(--sp-5); }
+[data-skin="bear"] .bear-cards .bear-section { display:flex; align-items:baseline; gap:var(--sp-3); }
+[data-skin="bear"] .bear-page-sub { margin:var(--sp-6) 0 var(--sp-3); padding-top:var(--sp-4); border-top:1px solid var(--hairline); font-size:var(--fs-3); line-height:var(--lh-3); font-weight:600; color:var(--ink); }
+[data-skin="bear"] .bear-app[data-page] .bear-title-caret { display:none; }
+[data-skin="bear"] .bear-app[data-page] .bear-title-btn { pointer-events:none; }

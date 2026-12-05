@@ -56,11 +56,19 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           onToggleChat={() => goPage("session")}
           planbook={
             view.todayActive ? (
-              <>
-                {props.planbook}
-                {page === "shelf" && <ToolPanel tool="reading" panels={props.panels} />}
-                {page === "cards" && <ToolPanel tool="cards" panels={props.panels} />}
-              </>
+              page === "cards" ? (
+                <ToolPanel tool="cards" panels={props.panels} />
+              ) : (
+                <>
+                  {props.planbook}
+                  {page === "shelf" && (
+                    <>
+                      <h3 className="bear-page-sub">{navStrings.shelfProgress}</h3>
+                      <ToolPanel tool="reading" panels={props.panels} />
+                    </>
+                  )}
+                </>
+              )
             ) : (
               <p className="bear-page-loading">{strings.panel.blockLoading}</p>
             )

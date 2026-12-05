@@ -173,4 +173,40 @@ describe("ShellWithSidebar 页面化", () => {
     expect(container.querySelector(".bear-read")).not.toBeNull();
     expect(container.querySelector(".fake-planbook")).not.toBeNull();
   });
+
+  it("书房页在总控块和读书面板之间有小标题「每本书的进度」", async () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    const sub = container.querySelector(".bear-page-sub");
+    expect(sub?.textContent).toBe(navStrings.shelfProgress);
+    const planbook = container.querySelector(".fake-planbook");
+    const reader = container.querySelector(".bear-read");
+    expect(planbook).not.toBeNull();
+    expect(reader).not.toBeNull();
+    if (sub === null || planbook === null || reader === null) throw new Error("missing shelf pieces");
+    expect(planbook.compareDocumentPosition(sub) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sub.compareDocumentPosition(reader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("卡片页只放完整卡片面板，不再画总控卡片块", async () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.cards}"]`)!);
+    expect(container.querySelector(".bear-cards")).not.toBeNull();
+    expect(container.querySelector(".fake-planbook")).toBeNull();
+    expect(container.querySelector("#bear-cp-cards")).toBeNull();
+  });
 });

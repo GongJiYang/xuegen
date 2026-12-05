@@ -22,6 +22,6 @@ export function showBlock(
     case "domain":
       return block === "domain";
     case "cards":
-      return block === "cards";
+      return false;
   }
 }

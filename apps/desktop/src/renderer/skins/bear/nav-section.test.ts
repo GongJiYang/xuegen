@@ -29,7 +29,7 @@ describe("showBlock", () => {
     expect(visible("domain")).toEqual(["domain"]);
   });
 
-  it("cards 只显示卡片", () => {
-    expect(visible("cards")).toEqual(["cards"]);
+  it("cards 页不显示任何总控块（卡片交给完整面板）", () => {
+    expect(visible("cards")).toEqual([]);
   });
 });
