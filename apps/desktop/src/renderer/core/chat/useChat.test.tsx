@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import type { AgentToHostMessage, HostToAgentMessage } from "@shared/protocol.js";
 import { useChat } from "./useChat.js";
+import { strings } from "../strings.js";
 import { withActionMarker, withPreface } from "./action-marker.js";
 import * as client from "../client.js";
 
@@ -485,5 +486,39 @@ describe("useChat preface", () => {
       void captured?.openSession("/home/sessions/course.jsonl", { kind: "course", slug: "epp" });
     });
     expect(captured?.preface).toBeNull();
+  });
+});
+
+describe("useChat keeps /skill at the front of the wire text", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("puts a once note after the command, not in front of it", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    act(() => {
+      captured?.setOnceNote(strings.chat.undoneNote);
+      captured?.sendCommand("/skill:cycle-plan 给出今天的简报");
+    });
+    const text = send.mock.calls.at(-1)?.[0];
+    expect(text?.type).toBe("prompt");
+    if (text?.type !== "prompt") throw new Error("no prompt sent");
+    expect(text.text).toBe(`/skill:cycle-plan ${strings.chat.undoneNote} 给出今天的简报`);
+  });
+
+  it("puts a staged handoff preface after the command", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    const handoff = withActionMarker("（以下是脚本整理的昨天交接）", "handoff");
+    const brief = withActionMarker("/skill:cycle-plan 给出今天的简报", "brief");
+    render(<ActionsHarness />);
+    act(() => {
+      captured?.setPreface(handoff);
+      captured?.sendCommand(brief);
+    });
+    const text = send.mock.calls.at(-1)?.[0];
+    if (text?.type !== "prompt") throw new Error("no prompt sent");
+    expect(text.text.startsWith("/skill:cycle-plan ")).toBe(true);
+    expect(text.text).toContain(withPreface(handoff, "给出今天的简报\n⟦xuegen:brief⟧"));
   });
 });

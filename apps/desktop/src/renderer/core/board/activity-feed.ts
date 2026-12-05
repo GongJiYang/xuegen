@@ -8,8 +8,8 @@
 import type { ChatMessage } from "@shared/protocol.js";
 import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "../chat/action-marker.js";
 import { splitStyleTag } from "../chat/style-prefix.js";
+import { stripLeadingNote } from "../chat/strip-note.js";
 import { activityOf } from "../chat/activity.js";
-import { strings } from "../strings.js";
 import { changeLine, type PlanChange } from "./plan-diff.js";
 
 /** How many change lines a card lists before 「还有 N 处」. */
@@ -49,13 +49,9 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-/** The refresh notes are instructions to 学根, not something the user wrote. */
-const NOTES = [strings.chat.refreshNote, strings.chat.controlRefreshNote, strings.chat.undoneNote];
-
 function askLine(markdown: string): string {
   const { body: styled } = splitStyleTag(markdown);
-  const note = NOTES.find((candidate) => styled.startsWith(candidate));
-  const afterNote = note ? styled.slice(note.length).trimStart() : styled;
+  const afterNote = stripLeadingNote(styled);
   // A staged preface is not what the learner said: show the words after it.
   const { preface, rest } = splitPreface(afterNote);
   const marked = splitActionMarker(preface !== null ? rest : afterNote);

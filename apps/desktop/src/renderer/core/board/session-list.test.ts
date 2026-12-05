@@ -312,3 +312,18 @@ describe("sessionGroups — a first message with a staged preface", () => {
     expect(row).toMatchObject({ kind: "course", slug: "ctm", tag: "CTM", title: "开今天的课" });
   });
 });
+
+describe("sessionGroups — a handoff preface in front of the brief", () => {
+  it("still reads the control session as 总控, not as a course or free row", () => {
+    const firstUser = `/skill:cycle-plan ${withPreface(
+      withActionMarker("（以下是脚本整理的昨天交接）\n\n交接内容", "handoff"),
+      "给出今天的简报",
+    )}`;
+    const row = sessionGroups(
+      [meta("2026-11-08T09-00-00-000Z_ctrl.jsonl", Date.UTC(2026, 10, 8, 9, 0), firstUser, null, 2)],
+      ctx(),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "control", slug: null, tag: "总控", title: "今日简报" });
+    expect(roleOfRow(row)).toEqual({ kind: "control" });
+  });
+});
