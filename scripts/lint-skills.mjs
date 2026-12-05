@@ -144,6 +144,33 @@ export function findBareLocaleCompare(text) {
   return hits;
 }
 
+async function checkScripts(skillsDir, name, files) {
+  const problems = [];
+  const push = (level, rule, message) => problems.push({ level, rule, message });
+  const scripts = files.filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs"));
+  for (const script of scripts) {
+    const testFile = script.replace(/\.mjs$/, ".test.mjs");
+    if (!existsSync(testFile)) {
+      push("warning", "script-has-test", `${relative(skillsDir, script)}: 缺少同名测试 ${basename(testFile)}`);
+    }
+    for (const hit of findBareLocaleCompare(await readFile(script, "utf8"))) {
+      push(
+        "error",
+        "locale-compare",
+        `${relative(skillsDir, script)}:${hit.line} localeCompare 没写语言（CI 是英文环境，中文排序会反），改成 localeCompare(x, "zh-Hans-CN")：${hit.text}`,
+      );
+    }
+    for (const hit of findUnsafeMainChecks(await readFile(script, "utf8"))) {
+      push(
+        "error",
+        "script-main-check",
+        `${relative(skillsDir, script)}:${hit.line} 主模块判定未用 realpathSync（经符号链接调用会静默不执行）：${hit.text}`,
+      );
+    }
+  }
+  return problems;
+}
+
 async function checkSkill(skillsDir, name) {
   const dir = join(skillsDir, name);
   const problems = [];
@@ -151,8 +178,13 @@ async function checkSkill(skillsDir, name) {
   const push = (level, rule, message) => problems.push({ level, rule, message });
 
   if (!existsSync(skillFile)) {
-    push("error", "skill-md-exists", `${name}: 缺少 SKILL.md`);
-    return problems;
+    // `.script-only` 标记：只有脚本、不给模型加载的目录（agent 只加载含 SKILL.md 的目录）。
+    // 仍要跑脚本检查，避免借这个标记绕过主模块判定与排序守卫。
+    if (!existsSync(join(dir, ".script-only"))) {
+      push("error", "skill-md-exists", `${name}: 缺少 SKILL.md`);
+      return problems;
+    }
+    return checkScripts(skillsDir, name, await walkFiles(dir));
   }
 
   const text = await readFile(skillFile, "utf8");
@@ -193,27 +225,7 @@ async function checkSkill(skillsDir, name) {
     }
   }
 
-  const scripts = files.filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs"));
-  for (const script of scripts) {
-    const testFile = script.replace(/\.mjs$/, ".test.mjs");
-    if (!existsSync(testFile)) {
-      push("warning", "script-has-test", `${relative(skillsDir, script)}: 缺少同名测试 ${basename(testFile)}`);
-    }
-    for (const hit of findBareLocaleCompare(await readFile(script, "utf8"))) {
-      push(
-        "error",
-        "locale-compare",
-        `${relative(skillsDir, script)}:${hit.line} localeCompare 没写语言（CI 是英文环境，中文排序会反），改成 localeCompare(x, "zh-Hans-CN")：${hit.text}`,
-      );
-    }
-    for (const hit of findUnsafeMainChecks(await readFile(script, "utf8"))) {
-      push(
-        "error",
-        "script-main-check",
-        `${relative(skillsDir, script)}:${hit.line} 主模块判定未用 realpathSync（经符号链接调用会静默不执行）：${hit.text}`,
-      );
-    }
-  }
+  problems.push(...(await checkScripts(skillsDir, name, files)));
 
   return problems;
 }
