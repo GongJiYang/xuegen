@@ -1137,11 +1137,6 @@ export const strings = {
     cardsDraft: "让学根起草",
     calendarWriteHint: "双击某天可写入当天笔记。",
   },
-  gallery: {
-    title: "皮肤画廊",
-    description: "用固定样例渲染每个插槽与内容类型，供视觉审查与截图。",
-    skinParam: "皮肤",
-  },
 } as const;
 
 export type Strings = typeof strings;

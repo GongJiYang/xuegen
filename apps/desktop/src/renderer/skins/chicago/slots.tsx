@@ -348,11 +348,11 @@ export function ModelPicker({ models, current, onSelect, disabled }: ModelPicker
 /**
  * An inline notice.
  *
- * The gallery renders notices in place, so this slot draws them as they would
- * appear in isolation — an alert box (frame + stop icon + text + OK) for an error
- * and a modeless-style box for an info notice. Neither is a global modal: there
- * is no scrim, so a sample behind it stays visible. Errors in the real app are
- * raised by the Shell as a modal alert and never reach this slot.
+ * The Notice slot draws notices in place, as they would appear in isolation — an
+ * alert box (frame + stop icon + text + OK) for an error and a modeless-style box
+ * for an info notice. Neither is a global modal: there is no scrim, so content
+ * behind it stays visible. Errors in the real app are raised by the Shell as a
+ * modal alert and never reach this slot.
  */
 export function Notice({ notice, onDismiss }: NoticeProps) {
   if (notice.tone === "error") {

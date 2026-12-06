@@ -4,38 +4,16 @@
  * ordinary chat panel, placed by App — not part of this slot.
  */
 
-import { useEffect } from "react";
 import type { DomainPanelProps } from "../contract.js";
 import { countEntries, freshGroupLabel } from "../../core/board/domain.js";
 import { todayKey } from "../../core/today.js";
 import { domainMergeStrings } from "../../core/domain/strings.js";
 import { strings } from "../../core/strings.js";
-
-/** True when the event comes from a field, where ← → belong to the caret. */
-function inField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName.toLowerCase();
-  return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
-}
+import { DomainReader } from "./domain-reader.js";
 
 export function DomainPanel(props: DomainPanelProps) {
   const d = strings.domain;
   const domain = props.domain;
-  const open = domain.page !== null;
-
-  // ← → walk the filtered list, the same keys the 总控 wide reader uses.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey || inField(event.target)) return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      domain.step(event.key === "ArrowLeft" ? -1 : 1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, domain]);
-
   const glossary = domain.glossary !== null && domain.glossary !== "failed" ? domain.glossary : null;
   const freshLabel = glossary === null ? null : freshGroupLabel(glossary, todayKey());
   const summary = glossary?.summary ?? null;
@@ -120,33 +98,7 @@ export function DomainPanel(props: DomainPanelProps) {
             )}
           </>
         ) : (
-          <>
-            <p className="bear-dp-crumb">{domain.page.crumb}</p>
-            <h2 className="bear-dp-title">{domain.page.title}</h2>
-            {domain.page.error !== null ? (
-              <p className="bear-dp-note" role="alert">
-                {domain.page.error}
-              </p>
-            ) : domain.page.markdown === null ? (
-              <p className="bear-dp-note">{d.pageLoading}</p>
-            ) : (
-              <div className="bear-dp-body">{props.renderMarkdown(domain.page.markdown)}</div>
-            )}
-            <nav className="bear-dp-nav">
-              <button type="button" className="bear-cp-link" onClick={domain.closePage}>
-                {d.back}
-              </button>
-              <button type="button" className="bear-cp-link" onClick={() => domain.step(-1)}>
-                {strings.feed.readerPrev}
-              </button>
-              <button type="button" className="bear-cp-link" onClick={() => domain.step(1)}>
-                {strings.feed.readerNext}
-              </button>
-              <a className="bear-cp-link" href={domain.page.external}>
-                {strings.feed.openInObsidian}
-              </a>
-            </nav>
-          </>
+          <DomainReader domain={domain} renderMarkdown={props.renderMarkdown} />
         )}
       </article>
     </div>

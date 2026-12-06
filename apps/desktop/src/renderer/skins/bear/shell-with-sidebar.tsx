@@ -17,6 +17,8 @@ import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
 import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-context.js";
 import { ComposerModelContext } from "./composer-model.js";
+import { SubjectPage } from "./subject-page.js";
+import { Markdown } from "./content.js";
 
 /** 页面化后侧栏这些页在标题栏上的名字（session 不算一页标题）。 */
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
@@ -24,12 +26,14 @@ const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   shelf: navStrings.shelf,
   domain: navStrings.domain,
   cards: navStrings.cards,
+  subject: "",
 };
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
 export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [collapsed, toggle] = useSidebarCollapsed();
   const [page, setPage] = useNavPage();
+  const [subjectId, setSubjectId] = useState<string | null>(null);
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const customApi = useCustomFolders();
@@ -43,6 +47,17 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     custom: customApi.folders,
     today: todayKey(),
   });
+  const subjectTitle =
+    subjectId === null
+      ? ""
+      : (domains?.domains.find((domain) => domain.id === subjectId)?.title ?? "");
+  const askSessions =
+    subjectId === null
+      ? []
+      : props.sessions.groups
+          .flatMap((group) => group.rows)
+          .filter((row) => row.kind === "domain" && row.slug === subjectId)
+          .map((row) => ({ file: row.file, title: row.title, time: row.time }));
   const model = useMemo(
     () => ({ models: props.models, current: props.currentModel, onSelect: props.onSelectModel }),
     [props.models, props.currentModel, props.onSelectModel],
@@ -68,7 +83,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
-        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} />
+        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); goPage("subject"); }} subjectId={subjectId} />
         <TilesSinkContext.Provider value={setTiles}>
           <TodayCardContext.Provider value={todayCard}>
             <NavSectionContext.Provider value={view.todayActive ? "today" : "all"}>
@@ -89,18 +104,38 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   return wrap(
     <DomainsSinkContext.Provider value={setDomains}>
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-page={page}>
-      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} />
+      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); goPage("subject"); }} subjectId={subjectId} />
       <TilesSinkContext.Provider value={setTiles}>
         <NavSectionContext.Provider value={page}>
           <Shell
             {...props}
             tabs={null}
             control={null}
-            sessionTitle={PAGE_TITLES[page]}
+            sessionTitle={page === "subject" ? subjectTitle : PAGE_TITLES[page]}
             chatOpen={false}
             onToggleChat={() => goPage("session")}
             planbook={
-              view.todayActive ? (
+              page === "subject" && subjectId !== null ? (
+                <SubjectPage
+                  subjectId={subjectId}
+                  title={subjectTitle}
+                  onAsk={() => {
+                    if (subjectId !== null) domains?.open(subjectId);
+                  }}
+                  askSessions={askSessions}
+                  onPickSession={(file) => {
+                    goPage("session");
+                    props.sessions.onPick(file);
+                  }}
+                  onContinue={(slug) => {
+                    if (props.sessions.onOpenCourse === undefined) return;
+                    props.sessions.onOpenCourse(slug);
+                    setPage("session");
+                  }}
+                  onOpenShelf={() => goPage("shelf")}
+                  renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
+                />
+              ) : view.todayActive ? (
                 page === "cards" ? (
                   <ToolPanel tool="cards" panels={props.panels} />
                 ) : (

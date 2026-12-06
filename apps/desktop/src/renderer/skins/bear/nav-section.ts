@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 /** 总控面板这一页画哪几块：all = 不在侧栏里（专注模式等，照旧全画）。 */
-export type NavSection = "all" | "today" | "planbook" | "shelf" | "domain" | "cards";
+export type NavSection = "all" | "today" | "planbook" | "shelf" | "domain" | "cards" | "subject";
 
 export const NavSectionContext = createContext<NavSection>("all");
 
@@ -22,6 +22,7 @@ export function showBlock(
     case "domain":
       return block === "domain";
     case "cards":
+    case "subject":
       return false;
   }
 }

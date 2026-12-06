@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Thread } from "./slots.js";
-import { SAMPLE_CONTROL_CARD } from "../../gallery/panel-samples.js";
+import { SAMPLE_CONTROL_CARD } from "../../test-fixtures/panel-samples.js";
 import { strings } from "../../core/strings.js";
 
 afterEach(cleanup);

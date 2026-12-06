@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { ProgressPanel } from "./progress-panel.js";
 import type { ProgressPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
-import { SAMPLE_GROUPS, SAMPLE_OVERVIEW, SAMPLE_PANELS } from "../../gallery/panel-samples.js";
+import { SAMPLE_GROUPS, SAMPLE_OVERVIEW, SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 
 afterEach(cleanup);
 

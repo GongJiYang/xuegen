@@ -12,7 +12,7 @@ src/renderer/
 │   ├── client.ts preload 桥的唯一入口
 │   └── strings.ts 全部界面文案（皮肤共享）
 ├── skins/       皮肤契约、登记表、bare 参照皮肤
-├── gallery/     皮肤画廊（开发模式 ?gallery&skin=<id>）
+├── test-fixtures/ 契约测试用的固定样例数据（表格、面板、计划本）
 └── App.tsx      只做：读设置 → 设置 data-skin → 加载皮肤 → 把 core 数据交给 Shell
 ```
 
@@ -22,4 +22,4 @@ src/renderer/
 - **文案**：全部来自 `core/strings.ts`，皮肤不写死字符串。
 - **动效**：组件只声明意图（`useMotion`），「怎么动」由皮肤的 `MotionPreset` 决定；core 不依赖任何动画库。减少动效时 core 不调用预设。
 - **内容**：core 解析一次（表格、公式、代码块、Mermaid、Obsidian callout），皮肤只渲染结果。
-- **开发模式**：`?gallery&skin=<id>` 渲染画廊；`⌘⇧K` 循环切换皮肤。
+- **开发模式**：`⌘⇧K` 循环切换皮肤。

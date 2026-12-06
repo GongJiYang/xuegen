@@ -7,8 +7,7 @@
  * controller, the settings store, the board resources, the open tool window, the
  * focus mode, the session style, and the day editor.
  *
- * Development-only: `?gallery&skin=<id>` renders the gallery, and ⌘⇧K cycles
- * through the registered skins.
+ * Development-only: ⌘⇧K cycles through the registered skins.
  */
 
 import { useCallback, useMemo, useState } from "react";
@@ -60,7 +59,6 @@ import { addDays } from "./core/board/planbook.js";
 import { useUpdate } from "./core/update/use-update.js";
 import { useSkinAppearance, useSkinCycleShortcut } from "./skins/use-appearance.js";
 import { useSkin } from "./skins/use-skin.js";
-import { Gallery } from "./gallery/Gallery.js";
 import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
@@ -71,15 +69,15 @@ function currentMonth(): string {
   return `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Read `?gallery` and `?skin=` from the current URL. */
-function readQuery(): { gallery: boolean; skin: string | null } {
-  if (typeof window === "undefined") return { gallery: false, skin: null };
+/** Read `?skin=` from the current URL. */
+function readQuery(): { skin: string | null } {
+  if (typeof window === "undefined") return { skin: null };
   const params = new URLSearchParams(window.location.search);
-  return { gallery: params.has("gallery"), skin: params.get("skin") };
+  return { skin: params.get("skin") };
 }
 
 export function App() {
-  const { gallery, skin: querySkin } = readQuery();
+  const { skin: querySkin } = readQuery();
   const { settings, update, apply } = useSettings();
 
   const courses = useCourses();
@@ -268,25 +266,6 @@ export function App() {
 
   if (!skin) {
     return null;
-  }
-
-  if (import.meta.env.DEV && gallery) {
-    return (
-      <Gallery
-        slots={skin.slots}
-        content={skin.content}
-        skinChoices={appearance.skinChoices}
-        activeSkin={loadedId}
-        onSelectSkin={appearance.onSelectSkin}
-        bodyFont={settings.bodyFont}
-        onBodyFont={appearance.onBodyFont}
-        bodyScale={settings.bodyScale}
-        onBodyScale={appearance.onBodyScale}
-        skinOptions={appearance.skinOptions}
-        onSkinOption={appearance.onSkinOption}
-        onWindowBackground={appearance.onWindowBackground}
-      />
-    );
   }
 
   const { Shell, Thread, Composer, DayEditor, UpdateBar, ControlCard, ControlPanel } = skin.slots;
