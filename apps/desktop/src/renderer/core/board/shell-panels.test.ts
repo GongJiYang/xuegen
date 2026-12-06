@@ -9,21 +9,12 @@ import type { AnkiStatus, CardsStats, ShelfListItem, SubjectsOverview } from "@s
 import type { SkillInfo } from "@shared/data-protocol.js";
 import type { BoardResource } from "./use-resource.js";
 import type { ReadingResource } from "./use-reading.js";
-import type { ShelfOverviewResource } from "../shelf-overview/use-shelf-overview.js";
 import type { CoursesResource } from "./use-courses.js";
 import { shellPanels, type ShellPanelsInput } from "./shell-panels.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
 
 const TODAY = "2026-11-11";
-
-const OVERVIEW = {
-  tabs: [{ slug: "epp", label: "Epp" }],
-  selected: "epp",
-  select: vi.fn(),
-  state: { status: "loading" },
-  reload: vi.fn(),
-} as unknown as ShelfOverviewResource;
 
 function ready<T>(value: T): BoardResource<T> {
   return {
@@ -65,7 +56,6 @@ function input(list: BoardResource<ShelfListItem[]>, onDraftCards = vi.fn()): Sh
     shelf: {
       today: ready({ planned: null, guided: [], free: null }),
       list,
-      overview: OVERVIEW,
       reload: vi.fn(),
       done: vi.fn(),
       extract: vi.fn(),
@@ -211,15 +201,6 @@ describe("shellPanels: the 书房 section", () => {
     const panels = shellPanels(input(ready([EPP]), onDraftCards));
     panels.reading.onShelfCards("missing");
     expect(onDraftCards).not.toHaveBeenCalled();
-  });
-
-  it("hands the 书房 dialog its whole-book progress", () => {
-    const panels = shellPanels(input(ready([EPP])));
-    expect(panels.reading.shelfOverview?.tabs).toEqual([{ slug: "epp", label: "Epp" }]);
-    expect(panels.reading.shelfOverview?.selected).toBe("epp");
-    expect(panels.reading.shelfOverview?.view).toEqual({ status: "loading" });
-    panels.reading.shelfOverview?.onSelect("ctm");
-    expect(OVERVIEW.select).toHaveBeenCalledWith("ctm");
   });
 
   it("keeps the cards panel's own default prompt when its button sends without one", () => {

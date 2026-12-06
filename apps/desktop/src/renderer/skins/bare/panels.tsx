@@ -174,37 +174,11 @@ function ReadingForm({ sources, onAdd, onClip }: Pick<ReadingPanelProps, "source
   );
 }
 
-export function ReadingPanel({ shelf, queue, sources, shelfOverview, onAdd, onClip, onReview, onShelfCards }: ReadingPanelProps) {
+export function ReadingPanel({ shelf, queue, sources, onAdd, onClip, onReview, onShelfCards }: ReadingPanelProps) {
   return (
     <section data-slot="reading" aria-label={strings.tools.reading}>
       {shelf.status === "loading" && <p>{strings.today.loading}</p>}
       {shelf.status === "error" && <p role="alert">{shelf.message}</p>}
-      {shelfOverview !== undefined && (
-        <div data-slot="shelf-overview">
-          {shelfOverview.tabs.map((tab) => (
-            <button
-              key={tab.slug}
-              type="button"
-              aria-pressed={tab.slug === shelfOverview.selected}
-              onClick={() => shelfOverview.onSelect(tab.slug)}
-            >
-              {tab.label}
-            </button>
-          ))}
-          {shelfOverview.view.status === "ready" && shelfOverview.view.value !== null && (
-            <>
-              <p>{shelfOverview.view.value.meta}</p>
-              <ul>
-                {shelfOverview.view.value.rows.map((row) => (
-                  <li key={row.key}>
-                    {row.title} · {row.pages} · {row.self?.text}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
       {shelf.status === "ready" && (
         <div data-slot="reading-shelf">
           {[shelf.value.planned, shelf.value.free].map(

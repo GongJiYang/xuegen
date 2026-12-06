@@ -282,11 +282,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onAskBrief: control.askBrief,
     busy: controller.streaming,
     onOpenCards: () => input.openTool("cards"),
-    onOpenShelf: (slug?: string) => {
-      // A 主课教材 book name: pre-select it in the dialog's switcher (shelf-dialog-1204 ⑤).
-      if (slug !== undefined) input.reading.shelf.overview.select(slug);
-      input.openTool("reading");
-    },
+    onOpenShelf: () => input.openTool("reading"),
     terms,
     onOpenTerm: openTerm,
     recall,

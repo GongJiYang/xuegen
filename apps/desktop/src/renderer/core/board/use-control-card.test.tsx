@@ -64,7 +64,6 @@ function input(overrides: Partial<ControlCardInput> = {}): ControlCardInput {
     shelf: {
       today: resource({ planned: null, guided: [], free: null }),
       list: resource([]),
-      overview: { tabs: [], selected: null, select: vi.fn(), state: { status: "ready", value: null }, item: null, reload: vi.fn() },
       week: { state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() },
       drafts: { state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() },
       done: vi.fn(),
@@ -302,7 +301,6 @@ function shelfInput(
     shelf: {
       today: resource(today),
       list: resource([]),
-      overview: { tabs: [], selected: null, select: vi.fn(), state: { status: "ready", value: null }, item: null, reload: vi.fn() },
       week: { state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() },
       drafts: { state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() },
       done: vi.fn(done),

@@ -12,8 +12,6 @@
  * second click while the first is still in flight sends nothing: the hook's
  * return value only updates after the await, which is exactly the window a
  * double click lands in.
- *
- * It also feeds the 书房 dialog's progress table (`overview`).
  */
 
 import { useRef } from "react";
@@ -23,13 +21,10 @@ import type { ShelfDraft, ShelfDraftOptionKind, ShelfWeek } from "@shared/shelf-
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
 import { useBoardResource, type BoardResource } from "./use-resource.js";
-import { useShelfOverview, type ShelfOverviewResource } from "../shelf-overview/use-shelf-overview.js";
 
 export interface ShelfResource {
   today: BoardResource<ShelfToday>;
   list: BoardResource<ShelfListItem[]>;
-  /** The 书房 dialog's progress table: the picked book's `shelf.overview`. */
-  overview: ShelfOverviewResource;
   /** 这周每天读多少页（`shelf.week`）。 */
   week: BoardResource<ShelfWeek>;
   /** 加书草稿（`shelf.drafts`）：学根写好、等用户在卡上选的书。 */
@@ -59,14 +54,12 @@ export function useShelf(): ShelfResource {
   const inFlight = useRef<Set<string>>(new Set());
   const today = useBoardResource(() => client.data({ kind: "shelf.today", today: todayKey() }), []);
   const list = useBoardResource(() => client.data({ kind: "shelf.list" }), []);
-  const overview = useShelfOverview(list.state);
   const week = useBoardResource(() => client.data({ kind: "shelf.week", today: todayKey() }), []);
   const drafts = useBoardResource(() => client.data({ kind: "shelf.drafts", today: todayKey() }), []);
 
   const reload = (): void => {
     today.reload();
     list.reload();
-    overview.reload();
     week.reload();
     drafts.reload();
   };
@@ -74,7 +67,6 @@ export function useShelf(): ShelfResource {
   return {
     today,
     list,
-    overview,
     week,
     drafts,
     reload,

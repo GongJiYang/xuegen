@@ -207,26 +207,7 @@ describe("Bear 阅读 panel · 书房", () => {
     expect(screen.queryByText(strings.reading.shelfPlanned)).toBeNull();
   });
 
-  it("puts the whole-book progress table at the top of the panel", () => {
-    const { container } = render(
-      <ReadingPanel
-        {...baseProps({
-          shelfOverview: {
-            tabs: [{ slug: "epp", label: "Epp" }],
-            selected: "epp",
-            onSelect: vi.fn(),
-            view: { status: "loading" },
-          },
-        })}
-      />,
-    );
-    const block = container.querySelector(".bear-shov");
-    expect(block).not.toBeNull();
-    // Above the 书房 books: the dialog reads progress first, then today's reading.
-    expect(container.querySelector(".bear-read")?.firstElementChild).toBe(block);
-  });
-
-  it("shows no progress table when nothing feeds it (the gallery)", () => {
+  it("no longer renders the whole-book progress table", () => {
     const { container } = render(<ReadingPanel {...baseProps()} />);
     expect(container.querySelector(".bear-shov")).toBeNull();
   });

@@ -16,7 +16,6 @@ import { setTodayOverride } from "../today.js";
 import type { ControlPlanbookInput } from "./use-control-planbook.js";
 import { useControlPlanbook, type ControlPlanbook } from "./use-control-planbook.js";
 import type { BoardResource } from "./use-resource.js";
-import type { ShelfOverviewResource } from "../shelf-overview/use-shelf-overview.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../client.js", () => ({ data: clientMock.data }));
@@ -344,34 +343,13 @@ describe("useControlPlanbook 组装", () => {
     expect(openTool).toHaveBeenCalledTimes(1);
   });
 
-  it('panelProps.onOpenShelf("ctm") 先选中这本再开弹框（shelf-dialog-1204 ⑤）', async () => {
+  it('panelProps.onOpenShelf("ctm") 直接开阅读，不再预选书（12-06 删整本进度表）', async () => {
     const openTool = vi.fn();
-    const select = vi.fn();
-    const reading = {
-      ...input().reading,
-      shelf: { ...input().reading.shelf, overview: { select } as unknown as ShelfOverviewResource },
-    };
-    const hook = render(input({ openTool, reading }));
+    const hook = render(input({ openTool }));
     await settle();
     act(() => hook.current().panelProps.onOpenShelf("ctm"));
-    expect(select).toHaveBeenCalledWith("ctm");
-    expect(select).toHaveBeenCalledTimes(1);
     expect(openTool).toHaveBeenCalledWith("reading");
     expect(openTool).toHaveBeenCalledTimes(1);
-  });
-
-  it("panelProps.onOpenShelf() 不带 slug 时不预选", async () => {
-    const openTool = vi.fn();
-    const select = vi.fn();
-    const reading = {
-      ...input().reading,
-      shelf: { ...input().reading.shelf, overview: { select } as unknown as ShelfOverviewResource },
-    };
-    const hook = render(input({ openTool, reading }));
-    await settle();
-    act(() => hook.current().panelProps.onOpenShelf());
-    expect(select).not.toHaveBeenCalled();
-    expect(openTool).toHaveBeenCalledWith("reading");
   });
 
   it("papers 就绪时 panel props 带上待读 / 读完两组", async () => {

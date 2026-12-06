@@ -8,7 +8,6 @@
 
 import type { ReadingPanelProps } from "../contract.js";
 import type { ShelfBookView } from "../../core/board/shelf-view.js";
-import { ShelfOverviewBlock } from "./shelf-overview.js";
 import { strings } from "../../core/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 
@@ -77,11 +76,10 @@ function BookBlock({ book, onShelfCards }: { book: ShelfBookView; onShelfCards: 
   );
 }
 
-export function ReadingPanel({ shelf, shelfOverview, onShelfCards, onViewDigest }: ReadingPanelProps) {
+export function ReadingPanel({ shelf, onShelfCards, onViewDigest }: ReadingPanelProps) {
   const proxy = shelf.status === "ready" ? (shelf.value.proxy ?? []) : [];
   return (
     <section className="bear-read" aria-label={strings.tools.reading}>
-      {shelfOverview !== undefined && <ShelfOverviewBlock panel={shelfOverview} onViewDigest={onViewDigest} />}
       {shelf.status === "loading" && <p className="bear-muted">{strings.today.loading}</p>}
       {shelf.status === "error" && <p role="alert">{shelf.message}</p>}
       {shelf.status === "ready" &&
