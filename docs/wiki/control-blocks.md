@@ -59,7 +59,7 @@ order: 21
 - 数据来自 `domain.subjects`（`apps/desktop/src/main/data/handler.ts:138`），界面不写库。
 
 **背后是谁**：一行 [bear/domain-strip.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/domain-strip.tsx)；会话 [core/board/use-domain-session.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-domain-session.ts)；徽标 [core/board/domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain.ts)；文案 [core/domain/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/domain/strings.ts)；数据种类 `domain.subjects`。
-**相关**：[领域页](/domain#领域页) · [新词徽标与开课前回想](/domain#新词徽标与开课前回想) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[科目页](/domain#科目页) · [新词徽标与开课前回想](/domain#新词徽标与开课前回想) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 「开下一周期」五步向导
 

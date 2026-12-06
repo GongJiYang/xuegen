@@ -24,7 +24,6 @@ import { Markdown } from "./content.js";
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   planbook: navStrings.planbook,
   shelf: navStrings.shelf,
-  domain: navStrings.domain,
   cards: navStrings.cards,
   subject: "",
 };

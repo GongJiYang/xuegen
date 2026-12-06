@@ -13,10 +13,10 @@ function setup(todayActive: boolean, page: NavPage) {
 }
 
 describe("useFollowSession", () => {
-  it("在领域页时总控不再是当前会话，回到会话页", () => {
-    const { setPage, view } = setup(true, "domain");
+  it("在科目页时总控不再是当前会话，回到会话页", () => {
+    const { setPage, view } = setup(true, "subject");
     expect(setPage).not.toHaveBeenCalled();
-    view.rerender({ active: false, current: "domain" });
+    view.rerender({ active: false, current: "subject" });
     expect(setPage).toHaveBeenCalledTimes(1);
     expect(setPage).toHaveBeenCalledWith("session");
   });

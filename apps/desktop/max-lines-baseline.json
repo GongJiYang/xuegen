@@ -15,7 +15,7 @@
   "src/renderer/skins/chicago/progress-panel.tsx": 303,
   "src/renderer/skins/chicago/shell.tsx": 376,
   "src/renderer/skins/chicago/slots.tsx": 354,
-  "src/renderer/skins/contract.ts": 566,
+  "src/renderer/skins/contract.ts": 563,
   "src/shared/data-protocol.ts": 543,
   "src/shared/protocol.ts": 321
 }

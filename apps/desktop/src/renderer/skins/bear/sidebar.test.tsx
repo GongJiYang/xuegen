@@ -1,4 +1,4 @@
-// BearSidebar：品牌、今天 / 计划本 / 书房 / 领域 / 卡片、科目文件夹、收起态与角标。
+// BearSidebar：品牌、今天 / 计划本 / 书房 / 卡片、科目文件夹、收起态与角标。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -104,9 +104,9 @@ describe("BearSidebar", () => {
     expect(container.querySelector(".bear-side-logo")).not.toBeNull();
   });
 
-  it("有「领域」", () => {
+  it("没有「领域」页面入口", () => {
     renderSidebar();
-    expect(screen.getByTitle(navStrings.domain)).toBeTruthy();
+    expect(screen.queryByTitle("领域")).toBeNull();
   });
 
   it("书房走页面切换，不再调 onOpenTool；技能与设置仍是弹框", async () => {
@@ -121,8 +121,6 @@ describe("BearSidebar", () => {
     expect(onPage).toHaveBeenCalledWith("planbook");
     await userEvent.click(screen.getByTitle(navStrings.cards));
     expect(onPage).toHaveBeenCalledWith("cards");
-    await userEvent.click(screen.getByTitle(navStrings.domain));
-    expect(onPage).toHaveBeenCalledWith("domain");
 
     await userEvent.click(screen.getByTitle(navStrings.skills));
     expect(onOpenTool).toHaveBeenCalledWith("skills");

@@ -13,7 +13,7 @@ order: 100
 **在哪、怎么用**：标题栏左侧的页签条（`strings.sessions.tabsLabel`「今天的会话」）。第一个是「总控 · C1」（`strings.control.title`），后面是今天开过的课程会话，再后面——如果当前打开的不是课程、不是总控——放当前这一条记录自己的页签。课程标签是「短名 课次」如「离散 D4」；非课程记录用它的标题，认不出就用「自由提问」（`strings.chat.freeSession`）。点页签切换会话，点末尾「＋」开会话列表。
 **会发生什么**：切到课程页签按课程角色重开这门课记住的会话，切到总控走 `openControl`，都经 `guardSwitch`。正在回答时切换会先问一句（见下方「相关」）。只改当前打开的会话，不写库、不调模型。
 **规则与限制**：
-- **哪些会话出页签**：总控永远第一个；课程会话只在 `courseStartedOn[slug] === today` 时出现，跨天就没了（`apps/desktop/src/renderer/core/board/session-tabs.ts:102-114`）。当前这条非课程、非总控记录（自由会话、领域页、从列表打开的旧会话）只在它是打开的那个会话时有一个页签，切走就消失（同文件 `:116-136`）。没有周期（`cycleId` 为空）时整条页签条不出现（`:81`）。
+- **哪些会话出页签**：总控永远第一个；课程会话只在 `courseStartedOn[slug] === today` 时出现，跨天就没了（`apps/desktop/src/renderer/core/board/session-tabs.ts:102-114`）。当前这条非课程、非总控记录（自由会话、领域会话、从列表打开的旧会话）只在它是打开的那个会话时有一个页签，切走就消失（同文件 `:116-136`）。没有周期（`cycleId` 为空）时整条页签条不出现（`:81`）。
 - **顺序**：总控第一，课程按会话文件名（开始时间戳）排（`:102-104`）。
 - **快捷键**：⌃Tab / ⌃⇧Tab 前后切、循环（`apps/desktop/src/renderer/skins/bear/use-tab-shortcuts.ts:24-27`）；⌘0（非 macOS 为 Ctrl+0）回总控（`:18-23`）。⌘1–⌘5 **不是**页签，是「课程与计划」抽屉里五个工具的快捷键（`apps/desktop/src/renderer/skins/bear/shell.tsx:166-178`）。
 - **忙碌点**：只有当前的、正在回答的页签才亮那颗蓝点（读屏文字「学根正在回答」`strings.sessions.tabBusy`）；判定是 `busy = active && streaming`（`apps/desktop/src/renderer/core/board/session-tabs.ts:83-87`）。

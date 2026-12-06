@@ -9,7 +9,7 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `body-scale.ts`：字号档位 `[0.875, 1, 1.125, 1.25, 1.5]`（基准 16px）与最近档吸附。
 - `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `menu.tsx`：标题栏、「⋯」菜单与右侧抽屉。抽屉只显示当前工具，不再有页签；技能与设置一律弹框。
-- `sidebar.tsx` / `sidebar-folders.tsx` / `shell-with-sidebar.tsx`：总控改版的左侧栏（学根头像 + 今天 / 计划本 / 书房 / 领域 / 卡片 + 课程文件夹 + ⌘K 搜索 + 收起）与页面化外壳，在外层包住 `shell.tsx`。
+- `sidebar.tsx` / `sidebar-folders.tsx` / `shell-with-sidebar.tsx`：总控改版的左侧栏（学根头像 + 今天 / 计划本 / 书房 / 卡片 + 科目文件夹 + ⌘K 搜索 + 收起）与页面化外壳，在外层包住 `shell.tsx`。
 - `nav-section.ts`：`NavSectionContext` / `showBlock`，决定总控面板某一页只画哪几块。
 - `today-context.ts` / `tiles-context.ts`：侧栏页面共享的今日卡片与统计角标上下文。
 - `composer.tsx` / `slash-menu.tsx` / `tool-dock.tsx`：输入区、`/` 菜单、工具条。工具条仅用于契约测试，抽屉已不再渲染标签条。

@@ -101,7 +101,7 @@ order: 120
 
 ## 领域数据（词表、领域小结、概念页列表）
 
-**在哪、怎么用**：领域页展示；脚本只读。
+**在哪、怎么用**：领域问答会话左栏展示（从科目页「问这门课」打开）；脚本只读。
 - `env -u NODE_OPTIONS node skills/domain/domain.mjs subjects <库根> --json`
 - `env -u NODE_OPTIONS node skills/domain/domain.mjs glossary <库根> <科目id> --json`
 

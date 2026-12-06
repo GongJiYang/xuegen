@@ -229,9 +229,9 @@ describe("ShellWithSidebar 今天页标记", () => {
   });
 });
 
-/** 领域页点科目打开会话后，侧栏当前页要自动回到会话页。 */
+/** 侧栏页里打开别的会话后，侧栏当前页要自动回到会话页。 */
 describe("ShellWithSidebar 跟随会话", () => {
-  it("领域页打开别的会话后回到会话页", async () => {
+  it("侧栏页打开别的会话后回到会话页", async () => {
     const todayTabs = {
       items: [{ key: "control", label: "总控", active: true, busy: false }],
       onPick: vi.fn(),
@@ -245,8 +245,8 @@ describe("ShellWithSidebar 跟随会话", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.domain}"]`)!);
-    expect(container.querySelector('.bear-app[data-page="domain"]')).not.toBeNull();
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
+    expect(container.querySelector('.bear-app[data-page="shelf"]')).not.toBeNull();
 
     const courseTabs = {
       items: [

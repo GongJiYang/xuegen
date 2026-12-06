@@ -86,12 +86,6 @@ function state(overrides: Partial<DomainState> = {}): DomainState {
 function props(overrides: Partial<DomainPanelProps> = {}): DomainPanelProps {
   return {
     title: "编程语言与编程范式",
-    subjects: [
-      { id: "pp", label: "编程范式" },
-      { id: "math", label: "离散数学" },
-    ],
-    current: "pp",
-    onSwitchSubject: vi.fn(),
     domain: state(),
     renderMarkdown: (markdown) => <div data-testid="md">{markdown}</div>,
     ...overrides,
@@ -189,32 +183,6 @@ describe("Bear 领域页", () => {
 
     render(<DomainPanel {...props({ domain: state({ sections: [], total: 0 }) })} />);
     expect(screen.getByText(d.noTerms)).toBeTruthy();
-  });
-
-  it("labels the subject switch with a small ▾ 换科目 over the select", () => {
-    const { container } = render(<DomainPanel {...props()} />);
-    const label = container.querySelector<HTMLLabelElement>(".bear-dp-head label.bear-dp-switch");
-    expect(label).not.toBeNull();
-    const select = label?.querySelector("select");
-    expect(select?.className).toBe("bear-dp-switch-sel");
-
-    // The visible words are the label's own text; the options inside the
-    // (invisible) select must not be counted as the visible label.
-    const visible = (label?.textContent ?? "").replace(select?.textContent ?? "", "");
-    expect(visible).toBe(`▾ ${d.switchSubject}`);
-    expect(screen.getByLabelText(d.switchSubject)).toBe(select);
-  });
-
-  it("switches subject only when there is another one", async () => {
-    const onSwitchSubject = vi.fn();
-    const { unmount } = render(<DomainPanel {...props({ onSwitchSubject })} />);
-    const select = screen.getByLabelText(d.switchSubject);
-    await userEvent.selectOptions(select, "math");
-    expect(onSwitchSubject).toHaveBeenCalledWith("math");
-    unmount();
-
-    render(<DomainPanel {...props({ subjects: [{ id: "pp", label: "编程范式" }] })} />);
-    expect(screen.queryByLabelText(d.switchSubject)).toBeNull();
   });
 
   it("pages with ← → while a page is open, but not from a field", async () => {
