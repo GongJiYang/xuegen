@@ -77,6 +77,7 @@ export interface CourseOutline {
   slug: string;
   title: string;
   book: string | null;
+  bookTitle: string | null;
   short: string | null;
   summary: string;
   next: LessonMark | null;
@@ -293,6 +294,7 @@ function courseOutline(
     slug: course.slug,
     title: course.title,
     book: course.book,
+    bookTitle: hasBook ? overview.title : null,
     short: hasBook ? overview.short : null,
     summary: summaryOf(course, overview),
     next: nextOf(course),

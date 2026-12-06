@@ -1,0 +1,296 @@
+/**
+ * 科目页（subject-page-1206 ②③）：章 / 知识点 / 问这门课 / 资料。
+ *
+ * The data hook and the 领域 reader hook are mocked so the page can be checked
+ * with one ready view: Ch3 is half taught (default open) and Ch11 is a skipped
+ * chapter that must not expand.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { DomainTerm } from "@shared/data-protocol.js";
+import type { SubjectOutlineView, CourseOutline } from "../../core/subject/outline-view.js";
+import type { DomainState } from "../../core/board/use-domain.js";
+import type { DomainSection } from "../../core/board/domain.js";
+import { subjectStrings } from "../../core/subject/strings.js";
+import { SubjectPage } from "./subject-page.js";
+
+const outlineMock = vi.hoisted(() => ({ useSubjectOutline: vi.fn() }));
+const domainMock = vi.hoisted(() => ({ useDomain: vi.fn() }));
+
+vi.mock("../../core/subject/use-subject-outline.js", () => outlineMock);
+vi.mock("../../core/board/use-domain.js", () => domainMock);
+
+const order: DomainTerm = {
+  term: "量词顺序",
+  en: null,
+  path: "concepts/020-order.md",
+  page: "CTM：量词顺序",
+  kind: "page",
+  definition: null,
+};
+
+const sections: DomainSection[] = [{ label: "Epp D5", entries: [order] }];
+
+function domain(overrides: Partial<DomainState> = {}): DomainState {
+  return {
+    glossary: { subject: "discrete-math", title: "离散数学", summary: null, groups: [], other: [] },
+    query: "",
+    setQuery: vi.fn(),
+    sections,
+    total: 1,
+    page: null,
+    openPage: vi.fn(),
+    closePage: vi.fn(),
+    step: vi.fn(),
+    ...overrides,
+  };
+}
+
+function course(overrides: Partial<CourseOutline> = {}): CourseOutline {
+  return {
+    slug: "discrete-math-epp",
+    title: "离散数学（Epp, 5th ed）",
+    book: "epp",
+    bookTitle: "离散数学（Epp, 5th ed）",
+    short: "Epp",
+    summary: "讲过 1 次 · 还剩 2 次（排到 11-20）",
+    next: { id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" },
+    skips: [{ title: "Ch11 §11.1–11.2", dest: "C6 概率论" }],
+    chapters: [
+      {
+        label: "Ch3",
+        title: "量化命题逻辑",
+        from: 108,
+        to: 159,
+        state: "partial",
+        status: "◐ 讲到 §3.3",
+        donePages: 23,
+        sections: [
+          {
+            label: "§3.1",
+            title: "谓词与量词",
+            from: 108,
+            to: 121,
+            lessons: [{ id: "D4", date: "2026-11-14", dateLabel: "11-14", state: "done" }],
+            afterReads: [
+              { index: 1, book: "Epp", label: "课后读", pages: "109–126", date: "2026-11-14", done: false },
+            ],
+            concepts: [{ title: "量词引入", path: "concepts/040-quant.md", pages: "pp.110–115" }],
+          },
+          {
+            label: "§3.2",
+            title: "量化命题的否定",
+            from: 122,
+            to: 130,
+            lessons: [{ id: "D4", date: "2026-11-14", dateLabel: "11-14", state: "done" }],
+            afterReads: [],
+            concepts: [],
+          },
+          {
+            label: "§3.3",
+            title: "多重量词",
+            from: 131,
+            to: 145,
+            lessons: [{ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" }],
+            afterReads: [],
+            concepts: [
+              { title: "量词否定", path: "concepts/010-negation.md", pages: "pp.131–139" },
+              { title: "量词顺序", path: "concepts/020-order.md", pages: "pp.137–138" },
+            ],
+          },
+          {
+            label: "§3.4",
+            title: "量词推理",
+            from: 146,
+            to: 159,
+            lessons: [{ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" }],
+            afterReads: [],
+            concepts: [],
+          },
+        ],
+      },
+      {
+        label: "Ch11",
+        title: "概率",
+        from: 760,
+        to: 790,
+        state: "none",
+        status: "",
+        donePages: 0,
+        sections: [
+          {
+            label: "§11.1",
+            title: "样本空间",
+            from: 760,
+            to: 790,
+            lessons: [],
+            afterReads: [],
+            concepts: [],
+          },
+        ],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function view(overrides: Partial<SubjectOutlineView> = {}): SubjectOutlineView {
+  return {
+    title: "离散数学",
+    courses: [course()],
+    concepts: [
+      {
+        title: "量词否定",
+        path: "concepts/010-negation.md",
+        cites: "Epp pp.131–139",
+        lesson: "课外",
+        noPages: false,
+      },
+      { title: "空来源", path: "concepts/030-empty.md", cites: "", lesson: "课外", noPages: true },
+    ],
+    ...overrides,
+  };
+}
+
+function renderPage(overrides: { onAsk?: () => void; onContinue?: () => void; onOpenShelf?: () => void } = {}) {
+  const onAsk = overrides.onAsk ?? vi.fn();
+  const onContinue = overrides.onContinue ?? vi.fn();
+  const onOpenShelf = overrides.onOpenShelf ?? vi.fn();
+  const rendered = render(
+    <SubjectPage
+      subjectId="discrete-math"
+      title="离散数学"
+      onAsk={onAsk}
+      askSessions={[{ file: "d1.md", title: "问：量词", time: "09:30" }]}
+      onPickSession={vi.fn()}
+      onContinue={onContinue}
+      onOpenShelf={onOpenShelf}
+      renderMarkdown={(markdown) => <div data-testid="md">{markdown}</div>}
+    />,
+  );
+  return { ...rendered, onAsk, onContinue, onOpenShelf };
+}
+
+beforeEach(() => {
+  outlineMock.useSubjectOutline.mockReturnValue({ state: { status: "ready", value: view() }, reload: vi.fn(), mutate: vi.fn() });
+  domainMock.useDomain.mockReturnValue(domain());
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("科目页 章节", () => {
+  it("默认展开讲了一半的 Ch3，四节和 §3.3 的两个知识点小标都画出来", () => {
+    const { container } = renderPage();
+    expect(screen.getByText("Ch3")).toBeTruthy();
+    expect(screen.getByText("§3.1")).toBeTruthy();
+    expect(screen.getByText("§3.2")).toBeTruthy();
+    expect(screen.getByText("§3.3")).toBeTruthy();
+    expect(screen.getByText("§3.4")).toBeTruthy();
+    const chips = [...container.querySelectorAll(".bear-sp-sec")].map((section) =>
+      [...section.querySelectorAll(".bear-sp-kp")].map((chip) => chip.textContent),
+    );
+    expect(chips[2]).toHaveLength(2);
+    expect(chips[2]?.join("")).toContain("量词否定");
+    expect(chips[2]?.join("")).toContain("量词顺序");
+  });
+
+  it("Ch11 不排：虚线卡片、状态写「不排：C6 概率论」，点不开", async () => {
+    const { container } = renderPage();
+    const skip = [...container.querySelectorAll<HTMLElement>(".bear-sp-ch")].find((card) =>
+      card.textContent?.includes("Ch11"),
+    );
+    expect(skip?.className).toContain("is-skip");
+    expect(skip?.textContent).toContain(subjectStrings.skip("C6 概率论"));
+    expect(screen.queryByText("§11.1")).toBeNull();
+    await userEvent.click(screen.getByText("Ch11"));
+    expect(screen.queryByText("§11.1")).toBeNull();
+  });
+
+  it("点知识点小标切到知识点页签，并打开对应的概念页", async () => {
+    const openPage = vi.fn();
+    domainMock.useDomain.mockReturnValue(domain({ openPage }));
+    renderPage();
+    await userEvent.click(screen.getByText("量词顺序"));
+    expect(openPage).toHaveBeenCalledWith(order, "Epp D5");
+    const on = screen.getByRole("button", { name: /知识点/ });
+    expect(on.className).toContain("is-on");
+  });
+});
+
+describe("科目页 知识点", () => {
+  it("列出出处与课次；没记页码的行写「页码没记」", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /知识点/ }));
+    expect(screen.getByText("Epp pp.131–139")).toBeTruthy();
+    expect(screen.getAllByText("课外").length).toBeGreaterThan(0);
+    const warn = screen.getByText(subjectStrings.noPages);
+    expect(warn.closest(".bear-sp-cite")?.className).toContain("is-warn");
+  });
+});
+
+describe("科目页 问这门课", () => {
+  it("说明之后点「问这门课 →」调 onAsk，并列出这科的会话", async () => {
+    const onAsk = vi.fn();
+    renderPage({ onAsk });
+    await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
+    expect(screen.getByText(subjectStrings.askIntro)).toBeTruthy();
+    expect(screen.getByText("问：量词")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: subjectStrings.askButton }));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("科目页 资料", () => {
+  it("每门课写主线教材，点「去书房 →」调 onOpenShelf", async () => {
+    const onOpenShelf = vi.fn();
+    renderPage({ onOpenShelf });
+    await userEvent.click(screen.getByRole("button", { name: /资料/ }));
+    expect(screen.getAllByText("离散数学（Epp, 5th ed）").length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: subjectStrings.shelf }));
+    expect(onOpenShelf).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("科目页 状态", () => {
+  it("加载中、出错、没有课各一行 muted", () => {
+    outlineMock.useSubjectOutline.mockReturnValue({ state: { status: "loading" }, reload: vi.fn(), mutate: vi.fn() });
+    const first = render(<SubjectPage {...base()} />);
+    expect(document.querySelector(".bear-muted")).not.toBeNull();
+    first.unmount();
+
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "error", code: "read-failed", message: "x" },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const second = render(<SubjectPage {...base()} />);
+    expect(document.querySelector(".bear-muted")).not.toBeNull();
+    second.unmount();
+
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "ready", value: view({ courses: [] }) },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    render(<SubjectPage {...base()} />);
+    expect(screen.getByText(subjectStrings.noCourse)).toBeTruthy();
+  });
+});
+
+function base() {
+  return {
+    subjectId: "discrete-math",
+    title: "离散数学",
+    onAsk: vi.fn(),
+    askSessions: [],
+    onPickSession: vi.fn(),
+    onContinue: vi.fn(),
+    onOpenShelf: vi.fn(),
+    renderMarkdown: (markdown: string) => <div>{markdown}</div>,
+  };
+}

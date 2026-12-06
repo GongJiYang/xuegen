@@ -54,6 +54,8 @@ export function BearSidebar(props: {
   folders: Folder[];
   customApi: CustomFoldersApi;
   onPickSession(file: string): void;
+  onOpenSubject?: (id: string) => void;
+  subjectId?: string | null;
 }): ReactElement {
   const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession } =
     props;
@@ -220,6 +222,8 @@ export function BearSidebar(props: {
               onPage={onPage}
               onPickSession={onPickSession}
               customApi={customApi}
+              onOpenSubject={props.onOpenSubject}
+              subjectId={props.subjectId ?? null}
             />
           ))}
       </div>

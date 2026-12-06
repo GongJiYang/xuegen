@@ -65,6 +65,8 @@ function renderSidebar({
   folders = [],
   api = customApi(),
   onPickSession = vi.fn(),
+  onOpenSubject = vi.fn(),
+  subjectId = null,
 }: {
   page?: NavPage;
   onPage?: (page: NavPage) => void;
@@ -75,6 +77,8 @@ function renderSidebar({
   folders?: Folder[];
   api?: CustomFoldersApi;
   onPickSession?: (file: string) => void;
+  onOpenSubject?: (id: string) => void;
+  subjectId?: string | null;
 } = {}) {
   return render(
     <BearSidebar
@@ -88,6 +92,8 @@ function renderSidebar({
       folders={folders}
       customApi={api}
       onPickSession={onPickSession}
+      onOpenSubject={onOpenSubject}
+      subjectId={subjectId}
     />,
   );
 }
@@ -165,14 +171,39 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByTitle("离散数学")).toBeTruthy();
   });
 
-  it("点文件夹头展开 / 收起", async () => {
+  it("点箭头展开 / 收起", async () => {
     const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
     renderSidebar({ folders: [subject] });
     expect(screen.queryByTitle("D5 集合")).toBeNull();
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(screen.getByTitle("D5 集合")).toBeTruthy();
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(screen.queryByTitle("D5 集合")).toBeNull();
+  });
+
+  it("点科目名字打开科目页，不展开；当前科目名字带 is-on", async () => {
+    const onOpenSubject = vi.fn();
+    const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
+    renderSidebar({ folders: [subject], onOpenSubject, subjectId: "discrete" });
+    const name = screen.getByTitle("离散数学");
+    expect(name.className).toContain("is-on");
+    await userEvent.click(name);
+    expect(onOpenSubject).toHaveBeenCalledWith("discrete");
+    expect(screen.queryByTitle("D5 集合")).toBeNull();
+  });
+
+  it("自建文件夹点名字仍是展开", async () => {
+    const onOpenSubject = vi.fn();
+    const mine = folder({
+      key: "custom:f1",
+      name: "考研",
+      custom: true,
+      rows: [lessonRow({ file: "e1", title: "D5 集合" })],
+    });
+    renderSidebar({ folders: [mine], onOpenSubject });
+    await userEvent.click(screen.getByTitle("考研"));
+    expect(screen.getByTitle("D5 集合")).toBeTruthy();
+    expect(onOpenSubject).not.toHaveBeenCalled();
   });
 
   it("默认只列 3 条历史，多了显示「更早 N 个」，点开后可收起", async () => {
@@ -180,7 +211,7 @@ describe("BearSidebar 科目文件夹", () => {
       lessonRow({ file: `e${index}`, title: `会话 ${index + 1}` }),
     );
     renderSidebar({ folders: [folder({ rows })] });
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(screen.getByTitle("会话 3")).toBeTruthy();
     expect(screen.queryByTitle("会话 4")).toBeNull();
     expect(screen.getByText(navStrings.older(2))).toBeTruthy();
@@ -199,7 +230,7 @@ describe("BearSidebar 科目文件夹", () => {
       onPickSession,
       folders: [folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] })],
     });
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
     await userEvent.click(screen.getByTitle("D5 集合"));
     expect(onPage).toHaveBeenCalledWith("session");
     expect(onPickSession).toHaveBeenCalledWith("e1");
@@ -207,7 +238,7 @@ describe("BearSidebar 科目文件夹", () => {
 
   it("不再出现「在 X 里问」", async () => {
     const { container } = renderSidebar({ folders: [folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] })] });
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(container.textContent).not.toContain("里问");
   });
 
@@ -281,7 +312,7 @@ describe("BearSidebar 科目文件夹", () => {
         }),
       ],
     });
-    await userEvent.click(screen.getByTitle("离散数学"));
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(container.querySelector(".bear-side-lesson")?.textContent).toBe("D3");
     expect(container.querySelector(".bear-side-date")?.textContent).toBe("11-17");
     expect(container.querySelector(".bear-side-topic")?.textContent).toBe("声明性与递归");
