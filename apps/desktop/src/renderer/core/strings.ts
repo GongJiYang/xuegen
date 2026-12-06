@@ -168,7 +168,7 @@ export const strings = {
     "undo-close": "撤销收课",
     accompany: "陪读",
     "next-cycle": "开下一周期",
-    domain: "问领域", legacy: "旧指令", handoff: "昨天的交接",
+    domain: "问领域", legacy: "旧指令", handoff: "昨天的交接", answers: "检查理解",
   },
   /** The buttons a course session shows beside the composer. */
   lesson: {
@@ -891,7 +891,6 @@ export const strings = {
      */
     answering: (n: number): string => `正在回答：第 ${n} 题`,
     /** The prompt sent to 学根 when the learner asks for a hint. */
-    exerciseAnswerPrefix: (index: number, text: string): string => `第 ${index} 题：${text}`,
     exerciseHintPrompt: (n: number): string => `给我第 ${n} 题的提示`,
     /** The prompt sent to 学根 when the learner skips a question. */
     exerciseSkipPrompt: (n: number): string => `跳过第 ${n} 题`,
