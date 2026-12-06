@@ -6,14 +6,33 @@
  * course/free session; the 总控 case points at the card and the composer.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+import type { Activity } from "../../core/chat/activity.js";
 import { Thread } from "./slots.js";
 import { SAMPLE_CONTROL_CARD } from "../../test-fixtures/panel-samples.js";
 import { strings } from "../../core/strings.js";
 
 afterEach(cleanup);
+
+function thread(activity: Activity | null, noModels = false): ReactElement {
+  return (
+    <Thread
+      header={null}
+      older={null}
+      messages={[]}
+      thinking={false}
+      noModels={noModels}
+      modelsReason={noModels ? strings.chat.loginHint : null}
+      intro={null}
+      systemNotes={[]}
+      activity={activity}
+      pin={null}
+      renderMessage={() => null}
+    />
+  );
+}
 
 function renderThread(header: ReactNode | null, noModels = false): void {
   const headerNode = header === null ? null : <section aria-label="今日卡">{header}</section>;
@@ -34,6 +53,8 @@ function renderThread(header: ReactNode | null, noModels = false): void {
   );
 }
 
+const RUNNING: Activity = { mood: "thinking", label: "正在思考", meta: "30 秒 · 第 9 步", long: false };
+
 describe("Bear Thread 空列表", () => {
   it("有今日卡时提示今天还没跟总控说话", () => {
     renderThread(<p>{SAMPLE_CONTROL_CARD.headline}</p>);
@@ -50,5 +71,44 @@ describe("Bear Thread 空列表", () => {
   it("没有可用模型且没有今日卡时先提示登录", () => {
     renderThread(null, true);
     expect(screen.getByText(strings.chat.loginHint)).toBeTruthy();
+  });
+});
+
+describe("Bear Thread 进行中那一行", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("运行中显示这一行，没有离开样式", () => {
+    const { container } = render(thread(RUNNING));
+    const line = container.querySelector(".bear-activity");
+    expect(line).toBeTruthy();
+    expect(line?.classList.contains("is-leaving")).toBe(false);
+  });
+
+  it("activity 变 null 后先留下淡出，160ms 再移除", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(thread(RUNNING));
+    rerender(thread(null));
+
+    const line = container.querySelector(".bear-activity");
+    expect(line).toBeTruthy();
+    expect(line?.classList.contains("is-leaving")).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(container.querySelector(".bear-activity")).toBeNull();
+  });
+
+  it("文字换掉时重新挂载 label 这一段", () => {
+    const { container, rerender } = render(thread(RUNNING));
+    const first = container.querySelector(".bear-activity-label");
+    expect(first?.textContent).toContain("正在思考");
+
+    rerender(thread({ ...RUNNING, label: "正在读课程页" }));
+    const second = container.querySelector(".bear-activity-label");
+    expect(second?.textContent).toContain("正在读课程页");
+    expect(second).not.toBe(first);
   });
 });

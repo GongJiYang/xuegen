@@ -2074,6 +2074,16 @@
 [data-skin="bear"] .bear-activity .bear-thinking {
   margin: 0;
 }
+/* The in-progress line fades in on appear and out on leave; a changed label replays (batch-ui-fix3 C). */
+[data-skin="bear"] .bear-activity { animation: bear-activity-in 200ms ease-out both; }
+[data-skin="bear"] .bear-activity.is-leaving { animation: bear-activity-out 160ms ease-in both; }
+[data-skin="bear"] .bear-activity-label { display: inline-flex; animation: bear-fade-in 160ms ease-out both; }
+@keyframes bear-activity-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes bear-activity-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bear-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-skin="bear"] .bear-activity, [data-skin="bear"] .bear-activity.is-leaving, [data-skin="bear"] .bear-activity-label { animation: none; }
+}
 /* Elapsed time / step count next to the in-progress line (batch-ui-fix2). */
 [data-skin="bear"] .bear-activity-meta {
   color: var(--gray-11);

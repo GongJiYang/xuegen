@@ -40,7 +40,7 @@ import { courseIntroLines } from "../../core/board/course-intro.js";
 import { notesAt } from "../../core/chat/context-usage.js";
 import { useMotion } from "../../core/motion/index.js";
 import { useScrollMemory } from "../../core/chat/use-scroll-memory.js";
-import { useFollowBottom } from "../../core/chat/use-follow-bottom.js";
+import { useFollowBottom } from "../../core/chat/use-follow-bottom.js"; import { usePresence } from "../../core/chat/use-presence.js";
 import { lastAssistantMessage } from "../../core/chat/last-assistant.js";
 import { thinkingFor } from "../../core/chat/thinking.js";
 import { assistantTurns } from "../../core/chat/turns.js";
@@ -101,7 +101,7 @@ export function Thread({
   older,
   feed,
 }: ThreadProps) {
-  const paneRef = useRef<HTMLDivElement | null>(null);
+  const paneRef = useRef<HTMLDivElement | null>(null); const presence = usePresence(activity, 160);
   // Restore the reading position across a skin switch (core remembers it).
   useScrollMemory(paneRef);
   // Pin a new answer's opening line to the viewport top, then stop following.
@@ -205,7 +205,7 @@ export function Thread({
             );
           })
         )}
-        {activity && <ActivityLine activity={activity} />}
+        {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
         {drafts !== undefined &&
           drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
         {messages.length > 0 && notes(messages.length)}
@@ -293,11 +293,11 @@ export function Thinking({ label }: ThinkingProps) {
 }
 
 /** The single line under the transcript while an answer runs: the avatar's mood, what 学根 is doing, and for how long. */
-function ActivityLine({ activity }: { activity: Activity }) {
+function ActivityLine({ activity, leaving }: { activity: Activity; leaving: boolean }) {
   return (
-    <div className="bear-activity">
+    <div className={`bear-activity${leaving ? " is-leaving" : ""}`}>
       <MiniBot mood={activity.mood} size={24} />
-      <Thinking label={activity.label} />
+      <span className="bear-activity-label" key={activity.label}><Thinking label={activity.label} /></span>
       {activity.meta && (
         <span className={activity.long ? "bear-activity-meta is-long" : "bear-activity-meta"}>
           {activity.meta}
