@@ -14,6 +14,8 @@ import userEvent from "@testing-library/user-event";
 import { Composer } from "./composer.js";
 import { ComposerModelContext } from "./composer-model.js";
 import type { ComposerProps } from "../contract.js";
+import type { CompactDialogView } from "../../core/course-compact/use-compact-preview.js";
+import { compactStrings } from "../../core/course-compact/strings.js";
 import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
 import type { SlashCommand } from "../../core/commands/commands.js";
@@ -341,5 +343,22 @@ describe("Bear composer", () => {
   it("draws no model chip without the composer model context", () => {
     render(<Composer {...baseProps()} />);
     expect(screen.queryByRole("button", { name: SAMPLE_MODELS[0]!.name })).toBeNull();
+  });
+
+  it("draws the compact dialog only when core opens one", () => {
+    const view: CompactDialogView = {
+      sections: [],
+      nothing: true,
+      pending: false,
+      error: null,
+      onKeepDates: vi.fn(),
+      onConfirm: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    const { rerender } = render(<Composer {...baseProps()} />);
+    expect(screen.queryByText(compactStrings.nothing)).toBeNull();
+
+    rerender(<Composer {...baseProps({ compactDialog: view })} />);
+    expect(screen.getByText(compactStrings.nothing)).toBeTruthy();
   });
 });

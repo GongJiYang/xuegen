@@ -44,7 +44,7 @@ import type { CalendarCell } from "../core/board/use-calendar.js";
 import type { ProgressGroups } from "../core/board/progress-groups.js";
 import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
-import type { PinBoard } from "../core/chat/pin-board.js"; import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js";
+import type { PinBoard } from "../core/chat/pin-board.js"; import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js"; import type { CompactDialogView } from "../core/course-compact/use-compact-preview.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
 import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { ShelfReadingProps } from "../core/shelf-reading/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
@@ -503,7 +503,7 @@ export interface ComposerProps {
    * `hint` says what the click changes (hover text); `options` is the 「收课 ▾」
    * menu — an action with options opens the menu instead of running directly.
    */
-  lessonActions: { label: string; hint: string; run(): void; options: { label: string; run(): void }[] }[];
+  lessonActions: { label: string; hint: string; run(): void; options: { label: string; run(): void }[] }[]; /** 多学 / 补课的重排预览弹框（subject-page-1206 ⑥），关着为 null；皮肤可以不画。 */ compactDialog?: CompactDialogView | null;
   /** The label for the 「默认」 style: 「默认 · 细讲」 when the subject has a default, else 「默认」. */
   defaultStyleLabel: string;
 }
