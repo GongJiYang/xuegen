@@ -6,7 +6,7 @@ import type {
   SubjectOutlineCourse,
 } from "@shared/subject-outline.js";
 import { compareText } from "@shared/text-order.js";
-import { contains, pageLabel } from "./page-ranges.js";
+import { contains, pagesLabel } from "./page-ranges.js";
 import { subjectStrings } from "./strings.js";
 import type { CourseOutline } from "./outline-view.js";
 
@@ -43,11 +43,12 @@ function conceptMatch(
       date: null,
     };
   }
-  const refs = concept.refs.filter((ref) => ref.book === owner.book);
+  const refs = concept.refs
+    .filter((ref) => ref.book === owner.book)
+    .sort((a, b) => a.from - b.from || a.to - b.to);
   const outline = outlines.find((item) => item.slug === owner.slug);
   const short = outline?.short ?? owner.book;
-  const cites =
-    refs.length === 0 ? "" : `${short} ${refs.map((ref) => pageLabel(ref.from, ref.to)).join("、")}`;
+  const cites = refs.length === 0 ? "" : `${short} ${pagesLabel(refs)}`;
   const first = refs[0];
   const section =
     first === undefined
@@ -55,7 +56,10 @@ function conceptMatch(
       : outline?.chapters
           .flatMap((chapter) => chapter.sections)
           .find((item) => contains(item, first.from));
-  const lesson = section?.lessons[0];
+  const done = (section?.lessons ?? [])
+    .filter((lesson) => lesson.state === "done")
+    .sort((a, b) => compareText(a.date, b.date) || compareText(a.id, b.id));
+  const lesson = done[0];
   return {
     row: {
       title: concept.title,

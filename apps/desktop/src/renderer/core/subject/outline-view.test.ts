@@ -117,9 +117,13 @@ function outline(course: SubjectOutlineCourse, concepts: SubjectOutlineConcept[]
 describe("subjectOutlineView：有目录", () => {
   const view = subjectOutlineView(
     outline(eppCourse(), [
-      concept("concepts/010-negation.md", "量词否定", [{ book: "epp", from: 131, to: 139 }]),
+      concept("concepts/010-negation.md", "量词否定", [
+        { book: "epp", from: 131, to: 139 },
+        { book: "epp", from: 137, to: 138 },
+      ]),
       concept("concepts/020-order.md", "量词顺序", [{ book: "epp", from: 137, to: 138 }]),
       concept("concepts/030-empty.md", "空来源", []),
+      concept("concepts/040-quant.md", "量词引入", [{ book: "epp", from: 110, to: 115 }]),
     ]),
     TODAY,
   );
@@ -149,7 +153,7 @@ describe("subjectOutlineView：有目录", () => {
     ]);
   });
 
-  it("§3.3 挂两个知识点，页码取各自的 refs", () => {
+  it("§3.3 挂两个知识点，重叠的页码合并、只写一个前缀", () => {
     const concepts = view.courses[0]!.chapters[0]!.sections[2]!.concepts;
     expect(concepts).toHaveLength(2);
     expect(concepts).toEqual(
@@ -158,6 +162,13 @@ describe("subjectOutlineView：有目录", () => {
         { title: "量词顺序", path: "concepts/020-order.md", pages: "pp.137–138" },
       ]),
     );
+  });
+
+  it("§3.1 的知识点按各自 refs 写页码", () => {
+    const concepts = view.courses[0]!.chapters[0]!.sections[0]!.concepts;
+    expect(concepts).toEqual([
+      { title: "量词引入", path: "concepts/040-quant.md", pages: "pp.110–115" },
+    ]);
   });
 
   it("课后读按第一段页码挂在 §3.1", () => {
@@ -195,22 +206,27 @@ describe("subjectOutlineView：有目录", () => {
     expect(course.short).toBe("Epp");
   });
 
-  it("知识点页签：出处书 + 页码、哪次课；noPages 标课外并排最后", () => {
+  it("知识点页签：只认讲过的课次，页码合并；没讲过的课次算课外", () => {
     const rows = view.concepts;
-    expect(rows).toHaveLength(3);
-    const withPages = rows.find((row) => row.path === "concepts/010-negation.md")!;
-    expect(withPages).toMatchObject({
-      title: "量词否定",
-      cites: "Epp pp.131–139",
-      lesson: "D5 · 11-18",
+    expect(rows).toHaveLength(4);
+    const done = rows.find((row) => row.path === "concepts/040-quant.md")!;
+    expect(done).toMatchObject({
+      title: "量词引入",
+      cites: "Epp pp.110–115",
+      lesson: "D4 · 11-14",
       noPages: false,
     });
-    const empty = rows[rows.length - 1]!;
-    expect(empty).toMatchObject({ path: "concepts/030-empty.md", lesson: "课外", noPages: true });
-    expect(rows.slice(0, 2).map((row) => row.path).sort()).toEqual([
-      "concepts/010-negation.md",
-      "concepts/020-order.md",
-    ]);
+    const pending = rows.find((row) => row.path === "concepts/010-negation.md")!;
+    expect(pending).toMatchObject({
+      title: "量词否定",
+      cites: "Epp pp.131–139",
+      lesson: "课外",
+      noPages: false,
+    });
+    const empty = rows.find((row) => row.path === "concepts/030-empty.md")!;
+    expect(empty).toMatchObject({ lesson: "课外", noPages: true });
+    expect(rows[0]!.path).toBe("concepts/040-quant.md");
+    expect(rows[rows.length - 1]!.path).not.toBe("concepts/040-quant.md");
   });
 });
 
@@ -235,6 +251,26 @@ describe("subjectOutlineView：没有目录", () => {
       "Ch3 §3.3–3.4",
     ]);
     expect(chapters[1]!.sections).toHaveLength(1);
+  });
+
+  it("跨章的知识点不挂到节上，但仍出现在知识点页签", () => {
+    const overview = eppOverview({
+      toc: [],
+      sections: [
+        section(1, "Ch3 §3.1–3.2", 108, 130, [{ id: "D4", date: "2026-11-14", done: true }]),
+        section(2, "Ch3 §3.3–3.4", 131, 159, [{ id: "D5", date: "2026-11-18", done: false }]),
+        section(3, "Ch4 §4.1", 160, 170, [{ id: "D6", date: "2026-11-20", done: false }]),
+      ],
+    });
+    const crossing = concept("concepts/cross.md", "前三章合集", [
+      { book: "epp", from: 108, to: 170 },
+    ]);
+    const view = subjectOutlineView(outline(eppCourse({ overview }), [crossing]), TODAY);
+    const attached = view.courses[0]!.chapters.flatMap((chapter) =>
+      chapter.sections.flatMap((item) => item.concepts),
+    );
+    expect(attached).toEqual([]);
+    expect(view.concepts.some((row) => row.path === "concepts/cross.md")).toBe(true);
   });
 });
 

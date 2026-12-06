@@ -19,8 +19,9 @@ import type {
 } from "@shared/shelf-overview.js";
 import { compareText } from "@shared/text-order.js";
 import { chapterState } from "./chapter-state.js";
+import { conceptsFor } from "./concept-chips.js";
 import { conceptRows } from "./concept-rows.js";
-import { contains, overlaps, pageLabel } from "./page-ranges.js";
+import { contains, overlaps } from "./page-ranges.js";
 import { subjectStrings } from "./strings.js";
 
 import type { ConceptRow } from "./concept-rows.js";
@@ -89,14 +90,14 @@ export interface SubjectOutlineView {
   concepts: ConceptRow[];
 }
 
-interface BaseSection {
+export interface BaseSection {
   label: string;
   title: string;
   from: number;
   to: number;
 }
 
-interface BaseChapter {
+export interface BaseChapter {
   label: string;
   title: string;
   from: number;
@@ -209,42 +210,19 @@ function afterReadMark(afterRead: ShelfOverviewAfterRead, book: string): AfterRe
   };
 }
 
-function conceptsFor(
-  target: BaseSection,
-  book: string,
-  concepts: SubjectOutlineConcept[],
-): ConceptChip[] {
-  const chips: ConceptChip[] = [];
-  const seen = new Set<string>();
-  for (const concept of concepts) {
-    for (const ref of concept.refs) {
-      if (ref.book !== book || !overlaps(ref, target)) continue;
-      if (!seen.has(concept.path)) {
-        seen.add(concept.path);
-        chips.push({
-          title: concept.title,
-          path: concept.path,
-          pages: pageLabel(ref.from, ref.to),
-        });
-      }
-      break;
-    }
-  }
-  return chips.sort((a, b) => compareText(a.title, b.title));
-}
-
 function buildChapters(
   overview: ShelfOverview,
   course: SubjectOutlineCourse,
   concepts: SubjectOutlineConcept[],
 ): OutlineChapter[] {
   const book = course.book ?? overview.slug;
-  return baseChapters(overview).map((chapter) => {
+  const bases = baseChapters(overview);
+  return bases.map((chapter) => {
     const sections: OutlineSection[] = chapter.sections.map((section) => ({
       ...section,
       lessons: lessonsFor(section, overview.sections),
       afterReads: afterReadsFor(section, overview.sections, overview.short),
-      concepts: conceptsFor(section, book, concepts),
+      concepts: conceptsFor(section, book, concepts, bases),
     }));
     return { ...chapter, sections, ...chapterState(sections) };
   });
