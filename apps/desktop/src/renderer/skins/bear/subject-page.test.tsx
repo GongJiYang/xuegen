@@ -93,7 +93,7 @@ function course(overrides: Partial<CourseOutline> = {}): CourseOutline {
             title: "多重量词",
             from: 131,
             to: 145,
-            lessons: [{ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" }],
+            lessons: [{ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "partial" }],
             afterReads: [],
             concepts: [
               { title: "量词否定", path: "concepts/010-negation.md", pages: "pp.131–139" },
@@ -105,7 +105,7 @@ function course(overrides: Partial<CourseOutline> = {}): CourseOutline {
             title: "量词推理",
             from: 146,
             to: 159,
-            lessons: [{ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" }],
+            lessons: [{ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "partial" }],
             afterReads: [],
             concepts: [],
           },
@@ -197,6 +197,22 @@ describe("科目页 章节", () => {
     expect(chips[2]).toHaveLength(2);
     expect(chips[2]?.join("")).toContain("量词否定");
     expect(chips[2]?.join("")).toContain("量词顺序");
+  });
+
+  it("讲了一半的课次显示 ◐ D5 · 讲了一半，用 is-partial 的 accent 色", () => {
+    const { container } = renderPage();
+    const marks = [...container.querySelectorAll(".bear-sp-mark.is-partial")];
+    expect(marks).toHaveLength(2);
+    expect(marks.map((mark) => mark.textContent)).toEqual([
+      "◐ D5 · 讲了一半",
+      "◐ D5 · 讲了一半",
+    ]);
+  });
+
+  it("节名带 title，鼠标悬停能看到全名", () => {
+    const { container } = renderPage();
+    const title = container.querySelector<HTMLElement>(".bear-sp-sec-title");
+    expect(title?.getAttribute("title")).toBe("§3.1 谓词与量词");
   });
 
   it("Ch11 不排：虚线卡片、状态写「不排：C6 概率论」，点不开", async () => {

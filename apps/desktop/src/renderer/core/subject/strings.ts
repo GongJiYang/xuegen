@@ -22,6 +22,7 @@ export const subjectStrings = {
   continue: "接着上课",
   lessonDone: (id: string, date: string): string => `✓ ${id} · ${date}`,
   lessonPlanned: (id: string, date: string): string => `○ ${id} · ${date}`,
+  lessonPartial: (id: string): string => `${id} · 讲了一半`,
   afterRead: (pages: string, date: string): string => `课后读 ${pages} · ${date}`,
   searchConcepts: "搜知识点",
   knowledge: "知识点",
