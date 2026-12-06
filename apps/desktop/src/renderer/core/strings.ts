@@ -533,7 +533,6 @@ export const strings = {
   domain: {
     tabTitle: (title: string): string => `领域 · ${title}`,
     readOnly: "只读",
-    switchSubject: "换科目",
     find: "找词：中文、英文都行",
     all: (count: number): string => `全部 ${count}`,
     found: (count: number): string => `找到 ${count}`,

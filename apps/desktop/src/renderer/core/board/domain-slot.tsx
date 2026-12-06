@@ -65,15 +65,9 @@ export function DomainSlot({
 
   const open = domainSession.current;
   if (open === null) return null;
-  const subjects = domainSession.subjects ?? [];
   return (
     <DomainPanel
       title={open.title}
-      subjects={subjects.map((subject) => ({ id: subject.id, label: subject.title }))}
-      current={open.subject}
-      onSwitchSubject={(id) =>
-        domainSession.open(id, subjects.find((subject) => subject.id === id)?.title ?? id)
-      }
       domain={domain}
       renderMarkdown={(markdown) => (
         <MessageRenderer

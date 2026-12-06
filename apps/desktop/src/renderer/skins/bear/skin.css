@@ -4952,30 +4952,6 @@
   line-height: var(--lh-3);
   font-weight: 600;
 }
-[data-skin="bear"] .bear-dp-switch {
-  position: relative;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--gray-11);
-  cursor: pointer;
-  white-space: nowrap;
-}
-[data-skin="bear"] .bear-dp-switch:hover {
-  color: var(--gray-12);
-}
-[data-skin="bear"] .bear-dp-switch-sel {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-  font: inherit;
-}
-[data-skin="bear"] .bear-dp-switch:focus-within {
-  outline: 2px solid var(--accent-11);
-  outline-offset: 2px;
-  border-radius: var(--r-1);
-}
 [data-skin="bear"] .bear-dp-find {
   width: 100%;
   margin-top: var(--sp-3);

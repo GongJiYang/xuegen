@@ -7,7 +7,6 @@ export const navStrings = {
   planbook: "计划本",
   shelf: "书房",
   shelfProgress: "书单",
-  domain: "领域",
   cards: "卡片",
   courses: "课程",
   subjects: "科目",
