@@ -29,7 +29,7 @@ function rule(selector: string): string {
 }
 
 describe("bear scale in CSS", () => {
-  it("never sets a font-size below 12px, except the 勾选框's ✓ glyph and the 科目 group label", () => {
+  it("never sets a font-size below 12px, except the 勾选框's ✓ glyph", () => {
     const small: string[] = [];
     const RULE = /([^{}]+)\{([^{}]*)\}/g;
     for (const match of CSS.matchAll(RULE)) {
@@ -43,11 +43,7 @@ describe("bear scale in CSS", () => {
     }
     expect(small.length).toBeGreaterThan(0);
     for (const selector of small) {
-      // 设计稿 12-06：科目标题 11px；其余可读文字仍 ≥ 12px。
-      const exempt = selector.includes(".bear-cc-box") || selector.includes(".bear-side-group-label");
-      expect(selector, `font-size below 12px outside the exemptions: ${selector}`).toBe(
-        exempt ? selector : "",
-      );
+      expect(selector, `font-size below 12px outside .bear-cc-box: ${selector}`).toContain(".bear-cc-box");
     }
   });
 
