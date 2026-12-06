@@ -1,0 +1,131 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>上课布局</title><style>
+:root{--bg:#131314;--card:#1e1f20;--card2:#282a2c;--line:#333537;--ink:#e3e3e3;--soft:#a8abb0;--faint:#6f7378;--acc:#7cacf8;--acc-bg:#1f3760;--ok:#6dd58c;--warn:#f2b66d;--bad:#f28b82}
+*{box-sizing:border-box}
+body{margin:0;background:#0c0c0d;font:14px/22px -apple-system,"PingFang SC",sans-serif;color:var(--ink)}
+.doc{max-width:1500px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 8px}
+.lead,.note{color:var(--soft);max-width:120ch}.note{font-size:12px;line-height:18px;margin-top:8px}.lead b,.note b{color:var(--ink)}
+.app{width:1440px;height:820px;background:var(--bg);border-radius:12px;display:flex;gap:12px;padding:12px;overflow:hidden;border:1px solid #222}
+.rail{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:8px;color:var(--faint)}
+.rail img{width:36px;border-radius:50%}
+.pane{background:var(--card);border-radius:16px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.chat{flex:1}
+.ph{display:flex;align-items:center;gap:10px;height:52px;padding:0 20px;flex:none;font-size:13px;color:var(--soft)}.ph b{color:var(--ink);font-size:15px;font-weight:600}.ph .sp{flex:1}
+.col{width:680px;margin:0 auto;flex:1;overflow:hidden;font-family:"Songti SC",serif;font-size:17px;line-height:30px}
+.col li{margin:4px 0}
+.qbox{font-family:-apple-system,"PingFang SC",sans-serif;font-size:14px;line-height:22px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0;background:var(--card2)}
+.qbox .t{font-size:12px;color:var(--soft)}.qbox .st{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:12px}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;font-size:12px;border:1px solid var(--line);color:var(--soft)}
+.pill.ok{color:var(--ok);border-color:#2f5a3d}.pill.on{color:var(--acc);border-color:#2e4b7a}
+.lnk{color:var(--acc)}
+.comp{margin:0 auto 14px;width:720px;height:56px;border-radius:28px;background:var(--card2);display:flex;align-items:center;padding:0 10px 0 20px;gap:10px;color:var(--faint);font-size:14px;flex:none}
+.comp .sp{flex:1}.chip{height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:12px;color:var(--soft)}
+.send{width:36px;height:36px;border-radius:50%;background:#3c4043;display:flex;align-items:center;justify-content:center;color:var(--soft)}
+.side{width:420px;flex:none}
+.tabs{display:flex;gap:6px;padding:12px 16px 0}
+.tab{height:32px;padding:0 14px;border-radius:16px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--soft)}
+.tab.on{background:var(--card2);color:var(--ink)}
+.tab .n{font-size:11px;color:var(--faint)}
+.sbody{flex:1;overflow:hidden;padding:12px 20px}
+.term{padding:10px 0;border-top:1px solid var(--line)}.term:first-child{border-top:none}.term b{font-size:14px}.term p{margin:2px 0 0;font-size:13px;line-height:20px;color:var(--soft)}
+.qnav{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--soft);margin-bottom:12px}
+.dot{width:26px;height:26px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;border:1px solid var(--line);color:var(--soft)}
+.dot.on{background:var(--acc-bg);border-color:var(--acc);color:var(--ink)}.dot.ok{color:var(--ok);border-color:#2f5a3d}.dot.skip{color:var(--faint);border-style:dashed}
+.qcard{background:var(--card2);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.qhead{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--soft)}.qhead .sp{flex:1}
+.stem{font-size:15px;line-height:24px}
+.hints{border-left:2px solid var(--warn);padding:2px 0 2px 10px;font-size:13px;line-height:20px;color:var(--soft)}
+.hints .h{color:var(--warn);font-size:12px}
+.fold{font-size:12px;color:var(--faint)}
+.ta{height:110px;border-radius:12px;border:1px solid #3c4043;background:var(--card);padding:10px 12px;color:var(--faint);font-size:14px}
+.acts{display:flex;align-items:center;gap:8px}.acts .sp{flex:1}
+.btn{height:34px;padding:0 16px;border-radius:17px;display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid #3c4043;color:var(--ink)}
+.btn.pri{background:var(--acc);color:#0b1d3a;border:none;font-weight:600}.btn.dis{color:var(--faint);border-color:var(--line)}
+.kbd{font-size:11px;color:var(--faint)}
+.sfoot{display:flex;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--faint);flex:none}.sfoot .sp{flex:1}
+.fb{font-size:13px;line-height:21px;color:var(--soft)}
+.new{outline:2px dashed var(--acc);outline-offset:3px}
+table{border-collapse:collapse;font-size:13px;margin-top:8px}td,th{border:1px solid #333;padding:6px 10px;text-align:left;vertical-align:top}th{background:#1b1c1d}
+</style></head><body><div class="doc">
+<h1>上课时的布局（对话 + 今日要点 + 检查理解）</h1>
+<p class="lead">现在答题栏打开时是<b>四栏硬挤</b>：侧栏 | 对话 | 答题栏 | 钉板，答题栏没有边界、和对话粘在一起，提示一长串往下堆。改法参考 NotebookLM：<b>深色底上放几块圆角卡片，卡片之间留缝</b>；右边只有<b>一块</b>「学习栏」，今日要点和检查理解是它的两个页签，<b>不再多开一栏</b>；答题一次只看一题。只改布局和样式，功能不变。示例取自 CTM D2 会话（12-06 用户截图）。虚线框是变化的地方。</p>
+
+<h2>① 平时上课：对话 + 学习栏（今日要点）</h2>
+<div class="app">
+<div class="rail"><img src="xuegen-head.png" alt=""><span>⌕</span><span>▤</span><span>◉</span><span>▦</span><span>❒</span></div>
+<div class="pane chat new"><div class="ph"><b>CTM · D2 抽象机语义</b><span>11-14</span><span class="sp"></span><span>上下文 8%</span><span>⋯</span></div>
+<div class="col">
+<p>进度图出了今天的。</p>
+<p><b>这次改了</b></p>
+<ul><li>CTM 课程页：当前周与当前位置、今日四条、下次起点改成 11-19 的补证据顺序。</li><li>新建概念页四页：抽象机与操作语义、闭包与静态作用域、语言抽象与函数、异常与错误围隔。</li></ul>
+<div class="qbox"><div class="t">检查理解</div>把八条内核语句逐条对照：执行时它对 store 做了什么（新建、绑定、读取）？哪几条会因为变量没绑定而停在栈上？<div class="st"><span class="pill">没答</span><span class="lnk">去回答 →</span></div></div>
+</div>
+<div class="comp"><span>＋</span><span>问学根，或输入 / 查看功能</span><span class="sp"></span><span class="chip">总结</span><span class="chip">制卡</span><span class="chip">DeepSeek V4.1 Flash</span><span class="send">↑</span></div>
+</div>
+<div class="pane side new"><div class="tabs"><span class="tab on">今日要点</span><span class="tab">检查理解 <span class="n">0 / 4</span></span><span style="flex:1"></span><span class="tab" style="padding:0 8px">⇥</span></div>
+<div class="sbody">
+<div class="term"><b>环境</b><p>一张把名字映射到 store 里实体的表；同一个名字在不同环境里可以指向不同变量。</p></div>
+<div class="term"><b>语义栈</b><p>待执行语句的栈，栈顶是下一条要执行的，执行完就弹掉。</p></div>
+<div class="term"><b>单赋值存储</b><p>store 是所有变量的集合，每个变量要么未绑定、要么绑到一个值；绑定后不再改。</p></div>
+<div class="term"><b>语义语句</b><p>语句加它当时的环境，二者配对后才可执行。</p></div>
+<div class="term"><b>挂起与激活条件</b><p>if、case、过程调用要等被操作的值已确定才能跑；条件不成立就停在原地。</p></div>
+<div class="term"><b>闭包</b><p>过程值 = 过程代码 + 定义时的环境。</p></div>
+</div>
+<div class="sfoot"><span>跳到原文 ↑</span><span class="sp"></span><span>本节 8 个术语</span></div>
+</div>
+</div>
+<p class="note"><b>三块卡片</b>：底色 <code>#131314</code>，卡片 <code>#1e1f20</code>、圆角 16px、卡片之间 12px 缝、窗口四周 12px。<b>对话卡</b>：标题行在卡片里（课名 · 日期 · 上下文），正文列 680px 居中，输入框是卡片底部的胶囊（圆角 28px、宽 720px），不再贴着窗口底边。<b>学习栏</b>：宽 420px，顶上两个胶囊页签「今日要点 | 检查理解 0 / 4」，右上 ⇥ 收起成细条；原来钉板底部的「当前题目」「收起钉板」去掉（当前题目就是「检查理解」页签）。侧栏收起时只剩 52px 图标列。</p>
+
+<h2>② 点「去回答」：学习栏切到「检查理解」，一次一题</h2>
+<div class="app">
+<div class="rail"><img src="xuegen-head.png" alt=""><span>⌕</span><span>▤</span><span>◉</span><span>▦</span><span>❒</span></div>
+<div class="pane chat"><div class="ph"><b>CTM · D2 抽象机语义</b><span>11-14</span><span class="sp"></span><span>上下文 8%</span><span>⋯</span></div>
+<div class="col">
+<div class="qbox" style="border-color:var(--acc)"><div class="t">检查理解 · 第 1 题</div>把八条内核语句逐条对照：执行时它对 store 做了什么（新建、绑定、读取）？哪几条会因为变量没绑定而停在栈上？<div class="st"><span class="pill on">在答</span></div></div>
+<div class="qbox"><div class="t">检查理解 · 第 2 题</div>闭包为什么要带「定义时的环境」而不是「调用时的环境」？举一个两者结果不同的例子。<div class="st"><span class="pill">没答</span><span class="lnk">去回答 →</span></div></div>
+</div>
+<div class="comp"><span>＋</span><span>问学根，或输入 / 查看功能</span><span class="sp"></span><span class="chip">总结</span><span class="chip">制卡</span><span class="send">↑</span></div>
+</div>
+<div class="pane side new"><div class="tabs"><span class="tab">今日要点</span><span class="tab on">检查理解 <span class="n">1 / 4</span></span><span style="flex:1"></span><span class="tab" style="padding:0 8px">⇥</span></div>
+<div class="sbody">
+<div class="qnav"><span>第 1 轮</span><span style="flex:1"></span><span class="dot on">1</span><span class="dot">2</span><span class="dot ok">3</span><span class="dot skip">4</span></div>
+<div class="qcard">
+<div class="qhead"><span>第 1 题</span><span class="pill">没答</span><span class="sp"></span><span>← →</span></div>
+<div class="stem">把八条内核语句逐条对照：执行时它对 store 做了什么（新建、绑定、读取）？哪几条会因为变量没绑定而停在栈上？</div>
+<div class="hints"><div class="h">提示 2 / 3</div>按「新建变量 / 绑定 / 取值 / 调用」分四类，逐条问：这条语句动手之前，它等的那个变量是不是已经绑定了？<div class="fold">▸ 第 1 条提示</div></div>
+<div class="ta">写你的答案，可以分几行</div>
+<div class="acts"><span class="btn">给点提示 <span class="kbd">还剩 1 次</span></span><span class="btn">跳过</span><span class="sp"></span><span class="btn pri">交这题 <span class="kbd" style="color:#0b1d3a">⌘↵</span></span></div>
+</div>
+</div>
+<div class="sfoot"><span>答题过程不进对话</span><span class="sp"></span><span class="btn" style="height:30px">回到课上 · 交给学根</span></div>
+</div>
+</div>
+<p class="note"><b>一次一题</b>（像 NotebookLM 的闪卡）：顶上一排题号圆点（当前 = 蓝底，对 = 绿，跳过 = 虚线，没答 = 灰），点圆点或 ← → 换题；题卡 <code>#282a2c</code>、圆角 16px、内边距 18px 20px、元素间距 12px。题号和状态在同一行、8px 间距（修掉「1(没答)」挤在一起）。<b>提示</b>只显示最新一条，前面的折成「▸ 第 1 条提示」；标题写「提示 n / 3」，按钮上写「还剩 n 次」，用完变灰（bug 另见 #269）。<b>按钮</b>：主按钮「交这题」蓝色实心靠右，次要按钮描边胶囊靠左，高 34px。底部固定一条「回到课上 · 交给学根」。对话里正在答的那题题框描蓝边、状态「在答」。</p>
+
+<h2>③ 交了以后：批改在题卡里，追问在下面</h2>
+<div class="app" style="height:560px">
+<div class="rail"><img src="xuegen-head.png" alt=""></div>
+<div class="pane chat" style="flex:1"><div class="ph"><b>CTM · D2 抽象机语义</b></div><div class="col" style="color:var(--faint);font-size:14px">（对话照旧）</div></div>
+<div class="pane side"><div class="tabs"><span class="tab">今日要点</span><span class="tab on">检查理解 <span class="n">2 / 4</span></span></div>
+<div class="sbody">
+<div class="qnav"><span>第 1 轮</span><span style="flex:1"></span><span class="dot on">1</span><span class="dot">2</span><span class="dot ok">3</span><span class="dot skip">4</span></div>
+<div class="qcard">
+<div class="qhead"><span>第 1 题</span><span class="pill ok">部分对</span><span class="sp"></span><span>用了 2 次提示</span></div>
+<div class="fold">▸ 题目</div>
+<div style="font-size:13px;line-height:21px;border-radius:10px;background:var(--card);padding:8px 12px">新建、绑定是写 store；if / case / 调用要先读，读到未绑定就停。<br><span class="fold">我的答案 · 展开</span></div>
+<div class="fb"><b style="color:var(--ink)">批改</b>　分类对了；漏了「过程调用」也会因为过程值没绑定而停。补一句：凡是动作里要<b>读</b>某个变量的值的，都可能停在栈上。</div>
+<div style="display:flex;gap:8px"><div class="ta" style="height:36px;flex:1;padding:7px 12px">追问这题……</div><span class="btn">问</span></div>
+</div>
+</div>
+<div class="sfoot"><span>交完 2 / 4</span><span class="sp"></span><span class="btn" style="height:30px">回到课上 · 交给学根</span></div>
+</div>
+</div>
+
+<h2>④ 窗口窄的时候</h2>
+<table><tr><th>窗口宽</th><th>布局</th></tr>
+<tr><td>≥ 1400px</td><td>侧栏 + 对话卡 + 学习栏（420px），如 ①②</td></tr>
+<tr><td>1100–1399px</td><td>侧栏自动收成 52px 图标列；学习栏 360px</td></tr>
+<tr><td>&lt; 1100px</td><td>学习栏变成从右边滑出的浮层（盖在对话卡上，带阴影），点「去回答」或「今日要点」打开，⇥ 关</td></tr>
+</table>
+<p class="note">只改 Bear 皮肤的布局和样式：钉板（今日要点）和答题栏合进同一个右侧容器、按页签切换；状态、数据、技能都不动。浅色模式用同样的结构，颜色走现有 token。</p>
+</div></body></html>

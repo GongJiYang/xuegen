@@ -1,0 +1,236 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导入计划</title><style>
+:root{--bg:#0f1012;--shell:#131416;--pane:#1d1e21;--pane2:#26282c;--line:#33363b;--ink:#e6e6e3;--soft:#a3a6ab;--faint:#6c7076;--acc:#8ab4f8;--acc-bg:#1f3352;--main:#8ab4f8;--aux:#e5b567;--proj:#7fcf9b;--rest:#4a4d52;--warn:#f0a060}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+.doc{max-width:1240px;margin:0 auto;padding:40px 32px 96px}
+h1{font-size:26px;line-height:34px;font-weight:600;margin:0 0 12px}
+h2{font-size:18px;line-height:26px;font-weight:600;margin:64px 0 6px}
+.lead{max-width:72ch;color:var(--soft);margin:0}.lead b{color:var(--ink);font-weight:600}
+.cap{max-width:72ch;color:var(--soft);font-size:13px;line-height:21px;margin:12px 0 0}.cap b{color:var(--ink);font-weight:600}
+.step{display:flex;gap:14px;align-items:baseline;margin:64px 0 6px}.step i{font-style:normal;width:26px;height:26px;border-radius:13px;background:var(--pane2);color:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}.step h2{margin:0}
+/* 学法 */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.kind{background:var(--pane);border-radius:14px;padding:18px 20px}
+.kind h3{margin:0 0 2px;font-size:16px}.kind .why{color:var(--faint);font-size:12px;margin-bottom:12px}
+.kind .way{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.kind .way span:last-child{color:var(--soft);text-align:right}
+.icap{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-radius:14px;overflow:hidden;background:var(--pane)}
+.icap div{padding:12px 16px;border-left:1px solid var(--line);font-size:13px}.icap div:first-child{border-left:none}
+.icap b{display:block;font-size:14px}.icap span{color:var(--soft)}
+.icap .lv{height:4px;border-radius:2px;background:var(--acc);margin:8px 0 0;opacity:.35}
+table.t{border-collapse:collapse;width:100%;margin-top:16px;font-size:13px;background:var(--pane);border-radius:14px;overflow:hidden}
+.t th,.t td{text-align:left;padding:10px 14px;border-top:1px solid var(--line);vertical-align:top}.t tr:first-child th{border-top:none;color:var(--soft);font-weight:500}
+.dot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px}
+.refs{margin-top:16px;color:var(--faint);font-size:12px;line-height:19px;max-width:100ch}
+/* app frame */
+.app{margin-top:20px;background:var(--shell);border-radius:14px;padding:12px;display:flex;gap:12px;height:600px;overflow:hidden;position:relative}
+.rail{width:48px;flex:none;display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:6px;color:var(--faint);font-size:15px}.rail img{width:32px;border-radius:16px}
+.pane{flex:1;background:var(--pane);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.bar{height:50px;display:flex;align-items:center;gap:12px;padding:0 22px;flex:none;color:var(--soft);font-size:13px}.bar b{color:var(--ink);font-size:15px;font-weight:600}.bar .sp{flex:1}
+.btn{height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:13px;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--acc);color:#0d1a2e;border:none;font-weight:600}
+.btn.q{border:none;color:var(--soft)}
+.scrim{position:absolute;inset:0;background:rgba(6,7,8,.62);display:flex;align-items:center;justify-content:center}
+.dlg{background:var(--pane);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden}
+.dlg-h{display:flex;align-items:center;gap:12px;padding:18px 24px 12px}.dlg-h b{font-size:16px}.dlg-h span{color:var(--soft);font-size:13px}.dlg-h .sp{flex:1}
+.dlg-f{display:flex;align-items:center;gap:10px;padding:14px 24px;border-top:1px solid var(--line)}.dlg-f .sp{flex:1}.dlg-f .note{color:var(--faint);font-size:12px}
+.drop{margin:4px 24px 0;border:1.5px dashed var(--line);border-radius:14px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--soft)}
+.file{display:flex;align-items:center;gap:12px;margin:14px 24px 0;padding:12px 14px;border-radius:12px;background:var(--pane2)}
+.file .ic{width:34px;height:40px;border-radius:6px;background:#2f3238;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--soft)}
+.file b{display:block;font-size:14px}.file span{color:var(--soft);font-size:12px}
+.found{padding:4px 24px 8px;display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.fi{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.fi .k{width:84px;flex:none;color:var(--soft)}.fi .v{flex:1}.fi .src{color:var(--faint);font-size:12px;white-space:nowrap}
+.fi input,.inp{background:var(--pane2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;font-size:13px;padding:3px 8px;width:118px}
+.notice{margin:8px 24px 0;padding:10px 14px;border-radius:12px;background:#2a2417;color:#ecd3a1;font-size:13px}
+/* roadmap */
+.rm{padding:6px 22px 18px;overflow:hidden}
+.rm-scale{display:grid;grid-template-columns:repeat(104,1fr);font-size:11px;color:var(--faint);height:18px}
+.rm-row{position:relative;height:78px;margin-top:4px}.yr{font-size:12px;color:var(--faint);margin:14px 0 2px}.rm{position:relative}
+.seg{position:absolute;top:0;height:78px;border-radius:10px;padding:7px 9px;font-size:12px;line-height:17px;overflow:hidden;background:var(--pane2)}
+.seg b{display:block;font-size:13px}
+.seg .m{color:var(--main)}.seg .a{color:var(--aux)}
+.seg.prep{background:transparent;border:1px dashed var(--line);color:var(--soft)}
+.seg.rec{background:repeating-linear-gradient(135deg,#202226,#202226 5px,#25272b 5px,#25272b 10px);color:var(--faint);padding:30px 2px 0;text-align:center;font-size:11px}
+.seg.now{outline:2px solid var(--acc);outline-offset:-2px}
+.seg .need{position:absolute;right:7px;top:7px;width:7px;height:7px;border-radius:4px;background:var(--warn)}
+.today{position:absolute;width:2px;background:var(--acc)}
+.today span{position:absolute;top:-18px;left:-14px;font-size:11px;color:var(--acc);white-space:nowrap}
+.rm-thread{position:relative;height:26px;margin-top:8px}
+.thr{position:absolute;height:26px;border-radius:8px;font-size:12px;line-height:26px;padding:0 10px;color:var(--proj);background:#1b2a21}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--soft);padding:0 22px 14px}
+/* fill materials */
+.fill{display:flex;flex:1;min-height:0}
+.subj{width:290px;flex:none;border-right:1px solid var(--line);padding:6px 10px;overflow:hidden;font-size:13px}
+.grp{color:var(--faint);font-size:12px;padding:12px 10px 4px}
+.sr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px}
+.sr .st{margin-left:auto;font-size:12px;color:var(--faint)}.sr .st.ok{color:var(--proj)}.sr .st.todo{color:var(--warn)}
+.sr.on{background:var(--pane2)}
+.form{flex:1;padding:6px 26px 0;overflow:hidden}
+.form h3{font-size:18px;margin:6px 0 2px}.form .role{color:var(--soft);font-size:13px;margin-bottom:16px}
+.fld{margin-bottom:16px}.fld .lb{font-size:13px;color:var(--soft);margin-bottom:6px}
+.pick{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;font-size:13px}
+.pick.on{border-color:var(--acc);background:var(--acc-bg)}
+.pick .rd{width:16px;height:16px;border-radius:8px;border:1.5px solid var(--faint);flex:none}.pick.on .rd{border:5px solid var(--acc)}
+.pick .meta{margin-left:auto;color:var(--soft);font-size:12px;white-space:nowrap}
+.more{display:flex;gap:8px;flex-wrap:wrap}
+.seg-ctl{display:inline-flex;background:var(--pane2);border-radius:10px;padding:3px;gap:2px;font-size:13px}.seg-ctl span{padding:4px 12px;border-radius:8px;color:var(--soft)}.seg-ctl span.on{background:#3a3d43;color:var(--ink)}
+.preview{border-radius:12px;background:var(--pane2);padding:12px 14px;font-size:13px;line-height:21px}
+.preview b{font-weight:600}
+.mini{display:flex;gap:3px;margin-top:8px}.mini i{height:14px;flex:1;border-radius:3px;background:var(--main);opacity:.75}.mini i.r{background:var(--rest);opacity:1}
+@media (max-width:900px){.grid3,.icap{grid-template-columns:1fr}.found{grid-template-columns:1fr}}
+.cyl{padding:4px 22px 10px}
+.cy{display:grid;grid-template-columns:70px minmax(0,1.6fr) 180px minmax(0,1.2fr) 170px;align-items:center;gap:16px;padding:12px 10px;border-top:1px solid var(--line);font-size:13px}
+.cy:first-child{border-top:none}.cy.now{background:var(--acc-bg);border-radius:12px}
+.cy b{font-size:15px}.cm{display:flex;flex-direction:column}.cm .m{color:var(--main)}.cm .a{color:var(--aux);font-size:12px}
+.cbar{height:8px;border-radius:4px;background:var(--pane2);overflow:hidden}.cbar i{display:block;height:100%;background:var(--main);opacity:.8}.cbar.empty{background:repeating-linear-gradient(90deg,var(--line),var(--line) 4px,transparent 4px,transparent 8px)}
+.est{color:var(--soft)}.cs{text-align:right}
+</style></head><body><div class="doc">
+
+<h1>导入一份计划，自动排期，再逐门填资料</h1>
+<p class="lead">把《计算机知识体系》这样写好的计划丢给学根：它读出路线、周期、周模板和学习协议，排出<b>先后顺序</b>，然后弹出一个窗口<b>逐门填学习资料</b>。每段要多久不写死，<b>按你填的资料估算</b>（书的目录切成几次课），排好期以后就直接显示排期里的日期。学法不再让你在 5 个读法里挑，而是由科目在计划里的<b>角色</b>决定默认组合。数据全部取自你的真实文件和库（12-06）。</p>
+
+<h2>学法：按「做什么」分三类，按「投入程度」分四级</h2>
+<p class="cap">原来的 5 种（上课、按星期读、自己读、代读、只存）混了两件事：<b>做什么</b>和<b>谁来做、投入多深</b>。按学习科学的通用框架拆开，就清楚了，也和你计划里的「单次学习块」一一对应。</p>
+<div class="grid3">
+<div class="kind"><h3>输入</h3><div class="why">建立理解。对应计划里的「输入或解题」</div>
+<div class="way"><span>听讲</span><span>学根讲、你随时问</span></div>
+<div class="way"><span>阅读</span><span>自己读，按天或按星期</span></div>
+<div class="way"><span>浏览</span><span>目录、概念图、短摘要，不求全懂</span></div>
+<div class="way"><span>代读</span><span>学根读、写要点，你看要点</span></div></div>
+<div class="kind"><h3>实践</h3><div class="why">把知识用出来。对应计划里的「实践」</div>
+<div class="way"><span>练习</span><span>做题、推导、手动模拟</span></div>
+<div class="way"><span>实现与实验</span><span>写代码、跟踪执行、故障注入</span></div>
+</div>
+<div class="kind"><h3>巩固</h3><div class="why">留得住、拿得出。对应「延迟提取」「输出」和 Anki</div>
+<div class="way"><span>检查理解</span><span>课中当场作答（答题栏）</span></div>
+<div class="way"><span>周核实</span><span>整合日两科各一次</span></div>
+<div class="way"><span>间隔复习</span><span>Anki，每天，不进排期</span></div></div>
+</div>
+<div class="icap">
+<div><b>被动</b><span>接收：看要点、听讲不作答</span><div class="lv" style="width:25%"></div></div>
+<div><b>主动</b><span>操作材料：划线、摘句、跟着推</span><div class="lv" style="width:50%"></div></div>
+<div><b>建构</b><span>产出新东西：自己解释、证明、写代码</span><div class="lv" style="width:75%"></div></div>
+<div><b>互动</b><span>和人或学根来回追问、互相纠错</span><div class="lv" style="width:100%"></div></div>
+</div>
+<p class="cap">投入四级来自 ICAP 框架：同样一本书，从被动到互动，学习效果依次变好。所以代读要点只适合「浏览」类的书，主项要放在建构和互动上。<b>掌握程度</b>沿用你计划里的 L1 回忆、L2 因果、L3 迁移、L4 产出。</p>
+
+<table class="t">
+<tr><th>科目在计划里的角色</th><th>默认学法组合</th><th>投入</th><th>验收到</th><th>放在哪</th></tr>
+<tr><td><span class="dot" style="background:var(--main)"></span>主项（每周期 2 门）</td><td>听讲 + 练习 + 检查理解 + 周核实</td><td>建构、互动</td><td>L2–L3</td><td>周一至周四深度块</td></tr>
+<tr><td><span class="dot" style="background:var(--aux)"></span>辅助（下一周期的主项）</td><td>浏览（目录、概念图、术语）</td><td>主动</td><td>L1</td><td>深度日的短块，≤45 分钟</td></tr>
+<tr><td><span class="dot" style="background:var(--soft)"></span>自由读（不在路线里）</td><td>阅读或代读</td><td>主动或被动</td><td>不验收</td><td>每天余量，≤30 页</td></tr>
+</table>
+<p class="cap">你不用逐本书选学法：填资料时只确认角色，学法、验收和放的位置跟着来；个别书想改（比如辅助科目想认真读），在那一门里改。</p>
+<p class="refs">依据：Chi &amp; Wylie (2014) The ICAP framework, <i>Educational Psychologist</i> 49(4)；Merrill (2002) First principles of instruction, <i>ETR&amp;D</i> 50(3)（激活、示范、应用、整合四阶段，对应输入、实践、巩固）；Dunlosky et al. (2013) Improving students' learning with effective learning techniques, <i>Psychological Science in the Public Interest</i> 14(1)（练习测验、分散练习效用最高）；Carpenter, Pan &amp; Butler (2022), <i>Nature Reviews Psychology</i> 1（你计划里的参考 [1]）；Ericsson, Krampe &amp; Tesch-Römer (1993) 刻意练习, <i>Psychological Review</i> 100(3)。</p>
+
+<div class="step"><i>1</i><h2>把计划文件丢进来</h2></div>
+<p class="cap">入口在计划页右上「导入计划」，也可以直接把文件拖进任何会话。支持 Markdown、PDF、网页链接、粘贴文本。</p>
+<div class="app">
+<div class="rail"><img src="xuegen-head.png" alt=""><span>⌕</span><span>◉</span><span>▦</span><span>❒</span></div>
+<div class="pane"><div class="bar"><b>计划</b><span class="sp"></span><span class="btn">导入计划</span><span class="btn">新计划</span></div></div>
+<div class="scrim"><div class="dlg" style="width:600px">
+<div class="dlg-h"><b>导入计划</b><span class="sp"></span><span class="btn q">关闭</span></div>
+<div class="drop"><span style="font-size:15px;color:var(--ink)">把计划文件拖到这里</span><span style="font-size:13px">或从库里选、贴一个网页链接、直接粘贴文本</span></div>
+<div class="file"><div class="ic">MD</div><div><b>计算机知识体系.md</b><span>raw/library · 539 行 · v19</span></div><span class="sp" style="flex:1"></span><span style="color:var(--soft);font-size:13px">学根在读…</span></div>
+<div class="dlg-f"><span class="note">只读这份文件，不改它；读完先给你核对，确认之前什么都不写</span><span class="sp"></span><span class="btn q">取消</span><span class="btn pri">开始读</span></div>
+</div></div>
+</div>
+
+<div class="step"><i>2</i><h2>核对学根读出来的结构</h2></div>
+<p class="cap">每一项都标出处行号，可以直接改。学根还发现你<b>已经在用这份计划</b>（C1 进行中），所以默认是「更新现有路线」而不是重新开始，C1 的进度和顺延都保留。</p>
+<div class="app" style="height:640px">
+<div class="rail"><img src="xuegen-head.png" alt=""></div>
+<div class="pane"></div>
+<div class="scrim"><div class="dlg" style="width:900px">
+<div class="dlg-h"><b>学根读到的计划</b><span>计算机知识体系 v19</span><span class="sp"></span><span class="btn q">关闭</span></div>
+<div class="notice">你已经按这份计划在学：C1（离散 + 编程语言与编程范式）第 5 周，顺延后预计 01-12 收尾。导入后只更新路线，C1 不动。</div>
+<div class="found">
+<div>
+<div class="fi"><span class="k">路线</span><span class="v">12 个周期，每周期主项 2 门 + 辅助 2 门，辅助在下一周期转为主项</span><span class="src">第 141 行</span></div>
+<div class="fi"><span class="k">周期长度</span><span class="v"><input value="7 周"></span><span class="src">第 114 行</span></div>
+<div class="fi"><span class="k">恢复周</span><span class="v">每 2 个周期后 1 周，不排新科目</span><span class="src">第 204 行</span></div>
+<div class="fi"><span class="k">准备期</span><span class="v">2 周，已过</span><span class="src">第 158 行</span></div>
+<div class="fi"><span class="k">从哪接着排</span><span class="v">C1 收尾后接 C2（日期按 C1 的排期算）</span><span class="src">沿用 C1</span></div>
+</div>
+<div>
+<div class="fi"><span class="k">周模板</span><span class="v">4 天深度、1 天整合、1 天低强度、1 天休息</span><span class="src">第 421 行</span></div>
+<div class="fi"><span class="k">学习块</span><span class="v">60–90 分钟：提取 → 输入 → 实践 → 输出 → 下一步</span><span class="src">第 350 行</span></div>
+<div class="fi"><span class="k">验收</span><span class="v">L1–L4 四级；没达标先用恢复周补，再整体顺延</span><span class="src">第 375 行</span></div>
+<div class="fi"><span class="k">复习</span><span class="v">Anki（FSRS），每天，不进排期</span><span class="src">第 386 行</span></div>
+<div class="fi"><span class="k">贯穿项目</span><span class="v">不进排期：要做就放进「每日必做」</span><span class="src">第 185 行</span></div>
+</div>
+</div>
+<div class="dlg-f"><span class="note">没读出来的：专项主线（第 213 行起）先不排，C12 时再选</span><span class="sp"></span><span class="btn q">重新读</span><span class="btn pri">排出顺序</span></div>
+</div></div>
+</div>
+
+<div class="step"><i>3</i><h2>排出先后顺序，长度按资料估算</h2></div>
+<p class="cap">不写死日期。每个周期的长度<b>由它的资料算出来</b>：主线书按目录切成几次课，乘上周模板里每周几个深度块，就知道大约几周。已经排了期的直接用排期里的日期（C1 顺延后 01-12 收尾）；还没资料的只显示顺序和「待填」，填了再估。</p>
+<div class="app" style="height:auto"><div class="rail"><img src="xuegen-head.png" alt=""></div><div class="pane">
+<div class="bar"><b>路线</b><span>按《计算机知识体系》v19 · 12 个周期</span><span class="sp"></span><span class="btn">填资料</span></div>
+<div class="cyl"><div class="cy now"><b>C1</b><div class="cm"><span class="m">离散数学 · 编程语言与编程范式</span><span class="a">辅助：数据结构与算法 · C 与系统编程</span></div><div class="cbar"><i style="width:100%"></i></div><div class="est">15 + 14 次课（Epp、CTM 目录）</div><div class="cs"><span style="color:var(--acc)">排期：进行中，01-12 收尾</span></div></div><div class="cy"><b>C2</b><div class="cm"><span class="m">数据结构与算法 · C 与系统编程</span><span class="a">辅助：计算机体系结构 · 计算理论</span></div><div class="cbar"><i style="width:90%"></i></div><div class="est">14 + 11 次课（算法 4、Effective C）</div><div class="cs"><span style="color:var(--soft)">填好资料就排期</span></div></div><div class="cy"><b>C3</b><div class="cm"><span class="m">计算机体系结构 · 计算理论</span><span class="a">辅助：操作系统 · 并发编程</span></div><div class="cbar"><i style="width:45%"></i></div><div class="est">计算理论 ≈ 12 次课（Sipser）；体系结构待填</div><div class="cs"><span style="color:var(--warn)">1 门待填</span></div></div><div class="cy"><b>C4</b><div class="cm"><span class="m">操作系统 · 并发编程</span><span class="a">辅助：编译原理 · 编程语言理论</span></div><div class="cbar empty"></div><div class="est">—</div><div class="cs"><span style="color:var(--warn)">2 门待填</span></div></div><div class="cy"><b>C5 – C12</b><div class="cm"><span class="m">编译原理 … 系统研究方法 · 学术写作</span><span class="a">辅助：16 门</span></div><div class="cbar empty"></div><div class="est">—</div><div class="cs"><span style="color:var(--warn)">16 门待填</span></div></div></div>
+<div class="legend"><span>条的长短 = 按资料估出的课次数</span><span>空条 = 还没资料，估不出来</span><span>每 2 个周期后插 1 个恢复周（计划第 204 行），排期时自动加</span></div>
+</div></div>
+<p class="cap">某个周期没达标、用了恢复周或整体顺延，后面的排期跟着动；这里永远显示排期算出来的结果，不会和课程页对不上。</p>
+
+<div class="step"><i>4</i><h2>逐门填资料（这一步要仔细）</h2></div>
+<p class="cap">一个窗口，左边是科目清单，<b>按周期分组</b>、标出已填和待填；最上面是最近要开始的周期。右边一次只填一门：选主线资料、练习从哪来，下面马上算出这门会排成多少次课、大约几周。哪门暂时没想好就跳过，它在路线里显示「待填」。</p>
+<div class="app" style="height:660px">
+<div class="rail"><img src="xuegen-head.png" alt=""></div>
+<div class="pane"></div>
+<div class="scrim"><div class="dlg" style="width:1040px;height:600px">
+<div class="dlg-h"><b>填学习资料</b><span>24 门，已填 3 门</span><span class="sp"></span><span class="btn q">关闭</span></div>
+<div class="fill">
+<div class="subj">
+<div class="grp">C2 · 主项</div>
+<div class="sr on"><span class="dot" style="background:var(--main)"></span>数据结构与算法<span class="st todo">待填</span></div>
+<div class="sr"><span class="dot" style="background:var(--main)"></span>C 与系统编程<span class="st ok">已填</span></div>
+<div class="grp">C2 · 辅助</div>
+<div class="sr"><span class="dot" style="background:var(--aux)"></span>计算机体系结构<span class="st todo">待填</span></div>
+<div class="sr"><span class="dot" style="background:var(--aux)"></span>计算理论<span class="st todo">待填</span></div>
+<div class="grp">C3</div>
+<div class="sr"><span class="dot" style="background:var(--main)"></span>计算机体系结构<span class="st todo">待填</span></div>
+<div class="sr"><span class="dot" style="background:var(--main)"></span>计算理论<span class="st ok">Sipser</span></div>
+<div class="grp">C4 – C12</div>
+<div class="sr" style="color:var(--soft)">操作系统、并发编程 … 18 门<span class="st todo">待填</span></div>
+<div class="grp">C1 · 在学</div>
+<div class="sr" style="color:var(--soft)">离散数学、编程范式<span class="st ok">Epp · CTM</span></div>
+</div>
+<div class="form">
+<h3>数据结构与算法</h3>
+<div class="role">C2 主项 · 听讲 + 练习 + 检查理解 · 验收到 L3 · 周二、周四深度块 <span style="color:var(--acc)">改</span></div>
+<div class="fld"><div class="lb">主线资料（课次按它的目录切）</div>
+<div class="pick on"><span class="rd"></span><span><b>算法（第 4 版）</b>　Sedgewick</span><span class="meta">C1 辅助里读过 1 / 14 节 · 你库里有</span></div>
+<div class="pick"><span class="rd"></span><span><b>Introduction to Algorithms</b>（4th）　CLRS</span><span class="meta">你库里有 · 偏证明，篇幅大</span></div>
+<div class="more"><span class="btn">从书房选</span><span class="btn">上传 PDF</span></div></div>
+<div class="fld"><div class="lb">练习从哪来</div>
+<div class="seg-ctl"><span class="on">书里的习题</span><span>题单（粘贴）</span><span>学根出题</span><span>先不定</span></div></div>
+<div class="fld"><div class="lb">会排成</div>
+<div class="preview"><b>14 次课</b>，按《算法》目录切（Ch1–Ch6，30 节，删减 Ch6 部分节，列进「明确缺口」）；周二、周四深度块，约 7 周。确认后排期，日期以排期为准。辅助期读过的 §1.1 记为已预读，课上跳过定义、直接练习。
+<div class="mini"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="r"></i></div></div></div>
+</div>
+</div>
+<div class="dlg-f"><span class="note">选好就记下，不用一次填完；全部接受前什么都不写进库</span><span class="sp"></span><span class="btn q">跳过这门</span><span class="btn">上一门</span><span class="btn pri">下一门</span></div>
+</div></div>
+</div>
+<p class="cap"><b>候选从哪来</b>：只列你库里 <code>raw/library/&lt;科目&gt;/</code> 已有的书（数据结构有《算法 4》和 CLRS，计算理论有 Sipser《计算理论导引》）和书房里「只存」的书；没有就自己上传，不联网查。<b>辅助科目</b>那一页更短：只问一份浏览资料（目录 + 概念图就够），默认不设练习。<b>改角色</b>（比如某门辅助想认真学）在右上「改」，学法组合跟着换。</p>
+
+<div class="step"><i>5</i><h2>全部确认后才写进库</h2></div>
+<table class="t">
+<tr><th>写什么</th><th>写到哪</th><th>谁来写</th></tr>
+<tr><td>两年路线（周期 × 主项 × 辅助 × 日期 × 恢复周）</td><td><code>wiki/cycles/route.md</code>（已有，更新）</td><td><code>cycle.mjs</code> 脚本</td></tr>
+<tr><td>C2 周期页（周模板、主项、辅助、验收）</td><td><code>wiki/cycles/c2.md</code>（新）</td><td>脚本，C1 不动</td></tr>
+<tr><td>填好资料的主项：课程页 + 排期（按书的目录切课次）</td><td><code>wiki/courses/&lt;课&gt;.md</code></td><td><code>course-state</code> / <code>course-schedule</code></td></tr>
+<tr><td>主线书、辅助浏览资料</td><td><code>wiki/shelf/&lt;书&gt;.md</code>（学法 = 角色给的组合）</td><td><code>bookshelf</code></td></tr>
+<tr><td>没填的科目</td><td>只在路线里占位，显示「待填」</td><td>—</td></tr>
+</table>
+<p class="cap">一次导入在「这次改了」里是一条，可以整体撤销。以后换另一份计划（比如考试大纲、MIT 课表），走同样四步：读结构 → 排时间轴 → 填资料 → 写库；没有周期结构的计划（一份题单、一本书）只有一段，直接进填资料。</p>
+
+<h2>已定（12-06）</h2>
+<table class="t">
+<tr><th></th><th>定了什么</th></tr>
+<tr><td>1</td><td>学法改成「输入 / 实践 / 巩固」三类 + 被动到互动四级；选书时只确认角色</td></tr>
+<tr><td>2</td><td>路线不写死日期：长度按资料估算，排了期就用排期的日期</td></tr>
+<tr><td>3</td><td>填资料按周期分组，可跳过；候选只来自你库里和书房，不联网查</td></tr>
+<tr><td>4</td><td>贯穿项目不进排期，和「每日必做」重了，要做就放进每日必做</td></tr>
+</table>
+</div></body></html>

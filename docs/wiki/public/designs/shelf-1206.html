@@ -1,0 +1,162 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>书房改版</title><style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g4:#e8e8e7;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a4:#d6ecfb;--a9:#1aa3ff;--a11:#0a65a0;--done:#2f7a50;--card:#fff;--side:#f3f3f1}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1320px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:116ch}.lead b{color:var(--g12)}
+.note{font-size:12px;line-height:18px;color:var(--g11);margin-top:8px;max-width:116ch}
+.new{outline:2px dashed var(--a9);outline-offset:2px;border-radius:6px}
+.win{width:1180px;height:640px;background:var(--g1);border:1px solid var(--g7);border-radius:10px;overflow:hidden;display:flex;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.side{width:248px;flex:none;background:var(--side);border-right:1px solid var(--g6);display:flex;flex-direction:column;padding:10px 8px;font-size:13px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 12px}.brand img{height:56px}.brand b{font-size:22px}
+.it{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.it .gl{width:18px;text-align:center;color:var(--g11)}.it .bd{margin-left:auto;font-size:12px;color:var(--g11)}
+.it.on{background:var(--g4);font-weight:600}
+.grp{font-size:12px;color:var(--g11);padding:14px 8px 4px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:46px;display:flex;align-items:center;gap:14px;padding:0 20px;flex:none;font-size:13px;color:var(--g11)}.top b{color:var(--g12);font-size:15px}.top .sp{flex:1}
+.col{width:700px;margin:0 auto;flex:1;overflow:hidden;padding-top:4px}
+.today{border:1px solid var(--g7);border-radius:12px;background:var(--card);padding:12px 16px;margin:0 0 16px}
+.today .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.today .hd b{font-size:15px}.today .hd span{font-size:12px;color:var(--g11)}.today .hd .sp{flex:1}
+.sec{font-size:13px;font-weight:600;margin:10px 0 2px;display:flex;align-items:baseline;gap:8px}.sec span{font-weight:400;font-size:12px;color:var(--g11)}.sec .sp{flex:1}.sec a{font-weight:400;font-size:12px;color:var(--a11)}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--g6);font-size:14px}
+.ck{width:14px;height:14px;border:1.5px solid var(--g8);border-radius:3px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:10px}
+.ck.on{background:var(--done);border-color:var(--done);color:#fff}
+.row .t{flex:1}.row.done .t{color:var(--g11);text-decoration:line-through}
+.row .go{font-size:13px;color:var(--a11)}
+.page{width:760px;margin:0 auto;padding-top:8px}
+.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}.ph b{font-size:15px}.ph span{font-size:12px;color:var(--g11)}
+.list{border:1px solid var(--g7);border-radius:12px;background:var(--card)}
+.li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--g6)}.li:first-child{border-top:none}
+.drag{color:var(--g8);cursor:grab;width:12px}
+.li .nm{flex:1}
+.days{display:flex;gap:3px}.days i{font-style:normal;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--g11);border:1px solid var(--g7)}.days i.on{background:var(--a4);border-color:var(--a9);color:var(--a11);font-weight:600}
+.del{font-size:12px;color:var(--g11)}
+.add{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--g6)}
+.add .in{flex:1;height:30px;border:1px solid var(--g7);border-radius:6px;padding:0 10px;color:var(--g8);display:flex;align-items:center}
+.btn{height:30px;padding:0 12px;border-radius:6px;background:var(--g12);color:#fff;display:inline-flex;align-items:center;font-size:13px}
+.hist{margin-top:18px}.hist .grid{display:grid;grid-template-columns:120px repeat(7,28px);gap:4px;font-size:12px;color:var(--g11);align-items:center}
+.cell{width:22px;height:22px;border-radius:4px;background:var(--g4)}.cell.on{background:var(--done)}.cell.off{background:transparent;border:1px dashed var(--g7)}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--g6);margin:0 0 10px;font-size:13px}.tabs span{padding:6px 0;color:var(--g11)}.tabs span.on{color:var(--g12);font-weight:600;border-bottom:2px solid var(--g12)}
+.sg{font-size:12px;color:var(--g11);margin:14px 0 4px;display:flex;gap:8px;align-items:baseline}.sg b{color:var(--g12);font-size:13px}.sg a{color:var(--a11)}
+.bk{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--g6);font-size:14px}.bk:first-child{border-top:none}
+.bk .nm{flex:1;min-width:0}.bk .nm small{display:block;font-size:12px;color:var(--g11)}
+.tag{font-size:11px;border:1px solid var(--g7);border-radius:4px;padding:0 5px;color:var(--g11);white-space:nowrap}.tag.px{border-color:var(--a9);color:var(--a11)}.tag.cs{background:var(--g3)}
+.lk{font-size:12px;color:var(--a11);white-space:nowrap}.mut{font-size:12px;color:var(--g11);white-space:nowrap}
+.three{display:flex;flex:1;min-height:0}
+.toc{width:230px;flex:none;border-right:1px solid var(--g6);padding:10px 10px;font-size:12px;overflow:hidden}
+.toc .h{font-weight:600;font-size:13px;margin-bottom:6px}
+.toc .r{display:flex;gap:6px;padding:4px 4px;border-radius:5px;align-items:baseline}.toc .r .p{margin-left:auto;color:var(--g8);font-variant-numeric:tabular-nums}
+.toc .r.on{background:var(--a4)}.toc .ok{color:var(--done)}.toc .dim{color:var(--g8)}
+.chat{flex:1;padding:12px 22px;font-size:14px;line-height:22px;overflow:hidden}
+.msg-u{background:var(--g3);border-radius:10px;padding:6px 12px;margin:0 0 12px auto;max-width:70%;width:fit-content}
+.cite{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:var(--a4);color:var(--a11);margin:0 2px;vertical-align:1px}
+.std{width:270px;flex:none;border-left:1px solid var(--g6);padding:10px 12px;font-size:12px;overflow:hidden}
+.std .h{font-weight:600;font-size:13px;margin:4px 0 6px;display:flex}.std .h a{margin-left:auto;font-weight:400;color:var(--a11)}
+.card2{border:1px solid var(--g7);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--card)}
+.bar2{display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-bottom:1px solid var(--g6);font-size:13px}.bar2 b{font-size:14px}.bar2 .sp{flex:1}
+.btn2{height:28px;padding:0 10px;border-radius:6px;background:var(--g12);color:#fff;display:inline-flex;align-items:center;font-size:12px}
+.cmp td:first-child{white-space:nowrap}
+</style></head><body><div class="doc">
+<h1>书房改版 + 书的会话</h1>
+<p class="lead">科目页（<code>subject-page-1206</code>）接走了整本进度和课后读，书房只管<b>书本身</b>：书单（按科目分组）、几个小开关、打开这本书的会话。代读、陪读不再借总控或新开自由会话，<b>一本书一直用同一个会话</b>（用户 12-05 定），界面借 NotebookLM 的三栏：目录 | 对话（带页码）| 产物。数据取自真实库副本（12-06）。虚线框是新的。</p>
+
+<h2>① 书房页：书单按科目分组，只显示 + 小开关 + 打开</h2>
+<div class="win" style="height:auto;min-height:600px"><div class="side">
+<div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div>
+<div class="it"><span class="gl">◉</span>今天</div><div class="it"><span class="gl">▦</span>计划本</div>
+<div class="it on"><span class="gl">❒</span>书房<span class="bd">3 本在读</span></div><div class="it"><span class="gl">☑</span>每日必做</div>
+<div class="grp">科目</div><div class="it"><span class="gl" style="font-size:10px;color:var(--g8)">▶</span>离散数学</div><div class="it"><span class="gl" style="font-size:10px;color:var(--g8)">▶</span>编程语言与编程范式</div>
+</div><div class="main"><div class="page new" style="width:800px;padding:12px 0">
+<div class="ph"><b>书房</b><span>3 本在读 · 1 篇论文待读</span><span style="flex:1"></span><a class="lk">加一本书</a></div>
+<div class="tabs"><span class="on">书</span><span>论文 1</span></div>
+<div style="font-size:12px;color:var(--g11);margin-bottom:6px">这周每天读多少页的小柱照旧放在这里（略）。改排期（暂停、换节奏、目标日期）跟总控说 · <a class="lk">和总控说 →</a></div>
+
+<div class="sg"><b>离散数学</b><a>科目页 →</a></div>
+<div class="list">
+<div class="bk"><span class="nm">Epp《Discrete Mathematics with Applications》<small>主课教材 · 讲到 Ch3 · 课后读 5 条没读（在科目页看）</small></span><span class="tag cs">跟课读</span><a class="lk">打开 →</a></div>
+<div class="bk"><span class="nm">Davies《A Cool Brisk Walk》<small>没排 · 预习用</small></span><span class="mut">改读法 ▾</span><a class="lk">打开 →</a></div>
+</div>
+<div class="sg"><b>编程语言与编程范式</b><a>科目页 →</a></div>
+<div class="list">
+<div class="bk"><span class="nm">CTM《Concepts, Techniques, and Models》<small>主课教材 · 讲到 Ch3 · 课后读 3 条没读</small></span><span class="tag cs">跟课读</span><a class="lk">打开 →</a></div>
+</div>
+<div class="sg"><b>C 与系统编程</b><a>科目页 →</a></div>
+<div class="list">
+<div class="bk"><span class="nm">Effective C（第 2 版）<small>按星期读 · 周一、三 · 0 / 14 节 · 预计 01-20 读完</small></span><span class="tag">自己读</span><span class="mut">做卡 关</span><a class="lk">打开 →</a></div>
+</div>
+<div class="sg"><b>数据结构与算法</b><a>科目页 →</a></div>
+<div class="list">
+<div class="bk"><span class="nm">算法（第 4 版）<small>按星期读 · 周二、四 · 1 / 14 节 · 预计 01-19 读完</small></span><span class="tag">自己读</span><span class="mut">做卡 关</span><a class="lk">打开 →</a></div>
+</div>
+<div class="sg"><b>不属于科目</b></div>
+<div class="list">
+<div class="bk"><span class="nm">Models（Mark Manson）<small>周一、五、六 · 要点 1 / 26 段 · 今天写第 3 段</small></span><span class="tag px">代读</span><span class="mut">做卡 开</span><a class="lk">打开 →</a></div>
+</div>
+</div></div></div>
+<p class="note">一本书一行：书名、一行状态（读法相关：跟课读写「讲到哪 · 课后读几条没读」，自己读写「节奏 · n / N 节 · 预计读完」，代读写「要点 n / N 段 · 今天写哪段」）、读法标签、做卡开关、「打开 →」。<b>拿走</b>：每本书的进度条、「接下来几天」、「课后读已读」、暂停 / 改排法 / 设目标日期 / 草稿接受丢弃（这些都改「和总控说」）。<b>保留</b>：改读法（下拉）、做卡开关、加一本书、论文页签、每天页数小柱。没排的书只有「改读法」和「打开」。按科目分组的依据：书页 <code>subject:</code>，没有就看哪门课的课程页链着它，都没有归「不属于科目」。</p>
+
+<h2>② 书的会话：三栏（目录 | 对话 | 产物）</h2>
+<div class="win" style="height:620px"><div class="side">
+<div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div>
+<div class="it"><span class="gl">◉</span>今天</div><div class="it"><span class="gl">❒</span>书房</div>
+<div class="grp">科目</div>
+<div class="it"><span class="gl" style="font-size:10px;color:var(--g8)">▼</span><b>离散数学</b></div>
+<div class="it" style="padding-left:26px;font-size:13px;color:var(--g11)">今天 · D5 多重量词</div>
+<div class="it new" style="padding-left:26px;font-size:13px">📖 Epp</div>
+<div class="grp">书房</div>
+<div class="it on new" style="padding-left:26px;font-size:13px">📖 Models</div>
+</div><div class="main">
+<div class="bar2 new"><b>Models</b><span class="tag px">代读</span><span style="color:var(--g11)">要点 1 / 26 段</span><span class="sp"></span><span class="btn2">写第 3 段的要点</span></div>
+<div class="three new">
+<div class="toc"><div class="h">分段</div>
+<div class="r"><span class="dim">1</span>序言<span class="p">6–17</span></div>
+<div class="r"><span class="ok">✓</span>引言：Movement<span class="p">17–28</span></div>
+<div class="r on"><span>●</span>Ch1 不需要感（上）<span class="p">29–45</span></div>
+<div class="r"><span class="dim">4</span>Ch1 不需要感（下）<span class="p">46–60</span></div>
+<div class="r"><span class="dim">5</span>Ch2 …<span class="p">61–74</span></div>
+<div style="color:var(--g8);margin-top:6px">✓ 写过要点 · ● 今天 · 点一段 = 在对话里问这段</div></div>
+<div class="chat">
+<div class="msg-u">第 2 段里他说「改变是内部发生的」，和 fake it till you make it 有什么不一样？</div>
+<div>他把两者分得很清楚<span class="cite">p.22</span>：fake it 是先改外在行为、指望内心跟上；他的主张反过来——先在想法上想通，情绪才会挪动，行为是<b>不自觉地</b>跟着变。所以书里说话术、穿着只是「内部缺口的外在症状」<span class="cite">p.22</span>。<br>这也解释了全书为什么<b>先理论后技术</b><span class="cite">pp.23–25</span>。<br><span style="color:var(--g11);font-size:13px">书里没有直接对比这两种做法的研究证据——这一句是我的推断。</span></div>
+</div>
+<div class="std"><div class="h">要点<a>全部 →</a></div>
+<div class="card2"><b>第 2 段 · 引言</b><br>改变从内部开始：先想通，情绪会动，行为跟着变。<br><span style="color:var(--a11)">6 条 · 看要点</span></div>
+<div class="h">卡片<a>做卡 开</a></div>
+<div class="card2">待做卡 2 句（摘自对话）<br><span style="color:var(--a11)">做成卡 →</span></div>
+<div class="h" style="color:var(--g8)">图（制图暂缓）</div>
+<div class="h">存进概念页</div>
+<div class="card2" style="color:var(--g11)">把上一条回答存成概念页的一节（同制图稿的按钮）</div>
+</div>
+</div></div></div>
+<p class="note"><b>一本书一个会话，一直用同一个</b>（不是一天一个）。会话名就是书的短名（「Models」「Epp」）。左栏是书页的 <code>## 分段</code>（有 <code>## 目录</code> 时按目录），标出写过要点的段、今天要读的段；点一段 = 在输入框填好「讲讲第 4 段」不发送。中间对话按 NotebookLM 的规矩：只按这本书回答，每个要点后带页码小标，<b>点页码打开 PDF / epub 到那一页</b>；书里没有的话要明说是推断。右栏产物：这本书的要点（代读写的）、待做卡的句子（做卡开关开时）、存进概念页；图等制图定了再加。顶栏动作按读法变：代读「写第 n 段的要点」，自己读「读完今天这段」，跟课读「陪读今天的课后读」。</p>
+
+<h2>③ 侧栏放哪</h2>
+<table class="cmp"><tr><th>书</th><th>会话放在</th><th>为什么</th></tr>
+<tr><td>属于某个科目（书页 <code>subject:</code> 或被课程页链着）</td><td>那个科目文件夹里，课次行下面一行「📖 书名」</td><td>和课在一起；科目页「资料」页签也能打开</td></tr>
+<tr><td>不属于科目（Models）</td><td>侧栏「书房」下面，一本一行</td><td>没有科目可挂</td></tr>
+<tr><td>还没打开过的书</td><td>不出现在侧栏</td><td>侧栏只放有会话的东西；从书房页「打开 →」第一次建会话</td></tr>
+</table>
+
+<h2>④ 原来在总控 / 自由会话里做的事，现在去哪</h2>
+<table class="cmp"><tr><th>动作</th><th>现在</th><th>改后</th></tr>
+<tr><td>代读「写今天的要点」（今日卡按钮）</td><td>发进<b>总控</b>会话（<code>use-control-card.ts:211</code>）</td><td>切到这本书的会话，在那里发；总控今日卡只显示「已写 / 去写 →」</td></tr>
+<tr><td>陪读（课后读的「陪读 →」）</td><td>每次新开一个自由会话（<code>use-control-planbook.ts:110-118</code>）</td><td>切到这本书的会话，填好「陪读 §3.1–3.2 pp.109–126」发出</td></tr>
+<tr><td>看要点后追问</td><td>在总控里问</td><td>在书的会话里问（右栏点要点 → 对话里引用它）</td></tr>
+<tr><td>暂停 / 改节奏 / 目标日期 / 加书</td><td>书房按钮 → 发给总控</td><td>同样发给总控（书房只留「和总控说 →」一个入口）</td></tr>
+<tr><td>读完打勾、改读法、做卡开关、看要点</td><td>书房里直接写</td><td>不变（不改排期的小开关）</td></tr>
+</table>
+
+<h2>⑤ 书房讨论 7 个问题的答案（12-06）</h2>
+<table class="cmp"><tr><th>问题</th><th>答案</th></tr>
+<tr><td>1 课后读存哪</td><td>主课 AI 定、收课写入；以课程记录为准，书房不显示，科目页和今日卡显示（实现时把书页 <code>## 课后读</code> 迁到课程侧，单独开单）</td></tr>
+<tr><td>2 知识点页码多细</td><td>每个知识点一段页码（已补完 54 页老概念页）；书内页码</td></tr>
+<tr><td>3 页码在上课时出现在哪</td><td>讲解正文里带小标（同书的会话的规矩）+ 科目页章节表</td></tr>
+<tr><td>4 书房只做显示的范围</td><td>只拿走排期类；读完打勾、改读法、做卡开关、看要点保留</td></tr>
+<tr><td>5 自己读 / 代读谁排</td><td>仍由书房脚本按每天页数上限排（不经模型），改动经总控</td></tr>
+<tr><td>6 书房界面改哪</td><td>① 的书单 + ② 的书的会话；进度表已删</td></tr>
+<tr><td>7 书的会话放哪</td><td>③</td></tr>
+</table>
+<p class="note">对照设计准则：能用脚本的不经模型（书房页全是读库）；同一件事只一个地方（课后读归课程、排期归总控、书的对话归书的会话）；只许变短（书房拿走进度条、接下来几天、排期按钮）。</p>
+</div></body></html>
