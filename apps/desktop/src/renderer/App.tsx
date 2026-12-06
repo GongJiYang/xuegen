@@ -326,7 +326,7 @@ export function App() {
         <Composer
           streaming={controller.streaming}
           disabled={controller.disabled}
-          onSend={(text) => domainSession.send(exercise.answering === null ? text : strings.content.exerciseAnswerPrefix(exercise.answering, text))}
+          onSend={domainSession.send}
           onStop={controller.stop}
           carriedDraft={controller.carriedDraft}
           onCarriedDraftTaken={controller.takeCarriedDraft}
@@ -340,7 +340,7 @@ export function App() {
           onRunCommand={runCommand}
           onCloseCommands={slash.close}
           onInput={slash.update}
-          answering={exercise.answering}
+          answering={null}
           onCancelAnswer={exercise.cancelAnswer}
           focusRequest={focusRequest}
           lessonActions={lessonButtons}

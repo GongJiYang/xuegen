@@ -1,0 +1,21 @@
+/** 「检查理解」答题栏的文案（设计稿 answer-panel-1205）。 */
+export const exerciseStrings = {
+  panelTitle: "检查理解",
+  panelMeta: (round: number, count: number): string => `第 ${round} 轮 · ${count} 题`,
+  goAnswer: "去回答",
+  viewGrading: "看批改",
+  submit: "交这题",
+  hint: "给点提示",
+  skip: "跳过",
+  followupPlaceholder: "追问这题……",
+  followupSend: "问",
+  placeholder: "写你的答案，可以分几行",
+  footNote: "答题过程不进主对话，关掉时把结果交给学根",
+  footDone: (done: number, total: number): string => `交完 ${done} / ${total}`,
+  backToLesson: "回到课上",
+  expand: "展开",
+  collapse: "收起",
+  retry: "没批改成 · 重试",
+  hintLabel: "提示：",
+  status: { open: "没答", grading: "批改中…", right: "对", partial: "部分对", wrong: "没对", skipped: "跳过" },
+} as const;
