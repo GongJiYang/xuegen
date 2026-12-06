@@ -43,19 +43,30 @@ function makeView(overrides: Partial<AnswerPanelView> = {}): AnswerPanelView {
 }
 
 describe("AnswerPanel", () => {
-  it("renders one section per question, open one has a textarea and the rest rows", () => {
+  it("renders only the focused question", () => {
     const { container } = render(<AnswerPanel view={makeView()} />);
-    expect(container.querySelectorAll(".bear-ap-q")).toHaveLength(2);
-    const open = container.querySelector('.bear-ap-q[data-open="true"]');
-    expect(open?.querySelector("textarea.bear-ap-input")).toBeTruthy();
-    expect(container.querySelectorAll(".bear-ap-row")).toHaveLength(1);
+    expect(container.querySelectorAll(".bear-ap-card")).toHaveLength(1);
+    expect(container.querySelector(".bear-ap-card")?.textContent).toContain("第 1 题的题干");
+    expect(container.textContent).not.toContain("第 2 题的题干");
   });
 
-  it("focuses a collapsed question when its row is clicked", () => {
+  it("switches to another question from its dot", () => {
     const onFocus = vi.fn();
-    const { container } = render(<AnswerPanel view={makeView({ onFocus })} />);
-    fireEvent.click(container.querySelector(".bear-ap-row")!);
-    expect(onFocus).toHaveBeenCalledWith(2);
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          onFocus,
+          questions: [question(1), question(2), question(3)],
+        })}
+      />,
+    );
+    fireEvent.click(container.querySelectorAll(".bear-ap-dot")[2]!);
+    expect(onFocus).toHaveBeenCalledWith(3);
+  });
+
+  it("falls back to the first question when focus is null", () => {
+    render(<AnswerPanel view={makeView({ focus: null })} />);
+    expect(screen.getByRole("textbox").getAttribute("placeholder")).toContain("写你的答案");
   });
 
   it("reports drafts and Cmd+Enter submits", () => {
@@ -67,6 +78,13 @@ describe("AnswerPanel", () => {
     expect(onDraft).toHaveBeenCalledWith(1, "答案");
     fireEvent.keyDown(field, { key: "Enter", metaKey: true });
     expect(onSubmit).toHaveBeenCalledWith(1);
+  });
+
+  it("moves between questions with the arrow keys outside the field", () => {
+    const onFocus = vi.fn();
+    const { container } = render(<AnswerPanel view={makeView({ onFocus })} />);
+    fireEvent.keyDown(container.querySelector(".bear-ap")!, { key: "ArrowRight" });
+    expect(onFocus).toHaveBeenCalledWith(2);
   });
 
   it("closes on Escape", () => {
@@ -105,7 +123,7 @@ describe("AnswerPanel", () => {
     expect(container.textContent).toContain("没批改成 · 重试");
   });
 
-  it("marks 回到课上 primary when every question is settled", () => {
+  it("keeps the foot count and the back button", () => {
     const { container } = render(
       <AnswerPanel
         view={makeView({
@@ -116,9 +134,38 @@ describe("AnswerPanel", () => {
         })}
       />,
     );
-    const back = container.querySelector(".bear-ap-back") as HTMLElement;
-    expect(back.className).toContain("is-primary");
     expect(container.querySelector(".bear-ap-foot")?.textContent).toContain("交完 2 / 2");
+    expect(screen.getByRole("button", { name: "回到课上 · 交给学根" })).toBeTruthy();
+  });
+
+  it("shows only the latest hint and folds the earlier ones", () => {
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          questions: [question(1, { status: "open", hints: ["第一条提示", "第二条提示"] })],
+        })}
+      />,
+    );
+    expect(container.querySelector(".bear-ap-hint-now")?.textContent).toContain("第二条提示");
+    expect(container.querySelector(".bear-ap-hint-now")?.textContent).not.toContain("第一条提示");
+    const folded = container.querySelector(".bear-ap-hints details");
+    expect(folded?.querySelector("summary")?.textContent).toContain("前 1 条提示");
+    expect(folded?.textContent).toContain("第一条提示");
+    expect(container.querySelector(".bear-ap-acts")?.textContent).toContain("还剩 1 次");
+  });
+
+  it("folds a settled question's stem behind 题目", () => {
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          questions: [question(1, { status: "right", answer: "甲", feedback: "对" })],
+        })}
+      />,
+    );
+    const folded = container.querySelector(".bear-ap-card details");
+    expect(folded?.querySelector("summary")?.textContent).toBe("题目");
+    expect(folded?.textContent).toContain("第 1 题的题干");
+    expect(container.textContent).toContain("批改");
   });
 
   it("disables the hint button and shows 要提示中… while a hint is pending", () => {
@@ -145,10 +192,10 @@ describe("AnswerPanel", () => {
     expect(hint.disabled).toBe(true);
   });
 
-  it("puts the question number in .bear-ap-num", () => {
+  it("puts the question number in the card head", () => {
     const { container } = render(<AnswerPanel view={makeView()} />);
-    const head = container.querySelector(".bear-ap-q[data-open=\"true\"] .bear-ap-qhead");
-    expect(head?.querySelector(".bear-ap-num")?.textContent).toBe("1");
+    const head = container.querySelector(".bear-ap-card .bear-ap-qhead");
+    expect(head?.textContent).toContain("第 1 题");
   });
 });
 
