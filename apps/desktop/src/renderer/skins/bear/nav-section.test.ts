@@ -25,10 +25,6 @@ describe("showBlock", () => {
     expect(visible("shelf")).toEqual(["shelf"]);
   });
 
-  it("domain 只显示领域", () => {
-    expect(visible("domain")).toEqual(["domain"]);
-  });
-
   it("cards 页不显示任何总控块（卡片交给完整面板）", () => {
     expect(visible("cards")).toEqual([]);
   });

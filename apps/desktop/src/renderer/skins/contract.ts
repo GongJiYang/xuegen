@@ -915,14 +915,10 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   courseStop?: CourseStopProps;
 }
 
-/** 领域页（domain.html）: the glossary on the left, the 领域小结 or a page in the middle. */
+/** 领域问答会话（domain.html）: the glossary on the left, the 领域小结 or a page in the middle. */
 export interface DomainPanelProps {
   /** The subject's title (「编程语言与编程范式」). */
   title: string;
-  /** Every subject for 「换科目」, current one included; fewer than two hides the switch. */
-  subjects: { id: string; label: string }[];
-  current: string;
-  onSwitchSubject(id: string): void;
   domain: DomainState;
   /** Markdown → rendered body, the same renderer the chat uses. */
   renderMarkdown(markdown: string): React.ReactNode;
@@ -1051,7 +1047,7 @@ export interface SkinSlots {
   Planbook: ComponentType<PlanbookProps>;
   /** The 总控 面板 (design `?d=dash`): replaces the 周计划本 on the 总控 session. */
   ControlPanel: ComponentType<ControlPanelProps>;
-  /** The 领域 page (design `?d=domain`, domain.html ①②): glossary + summary / page. */
+  /** The 领域 panel (design `?d=domain`, domain.html ①②): glossary + summary / page. */
   DomainPanel: ComponentType<DomainPanelProps>;
 }
 

@@ -23,25 +23,6 @@ export function DomainPanel(props: DomainPanelProps) {
       <aside className="bear-dp-list" aria-label={props.title}>
         <div className="bear-dp-head">
           <b className="bear-dp-subj">{props.title}</b>
-          {props.subjects.length > 1 && (
-            // The small 「▾ 换科目」 is the visible control; the select lies on
-            // top of it, fully transparent, so a click opens the native menu.
-            <label className="bear-dp-switch">
-              {`▾ ${d.switchSubject}`}
-              <select
-                className="bear-dp-switch-sel"
-                aria-label={d.switchSubject}
-                value={props.current}
-                onChange={(event) => props.onSwitchSubject(event.target.value)}
-              >
-                {props.subjects.map((subject) => (
-                  <option key={subject.id} value={subject.id}>
-                    {subject.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
         <input
           className="bear-dp-find"

@@ -162,13 +162,6 @@ export function BearSidebar(props: {
           onClick={() => onPage("shelf")}
         />
         <Item
-          label={navStrings.domain}
-          glyph="◇"
-          active={page === "domain"}
-          collapsed={collapsed}
-          onClick={() => onPage("domain")}
-        />
-        <Item
           label={navStrings.cards}
           glyph="▤"
           active={page === "cards"}
