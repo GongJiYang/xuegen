@@ -110,7 +110,7 @@ export function useAnswerPanel(opts: {
     (index: number) => {
       const question = currentQuestion(index);
       const answer = question?.draft.trim() ?? "";
-      if (!question || answer === "") return;
+      if (!question || question.pending !== null || answer === "") return;
       const prior = priorText(question);
       dispatch({ kind: "submit", index });
       void requestExercise({ kind: "grade", question: question.stem, answer, prior }).then((reply) => {
@@ -127,7 +127,8 @@ export function useAnswerPanel(opts: {
   const hint = useCallback(
     (index: number) => {
       const question = currentQuestion(index);
-      if (!question) return;
+      if (!question || question.pending !== null) return;
+      if (question.hints.length >= 3) return;
       const prior = priorText(question);
       dispatch({ kind: "hint-requested", index });
       void requestExercise({ kind: "hint", question: question.stem, prior }).then((reply) => {
@@ -145,7 +146,7 @@ export function useAnswerPanel(opts: {
   const followup = useCallback(
     (index: number, ask: string) => {
       const question = currentQuestion(index);
-      if (!question || ask.trim() === "") return;
+      if (!question || question.pending !== null || ask.trim() === "") return;
       const prior = priorText(question);
       dispatch({ kind: "followup", index, ask });
       void requestExercise({ kind: "followup", question: question.stem, followup: ask, prior }).then(

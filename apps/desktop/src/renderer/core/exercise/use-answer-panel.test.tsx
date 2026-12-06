@@ -66,4 +66,30 @@ describe("useAnswerPanel", () => {
     act(() => result.current.close());
     expect(send).not.toHaveBeenCalled();
   });
+
+  it("ignores a second hint while the first is still pending", () => {
+    h.requestExercise.mockReturnValue(new Promise(() => {}));
+    const { result } = render();
+
+    act(() => result.current.open("m0", 1));
+    act(() => result.current.hint(1));
+    act(() => result.current.hint(1));
+
+    expect(h.requestExercise).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops requesting hints after three", async () => {
+    h.requestExercise.mockResolvedValue({ type: "exercise-reply", requestId: "x", ok: true, text: "提示" });
+    const { result } = render();
+
+    act(() => result.current.open("m0", 1));
+    for (let i = 1; i <= 3; i += 1) {
+      act(() => result.current.hint(1));
+      await waitFor(() => expect(result.current.state.rounds.m0?.questions[0]?.hints).toHaveLength(i));
+    }
+    expect(h.requestExercise).toHaveBeenCalledTimes(3);
+
+    act(() => result.current.hint(1));
+    expect(h.requestExercise).toHaveBeenCalledTimes(3);
+  });
 });
