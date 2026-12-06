@@ -5,7 +5,7 @@ import type {
   SubjectOutlineCourse,
 } from "@shared/subject-outline.js";
 import type { ShelfOverview, ShelfOverviewSection } from "@shared/shelf-overview.js";
-import { subjectOutlineView } from "./outline-view.js";
+import { aheadLesson, subjectOutlineView, type CourseOutline, type LessonMark } from "./outline-view.js";
 
 const TODAY = "2026-11-17";
 
@@ -331,5 +331,27 @@ describe("subjectOutlineView：没有书", () => {
     ]);
     expect(result.summary).toBe("讲过 1 次 · 还剩 1 次（排到 11-18）");
     expect(result.next?.id).toBe("D2");
+  });
+});
+
+describe("aheadLesson：科目页「多学这节 →」", () => {
+  function withNext(next: LessonMark | null): CourseOutline {
+    return { ...subjectOutlineView(outline(eppCourse()), TODAY).courses[0]!, next };
+  }
+
+  it("下一节排在明天 → 返回课次 id", () => {
+    expect(aheadLesson(withNext({ id: "D6", date: "2026-11-18", dateLabel: "11-18", state: "planned" }), TODAY)).toBe("D6");
+  });
+
+  it("下一节就是今天 → null", () => {
+    expect(aheadLesson(withNext({ id: "D6", date: TODAY, dateLabel: "11-17", state: "planned" }), TODAY)).toBeNull();
+  });
+
+  it("下一节是 partial → null", () => {
+    expect(aheadLesson(withNext({ id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "partial" }), TODAY)).toBeNull();
+  });
+
+  it("没有下一节 → null", () => {
+    expect(aheadLesson(withNext(null), TODAY)).toBeNull();
   });
 });

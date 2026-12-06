@@ -65,6 +65,8 @@ import { useSkin } from "./skins/use-skin.js";
 import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
+import { withActionMarker } from "./core/chat/action-marker.js";
+import { compactStrings } from "./core/course-compact/strings.js";
 
 /** The current month as `YYYY-MM`, for the calendar's initial view. */
 function currentMonth(): string {
@@ -157,6 +159,7 @@ export function App() {
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
   const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse);
+  const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")) }), [sessionList.view, handleStartSession]);
   const requestOpenSessions = sessionList.requestOpen;
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
@@ -353,7 +356,7 @@ export function App() {
     onSelectThinking: controller.setThinkingLevel,
     onNewSession: handleNewSession,
     onOpenSessions: requestOpenSessions,
-    sessions: sessionList.view,
+    sessions: sessionsView,
     pendingSwitch: controller.pendingSwitch,
     confirmSwitch: controller.confirmSwitch,
     cancelSwitch: controller.cancelSwitch,
