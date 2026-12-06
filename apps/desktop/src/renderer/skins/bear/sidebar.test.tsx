@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BearSidebar } from "./sidebar.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
-import type { Folder } from "../../core/nav/folders.js";
+import type { Folder, FolderRow } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
@@ -28,8 +28,18 @@ function folder(overrides: Partial<Folder> = {}): Folder {
     custom: false,
     rows: [],
     today: null,
-    ask: null,
     dot: "none",
+    ...overrides,
+  };
+}
+
+function lessonRow(overrides: Partial<FolderRow> & { file: string; title: string }): FolderRow {
+  return {
+    time: "09:00",
+    current: false,
+    lesson: null,
+    date: "11-16",
+    topic: "",
     ...overrides,
   };
 }
@@ -124,7 +134,7 @@ describe("BearSidebar", () => {
       sidebarView: view({
         courses: [{ key: "course:epp", label: "EPP", active: false, busy: false, open: vi.fn() }],
       }),
-      folders: [folder({ rows: [{ file: "e1", title: "D5 集合", time: "09:00", current: false }] })],
+      folders: [folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] })],
     });
     expect(container.querySelectorAll(".bear-side-text")).toHaveLength(0);
     expect(container.querySelector(".bear-side-group")).toBeNull();
@@ -156,7 +166,7 @@ describe("BearSidebar 科目文件夹", () => {
   });
 
   it("点文件夹头展开 / 收起", async () => {
-    const subject = folder({ rows: [{ file: "e1", title: "D5 集合", time: "09:00", current: false }] });
+    const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
     renderSidebar({ folders: [subject] });
     expect(screen.queryByTitle("D5 集合")).toBeNull();
     await userEvent.click(screen.getByTitle("离散数学"));
@@ -165,18 +175,20 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.queryByTitle("D5 集合")).toBeNull();
   });
 
-  it("超过 5 条出「更多…」，点开列出全部", async () => {
-    const rows = Array.from({ length: 6 }, (_, index) => ({
-      file: `e${index}`,
-      title: `会话 ${index + 1}`,
-      time: "09:00",
-      current: false,
-    }));
+  it("默认只列 3 条历史，多了显示「更早 N 个」，点开后可收起", async () => {
+    const rows = Array.from({ length: 5 }, (_, index) =>
+      lessonRow({ file: `e${index}`, title: `会话 ${index + 1}` }),
+    );
     renderSidebar({ folders: [folder({ rows })] });
     await userEvent.click(screen.getByTitle("离散数学"));
-    expect(screen.queryByTitle("会话 6")).toBeNull();
-    await userEvent.click(screen.getByText(navStrings.more));
-    expect(screen.getByTitle("会话 6")).toBeTruthy();
+    expect(screen.getByTitle("会话 3")).toBeTruthy();
+    expect(screen.queryByTitle("会话 4")).toBeNull();
+    expect(screen.getByText(navStrings.older(2))).toBeTruthy();
+    await userEvent.click(screen.getByText(navStrings.older(2)));
+    expect(screen.getByTitle("会话 5")).toBeTruthy();
+    expect(screen.getByText(navStrings.less)).toBeTruthy();
+    await userEvent.click(screen.getByText(navStrings.less));
+    expect(screen.queryByTitle("会话 4")).toBeNull();
   });
 
   it("点会话行切到会话页并按文件打开", async () => {
@@ -185,7 +197,7 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       onPage,
       onPickSession,
-      folders: [folder({ rows: [{ file: "e1", title: "D5 集合", time: "09:00", current: false }] })],
+      folders: [folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] })],
     });
     await userEvent.click(screen.getByTitle("离散数学"));
     await userEvent.click(screen.getByTitle("D5 集合"));
@@ -193,55 +205,86 @@ describe("BearSidebar 科目文件夹", () => {
     expect(onPickSession).toHaveBeenCalledWith("e1");
   });
 
-  it("点「＋ 在离散数学里问」调这一科的 ask", async () => {
-    const ask = vi.fn();
-    const onPage = vi.fn();
-    renderSidebar({ onPage, folders: [folder({ ask })] });
+  it("不再出现「在 X 里问」", async () => {
+    const { container } = renderSidebar({ folders: [folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] })] });
     await userEvent.click(screen.getByTitle("离散数学"));
-    await userEvent.click(screen.getByText(navStrings.askIn("离散数学")));
-    expect(onPage).toHaveBeenCalledWith("session");
-    expect(ask).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain("里问");
   });
 
-  it("今天的课显示「课 · 」并在回答中时标出", async () => {
+  it("今天行是「今天」+ 课次 + 主题，右边是动作词「开课」", () => {
     const open = vi.fn();
-    renderSidebar({
+    const { container } = renderSidebar({
       folders: [
         folder({
-          today: { label: "D5", full: "离散 D5", busy: true, active: false, started: false, open },
+          today: { label: "D5", full: "离散 D5", topic: "集合", busy: false, active: false, started: false, open },
           dot: "today",
         }),
       ],
     });
-    expect(screen.getByTitle("离散 D5").textContent).toContain(`${navStrings.lessonPrefix}D5`);
-    expect(screen.getByTitle("离散 D5").textContent).not.toContain("离散 D5");
+    const today = container.querySelector(".bear-side-today");
+    expect(today).not.toBeNull();
+    expect(today?.textContent).toContain("今天");
+    expect(today?.textContent).toContain("D5");
+    expect(today?.textContent).toContain("集合");
+    expect(today?.textContent).toContain(navStrings.startLesson);
+  });
+
+  it("今天已回答中时显示忙碌，不显示动作词", () => {
+    renderSidebar({
+      folders: [
+        folder({
+          today: { label: "D5", full: "离散 D5", topic: "", busy: true, active: false, started: false, open: vi.fn() },
+          dot: "today",
+        }),
+      ],
+    });
     expect(screen.getByText(navStrings.busy)).toBeTruthy();
   });
 
-  it("今天的课没有课次时显示「开课」", () => {
+  it("今天上过的课显示「接着上课」", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "", full: "离散", busy: false, active: false, started: false, open: vi.fn() },
+          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: true, open: vi.fn() },
           dot: "today",
         }),
       ],
     });
-    expect(screen.getByTitle("离散").textContent).toContain(navStrings.startLesson);
-    expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.lessonPrefix);
+    expect(screen.getByText(navStrings.continueLesson)).toBeTruthy();
   });
 
-  it("今天上过、没有课次的课显示「接着上课」", () => {
-    renderSidebar({
+  it("今天没课时今天行不显示「今天」，只显示动作词", () => {
+    const { container } = renderSidebar({
       folders: [
         folder({
-          today: { label: "", full: "离散", busy: false, active: false, started: true, open: vi.fn() },
-          dot: "today",
+          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: false, open: vi.fn() },
+          dot: "none",
         }),
       ],
     });
-    expect(screen.getByTitle("离散").textContent).toContain(navStrings.continueLesson);
-    expect(screen.getByTitle("离散").textContent).not.toContain(navStrings.startLesson);
+    const today = container.querySelector(".bear-side-today");
+    expect(today).not.toBeNull();
+    expect(today?.textContent).not.toContain(navStrings.todayRow);
+    expect(today?.querySelector(".bear-side-lesson")).toBeNull();
+    expect(today?.querySelector(".bear-side-topic")).toBeNull();
+    expect(today?.textContent).toContain(navStrings.startLesson);
+    expect(today?.querySelector(".bear-side-go-solo")).not.toBeNull();
+  });
+
+  it("历史课程行显示课次、日期和主题", async () => {
+    const { container } = renderSidebar({
+      folders: [
+        folder({
+          rows: [
+            lessonRow({ file: "e1", title: "D3 11-17 声明性与递归", lesson: "D3", date: "11-17", topic: "声明性与递归" }),
+          ],
+        }),
+      ],
+    });
+    await userEvent.click(screen.getByTitle("离散数学"));
+    expect(container.querySelector(".bear-side-lesson")?.textContent).toBe("D3");
+    expect(container.querySelector(".bear-side-date")?.textContent).toBe("11-17");
+    expect(container.querySelector(".bear-side-topic")?.textContent).toBe("声明性与递归");
   });
 
   it("新建文件夹：输入名字回车后出现并调 create", async () => {
@@ -259,7 +302,7 @@ describe("BearSidebar 科目文件夹", () => {
       key: "custom:f1",
       name: "考研",
       custom: true,
-      rows: [{ file: "e1", title: "D5 集合", time: "09:00", current: true }],
+      rows: [lessonRow({ file: "e1", title: "D5 集合", current: true })],
     });
     const { container } = renderSidebar({ api, folders: [mine] });
     const row = screen.getByTitle("D5 集合");
@@ -278,7 +321,7 @@ describe("BearSidebar 科目文件夹", () => {
   it("拖到科目文件夹移出自建文件夹", async () => {
     const api = customApi();
     const mine = folder({ custom: true, key: "custom:f1", name: "考研" });
-    const subject = folder({ rows: [{ file: "e1", title: "D5 集合", time: "09:00", current: true }] });
+    const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合", current: true })] });
     renderSidebar({ api, folders: [subject, mine] });
     const row = screen.getByTitle("D5 集合");
     const dataTransfer = {
@@ -372,14 +415,14 @@ describe("BearSidebar 搜索", () => {
         key: "subject:discrete",
         name: "离散数学",
         rows: [
-          { file: "e1", title: "D5 量词", time: "11:30", current: false },
-          { file: "e2", title: "D4 逻辑", time: "10:00", current: false },
+          lessonRow({ file: "e1", title: "D5 量词", time: "11:30" }),
+          lessonRow({ file: "e2", title: "D4 逻辑", time: "10:00" }),
         ],
       }),
       folder({
         key: "subject:ctm",
         name: "编程范式",
-        rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false }],
+        rows: [lessonRow({ file: "c1", title: "CTM D1" })],
       }),
     ];
   }

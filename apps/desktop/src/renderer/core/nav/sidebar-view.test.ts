@@ -27,9 +27,9 @@ const tabs: SessionTabsView = {
 };
 
 const courses: OpenCourseRow[] = [
-  { slug: "epp", label: "EPP", sub: null, group: "cycle" },
-  { slug: "ctm", label: "CTM", sub: null, group: "cycle" },
-  { slug: "c", label: "C", sub: null, group: "other" },
+  { slug: "epp", label: "EPP", sub: null, topic: null, group: "cycle" },
+  { slug: "ctm", label: "CTM", sub: null, topic: null, group: "cycle" },
+  { slug: "c", label: "C", sub: null, topic: null, group: "other" },
 ];
 
 describe("sidebarView", () => {

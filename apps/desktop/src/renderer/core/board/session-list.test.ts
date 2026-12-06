@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionMeta } from "@shared/data-protocol.js";
-import { sessionGroups, roleOfRow, type SessionListContext } from "./session-list.js";
+import { sessionGroups, roleOfRow, mergeLessons, previousMonth, type SessionListContext } from "./session-list.js";
 import { withActionMarker, withPreface } from "../chat/action-marker.js";
 
 const DIR = "/home/sessions";
@@ -325,5 +325,56 @@ describe("sessionGroups — a handoff preface in front of the brief", () => {
     )[0]?.rows[0];
     expect(row).toMatchObject({ kind: "control", slug: null, tag: "总控", title: "今日简报" });
     expect(roleOfRow(row)).toEqual({ kind: "control" });
+  });
+});
+
+describe("sessionGroups — lessons from another month", () => {
+  it("finds a pin's lesson under any date when its own day has none", () => {
+    const file = `${DIR}/2026-11-18T10-00-00-000Z_epp.jsonl`;
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-18T10-00-00-000Z_epp.jsonl",
+          Date.UTC(2026, 10, 18, 10, 0),
+          "继续上次的课",
+          "离散 D5",
+          3,
+        ),
+      ],
+      ctx({
+        courseSessions: { epp: file },
+        lessons: { "2026-12-07": [{ course: "epp", id: "D5", content: "集合论" }] },
+      }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "course", slug: "epp", title: "D5 集合论" });
+  });
+});
+
+describe("mergeLessons", () => {
+  it("keeps the earlier month first and concatenates a shared date", () => {
+    const older = { "2026-10-01": [{ course: "epp", id: "D1", content: "旧" }] };
+    const newer = {
+      "2026-10-01": [{ course: "epp", id: "D2", content: "新" }],
+      "2026-11-05": [{ course: "epp", id: "D3", content: "下月" }],
+    };
+    const merged = mergeLessons(older, newer);
+    expect(Object.keys(merged)).toEqual(["2026-10-01", "2026-11-05"]);
+    expect(merged["2026-10-01"]?.map((lesson) => lesson.id)).toEqual(["D1", "D2"]);
+    expect(merged["2026-11-05"]?.map((lesson) => lesson.id)).toEqual(["D3"]);
+  });
+
+  it("keeps the earlier month's lessons when only it has that date", () => {
+    const merged = mergeLessons(
+      { "2026-09-30": [{ course: "epp", id: "D0", content: "更早" }] },
+      { "2026-11-05": [{ course: "epp", id: "D3", content: "下月" }] },
+    );
+    expect(merged["2026-09-30"]?.map((lesson) => lesson.id)).toEqual(["D0"]);
+  });
+});
+
+describe("previousMonth", () => {
+  it("steps back one month, across the year boundary", () => {
+    expect(previousMonth("2026-12")).toBe("2026-11");
+    expect(previousMonth("2027-01")).toBe("2026-12");
   });
 });

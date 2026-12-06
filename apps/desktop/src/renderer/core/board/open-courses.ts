@@ -17,6 +17,8 @@ export interface OpenCourseRow {
   slug: string;
   label: string;
   sub: string | null;
+  /** Today's lesson content for this course (the sidebar folder's 「今天」 row); null when no lesson today. */
+  topic: string | null;
   /** `cycle` = today's cycle (main first, then aux); `other` = every other course. */
   group: "cycle" | "other";
 }
@@ -65,6 +67,7 @@ export function openCourses(day: CycleDay | null, courses: CourseSummary[]): Ope
         slug,
         label: day.roles[slug] === "aux" ? `${strings.sessions.auxPrefix}${name}` : name,
         sub: lessonLine(day, slug),
+        topic: day.lessons.find((lesson) => lesson.course === slug)?.content ?? null,
         group: "cycle",
       });
     }
@@ -74,7 +77,7 @@ export function openCourses(day: CycleDay | null, courses: CourseSummary[]): Ope
     .filter((course) => !listed.has(course.slug) && !isFinished(course))
     .sort((left, right) => compareText(left.title, right.title));
   for (const course of other) {
-    rows.push({ slug: course.slug, label: course.title, sub: null, group: "other" });
+    rows.push({ slug: course.slug, label: course.title, sub: null, topic: null, group: "other" });
   }
 
   return rows;

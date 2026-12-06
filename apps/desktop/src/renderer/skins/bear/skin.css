@@ -6013,20 +6013,30 @@
 /* 书房页「按星期读」标题和计数贴在一起：数字离标题一点。 */
 [data-skin="bear"] .bear-read .bear-section-count { margin-left:var(--sp-2); }
 
-/* 科目文件夹（总控改版 4/7）：科目分组、自建文件夹、拖放、更多与「在 X 里问」。 */
+/* 科目文件夹（总控改版 4/7）：科目分组、自建文件夹、拖放、更多。 */
 [data-skin="bear"] .bear-side-group { display:flex; align-items:center; }
 [data-skin="bear"] .bear-side-newfolder { margin-left:auto; color:var(--accent-11); font-size:var(--fs-1); }
 [data-skin="bear"] .bear-side-folder-input { display:block; box-sizing:border-box; width:100%; height:28px; margin:6px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); outline:none; }
 [data-skin="bear"] .bear-side-folder-input:focus { border-color:var(--accent-8); box-shadow:0 0 0 2px var(--accent-4); }
 [data-skin="bear"] .bear-side-folder[data-drop="true"] { background:var(--accent-3); border-radius:6px; }
-[data-skin="bear"] .bear-side-sub { padding-left:30px; height:28px; font-size:var(--fs-1); color:var(--ink); }
+[data-skin="bear"] .bear-side-folder-head { font-weight:600; }
+[data-skin="bear"] .bear-side-caret { font-size:var(--fs-1); color:var(--faint); }
+[data-skin="bear"] .bear-side-folder-kids { margin-left:14px; border-left:1px solid var(--hairline); padding-left:6px; }
+[data-skin="bear"] .bear-side-sub { padding-left:6px; height:28px; font-size:var(--fs-1); color:var(--soft); gap:6px; }
+[data-skin="bear"] .bear-side-sub.is-on { color:var(--ink); font-weight:400; }
+[data-skin="bear"] .bear-side-lesson { color:var(--ink); flex:none; font-variant-numeric:tabular-nums; }
+[data-skin="bear"] .bear-side-date { color:var(--faint); font-size:12px; flex:none; font-variant-numeric:tabular-nums; }
+[data-skin="bear"] .bear-side-topic { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+[data-skin="bear"] .bear-side-today { color:var(--ink); }
+[data-skin="bear"] .bear-side-go { flex:none; margin-left:auto; font-size:12px; color:var(--accent-11); }
+[data-skin="bear"] .bear-side-go-solo { margin-left:0; font-size:var(--fs-1); }
 [data-skin="bear"] .bear-side-dot { width:7px; height:7px; border-radius:50%; background:var(--accent-9); margin-left:auto; flex:none; }
-[data-skin="bear"] .bear-side-more, [data-skin="bear"] .bear-side-ask { display:block; padding:4px 8px 4px 30px; font-size:var(--fs-1); color:var(--accent-11); min-height:24px; text-align:left; }
+[data-skin="bear"] .bear-side-more { display:block; padding:4px 6px; font-size:12px; color:var(--faint); min-height:24px; text-align:left; }
 [data-skin="bear"] .bear-side-folder-headrow { display:flex; align-items:center; }
 [data-skin="bear"] .bear-side-folder-headrow .bear-side-folder-head { flex:1; min-width:0; }
 [data-skin="bear"] .bear-side-folder-more { color:var(--soft); width:24px; height:24px; flex:none; opacity:0; border-radius:var(--r-1); }
 [data-skin="bear"] .bear-side-folder:hover .bear-side-folder-more, [data-skin="bear"] .bear-side-folder-more:focus { opacity:1; }
 [data-skin="bear"] .bear-side-folder-more:hover { background:var(--gray-4); }
-[data-skin="bear"] .bear-side-folder-menu { display:flex; flex-direction:column; padding:2px 0 4px 30px; }
+[data-skin="bear"] .bear-side-folder-menu { display:flex; flex-direction:column; padding:2px 0 4px 20px; }
 [data-skin="bear"] .bear-side-folder-menu button { text-align:left; padding:4px 8px; min-height:24px; font-size:var(--fs-1); color:var(--ink); border-radius:6px; }
 [data-skin="bear"] .bear-side-folder-menu button:hover { background:var(--gray-4); }

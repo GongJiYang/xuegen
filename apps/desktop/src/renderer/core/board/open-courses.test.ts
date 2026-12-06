@@ -78,6 +78,7 @@ describe("openCourses", () => {
       COURSES,
     );
     expect(rows[0]?.sub).toBe(strings.sessions.todayLesson("D5"));
+    expect(rows[0]?.topic).toBe("Ch5");
   });
 
   it("falls back to the earliest missed lesson when there is none today", () => {
@@ -96,6 +97,15 @@ describe("openCourses", () => {
   it("leaves the sub empty when the course has neither today's nor a missed lesson", () => {
     const rows = openCourses(day(), COURSES);
     expect(rows[0]?.sub).toBeNull();
+    expect(rows[0]?.topic).toBeNull();
+  });
+
+  it("keeps topic null when today's lesson is missing (only an overdue one)", () => {
+    const rows = openCourses(
+      day({ overdue: [{ course: "epp", id: "D3", content: "Ch3", date: "2026-11-12" }] }),
+      COURSES,
+    );
+    expect(rows[0]?.topic).toBeNull();
   });
 
   it("lists courses outside the cycle as 其他, sorted by their Chinese titles", () => {
@@ -103,6 +113,7 @@ describe("openCourses", () => {
     const other = rows.filter((row) => row.group === "other");
     expect(other.map((row) => row.label)).toEqual(["机械可解释性", "算法"]);
     expect(other.every((row) => row.sub === null)).toBe(true);
+    expect(other.every((row) => row.topic === null)).toBe(true);
   });
 
   it("skips finished courses", () => {
