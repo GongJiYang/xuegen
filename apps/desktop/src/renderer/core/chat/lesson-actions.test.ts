@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { strings } from "../strings.js";
-import { lessonActions } from "./lesson-actions.js";
+import { closeCount, lessonActions } from "./lesson-actions.js";
 import { splitActionMarker, withActionMarker } from "./action-marker.js";
 import type { ChatMessage } from "@shared/protocol.js";
+import { compactStrings } from "../course-compact/strings.js";
 
 const answered: ChatMessage[] = [{ id: "a1", role: "assistant", markdown: "讲解", streaming: false, toolCalls: [] }];
 
@@ -94,5 +95,54 @@ describe("lessonActions", () => {
       strings.lesson.cards,
       strings.lesson.close,
     ]);
+  });
+});
+
+describe("lessonActions 收课后接着学", () => {
+  const closed: ChatMessage[] = [user(withActionMarker("今天学到这里", "close")), ...answered];
+
+  it("puts 接着学 Dn → first with an ahead marker", () => {
+    const actions = lessonActions("ctm", closed, "D6");
+    expect(actions.map((action) => action.label)).toEqual([
+      compactStrings.ahead("D6"),
+      strings.lesson.undoClose,
+      strings.lesson.cards,
+    ]);
+    expect(actions[0]?.label).toBe("接着学 D6 →");
+    expect(splitActionMarker(actions[0]?.text ?? "")).toMatchObject({
+      action: "ahead",
+      body: compactStrings.aheadPrompt("D6"),
+    });
+  });
+
+  it("stays with 撤销这次收课 · 制卡 when there is no next lesson", () => {
+    expect(lessonActions("ctm", closed, null).map((action) => action.label)).toEqual([
+      strings.lesson.undoClose,
+      strings.lesson.cards,
+    ]);
+  });
+
+  it("ignores next when the course has not been closed yet", () => {
+    expect(lessonActions("ctm", answered, "D6").map((action) => action.label)).toEqual([
+      strings.lesson.summary,
+      strings.lesson.cards,
+      strings.lesson.close,
+    ]);
+  });
+});
+
+describe("closeCount", () => {
+  it("counts answered closes and skips one with no answer yet", () => {
+    expect(closeCount([user(withActionMarker("今天学到这里", "close")), ...answered])).toBe(1);
+    const twice: ChatMessage[] = [
+      user(withActionMarker("今天学到这里", "close")),
+      ...answered,
+      user(withActionMarker("接着学下一节 D6：照 course 技能做", "ahead")),
+      ...answered,
+      user(withActionMarker("今天学到这里", "close")),
+      ...answered,
+    ];
+    expect(closeCount(twice)).toBe(2);
+    expect(closeCount([...twice, user(withActionMarker("今天学到这里", "close"))])).toBe(2);
   });
 });

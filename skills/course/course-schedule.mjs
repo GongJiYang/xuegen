@@ -738,6 +738,9 @@ async function main() {
         chmodState("lock");
       }
     }
+    // 下一节：讲了一半的排最前，否则按日期第一节没学的新课。
+    const unlearnedNew = schedule.rows.filter((row) => row.kind === "new" && !done.has(row.id));
+    const nextRow = unlearnedNew.find((row) => partial.has(row.id) || row.partial) ?? unlearnedNew[0];
     const summary = {
       ok: true,
       today,
@@ -746,6 +749,7 @@ async function main() {
       endBefore: result.endBefore,
       endAfter: result.endAfter,
       freed: result.freed,
+      next: nextRow ? { id: nextRow.id, content: nextRow.content } : null,
       rows: result.rows,
       written: changed && Boolean(flags.write),
     };

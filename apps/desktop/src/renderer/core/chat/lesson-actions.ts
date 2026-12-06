@@ -8,11 +8,13 @@
  * empty outside a course or before 学根 has answered anything in the session
  * (nothing to sum up yet). After a 收课 answer the buttons switch to
  * 「撤销这次收课 · 制卡」 — the checks just went down, so the undo is offered
- * while it still applies.
+ * while it still applies. When there is a next lesson, a 「接着学 Dn →」 button
+ * comes first so the learner can keep going without leaving the session.
  */
 
 import type { ChatMessage } from "@shared/protocol.js";
 import { strings } from "../strings.js";
+import { compactStrings } from "../course-compact/strings.js";
 import { splitActionMarker, withActionMarker } from "./action-marker.js";
 import { hasAnswer } from "./has-answer.js";
 
@@ -24,8 +26,23 @@ export interface LessonAction {
   options: { label: string; text: string }[];
 }
 
+/** Count the user 收课 turns that 学根 has answered (the closes a session actually saw). */
+export function closeCount(messages: readonly ChatMessage[]): number {
+  let count = 0;
+  for (const [index, message] of messages.entries()) {
+    if (message.role !== "user") continue;
+    if (splitActionMarker(message.markdown).action !== "close") continue;
+    if (hasAnswer(messages.slice(index + 1))) count += 1;
+  }
+  return count;
+}
+
 /** The buttons a course session shows beside the composer (none outside a course). */
-export function lessonActions(activeCourse: string | null, messages: readonly ChatMessage[]): LessonAction[] {
+export function lessonActions(
+  activeCourse: string | null,
+  messages: readonly ChatMessage[],
+  next: string | null = null,
+): LessonAction[] {
   if (!activeCourse) return [];
   if (!hasAnswer(messages)) return [];
 
@@ -43,7 +60,19 @@ export function lessonActions(activeCourse: string | null, messages: readonly Ch
     splitActionMarker(messages[lastUserIndex]?.markdown ?? "").action === "close" &&
     hasAnswer(messages.slice(lastUserIndex + 1));
   if (closed) {
+    const ahead: LessonAction[] =
+      next === null
+        ? []
+        : [
+            {
+              label: compactStrings.ahead(next),
+              hint: compactStrings.aheadHint,
+              text: withActionMarker(compactStrings.aheadPrompt(next), "ahead"),
+              options: [],
+            },
+          ];
     return [
+      ...ahead,
       {
         label: strings.lesson.undoClose,
         hint: strings.lesson.undoCloseHint,
