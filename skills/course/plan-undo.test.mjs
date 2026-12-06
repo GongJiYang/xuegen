@@ -339,6 +339,26 @@ jjTest("undo：一轮里「自报」提交也能撤（完成行回到原样、�
   }
 });
 
+jjTest("undo：一轮里「排紧」提交也能撤（课程页锁回 0444）", async () => {
+  const fixture = await makeRepo();
+  try {
+    const since = SINCE();
+    const id = await commitAs(fixture, "wiki/courses/epp.md", `${PAGE_V1}- 排紧后\n`, "排紧 epp 2026-11-14");
+    const listed = await cliJson(["list", fixture.vault, "--since", since], { env: fixture.env });
+    assert.deepEqual(listed.commits, [{ id, kind: "排紧", slug: "epp", date: "2026-11-14" }]);
+    const out = await cliJson(undoArgs(fixture, since), { env: fixture.env });
+    assert.deepEqual(out.undone, [id]);
+    assert.deepEqual(out.restoreFiles, ["wiki/courses/epp.md"]);
+    assert.equal(out.jj, "ok");
+    assert.equal(await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8"), PAGE_V1, "排紧改动回到原样");
+    const mode = async (path) => (await stat(path)).mode & 0o777;
+    assert.equal(await mode(join(fixture.vault, "wiki", "courses", "epp.md")), 0o444, "课程页锁回");
+    assert.match(fixture.jj(["log", "--no-graph", "-T", "description.first_line()"]), /撤销计划.*epp/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
 jjTest("undo：一轮里「计划」与「自报」一起撤（两个都回到原样、课程页锁回 0444）", async () => {
   const fixture = await makeRepo();
   try {
