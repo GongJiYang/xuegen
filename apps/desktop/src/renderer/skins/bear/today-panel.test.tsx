@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { TodayPanel } from "./today-panel.js";
 import type { TodayPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
-import { SAMPLE_COURSES, SAMPLE_CYCLE_DAY, SAMPLE_PANELS } from "../../gallery/panel-samples.js";
+import { SAMPLE_COURSES, SAMPLE_CYCLE_DAY, SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 
 afterEach(cleanup);
 

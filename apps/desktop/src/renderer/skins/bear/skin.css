@@ -1168,7 +1168,7 @@
   white-space: nowrap;
 }
 
-/* The drawer label row (ToolDock slot rendered standalone, e.g. gallery). */
+/* The drawer label row (ToolDock slot rendered standalone in the contract test). */
 [data-skin="bear"] .bear-dock {
   display: flex;
   gap: 1em;

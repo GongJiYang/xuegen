@@ -175,9 +175,9 @@
       "why": "新课表单的读法选项「带读」= 原书方式 guided，不是导读课"
     },
     {
-      "file": "apps/desktop/src/renderer/gallery/panel-samples.ts",
+      "file": "apps/desktop/src/renderer/test-fixtures/panel-samples.ts",
       "word": "讲后读",
-      "why": "画廊样例数据：日历 readingDue 标题原样，界面显示「课后读 · …」"
+      "why": "测试夹具数据：日历 readingDue 标题原样，界面显示「课后读 · …」"
     },
     {
       "file": "skills/calendar/calendar.mjs",

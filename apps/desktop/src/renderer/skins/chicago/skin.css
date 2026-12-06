@@ -297,23 +297,12 @@
   overflow: hidden;
 }
 
-/* The conversation body scrolls. In the real window the body is the Thread pane;
-   in the gallery the Shell's child is the gallery `<main>`, so target the window's
-   body child generically instead of naming the pane. `min-height: 0` lets a flex
-   child shrink below its content so `overflow-y: auto` actually takes effect. */
-[data-skin="chicago"] .chicago-chat > .chicago-pane,
-[data-skin="chicago"] .chicago-chat > main[data-slot="gallery"] {
+/* The conversation body scrolls. `min-height: 0` lets a flex child shrink below
+   its content so `overflow-y: auto` actually takes effect. */
+[data-skin="chicago"] .chicago-chat > .chicago-pane {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-}
-
-/* In the gallery the chat body is nested further down, so each sample Thread pane
-   is bounded to the viewport and scrolls on its own; the gallery body scrolls
-   between sections. This mirrors the real window, where the pane is the scroll
-   region, so the samples beyond the fold stay reachable. */
-[data-skin="chicago"] .chicago-chat main[data-slot="gallery"] .chicago-pane.chicago-body {
-  max-height: calc(100vh - 180px);
 }
 
 [data-skin="chicago"] .chicago-desk.chicago-focus {
@@ -456,8 +445,7 @@
 
 /* ── chat window ──────────────────────────────────────────── */
 /* The conversation body (the Thread's scroll pane) carries its own inset, so it
-   is correct wherever the Thread is mounted — the real window or the gallery,
-   whose pane's parent is not `.chicago-chat`. Side-window panes have their own
+   is correct wherever the Thread is mounted. Side-window panes have their own
    padding below and are not `.chicago-body`. */
 [data-skin="chicago"] .chicago-pane.chicago-body {
   padding: 16px 24px 24px;
@@ -1015,31 +1003,6 @@
 
 [data-skin="chicago"] [data-appear-hidden] {
   visibility: hidden;
-}
-
-/* Inline notice samples (gallery): an alert box in the flow, not a modal.
-   No scrim, so the sample behind it stays visible. */
-[data-skin="chicago"] .chicago-inline-alert {
-  display: inline-block;
-  max-width: 100%;
-}
-
-[data-skin="chicago"] .chicago-inline-alert .chicago-dialog {
-  width: 420px;
-  max-width: 100%;
-}
-
-[data-skin="chicago"] .chicago-inline-modeless {
-  display: inline-flex;
-  flex-direction: column;
-  width: 300px;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  margin-top: 12px;
-}
-
-[data-skin="chicago"] .chicago-inline-modeless .chicago-pane {
-  padding: 8px 12px 10px;
 }
 
 /* ── mermaid ──────────────────────────────────────────────── */

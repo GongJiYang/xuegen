@@ -1,22 +1,22 @@
 /**
- * Fixed samples for the F2 panel samples in the gallery.
+ * Fixed board panel fixtures for the skin contract tests.
  *
- * Each sample is a ready-state value for one board resource, so the gallery can
- * render every panel (and the 今天 window) without a vault. The calendar cells
- * are the real November-2026 grid, so the calendar sample matches the design.
+ * Each value is a ready-state for one board resource, so the tests can render
+ * every panel (and the 今天 window) without a vault. The calendar cells are the
+ * real November-2026 grid, so the calendar sample matches the design.
  */
 
 import type { AnkiStatus, CalendarMonth, CardsStats, CourseSummary, CycleDay, CycleMonth, CycleOverview, ReadingItem, ReadingSource, ReadingStats, ShelfToday, SkillInfo, SkillReview, SubjectsOverview } from "@shared/data-protocol.js";
 import { SAMPLE_SHELF_LIST } from "./shelf-samples.js";
-export { SAMPLE_CONTROL_SHELF_LIST, SAMPLE_PAPERS, SAMPLE_SHELF_COURSE, SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY } from "./shelf-samples.js";
+export { SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY } from "./shelf-samples.js";
 import { groupProgress } from "../core/board/progress-groups.js";
-import { shelfPanel, type ShelfPanelView } from "../core/board/shelf-view.js";
+import { shelfPanel } from "../core/board/shelf-view.js";
 import { monthGrid } from "../core/board/use-calendar.js";
-import { controlCard, withExtractCount, withPendingRead, withPendingShelf, type ControlCardView } from "../core/board/control-card.js";
+import { controlCard, withExtractCount, type ControlCardView } from "../core/board/control-card.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { SessionsView, ShellPanels } from "../skins/contract.js";
 
-export const SAMPLE_READING: ReadingStats = {
+const SAMPLE_READING: ReadingStats = {
   reading: { queued: 3, active: 2, paused: 0, done: 1 },
   dueToday: 2,
   overdue: 1,
@@ -24,7 +24,7 @@ export const SAMPLE_READING: ReadingStats = {
   cardsPending: 2,
 };
 
-export const SAMPLE_CARDS: CardsStats = {
+const SAMPLE_CARDS: CardsStats = {
   total: 469,
   unsynced: 277,
   broken: 0,
@@ -36,7 +36,7 @@ export const SAMPLE_CARDS: CardsStats = {
   pendingExtracts: 2,
 };
 
-export const SAMPLE_ANKI: AnkiStatus = { running: true, version: 6, reviewedToday: 86, due: [] };
+const SAMPLE_ANKI: AnkiStatus = { running: true, version: 6, reviewedToday: 86, due: [] };
 
 export const SAMPLE_COURSES: CourseSummary[] = [
   {
@@ -69,13 +69,13 @@ export const SAMPLE_COURSES: CourseSummary[] = [
   },
 ];
 
-export const SAMPLE_SOURCES: ReadingItem[] = [
+const SAMPLE_SOURCES: ReadingItem[] = [
   { slug: "ctm-ch2", title: "CTM 第 2 章 声明式计算模型", priority: "high", due: "2026-11-06", position: "第 3 页 / 共 26 页", status: "active" },
   { slug: "jepa", title: "LeCun — A Path Towards Autonomous Machine Intelligence", priority: "medium", due: "2026-11-06", position: "", status: "queued" },
 ];
 
 /** A pending third-party skill as the review dialog shows it. */
-export const SAMPLE_SKILL_REVIEW: SkillReview = {
+const SAMPLE_SKILL_REVIEW: SkillReview = {
   name: "pretty-mermaid",
   description: "把 Mermaid 渲染成终端字符图或 SVG。",
   url: "https://github.com/imxv/Pretty-mermaid-skills",
@@ -89,7 +89,7 @@ export const SAMPLE_SKILL_REVIEW: SkillReview = {
   lint: { errors: ["description 超过 1024 字符"], warnings: [] },
 };
 
-export const SAMPLE_SKILLS: SkillInfo[] = [
+const SAMPLE_SKILLS: SkillInfo[] = [
   { name: "teach", description: "按课程计划讲解、出检验题；遵守风格。", source: "builtin", enabled: true },
   { name: "reading", description: "渐进阅读队列：加入、今日、读完。", source: "builtin", enabled: true },
   { name: "article", description: "把学习成果整理成文章架构。", source: "builtin", enabled: false },
@@ -98,14 +98,14 @@ export const SAMPLE_SKILLS: SkillInfo[] = [
 ];
 
 /** The candidate reading sources the add form offers. */
-export const SAMPLE_SOURCE_FILES: ReadingSource[] = [
+const SAMPLE_SOURCE_FILES: ReadingSource[] = [
   { path: "raw/papers/jepa.pdf", name: "jepa", modifiedAt: 3 },
   { path: "clippings/MapReduce 论文导读.md", name: "MapReduce 论文导读", modifiedAt: 2 },
   { path: "raw/articles/ctm-ch3.md", name: "ctm-ch3", modifiedAt: 1 },
 ];
 
 /** A day outside every cycle: the 今天 window keeps its plain layout. */
-export const SAMPLE_CYCLE_OUTSIDE: CycleDay = {
+const SAMPLE_CYCLE_OUTSIDE: CycleDay = {
   date: "2026-11-05",
   weekday: "周四",
   cycle: null,
@@ -146,7 +146,7 @@ export const SAMPLE_CYCLE_DAY: CycleDay = {
 };
 
 /** The first cycle week of November 2026, for the calendar's day-type labels. */
-export const SAMPLE_CYCLE_MONTH: CycleMonth = {
+const SAMPLE_CYCLE_MONTH: CycleMonth = {
   month: "2026-11",
   days: {
     "2026-11-06": { cycle: "C1", week: 1, type: "整合", subject: null, course: null, aux: null, auxCourse: null, auxBook: null },
@@ -210,7 +210,7 @@ export const SAMPLE_OVERVIEW: CycleOverview = {
 };
 
 /** A small subject skeleton: one main subject with two courses, one subject only with ingested material. */
-export const SAMPLE_SUBJECTS: SubjectsOverview = {
+const SAMPLE_SUBJECTS: SubjectsOverview = {
   date: "2026-11-06",
   cycle: { cycle: "C1", week: 1, weeks: 7, aux: "（空）；（空）——路线原定数据结构与算法、C 与系统编程" },
   subjects: [
@@ -258,10 +258,10 @@ export const SAMPLE_SUBJECTS: SubjectsOverview = {
 export const SAMPLE_GROUPS = groupProgress(SAMPLE_SUBJECTS, SAMPLE_COURSES, "2026-11-06");
 
 /** The real November-2026 grid, so the calendar sample matches the design. */
-export const SAMPLE_CALENDAR_CELLS = monthGrid("2026-11");
+const SAMPLE_CALENDAR_CELLS = monthGrid("2026-11");
 
 /** Two day-groups of session rows, for the title list and the calendar's 这天的会话. */
-export const SAMPLE_SESSION_GROUPS: SessionGroup[] = [
+const SAMPLE_SESSION_GROUPS: SessionGroup[] = [
   {
     date: "2026-11-05",
     label: "今天 · 11-05 周四",
@@ -331,22 +331,8 @@ export const SAMPLE_CONTROL_CARD = must(controlCard({
   calendar: CONTROL_CALENDAR,
 }));
 
-/** 今日卡 · 低强度日：读书 + Anki。 */
-export const SAMPLE_CONTROL_CARD_LIGHT = must(controlCard({
-  today: "2026-11-11",
-  day: { ...SAMPLE_CYCLE_DAY, type: "低强度", subject: null, course: null, lessons: [], overdue: [] },
-  calendar: CONTROL_CALENDAR,
-}));
-
-/** 今日卡 · 「读完了」等撤销：该行变 ✓ + 「撤销 · N」。 */
-export const SAMPLE_CONTROL_CARD_PENDING = withPendingRead(SAMPLE_CONTROL_CARD, {
-  slug: "discrete-math-epp",
-  entries: [{ book: "epp", index: 2 }],
-  left: 7,
-});
-
 /** 书房在读：Epp 第 2 段（晚了 1 天、含讲后读重叠页）；计划外空着。 */
-export const SAMPLE_SHELF_TODAY: ShelfToday = {
+const SAMPLE_SHELF_TODAY: ShelfToday = {
   planned: {
     slug: "epp",
     title: "Discrete Mathematics and Its Applications",
@@ -372,22 +358,6 @@ export const SAMPLE_SHELF_TODAY: ShelfToday = {
   free: null,
 };
 
-/** 今日卡 · 深度日 + 书房行：Epp 待读（计划外空着，今日卡不提示）。 */
-export const SAMPLE_CONTROL_CARD_SHELF = must(controlCard({
-  today: "2026-11-11",
-  day: {
-    ...SAMPLE_CYCLE_DAY,
-    lessons: [
-      { course: "discrete-math-epp", id: "D3", content: "Ch2 §2.3：有效论证、推理规则、谬误" },
-      { course: "effective-c", id: "D1", content: "Ch1 起步" },
-    ],
-    roles: { "discrete-math-epp": "main", ctm: "main", "effective-c": "aux" },
-    names: { "discrete-math-epp": "离散", ctm: "CTM", "effective-c": "Effective C" },
-  },
-  calendar: CONTROL_CALENDAR,
-  shelf: SAMPLE_SHELF_TODAY,
-}));
-
 /** 今日卡 · 书房行今天已记：✓ + 「摘几句」，本次运行已摘 1 句。 */
 export const SAMPLE_CONTROL_CARD_SHELF_DONE = withExtractCount(
   must(controlCard({
@@ -408,15 +378,6 @@ export const SAMPLE_CONTROL_CARD_SHELF_DONE = withExtractCount(
   })),
   { epp: 1 },
 );
-
-/** 今日卡 · 「读完这段」等撤销：该行变 ✓ + 「已记下」+「撤销 · N」。 */
-export const SAMPLE_CONTROL_CARD_SHELF_PENDING = withPendingShelf(SAMPLE_CONTROL_CARD_SHELF, {
-  slug: "epp",
-  left: 7,
-});
-
-/** 书房全空时的面板值（list 为空 → planned/free 都没有、queue 空）。 */
-export const SAMPLE_SHELF_EMPTY: ShelfPanelView = shelfPanel([], "2026-11-11");
 
 const noop = (): void => undefined;
 const noopAsync = (): Promise<null> => Promise.resolve(null);
