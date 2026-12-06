@@ -30,6 +30,7 @@ import {
   recordDate,
 } from "./bookshelf.mjs";
 import { afterReadPages, parseAfterReads, parsePageList } from "./shelf-after.mjs";
+import { parseToc } from "./book-toc.mjs";
 import { isArchived } from "../course/course-parse.mjs";
 import {
   addDays,
@@ -154,11 +155,46 @@ function escapeRe(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// 扫 wiki/courses/*.md 里链着 [[shelf/<slug>]] 的课程页 → 课次列表：
-// date 是「今天开课」的投影日（shiftSchedule），plannedDate 是课程页上的原排日。
-// 只看 kind "new" 的行；排期标记不完整的课程页跳过；停用的课（`## Key Facts`
-// 里有「- 状态：停用」）不算主课，正文里还链着书页也不列。
-async function courseLessons(vault, slug, today) {
+// 一门课程页的 kind:"new" 排期行：date 是「今天开课」的投影日（shiftSchedule），
+// plannedDate 是课程页上的原排日，content 是排期表「内容」列。没有排期标记或标记
+// 不完整返回 null（调用方跳过这门课）。
+export function lessonsOfCourse(text, today) {
+  let schedule;
+  try {
+    schedule = readSchedule(text);
+  } catch {
+    return null;
+  }
+  if (schedule === null) return null;
+  const done = completedIds(text);
+  const projected = shiftSchedule(
+    schedule.rows,
+    done,
+    today,
+    schedule.rest,
+    schedule.days,
+    schedule.end ?? null,
+  ).rows;
+  const plannedById = new Map(schedule.rows.map((row) => [row.id, row.date]));
+  const lessons = [];
+  for (const row of projected) {
+    if (row.kind !== "new") continue;
+    const material = (row.material === "—" ? row.content : row.material) ?? "";
+    lessons.push({
+      id: row.id,
+      date: row.date,
+      plannedDate: plannedById.get(row.id) ?? row.date,
+      done: done.has(row.id),
+      content: row.content ?? "",
+      material,
+    });
+  }
+  return lessons;
+}
+
+// 扫 wiki/courses/*.md 里链着 [[shelf/<slug>]] 的课程页 → 课次列表。
+// 停用的课（`## Key Facts` 里有「- 状态：停用」）不算主课，正文里还链着书页也不列。
+export async function courseLessons(vault, slug, today) {
   const dir = join(vault, "wiki", "courses");
   if (!existsSync(dir)) return [];
   const link = new RegExp(`\\[\\[shelf/${escapeRe(slug)}(?:\\||\\]\\])`);
@@ -168,33 +204,16 @@ async function courseLessons(vault, slug, today) {
     const text = await readFile(join(dir, name), "utf8");
     if (!link.test(text)) continue;
     if (isArchived(text)) continue;
-    let schedule;
-    try {
-      schedule = readSchedule(text);
-    } catch {
-      continue;
-    }
-    if (schedule === null) continue;
-    const done = completedIds(text);
-    const projected = shiftSchedule(
-      schedule.rows,
-      done,
-      today,
-      schedule.rest,
-      schedule.days,
-      schedule.end ?? null,
-    ).rows;
-    const plannedById = new Map(schedule.rows.map((row) => [row.id, row.date]));
-    for (const row of projected) {
-      if (row.kind !== "new") continue;
-      const material = (row.material === "—" ? row.content : row.material) ?? "";
+    const rows = lessonsOfCourse(text, today);
+    if (rows === null) continue;
+    for (const row of rows) {
       lessons.push({
         course: basename(name, ".md"),
         id: row.id,
         date: row.date,
-        plannedDate: plannedById.get(row.id) ?? row.date,
-        done: done.has(row.id),
-        refs: materialRefs(material),
+        plannedDate: row.plannedDate,
+        done: row.done,
+        refs: materialRefs(row.material),
       });
     }
   }
@@ -388,6 +407,7 @@ export async function overview(vault, slug, today) {
     coreRead,
     sections,
     skips: parseSkips(page.body),
+    toc: parseToc(page.body),
   };
 }
 

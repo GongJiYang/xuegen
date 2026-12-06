@@ -455,3 +455,27 @@ test("CLI：overview --json 与函数结果一致；书页不存在退 1；不�
     await rm(vault, { recursive: true, force: true });
   }
 });
+
+test("overview：带 ## 目录 的书页解析 toc，不带则为 []", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, bookPage());
+    const plain = await overview(vault, "book", TODAY);
+    assert.deepEqual(plain.toc, []);
+
+    const withToc = `${bookPage()}\n## 目录\n\n- Ch1 第一章 · pp.1–20\n  - §1.1 小节 · pp.1–10\n`;
+    await writeBook(vault, withToc);
+    const parsed = await overview(vault, "book", TODAY);
+    assert.deepEqual(parsed.toc, [
+      {
+        label: "Ch1",
+        title: "第一章",
+        from: 1,
+        to: 20,
+        sections: [{ label: "§1.1", title: "小节", from: 1, to: 10 }],
+      },
+    ]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

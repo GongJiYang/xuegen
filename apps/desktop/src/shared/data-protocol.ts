@@ -13,7 +13,7 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
-import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js"; import type { RoutineRequest, RoutineResponseMap } from "./routine.js";
+import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js"; import type { RoutineRequest, RoutineResponseMap } from "./routine.js"; import type { SubjectOutline } from "./subject-outline.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority of a queue item. */
@@ -675,7 +675,7 @@ export type DataRequest =
   | { kind: "courses.list" }
   | { kind: "terms.list"; since?: string }
   | { kind: "domain.subjects" }
-  | { kind: "domain.glossary"; subject: string }
+  | { kind: "domain.glossary"; subject: string } | { kind: "subject.outline"; subject: string; today: string }
   | { kind: "wiki.read"; path: string }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
@@ -726,7 +726,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
   "wiki.read": WikiPage;
   "reading.sources": ReadingSource[];
   "shelf.today": ShelfToday;
-  "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview;
+  "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview; "subject.outline": SubjectOutline;
   "shelf.done": { slug: string; position: number; total: number; finished: boolean; next: string | null };
   "shelf.afterDone": {
     slug: string;

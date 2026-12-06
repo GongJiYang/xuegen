@@ -789,4 +789,84 @@ describe("handleDataRequest", () => {
       globalThis.fetch = originalFetch;
     }
   });
+  it("subject.outline asks domain.mjs for the course outline with --today", async () => {
+    touch(
+      join(vault, "wiki", "subjects", "demo.md"),
+      ["# 演示科目", "", "## Courses", "", "- [[courses/demo|Demo]]", ""].join("\n"),
+    );
+    touch(
+      join(vault, "wiki", "courses", "demo.md"),
+      [
+        "# Demo",
+        "",
+        "原书 [[shelf/epp|Epp]]。",
+        "",
+        "## 计划表",
+        "",
+        "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-31 -->",
+        "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+        "| --- | --- | --- | --- | --- |",
+        "| D1 | 2026-11-16 | 第一课 | Ch3 §3.1 | 完成 |",
+        "| D2 | 2026-11-18 | 第二课 | Ch3 §3.2 | 完成 |",
+        "<!-- xuegen:schedule:end -->",
+        "",
+        "## Learning Record",
+        "",
+      ].join("\n"),
+    );
+    touch(
+      join(vault, "wiki", "shelf", "epp.md"),
+      [
+        "---",
+        "kind: book",
+        "slot: planned",
+        "status: reading",
+        'title: "Epp"',
+        'short: "Epp"',
+        "started: 2026-11-16",
+        "position: 0",
+        "---",
+        "",
+        "# Epp",
+        "",
+        "## 分段",
+        "",
+        "1. Ch3 §3.1–3.2 pp.108–130",
+        "",
+        "## 目录",
+        "",
+        "- Ch3 量化命题逻辑 · pp.108–159",
+        "",
+      ].join("\n"),
+    );
+    const result = await handleDataRequest({
+      kind: "subject.outline",
+      subject: "demo",
+      today: "2026-11-16",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const data = result.data as {
+        courses: {
+          book: string | null;
+          lessons: { id: string; date: string; content: string }[];
+          overview: { toc: { label: string }[] } | null;
+        }[];
+      };
+      expect(data.courses).toHaveLength(1);
+      expect(data.courses[0]?.book).toBe("epp");
+      expect(data.courses[0]?.lessons.map((lesson) => ({
+        id: lesson.id,
+        date: lesson.date,
+        content: lesson.content,
+      }))).toEqual([
+        { id: "D1", date: "2026-11-16", content: "第一课" },
+        { id: "D2", date: "2026-11-18", content: "第二课" },
+      ]);
+      expect(data.courses[0]?.overview?.toc).toEqual([
+        { label: "Ch3", title: "量化命题逻辑", from: 108, to: 159, sections: [] },
+      ]);
+    }
+  });
+
 });
