@@ -30,7 +30,7 @@ order: 50
 **在哪、怎么用**：总控「书房」块块头右侧的「打开书房 →」（`strings.panel.shelfOpen`）；块头旁边还有一行说明「n 本在读 · m 篇待读」（`shelfReadingStrings.caption`，没有待读论文时只写「n 本在读」）。点了在总控会话里浮出一个弹框，标题「书房」（`strings.panel.blockShelf`）、副标题说明（`strings.panel.shelfDialogCaption`）、右上「关闭」（`strings.panel.dialogClose`）。非总控会话里同样的工具是抽屉页签，不是弹框（`apps/desktop/src/renderer/core/shelf-reading/strings.ts:33-37`、`apps/desktop/src/renderer/core/strings.ts:1015-1018`、`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240-251`、`apps/desktop/src/renderer/skins/bear/shell.tsx:290-310`）。
 **会发生什么**：弹框里嵌的就是「阅读」工具：书房 · 在读 / 按星期读 / 排队 / 代读 / 书房 · 也在读各书。弹框不新开会话、不改库。论文不在弹框里——论文只在总控书房块的「论文」页签（`apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx:67-75`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:80-170`）。
 **规则与限制**：
-- 按钮只调 `openTool("reading")`；「主课教材（跟课读）」行的书名也是入口：点它先在弹框切书按钮条上 `select(slug)` 选中这本，再 `openTool("reading")` 开弹框（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:240-251`、`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:86-96`、`apps/desktop/src/renderer/core/board/use-control-planbook.ts:285-289`）。
+- 按钮只调 `openTool("reading")`；「主课教材（跟课读）」行的书名也是入口，点了同样只是打开书房弹框（`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:86-96`、`apps/desktop/src/renderer/core/board/use-control-planbook.ts:285`）。
 - 弹框标题和说明只在 `dialogTool === "reading"` 时显示（`apps/desktop/src/renderer/skins/bear/shell.tsx:298-305`）。
 - 说明文案现在是「自己读每天一段（≤ 20 页）；按星期读的书一次一节；代读只写要点、不算页数」（`apps/desktop/src/renderer/core/strings.ts:1018`）。
 
