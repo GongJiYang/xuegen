@@ -5707,6 +5707,12 @@
   gap: var(--sp-3);
 }
 
+/* 隐藏系统标题栏（macOS hiddenInset）：顶部 40px 是拖动带，红黄绿在左上角。 */
+:root[data-titlebar="inset"] [data-skin="bear"] .bear-app { padding-top:40px; }
+:root[data-titlebar="inset"] [data-skin="bear"] .bear-app::before { content:""; position:fixed; top:0; left:0; right:0; height:40px; -webkit-app-region:drag; z-index:0; }
+:root[data-titlebar="inset"] [data-skin="bear"] .bear-side-chrome { position:fixed; top:6px; left:84px; z-index:1; display:flex; gap:2px; -webkit-app-region:no-drag; }
+:root[data-titlebar="inset"] [data-skin="bear"] .bear-side[data-collapsed] .bear-side-chrome { flex-direction:row; }
+:root[data-titlebar="inset"] [data-skin="bear"] .bear-app button, :root[data-titlebar="inset"] [data-skin="bear"] .bear-app input { -webkit-app-region:no-drag; }
 [data-skin="bear"] .bear-app { display:grid; grid-template-columns:248px minmax(0,1fr) 0; grid-template-rows:minmax(0,1fr); gap:12px; padding:12px; box-sizing:border-box; height:100%; background:var(--shell-bg); }
 [data-skin="bear"] .bear-app[data-side="collapsed"] { grid-template-columns:52px minmax(0,1fr) 0; }
 /* 学习栏（pin / 答题栏）出现时把第三列放开：对话卡与学习栏各占一列，中间 12px 缝。 */
@@ -5727,17 +5733,18 @@
 [data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; font-family:var(--font-ui); font-size:13px; line-height:20px; overflow:hidden; transition:width 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side { transition:none; } }
 [data-skin="bear"] .bear-side-brand { display:flex; align-items:center; gap:var(--sp-2); padding:4px 6px 12px; }
+[data-skin="bear"] .bear-side-chrome { display:flex; gap:2px; padding:0 2px 4px; }
+[data-skin="bear"] .bear-side[data-collapsed] .bear-side-chrome { flex-direction:column; align-items:center; }
 [data-skin="bear"] .bear-side-logo { height:56px; width:auto; flex:none; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-brand { flex-direction:column; gap:6px; padding:2px 0 10px; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-logo { height:44px; }
 [data-skin="bear"] .bear-side-name { font-size:22px; line-height:30px; color:var(--ink); }
-[data-skin="bear"] .bear-side-search-btn { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; margin-left:auto; color:var(--soft); border-radius:var(--r-1); }
+[data-skin="bear"] .bear-side-search-btn { width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; color:var(--soft); border-radius:var(--r-1); }
 [data-skin="bear"] .bear-side-search-btn:hover, [data-skin="bear"] .bear-side-toggle:hover { background:var(--side-hi); color:var(--ink); }
 [data-skin="bear"] .bear-side-search { display:block; box-sizing:border-box; width:100%; height:28px; margin:4px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); outline:none; }
 [data-skin="bear"] .bear-side-search:focus { border-color:var(--accent-8); box-shadow:0 0 0 2px var(--accent-4); }
 [data-skin="bear"] .bear-side-empty { font-size:var(--fs-1); color:var(--soft); padding:4px 8px; }
-[data-skin="bear"] .bear-side-toggle { width:32px; height:32px; font-size:18px; line-height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r-1); color:var(--soft); }
-[data-skin="bear"] .bear-side[data-collapsed] .bear-side-search-btn, [data-skin="bear"] .bear-side[data-collapsed] .bear-side-toggle { margin-left:0; }
+[data-skin="bear"] .bear-side-toggle { width:28px; height:28px; font-size:18px; line-height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r-1); color:var(--soft); }
 [data-skin="bear"] .bear-side-main { flex:1; min-height:0; overflow-y:auto; }
 [data-skin="bear"] .bear-side-main[data-more] { mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
 [data-skin="bear"] .bear-side-item { display:flex; align-items:center; gap:var(--sp-2); width:100%; height:32px; padding:0 var(--sp-2); border-radius:6px; color:var(--ink); text-align:left; white-space:nowrap; }

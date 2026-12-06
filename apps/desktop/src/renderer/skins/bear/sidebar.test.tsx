@@ -502,3 +502,24 @@ describe("BearSidebar 搜索", () => {
     expect(screen.getByTitle("编程范式")).toBeTruthy();
   });
 });
+
+/** 外观返修 B：◧ 与放大镜挪到顶部标题带的 .bear-side-chrome 里。 */
+describe("BearSidebar 顶部标题带", () => {
+  it("收起按钮和搜索按钮都在 .bear-side-chrome 里、不在品牌行里，且收起按钮在前", () => {
+    const { container } = renderSidebar();
+    const chrome = container.querySelector(".bear-side-chrome");
+    expect(chrome).not.toBeNull();
+    const brand = container.querySelector(".bear-side-brand");
+    expect(brand).not.toBeNull();
+
+    const toggle = screen.getByRole<HTMLButtonElement>("button", { name: navStrings.collapse });
+    const search = screen.getByRole<HTMLButtonElement>("button", { name: navStrings.search });
+    expect(chrome?.contains(toggle)).toBe(true);
+    expect(chrome?.contains(search)).toBe(true);
+    expect(brand?.contains(toggle)).toBe(false);
+    expect(brand?.contains(search)).toBe(false);
+
+    const buttons = Array.from(chrome?.querySelectorAll("button") ?? []);
+    expect(buttons.indexOf(toggle)).toBeLessThan(buttons.indexOf(search));
+  });
+});

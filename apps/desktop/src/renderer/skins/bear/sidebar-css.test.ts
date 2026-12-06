@@ -14,7 +14,9 @@ const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "ski
 const PREFIX = '[data-skin="bear"] ';
 
 function rule(selector: string): string {
-  const head = `${selector} {`;
+  // Anchor at a line start so a prefixed (e.g. `:root[...]`) rule containing the
+  // same suffix is never mistaken for the bare selector.
+  const head = `\n${selector} {`;
   const start = CSS.indexOf(head);
   expect(start, `no rule found for ${head}`).toBeGreaterThan(-1);
   const bodyStart = start + head.length;
@@ -41,23 +43,49 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
   });
 
-  it("makes the search and toggle buttons a 32px target", () => {
+  it("makes the search and toggle buttons a 28px target", () => {
     const search = rule(`${PREFIX}.bear-side-search-btn`).replace(/\s+/g, " ");
-    expect(search).toContain("width:32px");
-    expect(search).toContain("height:32px");
+    expect(search).toContain("width:28px");
+    expect(search).toContain("height:28px");
     expect(search).toContain("display:inline-flex");
     expect(search).toContain("align-items:center");
     expect(search).toContain("justify-content:center");
-    expect(search).toContain("margin-left:auto");
+    expect(search).not.toContain("margin-left:auto");
 
     const toggle = rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ");
-    expect(toggle).toContain("width:32px");
-    expect(toggle).toContain("height:32px");
+    expect(toggle).toContain("width:28px");
+    expect(toggle).toContain("height:28px");
     expect(toggle).toContain("font-size:18px");
+    expect(toggle).toContain("line-height:28px");
     expect(toggle).toContain("display:inline-flex");
     expect(toggle).toContain("align-items:center");
     expect(toggle).toContain("justify-content:center");
     expect(toggle).not.toContain("margin-left:auto");
+  });
+
+  it("reserves a draggable 40px title band in inset mode", () => {
+    const inset = ':root[data-titlebar="inset"] ';
+    expect(rule(`${inset}${PREFIX}.bear-app`).replace(/\s+/g, " ")).toContain("padding-top:40px");
+
+    const before = rule(`${inset}${PREFIX}.bear-app::before`).replace(/\s+/g, " ");
+    expect(before).toContain("height:40px");
+    expect(before).toContain("-webkit-app-region:drag");
+
+    const chrome = rule(`${inset}${PREFIX}.bear-side-chrome`).replace(/\s+/g, " ");
+    expect(chrome).toContain("-webkit-app-region:no-drag");
+    expect(chrome.replace(/\s+/g, " ")).toContain("position:fixed");
+  });
+
+  it("lays out the side chrome as a normal row outside inset mode", () => {
+    const chrome = rule(`${PREFIX}.bear-side-chrome`).replace(/\s+/g, " ");
+    expect(chrome).toContain("display:flex");
+    expect(chrome).toContain("gap:2px");
+    expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-chrome`).replace(/\s+/g, " ")).toContain(
+      "flex-direction:column",
+    );
+    expect(
+      rule(`:root[data-titlebar="inset"] ${PREFIX}.bear-side[data-collapsed] .bear-side-chrome`).replace(/\s+/g, " "),
+    ).toContain("flex-direction:row");
   });
 
   it("focuses the folder name input with an accent ring", () => {
