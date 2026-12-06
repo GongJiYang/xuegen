@@ -80,8 +80,6 @@ export function Composer({
   const [value, setValue] = useState("");
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
   const backToLatest = useBackToLatest();
-  // The lesson-button hint currently hovered (the line under the buttons shows it).
-  const [lessonHint, setLessonHint] = useState<string | null>(null);
   // Set when the user submits a `/xxx` the menu does not know: nothing is sent,
   // and the card shows 「没有这个命令」.
   const [unknownCommand, setUnknownCommand] = useState(false);
@@ -292,11 +290,7 @@ export function Composer({
           {lessonActions.length > 0 && (
             <span className="bear-clessons">
               {lessonActions.map((action) => {
-                const hover = {
-                  title: action.hint,
-                  onMouseEnter: () => setLessonHint(action.hint),
-                  onMouseLeave: () => setLessonHint((current) => (current === action.hint ? null : current)),
-                };
+                const hover = { title: action.hint };
                 return action.options.length > 0 ? (
                   <DropdownMenu key={action.label} modal={false}>
                     <DropdownMenuTrigger className="bear-clesson" disabled={streaming} {...hover}>
@@ -344,7 +338,6 @@ export function Composer({
             </button>
           )}
         </div>
-        {lessonActions.length > 0 && <div className="bear-clesson-hint">{lessonHint ?? ""}</div>}
       </div>
       {streaming && <p className="bear-cstatus">{strings.input.queueHint}</p>}{compactDialog != null && <CompactDialog view={compactDialog} />}
     </div>

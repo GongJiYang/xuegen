@@ -2,7 +2,7 @@
 export const navStrings = {
   brand: "学根",
   label: "导航",
-  today: "今天",
+  today: "总控",
   todayRow: "今天",
   planbook: "计划本",
   shelf: "书房",

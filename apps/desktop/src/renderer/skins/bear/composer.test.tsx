@@ -345,6 +345,15 @@ describe("Bear composer", () => {
     expect(screen.queryByRole("button", { name: SAMPLE_MODELS[0]!.name })).toBeNull();
   });
 
+  it("keeps the lesson hint on the button title instead of a line below", () => {
+    const run = vi.fn();
+    const { container } = render(
+      <Composer {...baseProps({ lessonActions: [{ label: "总结", hint: "总结这一节", run, options: [] }] })} />,
+    );
+    expect(container.querySelector(".bear-clesson-hint")).toBeNull();
+    expect(screen.getByRole("button", { name: "总结" }).getAttribute("title")).toBe("总结这一节");
+  });
+
   it("draws the compact dialog only when core opens one", () => {
     const view: CompactDialogView = {
       sections: [],

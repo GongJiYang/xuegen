@@ -658,15 +658,6 @@
   color: var(--gray-8);
   border-color: var(--gray-6);
 }
-/* What a lesson button changes, shown on hover (batch-ui-fix2). */
-[data-skin="bear"] .bear-clesson-hint {
-  min-height: 16px;
-  padding: var(--sp-1) 0 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  text-align: right;
-  color: var(--gray-11);
-}
 [data-skin="bear"] .bear-csend {
   flex: none;
   width: 30px;
