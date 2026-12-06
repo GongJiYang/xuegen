@@ -37,6 +37,23 @@ export interface ShelfOverviewSection {
   };
 }
 
+/** One `## 目录` section row (`  - §3.1 … · pp.108–121`). */
+export interface ShelfTocSection {
+  label: string;
+  title: string;
+  from: number;
+  to: number;
+}
+
+/** One `## 目录` chapter row, with the sections nested under it. */
+export interface ShelfTocChapter {
+  label: string;
+  title: string;
+  from: number;
+  to: number;
+  sections: ShelfTocSection[];
+}
+
 /** A `## 不读` item. `to` is null for 「pp.829 起」. */
 export interface ShelfOverviewSkip {
   title: string;         // "Ch9 §9.8–9.9"
@@ -61,4 +78,6 @@ export interface ShelfOverview {
   coreRead: { from: number; to: number }[];       // pages already read as 课后读 (ticked rows + `## 讲后读已读`), merged ascending
   sections: ShelfOverviewSection[];
   skips: ShelfOverviewSkip[];
+  /** `## 目录` chapters; empty without that section. */
+  toc: ShelfTocChapter[];
 }
