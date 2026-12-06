@@ -46,9 +46,8 @@ function renderMessage(skin: SkinModule, message: typeof SAMPLE_USER_MESSAGE, th
       message={message}
       thinking={thinking}
       onRetry={noop}
-      onExerciseAnswer={noop}
-      onExerciseHint={noop}
-      onExerciseSkip={noop}
+      exerciseStatus={() => "open"}
+      onExerciseOpen={noop}
     />
   );
 }
@@ -177,9 +176,8 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
           nodes={[{ kind: "markdown", markdown: "当 a>0 时开口朝上？" }]}
           renderContent={(node) => <skin.content.Node node={node} />}
           index={1}
-          onAnswer={noop}
-          onHint={noop}
-          onSkip={noop}
+          status="open"
+          onOpen={noop}
         />
         <Composer
           streaming={false}

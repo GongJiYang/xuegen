@@ -10,7 +10,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { MessageRenderer } from "../chat/message-renderer.js";
 import type { ChatController } from "../chat/useChat.js";
-import type { useExerciseActions } from "../chat/use-exercise-actions.js";
+import type { useAnswerPanel } from "../exercise/use-answer-panel.js";
 import { wikilinkHrefTarget } from "../content/wikilink.js";
 import type { SkinModule } from "../../skins/contract.js";
 import { domainSections, findPage } from "./domain.js";
@@ -23,7 +23,7 @@ export interface DomainSlotProps {
   domainSession: DomainSession;
   domain: DomainState;
   controller: Pick<ChatController, "retry">;
-  exercise: ReturnType<typeof useExerciseActions>;
+  answers: ReturnType<typeof useAnswerPanel>;
 }
 
 export function DomainSlot({
@@ -31,7 +31,7 @@ export function DomainSlot({
   domainSession,
   domain,
   controller,
-  exercise,
+  answers,
 }: DomainSlotProps): ReactNode {
   const { DomainPanel } = skin.slots;
   // A citation chip in an answer (domain.html ③) opens that page in the centre.
@@ -82,9 +82,8 @@ export function DomainSlot({
           message={{ id: "domain-page", role: "assistant", markdown, streaming: false, toolCalls: [] }}
           thinking={false}
           onRetry={controller.retry}
-          onExerciseAnswer={exercise.onAnswer}
-          onExerciseHint={exercise.onHint}
-          onExerciseSkip={exercise.onSkip}
+          exerciseStatus={(i) => answers.statusOf("domain-page", i)}
+          onExerciseOpen={(i) => answers.open("domain-page", i)}
         />
       )}
     />

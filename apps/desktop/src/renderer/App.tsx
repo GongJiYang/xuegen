@@ -42,7 +42,8 @@ import { useShellPanels } from "./core/board/use-shell-panels.js";
 import { contextUsageView } from "./core/chat/context-usage.js";
 import { useTurnActivity } from "./core/chat/use-turn-activity.js";
 import { useLessonActions } from "./core/chat/use-lesson-actions.js";
-import { useExerciseActions } from "./core/chat/use-exercise-actions.js";
+import { useAnswerPanel } from "./core/exercise/use-answer-panel.js";
+import { answerPanelView } from "./core/exercise/view.js";
 import { useControlFold } from "./core/board/use-control-fold.js";
 import { pinBoard } from "./core/chat/pin-board.js";
 import { routeDismiss } from "./core/chat/view-models.js";
@@ -225,8 +226,10 @@ export function App() {
   // 渐进阅读已撤；界面下一批删这个入口。
   const handleReadingClip = useCallback(() => {}, []);
 
-  // 「检查理解」 state and row actions (B10), owned here so they survive a skin switch.
-  const exercise = useExerciseActions(controller, () => setFocusRequest((value) => value + 1));
+  // 「检查理解」 answer panel state, owned here so it survives a skin switch.
+  const answers = useAnswerPanel({ messages: controller.messages, sessionFile: controller.sessionFile, send: domainSession.send });
+  const panelView = answerPanelView(answers);
+  const answerPanel = panelView === null ? null : { ...panelView, onClose: () => { panelView.onClose(); setFocusRequest((value) => value + 1); } };
 
   // Execute a `/` command by routing its pure effect to the right action.
   const runCommand = useRunCommand({ slash, controller });
@@ -317,10 +320,10 @@ export function App() {
           intro={intro}
           systemNotes={fold.systemNotes}
           activity={activity}
-          pin={pinBoard(controller.messages)} feed={planbook.feed}
+          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel}
           renderMessage={(message, thinking) => (
             <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry}
-              onExerciseAnswer={exercise.onAnswer} onExerciseHint={exercise.onHint} onExerciseSkip={exercise.onSkip} />
+              exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />
           )}
         />
         <Composer
@@ -341,7 +344,6 @@ export function App() {
           onCloseCommands={slash.close}
           onInput={slash.update}
           answering={null}
-          onCancelAnswer={exercise.cancelAnswer}
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
           defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}
@@ -401,7 +403,7 @@ export function App() {
         domainSession={domainSession}
         domain={domain}
         controller={controller}
-        exercise={exercise}
+        answers={answers}
       />
     ) : null,
     chatOpen: chat.open,

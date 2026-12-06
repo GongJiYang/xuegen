@@ -23,7 +23,7 @@ interface NodeProps {
 }
 
 /** Render typeset prose from a Markdown node using the shared HAST pipeline. */
-function Markdown({ markdown }: { markdown: string }) {
+export function Markdown({ markdown }: { markdown: string }) {
   const tree = useMemo(() => markdownToHast(markdown), [markdown]);
   return <>{hastToReact(tree)}</>;
 }

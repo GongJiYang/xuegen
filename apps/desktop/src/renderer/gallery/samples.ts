@@ -8,6 +8,8 @@
 
 import type { ChatMessage, ModelInfo, ToolCallView } from "@shared/protocol.js";
 import type { CourseIntro } from "../core/board/course-intro.js";
+import type { QuestionState } from "../core/exercise/answer-state.js";
+import type { AnswerPanelView } from "../core/exercise/view.js";
 
 export const SAMPLE_MARKDOWN = `## 二次函数的图像
 
@@ -183,4 +185,46 @@ export const SAMPLE_STREAMING_MESSAGE: ChatMessage = {
   markdown: "正在思考，",
   streaming: true,
   toolCalls: [],
+};
+
+const LONG_ANSWER = "当 a>0 时抛物线开口朝上，a<0 时开口朝下。".repeat(5);
+const LONG_FEEDBACK = "你看到了二次项系数决定开口方向，这一步是对的。".repeat(8);
+
+function panelQuestion(overrides: Partial<QuestionState> & { index: number }): QuestionState {
+  return {
+    stem: `第 ${overrides.index} 题`,
+    draft: "",
+    status: "open",
+    answer: null,
+    feedback: null,
+    hints: [],
+    followups: [],
+    pending: null,
+    error: null,
+    reported: false,
+    ...overrides,
+  };
+}
+
+export const SAMPLE_ANSWER_PANEL: AnswerPanelView = {
+  round: 2,
+  focus: 1,
+  questions: [
+    panelQuestion({
+      index: 1,
+      stem: "若先执行 X=Y，再执行 Y=3，最后执行 X=4，会发生什么？为什么？",
+      status: "partial",
+      answer: LONG_ANSWER,
+      feedback: LONG_FEEDBACK,
+      hints: ["先看每次赋值时变量是否已经绑定，例如 $X = Y$ 之后 $X$ 指向什么。"],
+    }),
+    panelQuestion({ index: 2, stem: "抛物线 $y = ax^2$ 的开口方向由哪个系数决定？" }),
+  ],
+  onClose: () => undefined,
+  onDraft: () => undefined,
+  onFocus: () => undefined,
+  onSubmit: () => undefined,
+  onHint: () => undefined,
+  onSkip: () => undefined,
+  onFollowup: () => undefined,
 };

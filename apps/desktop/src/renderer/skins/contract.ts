@@ -45,6 +45,7 @@ import type { ProgressGroups } from "../core/board/progress-groups.js";
 import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
 import type { PinBoard } from "../core/chat/pin-board.js";
+import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
 import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { ShelfReadingProps } from "../core/shelf-reading/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
@@ -92,11 +93,9 @@ export interface SkinChoice {
 export type SkinSelectHandler = (id: string) => void;
 
 /**
- * Context usage as the Shell's title bar and its small panel need it.
- *
- * `label` is the finished title-bar string (skeleton, 即将压缩 suffix, or the
- * 正在压缩 line), so no skin invents its own wording. `detail` is the
- * 「已用 … / … token」 line for the panel opened by clicking it.
+ * Context usage for the title bar and its panel. `label` is the finished
+ * title-bar string (no skin invents its own wording); `detail` is the
+ * 「已用 … / … token」 line.
  */
 export interface ContextUsageView {
   label: string;
@@ -348,6 +347,8 @@ export interface ThreadProps {
   activity: Activity | null;
   /** The lesson's pinned 今日要点 box and latest questions (core's `pinBoard`), or null. Skins may ignore it. */
   pin: PinBoard | null;
+  /** 右侧答题栏（设计稿 answer-panel-1205），关着为 null；皮肤可以不画。 */
+  answerPanel?: AnswerPanelView | null;
   /**
    * 总控 only: draw the conversation as a feed of turn cards plus the wide
    * reader instead of the message list (user 11-14). null elsewhere; skins may
@@ -457,20 +458,10 @@ export interface ExerciseProps {
   renderContent(node: ContentNode): React.ReactNode;
   /** Classified nodes of the exercise body. */
   nodes: ContentNode[];
-  /**
-   * The 1-based question number within the message.
-   *
-   * Shown in the 「正在回答：第 N 题」 banner and in the hint/skip prompts, so the
-   * learner and 学根 refer to the same question. Assigned by core when it routes
-   * `> [!question]` callouts to this slot.
-   */
-  index: number;
-  /** Focus the composer and mark question {@link index} as being answered. */
-  onAnswer(): void;
-  /** Ask 学根 for a hint on question {@link index}. */
-  onHint(): void;
-  /** Skip question {@link index}. */
-  onSkip(): void;
+  /** 题号（1 起，答题栏和状态行用）与这题在答题栏里的状态（没开过为 "open"）。 */
+  index: number; status: QuestionStatus;
+  /** 打开答题栏，光标到这题（「去回答」/「看批改」）。 */
+  onOpen(): void;
 }
 
 export interface ComposerProps {

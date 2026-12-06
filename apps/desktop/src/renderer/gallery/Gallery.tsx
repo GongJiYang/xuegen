@@ -20,7 +20,7 @@ import { toolDescriptors } from "../skins/chicago/icons.js";
 import { SAMPLE_CONTROL_CARD, SAMPLE_CONTROL_CARD_LIGHT, SAMPLE_CONTROL_CARD_PENDING, SAMPLE_CONTROL_CARD_SHELF, SAMPLE_CONTROL_CARD_SHELF_DONE, SAMPLE_CONTROL_CARD_SHELF_PENDING, SAMPLE_PANELS, SAMPLE_SESSIONS, SAMPLE_SHELF_EMPTY } from "./panel-samples.js";
 import { SAMPLE_PLANBOOK_DAY_OTHER, SAMPLE_PLANBOOK_DAY_TODAY, SAMPLE_PLANBOOK_MONTH, SAMPLE_PLANBOOK_WEEK } from "./planbook-samples.js";
 import {
-  SAMPLE_ACTION_MESSAGE,
+  SAMPLE_ACTION_MESSAGE, SAMPLE_ANSWER_PANEL,
   SAMPLE_ASSISTANT_MESSAGE,
   SAMPLE_COURSE_INTRO,
   SAMPLE_COURSE_INTRO_EMPTY,
@@ -99,9 +99,8 @@ function Message({
       message={message}
       thinking={thinking}
       onRetry={() => undefined}
-      onExerciseAnswer={() => undefined}
-      onExerciseHint={() => undefined}
-      onExerciseSkip={() => undefined}
+      exerciseStatus={() => "open"}
+      onExerciseOpen={() => undefined}
     />
   );
 }
@@ -195,7 +194,7 @@ export function Gallery({
             intro={{ card: SAMPLE_COURSE_INTRO, beforeIndex: 1 }}
             systemNotes={[{ beforeIndex: 1, text: strings.chat.compactionNote }]}
             activity={null}
-            pin={null}
+            pin={null} answerPanel={SAMPLE_ANSWER_PANEL}
             renderMessage={(message, thinking) => (
               <Message slots={slots} content={content} message={message} thinking={thinking} />
             )}
@@ -274,6 +273,11 @@ export function Gallery({
         </section>
 
         <section>
+          <h2>Exercise（没答 / 部分对）</h2>{(["open", "partial"] as const).map((status, i) => (
+            <slots.Exercise key={status} title="检验题" body="当 a>0 时开口朝上？" nodes={[{ kind: "markdown", markdown: "当 a>0 时开口朝上？" }]} renderContent={(node) => <content.Node node={node} />} index={i + 1} status={status} onOpen={() => undefined} />
+          ))}</section>
+
+        <section>
           <h2>Content（每个内容类型）</h2>
           {allNodes.map((node, index) => (
             <div key={index}>
@@ -341,13 +345,7 @@ export function Gallery({
 
         <section>
           <h2>ToolDock / SlashMenu / DayEditor</h2>
-          <slots.ToolDock
-            tools={toolDescriptors()}
-            active="reading"
-            onOpen={() => undefined}
-            todayActive={false}
-            onOpenToday={() => undefined}
-          />
+          <slots.ToolDock tools={toolDescriptors()} active="reading" onOpen={() => undefined} todayActive={false} onOpenToday={() => undefined} />
           <slots.SlashMenu groups={groups} commands={SLASH} selected={1} onSelect={() => undefined} onRun={() => undefined} />
           <slots.DayEditor
             date="2026-11-05"

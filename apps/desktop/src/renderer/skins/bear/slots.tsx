@@ -32,6 +32,8 @@ import type {
   UserMessageProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { exerciseStrings } from "../../core/exercise/strings.js";
+import { isSettled } from "../../core/exercise/view.js";
 import type { Activity } from "../../core/chat/activity.js";
 import { MiniBot } from "./control-bot.js";
 import { courseIntroLines } from "../../core/board/course-intro.js";
@@ -51,6 +53,7 @@ import { ChangeRow, changeRowsByMessage } from "./change-row.js";
 import { DraftCard } from "./draft-card.js";
 import { TodayCardContext } from "./today-context.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
+import { AnswerPanel } from "./answer-panel.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -93,6 +96,7 @@ export function Thread({
   systemNotes,
   activity,
   pin,
+  answerPanel,
   header,
   older,
   feed,
@@ -141,7 +145,7 @@ export function Thread({
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
 
   return (
-    <div className="bear-thread-wrap">
+    <div className={`bear-thread-wrap${answerPanel ? " has-answer-panel" : ""}`}>
       {pin && <PinRail pin={pin} pane={paneRef} />}
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
@@ -206,6 +210,7 @@ export function Thread({
         {messages.length > 0 && notes(messages.length)}
         {messages.length > 0 && cardIndex === messages.length && card}
       </div>
+      {answerPanel && <AnswerPanel view={answerPanel} />}
     </div>
   );
 }
@@ -336,22 +341,17 @@ function statusKey(status: ToolActivityProps["call"]["status"]): "statusRunning"
   }
 }
 
-export function Exercise({ title, nodes, renderContent, onAnswer, onHint, onSkip }: ExerciseProps) {
+export function Exercise({ title, nodes, renderContent, status, onOpen }: ExerciseProps) {
   return (
     <section className="bear-exercise">
       <div className="bear-exercise-title">{title || strings.content.exerciseTitle}</div>
       {nodes.map((node, index) => (
         <div key={index}>{renderContent(node)}</div>
       ))}
-      <div className="bear-exercise-btns">
-        <button type="button" className="bear-btn-answer" onClick={onAnswer}>
-          {strings.content.exerciseAnswer}
-        </button>
-        <button type="button" onClick={onHint}>
-          {strings.content.exerciseHint}
-        </button>
-        <button type="button" onClick={onSkip}>
-          {strings.content.exerciseSkip}
+      <div className="bear-exercise-status">
+        <span className="bear-pill" data-status={status}>{exerciseStrings.status[status]}</span>
+        <button type="button" className="bear-exercise-go" onClick={onOpen}>
+          {isSettled(status) ? exerciseStrings.viewGrading : exerciseStrings.goAnswer}
         </button>
       </div>
     </section>

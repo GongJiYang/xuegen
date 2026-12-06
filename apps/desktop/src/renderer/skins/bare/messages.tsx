@@ -19,6 +19,8 @@ import type {
   UserMessageProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { exerciseStrings } from "../../core/exercise/strings.js";
+import { isSettled } from "../../core/exercise/view.js";
 import { courseIntroLines } from "../../core/board/course-intro.js";
 import { notesAt } from "../../core/chat/context-usage.js";
 import { retryDisplayOf } from "../../core/chat/retry-state.js";
@@ -216,7 +218,7 @@ function statusKey(status: ToolActivityProps["call"]["status"]): "statusRunning"
   }
 }
 
-export function Exercise({ title, nodes, renderContent, onAnswer, onHint, onSkip }: ExerciseProps) {
+export function Exercise({ title, nodes, renderContent, status, onOpen }: ExerciseProps) {
   return (
     <section data-slot="exercise">
       <h3>{title || strings.content.exerciseTitle}</h3>
@@ -224,15 +226,10 @@ export function Exercise({ title, nodes, renderContent, onAnswer, onHint, onSkip
         <div key={index}>{renderContent(node)}</div>
       ))}
       <div data-slot="exercise-actions">
-        <button type="button" onClick={onSkip}>
-          {strings.content.exerciseSkip}
+        <button type="button" onClick={onOpen}>
+          {isSettled(status) ? exerciseStrings.viewGrading : exerciseStrings.goAnswer}
         </button>
-        <button type="button" onClick={onHint}>
-          {strings.content.exerciseHint}
-        </button>
-        <button type="button" onClick={onAnswer}>
-          {strings.content.exerciseAnswer}
-        </button>
+        <span>{exerciseStrings.status[status]}</span>
       </div>
     </section>
   );
