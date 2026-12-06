@@ -224,7 +224,7 @@ function createWindow(): void {
   const size = initialWindowSize(screen.getPrimaryDisplay().workAreaSize);
   const macTitleBar =
     process.platform === "darwin"
-      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 18 } }
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 13 } }
       : {};
   mainWindow = new BrowserWindow({
     width: size.width,

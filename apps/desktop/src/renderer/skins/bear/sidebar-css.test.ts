@@ -63,29 +63,40 @@ describe("bear sidebar layout in CSS", () => {
     expect(toggle).not.toContain("margin-left:auto");
   });
 
-  it("reserves a draggable 40px title band in inset mode", () => {
-    const inset = ':root[data-titlebar="inset"] ';
-    expect(rule(`${inset}${PREFIX}.bear-app`).replace(/\s+/g, " ")).toContain("padding-top:40px");
-
-    const before = rule(`${inset}${PREFIX}.bear-app::before`).replace(/\s+/g, " ");
-    expect(before).toContain("height:40px");
-    expect(before).toContain("-webkit-app-region:drag");
-
-    const chrome = rule(`${inset}${PREFIX}.bear-side-chrome`).replace(/\s+/g, " ");
-    expect(chrome).toContain("-webkit-app-region:no-drag");
-    expect(chrome.replace(/\s+/g, " ")).toContain("position:fixed");
+  it("targets inset mode with a compound selector on <html>, never a descendant", () => {
+    expect(CSS).not.toMatch(/\[data-titlebar="inset"\]\s+\[data-skin/);
+    expect(CSS).not.toMatch(/:root\[data-titlebar/);
   });
 
-  it("lays out the side chrome as a normal row outside inset mode", () => {
+  it("reserves a draggable 40px title band in inset mode", () => {
+    const inset = '[data-skin="bear"][data-titlebar="inset"] ';
+    expect(rule(`${inset}.bear-app`).replace(/\s+/g, " ")).toContain("padding-top:40px");
+
+    const before = rule(`${inset}.bear-app::before`).replace(/\s+/g, " ");
+    expect(before).toContain("height:40px");
+    expect(before).toContain("position:fixed");
+    expect(before).toContain("-webkit-app-region:drag");
+
+    const chrome = rule(`${inset}.bear-side-chrome`).replace(/\s+/g, " ");
+    expect(chrome).toContain("position:fixed");
+    expect(chrome).toContain("top:6px");
+    expect(chrome).toContain("left:80px");
+    expect(chrome).toContain("-webkit-app-region:no-drag");
+
+    const controls = rule(`${inset}.bear-app button, ${inset}.bear-app input, ${inset}.bear-app a`).replace(
+      /\s+/g,
+      " ",
+    );
+    expect(controls).toContain("-webkit-app-region:no-drag");
+  });
+
+  it("lays out the side chrome as a normal column outside inset mode", () => {
     const chrome = rule(`${PREFIX}.bear-side-chrome`).replace(/\s+/g, " ");
     expect(chrome).toContain("display:flex");
     expect(chrome).toContain("gap:2px");
     expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-chrome`).replace(/\s+/g, " ")).toContain(
       "flex-direction:column",
     );
-    expect(
-      rule(`:root[data-titlebar="inset"] ${PREFIX}.bear-side[data-collapsed] .bear-side-chrome`).replace(/\s+/g, " "),
-    ).toContain("flex-direction:row");
   });
 
   it("focuses the folder name input with an accent ring", () => {

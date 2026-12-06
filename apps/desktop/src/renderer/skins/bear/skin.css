@@ -5707,12 +5707,13 @@
   gap: var(--sp-3);
 }
 
-/* 隐藏系统标题栏（macOS hiddenInset）：顶部 40px 是拖动带，红黄绿在左上角。 */
-:root[data-titlebar="inset"] [data-skin="bear"] .bear-app { padding-top:40px; }
-:root[data-titlebar="inset"] [data-skin="bear"] .bear-app::before { content:""; position:fixed; top:0; left:0; right:0; height:40px; -webkit-app-region:drag; z-index:0; }
-:root[data-titlebar="inset"] [data-skin="bear"] .bear-side-chrome { position:fixed; top:6px; left:84px; z-index:1; display:flex; gap:2px; -webkit-app-region:no-drag; }
-:root[data-titlebar="inset"] [data-skin="bear"] .bear-side[data-collapsed] .bear-side-chrome { flex-direction:row; }
-:root[data-titlebar="inset"] [data-skin="bear"] .bear-app button, :root[data-titlebar="inset"] [data-skin="bear"] .bear-app input { -webkit-app-region:no-drag; }
+/* 隐藏系统标题栏（macOS hiddenInset）：顶部 40px 是拖动带（拖动移窗口、双击按系统设置放大），
+   红黄绿在左上角，◧ 和放大镜紧跟在右边、与红黄绿同一水平中线。
+   data-skin 与 data-titlebar 都在 <html> 上，所以两个属性写在同一个复合选择器里（不能有空格）。 */
+[data-skin="bear"][data-titlebar="inset"] .bear-app { padding-top:40px; }
+[data-skin="bear"][data-titlebar="inset"] .bear-app::before { content:""; position:fixed; top:0; left:0; right:0; height:40px; -webkit-app-region:drag; z-index:0; }
+[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome { position:fixed; top:6px; left:80px; z-index:1; display:flex; flex-direction:row; gap:2px; padding:0; -webkit-app-region:no-drag; }
+[data-skin="bear"][data-titlebar="inset"] .bear-app button, [data-skin="bear"][data-titlebar="inset"] .bear-app input, [data-skin="bear"][data-titlebar="inset"] .bear-app a { -webkit-app-region:no-drag; }
 [data-skin="bear"] .bear-app { display:grid; grid-template-columns:248px minmax(0,1fr) 0; grid-template-rows:minmax(0,1fr); gap:12px; padding:12px; box-sizing:border-box; height:100%; background:var(--shell-bg); }
 [data-skin="bear"] .bear-app[data-side="collapsed"] { grid-template-columns:52px minmax(0,1fr) 0; }
 /* 学习栏（pin / 答题栏）出现时把第三列放开：对话卡与学习栏各占一列，中间 12px 缝。 */
