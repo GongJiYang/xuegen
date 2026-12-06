@@ -299,7 +299,7 @@ export function App() {
           intro={intro}
           systemNotes={fold.systemNotes}
           activity={activity}
-          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel}
+          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open}
           renderMessage={(message, thinking) => (
             <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry}
               exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />

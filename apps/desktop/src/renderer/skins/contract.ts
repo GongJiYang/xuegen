@@ -44,8 +44,7 @@ import type { CalendarCell } from "../core/board/use-calendar.js";
 import type { ProgressGroups } from "../core/board/progress-groups.js";
 import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
-import type { PinBoard } from "../core/chat/pin-board.js";
-import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js";
+import type { PinBoard } from "../core/chat/pin-board.js"; import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
 import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { ShelfReadingProps } from "../core/shelf-reading/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
@@ -305,21 +304,10 @@ export interface ThreadNote {
 export interface ThreadProps {
   /** Rendered above the messages (the 总控 今日卡), or null. */
   header: React.ReactNode | null;
-  /**
-   * The 「更早的对话」 fold row at the top of the message list, or null.
-   *
-   * On the 总控 session the card moved into the planbook's day view, so the
-   * fold row renders as a plain button where the transcript starts.
-   */
+  /** The 「更早的对话」 fold row at the top of the message list, or null; on 总控 it is a plain button. */
   older: { label: string; onToggle(): void } | null;
   messages: ChatMessage[];
-  /**
-   * True while the last assistant block is still empty (thinking).
-   *
-   * A session-level flag: the skin must gate it per message with core's
-   * `thinkingFor(messages, index, thinking)` so only the last assistant block
-   * shows 正在思考 — not every answer in the transcript.
-   */
+  /** True while the last assistant block is empty; gate per message with `thinkingFor(...)`. */
   thinking: boolean;
   /** Hint shown when there are no messages because no model is available. */
   noModels: boolean;
@@ -327,12 +315,7 @@ export interface ThreadProps {
   modelsReason: string | null;
   /** Render one assistant/user message (core-provided slot). */
   renderMessage(message: ChatMessage, thinking: boolean): React.ReactNode;
-  /**
-   * The local opening card, or null when no course was just started.
-   *
-   * Render it before message `beforeIndex`; when `beforeIndex` is at or past the
-   * end, render it last (the opening user message has not arrived yet).
-   */
+  /** The local opening card, or null; render before `beforeIndex`, or last when it is past the end. */
   intro: CourseIntroState | null;
   /**
    * Local-only annotations to render between messages. They are never written
@@ -349,6 +332,8 @@ export interface ThreadProps {
   pin: PinBoard | null;
   /** 右侧答题栏（设计稿 answer-panel-1205），关着为 null；皮肤可以不画。 */
   answerPanel?: AnswerPanelView | null;
+  /** 检查理解页签的「去回答」：打开一条消息的一轮并聚焦到某题。 */
+  onOpenAnswers?: (messageId: string, index: number) => void;
   /**
    * 总控 only: draw the conversation as a feed of turn cards plus the wide
    * reader instead of the message list (user 11-14). null elsewhere; skins may

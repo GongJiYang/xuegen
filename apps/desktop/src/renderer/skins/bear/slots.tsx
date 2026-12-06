@@ -47,13 +47,12 @@ import { assistantTurns } from "../../core/chat/turns.js";
 import { retryDisplayOf } from "../../core/chat/retry-state.js";
 import { AnswerStatus } from "./answer-status.js";
 import { bearMotion } from "./motion.js";
-import { PinRail } from "./pin-rail.js";
 import { ControlFeed } from "./control-feed.js";
 import { ChangeRow, changeRowsByMessage } from "./change-row.js";
 import { DraftCard } from "./draft-card.js";
 import { TodayCardContext } from "./today-context.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
-import { AnswerPanel } from "./answer-panel.js";
+import { StudyPanel } from "./study-panel.js"; import { readHidden } from "./pin-rail.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -97,6 +96,7 @@ export function Thread({
   activity,
   pin,
   answerPanel,
+  onOpenAnswers,
   header,
   older,
   feed,
@@ -124,6 +124,7 @@ export function Thread({
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
+  const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
     setOpenTurns((current) => {
       const next = new Set(current);
@@ -143,10 +144,10 @@ export function Thread({
   const drafts = todayCard !== null ? feed?.drafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
+  const showStudy = todayCard === null && (pin !== null || (answerPanel ?? null) !== null);
 
   return (
-    <div className={`bear-thread-wrap${answerPanel ? " has-answer-panel" : ""}`}>
-      {pin && <PinRail pin={pin} pane={paneRef} />}
+    <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
         {todayCard !== null && <div className="bear-today-card">{todayCard}</div>}
@@ -210,7 +211,15 @@ export function Thread({
         {messages.length > 0 && notes(messages.length)}
         {messages.length > 0 && cardIndex === messages.length && card}
       </div>
-      {answerPanel && <AnswerPanel view={answerPanel} />}
+      {showStudy && (
+        <StudyPanel
+          pin={pin}
+          answerPanel={answerPanel ?? null}
+          onOpenAnswers={onOpenAnswers}
+          onHiddenChange={setStudyHidden}
+          pane={paneRef}
+        />
+      )}
     </div>
   );
 }
