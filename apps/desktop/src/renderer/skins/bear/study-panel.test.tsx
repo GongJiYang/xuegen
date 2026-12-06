@@ -1,0 +1,158 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
+import { StudyPanel } from "./study-panel.js";
+import { Thread } from "./slots.js";
+import { TodayCardContext } from "./today-context.js";
+import { PIN_HIDDEN_KEY } from "./pin-rail.js";
+import type { PinBoard } from "../../core/chat/pin-board.js";
+import type { AnswerPanelView } from "../../core/exercise/view.js";
+import type { QuestionState } from "../../core/exercise/answer-state.js";
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+const PIN: PinBoard = {
+  defs: {
+    title: "今日要点 · 离散 D1",
+    items: [
+      { term: "量词顺序", body: "写在前面的先定。" },
+      { term: "对偶", body: "两次否定回到原处。" },
+    ],
+    messageId: "a1",
+  },
+  questions: { items: ["第一题", "第二题"], messageId: "a2" },
+};
+
+function question(index: number, overrides: Partial<QuestionState> = {}): QuestionState {
+  return {
+    index,
+    stem: `第 ${index} 题的题干`,
+    draft: "",
+    status: "open",
+    answer: null,
+    feedback: null,
+    hints: [],
+    followups: [],
+    pending: null,
+    error: null,
+    reported: false,
+    ...overrides,
+  };
+}
+
+function makeView(): AnswerPanelView {
+  return {
+    round: 1,
+    questions: [question(1), question(2)],
+    focus: 1,
+    onClose: vi.fn(),
+    onDraft: vi.fn(),
+    onFocus: vi.fn(),
+    onSubmit: vi.fn(),
+    onHint: vi.fn(),
+    onSkip: vi.fn(),
+    onFollowup: vi.fn(),
+  };
+}
+
+function renderPanel(props: {
+  answerPanel?: AnswerPanelView | null;
+  onOpenAnswers?: (messageId: string, index: number) => void;
+}): ReturnType<typeof render> {
+  return render(
+    <StudyPanel
+      pin={PIN}
+      answerPanel={props.answerPanel ?? null}
+      onOpenAnswers={props.onOpenAnswers}
+      pane={createRef()}
+    />,
+  );
+}
+
+describe("StudyPanel", () => {
+  it("opens on 今日要点 and lists the terms", () => {
+    renderPanel({});
+    expect(screen.getByRole("tab", { name: "今日要点" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("量词顺序")).toBeTruthy();
+    expect(screen.getByText("对偶")).toBeTruthy();
+    expect(screen.getByText("本节 2 个术语")).toBeTruthy();
+  });
+
+  it("switches to 检查理解 when the answer panel becomes open", () => {
+    const view = renderPanel({});
+    expect(screen.queryByRole("tab", { name: /检查理解/ })?.getAttribute("aria-selected")).toBe("false");
+    view.rerender(
+      <StudyPanel pin={PIN} answerPanel={makeView()} pane={createRef()} />,
+    );
+    expect(screen.getByRole("tab", { name: /检查理解/ }).getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector("textarea.bear-ap-input")).toBeTruthy();
+  });
+
+  it("lists the pinned questions before the panel opens and opens one at its number", async () => {
+    const onOpenAnswers = vi.fn();
+    renderPanel({ onOpenAnswers });
+    await userEvent.click(screen.getByRole("tab", { name: "检查理解 0 / 2" }));
+    expect(screen.getByText("第一题")).toBeTruthy();
+    const go = screen.getAllByRole("button", { name: /去回答/ })[1];
+    await userEvent.click(go!);
+    expect(onOpenAnswers).toHaveBeenCalledWith("a2", 2);
+  });
+
+  it("folds to just the 学习栏 button when hidden", async () => {
+    renderPanel({});
+    await userEvent.click(screen.getByRole("button", { name: "收起" }));
+    expect(document.querySelector(".bear-study")).toBeNull();
+    const show = document.querySelector(".bear-study-show") as HTMLButtonElement;
+    expect(show.textContent).toBe("学习栏");
+    await userEvent.click(show!);
+    expect(document.querySelector(".bear-study")).not.toBeNull();
+  });
+});
+
+describe("StudyPanel wiring", () => {
+  function thread(today: boolean): ReturnType<typeof render> {
+    const element = (
+      <Thread
+        header={null}
+        older={null}
+        messages={[]}
+        thinking={false}
+        noModels={false}
+        modelsReason={null}
+        intro={null}
+        systemNotes={[]}
+        activity={null}
+        pin={PIN}
+        renderMessage={() => null}
+      />
+    );
+    return render(
+      today ? <TodayCardContext.Provider value={<p>今日卡</p>}>{element}</TodayCardContext.Provider> : element,
+    );
+  }
+
+  it("draws the study panel beside the transcript", () => {
+    const { container } = thread(false);
+    expect(container.querySelector(".bear-thread-wrap.has-study .bear-study")).not.toBeNull();
+  });
+
+  it("leaves the study panel out on the 今天 page", () => {
+    const { container } = thread(true);
+    expect(container.querySelector(".bear-study")).toBeNull();
+    expect(container.querySelector(".bear-thread-wrap.has-study")).toBeNull();
+  });
+
+  it("drops the has-study class while the panel is folded", async () => {
+    window.localStorage.setItem(PIN_HIDDEN_KEY, "1");
+    const { container } = thread(false);
+    expect(container.querySelector(".bear-thread-wrap.has-study")).toBeNull();
+    const show = container.querySelector(".bear-study-show") as HTMLButtonElement;
+    expect(show).not.toBeNull();
+    await userEvent.click(show);
+    expect(container.querySelector(".bear-thread-wrap.has-study")).not.toBeNull();
+  });
+});

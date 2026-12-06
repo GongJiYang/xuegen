@@ -24,7 +24,7 @@ const NEEDED = 300;
 
 export const PIN_HIDDEN_KEY = "xuegen.pin.hidden";
 
-function readHidden(): boolean {
+export function readHidden(): boolean {
   try {
     return window.localStorage.getItem(PIN_HIDDEN_KEY) === "1";
   } catch {
@@ -32,7 +32,7 @@ function readHidden(): boolean {
   }
 }
 
-function writeHidden(hidden: boolean): void {
+export function writeHidden(hidden: boolean): void {
   try {
     window.localStorage.setItem(PIN_HIDDEN_KEY, hidden ? "1" : "0");
   } catch {
@@ -40,9 +40,49 @@ function writeHidden(hidden: boolean): void {
   }
 }
 
-function jumpTo(pane: RefObject<HTMLElement | null>, messageId: string): void {
+export function jumpTo(pane: RefObject<HTMLElement | null>, messageId: string): void {
   const target = pane.current?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
   target?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+/** The 今日要点 list; `showJump` is off when the caller draws its own footer. */
+export function PinDefs({
+  defs,
+  pane,
+  showJump = true,
+  onJump,
+}: {
+  defs: NonNullable<PinBoard["defs"]>;
+  pane: RefObject<HTMLElement | null>;
+  showJump?: boolean;
+  onJump?: (() => void) | undefined;
+}): React.ReactNode {
+  return (
+    <>
+      <ol className="bear-pin-defs">
+        {defs.items.map((item, index) => (
+          <li key={index}>
+            {item.term && <b>{item.term}</b>}
+            <span>
+              <Inline text={item.body} />
+            </span>
+          </li>
+        ))}
+      </ol>
+      {showJump && (
+        <button
+          type="button"
+          className="bear-pin-jump"
+          onClick={() => {
+            jumpTo(pane, defs.messageId);
+            onJump?.();
+          }}
+        >
+          {strings.chat.pinJumpDefs}
+        </button>
+      )}
+    </>
+  );
 }
 
 function Sections({
@@ -75,23 +115,7 @@ function Sections({
             <span>{defs.title || strings.chat.pinDefs}</span>
             <span className="bear-pin-toggle">{openDefs ? "▾" : "▸"}</span>
           </button>
-          {openDefs && (
-            <>
-              <ol className="bear-pin-defs">
-                {defs.items.map((item, index) => (
-                  <li key={index}>
-                    {item.term && <b>{item.term}</b>}
-                    <span>
-                      <Inline text={item.body} />
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <button type="button" className="bear-pin-jump" onClick={() => jump(defs.messageId)}>
-                {strings.chat.pinJumpDefs}
-              </button>
-            </>
-          )}
+          {openDefs && <PinDefs defs={defs} pane={pane} onJump={onJump} />}
         </section>
       )}
       {questions && (

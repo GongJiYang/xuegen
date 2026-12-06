@@ -1,11 +1,12 @@
 /**
- * Bear 答题栏（设计稿 answer-panel-1205 ②③④）。
+ * Bear 答题栏（设计稿 lesson-layout-1206 ②③）。
  *
- * 题目列表分为收起行和展开题：展开的题显示题干、提示、输入或批改、追问。
- * 所有状态与动作都来自 `core/exercise/view.ts`；这里只画界面和临时展开态。
+ * One question at a time inside the learning panel: the round's dots switch the
+ * focus, only that question's card is drawn, and its stem folds away once the
+ * answer is settled. State and actions come from `core/exercise/view.ts`.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { exerciseStrings } from "../../core/exercise/strings.js";
 import { isSettled, type AnswerPanelView } from "../../core/exercise/view.js";
 import type { QuestionState } from "../../core/exercise/answer-state.js";
@@ -14,14 +15,11 @@ import { Markdown } from "./content.js";
 const MINE_CLAMP = 120;
 const FEEDBACK_CLAMP = 240;
 const TEXTAREA_MAX = 176;
-
-function firstLine(text: string): string {
-  return text.split("\n")[0]?.trim() ?? "";
-}
+const HINT_LIMIT = 3;
 
 function hintLabel(question: QuestionState): string {
   if (question.pending === "hint") return exerciseStrings.hinting;
-  if (question.hints.length >= 3) return exerciseStrings.hintsUsed;
+  if (question.hints.length >= HINT_LIMIT) return exerciseStrings.hintsUsed;
   return exerciseStrings.hint;
 }
 
@@ -30,55 +28,33 @@ function resize(el: HTMLTextAreaElement): void {
   el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX)}px`;
 }
 
-interface QuestionSectionProps {
+interface QuestionCardProps {
   question: QuestionState;
-  open: boolean;
   expanded: ReadonlySet<string>;
   onToggle(key: string): void;
   view: AnswerPanelView;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
   ask: string;
   onAsk(text: string): void;
 }
 
-function QuestionSection({
+function QuestionCard({
   question,
-  open,
   expanded,
   onToggle,
   view,
   textareaRef,
   ask,
   onAsk,
-}: QuestionSectionProps): React.ReactNode {
+}: QuestionCardProps): React.ReactNode {
   const status = question.status;
   const settled = isSettled(status);
-
-  if (!open) {
-    return (
-      <section className="bear-ap-q" data-open="false">
-        <button type="button" className="bear-ap-row" onClick={() => view.onFocus(question.index)}>
-          <span className="bear-ap-num">{question.index}</span>
-          <span className="bear-pill" data-status={status}>
-            {exerciseStrings.status[status]}
-          </span>
-          <span className="bear-ap-rowtext">
-            <Markdown markdown={firstLine(question.stem)} />
-          </span>
-          <span aria-hidden="true">▸</span>
-        </button>
-      </section>
-    );
-  }
-
-  const mineKey = `${question.index}-mine`;
-  const fbKey = `${question.index}-fb`;
-  const answer = question.answer ?? "";
-  const feedback = question.feedback ?? "";
-  const mineLong = answer.length > MINE_CLAMP;
-  const fbLong = feedback.length > FEEDBACK_CLAMP;
-  const mineClamped = mineLong && !expanded.has(mineKey);
-  const fbClamped = fbLong && !expanded.has(fbKey);
+  const mineKey = `${question.index}-mine`, fbKey = `${question.index}-fb`;
+  const answer = question.answer ?? "", feedback = question.feedback ?? "";
+  const mineClamped = answer.length > MINE_CLAMP && !expanded.has(mineKey);
+  const fbClamped = feedback.length > FEEDBACK_CLAMP && !expanded.has(fbKey);
+  const earlierHints = question.hints.slice(0, -1);
+  const latestHint = question.hints[question.hints.length - 1];
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -87,25 +63,51 @@ function QuestionSection({
     }
   };
 
+  const stem = (
+    <div className="bear-ap-stem">
+      <Markdown markdown={question.stem} />
+    </div>
+  );
+
   return (
-    <section className="bear-ap-q" data-open="true">
+    <section className="bear-ap-card">
       <div className="bear-ap-qhead">
-        <span className="bear-ap-num">{question.index}</span>
+        <b className="bear-ap-qtitle">{exerciseStrings.questionHead(question.index)}</b>
         <span className="bear-pill" data-status={status}>
           {exerciseStrings.status[status]}
         </span>
-        <span className="bear-ap-caret" aria-hidden="true">▾</span>
-      </div>
-      <div className="bear-ap-stem">
-        <Markdown markdown={question.stem} />
+        <span className="bear-ap-hintcount">
+          {exerciseStrings.hintsUsedCount(question.hints.length)}
+        </span>
       </div>
 
-      {question.hints.map((hint, i) => (
-        <div className="bear-ap-hint" key={`hint-${i}`}>
-          {exerciseStrings.hintLabel}
-          <Markdown markdown={hint} />
+      {settled ? (
+        <details className="bear-ap-stemfold">
+          <summary>{exerciseStrings.questionFold}</summary>
+          {stem}
+        </details>
+      ) : (
+        stem
+      )}
+
+      {latestHint !== undefined && (
+        <div className="bear-ap-hints">
+          {earlierHints.length > 0 && (
+            <details>
+              <summary>{exerciseStrings.earlierHints(earlierHints.length)}</summary>
+              {earlierHints.map((hint, i) => (
+                <div className="bear-ap-hint" key={`hint-${i}`}>
+                  <Markdown markdown={hint} />
+                </div>
+              ))}
+            </details>
+          )}
+          <div className="bear-ap-hint-now">
+            <b>{exerciseStrings.hintOf(question.hints.length, HINT_LIMIT)}</b>
+            <Markdown markdown={latestHint} />
+          </div>
         </div>
-      ))}
+      )}
 
       {status === "open" && (
         <>
@@ -124,21 +126,12 @@ function QuestionSection({
           <div className="bear-ap-acts">
             <button
               type="button"
-              className="bear-ap-submit"
-              disabled={question.pending !== null}
-              onClick={() => view.onSubmit(question.index)}
-            >
-              {exerciseStrings.submit}
-            </button>
-            <kbd>⌘ Enter</kbd>
-            <span className="bear-ap-spacer" />
-            <button
-              type="button"
-              disabled={question.pending !== null || question.hints.length >= 3}
+              disabled={question.pending !== null || question.hints.length >= HINT_LIMIT}
               onClick={() => view.onHint(question.index)}
             >
               {hintLabel(question)}
             </button>
+            <span className="bear-ap-left">{exerciseStrings.hintsLeft(HINT_LIMIT - question.hints.length)}</span>
             <button
               type="button"
               disabled={question.pending !== null}
@@ -146,47 +139,47 @@ function QuestionSection({
             >
               {exerciseStrings.skip}
             </button>
+            <button
+              type="button"
+              className="bear-ap-submit"
+              disabled={question.pending !== null}
+              onClick={() => view.onSubmit(question.index)}
+            >
+              {exerciseStrings.submit} <kbd>⌘↵</kbd>
+            </button>
           </div>
         </>
       )}
 
       {status === "grading" && (
         <>
-          <div className="bear-ap-mine">{answer}</div>
+          {answer !== "" && <div className="bear-ap-mine">{answer}</div>}
           <p className="bear-ap-fb">{exerciseStrings.status.grading}</p>
-          <div className="bear-ap-acts">
-            <button type="button" className="bear-ap-submit" disabled>
-              {exerciseStrings.submit}
-            </button>
-            <span className="bear-ap-spacer" />
-            <button type="button" disabled>
-              {hintLabel(question)}
-            </button>
-            <button type="button" disabled>
-              {exerciseStrings.skip}
-            </button>
-          </div>
         </>
       )}
 
       {settled && (
         <>
           {answer !== "" && (
-            <div className="bear-ap-mine" data-clamp={mineClamped ? "" : undefined}>
-              {answer}
-            </div>
+            <>
+              <div className="bear-ap-mylabel">{exerciseStrings.myAnswer}</div>
+              <div className="bear-ap-mine" data-clamp={mineClamped ? "" : undefined}>
+                {answer}
+              </div>
+            </>
           )}
-          {mineLong && (
+          {answer.length > MINE_CLAMP && (
             <button type="button" className="bear-ap-more" onClick={() => onToggle(mineKey)}>
               {mineClamped ? exerciseStrings.expand : exerciseStrings.collapse}
             </button>
           )}
           {feedback !== "" && (
             <div className="bear-ap-fb" data-clamp={fbClamped ? "" : undefined}>
+              <b>{exerciseStrings.gradingLabel}</b>
               <Markdown markdown={feedback} />
             </div>
           )}
-          {fbLong && (
+          {feedback.length > FEEDBACK_CLAMP && (
             <button type="button" className="bear-ap-more" onClick={() => onToggle(fbKey)}>
               {fbClamped ? exerciseStrings.expand : exerciseStrings.collapse}
             </button>
@@ -201,7 +194,7 @@ function QuestionSection({
               )}
             </div>
           ))}
-          <div className="bear-ap-acts">
+          <div className="bear-ap-followup-row">
             <input
               className="bear-ap-followup-input"
               value={ask}
@@ -268,54 +261,71 @@ export function AnswerPanel({ view }: { view: AnswerPanelView }): React.ReactNod
       return next;
     });
 
+  const target = view.focus ?? view.questions[0]?.index ?? null;
+  const focused = view.questions.find((q) => q.index === target) ?? view.questions[0];
   const done = view.questions.filter((q) => isSettled(q.status)).length;
-  const total = view.questions.length;
-  const allDone = total > 0 && done === total;
+
+  const move = (delta: number): void => {
+    const current = view.questions.findIndex((q) => q.index === target);
+    if (current < 0) return;
+    const next = view.questions[current + delta];
+    if (next) view.onFocus(next.index);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    const tag = (event.target as HTMLElement).tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      move(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      move(1);
+    } else if (event.key === "Escape") {
+      event.stopPropagation();
+      view.onClose();
+    }
+  };
 
   return (
-    <aside
-      className="bear-answer-panel"
-      role="complementary"
-      aria-label={exerciseStrings.panelTitle}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          view.onClose();
-        }
-      }}
-    >
-      <header className="bear-ap-head">
-        <b>{exerciseStrings.panelTitle}</b>
-        <span className="bear-ap-meta">{exerciseStrings.panelMeta(view.round, total)}</span>
-        <button type="button" className="bear-ap-close" aria-label="关闭" onClick={view.onClose}>
-          ×
-        </button>
-      </header>
-      <div className="bear-ap-list">
-        {view.questions.map((question) => (
-          <QuestionSection
-            key={question.index}
-            question={question}
-            open={question.index === view.focus}
-            expanded={expanded}
-            onToggle={toggle}
-            view={view}
-            textareaRef={textareaRef}
-            ask={asks[question.index] ?? ""}
-            onAsk={(text) => setAsks((current) => ({ ...current, [question.index]: text }))}
-          />
-        ))}
+    <section className="bear-ap" role="complementary" aria-label={exerciseStrings.panelTitle} onKeyDown={onKeyDown}>
+      <div className="bear-ap-nav">
+        <span className="bear-ap-round">{exerciseStrings.roundLabel(view.round)}</span>
+        <div className="bear-ap-dots">
+          {view.questions.map((question) => (
+            <button
+              type="button"
+              key={question.index}
+              className="bear-ap-dot"
+              data-status={question.status}
+              aria-current={question.index === target}
+              aria-label={exerciseStrings.questionHead(question.index)}
+              onClick={() => view.onFocus(question.index)}
+            >
+              {question.index}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {focused && (
+        <QuestionCard
+          question={focused}
+          expanded={expanded}
+          onToggle={toggle}
+          view={view}
+          textareaRef={textareaRef}
+          ask={asks[focused.index] ?? ""}
+          onAsk={(text) => setAsks((current) => ({ ...current, [focused.index]: text }))}
+        />
+      )}
+
       <footer className="bear-ap-foot">
-        <span>{allDone ? exerciseStrings.footDone(done, total) : exerciseStrings.footNote}</span>
-        <button
-          type="button"
-          className={`bear-ap-back${allDone ? " is-primary" : ""}`}
-          onClick={view.onClose}
-        >
+        <span>{exerciseStrings.footDone(done, view.questions.length)}</span>
+        <button type="button" className="bear-ap-back" onClick={view.onClose}>
           {exerciseStrings.backToLesson}
         </button>
       </footer>
-    </aside>
+    </section>
   );
 }
