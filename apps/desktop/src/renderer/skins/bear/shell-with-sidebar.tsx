@@ -136,6 +136,11 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                     props.sessions.onOpenCourse(slug);
                     setPage("session");
                   }}
+                  onStudyAhead={(slug, id) => {
+                    if (props.sessions.onStudyAhead === undefined) return;
+                    props.sessions.onStudyAhead(slug, id);
+                    setPage("session");
+                  }}
                   onOpenShelf={() => goPage("shelf")}
                   renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
                 />

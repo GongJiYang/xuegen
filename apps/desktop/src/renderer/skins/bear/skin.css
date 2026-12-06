@@ -5934,6 +5934,9 @@
 [data-skin="bear"] .bear-sp-mark.is-done { color:var(--done); }
 [data-skin="bear"] .bear-sp-mark.is-partial { color:var(--accent-11); }
 [data-skin="bear"] .bear-sp-mark.is-planned { color:var(--soft); }
+[data-skin="bear"] .bear-sp-ahead { margin-left: var(--sp-2); padding: 0; border: 0; background: none; color: var(--accent-11); font-size: var(--fs-1); line-height: var(--lh-1); cursor: pointer; }
+[data-skin="bear"] .bear-sp-ahead:hover { text-decoration: underline; }
+[data-skin="bear"] .bear-sp-ahead:focus-visible { outline: 2px solid var(--accent-11); outline-offset: 2px; border-radius: var(--r-1); }
 [data-skin="bear"] .bear-sp-sec-right { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 6px; min-width:0; }
 [data-skin="bear"] .bear-sp-kp { display:inline-flex; align-items:baseline; gap:4px; border:1px solid var(--rule); border-radius:999px; padding:1px 8px; font-size:12px; line-height:18px; background:var(--gray-2); color:var(--ink); }
 [data-skin="bear"] .bear-sp-kp em { font-style:normal; color:var(--accent-11); font-variant-numeric:tabular-nums; }

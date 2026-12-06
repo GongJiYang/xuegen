@@ -22,6 +22,7 @@ export interface SubjectPageProps {
   askSessions: { file: string; title: string; time: string }[];
   onPickSession(file: string): void;
   onContinue(slug: string): void;
+  onStudyAhead?(slug: string, lessonId: string): void;
   onOpenShelf(): void;
   renderMarkdown(markdown: string): ReactNode;
 }
@@ -124,7 +125,14 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
   } else if (view === null || view.courses.length === 0) {
     body = <p className="bear-muted">{subjectStrings.noCourse}</p>;
   } else if (tab === "chapters") {
-    body = <SubjectChapters courses={view.courses} onOpenConcept={openConcept} />;
+    body = (
+      <SubjectChapters
+        courses={view.courses}
+        onOpenConcept={openConcept}
+        onStudyAhead={props.onStudyAhead}
+        today={todayKey()}
+      />
+    );
   } else if (tab === "concepts") {
     body =
       domain === null ? (
