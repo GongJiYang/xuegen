@@ -105,6 +105,14 @@ describe("answerReducer", () => {
     expect(roundOf(second).questions[0]?.pending).toBeNull();
   });
 
+  it("strips a leading 提示： from model hints", () => {
+    const hinted = answerReducer(
+      answerReducer(opened(), { kind: "hint-requested", index: 1 }),
+      { kind: "hinted", index: 1, text: "提示：先看定义" },
+    );
+    expect(roundOf(hinted).questions[0]?.hints).toEqual(["先看定义"]);
+  });
+
   it("records a followup and its reply", () => {
     const asked = answerReducer(opened(), { kind: "followup", index: 1, ask: "为什么" });
     expect(roundOf(asked).questions[0]?.pending).toBe("followup");

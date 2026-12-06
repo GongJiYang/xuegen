@@ -19,6 +19,12 @@ function firstLine(text: string): string {
   return text.split("\n")[0]?.trim() ?? "";
 }
 
+function hintLabel(question: QuestionState): string {
+  if (question.pending === "hint") return exerciseStrings.hinting;
+  if (question.hints.length >= 3) return exerciseStrings.hintsUsed;
+  return exerciseStrings.hint;
+}
+
 function resize(el: HTMLTextAreaElement): void {
   el.style.height = "auto";
   el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX)}px`;
@@ -52,7 +58,7 @@ function QuestionSection({
     return (
       <section className="bear-ap-q" data-open="false">
         <button type="button" className="bear-ap-row" onClick={() => view.onFocus(question.index)}>
-          <span>{question.index}</span>
+          <span className="bear-ap-num">{question.index}</span>
           <span className="bear-pill" data-status={status}>
             {exerciseStrings.status[status]}
           </span>
@@ -84,11 +90,11 @@ function QuestionSection({
   return (
     <section className="bear-ap-q" data-open="true">
       <div className="bear-ap-qhead">
-        <span>{question.index}</span>
+        <span className="bear-ap-num">{question.index}</span>
         <span className="bear-pill" data-status={status}>
           {exerciseStrings.status[status]}
         </span>
-        <span aria-hidden="true">▾</span>
+        <span className="bear-ap-caret" aria-hidden="true">▾</span>
       </div>
       <div className="bear-ap-stem">
         <Markdown markdown={question.stem} />
@@ -116,15 +122,28 @@ function QuestionSection({
             onKeyDown={onKeyDown}
           />
           <div className="bear-ap-acts">
-            <button type="button" className="bear-ap-submit" onClick={() => view.onSubmit(question.index)}>
+            <button
+              type="button"
+              className="bear-ap-submit"
+              disabled={question.pending !== null}
+              onClick={() => view.onSubmit(question.index)}
+            >
               {exerciseStrings.submit}
             </button>
             <kbd>⌘ Enter</kbd>
             <span className="bear-ap-spacer" />
-            <button type="button" onClick={() => view.onHint(question.index)}>
-              {exerciseStrings.hint}
+            <button
+              type="button"
+              disabled={question.pending !== null || question.hints.length >= 3}
+              onClick={() => view.onHint(question.index)}
+            >
+              {hintLabel(question)}
             </button>
-            <button type="button" onClick={() => view.onSkip(question.index)}>
+            <button
+              type="button"
+              disabled={question.pending !== null}
+              onClick={() => view.onSkip(question.index)}
+            >
               {exerciseStrings.skip}
             </button>
           </div>
@@ -141,7 +160,7 @@ function QuestionSection({
             </button>
             <span className="bear-ap-spacer" />
             <button type="button" disabled>
-              {exerciseStrings.hint}
+              {hintLabel(question)}
             </button>
             <button type="button" disabled>
               {exerciseStrings.skip}

@@ -120,6 +120,36 @@ describe("AnswerPanel", () => {
     expect(back.className).toContain("is-primary");
     expect(container.querySelector(".bear-ap-foot")?.textContent).toContain("交完 2 / 2");
   });
+
+  it("disables the hint button and shows 要提示中… while a hint is pending", () => {
+    render(
+      <AnswerPanel
+        view={makeView({
+          questions: [question(1, { status: "open", pending: "hint" })],
+        })}
+      />,
+    );
+    const hint = screen.getByRole("button", { name: "要提示中…" }) as HTMLButtonElement;
+    expect(hint.disabled).toBe(true);
+  });
+
+  it("disables the hint button and shows 提示用完了 after three hints", () => {
+    render(
+      <AnswerPanel
+        view={makeView({
+          questions: [question(1, { status: "open", hints: ["一", "二", "三"] })],
+        })}
+      />,
+    );
+    const hint = screen.getByRole("button", { name: "提示用完了" }) as HTMLButtonElement;
+    expect(hint.disabled).toBe(true);
+  });
+
+  it("puts the question number in .bear-ap-num", () => {
+    const { container } = render(<AnswerPanel view={makeView()} />);
+    const head = container.querySelector(".bear-ap-q[data-open=\"true\"] .bear-ap-qhead");
+    expect(head?.querySelector(".bear-ap-num")?.textContent).toBe("1");
+  });
 });
 
 describe("AnswerPanel math", () => {
