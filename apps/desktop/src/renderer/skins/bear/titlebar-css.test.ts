@@ -32,7 +32,11 @@ describe("bear inset title bar rules match the document", () => {
     expect(chrome).not.toBeNull();
 
     expect(getComputedStyle(chrome!).position).toBe("fixed");
+    expect(getComputedStyle(chrome!).left).toBe("224px");
     expect(getComputedStyle(app!).paddingTop).toBe("40px");
+
+    document.querySelector<HTMLElement>(".bear-side")!.dataset.collapsed = "true";
+    expect(getComputedStyle(chrome!).left).toBe("80px");
 
     delete document.documentElement.dataset.titlebar;
     expect(getComputedStyle(chrome!).position).not.toBe("fixed");

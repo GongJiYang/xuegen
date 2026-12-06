@@ -5712,7 +5712,8 @@
    data-skin 与 data-titlebar 都在 <html> 上，所以两个属性写在同一个复合选择器里（不能有空格）。 */
 [data-skin="bear"][data-titlebar="inset"] .bear-app { padding-top:40px; }
 [data-skin="bear"][data-titlebar="inset"] .bear-app::before { content:""; position:fixed; top:0; left:0; right:0; height:40px; -webkit-app-region:drag; z-index:0; }
-[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome { position:fixed; top:6px; left:80px; z-index:1; display:flex; flex-direction:row; gap:2px; padding:0; -webkit-app-region:no-drag; }
+[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome { position:fixed; top:6px; left:224px; z-index:1; display:flex; padding:0; -webkit-app-region:no-drag; }
+[data-skin="bear"][data-titlebar="inset"] .bear-side[data-collapsed] .bear-side-chrome { left:80px; }
 [data-skin="bear"][data-titlebar="inset"] .bear-app button, [data-skin="bear"][data-titlebar="inset"] .bear-app input, [data-skin="bear"][data-titlebar="inset"] .bear-app a { -webkit-app-region:no-drag; }
 [data-skin="bear"] .bear-app { display:grid; grid-template-columns:248px minmax(0,1fr) 0; grid-template-rows:minmax(0,1fr); gap:12px; padding:12px; box-sizing:border-box; height:100%; background:var(--shell-bg); }
 [data-skin="bear"] .bear-app[data-side="collapsed"] { grid-template-columns:52px minmax(0,1fr) 0; }
@@ -5734,15 +5735,20 @@
 [data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; font-family:var(--font-ui); font-size:13px; line-height:20px; overflow:hidden; transition:width 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side { transition:none; } }
 [data-skin="bear"] .bear-side-brand { display:flex; align-items:center; gap:var(--sp-2); padding:4px 6px 12px; }
-[data-skin="bear"] .bear-side-chrome { display:flex; gap:2px; padding:0 2px 4px; }
-[data-skin="bear"] .bear-side[data-collapsed] .bear-side-chrome { flex-direction:column; align-items:center; }
+[data-skin="bear"] .bear-side-chrome { display:flex; gap:2px; padding:0 2px 4px; justify-content:flex-end; }
+[data-skin="bear"] .bear-side[data-collapsed] .bear-side-chrome { flex-direction:column; align-items:center; justify-content:center; }
 [data-skin="bear"] .bear-side-logo { height:56px; width:auto; flex:none; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-brand { flex-direction:column; gap:6px; padding:2px 0 10px; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-logo { height:44px; }
 [data-skin="bear"] .bear-side-name { font-size:22px; line-height:30px; color:var(--ink); }
-[data-skin="bear"] .bear-side-search-btn { width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; color:var(--soft); border-radius:var(--r-1); }
-[data-skin="bear"] .bear-side-search-btn:hover, [data-skin="bear"] .bear-side-toggle:hover { background:var(--side-hi); color:var(--ink); }
+[data-skin="bear"] .bear-side-toggle:hover { background:var(--side-hi); color:var(--ink); }
+[data-skin="bear"] .bear-side-searchrow { display:flex; align-items:center; gap:var(--sp-2); width:100%; height:30px; margin:0 0 8px; padding:0 var(--sp-2); box-sizing:border-box; border:1px solid var(--rule); border-radius:6px; background:var(--card); color:var(--soft); font:inherit; text-align:left; cursor:pointer; }
+[data-skin="bear"] .bear-side-searchrow:hover { border-color:var(--gray-8); color:var(--ink); }
+[data-skin="bear"] .bear-side-searchrow:focus-visible { outline:2px solid var(--accent-8); outline-offset:1px; }
+[data-skin="bear"] .bear-side-searchrow-text { flex:1; min-width:0; }
+[data-skin="bear"] .bear-side-searchrow-key { font:inherit; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--faint); }
 [data-skin="bear"] .bear-side-search { display:block; box-sizing:border-box; width:100%; height:28px; margin:4px 0; padding:0 var(--sp-2); border:1px solid var(--rule); border-radius:6px; font:inherit; background:var(--card); color:var(--ink); outline:none; }
+[data-skin="bear"] .bear-side-search { height:30px; margin:0 0 8px; }
 [data-skin="bear"] .bear-side-search:focus { border-color:var(--accent-8); box-shadow:0 0 0 2px var(--accent-4); }
 [data-skin="bear"] .bear-side-empty { font-size:var(--fs-1); color:var(--soft); padding:4px 8px; }
 [data-skin="bear"] .bear-side-toggle { width:28px; height:28px; font-size:18px; line-height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r-1); color:var(--soft); }

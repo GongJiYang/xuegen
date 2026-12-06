@@ -33,6 +33,7 @@ export const navStrings = {
   pinExpand: "固定在右边",
   /** 侧栏搜索会话（总控改版 7/7）。 */
   search: "搜索会话",
+  searchRow: "搜索",
   searchPlaceholder: "搜索会话标题",
   noMatch: "没有找到",
 } as const;
