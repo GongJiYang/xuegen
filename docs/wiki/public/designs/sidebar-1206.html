@@ -1,0 +1,188 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>侧栏改版</title><style>
+:root{--bg:#131314;--side:#131314;--card:#1c1c1b;--hi:#2a2b2d;--line:#2e2e2c;--ink:#ededeb;--soft:#a9a9a3;--faint:#62625f;--acc:#6cc3ff;--warn:#f2b66d}
+*{box-sizing:border-box}
+body{margin:0;background:#0c0c0d;font:14px/22px -apple-system,"PingFang SC",sans-serif;color:var(--ink)}
+.doc{max-width:1500px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 8px}
+.lead,.note{color:var(--soft);max-width:120ch}.note{font-size:12px;line-height:18px;margin-top:8px}.lead b,.note b{color:var(--ink)}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}
+.cap{font-size:12px;color:var(--soft);margin:0 0 6px}
+/* window */
+.win{position:relative;height:760px;background:var(--bg);border-radius:12px;border:1px solid #222;overflow:hidden;display:flex;padding:40px 12px 12px;gap:12px}
+.win.w-open{width:560px}.win.w-rail{width:420px}
+.band{position:absolute;left:0;right:0;top:0;height:40px;display:flex;align-items:center}
+.lights{position:absolute;left:16px;top:13px;display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tgl{position:absolute;top:6px;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--soft)}
+.tgl:hover{background:var(--hi);color:var(--ink)}
+.drag{position:absolute;right:12px;top:12px;font-size:11px;color:var(--faint)}
+.main{flex:1;background:var(--card);border-radius:14px;min-width:0;padding:14px 18px;color:var(--soft);font-size:13px}
+.main b{color:var(--ink);font-weight:600}
+/* sidebar */
+.sb{width:248px;flex:none;display:flex;flex-direction:column;font-size:13px;line-height:20px;padding:0 4px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px 10px}
+.brand img{height:56px;width:auto}
+.brand b{font-size:22px;line-height:30px;font-weight:600}
+.search{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;color:var(--faint);margin:0 2px 10px}
+.search span{flex:1}.search kbd{font:11px/1 -apple-system,sans-serif;color:var(--faint)}
+.search.on{border-color:#2b5d80;box-shadow:0 0 0 2px #133a55;color:var(--ink)}
+.item{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:7px;color:var(--ink)}
+.item svg{flex:none;color:var(--soft)}
+.item .m{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.item.on{background:var(--hi)}.item.on svg{color:var(--ink)}
+.item .m.due{color:var(--acc)}
+.sec{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 8px;margin-top:14px;font-size:11px;color:var(--faint);letter-spacing:.02em}
+.sec .add{width:22px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--soft)}
+.fold{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 4px;border-radius:7px;font-weight:600}
+.fold .chev{width:16px;display:flex;justify-content:center;color:var(--faint)}
+.fold .dot{margin-left:auto;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.kid{display:flex;align-items:center;gap:8px;height:28px;margin-left:15px;padding:0 8px 0 12px;border-left:1px solid var(--line);font-size:12.5px;color:var(--soft)}
+.kid .tag{color:var(--faint);font-size:12px}
+.kid .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.kid .go{color:var(--acc);font-size:12px;white-space:nowrap}
+.minor{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px 0 4px;color:var(--soft);font-size:12.5px}
+.minor .chev{width:16px;display:flex;justify-content:center;color:var(--faint)}
+.sp{flex:1}
+.foot{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.cyc{font-size:12px;color:var(--faint);padding:0 8px 6px}.cyc b{color:var(--soft);font-weight:600}
+/* rail */
+.rail{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail img{height:44px;width:auto;margin:2px 0 8px}
+.ri{width:36px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--soft);position:relative}
+.ri.on{background:var(--hi);color:var(--ink)}
+.ri .b{position:absolute;right:4px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.sub{width:28px;height:28px;border-radius:7px;background:#232423;color:var(--ink);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;position:relative}
+.sub .b{position:absolute;right:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--acc);border:2px solid var(--bg)}
+.rsep{width:24px;height:1px;background:var(--line);margin:8px 0}
+.n{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#7c3aed;color:#fff;font-size:11px;font-weight:700;margin-right:4px;vertical-align:1px}
+table{border-collapse:collapse;font-size:13px;margin-top:10px}th,td{border:1px solid #2a2a2a;padding:6px 10px;text-align:left;vertical-align:top}th{color:var(--soft);font-weight:500}
+ol.ch{font-size:13px;line-height:22px;max-width:120ch;padding-left:20px}ol.ch li{margin:4px 0}
+</style></head><body><div class="doc">
+<h1>侧栏改版（12-06 第 1 版，已批；头像保留原样）</h1>
+<p class="lead">接 12-06 走查：系统标题栏去掉后，红黄绿、◧、搜索挤在左上角，侧栏上半太重。这版按你选的「◧ 靠侧栏右边、搜索做成一行」整理整条侧栏。只改侧栏和顶部 40px 拖动带，中间内容不动。课次和主题取自真实库课程页；卡片到期数（42）、搜索结果是示例。</p>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+<symbol id="i-cards" viewBox="0 0 24 24"><rect x="3.5" y="7" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.5 4h11A2 2 0 0 1 20.5 6v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 4.5v15" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m10 7 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<h2>① 展开（在总控页）</h2>
+<div class="row">
+<div>
+<p class="cap">窗口左上角 · 实际尺寸</p>
+<div class="win w-open">
+  <div class="band"><div class="lights"><i></i><i></i><i></i></div>
+    <div class="tgl" style="left:226px" title="收起侧栏 ⌘B"><svg width="17" height="17"><use href="#i-side"/></svg></div>
+    <span class="drag">↔ 顶部 40px 都能拖动 · 双击放大</span></div>
+  <aside class="sb">
+    <div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div>
+    <div class="search"><svg width="14" height="14"><use href="#i-search"/></svg><span>搜索</span><kbd>⌘K</kbd></div>
+    <div class="item on"><svg width="16" height="16"><use href="#i-home"/></svg>总控<span class="m">0 / 2 项</span></div>
+    <div class="item"><svg width="16" height="16"><use href="#i-cal"/></svg>计划本<span class="m">本周 0 / 14</span></div>
+    <div class="item"><svg width="16" height="16"><use href="#i-book"/></svg>书房<span class="m">3 本在读</span></div>
+    <div class="item"><svg width="16" height="16"><use href="#i-cards"/></svg>卡片<span class="m due">42 张到期</span></div>
+    <div class="sec">科目<span class="add" title="新建科目"><svg width="14" height="14"><use href="#i-plus"/></svg></span></div>
+    <div class="fold"><span class="chev"><svg width="14" height="14"><use href="#i-down"/></svg></span>编程语言与编程范式<span class="dot" title="今天有课"></span></div>
+    <div class="kid"><span class="tag">今天</span><span class="t">D4 效率、高阶编程、抽象数据类型</span><span class="go">接着上课</span></div>
+    <div class="fold"><span class="chev"><svg width="14" height="14"><use href="#i-down"/></svg></span>离散数学</div>
+    <div class="kid"><span class="tag">明天</span><span class="t">D5 多重量词、量词顺序</span><span class="go">开课</span></div>
+    <div class="sp"></div>
+    <div class="minor"><span class="chev"><svg width="12" height="12"><use href="#i-right"/></svg></span>往日总控</div>
+    <div class="minor"><span class="chev"><svg width="12" height="12"><use href="#i-right"/></svg></span>其他会话</div>
+    <div class="foot">
+      <div class="cyc"><b>C1 · 第 5 周</b> · 预计 01-12 收尾</div>
+      <div class="item"><svg width="16" height="16"><use href="#i-gear"/></svg>技能与设置</div>
+    </div>
+  </aside>
+  <div class="main"><b>总控 ▾</b><span style="float:right">上下文 0%</span></div>
+</div>
+</div>
+<div style="max-width:520px">
+<p class="cap">要点</p>
+<ol class="ch">
+<li><b>顶部 40px 拖动带</b>：左边只有红黄绿；◧ 贴侧栏右缘（x 226），和红黄绿同一中线。拖这条移动窗口，双击按系统设置放大；四边照常能拖改大小。</li>
+<li><b>品牌行</b>：头像和「学根」保持原样（用户 12-06 定），只是 ◧ 和放大镜不再挤在这一行。</li>
+<li><b>搜索一整行</b>：「🔍 搜索 ⌘K」30px 高细边框，点了原地变输入框（③），下面不跳。</li>
+<li><b>导航图标统一</b>：◉ ▦ ❒ ▤ 这些字符换成同一套 16px 线条图标（总控 = 房子、计划本 = 日历、书房 = 书、卡片 = 叠卡）。选中只铺浅灰底，不改字重、不变色。</li>
+<li><b>右边的数</b>统一 12px 灰；只有「要你做的事」用蓝色（卡片到期数）。总控的「0 / 2 项」不再整行蓝。</li>
+<li><b>科目</b>：标题 11px 灰，「＋ 科目」缩成一个 ＋ 图标（悬停提示「新建科目」）。文件夹用细线 ▾ ▸ 箭头代替实心三角；今天有课的科目名右边一个蓝点。</li>
+<li><b>科目下的一行</b>：「今天 / 明天」灰色小标签 + 课次和主题（以前只有「今天 D4」看不出讲什么）+ 右边蓝字动作（接着上课 / 开课）。主题过长省略号，悬停看全名。</li>
+<li><b>往日总控、其他会话</b>沉到底部，字号和颜色降一级，平时收着。</li>
+<li><b>底部</b>：周期一行 + 技能与设置，上面一条细分隔线，固定在最下面。</li>
+</ol>
+</div>
+</div>
+
+<h2>② 收起（⌘B 或点 ◧；窗口窄于 1400 时默认这样，点 ◧ 可临时展开）</h2>
+<div class="row">
+<div class="win w-rail">
+  <div class="band"><div class="lights"><i></i><i></i><i></i></div>
+    <div class="tgl" style="left:80px" title="展开侧栏 ⌘B"><svg width="17" height="17"><use href="#i-side"/></svg></div></div>
+  <aside class="rail">
+    <img src="xuegen-head.png" alt="">
+    <div class="ri" title="搜索 ⌘K"><svg width="16" height="16"><use href="#i-search"/></svg></div>
+    <div class="ri on" title="总控 · 0 / 2 项"><svg width="16" height="16"><use href="#i-home"/></svg></div>
+    <div class="ri" title="计划本"><svg width="16" height="16"><use href="#i-cal"/></svg></div>
+    <div class="ri" title="书房"><svg width="16" height="16"><use href="#i-book"/></svg></div>
+    <div class="ri" title="卡片 · 42 张到期"><svg width="16" height="16"><use href="#i-cards"/></svg><span class="b"></span></div>
+    <div class="rsep"></div>
+    <div class="sub" title="编程语言与编程范式 · 今天 D4">编<span class="b"></span></div>
+    <div class="sub" title="离散数学 · 明天 D5" style="margin-top:6px">离</div>
+    <div class="sp"></div>
+    <div class="ri" title="技能与设置"><svg width="16" height="16"><use href="#i-gear"/></svg></div>
+  </aside>
+  <div class="main"><b>总控 ▾</b></div>
+</div>
+<div style="max-width:520px">
+<ol class="ch">
+<li>◧ 在收起时移到红黄绿右边（x 80），仍在拖动带里。</li>
+<li>窄栏 52px：头像保持原样 44px、搜索、四个导航图标（36×32 点击区，悬停提示名称和数），要你做的事在图标右上角一个蓝点。</li>
+<li><b>新增</b>：科目在窄栏里显示成首字方块（「编」「离」），今天有课的带蓝点；点了开科目页。以前收起后科目全看不见。</li>
+<li>技能与设置贴底。</li>
+</ol>
+</div>
+</div>
+
+<h2>③ 搜索打开（点搜索行或 ⌘K）</h2>
+<div class="row">
+<div class="win w-open" style="height:300px">
+  <div class="band"><div class="lights"><i></i><i></i><i></i></div>
+    <div class="tgl" style="left:226px"><svg width="17" height="17"><use href="#i-side"/></svg></div></div>
+  <aside class="sb">
+    <div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div>
+    <div class="search on"><svg width="14" height="14"><use href="#i-search"/></svg><span>量词｜</span><kbd>Esc</kbd></div>
+    <div class="sec" style="margin-top:4px">会话 · 3 条</div>
+    <div class="kid" style="margin-left:4px;border-left:none"><span class="t">离散 D4 · 谓词、量词、否定</span><span class="tag">11-16</span></div>
+    <div class="kid" style="margin-left:4px;border-left:none"><span class="t">离散 D5 · 多重量词（补课）</span><span class="tag">11-30</span></div>
+    <div class="kid" style="margin-left:4px;border-left:none"><span class="t">总控 · 量词卡片分牌组（示例）</span><span class="tag">12-04</span></div>
+  </aside>
+  <div class="main"></div>
+</div>
+<p class="note" style="max-width:520px">输入框占搜索行原来的位置（同高 30px，蓝色焦点框，右边提示 Esc）。有字时导航和科目先隐藏，只列匹配的会话（按标题筛，同现在）；Esc 或清空回到 ①。</p>
+</div>
+
+<h2>尺寸表（给任务单用）</h2>
+<table>
+<tr><th>部位</th><th>现在</th><th>改后</th></tr>
+<tr><td>拖动带</td><td>40px（#300）</td><td>不变；◧ 展开 x 226 / 收起 x 80，top 6，28×28</td></tr>
+<tr><td>红黄绿</td><td>x 16, y 13</td><td>不变</td></tr>
+<tr><td>品牌行</td><td>头像 56px、「学根」22px</td><td>不变（用户定：头像保留原样）；行里只剩头像和「学根」</td></tr>
+<tr><td>搜索</td><td>标题带里一个放大镜图标</td><td>一行：高 30、边框 1px --rule、圆角 7、左图标 14、右 ⌘K 11px</td></tr>
+<tr><td>导航项</td><td>字符图标 ◉ ▦ ❒ ▤</td><td>高 32、圆角 7、16px 线条 SVG、间距 10；右侧数 12px --faint；待办数 --accent-11</td></tr>
+<tr><td>科目标题</td><td>「科目」13px +「＋ 科目」文字</td><td>11px --faint；＋ 图标 22×22</td></tr>
+<tr><td>科目文件夹</td><td>实心 ▼ ▶</td><td>线条箭头 14px；名称 13px / 600；今天有课蓝点 6px</td></tr>
+<tr><td>科目子行</td><td>「今天 D4」+ 接着上课</td><td>高 28、左缩进 15 + 1px 竖线；「今天 / 明天」12px --faint + 课次主题 + 右侧动作 12px 蓝</td></tr>
+<tr><td>往日总控 / 其他</td><td>和科目同级、同字号</td><td>沉底；12.5px --soft；箭头 12px</td></tr>
+<tr><td>底部</td><td>周期 + 技能与设置</td><td>上方 1px 分隔线；周期 12px；设置一行用齿轮图标</td></tr>
+<tr><td>窄栏</td><td>52px，只有导航字符</td><td>52px；头像 44（不变）；搜索；导航 36×32；科目首字方块 28×28 带蓝点；设置贴底</td></tr>
+</table>
+<p class="note">不改：中间对话区、页面切换逻辑、搜索的筛选规则、科目文件夹的展开记忆。「卡片」将来按已批的每日必做稿换成「每日必做」（#216），这版先保留「卡片」。浅色主题同一套尺寸，颜色走 Bear 变量。</p>
+</div></body></html>
