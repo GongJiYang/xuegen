@@ -3,7 +3,7 @@
  * 只通过它打开某条消息的一轮、读写草稿、提交、提示、追问、跳过和关栏。
  */
 
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 import { parseContent } from "../content/parse-content.js";
 import {
@@ -56,8 +56,10 @@ export function useAnswerPanel(opts: {
 } {
   const { messages, sessionFile, send } = opts;
   const [state, dispatch] = useReducer(answerReducer, initialAnswerPanel);
+  const inFlight = useRef(new Set<string>());
 
   useEffect(() => {
+    inFlight.current.clear();
     dispatch({ kind: "reset" });
   }, [sessionFile]);
 
@@ -111,17 +113,22 @@ export function useAnswerPanel(opts: {
       const question = currentQuestion(index);
       const answer = question?.draft.trim() ?? "";
       if (!question || question.pending !== null || answer === "") return;
+      const key = `${state.openKey}:${index}`;
+      if (inFlight.current.has(key)) return;
+      inFlight.current.add(key);
       const prior = priorText(question);
       dispatch({ kind: "submit", index });
-      void requestExercise({ kind: "grade", question: question.stem, answer, prior }).then((reply) => {
-        if (reply.ok) {
-          dispatch({ kind: "graded", index, verdict: reply.verdict ?? null, text: reply.text });
-        } else {
-          dispatch({ kind: "failed", index, error: reply.error });
-        }
-      });
+      void requestExercise({ kind: "grade", question: question.stem, answer, prior })
+        .then((reply) => {
+          if (reply.ok) {
+            dispatch({ kind: "graded", index, verdict: reply.verdict ?? null, text: reply.text });
+          } else {
+            dispatch({ kind: "failed", index, error: reply.error });
+          }
+        })
+        .finally(() => inFlight.current.delete(key));
     },
-    [currentQuestion],
+    [currentQuestion, state.openKey],
   );
 
   const hint = useCallback(
@@ -129,14 +136,19 @@ export function useAnswerPanel(opts: {
       const question = currentQuestion(index);
       if (!question || question.pending !== null) return;
       if (question.hints.length >= 3) return;
+      const key = `${state.openKey}:${index}`;
+      if (inFlight.current.has(key)) return;
+      inFlight.current.add(key);
       const prior = priorText(question);
       dispatch({ kind: "hint-requested", index });
-      void requestExercise({ kind: "hint", question: question.stem, prior }).then((reply) => {
-        if (reply.ok) dispatch({ kind: "hinted", index, text: reply.text });
-        else dispatch({ kind: "failed", index, error: reply.error });
-      });
+      void requestExercise({ kind: "hint", question: question.stem, prior })
+        .then((reply) => {
+          if (reply.ok) dispatch({ kind: "hinted", index, text: reply.text });
+          else dispatch({ kind: "failed", index, error: reply.error });
+        })
+        .finally(() => inFlight.current.delete(key));
     },
-    [currentQuestion],
+    [currentQuestion, state.openKey],
   );
 
   const skip = useCallback((index: number) => {
@@ -147,16 +159,19 @@ export function useAnswerPanel(opts: {
     (index: number, ask: string) => {
       const question = currentQuestion(index);
       if (!question || question.pending !== null || ask.trim() === "") return;
+      const key = `${state.openKey}:${index}`;
+      if (inFlight.current.has(key)) return;
+      inFlight.current.add(key);
       const prior = priorText(question);
       dispatch({ kind: "followup", index, ask });
-      void requestExercise({ kind: "followup", question: question.stem, followup: ask, prior }).then(
-        (reply) => {
+      void requestExercise({ kind: "followup", question: question.stem, followup: ask, prior })
+        .then((reply) => {
           if (reply.ok) dispatch({ kind: "followed-up", index, reply: reply.text });
           else dispatch({ kind: "failed", index, error: reply.error });
-        },
-      );
+        })
+        .finally(() => inFlight.current.delete(key));
     },
-    [currentQuestion],
+    [currentQuestion, state.openKey],
   );
 
   const statusOf = useCallback(

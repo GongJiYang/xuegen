@@ -78,6 +78,31 @@ describe("useAnswerPanel", () => {
     expect(h.requestExercise).toHaveBeenCalledTimes(1);
   });
 
+  it("ignores five hints fired in the same tick", () => {
+    h.requestExercise.mockReturnValue(new Promise(() => {}));
+    const { result } = render();
+
+    act(() => result.current.open("m0", 1));
+    act(() => {
+      for (let i = 0; i < 5; i += 1) result.current.hint(1);
+    });
+
+    expect(h.requestExercise).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores five submits fired in the same tick", () => {
+    h.requestExercise.mockReturnValue(new Promise(() => {}));
+    const { result } = render();
+
+    act(() => result.current.open("m0", 1));
+    act(() => result.current.draft(1, "2"));
+    act(() => {
+      for (let i = 0; i < 5; i += 1) result.current.submit(1);
+    });
+
+    expect(h.requestExercise).toHaveBeenCalledTimes(1);
+  });
+
   it("stops requesting hints after three", async () => {
     h.requestExercise.mockResolvedValue({ type: "exercise-reply", requestId: "x", ok: true, text: "提示" });
     const { result } = render();
