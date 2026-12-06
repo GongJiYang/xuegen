@@ -25,6 +25,8 @@ import type {
   UserMessageProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { exerciseStrings } from "../../core/exercise/strings.js";
+import { isSettled } from "../../core/exercise/view.js";
 import { courseIntroLines } from "../../core/board/course-intro.js";
 import { notesAt } from "../../core/chat/context-usage.js";
 import { useMotion } from "../../core/motion/index.js";
@@ -301,24 +303,19 @@ function statusKey(status: ToolActivityProps["call"]["status"]): "statusRunning"
   }
 }
 
-export function Exercise({ title, nodes, renderContent, onAnswer, onHint, onSkip }: ExerciseProps) {
+export function Exercise({ title, nodes, renderContent, status, onOpen }: ExerciseProps) {
   return (
     <Dialog title={title || strings.content.exerciseTitle}>
       {nodes.map((node, index) => (
         <div key={index}>{renderContent(node)}</div>
       ))}
       <div className="chicago-btns">
-        <button type="button" className="chicago-btn" onClick={onSkip}>
-          {strings.content.exerciseSkip}
-        </button>
-        <button type="button" className="chicago-btn" onClick={onHint}>
-          {strings.content.exerciseHint}
-        </button>
         <span className="chicago-def">
-          <button type="button" className="chicago-btn" onClick={onAnswer}>
-            {strings.content.exerciseAnswer}
+          <button type="button" className="chicago-btn" onClick={onOpen}>
+            {isSettled(status) ? exerciseStrings.viewGrading : exerciseStrings.goAnswer}
           </button>
         </span>
+        <span>{exerciseStrings.status[status]}</span>
       </div>
     </Dialog>
   );

@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { AnswerPanel } from "./answer-panel.js";
+import type { AnswerPanelView } from "../../core/exercise/view.js";
+import type { QuestionState, QuestionStatus } from "../../core/exercise/answer-state.js";
+
+afterEach(cleanup);
+
+function question(
+  index: number,
+  overrides: Partial<QuestionState> = {},
+): QuestionState {
+  return {
+    index,
+    stem: `第 ${index} 题的题干`,
+    draft: "",
+    status: "open" as QuestionStatus,
+    answer: null,
+    feedback: null,
+    hints: [],
+    followups: [],
+    pending: null,
+    error: null,
+    reported: false,
+    ...overrides,
+  };
+}
+
+function makeView(overrides: Partial<AnswerPanelView> = {}): AnswerPanelView {
+  return {
+    round: 1,
+    questions: [question(1), question(2)],
+    focus: 1,
+    onClose: vi.fn(),
+    onDraft: vi.fn(),
+    onFocus: vi.fn(),
+    onSubmit: vi.fn(),
+    onHint: vi.fn(),
+    onSkip: vi.fn(),
+    onFollowup: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("AnswerPanel", () => {
+  it("renders one section per question, open one has a textarea and the rest rows", () => {
+    const { container } = render(<AnswerPanel view={makeView()} />);
+    expect(container.querySelectorAll(".bear-ap-q")).toHaveLength(2);
+    const open = container.querySelector('.bear-ap-q[data-open="true"]');
+    expect(open?.querySelector("textarea.bear-ap-input")).toBeTruthy();
+    expect(container.querySelectorAll(".bear-ap-row")).toHaveLength(1);
+  });
+
+  it("focuses a collapsed question when its row is clicked", () => {
+    const onFocus = vi.fn();
+    const { container } = render(<AnswerPanel view={makeView({ onFocus })} />);
+    fireEvent.click(container.querySelector(".bear-ap-row")!);
+    expect(onFocus).toHaveBeenCalledWith(2);
+  });
+
+  it("reports drafts and Cmd+Enter submits", () => {
+    const onDraft = vi.fn();
+    const onSubmit = vi.fn();
+    render(<AnswerPanel view={makeView({ onDraft, onSubmit })} />);
+    const field = document.querySelector("textarea.bear-ap-input") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "答案" } });
+    expect(onDraft).toHaveBeenCalledWith(1, "答案");
+    fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+    expect(onSubmit).toHaveBeenCalledWith(1);
+  });
+
+  it("closes on Escape", () => {
+    const onClose = vi.fn();
+    render(<AnswerPanel view={makeView({ onClose })} />);
+    fireEvent.keyDown(screen.getByRole("complementary"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("clamps a long answer behind 展开 until expanded", () => {
+    const long = "答".repeat(130);
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          questions: [
+            question(1, { status: "right", answer: long, feedback: "好" }),
+            question(2),
+          ],
+        })}
+      />,
+    );
+    const mine = container.querySelector(".bear-ap-mine") as HTMLElement;
+    expect(mine.hasAttribute("data-clamp")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "展开" }));
+    expect(mine.hasAttribute("data-clamp")).toBe(false);
+  });
+
+  it("shows a retry when grading failed", () => {
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          questions: [question(1, { status: "open", error: "批改超时" })],
+        })}
+      />,
+    );
+    expect(container.textContent).toContain("没批改成 · 重试");
+  });
+
+  it("marks 回到课上 primary when every question is settled", () => {
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          questions: [
+            question(1, { status: "right", answer: "甲" }),
+            question(2, { status: "partial", answer: "乙" }),
+          ],
+        })}
+      />,
+    );
+    const back = container.querySelector(".bear-ap-back") as HTMLElement;
+    expect(back.className).toContain("is-primary");
+    expect(container.querySelector(".bear-ap-foot")?.textContent).toContain("交完 2 / 2");
+  });
+});

@@ -17,6 +17,7 @@ import { splitStyleTag } from "./style-prefix.js";
 import { stripLeadingNote } from "./strip-note.js";
 import { domainQuestion } from "../board/domain.js";
 import type { ContentNode } from "../content/nodes.js";
+import type { QuestionStatus } from "../exercise/answer-state.js";
 import type { ContentRenderers, SkinSlots } from "../../skins/contract.js";
 
 interface MessageRendererProps {
@@ -26,12 +27,10 @@ interface MessageRendererProps {
   thinking: boolean;
   /** Resend the last user message; shown on the answer's 重试 button. */
   onRetry: () => void;
-  /** Focus the composer and mark question `index` as being answered (B10). */
-  onExerciseAnswer(index: number): void;
-  /** Ask 学根 for a hint on question `index`. */
-  onExerciseHint(index: number): void;
-  /** Skip question `index`. */
-  onExerciseSkip(index: number): void;
+  /** The status of question `index` in this message's answer panel. */
+  exerciseStatus(index: number): QuestionStatus;
+  /** Open the answer panel with the cursor on question `index`. */
+  onExerciseOpen(index: number): void;
 }
 
 /** Render one message using the active skin's slots. */
@@ -41,9 +40,8 @@ export function MessageRenderer({
   message,
   thinking,
   onRetry,
-  onExerciseAnswer,
-  onExerciseHint,
-  onExerciseSkip,
+  exerciseStatus,
+  onExerciseOpen,
 }: MessageRendererProps): ReactNode {
   const nodes = useMemo(() => parseContent(message.markdown), [message.markdown]);
   const [copied, setCopied] = useState(false);
@@ -88,9 +86,8 @@ export function MessageRenderer({
           nodes={parseContent(node.body)}
           renderContent={(inner) => <content.Node node={inner} />}
           index={index}
-          onAnswer={() => onExerciseAnswer(index)}
-          onHint={() => onExerciseHint(index)}
-          onSkip={() => onExerciseSkip(index)}
+          status={exerciseStatus(index)}
+          onOpen={() => onExerciseOpen(index)}
         />
       );
     }

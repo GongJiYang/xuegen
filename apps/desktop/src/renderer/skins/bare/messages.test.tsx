@@ -138,9 +138,8 @@ describe("Bare Thread thinking indicator", () => {
           message={message}
           thinking={isThinking}
           onRetry={() => undefined}
-          onExerciseAnswer={() => undefined}
-          onExerciseHint={() => undefined}
-          onExerciseSkip={() => undefined}
+          exerciseStatus={() => "open"}
+          onExerciseOpen={() => undefined}
         />
       ),
     };
