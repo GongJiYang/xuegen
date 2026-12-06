@@ -17,6 +17,8 @@ export function FolderView(props: {
   onPage(page: NavPage): void;
   onPickSession(file: string): void;
   customApi: CustomFoldersApi;
+  onOpenSubject?: ((id: string) => void) | undefined;
+  subjectId?: string | null;
 }): ReactElement {
   const { folder, defaultOpen, onPage, onPickSession, customApi } = props;
   const [open, setOpen] = useState(defaultOpen);
@@ -26,6 +28,7 @@ export function FolderView(props: {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(folder.name);
   const id = customIdOf(folder);
+  const subjectId = folder.key.startsWith("subject:") ? folder.key.slice("subject:".length) : null;
   const rows = showAll ? folder.rows : folder.rows.slice(0, 3);
 
   const saveRename = (): void => {
@@ -72,14 +75,30 @@ export function FolderView(props: {
         <div className="bear-side-folder-headrow">
           <button
             type="button"
-            className="bear-side-item bear-side-folder-head"
+            className="bear-side-caret-btn"
+            aria-label="展开 / 收起"
             aria-expanded={open}
-            title={folder.name}
             onClick={() => setOpen((value) => !value)}
           >
             <span className="bear-side-glyph bear-side-caret" aria-hidden="true">
               {open ? "▼" : "▶"}
             </span>
+          </button>
+          <button
+            type="button"
+            className={
+              "bear-side-item bear-side-folder-head" +
+              (subjectId !== null && props.subjectId === subjectId ? " is-on" : "")
+            }
+            title={folder.name}
+            onClick={() => {
+              if (subjectId !== null && props.onOpenSubject !== undefined) {
+                props.onOpenSubject(subjectId);
+              } else {
+                setOpen((value) => !value);
+              }
+            }}
+          >
             <span className="bear-side-text">{folder.name}</span>
             {folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />}
           </button>
