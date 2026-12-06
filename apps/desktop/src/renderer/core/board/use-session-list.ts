@@ -9,12 +9,18 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { SessionMeta } from "@shared/data-protocol.js";
+import type { CycleLesson, SessionMeta } from "@shared/data-protocol.js";
 import type { DesktopSettings } from "@shared/protocol.js";
 import type { SessionsView } from "../../skins/contract.js";
 import type { ChatController } from "../chat/useChat.js";
 import * as client from "../client.js";
-import { sessionGroups, roleOfRow, type SessionListContext } from "./session-list.js";
+import {
+  mergeLessons,
+  previousMonth,
+  roleOfRow,
+  sessionGroups,
+  type SessionListContext,
+} from "./session-list.js";
 import { otherSessions } from "../other-sessions/view.js";
 import { openCourses } from "./open-courses.js";
 import { todayKey } from "../today.js";
@@ -44,7 +50,22 @@ export function useSessionList(
   const [open, setOpen] = useState(false);
   const [metas, setMetas] = useState<MetasState>({ status: "loading" });
   const [others, setOthers] = useState<{ label: string; sessions: SessionMeta[] }[]>([]);
+  const [olderLessons, setOlderLessons] = useState<Record<string, CycleLesson[]> | null>(null);
   const file = controller.sessionFile;
+  const olderMonth = useMemo(() => previousMonth(todayKey().slice(0, 7)), []);
+
+  // A lesson pinned near a month's edge may be planned in the previous month;
+  // load that month too so a pin can find its content regardless of date.
+  useEffect(() => {
+    const run = { cancelled: false };
+    void client.data({ kind: "cycle.month", month: olderMonth }).then((result) => {
+      if (run.cancelled) return;
+      setOlderLessons(result.ok ? result.data.lessons : {});
+    });
+    return () => {
+      run.cancelled = true;
+    };
+  }, [olderMonth]);
 
   // Fetch on the first run, whenever the session file changes, and whenever
   // the list opens. setState fires only from the promise/microtask, never
@@ -93,9 +114,16 @@ export function useSessionList(
       courseSessions: settings.courseSessions,
       // The cycle's short names win; a course never in the cycle keeps its title.
       courseNames: { ...titles, ...(month?.names ?? {}) },
-      lessons: month?.lessons ?? {},
+      lessons: olderLessons === null ? (month?.lessons ?? {}) : mergeLessons(olderLessons, month?.lessons ?? {}),
     };
-  }, [file, cycle.month.state, courses.state, settings.controlSessions, settings.courseSessions]);
+  }, [
+    file,
+    cycle.month.state,
+    courses.state,
+    settings.controlSessions,
+    settings.courseSessions,
+    olderLessons,
+  ]);
 
   const groups = useMemo(() => {
     if (metas.status !== "ready") return [];

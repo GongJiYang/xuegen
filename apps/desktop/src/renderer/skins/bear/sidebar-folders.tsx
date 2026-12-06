@@ -10,7 +10,7 @@ function customIdOf(folder: Folder): string | null {
   return folder.custom ? folder.key.slice("custom:".length) : null;
 }
 
-/** One 科目 folder: its head, today's lesson, recent sessions and 「在 X 里问」. */
+/** One 科目 folder: its head, today's lesson and recent sessions. */
 export function FolderView(props: {
   folder: Folder;
   defaultOpen: boolean;
@@ -26,7 +26,7 @@ export function FolderView(props: {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(folder.name);
   const id = customIdOf(folder);
-  const rows = showAll ? folder.rows : folder.rows.slice(0, 5);
+  const rows = showAll ? folder.rows : folder.rows.slice(0, 3);
 
   const saveRename = (): void => {
     if (id !== null && draft.trim() !== "") customApi.rename(id, draft);
@@ -77,8 +77,8 @@ export function FolderView(props: {
             title={folder.name}
             onClick={() => setOpen((value) => !value)}
           >
-            <span className="bear-side-glyph" aria-hidden="true">
-              {open ? "▾" : "▸"}
+            <span className="bear-side-glyph bear-side-caret" aria-hidden="true">
+              {open ? "▼" : "▶"}
             </span>
             <span className="bear-side-text">{folder.name}</span>
             {folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />}
@@ -119,26 +119,30 @@ export function FolderView(props: {
         </div>
       )}
       {open && (
-        <>
+        <div className="bear-side-folder-kids">
           {folder.today !== null && (
             <button
               type="button"
-              className={"bear-side-item bear-side-sub" + (folder.today.active ? " is-on" : "")}
+              className={
+                "bear-side-item bear-side-sub bear-side-today" + (folder.today.active ? " is-on" : "")
+              }
               title={folder.today.full}
               onClick={() => {
                 onPage("session");
                 folder.today?.open();
               }}
             >
-              {folder.today.label === "" ? (
-                folder.today.started ? navStrings.continueLesson : navStrings.startLesson
+              <span className="bear-side-lesson">{navStrings.todayRow}</span>
+              <span className="bear-side-topic">
+                {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
+              </span>
+              {folder.today.busy ? (
+                <span className="bear-side-busy">{navStrings.busy}</span>
               ) : (
-                <>
-                  {navStrings.lessonPrefix}
-                  {folder.today.label}
-                </>
+                <span className="bear-side-go">
+                  {folder.today.started ? navStrings.continueLesson : navStrings.startLesson}
+                </span>
               )}
-              {folder.today.busy && <span className="bear-side-busy">{navStrings.busy}</span>}
             </button>
           )}
           {rows.map((row) => (
@@ -154,27 +158,23 @@ export function FolderView(props: {
                 onPickSession(row.file);
               }}
             >
-              {row.title}
+              {row.lesson !== null ? (
+                <>
+                  <span className="bear-side-lesson">{row.lesson}</span>
+                  <span className="bear-side-date">{row.date}</span>
+                  <span className="bear-side-topic">{row.topic}</span>
+                </>
+              ) : (
+                row.title
+              )}
             </button>
           ))}
-          {folder.rows.length > 5 && (
+          {folder.rows.length > 3 && (
             <button type="button" className="bear-side-more" onClick={() => setShowAll((value) => !value)}>
-              {showAll ? navStrings.less : navStrings.more}
+              {showAll ? navStrings.less : navStrings.older(folder.rows.length - 3)}
             </button>
           )}
-          {folder.ask !== null && (
-            <button
-              type="button"
-              className="bear-side-ask"
-              onClick={() => {
-                onPage("session");
-                folder.ask?.();
-              }}
-            >
-              {navStrings.askIn(folder.name)}
-            </button>
-          )}
-        </>
+        </div>
       )}
     </div>
   );

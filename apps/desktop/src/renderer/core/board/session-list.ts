@@ -111,6 +111,42 @@ function pinHead(pin: string): string {
   return pinParts(pin).head;
 }
 
+/** A lesson by course + id, first on its own day and then across every loaded date. */
+export function findLesson(
+  ctx: SessionListContext,
+  slug: string,
+  id: string,
+  date: string,
+): CycleLesson | undefined {
+  const onDay = ctx.lessons[date]?.find((item) => item.course === slug && item.id === id);
+  if (onDay !== undefined) return onDay;
+  for (const lessons of Object.values(ctx.lessons)) {
+    const found = lessons.find((item) => item.course === slug && item.id === id);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** Two months' lessons: the earlier month first, a shared date's rows concatenated. */
+export function mergeLessons(
+  earlier: Record<string, CycleLesson[]>,
+  later: Record<string, CycleLesson[]>,
+): Record<string, CycleLesson[]> {
+  const merged: Record<string, CycleLesson[]> = { ...earlier };
+  for (const [date, lessons] of Object.entries(later)) {
+    merged[date] = [...(merged[date] ?? []), ...lessons];
+  }
+  return merged;
+}
+
+/** The `YYYY-MM` before a `YYYY-MM`, or the input when it is not a month. */
+export function previousMonth(month: string): string {
+  const [year, number] = month.split("-").map(Number);
+  if (!year || !number) return month;
+  if (number === 1) return `${year - 1}-12`;
+  return `${year}-${String(number - 1).padStart(2, "0")}`;
+}
+
 /** The guard role a row's session opens with (see `SessionRole` in shared/protocol). */
 export function roleOfRow(row: SessionRow | undefined): SessionRole {
   if (row?.kind === "control") return { kind: "control" };
@@ -146,8 +182,7 @@ function rowTitle(
   if (kind === "course" && meta.pin !== null) {
     // 「离散 D2」→ the lesson id after the course's short name; a bare id keeps itself.
     const { id } = pinParts(meta.pin);
-    const lesson =
-      slug === null ? undefined : ctx.lessons[date]?.find((item) => item.course === slug && item.id === id);
+    const lesson = slug === null ? undefined : findLesson(ctx, slug, id, date);
     return lesson ? `${id} ${lesson.content}` : id;
   }
   if (kind === "course") {

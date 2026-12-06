@@ -22,6 +22,12 @@ export interface FolderRow {
   title: string;
   time: string;
   current: boolean;
+  /** The lesson id parsed from a course row's title, e.g. "D4"; null for non-course rows. */
+  lesson: string | null;
+  /** 「MM-DD」 of the session group. */
+  date: string;
+  /** Short lesson topic, e.g. "抽象机语义"; "" when the title names none. */
+  topic: string;
 }
 
 export interface Folder {
@@ -37,14 +43,14 @@ export interface Folder {
     label: string;
     /** The full course label, for the hover title. */
     full: string;
+    /** Today's short lesson topic, e.g. "效率、高阶编程"; "" when none. */
+    topic: string;
     busy: boolean;
     active: boolean;
     /** 今天已有这门课的课程会话。 */
     started: boolean;
     open: () => void;
   } | null;
-  /** 「＋ 在 X 里问」; null for folders with no subject or no domain sink. */
-  ask: (() => void) | null;
   dot: "today" | "none";
 }
 
@@ -57,7 +63,7 @@ export interface CustomFolder {
 export interface BuildFoldersInput {
   groups: SessionsView["groups"];
   courses: SidebarCourse[];
-  courseRows: { slug: string; label: string }[];
+  courseRows: { slug: string; label: string; topic?: string | null }[];
   domains: DomainSource | null;
   custom: CustomFolder[];
   /** `YYYY-MM-DD` of today, for placing today's 总控 row; defaults to the newest group's day. */
@@ -74,6 +80,13 @@ export function lessonOnly(label: string): string {
 export function lessonPart(label: string): string {
   const cut = label.lastIndexOf(" ");
   return cut < 0 ? "" : label.slice(cut + 1);
+}
+
+/** The short lesson topic: after a full-width colon, else without a leading "ChN §x". */
+export function shortTopic(content: string): string {
+  const cut = content.lastIndexOf("：");
+  if (cut >= 0) return content.slice(cut + 1).trim();
+  return content.replace(/^(?:Ch\d+\s*)?(?:§[\d.–\-、，,]+\s*)?/, "").trim();
 }
 
 /** The part of a course label before its parenthetical edition hint. */
@@ -165,6 +178,9 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         title: row.title,
         time: row.time,
         current: row.current,
+        lesson: null,
+        date: group.date.slice(5),
+        topic: "",
       };
       // Today's 总控 session is the one on screen; earlier days' sessions stay
       // reachable under 「往日总控」 (collapsed, since no row is current/today).
@@ -185,17 +201,21 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         continue;
       }
       if (row.kind === "course" && row.slug !== null) {
-        draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(folderRow);
+        const match = /^((?:R\d+-)?D\d+)(?:\s+(.*))?$/.exec(row.title);
+        if (match === null) {
+          draft("other", navStrings.other, false, null).rows.push(folderRow);
+          continue;
+        }
+        const lesson = match[1] ?? row.title;
+        const parsed: FolderRow = {
+          ...folderRow,
+          lesson,
+          topic: shortTopic(match[2] ?? ""),
+        };
+        draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
       }
-      if (row.kind === "domain" && row.slug !== null) {
-        const subject = domains?.domains.find((domain) => domain.id === row.slug);
-        const key = `subject:${row.slug}`;
-        const found = draft(key, subject?.title ?? row.tag, false, row.slug);
-        if (subject !== undefined) found.name = subject.title;
-        found.rows.push(folderRow);
-        continue;
-      }
+      // 领域问答以后进科目页「问这门课」；在这里统一进「其他」。
       draft("other", navStrings.other, false, null).rows.push(folderRow);
     }
   }
@@ -215,6 +235,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     todayByKey.set(key, {
       label: lessonPart(course.label),
       full: course.label,
+      topic: shortTopic(input.courseRows.find((row) => row.slug === slug)?.topic ?? ""),
       busy: course.busy,
       active: course.active,
       // A `course:` tab only exists for a course opened today (session-tabs
@@ -228,7 +249,6 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
 
   const folders: Folder[] = [...drafts.values()].map((found) => {
     const today = todayByKey.get(found.key) ?? null;
-    const subjectId = found.subjectId;
     const todaySlug = todaySlugByKey.get(found.key);
     // The course tab already proves it: the session list only covers the open
     // session's workspace and misses a brand-new transcript until it is written,
@@ -257,7 +277,6 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       custom: found.custom,
       rows,
       today: today === null ? null : { ...today, started },
-      ask: subjectId !== null && domains !== null ? () => domains.open(subjectId) : null,
       dot: today !== null ? "today" : "none",
     };
   });
