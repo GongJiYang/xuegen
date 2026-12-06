@@ -43,15 +43,7 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
   });
 
-  it("makes the search and toggle buttons a 28px target", () => {
-    const search = rule(`${PREFIX}.bear-side-search-btn`).replace(/\s+/g, " ");
-    expect(search).toContain("width:28px");
-    expect(search).toContain("height:28px");
-    expect(search).toContain("display:inline-flex");
-    expect(search).toContain("align-items:center");
-    expect(search).toContain("justify-content:center");
-    expect(search).not.toContain("margin-left:auto");
-
+  it("makes the toggle a 28px target", () => {
     const toggle = rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ");
     expect(toggle).toContain("width:28px");
     expect(toggle).toContain("height:28px");
@@ -80,8 +72,11 @@ describe("bear sidebar layout in CSS", () => {
     const chrome = rule(`${inset}.bear-side-chrome`).replace(/\s+/g, " ");
     expect(chrome).toContain("position:fixed");
     expect(chrome).toContain("top:6px");
-    expect(chrome).toContain("left:80px");
+    expect(chrome).toContain("left:224px");
     expect(chrome).toContain("-webkit-app-region:no-drag");
+    expect(rule(`${inset}.bear-side[data-collapsed] .bear-side-chrome`).replace(/\s+/g, " ")).toContain(
+      "left:80px",
+    );
 
     const controls = rule(`${inset}.bear-app button, ${inset}.bear-app input, ${inset}.bear-app a`).replace(
       /\s+/g,

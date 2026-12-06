@@ -1,4 +1,5 @@
 // BearSidebar：品牌、今天 / 计划本 / 书房 / 卡片、科目文件夹、收起态与角标。
+import { useState, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -457,13 +458,13 @@ describe("BearSidebar 搜索", () => {
     ];
   }
 
-  it("搜索按钮用内联 SVG 图标", () => {
+  it("搜索行用内联 SVG 图标", () => {
     renderSidebar({ folders: folders() });
     const button = screen.getByRole("button", { name: navStrings.search });
     const svg = button.querySelector("svg");
     expect(svg).not.toBeNull();
-    expect(svg?.getAttribute("width")).toBe("18");
-    expect(svg?.getAttribute("height")).toBe("18");
+    expect(svg?.getAttribute("width")).toBe("14");
+    expect(svg?.getAttribute("height")).toBe("14");
   });
 
   it("点搜索按钮出搜索框", async () => {
@@ -503,23 +504,71 @@ describe("BearSidebar 搜索", () => {
   });
 });
 
-/** 外观返修 B：◧ 与放大镜挪到顶部标题带的 .bear-side-chrome 里。 */
-describe("BearSidebar 顶部标题带", () => {
-  it("收起按钮和搜索按钮都在 .bear-side-chrome 里、不在品牌行里，且收起按钮在前", () => {
+/** 外观返修 E：◧ 只留标题带，搜索做成侧栏里的一整行。 */
+describe("BearSidebar 搜索行", () => {
+  function CollapsedShell(): ReactElement {
+    const [collapsed, setCollapsed] = useState(true);
+    return (
+      <BearSidebar
+        view={view()}
+        page={"session" as NavPage}
+        onPage={vi.fn()}
+        collapsed={collapsed}
+        onToggle={() => setCollapsed((value) => !value)}
+        onOpenTool={vi.fn() as never}
+        tiles={[]}
+        folders={[]}
+        customApi={customApi()}
+        onPickSession={vi.fn()}
+      />
+    );
+  }
+
+  it("展开时 .bear-side-chrome 里只有 ◧；搜索行在品牌后、总控前，文字含搜索与 ⌘K", () => {
     const { container } = renderSidebar();
     const chrome = container.querySelector(".bear-side-chrome");
-    expect(chrome).not.toBeNull();
+    expect(chrome?.querySelectorAll("button")).toHaveLength(1);
+    expect(chrome?.querySelector(".bear-side-toggle")).not.toBeNull();
+    expect(chrome?.querySelector(".bear-side-search-btn")).toBeNull();
+
     const brand = container.querySelector(".bear-side-brand");
+    const row = container.querySelector(".bear-side-searchrow");
+    const today = screen.getByTitle(navStrings.today);
     expect(brand).not.toBeNull();
+    expect(row).not.toBeNull();
+    if (brand === null || row === null) return;
+    expect(brand.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.textContent).toContain(navStrings.searchRow);
+    expect(row.textContent).toContain("⌘K");
+  });
 
-    const toggle = screen.getByRole<HTMLButtonElement>("button", { name: navStrings.collapse });
-    const search = screen.getByRole<HTMLButtonElement>("button", { name: navStrings.search });
-    expect(chrome?.contains(toggle)).toBe(true);
-    expect(chrome?.contains(search)).toBe(true);
-    expect(brand?.contains(toggle)).toBe(false);
-    expect(brand?.contains(search)).toBe(false);
+  it("点搜索行在同一位置换成输入框；Esc 后搜索行回来", async () => {
+    const { container } = renderSidebar();
+    const row = container.querySelector(".bear-side-searchrow");
+    expect(row).not.toBeNull();
+    await userEvent.click(row as Element);
+    const input = container.querySelector("input.bear-side-search");
+    expect(input).not.toBeNull();
+    expect(container.querySelector(".bear-side-searchrow")).toBeNull();
+    const brand = container.querySelector(".bear-side-brand");
+    const today = screen.getByTitle(navStrings.today);
+    if (brand === null || input === null) return;
+    expect(brand.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(input.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    const buttons = Array.from(chrome?.querySelectorAll("button") ?? []);
-    expect(buttons.indexOf(toggle)).toBeLessThan(buttons.indexOf(search));
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(container.querySelector(".bear-side-searchrow")).not.toBeNull();
+    expect(container.querySelector("input.bear-side-search")).toBeNull();
+  });
+
+  it("收起时有搜索图标，点它侧栏展开并打开输入框", async () => {
+    render(<CollapsedShell />);
+    const icon = screen.getByRole("button", { name: navStrings.search });
+    expect(icon.classList.contains("bear-side-searchicon")).toBe(true);
+
+    await userEvent.click(icon);
+    expect(document.querySelector(".bear-side[data-collapsed]")).toBeNull();
+    expect(document.querySelector("input.bear-side-search")).not.toBeNull();
   });
 });

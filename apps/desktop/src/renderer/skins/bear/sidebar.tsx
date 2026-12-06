@@ -108,16 +108,53 @@ export function BearSidebar(props: {
         >
           ◧
         </button>
+      </div>
+      <div className="bear-side-brand">
+        <img className="bear-side-logo" src={logo} alt="" />
+        {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
+      </div>
+      {!collapsed && !search.open && (
+        <button type="button" className="bear-side-searchrow" aria-label={navStrings.search} onClick={search.toggle}>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
+          <span className="bear-side-searchrow-text">{navStrings.searchRow}</span>
+          <kbd className="bear-side-searchrow-key">⌘K</kbd>
+        </button>
+      )}
+      {!collapsed && search.open && (
+        <input
+          className="bear-side-search"
+          placeholder={navStrings.searchPlaceholder}
+          value={search.query}
+          autoFocus
+          onChange={(event) => search.setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") search.close();
+          }}
+        />
+      )}
+      {collapsed && (
         <button
           type="button"
-          className="bear-side-search-btn"
+          className="bear-side-item bear-side-searchicon"
+          title={navStrings.search}
           aria-label={navStrings.search}
-          title="⌘K"
           onClick={search.toggle}
         >
           <svg
-            width="18"
-            height="18"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -129,11 +166,7 @@ export function BearSidebar(props: {
             <path d="M20 20l-4-4" />
           </svg>
         </button>
-      </div>
-      <div className="bear-side-brand">
-        <img className="bear-side-logo" src={logo} alt="" />
-        {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
-      </div>
+      )}
       <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
         <Item
           label={navStrings.today}
@@ -171,18 +204,6 @@ export function BearSidebar(props: {
           badge={badge("anki", "Anki ")}
           onClick={() => onPage("cards")}
         />
-        {!collapsed && search.open && (
-          <input
-            className="bear-side-search"
-            placeholder={navStrings.searchPlaceholder}
-            value={search.query}
-            autoFocus
-            onChange={(event) => search.setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") search.close();
-            }}
-          />
-        )}
         {!collapsed && (
           <div className="bear-side-group">
             <span className="bear-side-group-label">{navStrings.subjects}</span>
