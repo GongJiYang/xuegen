@@ -36,9 +36,9 @@ function skipOf(course: CourseOutline, chapter: OutlineChapter): string | null {
 }
 
 function markText(mark: LessonMark): string {
-  return mark.state === "done"
-    ? subjectStrings.lessonDone(mark.id, mark.dateLabel)
-    : subjectStrings.lessonPlanned(mark.id, mark.dateLabel);
+  if (mark.state === "done") return subjectStrings.lessonDone(mark.id, mark.dateLabel);
+  if (mark.state === "partial") return `◐ ${subjectStrings.lessonPartial(mark.id)}`;
+  return subjectStrings.lessonPlanned(mark.id, mark.dateLabel);
 }
 
 function Bar({ chapter }: { chapter: OutlineChapter }): ReactElement {
@@ -60,7 +60,10 @@ function SectionRow(props: {
   const { section, onOpenConcept } = props;
   return (
     <div className="bear-sp-sec">
-      <span className="bear-sp-sec-title">
+      <span
+        className="bear-sp-sec-title"
+        title={`${section.label} ${section.title}`.trim()}
+      >
         <span className="bear-sp-sec-label">{section.label}</span>
         <span className="bear-sp-sec-name">{section.title}</span>
       </span>

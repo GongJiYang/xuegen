@@ -10,6 +10,8 @@ export function chapterState(
   const taught = sections.filter((section) => section.lessons.length > 0);
   const done = (section: OutlineSection): boolean =>
     section.lessons.every((lesson) => lesson.state === "done");
+  const half = (section: OutlineSection): boolean =>
+    section.lessons.some((lesson) => lesson.state === "partial");
   const doneSections = taught.filter(done);
   const donePages = doneSections.reduce(
     (sum, section) => sum + (section.to - section.from + 1),
@@ -19,6 +21,14 @@ export function chapterState(
   if (doneSections.length === taught.length) {
     const ids = [...new Set(taught.flatMap((section) => section.lessons.map((lesson) => lesson.id)))];
     return { state: "done", status: subjectStrings.chapterDone(ids), donePages };
+  }
+  const partial = taught.find(half);
+  if (partial !== undefined) {
+    return {
+      state: "partial",
+      status: subjectStrings.chapterPartial(partial.label),
+      donePages,
+    };
   }
   if (doneSections.length > 0) {
     const pending = taught.find((section) => !done(section));
