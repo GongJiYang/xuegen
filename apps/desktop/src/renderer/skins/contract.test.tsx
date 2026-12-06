@@ -196,7 +196,6 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
           onRunCommand={noop}
           onCloseCommands={noop}
           onInput={noop}
-          answering={null}
           focusRequest={0}
           lessonActions={[
             { label: strings.lesson.summary, hint: strings.lesson.summaryHint, run: noop, options: [] },

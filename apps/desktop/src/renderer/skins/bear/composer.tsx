@@ -74,8 +74,6 @@ export function Composer({
   onRunCommand,
   onCloseCommands,
   onInput,
-  answering,
-  onCancelAnswer,
   focusRequest,
   lessonActions,
 }: ComposerProps) {
@@ -241,11 +239,7 @@ export function Composer({
   // into 发送, which queues the text as a follow-up while the answer streams.
   const showStop = streaming && !hasText;
   const sendDisabled = disabled || !hasText;
-  const placeholder = disabled
-    ? strings.input.placeholderDisabled
-    : answering !== null
-      ? strings.input.answerPlaceholder
-      : strings.input.placeholderShort;
+  const placeholder = disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort;
 
   return (
     <div className="bear-composer">
@@ -269,16 +263,6 @@ export function Composer({
         </div>
       )}
       <div className="bear-ccard">
-        {answering !== null && (
-          <div className="bear-answering" role="status">
-            <span>{strings.content.answering(answering)}</span>
-            {onCancelAnswer && (
-              <button type="button" className="bear-answering-cancel" onClick={onCancelAnswer}>
-                {strings.input.cancelAnswer}
-              </button>
-            )}
-          </div>
-        )}
         <div className="bear-crow">
           <button
             type="button"

@@ -34,7 +34,6 @@ export function Composer({
   onRunCommand,
   onCloseCommands,
   onInput,
-  answering,
   focusRequest,
   lessonActions,
   defaultStyleLabel,
@@ -203,11 +202,6 @@ export function Composer({
         )}
         <span>{streaming ? strings.input.streaming : strings.input.slashHint}</span>
       </div>
-      {answering !== null && (
-        <div className="chicago-answering" role="status">
-          {strings.content.answering(answering)}
-        </div>
-      )}
       {unknownCommand && (
         <div className="chicago-cslash-hint" role="alert">
           {strings.commands.unknown}

@@ -36,7 +36,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onRunCommand: vi.fn(),
     onCloseCommands: vi.fn(),
     onInput: vi.fn(),
-    answering: null,
     focusRequest: 0,
     lessonActions: [],
     defaultStyleLabel: "默认",

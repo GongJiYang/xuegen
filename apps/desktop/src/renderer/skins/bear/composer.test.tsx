@@ -5,7 +5,7 @@
  * flag), a double-click must not fire two sends, an Enter that only picks an IME
  * candidate never sends, Escape stops a running answer even with a draft in the
  * field (and puts withdrawn queued messages back into an empty field), the `/` menu
- * takes arrows/Enter, and the 「正在回答：第 N 题」 banner / focusRequest wiring work.
+ * takes arrows/Enter, and the focusRequest wiring works.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,7 +53,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onRunCommand: vi.fn(),
     onCloseCommands: vi.fn(),
     onInput: vi.fn(),
-    answering: null,
     focusRequest: 0,
     lessonActions: [],
     defaultStyleLabel: "默认",
@@ -223,9 +222,9 @@ describe("Bear composer", () => {
     expect(onRunCommand).toHaveBeenCalledWith(MAKE_CARDS);
   });
 
-  it("shows the 「正在回答：第 N 题」 banner while answering", () => {
-    render(<Composer {...baseProps({ answering: 2 })} />);
-    expect(screen.getByText(strings.content.answering(2))).toBeTruthy();
+  it("no longer renders the old answering banner", () => {
+    const { container } = render(<Composer {...baseProps()} />);
+    expect(container.querySelector(".bear-answering")).toBeNull();
   });
 
   it("focuses the field when core bumps focusRequest", () => {

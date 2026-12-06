@@ -34,7 +34,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onRunCommand: vi.fn(),
     onCloseCommands: vi.fn(),
     onInput: vi.fn(),
-    answering: null,
     focusRequest: 0,
     lessonActions: [],
     defaultStyleLabel: "默认",
@@ -144,16 +143,6 @@ describe("Chicago composer", () => {
     await userEvent.keyboard("{Escape}");
     expect(onCloseCommands).toHaveBeenCalledTimes(1);
     expect(onStop).not.toHaveBeenCalled();
-  });
-
-  it("shows the 「正在回答：第 N 题」 banner while answering (B10)", () => {
-    render(<Composer {...baseProps({ answering: 2 })} />);
-    expect(screen.getByText(strings.content.answering(2))).toBeTruthy();
-  });
-
-  it("hides the answering banner when no question is being answered", () => {
-    render(<Composer {...baseProps({ answering: null })} />);
-    expect(screen.queryByText(strings.content.answering(1))).toBeNull();
   });
 
   it("focuses the field when core bumps focusRequest (B10)", () => {
