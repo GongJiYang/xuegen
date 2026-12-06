@@ -3,6 +3,7 @@ import type { Folder } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { IconChevron } from "./side-icons.js";
 
 const SESSION_MIME = "text/x-xuegen-session";
 
@@ -80,8 +81,12 @@ export function FolderView(props: {
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
-            <span className="bear-side-glyph bear-side-caret" aria-hidden="true">
-              {open ? "▼" : "▶"}
+            <span
+              className="bear-side-glyph bear-side-caret"
+              data-open={open ? "true" : undefined}
+              aria-hidden="true"
+            >
+              <IconChevron size={14} />
             </span>
           </button>
           <button
@@ -153,8 +158,8 @@ export function FolderView(props: {
             >
               {folder.today.label !== "" && (
                 <>
-                  <span className="bear-side-lesson">{navStrings.todayRow}</span>
-                  <span className="bear-side-topic">
+                  <span className="bear-side-when">{navStrings.todayRow}</span>
+                  <span className="bear-side-topic is-today">
                     {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
                   </span>
                 </>

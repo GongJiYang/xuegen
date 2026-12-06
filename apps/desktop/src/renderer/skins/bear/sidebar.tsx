@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
@@ -10,17 +10,18 @@ import { strings } from "../../core/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import logo from "./assets/xuegen-head.png";
+import { IconBook, IconCalendar, IconCards, IconGear, IconHome, IconPlus } from "./side-icons.js";
 
 function Item(props: {
   label: string;
-  glyph: string;
+  icon: ReactNode;
   active?: boolean;
   disabled?: boolean;
   collapsed: boolean;
-  badge?: { text: string; warn: boolean } | undefined;
+  badge?: { text: string; warn: boolean; due?: boolean } | undefined;
   onClick?: (() => void) | undefined;
 }): ReactElement {
-  const { label, glyph, active = false, disabled = false, collapsed, badge, onClick } = props;
+  const { label, icon, active = false, disabled = false, collapsed, badge, onClick } = props;
   return (
     <button
       type="button"
@@ -31,11 +32,15 @@ function Item(props: {
       onClick={onClick}
     >
       <span className="bear-side-glyph" aria-hidden="true">
-        {glyph}
+        {icon}
       </span>
       {!collapsed && <span className="bear-side-text">{label}</span>}
       {!collapsed && badge !== undefined && (
-        <span className="bear-side-badge" data-warn={badge.warn ? "true" : undefined}>
+        <span
+          className="bear-side-badge"
+          data-warn={badge.warn ? "true" : undefined}
+          data-due={badge.due ? "true" : undefined}
+        >
           {badge.text}
         </span>
       )}
@@ -64,6 +69,8 @@ export function BearSidebar(props: {
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;
+  const minor = shown.filter((folder) => folder.key === "past-control" || folder.key === "other");
+  const primary = shown.filter((folder) => folder.key !== "past-control" && folder.key !== "other");
   const mainRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
@@ -84,11 +91,18 @@ export function BearSidebar(props: {
   const tile = (key: string): PanelTile | undefined => tiles.find((item) => item.key === key);
   // The 卡片 badge still asks for the old Anki key until its own batch moves it;
   // no such tile exists now, so the badge simply stays hidden.
-  const badge = (key: PanelTile["key"] | "anki", prefix = ""): { text: string; warn: boolean } | undefined => {
+  const badge = (
+    key: PanelTile["key"] | "anki",
+    prefix = "",
+  ): { text: string; warn: boolean; due?: boolean } | undefined => {
     const found = tile(key);
     if (found === undefined) return undefined;
     const suffix = key === "anki" ? "" : strings.panel.tileSuffix[key];
-    return { text: `${prefix}${found.value}${suffix}`, warn: found.warn };
+    const count = Number.parseInt(found.value, 10);
+    const due = key === "anki" && !Number.isNaN(count) && count !== 0;
+    return due
+      ? { text: `${prefix}${found.value}${suffix}`, warn: found.warn, due: true }
+      : { text: `${prefix}${found.value}${suffix}`, warn: found.warn };
   };
   const cycle = tile("cycle");
   const create = (): void => {
@@ -170,7 +184,7 @@ export function BearSidebar(props: {
       <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
         <Item
           label={navStrings.today}
-          glyph="◉"
+          icon={<IconHome />}
           active={page === "session" && view.todayActive}
           collapsed={collapsed}
           badge={badge("today")}
@@ -182,7 +196,7 @@ export function BearSidebar(props: {
         />
         <Item
           label={navStrings.planbook}
-          glyph="▦"
+          icon={<IconCalendar />}
           active={page === "planbook"}
           collapsed={collapsed}
           badge={badge("week", "本周 ")}
@@ -190,7 +204,7 @@ export function BearSidebar(props: {
         />
         <Item
           label={navStrings.shelf}
-          glyph="❒"
+          icon={<IconBook />}
           active={page === "shelf"}
           collapsed={collapsed}
           badge={badge("shelf")}
@@ -198,7 +212,7 @@ export function BearSidebar(props: {
         />
         <Item
           label={navStrings.cards}
-          glyph="▤"
+          icon={<IconCards />}
           active={page === "cards"}
           collapsed={collapsed}
           badge={badge("anki", "Anki ")}
@@ -207,8 +221,14 @@ export function BearSidebar(props: {
         {!collapsed && (
           <div className="bear-side-group">
             <span className="bear-side-group-label">{navStrings.subjects}</span>
-            <button type="button" className="bear-side-newfolder" onClick={() => setCreating(true)}>
-              {navStrings.newFolder}
+            <button
+              type="button"
+              className="bear-side-newfolder"
+              aria-label={navStrings.newFolderLabel}
+              title={navStrings.newFolderLabel}
+              onClick={() => setCreating(true)}
+            >
+              <IconPlus size={14} />
             </button>
           </div>
         )}
@@ -230,7 +250,7 @@ export function BearSidebar(props: {
           />
         )}
         {!collapsed &&
-          shown.map((folder) => (
+          primary.map((folder) => (
             <FolderView
               key={filtering ? `${folder.key}:search` : folder.key}
               folder={folder}
@@ -242,6 +262,22 @@ export function BearSidebar(props: {
               subjectId={props.subjectId ?? null}
             />
           ))}
+        {!collapsed && minor.length > 0 && (
+          <div className="bear-side-minor">
+            {minor.map((folder) => (
+              <FolderView
+                key={filtering ? `${folder.key}:search` : folder.key}
+                folder={folder}
+                defaultOpen={filtering || folder.today !== null || folder.rows.some((row) => row.current)}
+                onPage={onPage}
+                onPickSession={onPickSession}
+                customApi={customApi}
+                onOpenSubject={props.onOpenSubject}
+                subjectId={props.subjectId ?? null}
+              />
+            ))}
+          </div>
+        )}
       </div>
       {!collapsed && cycle !== undefined && (
         <div className="bear-side-cycle">
@@ -251,7 +287,7 @@ export function BearSidebar(props: {
       <div className="bear-side-foot">
         <Item
           label={navStrings.skills}
-          glyph="⚙"
+          icon={<IconGear />}
           collapsed={collapsed}
           onClick={() => onOpenTool("skills")}
         />
