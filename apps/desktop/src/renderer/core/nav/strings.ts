@@ -10,7 +10,7 @@ export const navStrings = {
   cards: "卡片",
   courses: "课程",
   subjects: "科目",
-  newFolder: "＋ 科目",
+  newFolderLabel: "新建科目",
   folderNamePlaceholder: "科目名",
   older: (count: number): string => `更早 ${count} 个`,
   less: "收起",

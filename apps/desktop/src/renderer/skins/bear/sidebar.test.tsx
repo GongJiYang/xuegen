@@ -158,9 +158,14 @@ describe("BearSidebar", () => {
 });
 
 describe("BearSidebar 科目文件夹", () => {
-  it("「＋ 科目」按钮点开后出现占位「科目名」的输入框", async () => {
+  it("「新建科目」按钮是带提示的 ＋ 图标，点开后出现占位「科目名」的输入框", async () => {
     renderSidebar();
-    await userEvent.click(screen.getByText("＋ 科目"));
+    const button = screen.getByRole("button", { name: navStrings.newFolderLabel });
+    expect(button.getAttribute("aria-label")).toBe("新建科目");
+    expect(button.getAttribute("title")).toBe("新建科目");
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.textContent).not.toContain("＋");
+    await userEvent.click(button);
     expect(screen.getByPlaceholderText("科目名")).toBeTruthy();
   });
 
@@ -170,14 +175,19 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByTitle("离散数学")).toBeTruthy();
   });
 
-  it("点箭头展开 / 收起", async () => {
+  it("点箭头展开 / 收起，箭头用 data-open 表示开合", async () => {
     const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
-    renderSidebar({ folders: [subject] });
+    const { container } = renderSidebar({ folders: [subject] });
+    const caret = (): Element | null => container.querySelector(".bear-side-caret");
     expect(screen.queryByTitle("D5 集合")).toBeNull();
+    expect(caret()?.getAttribute("data-open")).toBeNull();
+    expect(caret()?.querySelector("svg")).not.toBeNull();
     await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(screen.getByTitle("D5 集合")).toBeTruthy();
+    expect(caret()?.getAttribute("data-open")).toBe("true");
     await userEvent.click(screen.getByLabelText("展开 / 收起"));
     expect(screen.queryByTitle("D5 集合")).toBeNull();
+    expect(caret()?.getAttribute("data-open")).toBeNull();
   });
 
   it("点科目名字打开科目页，不展开；当前科目名字带 is-on", async () => {
@@ -253,8 +263,8 @@ describe("BearSidebar 科目文件夹", () => {
     });
     const today = container.querySelector(".bear-side-today");
     expect(today).not.toBeNull();
-    expect(today?.querySelector(".bear-side-lesson")?.textContent).toBe(navStrings.todayRow);
-    expect(today?.querySelector(".bear-side-lesson")?.textContent).not.toBe(navStrings.today);
+    expect(today?.querySelector(".bear-side-when")?.textContent).toBe(navStrings.todayRow);
+    expect(today?.querySelector(".bear-side-topic.is-today")?.textContent).toBe("D5 集合");
     expect(today?.textContent).toContain("D5");
     expect(today?.textContent).toContain("集合");
     expect(today?.textContent).toContain(navStrings.startLesson);
@@ -296,7 +306,7 @@ describe("BearSidebar 科目文件夹", () => {
     const today = container.querySelector(".bear-side-today");
     expect(today).not.toBeNull();
     expect(today?.textContent).not.toContain(navStrings.todayRow);
-    expect(today?.querySelector(".bear-side-lesson")).toBeNull();
+    expect(today?.querySelector(".bear-side-when")).toBeNull();
     expect(today?.querySelector(".bear-side-topic")).toBeNull();
     expect(today?.textContent).toContain(navStrings.startLesson);
     expect(today?.querySelector(".bear-side-go-solo")).not.toBeNull();
@@ -321,7 +331,7 @@ describe("BearSidebar 科目文件夹", () => {
   it("新建文件夹：输入名字回车后出现并调 create", async () => {
     const api = customApi();
     renderSidebar({ api });
-    await userEvent.click(screen.getByText(navStrings.newFolder));
+    await userEvent.click(screen.getByRole("button", { name: navStrings.newFolderLabel }));
     await userEvent.type(screen.getByPlaceholderText(navStrings.folderNamePlaceholder), "考研{Enter}");
     expect(api.create).toHaveBeenCalledWith("考研");
     expect(screen.queryByPlaceholderText(navStrings.folderNamePlaceholder)).toBeNull();
@@ -362,6 +372,85 @@ describe("BearSidebar 科目文件夹", () => {
     fireEvent.dragStart(row, { dataTransfer });
     fireEvent.drop(screen.getByTitle("离散数学"), { dataTransfer });
     expect(api.move).toHaveBeenCalledWith("e1", null);
+  });
+});
+
+/** 侧栏改版 2/3：线条图标、数字配色、科目行、往日总控沉底。 */
+describe("BearSidebar 改版 2/3", () => {
+  it("四个导航项和设置里各有一个线条 svg，不再用字符图标", () => {
+    renderSidebar();
+    for (const title of [navStrings.today, navStrings.planbook, navStrings.shelf, navStrings.cards, navStrings.skills]) {
+      const item = screen.getByTitle(title);
+      expect(item.querySelector("svg"), `${title} 缺 svg`).not.toBeNull();
+      for (const glyph of "◉▦❒▤⚙") {
+        expect(item.textContent, `${title} 仍有 ${glyph}`).not.toContain(glyph);
+      }
+    }
+  });
+
+  it("选中项 badge 不带 data-due；卡片到期数非 0 时卡片 badge 带 data-due", () => {
+    const anki = { key: "anki", value: "42", sub: "", warn: false } as unknown as PanelTile;
+    const { container } = renderSidebar({
+      tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: false }, anki],
+      sidebarView: view({ todayActive: true }),
+    });
+    const todayBadge = screen.getByTitle(navStrings.today).querySelector(".bear-side-badge");
+    expect(todayBadge?.textContent).toBe("0 / 2 项");
+    expect(todayBadge?.hasAttribute("data-due")).toBe(false);
+
+    const cardsBadge = screen.getByTitle(navStrings.cards).querySelector(".bear-side-badge");
+    expect(cardsBadge?.textContent).toBe("Anki 42");
+    expect(cardsBadge?.getAttribute("data-due")).toBe("true");
+    expect(container.querySelectorAll(".bear-side-badge[data-due]")).toHaveLength(1);
+  });
+
+  it("卡片到期数为 0 时不带 data-due", () => {
+    const anki = { key: "anki", value: "0", sub: "", warn: false } as unknown as PanelTile;
+    renderSidebar({ tiles: [anki] });
+    const cardsBadge = screen.getByTitle(navStrings.cards).querySelector(".bear-side-badge");
+    expect(cardsBadge?.textContent).toBe("Anki 0");
+    expect(cardsBadge?.hasAttribute("data-due")).toBe(false);
+  });
+
+  it("往日总控、其他沉底，排在所有科目文件夹之后", () => {
+    const subject = folder({ key: "subject:discrete", name: "离散数学" });
+    const past = folder({ key: "past-control", name: navStrings.pastControl });
+    const other = folder({ key: "other", name: navStrings.other });
+    const { container } = renderSidebar({ folders: [subject, past, other] });
+    const minor = container.querySelector(".bear-side-minor");
+    expect(minor).not.toBeNull();
+    const minorKeys = [...(minor?.querySelectorAll(".bear-side-folder") ?? [])].map((el) =>
+      el.getAttribute("data-key"),
+    );
+    expect(minorKeys).toEqual(["past-control", "other"]);
+    const allKeys = [...container.querySelectorAll(".bear-side-folder")].map((el) =>
+      el.getAttribute("data-key"),
+    );
+    expect(allKeys).toEqual(["subject:discrete", "past-control", "other"]);
+  });
+
+  it("今日行：.bear-side-when 是「今天」，主题带 is-today", () => {
+    const { container } = renderSidebar({
+      folders: [
+        folder({
+          today: {
+            label: "D4",
+            full: "编程 D4",
+            topic: "效率、高阶编程、抽象数据类型",
+            busy: false,
+            active: false,
+            started: false,
+            open: vi.fn(),
+          },
+          dot: "today",
+        }),
+      ],
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today?.querySelector(".bear-side-when")?.textContent).toBe("今天");
+    expect(today?.querySelector(".bear-side-topic.is-today")?.textContent).toBe(
+      "D4 效率、高阶编程、抽象数据类型",
+    );
   });
 });
 

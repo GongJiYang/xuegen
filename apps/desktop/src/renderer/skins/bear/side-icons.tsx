@@ -1,0 +1,99 @@
+import type { ReactElement } from "react";
+
+type IconProps = { size?: number };
+
+function icon(size: number, children: ReactElement): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+export function IconHome({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <path
+      d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />,
+  );
+}
+
+export function IconCalendar({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </>,
+  );
+}
+
+export function IconBook({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <path
+      d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />,
+  );
+}
+
+export function IconCards({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <>
+      <rect x="3.5" y="7" width="13" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M7.5 4h11A2 2 0 0 1 20.5 6v11"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </>,
+  );
+}
+
+export function IconGear({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <>
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </>,
+  );
+}
+
+export function IconPlus({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />,
+  );
+}
+
+export function IconChevron({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <path
+      d="m7 10 5 5 5-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />,
+  );
+}
