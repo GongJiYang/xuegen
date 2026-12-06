@@ -264,3 +264,45 @@ test("CLI compact：预览不写，--write 才写回，并处理只读锁", asyn
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("CLI compact：next 是第一节没学的新课，带内容", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-compact-"));
+  try {
+    const file = join(dir, "c.md");
+    const rows = planSchedule(lessons(6), {
+      start: "2026-11-09",
+      end: "2026-11-25",
+      rest: SUN,
+      days: MW,
+    });
+    await writeFile(file, course(renderTable(rows, SUN, MW)));
+    const summary = JSON.parse(
+      (await run("node", [SCRIPT, "compact", file, "--today", "2026-11-18", "--json"])).stdout,
+    );
+    assert.deepEqual(summary.next, { id: "D6", content: "第 6 课：主题6" });
+  } finally {
+    await chmod(join(dir, "c.md"), 0o644).catch(() => {});
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI compact：全部学完 next 为 null", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-compact-"));
+  try {
+    const file = join(dir, "c.md");
+    const rows = planSchedule(lessons(5), {
+      start: "2026-11-09",
+      end: "2026-11-23",
+      rest: SUN,
+      days: MW,
+    });
+    await writeFile(file, course(renderTable(rows, SUN, MW)));
+    const summary = JSON.parse(
+      (await run("node", [SCRIPT, "compact", file, "--today", "2026-11-18", "--json"])).stdout,
+    );
+    assert.equal(summary.next, null);
+  } finally {
+    await chmod(join(dir, "c.md"), 0o644).catch(() => {});
+    await rm(dir, { recursive: true, force: true });
+  }
+});
