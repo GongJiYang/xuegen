@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const SIDEBAR_KEY = "xuegen.sidebar.collapsed";
 
@@ -25,20 +25,32 @@ function isNarrow(): boolean {
   return window.matchMedia(NARROW_QUERY).matches;
 }
 
-/** 侧栏的收起状态：本地记住，⌘B 切换；窄窗显示上按收起处理。 */
+/** 侧栏的收起状态：本地记住，⌘B 切换；窄窗默认收起，点 ◧ / ⌘B 可临时展开，不记住。 */
 export function useSidebarCollapsed(): [collapsed: boolean, toggle: () => void] {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [narrow, setNarrow] = useState(isNarrow);
+  // Narrow windows are only collapsed by default, not locked; a temporary open
+  // is not stored and is discarded when the window crosses the breakpoint.
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  const narrowRef = useRef(narrow);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const media = window.matchMedia(NARROW_QUERY);
-    const onChange = (event: MediaQueryListEvent): void => setNarrow(event.matches);
+    const onChange = (event: MediaQueryListEvent): void => {
+      narrowRef.current = event.matches;
+      setNarrow(event.matches);
+      setNarrowOpen(false);
+    };
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, []);
 
   const toggle = useCallback((): void => {
+    if (narrowRef.current) {
+      setNarrowOpen((prev) => !prev);
+      return;
+    }
     setCollapsed((prev) => {
       const next = !prev;
       writeCollapsed(next);
@@ -58,5 +70,5 @@ export function useSidebarCollapsed(): [collapsed: boolean, toggle: () => void] 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggle]);
 
-  return [collapsed || narrow, toggle];
+  return [narrow ? !narrowOpen : collapsed, toggle];
 }
