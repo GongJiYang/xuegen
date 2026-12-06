@@ -301,6 +301,19 @@ describe("buildFolders", () => {
     expect(withLesson.find((folder) => folder.key === "subject:discrete")?.today?.label).toBe("D5");
   });
 
+  it("open: 行没有课次时今天不亮蓝点", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "open:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）" }],
+      domains: domains(),
+      custom: [],
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.label).toBe("");
+    expect(discrete?.dot).toBe("none");
+  });
+
   it("往日总控单独成夹，当前总控不出现在侧栏", () => {
     const withYesterdayControl = [
       ...groups(),

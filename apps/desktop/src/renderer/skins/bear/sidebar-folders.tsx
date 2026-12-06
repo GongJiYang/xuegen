@@ -132,14 +132,18 @@ export function FolderView(props: {
                 folder.today?.open();
               }}
             >
-              <span className="bear-side-lesson">{navStrings.todayRow}</span>
-              <span className="bear-side-topic">
-                {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
-              </span>
+              {folder.today.label !== "" && (
+                <>
+                  <span className="bear-side-lesson">{navStrings.todayRow}</span>
+                  <span className="bear-side-topic">
+                    {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
+                  </span>
+                </>
+              )}
               {folder.today.busy ? (
                 <span className="bear-side-busy">{navStrings.busy}</span>
               ) : (
-                <span className="bear-side-go">
+                <span className={"bear-side-go" + (folder.today.label === "" ? " bear-side-go-solo" : "")}>
                   {folder.today.started ? navStrings.continueLesson : navStrings.startLesson}
                 </span>
               )}

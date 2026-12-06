@@ -277,7 +277,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       custom: found.custom,
       rows,
       today: today === null ? null : { ...today, started },
-      dot: today !== null ? "today" : "none",
+      dot: today !== null && today.label !== "" ? "today" : "none",
     };
   });
 

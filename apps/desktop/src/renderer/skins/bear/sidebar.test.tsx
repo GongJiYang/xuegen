@@ -253,6 +253,24 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByText(navStrings.continueLesson)).toBeTruthy();
   });
 
+  it("今天没课时今天行不显示「今天」，只显示动作词", () => {
+    const { container } = renderSidebar({
+      folders: [
+        folder({
+          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: false, open: vi.fn() },
+          dot: "none",
+        }),
+      ],
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today).not.toBeNull();
+    expect(today?.textContent).not.toContain(navStrings.todayRow);
+    expect(today?.querySelector(".bear-side-lesson")).toBeNull();
+    expect(today?.querySelector(".bear-side-topic")).toBeNull();
+    expect(today?.textContent).toContain(navStrings.startLesson);
+    expect(today?.querySelector(".bear-side-go-solo")).not.toBeNull();
+  });
+
   it("历史课程行显示课次、日期和主题", async () => {
     const { container } = renderSidebar({
       folders: [
