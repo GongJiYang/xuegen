@@ -7,8 +7,8 @@ import type * as foldersModule from "../../core/nav/folders.js";
 import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
-import { SAMPLE_PANELS } from "../../gallery/panel-samples.js";
-import { SAMPLE_MODELS } from "../../gallery/samples.js";
+import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
+import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
 
 const SUBJECT: Folder = {
