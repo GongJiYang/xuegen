@@ -4,13 +4,15 @@
  * time, instead of squeezing a third column beside the transcript.
  */
 
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { PinBoard } from "../../core/chat/pin-board.js";
 import { isSettled, type AnswerPanelView } from "../../core/exercise/view.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
 import { strings } from "../../core/strings.js";
 import { AnswerPanel } from "./answer-panel.js";
 import { PinDefs, jumpTo, readHidden, writeHidden } from "./pin-rail.js";
+import { StudySlotContext } from "./study-slot.js";
 
 type StudyTab = "defs" | "questions";
 
@@ -33,6 +35,11 @@ export function StudyPanel({
 }): ReactElement {
   const [hidden, setHidden] = useState(readHidden);
   const [tab, setTab] = useState<StudyTab>(() => (answerPanel !== null ? "questions" : "defs"));
+  const slot = useContext(StudySlotContext);
+  // With a shell slot, the panel is its own full-height card in the third grid
+  // column; without one (focus mode, bare, chicago) it stays inside the thread.
+  const place = (node: ReactElement): ReactElement =>
+    slot === null ? node : createPortal(node, slot);
   const wasOpen = useRef(answerPanel !== null);
 
   useEffect(() => {
@@ -45,7 +52,7 @@ export function StudyPanel({
   }, [hidden, onHiddenChange]);
 
   if (hidden) {
-    return (
+    return place(
       <button
         type="button"
         className="bear-study-show"
@@ -55,7 +62,7 @@ export function StudyPanel({
         }}
       >
         {exerciseStrings.studyShow}
-      </button>
+      </button>,
     );
   }
 
@@ -69,7 +76,7 @@ export function StudyPanel({
     writeHidden(true);
   };
 
-  return (
+  return place(
     <aside className="bear-study" aria-label={exerciseStrings.studyShow}>
       <div className="bear-study-tabs" role="tablist">
         <button
@@ -141,6 +148,6 @@ export function StudyPanel({
           )}
         </div>
       )}
-    </aside>
+    </aside>,
   );
 }

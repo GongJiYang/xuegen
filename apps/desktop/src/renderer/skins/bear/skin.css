@@ -37,6 +37,7 @@
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   --r-1: 4px; --r-2: 8px;
   --paper: var(--gray-1);
+  --shell-bg: var(--gray-2);
   --ink: var(--gray-12);
   --soft: var(--gray-11);
   --rule: var(--gray-7);
@@ -59,6 +60,7 @@
     --gray-1: #161615; --gray-2: #1c1c1b; --gray-3: #232322; --gray-4: #2a2a29; --gray-5: #313130;
     --gray-6: #2e2e2c; --gray-7: #3e3e3b; --gray-8: #62625f; --gray-11: #a9a9a3; --gray-12: #ededeb;
     --card: #1c1c1b;
+    --shell-bg: #131314;
     --accent-3: #0f2a3d; --accent-4: #133a55; --accent-9: #1aa3ff; --accent-11: #6cc3ff;
     --warn-9: #d99a2b; --warn-11: #e8b45a; --done-11: #6cc092;
     --series-1: #3987e5; --series-2: #199e70; --series-3: #c98500; --series-4: #9085e9; --series-0: #5c5c59;
@@ -80,7 +82,7 @@
 [data-skin="bear"] #root {
   height: 100%;
   margin: 0;
-  background: var(--paper);
+  background: var(--shell-bg);
   color: var(--ink);
 }
 
@@ -90,6 +92,11 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--paper);
   font-family: var(--font-ui);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
@@ -192,6 +199,20 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+/* 卡片化（lesson-layout-1206 ①④）：卡片内是 720px 宽的输入框胶囊，正文仍保持
+   42em 的行宽，所以把栏放宽到 720px，再单独给正文和提示行加行宽与内边距。 */
+[data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column {
+  max-width: 720px;
+  padding: 0;
+}
+[data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column > .bear-notices,
+[data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column > .bear-thread-wrap {
+  width: 100%;
+  max-width: 42em;
+  margin: 0 auto;
+  padding: 0 1.2em;
+  box-sizing: border-box;
 }
 [data-skin="bear"] .bear-notices {
   flex: none;
@@ -521,20 +542,31 @@
 [data-skin="bear"] .bear-composer {
   flex: none;
   position: relative;
-  padding: 0.6em 0 1.1em;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0.6em 0 14px;
+}
+/* The planbook/today chat column widens to the whole card; keep the capsule at
+   720px there too (the narrow 340px chat column is already under it). */
+[data-skin="bear"] .bear-pb-chat .bear-column > .bear-composer {
+  max-width: 720px;
 }
 [data-skin="bear"] .bear-ccard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56px;
   padding: 6px 8px 6px 10px;
-  border: 1px solid var(--gray-7);
-  border-radius: 22px;
-  background: var(--card);
-  transition: border-color 120ms ease-out;
+  border-radius: 28px;
+  background: var(--gray-3);
+  transition: background-color 120ms ease-out;
 }
 [data-skin="bear"] .bear-ccard:hover {
-  border-color: var(--gray-8);
+  background: var(--gray-4);
 }
 [data-skin="bear"] .bear-ccard:focus-within {
-  border-color: var(--accent-11);
+  background: var(--gray-4);
 }
 [data-skin="bear"] .bear-crow {
   display: flex;
@@ -5678,10 +5710,24 @@
   gap: var(--sp-3);
 }
 
-[data-skin="bear"] .bear-app { display:grid; grid-template-columns:248px minmax(0,1fr); grid-template-rows:minmax(0,1fr); height:100%; }
-[data-skin="bear"] .bear-app[data-side="collapsed"] { grid-template-columns:60px minmax(0,1fr); }
+[data-skin="bear"] .bear-app { display:grid; grid-template-columns:248px minmax(0,1fr) 0; grid-template-rows:minmax(0,1fr); gap:12px; padding:12px; box-sizing:border-box; height:100%; background:var(--shell-bg); }
+[data-skin="bear"] .bear-app[data-side="collapsed"] { grid-template-columns:52px minmax(0,1fr) 0; }
+/* 学习栏（pin / 答题栏）出现时把第三列放开：对话卡与学习栏各占一列，中间 12px 缝。 */
+[data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }
+[data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 420px; }
 [data-skin="bear"] .bear-app > .bear-root { min-width:0; min-height:0; }
-[data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; background:var(--gray-2); border-right:1px solid var(--hairline); font-family:var(--font-ui); font-size:13px; line-height:20px; overflow:hidden; transition:width 160ms ease-out; }
+[data-skin="bear"] .bear-study-slot { position:relative; display:flex; min-width:0; min-height:0; }
+[data-skin="bear"] .bear-study-slot > .bear-study { position:static; flex:1; width:auto; }
+@media (min-width:1100px) and (max-width:1399px) {
+  [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),
+  [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 360px; }
+}
+@media (max-width:1099px) {
+  [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),
+  [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 0; }
+  [data-skin="bear"] .bear-study-slot > .bear-study { position:fixed; top:12px; right:12px; bottom:12px; width:420px; border-radius:16px; box-shadow:-8px 0 24px rgba(0,0,0,.25); z-index:5; }
+}
+[data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; font-family:var(--font-ui); font-size:13px; line-height:20px; overflow:hidden; transition:width 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side { transition:none; } }
 [data-skin="bear"] .bear-side-brand { display:flex; align-items:center; gap:var(--sp-2); padding:4px 6px 12px; }
 [data-skin="bear"] .bear-side-logo { height:56px; width:auto; flex:none; }
@@ -5785,7 +5831,7 @@
 [data-skin="bear"] .bear-pill[data-status="partial"] { color:var(--warn-text); }
 [data-skin="bear"] .bear-pill[data-status="wrong"] { color:var(--danger); }
 /* 学习栏（lesson-layout-1206）: 今日要点 and 检查理解 share the right card. */
-[data-skin="bear"] .bear-thread-wrap.has-study .bear-pane { margin-right:432px; }
+[data-skin="bear"] .bear-thread-wrap:has(> .bear-study) .bear-pane { margin-right:432px; }
 [data-skin="bear"] .bear-study { position:absolute; top:0; right:0; bottom:0; width:420px; display:flex; flex-direction:column; background:var(--card); border-radius:16px; font-family:var(--font-ui); overflow:hidden; }
 [data-skin="bear"] .bear-study-tabs { display:flex; align-items:center; gap:6px; padding:12px 16px 0; }
 [data-skin="bear"] .bear-study-tab { height:32px; padding:0 14px; border-radius:16px; font-size:13px; color:var(--soft); }
@@ -5795,6 +5841,12 @@
 [data-skin="bear"] .bear-study-show { position:absolute; top:12px; right:0; width:28px; min-height:76px; padding:6px 6px; border:1px solid var(--rule); border-right:none; border-radius:12px 0 0 12px; background:var(--card); font-family:var(--font-ui); font-size:13px; writing-mode:vertical-rl; color:var(--soft); z-index:4; }
 [data-skin="bear"] .bear-study-show:hover { color:var(--ink); }
 [data-skin="bear"] .bear-study-body { flex:1; min-height:0; overflow-y:auto; padding:12px 20px; }
+/* 答题视图占满学习栏：题卡区自己滚，底栏「交完 n / m · 回到课上」固定在最下面。 */
+[data-skin="bear"] .bear-study-body:has(.bear-ap) { padding:0; overflow:hidden; }
+[data-skin="bear"] .bear-ap { display:flex; flex-direction:column; height:100%; }
+[data-skin="bear"] .bear-ap-nav { flex:none; padding:12px 20px 0; }
+[data-skin="bear"] .bear-ap-card { flex:1; min-height:0; overflow-y:auto; margin:12px 20px; }
+[data-skin="bear"] .bear-ap-foot { margin-top:auto; }
 [data-skin="bear"] .bear-study-foot, [data-skin="bear"] .bear-ap-foot { display:flex; align-items:center; gap:10px; padding:12px 20px; border-top:1px solid var(--hairline); font-size:var(--fs-1); color:var(--soft); flex:none; }
 [data-skin="bear"] .bear-study-foot .bear-pin-jump { margin-top:0; color:var(--accent-11); }
 [data-skin="bear"] .bear-study-count { margin-left:auto; color:var(--soft); }
@@ -5845,7 +5897,7 @@
 [data-skin="bear"] .bear-ap-followup-input { flex:1; min-width:0; height:32px; border:1px solid var(--rule); border-radius:16px; padding:0 12px; font-size:var(--fs-2); background:var(--paper); color:var(--ink); }
 [data-skin="bear"] .bear-ap-followup-row button { height:32px; padding:0 14px; border-radius:16px; border:1px solid var(--rule); }
 [data-skin="bear"] .bear-ap-foot .bear-ap-back { margin-left:auto; height:30px; padding:0 14px; border-radius:15px; border:1px solid var(--rule); color:var(--ink); }
-@media (max-width: 1099px) { [data-skin="bear"] .bear-thread-wrap.has-study .bear-pane { margin-right:0; } [data-skin="bear"] .bear-study { box-shadow:-8px 0 24px rgba(0,0,0,.25); z-index:5; } }
+@media (max-width: 1099px) { [data-skin="bear"] .bear-thread-wrap:has(> .bear-study) .bear-pane { margin-right:0; } [data-skin="bear"] .bear-study { box-shadow:-8px 0 24px rgba(0,0,0,.25); z-index:5; } }
 
 /* 科目页（subject-page-1206） */
 [data-skin="bear"] .bear-sp { height:100%; min-height:0; overflow-y:auto; font-family:var(--font-ui); color:var(--ink); }

@@ -38,7 +38,7 @@ describe("bear sidebar layout in CSS", () => {
   it("enlarges the sidebar logo and its collapsed column", () => {
     expect(rule(`${PREFIX}.bear-side-logo`).replace(/\s+/g, " ")).toContain("height:56px");
     expect(rule(`${PREFIX}.bear-side[data-collapsed] .bear-side-logo`).replace(/\s+/g, " ")).toContain("height:44px");
-    expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:60px minmax(0,1fr)");
+    expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
   });
 
   it("makes the search and toggle buttons a 32px target", () => {
@@ -98,6 +98,19 @@ describe("bear sidebar layout in CSS", () => {
   it("separates the shelf progress sub-heading from the block above", () => {
     const body = rule(`${PREFIX}.bear-page-sub`).replace(/\s+/g, " ");
     expect(body).toContain("border-top:1px solid var(--hairline)");
+  });
+
+  it("only reserves the thread's study margin when the panel is actually in the thread", () => {
+    const body = rule(`${PREFIX}.bear-thread-wrap:has(> .bear-study) .bear-pane`).replace(/\s+/g, " ");
+    expect(body).toContain("margin-right:432px");
+    const flat = CSS.replace(/\s+/g, " ");
+    expect(flat).not.toContain(`${PREFIX}.bear-thread-wrap.has-study .bear-pane { margin-right:432px; }`);
+  });
+
+  it("collapses the study column to 0 when the panel is folded", () => {
+    const flat = CSS.replace(/\s+/g, " ");
+    expect(flat).not.toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study-show) {`);
+    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }`);
   });
 
   it("hides the session-list caret on full pages", () => {

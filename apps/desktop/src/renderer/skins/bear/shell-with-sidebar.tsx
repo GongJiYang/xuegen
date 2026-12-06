@@ -19,6 +19,7 @@ import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-
 import { ComposerModelContext } from "./composer-model.js";
 import { SubjectPage } from "./subject-page.js";
 import { Markdown } from "./content.js";
+import { StudySlotContext } from "./study-slot.js";
 
 /** 页面化后侧栏这些页在标题栏上的名字（session 不算一页标题）。 */
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
@@ -36,6 +37,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
+  const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
   const customApi = useCustomFolders();
   const view = sidebarView(props.tabs, props.sessions);
   useFollowSession(view.todayActive, page, setPage);
@@ -63,7 +65,9 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     [props.models, props.currentModel, props.onSelectModel],
   );
   const wrap = (node: ReactElement): ReactElement => (
-    <ComposerModelContext.Provider value={model}>{node}</ComposerModelContext.Provider>
+    <ComposerModelContext.Provider value={model}>
+      <StudySlotContext.Provider value={studySlot}>{node}</StudySlotContext.Provider>
+    </ComposerModelContext.Provider>
   );
   if (props.focusMode) {
     return wrap(
@@ -97,6 +101,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             </NavSectionContext.Provider>
           </TodayCardContext.Provider>
         </TilesSinkContext.Provider>
+        <div className="bear-study-slot" ref={setStudySlot} />
       </div>
       </DomainsSinkContext.Provider>,
     );
@@ -156,6 +161,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           />
         </NavSectionContext.Provider>
       </TilesSinkContext.Provider>
+      <div className="bear-study-slot" ref={setStudySlot} />
     </div>
     </DomainsSinkContext.Provider>,
   );
