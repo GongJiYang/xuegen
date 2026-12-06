@@ -109,7 +109,7 @@ test("rename 连记录一起改", async () => {
   const vault = await makeVault();
   await json(["add", vault, "--name", "背单词"]);
   await json(["check", vault, "--name", "背单词", "--date", "2026-12-05"]);
-  const view = await json(["rename", vault, "--name", "背单词", "--to", "背单词 30 个"]);
+  const view = await json(["rename", vault, "--name", "背单词", "--to", "背单词 30 个", "--date", "2026-12-05"]);
   assert.equal(view.items[0].name, "背单词 30 个");
   assert.deepEqual(view.done, ["背单词 30 个"]);
   const text = await page(vault);
