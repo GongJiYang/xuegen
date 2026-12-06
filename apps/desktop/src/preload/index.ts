@@ -18,6 +18,7 @@ import { DATA_CHANNEL, IPC_CHANNEL, SETTINGS_CHANNEL } from "../shared/protocol.
 import type { DataRequest, DataResultFor } from "../shared/data-protocol.js";
 
 const bridge: XuegenBridge = {
+  platform: process.platform,
   send(request: HostToAgentMessage): void {
     const envelope: IpcEnvelope<HostToAgentMessage> = { channel: IPC_CHANNEL, payload: request };
     ipcRenderer.send(IPC_CHANNEL, envelope);

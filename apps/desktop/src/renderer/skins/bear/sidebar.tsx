@@ -98,9 +98,16 @@ export function BearSidebar(props: {
   };
   return (
     <nav className="bear-side" data-collapsed={collapsed ? "true" : undefined} aria-label={navStrings.label}>
-      <div className="bear-side-brand">
-        <img className="bear-side-logo" src={logo} alt="" />
-        {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
+      <div className="bear-side-chrome">
+        <button
+          type="button"
+          className="bear-side-toggle"
+          aria-label={collapsed ? navStrings.expand : navStrings.collapse}
+          title="⌘B"
+          onClick={onToggle}
+        >
+          ◧
+        </button>
         <button
           type="button"
           className="bear-side-search-btn"
@@ -122,15 +129,10 @@ export function BearSidebar(props: {
             <path d="M20 20l-4-4" />
           </svg>
         </button>
-        <button
-          type="button"
-          className="bear-side-toggle"
-          aria-label={collapsed ? navStrings.expand : navStrings.collapse}
-          title="⌘B"
-          onClick={onToggle}
-        >
-          ◧
-        </button>
+      </div>
+      <div className="bear-side-brand">
+        <img className="bear-side-logo" src={logo} alt="" />
+        {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
       </div>
       <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
         <Item

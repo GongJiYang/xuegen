@@ -12,6 +12,7 @@ import "./index.css";
  * browser or a test harness — simply keeps the real clock.
  */
 async function bootstrap(): Promise<void> {
+  if (window.xuegen.platform === "darwin") document.documentElement.dataset.titlebar = "inset";
   try {
     const settings = await client.getSettings();
     setTodayOverride(settings.todayOverride ?? null);

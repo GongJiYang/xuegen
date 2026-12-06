@@ -11,6 +11,7 @@ import {
   BrowserWindow,
   ipcMain,
   Menu,
+  screen,
   shell,
   utilityProcess,
   type MenuItemConstructorOptions,
@@ -41,6 +42,7 @@ import { findRepoRoot } from "../agent/environment.js";
 import { readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
 import { handleDataRequest } from "./data/handler.js";
 import { createUpdater, type Updater } from "./update.js";
+import { initialWindowSize } from "./window-size.js";
 
 /** A renderer settings request, validated at the boundary before it is applied. */
 type SettingsRequest = { action: "get" } | { action: "set"; patch: Partial<DesktopSettings> };
@@ -219,14 +221,21 @@ function installApplicationMenu(): void {
 }
 
 function createWindow(): void {
+  const size = initialWindowSize(screen.getPrimaryDisplay().workAreaSize);
+  const macTitleBar =
+    process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 18 } }
+      : {};
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
+    width: size.width,
+    height: size.height,
     minWidth: 900,
     minHeight: 600,
+    center: true,
     show: false,
     backgroundColor: windowBackground(),
     title: "Xuegen | 学根",
+    ...macTitleBar,
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,

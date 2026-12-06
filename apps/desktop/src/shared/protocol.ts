@@ -578,6 +578,8 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
 
 /** The typed API the preload exposes on `window.xuegen`. */
 export interface XuegenBridge {
+  /** Host OS; skins reserve space for macOS window controls. */
+  readonly platform: string;
   /** Send a request to the agent process. */
   send(request: HostToAgentMessage): void;
   /** Subscribe to agent events. Returns an unsubscribe function. */
@@ -587,7 +589,5 @@ export interface XuegenBridge {
   /** Persist a partial settings update; resolves with the stored settings. */
   setSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings>;
   /** Send a vault data request; always resolves, with `{ok:false}` on failure. */
-  data<K extends DataRequest["kind"]>(
-    request: Extract<DataRequest, { kind: K }>,
-  ): Promise<DataResultFor<K>>;
+  data<K extends DataRequest["kind"]>(request: Extract<DataRequest, { kind: K }>): Promise<DataResultFor<K>>;
 }
