@@ -24,6 +24,7 @@ function Harness({ controller }: { controller: ChatController }) {
     {
       month: { state: { status: "loading" } },
       today: { state: { status: "loading" } },
+      tomorrow: { state: { status: "loading" } },
     } as unknown as CycleResource,
     { state: { status: "ready", value: [] } } as unknown as CoursesResource,
     vi.fn(),

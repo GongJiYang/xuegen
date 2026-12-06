@@ -158,7 +158,9 @@ export function FolderView(props: {
             >
               {folder.today.label !== "" && (
                 <>
-                  <span className="bear-side-when">{navStrings.todayRow}</span>
+                  <span className="bear-side-when">
+                    {folder.today.when === "tomorrow" ? navStrings.tomorrowRow : navStrings.todayRow}
+                  </span>
                   <span className="bear-side-topic is-today">
                     {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
                   </span>

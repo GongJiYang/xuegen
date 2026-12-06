@@ -4,6 +4,7 @@ export const navStrings = {
   label: "导航",
   today: "总控",
   todayRow: "今天",
+  tomorrowRow: "明天",
   planbook: "计划本",
   shelf: "书房",
   shelfProgress: "书单",

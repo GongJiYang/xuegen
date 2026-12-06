@@ -1,0 +1,43 @@
+import type { ReactElement } from "react";
+import type { Folder } from "../../core/nav/folders.js";
+import { navStrings } from "../../core/nav/strings.js";
+
+/** The tile's hover / aria label: the subject, and its today / tomorrow lesson. */
+function tileTitle(folder: Folder): string {
+  if (folder.today === null) return folder.name;
+  const when = folder.today.when === "tomorrow" ? navStrings.tomorrowRow : navStrings.todayRow;
+  return `${folder.name} · ${when} ${folder.today.label}`;
+}
+
+/** 收起时窄栏里的科目首字方块（设计稿 12-06 ②「编」「离」）。 */
+export function SubjectTiles(props: {
+  folders: Folder[];
+  onOpenSubject?: ((id: string) => void) | undefined;
+  onToggle(): void;
+}): ReactElement {
+  const open = (folder: Folder): void => {
+    if (folder.key.startsWith("subject:")) {
+      props.onOpenSubject?.(folder.key.slice("subject:".length));
+    } else {
+      props.onToggle();
+    }
+  };
+  return (
+    <>
+      <div className="bear-side-rsep" aria-hidden="true" />
+      {props.folders.map((folder) => (
+        <button
+          key={folder.key}
+          type="button"
+          className="bear-side-subtile"
+          title={tileTitle(folder)}
+          aria-label={tileTitle(folder)}
+          onClick={() => open(folder)}
+        >
+          {Array.from(folder.name)[0]}
+          {folder.dot === "today" && <span className="bear-side-subtile-dot" aria-hidden="true" />}
+        </button>
+      ))}
+    </>
+  );
+}

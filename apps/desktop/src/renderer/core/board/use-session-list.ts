@@ -151,8 +151,9 @@ export function useSessionList(
       openCourses(
         cycle.today.state.status === "ready" ? cycle.today.state.value : null,
         courses.state.status === "ready" ? courses.state.value : [],
+        cycle.tomorrow.state.status === "ready" ? cycle.tomorrow.state.value : null,
       ),
-    [cycle.today.state, courses.state],
+    [cycle.today.state, cycle.tomorrow.state, courses.state],
   );
 
   const view = useMemo<SessionsView>(

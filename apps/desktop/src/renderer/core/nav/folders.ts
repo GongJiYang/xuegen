@@ -49,6 +49,8 @@ export interface Folder {
     active: boolean;
     /** 今天已有这门课的课程会话。 */
     started: boolean;
+    /** 「今天」还是「明天」的课。 */
+    when: "today" | "tomorrow";
     open: () => void;
   } | null;
   dot: "today" | "none";
@@ -63,7 +65,7 @@ export interface CustomFolder {
 export interface BuildFoldersInput {
   groups: SessionsView["groups"];
   courses: SidebarCourse[];
-  courseRows: { slug: string; label: string; topic?: string | null }[];
+  courseRows: { slug: string; label: string; topic?: string | null; tomorrow?: { id: string; content: string } | null }[];
   domains: DomainSource | null;
   custom: CustomFolder[];
   /** `YYYY-MM-DD` of today, for placing today's 总控 row; defaults to the newest group's day. */
@@ -232,16 +234,22 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const slug = course.key.slice(prefix.length);
     const key = targetForCourse(slug, course.label);
     if (todayByKey.has(key)) continue;
+    const courseRow = input.courseRows.find((row) => row.slug === slug);
+    const lesson = lessonPart(course.label);
+    const tomorrow = courseRow?.tomorrow ?? null;
+    // 今天没课时，科目行改报明天的课（设计稿 12-06 ①「离散数学 → 明天 D5」）。
+    const when: "today" | "tomorrow" = lesson === "" && tomorrow !== null ? "tomorrow" : "today";
     todayByKey.set(key, {
-      label: lessonPart(course.label),
+      label: when === "tomorrow" && tomorrow !== null ? tomorrow.id : lesson,
       full: course.label,
-      topic: shortTopic(input.courseRows.find((row) => row.slug === slug)?.topic ?? ""),
+      topic: when === "tomorrow" && tomorrow !== null ? shortTopic(tomorrow.content) : shortTopic(courseRow?.topic ?? ""),
       busy: course.busy,
       active: course.active,
       // A `course:` tab only exists for a course opened today (session-tabs
       // filters on courseStartedOn), so it is proof the lesson was started even
       // when the session list has not picked up the new transcript yet.
       started: prefix === "course:",
+      when,
       open: course.open,
     });
     todaySlugByKey.set(key, slug);
@@ -277,7 +285,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       custom: found.custom,
       rows,
       today: today === null ? null : { ...today, started },
-      dot: today !== null && today.label !== "" ? "today" : "none",
+      dot: today !== null && today.when === "today" && today.label !== "" ? "today" : "none",
     };
   });
 

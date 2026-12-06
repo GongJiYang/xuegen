@@ -19,6 +19,8 @@ export interface OpenCourseRow {
   sub: string | null;
   /** Today's lesson content for this course (the sidebar folder's 「今天」 row); null when no lesson today. */
   topic: string | null;
+  /** 今天没课时，明天这门课的课次（侧栏科目行「明天 D5 …」）；今天有课或明天没课为 null。 */
+  tomorrow: { id: string; content: string } | null;
   /** `cycle` = today's cycle (main first, then aux); `other` = every other course. */
   group: "cycle" | "other";
 }
@@ -46,11 +48,21 @@ function lessonLine(day: CycleDay, slug: string): string | null {
  *
  * @param day     Today's cycle day, or null while it is still loading (then every course is 其他).
  * @param courses The course list (`courses.list`).
+ * @param tomorrow Tomorrow's cycle day, or null when it is loading / outside a cycle.
  */
-export function openCourses(day: CycleDay | null, courses: CourseSummary[]): OpenCourseRow[] {
+export function openCourses(
+  day: CycleDay | null,
+  courses: CourseSummary[],
+  tomorrow: CycleDay | null = null,
+): OpenCourseRow[] {
   const bySlug = new Map(courses.map((course) => [course.slug, course]));
   const rows: OpenCourseRow[] = [];
   const listed = new Set<string>();
+
+  function tomorrowLesson(slug: string): { id: string; content: string } | null {
+    const lesson = tomorrow?.lessons.find((item) => item.course === slug && item.done !== true);
+    return lesson === undefined ? null : { id: lesson.id, content: lesson.content };
+  }
 
   if (day !== null) {
     const roles = Object.keys(day.roles);
@@ -63,11 +75,13 @@ export function openCourses(day: CycleDay | null, courses: CourseSummary[]): Ope
       if (isFinished(course)) continue;
       listed.add(slug);
       const name = day.names[slug] ?? course?.title ?? slug;
+      const topic = day.lessons.find((lesson) => lesson.course === slug)?.content ?? null;
       rows.push({
         slug,
         label: day.roles[slug] === "aux" ? `${strings.sessions.auxPrefix}${name}` : name,
         sub: lessonLine(day, slug),
-        topic: day.lessons.find((lesson) => lesson.course === slug)?.content ?? null,
+        topic,
+        tomorrow: topic === null ? tomorrowLesson(slug) : null,
         group: "cycle",
       });
     }
@@ -77,7 +91,14 @@ export function openCourses(day: CycleDay | null, courses: CourseSummary[]): Ope
     .filter((course) => !listed.has(course.slug) && !isFinished(course))
     .sort((left, right) => compareText(left.title, right.title));
   for (const course of other) {
-    rows.push({ slug: course.slug, label: course.title, sub: null, topic: null, group: "other" });
+    rows.push({
+      slug: course.slug,
+      label: course.title,
+      sub: null,
+      topic: null,
+      tomorrow: tomorrowLesson(course.slug),
+      group: "other",
+    });
   }
 
   return rows;
