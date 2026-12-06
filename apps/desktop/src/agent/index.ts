@@ -230,10 +230,7 @@ class AgentHost {
         if (!this.session) return;
         // Filter at query time so a toggled skill is reflected on the next call;
         // the renderer sends the current `disabledSkills` with each request.
-        this.post({
-          type: "commands",
-          commands: listCommands(this.session, message.disabledSkills, this.role),
-        });
+        this.post({ type: "commands", commands: listCommands(this.session, message.disabledSkills, this.role) });
         return;
       }
       case "exercise": {
