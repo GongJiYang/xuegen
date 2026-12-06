@@ -6,6 +6,8 @@ export interface SubjectOutlineLesson {
   date: string;
   plannedDate: string;
   done: boolean;
+  /** 讲了一半：This Week / Today 有已勾的项，或 Learning Record 有记录但没写完成。 */
+  partial?: boolean;
   content: string;
 }
 

@@ -13,7 +13,7 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
-import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js"; import type { RoutineRequest, RoutineResponseMap } from "./routine.js"; import type { SubjectOutline } from "./subject-outline.js";
+import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js"; import type { RoutineRequest, RoutineResponseMap } from "./routine.js"; import type { SubjectOutline } from "./subject-outline.js"; import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority of a queue item. */
@@ -704,8 +704,7 @@ export type DataRequest =
   | { kind: "check.run" }
   | { kind: "check.last" }
   | { kind: "sessions.others"; current: string }
-  | { kind: "course.stop"; slug: string }
-  | { kind: "course.resume"; slug: string }
+  | { kind: "course.stop"; slug: string } | { kind: "course.resume"; slug: string } | CourseCompactRequest
   | { kind: "prefs.list" }
   | { kind: "prefs.remove"; subject: string; text: string }
   | { kind: "skills.list" }
@@ -718,7 +717,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

@@ -3,6 +3,7 @@
 // 无第三方依赖。日期只由本脚本计算，模型只给课次内容。
 //   node course-schedule.mjs plan <course.md> --start YYYY-MM-DD --end YYYY-MM-DD [--rest sun|sat,sun|none] [--days mon,wed] [--extra YYYY-MM-DD,…] [--reviews spaced|anki] [--elastic] --lessons <lessons.json> [--write] [--json]
 //   node course-schedule.mjs shift <course.md> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--write] [--json]
+//   node course-schedule.mjs compact <course.md> [--today YYYY-MM-DD] [--keep-dates] [--write] [--json]
 //   node course-schedule.mjs next <course.md> [--date YYYY-MM-DD] [--json]
 // lessons.json：[{ "id"?: "D1", "content": "…", "material"?: "…", "done_when"?: "…" }]，按学习顺序。
 // 排期表写在课程页 `## 计划表` 段内的标记之间（标记外的人工内容不动）：
@@ -14,7 +15,9 @@
 // --write 只改课程页本身；课程页默认只读，写入前先用 course-state.mjs unlock，写完再 lock。
 import { readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
 /** 复习间隔（学完后第 N 天）。 */
 export const REVIEW_OFFSETS = [1, 3, 7, 14];
@@ -421,6 +424,146 @@ export function shiftSchedule(rows, done, today, rest, days = parseDays("", rest
   return { rows: sortRows(result.filter((row) => !outOfCycle.has(row.id))), shiftedDays, movedReviews, dropped };
 }
 
+/** 从 `date` 起（含）第一个上课日（days 里的星期）。 */
+function nextLessonDay(date, days) {
+  let day = date;
+  while (!days.has(weekday(day))) day = addDays(day, 1);
+  return day;
+}
+
+/** 讲了一半但没完成的课次：This Week / Today 里已勾的 Dn，或当天 Learning Record 没写「完成：Dn」。 */
+export function partialLessonIds(text) {
+  let schedule;
+  try {
+    schedule = readSchedule(text);
+  } catch {
+    return new Set();
+  }
+  if (schedule === null) return new Set();
+  const done = completedIds(text);
+  const rows = schedule.rows.filter((row) => row.kind === "new" && !done.has(row.id));
+  const ids = new Set(rows.map((row) => row.id));
+  const partial = new Set();
+  const lines = text.split("\n");
+
+  // This Week / Today：已勾的行里点名的课次，但还没记完成。
+  let section = null;
+  for (const line of lines) {
+    const heading = line.match(/^##\s+(.+?)\s*$/);
+    if (heading) {
+      section = /^(This Week|Today)$/i.test(heading[1]) ? heading[1] : null;
+      continue;
+    }
+    if (section === null || !/^\s*-\s*\[[xX]\]/.test(line)) continue;
+    for (const match of line.matchAll(/\bD\d+\b/g)) if (ids.has(match[0])) partial.add(match[0]);
+  }
+
+  // Learning Record：某天有记录、但这条记录没有「完成：Dn」时，那天排的课算讲了一半。
+  const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
+  if (start !== -1) {
+    let date = null;
+    let blockDone = new Set();
+    const flush = () => {
+      if (date === null || blockDone.size > 0) return;
+      for (const row of rows) if (row.date === date) partial.add(row.id);
+    };
+    for (const line of lines.slice(start + 1)) {
+      if (/^##\s/.test(line)) break;
+      const heading = line.match(/^###\s+(\d{4}-\d{2}-\d{2})-\d+/);
+      if (heading) {
+        flush();
+        date = heading[1];
+        blockDone = new Set();
+        continue;
+      }
+      const match = line.match(/完成[:：]\s*(.+)$/);
+      if (match) for (const id of match[1].split(/[,，、\s]+/)) if (id) blockDone.add(id.trim());
+    }
+    flush();
+  }
+  return partial;
+}
+
+/**
+ * 多学 / 补课：没学的 kind:"new" 行按原顺序排到下一个上课日起的上课日上，排紧。
+ * - 已完成的行不动；讲了一半（partial）的课次排在最前。
+ * - 只往前：未来日期的课不会因排紧被往后推。
+ * - 跳着学（有未学的课排在已学课之后）：不重排其他课，只把提前学完那节的原来日期算作空出。
+ * - keepDates 为 true 时日期一律不动，只返回空出的日期。
+ * 复习行（R*）跟着各自课次的新日期挪（同 shiftSchedule）。
+ * 返回 { rows, moves, endBefore, endAfter, freed }；moves 只列日期变了的没学新课次。
+ */
+export function compactSchedule(
+  rows,
+  done,
+  today,
+  rest,
+  days = parseDays("", rest),
+  partial = new Set(),
+  keepDates = false,
+) {
+  const newRows = rows.filter((row) => row.kind === "new");
+  const endBefore = lastNewLessonDate(rows);
+  const partialIds = new Set([...partial, ...newRows.filter((row) => row.partial).map((row) => row.id)]);
+  const unlearned = newRows.filter((row) => !done.has(row.id));
+  if (unlearned.length === 0) {
+    return { rows, moves: [], endBefore, endAfter: endBefore, freed: [] };
+  }
+
+  const start = nextLessonDay(addDays(today, 1), days);
+  const ordered = [
+    ...unlearned.filter((row) => partialIds.has(row.id)),
+    ...unlearned.filter((row) => !partialIds.has(row.id)),
+  ];
+
+  // 跳着学：最后一节已学之前还有没学的课（讲了一半的除外），不把别的课往前收。
+  const lastDoneIndex = newRows.reduce((last, row, index) => (done.has(row.id) ? index : last), -1);
+  const skipped = unlearned.some((row) => !partialIds.has(row.id) && newRows.indexOf(row) < lastDoneIndex);
+  const newDates = new Map();
+  if (!skipped && !keepDates) {
+    let cursor = start;
+    for (const row of ordered) {
+      const candidate = nextLessonDay(cursor, days);
+      // 只往前：未来日期的课不因排紧被推到更晚。
+      const date = row.date >= start && candidate > row.date ? row.date : candidate;
+      newDates.set(row.id, date);
+      cursor = nextLessonDay(addDays(date, 1), days);
+    }
+  } else {
+    for (const row of unlearned) newDates.set(row.id, row.date);
+  }
+
+  const moves = unlearned
+    .filter((row) => newDates.get(row.id) !== row.date)
+    .map((row) => ({ id: row.id, from: row.date, to: newDates.get(row.id) }))
+    .filter((move) => move.from !== move.to);
+
+  if (keepDates || skipped) {
+    const unlearnedDates = new Set(unlearned.map((row) => row.date));
+    const freed = [...new Set(newRows.map((row) => row.date))]
+      .filter((date) => date >= start && !unlearnedDates.has(date))
+      .sort();
+    return { rows, moves: [], endBefore, endAfter: endBefore, freed };
+  }
+
+  const moved = new Map(moves.map((move) => [move.id, move.to]));
+  const kept = rows.filter((row) => row.kind !== "flex");
+  const result = kept.map((row) => {
+    if (done.has(row.id) || row.kind !== "review") return moved.has(row.id) ? { ...row, date: moved.get(row.id) } : row;
+    const match = /^R(\d+)-(.+)$/.exec(row.id);
+    const lessonDate = match ? moved.get(match[2]) : undefined;
+    const offset = match ? REVIEW_OFFSETS[Number(match[1]) - 1] : undefined;
+    if (lessonDate === undefined || offset === undefined) return row;
+    return { ...row, date: nextStudyDay(addDays(lessonDate, offset), rest) };
+  });
+  const endAfter = lastNewLessonDate(result.filter((row) => !done.has(row.id)));
+  const newUnlearnedDates = new Set(newDates.values());
+  const freed = [...new Set(newRows.map((row) => row.date))]
+    .filter((date) => date >= start && !newUnlearnedDates.has(date))
+    .sort();
+  return { rows: sortRows(result), moves, endBefore, endAfter, freed };
+}
+
 export function lastNewLessonDate(rows) {
   return rows.filter((row) => row.kind === "new").reduce((max, row) => (row.date > max ? row.date : max), "");
 }
@@ -443,7 +586,7 @@ function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    if (["write", "json", "help", "elastic"].includes(key)) flags[key] = true;
+    if (["write", "json", "help", "elastic", "keep-dates"].includes(key)) flags[key] = true;
     else {
       flags[key] = argv[i + 1];
       i += 1;
@@ -476,6 +619,7 @@ function usage() {
     "用法：",
     "  node course-schedule.mjs plan <course.md> --start YYYY-MM-DD --end YYYY-MM-DD [--rest sun|sat,sun|none] [--days mon,wed] [--extra YYYY-MM-DD,…] [--reviews spaced|anki] [--elastic] --lessons <lessons.json> [--write] [--json]",
     "  node course-schedule.mjs shift <course.md> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--write] [--json]",
+    "  node course-schedule.mjs compact <course.md> [--today YYYY-MM-DD] [--keep-dates] [--write] [--json]",
     "  node course-schedule.mjs next <course.md> [--date YYYY-MM-DD] [--json]",
     "  --elastic：照 --end 铺课，但不把 end 记进排期标记（主课：以后顺延不受周期结束日限制）",
   ].join("\n");
@@ -541,6 +685,49 @@ async function main() {
     }
   })();
   if (!schedule) fail(`${file} 里没有排期标记；先用 plan 生成`);
+
+  if (command === "compact") {
+    const today = flags.today ? requireDate(flags.today, "--today") : localToday();
+    const keepDates = flags["keep-dates"] === true;
+    const done = completedIds(text);
+    const partial = partialLessonIds(text);
+    const result = compactSchedule(schedule.rows, done, today, schedule.rest, schedule.days, partial, keepDates);
+    const changed = result.moves.length > 0;
+    if (changed && flags.write) {
+      const state = join(dirname(fileURLToPath(import.meta.url)), "course-state.mjs");
+      const chmodState = (command) =>
+        execFileSync(process.execPath, [state, command, file], {
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+      chmodState("unlock");
+      try {
+        await save(file, writeSchedule(text, renderTable(result.rows, schedule.rest, schedule.days, schedule.reviews, schedule.end)));
+      } finally {
+        chmodState("lock");
+      }
+    }
+    const summary = {
+      ok: true,
+      today,
+      keepDates,
+      moves: result.moves,
+      endBefore: result.endBefore,
+      endAfter: result.endAfter,
+      freed: result.freed,
+      rows: result.rows,
+      written: changed && Boolean(flags.write),
+    };
+    const head =
+      result.moves.length === 0
+        ? "没有需要排紧的课次"
+        : `排紧 ${result.moves.length} 节（结课 ${result.endBefore} → ${result.endAfter}）`;
+    const freed = result.freed.length === 0 ? "" : `；空出 ${result.freed.join("、")}`;
+    process.stdout.write(
+      flags.json ? `${JSON.stringify(summary)}\n` : `${head}${freed}${summary.written ? "（已写入）" : "（未写入，加 --write）"}\n`,
+    );
+    return;
+  }
 
   if (command === "shift") {
     const today = flags.today ? requireDate(flags.today, "--today") : localToday();
