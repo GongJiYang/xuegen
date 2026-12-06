@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { exerciseStrings } from "../../core/exercise/strings.js";
 import { isSettled, type AnswerPanelView } from "../../core/exercise/view.js";
 import type { QuestionState } from "../../core/exercise/answer-state.js";
+import { Markdown } from "./content.js";
 
 const MINE_CLAMP = 120;
 const FEEDBACK_CLAMP = 240;
@@ -55,7 +56,9 @@ function QuestionSection({
           <span className="bear-pill" data-status={status}>
             {exerciseStrings.status[status]}
           </span>
-          <span className="bear-ap-rowtext">{firstLine(question.stem)}</span>
+          <span className="bear-ap-rowtext">
+            <Markdown markdown={firstLine(question.stem)} />
+          </span>
           <span aria-hidden="true">▸</span>
         </button>
       </section>
@@ -87,13 +90,15 @@ function QuestionSection({
         </span>
         <span aria-hidden="true">▾</span>
       </div>
-      <div className="bear-ap-stem">{question.stem}</div>
+      <div className="bear-ap-stem">
+        <Markdown markdown={question.stem} />
+      </div>
 
       {question.hints.map((hint, i) => (
-        <p className="bear-ap-hint" key={`hint-${i}`}>
+        <div className="bear-ap-hint" key={`hint-${i}`}>
           {exerciseStrings.hintLabel}
-          {hint}
-        </p>
+          <Markdown markdown={hint} />
+        </div>
       ))}
 
       {status === "open" && (
@@ -158,9 +163,9 @@ function QuestionSection({
             </button>
           )}
           {feedback !== "" && (
-            <p className="bear-ap-fb" data-clamp={fbClamped ? "" : undefined}>
-              {feedback}
-            </p>
+            <div className="bear-ap-fb" data-clamp={fbClamped ? "" : undefined}>
+              <Markdown markdown={feedback} />
+            </div>
           )}
           {fbLong && (
             <button type="button" className="bear-ap-more" onClick={() => onToggle(fbKey)}>
@@ -170,7 +175,11 @@ function QuestionSection({
           {question.followups.map((followup, i) => (
             <div className="bear-ap-followup" key={`fu-${i}`}>
               <p className="bear-ap-ask">{followup.ask}</p>
-              {followup.reply !== null && <p className="bear-ap-fb">{followup.reply}</p>}
+              {followup.reply !== null && (
+                <div className="bear-ap-fb">
+                  <Markdown markdown={followup.reply} />
+                </div>
+              )}
             </div>
           ))}
           <div className="bear-ap-acts">

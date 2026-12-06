@@ -5837,7 +5837,9 @@
 [data-skin="bear"] .bear-ap-q { padding:var(--sp-3) 0; border-bottom:1px solid var(--hairline); }
 [data-skin="bear"] .bear-ap-row { display:flex; align-items:center; gap:var(--sp-2); width:100%; min-height:28px; text-align:left; font-size:13px; color:var(--soft); }
 [data-skin="bear"] .bear-ap-row .bear-ap-rowtext { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-skin="bear"] .bear-ap-rowtext p { display:inline; margin:0; }
 [data-skin="bear"] .bear-ap-stem { font-size:var(--fs-2); line-height:22px; color:var(--ink); margin:var(--sp-1) 0 var(--sp-2); }
+[data-skin="bear"] .bear-ap-stem p, [data-skin="bear"] .bear-ap-fb p { margin:0 0 var(--sp-1); }
 [data-skin="bear"] .bear-ap-input { width:100%; box-sizing:border-box; min-height:76px; max-height:176px; overflow-y:auto; resize:none; border:1px solid var(--rule); border-radius:6px; padding:var(--sp-2) 10px; font:inherit; font-size:var(--fs-2); line-height:22px; color:var(--ink); background:var(--paper); }
 [data-skin="bear"] .bear-ap-input:focus { outline:none; border-color:var(--accent-11); box-shadow:0 0 0 2px var(--accent-4); background:var(--card); }
 [data-skin="bear"] .bear-ap-acts { display:flex; align-items:center; gap:var(--sp-2); margin-top:var(--sp-2); font-size:var(--fs-1); }
@@ -5849,6 +5851,7 @@
 [data-skin="bear"] .bear-ap-fb { font-size:var(--fs-2); line-height:22px; margin:0; color:var(--ink); }
 [data-skin="bear"] .bear-ap-fb[data-clamp] { display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden; }
 [data-skin="bear"] .bear-ap-hint { font-size:13px; line-height:20px; background:var(--gray-2); border-left:2px solid var(--faint); padding:6px 10px; margin:0 0 var(--sp-2); }
+[data-skin="bear"] .bear-ap-hint p { display:inline; margin:0; }
 [data-skin="bear"] .bear-ap-more, [data-skin="bear"] .bear-ap-retry { font-size:var(--fs-1); color:var(--accent-11); min-height:20px; }
 [data-skin="bear"] .bear-ap-foot { display:flex; align-items:center; gap:10px; padding:10px var(--sp-4); border-top:1px solid var(--hairline); font-size:var(--fs-1); color:var(--soft); }
 [data-skin="bear"] .bear-ap-foot .bear-ap-back { margin-left:auto; }

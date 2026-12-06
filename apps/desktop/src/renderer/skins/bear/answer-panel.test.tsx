@@ -121,3 +121,13 @@ describe("AnswerPanel", () => {
     expect(container.querySelector(".bear-ap-foot")?.textContent).toContain("交完 2 / 2");
   });
 });
+
+describe("AnswerPanel math", () => {
+  it("typesets a $x^2$ stem with KaTeX instead of showing the dollar signs", () => {
+    const { container } = render(
+      <AnswerPanel view={makeView({ questions: [question(1, { stem: "含 $x^2$ 的题" })] })} />,
+    );
+    expect(container.querySelector(".bear-ap-stem .katex")).toBeTruthy();
+    expect(container.querySelector(".bear-ap-stem")?.textContent).not.toContain("$");
+  });
+});
