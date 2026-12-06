@@ -26,7 +26,7 @@ import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
 import { SlashMenu } from "./slash-menu.js";
-import { ModelChip } from "./composer-model.js";
+import { ModelChip } from "./composer-model.js"; import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
@@ -75,7 +75,7 @@ export function Composer({
   onCloseCommands,
   onInput,
   focusRequest,
-  lessonActions,
+  lessonActions, compactDialog,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
@@ -346,7 +346,7 @@ export function Composer({
         </div>
         {lessonActions.length > 0 && <div className="bear-clesson-hint">{lessonHint ?? ""}</div>}
       </div>
-      {streaming && <p className="bear-cstatus">{strings.input.queueHint}</p>}
+      {streaming && <p className="bear-cstatus">{strings.input.queueHint}</p>}{compactDialog != null && <CompactDialog view={compactDialog} />}
     </div>
   );
 }

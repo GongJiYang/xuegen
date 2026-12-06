@@ -41,6 +41,9 @@ import { useShellPanels } from "./core/board/use-shell-panels.js";
 import { contextUsageView } from "./core/chat/context-usage.js";
 import { useTurnActivity } from "./core/chat/use-turn-activity.js";
 import { useLessonActions } from "./core/chat/use-lesson-actions.js";
+import { closeCount } from "./core/chat/lesson-actions.js";
+import { useCompactPreview } from "./core/course-compact/use-compact-preview.js";
+import { useNextLesson } from "./core/course-compact/use-next-lesson.js";
 import { useAnswerPanel } from "./core/exercise/use-answer-panel.js";
 import { answerPanelView } from "./core/exercise/view.js";
 import { useControlFold } from "./core/board/use-control-fold.js";
@@ -193,7 +196,10 @@ export function App() {
   });
   const chat = useChatColumn();
   const activity = useTurnActivity(controller.messages, controller.streaming, controller.thinking);
-  const lessonButtons = useLessonActions(activeCourse, controller);
+  const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
+  const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
+  const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
+  const lessonButtons = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
@@ -324,6 +330,7 @@ export function App() {
           onInput={slash.update}
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
+          compactDialog={compact.dialog}
           defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}
         />
       </>
