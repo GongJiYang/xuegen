@@ -36,6 +36,7 @@ describe("isHostToAgentMessage", () => {
       { type: "new-session", role: { kind: "course", slug: "discrete-math-epp" } },
       { type: "open-session", requestId: "r1", sessionFile: null, role: { kind: "free" } },
       { type: "open-session", requestId: "r1", sessionFile: "/home/sessions/a.jsonl" },
+      { type: "exercise", requestId: "r1", kind: "hint", question: "q" },
     ];
     for (const message of valid) {
       expect(isHostToAgentMessage(message)).toBe(true);

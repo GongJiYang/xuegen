@@ -11,7 +11,8 @@
  * the stateful shell around it, owning the session and the transport.
  */
 
-import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { convertToLlm, serializeConversation, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { completeSimple } from "@earendil-works/pi-ai/compat";
 import type {
   AgentToHostEvent,
   AgentToHostMessage,
@@ -29,6 +30,8 @@ import { sessionState } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
 import { stopSessionForRestart } from "./restart.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
+import { runExercise } from "./exercise.js";
+import type { ExerciseRequest } from "../shared/exercise.js";
 
 /**
  * Electron `utilityProcess` global, present only inside the agent process.
@@ -233,9 +236,57 @@ class AgentHost {
         });
         return;
       }
+      case "exercise": {
+        // Grading runs beside an ongoing lesson: do not await it, or a long
+        // exercise call would block the conversation stream behind it.
+        void this.exercise(message);
+        return;
+      }
       default:
         assertNever(message);
     }
+  }
+
+  /** Answer an exercise request with one model call outside the session transcript. */
+  private async exercise(request: ExerciseRequest): Promise<void> {
+    const session = this.session;
+    if (!session || (request.sessionId !== undefined && request.sessionId !== session.sessionId)) {
+      this.post({ type: "exercise-reply", requestId: request.requestId, ok: false, error: "会话已切换" });
+      return;
+    }
+    const reply = await runExercise(request, {
+      transcript: () => serializeConversation(convertToLlm(session.messages)),
+      complete: async (systemPrompt, user) => {
+        const model = session.model;
+        if (!model) throw new Error("没有可用模型");
+        const auth = await session.modelRuntime.getAuth(model);
+        const requestModel = auth?.auth.baseUrl ? { ...model, baseUrl: auth.auth.baseUrl } : model;
+        // Pi drops null header values before sending (agent-session.ts's
+        // withoutDeletedHeaders); do the same or the provider sees a null header.
+        const headers = auth?.auth.headers
+          ? Object.fromEntries(Object.entries(auth.auth.headers).filter(([, value]) => value !== null))
+          : undefined;
+        const result = await completeSimple(
+          requestModel,
+          {
+            systemPrompt,
+            messages: [
+              { role: "user", content: [{ type: "text", text: user }], timestamp: Date.now() },
+            ],
+          },
+          {
+            maxTokens: 4096,
+            ...(auth?.auth.apiKey !== undefined ? { apiKey: auth.auth.apiKey } : {}),
+            ...(headers !== undefined ? { headers } : {}),
+          },
+        );
+        return result.content
+          .filter((block) => block.type === "text")
+          .map((block) => (block.type === "text" ? block.text : ""))
+          .join("");
+      },
+    });
+    this.post(reply);
   }
 
   /** Fetch the full model list, with a reason when it is empty (B6). */
