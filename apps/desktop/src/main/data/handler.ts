@@ -32,7 +32,7 @@ import { listStudied } from "./studied.js";
 import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
 import { historyRun } from "./history.js";
-import { courseStopRun, prefsRemoveRun } from "./course-actions.js";
+import { courseStopRun, prefsRemoveRun } from "./course-actions.js"; import { courseCompactRun } from "./course-compact.js";
 import { cycleAcceptOf, cyclePreviewOf } from "./cycle-next.js";
 import { resolveHome } from "../../agent/environment.js";
 import { todayOverride } from "../today.js";
@@ -222,10 +222,8 @@ async function handleScriptRequest(
         request.text,
         "--json",
       ]);
-    case "cycle.day":
-      return runScript("cycle-plan/cycle.mjs", ["day", vault.vault, "--date", request.date, "--json"]);
-    case "cycle.month":
-      return runScript("cycle-plan/cycle.mjs", ["month", vault.vault, request.month, "--json"]);
+    case "cycle.day": return runScript("cycle-plan/cycle.mjs", ["day", vault.vault, "--date", request.date, "--json"]);
+    case "cycle.month": return runScript("cycle-plan/cycle.mjs", ["month", vault.vault, request.month, "--json"]);
     case "cycle.overview":
       return runScript("cycle-plan/cycle.mjs", ["overview", vault.vault, "--date", request.date, "--json"]);
     case "cycle.accept": {
@@ -264,6 +262,8 @@ async function handleScriptRequest(
     // 库检查只在用户点「重新检查」时跑；结果另存 <home>/check-last.json 供 check.last 读。
     case "check.run":
       return checkRunResponse(vault.vault, resolveHome());
+    case "course.compactPreview": case "course.compactApply":
+      return courseCompactRun(vault.vault, request);
     case "course.stop":
     case "course.resume":
       return courseStopRun(

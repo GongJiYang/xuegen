@@ -13,7 +13,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectTerms, definitionOf } from "../course/course-terms.mjs";
-import { isValidDate } from "../course/course-schedule.mjs";
+import { isValidDate, partialLessonIds } from "../course/course-schedule.mjs";
 import { lessonsOfCourse, overview } from "../reading/shelf-overview.mjs";
 
 const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -301,11 +301,13 @@ async function outline(root, id, today) {
     if (courseText === null) continue;
     const bookMatch = courseText.match(/\[\[shelf\/([a-z0-9][a-z0-9-]*)(?:\||\]\])/);
     const book = bookMatch === null ? null : bookMatch[1];
+    const partial = partialLessonIds(courseText);
     const lessons = (lessonsOfCourse(courseText, today) ?? []).map((lesson) => ({
       id: lesson.id,
       date: lesson.date,
       plannedDate: lesson.plannedDate,
       done: lesson.done,
+      partial: !lesson.done && partial.has(lesson.id),
       content: lesson.content,
     }));
     let bookOverview = null;
