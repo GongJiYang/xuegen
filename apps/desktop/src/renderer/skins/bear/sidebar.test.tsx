@@ -252,7 +252,8 @@ describe("BearSidebar 科目文件夹", () => {
     });
     const today = container.querySelector(".bear-side-today");
     expect(today).not.toBeNull();
-    expect(today?.textContent).toContain(navStrings.today);
+    expect(today?.querySelector(".bear-side-lesson")?.textContent).toBe(navStrings.todayRow);
+    expect(today?.querySelector(".bear-side-lesson")?.textContent).not.toBe(navStrings.today);
     expect(today?.textContent).toContain("D5");
     expect(today?.textContent).toContain("集合");
     expect(today?.textContent).toContain(navStrings.startLesson);

@@ -153,7 +153,7 @@ export function FolderView(props: {
             >
               {folder.today.label !== "" && (
                 <>
-                  <span className="bear-side-lesson">{navStrings.today}</span>
+                  <span className="bear-side-lesson">{navStrings.todayRow}</span>
                   <span className="bear-side-topic">
                     {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
                   </span>
