@@ -142,4 +142,38 @@ describe("openCourses", () => {
     expect(rows.every((row) => row.group === "other")).toBe(true);
     expect(rows.map((row) => row.label)).toEqual(["机械可解释性", "离散数学", "算法", "C 语言程序设计"]);
   });
+
+  describe("明天（侧栏科目行「明天 D5 …」）", () => {
+    it("今天有课时 tomorrow 为 null", () => {
+      const rows = openCourses(
+        day({ lessons: [{ course: "epp", id: "D4", content: "Ch4" }] }),
+        COURSES,
+        day({ date: "2026-11-16", lessons: [{ course: "epp", id: "D5", content: "Ch5" }] }),
+      );
+      expect(rows[0]?.tomorrow).toBeNull();
+    });
+
+    it("今天没课、明天有 D5 时填明天的课次与内容", () => {
+      const rows = openCourses(
+        day(),
+        COURSES,
+        day({ date: "2026-11-16", lessons: [{ course: "epp", id: "D5", content: "多重量词、量词顺序" }] }),
+      );
+      expect(rows[0]?.tomorrow).toEqual({ id: "D5", content: "多重量词、量词顺序" });
+    });
+
+    it("明天那节已完成时 tomorrow 为 null", () => {
+      const rows = openCourses(
+        day(),
+        COURSES,
+        day({ date: "2026-11-16", lessons: [{ course: "epp", id: "D5", content: "Ch5", done: true }] }),
+      );
+      expect(rows[0]?.tomorrow).toBeNull();
+    });
+
+    it("不传第三个参数时全为 null", () => {
+      const rows = openCourses(day(), COURSES);
+      expect(rows.every((row) => row.tomorrow === null)).toBe(true);
+    });
+  });
 });

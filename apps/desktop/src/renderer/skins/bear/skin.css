@@ -5763,7 +5763,12 @@
 [data-skin="bear"] .bear-side-item.is-on .bear-side-glyph { color:var(--ink); }
 [data-skin="bear"] .bear-side-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-skin="bear"] .bear-side-group { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:14px var(--sp-2) var(--sp-1); }
-[data-skin="bear"] .bear-side-group-label { font-size:12px; line-height:16px; color:var(--faint); letter-spacing:.02em; }
+[data-skin="bear"] .bear-side-group-label { font-size:11px; line-height:16px; color:var(--faint); letter-spacing:.02em; }
+[data-skin="bear"] .bear-side-rsep { width:24px; height:1px; background:var(--hairline); margin:8px auto; flex:none; }
+[data-skin="bear"] .bear-side-subtile { position:relative; display:flex; align-items:center; justify-content:center; width:28px; height:28px; margin:3px auto; border-radius:7px; background:var(--side-hi); color:var(--ink); font-size:12px; font-weight:600; flex:none; }
+[data-skin="bear"] .bear-side-subtile:hover { background:var(--gray-6); }
+[data-skin="bear"] .bear-side-subtile:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
+[data-skin="bear"] .bear-side-subtile-dot { position:absolute; right:-2px; top:-2px; width:7px; height:7px; border-radius:50%; background:var(--accent-9); border:2px solid var(--shell-bg); }
 [data-skin="bear"] .bear-side-busy { font-size:var(--fs-1); color:var(--accent-11); flex:none; }
 [data-skin="bear"] .bear-side-foot { flex:none; border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }
 

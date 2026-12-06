@@ -485,6 +485,35 @@ describe("buildFolders", () => {
     expect(folders.find((folder) => folder.key === "subject:ctm-subject")?.today?.started).toBe(true);
   });
 
+  it("今天没课、明天有课：今日行标成明天，不亮蓝点", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "open:epp", label: "离散", active: false, busy: false, open: vi.fn() }],
+      courseRows: [
+        {
+          slug: "epp",
+          label: "离散数学（Epp, 5th ed）",
+          tomorrow: { id: "D5", content: "Ch5 §5.1：多重量词、量词顺序" },
+        },
+      ],
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.label).toBe("D5");
+    expect(discrete?.today?.when).toBe("tomorrow");
+    expect(discrete?.today?.topic).toBe("多重量词、量词顺序");
+    expect(discrete?.dot).toBe("none");
+  });
+
+  it("今天有课时今日行标成今天，蓝点亮", () => {
+    const folders = buildFolders({ groups: groups(), courses, courseRows, domains: domains(), custom });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.when).toBe("today");
+    expect(discrete?.dot).toBe("today");
+  });
+
   it("昨天的课程会话不算今天已开始", () => {
     const yesterday = [
       {
@@ -528,7 +557,7 @@ function searchFolders(): Folder[] {
         { file: "e1", title: "D5 量词", time: "11:30", current: false, lesson: "D5", date: "11-16", topic: "量词" },
         { file: "e2", title: "D4 逻辑", time: "10:00", current: true, lesson: "D4", date: "11-16", topic: "逻辑" },
       ],
-      today: { label: "D5", full: "离散 D5", topic: "", busy: false, active: true, started: false, open: vi.fn() },
+      today: { label: "D5", full: "离散 D5", topic: "", busy: false, active: true, started: false, when: "today", open: vi.fn() },
       dot: "today",
     },
     {
@@ -536,7 +565,7 @@ function searchFolders(): Folder[] {
       name: "编程范式",
       custom: false,
       rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false, lesson: "D1", date: "11-16", topic: "" }],
-      today: { label: "D1", full: "编程范式 D1", topic: "", busy: false, active: false, started: false, open: vi.fn() },
+      today: { label: "D1", full: "编程范式 D1", topic: "", busy: false, active: false, started: false, when: "today", open: vi.fn() },
       dot: "today",
     },
   ];

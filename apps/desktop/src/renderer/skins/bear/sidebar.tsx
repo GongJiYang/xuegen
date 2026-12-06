@@ -4,6 +4,7 @@ import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
 import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
 import { FolderView } from "./sidebar-folders.js";
+import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
@@ -71,6 +72,9 @@ export function BearSidebar(props: {
   const shown = filtering ? filterFolders(folders, search.query) : folders;
   const minor = shown.filter((folder) => folder.key === "past-control" || folder.key === "other");
   const primary = shown.filter((folder) => folder.key !== "past-control" && folder.key !== "other");
+  const subjectTiles = shown.filter(
+    (folder) => folder.key.startsWith("subject:") || folder.key.startsWith("course:"),
+  );
   const mainRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
@@ -218,6 +222,9 @@ export function BearSidebar(props: {
           badge={badge("anki", "Anki ")}
           onClick={() => onPage("cards")}
         />
+        {collapsed && subjectTiles.length > 0 && (
+          <SubjectTiles folders={subjectTiles} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />
+        )}
         {!collapsed && (
           <div className="bear-side-group">
             <span className="bear-side-group-label">{navStrings.subjects}</span>

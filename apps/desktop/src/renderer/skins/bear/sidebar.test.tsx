@@ -256,7 +256,7 @@ describe("BearSidebar 科目文件夹", () => {
     const { container } = renderSidebar({
       folders: [
         folder({
-          today: { label: "D5", full: "离散 D5", topic: "集合", busy: false, active: false, started: false, open },
+          today: { label: "D5", full: "离散 D5", topic: "集合", busy: false, active: false, started: false, when: "today", open },
           dot: "today",
         }),
       ],
@@ -274,7 +274,7 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "D5", full: "离散 D5", topic: "", busy: true, active: false, started: false, open: vi.fn() },
+          today: { label: "D5", full: "离散 D5", topic: "", busy: true, active: false, started: false, when: "today", open: vi.fn() },
           dot: "today",
         }),
       ],
@@ -286,7 +286,7 @@ describe("BearSidebar 科目文件夹", () => {
     renderSidebar({
       folders: [
         folder({
-          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: true, open: vi.fn() },
+          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: true, when: "today", open: vi.fn() },
           dot: "today",
         }),
       ],
@@ -298,7 +298,7 @@ describe("BearSidebar 科目文件夹", () => {
     const { container } = renderSidebar({
       folders: [
         folder({
-          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: false, open: vi.fn() },
+          today: { label: "", full: "离散", topic: "", busy: false, active: false, started: false, when: "today", open: vi.fn() },
           dot: "none",
         }),
       ],
@@ -440,6 +440,7 @@ describe("BearSidebar 改版 2/3", () => {
             busy: false,
             active: false,
             started: false,
+            when: "today",
             open: vi.fn(),
           },
           dot: "today",
@@ -590,6 +591,60 @@ describe("BearSidebar 搜索", () => {
     expect(screen.queryByPlaceholderText(navStrings.searchPlaceholder)).toBeNull();
     expect(screen.getByTitle("离散数学")).toBeTruthy();
     expect(screen.getByTitle("编程范式")).toBeTruthy();
+  });
+});
+
+/** 侧栏改版 3/3：窄栏科目首字方块、明天行。 */
+describe("BearSidebar 改版 3/3", () => {
+  function subjectTileFolder(overrides: Partial<Folder> = {}): Folder {
+    return folder({ ...overrides });
+  }
+
+  it("收起时每门科目一个首字方块，有今日课的带蓝点", () => {
+    const { container } = renderSidebar({
+      collapsed: true,
+      folders: [
+        subjectTileFolder({
+          key: "subject:discrete",
+          name: "离散数学",
+          today: { label: "D5", full: "离散 D5", topic: "集合", busy: false, active: false, started: false, when: "today", open: vi.fn() },
+          dot: "today",
+        }),
+        subjectTileFolder({ key: "subject:ctm", name: "编程范式" }),
+      ],
+    });
+    const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-subtile")];
+    expect(tiles.map((el) => el.textContent?.[0])).toEqual(["离", "编"]);
+    expect(tiles[0]?.querySelector(".bear-side-subtile-dot")).not.toBeNull();
+    expect(tiles[1]?.querySelector(".bear-side-subtile-dot")).toBeNull();
+  });
+
+  it("点科目方块开科目页", async () => {
+    const onOpenSubject = vi.fn();
+    renderSidebar({
+      collapsed: true,
+      onOpenSubject,
+      folders: [subjectTileFolder({ key: "subject:discrete", name: "离散数学" })],
+    });
+    await userEvent.click(screen.getByRole("button", { name: /离散数学/ }));
+    expect(onOpenSubject).toHaveBeenCalledWith("discrete");
+  });
+
+  it("展开时没有科目方块", () => {
+    const { container } = renderSidebar({ folders: [subjectTileFolder()] });
+    expect(container.querySelector(".bear-side-subtile")).toBeNull();
+  });
+
+  it("明天有课的今日行标「明天」", () => {
+    const { container } = renderSidebar({
+      folders: [
+        subjectTileFolder({
+          today: { label: "D5", full: "离散 D5", topic: "多重量词", busy: false, active: false, started: false, when: "tomorrow", open: vi.fn() },
+        }),
+      ],
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today?.querySelector(".bear-side-when")?.textContent).toBe(navStrings.tomorrowRow);
   });
 });
 
