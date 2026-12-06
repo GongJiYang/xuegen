@@ -189,6 +189,31 @@ describe("coursePlanCalls — 一个动作对应一串脚本调用", () => {
     }
   });
 
+  it("compact 带 slug + today：compact <库> <slug> --workspace <工作区> --today … --json", () => {
+    expect(coursePlanCalls({ action: "compact", slug: "ctm", today: "2026-11-11" }, VAULT, CWD)).toEqual([
+      {
+        script: CLOSE,
+        args: ["compact", VAULT, "ctm", "--workspace", CWD, "--today", "2026-11-11", "--json"],
+      },
+    ]);
+  });
+
+  it("compact keepDates: true → --keep-dates 排在 --json 前", () => {
+    expect(
+      coursePlanCalls({ action: "compact", slug: "ctm", today: "2026-11-11", keepDates: true }, VAULT, CWD),
+    ).toEqual([
+      {
+        script: CLOSE,
+        args: ["compact", VAULT, "ctm", "--workspace", CWD, "--today", "2026-11-11", "--keep-dates", "--json"],
+      },
+    ]);
+  });
+
+  it("compact 缺 slug、缺 today 都抛中文错", () => {
+    expect(() => coursePlanCalls({ action: "compact", today: "2026-11-11" }, VAULT, CWD)).toThrow(/compact 缺少 slug/);
+    expect(() => coursePlanCalls({ action: "compact", slug: "ctm" }, VAULT, CWD)).toThrow(/compact 缺少 today/);
+  });
+
   it("缺 slug、缺 staging、缺 lessons、new 缺 subject、subject 不带 new 都抛中文错", () => {
     const cases: [CoursePlanParams, RegExp][] = [
       [{ action: "stage" }, /stage 缺少 slug/],

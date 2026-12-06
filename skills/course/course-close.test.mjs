@@ -1543,6 +1543,113 @@ jjTest("jj：课程页没有排期标记 → 文本「这门课没有排期表�
   }
 });
 
+// ══ compact：排紧走暂存 → 校验 → 提交（jj 记「排紧」） ══
+
+/** D5、D6 已学，D7 以后日期偏晚。 */
+const COMPACT_ROWS = [
+  { id: "D5", date: "2026-11-02", content: "第 5 课" },
+  { id: "D6", date: "2026-11-04", content: "第 6 课" },
+  { id: "D7", date: "2026-11-23", content: "第 7 课" },
+  { id: "D8", date: "2026-11-25", content: "第 8 课" },
+];
+
+/** 可排紧的课程页：shiftPage 加 Learning Record 的「完成：D5、D6」。 */
+function compactPage({ rows = COMPACT_ROWS } = {}) {
+  return shiftPage({ rows }).replace("## Learning Record\n\n", "## Learning Record\n\n完成：D5、D6\n\n");
+}
+
+async function makeCompactVault(options) {
+  const fixture = await makeVault();
+  await chmod(fixture.page, 0o644);
+  await writeFile(fixture.page, compactPage(options));
+  await chmod(fixture.page, 0o444);
+  return fixture;
+}
+
+jjTest("jj：compact 有变化 → 提交描述「排紧 <slug> <今天>」，只含课程页，课程页 0444，暂存带 committed", async () => {
+  const fixture = await makeCompactVault();
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    const result = await cliJson(
+      ["compact", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10"],
+      { env },
+    );
+    assert.equal(result.compacted, true);
+    assert.equal(result.committed, true);
+    assert.equal(result.jj, "ok");
+    assert.ok(result.moves.length > 0, "moves 非空");
+    assert.equal(result.endBefore, "2026-11-25");
+    assert.equal(result.endAfter, "2026-11-16");
+
+    assert.equal(descriptionOf(jj), `排紧 epp ${localDate()}`);
+    const summary = jj(["diff", "-r", "@-", "--summary"])
+      .trim()
+      .split("\n")
+      .map((line) => line.slice(1).trim())
+      .sort();
+    assert.deepEqual(
+      summary,
+      ["wiki/_generated/courses.html", "wiki/_generated/courses.md", "wiki/courses/epp.md"],
+      "排紧提交里是课程页加重画的两份看板",
+    );
+
+    assert.equal(await mode(fixture.page), 0o444);
+    const after = await readFile(fixture.page, "utf8");
+    assert.notEqual(after, before);
+    assert.match(after, /\| D7 \| 2026-11-11（周三） \|/, "D7 排到 2026-11-11");
+
+    const entries = await closeEntries(fixture.ws);
+    assert.equal(entries.length, 1, `暂存目录应只有一个：${entries.join("、")}`);
+    assert.ok(existsSync(join(fixture.ws, ".close", entries[0], "committed")), "暂存带 committed");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：compact 没有要排紧的 → {compacted:false}、无新提交、.close 无残留", async () => {
+  // D7、D8 已经是从今天往后最早的两个上课日：排紧没有可往前收的。
+  const rows = [
+    { id: "D5", date: "2026-11-02", content: "第 5 课" },
+    { id: "D6", date: "2026-11-04", content: "第 6 课" },
+    { id: "D7", date: "2026-11-11", content: "第 7 课" },
+    { id: "D8", date: "2026-11-16", content: "第 8 课" },
+  ];
+  const fixture = await makeCompactVault({ rows });
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    const result = await cliJson(
+      ["compact", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10"],
+      { env },
+    );
+    assert.deepEqual(result, { compacted: false });
+    assert.equal(await readFile(fixture.page, "utf8"), before, "课程页没动");
+    assert.deepEqual(await closeEntries(fixture.ws), [], "没有残留暂存目录");
+    assert.equal(descriptionOf(jj), "基线", "jj 没有新提交");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：compact --keep-dates → {compacted:false}（日期不动不写）、无提交、无残留", async () => {
+  const fixture = await makeCompactVault();
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    const result = await cliJson(
+      ["compact", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--keep-dates"],
+      { env },
+    );
+    assert.deepEqual(result, { compacted: false });
+    assert.equal(await readFile(fixture.page, "utf8"), before, "日期不动，课程页没写");
+    assert.deepEqual(await closeEntries(fixture.ws), [], "没有残留暂存目录");
+    assert.equal(descriptionOf(jj), "基线", "jj 没有新提交");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
 test("shift：--today / --end 不是 YYYY-MM-DD → 非 0 退出、中文报错、不建暂存", async () => {
   const fixture = await makeShiftVault();
   try {

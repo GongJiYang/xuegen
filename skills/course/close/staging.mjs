@@ -2,7 +2,7 @@
 // 独占的知识：暂存里有什么文件、基线怎么记、commit 按什么顺序把暂存镜像写进库。
 // 暂存分两种（manifest.kind）："close" 收课暂存（默认，旧 manifest 没有 kind 一律算它）与
 // "plan" 计划暂存（总控建课/改计划用；--new 时不复制课程页，归属只含课程页/科目页/index/log）。
-// 对外接口：loadManifest、saveManifest、walkStaged、workspaceOf、gatherCheck、stageInternal、commitInternal、shiftStaged、escapeRegExp。
+// 对外接口：loadManifest、saveManifest、walkStaged、workspaceOf、gatherCheck、stageInternal、commitInternal、shiftStaged、compactStaged、escapeRegExp。
 // 调用方：course-close.mjs 的 cmd* 命令层。
 import {
   chmodSync,
@@ -21,8 +21,10 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {
+  compactSchedule,
   completedIds,
   lastNewLessonDate,
+  partialLessonIds,
   readSchedule,
   renderTable,
   shiftSchedule,
@@ -329,4 +331,39 @@ export function shiftStaged(staging, today, endFlag) {
     );
   }
   return { changed, shiftedDays, movedReviews, lastLesson, end: end ?? null, dropped, deferred };
+}
+
+/** 在暂存副本上排紧排期（算法同 course-schedule.mjs compact）：不碰库，改动写回暂存里的课程页。 */
+export function compactStaged(staging, today, keepDates) {
+  const manifest = loadManifest(staging);
+  const rel = `wiki/courses/${manifest.slug}.md`;
+  const file = join(staging, rel);
+  const text = readFileSync(file, "utf8");
+  const schedule = readSchedule(text);
+  if (schedule === null) return null;
+  const done = completedIds(text);
+  const partial = partialLessonIds(text);
+  const result = compactSchedule(
+    schedule.rows,
+    done,
+    today,
+    schedule.rest,
+    schedule.days,
+    partial,
+    keepDates,
+  );
+  const changed = result.moves.length > 0;
+  if (changed) {
+    writeFileSync(
+      file,
+      writeSchedule(text, renderTable(result.rows, schedule.rest, schedule.days, schedule.reviews, schedule.end)),
+    );
+  }
+  return {
+    changed,
+    moves: result.moves,
+    endBefore: result.endBefore,
+    endAfter: result.endAfter,
+    freed: result.freed,
+  };
 }

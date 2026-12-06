@@ -585,13 +585,13 @@ export interface SessionMeta {
 }
 
 /**
- * One 「计划」/「顺延」/「开周期」/「自报」 jj commit made in the current turn,
+ * One 「计划」/「顺延」/「排紧」/「开周期」/「自报」 jj commit made in the current turn,
  * as `plan-undo.mjs list` reports it (oldest first). For 开周期 commits `slug`
  * holds the cycle id (`C2`), not a course slug.
  */
 export interface PlanCommit {
   id: string;
-  kind: "计划" | "顺延" | "开周期" | "自报";
+  kind: "计划" | "顺延" | "排紧" | "开周期" | "自报";
   slug: string;
   date: string;
 }

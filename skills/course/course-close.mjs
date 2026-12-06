@@ -17,6 +17,7 @@
 //   node course-close.mjs after-read <暂存目录> --label <标签> --pages <页码> --date YYYY-MM-DD [--json]
 //   node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews --elastic] [--json]
 //   node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]
+//   node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]
 //   node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]
 //   node course-close.mjs recover <vault> --workspace <工作区> [--json]
 //   node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]
@@ -67,6 +68,7 @@ import {
   gatherCheck,
   loadManifest,
   saveManifest,
+  compactStaged,
   stageInternal,
   shiftStaged,
   walkStaged,
@@ -601,6 +603,51 @@ function cmdShift(vaultArg, slug, workspaceArg, todayArg, endArg, json) {
   }
 }
 
+function cmdCompact(vaultArg, slug, workspaceArg, todayArg, keepDates, json) {
+  const vault = resolve(vaultArg ?? fail("compact 需要 <vault>"));
+  const workspace = resolve(workspaceArg ?? fail("compact 需要 --workspace <工作区>"));
+  if (!slug) fail("compact 需要 <slug>");
+  const today = todayArg ?? localDate();
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  if (todayArg && !dateRe.test(todayArg)) fail("--today 要写成 YYYY-MM-DD");
+  const staging = stageInternal(vault, slug, workspace);
+  let compacted;
+  try {
+    compacted = compactStaged(staging, today, keepDates);
+  } catch (error) {
+    // 排紧本身抛错（排期标记坏了等）也不能留未提交暂存：它会挡住当天收课的 stage。
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+  if (compacted === null || !compacted.changed) {
+    // 没有要排紧的：删掉暂存、什么都不提交，免得挡住当天收课的 stage。
+    rmSync(staging, { recursive: true, force: true });
+    if (json) process.stdout.write(`${JSON.stringify({ compacted: false })}\n`);
+    else if (compacted === null) process.stdout.write("这门课没有排期表\n");
+    else process.stdout.write("没有需要排紧的课次\n");
+    return;
+  }
+  const { result } = gatherCheck(staging);
+  if (!result.ok) {
+    const lines = result.problems.map((p) => `  ${p.path}: [${p.kind}] ${p.detail}`).join("\n");
+    // 校验不过也不能留未提交暂存：它会挡住当天收课的 stage。
+    rmSync(staging, { recursive: true, force: true });
+    fail(`校验未通过（什么都不写）：\n${lines}`);
+  }
+  const out = commitInternal(staging, "排紧");
+  const { moves, endBefore, endAfter, freed } = compacted;
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify({ ...out, compacted: true, moves, endBefore, endAfter, freed }, null, 2)}\n`,
+    );
+  } else {
+    process.stdout.write(
+      `排紧 ${moves.length} 节（结课 ${endBefore} → ${endAfter}）（已提交，jj: ${out.jj}）\n`,
+    );
+    if (out.board !== "ok") process.stdout.write(`看板未刷新：${out.board}\n`);
+  }
+}
+
 // ---- CLI ----
 
 function parseArgs(argv) {
@@ -613,7 +660,7 @@ function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    if (["json", "help", "new", "elastic"].includes(key)) flags[key] = true;
+    if (["json", "help", "new", "elastic", "keep-dates"].includes(key)) flags[key] = true;
     else {
       flags[key] = argv[i + 1];
       i += 1;
@@ -637,6 +684,7 @@ function usage() {
     "  node course-close.mjs after-read <暂存目录> --label <标签> --pages <页码> --date YYYY-MM-DD [--json]",
     "  node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews --elastic] [--json]",
     "  node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]",
+    "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
     "  node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]",
@@ -669,6 +717,7 @@ async function main() {
   else if (command === "after-read") cmdAfterRead(rest[0], flags, json);
   else if (command === "schedule") cmdSchedule(rest[0], flags, json);
   else if (command === "shift") cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
+  else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);
   else if (command === "snapshot") cmdSnapshot(rest[0], rest[1], rest[2], json);
