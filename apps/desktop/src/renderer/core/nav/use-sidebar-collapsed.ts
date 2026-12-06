@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export const SIDEBAR_KEY = "xuegen.sidebar.collapsed";
 
-const NARROW_QUERY = "(max-width: 899px)";
+const NARROW_QUERY = "(max-width: 1399px)";
 
 function readCollapsed(): boolean {
   try {

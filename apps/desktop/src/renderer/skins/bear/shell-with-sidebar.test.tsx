@@ -2,8 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
+import { Thread } from "./slots.js";
 import type { ShellProps, ToolDescriptor } from "../contract.js";
+import type { PinBoard } from "../../core/chat/pin-board.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
@@ -265,5 +268,58 @@ describe("ShellWithSidebar 跟随会话", () => {
       />,
     );
     expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false);
+  });
+});
+
+/**
+ * 上课布局 2/2：学习栏从对话卡里挪到 .bear-app 的第三列。外壳组件自己
+ * 不知道 pin / 答题栏，所以这里把 Thread 作为 children 传进去验证接线。
+ */
+const STUDY_TABS = {
+  items: [
+    { key: "control", label: "总控", active: false, busy: false },
+    { key: "course:ctm", label: "CTM", active: true, busy: false },
+  ],
+  onPick: vi.fn(),
+};
+
+const STUDY_PIN: PinBoard = {
+  defs: { title: "今日要点", items: [{ term: "量词顺序", body: "写在前面的先定。" }], messageId: "a1" },
+  questions: { items: ["第一题"], messageId: "a2" },
+};
+
+function thread(): ReactElement {
+  return (
+    <Thread
+      header={null}
+      older={null}
+      messages={[]}
+      thinking={false}
+      noModels={false}
+      modelsReason={null}
+      intro={null}
+      systemNotes={[]}
+      activity={null}
+      pin={STUDY_PIN}
+      renderMessage={() => null}
+    />
+  );
+}
+
+describe("ShellWithSidebar 学习栏第三列", () => {
+  it("有学习栏时渲染进 .bear-study-slot，而不是对话卡里", () => {
+    const { container } = render(<ShellWithSidebar {...baseProps({ tabs: STUDY_TABS, children: thread() })} />);
+    const slot = container.querySelector(".bear-study-slot");
+    expect(slot).not.toBeNull();
+    expect(slot?.querySelector(".bear-study")).not.toBeNull();
+    expect(container.querySelector(".bear-thread-wrap .bear-study")).toBeNull();
+  });
+
+  it("专注模式下没有第三列，学习栏仍画在 thread 里", () => {
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ focusMode: true, children: thread() })} />,
+    );
+    expect(container.querySelector(".bear-study-slot")).toBeNull();
+    expect(container.querySelector(".bear-thread-wrap.has-study .bear-study")).not.toBeNull();
   });
 });

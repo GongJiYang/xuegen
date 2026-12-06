@@ -208,3 +208,19 @@ describe("AnswerPanel math", () => {
     expect(container.querySelector(".bear-ap-stem")?.textContent).not.toContain("$");
   });
 });
+
+describe("AnswerPanel 底栏固定", () => {
+  it("题卡区是容器里的滚动项，底栏留在容器最后一行", () => {
+    const { container } = render(<AnswerPanel view={makeView()} />);
+    const panel = container.querySelector(".bear-ap");
+    const card = container.querySelector(".bear-ap-card");
+    const foot = container.querySelector(".bear-ap-foot");
+    expect(panel).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(foot).not.toBeNull();
+    if (panel === null || card === null || foot === null) throw new Error("missing answer panel pieces");
+    expect(card.parentElement).toBe(panel);
+    expect(foot.parentElement).toBe(panel);
+    expect(panel.lastElementChild).toBe(foot);
+  });
+});
