@@ -12,6 +12,7 @@ import {
   compactSchedule,
   parseDays,
   parseRest,
+  partialLessonIds,
   planSchedule,
   readSchedule,
   shiftSchedule,
@@ -175,6 +176,52 @@ const course = (table) =>
     "完成：D1、D2、D3、D4、D5",
     "",
   ].join("\n");
+
+const page = (table, { today = [], record = [] } = {}) =>
+  [
+    "<!-- xuegen:course-state -->",
+    "# 测试课",
+    "",
+    "## Today",
+    ...today,
+    "",
+    "## 计划表",
+    "",
+    table,
+    "",
+    "## Learning Record",
+    ...record,
+    "",
+  ].join("\n");
+
+test("partial：Today 真实格式（日期行写课次，勾选项不写）有勾选项时把 Dn 算讲了一半", () => {
+  const rows = planSchedule(lessons(6), {
+    start: "2026-11-09",
+    end: "2026-11-25",
+    rest: SUN,
+    days: MW,
+  });
+  const text = page(renderTable(rows, SUN, MW), {
+    today: ["日期：2026-11-18（周三 · D5）", "", "- [x] 讲了大半，差一题"],
+  });
+  assert.ok(partialLessonIds(text).has("D5"));
+});
+
+test("partial：Learning Record 真实标题里的 Dn 按标题算，不按（顺延后的）日期对排期", () => {
+  const rows = planSchedule(lessons(6), {
+    start: "2026-11-09",
+    end: "2026-11-25",
+    rest: SUN,
+    days: MW,
+  });
+  // 顺延后 D5 排在 11-23；标题日期 11-18 对应的是 D4 的排期。
+  const text = page(renderTable(rows, SUN, MW), {
+    record: ["### 2026-11-18-01（收课：D5 · Ch3 §3.3–3.4）", "", "- 讲了大半，没记完成。"],
+  });
+  const partial = partialLessonIds(text);
+  assert.ok(partial.has("D5"), "按标题里的 D5 算，而不是按日期对上 D4");
+  assert.ok(!partial.has("D4"));
+});
 
 test("CLI compact：预览不写，--write 才写回，并处理只读锁", async () => {
   const dir = await mkdtemp(join(tmpdir(), "course-schedule-compact-"));

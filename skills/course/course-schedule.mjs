@@ -447,33 +447,64 @@ export function partialLessonIds(text) {
   const lines = text.split("\n");
 
   // This Week / Today：已勾的行里点名的课次，但还没记完成。
+  // Today 的真实格式是 `日期：2026-11-18（周三 · D5）` 一行写课次，勾选项里不写课次：
+  // 这一节里只要有勾选项，就把 `日期：` 行里的 Dn 算讲了一半。
   let section = null;
+  let todayChecked = false;
+  const todayDateIds = [];
+  const flushToday = () => {
+    if (!todayChecked) return;
+    for (const id of todayDateIds) if (ids.has(id)) partial.add(id);
+  };
   for (const line of lines) {
     const heading = line.match(/^##\s+(.+?)\s*$/);
     if (heading) {
-      section = /^(This Week|Today)$/i.test(heading[1]) ? heading[1] : null;
+      flushToday();
+      const name = /^(This Week|Today)(?=\s|$|[（(])/i.exec(heading[1]);
+      section = name ? (name[1].toLowerCase() === "today" ? "Today" : "This Week") : null;
+      todayChecked = false;
+      todayDateIds.length = 0;
       continue;
     }
-    if (section === null || !/^\s*-\s*\[[xX]\]/.test(line)) continue;
-    for (const match of line.matchAll(/\bD\d+\b/g)) if (ids.has(match[0])) partial.add(match[0]);
+    if (section === null) continue;
+    if (/^\s*-\s*\[[xX]\]/.test(line)) {
+      if (section === "Today") todayChecked = true;
+      for (const match of line.matchAll(/\bD\d+\b/g)) if (ids.has(match[0])) partial.add(match[0]);
+      continue;
+    }
+    if (section === "Today") {
+      const dateLine = /^\s*日期[:：]\s*(.+)$/.exec(line);
+      if (dateLine) for (const match of dateLine[1].matchAll(/\bD\d+\b/g)) todayDateIds.push(match[0]);
+    }
   }
+  flushToday();
 
-  // Learning Record：某天有记录、但这条记录没有「完成：Dn」时，那天排的课算讲了一半。
+  // Learning Record：真实标题是 `### 2026-11-18-01（收课：D5 · Ch3 §3.3–3.4）`。
+  // 优先从标题括号里取 `收课：` 后的 Dn（可多个），这条记录没写「完成：Dn」的算讲了一半；
+  // 顺延后课次日期会变，所以标题里没有课次时才退回按日期对排期。
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
   if (start !== -1) {
     let date = null;
+    let titleIds = [];
     let blockDone = new Set();
     const flush = () => {
+      if (titleIds.length > 0) {
+        for (const id of titleIds) if (ids.has(id) && !blockDone.has(id)) partial.add(id);
+        return;
+      }
       if (date === null || blockDone.size > 0) return;
       for (const row of rows) if (row.date === date) partial.add(row.id);
     };
     for (const line of lines.slice(start + 1)) {
       if (/^##\s/.test(line)) break;
-      const heading = line.match(/^###\s+(\d{4}-\d{2}-\d{2})-\d+/);
+      const heading = line.match(/^###\s+(\d{4}-\d{2}-\d{2})-\d+(.*)$/);
       if (heading) {
         flush();
         date = heading[1];
+        titleIds = [];
         blockDone = new Set();
+        const close = /收课[:：]\s*([^）)]*)/.exec(heading[2]);
+        if (close) for (const match of close[1].matchAll(/\bD\d+\b/g)) titleIds.push(match[0]);
         continue;
       }
       const match = line.match(/完成[:：]\s*(.+)$/);
