@@ -12,7 +12,10 @@ import { strings } from "../strings.js";
 import { shelfReadingStrings } from "../shelf-reading/strings.js";
 import { compareText } from "../../../shared/text-order.js";
 
-export type { ShelfOverviewProps } from "../shelf-overview/panel.js";
+/** Mixed into `ReadingPanelProps`: 代读行的「看要点」(close the dialog, open the digest in the 总控 reader). */
+export interface ShelfDigestProps {
+  onViewDigest?: ((slug: string, short: string, index: number) => void) | undefined;
+}
 export type { ShelfWeekProps } from "../shelf-week/panel.js";
 export type { ShelfDraftsProps } from "../shelf-draft/panel.js";
 
