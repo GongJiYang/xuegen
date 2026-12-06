@@ -204,6 +204,15 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "course.stop":
     case "course.resume":
       return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug);
+    case "course.compactPreview":
+    case "course.compactApply":
+      return (
+        typeof value.slug === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
+        typeof value.today === "string" &&
+        isIsoDate(value.today) &&
+        (value.keepDates === undefined || typeof value.keepDates === "boolean")
+      );
     case "prefs.remove":
       return (
         typeof value.subject === "string" &&

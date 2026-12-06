@@ -1,7 +1,6 @@
 /** 书房列表样例（batch-shelf-2c + 读书重设计 1203）：总控 / 阅读 panel 共用。 */
 
 import type { ShelfListItem } from "@shared/data-protocol.js";
-import type { PaperList } from "@shared/shelf-reading.js";
 
 /** 书房 list 样例（batch-shelf-2c）：Epp 在读 + CTM 排队，日期对齐 2026-11-11。 */
 export const SAMPLE_SHELF_LIST: ShelfListItem[] = [
@@ -84,61 +83,3 @@ export const SAMPLE_SHELF_PROXY: ShelfListItem = {
   upcoming: [],
 };
 
-/** 总控「书房」书栏样例：在读的自读 / 排队 / 代读各一本。 */
-export const SAMPLE_CONTROL_SHELF_LIST: ShelfListItem[] = [...SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY];
-
-/** 主课教材（跟课读）样例：两门课各有没读的课后读。 */
-export const SAMPLE_SHELF_COURSE = [
-  { slug: "discrete-math-epp", short: "Epp", title: "Discrete Mathematics and Its Applications", unread: 2, meta: "课后读 2 条没读" },
-  { slug: "ctm", short: "CTM", title: "Concepts, Techniques, and Models of Computer Programming", unread: 1, meta: "课后读 1 条没读" },
-];
-
-/** 论文栏样例（reading-redesign-1203 ①）：两篇待读、一篇读完。 */
-export const SAMPLE_PAPERS: PaperList = {
-  inbox: [
-    {
-      slug: "attention-is-all-you-need",
-      title: "Attention Is All You Need",
-      authors: "Vaswani et al.",
-      year: "2017",
-      url: "https://arxiv.org/abs/1706.03762",
-      file: "raw/papers/attention-is-all-you-need.pdf",
-      pages: 15,
-      priority: "high",
-      cards: "off",
-      mode: "",
-      added: "2026-12-03",
-      read: "",
-    },
-    {
-      slug: "out-of-the-tar-pit",
-      title: "Out of the Tar Pit",
-      authors: "Moseley, Marks",
-      year: "2006",
-      url: "",
-      file: "raw/papers/out-of-the-tar-pit.pdf",
-      pages: 66,
-      priority: "medium",
-      cards: "off",
-      mode: "",
-      added: "2026-12-02",
-      read: "",
-    },
-  ],
-  done: [
-    {
-      slug: "why-functional-programming-matters",
-      title: "Why Functional Programming Matters",
-      authors: "Hughes",
-      year: "1990",
-      url: "",
-      file: "raw/papers/why-functional-programming-matters.pdf",
-      pages: 26,
-      priority: "medium",
-      cards: "off",
-      mode: "proxy",
-      added: "2026-11-24",
-      read: "2026-12-01",
-    },
-  ],
-};

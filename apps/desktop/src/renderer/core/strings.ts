@@ -880,20 +880,7 @@ export const strings = {
     tableCaption: "数据表格",
     mathLabel: "公式",
     diagramLabel: "图表",
-    exerciseLabel: "检验题",
     exerciseTitle: "检查理解",
-    exerciseAnswer: "我来回答",
-    exerciseHint: "给点提示",
-    exerciseSkip: "跳过",
-    /**
-     * The composer banner while answering an 「检查理解」 question. `n` is the
-     * 1-based question number.
-     */
-    answering: (n: number): string => `正在回答：第 ${n} 题`,
-    /** The prompt sent to 学根 when the learner asks for a hint. */
-    exerciseHintPrompt: (n: number): string => `给我第 ${n} 题的提示`,
-    /** The prompt sent to 学根 when the learner skips a question. */
-    exerciseSkipPrompt: (n: number): string => `跳过第 ${n} 题`,
     noticeLabel: "提示",
     warningLabel: "警告",
   },
@@ -1149,11 +1136,6 @@ export const strings = {
     ankiNotRunning: "Anki 未打开（卡片同步需要先启动 Anki 并安装 AnkiConnect）。",
     cardsDraft: "让学根起草",
     calendarWriteHint: "双击某天可写入当天笔记。",
-  },
-  gallery: {
-    title: "皮肤画廊",
-    description: "用固定样例渲染每个插槽与内容类型，供视觉审查与截图。",
-    skinParam: "皮肤",
   },
 } as const;
 

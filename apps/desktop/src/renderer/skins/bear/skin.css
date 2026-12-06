@@ -654,25 +654,6 @@
 [data-skin="bear"] .bear-csend.is-stop {
   background: var(--ink);
 }
-[data-skin="bear"] .bear-answering {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: -2px 0 var(--sp-1);
-  padding-left: var(--sp-3);
-  border-left: 2px solid var(--accent);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-answering-cancel {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--soft);
-}
-[data-skin="bear"] .bear-answering-cancel:hover {
-  color: var(--ink);
-}
 [data-skin="bear"] .bear-cslash-hint {
   margin: 0 0 0.4em;
   font-size: var(--fs-2);
@@ -1187,7 +1168,7 @@
   white-space: nowrap;
 }
 
-/* The drawer label row (ToolDock slot rendered standalone, e.g. gallery). */
+/* The drawer label row (ToolDock slot rendered standalone in the contract test). */
 [data-skin="bear"] .bear-dock {
   display: flex;
   gap: 1em;
@@ -5838,6 +5819,9 @@
 [data-skin="bear"] .bear-ap-row { display:flex; align-items:center; gap:var(--sp-2); width:100%; min-height:28px; text-align:left; font-size:13px; color:var(--soft); }
 [data-skin="bear"] .bear-ap-row .bear-ap-rowtext { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-skin="bear"] .bear-ap-rowtext p { display:inline; margin:0; }
+[data-skin="bear"] .bear-ap-qhead { display:flex; align-items:center; gap:var(--sp-2); min-height:24px; margin-bottom:var(--sp-1); }
+[data-skin="bear"] .bear-ap-num { font-size:var(--fs-1); font-weight:600; color:var(--soft); font-variant-numeric:tabular-nums; min-width:1.2em; }
+[data-skin="bear"] .bear-ap-caret { margin-left:auto; font-size:var(--fs-1); color:var(--faint); }
 [data-skin="bear"] .bear-ap-stem { font-size:var(--fs-2); line-height:22px; color:var(--ink); margin:var(--sp-1) 0 var(--sp-2); }
 [data-skin="bear"] .bear-ap-stem p, [data-skin="bear"] .bear-ap-fb p { margin:0 0 var(--sp-1); }
 [data-skin="bear"] .bear-ap-input { width:100%; box-sizing:border-box; min-height:76px; max-height:176px; overflow-y:auto; resize:none; border:1px solid var(--rule); border-radius:6px; padding:var(--sp-2) 10px; font:inherit; font-size:var(--fs-2); line-height:22px; color:var(--ink); background:var(--paper); }

@@ -15,8 +15,8 @@ import type { ShellProps, ToolDescriptor } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
 import { checkStrings } from "../../core/check/strings.js";
-import { SAMPLE_PANELS } from "../../gallery/panel-samples.js";
-import { SAMPLE_MODELS } from "../../gallery/samples.js";
+import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
+import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
 afterEach(cleanup);
 

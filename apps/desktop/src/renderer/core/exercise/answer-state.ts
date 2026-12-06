@@ -141,7 +141,7 @@ export function answerReducer(state: AnswerPanelState, action: AnswerAction): An
     case "hinted":
       return updateOpen(state, action.index, (q) => ({
         ...q,
-        hints: [...q.hints, action.text],
+        hints: [...q.hints, action.text.replace(/^\s*(提示|Hint)\s*[:：]\s*/i, "")],
         pending: null,
       }));
     case "followup":

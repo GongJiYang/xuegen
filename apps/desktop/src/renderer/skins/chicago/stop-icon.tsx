@@ -1,8 +1,8 @@
 /**
  * The 32×32 stop-sign glyph the Chicago alert dialog shows.
  *
- * Extracted so the Shell's modal alert and the gallery's inline Notice slot
- * share one drawing. It is a 1-bit shape built from 1px rectangles, coloured by
+ * Extracted so the Shell's modal alert and the inline Notice slot share one
+ * drawing. It is a 1-bit shape built from 1px rectangles, coloured by
  * `currentColor` so it follows the palette.
  */
 

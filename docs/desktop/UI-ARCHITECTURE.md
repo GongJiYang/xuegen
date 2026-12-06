@@ -18,7 +18,7 @@ src/renderer/
 │   ├── registry.ts          皮肤登记表：id → 懒加载函数
 │   ├── bare/                参照皮肤：无样式的语义 HTML，用于契约测试与兜底
 │   └── chicago/             第一套设计皮肤（经典 Mac OS 黑白像素）
-├── gallery/                 皮肤画廊：用固定样例渲染每个插槽，供视觉审查与截图
+├── test-fixtures/           契约测试用的固定样例数据
 └── App.tsx                  只做：读取设置 → 加载皮肤 → 把 core 的数据交给皮肤
 ```
 
@@ -105,8 +105,8 @@ export interface MotionPreset {
 ## 6. 质量保障
 
 - **契约测试**：遍历登记表中每个皮肤，用固定样例渲染所有插槽（jsdom + React Testing Library），断言不抛错、关键可访问性角色存在（按钮、输入框、对话框等）。
-- **画廊**：开发模式 `?gallery&skin=<id>` 渲染全部插槽与内容样例（表格、公式、代码、mermaid、检验题、工具运行中/成功/失败、错误、空状态）。验收截图在这里拍。
-- **新皮肤的完成定义**：`SKIN-LEDGER.md` 第二节每一行都做到并在真实窗口验过；契约测试通过；画廊中每个插槽都有设计；`docs/desktop/skins/<id>.md` 写明风格、令牌、组件映射与微交互；在 `skins/README.md` 登记。
+- **验收**：在库副本上 `npm run proof -- start` 开真实窗口截图。
+- **新皮肤的完成定义**：`SKIN-LEDGER.md` 第二节每一行都做到并在真实窗口验过；契约测试通过；真实窗口中每个插槽都有设计；`docs/desktop/skins/<id>.md` 写明风格、令牌、组件映射与微交互；在 `skins/README.md` 登记。
 
 ## 7. 命名
 

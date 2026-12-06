@@ -707,6 +707,57 @@ describe("handleDataRequest", () => {
     }
   });
 
+  it("course.compactPreview previews and course.compactApply writes the compacted schedule", async () => {
+    const page = join(vault, "wiki", "courses", "demo.md");
+    const rows = [1, 2, 3, 4, 5, 6]
+      .map((n) => `| D${n} | ${["2026-11-09", "2026-11-11", "2026-11-16", "2026-11-18", "2026-11-23", "2026-11-25"][n - 1]}（周一） | 第 ${n} 课 | — | — |`)
+      .join("\n");
+    touch(
+      page,
+      [
+        "<!-- xuegen:course-state -->",
+        "# Demo",
+        "",
+        "## 计划表",
+        "",
+        "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki -->",
+        "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+        "|---|---|---|---|---|",
+        rows,
+        "<!-- xuegen:schedule:end -->",
+        "",
+        "## Learning Record",
+        "### 2026-11-18-01",
+        "完成：D1、D2、D3、D4、D5",
+        "",
+      ].join("\n"),
+    );
+    try {
+      const preview = await handleDataRequest({
+        kind: "course.compactPreview",
+        slug: "demo",
+        today: "2026-11-18",
+      });
+      expect(preview.ok).toBe(true);
+      if (preview.ok) {
+        const data = preview.data as { moves: { id: string; to: string }[]; written: boolean };
+        expect(data.moves).toEqual([{ id: "D6", from: "2026-11-25", to: "2026-11-23" }]);
+        expect(data.written).toBe(false);
+      }
+      expect(readFileSync(page, "utf8")).toContain("| D6 | 2026-11-25（周一） |");
+      const applied = await handleDataRequest({
+        kind: "course.compactApply",
+        slug: "demo",
+        today: "2026-11-18",
+      });
+      expect(applied.ok).toBe(true);
+      if (applied.ok) expect((applied.data as { written: boolean }).written).toBe(true);
+      expect(readFileSync(page, "utf8")).toContain("| D6 | 2026-11-23（周一） |");
+    } finally {
+      execFileSync("chmod", ["-R", "u+rwX", vault]);
+    }
+  });
+
   it("prefs.list and prefs.remove read and trim the 讲解偏好 section", async () => {
     touch(
       join(vault, "wiki", "subjects", "demo.md"),

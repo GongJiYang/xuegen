@@ -12,7 +12,7 @@ import type { ShelfListItem } from "@shared/data-protocol.js";
 import { shelfPanel, type ShelfPanelView } from "../../core/board/shelf-view.js";
 import { strings } from "../../core/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
-import { SAMPLE_PANELS, SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY } from "../../gallery/panel-samples.js";
+import { SAMPLE_PANELS, SAMPLE_SHELF_LIST, SAMPLE_SHELF_PROXY } from "../../test-fixtures/panel-samples.js";
 
 afterEach(cleanup);
 

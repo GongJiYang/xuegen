@@ -10,7 +10,7 @@ import { CalendarPanel } from "./calendar-panel.js";
 import type { CalendarPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { dayTitle } from "../../core/format.js";
-import { SAMPLE_PANELS } from "../../gallery/panel-samples.js";
+import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 
 afterEach(cleanup);
 

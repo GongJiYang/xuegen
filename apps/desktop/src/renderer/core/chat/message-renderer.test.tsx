@@ -36,7 +36,7 @@ function FakeExercise({ title, nodes, renderContent, index, status, onOpen }: Ex
       ))}
       <span data-testid={`status-${index}`}>{status}</span>
       <button type="button" onClick={onOpen}>
-        {strings.content.exerciseAnswer}
+        {"打开答题栏"}
       </button>
     </section>
   );
@@ -243,7 +243,7 @@ describe("MessageRenderer exercise routing", () => {
       "> [!question] 检查理解\n> 第一题\n\n> [!question] 检查理解\n> 第二题\n",
       { open },
     );
-    const buttons = screen.getAllByRole("button", { name: strings.content.exerciseAnswer });
+    const buttons = screen.getAllByRole("button", { name: "打开答题栏" });
     expect(buttons).toHaveLength(2);
     fireEvent.click(buttons[1]!);
     expect(open).toHaveBeenCalledWith(2);
@@ -261,6 +261,6 @@ describe("MessageRenderer exercise routing", () => {
 
   it("does not route a non-question callout to Exercise", () => {
     renderMessage("> [!note] 提示\n> 这只是一个提示\n");
-    expect(screen.queryByRole("button", { name: strings.content.exerciseAnswer })).toBeNull();
+    expect(screen.queryByRole("button", { name: "打开答题栏" })).toBeNull();
   });
 });

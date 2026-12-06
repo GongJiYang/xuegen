@@ -6,6 +6,8 @@ export const exerciseStrings = {
   viewGrading: "看批改",
   submit: "交这题",
   hint: "给点提示",
+  hinting: "要提示中…",
+  hintsUsed: "提示用完了",
   skip: "跳过",
   followupPlaceholder: "追问这题……",
   followupSend: "问",
