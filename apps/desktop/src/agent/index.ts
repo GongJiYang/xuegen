@@ -280,10 +280,7 @@ class AgentHost {
             ...(headers !== undefined ? { headers } : {}),
           },
         );
-        return result.content
-          .filter((block) => block.type === "text")
-          .map((block) => (block.type === "text" ? block.text : ""))
-          .join("");
+        return result.content.map((block) => (block.type === "text" ? block.text : "")).join("");
       },
     });
     this.post(reply);
