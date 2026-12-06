@@ -48,6 +48,13 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return true;
     case "domain.glossary":
       return typeof value.subject === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.subject);
+    case "subject.outline":
+      return (
+        typeof value.subject === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.subject) &&
+        typeof value.today === "string" &&
+        isIsoDate(value.today)
+      );
     case "wiki.read":
       // The path is re-checked against `<vault>/wiki/` in the main process; here
       // it only has to be a plausible absolute `.md` path.

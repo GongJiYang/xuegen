@@ -13,6 +13,8 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectTerms, definitionOf } from "../course/course-terms.mjs";
+import { isValidDate } from "../course/course-schedule.mjs";
+import { lessonsOfCourse, overview } from "../reading/shelf-overview.mjs";
 
 const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const H1_PREFIX_RE = /^\S+?：/;
@@ -24,6 +26,12 @@ const BOLD_TERM_RE = /\*\*([^*\n]{1,20})\*\*（([A-Za-z][^）\n]{0,60})）/g;
 function fail(message) {
   process.stderr.write(`domain: ${message}\n`);
   process.exit(1);
+}
+
+function localDate() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 /** 库根的实路径：库根本身常是符号链接（`~/学根/库` → `~/xuegen-data/vault`），
@@ -111,6 +119,210 @@ async function subjectPage(root, id) {
   const lines = text.split("\n");
   const h1 = lines.find((line) => line.startsWith("# "));
   return { title: h1 ? h1.slice(2).trim() : id, summary: summaryOf(lines) };
+}
+
+/** 一段 `## <heading>` 的正文行；没有这一节返回 []。 */
+function sectionLines(lines, heading) {
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start === -1) return [];
+  const out = [];
+  for (const line of lines.slice(start + 1)) {
+    if (SECTION_RE.test(line)) break;
+    out.push(line);
+  }
+  return out;
+}
+
+/** frontmatter 里某个 key 的原值（去掉包裹引号）；找不到返回 null。 */
+function frontmatterField(text, key) {
+  const lines = text.split("\n");
+  if (lines[0]?.trim() !== "---") return null;
+  const end = lines.indexOf("---", 1);
+  if (end === -1) return null;
+  const re = new RegExp(`^${key}:\\s*(.*)$`);
+  for (const line of lines.slice(1, end)) {
+    const match = line.match(re);
+    if (match) return unquoteYaml(match[1].trim());
+  }
+  return null;
+}
+
+function unquoteYaml(value) {
+  if (value.length < 2) return value;
+  const first = value[0];
+  const last = value[value.length - 1];
+  if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+    return value.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  }
+  return value;
+}
+
+/** 单行 YAML 数组 `["…", "…"]` 的内层 → 字符串数组；逗号在引号或括号里不算分隔。 */
+function splitInlineArray(inner) {
+  const parts = [];
+  let current = "";
+  let quote = null;
+  let depth = 0;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (quote !== null) {
+      current += ch;
+      if (ch === quote && inner[i - 1] !== "\\") quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+    } else if (ch === "[" || ch === "(") {
+      depth += 1;
+      current += ch;
+    } else if (ch === "]" || ch === ")") {
+      depth -= 1;
+      current += ch;
+    } else if (ch === "," && depth === 0) {
+      parts.push(unquoteYaml(current.trim()));
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim() !== "") parts.push(unquoteYaml(current.trim()));
+  return parts.filter((part) => part !== "");
+}
+
+/** 概念页 frontmatter 的 `sources:` → 原文数组；没有这一项或解析不出返回 []。 */
+function sourcesOf(text) {
+  const lines = text.split("\n");
+  if (lines[0]?.trim() !== "---") return [];
+  const end = lines.indexOf("---", 1);
+  if (end === -1) return [];
+  const at = lines.slice(1, end).findIndex((line) => /^sources:\s*/.test(line));
+  if (at === -1) return [];
+  const inline = lines[at + 1].replace(/^sources:\s*/, "").trim();
+  if (inline !== "") {
+    if (inline === "[]") return [];
+    if (inline.startsWith("[") && inline.endsWith("]")) return splitInlineArray(inline.slice(1, -1));
+    return [unquoteYaml(inline)];
+  }
+  const out = [];
+  for (const line of lines.slice(at + 2, end)) {
+    if (line.trim() === "") continue;
+    const item = line.match(/^\s+-\s+(.*)$/);
+    if (item === null) break;
+    out.push(unquoteYaml(item[1].trim()));
+  }
+  return out;
+}
+
+/** 一段来源原文里的 `[[…]]` 链接目标；没有返回 null。 */
+function linkTarget(text) {
+  const match = text.match(/\[\[([^\]|]+)/);
+  return match === null ? null : match[1].trim();
+}
+
+/** 一段来源原文里的页码段：[{from,to}]。`p.12` 的 to = from。 */
+function pageRanges(text) {
+  const ranges = [];
+  const re = /pp?\.\s*(\d+(?:\s*[–-]\s*\d+)?(?:[、,，]\s*\d+(?:\s*[–-]\s*\d+)?)*)/g;
+  for (const match of text.matchAll(re)) {
+    for (const part of match[1].split(/[、,，]/)) {
+      const pages = part.trim().match(/^(\d+)(?:\s*[–-]\s*(\d+))?$/);
+      if (pages === null) continue;
+      ranges.push({ from: Number(pages[1]), to: pages[2] === undefined ? Number(pages[1]) : Number(pages[2]) });
+    }
+  }
+  return ranges;
+}
+
+/** 书页 frontmatter `source:` 的链接目标 → slug（按书页文件名排序，先到先得）。 */
+async function bookSources(root) {
+  const dir = join(root, "wiki", "shelf");
+  if (!existsSync(dir)) return new Map();
+  const map = new Map();
+  for (const name of (await readdir(dir)).sort()) {
+    if (!name.endsWith(".md") || name.startsWith(".") || name === "index.md") continue;
+    const text = await readFile(join(dir, name), "utf8").catch(() => null);
+    if (text === null) continue;
+    const target = linkTarget(frontmatterField(text, "source") ?? "");
+    if (target === null || !target.startsWith("knowledge/sources/") || map.has(target)) continue;
+    map.set(target, basename(name, ".md"));
+  }
+  return map;
+}
+
+function h1Of(text) {
+  const line = text.split("\n").find((item) => item.startsWith("# "));
+  return line === undefined ? "" : line.slice(2).trim();
+}
+
+/** 一个科目概念的页码来源：sources 原文、能对上书的 refs，以及有没有页码。 */
+async function outlineConcepts(root, subject) {
+  const books = await bookSources(root);
+  const concepts = [];
+  for (const file of await conceptFiles(root, subject)) {
+    const text = await readFile(file, "utf8").catch(() => null);
+    if (text === null) continue;
+    const sources = sourcesOf(text);
+    const refs = [];
+    for (const source of sources) {
+      const target = linkTarget(source);
+      const book = target === null ? undefined : books.get(target);
+      if (book === undefined) continue;
+      for (const range of pageRanges(source)) refs.push({ book, ...range });
+    }
+    concepts.push({
+      path: resolve(file),
+      title: h1Of(text) || basename(file, ".md"),
+      refs,
+      sources,
+      noPages: refs.length === 0,
+    });
+  }
+  return concepts;
+}
+
+/** 科目页 → 课程 → 课次 + 书页概览 + 概念页码。只读。 */
+async function outline(root, id, today) {
+  const file = join(root, "wiki", "subjects", `${id}.md`);
+  if (await linkedEntry(await vaultRealpath(root), file)) fail(`没有这个科目：${id}`);
+  const text = await readFile(file, "utf8").catch(() => null);
+  if (text === null) fail(`没有这个科目：${id}`);
+  const lines = text.split("\n");
+  const title = h1Of(text) || id;
+  const courseSlugs = [];
+  for (const line of sectionLines(lines, "## Courses")) {
+    for (const match of line.matchAll(/\[\[courses\/([a-z0-9][a-z0-9-]*)/g)) {
+      if (!courseSlugs.includes(match[1])) courseSlugs.push(match[1]);
+    }
+  }
+  const courses = [];
+  for (const slug of courseSlugs) {
+    const courseFile = join(root, "wiki", "courses", `${slug}.md`);
+    if (await linkedEntry(await vaultRealpath(root), courseFile)) continue;
+    const courseText = await readFile(courseFile, "utf8").catch(() => null);
+    if (courseText === null) continue;
+    const bookMatch = courseText.match(/\[\[shelf\/([a-z0-9][a-z0-9-]*)(?:\||\]\])/);
+    const book = bookMatch === null ? null : bookMatch[1];
+    const lessons = (lessonsOfCourse(courseText, today) ?? []).map((lesson) => ({
+      id: lesson.id,
+      date: lesson.date,
+      plannedDate: lesson.plannedDate,
+      done: lesson.done,
+      content: lesson.content,
+    }));
+    let bookOverview = null;
+    if (book !== null) {
+      const bookFile = join(root, "wiki", "shelf", `${book}.md`);
+      const bookText = await readFile(bookFile, "utf8").catch(() => null);
+      if (bookText !== null && frontmatterField(bookText, "kind") === "book") {
+        bookOverview = await overview(root, book, today).catch(() => null);
+      }
+    }
+    courses.push({ slug, title: h1Of(courseText) || slug, book, lessons, overview: bookOverview });
+  }
+  return {
+    subject: { id, title },
+    courses,
+    concepts: await outlineConcepts(root, id),
+  };
 }
 
 /** 一个科目目录下全部页的词条表：绝对路径 → 词条数组；读不到的页跳过。
@@ -281,14 +493,26 @@ function isMain() {
 
 if (isMain()) {
   const [command, ...args] = process.argv.slice(2);
-  const usage = "用法：node domain.mjs subjects <库根> [--json] | node domain.mjs glossary <库根> <科目id> [--json]";
+  const usage = "用法：node domain.mjs subjects <库根> [--json] | node domain.mjs glossary <库根> <科目id> [--json] | node domain.mjs outline <库根> <科目id> [--today YYYY-MM-DD] [--json]";
   if (!command) fail(usage);
   const positional = [];
-  for (const arg of args) {
+  let today = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
     if (arg === "--json") continue;
+    if (arg === "--today") {
+      today = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("--today=")) {
+      today = arg.slice("--today=".length);
+      continue;
+    }
     if (arg.startsWith("--")) fail(`未知参数：${arg}`);
     positional.push(arg);
   }
+  if (today !== null && !isValidDate(today)) fail(`--today 日期非法：${today}`);
   if (positional.length === 0) fail(`${command} 需要库根目录`);
   const root = resolve(positional[0]);
   if (!existsSync(root)) fail(`库根不存在：${root}`);
@@ -319,6 +543,19 @@ if (isMain()) {
         process.stdout.write(`${group.date}｜${group.label}｜${group.terms.length} 词\n`);
       }
       process.stdout.write(`其他｜${result.other.length} 词\n`);
+    }
+  } else if (command === "outline") {
+    if (positional.length > 2) fail(`多余参数：${positional.slice(2).join(" ")}`);
+    const id = positional[1] ?? "";
+    if (!SUBJECT_ID_RE.test(id)) fail(`科目 id 非法：${id || "缺值"}`);
+    const result = await outline(root, id, today ?? localDate());
+    if (json) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    } else {
+      process.stdout.write(`${result.subject.title}（${id}）｜${result.courses.length} 门课｜${result.concepts.length} 个概念\n`);
+      for (const course of result.courses) {
+        process.stdout.write(`${course.title}（${course.slug}）｜${course.lessons.length} 课\n`);
+      }
     }
   } else {
     fail(`未知命令：${command}`);

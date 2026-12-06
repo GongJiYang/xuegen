@@ -137,8 +137,8 @@ async function handleScriptRequest(
       ]);
     case "domain.subjects":
       return runScript("domain/domain.mjs", ["subjects", vault.vault, "--json"]);
-    case "domain.glossary":
-      return runScript("domain/domain.mjs", ["glossary", vault.vault, request.subject, "--json"]);
+    case "domain.glossary": return runScript("domain/domain.mjs", ["glossary", vault.vault, request.subject, "--json"]);
+    case "subject.outline": return runScript("domain/domain.mjs", ["outline", vault.vault, request.subject, "--today", request.today, "--json"]);
     case "reading.sources":
       return { ok: true, data: listReadingSources(vault.vault) };
     case "shelf.today":
