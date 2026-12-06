@@ -22,7 +22,7 @@ System 6 风格的黑白像素界面。视觉基准与像素细节见 `docs/desk
 | `slash-menu.tsx` | `/` 命令菜单：分组、高亮项。 |
 | `widgets.tsx` | 面板共用小控件：计数、进度条、输入框、单选、复选、标签。 |
 | `panel-shared.tsx` | 面板共用的加载 / 出错 / 提示行与若干标签映射。 |
-| `stop-icon.tsx` | 32×32 停止图标（警告框与画廊提示共用）。 |
+| `stop-icon.tsx` | 32×32 停止图标（警告框与提示共用）。 |
 | `dialog.tsx` | 双线边框对话框（检验题、日历写入复用）。 |
 | `content.tsx` | `ContentRenderers`：Markdown、表格、代码双线框、终端字符图、KaTeX、Mermaid、callout。 |
 | `palette.ts` | 五套严格两色配色与像素图案（网点、条纹、按钮圆角、图标）SVG data URL 生成。 |

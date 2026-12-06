@@ -8,7 +8,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SkillsPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
-import { SAMPLE_PANELS } from "../../gallery/panel-samples.js";
+import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SkillsPanel } from "./skills-panel.js";
 
 afterEach(cleanup);

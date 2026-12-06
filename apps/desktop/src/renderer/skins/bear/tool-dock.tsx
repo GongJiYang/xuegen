@@ -1,9 +1,9 @@
 /**
  * Bear tool dock — a standalone row of text labels (今天 plus the five tools).
  *
- * A 1px `--ink` underline marks the active entry. Only the gallery and the
- * contract test render it now: the Shell drawer shows one tool at a time and
- * no longer renders a label row, and the slot never depends on a Tabs context.
+ * A 1px `--ink` underline marks the active entry. Only the contract test renders
+ * it now: the Shell drawer shows one tool at a time and no longer renders a label
+ * row, and the slot never depends on a Tabs context.
  */
 
 import type { ToolDockProps } from "../contract.js";

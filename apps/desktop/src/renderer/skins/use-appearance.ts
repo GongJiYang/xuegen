@@ -1,6 +1,6 @@
 /**
- * Appearance settings shared by the gallery and the Shell: the skin list, the
- * active skin's own options, the body scale, and the window background.
+ * Appearance settings shared by the Shell: the skin list, the active skin's own
+ * options, the body scale, and the window background.
  *
  * Lives in `skins/` because it enumerates the registry; `core` must not import a
  * skin. All writes go through the settings store so a switch is instant and

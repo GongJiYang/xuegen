@@ -23,8 +23,8 @@ import {
   SAMPLE_CONTROL_CARD_SHELF_DONE,
   SAMPLE_PANELS,
   SAMPLE_SESSIONS,
-} from "../gallery/panel-samples.js";
-import { SAMPLE_PLANBOOK_WEEK } from "../gallery/planbook-samples.js";
+} from "../test-fixtures/panel-samples.js";
+import { SAMPLE_PLANBOOK_WEEK } from "../test-fixtures/planbook-samples.js";
 import {
   SAMPLE_ASSISTANT_MESSAGE,
   SAMPLE_COURSE_INTRO,
@@ -35,7 +35,7 @@ import {
   SAMPLE_TOOL_RUNNING,
   SAMPLE_TOOL_SUCCESS,
   SAMPLE_USER_MESSAGE,
-} from "../gallery/samples.js";
+} from "../test-fixtures/samples.js";
 
 /** The render strategy for the Thread slot, using the real core glue. */
 function renderMessage(skin: SkinModule, message: typeof SAMPLE_USER_MESSAGE, thinking = false): ReactNode {

@@ -18,7 +18,7 @@ import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
 import type { SlashCommand } from "../../core/commands/commands.js";
 import { clearBackToLatest, publishBackToLatest } from "./back-to-latest.js";
-import { SAMPLE_MODELS } from "../../gallery/samples.js";
+import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
 afterEach(cleanup);
 
