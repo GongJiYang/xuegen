@@ -29,6 +29,8 @@ export interface CourseCompactResult {
   endAfter: string;
   /** 排紧后空出的上课日，给计划本标「空出」。 */
   freed: string[];
+  /** 下一节没学的新课（讲了一半的优先）；全学完为 null。 */
+  next: { id: string; content: string } | null;
   rows: CourseCompactRow[];
   written: boolean;
 }
