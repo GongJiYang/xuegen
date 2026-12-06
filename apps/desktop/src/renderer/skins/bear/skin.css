@@ -654,25 +654,6 @@
 [data-skin="bear"] .bear-csend.is-stop {
   background: var(--ink);
 }
-[data-skin="bear"] .bear-answering {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: -2px 0 var(--sp-1);
-  padding-left: var(--sp-3);
-  border-left: 2px solid var(--accent);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-answering-cancel {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--soft);
-}
-[data-skin="bear"] .bear-answering-cancel:hover {
-  color: var(--ink);
-}
 [data-skin="bear"] .bear-cslash-hint {
   margin: 0 0 0.4em;
   font-size: var(--fs-2);

@@ -1688,15 +1688,6 @@
   gap: 8px;
 }
 
-/* 「正在回答：第 N 题」: shown above the field after 「我来回答」. */
-[data-skin="chicago"] .chicago-answering {
-  font: 12px / 16px var(--font-chrome);
-  background: var(--ink);
-  color: var(--paper);
-  padding: 2px 6px;
-  width: fit-content;
-}
-
 [data-skin="chicago"] .chicago-composer-row {
   display: flex;
   gap: 10px;

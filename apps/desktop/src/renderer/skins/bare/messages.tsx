@@ -250,7 +250,6 @@ export function Composer({
   onRunCommand,
   onCloseCommands,
   onInput,
-  answering,
   focusRequest,
   lessonActions,
   defaultStyleLabel,
@@ -383,7 +382,6 @@ export function Composer({
           onRun={runCommand}
         />
       )}
-      {answering !== null && <div data-slot="composer-answering">{strings.content.answering(answering)}</div>}
       <textarea
         ref={fieldRef}
         value={value}

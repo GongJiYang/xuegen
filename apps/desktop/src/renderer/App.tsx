@@ -343,7 +343,6 @@ export function App() {
           onRunCommand={runCommand}
           onCloseCommands={slash.close}
           onInput={slash.update}
-          answering={null}
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
           defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}

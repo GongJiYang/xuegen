@@ -506,15 +506,6 @@ export interface ComposerProps {
   /** Report the field's text so core can open/filter the `/` menu. */
   onInput(text: string): void;
   /**
-   * The exercise question being answered, or null.
-   *
-   * When set (「我来回答」 on an 「检查理解」 box), the composer shows a
-   * 「正在回答：第 N 题」 banner above the field.
-   */
-  answering: number | null;
-  /** Leave 「检查理解」 answering mode without sending (optional). */
-  onCancelAnswer?(): void;
-  /**
    * A counter that increments whenever core wants the field focused.
    *
    * A monotonically increasing number (not a boolean) so a second request for

@@ -305,7 +305,6 @@ export function Gallery({
             onRunCommand={() => undefined}
             onCloseCommands={() => undefined}
             onInput={() => undefined}
-            answering={null}
             focusRequest={0}
             lessonActions={SAMPLE_LESSON_ACTIONS}
             defaultStyleLabel="默认 · 细讲"
@@ -327,7 +326,6 @@ export function Gallery({
             onRunCommand={() => undefined}
             onCloseCommands={() => undefined}
             onInput={() => undefined}
-            answering={1}
             focusRequest={0}
             lessonActions={SAMPLE_LESSON_ACTIONS}
             defaultStyleLabel="默认 · 细讲"
