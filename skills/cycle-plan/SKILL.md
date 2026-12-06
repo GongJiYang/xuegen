@@ -102,7 +102,7 @@ node "$Y" check "$W" [--json]                      # 校验所有周期页与课
 1. `course_plan`：`action: "stage"`、`slug`。
 2. 在暂存课程页里：`This Week` / `Today` 里这几节改 `[x]`，行尾写「用户自报已学，见 [[#<记录标题>]]」；`Learning Record` 追加一条，标题 `### YYYY-MM-DD-NN（用户自报：D1、D2 已学）`（标题里不写「完成：」），紧跟 `完成：D1、D2`，正文写明「仅有用户自报，没有检查过」、原完成条件里哪些没有作答证据；更新 `Key Facts` 的当前位置与 `Next Session`。收课记录超过 2 条时照 `course` 的归档规则把最早的挪进当月 records。`wiki/log.md` 追加一条 `course`。
 3. `check` → `commit`，`label: "自报"`（jj 记「自报 <slug> <日期>」，可在动态卡上撤销）。不带 label 勾课次、或带 label 却没写自报记录，`commit` 会拒绝。
-4. 勾掉不会让后面的课自动提前；回复里说一句「后面的课日期没变，要提前跟我说」。回复最后照常用「这次改了」列出改动。
+4. **问要不要往前排**（用户 2026-12-06 定，默认往前排）：提交后用 bash 跑 `node <course 技能目录>/course-schedule.mjs compact <绝对路径>/wiki/courses/<slug>.md --today <本机今天> --json`（只读预览，不加 `--write`）。`moves` 为空就不提。不为空时把改前改后列成一张表（课次 · 原来 · 改后，超过 4 行只列前 2 行和最后 1 行，中间写「… 同样往前挪」），说结课从 `endBefore` 到 `endAfter`、周期不动，问「往前排（默认），还是日期不动？」。用户说往前排（或「好」「行」）→ 调 `course_plan`：`action: "compact"`、`slug`、`today`；说日期不动 → 不写，告诉用户空出哪天（再跑一次带 `--keep-dates` 的预览看 `freed`）。一次勾了几门课就每门课各问各的，放在同一条回复里。回复最后照常用「这次改了」列出改动。
 
 ### 周五整合
 

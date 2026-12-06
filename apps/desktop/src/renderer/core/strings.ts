@@ -312,7 +312,7 @@ export const strings = {
       selfReport: {
         title: "勾掉学过的课",
         note: "会在课程页记一条「你自报学过」，不出验收题；以后想补验收，开这节课说一声就行。",
-        later: "勾掉以后，后面的课不会自动提前；要提前，在右边跟总控说。",
+        later: "勾掉以后，总控会问后面的课要不要往前排。",
         planned: (date: string): string => `排在 ${date}`,
         cancel: "取消",
         submit: (count: number): string => (count === 0 ? "先选要勾的课" : `交给总控 · 勾 ${count} 节`),
