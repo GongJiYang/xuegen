@@ -28,7 +28,7 @@ import type { ConceptRow } from "./concept-rows.js";
 
 export type { ConceptRow } from "./concept-rows.js";
 
-export type LessonState = "done" | "planned";
+export type LessonState = "done" | "partial" | "planned";
 
 export interface LessonMark {
   id: string;
@@ -106,12 +106,17 @@ export interface BaseChapter {
   sections: BaseSection[];
 }
 
-function markOf(lesson: { id: string; date: string; done: boolean }): LessonMark {
+function markOf(lesson: {
+  id: string;
+  date: string;
+  done: boolean;
+  partial?: boolean;
+}): LessonMark {
   return {
     id: lesson.id,
     date: lesson.date,
     dateLabel: lesson.date.slice(5),
-    state: lesson.done ? "done" : "planned",
+    state: lesson.done ? "done" : lesson.partial === true ? "partial" : "planned",
   };
 }
 
@@ -170,6 +175,7 @@ function baseChapters(overview: ShelfOverview): BaseChapter[] {
 function lessonsFor(
   target: BaseSection,
   sources: ShelfOverviewSection[],
+  partialIds: ReadonlySet<string>,
 ): LessonMark[] {
   const seen = new Set<string>();
   const marks: LessonMark[] = [];
@@ -178,7 +184,7 @@ function lessonsFor(
     for (const lesson of source.lessons) {
       if (seen.has(lesson.id)) continue;
       seen.add(lesson.id);
-      marks.push(markOf(lesson));
+      marks.push(markOf({ ...lesson, partial: partialIds.has(lesson.id) }));
     }
   }
   return marks.sort(byDate);
@@ -218,10 +224,15 @@ function buildChapters(
 ): OutlineChapter[] {
   const book = course.book ?? overview.slug;
   const bases = baseChapters(overview);
+  const partialIds = new Set(
+    course.lessons
+      .filter((lesson) => !lesson.done && lesson.partial === true)
+      .map((lesson) => lesson.id),
+  );
   return bases.map((chapter) => {
     const sections: OutlineSection[] = chapter.sections.map((section) => ({
       ...section,
-      lessons: lessonsFor(section, overview.sections),
+      lessons: lessonsFor(section, overview.sections, partialIds),
       afterReads: afterReadsFor(section, overview.sections, overview.short),
       concepts: conceptsFor(section, book, concepts, bases),
     }));
@@ -246,7 +257,9 @@ function buildLessonChapters(lessons: SubjectOutlineLesson[]): OutlineChapter[] 
       const status =
         mark.state === "done"
           ? subjectStrings.chapterDone([mark.id])
-          : subjectStrings.chapterPlanned([`${mark.id} ${mark.dateLabel}`]);
+          : mark.state === "partial"
+            ? `◐ ${subjectStrings.lessonPartial(mark.id)}`
+            : subjectStrings.chapterPlanned([`${mark.id} ${mark.dateLabel}`]);
       return {
         label: mark.id,
         title: lesson.content,

@@ -56,20 +56,29 @@ function conceptMatch(
       : outline?.chapters
           .flatMap((chapter) => chapter.sections)
           .find((item) => contains(item, first.from));
-  const done = (section?.lessons ?? [])
-    .filter((lesson) => lesson.state === "done")
-    .sort((a, b) => compareText(a.date, b.date) || compareText(a.id, b.id));
-  const lesson = done[0];
+  const byLesson = (a: { date: string; id: string }, b: { date: string; id: string }): number =>
+    compareText(a.date, b.date) || compareText(a.id, b.id);
+  const lessons = section?.lessons ?? [];
+  const done = lessons.filter((lesson) => lesson.state === "done").sort(byLesson);
+  const doneLesson = done[0];
+  const partial =
+    doneLesson === undefined
+      ? lessons.filter((lesson) => lesson.state === "partial").sort(byLesson)[0]
+      : undefined;
   return {
     row: {
       title: concept.title,
       path: concept.path,
       cites,
       lesson:
-        lesson === undefined ? subjectStrings.outside : `${lesson.id} · ${lesson.dateLabel}`,
+        doneLesson !== undefined
+          ? `${doneLesson.id} · ${doneLesson.dateLabel}`
+          : partial !== undefined
+            ? subjectStrings.lessonPartial(partial.id)
+            : subjectStrings.outside,
       noPages: concept.noPages,
     },
-    date: lesson?.date ?? null,
+    date: (doneLesson ?? partial)?.date ?? null,
   };
 }
 

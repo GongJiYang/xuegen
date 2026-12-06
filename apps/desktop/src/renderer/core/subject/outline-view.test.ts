@@ -98,7 +98,14 @@ function eppCourse(overrides: Partial<SubjectOutlineCourse> = {}): SubjectOutlin
     book: "epp",
     lessons: [
       { id: "D4", date: "2026-11-14", plannedDate: "2026-11-14", done: true, content: "谓词" },
-      { id: "D5", date: "2026-11-18", plannedDate: "2026-11-18", done: false, content: "多重量词" },
+      {
+        id: "D5",
+        date: "2026-11-18",
+        plannedDate: "2026-11-18",
+        done: false,
+        partial: true,
+        content: "多重量词",
+      },
       { id: "D6", date: "2026-11-20", plannedDate: "2026-11-20", done: false, content: "量词推理" },
     ],
     overview: eppOverview(),
@@ -117,7 +124,7 @@ function outline(course: SubjectOutlineCourse, concepts: SubjectOutlineConcept[]
 describe("subjectOutlineView：有目录", () => {
   const view = subjectOutlineView(
     outline(eppCourse(), [
-      concept("concepts/010-negation.md", "量词否定", [
+      concept("concepts/010-negation.md", "多重量词的否定", [
         { book: "epp", from: 131, to: 139 },
         { book: "epp", from: 137, to: 138 },
       ]),
@@ -146,10 +153,10 @@ describe("subjectOutlineView：有目录", () => {
       { id: "D4", date: "2026-11-14", dateLabel: "11-14", state: "done" },
     ]);
     expect(sections[2]!.lessons).toEqual([
-      { id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" },
+      { id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "partial" },
     ]);
     expect(sections[3]!.lessons).toEqual([
-      { id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" },
+      { id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "partial" },
     ]);
   });
 
@@ -158,7 +165,7 @@ describe("subjectOutlineView：有目录", () => {
     expect(concepts).toHaveLength(2);
     expect(concepts).toEqual(
       expect.arrayContaining([
-        { title: "量词否定", path: "concepts/010-negation.md", pages: "pp.131–139" },
+        { title: "多重量词的否定", path: "concepts/010-negation.md", pages: "pp.131–139" },
         { title: "量词顺序", path: "concepts/020-order.md", pages: "pp.137–138" },
       ]),
     );
@@ -199,14 +206,14 @@ describe("subjectOutlineView：有目录", () => {
       id: "D5",
       date: "2026-11-18",
       dateLabel: "11-18",
-      state: "planned",
+      state: "partial",
     });
     expect(course.skips).toEqual([{ title: "Ch11 §11.1–11.2", dest: "C6 概率论" }]);
     expect(course.book).toBe("epp");
     expect(course.short).toBe("Epp");
   });
 
-  it("知识点页签：只认讲过的课次，页码合并；没讲过的课次算课外", () => {
+  it("知识点页签：讲完的课次写日期，只有讲了一半的课次写「讲了一半」；没课次算课外", () => {
     const rows = view.concepts;
     expect(rows).toHaveLength(4);
     const done = rows.find((row) => row.path === "concepts/040-quant.md")!;
@@ -216,17 +223,44 @@ describe("subjectOutlineView：有目录", () => {
       lesson: "D4 · 11-14",
       noPages: false,
     });
-    const pending = rows.find((row) => row.path === "concepts/010-negation.md")!;
-    expect(pending).toMatchObject({
-      title: "量词否定",
+    const half = rows.find((row) => row.path === "concepts/010-negation.md")!;
+    expect(half).toMatchObject({
+      title: "多重量词的否定",
       cites: "Epp pp.131–139",
-      lesson: "课外",
+      lesson: "D5 · 讲了一半",
       noPages: false,
     });
     const empty = rows.find((row) => row.path === "concepts/030-empty.md")!;
     expect(empty).toMatchObject({ lesson: "课外", noPages: true });
-    expect(rows[0]!.path).toBe("concepts/040-quant.md");
-    expect(rows[rows.length - 1]!.path).not.toBe("concepts/040-quant.md");
+    expect(rows[0]!.path).toBe("concepts/010-negation.md");
+    expect(rows[rows.length - 1]!.path).toBe("concepts/030-empty.md");
+  });
+});
+
+describe("subjectOutlineView：只有讲了一半的课次", () => {
+  it("章按 partial 算，不退回 planned", () => {
+    const overview = eppOverview({
+      sections: [
+        section(1, "Ch3 §3.3–3.4", 131, 159, [{ id: "D5", date: "2026-11-18", done: false }]),
+      ],
+    });
+    const course = eppCourse({
+      overview,
+      lessons: [
+        {
+          id: "D5",
+          date: "2026-11-18",
+          plannedDate: "2026-11-18",
+          done: false,
+          partial: true,
+          content: "多重量词",
+        },
+      ],
+    });
+    const chapter = subjectOutlineView(outline(course), TODAY).courses[0]!.chapters[0]!;
+    expect(chapter.state).toBe("partial");
+    expect(chapter.status).toBe("◐ 讲到 §3.3");
+    expect(chapter.donePages).toBe(0);
   });
 });
 
