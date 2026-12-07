@@ -44,7 +44,8 @@ export function ModelChip(): ReactElement | null {
         className="bear-cchip bear-cmodel"
         title={current?.name ?? strings.topBar.modelTitle}
       >
-        {current?.name ?? strings.topBar.modelPlaceholder}
+        {/* The chip is a flex box, so the ellipsis has to live on the name itself. */}
+        <span className="bear-cmodel-name">{current?.name ?? strings.topBar.modelPlaceholder}</span>
       </DropdownMenuTrigger>
       <DropdownMenuPortal>
         <DropdownMenuContent className="bear-menu" align="end" side="top" sideOffset={6}>

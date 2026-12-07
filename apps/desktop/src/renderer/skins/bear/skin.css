@@ -552,6 +552,8 @@
   max-width: 720px;
   margin: 0 auto;
   padding: 0.6em 0 14px;
+  container-type: inline-size;
+  container-name: bear-composer;
 }
 /* The planbook/today chat column widens to the whole card; keep the capsule at
    720px there too (the narrow 340px chat column is already under it). */
@@ -561,33 +563,23 @@
 [data-skin="bear"] .bear-ccard {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: 56px;
-  padding: 6px 8px 6px 10px;
-  border-radius: 28px;
+  gap: 8px;
+  padding: 12px 10px 8px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
   background: var(--pane-2);
-  transition: background-color 120ms ease-out;
-}
-[data-skin="bear"] .bear-ccard:hover {
-  background: var(--gray-4);
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
 [data-skin="bear"] .bear-ccard:focus-within {
   background: var(--gray-4);
-}
-[data-skin="bear"] .bear-crow {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-/* Once the field wraps past one line the controls drop to its last line. */
-[data-skin="bear"] .bear-ccard[data-multiline] .bear-crow {
-  align-items: flex-end;
+  border-color: var(--gray-8);
 }
 [data-skin="bear"] .bear-cinput {
   display: block;
-  flex: 1;
+  width: 100%;
+  flex: none;
   min-width: 0;
-  padding: 5px 0;
+  padding: 0 6px 0 0;
   border: 0;
   outline: none;
   resize: none;
@@ -604,10 +596,25 @@
 [data-skin="bear"] .bear-cinput::placeholder {
   color: var(--gray-11);
 }
+/* Second row: the buttons, wrapping as a whole when the column gets narrow. */
+[data-skin="bear"] .bear-cbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  row-gap: 6px;
+  min-height: 30px;
+  min-width: 0;
+}
+[data-skin="bear"] .bear-cbar-sp {
+  flex: 1 1 0;
+  min-width: 0;
+}
 [data-skin="bear"] .bear-cplus {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  margin-left: -6px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -636,19 +643,43 @@
   background: var(--gray-4);
   color: var(--ink);
 }
+/* On the button row the model chip is a borderless label that gives way first. */
+[data-skin="bear"] .bear-cbar .bear-cmodel {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 200px;
+  border: 0;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+}
+[data-skin="bear"] .bear-cbar .bear-cmodel-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 [data-skin="bear"] .bear-clessons {
   display: flex;
-  gap: var(--sp-2);
-  font-family: var(--font-ui);
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 [data-skin="bear"] .bear-clesson {
-  padding: 1px 8px;
-  border: 1px solid var(--gray-7);
-  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
   font-size: 12px;
   line-height: 18px;
   color: var(--gray-12);
-  transition: background 120ms ease-out, border-color 120ms ease-out;
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-clesson.is-go {
+  color: var(--accent-11);
+  border-color: var(--accent-4);
 }
 [data-skin="bear"] .bear-clesson:not(:disabled):hover {
   background: var(--gray-4);
@@ -3439,11 +3470,6 @@
 }
 [data-skin="bear"] .bear-cc-older:hover {
   color: var(--gray-12);
-}
-
-/* The composer's bottom row wraps as a whole group; no label ever breaks mid-word. */
-[data-skin="bear"] .bear-clesson {
-  white-space: nowrap;
 }
 
 /* ── 总控周计划本 (design ?d=plan2, PLANBOOK-1111 3b) ──────────────────────

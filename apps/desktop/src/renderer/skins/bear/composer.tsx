@@ -1,16 +1,17 @@
 /**
  * Bear composer.
  *
- * One rounded bar with a hairline border: a ＋ button that opens the `/` menu,
- * an auto-growing field (1–8 lines) in the body font, the course chips and a
- * model chip, and a round send button (↑) that turns into ■ stop while 学根
- * answers with nothing typed. Answering a 「检查理解」 question shows a strip at
- * the top of the card. Behaviour matches Chicago's: Enter sends,
- * Shift+Enter wraps, Escape stops a running answer (with the field's text left
- * untouched), the `/` menu takes over arrows/Enter/Escape while open, a `/skill:`
- * command inserts into the field, and an unknown `/xxx` is never sent to the
- * model. A stop puts withdrawn queued messages back into an empty field, and so does a
- * confirmed session switch with the words it withdrew from the old queue.
+ * One rounded card with a hairline border, in two rows: the auto-growing field
+ * (1–8 lines) owns the whole first row, and the buttons sit on the second — a
+ * ＋ button that opens the `/` menu, the course chips and a model chip, and a
+ * round send button (↑) that turns into ■ stop while 学根 answers with nothing
+ * typed. Answering a 「检查理解」 question shows a strip at the top of the card.
+ * Behaviour matches Chicago's: Enter sends, Shift+Enter wraps, Escape stops a
+ * running answer (with the field's text left untouched), the `/` menu takes
+ * over arrows/Enter/Escape while open, a `/skill:` command inserts into the
+ * field, and an unknown `/xxx` is never sent to the model. A stop puts
+ * withdrawn queued messages back into an empty field, and so does a confirmed
+ * session switch with the words it withdrew from the old queue.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -24,6 +25,7 @@ import {
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
+import { compactStrings } from "../../core/course-compact/strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
 import { SlashMenu } from "./slash-menu.js";
 import { ModelChip } from "./composer-model.js"; import { CompactDialog } from "./compact-dialog.js";
@@ -33,6 +35,8 @@ import { useBackToLatest } from "./back-to-latest.js";
 const SEND_DEBOUNCE_MS = 600;
 /** The field grows with its content up to this many lines, then scrolls. */
 const MAX_LINES = 8;
+/** 「接着学 …」 is the one lesson chip drawn in the link colour (`is-go`). */
+const AHEAD_LABEL = compactStrings.ahead("").split(" ")[0] ?? "";
 
 function SendIcon() {
   return (
@@ -100,8 +104,8 @@ export function Composer({
   }, [style, onStyle]);
 
   // Grow with the content, up to MAX_LINES; beyond that the field scrolls. The
-  // card aligns its row to the middle for a single line and to the bottom once
-  // the field wraps, so the buttons sit beside the text instead of below it.
+  // card keeps the flag for anything that wants to know the field wrapped; the
+  // buttons always sit on their own row below the text.
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
@@ -261,7 +265,21 @@ export function Composer({
         </div>
       )}
       <div className="bear-ccard">
-        <div className="bear-crow">
+        <textarea
+          ref={fieldRef}
+          className="bear-cinput"
+          rows={1}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => {
+            setUnknownCommand(false);
+            write(event.target.value);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          aria-label={strings.input.placeholder}
+        />
+        <div className="bear-cbar">
           <button
             type="button"
             className="bear-cplus"
@@ -272,28 +290,14 @@ export function Composer({
           >
             ＋
           </button>
-          <textarea
-            ref={fieldRef}
-            className="bear-cinput"
-            rows={1}
-            value={value}
-            disabled={disabled}
-            title={strings.input.enterHint}
-            onChange={(event) => {
-              setUnknownCommand(false);
-              write(event.target.value);
-            }}
-            onKeyDown={onKeyDown}
-            placeholder={placeholder}
-            aria-label={strings.input.placeholder}
-          />
           {lessonActions.length > 0 && (
             <span className="bear-clessons">
               {lessonActions.map((action) => {
                 const hover = { title: action.hint };
+                const className = action.label.startsWith(AHEAD_LABEL) ? "bear-clesson is-go" : "bear-clesson";
                 return action.options.length > 0 ? (
                   <DropdownMenu key={action.label} modal={false}>
-                    <DropdownMenuTrigger className="bear-clesson" disabled={streaming} {...hover}>
+                    <DropdownMenuTrigger className={className} disabled={streaming} {...hover}>
                       {action.label} ▾
                     </DropdownMenuTrigger>
                     <DropdownMenuPortal>
@@ -310,7 +314,7 @@ export function Composer({
                   <button
                     key={action.label}
                     type="button"
-                    className="bear-clesson"
+                    className={className}
                     disabled={streaming}
                     onClick={action.run}
                     {...hover}
@@ -321,6 +325,7 @@ export function Composer({
               })}
             </span>
           )}
+          <span className="bear-cbar-sp" aria-hidden="true" />
           <ModelChip />
           {showStop ? (
             <button type="button" className="bear-csend is-stop" aria-label={strings.input.stop} onClick={stopAndRestore}>
