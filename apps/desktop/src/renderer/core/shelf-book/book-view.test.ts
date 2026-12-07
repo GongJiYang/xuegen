@@ -32,6 +32,51 @@ describe("bookPanelView — head", () => {
   it("drops the progress part when total is 0", () => {
     expect(bookPanelView(outline({ total: 0 })).head).toBe("Models · 自己读");
   });
+
+  it("counts sections instead of the stale segments when it shows 目录", () => {
+    // 跟课读 + 有 toc implies the 79-segment rows are stale (the real CTM case).
+    const view = bookPanelView(
+      outline({
+        slug: "ctm",
+        short: "CTM",
+        mode: "course",
+        unit: "段",
+        position: 0,
+        total: 79,
+        today: null,
+        rows: [
+          { index: 1, title: "旧分段", from: 1, to: 9, read: false, digest: false },
+          { index: 2, title: "旧分段", from: 10, to: 19, read: false, digest: false },
+        ],
+        toc: [
+          {
+            label: "Ch1",
+            title: "不需要感（上）",
+            from: 21,
+            to: 45,
+            sections: [
+              { label: "1.1", title: "为什么", from: 21, to: 30 },
+              { label: "1.2", title: "怎么算", from: 31, to: 45 },
+            ],
+          },
+          {
+            label: "Ch2",
+            title: "不需要感（下）",
+            from: 46,
+            to: 70,
+            sections: [{ label: "2.1", title: "继续", from: 46, to: 70 }],
+          },
+          { label: "Ch3", title: "没有小节的一章", from: 71, to: 90, sections: [] },
+        ],
+        digests: [],
+      }),
+    );
+    // 2 + 1 section + the 1 section-less chapter = 4 rows on the 目录 tab.
+    expect(view.head).toBe("CTM · 跟课读 · 4 节");
+    expect(view.head).not.toContain("段");
+    const shown = view.groups.reduce((sum, group) => sum + group.rows.length, 0);
+    expect(shown).toBe(4);
+  });
 });
 
 describe("bookPanelView — 分段", () => {

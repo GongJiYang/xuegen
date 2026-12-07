@@ -125,6 +125,49 @@ describe("useBookSession — 打开书的会话", () => {
     await act(async () => {});
     expect(captured?.current).toEqual({ slug: "epp", short: "Epp" });
   });
+
+  it("starts a new session when the remembered file no longer opens", async () => {
+    // The agent answers `open-session` with the file it actually opened; a
+    // remembered file that is gone comes back as null (nothing opened).
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) =>
+        Promise.resolve(file === null ? "/sessions/new-book.jsonl" : null),
+      ),
+    });
+    const update = vi.fn();
+    render(
+      <Harness controller={controller} settings={settingsWith({ epp: "/sessions/gone.jsonl" })} update={update} />,
+    );
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenNthCalledWith(1, "/sessions/gone.jsonl", {
+      kind: "book",
+      slug: "epp",
+    });
+    expect(controller.openSession).toHaveBeenNthCalledWith(2, null, { kind: "book", slug: "epp" });
+    expect(update).toHaveBeenCalledWith({ bookSessions: { epp: "/sessions/new-book.jsonl" } });
+  });
+
+  it("takes over the file when the remembered one silently opened another", async () => {
+    // A missing file under `sessions/` makes the agent start a new session that
+    // is not saved yet, so it may report null; a file it created instead must be
+    // remembered so the next open finds it.
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) =>
+        Promise.resolve(file === null ? "/sessions/new-book.jsonl" : "/sessions/replaced.jsonl"),
+      ),
+    });
+    const update = vi.fn();
+    render(
+      <Harness controller={controller} settings={settingsWith({ epp: "/sessions/gone.jsonl" })} update={update} />,
+    );
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({ bookSessions: { epp: "/sessions/replaced.jsonl" } });
+  });
 });
 
 describe("useBookSession — 第一句带书的上下文", () => {
