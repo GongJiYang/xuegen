@@ -13,6 +13,7 @@ import { isoDate } from "../format.js";
 import { isCourseSessionAction } from "@shared/session-actions.js";
 import { splitActionMarker, splitPreface, type ActionKind } from "../chat/action-marker.js";
 import { splitStyleTag } from "../chat/style-prefix.js";
+import { domainQuestion } from "./domain.js";
 import { localDayOf } from "./session-freshness.js";
 
 /** One session row as the list shows it. */
@@ -26,6 +27,8 @@ export interface SessionRow {
   /** 「离散」 for a course, 「总控」 / 「自由」 / 「问这门课」 otherwise. */
   tag: string;
   title: string;
+  /** 问答会话（domain）的第一句问题（去掉标记和前缀）；别的会话为 null。 */
+  question: string | null;
   count: number;
   current: boolean;
 }
@@ -236,6 +239,12 @@ function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
     slug,
     tag,
     title: rowTitle(meta, kind, slug, marker.body, date, ctx, marker.action, marker.courseTitle),
+    // A 领域 row's own words: what the learner asked first. Sessions opened before
+    // 11-15 only carried 「打开」, and `domainQuestion` answers null for them.
+    question:
+      kind === "domain"
+        ? firstLine(domainQuestion(marker.body, marker.slug, marker.courseTitle) ?? "") || null
+        : null,
     count: meta.count,
     current: meta.file === ctx.current,
   };

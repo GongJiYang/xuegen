@@ -4,7 +4,38 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { askSuggestions } from "./ask-intro.js";
+import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
+import { askSuggestions, glossaryTerms } from "./ask-intro.js";
+
+function page(name: string, path: string): DomainTerm {
+  return { term: name, en: null, path, page: name, kind: "page", definition: null };
+}
+
+function word(name: string, path: string): DomainTerm {
+  return { term: name, en: null, path: `${path}#term`, page: "页", kind: "term", definition: null };
+}
+
+describe("glossaryTerms", () => {
+  const GLOSSARY: DomainGlossary = {
+    subject: "pp",
+    title: "编程范式",
+    summary: null,
+    groups: [
+      { label: "CTM D2", course: "ctm", lesson: "D2", date: "2026-11-30", terms: [page("闭包", "/a.md"), word("自由变量", "/a.md")] },
+      { label: "CTM D1", course: "ctm", lesson: "D1", date: "2026-11-12", terms: [page("单赋值", "/b.md")] },
+    ],
+    other: [page("差异列表", "/c.md"), page("闭包", "/a.md")],
+  };
+
+  it("names the subject's pages newest group first, then the ungrouped tail", () => {
+    expect(glossaryTerms(GLOSSARY)).toEqual(["闭包", "单赋值", "差异列表"]);
+  });
+
+  it("counts a page once and leaves the words out", () => {
+    expect(glossaryTerms(GLOSSARY)).not.toContain("自由变量");
+    expect(glossaryTerms(GLOSSARY)).toHaveLength(3);
+  });
+});
 
 describe("askSuggestions", () => {
   it("asks about the first name, the difference of the next two, and the fourth", () => {

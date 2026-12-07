@@ -1,7 +1,11 @@
 /** 问答会话顶上的范围一行和空会话的三个问法（ask-1207 ①）。 */
+import type { DomainGlossary } from "@shared/data-protocol.js";
+
 export interface AskIntroProps {
   /** 科目名（「编程语言与编程范式」）。 */
   title: string;
+  /** 科目 id（「discrete-math」）：「知识点表 →」打开这一科的知识点页签。 */
+  subjectId: string;
   /** 「按库里 15 个知识点回答；库外的会在开头说明。」词表还没读到时为 null（只显示「只答这一科」小标）。 */
   scope: string | null;
   /** 0–3 个问法；会话里已经有消息时传 []。 */
@@ -9,8 +13,6 @@ export interface AskIntroProps {
   /** 还没问过（显示空状态）。 */
   empty: boolean;
   onAsk(text: string): void;
-  /** 「知识点表 →」：打开科目页的知识点页签。 */
-  onOpenConcepts(): void;
 }
 
 /** A name without its 「CTM：」-style course prefix, or null when nothing is left. */
@@ -34,4 +36,17 @@ export function askSuggestions(terms: string[]): string[] {
   else if (p1 !== undefined && p2 !== undefined) out.push(`${p1}和${p2}差在哪？`);
   if (p3 !== undefined) out.push(`${p3}解决了什么问题？`);
   return out;
+}
+
+/** The subject's concept pages, newest group first, then the ungrouped tail. */
+export function glossaryTerms(glossary: DomainGlossary): string[] {
+  const entries = [...glossary.groups.flatMap((group) => group.terms), ...glossary.other];
+  const paths = new Set<string>();
+  const names: string[] = [];
+  for (const entry of entries) {
+    if (entry.kind !== "page" || paths.has(entry.path)) continue;
+    paths.add(entry.path);
+    names.push(entry.term);
+  }
+  return names;
 }

@@ -9,6 +9,7 @@ import { useSidebarCollapsed } from "../../core/nav/use-sidebar-collapsed.js";
 import { useNavPage, type NavPage } from "../../core/nav/use-nav-page.js";
 import { useFollowSession } from "../../core/nav/use-follow-session.js";
 import { strings } from "../../core/strings.js";
+import { subjectStrings } from "../../core/subject/strings.js";
 import { BearSidebar } from "./sidebar.js";
 import { Shell } from "./shell.js";
 import { NavSectionContext } from "./nav-section.js";
@@ -17,7 +18,7 @@ import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
 import { DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
 import { ComposerModelContext } from "./composer-model.js";
-import { SubjectPage } from "./subject-page.js";
+import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
 import { Markdown } from "./content.js";
 import { StudySlotContext } from "./study-slot.js";
 
@@ -34,6 +35,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [collapsed, toggle] = useSidebarCollapsed();
   const [page, setPage] = useNavPage();
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  // The tab 科目页 opens on, and a counter that remounts it when 「知识点表 →」
+  // asks for the same tab again.
+  const [subjectTab, setSubjectTab] = useState<SubjectPageProps["startTab"]>(undefined);
+  const [subjectNonce, setSubjectNonce] = useState(0);
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
@@ -52,13 +57,21 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     subjectId === null
       ? ""
       : (domains?.domains.find((domain) => domain.id === subjectId)?.title ?? "");
+  // The subject shown as a page (not just the one the sidebar last named).
+  const onSubject = page === "subject" ? subjectId : null;
   const askSessions =
     subjectId === null
       ? []
-      : props.sessions.groups
-          .flatMap((group) => group.rows)
-          .filter((row) => row.kind === "domain" && row.slug === subjectId)
-          .map((row) => ({ file: row.file, title: row.title, time: row.time }));
+      : props.sessions.groups.flatMap((group) =>
+          group.rows
+            .filter((row) => row.kind === "domain" && row.slug === subjectId)
+            .map((row) => ({
+              file: row.file,
+              title: row.question ?? row.title,
+              time: row.time,
+              date: group.date,
+            })),
+        );
   const model = useMemo(
     () => ({ models: props.models, current: props.currentModel, onSelect: props.onSelectModel }),
     [props.models, props.currentModel, props.onSelectModel],
@@ -72,8 +85,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   );
   const nav = useMemo<ShellNav>(
     () => ({
-      openSubject: (id) => {
+      openSubject: (id, tab) => {
         setSubjectId(id);
+        setSubjectTab(tab);
+        setSubjectNonce((count) => count + 1);
         goPage("subject");
       },
       openChat: () => goPage("session"),
@@ -99,17 +114,19 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
-        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); goPage("subject"); }} subjectId={subjectId} />
+        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} />
         <TilesSinkContext.Provider value={setTiles}>
           <TodayCardContext.Provider value={todayCard}>
             <NavSectionContext.Provider value={view.todayActive ? "today" : "all"}>
-              <Shell
-                {...props}
-                tabs={null}
-                control={null}
-                sessionTitle={view.todayActive ? navStrings.today : props.sessionTitle}
-                {...(view.todayActive ? { chatOpen: true } : {})}
-              />
+              <ShellNavContext.Provider value={nav}>
+                <Shell
+                  {...props}
+                  tabs={null}
+                  control={null}
+                  sessionTitle={view.todayActive ? navStrings.today : props.sessionTitle}
+                  {...(view.todayActive ? { chatOpen: true } : {})}
+                />
+              </ShellNavContext.Provider>
             </NavSectionContext.Provider>
           </TodayCardContext.Provider>
         </TilesSinkContext.Provider>
@@ -121,7 +138,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   return wrap(
     <DomainsSinkContext.Provider value={setDomains}>
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-page={page}>
-      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); goPage("subject"); }} subjectId={subjectId} />
+      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} />
       <TilesSinkContext.Provider value={setTiles}>
         <NavSectionContext.Provider value={page}>
           <Shell
@@ -130,15 +147,28 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             control={null}
             sessionTitle={page === "subject" ? subjectTitle : PAGE_TITLES[page]}
             chatOpen={false}
-            onToggleChat={() => goPage("session")}
+            {...(onSubject === null
+              ? { onToggleChat: () => goPage("session") }
+              : {
+                  chatLabel: subjectStrings.askTop,
+                  onToggleChat: () => {
+                    domains?.open(onSubject);
+                    setPage("session");
+                  },
+                })}
             planbook={
               <ShellNavContext.Provider value={nav}>
                 {page === "subject" && subjectId !== null ? (
                   <SubjectPage
+                    key={`${subjectId}-${subjectTab ?? ""}-${subjectNonce}`}
                     subjectId={subjectId}
                     title={subjectTitle}
-                    onAsk={() => {
-                      if (subjectId !== null) domains?.open(subjectId);
+                    {...(subjectTab === undefined ? {} : { startTab: subjectTab })}
+                    onAsk={(question) => {
+                      if (subjectId !== null) {
+                        domains?.open(subjectId, question);
+                        setPage("session");
+                      }
                     }}
                     askSessions={askSessions}
                     onPickSession={(file) => {

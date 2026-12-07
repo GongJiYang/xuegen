@@ -141,7 +141,7 @@ export function ControlPanel(props: ControlPanelProps) {
     const list = domains.map((domain) => ({ id: domain.id, title: domain.title, courses: domain.courses ?? [] }));
     domainsSink({
       domains: list,
-      open: (id) => onOpenDomain.current?.(id, list.find((domain) => domain.id === id)?.title ?? ""),
+      open: (id, question) => onOpenDomain.current?.(id, list.find((domain) => domain.id === id)?.title ?? "", question),
     });
   }, [domainsSink, domains, domainSignature, props.onOpenDomain]);
   const readingCount =

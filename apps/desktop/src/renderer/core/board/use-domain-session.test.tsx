@@ -8,6 +8,8 @@ import type { DomainSubject } from "@shared/data-protocol.js";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
 import { setTodayOverride } from "../today.js";
+import { strings } from "../strings.js";
+import { splitActionMarker } from "../chat/action-marker.js";
 import { domainAskMessage } from "./domain.js";
 import type { SessionGroup } from "./session-list.js";
 import { useDomainSession, type DomainSession } from "./use-domain-session.js";
@@ -39,6 +41,7 @@ function row(slug: string, file: string) {
     slug,
     tag: "问领域",
     title: "编程范式",
+    question: null,
     count: 2,
     current: false,
   };
@@ -195,6 +198,37 @@ describe("useDomainSession — 打开领域会话", () => {
     await act(async () => {});
     act(() => captured?.send("闭包是什么"));
     expect(controller.send).toHaveBeenCalledWith(domainAskMessage("ctm", "计算思维", "闭包是什么"));
+  });
+
+  it("sends the question that came with the open, wrapped, on a fresh session", async () => {
+    const controller = fakeController({ sessionFile: "/sessions/new-domain.jsonl" });
+    render(<Harness controller={controller} sessionGroups={[group(TODAY, [])]} />);
+    await act(async () => {});
+    act(() => captured?.open("ctm", "计算思维", "  闭包是什么 "));
+    await act(async () => {});
+    const sent = controller.send.mock.calls[0]?.[0] as string;
+    // The marker rides on the last line; the learner's words are what precedes it.
+    const body = splitActionMarker(sent).body;
+    expect(body.startsWith(strings.domain.askPrefix("计算思维", "ctm"))).toBe(true);
+    expect(body.endsWith("闭包是什么")).toBe(true);
+  });
+
+  it("sends the question as typed when today's session is reopened", async () => {
+    const controller = fakeController();
+    render(
+      <Harness
+        controller={controller}
+        sessionGroups={[group(TODAY, [row("paradigm", "/sessions/today-domain.jsonl")])]}
+      />,
+    );
+    await act(async () => {});
+    act(() => captured?.open("paradigm", "编程语言与编程范式", "闭包是什么"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledWith("/sessions/today-domain.jsonl", {
+      kind: "domain",
+      subject: "paradigm",
+    });
+    expect(controller.send).toHaveBeenCalledWith("闭包是什么");
   });
 
   it("sends as typed outside a pending 领域", () => {

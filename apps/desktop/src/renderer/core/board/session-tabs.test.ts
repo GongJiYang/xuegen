@@ -16,6 +16,7 @@ const row = (file: string, partial: Partial<SessionRow>): SessionRow => ({
   slug: null,
   tag: "",
   title: "",
+  question: null,
   count: 2,
   current: false,
   ...partial,
