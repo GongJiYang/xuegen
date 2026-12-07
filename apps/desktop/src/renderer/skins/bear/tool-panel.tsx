@@ -27,7 +27,7 @@ export function ToolPanel({
     case "calendar":
       return <CalendarPanel {...panels.calendar} tool="calendar" />;
     case "skills":
-      return <SkillsPanel {...withAskClose(panels.skills, onAsked)} tool="skills" />;
+      return <SkillsPanel {...withAskClose(panels.skills, onAsked)} tool="skills" panels={panels} />;
     default:
       return null;
   }

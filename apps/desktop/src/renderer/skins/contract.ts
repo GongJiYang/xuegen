@@ -66,7 +66,7 @@ import type { RecallGroup } from "../core/board/recall.js";
 import type { ActivityCard, UndoState } from "../core/board/activity-feed.js";
 import type { DomainState } from "../core/board/use-domain.js"; import type { AskIntroProps } from "../core/domain/ask-intro.js";
 import type { PlanMarks } from "../core/board/plan-diff.js";
-import type { ReaderView } from "../core/board/use-reader.js";
+import type { ReaderView } from "../core/board/use-reader.js"; import type { RoutineOp, RoutineState } from "@shared/routine.js";
 import type {
   AcceptRow,
   MainFrom,
@@ -706,6 +706,8 @@ export interface CalendarPanelProps extends ToolPanelProps {
 }
 
 export interface SkillsPanelProps extends ToolPanelProps {
+  /** The shell panels, so the Anki row can show the cards panel in place (Bear). */
+  panels?: ShellPanels;
   skills: AsyncState<SkillInfo[]>;
   /** Toggle an installed (builtin / personal) skill. Pending skills go through review. */
   onToggle(name: string, enabled: boolean): void;
@@ -888,6 +890,7 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   onOpenTerm(path: string, title: string): void;
   /** 「开课前回想一下」 (recall.html): one group per main course still to teach today; empty hides the block. A skin may ignore it. */
   recall?: RecallGroup[];
+  routine?: RoutineState | null; onRoutineEdit?(op: RoutineOp, name: string, extra?: { to?: string; days?: number[]; index?: number }): void;
   /** What the latest 总控 answer moved, until 「知道了」; null when nothing. */
   changes: PlanChangesView | null;
   /** 「今天学过」：今天上过的主课与时间；空数组时整行不显示（设置关掉时也传空）。 */

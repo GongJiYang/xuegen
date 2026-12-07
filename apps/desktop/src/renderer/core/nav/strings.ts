@@ -7,7 +7,7 @@ export const navStrings = {
   tomorrowRow: "明天",
   planbook: "计划本",
   shelf: "书房",
-  cards: "卡片",
+  routine: "每日必做",
   courses: "课程",
   subjects: "科目",
   newFolderLabel: "新建科目",

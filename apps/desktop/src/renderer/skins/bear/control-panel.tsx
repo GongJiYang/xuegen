@@ -19,6 +19,7 @@ import { DomainStrip } from "./domain-strip.js";
 import { Cards, Progress, WeekControls } from "./control-panel-blocks.js";
 import { StudiedRow } from "./studied-row.js";
 import { RecallBlock } from "./recall-block.js";
+import { RoutinePage } from "./routine-page.js";
 import { ShelfTabs } from "./control-shelf-tabs.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { NavSectionContext, showBlock } from "./nav-section.js";
@@ -173,6 +174,9 @@ export function ControlPanel(props: ControlPanelProps) {
           onAskBrief={props.onAskBrief}
           busy={props.busy}
         />
+      )}
+      {showBlock(section, "routine") && (
+        <RoutinePage routine={props.routine ?? null} onEdit={props.onRoutineEdit} />
       )}
       {showBlock(section, "today") && (
         <Block

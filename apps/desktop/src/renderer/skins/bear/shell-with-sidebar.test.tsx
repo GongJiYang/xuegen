@@ -13,7 +13,10 @@ import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 const TOOLS: ToolDescriptor[] = [
   { id: "progress", name: strings.tools.progress, shortcut: "1" },
@@ -192,7 +195,7 @@ describe("ShellWithSidebar 页面化", () => {
     expect(container.querySelector(".bear-read")).toBeNull();
   });
 
-  it("卡片页只放完整卡片面板，不再画总控卡片块", async () => {
+  it("每日必做页画总控面板的 routine 块，标题是「每日必做」", async () => {
     const { container } = render(
       <ShellWithSidebar
         {...baseProps({
@@ -201,9 +204,12 @@ describe("ShellWithSidebar 页面化", () => {
         })}
       />,
     );
-    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.cards}"]`)!);
-    expect(container.querySelector(".bear-cards")).not.toBeNull();
-    expect(container.querySelector(".fake-planbook")).toBeNull();
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.routine}"]`)!);
+    const title = container.querySelector(".bear-title");
+    if (title === null) throw new Error("title bar has no title");
+    expect(title.textContent).toContain(navStrings.routine);
+    expect(container.querySelector(".fake-planbook")).not.toBeNull();
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("routine");
     expect(container.querySelector("#bear-cp-cards")).toBeNull();
   });
 });

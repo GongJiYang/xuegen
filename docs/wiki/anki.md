@@ -10,7 +10,7 @@ order: 70
 
 ## 「卡片」面板
 
-**在哪、怎么用**：非总控会话里，点标题栏「课程与计划」（`strings.topBar.coursesAndPlans`）打开右侧抽屉，选「卡片」页签（`strings.tools.cards`，⌘3）。总控会话没有抽屉：点面板「卡片」块头的「新卡片」（`strings.panel.cardsNew`）把同一面板开成弹框。
+**在哪、怎么用**：点「技能与设置」最上面一行「Anki 卡片 → 打开」，卡片面板就在弹框里展开，点「← 返回」回到技能列表。非总控会话仍可点标题栏「课程与计划」打开右侧抽屉选「卡片」页签（`strings.tools.cards`，⌘3）；总控的「卡片」块头「新卡片」（`strings.panel.cardsNew`）也开同一面板。侧栏原「卡片」页已换成「每日必做」页。
 **会发生什么**：打开面板本身不写库、不调模型，显示的都是只读数据。顶行是 Anki 状态：连着时显示「Anki 已连接」（`strings.cards.ankiRunning`）和「今日已复习 n」（`reviewedTodayCount`），没连上显示「Anki 未打开」（`ankiNotRunning`）加「重试」（`retry`）。下面是「卡片总数 / 待同步」（`total`/`unsynced`）两个数字和一行说明（`syncNote`）。再往下是牌组列表（`decksCaption` +「＋ 新卡片」`newCard`）：每组一行牌组名和张数，标「待同步 n / 已全部同步」（`unsyncedCount`/`allSynced`），Anki 连着且有到期卡时再标「今日到期 n」（`dueTodayCount`）。
 **规则与限制**：
 - 统计扫 `wiki/knowledge/flashcards/` 下全部 `.md`：一张卡 = 一个完整 `START…END` 块；「已同步」= 块内或块后有 `<!--ID: 数字-->`（`skills/wiki-save/flashcards.mjs:80-128`）。

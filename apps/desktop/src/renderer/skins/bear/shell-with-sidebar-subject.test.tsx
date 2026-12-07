@@ -37,7 +37,10 @@ vi.mock("./subject-page.js", () => ({
   ),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 const tabs = { items: [{ key: "control", label: "总控", active: true, busy: false }], onPick: vi.fn() };
 

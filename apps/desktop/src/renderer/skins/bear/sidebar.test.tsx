@@ -120,8 +120,8 @@ describe("BearSidebar", () => {
 
     await userEvent.click(screen.getByTitle(navStrings.planbook));
     expect(onPage).toHaveBeenCalledWith("planbook");
-    await userEvent.click(screen.getByTitle(navStrings.cards));
-    expect(onPage).toHaveBeenCalledWith("cards");
+    await userEvent.click(screen.getByTitle(navStrings.routine));
+    expect(onPage).toHaveBeenCalledWith("routine");
 
     await userEvent.click(screen.getByTitle(navStrings.skills));
     expect(onOpenTool).toHaveBeenCalledWith("skills");
@@ -379,7 +379,7 @@ describe("BearSidebar 科目文件夹", () => {
 describe("BearSidebar 改版 2/3", () => {
   it("四个导航项和设置里各有一个线条 svg，不再用字符图标", () => {
     renderSidebar();
-    for (const title of [navStrings.today, navStrings.planbook, navStrings.shelf, navStrings.cards, navStrings.skills]) {
+    for (const title of [navStrings.today, navStrings.planbook, navStrings.shelf, navStrings.routine, navStrings.skills]) {
       const item = screen.getByTitle(title);
       expect(item.querySelector("svg"), `${title} 缺 svg`).not.toBeNull();
       for (const glyph of "◉▦❒▤⚙") {
@@ -388,28 +388,32 @@ describe("BearSidebar 改版 2/3", () => {
     }
   });
 
-  it("选中项 badge 不带 data-due；卡片到期数非 0 时卡片 badge 带 data-due", () => {
-    const anki = { key: "anki", value: "42", sub: "", warn: false } as unknown as PanelTile;
+  it("侧栏没有「卡片」页，也没有 Anki 字样", () => {
+    const { container } = renderSidebar();
+    expect(container.textContent).not.toContain("卡片");
+    expect(container.textContent).not.toContain("Anki");
+  });
+
+  it("每日必做角标用面板 routine 格的值，不带 data-due", () => {
+    const routine = { key: "routine", value: "1 / 3", sub: "", warn: false } as PanelTile;
     const { container } = renderSidebar({
-      tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: false }, anki],
+      tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: false }, routine],
       sidebarView: view({ todayActive: true }),
     });
     const todayBadge = screen.getByTitle(navStrings.today).querySelector(".bear-side-badge");
     expect(todayBadge?.textContent).toBe("0 / 2 项");
     expect(todayBadge?.hasAttribute("data-due")).toBe(false);
 
-    const cardsBadge = screen.getByTitle(navStrings.cards).querySelector(".bear-side-badge");
-    expect(cardsBadge?.textContent).toBe("Anki 42");
-    expect(cardsBadge?.getAttribute("data-due")).toBe("true");
-    expect(container.querySelectorAll(".bear-side-badge[data-due]")).toHaveLength(1);
+    const routineBadge = screen.getByTitle(navStrings.routine).querySelector(".bear-side-badge");
+    expect(routineBadge?.textContent).toBe("1 / 3");
+    expect(routineBadge?.hasAttribute("data-due")).toBe(false);
+    expect(container.querySelectorAll(".bear-side-badge[data-due]")).toHaveLength(0);
   });
 
-  it("卡片到期数为 0 时不带 data-due", () => {
-    const anki = { key: "anki", value: "0", sub: "", warn: false } as unknown as PanelTile;
-    renderSidebar({ tiles: [anki] });
-    const cardsBadge = screen.getByTitle(navStrings.cards).querySelector(".bear-side-badge");
-    expect(cardsBadge?.textContent).toBe("Anki 0");
-    expect(cardsBadge?.hasAttribute("data-due")).toBe(false);
+  it("当天没有要做的条目时每日必做不显示角标", () => {
+    const routine = { key: "routine", value: "", sub: "", warn: false } as PanelTile;
+    renderSidebar({ tiles: [routine] });
+    expect(screen.getByTitle(navStrings.routine).querySelector(".bear-side-badge")).toBeNull();
   });
 
   it("往日总控、其他沉底，排在所有科目文件夹之后", () => {
@@ -466,10 +470,10 @@ describe("BearSidebar 角标与周期", () => {
     { key: "cards", value: "全部已同步", sub: "", warn: false },
   ];
 
-  it("今天 / 计划本 / 书房各有角标，文字与原统计条一致", () => {
+  it("今天 / 计划本 / 书房 / 每日必做各有角标，文字与面板一致", () => {
     const { container } = renderSidebar({ tiles });
     const badges = [...container.querySelectorAll(".bear-side-badge")].map((el) => el.textContent);
-    expect(badges).toEqual(["0 / 4 项", "本周 3 / 17 项", "3 本在读"]);
+    expect(badges).toEqual(["0 / 4 项", "本周 3 / 17 项", "3 本在读", "1/2"]);
   });
 
   it("warn 的角标带 data-warn", () => {

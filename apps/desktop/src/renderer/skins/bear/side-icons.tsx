@@ -46,17 +46,18 @@ export function IconBook({ size = 16 }: IconProps): ReactElement {
   );
 }
 
-export function IconCards({ size = 16 }: IconProps): ReactElement {
+export function IconRoutine({ size = 16 }: IconProps): ReactElement {
   return icon(
     size,
     <>
-      <rect x="3.5" y="7" width="13" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
       <path
-        d="M7.5 4h11A2 2 0 0 1 20.5 6v11"
+        d="M8 12.5l2.6 2.6L16 9.5"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </>,
   );
