@@ -5855,7 +5855,13 @@
 [data-skin="bear"] .bear-side-go-solo { margin-left:0; font-size:var(--fs-1); }
 [data-skin="bear"] .bear-side-dot { width:6px; height:6px; border-radius:50%; background:var(--accent-9); margin-left:auto; flex:none; }
 [data-skin="bear"] .bear-side-more { display:block; padding:4px 6px; font-size:12px; color:var(--faint); min-height:24px; text-align:left; }
-[data-skin="bear"] .bear-side-folder-headrow { display:flex; align-items:center; }
+[data-skin="bear"] .bear-side-folder-headrow { display:flex; align-items:center; height:32px; border-radius:7px; }
+/* One chip for the caret and the name: the buttons stay transparent so the row paints. */
+[data-skin="bear"] .bear-side-folder-headrow:hover,
+[data-skin="bear"] .bear-side-folder-headrow:has(> .bear-side-folder-head.is-on) { background:var(--side-hi); }
+[data-skin="bear"] .bear-side-folder-headrow > .bear-side-folder-head,
+[data-skin="bear"] .bear-side-folder-headrow > .bear-side-folder-head:hover,
+[data-skin="bear"] .bear-side-folder-headrow > .bear-side-folder-head.is-on { background:transparent; height:32px; }
 [data-skin="bear"] .bear-side-folder-headrow .bear-side-folder-head { flex:1; min-width:0; }
 [data-skin="bear"] .bear-side-folder-more { color:var(--soft); width:24px; height:24px; flex:none; opacity:0; border-radius:var(--r-1); }
 [data-skin="bear"] .bear-side-folder:hover .bear-side-folder-more, [data-skin="bear"] .bear-side-folder-more:focus { opacity:1; }
@@ -6018,8 +6024,8 @@
 [data-skin="bear"] .bear-sp-material-book { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--soft); }
 [data-skin="bear"] .bear-sp-shelf { margin-left:auto; flex:none; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--accent-11); }
 
-[data-skin="bear"] .bear-side-caret-btn { display:flex; align-items:center; justify-content:center; width:18px; height:24px; flex:none; color:var(--soft); border-radius:var(--r-1); }
-[data-skin="bear"] .bear-side-caret-btn:hover { background:var(--side-hi); }
+[data-skin="bear"] .bear-side-caret-btn { display:flex; align-items:center; justify-content:center; width:18px; height:32px; flex:none; color:var(--soft); border-radius:var(--r-1); }
+[data-skin="bear"] .bear-side-caret-btn:hover .bear-side-caret { color:var(--ink); }
 @container (max-width: 760px) {
   [data-skin="bear"] .bear-sp-concepts { grid-template-columns:1fr; }
   [data-skin="bear"] .bear-sp-reader { border-left:none; padding-left:0; border-top:1px solid var(--hairline); padding-top:var(--sp-3); }
