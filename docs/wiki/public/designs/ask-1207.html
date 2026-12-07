@@ -1,0 +1,131 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>问这门课</title><style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g4:#e8e8e7;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a4:#d6ecfb;--a9:#1aa3ff;--a11:#0a65a0;--done:#2f7a50;--card:#fff;--side:#f3f3f1;--warn:#b3541e}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1320px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:116ch}.lead b{color:var(--g12)}
+.note{font-size:12px;line-height:18px;color:var(--g11);margin-top:8px;max-width:116ch}.note b{color:var(--g12)}
+.new{outline:2px dashed var(--a9);outline-offset:3px;border-radius:6px}
+.win{width:1180px;height:620px;background:var(--g1);border:1px solid var(--g7);border-radius:10px;overflow:hidden;display:flex;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.side{width:248px;flex:none;background:var(--side);border-right:1px solid var(--g6);display:flex;flex-direction:column;padding:10px 8px;font-size:13px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 12px}.brand img{height:48px}.brand b{font-size:20px}
+.srch{height:30px;border:1px solid var(--g7);border-radius:7px;background:var(--card);margin:0 2px 10px;display:flex;align-items:center;padding:0 8px;color:var(--g11);font-size:13px}.srch span{margin-left:auto;font-size:12px;color:var(--g8)}
+.it{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:7px;white-space:nowrap}
+.it .bd{margin-left:auto;font-size:12px;color:var(--g8)}.it.on{background:var(--g4)}
+.grp{font-size:12px;color:var(--g8);padding:14px 8px 4px}
+.fh{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;font-weight:600}.fh.on{background:var(--g4);border-radius:7px}
+.kid{margin-left:15px;border-left:1px solid var(--g6);padding-left:8px;font-size:12.5px}.kid div{height:26px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}.kid .w{color:var(--g8)}.kid .go{margin-left:auto;color:var(--a11)}.kid .on{background:var(--g4);border-radius:6px;padding:0 6px;margin-left:-6px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:44px;display:flex;align-items:center;gap:14px;padding:0 20px;flex:none;font-size:13px;color:var(--g11)}.top b{color:var(--g12);font-weight:500}.top .sp{flex:1}
+.scope{display:flex;align-items:center;gap:8px;margin:0 auto 6px;width:720px;font-size:12px;color:var(--g11)}.scope .pill{border:1px solid var(--g7);border-radius:999px;padding:1px 9px;background:var(--card)}.scope a{color:var(--a11);margin-left:auto}
+.chat{width:720px;margin:0 auto;flex:1;overflow:hidden;padding-top:6px}
+.um{margin:10px 0 10px auto;max-width:70%;background:var(--g3);border-radius:12px;padding:8px 12px;width:fit-content}
+.am{margin:8px 0 14px;line-height:24px}.am p{margin:0 0 8px}.am .src{font-size:12px;color:var(--a11)}
+.empty{margin:120px auto 0;text-align:center;color:var(--g11)}.empty b{display:block;color:var(--g12);font-size:17px;margin-bottom:6px}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}.chip{border:1px solid var(--g7);border-radius:999px;padding:4px 12px;background:var(--card);font-size:13px;color:var(--g12)}
+.chips.left{justify-content:flex-start}
+.comp{width:720px;margin:0 auto 14px;border:1px solid var(--g7);border-radius:16px;background:var(--card);padding:10px 14px}.comp .ph{color:var(--g8);height:22px}.comp .bar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--g11)}.comp .c{border:1px solid var(--g7);border-radius:999px;padding:0 8px}.comp .sp{flex:1}
+.page{width:760px;margin:0 auto;padding-top:8px}
+.sh{display:flex;align-items:baseline;gap:10px;margin:4px 0 8px}.sh b{font-size:17px}.sh span{font-size:12px;color:var(--g11)}.sh .sp{flex:1}.sh a{font-size:13px;color:var(--a11)}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--g6);margin:0 0 14px;font-size:13px}.tabs span{padding:6px 0;color:var(--g11)}.tabs span.on{color:var(--g12);font-weight:600;border-bottom:2px solid var(--g12)}
+.askbox{border:1px solid var(--g7);border-radius:12px;background:var(--card);padding:10px 12px;display:flex;align-items:center;gap:10px}.askbox .ph{flex:1;color:var(--g8)}.askbox .btn{height:28px;padding:0 12px;border-radius:7px;background:var(--a9);color:#fff;display:inline-flex;align-items:center;font-size:13px}
+.hint{font-size:12px;color:var(--g11);margin:6px 2px 0}
+.sec{font-size:12px;color:var(--g8);margin:18px 0 4px}
+.q{display:flex;align-items:baseline;gap:12px;padding:8px 2px;border-top:1px solid var(--g6);font-size:14px}.q .tm{width:72px;flex:none;font-size:12px;color:var(--g11)}.q .t{flex:1}.q .n{font-size:12px;color:var(--g8)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1180px}
+.box{border:1px solid var(--g7);border-radius:10px;background:var(--card);padding:12px 16px;font-size:13px}.box h3{margin:0 0 6px;font-size:14px}.box ul{margin:4px 0;padding-left:18px}
+.box img{width:100%;border-radius:6px;border:1px solid var(--g7)}
+table{border-collapse:collapse;font-size:13px;margin-top:8px}td,th{border:1px solid var(--g7);padding:6px 10px;text-align:left;vertical-align:top;background:var(--card)}th{background:var(--g2)}
+</style></head><body><div class="doc">
+
+<h1>问这门课 · 改版（12-07 稿）</h1>
+<p class="lead">起因（用户 12-06 走查）：① 在科目页旁边说「你好」，学根答「还没有任何课程…目录里有 attention-is-all-you-need.pdf」；② 「领域 · 编程语言与编程范式」和「问这门课」看着奇怪。<br>
+查下来：<b>①</b> 科目页右上角是「和总控聊」，打开的是<b>总控</b>，不是这门课；总控又不知道库在哪，去工作目录里找课（库路径进系统提示，已开单 #307，后端）。<b>②</b> 问答会话还是 11 月领域页的样子：左边三分之二是词表、右边一条窄聊天、字特别大；标题还叫「领域 · 」（12-06 科目页稿已定去掉「领域」）。</p>
+
+<div class="cmp">
+<div class="box"><h3>现在（真机截图，/tmp/accrel）</h3><img src="ask-1207-before.png" alt="现在的领域会话：左边词表，右边窄聊天"></div>
+<div class="box"><h3>改成</h3><ul>
+<li><b>问答会话 = 普通对话</b>：词表、「到目前为止学了什么」从会话里拿走（科目页「知识点」页签已经有词表和出处）。聊天占满中间，字号和课程会话一样。</li>
+<li><b>名字</b>：「领域 · 离散数学」→「问 · 离散数学」（标签、标题、侧栏「其他」里的行）。科目页「问过的」列表用<b>第一句问题</b>当标题。</li>
+<li><b>范围一行</b>：标题下面一行小字说清楚这里只答这一科，带「知识点表 →」回科目页。</li>
+<li><b>空会话</b>：不再先让学根说一大段；显示一句说明 + 3 个按最近知识点生成的问法，点一下就问。</li>
+<li><b>科目页「问这门课」页签</b>：直接放一个输入框，问了就进问答会话；下面是问过的问题。</li>
+<li><b>科目页右上角</b>：「和总控聊」改成「问这门课」，点开就是这一科的问答，不会误进总控。</li>
+</ul></div>
+</div>
+
+<h2>① 问答会话（新开、还没问）</h2>
+<div class="win">
+ <div class="side">
+  <div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div>
+  <div class="srch">搜索<span>⌘K</span></div>
+  <div class="it">总控<span class="bd">0 / 5 项</span></div><div class="it">计划本<span class="bd">本周 0 / 14 项</span></div><div class="it">书房<span class="bd">3 本在读</span></div><div class="it">卡片</div>
+  <div class="grp">科目</div>
+  <div class="fh on">编程语言与编程范式</div>
+  <div class="kid"><div><span class="w">明天</span>D4 效率、高阶编程、抽象数据类型<span class="go">开课</span></div></div>
+  <div class="fh">离散数学</div>
+ </div>
+ <div class="main">
+  <div class="top"><b class="new">问 · 编程语言与编程范式 ▾</b><span class="sp"></span>上下文 0%<span>⋯</span></div>
+  <div class="scope new"><span class="pill">只答这一科</span>按库里 15 个知识点和 CTM 书页回答；库外的会在开头说明。<a>知识点表 →</a></div>
+  <div class="chat">
+   <div class="empty new"><b>问编程语言与编程范式里的词或概念</b>忘了的词、两个概念差在哪、某次课讲过什么，都可以问。
+    <div class="chips"><span class="chip">声明性是什么意思？</span><span class="chip">迭代计算和递归计算差在哪？</span><span class="chip">差异列表解决了什么问题？</span></div>
+   </div>
+  </div>
+  <div class="comp"><div class="ph new">问编程语言与编程范式里的词或概念…</div><div class="bar"><span>＋</span><span class="c">总结</span><span class="c">制卡</span><span class="sp"></span>DeepSeek V4.1 Flash</div></div>
+ </div>
+</div>
+<p class="note"><b>三个问法</b>取这一科最近的 3 个知识点（数据已有：科目页「知识点」页签的排序），句式固定三种轮换：「X 是什么意思？」「X 和 Y 差在哪？」（同一节课的两个点）「X 解决了什么问题？」——不调模型。<b>输入框下的按钮</b>：问答会话不讲课，去掉「收课」，留「总结」「制卡」。<b>范围一行</b>12px、灰字，「知识点表 →」打开科目页并切到「知识点」页签。问过以后范围一行仍在，空状态消失。</p>
+
+<h2>② 问答会话（问过以后）</h2>
+<div class="win" style="height:440px">
+ <div class="side" style="opacity:.55"><div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div></div>
+ <div class="main">
+  <div class="top"><b>问 · 编程语言与编程范式 ▾</b><span class="sp"></span>上下文 3%<span>⋯</span></div>
+  <div class="scope"><span class="pill">只答这一科</span>按库里 15 个知识点和 CTM 书页回答；库外的会在开头说明。<a>知识点表 →</a></div>
+  <div class="chat">
+   <div class="um">迭代计算和递归计算差在哪？</div>
+   <div class="am"><p><b>迭代计算</b>：每一步只带着一个固定大小的状态往下走，栈不长；<b>递归计算</b>：每次调用都要留一个「回来还要做的事」，栈随输入变深。</p><p>CTM 里的判断办法：看递归调用是不是这一步的最后一件事（尾调用）。是 → 迭代；后面还要再算 → 递归。</p><p class="src">出处：CTM：迭代计算与递归计算 pp.118–165 · D3（11-17）讲过</p></div>
+  </div>
+  <div class="comp"><div class="ph">接着问…</div><div class="bar"><span>＋</span><span class="c">总结</span><span class="c">制卡</span><span class="sp"></span>DeepSeek V4.1 Flash</div></div>
+ </div>
+</div>
+<p class="note">回答的字号、行距、字体和课程会话一样（现在窄栏里是放大的衬线字）。出处一行由领域技能照旧写（规矩不变：先答库里的，库外的开头标明）。</p>
+
+<h2>③ 科目页「问这门课」页签</h2>
+<div class="win" style="height:470px">
+ <div class="side" style="opacity:.55"><div class="brand"><img src="xuegen-head.png" alt=""><b>学根</b></div></div>
+ <div class="main">
+  <div class="top"><b>编程语言与编程范式</b><span class="sp"></span>上下文 0%<b class="new" style="color:var(--a11)">问这门课</b><span>⋯</span></div>
+  <div class="page">
+   <div class="sh"><b>编程语言与编程范式</b><span>CTM 7 周学习计划</span><span class="sp"></span><a>接着上课 D4 →</a></div>
+   <div class="tabs"><span>章节</span><span>知识点 15</span><span class="on">问这门课</span><span>资料</span></div>
+   <div class="askbox new"><span class="ph">问编程语言与编程范式里的词或概念…</span><span class="btn">问 →</span></div>
+   <p class="hint">按这一科的库内容回答；库外的会标明。</p>
+   <div class="chips left" style="margin-top:10px"><span class="chip">声明性是什么意思？</span><span class="chip">迭代计算和递归计算差在哪？</span><span class="chip">差异列表解决了什么问题？</span></div>
+   <div class="sec">问过的</div>
+   <div class="q new"><span class="tm">今天 10:12</span><span class="t">迭代计算和递归计算差在哪？</span></div>
+   <div class="q"><span class="tm">12-04 21:30</span><span class="t">声明性和函数式是一回事吗？</span></div>
+  </div>
+ </div>
+</div>
+<p class="note">输入框回车或「问 →」= 打开这一科今天的问答会话（没有就新开），把这句作为第一问发出去。点三个问法之一同理。<b>「问过的」</b>：标题是该会话第一句问题（超过一行截断；会话第一条消息里已有，不用新数据）；点一行打开那个会话。没问过时这一节不显示（去掉现在的「还没问过这一科。」）。<b>右上角</b>：在科目页上，「和总控聊」换成「问这门课」（链接色），点了 = 打开这一科今天的问答会话；别的页面（计划本、书房）仍是「和总控聊」。（「问过的」示例行是示意，真库里现在只有今天测试的两次。）</p>
+
+<h2>④ 改名一览</h2>
+<table>
+<tr><th>位置</th><th>现在</th><th>改成</th></tr>
+<tr><td>会话标签 / 标题</td><td>领域 · 离散数学</td><td>问 · 离散数学</td></tr>
+<tr><td>侧栏「其他」里的行</td><td>领域 · 离散数学</td><td>问 · 离散数学</td></tr>
+<tr><td>科目页「问过的」</td><td>10:12 领域 · 编程语言与编程范式</td><td>今天 10:12　迭代计算和递归计算差在哪？</td></tr>
+<tr><td>输入框占位</td><td>（通用）</td><td>问&lt;科目名&gt;里的词或概念…</td></tr>
+<tr><td>输入框下按钮</td><td>总结 · 制卡 · 收课</td><td>总结 · 制卡</td></tr>
+<tr><td>科目页右上角</td><td>和总控聊</td><td>问这门课</td></tr>
+</table>
+<p class="note">不改的：领域技能（<code>skills/domain</code>）的回答规矩；会话里的标记（<code>⟦xuegen:domain⟧</code>，旧会话照样认）；代码里的 <code>kind: "domain"</code>。只改界面上看得见的字和布局。</p>
+
+<h2>⑤ 顺带发现</h2>
+<p class="note">现在问答会话左边的词表里，公式是原文（「一句里同时含 \forall 与 \exists…」）。词表搬走后这个问题随之消失；科目页「知识点」页签真机查过，没有原文公式。</p>
+
+</div></body></html>
