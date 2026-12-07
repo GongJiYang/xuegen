@@ -24,8 +24,8 @@ export interface DomainSession {
   current: { subject: string; title: string } | null;
   /** All subjects (`domain.subjects`), null while loading or when `enabled` is false; [] on error. */
   subjects: DomainSubject[] | null;
-  /** Open (or reopen today's) 领域 session for a subject. */
-  open(subject: string, title: string): void;
+  /** Open (or reopen today's) 领域 session for a subject; `question` goes out as the first thing asked. */
+  open(subject: string, title: string, question?: string): void;
   /** Send from the composer: the first question of a fresh 领域 session goes out wrapped (`domainAskMessage`), anything else as typed. */
   send(text: string): void;
 }
@@ -73,7 +73,7 @@ export function useDomainSession(input: DomainSessionInput): DomainSession {
     resource.state.status === "error" ? [] : resource.state.status === "ready" ? resource.state.value : null;
 
   const open = useCallback(
-    (subject: string, title: string) => {
+    (subject: string, title: string, question?: string) => {
       const role: SessionRole = { kind: "domain", subject };
       const file = todayRow(sessionGroups, subject);
       const turn = (opening.current += 1);
@@ -82,7 +82,11 @@ export function useDomainSession(input: DomainSessionInput): DomainSession {
         setActiveCourse(null);
         if (file !== null) {
           setPending(null);
-          void controller.openSession(file, role);
+          // Today's session already carries its marker on the first question, so
+          // anything asked here goes out as typed.
+          void controller.openSession(file, role).then(() => {
+            if (question !== undefined && question !== "") controller.send(question);
+          });
           return;
         }
         // Nothing from today: a fresh session and no message — opening only shows the
@@ -90,6 +94,11 @@ export function useDomainSession(input: DomainSessionInput): DomainSession {
         void controller.openSession(null, role).then((opened) => {
           if (turn !== opening.current) return;
           setPending(opened === null ? null : { subject, title, file: opened });
+          // A question typed on the subject page is that first question: it carries
+          // the marker itself (`domainAskMessage`), not `send`'s pending wrapper.
+          if (opened !== null && question !== undefined && question.trim() !== "") {
+            controller.send(domainAskMessage(subject, title, question.trim()));
+          }
         });
       });
     },

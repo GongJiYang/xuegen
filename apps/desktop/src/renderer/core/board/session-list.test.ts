@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SessionMeta } from "@shared/data-protocol.js";
 import { sessionGroups, roleOfRow, mergeLessons, previousMonth, type SessionListContext } from "./session-list.js";
 import { withActionMarker, withPreface } from "../chat/action-marker.js";
+import { domainAskMessage } from "./domain.js";
 
 const DIR = "/home/sessions";
 
@@ -134,6 +135,46 @@ describe("roleOfRow", () => {
     )[0]?.rows[0];
     expect(row?.title).toBe("问 · 编程语言与编程范式");
     expect(row?.title).not.toContain("问 · 领域 · ");
+  });
+
+  it("names a domain row by the first question its marker carried", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T11-00-00-000Z_domain.jsonl",
+          Date.UTC(2026, 10, 8, 11, 0),
+          domainAskMessage("programming-paradigms", "编程语言与编程范式", "迭代计算和递归计算差在哪？"),
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row?.question).toBe("迭代计算和递归计算差在哪？");
+  });
+
+  it("has no question for a domain row opened before questions were wrapped", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T11-00-00-000Z_domain.jsonl",
+          Date.UTC(2026, 10, 8, 11, 0),
+          "问这门课\n⟦xuegen:domain|programming-paradigms|编程语言与编程范式⟧",
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row?.question).toBeNull();
+  });
+
+  it("has no question for a row that is not a 领域 session", () => {
+    const row = sessionGroups(
+      [meta("2026-11-07T18-00-00-000Z_free.jsonl", Date.UTC(2026, 10, 7, 18, 0), "帮我理解递归", null, 2)],
+      ctx({ courseSessions: {} }),
+    )[0]?.rows[0];
+    expect(row?.question).toBeNull();
   });
 });
 

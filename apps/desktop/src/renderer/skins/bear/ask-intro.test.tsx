@@ -8,6 +8,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AskIntroProps } from "../../core/domain/ask-intro.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
+import { ShellNavContext, type ShellNav } from "./tiles-context.js";
 import { AskIntro } from "./ask-intro.js";
 
 afterEach(cleanup);
@@ -17,11 +18,11 @@ const SUGGESTIONS = ["声明性是什么意思？", "迭代计算和递归计算
 function props(overrides: Partial<AskIntroProps> = {}): AskIntroProps {
   return {
     title: "离散数学",
+    subjectId: "discrete-math",
     scope: askStrings.scope(15),
     suggestions: SUGGESTIONS,
     empty: true,
     onAsk: vi.fn(),
-    onOpenConcepts: vi.fn(),
     ...overrides,
   };
 }
@@ -51,5 +52,21 @@ describe("Bear 问答会话顶上", () => {
     const { container } = render(<AskIntro {...props({ scope: null })} />);
     const scope = container.querySelector(".bear-ask-scope");
     expect(scope?.textContent).toBe(askStrings.scopePill);
+  });
+
+  it("opens the subject's 知识点 tab from 「知识点表 →」 when the shell offers navigation", async () => {
+    const nav: ShellNav = { openSubject: vi.fn(), openChat: vi.fn() };
+    render(
+      <ShellNavContext.Provider value={nav}>
+        <AskIntro {...props()} />
+      </ShellNavContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: askStrings.concepts }));
+    expect(nav.openSubject).toHaveBeenCalledWith("discrete-math", "concepts");
+  });
+
+  it("draws no 「知识点表 →」 without a shell to navigate", () => {
+    const { container } = render(<AskIntro {...props()} />);
+    expect(container.querySelector(".bear-ask-concepts")).toBeNull();
   });
 });

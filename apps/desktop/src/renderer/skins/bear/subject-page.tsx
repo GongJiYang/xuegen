@@ -6,6 +6,8 @@
 
 import { useState, type ReactElement, type ReactNode } from "react";
 import { useDomain } from "../../core/board/use-domain.js";
+import { askSuggestions, glossaryTerms } from "../../core/domain/ask-intro.js";
+import { askStrings } from "../../core/domain/ask-strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { useSubjectOutline } from "../../core/subject/use-subject-outline.js";
 import type { SubjectOutlineView } from "../../core/subject/outline-view.js";
@@ -18,12 +20,15 @@ type Tab = "chapters" | "concepts" | "ask" | "materials";
 export interface SubjectPageProps {
   subjectId: string;
   title: string;
-  onAsk(): void;
-  askSessions: { file: string; title: string; time: string }[];
+  /** Ask `question` in this subject's 问答 session; without one, only open it. */
+  onAsk(question?: string): void;
+  askSessions: { file: string; title: string; time: string; date: string }[];
   onPickSession(file: string): void;
   onContinue(slug: string): void;
   onStudyAhead?(slug: string, lessonId: string): void;
   onOpenShelf(): void;
+  /** 打开时先停在哪个页签（问答会话「知识点表 →」用）。 */
+  startTab?: "chapters" | "concepts" | "ask" | "materials";
   renderMarkdown(markdown: string): ReactNode;
 }
 
@@ -35,30 +40,72 @@ function loadingLine(state: "loading" | "error"): ReactElement {
   );
 }
 
+/** 「今天 10:12」 for today's row, 「12-04 21:30」 for any other day. */
+function when(session: SubjectPageProps["askSessions"][number]): string {
+  return subjectStrings.askWhen(session.date === todayKey(), session.date, session.time);
+}
+
 function AskTab(props: {
-  onAsk(): void;
+  title: string;
+  suggestions: string[];
+  onAsk(question: string): void;
   askSessions: SubjectPageProps["askSessions"];
   onPickSession(file: string): void;
 }): ReactElement {
+  const [text, setText] = useState("");
+  const placeholder = askStrings.placeholder(props.title);
   return (
     <div className="bear-sp-ask">
+      <form
+        className="bear-sp-askbox"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const question = text.trim();
+          if (question === "") return;
+          props.onAsk(question);
+          setText("");
+        }}
+      >
+        <input
+          className="bear-sp-askinput"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+        />
+        <button type="submit" className="bear-btn-primary" disabled={text.trim() === ""}>
+          {subjectStrings.askSend}
+        </button>
+      </form>
       <p className="bear-sp-ask-intro">{subjectStrings.askIntro}</p>
-      <button type="button" className="bear-btn-primary" onClick={props.onAsk}>
-        {subjectStrings.askButton}
-      </button>
-      {props.askSessions.length === 0 ? (
-        <p className="bear-muted">{subjectStrings.askEmpty}</p>
-      ) : (
-        <ul className="bear-sp-sessions">
-          {props.askSessions.map((session) => (
-            <li key={session.file}>
-              <button type="button" className="bear-sp-session" onClick={() => props.onPickSession(session.file)}>
-                <span className="bear-sp-session-time">{session.time}</span>
-                <span className="bear-sp-session-title">{session.title}</span>
-              </button>
-            </li>
+      {props.suggestions.length > 0 && (
+        <div className="bear-ask-chips bear-sp-ask-chips">
+          {props.suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              className="bear-ask-chip"
+              onClick={() => props.onAsk(suggestion)}
+            >
+              {suggestion}
+            </button>
           ))}
-        </ul>
+        </div>
+      )}
+      {props.askSessions.length > 0 && (
+        <>
+          <p className="bear-sp-ask-sec">{subjectStrings.askedBefore}</p>
+          <ul className="bear-sp-sessions">
+            {props.askSessions.map((session) => (
+              <li key={session.file}>
+                <button type="button" className="bear-sp-session" onClick={() => props.onPickSession(session.file)}>
+                  <span className="bear-sp-session-time">{when(session)}</span>
+                  <span className="bear-sp-session-title">{session.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -88,9 +135,12 @@ function MaterialsTab(props: {
 export function SubjectPage(props: SubjectPageProps): ReactElement {
   const resource = useSubjectOutline(props.subjectId, todayKey());
   const domain = useDomain(props.subjectId);
-  const [tab, setTab] = useState<Tab>("chapters");
+  const [tab, setTab] = useState<Tab>(props.startTab ?? "chapters");
   const view = resource.state.status === "ready" ? resource.state.value : null;
   const course = view?.courses[0];
+  const glossary = domain?.glossary ?? null;
+  const suggestions =
+    glossary === null || glossary === "failed" ? [] : askSuggestions(glossaryTerms(glossary));
 
   const openConcept = (path: string): void => {
     setTab("concepts");
@@ -141,7 +191,15 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
         <SubjectConcepts rows={view.concepts} domain={domain} renderMarkdown={props.renderMarkdown} />
       );
   } else if (tab === "ask") {
-    body = <AskTab onAsk={props.onAsk} askSessions={props.askSessions} onPickSession={props.onPickSession} />;
+    body = (
+      <AskTab
+        title={props.title}
+        suggestions={suggestions}
+        onAsk={(question) => props.onAsk(question)}
+        askSessions={props.askSessions}
+        onPickSession={props.onPickSession}
+      />
+    );
   } else {
     body = <MaterialsTab view={view} onOpenShelf={props.onOpenShelf} />;
   }

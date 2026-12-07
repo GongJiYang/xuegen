@@ -266,16 +266,16 @@ const SAMPLE_SESSION_GROUPS: SessionGroup[] = [
     date: "2026-11-05",
     label: "今天 · 11-05 周四",
     rows: [
-      { file: "/s/a.jsonl", time: "09:12", kind: "course", slug: "ctm", tag: "CTM", title: "D2 Ch2 §2.1–2.2：合一", count: 9, current: true },
-      { file: "/s/b.jsonl", time: "08:30", kind: "control", slug: null, tag: "总控", title: "今日简报", count: 3, current: false },
+      { file: "/s/a.jsonl", time: "09:12", kind: "course", slug: "ctm", tag: "CTM", title: "D2 Ch2 §2.1–2.2：合一", question: null, count: 9, current: true },
+      { file: "/s/b.jsonl", time: "08:30", kind: "control", slug: null, tag: "总控", title: "今日简报", question: null, count: 3, current: false },
     ],
   },
   {
     date: "2026-11-04",
     label: "昨天 · 11-04 周三",
     rows: [
-      { file: "/s/c.jsonl", time: "21:02", kind: "course", slug: "discrete-math-epp", tag: "离散", title: "D1 Ch1 全章", count: 14, current: false },
-      { file: "/s/d.jsonl", time: "16:40", kind: "free", slug: null, tag: "自由", title: "帮我理解递归", count: 4, current: false },
+      { file: "/s/c.jsonl", time: "21:02", kind: "course", slug: "discrete-math-epp", tag: "离散", title: "D1 Ch1 全章", question: null, count: 14, current: false },
+      { file: "/s/d.jsonl", time: "16:40", kind: "free", slug: null, tag: "自由", title: "帮我理解递归", question: null, count: 4, current: false },
     ],
   },
 ];
