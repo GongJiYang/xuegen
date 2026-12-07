@@ -3,7 +3,7 @@ import type { Folder } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
-import { IconChevron } from "./side-icons.js";
+import { IconBook, IconChevron } from "./side-icons.js";
 
 const SESSION_MIME = "text/x-xuegen-session";
 
@@ -193,6 +193,13 @@ export function FolderView(props: {
                   <span className="bear-side-lesson">{row.lesson}</span>
                   <span className="bear-side-date">{row.date}</span>
                   <span className="bear-side-topic">{row.topic}</span>
+                </>
+              ) : row.book ? (
+                <>
+                  <span className="bear-side-bookicon" aria-hidden="true">
+                    <IconBook size={12} />
+                  </span>
+                  {row.title}
                 </>
               ) : (
                 row.title

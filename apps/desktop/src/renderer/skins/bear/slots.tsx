@@ -53,6 +53,7 @@ import { DraftCard } from "./draft-card.js";
 import { TodayCardContext } from "./today-context.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 import { SideStudy } from "./book-panel.js"; import { readHidden } from "./pin-rail.js";
+import { ThreadEmpty } from "./thread-empty.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -157,15 +158,7 @@ export function Thread({
           </button>
         )}
         {messages.length === 0 ? (
-          card ?? (
-            <p className="bear-empty">
-              {header !== null
-                ? strings.control.emptyToday
-                : noModels && modelsReason
-                  ? strings.chat.loginHint
-                  : strings.chat.empty}
-            </p>
-          )
+          card ?? <ThreadEmpty book={book} header={header} noModels={noModels} modelsReason={modelsReason} />
         ) : (
           messages.map((message, index) => {
             const turn = turns[index] ?? null;

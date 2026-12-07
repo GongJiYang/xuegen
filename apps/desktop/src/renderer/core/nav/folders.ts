@@ -28,6 +28,8 @@ export interface FolderRow {
   date: string;
   /** Short lesson topic, e.g. "抽象机语义"; "" when the title names none. */
   topic: string;
+  /** 书的会话行（侧栏前面画书本图标）。 */
+  book?: boolean;
 }
 
 export interface Folder {
@@ -70,6 +72,8 @@ export interface BuildFoldersInput {
   custom: CustomFolder[];
   /** `YYYY-MM-DD` of today, for placing today's 总控 row; defaults to the newest group's day. */
   today?: string;
+  /** 书页 slug → 科目 id（shelf.list 的 subject；#309）；不知道或没有科目为 null。 */
+  bookSubjects?: Record<string, string | null>;
 }
 
 /** The lesson part of a course label: after its last space, or the whole label. */
@@ -183,6 +187,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         lesson: null,
         date: group.date.slice(5),
         topic: "",
+        ...(row.kind === "book" ? { book: true } : {}),
       };
       // Today's 总控 session is the one on screen; earlier days' sessions stay
       // reachable under 「往日总控」 (collapsed, since no row is current/today).
@@ -217,8 +222,15 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
       }
+      if (row.kind === "book" && row.slug !== null) {
+        const subjectId = input.bookSubjects?.[row.slug] ?? null;
+        const subject = subjectId === null ? undefined : domains?.domains.find((domain) => domain.id === subjectId);
+        if (subject !== undefined) {
+          draft(`subject:${subject.id}`, subject.title, false, subject.id).rows.push(folderRow);
+          continue;
+        }
+      }
       // 领域问答以后进科目页「问这门课」；在这里统一进「其他」。
-      // TODO(#263)：书的会话归到书所属科目文件夹。
       draft("other", navStrings.other, false, null).rows.push(folderRow);
     }
   }

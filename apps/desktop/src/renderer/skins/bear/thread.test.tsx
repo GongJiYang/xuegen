@@ -13,10 +13,15 @@ import type { Activity } from "../../core/chat/activity.js";
 import { Thread } from "./slots.js";
 import { SAMPLE_CONTROL_CARD } from "../../test-fixtures/panel-samples.js";
 import { strings } from "../../core/strings.js";
+import type { BookPanelView } from "../../core/shelf-book/book-view.js";
 
 afterEach(cleanup);
 
-function thread(activity: Activity | null, noModels = false): ReactElement {
+function thread(
+  activity: Activity | null,
+  noModels = false,
+  book: BookPanelView | "loading" | "failed" | null = null,
+): ReactElement {
   return (
     <Thread
       header={null}
@@ -29,10 +34,19 @@ function thread(activity: Activity | null, noModels = false): ReactElement {
       systemNotes={[]}
       activity={activity}
       pin={null}
+      book={book}
       renderMessage={() => null}
     />
   );
 }
+
+const BOOK: BookPanelView = {
+  slug: "models-mark-manson",
+  short: "Models",
+  head: "Models · 自己读 · 0 / 26 段",
+  groups: [],
+  digests: [],
+};
 
 function renderThread(header: ReactNode | null, noModels = false): void {
   const headerNode = header === null ? null : <section aria-label="今日卡">{header}</section>;
@@ -66,6 +80,19 @@ describe("Bear Thread 空列表", () => {
     renderThread(null);
     expect(screen.getByText(strings.chat.empty)).toBeTruthy();
     expect(screen.queryByText(strings.control.emptyToday)).toBeNull();
+  });
+
+  it("书的会话空列表用书自己的两行，不用通用空态", () => {
+    render(thread(null, false, BOOK));
+    expect(screen.getByText("问《Models》")).toBeTruthy();
+    expect(screen.getByText("只按这本书回答，带书内页码。点右边一段，或直接问。")).toBeTruthy();
+    expect(screen.queryByText(strings.chat.empty)).toBeNull();
+  });
+
+  it("书还在加载时先写「问这本书」", () => {
+    render(thread(null, false, "loading"));
+    expect(screen.getByText("问这本书")).toBeTruthy();
+    expect(screen.queryByText(strings.chat.empty)).toBeNull();
   });
 
   it("没有可用模型且没有今日卡时先提示登录", () => {

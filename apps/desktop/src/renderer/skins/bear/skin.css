@@ -5811,6 +5811,7 @@
 [data-skin="bear"] .bear-side-sub { padding-left:6px; height:28px; font-size:var(--fs-1); color:var(--soft); gap:6px; }
 [data-skin="bear"] .bear-side-sub.is-on { color:var(--ink); font-weight:400; }
 [data-skin="bear"] .bear-side-lesson { color:var(--ink); flex:none; font-variant-numeric:tabular-nums; }
+[data-skin="bear"] .bear-side-bookicon { flex: none; color: var(--faint); margin-right: 4px; }
 [data-skin="bear"] .bear-side-date { color:var(--faint); font-size:12px; flex:none; font-variant-numeric:tabular-nums; }
 [data-skin="bear"] .bear-side-topic { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-skin="bear"] .bear-side-topic.is-today { color:var(--ink); }
