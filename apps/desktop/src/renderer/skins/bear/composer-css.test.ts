@@ -1,9 +1,10 @@
 // @vitest-environment node
 /**
- * Guard: the composer's input row stays usable when the reader scales body text.
- * The field keeps its own 15px/22px, the controls stay on the text's line for a
- * single row and drop only once it wraps, the model chip shows a full name up to
- * 16em, and the disabled send button keeps a visible outline on a dark card.
+ * Guard: the composer's two rows stay usable when the reader scales body text.
+ * The field owns the first row of a 20px card and keeps its own 15px/22px, the
+ * buttons sit on the second row (`.bear-cbar`), the one-row `.bear-crow` is
+ * gone, the model chip shrinks to 150px in a narrow chat column, and the
+ * disabled send button keeps a visible outline on a dark card.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -24,9 +25,18 @@ function rule(selector: string): string {
 }
 
 describe("bear composer CSS", () => {
-  it("centres the controls beside a single line and drops them only when it wraps", () => {
-    expect(rule(`${PREFIX}.bear-crow`)).toContain("align-items: center");
-    expect(rule(`${PREFIX}.bear-ccard[data-multiline] .bear-crow`)).toContain("align-items: flex-end");
+  it("stacks the field above the button row inside a 20px card", () => {
+    const card = rule(`${PREFIX}.bear-ccard`);
+    expect(card).toContain("border-radius: 20px");
+    expect(card).toContain("flex-direction: column");
+  });
+
+  it("has no one-row .bear-crow rule left", () => {
+    expect(CSS).not.toContain(".bear-crow");
+  });
+
+  it("caps the model chip in a narrow composer with a container query", () => {
+    expect(CSS).toContain("@container bear-composer (max-width: 440px)");
   });
 
   it("keeps the field at a fixed 15px/22px regardless of the body scale", () => {

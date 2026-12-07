@@ -256,13 +256,13 @@ describe("Bear composer", () => {
     clearBackToLatest(published);
   });
 
-  it("has no style radios and moves the Enter hint to the field's title", () => {
+  it("has no style radios and no Enter hint over the field", () => {
     render(<Composer {...baseProps()} />);
     for (const label of ["默认", "大白话", "细讲", "深度"]) {
       expect(screen.queryByRole("radio", { name: label })).toBeNull();
     }
-    expect(screen.queryByText(strings.input.enterHint)).toBeNull();
-    expect(screen.getByRole("textbox").getAttribute("title")).toBe(strings.input.enterHint);
+    // A tooltip on the field would cover the words being typed (composer-1207).
+    expect(screen.getByRole("textbox").hasAttribute("title")).toBe(false);
   });
 
   it("opens the / menu with the ＋ button without overwriting a draft", async () => {
@@ -295,18 +295,71 @@ describe("Bear composer", () => {
     expect(onStyle).not.toHaveBeenCalled();
   });
 
-  it("puts lesson chips before the send button in the same row", () => {
+  it("puts lesson chips before the send button in the button row", () => {
     const run = vi.fn();
     const { container } = render(
       <Composer {...baseProps({ lessonActions: [{ label: "总结", hint: "总结这一节", run, options: [] }] })} />,
     );
-    const row = container.querySelector(".bear-crow");
-    expect(row).not.toBeNull();
+    const bar = container.querySelector(".bear-cbar");
+    expect(bar).not.toBeNull();
     const chip = screen.getByRole("button", { name: "总结" });
     const send = screen.getByRole("button", { name: strings.input.send });
-    expect(row?.contains(chip)).toBe(true);
-    expect(row?.contains(send)).toBe(true);
+    expect(bar?.contains(chip)).toBe(true);
+    expect(bar?.contains(send)).toBe(true);
     expect(chip.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("gives the field the whole first row and puts the buttons on a second one", () => {
+    const { container } = render(<Composer {...baseProps()} />);
+    const card = container.querySelector(".bear-ccard");
+    const children = [...(card?.children ?? [])].map((child) => child.tagName.toLowerCase());
+    expect(children).toEqual(["textarea", "div"]);
+    expect(card?.querySelector("textarea")?.className).toBe("bear-cinput");
+    expect(card?.querySelector("div")?.className).toBe("bear-cbar");
+  });
+
+  it("keeps ＋, the lesson chips, the model chip and 发送 in that order on the button row", () => {
+    const run = vi.fn();
+    const { container } = render(
+      <ComposerModelContext.Provider value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn() }}>
+        <Composer {...baseProps({ lessonActions: [{ label: "总结", hint: "总结这一节", run, options: [] }] })} />
+      </ComposerModelContext.Provider>,
+    );
+    const bar = container.querySelector(".bear-cbar");
+    const ordered = [
+      screen.getByRole("button", { name: composerStrings.commands }),
+      screen.getByRole("button", { name: "总结" }),
+      screen.getByRole("button", { name: SAMPLE_MODELS[0]!.name }),
+      screen.getByRole("button", { name: strings.input.send }),
+    ];
+    for (const control of ordered) expect(bar?.contains(control)).toBe(true);
+    for (let i = 1; i < ordered.length; i += 1) {
+      const before = ordered[i - 1];
+      const after = ordered[i];
+      if (before === undefined || after === undefined) throw new Error("missing control");
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("leaves the field without a title, so a hover never covers what is being typed", () => {
+    render(<Composer {...baseProps()} />);
+    expect(screen.getByRole("textbox").hasAttribute("title")).toBe(false);
+  });
+
+  it("marks 接着学 as the link-coloured chip and leaves 制卡 plain", () => {
+    const run = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            { label: compactStrings.ahead("D6"), hint: compactStrings.aheadHint, run, options: [] },
+            { label: "制卡", hint: "起草卡片", run, options: [] },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByRole("button", { name: compactStrings.ahead("D6") }).className).toContain("is-go");
+    expect(screen.getByRole("button", { name: "制卡" }).className).not.toContain("is-go");
   });
 
   it("flags the card as multiline only when the field wraps past one line", async () => {

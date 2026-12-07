@@ -133,7 +133,6 @@ export const strings = {
     slashKeys: "↑↓ 选择 · Enter 执行 · Esc 关闭",
     placeholderShort: "问学根，或输入 / 查看功能",
     answerPlaceholder: "写下你的答案…",
-    enterHint: "Enter 发送，Shift+Enter 换行",
     queueHint: "学根正在回答，可以继续输入，发出后排在这条回答之后。",
     cancelAnswer: "取消",
     /** The 「默认」 style radio in a course whose subject names a default: 「默认 · 细讲」. */
