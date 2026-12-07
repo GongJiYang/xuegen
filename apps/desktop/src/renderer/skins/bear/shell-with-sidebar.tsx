@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
 import type { ShellProps } from "../contract.js";
 import { sidebarView } from "../../core/nav/sidebar-view.js";
 import { buildFolders } from "../../core/nav/folders.js";
@@ -15,7 +15,7 @@ import { NavSectionContext } from "./nav-section.js";
 import { ToolPanel } from "./tool-panel.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
-import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-context.js";
+import { DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { SubjectPage } from "./subject-page.js";
 import { Markdown } from "./content.js";
@@ -63,6 +63,23 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     () => ({ models: props.models, current: props.currentModel, onSelect: props.onSelectModel }),
     [props.models, props.currentModel, props.onSelectModel],
   );
+  const goPage = useCallback(
+    (next: NavPage): void => {
+      if (next !== "session" && !view.todayActive) view.onToday?.();
+      setPage(next);
+    },
+    [view, setPage],
+  );
+  const nav = useMemo<ShellNav>(
+    () => ({
+      openSubject: (id) => {
+        setSubjectId(id);
+        goPage("subject");
+      },
+      openChat: () => goPage("session"),
+    }),
+    [goPage],
+  );
   const wrap = (node: ReactElement): ReactElement => (
     <ComposerModelContext.Provider value={model}>
       <StudySlotContext.Provider value={studySlot}>{node}</StudySlotContext.Provider>
@@ -75,10 +92,6 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
       </DomainsSinkContext.Provider>,
     );
   }
-  const goPage = (next: NavPage): void => {
-    if (next !== "session" && !view.todayActive) view.onToday?.();
-    setPage(next);
-  };
   if (page === "session") {
     const todayCard = view.todayActive ? (
       <NavSectionContext.Provider value="today">{props.planbook}</NavSectionContext.Provider>
@@ -119,48 +132,42 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             chatOpen={false}
             onToggleChat={() => goPage("session")}
             planbook={
-              page === "subject" && subjectId !== null ? (
-                <SubjectPage
-                  subjectId={subjectId}
-                  title={subjectTitle}
-                  onAsk={() => {
-                    if (subjectId !== null) domains?.open(subjectId);
-                  }}
-                  askSessions={askSessions}
-                  onPickSession={(file) => {
-                    goPage("session");
-                    props.sessions.onPick(file);
-                  }}
-                  onContinue={(slug) => {
-                    if (props.sessions.onOpenCourse === undefined) return;
-                    props.sessions.onOpenCourse(slug);
-                    setPage("session");
-                  }}
-                  onStudyAhead={(slug, id) => {
-                    if (props.sessions.onStudyAhead === undefined) return;
-                    props.sessions.onStudyAhead(slug, id);
-                    setPage("session");
-                  }}
-                  onOpenShelf={() => goPage("shelf")}
-                  renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
-                />
-              ) : view.todayActive ? (
-                page === "cards" ? (
-                  <ToolPanel tool="cards" panels={props.panels} />
+              <ShellNavContext.Provider value={nav}>
+                {page === "subject" && subjectId !== null ? (
+                  <SubjectPage
+                    subjectId={subjectId}
+                    title={subjectTitle}
+                    onAsk={() => {
+                      if (subjectId !== null) domains?.open(subjectId);
+                    }}
+                    askSessions={askSessions}
+                    onPickSession={(file) => {
+                      goPage("session");
+                      props.sessions.onPick(file);
+                    }}
+                    onContinue={(slug) => {
+                      if (props.sessions.onOpenCourse === undefined) return;
+                      props.sessions.onOpenCourse(slug);
+                      setPage("session");
+                    }}
+                    onStudyAhead={(slug, id) => {
+                      if (props.sessions.onStudyAhead === undefined) return;
+                      props.sessions.onStudyAhead(slug, id);
+                      setPage("session");
+                    }}
+                    onOpenShelf={() => goPage("shelf")}
+                    renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
+                  />
+                ) : view.todayActive ? (
+                  page === "cards" ? (
+                    <ToolPanel tool="cards" panels={props.panels} />
+                  ) : (
+                    props.planbook
+                  )
                 ) : (
-                  <>
-                    {props.planbook}
-                    {page === "shelf" && (
-                      <>
-                        <h3 className="bear-page-sub">{navStrings.shelfProgress}</h3>
-                        <ToolPanel tool="reading" panels={props.panels} />
-                      </>
-                    )}
-                  </>
-                )
-              ) : (
-                <p className="bear-page-loading">{strings.panel.blockLoading}</p>
-              )
+                  <p className="bear-page-loading">{strings.panel.blockLoading}</p>
+                )}
+              </ShellNavContext.Provider>
             }
           />
         </NavSectionContext.Provider>

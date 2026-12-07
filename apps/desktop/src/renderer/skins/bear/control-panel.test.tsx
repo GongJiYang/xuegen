@@ -305,6 +305,8 @@ describe("Bear 总控面板布局", () => {
       cards: "off",
       progress: "0 / 10 段",
       lastDigest: null,
+      subject: null,
+      line: "0 / 10 段",
     });
     const paper: Paper = {
       slug: "p",

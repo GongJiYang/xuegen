@@ -163,7 +163,7 @@ describe("ShellWithSidebar 页面化", () => {
     expect(courseTabs.onPick).toHaveBeenCalledWith("control");
   });
 
-  it("书房页在下面接上完整书房面板", async () => {
+  it("书房页只画总控的书房块，不再接一遍读书面板", async () => {
     const { container } = render(
       <ShellWithSidebar
         {...baseProps({
@@ -173,11 +173,11 @@ describe("ShellWithSidebar 页面化", () => {
       />,
     );
     await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
-    expect(container.querySelector(".bear-read")).not.toBeNull();
     expect(container.querySelector(".fake-planbook")).not.toBeNull();
+    expect(container.querySelector(".bear-read")).toBeNull();
   });
 
-  it("书房页在总控块和读书面板之间有小标题「每本书的进度」", async () => {
+  it("书房页不再接「书单」小标题和重复的读书面板（shelf-1206 ①）", async () => {
     const { container } = render(
       <ShellWithSidebar
         {...baseProps({
@@ -187,15 +187,9 @@ describe("ShellWithSidebar 页面化", () => {
       />,
     );
     await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.shelf}"]`)!);
-    const sub = container.querySelector(".bear-page-sub");
-    expect(sub?.textContent).toBe(navStrings.shelfProgress);
-    const planbook = container.querySelector(".fake-planbook");
-    const reader = container.querySelector(".bear-read");
-    expect(planbook).not.toBeNull();
-    expect(reader).not.toBeNull();
-    if (sub === null || planbook === null || reader === null) throw new Error("missing shelf pieces");
-    expect(planbook.compareDocumentPosition(sub) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(sub.compareDocumentPosition(reader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".fake-planbook")).not.toBeNull();
+    expect(container.querySelector(".bear-page-sub")).toBeNull();
+    expect(container.querySelector(".bear-read")).toBeNull();
   });
 
   it("卡片页只放完整卡片面板，不再画总控卡片块", async () => {

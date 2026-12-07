@@ -124,15 +124,14 @@ order: 50
 
 ## 暂停 · 恢复 · 设目标日期
 
-**在哪、怎么用**：总控书房块每本书行下面是**文字链**，不是 ⋯ 菜单：「暂停 / 恢复」（`strings.panel.bookPause`/`bookResume`）、「改读法」（`panel.bookMode`，见[三种读法与改读法](#三种读法与改读法)）、「设目标日期 / 改目标」（`panel.bookTarget`/`bookTargetChange`）。「设目标日期」就地展开日期框 +「确定」（`targetSave`），已设目标的还多一个「清除目标」（`targetClear`；`apps/desktop/src/renderer/core/strings.ts:1059-1066`、`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:47-76`、`apps/desktop/src/renderer/skins/bear/control-shelf-acts.tsx:86-150`）。
-**会发生什么**：暂停 / 恢复 / 设目标都只把提示词交给总控（`pausePrompt`/`resumePrompt`/`setTargetPrompt`），学根按技能跑脚本改书页。暂停 = 停在当前进度、不再往后排；恢复 = 明天接着读同一段、不跳段；设目标只写 `target`，看进度时多出「目标 …」（`apps/desktop/src/renderer/core/board/control-prompts.ts:113-148`、`skills/reading/bookshelf.mjs:8-10`、`skills/reading/SKILL.md:28`）。
+**在哪、怎么用**：12-07 起书房页不再画「暂停 / 恢复」「设目标日期 / 改目标」这几个按钮（`TargetEditor`、`pausePrompt`、`resumePrompt` 都已删）：**书单改成按科目分组**，每组一个科目名 + 「科目页 →」，组内一行一本书，只有书名、一行状态、读法下拉和做卡开关；**改排期（暂停、恢复、换节奏、目标日期）跟总控说**，页面上只留一个「和总控说 →」入口。
+**会发生什么**：暂停 / 恢复 / 设目标现在没有界面入口，用户直接在总控对话里说，学根按技能跑脚本改书页（`setTargetPrompt` 还留着，界面已不调用）。暂停 = 停在当前进度、不再往后排；恢复 = 明天接着读同一段、不跳段；设目标只写 `target`，看进度时多出「目标 …」（`apps/desktop/src/renderer/core/board/control-prompts.ts:113-148`、`skills/reading/bookshelf.mjs:8-10`、`skills/reading/SKILL.md:28`）。
 **规则与限制**：
-- 文字链只对 `kind === "book"` 的行显示；「设目标日期」只对**自己读**的书出，代读书没有（`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:47-76`）。
 - 目标日期只用来对比，不为赶目标加页数、不改每天一段的规矩（`skills/reading/SKILL.md:28`，`apps/desktop/src/renderer/core/board/control-prompts.ts:113-126`）。
-- 日期框只接受 `YYYY-MM-DD` 且能解析的日期，否则显示 `targetInvalid`（`apps/desktop/src/renderer/skins/bear/control-shelf-acts.tsx:106-110`）。
 - 暂停 / 恢复脚本是 `bookshelf.mjs pause|resume`（`skills/reading/bookshelf.mjs:8-10`）。
+- 分组是纯函数：组的顺序照 `subjects` 里科目的顺序，组内是 跟课读 → 书 / 导读行 → 没排的资料；面板里没有的科目按 slug 字母序排在后面（标题用没排资料带的科目名，再没有就写 slug）；不属于任何科目的进最后一组「不属于科目」（`apps/desktop/src/renderer/core/board/shelf-groups.ts`）。
 
-**背后是谁**：界面 [bear/control-shelf.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-shelf.tsx)（`ShelfList`）、[bear/control-shelf-acts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-shelf-acts.tsx)（`TargetEditor`）；提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)；数据种类 提示词（没有直接写库）；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`pause`/`resume`/`target`）。
+**背后是谁**：界面 [bear/control-shelf.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-shelf.tsx)（`ShelfList` / `ShelfLine`）、[bear/control-shelf-tabs.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx)；分组 [core/board/shelf-groups.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/shelf-groups.ts)；提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)；数据种类 提示词（没有直接写库）；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`pause`/`resume`/`target`）。
 **相关**：[书房](#书房-1) · [这周每天读多少页](#这周每天读多少页) · [三种读法与改读法](#三种读法与改读法) · [功能清单的「书房」一组](/FEATURES#书房) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 按星期读

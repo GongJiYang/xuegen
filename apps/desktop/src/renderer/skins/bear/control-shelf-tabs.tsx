@@ -1,17 +1,19 @@
 // Bear 总控 「书房」 的两个 tab：书 / 论文（reading-redesign-1203 ①）。
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { ShelfWeekStrip } from "./shelf-week.js";
-import { AddBook, ShelfList, Unplanned } from "./control-shelf.js";
+import { AddBook, ShelfList } from "./control-shelf.js";
 import { ShelfPapers } from "./control-papers.js";
+import { ShellNavContext } from "./tiles-context.js";
 
 type ShelfTab = "books" | "papers";
 
 export function ShelfTabs(props: ControlPanelProps) {
   const [tab, setTab] = useState<ShelfTab>("books");
+  const nav = useContext(ShellNavContext);
   const s = shelfReadingStrings;
   const inbox = props.papers?.inbox.length ?? 0;
   return (
@@ -51,16 +53,27 @@ export function ShelfTabs(props: ControlPanelProps) {
         <>
           {props.shelfWeek != null && <ShelfWeekStrip view={props.shelfWeek} />}
           {props.shelfWeek != null && <p className="bear-cp-meta bear-cp-weeknote">{s.weekNote}</p>}
+          <p className="bear-cp-meta bear-shelf-askline">
+            {s.askControl}
+            {nav !== null && (
+              <>
+                {" · "}
+                <button type="button" className="bear-cp-link" onClick={() => nav.openChat()}>
+                  {s.askControlLink}
+                </button>
+              </>
+            )}
+          </p>
           <ShelfList
             rows={props.shelf}
             shelfCourse={props.shelfCourse}
+            unplanned={props.unplanned}
+            subjects={props.domains ?? null}
             onAsk={props.onAsk}
             onSetMode={props.onSetMode}
             onSetCards={props.onSetCards}
             onViewDigest={props.onViewDigest}
-            onOpenBook={(slug) => props.onOpenShelf(slug)}
           />
-          <Unplanned items={props.unplanned} />
           <p className="bear-cp-foot">
             <AddBook onAsk={props.onAsk} />
           </p>

@@ -117,28 +117,6 @@ export function setTargetPrompt(book: AskBook, date: string | null): string {
   });
 }
 
-/** 暂停: stop a book's schedule — the shelf script, or the 带读 course's plan. */
-export function pausePrompt(book: AskBook): string {
-  const text =
-    `/skill:course 暂停《${book.short}》（${book.slug}）：自读的书用 node bookshelf.mjs pause "<库根>" ${book.slug} ` +
-    "（停在当前进度、不再往后排）；如果它是带读课，就按 course 技能改那门课的排期，把之后的带读停掉。恢复时我再说。";
-  return withActionMarker(`${text}\n${strings.panel.askConfirm}`, "ask", {
-    slug: book.slug,
-    title: book.short,
-  });
-}
-
-/** 恢复: put a paused book back on the schedule. */
-export function resumePrompt(book: AskBook): string {
-  const text =
-    `/skill:course 恢复《${book.short}》（${book.slug}）：自读的书用 node bookshelf.mjs resume "<库根>" ${book.slug} ` +
-    "（明天接着读同一段、不跳段）；如果它是带读课，按 course 技能把那门课的带读接着排上。";
-  return withActionMarker(`${text}\n${strings.panel.askConfirm}`, "ask", {
-    slug: book.slug,
-    title: book.short,
-  });
-}
-
 /** A 上课 row's lesson as the 「⋯」 menu passes it on. */
 export interface AskLesson {
   slug: string;
