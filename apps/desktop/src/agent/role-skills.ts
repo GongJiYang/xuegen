@@ -1,6 +1,7 @@
 /**
  * Which of the repository's ten skills each session role loads, and the one
- * sentence that tells the model what this session is for (12-05).
+ * sentence that tells the model what this session is for (12-05), plus where
+ * the vault is (12-07: without it 总控 guessed `wiki/` under the workspace).
  *
  * A skill the user installs under `<home>/skills/` is not in this table and is
  * loaded for every role; `disabledSkills` still applies on top.
@@ -38,8 +39,12 @@ export function roleSkillFilter(role: SessionRole): (name: string) => boolean {
   return (name) => !builtin.has(name) || allowed.has(name);
 }
 
-/** The role sentence appended after `instructions.md`. */
-export function rolePrompt(role: SessionRole): string {
+/** The role sentence appended after `instructions.md`, plus where the vault is. */
+export function rolePrompt(role: SessionRole, vaultRoot: string | null): string {
+  return `${roleSentence(role)}\n\n${vaultSentence(vaultRoot)}`;
+}
+
+function roleSentence(role: SessionRole): string {
   switch (role.kind) {
     case "control":
       return "本会话是总控：只安排计划、看进度、改排期，不讲课；要上课请用户点侧栏里的课。";
@@ -50,4 +55,11 @@ export function rolePrompt(role: SessionRole): string {
     case "free":
       return "本会话是自由会话：按 teach 技能讲解，不写课程页、不改计划。";
   }
+}
+
+function vaultSentence(vaultRoot: string | null): string {
+  if (vaultRoot === null) {
+    return "还没有选学习库：用户问课程、进度、知识点时，告诉他先在「技能与设置」里选好库，不要在工作目录里找。";
+  }
+  return `学习库在 ${vaultRoot}：课程页、周期页、科目页、概念页、书房都在那里，不在当前工作目录。查课程、进度、知识点一律到这个库里找（或按技能用脚本读），不要在工作目录里猜路径。`;
 }
