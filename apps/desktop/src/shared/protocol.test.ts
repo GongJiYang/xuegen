@@ -281,6 +281,15 @@ describe("normalizeDesktopSettings", () => {
     });
     expect(normalized.verifiedOn).toEqual({ ctm: "2026-11-04" });
   });
+  it("defaults bookSessions and keeps valid files", () => {
+    expect(normalizeDesktopSettings({ skin: "bare", bodyScale: 1 }).bookSessions).toEqual({});
+    const normalized = normalizeDesktopSettings({
+      skin: "bare",
+      bodyScale: 1,
+      bookSessions: { epp: "/sessions/epp.jsonl", bad: "not-a-file", "": "/sessions/x.jsonl" },
+    });
+    expect(normalized.bookSessions).toEqual({ epp: "/sessions/epp.jsonl" });
+  });
 });
 
 describe("normalizeCourseStartedOn", () => {

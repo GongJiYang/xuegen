@@ -218,6 +218,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         continue;
       }
       // 领域问答以后进科目页「问这门课」；在这里统一进「其他」。
+      // TODO(#263)：书的会话归到书所属科目文件夹。
       draft("other", navStrings.other, false, null).rows.push(folderRow);
     }
   }

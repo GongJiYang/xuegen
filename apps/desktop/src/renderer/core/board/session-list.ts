@@ -13,6 +13,7 @@ import { isoDate } from "../format.js";
 import { isCourseSessionAction } from "@shared/session-actions.js";
 import { splitActionMarker, splitPreface, type ActionKind } from "../chat/action-marker.js";
 import { splitStyleTag } from "../chat/style-prefix.js";
+import { bookStrings } from "../shelf-book/strings.js";
 import { domainQuestion } from "./domain.js";
 import { localDayOf } from "./session-freshness.js";
 
@@ -21,7 +22,7 @@ export interface SessionRow {
   file: string;
   /** 「09:12」 local time. */
   time: string;
-  kind: "course" | "control" | "free" | "domain";
+  kind: "course" | "control" | "free" | "domain" | "book";
   /** Course slug when known (opening it switches to that course); a 领域 row carries the subject id here; else null. */
   slug: string | null;
   /** 「离散」 for a course, 「总控」 / 「自由」 / 「问这门课」 otherwise. */
@@ -49,6 +50,8 @@ export interface SessionListContext {
   controlFiles: string[];
   /** `settings.courseSessions` (slug → file). */
   courseSessions: Record<string, string>;
+  /** `settings.bookSessions` (书页 slug → file). */
+  bookSessions: Record<string, string>;
   /** slug → 短名（cycle month 的 names；没有时用课程标题）. */
   courseNames: Record<string, string>;
   /** cycle month 的 lessons（可空对象）. */
@@ -159,6 +162,8 @@ export function roleOfRow(row: SessionRow | undefined): SessionRole {
   if (row?.kind === "course" && row.slug !== null) return { kind: "course", slug: row.slug };
   // 领域会话重开仍是只读的 domain（slug 位上是科目 id）；认不出科目按 free。
   if (row?.kind === "domain" && row.slug !== null) return { kind: "domain", subject: row.slug };
+  // 书的会话重开仍是书的会话；slug 是书页 slug。
+  if (row?.kind === "book" && row.slug !== null) return { kind: "book", slug: row.slug };
   // A transcript nothing identifies (总控/course lists not loaded, or a plain
   // question) must not inherit 总控's permissions: everything unknown is free.
   return { kind: "free" };
@@ -176,6 +181,8 @@ function rowTitle(
   courseTitle: string | null,
 ): string {
   if (kind === "control") return strings.sessions.controlTitle;
+  // 书的会话用标记里的书短名；第一句还没发的新会话还没有名字。
+  if (kind === "book") return courseTitle && courseTitle !== "" ? courseTitle : bookStrings.tag;
   // 领域 rows name the subject, not the prompt that opened them.
   if (kind === "domain") {
     const prefixes = [strings.domain.tabTitle(""), LEGACY_DOMAIN_PREFIX];
@@ -209,29 +216,39 @@ function rowOf(meta: SessionMeta, ctx: SessionListContext): SessionRow {
   // 领域标记的 slug 位是科目 id，不是课程 slug——不当成课程行（否则重开会拿到
   // 课程角色的写权限）。
   const domain = marker.action === "domain";
+  // A book session is marked by its first message, or already remembered in
+  // settings before that first message went out.
+  const bookMarked = marker.action === "book";
+  const bookFileSlug =
+    Object.entries(ctx.bookSessions).find(([, file]) => file === meta.file)?.[0] ?? null;
+  const book = bookMarked || bookFileSlug !== null;
   // Only a course action marker names a course; 代读 / 陪读 `ask` / `accompany`
   // markers also carry a book slug in the second slot and must stay free.
   const courseSlug = isCourseSessionAction(marker.action) ? marker.slug : null;
-  const slug = control ? null : domain ? marker.slug : slugOf(meta, courseSlug, ctx);
+  const slug = control ? null : domain ? marker.slug : book ? (bookMarked ? marker.slug : bookFileSlug) : slugOf(meta, courseSlug, ctx);
   const kind: SessionRow["kind"] = control
     ? "control"
     : domain
       ? "domain"
-      : slug !== null || meta.pin !== null
-        ? "course"
-        : "free";
+      : book
+        ? "book"
+        : slug !== null || meta.pin !== null
+          ? "course"
+          : "free";
   const tag =
     kind === "control"
       ? strings.sessions.control
       : kind === "domain"
         ? strings.actions.domain
-        : kind === "free"
-          ? strings.sessions.free
-          : slug !== null
-            ? (ctx.courseNames[slug] ?? slug)
-            : meta.pin !== null
-              ? pinHead(meta.pin)
-              : "";
+        : kind === "book"
+          ? bookStrings.tag
+          : kind === "free"
+            ? strings.sessions.free
+            : slug !== null
+              ? (ctx.courseNames[slug] ?? slug)
+              : meta.pin !== null
+                ? pinHead(meta.pin)
+                : "";
   return {
     file: meta.file,
     time: localTimeOf(meta.startedAt, ctx.tzOffsetMinutes),

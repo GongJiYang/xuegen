@@ -167,7 +167,7 @@ export const strings = {
     "undo-close": "撤销收课",
     accompany: "陪读",
     "next-cycle": "开下一周期",
-    domain: "问这门课", legacy: "旧指令", handoff: "昨天的交接", answers: "检查理解", ahead: "接着学下一节",
+    domain: "问这门课", legacy: "旧指令", handoff: "昨天的交接", answers: "检查理解", ahead: "接着学下一节", book: "书的会话",
   },
   /** The buttons a course session shows beside the composer. */
   lesson: {

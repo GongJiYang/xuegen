@@ -3962,6 +3962,7 @@
 [data-skin="bear"] .bear-shelf-mode { cursor: pointer; background: transparent; }
 [data-skin="bear"] .bear-shelf-mode:hover { border-color: var(--gray-8); color: var(--ink); }
 [data-skin="bear"] .bear-shelf-cards { font: inherit; font-size: 12px; color: var(--soft); background: none; border: 0; padding: 0 2px; cursor: pointer; white-space: nowrap; }
+[data-skin="bear"] .bear-shelf-open { margin-left: 4px; white-space: nowrap; }
 [data-skin="bear"] .bear-shelf-cards[aria-pressed="true"] { color: var(--accent-11); }
 [data-skin="bear"] .bear-shelf-mode:focus-visible, [data-skin="bear"] .bear-shelf-cards:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 1px; }
 [data-skin="bear"] .bear-cp-tabs { display: flex; gap: var(--sp-4); margin: 0 0 var(--sp-2); border-bottom: 1px solid var(--hairline); }

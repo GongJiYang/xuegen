@@ -25,6 +25,7 @@ export const ACTION_KINDS = [
   "accompany",
   "next-cycle",
   "domain",
+  "book",
   "handoff",
   "answers",
   "ahead",

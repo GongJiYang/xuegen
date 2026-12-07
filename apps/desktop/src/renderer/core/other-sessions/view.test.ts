@@ -12,6 +12,7 @@ const ctx: SessionListContext = {
   tzOffsetMinutes: -480,
   controlFiles: [],
   courseSessions: {},
+  bookSessions: {},
   courseNames: {},
   lessons: {},
 };
