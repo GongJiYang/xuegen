@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { useDomain, type DomainState } from "./use-domain.js";
@@ -52,8 +52,8 @@ function glossary(subject = "paradigm", title = "编程范式"): DomainGlossary 
 
 let captured: DomainState | null = null;
 
-function Harness({ subject }: { subject: string | null }) {
-  const domain = useDomain(subject);
+function Harness({ subject, options = {} }: { subject: string | null; options?: { citations?: boolean } }) {
+  const domain = useDomain(subject, options);
   useEffect(() => {
     captured = domain;
   });
@@ -93,6 +93,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   captured = null;
   vi.restoreAllMocks();
 });
@@ -219,5 +220,41 @@ describe("useDomain — 换科目", () => {
     expect(captured?.query).toBe("");
     expect(captured?.page).toBeNull();
     expect(captured?.glossary === "failed" ? null : captured?.glossary?.subject).toBe("ctm");
+  });
+});
+
+describe("useDomain — 出处链接", () => {
+  /** A citation chip as an answer renders it (`remarkWikilink`). */
+  function citation(target: string): HTMLAnchorElement {
+    const anchor = document.createElement("a");
+    anchor.className = "xg-wikilink";
+    anchor.href = `#wiki:${encodeURIComponent(target)}`;
+    document.body.append(anchor);
+    return anchor;
+  }
+
+  it("opens the page a citation names when citations are on", async () => {
+    render(<Harness subject="paradigm" options={{ citations: true }} />);
+    await act(async () => {});
+    const anchor = citation("knowledge/concepts/paradigm/closure");
+    act(() => {
+      anchor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    anchor.remove();
+
+    expect(captured?.page?.path).toBe(PAGE_ONE_PATH);
+    expect(captured?.page?.crumb).toBe(strings.domain.entryCrumb("CTM D2 · 11-14"));
+  });
+
+  it("leaves the click alone without the citations option", async () => {
+    render(<Harness subject="paradigm" />);
+    await act(async () => {});
+    const anchor = citation("knowledge/concepts/paradigm/closure");
+    act(() => {
+      anchor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    anchor.remove();
+
+    expect(captured?.page).toBeNull();
   });
 });

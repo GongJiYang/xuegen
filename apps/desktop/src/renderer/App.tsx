@@ -35,7 +35,7 @@ import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
 import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
 import { useDomain } from "./core/board/use-domain.js";
-import { DomainSlot } from "./core/board/domain-slot.js";
+import { DomainSlot } from "./core/board/domain-slot.js"; import { AskSlot } from "./core/board/ask-slot.js";
 import { controlView } from "./core/board/bot-state.js";
 import { useShellPanels } from "./core/board/use-shell-panels.js";
 import { contextUsageView } from "./core/chat/context-usage.js";
@@ -66,7 +66,7 @@ import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
 import { withActionMarker } from "./core/chat/action-marker.js";
-import { compactStrings } from "./core/course-compact/strings.js";
+import { compactStrings } from "./core/course-compact/strings.js"; import { askStrings } from "./core/domain/ask-strings.js";
 
 /** The current month as `YYYY-MM`, for the calendar's initial view. */
 function currentMonth(): string {
@@ -164,7 +164,7 @@ export function App() {
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
   const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true });
-  const domain = useDomain(domainSession.current?.subject ?? null);
+  const domain = useDomain(domainSession.current?.subject ?? null, { citations: true });
   const fold = useControlFold(control.isControl, controller.messages, controller.systemNotes);
   const planbook = useControlPlanbook({
     cycle,
@@ -298,6 +298,7 @@ export function App() {
     children: (
       <>
         <UpdateBar {...updateBar} />
+        {domainSession.current && domain && <AskSlot skin={skin} domainSession={domainSession} domain={domain} messages={controller.messages} />}
         <Thread
           header={null}
           older={planbook.older}
@@ -315,10 +316,8 @@ export function App() {
           )}
         />
         <Composer
-          streaming={controller.streaming}
-          disabled={controller.disabled}
-          onSend={domainSession.send}
-          onStop={controller.stop}
+          streaming={controller.streaming} disabled={controller.disabled}
+          onSend={domainSession.send} onStop={controller.stop}
           carriedDraft={controller.carriedDraft}
           onCarriedDraftTaken={controller.takeCarriedDraft}
           style={sessionStyle.style}
@@ -334,7 +333,7 @@ export function App() {
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
           compactDialog={compact.dialog}
-          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}
+          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)} placeholder={domainSession.current ? askStrings.placeholder(domainSession.current.title) : undefined}
         />
       </>
     ),
@@ -385,7 +384,7 @@ export function App() {
           planbook.panelShowCard && planbook.card ? <ControlCard {...planbook.card} older={null} /> : null
  }
       />
-    ) : domainSession.current && domain ? (
+    ) : domainSession.current && domain && domain.page !== null ? (
       <DomainSlot
         skin={skin}
         domainSession={domainSession}

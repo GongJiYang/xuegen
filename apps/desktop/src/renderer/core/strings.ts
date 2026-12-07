@@ -168,7 +168,7 @@ export const strings = {
     "undo-close": "撤销收课",
     accompany: "陪读",
     "next-cycle": "开下一周期",
-    domain: "问领域", legacy: "旧指令", handoff: "昨天的交接", answers: "检查理解", ahead: "接着学下一节",
+    domain: "问这门课", legacy: "旧指令", handoff: "昨天的交接", answers: "检查理解", ahead: "接着学下一节",
   },
   /** The buttons a course session shows beside the composer. */
   lesson: {
@@ -531,20 +531,11 @@ export const strings = {
   },
   /** 领域总控 v0（domain.html, user 11-15）. */
   domain: {
-    tabTitle: (title: string): string => `领域 · ${title}`,
+    tabTitle: (title: string): string => `问 · ${title}`,
     readOnly: "只读",
-    find: "找词：中文、英文都行",
-    all: (count: number): string => `全部 ${count}`,
-    found: (count: number): string => `找到 ${count}`,
     otherGroup: "其他",
-    summaryCrumb: (title: string): string => `${title} · 领域小结`,
-    summaryTitle: "到目前为止学了什么",
-    noSummary: "还没有小结——上过几节课后，收课时会写。",
-    noTerms: "还没有词——上课收课时存的概念页会出现在这里。",
     entryCrumb: (label: string): string => `概念页 · ${label}`,
-    back: "← 回到小结",
-    loading: "正在读词表…",
-    failed: "读不到词表。",
+    back: "← 回到对话",
     pageLoading: "正在读这一页…",
     askTitle: (title: string): string => `问${title}`,
     askNote: "只按这个科目的知识页和学习记录回答",

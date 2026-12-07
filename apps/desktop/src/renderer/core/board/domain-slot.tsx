@@ -1,25 +1,27 @@
 /**
- * The 领域 page in the left column (user 11-15, `domain.html` ①): the skin's
+ * The concept page a citation opened in the left column (ask-1207 ②): the skin's
  * `DomainPanel` slot plus the Markdown renderer it needs for the page being read.
  *
  * It lives beside `App` because the slot components only exist once a skin has
  * resolved — the same reason `use-control-planbook` hands `App` props instead of
  * an element — and keeping it here keeps `App` inside its line budget.
+ *
+ * The citation click itself is `useDomain`'s (`options.citations`): the session
+ * only draws this column while a page is open, so a listener living here would
+ * stop working the moment the page closed.
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { MessageRenderer } from "../chat/message-renderer.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { useAnswerPanel } from "../exercise/use-answer-panel.js";
-import { wikilinkHrefTarget } from "../content/wikilink.js";
 import type { SkinModule } from "../../skins/contract.js";
-import { domainSections, findPage } from "./domain.js";
 import type { DomainSession } from "./use-domain-session.js";
 import type { DomainState } from "./use-domain.js";
 
 export interface DomainSlotProps {
   skin: SkinModule;
-  /** The open 领域 session's subject and the subject list for 「换科目」. */
+  /** The open 问答 session's subject. */
   domainSession: DomainSession;
   domain: DomainState;
   controller: Pick<ChatController, "retry">;
@@ -34,35 +36,6 @@ export function DomainSlot({
   answers,
 }: DomainSlotProps): ReactNode {
   const { DomainPanel } = skin.slots;
-  // A citation chip in an answer (domain.html ③) opens that page in the centre.
-  // The chip is a `#wiki:<target>` fragment link, so without a handler the click
-  // would only scroll: nothing here navigates anywhere, and a target that is not
-  // a page of this subject (a course record, say) is simply left alone.
-  //
-  // The handler reads the state through a ref: `domain` is a fresh object on
-  // every App render (one per streamed token), so binding it directly would tear
-  // down and re-add the document listener on every token.
-  const latest = useRef(domain);
-  useEffect(() => {
-    latest.current = domain;
-  });
-  useEffect(() => {
-    const onClick = (event: MouseEvent): void => {
-      const element = event.target as Element | null;
-      const anchor = element?.closest?.("a.xg-wikilink") ?? null;
-      if (anchor === null) return;
-      event.preventDefault();
-      const name = wikilinkHrefTarget(anchor.getAttribute("href"));
-      const state = latest.current;
-      const glossary = state.glossary;
-      if (name === null || glossary === null || glossary === "failed") return;
-      const found = findPage(domainSections(glossary), name);
-      if (found !== null) state.openPage(found.entry, found.label);
-    };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, []);
-
   const open = domainSession.current;
   if (open === null) return null;
   return (

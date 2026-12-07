@@ -82,7 +82,7 @@ describe("roleOfRow", () => {
       ],
       ctx({ courseSessions: {} }),
     )[0]?.rows[0];
-    expect(row).toMatchObject({ kind: "domain", slug: "programming-paradigms", tag: "问领域" });
+    expect(row).toMatchObject({ kind: "domain", slug: "programming-paradigms", tag: "问这门课" });
     expect(roleOfRow(row)).toEqual({ kind: "domain", subject: "programming-paradigms" });
   });
 
@@ -103,20 +103,20 @@ describe("roleOfRow", () => {
     expect(roleOfRow(row)).toEqual({ kind: "free" });
   });
 
-  it("names a domain row 「领域 · 科目标题」 from the marker title", () => {
+  it("names a domain row 「问 · 科目标题」 from the marker title", () => {
     const row = sessionGroups(
       [
         meta(
           "2026-11-08T11-00-00-000Z_domain.jsonl",
           Date.UTC(2026, 10, 8, 11, 0),
-          "问领域\n⟦xuegen:domain|programming-paradigms|编程语言与编程范式⟧",
+          "问这门课\n⟦xuegen:domain|programming-paradigms|编程语言与编程范式⟧",
           null,
           2,
         ),
       ],
       ctx({ courseSessions: {} }),
     )[0]?.rows[0];
-    expect(row?.title).toBe("领域 · 编程语言与编程范式");
+    expect(row?.title).toBe("问 · 编程语言与编程范式");
   });
 
   it("drops the old 「领域 · 」 prefix a domain marker used to carry", () => {
@@ -132,7 +132,8 @@ describe("roleOfRow", () => {
       ],
       ctx({ courseSessions: {} }),
     )[0]?.rows[0];
-    expect(row?.title).toBe("领域 · 编程语言与编程范式");
+    expect(row?.title).toBe("问 · 编程语言与编程范式");
+    expect(row?.title).not.toContain("问 · 领域 · ");
   });
 });
 
