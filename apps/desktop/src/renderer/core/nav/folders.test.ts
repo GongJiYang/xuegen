@@ -117,6 +117,98 @@ describe("buildFolders", () => {
     expect(folders.find((folder) => folder.key === "other")?.rows.map((row) => row.file)).toEqual(["dom1", "free1"]);
   });
 
+  it("书的会话按 bookSubjects 归到书所属的科目文件夹", () => {
+    const folders = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [
+            {
+              file: "b1",
+              time: "09:00",
+              kind: "book" as const,
+              slug: "epp",
+              tag: "书",
+              title: "Epp",
+              count: 1,
+              question: null,
+              current: false,
+            },
+          ],
+        },
+      ],
+      courses: [],
+      courseRows: [],
+      domains: domains(),
+      custom: [],
+      bookSubjects: { epp: "discrete" },
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.rows.map((row) => [row.file, row.title, row.book])).toEqual([["b1", "Epp", true]]);
+    expect(folders.find((folder) => folder.key === "other")).toBeUndefined();
+  });
+
+  it("没有 bookSubjects 时书行进「其他」", () => {
+    const folders = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [
+            {
+              file: "b1",
+              time: "09:00",
+              kind: "book" as const,
+              slug: "epp",
+              tag: "书",
+              title: "Epp",
+              count: 1,
+              question: null,
+              current: false,
+            },
+          ],
+        },
+      ],
+      courses: [],
+      courseRows: [],
+      domains: domains(),
+      custom: [],
+    });
+    const other = folders.find((folder) => folder.key === "other");
+    expect(other?.rows.map((row) => [row.file, row.book])).toEqual([["b1", true]]);
+  });
+
+  it("书没有科目（null）时进「其他」", () => {
+    const folders = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [
+            {
+              file: "b1",
+              time: "09:00",
+              kind: "book" as const,
+              slug: "models-mark-manson",
+              tag: "书",
+              title: "Models",
+              count: 1,
+              question: null,
+              current: false,
+            },
+          ],
+        },
+      ],
+      courses: [],
+      courseRows: [],
+      domains: domains(),
+      custom: [],
+      bookSubjects: { "models-mark-manson": null },
+    });
+    expect(folders.find((folder) => folder.key === "other")?.rows.map((row) => row.file)).toEqual(["b1"]);
+  });
+
   it("课程行解析课次、日期和短主题", () => {
     const parsed = [
       {

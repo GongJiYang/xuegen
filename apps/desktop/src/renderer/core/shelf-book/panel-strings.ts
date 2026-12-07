@@ -10,4 +10,7 @@ export const bookPanelStrings = {
   loading: "正在读这本书…",
   failed: "读不到这本书的分段",
   digestLoading: "正在读要点…",
+  emptyTitle: (short: string): string => `问《${short}》`,
+  emptyLoadingTitle: "问这本书",
+  emptyNote: "只按这本书回答，带书内页码。点右边一段，或直接问。",
 } as const;

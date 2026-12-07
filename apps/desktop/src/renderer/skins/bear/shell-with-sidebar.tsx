@@ -51,6 +51,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     domains,
     custom: customApi.folders,
     today: todayKey(),
+    ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
   });
   const subjectTitle =
     subjectId === null

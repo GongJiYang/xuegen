@@ -120,7 +120,11 @@ describe("ShellWithSidebar 科目页", () => {
 
   it("科目页右上角是「问这门课」，点了打开这一科的问答会话", async () => {
     const open = vi.fn();
-    const sink: DomainsSink = { domains: [{ id: "discrete-math", title: "离散数学" }], open };
+    const sink: DomainsSink = {
+      domains: [{ id: "discrete-math", title: "离散数学" }],
+      open,
+      bookSubjects: {},
+    };
     const { container } = render(
       <ShellWithSidebar {...props({ planbook: <SinkPlanbook sink={sink} /> })} />,
     );

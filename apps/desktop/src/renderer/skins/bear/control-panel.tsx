@@ -8,7 +8,7 @@
  * `strings.panel` and `strings.planbook`, styles only use Bear tokens.
  */
 
-import { Fragment, useContext, useEffect, useRef } from "react";
+import { Fragment, useContext, useEffect, useMemo, useRef } from "react";
 import type { ControlPanelProps } from "../contract.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
@@ -108,17 +108,30 @@ export function ControlPanel(props: ControlPanelProps) {
     domains === undefined || domains === null
       ? null
       : domains.map((domain) => `${domain.id}\u0001${domain.title}\u0001${(domain.courses ?? []).join(",")}`).join("\u0002");
+  const bookSubjects = useMemo(() => {
+    const map: Record<string, string | null> = {};
+    for (const row of props.shelf ?? []) {
+      if (row.kind === "book") map[row.slug] = row.subject;
+    }
+    for (const row of props.shelfCourse ?? []) map[row.slug] = row.subject;
+    return map;
+  }, [props.shelf, props.shelfCourse]);
+  const bookSignature = Object.entries(bookSubjects)
+    .map(([slug, subject]) => `${slug}\u0001${subject ?? ""}`)
+    .join("\u0002");
+  const sinkSignature = `${domainSignature ?? ""}\u0003${bookSignature}`;
   const sentDomainSignature = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (domainsSink === null || domains === undefined || domains === null || props.onOpenDomain === undefined) return;
-    if (sentDomainSignature.current === domainSignature) return;
-    sentDomainSignature.current = domainSignature;
+    if (sentDomainSignature.current === sinkSignature) return;
+    sentDomainSignature.current = sinkSignature;
     const list = domains.map((domain) => ({ id: domain.id, title: domain.title, courses: domain.courses ?? [] }));
     domainsSink({
       domains: list,
+      bookSubjects,
       open: (id, question) => onOpenDomain.current?.(id, list.find((domain) => domain.id === id)?.title ?? "", question),
     });
-  }, [domainsSink, domains, domainSignature, props.onOpenDomain]);
+  }, [domainsSink, domains, sinkSignature, bookSubjects, props.onOpenDomain]);
   const readingCount =
     props.shelf === null ? null : props.shelf.filter((row) => row.kind === "book" && row.status === "reading").length;
   const shelfCaption =

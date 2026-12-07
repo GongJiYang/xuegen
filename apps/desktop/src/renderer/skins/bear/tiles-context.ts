@@ -10,6 +10,8 @@ export interface DomainsSink {
   domains: { id: string; title: string; courses?: string[] }[];
   /** `question` is asked as the first thing in the 问答 session it opens. */
   open(id: string, question?: string): void;
+  /** 书页 slug → 科目 id；没有科目为 null。侧栏据此把书的会话归到科目文件夹。 */
+  bookSubjects: Record<string, string | null>;
 }
 
 export const DomainsSinkContext = createContext<((value: DomainsSink) => void) | null>(null);

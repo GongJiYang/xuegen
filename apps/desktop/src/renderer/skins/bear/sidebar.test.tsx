@@ -190,6 +190,14 @@ describe("BearSidebar 科目文件夹", () => {
     expect(caret()?.getAttribute("data-open")).toBeNull();
   });
 
+  it("书的会话行在标题前画书本图标", async () => {
+    const subject = folder({ rows: [lessonRow({ file: "b1", title: "Epp", book: true })] });
+    const { container } = renderSidebar({ folders: [subject] });
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
+    expect(container.querySelector(".bear-side-bookicon")).not.toBeNull();
+    expect(screen.getByTitle("Epp").textContent).toContain("Epp");
+  });
+
   it("点科目名字打开科目页，不展开；当前科目名字带 is-on", async () => {
     const onOpenSubject = vi.fn();
     const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
