@@ -475,6 +475,56 @@ describe("shelf data requests", () => {
     expect(page).toContain("mode: proxy");
   });
 
+  it("shelf.outline returns the book's segment rows and digests", async () => {
+    touch(
+      join(shelfDir(), "epp.md"),
+      [
+        "---",
+        "kind: book",
+        "slot: planned",
+        "pace: segments",
+        "status: reading",
+        'title: "Epp"',
+        'short: "Epp"',
+        "started: 2026-11-09",
+        "position: 1",
+        "---",
+        "",
+        "# Epp",
+        "",
+        "## 分段",
+        "1. Ch1 pp.1–10",
+        "2. Ch2 pp.11–20",
+        "",
+        "## 要点 · 第 2 段　Ch2（pp.11–20）",
+        "",
+        "要点正文。",
+        "",
+        "## 读书记录",
+        "",
+      ].join("\n"),
+    );
+    const result = await handleDataRequest({ kind: "shelf.outline", slug: "epp", today: "2026-11-10" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const data = result.data as {
+        unit: string;
+        total: number;
+        today: number | null;
+        rows: { index: number; read: boolean; digest: boolean }[];
+        digests: { index: number; heading: string }[];
+      };
+      expect(data.unit).toBe("段");
+      expect(data.total).toBe(2);
+      expect(data.today).toBe(2);
+      expect(data.rows).toEqual([
+        { index: 1, title: "Ch1", from: 1, to: 10, read: true, digest: false },
+        { index: 2, title: "Ch2", from: 11, to: 20, read: false, digest: true },
+      ]);
+      expect(data.digests).toEqual([{ index: 2, heading: "要点 · 第 2 段　Ch2（pp.11–20）" }]);
+    }
+  });
+
   it("papers.list returns empty inbox and done lists on an empty vault", async () => {
     const result = await handleDataRequest({ kind: "papers.list" });
     expect(result).toEqual({ ok: true, data: { inbox: [], done: [] } });

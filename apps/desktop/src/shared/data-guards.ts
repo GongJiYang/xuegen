@@ -141,7 +141,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
         typeof value.today === "string" &&
         isIsoDate(value.today)
       );
-    case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show":
+    case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "shelf.outline": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show":
       return isShelfReadingRequest(value);
     case "routine.list": case "routine.edit":
       return isRoutineRequest(value);

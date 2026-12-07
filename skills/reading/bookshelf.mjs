@@ -25,6 +25,7 @@
 //   node bookshelf.mjs digest save <vault> <slug> --index N --text-file <路径> [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs digest seen <vault> <slug> --index N [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs digest show <vault> <slug> --index N [--json]
+//   node bookshelf.mjs outline <vault> <slug> [--today YYYY-MM-DD] [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
 // 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop / mode / cards / digest save / digest seen）
 // 写完各记一笔 jj（库是 jj 仓库时；除 draft drop 外都先重画 index.md）；
@@ -64,6 +65,7 @@ import {
   parsePageList,
 } from "./shelf-after.mjs";
 import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
+import { parseToc } from "./book-toc.mjs";
 import { markSubjectScheduled, sourceTarget, subjectsBySource } from "./shelf-subject.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
@@ -1669,6 +1671,58 @@ async function commandDigestShow(vault, positional, options) {
   output(options, { slug, index, heading: digest.heading, text }, `## ${digest.heading}\n\n${text}`);
 }
 
+// outline：书的会话左栏（分段 / 目录）与右栏（要点）的数据（只读，不改文件）。
+async function commandOutline(vault, positional, options) {
+  const slug = positional[0];
+  if (!slug) fail("outline 需要 slug");
+  if (!validSlug(slug) || !existsSync(join(shelfDir(vault), `${slug}.md`))) {
+    fail(`没有这本书：${slug}`);
+  }
+  const { page } = await loadBook(vault, slug);
+  const position = bookPosition(page);
+  const digests = parseDigests(page.body);
+  const rows = selfChunks(page).map((chunk) => ({
+    index: chunk.index,
+    title: chunk.title,
+    from: chunk.from,
+    to: chunk.to,
+    read: chunk.index <= position,
+    digest: digests.some((entry) => entry.index === chunk.index),
+  }));
+  const toc = parseToc(page.body);
+  const unit = rows.length > 0 ? "段" : toc.length > 0 ? "节" : "段";
+  const total =
+    rows.length > 0
+      ? rows.length
+      : toc.length > 0
+        ? toc.reduce((sum, chapter) => sum + (chapter.sections.length > 0 ? chapter.sections.length : 1), 0)
+        : 0;
+  const nextToday = rows.length > 0 && position < rows.length ? position + 1 : null;
+  const result = {
+    slug,
+    title: bookTitle(page, slug),
+    short: bookShort(page, slug),
+    mode: bookMode(page),
+    cards: bookCards(page),
+    unit,
+    position,
+    total,
+    today: nextToday,
+    rows,
+    toc,
+    digests: digests.map((entry) => ({ index: entry.index, heading: entry.heading })),
+  };
+  output(options, result, () => {
+    const modeName = { self: "自己读", proxy: "代读", course: "跟课读" }[result.mode];
+    const lines = [bookTitle(page, slug), `读法：${modeName}`, `进度：${position} / ${total} ${unit}`];
+    for (const row of rows) {
+      const mark = row.read ? "✓" : row.index === nextToday ? "●" : " ";
+      lines.push(`${mark} ${row.index} ${row.title} ${row.from}–${row.to}`);
+    }
+    return lines.join("\n");
+  });
+}
+
 // ---- index.md ----
 
 function indexLine(view, status, end, shelfName, after) {
@@ -2321,6 +2375,7 @@ function usage() {
     "  node bookshelf.mjs digest save <vault> <slug> --index N --text-file <路径> [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs digest seen <vault> <slug> --index N [--today YYYY-MM-DD] [--json]",
     "  node bookshelf.mjs digest show <vault> <slug> --index N [--json]",
+    "  node bookshelf.mjs outline <vault> <slug> [--today YYYY-MM-DD] [--json]",
     "",
     "<vault> 为 Wiki 库根目录，须包含 wiki/ 子目录；书页在 wiki/shelf/<slug>.md。",
     "done：记完一段（position+1、追加读书记录）；读完时置 done，计划内的书自动开",
@@ -2439,6 +2494,10 @@ async function main() {
     const vault = vaultArg();
     requireVault(vault);
     await commandCheck(vault, positional.slice(1), options);
+  } else if (command === "outline") {
+    const vault = vaultArg();
+    requireVault(vault);
+    await commandOutline(vault, positional.slice(1), options);
   } else if (command === "digest") {
     const sub = positional[0];
     if (!["next", "save", "seen", "show"].includes(sub)) {
