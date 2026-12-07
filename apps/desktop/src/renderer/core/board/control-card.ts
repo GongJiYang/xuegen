@@ -47,8 +47,8 @@ export type ControlCardAction =
   | { kind: "shelfDone"; slug: string }
   | { kind: "undoShelf" }
   | { kind: "extract"; slug: string; pages: string }
-  /** 陪读: open a 自由 session that reads this block with the learner; records nothing. */
-  | { kind: "accompany"; prompt: string }
+  /** 陪读: open this book's session and read the block with the learner; records nothing. */
+  | { kind: "accompany"; prompt: string; book: { slug: string; short: string } | null }
   /** 代读「写今天的要点」：交给总控（reading 技能「代读：写今天的要点」）。 */
   | { kind: "digestWrite"; slug: string; short: string }
   /** 代读「看要点」：打开阅读框显示这一段要点，并记「要点已看」。 */
@@ -283,11 +283,19 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
     const short = day.names[slug];
     const title = group.titles.join("、");
     const late = group.first < input.today;
+    // The 课后读 row is one course's readings; it belongs to the first book's page.
+    const bookSlug = group.entries[0]?.book ?? null;
+    const bookShort =
+      bookSlug === null ? undefined : input.books?.find((book) => book.slug === bookSlug)?.short;
     return {
       group: "read",
       side: {
         label: card.accompany,
-        action: { kind: "accompany", prompt: card.accompanyAfterReadPrompt(title, slug) },
+        action: {
+          kind: "accompany",
+          prompt: card.accompanyAfterReadPrompt(title, slug),
+          book: bookSlug !== null && bookShort !== undefined ? { slug: bookSlug, short: bookShort } : null,
+        },
       },
       mark: "plan",
       // 「课后读 · 离散 §1.1–1.4、§2.1–2.2」 (panel v2): the course short name, then the ranges.

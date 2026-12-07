@@ -290,6 +290,15 @@ describe("normalizeDesktopSettings", () => {
     });
     expect(normalized.bookSessions).toEqual({ epp: "/sessions/epp.jsonl" });
   });
+  it("defaults bookShorts and keeps only non-empty short names", () => {
+    expect(normalizeDesktopSettings({ skin: "bare", bodyScale: 1 }).bookShorts).toEqual({});
+    const normalized = normalizeDesktopSettings({
+      skin: "bare",
+      bodyScale: 1,
+      bookShorts: { ctm: "CTM", epp: "Epp", empty: "", blank: "   ", number: 42, "": "x" },
+    });
+    expect(normalized.bookShorts).toEqual({ ctm: "CTM", epp: "Epp" });
+  });
 });
 
 describe("normalizeCourseStartedOn", () => {

@@ -38,3 +38,55 @@ export function normalizeDisabledSkills(value: unknown): string[] {
   }
   return [...seen];
 }
+
+/** Coerce a persisted `courseSessions` value into `{ slug: sessionFile }`. */
+export function normalizeCourseSessions(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [slug, file] of Object.entries(value)) {
+    if (slug.trim() !== "" && typeof file === "string" && file.endsWith(".jsonl")) result[slug] = file;
+  }
+  return result;
+}
+
+/** True for a real `YYYY-MM-DD` calendar date (rejects `2026-13-40`). */
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [yearText = "", monthText = "", dayText = ""] = value.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+/**
+ * Coerce a persisted `courseStartedOn` value into `{ slug: YYYY-MM-DD }`.
+ *
+ * Only real calendar dates survive, so a hand-edited file cannot make a course
+ * look "started today" with a malformed string. Keys must be non-empty slugs.
+ */
+export function normalizeCourseStartedOn(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [slug, day] of Object.entries(value)) {
+    if (slug.trim() !== "" && typeof day === "string" && isIsoDate(day)) result[slug] = day;
+  }
+  return result;
+}
+
+/**
+ * Coerce a persisted `bookShorts` value into `{ 书页 slug: 书短名 }`.
+ *
+ * The 会话列表 and the sidebar title a book session with this short name when its
+ * opening message carries none; only non-empty strings survive, so a hand-edited
+ * file cannot title a row with whitespace.
+ */
+export function normalizeBookShorts(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [slug, short] of Object.entries(value)) {
+    if (slug.trim() !== "" && typeof short === "string" && short.trim() !== "") result[slug] = short;
+  }
+  return result;
+}

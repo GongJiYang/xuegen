@@ -184,6 +184,7 @@ export function App() {
     verifiedOn: settings.verifiedOn,
     showStudied: settings.showStudied,
     domainSession,
+    bookSession,
   });
   handoff.setCard(planbook.card?.view ?? null);
   const tabs = useSessionTabs({

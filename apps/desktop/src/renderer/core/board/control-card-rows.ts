@@ -96,7 +96,11 @@ function bookRow(prefix: string, book: ShelfBook, unreadSub: (book: ShelfBook) =
   const card = strings.control.card;
   const accompany = (chunk: { title: string; from: number; to: number }) => ({
     label: card.accompany,
-    action: { kind: "accompany" as const, prompt: card.accompanyBookPrompt(book.title, book.slug, chunk) },
+    action: {
+      kind: "accompany" as const,
+      prompt: card.accompanyBookPrompt(book.title, book.slug, chunk),
+      book: { slug: book.slug, short: book.short },
+    },
   });
   if (book.doneToday && book.doneChunk !== null) {
     return {

@@ -17,9 +17,22 @@ import type { DataRequest, DataResultFor } from "./data-protocol.js";
 import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
 import { isExerciseRequest } from "./exercise.js";
 import type { UpdateStatus } from "./update.js";
-import { normalizeBackgroundColor, normalizeDisabledSkills, normalizeSkinOptions } from "./settings-normalize.js";
+import {
+  normalizeBackgroundColor,
+  normalizeBookShorts,
+  normalizeCourseSessions,
+  normalizeCourseStartedOn,
+  normalizeDisabledSkills,
+  normalizeSkinOptions,
+} from "./settings-normalize.js";
 
-export { normalizeDisabledSkills, normalizeSkinOptions } from "./settings-normalize.js";
+export {
+  normalizeBookShorts,
+  normalizeCourseSessions,
+  normalizeCourseStartedOn,
+  normalizeDisabledSkills,
+  normalizeSkinOptions,
+} from "./settings-normalize.js";
 
 /** The Electron IPC channel name for agent traffic, shared by main and preload. */
 export const IPC_CHANNEL = "xuegen";
@@ -309,7 +322,11 @@ export interface DesktopSettings {
   /** Skills the user turned off; the agent excludes them from its command list. */
   disabledSkills: string[];
   /** The session file each course studies in, keyed by course slug. */
-  courseSessions: Record<string, string>; /** 每本书一直用的会话文件，按书页 slug（shelf-1206 ②；不按天换）。 */ bookSessions: Record<string, string>;
+  courseSessions: Record<string, string>;
+  /** 每本书一直用的会话文件，按书页 slug（shelf-1206 ②；不按天换）。 */
+  bookSessions: Record<string, string>;
+  /** 书页 slug → 书短名（会话列表、侧栏标题用；打开书的会话时记下）。 */
+  bookShorts: Record<string, string>;
   /**
    * The local day (`YYYY-MM-DD`) each course was last opened, keyed by slug.
    *
@@ -393,7 +410,10 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   skinOptions: {},
   windowBackground: "",
   disabledSkills: [],
-  courseSessions: {}, bookSessions: {},
+  courseSessions: {},
+  // 每本书一直用的会话文件，以及它的书短名（会话列表、侧栏标题用）。
+  bookSessions: {},
+  bookShorts: {},
   courseStartedOn: {},
   verifiedOn: {},
   controlSessions: {},
@@ -519,42 +539,6 @@ export function isDesktopSettings(value: unknown): value is DesktopSettings {
   return typeof value.skin === "string" && typeof value.bodyScale === "number";
 }
 
-/** Coerce a persisted `courseSessions` value into `{ slug: sessionFile }`. */
-export function normalizeCourseSessions(value: unknown): Record<string, string> {
-  if (!isRecord(value)) return {};
-  const result: Record<string, string> = {};
-  for (const [slug, file] of Object.entries(value)) {
-    if (slug.trim() !== "" && typeof file === "string" && file.endsWith(".jsonl")) result[slug] = file;
-  }
-  return result;
-}
-
-/** True for a real `YYYY-MM-DD` calendar date (rejects `2026-13-40`). */
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [yearText = "", monthText = "", dayText = ""] = value.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-/**
- * Coerce a persisted `courseStartedOn` value into `{ slug: YYYY-MM-DD }`.
- *
- * Only real calendar dates survive, so a hand-edited file cannot make a course
- * look "started today" with a malformed string. Keys must be non-empty slugs.
- */
-export function normalizeCourseStartedOn(value: unknown): Record<string, string> {
-  if (!isRecord(value)) return {};
-  const result: Record<string, string> = {};
-  for (const [slug, day] of Object.entries(value)) {
-    if (slug.trim() !== "" && typeof day === "string" && isIsoDate(day)) result[slug] = day;
-  }
-  return result;
-}
-
 /** Coerce arbitrary parsed JSON into valid settings, falling back to defaults. */
 export function normalizeDesktopSettings(value: unknown): DesktopSettings {
   if (!isDesktopSettings(value)) return { ...DEFAULT_DESKTOP_SETTINGS };
@@ -569,7 +553,9 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
     skinOptions: normalizeSkinOptions(record.skinOptions),
     windowBackground: normalizeBackgroundColor(record.windowBackground),
     disabledSkills: normalizeDisabledSkills(record.disabledSkills),
-    courseSessions: normalizeCourseSessions(record.courseSessions), bookSessions: normalizeCourseSessions(record.bookSessions),
+    courseSessions: normalizeCourseSessions(record.courseSessions),
+    bookSessions: normalizeCourseSessions(record.bookSessions),
+    bookShorts: normalizeBookShorts(record.bookShorts),
     courseStartedOn: normalizeCourseStartedOn(record.courseStartedOn),
     verifiedOn: normalizeCourseStartedOn(record.verifiedOn),
     controlSessions: normalizeCourseSessions(record.controlSessions),

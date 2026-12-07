@@ -26,6 +26,7 @@ const BASE_CTX: SessionListContext = {
   controlFiles: [CONTROL],
   courseSessions: { epp: COURSE },
   bookSessions: {},
+  bookShorts: {},
   courseNames: { epp: "离散", ctm: "CTM" },
   lessons: {
     "2026-11-08": [{ course: "epp", id: "D2", content: "Ch2 §2.1–2.2：真值表" }],
@@ -120,6 +121,45 @@ describe("roleOfRow", () => {
     )[0]?.rows[0];
     expect(row).toMatchObject({ kind: "book", slug: "epp", tag: "书", title: "书" });
     expect(roleOfRow(row)).toEqual({ kind: "book", slug: "epp" });
+  });
+
+  it("names a 陪读 book session from bookShorts when its marker carries no book title", () => {
+    // 从今日卡「陪读 →」新开的书的会话，第一句是 accompany 标记（不带书短名）：
+    // 标题只能从设置里记下的书短名来，不能只剩「书」。
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-50-00-000Z_accompany.jsonl",
+          Date.UTC(2026, 10, 8, 12, 50),
+          withActionMarker("陪我读这一段", "accompany"),
+          null,
+          2,
+        ),
+      ],
+      ctx({
+        courseSessions: {},
+        bookSessions: { ctm: `${DIR}/2026-11-08T12-50-00-000Z_accompany.jsonl` },
+        bookShorts: { ctm: "CTM" },
+      }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "book", slug: "ctm", tag: "书", title: "CTM" });
+    expect(roleOfRow(row)).toEqual({ kind: "book", slug: "ctm" });
+  });
+
+  it("still falls back to 「书」 when bookShorts has no short name for the slug", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-55-00-000Z_accompany.jsonl",
+          Date.UTC(2026, 10, 8, 12, 55),
+          withActionMarker("陪我读这一段", "accompany"),
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {}, bookSessions: { ctm: `${DIR}/2026-11-08T12-55-00-000Z_accompany.jsonl` } }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "book", slug: "ctm", title: "书" });
   });
 
   it("does not treat a 代读 / 陪读 ask marker as a course row", () => {

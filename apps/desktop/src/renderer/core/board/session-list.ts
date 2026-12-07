@@ -52,6 +52,8 @@ export interface SessionListContext {
   courseSessions: Record<string, string>;
   /** `settings.bookSessions` (书页 slug → file). */
   bookSessions: Record<string, string>;
+  /** `settings.bookShorts` (书页 slug → 书短名；会话标题用). */
+  bookShorts: Record<string, string>;
   /** slug → 短名（cycle month 的 names；没有时用课程标题）. */
   courseNames: Record<string, string>;
   /** cycle month 的 lessons（可空对象）. */
@@ -181,8 +183,13 @@ function rowTitle(
   courseTitle: string | null,
 ): string {
   if (kind === "control") return strings.sessions.controlTitle;
-  // 书的会话用标记里的书短名；第一句还没发的新会话还没有名字。
-  if (kind === "book") return courseTitle && courseTitle !== "" ? courseTitle : bookStrings.tag;
+  // 书的会话先看设置里记下的书短名（第一句是陪读 / 写要点时，标记里没有书短名），
+  // 再看标记里的书短名；两者都没有（第一句还没发的新会话）才落成「书」。
+  if (kind === "book") {
+    const remembered = slug === null ? undefined : ctx.bookShorts[slug];
+    if (remembered !== undefined && remembered !== "") return remembered;
+    return courseTitle && courseTitle !== "" ? courseTitle : bookStrings.tag;
+  }
   // 领域 rows name the subject, not the prompt that opened them.
   if (kind === "domain") {
     const prefixes = [strings.domain.tabTitle(""), LEGACY_DOMAIN_PREFIX];

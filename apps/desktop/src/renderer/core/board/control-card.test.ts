@@ -788,6 +788,7 @@ describe("controlCard 导读行", () => {
             "algs",
             guidedBook().chunk!,
           ),
+          book: { slug: "algs", short: "算法" },
         },
       },
       mark: "plan",
@@ -946,7 +947,11 @@ describe("controlCard 书房行", () => {
       group: "read",
       side: {
         label: card.accompany,
-        action: { kind: "accompany", prompt: card.accompanyBookPrompt(book().title, "epp", book().chunk!) },
+        action: {
+          kind: "accompany",
+          prompt: card.accompanyBookPrompt(book().title, "epp", book().chunk!),
+          book: { slug: "epp", short: "Epp" },
+        },
       },
       mark: "plan",
       text: "自己读 · Epp Ch1 §1.1–1.4 · pp.10–18",
