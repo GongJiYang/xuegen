@@ -7,6 +7,7 @@ import { shelfGroups, type ShelfGroupItem } from "../../core/board/shelf-groups.
 import { strings } from "../../core/strings.js";
 import { shelfDraftStrings } from "../../core/shelf-draft/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
+import { bookStrings } from "../../core/shelf-book/strings.js";
 import { addBookPrompt, suggestBookSlug } from "../../core/board/control-prompts.js";
 import { ModeMenu } from "./control-shelf-acts.js";
 import { ShellNavContext } from "./tiles-context.js";
@@ -90,6 +91,7 @@ function ShelfLine({
   onViewDigest?: ControlPanelProps["onViewDigest"];
 }) {
   const s = shelfReadingStrings;
+  const nav = useContext(ShellNavContext);
   if (item.kind === "course") {
     return (
       <div className="bear-shelf-line">
@@ -98,6 +100,15 @@ function ShelfLine({
           <small>{s.courseLine(item.row.unread)}</small>
         </span>
         <span className="bear-cp-tag is-course">{s.modes.course}</span>
+        {nav?.openBook && (
+          <button
+            type="button"
+            className="bear-cp-link bear-shelf-open"
+            onClick={() => nav.openBook!(item.row.slug, item.row.short)}
+          >
+            {bookStrings.open}
+          </button>
+        )}
       </div>
     );
   }
@@ -151,6 +162,15 @@ function ShelfLine({
       >
         {s.cardsState(row.cards === "on")}
       </button>
+      {nav?.openBook && (
+        <button
+          type="button"
+          className="bear-cp-link bear-shelf-open"
+          onClick={() => nav.openBook!(row.slug, row.short)}
+        >
+          {bookStrings.open}
+        </button>
+      )}
     </div>
   );
 }

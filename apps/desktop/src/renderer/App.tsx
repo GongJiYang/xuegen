@@ -66,7 +66,7 @@ import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
 import { withActionMarker } from "./core/chat/action-marker.js";
-import { compactStrings } from "./core/course-compact/strings.js"; import { askStrings } from "./core/domain/ask-strings.js";
+import { compactStrings } from "./core/course-compact/strings.js"; import { askStrings } from "./core/domain/ask-strings.js"; import { useBookSession } from "./core/shelf-book/use-book-session.js"; import { bookStrings } from "./core/shelf-book/strings.js";
 
 /** The current month as `YYYY-MM`, for the calendar's initial view. */
 function currentMonth(): string {
@@ -163,7 +163,7 @@ export function App() {
   const requestOpenSessions = sessionList.requestOpen;
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
-  const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true });
+  const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true }); const bookSession = useBookSession({ controller, settings, update, setActiveCourse });
   const domain = useDomain(domainSession.current?.subject ?? null, { citations: true });
   const fold = useControlFold(control.isControl, controller.messages, controller.systemNotes);
   const planbook = useControlPlanbook({
@@ -288,7 +288,7 @@ export function App() {
         ? // The planbook owns this session's left side, so the title says so:
           // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
           strings.control.title(control.cycle) + strings.planbook.titleSuffix
-        : domainSession.current
+        : bookSession.current ? bookSession.current.short : domainSession.current
           ? strings.domain.tabTitle(domainSession.current.title)
           : activeCourse
             ? (courseTitles[activeCourse] ?? activeCourse)
@@ -317,7 +317,7 @@ export function App() {
         />
         <Composer
           streaming={controller.streaming} disabled={controller.disabled}
-          onSend={domainSession.send} onStop={controller.stop}
+          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop}
           carriedDraft={controller.carriedDraft}
           onCarriedDraftTaken={controller.takeCarriedDraft}
           style={sessionStyle.style}
@@ -333,7 +333,7 @@ export function App() {
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
           compactDialog={compact.dialog}
-          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)} placeholder={domainSession.current ? askStrings.placeholder(domainSession.current.title) : undefined}
+          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)} placeholder={bookSession.current ? bookStrings.placeholder(bookSession.current.short) : domainSession.current ? askStrings.placeholder(domainSession.current.title) : undefined}
         />
       </>
     ),
@@ -353,7 +353,7 @@ export function App() {
     thinkingLevel: controller.thinkingLevel,
     thinkingLevels: controller.thinkingLevels,
     onSelectThinking: controller.setThinkingLevel,
-    onNewSession: handleNewSession,
+    onNewSession: handleNewSession, onOpenBook: bookSession.open,
     onOpenSessions: requestOpenSessions,
     sessions: sessionsView,
     pendingSwitch: controller.pendingSwitch,

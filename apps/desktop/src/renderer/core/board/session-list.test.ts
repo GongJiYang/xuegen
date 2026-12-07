@@ -25,6 +25,7 @@ const BASE_CTX: SessionListContext = {
   tzOffsetMinutes: 0,
   controlFiles: [CONTROL],
   courseSessions: { epp: COURSE },
+  bookSessions: {},
   courseNames: { epp: "离散", ctm: "CTM" },
   lessons: {
     "2026-11-08": [{ course: "epp", id: "D2", content: "Ch2 §2.1–2.2：真值表" }],
@@ -85,6 +86,40 @@ describe("roleOfRow", () => {
     )[0]?.rows[0];
     expect(row).toMatchObject({ kind: "domain", slug: "programming-paradigms", tag: "问这门课" });
     expect(roleOfRow(row)).toEqual({ kind: "domain", subject: "programming-paradigms" });
+  });
+
+  it("recognizes a book session by its marker and names it from the short name", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-30-00-000Z_book.jsonl",
+          Date.UTC(2026, 10, 8, 12, 30),
+          withActionMarker("第 1 节讲什么", "book", { slug: "epp", title: "Epp" }),
+          null,
+          2,
+        ),
+      ],
+      ctx({ courseSessions: {}, bookSessions: { epp: `${DIR}/2026-11-08T12-30-00-000Z_book.jsonl` } }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "book", slug: "epp", tag: "书", title: "Epp" });
+    expect(roleOfRow(row)).toEqual({ kind: "book", slug: "epp" });
+  });
+
+  it("recognizes a fresh book session with no marker yet from bookSessions", () => {
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-40-00-000Z_book.jsonl",
+          Date.UTC(2026, 10, 8, 12, 40),
+          "",
+          null,
+          0,
+        ),
+      ],
+      ctx({ courseSessions: {}, bookSessions: { epp: `${DIR}/2026-11-08T12-40-00-000Z_book.jsonl` } }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({ kind: "book", slug: "epp", tag: "书", title: "书" });
+    expect(roleOfRow(row)).toEqual({ kind: "book", slug: "epp" });
   });
 
   it("does not treat a 代读 / 陪读 ask marker as a course row", () => {

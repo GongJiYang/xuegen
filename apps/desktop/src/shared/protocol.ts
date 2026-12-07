@@ -309,7 +309,7 @@ export interface DesktopSettings {
   /** Skills the user turned off; the agent excludes them from its command list. */
   disabledSkills: string[];
   /** The session file each course studies in, keyed by course slug. */
-  courseSessions: Record<string, string>;
+  courseSessions: Record<string, string>; /** 每本书一直用的会话文件，按书页 slug（shelf-1206 ②；不按天换）。 */ bookSessions: Record<string, string>;
   /**
    * The local day (`YYYY-MM-DD`) each course was last opened, keyed by slug.
    *
@@ -393,7 +393,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   skinOptions: {},
   windowBackground: "",
   disabledSkills: [],
-  courseSessions: {},
+  courseSessions: {}, bookSessions: {},
   courseStartedOn: {},
   verifiedOn: {},
   controlSessions: {},
@@ -569,7 +569,7 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
     skinOptions: normalizeSkinOptions(record.skinOptions),
     windowBackground: normalizeBackgroundColor(record.windowBackground),
     disabledSkills: normalizeDisabledSkills(record.disabledSkills),
-    courseSessions: normalizeCourseSessions(record.courseSessions),
+    courseSessions: normalizeCourseSessions(record.courseSessions), bookSessions: normalizeCourseSessions(record.bookSessions),
     courseStartedOn: normalizeCourseStartedOn(record.courseStartedOn),
     verifiedOn: normalizeCourseStartedOn(record.verifiedOn),
     controlSessions: normalizeCourseSessions(record.controlSessions),

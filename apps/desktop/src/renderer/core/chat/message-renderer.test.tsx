@@ -10,6 +10,7 @@ import { afterEach } from "vitest";
 import { MessageRenderer } from "./message-renderer.js";
 import { strings } from "../strings.js";
 import { domainAskMessage } from "../board/domain.js";
+import { bookStrings } from "../shelf-book/strings.js";
 import { withActionMarker, withPreface } from "./action-marker.js";
 import type { ChatMessage } from "@shared/protocol.js";
 import type {
@@ -157,6 +158,36 @@ describe("MessageRenderer user message", () => {
     const body = screen.getByTestId("user-body").textContent ?? "";
     expect(body).toBe("闭包是什么");
     expect(body).not.toContain("/skill:domain");
+    expect(document.querySelector("details")).toBeNull();
+  });
+
+  it("shows a 书的会话 question as the user typed it, not folded", () => {
+    render(
+      <MessageRenderer
+        slots={fakeSlots}
+        content={fakeContent}
+        message={{
+          id: "u4",
+          role: "user",
+          markdown: withActionMarker(
+            `${bookStrings.ask("算法", "algorithms")}这本书第 1 节讲什么？`,
+            "book",
+            { slug: "algorithms", title: "算法" },
+          ),
+          streaming: false,
+          toolCalls: [],
+        }}
+        thinking={false}
+        onRetry={() => undefined}
+        exerciseStatus={() => "open"}
+        onExerciseOpen={() => undefined}
+      />,
+    );
+    const body = screen.getByTestId("user-body").textContent ?? "";
+    expect(body).toBe("这本书第 1 节讲什么？");
+    expect(body).not.toContain("/skill:reading");
+    // The folded 「书的会话 · 算法」 label must not be there either.
+    expect(screen.queryByTestId("user-action")).toBeNull();
     expect(document.querySelector("details")).toBeNull();
   });
 });

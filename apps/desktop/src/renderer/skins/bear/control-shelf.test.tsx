@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { strings } from "../../core/strings.js";
 import { shelfDraftStrings } from "../../core/shelf-draft/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
+import { bookStrings } from "../../core/shelf-book/strings.js";
 import type { ControlPanelProps } from "../contract.js";
 import type { CourseShelfRow, ShelfRow, UnplannedMaterial } from "../../core/board/panel.js";
 import { ShelfTabs } from "./control-shelf-tabs.js";
@@ -316,6 +317,51 @@ describe("Bear 书房书单：按科目分组（shelf-1206 ①）", () => {
     const { onViewDigest } = renderTabs({ onViewDigest: vi.fn() });
     await userEvent.click(screen.getByRole("button", { name: s.digestView }));
     expect(onViewDigest).toHaveBeenCalledWith("models-mark-manson", "Models", 2);
+  });
+
+  it("有外壳跳转时书和主课教材行有「打开 →」，导读 / 没排的资料行没有", async () => {
+    const openBook = vi.fn();
+    render(
+      <ShellNavContext.Provider value={{ openSubject: vi.fn(), openChat: vi.fn(), openBook }}>
+        <ShelfTabs {...panelProps()} />
+      </ShellNavContext.Provider>,
+    );
+    const bookLine = lineOf("Effective C");
+    const courseLine = lineOf("Epp");
+    expect(within(bookLine).getByRole("button", { name: bookStrings.open })).toBeTruthy();
+    expect(within(courseLine).getByRole("button", { name: bookStrings.open })).toBeTruthy();
+    expect(within(lineOf("Davies")).queryByRole("button", { name: bookStrings.open })).toBeNull();
+
+    await userEvent.click(within(bookLine).getByRole("button", { name: bookStrings.open }));
+    expect(openBook).toHaveBeenCalledWith("effective-c", "Effective C");
+    await userEvent.click(within(courseLine).getByRole("button", { name: bookStrings.open }));
+    expect(openBook).toHaveBeenCalledWith("Epp", "Epp");
+  });
+
+  it("导读课行：有 openBook 时也不画「打开 →」", () => {
+    render(
+      <ShellNavContext.Provider
+        value={{ openSubject: vi.fn(), openChat: vi.fn(), openBook: vi.fn() }}
+      >
+        <ShelfList
+          rows={[
+            bookRow({
+              slug: "ds-guide",
+              subject: "data-structures",
+              kind: "guide",
+              line: "2 / 10 节 · 周二、周四",
+            }),
+          ]}
+          shelfCourse={null}
+          unplanned={[]}
+          subjects={[{ id: "data-structures", title: "数据结构与算法" }]}
+          onAsk={vi.fn()}
+          onSetMode={vi.fn()}
+          onSetCards={vi.fn()}
+        />
+      </ShellNavContext.Provider>,
+    );
+    expect(within(lineOf("ds-guide")).queryByRole("button", { name: bookStrings.open })).toBeNull();
   });
 
   it("rows 或 unplanned 还在读时显示「正在读…」", () => {

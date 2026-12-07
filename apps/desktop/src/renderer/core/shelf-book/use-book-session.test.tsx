@@ -1,0 +1,172 @@
+// useBookSession 的测试（shelf-1206 ②）：一本书一个会话，一直用同一个，不按天换；
+// 新开的书的会话不自动发话，用户第一句才套上书的上下文与标记。
+import { useEffect } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render } from "@testing-library/react";
+import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from "@shared/protocol.js";
+import type { ChatMessage } from "@shared/protocol.js";
+import type { ChatController } from "../chat/useChat.js";
+import { setTodayOverride } from "../today.js";
+import { splitActionMarker } from "../chat/action-marker.js";
+import { bookStrings } from "./strings.js";
+import { useBookSession, type BookSession } from "./use-book-session.js";
+
+const TODAY = "2026-11-17";
+
+function settingsWith(bookSessions: Record<string, string>): DesktopSettings {
+  return { ...DEFAULT_DESKTOP_SETTINGS, bookSessions };
+}
+
+function fakeController(overrides: Partial<ChatController> = {}) {
+  return {
+    sessionFile: null,
+    streaming: false,
+    messages: [],
+    sendCommand: vi.fn(),
+    send: vi.fn(),
+    openSession: vi.fn((file: string | null) =>
+      Promise.resolve(file === null ? "/sessions/new-book.jsonl" : file),
+    ),
+    guardSwitch: vi.fn((run: () => void) => run()),
+    ...overrides,
+  } as unknown as ChatController & {
+    send: ReturnType<typeof vi.fn>;
+    openSession: ReturnType<typeof vi.fn>;
+    guardSwitch: ReturnType<typeof vi.fn>;
+  };
+}
+
+let captured: BookSession | null = null;
+
+function Harness({
+  controller,
+  settings,
+  update = vi.fn(),
+  setActiveCourse = vi.fn(),
+}: {
+  controller: ChatController;
+  settings: DesktopSettings;
+  update?: (patch: Partial<DesktopSettings>) => void;
+  setActiveCourse?: (slug: string | null) => void;
+}) {
+  const bookSession = useBookSession({ controller, settings, update, setActiveCourse });
+  useEffect(() => {
+    captured = bookSession;
+  });
+  return null;
+}
+
+beforeEach(() => {
+  setTodayOverride(TODAY);
+  captured = null;
+});
+
+afterEach(() => {
+  setTodayOverride(null);
+  captured = null;
+  vi.restoreAllMocks();
+});
+
+describe("useBookSession — 打开书的会话", () => {
+  it("starts an empty session and remembers its file", async () => {
+    const controller = fakeController();
+    const update = vi.fn();
+    render(<Harness controller={controller} settings={settingsWith({})} update={update} />);
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "book", slug: "epp" });
+    expect(update).toHaveBeenCalledWith({ bookSessions: { epp: "/sessions/new-book.jsonl" } });
+  });
+
+  it("reopens the remembered file without writing settings again", async () => {
+    const controller = fakeController();
+    const update = vi.fn();
+    render(
+      <Harness controller={controller} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} update={update} />,
+    );
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledWith("/sessions/epp.jsonl", {
+      kind: "book",
+      slug: "epp",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("keeps the same file when the book is opened again later", async () => {
+    const controller = fakeController();
+    const update = vi.fn();
+    const first = render(<Harness controller={controller} settings={settingsWith({})} update={update} />);
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+
+    // The next day the settings carry the file the first open remembered.
+    setTodayOverride("2026-11-18");
+    first.rerender(
+      <Harness controller={controller} settings={settingsWith({ epp: "/sessions/new-book.jsonl" })} update={update} />,
+    );
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenLastCalledWith("/sessions/new-book.jsonl", {
+      kind: "book",
+      slug: "epp",
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the pending book while the fresh session is empty", async () => {
+    const controller = fakeController({ sessionFile: "/sessions/new-book.jsonl" });
+    render(<Harness controller={controller} settings={settingsWith({})} />);
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    expect(captured?.current).toEqual({ slug: "epp", short: "Epp" });
+  });
+});
+
+describe("useBookSession — 第一句带书的上下文", () => {
+  it("wraps only the first message, then sends as typed", async () => {
+    const controller = fakeController({ sessionFile: "/sessions/new-book.jsonl" });
+    const view = render(<Harness controller={controller} settings={settingsWith({})} />);
+    await act(async () => {});
+    act(() => captured?.open("epp", "Epp"));
+    await act(async () => {});
+    act(() => captured?.send("第 2 段讲什么"));
+    const sent = controller.send.mock.calls[0]?.[0] as string;
+    expect(sent.startsWith("/skill:reading 这是《Epp》")).toBe(true);
+    expect(sent.endsWith("⟦xuegen:book|epp|Epp⟧")).toBe(true);
+    expect(splitActionMarker(sent).body.endsWith("第 2 段讲什么")).toBe(true);
+
+    // Once the marked first message is in the transcript, later sends are raw.
+    (controller as unknown as { messages: ChatMessage[] }).messages = [
+      { id: "m1", role: "user", markdown: sent, streaming: false, toolCalls: [] },
+    ];
+    view.rerender(<Harness controller={controller} settings={settingsWith({})} />);
+    act(() => captured?.send("再问一句"));
+    expect(controller.send).toHaveBeenLastCalledWith("再问一句");
+  });
+
+  it("sends as typed outside a pending book session", () => {
+    const controller = fakeController();
+    render(<Harness controller={controller} settings={settingsWith({})} />);
+    act(() => captured?.send("你好"));
+    expect(controller.send).toHaveBeenCalledWith("你好");
+  });
+
+  it("names the book from the marker of an existing transcript", () => {
+    const message: ChatMessage = {
+      id: "m1",
+      role: "user",
+      markdown: `${bookStrings.ask("Epp", "epp")}问\n⟦xuegen:book|epp|Epp⟧`,
+      streaming: false,
+      toolCalls: [],
+    };
+    render(
+      <Harness controller={fakeController({ messages: [message] })} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} />,
+    );
+    expect(captured?.current).toEqual({ slug: "epp", short: "Epp" });
+  });
+});

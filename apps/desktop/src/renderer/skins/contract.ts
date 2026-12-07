@@ -283,7 +283,7 @@ export interface ShellProps {
   /** Toggle the planbook's chat column. */
   onToggleChat(): void;
   /** The toggle's own label when it does something other than show / hide the chat (科目页的「问这门课」). */
-  chatLabel?: string;
+  chatLabel?: string; /** 书房「打开 →」：打开一本书一直用的会话（shelf-1206 ①）。 */ onOpenBook?: (slug: string, short: string) => void;
 }
 
 /** The panel view models the Shell places in its side windows. */
