@@ -8,7 +8,7 @@
  * `strings.panel` and `strings.planbook`, styles only use Bear tokens.
  */
 
-import { Fragment, useContext, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useRef } from "react";
 import type { ControlPanelProps } from "../contract.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { strings } from "../../core/strings.js";
@@ -16,10 +16,11 @@ import { PlanbookBody } from "./planbook.js";
 import { ChangesBanner } from "./changes-banner.js";
 import { NextCycleBanner, NextCycleWizard } from "./next-cycle.js";
 import { DomainStrip } from "./domain-strip.js";
-import { Cards, Progress, WeekControls } from "./control-panel-blocks.js";
+import { Block, Cards, Progress, WeekControls } from "./control-panel-blocks.js";
 import { StudiedRow } from "./studied-row.js";
 import { RecallBlock } from "./recall-block.js";
 import { RoutinePage } from "./routine-page.js";
+import { routineStrings } from "../../core/board/routine-strings.js";
 import { ShelfTabs } from "./control-shelf-tabs.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
 import { NavSectionContext, showBlock } from "./nav-section.js";
@@ -78,33 +79,6 @@ export function StatusStrip({
         </button>
       </span>
     </nav>
-  );
-}
-
-function Block({
-  id,
-  title,
-  caption,
-  actions,
-  children,
-}: {
-  id?: string;
-  title: string;
-  // `string | undefined` (not just optional): the 今天 block passes the day's
-  // caption straight through, which is undefined while the day is loading.
-  caption?: string | undefined;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="bear-cp-block" id={id}>
-      <header className="bear-cp-head">
-        <h2>{title}</h2>
-        {caption !== undefined && <span className="bear-cp-meta">{caption}</span>}
-        {actions !== undefined && <span className="bear-cp-head-acts">{actions}</span>}
-      </header>
-      {children}
-    </section>
   );
 }
 
@@ -176,7 +150,9 @@ export function ControlPanel(props: ControlPanelProps) {
         />
       )}
       {showBlock(section, "routine") && (
-        <RoutinePage routine={props.routine ?? null} onEdit={props.onRoutineEdit} />
+        <Block id="bear-cp-routine" title={routineStrings.pageTitle} caption={routineStrings.pageSub}>
+          <RoutinePage routine={props.routine ?? null} onEdit={props.onRoutineEdit} />
+        </Block>
       )}
       {showBlock(section, "today") && (
         <Block

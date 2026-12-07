@@ -55,7 +55,7 @@ function AddForm(props: {
             setDuplicate(false);
           }}
         />
-        <button type="submit" className="bear-cp-link">
+        <button type="submit" className="bear-btn-primary">
           {routineStrings.add}
         </button>
       </form>
@@ -188,7 +188,7 @@ function ItemRow(props: {
       </span>
       <button
         type="button"
-        className="bear-cp-link bear-rt-del"
+        className="bear-rt-del"
         onClick={() => {
           if (window.confirm(routineStrings.confirmRemove(item.name))) onEdit?.("remove", item.name);
         }}
@@ -223,7 +223,6 @@ export function RoutinePage(props: {
   };
   return (
     <section className="bear-rt" aria-label={routineStrings.pageTitle}>
-      <h2 className="bear-rt-h">{routineStrings.pageTitle}</h2>
       {routine.items.length === 0 ? (
         <>
           <AddForm items={routine.items} onEdit={onEdit} />
@@ -231,7 +230,6 @@ export function RoutinePage(props: {
         </>
       ) : (
         <>
-          <p className="bear-rt-sub">{routineStrings.pageSub}</p>
           <ul className="bear-rt-list">
             {routine.items.map((item, index) => (
               <ItemRow

@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { RoutineState } from "@shared/routine.js";
 import { RoutinePage } from "./routine-page.js";
+import { routineStrings } from "../../core/board/routine-strings.js";
 
 afterEach(cleanup);
 
@@ -158,6 +159,27 @@ describe("RoutinePage", () => {
     expect(cells[0]?.getAttribute("title")).toBe("11-29 · 做了");
     expect(cells[1]?.getAttribute("title")).toBe("11-30 · 没做");
     expect(cells[2]?.getAttribute("title")).toBe("12-01 · 不用做");
+  });
+
+  it("添加框是 .bear-rt-add 里的 input，按钮和书房一样是 bear-btn-primary（#329 返修）", () => {
+    const { container } = render(<RoutinePage routine={state()} onEdit={vi.fn()} />);
+    const form = container.querySelector("form.bear-rt-add");
+    if (form === null) throw new Error("没有 .bear-rt-add");
+    const input = form.querySelector("input");
+    expect(input?.getAttribute("placeholder")).toBe(routineStrings.addPlaceholder);
+    expect(form.querySelector("button")?.className).toBe("bear-btn-primary");
+    // 页面不再自己写一遍标题和说明：标题 / caption 由外层 Block 给。
+    expect(container.querySelector("h2")).toBeNull();
+    expect(container.querySelector(".bear-rt-sub")?.textContent).not.toBe(routineStrings.pageSub);
+  });
+
+  it("每行的星期圆点在 .bear-rt-days 里，删除是独立一个按钮", () => {
+    const { container } = render(<RoutinePage routine={state()} onEdit={vi.fn()} />);
+    for (const item of container.querySelectorAll(".bear-rt-item")) {
+      expect(item.querySelectorAll(".bear-rt-days .bear-rt-day")).toHaveLength(7);
+      expect(item.querySelector(".bear-rt-name")?.nextElementSibling?.className).toBe("bear-rt-days");
+      expect(item.lastElementChild?.className).toContain("bear-rt-del");
+    }
   });
 
   it("加载中显示占位文字", () => {
