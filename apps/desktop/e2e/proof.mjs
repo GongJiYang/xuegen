@@ -125,8 +125,19 @@ async function start() {
   const root = resolve(named.root);
   guardRoot(root);
   mkdirSync(join(root, "workspace"), { recursive: true });
-  const env = { ...process.env, XUEGEN_HOME: join(root, "home"), XUEGEN_DESKTOP_CWD: join(root, "workspace") };
+  const env = { ...process.env };
+  // Do not let the launching shell's model credentials reach the test window:
+  // otherwise `listAvailableModels` counts env-only providers (a dozen Claude
+  // models) that the app started from the Dock would never see. Keep in sync
+  // with SECRET_ENV_RE in src/agent/secret-env.ts.
+  const secretEnvRe = /(API_KEY|_TOKEN|_SECRET|SECRET_KEY|PASSWORD|ACCESS_KEY)$/i;
+  for (const name of Object.keys(env)) {
+    if (secretEnvRe.test(name)) delete env[name];
+  }
+  delete env.ANTHROPIC_BASE_URL;
   delete env.NODE_OPTIONS;
+  env.XUEGEN_HOME = join(root, "home");
+  env.XUEGEN_DESKTOP_CWD = join(root, "workspace");
   const ankiPort = Number(named.anki ?? 18765);
   env.XUEGEN_ANKI_URL = `http://127.0.0.1:${ankiPort}`;
   if (named.today) env.XUEGEN_TODAY = named.today;

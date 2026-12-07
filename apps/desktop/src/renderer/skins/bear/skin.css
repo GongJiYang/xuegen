@@ -940,6 +940,9 @@
 [data-skin="bear"] .bear-submenu {
   padding: var(--sp-1) 0;
   min-width: 12em;
+  max-height: min(var(--radix-dropdown-menu-content-available-height, 70vh), 70vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 [data-skin="bear"] .bear-menu [role="menuitem"],
 [data-skin="bear"] .bear-menu [role="menuitemcheckbox"],
@@ -968,6 +971,13 @@
   height: 1px;
   background: var(--rule);
   margin: 0.3em 0;
+}
+[data-skin="bear"] .bear-menu-label {
+  padding: 6px 12px 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--soft);
+  font-weight: 600;
 }
 [data-skin="bear"] .bear-check {
   width: 1em;
