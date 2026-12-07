@@ -15,6 +15,16 @@ describe("askSuggestions", () => {
     ]);
   });
 
+  it("asks one compound name what its difference is, without a second name", () => {
+    expect(
+      askSuggestions(["声明性", "迭代计算与递归计算", "差异列表", "抽象机与操作语义"]),
+    ).toEqual([
+      "声明性是什么意思？",
+      "迭代计算与递归计算有什么区别？",
+      "抽象机与操作语义解决了什么问题？",
+    ]);
+  });
+
   it("asks only the first question when the subject has two names", () => {
     expect(askSuggestions(["声明性", "递归计算"])).toEqual(["声明性是什么意思？"]);
   });

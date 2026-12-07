@@ -29,7 +29,9 @@ export function askSuggestions(terms: string[]): string[] {
   const [p0, p1, p2, p3] = names;
   const out: string[] = [];
   if (p0 !== undefined) out.push(`${p0}是什么意思？`);
-  if (p1 !== undefined && p2 !== undefined) out.push(`${p1}和${p2}差在哪？`);
+  // 页名本身已经是「A 与 B」时，再和别的页拼成「A 与 B 和 C」读不通，改问它自己有什么区别。
+  if (p1 !== undefined && /[与和及、]/.test(p1)) out.push(`${p1}有什么区别？`);
+  else if (p1 !== undefined && p2 !== undefined) out.push(`${p1}和${p2}差在哪？`);
   if (p3 !== undefined) out.push(`${p3}解决了什么问题？`);
   return out;
 }
