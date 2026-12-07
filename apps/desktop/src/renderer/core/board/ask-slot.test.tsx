@@ -93,7 +93,7 @@ describe("AskSlot", () => {
       "声明性解决了什么问题？",
     ]);
     expect(captured.props?.onAsk).toBe(domainSession.send);
-    expect(typeof captured.props?.onOpenConcepts).toBe("function");
+    expect(captured.props?.subjectId).toBe("pp");
   });
 
   it("offers no 问法 once the session has messages", () => {

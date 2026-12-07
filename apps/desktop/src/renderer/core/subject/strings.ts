@@ -29,8 +29,11 @@ export const subjectStrings = {
   cite: "出处",
   whichLesson: "哪次课",
   askIntro: "按这一科的库内容回答；库外的会标明。",
-  askButton: "问这门课 →",
-  askEmpty: "还没问过这一科。",
+  askSend: "问 →",
+  askedBefore: "问过的",
+  askTop: "问这门课",
+  askWhen: (today: boolean, date: string, time: string): string =>
+    today ? `今天 ${time}` : `${date.slice(5)} ${time}`,
   shelf: "去书房 →",
   noTextbook: "没有主线教材",
 } as const;

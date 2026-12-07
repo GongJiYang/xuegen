@@ -84,6 +84,7 @@ describe("其他位置的会话", () => {
     slug: null,
     tag: "自由",
     title: "问",
+    question: null,
     count: 5,
     current: false,
   };

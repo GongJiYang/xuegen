@@ -299,7 +299,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
             terms: item.terms,
             fresh: freshPages(item.latest, todayKey()), courses: item.courses,
           })),
-    onOpenDomain: (id, title) => input.domainSession.open(id, title),
+    onOpenDomain: (id, title, question) => input.domainSession.open(id, title, question),
     ...(nextCycle === undefined ? {} : { nextCycle }),
     courseStop,
   };

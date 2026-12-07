@@ -5,9 +5,8 @@
 
 import type { ReactNode } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
-import type { DomainGlossary } from "@shared/data-protocol.js";
 import type { SkinModule } from "../../skins/contract.js";
-import { askSuggestions, type AskIntroProps } from "../domain/ask-intro.js";
+import { askSuggestions, glossaryTerms, type AskIntroProps } from "../domain/ask-intro.js";
 import { askStrings } from "../domain/ask-strings.js";
 import type { DomainSession } from "./use-domain-session.js";
 import type { DomainState } from "./use-domain.js";
@@ -20,34 +19,20 @@ export interface AskSlotProps {
   messages: readonly ChatMessage[];
 }
 
-/** The subject's concept pages, newest group first, then the ungrouped tail. */
-function pagesOf(glossary: DomainGlossary): string[] {
-  const entries = [...glossary.groups.flatMap((group) => group.terms), ...glossary.other];
-  const paths = new Set<string>();
-  const names: string[] = [];
-  for (const entry of entries) {
-    if (entry.kind !== "page" || paths.has(entry.path)) continue;
-    paths.add(entry.path);
-    names.push(entry.term);
-  }
-  return names;
-}
-
 export function AskSlot({ skin, domainSession, domain, messages }: AskSlotProps): ReactNode {
   const { AskIntro } = skin.slots;
   const open = domainSession.current;
   if (AskIntro === undefined || open === null) return null;
   const glossary = domain.glossary;
-  const terms = glossary === null || glossary === "failed" ? null : pagesOf(glossary);
+  const terms = glossary === null || glossary === "failed" ? null : glossaryTerms(glossary);
   const empty = messages.length === 0;
   const props: AskIntroProps = {
     title: open.title,
+    subjectId: open.subject,
     scope: terms === null ? null : askStrings.scope(terms.length),
     suggestions: terms === null || !empty ? [] : askSuggestions(terms),
     empty,
     onAsk: domainSession.send,
-    // 2/2 接科目页「知识点」页签
-    onOpenConcepts: () => {},
   };
   return <AskIntro {...props} />;
 }

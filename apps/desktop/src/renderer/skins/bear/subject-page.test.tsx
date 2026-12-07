@@ -14,9 +14,10 @@ import type { SubjectOutlineView, CourseOutline } from "../../core/subject/outli
 import type { DomainState } from "../../core/board/use-domain.js";
 import type { DomainSection } from "../../core/board/domain.js";
 import { subjectStrings } from "../../core/subject/strings.js";
+import { askStrings } from "../../core/domain/ask-strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { setTodayOverride } from "../../core/today.js";
-import { SubjectPage } from "./subject-page.js";
+import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
 
 const outlineMock = vi.hoisted(() => ({ useSubjectOutline: vi.fn() }));
 const domainMock = vi.hoisted(() => ({ useDomain: vi.fn() }));
@@ -156,21 +157,33 @@ function view(overrides: Partial<SubjectOutlineView> = {}): SubjectOutlineView {
   };
 }
 
-function renderPage(overrides: { onAsk?: () => void; onContinue?: () => void; onOpenShelf?: () => void; onStudyAhead?: (slug: string, lessonId: string) => void } = {}) {
+function renderPage(overrides: {
+  onAsk?: (question?: string) => void;
+  onContinue?: () => void;
+  onOpenShelf?: () => void;
+  onStudyAhead?: (slug: string, lessonId: string) => void;
+  askSessions?: SubjectPageProps["askSessions"];
+  startTab?: SubjectPageProps["startTab"];
+} = {}) {
   const onAsk = overrides.onAsk ?? vi.fn();
   const onContinue = overrides.onContinue ?? vi.fn();
   const onOpenShelf = overrides.onOpenShelf ?? vi.fn();
   const onStudyAhead = overrides.onStudyAhead ?? vi.fn();
+  const askSessions = overrides.askSessions ?? [
+    { file: "d1.md", title: "全称例示是什么？", time: "10:12", date: "2026-11-17" },
+    { file: "d0.md", title: "量词顺序是什么？", time: "21:30", date: "2026-12-04" },
+  ];
   const rendered = render(
     <SubjectPage
       subjectId="discrete-math"
       title="离散数学"
       onAsk={onAsk}
-      askSessions={[{ file: "d1.md", title: "问：量词", time: "09:30" }]}
+      askSessions={askSessions}
       onPickSession={vi.fn()}
       onContinue={onContinue}
       onOpenShelf={onOpenShelf}
       onStudyAhead={onStudyAhead}
+      {...(overrides.startTab === undefined ? {} : { startTab: overrides.startTab })}
       renderMarkdown={(markdown) => <div data-testid="md">{markdown}</div>}
     />,
   );
@@ -256,14 +269,71 @@ describe("科目页 知识点", () => {
 });
 
 describe("科目页 问这门课", () => {
-  it("说明之后点「问这门课 →」调 onAsk，并列出这科的会话", async () => {
+  it("页签里直接输入：输入框写着「问离散数学里的词或概念…」，空着时「问 →」禁用", async () => {
+    const { container } = renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
+    const input = screen.getByPlaceholderText(askStrings.placeholder("离散数学"));
+    expect(input.className).toBe("bear-sp-askinput");
+    expect(screen.getByText(subjectStrings.askIntro)).toBeTruthy();
+    expect(container.querySelector(".bear-sp-askbox")).not.toBeNull();
+    const send = screen.getByRole("button", { name: subjectStrings.askSend });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("输入问题回车调 onAsk，并清空输入框", async () => {
     const onAsk = vi.fn();
     renderPage({ onAsk });
     await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
-    expect(screen.getByText(subjectStrings.askIntro)).toBeTruthy();
-    expect(screen.getByText("问：量词")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: subjectStrings.askButton }));
-    expect(onAsk).toHaveBeenCalledTimes(1);
+    const input = screen.getByPlaceholderText(askStrings.placeholder("离散数学"));
+    await userEvent.type(input, "全称例示是什么{Enter}");
+    expect(onAsk).toHaveBeenCalledWith("全称例示是什么");
+    expect((input as HTMLInputElement).value).toBe("");
+  });
+
+  it("有词表时给出问法，点第一句调 onAsk", async () => {
+    const onAsk = vi.fn();
+    domainMock.useDomain.mockReturnValue(
+      domain({
+        glossary: {
+          subject: "discrete-math",
+          title: "离散数学",
+          summary: null,
+          groups: [],
+          other: [
+            { term: "全称例示", en: null, path: "concepts/050-uni.md", page: "全称例示", kind: "page", definition: null },
+            { term: "量词顺序", en: null, path: "concepts/020-order.md", page: "量词顺序", kind: "page", definition: null },
+          ],
+        },
+      }),
+    );
+    const { container } = renderPage({ onAsk });
+    await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
+    const chips = [...container.querySelectorAll(".bear-sp-ask-chips .bear-ask-chip")];
+    expect(chips.length).toBeGreaterThan(0);
+    await userEvent.click(chips[0] as Element);
+    expect(onAsk).toHaveBeenCalledWith(chips[0]?.textContent);
+  });
+
+  it("没问过这一科时不画「问过的」", async () => {
+    renderPage({ askSessions: [] });
+    await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
+    expect(screen.queryByText(subjectStrings.askedBefore)).toBeNull();
+    expect(document.querySelector(".bear-sp-sessions")).toBeNull();
+  });
+
+  it("问过的：今天的行写「今天 10:12」，别的天写「12-04 21:30」", async () => {
+    const { container } = renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
+    expect(screen.getByText(subjectStrings.askedBefore)).toBeTruthy();
+    const times = [...container.querySelectorAll(".bear-sp-session-time")].map((node) => node.textContent);
+    expect(times).toEqual(["今天 10:12", "12-04 21:30"]);
+    const titles = [...container.querySelectorAll(".bear-sp-session-title")].map((node) => node.textContent);
+    expect(titles).toEqual(["全称例示是什么？", "量词顺序是什么？"]);
+  });
+
+  it("startTab 指向知识点页签时一打开就在那一页", () => {
+    renderPage({ startTab: "concepts" });
+    expect(screen.getByRole("button", { name: /知识点/ }).className).toContain("is-on");
   });
 });
 
