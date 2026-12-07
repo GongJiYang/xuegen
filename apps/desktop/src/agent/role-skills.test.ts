@@ -38,15 +38,33 @@ describe("roleSkillFilter", () => {
     );
   });
 
+  it("loads only the book skills for a book session", () => {
+    expect(ROLE_SKILLS.book).toEqual(["reading", "teach", "wiki-save"]);
+    expect(kept({ kind: "book", slug: "epp" }, ["reading", "teach", "wiki-save"])).toEqual([
+      "reading",
+      "teach",
+      "wiki-save",
+    ]);
+  });
+
   it("keeps a user-installed skill for every role", () => {
     for (const role of [
       { kind: "control" },
       { kind: "course", slug: "ctm" },
       { kind: "domain", subject: "discrete-math" },
       { kind: "free" },
+      { kind: "book", slug: "epp" },
     ] as const) {
       expect(roleSkillFilter(role)("my-own-skill")).toBe(true);
     }
+  });
+});
+
+describe("roleSkillFilter — 书的会话", () => {
+  it("allows reading / teach / wiki-save and refuses the rest", () => {
+    const filter = roleSkillFilter({ kind: "book", slug: "epp" });
+    for (const name of ["reading", "teach", "wiki-save"]) expect(filter(name), name).toBe(true);
+    for (const name of ["course", "cycle-plan", "domain"]) expect(filter(name), name).toBe(false);
   });
 });
 
@@ -54,6 +72,13 @@ describe("rolePrompt", () => {
   it("names the course slug in the course sentence", () => {
     expect(rolePrompt({ kind: "course", slug: "ctm" }, "/v")).toContain("ctm");
     expect(rolePrompt({ kind: "course", slug: "ctm" }, "/v")).toContain("课程会话");
+  });
+
+  it("names the book slug and page citation rule in the book sentence", () => {
+    const prompt = rolePrompt({ kind: "book", slug: "epp" }, "/v");
+    expect(prompt).toContain("epp");
+    expect(prompt).toContain("书内页码");
+    expect(prompt).toContain("/v");
   });
 
   it("names the subject in the domain sentence", () => {

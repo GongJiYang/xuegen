@@ -62,6 +62,7 @@ const ROLE_WRITE: Record<SessionRole["kind"], readonly (keyof RulePaths)[]> = {
   course: ["subjects"],
   domain: [],
   free: ["knowledge"],
+  book: ["knowledge"],
 };
 
 /**

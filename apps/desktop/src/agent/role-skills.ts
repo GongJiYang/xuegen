@@ -29,6 +29,7 @@ export const ROLE_SKILLS: Record<SessionRole["kind"], readonly string[]> = {
   course: ["course", "teach", "diagram", "wiki-save"],
   domain: ["domain", "diagram", "wiki-save"],
   free: ["teach", "reading", "diagram", "wiki-save", "article"],
+  book: ["reading", "teach", "wiki-save"],
 };
 
 const builtin = new Set<string>(BUILTIN_SKILLS);
@@ -54,6 +55,8 @@ function roleSentence(role: SessionRole): string {
       return `本会话是领域会话（科目 ${role.subject}）：只回答这个科目里的问题，先查概念页、科目页和课程记录；库里没有的先说明再答。`;
     case "free":
       return "本会话是自由会话：按 teach 技能讲解，不写课程页、不改计划。";
+    case "book":
+      return `本会话是书的会话（书 ${role.slug}）：只按这本书回答，每个要点后标书内页码（如 p.22、pp.23–25）；书里没有的要明说是推断。代读、陪读、写要点照 reading 技能做；不讲课、不改课程页和排期。`;
   }
 }
 

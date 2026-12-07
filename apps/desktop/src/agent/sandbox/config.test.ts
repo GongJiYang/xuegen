@@ -47,11 +47,13 @@ const nothing = (): boolean => false;
 const controlRole: SessionRole = { kind: "control" };
 const courseRole: SessionRole = { kind: "course", slug: "discrete-math-epp" };
 const freeRole: SessionRole = { kind: "free" };
+const bookRole: SessionRole = { kind: "book", slug: "epp" };
 
 const ROLES: readonly { name: string; role: SessionRole }[] = [
   { name: "control", role: controlRole },
   { name: "course", role: courseRole },
   { name: "free", role: freeRole },
+  { name: "book", role: bookRole },
 ];
 
 /** `RulePaths` 的键；用于遍历「每个键取一个代表路径」。 */
@@ -318,5 +320,18 @@ describe("sandboxConfigFor — 领域会话只读", () => {
     // denyRead（凭据）与 denyWrite（受保护位置）照旧。
     expect(pathsOf(config.filesystem.denyRead)).toEqual(deniedReadPaths(roots, canon));
     expect(pathsOf(config.filesystem.denyWrite)).toEqual(expect.arrayContaining([R, H, `${V}/wiki/courses`]));
+  });
+});
+
+describe("sandboxConfigFor — 书的会话写清单与自由会话相同", () => {
+  it("book 的 allowWrite 与 free 完全一致", () => {
+    const book = sandboxConfigFor(bookRole, roots, canon);
+    const free = sandboxConfigFor(freeRole, roots, canon);
+    expect(new Set(pathsOf(book.filesystem.allowWrite))).toEqual(new Set(pathsOf(free.filesystem.allowWrite)));
+    // 概念页可写；课程页、周期、科目页不可写（与 guard 一致）。
+    expect(sandboxAllowsWrite(book, `${V}/wiki/knowledge/concepts/x.md`)).toBe(true);
+    for (const path of [`${V}/wiki/courses/epp.md`, `${V}/wiki/cycles/c1.md`, `${V}/wiki/subjects/x.md`]) {
+      expect(sandboxAllowsWrite(book, path), path).toBe(false);
+    }
   });
 });

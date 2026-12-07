@@ -59,6 +59,11 @@ export function roleFromHints(hints: SessionRoleHints): SessionRole {
     if (!marker) continue;
     // 领域会话的标记同样带一个 slug 位（科目 id），先于通用的课程分支判。
     if (marker[1] === "domain" && marker[2] !== undefined) return { kind: "domain", subject: marker[2] };
+    // 书的会话的标记同样带 slug 位（书页 slug），先于课程分支判，和代读 / 陪读的
+    // `ask` / `accompany` 区分开（那两个不是书的会话）。
+    if (marker[1] === "book" && marker[2] !== undefined && SLUG.test(marker[2])) {
+      return { kind: "book", slug: marker[2] };
+    }
     // Only a course action marker names a course: 代读 / 陪读 (`ask`, `accompany`,
     // `clip`, …) also fill the second slot with a book slug.
     if (marker[2] !== undefined && isCourseSessionAction(marker[1] ?? null)) {
