@@ -16,6 +16,7 @@ import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from
 import { splitStyleTag } from "./style-prefix.js";
 import { stripLeadingNote } from "./strip-note.js";
 import { domainQuestion } from "../board/domain.js";
+import { bookQuestion } from "../shelf-book/book.js";
 import type { ContentNode } from "../content/nodes.js";
 import type { QuestionStatus } from "../exercise/answer-state.js";
 import type { ContentRenderers, SkinSlots } from "../../skins/contract.js";
@@ -104,7 +105,13 @@ export function MessageRenderer({
       const marked = splitActionMarker(text);
       // A 领域 question keeps the user's words in the clear: the wrapper only exists
       // on the wire, while old 打开领域 messages still fold to their label.
-      const asked = marked.action === "domain" ? domainQuestion(marked.body, marked.slug, marked.courseTitle) : null;
+      // 书的会话的第一句同理. （领域、书两处都是同一个形状：包装 + 原话。）
+      const asked =
+        marked.action === "domain"
+          ? domainQuestion(marked.body, marked.slug, marked.courseTitle)
+          : marked.action === "book"
+            ? bookQuestion(marked.body, marked.slug, marked.courseTitle)
+            : null;
       const label =
         asked !== null
           ? null
