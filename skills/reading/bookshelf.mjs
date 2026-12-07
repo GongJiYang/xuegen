@@ -64,7 +64,7 @@ import {
   parsePageList,
 } from "./shelf-after.mjs";
 import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
-import { markSubjectScheduled } from "./shelf-subject.mjs";
+import { markSubjectScheduled, sourceTarget, subjectsBySource } from "./shelf-subject.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
 // 页码列表的解析与格式化挪在 shelf-after.mjs（课后读与 coreOverlap 共用），这里继续导出。
@@ -945,6 +945,7 @@ function compareBooks(a, b) {
 
 async function commandList(vault, options, today) {
   const books = await loadBooks(vault);
+  const bySource = await subjectsBySource(vault);
   const queue = queueSpans(books, today);
   const range = scheduleRange(options);
   const items = books.map(({ slug, page }) => {
@@ -990,9 +991,11 @@ async function commandList(vault, options, today) {
     };
     // 所有书都带 days 原串（没写为 null）；读法的日程信息下面再补。
     item.days = field(page, "days") || null;
-    // 导读书带科目与节奏信息（subject / limit 分钟 / nextDay 下一个导读日）。
+    // 每本书都带科目（书房按科目分组，shelf-1206 ①）：书页 subject: 优先，否则看科目页的资料行链着哪本。
+    const target = sourceTarget(field(page, "source"));
+    item.subject = view.subject ?? (target === null ? null : (bySource.get(target) ?? null));
+    // 导读书带节奏信息（limit 分钟 / nextDay 下一个导读日）。
     if (view.slot === "guided") {
-      item.subject = view.subject;
       item.limit = view.limit;
       item.nextDay = view.nextDay;
     }

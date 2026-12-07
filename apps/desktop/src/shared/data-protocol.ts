@@ -249,8 +249,9 @@ export interface ShelfListItem extends ShelfReadingFields {
   title: string;
   short: string;
   slot: "planned" | "free" | "guided";
-  /** 导读 books only: frontmatter subject / weekday pattern / minute limit / next day. */
+  /** The book's subject slug: frontmatter `subject:`, else the subject page whose materials link its `source:`; null when neither (12-07). */
   subject?: string | null;
+  /** 导读 books only: weekday pattern / minute limit / next day. */
   days?: string | null;
   limit?: number | null;
   nextDay?: string | null;
