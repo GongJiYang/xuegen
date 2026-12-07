@@ -309,7 +309,7 @@ export function App() {
           intro={intro}
           systemNotes={fold.systemNotes}
           activity={activity}
-          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open}
+          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open} book={bookSession.panel.view} onBookAsk={bookSession.panel.ask} onBookDigest={bookSession.panel.digest}
           renderMessage={(message, thinking) => (
             <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry}
               exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />
@@ -318,8 +318,8 @@ export function App() {
         <Composer
           streaming={controller.streaming} disabled={controller.disabled}
           onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop}
-          carriedDraft={controller.carriedDraft}
-          onCarriedDraftTaken={controller.takeCarriedDraft}
+          carriedDraft={bookSession.panel.draft ?? controller.carriedDraft}
+          onCarriedDraftTaken={bookSession.takeDraft}
           style={sessionStyle.style}
           onStyle={sessionStyle.select}
           commandsOpen={slash.open}

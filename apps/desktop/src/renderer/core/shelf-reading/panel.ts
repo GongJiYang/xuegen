@@ -1,5 +1,6 @@
 /** 读书重设计（reading-redesign-1203）给总控面板的字段，`ControlPanelProps` 里都可选。 */
 import type { PaperList, PaperPriority, ShelfCards, ShelfMode } from "@shared/shelf-reading.js";
+export type { BookThreadProps } from "../shelf-book/book-view.js";
 
 export interface ShelfReadingProps {
   /** 书房·论文：待读 / 读完；加载中或出错为 null（论文栏写「加载中」）。 */

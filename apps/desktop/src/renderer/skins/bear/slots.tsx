@@ -52,7 +52,7 @@ import { ChangeRow, changeRowsByMessage } from "./change-row.js";
 import { DraftCard } from "./draft-card.js";
 import { TodayCardContext } from "./today-context.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
-import { StudyPanel } from "./study-panel.js"; import { readHidden } from "./pin-rail.js";
+import { SideStudy } from "./book-panel.js"; import { readHidden } from "./pin-rail.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -99,7 +99,7 @@ export function Thread({
   onOpenAnswers,
   header,
   older,
-  feed,
+  feed, book, onBookAsk, onBookDigest,
 }: ThreadProps) {
   const paneRef = useRef<HTMLDivElement | null>(null); const presence = usePresence(activity, 160);
   // Restore the reading position across a skin switch (core remembers it).
@@ -144,7 +144,7 @@ export function Thread({
   const drafts = todayCard !== null ? feed?.drafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
-  const showStudy = todayCard === null && (pin !== null || (answerPanel ?? null) !== null);
+  const showStudy = todayCard === null && (book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
@@ -212,8 +212,8 @@ export function Thread({
         {messages.length > 0 && cardIndex === messages.length && card}
       </div>
       {showStudy && (
-        <StudyPanel
-          pin={pin}
+        <SideStudy
+          pin={pin} book={book} onBookAsk={onBookAsk} onBookDigest={onBookDigest}
           answerPanel={answerPanel ?? null}
           onOpenAnswers={onOpenAnswers}
           onHiddenChange={setStudyHidden}

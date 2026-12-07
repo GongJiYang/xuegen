@@ -14,4 +14,5 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `today-context.ts` / `tiles-context.ts`：侧栏页面共享的今日卡片与统计角标上下文。
 - `composer.tsx` / `slash-menu.tsx` / `tool-dock.tsx`：输入区、`/` 菜单、工具条。工具条仅用于契约测试，抽屉已不再渲染标签条。
 - `today-panel.tsx` 等 `*-panel.tsx` 与 `day-editor.tsx`：BE-2 完善前的最小可用版。
+- `book-panel.tsx`：书的会话右栏（分段 | 要点），与 `study-panel.tsx` 共用外壳插槽与页签样式；`SideStudy` 在书与非书会话之间切换。
 - `assets/`：`xuegen-head.png`（学根头像，侧栏与应用图标共用）；`bear-diagram-mono.woff2`（代码与字符图的半宽等宽字体，Iosevka 子集，SIL OFL 1.1，许可见 `OFL-Iosevka.txt`；由 `apps/desktop/scripts/make-bear-diagram-font.py` 生成）。

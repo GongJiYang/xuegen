@@ -10,6 +10,7 @@ import type { ChatController } from "../chat/useChat.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { bookOf } from "./book.js";
 import { bookStrings } from "./strings.js";
+import { useBookPanel, type BookPanel } from "./use-book-panel.js";
 
 export interface BookSession {
   /** The open book session's slug and short name, else null. */
@@ -18,6 +19,10 @@ export interface BookSession {
   open(slug: string, short: string): void;
   /** Send from the composer: a fresh book session's first message carries the context and marker. */
   send(text: string): void;
+  /** The book's right column (分段 | 要点). */
+  panel: BookPanel;
+  /** The composer took the book's carried question: clear it and the controller's draft. */
+  takeDraft(): void;
 }
 
 export interface BookSessionInput {
@@ -37,6 +42,7 @@ export function useBookSession(input: BookSessionInput): BookSession {
   const marked = useMemo(() => bookOf(controller.messages), [controller.messages]);
   const waiting = pending !== null && marked === null && controller.sessionFile === pending.file ? pending : null;
   const current = marked ?? (waiting === null ? null : { slug: waiting.slug, short: waiting.short });
+  const panel = useBookPanel(current);
 
   const open = useCallback(
     (slug: string, short: string) => {
@@ -81,5 +87,10 @@ export function useBookSession(input: BookSessionInput): BookSession {
     [controller, waiting],
   );
 
-  return { current, open, send };
+  const takeDraft = (): void => {
+    panel.takeDraft();
+    controller.takeCarriedDraft();
+  };
+
+  return { current, open, send, panel, takeDraft };
 }
