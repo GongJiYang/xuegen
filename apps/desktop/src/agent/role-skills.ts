@@ -59,7 +59,7 @@ function roleSentence(role: SessionRole): string {
 
 function vaultSentence(vaultRoot: string | null): string {
   if (vaultRoot === null) {
-    return "还没有选学习库：用户问课程、进度、知识点时，告诉他先在「技能与设置」里选好库，不要在工作目录里找。";
+    return "还没有选学习库：用户问课程、进度、知识点时，告诉用户先在「技能与设置」里选好库，不要在工作目录里找。";
   }
   return `学习库在 ${vaultRoot}：课程页、周期页、科目页、概念页、书房都在那里，不在当前工作目录。查课程、进度、知识点一律到这个库里找（或按技能用脚本读），不要在工作目录里猜路径。`;
 }
