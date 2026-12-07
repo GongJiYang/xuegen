@@ -5761,6 +5761,11 @@
 [data-skin="bear"] .bear-app[data-today] .bear-pb-area { display:none; }
 [data-skin="bear"] .bear-app[data-today] .bear-pb-chat { flex:1; width:auto; background:var(--pane); border-left:none; }
 [data-skin="bear"] .bear-app[data-today] .bear-pb-chat .bear-column { max-width:46em; margin:0 auto; padding:0 var(--sp-5); }
+/* 总控今日页：输入框和今日卡 / 对话同宽。今日卡只在今日页出现（课程 / 问答 / 自由会话没有），
+   用它做总控标记；这个页面的对话栏已是 46em，所以输入框直接撑满内容宽，左右对齐。 */
+[data-skin="bear"] .bear-column:has(.bear-today-card) > .bear-composer {
+  max-width: 100%;
+}
 /* 今天页聊天栏常开：藏掉「收起聊天 / 和总控聊」（它是标题栏里唯一不带 aria-haspopup 的 .bear-btn） */
 [data-skin="bear"] .bear-app[data-today] .bear-bar > .bear-btn:not([aria-haspopup]) { display:none; }
 [data-skin="bear"] .bear-today-card { border:1px solid var(--rule); border-radius:12px; background:var(--card); padding:var(--sp-3) var(--sp-4); margin:var(--sp-4) 0; }
