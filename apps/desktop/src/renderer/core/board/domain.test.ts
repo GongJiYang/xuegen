@@ -82,9 +82,9 @@ describe("domainOf", () => {
       message("assistant", "先说说你的计划。"),
       message(
         "user",
-        withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "领域 · 编程范式" }),
+        withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "问 · 编程范式" }),
       ),
-      message("user", withActionMarker("再来一个", "domain", { slug: "ctm", title: "领域 · CTM" })),
+      message("user", withActionMarker("再来一个", "domain", { slug: "ctm", title: "问 · CTM" })),
     ];
     expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
   });
@@ -103,15 +103,24 @@ describe("domainOf", () => {
       message("assistant", "好。"),
       message(
         "user",
-        withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "领域 · 编程范式" }),
+        withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "问 · 编程范式" }),
       ),
     ];
     expect(domainOf(messages)?.subject).toBe("paradigm");
   });
 
-  it("falls back to the marker title when it lacks the 领域 · prefix", () => {
+  it("falls back to the marker title when it lacks the 问 · prefix", () => {
     const messages = [message("user", withActionMarker("打开", "domain", { slug: "ctm", title: "CTM" }))];
     expect(domainOf(messages)).toEqual({ subject: "ctm", title: "CTM" });
+  });
+
+  it("still reads the plain title out of an old marker that carries 「领域 · 」", () => {
+    // Reopening a session written before 11-15: the tab and the 问法 must name the
+    // subject once, never 「问 · 领域 · 编程范式」.
+    const messages = [
+      message("user", withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "领域 · 编程范式" })),
+    ];
+    expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
   });
 });
 
@@ -180,11 +189,11 @@ describe("domainAskMessage", () => {
     expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
   });
 
-  it("still reads the plain title out of an old marker that carries 「领域 · 」", () => {
+  it("still reads the plain title out of a marker that carries 「问 · 」", () => {
     const messages = [
       message(
         "user",
-        withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "领域 · 编程范式" }),
+        withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "问 · 编程范式" }),
       ),
     ];
     expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
@@ -276,7 +285,7 @@ describe("freshPages / freshGroupLabel / domainTabTitle", () => {
     expect(freshGroupLabel({ ...glossary(), groups: [] }, "2026-11-15")).toBeNull();
   });
 
-  it("titles a 领域 session 「领域 · <科目>」 and keeps the fallback otherwise", () => {
+  it("titles a 问答 session 「问 · <科目>」 and keeps the fallback otherwise", () => {
     expect(domainTabTitle({ title: "离散数学" }, "CTM")).toBe(strings.domain.tabTitle("离散数学"));
     expect(domainTabTitle(null, "CTM")).toBe("CTM");
     expect(domainTabTitle(null, null)).toBeNull();

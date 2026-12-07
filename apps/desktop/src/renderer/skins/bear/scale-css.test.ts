@@ -49,7 +49,6 @@ describe("bear scale in CSS", () => {
 
   it("uses --gray-11, not --gray-8, for text one has to read", () => {
     const readable = [
-      `${PREFIX}.bear-dp-def`,
       `${PREFIX}.bear-pb-it.is-ghost`,
       `${PREFIX}.bear-pb-it.is-ghost small`,
       `${PREFIX}.bear-ds-chip.is-empty,\n${PREFIX}.bear-ds-chip.is-more`,
@@ -91,7 +90,6 @@ describe("bear scale in CSS", () => {
   it("pairs every scale font-size with its line-height", () => {
     const pairs = [
       [`${PREFIX}.bear-ds-fresh`, "1"],
-      [`${PREFIX}.bear-dp-def`, "1"],
       [`${PREFIX}.bear-ds-chip span`, "1"],
       [`${PREFIX}.bear-pb-it small`, "1"],
       [`${PREFIX}.bear-ds-chip`, "2"],

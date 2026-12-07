@@ -64,7 +64,7 @@ import type { StudiedEntry } from "../core/board/studied.js";
 import type { TermLessonView } from "../core/board/terms.js";
 import type { RecallGroup } from "../core/board/recall.js";
 import type { ActivityCard, UndoState } from "../core/board/activity-feed.js";
-import type { DomainState } from "../core/board/use-domain.js";
+import type { DomainState } from "../core/board/use-domain.js"; import type { AskIntroProps } from "../core/domain/ask-intro.js";
 import type { PlanMarks } from "../core/board/plan-diff.js";
 import type { ReaderView } from "../core/board/use-reader.js";
 import type {
@@ -505,8 +505,8 @@ export interface ComposerProps {
    * menu — an action with options opens the menu instead of running directly.
    */
   lessonActions: { label: string; hint: string; run(): void; options: { label: string; run(): void }[] }[]; /** 多学 / 补课的重排预览弹框（subject-page-1206 ⑥），关着为 null；皮肤可以不画。 */ compactDialog?: CompactDialogView | null;
-  /** The label for the 「默认」 style: 「默认 · 细讲」 when the subject has a default, else 「默认」. */
-  defaultStyleLabel: string;
+  /** The label for the 「默认」 style: 「默认 · 细讲」 when the subject has a default, else 「默认」; `placeholder` replaces the field's hint text (a 问答 session asks about its own subject). */
+  defaultStyleLabel: string; placeholder?: string | undefined;
 }
 
 export interface ModelPickerProps {
@@ -1033,8 +1033,8 @@ export interface SkinSlots {
   Planbook: ComponentType<PlanbookProps>;
   /** The 总控 面板 (design `?d=dash`): replaces the 周计划本 on the 总控 session. */
   ControlPanel: ComponentType<ControlPanelProps>;
-  /** The 领域 panel (design `?d=domain`, domain.html ①②): glossary + summary / page. */
-  DomainPanel: ComponentType<DomainPanelProps>;
+  /** The 领域 panel (ask-1207 ②): the concept page a citation opened, beside the chat. `AskIntro` (①) is the scope line + the empty session's 问法; a skin without it shows neither. */
+  DomainPanel: ComponentType<DomainPanelProps>; AskIntro?: ComponentType<AskIntroProps>;
 }
 
 /** The lazily-loaded module a skin id resolves to. */

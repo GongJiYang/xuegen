@@ -38,6 +38,7 @@ import { ControlCard } from "./control-card.js";
 import { Planbook } from "./planbook.js";
 import { ControlPanel } from "./control-panel.js";
 import { DomainPanel } from "./domain-panel.js";
+import { AskIntro } from "./ask-intro.js";
 import { BearContentNode } from "./content.js";
 import { bearMotion } from "./motion.js";
 import { BEAR_BODY_SCALE_STEPS } from "./body-scale.js";
@@ -70,6 +71,7 @@ const slots: SkinSlots = {
   Planbook,
   ControlPanel,
   DomainPanel,
+  AskIntro,
 };
 
 /** The Bear skin, consumed by the registry's lazy loader. */

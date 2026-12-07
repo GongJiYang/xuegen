@@ -4,11 +4,12 @@
  * read in the centre. The tab is read-only — nothing here writes.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
 import * as client from "../client.js";
+import { wikilinkHrefTarget } from "../content/wikilink.js";
 import { strings } from "../strings.js";
-import { countEntries, domainSections, filterSections, neighbour, type DomainSection } from "./domain.js";
+import { countEntries, domainSections, filterSections, findPage, neighbour, type DomainSection } from "./domain.js";
 import { obsidianUrl, stripTitle } from "./terms.js";
 import { useBoardResource, type LoadResult } from "./use-resource.js";
 
@@ -54,8 +55,15 @@ function labelOf(sections: DomainSection[], path: string): string {
 /**
  * The whole 领域 state for one subject; null when no 领域 session is open (so a
  * skin can render nothing without branching on a flag).
+ *
+ * `options.citations` makes the hook listen for a citation chip (`a.xg-wikilink`)
+ * in an answer and open the page it names. The chip is a `#wiki:<target>` fragment
+ * link, so without a handler the click would only scroll; a target that is not a
+ * page of this subject (a course record, say) is simply left alone. Only the 问答
+ * session's own call turns it on: the subject page reads the same glossary and
+ * must not see the same click twice.
  */
-export function useDomain(subject: string | null): DomainState | null {
+export function useDomain(subject: string | null, options: { citations?: boolean } = {}): DomainState | null {
   const resource = useBoardResource(
     () => (subject === null ? NEVER : client.data({ kind: "domain.glossary", subject })),
     [subject],
@@ -124,16 +132,36 @@ export function useDomain(subject: string | null): DomainState | null {
     [page, sections, openPage],
   );
 
-  if (subject === null) return null;
-  return {
-    glossary,
-    query,
-    setQuery,
-    sections,
-    total: countEntries(allSections),
-    page,
-    openPage,
-    closePage,
-    step,
-  };
+  const state: DomainState | null =
+    subject === null
+      ? null
+      : { glossary, query, setQuery, sections, total: countEntries(allSections), page, openPage, closePage, step };
+
+  // The handler reads the state through a ref: `state` is a fresh object on every
+  // App render (one per streamed token), so binding it directly would tear down
+  // and re-add the document listener on every token.
+  const latest = useRef<DomainState | null>(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+  const citations = options.citations === true && subject !== null;
+  useEffect(() => {
+    if (!citations) return;
+    const onClick = (event: MouseEvent): void => {
+      const element = event.target as Element | null;
+      const anchor = element?.closest?.("a.xg-wikilink") ?? null;
+      if (anchor === null) return;
+      event.preventDefault();
+      const name = wikilinkHrefTarget(anchor.getAttribute("href"));
+      const current = latest.current;
+      const terms = current?.glossary ?? null;
+      if (name === null || terms === null || terms === "failed") return;
+      const found = findPage(domainSections(terms), name);
+      if (found !== null) current?.openPage(found.entry, found.label);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [citations]);
+
+  return state;
 }

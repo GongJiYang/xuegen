@@ -4963,32 +4963,12 @@
   border-top: 1px solid var(--hairline);
 }
 
-/* 领域页 (domain.html ①②): glossary column + summary / page column. */
+/* 概念页阅读 (ask-1207 ②): the page a citation opened, beside the conversation. */
 [data-skin="bear"] .bear-dp {
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   font-family: var(--font-ui);
   color: var(--gray-12);
-}
-[data-skin="bear"] .bear-dp-list {
-  border-right: 1px solid var(--gray-6);
-  padding: var(--sp-4) var(--sp-3);
-  overflow-y: auto;
-  min-height: 0;
-}
-[data-skin="bear"] .bear-dp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-2);
-}
-[data-skin="bear"] .bear-dp-subj {
-  min-width: 0;
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: 600;
 }
 [data-skin="bear"] .bear-dp-find {
   width: 100%;
@@ -5005,74 +4985,12 @@
   outline: 2px solid var(--accent-11);
   outline-offset: 1px;
 }
-[data-skin="bear"] .bear-dp-count,
 [data-skin="bear"] .bear-dp-note,
 [data-skin="bear"] .bear-dp-crumb {
   margin: var(--sp-2) 0;
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   color: var(--gray-11);
-}
-[data-skin="bear"] .bear-dp-sec ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-[data-skin="bear"] .bear-dp-group {
-  margin: var(--sp-4) 0 var(--sp-1);
-  padding: 0 var(--sp-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: 400;
-  color: var(--gray-11);
-}
-[data-skin="bear"] .bear-dp-item {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: var(--sp-1) var(--sp-2);
-  font: inherit;
-  font-size: var(--fs-2);
-  text-align: left;
-  color: var(--gray-12);
-  background: none;
-  border: none;
-  border-radius: var(--r-1);
-  cursor: pointer;
-}
-[data-skin="bear"] .bear-dp-item small {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--gray-11);
-}
-[data-skin="bear"] .bear-dp-def {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--gray-11);
-}
-[data-skin="bear"] .bear-dp-group .bear-ds-fresh {
-  margin-left: var(--sp-2);
-}
-[data-skin="bear"] .bear-dp-item:hover {
-  background: var(--gray-3);
-}
-[data-skin="bear"] .bear-dp-item.is-on {
-  background: var(--accent-3);
-}
-[data-skin="bear"] .bear-dp-item.is-on small {
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-dp-item.is-on .bear-dp-def {
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-dp-item:focus-visible {
-  outline: 2px solid var(--accent-11);
-  outline-offset: 1px;
 }
 [data-skin="bear"] .bear-dp-main {
   padding: var(--sp-5) var(--sp-6);
@@ -5083,17 +5001,10 @@
   margin: 0 0 var(--sp-3);
   font-size: var(--fs-4);
 }
-[data-skin="bear"] .bear-dp-body,
-[data-skin="bear"] .bear-dp-sum {
+[data-skin="bear"] .bear-dp-body {
   max-width: 42em;
   font-family: var(--font-body);
   line-height: 1.75;
-}
-[data-skin="bear"] .bear-dp-sum {
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--card);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--r-2);
 }
 [data-skin="bear"] .bear-dp-nav {
   display: flex;
@@ -5111,16 +5022,22 @@
   font-size: var(--fs-1);
   line-height: var(--lh-1);
 }
-@container (max-width: 900px) {
-  [data-skin="bear"] .bear-dp {
-    grid-template-columns: 1fr;
-  }
-  [data-skin="bear"] .bear-dp-list {
-    border-right: none;
-    border-bottom: 1px solid var(--gray-6);
-    max-height: 40vh;
-  }
-}
+
+/* 问答会话顶上 (ask-1207 ①): the scope line and the empty session's 问法. */
+[data-skin="bear"] .bear-ask { width: min(720px, 100%); margin: 0 auto; }
+[data-skin="bear"] .bear-ask-scope { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; line-height: 18px; color: var(--soft); }
+[data-skin="bear"] .bear-ask-pill { flex: none; border: 1px solid var(--rule); border-radius: 999px; padding: 0 9px; background: var(--card); color: var(--soft); }
+[data-skin="bear"] .bear-ask-concepts { margin-left: auto; font-size: 12px; }
+[data-skin="bear"] .bear-ask-empty { margin: 96px 0 0; text-align: center; color: var(--soft); }
+[data-skin="bear"] .bear-ask-empty-title { margin: 0 0 6px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ink); }
+[data-skin="bear"] .bear-ask-empty-note { margin: 0; font-size: 14px; line-height: 20px; }
+[data-skin="bear"] .bear-ask-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+[data-skin="bear"] .bear-ask-chip { font: inherit; font-size: 13px; line-height: 20px; padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); color: var(--ink); cursor: pointer; }
+[data-skin="bear"] .bear-ask-chip:hover { border-color: var(--gray-8); }
+[data-skin="bear"] .bear-ask-chip:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 1px; }
+/* 问答会话的空状态（.bear-ask-empty）已经说了能问什么，聊天区通用的「开始学习…」不再重复。 */
+[data-skin="bear"]:has(.bear-ask-empty) .bear-empty { display: none; }
+@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-ask-empty { animation: bear-fade-in 160ms ease-out; } }
 
 /* 总控 v3 ①: the 领域 row — one chip per subject, opens its 领域 page. */
 [data-skin="bear"] .bear-ds-chips {

@@ -23,7 +23,7 @@ export interface SessionRow {
   kind: "course" | "control" | "free" | "domain";
   /** Course slug when known (opening it switches to that course); a 领域 row carries the subject id here; else null. */
   slug: string | null;
-  /** 「离散」 for a course, 「总控」 / 「自由」 / 「问领域」 otherwise. */
+  /** 「离散」 for a course, 「总控」 / 「自由」 / 「问这门课」 otherwise. */
   tag: string;
   title: string;
   count: number;
@@ -54,6 +54,9 @@ export interface SessionListContext {
 
 /** A row title is at most this long, with 「…」 past it. */
 const TITLE_MAX = 30;
+
+/** 11-15 以前的标记带这个前缀（现在的标记只带科目名）。 */
+const LEGACY_DOMAIN_PREFIX = "领域 · ";
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
@@ -172,11 +175,12 @@ function rowTitle(
   if (kind === "control") return strings.sessions.controlTitle;
   // 领域 rows name the subject, not the prompt that opened them.
   if (kind === "domain") {
-    const prefix = strings.domain.tabTitle("");
+    const prefixes = [strings.domain.tabTitle(""), LEGACY_DOMAIN_PREFIX];
     if (courseTitle === null || courseTitle === "") return strings.actions.domain;
     // Markers written before 11-15 already carried 「领域 · 」; strip it so the
     // label is never doubled.
-    const title = courseTitle.startsWith(prefix) ? courseTitle.slice(prefix.length) : courseTitle;
+    const prefix = prefixes.find((candidate) => courseTitle.startsWith(candidate));
+    const title = prefix === undefined ? courseTitle : courseTitle.slice(prefix.length);
     return strings.domain.tabTitle(title);
   }
   if (kind === "course" && meta.pin !== null) {

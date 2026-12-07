@@ -75,7 +75,7 @@ export function Composer({
   onCloseCommands,
   onInput,
   focusRequest,
-  lessonActions, compactDialog,
+  lessonActions, compactDialog, placeholder: hint,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
@@ -237,7 +237,7 @@ export function Composer({
   // into 发送, which queues the text as a follow-up while the answer streams.
   const showStop = streaming && !hasText;
   const sendDisabled = disabled || !hasText;
-  const placeholder = disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort;
+  const placeholder = hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort);
 
   return (
     <div className="bear-composer">

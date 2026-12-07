@@ -1,0 +1,192 @@
+/**
+ * App 的接线测试（ask-1207 ②）：问答会话开着但没有打开概念页时，Shell 拿到的
+ * `planbook` 是 null——聊天占满中间；点了回答里的出处链接、打开一页之后才出左边那一页。
+ *
+ * 只替掉三样与本单无关的外壳：会话控制器（useChat）、皮肤加载（useSkin）和数据通道
+ * （client）。其余 hooks 都跑真的，所以这测的是 App 拼 props 的那一处。
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+import type { ChatMessage } from "@shared/protocol.js";
+import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
+import type { ChatController } from "./core/chat/useChat.js";
+import type { ShellProps, SkinModule } from "./skins/contract.js";
+import type { AskIntroProps } from "./core/domain/ask-intro.js";
+import { askStrings } from "./core/domain/ask-strings.js";
+import { domainAskMessage } from "./core/board/domain.js";
+
+const PAGE_PATH = "/v/wiki/knowledge/concepts/discrete/100-closure.md";
+const PAGE: DomainTerm = {
+  term: "闭包与静态作用域",
+  en: null,
+  path: PAGE_PATH,
+  page: "闭包与静态作用域",
+  kind: "page",
+  definition: null,
+};
+const GLOSSARY: DomainGlossary = {
+  subject: "discrete-math",
+  title: "离散数学",
+  summary: null,
+  groups: [
+    { label: "离散 D2", course: "discrete-math", lesson: "D2", date: "2026-11-30", terms: [PAGE] },
+  ],
+  other: [],
+};
+
+const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
+vi.mock("./core/client.js", () => ({
+  data: clientMock.data,
+  send: vi.fn(),
+  subscribe: vi.fn(() => () => undefined),
+  getSettings: vi.fn(() => Promise.reject(new Error("测试里不读设置"))),
+  setSettings: vi.fn(() => Promise.reject(new Error("测试里不写设置"))),
+}));
+
+const chatMock = vi.hoisted(() => ({ controller: null as ChatController | null }));
+vi.mock("./core/chat/useChat.js", () => ({ useChat: () => chatMock.controller }));
+
+const skinMock = vi.hoisted(() => ({ props: null as ShellProps | null, ask: null as AskIntroProps | null }));
+vi.mock("./skins/use-skin.js", () => ({
+  useSkin: () => ({ module: fakeSkin(), loadedId: "bear", notice: null }),
+}));
+
+/** The slots App renders around the Shell; everything else is never drawn here. */
+function fakeSkin(): SkinModule {
+  const Empty = (): null => null;
+  return {
+    slots: {
+      Shell: (props: ShellProps) => {
+        skinMock.props = props;
+        return props.children;
+      },
+      AskIntro: (props: AskIntroProps) => {
+        skinMock.ask = props;
+        return null;
+      },
+      Thread: Empty,
+      Composer: Empty,
+      UpdateBar: Empty,
+      DayEditor: Empty,
+      ControlCard: Empty,
+      ControlPanel: Empty,
+    } as unknown as SkinModule["slots"],
+    motion: {} as SkinModule["motion"],
+    content: { Node: Empty } as unknown as SkinModule["content"],
+  };
+}
+
+function fakeController(messages: ChatMessage[]): ChatController {
+  return {
+    messages,
+    openedHistory: () => messages,
+    models: [],
+    modelsReason: null,
+    currentModel: null,
+    thinkingLevel: null,
+    thinkingLevels: [],
+    agentStatus: "ready",
+    streaming: false,
+    thinking: false,
+    disabled: false,
+    notices: [],
+    commands: [],
+    contextUsage: null,
+    compacting: false,
+    systemNotes: [],
+    compact: vi.fn(),
+    send: vi.fn(),
+    sendCommand: vi.fn(),
+    preface: null,
+    setPreface: vi.fn(),
+    sendPreface: vi.fn(),
+    setRefreshNote: vi.fn(),
+    setOnceNote: vi.fn(),
+    stop: () => null,
+    retry: vi.fn(),
+    newSession: vi.fn(),
+    continueSession: vi.fn(),
+    openSession: vi.fn(() => Promise.resolve(null)),
+    guardSwitch: (run) => run(),
+    pendingSwitch: false,
+    confirmSwitch: vi.fn(),
+    cancelSwitch: vi.fn(),
+    carriedDraft: null,
+    takeCarriedDraft: vi.fn(),
+    sessionFile: "/sessions/domain.jsonl",
+    setModel: vi.fn(),
+    setThinkingLevel: vi.fn(),
+    dismissNotice: vi.fn(),
+  };
+}
+
+/** A 问答 session's first question: the marker is what names the subject. */
+function domainMessage(): ChatMessage {
+  return {
+    id: "m1",
+    role: "user",
+    markdown: domainAskMessage("discrete-math", "离散数学", "闭包是什么"),
+    streaming: false,
+    toolCalls: [],
+  };
+}
+
+beforeEach(() => {
+  skinMock.props = null;
+  skinMock.ask = null;
+  chatMock.controller = fakeController([domainMessage()]);
+  clientMock.data.mockReset();
+  clientMock.data.mockImplementation((request: { kind: string; path?: string }) => {
+    if (request.kind === "domain.glossary") return Promise.resolve({ ok: true, data: GLOSSARY });
+    if (request.kind === "wiki.read")
+      return Promise.resolve({ ok: true, data: { path: request.path ?? "", title: "闭包与静态作用域", markdown: "# 闭包\n\n正文。" } });
+    return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("App 接线：问答会话的左边", () => {
+  it("hands the Shell no planbook while a 问答 session has no page open", async () => {
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    expect(skinMock.props?.sessionTitle).toBe("问 · 离散数学");
+    expect(skinMock.props?.planbook).toBeNull();
+  });
+
+  it("hands the Shell the concept page once a citation link opened one", async () => {
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    const anchor = document.createElement("a");
+    anchor.className = "xg-wikilink";
+    anchor.href = `#wiki:${encodeURIComponent("knowledge/concepts/discrete/100-closure")}`;
+    document.body.append(anchor);
+    await act(async () => {
+      anchor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    anchor.remove();
+
+    expect(skinMock.props?.planbook).not.toBeNull();
+  });
+
+  it("hands the AskIntro slot the scope line of the open 问答 session", async () => {
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    expect(skinMock.ask).toMatchObject({
+      title: "离散数学",
+      scope: askStrings.scope(1),
+      empty: false,
+      suggestions: [],
+    });
+  });
+});
