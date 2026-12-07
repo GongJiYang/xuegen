@@ -5730,6 +5730,8 @@
 [data-skin="bear"] .bear-side-empty { font-size:var(--fs-1); color:var(--soft); padding:4px 8px; }
 [data-skin="bear"] .bear-side-toggle { width:28px; height:28px; font-size:18px; line-height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--r-1); color:var(--soft); }
 [data-skin="bear"] .bear-side-main { display:flex; flex-direction:column; flex:1; min-height:0; overflow-y:auto; }
+/* 子项不许被压扁：放不下时整块滚动（.bear-side-main 已是 overflow-y:auto）。 */
+[data-skin="bear"] .bear-side-main > * { flex-shrink: 0; }
 [data-skin="bear"] .bear-side-main[data-more] { mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
 [data-skin="bear"] .bear-side-item { display:flex; align-items:center; gap:10px; width:100%; height:32px; padding:0 var(--sp-2); border-radius:7px; color:var(--ink); text-align:left; white-space:nowrap; }
 [data-skin="bear"] .bear-side-item:hover { background:var(--side-hi); }

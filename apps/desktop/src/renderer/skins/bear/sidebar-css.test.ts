@@ -123,6 +123,10 @@ describe("bear sidebar layout in CSS", () => {
     );
   });
 
+  it("never shrinks the scrolling sidebar's children", () => {
+    expect(rule(`${PREFIX}.bear-side-main > *`).replace(/\s+/g, " ")).toContain("flex-shrink: 0");
+  });
+
   it("gives the card panel heading a gap before its action", () => {
     const body = rule(`${PREFIX}.bear-cards .bear-section`).replace(/\s+/g, " ");
     expect(body).toContain("display:flex");
