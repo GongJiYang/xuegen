@@ -113,6 +113,7 @@ export function useSessionList(
       controlFiles: Object.values(settings.controlSessions),
       courseSessions: settings.courseSessions,
       bookSessions: settings.bookSessions,
+      bookShorts: settings.bookShorts,
       // The cycle's short names win; a course never in the cycle keeps its title.
       courseNames: { ...titles, ...(month?.names ?? {}) },
       lessons: olderLessons === null ? (month?.lessons ?? {}) : mergeLessons(olderLessons, month?.lessons ?? {}),
@@ -124,6 +125,7 @@ export function useSessionList(
     settings.controlSessions,
     settings.courseSessions,
     settings.bookSessions,
+    settings.bookShorts,
     olderLessons,
   ]);
 

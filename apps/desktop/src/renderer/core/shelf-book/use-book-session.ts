@@ -53,13 +53,16 @@ export function useBookSession(input: BookSessionInput): BookSession {
       ? null
       : (Object.entries(settings.bookSessions).find(([, file]) => file === controller.sessionFile)?.[0] ?? null);
   const recentShort = mappedSlug === null ? undefined : recentShorts[mappedSlug];
-  const mapped = mappedSlug === null ? null : { slug: mappedSlug, short: recentShort ?? mappedSlug };
+  // 设置里记下的书短名（打开书的会话时写下）比本轮的内存记录更久，优先用它。
+  const savedShort = mappedSlug === null ? undefined : settings.bookShorts[mappedSlug];
+  const knownShort = savedShort ?? recentShort;
+  const mapped = mappedSlug === null ? null : { slug: mappedSlug, short: knownShort ?? mappedSlug };
   const baseCurrent = marked ?? (waiting === null ? null : { slug: waiting.slug, short: waiting.short }) ?? mapped;
   const panel = useBookPanel(baseCurrent);
   // The outline's short name is the last fallback before the slug itself.
   const panelShort =
     mapped !== null &&
-    recentShort === undefined &&
+    knownShort === undefined &&
     typeof panel.view === "object" &&
     panel.view !== null
       ? panel.view.short
@@ -71,11 +74,19 @@ export function useBookSession(input: BookSessionInput): BookSession {
       const role: SessionRole = { kind: "book", slug };
       const file = settings.bookSessions[slug] ?? null;
       const turn = (opening.current += 1);
+      // 陪读 / 写要点 开的书的会话，标记里没有书短名：记下文件时一并记下书短名，
+      // 会话列表才能给它命名（短名没变就不写）。
+      const shortPatch =
+        settings.bookShorts[slug] === short ? {} : { bookShorts: { ...settings.bookShorts, [slug]: short } };
       // A fresh session with no messages yet: name the book until the first message marks it.
       const remember = (opened: string): void => {
         setPending({ slug, short, file: opened });
-        update({ bookSessions: { ...settings.bookSessions, [slug]: opened } });
+        update({ bookSessions: { ...settings.bookSessions, [slug]: opened }, ...shortPatch });
         after?.(opened);
+      };
+      // The remembered file still opens: only the short name may be new.
+      const rememberShort = (): void => {
+        if ("bookShorts" in shortPatch) update(shortPatch);
       };
       const startNew = (): void => {
         void controller.openSession(null, role).then((opened) => {
@@ -98,6 +109,7 @@ export function useBookSession(input: BookSessionInput): BookSession {
           if (turn !== opening.current) return;
           if (opened === file) {
             setPending(null);
+            rememberShort();
             after?.(opened);
             return;
           }

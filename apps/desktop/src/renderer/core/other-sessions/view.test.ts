@@ -13,6 +13,7 @@ const ctx: SessionListContext = {
   controlFiles: [],
   courseSessions: {},
   bookSessions: {},
+  bookShorts: {},
   courseNames: {},
   lessons: {},
 };
