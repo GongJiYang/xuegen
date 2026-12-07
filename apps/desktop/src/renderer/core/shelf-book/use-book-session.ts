@@ -10,6 +10,7 @@ import type { ChatController } from "../chat/useChat.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { bookOf } from "./book.js";
 import { bookStrings } from "./strings.js";
+import { useBookPanel, type BookPanel } from "./use-book-panel.js";
 
 export interface BookSession {
   /** The open book session's slug and short name, else null. */
@@ -18,6 +19,10 @@ export interface BookSession {
   open(slug: string, short: string): void;
   /** Send from the composer: a fresh book session's first message carries the context and marker. */
   send(text: string): void;
+  /** The book's right column (分段 | 要点). */
+  panel: BookPanel;
+  /** The composer took the book's carried question: clear it and the controller's draft. */
+  takeDraft(): void;
 }
 
 export interface BookSessionInput {
@@ -37,28 +42,52 @@ export function useBookSession(input: BookSessionInput): BookSession {
   const marked = useMemo(() => bookOf(controller.messages), [controller.messages]);
   const waiting = pending !== null && marked === null && controller.sessionFile === pending.file ? pending : null;
   const current = marked ?? (waiting === null ? null : { slug: waiting.slug, short: waiting.short });
+  const panel = useBookPanel(current);
 
   const open = useCallback(
     (slug: string, short: string) => {
       const role: SessionRole = { kind: "book", slug };
       const file = settings.bookSessions[slug] ?? null;
       const turn = (opening.current += 1);
-      controller.guardSwitch(() => {
-        // A book session is not a course: no course page owns the left column.
-        setActiveCourse(null);
-        if (file !== null) {
-          setPending(null);
-          void controller.openSession(file, role);
-          return;
-        }
+      // A fresh session with no messages yet: name the book until the first message marks it.
+      const remember = (opened: string): void => {
+        setPending({ slug, short, file: opened });
+        update({ bookSessions: { ...settings.bookSessions, [slug]: opened } });
+      };
+      const startNew = (): void => {
         void controller.openSession(null, role).then((opened) => {
           if (turn !== opening.current) return;
           if (opened === null) {
             setPending(null);
             return;
           }
-          setPending({ slug, short, file: opened });
-          update({ bookSessions: { ...settings.bookSessions, [slug]: opened } });
+          remember(opened);
+        });
+      };
+      controller.guardSwitch(() => {
+        // A book session is not a course: no course page owns the left column.
+        setActiveCourse(null);
+        if (file === null) {
+          startNew();
+          return;
+        }
+        void controller.openSession(file, role).then((opened) => {
+          if (turn !== opening.current) return;
+          if (opened === file) {
+            setPending(null);
+            return;
+          }
+          // Pi's `SessionManager.open` accepts a missing path, but the agent
+          // refuses a file that is not an existing transcript under this home's
+          // `sessions/` (`session.ts`) — it starts a fresh session instead (a
+          // book session left without a question never writes its file). That
+          // comes back as another file, or as null when nothing opened at all:
+          // both mean the remembered file is gone, so take the 「新开」 path.
+          if (opened === null) {
+            startNew();
+            return;
+          }
+          remember(opened);
         });
       });
     },
@@ -81,5 +110,10 @@ export function useBookSession(input: BookSessionInput): BookSession {
     [controller, waiting],
   );
 
-  return { current, open, send };
+  const takeDraft = (): void => {
+    panel.takeDraft();
+    controller.takeCarriedDraft();
+  };
+
+  return { current, open, send, panel, takeDraft };
 }
