@@ -3911,6 +3911,9 @@
 [data-skin="bear"] .bear-shelf-list { border: 1px solid var(--rule); border-radius: 10px; background: var(--card); }
 [data-skin="bear"] .bear-shelf-line { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--hairline); }
 [data-skin="bear"] .bear-shelf-line:first-child { border-top: 0; }
+/* 读法选单展开时整行换到下一排（真机 12-06）：不换行时它挤在同一排，把书名压到十几像素宽。 */
+[data-skin="bear"] .bear-shelf-line { flex-wrap: wrap; }
+[data-skin="bear"] .bear-shelf-line > .bear-cp-mode { order: 10; flex-basis: 100%; }
 [data-skin="bear"] .bear-shelf-nm { flex: 1; min-width: 0; font-size: 14px; color: var(--ink); }
 [data-skin="bear"] .bear-shelf-nm small { display: block; font-size: 12px; line-height: 18px; color: var(--soft); }
 [data-skin="bear"] .bear-cp-tag.is-course { color: var(--soft); }

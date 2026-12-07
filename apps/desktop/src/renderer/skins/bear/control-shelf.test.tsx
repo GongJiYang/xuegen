@@ -362,6 +362,16 @@ describe("Bear 改读法：就地展开的三选一（读书重设计 ①）", (
     expect(String(onAsk.mock.calls[0]?.[0] ?? "")).toContain("/skill:reading");
   });
 
+  it("展开的选单是这一行的直接子元素，排在书名之后（真机 12-06：不换行时书名被挤成竖排）", async () => {
+    renderTabs();
+    const line = lineOf("Effective C");
+    await userEvent.click(screen.getByRole("button", { name: s.modeTrigger(s.modes.self) }));
+    const menu = line.querySelector(":scope > .bear-cp-mode");
+    expect(menu).not.toBeNull();
+    const name = line.querySelector(".bear-shelf-nm");
+    expect(name?.compareDocumentPosition(menu as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("代读那本的下拉默认选中代读", async () => {
     renderTabs();
     await userEvent.click(screen.getByRole("button", { name: s.modeTrigger(s.modes.proxy) }));
