@@ -47,6 +47,7 @@ function hints(overrides: Partial<SessionRoleHints> = {}): SessionRoleHints {
     sessionFile: null,
     userTexts: [],
     courseSessions: {},
+    bookSessions: {},
     controlFiles: [],
     ...overrides,
   };
@@ -109,6 +110,43 @@ describe("roleFromHints", () => {
   it("does not treat a 陪读 accompany marker as a book session", () => {
     expect(
       roleFromHints(hints({ userTexts: ["陪我读\n⟦xuegen:accompany|epp|Epp⟧"] })),
+    ).toEqual({ kind: "free" });
+  });
+
+  it("remembers a book session from bookSessions even when its first message is 陪读", () => {
+    // The book session's messages may be 陪读 or 写要点 and carry `accompany` / `ask`,
+    // not `book`; the remembered map is what makes it the book's session.
+    expect(
+      roleFromHints(
+        hints({
+          sessionFile: "/sessions/models.jsonl",
+          bookSessions: { "models-mark-manson": "/sessions/models.jsonl" },
+          userTexts: ["陪我读\n⟦xuegen:accompany|models-mark-manson|Models⟧"],
+        }),
+      ),
+    ).toEqual({ kind: "book", slug: "models-mark-manson" });
+  });
+
+  it("still reads an accompany marker as free when the file is not in bookSessions", () => {
+    expect(
+      roleFromHints(
+        hints({
+          sessionFile: "/sessions/free.jsonl",
+          bookSessions: { "models-mark-manson": "/sessions/other.jsonl" },
+          userTexts: ["陪我读\n⟦xuegen:accompany|models-mark-manson|Models⟧"],
+        }),
+      ),
+    ).toEqual({ kind: "free" });
+  });
+
+  it("rejects a bookSessions slug that is not slug-shaped", () => {
+    expect(
+      roleFromHints(
+        hints({
+          sessionFile: "/sessions/x.jsonl",
+          bookSessions: { "Not A Slug": "/sessions/x.jsonl" },
+        }),
+      ),
     ).toEqual({ kind: "free" });
   });
 
@@ -212,6 +250,12 @@ describe("inferSessionRole", () => {
     const file = transcript(["开始今天的 离散，课程文件见 wiki/courses/epp.md"]);
     const settings = { courseSessions: { epp: file } };
     expect(inferSessionRole(home(settings), file)).toEqual({ kind: "course", slug: "epp" });
+  });
+
+  it("uses desktop.json's book map to recognise an accompany-only session", () => {
+    const file = transcript(["陪我读这段\n⟦xuegen:accompany|models-mark-manson|Models⟧"]);
+    const settings = { bookSessions: { "models-mark-manson": file } };
+    expect(inferSessionRole(home(settings), file)).toEqual({ kind: "book", slug: "models-mark-manson" });
   });
 
   it("tolerates a missing or hand-edited desktop.json", () => {

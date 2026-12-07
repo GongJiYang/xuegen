@@ -590,16 +590,17 @@ describe("useControlCard 代读行", () => {
     });
   }
 
-  it("点「写今天的要点」把那段话交给总控", async () => {
+  it("点「写今天的要点」回调 onDigestWrite(slug, short)，不再交给总控", async () => {
     const onAsk = vi.fn();
-    render(<Harness props={proxyProps({}, onAsk)} />);
+    const onDigestWrite = vi.fn();
+    const props = proxyProps({}, onAsk);
+    render(<Harness props={{ ...props, onDigestWrite }} />);
     await act(async () => {});
     const row = captured?.view.rows.find((entry) => entry.action?.kind === "digestWrite");
     if (!row) throw new Error("expected a digestWrite row");
     act(() => captured?.onAction(row));
-    expect(onAsk).toHaveBeenCalledTimes(1);
-    expect(onAsk.mock.calls[0]?.[0]).toContain("写今天的要点");
-    expect(onAsk.mock.calls[0]?.[0]).toContain("systems");
+    expect(onDigestWrite).toHaveBeenCalledWith("systems", "Systems");
+    expect(onAsk).not.toHaveBeenCalled();
   });
 
   it("点「看要点」回调 onViewDigest(slug, short, index)", async () => {
@@ -618,5 +619,29 @@ describe("useControlCard 代读行", () => {
     if (!row) throw new Error("expected a digestView row");
     act(() => captured?.onAction(row));
     expect(onViewDigest).toHaveBeenCalledWith("systems", "Systems", 3);
+  });
+});
+
+describe("useControlCard 陪读行", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    clientMock.data.mockImplementation((request: { kind: string }) =>
+      Promise.resolve({ ok: true, data: request.kind === "calendar.month" ? MONTH : {} }),
+    );
+  });
+
+  it("点「陪读 →」带上这本书的 slug 和短名", async () => {
+    const onAccompany = vi.fn();
+    const props = shelfInput({ planned: shelfBook(), guided: [], free: null });
+    render(<Harness props={{ ...props, onAccompany }} />);
+    await act(async () => {});
+    const row = captured?.view.rows.find(
+      (entry) => entry.side?.action.kind === "accompany" && entry.side.action.book !== null,
+    );
+    if (!row?.side) throw new Error("expected a book accompany row");
+    const side = row.side;
+    act(() => captured?.onAction({ ...row, action: side.action }));
+    expect(onAccompany).toHaveBeenCalledTimes(1);
+    expect(onAccompany.mock.calls[0]?.[1]).toEqual({ slug: "epp", short: "Epp" });
   });
 });

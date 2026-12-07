@@ -41,6 +41,8 @@ export interface SessionRoleHints {
   userTexts: string[];
   /** `desktop.json`'s `courseSessions` (slug → file). */
   courseSessions: Record<string, string>;
+  /** `desktop.json`'s `bookSessions` (书页 slug → file). */
+  bookSessions: Record<string, string>;
   /** `desktop.json`'s `controlSessions` values (the 总控 files). */
   controlFiles: string[];
 }
@@ -51,8 +53,13 @@ export interface SessionRoleHints {
  * course map names the course; the pre-marker opening text is the last hint.
  */
 export function roleFromHints(hints: SessionRoleHints): SessionRole {
-  const { sessionFile, userTexts, courseSessions, controlFiles } = hints;
+  const { sessionFile, userTexts, courseSessions, bookSessions, controlFiles } = hints;
   if (sessionFile !== null && controlFiles.includes(sessionFile)) return { kind: "control" };
+  // 书的会话以记忆映射为准：里面的消息可能是陪读、写要点，带的不是 book 标记。
+  if (sessionFile !== null) {
+    const slug = Object.entries(bookSessions).find(([, file]) => file === sessionFile)?.[0];
+    if (slug !== undefined && SLUG.test(slug)) return { kind: "book", slug };
+  }
   for (const raw of userTexts) {
     const text = raw.replace(STYLE_PREFIX, "");
     const marker = MARKER.exec(text);
@@ -86,26 +93,32 @@ export function roleFromHints(hints: SessionRoleHints): SessionRole {
 
 /** The role of a session file, or `free` when nothing identifies it. */
 export function inferSessionRole(home: string, sessionFile: string | null): SessionRole {
-  const { courseSessions, controlFiles } = sessionMaps(home);
+  const { courseSessions, bookSessions, controlFiles } = sessionMaps(home);
   return roleFromHints({
     sessionFile,
     userTexts: sessionFile === null ? [] : firstUserTexts(sessionFile),
     courseSessions,
+    bookSessions,
     controlFiles,
   });
 }
 
 /** Read `desktop.json`'s session maps, tolerating a missing or hand-edited file. */
-function sessionMaps(home: string): { courseSessions: Record<string, string>; controlFiles: string[] } {
+function sessionMaps(home: string): {
+  courseSessions: Record<string, string>;
+  bookSessions: Record<string, string>;
+  controlFiles: string[];
+} {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(join(home, "desktop.json"), "utf8"));
   } catch {
-    return { courseSessions: {}, controlFiles: [] };
+    return { courseSessions: {}, bookSessions: {}, controlFiles: [] };
   }
   const record = parsed as Record<string, unknown> | null;
   return {
     courseSessions: stringMap(record?.courseSessions),
+    bookSessions: stringMap(record?.bookSessions),
     controlFiles: Object.values(stringMap(record?.controlSessions)),
   };
 }

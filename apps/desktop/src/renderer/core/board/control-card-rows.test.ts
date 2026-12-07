@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { afterReadEntry, afterReadTitle, bookAfterReadItem } from "./control-card-rows.js";
+import type { ShelfBook, ShelfToday } from "@shared/data-protocol.js";
+import { afterReadEntry, afterReadTitle, bookAfterReadItem, shelfRows } from "./control-card-rows.js";
 
 describe("afterRead titles", () => {
   it("parses a new 课后读 title and shows it unchanged", () => {
@@ -28,5 +29,39 @@ describe("afterRead titles", () => {
     const item = bookAfterReadItem({ slug: "epp" }, { index: 2, label: "§2.1", course: "discrete" }, "离散");
     expect(item.slug).toBe("discrete#讲后读-epp-2");
     expect(item.title).toBe("课后读 · §2.1 · 离散");
+  });
+});
+
+describe("shelfRows 的陪读动作", () => {
+  const book: ShelfBook = {
+    slug: "epp",
+    title: "Discrete Mathematics with Applications",
+    short: "Epp",
+    slot: "planned",
+    mode: "self",
+    cards: "off",
+    digests: [],
+    digestSeenToday: false,
+    subject: null,
+    days: null,
+    limit: null,
+    nextDay: null,
+    total: 81,
+    position: 1,
+    chunk: { index: 2, title: "Ch1 §1.1–1.4", from: 10, to: 18 },
+    coreOverlap: null,
+    doneToday: false,
+    doneChunk: null,
+    resumedToday: false,
+    plannedEnd: "2027-01-28",
+    end: "2027-01-28",
+    late: 0,
+    afterReads: [],
+  };
+
+  it("names the book's slug and short on the 陪读 action", () => {
+    const shelf: ShelfToday = { planned: book, guided: [], free: null };
+    const rows = shelfRows(shelf);
+    expect(rows[0]?.side?.action).toMatchObject({ kind: "accompany", book: { slug: "epp", short: "Epp" } });
   });
 });

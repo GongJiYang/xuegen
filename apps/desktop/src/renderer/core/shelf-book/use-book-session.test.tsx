@@ -31,6 +31,7 @@ function fakeController(overrides: Partial<ChatController> = {}) {
     ...overrides,
   } as unknown as ChatController & {
     send: ReturnType<typeof vi.fn>;
+    sendCommand: ReturnType<typeof vi.fn>;
     openSession: ReturnType<typeof vi.fn>;
     guardSwitch: ReturnType<typeof vi.fn>;
   };
@@ -210,6 +211,56 @@ describe("useBookSession — 第一句带书的上下文", () => {
     render(
       <Harness controller={fakeController({ messages: [message] })} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} />,
     );
+    expect(captured?.current).toEqual({ slug: "epp", short: "Epp" });
+  });
+});
+
+describe("useBookSession — 陪读 / 写要点直接发进书的会话", () => {
+  it("reopens the remembered file and sends the message once", async () => {
+    const controller = fakeController();
+    const update = vi.fn();
+    render(
+      <Harness controller={controller} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} update={update} />,
+    );
+    await act(async () => {});
+    const message = "陪我读\n⟦xuegen:accompany|epp|Epp⟧";
+    act(() => captured?.openWith("epp", "Epp", message));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledWith("/sessions/epp.jsonl", {
+      kind: "book",
+      slug: "epp",
+    });
+    expect(controller.sendCommand).toHaveBeenCalledTimes(1);
+    expect(controller.sendCommand).toHaveBeenCalledWith(message);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("starts a new session, remembers it, then sends the message as given", async () => {
+    const controller = fakeController();
+    const update = vi.fn();
+    render(<Harness controller={controller} settings={settingsWith({})} update={update} />);
+    await act(async () => {});
+    const message = "写今天的要点\n⟦xuegen:ask|systems|Systems⟧";
+    act(() => captured?.openWith("systems", "Systems", message));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "book", slug: "systems" });
+    expect(update).toHaveBeenCalledWith({ bookSessions: { systems: "/sessions/new-book.jsonl" } });
+    expect(controller.sendCommand).toHaveBeenCalledTimes(1);
+    expect(controller.sendCommand).toHaveBeenCalledWith(message);
+    // The caller's message already carries its marker: no `/skill:reading 这是《…》` wrapper.
+    expect(controller.sendCommand.mock.calls[0]?.[0]).not.toContain("/skill:reading 这是《");
+  });
+
+  it("names the book when the open session file is in bookSessions", async () => {
+    const controller = fakeController();
+    const view = render(
+      <Harness controller={controller} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} />,
+    );
+    await act(async () => {});
+    act(() => captured?.openWith("epp", "Epp", "陪我读\n⟦xuegen:accompany|epp|Epp⟧"));
+    await act(async () => {});
+    (controller as unknown as { sessionFile: string | null }).sessionFile = "/sessions/epp.jsonl";
+    view.rerender(<Harness controller={controller} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} />);
     expect(captured?.current).toEqual({ slug: "epp", short: "Epp" });
   });
 });

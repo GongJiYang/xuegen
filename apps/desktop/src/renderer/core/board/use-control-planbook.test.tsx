@@ -9,12 +9,14 @@ import type {
   CycleMonth,
   CycleOverview,
   CycleSlot,
+  ShelfBook,
   SubjectsOverview,
 } from "@shared/data-protocol.js";
 import type { Paper } from "@shared/shelf-reading.js";
 import { setTodayOverride } from "../today.js";
 import type { ControlPlanbookInput } from "./use-control-planbook.js";
 import { useControlPlanbook, type ControlPlanbook } from "./use-control-planbook.js";
+import { digestTodayPrompt } from "./control-prompts.js";
 import type { BoardResource } from "./use-resource.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
@@ -195,6 +197,7 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
     startSession: vi.fn(),
     openTool: vi.fn(),
     setActiveCourse: vi.fn(),
+    bookSession: { openWith: vi.fn() },
     verifiedOn: {},
     showStudied: true,
     // The 领域 row reads the subject list; a fake keeps this assembly test free of requests.
@@ -459,5 +462,157 @@ describe("useControlPlanbook 组装", () => {
     expect(show).toHaveBeenCalledWith("2026-11-30-why-fp");
     expect(hook.current().feed?.reader?.title).toBe("Why FP");
     expect(hook.current().feed?.reader?.external).toBeNull();
+  });
+});
+
+describe("useControlPlanbook — 陪读与写要点进书的会话", () => {
+  const SHELF_BOOK: ShelfBook = {
+    slug: "epp",
+    title: "Discrete Mathematics with Applications",
+    short: "Epp",
+    slot: "planned",
+    mode: "self",
+    cards: "off",
+    digests: [],
+    digestSeenToday: false,
+    subject: null,
+    days: null,
+    limit: null,
+    nextDay: null,
+    total: 81,
+    position: 1,
+    chunk: { index: 2, title: "Ch1 §1.1–1.4", from: 10, to: 18 },
+    coreOverlap: null,
+    doneToday: false,
+    doneChunk: null,
+    resumedToday: false,
+    plannedEnd: "2027-01-28",
+    end: "2027-01-28",
+    late: 0,
+    afterReads: [],
+  };
+
+  beforeEach(() => {
+    setTodayOverride(TODAY);
+    mockClient();
+  });
+  afterEach(() => {
+    setTodayOverride(null);
+    clientMock.data.mockReset();
+  });
+
+  function shelfWith(book: typeof SHELF_BOOK): ControlPlanbookInput["reading"] {
+    return {
+      ...input().reading,
+      shelf: {
+        ...input().reading.shelf,
+        today: resource({ planned: book, guided: [], free: null }),
+      },
+    };
+  }
+
+  it("陪读带着这本书打开书的会话", async () => {
+    const openWith = vi.fn();
+    const hook = render(input({ reading: shelfWith(SHELF_BOOK), bookSession: { openWith } }));
+    await settle();
+    const row = hook.current().card?.view.rows.find((entry) => entry.side?.action.kind === "accompany");
+    if (!row?.side) throw new Error("expected an accompany row");
+    act(() => hook.current().card?.onAction({ ...row, action: row.side!.action }));
+    expect(openWith).toHaveBeenCalledTimes(1);
+    const [slug, short, message] = openWith.mock.calls[0] ?? [];
+    expect(slug).toBe("epp");
+    expect(short).toBe("Epp");
+    expect(message).toContain("陪读");
+    expect(message).toContain("⟦xuegen:accompany⟧");
+  });
+
+  it("写要点先在书的会话打开，再发写要点的提示", async () => {
+    const openWith = vi.fn();
+    const proxy: ShelfBook = { ...SHELF_BOOK, mode: "proxy" };
+    const reading = {
+      ...input().reading,
+      shelf: {
+        ...input().reading.shelf,
+        today: resource({ planned: null, guided: [], free: null, self: [proxy] }),
+      },
+    };
+    const hook = render(input({ reading, bookSession: { openWith } }));
+    await settle();
+    const row = hook.current().card?.view.rows.find((entry) => entry.action?.kind === "digestWrite");
+    if (!row?.action) throw new Error("expected a digestWrite row");
+    act(() => hook.current().card?.onAction(row));
+    expect(openWith).toHaveBeenCalledWith("epp", "Epp", digestTodayPrompt({ slug: "epp", short: "Epp" }));
+  });
+
+  it("没有书的课后读陪读仍走自由会话", async () => {
+    clientMock.data.mockImplementation((request: { kind: string; month?: string }) => {
+      if (request.kind === "calendar.month") {
+        return Promise.resolve({
+          ok: true,
+          data: {
+            month: request.month,
+            days: {
+              [TODAY]: {
+                records: [],
+                plans: [],
+                readingDue: [{ slug: "ctm#讲后读-t-1", title: "课后读 · §1.1 · CTM", book: "t", index: 1 }],
+                log: [],
+                note: null,
+              },
+            },
+          },
+        });
+      }
+      const ok = (data: unknown) => Promise.resolve({ ok: true, data });
+      switch (request.kind) {
+        case "cycle.month":
+          return ok(request.month === "2026-11" ? CYCLE_NOV : emptyCycle(request.month ?? ""));
+        case "cycle.day":
+          return ok(day());
+        case "shelf.today":
+          return ok({ planned: null, guided: [], free: null });
+        case "shelf.list":
+          return ok([]);
+        case "cycle.overview":
+          return ok(OVERVIEW);
+        case "subjects.list":
+          return ok(SUBJECTS);
+        case "cards.stats":
+          return ok({ total: 0, unsynced: 0, broken: 0, decks: [], pendingExtracts: 0 });
+        case "courses.list":
+          return ok([]);
+        case "anki.status":
+          return ok({ running: false });
+        case "sessions.studied":
+          return ok([]);
+        case "terms.list":
+          return ok([]);
+        default:
+          return ok(null);
+      }
+    });
+    const openWith = vi.fn();
+    const openSession = vi.fn(() => Promise.resolve("/sessions/free.jsonl"));
+    const sendCommand = vi.fn();
+    const controller = {
+      streaming: false,
+      messages: [],
+      systemNotes: [],
+      send: vi.fn(),
+      guardSwitch: vi.fn((run: () => void) => run()),
+      openSession,
+      sendCommand,
+    } as unknown as ControlPlanbookInput["controller"];
+    const setActiveCourse = vi.fn();
+    const hook = render(input({ controller, setActiveCourse, bookSession: { openWith } }));
+    await settle();
+    const row = hook.current().card?.view.rows.find((entry) => entry.side?.action.kind === "accompany");
+    if (!row?.side) throw new Error("expected an accompany row");
+    act(() => hook.current().card?.onAction({ ...row, action: row.side!.action }));
+    await settle();
+    expect(openWith).not.toHaveBeenCalled();
+    expect(openSession).toHaveBeenCalledWith(null, { kind: "free" });
+    expect(sendCommand).toHaveBeenCalledTimes(1);
+    expect(sendCommand.mock.calls[0]?.[0]).toContain("⟦xuegen:accompany⟧");
   });
 });

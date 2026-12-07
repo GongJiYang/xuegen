@@ -26,7 +26,8 @@ import { useNextCycle } from "./use-next-cycle.js";
 import type { ControlFeedView, PlanChangesView, ReaderNav } from "../../skins/contract.js";
 import { strings } from "../strings.js";
 import { useState } from "react";
-import { withActionMarker } from "../chat/action-marker.js";
+import { digestTodayPrompt } from "./control-prompts.js";
+import { openAccompany } from "./accompany.js";
 import { todayKey } from "../today.js";
 import type { useChat } from "../chat/useChat.js";
 import { bookShorts, tomorrowLine } from "./cycle-today.js";
@@ -41,6 +42,7 @@ import type { useReading } from "./use-reading.js";
 import type { CycleResource } from "./use-cycle.js";
 import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
+import type { BookSession } from "../shelf-book/use-book-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
 import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
 import { useDigestReader } from "./use-digest-reader.js";
@@ -69,6 +71,8 @@ export interface ControlPlanbookInput {
   showStudied: boolean;
   /** The 领域 tab's subjects and opener: the 总控 panel's bottom row lists them. */
   domainSession: DomainSession;
+  /** Open a book's session and send a marked 陪读 / 写要点 message there. */
+  bookSession: Pick<BookSession, "openWith">;
 }
 
 /** The 面板 props App hands to the skin, minus the 今日卡 element. */
@@ -107,15 +111,12 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onVerify: (slug) => input.startSession(slug, verifyMessage(slug, courseTitleOf(courses, slug))),
     onOpenTool: input.openTool,
     onAskBrief: control.askBrief,
-    // 陪读: a 自由 session (it may read anything, writes no course page), asked
-    // first if an answer is running; the prompt is folded as 「陪读」.
-    onAccompany: (prompt) =>
-      controller.guardSwitch(() => {
-        input.setActiveCourse(null);
-        void controller.openSession(null, { kind: "free" }).then((opened) => {
-          if (opened !== null) controller.sendCommand(withActionMarker(prompt, "accompany"));
-        });
-      }),
+    // 陪读: this book's session when the row names one, else a 自由 session.
+    onAccompany: (prompt, book) =>
+      openAccompany(controller, input.bookSession, input.setActiveCourse, prompt, book),
+    // 代读「写今天的要点」: open the book's session and send the digest prompt there.
+    onDigestWrite: (slug, short) =>
+      input.bookSession.openWith(slug, short, digestTodayPrompt({ slug, short })),
     verifiedOn: input.verifiedOn,
     onAsk: controller.send,
     onViewDigest: viewDigest,

@@ -30,7 +30,7 @@ import { useBoardResource, type BoardResource } from "./use-resource.js";
 import type { RoutineController } from "./use-routine.js";
 import { bookShorts } from "./cycle-today.js";
 import { todayKey } from "../today.js";
-import { askLessonPrompt, digestTodayPrompt, moveLessonPrompt, selfReportPrompt } from "./control-prompts.js";
+import { askLessonPrompt, moveLessonPrompt, selfReportPrompt } from "./control-prompts.js";
 import type { ShelfResource } from "./use-shelf.js";
 
 /** How long 「读完了」/「读完这段」 can be undone before the write runs. */
@@ -59,8 +59,10 @@ export interface ControlCardInput {
   onOpenTool(tool: ToolId): void;
   /** 「让总控说说」. */
   onAskBrief(): void;
-  /** 陪读: open a 自由 session and send the (marked) reading prompt. */
-  onAccompany(prompt: string): void;
+  /** 陪读: open this book's session (or a 自由 one when `book` is null) and send the marked prompt. */
+  onAccompany(prompt: string, book: { slug: string; short: string } | null): void;
+  /** 代读「写今天的要点」: open the book's session and send the digest prompt. */
+  onDigestWrite?: (slug: string, short: string) => void;
   /** 代读「看要点」: open the reader on a stored digest. */
   onViewDigest?: (slug: string, short: string, index: number) => void;
   /** Send 总控 a message (the 「⋯」 menu's items); absent hides the menu. */
@@ -210,9 +212,9 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         setExtractError(null);
         return;
       case "accompany":
-        return input.onAccompany(action.prompt);
+        return input.onAccompany(action.prompt, action.book);
       case "digestWrite":
-        return input.onAsk?.(digestTodayPrompt({ slug: action.slug, short: action.short }));
+        return input.onDigestWrite?.(action.slug, action.short);
       case "digestView":
         return input.onViewDigest?.(action.slug, action.short, action.index);
       default:
