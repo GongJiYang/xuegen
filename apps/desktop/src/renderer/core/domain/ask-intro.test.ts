@@ -52,12 +52,30 @@ describe("askSuggestions", () => {
     ).toEqual([
       "声明性是什么意思？",
       "迭代计算与递归计算有什么区别？",
-      "抽象机与操作语义解决了什么问题？",
+      "差异列表解决了什么问题？",
     ]);
   });
 
-  it("asks only the first question when the subject has two names", () => {
-    expect(askSuggestions(["声明性", "递归计算"])).toEqual(["声明性是什么意思？"]);
+  it("asks a compound second name about itself and skips compound names for the rest", () => {
+    expect(
+      askSuggestions([
+        "多重量词与量词顺序",
+        "多重量词的否定",
+        "量词版推理规则与两种谬误",
+        "谓词与量词",
+      ]),
+    ).toEqual([
+      "多重量词与量词顺序是什么意思？",
+      "多重量词的否定是什么意思？",
+      "量词版推理规则与两种谬误解决了什么问题？",
+    ]);
+  });
+
+  it("asks each name its meaning when there is no third name to compare with", () => {
+    expect(askSuggestions(["声明性", "递归计算"])).toEqual([
+      "声明性是什么意思？",
+      "递归计算是什么意思？",
+    ]);
   });
 
   it("is empty for a subject with no names", () => {
