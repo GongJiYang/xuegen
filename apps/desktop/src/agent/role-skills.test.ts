@@ -52,18 +52,32 @@ describe("roleSkillFilter", () => {
 
 describe("rolePrompt", () => {
   it("names the course slug in the course sentence", () => {
-    expect(rolePrompt({ kind: "course", slug: "ctm" })).toContain("ctm");
-    expect(rolePrompt({ kind: "course", slug: "ctm" })).toContain("课程会话");
+    expect(rolePrompt({ kind: "course", slug: "ctm" }, "/v")).toContain("ctm");
+    expect(rolePrompt({ kind: "course", slug: "ctm" }, "/v")).toContain("课程会话");
   });
 
   it("names the subject in the domain sentence", () => {
-    expect(rolePrompt({ kind: "domain", subject: "discrete-math" })).toContain("discrete-math");
-    expect(rolePrompt({ kind: "domain", subject: "discrete-math" })).toContain("领域会话");
+    expect(rolePrompt({ kind: "domain", subject: "discrete-math" }, "/v")).toContain(
+      "discrete-math",
+    );
+    expect(rolePrompt({ kind: "domain", subject: "discrete-math" }, "/v")).toContain("领域会话");
   });
 
   it("tells control it does not teach and free it does not write course pages", () => {
-    expect(rolePrompt({ kind: "control" })).toContain("不讲课");
-    expect(rolePrompt({ kind: "free" })).toContain("不写课程页");
+    expect(rolePrompt({ kind: "control" }, "/v")).toContain("不讲课");
+    expect(rolePrompt({ kind: "free" }, "/v")).toContain("不写课程页");
+  });
+
+  it("points the control session at the vault root, not the working directory", () => {
+    const prompt = rolePrompt({ kind: "control" }, "/tmp/vault");
+    expect(prompt).toContain("/tmp/vault");
+    expect(prompt).toContain("不在当前工作目录");
+  });
+
+  it("tells a session with no vault to have the user pick one", () => {
+    const prompt = rolePrompt({ kind: "domain", subject: "discrete-math" }, null);
+    expect(prompt).toContain("还没有选学习库");
+    expect(prompt).not.toContain("undefined");
   });
 });
 

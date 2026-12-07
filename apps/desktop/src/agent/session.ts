@@ -30,7 +30,7 @@ import { rolePrompt, roleSkillFilter } from "./role-skills.js";
 import { enabledSkillDirs, readDisabledSkills } from "./skill-paths.js";
 import { withTransientRetry } from "./transient-error.js";
 import { createGuardExtension } from "./guard/extension.js";
-import { guardRoots, nodePathFacts } from "./guard/facts.js";
+import { guardRoots, nodePathFacts, readVaultRoot } from "./guard/facts.js";
 import { canonicalParts, expandTilde } from "./guard/path.js";
 import { inferSessionRole } from "./guard/session-role.js";
 import { createSandboxRunner } from "./sandbox/runner.js";
@@ -183,7 +183,7 @@ export async function createXuegenSession(
     noThemes: true,
     noContextFiles: true,
     additionalSkillPaths: skillPaths(home, readDisabledSkills(home), roleSkillFilter(role.current)),
-    appendSystemPrompt: [readInstructions(home), rolePrompt(role.current)],
+    appendSystemPrompt: [readInstructions(home), rolePrompt(role.current, readVaultRoot(home))],
     // Named inline extensions so the startup diagnostics (and the smoke test)
     // show `<inline:tool-search>` / `<inline:mcp>` instead of opaque indices.
     // The guard runs first so its check precedes every other `tool_call`
