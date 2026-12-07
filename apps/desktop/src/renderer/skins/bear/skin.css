@@ -659,6 +659,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* In a narrow composer the model chip must make room for the send button. */
+@container bear-composer (max-width: 440px) {
+  [data-skin="bear"] .bear-cbar .bear-cmodel {
+    max-width: 150px;
+  }
+}
 [data-skin="bear"] .bear-clessons {
   display: flex;
   flex-wrap: wrap;
