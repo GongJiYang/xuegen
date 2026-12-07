@@ -94,4 +94,13 @@ export const shelfReadingStrings = {
   digestView: "看要点",
   digestTitle: (short: string, index: number): string => `${short} · 第 ${index} 段要点`,
   paperDigestSub: "论文要点",
+  /** 书房页：不属于任何科目的书（shelf-1206 ①）。 */
+  noSubject: "不属于科目",
+  subjectLink: "科目页 →",
+  courseLine: (n: number): string =>
+    n === 0 ? "主课教材 · 课后读都读完了" : `主课教材 · 课后读 ${n} 条没读（在科目页看）`,
+  unplannedLine: (role: string): string => (role === "" ? "没排" : `没排 · ${role}`),
+  askControl: "改排期（暂停、换节奏、目标日期）跟总控说",
+  askControlLink: "和总控说 →",
+  modeTrigger: (mode: string): string => `${mode} ▾`,
 };

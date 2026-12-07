@@ -9,12 +9,7 @@
  * the matching tile returns empty strings for the skin to draw a loading state.
  */
 
-import type {
-  CardsStats,
-  CycleOverview,
-  ShelfListItem,
-  SubjectsOverview,
-} from "@shared/data-protocol.js";
+import type { CardsStats, CycleOverview, ShelfListItem, SubjectsOverview } from "@shared/data-protocol.js";
 import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
 import { shelfReadingStrings } from "../shelf-reading/strings.js";
@@ -157,6 +152,10 @@ export interface ShelfRow {
   progress: string;
   /** 最后一段已写要点的段号；没写过为 null（代读书「看要点」打开它）。 */
   lastDigest: number | null;
+  /** 科目 slug（shelf.list 的 subject；导读行取课程的 subject）；没有为 null。 */
+  subject: string | null;
+  /** 书房页一行状态：进度 + 节奏 / 预计读完，不含做卡（12-07）。 */
+  line: string;
 }
 
 export interface CourseShelfRow {
@@ -165,6 +164,7 @@ export interface CourseShelfRow {
   title: string;
   unread: number;
   meta: string;
+  subject: string | null;
 }
 
 export interface ShelfRowsInput {
@@ -201,7 +201,6 @@ function bookRow(
   after: Map<string, string>,
   overview: CycleOverview,
 ): ShelfRow {
-  const warn = false;
   const guided = item.slot === "guided";
   const readMode = item.mode === "proxy" ? "proxy" : "self";
   const unit = guided ? "节" : "段";
@@ -225,6 +224,10 @@ function bookRow(
   const meta = [readDay, mainMeta, shelfReadingStrings.cardsState(item.cards === "on")]
     .filter((part) => part !== "")
     .join(" · ");
+  const progress =
+    readMode === "proxy"
+      ? shelfReadingStrings.digestProgress(item.digests.length, item.total)
+      : `${item.position} / ${item.total} ${unit}`;
   return {
     kind: "book",
     slug: item.slug,
@@ -235,21 +238,21 @@ function bookRow(
     total: item.total,
     unit,
     meta,
-    warn,
+    warn: false,
     status: item.status,
     target: item.target,
     readMode,
     cards: item.cards,
-    progress:
-      readMode === "proxy"
-        ? shelfReadingStrings.digestProgress(item.digests.length, item.total)
-        : `${item.position} / ${item.total} ${unit}`,
+    progress,
     lastDigest: item.digests.length > 0 ? Math.max(...item.digests) : null,
+    subject: item.subject ?? null,
+    line: [readDay, progress, mainMeta].filter((part) => part !== "").join(" · "),
   };
 }
 
 function guideRow(course: CycleOverview["courses"][number], overview: CycleOverview): ShelfRow {
   const days = overview.cycle?.subjectDays[course.subject] ?? [];
+  const progress = `${course.done} / ${course.total} 节`;
   return {
     kind: "guide",
     slug: course.slug,
@@ -265,8 +268,10 @@ function guideRow(course: CycleOverview["courses"][number], overview: CycleOverv
     target: null,
     readMode: "self",
     cards: "off",
-    progress: `${course.done} / ${course.total} 节`,
+    progress,
     lastDigest: null,
+    subject: course.subject,
+    line: [progress, strings.panel.guideMeta(days, course.end ?? "")].join(" · "),
   };
 }
 
@@ -310,6 +315,7 @@ export function courseShelfRows(shelf: ShelfListItem[]): CourseShelfRow[] {
         title: item.title,
         unread,
         meta: shelfReadingStrings.courseUnread(unread),
+        subject: item.subject ?? null,
       };
     })
     .sort((left, right) => compareText(left.short, right.short));

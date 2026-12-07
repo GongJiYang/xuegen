@@ -5,12 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type {
-  CardsStats,
-  CycleOverview,
-  ShelfListItem,
-  SubjectsOverview,
-} from "@shared/data-protocol.js";
+import type { CardsStats, CycleOverview, ShelfListItem, SubjectsOverview } from "@shared/data-protocol.js";
 import type { RoutineState } from "@shared/routine.js";
 import {
   bookTitle,
@@ -376,6 +371,7 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
       total: 81,
       warn: false,
       target: "2027-01-15",
+      subject: null,
     });
     // 预计日与目标日两个平日子（panel v2）：不写「会晚 N 天」。
     expect(epp.meta).toBe("每天 · 预计 01-30 读完 · 目标 01-15 · 做卡 关");
@@ -390,6 +386,11 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
     expect(ec).toMatchObject({ kind: "guide", mode: "guide", unit: "节", done: 1, total: 7 });
     expect(ec?.meta).toBe("周一、周三 · 预计 12-23 读完");
     expect(ds?.meta).toBe("周二、周四 · 预计 12-24 读完");
+    // 书房页一行状态（12-07）：进度 + 节奏 / 预计读完，科目取课程的 subject。
+    expect(ec?.subject).toBe("c-systems-programming");
+    expect(ec?.line).toBe("1 / 7 节 · 周一、周三 · 预计 12-23 读完");
+    expect(ds?.subject).toBe("data-structures");
+    expect(ds?.line).toBe("2 / 10 节 · 周二、周四 · 预计 12-24 读完");
   });
 
   it("暂停的 meta 是「已暂停 · 读到第 n 段」；排队的 meta 写前一本并放最后", () => {
@@ -495,6 +496,27 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
     expect(row?.cards).toBe("off");
   });
 
+  it("书房页一行状态 line：读日 · 进度 · 预计读完，不含做卡（12-07）", () => {
+    const guided = book({
+      slug: "effective-c",
+      short: "Effective C",
+      title: "Effective C（第 2 版）",
+      slot: "guided",
+      subject: "c-systems-programming",
+      days: "mon,wed",
+      status: "reading",
+      position: 0,
+      total: 14,
+      end: "2027-01-20",
+      cards: "on",
+    });
+    const rows = shelfRows({ today: TODAY, shelf: [guided], overview, week: WEEK });
+    const row = rows.find((entry) => entry.slug === "effective-c");
+    expect(row?.line).toBe("周一、三 · 0 / 14 节 · 预计 01-20 读完");
+    expect(row?.line).not.toContain("做卡");
+    expect(row?.subject).toBe("c-systems-programming");
+  });
+
   it("代读：每天一段 + 要点进度 + 做卡开", () => {
     const proxy = book({
       slug: "proxy-book",
@@ -533,16 +555,47 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
       mode: "course",
       status: "reading",
       afterReads: [
-        { index: 1, label: "§1.1", pages: "1–5", course: "discrete-math-epp", date: "2026-11-11", done: true, readOn: "2026-11-11" },
-        { index: 2, label: "§1.2", pages: "6–9", course: "discrete-math-epp", date: "2026-11-12", done: false, readOn: null },
-        { index: 3, label: "§1.3", pages: "10–12", course: "discrete-math-epp", date: "2026-11-13", done: false, readOn: null },
+        {
+          index: 1,
+          label: "§1.1",
+          pages: "1–5",
+          course: "discrete-math-epp",
+          date: "2026-11-11",
+          done: true,
+          readOn: "2026-11-11",
+        },
+        {
+          index: 2,
+          label: "§1.2",
+          pages: "6–9",
+          course: "discrete-math-epp",
+          date: "2026-11-12",
+          done: false,
+          readOn: null,
+        },
+        {
+          index: 3,
+          label: "§1.3",
+          pages: "10–12",
+          course: "discrete-math-epp",
+          date: "2026-11-13",
+          done: false,
+          readOn: null,
+        },
       ],
     });
     const rows = shelfRows({ today: TODAY, shelf: [course], overview, week: WEEK });
     expect(rows.map((row) => row.slug)).not.toContain("epp-course");
     const courses = courseShelfRows([course]);
     expect(courses).toEqual([
-      { slug: "epp-course", short: "Epp", title: "Epp 教材", unread: 2, meta: "课后读 2 条没读" },
+      {
+        slug: "epp-course",
+        short: "Epp",
+        title: "Epp 教材",
+        unread: 2,
+        meta: "课后读 2 条没读",
+        subject: null,
+      },
     ]);
   });
 
