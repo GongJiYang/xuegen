@@ -3296,3 +3296,66 @@ test("digest：代读书不算 week 页数；done 被拒；self 书没有 digest
   assert.match(next.stderr, /不是代读的书/);
   await rm(vault2, { recursive: true, force: true });
 });
+
+// ---- list 每本书带科目（12-07：书房按科目分组）----
+
+test("list：每本书带 subject——科目页资料行链着 source，书页 subject 优先，未链为 null", async () => {
+  const vault = await makeVault();
+  const subjectsDir = join(vault, "wiki", "subjects");
+  await mkdir(subjectsDir, { recursive: true });
+  await writeFile(
+    join(subjectsDir, "discrete-math.md"),
+    "- ● 学习中 · 主线 · [[knowledge/sources/epp|Epp]] → [[courses/discrete-math-epp|离散]]\n",
+    "utf8",
+  );
+  await writeFile(
+    join(subjectsDir, "programming-paradigms.md"),
+    "- ● 学习中 · 主线 · [[knowledge/sources/2026-11-05-ctm|CTM]] → [[courses/ctm|CTM]]\n",
+    "utf8",
+  );
+  const courseFields = {
+    kind: "book",
+    slot: "planned",
+    mode: "course",
+    order: 1,
+    status: "reading",
+    title: '"教材"',
+    short: '"教材"',
+    started: "2026-11-09",
+    position: 0,
+  };
+  await writeBook(
+    vault,
+    "epp",
+    { ...courseFields, source: '"[[knowledge/sources/epp|Epp]]"' },
+    "# Epp\n\n## 分段\n1. Ch1 pp.1–36\n\n## 读书记录\n",
+  );
+  await writeBook(
+    vault,
+    "ctm",
+    { ...courseFields, source: '"[[knowledge/sources/2026-11-05-ctm|CTM]]"' },
+    "# CTM\n\n## 分段\n1. Ch1 pp.1–36\n\n## 读书记录\n",
+  );
+  // 书页自己写了 subject: 的以它为准，即使 source 也链着科目页。
+  await writeBook(
+    vault,
+    "by-front",
+    { ...courseFields, subject: "override-subject", source: '"[[knowledge/sources/epp|Epp]]"' },
+    "# 自己写科目\n\n## 分段\n1. Ch1 pp.1–36\n\n## 读书记录\n",
+  );
+  // 哪都没链的书没有科目。
+  await writeBook(
+    vault,
+    "loose",
+    { ...courseFields, source: '"[[knowledge/sources/nowhere|Nowhere]]"' },
+    "# 无科目\n\n## 分段\n1. Ch1 pp.1–36\n\n## 读书记录\n",
+  );
+
+  const list = await jsonB(["list", vault, "--today", "2026-11-09"]);
+  const subjectOf = (slug) => list.find((item) => item.slug === slug).subject;
+  assert.equal(subjectOf("epp"), "discrete-math");
+  assert.equal(subjectOf("ctm"), "programming-paradigms");
+  assert.equal(subjectOf("by-front"), "override-subject");
+  assert.equal(subjectOf("loose"), null);
+  await rm(vault, { recursive: true, force: true });
+});
