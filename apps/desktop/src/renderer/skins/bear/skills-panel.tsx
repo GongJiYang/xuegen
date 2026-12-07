@@ -11,6 +11,8 @@ import type { SkillsPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { skillLabel } from "../../core/board/skills-description.js";
 import { CheckBlock } from "./check-block.js";
+import { CardsPanel } from "./cards-panel.js";
+import { routineStrings } from "../../core/board/routine-strings.js";
 import { PrefsBlock } from "./prefs-block.js";
 
 export function SkillsPanel({
@@ -27,10 +29,33 @@ export function SkillsPanel({
   about,
   check,
   prefs,
+  panels,
 }: SkillsPanelProps) {
   const [url, setUrl] = useState("");
+  const [showCards, setShowCards] = useState(false);
+  if (showCards && panels !== undefined) {
+    return (
+      <section data-slot="skills" aria-label={strings.tools.skills}>
+        <p className="bear-sk-back">
+          <button type="button" className="bear-cp-link" onClick={() => setShowCards(false)}>
+            {routineStrings.ankiBack}
+          </button>
+        </p>
+        <CardsPanel {...panels.cards} tool="cards" />
+      </section>
+    );
+  }
   return (
     <section data-slot="skills" aria-label={strings.tools.skills}>
+      {panels !== undefined && (
+        <div className="bear-sk-anki">
+          <b>{routineStrings.ankiTitle}</b>
+          <span>{routineStrings.ankiHint}</span>
+          <button type="button" className="bear-cp-link" onClick={() => setShowCards(true)}>
+            {routineStrings.ankiOpen}
+          </button>
+        </div>
+      )}
       {studied !== undefined && (
         <ul className="bear-skill-list">
           <li>

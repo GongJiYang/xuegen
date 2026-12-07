@@ -1,11 +1,40 @@
 /** 总控面板的几个区块，从 control-panel.tsx 搬出（只搬不改） */
 
+import type { ReactNode } from "react";
 import type { ControlPanelProps } from "../contract.js";
 import type { PlanView } from "../../core/board/planbook-nav.js";
 import type { CardsStats, CycleOverview } from "@shared/data-protocol.js";
 import { strings } from "../../core/strings.js";
 import type { CourseStopProps } from "../../core/course-stop/view.js";
 import { CourseMenu, StoppedList } from "./course-stop.js";
+
+/** One panel block: a title, an optional caption under it, and optional head actions. */
+export function Block({
+  id,
+  title,
+  caption,
+  actions,
+  children,
+}: {
+  id?: string;
+  title: string;
+  // `string | undefined` (not just optional): the 今天 block passes the day's
+  // caption straight through, which is undefined while the day is loading.
+  caption?: string | undefined;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="bear-cp-block" id={id}>
+      <header className="bear-cp-head">
+        <h2>{title}</h2>
+        {caption !== undefined && <span className="bear-cp-meta">{caption}</span>}
+        {actions !== undefined && <span className="bear-cp-head-acts">{actions}</span>}
+      </header>
+      {children}
+    </section>
+  );
+}
 
 export function Cards({ stats }: { stats: CardsStats | null }) {
   if (stats === null) return <p className="bear-cp-meta">{strings.panel.blockLoading}</p>;

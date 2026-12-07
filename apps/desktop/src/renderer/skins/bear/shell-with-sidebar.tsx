@@ -13,7 +13,6 @@ import { subjectStrings } from "../../core/subject/strings.js";
 import { BearSidebar } from "./sidebar.js";
 import { Shell } from "./shell.js";
 import { NavSectionContext } from "./nav-section.js";
-import { ToolPanel } from "./tool-panel.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
 import { DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
@@ -26,7 +25,7 @@ import { StudySlotContext } from "./study-slot.js";
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   planbook: navStrings.planbook,
   shelf: navStrings.shelf,
-  cards: navStrings.cards,
+  routine: navStrings.routine,
   subject: "",
 };
 
@@ -197,11 +196,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                     renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
                   />
                 ) : view.todayActive ? (
-                  page === "cards" ? (
-                    <ToolPanel tool="cards" panels={props.panels} />
-                  ) : (
-                    props.planbook
-                  )
+                  props.planbook
                 ) : (
                   <p className="bear-page-loading">{strings.panel.blockLoading}</p>
                 )}

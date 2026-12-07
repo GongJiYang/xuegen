@@ -11,7 +11,7 @@ import { strings } from "../../core/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import logo from "./assets/xuegen-head.png";
-import { IconBook, IconCalendar, IconCards, IconGear, IconHome, IconPlus } from "./side-icons.js";
+import { IconBook, IconCalendar, IconGear, IconHome, IconPlus, IconRoutine } from "./side-icons.js";
 
 function Item(props: {
   label: string;
@@ -93,20 +93,14 @@ export function BearSidebar(props: {
     };
   }, [collapsed, search.query, folders]);
   const tile = (key: string): PanelTile | undefined => tiles.find((item) => item.key === key);
-  // The 卡片 badge still asks for the old Anki key until its own batch moves it;
-  // no such tile exists now, so the badge simply stays hidden.
   const badge = (
-    key: PanelTile["key"] | "anki",
+    key: PanelTile["key"],
     prefix = "",
   ): { text: string; warn: boolean; due?: boolean } | undefined => {
     const found = tile(key);
-    if (found === undefined) return undefined;
-    const suffix = key === "anki" ? "" : strings.panel.tileSuffix[key];
-    const count = Number.parseInt(found.value, 10);
-    const due = key === "anki" && !Number.isNaN(count) && count !== 0;
-    return due
-      ? { text: `${prefix}${found.value}${suffix}`, warn: found.warn, due: true }
-      : { text: `${prefix}${found.value}${suffix}`, warn: found.warn };
+    // An empty value means the day has nothing due (or the tile is still loading).
+    if (found === undefined || found.value === "") return undefined;
+    return { text: `${prefix}${found.value}${strings.panel.tileSuffix[key]}`, warn: found.warn };
   };
   const cycle = tile("cycle");
   const create = (): void => {
@@ -215,12 +209,12 @@ export function BearSidebar(props: {
           onClick={() => onPage("shelf")}
         />
         <Item
-          label={navStrings.cards}
-          icon={<IconCards />}
-          active={page === "cards"}
+          label={navStrings.routine}
+          icon={<IconRoutine />}
+          active={page === "routine"}
           collapsed={collapsed}
-          badge={badge("anki", "Anki ")}
-          onClick={() => onPage("cards")}
+          badge={badge("routine")}
+          onClick={() => onPage("routine")}
         />
         {collapsed && subjectTiles.length > 0 && (
           <SubjectTiles folders={subjectTiles} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />

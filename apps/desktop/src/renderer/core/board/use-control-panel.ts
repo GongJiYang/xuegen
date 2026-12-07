@@ -44,6 +44,10 @@ export interface ControlPanelData {
   unplanned: UnplannedMaterial[] | null;
   overview: CycleOverview | null;
   cards: CardsStats | null;
+  /** 每日必做: items, today's ticks and the last seven days (null while loading). */
+  routine: RoutineState | null;
+  /** Write one 每日必做 op (add / rename / days / move / remove / check). */
+  onRoutineEdit: RoutineController["edit"];
   /** The day the 今天 block shows (the planbook's day view anchored on today). */
   day: PlanDay | null;
   week: PlanWeek | null;
@@ -122,6 +126,8 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
     unplanned,
     overview,
     cards,
+    routine,
+    onRoutineEdit: input.routine.edit,
     day: shown,
     week: weekValue,
   };

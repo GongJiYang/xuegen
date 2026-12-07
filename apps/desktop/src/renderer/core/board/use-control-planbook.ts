@@ -259,6 +259,8 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     unplanned: panel.unplanned,
     overview: panel.overview,
     cards: panel.cards,
+    routine: panel.routine,
+    onRoutineEdit: routine.edit,
     day: panel.day,
     // The right block pages with the plan (‹ 今天 ›); until a paged week loads,
     // this week from the panel stands in.

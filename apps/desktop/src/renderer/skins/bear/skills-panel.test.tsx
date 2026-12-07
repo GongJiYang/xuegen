@@ -325,3 +325,22 @@ describe("Bear 技能 panel · 讲解偏好", () => {
     expect(container.querySelector('[data-slot="skills-prefs"]')).toBeNull();
   });
 });
+
+describe("Bear 技能 panel · Anki 卡片入口", () => {
+  it("最上面一行打开卡片面板，再返回技能列表", async () => {
+    const { container } = render(<SkillsPanel {...baseProps({ panels: SAMPLE_PANELS })} />);
+    const row = container.querySelector(".bear-sk-anki");
+    if (!(row instanceof HTMLElement)) throw new Error("no Anki row");
+    expect(row.textContent).toContain("Anki 卡片");
+    expect(row.textContent).toContain("同步、看到期数、新卡片");
+
+    await userEvent.click(within(row).getByRole("button", { name: "打开 →" }));
+    expect(container.querySelector(".bear-cards")).not.toBeNull();
+    expect(container.querySelector(".bear-sk-anki")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "← 返回" }));
+    expect(container.querySelector(".bear-cards")).toBeNull();
+    expect(container.querySelector(".bear-sk-anki")).not.toBeNull();
+  });
+});
+

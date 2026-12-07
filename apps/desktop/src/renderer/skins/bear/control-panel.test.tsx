@@ -16,6 +16,8 @@ import type { PlanDay } from "../../core/board/planbook.js";
 import type { RecallGroup } from "../../core/board/recall.js";
 import type { ControlPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { routineStrings } from "../../core/board/routine-strings.js";
+import type { RoutineState } from "@shared/routine.js";
 import { ControlPanel, StatusStrip } from "./control-panel.js";
 import { NavSectionContext, type NavSection } from "./nav-section.js";
 import { TilesSinkContext } from "./tiles-context.js";
@@ -538,5 +540,29 @@ describe("Bear 总控面板：今天页与侧栏数字", () => {
     );
     expect(sink).toHaveBeenCalled();
     expect(sink).toHaveBeenLastCalledWith(tiles);
+  });
+
+  it("每日必做页和书房页一样包进 Block：标题 + caption，内容铺满块宽", () => {
+    const routine: RoutineState = {
+      date: "2026-12-05",
+      due: ["背单词 30 个"],
+      done: [],
+      items: [{ name: "背单词 30 个", days: [1, 2, 3, 4, 5, 6, 7] }],
+      week: [],
+    };
+    const { container } = render(
+      <NavSectionContext.Provider value="routine">
+        <ControlPanel {...props({ routine })} />
+      </NavSectionContext.Provider>,
+    );
+    const block = container.querySelector(".bear-cp-block#bear-cp-routine");
+    if (block === null) throw new Error("每日必做不在 .bear-cp-block 里");
+    const head = block.querySelector(".bear-cp-head");
+    expect(head?.querySelector("h2")?.textContent).toBe(routineStrings.pageTitle);
+    expect(head?.textContent).toContain(routineStrings.pageSub);
+    // 标题只在 Block 里写一遍，页面自己不再重复。
+    expect(container.querySelectorAll("h2").length).toBe(1);
+    expect(block.querySelector(".bear-rt .bear-rt-list .bear-rt-item")).toBeTruthy();
+    expect(block.querySelector(".bear-rt-add input")).toBeTruthy();
   });
 });

@@ -2,15 +2,15 @@
 import { describe, expect, it } from "vitest";
 import { showBlock, type NavSection } from "./nav-section.js";
 
-const BLOCKS = ["strip", "today", "week", "domain", "progress", "shelf", "cards"] as const;
+const BLOCKS = ["strip", "today", "week", "domain", "progress", "shelf", "routine", "cards"] as const;
 
 function visible(section: NavSection): string[] {
   return BLOCKS.filter((block) => showBlock(section, block));
 }
 
 describe("showBlock", () => {
-  it("all 显示全部块", () => {
-    expect(visible("all")).toEqual([...BLOCKS]);
+  it("all 画总控各块；每日必做只在它自己的页", () => {
+    expect(visible("all")).toEqual(["strip", "today", "week", "domain", "progress", "shelf", "cards"]);
   });
 
   it("today 只显示今天（统计条的数字进了侧栏）", () => {
@@ -25,7 +25,13 @@ describe("showBlock", () => {
     expect(visible("shelf")).toEqual(["shelf"]);
   });
 
-  it("cards 页不显示任何总控块（卡片交给完整面板）", () => {
-    expect(visible("cards")).toEqual([]);
+  it("routine 页只显示每日必做块", () => {
+    expect(visible("routine")).toEqual(["routine"]);
+  });
+
+  it("cards 块在 routine 页以外都不画（卡片已挪进技能与设置）", () => {
+    for (const section of ["today", "planbook", "shelf", "routine", "subject"] as const) {
+      expect(visible(section)).not.toContain("cards");
+    }
   });
 });

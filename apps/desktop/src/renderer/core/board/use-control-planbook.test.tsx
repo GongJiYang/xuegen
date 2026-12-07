@@ -236,6 +236,22 @@ describe("useControlPlanbook 组装", () => {
     expect(hook.current().panelProps.month).toBeNull();
   });
 
+  it("panelProps 带上每日必做的状态与写入口", async () => {
+    const edit = vi.fn();
+    const routine = {
+      date: TODAY,
+      due: ["锻炼 20 分钟"],
+      done: [],
+      items: [{ name: "锻炼 20 分钟", days: [1] }],
+      week: [],
+    };
+    const hook = render(input({ routine: { state: routine, error: null, edit } }));
+    await settle();
+    expect(hook.current().panelProps.routine).toEqual(routine);
+    hook.current().panelProps.onRoutineEdit?.("check", "锻炼 20 分钟");
+    expect(edit).toHaveBeenCalledWith("check", "锻炼 20 分钟");
+  });
+
   it('panelProps.onView("month") 后右块拿到当月每天，今日卡仍在', async () => {
     const hook = render();
     await settle();
