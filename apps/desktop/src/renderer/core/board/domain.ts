@@ -16,18 +16,24 @@ export interface DomainSection {
   entries: DomainTerm[];
 }
 
+/** 11-15 以前的标记带这个前缀（现在的标记只带科目名）。 */
+const LEGACY_DOMAIN_PREFIX = "领域 · ";
+
 /**
  * The subject a transcript belongs to: the first user message the 领域 tab sent
- * carries `⟦xuegen:domain|<subject>|领域 · <title>⟧`.
+ * carries `⟦xuegen:domain|<subject>|<title>⟧`.
  */
 export function domainOf(messages: readonly ChatMessage[]): { subject: string; title: string } | null {
-  const prefix = strings.domain.tabTitle("");
+  const prefixes = [strings.domain.tabTitle(""), LEGACY_DOMAIN_PREFIX];
   for (const message of messages) {
     if (message.role !== "user") continue;
     const { action, slug, courseTitle } = splitActionMarker(message.markdown);
     if (action !== "domain" || slug === null) continue;
-    const title = courseTitle ?? "";
-    return { subject: slug, title: title.startsWith(prefix) ? title.slice(prefix.length) : title };
+    const marked = courseTitle ?? "";
+    // A session reopened from before 11-15 still carries 「领域 · 」 in its marker:
+    // strip it here too, or the tab would read 「问 · 领域 · 科目」.
+    const prefix = prefixes.find((candidate) => marked.startsWith(candidate));
+    return { subject: slug, title: prefix === undefined ? marked : marked.slice(prefix.length) };
   }
   return null;
 }

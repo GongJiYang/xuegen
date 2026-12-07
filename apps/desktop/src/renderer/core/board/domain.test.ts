@@ -113,6 +113,15 @@ describe("domainOf", () => {
     const messages = [message("user", withActionMarker("打开", "domain", { slug: "ctm", title: "CTM" }))];
     expect(domainOf(messages)).toEqual({ subject: "ctm", title: "CTM" });
   });
+
+  it("still reads the plain title out of an old marker that carries 「领域 · 」", () => {
+    // Reopening a session written before 11-15: the tab and the 问法 must name the
+    // subject once, never 「问 · 领域 · 编程范式」.
+    const messages = [
+      message("user", withActionMarker("打开这个领域", "domain", { slug: "paradigm", title: "领域 · 编程范式" })),
+    ];
+    expect(domainOf(messages)).toEqual({ subject: "paradigm", title: "编程范式" });
+  });
 });
 
 describe("domainSections", () => {
