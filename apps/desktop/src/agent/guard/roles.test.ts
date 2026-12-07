@@ -894,3 +894,26 @@ describe("decide — domain：只读（领域总控 v0，domain.html ③）", ()
     expect(decide(domain, "bash", { command: "cat ~/.ssh/id_ed25519" }, roots, canon, nothing).allow).toBe(false);
   });
 });
+
+describe("decide — 书的会话（book）", () => {
+  const book: SessionRole = { kind: "book", slug: "epp" };
+  const write = (path: string): boolean => decide(book, "write", { path }, roots, canon, nothing).allow;
+
+  it("writes knowledge pages like free", () => {
+    expect(write("wiki/knowledge/concepts/x.md")).toBe(true);
+  });
+
+  it("cannot write course pages, cycles, or subject pages", () => {
+    expect(write("wiki/courses/epp.md")).toBe(false);
+    expect(write("wiki/cycles/c1.md")).toBe(false);
+    expect(write("wiki/subjects/discrete-math.md")).toBe(false);
+  });
+
+  it("writes the shelf page like every session", () => {
+    expect(write("wiki/shelf/epp.md")).toBe(true);
+  });
+
+  it("labels the role with the book slug", () => {
+    expect(roleLabel(book)).toBe("书的会话（epp）");
+  });
+});

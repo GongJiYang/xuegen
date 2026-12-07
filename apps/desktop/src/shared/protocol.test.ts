@@ -114,6 +114,8 @@ describe("isSessionRole / sessionRoleOrFree", () => {
     expect(isSessionRole({ kind: "free" })).toBe(true);
     expect(isSessionRole({ kind: "course", slug: "discrete-math-epp" })).toBe(true);
     expect(isSessionRole({ kind: "domain", subject: "programming-paradigms" })).toBe(true);
+    expect(isSessionRole({ kind: "book", slug: "epp" })).toBe(true);
+    expect(isSessionRole({ kind: "book", slug: "models-mark-manson" })).toBe(true);
   });
 
   it("rejects a malformed role: a role the guard cannot enforce must not arrive", () => {
@@ -131,6 +133,11 @@ describe("isSessionRole / sessionRoleOrFree", () => {
       { kind: "domain" },
       { kind: "domain", subject: "Programming Paradigms" },
       { kind: "domain", subject: "a/b" },
+      { kind: "book" },
+      { kind: "book", slug: "" },
+      { kind: "book", slug: "Epp X" },
+      { kind: "book", slug: "../epp" },
+      { kind: "book", slug: 7 },
     ]) {
       expect(isSessionRole(value)).toBe(false);
     }

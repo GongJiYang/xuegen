@@ -99,6 +99,8 @@ export function roleLabel(role: SessionRole): string {
       return `领域会话（${role.subject}）`;
     case "free":
       return "自由会话";
+    case "book":
+      return `书的会话（${role.slug}）`;
   }
 }
 
@@ -302,8 +304,9 @@ function writeAllowed(role: SessionRole, target: string, roots: Roots, rules: Ru
     case "domain":
       return false;
     case "free":
-      // Free questions still整理 into 知识 when the user asks; nothing
-      // plan-level is writable from here.
+    case "book":
+      // 自由会话、书的会话：用户要求时可以整理进知识；nothing plan-level is
+      // writable from here.
       return withinAny(target, rules.knowledge);
   }
 }

@@ -71,10 +71,11 @@ const GUARDED_TOOLS = new Set([
 /** How the audit line marks a call the lists do not cover. */
 const PASS_THROUGH = "这个工具不在权限清单里，默认放行（待界面阶段收紧）";
 
-/** `control` / `free` / `course:<slug>` / `domain:<subject>` as the audit line records it. */
+/** `control` / `free` / `course:<slug>` / `domain:<subject>` / `book:<slug>` as the audit line records it. */
 function roleId(role: SessionRole): string {
   if (role.kind === "course") return `course:${role.slug}`;
   if (role.kind === "domain") return `domain:${role.subject}`;
+  if (role.kind === "book") return `book:${role.slug}`;
   return role.kind;
 }
 

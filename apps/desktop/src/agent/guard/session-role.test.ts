@@ -100,6 +100,26 @@ describe("roleFromHints", () => {
     ).toEqual({ kind: "course", slug: "ctm" });
   });
 
+  it("reads a book marker as a book session", () => {
+    expect(
+      roleFromHints(hints({ userTexts: ["读这页\n⟦xuegen:book|epp|Epp⟧"] })),
+    ).toEqual({ kind: "book", slug: "epp" });
+  });
+
+  it("does not treat a 陪读 accompany marker as a book session", () => {
+    expect(
+      roleFromHints(hints({ userTexts: ["陪我读\n⟦xuegen:accompany|epp|Epp⟧"] })),
+    ).toEqual({ kind: "free" });
+  });
+
+  it("rejects a book marker whose slug is not slug-shaped", () => {
+    for (const slug of ["Epp", "Epp X", "有 空格"]) {
+      expect(
+        roleFromHints(hints({ userTexts: [`读这页\n⟦xuegen:book|${slug}|书⟧`] })),
+      ).toEqual({ kind: "free" });
+    }
+  });
+
   it("reads a domain marker as domain, not course", () => {
     expect(
       roleFromHints(
