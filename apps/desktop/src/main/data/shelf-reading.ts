@@ -39,6 +39,11 @@ export function shelfReadingCall(
           "--json",
         ],
       };
+    case "shelf.outline":
+      return {
+        script: BOOKSHELF,
+        args: ["outline", vault, request.slug, "--today", request.today, "--json"],
+      };
     case "papers.list":
       return { script: PAPERS, args: ["list", vault, "--json"] };
     case "papers.priority":

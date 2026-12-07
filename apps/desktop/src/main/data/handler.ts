@@ -184,7 +184,7 @@ async function handleScriptRequest(
         request.today,
         "--json",
       ]);
-    case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show": case "routine.list": case "routine.edit": {
+    case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "shelf.outline": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show": case "routine.list": case "routine.edit": {
       const call = request.kind === "routine.list" || request.kind === "routine.edit" ? routineCall(vault.vault, request) : shelfReadingCall(vault.vault, request);
       return runScript(call.script, call.args);
     }

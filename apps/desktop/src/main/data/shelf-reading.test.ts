@@ -40,6 +40,15 @@ describe("shelfReadingCall", () => {
     });
   });
 
+  it("shelf.outline asks for the book's segments, toc and digests", () => {
+    expect(
+      shelfReadingCall(vault, { kind: "shelf.outline", slug: "epp", today: "2026-12-03" }),
+    ).toEqual({
+      script: BOOKSHELF,
+      args: ["outline", vault, "epp", "--today", "2026-12-03", "--json"],
+    });
+  });
+
   it("papers.list lists inbox and done papers", () => {
     expect(shelfReadingCall(vault, { kind: "papers.list" })).toEqual({
       script: PAPERS,

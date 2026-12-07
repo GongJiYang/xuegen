@@ -7,6 +7,16 @@ import type { ShelfBook } from "./data-protocol.js";
 export type ShelfMode = "self" | "proxy" | "course";
 export type ShelfCards = "on" | "off";
 
+/** `bookshelf.mjs outline`：书的会话左栏（分段 / 目录）与右栏（要点）要的数据。 */
+export interface BookOutline {
+  slug: string; title: string; short: string;
+  mode: ShelfMode; cards: ShelfCards;
+  unit: "段" | "节"; position: number; total: number; today: number | null;
+  rows: { index: number; title: string; from: number; to: number; read: boolean; digest: boolean }[];
+  toc: { label: string; title: string; from: number; to: number; sections: { label: string; title: string; from: number; to: number }[] }[];
+  digests: { index: number; heading: string }[];
+}
+
 /** 书页的读法字段（`bookshelf.mjs list/today --json` 每本书都带）。 */
 export interface ShelfReadingFields {
   mode: ShelfMode;
@@ -56,6 +66,7 @@ export type ShelfReadingRequest =
   | { kind: "shelf.cards"; slug: string; cards: ShelfCards }
   | { kind: "shelf.digestShow"; slug: string; index: number }
   | { kind: "shelf.digestSeen"; slug: string; index: number; today: string }
+  | { kind: "shelf.outline"; slug: string; today: string }
   | { kind: "papers.list" }
   | { kind: "papers.priority"; slug: string; priority: PaperPriority }
   | { kind: "papers.cards"; slug: string; cards: ShelfCards }
@@ -67,6 +78,7 @@ export interface ShelfReadingResponseMap {
   "shelf.cards": { slug: string; cards: ShelfCards };
   "shelf.digestShow": { slug: string; index: number; heading: string; text: string };
   "shelf.digestSeen": { slug: string; index: number; seen: true };
+  "shelf.outline": BookOutline;
   "papers.list": PaperList;
   "papers.priority": { slug: string; priority: PaperPriority };
   "papers.cards": { slug: string; cards: ShelfCards };
@@ -79,6 +91,7 @@ export const SHELF_READING_KINDS: readonly ShelfReadingRequest["kind"][] = [
   "shelf.cards",
   "shelf.digestShow",
   "shelf.digestSeen",
+  "shelf.outline",
   "papers.list",
   "papers.priority",
   "papers.cards",
@@ -133,6 +146,8 @@ export function isShelfReadingRequest(value: Record<string, unknown>): boolean {
         typeof value.today === "string" &&
         isIsoDate(value.today)
       );
+    case "shelf.outline":
+      return isSlug(value.slug) && typeof value.today === "string" && isIsoDate(value.today);
     case "papers.list":
       return true;
     case "papers.priority":

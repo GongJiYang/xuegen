@@ -3359,3 +3359,135 @@ test("list：每本书带 subject——科目页资料行链着 source，书页 
   assert.equal(subjectOf("loose"), null);
   await rm(vault, { recursive: true, force: true });
 });
+
+// ---- D3：outline（书页左栏分段 / 目录、右栏要点的数据，只读）----
+
+const OUTLINE_SEGMENTS_BODY = [
+  "# Models",
+  "",
+  "## 分段",
+  "1. 序言 pp.6–17",
+  "2. 引言 pp.18–29",
+  "3. 结语 pp.30–40",
+  "",
+  "## 要点 · 第 2 段　引言（pp.18–29）",
+  "",
+  "第二段要点正文。",
+  "",
+  "## 读书记录",
+  "",
+].join("\n");
+
+test("outline：分段书给出 rows、digest 标记、today 与 digests", async () => {
+  const vault = await makeVault();
+  await writeBook(
+    vault,
+    "models-mark-manson",
+    {
+      kind: "book",
+      slot: "planned",
+      mode: "self",
+      cards: "on",
+      pace: "segments",
+      status: "reading",
+      title: '"Models（Mark Manson）"',
+      short: '"Models"',
+      started: "2026-12-01",
+      position: 1,
+    },
+    OUTLINE_SEGMENTS_BODY,
+  );
+  const result = await jsonB(["outline", vault, "models-mark-manson", "--today", "2026-12-03"]);
+  assert.equal(result.slug, "models-mark-manson");
+  assert.equal(result.title, "Models（Mark Manson）");
+  assert.equal(result.short, "Models");
+  assert.equal(result.mode, "self");
+  assert.equal(result.cards, "on");
+  assert.equal(result.unit, "段");
+  assert.equal(result.total, 3);
+  assert.equal(result.position, 1);
+  assert.equal(result.today, 2);
+  assert.equal(result.rows.length, 3);
+  assert.deepEqual(result.rows[0], {
+    index: 1,
+    title: "序言",
+    from: 6,
+    to: 17,
+    read: true,
+    digest: false,
+  });
+  assert.equal(result.rows[1].read, false);
+  assert.equal(result.rows[1].digest, true);
+  assert.deepEqual(result.toc, []);
+  assert.deepEqual(result.digests, [{ index: 2, heading: "要点 · 第 2 段　引言（pp.18–29）" }]);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("outline：只有目录的书 unit 为节，total 是各章小节数之和（无小节算 1）", async () => {
+  const vault = await makeVault();
+  await writeBook(
+    vault,
+    "toc-only",
+    {
+      kind: "book",
+      slot: "free",
+      pace: "segments",
+      status: "reading",
+      title: '"目录书"',
+      short: '"目录"',
+      started: "2026-12-01",
+      position: 0,
+    },
+    [
+      "# 目录书",
+      "",
+      "## 目录",
+      "- Ch1 第一章 · pp.1–40",
+      "  - §1.1 开场 · pp.1–20",
+      "  - §1.2 深入 · pp.21–40",
+      "- Ch2 第二章 · pp.41–80",
+      "",
+      "## 读书记录",
+      "",
+    ].join("\n"),
+  );
+  const result = await jsonB(["outline", vault, "toc-only", "--today", "2026-12-03"]);
+  assert.deepEqual(result.rows, []);
+  assert.equal(result.toc.length, 2);
+  assert.equal(result.unit, "节");
+  assert.equal(result.total, 3);
+  assert.equal(result.today, null);
+  assert.deepEqual(result.digests, []);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("outline：读完的书 today 为 null", async () => {
+  const vault = await makeVault();
+  await writeBook(
+    vault,
+    "finished",
+    {
+      kind: "book",
+      slot: "planned",
+      pace: "segments",
+      status: "done",
+      title: '"读完了"',
+      short: '"完了"',
+      position: 3,
+    },
+    OUTLINE_SEGMENTS_BODY,
+  );
+  const result = await jsonB(["outline", vault, "finished", "--today", "2026-12-03"]);
+  assert.equal(result.position, 3);
+  assert.equal(result.total, 3);
+  assert.equal(result.today, null);
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("outline：书不存在时非零退出，stderr 说没有这本书", async () => {
+  const vault = await makeVault();
+  const missing = await b(["outline", vault, "nope", "--today", "2026-12-03"], { expectFail: true });
+  assert.notEqual(missing.code, 0);
+  assert.match(missing.stderr, /没有这本书/);
+  await rm(vault, { recursive: true, force: true });
+});
