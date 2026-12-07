@@ -47,8 +47,9 @@
 | `planbook-props.ts` | `planbookProps` 纯函数：`useControlPlan` 的 plan 状态 + `PlanbookResult` → `PlanbookProps`（按视图取 week/day/month，结果视图与当前视图不符时保持 loading；`showCard` = 日视图且锚点是今天）。 |
 | `use-control-planbook.ts` | `useControlPlanbook`：总控计划本的整包组装——内部调 `useControlPlan` + `planbookProps`，交出 `{ props, card, showCard }` 供 App 渲染 `Planbook` 槽。 |
 | `use-chat-column.ts` | `useChatColumn`：计划本聊天栏开合——宽窗默认开、≤900px 默认关；跨过断点只在用户没手动切过时跟随。 |
-| `control-prompts.ts` | 总控面板书房按钮发给总控的话（`addBookPrompt` / `changeModePrompt` / `setTargetPrompt` / `pausePrompt` / `resumePrompt`）：均带 `ask` 动作标记（折叠为「交给总控 · 短名」），末行固定为 `strings.panel.askConfirm`（先给看改动、说可以才写）；正文指明 `/skill:reading` 或 `/skill:course`。 |
-| `panel.ts` | 总控面板（PANEL-PLAN）纯函数：`panelTiles` 六个状态格（周期 / 今天 / 本周 / 书房 / Anki / 卡片，null 输入出加载态）、`shelfRows` 书房行（在读 → 带读 → 暂停 → 排队）、`unplannedMaterials` 未排计划资料；今天 / 本周 / Anki 张数复用 `buildDay` / `buildWeek` / `ankiDueCount`。 |
+| `control-prompts.ts` | 总控面板书房按钮发给总控的话（`addBookPrompt` / `changeModePrompt` / `changePacePrompt` / `setTargetPrompt`）：均带 `ask` 动作标记（折叠为「交给总控 · 短名」），末行固定为 `strings.panel.askConfirm`（先给看改动、说可以才写）；正文指明 `/skill:reading` 或 `/skill:course`。 |
+| `panel.ts` | 总控面板（PANEL-PLAN）纯函数：`panelTiles` 六个状态格（周期 / 今天 / 本周 / 书房 / Anki / 卡片，null 输入出加载态）、`shelfRows` 书房行（在读 → 带读 → 暂停 → 排队；每行带 `subject` 与书房页的一行状态 `line`）、`unplannedMaterials` 未排计划资料；今天 / 本周 / Anki 张数复用 `buildDay` / `buildWeek` / `ankiDueCount`。 |
+| `shelf-groups.ts` | 书房页书单按科目分组的纯函数 `shelfGroups`（shelf-1206 ①）：组按 `subjects` 的顺序、组内 跟课读 → 书 / 导读行 → 没排的资料、空组不出、`subject === null` 的进最后一组「不属于科目」。 |
 | `domain.ts` | 科目页「知识点」页签的纯函数：`domainOf`（对话里的 `⟦xuegen:domain⟧` 标记 → 科目 id 与标题）、`domainSections` / `filterSections` / `countEntries`（词表分节与搜索）、`neighbour`（← → 翻概念页）、`domainAskMessage` / `domainQuestion`（第一问套上领域标记，显示时再拆掉前缀）。 |
 | `use-domain.ts` | `useDomain(subject)`：知识点页签的全部状态（`domain.glossary` 词表、搜索、正在读的一页与 `wiki.read` 竞态保护）；没有领域会话时为 null。 |
 | `use-domain-session.ts` | `useDomainSession`：当前会话是不是领域会话（`domainOf`，新会话在第一问之前靠「待定的领域」认）、`domain.subjects` 科目清单（只在有人看时加载），`open(subject, title)` 重开今天这一科的领域会话或新建一个且不发话，`send(text)` 把新会话的第一问包成带领域标记的提问；左栏槽位包装在 `domain-slot.tsx`。 |

@@ -1,105 +1,157 @@
-// Bear 总控 「书房」 block pieces: the reading list, 已登记没排, 加一本书 and 设目标日期.
+// Bear 总控 「书房」 block pieces: the reading list grouped by subject, 加一本书.
 
-import { useState, type KeyboardEvent } from "react";
+import { useContext, useState, type KeyboardEvent } from "react";
 import type { ControlPanelProps } from "../contract.js";
 import type { CourseShelfRow, ShelfRow, UnplannedMaterial } from "../../core/board/panel.js";
+import { shelfGroups, type ShelfGroupItem } from "../../core/board/shelf-groups.js";
 import { strings } from "../../core/strings.js";
 import { shelfDraftStrings } from "../../core/shelf-draft/strings.js";
 import { shelfReadingStrings } from "../../core/shelf-reading/strings.js";
-import { addBookPrompt, pausePrompt, resumePrompt, suggestBookSlug } from "../../core/board/control-prompts.js";
-import { ModeMenu, TargetEditor } from "./control-shelf-acts.js";
+import { addBookPrompt, suggestBookSlug } from "../../core/board/control-prompts.js";
+import { ModeMenu } from "./control-shelf-acts.js";
+import { ShellNavContext } from "./tiles-context.js";
 
+/**
+ * 书房页书单（shelf-1206 ①）：按科目分组，一本书一行——书名、一行状态、读法
+ * 下拉、做卡开关。排期类动作（暂停 / 恢复 / 设目标日期）不在这里，改成「和总控说」。
+ */
 export function ShelfList({
   rows,
   shelfCourse,
-  onAsk,
+  unplanned,
+  subjects,
   onSetMode,
   onSetCards,
+  onAsk,
   onViewDigest,
-  onOpenBook,
 }: {
   rows: ShelfRow[] | null;
   shelfCourse?: CourseShelfRow[] | null;
+  unplanned: UnplannedMaterial[] | null;
+  subjects: { id: string; title: string }[] | null;
   onAsk: ControlPanelProps["onAsk"];
   onSetMode: ControlPanelProps["onSetMode"];
   onSetCards: ControlPanelProps["onSetCards"];
   onViewDigest?: ControlPanelProps["onViewDigest"];
-  /** 主课教材书名点开书房弹框并选中这本（shelf-dialog-1204 ⑤）。 */
-  onOpenBook?: (slug: string) => void;
 }) {
-  if (rows === null) return <p className="bear-cp-meta">{strings.panel.blockLoading}</p>;
+  const nav = useContext(ShellNavContext);
   const s = shelfReadingStrings;
-  const courseRows = shelfCourse ?? [];
-  const hasCourse = courseRows.length > 0;
+  if (rows === null || unplanned === null) return <p className="bear-cp-meta">{strings.panel.blockLoading}</p>;
+  const groups = shelfGroups({ rows, courseRows: shelfCourse ?? [], unplanned, subjects });
   return (
     <>
-      {rows.length === 0 && !hasCourse && <p className="bear-cp-meta">{strings.panel.shelfEmpty}</p>}
-      {rows.map((row) => {
-        const book = { slug: row.slug, short: row.short };
-        const lastDigest = row.lastDigest;
+      {groups.map((group) => {
+        const id = group.id;
         return (
-          <div key={`${row.kind}-${row.slug}`} className="bear-cp-row">
-            <p className="bear-cp-name">
-              {row.short}
-              <span className={`bear-cp-tag${row.readMode === "proxy" ? " is-proxy" : ""}`}>
-                {s.modes[row.readMode]}
-              </span>
-              <span className="bear-cp-num">{row.progress}</span>
+          <section key={id ?? "no-subject"} className="bear-shelf-group" aria-label={group.title}>
+            <p className="bear-shelf-group-h">
+              <b>{group.title}</b>
+              {id !== null && nav !== null && (
+                <button type="button" className="bear-cp-link" onClick={() => nav.openSubject(id)}>
+                  {s.subjectLink}
+                </button>
+              )}
             </p>
-            <p className={`bear-cp-meta${row.warn ? " is-warn" : ""}`}>{row.meta}</p>
-            {row.kind === "book" && (
-              <div className="bear-cp-acts">
-                {row.readMode === "proxy" && lastDigest !== null && (
-                  <button
-                    type="button"
-                    className="bear-cp-link"
-                    onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}
-                  >
-                    {s.digestView}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="bear-cp-link"
-                  onClick={() => onAsk(row.status === "paused" ? resumePrompt(book) : pausePrompt(book))}
-                >
-                  {row.status === "paused" ? strings.panel.bookResume : strings.panel.bookPause}
-                </button>
-                <ModeMenu book={book} mode={row.readMode} onAsk={onAsk} onSetMode={onSetMode} />
-                <button
-                  type="button"
-                  className="bear-cp-link"
-                  aria-pressed={row.cards === "on"}
-                  onClick={() => onSetCards?.(row.slug, row.cards === "on" ? "off" : "on")}
-                >
-                  {s.cardsToggle(row.cards === "on")}
-                </button>
-                {row.readMode === "self" && <TargetEditor book={book} target={row.target} onAsk={onAsk} />}
-              </div>
-            )}
-          </div>
+            <div className="bear-shelf-list">
+              {group.items.map((item) => (
+                <ShelfLine
+                  key={lineKey(item)}
+                  item={item}
+                  onAsk={onAsk}
+                  onSetMode={onSetMode}
+                  onSetCards={onSetCards}
+                  onViewDigest={onViewDigest}
+                />
+              ))}
+            </div>
+          </section>
         );
       })}
-      {hasCourse && (
-        <>
-          <p className="bear-cp-sub">{s.courseHeading}</p>
-          {courseRows.map((row) => (
-            <div key={row.slug} className="bear-cp-row">
-              <p className="bear-cp-name">
-                {onOpenBook === undefined ? (
-                  row.short
-                ) : (
-                  <button type="button" className="bear-link" onClick={() => onOpenBook(row.slug)}>
-                    {row.short}
-                  </button>
-                )}
-                <span className="bear-cp-meta">{row.meta}</span>
-              </p>
-            </div>
-          ))}
-        </>
-      )}
     </>
+  );
+}
+
+function lineKey(item: ShelfGroupItem): string {
+  return item.kind === "unplanned" ? `unplanned-${item.item.subject}-${item.item.title}` : `${item.kind}-${item.row.slug}`;
+}
+
+/** 一本书一行：书名 + 一行状态，右边按种类放读法标签 / 下拉与做卡开关。 */
+function ShelfLine({
+  item,
+  onAsk,
+  onSetMode,
+  onSetCards,
+  onViewDigest,
+}: {
+  item: ShelfGroupItem;
+  onAsk: ControlPanelProps["onAsk"];
+  onSetMode: ControlPanelProps["onSetMode"];
+  onSetCards: ControlPanelProps["onSetCards"];
+  onViewDigest?: ControlPanelProps["onViewDigest"];
+}) {
+  const s = shelfReadingStrings;
+  if (item.kind === "course") {
+    return (
+      <div className="bear-shelf-line">
+        <span className="bear-shelf-nm">
+          {item.row.title}
+          <small>{s.courseLine(item.row.unread)}</small>
+        </span>
+        <span className="bear-cp-tag is-course">{s.modes.course}</span>
+      </div>
+    );
+  }
+  if (item.kind === "unplanned") {
+    return (
+      <div className="bear-shelf-line">
+        <span className="bear-shelf-nm">
+          {item.item.title}
+          <small>{s.unplannedLine(item.item.role)}</small>
+        </span>
+      </div>
+    );
+  }
+  const row = item.row;
+  if (row.kind === "guide") {
+    return (
+      <div className="bear-shelf-line">
+        <span className="bear-shelf-nm">
+          {row.title}
+          <small>{row.line}</small>
+        </span>
+        <span className="bear-cp-tag">{strings.cycle.auxTag}</span>
+      </div>
+    );
+  }
+  const lastDigest = row.lastDigest;
+  return (
+    <div className="bear-shelf-line">
+      <span className="bear-shelf-nm">
+        {row.title}
+        <small>{row.line}</small>
+      </span>
+      {row.readMode === "proxy" && lastDigest !== null && (
+        <button type="button" className="bear-cp-link" onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}>
+          {s.digestView}
+        </button>
+      )}
+      <ModeMenu
+        book={{ slug: row.slug, short: row.short }}
+        mode={row.readMode}
+        onAsk={onAsk}
+        onSetMode={onSetMode}
+        triggerLabel={s.modeTrigger(s.modes[row.readMode])}
+        triggerClass={`bear-cp-tag bear-shelf-mode${row.readMode === "proxy" ? " is-proxy" : ""}`}
+      />
+      <button
+        type="button"
+        className="bear-shelf-cards"
+        aria-pressed={row.cards === "on"}
+        onClick={() => onSetCards?.(row.slug, row.cards === "on" ? "off" : "on")}
+      >
+        {s.cardsState(row.cards === "on")}
+      </button>
+    </div>
   );
 }
 

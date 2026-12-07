@@ -11,3 +11,11 @@ export interface DomainsSink {
 }
 
 export const DomainsSinkContext = createContext<((value: DomainsSink) => void) | null>(null);
+
+/** 外壳给侧栏页用的跳转：打开科目页、回到总控对话（书房页「科目页 →」「和总控说 →」）。 */
+export interface ShellNav {
+  openSubject(id: string): void;
+  openChat(): void;
+}
+
+export const ShellNavContext = createContext<ShellNav | null>(null);

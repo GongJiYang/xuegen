@@ -7,8 +7,6 @@ import {
   changePacePrompt,
   digestTodayPrompt,
   moveLessonPrompt,
-  pausePrompt,
-  resumePrompt,
   selfReportPrompt,
   setTargetPrompt,
   suggestBookSlug,
@@ -87,20 +85,6 @@ describe("总控书房按钮发给总控的话", () => {
     expect(set.body).toContain(strings.panel.askConfirm);
     const cleared = splitActionMarker(setTargetPrompt(EPP, null));
     expect(cleared.body).toContain("--clear");
-  });
-
-  it("暂停 / 恢复：用 bookshelf.mjs pause / resume，带读的书按 course 技能停 / 接着排", () => {
-    const paused = splitActionMarker(pausePrompt(EPP));
-    expect(paused.action).toBe("ask");
-    expect(paused.courseTitle).toBe("Epp");
-    expect(paused.body).toContain("bookshelf.mjs pause");
-    expect(paused.body).toContain("带读");
-    expect(paused.body).toContain("/skill:course");
-    expect(paused.body).toContain(strings.panel.askConfirm);
-    const resumed = splitActionMarker(resumePrompt(EPP));
-    expect(resumed.action).toBe("ask");
-    expect(resumed.body).toContain("bookshelf.mjs resume");
-    expect(resumed.body).toContain(strings.panel.askConfirm);
   });
 });
 
