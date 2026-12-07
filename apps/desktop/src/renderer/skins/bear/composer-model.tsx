@@ -4,17 +4,20 @@
  * context the shell provides, so the composer itself stays unaware of models.
  */
 
-import { createContext, useContext, type ReactElement } from "react";
+import { Fragment, createContext, useContext, type ReactElement } from "react";
 import {
   Content as DropdownMenuContent,
   Item as DropdownMenuItem,
+  Label as DropdownMenuLabel,
   Portal as DropdownMenuPortal,
   RadioGroup as DropdownMenuRadioGroup,
   RadioItem as DropdownMenuRadioItem,
   Root as DropdownMenu,
+  Separator as DropdownMenuSeparator,
   Trigger as DropdownMenuTrigger,
 } from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
 import type { ModelInfo } from "@shared/protocol.js";
+import { groupModels } from "../../core/settings/model-groups.js";
 import { strings } from "../../core/strings.js";
 
 export interface ComposerModel {
@@ -38,6 +41,8 @@ export function ModelChip(): ReactElement | null {
   const model = useContext(ComposerModelContext);
   if (model === null) return null;
   const { models, current, onSelect } = model;
+  const groups = groupModels(models, current);
+  const showHeadings = groups.length > 1;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
@@ -62,11 +67,17 @@ export function ModelChip(): ReactElement | null {
                 if (provider && id) onSelect(provider, id);
               }}
             >
-              {models.map((entry) => (
-                <DropdownMenuRadioItem key={`${entry.provider}::${entry.id}`} value={`${entry.provider}::${entry.id}`}>
-                  <Check on={current?.provider === entry.provider && current?.id === entry.id} />
-                  {entry.name}
-                </DropdownMenuRadioItem>
+              {groups.map((group, groupIndex) => (
+                <Fragment key={group.provider}>
+                  {groupIndex > 0 ? <DropdownMenuSeparator className="bear-menu-sep" /> : null}
+                  {showHeadings ? <DropdownMenuLabel className="bear-menu-label">{group.label}</DropdownMenuLabel> : null}
+                  {group.models.map((entry) => (
+                    <DropdownMenuRadioItem key={`${entry.provider}::${entry.id}`} value={`${entry.provider}::${entry.id}`}>
+                      <Check on={current?.provider === entry.provider && current?.id === entry.id} />
+                      {entry.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </Fragment>
               ))}
             </DropdownMenuRadioGroup>
           )}
