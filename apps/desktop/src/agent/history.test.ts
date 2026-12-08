@@ -79,6 +79,139 @@ describe("historyFromEntries", () => {
   });
 });
 
+describe("historyFromEntries tool calls", () => {
+  const assistant = {
+    role: "assistant",
+    content: [
+      { type: "text", text: "先查一下" },
+      { type: "toolCall", id: "call_1", name: "bash", arguments: { command: "ls" } },
+      { type: "toolCall", id: "call_2", name: "read", arguments: { path: "a.md" } },
+    ],
+  };
+
+  it("restores tool calls and folds their results back in", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "看看" } },
+        { type: "message", message: assistant },
+        {
+          type: "message",
+          message: {
+            role: "toolResult",
+            toolCallId: "call_1",
+            toolName: "bash",
+            content: [{ type: "text", text: "文件列表" }],
+            isError: false,
+          },
+        },
+        {
+          type: "message",
+          message: {
+            role: "toolResult",
+            toolCallId: "call_2",
+            toolName: "read",
+            content: [{ type: "text", text: "读失败" }],
+            isError: true,
+          },
+        },
+      ],
+      "s",
+    );
+
+    expect(messages).toHaveLength(2);
+    const calls = messages[1]?.toolCalls ?? [];
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
+      toolCallId: "call_1",
+      toolName: "bash",
+      status: "success",
+      resultText: "文件列表",
+      argsSummary: '{"command":"ls"}',
+    });
+    expect(calls[1]).toMatchObject({
+      toolCallId: "call_2",
+      toolName: "read",
+      status: "error",
+      resultText: "读失败",
+      argsSummary: '{"path":"a.md"}',
+    });
+  });
+
+  it("keeps a tool-only assistant message so its steps still count", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "查一下" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            content: [
+              { type: "toolCall", id: "call_1", name: "bash", arguments: { command: "ls" } },
+            ],
+          },
+        },
+        {
+          type: "message",
+          message: {
+            role: "toolResult",
+            toolCallId: "call_1",
+            toolName: "bash",
+            content: [{ type: "text", text: "文件列表" }],
+            isError: false,
+          },
+        },
+        { type: "message", message: { role: "assistant", content: [{ type: "text", text: "答" }] } },
+      ],
+      "s",
+    );
+
+    expect(messages.map((message) => message.markdown)).toEqual(["查一下", "", "答"]);
+    expect(messages[1]?.toolCalls).toEqual([
+      {
+        toolCallId: "call_1",
+        toolName: "bash",
+        argsSummary: '{"command":"ls"}',
+        status: "success",
+        resultText: "文件列表",
+      },
+    ]);
+  });
+
+  it("ignores a tool result with no matching call", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "q" } },
+        { type: "message", message: { role: "assistant", content: [{ type: "text", text: "a" }] } },
+        {
+          type: "message",
+          message: {
+            role: "toolResult",
+            toolCallId: "missing",
+            content: [{ type: "text", text: "x" }],
+            isError: false,
+          },
+        },
+      ],
+      "s",
+    );
+
+    expect(messages.map((message) => message.markdown)).toEqual(["q", "a"]);
+    expect(messages[1]?.toolCalls).toEqual([]);
+  });
+
+  it("leaves user messages without tool calls", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "q" } },
+        { type: "message", message: { role: "assistant", content: [{ type: "text", text: "a" }] } },
+      ],
+      "s",
+    );
+
+    expect(messages[0]?.toolCalls).toEqual([]);
+  });
+});
+
 describe("historyFromMessages automatic retry", () => {
   const failed = { role: "assistant", stopReason: "error", errorMessage: "terminated", content: [] };
   const answered = { role: "assistant", stopReason: "stop", content: [{ type: "text", text: "answer" }] };
