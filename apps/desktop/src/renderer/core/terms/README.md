@@ -8,3 +8,6 @@
 - `context.ts`：`TermIndexContext`（App 提供）与 `TermPlanContext`（`MessageRenderer` 提供），皮肤经 `useTermMarks` / `useTermInfo` 读取。
 - `use-session-terms.ts`：按科目 id 读取词表并缓存，合并成会话的 `TermIndex`；单个科目失败跳过。
 - `terms-view.ts`：`termsTabView` 生成「术语」页签的视图模型（今日新词 + 这节用到的旧术语）。
+- `session-subjects.ts`：`sessionSubjectIds` 决定这次会话认哪些科目的词（课程 / 书 / 问答只认本科目，总控认所有有概念页的科目）。
+- `actions.ts`：`TermActionsContext` 提供小框两个按钮（打开概念页 / 问这门课）。
+- `use-term-wiring.tsx`：App 的术语线路（科目、词表、阅读层、动作）与 `TermScope` 提供者。

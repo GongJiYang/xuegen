@@ -103,7 +103,11 @@ function shortName(label: string): string {
 }
 
 /** The subject that links this course slug, else whose title matches the course name (or is its prefix). */
-function subjectFor(slug: string, name: string, domains: DomainSource | null): { id: string; title: string } | null {
+export function subjectFor(
+  slug: string,
+  name: string,
+  domains: { readonly domains: readonly { id: string; title: string; courses?: string[] }[] } | null,
+): { id: string; title: string } | null {
   if (domains === null) return null;
   const linked = domains.domains.find((domain) => domain.courses?.includes(slug) === true);
   if (linked !== undefined) return linked;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { StudyPanel } from "./study-panel.js";
@@ -9,6 +9,10 @@ import { PIN_HIDDEN_KEY } from "./pin-rail.js";
 import type { PinBoard } from "../../core/chat/pin-board.js";
 import type { AnswerPanelView } from "../../core/exercise/view.js";
 import type { QuestionState } from "../../core/exercise/answer-state.js";
+import type { ChatMessage } from "@shared/protocol.js";
+import { TermIndexContext } from "../../core/terms/context.js";
+import { termStrings } from "../../core/terms/strings.js";
+import type { TermIndex } from "../../core/terms/term-index.js";
 
 afterEach(() => {
   cleanup();
@@ -66,6 +70,7 @@ function renderPanel(props: {
   return render(
     <StudyPanel
       pin={PIN}
+      messages={[]}
       answerPanel={props.answerPanel ?? null}
       onOpenAnswers={props.onOpenAnswers}
       pane={createRef()}
@@ -86,7 +91,7 @@ describe("StudyPanel", () => {
     const view = renderPanel({});
     expect(screen.queryByRole("tab", { name: /检查理解/ })?.getAttribute("aria-selected")).toBe("false");
     view.rerender(
-      <StudyPanel pin={PIN} answerPanel={makeView()} pane={createRef()} />,
+      <StudyPanel pin={PIN} messages={[]} answerPanel={makeView()} pane={createRef()} />,
     );
     expect(screen.getByRole("tab", { name: /检查理解/ }).getAttribute("aria-selected")).toBe("true");
     expect(document.querySelector("textarea.bear-ap-input")).toBeTruthy();
@@ -117,6 +122,7 @@ describe("StudyPanel wiring", () => {
   function thread(today: boolean): ReturnType<typeof render> {
     const element = (
       <Thread
+        termReader={null}
         header={null}
         older={null}
         messages={[]}
@@ -154,5 +160,69 @@ describe("StudyPanel wiring", () => {
     expect(show).not.toBeNull();
     await userEvent.click(show);
     expect(container.querySelector(".bear-thread-wrap.has-study")).not.toBeNull();
+  });
+});
+
+const USED_TERM_INDEX: TermIndex = {
+  byKey: new Map([
+    [
+      "全称例示",
+      {
+        key: "全称例示",
+        term: "全称例示",
+        en: "universal instantiation",
+        definition: "从全称命题推出一个实例。",
+        page: "全称例示",
+        path: "/wiki/discrete/全称例示.md",
+        subjectId: "discrete",
+        subjectTitle: "离散数学",
+        lesson: "D5",
+        date: "2026-11-17",
+      },
+    ],
+  ]),
+  keys: ["全称例示"],
+};
+
+const USED_MESSAGES: ChatMessage[] = [
+  { id: "a-term", role: "assistant", markdown: "全称例示是这一节的核心。", streaming: false, toolCalls: [] },
+];
+
+describe("StudyPanel 术语 tab", () => {
+  it("adds a 术语 tab with both groups and opens a used term in the body", () => {
+    const { container } = render(
+      <TermIndexContext.Provider value={USED_TERM_INDEX}>
+        <Thread
+          termReader={null}
+          header={null}
+          older={null}
+          messages={USED_MESSAGES}
+          thinking={false}
+          noModels={false}
+          modelsReason={null}
+          intro={null}
+          systemNotes={[]}
+          activity={null}
+          pin={PIN}
+          renderMessage={() => (
+            <span className="xg-term" data-term="全称例示" tabIndex={0}>
+              全称例示
+            </span>
+          )}
+        />
+      </TermIndexContext.Provider>,
+    );
+    const tab = screen.getByRole("tab", { name: termStrings.tab(3) });
+    act(() => {
+      tab.click();
+    });
+    expect(screen.getByText(termStrings.fresh)).toBeTruthy();
+    expect(screen.getByText(termStrings.used)).toBeTruthy();
+    const row = container.querySelector(".bear-term-usedrow");
+    expect(row).not.toBeNull();
+    act(() => {
+      (row as HTMLElement).click();
+    });
+    expect(document.querySelector('.xg-term[data-term="全称例示"]')?.hasAttribute("data-open")).toBe(true);
   });
 });

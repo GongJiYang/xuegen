@@ -27,6 +27,7 @@ function thread(
 ): ReactElement {
   return (
     <Thread
+      termReader={null}
       header={null}
       older={null}
       messages={[]}
@@ -55,6 +56,7 @@ function renderThread(header: ReactNode | null, noModels = false): void {
   const headerNode = header === null ? null : <section aria-label="今日卡">{header}</section>;
   render(
     <Thread
+      termReader={null}
       header={headerNode}
       older={null}
       messages={[]}
@@ -202,6 +204,7 @@ describe("Bear Thread 开课的折叠行", () => {
   it("折叠按钮显示步骤折叠行，点开出现分组", async () => {
     const { container } = render(
       <Thread
+        termReader={null}
         header={null}
         older={null}
         messages={STEP_MESSAGES}

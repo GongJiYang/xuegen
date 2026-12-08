@@ -63,6 +63,7 @@ function feed(cards: ActivityCard[], onUndo = vi.fn()): ControlFeedView {
 function renderThread(controlFeed: ControlFeedView, today: boolean): ReturnType<typeof render> {
   const thread = (
     <Thread
+      termReader={null}
       header={null}
       older={null}
       messages={[USER, ANSWER]}

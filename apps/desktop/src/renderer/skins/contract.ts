@@ -73,6 +73,7 @@ import type { DomainState } from "../core/board/use-domain.js";
 import type { AskIntroProps } from "../core/domain/ask-intro.js";
 import type { PlanMarks } from "../core/board/plan-diff.js";
 import type { ReaderView } from "../core/board/use-reader.js";
+import type { ReaderNav } from "../core/board/reader-nav.js";
 import type { RoutineOp, RoutineState } from "@shared/routine.js";
 import type {
   AcceptRow,
@@ -340,6 +341,11 @@ export interface ThreadProps extends BookThreadProps {
    * ignore it and keep the plain transcript.
    */
   feed?: ControlFeedView | null;
+  /**
+   * Course / book / 问答 sessions: the wide reading layer 「打开概念页」 opens;
+   * null in 总控 (which uses the feed's own reader above). Skins may ignore it.
+   */
+  termReader: { view: ReaderView | null; onClose(): void } | null;
 }
 
 /** The 总控 right column as cards (core's `activityCards`) and the wide reader. */
@@ -358,12 +364,7 @@ export interface ControlFeedView extends ShelfDraftsProps, PlanDraftsProps {
   onCloseReader(): void;
 }
 
-export interface ReaderNav {
-  /** 「离散术语 3 / 12」. */
-  position: string;
-  onPrev: (() => void) | null;
-  onNext: (() => void) | null;
-}
+export type { ReaderNav };
 
 /** The latest 总控 answer's schedule changes on the panel: banner lines and grid marks. */
 export interface PlanChangesView {

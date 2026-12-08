@@ -6390,3 +6390,24 @@
   align-self: flex-start;
   margin-top: 12px;
 }
+/* 术语：淡点状下划线（terms-1208 A，用户 12-08 批）。 */
+[data-skin="bear"] .xg-term { text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 4px; text-decoration-thickness: 1.5px; cursor: help; border-radius: 2px; }
+[data-skin="bear"] .xg-term:hover, [data-skin="bear"] .xg-term[data-open], [data-skin="bear"] .xg-term:focus-visible { text-decoration-color: var(--accent-9); outline: none; }
+[data-skin="bear"] .bear-term-pop { position: absolute; z-index: 30; width: 320px; padding: 12px 14px; border-radius: 10px; font-family: var(--font-ui); font-size: 13px; line-height: 1.6; color: var(--ink);
+  background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); }
+[data-skin="bear"] .bear-term-pop b { font-size: 14px; }
+[data-skin="bear"] .bear-term-pop .en { margin-left: 6px; font-size: 12px; color: var(--soft); }
+[data-skin="bear"] .bear-term-pop .def { margin: 6px 0 8px; font-family: var(--font-body); font-size: 14px; }
+[data-skin="bear"] .bear-term-pop .meta { font-size: 12px; color: var(--soft); }
+[data-skin="bear"] .bear-term-pop .acts { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; }
+@media (prefers-reduced-transparency: reduce) { [data-skin="bear"] .bear-term-pop { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* 术语页签：沿用 今日要点 的行，只有英文与单行定义需要补充。 */
+[data-skin="bear"] .bear-term-hint { color: var(--soft); font-weight: 400; }
+[data-skin="bear"] .bear-term-en { margin-left: 6px; font-size: var(--fs-1); color: var(--soft); }
+[data-skin="bear"] .bear-term-def { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--gray-12); }
+[data-skin="bear"] .bear-term-usedrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+[data-skin="bear"] .bear-term-usedrow .bear-term-def { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+[data-skin="bear"] .bear-term-usedrow:hover b { text-decoration: underline dotted; text-decoration-color: var(--accent-9); text-underline-offset: 4px; }
+[data-skin="bear"] .bear-term-foot { margin-top: var(--sp-3); font-size: var(--fs-1); color: var(--soft); }
