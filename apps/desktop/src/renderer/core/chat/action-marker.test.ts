@@ -45,6 +45,17 @@ describe("withActionMarker / splitActionMarker", () => {
     expect(marked).toEqual({ action: "open", slug: "epp", courseTitle: "离散", body: "/skill:course 开始今天的课" });
   });
 
+  it("recognizes a plan-accept marker with a slug and title", () => {
+    const text = withActionMarker("接受课程草稿 sisper", "plan-accept", { slug: "sisper", title: "计算理论导引" });
+    expect(text).toBe("接受课程草稿 sisper\n⟦xuegen:plan-accept|sisper|计算理论导引⟧");
+    expect(splitActionMarker(text)).toEqual({
+      action: "plan-accept",
+      slug: "sisper",
+      courseTitle: "计算理论导引",
+      body: "接受课程草稿 sisper",
+    });
+  });
+
   it("replaces pipe characters in the course title", () => {
     const text = withActionMarker("开课", "open", { slug: "epp", title: "A | B" });
     expect(text).toBe("开课\n⟦xuegen:open|epp|A   B⟧");

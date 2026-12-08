@@ -46,7 +46,7 @@ import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
 import type { PinBoard } from "../core/chat/pin-board.js"; import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js"; import type { CompactDialogView } from "../core/course-compact/use-compact-preview.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
-import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { BookThreadProps, ShelfReadingProps } from "../core/shelf-reading/panel.js";
+import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { BookThreadProps, ShelfReadingProps } from "../core/shelf-reading/panel.js"; import type { PlanDraftsProps } from "../core/plan-draft/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
@@ -346,7 +346,7 @@ export interface ThreadProps extends BookThreadProps {
 }
 
 /** The 总控 right column as cards (core's `activityCards`) and the wide reader. */
-export interface ControlFeedView extends ShelfDraftsProps {
+export interface ControlFeedView extends ShelfDraftsProps, PlanDraftsProps {
   cards: ActivityCard[];
   /** 「今天 · 3 次」. */
   caption: string;

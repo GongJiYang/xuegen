@@ -44,7 +44,7 @@ import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import type { BookSession } from "../shelf-book/use-book-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
-import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
+import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js"; import { usePlanDrafts } from "../plan-draft/use-plan-drafts.js";
 import { useDigestReader } from "./use-digest-reader.js";
 
 export interface ControlPlanbookInput {
@@ -137,6 +137,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     },
   );
   const drafts = useDraftsPanel(reading.shelf);
+  const planDrafts = usePlanDrafts({ enabled: control.isControl, streaming: controller.streaming, send: controller.send });
   const bookNames = bookShorts(
     reading.shelf.list.state.status === "ready" ? reading.shelf.list.state.value : null,
   );
@@ -229,7 +230,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
         reader: reader.view,
         readerNav,
         onCloseReader: reader.close,
-        drafts,
+        drafts, planDrafts,
       }
     : null;
   const latest = changes.latest;
