@@ -261,10 +261,18 @@
   font-weight: 600;
   margin: 1.3em 0 0.6em;
 }
-[data-skin="bear"] .bear-body h2::before,
-[data-skin="bear"] .bear-body h3::before,
-[data-skin="bear"] .bear-body h4::before {
+[data-skin="bear"] .bear-body h2::before {
+  content: "## ";
+  color: var(--rule);
+  font-weight: 400;
+}
+[data-skin="bear"] .bear-body h3::before {
   content: "### ";
+  color: var(--rule);
+  font-weight: 400;
+}
+[data-skin="bear"] .bear-body h4::before {
+  content: "#### ";
   color: var(--rule);
   font-weight: 400;
 }
