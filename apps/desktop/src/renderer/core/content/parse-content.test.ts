@@ -199,3 +199,52 @@ describe("isDiagramBody", () => {
     expect(isDiagramBody("python", "│")).toBe(false);
   });
 });
+
+describe("parseContent — streaming placeholders", () => {
+  it("marks an unterminated mermaid fence as a pending diagram", () => {
+    const nodes = parseContent("说明\n\n```mermaid\ngraph TD\n  A-->B", { streaming: true });
+    expect(nodes[nodes.length - 1]).toEqual({ kind: "pending", what: "mermaid" });
+    expect(nodes[0]).toMatchObject({ kind: "markdown" });
+  });
+
+  it("marks an unterminated $$ formula as pending math", () => {
+    const nodes = parseContent("$$\nx + y", { streaming: true });
+    expect(nodes).toEqual([{ kind: "pending", what: "math" }]);
+  });
+
+  it("marks trailing pipe rows as a pending table", () => {
+    const nodes = parseContent("| a | b |\n| --- | --- |\n| 1 | 2", { streaming: true });
+    expect(nodes).toEqual([{ kind: "pending", what: "table" }]);
+  });
+
+  it("keeps a table that is followed by ordinary prose", () => {
+    const nodes = parseContent("| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter", { streaming: true });
+    expect(nodes[0]).toMatchObject({ kind: "table" });
+    expect(nodes[1]).toEqual({ kind: "markdown", markdown: "after" });
+  });
+
+  it("parses the same text normally when streaming is off", () => {
+    const text = "```mermaid\ngraph TD\n  A-->B";
+    expect(parseContent(text)).toEqual([{ kind: "mermaid", code: "graph TD\n  A-->B" }]);
+    expect(parseContent("$$\nx + y")).toEqual([{ kind: "math-block", latex: "x + y" }]);
+    expect(parseContent("| a | b |\n| --- | --- |\n| 1 | 2")).toMatchObject([
+      { kind: "table", header: ["a", "b"] },
+    ]);
+  });
+});
+
+describe("parseContent — streaming table keeps preceding prose", () => {
+  it("keeps the paragraph before a half-written table", () => {
+    const nodes = parseContent("说明一下\n\n| a | b", { streaming: true });
+    expect(nodes).toEqual([
+      { kind: "markdown", markdown: "说明一下" },
+      { kind: "pending", what: "table" },
+    ]);
+  });
+
+  it("keeps prose when the table already has a delimiter row", () => {
+    const nodes = parseContent("说明\n\n| a | b |\n| --- | --- |", { streaming: true });
+    expect(nodes[0]).toEqual({ kind: "markdown", markdown: "说明" });
+    expect(nodes[1]).toEqual({ kind: "pending", what: "table" });
+  });
+});
