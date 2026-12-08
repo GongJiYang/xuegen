@@ -186,6 +186,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
       );
     case "subjects.list":
       return typeof value.date === "string" && isIsoDate(value.date);
+    case "map.route":
     case "map.subjects":
       return typeof value.today === "string" && isIsoDate(value.today);
     case "plan.undoable":

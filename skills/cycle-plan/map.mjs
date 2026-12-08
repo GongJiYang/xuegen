@@ -2,6 +2,7 @@
 // Xuegen 学习地图：把路线表、科目页、课程排期、书房与知识点目录拼成四层分块的数据。
 // 只读，不写任何文件。无第三方依赖。
 //   node map.mjs subjects <vault> [--date YYYY-MM-DD] [--json]
+//   node map.mjs route <vault> [--date YYYY-MM-DD] [--json]
 // <vault> 是库根目录（含 wiki/）。
 import { readFile, readdir } from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -142,6 +143,88 @@ export function mapSubjects({
   return { date, route: route?.route ?? null, cycle: currentCycle, layers, counts };
 }
 
+/** route.md `## 资料` 表 → Map<科目名, { cycle, title, practice, lessons }>；没有这一节 → 空 Map。 */
+export function parseMaterials(text) {
+  const materials = new Map();
+  const lines = text.split("\n");
+  const head = lines.findIndex((line) => /^##\s+资料\s*$/.test(line));
+  if (head === -1) return materials;
+  for (const line of lines.slice(head + 1)) {
+    if (/^##\s/.test(line)) break;
+    if (!/^\|/.test(line.trim())) continue;
+    const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim());
+    if (cells[0] === "科目" || /^-+$/.test(cells[1] ?? "")) continue;
+    if (!cells[0]) continue;
+    const mainline = cells[2] ?? "";
+    const title = mainline.includes("·") ? mainline.split("·")[0].trim() : mainline.trim();
+    const practice = cells[3] && cells[3] !== "—" ? cells[3] : null;
+    const match = /约\s*(\d+)\s*次课/.exec(cells[4] ?? "");
+    materials.set(cells[0], {
+      cycle: cells[1] ?? "",
+      title: title === "" ? null : title,
+      practice,
+      lessons: match ? Number(match[1]) : null,
+    });
+  }
+  return materials;
+}
+
+/** 学习地图「路线」页签的纯函数：返回 { date, route, current, rows, counts }。 */
+export function mapRoute({ date, route, materials, currentCycle, lessonsBySubject }) {
+  if (!route) {
+    return { date, route: null, current: currentCycle, rows: [], counts: { cycles: 0, filled: 0, missing: 0 } };
+  }
+  let nextAssigned = false;
+  const rows = route.rows.map((row) => {
+    let when;
+    if (row.end < date) when = "past";
+    else if (row.start <= date && date <= row.end) when = "now";
+    else if (!row.recovery && !nextAssigned && row.start > date) {
+      when = "next";
+      nextAssigned = true;
+    } else when = "later";
+    const main = row.recovery
+      ? []
+      : row.main.map((name) => {
+          const material = materials.get(name) ?? null;
+          let title = material?.title ?? null;
+          let lessons = material?.lessons ?? null;
+          let done = null;
+          if (!material && row.id === currentCycle) {
+            const progress = lessonsBySubject.get(name);
+            if (progress) {
+              lessons = progress.total;
+              done = progress.done;
+            }
+          }
+          return { name, title, lessons, done };
+        });
+    const missing =
+      when === "past" || when === "now" ? 0 : main.filter((item) => item.title === null && item.lessons === null).length;
+    return {
+      id: row.id,
+      start: row.start,
+      end: row.end,
+      plannedEnd: row.plannedEnd ?? row.end,
+      status: row.status ?? "",
+      recovery: row.recovery === true,
+      when,
+      main,
+      aux: row.recovery ? [] : row.aux,
+      missing,
+    };
+  });
+  const counts = { cycles: 0, filled: 0, missing: 0 };
+  for (const row of rows) {
+    if (!row.recovery) counts.cycles += 1;
+    counts.missing += row.missing;
+    if (row.when !== "past") {
+      counts.filled += row.main.filter((item) => item.title !== null || item.lessons !== null).length;
+    }
+  }
+  return { date, route: route.route ?? null, current: currentCycle, rows, counts };
+}
+
 /** route.md frontmatter 的 `route:` 值；没有这一页或这一行 → null。 */
 async function loadRouteName(vault) {
   let text;
@@ -239,7 +322,11 @@ function fail(message) {
 }
 
 function usage() {
-  return ["用法：", "  node map.mjs subjects <vault> [--date YYYY-MM-DD] [--json]"].join("\n");
+  return [
+    "用法：",
+    "  node map.mjs subjects <vault> [--date YYYY-MM-DD] [--json]",
+    "  node map.mjs route <vault> [--date YYYY-MM-DD] [--json]",
+  ].join("\n");
 }
 
 function parseArgs(argv) {
@@ -271,6 +358,18 @@ function stateLabel(subject) {
   return subject.name;
 }
 
+function routeRowLabel(row) {
+  const dates = `${row.start.slice(5)}–${row.end.slice(5)}`;
+  if (row.main.length === 0) return `${row.id} ${dates}`;
+  const items = row.main.map((item) => {
+    const parts = [];
+    if (item.title !== null) parts.push(item.title);
+    if (item.lessons !== null) parts.push(`约 ${item.lessons} 次课`);
+    return `${item.name}（${parts.length > 0 ? parts.join("，") : "待填"}）`;
+  });
+  return `${row.id} ${dates} · ${items.join("、")}`;
+}
+
 async function main() {
   const { positional, flags } = parseArgs(process.argv.slice(2));
   const [command, vault] = positional;
@@ -278,35 +377,65 @@ async function main() {
     process.stdout.write(`${usage()}\n`);
     return;
   }
-  if (command !== "subjects") fail(`未知命令：${command}\n${usage()}`);
+  if (command !== "subjects" && command !== "route") fail(`未知命令：${command}\n${usage()}`);
   if (!vault) fail(`缺少库根目录\n${usage()}`);
   const date = flags.date ?? localToday();
   if (!isValidDate(date)) fail(`--date 必须是 YYYY-MM-DD，收到 ${date}`);
 
   let result;
   try {
-    const subjects = await loadSubjects(vault);
     const cycles = await loadElasticCycles(vault);
     const shifted = shiftRoute(await loadRoute(vault), cycles);
     const routeName = await loadRouteName(vault);
     if (shifted) shifted.route = routeName;
     const cycle = findCycle(cycles, date);
-    result = mapSubjects({
-      date,
-      subjects,
-      route: shifted,
-      layersByName: await loadLayers(vault),
-      currentCycle: cycle?.cycle ?? null,
-      lessonsBySubject: await loadLessons(vault, cycle),
-      readingBySubject: await loadReading(vault, date),
-      conceptsBySubject: await loadConcepts(vault, subjects),
-    });
+    const lessons = await loadLessons(vault, cycle);
+    const subjects = await loadSubjects(vault);
+    if (command === "route") {
+      let routeText = "";
+      try {
+        routeText = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+      } catch {
+        routeText = "";
+      }
+      const lessonsBySubject = new Map(lessons);
+      for (const subject of subjects) {
+        const progress = lessons.get(subject.slug);
+        if (progress) lessonsBySubject.set(subject.title, progress);
+      }
+      result = mapRoute({
+        date,
+        route: shifted,
+        materials: parseMaterials(routeText),
+        currentCycle: cycle?.cycle ?? null,
+        lessonsBySubject,
+      });
+    } else {
+      result = mapSubjects({
+        date,
+        subjects,
+        route: shifted,
+        layersByName: await loadLayers(vault),
+        currentCycle: cycle?.cycle ?? null,
+        lessonsBySubject: await loadLessons(vault, cycle),
+        readingBySubject: await loadReading(vault, date),
+        conceptsBySubject: await loadConcepts(vault, subjects),
+      });
+    }
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
 
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
+    return;
+  }
+  if (command === "route") {
+    if (result.rows.length === 0) {
+      process.stdout.write(`${date} 没有路线\n`);
+      return;
+    }
+    process.stdout.write(`${result.rows.map(routeRowLabel).join("\n")}\n`);
     return;
   }
   if (result.layers.length === 0) {
