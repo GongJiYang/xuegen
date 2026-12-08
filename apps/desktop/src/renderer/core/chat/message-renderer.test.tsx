@@ -13,6 +13,7 @@ import { domainAskMessage } from "../board/domain.js";
 import { bookStrings } from "../shelf-book/strings.js";
 import { withActionMarker, withPreface } from "./action-marker.js";
 import type { ChatMessage } from "@shared/protocol.js";
+import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
 import type {
   AssistantMessageProps,
   ContentRenderers,
@@ -20,6 +21,9 @@ import type {
   SkinSlots,
   UserMessageProps,
 } from "../../skins/contract.js";
+import type { ContentNode } from "../content/nodes.js";
+import { TermIndexContext, useTermMarks } from "../terms/context.js";
+import { buildTermIndex } from "../terms/term-index.js";
 
 afterEach(cleanup);
 
@@ -293,5 +297,48 @@ describe("MessageRenderer exercise routing", () => {
   it("does not route a non-question callout to Exercise", () => {
     renderMessage("> [!note] 提示\n> 这只是一个提示\n");
     expect(screen.queryByRole("button", { name: "打开答题栏" })).toBeNull();
+  });
+});
+
+describe("MessageRenderer term plan", () => {
+  it("gives each rendered content block the terms planned for it", () => {
+    const seen: (ReadonlySet<string> | null)[] = [];
+    function Probe({ node }: { node: ContentNode }) {
+      seen.push(useTermMarks(node));
+      return null;
+    }
+    const content: ContentRenderers = { Node: Probe };
+    const term: DomainTerm = {
+      term: "全称例示",
+      en: null,
+      path: "/wiki/全称例示.md",
+      page: "全称例示",
+      kind: "page",
+      definition: null,
+    };
+    const glossary: DomainGlossary = {
+      subject: "logic",
+      title: "逻辑",
+      summary: null,
+      groups: [],
+      other: [term],
+    };
+    const index = buildTermIndex([glossary]);
+
+    render(
+      <TermIndexContext.Provider value={index}>
+        <MessageRenderer
+          slots={fakeSlots}
+          content={content}
+          message={assistant("先讲全称例示，再说别的。")}
+          thinking={false}
+          onRetry={() => undefined}
+          exerciseStatus={() => "open"}
+          onExerciseOpen={() => undefined}
+        />
+      </TermIndexContext.Provider>,
+    );
+
+    expect(seen.some((marks) => marks?.has("全称例示") === true)).toBe(true);
   });
 });

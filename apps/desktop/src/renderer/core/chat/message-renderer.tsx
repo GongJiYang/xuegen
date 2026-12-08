@@ -8,7 +8,7 @@
  * core pipeline and handed to the skin's content renderers.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import { parseContent } from "../content/parse-content.js";
 import { activityOf } from "./activity.js";
@@ -18,6 +18,8 @@ import { stripLeadingNote } from "./strip-note.js";
 import { domainQuestion } from "../board/domain.js";
 import { bookQuestion } from "../shelf-book/book.js";
 import type { ContentNode } from "../content/nodes.js";
+import { TermIndexContext, TermPlanContext } from "../terms/context.js";
+import { planTerms } from "../terms/mark-terms.js";
 import type { QuestionStatus } from "../exercise/answer-state.js";
 import type { ContentRenderers, SkinSlots } from "../../skins/contract.js";
 
@@ -46,6 +48,32 @@ export function MessageRenderer({
 }: MessageRendererProps): ReactNode {
   const nodes = useMemo(() => parseContent(message.markdown), [message.markdown]);
   const [copied, setCopied] = useState(false);
+
+  // Which terms each markable block of this answer may mark. Only assistant
+  // prose and non-question callouts are considered; questions are Exercises and
+  // user messages are never marked.
+  const termIndex = useContext(TermIndexContext);
+  const termPlan = useMemo(() => {
+    if (message.role !== "assistant" || termIndex === null) return null;
+    const blocks: { node: ContentNode; text: string }[] = [];
+    for (const node of nodes) {
+      if (node.kind === "markdown") {
+        blocks.push({ node, text: node.markdown });
+      } else if (node.kind === "callout" && node.calloutType !== "question") {
+        blocks.push({ node, text: node.body });
+      }
+    }
+    const sets = planTerms(
+      blocks.map((block) => block.text),
+      termIndex,
+    );
+    const plan = new Map<ContentNode, Set<string>>();
+    blocks.forEach((block, position) => {
+      const set = sets[position];
+      if (set !== undefined && set.size > 0) plan.set(block.node, set);
+    });
+    return plan;
+  }, [message.role, nodes, termIndex]);
 
   const onCopy = (): void => {
     void copyMarkdown(message.markdown, () => {
@@ -126,18 +154,20 @@ export function MessageRenderer({
   }
 
   return (
-    <slots.AssistantMessage
-      message={message}
-      thinking={thinking}
-      activity={activityOf(message, thinking)}
-      onCopy={onCopy}
-      copied={copied}
-      onRetry={onRetry}
-      nodes={nodes}
-      streaming={message.streaming}
-      renderContent={renderNode}
-      renderToolCall={renderToolCall}
-    />
+    <TermPlanContext.Provider value={termPlan}>
+      <slots.AssistantMessage
+        message={message}
+        thinking={thinking}
+        activity={activityOf(message, thinking)}
+        onCopy={onCopy}
+        copied={copied}
+        onRetry={onRetry}
+        nodes={nodes}
+        streaming={message.streaming}
+        renderContent={renderNode}
+        renderToolCall={renderToolCall}
+      />
+    </TermPlanContext.Provider>
   );
 }
 

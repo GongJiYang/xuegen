@@ -1,0 +1,10 @@
+# core/terms — 术语悬停与「术语」页签
+
+认出回答里的库内术语、决定哪几处要标、把词表和标注计划交给皮肤。纯逻辑，不含样式。
+
+- `strings.ts`：术语悬停与页签的全部文案（`termStrings`）。
+- `term-index.ts`：`buildTermIndex` 把各科目的 `domain.glossary` 合并成 `TermIndex`（`byKey` + 按长度降序的 `keys`），词条带定义回填与来源信息。
+- `mark-terms.ts`：`planTerms` 把每个词分给整条回答里第一个包含它的文字块；`markTerms` 在 HAST 里把词包成 `span.xg-term`，跳过代码、链接、公式。`searchableText` 遮蔽行内代码、公式和 wikilink，供两处共用。
+- `context.ts`：`TermIndexContext`（App 提供）与 `TermPlanContext`（`MessageRenderer` 提供），皮肤经 `useTermMarks` / `useTermInfo` 读取。
+- `use-session-terms.ts`：按科目 id 读取词表并缓存，合并成会话的 `TermIndex`；单个科目失败跳过。
+- `terms-view.ts`：`termsTabView` 生成「术语」页签的视图模型（今日新词 + 这节用到的旧术语）。
