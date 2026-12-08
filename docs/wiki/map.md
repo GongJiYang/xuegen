@@ -41,5 +41,5 @@ order: 31
 
 - 界面：`apps/desktop/src/renderer/skins/bear/map-page.tsx`（页头、图例、分块、抽屉）。
 - 视图与数据：`apps/desktop/src/renderer/core/map/`（`map-view.ts`、`tree-view.ts`、`use-learning-map.ts`、`strings.ts`）。
-- 数据脚本：`skills/cycle-plan/map.mjs`。
-- 数据种类：`map.subjects`、`subject.outline`。
+- 数据脚本：`skills/cycle-plan/map.mjs`（`map.mjs subjects`、`map.mjs route`）。
+- 数据种类：`map.subjects`、`map.route`、`subject.outline`。

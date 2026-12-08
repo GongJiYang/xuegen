@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mapSubjects } from "./map.mjs";
+import { mapSubjects, mapRoute, parseMaterials } from "./map.mjs";
 import { parseDays, parseRest, planSchedule, renderTable } from "../course/course-schedule.mjs";
 
 const run = promisify(execFile);
@@ -253,6 +253,189 @@ test("CLI: subjects --json reads route, cycle, lessons and concept pages", async
 
     const text = (await run("node", [SCRIPT, "subjects", vault, "--date", "2026-11-13"])).stdout;
     assert.match(text, /^A 数学与理论基础：离散数学（在学 1\/2）/);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+const MATERIALS_PAGE = `---
+route: 计算机知识体系 v19
+start: 2026-11-06
+end: 2027-04-08
+buffer_weeks: 0
+---
+
+# 路线
+
+## Cycles
+
+| 周期 | 开始 | 结束 | 主项 | 辅助（下周期主项） | 状态 |
+|---|---|---|---|---|---|
+| C1 | 2026-11-06 | 2026-12-24 | 离散数学 | — | 进行中 |
+
+## 资料
+
+| 科目 | 周期 | 主线 | 练习 | 课次 |
+|---|---|---|---|---|
+| 数据结构与算法 | C2 | 算法（第 4 版）· [[shelf/sedgewick-algorithms]] | 书里的习题 | 约 21 次课 |
+| C 与系统编程 | C2 | K&R· raw/library/c/kr.pdf | — | 待估 |
+| 计算理论 | C3 | 计算理论导引（Sipser）· [[shelf/sipser]] | 题单 | 约 8 次课 |
+
+## Log
+`;
+
+test("parseMaterials: title before ·, practice —, lessons from 约 N 次课", () => {
+  const materials = parseMaterials(MATERIALS_PAGE);
+  assert.equal(materials.size, 3);
+  assert.deepEqual(materials.get("数据结构与算法"), {
+    cycle: "C2",
+    title: "算法（第 4 版）",
+    practice: "书里的习题",
+    lessons: 21,
+  });
+  assert.deepEqual(materials.get("C 与系统编程"), {
+    cycle: "C2",
+    title: "K&R",
+    practice: null,
+    lessons: null,
+  });
+  assert.deepEqual(materials.get("计算理论"), {
+    cycle: "C3",
+    title: "计算理论导引（Sipser）",
+    practice: "题单",
+    lessons: 8,
+  });
+});
+
+test("parseMaterials: no ## 资料 section → empty Map", () => {
+  assert.equal(parseMaterials("# 路线\n\n## Cycles\n").size, 0);
+  assert.equal(parseMaterials(MATERIALS_PAGE.slice(0, MATERIALS_PAGE.indexOf("## 资料"))).size, 0);
+});
+
+const ROUTE_ROWS = {
+  route: "计算机知识体系 v19",
+  rows: [
+    {
+      id: "C1",
+      start: "2026-11-06",
+      end: "2026-12-24",
+      plannedEnd: "2026-12-24",
+      status: "进行中",
+      recovery: false,
+      main: ["离散数学", "编程语言与编程范式"],
+      aux: ["数据结构与算法"],
+    },
+    {
+      id: "恢复周",
+      start: "2026-12-25",
+      end: "2026-12-31",
+      plannedEnd: "2026-12-31",
+      status: "",
+      recovery: true,
+      main: [],
+      aux: [],
+    },
+    {
+      id: "C2",
+      start: "2027-01-01",
+      end: "2027-02-18",
+      plannedEnd: "2027-02-18",
+      status: "未开始",
+      recovery: false,
+      main: ["数据结构与算法", "C 与系统编程"],
+      aux: [],
+    },
+    {
+      id: "C3",
+      start: "2027-02-19",
+      end: "2027-04-08",
+      plannedEnd: "2027-04-08",
+      status: "未开始",
+      recovery: false,
+      main: ["计算理论"],
+      aux: [],
+    },
+  ],
+};
+
+test("mapRoute: when states, materials, current-cycle lessons and counts", () => {
+  const materials = new Map([
+    ["数据结构与算法", { cycle: "C2", title: "算法（第 4 版）", practice: "书里的习题", lessons: 21 }],
+  ]);
+  const result = mapRoute({
+    date: "2026-12-08",
+    route: ROUTE_ROWS,
+    materials,
+    currentCycle: "C1",
+    lessonsBySubject: new Map([["离散数学", { done: 5, total: 15 }]]),
+  });
+  assert.equal(result.date, "2026-12-08");
+  assert.equal(result.route, "计算机知识体系 v19");
+  assert.equal(result.current, "C1");
+  assert.deepEqual(result.rows.map((row) => [row.id, row.when]), [
+    ["C1", "now"],
+    ["恢复周", "later"],
+    ["C2", "next"],
+    ["C3", "later"],
+  ]);
+
+  const c1 = result.rows[0];
+  assert.deepEqual(c1.main, [
+    { name: "离散数学", title: null, lessons: 15, done: 5 },
+    { name: "编程语言与编程范式", title: null, lessons: null, done: null },
+  ]);
+  assert.deepEqual(c1.aux, ["数据结构与算法"]);
+  assert.equal(c1.missing, 0);
+
+  const recovery = result.rows[1];
+  assert.equal(recovery.recovery, true);
+  assert.deepEqual(recovery.main, []);
+  assert.deepEqual(recovery.aux, []);
+  assert.equal(recovery.missing, 0);
+
+  const c2 = result.rows[2];
+  assert.deepEqual(c2.main, [
+    { name: "数据结构与算法", title: "算法（第 4 版）", lessons: 21, done: null },
+    { name: "C 与系统编程", title: null, lessons: null, done: null },
+  ]);
+  assert.equal(c2.missing, 1);
+
+  assert.equal(result.rows[3].missing, 1);
+  assert.deepEqual(result.counts, { cycles: 3, filled: 2, missing: 2 });
+});
+
+test("mapRoute: past rows never count as missing, and null route is empty", () => {
+  const result = mapRoute({
+    date: "2027-03-01",
+    route: ROUTE_ROWS,
+    materials: new Map(),
+    currentCycle: "C3",
+    lessonsBySubject: new Map(),
+  });
+  assert.equal(result.rows[0].when, "past");
+  assert.equal(result.rows[0].missing, 0);
+
+  assert.deepEqual(
+    mapRoute({ date: "2026-12-08", route: null, materials: new Map(), currentCycle: null, lessonsBySubject: new Map() }),
+    { date: "2026-12-08", route: null, current: null, rows: [], counts: { cycles: 0, filled: 0, missing: 0 } },
+  );
+});
+
+test("CLI: route --json reads ## 资料 and the shifted cycle rows", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "map-route-"));
+  try {
+    await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+    await writeFile(join(vault, "wiki", "cycles", "route.md"), MATERIALS_PAGE);
+    const result = JSON.parse((await run("node", [SCRIPT, "route", vault, "--date", "2026-12-08", "--json"])).stdout);
+    assert.equal(result.date, "2026-12-08");
+    assert.equal(result.route, "计算机知识体系 v19");
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].id, "C1");
+    assert.equal(result.rows[0].when, "now");
+    assert.deepEqual(result.rows[0].main, [{ name: "离散数学", title: null, lessons: null, done: null }]);
+
+    const text = (await run("node", [SCRIPT, "route", vault, "--date", "2026-12-08"])).stdout;
+    assert.match(text, /^C1 11-06–12-24/);
   } finally {
     await rm(vault, { recursive: true, force: true });
   }

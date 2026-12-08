@@ -4,13 +4,13 @@ order: 80
 
 # 日历
 
-> 本页对应功能清单「日历」一组；核对于 2026-12-01，代码提交 6df72fe。
+> 本页对应功能清单「日历」一组；核对于 2026-12-08，代码提交 3461262。
 
 日历把散在课程页、阅读页、书页和日志里的日期信息按天聚到一个视图：月格看每天是什么日子，点一天看当天做了什么、读了什么，还能给某天记一笔手写笔记。聚合只读，唯一的写入是 `wiki/calendar/` 下的笔记。
 
 ## 日历
 
-**在哪、怎么用**：抽屉「工具」里的「日历」（`strings.tools.calendar`，标题 `strings.calendar.title`；⌘1–⌘5 切换工具）。月格周一起始；点 ‹ / › 翻月（`strings.calendar.prevMonth`/`nextMonth`），中间「今天」（`strings.calendar.today`）回到本月今天。单击某天在下方看详情，双击某天直接开写笔记。
+**在哪、怎么用**：课程或自由会话里点标题栏「课程与计划」开抽屉，按 ⌘4 切到「日历」（抽屉不列工具，只画当前工具；工具名 `strings.tools.calendar`、标题 `strings.calendar.title`；⌘1–⌘5 换工具）；总控里没有抽屉，侧栏也没有日历入口。月格周一起始；点 ‹ / › 翻月（`strings.calendar.prevMonth`/`nextMonth`），中间「今天」（`strings.calendar.today`）回到本月今天。单击某天在下方看详情，双击某天直接开写笔记。
 **会发生什么**：
 - 月在周期内时，格子显示当天短标：主项课短名；没有主项课就标「整合 / Anki（低强度）/ 恢复」，深度日标科目短名，休息日不标字（`cellTag`）；低强度日只有阅读到期时改标「读书」（`cellReadingTag`）；第二行是辅助课短名（`cellAuxTag`）；周期首末日带「C1 起 / C1 完」旗（`cellFlag`）。
 - 没有格子短标的日子显示小点：计划 / 已学 / 阅读 / 笔记（`Dots`）；图例在周期内用 `plan.legend`（有辅助日时用 `plan.legendAux`），没有周期数据时用 `calendar.legendPlain*`。
