@@ -9,7 +9,6 @@
 import type { ReadingDue, ReadingPriority, ReadingStats } from "@shared/data-protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
 import type { SubjectsOverview } from "@shared/data-protocol.js";
-import type { TeachingStyle } from "@shared/protocol.js";
 import type { SessionsView, ShellPanels, SkillsPanelProps, ToolFocus } from "../../skins/contract.js";
 import type { NewCourseRequest } from "./course-prompts.js";
 import { groupProgress } from "./progress-groups.js";
@@ -48,14 +47,12 @@ export interface ShellPanelsInput {
   todayPlan: TodayPlanItem[];
   tomorrowPlan: TodayPlanItem[];
   courseTitles: Record<string, string>;
-  courseStyles: Record<string, TeachingStyle>;
   startedToday: Record<string, boolean>;
   resume: ResumePoint | null;
   agentReady: boolean;
   focus: ToolFocus | null;
   onFocusHandled(): void;
   onResume(): void;
-  onCourseStyle(slug: string, style: TeachingStyle): void;
   onStudy(course: CourseSummary): void;
   onNewCourse(request: NewCourseRequest): void;
   onEditPlan(course: CourseSummary, change: string): void;
@@ -95,9 +92,7 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
     },
     progress: {
       courses: courses.state,
-      courseStyles: input.courseStyles,
       startedToday: input.startedToday,
-      onCourseStyle: input.onCourseStyle,
       onStudy: input.onStudy,
       onNewCourse: input.onNewCourse,
       onEditPlan: input.onEditPlan,

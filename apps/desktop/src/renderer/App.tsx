@@ -55,8 +55,6 @@ import { useSkillsPanel, withCheckAsk } from "./core/board/use-skills-panel.js";
 import { useSlash } from "./core/commands/use-slash.js";
 import { type ToolFocus } from "./core/commands/run-command.js";
 import { useRunCommand } from "./core/commands/use-run-command.js";
-import { useSessionStyle } from "./core/chat/use-session-style.js";
-import { defaultStyleLabel } from "./core/board/default-style.js";
 import { dayTitle } from "./core/format.js";
 import { resumePoint, todayKey, todayPlanItems, now } from "./core/today.js";
 import { addDays } from "./core/board/planbook.js";
@@ -122,17 +120,14 @@ export function App() {
     const today = todayKey();
     return [todayPlanItems(days[today], courseTitles), todayPlanItems(days[addDays(today, 1)], courseTitles)];
   }, [calendar.resource.state, courseTitles]);
-  // The course whose session is *running*, if any. The style is remembered per
-  // course only once a session has actually started (继续学习 / 开始学习); before
-  // that a style change belongs to the session default, not to whatever course
-  // 接着上次 happens to point at. The open file is reported by the agent and lets
-  // a relaunch that resumes a course's session know which course it is.
+  // The course whose session is *running*, if any. The open file is reported by
+  // the agent and lets a relaunch that resumes a course's session know which
+  // course it is.
   const [focusRequest, setFocusRequest] = useState(0);
   const { activeCourse, openSessionFile, setActiveCourse, setOpenSessionFile } =
     useActiveCourse(settings);
-  const sessionStyle = useSessionStyle(activeCourse);
   // Destructured so runCommand can name it in its dependency array.
-  const controller = useChat(sessionStyle.style, settings.disabledSkills);
+  const controller = useChat(settings.disabledSkills);
   if (controller.sessionFile !== openSessionFile) setOpenSessionFile(controller.sessionFile);
   const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null);
   const {
@@ -262,7 +257,6 @@ export function App() {
     todayPlan,
     tomorrowPlan,
     courseTitles,
-    sessionStyle,
     startedToday,
     resume,
     agentReady,
@@ -325,8 +319,6 @@ export function App() {
           onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop}
           carriedDraft={bookSession.panel.draft ?? controller.carriedDraft}
           onCarriedDraftTaken={bookSession.takeDraft}
-          style={sessionStyle.style}
-          onStyle={sessionStyle.select}
           commandsOpen={slash.open}
           commandGroups={slash.groups}
           commands={slash.commands}
@@ -338,7 +330,6 @@ export function App() {
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
           compactDialog={compact.dialog}
-          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}
           placeholder={kind.placeholder}
         />
       </TermScope>
@@ -378,9 +369,6 @@ export function App() {
     onOpenTool: openTool,
     focusMode,
     onToggleFocus: () => setFocusMode((value) => !value),
-    style: sessionStyle.style,
-    onSelectStyle: sessionStyle.select,
-    styleCourse: activeCourse,
     onPrompt: controller.send,
     panels,
     planbook: control.isControl ? (

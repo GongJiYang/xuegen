@@ -15,7 +15,6 @@ import { splitActionMarker, withActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
 import type { ResumePoint, TodayPlanItem } from "../today.js";
 import { todayKey } from "../today.js";
-import type { SessionStyle } from "../chat/use-session-style.js";
 import type { useChat } from "../chat/useChat.js";
 import type { BoardResource } from "./use-resource.js";
 import { editPlanPrompt, type NewCourseRequest } from "./course-prompts.js";
@@ -65,7 +64,6 @@ export interface ShellPanelsArgs {
   todayPlan: TodayPlanItem[];
   tomorrowPlan: TodayPlanItem[];
   courseTitles: Record<string, string>;
-  sessionStyle: SessionStyle;
   startedToday: Record<string, boolean>;
   resume: ResumePoint | null;
   agentReady: boolean;
@@ -94,7 +92,7 @@ export interface ShellPanelsArgs {
 }
 
 export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
-  const { calendar, controller, control, cycleId, sessionList, sessionStyle } = input;
+  const { calendar, controller, control, cycleId, sessionList } = input;
   return shellPanels({
     courses: input.courses,
     reading: input.reading,
@@ -108,14 +106,12 @@ export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
     todayPlan: input.todayPlan,
     tomorrowPlan: input.tomorrowPlan,
     courseTitles: input.courseTitles,
-    courseStyles: sessionStyle.courseStyles,
     startedToday: input.startedToday,
     resume: input.resume,
     agentReady: input.agentReady,
     focus: input.pendingFocus,
     onFocusHandled: input.onFocusHandled,
     onResume: input.handleResume,
-    onCourseStyle: sessionStyle.setCourse,
     onStudy: input.handleStudy,
     onNewCourse: input.handleNewCourse,
     onEditPlan: (course, change) => control.sendInControl(editPlanPrompt(course, change)),

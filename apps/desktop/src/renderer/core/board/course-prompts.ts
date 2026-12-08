@@ -6,7 +6,6 @@
  * hands it to 学根 (in the course's own session). Pure, so it is tested.
  */
 
-import type { TeachingStyle } from "@shared/protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
 import { courseFileHint } from "../today.js";
 import { withActionMarker } from "../chat/action-marker.js";
@@ -38,7 +37,6 @@ export interface NewCourseRequest {
   rest: RestDays;
   /** How the original text is used: 带读 / 先读后讲 / 边读边讲. */
   reading: ReadingMode;
-  style: TeachingStyle;
   /** Set when planned from the cycle view: dates come from the cycle, not the form. */
   cycle?: CyclePlacement;
 }
@@ -66,20 +64,6 @@ export function defaultEndDate(startDate: string): string {
   const end = new Date(Date.UTC(y, m - 1, d + 28));
   const pad = (n: number): string => String(n).padStart(2, "0");
   return `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}`;
-}
-
-const STYLE_NAMES: Record<TeachingStyle, string> = {
-  default: "默认",
-  plain: "大白话",
-  detailed: "细讲",
-  deep: "深度",
-};
-
-/** 「默认」不写风格；选了别的就请学根按讲解偏好规则写进科目页（先确认）。 */
-function styleClause(style: TeachingStyle): string {
-  return style === "default"
-    ? ""
-    : `，默认讲解风格「${STYLE_NAMES[style]}」（按 course 的讲解偏好写进科目页，先问我确认）`;
 }
 
 /**
@@ -120,7 +104,7 @@ function newCourseBody(request: NewCourseRequest): string {
     return [
       `/skill:course 新建课程「${request.title.trim()}」。`,
       material,
-      `这是 ${placement.cycle} ${role}课（科目：${placement.subjectName}），只排在${placement.days.join("、")}，${length}，${tail}；原书「${READING_NAMES[request.reading]}」${styleClause(request.style)}。`,
+      `这是 ${placement.cycle} ${role}课（科目：${placement.subjectName}），只排在${placement.days.join("、")}，${length}，${tail}；原书「${READING_NAMES[request.reading]}」。`,
       "按 course 技能「学习周期里的课」排期（--days 用这几天，--reviews anki），建好后在科目页资料行补短名链接，并跑 cycle.mjs check。",
       "建好后先用三五行告诉我本周期能学到哪里，再开始第一课。",
     ].join("");
@@ -128,7 +112,7 @@ function newCourseBody(request: NewCourseRequest): string {
   return [
     `/skill:course 新建课程「${request.title.trim()}」。`,
     material,
-    `从 ${request.startDate} 开始，${request.endDate} 前学完，${REST_NAMES[request.rest]}，原书「${READING_NAMES[request.reading]}」${styleClause(request.style)}。`,
+    `从 ${request.startDate} 开始，${request.endDate} 前学完，${REST_NAMES[request.rest]}，原书「${READING_NAMES[request.reading]}」。`,
     "不估每节时长；教材有目录就按目录切课次，只列课次内容，不写日期。",
     `按 course 技能「逐日排期」：course_plan stage → 在暂存里写课程页和课次 → schedule（--start ${request.startDate} --end ${request.endDate} --rest ${request.rest}）→ check → commit；不要在 bash 里带 --write。`,
     "建好后先用三五行告诉我第一周安排和截止日期，再开始第一课。",

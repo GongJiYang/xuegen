@@ -121,3 +121,20 @@ describe("term marks", () => {
     expect(container.querySelectorAll(".xg-term")).toHaveLength(0);
   });
 });
+
+describe("BearContentNode — pending placeholder", () => {
+  it("renders a pending table placeholder with its copy", () => {
+    const { container } = render(<BearContentNode node={{ kind: "pending", what: "table" }} />);
+    const pending = container.querySelector(".bear-pending");
+    expect(pending?.getAttribute("role")).toBe("status");
+    expect(pending?.textContent).toBe("表格生成中");
+  });
+
+  it("renders the formula and diagram placeholders", () => {
+    const { container: math } = render(<BearContentNode node={{ kind: "pending", what: "math" }} />);
+    expect(math.querySelector(".bear-pending")?.textContent).toBe("公式生成中");
+    cleanup();
+    const { container: mermaid } = render(<BearContentNode node={{ kind: "pending", what: "mermaid" }} />);
+    expect(mermaid.querySelector(".bear-pending")?.textContent).toBe("图生成中");
+  });
+});

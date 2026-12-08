@@ -15,6 +15,7 @@ import mermaid from "mermaid";
 import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import type { ContentNode } from "../../core/content/nodes.js";
 import { strings } from "../../core/strings.js";
+import { contentStrings } from "../../core/chat/content-strings.js";
 import { hastToReact } from "../../core/content/hast-react.js";
 import { useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
@@ -211,6 +212,12 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
       );
     case "markdown":
       return <Markdown markdown={node.markdown} terms={marks} />;
+    case "pending":
+      return (
+        <div className="bear-pending" role="status">
+          {contentStrings.pending[node.what]}
+        </div>
+      );
     default:
       return null;
   }

@@ -6169,7 +6169,6 @@
 [data-skin="bear"] textarea,
 [data-skin="bear"] [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 
-<<<<<<< HEAD
 /* 学习地图「路线」页签（plan-map-1208 ④ / plan-model-1206 ③）。 */
 [data-skin="bear"] .bear-mr-summary { margin:var(--sp-3) 12px var(--sp-2); }
 [data-skin="bear"] .bear-mr { margin:0; padding:0 12px; list-style:none; }
@@ -6257,6 +6256,14 @@
 /* 书房「这周每天读多少页」：这周共读多少页、各本多少（#189 返修，用户 12-08：这句是重心，要看见）。 */
 [data-skin="bear"] .bear-swk-sum { margin: 0 0 var(--sp-2); font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink); }
 
+/* 回答里还没收完的表格 / 公式 / 图：固定高度占位，收完一次换成成品（#172）。 */
+[data-skin="bear"] .bear-pending { height: 96px; margin: 0.4em 0 0.9em; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: var(--font-ui); font-size: 12px; color: var(--soft);
+  background: linear-gradient(90deg, var(--gray-2), var(--gray-4), var(--gray-2)); background-size: 200% 100%; animation: bear-pending-shimmer 1.4s linear infinite; }
+@keyframes bear-pending-shimmer { to { background-position: -200% 0; } }
+/* 新段落淡入：只作用于正在写的回答里新插入的元素；已显示的不重播。 */
+[data-skin="bear"] .bear-answer[data-streaming] :is(p, li, table, pre, .bear-pending, .katex-display, .bear-mermaid) { animation: bear-seg-in 120ms ease-out both; }
+@keyframes bear-seg-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-pending, [data-skin="bear"] .bear-answer[data-streaming] * { animation: none !important; } }
 /* 活动行步骤卡（#173）：一行标签 + 用时，有流程时下面一排进度格。 */
 [data-skin="bear"] .bear-activity-row {
   display: flex;

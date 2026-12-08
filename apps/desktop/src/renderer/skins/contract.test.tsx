@@ -124,9 +124,6 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
         onOpenTool={noop}
         focusMode={false}
         onToggleFocus={noop}
-        style="plain"
-        onSelectStyle={noop}
-        styleCourse={null}
         onPrompt={noop}
         panels={SAMPLE_PANELS}
         planbook={<Planbook {...SAMPLE_PLANBOOK_WEEK} />}
@@ -188,8 +185,6 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
           onStop={() => null}
           carriedDraft={null}
           onCarriedDraftTaken={noop}
-          style="plain"
-          onStyle={noop}
           commandsOpen={false}
           commandGroups={[]}
           commands={[]}
@@ -209,7 +204,6 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
               options: [{ label: strings.lesson.closeNoWiki, run: noop }],
             },
           ]}
-          defaultStyleLabel="默认 · 细讲"
         />
         <ModelPicker models={SAMPLE_MODELS} current={SAMPLE_MODELS[0] ?? null} onSelect={noop} disabled={false} />
         <Notice notice={{ tone: "error", text: strings.notice.agentCrashed }} onDismiss={noop} />

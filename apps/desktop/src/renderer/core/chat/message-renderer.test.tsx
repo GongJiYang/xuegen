@@ -5,8 +5,8 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach } from "vitest";
 import { MessageRenderer } from "./message-renderer.js";
 import { strings } from "../strings.js";
 import { domainAskMessage } from "../board/domain.js";
@@ -340,5 +340,88 @@ describe("MessageRenderer term plan", () => {
     );
 
     expect(seen.some((marks) => marks?.has("全称例示") === true)).toBe(true);
+  });
+});
+
+describe("MessageRenderer smooth reveal", () => {
+  const originalRaf = globalThis.requestAnimationFrame;
+  const originalCancel = globalThis.cancelAnimationFrame;
+  let callbacks = new Map<number, FrameRequestCallback>();
+  let nextId = 1;
+
+  /** Run the frames the hook has scheduled, as the browser would. */
+  function frame(now: number): void {
+    const current = [...callbacks.values()];
+    callbacks.clear();
+    act(() => {
+      for (const callback of current) callback(now);
+    });
+  }
+
+  beforeEach(() => {
+    callbacks = new Map();
+    nextId = 1;
+    globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => {
+      const id = nextId++;
+      callbacks.set(id, callback);
+      return id;
+    }) as typeof requestAnimationFrame;
+    globalThis.cancelAnimationFrame = ((id: number) => {
+      callbacks.delete(id);
+    }) as typeof cancelAnimationFrame;
+  });
+
+  afterEach(() => {
+    // Unmount while the stubbed frames are still installed, then restore.
+    cleanup();
+    globalThis.requestAnimationFrame = originalRaf;
+    globalThis.cancelAnimationFrame = originalCancel;
+  });
+
+  it("keeps revealing after streaming stops instead of showing the rest at once", () => {
+    const markdown = "a".repeat(300);
+    const answers: AssistantMessageProps[] = [];
+    function RecordingAssistant(props: AssistantMessageProps) {
+      answers.push(props);
+      return null;
+    }
+    const slots = { ...fakeSlots, AssistantMessage: RecordingAssistant } as unknown as SkinSlots;
+    const view = (streaming: boolean) => (
+      <MessageRenderer
+        slots={slots}
+        content={fakeContent}
+        message={{ id: "a1", role: "assistant", markdown, streaming, toolCalls: [] }}
+        thinking={false}
+        onRetry={() => undefined}
+        exerciseStatus={() => "open"}
+        onExerciseOpen={() => undefined}
+      />
+    );
+    const shownLength = (): number => {
+      const first = answers[answers.length - 1]?.nodes[0];
+      return first !== undefined && first.kind === "markdown" ? first.markdown.length : -1;
+    };
+
+    const { rerender } = render(view(true));
+    frame(0);
+    frame(1000);
+    const partial = shownLength();
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeLessThan(markdown.length);
+    expect(answers[answers.length - 1]?.streaming).toBe(true);
+
+    // The answer stops arriving: the visible text must not jump to the full text.
+    rerender(view(false));
+    expect(shownLength()).toBe(partial);
+    expect(answers[answers.length - 1]?.streaming).toBe(false);
+
+    frame(1016);
+    frame(1200);
+    expect(shownLength()).toBeGreaterThan(partial);
+    expect(shownLength()).toBeLessThan(markdown.length);
+
+    // About half a second after streaming stopped, the tail has caught up.
+    frame(1600);
+    expect(shownLength()).toBe(markdown.length);
   });
 });

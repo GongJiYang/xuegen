@@ -202,7 +202,6 @@ describe("useCourseSessions", () => {
         startDate: "2026-11-04",
         endDate: "2026-12-02",
         rest: "sun",
-        style: "deep",
       });
       await Promise.resolve();
     });

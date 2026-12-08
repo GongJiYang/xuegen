@@ -49,8 +49,6 @@ export const strings = {
     menuEdit: "编辑",
     coursesAndPlans: "课程与计划",
     menuLearn: "学习",
-    menuStyle: "风格",
-    stylePerCourse: "按课程记住",
     menuView: "显示",
     focusMode: "专注模式",
     focusModeTitle: "收起侧窗，居中对话",
@@ -125,9 +123,8 @@ export const strings = {
     placeholderDisabled: "暂无可用模型，请先在终端运行 xuegen 并执行 /login",
     send: "发送",
     stop: "停止",
-    /** Shown in the style row while the assistant is generating. */
+    /** Shown in the composer hint while the assistant is generating. */
     streaming: "生成中… Esc 停止",
-    styleLabel: "风格：",
     slashHint: "输入 / 查看功能",
     slashEmpty: "没有匹配的功能",
     slashKeys: "↑↓ 选择 · Enter 执行 · Esc 关闭",
@@ -135,8 +132,6 @@ export const strings = {
     answerPlaceholder: "写下你的答案…",
     queueHint: "学根正在回答，可以继续输入，发出后排在这条回答之后。",
     cancelAnswer: "取消",
-    /** The 「默认」 style radio in a course whose subject names a default: 「默认 · 细讲」. */
-    defaultStyle: (name: string): string => `默认 · ${name}`,
   },
   commands: {
     endToday: "打勾、记录、更新下次起点",
@@ -660,7 +655,6 @@ export const strings = {
         ? "导读只做了解，不出检查题；不设完结，没上的课往后顺延。"
         : "按教材章节切课次；按 7 周学时排，日期跟实际走。",
     placementSubmit: "交给学根排课",
-    style: "讲解风格",
     create: "建课",
     cancel: "取消",
     editPlan: "改计划",
@@ -1113,13 +1107,6 @@ export const strings = {
       "skill-invalid": "技能未通过校验，已丢弃。",
       "skill-url": "只支持 https 仓库地址。",
       unknown: "操作失败。",
-    },
-    /** Label for each teaching style; kept in sync with TEACHING_STYLE_LABELS. */
-    styles: {
-      default: "默认",
-      plain: "大白话",
-      detailed: "细讲",
-      deep: "深度",
     },
     ankiRunning: "Anki 已连接",
     ankiNotRunning: "Anki 未打开（卡片同步需要先启动 Anki 并安装 AnkiConnect）。",

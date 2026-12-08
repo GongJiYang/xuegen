@@ -26,8 +26,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onStop: vi.fn(),
     carriedDraft: null,
     onCarriedDraftTaken: vi.fn(),
-    style: "plain",
-    onStyle: vi.fn(),
     commandsOpen: false,
     commandGroups: [],
     commands: [],
@@ -38,7 +36,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onInput: vi.fn(),
     focusRequest: 0,
     lessonActions: [],
-    defaultStyleLabel: "默认",
     ...overrides,
   };
 }

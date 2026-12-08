@@ -44,8 +44,7 @@ export interface ChatController {
   /**
    * Send a prompt on behalf of a `/` command.
    *
-   * Same as {@link send} but without the `[风格：X]` prefix: a slash command is
-   * the whole instruction, so the session style must not ride along (B9).
+   * A slash command is the whole instruction, so it is sent exactly as typed.
    */
   sendCommand(text: string): void;
   /**

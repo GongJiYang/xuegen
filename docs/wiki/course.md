@@ -152,7 +152,7 @@ order: 40
 
 ## 排课
 
-**在哪、怎么用**：计划本页的总进度里，资料行点「排课」（`strings.plan.planMaterial`）打开「排课 · {科目}」表单（`strings.progress.placementTitle`）。表单上方显示周期和角色标签（`placementTag`）、排法一行（`placementLine`）和说明（`placementHint`）；填课程名、资料、读法、讲解风格后点「交给学根排课」（`placementSubmit`）——不是「建课」。
+**在哪、怎么用**：计划本页的总进度里，资料行点「排课」（`strings.plan.planMaterial`）打开「排课 · {科目}」表单（`strings.progress.placementTitle`）。表单上方显示周期和角色标签（`placementTag`）、排法一行（`placementLine`）和说明（`placementHint`）；填课程名、资料、读法后点「交给学根排课」（`placementSubmit`）——不是「建课」。
 
 **会发生什么**：按钮把这门资料按当前周期的主课 / 导读位次预填（星期、周期结束日、主课或辅助角色），发一条 `/skill:course 新建课程…` 提示词给总控。总控用 `course_plan` 走暂存：建课程页、用 `schedule` 调 `course-schedule plan` 把课次排到周期结束、校验后提交，登记索引与科目页资料行，再刷新看板。新建的课之后就能从今天页或计划本页的总进度「开课 →」开始上。
 

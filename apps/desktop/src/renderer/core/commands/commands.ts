@@ -20,7 +20,7 @@ export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 /** A single `/` menu entry. */
 export interface SlashCommand {
-  /** The literal command, e.g. `/大白话` or `/skill:diagram`. */
+  /** The literal command, e.g. `/总结` or `/skill:diagram`. */
   command: string;
   group: CommandGroup;
   /** One-line description shown beside the command. */
