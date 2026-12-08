@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { LearningMap, MapSubject } from "@shared/learning-map.js";
+import type { LearningMap, MapRoute, MapSubject } from "@shared/learning-map.js";
 import type {
   CourseOutline,
   LessonMark,
@@ -17,15 +17,18 @@ import type {
   SubjectOutlineView,
 } from "../../core/subject/outline-view.js";
 import { mapView } from "../../core/map/map-view.js";
+import { routeView } from "../../core/map/route-view.js";
 import { mapStrings } from "../../core/map/strings.js";
 import { setTodayOverride } from "../../core/today.js";
 import { MapPage } from "./map-page.js";
 
 const mapHook = vi.hoisted(() => ({ useLearningMap: vi.fn() }));
 const outlineHook = vi.hoisted(() => ({ useSubjectOutline: vi.fn() }));
+const routeHook = vi.hoisted(() => ({ useMapRoute: vi.fn() }));
 
 vi.mock("../../core/map/use-learning-map.js", () => mapHook);
 vi.mock("../../core/subject/use-subject-outline.js", () => outlineHook);
+vi.mock("../../core/map/use-map-route.js", () => routeHook);
 
 function subject(overrides: Partial<MapSubject> & Pick<MapSubject, "name" | "state">): MapSubject {
   return {
@@ -97,6 +100,78 @@ const MAP: LearningMap = {
 };
 
 const VIEW = mapView(MAP);
+
+const ROUTE: MapRoute = {
+  date: "2026-11-17",
+  route: "计算机知识体系 v19",
+  current: "C1",
+  rows: [
+    {
+      id: "C1",
+      start: "2026-11-06",
+      end: "2027-01-12",
+      plannedEnd: "2027-01-12",
+      status: "进行中",
+      recovery: false,
+      when: "now",
+      main: [
+        { name: "离散数学", title: null, lessons: 15, done: 4 },
+        { name: "编程语言与编程范式", title: null, lessons: 14, done: 3 },
+      ],
+      aux: ["数据结构与算法"],
+      missing: 0,
+    },
+    {
+      id: "恢复周",
+      start: "2027-03-03",
+      end: "2027-03-09",
+      plannedEnd: "2027-03-09",
+      status: "",
+      recovery: true,
+      when: "later",
+      main: [],
+      aux: [],
+      missing: 0,
+    },
+    {
+      id: "C2",
+      start: "2027-01-13",
+      end: "2027-03-02",
+      plannedEnd: "2027-03-02",
+      status: "未开始",
+      recovery: false,
+      when: "next",
+      main: [
+        { name: "数据结构与算法", title: "算法（第 4 版）", lessons: 16, done: null },
+        { name: "C 与系统编程", title: null, lessons: null, done: null },
+      ],
+      aux: [],
+      missing: 1,
+    },
+    {
+      id: "C3",
+      start: "2027-03-10",
+      end: "2027-04-20",
+      plannedEnd: "2027-04-20",
+      status: "未开始",
+      recovery: false,
+      when: "later",
+      main: [{ name: "计算理论", title: null, lessons: null, done: null }],
+      aux: [],
+      missing: 1,
+    },
+  ],
+  counts: { cycles: 3, filled: 3, missing: 2 },
+};
+
+const ROUTE_VIEW = routeView(ROUTE);
+const EMPTY_ROUTE_VIEW = routeView({
+  date: "2026-11-17",
+  route: null,
+  current: "C1",
+  rows: [],
+  counts: { cycles: 0, filled: 0, missing: 0 },
+});
 
 function lesson(id: string, state: LessonMark["state"]): LessonMark {
   return { id, date: "2026-11-01", dateLabel: "11-01", state };
@@ -175,6 +250,11 @@ beforeEach(() => {
   });
   outlineHook.useSubjectOutline.mockReturnValue({
     state: { status: "ready", value: OUTLINE },
+    reload: vi.fn(),
+    mutate: vi.fn(),
+  });
+  routeHook.useMapRoute.mockReturnValue({
+    state: { status: "ready", value: ROUTE_VIEW },
     reload: vi.fn(),
     mutate: vi.fn(),
   });
@@ -264,5 +344,48 @@ describe("学习地图 抽屉", () => {
     expect(document.querySelector(".bear-map-drawer")).not.toBeNull();
     await userEvent.click(nodeByName("离散数学"));
     expect(document.querySelector(".bear-map-drawer")).toBeNull();
+  });
+});
+
+describe("学习地图 路线页签", () => {
+  it("默认在科目页签，看不到路线", () => {
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: mapStrings.tabSubjects }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(document.querySelector(".bear-mr")).toBeNull();
+  });
+
+  it("点路线：高亮页签、四行、当前周期含进行中、图例隐藏", async () => {
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: mapStrings.tabRoute }));
+    expect(
+      screen.getByRole("button", { name: mapStrings.tabRoute }).getAttribute("aria-current"),
+    ).toBe("page");
+    const rows = document.querySelectorAll(".bear-mr-row");
+    expect(rows).toHaveLength(3);
+    expect(document.querySelectorAll(".bear-mr-gap")).toHaveLength(1);
+    const now = document.querySelector(".bear-mr-row[data-when=\"now\"]");
+    expect(now?.textContent).toContain("进行中");
+    expect(document.querySelector(".bear-map-legend")).toBeNull();
+  });
+
+  it("再点科目回到分块", async () => {
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: mapStrings.tabRoute }));
+    await userEvent.click(screen.getByRole("button", { name: mapStrings.tabSubjects }));
+    expect(document.querySelector(".bear-mr")).toBeNull();
+    expect(document.querySelector(".bear-map-lanes")).not.toBeNull();
+  });
+
+  it("空路线显示提示", async () => {
+    routeHook.useMapRoute.mockReturnValue({
+      state: { status: "ready", value: EMPTY_ROUTE_VIEW },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: mapStrings.tabRoute }));
+    expect(screen.getByText(mapStrings.routeEmpty)).toBeTruthy();
   });
 });

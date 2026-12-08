@@ -5,6 +5,21 @@ export const mapStrings = {
   summary: (route: string | null, subjects: number, now: number, aux: number, concepts: number) =>
     `${route === null ? "" : `${route} · `}${subjects} 门科目 · 在学 ${now} · 预读 ${aux} · 知识点 ${concepts}`,
   tabSubjects: "科目",
+  tabRoute: "路线",
+  routeSummary: (route: string | null, cycles: number, filled: number, missing: number) =>
+    `${route === null ? "" : `按《${route}》 · `}${cycles} 个周期 · 已填 ${filled} 门${missing > 0 ? ` · 待填 ${missing} 门` : ""}`,
+  routeAux: (names: string) => `导读：${names}`,
+  routeEst: (title: string | null, lessons: number | null) =>
+    lessons === null ? (title === null ? "待填" : `${title}（待估）`) : `${title === null ? "" : `${title} `}约 ${lessons} 次课`,
+  routeEstDone: (done: number, total: number) => `${done}/${total} 课`,
+  routeEstNone: "—",
+  routeNow: (end: string) => `进行中 · ${end} 收尾`,
+  routePast: "学完",
+  routeMissing: (n: number) => `${n} 门待填`,
+  routeStart: (start: string) => `${start} 开始`,
+  routeRecovery: (start: string, end: string) => `恢复周 · ${start} – ${end}`,
+  routeLegend: "条的长短 = 按资料估出的课次数 · 空条 = 还没资料，估不出来 · 已经开始的周期按排期的实际日期",
+  routeEmpty: "还没有路线。在总控里把整条路线交给学根，它会写进路线页。",
   legendNow: "在学（主项）",
   legendAux: "预读（导读）",
   legendDone: "学过",

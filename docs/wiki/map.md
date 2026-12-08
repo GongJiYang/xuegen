@@ -26,6 +26,16 @@ order: 31
 - 「打开科目页 →」跳到该科目的科目页。
 - 点 ✕ 或按 Esc 关抽屉；再点当前已选的科目也会关。
 
+## 路线页签
+
+地图页顶上「科目 | 路线」两个页签，点「路线」看整条路线的周期表：
+
+- 每个周期一行：左边编号（C1、C2…），中间主项和辅助科目，下面一行日期。
+- 一条估算条加一句说明：条的长短按资料里估出的课次数算，空条表示还没资料、估不出来；正在学的周期按实际已学 / 总课数写。
+- 右边是状态：学完、进行中（附收尾日期）、还没开始（有资料就写开始日期，缺资料就写几门待填）。
+- 当前周期高亮；恢复周单独一行。已经开始的周期用排期的实际日期，不写死日期。
+- 只读：改路线在总控里跟学根说。
+
 ## 数据从哪来
 
 地图本身只读，不写库：
@@ -40,6 +50,7 @@ order: 31
 ## 背后是谁
 
 - 界面：`apps/desktop/src/renderer/skins/bear/map-page.tsx`（页头、图例、分块、抽屉）。
-- 视图与数据：`apps/desktop/src/renderer/core/map/`（`map-view.ts`、`tree-view.ts`、`use-learning-map.ts`、`strings.ts`）。
+- 视图与数据：`apps/desktop/src/renderer/core/map/`（`map-view.ts`、`tree-view.ts`、`route-view.ts`、`use-learning-map.ts`、`use-map-route.ts`、`strings.ts`）。
+- 路线界面：`apps/desktop/src/renderer/skins/bear/map-route.tsx`（「路线」页签）。
 - 数据脚本：`skills/cycle-plan/map.mjs`（`map.mjs subjects`、`map.mjs route`）。
 - 数据种类：`map.subjects`、`map.route`、`subject.outline`。
