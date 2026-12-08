@@ -54,6 +54,8 @@ import { TodayCardContext } from "./today-context.js"; import { TodayFloat } fro
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 import { SideStudy } from "./book-panel.js"; import { readHidden } from "./pin-rail.js";
 import { ThreadEmpty } from "./thread-empty.js";
+import { TurnSteps } from "./turn-steps.js";
+import { statusKey } from "./tool-status.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -170,15 +172,18 @@ export function Thread({
                 {notes(index)}
                 {cardIndex === index && card}
                 {turn?.first && turn.toolCount > 0 && (
-                  <button
-                    type="button"
-                    className="bear-turn-tools"
-                    aria-expanded={open}
-                    onClick={() => toggleTurn(turn.key)}
-                  >
-                    <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-                    {strings.chat.toolSteps(turn.toolCount)}
-                  </button>
+                  <Fragment>
+                    <button
+                      type="button"
+                      className="bear-turn-tools"
+                      aria-expanded={open}
+                      onClick={() => toggleTurn(turn.key)}
+                    >
+                      <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+                      {turn.label}
+                    </button>
+                    {open && <TurnSteps groups={turn.groups} renderCall={(call) => <ToolActivity call={call} />} />}
+                  </Fragment>
                 )}
                 <div
                   ref={index === lastAssistantIndex ? answerRef : undefined}
@@ -332,17 +337,6 @@ export function ToolActivity({ call }: ToolActivityProps) {
       </AccordionItem>
     </Accordion>
   );
-}
-
-function statusKey(status: ToolActivityProps["call"]["status"]): "statusRunning" | "statusSuccess" | "statusError" {
-  switch (status) {
-    case "running":
-      return "statusRunning";
-    case "error":
-      return "statusError";
-    default:
-      return "statusSuccess";
-  }
 }
 
 export function Exercise({ title, nodes, renderContent, status, onOpen }: ExerciseProps) {

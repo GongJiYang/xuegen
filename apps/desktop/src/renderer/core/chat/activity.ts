@@ -6,6 +6,9 @@
 
 import type { ChatMessage } from "@shared/protocol.js";
 import { strings } from "../strings.js";
+import { progressLine } from "../flow/flow-progress.js";
+import { describeTool } from "../flow/tool-human.js";
+import { lastTurnFlow, type TurnFlow } from "../flow/turn-flow.js";
 
 export type ActivityMood = "thinking" | "searching" | "working" | "writing";
 
@@ -87,8 +90,21 @@ const THINKING: Activity = { mood: "thinking", label: strings.chat.thinking, met
 export function turnActivity(messages: ChatMessage[], busy: boolean, thinking: boolean): Activity | null {
   if (!busy) return null;
   const last = messages[messages.length - 1];
-  if (!last || last.role !== "assistant") return THINKING;
-  return activityOf(last, thinking) ?? THINKING;
+  const base = !last || last.role !== "assistant" ? THINKING : activityOf(last, thinking) ?? THINKING;
+  const tf = lastTurnFlow(messages);
+  const line = tf === null ? null : progressLine(tf.flow, tf.calls, tf.names, tf.hasPoints);
+  if (line === null) return base;
+  // Without a flow, only a book or code call reads as a meaningful step; other
+  // commands keep the original 查资料 / 动手 line instead of 「正在运行命令」.
+  if (tf !== null && tf.flow === null && !plainStep(tf)) return base;
+  return { ...base, label: line };
+}
+
+function plainStep(tf: TurnFlow): boolean {
+  const last = tf.calls[tf.calls.length - 1];
+  if (last === undefined) return false;
+  const kind = describeTool(last, tf.names).kind;
+  return kind === "book" || kind === "code";
 }
 
 /** Tool calls made since the learner's last message: the turn's step count. */

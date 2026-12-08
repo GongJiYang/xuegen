@@ -1850,11 +1850,35 @@
 [data-skin="bear"] .bear-turn-tools:hover {
   color: var(--ink);
 }
-[data-skin="bear"] .bear-turn-part[data-turn]:not([data-tools-open]) .bear-tool {
+[data-skin="bear"] .bear-turn-part[data-turn] .bear-tool {
   display: none;
 }
-[data-skin="bear"] .bear-turn-part[data-turn]:not([data-tools-open]):not([data-has-text]):not([data-turn-last]) {
+[data-skin="bear"] .bear-turn-part[data-turn]:not([data-has-text]):not([data-turn-last]) {
   display: none;
+}
+[data-skin="bear"] .bear-turn-steps {
+  margin: var(--sp-1) 0 var(--sp-3) var(--sp-4);
+  font-family: var(--font-ui);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--gray-11);
+}
+[data-skin="bear"] .bear-turn-step-h {
+  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--gray-12);
+}
+[data-skin="bear"] .bear-turn-step.is-internal .bear-turn-step-h {
+  font-weight: 400;
+  color: var(--gray-11);
+}
+[data-skin="bear"] .bear-turn-line > summary {
+  padding: 2px 0 2px var(--sp-4);
+  cursor: pointer;
+}
+[data-skin="bear"] .bear-turn-line > .bear-tool {
+  margin-left: var(--sp-6);
 }
 [data-skin="bear"] .bear-turn-part[data-turn]:not([data-turn-last]) .bear-answer-status-act {
   display: none;
