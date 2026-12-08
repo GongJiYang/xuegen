@@ -5783,6 +5783,22 @@
 [data-skin="bear"] .bear-body .bear-today-card h3,
 [data-skin="bear"] .bear-body .bear-today-card h4 { margin:0; }
 
+/* 今日条（plan-map-1208 ①）：占 0 高（负边距），不推开内容 */
+[data-skin="bear"] .bear-today-strip { position:sticky; top:var(--sp-2); z-index:3; display:flex; align-items:center; gap:var(--sp-3); width:100%; height:40px; margin:0 0 -40px; padding:0 var(--sp-4); border:1px solid var(--rule); border-radius:12px; background:var(--card); box-shadow:0 2px 8px rgb(0 0 0 / 0.06); font-family:var(--font-ui); font-size:var(--fs-2); color:var(--ink); text-align:left; cursor:pointer; }
+[data-skin="bear"] .bear-today-strip:hover { background:var(--gray-3); }
+[data-skin="bear"] .bear-today-strip:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; }
+[data-skin="bear"] .bear-today-strip-dot { width:8px; height:8px; border-radius:4px; background:var(--accent-9); flex:none; }
+[data-skin="bear"] .bear-today-strip-head { color:var(--soft); white-space:nowrap; }
+[data-skin="bear"] .bear-today-strip-item { white-space:nowrap; }
+[data-skin="bear"] .bear-today-strip-item::before { content:"·"; margin-right:var(--sp-3); color:var(--faint); }
+[data-skin="bear"] .bear-today-strip-lesson { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+[data-skin="bear"] .bear-today-strip-open { margin-left:auto; color:var(--accent-11); white-space:nowrap; }
+/* 展开：今日卡贴在今日条下面浮起 */
+[data-skin="bear"] .bear-today-card[data-floating] { position:sticky; top:calc(var(--sp-2) + 46px); z-index:3; max-height:60vh; overflow-y:auto; box-shadow:0 12px 32px rgb(0 0 0 / 0.12); }
+[data-skin="bear"] .bear-pane:has(.bear-today-card[data-floating]) > :not(.bear-today-card):not(.bear-today-strip) { opacity:0.45; pointer-events:none; transition:opacity 120ms; }
+[data-skin="bear"] .bear-today-sentinel { height:0; }
+@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-pane:has(.bear-today-card[data-floating]) > * { transition:none; } }
+
 /* 今天页里原来右栏「动态」的折叠行。 */
 [data-skin="bear"] .bear-change-row { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); margin:var(--sp-2) 0 var(--sp-3); }
 [data-skin="bear"] .bear-change-row ul { margin:var(--sp-1) 0; padding-left:1.2em; }

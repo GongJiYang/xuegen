@@ -46,6 +46,8 @@ order: 20
 **背后是谁**：界面 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；纯函数 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)、[core/board/control-card-rows.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-rows.ts)；动作与撤销 [core/board/use-control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-card.ts)。
 **相关**：[读完这段与摘几句](#读完这段阅读行10-秒撤销摘几句表单) · [读完了课后读](#读完了课后读勾选10-秒撤销) · [功能清单的「总控（面板各块）」](/FEATURES#总控面板各块) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+**今日条**：今日卡整张滚出视野后，对话区顶部固定一条今日条（今天 · 标题 · 上课 · 阅读 已做/总数 · 每日必做 已做/总数）。点它，今日卡贴在今日条下面浮起，勾选和按钮照常能用，对话变淡；再点今日条、按 Esc 或点今日条与今日卡以外的地方收起，展开收起都不改对话滚动位置。用户自己滚回顶部、今日卡重新可见时，今日条消失、浮起状态清掉。背后是谁：[bear/today-float.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/today-float.tsx)、[core/board/today-strip.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/today-strip.ts)、[core/chat/use-scrolled-past.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/use-scrolled-past.ts)。
+
 ## 「让总控说说」今日简报
 
 **在哪、怎么用**：两处入口，效果一样：今日卡右上「让总控说说」（`strings.control.card.askBrief`）和状态行右端「让总控说说今天」（`strings.panel.askToday`）。
