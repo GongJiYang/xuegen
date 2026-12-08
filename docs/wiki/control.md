@@ -165,3 +165,16 @@ order: 20
 
 **背后是谁**：界面 [bear/recall-block.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/recall-block.tsx)；视图 [core/board/recall.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/recall.ts)、[core/board/use-recall.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-recall.ts)；读取 [core/board/use-terms.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-terms.ts)；数据种类 `terms.list`；技能 [skills/domain](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/SKILL.md)。
 **相关**：[新词徽标与开课前回想](/domain#新词徽标与开课前回想) · [总控会话与一页面板](#总控会话与一页面板) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 课程草稿卡
+
+**在哪、怎么用**：总控给一本书 / 一门课后，对话末尾出现一张「课程草稿 · 书名」卡（`apps/desktop/src/renderer/skins/bear/plan-draft-card.tsx`）。上面四行：科目、放在哪、课次、排期；「放在哪」三选一（按路线 / 现在就学 / 只放进书房），主按钮跟着变「接受，记进路线」「接受，建课」「接受，放进书房」；还有「改一下再说」（只把光标放到对话框）和「不要了」。「看课次」就地展开每一节的页码。
+**会发生什么**：选好去处点主按钮：草稿本来就是路线且选「按路线」时直接写库，卡消失、今日卡与路线跟着更新；其余去处把「接受课程草稿 …」发回总控，由学根照 `plan-intake` 接着做。「不要了」丢草稿。「改一下再说」不直接改，用户在对话框说要怎么改，学根改好草稿再给一张新卡。
+**规则与限制**：
+- 草稿只在总控会话里出现，且回答结束才重读（`apps/desktop/src/renderer/core/plan-draft/use-plan-drafts.ts`）。
+- 卡上的字全部来自 [core/plan-draft/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/plan-draft/strings.ts)，皮肤只画（[core/plan-draft/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/plan-draft/view.ts)）。
+- 草稿有问题（如课次缺页码）时主按钮禁用并列出问题；读坏的草稿只出标题、错误和「不要了」。
+- 接受 / 丢掉进行中时按钮禁用，连点不重发（`use-plan-drafts.ts` 的 `inFlight` 锁）。
+
+**背后是谁**：界面 [bear/plan-draft-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-draft-card.tsx)；视图与状态 [core/plan-draft/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/plan-draft/)；数据种类 `plan.drafts`、`plan.draftAccept`、`plan.draftDrop`；技能 [skills/plan-intake](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/SKILL.md)。
+**相关**：[总控会话与一页面板](#总控会话与一页面板) · [今日卡](#今日卡逐行事项--每行按钮--撤销) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
