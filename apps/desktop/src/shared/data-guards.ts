@@ -186,6 +186,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
       );
     case "subjects.list":
       return typeof value.date === "string" && isIsoDate(value.date);
+    case "map.subjects":
+      return typeof value.today === "string" && isIsoDate(value.today);
     case "plan.undoable":
     case "plan.undo":
       // `since` is an ISO timestamp with timezone recorded when the answer

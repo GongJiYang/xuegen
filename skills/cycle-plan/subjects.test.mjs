@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { listSubjects, parseDefaultStyle, parseMaterial, parseSubject, stripLinks } from "./subjects.mjs";
+import { listSubjects, parseDefaultStyle, parseList, parseMaterial, parseSubject, stripLinks } from "./subjects.mjs";
 
 const run = promisify(execFile);
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "subjects.mjs");
@@ -117,6 +117,7 @@ test("parseSubject reads frontmatter, materials by type and courses", () => {
   assert.equal(subject.title, "离散数学");
   assert.equal(subject.layer, "A 数学与理论基础");
   assert.equal(subject.route, "C1 主项");
+  assert.deepEqual(subject.related, ["algorithms"]);
   assert.deepEqual(subject.courses, ["epp"]);
   assert.deepEqual(subject.materials.map((item) => [item.type, item.mark, item.title]), [
     ["书籍", "now", "Epp · Discrete Mathematics"],
@@ -126,6 +127,15 @@ test("parseSubject reads frontmatter, materials by type and courses", () => {
   const ai = parseSubject(AI, "ai-ml");
   assert.deepEqual(ai.courses, ["mi", "di"]);
   assert.equal(ai.materials[0]?.course, "mi");
+});
+
+test("parseList reads [a, b] or a, b; a missing related line is []", () => {
+  assert.deepEqual(parseList("[algorithms, theory-of-computation]"), ["algorithms", "theory-of-computation"]);
+  assert.deepEqual(parseList("algorithms, theory-of-computation"), ["algorithms", "theory-of-computation"]);
+  assert.deepEqual(parseList(""), []);
+  const two = DISCRETE.replace("related: [algorithms]", "related: [algorithms, theory-of-computation]");
+  assert.deepEqual(parseSubject(two, "discrete-math").related, ["algorithms", "theory-of-computation"]);
+  assert.deepEqual(parseSubject(AI, "ai-ml").related, []);
 });
 
 test("parseDefaultStyle reads 「## 讲解偏好」的 - 默认风格 行", () => {
