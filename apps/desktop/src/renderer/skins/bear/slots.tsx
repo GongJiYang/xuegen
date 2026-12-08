@@ -40,7 +40,8 @@ import { courseIntroLines } from "../../core/board/course-intro.js";
 import { notesAt } from "../../core/chat/context-usage.js";
 import { useMotion } from "../../core/motion/index.js";
 import { useScrollMemory } from "../../core/chat/use-scroll-memory.js";
-import { useFollowBottom } from "../../core/chat/use-follow-bottom.js"; import { usePresence } from "../../core/chat/use-presence.js";
+import { useFollowBottom } from "../../core/chat/use-follow-bottom.js";
+import { usePresence } from "../../core/chat/use-presence.js";
 import { lastAssistantMessage } from "../../core/chat/last-assistant.js";
 import { thinkingFor } from "../../core/chat/thinking.js";
 import { assistantTurns } from "../../core/chat/turns.js";
@@ -49,10 +50,13 @@ import { AnswerStatus } from "./answer-status.js";
 import { bearMotion } from "./motion.js";
 import { ControlFeed } from "./control-feed.js";
 import { ChangeRow, changeRowsByMessage } from "./change-row.js";
-import { DraftCard } from "./draft-card.js"; import { PlanDraftCard } from "./plan-draft-card.js";
-import { TodayCardContext } from "./today-context.js"; import { TodayFloat } from "./today-float.js";
+import { DraftCard } from "./draft-card.js";
+import { PlanDraftCard } from "./plan-draft-card.js";
+import { TodayCardContext } from "./today-context.js";
+import { TodayFloat } from "./today-float.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
-import { SideStudy } from "./book-panel.js"; import { readHidden } from "./pin-rail.js";
+import { SideStudy } from "./book-panel.js";
+import { readHidden } from "./pin-rail.js";
 import { ThreadEmpty } from "./thread-empty.js";
 import { TurnSteps } from "./turn-steps.js";
 import { statusKey } from "./tool-status.js";
@@ -104,7 +108,8 @@ export function Thread({
   older,
   feed, book, onBookAsk, onBookDigest,
 }: ThreadProps) {
-  const paneRef = useRef<HTMLDivElement | null>(null); const presence = usePresence(activity, 160);
+  const paneRef = useRef<HTMLDivElement | null>(null);
+  const presence = usePresence(activity, 160);
   // Restore the reading position across a skin switch (core remembers it).
   useScrollMemory(paneRef);
   // Pin a new answer's opening line to the viewport top, then stop following.
@@ -144,7 +149,8 @@ export function Thread({
   // 今天页（总控改版 3/7 ①）：今日卡画在最上面，改了计划的卡片折成行跟在消息后。
   const todayCard = useContext(TodayCardContext);
   const changeRows = todayCard !== null && feed ? changeRowsByMessage(feed.cards) : null;
-  const drafts = todayCard !== null ? feed?.drafts : undefined; const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
+  const drafts = todayCard !== null ? feed?.drafts : undefined;
+  const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
   const showStudy = todayCard === null && (book != null || pin !== null || (answerPanel ?? null) !== null);

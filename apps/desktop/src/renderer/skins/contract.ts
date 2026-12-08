@@ -44,9 +44,14 @@ import type { CalendarCell } from "../core/board/use-calendar.js";
 import type { ProgressGroups } from "../core/board/progress-groups.js";
 import type { ControlView } from "../core/board/bot-state.js";
 import type { Activity } from "../core/chat/activity.js";
-import type { PinBoard } from "../core/chat/pin-board.js"; import type { QuestionStatus } from "../core/exercise/answer-state.js"; import type { AnswerPanelView } from "../core/exercise/view.js"; import type { CompactDialogView } from "../core/course-compact/use-compact-preview.js";
+import type { PinBoard } from "../core/chat/pin-board.js";
+import type { QuestionStatus } from "../core/exercise/answer-state.js";
+import type { AnswerPanelView } from "../core/exercise/view.js";
+import type { CompactDialogView } from "../core/course-compact/use-compact-preview.js";
 import type { ControlCardRow, ControlCardView, LessonRef } from "../core/board/control-card.js";
-import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js"; import type { BookThreadProps, ShelfReadingProps } from "../core/shelf-reading/panel.js"; import type { PlanDraftsProps } from "../core/plan-draft/panel.js";
+import type { ShelfDraftsProps, ShelfDigestProps, ShelfPanelView, ShelfWeekProps } from "../core/board/shelf-view.js";
+import type { BookThreadProps, ShelfReadingProps } from "../core/shelf-reading/panel.js";
+import type { PlanDraftsProps } from "../core/plan-draft/panel.js";
 import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
@@ -64,9 +69,11 @@ import type { StudiedEntry } from "../core/board/studied.js";
 import type { TermLessonView } from "../core/board/terms.js";
 import type { RecallGroup } from "../core/board/recall.js";
 import type { ActivityCard, UndoState } from "../core/board/activity-feed.js";
-import type { DomainState } from "../core/board/use-domain.js"; import type { AskIntroProps } from "../core/domain/ask-intro.js";
+import type { DomainState } from "../core/board/use-domain.js";
+import type { AskIntroProps } from "../core/domain/ask-intro.js";
 import type { PlanMarks } from "../core/board/plan-diff.js";
-import type { ReaderView } from "../core/board/use-reader.js"; import type { RoutineOp, RoutineState } from "@shared/routine.js";
+import type { ReaderView } from "../core/board/use-reader.js";
+import type { RoutineOp, RoutineState } from "@shared/routine.js";
 import type {
   AcceptRow,
   MainFrom,

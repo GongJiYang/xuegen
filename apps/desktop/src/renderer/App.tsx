@@ -35,7 +35,8 @@ import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
 import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
 import { useDomain } from "./core/board/use-domain.js";
-import { DomainSlot } from "./core/board/domain-slot.js"; import { AskSlot } from "./core/board/ask-slot.js";
+import { DomainSlot } from "./core/board/domain-slot.js";
+import { AskSlot } from "./core/board/ask-slot.js";
 import { controlView } from "./core/board/bot-state.js";
 import { useShellPanels } from "./core/board/use-shell-panels.js";
 import { contextUsageView } from "./core/chat/context-usage.js";
@@ -66,7 +67,9 @@ import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
 import { withActionMarker } from "./core/chat/action-marker.js";
-import { compactStrings } from "./core/course-compact/strings.js"; import { askStrings } from "./core/domain/ask-strings.js"; import { useBookSession } from "./core/shelf-book/use-book-session.js"; import { bookStrings } from "./core/shelf-book/strings.js";
+import { compactStrings } from "./core/course-compact/strings.js";
+import { useBookSession } from "./core/shelf-book/use-book-session.js";
+import { sessionKind } from "./core/board/session-kind.js";
 
 /** The current month as `YYYY-MM`, for the calendar's initial view. */
 function currentMonth(): string {
@@ -163,7 +166,13 @@ export function App() {
   const requestOpenSessions = sessionList.requestOpen;
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
-  const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true }); const bookSession = useBookSession({ controller, settings, update, setActiveCourse });
+  const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true });
+  const bookSession = useBookSession({ controller, settings, update, setActiveCourse });
+  const kind = sessionKind({
+    book: bookSession.current,
+    domain: domainSession.current,
+    courseTitle: activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null,
+  });
   const domain = useDomain(domainSession.current?.subject ?? null, { citations: true });
   const fold = useControlFold(control.isControl, controller.messages, controller.systemNotes);
   const planbook = useControlPlanbook({
@@ -289,11 +298,7 @@ export function App() {
         ? // The planbook owns this session's left side, so the title says so:
           // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
           strings.control.title(control.cycle) + strings.planbook.titleSuffix
-        : bookSession.current ? bookSession.current.short : domainSession.current
-          ? strings.domain.tabTitle(domainSession.current.title)
-          : activeCourse
-            ? (courseTitles[activeCourse] ?? activeCourse)
-            : null,
+        : kind.title,
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (
@@ -334,7 +339,8 @@ export function App() {
           focusRequest={focusRequest}
           lessonActions={lessonButtons}
           compactDialog={compact.dialog}
-          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)} placeholder={bookSession.current ? bookStrings.placeholder(bookSession.current.short) : domainSession.current ? askStrings.placeholder(domainSession.current.title) : undefined}
+          defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}
+          placeholder={kind.placeholder}
         />
       </>
     ),

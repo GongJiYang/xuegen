@@ -28,7 +28,8 @@ import { composerStrings } from "../../core/chat/composer-strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
 import { SlashMenu } from "./slash-menu.js";
-import { ModelChip } from "./composer-model.js"; import { CompactDialog } from "./compact-dialog.js";
+import { ModelChip } from "./composer-model.js";
+import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
