@@ -56,15 +56,15 @@ end: 2026-12-24
 
 ```sh
 Y="<技能实际目录>/cycle.mjs"; W="<库根目录绝对路径，即 wiki.json 的 root>"
-node "$Y" day "$W" [--date YYYY-MM-DD] [--json]    # 某天：周期、第几周、星期、类型、当天课次、过期未学的课次
-node "$Y" week "$W" [--date YYYY-MM-DD] [--json]   # 该天所在周的 7 天
-node "$Y" month "$W" YYYY-MM [--json]              # 一个月里落在周期内的每天的类型与课次（日历用）
-node "$Y" overview "$W" [--date YYYY-MM-DD] [--json] # 路线结束日、本周期起止与剩余天数、每门课的节数与下一节（总进度用）
+node "$Y" day "$W" [--date YYYY-MM-DD] [--today <本机今天>] [--json]    # 某天：周期、第几周、星期、类型、当天课次、过期未学的课次
+node "$Y" week "$W" [--date YYYY-MM-DD] [--today <本机今天>] [--json]   # 该天所在周的 7 天
+node "$Y" month "$W" YYYY-MM [--today <本机今天>] [--json]              # 一个月里落在周期内的每天的类型与课次（日历用）
+node "$Y" overview "$W" [--date YYYY-MM-DD] [--today <本机今天>] [--json] # 路线结束日、本周期起止与剩余天数、每门课的节数与下一节（总进度用）
 node "$Y" check "$W" [--json]                      # 校验所有周期页与课程排期是否一致
 ```
 
 - 不给 `--date` 就用本机今天。日期、星期、第几周一律以脚本输出为准，不自己推算。
-- **周期页与路线表写的是计划日期**；主课没学会整体顺延（固定 7 周学时、不固定日期，用户 2026-11-10 定），`day` / `week` / `month` / `overview` 输出的是按主课最后一节推算的**实际**日期（周期可能多出一个短的 W8，后面的周期整体后移）。`overview --json` 的 `cycle.plannedEnd`、`cycle.delayDays` 说明晚了几天；告诉用户时说「比计划晚 N 天」，不去改周期页或路线表的日期。
+- **周期页与路线表写的是计划日期**；主课没学会整体顺延（固定 7 周学时、不固定日期，用户 2026-11-10 定），`day` / `week` / `month` / `overview` 输出的是按主课最后一节推算的**实际**日期（周期可能多出一个短的 W8，后面的周期整体后移）。`overview --json` 的 `cycle.plannedEnd`、`cycle.delayDays` 说明晚了几天；告诉用户时说「比计划晚 N 天」，不去改周期页或路线表的日期。总控里跑 `day` / `week` / `month` / `overview` 一律加 `--today <本机今天>`：没开课的课次按开课时会做的顺延推算（只在内存里，不写课程页），这样『晚几天』『下一节』『下周排什么』在开课前就是对的；`check` 不加。
 - `day --json` 返回 `{ date, weekday, cycle, week, type, subject, course, aux, auxCourse, auxBook, names, subjects, roles, lessons, overdue }`（`subject`/`aux` 是当天的主课与导读科目，`course` 是主课当天的课，`auxBook` 是导读科目在书房里按星期读的书 slug（没有为 null；`auxCourse` 只给停用前的旧数据，现在为 null），`names` 课程 slug → 短名，`subjects` 科目 slug → 短名，`roles` 课程 slug → `main` 或 `aux`）：
   - `cycle` 为 `null` 表示这天不在任何周期内（其余字段为空）。
   - `type` 是周模板里这天的类型；`course` 是深度日链接的课程 slug，其他类型为 `null`。
