@@ -10,7 +10,7 @@ order: 100
 
 ## 侧栏找会话
 
-**在哪、怎么用**：Bear 左侧侧栏（`navStrings.label`「导航」）。上面一组是「今天 / 计划本 / 地图 / 书房 / 每日必做」（`navStrings.today`、`planbook`、`map`、`shelf`、`routine`，`apps/desktop/src/renderer/skins/bear/sidebar.tsx:181-227`），下面是「科目」文件夹，底部是「技能与设置」（`sidebar.tsx:229-300`）。搜索占一整行「搜索」，⌘K / Ctrl+K 开合（`navStrings.searchRow`；`sidebar.tsx:126-163`、`apps/desktop/src/renderer/core/nav/use-sidebar-search.ts`）；收起 / 展开用 ⌘B 或左上角 ◧（`apps/desktop/src/renderer/core/nav/use-sidebar-collapsed.ts`）。
+**在哪、怎么用**：Bear 左侧侧栏（`navStrings.label`「导航」）。上面一组是「总控 / 计划本 / 地图 / 书房 / 每日必做」（`navStrings.today`、`planbook`、`map`、`shelf`、`routine`，`apps/desktop/src/renderer/skins/bear/sidebar.tsx:181-227`），下面是「科目」文件夹，底部是「技能与设置」（`sidebar.tsx:229-300`）。搜索占一整行「搜索」，⌘K / Ctrl+K 开合（`navStrings.searchRow`；`sidebar.tsx:126-163`、`apps/desktop/src/renderer/core/nav/use-sidebar-search.ts`）；收起 / 展开用 ⌘B 或左上角 ◧（`apps/desktop/src/renderer/core/nav/use-sidebar-collapsed.ts`）。
 **会发生什么**：科目文件夹最上面是「今天 Dn 主题」或「明天 Dn 主题」的课次行（`navStrings.todayRow`/`tomorrowRow`），右边写「开课」或「接着上课」，点了打开这门课今天的会话；下面按时间列这门课以前的会话（`apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx:140-200`）。点文件夹名字打开科目页。侧栏收起时科目变成首字方块（`apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx`）。正在回答的课次行写「回答中…」（`navStrings.busy`）。只读列表，不写库、不调模型。
 **规则与限制**：
 - **排序**：有今天 / 明天课次的文件夹在前，然后用户自建文件夹，其余按名字；「往日总控」和「其他」沉底（`apps/desktop/src/renderer/core/nav/folders.ts:309-320`）。
@@ -24,7 +24,7 @@ order: 100
 
 ## 标题栏的会话列表
 
-**在哪、怎么用**：标题栏中间显示当前页名：今天、课程名、「问 · 科目名」或书的短名（`apps/desktop/src/renderer/App.tsx:287-296`；总控会话前带一个小机器人）。点它打开会话列表（`apps/desktop/src/renderer/skins/bear/shell.tsx:180-183`、`apps/desktop/src/renderer/skins/bear/sessions-popover.tsx:119-146`）。也能从 ⋯ 菜单「会话列表」（`strings.topBar.sessionList`）或输入 `/会话列表` 打开。弹层头行「会话」（`strings.sessions.title`）+「＋ 新会话」（`strings.sessions.newSession`）。
+**在哪、怎么用**：标题栏中间显示当前页名：今天、课程名、「问 · 科目名」或书的短名（`apps/desktop/src/renderer/App.tsx:287-296`；总控会话前带一个小机器人）。点它打开会话列表（`apps/desktop/src/renderer/skins/bear/shell.tsx:180-183`、`apps/desktop/src/renderer/skins/bear/sessions-popover.tsx:119-146`）。也能从 ⋯ 菜单「会话列表」（`strings.topBar.sessionList`）打开。弹层头行「会话」（`strings.sessions.title`）+「＋ 新会话」（`strings.sessions.newSession`）。
 **会发生什么**：弹层里先「开一门课」（`strings.sessions.openCourse`）列出本周期还有课的课程，其余课程收进「其他课程 N 门」（`strings.sessions.otherCourses`）；再按天分组——「今天 · 11-17 周一」/「昨天 · …」/「MM-DD 周X」（`strings.sessions.today`/`yesterday`）——每组列「时间 · tag · 标题 · N 条」（`strings.sessions.count`）。读不到显示「读不到会话列表。」（`strings.sessions.failed`），一条没有显示「还没有会话。」（`strings.sessions.none`）。点一行打开那条会话。只读列表，不写库、不调模型。
 **规则与限制**：
 - 每个文件夹最多读 80 个 `.jsonl`，按文件名倒序（`apps/desktop/src/main/data/sessions.ts:22,93`）。
@@ -39,7 +39,7 @@ order: 100
 
 ## 每天一个总控会话
 
-**在哪、怎么用**：侧栏最上面的「今天」，或会话列表里 tag 为「总控」的行。标题是「总控 · {周期}」（`strings.control.title`）。
+**在哪、怎么用**：侧栏最上面的「总控」，或会话列表里 tag 为「总控」的行。标题是「总控 · {周期}」（`strings.control.title`）。
 **会发生什么**：一天一个总控会话。第二天再进来时，昨天那个不再当今天的用，而是新开一个，并把脚本整理的「昨天的交接」（改了计划、还欠着的、你说过的偏好）作为第一段前言放进对话（`apps/desktop/src/renderer/core/board/use-control-session.ts:100-157`、`apps/desktop/src/renderer/core/board/use-handoff.ts`、`strings.control.handoffPrompt`）。旧的按日期归到「往日总控」，点进去还能翻。
 **规则与限制**：学习日从凌晨 4 点算，熬夜的会话仍算前一天（`apps/desktop/src/renderer/core/board/control-day.ts:9,16-19`）；交接稿只在超过 600 字时截断（`control-day.ts:50-63`）。
 
