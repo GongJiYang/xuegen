@@ -1,6 +1,6 @@
 /**
- * Bear 总进度 panel: the course accordion, the 改计划 inline form, the style
- * radio group, and the 新课程 form.
+ * Bear 总进度 panel: the course accordion, the 改计划 inline form, and the
+ * 新课程 form.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -56,16 +56,6 @@ describe("Bear 总进度 panel", () => {
     await userEvent.click(screen.getByRole("button", { name: strings.progress.editPlan }));
     await userEvent.type(screen.getByLabelText(strings.progress.editPlan), "周日休息{Enter}");
     expect(onEditPlan).toHaveBeenCalledWith(course, "周日休息");
-  });
-
-  it("changes a course's style", async () => {
-    const course = firstCourse();
-    const onCourseStyle = vi.fn();
-    render(<ProgressPanel {...baseProps({ onCourseStyle })} />);
-    const detailed = screen.getAllByRole("radio", { name: "细讲" })[0];
-    if (!detailed) throw new Error("细讲 radio is missing");
-    await userEvent.click(detailed);
-    expect(onCourseStyle).toHaveBeenCalledWith(course.slug, "detailed");
   });
 
   it("keeps 建课 disabled until a title is typed", async () => {

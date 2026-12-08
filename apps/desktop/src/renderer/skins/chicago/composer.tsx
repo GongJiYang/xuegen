@@ -1,8 +1,8 @@
 /**
  * Chicago composer.
  *
- * The design's `.composer.f`: a bar with the session style radio row and the
- * "输入 / 查看功能" hint, then the textarea and the pixel-cornered send button.
+ * The design's `.composer.f`: a bar with the "输入 / 查看功能" hint, then the
+ * textarea and the pixel-cornered send button.
  * When the `/` menu is open it floats above the field. A `/skill:<name>`
  * command inserts into the field for the user to finish; every other command is
  * handed to core through `onRunCommand`. Escape stops a running answer even with
@@ -10,7 +10,6 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { TEACHING_STYLE_LABELS } from "@shared/protocol.js";
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
@@ -24,8 +23,6 @@ export function Composer({
   disabled,
   onSend,
   onStop,
-  style,
-  onStyle,
   commandsOpen,
   commandGroups,
   commands,
@@ -36,7 +33,6 @@ export function Composer({
   onInput,
   focusRequest,
   lessonActions,
-  defaultStyleLabel,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   const [sending, setSending] = useState(false);
@@ -161,22 +157,6 @@ export function Composer({
         />
       )}
       <div className="chicago-cbar">
-        <div className="chicago-radio">
-          {strings.input.styleLabel}
-          {TEACHING_STYLE_LABELS.map((entry) => (
-            <label key={entry.id}>
-              <input
-                type="radio"
-                name="session-style"
-                value={entry.id}
-                checked={style === entry.id}
-                onChange={() => onStyle(entry.id)}
-                aria-label={entry.id === "default" ? defaultStyleLabel : entry.label}
-              />
-              {entry.id === "default" ? defaultStyleLabel : entry.label}
-            </label>
-          ))}
-        </div>
         {lessonActions.length > 0 && (
           <span className="chicago-clessons">
             {lessonActions.map((action) => (

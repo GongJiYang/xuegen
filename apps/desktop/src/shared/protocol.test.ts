@@ -9,7 +9,6 @@ import {
   isHostToAgentMessage,
   isSessionRole,
   sessionRoleOrFree,
-  isTeachingStyle,
   normalizeCourseStartedOn,
   normalizeDesktopSettings,
   normalizeDisabledSkills,
@@ -226,20 +225,14 @@ describe("normalizeDesktopSettings", () => {
     expect(normalizeDesktopSettings({ skin: "bare", bodyScale: 1, windowBackground: "#fff" }).windowBackground).toBe("#fff");
   });
 
-  it("normalizes disabledSkills and ignores the dropped style fields", () => {
+  it("normalizes disabledSkills", () => {
     const normalized = normalizeDesktopSettings({
       skin: "bare",
       bodyFont: "song",
       bodyScale: 1,
       disabledSkills: ["reading", "reading", 7, "  ", "calendar"],
-      courseStyles: { ctm: "deep" },
-      sessionStyle: "deep",
     });
     expect(normalized.disabledSkills).toEqual(["reading", "calendar"]);
-    // `courseStyles` / `sessionStyle` are no longer settings: style picks live
-    // in memory only, so leftovers from an old desktop.json are dropped.
-    expect(normalized).not.toHaveProperty("courseStyles");
-    expect(normalized).not.toHaveProperty("sessionStyle");
   });
 
   it("defaults the new fields when absent", () => {
@@ -320,15 +313,10 @@ describe("normalizeCourseStartedOn", () => {
   });
 });
 
-describe("normalizeDisabledSkills / isTeachingStyle", () => {
+describe("normalizeDisabledSkills", () => {
   it("returns empty for non-array inputs", () => {
     expect(normalizeDisabledSkills("reading")).toEqual([]);
     expect(normalizeDisabledSkills(null)).toEqual([]);
-  });
-
-  it("recognizes the four teaching styles, including default", () => {
-    for (const style of ["default", "plain", "detailed", "deep"]) expect(isTeachingStyle(style)).toBe(true);
-    for (const value of ["loud", "", null, 1]) expect(isTeachingStyle(value)).toBe(false);
   });
 });
 

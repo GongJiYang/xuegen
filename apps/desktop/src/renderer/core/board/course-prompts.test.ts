@@ -11,7 +11,6 @@ describe("course prompts", () => {
       startDate: "2026-11-10",
       endDate: "2026-12-08",
       rest: "sat,sun",
-      style: "plain",
     });
     expect(text.startsWith("/skill:course 新建课程「CSAPP 第 7 章」。")).toBe(true);
     expect(text).toContain("资料：raw/books/csapp.pdf。");
@@ -22,8 +21,7 @@ describe("course prompts", () => {
     expect(text).toContain("不估每节时长");
     expect(text).toContain("只列课次内容，不写日期");
     expect(text).not.toContain("每天学");
-    expect(text).toContain("默认讲解风格「大白话」");
-    expect(text).toContain("先问我确认");
+    expect(text).not.toContain("讲解风格");
     expect(text).toContain("2026-12-08 前学完，周六日休息");
     expect(text).toContain("course_plan stage");
     expect(text).toContain("不要在 bash 里带 --write");
@@ -39,8 +37,7 @@ describe("course prompts", () => {
         startDate: "2026-11-10",
         endDate: "2026-12-08",
         rest: "none",
-        style: "default",
-      }),
+        }),
     );
     expect(marked.action).toBe("new-course");
     expect(marked.courseTitle).toBe("CSAPP 第 7 章");
@@ -58,8 +55,7 @@ describe("course prompts", () => {
         startDate: "2026-11-10",
         endDate: "2026-12-08",
         rest: "none",
-        style: "default",
-      }),
+        }),
     );
     expect(marked.action).toBe("new-course");
     expect(marked.courseTitle).toBe("《离散数学》");
@@ -79,26 +75,9 @@ describe("course prompts", () => {
       startDate: "2026-11-05",
       endDate: "2026-12-03",
       rest: "none",
-      style: "deep",
     });
     expect(text).toContain("先问我要用什么资料");
     expect(text).toContain("原书「带读」");
-    expect(text).toContain("「深度」");
-  });
-
-  it("leaves the style out for 「默认」 and asks confirmation otherwise", () => {
-    const base = {
-      title: "x",
-      material: "",
-      reading: "guided" as const,
-      startDate: "2026-11-05",
-      endDate: "2026-12-03",
-      rest: "none" as const,
-    };
-    const silent = newCoursePrompt({ ...base, style: "default" });
-    expect(silent).not.toContain("讲解风格");
-    const named = newCoursePrompt({ ...base, style: "deep" });
-    expect(named).toContain("默认讲解风格「深度」");
   });
 
   it("asks the course skill to change one course's plan", () => {
@@ -122,7 +101,6 @@ describe("course prompts", () => {
       endDate: "2026-12-24",
       rest: "none",
       reading: "guided",
-      style: "plain",
       cycle: {
         cycle: "C1",
         subject: "c-systems-programming",
@@ -146,7 +124,6 @@ describe("course prompts", () => {
       endDate: "2026-12-24",
       rest: "none",
       reading: "read-first",
-      style: "deep",
       cycle: {
         cycle: "C1",
         subject: "programming-paradigms",

@@ -10,10 +10,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { AgentToHostMessage, ChatMessage, SessionRole, TeachingStyle } from "@shared/protocol.js";
+import type { AgentToHostMessage, ChatMessage, SessionRole } from "@shared/protocol.js";
 import { chatReducer, initialChatState, isThinking } from "./chat-reducer.js";
 import { useSwitchGuard } from "./use-switch-guard.js";
-import { withStylePrefix } from "./style-prefix.js";
 import { splitActionMarker } from "./action-marker.js";
 import { composeOutgoing } from "./compose-outgoing.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
@@ -24,24 +23,13 @@ import type { ChatController } from "./chat-controller.js";
 export type { ChatController } from "./chat-controller.js";
 
 /**
- * @param style Teaching style prefixed onto outgoing messages. Defaults to
- *   `default`: no prefix, so 学根 follows the subject's 讲解偏好.
  * @param disabledSkills Skills the user turned off; the agent filters these from
  *   its command list, and the list is re-requested whenever they change.
  */
 export function useChat(
-  style: TeachingStyle = "default",
   disabledSkills: readonly string[] = [],
 ): ChatController {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
-  // Keep the latest style without re-creating `send`, so a style change never
-  // forces child re-renders through a new callback identity. Updated in an
-  // effect (not during render) so the ref write is a side effect.
-  const styleRef = useRef(style);
-  useEffect(() => {
-    styleRef.current = style;
-  }, [style]);
-
   const refreshNoteRef = useRef<string | null>(null);
   const setRefreshNote = useCallback((note: string | null) => {
     refreshNoteRef.current = note;
@@ -87,8 +75,8 @@ export function useChat(
     disabledSkillsRef.current = disabledSkills;
   }, [disabledSkills]);
 
-  // The session the next session-scoped request targets, kept in a ref (like
-  // `styleRef`) so the send callbacks stay identity-stable. It is written from
+  // The session the next session-scoped request targets, kept in a ref so the
+  // send callbacks stay identity-stable. It is written from
   // the event listener, not from an effect over `state.session`: a send right
   // after `ready`/`state` must already carry the new id, and an effect could
   // still be holding a snapshot the agent has since replaced. A request whose
@@ -182,11 +170,9 @@ export function useChat(
     const pre = prefaceRef.current;
     if (pre !== null) setPreface(null);
     const body = composeOutgoing(trimmed, takeNote(), pre);
-    // The style marker rides on the wire only; the transcript strips it back into
-    // a tag on display (see `splitStyleTag`), so the raw prefix is never shown.
     client.send({
       type: "prompt",
-      text: withStylePrefix(styleRef.current, body),
+      text: body,
       sessionId: sessionIdRef.current,
     });
   }, [setPreface]);
@@ -216,9 +202,8 @@ export function useChat(
 
   const compact = useCallback(() => client.send({ type: "compact", sessionId: sessionIdRef.current }), []);
 
-  // Retry resends the last user message. `withStylePrefix` never double-prefixes,
-  // so the stored (already-prefixed) markdown can be sent as-is. Defined inside
-  // the memo below so it reads the current transcript without its own ref.
+  // Retry resends the last user message as stored. Defined inside the memo below
+  // so it reads the current transcript without its own ref.
   const newSession = useCallback(() => {
     // A once note belongs to the session it was set for, never to the next one.
     onceNoteRef.current = null;
@@ -266,7 +251,7 @@ export function useChat(
       if (lastUser)
         client.send({
           type: "prompt",
-          text: withStylePrefix(styleRef.current, lastUser.markdown),
+          text: lastUser.markdown,
           sessionId: sessionIdRef.current,
         });
     };

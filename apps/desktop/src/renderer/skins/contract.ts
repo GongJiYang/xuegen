@@ -16,7 +16,6 @@ import type {
   BodyFont,
   ChatMessage,
   ModelInfo,
-  TeachingStyle,
   ToolCallView,
 } from "@shared/protocol.js";
 import type {
@@ -262,13 +261,6 @@ export interface ShellProps {
   /** Toggle focus mode (⌘. and the 显示 menu call this). */
   onToggleFocus(): void;
 
-  /** The current teaching style of the session (single source for the UI). */
-  style: TeachingStyle;
-  /** Change the style; holds in memory for the running session, today only. */
-  onSelectStyle(style: TeachingStyle): void;
-  /** The course whose style is being edited, or null for a course-less session. */
-  styleCourse: string | null;
-
   /** Send a prompt without going through the composer (menu / panel actions). */
   onPrompt(text: string): void;
 
@@ -478,10 +470,6 @@ export interface ComposerProps {
   carriedDraft: string | null;
   /** The skin has put {@link carriedDraft} into the field: core forgets it. */
   onCarriedDraftTaken(): void;
-  /** The session's teaching style, shown as the radio row above the field. */
-  style: TeachingStyle;
-  /** Change the style from the composer's radio row. */
-  onStyle(style: TeachingStyle): void;
   /** True while the `/` command menu is open. */
   commandsOpen: boolean;
   /** The grouped commands the `/` menu shows (already filtered). */
@@ -512,8 +500,8 @@ export interface ComposerProps {
    * menu — an action with options opens the menu instead of running directly.
    */
   lessonActions: { label: string; hint: string; run(): void; options: { label: string; run(): void }[] }[]; /** 多学 / 补课的重排预览弹框（subject-page-1206 ⑥），关着为 null；皮肤可以不画。 */ compactDialog?: CompactDialogView | null;
-  /** The label for the 「默认」 style: 「默认 · 细讲」 when the subject has a default, else 「默认」; `placeholder` replaces the field's hint text (a 问答 session asks about its own subject). */
-  defaultStyleLabel: string; placeholder?: string | undefined;
+  /** `placeholder` replaces the field's hint text (a 问答 session asks about its own subject). */
+  placeholder?: string | undefined;
 }
 
 export interface ModelPickerProps {
@@ -615,10 +603,6 @@ export interface TodayPanelProps {
 
 export interface ProgressPanelProps extends ToolPanelProps {
   courses: AsyncState<CourseSummary[]>;
-  /** The style picked per course slug today, so each row's radio reflects it. */
-  courseStyles: Record<string, TeachingStyle>;
-  /** Change one course's style pick (today only, not persisted). */
-  onCourseStyle(slug: string, style: TeachingStyle): void;
   /** Courses already opened today, so a row's button can read 「回到这门课」. */
   startedToday: Record<string, boolean>;
   /** Start today's lesson, or switch back to a course opened today. */

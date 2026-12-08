@@ -2,13 +2,12 @@
  * Chicago 总进度 window body.
  *
  * One expandable row per course: name, overall progress bar, and a detail block
- * with the week, the (read-only) task checkboxes, the next session, a per-course
- * style radio, 开始学习, and 改计划. Above the list, 「＋ 新课程」 opens a form
+ * with the week, the (read-only) task checkboxes, the next session, 开始学习,
+ * and 改计划. Above the list, 「＋ 新课程」 opens a form
  * that collects everything the `course` skill needs to create a course.
  */
 
 import { useState } from "react";
-import { TEACHING_STYLE_LABELS, type TeachingStyle } from "@shared/protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
 import {
   READING_MODES,
@@ -51,13 +50,12 @@ function NewCourseForm({
   const [endInput, setEndInput] = useState<string | null>(null);
   const endDate = endInput ?? defaultEndDate(startDate);
   const [rest, setRest] = useState<RestDays>("sun");
-  const [style, setStyle] = useState<TeachingStyle>("default");
   const candidates = materialCandidates(material, sources);
 
   function submit(): void {
     const name = title.trim();
     if (!name) return;
-    onSubmit({ title: name, material: material.trim(), startDate, endDate, rest, reading, style });
+    onSubmit({ title: name, material: material.trim(), startDate, endDate, rest, reading });
   }
 
   return (
@@ -127,15 +125,6 @@ function NewCourseForm({
         />
       </InRow>
       <Note>{strings.progress.readingHints[reading]}</Note>
-      <InRow>
-        <RadioGroup<TeachingStyle>
-          name="new-course-style"
-          value={style}
-          label={`${strings.progress.style}：`}
-          options={TEACHING_STYLE_LABELS.map((entry) => ({ id: entry.id, label: entry.label }))}
-          onChange={setStyle}
-        />
-      </InRow>
       <div className="chicago-row-btns">
         <button type="button" className="chicago-btn" onClick={onCancel}>
           {strings.progress.cancel}
@@ -153,19 +142,15 @@ function NewCourseForm({
 function CourseRow({
   course,
   isOpen,
-  style,
   started,
   onToggle,
-  onCourseStyle,
   onStudy,
   onEditPlan,
 }: {
   course: CourseSummary;
   isOpen: boolean;
-  style: TeachingStyle;
   started: boolean;
   onToggle(): void;
-  onCourseStyle(style: TeachingStyle): void;
   onStudy(): void;
   onEditPlan(change: string): void;
 }) {
@@ -206,14 +191,6 @@ function CourseRow({
             {strings.progress.nextSession}
             {course.nextSession ?? strings.progress.nextSessionUnset}
           </div>
-          <InRow>
-            <RadioGroup
-              name={`course-style-${course.slug}`}
-              value={style}
-              options={TEACHING_STYLE_LABELS.map((entry) => ({ id: entry.id, label: entry.label }))}
-              onChange={onCourseStyle}
-            />
-          </InRow>
           <div className="chicago-row-btns">
             <button type="button" className="chicago-btn" onClick={() => setChange(change === null ? "" : null)}>
               {strings.progress.editPlan}
@@ -257,9 +234,7 @@ function CourseRow({
 
 export function ProgressPanel({
   courses,
-  courseStyles,
   startedToday,
-  onCourseStyle,
   onStudy,
   onNewCourse,
   onEditPlan,
@@ -311,10 +286,8 @@ export function ProgressPanel({
           key={course.slug}
           course={course}
           isOpen={open === index}
-          style={courseStyles[course.slug] ?? "default"}
           started={startedToday[course.slug] === true}
           onToggle={() => setOpen(open === index ? -1 : index)}
-          onCourseStyle={(style) => onCourseStyle(course.slug, style)}
           onStudy={() => onStudy(course)}
           onEditPlan={(change) => onEditPlan(course, change)}
         />

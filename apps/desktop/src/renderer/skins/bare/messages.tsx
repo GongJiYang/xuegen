@@ -5,7 +5,7 @@
  */
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { TEACHING_STYLE_LABELS, type ChatMessage } from "@shared/protocol.js";
+import type { ChatMessage } from "@shared/protocol.js";
 import type {
   AssistantMessageProps,
   ComposerProps,
@@ -240,8 +240,6 @@ export function Composer({
   disabled,
   onSend,
   onStop,
-  style,
-  onStyle,
   commandsOpen,
   commandGroups,
   commands,
@@ -252,7 +250,6 @@ export function Composer({
   onInput,
   focusRequest,
   lessonActions,
-  defaultStyleLabel,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   const lastSendAt = useRef(0);
@@ -346,20 +343,7 @@ export function Composer({
 
   return (
     <div data-slot="composer">
-      <div data-slot="composer-style">
-        <span>{strings.input.styleLabel}</span>
-        {TEACHING_STYLE_LABELS.map((entry) => (
-          <label key={entry.id}>
-            <input
-              type="radio"
-              name="session-style"
-              checked={style === entry.id}
-              onChange={() => onStyle(entry.id)}
-              aria-label={entry.id === "default" ? defaultStyleLabel : entry.label}
-            />
-            {entry.id === "default" ? defaultStyleLabel : entry.label}
-          </label>
-        ))}
+      <div data-slot="composer-actions">
         {lessonActions.map((action) => (
           <span key={action.label}>
             <button type="button" disabled={streaming} title={action.hint} onClick={action.run}>

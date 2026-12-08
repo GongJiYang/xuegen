@@ -7,10 +7,8 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { RadioGroup } from "radix-ui";
 import { Root as Accordion } from "@animate-ui/react/primitives/radix-ui/accordion";
 import type { CourseSummary, CycleOverview } from "@shared/data-protocol.js";
-import { TEACHING_STYLE_LABELS, type TeachingStyle } from "@shared/protocol.js";
 import type { CyclePlacement } from "../../core/board/course-prompts.js";
 import type { AuxRow, CourseCard, CycleView, RouteView } from "../../core/board/plan-view.js";
 import { cyclePlacement, subjectDaysLine } from "../../core/board/plan-view.js";
@@ -20,36 +18,16 @@ import { CycleLine, RouteCard } from "./plan-top.js";
 import { MARKS, Materials, Section } from "./progress-groups.js";
 import { Rich } from "./rich.js";
 
-function StylePills({ value, onChange }: { value: TeachingStyle; onChange(style: TeachingStyle): void }) {
-  return (
-    <RadioGroup.Root
-      className="bear-p4-pills"
-      value={value}
-      orientation="horizontal"
-      aria-label={strings.progress.style}
-      onValueChange={(next) => onChange(next as TeachingStyle)}
-    >
-      {TEACHING_STYLE_LABELS.map((entry) => (
-        <RadioGroup.Item key={entry.id} value={entry.id} className="bear-p4-pill">
-          {entry.label}
-        </RadioGroup.Item>
-      ))}
-    </RadioGroup.Root>
-  );
-}
-
 interface CardProps {
   card: CourseCard;
   course: CourseSummary | null;
-  style: TeachingStyle;
   started: boolean;
   defaultOpen: boolean;
-  onStyle(style: TeachingStyle): void;
   onStudy(course: CourseSummary): void;
   onEditPlan(course: CourseSummary, change: string): void;
 }
 
-function Card({ card, course, style, started, defaultOpen, onStyle, onStudy, onEditPlan }: CardProps) {
+function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [all, setAll] = useState(false);
   const [change, setChange] = useState<string | null>(null);
@@ -117,7 +95,6 @@ function Card({ card, course, style, started, defaultOpen, onStyle, onStudy, onE
             </div>
           )}
           <div className="bear-p4-actions">
-            <StylePills value={style} onChange={onStyle} />
             <button type="button" className="bear-link" onClick={() => setChange(change === null ? "" : null)}>
               {change === null ? strings.progress.editPlan : strings.progress.cancel}
             </button>
@@ -155,9 +132,7 @@ export interface PlanProgressProps {
   aux: AuxRow[];
   groups: ProgressGroups | null;
   courses: CourseSummary[];
-  courseStyles: Record<string, TeachingStyle>;
   startedToday: Record<string, boolean>;
-  onCourseStyle(slug: string, style: TeachingStyle): void;
   onStudy(course: CourseSummary): void;
   onEditPlan(course: CourseSummary, change: string): void;
   onPlanMaterial(title: string, placement: CyclePlacement | null): void;
@@ -177,10 +152,8 @@ export function PlanProgress(props: PlanProgressProps) {
       key={card.slug}
       card={card}
       course={bySlug.get(card.slug) ?? null}
-      style={props.courseStyles[card.slug] ?? "default"}
       started={props.startedToday[card.slug] === true}
       defaultOpen={index === 0}
-      onStyle={(style) => props.onCourseStyle(card.slug, style)}
       onStudy={props.onStudy}
       onEditPlan={props.onEditPlan}
     />

@@ -69,8 +69,6 @@ export function Composer({
   onStop,
   carriedDraft,
   onCarriedDraftTaken,
-  style,
-  onStyle,
   commandsOpen,
   commandGroups,
   commands,
@@ -97,12 +95,6 @@ export function Composer({
   useEffect(() => {
     if (focusRequest > 0) fieldRef.current?.focus();
   }, [focusRequest]);
-
-  // Nothing on screen changes the style any more, so a lesson style left over
-  // from an older session must not stay applied.
-  useEffect(() => {
-    if (style !== "default") onStyle("default");
-  }, [style, onStyle]);
 
   // Grow with the content, up to MAX_LINES; beyond that the field scrolls. The
   // card keeps the flag for anything that wants to know the field wrapped; the

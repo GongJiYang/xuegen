@@ -66,25 +66,25 @@ describe("useChat state across skin switches", () => {
 /** A harness that exposes the controller so a test can call send/sendCommand. */
 let captured: ReturnType<typeof useChat> | null = null;
 function ActionsHarness() {
-  const controller = useChat("detailed");
+  const controller = useChat();
   useEffect(() => {
     captured = controller;
   });
   return null;
 }
 
-describe("useChat prompt prefixing (B9)", () => {
+describe("useChat sends the user's words", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("prefixes an ordinary send with the session style", () => {
+  it("sends an ordinary message exactly as typed, with no style prefix", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
     render(<ActionsHarness />);
     act(() => {
       captured?.send("继续");
     });
-    expect(send).toHaveBeenCalledWith({ type: "prompt", text: expect.stringContaining("[风格：细讲] 继续") });
+    expect(send).toHaveBeenCalledWith({ type: "prompt", text: "继续" });
   });
 
   it("sends a command prompt with no style prefix", () => {
@@ -308,7 +308,7 @@ describe("useChat stop hands back only queued messages", () => {
     expect(again).toBeNull();
   });
 
-  it("returns the user's own words, without the style prefix or refresh note", () => {
+  it("returns the user's own words, without the refresh note", () => {
     const bridge = setUp();
     act(() => {
       bridge.emit(sessionState(true));
@@ -317,8 +317,8 @@ describe("useChat stop hands back only queued messages", () => {
       bridge.controller().setRefreshNote("[N]");
       bridge.controller().send("继续");
     });
-    // The wire text carries both; what comes back must not.
-    expect(bridge.sent).toHaveBeenCalledWith({ type: "prompt", text: expect.stringContaining("[风格：细讲] [N] 继续") });
+    // The wire text carries the refresh note; what comes back must not.
+    expect(bridge.sent).toHaveBeenCalledWith({ type: "prompt", text: expect.stringContaining("[N] 继续") });
     let back: string | null = null;
     act(() => {
       back = bridge.controller().stop();

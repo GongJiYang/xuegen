@@ -425,9 +425,7 @@ export const SAMPLE_PANELS: ShellPanels = {
   },
   progress: {
     courses: { status: "ready", value: SAMPLE_COURSES },
-    courseStyles: { ctm: "plain" },
     startedToday: { ctm: true },
-    onCourseStyle: noop,
     onStudy: noop,
     onNewCourse: noop,
     onEditPlan: noop,

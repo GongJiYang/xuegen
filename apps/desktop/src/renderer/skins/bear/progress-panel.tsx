@@ -3,7 +3,7 @@
  *
  * One collapsible row per course (the first starts open): title, percent as a
  * sliding number, a 2px bar; inside, the week, read-only task boxes (勾选 is
- * written by 学根 at 收课), the next session, the per-course style, and two text
+ * written by 学根 at 收课), the next session, and two text
  * actions (改计划 / 开始学习). 「＋ 新课程」 opens the form above the list.
  * Expanding uses a short tween, not a spring. With a subject skeleton (groups)
  * the rows are grouped by subject instead (progress-groups.tsx).
@@ -24,7 +24,6 @@ import {
 } from "@animate-ui/react/primitives/radix-ui/accordion";
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
 import type { CourseSummary } from "@shared/data-protocol.js";
-import { TEACHING_STYLE_LABELS, type TeachingStyle } from "@shared/protocol.js";
 import {
   READING_MODES,
   REST_DAYS,
@@ -148,15 +147,14 @@ function NewCourseForm({
   const [endInput, setEndInput] = useState<string | null>(null);
   const endDate = endInput ?? defaultEndDate(startDate);
   const [rest, setRest] = useState<RestDays>("sun");
-  const [style, setStyle] = useState<TeachingStyle>("default");
 
   function submit(): void {
     const name = title.trim();
     if (!name) return;
     onSubmit(
       placement
-        ? { title: name, material: material.trim(), startDate: todayIso(), endDate: placement.end, rest: "none", reading, style, cycle: placement }
-        : { title: name, material: material.trim(), startDate, endDate, rest, reading, style },
+        ? { title: name, material: material.trim(), startDate: todayIso(), endDate: placement.end, rest: "none", reading, cycle: placement }
+        : { title: name, material: material.trim(), startDate, endDate, rest, reading },
     );
   }
 
@@ -212,12 +210,6 @@ function NewCourseForm({
         onChange={(next) => setReading(next)}
       />
       <p className="bear-muted bear-reading-hint">{strings.progress.readingHints[reading]}</p>
-      <Segmented
-        label={strings.progress.style}
-        value={style}
-        options={TEACHING_STYLE_LABELS.map((entry) => ({ id: entry.id, label: entry.label }))}
-        onChange={(next) => setStyle(next)}
-      />
       <div className="bear-actions">
         <button type="button" className="bear-link" onClick={onCancel}>
           {strings.progress.cancel}
@@ -235,9 +227,7 @@ function CourseRow({
   mark,
   meta,
   card,
-  style,
   started,
-  onCourseStyle,
   onStudy,
   onEditPlan,
 }: {
@@ -245,9 +235,7 @@ function CourseRow({
   mark: CourseMark | null;
   meta: string | null;
   card: CourseCard | null;
-  style: TeachingStyle;
   started: boolean;
-  onCourseStyle(style: TeachingStyle): void;
   onStudy(): void;
   onEditPlan(change: string): void;
 }) {
@@ -334,12 +322,6 @@ function CourseRow({
               <Rich text={course.nextSession ?? strings.progress.nextSessionUnset} />
             </p>
           )}
-          <Segmented
-            label={strings.progress.style}
-            value={style}
-            options={TEACHING_STYLE_LABELS.map((entry) => ({ id: entry.id, label: entry.label }))}
-            onChange={onCourseStyle}
-          />
           {change !== null && (
             <div className="bear-inline-form">
               <input
@@ -383,9 +365,7 @@ function CourseRow({
 
 export function ProgressPanel({
   courses,
-  courseStyles,
   startedToday,
-  onCourseStyle,
   onStudy,
   onNewCourse,
   onEditPlan,
@@ -412,9 +392,7 @@ export function ProgressPanel({
       mark={mark}
       meta={meta}
       card={cards.get(course.slug) ?? null}
-      style={courseStyles[course.slug] ?? "default"}
       started={startedToday[course.slug] === true}
-      onCourseStyle={(next) => onCourseStyle(course.slug, next)}
       onStudy={() => onStudy(course)}
       onEditPlan={(next) => onEditPlan(course, next)}
     />
@@ -460,9 +438,7 @@ export function ProgressPanel({
           aux={aux}
           groups={groups}
           courses={courses.value}
-          courseStyles={courseStyles}
           startedToday={startedToday}
-          onCourseStyle={onCourseStyle}
           onStudy={onStudy}
           onEditPlan={onEditPlan}
           onPlanMaterial={(title, placement) => {

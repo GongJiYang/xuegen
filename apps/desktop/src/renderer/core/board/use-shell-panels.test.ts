@@ -78,7 +78,6 @@ describe("useShellPanels — 改计划发到总控", () => {
       control: { sendInControl, openControl: vi.fn() },
       cycleId: "C1",
       controller: { sendCommand: vi.fn() },
-      sessionStyle: { courseStyles: {} },
       sessionList: { view: {} },
     } as unknown as ShellPanelsArgs;
     const { result } = renderHook(() => useShellPanels(input));

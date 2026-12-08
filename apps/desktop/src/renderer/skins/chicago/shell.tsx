@@ -59,8 +59,6 @@ export function Shell(props: ShellProps) {
     onOpenTool,
     focusMode,
     onToggleFocus,
-    style,
-    onSelectStyle,
     onPrompt,
     panels,
   } = props;
@@ -170,8 +168,6 @@ export function Shell(props: ShellProps) {
         onOpenToday={showToday}
         onShowAllWindows={showAllWindows}
         showAllWindowsDisabled={!collapsed.today && !collapsed.tool}
-        style={style}
-        onSelectStyle={onSelectStyle}
         onEndToday={() => onPrompt(strings.topBar.todayDone)}
         onPrompt={onPrompt}
         onResume={panels.today.onResume}
