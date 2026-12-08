@@ -6,7 +6,7 @@
 
 import type { ChatMessage } from "@shared/protocol.js";
 import { strings } from "../strings.js";
-import { progressLine } from "../flow/flow-progress.js";
+import { flowProgress, progressLine } from "../flow/flow-progress.js";
 import { describeTool } from "../flow/tool-human.js";
 import { lastTurnFlow, type TurnFlow } from "../flow/turn-flow.js";
 
@@ -19,6 +19,8 @@ export interface Activity {
   meta: string | null;
   /** Past 3 minutes: skins tint the meta amber. */
   long: boolean;
+  /** Step of the current flow / its total when a flow is running; the skin draws progress cells. */
+  progress: { current: number; total: number } | null;
 }
 
 /** Pi's tools that only look at files; every other tool may change something. */
@@ -64,16 +66,16 @@ export function activityOf(message: ChatMessage, thinking: boolean): Activity | 
       LOOKING_TOOLS.has(running.toolName) ||
       (running.toolName === "bash" && LOOKING_COMMANDS.has(detail.trim().split(/\s+/)[0] ?? ""));
     if (looking) {
-      return { mood: "searching", label: strings.chat.activitySearching(clip(detailOf(running.argsSummary) || running.toolName)), meta: null, long: false };
+      return { mood: "searching", label: strings.chat.activitySearching(clip(detailOf(running.argsSummary) || running.toolName)), meta: null, long: false, progress: null };
     }
-    return { mood: "working", label: strings.chat.activityWorking(clip(`${running.toolName} ${detailOf(running.argsSummary)}`.trim())), meta: null, long: false };
+    return { mood: "working", label: strings.chat.activityWorking(clip(`${running.toolName} ${detailOf(running.argsSummary)}`.trim())), meta: null, long: false, progress: null };
   }
-  if (thinking) return { mood: "thinking", label: strings.chat.thinking, meta: null, long: false };
-  if (message.streaming && message.markdown.trim() !== "") return { mood: "writing", label: strings.chat.activityWriting, meta: null, long: false };
+  if (thinking) return { mood: "thinking", label: strings.chat.thinking, meta: null, long: false, progress: null };
+  if (message.streaming && message.markdown.trim() !== "") return { mood: "writing", label: strings.chat.activityWriting, meta: null, long: false, progress: null };
   return null;
 }
 
-const THINKING: Activity = { mood: "thinking", label: strings.chat.thinking, meta: null, long: false };
+const THINKING: Activity = { mood: "thinking", label: strings.chat.thinking, meta: null, long: false, progress: null };
 
 /**
  * The one in-progress line for a whole answer (Bear draws it once, after the
@@ -93,11 +95,12 @@ export function turnActivity(messages: ChatMessage[], busy: boolean, thinking: b
   const base = !last || last.role !== "assistant" ? THINKING : activityOf(last, thinking) ?? THINKING;
   const tf = lastTurnFlow(messages);
   const line = tf === null ? null : progressLine(tf.flow, tf.calls, tf.names, tf.hasPoints);
+  const progress = tf === null ? null : flowProgress(tf.flow, tf.calls, tf.hasPoints);
   if (line === null) return base;
   // Without a flow, only a book or code call reads as a meaningful step; other
   // commands keep the original 查资料 / 动手 line instead of 「正在运行命令」.
   if (tf !== null && tf.flow === null && !plainStep(tf)) return base;
-  return { ...base, label: line };
+  return { ...base, label: line, progress };
 }
 
 function plainStep(tf: TurnFlow): boolean {

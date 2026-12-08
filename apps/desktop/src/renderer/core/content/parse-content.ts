@@ -17,6 +17,7 @@ import {
   codeNode,
   type CalloutNode,
   type ContentNode,
+  type PendingNode,
   type TableNode,
 } from "./nodes.js";
 
@@ -148,6 +149,55 @@ function readMathFence(lines: string[], start: number): { node: ContentNode; nex
   return { node: { kind: "math-block", latex: body.join("\n").trim() }, next: index };
 }
 
+/** True for a fence-closing line that matches the given opening marker. */
+function closesFence(line: string, marker: string): boolean {
+  return /^\s*(```|~~~)\s*$/.test(line) && line.includes(marker);
+}
+
+/**
+ * What kind of block the document ends inside, if it is still incomplete.
+ *
+ * Only the final block is considered: an unterminated Mermaid fence, an
+ * unterminated `$$` formula, or trailing pipe rows that a GFM table is still
+ * being written into. Other unterminated code fences stay ordinary code.
+ */
+function pendingAtEnd(lines: string[]): PendingNode["what"] | null {
+  let fence: { marker: string; language: string } | null = null;
+  let math = false;
+  for (const line of lines) {
+    if (fence) {
+      if (closesFence(line, fence.marker)) fence = null;
+      continue;
+    }
+    if (math) {
+      if (isMathFence(line)) math = false;
+      continue;
+    }
+    const open = fenceMatch(line);
+    if (open) {
+      fence = { marker: open[1] ?? "```", language: (open[2] ?? "").trim().toLowerCase() };
+      continue;
+    }
+    if (isMathFence(line)) math = true;
+  }
+  if (fence) return fence.language === "mermaid" ? "mermaid" : null;
+  if (math) return "math";
+
+  let last = lines.length - 1;
+  while (last >= 0 && (lines[last] ?? "").trim() === "") last -= 1;
+  if (last < 0 || !(lines[last] ?? "").trim().startsWith("|")) return null;
+  return "table";
+}
+
+/** The text before the trailing pipe rows and blank lines of a Markdown buffer. */
+function withoutTrailingPipeRows(markdown: string): string {
+  const lines = markdown.split("\n");
+  let end = lines.length;
+  while (end > 0 && (lines[end - 1] ?? "").trim() === "") end -= 1;
+  while (end > 0 && (lines[end - 1] ?? "").trim().startsWith("|")) end -= 1;
+  return lines.slice(0, end).join("\n").trim();
+}
+
 /** Buffer of plain Markdown lines, flushed when a special block begins. */
 class MarkdownBuffer {
   private readonly lines: string[] = [];
@@ -165,7 +215,7 @@ class MarkdownBuffer {
 }
 
 /** Classify a Markdown string into an ordered list of content nodes. */
-export function parseContent(markdown: string): ContentNode[] {
+export function parseContent(markdown: string, options?: { streaming?: boolean }): ContentNode[] {
   const lines = markdown.split("\n");
   const nodes: ContentNode[] = [];
   const buffer = new MarkdownBuffer();
@@ -216,5 +266,26 @@ export function parseContent(markdown: string): ContentNode[] {
   }
 
   buffer.flush(nodes);
+
+  // While streaming, the last block may still be half written. Swap it for a
+  // fixed placeholder so the page keeps its height until the block completes.
+  if (options?.streaming === true && nodes.length > 0) {
+    const what = pendingAtEnd(lines);
+    if (what === "table") {
+      // A half-written table is still inside the Markdown buffer, so prose
+      // before it must survive; only the trailing pipe rows become a placeholder.
+      const last = nodes[nodes.length - 1];
+      if (last !== undefined && last.kind === "markdown") {
+        nodes.pop();
+        const prose = withoutTrailingPipeRows(last.markdown);
+        if (prose) nodes.push({ kind: "markdown", markdown: prose });
+      } else {
+        nodes.pop();
+      }
+      nodes.push({ kind: "pending", what: "table" });
+    } else if (what !== null) {
+      nodes[nodes.length - 1] = { kind: "pending", what };
+    }
+  }
   return nodes;
 }

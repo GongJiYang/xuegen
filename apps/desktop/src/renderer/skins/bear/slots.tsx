@@ -17,7 +17,6 @@ import {
   Item as AccordionItem,
   Trigger as AccordionTrigger,
 } from "@animate-ui/react/primitives/radix-ui/accordion";
-import { ShimmeringText } from "@animate-ui/react/primitives/texts/shimmering";
 import type {
   AssistantMessageProps,
   BoardPanelProps,
@@ -27,15 +26,13 @@ import type {
   NotesPanelProps,
   NoticeProps,
   ThreadProps,
-  ThinkingProps,
   ToolActivityProps,
   UserMessageProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
 import { isSettled } from "../../core/exercise/view.js";
-import type { Activity } from "../../core/chat/activity.js";
-import { MiniBot } from "./control-bot.js";
+import { ActivityLine } from "./activity-line.js";
 import { courseIntroLines } from "../../core/board/course-intro.js";
 import { notesAt } from "../../core/chat/context-usage.js";
 import { useMotion } from "../../core/motion/index.js";
@@ -277,7 +274,7 @@ export function AssistantMessage({
   const ref = useRef<HTMLElement | null>(null);
   useMotion(bearMotion, "appear", ref, [message.id]);
   return (
-    <article ref={ref} className="bear-answer">
+    <article ref={ref} className="bear-answer" data-streaming={streaming ? "" : undefined}>
       {message.toolCalls.map((call) => (
         <div key={call.toolCallId}>{renderToolCall(call)}</div>
       ))}
@@ -290,28 +287,7 @@ export function AssistantMessage({
   );
 }
 
-export function Thinking({ label }: ThinkingProps) {
-  return (
-    <div className="bear-thinking" role="status">
-      <ShimmeringText text={label} />
-    </div>
-  );
-}
-
-/** The single line under the transcript while an answer runs: the avatar's mood, what 学根 is doing, and for how long. */
-function ActivityLine({ activity, leaving }: { activity: Activity; leaving: boolean }) {
-  return (
-    <div className={`bear-activity${leaving ? " is-leaving" : ""}`}>
-      <MiniBot mood={activity.mood} size={24} />
-      <span className="bear-activity-label" key={activity.label}><Thinking label={activity.label} /></span>
-      {activity.meta && (
-        <span className={activity.long ? "bear-activity-meta is-long" : "bear-activity-meta"}>
-          {activity.meta}
-        </span>
-      )}
-    </div>
-  );
-}
+export { Thinking } from "./activity-line.js";
 
 export function ToolActivity({ call }: ToolActivityProps) {
   const summary = `${call.toolName} ${call.argsSummary}`.trim();

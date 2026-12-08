@@ -72,6 +72,16 @@ export interface MarkdownNode {
   markdown: string;
 }
 
+/**
+ * A trailing block that is still being written: a table, block formula, or
+ * Mermaid diagram whose closing text has not arrived yet. Rendering a fixed
+ * placeholder keeps the page from jumping when the real block appears.
+ */
+export interface PendingNode {
+  kind: "pending";
+  what: "table" | "math" | "mermaid";
+}
+
 /** Every content node core can classify. */
 export type ContentNode =
   | MarkdownNode
@@ -80,7 +90,8 @@ export type ContentNode =
   | DiagramNode
   | MathBlockNode
   | CalloutNode
-  | TableNode;
+  | TableNode
+  | PendingNode;
 
 /** Fenced languages that may hold a terminal character diagram. */
 const DIAGRAM_LANGUAGES = new Set(["", "text", "txt", "ascii", "diagram", "plain"]);
