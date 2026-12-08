@@ -14,7 +14,10 @@ import type { AgentToHostEvent, AgentToHostMessage, HostToAgentMessage } from ".
 export const STALE_REQUEST_ERROR = "这条请求属于另一个会话（可能刚切换过），已忽略；请在当前会话里重新操作。";
 
 /** A request that acts on whichever session is active. */
-type SessionScopedRequest = Extract<HostToAgentMessage, { type: "prompt" | "compact" | "abort" }>;
+type SessionScopedRequest = Extract<
+  HostToAgentMessage,
+  { type: "prompt" | "compact" | "abort" | "retract" }
+>;
 
 /**
  * Stamp an event with the session it came from (`null` when there is none yet).
@@ -26,9 +29,14 @@ export function withSessionId(event: AgentToHostEvent, sessionId: string | null)
   return { ...event, sessionId };
 }
 
-/** True for the three requests that must match the active session. */
+/** True for the requests that must match the active session. */
 export function isSessionScoped(message: HostToAgentMessage): message is SessionScopedRequest {
-  return message.type === "prompt" || message.type === "compact" || message.type === "abort";
+  return (
+    message.type === "prompt" ||
+    message.type === "compact" ||
+    message.type === "abort" ||
+    message.type === "retract"
+  );
 }
 
 /**

@@ -25,6 +25,7 @@ describe("isHostToAgentMessage", () => {
     const valid = [
       { type: "init" },
       { type: "abort" },
+      { type: "retract" },
       { type: "new-session" },
       { type: "continue-session" },
       { type: "list-models" },
@@ -74,7 +75,7 @@ describe("isHostToAgentMessage", () => {
 });
 
 describe("isHostToAgentMessage: sessionId", () => {
-  it("accepts the three session-scoped requests with and without a session id", () => {
+  it("accepts the four session-scoped requests with and without a session id", () => {
     const valid = [
       { type: "prompt", text: "hi" },
       { type: "prompt", text: "hi", sessionId: "session-1" },
@@ -82,6 +83,8 @@ describe("isHostToAgentMessage: sessionId", () => {
       { type: "abort", sessionId: "session-1" },
       { type: "compact" },
       { type: "compact", sessionId: "session-1" },
+      { type: "retract" },
+      { type: "retract", sessionId: "session-1" },
     ];
     for (const message of valid) expect(isHostToAgentMessage(message)).toBe(true);
   });
@@ -98,6 +101,9 @@ describe("isHostToAgentMessage: sessionId", () => {
       { type: "compact", sessionId: 7 },
       { type: "compact", sessionId: null },
       { type: "compact", sessionId: { id: "session-1" } },
+      { type: "retract", sessionId: 7 },
+      { type: "retract", sessionId: null },
+      { type: "retract", sessionId: { id: "session-1" } },
     ];
     for (const message of invalid) expect(isHostToAgentMessage(message)).toBe(false);
   });

@@ -30,6 +30,7 @@ import { sessionState } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
 import { stopSessionForRestart } from "./restart.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
+import { createTurnDeps } from "./turn-deps.js";
 import { runExercise } from "./exercise.js";
 import type { ExerciseRequest } from "../shared/exercise.js";
 
@@ -146,31 +147,20 @@ class AgentHost {
 
   /** The dependencies a session-scoped request needs from the host. */
   private turnDeps(): TurnDeps {
-    return {
+    return createTurnDeps({
       session: this.session,
       post: (event) => this.post(event),
       nextId: this.nextId,
-      appendUserMessage: (message) => {
-        this.history = { ...this.history, messages: [...this.history.messages, message] };
-      },
-      removeLastUserMessages: (count) => {
-        // A stop drops what Pi never started: those messages are the tail of the
-        // sent-but-unanswered run, so walk back over the user ones only.
-        const messages = this.history.messages;
-        const doomed = new Set<number>();
-        for (let index = messages.length - 1; index >= 0 && doomed.size < count; index -= 1) {
-          if (messages[index]?.role === "user") doomed.add(index);
-        }
-        const ids = [...doomed].sort((a, b) => a - b).map((index) => messages[index]?.id ?? "");
-        if (ids.length === 0) return [];
-        this.history = {
-          ...this.history,
-          messages: messages.filter((_, index) => !doomed.has(index)),
-        };
-        return ids;
-      },
       emitState: () => this.emitState(),
-    };
+      refreshHistory: () => {
+        this.refreshHistory();
+        this.broadcast();
+      },
+      historyMessages: () => this.history.messages,
+      setHistoryMessages: (messages) => {
+        this.history = { ...this.history, messages };
+      },
+    });
   }
 
   async handle(message: HostToAgentMessage): Promise<void> {
@@ -185,7 +175,8 @@ class AgentHost {
       }
       case "prompt":
       case "compact":
-      case "abort": {
+      case "abort":
+      case "retract": {
         await runSessionRequest(this.turnDeps(), message);
         return;
       }
