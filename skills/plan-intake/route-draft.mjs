@@ -187,6 +187,29 @@ function mainKey(list) {
   return (Array.isArray(list) ? list : []).join("、");
 }
 
+/** 周期 id 列表写成区间：连续用「–」，不连续用「、」，例如 C5–C12、C15。 */
+function formatIdRanges(ids) {
+  const parsed = ids
+    .map((id) => ({ id, n: Number(String(id).replace(/^C/, "")) }))
+    .filter((item) => Number.isFinite(item.n));
+  if (parsed.length === 0) return ids.join("、");
+  const parts = [];
+  let first = parsed[0];
+  let prev = parsed[0];
+  for (let i = 1; i < parsed.length; i += 1) {
+    const current = parsed[i];
+    if (current.n === prev.n + 1) {
+      prev = current;
+      continue;
+    }
+    parts.push(first === prev ? first.id : `${first.id}–${prev.id}`);
+    first = current;
+    prev = current;
+  }
+  parts.push(first === prev ? first.id : `${first.id}–${prev.id}`);
+  return parts.join("、");
+}
+
 /** 算出保留行 + 草稿里新排的周期（含恢复周）。route 是 parseRoute 结果（可为 null）。 */
 export function planRoute(draft, route, lessonsBySubject, start) {
   const rows = [];
@@ -194,6 +217,7 @@ export function planRoute(draft, route, lessonsBySubject, start) {
   const problems = [];
   const notes = [];
   let cursor = start;
+  let keepEnd = -1;
 
   if (route !== null && route !== undefined && Array.isArray(route.rows) && route.rows.length > 0) {
     const lines = Array.isArray(route.lines) ? route.lines : cycleDataLines(route.text);
@@ -201,7 +225,7 @@ export function planRoute(draft, route, lessonsBySubject, start) {
     route.rows.forEach((row, index) => {
       if (!row.recovery && (row.status === "进行中" || row.status === "已完成")) lastActive = index;
     });
-    let keepEnd = lastActive;
+    keepEnd = lastActive;
     if (lastActive >= 0 && route.rows[lastActive + 1] && route.rows[lastActive + 1].recovery) {
       keepEnd = lastActive + 1;
     }
@@ -272,6 +296,21 @@ export function planRoute(draft, route, lessonsBySubject, start) {
       };
       rows.push(recovery);
       cursor = addDays(recovery.end, 1);
+    }
+  }
+
+  if (route !== null && route !== undefined && Array.isArray(route.rows) && keepEnd >= 0) {
+    const draftIds = new Set(draft.cycles.map((cycle) => cycle.id));
+    const missing = [];
+    for (let i = keepEnd + 1; i < route.rows.length; i += 1) {
+      const row = route.rows[i];
+      if (row.recovery) continue;
+      if (!draftIds.has(row.id)) missing.push(row.id);
+    }
+    if (missing.length > 0) {
+      notes.push(
+        `路线里还有 ${formatIdRanges(missing)}（共 ${missing.length} 个周期）不在这份草稿里，接受后会从周期表删掉`,
+      );
     }
   }
 
@@ -687,7 +726,7 @@ async function commandAccept(vault, slug, options, today) {
   const planned = newRows(report).length;
   updated = appendLog(
     updated,
-    `- ${today} 导入路线《${draft.title}》：新排 ${planned} 个周期，资料 ${draft.materials.length} 门`,
+    `- ${today}: 导入路线《${draft.title}》：新排 ${planned} 个周期，资料 ${draft.materials.length} 门`,
   );
 
   try {

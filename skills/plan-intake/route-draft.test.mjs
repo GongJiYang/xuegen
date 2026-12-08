@@ -231,6 +231,18 @@ test("planRoute：草稿 C1 主项和路线不同只进 notes；保留区后从 
   assert.ok(two.problems.length > 0, "保留到 C1，草稿却从 C3 开始应报错");
 });
 
+test("planRoute：路线里草稿没写的周期进 notes（连续写区间），草稿覆盖全部则没有这条提示", () => {
+  const partial = baseDraft({ cycles: baseDraft().cycles.slice(0, 2) });
+  const one = planRoute(partial, routeWithText(), new Map(), "2027-01-04");
+  const missing = one.notes.find((note) => note.includes("不在这份草稿里"));
+  assert.ok(missing, one.notes.join("\n"));
+  assert.ok(missing.includes("C3–C4"), missing);
+  assert.ok(/共 2 个周期/.test(missing), missing);
+
+  const full = planRoute(baseDraft(), routeWithText(), new Map(), "2027-01-04");
+  assert.ok(!full.notes.some((note) => note.includes("不在这份草稿里")), full.notes.join("\n"));
+});
+
 test("planRoute：没有 route 时从传入 start 排 C1 / C2 并插恢复周", () => {
   const draft = baseDraft({ cycles: baseDraft().cycles.slice(0, 2) });
   const report = planRoute(draft, null, new Map(), "2027-01-04");
@@ -284,7 +296,7 @@ test("CLI：show 估算课次，accept 只写 route.md 的周期表 / 资料表 
   const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
   assert.match(text, /^\| 数据结构与算法 \| C2 \| 算法（第 4 版）· \[\[shelf\/algo\]\] \| 书里的习题 \| 约 4 次课 \|$/m);
   assert.match(text, /^\| 计算理论 \| C3 \| Sipser 计算理论导引· raw\/library\/计算理论\/sipser\.pdf \| 书里的习题 \| 待估 \|$/m);
-  assert.match(text, /^- 2026-12-08 导入路线《计算机知识体系 v19》：新排 3 个周期，资料 2 门$/m);
+  assert.match(text, /^- 2026-12-08: 导入路线《计算机知识体系 v19》：新排 3 个周期，资料 2 门$/m);
   assert.equal(existsSync(join(vault, "wiki", "plans", ".routes", "cs-v19.json")), false);
 });
 
