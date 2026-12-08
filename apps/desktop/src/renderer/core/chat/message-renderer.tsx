@@ -47,14 +47,16 @@ export function MessageRenderer({
   exerciseStatus,
   onExerciseOpen,
 }: MessageRendererProps): ReactNode {
-  // An assistant answer still arriving is revealed at a steady rate; every other
-  // message (and a finished answer) shows its full text immediately. The hook is
-  // called before the user-message early return so hook order stays stable.
-  const streaming = message.role === "assistant" && message.streaming === true;
-  const visible = useSmoothText(message.markdown, streaming);
+  // An assistant answer still arriving — or still catching up after it stopped —
+  // is revealed at a steady rate; every other message (and a finished answer that
+  // has caught up) shows its full text immediately. The hook is called before the
+  // user-message early return so hook order stays stable.
+  const answering = message.role === "assistant";
+  const revealed = useSmoothText(message.markdown, answering && message.streaming === true);
+  const revealing = answering && !revealed.done;
   const nodes = useMemo(
-    () => (streaming ? parseContent(visible, { streaming: true }) : parseContent(message.markdown)),
-    [streaming, visible, message.markdown],
+    () => (revealing ? parseContent(revealed.text, { streaming: true }) : parseContent(message.markdown)),
+    [revealing, revealed.text, message.markdown],
   );
   const [copied, setCopied] = useState(false);
 

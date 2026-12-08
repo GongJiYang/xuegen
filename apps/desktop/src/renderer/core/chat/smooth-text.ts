@@ -12,6 +12,10 @@
 const BASE_RATE = 50;
 /** Seconds of backlog the reveal may keep: a big arrival catches up within this. */
 const CATCH_UP_SECONDS = 1.5;
+/** Minimum reveal rate once the answer has finished, in code units per second. */
+const FINISH_RATE = 200;
+/** Seconds the tail may take once the answer has finished: it never jumps at once. */
+const FINISH_SECONDS = 0.5;
 
 /**
  * Advance `shown` toward `target` by the characters due in `dtMs`.
@@ -24,6 +28,24 @@ export function nextReveal(shown: number, target: number, dtMs: number): number 
   const remaining = target - shown;
   if (remaining <= 0) return target;
   const rate = Math.max(BASE_RATE, remaining / CATCH_UP_SECONDS);
+  const due = (rate * dtMs) / 1000;
+  return Math.min(target, shown + due);
+}
+
+/**
+ * Advance `shown` toward `target` after the answer has finished.
+ *
+ * The tail left over when streaming stops is revealed at
+ * `max(200, remaining / 0.5)` code units per second, so a 300-character backlog
+ * catches up in about half a second instead of appearing in a single jump. The
+ * result never passes the target and never goes backwards; a non-positive
+ * `dtMs` leaves `shown` as is.
+ */
+export function finishReveal(shown: number, target: number, dtMs: number): number {
+  if (dtMs <= 0) return shown;
+  const remaining = target - shown;
+  if (remaining <= 0) return target;
+  const rate = Math.max(FINISH_RATE, remaining / FINISH_SECONDS);
   const due = (rate * dtMs) / 1000;
   return Math.min(target, shown + due);
 }
