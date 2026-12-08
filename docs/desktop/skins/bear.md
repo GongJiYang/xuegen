@@ -33,7 +33,7 @@
 - 字体跟随设置 `bodyFont`：`hei` → `"PingFang SC", -apple-system, sans-serif`；`kai` → `"Kaiti SC", "STKaiti", serif`；`song` → `"Songti SC", "STSong", serif`；`pixel` 在本皮肤按 `hei` 处理（像素字只属于 Chicago）。
 - 字号档位（`bodyScaleSteps`，基准 16px）：`[0.875, 1, 1.125, 1.25, 1.5]` → 14 / 16 / 18 / 20 / 24px；与字体无关。旧设置里不在档位内的值（如 Chicago 的 2）显示时取最近档，不回写。
 - 行高 1.75；段间距 0.7em；正文行宽 `max-width: 42em`（扣掉两侧内边距约 40 个汉字），居中。滚动条全部隐藏，滚轮与触控板照常滚动。
-- 小标题（h2/h3）与正文同字号、字重 650，前面加淡色 `### `（`::before`，颜色 `--rule`）。
+- 小标题（h2/h3）与正文同字号、字重 650，前面加淡色 `## ` / `### ` / `#### `（按级别，`::before`，颜色 `--rule`）。
 - 加粗字重 650。行内代码 `"SF Mono", Menlo, monospace` 0.86em。
 - 代码块：`--code-bg` 底、4px 圆角、13px 等宽。
 - **代码与字符图**：`BearDiagramMono`（`skins/bear/assets/bear-diagram-mono.woff2`，Iosevka 子集，SIL OFL 1.1，由 `apps/desktop/scripts/make-bear-diagram-font.py` 生成）——ASCII、制表线、盲文和 diagram 技能允许的箭头/形状一律 0.5em；中文落到苹方 1em，与 diagram 技能「中文 2 列、其余 1 列」的规则一致。字符图字号为正文的 7/8，行高 1.25。
