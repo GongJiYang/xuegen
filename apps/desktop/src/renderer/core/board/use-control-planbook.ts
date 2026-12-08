@@ -46,6 +46,7 @@ import type { DomainSession } from "./use-domain-session.js";
 import type { BookSession } from "../shelf-book/use-book-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
 import { useHistory } from "../history/use-history.js";
+import type { HistoryProps } from "../history/view.js";
 import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
 import { usePlanDrafts } from "../plan-draft/use-plan-drafts.js";
 import { useDigestReader } from "./use-digest-reader.js";
@@ -98,6 +99,8 @@ export interface ControlPlanbook {
   feed: ControlFeedView | null;
   /** Open a stored 代读 digest in the 总控 reader (the shelf dialog's 「看要点」). */
   viewDigest(slug: string, short: string, index: number): void;
+  /** The ⋯ menu's 「改动记录…」 state and dialog props. */
+  history: HistoryProps;
 }
 
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
@@ -329,5 +332,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     panelProps,
     older: plan.older,
     feed, viewDigest,
+    history,
   };
 }

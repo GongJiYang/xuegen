@@ -226,8 +226,8 @@ export interface ShellProps {
   onNewSession(): void;
   /** Open the session list (⋯ menu 「会话列表」). */
   onOpenSessions(): void;
-  /** The session list behind the title/menu entry. */
-  sessions: SessionsView;
+  /** The session list behind the title/menu entry; `history` is the ⋯ menu's 「改动记录…」 state (absent → item hidden). */
+  sessions: SessionsView; history?: HistoryProps;
   /**
    * A session switch is held waiting on the learner: show the switch-guard
    * confirm ({@link strings.switchGuard}).
@@ -894,7 +894,7 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   onOpenDomain?: (id: string, title: string, question?: string) => void;
   /** 总进度里停用 / 恢复（logic-ui-1116 B）. */
   courseStop?: CourseStopProps;
-  /** 总控顶栏「改动记录」（history-1118）. */
+  /** ⋯ 菜单「改动记录…」（history-1118）. */
   history?: HistoryProps;
 }
 

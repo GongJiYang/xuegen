@@ -178,3 +178,17 @@ order: 20
 
 **背后是谁**：界面 [bear/plan-draft-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-draft-card.tsx)；视图与状态 [core/plan-draft/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/plan-draft/)；数据种类 `plan.drafts`、`plan.draftAccept`、`plan.draftDrop`；技能 [skills/plan-intake](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/SKILL.md)。
 **相关**：[总控会话与一页面板](#总控会话与一页面板) · [今日卡](#今日卡逐行事项--每行按钮--撤销) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 改动记录
+
+**在哪、怎么用**：标题栏右上角「⋯」菜单里一项「改动记录…」（各会话都有）（`apps/desktop/src/renderer/skins/bear/menu.tsx`、`core/history/strings.ts` 的 `menuItem`）。点开是「改动记录」弹框（`apps/desktop/src/renderer/skins/bear/history-dialog.tsx`）：按天列出学根改过的事（收课、改计划、顺延、自报、卡片、偏好、停用……），副标题写「只列学根改的；最近 30 天」（要更早时点「▸ 更早」再看 90 天）。每行左边时刻，中间「动作 · 课程短名」加一句结果，右侧能撤的那条有「撤销」。
+
+**会发生什么**：每门课只有**最新**那条能撤；同一门课更早的条目不出按钮，鼠标悬停那一行才小字说明「已被后面的改动盖过」。点「撤销」先弹确认，标题和正文由 `undoConfirm` 按动作生成（说清退回到哪一刻、这次新写的概念页和卡片保留），默认焦点在「取消」；确认后这一行写「正在撤销…」，成功后变灰字「已撤销」，本周表格、今天、总进度跟着刷新。撤不了时按钮仍在，点了在这一行红字说明原因。
+
+**规则与限制**：
+- 同一时刻的一串小改动（排课后读、恢复等）收进每组的可展开折叠（`day.minor`，`core/history/view.ts`）；不是学根写的提交归进「手工整理 n 次（只能看，不能在这里撤）」。
+- 每日必做的勾选 / 改星期 / 删条不算改动，不进「手工整理」（`manualRows` 跳过以「每日必做：」开头的条目）。
+- 改动从库根的 jj 历史读（数据种类 `history.list` / `history.undo`），界面只认这两个；入口在右上角「⋯」菜单，所有会话都能打开。
+
+**背后是谁**：界面 [bear/history-dialog.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/history-dialog.tsx)、[bear/menu.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/menu.tsx)、[bear/shell.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell.tsx)；视图与状态 [core/history/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/history/view.ts)、[core/history/use-history.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/history/use-history.ts)、[core/history/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/history/strings.ts)；数据种类 `history.list`、`history.undo`；脚本 [skills/course/history.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/history.mjs)。
+**相关**：[今日卡](#今日卡逐行事项--每行按钮--撤销) · [总控会话与一页面板](#总控会话与一页面板) · [功能清单的「总控（面板各块）」](/FEATURES#总控面板各块) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

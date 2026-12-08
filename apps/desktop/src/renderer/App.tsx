@@ -352,7 +352,7 @@ export function App() {
     onSelectThinking: controller.setThinkingLevel,
     onNewSession: handleNewSession, onOpenBook: bookSession.open,
     onOpenSessions: requestOpenSessions,
-    sessions: sessionsView,
+    sessions: sessionsView, history: planbook.history,
     pendingSwitch: controller.pendingSwitch,
     confirmSwitch: controller.confirmSwitch,
     cancelSwitch: controller.cancelSwitch,

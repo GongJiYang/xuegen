@@ -1,5 +1,6 @@
 /** 总控「改动记录」的文案（history-1118.html）。core/strings.ts 已到上限，所以单放。 */
 export const historyStrings = {
+  menuItem: "改动记录…",
   open: "改动记录",
   title: "改动记录",
   caption: "只列学根改的；最近 30 天",
