@@ -70,7 +70,7 @@ function renderThread(header: ReactNode | null, noModels = false): void {
   );
 }
 
-const RUNNING: Activity = { mood: "thinking", label: "正在思考", meta: "30 秒 · 第 9 步", long: false };
+const RUNNING: Activity = { mood: "thinking", label: "正在思考", meta: "30 秒 · 第 9 步", long: false, progress: null };
 
 describe("Bear Thread 空列表", () => {
   it("有今日卡时提示今天还没跟总控说话", () => {
@@ -140,6 +140,37 @@ describe("Bear Thread 进行中那一行", () => {
     const second = container.querySelector(".bear-activity-label");
     expect(second?.textContent).toContain("正在读课程页");
     expect(second).not.toBe(first);
+  });
+});
+
+describe("Bear Thread 活动行的进度格", () => {
+  const withProgress = (overrides: Partial<Activity> = {}): Activity => ({
+    ...RUNNING,
+    progress: { current: 6, total: 8 },
+    ...overrides,
+  });
+
+  it("按 current 画 done / cur / todo", () => {
+    const { getAllByRole, container } = render(thread(withProgress()));
+    expect(container.querySelector(".bear-activity-steps")).toBeTruthy();
+    const steps = getAllByRole("listitem");
+    expect(steps).toHaveLength(8);
+    expect(steps.slice(0, 5).every((step) => step.getAttribute("data-state") === "done")).toBe(true);
+    expect(steps[5]?.getAttribute("data-state")).toBe("cur");
+    expect(steps.slice(6).every((step) => step.getAttribute("data-state") === "todo")).toBe(true);
+  });
+
+  it("没有 progress 时不画进度格", () => {
+    const { container } = render(thread({ ...RUNNING, progress: null }));
+    expect(container.querySelector(".bear-activity-steps")).toBeNull();
+  });
+
+  it("同一进度只改 meta 时不重建格子", () => {
+    const { getAllByRole, rerender } = render(thread(withProgress({ meta: "1 分" })));
+    const before = getAllByRole("listitem");
+    rerender(thread(withProgress({ meta: "2 分" })));
+    const after = getAllByRole("listitem");
+    expect(after).toEqual(before);
   });
 });
 

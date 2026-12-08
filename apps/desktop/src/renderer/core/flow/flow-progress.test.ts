@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ToolCallView } from "@shared/protocol.js";
-import { flowOf, foldLabel, groupCalls, progressLine, shownTitle } from "./flow-progress.js";
+import { flowOf, flowProgress, foldLabel, groupCalls, progressLine, shownTitle } from "./flow-progress.js";
 
 const names = { ctm: "CTM" };
 
@@ -66,6 +66,25 @@ describe("progressLine", () => {
     expect(progressLine(null, [CODE], names, false)).toBe("正在跑例子代码");
     expect(progressLine(null, [SKILL], names, false)).toBeNull();
     expect(progressLine(null, [], names, false)).toBeNull();
+  });
+});
+
+describe("flowProgress", () => {
+  test("开课走到第 6 步报 6/8", () => {
+    const calls = [COURSE_PAGE, SHIFT, book(145, 154, "running")];
+    expect(flowProgress("course.open", calls, false)).toEqual({ current: 6, total: 8 });
+  });
+
+  test("与 progressLine 同输入：有行时给步数，没行时也为 null", () => {
+    const calls = [COURSE_PAGE, SHIFT, book(145, 154, "running")];
+    expect(progressLine("course.open", calls, names, false)).not.toBeNull();
+    expect(flowProgress("course.open", calls, false)).toEqual({ current: 6, total: 8 });
+
+    expect(progressLine("course.open", calls, names, true)).toBeNull();
+    expect(flowProgress("course.open", calls, true)).toBeNull();
+
+    expect(progressLine(null, calls, names, false)).not.toBeNull();
+    expect(flowProgress(null, calls, false)).toBeNull();
   });
 });
 

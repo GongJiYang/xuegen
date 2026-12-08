@@ -15,7 +15,7 @@ function assistant(overrides: Partial<ChatMessage>): ChatMessage {
 describe("activityOf", () => {
   it("looks things up while a read-only tool runs", () => {
     const message = assistant({ toolCalls: [call("read", "wiki/courses/ctm.md", "running")] });
-    expect(activityOf(message, true)).toEqual({ mood: "searching", label: strings.chat.activitySearching("wiki/courses/ctm.md"), meta: null, long: false });
+    expect(activityOf(message, true)).toEqual({ mood: "searching", label: strings.chat.activitySearching("wiki/courses/ctm.md"), meta: null, long: false, progress: null });
   });
 
   it("works while any other tool runs, clipping a long detail", () => {
@@ -41,8 +41,8 @@ describe("activityOf", () => {
   });
 
   it("thinks on an empty block, writes while text streams, and is idle when done", () => {
-    expect(activityOf(assistant({}), true)).toEqual({ mood: "thinking", label: strings.chat.thinking, meta: null, long: false });
-    expect(activityOf(assistant({ markdown: "第一句" }), false)).toEqual({ mood: "writing", label: strings.chat.activityWriting, meta: null, long: false });
+    expect(activityOf(assistant({}), true)).toEqual({ mood: "thinking", label: strings.chat.thinking, meta: null, long: false, progress: null });
+    expect(activityOf(assistant({ markdown: "第一句" }), false)).toEqual({ mood: "writing", label: strings.chat.activityWriting, meta: null, long: false, progress: null });
     expect(activityOf(assistant({ markdown: "完了", streaming: false, toolCalls: [call("read", "x", "success")] }), false)).toBeNull();
   });
 
@@ -72,7 +72,7 @@ describe("turnActivity", () => {
     expect(turnActivity([USER_MESSAGE, STREAMING_TEXT_BLOCK], true, false)?.mood).toBe("writing");
   });
   it("keeps 正在思考 in the gap after a tool finished, instead of disappearing", () => {
-    expect(turnActivity([USER_MESSAGE, FINISHED_TOOL_BLOCK], true, false)).toEqual({ mood: "thinking", label: strings.chat.thinking, meta: null, long: false });
+    expect(turnActivity([USER_MESSAGE, FINISHED_TOOL_BLOCK], true, false)).toEqual({ mood: "thinking", label: strings.chat.thinking, meta: null, long: false, progress: null });
   });
 });
 
@@ -97,7 +97,7 @@ describe("withTurnMeta", () => {
 
   it("is null for a null activity, and hides the meta before the first second", () => {
     expect(withTurnMeta(null, 3, 60)).toBeNull();
-    expect(withTurnMeta(thinking, 3, 0)).toEqual({ mood: "thinking", label: strings.chat.thinking, meta: null, long: false });
+    expect(withTurnMeta(thinking, 3, 0)).toEqual({ mood: "thinking", label: strings.chat.thinking, meta: null, long: false, progress: null });
   });
 
   it("reads seconds under a minute, minutes and steps past it", () => {
@@ -123,6 +123,12 @@ describe("turnActivity 的步数行", () => {
     const activity = turnActivity([ask(OPEN), last], true, false);
     expect(activity?.label).toBe("开课 · 第 6/8 步 · 读原书 pp.145–154");
     expect(["working", "searching"]).toContain(activity?.mood);
+    expect(activity?.progress).toEqual({ current: 6, total: 8 });
+  });
+
+  it("普通提问没有进度格", () => {
+    const messages = [ask("聊聊"), assistant({ toolCalls: [book] })];
+    expect(turnActivity(messages, true, false)?.progress).toBeNull();
   });
 
   it("同一轮出现今日要点后回到原来的 label", () => {
