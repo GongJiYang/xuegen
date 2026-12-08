@@ -15,6 +15,7 @@
       { "lane": "读书", "name": "论文", "hint": "加论文 · 代读", "skills": ["reading"], "doc": "/shelf#论文" },
       { "lane": "每周与周期", "name": "周核实", "hint": "整合日 · 无提示题", "skills": ["course", "teach"], "doc": "/course#周核实" },
       { "lane": "每周与周期", "name": "改计划 / 顺延", "hint": "总控 · course_plan", "skills": ["course"], "doc": "/course" },
+      { "lane": "每周与周期", "name": "做计划", "hint": "给一本书 / 一门课 → 课程草稿卡", "skills": ["plan-intake", "course"], "doc": "/planbook" },
       { "lane": "每周与周期", "name": "停用 / 恢复", "hint": "总进度 ⋯", "skills": ["course"], "doc": "/course" },
       { "lane": "每周与周期", "name": "开下一周期", "hint": "五步向导", "skills": ["cycle-plan"], "doc": "/control-blocks" },
       { "lane": "回顾", "name": "领域问答", "hint": "X 是什么来着", "skills": ["domain"], "doc": "/domain" },

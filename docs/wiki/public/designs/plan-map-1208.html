@@ -1,0 +1,275 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>做计划与学习地图</title><style>
+:root{--g1:#fbfbfa;--g2:#f5f5f4;--g3:#efefee;--g4:#e8e8e7;--g6:#e6e6e4;--g7:#d9d9d6;--g8:#bcbcb8;--g11:#63635f;--g12:#1f2124;--a3:#eaf5fd;--a4:#d6ecfb;--a9:#1aa3ff;--a11:#0a65a0;--done:#2f7a50;--done-bg:#e6f3ec;--aux:#9a6a12;--aux-bg:#fbf1dc;--card:#fff;--side:#f3f3f1;--warn:#b3541e;--warn-bg:#fcece2}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e7;font:14px/20px -apple-system,"PingFang SC",sans-serif;color:var(--g12)}
+.doc{max-width:1320px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:44px 0 6px}
+.lead{color:var(--g11);margin:0 0 14px;max-width:116ch}.lead b{color:var(--g12)}
+.note{font-size:12px;line-height:18px;color:var(--g11);margin-top:8px;max-width:116ch}.note b{color:var(--g12)}
+.new{outline:2px dashed var(--a9);outline-offset:3px;border-radius:8px}
+.win{width:1180px;height:640px;background:var(--g1);border:1px solid var(--g7);border-radius:10px;overflow:hidden;display:flex;box-shadow:0 2px 12px rgba(0,0,0,.06);position:relative}
+.side{width:248px;flex:none;background:var(--side);border-right:1px solid var(--g6);display:flex;flex-direction:column;padding:10px 8px;font-size:13px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 12px}.brand i{width:40px;height:40px;border-radius:20px;background:var(--g4)}.brand b{font-size:20px}
+.srch{height:30px;border:1px solid var(--g7);border-radius:7px;background:var(--card);margin:0 2px 10px;display:flex;align-items:center;padding:0 8px;color:var(--g11)}.srch span{margin-left:auto;font-size:12px;color:var(--g8)}
+.it{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:7px;white-space:nowrap}.it .ic{width:16px;text-align:center;color:var(--g11)}
+.it .bd{margin-left:auto;font-size:12px;color:var(--g8)}.it.on{background:var(--g4)}
+.grp{font-size:12px;color:var(--g8);padding:14px 8px 4px;display:flex}.grp span{margin-left:auto}
+.fh{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;font-weight:600}
+.kid{margin-left:15px;border-left:1px solid var(--g6);padding-left:8px;font-size:12.5px}.kid div{height:26px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}.kid .w{color:var(--g8)}.kid .go{margin-left:auto;color:var(--a11)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.top{height:44px;display:flex;align-items:center;gap:14px;padding:0 20px;flex:none;font-size:13px;color:var(--g11)}.top b{color:var(--g12);font-weight:500}.top .sp{flex:1}
+.chat{width:860px;margin:0 auto;flex:1;overflow:hidden;padding-top:6px;position:relative}
+.um{margin:10px 0 10px auto;max-width:70%;background:var(--g3);border-radius:12px;padding:8px 12px;width:fit-content}
+.am{margin:8px 0 14px;line-height:24px}.am p{margin:0 0 8px}
+.comp{width:860px;margin:0 auto 14px;border:1px solid var(--g7);border-radius:16px;background:var(--card);padding:10px 14px}.comp .ph{color:var(--g8);height:22px}.comp .bar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--g11)}.comp .sp{flex:1}
+.fold{font-size:12.5px;color:var(--g11);margin:6px 0}
+/* 今日条 */
+.strip{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;height:40px;padding:0 14px;border:1px solid var(--g7);border-radius:12px;background:var(--card);font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.strip b{font-weight:600}.strip .d{color:var(--g11)}.strip .sep{color:var(--g8)}.strip .sp{flex:1}.strip .open{color:var(--a11)}
+.strip .dot{width:8px;height:8px;border-radius:4px;background:var(--a9)}
+.over{position:absolute;left:0;right:0;top:46px;z-index:3;border:1px solid var(--g7);border-radius:12px;background:var(--card);padding:14px 18px;box-shadow:0 12px 32px rgba(0,0,0,.12);font-size:13px}
+.over h4{margin:0 0 6px;font-size:13px}.over .row{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--g6)}.over .row:first-of-type{border-top:none}.over .row .r{margin-left:auto;color:var(--a11)}
+.over .cols{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}.over .x{position:absolute;right:14px;top:12px;color:var(--g11);font-size:12px}
+.dim{opacity:.45}
+/* 课程草稿卡 */
+.dc{border:1px solid var(--g7);border-radius:12px;background:var(--card);padding:14px 18px;font-size:13px;line-height:20px}
+.dc .hd{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}.dc .hd b{font-size:15px}.dc .hd span{color:var(--g11);font-size:12px}
+.dc .f{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--g6)}.dc .f .k{width:72px;flex:none;color:var(--g11)}.dc .f .v{flex:1}.dc .f .why{color:var(--g8);font-size:12px}
+.dc .f a{color:var(--a11);margin-left:8px;white-space:nowrap}
+.opt{display:flex;flex-direction:column;gap:6px}.opt label{display:flex;gap:8px;align-items:baseline}.opt .rd{width:12px;height:12px;border-radius:6px;border:1.5px solid var(--g8);flex:none;position:relative;top:1px}.opt .rd.on{border:4px solid var(--a9)}.opt small{color:var(--g11);font-size:12px}
+.mini{display:flex;gap:3px;margin-top:6px}.mini i{height:10px;flex:1;border-radius:2px;background:var(--a9);opacity:.6}.mini i.g{background:var(--g6);opacity:1}
+.btns{display:flex;gap:8px;justify-content:flex-end;padding-top:10px;border-top:1px solid var(--g6);margin-top:4px}
+.btn{height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--g7);background:var(--card);display:inline-flex;align-items:center;font-size:13px}.btn.pri{background:var(--a9);border-color:var(--a9);color:#fff}.btn.q{border-color:transparent;color:var(--g11)}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12.5px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1180px}
+.box{border:1px solid var(--g7);border-radius:10px;background:var(--card);padding:12px 16px;font-size:13px}.box h3{margin:0 0 6px;font-size:14px}.box ul{margin:4px 0;padding-left:18px}
+table{border-collapse:collapse;font-size:13px;margin-top:8px;max-width:1180px}td,th{border:1px solid var(--g7);padding:6px 10px;text-align:left;vertical-align:top;background:var(--card)}th{background:var(--g2)}
+/* 地图 */
+.page{flex:1;padding:4px 24px 0;overflow:hidden;display:flex;flex-direction:column}
+.sh{display:flex;align-items:baseline;gap:10px;margin:4px 0 8px}.sh b{font-size:17px}.sh span{font-size:12px;color:var(--g11)}.sh .sp{flex:1}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--g6);margin:0 0 12px;font-size:13px}.tabs span{padding:6px 0;color:var(--g11)}.tabs span.on{color:var(--g12);font-weight:600;border-bottom:2px solid var(--g12)}
+.lg{display:flex;gap:16px;font-size:12px;color:var(--g11);margin-bottom:10px;align-items:center}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lanes{display:grid;grid-template-columns:1.25fr 1.35fr .7fr .85fr;gap:10px;flex:1;min-height:0}
+.lane{background:var(--g2);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.lane h5{margin:0 2px 2px;font-size:12px;color:var(--g11);font-weight:500}
+.lane .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.nd{border-radius:8px;padding:6px 8px;background:var(--card);border:1px solid var(--g6);font-size:12.5px;line-height:17px}
+.nd b{display:block;font-size:13px;font-weight:600}.nd .t{color:var(--g11);font-size:11.5px}
+.nd .pb{height:4px;border-radius:2px;background:var(--g4);margin-top:5px;overflow:hidden}.nd .pb i{display:block;height:100%;background:var(--a9)}
+.nd.now{border-color:var(--a9);background:var(--a3)}.nd.aux{background:var(--aux-bg);border-color:#ecd8ad}.nd.aux .pb i{background:var(--aux)}
+.nd.ghost{background:transparent;border:1px dashed var(--g7);color:var(--g11)}.nd.ghost b{font-weight:500;color:var(--g11)}
+.nd.off{background:var(--card);border-style:solid}.nd.sel{outline:2px solid var(--a9);outline-offset:1px}.nd.rel{border:1.5px solid var(--a9)}
+.drawer{position:absolute;right:0;top:0;bottom:0;width:352px;background:var(--card);border-left:1px solid var(--g7);box-shadow:-8px 0 24px rgba(0,0,0,.06);padding:14px 18px;font-size:13px;overflow:hidden}
+.drawer h3{margin:0;font-size:16px}.drawer .sub{color:var(--g11);font-size:12px;margin:2px 0 10px}.drawer .x{position:absolute;right:16px;top:14px;color:var(--g11)}
+.drawer .st{display:flex;gap:14px;font-size:12px;color:var(--g11);margin-bottom:10px}.drawer .st b{color:var(--g12);font-size:15px;display:block}
+.tree{font-size:12.5px;line-height:22px}.tree .bk{font-weight:600;margin-top:6px}.tree .ch{padding-left:12px;display:flex;gap:6px}.tree .sc{padding-left:28px;display:flex;gap:6px;color:var(--g11)}
+.tree .ok{color:var(--done)}.tree .half{color:var(--a11)}.tree .n{margin-left:auto;color:var(--g8);font-size:11.5px}
+.drawer .links{border-top:1px solid var(--g6);margin-top:10px;padding-top:8px;font-size:12px;color:var(--g11)}.drawer .links a{color:var(--a11);margin-right:10px}
+</style></head><body><div class="doc">
+
+<h1>做计划 · 学习地图 · 总控今日条（12-08 稿）</h1>
+<p class="lead">用户 12-08 定：做计划走<b>方案 B</b>——同一个技能 <code>plan-intake</code>，分<b>课程层</b>（给一本书 / 一门课 / 一份大纲，常用）和<b>路线层</b>（换整条路线，少用）；单本书<b>由学根自己判断属于哪个科目</b>，放进那个科目的文件夹。另加一个能直观看到「我学了什么、学到哪」的<b>学习地图</b>页；总控顶部今日卡改成<b>固定今日条</b>。数据取自真实库（12-08）。</p>
+
+<h2>① 总控：今日卡收成顶部固定一条</h2>
+<p class="lead">今天早上开总控、还没聊几句时，今日卡照旧完整显示（和现在一样）。<b>今日卡整张滚出视野后</b>，对话区顶部出现一条固定的今日条；点它，完整今日卡<b>盖在对话上面展开</b>（不挤开对话、不改滚动位置），再点或按 Esc 收起。今日条上的数字和今日卡同一份数据，勾了马上变。</p>
+<div class="cmp" style="grid-template-columns:1fr">
+<div class="win" style="height:470px">
+ <div class="side">
+  <div class="brand"><i></i><b>学根</b></div>
+  <div class="srch">⌕ 搜索<span>⌘K</span></div>
+  <div class="it on"><span class="ic">⌂</span>总控<span class="bd">1 / 5 项</span></div>
+  <div class="it"><span class="ic">▦</span>计划本<span class="bd">本周 1 / 14 项</span></div>
+  <div class="it"><span class="ic">◎</span>地图</div>
+  <div class="it"><span class="ic">❒</span>书房<span class="bd">3 本在读</span></div>
+  <div class="it"><span class="ic">☑</span>每日必做<span class="bd">1/2</span></div>
+ </div>
+ <div class="main">
+  <div class="top"><b>总控</b> ▾<span class="sp"></span>上下文 34%　···</div>
+  <div class="chat" style="width:820px">
+   <div class="strip new"><span class="dot"></span><b>今天</b><span class="d">12-08 周二 · 主攻日</span><span class="sep">·</span>上课 CTM D4<span class="sep">·</span>阅读 1 / 4<span class="sep">·</span>每日必做 1 / 2<span class="sp"></span><span class="open">展开 ▾</span></div>
+   <div class="um">离散 D5 那个全称肯定前件式我还是没懂，再举个例子</div>
+   <div class="am"><p>好，换一个生活里的例子。规则：「所有下雨天，地面都会湿」——写成 ∀x (下雨(x) → 湿(x))。今天下雨了：下雨(今天)。于是得出：湿(今天)。这就是全称肯定前件式：先把全称规则用到一个具体对象上，再用肯定前件式……</p></div>
+   <div class="um">那它和普通的肯定前件式区别在哪</div>
+   <div class="am"><p>区别只多一步「全称实例化」……</p></div>
+  </div>
+  <div class="comp" style="width:820px"><div class="ph">问学根，或输入 / 查看功能</div><div class="bar">＋<span class="sp"></span>DeepSeek V4.1 Flash Eco　↑</div></div>
+ </div>
+</div>
+<div class="win" style="height:470px">
+ <div class="side">
+  <div class="brand"><i></i><b>学根</b></div>
+  <div class="srch">⌕ 搜索<span>⌘K</span></div>
+  <div class="it on"><span class="ic">⌂</span>总控<span class="bd">1 / 5 项</span></div>
+  <div class="it"><span class="ic">▦</span>计划本</div>
+  <div class="it"><span class="ic">◎</span>地图</div>
+ </div>
+ <div class="main">
+  <div class="top"><b>总控</b> ▾<span class="sp"></span>上下文 34%　···</div>
+  <div class="chat" style="width:820px">
+   <div class="strip"><span class="dot"></span><b>今天</b><span class="d">12-08 周二 · 主攻日</span><span class="sep">·</span>上课 CTM D4<span class="sep">·</span>阅读 1 / 4<span class="sep">·</span>每日必做 1 / 2<span class="sp"></span><span class="open">收起 ▴</span></div>
+   <div class="over new">
+    <span class="x">Esc 收起</span>
+    <div class="cols">
+     <div>
+      <h4>上课</h4>
+      <div class="row">● CTM D4 · Ch3 §3.5–3.6：时间与空间效率、高阶编程<span class="r">开课 →</span></div>
+      <h4 style="margin-top:10px">阅读</h4>
+      <div class="row">☐ 自己读 · C 语言 Ch1 起步 · pp.1–11<span class="r">陪读 →</span></div>
+      <div class="row">☑ 课后读 · 离散 §3.3–3.4</div>
+      <div class="row">☐ 课后读 · CTM Ch1–Ch2<span class="r">陪读 →</span></div>
+      <h4 style="margin-top:10px">每日必做</h4>
+      <div class="row">☑ 锻炼 20 分钟</div><div class="row">☐ 背单词 40 个</div>
+     </div>
+     <div><h4>开课前回想一下</h4><div class="row">CTM D3 · 迭代与递归</div><div class="row">差分表</div></div>
+    </div>
+   </div>
+   <div class="dim"><div class="um">离散 D5 那个全称肯定前件式我还是没懂，再举个例子</div><div class="am"><p>好，换一个生活里的例子……</p></div></div>
+  </div>
+  <div class="comp" style="width:820px"><div class="ph">问学根，或输入 / 查看功能</div><div class="bar">＋<span class="sp"></span>DeepSeek V4.1 Flash Eco　↑</div></div>
+ </div>
+</div>
+</div>
+<p class="note"><b>规则</b>：今日条和今日卡同宽（总控内容宽），高 40px；只在今日卡完全看不见时出现（用 IntersectionObserver 看今日卡）；展开层最高到对话区的 70%，超出在层里滚动；展开时对话变淡、不能点，点层外任何地方收起。今日条上只放四样：日期·日子类型、上课、阅读 已做/总数、每日必做 已做/总数（没有的那项不显示）。<b>顺带要查</b>：回答输出时往上翻会被拉回底部（<code>use-follow-bottom.ts</code>）——开单前先在测试窗口复现，是 bug 就一起修。</p>
+
+<h2>② 给一本书 / 一门课做计划（课程层）</h2>
+<p class="lead">在总控里说「帮我把 Sipser 排成计划」，或把 PDF / 课表链接拖进来。学根读书名和目录，<b>自己判断属于哪个科目</b>，然后在对话里出一张<b>课程草稿卡</b>。点「接受，建课」之前什么都不写；接受后走现有的建课和排期流程，「这次改了」里记一条，可以撤销。</p>
+<div class="win" style="height:600px">
+ <div class="side">
+  <div class="brand"><i></i><b>学根</b></div>
+  <div class="srch">⌕ 搜索<span>⌘K</span></div>
+  <div class="it on"><span class="ic">⌂</span>总控</div>
+  <div class="it"><span class="ic">▦</span>计划本</div>
+  <div class="it"><span class="ic">◎</span>地图</div>
+  <div class="it"><span class="ic">❒</span>书房</div>
+  <div class="grp">科目<span>＋</span></div>
+  <div class="fh">⌄ 编程语言与编程范式</div><div class="kid"><div><span class="w">今天</span>D4 效率、高阶编程<span class="go">开课</span></div></div>
+  <div class="fh">⌄ 离散数学</div><div class="kid"><div><span class="w">周一</span>D6 直接证明与反例</div></div>
+  <div class="fh new" style="color:var(--g11);font-weight:500">› 计算理论 <span style="font-size:11px;color:var(--a11)">（接受后新建）</span></div>
+ </div>
+ <div class="main">
+  <div class="top"><b>总控</b> ▾<span class="sp"></span>···</div>
+  <div class="chat" style="width:820px">
+   <div class="um">帮我把 Sipser 那本计算理论排成计划</div>
+   <div class="fold">▸ 读了书页和目录 · 3 步</div>
+   <div class="am"><p>这本是《计算理论导引》（Sipser 第 3 版），目录 0–10 章。按你的路线，计算理论是 C3 主项；下面是草稿，你看一下。</p></div>
+   <div class="dc new">
+    <div class="hd"><b>课程草稿 · 计算理论导引（Sipser）</b><span>还没写进库</span></div>
+    <div class="f"><span class="k">科目</span><span class="v">计算理论 <span class="why">· 新科目，接受后在侧栏建「计算理论」文件夹，书挪进 raw/library/theory-of-computation/（已在） · 依据：书名、目录，路线 v19 C3 主项</span></span><a>改</a></div>
+    <div class="f"><span class="k">放在哪</span><span class="v opt">
+      <label><span class="rd on"></span>按路线：C3 主项<small>　C2 之后开始，排期日期到开 C3 时才定；现在只记成 C3 的主线资料</small></label>
+      <label><span class="rd"></span>现在就学（不进路线）<small>　周六低强度日，每次 ≤ 45 分钟</small></label>
+      <label><span class="rd"></span>只放进书房<small>　不排课，想读再读</small></label>
+    </span></div>
+    <div class="f"><span class="k">课次</span><span class="v">12 次课，按目录 Ch0–Ch7 切（Ch8–10 列进「明确缺口」）；每节课：听讲 + 练习 + 检查理解
+      <div class="mini"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></span><a>看课次</a></div>
+    <div class="f"><span class="k">排期</span><span class="v">周二、周四深度块，约 6 周 · 和现有的课不冲突</span></div>
+    <div class="btns"><span class="btn q">不要了</span><span class="btn">改一下再说</span><span class="btn pri">接受，记进路线</span></div>
+   </div>
+  </div>
+  <div class="comp" style="width:820px"><div class="ph">问学根，或输入 / 查看功能</div><div class="bar">＋<span class="sp"></span>↑</div></div>
+ </div>
+</div>
+<p class="note">主按钮的字跟着「放在哪」变：按路线 →「接受，记进路线」（写进 route.md 的资料表，开 C3 时由「开周期」建课）；现在就学 →「接受，建课」（建课程页 + 排期）；只放进书房 →「接受，放进书房」。</p>
+
+<table>
+<tr><th>你给的</th><th>学根怎么判断科目</th><th>课次怎么切</th><th>草稿卡多出的一行</th></tr>
+<tr><td>一本书（PDF / 书房里的书）</td><td>先比对已有科目页（名字、<code>related</code>、资料清单）；对不上再看路线里的科目名；都对不上就提一个新科目名，卡上标「新科目」，可改</td><td>按书页 <code>## 目录</code>（没有就先补目录），约 40 页一次课，删的章节列进「明确缺口」</td><td>—</td></tr>
+<tr><td>一门课（MIT 课表、视频课链接）</td><td>同上，看课名和讲次标题</td><td>一讲一次课；作业 / 习题课算练习</td><td>「练习：6 次作业（课表第 n 行）」</td></tr>
+<tr><td>有截止日的（考试大纲）</td><td>同上</td><td>按大纲条目切</td><td><span style="color:var(--warn)">排不下时</span>：「14 次课要 7 周，截止前只有 5 周」→ 三选一：加上课日 / 删减 / 推迟截止</td></tr>
+<tr><td>判断不了</td><td colspan="3">卡上「科目」一行写「没认出来」，列 2–3 个最接近的科目让你点；不猜着建新科目</td></tr>
+</table>
+
+<h2>③ 换整条路线（路线层）：照 12-06 稿，写库范围缩小</h2>
+<p class="lead">导入《计算机知识体系》这种多周期路线，仍走 <a href="plan-model-1206.html" target="_blank">plan-model-1206</a> 的四步（丢文件 → 核对结构 → 排顺序、按资料估长度 → 逐门填资料）。<b>12-08 改</b>：全部确认后<b>只写路线页</b>——<code>wiki/cycles/route.md</code> 的周期表（日期按资料估算）+ 新的「资料」表（每门科目的主线书、练习来源）。下一周期的周期页、课程页和排期，等那个周期开始时由现有「开周期」向导读资料表来建；没有科目页的科目，那时再建科目页。</p>
+
+<h2>④ 学习地图（新页，侧栏「地图」）</h2>
+<p class="lead">一眼看全：我学的东西分几大块、每块里有哪些科目、哪些在学 / 学过 / 预读 / 还没开始、每门学到哪。分块用你的《计算机知识地图分类依据》的四层（科目页 frontmatter 的 <code>layer</code>，已有）；路线里还没有科目页的科目用虚线框占位。点一个科目，右边抽屉展开它的<b>结构树：书 → 章 → 节</b>，每节标学过 / 讲了一半 / 没学和知识点数；和它相关的科目（<code>related</code>）在图上加蓝框。</p>
+<div class="win" style="height:720px">
+ <div class="side">
+  <div class="brand"><i></i><b>学根</b></div>
+  <div class="srch">⌕ 搜索<span>⌘K</span></div>
+  <div class="it"><span class="ic">⌂</span>总控<span class="bd">1 / 5 项</span></div>
+  <div class="it"><span class="ic">▦</span>计划本</div>
+  <div class="it on new"><span class="ic">◎</span>地图</div>
+  <div class="it"><span class="ic">❒</span>书房</div>
+  <div class="it"><span class="ic">☑</span>每日必做</div>
+  <div class="grp">科目<span>＋</span></div>
+  <div class="fh">› 编程语言与编程范式</div><div class="fh">› 离散数学</div>
+ </div>
+ <div class="main">
+  <div class="page" style="padding-right:376px;padding-left:16px">
+   <div class="sh"><b>学习地图</b><span>计算机知识体系 v19 · 26 门科目 · 在学 2 · 预读 2 · 知识点 40</span><span class="sp"></span></div>
+   <div class="tabs"><span class="on">科目</span><span>路线</span></div>
+   <div class="lg"><span><i style="background:var(--a3);border:1px solid var(--a9)"></i>在学（主项）</span><span><i style="background:var(--aux-bg);border:1px solid #ecd8ad"></i>预读（辅助）</span><span><i style="background:var(--done-bg);border:1px solid var(--done)"></i>学过</span><span><i style="border:1px dashed var(--g8)"></i>还没开始</span></div>
+   <div class="lanes">
+    <div class="lane"><h5>A 数学与理论基础</h5>
+     <div class="nd now sel"><b>离散数学</b><span class="t">C1 主项 · 5/15 课 · 13 知识点</span><div class="pb"><i style="width:33%"></i></div></div>
+     <div class="nd now"><b>编程语言与编程范式</b><span class="t">C1 主项 · 3/14 课 · 15 知识点</span><div class="pb"><i style="width:21%"></i></div></div>
+     <div class="nd aux rel"><b>数据结构与算法</b><span class="t">C1 预读 · 1/14 节 · 3 知识点</span><div class="pb"><i style="width:7%"></i></div></div>
+     <div class="two">
+      <div class="nd ghost rel"><b>计算理论</b><span class="t">C3 · Sipser</span></div>
+      <div class="nd ghost"><b>编程语言理论</b><span class="t">C5</span></div>
+      <div class="nd ghost"><b>概率统计</b><span class="t">C6</span></div>
+      <div class="nd ghost rel"><b>形式化方法</b><span class="t">C8</span></div>
+     </div>
+    </div>
+    <div class="lane"><h5>B 计算系统</h5>
+     <div class="nd aux"><b>C 与系统编程</b><span class="t">C1 预读 · 1/11 章 · 2 知识点</span><div class="pb"><i style="width:9%"></i></div></div>
+     <div class="two">
+      <div class="nd ghost"><b>计算机体系结构</b><span class="t">C3</span></div><div class="nd ghost"><b>操作系统</b><span class="t">C4</span></div>
+      <div class="nd ghost"><b>并发编程</b><span class="t">C4</span></div><div class="nd ghost"><b>编译原理</b><span class="t">C5</span></div>
+      <div class="nd ghost"><b>计算机网络</b><span class="t">C6</span></div><div class="nd ghost"><b>数据库系统</b><span class="t">C7</span></div>
+      <div class="nd ghost"><b>存储系统</b><span class="t">C7</span></div><div class="nd ghost"><b>分布式系统</b><span class="t">C8</span></div>
+      <div class="nd ghost"><b>虚拟化与云计算</b><span class="t">C9</span></div><div class="nd ghost"><b>系统安全</b><span class="t">C9</span></div>
+      <div class="nd ghost"><b>并行与异构计算</b><span class="t">C11</span></div><div class="nd ghost"><b>性能工程</b><span class="t">C11</span></div>
+     </div>
+    </div>
+    <div class="lane"><h5>C 计算方法与交互</h5>
+     <div class="nd off"><b>人工智能与机器学习</b><span class="t">路线外 · 知识点 3</span></div>
+     <div class="nd off"><b>计算机图形与视觉</b><span class="t">路线外</span></div>
+    </div>
+    <div class="lane"><h5>D 工程与职业能力</h5>
+     <div class="nd off"><b>可靠性与可观测性</b><span class="t">路线外 · 知识点 2</span></div>
+     <div class="nd ghost"><b>软件工程</b><span class="t">C10 · 知识点 2</span></div>
+     <div class="nd ghost"><b>系统设计</b><span class="t">C10</span></div>
+     <div class="nd ghost"><b>系统研究方法</b><span class="t">C12</span></div>
+     <div class="nd ghost"><b>学术英语与技术写作</b><span class="t">C12</span></div>
+    </div>
+   </div>
+  </div>
+  <div class="drawer new">
+   <span class="x">✕</span>
+   <h3>离散数学</h3>
+   <div class="sub">A 数学与理论基础 · C1 主项 · 周一、周三深度块</div>
+   <div class="st"><span><b>5 / 15</b>课</span><span><b>13</b>知识点</span><span><b>01-12</b>预计学完</span></div>
+   <div class="tree">
+    <div class="bk">Epp · Discrete Mathematics（主线）</div>
+    <div class="ch ok">✓ Ch1 Speaking Mathematically<span class="n">3 个知识点</span></div>
+    <div class="ch ok">✓ Ch2 Logic of Compound Statements<span class="n">4</span></div>
+    <div class="ch half">◐ Ch3 Logic of Quantified Statements<span class="n">4</span></div>
+    <div class="sc"><span class="ok">✓</span> §3.1–3.2 谓词与量词</div>
+    <div class="sc"><span class="half">◐</span> §3.3–3.4 多重量词、全称肯定前件式 · 讲了一半</div>
+    <div class="ch">○ Ch4 数论与证明方法<span class="n">D6–D7</span></div>
+    <div class="ch">○ Ch5 数列、归纳与递归<span class="n">D8–D9</span></div>
+    <div class="ch" style="color:var(--g8)">… Ch6–Ch10（5 章，D10–D15）</div>
+    <div class="bk" style="font-weight:500;color:var(--g11)">Davies · A Cool Brisk Walk（预习，没排）</div>
+   </div>
+   <div class="links">相关：<a>数据结构与算法</a><a>计算理论</a><a>形式化方法</a><br><a style="display:inline-block;margin-top:6px">打开科目页 →</a></div>
+  </div>
+ </div>
+</div>
+<p class="note"><b>数据都已有</b>：分块 = 科目页 <code>layer</code>；状态和周期 = 路线页 + 周期页；课次进度 = 课程页排期（同计划本）；书 → 章 → 节 = 书页 <code>## 目录</code> 对上课程页的课次；知识点数 = 概念目录里的页数；路线里还没有科目页的 = 路线页科目名（虚线框）。新科目由 ② 的草稿卡建时一并写 <code>layer</code>。<b>「路线」页签</b> = 12-06 稿 ③ 的周期视图（#283），搬到这里，计划本不再加页签。地图只读，不在这里改计划；「打开科目页 →」去改。</p>
+
+<h2>拆单（批了再补逐行）</h2>
+<table>
+<tr><th>顺序</th><th>单</th><th>谁</th></tr>
+<tr><td>1</td><td>总控今日条（core 判断今日卡是否可见 + Bear 今日条 / 展开层）；先复现「回答时往上翻被拉回」</td><td>DeepSeek</td></tr>
+<tr><td>2</td><td>课程草稿：<code>plan-draft.mjs</code> 课程层（草稿 JSON、按目录估课次、check 撞课、accept 三种去处）+ 数据种类</td><td>DeepSeek</td></tr>
+<tr><td>3</td><td><code>plan-intake</code> 技能：认科目、切课次、出草稿卡</td><td>Claude</td></tr>
+<tr><td>4</td><td>课程草稿卡（Bear，对话里）</td><td>DeepSeek</td></tr>
+<tr><td>5</td><td>学习地图：数据（<code>map.subjects</code>、<code>map.tree</code>）→ 页面 + 抽屉</td><td>DeepSeek</td></tr>
+<tr><td>6</td><td>路线层：#281（缩到只写路线 + 资料表）→ #283（路线页签放进地图）→ #284</td><td>DeepSeek / Claude</td></tr>
+</table>
+<p class="note">每张单最后一步更新文档站对应页（总控、计划本、新增「学习地图」页、技能页）。</p>
+
+</div></body></html>
