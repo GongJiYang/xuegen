@@ -20,6 +20,12 @@ describe("useNavPage", () => {
     expect(window.localStorage.getItem(NAV_PAGE_KEY)).toBe("routine");
   });
 
+  it("存的 map 读回来还是 map", () => {
+    window.localStorage.setItem(NAV_PAGE_KEY, "map");
+    const { result } = renderHook(() => useNavPage());
+    expect(result.current[0]).toBe("map");
+  });
+
   it("坏存档回到会话页", () => {
     window.localStorage.setItem(NAV_PAGE_KEY, "not-a-page");
     const { result } = renderHook(() => useNavPage());

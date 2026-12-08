@@ -29,6 +29,10 @@ describe("showBlock", () => {
     expect(visible("routine")).toEqual(["routine"]);
   });
 
+  it("map 页自己画地图，总控各块都不画", () => {
+    expect(visible("map")).toEqual([]);
+  });
+
   it("cards 块在 routine 页以外都不画（卡片已挪进技能与设置）", () => {
     for (const section of ["today", "planbook", "shelf", "routine", "subject"] as const) {
       expect(visible(section)).not.toContain("cards");

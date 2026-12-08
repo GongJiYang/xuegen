@@ -6049,6 +6049,49 @@
   [data-skin="bear"] .bear-sp-reader { border-left:none; padding-left:0; border-top:1px solid var(--hairline); padding-top:var(--sp-3); }
 }
 
+/* 学习地图（plan-map-1208 ④）：比科目页宽，四列 + 右侧抽屉 */
+[data-skin="bear"] .bear-map { position:relative; }
+[data-skin="bear"] .bear-map-inner { max-width:1120px; margin:0 auto; padding:12px 12px 24px; }
+[data-skin="bear"] .bear-map[data-drawer] .bear-map-inner { padding-right:368px; }
+[data-skin="bear"] .bear-map-legend { display:flex; flex-wrap:wrap; gap:var(--sp-4); margin:var(--sp-3) 0; padding:0 12px; list-style:none; font-size:var(--fs-1); color:var(--soft); }
+[data-skin="bear"] .bear-map-legend i { display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:3px; vertical-align:-1px; border:1px solid var(--gray-7); }
+[data-skin="bear"] .bear-map-lanes { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:var(--sp-3); }
+[data-skin="bear"] .bear-map-lane { background:var(--gray-2); border-radius:10px; padding:var(--sp-2); min-width:0; }
+[data-skin="bear"] .bear-map-lane h3 { margin:0 2px var(--sp-2); font-size:var(--fs-1); font-weight:500; color:var(--soft); }
+[data-skin="bear"] .bear-map-nodes { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:6px; }
+[data-skin="bear"] .bear-map-node { display:flex; flex-direction:column; gap:2px; text-align:left; padding:6px 8px; border-radius:8px; border:1px solid var(--gray-6); background:var(--card); font:inherit; font-size:var(--fs-1); line-height:17px; color:var(--ink); cursor:pointer; }
+[data-skin="bear"] .bear-map-node b { font-size:13px; font-weight:600; }
+[data-skin="bear"] .bear-map-node span { color:var(--soft); }
+[data-skin="bear"] .bear-map-node:hover:not(:disabled) { border-color:var(--gray-8); }
+[data-skin="bear"] .bear-map-node:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
+[data-skin="bear"] .bear-map-node[data-state="now"], [data-skin="bear"] .bear-map-legend i[data-state="now"] { background:var(--accent-3); border-color:var(--accent-9); }
+[data-skin="bear"] .bear-map-node[data-state="aux"], [data-skin="bear"] .bear-map-legend i[data-state="aux"] { background:color-mix(in srgb, var(--warn-9) 14%, var(--card)); border-color:var(--warn-9); }
+[data-skin="bear"] .bear-map-node[data-state="done"], [data-skin="bear"] .bear-map-legend i[data-state="done"] { background:color-mix(in srgb, var(--done-11) 12%, var(--card)); border-color:var(--done-11); }
+[data-skin="bear"] .bear-map-node[data-ghost], [data-skin="bear"] .bear-map-legend i[data-state="todo"] { background:transparent; border-style:dashed; border-color:var(--gray-7); cursor:default; }
+[data-skin="bear"] .bear-map-node[data-ghost] b { font-weight:500; color:var(--soft); }
+[data-skin="bear"] .bear-map-node[data-selected] { outline:2px solid var(--accent-9); outline-offset:1px; }
+[data-skin="bear"] .bear-map-node[data-related] { border:1.5px solid var(--accent-9); }
+[data-skin="bear"] .bear-map-bar { display:block; height:4px; margin-top:4px; border-radius:2px; background:var(--gray-4); overflow:hidden; }
+[data-skin="bear"] .bear-map-bar > i { display:block; height:100%; background:var(--accent-9); }
+[data-skin="bear"] .bear-map-node[data-state="aux"] .bear-map-bar > i { background:var(--warn-9); }
+[data-skin="bear"] .bear-map-drawer { position:absolute; top:0; right:0; bottom:0; width:352px; overflow-y:auto; padding:14px 18px; background:var(--card); border-left:1px solid var(--gray-6); box-shadow:-8px 0 24px rgb(0 0 0 / 0.06); font-size:var(--fs-2); }
+[data-skin="bear"] .bear-map-drawer h3 { margin:0; font-size:16px; }
+[data-skin="bear"] .bear-map-x { position:absolute; top:12px; right:14px; border:0; background:none; color:var(--soft); cursor:pointer; }
+[data-skin="bear"] .bear-map-stats { display:flex; gap:var(--sp-4); margin:var(--sp-3) 0; }
+[data-skin="bear"] .bear-map-stats dt { font-size:var(--fs-1); color:var(--soft); }
+[data-skin="bear"] .bear-map-stats dd { margin:0; font-size:15px; font-weight:600; }
+[data-skin="bear"] .bear-map-book h4 { margin:var(--sp-3) 0 var(--sp-1); font-size:13px; }
+[data-skin="bear"] .bear-map-book ul { margin:0; padding:0; list-style:none; font-size:12.5px; line-height:22px; }
+[data-skin="bear"] .bear-map-book li { display:grid; grid-template-columns:16px minmax(0,1fr) auto; column-gap:6px; align-items:baseline; }
+[data-skin="bear"] .bear-map-book li > small { margin-left:auto; color:var(--soft); }
+[data-skin="bear"] .bear-map-book li > ul { grid-column:1 / -1; padding-left:22px; color:var(--soft); }
+[data-skin="bear"] .bear-map-mark::before { content:"○"; color:var(--faint); }
+[data-skin="bear"] [data-mark="done"] > .bear-map-mark::before { content:"✓"; color:var(--done-11); }
+[data-skin="bear"] [data-mark="partial"] > .bear-map-mark::before { content:"◐"; color:var(--accent-11); }
+[data-skin="bear"] .bear-map-rel { margin-top:var(--sp-3); padding-top:var(--sp-2); border-top:1px solid var(--gray-6); font-size:var(--fs-1); color:var(--soft); }
+[data-skin="bear"] .bear-map-rel button { margin-left:var(--sp-2); }
+[data-skin="bear"] .bear-map-open { display:inline-block; margin-top:var(--sp-2); }
+
 /* 每日必做页（routine-1205 ②，返修 #329）：和书房页一样装进 Block、铺满主区宽度。 */
 [data-skin="bear"] .bear-rt { width: 100%; padding: var(--sp-2) 0 0; }
 [data-skin="bear"] .bear-rt-h3 { font-size: 14px; line-height: 20px; margin: 24px 0 2px; }

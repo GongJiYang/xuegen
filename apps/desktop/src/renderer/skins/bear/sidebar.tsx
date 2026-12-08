@@ -11,7 +11,7 @@ import { strings } from "../../core/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import logo from "./assets/xuegen-head.png";
-import { IconBook, IconCalendar, IconGear, IconHome, IconPlus, IconRoutine } from "./side-icons.js";
+import { IconBook, IconCalendar, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
 
 function Item(props: {
   label: string;
@@ -80,9 +80,7 @@ export function BearSidebar(props: {
   useEffect(() => {
     const main = mainRef.current;
     if (main === null) return;
-    const update = (): void => {
-      setMore(main.scrollHeight - main.scrollTop - main.clientHeight > 1);
-    };
+    const update = (): void => setMore(main.scrollHeight - main.scrollTop - main.clientHeight > 1);
     update();
     main.addEventListener("scroll", update);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
@@ -199,6 +197,13 @@ export function BearSidebar(props: {
           collapsed={collapsed}
           badge={badge("week", "本周 ")}
           onClick={() => onPage("planbook")}
+        />
+        <Item
+          label={navStrings.map}
+          icon={<IconMap />}
+          active={page === "map"}
+          collapsed={collapsed}
+          onClick={() => onPage("map")}
         />
         <Item
           label={navStrings.shelf}
