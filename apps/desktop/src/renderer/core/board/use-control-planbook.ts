@@ -45,6 +45,7 @@ import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import type { BookSession } from "../shelf-book/use-book-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
+import { useHistory } from "../history/use-history.js";
 import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
 import { usePlanDrafts } from "../plan-draft/use-plan-drafts.js";
 import { useDigestReader } from "./use-digest-reader.js";
@@ -129,15 +130,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     isControl: control.isControl,
     fold,
   });
-  const courseStop = useCourseStop(
-    courses.state.status === "ready" ? courses.state.value : null,
-    () => {
-      plan.plan.reload();
-      courses.reload();
-      calendar.resource.reload();
-      cycle.reload();
-    },
-  );
   const drafts = useDraftsPanel(reading.shelf);
   const planDrafts = usePlanDrafts({ enabled: control.isControl, streaming: controller.streaming, send: controller.send });
   const bookNames = bookShorts(
@@ -163,6 +155,25 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     verifiedOn: input.verifiedOn,
   });
   const names = cycle.today.state.status === "ready" ? cycle.today.state.value.names : NO_NAMES;
+  const courseStop = useCourseStop(
+    courses.state.status === "ready" ? courses.state.value : null,
+    () => {
+      plan.plan.reload();
+      courses.reload();
+      calendar.resource.reload();
+      cycle.reload();
+    },
+  );
+  const history = useHistory(
+    { today, tzOffsetMinutes: new Date().getTimezoneOffset(), names, books: bookNames },
+    () => {
+      courses.reload();
+      calendar.resource.reload();
+      cycle.reload();
+      plan.plan.reload();
+      reading.reload();
+    },
+  );
   const terms = useTerms(control.isControl, today, names);
   const recall = useRecall({
     enabled: control.isControl,
@@ -308,6 +319,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onOpenDomain: (id, title, question) => input.domainSession.open(id, title, question),
     ...(nextCycle === undefined ? {} : { nextCycle }),
     courseStop,
+    history,
   };
   return {
     panelShowCard: shownDay === null && plan.card !== null,
