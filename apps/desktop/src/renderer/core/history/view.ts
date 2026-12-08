@@ -198,10 +198,13 @@ function manualRow(entry: HistoryEntry, ctx: HistoryContext): HistoryRow {
   };
 }
 
+/** Day-to-day 「每日必做」 ticks / edits are not changes worth listing here. */
+const ROUTINE_PREFIX = "每日必做：";
+
 /** 「手工整理」rows, newest first; never undoable here. */
 export function manualRows(entries: HistoryEntry[], ctx: HistoryContext): HistoryRow[] {
   return [...entries]
-    .filter((entry) => entry.manual)
+    .filter((entry) => entry.manual && !entry.text.startsWith(ROUTINE_PREFIX))
     .sort(byNewest)
     .map((entry) => manualRow(entry, ctx));
 }

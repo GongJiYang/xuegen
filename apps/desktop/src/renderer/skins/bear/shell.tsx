@@ -212,7 +212,7 @@ export function Shell(props: ShellProps) {
           thinkingLevels={props.thinkingLevels}
           onSelectThinking={props.onSelectThinking}
           onNewSession={props.onNewSession}
-          onOpenSessions={props.onOpenSessions}
+          onOpenSessions={props.onOpenSessions} history={props.history}
           focusMode={focusMode}
           onToggleFocus={props.onToggleFocus}
         />

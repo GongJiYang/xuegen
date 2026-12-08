@@ -137,6 +137,14 @@ describe("historyDays", () => {
     ]);
   });
 
+  it("drops 每日必做 ticks and edits from the manual list", () => {
+    const manual = [
+      entry({ id: "r1", at: "2026-11-17T18:00:00+08:00", verb: null, slug: null, text: "每日必做：勾了「练字」", manual: true }),
+      entry({ id: "m1", at: "2026-11-17T09:00:00+08:00", verb: null, slug: null, text: "改个名字", manual: true }),
+    ];
+    expect(manualRows(manual, ctx).map((item) => item.ids[0])).toEqual(["m1"]);
+  });
+
   it("orders days and rows newest first and labels today", () => {
     const days = historyDays(
       [

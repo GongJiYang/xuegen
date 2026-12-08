@@ -6305,3 +6305,88 @@
     animation: none;
   }
 }
+
+/* 改动记录弹框（history-1118 B/C，⋯ 菜单入口） */
+[data-skin="bear"] .bear-hist {
+  width: min(640px, calc(100vw - 2 * var(--sp-5)));
+}
+[data-skin="bear"] .bear-hist-cap {
+  margin-right: auto;
+  margin-left: var(--sp-3);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-hist-body {
+  display: flex;
+  flex-direction: column;
+}
+[data-skin="bear"] .bear-hist-daytitle {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-hist-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+[data-skin="bear"] .bear-hist-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+[data-skin="bear"] .bear-hist-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+  min-width: 0;
+}
+[data-skin="bear"] .bear-hist-title {
+  font-weight: 600;
+}
+[data-skin="bear"] .bear-hist-note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-hist-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+  visibility: hidden;
+}
+[data-skin="bear"] .bear-hist-row:hover .bear-hist-hint {
+  visibility: visible;
+}
+[data-skin="bear"] .bear-hist-act {
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-hist-gray {
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-hist-error {
+  color: var(--danger);
+}
+[data-skin="bear"] .bear-hist-fold {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-hist-fold summary {
+  cursor: pointer;
+}
+[data-skin="bear"] .bear-hist-more {
+  align-self: flex-start;
+  margin-top: 12px;
+}
