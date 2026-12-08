@@ -284,7 +284,7 @@ function reportLine(entry) {
 
 // ---- 写路线页 ----
 
-function practiceText(practice) {
+export function practiceText(practice) {
   if (practice === "book") return "书里的习题";
   if (practice === "list") return "题单";
   if (practice === "tutor") return "学根出题";
@@ -320,7 +320,7 @@ function splitRow(line) {
 const MATERIAL_HEADER = "| 科目 | 周期 | 主线 | 练习 | 课次 |";
 const MATERIAL_SEP = "|---|---|---|---|---|";
 
-function upsertMaterialRow(text, entry, report) {
+export function upsertMaterialRow(text, entry, report) {
   const row = materialRow(entry, report);
   const subject = entry.subject.name;
   const lines = text.split("\n");

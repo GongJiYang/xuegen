@@ -1,0 +1,771 @@
+#!/usr/bin/env node
+// 做计划 · 路线层草稿：估每门科目的课次与每个周期的长度，确认后只写 wiki/cycles/route.md。
+// 草稿放 <库根>/wiki/plans/.routes/<slug>.json；课程层草稿（.drafts）与界面不在本脚本范围。
+//   node route-draft.mjs list   <库根> [--json]
+//   node route-draft.mjs show   <库根> <slug> [--today YYYY-MM-DD] [--json]
+//   node route-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]
+//   node route-draft.mjs drop   <库根> <slug> [--json]
+// 无第三方依赖；jj 提交复用 course 技能的 jj.mjs。
+import { readFile, readdir, writeFile, unlink, mkdir } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { addDays, isValidDate, weekday } from "../course/course-schedule.mjs";
+import { parseToc } from "../reading/book-toc.mjs";
+import { loadRoute, parseRoute } from "../cycle-plan/cycle.mjs";
+import { estimateLessons, upsertMaterialRow } from "./plan-draft.mjs";
+import { jjCommit } from "../course/close/jj.mjs";
+
+const PRACTICES = ["book", "list", "tutor"];
+const MATERIAL_HEADER = "| 周期 | 开始 | 结束 | 主项 | 辅助（下周期主项） | 状态 |";
+const MATERIAL_SEP = "|---|---|---|---|---|---|";
+
+// ---- 纯函数 ----
+
+function isPositiveInt(value) {
+  return Number.isInteger(value) && value > 0;
+}
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim() !== "");
+}
+
+/** JSON.parse + 路线草稿字段校验；不合法抛 Error（中文消息，带 name 与字段名）。 */
+export function parseRouteDraft(text, name = "路线草稿") {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${name} 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(`${name} 必须是 JSON 对象`);
+  }
+  if (data.version !== 1) throw new Error(`${name} 的 version 必须是 1`);
+  if (typeof data.title !== "string" || data.title.trim() === "") {
+    throw new Error(`${name} 缺少 title`);
+  }
+  const source = data.source;
+  if (source === null || typeof source !== "object" || Array.isArray(source)) {
+    throw new Error(`${name} 缺少 source`);
+  }
+  if (typeof source.ref !== "string" || source.ref.trim() === "") {
+    throw new Error(`${name} 的 source 缺少 ref`);
+  }
+  if (!isPositiveInt(data.cycleWeeks)) throw new Error(`${name} 的 cycleWeeks 必须是正整数`);
+  if (!isPositiveInt(data.deepPerWeek)) throw new Error(`${name} 的 deepPerWeek 必须是正整数`);
+  if (data.recovery !== null) {
+    if (data.recovery === undefined || typeof data.recovery !== "object" || Array.isArray(data.recovery)) {
+      throw new Error(`${name} 的 recovery 必须是对象或 null`);
+    }
+    if (!isPositiveInt(data.recovery.every)) throw new Error(`${name} 的 recovery.every 必须是正整数`);
+    if (!isPositiveInt(data.recovery.weeks)) throw new Error(`${name} 的 recovery.weeks 必须是正整数`);
+  }
+  if (!Array.isArray(data.cycles) || data.cycles.length === 0) {
+    throw new Error(`${name} 的 cycles 必须是非空数组`);
+  }
+  const seen = new Set();
+  for (const cycle of data.cycles) {
+    if (cycle === null || typeof cycle !== "object" || Array.isArray(cycle)) {
+      throw new Error(`${name} 的 cycles 每一项必须是对象`);
+    }
+    if (typeof cycle.id !== "string" || !/^C\d+$/.test(cycle.id)) {
+      throw new Error(`${name} 的 cycles 里 id 必须是 C 加数字：${cycle.id}`);
+    }
+    if (seen.has(cycle.id)) throw new Error(`${name} 的 cycles 里 id 重复：${cycle.id}`);
+    seen.add(cycle.id);
+    if (!isStringArray(cycle.main) || cycle.main.length === 0) {
+      throw new Error(`${name} 的 ${cycle.id} 的 main 必须是非空字符串数组`);
+    }
+    if (!Array.isArray(cycle.aux) || !cycle.aux.every((item) => typeof item === "string")) {
+      throw new Error(`${name} 的 ${cycle.id} 的 aux 必须是字符串数组`);
+    }
+  }
+  if (!Array.isArray(data.materials)) {
+    throw new Error(`${name} 的 materials 必须是数组`);
+  }
+  for (const material of data.materials) {
+    if (material === null || typeof material !== "object" || Array.isArray(material)) {
+      throw new Error(`${name} 的 materials 每一项必须是对象`);
+    }
+    if (typeof material.subject !== "string" || material.subject.trim() === "") {
+      throw new Error(`${name} 的 materials 缺少 subject`);
+    }
+    if (typeof material.title !== "string" || material.title.trim() === "") {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 缺少 title`);
+    }
+    const shelf = material.shelf ?? null;
+    const ref = material.ref ?? null;
+    if (!(shelf === null || typeof shelf === "string")) {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 的 shelf 必须是字符串或 null`);
+    }
+    if (!(ref === null || typeof ref === "string")) {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 的 ref 必须是字符串或 null`);
+    }
+    if (shelf === null && ref === null) {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 的 shelf 和 ref 不能都是 null`);
+    }
+    const chapters = material.chapters ?? null;
+    if (!(chapters === null || isStringArray(chapters))) {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 的 chapters 必须是字符串数组或 null`);
+    }
+    const lessons = material.lessons ?? null;
+    if (!(lessons === null || isPositiveInt(lessons))) {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 的 lessons 必须是正整数或 null`);
+    }
+    const practice = material.practice ?? null;
+    if (!(practice === null || PRACTICES.includes(practice))) {
+      throw new Error(`${name} 的 materials 的 ${material.subject} 的 practice 不认识：${practice}`);
+    }
+  }
+  return data;
+}
+
+/** 一门资料的课次数：写了 lessons 用它；否则按目录（chapters 可限定）切；都没有为 null。 */
+export function materialLessons(material, toc) {
+  if (typeof material.lessons === "number") return material.lessons;
+  if (Array.isArray(toc) && toc.length > 0) {
+    return estimateLessons(toc, material.chapters ?? null).length;
+  }
+  return null;
+}
+
+function perWeekFor(cycle, draft) {
+  const count = Array.isArray(cycle.main) ? cycle.main.length : 0;
+  if (count === 0) return draft.deepPerWeek;
+  return Math.max(1, Math.floor(draft.deepPerWeek / count));
+}
+
+/** 一个周期大约几周：每门主项按资料课次 / 每周深度块算，缺资料用 cycleWeeks 兜底，取最大。 */
+export function cycleWeeksFor(cycle, lessonsBySubject, draft) {
+  const main = Array.isArray(cycle.main) ? cycle.main : [];
+  if (main.length === 0) return draft.cycleWeeks;
+  const perWeek = perWeekFor(cycle, draft);
+  let weeks = 0;
+  for (const subject of main) {
+    const n = lessonsBySubject ? lessonsBySubject.get(subject) : null;
+    const value = typeof n === "number" ? Math.ceil(n / perWeek) : draft.cycleWeeks;
+    if (value > weeks) weeks = value;
+  }
+  return weeks;
+}
+
+function splitRow(line) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
+}
+
+function rowId(cell) {
+  const alias = /\[\[[^\]|\\]+\\?\|([^\]]+)\]\]/.exec(cell);
+  const plain = /^\[\[cycles\/(c\d+)\]\]$/.exec(cell);
+  if (alias) return alias[1].trim();
+  if (plain) return plain[1].toUpperCase();
+  return cell;
+}
+
+/** route.md 里 ## Cycles 表的数据行原文，按顺序；用于保留行不丢链接。 */
+function cycleDataLines(text) {
+  if (typeof text !== "string") return [];
+  const lines = text.split("\n");
+  const head = lines.findIndex((line) => /^##\s+Cycles\s*$/.test(line));
+  if (head === -1) return [];
+  const out = [];
+  for (const line of lines.slice(head + 1)) {
+    if (/^##\s/.test(line)) break;
+    if (!/^\s*\|/.test(line)) continue;
+    const cells = splitRow(line);
+    if (isValidDate(cells[1] ?? "")) out.push(line);
+  }
+  return out;
+}
+
+function mainKey(list) {
+  return (Array.isArray(list) ? list : []).join("、");
+}
+
+/** 算出保留行 + 草稿里新排的周期（含恢复周）。route 是 parseRoute 结果（可为 null）。 */
+export function planRoute(draft, route, lessonsBySubject, start) {
+  const rows = [];
+  const kept = [];
+  const problems = [];
+  const notes = [];
+  let cursor = start;
+
+  if (route !== null && route !== undefined && Array.isArray(route.rows) && route.rows.length > 0) {
+    const lines = Array.isArray(route.lines) ? route.lines : cycleDataLines(route.text);
+    let lastActive = -1;
+    route.rows.forEach((row, index) => {
+      if (!row.recovery && (row.status === "进行中" || row.status === "已完成")) lastActive = index;
+    });
+    let keepEnd = lastActive;
+    if (lastActive >= 0 && route.rows[lastActive + 1] && route.rows[lastActive + 1].recovery) {
+      keepEnd = lastActive + 1;
+    }
+    if (keepEnd >= 0) {
+      for (let i = 0; i <= keepEnd; i += 1) {
+        const row = route.rows[i];
+        rows.push({
+          id: row.id,
+          start: row.start,
+          end: row.end,
+          main: row.main,
+          aux: row.aux,
+          status: row.status,
+          recovery: row.recovery,
+          line: lines[i] ?? null,
+        });
+        if (!row.recovery) kept.push(row.id);
+      }
+      cursor = addDays(route.rows[keepEnd].end, 1);
+    }
+  }
+
+  const keptRows = new Map();
+  for (const row of rows) if (!row.recovery) keptRows.set(row.id, row);
+  const keptSet = new Set(kept);
+  const keptNumbers = kept.map((id) => Number(id.replace(/^C/, "")));
+  let expected = keptNumbers.length > 0 ? Math.max(...keptNumbers) + 1 : 1;
+
+  for (const cycle of draft.cycles) {
+    const number = Number(cycle.id.replace(/^C/, ""));
+    if (keptSet.has(cycle.id)) {
+      const keptRow = keptRows.get(cycle.id);
+      if (keptRow && mainKey(keptRow.main) !== mainKey(cycle.main)) {
+        notes.push(
+          `${cycle.id} 已经在学，草稿里的主项（${mainKey(cycle.main)}）和路线不同，保留路线原样`,
+        );
+      }
+      continue;
+    }
+    if (!Array.isArray(cycle.main) || cycle.main.length === 0) {
+      problems.push(`${cycle.id} 的主项为空`);
+    }
+    if (number !== expected) {
+      problems.push(`${cycle.id} 的周期顺序不连续（应为 C${expected}）`);
+    }
+    expected = number + 1;
+    const weeks = cycleWeeksFor(cycle, lessonsBySubject, draft);
+    const row = {
+      id: cycle.id,
+      start: cursor,
+      end: addDays(cursor, weeks * 7 - 1),
+      main: cycle.main,
+      aux: cycle.aux,
+      status: "未开始",
+      recovery: false,
+    };
+    rows.push(row);
+    cursor = addDays(row.end, 1);
+    if (draft.recovery !== null && draft.recovery !== undefined && number % draft.recovery.every === 0) {
+      const recovery = {
+        id: "恢复周",
+        start: cursor,
+        end: addDays(cursor, draft.recovery.weeks * 7 - 1),
+        main: [],
+        aux: [],
+        status: "",
+        recovery: true,
+      };
+      rows.push(recovery);
+      cursor = addDays(recovery.end, 1);
+    }
+  }
+
+  return { rows, kept, problems, notes };
+}
+
+function formatRow(row) {
+  const main = mainKey(row.main) || "—";
+  const aux = mainKey(row.aux) || "—";
+  return `| ${row.id} | ${row.start} | ${row.end} | ${main} | ${aux} | ${row.status} |`;
+}
+
+function updateFrontmatterEnd(text, end) {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(text);
+  if (!fm) return text;
+  let body = fm[1];
+  if (/^end:\s*.*$/m.test(body)) body = body.replace(/^end:\s*.*$/m, `end: ${end}`);
+  else body = `${body}\nend: ${end}`;
+  return `---\n${body}\n---${text.slice(fm.index + fm[0].length)}`;
+}
+
+/** 把 route.md 的 ## Cycles 表整段换掉；保留行用原行文本。同时更新 frontmatter 的 end。 */
+export function renderCycles(text, rows) {
+  const lines = text.split("\n");
+  const head = lines.findIndex((line) => /^##\s+Cycles\s*$/.test(line));
+  if (head === -1) throw new Error("route.md 缺少 ## Cycles");
+  const originalById = new Map();
+  for (const line of cycleDataLines(text)) {
+    originalById.set(rowId(splitRow(line)[0]), line);
+  }
+  const body = [];
+  for (const row of rows) {
+    if (row.recovery) {
+      body.push(`| 恢复周 | ${row.start} | ${row.end} | — | — | |`);
+    } else if (row.line) {
+      body.push(row.line);
+    } else if (Object.prototype.hasOwnProperty.call(row, "line") && originalById.has(row.id)) {
+      body.push(originalById.get(row.id));
+    } else {
+      body.push(formatRow(row));
+    }
+  }
+  const table = [MATERIAL_HEADER, MATERIAL_SEP, ...body];
+  let first = -1;
+  let last = -1;
+  for (let i = head + 1; i < lines.length; i += 1) {
+    if (/^##\s/.test(lines[i])) break;
+    if (/^\s*\|/.test(lines[i])) {
+      if (first === -1) first = i;
+      last = i;
+    }
+  }
+  if (first === -1) {
+    let end = lines.length;
+    for (let i = head + 1; i < lines.length; i += 1) {
+      if (/^##\s/.test(lines[i])) {
+        end = i;
+        break;
+      }
+    }
+    if (end === lines.length) lines.push("", ...table);
+    else lines.splice(end, 0, ...table, "");
+  } else {
+    lines.splice(first, last - first + 1, ...table);
+  }
+  let updated = lines.join("\n");
+  if (rows.length > 0) updated = updateFrontmatterEnd(updated, rows[rows.length - 1].end);
+  return updated;
+}
+
+/** 周期表 + 每门资料的估算/所属周期。 */
+export function routeReport(draft, route, lessonsBySubject, start) {
+  const report = planRoute(draft, route, lessonsBySubject, start);
+  const materials = [];
+  for (const material of draft.materials) {
+    let cycle = null;
+    for (const item of draft.cycles) {
+      if (item.main.includes(material.subject)) {
+        cycle = item;
+        break;
+      }
+    }
+    if (cycle === null) {
+      for (const item of draft.cycles) {
+        if ((item.aux ?? []).includes(material.subject)) {
+          cycle = item;
+          break;
+        }
+      }
+    }
+    if (cycle === null) {
+      report.problems.push(`「${material.subject}」不在路线里`);
+      materials.push({ subject: material.subject, cycle: null, lessons: null, weeks: null });
+      continue;
+    }
+    const found = lessonsBySubject ? lessonsBySubject.get(material.subject) : null;
+    const lessons = typeof found === "number" ? found : null;
+    const perWeek = perWeekFor(cycle, draft);
+    materials.push({
+      subject: material.subject,
+      cycle: cycle.id,
+      lessons,
+      weeks: lessons === null ? null : Math.ceil(lessons / perWeek),
+    });
+  }
+  return { ...report, materials };
+}
+
+// ---- 读库 ----
+
+function routesDir(vault) {
+  return join(vault, "wiki", "plans", ".routes");
+}
+
+function routeFile(vault, slug) {
+  return join(routesDir(vault), `${slug}.json`);
+}
+
+async function readDraft(vault, slug) {
+  let text;
+  try {
+    text = await readFile(routeFile(vault, slug), "utf8");
+  } catch {
+    throw new Error(`没有草稿 ${slug}`);
+  }
+  return parseRouteDraft(text, slug);
+}
+
+async function readRouteText(vault) {
+  try {
+    const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+    const route = parseRoute(text);
+    route.text = text;
+    return { text, route };
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("cycles/route.md")) throw error;
+    return { text: null, route: null };
+  }
+}
+
+function nextMonday(today) {
+  let date = today;
+  do {
+    date = addDays(date, 1);
+  } while (weekday(date) !== 1);
+  return date;
+}
+
+async function lessonMap(vault, draft, problems) {
+  const map = new Map();
+  for (const material of draft.materials) {
+    let toc = null;
+    if (typeof material.shelf === "string" && material.shelf !== null) {
+      try {
+        toc = parseToc(await readFile(join(vault, "wiki", "shelf", `${material.shelf}.md`), "utf8"));
+      } catch {
+        problems.push(`书房里没有 ${material.shelf}`);
+        toc = [];
+      }
+    }
+    map.set(material.subject, materialLessons(material, toc));
+  }
+  return map;
+}
+
+async function reportFor(vault, draft, today) {
+  const { text, route } = await readRouteText(vault);
+  const extra = [];
+  const lessons = await lessonMap(vault, draft, extra);
+  const report = routeReport(draft, route, lessons, nextMonday(today));
+  for (const problem of extra) {
+    if (!report.problems.includes(problem)) report.problems.push(problem);
+  }
+  return { text, route, report };
+}
+
+function daysBetween(from, to) {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000,
+  );
+}
+
+function newRows(report) {
+  const kept = new Set(report.kept);
+  return report.rows.filter((row) => !row.recovery && !kept.has(row.id));
+}
+
+// ---- 写路线页 ----
+
+function template(start, end) {
+  return [
+    "---",
+    "title: 两年学习路线",
+    `start: ${start}`,
+    `end: ${end}`,
+    "buffer_weeks: 0",
+    "---",
+    "",
+    "# 学习路线",
+    "",
+    "## Cycles",
+    "",
+    MATERIAL_HEADER,
+    MATERIAL_SEP,
+    "",
+    "",
+    "## Log",
+    "",
+  ].join("\n");
+}
+
+function replacePending(text, subject) {
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!lines[i].trim().startsWith("|")) continue;
+    if (splitRow(lines[i])[0] !== subject) continue;
+    lines[i] = lines[i].replace("约 0 次课", "待估");
+    break;
+  }
+  return lines.join("\n");
+}
+
+function appendLog(text, line) {
+  const lines = text.split("\n");
+  const head = lines.findIndex((item) => /^##\s+Log\s*$/.test(item));
+  if (head === -1) {
+    if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
+    lines.push("## Log", line);
+    return lines.join("\n");
+  }
+  let end = lines.length;
+  for (let i = head + 1; i < lines.length; i += 1) {
+    if (/^##\s/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  let at = end;
+  while (at > head + 1 && lines[at - 1].trim() === "") at -= 1;
+  lines.splice(at, 0, line);
+  return lines.join("\n");
+}
+
+// ---- CLI ----
+
+function fail(message, code = 1) {
+  process.stderr.write(`route-draft: ${message}\n`);
+  process.exit(code);
+}
+
+function output(options, data, render) {
+  if (options.json) {
+    process.stdout.write(`${JSON.stringify(data)}\n`);
+    return;
+  }
+  const text = typeof render === "function" ? render() : render;
+  process.stdout.write(`${text}\n`);
+}
+
+function usage() {
+  return [
+    "做计划路线草稿：估周期长度、体检、确认后只写路线页（route-draft）",
+    "",
+    "用法：",
+    "  node route-draft.mjs list   <库根> [--json]",
+    "  node route-draft.mjs show   <库根> <slug> [--today YYYY-MM-DD] [--json]",
+    "  node route-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]",
+    "  node route-draft.mjs drop   <库根> <slug> [--json]",
+    "",
+    "草稿放 <库根>/wiki/plans/.routes/<slug>.json。accept 只写 wiki/cycles/route.md：",
+    "## Cycles 表里还没开始的周期 + ## 资料 表；已经在学的周期原样保留。",
+    "",
+    "选项：",
+    "  --today YYYY-MM-DD  注入「今天」（测试用），默认本地日期",
+    "  --json              输出机器可读结果",
+  ].join("\n");
+}
+
+function localDate() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function parseArgs(argv) {
+  const positional = [];
+  const options = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === "--json") {
+      options.json = true;
+    } else if (token === "--today") {
+      options.today = argv[i + 1];
+      i += 1;
+    } else if (token.startsWith("--today=")) {
+      options.today = token.slice("--today=".length);
+    } else if (token.startsWith("--")) {
+      fail(`未知选项：${token}`, 2);
+    } else {
+      positional.push(token);
+    }
+  }
+  return { positional, options };
+}
+
+function draftSubjects(draft) {
+  const set = new Set();
+  for (const cycle of draft.cycles) {
+    for (const subject of cycle.main) set.add(subject);
+    for (const subject of cycle.aux ?? []) set.add(subject);
+  }
+  return set;
+}
+
+function listLine(entry) {
+  return `《${entry.title}》 · ${entry.cycles} 个周期 · 已填 ${entry.filled}/${entry.subjects} 门资料`;
+}
+
+async function commandList(vault, options) {
+  let names = [];
+  try {
+    names = await readdir(routesDir(vault));
+  } catch {
+    names = [];
+  }
+  const slugs = names
+    .filter((name) => name.endsWith(".json") && !name.startsWith("."))
+    .map((name) => name.slice(0, -".json".length))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const entries = [];
+  for (const slug of slugs) {
+    try {
+      const draft = await readDraft(vault, slug);
+      const subjects = draftSubjects(draft);
+      const filled = new Set(
+        draft.materials.map((item) => item.subject).filter((subject) => subjects.has(subject)),
+      ).size;
+      entries.push({
+        slug,
+        title: draft.title,
+        cycles: draft.cycles.length,
+        filled,
+        subjects: subjects.size,
+      });
+    } catch (error) {
+      entries.push({ slug, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  output(options, entries, () =>
+    entries.length === 0
+      ? "没有路线草稿。"
+      : entries
+          .map((entry) => (entry.error ? `${entry.slug}：${entry.error}` : listLine(entry)))
+          .join("\n"),
+  );
+}
+
+function showText(entry) {
+  const lines = newRows(entry).map((row) => {
+    const weeks = Math.round((daysBetween(row.start, row.end) + 1) / 7);
+    return `${row.id} ${row.start}–${row.end} · ${weeks} 周 · ${row.main.join("、")}`;
+  });
+  for (const problem of entry.problems) lines.push(`问题：${problem}`);
+  for (const note of entry.notes) lines.push(`提示：${note}`);
+  return lines.join("\n");
+}
+
+async function commandShow(vault, slug, options, today) {
+  const draft = await readDraft(vault, slug);
+  const { report } = await reportFor(vault, draft, today);
+  const data = { slug, title: draft.title, ...report };
+  output(options, data, () => showText(data));
+}
+
+async function commandAccept(vault, slug, options, today) {
+  const draft = await readDraft(vault, slug);
+  const { text: original, report } = await reportFor(vault, draft, today);
+  if (report.problems.length > 0) {
+    for (const problem of report.problems) process.stderr.write(`route-draft: ${problem}\n`);
+    process.exit(1);
+  }
+
+  let text = original;
+  if (text === null) {
+    const first = report.rows[0];
+    const last = report.rows[report.rows.length - 1];
+    const start = first ? first.start : nextMonday(today);
+    const end = last ? last.end : start;
+    text = template(start, end);
+  } else {
+    try {
+      parseRoute(text);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  let updated = renderCycles(text, report.rows);
+  for (const material of draft.materials) {
+    const found = report.materials.find((item) => item.subject === material.subject);
+    const entry = {
+      subject: { name: material.subject },
+      routeCycle: found ? found.cycle : null,
+      title: material.title,
+      source: { shelf: material.shelf ?? null, ref: material.ref ?? null },
+      practice: material.practice ?? null,
+    };
+    const lessons = found ? found.lessons : null;
+    updated = upsertMaterialRow(updated, entry, { lessons: { length: lessons ?? 0 } });
+    if (lessons === null) updated = replacePending(updated, material.subject);
+  }
+
+  const planned = newRows(report).length;
+  updated = appendLog(
+    updated,
+    `- ${today} 导入路线《${draft.title}》：新排 ${planned} 个周期，资料 ${draft.materials.length} 门`,
+  );
+
+  try {
+    parseRoute(updated);
+  } catch (error) {
+    fail(`路线页改完解析失败：${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), updated, "utf8");
+  await unlink(routeFile(vault, slug));
+  const jj = jjCommit(vault, `计划 路线 ${slug} ${today}`, [
+    "wiki/cycles/route.md",
+    `wiki/plans/.routes/${slug}.json`,
+  ]);
+  const data = { ok: true, slug, cycles: planned, materials: draft.materials.length, jj };
+  output(options, data, () =>
+    `路线 ${slug}：新排 ${planned} 个周期，资料 ${draft.materials.length} 门` +
+    (jj === "ok" ? "，已提交" : jj === "skipped" ? "" : `（jj ${jj}）`),
+  );
+}
+
+async function commandDrop(vault, slug, options) {
+  let dropped = true;
+  try {
+    await unlink(routeFile(vault, slug));
+  } catch {
+    dropped = false;
+  }
+  output(options, { ok: true, slug, dropped }, () =>
+    dropped ? `已删掉路线草稿 ${slug}。` : `没有路线草稿 ${slug}。`,
+  );
+}
+
+async function main() {
+  const raw = process.argv.slice(2);
+  if (raw.length === 0 || raw[0] === "--help" || raw[0] === "-h") {
+    process.stdout.write(`${usage()}\n`);
+    return;
+  }
+  const command = raw[0];
+  const { positional, options } = parseArgs(raw.slice(1));
+  if (options.today !== undefined && !isValidDate(String(options.today))) {
+    fail(`--today 日期非法：${options.today}`, 2);
+  }
+  const today = options.today === undefined ? localDate() : options.today;
+  const vault = positional[0];
+  if (!vault) fail(`${command} 需要库根路径`, 2);
+
+  if (command === "list") {
+    await commandList(vault, options);
+  } else if (command === "show") {
+    const slug = positional[1];
+    if (!slug) fail("show 需要 slug", 2);
+    await commandShow(vault, slug, options, today);
+  } else if (command === "accept") {
+    const slug = positional[1];
+    if (!slug) fail("accept 需要 slug", 2);
+    await commandAccept(vault, slug, options, today);
+  } else if (command === "drop") {
+    const slug = positional[1];
+    if (!slug) fail("drop 需要 slug", 2);
+    await commandDrop(vault, slug, options);
+  } else {
+    fail(`未知命令：${command}`, 2);
+  }
+}
+
+function isMain() {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? "");
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  main().catch((error) => {
+    fail(error instanceof Error ? error.message : String(error));
+  });
+}
