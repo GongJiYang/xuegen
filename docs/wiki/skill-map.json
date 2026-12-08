@@ -5,7 +5,7 @@
       { "lane": "每天", "name": "今天学什么", "hint": "今日卡 · 让总控说说", "skills": ["cycle-plan"], "doc": "/control" },
       { "lane": "每天", "name": "开课", "hint": "开课 → · 顺延", "skills": ["course", "teach"], "doc": "/course#开课" },
       { "lane": "每天", "name": "讲课", "hint": "今日要点 · 画图", "skills": ["teach", "diagram"], "doc": "/course#讲课" },
-      { "lane": "每天", "name": "检查理解", "hint": "我来回答 / 给点提示 / 跳过", "skills": ["teach"], "doc": "/course#讲课" },
+      { "lane": "每天", "name": "检查理解", "hint": "去回答 · 答题栏批改 / 提示 / 追问", "skills": ["teach"], "doc": "/chat#检查理解题" },
       { "lane": "每天", "name": "收课", "hint": "收课 ▾ · 概念页 · 领域小结", "skills": ["course"], "doc": "/course#收课" },
       { "lane": "每天", "name": "制卡", "hint": "收课后提议 · 同步 Anki", "skills": ["course", "wiki-save"], "doc": "/anki" },
       { "lane": "读书", "name": "加一本书", "hint": "草稿卡 · 排书", "skills": ["reading"], "doc": "/shelf#加一本书" },
