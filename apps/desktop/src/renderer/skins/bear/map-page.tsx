@@ -12,6 +12,7 @@ import { relatedKeys, type MapNodeView } from "../../core/map/map-view.js";
 import { treeView, type TreeView } from "../../core/map/tree-view.js";
 import { useSubjectOutline } from "../../core/subject/use-subject-outline.js";
 import { todayKey } from "../../core/today.js";
+import { MapRoute } from "./map-route.js";
 
 function MapDrawer(props: {
   id: string;
@@ -109,6 +110,7 @@ function DrawerTree({ tree }: { tree: TreeView }): ReactElement {
 export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void }): ReactElement {
   const resource = useLearningMap();
   const [selected, setSelected] = useState<string | null>(null);
+  const [tab, setTab] = useState<"subjects" | "route">("subjects");
 
   useEffect(() => {
     if (selected === null) return;
@@ -140,63 +142,88 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
           <span className="bear-sp-sub">{view.summary}</span>
         </header>
         <nav className="bear-sp-tabs" aria-label={mapStrings.title}>
-          <button type="button" className="bear-sp-tab is-on" aria-current="page">
+          <button
+            type="button"
+            className={`bear-sp-tab${tab === "subjects" ? " is-on" : ""}`}
+            aria-current={tab === "subjects" ? "page" : undefined}
+            onClick={() => {
+              setTab("subjects");
+              setSelected(null);
+            }}
+          >
             {mapStrings.tabSubjects}
           </button>
+          <button
+            type="button"
+            className={`bear-sp-tab${tab === "route" ? " is-on" : ""}`}
+            aria-current={tab === "route" ? "page" : undefined}
+            onClick={() => {
+              setTab("route");
+              setSelected(null);
+            }}
+          >
+            {mapStrings.tabRoute}
+          </button>
         </nav>
-        <ul className="bear-map-legend">
-          <li>
-            <i data-state="now" />
-            {mapStrings.legendNow}
-          </li>
-          <li>
-            <i data-state="aux" />
-            {mapStrings.legendAux}
-          </li>
-          <li>
-            <i data-state="done" />
-            {mapStrings.legendDone}
-          </li>
-          <li>
-            <i data-state="todo" />
-            {mapStrings.legendTodo}
-          </li>
-          <li>
-            <i data-state="off" />
-            {mapStrings.legendOff}
-          </li>
-        </ul>
-        <div className="bear-map-lanes">
-          {view.lanes.map((lane) => (
-            <section key={lane.name} className="bear-map-lane" aria-label={lane.name}>
-              <h3>{lane.name}</h3>
-              <div className="bear-map-nodes">
-                {lane.nodes.map((node) => (
-                  <button
-                    key={node.key}
-                    type="button"
-                    className="bear-map-node"
-                    data-state={node.state}
-                    data-ghost={node.id === null ? "" : undefined}
-                    data-selected={node.id !== null && node.id === selected ? "" : undefined}
-                    data-related={related.has(node.key) ? "" : undefined}
-                    disabled={!node.clickable}
-                    title={node.clickable ? undefined : mapStrings.noPage}
-                    onClick={() => node.id !== null && setSelected(node.id === selected ? null : node.id)}
-                  >
-                    <b>{node.name}</b>
-                    <span>{node.line}</span>
-                    {node.progress !== null && (
-                      <i className="bear-map-bar">
-                        <i style={{ width: `${Math.round(node.progress * 100)}%` }} />
-                      </i>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        {tab === "route" ? (
+          <MapRoute />
+        ) : (
+          <>
+            <ul className="bear-map-legend">
+              <li>
+                <i data-state="now" />
+                {mapStrings.legendNow}
+              </li>
+              <li>
+                <i data-state="aux" />
+                {mapStrings.legendAux}
+              </li>
+              <li>
+                <i data-state="done" />
+                {mapStrings.legendDone}
+              </li>
+              <li>
+                <i data-state="todo" />
+                {mapStrings.legendTodo}
+              </li>
+              <li>
+                <i data-state="off" />
+                {mapStrings.legendOff}
+              </li>
+            </ul>
+            <div className="bear-map-lanes">
+              {view.lanes.map((lane) => (
+                <section key={lane.name} className="bear-map-lane" aria-label={lane.name}>
+                  <h3>{lane.name}</h3>
+                  <div className="bear-map-nodes">
+                    {lane.nodes.map((node) => (
+                      <button
+                        key={node.key}
+                        type="button"
+                        className="bear-map-node"
+                        data-state={node.state}
+                        data-ghost={node.id === null ? "" : undefined}
+                        data-selected={node.id !== null && node.id === selected ? "" : undefined}
+                        data-related={related.has(node.key) ? "" : undefined}
+                        disabled={!node.clickable}
+                        title={node.clickable ? undefined : mapStrings.noPage}
+                        onClick={() => node.id !== null && setSelected(node.id === selected ? null : node.id)}
+                      >
+                        <b>{node.name}</b>
+                        <span>{node.line}</span>
+                        {node.progress !== null && (
+                          <i className="bear-map-bar">
+                            <i style={{ width: `${Math.round(node.progress * 100)}%` }} />
+                          </i>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
       </div>
       {selected !== null && selectedNode !== undefined && (
         <MapDrawer
