@@ -16,6 +16,7 @@ import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import type { ContentNode } from "../../core/content/nodes.js";
 import { strings } from "../../core/strings.js";
 import { hastToReact } from "../../core/content/hast-react.js";
+import { useDark } from "./use-dark.js";
 
 interface NodeProps {
   node: ContentNode;
@@ -89,29 +90,52 @@ function MathBlock({ latex }: { latex: string }) {
   );
 }
 
-/** The Bear Mermaid theme: ink lines and text on paper, nothing else. */
-const MERMAID_THEME = {
-  startOnLoad: false,
-  securityLevel: "strict" as const,
-  suppressErrorRendering: true,
-  theme: "base" as const,
-  fontFamily: '-apple-system, "PingFang SC", sans-serif',
-  themeVariables: {
-    primaryColor: "#fbfbfa",
-    primaryBorderColor: "#1f2124",
-    primaryTextColor: "#1f2124",
-    lineColor: "#1f2124",
-    fontSize: "13px",
-    background: "#fbfbfa",
-    mainBkg: "#fbfbfa",
-    nodeBorder: "#1f2124",
-  },
-  flowchart: { htmlLabels: false, useMaxWidth: true },
-};
+/**
+ * The Bear Mermaid theme: ink lines and text on paper, nothing else. Mermaid
+ * cannot read CSS variables, so the palette is written as literals mirroring
+ * `skin.css` — light on gray-1, dark on the inverted scale.
+ */
+export function mermaidTheme(dark: boolean) {
+  return {
+    startOnLoad: false,
+    securityLevel: "strict" as const,
+    suppressErrorRendering: true,
+    theme: "base" as const,
+    fontFamily: '-apple-system, "PingFang SC", sans-serif',
+    themeVariables: {
+      background: dark ? "#1c1c1b" : "#fbfbfa",
+      mainBkg: dark ? "#1c1c1b" : "#fbfbfa",
+      primaryColor: dark ? "#1c1c1b" : "#fbfbfa",
+      primaryBorderColor: dark ? "#ededeb" : "#1f2124",
+      nodeBorder: dark ? "#ededeb" : "#1f2124",
+      primaryTextColor: dark ? "#ededeb" : "#1f2124",
+      textColor: dark ? "#ededeb" : "#1f2124",
+      titleColor: dark ? "#ededeb" : "#1f2124",
+      lineColor: dark ? "#a9a9a3" : "#1f2124",
+      secondaryColor: dark ? "#232322" : "#f5f5f4",
+      tertiaryColor: dark ? "#232322" : "#f5f5f4",
+      clusterBkg: dark ? "#232322" : "#f5f5f4",
+      clusterBorder: dark ? "#62625f" : "#bcbcb8",
+      edgeLabelBackground: dark ? "#161615" : "#fbfbfa",
+      noteBkgColor: dark ? "#232322" : "#f5f5f4",
+      noteTextColor: dark ? "#ededeb" : "#1f2124",
+      actorTextColor: dark ? "#ededeb" : "#1f2124",
+      signalTextColor: dark ? "#ededeb" : "#1f2124",
+      labelTextColor: dark ? "#ededeb" : "#1f2124",
+      actorBkg: dark ? "#1c1c1b" : "#fbfbfa",
+      actorBorder: dark ? "#a9a9a3" : "#1f2124",
+      signalColor: dark ? "#a9a9a3" : "#1f2124",
+      actorLineColor: dark ? "#a9a9a3" : "#1f2124",
+      fontSize: "13px",
+    },
+    flowchart: { htmlLabels: false, useMaxWidth: true },
+  };
+}
 
 /** A Mermaid diagram in the two-colour theme; falls back to the source. */
 function MermaidBlock({ code }: { code: string }) {
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const dark = useDark();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -120,9 +144,9 @@ function MermaidBlock({ code }: { code: string }) {
     const container = containerRef.current;
     if (!container) return;
 
-    mermaid.initialize(MERMAID_THEME);
+    mermaid.initialize(mermaidTheme(dark));
     void mermaid
-      .render(`bear-mermaid-${reactId}`, code)
+      .render(`bear-mermaid-${reactId}-${dark ? "d" : "l"}`, code)
       .then(({ svg }) => {
         if (cancelled || !container) return;
         container.innerHTML = svg;
@@ -136,7 +160,7 @@ function MermaidBlock({ code }: { code: string }) {
       cancelled = true;
       if (container) container.innerHTML = "";
     };
-  }, [code, reactId]);
+  }, [code, reactId, dark]);
 
   if (failed) {
     return (
