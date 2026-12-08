@@ -5433,11 +5433,8 @@
   color: var(--gray-12);
   min-height: 16px;
 }
-[data-skin="bear"] .bear-swk-n.is-over {
-  color: var(--warn-text);
-  font-weight: 600;
-}
 [data-skin="bear"] .bear-swk-stack {
+  position: relative;
   display: flex;
   flex-direction: column-reverse;
   width: 20px;
@@ -5484,13 +5481,6 @@
   border-radius: 2px;
   vertical-align: -1px;
 }
-[data-skin="bear"] .bear-swk-detail {
-  margin: var(--sp-2) 0 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--gray-12);
-}
-
 /* 加一本书（shelf-pacing-1130 ②）：标题行下浮出的小框，三样。 */
 [data-skin="bear"] .bear-cp-head-acts {
   position: relative;
@@ -6230,3 +6220,25 @@
 /* 按钮代发的折叠消息（「开今天的课」等）也靠右：标签胶囊在右，点开的全文同样是气泡。 */
 [data-skin="bear"] .bear-you-action { display: flex; flex-direction: column; align-items: flex-end; }
 [data-skin="bear"] .bear-you-action > .bear-you-action-body { margin: var(--sp-2) 0 0; max-width: 75%; }
+
+/* 书房「这周每天读多少页」：超出上限那截加斜纹（#189 B）；图下常驻逐日汇总（用户 12-08：重心是每天读了什么）。 */
+[data-skin="bear"] .bear-swk-over { position: absolute; left: 0; right: 0; top: 0; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 2px, transparent 2px 5px); }
+[data-skin="bear"] .bear-swk-list { margin: var(--sp-3) 0 0; padding: 0; list-style: none; font-size: 12px; line-height: 22px; }
+[data-skin="bear"] .bear-swk-list li { display: grid; grid-template-columns: 36px 52px minmax(0, 1fr); column-gap: var(--sp-2); padding: 0 var(--sp-1); border-radius: var(--r-1); color: var(--soft); }
+[data-skin="bear"] .bear-swk-list li[data-today] { color: var(--ink); font-weight: 600; }
+[data-skin="bear"] .bear-swk-list li[data-picked] { background: var(--gray-3); }
+[data-skin="bear"] .bear-swk-list b { font-weight: inherit; }
+[data-skin="bear"] .bear-swk-list-n { text-align: right; }
+[data-skin="bear"] .bear-swk-list-books { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); color: var(--ink); min-width: 0; }
+[data-skin="bear"] .bear-swk-list-books i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
+[data-skin="bear"] .bear-swk-list-books .is-c1 { background: var(--series-1); }
+[data-skin="bear"] .bear-swk-list-books .is-c2 { background: var(--series-2); }
+[data-skin="bear"] .bear-swk-list-books .is-c3 { background: var(--series-3); }
+[data-skin="bear"] .bear-swk-list-books .is-c4 { background: var(--series-4); }
+[data-skin="bear"] .bear-swk-list-books .is-c0 { background: var(--series-0); }
+@media (prefers-color-scheme: dark) {
+  [data-skin="bear"] .bear-swk-over {
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.45) 0 2px, transparent 2px 5px);
+  }
+}

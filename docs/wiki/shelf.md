@@ -111,8 +111,8 @@ order: 50
 
 ## 这周每天读多少页
 
-**在哪、怎么用**：**总控书房块「书」页签顶部**挂 `<ShelfWeekStrip>`（书房弹框里没有这张图），下面一行「柱子只算自己读的页；代读不占你的时间，不算。」（`shelfReadingStrings.weekNote`）。七根叠起来的小柱，一天一根；柱顶是当天页数，虚线是每天上限（`shelfWeekStrings.cap`「每天 n 页」），底下是星期。点某根柱子，图下方显示那天读了哪几本、各多少页（`detail`）；图例每行是书名（`legend`），第 5 本起合成「其他」（`other`；`apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx:50-53`、`apps/desktop/src/renderer/skins/bear/shelf-week.tsx:13-57`、`apps/desktop/src/renderer/core/shelf-reading/strings.ts:38`、`apps/desktop/src/renderer/core/shelf-week/strings.ts:2-12`、`apps/desktop/src/renderer/core/shelf-week/view.ts:83-143`）。
-**会发生什么**：柱高按这一周最大的一天和上限里取大的那个做比例（`scaleOf`）。读的日子总结成「这周每天读 a–b 页，都不超过 30 页」或「… n 天超过 30 页」（`summary`）；这周没排书时显示「这周没有排书」（`empty`；`apps/desktop/src/renderer/core/shelf-week/view.ts:78-81`、`apps/desktop/src/renderer/core/shelf-week/view.ts:124-143`、`apps/desktop/src/renderer/core/shelf-week/strings.ts:10-12`）。
+**在哪、怎么用**：**总控书房块「书」页签顶部**挂 `<ShelfWeekStrip>`（书房弹框里没有这张图），下面一行「柱子只算自己读的页；代读不占你的时间，不算。」（`shelfReadingStrings.weekNote`）。顶上是这周共读多少页、每本书各多少页（`weekTotal`「这周共读 n 页：…」，按页数从多到少）；图例每本书后面带这周页数（`legendPages`），第 5 本起合成「其他」（`other`）。中间是七根叠起来的小柱，一天一根；柱顶是当天页数，虚线是每天上限（`shelfWeekStrings.cap`「每天 n 页」），底下是星期。**图下常驻逐日汇总**（`days`，不用点柱子才看到）：一天一行「周一　20 页　C 语言 11 · Epp 9」，书名前是该书颜色的小方块；今天那行加粗，没读的天写「不读」（`nothing`）。点柱子只把对应那一行高亮（`apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx:50-53`、`apps/desktop/src/renderer/skins/bear/shelf-week.tsx`、`apps/desktop/src/renderer/core/shelf-reading/strings.ts:38`、`apps/desktop/src/renderer/core/shelf-week/strings.ts`、`apps/desktop/src/renderer/core/shelf-week/view.ts`）。
+**会发生什么**：柱高按这一周最大的一天和上限里取大的那个做比例（`scaleOf`）。超过每天上限的那截柱子带斜纹（`overAt`），不再用颜色提示；这周没排书时摘要显示「这周没有排书」（`empty`）。
 **规则与限制**：
 - 颜色按书走、不按柱高走：这周的书按书房里开读早的（`started` 升序，再按 slug）排，前 4 本依次 1–4，其余合成颜色 0「其他」；不在书房列表里的排后面（`apps/desktop/src/renderer/core/shelf-week/view.ts:54-70`、`apps/desktop/src/renderer/core/shelf-week/view.ts:124-143`、`apps/desktop/src/renderer/core/shelf-week/view.ts:146-151`）。
 - 上限 `cap` 来自 `shelf.week`；脚本只报告、不拦（`skills/reading/bookshelf.mjs:1825-1826`、`skills/reading/bookshelf.mjs:1848`）。

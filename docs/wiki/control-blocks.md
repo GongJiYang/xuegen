@@ -110,7 +110,7 @@ order: 21
 ## 这周每天读多少页
 
 **在哪、怎么用**：侧栏「书房」页顶部，七根叠起来的小柱，一天一根（`apps/desktop/src/renderer/skins/bear/control-shelf-tabs.tsx:54-55`）。
-**会发生什么**：柱顶是当天页数、虚线是每天上限，点柱子看那天读了哪几本；详见 [书房 · 这周每天读多少页](/shelf#这周每天读多少页)。
+**会发生什么**：顶上是这周共读多少页、每本书各多少页；图下常驻逐日汇总（哪天读了哪几本、各多少页）；虚线是每天上限，超过每天上限的那截柱子带斜纹；点柱子高亮对应那天的行。详见 [书房 · 这周每天读多少页](/shelf#这周每天读多少页)。
 **规则与限制**：只在「书房」页顶部画；没有书房弹框了。
 
 **背后是谁**：图 [bear/shelf-week.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shelf-week.tsx)；纯函数 [core/shelf-week/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-week/view.ts)；文案 [core/shelf-week/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/shelf-week/strings.ts)；数据种类 `shelf.week`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`week`）。
