@@ -1,7 +1,7 @@
 // cycle.mjs 的测试：周期页解析、某天/某周的情况、与课程排期的一致性检查，以及一次真实的 CLI 运行。全部在临时目录。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -926,6 +926,80 @@ test("停用课不进 day / month 的 lessons、roles；有导读书时 auxBook 
     await writeFile(join(vault, "wiki", "shelf", "a-first.md"), GUIDED_BOOK("z", "done"));
     reloaded = JSON.parse((await run("node", [SCRIPT, "day", vault, "--date", "2026-11-09", "--json"])).stdout);
     assert.equal(reloaded.auxBook, null);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+// ---- --today：没开课前，今天之后的日期按内存顺延显示（用户 2026-11-27 定） ----
+
+const PROJ_A = planSchedule(lessons(14), { start: "2026-11-09", end: "2026-12-24", rest: SUN, days: A_DAYS, reviews: "anki" });
+const PROJ_B = planSchedule(lessons(4), { start: "2026-11-10", end: "2026-12-24", rest: SUN, days: B_DAYS, reviews: "anki" });
+async function writeProjectVault(vault) {
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await mkdir(join(vault, "wiki", "courses"), { recursive: true });
+  await writeSubjects(vault);
+  await writeFile(join(vault, "wiki", "cycles", "c1.md"), CYCLE);
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE);
+  await writeFile(join(vault, "wiki", "courses", "a.md"), courseText(PROJ_A, A_DAYS, "### 2026-11-16-01\n完成：D1、D2、D3"));
+  await writeFile(join(vault, "wiki", "courses", "b.md"), courseText(PROJ_B, B_DAYS, "### 2026-11-19-01\n完成：D1、D2、D3、D4"));
+}
+
+test("CLI: --today 按内存顺延显示今天之后的课；今天及以前照原计划；不写文件", async () => {
+  const vault = await mkdtemp(join(tmpdir(), "cycle-today-"));
+  try {
+    await writeProjectVault(vault);
+    const beforeA = await readFile(join(vault, "wiki", "courses", "a.md"), "utf8");
+    const beforeB = await readFile(join(vault, "wiki", "courses", "b.md"), "utf8");
+
+    const info = JSON.parse((await run("node", [SCRIPT, "overview", vault, "--date", "2026-11-27", "--today", "2026-11-27", "--json"])).stdout);
+    assert.equal(info.cycle.end, "2027-01-04");
+    assert.equal(info.cycle.plannedEnd, "2026-12-24");
+    assert.equal(info.cycle.delayDays, 11);
+    const a = info.courses.find((course) => course.slug === "a");
+    assert.deepEqual(a.next, { id: "D4", date: "2026-11-30", content: "第 4 课" });
+    assert.equal(a.end, "2027-01-04");
+    assert.equal(a.done, 3);
+    assert.equal(a.total, 14);
+    assert.equal(info.route.cycles.find((row) => row.id === "C2").start, "2027-01-05");
+
+    const old = JSON.parse((await run("node", [SCRIPT, "overview", vault, "--date", "2026-11-27", "--json"])).stdout);
+    assert.equal(old.cycle.end, "2026-12-24");
+    assert.equal(old.cycle.delayDays, 0);
+    assert.equal(old.courses.find((course) => course.slug === "a").next.date, "2026-11-18");
+
+    const text = (await run("node", [SCRIPT, "overview", vault, "--date", "2026-11-27", "--today", "2026-11-27"])).stdout;
+    assert.match(text, /比计划晚 11 天/);
+
+    const week = JSON.parse((await run("node", [SCRIPT, "week", vault, "--date", "2026-11-30", "--today", "2026-11-27", "--json"])).stdout);
+    const monday = week.days.find((day) => day.date === "2026-11-30");
+    assert.deepEqual(monday.lessons.map((item) => [item.course, item.id]), [["a", "D4"]]);
+    const wednesday = week.days.find((day) => day.date === "2026-12-02");
+    assert.deepEqual(wednesday.lessons.map((item) => [item.course, item.id]), [["a", "D5"]]);
+
+    const todayDay = JSON.parse((await run("node", [SCRIPT, "day", vault, "--date", "2026-11-27", "--today", "2026-11-27", "--json"])).stdout);
+    assert.deepEqual(todayDay.lessons, []);
+    assert.deepEqual(todayDay.overdue.map((item) => [item.course, item.id, item.date]), [["a", "D4", "2026-11-18"], ["a", "D5", "2026-11-23"], ["a", "D6", "2026-11-25"]]);
+
+    const nextDay = JSON.parse((await run("node", [SCRIPT, "day", vault, "--date", "2026-11-30", "--today", "2026-11-27", "--json"])).stdout);
+    assert.deepEqual(nextDay.lessons.map((item) => [item.course, item.id, item.done]), [["a", "D4", false]]);
+    assert.deepEqual(nextDay.overdue, []);
+
+    const dec = JSON.parse((await run("node", [SCRIPT, "month", vault, "2026-12", "--today", "2026-11-27", "--json"])).stdout);
+    assert.deepEqual(dec.lessons["2026-12-02"].map((item) => [item.course, item.id]), [["a", "D5"]]);
+    assert.deepEqual(dec.lessons["2026-12-23"].map((item) => [item.course, item.id]), [["a", "D11"]]);
+    const nov = JSON.parse((await run("node", [SCRIPT, "month", vault, "2026-11", "--today", "2026-11-27", "--json"])).stdout);
+    assert.deepEqual(nov.lessons["2026-11-18"].map((item) => [item.course, item.id]), [["a", "D4"]]);
+    assert.deepEqual(nov.lessons["2026-11-30"].map((item) => [item.course, item.id]), [["a", "D4"]]);
+
+    const realToday = JSON.parse((await run("node", [SCRIPT, "overview", vault, "--date", "2026-11-27", "--today", "today", "--json"])).stdout);
+    assert.notEqual(realToday.cycle, null);
+
+    await assert.rejects(run("node", [SCRIPT, "overview", vault, "--date", "2026-11-27", "--today", "2026-13-40", "--json"]), (error) => /--today/.test(error.stderr));
+
+    assert.equal(await readFile(join(vault, "wiki", "courses", "a.md"), "utf8"), beforeA);
+    assert.equal(await readFile(join(vault, "wiki", "courses", "b.md"), "utf8"), beforeB);
+    assert.deepEqual(JSON.parse((await run("node", [SCRIPT, "check", vault, "--json"])).stdout), { ok: true, problems: [] });
   } finally {
     await rm(vault, { recursive: true, force: true });
   }

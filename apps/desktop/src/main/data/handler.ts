@@ -225,10 +225,10 @@ async function handleScriptRequest(
         request.text,
         "--json",
       ]);
-    case "cycle.day": return runScript("cycle-plan/cycle.mjs", ["day", vault.vault, "--date", request.date, "--json"]);
-    case "cycle.month": return runScript("cycle-plan/cycle.mjs", ["month", vault.vault, request.month, "--json"]);
+    case "cycle.day": return runScript("cycle-plan/cycle.mjs", ["day", vault.vault, "--date", request.date, "--today", "today", "--json"]);
+    case "cycle.month": return runScript("cycle-plan/cycle.mjs", ["month", vault.vault, request.month, "--today", "today", "--json"]);
     case "cycle.overview":
-      return runScript("cycle-plan/cycle.mjs", ["overview", vault.vault, "--date", request.date, "--json"]);
+      return runScript("cycle-plan/cycle.mjs", ["overview", vault.vault, "--date", request.date, "--today", "today", "--json"]);
     case "cycle.accept": {
       const result = await runScript("cycle-plan/cycle.mjs", [
         "accept",

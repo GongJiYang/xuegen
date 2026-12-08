@@ -26,7 +26,7 @@ order: 30
 ## 计划本（日 / 周 / 月三视图）
 
 **在哪、怎么用**：Bear 主界面没有独立的计划本页；日视图是总控面板里的「今天」块（`PlanbookBody` 的 day），周 / 月视图是同一面板的「本周 / 本月」块（`strings.panel.blockWeek`/`blockMonth`）。周 / 月的块头只有「周 / 月」两个切换（`strings.planbook.views`，`apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx:113-129`），配「{范围}」标题和「‹ 上一周 · 本周 · 下一周 ›」翻页（`planbook.paging`）。日视图块头有「回到今天」（`strings.panel.backToToday`）和「打印」（`strings.panel.todayPrint`）。见别的日子时点一格，或点块里的格子 / 事项看那天（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:158-169`）。
-**会发生什么**：周视图画成「主课 / 课后读 / 按星期读 / 自己读」四行道（`strings.planbook.lanes`），下面单列一行 Anki；月视图每天写主课、按星期读各一行短名，没课就写类型（整合 / 低强度）。**代读的书不排进格子**：`mode: "proxy"` 的书在「自己读」行和「按星期读」行里都被跳过（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。点某天格子把「今天」块切到那天：非当天清单只读，底下写「这天只能看；要开课或勾读完，点「回到今天」。」（`planbook.otherDayNote`）。「回到今天」切回今天；「打印」调浏览器打印（`window.print()`），打印样式只留下计划本，隐藏标题栏、右栏聊天和抽屉（`apps/desktop/src/renderer/core/board/planbook-props.ts:47`、`apps/desktop/src/renderer/skins/bear/skin.css:3975-4000`）。只切视图和读数据，不改库。
+**会发生什么**：周视图画成「主课 / 课后读 / 按星期读 / 自己读」四行道（`strings.planbook.lanes`），下面单列一行 Anki；月视图每天写主课、按星期读各一行短名，没课就写类型（整合 / 低强度）。还没开课时，周表 / 月表已经按顺延后的日期显示今天之后的课次。**代读的书不排进格子**：`mode: "proxy"` 的书在「自己读」行和「按星期读」行里都被跳过（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。点某天格子把「今天」块切到那天：非当天清单只读，底下写「这天只能看；要开课或勾读完，点「回到今天」。」（`planbook.otherDayNote`）。「回到今天」切回今天；「打印」调浏览器打印（`window.print()`），打印样式只留下计划本，隐藏标题栏、右栏聊天和抽屉（`apps/desktop/src/renderer/core/board/planbook-props.ts:47`、`apps/desktop/src/renderer/skins/bear/skin.css:3975-4000`）。只切视图和读数据，不改库。
 **规则与限制**：
 - 翻页按视图走：日 ±1 天、周 ±7 天、月跳到上 / 下个月 1 号（`apps/desktop/src/renderer/core/board/planbook-nav.ts:21-26`）。
 - 「今天 / 本周 / 本月」在当前范围里时按钮禁用（`apps/desktop/src/renderer/core/board/planbook-nav.ts:58-62`）。
