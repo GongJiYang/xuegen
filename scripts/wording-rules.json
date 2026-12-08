@@ -85,6 +85,11 @@
       "why": "周期页数据格式：周模板第 4 列名叫「辅助」，报错给模型改周期页用"
     },
     {
+      "file": "skills/plan-intake/route-draft.mjs",
+      "word": "辅助",
+      "why": "路线页数据格式：周期表第 5 列表头「辅助（下周期主项）」，与已有 route.md 和 parseRoute 一致"
+    },
+    {
       "file": "skills/course/course-schedule.mjs",
       "word": "留到下个周期",
       "why": "老课程（标记里有 end=）的数据小标题与提示；新课程不再产生"

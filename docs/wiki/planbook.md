@@ -92,3 +92,7 @@ order: 30
 
 **背后是谁**：数据参数 [main/data/plan-draft.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/plan-draft.ts)；数据种类 `plan.drafts`、`plan.draftAccept`、`plan.draftDrop`；脚本 [skills/plan-intake/plan-draft.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/plan-draft.mjs)。
 **相关**：[总进度](#总进度) · [计划本（日 / 周 / 月三视图）](#计划本-日-周-月三视图) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 换整条路线
+
+把《计算机知识体系》这类多周期路线交给总控，学根会先读出它的周期、主项、辅助和恢复周，交给你核对结构。每段要学多久不写死，而是按你给每门科目填的资料估算：主线书切成几次课，再按每周的深度块折成大约几周。确认以后只改路线页——把还没开始的周期按估算排进周期表，并补上每门科目的资料；已经在学的周期原样保留，日期和主项都不动。下一周期的课程和排期，等那个周期开始时再由「开周期」建。
