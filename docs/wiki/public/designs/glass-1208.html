@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>半透明弹窗</title>
+<style>
+:root {
+  --shell-bg: #ebebe8; --pane: #ffffff; --card: #ffffff; --ink: #1f2124; --soft: #63635f; --faint: #bcbcb8;
+  --rule: #d9d9d6; --hairline: #e6e6e4; --acc: #3b6fd8; --main: #3b6fd8; --aux: #d98a1c;
+  --font-ui: -apple-system, "PingFang SC", sans-serif;
+}
+:root[data-theme="dark"] {
+  --shell-bg: #131314; --pane: #1e1f20; --card: #1c1c1b; --ink: #ededeb; --soft: #a9a9a3; --faint: #62625f;
+  --rule: #3e3e3b; --hairline: #2e2e2c; --acc: #6f9bf0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f6f4; color: #1f2124; font: 14px/1.6 var(--font-ui); }
+.page { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lede { color: #63635f; margin: 0 0 16px; max-width: 760px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.ctl b { font-weight: 600; margin-right: 4px; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1px solid #d9d9d6; background: #fff; border-radius: 999px; cursor: pointer; color: #1f2124; }
+.ctl button.on { background: #1f2124; color: #fff; border-color: #1f2124; }
+.note { color: #63635f; font-size: 13px; margin: 8px 0 0; }
+table { border-collapse: collapse; margin: 16px 0; width: 100%; font-size: 13px; }
+th, td { border-bottom: 1px solid #e6e6e4; padding: 6px 8px; text-align: left; vertical-align: top; }
+
+/* ── 假的学根窗口 ───────────────────────────── */
+.app { position: relative; height: 560px; border-radius: 12px; overflow: hidden; background: var(--shell-bg); color: var(--ink);
+  display: grid; grid-template-columns: 220px minmax(0,1fr); gap: 12px; padding: 12px; font-family: var(--font-ui); }
+.side { padding: 8px; font-size: 13px; }
+.side .brand { font-weight: 700; font-size: 18px; margin: 4px 0 12px; }
+.side div { padding: 5px 8px; border-radius: 6px; color: var(--ink); }
+.side .on { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.side .sub { color: var(--soft); padding-left: 20px; }
+.pane { background: var(--pane); border-radius: 10px; padding: 20px 28px; overflow: hidden; }
+.pane h3 { margin: 0 0 8px; font-size: 15px; }
+.today { border: 1px solid var(--hairline); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+.today .row { display: flex; gap: 8px; padding: 3px 0; }
+.today .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; flex: none; }
+.msg { margin: 0 0 12px; font-size: 14px; }
+.you { margin: 0 0 12px auto; max-width: 60%; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+
+/* ── 弹窗：透明度由 --glass 控制 ─────────────── */
+.scrim { position: absolute; inset: 0; background: rgb(0 0 0 / var(--scrim, 0.24)); }
+.dlg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px));
+  padding: 16px 20px; border-radius: 14px; color: var(--ink);
+  background: color-mix(in srgb, var(--card) var(--glass, 100%), transparent);
+  -webkit-backdrop-filter: blur(var(--blur, 0px)) saturate(var(--sat, 1));
+  backdrop-filter: blur(var(--blur, 0px)) saturate(var(--sat, 1));
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.18); }
+.dlg h4 { margin: 0 0 4px; font-size: 15px; }
+.dlg .cap { color: var(--soft); font-size: 13px; margin: 0 0 12px; }
+.dlg table { margin: 0 0 12px; font-size: 13px; }
+.dlg th, .dlg td { border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); padding: 5px 6px; }
+.dlg th { color: var(--soft); font-weight: 500; }
+.dlg .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.dlg .btn { padding: 5px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); font-size: 13px; }
+.dlg .pri { background: var(--acc); color: #fff; border-color: var(--acc); }
+.menu { position: absolute; top: 64px; right: 40px; width: 200px; padding: 6px; border-radius: 10px; font-size: 13px; color: var(--ink);
+  background: color-mix(in srgb, var(--card) var(--glass, 100%), transparent);
+  -webkit-backdrop-filter: blur(var(--blur, 0px)) saturate(var(--sat, 1));
+  backdrop-filter: blur(var(--blur, 0px)) saturate(var(--sat, 1));
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); }
+.menu div { padding: 5px 10px; border-radius: 6px; }
+.menu .hl { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.menu .grp { color: var(--soft); font-size: 12px; padding-top: 2px; }
+.app[data-menu="off"] .menu { display: none; }
+
+.app[data-v="now"]  { --glass: 100%; --blur: 0px;  --sat: 1;   --scrim: 0.24; }
+.app[data-v="a"]    { --glass: 82%;  --blur: 24px; --sat: 1.6; --scrim: 0.12; }
+.app[data-v="b"]    { --glass: 66%;  --blur: 20px; --sat: 1.5; --scrim: 0.08; }
+.app[data-v="c"]    { --glass: 48%;  --blur: 14px; --sat: 1.3; --scrim: 0.04; }
+@media (max-width: 640px) { .app { grid-template-columns: 1fr; height: 640px; } .side { display: none; } .menu { right: 16px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>半透明弹窗（12-08 样张）</h1>
+  <p class="lede">用户 12-08：所有弹窗做成半透明。做法是磨砂玻璃——弹窗底色降透明度，同时把后面的内容模糊、提一点饱和度，文字仍落在足够实的底上，读得清。后面的遮罩也一起变淡。下面切换四种程度和深 / 浅色看效果，再看要不要连菜单（下拉、右键菜单、模型选单）一起改。</p>
+
+  <div class="ctl"><b>程度</b>
+    <button data-set="v" data-val="now">现在（不透明）</button>
+    <button data-set="v" data-val="a" class="on">A 轻磨砂</button>
+    <button data-set="v" data-val="b">B 透一些</button>
+    <button data-set="v" data-val="c">C 很透</button>
+  </div>
+  <div class="ctl"><b>颜色</b>
+    <button data-set="theme" data-val="light" class="on">浅色</button>
+    <button data-set="theme" data-val="dark">深色</button>
+    <b style="margin-left:12px">菜单</b>
+    <button data-set="menu" data-val="on" class="on">一起看</button>
+    <button data-set="menu" data-val="off">只看弹框</button>
+  </div>
+
+  <div class="app" id="app" data-v="a" data-menu="on">
+    <div class="side">
+      <div class="brand">学根</div>
+      <div class="on">总控</div><div>计划本</div><div>地图</div><div>书房</div><div>每日必做</div>
+      <div style="margin-top:10px;color:var(--soft)">科目</div>
+      <div>离散数学</div><div class="sub">D6 直接证明、反例</div><div>编程语言与编程范式</div>
+    </div>
+    <div class="pane">
+      <div class="today">
+        <h3>今天 · 12 月 8 日 周二</h3>
+        <div class="row"><span class="dot" style="background:var(--main)"></span>离散数学 D6 · 直接证明与反例（Epp §4.1–4.2）</div>
+        <div class="row"><span class="dot" style="background:var(--aux)"></span>算法（第 4 版）导读 · §1.3 背包、队列和栈</div>
+        <div class="row"><span class="dot" style="background:var(--faint)"></span>Anki 23 张到期</div>
+      </div>
+      <p class="msg">好，今天先把「直接证明」的套路过一遍：要证「若 P 则 Q」，就假设 P 成立，一步步推出 Q。关键是每一步都要有依据——定义、前面证过的定理，或者代数规则。</p>
+      <p class="you">反例和反证法有什么区别？</p>
+      <p class="msg">反例是用一个具体的东西说明「对所有 x 都成立」是错的；反证法是假设结论不成立，推出矛盾。前者否定全称命题，后者证明命题。</p>
+      <div class="code">∀n ∈ ℤ, n² + n 是偶数　→　n² + n = n(n + 1)，相邻两数必有一个偶数</div>
+    </div>
+
+    <div class="scrim"></div>
+    <div class="menu">
+      <div class="grp">OpenDesign</div>
+      <div class="hl">deepseek-v4.1-flash</div><div>deepseek-v4.1-flash-eco</div>
+      <div class="grp">Anthropic</div><div>claude-haiku-5.5</div>
+    </div>
+    <div class="dlg" role="dialog" aria-label="多学了：后面的课往前排？">
+      <h4>多学了：后面的课往前排？</h4>
+      <p class="cap">今天多上了 D7。后面的课次按下面改，点确认才写课程页。</p>
+      <table>
+        <tr><th>课次</th><th>原来</th><th>改后</th></tr>
+        <tr><td>D8 数列与归纳</td><td>12-10 周四</td><td>12-08 周二</td></tr>
+        <tr><td>D9 递归定义</td><td>12-15 周二</td><td>12-10 周四</td></tr>
+        <tr><td>D10 集合论基础</td><td>12-17 周四</td><td>12-15 周二</td></tr>
+      </table>
+      <div class="btns"><span class="btn">取消</span><span class="btn pri">往前排</span></div>
+    </div>
+  </div>
+  <p class="note">样张里的弹框是「多学了」预览框，菜单是输入框底部的模型选单；正式改时同一套样式用到所有弹框（收课、停用、下一周期、技能与设置、日记、加书）和原文阅读侧板。</p>
+
+  <table>
+    <tr><th>程度</th><th>弹窗底色</th><th>背后模糊</th><th>遮罩</th><th>适合</th></tr>
+    <tr><td>现在</td><td>100%</td><td>无</td><td>24% 黑</td><td>—</td></tr>
+    <tr><td>A 轻磨砂</td><td>82%</td><td>24px</td><td>12% 黑</td><td>和 macOS 菜单、聚焦搜索一个感觉；表格多的弹框也读得清（推荐）</td></tr>
+    <tr><td>B 透一些</td><td>66%</td><td>20px</td><td>8% 黑</td><td>后面的颜色透得更明显，文字仍清楚</td></tr>
+    <tr><td>C 很透</td><td>48%</td><td>14px</td><td>4% 黑</td><td>最「玻璃」，但后面有大段文字时会干扰阅读</td></tr>
+  </table>
+  <p class="note">规矩：文字对比度不低于现在（正式单里用 <code>proof contrast</code> 量）；系统设置里开了「减少透明度」时自动退回不透明；遮罩不去掉（它告诉你后面现在点不了）。</p>
+</div>
+<script>
+(() => {
+  const app = document.getElementById("app");
+  const root = document.documentElement;
+  document.querySelectorAll(".ctl button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.set;
+      const val = button.dataset.val;
+      document.querySelectorAll(`.ctl button[data-set="${key}"]`).forEach((b) => b.classList.toggle("on", b === button));
+      if (key === "v") app.dataset.v = val;
+      if (key === "menu") app.dataset.menu = val;
+      if (key === "theme") root.dataset.theme = val;
+    });
+  });
+})();
+</script>
+</body>
+</html>
