@@ -19,8 +19,11 @@ interface Harness {
     compact: ReturnType<typeof vi.fn>;
     abort: ReturnType<typeof vi.fn>;
     clearQueue: ReturnType<typeof vi.fn>;
+    navigateTree: ReturnType<typeof vi.fn>;
+    getUserMessagesForForking: ReturnType<typeof vi.fn>;
   };
   removed: ReturnType<typeof vi.fn>;
+  refreshed: () => number;
   emitted: () => number;
 }
 
@@ -38,10 +41,13 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     compact: vi.fn(async () => undefined),
     abort: vi.fn(async () => undefined),
     clearQueue: vi.fn(() => ({ steering: [] as string[], followUp: [] as string[] })),
+    navigateTree: vi.fn(async () => ({ editorText: "原文", cancelled: false })),
+    getUserMessagesForForking: vi.fn(() => [{ entryId: "entry-1", text: "原文" }]),
   };
   const posted: AgentToHostMessage[] = [];
   const appended: ChatMessage[] = [];
   const removed = vi.fn((count: number) => queuedIds(count));
+  let refreshes = 0;
   let emissions = 0;
   const deps: TurnDeps = {
     session: sessionId === null ? null : session,
@@ -51,11 +57,22 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     nextId: (prefix) => `${prefix}-1`,
     appendUserMessage: (message) => appended.push(message),
     removeLastUserMessages: removed,
+    refreshHistory: () => {
+      refreshes += 1;
+    },
     emitState: () => {
       emissions += 1;
     },
   };
-  return { deps, posted, appended, removed, session, emitted: () => emissions };
+  return {
+    deps,
+    posted,
+    appended,
+    removed,
+    session,
+    refreshed: () => refreshes,
+    emitted: () => emissions,
+  };
 }
 
 /** Posted events of one type, for assertions that do not care about other chatter. */
@@ -90,6 +107,13 @@ describe("runSessionRequest: stale session ids", () => {
     const h = harness();
     await runSessionRequest(h.deps, { type: "abort", sessionId: "S2" });
     expect(h.session.abort).not.toHaveBeenCalled();
+    expect(h.posted[0]).toMatchObject({ type: "error", error: STALE_REQUEST_ERROR });
+  });
+
+  it("drops a retract naming another session", async () => {
+    const h = harness();
+    await runSessionRequest(h.deps, { type: "retract", sessionId: "S2" });
+    expect(h.session.navigateTree).not.toHaveBeenCalled();
     expect(h.posted[0]).toMatchObject({ type: "error", error: STALE_REQUEST_ERROR });
   });
 
@@ -169,6 +193,65 @@ describe("runSessionRequest: stopping clears the queue", () => {
     expect(h.removed).toHaveBeenCalledWith(2);
     expect(eventsOfType(h.posted, "messages-removed")).toEqual([
       expect.objectContaining({ ids: ["queued-1", "queued-2"] }),
+    ]);
+  });
+});
+
+describe("runSessionRequest: retract returns the last question", () => {
+  it("aborts the running answer, rewinds the tree, and reports the original text", async () => {
+    const h = harness({ isStreaming: true });
+    await runSessionRequest(h.deps, { type: "retract", sessionId: "S1" });
+    expect(h.session.abort).toHaveBeenCalledTimes(1);
+    expect(h.session.navigateTree).toHaveBeenCalledWith("entry-1");
+    expect(h.refreshed()).toBe(1);
+    expect(eventsOfType(h.posted, "retracted")).toEqual([
+      expect.objectContaining({ text: "原文" }),
+    ]);
+  });
+
+  it("does not abort when nothing is streaming", async () => {
+    const h = harness();
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.session.abort).not.toHaveBeenCalled();
+    expect(h.session.navigateTree).toHaveBeenCalledWith("entry-1");
+    expect(eventsOfType(h.posted, "retracted")).toEqual([
+      expect.objectContaining({ text: "原文" }),
+    ]);
+  });
+
+  it("drops queued messages before retracting the sent question", async () => {
+    const h = harness({ isStreaming: true });
+    h.session.clearQueue.mockReturnValueOnce({ steering: [], followUp: ["B"] });
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.removed).toHaveBeenCalledWith(1);
+    const kinds = h.posted.map((message) => message.type);
+    expect(kinds.indexOf("messages-removed")).toBeLessThan(kinds.indexOf("retracted"));
+    expect(h.session.navigateTree).toHaveBeenCalledWith("entry-1");
+  });
+
+  it("refuses to retract when there is no question to return", async () => {
+    const h = harness();
+    h.session.getUserMessagesForForking.mockReturnValueOnce([]);
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.session.navigateTree).not.toHaveBeenCalled();
+    expect(h.posted.at(-1)).toMatchObject({ type: "error", error: "没有可以撤回的提问" });
+  });
+
+  it("reports a cancelled navigation instead of returning text", async () => {
+    const h = harness();
+    h.session.navigateTree.mockResolvedValueOnce({ editorText: "原文", cancelled: true });
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.posted.at(-1)).toMatchObject({ type: "error", error: "撤回没成功" });
+    expect(eventsOfType(h.posted, "retracted")).toEqual([]);
+    expect(h.refreshed()).toBe(0);
+  });
+
+  it("uses the original text when the navigation returns none", async () => {
+    const h = harness();
+    h.session.navigateTree.mockResolvedValueOnce({ cancelled: false });
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(eventsOfType(h.posted, "retracted")).toEqual([
+      expect.objectContaining({ text: "原文" }),
     ]);
   });
 });

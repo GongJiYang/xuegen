@@ -194,6 +194,8 @@ export type HostToAgentMessage =
   /** `sessionId`, when given, must name the active session; a stale one is dropped with an error (see agent/index.ts). */
   | { type: "prompt"; text: string; sessionId?: string | undefined }
   | { type: "abort"; sessionId?: string | undefined }
+  /** Withdraw the last question: rewind the session tree and return its text. */
+  | { type: "retract"; sessionId?: string | undefined }
   /** `role` picks the guard's permission set; absent means `free`. */
   | { type: "new-session"; role?: SessionRole }
   | { type: "continue-session" }
@@ -235,6 +237,8 @@ export type AgentToHostEvent =
   | { type: "tool-call"; messageId: string; call: ToolCallView }
   /** 停止时清掉的排队用户消息：从对话里撤掉（fix18，用户 11-11 定）。 */
   | { type: "messages-removed"; ids: string[] }
+  /** 撤回的提问回填输入框：原文由 agent 从会话树取回。 */
+  | { type: "retracted"; text: string }
   | { type: "models"; models: ModelListPayload }
   | { type: "models-changed" }
   /** Full conversation snapshot, sent on start and after a session switch. */
@@ -477,9 +481,7 @@ export function isContextUsagePayload(value: unknown): value is ContextUsagePayl
 export function isCompactionPayload(value: unknown): value is CompactionPayload {
   if (!isRecord(value)) return false;
   if (value.phase !== "start" && value.phase !== "end") return false;
-  if (value.reason !== "manual" && value.reason !== "threshold" && value.reason !== "overflow") {
-    return false;
-  }
+  if (value.reason !== "manual" && value.reason !== "threshold" && value.reason !== "overflow") return false;
   if (value.aborted !== undefined && typeof value.aborted !== "boolean") return false;
   return value.errorMessage === undefined || typeof value.errorMessage === "string";
 }
@@ -499,6 +501,7 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
       return true;
     case "abort":
     case "compact":
+    case "retract":
       return value.sessionId === undefined || typeof value.sessionId === "string";
     case "new-session":
       return value.role === undefined || isSessionRole(value.role);
@@ -535,8 +538,7 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
  * nested `skinOptions` map is normalized key by key.
  */
 export function isDesktopSettings(value: unknown): value is DesktopSettings {
-  if (!isRecord(value)) return false;
-  return typeof value.skin === "string" && typeof value.bodyScale === "number";
+  return isRecord(value) && typeof value.skin === "string" && typeof value.bodyScale === "number";
 }
 
 /** Coerce arbitrary parsed JSON into valid settings, falling back to defaults. */
