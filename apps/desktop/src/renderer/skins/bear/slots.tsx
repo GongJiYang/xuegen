@@ -50,7 +50,7 @@ import { bearMotion } from "./motion.js";
 import { ControlFeed } from "./control-feed.js";
 import { ChangeRow, changeRowsByMessage } from "./change-row.js";
 import { DraftCard } from "./draft-card.js";
-import { TodayCardContext } from "./today-context.js";
+import { TodayCardContext } from "./today-context.js"; import { TodayFloat } from "./today-float.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 import { SideStudy } from "./book-panel.js"; import { readHidden } from "./pin-rail.js";
 import { ThreadEmpty } from "./thread-empty.js";
@@ -151,7 +151,7 @@ export function Thread({
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
-        {todayCard !== null && <div className="bear-today-card">{todayCard}</div>}
+        {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}
         {older && (
           <button type="button" className="bear-cc-older" onClick={older.onToggle}>
             {older.label}

@@ -7,12 +7,13 @@
  * `core/board/control-card`; only presentation lives here.
  */
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ControlCardExtract, ControlCardProps, ControlLessonMenu } from "../contract.js";
 import type { ControlCardGroup, ControlCardMark, ControlCardRow } from "../../core/board/control-card.js";
 import { strings } from "../../core/strings.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
 import { LessonMenuButton } from "./lesson-menu.js";
+import { publishTodayView, clearTodayView } from "./today-strip-store.js";
 
 const MARK: Record<ControlCardMark, string> = { now: "●", warn: "!", plan: "○", faint: "◌", done: "✓" };
 
@@ -207,6 +208,10 @@ export function ControlCard({
   older,
   lessonMenu,
 }: ControlCardProps) {
+  useEffect(() => {
+    const published = publishTodayView(view);
+    return () => clearTodayView(published);
+  }, [view]);
   // null = follow the default: open only when today holds no other 上课 row.
   const [missedOpen, setMissedOpen] = useState<boolean | null>(null);
   const card = strings.control.card;
