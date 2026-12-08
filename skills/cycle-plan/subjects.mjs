@@ -55,7 +55,12 @@ export function parseDefaultStyle(text) {
   return null;
 }
 
-/** 解析一个科目页：{ slug, title, layer, route, courses, materials, defaultStyle }。 */
+/** frontmatter 的 `[a, b]` 或 `a, b` → ["a", "b"]；空 → []。 */
+export function parseList(raw) {
+  return raw.replace(/^\[|\]$/g, "").split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+/** 解析一个科目页：{ slug, title, layer, route, related, courses, materials, defaultStyle }。 */
 export function parseSubject(text, slug) {
   const fm = /^---\n([\s\S]*?)\n---/.exec(text);
   const field = (key) => {
@@ -94,6 +99,7 @@ export function parseSubject(text, slug) {
     title: titleLine ? titleLine.replace(/^#\s+/, "").trim() : slug,
     layer: field("layer"),
     route: field("route"),
+    related: parseList(field("related")),
     courses: [...new Set(courses)],
     materials,
     defaultStyle: parseDefaultStyle(text),

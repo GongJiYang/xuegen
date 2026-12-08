@@ -142,6 +142,29 @@ order: 120
 **背后是谁**：[`skills/domain/domain.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/domain.mjs)；数据种类 `domain.subjects`、`domain.glossary`；界面 `apps/desktop/src/renderer/skins/bear/domain-panel.tsx`。
 **相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## map.mjs（学习地图）
+
+**在哪、怎么用**：学习地图页（侧栏「地图」）的数据源；脚本只读，不写文件。
+- `env -u NODE_OPTIONS node skills/cycle-plan/map.mjs subjects <库根> [--date YYYY-MM-DD] [--json]`
+
+**会发生什么**：把路线表、科目页、当前周期的课程排期、书房的在读进度和概念页目录拼成四层分块。`--date` 缺省用本地日期。输出字段：
+- `date`：查询日期；`route`：路线页 frontmatter 的 `route:` 值（没有路线页为 `null`）；`cycle`：日期所在周期（不在任何周期为 `null`）。
+- `layers`：`[{ name, subjects }]`，按层名字典序、`未分层` 最后；层内按状态 `now` / `aux` / `done` / `todo` / `off`，同状态再按周期数字、名字。
+- 每个科目：`id`（有科目页时是 slug，只在路线里出现为 `null`）、`name`、`state`、`cycle`、`lessons`（`{ done, total }` 或 `null`）、`reading`（`{ done, total }` 或 `null`）、`concepts`、`related`。
+- `counts`：`{ subjects, now, aux, concepts }`，`concepts` 是所有节点之和。
+- 不带 `--json` 时每层一行：`A 数学与理论基础：离散数学（在学 5/15）、…`。
+
+**规则与限制**：
+- 只读：不写任何文件（`skills/cycle-plan/map.mjs:1-6`）。
+- 科目名必须与路线表里的字符串完全相等，才算同一门；没有科目页的路线科目 `id` 为 `null`。
+- 分层的来源：科目页 frontmatter 的 `layer` 优先；否则查路线页 `## 分层`；都没有进 `未分层`。
+- `## 分层` 每行的格式是 `- <层名>：<科目名>、<科目名>…`（全角冒号、「、」分隔）；节前的说明文字跳过，没有这一节就当没有分层。
+- 课次进度只算日期所在周期里 `role === "main"` 的课程；知识点数数 `wiki/knowledge/concepts/<slug>/` 下的 `.md`（不递归，目录不存在为 0）。
+- 数据通道 `map.subjects` 转成 `subjects <vault> --date <today> --json`（`apps/desktop/src/main/data/handler.ts`）。
+
+**背后是谁**：[`skills/cycle-plan/map.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/map.mjs)；数据种类 `map.subjects`。
+**相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 文章知识架构（学习内容抽象成文章骨架）
 
 **在哪、怎么用**：对学根说「整理今天学的内容」「做成文章结构」「抽象成知识架构」「告诉我每个知识点的精准抽象」等。
