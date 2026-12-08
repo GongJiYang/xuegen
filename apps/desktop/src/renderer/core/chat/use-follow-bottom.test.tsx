@@ -235,3 +235,78 @@ describe("useFollowBottom", () => {
     expect(result.current.atBottom).toBe(true);
   });
 });
+
+describe("用户往上滚不被拉回", () => {
+  beforeEach(() => {
+    ManualObserver.instances = [];
+    vi.stubGlobal("ResizeObserver", ManualObserver);
+    vi.stubGlobal("MutationObserver", ManualObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("does not yank a reader who scrolled up before the scroll event fired", () => {
+    const pane = fakePane({ scrollHeight: 1000, clientHeight: 400 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    pane.element.scrollTop = 600;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+
+    // The wheel already moved scrollTop, but the scroll event lands a frame later.
+    pane.element.scrollTop = 580;
+    pane.grow(50);
+    act(() => grow());
+
+    expect(pane.get()).toBe(580);
+    expect(result.current.atBottom).toBe(false);
+  });
+
+  it("leaves following as soon as the reader wheels up", () => {
+    const pane = fakePane({ scrollHeight: 1000, clientHeight: 400 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    pane.element.scrollTop = 600;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+
+    act(() => {
+      pane.element.dispatchEvent(new WheelEvent("wheel", { deltaY: -10 }));
+    });
+    pane.grow(50);
+    act(() => grow());
+
+    expect(pane.get()).toBe(600);
+    expect(result.current.atBottom).toBe(false);
+  });
+
+  it("keeps a small upward scroll until the reader returns to the bottom", () => {
+    const pane = fakePane({ scrollHeight: 1000, clientHeight: 400 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    pane.element.scrollTop = 600;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+
+    pane.element.scrollTop = 580;
+    pane.grow(50);
+    act(() => grow());
+    expect(pane.get()).toBe(580);
+
+    // Growth within NEAR_BOTTOM_PX of the bottom must not re-enable following.
+    pane.grow(50);
+    act(() => grow());
+    expect(pane.get()).toBe(580);
+    pane.grow(50);
+    act(() => grow());
+    expect(pane.get()).toBe(580);
+
+    // Returning to the bottom restores following, and growth chases it again.
+    pane.element.scrollTop = pane.element.scrollHeight - pane.element.clientHeight;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+
+    pane.grow(50);
+    act(() => grow());
+    expect(pane.get()).toBe(pane.element.scrollHeight);
+  });
+});
