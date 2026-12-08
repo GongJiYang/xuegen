@@ -6250,3 +6250,5 @@
     background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.45) 0 2px, transparent 2px 5px);
   }
 }
+/* 书房「这周每天读多少页」：这周共读多少页、各本多少（#189 返修，用户 12-08：这句是重心，要看见）。 */
+[data-skin="bear"] .bear-swk-sum { margin: 0 0 var(--sp-2); font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink); }

@@ -3,8 +3,9 @@
  *
  * One bar per day; each bar is a stack of the books read that day (colour follows the
  * book, not its rank) with the day's page count on top. The dashed line is the daily
- * cap; the part above it gets a hatch (`overAt`). The list under the chart always shows
- * what was read each day; clicking a bar only highlights its row. Wording comes from
+ * cap; the part above it gets a hatch (`overAt`). The week's total ("这周共读 73 页：…") is
+ * printed above the chart, and the list under it always shows what was read each day;
+ * clicking a bar only highlights its row. Wording comes from
  * `core/shelf-week/strings.ts` via the view model; styles use Bear tokens only.
  */
 
@@ -15,6 +16,7 @@ export function ShelfWeekStrip({ view }: { view: ShelfWeekView }) {
   const [picked, setPicked] = useState<string | null>(null);
   return (
     <div className="bear-swk">
+      <p className="bear-swk-sum">{view.summary}</p>
       <div className="bear-swk-plot" role="group" aria-label={view.summary}>
         <span className="bear-swk-cap" style={{ bottom: `calc(${view.capAt} * 0.72px)` }}>
           <span>{view.capText}</span>

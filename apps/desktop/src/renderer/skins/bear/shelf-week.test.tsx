@@ -94,6 +94,14 @@ describe("Bear 书房这周每天读多少页", () => {
     expect(screen.getByRole("group").getAttribute("aria-label")).toContain("这周共读");
   });
 
+  it("摘要写在图上方，页面上看得见", () => {
+    strip();
+    const sum = document.querySelector(".bear-swk-sum") as HTMLElement | null;
+    expect(sum).not.toBeNull();
+    expect(sum?.textContent).toContain("这周共读");
+    expect(sum?.textContent).toContain("数据结构 62");
+  });
+
   it("今天那格加粗", () => {
     strip();
     const days = [...document.querySelectorAll(".bear-swk-days span")];
