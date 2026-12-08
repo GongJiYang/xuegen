@@ -13,6 +13,9 @@ import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
+const mapMock = vi.hoisted(() => ({ useLearningMap: vi.fn() }));
+vi.mock("../../core/map/use-learning-map.js", () => mapMock);
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
@@ -151,6 +154,20 @@ describe("ShellWithSidebar 页面化", () => {
     expect(chat).not.toBeNull();
     expect(chat?.hasAttribute("hidden")).toBe(true);
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("planbook");
+  });
+
+  it("点侧栏「地图」后出现地图页", async () => {
+    mapMock.useLearningMap.mockReturnValue({
+      state: { status: "ready", value: { summary: "地图摘要", lanes: [] } },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ control: { mood: "idle" } })} />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[title="${navStrings.map}"]`)!);
+    expect(container.querySelector(".bear-map")).not.toBeNull();
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("map");
   });
 
   it("课程会话里点「书房」先切回总控", async () => {

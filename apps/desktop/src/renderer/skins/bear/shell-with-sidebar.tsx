@@ -18,12 +18,14 @@ import { TodayCardContext } from "./today-context.js";
 import { DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
+import { MapPage } from "./map-page.js";
 import { Markdown } from "./content.js";
 import { StudySlotContext } from "./study-slot.js";
 
 /** 页面化后侧栏这些页在标题栏上的名字（session 不算一页标题）。 */
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   planbook: navStrings.planbook,
+  map: navStrings.map,
   shelf: navStrings.shelf,
   routine: navStrings.routine,
   subject: "",
@@ -166,7 +168,15 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                 })}
             planbook={
               <ShellNavContext.Provider value={nav}>
-                {page === "subject" && subjectId !== null ? (
+                {page === "map" ? (
+                  <MapPage
+                    onOpenSubject={(id) => {
+                      setSubjectId(id);
+                      setSubjectTab(undefined);
+                      goPage("subject");
+                    }}
+                  />
+                ) : page === "subject" && subjectId !== null ? (
                   <SubjectPage
                     key={`${subjectId}-${subjectTab ?? ""}-${subjectNonce}`}
                     subjectId={subjectId}

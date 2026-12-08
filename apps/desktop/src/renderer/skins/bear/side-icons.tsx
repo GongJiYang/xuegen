@@ -63,6 +63,16 @@ export function IconRoutine({ size = 16 }: IconProps): ReactElement {
   );
 }
 
+export function IconMap({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <>
+      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </>,
+  );
+}
+
 export function IconGear({ size = 16 }: IconProps): ReactElement {
   return icon(
     size,

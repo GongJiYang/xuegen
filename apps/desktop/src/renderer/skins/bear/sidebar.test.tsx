@@ -110,6 +110,27 @@ describe("BearSidebar", () => {
     expect(screen.queryByTitle("领域")).toBeNull();
   });
 
+  it("导航项顺序是总控、计划本、地图、书房、每日必做", () => {
+    const { container } = renderSidebar();
+    const labels = [...container.querySelectorAll(".bear-side-main .bear-side-item")]
+      .map((item) => item.textContent ?? "")
+      .filter((text) => ([navStrings.today, navStrings.planbook, navStrings.map, navStrings.shelf, navStrings.routine] as readonly string[]).includes(text));
+    expect(labels).toEqual([
+      navStrings.today,
+      navStrings.planbook,
+      navStrings.map,
+      navStrings.shelf,
+      navStrings.routine,
+    ]);
+  });
+
+  it("点「地图」切到地图页", async () => {
+    const onPage = vi.fn();
+    renderSidebar({ onPage });
+    await userEvent.click(screen.getByTitle(navStrings.map));
+    expect(onPage).toHaveBeenCalledWith("map");
+  });
+
   it("书房走页面切换，不再调 onOpenTool；技能与设置仍是弹框", async () => {
     const onPage = vi.fn();
     const onOpenTool = vi.fn();
@@ -385,9 +406,9 @@ describe("BearSidebar 科目文件夹", () => {
 
 /** 侧栏改版 2/3：线条图标、数字配色、科目行、往日总控沉底。 */
 describe("BearSidebar 改版 2/3", () => {
-  it("四个导航项和设置里各有一个线条 svg，不再用字符图标", () => {
+  it("五个导航项和设置里各有一个线条 svg，不再用字符图标", () => {
     renderSidebar();
-    for (const title of [navStrings.today, navStrings.planbook, navStrings.shelf, navStrings.routine, navStrings.skills]) {
+    for (const title of [navStrings.today, navStrings.planbook, navStrings.map, navStrings.shelf, navStrings.routine, navStrings.skills]) {
       const item = screen.getByTitle(title);
       expect(item.querySelector("svg"), `${title} 缺 svg`).not.toBeNull();
       for (const glyph of "◉▦❒▤⚙") {

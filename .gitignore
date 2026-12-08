@@ -22,3 +22,6 @@ docs/platform/
 docs/desktop/mockups/fix-*/
 /link-target
 .ua/
+
+# Sortie 的任务单、报告与返修截图（含 apps/.sortie）不进公开仓库。
+.sortie/

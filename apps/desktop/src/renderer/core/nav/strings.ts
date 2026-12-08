@@ -6,6 +6,7 @@ export const navStrings = {
   todayRow: "今天",
   tomorrowRow: "明天",
   planbook: "计划本",
+  map: "地图",
   shelf: "书房",
   routine: "每日必做",
   courses: "课程",
