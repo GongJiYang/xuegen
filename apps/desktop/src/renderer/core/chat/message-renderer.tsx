@@ -15,6 +15,7 @@ import { activityOf } from "./activity.js";
 import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "./action-marker.js";
 import { splitStyleTag } from "./style-prefix.js";
 import { stripLeadingNote } from "./strip-note.js";
+import { useSmoothText } from "./use-smooth-text.js";
 import { domainQuestion } from "../board/domain.js";
 import { bookQuestion } from "../shelf-book/book.js";
 import type { ContentNode } from "../content/nodes.js";
@@ -46,7 +47,15 @@ export function MessageRenderer({
   exerciseStatus,
   onExerciseOpen,
 }: MessageRendererProps): ReactNode {
-  const nodes = useMemo(() => parseContent(message.markdown), [message.markdown]);
+  // An assistant answer still arriving is revealed at a steady rate; every other
+  // message (and a finished answer) shows its full text immediately. The hook is
+  // called before the user-message early return so hook order stays stable.
+  const streaming = message.role === "assistant" && message.streaming === true;
+  const visible = useSmoothText(message.markdown, streaming);
+  const nodes = useMemo(
+    () => (streaming ? parseContent(visible, { streaming: true }) : parseContent(message.markdown)),
+    [streaming, visible, message.markdown],
+  );
   const [copied, setCopied] = useState(false);
 
   // Which terms each markable block of this answer may mark. Only assistant

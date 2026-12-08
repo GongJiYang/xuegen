@@ -277,7 +277,7 @@ export function AssistantMessage({
   const ref = useRef<HTMLElement | null>(null);
   useMotion(bearMotion, "appear", ref, [message.id]);
   return (
-    <article ref={ref} className="bear-answer">
+    <article ref={ref} className="bear-answer" data-streaming={streaming ? "" : undefined}>
       {message.toolCalls.map((call) => (
         <div key={call.toolCallId}>{renderToolCall(call)}</div>
       ))}
