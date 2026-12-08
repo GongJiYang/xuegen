@@ -16,7 +16,7 @@ function kept(role: SessionRole, names: readonly string[]): string[] {
 describe("roleSkillFilter", () => {
   it("loads only the 总控 skills for a control session", () => {
     expect(kept({ kind: "control" }, BUILTIN_SKILLS).sort()).toEqual(
-      ["calendar", "course", "course-board", "cycle-plan", "reading", "wiki-save"].sort(),
+      ["calendar", "course", "course-board", "cycle-plan", "plan-intake", "reading", "wiki-save"].sort(),
     );
   });
 
@@ -110,6 +110,6 @@ describe("ROLE_SKILLS", () => {
   it("BUILTIN_SKILLS is the union of all role skill lists", () => {
     const union = new Set(Object.values(ROLE_SKILLS).flat());
     expect(new Set(BUILTIN_SKILLS)).toEqual(union);
-    expect(BUILTIN_SKILLS).toHaveLength(10);
+    expect(BUILTIN_SKILLS).toHaveLength(11);
   });
 });
