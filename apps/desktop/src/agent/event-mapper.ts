@@ -105,7 +105,7 @@ function updateToolCall(toolCalls: ToolCallView[], call: ToolCallView): ToolCall
   return next;
 }
 
-function resultTextOf(result: unknown): string {
+export function resultTextOf(result: unknown): string {
   const content = (result as { content?: unknown } | undefined)?.content;
   const text = textFromContent(content);
   if (text) return text;
