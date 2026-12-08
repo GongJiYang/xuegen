@@ -5633,6 +5633,19 @@
 [data-skin="bear"] .bear-draft-choice[data-state="checked"] .bear-draft-dot {
   border: 4px solid var(--accent-11);
 }
+/* 课程草稿卡（plan-map-1208 ②）：在加书草稿卡的样式上加四行表 */
+[data-skin="bear"] .bear-pd-unsaved { margin-left:var(--sp-2); font-weight:400; font-size:var(--fs-1); color:var(--soft); }
+[data-skin="bear"] .bear-pd-rows { margin:var(--sp-2) 0 0; }
+[data-skin="bear"] .bear-pd-row { display:grid; grid-template-columns:72px 1fr auto; gap:var(--sp-3); align-items:start; padding:var(--sp-2) 0; border-top:1px solid var(--gray-6); }
+[data-skin="bear"] .bear-pd-row dt { color:var(--soft); }
+[data-skin="bear"] .bear-pd-row dd { margin:0; min-width:0; }
+[data-skin="bear"] .bear-pd-note, [data-skin="bear"] .bear-pd-why { color:var(--soft); font-size:var(--fs-1); }
+[data-skin="bear"] .bear-pd-bar { display:flex; gap:3px; margin-top:var(--sp-2); }
+[data-skin="bear"] .bear-pd-bar i { flex:1; height:10px; max-width:48px; border-radius:2px; background:var(--accent-9); opacity:0.6; }
+[data-skin="bear"] .bear-pd-lessons { margin:var(--sp-2) 0 0; padding-left:0; list-style:none; font-size:var(--fs-1); }
+[data-skin="bear"] .bear-pd-lessons li { padding:2px 0; }
+[data-skin="bear"] .bear-pd-lessons span { color:var(--soft); margin-left:var(--sp-2); }
+[data-skin="bear"] .bear-pd-toggle { white-space:nowrap; }
 [data-skin="bear"] .bear-draft-choice-text b {
   display: block;
   font-size: var(--fs-2);

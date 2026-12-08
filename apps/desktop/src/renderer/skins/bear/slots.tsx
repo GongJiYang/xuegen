@@ -49,7 +49,7 @@ import { AnswerStatus } from "./answer-status.js";
 import { bearMotion } from "./motion.js";
 import { ControlFeed } from "./control-feed.js";
 import { ChangeRow, changeRowsByMessage } from "./change-row.js";
-import { DraftCard } from "./draft-card.js";
+import { DraftCard } from "./draft-card.js"; import { PlanDraftCard } from "./plan-draft-card.js";
 import { TodayCardContext } from "./today-context.js"; import { TodayFloat } from "./today-float.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 import { SideStudy } from "./book-panel.js"; import { readHidden } from "./pin-rail.js";
@@ -142,7 +142,7 @@ export function Thread({
   // 今天页（总控改版 3/7 ①）：今日卡画在最上面，改了计划的卡片折成行跟在消息后。
   const todayCard = useContext(TodayCardContext);
   const changeRows = todayCard !== null && feed ? changeRowsByMessage(feed.cards) : null;
-  const drafts = todayCard !== null ? feed?.drafts : undefined;
+  const drafts = todayCard !== null ? feed?.drafts : undefined; const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
   const showStudy = todayCard === null && (book != null || pin !== null || (answerPanel ?? null) !== null);
@@ -201,6 +201,8 @@ export function Thread({
         {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
         {drafts !== undefined &&
           drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
+        {planDrafts !== undefined &&
+          planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
         {messages.length > 0 && notes(messages.length)}
         {messages.length > 0 && cardIndex === messages.length && card}
       </div>
