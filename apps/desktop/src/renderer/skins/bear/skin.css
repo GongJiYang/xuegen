@@ -6215,3 +6215,18 @@
     background: rgb(0 0 0 / 0.12);
   }
 }
+
+/* 你的消息：右侧浅色气泡（#183 B，用户 12-08），和回答里的提示框（左竖线）区分开。 */
+[data-skin="bear"] .bear-you {
+  border-left: 0;
+  padding: 8px 12px;
+  margin: 1em 0 1em auto;
+  width: fit-content;
+  max-width: 75%;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--pane));
+  color: var(--ink);
+}
+/* 按钮代发的折叠消息（「开今天的课」等）也靠右：标签胶囊在右，点开的全文同样是气泡。 */
+[data-skin="bear"] .bear-you-action { display: flex; flex-direction: column; align-items: flex-end; }
+[data-skin="bear"] .bear-you-action > .bear-you-action-body { margin: var(--sp-2) 0 0; max-width: 75%; }
