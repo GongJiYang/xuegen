@@ -59,6 +59,7 @@ import type { SlashCommand, SlashGroup } from "../core/commands/commands.js";
 import type { ResumePoint, TodayPlanItem } from "../core/today.js";
 import type { UpdateBarState } from "../core/update/use-update.js";
 import type { CourseStopProps } from "../core/course-stop/view.js";
+import type { HistoryProps } from "../core/history/view.js";
 import type { AboutView } from "../core/update/about.js";
 import type { CheckView } from "../core/check/check-view.js";
 import type { PrefsView } from "../core/prefs/prefs-view.js";
@@ -90,10 +91,7 @@ export interface ContentRenderers {
 }
 
 /** The appearance entry every Shell must provide: a menu listing all skins. */
-export interface SkinChoice {
-  id: string;
-  name: string;
-}
+export interface SkinChoice { id: string; name: string; }
 
 /** A callback the Shell calls to switch skins. */
 export type SkinSelectHandler = (id: string) => void;
@@ -911,6 +909,8 @@ export interface ControlPanelProps extends ShelfWeekProps, ShelfReadingProps {
   onOpenDomain?: (id: string, title: string, question?: string) => void;
   /** 总进度里停用 / 恢复（logic-ui-1116 B）. */
   courseStop?: CourseStopProps;
+  /** 总控顶栏「改动记录」（history-1118）. */
+  history?: HistoryProps;
 }
 
 /** 领域问答会话（domain.html）: the glossary on the left, the 领域小结 or a page in the middle. */

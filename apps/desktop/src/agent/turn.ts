@@ -1,7 +1,8 @@
 /**
- * The three requests that act on the *active* session: prompt, compact, abort. A
- * stop also clears whatever is still queued behind the running turn, since those
- * messages were drawn into the conversation before Pi ever accepted them.
+ * The four requests that act on the *active* session: prompt, compact, abort,
+ * retract. A stop or retract also clears whatever is still queued behind the
+ * running turn, since those messages were drawn into the conversation before Pi
+ * ever accepted them.
  *
  * Split from `index.ts` so the host file stays within its size limit, and so the
  * request path can be tested against a small structural session instead of Pi.
@@ -9,7 +10,7 @@
  * must show why nothing happened, and the agent must keep running.
  *
  * The stale-session check lives here rather than in the host switch: it guards
- * exactly these three requests, and keeping it on the same path as the calls it
+ * exactly these requests, and keeping it on the same path as the calls it
  * protects is what makes "a stale request never reaches the session" testable.
  */
 
@@ -25,6 +26,10 @@ export interface TurnSession {
   abort(): Promise<void>;
   /** Drop steering and follow-up messages Pi has not started yet, and report them. */
   clearQueue(): { steering: string[]; followUp: string[] };
+  /** Rewind the session tree to before one user message; returns its text. */
+  navigateTree(targetId: string): Promise<{ editorText?: string; cancelled: boolean }>;
+  /** The user messages still reachable for a fork, oldest first. */
+  getUserMessagesForForking(): Array<{ entryId: string; text: string }>;
 }
 
 /** What the host lends to a turn: its session, transport, and transcript cache. */
@@ -37,13 +42,16 @@ export interface TurnDeps {
   /** 从转写缓存删掉最后 count 条用户消息，返回它们的 id。 */
   removeLastUserMessages(count: number): string[];
   emitState(): void;
+  /** Rebuild the transcript cache after the session tree moved. */
+  refreshHistory(): void;
 }
 
-/** The three requests that act on the active session. */
+/** The four requests that act on the active session. */
 export type SessionRequest =
   | { type: "prompt"; text: string; sessionId?: string | undefined }
   | { type: "compact"; sessionId?: string | undefined }
-  | { type: "abort"; sessionId?: string | undefined };
+  | { type: "abort"; sessionId?: string | undefined }
+  | { type: "retract"; sessionId?: string | undefined };
 
 /**
  * Send a user prompt, streaming or as a follow-up when the session is busy.
@@ -74,6 +82,57 @@ async function runPromptTurn(deps: TurnDeps, text: string): Promise<void> {
 }
 
 /**
+ * Drop messages queued behind the running turn: they reached the transcript
+ * before Pi accepted them, and are always the last queued user messages.
+ */
+function clearQueuedMessages(deps: TurnDeps, session: TurnSession): void {
+  const cleared = session.clearQueue();
+  const count = cleared.steering.length + cleared.followUp.length;
+  if (count === 0) return;
+  const ids = deps.removeLastUserMessages(count);
+  if (ids.length) deps.post({ type: "messages-removed", ids });
+}
+
+/**
+ * Withdraw the last question: stop the answer, rewind the session tree to just
+ * before it, and return its text so the composer can put it back.
+ */
+async function runRetractTurn(deps: TurnDeps): Promise<void> {
+  const session = deps.session;
+  if (!session) throw new Error("会话尚未就绪");
+  clearQueuedMessages(deps, session);
+  if (session.isStreaming) await session.abort();
+  const users = session.getUserMessagesForForking();
+  const last = users[users.length - 1];
+  if (!last) {
+    deps.post({ type: "error", error: "没有可以撤回的提问" });
+    return;
+  }
+  const result = await session.navigateTree(last.entryId);
+  if (result.cancelled) {
+    deps.post({ type: "error", error: "撤回没成功" });
+    return;
+  }
+  deps.refreshHistory();
+  deps.emitState();
+  deps.post({ type: "retracted", text: result.editorText ?? last.text });
+}
+
+/** The user-facing label for a failed request. */
+function failureLabel(type: SessionRequest["type"]): string {
+  switch (type) {
+    case "prompt":
+      return "发送失败";
+    case "compact":
+      return "压缩失败";
+    case "abort":
+      return "停止失败";
+    case "retract":
+      return "撤回失败";
+  }
+}
+
+/**
  * Run one session-scoped request.
  *
  * A request aimed at another session is dropped with an error before anything
@@ -93,27 +152,20 @@ export async function runSessionRequest(deps: TurnDeps, request: SessionRequest)
         await deps.session?.compact();
         return;
       case "abort": {
-        // A queued message reaches the transcript before Pi accepts it, and it is
-        // always among the last queued count user messages (anything sent later
-        // queues behind it), so taking the last n of them removes exactly these.
         const session = deps.session;
-        const cleared = session?.clearQueue();
-        const count = (cleared?.steering.length ?? 0) + (cleared?.followUp.length ?? 0);
-        if (count > 0) {
-          const ids = deps.removeLastUserMessages(count);
-          if (ids.length) deps.post({ type: "messages-removed", ids });
-        }
+        if (session) clearQueuedMessages(deps, session);
         await session?.abort();
         deps.emitState();
         return;
       }
+      case "retract":
+        await runRetractTurn(deps);
+        return;
     }
   } catch (error) {
-    const label =
-      request.type === "prompt" ? "发送失败" : request.type === "compact" ? "压缩失败" : "停止失败";
     deps.post({
       type: "error",
-      error: `${label}：${error instanceof Error ? error.message : String(error)}`,
+      error: `${failureLabel(request.type)}：${error instanceof Error ? error.message : String(error)}`,
     });
   }
 }

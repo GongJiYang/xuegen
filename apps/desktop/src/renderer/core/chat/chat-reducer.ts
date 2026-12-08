@@ -189,6 +189,9 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "messages-removed":
       // A stop cleared these queued user messages before Pi ever answered them.
       return { ...state, messages: state.messages.filter((m) => !event.ids.includes(m.id)) };
+    case "retracted":
+      // The composer's Esc wiring (next batch) puts the returned text back.
+      return state;
     case "context-usage":
       return { ...state, contextUsage: event };
     case "compaction":

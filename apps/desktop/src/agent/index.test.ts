@@ -71,9 +71,16 @@ describe("agent entry: a switch stops the old session first", () => {
 });
 
 describe("agent entry: session-scoped requests go through the stale check", () => {
-  it("routes prompt, compact, and abort through runSessionRequest", () => {
+  it("routes prompt, compact, abort, and retract through runSessionRequest", () => {
     const body = classBody();
-    expect(body).toContain('case "prompt":\n      case "compact":\n      case "abort": {');
+    expect(body).toContain('case "prompt":\n      case "compact":\n      case "abort":\n      case "retract": {');
     expect(body).toContain("await runSessionRequest(this.turnDeps(), message)");
+  });
+
+  it("rebuilds the transcript cache and resends history after a rewind", () => {
+    const body = classBody();
+    expect(body).toContain(
+      "refreshHistory: () => {\n        this.refreshHistory();\n        this.broadcast();\n      },",
+    );
   });
 });
