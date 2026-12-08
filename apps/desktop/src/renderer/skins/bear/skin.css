@@ -6124,3 +6124,21 @@
 [data-skin="bear"] .bear-sk-anki { display: flex; align-items: baseline; gap: 8px; padding: 8px 0; margin-bottom: 8px; border-bottom: 1px solid var(--hairline); }
 [data-skin="bear"] .bear-sk-anki span { flex: 1; min-width: 0; font-size: 12px; line-height: 18px; color: var(--soft); }
 [data-skin="bear"] .bear-sk-back { margin: 0 0 8px; }
+
+/* 选中文字：界面框架不可选中，只有正文能选（用户 12-08）。 */
+[data-skin="bear"] body { -webkit-user-select: none; user-select: none; }
+[data-skin="bear"] .bear-turn-part,
+[data-skin="bear"] .bear-you,
+[data-skin="bear"] .bear-study-body,
+[data-skin="bear"] .bear-dp-body,
+[data-skin="bear"] .bear-reader-body,
+[data-skin="bear"] .bear-book-digest-text,
+[data-skin="bear"] .bear-course-body,
+[data-skin="bear"] .bear-nc-body,
+[data-skin="bear"] .bear-pin-md,
+[data-skin="bear"] .bear-table,
+[data-skin="bear"] pre,
+[data-skin="bear"] code,
+[data-skin="bear"] input,
+[data-skin="bear"] textarea,
+[data-skin="bear"] [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
