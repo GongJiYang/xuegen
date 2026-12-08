@@ -105,20 +105,56 @@ function useFollowGrowth(
   useEffect(() => {
     const element = paneRef.current;
     if (!element) return;
+    // 用户离开底部的意图：往上滚过（滚轮、拖滚动条、按键都算），直到用户自己回到底部才清掉。
+    // 只按 scrollTop 变小、而 scrollHeight 没变小来判断——内容变短时浏览器夹紧 scrollTop 不算用户往上滚。
+    let left = false;
+    let lastTop = element.scrollTop;
+    let lastHeight = element.scrollHeight;
+    const movedUp = (): boolean => element.scrollTop < lastTop - 1 && element.scrollHeight >= lastHeight;
+    const remember = (): void => {
+      lastTop = element.scrollTop;
+      lastHeight = element.scrollHeight;
+    };
+    const leave = (): void => {
+      left = true;
+      setFollowing(false);
+    };
     const onScroll = (): void => {
-      setFollowing(distanceFromBottom(element) <= NEAR_BOTTOM_PX);
+      if (movedUp()) left = true;
+      const near = distanceFromBottom(element) <= NEAR_BOTTOM_PX;
+      if (near && element.scrollTop > lastTop) left = false; // 往下滚回到了底部
+      remember();
+      setFollowing(near && !left);
+    };
+    const onWheel = (event: WheelEvent): void => {
+      // Only leave following when there is actually room to scroll: wheeling up
+      // in a short transcript that fits the pane must not surface "back to latest".
+      if (event.deltaY < 0 && element.scrollTop > 0 && element.scrollHeight - element.clientHeight > NEAR_BOTTOM_PX) {
+        leave();
+      }
     };
     const follow = (): void => {
+      // 滚轮已经改了 scrollTop、scroll 事件还没来：先认作用户往上滚，别拉回去。
+      if (movedUp()) {
+        remember();
+        leave();
+        return;
+      }
       // Content changed (a new session, a folded block, a shorter transcript):
       // if the bottom is now in view, say so — no scroll event will.
       // Only when the pane was not following: when it already is, the code below
       // keeps the bottom pinned as the content grows.
-      if (distanceFromBottom(element) <= NEAR_BOTTOM_PX && !atBottomRef.current) {
+      if (distanceFromBottom(element) <= NEAR_BOTTOM_PX && !atBottomRef.current && !left) {
         setFollowing(true);
+        remember();
         return;
       }
-      if (pinnedRef.current || !atBottomRef.current) return;
+      if (pinnedRef.current || !atBottomRef.current) {
+        remember();
+        return;
+      }
       element.scrollTop = element.scrollHeight;
+      remember();
     };
     const resizeObserver = new ResizeObserver(follow);
     const mutationObserver = new MutationObserver(follow);
@@ -127,11 +163,13 @@ function useFollowGrowth(
     mutationObserver.observe(element, { childList: true, subtree: true, characterData: true });
 
     element.addEventListener("scroll", onScroll, { passive: true });
+    element.addEventListener("wheel", onWheel, { passive: true });
     // Start from the current offset, so a restored reading position decides
     // whether following begins on or off.
     onScroll();
     return () => {
       element.removeEventListener("scroll", onScroll);
+      element.removeEventListener("wheel", onWheel);
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
