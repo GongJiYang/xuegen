@@ -26,31 +26,43 @@ function maxStep(calls: ToolCallView[], names: Record<string, string>, flow: Flo
   return steps.length === 0 ? null : Math.max(...steps);
 }
 
+// Step numbers and close labels do not depend on course names, and the folded
+// label has no names argument, so step accounting uses an empty lookup.
+const NO_NAMES: Record<string, string> = {};
+
+/** The flow's step count for the activity card, or null when no step shows. */
+export function flowProgress(
+  flow: FlowId | null,
+  calls: ToolCallView[],
+  hasPoints: boolean,
+): { current: number; total: number } | null {
+  if (flow === null) return null;
+  if (flow === "course.open" && hasPoints) return null;
+  if (calls.length === 0) return null;
+  const n = maxStep(calls, NO_NAMES, flow);
+  if (n === null) return null;
+  return { current: n, total: FLOW_STEPS[flow].total };
+}
+
 export function progressLine(
   flow: FlowId | null,
   calls: ToolCallView[],
   names: Record<string, string>,
   hasPoints: boolean,
 ): string | null {
-  if (flow === "course.open" && hasPoints) return null;
   if (flow) {
-    if (calls.length === 0) return null;
-    const n = maxStep(calls, names, flow);
-    if (n === null) return null;
-    const { name, total } = FLOW_STEPS[flow];
+    const step = flowProgress(flow, calls, hasPoints);
+    if (step === null) return null;
+    const { name } = FLOW_STEPS[flow];
     const last = calls[calls.length - 1];
     const doing = last ? describeTool(last, names).text : "";
-    return flowStrings.progress(name, n, total, doing);
+    return flowStrings.progress(name, step.current, step.total, doing);
   }
   if (calls.length === 0) return null;
   const last = describeTool(calls[calls.length - 1] as ToolCallView, names);
   if (last.kind === "skill") return null;
   return flowStrings.doing(last.text);
 }
-
-// Step numbers and close labels do not depend on course names, and the folded
-// label has no names argument, so step accounting uses an empty lookup.
-const NO_NAMES: Record<string, string> = {};
 
 function hasCommit(calls: ToolCallView[]): boolean {
   return calls.some((call) => describeTool(call, NO_NAMES).text === flowStrings.close.commit);

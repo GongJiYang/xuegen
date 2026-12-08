@@ -2130,12 +2130,16 @@
   display: block;
 }
 
-/* The in-progress line: avatar + what 学根 is doing (BE-11c). */
+/* The in-progress card: avatar + what 学根 is doing, elapsed time, step cells (BE-11c, #173). */
 [data-skin="bear"] .bear-activity {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin: 0.6em 0 0;
+  flex-direction: column;
+  gap: 8px;
+  margin: 1.6em 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--gray-2);
+  max-width: 680px;
 }
 [data-skin="bear"] .bear-activity .bear-bot {
   margin-right: 0;
@@ -2160,7 +2164,7 @@
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-variant-numeric: tabular-nums;
-  margin-left: var(--sp-2);
+  margin-left: auto;
 }
 [data-skin="bear"] .bear-activity-meta.is-long {
   color: var(--warn-text);
@@ -6252,3 +6256,45 @@
 }
 /* 书房「这周每天读多少页」：这周共读多少页、各本多少（#189 返修，用户 12-08：这句是重心，要看见）。 */
 [data-skin="bear"] .bear-swk-sum { margin: 0 0 var(--sp-2); font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink); }
+
+/* 活动行步骤卡（#173）：一行标签 + 用时，有流程时下面一排进度格。 */
+[data-skin="bear"] .bear-activity-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+[data-skin="bear"] .bear-activity-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+[data-skin="bear"] .bear-activity-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-skin="bear"] .bear-activity-steps li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--gray-4);
+}
+[data-skin="bear"] .bear-activity-steps li[data-state="done"] {
+  background: var(--accent-9);
+}
+[data-skin="bear"] .bear-activity-steps li[data-state="cur"] {
+  background: linear-gradient(90deg, var(--accent-9), var(--accent-3));
+  background-size: 200% 100%;
+  animation: bear-steps-shimmer 1.2s linear infinite;
+}
+@keyframes bear-steps-shimmer {
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-skin="bear"] .bear-activity-steps li[data-state="cur"] {
+    animation: none;
+  }
+}
