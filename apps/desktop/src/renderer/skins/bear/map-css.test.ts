@@ -1,0 +1,45 @@
+// @vitest-environment node
+/**
+ * Guards for the learning-map layout rules called out in review #363.
+ *
+ * - `.bear-map-book li` is a three-column grid (mark / title / count) so a long
+ *   chapter title ellipsizes instead of squeezing the circle and count onto
+ *   their own lines; the nested section list spans the full row.
+ * - `.bear-map-lanes` uses `minmax(160px, 1fr)` so the drawer (which narrows
+ *   the map) no longer drops the fourth lane and "未分层" below the fold.
+ */
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+
+function rule(selector: string): string {
+  const at = CSS.indexOf(`${selector} {`);
+  expect(at).toBeGreaterThan(-1);
+  const end = CSS.indexOf("}", at);
+  return CSS.slice(at, end + 1);
+}
+
+describe("学习地图 CSS", () => {
+  it("章节行是三列网格，长标题省略而不散架", () => {
+    const li = rule('[data-skin="bear"] .bear-map-book li');
+    expect(li).toContain("display:grid");
+    expect(li).toContain("grid-template-columns:16px minmax(0,1fr) auto");
+    expect(li).toContain("align-items:baseline");
+    expect(li).not.toContain("flex-wrap");
+  });
+
+  it("嵌套的节列表占满一行", () => {
+    const sub = rule('[data-skin="bear"] .bear-map-book li > ul');
+    expect(sub).toContain("grid-column:1 / -1");
+    expect(sub).not.toContain("flex-basis");
+  });
+
+  it("四列在抽屉打开时仍是四列", () => {
+    const lanes = rule('[data-skin="bear"] .bear-map-lanes');
+    expect(lanes).toContain("minmax(160px, 1fr)");
+    expect(lanes).not.toContain("minmax(200px, 1fr)");
+  });
+});

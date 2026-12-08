@@ -6055,7 +6055,7 @@
 [data-skin="bear"] .bear-map[data-drawer] .bear-map-inner { padding-right:368px; }
 [data-skin="bear"] .bear-map-legend { display:flex; flex-wrap:wrap; gap:var(--sp-4); margin:var(--sp-3) 0; padding:0 12px; list-style:none; font-size:var(--fs-1); color:var(--soft); }
 [data-skin="bear"] .bear-map-legend i { display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:3px; vertical-align:-1px; border:1px solid var(--gray-7); }
-[data-skin="bear"] .bear-map-lanes { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:var(--sp-3); }
+[data-skin="bear"] .bear-map-lanes { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:var(--sp-3); }
 [data-skin="bear"] .bear-map-lane { background:var(--gray-2); border-radius:10px; padding:var(--sp-2); min-width:0; }
 [data-skin="bear"] .bear-map-lane h3 { margin:0 2px var(--sp-2); font-size:var(--fs-1); font-weight:500; color:var(--soft); }
 [data-skin="bear"] .bear-map-nodes { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:6px; }
@@ -6082,9 +6082,9 @@
 [data-skin="bear"] .bear-map-stats dd { margin:0; font-size:15px; font-weight:600; }
 [data-skin="bear"] .bear-map-book h4 { margin:var(--sp-3) 0 var(--sp-1); font-size:13px; }
 [data-skin="bear"] .bear-map-book ul { margin:0; padding:0; list-style:none; font-size:12.5px; line-height:22px; }
-[data-skin="bear"] .bear-map-book li { display:flex; flex-wrap:wrap; gap:6px; }
+[data-skin="bear"] .bear-map-book li { display:grid; grid-template-columns:16px minmax(0,1fr) auto; column-gap:6px; align-items:baseline; }
 [data-skin="bear"] .bear-map-book li > small { margin-left:auto; color:var(--soft); }
-[data-skin="bear"] .bear-map-book li > ul { flex-basis:100%; padding-left:18px; color:var(--soft); }
+[data-skin="bear"] .bear-map-book li > ul { grid-column:1 / -1; padding-left:22px; color:var(--soft); }
 [data-skin="bear"] .bear-map-mark::before { content:"○"; color:var(--faint); }
 [data-skin="bear"] [data-mark="done"] > .bear-map-mark::before { content:"✓"; color:var(--done-11); }
 [data-skin="bear"] [data-mark="partial"] > .bear-map-mark::before { content:"◐"; color:var(--accent-11); }
