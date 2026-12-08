@@ -127,7 +127,11 @@ function useFollowGrowth(
       setFollowing(near && !left);
     };
     const onWheel = (event: WheelEvent): void => {
-      if (event.deltaY < 0) leave();
+      // Only leave following when there is actually room to scroll: wheeling up
+      // in a short transcript that fits the pane must not surface "back to latest".
+      if (event.deltaY < 0 && element.scrollTop > 0 && element.scrollHeight - element.clientHeight > NEAR_BOTTOM_PX) {
+        leave();
+      }
     };
     const follow = (): void => {
       // 滚轮已经改了 scrollTop、scroll 事件还没来：先认作用户往上滚，别拉回去。

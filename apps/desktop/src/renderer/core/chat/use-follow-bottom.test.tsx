@@ -263,6 +263,20 @@ describe("用户往上滚不被拉回", () => {
     expect(result.current.atBottom).toBe(false);
   });
 
+  it("stays following when a short transcript has nothing to scroll", () => {
+    // scrollHeight 300 < clientHeight 400: no overflow, so wheeling up must not
+    // surface "back to latest" in a short conversation.
+    const pane = fakePane({ scrollHeight: 300, clientHeight: 400 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    expect(result.current.atBottom).toBe(true);
+
+    act(() => {
+      pane.element.dispatchEvent(new WheelEvent("wheel", { deltaY: -10 }));
+    });
+
+    expect(result.current.atBottom).toBe(true);
+  });
+
   it("leaves following as soon as the reader wheels up", () => {
     const pane = fakePane({ scrollHeight: 1000, clientHeight: 400 });
     const { result } = renderHook(() => useFollowOn(pane.element));
