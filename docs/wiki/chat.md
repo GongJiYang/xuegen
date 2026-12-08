@@ -56,11 +56,11 @@ order: 10
 
 ## 活动行
 
-**在哪、怎么用**：回答生成中，对话正文最底下一行：小机器人头像 + 一句状态，右边跟用时和步数。
-**会发生什么**：学根在跑工具时，只看文件的显示「正在查资料：X」（`strings.chat.activitySearching`），其余显示「正在动手：X」（`activityWorking`）；空着时「正在思考」（`thinking`）；开始吐字时「正在写」（`activityWriting`）。开课 / 收课进行中优先报步数：「开课 · 第 6/8 步 · 读原书 pp.145–154」，读到「今日要点」后回到「查资料 / 动手」这类原话（`core/flow/` 的 `progressLine`）。超过 1 秒后在右边补用时，有工具步时再补「 · 第 m 步」（`activityMeta`），超过 3 分钟变琥珀色。回答结束这一行就消失。
-**规则与限制**：只读工具集合与只读 bash 命令集合决定「查资料」还是「动手」（`apps/desktop/src/renderer/core/chat/activity.ts:21-28`）；工具说明最长 40 字（`activity.ts:28,45-47`）；步数 = 用户上一条消息之后的工具调用总数（`activity.ts:94-103`）；秒数用 1 秒一次的计时器算，`<1` 秒不显示 meta，`>=180` 秒标长（`apps/desktop/src/renderer/core/chat/use-turn-activity.ts:14-27`、`activity.ts:106-110`）。
+**在哪、怎么用**：回答生成中，正文下面一张浅底步骤卡。第一行是小机器人头像 + 粗体状态（如「开课 · 第 6/8 步 · 读原书 pp.145–154」），右边跟用时；有流程时下面还有一排进度格（走完的蓝、当前的在闪、没到的灰），普通提问只有第一行。
+**会发生什么**：学根在跑工具时，只看文件的显示「正在查资料：X」（`strings.chat.activitySearching`），其余显示「正在动手：X」（`activityWorking`）；空着时「正在思考」（`thinking`）；开始吐字时「正在写」（`activityWriting`）。开课 / 收课进行中优先报步数，进度格跟着填；读到「今日要点」后回到「查资料 / 动手」这类原话、不再画进度格（`core/flow/` 的 `progressLine` / `flowProgress`）。超过 1 秒后在右边补用时，有工具步时再补「 · 第 m 步」（`activityMeta`），超过 3 分钟变琥珀色。回答结束这张卡就消失。
+**规则与限制**：只读工具集合与只读 bash 命令集合决定「查资料」还是「动手」（`apps/desktop/src/renderer/core/chat/activity.ts`）；工具说明最长 40 字；步数 = 用户上一条消息之后的工具调用总数；进度格用 `flowProgress` 算出的「第几步 / 共几步」，步骤名与步骤数沿用开课 / 收课的固定步骤，进度只在步数变化时重画；秒数用 1 秒一次的计时器算，`<1` 秒不显示 meta，`>=180` 秒标长（`apps/desktop/src/renderer/core/chat/use-turn-activity.ts`）；系统开了「减少动态效果」时进度格不闪。
 
-**背后是谁**：推导 [core/chat/activity.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/activity.ts)；计时 [core/chat/use-turn-activity.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/use-turn-activity.ts)；界面 [bear/slots.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/slots.tsx)（`ActivityLine`）、[bear/control-bot.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-bot.tsx)；数据是 Pi 事件。
+**背后是谁**：推导 [core/chat/activity.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/activity.ts)、[core/flow/flow-progress.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/flow/flow-progress.ts)；计时 [core/chat/use-turn-activity.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/use-turn-activity.ts)；界面 [bear/activity-line.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/activity-line.tsx)（`ActivityLine`）、[bear/control-bot.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-bot.tsx)；数据是 Pi 事件。
 **相关**：[对话正文](#对话正文-流式-markdown、表格、代码块、公式、wiki-链接) · [回答状态行](#回答状态行-重试-重新回答) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 输入区
