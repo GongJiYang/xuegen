@@ -93,7 +93,7 @@ order: 120
 - 坏草稿不中断 `list`：那一份输出 `{ slug, error }`。
 
 **背后是谁**：[`skills/plan-intake/plan-draft.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/plan-draft.mjs)、目录解析 `skills/reading/book-toc.mjs`、路线/周期 `skills/cycle-plan/cycle.mjs`、jj `skills/course/close/jj.mjs`。
-**相关**：[周期与路线](/cycle) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+**相关**：[周期与路线](/control-blocks) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 库 lint 与改名（结构检查、新旧布局都认）
 
