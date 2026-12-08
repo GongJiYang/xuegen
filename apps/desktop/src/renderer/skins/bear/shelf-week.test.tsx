@@ -51,12 +51,24 @@ describe("Bear 书房这周每天读多少页", () => {
     );
   });
 
-  it("页数写在柱子上，超上限的那天加粗标出", () => {
+  it("页数写在柱子上，超上限不再靠颜色提示", () => {
     strip();
     const second = within(columns()[1] as HTMLElement).getByText("43");
-    expect(second.className).toBe("bear-swk-n is-over");
+    expect(second.className).toBe("bear-swk-n");
     const first = within(columns()[0] as HTMLElement).getByText("20");
     expect(first.className).toBe("bear-swk-n");
+    expect(document.querySelector(".is-over")).toBeNull();
+  });
+
+  it("超上限那天的柱子加一段斜纹", () => {
+    strip();
+    const second = columns()[1] as HTMLElement;
+    const over = second.querySelector(".bear-swk-stack .bear-swk-over") as HTMLElement | null;
+    expect(over).not.toBeNull();
+    expect(over?.getAttribute("aria-hidden")).toBe("true");
+    expect(over?.style.height).toBe("30%");
+    const first = columns()[0] as HTMLElement;
+    expect(first.querySelector(".bear-swk-over")).toBeNull();
   });
 
   it("柱子里按书叠段，颜色跟书走", () => {
@@ -71,10 +83,23 @@ describe("Bear 书房这周每天读多少页", () => {
     expect(screen.getByText("每天 30 页")).toBeTruthy();
   });
 
-  it("图例按颜色列这周的书", () => {
+  it("图例按颜色列这周的书和页数", () => {
     strip();
     const items = [...document.querySelectorAll(".bear-swk-legend li")].map((item) => item.textContent);
-    expect(items).toEqual(["C 语言", "Epp", "数据结构"]);
+    expect(items).toEqual(["C 语言 28 页", "Epp 65 页", "数据结构 62 页"]);
+  });
+
+  it("摘要写这周共读了多少页", () => {
+    strip();
+    expect(screen.getByRole("group").getAttribute("aria-label")).toContain("这周共读");
+  });
+
+  it("摘要写在图上方，页面上看得见", () => {
+    strip();
+    const sum = document.querySelector(".bear-swk-sum") as HTMLElement | null;
+    expect(sum).not.toBeNull();
+    expect(sum?.textContent).toContain("这周共读");
+    expect(sum?.textContent).toContain("数据结构 62");
   });
 
   it("今天那格加粗", () => {
@@ -84,15 +109,27 @@ describe("Bear 书房这周每天读多少页", () => {
     expect(days[0]?.className).toBe("");
   });
 
-  it("点一根柱子出那天的明细，再点收起", async () => {
+  it("图下常驻逐日汇总，7 行，今天加粗", () => {
+    strip();
+    const rows = [...document.querySelectorAll(".bear-swk-list li")];
+    expect(rows).toHaveLength(7);
+    expect(rows[1]?.hasAttribute("data-today")).toBe(true);
+    expect(rows[0]?.hasAttribute("data-today")).toBe(false);
+    expect(rows[1]?.textContent).toContain("周二");
+    expect(rows[1]?.textContent).toContain("43 页");
+    expect(rows[3]?.textContent).toContain("数据结构 28");
+  });
+
+  it("点一根柱子高亮对应那行，再点收起", async () => {
     strip();
     expect(document.querySelector(".bear-swk-detail")).toBeNull();
     const user = userEvent.setup();
     const second = columns()[1] as HTMLElement;
     await user.click(second);
-    expect(document.querySelector(".bear-swk-detail")?.textContent).toBe(view.bars[1]?.detail);
     expect(second.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelectorAll(".bear-swk-list li")[1]?.hasAttribute("data-picked")).toBe(true);
+    expect(document.querySelectorAll(".bear-swk-list li")[0]?.hasAttribute("data-picked")).toBe(false);
     await user.click(second);
-    expect(document.querySelector(".bear-swk-detail")).toBeNull();
+    expect(document.querySelectorAll(".bear-swk-list li")[1]?.hasAttribute("data-picked")).toBe(false);
   });
 });

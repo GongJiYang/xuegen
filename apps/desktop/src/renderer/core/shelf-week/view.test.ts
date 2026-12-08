@@ -41,7 +41,11 @@ describe("shelfWeekView", () => {
       ["epp", 2],
     ]);
     expect(view.bars[1]?.segments.map((seg) => seg.color)).toEqual([2, 3]);
-    expect(view.legend.map((item) => item.text)).toEqual(["C 语言", "Epp", "数据结构"]);
+    expect(view.legend.map((item) => item.text)).toEqual([
+      "C 语言 28 页",
+      "Epp 65 页",
+      "数据结构 62 页",
+    ]);
   });
 
   it("叠段顺序与那天的明细", () => {
@@ -49,7 +53,14 @@ describe("shelfWeekView", () => {
       { slug: "epp", short: "Epp", pages: 9, color: 2 },
       { slug: "sedgewick-algorithms", short: "数据结构", pages: 34, color: 3 },
     ]);
-    expect(view.bars[1]?.detail).toBe("12-01 周二 · Epp 9 页 · 数据结构 34 页 · 超过 30 页");
+    expect(view.bars[1]?.detail).toBe("12-01 周二 · Epp 9 页 · 数据结构 34 页");
+    expect(view.bars[1]?.detail).not.toContain("超过");
+  });
+
+  it("超出上限那截占柱高的比例", () => {
+    expect(view.bars[1]?.overAt).toBe(0.3);
+    expect(view.bars[3]?.overAt).toBe(0.19);
+    expect(view.bars[0]?.overAt).toBe(0);
   });
 
   it("没超上限的日子不带「超过」，今天只有一根", () => {
@@ -57,8 +68,20 @@ describe("shelfWeekView", () => {
     expect(view.bars.map((bar) => bar.today)).toEqual([false, true, false, false, false, false, false]);
   });
 
-  it("一句话总结", () => {
-    expect(view.summary).toBe("这周每天读 9–43 页，2 天超过 30 页");
+  it("一句话总结：这周读了什么", () => {
+    expect(view.summary).toBe("这周共读 155 页：Epp 65 · 数据结构 62 · C 语言 28");
+  });
+
+  it("逐日汇总：7 行，今天、没读的天、按页数降序", () => {
+    expect(view.days).toHaveLength(7);
+    expect(view.days[1]?.today).toBe(true);
+    expect(view.days[1]?.label).toBe("周二");
+    expect(view.days[1]?.total).toBe("43 页");
+    expect(view.days[1]?.books).toEqual([
+      { short: "数据结构", pages: 34, color: 3 },
+      { short: "Epp", pages: 9, color: 2 },
+    ]);
+    expect(view.days[0]?.books.map((book) => book.short)).toEqual(["C 语言", "Epp"]);
   });
 
   it("没读书的日子写「不读」，0 页不进 min", () => {
@@ -71,7 +94,9 @@ describe("shelfWeekView", () => {
     const quietView = shelfWeekView(quiet, "2026-12-01");
     expect(quietView.bars[6]?.detail).toBe("12-06 周日 · 不读");
     expect(quietView.bars[6]?.height).toBe(0);
-    expect(quietView.summary).toBe("这周每天读 10–43 页，2 天超过 30 页");
+    expect(quietView.days[6]?.total).toBe("不读");
+    expect(quietView.days[6]?.books).toEqual([]);
+    expect(quietView.summary).toBe("这周共读 146 页：数据结构 62 · Epp 56 · C 语言 28");
   });
 
   it("第 5 本起合成「其他」", () => {
@@ -93,7 +118,7 @@ describe("shelfWeekView", () => {
       { slug: "z1", short: "Z1", pages: 1, color: 4 },
       { slug: "", short: "其他", pages: 2, color: 0 },
     ]);
-    expect(manyView.legend.at(-1)).toEqual({ color: 0, text: "其他" });
+    expect(manyView.legend.at(-1)).toEqual({ color: 0, text: "其他 2 页" });
   });
 
   it("整周没排书", () => {    const blank: ShelfWeek = {
