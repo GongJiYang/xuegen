@@ -68,6 +68,33 @@ order: 120
 **背后是谁**：[`skills/course/render-board.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-board.mjs)、[`render-snapshot.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-snapshot.mjs)、[`close/board.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/close/board.mjs)；技能 [skills/course-board](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course-board/SKILL.md)。
 **相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## plan-draft.mjs（做计划草稿）
+
+**在哪、怎么用**：脚本命令，学根做计划时由 `plan-intake` 技能调用，也可手跑。
+- `env -u NODE_OPTIONS node skills/plan-intake/plan-draft.mjs list <库根> [--today YYYY-MM-DD] [--json]`
+- `env -u NODE_OPTIONS node skills/plan-intake/plan-draft.mjs show <库根> <slug> [--today YYYY-MM-DD] [--json]`
+- `env -u NODE_OPTIONS node skills/plan-intake/plan-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]`
+- `env -u NODE_OPTIONS node skills/plan-intake/plan-draft.mjs drop <库根> <slug> [--json]`
+
+**会发生什么**：草稿放 `<库根>/wiki/plans/.drafts/<slug>.json`，由 `plan-intake` 技能读书 / 课表后写。`list` / `show` 估课次（目录 `## 目录` 或草稿里的 `lessons`）、算周数、体检；`accept` 只处理 `place: "route"`：在 `wiki/cycles/route.md` 的 `## 资料` 一节按科目名增改一行，`## Cycles` 表不动，写完用 `parseRoute` 重新解析并记一笔 jj；`drop` 删掉草稿。`## 资料` 表固定五列：
+
+```
+| 科目 | 周期 | 主线 | 练习 | 课次 |
+|---|---|---|---|---|
+| 计算理论 | C3 | 计算理论导引（Sipser）· raw/library/theory-of-computation/sipser.pdf | 书里的习题 | 约 12 次课 |
+```
+
+练习列：`book` → 书里的习题，`list` → 题单，`tutor` → 学根出题，空 → —。没有 `## 资料` 就插在 `## Log` 前；没有 `## Log` 就加在文末。
+
+**规则与限制**：
+- 体检有问题（估不出课次、截止太近、撞主攻日、书房里没有书页）时 `accept` 退出码 1，逐条报出、不写库。
+- `place` 是 `now` / `shelf` 时 `accept` 退出码 1，交给 `plan-intake` 技能走现有建课 / 加书流程；脚本只写「按路线」。
+- `drop` 不存在的 slug 输出 `dropped: false`，退出码 0；草稿从未进过提交，`drop` 不记 jj。
+- 坏草稿不中断 `list`：那一份输出 `{ slug, error }`。
+
+**背后是谁**：[`skills/plan-intake/plan-draft.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/plan-draft.mjs)、目录解析 `skills/reading/book-toc.mjs`、路线/周期 `skills/cycle-plan/cycle.mjs`、jj `skills/course/close/jj.mjs`。
+**相关**：[周期与路线](/cycle) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 库 lint 与改名（结构检查、新旧布局都认）
 
 **在哪、怎么用**：「技能」工具「库检查」块点「检查」走 lint；改名工具没有界面入口，命令行手跑。
