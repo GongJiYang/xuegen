@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>术语悬停与速查</title>
+<style>
+:root {
+  --shell-bg: #ebebe8; --pane: #ffffff; --card: #ffffff; --ink: #1f2124; --soft: #63635f; --faint: #bcbcb8; --rule: #d9d9d6;
+  --hairline: #e6e6e4; --gray-2: #f5f5f4; --gray-3: #f1f1ef; --accent-9: #1aa3ff; --accent-11: #0a65a0; --accent-3: #e9f4fe;
+  --term-tint: rgba(26,163,255,.10); --you-bg: color-mix(in srgb, #1f2124 6%, #ffffff);
+  --font-ui: -apple-system, "PingFang SC", sans-serif; --font-body: "PingFang SC", -apple-system, sans-serif;
+}
+:root[data-theme="dark"] {
+  --shell-bg: #131314; --pane: #1e1f20; --card: #1c1c1b; --ink: #ededeb; --soft: #a9a9a3; --faint: #62625f; --rule: #3e3e3b;
+  --hairline: #2e2e2c; --gray-2: #232322; --gray-3: #262625; --accent-11: #6cc3ff; --accent-3: #0f2a3d;
+  --term-tint: rgba(26,163,255,.16); --you-bg: color-mix(in srgb, #ededeb 6%, #1e1f20);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f6f4; color: #1f2124; font: 14px/1.6 var(--font-ui); }
+.page { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2.sec { font-size: 17px; margin: 28px 0 6px; }
+.lede { color: #63635f; margin: 0 0 12px; max-width: 860px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.ctl b { font-weight: 600; margin-right: 4px; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1px solid #d9d9d6; background: #fff; border-radius: 999px; cursor: pointer; color: #1f2124; }
+.ctl button.on { background: #1f2124; color: #fff; border-color: #1f2124; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; margin: 8px 0; }
+.t th, .t td { border-bottom: 1px solid #e6e6e4; padding: 6px 8px; text-align: left; vertical-align: top; }
+.t th { color: #63635f; font-weight: 500; }
+
+/* ── 假的课程会话：对话 + 右侧学习栏 ── */
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; padding: 12px; border-radius: 12px; background: var(--shell-bg); color: var(--ink); min-height: 600px; position: relative; }
+.pane { background: var(--pane); border-radius: 10px; padding: 18px 28px 24px; position: relative; }
+.bar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); margin: -4px 0 12px; }
+.bar b { color: var(--ink); font-weight: 600; }
+.thread { font-family: var(--font-body); font-size: 15px; line-height: 1.8; max-width: 680px; }
+.thread p { margin: 0 0 .8em; }
+.you { margin: 1em 0 1em auto; width: fit-content; max-width: 75%; padding: 8px 12px; border-radius: 12px; background: var(--you-bg); }
+.abs { border-radius: 8px; background: var(--gray-2); padding: 10px 14px; margin: .8em 0; font-size: 14px; }
+.abs .h { font-family: var(--font-ui); font-size: 12px; color: var(--soft); margin-bottom: 4px; }
+.m { font-family: "STIX Two Math", "Cambria Math", serif; }
+
+/* 术语标记：三种样式 */
+.term { cursor: help; border-radius: 2px; }
+[data-mark="dots"] .term { text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+[data-mark="dots"] .term:hover, [data-mark="dots"] .term.is-open { text-decoration-color: var(--accent-9); }
+[data-mark="tint"] .term { background: var(--term-tint); padding: 0 1px; }
+[data-mark="hover"] .term:hover, [data-mark="hover"] .term.is-open { text-decoration: underline dotted; text-decoration-color: var(--accent-9); text-underline-offset: 4px; }
+[data-mark="hover"] .term { cursor: text; }
+[data-mark="hover"] .term:hover { cursor: help; }
+
+/* 悬停小框 */
+.pop { position: absolute; z-index: 5; width: 320px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; color: var(--ink);
+  background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); box-shadow: 0 8px 24px rgb(0 0 0 / .16); display: none; }
+.pop.on { display: block; }
+.pop .t1 { font-size: 14px; font-weight: 600; }
+.pop .en { color: var(--soft); font-weight: 400; margin-left: 6px; font-size: 12px; }
+.pop .def { margin: 6px 0 8px; font-family: var(--font-body); font-size: 14px; }
+.pop .meta { font-size: 12px; color: var(--soft); }
+.pop .acts { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; }
+.pop .acts span { color: var(--accent-11); cursor: pointer; }
+
+/* 右侧学习栏 */
+.study { background: var(--pane); border-radius: 10px; padding: 12px 16px; font-size: 13px; }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--hairline); margin-bottom: 10px; }
+.tab { padding: 6px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--soft); cursor: pointer; }
+.tab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.grp { font-size: 12px; color: var(--soft); margin: 12px 0 4px; }
+.tl { list-style: none; margin: 0; padding: 0; }
+.tl li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.tl li:hover { background: var(--gray-3); }
+.tl b { font-weight: 600; }
+.tl .en { color: var(--soft); font-size: 12px; margin-left: 4px; }
+.tl .d { display: block; color: var(--soft); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl .new { font-size: 11px; color: var(--accent-11); margin-left: 6px; }
+.panel-defs li { padding: 4px 0; }
+.foot { margin-top: 12px; font-size: 12px; color: var(--soft); }
+.foot span { color: var(--accent-11); cursor: pointer; }
+.hide { display: none !important; }
+@media (max-width: 900px) { .app { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>术语悬停与「本节术语」速查（12-08 样张，#179）</h1>
+  <p class="lede">用户 12-05：鼠标停在术语上就弹出库里这个词的讲解；或者常驻一个本节术语速查——用户说这是对话区最重要的一点。下面用离散数学 D5 的真实概念页内容做示意：<b>把鼠标停在回答里带标记的词上</b>，或者点右边「术语」页签里的词。</p>
+
+  <div class="ctl"><b>正文里怎么标</b>
+    <button data-set="mark" data-val="dots" class="on">A 淡点状下划线</button>
+    <button data-set="mark" data-val="tint">B 浅蓝底色</button>
+    <button data-set="mark" data-val="hover">C 平时不标，鼠标经过才出现</button>
+  </div>
+  <div class="ctl"><b>速查放哪</b>
+    <button data-set="where" data-val="tab" class="on">学习栏加第三个页签「术语」</button>
+    <button data-set="where" data-val="defs">放在「今日要点」页签底部</button>
+    <b style="margin-left:12px">颜色</b>
+    <button data-set="theme" data-val="light" class="on">浅色</button>
+    <button data-set="theme" data-val="dark">深色</button>
+  </div>
+
+  <div class="app" id="app">
+    <div class="pane" id="pane">
+      <div class="bar"><b>离散数学</b> · D6 直接证明与反例 · 上课中</div>
+      <div class="thread" id="thread" data-mark="dots">
+        <div class="you">开始之前先补 D5 那个推理：「所有偶数的平方是偶数，6 是偶数」能推出什么？</div>
+        <p>这正是上次跳过的那一步。两句话合在一起，用的就是<span class="term" data-k="umg">全称肯定前件式</span>：第一句是 <span class="m">∀x (P(x) → Q(x))</span>，第二句给出 <span class="m">P(6)</span>，于是得到 <span class="m">Q(6)</span>——36 是偶数。</p>
+        <p>中间其实藏着一小步：先把「所有偶数」落到具体的 6 上，这叫<span class="term" data-k="ui">全称例示</span>。很多人卡在这里，是因为没说清这一步。</p>
+        <p>反过来，如果只知道「36 是偶数」就断定「6 是偶数」，那是<span class="term" data-k="ce">逆命题错误</span>——这次恰好结论对，但推法是错的。</p>
+        <div class="abs"><div class="h">今日要点</div>- <b>直接证明</b>（direct proof）：假设前件成立，一步步推出后件，每步都要有依据。<br>- <b>反例</b>（counterexample）：一个让全称命题不成立的具体对象。</div>
+        <p>好，进入 §4.1。要证「对所有整数 n，若 n 是偶数则 n² 是偶数」，按<b>直接证明</b>的套路：设 n 是偶数……这里的「对所有」也可能是<span class="term" data-k="vt">空真</span>的情形吗？不是——偶数存在，前件不是全假。</p>
+      </div>
+      <div class="pop" id="pop"></div>
+    </div>
+    <div class="study">
+      <div class="tabs">
+        <span class="tab" data-tab="defs">今日要点</span>
+        <span class="tab" data-tab="qs">检查理解 0 / 2</span>
+        <span class="tab on" data-tab="terms" id="termsTab">术语 6</span>
+      </div>
+      <div id="pDefs" class="hide">
+        <ul class="tl panel-defs">
+          <li><b>直接证明</b><span class="en">direct proof</span><span class="d">假设前件成立，一步步推出后件，每步都要有依据</span></li>
+          <li><b>反例</b><span class="en">counterexample</span><span class="d">一个让全称命题不成立的具体对象</span></li>
+        </ul>
+        <div id="defsTerms" class="hide">
+          <div class="grp">这节用到的旧术语</div>
+          <ul class="tl" data-list="old"></ul>
+        </div>
+        <div class="foot">跳到原文 ↑　·　本节 2 个术语</div>
+      </div>
+      <div id="pQs" class="hide"><p class="grp">（检查理解题，略）</p></div>
+      <div id="pTerms">
+        <div class="grp">这节课的新词（来自今日要点）</div>
+        <ul class="tl">
+          <li><b>直接证明</b><span class="en">direct proof</span><span class="new">新</span><span class="d">假设前件成立，一步步推出后件，每步都要有依据</span></li>
+          <li><b>反例</b><span class="en">counterexample</span><span class="new">新</span><span class="d">一个让全称命题不成立的具体对象</span></li>
+        </ul>
+        <div class="grp">这节用到的旧术语（库里有概念页）</div>
+        <ul class="tl" data-list="old"></ul>
+        <div class="foot">点一个词看完整讲解　·　<span>问这门课 →</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">怎么认出术语、小框里有什么</h2>
+  <table class="t">
+    <tr><th>项</th><th>做法</th></tr>
+    <tr><td>哪些词会被标</td><td>只标<b>库里已经有概念页</b>的词：概念页标题，和正文里 <code>**中文**（English）</code> 写过的词条（就是科目页「知识点」和问这门课用的同一份词表）。每条回答里每个词只标<b>第一次出现</b>；代码块、公式、你自己的消息里不标。</td></tr>
+    <tr><td>哪一科的词</td><td>课程会话、书的会话、问这门课：只认<b>这一科</b>的词（同名词不串科）。总控：认所有科目，小框里写明是哪一科。</td></tr>
+    <tr><td>小框内容</td><td>词 + 英文；一行定义（取概念页里这个词那一行，公式照常渲染）；出处「离散数学 · D5 · 11-18 学过」；「打开概念页 →」（右侧阅读层打开那一页，定位到这个词）、「问这门课 →」（带着这个词去问答会话）。</td></tr>
+    <tr><td>怎么触发</td><td>鼠标停 0.3 秒弹出，移开 0.2 秒收起（移到小框上不收）；也可以点一下钉住。键盘：Tab 到词上按 Enter。</td></tr>
+    <tr><td>这节正在讲的新词</td><td>还没存进库，正文里<b>不标</b>（没有可显示的讲解）；它们在「术语」页签的「这节课的新词」里，取自今日要点框。收课存了概念页之后，下节课起就会被标出来。</td></tr>
+    <tr><td>小框样式</td><td>和弹窗一样是半透明磨砂（glass-1208 A），宽 320px，不挡住正在读的那一行（优先出现在词的下方，放不下就放上方）。</td></tr>
+  </table>
+
+  <h2 class="sec">我推荐</h2>
+  <table class="t">
+    <tr><th>项</th><th>推荐</th><th>理由</th></tr>
+    <tr><td>正文标记</td><td>A 淡点状下划线</td><td>平时几乎不打扰阅读，又能一眼看出「这个词可以停上去看」；B 底色在一段里有好几个词时会花；C 平时看不出哪些能看，要扫着找。</td></tr>
+    <tr><td>速查位置</td><td>学习栏第三个页签「术语 n」</td><td>和「今日要点」「检查理解」并列，一点就到；放在今日要点底部会把那一页拉得很长。</td></tr>
+  </table>
+  <p class="lede">要做的单（批了再写逐行）：① 数据：主进程给「一科的词表 + 每个词一行定义」（扩展现有 <code>domain glossary</code>，给术语也取一行定义）；② core：正文里认词（每条回答每词第一次、跳过代码 / 公式）+ 悬停状态；③ Bear：下划线、小框、学习栏「术语」页签；④ 文档站对话区页。</p>
+</div>
+
+<script>
+(() => {
+  const TERMS = {
+    umg: { t: "全称肯定前件式", en: "universal modus ponens", def: "∀x(P(x) → Q(x)) 与 P(a)，得 Q(a)。", meta: "离散数学 · D5 · 11-18 学过 · 量词版推理规则与两种谬误" },
+    ui: { t: "全称例示", en: "universal instantiation", def: "性质对集合里每个元素都真，则对其中任一具体元素也真。", meta: "离散数学 · D5 · 11-18 学过 · 量词版推理规则与两种谬误" },
+    ce: { t: "逆命题错误", en: "converse error", def: "由 Q(a) 反推 P(a)，无效。", meta: "离散数学 · D5 · 11-18 学过 · 量词版推理规则与两种谬误" },
+    vt: { t: "空真", en: "vacuous truth", def: "∀x∈D, P(x) → Q(x) 在 P(x) 对每个 x 都为假时为真。来源是前件全假，不是定义域为空。", meta: "离散数学 · D4 · 11-16 学过 · 量词与否定" },
+  };
+  const ORDER = ["umg", "ui", "ce", "vt"];
+  const pane = document.getElementById("pane");
+  const pop = document.getElementById("pop");
+  let hideTimer = 0, showTimer = 0, pinned = null;
+
+  function render(k) {
+    const x = TERMS[k];
+    pop.innerHTML = `<div class="t1">${x.t}<span class="en">${x.en}</span></div><div class="def">${x.def}</div><div class="meta">${x.meta}</div><div class="acts"><span>打开概念页 →</span><span>问这门课 →</span></div>`;
+  }
+  function place(el) {
+    const p = pane.getBoundingClientRect(), r = el.getBoundingClientRect();
+    let left = r.left - p.left; left = Math.max(12, Math.min(left, p.width - 332));
+    let top = r.bottom - p.top + 6;
+    if (top + 170 > p.height) top = r.top - p.top - 176;
+    pop.style.left = `${left}px`; pop.style.top = `${top}px`;
+  }
+  function open(el) {
+    clearTimeout(hideTimer);
+    document.querySelectorAll(".term.is-open").forEach((t) => t.classList.remove("is-open"));
+    el.classList.add("is-open"); render(el.dataset.k); place(el); pop.classList.add("on");
+  }
+  function close() { pop.classList.remove("on"); document.querySelectorAll(".term.is-open").forEach((t) => t.classList.remove("is-open")); pinned = null; }
+  document.querySelectorAll(".term").forEach((el) => {
+    el.tabIndex = 0;
+    el.addEventListener("mouseenter", () => { clearTimeout(showTimer); showTimer = setTimeout(() => open(el), 300); });
+    el.addEventListener("mouseleave", () => { clearTimeout(showTimer); if (!pinned) hideTimer = setTimeout(close, 200); });
+    el.addEventListener("click", () => { pinned = el; open(el); });
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") { pinned = el; open(el); } if (e.key === "Escape") close(); });
+  });
+  pop.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+  pop.addEventListener("mouseleave", () => { if (!pinned) hideTimer = setTimeout(close, 200); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".term") && !e.target.closest(".pop") && !e.target.closest(".tl")) close(); });
+
+  document.querySelectorAll('[data-list="old"]').forEach((ul) => {
+    ul.innerHTML = ORDER.map((k) => `<li data-k="${k}"><b>${TERMS[k].t}</b><span class="en">${TERMS[k].en}</span><span class="d">${TERMS[k].def}</span></li>`).join("");
+    ul.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => {
+      const el = document.querySelector(`.term[data-k="${li.dataset.k}"]`);
+      el.scrollIntoView({ block: "center", behavior: "smooth" }); pinned = el; setTimeout(() => open(el), 250);
+    }));
+  });
+
+  const tabs = { defs: "pDefs", qs: "pQs", terms: "pTerms" };
+  function showTab(name) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === name));
+    for (const [k, id] of Object.entries(tabs)) document.getElementById(id).classList.toggle("hide", k !== name);
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+  const root = document.documentElement;
+  document.querySelectorAll(".ctl button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.set, val = button.dataset.val;
+      document.querySelectorAll(`.ctl button[data-set="${key}"]`).forEach((b) => b.classList.toggle("on", b === button));
+      if (key === "mark") document.getElementById("thread").dataset.mark = val;
+      if (key === "theme") root.dataset.theme = val;
+      if (key === "where") {
+        const tab = val === "tab";
+        document.getElementById("termsTab").classList.toggle("hide", !tab);
+        document.getElementById("defsTerms").classList.toggle("hide", tab);
+        showTab(tab ? "terms" : "defs");
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@ hero:
       link: /graph/
       target: _self
 
-features:
+vbFeatures:
   - title: 总控（今天）
     details: 侧栏 + 对话：总控（今天）/ 计划本 / 地图 / 书房 / 每日必做 + 科目文件夹。今日卡在对话顶上，滚出去后顶部留一条今日条，点它把整张卡浮出来，跟着学根调计划。
   - title: 计划本

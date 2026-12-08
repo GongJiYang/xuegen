@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档站首页动效</title>
+<style>
+:root {
+  --bg: #ffffff; --bg-soft: #f6f6f7; --ink: #3c3c43; --ink-1: #1b1b1f; --soft: #67676c; --line: #e2e2e3;
+  --brand: #3451b2; --brand-soft: rgba(100,108,255,.14); --card: #f6f6f7; --spot: rgba(52,81,178,.16);
+  --dot: rgba(60,60,67,.12);
+  --font: -apple-system, "PingFang SC", "Inter", sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1b1f; --bg-soft: #202127; --ink: #dfdfd6; --ink-1: #fffff5; --soft: #98989f; --line: #2e2e32;
+  --brand: #a8b1ff; --brand-soft: rgba(100,108,255,.16); --card: #202127; --spot: rgba(168,177,255,.14);
+  --dot: rgba(235,235,245,.10);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #ececea; color: #1f2124; font: 14px/1.6 var(--font); }
+.page { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+h1.t { font-size: 22px; margin: 0 0 4px; }
+.lede { color: #63635f; margin: 0 0 14px; max-width: 820px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.ctl b { font-weight: 600; margin-right: 4px; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1px solid #d9d9d6; background: #fff; border-radius: 999px; cursor: pointer; color: #1f2124; }
+.ctl button.on { background: #1f2124; color: #fff; border-color: #1f2124; }
+.note { color: #63635f; font-size: 13px; margin: 8px 0 0; }
+table.t2 { border-collapse: collapse; margin: 16px 0; width: 100%; font-size: 13px; background: #fff; }
+.t2 th, .t2 td { border-bottom: 1px solid #e6e6e4; padding: 6px 8px; text-align: left; vertical-align: top; }
+
+/* ── 假的文档站（VitePress 默认主题的样子） ───────── */
+.site { position: relative; border-radius: 12px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font); border: 1px solid #d9d9d6; }
+.nav { display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.nav .logo { font-weight: 600; color: var(--ink-1); }
+.nav .sp { flex: 1; }
+.nav span { color: var(--soft); }
+.hero { position: relative; padding: 72px 48px 48px; overflow: hidden; }
+.hero[data-bg="dots"]::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 30% 40%, #000 30%, transparent 75%); mask-image: radial-gradient(ellipse 70% 80% at 30% 40%, #000 30%, transparent 75%); }
+.hero[data-bg="glow"]::before { content: ""; position: absolute; width: 520px; height: 520px; right: -80px; top: -160px; border-radius: 50%;
+  background: radial-gradient(circle, var(--brand-soft), transparent 65%); filter: blur(10px); animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(-60px, 40px); } }
+.hero > * { position: relative; }
+.hero .name { margin: 0; font-size: 56px; line-height: 64px; font-weight: 700; letter-spacing: -0.02em;
+  background: linear-gradient(120deg, #3451b2 20%, #6f5bd6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-theme="dark"] .hero .name { background: linear-gradient(120deg, #a8b1ff 20%, #c9a8ff); -webkit-background-clip: text; background-clip: text; }
+.hero .text { margin: 8px 0 0; max-width: 620px; font-size: 32px; line-height: 42px; font-weight: 700; color: var(--ink-1); letter-spacing: -0.01em; }
+.hero .acts { display: flex; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 0 20px; line-height: 40px; border-radius: 20px; font-size: 14px; font-weight: 600; border: 1px solid transparent; }
+.btn.brand { background: var(--brand); color: #fff; }
+:root[data-theme="dark"] .btn.brand { color: #1b1b1f; }
+.btn.alt { background: var(--bg-soft); color: var(--ink-1); border-color: var(--line); }
+
+/* BlurText：一字一字从模糊、下移淡入（Vue Bits BlurText 的效果） */
+.fx .w { display: inline-block; opacity: 0; filter: blur(10px); transform: translateY(-14px); animation: blurIn .7s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes blurIn { to { opacity: 1; filter: blur(0); transform: none; } }
+/* SplitText：逐字从下方弹起 */
+.fx[data-mode="split"] .w { filter: none; transform: translateY(40%); animation-name: splitIn; animation-duration: .55s; }
+@keyframes splitIn { to { opacity: 1; transform: none; } }
+.fx[data-mode="none"] .w { opacity: 1; filter: none; transform: none; animation: none; }
+
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding: 8px 48px 56px; }
+.card { position: relative; padding: 22px 24px; border-radius: 12px; background: var(--card); border: 1px solid transparent; overflow: hidden; transition: border-color .25s; }
+.card h3 { margin: 0; font-size: 16px; line-height: 24px; color: var(--ink-1); }
+.card p { margin: 8px 0 0; font-size: 14px; line-height: 24px; color: var(--soft); }
+/* SpotlightCard：光斑跟着鼠标（Vue Bits SpotlightCard 的效果） */
+.features[data-card="spot"] .card::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--spot), transparent 70%); }
+.features[data-card="spot"] .card:hover::before { opacity: 1; }
+.features[data-card="spot"] .card:hover { border-color: var(--line); }
+/* VitePress 默认：只有悬停描边 */
+.features[data-card="plain"] .card:hover { border-color: var(--brand); }
+/* 卡片依次浮入 */
+.features[data-enter="on"] .card { opacity: 0; transform: translateY(12px); animation: up .5s ease forwards; }
+@keyframes up { to { opacity: 1; transform: none; } }
+
+.site[data-motion="reduce"] .fx .w, .site[data-motion="reduce"] .features .card { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; }
+.site[data-motion="reduce"] .hero::before { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fx .w, .features .card, .hero::before { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 48px 20px 32px; } .hero .name { font-size: 40px; line-height: 48px; } .hero .text { font-size: 22px; line-height: 30px; }
+  .features { padding: 8px 20px 40px; } .nav span:not(.logo) { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 class="t">文档站首页动效（12-08 样张，#348）</h1>
+  <p class="lede">用户 12-08：文档站 UI 用 Vue Bits。按 #348 只动首页：hero 标题加文字动效 + 一个轻背景，功能卡片加悬停光斑；正文、侧栏、表格保持 VitePress 默认。下面是现在首页的真实文字，切换几个选项比较，再点「重放」看进场动画。</p>
+
+  <div class="ctl"><b>标题动效</b>
+    <button data-set="hero" data-val="blur" class="on">A 模糊淡入（BlurText）</button>
+    <button data-set="hero" data-val="split">B 逐字弹起（SplitText）</button>
+    <button data-set="hero" data-val="none">不动（现在）</button>
+  </div>
+  <div class="ctl"><b>背景</b>
+    <button data-set="bg" data-val="dots" class="on">点阵</button>
+    <button data-set="bg" data-val="glow">缓慢漂移的光晕</button>
+    <button data-set="bg" data-val="none">无（现在）</button>
+  </div>
+  <div class="ctl"><b>功能卡片</b>
+    <button data-set="card" data-val="spot" class="on">光斑跟随鼠标（SpotlightCard）</button>
+    <button data-set="card" data-val="plain">只描边（现在）</button>
+    <b style="margin-left:12px">进场</b>
+    <button data-set="enter" data-val="on" class="on">依次浮入</button>
+    <button data-set="enter" data-val="off">不浮入</button>
+  </div>
+  <div class="ctl"><b>颜色</b>
+    <button data-set="theme" data-val="light" class="on">浅色</button>
+    <button data-set="theme" data-val="dark">深色</button>
+    <b style="margin-left:12px">减少动效</b>
+    <button data-set="motion" data-val="full" class="on">正常</button>
+    <button data-set="motion" data-val="reduce">系统开了「减少动态效果」</button>
+    <button id="replay" style="margin-left:12px">▶ 重放</button>
+  </div>
+
+  <div class="site" id="site" data-motion="full">
+    <div class="nav"><span class="logo">学根</span><span>概览</span><span>功能清单</span><span>设计稿</span><span>技能地图</span><span class="sp"></span><span>⌕ 搜索</span></div>
+    <section class="hero" id="hero" data-bg="dots">
+      <h1 class="name fx" data-mode="blur" data-text="学根"></h1>
+      <p class="text fx" data-mode="blur" data-text="把学习计划、上课、读书、复习串在一起的桌面学习助手"></p>
+      <div class="acts"><span class="btn brand">看功能清单</span><span class="btn alt">看架构图</span></div>
+    </section>
+    <section class="features" id="features" data-card="spot" data-enter="on">
+      <div class="card"><h3>总控（今天）</h3><p>侧栏 + 对话：总控 / 计划本 / 地图 / 书房 / 每日必做 + 科目文件夹。今日卡在对话顶上，滚出去后顶部留一条今日条。</p></div>
+      <div class="card"><h3>计划本</h3><p>本周和本月表格、每门主课的总进度都在这页。</p></div>
+      <div class="card"><h3>课程会话</h3><p>开课、上课、收课：边讲边出检查理解题，在右侧答题栏一次答一题；收完还能接着学下一节。</p></div>
+      <div class="card"><h3>书房</h3><p>自己读、代读、跟课读三种读法；一本书一个会话，右栏「分段 | 要点」。</p></div>
+      <div class="card"><h3>地图</h3><p>学习地图按四层分块看各科状态，点科目看 书 → 章 → 节；「路线」页签看整条路线。</p></div>
+      <div class="card"><h3>每日必做</h3><p>自己的每日清单：增删改名、按星期、拖动排序，也收进总控的今日条。</p></div>
+      <div class="card"><h3>对话</h3><p>每门课、每本书一个会话；科目页「问这门课」开这一科的问答会话。</p></div>
+    </section>
+  </div>
+  <p class="note">只用 CSS 和少量脚本做的效果，正式版照 Vue Bits 的 BlurText / SplitText / SpotlightCard 组件复制进 <code>docs/wiki/.vitepress/theme/components/</code>（保留出处），不引入 three / ogl 这类大依赖。系统开了「减少动态效果」时全部直接显示终态。</p>
+
+  <table class="t2">
+    <tr><th>项</th><th>我推荐</th><th>理由</th></tr>
+    <tr><td>标题动效</td><td>A 模糊淡入</td><td>只在进页时播一次、0.7 秒，安静；逐字弹起更活泼但中文长句会显得碎</td></tr>
+    <tr><td>背景</td><td>点阵</td><td>静止、不抢字；光晕会一直缓慢移动，停留久了分神</td></tr>
+    <tr><td>功能卡片</td><td>光斑跟随 + 依次浮入</td><td>悬停时才出现，平时和现在一样干净</td></tr>
+  </table>
+</div>
+<script>
+(() => {
+  const site = document.getElementById("site");
+  const hero = document.getElementById("hero");
+  const features = document.getElementById("features");
+  const root = document.documentElement;
+  const fx = [...document.querySelectorAll(".fx")];
+  const state = { hero: "blur" };
+
+  function build() {
+    let delay = 0;
+    fx.forEach((el) => {
+      el.dataset.mode = state.hero;
+      el.textContent = "";
+      for (const ch of el.dataset.text) {
+        const span = document.createElement("span");
+        span.className = "w";
+        span.textContent = ch;
+        span.style.animationDelay = `${delay}ms`;
+        delay += state.hero === "split" ? 28 : 45;
+        el.appendChild(span);
+      }
+      delay += 120;
+    });
+    [...features.children].forEach((card, i) => {
+      card.style.animation = "none";
+      void card.offsetWidth;
+      card.style.animation = "";
+      card.style.animationDelay = `${300 + i * 60}ms`;
+    });
+  }
+
+  features.addEventListener("pointermove", (event) => {
+    const card = event.target.closest(".card");
+    if (!card) return;
+    const box = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${event.clientX - box.left}px`);
+    card.style.setProperty("--my", `${event.clientY - box.top}px`);
+  });
+
+  document.querySelectorAll(".ctl button[data-set]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.set;
+      const val = button.dataset.val;
+      document.querySelectorAll(`.ctl button[data-set="${key}"]`).forEach((b) => b.classList.toggle("on", b === button));
+      if (key === "hero") { state.hero = val; build(); }
+      if (key === "bg") hero.dataset.bg = val;
+      if (key === "card") features.dataset.card = val;
+      if (key === "enter") { features.dataset.enter = val; build(); }
+      if (key === "theme") root.dataset.theme = val;
+      if (key === "motion") { site.dataset.motion = val; build(); }
+    });
+  });
+  document.getElementById("replay").addEventListener("click", build);
+  build();
+})();
+</script>
+</body>
+</html>

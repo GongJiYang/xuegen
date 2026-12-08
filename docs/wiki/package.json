@@ -11,6 +11,7 @@
     "test": "node --test .vitepress/skill-map.test.mjs .vitepress/sidebar.test.mjs"
   },
   "devDependencies": {
+    "motion-v": "1.10.2",
     "vitepress": "1.6.4"
   }
 }
