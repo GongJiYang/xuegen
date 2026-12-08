@@ -12,6 +12,7 @@ export const mapStrings = {
   routeEst: (title: string | null, lessons: number | null) =>
     lessons === null ? (title === null ? "待填" : `${title}（待估）`) : `${title === null ? "" : `${title} `}约 ${lessons} 次课`,
   routeEstDone: (done: number, total: number) => `${done}/${total} 课`,
+  routeEstNone: "—",
   routeNow: (end: string) => `进行中 · ${end} 收尾`,
   routePast: "学完",
   routeMissing: (n: number) => `${n} 门待填`,

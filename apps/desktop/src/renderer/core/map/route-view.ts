@@ -55,6 +55,14 @@ function estOf(item: MapRouteSubject, when: MapRouteRow["when"]): string {
   return mapStrings.routeEst(item.title, item.lessons);
 }
 
+function estList(row: MapRouteRow): string {
+  const allMissing =
+    row.main.length > 0 &&
+    row.main.every((item) => item.title === null && item.lessons === null);
+  if (allMissing) return mapStrings.routeEstNone;
+  return row.main.map((item) => estOf(item, row.when)).join("；");
+}
+
 function statusOf(row: MapRouteRow): string {
   if (row.when === "past") return mapStrings.routePast;
   if (row.when === "now") return mapStrings.routeNow(short(row.end));
@@ -82,7 +90,7 @@ function rowView(row: MapRouteRow, max: number): RouteRowView {
     when: row.when,
     mains: row.main.map((item) => item.name).join(" · "),
     aux: row.aux.length > 0 ? mapStrings.routeAux(row.aux.join(" · ")) : "",
-    est: row.main.map((item) => estOf(item, row.when)).join("；"),
+    est: estList(row),
     bar,
     status: statusOf(row),
     tone: toneOf(row),

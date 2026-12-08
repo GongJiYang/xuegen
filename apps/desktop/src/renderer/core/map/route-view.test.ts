@@ -106,8 +106,9 @@ describe("routeView", () => {
     expect(recovery.bar).toBeNull();
   });
 
-  it("C3 全没资料：bar 为 null", () => {
+  it("C3 全没资料：est 为「—」，bar 为 null", () => {
     const c3 = routeView(ROUTE).rows.find((row) => row.key.startsWith("C3"))!;
+    expect(c3.est).toBe("—");
     expect(c3.bar).toBeNull();
     expect(c3.status).toBe("2 门待填");
   });

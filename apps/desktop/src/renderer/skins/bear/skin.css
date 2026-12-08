@@ -6143,6 +6143,7 @@
 [data-skin="bear"] textarea,
 [data-skin="bear"] [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
 
+<<<<<<< HEAD
 /* 学习地图「路线」页签（plan-map-1208 ④ / plan-model-1206 ③）。 */
 [data-skin="bear"] .bear-mr-summary { margin:var(--sp-3) 12px var(--sp-2); }
 [data-skin="bear"] .bear-mr { margin:0; padding:0 12px; list-style:none; }
@@ -6166,4 +6167,27 @@
   [data-skin="bear"] .bear-mr-row { grid-template-columns:48px minmax(0,1fr) 120px; }
   [data-skin="bear"] .bear-mr-bar, [data-skin="bear"] .bear-mr-est { display:none; }
   [data-skin="bear"] .bear-mr-gap { padding-left:76px; }
+}
+
+/* 半透明弹窗（glass-1208 A 轻磨砂，用户 12-08）：底色 82%、背后模糊 24px、遮罩 12%。系统「减少透明度」时保持不透明。 */
+@media not (prefers-reduced-transparency: reduce) {
+  [data-skin="bear"] .bear-dlg,
+  [data-skin="bear"] .bear-daydlg,
+  [data-skin="bear"] .bear-reader,
+  [data-skin="bear"] .bear-cp-addbook,
+  [data-skin="bear"] .bear-pop,
+  [data-skin="bear"] .bear-menu,
+  [data-skin="bear"] .bear-submenu,
+  [data-skin="bear"] .bear-slash,
+  [data-skin="bear"] .bear-sessions,
+  [data-skin="bear"] .bear-guard {
+    background: color-mix(in srgb, var(--card) 82%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+  }
+  [data-skin="bear"] .bear-dlg-overlay,
+  [data-skin="bear"] .bear-reader-overlay,
+  [data-skin="bear"] .bear-daydlg-scrim {
+    background: rgb(0 0 0 / 0.12);
+  }
 }
