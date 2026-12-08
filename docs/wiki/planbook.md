@@ -79,3 +79,15 @@ order: 30
 
 **背后是谁**：面板 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)、[bear/progress-groups.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-groups.tsx)、[bear/plan-progress.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-progress.tsx)、[bear/plan-top.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-top.tsx)；纯函数 [core/board/plan-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/plan-view.ts)、[core/board/progress-groups.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/progress-groups.ts)、[core/board/course-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/course-prompts.ts)；数据种类 `cycle.overview`、`subjects.list`、`courses.list`；脚本 [skills/cycle-plan/cycle.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/cycle.mjs)（`overview`）、[skills/cycle-plan/subjects.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/cycle-plan/subjects.mjs)（`list`）、[skills/course](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course)。
 **相关**：[今天面板](#今天面板) · [计划本（日 / 周 / 月三视图）](#计划本-日-周-月三视图) · [功能清单的「今天 / 本周 / 月（计划本）」一组](/FEATURES#今天-本周-月-计划本) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 做计划（课程草稿）
+
+**在哪、怎么用**：在总控给一本书 / 一门课，学根先出一份课程草稿，列出估出的课次、归属科目、周数和体检问题；用户在三种去处里选一个——「按路线」（进 `wiki/cycles/route.md` 的 `## 资料`）、「现在就学」（走现有建课流程）、「只放进书房」（加进书架）。
+**会发生什么**：打开 `plan.drafts` 列出 `<库根>/wiki/plans/.drafts/` 下的草稿；读坏的草稿只有 slug 和错误信息。选「按路线」点接受时 `plan.draftAccept` 写路线并落一条 jj 提交；丢弃草稿用 `plan.draftDrop`。「现在就学」「只放进书房」由技能接受后走现有的建课 / 加书流程。
+**规则与限制**：
+- 草稿文件在 `<库根>/wiki/plans/.drafts/<slug>.json`；脚本只写「按路线」这一种去处。
+- 数据种类 `plan.drafts`（要 `today`）、`plan.draftAccept`（要 `slug` 与 `today`）、`plan.draftDrop`（要 `slug`）；`slug` 合 `/^[a-z0-9][a-z0-9-]*$/`。
+- 类型在 `apps/desktop/src/shared/plan-draft.ts`；草稿的 `toc`、`chapters`、`lessons` 原字段不进桌面类型，界面只用 `report.lessons`。
+
+**背后是谁**：数据参数 [main/data/plan-draft.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/plan-draft.ts)；数据种类 `plan.drafts`、`plan.draftAccept`、`plan.draftDrop`；脚本 [skills/plan-intake/plan-draft.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/plan-intake/plan-draft.mjs)。
+**相关**：[总进度](#总进度) · [计划本（日 / 周 / 月三视图）](#计划本-日-周-月三视图) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
