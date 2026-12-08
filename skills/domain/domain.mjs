@@ -22,6 +22,8 @@ const SECTION_RE = /^##\s/;
 const SUMMARY_RE = /^##\s+领域小结\s*$/;
 // 新术语写法：**中文**（English）；`**中文（English）**` 这种整体加粗的不算。
 const BOLD_TERM_RE = /\*\*([^*\n]{1,20})\*\*（([A-Za-z][^）\n]{0,60})）/g;
+const MAX_TERM_DEFINITION = 120;
+const LIST_PREFIX_RE = /^[-*]\s+/;
 
 function fail(message) {
   process.stderr.write(`domain: ${message}\n`);
@@ -69,6 +71,46 @@ async function conceptFiles(root, subject) {
   return files.sort();
 }
 
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * 词条的一行定义：在概念页原文里找定义该词的那一行。行去掉行首 `- ` 列表符后，
+ * 词以 `**<词>**` 出现，后面可选 `（English）`，再接 `：`/`:`；取冒号后到第一个
+ * 「。」的文字（没有「。」就整段）。同一行可写多个词，每词各取自己冒号后那段。
+ * 去掉 `**`、反引号，保留 `$…$` 公式；超过 120 字截断加「…」。找不到返回 null。
+ */
+export function termDefinition(lines, term) {
+  const escaped = escapeRegExp(term);
+  const tail = new RegExp(`^\\*\\*${escaped}\\*\\*(?:（[A-Za-z][^）\\n]{0,60}）)?[：:]`);
+  for (const line of lines) {
+    const body = line.trim().replace(LIST_PREFIX_RE, "");
+    let from = 0;
+    while (true) {
+      const at = body.indexOf(`**${term}**`, from);
+      if (at === -1) break;
+      const before = body.slice(0, at).trimEnd();
+      if (before === "" || before.endsWith("。")) {
+        const rest = body.slice(at);
+        const match = rest.match(tail);
+        if (match) {
+          const after = rest.slice(match[0].length);
+          const cut = after.indexOf("。");
+          const raw = (cut === -1 ? after : after.slice(0, cut)).replace(/\*\*|`/g, "").trim();
+          if (!raw) return null;
+          const chars = [...raw];
+          return chars.length > MAX_TERM_DEFINITION
+            ? `${chars.slice(0, MAX_TERM_DEFINITION).join("")}…`
+            : raw;
+        }
+      }
+      from = at + 2;
+    }
+  }
+  return null;
+}
+
 /** 一页的词条数组：kind:"page" 词条在前，其后按出现顺序排 kind:"term" 词条。 */
 function entriesOf(text, path) {
   const lines = text.split("\n");
@@ -89,7 +131,14 @@ function entriesOf(text, path) {
     const term = match[1].trim();
     if (seen.has(term)) continue;
     seen.add(term);
-    entries.push({ term, en: match[2].trim(), path, page, kind: "term", definition: null });
+    entries.push({
+      term,
+      en: match[2].trim(),
+      path,
+      page,
+      kind: "term",
+      definition: termDefinition(lines, term),
+    });
   }
   return entries;
 }

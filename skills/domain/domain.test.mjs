@@ -9,7 +9,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { shortName } from "./domain.mjs";
+import { shortName, termDefinition } from "./domain.mjs";
 
 const exec = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -306,6 +306,64 @@ test("glossary：没有概念目录的科目 groups/other 都空、summary null"
     const blank = await run(["glossary", vault, "b-blank", "--json"]);
     assert.equal(blank.summary, null);
   }));
+
+/** 概念页里定义词条的那几行（含两词同一行、公式、列表符、无定义的词）。 */
+const TERM_DEF_LINES = [
+  "**全称例示**（universal instantiation）：性质对集合里每个元素都真，则对其中任一具体元素也真。",
+  "- **空真**（vacuous truth）：$\\forall x \\in D, P(x) \\to Q(x)$ 在 $P(x)$ 对每个 $x$ 都为假时为真。来源是前件全假。",
+  "**逆命题错误**（converse error）：由 $Q(a)$ 反推 $P(a)$，无效。**否命题错误**（inverse error）：由 $\\neg P(a)$ 反推 $\\neg Q(a)$，无效。",
+  "这里只提到 **没有定义**（no definition）却没用冒号给定义。",
+];
+
+test("termDefinition：取定义该词那行冒号后到第一个「。」，保留公式；无定义行 → null", () => {
+  assert.equal(
+    termDefinition(TERM_DEF_LINES, "全称例示"),
+    "性质对集合里每个元素都真，则对其中任一具体元素也真",
+  );
+  assert.equal(
+    termDefinition(TERM_DEF_LINES, "空真"),
+    "$\\forall x \\in D, P(x) \\to Q(x)$ 在 $P(x)$ 对每个 $x$ 都为假时为真",
+  );
+  assert.equal(termDefinition(TERM_DEF_LINES, "逆命题错误"), "由 $Q(a)$ 反推 $P(a)$，无效");
+  assert.equal(
+    termDefinition(TERM_DEF_LINES, "否命题错误"),
+    "由 $\\neg P(a)$ 反推 $\\neg Q(a)$，无效",
+  );
+  assert.equal(termDefinition(TERM_DEF_LINES, "没有定义"), null);
+  assert.equal(termDefinition(TERM_DEF_LINES, "根本不存在的词"), null);
+});
+
+test("termDefinition：超过 120 字按字符截断加「…」，并去掉 ** 与反引号", () => {
+  const long = `**长词**（long term）：${"字".repeat(130)}。`;
+  const got = termDefinition([long], "长词");
+  assert.equal([...got].length, 121); // 120 字 + 「…」
+  assert.equal(got.endsWith("…"), true);
+  const markup = "**带标记**（markup）：去掉 **粗体** 与 `代码` 标记。";
+  assert.equal(termDefinition([markup], "带标记"), "去掉 粗体 与 代码 标记");
+});
+
+test("glossary：词条 definition 取自概念页里定义它的那一行", async () => {
+  const vault = await vaultWithBlocks([block("2026-11-14-01（收课：D1 · 第一章）", "D1", "010-alpha")]);
+  try {
+    await writeFile(
+      join(vault, "wiki", "knowledge", "concepts", "programming-paradigms", "010-alpha.md"),
+      `# 甲页\n\n${TERM_DEF_LINES.join("\n")}\n`,
+      "utf8",
+    );
+    const data = await run(["glossary", vault, "programming-paradigms", "--json"]);
+    const byTerm = Object.fromEntries(data.groups[0].terms.map((t) => [t.term, t]));
+    assert.equal(byTerm["全称例示"].definition, "性质对集合里每个元素都真，则对其中任一具体元素也真");
+    assert.equal(
+      byTerm["空真"].definition,
+      "$\\forall x \\in D, P(x) \\to Q(x)$ 在 $P(x)$ 对每个 $x$ 都为假时为真",
+    );
+    assert.equal(byTerm["逆命题错误"].definition, "由 $Q(a)$ 反推 $P(a)$，无效");
+    assert.equal(byTerm["否命题错误"].definition, "由 $\\neg P(a)$ 反推 $\\neg Q(a)$，无效");
+    assert.equal(byTerm["没有定义"].definition, null);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
 
 test("shortName：先按全角/半角括号截断标题，再取第一个词", () => {
   const group = (courseTitle, course = "ctm") => ({ courseTitle, course });

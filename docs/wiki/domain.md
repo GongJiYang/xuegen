@@ -13,7 +13,7 @@ order: 60
 **在哪、怎么用**：点侧栏科目文件夹的**名字**打开这一科的科目页（点前面的 ▶ / ▼ 只展开收起；不再有单独的「领域」页）。科目页有「章节 / 知识点 / 问这门课 / 资料」四个页签：「知识点」页签列出这一科的知识点（标题 / 出处 / 哪次课），点一行在右侧读概念页；「问这门课」页签点「问这门课 →」打开这一科的领域问答会话。科目页「问这门课」页签直接输入；右上角「问这门课」。总控面板底部「领域」一行（`strings.domain.stripTitle`，说明 `domainMergeStrings.stripNote`「每节课存的词都在这里；只读，不改计划」）的科目 chip「{科目} n 页 · m 个词」（`domain.chip`）仍可直接新开或回到这一科的领域会话。
 **会发生什么**：科目页「知识点」只读，搜索框占位「搜知识点」（`subjectStrings.searchConcepts`），每行列知识点标题、出处（书 + 页码，没记就「页码没记」）和哪次课；点一行在右侧读概念页，不起会话、不调模型。「问这门课 →」打开的是问答会话（问 · 科目名）：聊天占满中间，词表和「到目前为止学了什么」不再占左边；只有点了回答里的出处链接，才在左边开那一页概念页——面包屑「概念页 · {组}」（`entryCrumb`），底栏「← 回到对话」「← 上一个」「下一个 →」「在 Obsidian 打开」（`back`、`feed.readerPrev`/`readerNext`/`openInObsidian`）；概念页里的 `[[…]]` 链到本科目别的页，点了也开在左边。
 **规则与限制**：
-- 词表来自 `wiki/knowledge/concepts/<科目>/` 下全部 `.md`：每页一条 `kind:"page"`（标题去掉开头「书：」这类前缀），正文里 `**中文**（English）` 的再加 `kind:"term"`；定义取 `## Definition` 首句、超 60 字截断（`skills/domain/domain.mjs:43-86`、`skills/course/course-terms.mjs:23,85-99`）。
+- 词表来自 `wiki/knowledge/concepts/<科目>/` 下全部 `.md`：每页一条 `kind:"page"`（标题去掉开头「书：」这类前缀），正文里 `**中文**（English）` 的再加 `kind:"term"`；定义取 `## Definition` 首句、超 60 字截断（`skills/domain/domain.mjs:43-86`、`skills/course/course-terms.mjs:23,85-99`）。每个 `kind:"term"` 词条也带一行定义（取自概念页里定义这个词的那一行 `**词**（English）：…`，到第一个「。」为止），给对话里的术语悬停用。
 - 分组按收课「存库」记录里日期最早的那节课；没进任何记录的页归「其他」；组标题用课程短名加课次（`skills/course/course-terms.mjs:135-170`、`skills/domain/domain.mjs:235-262`）。
 - 科目只列文件名合 `^[a-z0-9][a-z0-9-]*$` 的 `wiki/subjects/*.md`；符号链接和 `.` 开头的都跳过，词表不读库外内容（`skills/domain/domain.mjs:16,43-61,197-232`）。
 - 小结读科目页 `## 领域小结` 一节的原文；这节由收课顺手写（`skills/course/SKILL.md:208`）。
