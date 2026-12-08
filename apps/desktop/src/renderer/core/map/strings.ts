@@ -1,0 +1,32 @@
+/** 学习地图（plan-map-1208 ④）的全部文案。 */
+export const mapStrings = {
+  title: "学习地图",
+  nav: "地图",
+  summary: (route: string | null, subjects: number, now: number, aux: number, concepts: number) =>
+    `${route === null ? "" : `${route} · `}${subjects} 门科目 · 在学 ${now} · 预读 ${aux} · 知识点 ${concepts}`,
+  tabSubjects: "科目",
+  legendNow: "在学（主项）",
+  legendAux: "预读（导读）",
+  legendDone: "学过",
+  legendTodo: "还没开始",
+  legendOff: "路线外",
+  stateLine: {
+    now: (cycle: string) => `${cycle} 主项`,
+    aux: (cycle: string) => `${cycle} 预读`,
+    done: (cycle: string) => `${cycle} 学过`,
+    todo: (cycle: string) => cycle,
+    off: () => "路线外",
+  },
+  lessons: (done: number, total: number) => `${done}/${total} 课`,
+  reading: (done: number, total: number) => `${done}/${total} 节`,
+  concepts: (n: number) => `${n} 知识点`,
+  noPage: "还没有科目页",
+  close: "关闭",
+  drawerStats: { lessons: "课", concepts: "知识点" },
+  drawerRelated: "相关：",
+  openSubject: "打开科目页 →",
+  noTree: "还没有课和书，学了以后这里会长出章节。",
+  more: (n: number) => `… 还有 ${n} 章`,
+  loading: "正在读…",
+  failed: (error: string) => `没读出来：${error}`,
+} as const;
