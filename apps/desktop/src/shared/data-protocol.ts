@@ -13,7 +13,15 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { DesktopSettings } from "./protocol.js";
-import type { ShelfOverview } from "./shelf-overview.js"; import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js"; import type { DomainSubject } from "./domain-subject.js"; import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js"; import type { RoutineRequest, RoutineResponseMap } from "./routine.js"; import type { SubjectOutline } from "./subject-outline.js"; import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js"; import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js"; import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
+import type { ShelfOverview } from "./shelf-overview.js";
+import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
+import type { DomainSubject } from "./domain-subject.js";
+import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js";
+import type { RoutineRequest, RoutineResponseMap } from "./routine.js";
+import type { SubjectOutline } from "./subject-outline.js";
+import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
+import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
+import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority of a queue item. */

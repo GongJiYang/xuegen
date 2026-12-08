@@ -47,6 +47,7 @@ renderer ──▶ preload API ──▶ main ──▶ agent ──▶ Pi SDK
 | 测试           | 与被测文件同目录，`*.test.ts` | `event-mapper.test.ts`     |
 
 - 单文件不超过 300 行，单函数不超过 50 行；超过就拆分。
+- 不要为了不超行数把多条语句写在同一行；`src/no-crammed-lines.test.ts` 会拦。确实要加行就先抽函数 / 挪文件腾行。
 - 每个目录保留 `README.md`，职责变化时同步更新。
 - 不建 `utils/`、`helpers/`、`common/` 这类杂物目录；函数放在使用它的模块旁边，被多处使用再上移到 `shared/`。
 - 皮肤目录内的第三方资源（字体、图标、CSS）保留其原始文件名。

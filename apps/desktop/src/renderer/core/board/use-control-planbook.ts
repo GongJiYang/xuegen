@@ -17,13 +17,14 @@ import { useControlPanel } from "./use-control-panel.js";
 import { useTerms } from "./use-terms.js";
 import { useRecall } from "./use-recall.js";
 import { useStudied } from "./use-studied.js";
-import { termTrail, type TermStop } from "./terms.js";
+import { termTrail } from "./terms.js";
+import { NO_NAMES, termNav } from "./term-nav.js";
 import { activityCards, lastUserId } from "./activity-feed.js";
 import { planMarks, changeLine } from "./plan-diff.js";
 import { freshPages } from "./domain.js";
 import { usePlanChanges } from "./use-plan-changes.js";
 import { useNextCycle } from "./use-next-cycle.js";
-import type { ControlFeedView, PlanChangesView, ReaderNav } from "../../skins/contract.js";
+import type { ControlFeedView, PlanChangesView } from "../../skins/contract.js";
 import { strings } from "../strings.js";
 import { useState } from "react";
 import { digestTodayPrompt } from "./control-prompts.js";
@@ -44,7 +45,8 @@ import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import type { BookSession } from "../shelf-book/use-book-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
-import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js"; import { usePlanDrafts } from "../plan-draft/use-plan-drafts.js";
+import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
+import { usePlanDrafts } from "../plan-draft/use-plan-drafts.js";
 import { useDigestReader } from "./use-digest-reader.js";
 
 export interface ControlPlanbookInput {
@@ -315,27 +317,5 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     panelProps,
     older: plan.older,
     feed, viewDigest,
-  };
-}
-
-const NO_NAMES: Record<string, string> = {};
-
-/** 上一个 / 下一个 within the open term's course, in the block's order. */
-function termNav(
-  trail: readonly TermStop[],
-  path: string | null,
-  names: Readonly<Record<string, string>>,
-  open: (path: string, title: string) => void,
-): ReaderNav | null {
-  const current = trail.find((item) => item.path === path);
-  if (current === undefined) return null;
-  const course = trail.filter((item) => item.course === current.course);
-  const at = course.indexOf(current);
-  const step = (stop: TermStop | undefined) =>
-    stop === undefined ? null : () => open(stop.path, stop.title);
-  return {
-    position: strings.feed.readerPosition(names[current.course] ?? "", at + 1, course.length),
-    onPrev: step(course[at - 1]),
-    onNext: step(course[at + 1]),
   };
 }
