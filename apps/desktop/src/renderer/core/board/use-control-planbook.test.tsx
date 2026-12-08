@@ -573,6 +573,8 @@ describe("useControlPlanbook — 陪读与写要点进书的会话", () => {
           return ok({ planned: null, guided: [], free: null });
         case "shelf.list":
           return ok([]);
+        case "plan.drafts":
+          return ok([]);
         case "cycle.overview":
           return ok(OVERVIEW);
         case "subjects.list":
