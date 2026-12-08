@@ -38,3 +38,20 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  docs:
+    runs-on: ubuntu-latest
+    # 只构建文档站、跑侧栏 / 技能地图测试，不发布（发布在 pages.yml）。坏链接会让 build 失败。
+    defaults:
+      run:
+        working-directory: docs/wiki
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/wiki/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
