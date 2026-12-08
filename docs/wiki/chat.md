@@ -36,6 +36,14 @@ order: 10
 **背后是谁**：推导 [core/chat/pin-board.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/pin-board.ts)；界面 [bear/study-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/study-panel.tsx)、[bear/pin-rail.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/pin-rail.tsx)（`PinDefs`）；接线 [bear/slots.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/slots.tsx)；数据是消息内的 callout 块；技能 [skills/teach](https://github.com/GongJiYang/xuegen/blob/desktop/skills/teach/SKILL.md)。
 **相关**：[检查理解题](#检查理解题) · [书的会话右栏](#书的会话右栏-分段-要点) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 术语悬停与速查
+
+**在哪、怎么用**：课程、书、问答会话的回答正文里，库里已有概念页的词带一条淡点状下划线（`apps/desktop/src/renderer/skins/bear/skin.css` 的 `.xg-term`）。鼠标停 300ms 弹出一张小框；点一下钉住，再点别处或按 Esc 收起；Tab 到词上按 Enter 同点击（`apps/desktop/src/renderer/skins/bear/term-popover.tsx`）。学习栏第三个页签「术语 n」把这一节的新词和用到的旧术语列在一起（`apps/desktop/src/renderer/skins/bear/study-panel.tsx`）。
+**会发生什么**：小框里有中文词、英文名、一行定义（定义是公式时照常渲染；没有定义显示「这个词还没有一行定义，打开概念页看。」）、科目与课次日期，以及两个按钮「打开概念页 →」「问这门课 →」：前者在右侧阅读层打开概念页，后者把「X 是什么？」发给当前课程会话（`apps/desktop/src/renderer/core/terms/use-term-wiring.tsx`）。学习栏「术语」页签分两组——「这节课的新词」只读，「这节用到的旧术语」点一行会把对话滚到正文里那个词并弹出小框；底部一行「点一个词看完整讲解」。
+**规则与限制**：只标库里已有概念页（或词条）的词；每条回答里同一个词只标第一次；代码、公式、链接、表格单元格、题卡和用户消息都不标（`apps/desktop/src/renderer/core/terms/mark-terms.ts`）。课程、书、问答会话只认本科目的词表，总控认所有有概念页的科目（`session-subjects.ts`）；取不到词条就不弹。
+**背后是谁**：词表与标注 [core/terms/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/terms/)（`term-index.ts`、`mark-terms.ts`、`terms-view.ts`、`use-session-terms.ts`、`session-subjects.ts`、`use-term-wiring.tsx`）；小框 [bear/term-popover.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/term-popover.tsx)；正文下划线 [bear/content.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/content.tsx)；页签 [bear/study-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/study-panel.tsx)；文案 [core/terms/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/terms/strings.ts)。
+**相关**：[学习栏](#学习栏-今日要点-检查理解) · [对话正文](#对话正文-流式-markdown、表格、代码块、公式、wiki-链接) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 书的会话右栏（分段 / 要点）
 
 **在哪、怎么用**：书的会话里，右栏不画学习栏，而是这本书的面板：两个页签「分段」（有章节时叫「目录」）和「要点 n」（`apps/desktop/src/renderer/core/shelf-book/panel-strings.ts`、`apps/desktop/src/renderer/skins/bear/book-panel.tsx:110-127`）。

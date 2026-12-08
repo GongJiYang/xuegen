@@ -7,14 +7,22 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import type { ChatMessage } from "@shared/protocol.js";
-import type { ControlFeedView } from "../contract.js";
+import type { ReaderNav } from "../contract.js";
+import type { ReaderView } from "../../core/board/use-reader.js";
 import { strings } from "../../core/strings.js";
+
+/** The reader only needs what to show and how to close; both the 总控 feed and a term opening provide it. */
+export interface ReaderFeed {
+  reader: ReaderView | null;
+  readerNav: ReaderNav | null;
+  onCloseReader(): void;
+}
 
 export function Reader({
   feed,
   renderMessage,
 }: {
-  feed: ControlFeedView;
+  feed: ReaderFeed;
   renderMessage(message: ChatMessage, thinking: boolean): ReactNode;
 }) {
   const reader = feed.reader;

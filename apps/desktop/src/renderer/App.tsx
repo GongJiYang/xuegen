@@ -70,6 +70,7 @@ import { withActionMarker } from "./core/chat/action-marker.js";
 import { compactStrings } from "./core/course-compact/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
 import { sessionKind } from "./core/board/session-kind.js";
+import { useTermWiring, TermScope } from "./core/terms/use-term-wiring.js";
 
 /** The current month as `YYYY-MM`, for the calendar's initial view. */
 function currentMonth(): string {
@@ -173,6 +174,8 @@ export function App() {
     domain: domainSession.current,
     courseTitle: activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null,
   });
+  // 术语悬停：课程 / 书 / 问答只认本科目，总控认所有科目（线路在 core/terms/use-term-wiring）。
+  const terms = useTermWiring(domainSession.current?.subject ?? null, domainSession.subjects, bookSession.current?.slug ?? null, activeCourse, activeCourse === null ? null : courseTitles[activeCourse] ?? activeCourse, control.isControl, reading.shelf.list.state, domainSession.open);
   const domain = useDomain(domainSession.current?.subject ?? null, { citations: true });
   const fold = useControlFold(control.isControl, controller.messages, controller.systemNotes);
   const planbook = useControlPlanbook({
@@ -238,10 +241,6 @@ export function App() {
 
   useBodyScaleShortcuts(skin, settings.bodyFont, settings.bodyScale, update);
 
-  // 渐进阅读已撤；界面下一批删这个入口。
-  const handleReadingAdd = useCallback(async () => null, []);
-  // 渐进阅读已撤；界面下一批删这个入口。
-  const handleReadingClip = useCallback(() => {}, []);
 
   // 「检查理解」 answer panel state, owned here so it survives a skin switch.
   const answers = useAnswerPanel({ messages: controller.messages, sessionFile: controller.sessionFile, send: domainSession.send });
@@ -279,7 +278,7 @@ export function App() {
     handleStartSession,
     studyCourse,
     setEditingDay,
-    handleReadingAdd, handleReadingClip,
+    handleReadingAdd: async () => null, handleReadingClip: () => {},
     onViewDigest: (slug: string, short: string, index: number) => { setActiveTool(null); planbook.viewDigest(slug, short, index); },
   });
 
@@ -302,7 +301,7 @@ export function App() {
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (
-      <>
+      <TermScope value={terms}>
         <UpdateBar {...updateBar} />
         {domainSession.current && domain && <AskSlot skin={skin} domainSession={domainSession} domain={domain} messages={controller.messages} />}
         <Thread
@@ -315,7 +314,7 @@ export function App() {
           intro={intro}
           systemNotes={fold.systemNotes}
           activity={activity}
-          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open} book={bookSession.panel.view} onBookAsk={bookSession.panel.ask} onBookDigest={bookSession.panel.digest}
+          pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open} book={bookSession.panel.view} onBookAsk={bookSession.panel.ask} onBookDigest={bookSession.panel.digest} termReader={terms.termReader}
           renderMessage={(message, thinking) => (
             <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry}
               exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />
@@ -342,7 +341,7 @@ export function App() {
           defaultStyleLabel={defaultStyleLabel(subjects.state, activeCourse)}
           placeholder={kind.placeholder}
         />
-      </>
+      </TermScope>
     ),
     skins: appearance.skinChoices,
     activeSkin: loadedId,

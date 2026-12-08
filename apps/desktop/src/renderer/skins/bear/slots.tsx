@@ -57,6 +57,7 @@ import { readHidden } from "./pin-rail.js";
 import { ThreadEmpty } from "./thread-empty.js";
 import { TurnSteps } from "./turn-steps.js";
 import { statusKey } from "./tool-status.js";
+import { TermHover } from "./term-popover.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -103,7 +104,7 @@ export function Thread({
   onOpenAnswers,
   header,
   older,
-  feed, book, onBookAsk, onBookDigest,
+  feed, book, onBookAsk, onBookDigest, termReader,
 }: ThreadProps) {
   const paneRef = useRef<HTMLDivElement | null>(null);
   const presence = usePresence(activity, 160);
@@ -207,16 +208,15 @@ export function Thread({
           })
         )}
         {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
-        {drafts !== undefined &&
-          drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
-        {planDrafts !== undefined &&
-          planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
+        {drafts !== undefined && drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
+        {planDrafts !== undefined && planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
         {messages.length > 0 && notes(messages.length)}
         {messages.length > 0 && cardIndex === messages.length && card}
+        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} />
       </div>
       {showStudy && (
         <SideStudy
-          pin={pin} book={book} onBookAsk={onBookAsk} onBookDigest={onBookDigest}
+          pin={pin} messages={messages} book={book} onBookAsk={onBookAsk} onBookDigest={onBookDigest}
           answerPanel={answerPanel ?? null}
           onOpenAnswers={onOpenAnswers}
           onHiddenChange={setStudyHidden}

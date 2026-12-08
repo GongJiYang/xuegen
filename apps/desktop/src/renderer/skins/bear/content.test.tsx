@@ -9,6 +9,9 @@ vi.mock("mermaid", () => ({
 }));
 
 import mermaid from "mermaid";
+import type { ContentNode } from "../../core/content/nodes.js";
+import { TermIndexContext, TermPlanContext } from "../../core/terms/context.js";
+import type { TermIndex } from "../../core/terms/term-index.js";
 import { BearContentNode, mermaidTheme } from "./content.js";
 
 /** Stub matchMedia; `set(dark)` flips `matches` and fires the change listeners. */
@@ -73,5 +76,48 @@ describe("MermaidBlock", () => {
     expect(mermaid.initialize).toHaveBeenCalledTimes(2);
     expect(mermaid.render).toHaveBeenCalledTimes(2);
     expect(vi.mocked(mermaid.initialize).mock.calls[1]?.[0]?.themeVariables?.lineColor).toBe("#a9a9a3");
+  });
+});
+
+const TERM_NODE: ContentNode = { kind: "markdown", markdown: "全称例示是一个重要概念。" };
+
+const TERM_INDEX: TermIndex = {
+  byKey: new Map([
+    [
+      "全称例示",
+      {
+        key: "全称例示",
+        term: "全称例示",
+        en: "universal instantiation",
+        definition: "从全称命题推出一个实例。",
+        page: "全称例示",
+        path: "/wiki/discrete/全称例示.md",
+        subjectId: "discrete",
+        subjectTitle: "离散数学",
+        lesson: "D5",
+        date: "2026-11-17",
+      },
+    ],
+  ]),
+  keys: ["全称例示"],
+};
+
+describe("term marks", () => {
+  it("marks a planned term in prose when the term contexts are provided", () => {
+    const plan = new Map<ContentNode, Set<string>>([[TERM_NODE, new Set(["全称例示"])]]);
+    const { container } = render(
+      <TermIndexContext.Provider value={TERM_INDEX}>
+        <TermPlanContext.Provider value={plan}>
+          <BearContentNode node={TERM_NODE} />
+        </TermPlanContext.Provider>
+      </TermIndexContext.Provider>,
+    );
+    const marks = container.querySelectorAll('.xg-term[data-term="全称例示"]');
+    expect(marks).toHaveLength(1);
+  });
+
+  it("does not mark anything without the term contexts", () => {
+    const { container } = render(<BearContentNode node={TERM_NODE} />);
+    expect(container.querySelectorAll(".xg-term")).toHaveLength(0);
   });
 });

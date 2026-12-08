@@ -348,6 +348,11 @@ export interface ThreadProps extends BookThreadProps {
    * ignore it and keep the plain transcript.
    */
   feed?: ControlFeedView | null;
+  /**
+   * Course / book / 问答 sessions: the wide reading layer 「打开概念页」 opens;
+   * null in 总控 (which uses the feed's own reader above). Skins may ignore it.
+   */
+  termReader: { view: ReaderView | null; onClose(): void } | null;
 }
 
 /** The 总控 right column as cards (core's `activityCards`) and the wide reader. */

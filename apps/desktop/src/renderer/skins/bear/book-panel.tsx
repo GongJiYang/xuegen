@@ -7,6 +7,7 @@
 import { useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { PinBoard } from "../../core/chat/pin-board.js";
+import type { ChatMessage } from "@shared/protocol.js";
 import type { AnswerPanelView } from "../../core/exercise/view.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
 import type { BookPanelView } from "../../core/shelf-book/book-view.js";
@@ -184,6 +185,7 @@ export function SideStudy({
   onBookAsk,
   onBookDigest,
   pin,
+  messages,
   answerPanel,
   onOpenAnswers,
   onHiddenChange,
@@ -193,6 +195,7 @@ export function SideStudy({
   onBookAsk?: ((text: string) => void) | undefined;
   onBookDigest?: ((index: number) => Promise<string | null>) | undefined;
   pin: PinBoard | null;
+  messages: ChatMessage[];
   answerPanel: AnswerPanelView | null;
   onOpenAnswers?: ((messageId: string, index: number) => void) | undefined;
   onHiddenChange?: ((hidden: boolean) => void) | undefined;
@@ -204,6 +207,7 @@ export function SideStudy({
   return (
     <StudyPanel
       pin={pin}
+      messages={messages}
       answerPanel={answerPanel}
       onOpenAnswers={onOpenAnswers}
       onHiddenChange={onHiddenChange}
