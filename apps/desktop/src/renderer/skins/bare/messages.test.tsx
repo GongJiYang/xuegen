@@ -125,6 +125,7 @@ describe("Bare Thread thinking indicator", () => {
       systemNotes: [],
       activity: null,
       pin: null,
+      termReader: null,
       header: null,
       older: null,
       renderMessage: (message, isThinking) => (

@@ -17,6 +17,8 @@ import type { ContentNode } from "../../core/content/nodes.js";
 import { strings } from "../../core/strings.js";
 import { contentStrings } from "../../core/chat/content-strings.js";
 import { hastToReact } from "../../core/content/hast-react.js";
+import { useTermMarks } from "../../core/terms/context.js";
+import { markTerms } from "../../core/terms/mark-terms.js";
 import { useDark } from "./use-dark.js";
 
 interface NodeProps {
@@ -25,8 +27,11 @@ interface NodeProps {
 }
 
 /** Render typeset prose from a Markdown node using the shared HAST pipeline. */
-export function Markdown({ markdown }: { markdown: string }) {
-  const tree = useMemo(() => markdownToHast(markdown), [markdown]);
+export function Markdown({ markdown, terms }: { markdown: string; terms?: ReadonlySet<string> | null }) {
+  const tree = useMemo(() => {
+    const parsed = markdownToHast(markdown);
+    return terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms);
+  }, [markdown, terms]);
   return <>{hastToReact(tree)}</>;
 }
 
@@ -183,6 +188,7 @@ function MermaidBlock({ code }: { code: string }) {
  * here; the remaining callouts (note/warning) become rule-lined boxes.
  */
 export function BearContentNode({ node }: NodeProps): ReactNode {
+  const marks = useTermMarks(node);
   switch (node.kind) {
     case "code":
       return <CodeBlock language={node.language} code={node.code} />;
@@ -201,11 +207,11 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
             {node.title ||
               (node.calloutType === "warning" ? strings.content.warningLabel : strings.content.noticeLabel)}
           </div>
-          <Markdown markdown={node.body} />
+          <Markdown markdown={node.body} terms={marks} />
         </div>
       );
     case "markdown":
-      return <Markdown markdown={node.markdown} />;
+      return <Markdown markdown={node.markdown} terms={marks} />;
     case "pending":
       return (
         <div className="bear-pending" role="status">

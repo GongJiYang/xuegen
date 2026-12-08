@@ -305,6 +305,7 @@ const STUDY_PIN: PinBoard = {
 function thread(): ReactElement {
   return (
     <Thread
+      termReader={null}
       header={null}
       older={null}
       messages={[]}

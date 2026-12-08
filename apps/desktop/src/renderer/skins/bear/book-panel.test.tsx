@@ -81,6 +81,7 @@ describe("Thread — book panel wiring", () => {
   function thread(book: BookPanelView | "loading" | "failed" | null): ReturnType<typeof render> {
     return render(
       <Thread
+        termReader={null}
         header={null}
         older={null}
         messages={[]}

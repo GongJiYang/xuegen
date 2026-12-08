@@ -131,6 +131,7 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
         onToggleChat={noop}
       >
         <Thread
+          termReader={null}
           header={
             <skin.slots.ControlCard
               view={SAMPLE_CONTROL_CARD}
@@ -154,6 +155,7 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
           renderMessage={(message, thinking) => renderMessage(skin, message, thinking)}
         />
         <Thread
+          termReader={null}
           header={null}
           older={null}
           messages={[]}
