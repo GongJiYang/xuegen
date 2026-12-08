@@ -1,8 +1,10 @@
 /**
  * Pure helpers that turn a restored Pi transcript into renderer messages.
  *
- * Only user and assistant messages survive; system and tool-result entries are
- * folded away, since batch 1 shows tools as cards on live runs only.
+ * Only user and assistant messages survive; system entries are dropped;
+ * tool-result entries are folded into the tool calls of the assistant message
+ * that made them, so an old session shows the same「学根做了 N 步操作」line as
+ * a live one.
  *
  * `historyFromEntries` replays the session *branch* (the raw persisted entries)
  * rather than Pi's projected context. That keeps the original messages visible
@@ -11,8 +13,8 @@
  * sees the summary plus the kept messages, not this full transcript.
  */
 
-import type { ChatMessage, SystemNote } from "../shared/protocol.js";
-import { textFromContent } from "./event-mapper.js";
+import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
+import { resultTextOf, summarizeArgs, textFromContent } from "./event-mapper.js";
 
 /** A restored transcript plus the local-only notes to render between messages. */
 export interface HistoryReplay {
@@ -32,6 +34,25 @@ interface RestoredEntry {
   errorMessage: string | undefined;
 }
 
+/** The tool calls recorded in an assistant message's content, in order. */
+function toolCallsFrom(content: unknown): ToolCallView[] {
+  if (!Array.isArray(content)) return [];
+  const calls: ToolCallView[] = [];
+  for (const block of content) {
+    if (typeof block !== "object" || block === null) continue;
+    const candidate = block as { type?: unknown; id?: unknown; name?: unknown; arguments?: unknown };
+    if (candidate.type !== "toolCall") continue;
+    if (typeof candidate.id !== "string" || typeof candidate.name !== "string") continue;
+    calls.push({
+      toolCallId: candidate.id,
+      toolName: candidate.name,
+      argsSummary: summarizeArgs(candidate.arguments),
+      status: "success",
+    });
+  }
+  return calls;
+}
+
 /** Restore one Pi message value, or null when it is neither user nor assistant. */
 function messageFrom(value: unknown, id: string, at: string | undefined): RestoredEntry | null {
   const message = value as { role?: unknown; content?: unknown; stopReason?: unknown; errorMessage?: unknown } | undefined;
@@ -42,11 +63,39 @@ function messageFrom(value: unknown, id: string, at: string | undefined): Restor
       role: message.role,
       markdown: textFromContent(message.content),
       streaming: false,
-      toolCalls: [],
+      toolCalls: message.role === "assistant" ? toolCallsFrom(message.content) : [],
       ...(at !== undefined ? { at } : {}),
     },
     errorMessage: errorOf(message),
   };
+}
+
+/**
+ * Fold a tool-result entry into the call that produced it.
+ *
+ * The result carries only the `toolCallId`, so the match walks back through the
+ * restored entries to the most recent call with that id. A result with no call
+ * (e.g. a truncated session) is simply ignored.
+ */
+function applyToolResult(restored: RestoredEntry[], value: unknown): void {
+  const result = value as { toolCallId?: unknown; isError?: unknown } | undefined;
+  if (!result || typeof result.toolCallId !== "string") return;
+  for (let index = restored.length - 1; index >= 0; index -= 1) {
+    const entry = restored[index];
+    if (!entry) continue;
+    const callIndex = entry.message.toolCalls.findIndex((call) => call.toolCallId === result.toolCallId);
+    if (callIndex === -1) continue;
+    const existing = entry.message.toolCalls[callIndex];
+    if (!existing) continue;
+    const toolCalls = [...entry.message.toolCalls];
+    toolCalls[callIndex] = {
+      ...existing,
+      status: result.isError === true ? "error" : "success",
+      resultText: resultTextOf(value),
+    };
+    restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
+    return;
+  }
 }
 
 /** A failed message's own error text, or undefined when it did not fail. */
@@ -114,8 +163,9 @@ function restOfTurn(restored: readonly RestoredEntry[], index: number): readonly
  * `"recovered"` with the number of failed attempts, and it reads as one soft line
  * instead of an error block under the real answer; the later failures of the
  * same round are dropped. Everything else keeps its old behaviour: entries
- * without text are dropped, and a failure no retry recovered from still shows
- * nothing in history.
+ * without text or tool calls are dropped (a tool-only message stays, so its
+ * steps still count), and a failure no retry recovered from still shows nothing
+ * in history.
  */
 function buildTranscript(restored: readonly RestoredEntry[]): {
   messages: ChatMessage[];
@@ -148,7 +198,9 @@ function buildTranscript(restored: readonly RestoredEntry[]): {
       });
       return;
     }
-    if (entry.message.markdown.trim() === "") {
+    // Keep a tool-only assistant message: its calls are what the turn's
+    // 「学根做了 N 步操作」line counts, even when the model wrote no text.
+    if (entry.message.markdown.trim() === "" && entry.message.toolCalls.length === 0) {
       shownAt.push(-1);
       return;
     }
@@ -174,6 +226,10 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
       return;
     }
     if (record.type !== "message") return;
+    if ((record.message as { role?: unknown } | null | undefined)?.role === "toolResult") {
+      applyToolResult(restored, record.message);
+      return;
+    }
     const restoredEntry = messageFrom(
       record.message,
       `${idPrefix}-history-${index}`,
