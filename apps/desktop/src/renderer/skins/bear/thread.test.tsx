@@ -8,8 +8,11 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 import type { Activity } from "../../core/chat/activity.js";
+import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
+import { withActionMarker } from "../../core/chat/action-marker.js";
 import { Thread } from "./slots.js";
 import { SAMPLE_CONTROL_CARD } from "../../test-fixtures/panel-samples.js";
 import { strings } from "../../core/strings.js";
@@ -137,5 +140,55 @@ describe("Bear Thread 进行中那一行", () => {
     const second = container.querySelector(".bear-activity-label");
     expect(second?.textContent).toContain("正在读课程页");
     expect(second).not.toBe(first);
+  });
+});
+
+function tool(toolCallId: string, toolName: string, argsSummary: string): ToolCallView {
+  return { toolCallId, toolName, argsSummary, status: "success" };
+}
+
+const STEP_OPEN = withActionMarker("开课", "open", { slug: "discrete-math-epp", title: "离散数学（Epp）" });
+const STEP_MESSAGES: ChatMessage[] = [
+  { id: "u1", role: "user", markdown: STEP_OPEN, streaming: false, toolCalls: [] },
+  {
+    id: "a1", role: "assistant", markdown: "", streaming: false,
+    toolCalls: [
+      tool("c1", "read", '{"path":"/v/wiki/courses/discrete-math-epp.md"}'),
+      tool("c2", "course_close", '{"action":"shift","slug":"discrete-math-epp"}'),
+    ],
+  },
+  {
+    id: "a2", role: "assistant", markdown: "", streaming: false,
+    toolCalls: [tool("c3", "bash", '{"command":"cd /v && pdftotext -f 145 -l 154 raw/books/epp.pdf - | head"}')],
+  },
+  {
+    id: "a3", role: "assistant", markdown: "今日要点 · 量词", streaming: false,
+    toolCalls: [tool("c4", "bash", '{"command":"cd /tmp && python3 -c print(1)"}')],
+  },
+];
+
+describe("Bear Thread 开课的折叠行", () => {
+  it("折叠按钮显示步骤折叠行，点开出现分组", async () => {
+    const { container } = render(
+      <Thread
+        header={null}
+        older={null}
+        messages={STEP_MESSAGES}
+        thinking={false}
+        noModels={false}
+        modelsReason={null}
+        intro={null}
+        systemNotes={[]}
+        activity={null}
+        pin={null}
+        renderMessage={(message) => <p>{message.markdown}</p>}
+      />,
+    );
+    const button = container.querySelector(".bear-turn-tools");
+    expect(button?.textContent).toContain("开课 · 8 步走完 · 4 个操作");
+    expect(container.querySelector(".bear-turn-steps")).toBeNull();
+    if (!button) throw new Error("no turn button");
+    await userEvent.click(button);
+    expect(container.querySelector(".bear-turn-steps")).not.toBeNull();
   });
 });

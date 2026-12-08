@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import { activityOf, turnActivity, turnSteps, withTurnMeta } from "./activity.js";
 import { strings } from "../strings.js";
+import { withActionMarker } from "./action-marker.js";
 
 function call(toolName: string, argsSummary: string, status: ToolCallView["status"]): ToolCallView {
   return { toolCallId: `${toolName}-${status}`, toolName, argsSummary, status };
@@ -107,5 +108,35 @@ describe("withTurnMeta", () => {
   it("flags the line long past three minutes", () => {
     expect(withTurnMeta(thinking, 1, 179)?.long).toBe(false);
     expect(withTurnMeta(thinking, 1, 180)?.long).toBe(true);
+  });
+});
+
+describe("turnActivity 的步数行", () => {
+  const OPEN = withActionMarker("开课", "open", { slug: "discrete-math-epp", title: "离散数学（Epp）" });
+  const coursePage = call("read", '{"path":"/v/wiki/courses/discrete-math-epp.md"}', "success");
+  const shift = call("course_close", '{"action":"shift","slug":"discrete-math-epp"}', "success");
+  const book = call("bash", '{"command":"cd /v && pdftotext -f 145 -l 154 raw/books/epp.pdf - | head"}', "running");
+  const ask = (markdown: string): ChatMessage => ({ id: "u1", role: "user", markdown, streaming: false, toolCalls: [] });
+
+  it("开课进行中报第几步和正在读的书页", () => {
+    const last = assistant({ toolCalls: [coursePage, shift, book] });
+    const activity = turnActivity([ask(OPEN), last], true, false);
+    expect(activity?.label).toBe("开课 · 第 6/8 步 · 读原书 pp.145–154");
+    expect(["working", "searching"]).toContain(activity?.mood);
+  });
+
+  it("同一轮出现今日要点后回到原来的 label", () => {
+    const last = assistant({ markdown: "今日要点 · 量词", toolCalls: [coursePage, shift, book] });
+    expect(turnActivity([ask(OPEN), last], true, false)?.label).toBe(activityOf(last, false)?.label);
+  });
+
+  it("没有标记时只报正在读原书", () => {
+    const messages = [ask("聊聊"), assistant({ toolCalls: [book] })];
+    expect(turnActivity(messages, true, false)?.label).toBe("正在读原书 pp.145–154");
+  });
+
+  it("没有标记时认不出的命令不改进度行", () => {
+    const last = assistant({ toolCalls: [call("bash", '{"command":"ls"}', "running")] });
+    expect(turnActivity([ask("聊聊"), last], true, false)?.label).toBe(activityOf(last, false)?.label);
   });
 });
