@@ -8,7 +8,6 @@
 
 import { useState } from "react";
 import type { CourseSummary } from "@shared/data-protocol.js";
-import { TEACHING_STYLE_LABELS, type TeachingStyle } from "@shared/protocol.js";
 import {
   READING_MODES,
   REST_DAYS,
@@ -38,12 +37,11 @@ function NewCourseForm({
   const [endInput, setEndInput] = useState<string | null>(null);
   const endDate = endInput ?? defaultEndDate(startDate);
   const [rest, setRest] = useState<RestDays>("sun");
-  const [style, setStyle] = useState<TeachingStyle>("default");
 
   function submit(): void {
     const name = title.trim();
     if (!name) return;
-    onSubmit({ title: name, material: material.trim(), startDate, endDate, rest, reading, style });
+    onSubmit({ title: name, material: material.trim(), startDate, endDate, rest, reading });
   }
 
   return (
@@ -110,20 +108,6 @@ function NewCourseForm({
         ))}
         <p>{strings.progress.readingHints[reading]}</p>
       </fieldset>
-      <fieldset>
-        <legend>{strings.progress.style}</legend>
-        {TEACHING_STYLE_LABELS.map((entry) => (
-          <label key={entry.id}>
-            <input
-              type="radio"
-              name="new-course-style"
-              checked={style === entry.id}
-              onChange={() => setStyle(entry.id)}
-            />
-            {entry.label}
-          </label>
-        ))}
-      </fieldset>
       <button type="button" disabled={!title.trim()} onClick={submit}>
         {strings.progress.create}
       </button>
@@ -136,16 +120,12 @@ function NewCourseForm({
 
 function CourseRow({
   course,
-  style,
   started,
-  onCourseStyle,
   onStudy,
   onEditPlan,
 }: {
   course: CourseSummary;
-  style: TeachingStyle;
   started: boolean;
-  onCourseStyle(style: TeachingStyle): void;
   onStudy(): void;
   onEditPlan(change: string): void;
 }) {
@@ -161,20 +141,6 @@ function CourseRow({
         {strings.progress.nextSession}
         {course.nextSession ?? strings.progress.nextSessionUnset}
       </p>
-      <fieldset>
-        <legend>{strings.progress.style}</legend>
-        {TEACHING_STYLE_LABELS.map((entry) => (
-          <label key={entry.id}>
-            <input
-              type="radio"
-              name={`style-${course.slug}`}
-              checked={style === entry.id}
-              onChange={() => onCourseStyle(entry.id)}
-            />
-            {entry.label}
-          </label>
-        ))}
-      </fieldset>
       <button type="button" onClick={onStudy}>
         {started ? strings.progress.backToCourse : strings.progress.study}
       </button>
@@ -210,9 +176,7 @@ function CourseRow({
 
 export function ProgressPanel({
   courses,
-  courseStyles,
   startedToday,
-  onCourseStyle,
   onStudy,
   onNewCourse,
   onEditPlan,
@@ -257,9 +221,7 @@ export function ProgressPanel({
             <CourseRow
               key={course.slug}
               course={course}
-              style={courseStyles[course.slug] ?? "default"}
               started={startedToday[course.slug] === true}
-              onCourseStyle={(style) => onCourseStyle(course.slug, style)}
               onStudy={() => onStudy(course)}
               onEditPlan={(change) => onEditPlan(course, change)}
             />

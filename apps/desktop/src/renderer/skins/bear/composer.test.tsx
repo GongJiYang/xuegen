@@ -45,8 +45,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onStop: vi.fn(),
     carriedDraft: null,
     onCarriedDraftTaken: vi.fn(),
-    style: "default",
-    onStyle: vi.fn(),
     commandsOpen: false,
     commandGroups: [],
     commands: [],
@@ -57,7 +55,6 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onInput: vi.fn(),
     focusRequest: 0,
     lessonActions: [],
-    defaultStyleLabel: "默认",
     ...overrides,
   };
 }
@@ -280,19 +277,6 @@ describe("Bear composer", () => {
     await userEvent.click(screen.getByRole("button", { name: composerStrings.commands }));
     expect(field.value).toBe("已有文字");
     expect(document.activeElement).toBe(field);
-  });
-
-  it("resets a leftover lesson style to default", async () => {
-    const onStyle = vi.fn();
-    render(<Composer {...baseProps({ style: "plain", onStyle })} />);
-    await waitFor(() => expect(onStyle).toHaveBeenCalledWith("default"));
-    expect(onStyle).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not reset a style that is already default", () => {
-    const onStyle = vi.fn();
-    render(<Composer {...baseProps({ style: "default", onStyle })} />);
-    expect(onStyle).not.toHaveBeenCalled();
   });
 
   it("puts lesson chips before the send button in the button row", () => {

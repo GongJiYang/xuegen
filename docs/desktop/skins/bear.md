@@ -68,7 +68,7 @@
 | `ToolActivity` | 一行 `--soft` 小字「▸ 工具名 摘要」，点开用 Animate UI `radix-ui/accordion` 展开详情。 |
 | `Exercise` | 左 2px `--accent` 线；标题「检查理解」`--accent` 14px；三个按钮都是文字按钮，「我来回答」用 `--accent`。 |
 | `CourseIntroCard` | 左 2px `--rule` 线，课程名 `--ink`，三行 `--soft`（上次 / 这次 / 本周）。 |
-| `Composer` | 上方 1px `--rule`；风格单选（Animate UI `radix-ui/radio-group`，13px）；输入框无边框、透明、正文同字号、`caret-color: var(--accent)`；「发送 / 停止」是 `--accent` 文字按钮。 |
+| `Composer` | 上方 1px `--rule`；输入框无边框、透明、正文同字号、`caret-color: var(--accent)`；「发送 / 停止」是 `--accent` 文字按钮。 |
 | `SlashMenu` | 输入区上方弹出的列表（Animate UI `radix-ui/popover` 或同等定位），条目悬停用 Animate UI `effects/highlight` 的底色块（`--code-bg`）。 |
 | `ModelPicker` | 「⋯」菜单里的子菜单。 |
 | `Notice` | 见 Shell。 |

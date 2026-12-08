@@ -361,9 +361,6 @@ export interface DesktopSettings {
   todayOverride?: string | null;
 }
 
-/** Teaching style ids. `default` sends no prefix: 学根 then follows the subject's 讲解偏好. */
-export type TeachingStyle = "default" | "plain" | "detailed" | "deep";
-
 /**
  * A thinking-level id, matching Pi's `ThinkingLevel`.
  *
@@ -381,21 +378,6 @@ export const THINKING_LEVEL_LABELS: { id: ThinkingLevel; label: string }[] = [
 
 export function isThinkingLevel(value: unknown): value is ThinkingLevel {
   return value === "low" || value === "medium" || value === "high";
-}
-
-/** Teaching style labels, in the order the UI offers them. */
-export const TEACHING_STYLE_LABELS: { id: TeachingStyle; label: string }[] = [
-  { id: "default", label: "默认" },
-  { id: "plain", label: "大白话" },
-  { id: "detailed", label: "细讲" },
-  { id: "deep", label: "深度" },
-];
-
-/** The style set, for runtime validation. */
-export const TEACHING_STYLES: TeachingStyle[] = TEACHING_STYLE_LABELS.map((entry) => entry.id);
-
-export function isTeachingStyle(value: unknown): value is TeachingStyle {
-  return value === "default" || value === "plain" || value === "detailed" || value === "deep";
 }
 
 /** The value range `bodyScale` is clamped to on write. */

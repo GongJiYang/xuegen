@@ -31,8 +31,7 @@
 | 钉板（今日要点 + 当前题目） | 整节课都看得见要点和题 | `core/chat/pin-board.ts` → Bear `pin-rail` | 宽屏钉在左侧，窄时缩成按钮；题目里有表格时按表格显示（太宽可横向滚动） | ✗ | ✓ | ✗ |
 | 正在思考 / 查资料 / 动手 / 写 | 知道学根在干什么 | `Thinking`、`ToolActivity`、`core/chat/activity.ts`、`core/chat/use-turn-activity.ts` | 整次回答只画一行；只读 bash 算「查资料」；旁边跟已用时间与步数（`Activity.meta`，超 3 分钟标 long），Bear 另有「太久了可以点输入框的停止」 | ✓ | ✓ | ✓ |
 | 输入区 | 一张输入卡 | `Composer`（`onStop(): string \| null`） | Enter 发送、Shift+Enter 换行；**输入法选字时的回车不发送**；回答中按 Esc 或 ■ 停止（框里有字也能停，`/` 菜单开着时 Esc 先关菜单）；停止后刚发出的那条原话回到空输入框（框里有字不覆盖，按钮代发的指令不放回） | ✓ | ✓ | ✓ |
-| 上课按钮 | 收课、总结、制卡不用记命令 | `Composer.lessonActions`（label + hint + options） | 只在课程会话出现「总结 · 制卡 · 收课」，在风格行右侧；回答中禁用；悬停看会改什么（Bear 在按钮行下方显示）；「收课 ▾」小菜单：收课 / 不写概念页 / 不记录；收课回答后换成「撤销这次收课 · 制卡」（`action-marker` 加 `undo-close`）；建课 / 周核实 / 起草卡片 / 剪藏 / 面板书房按钮发出的指令都折叠成动作名（`core/board/control-prompts.ts`，正文点开才看） | ✓ | ✓ | ✓ |
-| 风格选择 | 每节课可选，不被上次绑住 | `Composer.style/onStyle`；`ProgressPanel.courseStyles/onCourseStyle` | 选项「默认 / 大白话 / 细讲 / 深度」，「默认」不加前缀，显示为「默认 · 细讲」（`Composer.defaultStyleLabel`，取科目页 `## 讲解偏好` 的默认风格）；只存内存、只当天；输入区、课程卡、`/` 三处同一个状态 | ✓ | ✓ | ✓ |
+| 上课按钮 | 收课、总结、制卡不用记命令 | `Composer.lessonActions`（label + hint + options） | 只在课程会话出现「总结 · 制卡 · 收课」，在输入区按钮行；回答中禁用；悬停看会改什么（Bear 在按钮行下方显示）；「收课 ▾」小菜单：收课 / 不写概念页 / 不记录；收课回答后换成「撤销这次收课 · 制卡」（`action-marker` 加 `undo-close`）；建课 / 周核实 / 起草卡片 / 剪藏 / 面板书房按钮发出的指令都折叠成动作名（`core/board/control-prompts.ts`，正文点开才看） | ✓ | ✓ | ✓ |
 | `/` 菜单 | 打 `/` 能看到全部功能 | `SlashMenu`、`Composer.commandGroups` | 分组 风格 / 上课 / 会话 / 打开 / 技能；空查询不列技能（`/技能` 看全部，输入文字可搜到）；技能显示中文名 · 一句话 | ✓ | ✓ | ✓ |
 | 通知条（可带按钮） | 出错 / 旧会话 / 该存档时提醒 | `Notice`、`NoticeItem.action` | 同一错误只显示一条；关掉的是被点的那条（`routeDismiss`）；按钮如「开今天的课 →」「先存档 →」「开新会话接着上 →」 | ✓ | ✓ | ✓ |
 | 上下文用量 | 知道会话有多满 | `ShellProps.contextUsage` | 显示百分比；80% 起提示；可手动压缩；60% 时由通知提示先存档 | ✓ | ✓ | ✓ |

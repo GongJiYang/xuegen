@@ -9,8 +9,8 @@
  */
 
 import { forwardRef, useEffect, useRef, useState } from "react";
-import type { BodyFont, ModelInfo, TeachingStyle } from "@shared/protocol.js";
-import { BODY_FONTS, TEACHING_STYLE_LABELS, THINKING_LEVEL_LABELS } from "@shared/protocol.js";
+import type { BodyFont, ModelInfo } from "@shared/protocol.js";
+import { BODY_FONTS, THINKING_LEVEL_LABELS } from "@shared/protocol.js";
 import { strings } from "../../core/strings.js";
 import { now } from "../../core/today.js";
 import { shortModelName } from "../../core/chat/model-short-name.js";
@@ -43,8 +43,6 @@ interface MenuBarProps {
   onShowAllWindows(): void;
   /** True when no side window is collapsed, so 显示全部侧窗 is a no-op. */
   showAllWindowsDisabled: boolean;
-  style: TeachingStyle;
-  onSelectStyle(style: TeachingStyle): void;
   onEndToday(): void;
   onPrompt(text: string): void;
   /** 开课 → in the 学习 menu: the same resume as the 今天 window's button. */
@@ -225,21 +223,6 @@ function buildMenus(
           shortcut: `⌘${tool.shortcut}`,
           onSelect: run(() => props.onOpenTool(tool.id)),
         })),
-      ],
-    },
-    {
-      key: "style",
-      title: strings.topBar.menuStyle,
-      items: [
-        ...TEACHING_STYLE_LABELS.map((entry, index) => ({
-          key: `style-${entry.id}`,
-          label: entry.label,
-          shortcut: `⌘⌥${index + 1}`,
-          checked: props.style === entry.id,
-          onSelect: run(() => props.onSelectStyle(entry.id)),
-        })),
-        null,
-        { key: "style-note", label: strings.topBar.stylePerCourse, disabled: true },
       ],
     },
     {
