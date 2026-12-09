@@ -60,6 +60,20 @@ order: 40
 **背后是谁**：按钮与提示词 [core/chat/lesson-actions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/lesson-actions.ts)；工具 [agent/tools/course-close-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)；事务脚本 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs) 与 `skills/course/close/`（staging / rules / archive / durable / board / jj）；技能与格式 [skills/course/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)、`skills/course/references/close.md`、`record.md`、`snapshot.md`；看板脚本 [skills/course/render-board.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-board.mjs)、[render-snapshot.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-snapshot.mjs)。
 **相关**：[撤销收课](#撤销收课) · [周核实](#周核实) · [课后读](https://gongjiyang.github.io/xuegen/shelf#课后读) · [领域小结](https://gongjiyang.github.io/xuegen/domain) · [制卡](https://gongjiyang.github.io/xuegen/anki#制卡) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 讲义
+
+**在哪、怎么用**：科目页「讲义」页签里勾一节或几节上课原文，点「整理成讲义」（页签 4/4 做）；在 4/4 之前也可以直接在课程会话里说「把 <日期> 那节整理成讲义」。学根按 `lecture-notes` 技能把选中的原文整理成一篇讲义。
+
+**会发生什么**：只读 `wiki/courses/<课>/lectures/raw/` 里选中的那几份原文，按讲的顺序分节、保留例子和推导、把来回问答收成「当时你问」小框、标原书页码、术语链到已有概念页，最后列「还没验收的」。写成 `wiki/courses/<课>/lectures/<日期>-<短名>.md`（frontmatter `kind: lecture-notes`、`title`、`date`、`sources`），经 `course_close` 一次小事务（`stage` → 写这一个文件 → `check` → `commit --label 讲义`）提交。原文一个字不动。
+
+**规则与限制**：
+- 讲义提交只许新增或改 `wiki/courses/<课>/lectures/` 下的 `.md`；碰 `lectures/raw/` 原文或课程页会被拒（`skills/course/close/staging.mjs`）。
+- 「讲义」提交不在「撤销这次收课」范围内，撤销收课不会撤它。
+- 讲义按需生成，不改课程进度、不新建概念页。
+
+**背后是谁**：技能 [skills/lecture-notes/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/lecture-notes/SKILL.md)；提示词 [core/lectures/prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/lectures/prompts.ts)；事务 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs)。
+**相关**：[收课](#收课) · [科目页](/domain#科目页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 多学 / 补课
 
 **在哪、怎么用**：三处入口。收课后输入框里出现「接着学 D5 →」（`compactStrings.ahead`），点它就在这个会话直接讲下一节。同一门课收过两次课后，输入框里多一个「今天到这里」（`compactStrings.wrapUp`），点开是重排预览框「多学了：后面的课往前排？」（`compactStrings.title`）。科目页章节表的课次旁有「多学这节 →」（`compactStrings.studyAhead`）。
@@ -82,7 +96,7 @@ order: 40
 **会发生什么**：学根按这门课的 slug 找最近一条「收课 slug 日期」提交，把那次改过的已有文件恢复到收课前：课程页勾、记录、概念页补充、索引、日志、书页、科目页、看板等。那次收课**新建**的页（新概念页、卡片页）保留不删，列出来问用户要不要删；Anki 里的卡也不动。撤销本身记一笔 jj「撤销收课」。
 
 **规则与限制**：
-- 只撤最近一条本课的「收课」提交；`存档点`、`偏好` 的提交不在撤销范围（`apps/desktop/src/agent/tools/course-close-tool.ts:55-62`、`skills/course/course-close.mjs:219`）。
+- 只撤最近一条本课的「收课」提交；`存档点`、`偏好`、`讲义` 的提交不在撤销范围（`apps/desktop/src/agent/tools/course-close-tool.ts:55-62`、`skills/course/course-close.mjs:219`）。
 - 需要库在 jj 下；不是 jj 仓库会报错（`skills/course/course-close.mjs:288`）。
 - 收课之后这些文件又被改过就拒绝撤销，避免盖掉后来的改动（`skills/course/course-close.mjs:349`，`guardLaterChanges`）。
 - 没有可恢复的已有文件时只列新建页、不提交（`skills/course/course-close.mjs:341-378`）。

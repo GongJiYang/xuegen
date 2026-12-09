@@ -532,6 +532,72 @@ test("什么都没改时 commit 也不报错：没有变更、不写库、不留
   }
 });
 
+test("讲义提交：只改 lectures/ 下的 .md 通过，库里有这份讲义", async () => {
+  const fixture = await makeVault();
+  try {
+    const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
+    const rel = "wiki/courses/epp/lectures/2026-12-09-d5.md";
+    const abs = join(staging, rel);
+    await mkdir(dirname(abs), { recursive: true });
+    await writeFile(abs, "---\nkind: lecture-notes\n---\n\n# D5\n");
+
+    const result = await cliJson(["commit", staging, "--label", "讲义"]);
+    assert.equal(result.committed, true);
+    assert.deepEqual(result.changes, [{ path: rel, action: "create" }]);
+    assert.equal(await readFile(join(fixture.vault, rel), "utf8"), "---\nkind: lecture-notes\n---\n\n# D5\n");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("讲义提交：改 raw/ 下的原文或课程页都被拒，什么都不写", async () => {
+  const fixture = await makeVault();
+  try {
+    const raw = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
+    const rawRel = "wiki/courses/epp/lectures/raw/2026-12-09-01234567.md";
+    const rawAbs = join(raw.staging, rawRel);
+    await mkdir(dirname(rawAbs), { recursive: true });
+    await writeFile(rawAbs, "原文\n");
+    const rawFail = await cli(["commit", raw.staging, "--label", "讲义"], { expectFail: true });
+    assert.match(rawFail.stderr, /讲义提交只能新增或改 wiki\/courses\/epp\/lectures\/ 下的讲义文件/);
+    assert.ok(!existsSync(join(fixture.vault, rawRel)), "原文没写进库");
+    await cli(["abort", raw.staging]);
+
+    const page = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
+    await writeFile(join(page.staging, "wiki", "courses", "epp.md"), withCloseRecord(coursePage()));
+    const pageFail = await cli(["commit", page.staging, "--label", "讲义"], { expectFail: true });
+    assert.match(pageFail.stderr, /讲义提交只能新增或改 wiki\/courses\/epp\/lectures\/ 下的讲义文件/);
+    assert.equal(await readFile(fixture.page, "utf8"), coursePage(), "课程页没动");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：讲义提交记「讲义 <slug> <日期>」，undo 找不到它", async () => {
+  const fixture = await makeVault();
+  try {
+    const { env } = await initJj(fixture.vault, fixture.root);
+    const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws], { env });
+    const rel = "wiki/courses/epp/lectures/2026-12-09-d5.md";
+    const abs = join(staging, rel);
+    await mkdir(dirname(abs), { recursive: true });
+    await writeFile(abs, "---\nkind: lecture-notes\n---\n\n# D5\n");
+    await cliJson(["commit", staging, "--label", "讲义"], { env });
+
+    const description = execFileSync(
+      "jj",
+      ["log", "-r", 'description(glob:"讲义 epp *")', "--no-graph", "-T", "description", "--limit", "1"],
+      { cwd: fixture.vault, encoding: "utf8", env: { ...process.env, ...env } },
+    ).trim();
+    assert.match(description, /^讲义 epp \d{4}-\d{2}-\d{2}$/);
+
+    const failed = await cli(["undo", fixture.vault, "epp", "--workspace", fixture.ws], { expectFail: true, env });
+    assert.match(failed.stderr, /没有找到这门课的收课提交/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
 test("重复 stage 拒绝；commit 后可以再 stage；abort 删暂存；已提交不能 abort", async () => {
   const fixture = await makeVault();
   try {
@@ -1187,7 +1253,7 @@ jjTest("jj：commit --label 别的 → 非 0、中文报错，库、jj、暂存�
 
     const failed = await cli(["commit", staging, "--label", "收工"], { expectFail: true, env });
     assert.notEqual(failed.code, 0);
-    assert.match(failed.stderr, /--label 只能是 收课、存档点 或 偏好/);
+    assert.match(failed.stderr, /--label 只能是 收课、存档点、偏好 或 讲义/);
     assert.equal(await readFile(fixture.page, "utf8"), before, "库不动");
     assert.equal(jj(["log", "--no-graph", "-T", "commit_id"]), logBefore, "jj 不多提交");
     assert.equal(existsSync(join(staging, "committed")), false, "暂存仍未提交");
@@ -2603,7 +2669,7 @@ jjTest("label 的错配两边都拦：计划暂存 --label 收课、收课暂存
 
     const close = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
     const badClose = await cli(["commit", close.staging, "--label", "自报"], { expectFail: true });
-    assert.match(badClose.stderr, /--label 只能是 收课、存档点 或 偏好/);
+    assert.match(badClose.stderr, /--label 只能是 收课、存档点、偏好 或 讲义/);
   } finally {
     await cleanup(fixture);
   }

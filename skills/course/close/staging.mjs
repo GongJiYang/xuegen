@@ -223,6 +223,22 @@ export function stageInternal(vault, slug, workspace, { kind = "close", isNew = 
   return staging;
 }
 
+/**
+ * 「讲义」提交的范围：所有改动都必须是 `wiki/courses/<slug>/lectures/` 下的 `.md`，
+ * 且不能碰 `lectures/raw/` 里的原文，也不能动课程页。lecture-notes 技能只写这一个
+ * 讲义文件；这条挡住它顺手改别的页。
+ */
+function checkLectureChanges(manifest, changes) {
+  const prefix = `wiki/courses/${manifest.slug}/lectures/`;
+  const rawPrefix = `${prefix}raw/`;
+  for (const change of changes) {
+    const path = change.path;
+    if (!path.startsWith(prefix) || path.startsWith(rawPrefix) || !path.endsWith(".md")) {
+      fail(`讲义提交只能新增或改 wiki/courses/${manifest.slug}/lectures/ 下的讲义文件（不动原文和课程页）`);
+    }
+  }
+}
+
 export function commitInternal(staging, label) {
   recoverInternal(workspaceOf(staging));
   const { manifest, result } = gatherCheck(staging);
@@ -230,6 +246,7 @@ export function commitInternal(staging, label) {
     const lines = result.problems.map((p) => `  ${p.path}: [${p.kind}] ${p.detail}`).join("\n");
     fail(`校验未通过（什么都不写）：\n${lines}`);
   }
+  if (label === "讲义") checkLectureChanges(manifest, result.changes);
   const vault = manifest.vault;
   const journal = { staging, vault, slug: manifest.slug, label, files: [], startedAt: new Date().toISOString() };
   let journalWritten = false;

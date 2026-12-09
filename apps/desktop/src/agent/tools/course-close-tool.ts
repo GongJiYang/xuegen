@@ -70,14 +70,15 @@ export type CloseAction =
  * What `commit` calls the jj commit: 「收课」 by default, 「存档点」 for a
  * mid-session save (long sessions stage → edit Next Session → commit), and
  * 「偏好」 for a lesson-time teaching preference (「以后讲离散都…」) written
- * into the subject page's `## 讲解偏好` section. `undo` only looks for
- * 「收课 <slug> <date>」, so neither a checkpoint nor a preference is undone by it.
+ * into the subject page's `## 讲解偏好` section. 「讲义」 is the `lecture-notes`
+ * skill's one-file write under `wiki/courses/<slug>/lectures/`. `undo` only
+ * looks for 「收课 <slug> <date>」, so none of the other labels is undone by it.
  * The schema leaves `label` a free string — `after-read` uses the same flag for
  * the after-reading range (e.g. §1.1–1.4) — so the commit values are checked
  * here at argv time instead.
  */
-export type CommitLabel = "收课" | "存档点" | "偏好";
-const COMMIT_LABELS: readonly CommitLabel[] = ["收课", "存档点", "偏好"];
+export type CommitLabel = "收课" | "存档点" | "偏好" | "讲义";
+const COMMIT_LABELS: readonly CommitLabel[] = ["收课", "存档点", "偏好", "讲义"];
 
 const SCRIPT = join("skills", "course", "course-close.mjs");
 
@@ -159,7 +160,7 @@ export function courseCloseArgs(
     case "commit":
       if (params.staging === undefined) throw new Error(`course_close ${params.action} 缺少 staging。`);
       if (params.label !== undefined && !COMMIT_LABELS.includes(params.label as CommitLabel)) {
-        throw new Error("course_close commit 的 label 只能是 收课、存档点 或 偏好。");
+        throw new Error("course_close commit 的 label 只能是 收课、存档点、偏好 或 讲义。");
       }
       // 存档点（长会话中途保存）不能记成「收课」，否则 undo 会撤错那次提交；
       // 课上记的讲解偏好同理（--label 偏好）。
@@ -278,7 +279,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
         label: Type.Optional(
           Type.String({
             description:
-              "commit 用：存档点（长会话中途保存）填「存档点」；课上记讲解偏好（「以后讲<科目>都…」，只改本科目页「讲解偏好」一节）填「偏好」；收课不填。after-read 用：课后读的范围（如 §1.1–1.4，必填）",
+              "commit 用：存档点（长会话中途保存）填「存档点」；课上记讲解偏好（「以后讲<科目>都…」，只改本科目页「讲解偏好」一节）填「偏好」；lecture-notes 写讲义时填「讲义」；收课不填。after-read 用：课后读的范围（如 §1.1–1.4，必填）",
           }),
         ),
         pages: Type.Optional(Type.String({ description: "after-read 用：课后读的页码（如 1–5、7–12，必填）" })),

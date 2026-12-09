@@ -59,7 +59,7 @@ describe("createXuegenSession: role decides skills and system prompt", () => {
       role: { kind: "course", slug: "ctm" },
     });
     session = bundle.session;
-    expect(loadedSkills(session)).toEqual(["course", "diagram", "my-own-skill", "teach", "wiki-save"]);
+    expect(loadedSkills(session)).toEqual(["course", "diagram", "lecture-notes", "my-own-skill", "teach", "wiki-save"]);
     expect(session.systemPrompt).toContain("本会话是课程会话（课程 ctm）");
   });
 
@@ -83,7 +83,7 @@ describe("createXuegenSession: role decides skills and system prompt", () => {
     const bundle = await createXuegenSession({ continueRecent: false, sessionFile: file });
     session = bundle.session;
     expect(bundle.role).toEqual({ kind: "course", slug: "ctm" });
-    expect(loadedSkills(session)).toEqual(["course", "diagram", "teach", "wiki-save"]);
+    expect(loadedSkills(session)).toEqual(["course", "diagram", "lecture-notes", "teach", "wiki-save"]);
     expect(session.systemPrompt).toContain("本会话是课程会话（课程 ctm）");
   });
 });

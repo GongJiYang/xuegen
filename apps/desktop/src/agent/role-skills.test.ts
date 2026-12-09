@@ -1,7 +1,7 @@
 /**
  * The role -> skill table and the role sentence appended to the system prompt.
  *
- * Only the ten skills shipped in the repository are filtered; a skill the user
+ * Only the twelve skills shipped in the repository are filtered; a skill the user
  * installs under `<home>/skills/` is kept for every role.
  */
 
@@ -22,7 +22,7 @@ describe("roleSkillFilter", () => {
 
   it("loads only the course skills for a course session", () => {
     expect(kept({ kind: "course", slug: "ctm" }, BUILTIN_SKILLS).sort()).toEqual(
-      ["course", "teach", "diagram", "wiki-save"].sort(),
+      ["course", "teach", "diagram", "wiki-save", "lecture-notes"].sort(),
     );
   });
 
@@ -110,6 +110,6 @@ describe("ROLE_SKILLS", () => {
   it("BUILTIN_SKILLS is the union of all role skill lists", () => {
     const union = new Set(Object.values(ROLE_SKILLS).flat());
     expect(new Set(BUILTIN_SKILLS)).toEqual(union);
-    expect(BUILTIN_SKILLS).toHaveLength(11);
+    expect(BUILTIN_SKILLS).toHaveLength(12);
   });
 });

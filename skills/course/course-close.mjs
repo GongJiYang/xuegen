@@ -12,7 +12,7 @@
 //   node course-close.mjs add     <暂存目录> <库内相对路径> [--json]
 //   node course-close.mjs archive <暂存目录> [--keep N] [--json]
 //   node course-close.mjs check   <暂存目录> [--json]
-//   node course-close.mjs commit  <暂存目录> [--label 收课|存档点|偏好|自报] [--json]
+//   node course-close.mjs commit  <暂存目录> [--label 收课|存档点|偏好|讲义|自报] [--json]
 //   node course-close.mjs abort   <暂存目录>
 //   node course-close.mjs after-read <暂存目录> --label <标签> --pages <页码> --date YYYY-MM-DD [--json]
 //   node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews --elastic] [--json]
@@ -214,15 +214,16 @@ function cmdCommit(stagingArg, rawLabel, json) {
 }
 
 /**
- * commit 的 --label（收课暂存）：只允许「收课」（默认）、「存档点」与「偏好」；
+ * commit 的 --label（收课暂存）：只允许「收课」（默认）、「存档点」、「偏好」与「讲义」；
  * 别的值直接拒绝，什么都不写。「偏好」用于课上记「以后讲<科目>都…」的那次事务
- * （只改本科目页的「讲解偏好」一节），`undo` 只认「收课」，所以撤不到它。
+ * （只改本科目页的「讲解偏好」一节）；「讲义」只许新增或改 lectures/ 下的 .md
+ * （见 commitInternal 校验），`undo` 只认「收课」，所以两者都撤不到。
  */
-const COMMIT_LABELS = ["收课", "存档点", "偏好"];
+const COMMIT_LABELS = ["收课", "存档点", "偏好", "讲义"];
 
 function commitLabel(raw) {
   if (raw === undefined) return "收课";
-  if (!COMMIT_LABELS.includes(raw)) fail("--label 只能是 收课、存档点 或 偏好");
+  if (!COMMIT_LABELS.includes(raw)) fail("--label 只能是 收课、存档点、偏好 或 讲义");
   return raw;
 }
 
