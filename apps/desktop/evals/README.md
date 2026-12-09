@@ -31,7 +31,7 @@ env -u NODE_OPTIONS npm run eval -- --model deepseek/deepseek-chat
 
 ## 花多久、多少 token
 
-一次全跑 10 次模型调用（开课、作答、收课、加书、改计划两轮、批改四次）。实际耗时与 token 因模型而异，终端会打印每场景的 `llmCalls / 工具次数 / tokens / 耗时`，结果文件里也有。默认单轮超时 6 分钟，超时会 abort 并记 `timedOut`。
+一次全跑 10 次模型调用（开课、作答、收课、加书、改计划两轮、批改四次）。实际耗时与 token 因模型而异，终端会打印每场景的 `llmCalls / 工具次数 / tokens / 耗时`，结果文件里也有。默认单轮超时 6 分钟，收课那一轮放宽到 10 分钟；超时会 abort 并记 `timedOut`。每个场景跑完会清掉 `.close/` 下没提交的暂存（detail 里写「清掉未提交暂存 N 个」），场景之间不互相牵连。
 
 ## 结果
 
