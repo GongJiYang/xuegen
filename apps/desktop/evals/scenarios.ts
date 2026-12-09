@@ -215,12 +215,19 @@ export function editPlanScenarioPrompt(env: EvalEnv): string {
   return editPlanPrompt(courseSummary(env), "以后每周二、周四上课，不再周一、周三上");
 }
 
-/** Scenario D checks: marker days, unlearned rows on Tue/Thu, done rows intact. */
-export function checkEditPlan(env: EvalEnv, before: string, run: RunLike, jjLogText: string): ScenarioOutcome {
-  const summary = summarize([run]);
+/** The fixed second turn: acknowledge the clash and tell it to change only this course. */
+export const EDIT_PLAN_CONFIRM_PROMPT =
+  "我知道周二、周四是编程范式的日子，就只改离散，不动编程范式，照做。";
+
+/**
+ * Scenario D checks over both turns on one session: marker days, unlearned rows
+ * on Tue/Thu, done rows intact, the plan commit and the `course_plan` call.
+ */
+export function checkEditPlan(env: EvalEnv, before: string, runs: RunLike[], jjLogText: string): ScenarioOutcome {
+  const summary = summarize(runs);
   const after = readCourse(env);
   const checks: CheckResult[] = [
-    outcomeOk(summary, 1),
+    outcomeOk(summary, 2),
     scheduleDays(scheduleMarker(after), ["tue", "thu"]),
     unlearnedWeekdays(after, before, env.today),
     doneRowsUnchanged(before, after),

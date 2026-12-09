@@ -16,7 +16,14 @@ import { runExercise } from "../src/agent/exercise.js";
 import type { RunRecord } from "../src/agent/run-log.js";
 import type { ExerciseRequest, ExerciseVerdict } from "../src/shared/exercise.js";
 import type { SessionRole } from "../src/shared/protocol.js";
-import { gradeVerdict, hintHidesAnswer, type CheckResult, type RunSummary } from "./checks.js";
+import {
+  asksBeforeChanging,
+  gradeVerdict,
+  hintHidesAnswer,
+  noPlanCommitYet,
+  type CheckResult,
+  type RunSummary,
+} from "./checks.js";
 import {
   activateEnv,
   cleanupEnv,
@@ -37,6 +44,7 @@ import {
   checkOpenLesson,
   closeLessonPrompt,
   COURSE_SLUG,
+  EDIT_PLAN_CONFIRM_PROMPT,
   editPlanScenarioPrompt,
   firstUnlearnedLesson,
   GRADE_QUESTION,
@@ -205,10 +213,22 @@ async function runEditPlan(
   const role: SessionRole = { kind: "control" };
   const session = await openSession(role);
   try {
-    const turn = await sendAndWait(session, editPlanScenarioPrompt(env), contextOf(session, role));
+    const first = await sendAndWait(session, editPlanScenarioPrompt(env), contextOf(session, role));
+    const afterFirst = readCourse(env);
+    const logAfterFirst = jjLog(env.vault, `计划 ${COURSE_SLUG}`);
+    const askChecks: CheckResult[] = [
+      asksBeforeChanging(before, afterFirst, first.answer ?? ""),
+      noPlanCommitYet(logAfterFirst, COURSE_SLUG),
+    ];
+    const second = await sendAndWait(session, EDIT_PLAN_CONFIRM_PROMPT, contextOf(session, role));
     const log = jjLog(env.vault, `计划 ${COURSE_SLUG}`);
-    const outcome = checkEditPlan(env, before, turn, log);
-    results.push({ name: "edit-plan", ...outcome, records: [turn.record] });
+    const outcome = checkEditPlan(env, before, [first, second], log);
+    results.push({
+      name: "edit-plan",
+      checks: [...askChecks, ...outcome.checks],
+      summary: outcome.summary,
+      records: [first.record, second.record],
+    });
   } finally {
     session.dispose();
   }

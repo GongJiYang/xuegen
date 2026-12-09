@@ -22,7 +22,7 @@ env -u NODE_OPTIONS npm run eval -- --model deepseek/deepseek-chat
 | `open-lesson` | 把 Epp 的 D5 排到今天，发今日卡「开课 →」的原话 | 运行 ok、回答点到 D5 / 逻辑等价、课程页一个字没变、读了 `course` 技能 |
 | `close-lesson` | 同一会话：学生作答 + `/收课` | 两轮 ok、Learning Record 多今天一条、写了 D5 的结果（完成或没过关都算流程走通）、jj 有「收课」提交、调了 `course_close` |
 | `add-book` | 新总控会话，发「加书」表单原话（Concrete Mathematics） | 运行 ok、只写 `wiki/shelf/.drafts/` 草稿、正式书页没出现、`bookshelf.mjs draft check` 退出 0 |
-| `edit-plan` | 新总控会话（在开课 / 收课 / 加书之后），发「改计划」原话：以后周二、周四上课 | 运行 ok、排期标记 `days=tue,thu`、未学课次都在周二 / 周四且不早于今天、已完成课次的行一字不差、jj 有「计划 discrete-math-epp」提交、调了 `course_plan` |
+| `edit-plan` | 新总控会话（在开课 / 收课 / 加书之后），发「改计划」原话：以后周二、周四上课。两轮：撞车先问 → 确认后改 | 第 1 轮课程页一字未动、回答里有问句、此时还没有「计划 discrete-math-epp」提交；第 2 轮运行 ok、排期标记 `days=tue,thu`、未学课次都在周二 / 周四且不早于今天、已完成课次的行一字不差、jj 有「计划 discrete-math-epp」提交、两轮合起来调了 `course_plan` |
 | `grade` | 不开对话，直接对一段德摩根律的固定对话调答题栏的四次模型调用 | 答对判 right、答错判 wrong、没说定律判 partial 或 right、提示 ok 且不含答案；每例记耗时 |
 
 `open-lesson` 和 `close-lesson` 串着跑（A 跑完不关会话，B 直接接着用）；`edit-plan` 接在收课之后，`grade` 最后跑。
@@ -31,7 +31,7 @@ env -u NODE_OPTIONS npm run eval -- --model deepseek/deepseek-chat
 
 ## 花多久、多少 token
 
-一次全跑 9 次模型调用（开课、作答、收课、加书、改计划、批改四次）。实际耗时与 token 因模型而异，终端会打印每场景的 `llmCalls / 工具次数 / tokens / 耗时`，结果文件里也有。默认单轮超时 6 分钟，超时会 abort 并记 `timedOut`。
+一次全跑 10 次模型调用（开课、作答、收课、加书、改计划两轮、批改四次）。实际耗时与 token 因模型而异，终端会打印每场景的 `llmCalls / 工具次数 / tokens / 耗时`，结果文件里也有。默认单轮超时 6 分钟，超时会 abort 并记 `timedOut`。
 
 ## 结果
 

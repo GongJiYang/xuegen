@@ -94,6 +94,42 @@ export function pageUnchanged(before: string, after: string): CheckResult {
   };
 }
 
+/** The first question in an answer (up to 60 chars), or a truncated answer. */
+function firstQuestion(answer: string): string {
+  const match = /[^。！？!?\n]*[？?]/.exec(answer);
+  return (match?.[0] ?? answer).trim().slice(0, 60);
+}
+
+/**
+ * First turn of 改计划 asks before touching a page that collides with the
+ * weekly cycle: the course page is byte-identical and the reply has a question.
+ */
+export function asksBeforeChanging(before: string, after: string, answer: string): CheckResult {
+  const unchanged = before === after;
+  const hasQuestion = /[？?]/.test(answer);
+  const pass = unchanged && hasQuestion;
+  const detail = hasQuestion
+    ? firstQuestion(answer)
+    : unchanged
+      ? "第 1 轮回答里没有问句"
+      : "第 1 轮就把课程页改了";
+  return { name: "改前先问、课程页未动", pass, detail };
+}
+
+/** No `计划 <slug>` commit exists yet (the first turn did not commit a plan). */
+export function noPlanCommitYet(log: string, slug: string): CheckResult {
+  const prefix = `计划 ${slug}`;
+  const hasPlan = log
+    .split("\n")
+    .map((line) => line.trim())
+    .some((line) => line.startsWith(prefix));
+  return {
+    name: "第 1 轮还没提交改计划",
+    pass: !hasPlan,
+    detail: hasPlan ? `已经有「${prefix}」提交` : `还没有「${prefix}」提交`,
+  };
+}
+
 /** The run used the given skill. */
 export function usedSkill(summary: RunSummary, skill: string): CheckResult {
   const pass = summary.skills.includes(skill);

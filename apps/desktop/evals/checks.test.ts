@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  asksBeforeChanging,
   classifyCompletion,
   doneRowsUnchanged,
   gradeVerdict,
@@ -7,6 +8,7 @@ import {
   hintHidesAnswer,
   jjCloseCommit,
   learningRecordSection,
+  noPlanCommitYet,
   pageUnchanged,
   parseScheduleDays,
   promptMentions,
@@ -86,6 +88,35 @@ describe("pageUnchanged", () => {
 
   it("内容变了就不过", () => {
     expect(pageUnchanged(COURSE, `${COURSE}\n新内容`).pass).toBe(false);
+  });
+});
+
+describe("asksBeforeChanging", () => {
+  it("课程页没动、回答里有问句就算过", () => {
+    const answer = "周二、周四是编程范式的日子，要改会和范式撞车。你希望只改离散，还是连同范式一起调？";
+    const result = asksBeforeChanging(COURSE, COURSE, answer);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("？");
+  });
+
+  it("回答里没有问句就不过", () => {
+    expect(asksBeforeChanging(COURSE, COURSE, "好的，已经改到周二周四。").pass).toBe(false);
+  });
+
+  it("第 1 轮就把课程页改了，即使问了也不过", () => {
+    const answer = "要改成周二周四吗？";
+    expect(asksBeforeChanging(COURSE, `${COURSE}\n改动`, answer).pass).toBe(false);
+  });
+});
+
+describe("noPlanCommitYet", () => {
+  it("还没有计划提交就算过", () => {
+    expect(noPlanCommitYet("评测起点\n评测：排到今天\n", "discrete-math-epp").pass).toBe(true);
+  });
+
+  it("第 1 轮就提交了改计划就不过", () => {
+    const log = "计划 discrete-math-epp 2026-12-09\n";
+    expect(noPlanCommitYet(log, "discrete-math-epp").pass).toBe(false);
   });
 });
 
