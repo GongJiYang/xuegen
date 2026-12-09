@@ -3,7 +3,8 @@
  * index, the wide reader 「打开概念页」 opens, and the two hover-card actions.
  *
  * Kept out of `App.tsx` (already at its line cap) as one hook plus one scope
- * component; the provider wraps the transcript so both contexts reach a skin.
+ * component; the provider wraps the transcript so both contexts (and the #196
+ * question-card context) reach a skin.
  */
 
 import { useMemo, type ReactNode } from "react";
@@ -16,6 +17,7 @@ import { sessionSubjectIds } from "./session-subjects.js";
 import { termStrings } from "./strings.js";
 import type { TermIndex } from "./term-index.js";
 import { useSessionTerms } from "./use-session-terms.js";
+import { AskContext, type AskScopeValue } from "../chat/ask-context.js";
 
 export interface TermWiring {
   termIndex: TermIndex | null;
@@ -24,10 +26,20 @@ export interface TermWiring {
 }
 
 /** Provide the term index and actions to the transcript. */
-export function TermScope({ value, children }: { value: TermWiring; children: ReactNode }): ReactNode {
+export function TermScope({
+  value,
+  ask,
+  children,
+}: {
+  value: TermWiring;
+  ask?: AskScopeValue | undefined;
+  children: ReactNode;
+}): ReactNode {
   return (
     <TermIndexContext.Provider value={value.termIndex}>
-      <TermActionsContext.Provider value={value.actions}>{children}</TermActionsContext.Provider>
+      <TermActionsContext.Provider value={value.actions}>
+        <AskContext.Provider value={ask ?? null}>{children}</AskContext.Provider>
+      </TermActionsContext.Provider>
     </TermIndexContext.Provider>
   );
 }

@@ -89,4 +89,22 @@ describe("sidebarView 总控待答 (#196)", () => {
     expect(sidebarView(tabs, sessions, { "ctrl.json": "还继续吗？" }).controlWaiting).toBe(true);
     expect(sidebarView(tabs, sessions).controlWaiting).toBe(false);
   });
+
+  it("新总控会话还没进会话列表，但 controlFiles 里有它时也亮", () => {
+    const sessions: SessionsView = {
+      ...sessionsWith([]),
+      controlFiles: ["/sessions/new-control.jsonl"],
+    };
+    const pending = { "/sessions/new-control.jsonl": "今晚先复习离散还是 CTM？" };
+    expect(sidebarView(tabs, sessions, pending).controlWaiting).toBe(true);
+    expect(sidebarView(tabs, sessions).controlWaiting).toBe(false);
+  });
+
+  it("pending 里是别的会话（不在 controlFiles）时不亮", () => {
+    const sessions: SessionsView = {
+      ...sessionsWith([]),
+      controlFiles: ["/sessions/control.jsonl"],
+    };
+    expect(sidebarView(tabs, sessions, { "/sessions/course.jsonl": "先复习离散？" }).controlWaiting).toBe(false);
+  });
 });

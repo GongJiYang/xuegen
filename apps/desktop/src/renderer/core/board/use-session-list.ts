@@ -168,6 +168,7 @@ export function useSessionList(
       groups,
       others: otherView,
       onPick,
+      controlFiles: ctx.controlFiles,
       onNew: () => {
         onNew();
         setOpen(false);
@@ -178,7 +179,7 @@ export function useSessionList(
         onOpenCourse(slug);
       },
     }),
-    [open, metas.status, groups, otherView, onPick, onNew, courseRows, onOpenCourse],
+    [open, metas.status, groups, otherView, onPick, ctx, onNew, courseRows, onOpenCourse],
   );
 
   const requestOpen = useCallback(() => setOpen(true), []);

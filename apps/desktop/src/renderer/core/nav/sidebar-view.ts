@@ -16,11 +16,24 @@ export interface SidebarView {
   controlWaiting: boolean;
 }
 
-/** #196: 今天这一组里有没有一个在 pending 里的总控会话。 */
-function controlWaitingOf(groups: SessionsView["groups"], pending: Record<string, string>): boolean {
-  const today = groups[0];
-  if (today === undefined) return false;
-  return today.rows.some((row) => row.kind === "control" && pending[row.file] !== undefined);
+/**
+ * #196: pending 里有总控会话就亮。
+ *
+ * `controlFiles`（`settings.controlSessions` 的值）是权威来源：会话列表只覆盖当前
+ * 工作区，一条刚开始的总控会话要等它重拉才出现，光看 groups 会漏掉；标成总控的
+ * 行（列表已经拉到了）也算。
+ */
+function controlWaitingOf(
+  groups: SessionsView["groups"],
+  controlFiles: readonly string[],
+  pending: Record<string, string>,
+): boolean {
+  const files = Object.keys(pending);
+  if (files.length === 0) return false;
+  if (files.some((file) => controlFiles.includes(file))) return true;
+  return groups.some((group) =>
+    group.rows.some((row) => row.kind === "control" && pending[row.file] !== undefined),
+  );
 }
 
 /** 侧栏的课程列表：标题栏标签在前，今天没有标签的课程补在后面。 */
@@ -65,6 +78,6 @@ export function sidebarView(
     todayActive: control?.active ?? false,
     onToday: tabs === null ? null : () => tabs.onPick("control"),
     courses,
-    controlWaiting: controlWaitingOf(sessions.groups, pending),
+    controlWaiting: controlWaitingOf(sessions.groups, sessions.controlFiles ?? [], pending),
   };
 }

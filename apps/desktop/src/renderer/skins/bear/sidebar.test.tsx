@@ -10,6 +10,7 @@ import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { askStrings } from "../../core/chat/ask-strings.js";
 
 afterEach(cleanup);
 
@@ -749,5 +750,59 @@ describe("BearSidebar 搜索行", () => {
     await userEvent.click(icon);
     expect(document.querySelector(".bear-side[data-collapsed]")).toBeNull();
     expect(document.querySelector("input.bear-side-search")).not.toBeNull();
+  });
+});
+
+/** 问你一下 #196：侧栏「待答」标签（与「今天有课」的点分开）。 */
+describe("BearSidebar 待答标签 (#196)", () => {
+  it("科目文件夹和会话行在 waiting 时带「待答」标签", async () => {
+    const subject = folder({
+      waiting: true,
+      rows: [lessonRow({ file: "e1", title: "D5 集合", waiting: true }), lessonRow({ file: "e2", title: "D4 逻辑" })],
+    });
+    const { container } = renderSidebar({ folders: [subject] });
+    const head = container.querySelector(".bear-side-folder-head");
+    const headTag = head?.querySelector(".bear-side-ask");
+    expect(headTag?.getAttribute("aria-label")).toBe(askStrings.waitingDot);
+    expect(headTag?.textContent).toBe(askStrings.waitingTag);
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
+    const waitingRow = screen.getByTitle("D5 集合");
+    expect(waitingRow.querySelector(".bear-side-ask")?.textContent).toBe(askStrings.waitingTag);
+    const otherRow = screen.getByTitle("D4 逻辑");
+    expect(otherRow.querySelector(".bear-side-ask")).toBeNull();
+  });
+
+  it("文件夹同时有「今天有课」点和待答时只显示待答标签", () => {
+    const subject = folder({ waiting: true, dot: "today" });
+    const { container } = renderSidebar({ folders: [subject] });
+    const head = container.querySelector(".bear-side-folder-head");
+    expect(head?.querySelector(".bear-side-ask")).not.toBeNull();
+    expect(head?.querySelector(".bear-side-dot")).toBeNull();
+  });
+
+  it("文件夹只有「今天有课」时照旧画点，不画待答标签", () => {
+    const subject = folder({ dot: "today" });
+    const { container } = renderSidebar({ folders: [subject] });
+    const head = container.querySelector(".bear-side-folder-head");
+    expect(head?.querySelector(".bear-side-dot")?.getAttribute("aria-label")).toBe("今天有课");
+    expect(head?.querySelector(".bear-side-ask")).toBeNull();
+  });
+
+  it("总控在等答话时「总控」行带待答标签", () => {
+    const { container } = renderSidebar({ sidebarView: view({ controlWaiting: true }) });
+    const today = screen.getByTitle(navStrings.today);
+    expect(today.querySelector(".bear-side-ask")?.textContent).toBe(askStrings.waitingTag);
+    expect(container.querySelectorAll(".bear-side-main .bear-side-ask")).toHaveLength(1);
+    expect(container.querySelectorAll(".bear-side-main .bear-side-dot")).toHaveLength(0);
+  });
+
+  it("「总控」行有待答标签时不显示角标数字", () => {
+    renderSidebar({
+      tiles: [{ key: "today", value: "0 / 2 项", sub: "", warn: false }],
+      sidebarView: view({ controlWaiting: true }),
+    });
+    const today = screen.getByTitle(navStrings.today);
+    expect(today.querySelector(".bear-side-ask")).not.toBeNull();
+    expect(today.querySelector(".bear-side-badge")).toBeNull();
   });
 });

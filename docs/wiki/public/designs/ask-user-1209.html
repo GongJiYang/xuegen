@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>问你一下</title>
+<style>
+:root {
+  --shell-bg: #ebebe8; --pane: #ffffff; --card: #ffffff; --ink: #1f2124; --soft: #63635f; --faint: #bcbcb8; --rule: #d9d9d6;
+  --hairline: #e6e6e4; --gray-2: #f5f5f4; --gray-3: #f1f1ef; --accent-9: #1aa3ff; --accent-11: #0a65a0; --accent-3: #e9f4fe;
+  --you-bg: color-mix(in srgb, #1f2124 6%, #ffffff); --warn: #b26b00;
+  --font-ui: -apple-system, "PingFang SC", sans-serif; --font-body: "PingFang SC", -apple-system, sans-serif;
+}
+:root[data-theme="dark"] {
+  --shell-bg: #131314; --pane: #1e1f20; --card: #1c1c1b; --ink: #ededeb; --soft: #a9a9a3; --faint: #62625f; --rule: #3e3e3b;
+  --hairline: #2e2e2c; --gray-2: #232322; --gray-3: #262625; --accent-11: #6cc3ff; --accent-3: #0f2a3d;
+  --you-bg: color-mix(in srgb, #ededeb 6%, #1e1f20); --warn: #e0a640;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f6f4; color: #1f2124; font: 14px/1.6 var(--font-ui); }
+.page { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2.sec { font-size: 17px; margin: 28px 0 6px; }
+.lede { color: #63635f; margin: 0 0 12px; max-width: 860px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.ctl b { font-weight: 600; margin-right: 4px; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1px solid #d9d9d6; background: #fff; border-radius: 999px; cursor: pointer; color: #1f2124; }
+.ctl button.on { background: #1f2124; color: #fff; border-color: #1f2124; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; margin: 8px 0; }
+.t th, .t td { border-bottom: 1px solid #e6e6e4; padding: 6px 8px; text-align: left; vertical-align: top; }
+.t th { color: #63635f; font-weight: 500; }
+.note { font-size: 13px; color: #63635f; }
+
+/* 假的总控会话 */
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 12px; background: var(--shell-bg); color: var(--ink); min-height: 560px; }
+.side { padding: 8px 6px; font-size: 13px; }
+.side .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--ink); }
+.side .row.on { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.side .row .n { margin-left: auto; color: var(--soft); font-size: 12px; }
+.side .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-9); margin-left: auto; }
+.side .grp { color: var(--soft); font-size: 12px; margin: 14px 8px 4px; }
+.pane { background: var(--pane); border-radius: 10px; padding: 18px 28px 16px; display: flex; flex-direction: column; min-width: 0; }
+.bar { font-size: 13px; color: var(--soft); margin: -4px 0 12px; }
+.thread { font-family: var(--font-body); font-size: 15px; line-height: 1.8; max-width: 720px; flex: 1; }
+.thread p { margin: 0 0 .8em; }
+.you { margin: 1em 0 1em auto; width: fit-content; max-width: 75%; padding: 8px 12px; border-radius: 12px; background: var(--you-bg); }
+.sm { font-family: var(--font-ui); font-size: 13px; color: var(--soft); }
+
+/* 问你一下 卡片 */
+.ask { border: 1px solid var(--rule); border-radius: 12px; background: var(--card); padding: 14px 16px 12px; margin: 12px 0 6px; font-family: var(--font-ui); font-size: 14px; max-width: 720px; }
+.ask .h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); margin-bottom: 6px; }
+.ask .h .tag { color: var(--accent-11); font-weight: 600; }
+.ask .q { font-size: 15px; font-weight: 600; line-height: 1.6; margin-bottom: 4px; }
+.ask .why { font-size: 13px; color: var(--soft); margin-bottom: 10px; }
+.ask .opt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--hairline); border-radius: 10px; padding: 8px 12px; margin: 0 0 6px; cursor: pointer; }
+.ask .opt:hover { border-color: var(--accent-9); background: color-mix(in srgb, var(--accent-9) 6%, transparent); }
+.ask .opt .k { flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--gray-3); color: var(--soft); font-size: 12px; display: grid; place-items: center; margin-top: 1px; }
+.ask .opt .d { display: block; font-size: 12px; color: var(--soft); }
+.ask .opt.rec .k { background: var(--accent-3); color: var(--accent-11); }
+.ask .own { display: flex; gap: 8px; margin-top: 4px; }
+.ask .own input { flex: 1; font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--hairline); background: transparent; color: var(--ink); }
+.ask .foot { font-size: 12px; color: var(--faint); margin-top: 8px; }
+.ask.done { padding: 8px 14px; color: var(--soft); font-size: 13px; }
+.ask.done b { color: var(--ink); font-weight: 600; }
+
+/* 方案 B：钉在输入框上沿 */
+.dock { border: 1px solid var(--rule); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--gray-2); padding: 10px 14px; font-family: var(--font-ui); font-size: 13px; max-width: 720px; }
+.dock .q { font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+.dock .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dock .chips button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--card); color: var(--ink); cursor: pointer; }
+.dock .chips button.rec { border-color: var(--accent-9); color: var(--accent-11); }
+.composer { border: 1px solid var(--rule); border-radius: 12px; padding: 10px 14px; color: var(--faint); font-size: 14px; max-width: 720px; background: var(--card); }
+.dock + .composer { border-radius: 0 0 12px 12px; }
+[data-v="A"] .only-B, [data-v="B"] .only-A { display: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>问你一下 · 统一的「拿不准就问」</h1>
+  <p class="lede">#196 · 设计稿 12-09。现在学根拿不准时在正文里问（例：改计划撞车时列三种改法、收课校验不过时问怎么处理），界面不知道它在等你：输入框照常、侧栏也看不出这个会话在等回答。做法：加一个 <code>ask_user</code> 工具（问题 + 2–4 个选项 + 推荐哪个），界面把它画成一张卡；点选项就是回答，也可以自己写。</p>
+
+  <div class="ctl"><b>方案</b>
+    <button data-set-v="A" class="on">A 卡片在对话里</button>
+    <button data-set-v="B">B 钉在输入框上沿</button>
+    <b style="margin-left:12px">状态</b>
+    <button data-set-s="wait" class="on">等你回答</button>
+    <button data-set-s="done">答完以后</button>
+    <b style="margin-left:12px">外观</b>
+    <button data-set-t="light" class="on">浅色</button>
+    <button data-set-t="dark">深色</button>
+  </div>
+
+  <div class="app" id="app" data-v="A" data-s="wait">
+    <aside class="side">
+      <div class="row on">总控 <span class="n">0 / 4 项</span></div>
+      <div class="row">计划本</div>
+      <div class="row">书房 <span class="n">3 本在读</span></div>
+      <div class="grp">科目</div>
+      <div class="row">离散数学 <span class="dot" title="有一个问题等你回答" data-only-wait></span></div>
+      <div class="row">编程语言与编程范式</div>
+    </aside>
+    <section class="pane">
+      <div class="bar">总控</div>
+      <div class="thread">
+        <div class="you">以后离散每周二、周四上，不再周一、周三上。</div>
+        <p>我先对照了周期页：你想把离散挪到的周二、周四，正好是「编程范式」的两天。周模板写着两门主课一天只主攻一门，所以不能直接改过去。</p>
+
+        <div class="ask only-A" data-only-wait>
+          <div class="h"><span class="tag">问你一下</span>· 改计划 · 等你选好再改</div>
+          <div class="q">离散改到周二、周四会和编程范式撞，怎么改？</div>
+          <div class="why">离散还剩 D6、D7 两节；范式还剩 D5–D14。</div>
+          <button class="opt rec"><span class="k">1</span><span>两门对调（推荐）<span class="d">离散周二周四，范式周一周三；D6 落 12-10、D7 落 12-15</span></span></button>
+          <button class="opt"><span class="k">2</span><span>只改离散，两门同一天<span class="d">违背「一天只主攻一门」，记进日志：是你明确要求</span></span></button>
+          <button class="opt"><span class="k">3</span><span>先不改<span class="d">离散仍周一周三</span></span></button>
+          <div class="own"><input placeholder="或者自己说怎么改…"></div>
+          <div class="foot">按 1–3 选；答之前学根不会动你的计划。</div>
+        </div>
+        <div class="ask done only-A" data-only-done>问你一下 · 离散改到周二、周四会和编程范式撞，怎么改？ → <b>两门对调</b></div>
+        <p data-only-done>好，两门对调。离散改为周二、周四，范式改为周一、周三，排期都已重排……</p>
+      </div>
+
+      <div class="dock only-B" data-only-wait>
+        <div class="q">问你一下：离散改到周二、周四会和编程范式撞，怎么改？</div>
+        <div class="chips"><button class="rec">两门对调（推荐）</button><button>只改离散，两门同一天</button><button>先不改</button></div>
+      </div>
+      <div class="composer"><span data-only-wait class="only-A">也可以直接打字回答…</span><span data-only-wait class="only-B">或者自己说怎么改…</span><span data-only-done>问学根，或输入 / 查看功能</span></div>
+    </section>
+  </div>
+  <p class="note">侧栏：有问题等你回答的会话，科目行右边一个蓝点（总控就在「总控」行）；答完消失。窗口在后台时同时给系统通知（可在设置里关）。</p>
+
+  <h2 class="sec">A 和 B 的区别</h2>
+  <table class="t">
+    <tr><th></th><th>A 卡片在对话里（推荐）</th><th>B 钉在输入框上沿</th></tr>
+    <tr><td>位置</td><td>跟在学根这段话后面，和题目、草稿卡同一套</td><td>输入框上面一条，滚到哪都看得见</td></tr>
+    <tr><td>能放多少</td><td>问题 + 一句为什么 + 每个选项一行说明</td><td>只放问题和短选项，说明要回正文看</td></tr>
+    <tr><td>答完</td><td>折成一行「问你一下 · … → 你选的」留在原处，翻记录看得到</td><td>消失，只剩你的回答气泡</td></tr>
+    <tr><td>风险</td><td>往上翻走了会看不到 → 靠侧栏蓝点和「回到最新」</td><td>选项长了挤；和「回到最新」、答题提示条抢位置</td></tr>
+  </table>
+
+  <h2 class="sec">什么时候用（技能里写死，其余照旧在正文说）</h2>
+  <table class="t">
+    <tr><th>流程</th><th>问什么</th><th>现在</th></tr>
+    <tr><td>改计划</td><td>上课日和周模板撞车怎么改；课次多于上课日时延后截止还是删内容</td><td>正文列选项（12-09 加的规矩）</td></tr>
+    <tr><td>收课</td><td>校验报「路径不属于这门课」/ 库里文件被别处改过时，放弃还是怎么办</td><td>正文说明（#431 加的规矩）</td></tr>
+    <tr><td>撤销收课</td><td>那次新建的概念页 / 卡片页要不要删</td><td>正文问</td></tr>
+    <tr><td>讲解偏好</td><td>「以后讲离散都…」提议的那一行要不要写进科目页（替换旧行时给出旧行原文）</td><td>正文问</td></tr>
+    <tr><td>制卡</td><td>收课后提议的卡片要不要写（可删改）</td><td>正文列卡片 + 问</td></tr>
+    <tr><td>加书 / 新计划</td><td>已有草稿卡，不改</td><td>草稿卡</td></tr>
+  </table>
+  <p class="note">规矩：一轮最多问一个；能从库里查到的不问；选项 2–4 个，标一个推荐；答之前不写库。模型不调工具、只在正文问也不会坏——卡片是更好的路，不是唯一的路。</p>
+
+  <h2 class="sec">要你定</h2>
+  <ol class="note" style="color:#1f2124">
+    <li>A 还是 B？（我推荐 A：和题目、草稿卡一致，答完留痕）</li>
+    <li>侧栏蓝点 + 后台时系统通知，要不要？</li>
+    <li>上面「什么时候用」那张表，有没有要加 / 去掉的？</li>
+  </ol>
+</div>
+<script>
+const app = document.getElementById("app");
+function sync() {
+  const wait = app.dataset.s === "wait";
+  document.querySelectorAll("[data-only-wait]").forEach((el) => { el.style.display = wait ? "" : "none"; });
+  document.querySelectorAll("[data-only-done]").forEach((el) => { el.style.display = wait ? "none" : ""; });
+}
+document.querySelectorAll("[data-set-v]").forEach((b) => b.onclick = () => { app.dataset.v = b.dataset.setV; document.querySelectorAll("[data-set-v]").forEach((x) => x.classList.toggle("on", x === b)); });
+document.querySelectorAll("[data-set-s]").forEach((b) => b.onclick = () => { app.dataset.s = b.dataset.setS; document.querySelectorAll("[data-set-s]").forEach((x) => x.classList.toggle("on", x === b)); sync(); });
+document.querySelectorAll("[data-set-t]").forEach((b) => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.setT; document.querySelectorAll("[data-set-t]").forEach((x) => x.classList.toggle("on", x === b)); });
+sync();
+</script>
+</body>
+</html>

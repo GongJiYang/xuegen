@@ -21,10 +21,10 @@ order: 10
 ## 问你一下
 
 **在哪、怎么用**：学根拿不准、需要你拍板时（几种做法里选一种、要不要删、要不要写进库），会在对话里给一张选项卡：一个问题、一句为什么、2–4 个选项，最多标一个推荐；你点选，或自己写回答。问完这一轮就停，等你回答再继续。
-**会发生什么**：模型调用 `ask_user` 工具，问题和选项随工具调用带进协议（`ToolCallView.ask`，由 `apps/desktop/src/shared/ask.ts` 校验和截断），本轮到此结束。界面 3/3 做完前，这张卡先显示成普通的工具行；卡片、侧栏蓝点和后台通知在后续单里接上。
+**会发生什么**：模型调用 `ask_user` 工具，问题和选项随工具调用带进协议（`ToolCallView.ask`，由 `apps/desktop/src/shared/ask.ts` 校验和截断），本轮到此结束，等用户回答再继续。回答下面出现一张卡：顶部「问你一下」，问题、一句为什么、每个选项一行说明，推荐项带「（推荐）」；点一个选项就把「我选：…」发出去，也可以在自己的输入框里写答案回车。回答之后卡折成一行「问你一下 · 问题 → 你选的」，留在原处，翻记录看得到。侧栏里在等的会话（科目行、会话行、「总控」行）右边一个蓝点，答完消失；窗口在后台时同时弹系统通知，点通知回到窗口。
 **规则与限制**：一轮最多问一次；能从库里查到的不问；只是顺口确认、没有选项的小事照常在正文里说。问题必须非空，选项 2–4 个且各有 label；多于一个标推荐时全部当不推荐；问题截 120 字、为什么 120 字、选项 label 40 字、说明 80 字，超出加「…」。参数不合法时退回普通工具行，不画坏卡。
 
-**背后是谁**：[shared/ask.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/ask.ts)（校验与截断）、[agent/tools/ask-user-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/ask-user-tool.ts)（工具）、[agent/event-mapper.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/event-mapper.ts) / [agent/history.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/history.ts)（带上问题）；数据是协议里的 `ToolCallView.ask`。
+**背后是谁**：[shared/ask.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/ask.ts)（校验与截断）、[agent/tools/ask-user-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/ask-user-tool.ts)（工具）、[agent/event-mapper.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/event-mapper.ts) / [agent/history.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/history.ts)（带上问题）；卡片 [core/chat/ask.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/ask.ts)（`askCardOf` / `waitingAsk`）、[bear/ask-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/ask-card.tsx)；侧栏蓝点 [core/chat/pending-asks.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/pending-asks.ts)；后台通知 [core/chat/use-ask-notify.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/use-ask-notify.ts)；数据是协议里的 `ToolCallView.ask`。
 **相关**：[对话正文](#对话正文-流式-markdown、表格、代码块、公式、wiki-链接) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用)
 
 ## 检查理解题

@@ -170,3 +170,27 @@ describe("bear sidebar layout in CSS", () => {
     expect(flat).toMatch(/\.bear-body \.bear-today-card h4 \{ margin:0; \}/);
   });
 });
+
+/**
+ * #196 返修：待答与「今天有课」是两种标记。原来的 `.bear-side-dot` 只给「今天
+ * 有课」，返修时又加过一条同名规则（7px），两个点长得一样；现在待答用小标签，
+ * 点回到唯一的 6px 规则。
+ */
+describe("bear sidebar 待答标签 (#196)", () => {
+  it("「今天有课」的点只有一条规则，仍是 6px", () => {
+    expect(CSS.match(/\[data-skin="bear"\] \.bear-side-dot \{/g) ?? []).toHaveLength(1);
+    const body = rule(`${PREFIX}.bear-side-dot`).replace(/\s+/g, " ");
+    expect(body).toContain("width:6px");
+    expect(body).toContain("height:6px");
+  });
+
+  it("待答标签是 12px 的小标签，不再是一个点", () => {
+    const body = rule(`${PREFIX}.bear-side-ask`).replace(/\s+/g, " ");
+    expect(body).toContain("font-size: 12px");
+    expect(body).toContain("line-height: 16px");
+    expect(body).toContain("padding: 0 6px");
+    expect(body).toContain("border-radius: 999px");
+    expect(body).toContain("color: var(--accent-11)");
+    expect(body).toContain("background: var(--accent-3)");
+  });
+});
