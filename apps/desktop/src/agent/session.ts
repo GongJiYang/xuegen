@@ -35,6 +35,7 @@ import { createUntrustedExtension } from "./guard/untrusted.js";
 import { canonicalParts, expandTilde } from "./guard/path.js";
 import { inferSessionRole } from "./guard/session-role.js";
 import { createSandboxRunner } from "./sandbox/runner.js";
+import { createAskUserExtension } from "./tools/ask-user-tool.js";
 import { createBookPagesExtension } from "./tools/book-pages-tool.js";
 import { createCalendarWriteExtension } from "./tools/calendar-write-tool.js";
 import { createCourseCloseExtension } from "./tools/course-close-tool.js";
@@ -203,6 +204,7 @@ export async function createXuegenSession(
       { name: "course-plan", factory: createCoursePlanExtension({ repo: repoRoot, home, cwd }) },
       { name: "cycle-open", factory: createCycleOpenExtension({ repo: repoRoot, home, cwd }) },
       { name: "calendar-write", factory: createCalendarWriteExtension({ repo: repoRoot, home }) },
+      { name: "ask-user", factory: createAskUserExtension() },
       { name: "cycle-info", factory: createCycleInfoExtension({ repo: repoRoot, home }) },
       { name: "shelf-info", factory: createShelfInfoExtension({ repo: repoRoot, home }) },
       { name: "book-pages", factory: createBookPagesExtension({ home }) },

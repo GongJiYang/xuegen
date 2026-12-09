@@ -128,6 +128,16 @@ describe("asksBeforeChanging", () => {
   it("什么都没问、课程页也没变，也不过", () => {
     expect(asksBeforeChanging(COURSE, COURSE, "已按你说的改好。").pass).toBe(false);
   });
+
+  it("第 1 轮用了 ask_user 就算过（#196）", () => {
+    const result = asksBeforeChanging(COURSE, COURSE, "这一轮先停在这里。", { ask_user: 1 });
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("ask_user");
+  });
+
+  it("用了 ask_user 但第 1 轮已经把课程页改了，也不过", () => {
+    expect(asksBeforeChanging(COURSE, `${COURSE}\n改动`, "确认一下。", { ask_user: 1 }).pass).toBe(false);
+  });
 });
 
 describe("noPlanCommitYet", () => {

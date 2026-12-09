@@ -13,6 +13,7 @@
  * sees the summary plus the kept messages, not this full transcript.
  */
 
+import { askFromArgs } from "../shared/ask.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
 import { resultTextOf, summarizeArgs, textFromContent } from "./event-mapper.js";
 
@@ -43,11 +44,13 @@ function toolCallsFrom(content: unknown): ToolCallView[] {
     const candidate = block as { type?: unknown; id?: unknown; name?: unknown; arguments?: unknown };
     if (candidate.type !== "toolCall") continue;
     if (typeof candidate.id !== "string" || typeof candidate.name !== "string") continue;
+    const ask = candidate.name === "ask_user" ? askFromArgs(candidate.arguments) : null;
     calls.push({
       toolCallId: candidate.id,
       toolName: candidate.name,
       argsSummary: summarizeArgs(candidate.arguments),
       status: "success",
+      ...(ask !== null ? { ask } : {}),
     });
   }
   return calls;

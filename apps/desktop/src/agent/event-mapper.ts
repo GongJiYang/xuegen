@@ -15,6 +15,7 @@
  */
 
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { askFromArgs } from "../shared/ask.js";
 import type { AgentToHostMessage, ChatMessage, ModelInfo, ToolCallView } from "../shared/protocol.js";
 
 /** Mutable state the mapper reads and advances. Kept in the shell and passed in. */
@@ -264,11 +265,13 @@ export function mapPiEvent(
       // message's `message_end`, once `currentAssistantId` is already cleared.
       const targetId = next.lastAssistantMessageId;
       if (!targetId) break;
+      const ask = event.toolName === "ask_user" ? askFromArgs(event.args) : null;
       const call: ToolCallView = {
         toolCallId: event.toolCallId,
         toolName: event.toolName,
         argsSummary: summarizeArgs(event.args),
         status: "running",
+        ...(ask !== null ? { ask } : {}),
       };
       next = { ...next, toolCalls: updateToolCall(next.toolCalls, call) };
       messages.push({ type: "tool-call", messageId: targetId, call });
@@ -284,6 +287,7 @@ export function mapPiEvent(
         argsSummary: existing?.argsSummary ?? "",
         status: event.isError ? "error" : "success",
         resultText: resultTextOf(event.result),
+        ...(existing?.ask !== undefined ? { ask: existing.ask } : {}),
       };
       next = { ...next, toolCalls: updateToolCall(next.toolCalls, call) };
       messages.push({ type: "tool-call", messageId: targetId, call });

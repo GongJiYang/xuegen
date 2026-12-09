@@ -13,6 +13,7 @@
  * (`data-protocol.ts`), which the main process owns end to end.
  */
 
+import type { AskView } from "./ask.js";
 import type { DataRequest, DataResultFor } from "./data-protocol.js";
 import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
 import { isExerciseRequest } from "./exercise.js";
@@ -59,6 +60,8 @@ export interface ToolCallView {
   status: "running" | "success" | "error";
   /** Result text or error message, once the call finished. */
   resultText?: string;
+  /** Set for ask_user calls (#196): the question card's content. */
+  ask?: AskView | undefined;
 }
 
 /** One message in the conversation, as the renderer needs it. */
@@ -221,10 +224,7 @@ export type AgentToHostEvent =
   /** Reply to `open-session`: the session now active (its file, once known). */
   | { type: "session-opened"; requestId: string; sessionFile: string | null }
   | { type: "state"; state: SessionStatePayload }
-  | {
-      type: "message-start";
-      message: ChatMessage;
-    }
+  | { type: "message-start"; message: ChatMessage }
   | {
       type: "message-delta";
       messageId: string;
@@ -252,8 +252,7 @@ export type AgentToHostEvent =
   | { type: "commands"; commands: CommandInfo[] }
   /** Sent by the main process (not the agent): the in-app update's state changed. */
   | { type: "update-status"; status: UpdateStatus }
-  | { type: "fatal"; error: string }
-  | { type: "error"; error: string }
+  | { type: "fatal" | "error"; error: string }
   | ExerciseReply;
 
 /**
