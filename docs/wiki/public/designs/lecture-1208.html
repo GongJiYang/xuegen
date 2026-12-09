@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上课原文与讲义</title>
+<style>
+:root {
+  --shell-bg: #ebebe8; --pane: #ffffff; --card: #ffffff; --ink: #1f2124; --soft: #63635f; --faint: #bcbcb8; --rule: #d9d9d6; --hairline: #e6e6e4;
+  --gray-2: #f5f5f4; --gray-3: #f1f1ef; --accent-9: #1aa3ff; --accent-11: #0a65a0; --accent-3: #e9f4fe; --done: #2f7a50; --warn: #8a5a00;
+  --font-ui: -apple-system, "PingFang SC", sans-serif; --font-body: "PingFang SC", -apple-system, sans-serif;
+}
+:root[data-theme="dark"] {
+  --shell-bg: #131314; --pane: #1e1f20; --card: #1c1c1b; --ink: #ededeb; --soft: #a9a9a3; --faint: #62625f; --rule: #3e3e3b; --hairline: #2e2e2c;
+  --gray-2: #232322; --gray-3: #262625; --accent-11: #6cc3ff; --accent-3: #0f2a3d; --done: #6cc092; --warn: #e8b45a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f6f4; color: #1f2124; font: 14px/1.6 var(--font-ui); }
+.page { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2.sec { font-size: 17px; margin: 28px 0 6px; }
+.lede { color: #63635f; margin: 0 0 12px; max-width: 880px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.ctl b { font-weight: 600; margin-right: 4px; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1px solid #d9d9d6; background: #fff; border-radius: 999px; cursor: pointer; color: #1f2124; }
+.ctl button.on { background: #1f2124; color: #fff; border-color: #1f2124; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; margin: 8px 0; }
+.t th, .t td { border-bottom: 1px solid #e6e6e4; padding: 6px 8px; text-align: left; vertical-align: top; }
+.t th { color: #63635f; font-weight: 500; }
+
+.app { background: var(--shell-bg); border-radius: 12px; padding: 12px; color: var(--ink); }
+.pane { background: var(--pane); border-radius: 10px; padding: 16px 20px 20px; min-height: 620px; }
+.head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.head b { font-size: 18px; }
+.head span { color: var(--soft); font-size: 13px; }
+.tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--hairline); margin: 8px 0 14px; font-size: 13px; }
+.tabs span { padding: 6px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--soft); }
+.tabs span.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.grid { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; }
+
+/* 左：课次与会话 */
+.list { font-size: 13px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--gray-2); margin-bottom: 10px; min-height: 40px; }
+.bar .n { color: var(--soft); }
+.bar .go { margin-left: auto; padding: 4px 12px; border-radius: 6px; border: 0; background: var(--accent-9); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.bar .go:disabled { background: var(--faint); cursor: default; }
+.lesson { border-bottom: 1px solid var(--hairline); padding: 8px 0; }
+.lesson .lt { display: flex; align-items: baseline; gap: 8px; }
+.lesson .lt b { font-weight: 600; }
+.lesson .lt .d { color: var(--soft); font-size: 12px; }
+.lesson .lt .st { margin-left: auto; font-size: 12px; }
+.st.ok { color: var(--done); }
+.st.raw { color: var(--soft); }
+.st.busy { color: var(--accent-11); }
+.sess { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 0 3px 4px; color: var(--soft); font-size: 12px; }
+.sess input { margin: 0; }
+.sess:hover { color: var(--ink); }
+.notes { margin-top: 6px; }
+.note-item { display: flex; gap: 6px; align-items: baseline; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.note-item:hover, .note-item.on { background: var(--gray-3); }
+.note-item .src { margin-left: auto; color: var(--soft); font-size: 12px; }
+
+/* 右：阅读 */
+.reader { font-family: var(--font-body); font-size: 15px; line-height: 1.85; max-width: 680px; }
+.reader .rh { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-ui); margin-bottom: 4px; }
+.reader .rh b { font-size: 17px; }
+.reader .rh .sw { margin-left: auto; display: flex; gap: 2px; background: var(--gray-2); border-radius: 6px; padding: 2px; font-size: 12px; }
+.reader .rh .sw span { padding: 2px 10px; border-radius: 5px; cursor: pointer; color: var(--soft); }
+.reader .rh .sw span.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.reader .meta { font-family: var(--font-ui); font-size: 12px; color: var(--soft); margin-bottom: 14px; }
+.reader h3 { font-size: 15px; margin: 18px 0 4px; }
+.reader h3::before { content: "## "; color: var(--faint); font-weight: 400; }
+.reader p { margin: 0 0 .8em; }
+.reader .back { font-family: var(--font-ui); font-size: 12px; color: var(--accent-11); margin-left: 6px; cursor: pointer; white-space: nowrap; }
+.reader .term { text-decoration: underline dotted; text-decoration-color: var(--faint); text-underline-offset: 4px; }
+.reader .q { border-radius: 8px; background: var(--gray-2); padding: 8px 12px; margin: .6em 0 .9em; font-size: 14px; }
+.reader .q b { font-family: var(--font-ui); font-size: 12px; color: var(--soft); display: block; }
+.raw .turn { margin: 0 0 .9em; }
+.raw .you { margin-left: auto; width: fit-content; max-width: 75%; padding: 6px 12px; border-radius: 12px; background: var(--gray-2); }
+.raw .hl { background: var(--accent-3); border-radius: 4px; }
+.empty { color: var(--soft); font-family: var(--font-ui); font-size: 13px; padding: 40px 0; text-align: center; }
+.prog { font-family: var(--font-ui); font-size: 13px; color: var(--soft); padding: 40px 0; }
+.prog i { display: block; height: 4px; border-radius: 2px; background: var(--gray-3); margin-top: 10px; overflow: hidden; }
+.prog i::after { content: ""; display: block; height: 100%; width: 40%; background: var(--accent-9); animation: run 1.4s ease-in-out infinite; }
+@keyframes run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.hide { display: none !important; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>上课原文与讲义（12-08 样张，#414）</h1>
+  <p class="lede">用户 12-08：上课讲的内容很有用，但现在只能翻会话回看，课程记录又是精简版。定了：<b>讲义按需生成</b>（点了才写），而且<b>可以几段一起生成</b>（一节课分了几个会话、或想把几次课合成一篇）。下面用离散数学的真实课次做示意：左边勾选要整理的会话，点「整理成讲义」；右边读讲义，随时切到原文。</p>
+
+  <div class="ctl"><b>状态</b>
+    <button data-set="st" data-val="pick" class="on">勾选会话</button>
+    <button data-set="st" data-val="busy">正在整理</button>
+    <button data-set="st" data-val="done">讲义已写好</button>
+    <b style="margin-left:12px">颜色</b>
+    <button data-set="theme" data-val="light" class="on">浅色</button>
+    <button data-set="theme" data-val="dark">深色</button>
+  </div>
+
+  <div class="app"><div class="pane">
+    <div class="head"><b>离散数学</b><span>A 数学与理论基础 · C1 主项 · 5 / 15 课</span></div>
+    <div class="tabs"><span>章节</span><span>知识点</span><span class="on">讲义</span><span>问这门课</span><span>资料</span></div>
+    <div class="grid">
+      <div class="list">
+        <div class="bar" id="bar"><span class="n" id="cnt">勾选要整理的会话</span><button class="go" id="go" disabled>整理成讲义</button></div>
+        <div class="lesson">
+          <div class="lt"><b>D6</b><span>直接证明与反例</span><span class="d">12-07</span><span class="st raw">原文已存</span></div>
+          <label class="sess"><input type="checkbox" checked data-s>12-07 上课会话 · 42 条<span>原文 ↗</span></label>
+          <label class="sess"><input type="checkbox" checked data-s>12-07 晚 · 问这门课「反例怎么找」· 9 条<span>原文 ↗</span></label>
+        </div>
+        <div class="lesson">
+          <div class="lt"><b>D5</b><span>多重量词、量词版推理</span><span class="d">11-18</span><span class="st ok" id="d5st">讲义 ✓</span></div>
+          <label class="sess"><input type="checkbox" data-s>11-18 上课会话 · 58 条<span>原文 ↗</span></label>
+        </div>
+        <div class="lesson">
+          <div class="lt"><b>D4</b><span>谓词与量词</span><span class="d">11-16</span><span class="st raw">原文已存</span></div>
+          <label class="sess"><input type="checkbox" data-s>11-16 上课会话 · 37 条<span>原文 ↗</span></label>
+          <label class="sess"><input type="checkbox" data-s>11-16 补学 N / Z / Q / R 记号 · 12 条<span>原文 ↗</span></label>
+        </div>
+        <div class="lesson">
+          <div class="lt"><b>D1–D3</b><span>…</span><span class="d">11-06 起</span><span class="st raw">原文已存</span></div>
+        </div>
+        <div class="notes">
+          <div class="grp" style="font-size:12px;color:var(--soft);margin:14px 0 4px">已写好的讲义</div>
+          <div class="note-item on" id="noteD6" data-hide><b>D6 直接证明与反例</b><span class="src">2 段会话</span></div>
+          <div class="note-item"><b>D5 多重量词、量词版推理</b><span class="src">1 段会话</span></div>
+        </div>
+      </div>
+
+      <div class="reader" id="reader">
+        <div id="vPick" class="empty">勾选左边的会话，点「整理成讲义」。<br>可以一次选几段：一节课分在几个会话里、或想把几次课合成一篇都行。<br><br>没整理的也能点「原文 ↗」直接看原文。</div>
+        <div id="vBusy" class="prog hide">学根在整理「D6 直接证明与反例」：读 2 段会话（51 条）……<i></i><br>大约 1 分钟。可以先做别的，写好了这里和左边会变。</div>
+        <div id="vDone" class="hide">
+          <div class="rh"><b>D6 · 直接证明与反例</b><span class="sw"><span class="on" data-v="note">讲义</span><span data-v="raw">原文</span></span></div>
+          <div class="meta">整理自 12-07 上课会话（42 条）+ 12-07 晚问这门课（9 条）· Epp §4.1–4.2，pp.145–154 · 12-08 整理</div>
+          <div id="note">
+            <h3>先补上次那一步：全称肯定前件式</h3>
+            <p>「所有偶数的平方是偶数，6 是偶数」——第一句是 ∀x (P(x) → Q(x))，第二句给出 P(6)，于是 Q(6)。中间藏着一步<span class="term">全称例示</span>：先把「所有」落到具体的 6 上。<span class="back">原文 ↗</span></p>
+            <h3>直接证明的套路</h3>
+            <p>要证「若 P 则 Q」：假设 P 成立，一步步推出 Q，每一步都要有依据——定义、已证过的定理或代数规则（p.146）。例：设 n 是偶数，则 n = 2k，n² = 4k² = 2(2k²)，所以 n² 是偶数。<span class="back">原文 ↗</span></p>
+            <div class="q"><b>当时你问</b>反例和反证法有什么区别？——反例是用一个具体对象说明「对所有都成立」是错的；反证法是假设结论不成立、推出矛盾。前者否定全称命题，后者证明命题。<span class="back">原文 ↗</span></div>
+            <h3>反例怎么找（晚上问这门课）</h3>
+            <p>先把全称命题写成 ∀x∈D, P(x) → Q(x)，找让 P 真、Q 假的那个 x；先试小数、0、负数、边界……<span class="back">原文 ↗</span></p>
+            <h3>还没验收的</h3>
+            <p style="color:var(--soft)">「用逆否证明一个命题」当场没答完（D7 开头补）。</p>
+          </div>
+          <div id="raw" class="raw hide">
+            <div class="turn you">开始之前先补 D5 那个推理：「所有偶数的平方是偶数，6 是偶数」能推出什么？</div>
+            <div class="turn"><span class="hl">这正是上次跳过的那一步。两句话合在一起，用的就是全称肯定前件式……中间其实藏着一小步：先把「所有偶数」落到具体的 6 上，这叫全称例示。</span></div>
+            <div class="turn you">反例和反证法有什么区别？</div>
+            <div class="turn">反例是用一个具体的东西说明「对所有 x 都成立」是错的；反证法是假设结论不成立，推出矛盾……</div>
+            <div class="turn" style="color:var(--soft);font-family:var(--font-ui);font-size:12px">（工具步骤、提示词、答题栏结果已省略；只留你说的和学根讲的）</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <h2 class="sec">怎么存、怎么生成</h2>
+  <table class="t">
+    <tr><th>项</th><th>做法</th></tr>
+    <tr><td>原文</td><td><b>每次收课自动存</b>（脚本，不调模型、不花钱）：把这节课的会话里「你说的 + 学根讲的」导出成 Markdown，去掉工具步骤、提示词，答题栏结果折成一行。存在库里 <code>wiki/courses/&lt;课&gt;/lectures/raw/D6-12-07.md</code>，Obsidian 里也能看。课后在「问这门课」里接着问的会话，也挂在对应课次下面（按日期和科目归）。</td></tr>
+    <tr><td>讲义</td><td><b>按需</b>：勾一段或几段会话 → 「整理成讲义」。新技能 <code>lecture-notes</code> 只读这几段原文，写成一篇：按讲的顺序分节、保留例子和推导、把来回问答收成「当时你问」小框、标原书页码、术语链到概念页、最后列「还没验收的」。每节末尾「原文 ↗」跳回原文那一段。存 <code>wiki/courses/&lt;课&gt;/lectures/D6-直接证明与反例.md</code>。</td></tr>
+    <tr><td>几段一起</td><td>跨课次也行（如 D5 + D6 合成「第 3–4 章证明方法」）：讲义标题默认取第一段的课次 + 主题，整理前可以改。同一段会话可以出现在多篇讲义里。</td></tr>
+    <tr><td>重写 / 删除</td><td>讲义页右上「重新整理」（覆盖前问一句）、「删除讲义」（原文不删）。</td></tr>
+    <tr><td>入口</td><td>① 科目页新页签「讲义」（本稿）；② 章节表每节课次加「讲义 · 原文」小链接；③ 收课后的卡片上「整理成讲义 →」（带上这节的会话）；④ #179 术语悬停小框的出处可跳到讲义里讲这个词的那段。</td></tr>
+  </table>
+
+  <h2 class="sec">要你定的</h2>
+  <table class="t">
+    <tr><th>#</th><th>问题</th><th>我的建议</th></tr>
+    <tr><td>1</td><td>原文每次收课自动存？</td><td>存（不花钱，讲义才有据可查）。</td></tr>
+    <tr><td>2</td><td>「问这门课」的会话要不要也挂进课次、能被选进讲义？</td><td>要（样张里 D6 下的「晚 · 问这门课」）。</td></tr>
+    <tr><td>3</td><td>讲义放科目页新页签，还是并进「章节」页签？</td><td>新页签「讲义」，章节表只放小链接。</td></tr>
+  </table>
+</div>
+<script>
+(() => {
+  const go = document.getElementById("go"), cnt = document.getElementById("cnt");
+  const boxes = [...document.querySelectorAll("[data-s]")];
+  const sync = () => { const n = boxes.filter((b) => b.checked).length; cnt.textContent = n ? `选了 ${n} 段会话` : "勾选要整理的会话"; go.disabled = n === 0; };
+  boxes.forEach((b) => b.addEventListener("change", sync));
+  const show = (s) => {
+    document.getElementById("vPick").classList.toggle("hide", s !== "pick");
+    document.getElementById("vBusy").classList.toggle("hide", s !== "busy");
+    document.getElementById("vDone").classList.toggle("hide", s !== "done");
+    go.disabled = s === "busy" || !boxes.some((b) => b.checked);
+    go.textContent = s === "busy" ? "整理中…" : "整理成讲义";
+  };
+  go.addEventListener("click", () => { setBtn("busy"); show("busy"); setTimeout(() => { setBtn("done"); show("done"); }, 2200); });
+  const setBtn = (v) => document.querySelectorAll('.ctl button[data-set="st"]').forEach((b) => b.classList.toggle("on", b.dataset.val === v));
+  document.querySelectorAll(".sw span").forEach((s) => s.addEventListener("click", () => {
+    document.querySelectorAll(".sw span").forEach((x) => x.classList.toggle("on", x === s));
+    document.getElementById("note").classList.toggle("hide", s.dataset.v !== "note");
+    document.getElementById("raw").classList.toggle("hide", s.dataset.v !== "raw");
+  }));
+  document.querySelectorAll(".back").forEach((b) => b.addEventListener("click", () => document.querySelector('.sw span[data-v="raw"]').click()));
+  document.querySelectorAll(".ctl button[data-set]").forEach((button) => button.addEventListener("click", () => {
+    const key = button.dataset.set, val = button.dataset.val;
+    document.querySelectorAll(`.ctl button[data-set="${key}"]`).forEach((b) => b.classList.toggle("on", b === button));
+    if (key === "st") show(val);
+    if (key === "theme") document.documentElement.dataset.theme = val;
+  }));
+  sync(); show("pick");
+})();
+</script>
+</body>
+</html>

@@ -50,7 +50,7 @@ order: 40
 - 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
 - `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
 - 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。
-- 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出（页签 4/4 做）。
+- 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
 - 写完这次记录后 `Learning Record` 超过 2 条就 `archive`，多出的整条挪进按月归档（`skills/course/close/archive.mjs`、`skills/course/references/close.md:28`）。
 - 概念页写 4–8 个本次术语，已有同名页就补充不重建（`skills/course/SKILL.md:42`）。
 - 课后读日期直接用 `stage` 返回的 `brief.afterRead.date`，由 `after-read` 写进书页（`skills/course/course-close.mjs:443-470`）；课程页不再写课后读行。
@@ -62,7 +62,7 @@ order: 40
 
 ## 讲义
 
-**在哪、怎么用**：科目页「讲义」页签里勾一节或几节上课原文，点「整理成讲义」（页签 4/4 做）；在 4/4 之前也可以直接在课程会话里说「把 <日期> 那节整理成讲义」。学根按 `lecture-notes` 技能把选中的原文整理成一篇讲义。
+**在哪、怎么用**：科目页「讲义」页签里勾一节或几节上课原文，点「整理成讲义」；也可以直接在课程会话里说「把 <日期> 那节整理成讲义」。学根按 `lecture-notes` 技能把选中的原文整理成一篇讲义。
 
 **会发生什么**：只读 `wiki/courses/<课>/lectures/raw/` 里选中的那几份原文，按讲的顺序分节、保留例子和推导、把来回问答收成「当时你问」小框、标原书页码、术语链到已有概念页，最后列「还没验收的」。写成 `wiki/courses/<课>/lectures/<日期>-<短名>.md`（frontmatter `kind: lecture-notes`、`title`、`date`、`sources`），经 `course_close` 一次小事务（`stage` → 写这一个文件 → `check` → `commit --label 讲义`）提交。原文一个字不动。
 
