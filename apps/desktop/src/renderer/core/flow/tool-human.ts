@@ -39,7 +39,7 @@ function closeStep(action: string): number {
 
 function describeClose(action: string): ToolHuman {
   if (action === "shift") {
-    return { text: flowStrings.shift, kind: "shift", step: { open: 3 } };
+    return { text: flowStrings.shift, kind: "shift", step: { open: 2 } };
   }
   return {
     text: flowStrings.close[action] ?? flowStrings.closeOther,

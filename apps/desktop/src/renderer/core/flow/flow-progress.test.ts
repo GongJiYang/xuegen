@@ -96,7 +96,7 @@ describe("foldLabel", () => {
 
   test("开课未到讲课", () => {
     const calls = [COURSE_PAGE, PREFS, SHIFT, COURSE_PAGE, PREFS];
-    expect(foldLabel("course.open", calls, false, true)).toBe("开课 · 走到第 3 步 · 5 个操作");
+    expect(foldLabel("course.open", calls, false, true)).toBe("开课 · 走到第 2 步 · 5 个操作");
   });
 
   test("收课见到提交且结束", () => {
@@ -152,14 +152,14 @@ describe("groupCalls", () => {
     ];
     expect(shape(groupCalls("course.open", calls, names))).toEqual([
       {
-        title: "2 · 读课程页和偏好",
+        title: "2 · 顺延排期并取开课信息",
         internal: false,
         lines: [
           { text: "读课程页 CTM", count: 1, calls: 1 },
           { text: "读讲解偏好", count: 1, calls: 1 },
+          { text: "顺延排期", count: 1, calls: 1 },
         ],
       },
-      { title: "3 · 顺延排期", internal: false, lines: [{ text: "顺延排期", count: 1, calls: 1 }] },
       {
         title: "4 · 查今天的周期",
         internal: false,

@@ -41,7 +41,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail } from "./close/fail.mjs";
 import { archiveRecords } from "./close/archive.mjs";
-import { closeBrief } from "./close/brief.mjs";
+import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
 import { addedCompletedIds, checkSelfReport, isOwned, isSafeRelPath } from "./close/rules.mjs";
 import { addAfterRead } from "../reading/shelf-after.mjs";
@@ -556,7 +556,16 @@ function cmdRecover(vaultArg, workspaceArg, json) {
   else if (!recovered) process.stdout.write("没有中断的收课\n");
 }
 
-function cmdShift(vaultArg, slug, workspaceArg, todayArg, endArg, json) {
+/** 开课 brief：算不出来也不影响顺延结果，照 stage 的写法带 briefError。 */
+async function shiftBrief(vault, slug, today) {
+  try {
+    return { brief: await openBrief(vault, slug, today) };
+  } catch (error) {
+    return { brief: null, briefError: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function cmdShift(vaultArg, slug, workspaceArg, todayArg, endArg, json) {
   const vault = resolve(vaultArg ?? fail("shift 需要 <vault>"));
   const workspace = resolve(workspaceArg ?? fail("shift 需要 --workspace <工作区>"));
   if (!slug) fail("shift 需要 <slug>");
@@ -576,8 +585,10 @@ function cmdShift(vaultArg, slug, workspaceArg, todayArg, endArg, json) {
   if (shifted === null || !shifted.changed) {
     // 没有要顺延的：删掉暂存、什么都不提交，免得挡住当天收课的 stage。
     rmSync(staging, { recursive: true, force: true });
-    if (json) process.stdout.write(`${JSON.stringify({ shifted: false })}\n`);
-    else if (shifted === null) process.stdout.write("这门课没有排期表，不用顺延\n");
+    if (json) {
+      const extra = await shiftBrief(vault, slug, today);
+      process.stdout.write(`${JSON.stringify({ shifted: false, ...extra })}\n`);
+    } else if (shifted === null) process.stdout.write("这门课没有排期表，不用顺延\n");
     else process.stdout.write("没有需要顺延的安排\n");
     return;
   }
@@ -591,8 +602,9 @@ function cmdShift(vaultArg, slug, workspaceArg, todayArg, endArg, json) {
   const out = commitInternal(staging, "顺延");
   const { shiftedDays, movedReviews, lastLesson, end, dropped, deferred } = shifted;
   if (json) {
+    const extra = await shiftBrief(vault, slug, today);
     process.stdout.write(
-      `${JSON.stringify({ ...out, shiftedDays, movedReviews, lastLesson, end, dropped, deferred }, null, 2)}\n`,
+      `${JSON.stringify({ ...out, shiftedDays, movedReviews, lastLesson, end, dropped, deferred, ...extra }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(
@@ -716,7 +728,7 @@ async function main() {
   else if (command === "abort") cmdAbort(rest[0]);
   else if (command === "after-read") cmdAfterRead(rest[0], flags, json);
   else if (command === "schedule") cmdSchedule(rest[0], flags, json);
-  else if (command === "shift") cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
+  else if (command === "shift") await cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);

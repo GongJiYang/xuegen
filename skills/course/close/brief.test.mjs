@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { closeBrief } from "./brief.mjs";
+import { closeBrief, openBrief } from "./brief.mjs";
 
 const SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
 | 天 | 日期 | 内容 | 材料 | 完成条件 |
@@ -156,4 +156,79 @@ test("week 与 concepts：MM-DD 结束日补年；概念页 zh-Hans-CN 排序去
   assert.equal((await closeBrief(f.staging, m, "2026-11-20")).week, null);
   assert.deepEqual((await closeBrief(f.staging, m, "2026-11-16")).concepts, { dir: "wiki/knowledge/concepts/x/", pages: ["100-a", "200-b"] });
   assert.equal((await closeBrief(f.staging, { ...m, subject: null }, "2026-11-16")).concepts, null);
+});
+
+// openBrief 读正式库：课程页、科目页、profile 一起放进 vault，不经暂存。
+const OPEN_PAGE = (record = "") => `<!-- xuegen:course-state -->
+# 离散数学（Epp）学习计划
+
+## Key Facts
+
+- 当前周：W2 · 量词
+- 原书：讲后读（错开）
+
+## Next Session
+
+[[reading/epp|Epp]] §1.2。
+
+## 计划表
+
+${SCHEDULE}
+
+## Learning Record
+
+${record}## Relationships
+
+- [[subjects/x|离散]]
+- [[shelf/epp-book|Epp 书页]]
+`;
+
+async function makeOpenVault() {
+  const f = await makeVault({ cycle: true });
+  await writeFile(join(f.vault, "wiki", "courses", "epp.md"), OPEN_PAGE());
+  await writeFile(
+    join(f.vault, "wiki", "subjects", "x.md"),
+    "# 离散\n\n## 讲解偏好\n\n- 先讲例子\n- 少用公式\n\n## Courses\n\n- [[courses/epp|离散]]\n",
+  );
+  return f;
+}
+
+test("openBrief：今天这节、下一节、角色、Key Facts、Next Session、最新记录、偏好、课后读、书", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const records = "### 2026-11-09-01\n\n- 完成：D1\n\n### 2026-11-16-01\n\n- 完成：D2\n- 仍待验证：归纳法\n\n";
+  await writeFile(join(f.vault, "wiki", "courses", "epp.md"), OPEN_PAGE(records));
+  const profile = Array.from({ length: 50 }, (_, i) => `第 ${i + 1} 行`).join("\n");
+  await writeFile(join(f.vault, "wiki", "profile.md"), `${profile}\n`);
+  const b = await openBrief(f.vault, "epp", "2026-11-16");
+  assert.equal(b.today, "2026-11-16");
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "第 3 课", material: "书 §3", doneWhen: "复述" });
+  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "第 4 课" });
+  assert.equal(b.role, "main");
+  assert.equal(b.cycleWeek, 2);
+  assert.deepEqual(b.keyFacts, ["- 当前周：W2 · 量词", "- 原书：讲后读（错开）"]);
+  assert.equal(b.nextSession, "[[reading/epp|Epp]] §1.2。");
+  assert.equal(b.lastRecord, "### 2026-11-16-01\n\n- 完成：D2\n- 仍待验证：归纳法");
+  assert.equal(b.preferences.profile.split("\n").length, 40, "profile 只取前 40 行");
+  assert.equal(b.preferences.subject, "- 先讲例子\n- 少用公式");
+  assert.deepEqual(b.afterRead, { date: "2026-11-17", reason: "另一门主课的下一个上课日" });
+  assert.equal(b.book, "epp-book");
+});
+
+test("openBrief：没有记录、profile、科目链接时对应字段为 null", async (t) => {
+  const f = await makeVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  await mkdir(join(f.vault, "wiki", "courses"), { recursive: true });
+  await writeFile(
+    join(f.vault, "wiki", "courses", "epp.md"),
+    OPEN_PAGE().replace(/- \[\[subjects\/x\|离散\]\]\n/, "").replace(/- \[\[shelf\/epp-book\|Epp 书页\]\]\n/, ""),
+  );
+  const b = await openBrief(f.vault, "epp", "2026-11-16");
+  assert.equal(b.lastRecord, null);
+  assert.equal(b.preferences.profile, null);
+  assert.equal(b.preferences.subject, null);
+  assert.equal(b.role, null);
+  assert.equal(b.cycleWeek, null);
+  assert.equal(b.afterRead, null);
+  assert.equal(b.book, null);
 });

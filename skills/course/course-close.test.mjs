@@ -1510,10 +1510,33 @@ jjTest("jj：shift 没有要顺延的 → {shifted:false}、退出 0、无新提
     const result = await cliJson(["shift", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10"], {
       env,
     });
-    assert.deepEqual(result, { shifted: false });
+    assert.equal(result.shifted, false);
+    assert.ok(result.brief, "shift --json 也带开课 brief");
+    assert.equal(result.brief.lesson, null, "今天这节还没到");
     assert.equal(await readFile(fixture.page, "utf8"), before, "课程页没动");
     assert.deepEqual(await closeEntries(fixture.ws), [], "没有残留暂存目录");
     assert.equal(descriptionOf(jj), "基线", "jj 没有新提交");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：shift --json 没有要顺延也带 brief，lesson 取今天这节", async () => {
+  const rows = [
+    { id: "D1", date: "2026-11-16", content: "第 1 课" },
+    { id: "D2", date: "2026-11-18", content: "第 2 课" },
+  ];
+  const fixture = await makeShiftVault({ rows });
+  try {
+    const { env } = await initJj(fixture.vault, fixture.root);
+    const result = await cliJson(
+      ["shift", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-16"],
+      { env },
+    );
+    assert.equal(result.shifted, false);
+    assert.equal(result.brief.today, "2026-11-16");
+    assert.equal(result.brief.lesson.id, "D1");
+    assert.equal(result.brief.lesson.content, "第 1 课");
   } finally {
     await cleanup(fixture);
   }
