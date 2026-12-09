@@ -1,18 +1,19 @@
 /** Bear 对话区的空状态：书的会话用书自己的两行，其余照旧用通用文案。 */
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import type { BookPanelView } from "../../core/shelf-book/book-view.js";
 import { bookPanelStrings } from "../../core/shelf-book/panel-strings.js";
 import { strings } from "../../core/strings.js";
 
 export function ThreadEmpty({
   book,
-  header,
+  today,
   noModels,
   modelsReason,
 }: {
   book: BookPanelView | "loading" | "failed" | null | undefined;
-  header: ReactNode;
+  /** 总控页，今日卡在上面。 */
+  today: boolean;
   noModels: boolean;
   modelsReason: string | null;
 }): ReactElement {
@@ -28,7 +29,7 @@ export function ThreadEmpty({
   }
   return (
     <p className="bear-empty">
-      {header !== null
+      {today
         ? strings.control.emptyToday
         : noModels && modelsReason
           ? strings.chat.loginHint

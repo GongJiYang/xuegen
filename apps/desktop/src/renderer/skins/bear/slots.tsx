@@ -164,7 +164,7 @@ export function Thread({
           </button>
         )}
         {messages.length === 0 ? (
-          card ?? <ThreadEmpty book={book} header={header} noModels={noModels} modelsReason={modelsReason} />
+          card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
         ) : (
           messages.map((message, index) => {
             const turn = turns[index] ?? null;
