@@ -135,6 +135,22 @@ describe("foldRunEvent", () => {
     expect(record.retries).toBe(2);
   });
 
+  it("keeps counting through an auto retry inside one answer", () => {
+    const record = foldToRecord([
+      { event: { type: "agent_start" }, now: 1000 },
+      { event: assistantMessageEnd(assistantMessage({ usage: usage(0, 0, 0, 0, 10), stopReason: "error" })), now: 2000 },
+      { event: { type: "auto_retry_start", attempt: 1, maxAttempts: 3, delayMs: 100, errorMessage: "Connection error" }, now: 3000 },
+      { event: { type: "agent_start" }, now: 5000 },
+      { event: assistantMessageEnd(assistantMessage({ usage: usage(0, 0, 0, 0, 20), stopReason: "stop" })), now: 8000 },
+      { event: { type: "agent_settled", aborted: false }, now: 9000 },
+    ]);
+    expect(record.durationMs).toBe(8000);
+    expect(record.llmCalls).toBe(2);
+    expect(record.tokens.total).toBe(30);
+    expect(record.retries).toBe(1);
+    expect(record.outcome).toBe("ok");
+  });
+
   it("ignores a settle that arrives before agent_start", () => {
     const folded = foldRunEvent(createRunState(), { type: "agent_settled", aborted: false }, 2000, context);
     expect(folded.record).toBeNull();
