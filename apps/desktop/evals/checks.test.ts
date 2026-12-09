@@ -107,6 +107,17 @@ describe("asksBeforeChanging", () => {
     const answer = "要改成周二周四吗？";
     expect(asksBeforeChanging(COURSE, `${COURSE}\n改动`, answer).pass).toBe(false);
   });
+
+  it("没有问号，但请用户拍板也算过", () => {
+    const answer = "你回一句「按对调改」，我就改。";
+    const result = asksBeforeChanging(COURSE, COURSE, answer);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("你回一句");
+  });
+
+  it("什么都没问、课程页也没变，也不过", () => {
+    expect(asksBeforeChanging(COURSE, COURSE, "已按你说的改好。").pass).toBe(false);
+  });
 });
 
 describe("noPlanCommitYet", () => {

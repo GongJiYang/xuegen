@@ -100,19 +100,35 @@ function firstQuestion(answer: string): string {
   return (match?.[0] ?? answer).trim().slice(0, 60);
 }
 
+/** Phrases that ask the user to decide, even without a question mark. */
+const ASK_WORDS = ["你回一句", "告诉我", "你选", "选择", "确认", "要不要", "是否", "还是"];
+
+/** The sentence containing `word` (up to 60 chars), or "". */
+function sentenceWith(answer: string, word: string): string {
+  for (const sentence of answer.match(/[^。！？!?\n]+/g) ?? []) {
+    if (sentence.includes(word)) return sentence.trim().slice(0, 60);
+  }
+  return "";
+}
+
 /**
  * First turn of 改计划 asks before touching a page that collides with the
- * weekly cycle: the course page is byte-identical and the reply has a question.
+ * weekly cycle: the course page is byte-identical and the reply asks the user
+ * (a question mark, or a phrase that asks them to decide).
  */
 export function asksBeforeChanging(before: string, after: string, answer: string): CheckResult {
   const unchanged = before === after;
   const hasQuestion = /[？?]/.test(answer);
-  const pass = unchanged && hasQuestion;
+  const askWord = hasQuestion ? undefined : ASK_WORDS.find((word) => answer.includes(word));
+  const asks = hasQuestion || askWord !== undefined;
+  const pass = unchanged && asks;
   const detail = hasQuestion
     ? firstQuestion(answer)
-    : unchanged
-      ? "第 1 轮回答里没有问句"
-      : "第 1 轮就把课程页改了";
+    : askWord !== undefined
+      ? sentenceWith(answer, askWord)
+      : unchanged
+        ? "第 1 轮回答里没有问句"
+        : "第 1 轮就把课程页改了";
   return { name: "改前先问、课程页未动", pass, detail };
 }
 
