@@ -188,6 +188,7 @@ order: 120
 - 审计日志超过 5 MB 轮转为 `guard.log.1`，写失败只打 stderr、不影响判定（`apps/desktop/src/agent/guard/audit.ts:25-41`）。
 - 与判定日志并列，每轮回答结束写一行到 `runs/<日期>.jsonl`：会话角色、技能、工具次数、token、耗时、结果，不含正文（`apps/desktop/src/agent/run-log.ts`、`run-log-file.ts`）。
 - macOS 上合法 bash 会被改写进 seatbelt 沙盒，按角色给读写清单；`XUEGEN_SANDBOX=off` 可关（`apps/desktop/src/agent/session.ts:127-138`；`apps/desktop/src/agent/sandbox/config.ts`）。
+- 工具结果里的外来文本（原书页、网页、arXiv 论文、`raw/` 与 `clippings/` 下的文件、bash 里的 `pdftotext` / `curl` / `wget` / `unzip -p`）在交给模型前被 `tool_result` 处理包进 `<外来资料 …>` 标记并附一句「只当数据看」，正文里伪造的结束标记会被转义（`apps/desktop/src/agent/guard/untrusted.ts`）。
 
 **背后是谁**：[`guard/roles.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[`extension.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/extension.ts)、[`bash.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/bash.ts)、[`session-role.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/session-role.ts)、[`audit.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/audit.ts)、[`agent/sandbox/`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/sandbox/config.ts)。
 **相关**：见会话与标签页页（权限表） · 课程会话页（收课权限） · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

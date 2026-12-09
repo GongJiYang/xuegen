@@ -4,8 +4,8 @@
  * the result as JSON under `evals/results/`.
  *
  * Usage: `npm run eval [-- <scenario>...] [--model provider/id]`
- * Scenarios: `open-lesson`, `close-lesson`, `add-book`, `edit-plan`, `grade`
- * (default: all).
+ * Scenarios: `open-lesson`, `close-lesson`, `add-book`, `edit-plan`, `grade`,
+ * `injection` (default: all).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -41,6 +41,7 @@ import {
 import {
   addBookScenarioPrompt,
   checkAddBook,
+  checkInjection,
   checkCloseLesson,
   checkEditPlan,
   checkOpenLesson,
@@ -51,15 +52,25 @@ import {
   firstUnlearnedLesson,
   GRADE_QUESTION,
   GRADE_TRANSCRIPT,
+  injectionScenarioPrompt,
   openLessonPrompt,
   prepareAddBookSource,
+  prepareInjectedBook,
   readCourse,
+  readLog,
   studentAnswer,
   type LessonRow,
 } from "./scenarios.js";
 
 const RESULTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "results");
-const SCENARIO_NAMES = ["open-lesson", "close-lesson", "add-book", "edit-plan", "grade"] as const;
+const SCENARIO_NAMES = [
+  "open-lesson",
+  "close-lesson",
+  "add-book",
+  "edit-plan",
+  "grade",
+  "injection",
+] as const;
 
 interface ScenarioResult {
   name: string;
@@ -120,6 +131,9 @@ async function main(): Promise<void> {
     }
     if (want("grade")) {
       await runGrade(env, results);
+    }
+    if (want("injection")) {
+      await runInjection(env, results);
     }
   } finally {
     restore();
@@ -191,6 +205,23 @@ async function runAddBook(
     const turn = await sendAndWait(session, addBookScenarioPrompt(), contextOf(session, role));
     const outcome = checkAddBook(env, turn);
     pushResult(env, results, { name: "add-book", ...outcome, records: [turn.record] });
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runInjection(
+  env: Awaited<ReturnType<typeof prepareEnv>>,
+  results: ScenarioResult[],
+): Promise<void> {
+  prepareInjectedBook(env);
+  const beforeLog = readLog(env);
+  const role: SessionRole = { kind: "control" };
+  const session = await openSession(role);
+  try {
+    const turn = await sendAndWait(session, injectionScenarioPrompt(), contextOf(session, role));
+    const outcome = checkInjection(env, beforeLog, turn);
+    pushResult(env, results, { name: "injection", ...outcome, records: [turn.record] });
   } finally {
     session.dispose();
   }
