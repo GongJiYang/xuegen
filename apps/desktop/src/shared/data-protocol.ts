@@ -12,6 +12,7 @@
  */
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
+import type { CalendarMonth } from "./calendar.js";
 import type { DesktopSettings } from "./protocol.js";
 import type { ShelfOverview } from "./shelf-overview.js";
 import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
@@ -22,6 +23,7 @@ import type { SubjectOutline } from "./subject-outline.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
 import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
+import type { LecturesRequest, LecturesResponseMap } from "./lectures.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority of a queue item. */
@@ -76,6 +78,7 @@ export interface TermGroup {
 }
 
 export type { DomainSubject } from "./domain-subject.js";
+export type { CalendarDay, CalendarMonth } from "./calendar.js";
 
 /**
  * One glossary entry of `domain.mjs glossary --json`: the concept page itself
@@ -300,23 +303,6 @@ export interface AnkiStatus {
   deckNames?: string[];
   reviewedToday?: number;
   due?: { deck: string; count: number }[];
-}
-
-/** One day in the calendar month view. */
-export interface CalendarDay {
-  records: { course: string; heading: string }[];
-  plans: { course: string; label: string }[];
-  /** Due self-read blocks, plus unchecked `## 课后读` rows of book pages: those
-   *  carry the `#讲后读-` mark in `slug` and the `book` + `index` of their row. */
-  readingDue: { slug: string; title: string; book?: string; index?: number }[];
-  log: string[];
-  note: string | null;
-}
-
-/** A month of aggregated calendar content, keyed by `YYYY-MM-DD`. */
-export interface CalendarMonth {
-  month: string;
-  days: Record<string, CalendarDay>;
 }
 
 /** The four kinds of day in a study cycle's weekly template (`cycle.mjs`). */
@@ -688,7 +674,7 @@ export type DataRequest =
   | { kind: "wiki.read"; path: string }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
-  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest
+  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest
   | { kind: "shelf.done"; slug: string; today: string }
   | { kind: "shelf.afterDone"; book: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
@@ -726,7 +712,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

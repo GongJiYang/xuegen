@@ -7,7 +7,6 @@
  * malformed request cannot reach an unintended command.
  */
 
-import { join } from "node:path";
 import type { DataRequest, DataResponse } from "../../shared/data-protocol.js";
 import { assertNever, normalizeDesktopSettings } from "../../shared/protocol.js";
 import { readSettings, writeSettings } from "../settings.js";
@@ -26,10 +25,6 @@ import { listReadingSources } from "./sources.js";
 import { listOtherSessions, listSessions } from "./sessions.js";
 import { checkRunResponse, lastCheck } from "./check.js";
 import { shelfAfterDone } from "./shelf-after-done.js";
-import { shelfPacingArgs } from "./shelf-pacing.js";
-import { planDraftArgs } from "./plan-draft.js";
-import { shelfReadingCall } from "./shelf-reading.js";
-import { routineCall } from "./routine.js";
 import { listStudied } from "./studied.js";
 import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
@@ -39,6 +34,7 @@ import { courseCompactRun } from "./course-compact.js";
 import { cycleAcceptOf, cyclePreviewOf } from "./cycle-next.js";
 import { resolveHome } from "../../agent/environment.js";
 import { todayOverride } from "../today.js";
+import { scriptCallFor, type ScriptCallKind } from "./script-args.js";
 
 /**
  * A first full Anki sync writes hundreds of notes one round-trip at a time, so it
@@ -96,30 +92,39 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
   }
 }
 
+/** Kinds the data channel answers without a skill script (or only in the main process). */
+type HandlerOnlyKind =
+  | "anki.status"
+  | "sessions.list"
+  | "sessions.others"
+  | "check.last"
+  | "sessions.studied"
+  | "skills.list"
+  | "skills.setEnabled"
+  | "skills.fetch"
+  | "skills.review"
+  | "skills.discard"
+  | "update.check"
+  | "update.download"
+  | "update.install";
+
 /** Requests that call a skill script and need a configured vault. */
-async function handleScriptRequest(
-  request: Exclude<
-    DataRequest,
-    {
-      kind:
-        | "anki.status"
-        | "sessions.list"
-        | "sessions.others"
-        | "check.last"
-        | "sessions.studied"
-        | "skills.list"
-        | "skills.setEnabled"
-        | "skills.fetch"
-        | "skills.review"
-        | "skills.discard"
-        | "update.check"
-        | "update.download"
-        | "update.install";
-    }
-  >,
-): Promise<DataResponse> {
+type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;
+
+/** Requests that still need their own code here (`scriptCallFor` returned null). */
+type OwnScriptRequest = Exclude<ScriptRequest, { kind: ScriptCallKind }>;
+
+/** Requests that call a skill script and need a configured vault. */
+async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse> {
   const vault = requireVault();
   if ("failure" in vault) return vault.failure;
+
+  const call = scriptCallFor(request, vault.vault);
+  if (call !== null) return runScript(call.script, call.args);
+
+  // scriptCallFor 返回 null，说明这个 kind 除了调脚本还有别的活；剩下的都在下面的
+  // switch 里，由 TypeScript 保证漏一个就编译不过。
+  const own = request as OwnScriptRequest;
 
   // The XUEGEN_TODAY override is injected as `--today` only into script calls
   // that carry no date of their own *and* whose script accepts the flag
@@ -128,115 +133,34 @@ async function handleScriptRequest(
   // script without the flag (course-state.mjs, flashcards.mjs, anki-sync.mjs)
   // are both left exactly as before.
   const today = todayOverride();
-  switch (request.kind) {
-    case "courses.list":
-      return runScript("course/course-state.mjs", ["list", join(vault.vault, "wiki", "courses"), "--json"]);
-    case "terms.list":
-      return runScript("course/course-terms.mjs", [
-        "list",
-        vault.vault,
-        "--json",
-        ...(request.since ? ["--since", request.since] : []),
-      ]);
-    case "domain.subjects":
-      return runScript("domain/domain.mjs", ["subjects", vault.vault, "--json"]);
-    case "domain.glossary": return runScript("domain/domain.mjs", ["glossary", vault.vault, request.subject, "--json"]);
-    case "subject.outline": return runScript("domain/domain.mjs", ["outline", vault.vault, request.subject, "--today", request.today, "--json"]);
-    case "map.subjects": case "map.route": return runScript("cycle-plan/map.mjs", [request.kind === "map.route" ? "route" : "subjects", vault.vault, "--date", request.today, "--json"]);
+  switch (own.kind) {
     case "reading.sources":
       return { ok: true, data: listReadingSources(vault.vault) };
-    case "shelf.today":
-      return runScript("reading/bookshelf.mjs", ["today", vault.vault, "--today", request.today, "--json"]);
     case "shelf.list": {
       // The optional range asks the script for each book's `schedule` rows;
       // the protocol validator already guarantees from/to come as a pair.
       const args = ["list", vault.vault, "--json"];
-      if (request.from !== undefined && request.to !== undefined) {
-        args.push("--from", request.from, "--to", request.to);
+      if (own.from !== undefined && own.to !== undefined) {
+        args.push("--from", own.from, "--to", own.to);
       }
       return runScript("reading/bookshelf.mjs", withToday(args, today));
     }
-    case "shelf.week": case "shelf.drafts": case "shelf.draftAccept": case "shelf.draftDrop":
-      return runScript("reading/bookshelf.mjs", shelfPacingArgs(vault.vault, request));
-    case "plan.drafts": case "plan.draftAccept": case "plan.draftDrop":
-      return runScript("plan-intake/plan-draft.mjs", planDraftArgs(vault.vault, request));
-    case "shelf.overview":
-      return runScript("reading/shelf-overview.mjs", ["overview", vault.vault, request.slug, "--today", request.today, "--json"]);
-    case "shelf.done":
-      return runScript("reading/bookshelf.mjs", ["done", vault.vault, request.slug, "--today", request.today, "--json"]);
     case "shelf.afterDone":
-      return shelfAfterDone(vault.vault, request);
-    case "shelf.extract":
-      return runScript("reading/bookshelf.mjs", [
-        "extract",
-        vault.vault,
-        request.slug,
-        "--page",
-        String(request.page),
-        "--text",
-        request.text,
-        "--today",
-        request.today,
-        "--json",
-      ]);
-    case "shelf.card":
-      return runScript("reading/bookshelf.mjs", [
-        "card",
-        vault.vault,
-        request.slug,
-        "--index",
-        request.indexes.join(","),
-        "--today",
-        request.today,
-        "--json",
-      ]);
-    case "shelf.mode": case "shelf.cards": case "shelf.digestShow": case "shelf.digestSeen": case "shelf.outline": case "papers.list": case "papers.priority": case "papers.cards": case "papers.drop": case "papers.show": case "routine.list": case "routine.edit": {
-      const call = request.kind === "routine.list" || request.kind === "routine.edit" ? routineCall(vault.vault, request) : shelfReadingCall(vault.vault, request);
-      return runScript(call.script, call.args);
-    }
-    case "cards.stats":
-      return runScript("wiki-save/flashcards.mjs", ["stats", vault.vault, "--json"]);
-    case "cards.add":
-      return runScript("wiki-save/flashcards.mjs", [
-        "add",
-        vault.vault,
-        "--deck",
-        request.deck,
-        "--front",
-        request.front,
-        "--back",
-        request.back,
-        "--json",
-      ]);
+      return shelfAfterDone(vault.vault, own);
     case "cards.sync": {
       // 直连 AnkiConnect 把未同步卡片写进 Anki 并回填 <!--ID:-->；dryRun 只扫描。
       // 测试窗口设 XUEGEN_ANKI_URL 时把脚本指向假 AnkiConnect；不设时参数不变。
       const args = ["push", vault.vault, "--json"];
       const ankiUrl = ankiUrlOverride();
       if (ankiUrl !== null) args.push("--url", ankiUrl);
-      if (request.dryRun) args.push("--dry-run");
+      if (own.dryRun) args.push("--dry-run");
       return runScript("wiki-save/anki-sync.mjs", args, { timeoutMs: CARDS_SYNC_TIMEOUT_MS });
     }
-    case "calendar.month":
-      return runScript("calendar/calendar.mjs", ["month", vault.vault, request.month, "--json"]);
-    case "calendar.write":
-      return runScript("calendar/calendar.mjs", [
-        "write",
-        vault.vault,
-        request.date,
-        "--text",
-        request.text,
-        "--json",
-      ]);
-    case "cycle.day": return runScript("cycle-plan/cycle.mjs", ["day", vault.vault, "--date", request.date, "--today", "today", "--json"]);
-    case "cycle.month": return runScript("cycle-plan/cycle.mjs", ["month", vault.vault, request.month, "--today", "today", "--json"]);
-    case "cycle.overview":
-      return runScript("cycle-plan/cycle.mjs", ["overview", vault.vault, "--date", request.date, "--today", "today", "--json"]);
     case "cycle.accept": {
       const result = await runScript("cycle-plan/cycle.mjs", [
         "accept",
         vault.vault,
-        request.cycle,
+        own.cycle,
         "--json",
       ]);
       if (!result.ok) return result;
@@ -247,45 +171,42 @@ async function handleScriptRequest(
         "preview",
         vault.vault,
         "--from",
-        request.from,
+        own.from,
         "--start",
-        request.start,
+        own.start,
         "--main",
-        request.main.join(","),
+        own.main.join(","),
         "--json",
       ]);
       if (!result.ok) return result;
       return { ok: true, data: cyclePreviewOf(result.data) };
     }
-    case "subjects.list":
-      return runScript("cycle-plan/subjects.mjs", ["list", vault.vault, "--date", request.date, "--json"]);
     case "plan.undoable":
     case "plan.undo":
-      return planUndoRun(vault.vault, request.since, request.kind === "plan.undo");
+      return planUndoRun(vault.vault, own.since, own.kind === "plan.undo");
     case "history.list":
     case "history.undo":
-      return historyRun(vault.vault, request);
+      return historyRun(vault.vault, own);
     // 库检查只在用户点「重新检查」时跑；结果另存 <home>/check-last.json 供 check.last 读。
     case "check.run":
       return checkRunResponse(vault.vault, resolveHome());
-    case "course.compactPreview": case "course.compactApply":
-      return courseCompactRun(vault.vault, request);
+    case "course.compactPreview":
+    case "course.compactApply":
+      return courseCompactRun(vault.vault, own);
     case "course.stop":
     case "course.resume":
       return courseStopRun(
         vault.vault,
-        request.kind === "course.stop" ? "stop" : "resume",
-        request.slug,
+        own.kind === "course.stop" ? "stop" : "resume",
+        own.slug,
         today,
       );
-    case "prefs.list":
-      return runScript("course/subject-prefs.mjs", ["list", vault.vault, "--json"]);
     case "prefs.remove":
-      return prefsRemoveRun(vault.vault, request.subject, request.text);
+      return prefsRemoveRun(vault.vault, own.subject, own.text);
     case "wiki.read":
-      return readWikiPage(vault.vault, request.path);
+      return readWikiPage(vault.vault, own.path);
     default:
-      return assertNever(request);
+      return assertNever(own);
   }
 }
 

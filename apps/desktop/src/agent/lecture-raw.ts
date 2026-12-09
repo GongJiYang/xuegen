@@ -13,6 +13,8 @@ import type { ChatMessage } from "../shared/protocol.js";
 
 /** The in-band action marker (e.g. a close trigger); not part of the lesson. */
 const ACTION_MARKER = /⟦xuegen:[^⟧]*⟧/g;
+/** The opening prompt's internal note (course file / vault paths); user-invisible. */
+const OPENING_NOTE = /（课程文件：[^）]*）/g;
 
 export interface LectureRawInput {
   messages: readonly ChatMessage[];
@@ -31,7 +33,9 @@ interface Section {
 function toSections(messages: readonly ChatMessage[]): Section[] {
   const sections: Section[] = [];
   for (const message of messages) {
-    const text = message.markdown.replace(ACTION_MARKER, "").trim();
+    let text = message.markdown.replace(ACTION_MARKER, "");
+    if (message.role === "user") text = text.replace(OPENING_NOTE, "");
+    text = text.trim();
     if (text === "") continue;
     const last = sections[sections.length - 1];
     if (last !== undefined && last.role === message.role) {

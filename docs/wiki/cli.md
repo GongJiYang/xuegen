@@ -52,6 +52,20 @@ order: 120
 **背后是谁**：[`skills/course/course-state.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-state.mjs)、共享解析 `skills/course/course-parse.mjs`；数据种类 `courses.list`、`check.run`。
 **相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 上课原文与讲义（lectures.mjs list）
+
+**在哪、怎么用**：脚本命令，界面只读展示；科目页「讲义」页签的数据来源。
+- `env -u NODE_OPTIONS node skills/course/lectures.mjs list <库根> <科目id> [--json]`
+
+**会发生什么**：只读不写。找出 Relationships 指向该科目的课程，每门课列出 `wiki/courses/<课>/lectures/raw/*.md` 的上课原文（读 frontmatter 的 `date`/`session`，再配上同一天学习记录「完成：」的课次与排期表里的主题）和 `wiki/courses/<课>/lectures/*.md` 的已整理讲义（读 `title`/`date`/`sources`），两类都按日期倒序。讲义正文用现成的 `wiki.read` 读。
+**规则与限制**：
+- 原文的课次来自课程页与 `records/*.md` 归档里 `### <日期>-NN` 记录块的「完成：」行；没有记录就是空数组。
+- 主题取第一个课次在排期表里的「内容」列；没有课次或找不到为 `null`。
+- 输出路径都是库内相对路径（交给 `wiki.read`）；不存在的 `lectures/` 目录记空数组。
+
+**背后是谁**：`skills/course/lectures.mjs`、共享解析 `skills/course/close/rules.mjs`（`subjectOf`、`recordBlocks`）与 `skills/course/course-schedule.mjs`（`readSchedule`）；数据种类 `lectures.list`。
+**相关**：[课程会话](/course) · [领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 课程看板渲染（wiki/_generated/courses.md/.html）
 
 **在哪、怎么用**：收课提交时自动重画；也可对学根说「看下看板」。手动跑：
