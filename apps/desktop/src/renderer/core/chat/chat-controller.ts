@@ -8,6 +8,7 @@ import type {
   ModelInfo,
   SessionRole,
 } from "@shared/protocol.js";
+import type { AskOption } from "../../../shared/ask.js";
 import type { NoticeItem, ThreadNote } from "../../skins/contract.js";
 
 export interface ChatController {
@@ -41,6 +42,8 @@ export interface ChatController {
   /** Ask Pi to compact the conversation now. */
   compact(): void;
   send(text: string): void;
+  /** #196: answer a question card by picking one of its options. */
+  answerAsk(option: AskOption): void;
   /**
    * Send a prompt on behalf of a `/` command.
    *

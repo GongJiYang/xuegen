@@ -18,6 +18,7 @@ function view(overrides: Partial<SidebarView> = {}): SidebarView {
     todayActive: false,
     onToday: vi.fn(),
     courses: [],
+    controlWaiting: false,
     ...overrides,
   };
 }
@@ -30,6 +31,7 @@ function folder(overrides: Partial<Folder> = {}): Folder {
     rows: [],
     today: null,
     dot: "none",
+    waiting: false,
     ...overrides,
   };
 }

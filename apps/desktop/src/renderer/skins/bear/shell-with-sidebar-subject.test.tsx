@@ -24,6 +24,7 @@ const SUBJECT: Folder = {
   rows: [],
   today: null,
   dot: "none",
+  waiting: false,
 };
 
 vi.mock("../../core/nav/folders.js", async (importOriginal) => {

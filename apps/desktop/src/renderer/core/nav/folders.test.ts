@@ -654,6 +654,33 @@ describe("buildFolders", () => {
   });
 });
 
+describe("buildFolders 待答标记 (#196)", () => {
+  it("pending 里的会话行 waiting，所在文件夹也 waiting", () => {
+    const folders = buildFolders({
+      groups: groups(),
+      courses,
+      courseRows,
+      domains: domains(),
+      custom,
+      pending: { e2: "还继续吗？" },
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    // e2 是今天已开课的当前会话，会被 today 行吸收；用「其他」里的 free1 验证。
+    expect(discrete?.waiting).toBe(false);
+    const other = buildFolders({
+      groups: groups(),
+      courses,
+      courseRows,
+      domains: domains(),
+      custom,
+      pending: { free1: "还继续吗？" },
+    }).find((folder) => folder.key === "other");
+    expect(other?.waiting).toBe(true);
+    expect(other?.rows.find((row) => row.file === "free1")?.waiting).toBe(true);
+    expect(other?.rows.find((row) => row.file === "dom1")?.waiting).toBeUndefined();
+  });
+});
+
 function searchFolders(): Folder[] {
   return [
     {
@@ -666,6 +693,7 @@ function searchFolders(): Folder[] {
       ],
       today: { label: "D5", full: "离散 D5", topic: "", busy: false, active: true, started: false, when: "today", open: vi.fn() },
       dot: "today",
+      waiting: false,
     },
     {
       key: "subject:ctm",
@@ -674,6 +702,7 @@ function searchFolders(): Folder[] {
       rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false, lesson: "D1", date: "11-16", topic: "" }],
       today: { label: "D1", full: "编程范式 D1", topic: "", busy: false, active: false, started: false, when: "today", open: vi.fn() },
       dot: "today",
+      waiting: false,
     },
   ];
 }

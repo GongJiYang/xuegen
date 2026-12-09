@@ -98,6 +98,7 @@ function fakeController(messages: ChatMessage[]): ChatController {
     compact: vi.fn(),
     send: vi.fn(),
     sendCommand: vi.fn(),
+    answerAsk: vi.fn(),
     preface: null,
     setPreface: vi.fn(),
     sendPreface: vi.fn(),

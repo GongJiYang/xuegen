@@ -18,6 +18,10 @@ import { composeOutgoing } from "./compose-outgoing.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
+import { askAnswerText } from "./ask.js";
+import { useTrackPendingAsk } from "./pending-asks.js";
+import { useAskNotify } from "./use-ask-notify.js";
+import type { AskOption } from "../../../shared/ask.js";
 import * as client from "../client.js";
 import type { ChatController } from "./chat-controller.js";
 export type { ChatController } from "./chat-controller.js";
@@ -30,6 +34,9 @@ export function useChat(
   disabledSkills: readonly string[] = [],
 ): ChatController {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
+  // #196: the sidebar dot and the background notification follow the transcript.
+  useTrackPendingAsk(state.messages, state.session?.sessionFile ?? null);
+  useAskNotify(state.messages);
   const refreshNoteRef = useRef<string | null>(null);
   const setRefreshNote = useCallback((note: string | null) => {
     refreshNoteRef.current = note;
@@ -294,6 +301,7 @@ export function useChat(
       systemNotes: threadNotes(state.systemNotes),
       compact,
       send,
+      answerAsk: (option: AskOption) => send(askAnswerText(option)),
       sendCommand,
       preface,
       setPreface,

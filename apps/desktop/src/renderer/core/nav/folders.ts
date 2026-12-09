@@ -30,6 +30,8 @@ export interface FolderRow {
   topic: string;
   /** 书的会话行（侧栏前面画书本图标）。 */
   book?: boolean;
+  /** #196: 学根在这个会话里等你答话。 */
+  waiting?: boolean | undefined;
 }
 
 export interface Folder {
@@ -56,6 +58,8 @@ export interface Folder {
     open: () => void;
   } | null;
   dot: "today" | "none";
+  /** #196: 这一组里任一会话在等答话。 */
+  waiting: boolean;
 }
 
 export interface CustomFolder {
@@ -74,6 +78,8 @@ export interface BuildFoldersInput {
   today?: string;
   /** 书页 slug → 科目 id（shelf.list 的 subject；#309）；不知道或没有科目为 null。 */
   bookSubjects?: Record<string, string | null>;
+  /** 会话文件 → 待答的问题（#196），来自 `usePendingAsks()`。 */
+  pending?: Record<string, string>;
 }
 
 /** The lesson part of a course label: after its last space, or the whole label. */
@@ -133,6 +139,7 @@ interface RowMeta {
 
 export function buildFolders(input: BuildFoldersInput): Folder[] {
   const { domains, custom } = input;
+  const pending = input.pending ?? {};
   const drafts = new Map<string, FolderDraft>();
   const rowMeta = new Map<string, RowMeta>();
   const todayDate = input.today ?? input.groups[0]?.date;
@@ -192,6 +199,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         date: group.date.slice(5),
         topic: "",
         ...(row.kind === "book" ? { book: true } : {}),
+        ...(pending[row.file] !== undefined ? { waiting: true } : {}),
       };
       // Today's 总控 session is the one on screen; earlier days' sessions stay
       // reachable under 「往日总控」 (collapsed, since no row is current/today).
@@ -303,6 +311,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       rows,
       today: today === null ? null : { ...today, started },
       dot: today !== null && today.when === "today" && today.label !== "" ? "today" : "none",
+      waiting: rows.some((row) => row.waiting === true),
     };
   });
 
