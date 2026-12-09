@@ -18,7 +18,7 @@ export default defineConfig({
     // React contract tests need a DOM; the pure Node modules ignore it.
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "evals/**/*.test.ts"],
     // The agent's `session.ts` imports Pi lazily, so tests of pure modules never
     // touch the SDK. Nothing here spawns Electron.
   },

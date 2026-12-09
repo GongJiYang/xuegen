@@ -1,0 +1,43 @@
+# 核心流程场景评测
+
+用**真模型**在合成库副本里跑固定场景，给每个流程一个「过 / 不过」和运行数据（模型调用次数、工具次数、token、耗时）。改技能、换模型、发版前后各跑一次，比结果有没有变差。对应设计准则 1「先评测后改」（#192）。
+
+## 跑
+
+```sh
+cd apps/desktop
+env -u NODE_OPTIONS npm run eval                 # 全部场景
+env -u NODE_OPTIONS npm run eval -- open-lesson  # 只跑一个
+env -u NODE_OPTIONS npm run eval -- --model deepseek/deepseek-chat
+```
+
+- 每次在 `os.tmpdir()` 下新建 `xuegen-eval-*/`：把 `e2e/fixture/vault` 复制成临时库，`home` 里只从真实 `~/.xuegen` 复制 `models.json` 与 `settings.json`（只读、不改），库做成 jj 仓库。
+- **不碰真实库**：`~/.xuegen`、`~/xuegen-data`、Obsidian、Anki 都不读写；跑的时候开着真实学根也没关系。
+- 需要本机已装 `jj`（收课场景要 jj 提交）和 `pdftotext`（加书场景读合成 PDF）；没有 `jj` 会直接报错退出。
+
+## 场景
+
+| 名字 | 做什么 | 主要检查 |
+|---|---|---|
+| `open-lesson` | 把 Epp 的 D5 排到今天，发今日卡「开课 →」的原话 | 运行 ok、回答点到 D5 / 逻辑等价、课程页一个字没变、读了 `course` 技能 |
+| `close-lesson` | 同一会话：学生作答 + `/收课` | 两轮 ok、Learning Record 多今天一条、写了 D5 的结果（完成或没过关都算流程走通）、jj 有「收课」提交、调了 `course_close` |
+| `add-book` | 新总控会话，发「加书」表单原话（Concrete Mathematics） | 运行 ok、只写 `wiki/shelf/.drafts/` 草稿、正式书页没出现、`bookshelf.mjs draft check` 退出 0 |
+
+`open-lesson` 和 `close-lesson` 串着跑（A 跑完不关会话，B 直接接着用）。
+
+## 花多久、多少 token
+
+一次全跑 4 轮模型调用（开课、作答、收课、加书）。实际耗时与 token 因模型而异，终端会打印每场景的 `llmCalls / 工具次数 / tokens / 耗时`，结果文件里也有。默认单轮超时 6 分钟，超时会 abort 并记 `timedOut`。
+
+## 结果
+
+- 终端：每个场景一张检查表 + 运行数据；全过 `eval: PASS` 退出码 0，有不过 `eval: FAIL` 退出码 1。
+- 存档：`evals/results/<YYYY-MM-DD-HHmm>-<provider>_<model>.json`，含 `startedAt / model / gitHead / scenarios[].checks / records`。`results/*.json` 已 gitignore，跨版本对比时自己保留。
+- 临时库：全过自动删；有不过会保留并打印路径，方便进去看文件到底变成什么样。
+
+## 加场景
+
+1. 在 `evals/scenarios.ts` 加原话（**从界面同一个纯函数 import**，不要另抄一份）和 `check*` 组合函数。
+2. 每项判定写成 `evals/checks.ts` 里的纯函数（入参是文件内容 / 运行记录，不读文件），并在 `evals/checks.test.ts` 加「过」「不过」各一个用例。
+3. 在 `evals/run.ts` 的 `SCENARIO_NAMES` 与主流程接上新场景。
+4. 不改 `src/`、不改技能；`setup` 只改临时副本。检查条件按真实结果写，跑不过是就写不过，别为了过而放宽。

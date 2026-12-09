@@ -3,3 +3,4 @@ out/
 *.tsbuildinfo
 dist/
 proof/
+evals/results/*.json
