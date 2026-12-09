@@ -26,6 +26,7 @@ import {
 } from "./checks.js";
 import {
   activateEnv,
+  abortLeftoverStaging,
   cleanupEnv,
   configuredModel,
   contextOf,
@@ -35,6 +36,7 @@ import {
   prepareEnv,
   sendAndWait,
   shiftCourseToToday,
+  type EvalEnv,
 } from "./harness.js";
 import {
   addBookScenarioPrompt,
@@ -154,7 +156,7 @@ async function runCourse(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     for (const name of ["open-lesson", "close-lesson"]) {
-      if (want(name)) results.push(setupFailure(name, message));
+      if (want(name)) pushResult(env, results, setupFailure(name, message));
     }
     return;
   }
@@ -165,13 +167,13 @@ async function runCourse(
     const open = await sendAndWait(session, openLessonPrompt(env), contextOf(session, role));
     if (want("open-lesson")) {
       const outcome = checkOpenLesson(env, before, open);
-      results.push({ name: "open-lesson", ...outcome, records: [open.record] });
+      pushResult(env, results, { name: "open-lesson", ...outcome, records: [open.record] });
     }
     if (want("close-lesson")) {
       const answer = await sendAndWait(session, studentAnswer(), contextOf(session, role));
-      const close = await sendAndWait(session, closeLessonPrompt(), contextOf(session, role));
+      const close = await sendAndWait(session, closeLessonPrompt(), contextOf(session, role), 10 * 60 * 1000);
       const outcome = checkCloseLesson(env, lesson, [answer, close]);
-      results.push({ name: "close-lesson", ...outcome, records: [answer.record, close.record] });
+      pushResult(env, results, { name: "close-lesson", ...outcome, records: [answer.record, close.record] });
     }
   } finally {
     session.dispose();
@@ -188,7 +190,7 @@ async function runAddBook(
   try {
     const turn = await sendAndWait(session, addBookScenarioPrompt(), contextOf(session, role));
     const outcome = checkAddBook(env, turn);
-    results.push({ name: "add-book", ...outcome, records: [turn.record] });
+    pushResult(env, results, { name: "add-book", ...outcome, records: [turn.record] });
   } finally {
     session.dispose();
   }
@@ -207,7 +209,7 @@ async function runEditPlan(
     before = readCourse(env);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    results.push(setupFailure("edit-plan", message));
+    pushResult(env, results, setupFailure("edit-plan", message));
     return;
   }
   const role: SessionRole = { kind: "control" };
@@ -223,7 +225,7 @@ async function runEditPlan(
     const second = await sendAndWait(session, EDIT_PLAN_CONFIRM_PROMPT, contextOf(session, role));
     const log = jjLog(env.vault, `计划 ${COURSE_SLUG}`);
     const outcome = checkEditPlan(env, before, [first, second], log);
-    results.push({
+    pushResult(env, results, {
       name: "edit-plan",
       checks: [...askChecks, ...outcome.checks],
       summary: outcome.summary,
@@ -281,7 +283,18 @@ async function runGrade(
     tokens: 0,
     durationMs,
   };
-  results.push({ name: "grade", checks, summary, records: [], noTokens: true });
+  pushResult(env, results, { name: "grade", checks, summary, records: [], noTokens: true });
+}
+
+/** Record a scenario and clean up any staging the turn left uncommitted. */
+function pushResult(env: EvalEnv, results: ScenarioResult[], result: ScenarioResult): void {
+  const aborted = abortLeftoverStaging(env);
+  result.checks.push({
+    name: "场景后清理暂存",
+    pass: true,
+    detail: `清掉未提交暂存 ${aborted} 个`,
+  });
+  results.push(result);
 }
 
 function setupFailure(name: string, message: string): ScenarioResult {

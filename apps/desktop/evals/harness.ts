@@ -287,6 +287,36 @@ export function draftCheck(vault: string, slug: string): { code: number; stderr:
   }
 }
 
+/** Run `course-close.mjs abort` on one staging directory. */
+export type AbortRunner = (stagingDir: string) => void;
+
+/**
+ * Remove `<workspace>/.close/*` directories that were never committed, so a
+ * timed-out close turn does not make the next scenario stop on leftover staging.
+ * Returns how many were aborted.
+ */
+export function abortLeftoverStaging(env: EvalEnv, runAbort: AbortRunner = defaultAbort): number {
+  const closeDir = join(env.workspace, ".close");
+  if (!existsSync(closeDir)) return 0;
+  let aborted = 0;
+  for (const entry of readdirSync(closeDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const stagingDir = join(closeDir, entry.name);
+    if (existsSync(join(stagingDir, "committed"))) continue;
+    runAbort(stagingDir);
+    aborted += 1;
+  }
+  return aborted;
+}
+
+function defaultAbort(stagingDir: string): void {
+  execFileSync(
+    process.execPath,
+    [join(repoRoot, "skills", "course", "course-close.mjs"), "abort", stagingDir],
+    { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+}
+
 /** Short commit id for the results archive. */
 export function gitHead(): string {
   try {
