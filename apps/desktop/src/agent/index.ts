@@ -32,6 +32,8 @@ import { stopSessionForRestart } from "./restart.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
 import { runExercise } from "./exercise.js";
+import { RunLog, runContextOf } from "./run-log-file.js";
+import { resolveHome } from "./environment.js";
 import type { ExerciseRequest } from "../shared/exercise.js";
 
 /**
@@ -59,6 +61,7 @@ class AgentHost {
   private models: ModelListPayload = { models: [] };
   private history: HistoryReplay = { messages: [], notes: [] };
   private role: SessionRole = { kind: "free" };
+  private readonly runLog = new RunLog(resolveHome());
 
   /** Post an event stamped with the session it belongs to. */
   private post(message: AgentToHostEvent): void {
@@ -136,6 +139,7 @@ class AgentHost {
   }
 
   private handleEvent(event: AgentSessionEvent): void {
+    this.runLog.onEvent(event, runContextOf(this.session, this.role));
     const mapped = mapPiEvent(this.mapperState, event, this.nextId);
     this.mapperState = mapped.state;
     for (const message of mapped.messages) this.post(message);
