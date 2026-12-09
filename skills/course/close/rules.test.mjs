@@ -3,6 +3,7 @@
 // 用例与夹具从 course-close.test.mjs 原样剪切/复制，断言一字未改。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   addedCompletedIds,
   addedDoneLines,
@@ -115,6 +116,13 @@ test("subjectOf：只取 Relationships 节里第一个 [[subjects/<s>]]", () => 
   assert.equal(subjectOf(coursePage({ subject: "- 无" }).replace("## Today", "## Today\n\n- [[subjects/x]]")), null);
   assert.equal(subjectOf("# 没有 Relationships 的页面\n"), null);
   assert.equal(subjectOf("## Relationships\n\n- [[courses/epp]]\n"), null);
+});
+
+test("subjectOf：合成库课程页 Relationships 能读出科目，收课才不报 owner", () => {
+  const courseText = (slug) =>
+    readFileSync(new URL(`../../../apps/desktop/e2e/fixture/vault/wiki/courses/${slug}.md`, import.meta.url), "utf8");
+  assert.equal(subjectOf(courseText("discrete-math-epp")), "discrete-math");
+  assert.equal(subjectOf(courseText("programming-paradigms")), "programming-paradigms");
 });
 
 test("ownedPrefixes：无科目时不放概念/卡片目录，有科目时放本科目的概念/卡片目录", () => {

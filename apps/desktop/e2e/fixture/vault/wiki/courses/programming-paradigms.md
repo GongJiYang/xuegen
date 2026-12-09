@@ -13,6 +13,10 @@
 - 当前位置：D5（2026-11-17 尚未开始）
 - 材料来源：计算机程序的构造和解释（SICP）Ch1–Ch6
 
+## Relationships
+
+- 科目：[[subjects/programming-paradigms]] · 周期：[[cycles/c1]]（主项）
+
 ## Overall Goals
 
 - [ ] 能用自己的话区分递归与迭代
