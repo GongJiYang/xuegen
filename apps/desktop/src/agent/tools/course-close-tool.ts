@@ -17,12 +17,28 @@
  */
 
 import { execFile } from "node:child_process";
-import { join } from "node:path";
-import type { AgentToolResult, ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type {
+  AgentToolResult,
+  ExtensionFactory,
+  ExtensionToolContext,
+} from "@earendil-works/pi-coding-agent";
+import { historyFromEntries } from "../history.js";
+import { lectureRawMarkdown } from "../lecture-raw.js";
+import { localDate } from "../run-log-file.js";
 import { readVaultRoot } from "../guard/facts.js";
 import { runScript, type RunExecFile } from "./run-script.js";
 
 export type { RunExecFile } from "./run-script.js";
+
+/** Writes one file, creating its folder; injectable so tests need no disk. */
+export type WriteLectureFile = (path: string, text: string) => void;
+
+export function defaultWriteLectureFile(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, "utf8");
+}
 
 export interface CourseCloseToolOptions {
   /** Repository root, where `skills/` lives. */
@@ -33,6 +49,8 @@ export interface CourseCloseToolOptions {
   cwd: string;
   /** Injectable for tests: the child spawn. Defaults to `node:child_process`'s. */
   execFile?: RunExecFile;
+  /** Injectable for tests: the lecture-raw write. Defaults to `node:fs`. */
+  writeFile?: WriteLectureFile;
 }
 
 /** The actions the tool schema accepts, in the order the flow uses them. */
@@ -62,6 +80,34 @@ export type CommitLabel = "收课" | "存档点" | "偏好";
 const COMMIT_LABELS: readonly CommitLabel[] = ["收课", "存档点", "偏好"];
 
 const SCRIPT = join("skills", "course", "course-close.mjs");
+
+const SLUG_RE = /^[a-z0-9-]+$/;
+
+/**
+ * Export the session transcript into the close staging directory (#414 1/4).
+ *
+ * It is written before the script's `commit`, so the raw text rides the same
+ * check/lock/jj commit as the rest of the close. Any failure here is the
+ * caller's to swallow: a missing transcript must never stop the close itself.
+ */
+export function saveLectureRaw(
+  staging: string,
+  sessionManager: ExtensionToolContext["sessionManager"],
+  writeFile: WriteLectureFile = defaultWriteLectureFile,
+  now: Date = new Date(),
+): string {
+  const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf8")) as { slug?: unknown };
+  const slug = manifest.slug;
+  if (typeof slug !== "string" || !SLUG_RE.test(slug)) {
+    throw new Error("manifest.json 里没有可用的 slug");
+  }
+  const sessionId = sessionManager.getSessionId();
+  const date = localDate(now);
+  const { messages } = historyFromEntries(sessionManager.getBranch(), "lecture");
+  const relative = join("wiki", "courses", slug, "lectures", "raw", `${date}-${sessionId.slice(0, 8)}.md`);
+  writeFile(join(staging, relative), lectureRawMarkdown({ messages, slug, date, sessionId }));
+  return relative;
+}
 
 /**
  * Map a tool call to the script's argv (always with `--json` so a failing
@@ -163,6 +209,21 @@ export function courseCloseArgs(
   }
 }
 
+/** Save the raw transcript, returning the note to append; never blocks the close. */
+function trySaveLectureRaw(
+  staging: string,
+  ctx: ExtensionToolContext | undefined,
+  writeFile: WriteLectureFile,
+): string {
+  if (ctx === undefined) return "";
+  try {
+    saveLectureRaw(staging, ctx.sessionManager, writeFile);
+    return "";
+  } catch (error) {
+    return `\n（原文没存上：${error instanceof Error ? error.message : String(error)}）`;
+  }
+}
+
 /**
  * The extension factory. Registered in `session.ts` after the guard so the
  * role check on `course_close` calls is already in place.
@@ -170,6 +231,7 @@ export function courseCloseArgs(
 export function createCourseCloseExtension(options: CourseCloseToolOptions): ExtensionFactory {
   // Read once: the option is a capability, not state that changes per call.
   const exec: RunExecFile = options.execFile ?? execFile;
+  const write: WriteLectureFile = options.writeFile ?? defaultWriteLectureFile;
   return async (pi) => {
     const { Type } = await import("typebox");
     pi.registerTool({
@@ -178,7 +240,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
       description:
         "收课事务：stage 开始暂存 → 在暂存目录里改文件 → check 校验 → commit 一次提交；check 输出里的 warnings 要先处理再 commit。" +
         "add 把已有页复制进暂存；abort 放弃；undo 撤销最近一次收课。shift 开课时顺延排期（一步完成暂存、校验、提交），并返回开课要用的 brief：今天这节、下一节、主项/辅助、Key Facts、Next Session、最新一条记录、讲解偏好（profile 与科目页）、课后读日期、书。snapshot 在暂存里生成收课截图（沙盒外跑，bash 起不了 Chrome）。after-read 把课后读写进本课链着的书页（课程页不再写课后读）。课程页和概念页只能经这个工具写；本科目页用 add 复制进来后只许改它的「讲解偏好」一节（commit 带 label 偏好）。" +
-        "stage 返回的 brief 里有今天这节、记录编号、课后读日期、要不要归档、概念目录，直接用，不用再翻文件。archive 把超出 2 条的旧学习记录挪进按月归档并写好归档行。",
+        "stage 返回的 brief 里有今天这节、记录编号、课后读日期、要不要归档、概念目录，直接用，不用再翻文件。archive 把超出 2 条的旧学习记录挪进按月归档并写好归档行。commit（收课）时会把这节课的对话原文一并存进 `wiki/courses/<课>/lectures/raw/`。",
       parameters: Type.Object({
         action: Type.Union(
           [
@@ -224,16 +286,42 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
           Type.String({ description: "after-read 用：排在哪天读（YYYY-MM-DD，必填）" }),
         ),
       }),
-      async execute(_toolCallId, params): Promise<AgentToolResult<undefined>> {
+      async execute(
+        _toolCallId: string,
+        params: {
+          action: CloseAction;
+          slug?: string | undefined;
+          staging?: string | undefined;
+          path?: string | undefined;
+          today?: string | undefined;
+          end?: string | undefined;
+          label?: string | undefined;
+          report?: string | undefined;
+          out?: string | undefined;
+          pages?: string | undefined;
+          date?: string | undefined;
+        },
+        _signal?: AbortSignal,
+        _onUpdate?: unknown,
+        ctx?: ExtensionToolContext,
+      ): Promise<AgentToolResult<undefined>> {
         const vault = readVaultRoot(options.home);
         if (vault === null) {
           throw new Error("读不到库的位置（wiki.json 缺失或没有 root）；先选好库再收课。");
         }
         const args = courseCloseArgs(params, vault, options.cwd);
+        let lectureNote = "";
+        if (
+          params.action === "commit" &&
+          params.staging !== undefined &&
+          (params.label === undefined || params.label === "收课")
+        ) {
+          lectureNote = trySaveLectureRaw(params.staging, ctx, write);
+        }
         const { ok, stdout, stderr, message } = await runScript(exec, options.repo, SCRIPT, args);
         // A failed check exits 1 with the problems JSON on stdout; stderr only
         // fills in when the script failed before printing anything.
-        const text = stdout || stderr || message;
+        const text = (stdout || stderr || message) + lectureNote;
         return ok
           ? { content: [{ type: "text", text }], details: undefined }
           : { content: [{ type: "text", text }], details: undefined, isError: true };

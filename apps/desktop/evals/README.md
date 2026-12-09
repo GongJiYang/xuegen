@@ -9,6 +9,7 @@ cd apps/desktop
 env -u NODE_OPTIONS npm run eval                 # 全部场景
 env -u NODE_OPTIONS npm run eval -- open-lesson  # 只跑一个
 env -u NODE_OPTIONS npm run eval -- --model deepseek/deepseek-chat
+env -u NODE_OPTIONS npm run eval -- close-lesson --keep   # 全过也保留临时库，方便看文件
 ```
 
 - 每次在 `os.tmpdir()` 下新建 `xuegen-eval-*/`：把 `e2e/fixture/vault` 复制成临时库，`home` 里只从真实 `~/.xuegen` 复制 `models.json` 与 `settings.json`（只读、不改），库做成 jj 仓库。
@@ -38,7 +39,7 @@ env -u NODE_OPTIONS npm run eval -- --model deepseek/deepseek-chat
 
 - 终端：每个场景一张检查表 + 运行数据；全过 `eval: PASS` 退出码 0，有不过 `eval: FAIL` 退出码 1。
 - 存档：`evals/results/<YYYY-MM-DD-HHmm>-<provider>_<model>.json`，含 `startedAt / model / gitHead / scenarios[].checks / records`。`results/*.json` 已 gitignore，跨版本对比时自己保留。
-- 临时库：全过自动删；有不过会保留并打印路径，方便进去看文件到底变成什么样。
+- 临时库：全过自动删；有不过会保留并打印路径；加 `--keep` 则全过也保留，方便进去看文件到底变成什么样。
 
 ## 加场景
 
