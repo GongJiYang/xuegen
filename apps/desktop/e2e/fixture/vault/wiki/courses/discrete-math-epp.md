@@ -13,6 +13,10 @@
 - 当前位置：D5（11-16 未学）
 - 材料来源：离散数学（Epp, 5th ed）§1–§5
 
+## Relationships
+
+- 科目：[[subjects/discrete-math]] · 周期：[[cycles/c1]]（主项）
+
 ## Overall Goals
 
 - [ ] 能把一段自然语言论证改写成带量词的命题
