@@ -43,6 +43,7 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     disabled: false,
     onSend: vi.fn(),
     onStop: vi.fn(),
+    onRetract: vi.fn(),
     carriedDraft: null,
     onCarriedDraftTaken: vi.fn(),
     commandsOpen: false,
@@ -116,30 +117,49 @@ describe("Bear composer", () => {
     expect((field as HTMLTextAreaElement).value).toBe("你好");
   });
 
-  it("does not stop on an Escape that cancels an IME composition", async () => {
-    const onStop = vi.fn(() => "hello");
-    render(<Composer {...baseProps({ streaming: true, onStop })} />);
+  it("does not retract on an Escape that cancels an IME composition", async () => {
+    const onRetract = vi.fn(() => "hello");
+    render(<Composer {...baseProps({ streaming: true, onRetract })} />);
     const field = screen.getByRole("textbox");
     fireEvent.keyDown(field, { key: "Escape", isComposing: true });
     fireEvent.keyDown(field, { key: "Escape", keyCode: 229 });
-    expect(onStop).not.toHaveBeenCalled();
+    expect(onRetract).not.toHaveBeenCalled();
     expect((field as HTMLTextAreaElement).value).toBe("");
   });
 
-  it("stops on Escape even when the field has text", async () => {
+  it("takes back on Escape even when the field has text", async () => {
+    const onRetract = vi.fn(() => null);
     const onStop = vi.fn(() => null);
-    render(<Composer {...baseProps({ streaming: true, onStop })} />);
+    render(<Composer {...baseProps({ streaming: true, onRetract, onStop })} />);
     await userEvent.type(screen.getByRole("textbox"), "还在写");
     await userEvent.keyboard("{Escape}");
-    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    expect(onStop).not.toHaveBeenCalled();
     // Nothing to put back, so the draft stays in the field.
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("还在写");
   });
 
-  it("puts what a stop hands back into an empty field", async () => {
+  it("puts what a retract hands back into an empty field", async () => {
+    const onRetract = vi.fn(() => "排队话");
+    render(<Composer {...baseProps({ streaming: true, onRetract })} />);
+    const field = screen.getByRole("textbox");
+    field.focus();
+    await userEvent.keyboard("{Escape}");
+    expect((field as HTMLTextAreaElement).value).toBe("排队话");
+  });
+
+  it("does not retract on Escape while idle", async () => {
+    const onRetract = vi.fn(() => null);
+    render(<Composer {...baseProps({ onRetract })} />);
+    screen.getByRole("textbox").focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onRetract).not.toHaveBeenCalled();
+  });
+
+  it("puts what a retract hands back into an empty field too", async () => {
     const onInput = vi.fn();
-    const onStop = vi.fn(() => "hello");
-    render(<Composer {...baseProps({ streaming: true, onStop, onInput })} />);
+    const onRetract = vi.fn(() => "hello");
+    render(<Composer {...baseProps({ streaming: true, onRetract, onInput })} />);
     const field = screen.getByRole("textbox");
     field.focus();
     await userEvent.keyboard("{Escape}");
@@ -150,19 +170,24 @@ describe("Bear composer", () => {
 
   it("puts what a stop hands back from the ■ button too", async () => {
     const onStop = vi.fn(() => "hello");
-    render(<Composer {...baseProps({ streaming: true, onStop })} />);
-    await userEvent.click(screen.getByRole("button", { name: strings.input.stop }));
+    const onRetract = vi.fn(() => null);
+    render(<Composer {...baseProps({ streaming: true, onStop, onRetract })} />);
+    const stop = screen.getByRole("button", { name: strings.input.stop });
+    expect(stop.getAttribute("title")).toBe(strings.input.stopTitle);
+    await userEvent.click(stop);
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onRetract).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("hello");
   });
 
   it("puts a withdrawn message in front of a draft the field already has", async () => {
     const onInput = vi.fn();
-    const onStop = vi.fn(() => "B");
-    render(<Composer {...baseProps({ streaming: true, onStop, onInput })} />);
+    const onRetract = vi.fn(() => "B");
+    render(<Composer {...baseProps({ streaming: true, onRetract, onInput })} />);
     const field = screen.getByRole("textbox") as HTMLTextAreaElement;
     await userEvent.type(field, "新写的");
     await userEvent.keyboard("{Escape}");
-    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onRetract).toHaveBeenCalledTimes(1);
     // The withdrawn message was already removed from the transcript, so dropping
     // it would lose it: it goes in front of the draft instead.
     expect(field.value).toBe("B\n新写的");
@@ -178,24 +203,26 @@ describe("Bear composer", () => {
     const field = screen.getByRole("textbox") as HTMLTextAreaElement;
     await userEvent.type(field, "草稿");
     expect(onCarriedDraftTaken).not.toHaveBeenCalled();
-    rerender(<Composer {...baseProps({ carriedDraft: "排队那句", onInput, onCarriedDraftTaken })} />);
-    await waitFor(() => expect(field.value).toBe("排队那句\n草稿"));
-    expect(onInput).toHaveBeenLastCalledWith("排队那句\n草稿");
+    rerender(<Composer {...baseProps({ carriedDraft: "原话", onInput, onCarriedDraftTaken })} />);
+    await waitFor(() => expect(field.value).toBe("原话\n草稿"));
+    expect(onInput).toHaveBeenLastCalledWith("原话\n草稿");
     expect(onCarriedDraftTaken).toHaveBeenCalledTimes(1);
     // Core clears the value after taking it: a re-render must not put it in again.
     rerender(<Composer {...baseProps({ carriedDraft: null, onInput, onCarriedDraftTaken })} />);
-    expect(field.value).toBe("排队那句\n草稿");
+    expect(field.value).toBe("原话\n草稿");
     expect(onCarriedDraftTaken).toHaveBeenCalledTimes(1);
   });
 
   it("let Escape close the / menu instead of stopping", async () => {
     const onStop = vi.fn();
+    const onRetract = vi.fn(() => null);
     const onCloseCommands = vi.fn();
-    render(<Composer {...baseProps({ streaming: true, onStop, commandsOpen: true, onCloseCommands })} />);
+    render(<Composer {...baseProps({ streaming: true, onStop, onRetract, commandsOpen: true, onCloseCommands })} />);
     screen.getByRole("textbox").focus();
     await userEvent.keyboard("{Escape}");
     expect(onCloseCommands).toHaveBeenCalledTimes(1);
     expect(onStop).not.toHaveBeenCalled();
+    expect(onRetract).not.toHaveBeenCalled();
   });
 
   it("moves the / menu selection with arrows and runs it on Enter", async () => {

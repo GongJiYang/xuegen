@@ -48,6 +48,8 @@ export function useChat(
   // The ref mirrors the state so `send` reads it synchronously.
   const [preface, setPrefaceState] = useState<string | null>(null);
   const prefaceRef = useRef<string | null>(null);
+  // The words the agent hands back after a retract; once only, through carriedDraft.
+  const [retractedDraft, setRetractedDraft] = useState<string | null>(null);
   const setPreface = useCallback((text: string | null) => {
     prefaceRef.current = text;
     setPrefaceState(text);
@@ -105,15 +107,32 @@ export function useChat(
     return withdrawQueued();
   }, [withdrawQueued]);
 
+  // Esc / 「撤回这句」: take back the last question and its answer; the agent
+  // replies with the words (`retracted`), and queued ones come back right away.
+  const retract = useCallback((): string | null => {
+    client.send({ type: "retract", sessionId: sessionIdRef.current });
+    return withdrawQueued();
+  }, [withdrawQueued]);
+
   // Every session switch goes through this guard so a mid-answer click asks
   // first (batch-switch-guard): confirm stops the answer via `stop` and runs the
   // held switch on the settled snapshot below.
   const switchGuard = useSwitchGuard({ streamingRef, stop: stop });
   const { onStateSnapshot } = switchGuard;
 
+  // One draft at a time: a retracted question wins over words a switch carried.
+  const takeCarriedDraft = useCallback((): void => {
+    if (retractedDraft !== null) {
+      setRetractedDraft(null);
+      return;
+    }
+    switchGuard.takeCarriedDraft();
+  }, [retractedDraft, switchGuard]);
+
   useEffect(() => {
     const unsubscribe = client.subscribe((event: AgentToHostMessage) => {
       dispatch({ kind: "agent-event", event });
+      if (event.type === "retracted") setRetractedDraft(event.text);
       if (event.type === "state" || event.type === "ready") {
         const streaming = event.state.streaming;
         // Pi takes queued messages in order, so the ones it has started are at the front.
@@ -246,6 +265,7 @@ export function useChat(
 
   return useMemo(() => {
     const streaming = state.session?.streaming ?? state.messages.some((message) => message.streaming);
+    const lastMessage = state.messages.at(-1);
     const lastUser = [...state.messages].reverse().find((message) => message.role === "user");
     const retry = (): void => {
       if (lastUser)
@@ -281,13 +301,15 @@ export function useChat(
       setRefreshNote,
       setOnceNote,
       stop,
+      retract,
+      lastAnswerId: lastMessage?.role === "assistant" ? lastMessage.id : null,
       retry,
       newSession,
       continueSession,
       openSession,
       pendingSwitch: switchGuard.pendingSwitch,
-      carriedDraft: switchGuard.carriedDraft,
-      takeCarriedDraft: switchGuard.takeCarriedDraft,
+      carriedDraft: retractedDraft ?? switchGuard.carriedDraft,
+      takeCarriedDraft,
       guardSwitch: switchGuard.guardSwitch,
       confirmSwitch: switchGuard.confirmSwitch,
       cancelSwitch: switchGuard.cancelSwitch,
@@ -308,6 +330,9 @@ export function useChat(
     setRefreshNote,
     setOnceNote,
     stop,
+    retract,
+    retractedDraft,
+    takeCarriedDraft,
     newSession,
     continueSession,
     openSession,

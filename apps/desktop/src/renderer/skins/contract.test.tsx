@@ -183,6 +183,7 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
           disabled={false}
           onSend={noop}
           onStop={() => null}
+          onRetract={() => null}
           carriedDraft={null}
           onCarriedDraftTaken={noop}
           commandsOpen={false}

@@ -17,9 +17,11 @@ export interface AnswerStatusProps {
   /** Whether the answer has any text above (draws the divider). */
   hasText: boolean;
   onRetry(): void;
+  /** 「撤回这句」, only on the last answer. */
+  onRetract?: (() => void) | undefined;
 }
 
-export function AnswerStatus({ raw, hasText, onRetry }: AnswerStatusProps): JSX.Element {
+export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusProps): JSX.Element {
   const { summary, detail } = translateModelError(raw);
   const [open, setOpen] = useState(false);
 
@@ -47,6 +49,21 @@ export function AnswerStatus({ raw, hasText, onRetry }: AnswerStatusProps): JSX.
           >
             {strings.chat.answerAgain}
           </button>
+          {onRetract && (
+            <>
+              <span className="bear-answer-status-sep bear-answer-status-act" aria-hidden="true">
+                ·
+              </span>
+              <button
+                type="button"
+                className="bear-answer-status-link bear-answer-status-act"
+                title={strings.chat.retractTitle}
+                onClick={onRetract}
+              >
+                {strings.chat.retract}
+              </button>
+            </>
+          )}
           <span className="bear-answer-status-sep bear-answer-status-act" aria-hidden="true">
             ·
           </span>

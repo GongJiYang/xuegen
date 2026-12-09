@@ -104,6 +104,8 @@ function fakeController(messages: ChatMessage[]): ChatController {
     setRefreshNote: vi.fn(),
     setOnceNote: vi.fn(),
     stop: () => null,
+    retract: () => null,
+    lastAnswerId: null,
     retry: vi.fn(),
     newSession: vi.fn(),
     continueSession: vi.fn(),

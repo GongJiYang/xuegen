@@ -310,13 +310,13 @@ export function App() {
           activity={activity}
           pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open} book={bookSession.panel.view} onBookAsk={bookSession.panel.ask} onBookDigest={bookSession.panel.digest} termReader={terms.termReader}
           renderMessage={(message, thinking) => (
-            <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry}
+            <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry} onRetract={message.id === controller.lastAnswerId ? controller.retract : undefined}
               exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />
           )}
         />
         <Composer
           streaming={controller.streaming} disabled={controller.disabled}
-          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop}
+          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop} onRetract={controller.retract}
           carriedDraft={bookSession.panel.draft ?? controller.carriedDraft}
           onCarriedDraftTaken={bookSession.takeDraft}
           commandsOpen={slash.open}

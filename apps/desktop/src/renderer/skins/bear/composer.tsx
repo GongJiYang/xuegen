@@ -6,8 +6,8 @@
  * ＋ button that opens the `/` menu, the course chips and a model chip, and a
  * round send button (↑) that turns into ■ stop while 学根 answers with nothing
  * typed. Answering a 「检查理解」 question shows a strip at the top of the card.
- * Behaviour matches Chicago's: Enter sends, Shift+Enter wraps, Escape stops a
- * running answer (with the field's text left untouched), the `/` menu takes
+ * Behaviour matches Chicago's: Enter sends, Shift+Enter wraps, Escape takes back
+ * the running question (its words return to the field, in front of the draft), the `/` menu takes
  * over arrows/Enter/Escape while open, a `/skill:` command inserts into the
  * field, and an unknown `/xxx` is never sent to the model. A stop puts
  * withdrawn queued messages back into an empty field, and so does a confirmed
@@ -66,7 +66,7 @@ export function Composer({
   streaming,
   disabled,
   onSend,
-  onStop,
+  onStop, onRetract,
   carriedDraft,
   onCarriedDraftTaken,
   commandsOpen,
@@ -168,9 +168,9 @@ export function Composer({
     [hasText, value, write],
   );
 
-  /** Stop the answer and put withdrawn queued messages back into the field. */
-  function stopAndRestore(): void {
-    const back = onStop();
+  /** Stop (■) or take back (Esc) the answer; put withdrawn queued messages back into the field. */
+  function stopAndRestore(how: () => string | null = onStop): void {
+    const back = how();
     if (!back) return;
     restore(back);
   }
@@ -216,11 +216,11 @@ export function Composer({
         return;
       }
     }
-    // Escape stops a running answer whether or not the field has text, so a
-    // draft never blocks a stop; a `/` menu still gets its own Escape first.
+    // Escape takes back the question being answered (user 12-05): the words
+    // come back through carriedDraft once the agent confirms; a `/` menu still gets its own Escape first.
     if (event.key === "Escape" && streaming) {
       event.preventDefault();
-      stopAndRestore();
+      stopAndRestore(onRetract);
       return;
     }
     if (event.key === "Enter" && !event.shiftKey) {
@@ -321,7 +321,7 @@ export function Composer({
           <span className="bear-cbar-sp" aria-hidden="true" />
           <ModelChip />
           {showStop ? (
-            <button type="button" className="bear-csend is-stop" aria-label={strings.input.stop} onClick={stopAndRestore}>
+            <button type="button" className="bear-csend is-stop" aria-label={strings.input.stop} title={strings.input.stopTitle} onClick={() => stopAndRestore()}>
               <StopIcon />
             </button>
           ) : (

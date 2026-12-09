@@ -265,7 +265,7 @@ export function UserMessage({ message, body, styleTag, actionLabel }: UserMessag
 
 export function AssistantMessage({
   message,
-  onRetry,
+  onRetry, onRetract,
   nodes,
   streaming,
   renderContent,
@@ -282,7 +282,7 @@ export function AssistantMessage({
         <div key={index}>{renderContent(node, streaming)}</div>
       ))}
       {message.errorMessage && <RetryLine message={message} />}
-      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} hasText={nodes.length > 0} onRetry={onRetry} />}
+      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} hasText={nodes.length > 0} onRetry={onRetry} onRetract={onRetract} />}
     </article>
   );
 }

@@ -190,7 +190,7 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
       // A stop cleared these queued user messages before Pi ever answered them.
       return { ...state, messages: state.messages.filter((m) => !event.ids.includes(m.id)) };
     case "retracted":
-      // The composer's Esc wiring (next batch) puts the returned text back.
+      // useChat puts the words back into the composer; history already rebuilt the thread.
       return state;
     case "context-usage":
       return { ...state, contextUsage: event };

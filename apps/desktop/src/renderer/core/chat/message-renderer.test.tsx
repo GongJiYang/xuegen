@@ -425,3 +425,28 @@ describe("MessageRenderer smooth reveal", () => {
     expect(shownLength()).toBe(markdown.length);
   });
 });
+
+describe("MessageRenderer retract wiring", () => {
+  it("passes onRetract through to the assistant slot", () => {
+    const seen: AssistantMessageProps[] = [];
+    function RecordingAssistant(props: AssistantMessageProps) {
+      seen.push(props);
+      return null;
+    }
+    const slots = { ...fakeSlots, AssistantMessage: RecordingAssistant } as unknown as SkinSlots;
+    const onRetract = vi.fn();
+    render(
+      <MessageRenderer
+        slots={slots}
+        content={fakeContent}
+        message={assistant("答案")}
+        thinking={false}
+        onRetry={() => undefined}
+        onRetract={onRetract}
+        exerciseStatus={() => "open"}
+        onExerciseOpen={() => undefined}
+      />,
+    );
+    expect(seen.at(-1)?.onRetract).toBe(onRetract);
+  });
+});
