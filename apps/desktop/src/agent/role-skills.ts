@@ -1,5 +1,5 @@
 /**
- * Which of the repository's eleven skills each session role loads, and the one
+ * Which of the repository's twelve skills each session role loads, and the one
  * sentence that tells the model what this session is for (12-05), plus where
  * the vault is (12-07: without it 总控 guessed `wiki/` under the workspace).
  *
@@ -22,12 +22,13 @@ export const BUILTIN_SKILLS = [
   "domain",
   "article",
   "plan-intake",
+  "lecture-notes",
 ] as const;
 
 /** The built-in skills each role loads (user-installed skills are always kept). */
 export const ROLE_SKILLS: Record<SessionRole["kind"], readonly string[]> = {
   control: ["cycle-plan", "course", "course-board", "calendar", "reading", "wiki-save", "plan-intake"],
-  course: ["course", "teach", "diagram", "wiki-save"],
+  course: ["course", "teach", "diagram", "wiki-save", "lecture-notes"],
   domain: ["domain", "diagram", "wiki-save"],
   free: ["teach", "reading", "diagram", "wiki-save", "article"],
   book: ["reading", "teach", "wiki-save"],

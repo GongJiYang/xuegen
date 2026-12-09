@@ -156,6 +156,16 @@ describe("courseCloseArgs — 一个动作一条 argv", () => {
     ).toEqual(["commit", "/home/learning/.close/discrete-math-epp-1", "--label", "偏好", "--json"]);
   });
 
+  it("commit passes --label 讲义 before --json (lecture-notes writing a lecture)", () => {
+    expect(
+      courseCloseArgs(
+        { action: "commit", staging: "/home/learning/.close/discrete-math-epp-1", label: "讲义" },
+        VAULT,
+        CWD,
+      ),
+    ).toEqual(["commit", "/home/learning/.close/discrete-math-epp-1", "--label", "讲义", "--json"]);
+  });
+
   it("label is ignored by actions other than commit", () => {
     expect(
       courseCloseArgs(
@@ -246,10 +256,10 @@ describe("courseCloseArgs — 一个动作一条 argv", () => {
     ]);
   });
 
-  it("commit still rejects a label outside 收课/存档点/偏好", () => {
+  it("commit still rejects a label outside 收课/存档点/偏好/讲义", () => {
     expect(() =>
       courseCloseArgs({ action: "commit", staging: "/s", label: "随便" }, VAULT, CWD),
-    ).toThrow(/label 只能是 收课、存档点 或 偏好/);
+    ).toThrow(/label 只能是 收课、存档点、偏好 或 讲义/);
   });
 
   it("throws a Chinese error naming the missing field", () => {
@@ -426,13 +436,14 @@ describe("course_close — commit 收课时存原文 (#414)", () => {
     }
   });
 
-  it("存档点、偏好与 check 都不写原文", async () => {
+  it("存档点、偏好、讲义与 check 都不写原文", async () => {
     const home = homeWithVault(VAULT);
     const staging = stagingWithManifest();
     try {
       for (const params of [
         { action: "commit" as const, staging, label: "存档点" },
         { action: "commit" as const, staging, label: "偏好" },
+        { action: "commit" as const, staging, label: "讲义" },
         { action: "check" as const, staging },
       ]) {
         const { writes, writeFile } = recorder();
