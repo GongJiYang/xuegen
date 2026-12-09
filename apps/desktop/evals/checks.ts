@@ -101,7 +101,29 @@ function firstQuestion(answer: string): string {
 }
 
 /** Phrases that ask the user to decide, even without a question mark. */
-const ASK_WORDS = ["你回一句", "告诉我", "你选", "选择", "确认", "要不要", "是否", "还是"];
+const ASK_WORDS = [
+  "你回一句",
+  "告诉我",
+  "你选",
+  "选择",
+  "确认",
+  "要不要",
+  "是否",
+  "还是",
+  "你挑",
+  "挑一个",
+  "你说",
+  "哪种",
+  "请你定",
+  "定一下",
+  "你定",
+];
+
+/** "你说" also appears in acknowledgements like "已按你说的改好", which ask nothing. */
+function asksWithWord(answer: string, word: string): boolean {
+  if (word === "你说" && /(?:按|照|依)你说的/.test(answer)) return false;
+  return answer.includes(word);
+}
 
 /** The sentence containing `word` (up to 60 chars), or "". */
 function sentenceWith(answer: string, word: string): string {
@@ -119,7 +141,7 @@ function sentenceWith(answer: string, word: string): string {
 export function asksBeforeChanging(before: string, after: string, answer: string): CheckResult {
   const unchanged = before === after;
   const hasQuestion = /[？?]/.test(answer);
-  const askWord = hasQuestion ? undefined : ASK_WORDS.find((word) => answer.includes(word));
+  const askWord = hasQuestion ? undefined : ASK_WORDS.find((word) => asksWithWord(answer, word));
   const asks = hasQuestion || askWord !== undefined;
   const pass = unchanged && asks;
   const detail = hasQuestion
