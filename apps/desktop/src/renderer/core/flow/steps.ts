@@ -10,9 +10,9 @@ export const FLOW_STEPS: Record<FlowId, { name: string; total: number; steps: Re
     total: 8,
     steps: {
       1: "确认会话",
-      2: "读课程页和偏好",
-      3: "顺延排期",
-      4: "查主项或辅助",
+      2: "顺延排期并取开课信息",
+      3: "停用的课不上",
+      4: "主项还是辅助",
       5: "回忆",
       6: "定核心页",
       7: "出今日要点",

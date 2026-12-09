@@ -30,7 +30,7 @@ function renderSteps() {
 describe("TurnSteps", () => {
   it("按步骤显示小标题，讲课中的代码进「讲课中」", () => {
     renderSteps();
-    expect(screen.getByText("2 · 读课程页和偏好")).toBeTruthy();
+    expect(screen.getByText("2 · 顺延排期并取开课信息")).toBeTruthy();
     expect(screen.getByText("6 · 定这节要读的页")).toBeTruthy();
     expect(screen.getByText("讲课中")).toBeTruthy();
   });

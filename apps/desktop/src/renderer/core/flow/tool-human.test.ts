@@ -52,7 +52,7 @@ const rows: Row[] = [
     argsSummary: '{"action":"shift","slug":"ctm","today":"2026-11-17"}',
     text: "顺延排期",
     kind: "shift",
-    step: { open: 3 },
+    step: { open: 2 },
   },
   {
     toolName: "bash",
