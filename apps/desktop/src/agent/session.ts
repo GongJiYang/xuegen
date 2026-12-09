@@ -31,6 +31,7 @@ import { enabledSkillDirs, readDisabledSkills } from "./skill-paths.js";
 import { withTransientRetry } from "./transient-error.js";
 import { createGuardExtension } from "./guard/extension.js";
 import { guardRoots, nodePathFacts, readVaultRoot } from "./guard/facts.js";
+import { createUntrustedExtension } from "./guard/untrusted.js";
 import { canonicalParts, expandTilde } from "./guard/path.js";
 import { inferSessionRole } from "./guard/session-role.js";
 import { createSandboxRunner } from "./sandbox/runner.js";
@@ -193,6 +194,9 @@ export async function createXuegenSession(
     // handler.
     extensionFactories: [
       { name: "guard", factory: guard },
+      // Mark outside text (book / web / paper / raw files) as data before the
+      // model reads it (#194).
+      { name: "untrusted", factory: createUntrustedExtension() },
       // The close tool registers after the guard so `course_close` calls are
       // already judged by the role rules; it runs the script itself, off bash.
       { name: "course-close", factory: createCourseCloseExtension({ repo: repoRoot, home, cwd }) },
