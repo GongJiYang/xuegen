@@ -124,8 +124,9 @@ export interface SessionsView {
   onOpenChange(open: boolean): void;
   status: "loading" | "ready" | "error";
   groups: SessionGroup[];
-  onPick(file: string): void;
-  onNew(): void;
+  /** 总控会话文件（`settings.controlSessions` 的值，#196）：会话列表可能还没拉到新会话，侧栏照这份名单查待答。 */
+  controlFiles?: string[];
+  onPick(file: string): void; onNew(): void;
   /** 「＋」 popover's 开一门课 rows (Bear); absent = not shown. */
   courses?: OpenCourseRow[];
   /** Open a course's today session — the same as 「开课 →」 on the 总控 card. */

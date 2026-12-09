@@ -14,13 +14,18 @@ export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
   const { card, onPick, onSend } = slot;
 
   if (card.state === "answered") {
+    // 点选项发出的回答带「我选：」；折成一行时去掉，只留选了什么。
+    const answer = card.answer ?? "";
+    const shown = answer.startsWith(askStrings.answerPrefix)
+      ? answer.slice(askStrings.answerPrefix.length)
+      : answer;
     return (
       <p className="bear-ask bear-ask-done">
         {askStrings.answered} · {card.view.question}
-        {card.answer !== null && card.answer !== "" && (
+        {shown !== "" && (
           <>
             {" → "}
-            <b>{card.answer}</b>
+            <b>{shown}</b>
           </>
         )}
       </p>

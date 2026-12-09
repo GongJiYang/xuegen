@@ -6429,6 +6429,6 @@
 [data-skin="bear"] .bear-ask-foot { font-size: 12px; color: var(--faint); margin: 8px 0 0; }
 [data-skin="bear"] .bear-ask-done { padding: 8px 14px; color: var(--soft); font-size: 13px; }
 [data-skin="bear"] .bear-ask-done b { color: var(--ink); font-weight: 600; }
-[data-skin="bear"] .bear-side-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-9); margin-left: auto; flex: none; }
 /* 问这门课的旧容器也用 .bear-ask；上面的卡片样式只给 section（问题卡），这里把 div 还原成原来的整宽容器。 */
 [data-skin="bear"] div.bear-ask { border: 0; border-radius: 0; background: transparent; padding: 0; margin: 0 auto; max-width: none; font-family: inherit; font-size: inherit; }
+[data-skin="bear"] .bear-side-ask { margin-left: auto; flex: none; font-size: 12px; line-height: 16px; padding: 0 6px; border-radius: 999px; color: var(--accent-11); background: var(--accent-3); }

@@ -69,7 +69,7 @@ describe("AskCard waiting", () => {
 });
 
 describe("AskCard answered", () => {
-  it("折成一行「问你一下 · 问题 → 答案」", () => {
+  it("折成一行「问你一下 · 问题 → 答案」，答案里的「我选：」前缀去掉", () => {
     render(
       <AskCard
         slot={slot({ toolCallId: "t1", view, state: "answered", answer: "我选：两门对调" })}
@@ -78,7 +78,18 @@ describe("AskCard answered", () => {
     const done = document.querySelector(".bear-ask-done");
     expect(done?.textContent).toContain(askStrings.answered);
     expect(done?.textContent).toContain(view.question);
-    expect(done?.querySelector("b")?.textContent).toBe("我选：两门对调");
+    expect(done?.querySelector("b")?.textContent).toBe("两门对调");
+    expect(done?.textContent).not.toContain(askStrings.answerPrefix);
+  });
+
+  it("自己写的答案没有前缀时原样显示", () => {
+    render(
+      <AskCard
+        slot={slot({ toolCallId: "t1", view, state: "answered", answer: "换个时间" })}
+      />,
+    );
+    const done = document.querySelector(".bear-ask-done");
+    expect(done?.querySelector("b")?.textContent).toBe("换个时间");
   });
 
   it("答案为空时只显示问题", () => {

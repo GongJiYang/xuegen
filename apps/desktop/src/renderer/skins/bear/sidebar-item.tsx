@@ -13,10 +13,11 @@ export function Item(props: {
   disabled?: boolean;
   collapsed: boolean;
   badge?: { text: string; warn: boolean; due?: boolean } | undefined;
-  dot?: boolean;
+  /** #196: 学根在这个会话里等你答话（待答小标签；有它时不画角标）。 */
+  asking?: boolean;
   onClick?: (() => void) | undefined;
 }): ReactElement {
-  const { label, icon, active = false, disabled = false, collapsed, badge, dot = false, onClick } = props;
+  const { label, icon, active = false, disabled = false, collapsed, badge, asking = false, onClick } = props;
   return (
     <button
       type="button"
@@ -30,8 +31,12 @@ export function Item(props: {
         {icon}
       </span>
       {!collapsed && <span className="bear-side-text">{label}</span>}
-      {dot && <span className="bear-side-dot" aria-label={askStrings.waitingDot} />}
-      {!collapsed && badge !== undefined && (
+      {asking && (
+        <span className="bear-side-ask" aria-label={askStrings.waitingDot}>
+          {askStrings.waitingTag}
+        </span>
+      )}
+      {!collapsed && !asking && badge !== undefined && (
         <span
           className="bear-side-badge"
           data-warn={badge.warn ? "true" : undefined}

@@ -106,8 +106,13 @@ export function FolderView(props: {
             }}
           >
             <span className="bear-side-text">{folder.name}</span>
-            {folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />}
-            {folder.waiting && <span className="bear-side-dot" aria-label={askStrings.waitingDot} />}
+            {folder.waiting ? (
+              <span className="bear-side-ask" aria-label={askStrings.waitingDot}>
+                {askStrings.waitingTag}
+              </span>
+            ) : (
+              folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />
+            )}
           </button>
           {folder.custom && (
             <button
@@ -206,7 +211,11 @@ export function FolderView(props: {
               ) : (
                 row.title
               )}
-              {row.waiting === true && <span className="bear-side-dot" aria-label={askStrings.waitingDot} />}
+              {row.waiting === true && (
+                <span className="bear-side-ask" aria-label={askStrings.waitingDot}>
+                  {askStrings.waitingTag}
+                </span>
+              )}
             </button>
           ))}
           {folder.rows.length > 3 && (

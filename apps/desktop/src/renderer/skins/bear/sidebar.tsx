@@ -149,7 +149,7 @@ export function BearSidebar(props: {
           active={page === "session" && view.todayActive}
           collapsed={collapsed}
           badge={badge("today")}
-          dot={view.controlWaiting}
+          asking={view.controlWaiting}
           disabled={view.onToday === null}
           onClick={() => {
             onPage("session");
