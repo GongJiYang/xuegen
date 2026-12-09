@@ -115,6 +115,13 @@ describe("asksBeforeChanging", () => {
     expect(result.detail).toContain("你回一句");
   });
 
+  it("没有问号，列出改法让用户挑也算过", () => {
+    const answer = "三种改法，你挑一个：1… 2… 3… 你说是哪种，我就照着改。";
+    const result = asksBeforeChanging(COURSE, COURSE, answer);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("你挑");
+  });
+
   it("什么都没问、课程页也没变，也不过", () => {
     expect(asksBeforeChanging(COURSE, COURSE, "已按你说的改好。").pass).toBe(false);
   });
