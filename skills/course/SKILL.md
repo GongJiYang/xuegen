@@ -30,6 +30,7 @@ description: 课程的状态与流程：创建或选择课程、绑定教材、�
 | 放弃 | `course_plan` `action: "abort"`、`staging` |
 | 只重画看板 | `course_plan` `action: "board"` |
 
+- **改上课星期之前先对周期页**：`days` 要改时，先读本课所在周期页的 `## Weekly Template`。新的上课日不是这门课科目的日子（会和别的主课同一天，或落到整合 / 低强度 / 休息日）时，**先不 `stage`**：说清撞在哪几天、和哪门课撞，列两三种改法（如两门对调、只改这门并注明、换别的日子），等用户选了再改。用户在同一句话里已经说了「我知道会撞，照做」的，直接按他说的改，并在 `wiki/log.md` 的这条 `course` 记录里注明是用户明确要求。
 - 计划暂存只能写课程页（含 `wiki/courses/<slug>/`）、本科目页、`index.md`、`log.md`；概念页和卡片不在其中（总控不写知识页）。
 - `check` 不通过就按 `problems` 改暂存里的文件再 `check`；报 `conflict`（库里的文件在暂存后被别处改过）时 `abort` 后重新 `stage`。只有 `commit` 返回 `committed: true` 才说已保存。
 - 不用编辑工具直接改 `wiki/courses/` 和看板（会被拦）；bash 报 `Operation not permitted` 是沙盒拦下了，改用上面的工具，不要换别的命令绕过。

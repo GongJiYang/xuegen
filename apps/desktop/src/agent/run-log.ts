@@ -131,20 +131,38 @@ function foldAssistantMessage(state: RunState, message: { role: string }): { sta
 }
 
 const SKILL_READ = /[/\\]skills[/\\]([^/\\]+)[/\\]SKILL\.md$/;
+const SKILL_IN_BASH = /[/\\]skills[/\\]([^/\\\s"']+)[/\\]SKILL\.md/g;
 
 function foldToolStart(state: RunState, toolName: string, args: unknown): { state: RunState; record: null } {
   const tools = { ...state.tools, [toolName]: (state.tools[toolName] ?? 0) + 1 };
-  const skills = skillFromRead(state.skills, toolName, args);
+  const skills = skillFromTool(state.skills, toolName, args);
   return { state: { ...state, tools, skills }, record: null };
 }
 
-function skillFromRead(skills: string[], toolName: string, args: unknown): string[] {
-  if (toolName !== "read") return skills;
+function skillFromTool(skills: string[], toolName: string, args: unknown): string[] {
+  if (toolName === "read") return skillFromRead(skills, args);
+  if (toolName === "bash") return skillsFromBash(skills, args);
+  return skills;
+}
+
+function skillFromRead(skills: string[], args: unknown): string[] {
   const path = (args as { path?: unknown } | null)?.path;
   if (typeof path !== "string") return skills;
   const match = SKILL_READ.exec(path);
   const name = match?.[1];
   return name === undefined ? skills : addSkill(skills, name);
+}
+
+/** A shell command can `cat` several SKILL.md files; record every one. */
+function skillsFromBash(skills: string[], args: unknown): string[] {
+  const command = (args as { command?: unknown } | null)?.command;
+  if (typeof command !== "string") return skills;
+  let next = skills;
+  for (const match of command.matchAll(SKILL_IN_BASH)) {
+    const name = match[1];
+    if (name !== undefined) next = addSkill(next, name);
+  }
+  return next;
 }
 
 function addSkill(skills: string[], name: string): string[] {
