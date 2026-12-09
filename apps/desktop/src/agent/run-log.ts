@@ -1,5 +1,6 @@
 /**
- * One line per answered turn (agent_start → agent_settled): who answered, which
+ * One line per answered turn (first agent_start → agent_settled; retries and
+ * queued follow-ups stay in the same record): who answered, which
  * skills and tools it used, tokens, time and how it ended. Never message text.
  * Pure: the caller passes the clock and writes the record (run-log-file.ts).
  */
@@ -80,6 +81,9 @@ export function foldRunEvent(
   context: RunContext,
 ): { state: RunState; record: RunRecord | null } {
   if (event.type === "agent_start") {
+    // One answer can run several agent loops (auto-retry, queued follow-ups); only
+    // agent_settled ends the record, so a later agent_start keeps counting.
+    if (state.active) return { state, record: null };
     return { state: { ...createRunState(), active: true, startMs: nowMs }, record: null };
   }
   if (!state.active) return { state, record: null };
