@@ -68,6 +68,10 @@ export interface ChatController {
    * prompt being answered is not handed back: its answer ends with 「重新回答」.
    */
   stop(): string | null;
+  /** Take back the last question and its answer (Esc, 「撤回这句」); returns queued words like {@link stop}. */
+  retract(): string | null;
+  /** The last message's id when it is 学根's answer, else null: only that answer offers 「撤回这句」. */
+  lastAnswerId: string | null;
   /** Resend the most recent user message, after a stop or a failed answer. */
   retry(): void;
   newSession(): void;
@@ -92,8 +96,8 @@ export interface ChatController {
   /** 「等它说完」: drop the held switch without running it. */
   cancelSwitch(): void;
   /**
-   * Words a confirmed switch withdrew from the old session's queue, waiting for
-   * the new session's composer; null when nothing was carried.
+   * Words a confirmed switch withdrew from the old session's queue, or the
+   * question a retract took back; waiting for the composer, null when none.
    */
   carriedDraft: string | null;
   /** The composer took {@link carriedDraft} into its field: forget it. */

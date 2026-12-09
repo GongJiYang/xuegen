@@ -24,6 +24,7 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     disabled: false,
     onSend: vi.fn(),
     onStop: vi.fn(),
+    onRetract: vi.fn(),
     carriedDraft: null,
     onCarriedDraftTaken: vi.fn(),
     commandsOpen: false,

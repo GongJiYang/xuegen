@@ -415,6 +415,8 @@ export interface AssistantMessageProps {
   copied: boolean;
   /** Resend the last user message (shown when the answer was stopped/failed). */
   onRetry(): void;
+  /** 「撤回这句」 on a stopped answer; only the last answer gets one. */
+  onRetract?: (() => void) | undefined;
   /** Classified content nodes of the message body. */
   nodes: ContentNode[];
   /** True while text is still streaming into this message. */
@@ -464,6 +466,8 @@ export interface ComposerProps {
    * not handed back: its answer ends with 「重新回答」.
    */
   onStop(): string | null;
+  /** Esc while answering: take back the question (its words come back via carriedDraft); returns queued words like onStop. */
+  onRetract(): string | null;
   /**
    * Words a confirmed session switch withdrew from the old session's queue; the
    * skin puts them into the field once, then calls onCarriedDraftTaken.

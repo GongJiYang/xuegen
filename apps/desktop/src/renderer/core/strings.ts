@@ -88,6 +88,8 @@ export const strings = {
     retry: "重试",
     retryTitle: "重发上一条提问",
     answerAgain: "重新回答",
+    retract: "撤回这句",
+    retractTitle: "撤回这次提问：问题和回答都撤掉，原话放回输入框",
     askOn: "或直接接着问",
     /** A dropped connection that Pi is retrying on its own (no 重试 button). */
     retrying: (attempt: number, maxAttempts: number): string =>
@@ -123,6 +125,7 @@ export const strings = {
     placeholderDisabled: "暂无可用模型，请先在终端运行 xuegen 并执行 /login",
     send: "发送",
     stop: "停止",
+    stopTitle: "停止（保留已回答的部分）· Esc 撤回这次提问",
     /** Shown in the composer hint while the assistant is generating. */
     streaming: "生成中… Esc 停止",
     slashHint: "输入 / 查看功能",

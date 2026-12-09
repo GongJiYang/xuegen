@@ -74,8 +74,8 @@ order: 10
 ## 输入区
 
 **在哪、怎么用**：底部白卡分两排：上面一整行文字框，下面一排是「＋」、上课按钮、模型名和圆形发送键（`apps/desktop/src/renderer/skins/bear/composer.tsx:267-345`）。「＋」等于打开 `/` 菜单（框里没字时先填一个 `/`，`composer.tsx:143-147,282-294`）；模型名可点，见[模型与思考强度选择](#模型与思考强度选择)。占位随会话变：书的会话「问《书》…」、问答会话「问科目里的词或概念…」、其余「问学根，或输入 / 查看功能」（`apps/desktop/src/renderer/App.tsx:337`、`core/shelf-book/strings.ts:7`、`core/domain/ask-strings.ts:8`、`core/strings.ts:134`）。不再有「Enter 发送，Shift+Enter 换行」这一行提示。
-**会发生什么**：Enter 发送、Shift+Enter 换行；回答中且输入框没字时，发送键变成 ■ 停止（`strings.input.stop`），按 Esc 也停。回答中还能继续打并发出，话会排在这条回答之后，卡下提示「学根正在回答，可以继续输入，发出后排在这条回答之后。」（`queueHint`）。点停止会把还没开答的排队话放回输入框。停在「没有这个命令」时这一条不会发出。往上滚离底部后，输入框上沿浮出「↓ 回到最新」（`strings.chat.backToLatest`）。
-**规则与限制**：输入框最多长到 8 行，再长就内部滚动（`apps/desktop/src/renderer/skins/bear/composer.tsx:37,106-116`）；发送有 600ms 防连点（`composer.tsx:35,131-137`）；■ 只在「正在回答且没字」时出现，Esc 在回答中都停（`composer.tsx:218-235`）；排队提示只在回答中显示（`composer.tsx:347`），停止时撤回排队话（`apps/desktop/src/renderer/core/chat/useChat.ts:96-109,171`），放回时插在已有草稿前面并聚焦（`composer.tsx:164-186`）；「回到最新」由 Thread 发布滚动状态，Composer 负责画在卡上沿（`apps/desktop/src/renderer/skins/bear/back-to-latest.ts`、`slots.tsx:248-250`）。
+**会发生什么**：Enter 发送、Shift+Enter 换行；回答中且输入框没字时，发送键变成 ■ 停止（`strings.input.stop`），按 Esc 是**撤回这次提问**：回答停下，问题和半句回答从对话和上下文里都撤掉，原话放回输入框（已有草稿时放在草稿前面）；■ 是停止但保留已回答的部分。回答中还能继续打并发出，话会排在这条回答之后，卡下提示「学根正在回答，可以继续输入，发出后排在这条回答之后。」（`queueHint`）。点停止会把还没开答的排队话放回输入框。停在「没有这个命令」时这一条不会发出。往上滚离底部后，输入框上沿浮出「↓ 回到最新」（`strings.chat.backToLatest`）。
+**规则与限制**：输入框最多长到 8 行，再长就内部滚动（`apps/desktop/src/renderer/skins/bear/composer.tsx:37,106-116`）；发送有 600ms 防连点（`composer.tsx:35,131-137`）；■ 只在「正在回答且没字」时出现，Esc 在回答中撤回（`composer.tsx:221-225` 的 Esc 分支），撤回由 agent 退回会话树（`apps/desktop/src/agent/turn.ts:100` 的 `retract`）；排队提示只在回答中显示（`composer.tsx:347`），停止时撤回排队话（`apps/desktop/src/renderer/core/chat/useChat.ts:96-109,171`），放回时插在已有草稿前面并聚焦（`composer.tsx:164-186`）；「回到最新」由 Thread 发布滚动状态，Composer 负责画在卡上沿（`apps/desktop/src/renderer/skins/bear/back-to-latest.ts`、`slots.tsx:248-250`）。
 
 **背后是谁**：界面 [bear/composer.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/composer.tsx)、[bear/composer-model.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/composer-model.tsx)；滚动状态 [bear/back-to-latest.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/back-to-latest.ts)；收发 [core/chat/useChat.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/useChat.ts)、[core/chat/use-follow-bottom.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/use-follow-bottom.ts)；数据是提示词 / 停止消息。
 **相关**：[「/」菜单](#「-」菜单) · [回答中切走确认](#回答中切走确认-换会话守卫) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -91,7 +91,7 @@ order: 10
 
 ## 回答状态行（重试 / 重新回答）
 
-**在哪、怎么用**：回答末尾。手动停掉时是一行 ■，「已停止」后面跟「重新回答」（`strings.chat.answerAgain`）和「或直接接着问」（`askOn`）；出错时是「!」加一句中文摘要，后跟「重试」（`retry`）和「详情」（`errorDetail`）。
+**在哪、怎么用**：回答末尾。手动停掉时是一行 ■，「已停止」后面跟「重新回答」（`strings.chat.answerAgain`）、「撤回这句」（`strings.chat.retract`，只在最后一条回答上）和「或直接接着问」（`askOn`）；出错时是「!」加一句中文摘要，后跟「重试」（`retry`）和「详情」（`errorDetail`）。
 **会发生什么**：点「重新回答」或「重试」都会把上一条用户提问再发一遍。点「详情」展开上游原始错误。如果是网络断开、Pi 自己在自动重试，就只留一行软提示（`strings.chat.retrying` / `retried`），没有按钮；已经恢复的那次不留错误块。
 **规则与限制**：状态行只在消息带错误且判定为真错误时画（重试中的软行除外）（`apps/desktop/src/renderer/skins/bear/slots.tsx:78-81,252-253`）；错误按 402 余额 / 401-403 认证 / 429 限流 / 网络 / 用户停止 / 其它分类成中文摘要，原文放详情（`apps/desktop/src/renderer/core/chat/model-error.ts:19-80`）；自动重试的几种状态是 `superseded` 藏起来、`recovered` 一行软字、其余重试中一行软字，否则就是错误块（`apps/desktop/src/renderer/core/chat/retry-state.ts:20-28`）；重发的是上一条用户消息，原文照发（`apps/desktop/src/renderer/core/chat/useChat.ts:242-250`）。
 

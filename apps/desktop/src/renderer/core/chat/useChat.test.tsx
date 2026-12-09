@@ -435,6 +435,144 @@ describe("useChat stop hands back only queued messages", () => {
   });
 });
 
+describe("useChat retract", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A controller harness plus a way to push agent events at it. */
+  function setUp(): {
+    controller(): ReturnType<typeof useChat>;
+    emit(event: AgentToHostMessage): void;
+    sent: ReturnType<typeof vi.spyOn>;
+  } {
+    const sent = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    let listener: ((event: AgentToHostMessage) => void) | null = null;
+    vi.spyOn(client, "subscribe").mockImplementation((next) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    });
+    render(<ActionsHarness />);
+    return {
+      controller: () => {
+        if (!captured) throw new Error("controller not captured");
+        return captured;
+      },
+      emit: (event) => listener?.(event),
+      sent,
+    };
+  }
+
+  function sessionState(streaming: boolean, queuedFollowUps = 0): AgentToHostMessage {
+    return {
+      type: "state",
+      state: {
+        cwd: "/tmp",
+        model: null,
+        sessionFile: null,
+        sessionId: null,
+        streaming,
+        queuedFollowUps,
+        thinkingLevel: null,
+        thinkingLevels: [],
+        role: { kind: "free" },
+      },
+    };
+  }
+
+  it("sends a retract with the session id and hands back nothing when idle", () => {
+    const bridge = setUp();
+    let back: string | null = "not asked";
+    act(() => {
+      back = bridge.controller().retract();
+    });
+    expect(back).toBeNull();
+    expect(bridge.sent).toHaveBeenCalledWith({ type: "retract" });
+  });
+
+  it("hands back queued words and clears them", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit(sessionState(true));
+    });
+    act(() => {
+      bridge.controller().send("B");
+      bridge.controller().send("C");
+    });
+    let back: string | null = null;
+    act(() => {
+      back = bridge.controller().retract();
+    });
+    expect(back).toBe("B\n\nC");
+
+    let again: string | null = "not asked";
+    act(() => {
+      again = bridge.controller().retract();
+    });
+    expect(again).toBeNull();
+  });
+
+  it("carries the retracted words after the agent confirms", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit({ type: "retracted", text: "原话" });
+    });
+    expect(bridge.controller().carriedDraft).toBe("原话");
+    act(() => {
+      bridge.controller().takeCarriedDraft();
+    });
+    expect(bridge.controller().carriedDraft).toBeNull();
+  });
+
+  it("gives the retracted words before a carried switch draft, one take at a time", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit(sessionState(true));
+    });
+    act(() => {
+      bridge.controller().send("旧的");
+      bridge.controller().guardSwitch(() => undefined);
+      bridge.controller().confirmSwitch();
+    });
+    act(() => {
+      bridge.emit(sessionState(false));
+    });
+    expect(bridge.controller().carriedDraft).toBe("旧的");
+    act(() => {
+      bridge.emit({ type: "retracted", text: "原话" });
+    });
+    expect(bridge.controller().carriedDraft).toBe("原话");
+    act(() => {
+      bridge.controller().takeCarriedDraft();
+    });
+    expect(bridge.controller().carriedDraft).toBe("旧的");
+    act(() => {
+      bridge.controller().takeCarriedDraft();
+    });
+    expect(bridge.controller().carriedDraft).toBeNull();
+  });
+
+  it("names the last answer's id only when the last message is an answer", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit({
+        type: "message-start",
+        message: { id: "u1", role: "user", markdown: "问", streaming: false, toolCalls: [] },
+      });
+    });
+    expect(bridge.controller().lastAnswerId).toBeNull();
+    act(() => {
+      bridge.emit({
+        type: "message-start",
+        message: { id: "a1", role: "assistant", markdown: "", streaming: true, toolCalls: [] },
+      });
+    });
+    expect(bridge.controller().lastAnswerId).toBe("a1");
+  });
+});
+
 describe("useChat preface", () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -31,6 +31,8 @@ interface MessageRendererProps {
   thinking: boolean;
   /** Resend the last user message; shown on the answer's 重试 button. */
   onRetry: () => void;
+  /** 「撤回这句」 on the last stopped answer; absent on every other message. */
+  onRetract?: (() => void) | undefined;
   /** The status of question `index` in this message's answer panel. */
   exerciseStatus(index: number): QuestionStatus;
   /** Open the answer panel with the cursor on question `index`. */
@@ -44,6 +46,7 @@ export function MessageRenderer({
   message,
   thinking,
   onRetry,
+  onRetract,
   exerciseStatus,
   onExerciseOpen,
 }: MessageRendererProps): ReactNode {
@@ -173,6 +176,7 @@ export function MessageRenderer({
         onCopy={onCopy}
         copied={copied}
         onRetry={onRetry}
+        onRetract={onRetract}
         nodes={nodes}
         streaming={message.streaming}
         renderContent={renderNode}
