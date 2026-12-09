@@ -103,14 +103,17 @@ description: fixture 用课程技能
    - 99. 缩进的编号不算。
 3. 结尾步。
 
-## 改计划（总控会话）
-
-1. 只在总控会话里做。
-
 ## 收课：打勾与抵消
 
 0. **先看有没有上过课**：没讲过就不收。
 1. 重读课程页。
+`;
+
+const COURSE_PLAN = `# 建课、改计划与排期
+
+## 改计划（总控会话）
+
+1. 只在总控会话里做。
 `;
 
 const WEEKLY = `# 周核实（整合日）
@@ -138,6 +141,7 @@ async function makeRepo({ wiki = true } = {}) {
   await mkdir(join(root, "skills/cycle-plan"), { recursive: true });
   await mkdir(join(root, "docs/platform"), { recursive: true });
   await writeFile(join(root, "skills/course/SKILL.md"), COURSE_SKILL, "utf8");
+  await writeFile(join(root, "skills/course/references/plan.md"), COURSE_PLAN, "utf8");
   await writeFile(join(root, "skills/course/references/weekly-check.md"), WEEKLY, "utf8");
   await writeFile(join(root, "skills/cycle-plan/SKILL.md"), CYCLE_SKILL, "utf8");
   if (wiki) await writeFile(join(root, WIKI_PATH), "# wiki\n\n## 1. course（5 行）\n", "utf8");
