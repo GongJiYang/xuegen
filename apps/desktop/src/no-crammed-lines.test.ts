@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const SOURCE_ROOT = fileURLToPath(new URL("./", import.meta.url));
-const CRAMMED = /;\s+(?:import|export|const|let|type|interface)\s/g;
+const CRAMMED = /;\s+(?:import|export|const|let|type|interface|case|return)\s/g;
 
 /** True when `index` falls inside a template literal or double-quoted string. */
 function insideString(line: string, index: number): boolean {
@@ -13,6 +13,12 @@ function insideString(line: string, index: number): boolean {
   const backticks = before.split("`").length - 1;
   const doubles = before.split('"').length - 1;
   return backticks % 2 === 1 || doubles % 2 === 1;
+}
+
+/** True when the whole line is a comment (`//`, `/*`, or a `*` continuation). */
+function isCommentLine(line: string): boolean {
+  const trimmed = line.trimStart();
+  return trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*");
 }
 
 function sourceFiles(directory: string): string[] {
@@ -36,6 +42,7 @@ function crammedLines(): string[] {
   for (const file of sourceFiles(SOURCE_ROOT)) {
     const lines = readFileSync(file, "utf8").split("\n");
     lines.forEach((line, index) => {
+      if (isCommentLine(line)) return;
       for (const match of line.matchAll(CRAMMED)) {
         const at = match.index ?? 0;
         if (insideString(line, at)) continue;

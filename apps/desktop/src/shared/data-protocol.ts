@@ -12,6 +12,7 @@
  */
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
+import type { CalendarMonth } from "./calendar.js";
 import type { DesktopSettings } from "./protocol.js";
 import type { ShelfOverview } from "./shelf-overview.js";
 import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
@@ -77,6 +78,7 @@ export interface TermGroup {
 }
 
 export type { DomainSubject } from "./domain-subject.js";
+export type { CalendarDay, CalendarMonth } from "./calendar.js";
 
 /**
  * One glossary entry of `domain.mjs glossary --json`: the concept page itself
@@ -112,7 +114,8 @@ export interface DomainGlossary {
 
 /** One wiki page read for display: its H1 (or file name) and the Markdown without frontmatter. */
 export interface WikiPage {
-  path: string; title: string;
+  path: string;
+  title: string;
   markdown: string;
 }
 
@@ -300,23 +303,6 @@ export interface AnkiStatus {
   deckNames?: string[];
   reviewedToday?: number;
   due?: { deck: string; count: number }[];
-}
-
-/** One day in the calendar month view. */
-export interface CalendarDay {
-  records: { course: string; heading: string }[];
-  plans: { course: string; label: string }[];
-  /** Due self-read blocks, plus unchecked `## 课后读` rows of book pages: those
-   *  carry the `#讲后读-` mark in `slug` and the `book` + `index` of their row. */
-  readingDue: { slug: string; title: string; book?: string; index?: number }[];
-  log: string[];
-  note: string | null;
-}
-
-/** A month of aggregated calendar content, keyed by `YYYY-MM-DD`. */
-export interface CalendarMonth {
-  month: string;
-  days: Record<string, CalendarDay>;
 }
 
 /** The four kinds of day in a study cycle's weekly template (`cycle.mjs`). */
