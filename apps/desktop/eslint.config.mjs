@@ -111,6 +111,15 @@ export default tseslint.config(
     },
   },
   {
+    files: ["evals/**/*.ts"],
+    rules: {
+      "no-restricted-imports": restricted(
+        ["**/skins/**"],
+        "evals may use src/agent and src/renderer/core pure functions, never skins.",
+      ),
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/**/*.test.{ts,tsx}"],
     rules: { "max-lines": maxLines(MAX_LINES) },
