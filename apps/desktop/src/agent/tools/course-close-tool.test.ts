@@ -13,11 +13,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
+import { localDate } from "../run-log-file.js";
 import {
   courseCloseArgs,
   createCourseCloseExtension,
   type CloseAction,
   type RunExecFile,
+  type WriteLectureFile,
 } from "./course-close-tool.js";
 
 const VAULT = "/vault";
@@ -309,9 +311,14 @@ interface CapturedTool {
 }
 
 /** Build the extension with a fake exec and capture the registered tool. */
-async function tool(exec: RunExecFile, home: string, repo = "/repo"): Promise<CapturedTool> {
+async function tool(
+  exec: RunExecFile,
+  home: string,
+  repo = "/repo",
+  writeFile?: WriteLectureFile,
+): Promise<CapturedTool> {
   let captured: CapturedTool | null = null;
-  const factory = createCourseCloseExtension({ repo, home, cwd: CWD, execFile: exec });
+  const factory = createCourseCloseExtension({ repo, home, cwd: CWD, ...(writeFile ? { writeFile } : {}), execFile: exec });
   // The factory awaits `typebox` before registering, so it must be awaited.
   await factory({
     registerTool(definition: unknown) {
@@ -341,6 +348,130 @@ describe("course_close — 工具 schema", () => {
       expect(properties.date?.description).toContain("after-read");
     } finally {
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("course_close — commit 收课时存原文 (#414)", () => {
+  /** A temp staging directory whose manifest names the course. */
+  function stagingWithManifest(slug = "discrete-math-epp"): string {
+    const staging = mkdtempSync(join(tmpdir(), "xuegen-lecture-raw-"));
+    writeFileSync(join(staging, "manifest.json"), JSON.stringify({ slug }), "utf8");
+    return staging;
+  }
+
+  /** The bits of `ExtensionToolContext` `saveLectureRaw` reads. */
+  function fakeContext(): unknown {
+    const entries = [
+      { type: "message", message: { role: "user", content: "今天学什么" } },
+      { type: "message", message: { role: "assistant", content: [{ type: "text", text: "学 D6。" }] } },
+    ];
+    return { sessionManager: { getBranch: () => entries, getSessionId: () => "0123456789abcdef" } };
+  }
+
+  function recorder(): { writes: { path: string; text: string }[]; writeFile: WriteLectureFile } {
+    const writes: { path: string; text: string }[] = [];
+    return {
+      writes,
+      writeFile: (path, text) => {
+        writes.push({ path, text });
+      },
+    };
+  }
+
+  it("commit 不填 label 时写一个原文文件，路径带今天与会话 id 前 8 位", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = stagingWithManifest();
+    try {
+      const { writes, writeFile } = recorder();
+      const result = await (
+        await tool(fakeExec({ stdout: "{}" }), home, "/repo", writeFile)
+      ).execute("1", { action: "commit", staging }, undefined, undefined, fakeContext());
+      expect(result.isError).toBeUndefined();
+      expect(writes).toHaveLength(1);
+      const expected = join(
+        staging,
+        "wiki",
+        "courses",
+        "discrete-math-epp",
+        "lectures",
+        "raw",
+        `${localDate(new Date())}-01234567.md`,
+      );
+      expect(writes[0]?.path).toBe(expected);
+      expect(writes[0]?.text).toContain("## 你\n\n今天学什么");
+      expect(writes[0]?.text).toContain("## 学根\n\n学 D6。");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
+    }
+  });
+
+  it("commit 带「收课」也写原文", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = stagingWithManifest();
+    try {
+      const { writes, writeFile } = recorder();
+      await (await tool(fakeExec({ stdout: "{}" }), home, "/repo", writeFile)).execute(
+        "2",
+        { action: "commit", staging, label: "收课" },
+        undefined,
+        undefined,
+        fakeContext(),
+      );
+      expect(writes).toHaveLength(1);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
+    }
+  });
+
+  it("存档点、偏好与 check 都不写原文", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = stagingWithManifest();
+    try {
+      for (const params of [
+        { action: "commit" as const, staging, label: "存档点" },
+        { action: "commit" as const, staging, label: "偏好" },
+        { action: "check" as const, staging },
+      ]) {
+        const { writes, writeFile } = recorder();
+        await (await tool(fakeExec({ stdout: "{}" }), home, "/repo", writeFile)).execute(
+          "3",
+          params,
+          undefined,
+          undefined,
+          fakeContext(),
+        );
+        expect(writes, params.action).toHaveLength(0);
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
+    }
+  });
+
+  it("写原文失败时结果带「原文没存上」，脚本照常跑", async () => {
+    const home = homeWithVault(VAULT);
+    const staging = stagingWithManifest();
+    try {
+      const exec = fakeExec({ stdout: '{"ok":true}' });
+      const failWrite: WriteLectureFile = () => {
+        throw new Error("磁盘满了");
+      };
+      const result = await (await tool(exec, home, "/repo", failWrite)).execute(
+        "4",
+        { action: "commit", staging },
+        undefined,
+        undefined,
+        fakeContext(),
+      );
+      expect(result.isError).toBeUndefined();
+      expect(result.content[0]).toEqual({ type: "text", text: '{"ok":true}\n（原文没存上：磁盘满了）' });
+      expect(exec.calls).toHaveLength(1);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(staging, { recursive: true, force: true });
     }
   });
 });

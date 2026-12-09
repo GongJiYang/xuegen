@@ -84,11 +84,14 @@ interface ScenarioResult {
 interface Args {
   scenarios: string[];
   model: string | undefined;
+  /** Keep the temp vault even when every scenario passes, to inspect the result. */
+  keep: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
   const scenarios: string[] = [];
   let model: string | undefined;
+  let keep = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--model") {
@@ -96,6 +99,8 @@ function parseArgs(argv: string[]): Args {
       index += 1;
     } else if (arg?.startsWith("--model=")) {
       model = arg.slice("--model=".length);
+    } else if (arg === "--keep") {
+      keep = true;
     } else if (arg !== undefined && !arg.startsWith("--")) {
       scenarios.push(arg);
     }
@@ -105,7 +110,7 @@ function parseArgs(argv: string[]): Args {
       throw new Error(`未知场景：${name}（可用 ${SCENARIO_NAMES.join(" / ")}）`);
     }
   }
-  return { scenarios, model };
+  return { scenarios, model, keep };
 }
 
 async function main(): Promise<void> {
@@ -143,10 +148,10 @@ async function main(): Promise<void> {
   print(results);
   const archive = writeArchive({ startedAt, model, gitHead: gitHead(), results });
   console.log(`\n结果存档：${archive}`);
-  if (allPass) {
+  if (allPass && !args.keep) {
     cleanupEnv(env);
   } else {
-    console.log(`有未通过项，临时库保留在：${env.root}`);
+    console.log(`临时库保留在：${env.root}`);
   }
   console.log(allPass ? "eval: PASS" : "eval: FAIL");
   process.exitCode = allPass ? 0 : 1;
