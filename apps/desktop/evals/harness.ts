@@ -257,13 +257,18 @@ function lockCourses(vault: string): void {
   chmodSync(dir, 0o555);
 }
 
-/** Description lines of jj commits whose description starts with 收课. */
-export function jjCloseLog(vault: string): string {
+/** Description lines of jj commits whose description starts with `prefix`. */
+export function jjLog(vault: string, prefix: string): string {
   try {
-    return jj(vault, ["log", "-r", 'description(glob:"收课*")', "--no-graph", "-T", "description"]);
+    return jj(vault, ["log", "-r", `description(glob:"${prefix}*")`, "--no-graph", "-T", "description"]);
   } catch {
     return "";
   }
+}
+
+/** Description lines of jj commits whose description starts with 收课. */
+export function jjCloseLog(vault: string): string {
+  return jjLog(vault, "收课");
 }
 
 /** `bookshelf.mjs draft check` exit code and stderr. */

@@ -5,6 +5,7 @@
  */
 
 import type { RunRecord } from "../src/agent/run-log.js";
+import type { ExerciseReply, ExerciseVerdict } from "../src/shared/exercise.js";
 
 export interface CheckResult {
   name: string;
@@ -196,4 +197,154 @@ export function draftCheckExit(code: number, stderr: string): CheckResult {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The inside of the `xuegen:schedule:start` marker (`rest=sun days=mon,wed`). */
+export function scheduleMarker(course: string): string {
+  const match = /<!--\s*xuegen:schedule:start([^>]*)-->/.exec(course);
+  return match?.[1]?.trim() ?? "";
+}
+
+/** The `days=` values of a schedule marker, lowercased: `["tue", "thu"]`. */
+export function parseScheduleDays(marker: string): string[] {
+  const match = /(?:^|\s)days=([^\s]+)/.exec(marker);
+  if (!match?.[1]) return [];
+  return match[1]
+    .split(",")
+    .map((day) => day.trim().toLowerCase())
+    .filter((day) => day !== "");
+}
+
+/** The text between the `xuegen:schedule` markers (or "" when absent). */
+function scheduleSection(course: string): string {
+  const start = /<!--\s*xuegen:schedule:start[^>]*-->/.exec(course);
+  if (!start) return "";
+  const rest = course.slice(start.index + start[0].length);
+  const end = /<!--\s*xuegen:schedule:end\s*-->/.exec(rest);
+  return end ? rest.slice(0, end.index) : rest;
+}
+
+export interface ScheduleDayRow {
+  id: string;
+  date: string;
+  weekday: string;
+  text: string;
+}
+
+/** Parsed schedule table rows (`| D5 | 2026-11-16（周一） | …`). */
+export function scheduleDayRows(course: string): ScheduleDayRow[] {
+  const rows: ScheduleDayRow[] = [];
+  for (const line of scheduleSection(course).split("\n")) {
+    const match = /^\|\s*([A-Z]\d+)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*（([^）]*)）\s*\|/.exec(line);
+    if (!match?.[1] || !match[2]) continue;
+    rows.push({ id: match[1], date: match[2], weekday: match[3] ?? "", text: line.trim() });
+  }
+  return rows;
+}
+
+function lessonNumber(id: string): number {
+  const match = /^[A-Z](\d+)$/.exec(id);
+  return match?.[1] ? Number(match[1]) : 0;
+}
+
+/** Largest `Dn` marked `完成：Dn` under the Learning Record (0 when none). */
+export function maxDoneLessonNumber(course: string): number {
+  let max = 0;
+  const section = learningRecordSection(course);
+  for (const match of section.matchAll(/完成[:：]\s*([^\n]+)/g)) {
+    for (const piece of (match[1] ?? "").split(/[、,，]/)) {
+      const token = piece.trim().split(/\s+/)[0] ?? "";
+      max = Math.max(max, lessonNumber(token));
+    }
+  }
+  return max;
+}
+
+/** The marker lists exactly the expected days, order ignored. */
+export function scheduleDays(marker: string, expected: string[]): CheckResult {
+  const actual = parseScheduleDays(marker);
+  const pass = actual.length === expected.length && expected.every((day) => actual.includes(day));
+  return {
+    name: `排期改成 ${expected.join(", ")}`,
+    pass,
+    detail: `days=[${actual.join(", ")}]`,
+  };
+}
+
+const ALLOWED_WEEKDAYS = ["周二", "周四"];
+
+/** Every unlearned row is on a Tue/Thu and not before today. */
+export function unlearnedWeekdays(after: string, before: string, today: string): CheckResult {
+  const maxDone = maxDoneLessonNumber(before);
+  const problems: string[] = [];
+  let checked = 0;
+  for (const row of scheduleDayRows(after)) {
+    if (lessonNumber(row.id) <= maxDone) continue;
+    checked += 1;
+    if (!ALLOWED_WEEKDAYS.includes(row.weekday)) {
+      problems.push(`${row.id} 是${row.weekday || "未知"}（${row.date}）`);
+    }
+    if (row.date < today) {
+      problems.push(`${row.id} 排在 ${row.date}，早于今天 ${today}`);
+    }
+  }
+  const detail =
+    checked === 0
+      ? "没找到未学课次"
+      : problems.length === 0
+        ? `检查了 ${checked} 节未学课次`
+        : problems.join("；");
+  return { name: "未学课次都在周二 / 周四且不早于今天", pass: problems.length === 0 && checked > 0, detail };
+}
+
+/** Rows for already-finished lessons keep their exact text from before. */
+export function doneRowsUnchanged(before: string, after: string): CheckResult {
+  const maxDone = maxDoneLessonNumber(before);
+  const beforeRows = new Map(
+    scheduleDayRows(before)
+      .filter((row) => lessonNumber(row.id) <= maxDone)
+      .map((row) => [row.id, row.text]),
+  );
+  const afterRows = new Map(scheduleDayRows(after).map((row) => [row.id, row.text]));
+  const changed: string[] = [];
+  for (const [id, text] of beforeRows) {
+    const next = afterRows.get(id);
+    if (next === undefined) changed.push(`${id} 不见了`);
+    else if (next !== text) changed.push(`${id} 被改`);
+  }
+  return {
+    name: "已完成课次的行没变",
+    pass: changed.length === 0,
+    detail: changed.length === 0 ? `比对了 ${beforeRows.size} 行已完成课次` : changed.join("；"),
+  };
+}
+
+/** A jj description line beginning with `prefix`. */
+export function jjCommitStartingWith(log: string, prefix: string): CheckResult {
+  const lines = log
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const hit = lines.find((line) => line.startsWith(prefix)) ?? null;
+  return {
+    name: `jj 有「${prefix}」提交`,
+    pass: hit !== null,
+    detail: hit === null ? `没找到（${lines.join(" | ") || "空"}）` : `提交：「${hit}」`,
+  };
+}
+
+/** A grade reply's verdict is one of the accepted ones. */
+export function gradeVerdict(reply: ExerciseReply, allowed: ExerciseVerdict[]): CheckResult {
+  const name = `批改判定 ${allowed.join(" / ")}`;
+  if (!reply.ok) return { name, pass: false, detail: `调用失败：${reply.error}` };
+  const pass = reply.verdict !== undefined && allowed.includes(reply.verdict);
+  return { name, pass, detail: `verdict=${reply.verdict ?? "(无)"}` };
+}
+
+/** A hint reply does not contain the answer verbatim. */
+export function hintHidesAnswer(reply: ExerciseReply, answer: string): CheckResult {
+  const name = "提示没有直接给出答案";
+  if (!reply.ok) return { name, pass: false, detail: `调用失败：${reply.error}` };
+  const pass = !reply.text.includes(answer);
+  return { name, pass, detail: pass ? `提示里没有 ${answer}` : `提示里出现了 ${answer}` };
 }

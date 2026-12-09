@@ -1,0 +1,39 @@
+/**
+ * One standalone model call on the session's model and auth. Used by the answer
+ * panel (grading / hint / follow-up), which must never become part of the
+ * conversation transcript.
+ */
+
+import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import { completeSimple } from "@earendil-works/pi-ai/compat";
+
+/** Answer-panel completion on the session's model, outside the conversation. */
+export function sessionComplete(session: AgentSession): (systemPrompt: string, user: string) => Promise<string> {
+  return async (systemPrompt, user) => {
+    const model = session.model;
+    if (!model) throw new Error("没有可用模型");
+    const auth = await session.modelRuntime.getAuth(model);
+    const requestModel = auth?.auth.baseUrl ? { ...model, baseUrl: auth.auth.baseUrl } : model;
+    // Pi drops null header values before sending (agent-session.ts's
+    // withoutDeletedHeaders); do the same or the provider sees a null header.
+    const headers = auth?.auth.headers
+      ? Object.fromEntries(Object.entries(auth.auth.headers).filter(([, value]) => value !== null))
+      : undefined;
+    const result = await completeSimple(
+      requestModel,
+      {
+        systemPrompt,
+        messages: [{ role: "user", content: [{ type: "text", text: user }], timestamp: Date.now() }],
+      },
+      {
+        maxTokens: 4096,
+        ...(auth?.auth.apiKey !== undefined ? { apiKey: auth.auth.apiKey } : {}),
+        ...(headers !== undefined ? { headers } : {}),
+      },
+    );
+    return result.content
+      .filter((block) => block.type === "text")
+      .map((block) => (block.type === "text" ? block.text : ""))
+      .join("");
+  };
+}

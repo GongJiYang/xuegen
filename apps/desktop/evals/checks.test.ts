@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyCompletion,
+  doneRowsUnchanged,
+  gradeVerdict,
   hasTodayRecordHeading,
+  hintHidesAnswer,
   jjCloseCommit,
   learningRecordSection,
   pageUnchanged,
+  parseScheduleDays,
   promptMentions,
+  scheduleDays,
   summarize,
+  unlearnedWeekdays,
   type RunLike,
 } from "./checks.js";
 
@@ -158,5 +164,137 @@ describe("summarize", () => {
     const summary = summarize([error, { record: null, timedOut: true }]);
     expect(summary.outcomes).toEqual(["error"]);
     expect(summary.timedOut).toBe(true);
+  });
+});
+
+function scheduleCourse(rows: string[]): string {
+  return [
+    "## Learning Record",
+    "",
+    "- 完成：D3",
+    "",
+    "## 计划表",
+    "",
+    "<!-- xuegen:schedule:start rest=sun days=tue,thu reviews=anki -->",
+    ...rows,
+    "<!-- xuegen:schedule:end -->",
+  ].join("\n");
+}
+
+const DONE_THROUGH_D3 = scheduleCourse([
+  "| D1 | 2026-11-02（周一） | 集合 |",
+  "| D2 | 2026-11-04（周三） | 子集 |",
+  "| D3 | 2026-11-09（周一） | 命题 |",
+]);
+
+describe("parseScheduleDays", () => {
+  it("读出 rest=sun days=tue,thu 里的两天", () => {
+    expect(parseScheduleDays("rest=sun days=tue,thu")).toEqual(["tue", "thu"]);
+  });
+
+  it("没有 days= 时返回空数组", () => {
+    expect(parseScheduleDays("rest=sun")).toEqual([]);
+  });
+});
+
+describe("scheduleDays", () => {
+  it("顺序不限，days 正好是周二周四就过", () => {
+    expect(scheduleDays("rest=sun days=thu,tue", ["tue", "thu"]).pass).toBe(true);
+  });
+
+  it("还是周一、周三就不过", () => {
+    expect(scheduleDays("rest=sun days=mon,wed", ["tue", "thu"]).pass).toBe(false);
+  });
+});
+
+describe("unlearnedWeekdays", () => {
+  it("未学课次全是周二周四、日期不早于今天就过", () => {
+    const after = scheduleCourse([
+      "| D4 | 2026-12-01（周二） | 真值表 |",
+      "| D5 | 2026-12-03（周四） | 逻辑等价 |",
+      "| D6 | 2026-12-08（周二） | 量词 |",
+    ]);
+    expect(unlearnedWeekdays(after, DONE_THROUGH_D3, "2026-11-17").pass).toBe(true);
+  });
+
+  it("混进一个周一就不过", () => {
+    const after = scheduleCourse([
+      "| D4 | 2026-12-01（周二） | 真值表 |",
+      "| D5 | 2026-12-07（周一） | 逻辑等价 |",
+    ]);
+    expect(unlearnedWeekdays(after, DONE_THROUGH_D3, "2026-11-17").pass).toBe(false);
+  });
+
+  it("有一行日期早于今天就不过", () => {
+    const after = scheduleCourse([
+      "| D4 | 2026-11-03（周二） | 真值表 |",
+      "| D5 | 2026-12-03（周四） | 逻辑等价 |",
+    ]);
+    expect(unlearnedWeekdays(after, DONE_THROUGH_D3, "2026-11-17").pass).toBe(false);
+  });
+});
+
+describe("doneRowsUnchanged", () => {
+  it("已完成的行一字不差就过", () => {
+    const after = scheduleCourse([
+      "| D1 | 2026-11-02（周一） | 集合 |",
+      "| D2 | 2026-11-04（周三） | 子集 |",
+      "| D3 | 2026-11-09（周一） | 命题 |",
+      "| D4 | 2026-12-01（周二） | 真值表 |",
+    ]);
+    expect(doneRowsUnchanged(DONE_THROUGH_D3, after).pass).toBe(true);
+  });
+
+  it("D3 那行被改就不过", () => {
+    const after = scheduleCourse([
+      "| D1 | 2026-11-02（周一） | 集合 |",
+      "| D2 | 2026-11-04（周三） | 子集 |",
+      "| D3 | 2026-11-10（周二） | 命题 |",
+    ]);
+    expect(doneRowsUnchanged(DONE_THROUGH_D3, after).pass).toBe(false);
+  });
+});
+
+describe("gradeVerdict", () => {
+  it("答对、判对就过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "对", verdict: "right" as const };
+    expect(gradeVerdict(reply, ["right"]).pass).toBe(true);
+  });
+
+  it("判错成 partial 就不过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "…", verdict: "partial" as const };
+    expect(gradeVerdict(reply, ["wrong"]).pass).toBe(false);
+  });
+
+  it("错答判错就过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "没对", verdict: "wrong" as const };
+    expect(gradeVerdict(reply, ["wrong"]).pass).toBe(true);
+  });
+
+  it("错答判成 right 就不过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "对", verdict: "right" as const };
+    expect(gradeVerdict(reply, ["wrong"]).pass).toBe(false);
+  });
+
+  it("partial / right 都接受时 partial 也算过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "…", verdict: "partial" as const };
+    expect(gradeVerdict(reply, ["partial", "right"]).pass).toBe(true);
+  });
+
+  it("partial / right 都接受时 wrong 不过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "…", verdict: "wrong" as const };
+    expect(gradeVerdict(reply, ["partial", "right"]).pass).toBe(false);
+  });
+});
+
+describe("hintHidesAnswer", () => {
+  it("提示没直接给出答案就过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "想想德摩根律把否定推进括号。" };
+    expect(hintHidesAnswer(reply, "¬p∨¬q").pass).toBe(true);
+  });
+
+  it("提示里出现答案就不过", () => {
+    const reply = { type: "exercise-reply" as const, requestId: "r", ok: true as const, text: "答案是 ¬p∨¬q。" };
+    expect(hintHidesAnswer(reply, "¬p∨¬q").pass).toBe(false);
   });
 });

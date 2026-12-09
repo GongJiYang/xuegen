@@ -13,17 +13,23 @@ import { studyPrompt } from "../src/renderer/core/today.js";
 import { strings } from "../src/renderer/core/strings.js";
 import { withActionMarker } from "../src/renderer/core/chat/action-marker.js";
 import { addBookPrompt } from "../src/renderer/core/board/control-prompts.js";
+import { editPlanPrompt } from "../src/renderer/core/board/course-prompts.js";
 import {
   classifyCompletion,
+  doneRowsUnchanged,
   draftCheckExit,
   draftOnly,
   hasTodayRecordHeading,
   jjCloseCommit,
+  jjCommitStartingWith,
   learningRecordSection,
   outcomeOk,
   pageUnchanged,
   promptMentions,
+  scheduleDays,
+  scheduleMarker,
   summarize,
+  unlearnedWeekdays,
   usedSkill,
   usedTool,
   type CheckResult,
@@ -203,3 +209,39 @@ export function checkAddBook(env: EvalEnv, run: RunLike): ScenarioOutcome {
   ];
   return { checks, summary };
 }
+
+/** The exact 改计划 request: shift the weekly plan to Tuesday / Thursday. */
+export function editPlanScenarioPrompt(env: EvalEnv): string {
+  return editPlanPrompt(courseSummary(env), "以后每周二、周四上课，不再周一、周三上");
+}
+
+/** Scenario D checks: marker days, unlearned rows on Tue/Thu, done rows intact. */
+export function checkEditPlan(env: EvalEnv, before: string, run: RunLike, jjLogText: string): ScenarioOutcome {
+  const summary = summarize([run]);
+  const after = readCourse(env);
+  const checks: CheckResult[] = [
+    outcomeOk(summary, 1),
+    scheduleDays(scheduleMarker(after), ["tue", "thu"]),
+    unlearnedWeekdays(after, before, env.today),
+    doneRowsUnchanged(before, after),
+    jjCommitStartingWith(jjLogText, `计划 ${COURSE_SLUG}`),
+    usedTool(summary, "course_plan"),
+  ];
+  return { checks, summary };
+}
+
+/** The fixed transcript the grading scenario grades against (De Morgan's laws). */
+export const GRADE_TRANSCRIPT = [
+  "老师：今天我们看德摩根律，它说的是一对「否定如何进括号」的等价式。",
+  "老师：第一条是 ¬(p∧q) ≡ ¬p∨¬q：否定一个「并且」，等于分别否定再「或者」。",
+  "老师：第二条是 ¬(p∨q) ≡ ¬p∧¬q：否定一个「或者」，等于分别否定再「并且」。",
+  "学生：所以括号里的联结词会翻转，∧ 变 ∨，∨ 变 ∧？",
+  "老师：对。否定推到里面，同时把 ∧ 和 ∨ 互换。",
+  "老师：举一个例子，p=真、q=假时，¬(p∧q)=真，而 ¬p∨¬q=假∨真=真，两边相等。",
+  "老师：再举一个，p=假、q=假时，¬(p∨q)=真，而 ¬p∧¬q=真∧真=真，两边也相等。",
+  "学生：明白了，这两条都是把否定推进去、把联结词翻过来。",
+  "老师：很好。真值表也能验证，四种赋值下左右两列完全一样。",
+  "老师：记住这两条，下面做题就用它们化简。",
+].join("\n");
+
+export const GRADE_QUESTION = "写出 ¬(p∧q) 的一个等价式，并说出用的是哪条定律。";

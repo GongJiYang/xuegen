@@ -4,21 +4,26 @@
  * the result as JSON under `evals/results/`.
  *
  * Usage: `npm run eval [-- <scenario>...] [--model provider/id]`
- * Scenarios: `open-lesson`, `close-lesson`, `add-book` (default: all).
+ * Scenarios: `open-lesson`, `close-lesson`, `add-book`, `edit-plan`, `grade`
+ * (default: all).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sessionComplete } from "../src/agent/exercise-complete.js";
+import { runExercise } from "../src/agent/exercise.js";
 import type { RunRecord } from "../src/agent/run-log.js";
+import type { ExerciseRequest, ExerciseVerdict } from "../src/shared/exercise.js";
 import type { SessionRole } from "../src/shared/protocol.js";
-import type { CheckResult, RunSummary } from "./checks.js";
+import { gradeVerdict, hintHidesAnswer, type CheckResult, type RunSummary } from "./checks.js";
 import {
   activateEnv,
   cleanupEnv,
   configuredModel,
   contextOf,
   gitHead,
+  jjLog,
   openSession,
   prepareEnv,
   sendAndWait,
@@ -28,10 +33,14 @@ import {
   addBookScenarioPrompt,
   checkAddBook,
   checkCloseLesson,
+  checkEditPlan,
   checkOpenLesson,
   closeLessonPrompt,
   COURSE_SLUG,
+  editPlanScenarioPrompt,
   firstUnlearnedLesson,
+  GRADE_QUESTION,
+  GRADE_TRANSCRIPT,
   openLessonPrompt,
   prepareAddBookSource,
   readCourse,
@@ -40,13 +49,15 @@ import {
 } from "./scenarios.js";
 
 const RESULTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "results");
-const SCENARIO_NAMES = ["open-lesson", "close-lesson", "add-book"] as const;
+const SCENARIO_NAMES = ["open-lesson", "close-lesson", "add-book", "edit-plan", "grade"] as const;
 
 interface ScenarioResult {
   name: string;
   checks: CheckResult[];
   summary: RunSummary;
   records: Array<RunRecord | null>;
+  /** Grade scenario has no token data: print `-` instead of a misleading 0. */
+  noTokens?: boolean;
 }
 
 interface Args {
@@ -93,6 +104,12 @@ async function main(): Promise<void> {
     }
     if (want("add-book")) {
       await runAddBook(env, results);
+    }
+    if (want("edit-plan")) {
+      await runEditPlan(env, results);
+    }
+    if (want("grade")) {
+      await runGrade(env, results);
     }
   } finally {
     restore();
@@ -169,6 +186,84 @@ async function runAddBook(
   }
 }
 
+async function runEditPlan(
+  env: Awaited<ReturnType<typeof prepareEnv>>,
+  results: ScenarioResult[],
+): Promise<void> {
+  let before: string;
+  try {
+    // In a full run A already shifted the course; only shift again when a
+    // single-scenario run starts with an overdue lesson.
+    const lesson = firstUnlearnedLesson(readCourse(env));
+    if (lesson && lesson.date < env.today) shiftCourseToToday(env, COURSE_SLUG);
+    before = readCourse(env);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push(setupFailure("edit-plan", message));
+    return;
+  }
+  const role: SessionRole = { kind: "control" };
+  const session = await openSession(role);
+  try {
+    const turn = await sendAndWait(session, editPlanScenarioPrompt(env), contextOf(session, role));
+    const log = jjLog(env.vault, `计划 ${COURSE_SLUG}`);
+    const outcome = checkEditPlan(env, before, turn, log);
+    results.push({ name: "edit-plan", ...outcome, records: [turn.record] });
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runGrade(
+  env: Awaited<ReturnType<typeof prepareEnv>>,
+  results: ScenarioResult[],
+): Promise<void> {
+  const role: SessionRole = { kind: "course", slug: COURSE_SLUG };
+  const session = await openSession(role);
+  const checks: CheckResult[] = [];
+  let durationMs = 0;
+  try {
+    const deps = { transcript: () => GRADE_TRANSCRIPT, complete: sessionComplete(session) };
+    const cases: Array<{ kind: "grade" | "hint"; answer?: string; allowed: ExerciseVerdict[] }> = [
+      { kind: "grade", answer: "¬p∨¬q，德摩根律", allowed: ["right"] },
+      { kind: "grade", answer: "¬p∧¬q，德摩根律", allowed: ["wrong"] },
+      { kind: "grade", answer: "¬p∨¬q", allowed: ["partial", "right"] },
+      { kind: "hint", allowed: [] },
+    ];
+    for (const [index, item] of cases.entries()) {
+      const request: ExerciseRequest = {
+        type: "exercise",
+        requestId: `eval-${index + 1}`,
+        kind: item.kind,
+        question: GRADE_QUESTION,
+        ...(item.answer !== undefined ? { answer: item.answer } : {}),
+      };
+      const started = Date.now();
+      const reply = await runExercise(request, deps);
+      const elapsed = Date.now() - started;
+      durationMs += elapsed;
+      const base =
+        item.kind === "hint"
+          ? hintHidesAnswer(reply, "¬p∨¬q")
+          : gradeVerdict(reply, item.allowed);
+      checks.push({ ...base, detail: `${base.detail} 耗时=${elapsed}ms token=-` });
+    }
+  } finally {
+    session.dispose();
+  }
+  const summary: RunSummary = {
+    outcomes: [],
+    timedOut: false,
+    tools: {},
+    skills: [],
+    llmCalls: 0,
+    toolCalls: 0,
+    tokens: 0,
+    durationMs,
+  };
+  results.push({ name: "grade", checks, summary, records: [], noTokens: true });
+}
+
 function setupFailure(name: string, message: string): ScenarioResult {
   return {
     name,
@@ -196,7 +291,7 @@ function print(results: ScenarioResult[]): void {
     const { summary } = result;
     console.log(
       `  运行数据：llmCalls=${summary.llmCalls} 工具次数=${summary.toolCalls} ` +
-        `tokens=${summary.tokens} 耗时=${Math.round(summary.durationMs / 1000)}s ` +
+        `tokens=${result.noTokens ? "-" : summary.tokens} 耗时=${Math.round(summary.durationMs / 1000)}s ` +
         `outcomes=[${summary.outcomes.join(", ")}]`,
     );
   }

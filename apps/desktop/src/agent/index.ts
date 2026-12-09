@@ -12,7 +12,6 @@
  */
 
 import { convertToLlm, serializeConversation, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { completeSimple } from "@earendil-works/pi-ai/compat";
 import type {
   AgentToHostEvent,
   AgentToHostMessage,
@@ -32,6 +31,7 @@ import { stopSessionForRestart } from "./restart.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
 import { runExercise } from "./exercise.js";
+import { sessionComplete } from "./exercise-complete.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
 import type { ExerciseRequest } from "../shared/exercise.js";
@@ -248,35 +248,7 @@ class AgentHost {
     }
     const reply = await runExercise(request, {
       transcript: () => serializeConversation(convertToLlm(session.messages)),
-      complete: async (systemPrompt, user) => {
-        const model = session.model;
-        if (!model) throw new Error("没有可用模型");
-        const auth = await session.modelRuntime.getAuth(model);
-        const requestModel = auth?.auth.baseUrl ? { ...model, baseUrl: auth.auth.baseUrl } : model;
-        // Pi drops null header values before sending (agent-session.ts's
-        // withoutDeletedHeaders); do the same or the provider sees a null header.
-        const headers = auth?.auth.headers
-          ? Object.fromEntries(Object.entries(auth.auth.headers).filter(([, value]) => value !== null))
-          : undefined;
-        const result = await completeSimple(
-          requestModel,
-          {
-            systemPrompt,
-            messages: [
-              { role: "user", content: [{ type: "text", text: user }], timestamp: Date.now() },
-            ],
-          },
-          {
-            maxTokens: 4096,
-            ...(auth?.auth.apiKey !== undefined ? { apiKey: auth.auth.apiKey } : {}),
-            ...(headers !== undefined ? { headers } : {}),
-          },
-        );
-        return result.content
-          .filter((block) => block.type === "text")
-          .map((block) => (block.type === "text" ? block.text : ""))
-          .join("");
-      },
+      complete: sessionComplete(session),
     });
     this.post(reply);
   }
