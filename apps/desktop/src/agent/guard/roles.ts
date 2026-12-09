@@ -73,6 +73,15 @@ const BASH_TOOLS = new Set(["bash", "powershell"]);
 const PATH_ARG_TOOLS = new Set(["read", "grep", "find", "ls", "write", "edit"]);
 
 /**
+ * Read-only dedicated tools every role may call, including 领域会话 (#193).
+ *
+ * They only read the vault (cycle / shelf / original PDF pages) and never write,
+ * so they do not belong in the `course_*` / `cycle_open` write lists; the domain
+ * session needs them to answer from book pages.
+ */
+const READ_ONLY_INFO_TOOLS = new Set(["cycle_info", "shelf_info", "book_pages"]);
+
+/**
  * The read tools that walk everything below the path they name.
  *
  * `read` and `ls` only open the one path (Pi's `ls` lists a single directory, it
@@ -139,7 +148,12 @@ export function decide(
       : null;
   // 领域会话只读（docs/desktop/mockups/domain.html ③）：写工具、专用工具与清单外
   // 工具一律拒；读工具照旧走 decideRead，bash 照旧走 decideBash（写保护靠沙盒）。
-  if (role.kind === "domain" && !READ_TOOLS.has(tool) && !BASH_TOOLS.has(tool)) {
+  if (
+    role.kind === "domain" &&
+    !READ_TOOLS.has(tool) &&
+    !BASH_TOOLS.has(tool) &&
+    !READ_ONLY_INFO_TOOLS.has(tool)
+  ) {
     return deny(`${roleLabel(role)}只读：不改计划、不写库；要改请回总控或那门课的会话。`);
   }
   if (READ_TOOLS.has(tool)) return decideRead(role, tool, path, roots, canon);
@@ -151,6 +165,9 @@ export function decide(
   // `calendar_write`（tools/calendar-write-tool.ts）：任何会话都能记日历，与
   // 以前 bash 跑 calendar.mjs 的范围一致；原子写入与「空正文删除」由脚本管。
   if (tool === "calendar_write") return ALLOW;
+  // `cycle_info` / `shelf_info` / `book_pages`（#193）：只读查询与读原书，所有
+  // 角色都放行（含领域会话，领域问答要读原书页）；参数形状由工具自己报中文错。
+  if (READ_ONLY_INFO_TOOLS.has(tool)) return ALLOW;
   return ALLOW;
 }
 

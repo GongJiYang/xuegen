@@ -54,6 +54,8 @@ end: 2026-12-24
 
 ## 脚本
 
+> 查周期（day / week / overview / check）用 `cycle_info` 工具，不用 bash 跑 `cycle.mjs`；写周期（accept / preview 等）仍按下文。
+
 ```sh
 Y="<技能实际目录>/cycle.mjs"; W="<库根目录绝对路径，即 wiki.json 的 root>"
 node "$Y" day "$W" [--date YYYY-MM-DD] [--today <本机今天>] [--json]    # 某天：周期、第几周、星期、类型、当天课次、过期未学的课次

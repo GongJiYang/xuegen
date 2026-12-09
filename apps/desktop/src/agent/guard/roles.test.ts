@@ -844,6 +844,32 @@ describe("decide — calendar_write：三个角色都放行（阶段 4a）", () 
   });
 });
 
+describe("decide — cycle_info / shelf_info / book_pages：所有角色都放行（#193）", () => {
+  it("lets every role call the three read-only tools", () => {
+    // 三个工具只读（周期查询、书房查询、读原书 PDF），领域会话也要用它们读原书页，
+    // 所以不能用角色清单拦；参数形状由工具自己抛中文错。
+    const everyRole: SessionRole[] = [
+      roles.control as SessionRole,
+      roles.course as SessionRole,
+      roles.free as SessionRole,
+      { kind: "domain", subject: "programming-paradigms" },
+      { kind: "book", slug: "epp" },
+    ];
+    const calls: [string, Record<string, unknown>][] = [
+      ["cycle_info", { action: "day", date: "2026-11-17" }],
+      ["shelf_info", { action: "today" }],
+      ["book_pages", { book: "epp", from: 1, to: 10 }],
+    ];
+    for (const role of everyRole) {
+      for (const [tool, input] of calls) {
+        const decision = decide(role, tool, input, roots, canon, nothing);
+        expect(decision.allow, `${roleLabelOf(role)} ${tool}: ${decision.reason}`).toBe(true);
+        expect(decision.reason, `${roleLabelOf(role)} ${tool}`).toBe("");
+      }
+    }
+  });
+});
+
 describe("decide — domain：只读（领域总控 v0，domain.html ③）", () => {
   const domain: SessionRole = { kind: "domain", subject: "programming-paradigms" };
 

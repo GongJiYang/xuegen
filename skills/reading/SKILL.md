@@ -34,10 +34,10 @@ description: 书房里整本书的读法与进度（「我想读《…》」、�
   5. 草稿接受后 `node "$B" index "<库根>" --write` 已由脚本做完，不用再跑 `plan`。
   整本书进度表的数据：`node shelf-overview.mjs overview "<库根>" <书> --json`（只读；书房弹框用）。
   frontmatter：`kind: book`、`slot: free`（旧书的 planned / free 都是自己读）、`order`（排队第几本）、`status: queued|reading|paused|done`、`mode: self|proxy|course`、`cards: on|off`、`pace: segments`、`days`、`reason`、`title`、`short`（两三个字的短名，如 Epp）、`source`（登记页链接）、`file`（PDF 库内路径）、`page_offset`、`started`（reading 的写开始日期）、`position: 0`。
-- **读**：今天读哪段看 `node "$B" today "<库根>" --json`；读的时候按页读（`pdftotext -f -l`），不整章导出、不整段打印进对话。读完一段由用户在界面点「读完这段」，或在对话里说读完了——这时运行 `node "$B" done "<库根>" <slug>`，不手改 `position` 和读书记录。
+- **读**：今天读哪段用 `shelf_info`（`action: "today"`）；读的时候按页读（用 `book_pages`），不整章导出、不整段打印进对话。读完一段由用户在界面点「读完这段」，或在对话里说读完了——这时运行 `node "$B" done "<库根>" <slug>`，不手改 `position` 和读书记录。
 - **代读：写今天的要点**：
   1. `node "$B" digest next "<库根>" <书> --json` 取第几段、页码、原文路径、`written`；`doneToday` 为真就告诉用户今天这段已写，不再写。
-  2. 读原文：PDF 用 `pdftotext -f <起> -l <止>`（一次 ≤ 10 页，分几次读完这段，PDF 页码 = 书内页码 + `page_offset`）；epub 用 `unzip -l` 看章节文件，按 `## 分段` 的章名找到对应章节，`unzip -p <epub> <章节文件>` 取正文（去掉 HTML 标签再读）；epub 的「页码」是阅读器位置编号，只用来定位，不要求精确。
+  2. 读原文：PDF 用 `book_pages`（`book`、书内页码 `from` `to`，一次 ≤ 10 页，工具自己换算 `page_offset`）；epub 用 `unzip -l` 看章节文件，按 `## 分段` 的章名找到对应章节，`unzip -p <epub> <章节文件>` 取正文（去掉 HTML 标签再读）；epub 的「页码」是阅读器位置编号，只用来定位，不要求精确。
   3. 写要点四栏（`### 一句话`、`### 要点`（3–6 条，每条带页码）、`### 跟你在学的`（没有就写「无」，不硬凑）、`### 没读懂 / 存疑`（没有就写「无」））到工作区临时文件，然后 `node "$B" digest save "<库根>" <书> --index <N> --text-file <临时文件>`。
   4. 对话里只回一两句：「《书名》第 N 段的要点写好了」，不贴全文（界面「看要点」会打开）；做卡开着就接着提卡片草稿。
   5. 用户说看过了：`node "$B" digest seen "<库根>" <书> --index <N>`。回读：`digest show`。
@@ -57,7 +57,7 @@ description: 书房里整本书的读法与进度（「我想读《…》」、�
 - 论文一篇一页：`wiki/knowledge/sources/<日期>-<slug>.md`，要点写在页里 `## 要点`；**不排日子、不上今日卡**，待读按优先级（高 → 中 → 低）。
 - **收进来**（用户粘链接 / PDF 路径，或界面「加论文」发来的话）：arXiv 链接 → `curl -L -o "<库根>/raw/papers/<slug>.pdf" https://arxiv.org/pdf/<编号>`；本地 PDF → `cp`；读首页取标题、作者、年份、页数；`node "$P" add "<库根>" --title … --file raw/papers/<slug>.pdf --url … --authors … --year … --pages … --priority <高中低对应 high/medium/low，没说就 medium> --cards <on/off，没说 off>`。只收进来，**不读**。超过 60 页的提醒用户「这更像一本书，要不要用加一本书」。沙盒只放行 arXiv；别的网址下载会被拦，请用户先把 PDF 存到本机再给路径。
 - **找论文**：用户说方向时用 arXiv 工具搜，列 3–5 篇（标题、年份、一句话），用户说「收这篇」才收。
-- **代读**（用户点「代读」或说「代读这篇」）：一次读完全文（`pdftotext` 每次 ≤ 10 页），写要点五栏（`### 要解决什么问题`、`### 怎么做的`、`### 结果`、`### 局限`、`### 跟你在学的`，每条带页码）到临时文件，`node "$P" done "<库根>" <slug> --mode proxy --text-file <临时文件>`；对话里一句「要点写好了」。
+- **代读**（用户点「代读」或说「代读这篇」）：一次读完全文（`book_pages` 每次 ≤ 10 页），写要点五栏（`### 要解决什么问题`、`### 怎么做的`、`### 结果`、`### 局限`、`### 跟你在学的`，每条带页码）到临时文件，`node "$P" done "<库根>" <slug> --mode proxy --text-file <临时文件>`；对话里一句「要点写好了」。
 - **自己读**：照下面「陪读」陪用户读这篇；用户说读完了，学根照同样五栏写要点、`done --mode self`，请用户看一眼核对。
 - **改优先级 / 做卡 / 不读了**：`node "$P" priority|cards|drop …`。列表：`node "$P" list "<库根>" --json`。
 
