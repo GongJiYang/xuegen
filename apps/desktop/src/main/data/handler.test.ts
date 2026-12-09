@@ -920,4 +920,57 @@ describe("handleDataRequest", () => {
     }
   });
 
+  it("lectures.list asks course/lectures.mjs for the subject's raw and notes", async () => {
+    touch(join(vault, "wiki", "subjects", "demo.md"), "# 演示科目\n");
+    touch(
+      join(vault, "wiki", "courses", "demo.md"),
+      [
+        "# Demo",
+        "",
+        "## Relationships",
+        "",
+        "- 科目：[[subjects/demo]]",
+        "",
+        "## 计划表",
+        "",
+        "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-31 -->",
+        "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+        "| --- | --- | --- | --- | --- |",
+        "| D1 | 2026-12-09 | 第一课 | Ch3 §3.1 | 完成 |",
+        "<!-- xuegen:schedule:end -->",
+        "",
+        "## Learning Record",
+        "",
+        "### 2026-12-09-01",
+        "",
+        "- 完成：D1",
+        "",
+      ].join("\n"),
+    );
+    touch(
+      join(vault, "wiki", "courses", "demo", "lectures", "raw", "2026-12-09-01234567.md"),
+      ["---", "kind: lecture-raw", "course: demo", "date: 2026-12-09", "session: 0123456789abcdef", "---", ""].join("\n"),
+    );
+    const result = await handleDataRequest({ kind: "lectures.list", subject: "demo" });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const data = result.data as {
+        subject: string;
+        courses: { slug: string; raw: { path: string; date: string; lessons: string[]; topic: string | null }[] }[];
+      };
+      expect(data.subject).toBe("demo");
+      expect(data.courses).toHaveLength(1);
+      expect(data.courses[0]?.slug).toBe("demo");
+      expect(data.courses[0]?.raw).toEqual([
+        {
+          path: "wiki/courses/demo/lectures/raw/2026-12-09-01234567.md",
+          date: "2026-12-09",
+          session: "0123456789abcdef",
+          lessons: ["D1"],
+          topic: "第一课",
+        },
+      ]);
+    }
+  });
+
 });

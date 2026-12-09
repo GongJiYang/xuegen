@@ -22,6 +22,7 @@ import type { SubjectOutline } from "./subject-outline.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
 import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
+import type { LecturesRequest, LecturesResponseMap } from "./lectures.js";
 import type { UpdateStatus } from "./update.js";
 
 /** Reading priority of a queue item. */
@@ -111,8 +112,7 @@ export interface DomainGlossary {
 
 /** One wiki page read for display: its H1 (or file name) and the Markdown without frontmatter. */
 export interface WikiPage {
-  path: string;
-  title: string;
+  path: string; title: string;
   markdown: string;
 }
 
@@ -688,7 +688,7 @@ export type DataRequest =
   | { kind: "wiki.read"; path: string }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
-  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest
+  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest
   | { kind: "shelf.done"; slug: string; today: string }
   | { kind: "shelf.afterDone"; book: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
@@ -726,7 +726,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

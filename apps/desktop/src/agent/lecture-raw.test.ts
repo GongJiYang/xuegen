@@ -92,6 +92,18 @@ describe("lectureRawMarkdown — 一段上课原文", () => {
     expect(output.match(/## 你/g)).toHaveLength(1);
   });
 
+  it("去掉开课消息末尾的内部路径提示（课程文件 / 库根）", () => {
+    const output = render([
+      message(
+        "user",
+        "开始 D5 逻辑等价（课程文件：/Users/me/学根/wiki/courses/discrete-math-epp.md；库根：/Users/me/学根。下次起点以此为准，不必先找库、列目录或读看板）",
+      ),
+    ]);
+    expect(output).toContain("## 你\n\n开始 D5 逻辑等价\n");
+    expect(output).not.toContain("课程文件：");
+    expect(output).not.toContain("/Users/me/学根");
+  });
+
   it("frontmatter 四个字段齐全，末尾一个换行", () => {
     const output = render([message("user", "你好")]);
     expect(output.startsWith(`---\nkind: lecture-raw\ncourse: ${SLUG}\ndate: ${DATE}\nsession: ${SESSION}\n---\n`)).toBe(
