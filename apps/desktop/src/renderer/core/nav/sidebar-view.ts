@@ -12,10 +12,23 @@ export interface SidebarView {
   todayActive: boolean;
   onToday: (() => void) | null;
   courses: SidebarCourse[];
+  /** #196: 今天的总控会话在等答话（侧栏「总控」行画蓝点）。 */
+  controlWaiting: boolean;
+}
+
+/** #196: 今天这一组里有没有一个在 pending 里的总控会话。 */
+function controlWaitingOf(groups: SessionsView["groups"], pending: Record<string, string>): boolean {
+  const today = groups[0];
+  if (today === undefined) return false;
+  return today.rows.some((row) => row.kind === "control" && pending[row.file] !== undefined);
 }
 
 /** 侧栏的课程列表：标题栏标签在前，今天没有标签的课程补在后面。 */
-export function sidebarView(tabs: SessionTabsView | null, sessions: SessionsView): SidebarView {
+export function sidebarView(
+  tabs: SessionTabsView | null,
+  sessions: SessionsView,
+  pending: Record<string, string> = {},
+): SidebarView {
   const items = tabs?.items ?? [];
   const courses: SidebarCourse[] = [];
 
@@ -52,5 +65,6 @@ export function sidebarView(tabs: SessionTabsView | null, sessions: SessionsView
     todayActive: control?.active ?? false,
     onToday: tabs === null ? null : () => tabs.onPick("control"),
     courses,
+    controlWaiting: controlWaitingOf(sessions.groups, pending),
   };
 }

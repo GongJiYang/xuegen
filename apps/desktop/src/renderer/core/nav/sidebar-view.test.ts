@@ -61,3 +61,32 @@ describe("sidebarView", () => {
     expect(view.courses.map((course) => course.key)).toEqual(["course:epp", "other:x"]);
   });
 });
+
+describe("sidebarView 总控待答 (#196)", () => {
+  it("今天总控会话在 pending 里时 controlWaiting", () => {
+    const sessions: SessionsView = {
+      ...sessionsWith([]),
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [
+            {
+              file: "ctrl.json",
+              time: "09:00",
+              kind: "control" as const,
+              slug: null,
+              tag: "总控",
+              title: "今日简报",
+              count: 1,
+              question: null,
+              current: false,
+            },
+          ],
+        },
+      ],
+    };
+    expect(sidebarView(tabs, sessions, { "ctrl.json": "还继续吗？" }).controlWaiting).toBe(true);
+    expect(sidebarView(tabs, sessions).controlWaiting).toBe(false);
+  });
+});
