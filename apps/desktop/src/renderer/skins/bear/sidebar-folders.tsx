@@ -3,6 +3,7 @@ import type { Folder } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBook, IconChevron } from "./side-icons.js";
 
 const SESSION_MIME = "text/x-xuegen-session";
@@ -106,6 +107,7 @@ export function FolderView(props: {
           >
             <span className="bear-side-text">{folder.name}</span>
             {folder.dot === "today" && <span className="bear-side-dot" aria-label="今天有课" />}
+            {folder.waiting && <span className="bear-side-dot" aria-label={askStrings.waitingDot} />}
           </button>
           {folder.custom && (
             <button
@@ -204,6 +206,7 @@ export function FolderView(props: {
               ) : (
                 row.title
               )}
+              {row.waiting === true && <span className="bear-side-dot" aria-label={askStrings.waitingDot} />}
             </button>
           ))}
           {folder.rows.length > 3 && (

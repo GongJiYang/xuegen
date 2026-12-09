@@ -12,6 +12,8 @@ import { useContext, useMemo, useState, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import { parseContent } from "../content/parse-content.js";
 import { activityOf } from "./activity.js";
+import { askCardOf } from "./ask.js";
+import { AskContext } from "./ask-context.js";
 import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "./action-marker.js";
 import { splitStyleTag } from "./style-prefix.js";
 import { stripLeadingNote } from "./strip-note.js";
@@ -67,6 +69,7 @@ export function MessageRenderer({
   // prose and non-question callouts are considered; questions are Exercises and
   // user messages are never marked.
   const termIndex = useContext(TermIndexContext);
+  const askScope = useContext(AskContext);
   const termPlan = useMemo(() => {
     if (message.role !== "assistant" || termIndex === null) return null;
     const blocks: { node: ContentNode; text: string }[] = [];
@@ -88,6 +91,11 @@ export function MessageRenderer({
     });
     return plan;
   }, [message.role, nodes, termIndex]);
+
+  const askIndex = askScope === null ? -1 : askScope.messages.findIndex((entry) => entry.id === message.id);
+  const askCard = askScope !== null && askIndex >= 0 ? askCardOf(askScope.messages, askIndex) : null;
+  const ask =
+    askScope !== null && askCard !== null ? { card: askCard, onPick: askScope.answer, onSend: askScope.send } : null;
 
   const onCopy = (): void => {
     void copyMarkdown(message.markdown, () => {
@@ -181,6 +189,7 @@ export function MessageRenderer({
         streaming={message.streaming}
         renderContent={renderNode}
         renderToolCall={renderToolCall}
+        ask={ask}
       />
     </TermPlanContext.Provider>
   );

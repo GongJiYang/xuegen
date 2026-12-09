@@ -24,6 +24,7 @@ import type {
 import type { ContentNode } from "../content/nodes.js";
 import { TermIndexContext, useTermMarks } from "../terms/context.js";
 import { buildTermIndex } from "../terms/term-index.js";
+import { AskContext } from "./ask-context.js";
 
 afterEach(cleanup);
 
@@ -448,5 +449,72 @@ describe("MessageRenderer retract wiring", () => {
       />,
     );
     expect(seen.at(-1)?.onRetract).toBe(onRetract);
+  });
+});
+
+describe("MessageRenderer 问你一下 (#196)", () => {
+  const askMessage: ChatMessage = {
+    id: "a-ask",
+    role: "assistant",
+    markdown: "我先对照了周期页。",
+    streaming: false,
+    toolCalls: [
+      {
+        toolCallId: "t-ask",
+        toolName: "ask_user",
+        argsSummary: "",
+        status: "success",
+        ask: { question: "怎么改？", options: [{ label: "对调", recommended: true }, { label: "先不改" }] },
+      },
+    ],
+  };
+
+  function recordingSlots(): { slots: SkinSlots; seen: AssistantMessageProps[] } {
+    const seen: AssistantMessageProps[] = [];
+    function RecordingAssistant(props: AssistantMessageProps) {
+      seen.push(props);
+      return null;
+    }
+    return { slots: { ...fakeSlots, AssistantMessage: RecordingAssistant } as unknown as SkinSlots, seen };
+  }
+
+  it("有 AskContext 且这条消息带 ask_user 时把卡片交给 AssistantMessage", () => {
+    const { slots, seen } = recordingSlots();
+    const answer = vi.fn();
+    const send = vi.fn();
+    render(
+      <AskContext.Provider value={{ messages: [askMessage], answer, send }}>
+        <MessageRenderer
+          slots={slots}
+          content={fakeContent}
+          message={askMessage}
+          thinking={false}
+          onRetry={() => undefined}
+          exerciseStatus={() => "open"}
+          onExerciseOpen={() => undefined}
+        />
+      </AskContext.Provider>,
+    );
+    const ask = seen.at(-1)?.ask;
+    expect(ask?.card.toolCallId).toBe("t-ask");
+    expect(ask?.card.state).toBe("waiting");
+    expect(ask?.onPick).toBe(answer);
+    expect(ask?.onSend).toBe(send);
+  });
+
+  it("没有 AskContext 时 ask 为 null", () => {
+    const { slots, seen } = recordingSlots();
+    render(
+      <MessageRenderer
+        slots={slots}
+        content={fakeContent}
+        message={askMessage}
+        thinking={false}
+        onRetry={() => undefined}
+        exerciseStatus={() => "open"}
+        onExerciseOpen={() => undefined}
+      />,
+    );
+    expect(seen.at(-1)?.ask ?? null).toBeNull();
   });
 });

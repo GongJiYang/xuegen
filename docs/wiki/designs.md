@@ -20,6 +20,7 @@
 | <a href="/xuegen/designs/docs-home-1208.html" target="_blank">文档站首页动效</a> | 首页标题模糊淡入、点阵背景、功能卡光斑跟随（初版样张是 CSS 仿制；正式版改用 Vue Bits 原组件 BlurText / SpotlightCard） | 12-08 第 1 版 | 用户 12-08 看过 Vue Bits 原组件版并同意提交（#348） |
 | <a href="/xuegen/designs/composer-1207.html" target="_blank">输入框</a> | 文字在上面占满整行、按钮在下面一排；圆角矩形带细边；上课按钮挪到 ＋ 右边；去掉悬停提示；窄栏同结构 | 12-07 第 1 版 | 已批（12-07）；#318 在做 |
 | <a href="/xuegen/designs/ask-1207.html" target="_blank">问这门课</a> | 问答会话改成普通对话（词表搬走）；「领域 · 」改名「问 · 」；空会话给 3 个问法；科目页页签直接放输入框；科目页右上角「和总控聊」改「问这门课」 | 12-07 第 1 版 | 已批（12-07）；#311 已做，#312 在做 |
+| <a href="/xuegen/designs/ask-user-1209.html" target="_blank">问你一下</a> | 统一的「拿不准就问」：`ask_user` 工具给一个问题、2–4 个选项和一个推荐，界面画成对话里的卡片；点选或自己写，答完折成一行；侧栏蓝点、后台系统通知 | 12-09 第 1 版 | 已做（#196） |
 | <a href="/xuegen/designs/sidebar-1206.html" target="_blank">侧栏改版</a> | 去掉系统标题栏后的顶部 40px 拖动带（◧ 贴侧栏右缘）；搜索一整行；导航换线条图标；科目子行写课次主题；往日总控沉底；窄栏显示科目首字 | 12-06 第 1 版 | 已批（12-06，头像保留原样）；已做（#301–#303） |
 | <a href="/xuegen/designs/history-1118.html" target="_blank">历史与撤销</a> | 改动记录的人话、合并、确认文案；Bear 弹框 | 11-18 | 后端已做；界面 #35 排队 |
 | <a href="/xuegen/designs/steps-1118.html" target="_blank">「第 n/8 步」与工具行人话</a> | 回答里的步骤进度、动态行、折叠行按步骤分组 | 11-18 | 纯函数已做；界面 #38 排队 |

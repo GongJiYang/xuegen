@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
 import { useSidebarSearch } from "../../core/nav/use-sidebar-search.js";
 import { FolderView } from "./sidebar-folders.js";
+import { Item } from "./sidebar-item.js";
 import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
@@ -12,42 +13,6 @@ import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import logo from "./assets/xuegen-head.png";
 import { IconBook, IconCalendar, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
-
-function Item(props: {
-  label: string;
-  icon: ReactNode;
-  active?: boolean;
-  disabled?: boolean;
-  collapsed: boolean;
-  badge?: { text: string; warn: boolean; due?: boolean } | undefined;
-  onClick?: (() => void) | undefined;
-}): ReactElement {
-  const { label, icon, active = false, disabled = false, collapsed, badge, onClick } = props;
-  return (
-    <button
-      type="button"
-      className={"bear-side-item" + (active ? " is-on" : "")}
-      aria-current={active ? "page" : undefined}
-      disabled={disabled}
-      title={label}
-      onClick={onClick}
-    >
-      <span className="bear-side-glyph" aria-hidden="true">
-        {icon}
-      </span>
-      {!collapsed && <span className="bear-side-text">{label}</span>}
-      {!collapsed && badge !== undefined && (
-        <span
-          className="bear-side-badge"
-          data-warn={badge.warn ? "true" : undefined}
-          data-due={badge.due ? "true" : undefined}
-        >
-          {badge.text}
-        </span>
-      )}
-    </button>
-  );
-}
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -184,6 +149,7 @@ export function BearSidebar(props: {
           active={page === "session" && view.todayActive}
           collapsed={collapsed}
           badge={badge("today")}
+          dot={view.controlWaiting}
           disabled={view.onToday === null}
           onClick={() => {
             onPage("session");

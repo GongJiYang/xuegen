@@ -751,3 +751,28 @@ describe("BearSidebar 搜索行", () => {
     expect(document.querySelector("input.bear-side-search")).not.toBeNull();
   });
 });
+
+/** 问你一下 #196：侧栏蓝点。 */
+describe("BearSidebar 待答蓝点 (#196)", () => {
+  it("科目文件夹和会话行在 waiting 时带蓝点", async () => {
+    const subject = folder({
+      waiting: true,
+      rows: [lessonRow({ file: "e1", title: "D5 集合", waiting: true }), lessonRow({ file: "e2", title: "D4 逻辑" })],
+    });
+    const { container } = renderSidebar({ folders: [subject] });
+    const head = container.querySelector(".bear-side-folder-head");
+    expect(head?.querySelector(".bear-side-dot")?.getAttribute("aria-label")).toBe("有一个问题等你回答");
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
+    const waitingRow = screen.getByTitle("D5 集合");
+    expect(waitingRow.querySelector(".bear-side-dot")).not.toBeNull();
+    const otherRow = screen.getByTitle("D4 逻辑");
+    expect(otherRow.querySelector(".bear-side-dot")).toBeNull();
+  });
+
+  it("总控在等答话时「总控」行带蓝点", () => {
+    const { container } = renderSidebar({ sidebarView: view({ controlWaiting: true }) });
+    const today = screen.getByTitle(navStrings.today);
+    expect(today.querySelector(".bear-side-dot")?.getAttribute("aria-label")).toBe("有一个问题等你回答");
+    expect(container.querySelectorAll(".bear-side-main .bear-side-dot")).toHaveLength(1);
+  });
+});

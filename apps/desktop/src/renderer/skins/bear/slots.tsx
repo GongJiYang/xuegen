@@ -9,7 +9,6 @@
  */
 
 import { Fragment, useContext, useEffect, useRef, useState } from "react";
-import type { ChatMessage } from "@shared/protocol.js";
 
 import {
   Root as Accordion,
@@ -18,7 +17,6 @@ import {
   Trigger as AccordionTrigger,
 } from "@animate-ui/react/primitives/radix-ui/accordion";
 import type {
-  AssistantMessageProps,
   BoardPanelProps,
   CourseIntroCardProps,
   ExerciseProps,
@@ -27,7 +25,6 @@ import type {
   NoticeProps,
   ThreadProps,
   ToolActivityProps,
-  UserMessageProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
@@ -42,8 +39,6 @@ import { usePresence } from "../../core/chat/use-presence.js";
 import { lastAssistantMessage } from "../../core/chat/last-assistant.js";
 import { thinkingFor } from "../../core/chat/thinking.js";
 import { assistantTurns } from "../../core/chat/turns.js";
-import { retryDisplayOf } from "../../core/chat/retry-state.js";
-import { AnswerStatus } from "./answer-status.js";
 import { bearMotion } from "./motion.js";
 import { ControlFeed } from "./control-feed.js";
 import { ChangeRow, changeRowsByMessage } from "./change-row.js";
@@ -72,22 +67,6 @@ export function ErrorDetail({ raw }: { raw: string }) {
       <pre>{raw}</pre>
     </details>
   );
-}
-
-/** The one soft line an automatic retry leaves behind, or null when the error block applies. */
-function RetryLine({ message }: { message: ChatMessage }) {
-  const display = retryDisplayOf(message);
-  if (display.kind === "error" || display.kind === "hidden") return null;
-  return (
-    <div className="bear-message-retry" role={display.kind === "retrying" ? "status" : "note"}>
-      <p>{display.text}</p>
-    </div>
-  );
-}
-
-/** True when the message carries a real error block (and therefore the status line). */
-function showsError(message: ChatMessage): boolean {
-  return message.errorMessage !== undefined && retryDisplayOf(message).kind === "error";
 }
 
 export function Thread({
@@ -242,50 +221,7 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
   );
 }
 
-export function UserMessage({ message, body, styleTag, actionLabel }: UserMessageProps) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const actionRef = useRef<HTMLDetailsElement | null>(null);
-  useMotion(bearMotion, "appear", ref, [message.id]);
-  useMotion(bearMotion, "appear", actionRef, [message.id]);
-  if (actionLabel) {
-    return (
-      <details ref={actionRef} className="bear-you-action">
-        <summary>{actionLabel}</summary>
-        <div className="bear-you bear-you-action-body">{body || message.markdown}</div>
-      </details>
-    );
-  }
-  return (
-    <div ref={ref} className="bear-you">
-      {styleTag && <span className="bear-style-tag">{styleTag}</span>}
-      {body || message.markdown}
-    </div>
-  );
-}
-
-export function AssistantMessage({
-  message,
-  onRetry, onRetract,
-  nodes,
-  streaming,
-  renderContent,
-  renderToolCall,
-}: AssistantMessageProps) {
-  const ref = useRef<HTMLElement | null>(null);
-  useMotion(bearMotion, "appear", ref, [message.id]);
-  return (
-    <article ref={ref} className="bear-answer" data-streaming={streaming ? "" : undefined}>
-      {message.toolCalls.map((call) => (
-        <div key={call.toolCallId}>{renderToolCall(call)}</div>
-      ))}
-      {nodes.map((node, index) => (
-        <div key={index}>{renderContent(node, streaming)}</div>
-      ))}
-      {message.errorMessage && <RetryLine message={message} />}
-      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} hasText={nodes.length > 0} onRetry={onRetry} onRetract={onRetract} />}
-    </article>
-  );
-}
+export { AssistantMessage, UserMessage } from "./message-slots.js";
 
 export { Thinking } from "./activity-line.js";
 

@@ -295,7 +295,7 @@ export function App() {
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (
-      <TermScope value={terms}>
+      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send }}>
         <UpdateBar {...updateBar} />
         {domainSession.current && domain && <AskSlot skin={skin} domainSession={domainSession} domain={domain} messages={controller.messages} />}
         <Thread

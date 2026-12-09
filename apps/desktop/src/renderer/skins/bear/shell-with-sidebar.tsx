@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactElement } from "react";
 import type { ShellProps } from "../contract.js";
 import { sidebarView } from "../../core/nav/sidebar-view.js";
 import { buildFolders } from "../../core/nav/folders.js";
+import { usePendingAsks } from "../../core/chat/pending-asks.js";
 import { useCustomFolders } from "../../core/nav/use-custom-folders.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { todayKey } from "../../core/today.js";
@@ -44,7 +45,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
   const customApi = useCustomFolders();
-  const view = sidebarView(props.tabs, props.sessions);
+  const pending = usePendingAsks();
+  const view = sidebarView(props.tabs, props.sessions, pending);
   useFollowSession(view.todayActive, page, setPage);
   const folders = buildFolders({
     groups: props.sessions.groups,
@@ -53,6 +55,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     domains,
     custom: customApi.folders,
     today: todayKey(),
+    pending,
     ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
   });
   const subjectTitle =
