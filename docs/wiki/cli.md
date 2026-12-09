@@ -193,17 +193,17 @@ order: 120
 **背后是谁**：[`guard/roles.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[`extension.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/extension.ts)、[`bash.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/bash.ts)、[`session-role.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/session-role.ts)、[`audit.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/audit.ts)、[`agent/sandbox/`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/sandbox/config.ts)。
 **相关**：见会话与标签页页（权限表） · 课程会话页（收课权限） · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
-## Agent 工具（course_close / course_plan / calendar_write / cycle_open / cycle_info / shelf_info / book_pages）
+## Agent 工具（course_close / course_plan / calendar_write / cycle_open / cycle_info / shelf_info / book_pages / ask_user）
 
-**在哪、怎么用**：会话里由学根调用，受限角色。`course_close` 只给课程会话且只能收本课；`course_plan`、`cycle_open` 只给总控；`calendar_write` 所有角色都能用；`cycle_info`、`shelf_info`、`book_pages` 只读，所有角色都能用（含领域会话）（`apps/desktop/src/agent/guard/roles.ts`）。
-**会发生什么**：每个工具在 agent 自己的 Node 里、沙盒外跑对应脚本，把调用映射成 argv 再回传 stdout。`course_close` 收课事务（stage → add → check → commit，另有 snapshot / after-read / archive / undo）；`course_plan` 建课改计划；`cycle_open` 开新周期；`calendar_write` 调 `calendar.mjs write`，原子写入、空正文删文件；`cycle_info` 调 `cycle.mjs` 的 day / week / overview / check；`shelf_info` 调 `bookshelf.mjs` 的 today / list / week；`book_pages` 按书页 `page_offset` 换算页码后调 `pdftotext` 读 PDF（一次 ≤ 10 页）。失败时脚本非零退出，但其 JSON 问题仍返回给模型。
+**在哪、怎么用**：会话里由学根调用，受限角色。`course_close` 只给课程会话且只能收本课；`course_plan`、`cycle_open` 只给总控；`calendar_write` 所有角色都能用；`cycle_info`、`shelf_info`、`book_pages` 只读，所有角色都能用（含领域会话）；`ask_user` 也只把问题交回用户、不写库，所有角色都能用（`apps/desktop/src/agent/guard/roles.ts`）。
+**会发生什么**：每个工具在 agent 自己的 Node 里、沙盒外跑对应脚本，把调用映射成 argv 再回传 stdout。`course_close` 收课事务（stage → add → check → commit，另有 snapshot / after-read / archive / undo）；`course_plan` 建课改计划；`cycle_open` 开新周期；`calendar_write` 调 `calendar.mjs write`，原子写入、空正文删文件；`cycle_info` 调 `cycle.mjs` 的 day / week / overview / check；`shelf_info` 调 `bookshelf.mjs` 的 today / list / week；`book_pages` 按书页 `page_offset` 换算页码后调 `pdftotext` 读 PDF（一次 ≤ 10 页）；`ask_user` 把一个问题、一句为什么和 2–4 个选项带进协议（`ToolCallView.ask`），并结束这一轮等用户回答，不跑脚本。失败时脚本非零退出，但其 JSON 问题仍返回给模型。
 **规则与限制**：
 - `course_plan` / `cycle_open` 带 staging 时必须在 `<工作区>/.close` / `.cycle` 里（`roles.ts:143-175`）。
 - `course_close` 的 `slug` 必须等于本课，staging 必须是本课的 `.close/<slug>-*`；`add` 只收库内相对路径（`roles.ts:177-199`）。
 - 工具自身负责参数形状与中文报错，guard 只管谁能调、能调哪（各 `*-tool.ts` 文件头）。
 - 这些工具不进 bash 沙盒；脚本路径见各工具文件头（例如 `apps/desktop/src/agent/tools/course-close-tool.ts:1-16`）。
 
-**背后是谁**：[`agent/tools/course-close-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)、[`course-plan-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)、[`calendar-write-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/calendar-write-tool.ts)、[`cycle-open-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/cycle-open-tool.ts)、共享的 `run-script.ts`。
+**背后是谁**：[`agent/tools/course-close-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)、[`course-plan-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)、[`calendar-write-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/calendar-write-tool.ts)、[`cycle-open-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/cycle-open-tool.ts)、[`ask-user-tool.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/ask-user-tool.ts)、共享的 `run-script.ts`。
 **相关**：见课程会话页（收课与改计划） · [对话区](/chat) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 数据通道本体（kind → 脚本分派、运行时校验）

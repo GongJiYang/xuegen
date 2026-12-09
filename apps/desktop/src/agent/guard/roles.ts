@@ -150,6 +150,7 @@ export function decide(
   // 工具一律拒；读工具照旧走 decideRead，bash 照旧走 decideBash（写保护靠沙盒）。
   if (
     role.kind === "domain" &&
+    tool !== "ask_user" &&
     !READ_TOOLS.has(tool) &&
     !BASH_TOOLS.has(tool) &&
     !READ_ONLY_INFO_TOOLS.has(tool)
@@ -165,6 +166,9 @@ export function decide(
   // `calendar_write`（tools/calendar-write-tool.ts）：任何会话都能记日历，与
   // 以前 bash 跑 calendar.mjs 的范围一致；原子写入与「空正文删除」由脚本管。
   if (tool === "calendar_write") return ALLOW;
+  // `ask_user`（tools/ask-user-tool.ts）：只是把问题交回用户，不写库；所有角色
+  // 都放行（含领域会话，拿不准时也要停下来问）。
+  if (tool === "ask_user") return ALLOW;
   // `cycle_info` / `shelf_info` / `book_pages`（#193）：只读查询与读原书，所有
   // 角色都放行（含领域会话，领域问答要读原书页）；参数形状由工具自己报中文错。
   if (READ_ONLY_INFO_TOOLS.has(tool)) return ALLOW;

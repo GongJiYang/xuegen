@@ -844,6 +844,34 @@ describe("decide — calendar_write：三个角色都放行（阶段 4a）", () 
   });
 });
 
+describe("decide — ask_user：所有角色都放行（#196）", () => {
+  it("lets every role ask the learner, including domain sessions", () => {
+    // 问用户不写库；领域会话只读，但拿不准时也要能停下来问。
+    const everyRole: SessionRole[] = [
+      roles.control as SessionRole,
+      roles.course as SessionRole,
+      roles.free as SessionRole,
+      { kind: "domain", subject: "programming-paradigms" },
+      { kind: "book", slug: "epp" },
+    ];
+    for (const role of everyRole) {
+      const decision = decide(
+        role,
+        "ask_user",
+        {
+          question: "要不要删掉这门课？",
+          options: [{ label: "删除" }, { label: "保留" }],
+        },
+        roots,
+        canon,
+        nothing,
+      );
+      expect(decision.allow, `${roleLabelOf(role)}: ${decision.reason}`).toBe(true);
+      expect(decision.reason).toBe("");
+    }
+  });
+});
+
 describe("decide — cycle_info / shelf_info / book_pages：所有角色都放行（#193）", () => {
   it("lets every role call the three read-only tools", () => {
     // 三个工具只读（周期查询、书房查询、读原书 PDF），领域会话也要用它们读原书页，

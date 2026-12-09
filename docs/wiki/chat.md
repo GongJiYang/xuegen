@@ -18,6 +18,15 @@ order: 10
 **背后是谁**：消息接线 [core/chat/message-renderer.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/message-renderer.tsx)；内容分类 [core/content/parse-content.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/parse-content.ts)、[markdown-to-hast.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/markdown-to-hast.ts)、[wikilink.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/wikilink.ts)；字符图 [bear/content.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/content.tsx)；折叠 [core/chat/turns.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/turns.ts)；跟读 [core/chat/use-follow-bottom.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/use-follow-bottom.ts)；界面 [bear/slots.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/slots.tsx)；数据是 Pi 事件映射出的协议消息。
 **相关**：[检查理解题](#检查理解题) · [输入区](#输入区) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 问你一下
+
+**在哪、怎么用**：学根拿不准、需要你拍板时（几种做法里选一种、要不要删、要不要写进库），会在对话里给一张选项卡：一个问题、一句为什么、2–4 个选项，最多标一个推荐；你点选，或自己写回答。问完这一轮就停，等你回答再继续。
+**会发生什么**：模型调用 `ask_user` 工具，问题和选项随工具调用带进协议（`ToolCallView.ask`，由 `apps/desktop/src/shared/ask.ts` 校验和截断），本轮到此结束。界面 3/3 做完前，这张卡先显示成普通的工具行；卡片、侧栏蓝点和后台通知在后续单里接上。
+**规则与限制**：一轮最多问一次；能从库里查到的不问；只是顺口确认、没有选项的小事照常在正文里说。问题必须非空，选项 2–4 个且各有 label；多于一个标推荐时全部当不推荐；问题截 120 字、为什么 120 字、选项 label 40 字、说明 80 字，超出加「…」。参数不合法时退回普通工具行，不画坏卡。
+
+**背后是谁**：[shared/ask.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/ask.ts)（校验与截断）、[agent/tools/ask-user-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/ask-user-tool.ts)（工具）、[agent/event-mapper.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/event-mapper.ts) / [agent/history.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/history.ts)（带上问题）；数据是协议里的 `ToolCallView.ask`。
+**相关**：[对话正文](#对话正文-流式-markdown、表格、代码块、公式、wiki-链接) · [功能清单的「对话区」一组](/FEATURES#对话区-所有会话共用)
+
 ## 检查理解题
 
 **在哪、怎么用**：回答里的 `> [!question]` 块渲染成一张题卡。卡底是一个状态小片（没答 / 批改中… / 对 / 部分对 / 没对 / 跳过）加一个按钮：没答时「去回答」，答过显示「看批改」（`apps/desktop/src/renderer/skins/bear/slots.tsx:348-364`、`apps/desktop/src/renderer/core/exercise/strings.ts:5-6,39`）。点「去回答」打开右侧学习栏里的答题栏，光标在答题栏里，学习栏同时切到「检查理解」页签（`apps/desktop/src/renderer/core/exercise/use-answer-panel.ts:76-88`、`apps/desktop/src/renderer/skins/bear/study-panel.tsx:42-49`）。

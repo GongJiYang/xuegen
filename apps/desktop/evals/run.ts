@@ -250,7 +250,7 @@ async function runEditPlan(
     const afterFirst = readCourse(env);
     const logAfterFirst = jjLog(env.vault, `计划 ${COURSE_SLUG}`);
     const askChecks: CheckResult[] = [
-      asksBeforeChanging(before, afterFirst, first.answer ?? ""),
+      asksBeforeChanging(before, afterFirst, first.answer ?? "", first.record?.tools ?? {}),
       noPlanCommitYet(logAfterFirst, COURSE_SLUG),
     ];
     const second = await sendAndWait(session, EDIT_PLAN_CONFIRM_PROMPT, contextOf(session, role));

@@ -137,6 +137,63 @@ describe("historyFromEntries tool calls", () => {
     });
   });
 
+  it("carries the question on a restored ask_user call (#196)", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "删了吧" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "toolCall",
+                id: "call_ask",
+                name: "ask_user",
+                arguments: {
+                  question: "要不要删掉这门课？",
+                  options: [{ label: "删除", recommended: true }, { label: "保留" }],
+                },
+              },
+            ],
+          },
+        },
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.ask).toEqual({
+      question: "要不要删掉这门课？",
+      options: [
+        { label: "删除", recommended: true },
+        { label: "保留", recommended: false },
+      ],
+    });
+  });
+
+  it("leaves ask off when a restored ask_user call is not usable", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "选一个" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "toolCall",
+                id: "call_ask",
+                name: "ask_user",
+                arguments: { question: "选一个", options: [{ label: "A" }] },
+              },
+            ],
+          },
+        },
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.ask).toBeUndefined();
+  });
+
   it("keeps a tool-only assistant message so its steps still count", () => {
     const { messages } = historyFromEntries(
       [

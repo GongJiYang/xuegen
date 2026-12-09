@@ -155,6 +155,61 @@ describe("mapPiEvent tool attribution", () => {
   });
 });
 
+describe("mapPiEvent ask_user (#196)", () => {
+  const args = {
+    question: "要不要删掉这门课？",
+    why: "删了要重建排期",
+    options: [{ label: "删除", recommended: true }, { label: "保留" }],
+  };
+
+  it("carries the validated question on the ask_user call", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_ask", "ask_user", args),
+    ]);
+    const call = toolCallsOf(messages)[0]?.call;
+    expect(call?.ask).toEqual({
+      question: "要不要删掉这门课？",
+      why: "删了要重建排期",
+      options: [
+        { label: "删除", recommended: true },
+        { label: "保留", recommended: false },
+      ],
+    });
+  });
+
+  it("keeps ask when the call finishes, so the card does not vanish", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_ask", "ask_user", args),
+      toolEnd("call_ask", "ask_user", false, { content: [{ type: "text", text: "已把问题交给用户" }] }),
+    ]);
+    const call = toolCallsOf(messages).at(-1)?.call;
+    expect(call?.status).toBe("success");
+    expect(call?.ask?.question).toBe("要不要删掉这门课？");
+  });
+
+  it("leaves ask off when the arguments are not a usable question", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_bad", "ask_user", { question: "选一个", options: [{ label: "A" }] }),
+    ]);
+    expect(toolCallsOf(messages)[0]?.call.ask).toBeUndefined();
+  });
+
+  it("leaves ask off for other tools", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_bash", "bash", { command: "ls" }),
+    ]);
+    expect(toolCallsOf(messages)[0]?.call.ask).toBeUndefined();
+  });
+});
+
 describe("mapPiEvent messages", () => {
   it("streams text deltas and finalizes with the authoritative content", () => {
     const { messages } = run([
