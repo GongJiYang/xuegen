@@ -93,7 +93,7 @@ order: 40
 
 **在哪、怎么用**：两处界面入口。上课行右侧「⋯」→「挪到别的日子…」（`strings.control.card.menu.move`，副行「交给总控改排期」），它把请求交给总控、先问挪到哪天；计划本页「总进度」课行「改计划」（`strings.progress.editPlan`）就地开输入框（占位 `editPlanPlaceholder`）加「提交」（`progress.submit`）。也可以直接对总控说。课程会话里的自动顺延不用点：开课时学根自己跑。
 
-**会发生什么**：改计划只在总控会话里做，学根用 `course_plan` 的 `stage` 开计划暂存，改课次内容、需要时在同一暂存里跑 `schedule` 重排日期，写一条 `wiki/log.md`，`check` 通过后 `commit`（jj 记「计划」），并自动重画看板。开课时的顺延由 `course_close` 的 `shift` 一步完成：stage → 顺延没学的课次 → 校验 → 提交（jj 记「顺延」）；没有要顺延的就删暂存、不提交。
+**会发生什么**：改计划只在总控会话里做，学根用 `course_plan` 的 `stage` 开计划暂存，改课次内容、需要时在同一暂存里跑 `schedule` 重排日期，写一条 `wiki/log.md`，`check` 通过后 `commit`（jj 记「计划」），并自动重画看板。开课时的顺延由 `course_close` 的 `shift` 一步完成：stage → 顺延没学的课次 → 校验 → 提交（jj 记「顺延」）；没有要顺延的就删暂存、不提交。要换的上课日和周期周模板冲突时，学根会先说明撞在哪、给几种改法让你选。
 
 **规则与限制**：
 - 改计划只在总控；课程会话里提出时，学根请用户回总控（`skills/course/SKILL.md:186-190`）。

@@ -92,6 +92,35 @@ describe("foldRunEvent", () => {
     expect(record.model).toBe("anthropic/claude");
   });
 
+  it("takes every skill from a bash command that cats SKILL.md files", () => {
+    const record = foldToRecord([
+      { event: { type: "agent_start" }, now: 1000 },
+      {
+        event: toolStart("bash", {
+          command: `cat "/x/skills/course/SKILL.md"; cat '/x/skills/teach/SKILL.md'`,
+        }),
+        now: 1100,
+      },
+      { event: toolEnd("bash", false), now: 1200 },
+      { event: assistantMessageEnd(assistantMessage()), now: 2000 },
+      { event: { type: "agent_settled", aborted: false }, now: 2000 },
+    ]);
+
+    expect(record.skills).toEqual(["course", "teach"]);
+  });
+
+  it("does not record a skill from a bash command that only lists a skill directory", () => {
+    const record = foldToRecord([
+      { event: { type: "agent_start" }, now: 1000 },
+      { event: toolStart("bash", { command: "ls /x/skills/course/" }), now: 1100 },
+      { event: toolEnd("bash", false), now: 1200 },
+      { event: assistantMessageEnd(assistantMessage()), now: 2000 },
+      { event: { type: "agent_settled", aborted: false }, now: 2000 },
+    ]);
+
+    expect(record.skills).toEqual([]);
+  });
+
   it("takes a skill from a /skill block and does not duplicate a skill read again", () => {
     const block = '<skill name="teach" location="/x/skills/teach/SKILL.md">\nbody\n</skill>';
     const record = foldToRecord([
