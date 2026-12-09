@@ -27,7 +27,7 @@ const FENCE_RE = /^\s*```/;
 export const FLOWS = [
   { id: "course.open", name: "开课", file: "skills/course/SKILL.md", heading: "## 开课顺序" },
   { id: "course.close", name: "收课", file: "skills/course/SKILL.md", heading: "## 收课：打勾与抵消" },
-  { id: "course.replan", name: "改计划", file: "skills/course/SKILL.md", heading: "## 改计划（总控会话）" },
+  { id: "course.replan", name: "改计划", file: "skills/course/references/plan.md", heading: "## 改计划（总控会话）" },
   { id: "course.weekly", name: "周核实", file: "skills/course/references/weekly-check.md", heading: "# 周核实（整合日）" },
   { id: "cycle.brief", name: "今日简报", file: "skills/cycle-plan/SKILL.md", heading: "### 每日简报（打开总控、问「今天学什么」）" },
 ];

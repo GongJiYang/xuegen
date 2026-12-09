@@ -16,7 +16,7 @@ order: 60
 - 词表来自 `wiki/knowledge/concepts/<科目>/` 下全部 `.md`：每页一条 `kind:"page"`（标题去掉开头「书：」这类前缀），正文里 `**中文**（English）` 的再加 `kind:"term"`；定义取 `## Definition` 首句、超 60 字截断（`skills/domain/domain.mjs:43-86`、`skills/course/course-terms.mjs:23,85-99`）。每个 `kind:"term"` 词条也带一行定义（取自概念页里定义这个词的那一行 `**词**（English）：…`，到第一个「。」为止），给对话里的术语悬停用。
 - 分组按收课「存库」记录里日期最早的那节课；没进任何记录的页归「其他」；组标题用课程短名加课次（`skills/course/course-terms.mjs:135-170`、`skills/domain/domain.mjs:235-262`）。
 - 科目只列文件名合 `^[a-z0-9][a-z0-9-]*$` 的 `wiki/subjects/*.md`；符号链接和 `.` 开头的都跳过，词表不读库外内容（`skills/domain/domain.mjs:16,43-61,197-232`）。
-- 小结读科目页 `## 领域小结` 一节的原文；这节由收课顺手写（`skills/course/SKILL.md:208`）。
+- 小结读科目页 `## 领域小结` 一节的原文；这节由收课顺手写（`skills/course/SKILL.md:86`）。
 - 词表仍按课次分组（组标题「课程短名 课次」，没进任何记录的页归「其他」），问答会话的三个问法取新到旧的概念页名（去掉「CTM：」这类前缀）；← → 只在概念页开着时翻页，焦点在输入框里时不拦（`apps/desktop/src/renderer/skins/bear/domain-reader.tsx:26-36`）。
 - 科目页「知识点」行来自 `subject.outline`（`core/subject/use-subject-outline.ts`、`outline-view.ts`）；概念页正文仍经 `wiki.read` 读取。
 - 数据只经 `subject.outline` / `domain.subjects` / `domain.glossary` / `wiki.read` 读取，界面这边不写库（`apps/desktop/src/main/data/handler.ts:137-140`）。

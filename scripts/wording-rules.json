@@ -120,6 +120,11 @@
       "why": "说明「核心页是内部词、不对用户说」的规则本身"
     },
     {
+      "file": "skills/course/references/plan.md",
+      "word": "核心页",
+      "why": "说明「核心页是内部词、不对用户说」的规则本身（原在 SKILL.md，分层后随「原书方式」挪入）"
+    },
+    {
       "file": "skills/course/SKILL.md",
       "word": "留到下个周期",
       "why": "反向说明：不再写这一节"
