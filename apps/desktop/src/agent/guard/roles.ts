@@ -104,6 +104,21 @@ export function roleLabel(role: SessionRole): string {
   }
 }
 
+/** Stable role id for machine-readable logs: `control` / `course:<slug>` / `book:<slug>` / `domain:<subject>` / `free`. */
+export function roleId(role: SessionRole): string {
+  switch (role.kind) {
+    case "course":
+      return `course:${role.slug}`;
+    case "domain":
+      return `domain:${role.subject}`;
+    case "book":
+      return `book:${role.slug}`;
+    case "control":
+    case "free":
+      return role.kind;
+  }
+}
+
 /**
  * Judge a path-bearing tool call against the role's list.
  *

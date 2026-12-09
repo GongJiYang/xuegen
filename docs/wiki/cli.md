@@ -186,6 +186,7 @@ order: 120
 - 未列出的工具默认放行并审计，唯独领域会话一律拒（`apps/desktop/src/agent/guard/extension.ts:189-215`）。
 - 内部检查出错、沙盒启动失败都 fail closed，拒绝这次调用（`extension.ts:222-240`；`sandboxWrap` `:130-160`）。
 - 审计日志超过 5 MB 轮转为 `guard.log.1`，写失败只打 stderr、不影响判定（`apps/desktop/src/agent/guard/audit.ts:25-41`）。
+- 与判定日志并列，每轮回答结束写一行到 `runs/<日期>.jsonl`：会话角色、技能、工具次数、token、耗时、结果，不含正文（`apps/desktop/src/agent/run-log.ts`、`run-log-file.ts`）。
 - macOS 上合法 bash 会被改写进 seatbelt 沙盒，按角色给读写清单；`XUEGEN_SANDBOX=off` 可关（`apps/desktop/src/agent/session.ts:127-138`；`apps/desktop/src/agent/sandbox/config.ts`）。
 
 **背后是谁**：[`guard/roles.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[`extension.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/extension.ts)、[`bash.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/bash.ts)、[`session-role.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/session-role.ts)、[`audit.ts`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/audit.ts)、[`agent/sandbox/`](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/sandbox/config.ts)。
