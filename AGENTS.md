@@ -8,6 +8,7 @@
 - 不 `git commit`、不 push，除非任务说明明确要求。
 - 依赖精确锁定版本；新增依赖必须在报告中说明用途与替代方案。
 - 根目录与 `apps/desktop` 的 `@earendil-works/pi-coding-agent` 版本必须一致；升级时两处同时修改，并同步两个 lock 文件。
+- **代码不写注释**（用户 2026-12-10 定）：新写或改动的代码不加 `//`、`/* */`、JSDoc；没改到的旧注释不动。为什么这样写、逻辑怎么走，写在 PR 描述的「伪代码（核验用）」一节（见 `.github/pull_request_template.md`），用户对着伪代码核验。工具指令（`eslint-disable`、`@ts-expect-error`、shebang）不算注释。
 - 只做任务说明里的范围。发现范围外的问题，写进报告，不顺手修改。
 - 报告用中文：做了什么、偏离规格之处及原因、未完成项、需要人执行的命令。所有「通过」都要附实际命令输出。
 
@@ -35,4 +36,5 @@
 | 技能脚本主模块判定用 `realpathSync`；技能里不写个人绝对路径 | `lint:skills` 规则 `script-main-check`、`personal-path` | 经符号链接调用时脚本静默不执行 |
 | 界面先出设计稿给用户批，返修也一样 | 只有文字 | 11-12、11-15 两次没给稿就派返修 |
 | 组装处（App / use-*-planbook 拼 props）要有接线测试，不只测组件 | 只有文字 | 11-13 `panelProps.month` 写死 null，本月空白 |
+| 代码不写注释，逻辑写进 PR 伪代码 | PR 模板 `.github/pull_request_template.md`；其余只有文字 | 12-10 用户定：由用户对着伪代码核验、亲自合并 |
 | 点了发异步的按钮要防连点 | 只有文字（`use-course-sessions` 的 `opening` 锁是样例） | 开课连点、书房 done 连点、阅读队列连点 |

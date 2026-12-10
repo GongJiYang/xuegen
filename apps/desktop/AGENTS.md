@@ -31,7 +31,7 @@ renderer ──▶ preload API ──▶ main ──▶ agent ──▶ Pi SDK
 ## 4. TypeScript
 
 - `strict: true`，并开启 `noUncheckedIndexedAccess`、`noImplicitOverride`、`exactOptionalPropertyTypes`。
-- 禁止 `any`（用 `unknown` + 类型守卫）；禁止 `@ts-ignore`；`!` 非空断言仅在有注释说明时使用。
+- 禁止 `any`（用 `unknown` + 类型守卫）；禁止 `@ts-ignore`；`!` 非空断言尽量不用，用了要在 PR 伪代码里说明为什么一定非空。
 - 只用具名导出，不用 `export default`。
 - 公共函数显式写返回类型。
 
@@ -55,7 +55,7 @@ renderer ──▶ preload API ──▶ main ──▶ agent ──▶ Pi SDK
 ## 6. 可读性
 
 - 名字说清意图，不用缩写（`message` 而非 `msg`，循环变量除外）。
-- 注释用英文，解释**为什么**，不复述代码做了什么。非显然的约束（例如「环境变量必须在 import Pi 之前设置」）必须注释。
+- 不写注释（见根 `AGENTS.md`，用户 2026-12-10 定）。为什么、非显然的约束（例如「环境变量必须在 import Pi 之前设置」）写进 PR 描述的「伪代码（核验用）」；能用名字说清的就改名字。
 - 早返回，避免三层以上嵌套。
 - 不留注释掉的代码、`console.log` 调试输出、无主 TODO（TODO 必须写明批次，如 `TODO(batch-2): ...`）。
 - 界面文案集中在 `renderer/strings.ts`，组件内不写散落的中文字符串。
