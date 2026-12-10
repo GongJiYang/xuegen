@@ -142,7 +142,8 @@ export function LecturesTab(props: {
 
   const go = (): void => {
     if (selected.length === 0) return;
-    const slug = lectureCourseSlug(selected[0]!) ?? "";
+    const slug = lectureCourseSlug(selected[0]!);
+    if (slug === null) return;
     props.onLectureNotes(
       slug,
       lectureNotesPrompt({

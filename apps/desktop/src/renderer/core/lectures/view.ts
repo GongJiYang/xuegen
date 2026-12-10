@@ -8,6 +8,7 @@
 
 import type { CourseLectures, LectureRaw, SubjectLectures } from "@shared/lectures.js";
 import { compareText } from "@shared/text-order.js";
+import { lectureStrings } from "./strings.js";
 
 export interface LectureRawRef {
   path: string;
@@ -24,7 +25,7 @@ export interface LectureNoteRef {
 export interface LectureRow {
   /** Unique across courses: `<slug>|<date>|<lessons>`. */
   key: string;
-  /** 「D5」 / 「D5–D6」 / 没课次时用日期 / 「其他讲义」. */
+  /** 「D5」 / 「D5–D6」 / 没课次时「未记课次」 / 「其他讲义」. */
   lessons: string;
   topic: string | null;
   date: string;
@@ -34,9 +35,9 @@ export interface LectureRow {
 
 export type LectureState = "done" | "raw";
 
-/** A raw's lesson label: one id, a ranged multi-id, or its date when none. */
+/** A raw's lesson label: one id, a ranged multi-id, or a note that none was recorded. */
 export function lessonLabel(raw: LectureRaw): string {
-  if (raw.lessons.length === 0) return raw.date;
+  if (raw.lessons.length === 0) return lectureStrings.noLesson;
   const first = raw.lessons[0]!;
   const last = raw.lessons[raw.lessons.length - 1]!;
   return first === last ? first : `${first}–${last}`;

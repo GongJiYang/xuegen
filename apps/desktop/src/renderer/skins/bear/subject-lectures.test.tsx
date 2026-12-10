@@ -113,6 +113,28 @@ describe("LecturesTab", () => {
     expect(screen.getByText("已选 1 份原文")).toBeTruthy();
   });
 
+  it("勾到的路径取不到课程时不发整理提示", async () => {
+    lecturesMock.useSubjectLectures.mockReturnValue(
+      ready({
+        subject: "discrete-math",
+        courses: [
+          {
+            slug: "stray",
+            title: "路径不对",
+            raw: [{ path: "lectures/raw/stray.md", date: "2026-12-09", session: "x", lessons: ["D1"], topic: null }],
+            notes: [],
+          },
+        ],
+      }),
+    );
+    const onLectureNotes = vi.fn();
+    const { container } = renderTab({ onLectureNotes });
+    const boxes = [...container.querySelectorAll<HTMLInputElement>(".bear-lx-sess input")];
+    await userEvent.click(boxes[0]!);
+    await userEvent.click(screen.getByRole("button", { name: lectureStrings.go }));
+    expect(onLectureNotes).not.toHaveBeenCalled();
+  });
+
   it("点「整理成讲义」把带两条路径的提示词发给这门课的会话", async () => {
     const onLectureNotes = vi.fn();
     const { container } = renderTab({ onLectureNotes });

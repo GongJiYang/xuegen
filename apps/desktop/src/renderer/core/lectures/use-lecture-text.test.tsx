@@ -28,7 +28,7 @@ describe("useLectureText", () => {
     expect(clientMock.data).not.toHaveBeenCalled();
   });
 
-  it("reads the page and drops the frontmatter", async () => {
+  it("reads the page and drops the frontmatter and the leading heading", async () => {
     clientMock.data.mockResolvedValue({
       ok: true,
       data: {
@@ -40,7 +40,7 @@ describe("useLectureText", () => {
     render(<Harness path="wiki/courses/a/lectures/raw/x.md" />);
     await waitFor(() => expect(current?.status).toBe("ready"));
     expect(clientMock.data).toHaveBeenCalledWith({ kind: "wiki.read", path: "wiki/courses/a/lectures/raw/x.md" });
-    expect(current?.text).toBe("\n# 原文\n\n正文");
+    expect(current?.text).toBe("正文");
   });
 
   it("reports an error when the page cannot be read", async () => {
@@ -53,5 +53,19 @@ describe("useLectureText", () => {
   it("strips only a leading frontmatter block", () => {
     expect(stripLectureFrontmatter("---\na: b\n---\nbody")).toBe("body");
     expect(stripLectureFrontmatter("text ---\na: b\n---\n")).toBe("text ---\na: b\n---\n");
+  });
+
+  it("drops the frontmatter and the leading level-one heading", () => {
+    const page = "---\nkind: lecture-raw\n---\n\n# discrete-math-epp · 2026-11-18 上课原文\n\n## 学根\n\n正文";
+    expect(stripLectureFrontmatter(page)).toBe("## 学根\n\n正文");
+  });
+
+  it("keeps a page whose first heading is level two", () => {
+    const page = "---\nkind: lecture-raw\n---\n\n## 学根\n\n正文";
+    expect(stripLectureFrontmatter(page)).toBe("\n## 学根\n\n正文");
+  });
+
+  it("drops a leading level-one heading even without frontmatter", () => {
+    expect(stripLectureFrontmatter("# 原文\n\n正文")).toBe("正文");
   });
 });

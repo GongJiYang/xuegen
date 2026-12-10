@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CourseLectures, SubjectLectures } from "@shared/lectures.js";
 import { lectureCourseSlug, lectureRows, lectureState, lessonLabel } from "./view.js";
+import { lectureStrings } from "./strings.js";
 
 function course(overrides: Partial<CourseLectures> = {}): CourseLectures {
   return {
@@ -50,12 +51,12 @@ describe("lectureRows", () => {
     expect(rows[0]?.raws[0]?.label).toBe("2026-12-07 上课原文");
   });
 
-  it("labels a multi-lesson raw as a range and falls back to the date", () => {
+  it("labels a multi-lesson raw as a range and says so when no lesson is recorded", () => {
     expect(lessonLabel({ path: "x", date: "2026-12-07", session: null, lessons: ["D5", "D6"], topic: null })).toBe(
       "D5–D6",
     );
     expect(lessonLabel({ path: "x", date: "2026-12-07", session: null, lessons: [], topic: null })).toBe(
-      "2026-12-07",
+      lectureStrings.noLesson,
     );
   });
 

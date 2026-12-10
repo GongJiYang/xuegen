@@ -1,8 +1,8 @@
 /**
  * 读一份讲义或原文（#414 4/4）的正文。
  *
- * 讲义与原文都存在库里，经 `wiki.read` 读；`text` 去掉开头 frontmatter，
- * 呈现层只关心正文。路径为 null 时不发请求。
+ * 讲义与原文都存在库里，经 `wiki.read` 读；`text` 去掉开头 frontmatter 和开头的一级标题，
+ * 呈现层只关心正文（标题已由阅读区的标题行显示）。路径为 null 时不发请求。
  */
 
 import { useEffect, useState } from "react";
@@ -16,10 +16,11 @@ export interface LectureText {
 }
 
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n?/;
+const LEADING_H1 = /^\n*#[ \t][^\n]*\n*/;
 
-/** The page body without its leading YAML frontmatter. */
+/** The page body without its leading YAML frontmatter and level-one heading. */
 export function stripLectureFrontmatter(markdown: string): string {
-  return markdown.replace(FRONTMATTER, "");
+  return markdown.replace(FRONTMATTER, "").replace(LEADING_H1, "");
 }
 
 interface Loaded {
