@@ -43,3 +43,92 @@ export function parseToc(body) {
   }
   return chapters;
 }
+
+const SECTION_RE = /§(\d+)\.(\d+)(?:\s*[–-]\s*(?:(\d+)\.)?(\d+))?/g;
+const CHAPTER_RE = /Ch(\d+)(?:\s*[–-]\s*Ch(\d+))?/g;
+
+function chapterNumber(label) {
+  const match = /Ch(\d+)/.exec(String(label));
+  return match === null ? null : Number(match[1]);
+}
+
+function sectionNumbers(label) {
+  const match = /§(\d+)\.(\d+)/.exec(String(label));
+  if (match === null) return { chapter: null, section: null };
+  return { chapter: Number(match[1]), section: Number(match[2]) };
+}
+
+function tocUnits(toc) {
+  const units = [];
+  for (const chapter of Array.isArray(toc) ? toc : []) {
+    const chapterNo = chapterNumber(chapter.label);
+    const sections = Array.isArray(chapter.sections) ? chapter.sections : [];
+    if (sections.length === 0) {
+      units.push({
+        label: chapter.label,
+        from: chapter.from,
+        to: chapter.to,
+        chapter: chapterNo,
+        section: null,
+      });
+      continue;
+    }
+    for (const section of sections) {
+      const parsed = sectionNumbers(section.label);
+      units.push({
+        label: section.label,
+        from: section.from,
+        to: section.to,
+        chapter: chapterNo ?? parsed.chapter,
+        section: parsed.section,
+      });
+    }
+  }
+  return units;
+}
+
+function sectionRangeUnits(units, chapterNo, from, endChapterNo, to) {
+  if (endChapterNo === chapterNo) {
+    return units.filter(
+      (unit) =>
+        unit.chapter === chapterNo && unit.section !== null && unit.section >= from && unit.section <= to,
+    );
+  }
+  const start = units.findIndex((unit) => unit.chapter === chapterNo && unit.section === from);
+  const end = units.findIndex((unit) => unit.chapter === endChapterNo && unit.section === to);
+  if (start === -1 || end === -1 || end < start) return [];
+  return units.slice(start, end + 1);
+}
+
+function chapterRangeUnits(units, from, to) {
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  return units.filter((unit) => unit.chapter !== null && unit.chapter >= low && unit.chapter <= high);
+}
+
+export function sectionPages(toc, refsText) {
+  const units = tocUnits(toc);
+  const text = String(refsText ?? "");
+  const picked = [];
+  for (const match of text.matchAll(SECTION_RE)) {
+    const chapterNo = Number(match[1]);
+    const from = Number(match[2]);
+    const endChapterNo = match[3] === undefined ? chapterNo : Number(match[3]);
+    const to = match[4] === undefined ? from : Number(match[4]);
+    picked.push(...sectionRangeUnits(units, chapterNo, from, endChapterNo, to));
+  }
+  for (const match of text.matchAll(CHAPTER_RE)) {
+    if (text.slice(match.index + match[0].length).trimStart().startsWith("§")) continue;
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    picked.push(...chapterRangeUnits(units, from, to));
+  }
+  const seen = new Set();
+  const result = [];
+  for (const unit of picked) {
+    if (seen.has(unit.label)) continue;
+    seen.add(unit.label);
+    result.push({ label: unit.label, from: unit.from, to: unit.to });
+  }
+  return result.sort((a, b) => a.from - b.from);
+}

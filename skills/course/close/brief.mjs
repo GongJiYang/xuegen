@@ -3,16 +3,13 @@
 // 只读，不写任何文件：课程页读暂存里的副本，周期/其他课程/概念目录读正式库（manifest.vault）。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addDays, completedIds, readSchedule, weekday } from "../course-schedule.mjs";
-import { dayInfo, findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-plan/cycle.mjs";
+import { completedIds, readSchedule } from "../course-schedule.mjs";
+import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-plan/cycle.mjs";
+import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
+import { afterReadParts } from "../after-plan.mjs";
 import { bookOf, recordBlocks, RECORD_HEADING_RE, subjectOf } from "./rules.mjs";
 
 const WEEK_HEADING_RE = /^###\s+(W\d+)\s+—\s+(.+?)｜(\d{4}-\d{2}-\d{2})\s*~\s*(\d{2}-\d{2}|\d{4}-\d{2}-\d{2})/;
-
-/** 所在周（周一到周日）的周一。 */
-function mondayOf(date) {
-  return addDays(date, -((weekday(date) + 6) % 7));
-}
 
 /** 课程页里「### W2 — 标题｜起 ~ 止」行中含 today 的那一周；结束日只有 MM-DD 时补开始日的年份。 */
 function weekOfPage(text, today) {
@@ -101,27 +98,17 @@ function lastRecordText(text) {
   return lines.slice(0, 30).join("\n");
 }
 
-/** 课后读排哪天：本课是主课才算；周六的课当天读，否则排另一门主课的下一个上课日（落在下周就改排本周六）。 */
-function afterReadDate(cycle, courses, slug, today) {
+function afterReadOf(vault, cycle, courses, slug, today, lesson, courseText) {
   if (!cycle) return null;
   const own = courses.get(slug);
   if (!own || own.role !== "main") return null;
-  if (weekday(today) === 6) return { date: today, reason: "周六的课当天读" };
-  const monday = mondayOf(today);
-  let candidate = null;
-  for (let i = 1; i <= 7; i += 1) {
-    const day = addDays(today, i);
-    const info = dayInfo(cycle, courses, day);
-    const otherMain = info.lessons.some((lesson) => lesson.course !== slug && courses.get(lesson.course)?.role === "main");
-    if (otherMain) {
-      candidate = day;
-      break;
-    }
-  }
-  if (candidate && mondayOf(candidate) === monday) {
-    return { date: candidate, reason: "另一门主课的下一个上课日" };
-  }
-  return { date: addDays(monday, 5), reason: "落到下周，改排本周六" };
+  const book = bookOf(courseText);
+  if (!book) return { date: today, parts: [], reason: "这门课没链书" };
+  const abs = join(vault, "wiki", "shelf", `${book}.md`);
+  const toc = parseToc(existsSync(abs) ? readFileSync(abs, "utf8") : "");
+  const sections = lesson === null ? [] : sectionPages(toc, lesson.content);
+  if (sections.length === 0) return { date: today, parts: [], reason: "目录里没有这节的页码" };
+  return { date: today, parts: afterReadParts(sections, today), reason: "当天学完当天读" };
 }
 
 /** 本科目概念目录：目录在正式库里；subject 为空时整项为 null。 */
@@ -155,7 +142,7 @@ export async function closeBrief(staging, manifest, today) {
     cycleWeek: cycle ? weekOf(cycle, today) : null,
     recordId: recordId(staging, slug, today, text),
     records: { count, archiveAfterThis: count + 1 > 2 },
-    afterRead: afterReadDate(cycle, courses, slug, today),
+    afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
     concepts: concepts(manifest.vault, manifest.subject),
   };
 }
@@ -183,7 +170,7 @@ export async function openBrief(vault, slug, today) {
       profile: fileLines(join(vault, "wiki", "profile.md"), 40),
       subject: subjectPrefs.length === 0 ? null : subjectPrefs.join("\n"),
     },
-    afterRead: afterReadDate(cycle, courses, slug, today),
+    afterRead: afterReadOf(vault, cycle, courses, slug, today, lesson, text),
     book: bookOf(text),
   };
 }
