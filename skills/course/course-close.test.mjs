@@ -2744,26 +2744,34 @@ test("stage：课程页链着书时书页一起进暂存并记基线，manifest 
   }
 });
 
-test("after-read：在暂存书页加一行（节后、摘录前）；同标签再跑只改页码日期不重复加", async () => {
+test("after-read：写进暂存课程页「## 课后读」（计划表之前）；同标签再跑只改不重复加；书页不变", async () => {
   const fixture = await makeVault({ book: "epp-text" });
   try {
     const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
     const first = await cliJson(["after-read", staging, "--label", "§1.1", "--pages", "1–5", "--date", "2026-11-10"]);
-    assert.deepEqual(first, { book: "epp-text", index: 1, updated: false });
+    assert.deepEqual(first, { course: "epp", index: 1, updated: false });
     const second = await cliJson(["after-read", staging, "--label", "§1.1", "--pages", "1–5、7", "--date", "2026-11-11"]);
-    assert.deepEqual(second, { book: "epp-text", index: 1, updated: true });
-    const text = await readFile(join(staging, "wiki", "shelf", "epp-text.md"), "utf8");
+    assert.deepEqual(second, { course: "epp", index: 1, updated: true });
+    const text = await readFile(join(staging, "wiki", "courses", "epp.md"), "utf8");
     const rows = text.split("\n").filter((line) => line.includes("· pp."));
     assert.deepEqual(rows, ["- [ ] §1.1 · pp.1–5、7 · epp · 2026-11-11"]);
-    assert.match(text, /<!-- xuegen:shelf:end -->\n\n## 课后读\n\n- \[ \] §1\.1 · pp\.1–5、7 · epp · 2026-11-11\n\n## 摘录/);
-    // 暂存与库里别的内容没动
+    assert.match(text, /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5、7 · epp · 2026-11-11\n\n## 计划表（参考）/);
+    assert.equal(await readFile(join(staging, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK);
     assert.equal(await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK);
+    const checked = await cliJson(["check", staging]);
+    assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+    const committed = await cliJson(["commit", staging]);
+    assert.equal(committed.committed, true);
+    assert.match(
+      await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8"),
+      /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5、7 · epp · 2026-11-11/,
+    );
   } finally {
     await cleanup(fixture);
   }
 });
 
-test("after-read：缺参数、没链书的课、暂存里没有书页 都报中文错", async () => {
+test("after-read：缺参数、暂存里没有课程页都报中文错；没链书的课也能写", async () => {
   const fixture = await makeVault({ book: "epp-text" });
   try {
     const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
@@ -2775,12 +2783,11 @@ test("after-read：缺参数、没链书的课、暂存里没有书页 都报中
     ]) {
       assert.match((await cli(args, { expectFail: true })).stderr, pattern, args.join(" "));
     }
-    // 删掉暂存里的书页：manifest.book 还在、但暂存里没有书页可写
-    await rm(join(staging, "wiki", "shelf", "epp-text.md"));
+    await rm(join(staging, "wiki", "courses", "epp.md"));
     const gone = await cli(["after-read", staging, "--label", "§1.1", "--pages", "1–5", "--date", "2026-11-10"], {
       expectFail: true,
     });
-    assert.match(gone.stderr, /这门课没有链着书房的书/);
+    assert.match(gone.stderr, /暂存里没有课程页：先 stage/);
   } finally {
     await cleanup(fixture);
   }
@@ -2788,16 +2795,15 @@ test("after-read：缺参数、没链书的课、暂存里没有书页 都报中
   const bare = await makeVault();
   try {
     const { staging } = await cliJson(["stage", bare.vault, "epp", "--workspace", bare.ws]);
-    const failed = await cli(["after-read", staging, "--label", "§1.1", "--pages", "1–5", "--date", "2026-11-10"], {
-      expectFail: true,
-    });
-    assert.match(failed.stderr, /这门课没有链着书房的书/);
+    const written = await cliJson(["after-read", staging, "--label", "§1.1", "--pages", "1–5", "--date", "2026-11-10"]);
+    assert.deepEqual(written, { course: "epp", index: 1, updated: false });
+    assert.match(await readFile(join(staging, "wiki", "courses", "epp.md"), "utf8"), /## 课后读/);
   } finally {
     await cleanup(bare);
   }
 });
 
-test("check：暂存课程页里手写「讲后读」待办行被拒；书页只能改「课后读」一节", async () => {
+test("check：暂存课程页里手写「讲后读」待办行被拒；书页只能改「课后读」一节、且不再新写", async () => {
   const fixture = await makeVault({ book: "epp-text" });
   try {
     const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
@@ -2809,7 +2815,13 @@ test("check：暂存课程页里手写「讲后读」待办行被拒；书页只
     const failed = JSON.parse((await cli(["check", staging, "--json"], { expectFail: true })).stdout);
     assert.deepEqual(
       failed.problems.map((p) => [p.path, p.kind, p.detail]),
-      [["wiki/courses/epp.md", "course-page", "课后读不再写进课程页，用 course_close after-read 写进书页"]],
+      [
+        [
+          "wiki/courses/epp.md",
+          "course-page",
+          "课程页里旧式的课后读待办行不再写，用 course_close after-read 写进课程页的「## 课后读」",
+        ],
+      ],
     );
     // 书页改动在「课后读」节之外 → shelf-scope
     await writeFile(join(staging, "wiki", "courses", "epp.md"), coursePage({ book: "epp-text" }));
@@ -2822,12 +2834,27 @@ test("check：暂存课程页里手写「讲后读」待办行被拒；书页只
       shelf.problems.map((p) => [p.path, p.kind]),
       [["wiki/shelf/epp-text.md", "shelf-scope"]],
     );
+    await writeFile(
+      join(staging, "wiki", "shelf", "epp-text.md"),
+      BOOK.replace("## 摘录", "## 课后读\n\n- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n\n## 摘录"),
+    );
+    const added = JSON.parse((await cli(["check", staging, "--json"], { expectFail: true })).stdout);
+    assert.deepEqual(
+      added.problems.map((p) => [p.path, p.kind, p.detail]),
+      [
+        [
+          "wiki/shelf/epp-text.md",
+          "shelf-scope",
+          "课后读改写进课程页的「## 课后读」（course_close after-read），书页不再写",
+        ],
+      ],
+    );
   } finally {
     await cleanup(fixture);
   }
 });
 
-jjTest("jj：收课把课后读写进书页，与课程页同一笔提交；undo 连书页一起恢复", async () => {
+jjTest("jj：收课把课后读写进课程页，与课程页同一笔提交；undo 连课程页一起恢复", async () => {
   const fixture = await makeVault({ book: "epp-text" });
   try {
     const { env, jj } = await initJj(fixture.vault, fixture.root);
@@ -2838,7 +2865,7 @@ jjTest("jj：收课把课后读写进书页，与课程页同一笔提交；undo
     const added = await cliJson(["after-read", staging, "--label", "§1.1", "--pages", "1–5", "--date", "2026-11-10"], {
       env,
     });
-    assert.deepEqual(added, { book: "epp-text", index: 1, updated: false });
+    assert.deepEqual(added, { course: "epp", index: 1, updated: false });
     const checked = await cliJson(["check", staging], { env });
     assert.equal(checked.ok, true, JSON.stringify(checked.problems));
     const committed = await cliJson(["commit", staging], { env });
@@ -2855,24 +2882,23 @@ jjTest("jj：收课把课后读写进书页，与课程页同一笔提交；undo
       "wiki/_generated/courses.md",
       "wiki/courses/epp.md",
       "wiki/log.md",
-      "wiki/shelf/epp-text.md",
     ]);
-    const bookText = await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8");
-    assert.match(bookText, /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5 · epp · 2026-11-10/);
-    assert.equal(await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8"), newPage);
-    assert.doesNotMatch(newPage, /讲后读/, "课程页不写课后读行");
+    const pageText = await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8");
+    assert.match(pageText, /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5 · epp · 2026-11-10/);
+    assert.doesNotMatch(pageText, /讲后读/, "课程页不写旧式课后读行");
+    assert.equal(await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK, "书页不变");
 
     const undone = await cliJson(["undo", fixture.vault, "epp", "--workspace", fixture.ws], { env });
     assert.equal(undone.undone, id);
-    assert.ok(undone.restoreFiles.includes("wiki/shelf/epp-text.md"), "书页在恢复清单里");
-    assert.equal(await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK, "书页回到收课前");
+    assert.ok(undone.restoreFiles.includes("wiki/courses/epp.md"), "课程页在恢复清单里");
+    assert.equal(await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK, "书页始终不变");
     assert.equal(await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8"), coursePage({ book: "epp-text" }));
   } finally {
     await cleanup(fixture);
   }
 });
 
-jjTest("jj：计划暂存也带书页（manifest.book），after-read 同样写进暂存书页", async () => {
+jjTest("jj：计划暂存也带书页（manifest.book），after-read 写进暂存课程页", async () => {
   const fixture = await makeVault({ book: "epp-text" });
   try {
     const { env, jj } = await initJj(fixture.vault, fixture.root);
@@ -2888,11 +2914,12 @@ jjTest("jj：计划暂存也带书页（manifest.book），after-read 同样写�
       .split("\n")
       .map((line) => line.slice(1).trim())
       .sort();
-    assert.ok(summary.includes("wiki/shelf/epp-text.md"), "计划提交也含书页");
+    assert.ok(summary.includes("wiki/courses/epp.md"), "计划提交含课程页");
     assert.match(
-      await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"),
+      await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8"),
       /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5 · epp · 2026-11-10/,
     );
+    assert.equal(await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK, "书页不变");
   } finally {
     await cleanup(fixture);
   }

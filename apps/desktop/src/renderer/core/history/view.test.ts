@@ -125,6 +125,29 @@ describe("historyDays", () => {
     expect(days[0]?.minor[0]?.rows[0]).toMatchObject({ title: "排课后读 · Epp" });
   });
 
+  it("reads a 课后读 commit against the course page when the slug is a course", () => {
+    const done = historyDays(
+      [
+        entry({
+          verb: "课后读",
+          slug: "discrete-math-epp",
+          text: "课后读 discrete-math-epp 2026-12-10",
+        }),
+      ],
+      ctx,
+    );
+    expect(done[0]?.minor.map((group) => group.label)).toEqual(["读完课后读 1 次"]);
+    expect(done[0]?.minor[0]?.rows[0]).toMatchObject({ title: "读完课后读 · 离散" });
+  });
+
+  it("keeps an old book-slug 课后读 commit on the book name", () => {
+    const done = historyDays(
+      [entry({ verb: "课后读", slug: "epp", text: "课后读 epp 2026-11-12" })],
+      ctx,
+    );
+    expect(done[0]?.minor[0]?.rows[0]).toMatchObject({ title: "读完课后读 · Epp" });
+  });
+
   it("keeps manual changes out of days and returns them newest first", () => {
     const manual = [
       entry({ id: "m1", at: "2026-11-17T18:00:00+08:00", verb: null, slug: null, text: "改个名字", manual: true }),

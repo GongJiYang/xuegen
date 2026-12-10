@@ -10,7 +10,13 @@ describe("afterRead titles", () => {
       book: "t",
       index: 1,
     };
-    expect(afterReadEntry(item)).toEqual({ slug: "ctm", label: "§1.1–1.4", book: "t", index: 1 });
+    expect(afterReadEntry(item)).toEqual({
+      slug: "ctm",
+      label: "§1.1–1.4",
+      course: "ctm",
+      index: 1,
+      book: "t",
+    });
     expect(afterReadTitle(item.title)).toBe("课后读 · §1.1–1.4 · CTM");
   });
 
@@ -21,8 +27,31 @@ describe("afterRead titles", () => {
       book: "t",
       index: 1,
     };
-    expect(afterReadEntry(item)).toEqual({ slug: "ctm", label: "§1.1–1.4", book: "t", index: 1 });
+    expect(afterReadEntry(item)).toEqual({
+      slug: "ctm",
+      label: "§1.1–1.4",
+      course: "ctm",
+      index: 1,
+      book: "t",
+    });
     expect(afterReadTitle(item.title)).toBe("课后读 · §1.1–1.4 · CTM");
+  });
+
+  it("parses a course with no linked book: book is null, the row still writes", () => {
+    const item = { slug: "discrete#讲后读-x-3", title: "课后读 · §3.1 · 离散", index: 3 };
+    expect(afterReadEntry(item)).toEqual({
+      slug: "discrete",
+      label: "§3.1",
+      course: "discrete",
+      index: 3,
+      book: null,
+    });
+  });
+
+  it("returns null without the `#讲后读-` mark or the index", () => {
+    const base = { slug: "ctm#讲后读-t-1", title: "课后读 · §1 · CTM", book: "t", index: 1 };
+    expect(afterReadEntry({ ...base, slug: "ctm" })).toBeNull();
+    expect(afterReadEntry({ slug: base.slug, title: base.title, book: base.book })).toBeNull();
   });
 
   it("writes new book-page items with the 课后读 title but the old slug", () => {

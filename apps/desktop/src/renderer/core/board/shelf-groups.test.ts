@@ -31,11 +31,11 @@ function bookRow(over: Partial<ShelfRow> & { slug: string; subject: string | nul
 }
 
 function courseRow(over: Partial<CourseShelfRow> & { slug: string; subject: string | null }): CourseShelfRow {
-  return { short: over.slug, title: over.slug, unread: 1, meta: "课后读 1 条没读", ...over };
+  return { short: over.slug, title: over.slug, meta: "跟课读", ...over };
 }
 
-const CTM = courseRow({ slug: "CTM", subject: "programming-paradigms", unread: 3 });
-const EPP = courseRow({ slug: "Epp", subject: "discrete-math", unread: 5 });
+const CTM = courseRow({ slug: "CTM", subject: "programming-paradigms" });
+const EPP = courseRow({ slug: "Epp", subject: "discrete-math" });
 const EFFECTIVE_C = bookRow({ slug: "Effective C", subject: "c-systems-programming" });
 const MODELS = bookRow({ slug: "Models", subject: null });
 const DAVIES: UnplannedMaterial = {

@@ -24,7 +24,7 @@ import {
 import { listReadingSources } from "./sources.js";
 import { listOtherSessions, listSessions } from "./sessions.js";
 import { checkRunResponse, lastCheck } from "./check.js";
-import { shelfAfterDone } from "./shelf-after-done.js";
+import { courseAfterDone } from "./course-after-done.js";
 import { listStudied } from "./studied.js";
 import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
@@ -145,8 +145,8 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
       }
       return runScript("reading/bookshelf.mjs", withToday(args, today));
     }
-    case "shelf.afterDone":
-      return shelfAfterDone(vault.vault, own);
+    case "course.afterDone":
+      return courseAfterDone(vault.vault, own);
     case "cards.sync": {
       // 直连 AnkiConnect 把未同步卡片写进 Anki 并回填 <!--ID:-->；dryRun 只扫描。
       // 测试窗口设 XUEGEN_ANKI_URL 时把脚本指向假 AnkiConnect；不设时参数不变。

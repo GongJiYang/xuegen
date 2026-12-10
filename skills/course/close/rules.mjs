@@ -55,9 +55,6 @@ export function bookOf(courseText) {
  * 离散都…」当场记进本科目页，2026-12-01 又定收课时顺手更新「领域小结」。那不是放开
  * 整页写入——`planCheck` 只许改「## 讲解偏好」「## 领域小结」两节
  * （见 checkSubjectPreference），别的行一行都不能动。
- *
- * book 非 null 时两种 kind 都加 `wiki/shelf/<book>.md`（收敛 A2：课后读写进
- * 本课链着的书页，planCheck 只许改它的「## 课后读」一节，见 checkAfterReadSection）。
  */
 export function ownedPrefixes(slug, subject, kind = "close", book = null) {
   const owned = [
@@ -131,18 +128,14 @@ export function checkNoDeletedLines(baseText, newText) {
   return null;
 }
 
-/**
- * 课程页校验：能解析且带 xuegen:course-state 标记；「完成：」里的课次 id 都在排期表；
- * 不超过 200 行；`## Learning Record` 只能有一节（两节时第二段的「完成：」既绕过自报
- * 校验、又不被 completedIds 认，落盘就是脏数据）。返回问题数组（空 = 通过）。
- */
 export function checkCoursePage(text, slug) {
   const problems = [];
   const course = parseCourse(text, slug);
   if (!course.marked) problems.push("缺少 xuegen:course-state 标记，不是有效课程页");
   const lines = text.split("\n");
-  if (lines.length > COURSE_PAGE_MAX_LINES) {
-    problems.push(`课程页 ${lines.length} 行，超过 ${COURSE_PAGE_MAX_LINES} 行上限`);
+  const counted = linesOutsideAfter(text).length;
+  if (counted > COURSE_PAGE_MAX_LINES) {
+    problems.push(`课程页 ${counted} 行，超过 ${COURSE_PAGE_MAX_LINES} 行上限`);
   }
   const recordSections = lines.filter((line) => RECORD_SECTION_RE.test(line.trim())).length;
   if (recordSections > 1) problems.push("课程页只能有一节 ## Learning Record");
@@ -253,7 +246,6 @@ export function checkSubjectPreference(baseText, newText) {
 }
 
 const AFTER_HEADING_RE = /^##\s+课后读\s*$/;
-// 课程页里「讲后读」待办行：收敛后一律写进书页（course_close after-read），课程页不许新写。
 const AFTER_TODO_RE = /^\s*-\s+\[[ xX]\]\s+讲后读/;
 
 /** text 里「## 课后读」一节的 { lines, start: 标题行下标, end: 下一个 ## 的下标或行数 }；没有返回 null。 */
@@ -286,15 +278,29 @@ export function afterSectionRows(text) {
   return section.lines.slice(section.start + 1, section.end).filter((line) => line.trim() !== "");
 }
 
-/**
- * 收课/计划暂存的书页校验（收敛 A2：课后读写进本课链着的书页）：
- * 照 checkSubjectPreference 的写法——只有「## 课后读」标题行到下一个 `## ` 之间的内容
- * 可以变，节外每一行必须与基线完全相同；基线没有这一节时等于「插了一节」，
- * 去掉新节后的行必须与基线逐行相同（addAfterRead 把新节插在「## 排期」之后、
- * 不是文末，所以这里不能用 log.md 那种纯追加规则）。整节删掉不允许。
- * 这一节里新出现的非空行（相对基线按多重集比）必须能被 parseAfterReads 认出来。
- * 返回 [{ kind: "shelf-scope", detail }]（空 = 通过）。
- */
+function newAfterRows(baseText, newText) {
+  const baseRows = new Map();
+  for (const row of afterSectionRows(baseText)) {
+    baseRows.set(row, (baseRows.get(row) ?? 0) + 1);
+  }
+  const rows = [];
+  for (const row of afterSectionRows(newText)) {
+    const count = baseRows.get(row) ?? 0;
+    if (count > 0) {
+      baseRows.set(row, count - 1);
+      continue;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+function unparsedAfterRows(baseText, newText) {
+  return newAfterRows(baseText, newText).filter(
+    (row) => parseAfterReads([AFTER_HEADING, row]).length === 0,
+  );
+}
+
 export function checkAfterReadSection(baseText, newText) {
   const problems = [];
   if (afterSection(baseText) !== null && afterSection(newText) === null) {
@@ -307,26 +313,28 @@ export function checkAfterReadSection(baseText, newText) {
       problems.push({ kind: "shelf-scope", detail: "收课只能改书页的「课后读」一节" });
     }
   }
-  // 节里新出现的非空行必须能被 parseAfterReads 认出来（删行、原样行、挪位置都不算新）。
-  const baseRows = new Map();
-  for (const row of afterSectionRows(baseText)) {
-    baseRows.set(row, (baseRows.get(row) ?? 0) + 1);
+  if (newAfterRows(baseText, newText).length > 0) {
+    problems.push({
+      kind: "shelf-scope",
+      detail: "课后读改写进课程页的「## 课后读」（course_close after-read），书页不再写",
+    });
   }
-  for (const row of afterSectionRows(newText)) {
-    const count = baseRows.get(row) ?? 0;
-    if (count > 0) {
-      baseRows.set(row, count - 1);
-      continue;
-    }
-    if (parseAfterReads([AFTER_HEADING, row]).length === 0) {
-      problems.push({ kind: "shelf-scope", detail: `课后读这一行格式不对：${row.trim()}` });
-    }
+  return problems;
+}
+
+export function checkCourseAfterReads(baseText, newText) {
+  const base = baseText ?? "";
+  const problems = [];
+  if (afterSection(base) !== null && afterSection(newText) === null) {
+    problems.push({ kind: "course-page", detail: "课程页的「课后读」一节不能整节删掉" });
+  }
+  for (const row of unparsedAfterRows(base, newText)) {
+    problems.push({ kind: "course-page", detail: `课后读这一行格式不对：${row.trim()}` });
   }
   return problems;
 }
 
 /**
- * 课程页不许新写「讲后读」待办行（收敛 A2：课后读改用 course_close after-read 写进书页）。
  * 基线里已有的旧行不算（迁移前不拦），删掉旧行允许——按行做多重集比较，
  * 只有 staged 比 base 多出来的、形状是 `- [ ]/- [x] 讲后读…` 的行才报。
  * 返回 [{ kind: "course-page", detail }]（空 = 通过）；baseText 为 null 时全部算新加。
@@ -346,7 +354,10 @@ export function checkNoNewAfterReadLines(baseText, newText) {
       continue;
     }
     if (AFTER_TODO_RE.test(line)) {
-      problems.push({ kind: "course-page", detail: "课后读不再写进课程页，用 course_close after-read 写进书页" });
+      problems.push({
+        kind: "course-page",
+        detail: "课程页里旧式的课后读待办行不再写，用 course_close after-read 写进课程页的「## 课后读」",
+      });
     }
   }
   return problems;
@@ -592,6 +603,9 @@ export function planCheck(manifest, staged, current) {
         for (const problem of checkNoNewAfterReadLines(baseText, item.text)) {
           problems.push({ path, ...problem });
         }
+        for (const problem of checkCourseAfterReads(baseText, item.text)) {
+          problems.push({ path, ...problem });
+        }
       } else if (isArchiveRecord(manifest.slug, path) && (manifest.kind ?? "close") === "plan") {
         // 计划暂存不许往归档记录里新加「完成：」行：完成状态只能由课程页来（收课时整条记录
         // 连完成行一起搬过去，所以收课暂存不受这条限制）。库里没有这份记录时按空文本比。
@@ -615,8 +629,6 @@ export function planCheck(manifest, staged, current) {
           problems.push({ path, kind: "archive-record", detail: "归档记录只能原样搬进来，不能新加完成行" });
         }
       } else if (bookPage) {
-        // 本课链着的书页（close 与 plan 都限）：只许改「## 课后读」一节
-        // （checkAfterReadSection），且节里新加的行必须能被 parseAfterReads 认出来。
         // 基线文本取库里的那份：冲突检查已保证它与 stage 时的基线一致。
         const baseText = inBase && cur && typeof cur.text === "string" ? cur.text : null;
         if (baseText === null) {

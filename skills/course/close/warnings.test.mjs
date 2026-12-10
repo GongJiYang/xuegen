@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // close/warnings.mjs 的测试：纯函数 closeWarnings 的两条提醒各自独立开关；
-// gatherCloseWarnings 用带周期页/科目页/书页的临时小库判主课；
 // check --json 端到端——提醒随 after-read / archive 消失、ok 不受影响。不碰真实库。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +14,7 @@ import { closeWarnings, gatherCloseWarnings } from "./warnings.mjs";
 const run = promisify(execFile);
 const CLOSE = join(dirname(fileURLToPath(import.meta.url)), "..", "course-close.mjs");
 
-const AFTER_READ = "主课收课还没写课后读：用 course_close after-read 写进书页";
+const AFTER_READ = "主课收课还没写课后读：用 course_close after-read 写进课程页";
 const ARCHIVE = "学习记录超过 2 条：先用 course_close archive 归档";
 
 const SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
@@ -48,29 +47,6 @@ end: 2099-12-31
 | 周日 | 休息 | — |
 `;
 
-// 带「## 排期」的书页；「## 课后读」一节由 after-read 插在排期之后、摘录之前。
-const BOOK = `---
-title: Epp
----
-
-# Epp
-
-## 排期
-
-<!-- xuegen:shelf:start -->
-| 块 | 日期 | 读什么 |
-|---|---|---|
-| 1 | 2026-11-09 | Ch1 pp.1–9 |
-<!-- xuegen:shelf:end -->
-
-## 摘录
-`;
-
-const BOOK_AFTER = BOOK.replace(
-  "## 摘录",
-  "## 课后读\n\n- [ ] §3 · pp.30–40 · epp · 2026-11-17\n\n## 摘录",
-);
-
 const page = (records) => `<!-- xuegen:course-state -->
 # 离散数学（Epp）学习计划
 
@@ -89,6 +65,9 @@ ${records}## Relationships
 - [[subjects/x|离散]]
 `;
 
+const withAfter = (text) =>
+  text.replace("## 计划表", "## 课后读\n\n- [ ] §3 · pp.30–40 · epp · 2026-11-17\n\n## 计划表");
+
 const rec = (id, done) => `### ${id}\n\n- 记一笔。\n- 完成：${done}\n\n`;
 const BASE_REC = rec("2026-11-09-01", "D1");
 const CLOSE_REC = `${rec("2026-11-10-01", "D2")}${rec("2026-11-16-01", "D3")}`;
@@ -105,14 +84,14 @@ async function makeVault() {
   await mkdir(ws, { recursive: true });
   await writeFile(join(vault, "wiki", "cycles", "c1.md"), CYCLE);
   await writeFile(join(vault, "wiki", "subjects", "x.md"), "# 离散\n\n## Courses\n\n- [[courses/epp|离散]]\n");
-  await writeFile(join(vault, "wiki", "shelf", "epp-book.md"), BOOK);
+  await writeFile(join(vault, "wiki", "shelf", "epp-book.md"), "# Epp\n\n## 摘录\n");
   await writeFile(join(vault, "wiki", "courses", "epp.md"), page(BASE_REC));
   await writeFile(join(vault, "wiki", "index.md"), "# 索引\n\n- [[courses/epp|离散数学]]\n");
   await writeFile(join(vault, "wiki", "log.md"), "# 学习日志\n");
   return { root, vault, ws };
 }
 
-test("课后读提醒：主课新勾课次 + 链着书 + 书页课后读没新行 → 提醒；其余缺一不发", () => {
+test("课后读提醒：主课新勾课次 + 链着书 + 课程页课后读没新行 → 提醒；其余缺一不发", () => {
   const base = page(BASE_REC);
   const staged = page(`${BASE_REC}${CLOSE_REC}`);
   const args = (over = {}) => ({
@@ -120,19 +99,22 @@ test("课后读提醒：主课新勾课次 + 链着书 + 书页课后读没新�
     book: "epp-book",
     baseCourseText: base,
     courseText: staged,
-    baseBookText: BOOK,
-    bookText: BOOK,
     ...over,
   });
   assert.deepEqual(closeWarnings(args()), [AFTER_READ, ARCHIVE]);
-  assert.deepEqual(closeWarnings(args({ bookText: BOOK_AFTER })), [ARCHIVE], "写了课后读提醒消失");
+  assert.deepEqual(closeWarnings(args({ courseText: withAfter(staged) })), [ARCHIVE], "写了课后读提醒消失");
   assert.deepEqual(closeWarnings(args({ isMain: false })), [ARCHIVE], "非主课不提醒课后读");
   assert.deepEqual(closeWarnings(args({ courseText: base })), [], "没新勾课次不提醒（base 只 1 条记录，归档提醒也不发）");
-  assert.deepEqual(closeWarnings(args({ book: null, baseBookText: null, bookText: null })), [ARCHIVE]);
+  assert.deepEqual(closeWarnings(args({ book: null })), [ARCHIVE]);
+  assert.deepEqual(
+    closeWarnings(args({ baseCourseText: withAfter(base), courseText: withAfter(staged) })),
+    [AFTER_READ, ARCHIVE],
+    "基线已有这一节、没新行也提醒",
+  );
 });
 
 test("归档提醒：Learning Record 超 2 条 → 提醒；归档行不数、回到 2 条消失", () => {
-  const none = { isMain: false, book: null, baseCourseText: null, courseText: null, baseBookText: null, bookText: null };
+  const none = { isMain: false, book: null, baseCourseText: null, courseText: null };
   assert.deepEqual(closeWarnings({ ...none, courseText: page(`${BASE_REC}${CLOSE_REC}`) }), [ARCHIVE]);
   const archived = page(
     `- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 完成：D1\n\n${CLOSE_REC}`,
@@ -145,8 +127,6 @@ test("gatherCloseWarnings：本周期主课才发课后读提醒；日期在周�
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const staging = join(f.root, "staging");
   await mkdir(join(staging, "wiki", "courses"), { recursive: true });
-  await mkdir(join(staging, "wiki", "shelf"), { recursive: true });
-  await writeFile(join(staging, "wiki", "shelf", "epp-book.md"), BOOK);
   const manifest = { kind: "close", vault: f.vault, slug: "epp", subject: "x", book: "epp-book", base: {} };
   await writeFile(join(staging, "wiki", "courses", "epp.md"), page(`${BASE_REC}${rec("2026-11-16-01", "D3")}`));
   assert.deepEqual(await gatherCloseWarnings(staging, manifest, "2026-11-16"), [AFTER_READ]);

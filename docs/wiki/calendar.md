@@ -17,7 +17,7 @@ order: 80
 - 点一天后，下方依次是日期、说明行（「C1 第 1 周 · 整合日」「恢复周 · 不排新课」）、当天课次清单（✓ 已学 / ● 今天 / ○ 未学；整合日补「两科周核实 · 汇总本周问题」行、非休息日补「Anki」行、休息日补「休息，不排任务」）、笔记正文，再分组列「计划」「已学」「阅读到期」「日志」，最后是「这天的会话」。
 - 整个面板只读：不写库、不调模型。
 **规则与限制**：
-- `calendar.month` 聚合六类来源（只读）：课程页 `## Learning Record` 的 `### YYYY-MM-DD-NN` → 已学；课程 `## 计划表` 带日期的行 → 计划；阅读页 frontmatter `due` → 阅读到期；书页 `## 课后读` 里没勾的行（标题「课后读 · 标签 · 课程」）→ 阅读到期；`wiki/log.md` 的 `## [YYYY-MM-DD] …` → 日志；`wiki/calendar/YYYY-MM-DD.md` 正文 → 笔记（`skills/calendar/calendar.mjs:82-131,146-211,226-264`）。
+- `calendar.month` 聚合六类来源（只读）：课程页 `## Learning Record` 的 `### YYYY-MM-DD-NN` → 已学；课程 `## 计划表` 带日期的行 → 计划；阅读页 frontmatter `due` → 阅读到期；课程页 `## 课后读` 里没勾的行（标题「课后读 · 标签 · 课程」）→ 阅读到期；`wiki/log.md` 的 `## [YYYY-MM-DD] …` → 日志；`wiki/calendar/YYYY-MM-DD.md` 正文 → 笔记（`skills/calendar/calendar.mjs:98-110,186-196`）。
 - 只保留有内容的日期（`skills/calendar/calendar.mjs:267-275`）。
 - 日志行显示前去掉行首 `log`、把 ` | ` 换成 ` · `（`apps/desktop/src/renderer/core/board/calendar-log.ts:20-23`）。
 - 格子里的课程短标与起讫旗来自 `cycle.month`，不来自上面的日历聚合（`apps/desktop/src/renderer/core/board/plan-view.ts:187-220`）。

@@ -21,7 +21,14 @@ const BOOK_LINK = "原书见 [[shelf/book|Test Book]]";
 
 // 测试书页：三段（1–20、21–25、26–40）→ 5 块（每块 ≤ 10 页）；
 // position 1：第 1 块已读（记录 11-20）；target 11-24。
-function bookPage({ status = "reading", slot = "planned", position = 1, extraFm = "", records = true } = {}) {
+function bookPage({
+  status = "reading",
+  slot = "planned",
+  position = 1,
+  extraFm = "",
+  records = true,
+  afterReads = [],
+} = {}) {
   const fm = [
     "kind: book",
     `slot: ${slot}`,
@@ -45,10 +52,7 @@ function bookPage({ status = "reading", slot = "planned", position = 1, extraFm 
     "## 不读",
     "Ch2 §2.3 pp.41–50（后续周期 C2 算法）· Ch3 pp.51 起（后续周期 C3 计算理论）",
     "",
-    "## 课后读",
-    "- [ ] §1.1–1.2 · pp.3–5、8 · c · 2026-11-17",
-    "- [x] §1.3 · pp.21–22 · c · 2026-11-19 · 读于 2026-11-20",
-    "",
+    ...(afterReads.length === 0 ? [] : ["## 课后读", ...afterReads, ""]),
     "## 读书记录",
     ...(records ? ["- 2026-11-20: 第 1 段 Ch1 §1.1–1.2 pp.1–10 读完"] : []),
     "",
@@ -69,12 +73,18 @@ const C_ROWS = planSchedule(
   { start: "2026-11-16", end: "2026-12-31", rest: SUN, days: C_DAYS, reviews: "anki" },
 );
 
-function courseText(firstLine) {
+const COURSE_AFTER_READS = [
+  "- [ ] §1.1–1.2 · pp.3–5、8 · c · 2026-11-17",
+  "- [x] §1.3 · pp.21–22 · c · 2026-11-19 · 读于 2026-11-20",
+];
+
+function courseText(firstLine, afterReads = []) {
   return [
     "# 课",
     "",
     firstLine,
     "",
+    ...(afterReads.length === 0 ? [] : ["## 课后读", "", ...afterReads, ""]),
     "## 计划表",
     "",
     renderTable(C_ROWS, SUN, C_DAYS, "anki"),
@@ -128,7 +138,7 @@ async function makeVault() {
   const vault = await mkdtemp(join(tmpdir(), "shelf-overview-test-"));
   await mkdir(join(vault, "wiki", "shelf"), { recursive: true });
   await mkdir(join(vault, "wiki", "courses"), { recursive: true });
-  await writeFile(join(vault, "wiki", "courses", "c.md"), courseText(BOOK_LINK));
+  await writeFile(join(vault, "wiki", "courses", "c.md"), courseText(BOOK_LINK, COURSE_AFTER_READS));
   await writeFile(join(vault, "wiki", "courses", "other.md"), courseText("别的课，不链书"));
   return vault;
 }
@@ -256,6 +266,30 @@ test("overview：横轴、章节、自读块、课次、课后读、不读", asy
       { title: "Ch2 §2.3", from: 41, to: 50, dest: "C2 算法" },
       { title: "Ch3", from: 51, to: null, dest: "C3 计算理论" },
     ]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：书页 `## 课后读` 的行不再挂到节上（课后读在课程页）", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFile(
+      join(vault, "wiki", "courses", "c.md"),
+      courseText(BOOK_LINK, []),
+    );
+    await writeBook(
+      vault,
+      bookPage({
+        afterReads: [
+          "- [ ] §1.1–1.2 · pp.3–5、8 · c · 2026-11-17",
+          "- [x] §1.3 · pp.21–22 · c · 2026-11-19 · 读于 2026-11-20",
+        ],
+      }),
+    );
+    const result = await overview(vault, "book", TODAY);
+    for (const section of result.sections) assert.deepEqual(section.afterReads, []);
+    assert.deepEqual(result.coreRead, []);
   } finally {
     await rm(vault, { recursive: true, force: true });
   }
@@ -445,7 +479,7 @@ test("CLI：overview --json 与函数结果一致；书页不存在退 1；不�
     assert.equal(await readFile(bookFile, "utf8"), bookPage());
     assert.equal(
       await readFile(join(vault, "wiki", "courses", "c.md"), "utf8"),
-      courseText(BOOK_LINK),
+      courseText(BOOK_LINK, COURSE_AFTER_READS),
     );
     assert.equal(
       await readFile(join(vault, "wiki", "courses", "other.md"), "utf8"),

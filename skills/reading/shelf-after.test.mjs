@@ -4,10 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AFTER_HEADING,
+  COURSE_AFTER_FOLLOWERS,
   addAfterRead,
   afterReadPages,
   formatAfterRead,
   markAfterRead,
+  mergeAfterLines,
   parseAfterReads,
 } from "./shelf-after.mjs";
 
@@ -167,6 +169,68 @@ test("addAfterRead：没有 `## 排期` 也没有后续节时加在文末", () =
   assert.equal(body[body.length - 2], "- [ ] §1 · pp.1–5 · dm · 2026-11-10");
 });
 
+const COURSE = [
+  "# 离散数学（Epp）学习计划",
+  "",
+  "## Next Session",
+  "",
+  "[[reading/epp|Epp]] §1.2。",
+  "",
+  "## 计划表（参考；按周排）",
+  "",
+  "<!-- xuegen:schedule:start rest=sun -->",
+  "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+  "|---|---|---|---|---|",
+  "| D1 | 2026-11-09（周一） | 第 1 课 | — | — |",
+  "<!-- xuegen:schedule:end -->",
+  "",
+  "## Learning Record",
+  "",
+  "### 2026-11-09-01",
+  "",
+  "- 讲了 §1.1。",
+  "- 完成：D1",
+  "",
+  "## Relationships",
+  "",
+  "- [[subjects/discrete-math|离散数学]]",
+  "",
+];
+
+test("addAfterRead：课程页传 COURSE_AFTER_FOLLOWERS → 新节插在计划表之前，前后各一空行", () => {
+  const { body } = addAfterRead(
+    COURSE,
+    { label: "§1.1", pages: "1–5", course: "epp", date: "2026-11-10" },
+    { followers: COURSE_AFTER_FOLLOWERS },
+  );
+  const heading = body.indexOf(AFTER_HEADING);
+  const plan = body.findIndex((line) => line.startsWith("## 计划表"));
+  assert.ok(heading !== -1 && heading < plan, body.join("\n"));
+  assert.equal(body[heading - 1], "");
+  assert.equal(body[heading + 1], "");
+  assert.equal(body[heading + 2], "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10");
+  assert.equal(body[heading + 3], "");
+  assert.equal(body[heading + 4], "## 计划表（参考；按周排）");
+});
+
+test("addAfterRead：课程页没有计划表 → 新节插在 `## Learning Record` 之前", () => {
+  const plan = COURSE.indexOf("## 计划表（参考；按周排）");
+  const record = COURSE.indexOf("## Learning Record");
+  const withoutPlan = [...COURSE.slice(0, plan), ...COURSE.slice(record)];
+  const { body } = addAfterRead(
+    withoutPlan,
+    { label: "§1.1", pages: "1–5", course: "epp", date: "2026-11-10" },
+    { followers: COURSE_AFTER_FOLLOWERS },
+  );
+  const heading = body.indexOf(AFTER_HEADING);
+  assert.ok(heading !== -1 && heading < body.indexOf("## Learning Record"), body.join("\n"));
+  assert.equal(body[heading - 1], "");
+  assert.equal(body[heading + 1], "");
+  assert.equal(body[heading + 2], "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10");
+  assert.equal(body[heading + 3], "");
+  assert.equal(body[heading + 4], "## Learning Record");
+});
+
 test("addAfterRead：节存在时加在节末（末行空行保持在新行之后）；不认识行原样保留", () => {
   const base = [
     "## 课后读",
@@ -305,4 +369,61 @@ test("afterReadPages：只算已勾行的页码，展开、去重、升序", () 
   assert.deepEqual(afterReadPages(body), [6, 7, 8, 9, 10, 11, 12]);
   assert.deepEqual(afterReadPages([]), []);
   assert.deepEqual(afterReadPages(["## 课后读", "- [ ] §1 · pp.1–5 · dm · 2026-11-10"]), []);
+});
+
+test("mergeAfterLines：已有节按给定顺序加在节末，逐字相同的行跳过；不改入参", () => {
+  const base = [
+    "# Epp",
+    "",
+    "## 课后读",
+    "",
+    "- [ ] §1 · pp.1–5 · dm · 2026-11-10",
+    "",
+    "## 摘录",
+  ];
+  const before = base.slice();
+  const lines = [
+    "- [ ] §2 · pp.6–9 · dm · 2026-11-11",
+    "- [ ] §1 · pp.1–5 · dm · 2026-11-10",
+    "- [x] §3 · pp.10–12 · dm · 2026-11-12 · 读于 2026-11-15",
+  ];
+  const { body, added } = mergeAfterLines(base, lines);
+  assert.deepEqual(added, [
+    "- [ ] §2 · pp.6–9 · dm · 2026-11-11",
+    "- [x] §3 · pp.10–12 · dm · 2026-11-12 · 读于 2026-11-15",
+  ], "§1 逐字相同，跳过；只加另外两条");
+  assert.deepEqual(body.slice(0, 5), base.slice(0, 5), "旧行一条不动");
+  assert.equal(body[5], "- [ ] §2 · pp.6–9 · dm · 2026-11-11");
+  assert.equal(body[6], "- [x] §3 · pp.10–12 · dm · 2026-11-12 · 读于 2026-11-15");
+  assert.equal(body[7], "");
+  assert.equal(body[8], "## 摘录");
+  assert.deepEqual(base, before, "入参数组不应被改");
+});
+
+test("mergeAfterLines：没有节时按 followers 新建（课程页插在计划表之前），所有行都在新节里", () => {
+  const { body, added } = mergeAfterLines(
+    COURSE,
+    ["- [ ] §1.1 · pp.1–5 · epp · 2026-11-10", "- [x] §1.2 · pp.6–9 · epp · 2026-11-11 · 读于 2026-11-14"],
+    { followers: COURSE_AFTER_FOLLOWERS },
+  );
+  assert.equal(added.length, 2);
+  const heading = body.indexOf(AFTER_HEADING);
+  const plan = body.findIndex((line) => line.startsWith("## 计划表"));
+  assert.ok(heading !== -1 && heading < plan, body.join("\n"));
+  assert.equal(body[heading - 1], "");
+  assert.equal(body[heading + 1], "");
+  assert.equal(body[heading + 2], "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10");
+  assert.equal(body[heading + 3], "- [x] §1.2 · pp.6–9 · epp · 2026-11-11 · 读于 2026-11-14");
+  assert.equal(body[heading + 4], "");
+  assert.equal(body[heading + 5], "## 计划表（参考；按周排）");
+});
+
+test("mergeAfterLines：认不出的一行抛错，什么都不改", () => {
+  const base = ["# T", "", "## 课后读", "", "- [ ] §1 · pp.1–5 · dm · 2026-11-10", ""];
+  const before = base.slice();
+  assert.throws(
+    () => mergeAfterLines(base, ["- [ ] §2 · pp.6–9 · dm · 2026-11-11", "- 随便写的一行"]),
+    /认不出/,
+  );
+  assert.deepEqual(base, before, "抛错时入参不变");
 });

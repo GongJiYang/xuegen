@@ -1,4 +1,3 @@
-// 书页 `## 课后读` 一节的纯函数：解析、格式化、加行、勾行、汇总已读页。
 // 不读写文件、不读时钟（日期由调用方注入）；bookshelf.mjs 的命令层负责 IO。
 // 页码列表的解析与格式化也住在这里，bookshelf.mjs 反向 import 并继续导出。
 //
@@ -10,6 +9,8 @@
 
 // `## 课后读` 新节插在 `## 排期` 之后、这几节中最先出现者之前。
 const AFTER_FOLLOWERS = ["## 讲后读已读", "## 核心页已读", "## 摘录", "## 读书记录"];
+
+export const COURSE_AFTER_FOLLOWERS = ["## 计划表", "## Learning Record"];
 
 const AFTER_OPEN_RE =
   /^-\s+\[\s\]\s+(.+?)\s+·\s+pp\.(.+?)\s+·\s+([a-z0-9-]+)\s+·\s+(\d{4}-\d{2}-\d{2})\s*$/;
@@ -154,20 +155,61 @@ export function formatAfterRead({ label, pages, course, date, readOn = null }) {
 
 // ---- 加行与勾行 ----
 
-// `## 课后读` 新节的插入点：`## 排期` 一节之后、AFTER_FOLLOWERS 中最先出现者的行号；没有返回 -1。
-function sectionAnchor(body) {
+function sectionAnchor(body, followers) {
   const plan = sectionRange(body, "## 排期");
   const from = plan === null ? 0 : plan.end;
   for (let line = from; line < body.length; line += 1) {
-    if (AFTER_FOLLOWERS.includes(body[line].trim())) return line;
+    if (followers.some((heading) => body[line].trim().startsWith(heading))) return line;
   }
   return -1;
 }
 
+function appendLines(copy, lines) {
+  const range = sectionRange(copy, AFTER_HEADING);
+  let at = range.end;
+  while (at > range.start && copy[at - 1].trim() === "") at -= 1;
+  copy.splice(at, 0, ...lines);
+}
+
+function insertSection(copy, firstLine, followers) {
+  const section = [AFTER_HEADING, "", firstLine, ""];
+  const anchor = sectionAnchor(copy, followers);
+  if (anchor === -1) {
+    if (copy.length > 0 && copy[copy.length - 1].trim() !== "") copy.push("");
+    copy.push(...section);
+    return;
+  }
+  const needsBlank = anchor > 0 && copy[anchor - 1].trim() !== "";
+  copy.splice(anchor, 0, ...(needsBlank ? ["", ...section] : section));
+}
+
+export function mergeAfterLines(body, lines, { followers = AFTER_FOLLOWERS } = {}) {
+  for (const line of lines) {
+    if (parseAfterReads([AFTER_HEADING, line]).length === 0) {
+      throw new Error(`认不出这一行课后读：${line}`);
+    }
+  }
+  const copy = body.slice();
+  const present = new Set(afterLines(copy).map(({ line }) => copy[line]));
+  const fresh = [];
+  for (const line of lines) {
+    if (present.has(line)) continue;
+    present.add(line);
+    fresh.push(line);
+  }
+  if (fresh.length === 0) return { body: copy, added: [] };
+  if (sectionRange(copy, AFTER_HEADING) !== null) {
+    appendLines(copy, fresh);
+    return { body: copy, added: fresh };
+  }
+  insertSection(copy, fresh[0], followers);
+  if (fresh.length > 1) appendLines(copy, fresh.slice(1));
+  return { body: copy, added: fresh };
+}
+
 // 加一条：同 course 同 label 的未勾行已存在 → 只改那行的页码与日期（updated: true）；
-// 否则加在节末（节不存在按 AFTER_FOLLOWERS 的位置新建，前后留空行，updated: false）。
 // 返回 { body, index, updated }，不改入参；index 是该行在 `## 课后读` 里的序号。
-export function addAfterRead(body, { label, pages, course, date }) {
+export function addAfterRead(body, { label, pages, course, date }, { followers = AFTER_FOLLOWERS } = {}) {
   const cleanLabel = checkLabel(label);
   const canonical = checkPages(pages);
   checkCourse(course);
@@ -185,22 +227,11 @@ export function addAfterRead(body, { label, pages, course, date }) {
   }
 
   const copy = body.slice();
-  const range = sectionRange(copy, AFTER_HEADING);
-  if (range !== null) {
-    let at = range.end;
-    while (at > range.start && copy[at - 1].trim() === "") at -= 1;
-    copy.splice(at, 0, line);
+  if (sectionRange(copy, AFTER_HEADING) !== null) {
+    appendLines(copy, [line]);
     return { body: copy, index: rows.length + 1, updated: false };
   }
-  const section = [AFTER_HEADING, "", line, ""];
-  const anchor = sectionAnchor(copy);
-  if (anchor === -1) {
-    if (copy.length > 0 && copy[copy.length - 1].trim() !== "") copy.push("");
-    copy.push(...section);
-    return { body: copy, index: 1, updated: false };
-  }
-  const needsBlank = anchor > 0 && copy[anchor - 1].trim() !== "";
-  copy.splice(anchor, 0, ...(needsBlank ? ["", ...section] : section));
+  insertSection(copy, line, followers);
   return { body: copy, index: 1, updated: false };
 }
 

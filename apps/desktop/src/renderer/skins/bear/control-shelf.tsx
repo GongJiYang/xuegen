@@ -97,7 +97,7 @@ function ShelfLine({
       <div className="bear-shelf-line">
         <span className="bear-shelf-nm">
           {item.row.title}
-          <small>{s.courseLine(item.row.unread)}</small>
+          <small>{item.row.meta}</small>
         </span>
         <span className="bear-cp-tag is-course">{s.modes.course}</span>
         {nav?.openBook && (

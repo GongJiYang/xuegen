@@ -802,140 +802,49 @@ test("旧书页 `## 核心页已读`：list.coreRead 与 today.coreOverlap 照�
   await rm(vault, { recursive: true, force: true });
 });
 
-// ---- after add / done：书页 `## 课后读` ----
+async function writeCourse(vault, slug, body) {
+  const dir = join(vault, "wiki", "courses");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, `${slug}.md`), `# ${slug}\n\n${body}\n`, "utf8");
+}
 
-test("after add：写一行进 `## 课后读`；同课同标签再加是更新；index.md 重画", async () => {
+const EPP_AFTER_READS = [
+  "原书见 [[shelf/epp|Epp]]。",
+  "",
+  "## 课后读",
+  "",
+  "- [ ] §1.1 · pp.1–5 · mono · 2026-11-10",
+  "- [x] §0 · pp.1–2 · mono · 2026-11-09 · 读于 2026-11-11",
+  "",
+].join("\n");
+
+test("课后读：list / today 的 afterReads 来自课程页，书页 `## 课后读` 有行也不算", async () => {
   const vault = await makeVault();
-  await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
-  const first = await jsonB([
-    "after", "add", vault, "epp",
-    "--label", "§1.1–1.4", "--pages", "1–5、7-12", "--course", "discrete-math-epp",
-    "--date", "2026-11-10", "--today", "2026-11-10",
-  ]);
-  assert.deepEqual(first, { slug: "epp", index: 1, updated: false, committed: "skipped" });
-  assert.ok(
-    existsSync(join(vault, "wiki", "shelf", "index.md")),
-    "after add 后应重画 index.md",
+  await writeBook(
+    vault,
+    "epp",
+    EPP_FIELDS,
+    "# Epp\n\n## 分段\n1. Ch1 pp.1–36\n2. Ch2 pp.37–65\n\n## 课后读\n- [ ] 书页的行 · pp.30–31 · mono · 2026-11-10\n\n## 读书记录\n",
   );
-  const second = await jsonB([
-    "after", "add", vault, "epp",
-    "--label", "§1.1–1.4", "--pages", "13–15", "--course", "discrete-math-epp",
-    "--date", "2026-11-12", "--today", "2026-11-12",
-  ]);
-  assert.deepEqual(second, { slug: "epp", index: 1, updated: true, committed: "skipped" });
-  const page = await readBook(vault, "epp");
-  assert.equal(page.match(/^## 课后读$/gm).length, 1);
-  assert.equal(page.match(/^- \[[ x]\] /gm).length, 1, "只应有一行课后读");
-  assert.match(
-    page,
-    /^- \[ \] §1\.1–1\.4 · pp\.13–15 · discrete-math-epp · 2026-11-12$/m,
-    "页码与日期是第二次的",
-  );
-  assert.ok(page.indexOf("## 课后读") < page.indexOf("## 读书记录"), "课后读在读书记录之前");
-  assert.doesNotMatch(page, /\n\n\n/, page);
-  await rm(vault, { recursive: true, force: true });
-});
-
-test("after add：非法参数报错且书页不变；子命令缺失或未知报错", async () => {
-  const vault = await makeVault();
-  await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
-  const before = await readBook(vault, "epp");
-  const bad = [
-    ["after", "add", vault, "epp", "--pages", "1–5", "--course", "dm", "--date", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1", "--course", "dm", "--date", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1", "--pages", "1–5", "--date", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1", "--pages", "1–5", "--course", "dm"],
-    ["after", "add", vault, "epp", "--label", "含 · 中点", "--pages", "1–5", "--course", "dm", "--date", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1", "--pages", "附录", "--course", "dm", "--date", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1", "--pages", "1–5", "--course", "Bad_Course", "--date", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1", "--pages", "1–5", "--course", "dm", "--date", "11-10"],
-  ];
-  for (const args of bad) {
-    const fail = await b(args, { expectFail: true });
-    assert.match(fail.stderr, /需要 --|非法/, args.join(" "));
-  }
-  for (const args of [["after", vault, "epp"], ["after", "wat", vault, "epp"], ["after"]]) {
-    const fail = await b(args, { expectFail: true });
-    assert.match(fail.stderr, /after/, args.join(" "));
-  }
-  assert.equal(await readBook(vault, "epp"), before, "报错不应改动书页");
-  await rm(vault, { recursive: true, force: true });
-});
-
-test("after done：行变 [x] 写「读于」、读书记录加一行；再勾与越界都报错", async () => {
-  const vault = await makeVault();
-  await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
-  await jsonB([
-    "after", "add", vault, "epp",
-    "--label", "§1.1", "--pages", "1–5", "--course", "discrete-math-epp",
-    "--date", "2026-11-10", "--today", "2026-11-10",
-  ]);
-  await jsonB([
-    "after", "add", vault, "epp",
-    "--label", "§2.3", "--pages", "66–75", "--course", "discrete-math-epp",
-    "--date", "2026-11-12", "--today", "2026-11-12",
-  ]);
-  const done = await jsonB(["after", "done", vault, "epp", "--index", "2", "--today", "2026-11-17"]);
-  assert.deepEqual(done, {
-    slug: "epp",
-    index: 2,
-    label: "§2.3",
-    pages: "66–75",
-    course: "discrete-math-epp",
-    readOn: "2026-11-17",
-    committed: "skipped",
-  });
-  const page = await readBook(vault, "epp");
-  assert.match(
-    page,
-    /^- \[x\] §2\.3 · pp\.66–75 · discrete-math-epp · 2026-11-12 · 读于 2026-11-17$/m,
-  );
-  assert.match(
-    page,
-    /^- \[ \] §1\.1 · pp\.1–5 · discrete-math-epp · 2026-11-10$/m,
-    "别行不动",
-  );
-  assert.match(page, /^- 2026-11-17: 课后读 §2\.3 已读（discrete-math-epp）$/m);
-
-  const again = await b(
-    ["after", "done", vault, "epp", "--index", "2", "--today", "2026-11-18"],
-    { expectFail: true },
-  );
-  assert.match(again.stderr, /已经记过/);
-  const outOfRange = await b(
-    ["after", "done", vault, "epp", "--index", "5", "--today", "2026-11-18"],
-    { expectFail: true },
-  );
-  assert.match(outOfRange.stderr, /没有第 5 条课后读/);
-  const badIndex = await b(
-    ["after", "done", vault, "epp", "--index", "x", "--today", "2026-11-18"],
-    { expectFail: true },
-  );
-  assert.match(badIndex.stderr, /--index 非法/);
-  const noIndex = await b(["after", "done", vault, "epp", "--today", "2026-11-18"], {
-    expectFail: true,
-  });
-  assert.match(noIndex.stderr, /--index/);
-  await rm(vault, { recursive: true, force: true });
-});
-
-test("after：list / today --json 里有 afterReads", async () => {
-  const vault = await makeVault();
-  await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
-  await jsonB([
-    "after", "add", vault, "epp",
-    "--label", "§1.1", "--pages", "1–5", "--course", "discrete-math-epp",
-    "--date", "2026-11-10", "--today", "2026-11-10",
-  ]);
+  await writeCourse(vault, "mono", EPP_AFTER_READS);
   const expected = [
     {
       index: 1,
       label: "§1.1",
       pages: "1–5",
-      course: "discrete-math-epp",
+      course: "mono",
       date: "2026-11-10",
       done: false,
       readOn: null,
+    },
+    {
+      index: 2,
+      label: "§0",
+      pages: "1–2",
+      course: "mono",
+      date: "2026-11-09",
+      done: true,
+      readOn: "2026-11-11",
     },
   ];
   const list = await jsonB(["list", vault, "--today", "2026-11-10"]);
@@ -945,20 +854,56 @@ test("after：list / today --json 里有 afterReads", async () => {
   await rm(vault, { recursive: true, force: true });
 });
 
-test("after：coreOverlap 把已勾课后读的页也算进「读过了」", async () => {
+test("课后读：coreOverlap 只算课程页已勾行的页码，未勾与书页的行都不算", async () => {
   const vault = await makeVault();
-  await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
-  await jsonB([
-    "after", "add", vault, "epp",
-    "--label", "§1.1", "--pages", "1–5", "--course", "discrete-math-epp",
-    "--date", "2026-11-10", "--today", "2026-11-10",
-  ]);
+  await writeBook(
+    vault,
+    "epp",
+    EPP_FIELDS,
+    "# Epp\n\n## 分段\n1. Ch1 pp.1–36\n2. Ch2 pp.37–65\n\n## 课后读\n- [x] 书页的行 · pp.6–9 · mono · 2026-11-09 · 读于 2026-11-10\n\n## 读书记录\n",
+  );
+  await writeCourse(
+    vault,
+    "mono",
+    [
+      "原书见 [[shelf/epp|Epp]]。",
+      "",
+      "## 课后读",
+      "",
+      "- [ ] §1.1 · pp.1–5 · mono · 2026-11-10",
+      "",
+    ].join("\n"),
+  );
   // 未勾的行不算已读：今天这段 pp.1–9 没有重叠。
   const before = await jsonB(["today", vault, "--today", "2026-11-10"]);
   assert.equal(before.planned.coreOverlap, null);
-  await jsonB(["after", "done", vault, "epp", "--index", "1", "--today", "2026-11-11"]);
+
+  await writeCourse(
+    vault,
+    "mono",
+    [
+      "原书见 [[shelf/epp|Epp]]。",
+      "",
+      "## 课后读",
+      "",
+      "- [x] §1.1 · pp.1–5 · mono · 2026-11-10 · 读于 2026-11-11",
+      "",
+    ].join("\n"),
+  );
   const after = await jsonB(["today", vault, "--today", "2026-11-11"]);
   assert.equal(after.planned.coreOverlap, "pp.1–5");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("after 子命令已删：after add / after done 报未知命令", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
+  const add = await b(["after", "add", vault, "epp", "--label", "§1", "--pages", "1–5"], {
+    expectFail: true,
+  });
+  assert.match(add.stderr, /未知命令/);
+  const done = await b(["after", "done", vault, "epp", "--index", "1"], { expectFail: true });
+  assert.match(done.stderr, /未知命令/);
   await rm(vault, { recursive: true, force: true });
 });
 
@@ -1153,22 +1098,15 @@ test("list：status 为 done 的书 upcoming 是空数组", async () => {
   await rm(vault, { recursive: true, force: true });
 });
 
-test("反复 after add / extract 不累积空行，节顺序始终一致", async () => {
+test("反复 extract 不累积空行，节顺序始终一致", async () => {
   const vault = await makeVault();
   await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
   for (let i = 0; i < 3; i += 1) {
     await b(["extract", vault, "epp", "--page", String(i + 1), "--text", `第 ${i + 1} 句`, "--today", "2026-11-10"]);
-    await b([
-      "after", "add", vault, "epp",
-      "--label", `§1.${i}`, "--pages", "1–5", "--course", "discrete-math-epp",
-      "--date", "2026-11-10", "--today", "2026-11-10",
-    ]);
   }
   const page = await readBook(vault, "epp");
   assert.doesNotMatch(page, /\n\n\n/, `不应出现连续空行：\n${page}`);
-  assert.ok(page.indexOf("## 课后读") < page.indexOf("## 摘录"), "课后读在摘录之前");
   assert.ok(page.indexOf("## 摘录") < page.indexOf("## 读书记录"), "摘录在读书记录之前");
-  assert.equal(page.match(/^## 课后读$/gm).length, 1);
   assert.equal(page.match(/^## 摘录$/gm).length, 1);
   await rm(vault, { recursive: true, force: true });
 });
@@ -1252,34 +1190,6 @@ test("日期：started 为空的书 plan --write 后 frontmatter started 等于 
   );
   await jsonB(["plan", vault, "free-book", "--today", "2026-11-20", "--write"]);
   assert.match(await readBook(vault, "free-book"), /^started: 2026-11-20$/m);
-  await rm(vault, { recursive: true, force: true });
-});
-
-test("after done：书页没有 `## 读书记录` 时补一节，课后读排在它前面", async () => {
-  const vault = await makeVault();
-  await writeBook(
-    vault,
-    "bare",
-    { ...EPP_FIELDS, position: 3 },
-    [
-      "# Bare",
-      "",
-      "## 分段",
-      "1. Ch1 pp.1–36",
-      "",
-      "## 课后读",
-      "",
-      "- [ ] §1.1 · pp.1–5 · discrete-math-epp · 2026-11-10",
-      "",
-    ].join("\n"),
-  );
-  await jsonB(["after", "done", vault, "bare", "--index", "1", "--today", "2026-11-10"]);
-  const page = await readBook(vault, "bare");
-  assert.match(page, /^## 读书记录$/m);
-  assert.match(page, /^- 2026-11-10: 课后读 §1\.1 已读（discrete-math-epp）$/m);
-  assert.ok(page.indexOf("## 课后读") < page.indexOf("## 读书记录"));
-  assert.match(page, /^position: 3$/m, "after done 不动 position");
-  assert.doesNotMatch(page, /\n\n\n/, page);
   await rm(vault, { recursive: true, force: true });
 });
 
@@ -2027,13 +1937,11 @@ function lastCommit(jj) {
   };
 }
 
-test("非 jj 库：八个写命令 JSON 都有 committed: skipped，文件照写", async () => {
+test("非 jj 库：六个写命令 JSON 都有 committed: skipped，文件照写", async () => {
   const vault = await makeVault();
   await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
   const cases = [
     ["done", vault, "epp", "--today", "2026-11-10"],
-    ["after", "add", vault, "epp", "--label", "§1.1", "--pages", "1–5", "--course", "dm", "--date", "2026-11-10", "--today", "2026-11-10"],
-    ["after", "done", vault, "epp", "--index", "1", "--today", "2026-11-11"],
     ["extract", vault, "epp", "--page", "5", "--text", "句子", "--today", "2026-11-11"],
     ["card", vault, "epp", "--index", "1", "--today", "2026-11-11"],
     ["pause", vault, "epp", "--today", "2026-11-12"],
@@ -2044,10 +1952,8 @@ test("非 jj 库：八个写命令 JSON 都有 committed: skipped，文件照写
     const result = await jsonB(args);
     assert.equal(result.committed, "skipped", args.join(" "));
   }
-  // 文件照写：读书记录、课后读勾行、摘录、状态都在。
   const page = await readBook(vault, "epp");
   assert.match(page, /^position: 1$/m);
-  assert.match(page, /^- \[x\] §1\.1 · pp\.1–5 · dm · 2026-11-10 · 读于 2026-11-11$/m);
   assert.match(page, /^- p\.5: 句子 #卡\/2026-11-11$/m);
   assert.match(page, /^status: reading$/m, "pause 后 resume 恢复");
   assert.match(page, /^target: 2026-12-01$/m);
@@ -2111,19 +2017,12 @@ jjTest("jj：done 记一笔「读书 epp <today>」，只收书页与 index.md�
   }
 });
 
-jjTest("jj：after add / after done / extract 各一笔，说明正确", async () => {
+jjTest("jj：extract 记一笔「摘录 epp <today>」", async () => {
   const { root, vault } = await makeJjVault();
   try {
     await writeBook(vault, "epp", EPP_FIELDS, EPP_BODY);
     const { env, jj } = await initJj(vault, root);
 
-    const add = await jsonB(
-      ["after", "add", vault, "epp", "--label", "§1.1", "--pages", "1–5", "--course", "dm", "--date", "2026-11-16", "--today", "2026-11-16"],
-      { env },
-    );
-    assert.equal(add.committed, "ok");
-    const done = await jsonB(["after", "done", vault, "epp", "--index", "1", "--today", "2026-11-17"], { env });
-    assert.equal(done.committed, "ok");
     const ext = await jsonB(["extract", vault, "epp", "--page", "5", "--text", "句子", "--today", "2026-11-17"], { env });
     assert.equal(ext.committed, "ok");
 
@@ -2131,12 +2030,7 @@ jjTest("jj：after add / after done / extract 各一笔，说明正确", async (
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line !== "");
-    assert.deepEqual(descriptions, [
-      "摘录 epp 2026-11-17",
-      "课后读 epp 2026-11-17",
-      "排课后读 epp 2026-11-16",
-      "基线",
-    ]);
+    assert.deepEqual(descriptions, ["摘录 epp 2026-11-17", "基线"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -3025,18 +2919,19 @@ test("mode：list --from/--to 时 c 的 schedule 是 []", async () => {
   await rm(vault, { recursive: true, force: true });
 });
 
-test("mode：index 有「主课教材（跟课读）」一节，c 那行写课后读条数、不在暂停组", async () => {
+test("mode：index 有「主课教材（跟课读）」一节，c 那行以「· 跟课读」结尾、不在暂停组", async () => {
   const vault = await makeD1Vault();
   await b(["index", vault, "--today", "2026-12-02", "--write"]);
   const index = await readFile(join(vault, "wiki", "shelf", "index.md"), "utf8");
   const courseBlock = (index.split("## 主课教材（跟课读）")[1] ?? "").split("\n## ")[0];
-  assert.match(courseBlock, /- \[\[shelf\/c\|C\]\] · C教材 · 课后读 1 条没读/);
+  assert.match(courseBlock, /- \[\[shelf\/c\|C\]\] · C教材 · 跟课读$/m);
+  assert.doesNotMatch(courseBlock, /课后读/);
   const pausedBlock = (index.split("## 暂停")[1] ?? "").split("\n## ")[0];
   assert.doesNotMatch(pausedBlock, /shelf\/c/, "c 不在暂停组");
   await rm(vault, { recursive: true, force: true });
 });
 
-test("mode：对跟课读的教材 done 报错，提示课后读用 after done", async () => {
+test("mode：对跟课读的教材 done 报错，提示这是跟课读", async () => {
   const vault = await makeD1Vault();
   const result = await b(["done", vault, "c", "--today", "2026-12-02"], { expectFail: true });
   assert.match(result.stderr, /跟课读/);

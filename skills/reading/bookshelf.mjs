@@ -10,9 +10,6 @@
 //     （暂停＝停在当前进度、不再往后排；恢复＝从明天接着排）
 //   node bookshelf.mjs plan <vault> <slug> [--today YYYY-MM-DD] [--write] [--json]
 //   node bookshelf.mjs index <vault> [--today YYYY-MM-DD] [--write] [--json]
-//   node bookshelf.mjs after add <vault> <slug> --label <标签> --pages <页码> --course <课程slug> --date YYYY-MM-DD [--json]
-//     （同课同标签的未勾行只改页码与日期，不重复加）
-//   node bookshelf.mjs after done <vault> <slug> --index N [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs extract <vault> <slug> --page <n> --text <原句> [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs card <vault> <slug> --index <逗号分隔的序号> [--today YYYY-MM-DD] [--json]
 //   node bookshelf.mjs target <vault> <slug> (--date YYYY-MM-DD | --clear) [--json]
@@ -27,18 +24,15 @@
 //   node bookshelf.mjs digest show <vault> <slug> --index N [--json]
 //   node bookshelf.mjs outline <vault> <slug> [--today YYYY-MM-DD] [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
-// 写入命令（done / after / extract / card / pause / resume / target / draft accept / draft drop / mode / cards / digest save / digest seen）
 // 写完各记一笔 jj（库是 jj 仓库时；除 draft drop 外都先重画 index.md）；
 // 提交失败或跳过不阻断，--json 里有 committed。
 // 书页 frontmatter：kind/slot/order/status/title/short/source/file/page_offset/started/position/target；
-// 另有 mode（self 自己读 / proxy 代读 / course 跟课读；没写 = self）与 cards（on / off；没写 = off）。course 的书不排期、不进每天页数，只留课后读与摘录；proxy 的书照常排段，但不算进每天页数。
 // 加书草稿另有 reason（学根写的「为什么这样切」）；
 // 导读书（slot: guided）另有 subject/days/limit：subject 是周期页模板辅助列的科目 slug，
 // days 是导读日（mon,wed 逗号分隔），limit 是每次 ≤ N 分钟（只作提示）。
 // 正文 `## 分段` 每行 `N. <标题> pp.<起>–<止>`；`## 排期` 两个 xuegen:shelf 标记间由本脚本生成；
 // `## 读书记录` 每行 `- <日期>: <说明>`；`## 讲后读已读` 每行 `- pp.<页码列表> · <课程slug> · <标签> · <日期>`
 // （旧书页里这一节叫 `## 核心页已读`，读取兼容，再写入时就地改名）；
-// `## 课后读` 每行 `- [ ] <标签> · pp.<页码列表> · <课程slug> · <排在哪天>`，勾掉的多 ` · 读于 <日期>`；
 // `## 摘录` 每行 `- p.<页码>: <原句> <标记>`，标记是行尾的 `#待做卡` 或 `#卡/<日期>`。
 // 代读书的要点每段一节 `## 要点 · 第 N 段　<段名>（pp.a–b）`，按段号升序放在
 // `## 读书记录` 之前（有 `## 摘录` 就在它之后）；要点由模型写好、digest save 落盘。
@@ -55,15 +49,8 @@ import { readFile, writeFile, readdir, rename, mkdir, unlink } from "node:fs/pro
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  AFTER_HEADING,
-  addAfterRead,
-  afterReadPages,
-  formatPageList,
-  markAfterRead,
-  parseAfterReads,
-  parsePageList,
-} from "./shelf-after.mjs";
+import { AFTER_HEADING, formatPageList, parsePageList } from "./shelf-after.mjs";
+import { bookAfterReads } from "./course-after-reads.mjs";
 import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
 import { parseToc } from "./book-toc.mjs";
 import { markSubjectScheduled, sourceTarget, subjectsBySource } from "./shelf-subject.mjs";
@@ -570,13 +557,10 @@ export function digestSeen(body, index, today) {
 // late：end 比 plannedEnd 晚几天（不晚为 0）。
 // target：frontmatter 里的目标日期，不是合法日期（空、缺失、乱写）为 null。
 // targetLate：end 比 target 晚几天（不晚为 0）；target 为 null 时它也是 null。
-// coreOverlap：今天这段里课后读已读过的页（`"pp.…"`；`## 讲后读已读`/`## 核心页已读` 的行
-// 与 `## 课后读` 已勾行取并集），没有或读完全部分段时为 null。
-// afterReads：`## 课后读` 一节的各行（见 shelf-after.mjs）。
 // doneToday：今天的读书记录里已有「第 position 段」（今天这块已读）；
 // doneChunk：已读的这块（chunks[position - 1]），doneToday 为假时是 null。
 // resumedToday：今天有一条「恢复」记录（resume 当天）——chunk 是明天要读的，不是今天的。
-export function bookView(page, today) {
+export function bookView(page, today, afterReads = []) {
   const slot = bookSlot(page);
   const segments = parseSegments(page.body);
   // 导读的一段 = `## 分段` 里的一行，不按 10 页切；自读书走 selfChunks。
@@ -623,7 +607,7 @@ export function bookView(page, today) {
   if (chunk !== null) {
     const read = new Set([
       ...parseCoreRead(page.body).flatMap((row) => parsePageList(row.pages)),
-      ...afterReadPages(page.body),
+      ...afterReads.filter((row) => row.done).flatMap((row) => parsePageList(row.pages)),
     ]);
     const overlap = [...read].filter((page) => page >= chunk.from && page <= chunk.to);
     if (overlap.length > 0) coreOverlap = `pp.${formatPageList(overlap)}`;
@@ -644,7 +628,7 @@ export function bookView(page, today) {
     chunk,
     nextDay,
     coreOverlap,
-    afterReads: parseAfterReads(page.body),
+    afterReads,
     doneToday,
     doneChunk,
     digests: parseDigests(page.body).map((digest) => digest.index),
@@ -945,13 +929,20 @@ function compareBooks(a, b) {
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
+async function afterReadsOf(vault, books) {
+  const map = new Map();
+  for (const { slug } of books) map.set(slug, await bookAfterReads(vault, slug));
+  return map;
+}
+
 async function commandList(vault, options, today) {
   const books = await loadBooks(vault);
   const bySource = await subjectsBySource(vault);
+  const afterReads = await afterReadsOf(vault, books);
   const queue = queueSpans(books, today);
   const range = scheduleRange(options);
   const items = books.map(({ slug, page }) => {
-    const view = bookView(page, today);
+    const view = bookView(page, today, afterReads.get(slug) ?? []);
     const status = bookStatus(page);
     const chained = queue.get(slug);
     // 排队书的预计读完日期由 queueSpans 串接得出，不是从今天算；暂停的书
@@ -977,7 +968,7 @@ async function commandList(vault, options, today) {
         view.target === null || end === "" ? null : Math.max(0, daysBetween(view.target, end)),
       extracts: parseExtracts(page.body),
       coreRead: parseCoreRead(page.body),
-      afterReads: parseAfterReads(page.body),
+      afterReads: afterReads.get(slug) ?? [],
       digests: view.digests,
       // 不在读的书没有日程（排队书没开始、暂停书不再往后排、读完的书没有下一段）。
       upcoming:
@@ -1047,6 +1038,7 @@ async function commandList(vault, options, today) {
 
 async function commandToday(vault, options, today) {
   const books = await loadBooks(vault);
+  const afterReads = await afterReadsOf(vault, books);
   const pick = (slot) => {
     const reading = books
       .filter(
@@ -1059,7 +1051,9 @@ async function commandToday(vault, options, today) {
         { slug: a.slug, status: "reading", order: bookOrder(a.page) },
         { slug: b.slug, status: "reading", order: bookOrder(b.page) },
       ));
-    return reading.length === 0 ? null : bookView(reading[0].page, today);
+    return reading.length === 0
+      ? null
+      : bookView(reading[0].page, today, afterReads.get(reading[0].slug) ?? []);
   };
   // 导读：所有 slot: guided 且在读、且今天排了一段的书（今天不是它的导读日就不列）。
   const guided = books
@@ -1069,7 +1063,7 @@ async function commandToday(vault, options, today) {
         bookStatus(book.page) === "reading" &&
         bookMode(book.page) !== "course",
     )
-    .map((book) => bookView(book.page, today))
+    .map((book) => bookView(book.page, today, afterReads.get(book.slug) ?? []))
     .filter((view) => view.nextDay === today);
   // self：所有在读的非导读书（planned + free），按 compareBooks 排。
   // 书架还没有 pace: segments 的书时不加这个键——全旧书的输出一字不差。
@@ -1084,7 +1078,7 @@ async function commandToday(vault, options, today) {
       { slug: a.slug, status: "reading", order: bookOrder(a.page) },
       { slug: b.slug, status: "reading", order: bookOrder(b.page) },
     ))
-    .map((book) => bookView(book.page, today));
+    .map((book) => bookView(book.page, today, afterReads.get(book.slug) ?? []));
   const result = { planned: pick("planned"), free: pick("free"), guided };
   if (books.some((book) => isPaced(book.page))) result.self = self;
   output(options, result, () => {
@@ -1217,7 +1211,7 @@ async function commandDone(vault, positional, options, today) {
   const { page, file } = await loadBook(vault, slug);
   const status = bookStatus(page);
   if (bookMode(page) === "course") {
-    fail(`${slug} 是跟课读的教材，没有自己的分段；课后读用 after done`);
+    fail(`${slug} 是跟课读的教材，没有自己的分段；课后读在课程页，不在这里记`);
   }
   if (bookMode(page) === "proxy") {
     fail(`${slug} 是代读的书，读完一段由 digest save 记`);
@@ -1346,57 +1340,6 @@ async function commandPlan(vault, positional, options, today) {
     options,
     { slug, started, rows, wrote: options.write === true },
     () => `${table}${options.write ? `\n（已写入 ${file}）` : ""}`,
-  );
-}
-
-// `after add`：在 `## 课后读` 加一条；同课同标签的未勾行已有则只改页码与日期（updated: true）。
-// 写完重画 index.md。
-async function commandAfterAdd(vault, positional, options, today) {
-  const slug = positional[0];
-  if (!slug) fail("after add 需要 slug");
-  for (const flag of ["label", "pages", "course", "date"]) {
-    if (options[flag] === undefined) fail(`after add 需要 --${flag}`);
-  }
-  const { page, file } = await loadBook(vault, slug);
-  const result = addAfterRead(page.body, {
-    label: options.label,
-    pages: options.pages,
-    course: options.course,
-    date: options.date,
-  });
-  page.body = result.body;
-  await writeAtomic(file, renderPage(page.fields, page.body));
-  await writeIndex(vault, today);
-  const committed = commitShelf(vault, `排课后读 ${slug} ${today}`, [slug]);
-  output(
-    options,
-    { slug, index: result.index, updated: result.updated, committed },
-    () =>
-      `after add: ${slug} 课后读 ${String(options.label).trim()} 第 ${result.index} 条` +
-      (result.updated ? "（更新）" : "") +
-      commitNote(committed),
-  );
-}
-
-// `after done`：勾 `## 课后读` 第 N 条（写「读于」），并在 `## 读书记录` 加一行；
-// 写完重画 index.md。
-async function commandAfterDone(vault, positional, options, today) {
-  const slug = positional[0];
-  if (!slug) fail("after done 需要 slug");
-  if (options.index === undefined) fail("after done 需要 --index N");
-  const index = Number(options.index);
-  if (!Number.isInteger(index) || index < 1) fail(`--index 非法：${options.index}`);
-  const { page, file } = await loadBook(vault, slug);
-  const row = parseAfterReads(page.body).find((entry) => entry.index === index);
-  page.body = markAfterRead(page.body, index, today);
-  page.body = appendRecord(page.body, today, `课后读 ${row.label} 已读（${row.course}）`);
-  await writeAtomic(file, renderPage(page.fields, page.body));
-  await writeIndex(vault, today);
-  const committed = commitShelf(vault, `课后读 ${slug} ${today}`, [slug]);
-  output(
-    options,
-    { slug, index, label: row.label, pages: row.pages, course: row.course, readOn: today, committed },
-    () => `after done: ${slug} 课后读 ${row.label} 已读（${row.course}）${commitNote(committed)}`,
   );
 }
 
@@ -1771,14 +1714,12 @@ function renderIndex(books, today, shelfName) {
   }
   for (const { slug, page } of books) {
     const status = bookStatus(page);
-    // 跟课读的教材不排期、不进其他组，单列一节只写课后读还剩几条没读。
     if (bookMode(page) === "course") {
-      const unread = parseAfterReads(page.body).filter((row) => !row.done).length;
       courseLines.push({
         slug,
         order: bookOrder(page),
         status,
-        line: `- [[${shelfName}/${slug}|${bookShort(page, slug)}]] · ${bookTitle(page, slug)} · 课后读 ${unread} 条没读`,
+        line: `- [[${shelfName}/${slug}|${bookShort(page, slug)}]] · ${bookTitle(page, slug)} · 跟课读`,
       });
       continue;
     }
@@ -2454,18 +2395,6 @@ async function main() {
     const vault = vaultArg();
     requireVault(vault);
     await commandIndex(vault, options, today);
-  } else if (command === "after") {
-    const sub = positional[0];
-    if (sub !== "add" && sub !== "done") {
-      fail(sub === undefined ? "after 需要子命令 add 或 done" : `未知 after 子命令：${sub}`);
-    }
-    const vault = resolve(positional[1] ?? fail(`after ${sub} 需要 vault 路径`));
-    requireVault(vault);
-    if (sub === "add") {
-      await commandAfterAdd(vault, positional.slice(2), options, today);
-    } else {
-      await commandAfterDone(vault, positional.slice(2), options, today);
-    }
   } else if (command === "extract") {
     const vault = vaultArg();
     requireVault(vault);

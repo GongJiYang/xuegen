@@ -80,6 +80,11 @@ function bookNameOf(slug: string | null, ctx: HistoryContext): string {
   return ctx.books[slug] ?? slug;
 }
 
+function courseOrBookName(slug: string | null, ctx: HistoryContext): string {
+  if (slug === null || slug === "") return "";
+  return ctx.names[slug] !== undefined ? nameOf(slug, ctx) : bookNameOf(slug, ctx);
+}
+
 function isShelf(entry: HistoryEntry, ctx: HistoryContext): boolean {
   if (entry.verb === null) return false;
   if (SHELF_VERBS.has(entry.verb)) return true;
@@ -131,8 +136,9 @@ export function titleOf(entry: HistoryEntry, ctx: HistoryContext): string {
     case "摘录":
     case "制卡":
     case "目标":
-    case "课后读":
       return `${word} · ${bookNameOf(entry.slug, ctx)}`;
+    case "课后读":
+      return `${word} · ${courseOrBookName(entry.slug, ctx)}`;
     default:
       return entry.text;
   }

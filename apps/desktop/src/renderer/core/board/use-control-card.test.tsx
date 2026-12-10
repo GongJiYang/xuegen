@@ -101,7 +101,7 @@ function Harness({ props }: { props: ControlCardInput }) {
 
 /** `client.data` calls for the 课后读 write (the calendar load is a different kind). */
 function afterReadCalls(): number {
-  return clientMock.data.mock.calls.filter(([request]) => request.kind === "shelf.afterDone").length;
+  return clientMock.data.mock.calls.filter(([request]) => request.kind === "course.afterDone").length;
 }
 
 describe("useControlCard", () => {
@@ -140,7 +140,8 @@ describe("useControlCard", () => {
   });
 
   it("waits out the undo window: nothing written within 10 s, one write after", async () => {
-    render(<Harness props={input()} />);
+    const props = input();
+    render(<Harness props={props} />);
     await act(async () => {});
     const row = captured?.view.rows.find((entry) => entry.action?.kind === "afterRead");
     if (!row) throw new Error("expected an afterRead row");
@@ -160,16 +161,18 @@ describe("useControlCard", () => {
       vi.advanceTimersByTime(2_000);
     });
     expect(afterReadCalls()).toBe(1);
-    expect(clientMock.data.mock.calls.find(([request]) => request.kind === "shelf.afterDone")?.[0]).toMatchObject({
-      book: "t",
+    expect(
+      clientMock.data.mock.calls.find(([request]) => request.kind === "course.afterDone")?.[0],
+    ).toMatchObject({
+      course: "ctm",
       index: 1,
       today: TODAY,
     });
+    expect(props.refresh).toHaveBeenCalledTimes(1);
+    expect(props.shelf.reload).not.toHaveBeenCalled();
   });
 
   it("keeps an unchecked 课后读 from an earlier month on the card", async () => {
-    // The calendar month only holds this month; an earlier unchecked reading
-    // survives only because `shelf.list` carries the book's whole 课后读 list.
     clientMock.data.mockImplementation((request: { kind: string }) =>
       Promise.resolve({
         ok: true,
@@ -195,7 +198,7 @@ describe("useControlCard", () => {
       extracts: [],
       coreRead: [],
       afterReads: [
-        { index: 1, label: "Ch1–Ch2", pages: "pp.1–2", course: "ctm", date: "2000-01-05", done: false, readOn: null },
+        { index: 7, label: "Ch1–Ch2", pages: "pp.1–2", course: "ctm", date: "2000-01-05", done: false, readOn: null },
       ],
       upcoming: [],
     };
@@ -206,6 +209,14 @@ describe("useControlCard", () => {
     await act(async () => {});
     const row = captured?.view.rows.find((entry) => entry.action?.kind === "afterRead");
     expect(row?.text.startsWith("课后读 · ")).toBe(true);
+
+    act(() => captured?.onAction(row!));
+    await act(async () => {
+      vi.advanceTimersByTime(11_000);
+    });
+    expect(
+      clientMock.data.mock.calls.find(([request]) => request.kind === "course.afterDone")?.[0],
+    ).toMatchObject({ course: "ctm", index: 7, today: TODAY });
   });
 
   it("one tick on a merged row writes every 课后读 of the course, in order", async () => {
@@ -233,7 +244,7 @@ describe("useControlCard", () => {
       vi.advanceTimersByTime(11_000);
     });
     const indexes = clientMock.data.mock.calls
-      .filter(([request]) => request.kind === "shelf.afterDone")
+      .filter(([request]) => request.kind === "course.afterDone")
       .map(([request]) => (request as { index: number }).index);
     expect(indexes).toEqual([1, 2]);
   });

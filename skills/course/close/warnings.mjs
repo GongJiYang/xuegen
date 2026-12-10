@@ -1,14 +1,10 @@
-// check 的提醒（不挡提交、不影响 ok）：收课常漏的两步——主课忘了写课后读、学习记录超 2 条
-// 忘了归档。决策是纯函数 closeWarnings（配同名测试）；gatherCloseWarnings 是 IO 外壳：
-// 读暂存与库里的课程页/书页、判本课是否本周期主课（同 closeBrief：loadCourses 里
-// role === "main"），供 course-close.mjs 的 check 调用。issue「收课提速」第 2 轮返修。
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { findCycle, loadCourses, loadElasticCycles } from "../../cycle-plan/cycle.mjs";
 import { localDate } from "./durable.mjs";
 import { addedCompletedIds, afterSectionRows, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
 
-export const AFTER_READ_WARNING = "主课收课还没写课后读：用 course_close after-read 写进书页";
+export const AFTER_READ_WARNING = "主课收课还没写课后读：用 course_close after-read 写进课程页";
 export const ARCHIVE_WARNING = "学习记录超过 2 条：先用 course_close archive 归档";
 
 /** 「## 课后读」一节相比基线有没有新行（非空行按多重集比）。stagedText 为 null 当没有新行。 */
@@ -24,19 +20,13 @@ function hasNewAfterReadRows(baseText, stagedText) {
   return false;
 }
 
-/**
- * 收课 check 的提醒文本（纯函数，返回 [] 表示没有要提醒的）：
- * - 主课本次新勾了课次（addedCompletedIds 非空）、链着书（book 非空）、而暂存书页
- *   「## 课后读」相比基线没有新行 → 提醒写课后读；
- * - 课程页「## Learning Record」里标题匹配 RECORD_HEADING_RE 的块超过 2 条 → 提醒先归档。
- */
-export function closeWarnings({ isMain, book, baseCourseText, courseText, baseBookText, bookText }) {
+export function closeWarnings({ isMain, book, baseCourseText, courseText }) {
   const warnings = [];
   if (
     isMain &&
     book !== null &&
     addedCompletedIds(baseCourseText, courseText ?? "").length > 0 &&
-    !hasNewAfterReadRows(baseBookText, bookText)
+    !hasNewAfterReadRows(baseCourseText, courseText)
   ) {
     warnings.push(AFTER_READ_WARNING);
   }
@@ -59,7 +49,6 @@ export async function gatherCloseWarnings(staging, manifest, today = localDate()
   };
   const courseRel = `wiki/courses/${manifest.slug}.md`;
   const book = manifest.book ?? null;
-  const bookRel = book === null ? null : `wiki/shelf/${book}.md`;
   let isMain = false;
   try {
     const cycle = findCycle(await loadElasticCycles(manifest.vault), today);
@@ -73,7 +62,5 @@ export async function gatherCloseWarnings(staging, manifest, today = localDate()
     book,
     baseCourseText: read(manifest.vault, courseRel),
     courseText: read(staging, courseRel),
-    baseBookText: bookRel === null ? null : read(manifest.vault, bookRel),
-    bookText: bookRel === null ? null : read(staging, bookRel),
   });
 }

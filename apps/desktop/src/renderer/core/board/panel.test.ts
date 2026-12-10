@@ -547,7 +547,7 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
     expect(rows.find((entry) => entry.slug === "self-none")?.lastDigest).toBeNull();
   });
 
-  it("跟课读的教材不进书房行；courseShelfRows 给出没读完的，unread 只数没勾的", () => {
+  it("跟课读的教材不进书房行；courseShelfRows 给出没读完的，meta 只写读法", () => {
     const course = book({
       slug: "epp-course",
       short: "Epp",
@@ -592,8 +592,7 @@ describe("shelfRows: 在读 → 导读课 → 暂停 → 排队", () => {
         slug: "epp-course",
         short: "Epp",
         title: "Epp 教材",
-        unread: 2,
-        meta: "课后读 2 条没读",
+        meta: "跟课读",
         subject: null,
       },
     ]);

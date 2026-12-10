@@ -41,6 +41,10 @@ W3 · 逻辑与证明｜日期范围：2026-11-16 ~ 2026-11-22
 
 先补 D5 逻辑等价，再进入 D6 量词；读完在书页记一行读书记录。
 
+## 课后读
+
+- [ ] §1.1–1.2 · pp.1–20 · discrete-math-epp · 2026-11-17
+
 ## 计划表（参考；勾选只出现在上方 Overall Goals / This Week / Today）
 
 <!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-20 -->

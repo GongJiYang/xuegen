@@ -29,7 +29,8 @@ import {
   queueEnds,
   recordDate,
 } from "./bookshelf.mjs";
-import { afterReadPages, parseAfterReads, parsePageList } from "./shelf-after.mjs";
+import { parsePageList } from "./shelf-after.mjs";
+import { bookAfterReads } from "./course-after-reads.mjs";
 import { parseToc } from "./book-toc.mjs";
 import { isArchived } from "../course/course-parse.mjs";
 import {
@@ -360,7 +361,8 @@ export async function overview(vault, slug, today) {
     );
   }
 
-  for (const entry of parseAfterReads(page.body)) {
+  const afterReads = await bookAfterReads(vault, slug);
+  for (const entry of afterReads) {
     const ranges = pagesToRanges(parsePageList(entry.pages));
     const section =
       ranges.length === 0
@@ -372,7 +374,7 @@ export async function overview(vault, slug, today) {
   for (const section of sections) section.afterReads.sort((a, b) => a.index - b.index);
 
   const coreRead = pagesToRanges([
-    ...afterReadPages(page.body),
+    ...afterReads.filter((row) => row.done).flatMap((row) => parsePageList(row.pages)),
     ...parseCoreRead(page.body).flatMap((row) => parsePageList(row.pages)),
   ]);
 

@@ -59,7 +59,7 @@ order: 50
 **规则与限制**：
 - 读法是书页 frontmatter 的 `mode: self|proxy|course`，没写就是 `self`；`cards: on|off`，没写就是 `off`（`skills/reading/bookshelf.mjs:33`）。
 - 跟课读的书不排期、不进每天页数，只留课后读与摘录；代读的书照常排段，但不算进每天页数（`skills/reading/bookshelf.mjs:33`、`skills/reading/bookshelf.mjs:1800-1803`）。
-- 跟课读的书点「读完这段」会被脚本拒：「是跟课读的教材，没有自己的分段；课后读用 after done」；代读的书也拒：「读完一段由 digest save 记」（`skills/reading/bookshelf.mjs:1214-1219`）。
+- 跟课读的书点「读完这段」会被脚本拒：「是跟课读的教材，没有自己的分段；课后读在课程页，不在这里记」；代读的书也拒：「读完一段由 digest save 记」（`skills/reading/bookshelf.mjs:1214-1219`）。
 - 跟课读的书不进总控书房块的普通书行，单列一节「主课教材（跟课读）」（`shelfReadingStrings.courseHeading`），每行 meta 是「课后读 n 条没读」或「课后读都读完了」（`courseUnread`）（`apps/desktop/src/renderer/core/board/panel.ts:302-317`、`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:80-92`）。
 - 代读书不排进计划本的周格 / 月格（`apps/desktop/src/renderer/core/board/planbook-items.ts:132-138,161-167`）。
 - 「换个节奏」的提示词（`changePacePrompt`）只留这一支：先问一周读几天、一段多少页，再改 `days` 与 `## 分段`；原来「改成自读」「改成导读」两支已删——界面改读法直接写 `shelf.mode`，这两支没有入口（`apps/desktop/src/renderer/core/board/control-prompts.ts`、`apps/desktop/src/renderer/skins/bear/control-shelf-acts.tsx:71-80`）。
@@ -150,16 +150,17 @@ order: 50
 
 ## 课后读
 
-**在哪、怎么用**：今日卡「阅读」组的「课后读 · …」行（`strings.control.card.afterReadPrefix`），点「读完了」（`afterRead`）勾掉，10 秒内还能「撤销」（`undo`）；右侧「陪读 →」也可以开陪读。未读项也出现在计划本「课后读」道（`planbook.lanes.after`）；书房书块只折叠显示已读过的「课后读已读」记录（`apps/desktop/src/renderer/core/strings.ts:305-307`、`apps/desktop/src/renderer/core/strings.ts:338-353`、`apps/desktop/src/renderer/core/strings.ts:752-756`、`apps/desktop/src/renderer/core/board/control-card.ts:231-303`、`apps/desktop/src/renderer/core/board/planbook-items.ts:108-128`、`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:34-44`）。
-**会发生什么**：勾「读完了」先等 10 秒撤销窗，再调 `shelf.afterDone` → `bookshelf.mjs after done`，只改书页 `## 课后读` 那一行（末尾加「读于 YYYY-MM-DD」）并在 `## 读书记录` 加一行，不算读完一段、不调模型。课讲完后由收课把条目写进书页；读过的核心页照读不跳，今日卡读到那几页会提一句（`apps/desktop/src/renderer/core/board/use-control-card.ts:121-176`、`apps/desktop/src/main/data/shelf-after-done.ts:10-39`、`skills/reading/SKILL.md:45-46`）。
+**在哪、怎么用**：今日卡「阅读」组的「课后读 · …」行（`strings.control.card.afterReadPrefix`），点「读完了」（`afterRead`）勾掉，10 秒内还能「撤销」（`undo`）；右侧「陪读 →」也可以开陪读。未读项也出现在计划本「课后读」道（`planbook.lanes.after`）。书房不显示课后读（课后读跟着课走，在课程页和总控里看）（`apps/desktop/src/renderer/core/strings.ts:305-307`、`apps/desktop/src/renderer/core/strings.ts:338-353`、`apps/desktop/src/renderer/core/board/control-card.ts:231-303`、`apps/desktop/src/renderer/core/board/planbook-items.ts:108-128`、`apps/desktop/src/renderer/core/board/panel.ts:165`）。
+**会发生什么**：勾「读完了」先等 10 秒撤销窗，再调 `course.afterDone` → `course-after.mjs done`，只改课程页 `## 课后读` 那一行（末尾加「读于 YYYY-MM-DD」），jj 提交就是记录；不算读完一段、不调模型。课讲完后由收课把条目写进课程页；读过的核心页照读不跳，今日卡读到那几页会提一句（`apps/desktop/src/renderer/core/board/use-control-card.ts:121-176`、`apps/desktop/src/main/data/course-after-done.ts`、`skills/reading/SKILL.md:45`）。
 **规则与限制**：
 - 撤销窗 10 秒（`UNDO_WINDOW_MS = 10_000`，`apps/desktop/src/renderer/core/board/use-control-card.ts:36`）。
-- 行来自计划本某天的到期阅读 + 书页 `## 课后读` 里更早的未勾行，按课程 slug 合并（`apps/desktop/src/renderer/core/board/control-card.ts:231-303`）；写入只走 `shelf.afterDone`（`apps/desktop/src/main/data/handler.ts:161`、`apps/desktop/src/main/data/shelf-after-done.ts:14-39`）。
-- 书页每行 `- [ ] <标签> · pp.<页码列表> · <课程slug> · <排在哪天>`，勾掉后多 ` · 读于 <日期>`（`skills/reading/SKILL.md:46`）。
-- 课后读只属跟课读的教材；收课时用 `after add` 写入，`## 课后读` 在 `## 排期` 之后；课后读不再写进课程页（`skills/reading/SKILL.md:45-46`）。
+- 行来自计划本某天的到期阅读 + 课程页 `## 课后读` 里更早的未勾行，按课程 slug 合并（`apps/desktop/src/renderer/core/board/control-card.ts:231-303`）；写入只走 `course.afterDone`（`apps/desktop/src/main/data/handler.ts:148`、`apps/desktop/src/main/data/course-after-done.ts`）。
+- 课程页每行 `- [ ] <标签> · pp.<页码列表> · <课程slug> · <排在哪天>`，勾掉后多 ` · 读于 <日期>`（`skills/reading/SKILL.md:45`）。
+- 课后读只属跟课读的教材；收课时用 `course_close after-read` 写进课程页，`## 课后读` 在计划表之前（`skills/reading/SKILL.md:45`、`skills/course/references/plan.md:29`）。
+  书页不再有这一节；书房也不显示。
 - 核心页照读不跳，今日卡读到这几页时提一句（`skills/reading/SKILL.md:45`）。
 
-**背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行数据 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；写入 [main/data/shelf-after-done.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/shelf-after-done.ts)；数据种类 `shelf.afterDone`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`after`）、[skills/reading/shelf-after.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/shelf-after.mjs)。
+**背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行数据 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；写入 [main/data/course-after-done.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/course-after-done.ts)；数据种类 `course.afterDone`；脚本 [skills/course/course-after.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-after.mjs)、[skills/reading/shelf-after.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/shelf-after.mjs)。
 **相关**：[按星期读](#按星期读) · [三种读法与改读法](#三种读法与改读法) · [摘几句 → 做成卡](#摘几句-→-做成卡) · [功能清单的「书房」一组](/FEATURES#书房) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 摘几句 → 做成卡

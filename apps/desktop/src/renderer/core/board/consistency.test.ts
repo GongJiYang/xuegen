@@ -241,11 +241,10 @@ describe("同一份数据进四处视图", () => {
     expect(cardText).not.toContain("核心页");
     expect(cardRow?.sub).toBe(strings.control.card.missedSub(AFTER_READ_DATE));
 
-    // 今日卡的「读完了」写回书页时用的 book/index，就是日历条目上带的那一对。
     const action = cardRow?.action;
     expect(action?.kind).toBe("afterRead");
     expect(action?.kind === "afterRead" ? action.entries : null).toEqual([
-      { book: "epp", index: 1 },
+      { course: "discrete-math-epp", index: 1 },
     ]);
 
     // 日历当天详情：讲后读列在它原定的那天（bear / chicago 的 DayDetail 读 readingDue.title）。
