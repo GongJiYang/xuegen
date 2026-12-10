@@ -33,6 +33,7 @@ import {
 import { createXuegenSession } from "../src/agent/session.js";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { SessionRole } from "../src/shared/protocol.js";
+import { scheduleWithToday } from "./schedule-today.js";
 
 export interface EvalEnv {
   root: string;
@@ -206,6 +207,9 @@ export function shiftCourseToToday(env: EvalEnv, slug: string): void {
   const courseFile = join(env.vault, "wiki", "courses", `${slug}.md`);
   unlockCourses(env.vault);
   try {
+    const before = readFileSync(courseFile, "utf8");
+    const after = scheduleWithToday(before, env.today);
+    if (after !== before) writeFileSync(courseFile, after);
     execFileSync(
       process.execPath,
       [join(repoRoot, "skills", "course", "course-schedule.mjs"), "shift", courseFile, "--today", env.today, "--write"],

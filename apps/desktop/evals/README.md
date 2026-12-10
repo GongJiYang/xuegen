@@ -15,6 +15,7 @@ env -u NODE_OPTIONS npm run eval -- close-lesson --keep   # 全过也保留临�
 - 每次在 `os.tmpdir()` 下新建 `xuegen-eval-*/`：把 `e2e/fixture/vault` 复制成临时库，`home` 里只从真实 `~/.xuegen` 复制 `models.json` 与 `settings.json`（只读、不改），库做成 jj 仓库。
 - **不碰真实库**：`~/.xuegen`、`~/xuegen-data`、Obsidian、Anki 都不读写；跑的时候开着真实学根也没关系。
 - 需要本机已装 `jj`（收课场景要 jj 提交）和 `pdftotext`（加书场景读合成 PDF）；没有 `jj` 会直接报错退出。
+- 开课 / 收课场景准备时会把今天的星期加进临时副本的上课日（今天是休息日就取消这天休息），所以哪天都能跑；夹具不变。
 
 ## 场景
 
