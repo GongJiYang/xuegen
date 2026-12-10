@@ -676,7 +676,7 @@ export type DataRequest =
   | { kind: "shelf.today"; today: string }
   | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest
   | { kind: "shelf.done"; slug: string; today: string }
-  | { kind: "shelf.afterDone"; book: string; index: number; today: string }
+  | { kind: "course.afterDone"; course: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
   | { kind: "shelf.card"; slug: string; indexes: number[]; today: string }
   | { kind: "cards.stats" }
@@ -722,12 +722,11 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
   "shelf.today": ShelfToday;
   "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview; "subject.outline": SubjectOutline;
   "shelf.done": { slug: string; position: number; total: number; finished: boolean; next: string | null };
-  "shelf.afterDone": {
-    slug: string;
+  "course.afterDone": {
+    course: string;
     index: number;
     label: string;
     pages: string;
-    course: string;
     readOn: string;
   };
   "shelf.extract": { slug: string; index: number; page: number; text: string };

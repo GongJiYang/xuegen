@@ -5,7 +5,7 @@
  * open a tool). 「读完了」（讲后读）与「读完这段」（书房行）share one 10-second
  * undo window before writing: the row turns into ✓ with a 「撤销 · N」 button
  * (`withPendingRead` / `withPendingShelf`), and only the deadline actually
- * writes — `shelf.afterDone` for a 课后读 row, `shelf.done` for a bookshelf
+ * writes — `course.afterDone` for a 课后读 row, `shelf.done` for a bookshelf
  * row. The 摘几句 button on an already-done shelf row opens the inline form;
  * its save goes through `shelf.extract` (no model call). The effect-free state
  * changes live in `onAction`, a click handler — never a model call.
@@ -38,7 +38,7 @@ const UNDO_WINDOW_MS = 10_000;
 
 /** A row parked in its undo window; the `kind` decides which write the deadline runs. */
 type Pending =
-  | { kind: "afterRead"; slug: string; entries: { book: string; index: number }[]; deadline: number }
+  | { kind: "afterRead"; slug: string; entries: { course: string; index: number }[]; deadline: number }
   | { kind: "shelf"; slug: string; deadline: number };
 
 export interface ControlCardInput {
@@ -133,12 +133,12 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         .finally(() => setWriting(false));
       return;
     }
-    // One write per book-page row, in order; the first failure stops the rest.
+    // One write per course-page row, in order; the first failure stops the rest.
     const readAll = async (): Promise<boolean> => {
       for (const done of entry.entries) {
         const result = await client.data({
-          kind: "shelf.afterDone",
-          book: done.book,
+          kind: "course.afterDone",
+          course: done.course,
           index: done.index,
           today,
         });
@@ -151,8 +151,6 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         if (ok) {
           input.refresh();
           reloadMonth();
-          // 「读完了」勾的是书页 `## 课后读` 那一行：刷新书房的行。
-          input.shelf.reload();
         } else setError(strings.control.card.afterReadFailed);
       })
       .finally(() => setWriting(false));

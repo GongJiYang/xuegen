@@ -80,6 +80,12 @@ function bookNameOf(slug: string | null, ctx: HistoryContext): string {
   return ctx.books[slug] ?? slug;
 }
 
+/** 课后读的 slug：认得出课程就用课程名，否则按旧提交的书名（#260 前记的是书页）。 */
+function courseOrBookName(slug: string | null, ctx: HistoryContext): string {
+  if (slug === null || slug === "") return "";
+  return ctx.names[slug] !== undefined ? nameOf(slug, ctx) : bookNameOf(slug, ctx);
+}
+
 function isShelf(entry: HistoryEntry, ctx: HistoryContext): boolean {
   if (entry.verb === null) return false;
   if (SHELF_VERBS.has(entry.verb)) return true;
@@ -131,8 +137,10 @@ export function titleOf(entry: HistoryEntry, ctx: HistoryContext): string {
     case "摘录":
     case "制卡":
     case "目标":
-    case "课后读":
       return `${word} · ${bookNameOf(entry.slug, ctx)}`;
+    // 课后读现在写课程页（#260）；旧提交的 slug 是书，仍按书名显示。
+    case "课后读":
+      return `${word} · ${courseOrBookName(entry.slug, ctx)}`;
     default:
       return entry.text;
   }

@@ -101,7 +101,7 @@ function Harness({ props }: { props: ControlCardInput }) {
 
 /** `client.data` calls for the 课后读 write (the calendar load is a different kind). */
 function afterReadCalls(): number {
-  return clientMock.data.mock.calls.filter(([request]) => request.kind === "shelf.afterDone").length;
+  return clientMock.data.mock.calls.filter(([request]) => request.kind === "course.afterDone").length;
 }
 
 describe("useControlCard", () => {
@@ -140,7 +140,8 @@ describe("useControlCard", () => {
   });
 
   it("waits out the undo window: nothing written within 10 s, one write after", async () => {
-    render(<Harness props={input()} />);
+    const props = input();
+    render(<Harness props={props} />);
     await act(async () => {});
     const row = captured?.view.rows.find((entry) => entry.action?.kind === "afterRead");
     if (!row) throw new Error("expected an afterRead row");
@@ -160,11 +161,16 @@ describe("useControlCard", () => {
       vi.advanceTimersByTime(2_000);
     });
     expect(afterReadCalls()).toBe(1);
-    expect(clientMock.data.mock.calls.find(([request]) => request.kind === "shelf.afterDone")?.[0]).toMatchObject({
-      book: "t",
+    expect(
+      clientMock.data.mock.calls.find(([request]) => request.kind === "course.afterDone")?.[0],
+    ).toMatchObject({
+      course: "ctm",
       index: 1,
       today: TODAY,
     });
+    // 读完课后读只改课程页：刷新课程与日历，不再刷新书房的行。
+    expect(props.refresh).toHaveBeenCalledTimes(1);
+    expect(props.shelf.reload).not.toHaveBeenCalled();
   });
 
   it("keeps an unchecked 课后读 from an earlier month on the card", async () => {
@@ -233,7 +239,7 @@ describe("useControlCard", () => {
       vi.advanceTimersByTime(11_000);
     });
     const indexes = clientMock.data.mock.calls
-      .filter(([request]) => request.kind === "shelf.afterDone")
+      .filter(([request]) => request.kind === "course.afterDone")
       .map(([request]) => (request as { index: number }).index);
     expect(indexes).toEqual([1, 2]);
   });

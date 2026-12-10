@@ -148,12 +148,12 @@ describe("controlCard", () => {
     expect(view?.rows[2]?.action).toEqual({
       kind: "afterRead",
       slug: "ctm",
-      entries: [{ book: "t", index: 1 }],
+      entries: [{ course: "ctm", index: 1 }],
     });
     expect(view?.rows[3]?.action).toEqual({
       kind: "afterRead",
       slug: "discrete-math-epp",
-      entries: [{ book: "epp", index: 2 }],
+      entries: [{ course: "discrete-math-epp", index: 2 }],
     });
   });
 
@@ -369,12 +369,12 @@ describe("controlCard", () => {
     expect(view?.rows[0]?.action).toEqual({
       kind: "afterRead",
       slug: "epp",
-      entries: [{ book: "epp", index: 1 }],
+      entries: [{ course: "epp", index: 1 }],
     });
     expect(view?.rows[1]?.action).toEqual({
       kind: "afterRead",
       slug: "plain",
-      entries: [{ book: "b", index: 2 }],
+      entries: [{ course: "plain", index: 2 }],
     });
   });
 
@@ -410,9 +410,9 @@ describe("controlCard", () => {
       kind: "afterRead",
       slug: "discrete-math-epp",
       entries: [
-        { book: "epp", index: 1 },
-        { book: "epp", index: 2 },
-        { book: "epp", index: 3 },
+        { course: "discrete-math-epp", index: 1 },
+        { course: "discrete-math-epp", index: 2 },
+        { course: "discrete-math-epp", index: 3 },
       ],
     });
     expect(reads[1]?.sub).toBeNull();
@@ -469,8 +469,8 @@ describe("controlCard", () => {
         kind: "afterRead",
         slug: "discrete-math-epp",
         entries: [
-          { book: "epp", index: 1 },
-          { book: "epp", index: 2 },
+          { course: "discrete-math-epp", index: 1 },
+          { course: "discrete-math-epp", index: 2 },
         ],
       });
     });
@@ -532,8 +532,8 @@ describe("controlCard", () => {
         kind: "afterRead",
         slug: "discrete-math-epp",
         entries: [
-          { book: "epp", index: 1 },
-          { book: "epp", index: 5 },
+          { course: "discrete-math-epp", index: 1 },
+          { course: "discrete-math-epp", index: 5 },
         ],
       });
       expect(rows[0]?.sub).toBe(strings.control.card.afterReadManySub("2026-11-10", 2));
@@ -669,7 +669,7 @@ describe("withPendingRead", () => {
     if (view === null) throw new Error("sample inside a cycle");
     const shown = withPendingRead(view, {
       slug: "ctm",
-      entries: [{ book: "t", index: 1 }],
+      entries: [{ course: "ctm", index: 1 }],
       left: 7,
     });
     const row = shown.rows.find((entry) => entry.text === "课后读 · CTM Ch2 §2.2");
@@ -691,7 +691,7 @@ describe("withPendingRead", () => {
     if (view === null) throw new Error("sample inside a cycle");
     expect(withPendingRead(view, null)).toBe(view);
     expect(
-      withPendingRead(view, { slug: "other", entries: [{ book: "t", index: 9 }], left: 3 }).rows,
+      withPendingRead(view, { slug: "other", entries: [{ course: "ctm", index: 9 }], left: 3 }).rows,
     ).toEqual(view.rows);
   });
 });

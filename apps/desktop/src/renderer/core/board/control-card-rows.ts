@@ -13,9 +13,11 @@ import type { ControlCardRow } from "./control-card.js";
 
 /**
  * A calendar readingDue item's course slug, the 课后读 label it shows, and the
- * book-page row 「读完了」 writes back to — or null when the item is not a
- * 课后读 row (its slug carries `#讲后读-`) or lacks the `book`/`index` fields
- * the write needs.
+ * course-page row 「读完了」 writes back to — or null when the item is not a
+ * 课后读 row (its slug carries `#讲后读-`) or lacks the `index` field the write
+ * needs. `course` is the slug before the `#`: the course page that holds the
+ * row. `book` is the linked book page when the item names one, else null — a
+ * course with no book still has 课后读, it just cannot 陪读.
  *
  * The title reads 「课后读 · <标签> · <课程标题>」 (old data still says 「讲后读 · …」), so the label
  * is the middle segment.
@@ -25,20 +27,22 @@ export function afterReadEntry(item: {
   title: string;
   book?: string;
   index?: number;
-}): { slug: string; label: string; book: string; index: number } | null {
+}): { slug: string; label: string; course: string; index: number; book: string | null } | null {
   const hash = item.slug.indexOf("#讲后读-");
-  if (hash === -1 || item.book === undefined || item.index === undefined) return null;
+  if (hash === -1 || item.index === undefined) return null;
   const body = item.title.startsWith("课后读 · ")
     ? item.title.slice("课后读 · ".length)
     : item.title.startsWith("讲后读 · ")
       ? item.title.slice("讲后读 · ".length)
       : item.title;
   const cut = body.lastIndexOf(" · ");
+  const course = item.slug.slice(0, hash);
   return {
-    slug: item.slug.slice(0, hash),
+    slug: course,
     label: (cut === -1 ? body : body.slice(0, cut)).trim(),
-    book: item.book,
+    course,
     index: item.index,
+    book: item.book ?? null,
   };
 }
 

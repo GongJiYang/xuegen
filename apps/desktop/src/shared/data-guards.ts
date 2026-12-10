@@ -123,10 +123,10 @@ export function isDataRequest(value: unknown): value is DataRequest {
         typeof value.today === "string" &&
         isIsoDate(value.today)
       );
-    case "shelf.afterDone":
+    case "course.afterDone":
       return (
-        typeof value.book === "string" &&
-        /^[a-z0-9][a-z0-9-]*$/.test(value.book) &&
+        typeof value.course === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.course) &&
         typeof value.index === "number" &&
         Number.isInteger(value.index) &&
         value.index >= 1 &&

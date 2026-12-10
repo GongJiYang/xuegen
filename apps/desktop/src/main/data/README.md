@@ -20,7 +20,7 @@
 - cycle.day / cycle.month / cycle.overview → skills/cycle-plan/cycle.mjs（day / month / overview，只读）
 - cycle.accept / cycle.preview → skills/cycle-plan/cycle.mjs（accept / preview，只读；输出经 `cycle-next.ts` 转协议类型）
 - subjects.list → skills/cycle-plan/subjects.mjs（list，只读）
-- shelf.afterDone → bookshelf.mjs after done 勾书页 `## 课后读` 的一行（读书记录加一行）；之后重建课程看板
+- course.afterDone → skills/course/course-after.mjs done 勾课程页 `## 课后读` 的一行（走计划暂存事务机，课程页只读锁；jj 提交就是记录，不再写书页）
 - terms.list → skills/course/course-terms.mjs list（只读）
 - domain.subjects → skills/domain/domain.mjs subjects（只读）：各科目概念页数、词数、有无领域小结
 - domain.glossary → skills/domain/domain.mjs glossary（只读）：一个科目的词表（按存库课次分组 + 领域小结）

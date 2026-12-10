@@ -41,8 +41,8 @@ export type ControlCardAction =
   | { kind: "verify"; slug: string }
   | { kind: "routineCheck"; name: string }
   | { kind: "routineUncheck"; name: string }
-  /** Every book-page row of the group: one course's 课后读 due by today are one row (user 11-11). */
-  | { kind: "afterRead"; slug: string; entries: { book: string; index: number }[] }
+  /** Every course-page row of the group: one course's 课后读 due by today are one row (user 11-11). */
+  | { kind: "afterRead"; slug: string; entries: { course: string; index: number }[] }
   | { kind: "undoRead" }
   | { kind: "shelfDone"; slug: string }
   | { kind: "undoShelf" }
@@ -264,16 +264,25 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
       labels: string[];
       titles: string[];
       ranges: string[];
-      entries: { book: string; index: number }[];
+      entries: { course: string; index: number }[];
+      book: string | null;
       first: string;
     }
   >();
   for (const { date, item } of items) {
     const entry = afterReadEntry(item);
     if (entry === null) continue;
-    const group = byCourse.get(entry.slug) ?? { labels: [], titles: [], ranges: [], entries: [], first: date };
+    const group = byCourse.get(entry.slug) ?? {
+      labels: [],
+      titles: [],
+      ranges: [],
+      entries: [],
+      book: null,
+      first: date,
+    };
+    group.book ??= entry.book;
     group.labels.push(entry.label);
-    group.entries.push({ book: entry.book, index: entry.index });
+    group.entries.push({ course: entry.course, index: entry.index });
     group.titles.push(afterReadTitle(item.title));
     // 核心页 is the skill's word, never shown.
     group.ranges.push(entry.label.replace(/\s*核心页$/, ""));
@@ -283,8 +292,9 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
     const short = day.names[slug];
     const title = group.titles.join("、");
     const late = group.first < input.today;
-    // The 课后读 row is one course's readings; it belongs to the first book's page.
-    const bookSlug = group.entries[0]?.book ?? null;
+    // The 课后读 row is one course's readings; 陪读 opens the linked book page
+    // when the course has one (no book still reads, just without 陪读).
+    const bookSlug = group.book;
     const bookShort =
       bookSlug === null ? undefined : input.books?.find((book) => book.slug === bookSlug)?.short;
     return {
