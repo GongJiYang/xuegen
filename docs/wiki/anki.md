@@ -57,7 +57,7 @@ order: 70
 ## 制卡
 
 **在哪、怎么用**：两处界面入口，都是给当前会话发一条提示词让学根起草：课程会话输入栏旁的「制卡」钮（`strings.lesson.cards`，悬停提示 `strings.lesson.cardsHint`）；书房书页摘录区的「把 n 句做成卡 →」（`strings.reading.shelfCards`，书页 `## 摘录` 里有 `#待做卡` 的句子时才出；`apps/desktop/src/renderer/skins/bear/reading-panel.tsx:45-72`）。卡片面板里已经没有「让学根起草」——待制卡摘录页撤了之后那一行不再出（`apps/desktop/src/renderer/skins/bear/cards-panel.test.tsx:52-63`）。另外还有一条不用点的路：书页的[做卡开关](/shelf#做卡开关)（`shelfReadingStrings.cardsToggle`）开着时，学根写完要点 / 用户摘句后会主动提卡片草稿，用户确认才写入（`skills/reading/SKILL.md:22`）。
-**会发生什么**：「制卡」钮发 `strings.cards.draftPrompt`（`/skill:wiki-save` 开头，起草 3–8 张、只列不写）。书房那句发 `strings.reading.shelfCardsPrompt`（`/skill:reading` 开头的书房做卡提示词）。学根按技能先把草稿（正面 / 背面 / 牌组）列在回复里，不写文件；用户确认后才逐张写进卡片页、再 push 进 Anki（见「同步到 Anki」）。书房做卡最后跑 `bookshelf.mjs card`，把用过的摘录从 `#待做卡` 标成 `#卡/<日期>`。起草会调模型，确认后改库。
+**会发生什么**：「制卡」钮发 `strings.cards.draftPrompt`（`/skill:wiki-save` 开头，起草 3–8 张提问题的卡，外加今天新术语的背诵卡（单列一组）、只列不写）。书房那句发 `strings.reading.shelfCardsPrompt`（`/skill:reading` 开头的书房做卡提示词）。学根按技能先把草稿（正面 / 背面 / 牌组）列在回复里，不写文件；用户确认后才逐张写进卡片页、再 push 进 Anki（见「同步到 Anki」）。书房做卡最后跑 `bookshelf.mjs card`，把用过的摘录从 `#待做卡` 标成 `#卡/<日期>`。起草会调模型，确认后改库。
 **规则与限制**：
 - 「制卡」钮只在课程会话、且学根已回答过之后出现；收课完成后按钮组换成「撤销这次收课 · 制卡」（`apps/desktop/src/renderer/core/chat/lesson-actions.ts:28-55`）。
 - 草稿必须先列出来等确认：「制卡」只回复列表（`skills/wiki-save/SKILL.md` 制卡一节）。
@@ -65,6 +65,7 @@ order: 70
 - 书房做卡一句摘录出 0–2 张，背面写「<书短名> p.<页>」，牌组是「书房::<书短名>」；只在回复里列草稿，用户说可以之前不写入；全部写完先同步 Anki 再 `bookshelf.mjs card`（`skills/reading/SKILL.md:48-51`）。
 - 卡片页和它考的概念页同名：`wiki/knowledge/flashcards/<科目>/<编号-名字>.md` 对应 `wiki/knowledge/concepts/<科目>/<编号-名字>.md`（`skills/wiki-save/SKILL.md` 制卡一节）。
 - `bookshelf.mjs card` 只把指定序号的 `#待做卡` 改成 `#卡/<日期>`；已是 `#卡/…` 的序号进 skipped（`skills/reading/bookshelf.mjs:1276-1317`）。
+- 卡片分两种：提问题的卡（因果 / 对比 / 辨析等，按库里制卡规则）和**背诵卡**（术语 → 定义、核心术语反向、符号、定理表述；每个新术语至少一张，另算不占名额，用户 12-10 定）。
 
 **背后是谁**：按钮逻辑 [core/chat/lesson-actions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/lesson-actions.ts)；提示词装配 [core/board/shell-panels.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/shell-panels.ts)、[core/board/use-shell-panels.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shell-panels.ts)；书房入口 [bear/reading-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/reading-panel.tsx)；技能 [skills/wiki-save/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/SKILL.md)、[skills/reading/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/SKILL.md)、[skills/course/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)；脚本 [skills/wiki-save/flashcards.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/flashcards.mjs)、[skills/wiki-save/anki-sync.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/anki-sync.mjs)、[skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)。
 **相关**：[「卡片」面板](#「卡片」面板) · [同步到 Anki](#同步到-anki) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
