@@ -11,6 +11,7 @@ import {
   checkAfterReadSection,
   checkAppendOnly,
   checkConceptPage,
+  checkCourseAfterReads,
   checkCoursePage,
   checkNoDeletedLines,
   checkNoNewAfterReadLines,
@@ -215,6 +216,57 @@ test("checkCoursePage：合法通过；缺标记、超 200 行、完成 id 不�
   assert.match(checkCoursePage(withCloseRecord(coursePage(), "D9"), "epp").join("\n"), /不在排期表：D9/);
   const brokenSchedule = coursePage().replace("<!-- xuegen:schedule:end -->", "");
   assert.match(checkCoursePage(brokenSchedule, "epp").join("\n"), /排期表无法解析/);
+});
+
+test("checkCoursePage：`## 课后读` 一节不算行数上限", () => {
+  const base = coursePage();
+  const at = base.split("\n").indexOf("## Relationships");
+  const grow = (text, count) => {
+    const lines = text.split("\n");
+    const filler = count - lines.length;
+    assert.ok(filler >= 0, `coursePage() 已经 ${lines.length} 行`);
+    lines.splice(at, 0, ...Array.from({ length: filler }, (_, i) => `<!-- 填充 ${i + 1} -->`));
+    return lines.join("\n");
+  };
+  const after = ["## 课后读", "", ...Array.from({ length: 7 }, (_, i) => `- [ ] §${i + 1} · pp.${i + 1} · epp · 2026-11-10`), ""];
+  const withAfter = grow(base, 199).replace("## Relationships", `${after.join("\n")}\n## Relationships`);
+  assert.equal(withAfter.split("\n").length, 209, "199 行正文 + 10 行「课后读」");
+  assert.deepEqual(checkCoursePage(withAfter, "epp"), [], "课后读不算行数：199 行正文通过");
+  assert.match(checkCoursePage(grow(base, 201), "epp").join("\n"), /超过 200 行上限/);
+});
+
+// 课程页的「课后读」：基线无节时可以新建；基线有节时不能整节删掉；节里新行要认得出。
+const COURSE_AFTER = "## 课后读\n\n- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n\n";
+
+const withCourseAfter = (text) => text.replace("## 计划表（参考）", `${COURSE_AFTER}## 计划表（参考）`);
+
+test("checkCourseAfterReads：新加合法行通过；坏行报；整节删掉报；勾掉一行通过", () => {
+  const base = coursePage();
+  const good = withCourseAfter(base);
+  assert.deepEqual(checkCourseAfterReads(base, good), []);
+  const bad = base.replace("## 计划表（参考）", "## 课后读\n\n- [ ] 随手写的行\n\n## 计划表（参考）");
+  assert.deepEqual(checkCourseAfterReads(base, bad), [
+    { kind: "course-page", detail: "课后读这一行格式不对：- [ ] 随手写的行" },
+  ]);
+  assert.deepEqual(checkCourseAfterReads(good, base), [
+    { kind: "course-page", detail: "课程页的「课后读」一节不能整节删掉" },
+  ]);
+  const checked = good.replace(
+    "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10",
+    "- [x] §1.1 · pp.1–5 · epp · 2026-11-10 · 读于 2026-11-12",
+  );
+  assert.deepEqual(checkCourseAfterReads(good, checked), []);
+});
+
+test("planCheck：课程页「课后读」里的坏行也经 checkCourseAfterReads 报出来", () => {
+  const path = "wiki/courses/epp.md";
+  const manifest = { kind: "plan", slug: "epp", base: { [path]: "s" } };
+  const current = new Map([[path, { sha: "s", text: coursePage() }]]);
+  const bad = coursePage().replace("## 计划表（参考）", "## 课后读\n\n- [ ] 随手写的行\n\n## 计划表（参考）");
+  const result = planCheck(manifest, [{ path, sha: "s2", text: bad, symlink: false }], current);
+  assert.deepEqual(result.problems.map((p) => [p.path, p.kind, p.detail]), [
+    [path, "course-page", "课后读这一行格式不对：- [ ] 随手写的行"],
+  ]);
 });
 
 test("checkCoursePage：`## Learning Record` 出现两节 → 报「只能有一节」", () => {
@@ -785,35 +837,45 @@ test("checkAfterReadSection：节外一行都不许动；没改就过", () => {
   assert.deepEqual(appended.map((p) => p.kind), ["shelf-scope"]);
 });
 
-test("checkAfterReadSection：基线没有这一节时可以在节位新建（addAfterRead 插在排期后、不是文末）", () => {
-  assert.deepEqual(checkAfterReadSection(SHELF, SHELF_WITH_AFTER), []);
-  // 新建节的同时动了别处 → 拒
+test("checkAfterReadSection：基线没有这一节时，书页新写合法行也报 shelf-scope", () => {
+  const scope = "课后读改写进课程页的「## 课后读」（course_close after-read），书页不再写";
+  assert.deepEqual(checkAfterReadSection(SHELF, SHELF_WITH_AFTER).map((p) => [p.kind, p.detail]), [
+    ["shelf-scope", scope],
+  ]);
+  // 新建节的同时动了别处 → 两条 shelf-scope（节外改动 + 新行）
   const dirty = checkAfterReadSection(SHELF, SHELF_WITH_AFTER.replace("Ch1 pp.1–9", "Ch1 pp.1–10"));
-  assert.deepEqual(dirty.map((p) => p.kind), ["shelf-scope"]);
+  assert.deepEqual(dirty.map((p) => p.kind), ["shelf-scope", "shelf-scope"]);
   // 两边都没有这一节时，任何改动都拒
   assert.deepEqual(checkAfterReadSection(SHELF, SHELF.replace("## 摘录", "## 旁注")).map((p) => p.kind), ["shelf-scope"]);
 });
 
-test("checkAfterReadSection：节里新加的非空行必须能被 parseAfterReads 认出来", () => {
+test("checkAfterReadSection：书页新加的课后读行（认不认得出、勾没勾）都报 shelf-scope；删行通过", () => {
+  const scope = "课后读改写进课程页的「## 课后读」（course_close after-read），书页不再写";
   const good = SHELF_WITH_AFTER.replace(
     "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10",
     "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n- [ ] §1.2 · pp.6–9 · epp · 2026-11-11",
   );
-  assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, good), []);
-  // 勾掉一行也算合法的课后读行（已勾格式能被认出来）
+  assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, good).map((p) => [p.kind, p.detail]), [
+    ["shelf-scope", scope],
+  ]);
+  // 勾掉一行也是「新出现的非空行」（旧行没了、新行多了），书页不再写。
   const checked = SHELF_WITH_AFTER.replace(
     "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10",
     "- [x] §1.1 · pp.1–5 · epp · 2026-11-10 · 读于 2026-11-12",
   );
-  assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, checked), []);
+  assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, checked).map((p) => [p.kind, p.detail]), [
+    ["shelf-scope", scope],
+  ]);
   const bad = SHELF_WITH_AFTER.replace(
     "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10",
     "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n- [ ] 随手写的行",
   );
-  assert.deepEqual(
-    checkAfterReadSection(SHELF_WITH_AFTER, bad).map((p) => [p.kind, p.detail]),
-    [["shelf-scope", "课后读这一行格式不对：- [ ] 随手写的行"]],
-  );
+  assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, bad).map((p) => [p.kind, p.detail]), [
+    ["shelf-scope", scope],
+  ]);
+  // 删行允许（迁移要用）
+  const removed = SHELF_WITH_AFTER.replace("- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n", "");
+  assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, removed), []);
 });
 
 test("checkAfterReadSection：删掉一条未勾的行允许；整节删掉不允许", () => {
@@ -831,7 +893,7 @@ test("checkNoNewAfterReadLines：课程页新增的「讲后读」待办行报 c
   const added = base.replace("- [ ] 讲 §1.1", "- [ ] 讲 §1.1\n- [ ] 讲后读 §1.1 pp.1–5（11-10）");
   assert.deepEqual(
     checkNoNewAfterReadLines(base, added).map((p) => [p.kind, p.detail]),
-    [["course-page", "课后读不再写进课程页，用 course_close after-read 写进书页"]],
+    [["course-page", "课程页里旧式的课后读待办行不再写，用 course_close after-read 写进课程页的「## 课后读」"]],
   );
   // [x] 变体（含把旧行打勾，打勾行算新行）也拦
   const checked = base.replace("- [ ] 讲 §1.1", "- [ ] 讲 §1.1\n- [x] 讲后读 §1.1");
@@ -849,6 +911,6 @@ test("checkNoNewAfterReadLines：课程页新增的「讲后读」待办行报 c
   assert.equal(checkNoNewAfterReadLines(null, "- [ ] 讲后读 §1.1\n").length, 1);
   // 不是「讲后读」开头的待办行不受影响
   assert.deepEqual(checkNoNewAfterReadLines(base, base.replace("- [ ] 讲 §1.1", "- [ ] 讲 §1.1\n- [ ] 讲后读过的页")), [
-    { kind: "course-page", detail: "课后读不再写进课程页，用 course_close after-read 写进书页" },
+    { kind: "course-page", detail: "课程页里旧式的课后读待办行不再写，用 course_close after-read 写进课程页的「## 课后读」" },
   ]);
 });

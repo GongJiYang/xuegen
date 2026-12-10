@@ -479,12 +479,27 @@ test("真实库副本：收课 commit 后 undo → 课程页与副本原文件�
 
 // ══ 5. 200 行上限：真实课程页的行数，以及超限会不会被拒 ══
 
+/** 与 checkCoursePage 同一个量法：去掉「## 课后读」一节后的行数。 */
+function countedLines(text) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.trim() === "## 课后读");
+  if (start === -1) return lines.length;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^##\s/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  return lines.length - (end - start);
+}
+
 test("真实库副本：课程页行数表；超过 200 行的页面 stage → check 会被拒", { skip: SKIP }, async (t) => {
   const LIMIT = 200; // 与 close/rules.mjs 的 COURSE_PAGE_MAX_LINES 一致
   const rows = courseFiles().map((name) => {
     const text = readFileSync(join(SRC_COURSES, name), "utf8");
-    // 与 checkCoursePage 同一个量法：split("\n").length。
-    return { slug: slugOf(name), lines: text.split("\n").length };
+    // 与 checkCoursePage 同一个量法：「## 课后读」一节不算。
+    return { slug: slugOf(name), lines: countedLines(text) };
   });
   const table = rows.map((row) => `${row.slug}=${row.lines}`).join(" ");
   const over = rows.filter((row) => row.lines > LIMIT);
@@ -517,9 +532,9 @@ test("真实库副本：课程页行数表；超过 200 行的页面 stage → c
       const { staging } = await cliJson(fixture, ["stage", fixture.vault, longest.slug, "--workspace", fixture.ws]);
       const stagedPage = join(staging, pageRel(longest.slug));
       const text = await readFile(stagedPage, "utf8");
-      const filler = Array.from({ length: LIMIT + 1 - text.split("\n").length }, (_, i) => `<!-- 填充 ${i + 1} -->`);
+      const filler = Array.from({ length: LIMIT + 1 - countedLines(text) }, (_, i) => `<!-- 填充 ${i + 1} -->`);
       await writeFile(stagedPage, `${text}${filler.join("\n")}\n`);
-      const grown = (await readFile(stagedPage, "utf8")).split("\n").length;
+      const grown = countedLines(await readFile(stagedPage, "utf8"));
       assert.ok(grown > LIMIT, `加行后应超过 ${LIMIT} 行（实际 ${grown}）`);
       const checked = await cliJsonAny(fixture, ["check", staging]);
       assert.equal(checked.ok, false, "超过 200 行的暂存课程页应被 check 拒绝");

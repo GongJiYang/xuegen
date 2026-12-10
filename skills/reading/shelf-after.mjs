@@ -1,4 +1,4 @@
-// 书页 `## 课后读` 一节的纯函数：解析、格式化、加行、勾行、汇总已读页。
+// `## 课后读` 一节的纯函数（课程页；旧书页迁移也用）：解析、格式化、加行、勾行、汇总已读页。
 // 不读写文件、不读时钟（日期由调用方注入）；bookshelf.mjs 的命令层负责 IO。
 // 页码列表的解析与格式化也住在这里，bookshelf.mjs 反向 import 并继续导出。
 //
@@ -10,6 +10,9 @@
 
 // `## 课后读` 新节插在 `## 排期` 之后、这几节中最先出现者之前。
 const AFTER_FOLLOWERS = ["## 讲后读已读", "## 核心页已读", "## 摘录", "## 读书记录"];
+
+// 课程页的 `## 课后读` 插在计划表之前（计划表标题带括号说明，按前缀认），没有计划表就插在学习记录之前。
+export const COURSE_AFTER_FOLLOWERS = ["## 计划表", "## Learning Record"];
 
 const AFTER_OPEN_RE =
   /^-\s+\[\s\]\s+(.+?)\s+·\s+pp\.(.+?)\s+·\s+([a-z0-9-]+)\s+·\s+(\d{4}-\d{2}-\d{2})\s*$/;
@@ -154,20 +157,21 @@ export function formatAfterRead({ label, pages, course, date, readOn = null }) {
 
 // ---- 加行与勾行 ----
 
-// `## 课后读` 新节的插入点：`## 排期` 一节之后、AFTER_FOLLOWERS 中最先出现者的行号；没有返回 -1。
-function sectionAnchor(body) {
+// `## 课后读` 新节的插入点：`## 排期` 一节之后、followers 中最先出现者的行号；没有返回 -1。
+function sectionAnchor(body, followers) {
   const plan = sectionRange(body, "## 排期");
   const from = plan === null ? 0 : plan.end;
   for (let line = from; line < body.length; line += 1) {
-    if (AFTER_FOLLOWERS.includes(body[line].trim())) return line;
+    if (followers.some((heading) => body[line].trim().startsWith(heading))) return line;
   }
   return -1;
 }
 
 // 加一条：同 course 同 label 的未勾行已存在 → 只改那行的页码与日期（updated: true）；
-// 否则加在节末（节不存在按 AFTER_FOLLOWERS 的位置新建，前后留空行，updated: false）。
+// 否则加在节末（节不存在按 followers 的位置新建，前后留空行，updated: false）。
+// 课程页传 `COURSE_AFTER_FOLLOWERS`。
 // 返回 { body, index, updated }，不改入参；index 是该行在 `## 课后读` 里的序号。
-export function addAfterRead(body, { label, pages, course, date }) {
+export function addAfterRead(body, { label, pages, course, date }, { followers = AFTER_FOLLOWERS } = {}) {
   const cleanLabel = checkLabel(label);
   const canonical = checkPages(pages);
   checkCourse(course);
@@ -193,7 +197,7 @@ export function addAfterRead(body, { label, pages, course, date }) {
     return { body: copy, index: rows.length + 1, updated: false };
   }
   const section = [AFTER_HEADING, "", line, ""];
-  const anchor = sectionAnchor(copy);
+  const anchor = sectionAnchor(copy, followers);
   if (anchor === -1) {
     if (copy.length > 0 && copy[copy.length - 1].trim() !== "") copy.push("");
     copy.push(...section);

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AFTER_HEADING,
+  COURSE_AFTER_FOLLOWERS,
   addAfterRead,
   afterReadPages,
   formatAfterRead,
@@ -165,6 +166,69 @@ test("addAfterRead：没有 `## 排期` 也没有后续节时加在文末", () =
   const heading = body.indexOf(AFTER_HEADING);
   assert.ok(heading > body.indexOf("## 分段"), body.join("\n"));
   assert.equal(body[body.length - 2], "- [ ] §1 · pp.1–5 · dm · 2026-11-10");
+});
+
+// 课程页正文：计划表标题带括号说明，`## 课后读` 新节按前缀认、插在它之前。
+const COURSE = [
+  "# 离散数学（Epp）学习计划",
+  "",
+  "## Next Session",
+  "",
+  "[[reading/epp|Epp]] §1.2。",
+  "",
+  "## 计划表（参考；按周排）",
+  "",
+  "<!-- xuegen:schedule:start rest=sun -->",
+  "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+  "|---|---|---|---|---|",
+  "| D1 | 2026-11-09（周一） | 第 1 课 | — | — |",
+  "<!-- xuegen:schedule:end -->",
+  "",
+  "## Learning Record",
+  "",
+  "### 2026-11-09-01",
+  "",
+  "- 讲了 §1.1。",
+  "- 完成：D1",
+  "",
+  "## Relationships",
+  "",
+  "- [[subjects/discrete-math|离散数学]]",
+  "",
+];
+
+test("addAfterRead：课程页传 COURSE_AFTER_FOLLOWERS → 新节插在计划表之前，前后各一空行", () => {
+  const { body } = addAfterRead(
+    COURSE,
+    { label: "§1.1", pages: "1–5", course: "epp", date: "2026-11-10" },
+    { followers: COURSE_AFTER_FOLLOWERS },
+  );
+  const heading = body.indexOf(AFTER_HEADING);
+  const plan = body.findIndex((line) => line.startsWith("## 计划表"));
+  assert.ok(heading !== -1 && heading < plan, body.join("\n"));
+  assert.equal(body[heading - 1], "");
+  assert.equal(body[heading + 1], "");
+  assert.equal(body[heading + 2], "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10");
+  assert.equal(body[heading + 3], "");
+  assert.equal(body[heading + 4], "## 计划表（参考；按周排）");
+});
+
+test("addAfterRead：课程页没有计划表 → 新节插在 `## Learning Record` 之前", () => {
+  const plan = COURSE.indexOf("## 计划表（参考；按周排）");
+  const record = COURSE.indexOf("## Learning Record");
+  const withoutPlan = [...COURSE.slice(0, plan), ...COURSE.slice(record)];
+  const { body } = addAfterRead(
+    withoutPlan,
+    { label: "§1.1", pages: "1–5", course: "epp", date: "2026-11-10" },
+    { followers: COURSE_AFTER_FOLLOWERS },
+  );
+  const heading = body.indexOf(AFTER_HEADING);
+  assert.ok(heading !== -1 && heading < body.indexOf("## Learning Record"), body.join("\n"));
+  assert.equal(body[heading - 1], "");
+  assert.equal(body[heading + 1], "");
+  assert.equal(body[heading + 2], "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10");
+  assert.equal(body[heading + 3], "");
+  assert.equal(body[heading + 4], "## Learning Record");
 });
 
 test("addAfterRead：节存在时加在节末（末行空行保持在新行之后）；不认识行原样保留", () => {
