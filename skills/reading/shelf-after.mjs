@@ -167,6 +167,55 @@ function sectionAnchor(body, followers) {
   return -1;
 }
 
+// 在已有 `## 课后读` 一节的末行之后插入若干行（节尾的空行留在新行之后）。
+function appendLines(copy, lines) {
+  const range = sectionRange(copy, AFTER_HEADING);
+  let at = range.end;
+  while (at > range.start && copy[at - 1].trim() === "") at -= 1;
+  copy.splice(at, 0, ...lines);
+}
+
+// 新建 `## 课后读` 一节：位置按 followers（同 addAfterRead），firstLine 是节里第一行，前后留空行。
+function insertSection(copy, firstLine, followers) {
+  const section = [AFTER_HEADING, "", firstLine, ""];
+  const anchor = sectionAnchor(copy, followers);
+  if (anchor === -1) {
+    if (copy.length > 0 && copy[copy.length - 1].trim() !== "") copy.push("");
+    copy.push(...section);
+    return;
+  }
+  const needsBlank = anchor > 0 && copy[anchor - 1].trim() !== "";
+  copy.splice(anchor, 0, ...(needsBlank ? ["", ...section] : section));
+}
+
+// 把已格式化好的课后读行并进 `## 课后读`（迁移用）：和节里已有行逐字相同的跳过；
+// 其余按给定顺序加在节末；没有这一节就按 followers 新建（同 addAfterRead）。
+// 每一行先用 parseAfterReads([AFTER_HEADING, line]) 确认认得出，认不出抛错。
+// 返回 { body, added }（added = 实际加进来的行，按加入顺序），不改入参。
+export function mergeAfterLines(body, lines, { followers = AFTER_FOLLOWERS } = {}) {
+  for (const line of lines) {
+    if (parseAfterReads([AFTER_HEADING, line]).length === 0) {
+      throw new Error(`认不出这一行课后读：${line}`);
+    }
+  }
+  const copy = body.slice();
+  const present = new Set(afterLines(copy).map(({ line }) => copy[line]));
+  const fresh = [];
+  for (const line of lines) {
+    if (present.has(line)) continue;
+    present.add(line);
+    fresh.push(line);
+  }
+  if (fresh.length === 0) return { body: copy, added: [] };
+  if (sectionRange(copy, AFTER_HEADING) !== null) {
+    appendLines(copy, fresh);
+    return { body: copy, added: fresh };
+  }
+  insertSection(copy, fresh[0], followers);
+  if (fresh.length > 1) appendLines(copy, fresh.slice(1));
+  return { body: copy, added: fresh };
+}
+
 // 加一条：同 course 同 label 的未勾行已存在 → 只改那行的页码与日期（updated: true）；
 // 否则加在节末（节不存在按 followers 的位置新建，前后留空行，updated: false）。
 // 课程页传 `COURSE_AFTER_FOLLOWERS`。
@@ -189,22 +238,11 @@ export function addAfterRead(body, { label, pages, course, date }, { followers =
   }
 
   const copy = body.slice();
-  const range = sectionRange(copy, AFTER_HEADING);
-  if (range !== null) {
-    let at = range.end;
-    while (at > range.start && copy[at - 1].trim() === "") at -= 1;
-    copy.splice(at, 0, line);
+  if (sectionRange(copy, AFTER_HEADING) !== null) {
+    appendLines(copy, [line]);
     return { body: copy, index: rows.length + 1, updated: false };
   }
-  const section = [AFTER_HEADING, "", line, ""];
-  const anchor = sectionAnchor(copy, followers);
-  if (anchor === -1) {
-    if (copy.length > 0 && copy[copy.length - 1].trim() !== "") copy.push("");
-    copy.push(...section);
-    return { body: copy, index: 1, updated: false };
-  }
-  const needsBlank = anchor > 0 && copy[anchor - 1].trim() !== "";
-  copy.splice(anchor, 0, ...(needsBlank ? ["", ...section] : section));
+  insertSection(copy, line, followers);
   return { body: copy, index: 1, updated: false };
 }
 
