@@ -7,6 +7,7 @@ import { scriptCallFor } from "./script-args.js";
 const VAULT = "/vault";
 const TODAY = "2026-12-07";
 const BOOKSHELF = "reading/bookshelf.mjs";
+const ROUTE_DRAFT = "plan-intake/route-draft.mjs";
 const PAPERS = "reading/papers.mjs";
 
 interface Case {
@@ -112,6 +113,80 @@ const CASES: Case[] = [
     request: { kind: "plan.draftDrop", slug: "demo" },
     script: "plan-intake/plan-draft.mjs",
     args: ["drop", VAULT, "demo", "--json"],
+  },
+  {
+    name: "route.drafts",
+    request: { kind: "route.drafts" },
+    script: ROUTE_DRAFT,
+    args: ["list", VAULT, "--json"],
+  },
+  {
+    name: "route.show",
+    request: { kind: "route.show", slug: "current-route", today: TODAY },
+    script: ROUTE_DRAFT,
+    args: ["show", VAULT, "current-route", "--today", TODAY, "--json"],
+  },
+  {
+    name: "route.candidates",
+    request: { kind: "route.candidates", subject: "离散" },
+    script: ROUTE_DRAFT,
+    args: ["candidates", VAULT, "--subject", "离散", "--json"],
+  },
+  {
+    name: "route.fromRoute",
+    request: { kind: "route.fromRoute", slug: "current-route" },
+    script: ROUTE_DRAFT,
+    args: ["from-route", VAULT, "--slug", "current-route", "--json"],
+  },
+  {
+    name: "route.setMaterial",
+    request: {
+      kind: "route.setMaterial",
+      slug: "current-route",
+      material: {
+        subject: "离散",
+        title: "离散数学及其应用",
+        shelf: "discrete-math-epp",
+        ref: null,
+        practice: "book",
+        lessons: 24,
+      },
+    },
+    script: ROUTE_DRAFT,
+    args: [
+      "set-material",
+      VAULT,
+      "current-route",
+      "--subject",
+      "离散",
+      "--title",
+      "离散数学及其应用",
+      "--shelf",
+      "discrete-math-epp",
+      "--practice",
+      "book",
+      "--lessons",
+      "24",
+      "--json",
+    ],
+  },
+  {
+    name: "route.unsetMaterial",
+    request: { kind: "route.unsetMaterial", slug: "current-route", subject: "离散" },
+    script: ROUTE_DRAFT,
+    args: ["unset-material", VAULT, "current-route", "--subject", "离散", "--json"],
+  },
+  {
+    name: "route.accept",
+    request: { kind: "route.accept", slug: "current-route", today: TODAY },
+    script: ROUTE_DRAFT,
+    args: ["accept", VAULT, "current-route", "--today", TODAY, "--json"],
+  },
+  {
+    name: "route.drop",
+    request: { kind: "route.drop", slug: "current-route" },
+    script: ROUTE_DRAFT,
+    args: ["drop", VAULT, "current-route", "--json"],
   },
   {
     name: "shelf.overview",

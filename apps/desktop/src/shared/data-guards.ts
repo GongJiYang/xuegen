@@ -27,6 +27,38 @@ function isIsoMonth(text: string): boolean {
   return month >= 1 && month <= 12;
 }
 
+const ROUTE_PRACTICES = ["book", "list", "tutor"];
+
+function isRouteSlug(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value);
+}
+
+function isRouteName(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= max && !/[\r\n]/.test(value);
+}
+
+function isRouteRef(value: unknown): value is string {
+  return isRouteName(value, 300) && !value.startsWith("-");
+}
+
+function isRouteMaterial(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const hasShelf = value.shelf !== null;
+  const hasRef = value.ref !== null;
+  if (hasShelf === hasRef) return false;
+  if (hasShelf && !isRouteSlug(value.shelf)) return false;
+  if (hasRef && !isRouteRef(value.ref)) return false;
+  const practice = value.practice;
+  if (!(practice === null || (typeof practice === "string" && ROUTE_PRACTICES.includes(practice)))) {
+    return false;
+  }
+  const lessons = value.lessons;
+  if (!(lessons === null || (typeof lessons === "number" && Number.isInteger(lessons) && lessons > 0))) {
+    return false;
+  }
+  return isRouteName(value.subject, 60) && isRouteName(value.title, 200);
+}
+
 /**
  * Runtime guard for renderer -> main data requests.
  *
@@ -116,6 +148,20 @@ export function isDataRequest(value: unknown): value is DataRequest {
       );
     case "plan.draftDrop":
       return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug);
+    case "route.drafts":
+      return true;
+    case "route.show":
+    case "route.accept":
+      return isRouteSlug(value.slug) && typeof value.today === "string" && isIsoDate(value.today);
+    case "route.candidates":
+      return isRouteName(value.subject, 60);
+    case "route.fromRoute":
+    case "route.drop":
+      return isRouteSlug(value.slug);
+    case "route.setMaterial":
+      return isRouteSlug(value.slug) && isRouteMaterial(value.material);
+    case "route.unsetMaterial":
+      return isRouteSlug(value.slug) && isRouteName(value.subject, 60);
     case "shelf.done":
       return (
         typeof value.slug === "string" &&

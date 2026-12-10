@@ -22,6 +22,7 @@ import type { RoutineRequest, RoutineResponseMap } from "./routine.js";
 import type { SubjectOutline } from "./subject-outline.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
+import type { RouteDraftRequest, RouteDraftResponseMap } from "./route-draft.js";
 import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
 import type { LecturesRequest, LecturesResponseMap } from "./lectures.js";
 import type { UpdateStatus } from "./update.js";
@@ -674,7 +675,7 @@ export type DataRequest =
   | { kind: "wiki.read"; path: string }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
-  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest
+  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest | RouteDraftRequest
   | { kind: "shelf.done"; slug: string; today: string }
   | { kind: "course.afterDone"; course: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
@@ -686,8 +687,7 @@ export type DataRequest =
   | { kind: "calendar.month"; month: string }
   | { kind: "calendar.write"; date: string; text: string }
   | { kind: "cycle.day"; date: string }
-  | { kind: "cycle.month"; month: string }
-  | { kind: "cycle.overview"; date: string }
+  | { kind: "cycle.month"; month: string } | { kind: "cycle.overview"; date: string }
   | { kind: "cycle.accept"; cycle: string }
   | { kind: "cycle.preview"; from: string; start: string; main: string[] }
   | { kind: "subjects.list"; date: string }
@@ -712,7 +712,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

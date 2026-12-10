@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { DataRequest } from "../../shared/data-protocol.js";
 import { planDraftArgs } from "./plan-draft.js";
+import { routeDraftArgs } from "./route-draft.js";
 import { routineCall } from "./routine.js";
 import { shelfPacingArgs } from "./shelf-pacing.js";
 import { shelfReadingCall } from "./shelf-reading.js";
@@ -35,6 +36,14 @@ export type ScriptCallKind =
   | "plan.drafts"
   | "plan.draftAccept"
   | "plan.draftDrop"
+  | "route.drafts"
+  | "route.show"
+  | "route.candidates"
+  | "route.fromRoute"
+  | "route.setMaterial"
+  | "route.unsetMaterial"
+  | "route.accept"
+  | "route.drop"
   | "shelf.overview"
   | "shelf.done"
   | "shelf.extract"
@@ -106,6 +115,15 @@ export function scriptCallFor(request: DataRequest, vault: string): ScriptCall |
     case "plan.draftAccept":
     case "plan.draftDrop":
       return { script: "plan-intake/plan-draft.mjs", args: planDraftArgs(vault, request) };
+    case "route.drafts":
+    case "route.show":
+    case "route.candidates":
+    case "route.fromRoute":
+    case "route.setMaterial":
+    case "route.unsetMaterial":
+    case "route.accept":
+    case "route.drop":
+      return { script: "plan-intake/route-draft.mjs", args: routeDraftArgs(vault, request) };
     case "shelf.overview":
       return {
         script: "reading/shelf-overview.mjs",
