@@ -47,7 +47,7 @@ describe("flowOf", () => {
 describe("progressLine", () => {
   test("开课按已见到的最大步数，最后一行取最后一个 call", () => {
     expect(progressLine("course.open", [COURSE_PAGE, SHIFT, book(145, 154, "running")], names, false)).toBe(
-      "开课 · 第 6/8 步 · 读原书 pp.145–154",
+      "开课 · 第 6/7 步 · 读原书 pp.145–154",
     );
   });
 
@@ -70,15 +70,15 @@ describe("progressLine", () => {
 });
 
 describe("flowProgress", () => {
-  test("开课走到第 6 步报 6/8", () => {
+  test("开课走到第 6 步报 6/7", () => {
     const calls = [COURSE_PAGE, SHIFT, book(145, 154, "running")];
-    expect(flowProgress("course.open", calls, false)).toEqual({ current: 6, total: 8 });
+    expect(flowProgress("course.open", calls, false)).toEqual({ current: 6, total: 7 });
   });
 
   test("与 progressLine 同输入：有行时给步数，没行时也为 null", () => {
     const calls = [COURSE_PAGE, SHIFT, book(145, 154, "running")];
     expect(progressLine("course.open", calls, names, false)).not.toBeNull();
-    expect(flowProgress("course.open", calls, false)).toEqual({ current: 6, total: 8 });
+    expect(flowProgress("course.open", calls, false)).toEqual({ current: 6, total: 7 });
 
     expect(progressLine("course.open", calls, names, true)).toBeNull();
     expect(flowProgress("course.open", calls, true)).toBeNull();
@@ -89,9 +89,9 @@ describe("flowProgress", () => {
 });
 
 describe("foldLabel", () => {
-  test("开课走完取 8 步与操作数", () => {
+  test("开课走完取 7 步与操作数", () => {
     const calls = reps(20, book(145, 154));
-    expect(foldLabel("course.open", [...calls, CYCLE], true, true)).toBe("开课 · 8 步走完 · 21 个操作");
+    expect(foldLabel("course.open", [...calls, CYCLE], true, true)).toBe("开课 · 7 步走完 · 21 个操作");
   });
 
   test("开课未到讲课", () => {
@@ -120,7 +120,7 @@ describe("shownTitle", () => {
   const banned = ["辅助", "核心页", "讲后读"];
 
   test("开课每一步的界面标题都不含禁用词", () => {
-    for (let step = 1; step <= 8; step += 1) {
+    for (let step = 1; step <= 7; step += 1) {
       const title = shownTitle("course.open", step);
       for (const word of banned) expect(title).not.toContain(word);
       expect(title.startsWith(`${step} · `)).toBe(true);
@@ -166,7 +166,7 @@ describe("groupCalls", () => {
         lines: [{ text: "查今天的周期", count: 1, calls: 1 }],
       },
       {
-        title: "6 · 定这节要读的页",
+        title: "6 · 读这节的页",
         internal: false,
         lines: [
           { text: "读原书 pp.145–154", count: 1, calls: 1 },

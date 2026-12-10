@@ -219,7 +219,7 @@ describe("Bear Thread 开课的折叠行", () => {
       />,
     );
     const button = container.querySelector(".bear-turn-tools");
-    expect(button?.textContent).toContain("开课 · 8 步走完 · 4 个操作");
+    expect(button?.textContent).toContain("开课 · 7 步走完 · 4 个操作");
     expect(container.querySelector(".bear-turn-steps")).toBeNull();
     if (!button) throw new Error("no turn button");
     await userEvent.click(button);

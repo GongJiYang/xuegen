@@ -177,7 +177,7 @@ test("markdown：每流程一个 #### 名（file:标题行）加 N. 名（:行�
 test("真实仓库 --json：5 个流程步数正确", async () => {
   const { stdout } = await run("node", [SCRIPT, "--json"], { encoding: "utf8" });
   const json = JSON.parse(stdout);
-  assert.equal(json["course.open"].steps.length, 8);
+  assert.equal(json["course.open"].steps.length, 7);
   assert.equal(json["course.close"].steps.length, 11);
   assert.equal(json["course.replan"].steps.length, 5);
   assert.equal(json["course.weekly"].steps.length, 4);
