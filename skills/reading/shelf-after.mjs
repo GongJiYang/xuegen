@@ -1,4 +1,3 @@
-// `## 课后读` 一节的纯函数（课程页；旧书页迁移也用）：解析、格式化、加行、勾行、汇总已读页。
 // 不读写文件、不读时钟（日期由调用方注入）；bookshelf.mjs 的命令层负责 IO。
 // 页码列表的解析与格式化也住在这里，bookshelf.mjs 反向 import 并继续导出。
 //
@@ -11,7 +10,6 @@
 // `## 课后读` 新节插在 `## 排期` 之后、这几节中最先出现者之前。
 const AFTER_FOLLOWERS = ["## 讲后读已读", "## 核心页已读", "## 摘录", "## 读书记录"];
 
-// 课程页的 `## 课后读` 插在计划表之前（计划表标题带括号说明，按前缀认），没有计划表就插在学习记录之前。
 export const COURSE_AFTER_FOLLOWERS = ["## 计划表", "## Learning Record"];
 
 const AFTER_OPEN_RE =
@@ -157,7 +155,6 @@ export function formatAfterRead({ label, pages, course, date, readOn = null }) {
 
 // ---- 加行与勾行 ----
 
-// `## 课后读` 新节的插入点：`## 排期` 一节之后、followers 中最先出现者的行号；没有返回 -1。
 function sectionAnchor(body, followers) {
   const plan = sectionRange(body, "## 排期");
   const from = plan === null ? 0 : plan.end;
@@ -167,7 +164,6 @@ function sectionAnchor(body, followers) {
   return -1;
 }
 
-// 在已有 `## 课后读` 一节的末行之后插入若干行（节尾的空行留在新行之后）。
 function appendLines(copy, lines) {
   const range = sectionRange(copy, AFTER_HEADING);
   let at = range.end;
@@ -175,7 +171,6 @@ function appendLines(copy, lines) {
   copy.splice(at, 0, ...lines);
 }
 
-// 新建 `## 课后读` 一节：位置按 followers（同 addAfterRead），firstLine 是节里第一行，前后留空行。
 function insertSection(copy, firstLine, followers) {
   const section = [AFTER_HEADING, "", firstLine, ""];
   const anchor = sectionAnchor(copy, followers);
@@ -188,10 +183,6 @@ function insertSection(copy, firstLine, followers) {
   copy.splice(anchor, 0, ...(needsBlank ? ["", ...section] : section));
 }
 
-// 把已格式化好的课后读行并进 `## 课后读`（迁移用）：和节里已有行逐字相同的跳过；
-// 其余按给定顺序加在节末；没有这一节就按 followers 新建（同 addAfterRead）。
-// 每一行先用 parseAfterReads([AFTER_HEADING, line]) 确认认得出，认不出抛错。
-// 返回 { body, added }（added = 实际加进来的行，按加入顺序），不改入参。
 export function mergeAfterLines(body, lines, { followers = AFTER_FOLLOWERS } = {}) {
   for (const line of lines) {
     if (parseAfterReads([AFTER_HEADING, line]).length === 0) {
@@ -217,8 +208,6 @@ export function mergeAfterLines(body, lines, { followers = AFTER_FOLLOWERS } = {
 }
 
 // 加一条：同 course 同 label 的未勾行已存在 → 只改那行的页码与日期（updated: true）；
-// 否则加在节末（节不存在按 followers 的位置新建，前后留空行，updated: false）。
-// 课程页传 `COURSE_AFTER_FOLLOWERS`。
 // 返回 { body, index, updated }，不改入参；index 是该行在 `## 课后读` 里的序号。
 export function addAfterRead(body, { label, pages, course, date }, { followers = AFTER_FOLLOWERS } = {}) {
   const cleanLabel = checkLabel(label);

@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// course-after-reads.mjs 的测试：node:test + node:assert，无第三方依赖。
-// 每个测试在 os.tmpdir() 下建临时 Wiki，不触碰真实库。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";

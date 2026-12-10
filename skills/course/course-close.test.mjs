@@ -2756,7 +2756,6 @@ test("after-read：写进暂存课程页「## 课后读」（计划表之前）�
     const rows = text.split("\n").filter((line) => line.includes("· pp."));
     assert.deepEqual(rows, ["- [ ] §1.1 · pp.1–5、7 · epp · 2026-11-11"]);
     assert.match(text, /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5、7 · epp · 2026-11-11\n\n## 计划表（参考）/);
-    // 书页原样：暂存与库里都没动
     assert.equal(await readFile(join(staging, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK);
     assert.equal(await readFile(join(fixture.vault, "wiki", "shelf", "epp-text.md"), "utf8"), BOOK);
     const checked = await cliJson(["check", staging]);
@@ -2784,7 +2783,6 @@ test("after-read：缺参数、暂存里没有课程页都报中文错；没链�
     ]) {
       assert.match((await cli(args, { expectFail: true })).stderr, pattern, args.join(" "));
     }
-    // 删掉暂存里的课程页：没有可写的页
     await rm(join(staging, "wiki", "courses", "epp.md"));
     const gone = await cli(["after-read", staging, "--label", "§1.1", "--pages", "1–5", "--date", "2026-11-10"], {
       expectFail: true,
@@ -2794,7 +2792,6 @@ test("after-read：缺参数、暂存里没有课程页都报中文错；没链�
     await cleanup(fixture);
   }
 
-  // 没链书（manifest.book 为 null）的课：课程页自己就是那门课，after-read 照写。
   const bare = await makeVault();
   try {
     const { staging } = await cliJson(["stage", bare.vault, "epp", "--workspace", bare.ws]);
@@ -2837,7 +2834,6 @@ test("check：暂存课程页里手写「讲后读」待办行被拒；书页只
       shelf.problems.map((p) => [p.path, p.kind]),
       [["wiki/shelf/epp-text.md", "shelf-scope"]],
     );
-    // 书页新加一行课后读 → 也要拒（#260：课后读只写课程页）
     await writeFile(
       join(staging, "wiki", "shelf", "epp-text.md"),
       BOOK.replace("## 摘录", "## 课后读\n\n- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n\n## 摘录"),

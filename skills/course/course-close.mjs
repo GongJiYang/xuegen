@@ -436,11 +436,6 @@ function cmdSchedule(stagingArg, flags, json) {
   process.stdout.write(json ? `${JSON.stringify({ scheduled: courseRel })}\n` : `已把排期写进暂存课程页：${courseRel}\n`);
 }
 
-/**
- * 把一条课后读写进暂存课程页的「## 课后读」（#260，用户 12-10 定只存这一处）：
- * 调 shelf-after 的 addAfterRead 在暂存课程页上加/改一行（同课同标签的未勾行只改
- * 页码与日期），写回暂存文件，随这次收课一笔提交。
- */
 function cmdAfterRead(stagingArg, flags, json) {
   const staging = resolve(stagingArg ?? fail("after-read 需要 <暂存目录>"));
   recoverInternal(workspaceOf(staging));

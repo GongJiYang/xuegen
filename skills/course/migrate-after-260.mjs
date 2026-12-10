@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// 把旧书页 wiki/shelf/<书>.md 的 `## 课后读` 一次性搬进课程页 wiki/courses/<课>.md 的 `## 课后读`（#260）。
-//   node migrate-after-260.mjs <vault> --workspace <工作区> [--dry-run] [--json]
-//
-// 用途：课后读现在只存课程页（1/4–3/4）；旧数据还在书页的 `## 课后读`。这里按每行的
-// `entry.course` 分组，逐门课走计划暂存事务机（stage → 改暂存课程页/书页 → check → commit），
-// 每门课一次提交，jj 记「迁移课后读 <slug> <日期>」。
-// #260 一次性迁移，先在库副本上跑；真实库等用户核对、新版发布后由用户决定。
-// 日期不重算：行里的排期日期与「读于」原样搬过去（排期顺延不改课后读日期，课后读日期以课程页为准）。
-// 书页只删本课链着的那本（manifest.book，课程页第一个 [[shelf/<书>]]）里属于这门课的行；
-// 来自别的书的行照样并进课程页，但那本书的行不删，结果里用 leftIn 提醒人手清。
-// 无第三方依赖；暂存、校验、原子提交、上锁、看板、jj 全复用 close/staging.mjs。
 import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,20 +18,14 @@ function fail(message) {
   process.exit(1);
 }
 
-// 暂存建好到提交成功之间，任何失败——抛错或 fail() 直接 process.exit——都要删掉暂存：
-// 不然 <ws>/.close/<slug>-* 留下未提交暂存，之后这门课的改计划/收课永远被
-// 「已有未提交的暂存」挡住。checkOrDrop 与这里的 exit 钩子同责。
 let pendingStaging = null;
 process.on("exit", (code) => {
   if (code === 0 || pendingStaging === null) return;
   try {
     rmSync(pendingStaging, { recursive: true, force: true });
-  } catch {
-    /* 删不掉就留着，人能看到 */
-  }
+  } catch {}
 });
 
-/** 提交前自查：校验不过就删掉暂存再报错（不留未提交暂存挡住下次迁移）。 */
 function checkOrDrop(staging) {
   const { result } = gatherCheck(staging);
   if (result.ok) return;
@@ -51,7 +34,6 @@ function checkOrDrop(staging) {
   fail(`校验未通过（什么都不写）：\n${lines}`);
 }
 
-/** 书页 frontmatter 的单行 key: value（值可带引号）；没有 frontmatter 返回 null。 */
 function frontmatterOf(text) {
   const lines = text.split("\n");
   if (lines[0] !== "---") return null;
@@ -67,7 +49,6 @@ function frontmatterOf(text) {
   return fields;
 }
 
-/** `## 课后读` 一节的正文行区间（标题行之后到下一个 `## `）；没有这一节返回 null。 */
 function afterSection(lines) {
   const start = lines.findIndex((line) => line.trim() === AFTER_HEADING);
   if (start === -1) return null;
@@ -76,7 +57,6 @@ function afterSection(lines) {
   return { start: start + 1, end: end === -1 ? lines.length : start + 1 + end };
 }
 
-/** 遍历 wiki/shelf/*.md 里 frontmatter `kind: book` 的页 → [{ slug, text }]。 */
 function shelfBooks(vault) {
   const dir = join(vault, "wiki", "shelf");
   if (!existsSync(dir)) return [];
@@ -91,7 +71,6 @@ function shelfBooks(vault) {
   return books.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
 }
 
-/** 书页 `## 课后读` 里属于这门课的行 → 分组：course → [{ book, entry }]。 */
 function collectAfterReads(vault) {
   const groups = new Map();
   for (const { slug, text } of shelfBooks(vault)) {
@@ -104,7 +83,6 @@ function collectAfterReads(vault) {
   return groups;
 }
 
-/** 删掉书页 `## 课后读` 里属于这门课的行（标题行和别的课的行留着）；返回删了几行。 */
 function dropCourseLines(lines, course) {
   const range = afterSection(lines);
   if (range === null) return { lines, removed: 0 };
@@ -134,7 +112,6 @@ function withLeftIn(result, leftIn) {
   return leftIn.length === 0 ? result : { ...result, leftIn };
 }
 
-/** 迁移一门课：暂存 → 课程页并行 → 书页删行 → 校验 → 提交（没有变化就什么都不写）。 */
 function migrateCourse(vault, workspace, course, rows) {
   const { books, open, done } = summary(course, rows);
   const staging = stageInternal(vault, course, workspace, { kind: "plan" });
@@ -147,7 +124,6 @@ function migrateCourse(vault, workspace, course, rows) {
   );
   if (merged.added.length > 0) writeFileSync(courseFile, merged.body.join("\n"));
 
-  // 只处理暂存里已有的书页：本课链着的那本（manifest.book）。
   const book = loadManifest(staging).book ?? null;
   const bookFile = book === null ? null : join(staging, "wiki", "shelf", `${book}.md`);
   const canDrop = bookFile !== null && existsSync(bookFile);
@@ -257,7 +233,6 @@ function main() {
   }
 }
 
-// 主模块判定必须比真实路径：经符号链接调用时 argv[1] 与 import.meta.url 字面不同。
 function isMain() {
   try {
     return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? "");

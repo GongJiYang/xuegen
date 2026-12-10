@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// migrate-after-260.mjs 的测试：把旧书页 `## 课后读` 搬进课程页，走计划暂存事务机。
-// 全部在 os.tmpdir() 下建临时库与临时工作区，绝不触碰真实库、真实工作区或 ~/.xuegen。
-// jj 用例在临时目录里 `jj git init` 建真仓库；本机没有 jj 时这些用例 skip 并说明。
 import { test, skip } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
@@ -26,8 +23,6 @@ const hasJj = (() => {
 })();
 const jjTest = hasJj ? test : (name) => skip(`${name}（本机没有 jj，跳过）`);
 
-// ---- 夹具 ----
-
 const SCHEDULE = [
   "<!-- xuegen:schedule:start rest=sun -->",
   "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
@@ -40,7 +35,6 @@ const SCHEDULE = [
 const INDEX = "# 索引\n\n## Courses\n\n- [[courses/dm-a|离散]]\n- [[courses/dm-b|算法]]\n";
 const LOG = "# 学习日志\n\n## 2026-11-08\n\n- 读了 §1.1\n";
 
-/** 一份合法课程页；book 是课程页链着的书（第一个 [[shelf/<书>]]），padding 往文末加行。 */
 function coursePage({ title, book, padding = 0 }) {
   const lines = [
     "<!-- xuegen:course-state -->",
@@ -89,7 +83,6 @@ function coursePage({ title, book, padding = 0 }) {
   return lines.join("\n");
 }
 
-/** 书页：frontmatter kind: book、`## 排期`、`## 课后读`（rows 原样放进去）、摘录与读书记录。 */
 function bookPage({ title, rows }) {
   return [
     "---",
@@ -130,7 +123,6 @@ const ALGO_ROWS = [
   "- [ ] §3.1 · pp.41–50 · dm-a · 2026-11-20",
 ];
 
-/** 临时库：两本书、两门课（dm-a 链 how-to-solve-it，dm-b 链 algorithms-4e）。 */
 async function makeVault({ padding = 0, courses = ["dm-a", "dm-b"] } = {}) {
   const root = await mkdtemp(join(tmpdir(), "migrate-after-260-"));
   const vault = join(root, "vault");
@@ -164,13 +156,10 @@ async function makeVault({ padding = 0, courses = ["dm-a", "dm-b"] } = {}) {
 async function cleanup(fixture) {
   try {
     execFileSync("chmod", ["-R", "u+rwX", fixture.root]);
-  } catch {
-    /* 已经没了 */
-  }
+  } catch {}
   await rm(fixture.root, { recursive: true, force: true });
 }
 
-/** 在临时库里建 jj 仓库并把当前文件提交成基线（同 course-stop.test.mjs 的写法）。 */
 async function initJj(vault, root) {
   const config = join(root, "jj-config.toml");
   await writeFile(config, 'user.name = "迁移测试"\nuser.email = "test@example.com"\n');
@@ -200,7 +189,6 @@ async function cliJson(args, opts) {
   return JSON.parse(stdout);
 }
 
-/** 库内这些文件的全文快照（课程页、书页、index、log），用来比对「没变」。 */
 async function snapshot(vault) {
   const out = {};
   for (const rel of [
@@ -217,7 +205,6 @@ async function snapshot(vault) {
   return out;
 }
 
-/** 课程页 `## 课后读` 一节的行（不含标题）。 */
 function afterRows(text) {
   const lines = text.split("\n");
   const start = lines.findIndex((line) => line.trim() === "## 课后读");
@@ -226,8 +213,6 @@ function afterRows(text) {
   const end = rest.findIndex((line) => /^##\s/.test(line));
   return (end === -1 ? rest : rest.slice(0, end)).filter((line) => line.trim() !== "");
 }
-
-// ---- 迁移 ----
 
 test("迁移：两本书两门课各出一节、已读行原样、链着的书页删行留标题、别的书提醒 leftIn", async () => {
   const fixture = await makeVault();
@@ -239,7 +224,6 @@ test("迁移：两本书两门课各出一节、已读行原样、链着的书�
       "按课程字母序",
     );
 
-    // 行按来源书 slug 的字母序进来：algorithms-4e 的那条在前，链着的 how-to-solve-it 两条在后。
     const a = await readFile(fixture.page("dm-a"), "utf8");
     assert.deepEqual(afterRows(a), [
       "- [ ] §3.1 · pp.41–50 · dm-a · 2026-11-20",
@@ -327,7 +311,6 @@ test("再跑一次：什么都不变（逐字重复跳过、书页已经没行�
 test("课程页不存在：那门课跳过不报错，别的课照常搬", async () => {
   const fixture = await makeVault();
   try {
-    // 书页里多一条属于没有课程页的课的行。
     const file = join(fixture.vault, "wiki", "shelf", "how-to-solve-it.md");
     const text = await readFile(file, "utf8");
     await writeFile(

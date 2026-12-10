@@ -168,14 +168,11 @@ describe("useControlCard", () => {
       index: 1,
       today: TODAY,
     });
-    // 读完课后读只改课程页：刷新课程与日历，不再刷新书房的行。
     expect(props.refresh).toHaveBeenCalledTimes(1);
     expect(props.shelf.reload).not.toHaveBeenCalled();
   });
 
   it("keeps an unchecked 课后读 from an earlier month on the card", async () => {
-    // The calendar month only holds this month; an earlier unchecked reading
-    // survives only because `shelf.list` carries every course page's 课后读.
     clientMock.data.mockImplementation((request: { kind: string }) =>
       Promise.resolve({
         ok: true,
@@ -213,7 +210,6 @@ describe("useControlCard", () => {
     const row = captured?.view.rows.find((entry) => entry.action?.kind === "afterRead");
     expect(row?.text.startsWith("课后读 · ")).toBe(true);
 
-    // 读完写课程页：`index` 是这条在这门课 `## 课后读` 里的序号。
     act(() => captured?.onAction(row!));
     await act(async () => {
       vi.advanceTimersByTime(11_000);

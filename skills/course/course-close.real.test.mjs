@@ -479,7 +479,6 @@ test("真实库副本：收课 commit 后 undo → 课程页与副本原文件�
 
 // ══ 5. 200 行上限：真实课程页的行数，以及超限会不会被拒 ══
 
-/** 与 checkCoursePage 同一个量法：去掉「## 课后读」一节后的行数。 */
 function countedLines(text) {
   const lines = text.split("\n");
   const start = lines.findIndex((line) => line.trim() === "## 课后读");
@@ -498,7 +497,6 @@ test("真实库副本：课程页行数表；超过 200 行的页面 stage → c
   const LIMIT = 200; // 与 close/rules.mjs 的 COURSE_PAGE_MAX_LINES 一致
   const rows = courseFiles().map((name) => {
     const text = readFileSync(join(SRC_COURSES, name), "utf8");
-    // 与 checkCoursePage 同一个量法：「## 课后读」一节不算。
     return { slug: slugOf(name), lines: countedLines(text) };
   });
   const table = rows.map((row) => `${row.slug}=${row.lines}`).join(" ");

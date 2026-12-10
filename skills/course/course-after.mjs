@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// 打勾「读完了」：把课程页「## 课后读」第 N 条勾上（末尾加「 · 读于 <日期>」）。
-//   node course-after.mjs done <vault> <slug> --index <n> --workspace <工作区> [--today YYYY-MM-DD] [--json]
-// 课程页是只读锁（0444）+ jj，所以走计划暂存同一台事务机（同 course-stop.mjs）：
-// 暂存 → 改暂存课程页 → 校验 → 原子提交，看板与 jj 一起记「课后读 <slug> <日期>」。
-// 不再写书页的「## 读书记录」：jj 提交就是记录（#260，用户 12-10 定只存课程页这一处）。
-// 无第三方依赖；暂存、校验、原子提交、上锁、看板、jj 全复用 close/staging.mjs。
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,20 +14,14 @@ function fail(message) {
   process.exit(1);
 }
 
-// 暂存建好到提交成功之间，任何失败——抛错或 fail() 直接 process.exit——都要删掉暂存：
-// 不然 <ws>/.close/<slug>-* 留下未提交暂存，之后这门课的课后读/改计划永远被
-// 「已有未提交的暂存」挡住，桌面端没有界面能清。checkOrDrop 与这里的 exit 钩子同责。
 let pendingStaging = null;
 process.on("exit", (code) => {
   if (code === 0 || pendingStaging === null) return;
   try {
     rmSync(pendingStaging, { recursive: true, force: true });
-  } catch {
-    /* 删不掉就留着，人能看到 */
-  }
+  } catch {}
 });
 
-/** 提交前自查：校验不过就删掉暂存再报错（不留未提交暂存挡住下次打勾）。 */
 function checkOrDrop(staging) {
   const { result } = gatherCheck(staging);
   if (result.ok) return;
@@ -46,10 +34,6 @@ function emit(json, payload, line) {
   process.stdout.write(json ? `${JSON.stringify(payload)}\n` : `${line}\n`);
 }
 
-/**
- * 勾第 index 条：先解析出这一条的 label/pages（没有就报「没有第 n 条课后读」），
- * 再让 markAfterRead 改行（已勾会抛「这条课后读已经记过」），写回暂存课程页后提交。
- */
 function cmdDone(vault, slug, index, workspace, today, json) {
   const staging = stageInternal(vault, slug, workspace, { kind: "plan" });
   pendingStaging = staging;
@@ -126,7 +110,6 @@ function main() {
   cmdDone(vault, slug, index, workspace, today, Boolean(flags.json));
 }
 
-// 主模块判定必须比真实路径：经符号链接调用时 argv[1] 与 import.meta.url 字面不同。
 function isMain() {
   try {
     return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? "");

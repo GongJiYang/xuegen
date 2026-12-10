@@ -11,17 +11,6 @@ import { strings } from "../strings.js";
 import { shelfReadingStrings } from "../shelf-reading/strings.js";
 import type { ControlCardRow } from "./control-card.js";
 
-/**
- * A calendar readingDue item's course slug, the 课后读 label it shows, and the
- * course-page row 「读完了」 writes back to — or null when the item is not a
- * 课后读 row (its slug carries `#讲后读-`) or lacks the `index` field the write
- * needs. `course` is the slug before the `#`: the course page that holds the
- * row. `book` is the linked book page when the item names one, else null — a
- * course with no book still has 课后读, it just cannot 陪读.
- *
- * The title reads 「课后读 · <标签> · <课程标题>」 (old data still says 「讲后读 · …」), so the label
- * is the middle segment.
- */
 export function afterReadEntry(item: {
   slug: string;
   title: string;

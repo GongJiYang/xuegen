@@ -7,9 +7,6 @@
 export interface CalendarDay {
   records: { course: string; heading: string }[];
   plans: { course: string; label: string }[];
-  /** Due self-read blocks, plus unchecked `## 课后读` rows of course pages: those
-   *  carry the `#讲后读-` mark in `slug`, `index` (row number on that course page)
-   *  and, when the course links a book, `book`. */
   readingDue: { slug: string; title: string; book?: string; index?: number }[];
   log: string[];
   note: string | null;

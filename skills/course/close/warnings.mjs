@@ -1,7 +1,3 @@
-// check 的提醒（不挡提交、不影响 ok）：收课常漏的两步——主课忘了写课后读、学习记录超 2 条
-// 忘了归档。决策是纯函数 closeWarnings（配同名测试）；gatherCloseWarnings 是 IO 外壳：
-// 读暂存与库里的课程页、判本课是否本周期主课（同 closeBrief：loadCourses 里
-// role === "main"），供 course-close.mjs 的 check 调用。issue「收课提速」第 2 轮返修。
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { findCycle, loadCourses, loadElasticCycles } from "../../cycle-plan/cycle.mjs";
@@ -24,12 +20,6 @@ function hasNewAfterReadRows(baseText, stagedText) {
   return false;
 }
 
-/**
- * 收课 check 的提醒文本（纯函数，返回 [] 表示没有要提醒的）：
- * - 主课本次新勾了课次（addedCompletedIds 非空）、链着书（book 非空）、而课程页
- *   「## 课后读」相比基线没有新行 → 提醒写课后读；
- * - 课程页「## Learning Record」里标题匹配 RECORD_HEADING_RE 的块超过 2 条 → 提醒先归档。
- */
 export function closeWarnings({ isMain, book, baseCourseText, courseText }) {
   const warnings = [];
   if (

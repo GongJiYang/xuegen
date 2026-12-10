@@ -241,7 +241,6 @@ describe("同一份数据进四处视图", () => {
     expect(cardText).not.toContain("核心页");
     expect(cardRow?.sub).toBe(strings.control.card.missedSub(AFTER_READ_DATE));
 
-    // 今日卡的「读完了」写回课程页时用的 course/index，就是日历条目上带的那一对。
     const action = cardRow?.action;
     expect(action?.kind).toBe("afterRead");
     expect(action?.kind === "afterRead" ? action.entries : null).toEqual([

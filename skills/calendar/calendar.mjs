@@ -95,10 +95,6 @@ function collectCoursePlans(course) {
     .map((entry) => ({ date: entry.date, course: course.slug, label: entry.label }));
 }
 
-// 课程页 `## 课后读` 里没勾的行 → 排在哪天的 readingDue。
-// 标题对用户读作「课后读 · <标签> · <课程标题>」（课程标题取课程页的 H1，
-// 没有这门课就用 slug）；slug 写 `<课程>#讲后读-<课程>-<序号>`（前端靠 `#讲后读-` 认），
-// 另带 index 与（链了书时的）book 给「读完」「陪读」用。
 async function collectAfterReads(vault, courseTitles) {
   const found = [];
   for (const { course, title, book, entry } of await courseAfterReads(vault)) {

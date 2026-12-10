@@ -73,7 +73,6 @@ const C_ROWS = planSchedule(
   { start: "2026-11-16", end: "2026-12-31", rest: SUN, days: C_DAYS, reviews: "anki" },
 );
 
-// 课后读写在课程页的 `## 课后读`（#260 起只存课程页）；index 是这门课里的序号。
 const COURSE_AFTER_READS = [
   "- [ ] §1.1–1.2 · pp.3–5、8 · c · 2026-11-17",
   "- [x] §1.3 · pp.21–22 · c · 2026-11-19 · 读于 2026-11-20",

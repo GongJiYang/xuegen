@@ -162,7 +162,6 @@ export interface CourseShelfRow {
   slug: string;
   short: string;
   title: string;
-  /** 读法一行；课后读在课程页，书房不显示条数（12-10）。 */
   meta: string;
   subject: string | null;
 }
@@ -303,7 +302,6 @@ export function shelfRows(input: ShelfRowsInput): ShelfRow[] {
   ];
 }
 
-/** 主课教材（跟课读）小节：mode course 且没读完的书，按 short 排；meta 只写读法。 */
 export function courseShelfRows(shelf: ShelfListItem[]): CourseShelfRow[] {
   return shelf
     .filter((item) => item.mode === "course" && item.status !== "done")

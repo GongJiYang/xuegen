@@ -24,19 +24,15 @@
 //   node bookshelf.mjs digest show <vault> <slug> --index N [--json]
 //   node bookshelf.mjs outline <vault> <slug> [--today YYYY-MM-DD] [--json]
 // 所有命令支持 --json；日期由 --today 注入，默认本地日期。
-// 写入命令（done / extract / card / pause / resume / target / draft accept / draft drop / mode / cards / digest save / digest seen）
 // 写完各记一笔 jj（库是 jj 仓库时；除 draft drop 外都先重画 index.md）；
 // 提交失败或跳过不阻断，--json 里有 committed。
 // 书页 frontmatter：kind/slot/order/status/title/short/source/file/page_offset/started/position/target；
-// 另有 mode（self 自己读 / proxy 代读 / course 跟课读；没写 = self）与 cards（on / off；没写 = off）。course 的书不排期、不进每天页数，只留摘录（课后读在课程页）；proxy 的书照常排段，但不算进每天页数。
 // 加书草稿另有 reason（学根写的「为什么这样切」）；
 // 导读书（slot: guided）另有 subject/days/limit：subject 是周期页模板辅助列的科目 slug，
 // days 是导读日（mon,wed 逗号分隔），limit 是每次 ≤ N 分钟（只作提示）。
 // 正文 `## 分段` 每行 `N. <标题> pp.<起>–<止>`；`## 排期` 两个 xuegen:shelf 标记间由本脚本生成；
 // `## 读书记录` 每行 `- <日期>: <说明>`；`## 讲后读已读` 每行 `- pp.<页码列表> · <课程slug> · <标签> · <日期>`
 // （旧书页里这一节叫 `## 核心页已读`，读取兼容，再写入时就地改名）；
-// `## 课后读` 每行 `- [ ] <标签> · pp.<页码列表> · <课程slug> · <排在哪天>`，勾掉的多 ` · 读于 <日期>`
-// （#260 起课后读只存课程页，书页这一节只剩迁移用）；
 // `## 摘录` 每行 `- p.<页码>: <原句> <标记>`，标记是行尾的 `#待做卡` 或 `#卡/<日期>`。
 // 代读书的要点每段一节 `## 要点 · 第 N 段　<段名>（pp.a–b）`，按段号升序放在
 // `## 读书记录` 之前（有 `## 摘录` 就在它之后）；要点由模型写好、digest save 落盘。
@@ -561,9 +557,6 @@ export function digestSeen(body, index, today) {
 // late：end 比 plannedEnd 晚几天（不晚为 0）。
 // target：frontmatter 里的目标日期，不是合法日期（空、缺失、乱写）为 null。
 // targetLate：end 比 target 晚几天（不晚为 0）；target 为 null 时它也是 null。
-// coreOverlap：今天这段里课后读已读过的页（`"pp.…"`；`## 讲后读已读`/`## 核心页已读` 的行
-// 与 afterReads 里已勾行取并集），没有或读完全部分段时为 null。
-// afterReads：这本书在各课程页 `## 课后读` 里的行（bookAfterReads 的结果，由调用方传入）。
 // doneToday：今天的读书记录里已有「第 position 段」（今天这块已读）；
 // doneChunk：已读的这块（chunks[position - 1]），doneToday 为假时是 null。
 // resumedToday：今天有一条「恢复」记录（resume 当天）——chunk 是明天要读的，不是今天的。
@@ -936,7 +929,6 @@ function compareBooks(a, b) {
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
-// 每本书在各课程页 `## 课后读` 里的行（#260：课后读只存课程页，书页不再有）。
 async function afterReadsOf(vault, books) {
   const map = new Map();
   for (const { slug } of books) map.set(slug, await bookAfterReads(vault, slug));
@@ -1722,7 +1714,6 @@ function renderIndex(books, today, shelfName) {
   }
   for (const { slug, page } of books) {
     const status = bookStatus(page);
-    // 跟课读的教材不排期、不进其他组，单列一节（课后读在课程页，书房不显示）。
     if (bookMode(page) === "course") {
       courseLines.push({
         slug,

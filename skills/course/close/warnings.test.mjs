@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // close/warnings.mjs 的测试：纯函数 closeWarnings 的两条提醒各自独立开关；
-// gatherCloseWarnings 用带周期页/科目页/课程页的临时小库判主课；
 // check --json 端到端——提醒随 after-read / archive 消失、ok 不受影响。不碰真实库。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -66,7 +65,6 @@ ${records}## Relationships
 - [[subjects/x|离散]]
 `;
 
-/** 课程页的「## 课后读」一节（after-read 写在这里；提醒看它有没有新行）。 */
 const withAfter = (text) =>
   text.replace("## 计划表", "## 课后读\n\n- [ ] §3 · pp.30–40 · epp · 2026-11-17\n\n## 计划表");
 

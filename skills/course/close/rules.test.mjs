@@ -235,7 +235,6 @@ test("checkCoursePage：`## 课后读` 一节不算行数上限", () => {
   assert.match(checkCoursePage(grow(base, 201), "epp").join("\n"), /超过 200 行上限/);
 });
 
-// 课程页的「课后读」：基线无节时可以新建；基线有节时不能整节删掉；节里新行要认得出。
 const COURSE_AFTER = "## 课后读\n\n- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n\n";
 
 const withCourseAfter = (text) => text.replace("## 计划表（参考）", `${COURSE_AFTER}## 计划表（参考）`);
@@ -842,7 +841,6 @@ test("checkAfterReadSection：基线没有这一节时，书页新写合法行�
   assert.deepEqual(checkAfterReadSection(SHELF, SHELF_WITH_AFTER).map((p) => [p.kind, p.detail]), [
     ["shelf-scope", scope],
   ]);
-  // 新建节的同时动了别处 → 两条 shelf-scope（节外改动 + 新行）
   const dirty = checkAfterReadSection(SHELF, SHELF_WITH_AFTER.replace("Ch1 pp.1–9", "Ch1 pp.1–10"));
   assert.deepEqual(dirty.map((p) => p.kind), ["shelf-scope", "shelf-scope"]);
   // 两边都没有这一节时，任何改动都拒
@@ -858,7 +856,6 @@ test("checkAfterReadSection：书页新加的课后读行（认不认得出、�
   assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, good).map((p) => [p.kind, p.detail]), [
     ["shelf-scope", scope],
   ]);
-  // 勾掉一行也是「新出现的非空行」（旧行没了、新行多了），书页不再写。
   const checked = SHELF_WITH_AFTER.replace(
     "- [ ] §1.1 · pp.1–5 · epp · 2026-11-10",
     "- [x] §1.1 · pp.1–5 · epp · 2026-11-10 · 读于 2026-11-12",
@@ -873,7 +870,6 @@ test("checkAfterReadSection：书页新加的课后读行（认不认得出、�
   assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, bad).map((p) => [p.kind, p.detail]), [
     ["shelf-scope", scope],
   ]);
-  // 删行允许（迁移要用）
   const removed = SHELF_WITH_AFTER.replace("- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n", "");
   assert.deepEqual(checkAfterReadSection(SHELF_WITH_AFTER, removed), []);
 });

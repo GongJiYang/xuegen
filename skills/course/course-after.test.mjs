@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// course-after.mjs 的测试：打勾「读完了」走计划暂存事务机改课程页「## 课后读」。
-// 全部在 os.tmpdir() 下建临时库与临时工作区，绝不触碰真实库、真实工作区或 ~/.xuegen。
-// jj 用例在临时目录里 `jj git init` 建真仓库；本机没有 jj 时这些用例 skip 并说明。
 import { test, skip } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
@@ -26,8 +23,6 @@ const hasJj = (() => {
 })();
 const jjTest = hasJj ? test : (name) => skip(`${name}（本机没有 jj，跳过）`);
 
-// ---- 夹具 ----
-
 const SCHEDULE = [
   "<!-- xuegen:schedule:start rest=sun -->",
   "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
@@ -40,7 +35,6 @@ const SCHEDULE = [
 const INDEX = "# 索引\n\n## Courses\n\n- [[courses/epp|离散数学]]\n";
 const LOG = "# 学习日志\n\n## 2026-11-08\n\n- 读了 §1.1\n";
 
-/** 一份带 `## 课后读` 两行的合法课程页（第一行没勾、第二行也没勾）。 */
 function coursePage() {
   return [
     "<!-- xuegen:course-state -->",
@@ -90,7 +84,6 @@ function coursePage() {
   ].join("\n");
 }
 
-/** 临时根目录：{root, vault, ws, page}，库里有课程页、index.md 与 log.md。 */
 async function makeVault() {
   const root = await mkdtemp(join(tmpdir(), "course-after-"));
   const vault = join(root, "vault");
@@ -108,13 +101,10 @@ async function makeVault() {
 async function cleanup(fixture) {
   try {
     execFileSync("chmod", ["-R", "u+rwX", fixture.root]);
-  } catch {
-    /* 已经没了 */
-  }
+  } catch {}
   await rm(fixture.root, { recursive: true, force: true });
 }
 
-/** 在临时库里建 jj 仓库并把当前文件提交成基线（同 course-stop.test.mjs 的写法）。 */
 async function initJj(vault, root) {
   const config = join(root, "jj-config.toml");
   await writeFile(config, 'user.name = "课后读测试"\nuser.email = "test@example.com"\n');
@@ -125,7 +115,6 @@ async function initJj(vault, root) {
   return { env, jj };
 }
 
-/** 跑 CLI；expectFail 时返回 { code, stdout, stderr } 而不是抛错。 */
 async function cli(args, { expectFail = false, env = {} } = {}) {
   try {
     const { stdout, stderr } = await run(process.execPath, [SCRIPT, ...args], {
@@ -153,7 +142,6 @@ function localDate() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** 工作区里这门课还没提交的暂存名（有 committed 标记的不算）。 */
 function uncommittedStaging(ws, slug) {
   const closeDir = join(ws, ".close");
   if (!existsSync(closeDir)) return [];
@@ -162,12 +150,9 @@ function uncommittedStaging(ws, slug) {
   );
 }
 
-/** 课程页里的课后读行（只取带 `· pp.` 的行）。 */
 async function afterRows(fixture) {
   return (await readFile(fixture.page, "utf8")).split("\n").filter((line) => line.includes("· pp."));
 }
-
-// ══ 打勾 ══
 
 jjTest("jj：done 勾第 1 条、课程页仍 444、jj 记「课后读 epp <日期>」、不留未提交暂存", async () => {
   const fixture = await makeVault();

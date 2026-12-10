@@ -1,7 +1,4 @@
 // @vitest-environment node
-// `course.afterDone` ticking a course page's `## 课后读` row through the plan
-// staging transaction: temporary XUEGEN_HOME + vault + workspace, then the real
-// handler, which runs the real skill scripts.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,8 +38,6 @@ describe("course.afterDone", () => {
   });
 
   it("course.afterDone ticks the course page's row 2, leaves the book page alone", async () => {
-    // The course page links the book, so staging copies the book page too: the
-    // write must still touch only the course page's `## 课后读` section.
     const coursePage = join(vault, "wiki", "courses", "demo.md");
     touch(
       coursePage,
@@ -123,9 +118,7 @@ describe("course.afterDone", () => {
       "- [x] §2.1–2.2 · pp.40–48 · demo · 2026-11-12 · 读于 2026-12-10",
     ]);
     expect(statSync(coursePage).mode & 0o777).toBe(0o444);
-    // 书页原样：这次打勾不再写「## 课后读」或「## 读书记录」。
     expect(readFileSync(bookPage, "utf8")).toBe(book);
-    // commitInternal 自己重画看板，不需要 handler 再跑两步。
     expect(statSync(join(vault, "wiki", "_generated", "courses.md")).isFile()).toBe(true);
   });
 

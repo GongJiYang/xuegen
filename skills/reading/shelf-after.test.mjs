@@ -169,7 +169,6 @@ test("addAfterRead：没有 `## 排期` 也没有后续节时加在文末", () =
   assert.equal(body[body.length - 2], "- [ ] §1 · pp.1–5 · dm · 2026-11-10");
 });
 
-// 课程页正文：计划表标题带括号说明，`## 课后读` 新节按前缀认、插在它之前。
 const COURSE = [
   "# 离散数学（Epp）学习计划",
   "",
@@ -371,8 +370,6 @@ test("afterReadPages：只算已勾行的页码，展开、去重、升序", () 
   assert.deepEqual(afterReadPages([]), []);
   assert.deepEqual(afterReadPages(["## 课后读", "- [ ] §1 · pp.1–5 · dm · 2026-11-10"]), []);
 });
-
-// ---- mergeAfterLines（#260 迁移用） ----
 
 test("mergeAfterLines：已有节按给定顺序加在节末，逐字相同的行跳过；不改入参", () => {
   const base = [

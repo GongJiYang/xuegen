@@ -1,16 +1,3 @@
-/**
- * The 总控 今日卡's props: the pure `controlCard` view plus its callbacks.
- *
- * Row buttons route to the same actions the 今天 window uses (开课 / 核实 /
- * open a tool). 「读完了」（讲后读）与「读完这段」（书房行）share one 10-second
- * undo window before writing: the row turns into ✓ with a 「撤销 · N」 button
- * (`withPendingRead` / `withPendingShelf`), and only the deadline actually
- * writes — `course.afterDone` for a 课后读 row, `shelf.done` for a bookshelf
- * row. The 摘几句 button on an already-done shelf row opens the inline form;
- * its save goes through `shelf.extract` (no model call). The effect-free state
- * changes live in `onAction`, a click handler — never a model call.
- */
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourseSummary, CycleDay } from "@shared/data-protocol.js";
 import { assertNever } from "@shared/protocol.js";
@@ -133,7 +120,6 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         .finally(() => setWriting(false));
       return;
     }
-    // One write per course-page row, in order; the first failure stops the rest.
     const readAll = async (): Promise<boolean> => {
       for (const done of entry.entries) {
         const result = await client.data({

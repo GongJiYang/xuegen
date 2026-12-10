@@ -802,8 +802,6 @@ test("旧书页 `## 核心页已读`：list.coreRead 与 today.coreOverlap 照�
   await rm(vault, { recursive: true, force: true });
 });
 
-// ---- 课后读：课程页 `## 课后读`（#260 起只存课程页）----
-
 async function writeCourse(vault, slug, body) {
   const dir = join(vault, "wiki", "courses");
   await mkdir(dir, { recursive: true });
@@ -1954,7 +1952,6 @@ test("非 jj 库：六个写命令 JSON 都有 committed: skipped，文件照写
     const result = await jsonB(args);
     assert.equal(result.committed, "skipped", args.join(" "));
   }
-  // 文件照写：读书记录、摘录、状态都在。
   const page = await readBook(vault, "epp");
   assert.match(page, /^position: 1$/m);
   assert.match(page, /^- p\.5: 句子 #卡\/2026-11-11$/m);

@@ -29,7 +29,6 @@ export const shelfReadingStrings = {
     return `周${names[0]}${names.slice(1).map((name) => `、${name}`).join("")}`;
   },
   courseHeading: "主课教材（跟课读）",
-  /** 跟课读教材的状态一行；课后读在课程页，书房不显示条数（12-10）。 */
   courseMode: "跟课读",
   /** 书房弹框里代读书单列一节的标题（shelf-dialog-1204 ④）。 */
   dialogProxy: "代读",
