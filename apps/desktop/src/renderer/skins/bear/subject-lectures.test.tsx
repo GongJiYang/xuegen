@@ -1,9 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { SubjectLectures } from "@shared/lectures.js";
 import { lectureStrings } from "../../core/lectures/strings.js";
 import { LecturesTab } from "./subject-lectures.js";
+
+// jsdom 环境里 import.meta.url 不是 file:，照 history-dialog.test.tsx 用 cwd。
+const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const PREFIX = '[data-skin="bear"] ';
+
+/** Every `selector { body }` pair whose selector mentions `needle`. */
+function rulesMatching(needle: string): { selector: string; body: string }[] {
+  const found: { selector: string; body: string }[] = [];
+  const RULE = /([^{}]+)\{([^{}]*)\}/g;
+  for (const match of CSS.matchAll(RULE)) {
+    const selector = match[1] ?? "";
+    const body = match[2] ?? "";
+    if (selector.includes(needle)) found.push({ selector: selector.trim(), body });
+  }
+  return found;
+}
 
 const lecturesMock = vi.hoisted(() => ({ useSubjectLectures: vi.fn() }));
 const textMock = vi.hoisted(() => ({ useLectureText: vi.fn() }));
@@ -123,9 +141,36 @@ describe("LecturesTab", () => {
     expect(screen.getByText(`text:${A}`)).toBeTruthy();
   });
 
+  it("课次行的主题带 bear-lx-tp，title 写完整主题", () => {
+    renderTab();
+    const topic = screen.getByText("直接证明与反例");
+    expect(topic.className).toBe("bear-lx-tp");
+    expect(topic.getAttribute("title")).toBe("直接证明与反例");
+  });
+
   it("没有原文时阅读区写「这一科还没有上课原文」", () => {
     lecturesMock.useSubjectLectures.mockReturnValue(ready({ subject: "discrete-math", courses: [] }));
     renderTab();
     expect(screen.getByText(lectureStrings.none)).toBeTruthy();
+  });
+});
+
+describe("讲义页签 in CSS", () => {
+  it("不可点的「整理成讲义」按钮看得见字：用 --soft，不用白字", () => {
+    const rules = rulesMatching(`${PREFIX}.bear-lx-go:disabled`);
+    expect(rules).toHaveLength(1);
+    const body = rules[0]!.body;
+    expect(body).toContain("color: var(--soft)");
+    expect(body).not.toContain("#fff");
+  });
+
+  it("课次行不折行：课次、日期、状态 nowrap，主题收窄后省略", () => {
+    const topic = rulesMatching(`${PREFIX}.bear-lx-tp`);
+    expect(topic).toHaveLength(1);
+    expect(topic[0]!.body).toContain("text-overflow: ellipsis");
+    const nowrap = rulesMatching(".bear-lx-d").filter((item) => item.body.includes("white-space: nowrap"));
+    expect(nowrap).toHaveLength(1);
+    expect(nowrap[0]!.selector).toContain(".bear-lx-lt b");
+    expect(nowrap[0]!.selector).toContain(".bear-lx-st");
   });
 });

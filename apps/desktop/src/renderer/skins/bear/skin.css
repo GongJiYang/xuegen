@@ -6439,10 +6439,12 @@
 [data-skin="bear"] .bear-lx-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--gray-2); margin-bottom: 10px; min-height: 40px; }
 [data-skin="bear"] .bear-lx-n { color: var(--soft); }
 [data-skin="bear"] .bear-lx-go { margin-left: auto; padding: 4px 12px; border-radius: 6px; border: 0; background: var(--accent-9); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-[data-skin="bear"] .bear-lx-go:disabled { background: var(--faint); cursor: default; }
+[data-skin="bear"] .bear-lx-go:disabled { background: var(--gray-3); color: var(--soft); cursor: default; }
 [data-skin="bear"] .bear-lx-lesson { border-bottom: 1px solid var(--hairline); padding: 8px 0; }
 [data-skin="bear"] .bear-lx-lt { display: flex; align-items: baseline; gap: 8px; }
 [data-skin="bear"] .bear-lx-lt b { font-weight: 600; }
+[data-skin="bear"] .bear-lx-lt b, [data-skin="bear"] .bear-lx-d, [data-skin="bear"] .bear-lx-st { white-space: nowrap; flex: none; }
+[data-skin="bear"] .bear-lx-tp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-skin="bear"] .bear-lx-d { color: var(--soft); font-size: 12px; }
 [data-skin="bear"] .bear-lx-st { margin-left: auto; font-size: 12px; color: var(--soft); }
 [data-skin="bear"] .bear-lx-st[data-st="done"] { color: var(--done); }

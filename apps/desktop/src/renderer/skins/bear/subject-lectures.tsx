@@ -75,7 +75,7 @@ function LessonRow(props: {
     <div className="bear-lx-lesson">
       <div className="bear-lx-lt">
         <b>{props.row.lessons}</b>
-        <span>{props.row.topic}</span>
+        <span className="bear-lx-tp" title={props.row.topic ?? undefined}>{props.row.topic}</span>
         {props.row.date !== "" && <span className="bear-lx-d">{shortDate(props.row.date)}</span>}
         <span className="bear-lx-st" data-st={state}>
           {state === "done" ? lectureStrings.stateDone : lectureStrings.stateRaw}
