@@ -149,3 +149,65 @@ export function unsetMaterial(draft, subject) {
   next.materials = next.materials.filter((item) => item.subject !== subject);
   return next;
 }
+
+function cycleNumber(id) {
+  const match = /^C(\d+)$/.exec(String(id));
+  return match === null ? Number.POSITIVE_INFINITY : Number(match[1]);
+}
+
+function sameList(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  if (a.length !== b.length) return false;
+  return a.every((item, index) => item === b[index]);
+}
+
+export function routeDiff(draft, route) {
+  const rows = route !== null && route !== undefined && Array.isArray(route.rows) ? route.rows : [];
+  const started = new Set();
+  const routeCycles = new Map();
+  for (const row of rows) {
+    if (row.recovery) continue;
+    if (row.status === "进行中" || row.status === "已完成") {
+      started.add(row.id);
+      continue;
+    }
+    routeCycles.set(row.id, row);
+  }
+  const draftCycles = new Map();
+  for (const cycle of Array.isArray(draft?.cycles) ? draft.cycles : []) {
+    if (started.has(cycle.id)) continue;
+    draftCycles.set(cycle.id, cycle);
+  }
+  const same = [];
+  const changed = [];
+  const added = [];
+  const removed = [];
+  for (const [id, cycle] of draftCycles) {
+    const row = routeCycles.get(id);
+    if (row === undefined) {
+      added.push(id);
+      continue;
+    }
+    const mainSame = sameList(row.main, cycle.main);
+    const auxSame = sameList(row.aux, cycle.aux);
+    if (mainSame && auxSame) {
+      same.push(id);
+      continue;
+    }
+    changed.push({
+      id,
+      main: mainSame ? null : { from: [...row.main], to: [...cycle.main] },
+      aux: auxSame ? null : { from: [...row.aux], to: [...cycle.aux] },
+    });
+  }
+  for (const id of routeCycles.keys()) {
+    if (!draftCycles.has(id)) removed.push(id);
+  }
+  const byNumber = (a, b) => cycleNumber(a.id) - cycleNumber(b.id);
+  return {
+    same: same.sort((a, b) => cycleNumber(a) - cycleNumber(b)),
+    changed: changed.sort(byNumber),
+    added: added.sort((a, b) => cycleNumber(a) - cycleNumber(b)),
+    removed: removed.sort((a, b) => cycleNumber(a) - cycleNumber(b)),
+  };
+}

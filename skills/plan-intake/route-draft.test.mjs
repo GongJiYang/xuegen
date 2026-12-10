@@ -524,3 +524,64 @@ test("CLI：from-route / save / set-material / unset-material 都不改 route.md
   await jsonP(["unset-material", vault, "other", "--subject", "计算理论"]);
   assert.equal(await readFile(routePath, "utf8"), ROUTE);
 });
+
+const SHELF_BOOK = `---
+kind: book
+title: "算法（第 4 版）"
+subject: data-structures-algorithms
+file: raw/library/data-structures-algorithms/A.pdf
+---
+
+${SHELF}`;
+
+test("CLI：show --json 带 diff（只比没开始的周期）", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft();
+  draft.cycles[1] = { id: "C2", main: ["数据结构与算法"], aux: ["计算机体系结构", "计算理论"] };
+  draft.cycles.push({ id: "C5", main: ["编译原理"], aux: [] });
+  await writeDraft(vault, "cs-v19", draft);
+
+  const shown = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
+  assert.deepEqual(shown.diff, {
+    same: ["C3", "C4"],
+    changed: [
+      {
+        id: "C2",
+        main: { from: ["数据结构与算法", "C 与系统编程"], to: ["数据结构与算法"] },
+        aux: null,
+      },
+    ],
+    added: ["C5"],
+    removed: [],
+  });
+});
+
+test("CLI：candidates 列出书房和库里的资料；缺 --subject 退出 2", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "subjects"), { recursive: true });
+  await writeFile(join(vault, "wiki", "subjects", "data-structures-algorithms.md"), "# 数据结构与算法\n", "utf8");
+  await writeFile(join(vault, "wiki", "shelf", "algo.md"), SHELF_BOOK, "utf8");
+  await mkdir(join(vault, "raw", "library", "data-structures-algorithms"), { recursive: true });
+  await writeFile(
+    join(vault, "raw", "library", "data-structures-algorithms", "B (z-library.sk).pdf"),
+    "",
+    "utf8",
+  );
+
+  const data = await jsonP(["candidates", vault, "--subject", "数据结构与算法"]);
+  assert.equal(data.subject, "数据结构与算法");
+  assert.equal(data.id, "data-structures-algorithms");
+  assert.deepEqual(data.items.map((item) => item.title), ["算法（第 4 版）", "B"]);
+
+  const text = await p(["candidates", vault, "--subject", "数据结构与算法"]);
+  assert.match(text.stdout, /^《算法（第 4 版）》 · 书房有 · 有目录 · 约 4 次课$/m);
+  assert.match(text.stdout, /^《B》 · 库里有 · 没登记$/m);
+
+  const missing = await p(["candidates", vault], { expectFail: true });
+  assert.equal(missing.code, 2);
+
+  const none = await p(["candidates", vault, "--subject", "线性代数"]);
+  assert.equal(none.stdout.trim(), "还没有科目页");
+});

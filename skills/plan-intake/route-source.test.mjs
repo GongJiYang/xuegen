@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { parseRoute } from "../cycle-plan/cycle.mjs";
 import { parseRouteDraft } from "./route-draft.mjs";
-import { draftFromRoute, setMaterial, unsetMaterial } from "./route-source.mjs";
+import { draftFromRoute, routeDiff, setMaterial, unsetMaterial } from "./route-source.mjs";
 
 const ROUTE = `---
 title: 两年学习路线
@@ -131,4 +132,60 @@ test("unsetMaterial：去掉这门，没有这门时内容不变", () => {
   const same = unsetMaterial(draft, "没有这门");
   assert.deepEqual(same, draft);
   assert.notEqual(same, draft);
+});
+
+test("routeDiff：已开始的周期不比；主项变了进 changed、辅助没变写 null；新加和去掉按周期号", () => {
+  const draft = {
+    cycles: [
+      { id: "C1", main: ["离散数学"], aux: ["编程语言与编程范式"] },
+      { id: "C2", main: ["数据结构与算法", "C 与系统编程"], aux: ["计算机体系结构", "计算理论"] },
+      { id: "C3", main: ["操作系统", "并发编程"], aux: ["操作系统", "并发编程"] },
+      { id: "C5", main: ["编译原理"], aux: [] },
+    ],
+  };
+  assert.deepEqual(routeDiff(draft, parseRoute(ROUTE)), {
+    same: ["C2"],
+    changed: [
+      {
+        id: "C3",
+        main: { from: ["计算机体系结构", "计算理论"], to: ["操作系统", "并发编程"] },
+        aux: null,
+      },
+    ],
+    added: ["C5"],
+    removed: ["C4"],
+  });
+});
+
+test("routeDiff：辅助变了写 main null；顺序不同算变；route 为 null 全部 added", () => {
+  const swapped = {
+    cycles: [
+      { id: "C2", main: ["数据结构与算法", "C 与系统编程"], aux: ["计算理论", "计算机体系结构"] },
+    ],
+  };
+  assert.deepEqual(routeDiff(swapped, parseRoute(ROUTE)), {
+    same: [],
+    changed: [
+      {
+        id: "C2",
+        main: null,
+        aux: { from: ["计算机体系结构", "计算理论"], to: ["计算理论", "计算机体系结构"] },
+      },
+    ],
+    added: [],
+    removed: ["C3", "C4"],
+  });
+
+  const draft = {
+    cycles: [
+      { id: "C2", main: ["数据结构与算法"], aux: [] },
+      { id: "C1", main: ["离散数学"], aux: [] },
+    ],
+  };
+  assert.deepEqual(routeDiff(draft, null), {
+    same: [],
+    changed: [],
+    added: ["C1", "C2"],
+    removed: [],
+  });
 });

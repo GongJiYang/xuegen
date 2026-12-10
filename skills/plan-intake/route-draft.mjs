@@ -14,7 +14,8 @@ import { addDays, isValidDate, weekday } from "../course/course-schedule.mjs";
 import { parseToc } from "../reading/book-toc.mjs";
 import { loadRoute, parseRoute } from "../cycle-plan/cycle.mjs";
 import { estimateLessons, upsertMaterialRow } from "./plan-draft.mjs";
-import { draftFromRoute, setMaterial, unsetMaterial } from "./route-source.mjs";
+import { draftFromRoute, routeDiff, setMaterial, unsetMaterial } from "./route-source.mjs";
+import { subjectCandidates } from "./route-candidates.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
 const PRACTICES = ["book", "list", "tutor"];
@@ -584,11 +585,13 @@ function usage() {
     "  node route-draft.mjs save          <库根> <slug> [--json]",
     "  node route-draft.mjs set-material  <库根> <slug> --subject 名 --title T (--shelf S | --ref R) [--practice book|list|tutor] [--lessons N] [--json]",
     "  node route-draft.mjs unset-material <库根> <slug> --subject 名 [--json]",
+    "  node route-draft.mjs candidates <库根> --subject 名 [--json]",
     "",
     "草稿放 <库根>/wiki/plans/.routes/<slug>.json。accept 只写 wiki/cycles/route.md：",
     "## Cycles 表里还没开始的周期 + ## 资料 表；已经在学的周期原样保留。",
     "from-route 从 wiki/cycles/route.md 生成草稿；save 从标准输入读草稿 JSON；",
     "set-material / unset-material 改草稿里的资料，都不写 route.md。",
+    "candidates 列出库里和书房里这门的候选资料，只读，不写任何文件。",
     "",
     "选项：",
     "  --today YYYY-MM-DD  注入「今天」（测试用），默认本地日期",
@@ -700,13 +703,29 @@ function showText(entry) {
   });
   for (const problem of entry.problems) lines.push(`问题：${problem}`);
   for (const note of entry.notes) lines.push(`提示：${note}`);
+  lines.push(...diffLines(entry.diff));
   return lines.join("\n");
+}
+
+function diffLines(diff) {
+  const lines = [`和现在比：${diff.same.length} 个周期没变`];
+  for (const item of diff.changed) {
+    if (item.main !== null) {
+      lines.push(`${item.id} 主项：${item.main.from.join("、")} → ${item.main.to.join("、")}`);
+    }
+    if (item.aux !== null) {
+      lines.push(`${item.id} 辅助：${item.aux.from.join("、")} → ${item.aux.to.join("、")}`);
+    }
+  }
+  if (diff.added.length > 0) lines.push(`新加：${diff.added.join("、")}`);
+  if (diff.removed.length > 0) lines.push(`去掉：${diff.removed.join("、")}`);
+  return lines;
 }
 
 async function commandShow(vault, slug, options, today) {
   const draft = await readDraft(vault, slug);
-  const { report } = await reportFor(vault, draft, today);
-  const data = { slug, title: draft.title, ...report };
+  const { route, report } = await reportFor(vault, draft, today);
+  const data = { slug, title: draft.title, ...report, diff: routeDiff(draft, route) };
   output(options, data, () => showText(data));
 }
 
@@ -859,6 +878,22 @@ async function commandUnsetMaterial(vault, slug, options) {
   output(options, { ok: true, slug, subject }, () => `草稿 ${slug} 已去掉资料 ${subject}。`);
 }
 
+function candidateLine(item) {
+  if (item.shelf === null) return `《${item.title}》 · 库里有 · 没登记`;
+  const parts = [`《${item.title}》`, "书房有", item.hasToc ? "有目录" : "没目录"];
+  if (item.lessons !== null) parts.push(`约 ${item.lessons} 次课`);
+  return parts.join(" · ");
+}
+
+async function commandCandidates(vault, options) {
+  const subject = options.subject;
+  if (!subject) fail("candidates 需要 --subject", 2);
+  const found = await subjectCandidates(vault, subject);
+  output(options, found, () =>
+    found.items.length === 0 ? found.reason : found.items.map(candidateLine).join("\n"),
+  );
+}
+
 async function main() {
   const raw = process.argv.slice(2);
   if (raw.length === 0 || raw[0] === "--help" || raw[0] === "-h") {
@@ -902,6 +937,8 @@ async function main() {
     const slug = positional[1];
     if (!slug) fail("unset-material 需要 slug", 2);
     await commandUnsetMaterial(vault, slug, options);
+  } else if (command === "candidates") {
+    await commandCandidates(vault, options);
   } else {
     fail(`未知命令：${command}`, 2);
   }
