@@ -333,7 +333,7 @@ export const strings = {
       /** Row-button hover text saying what the click changes. */
       studyHint: "打开这门课今天的会话，开始讲",
       verifyHint: "打开这门课，逐项核实本周任务",
-      afterReadHint: "在课程页把这行打勾（记「用户自报」），并记进书房的书页；10 秒内可撤销",
+      afterReadHint: "在课程页的「课后读」里把这条打勾；10 秒内可撤销",
       shelfPlanned: "自己读 · ",
       shelfFree: "自己读 · ",
       /** A 导读 row: 「导读 · 数据结构 §1.3 · pp.74–107」. */
