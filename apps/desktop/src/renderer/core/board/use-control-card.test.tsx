@@ -175,7 +175,7 @@ describe("useControlCard", () => {
 
   it("keeps an unchecked 课后读 from an earlier month on the card", async () => {
     // The calendar month only holds this month; an earlier unchecked reading
-    // survives only because `shelf.list` carries the book's whole 课后读 list.
+    // survives only because `shelf.list` carries every course page's 课后读.
     clientMock.data.mockImplementation((request: { kind: string }) =>
       Promise.resolve({
         ok: true,
@@ -201,7 +201,7 @@ describe("useControlCard", () => {
       extracts: [],
       coreRead: [],
       afterReads: [
-        { index: 1, label: "Ch1–Ch2", pages: "pp.1–2", course: "ctm", date: "2000-01-05", done: false, readOn: null },
+        { index: 7, label: "Ch1–Ch2", pages: "pp.1–2", course: "ctm", date: "2000-01-05", done: false, readOn: null },
       ],
       upcoming: [],
     };
@@ -212,6 +212,15 @@ describe("useControlCard", () => {
     await act(async () => {});
     const row = captured?.view.rows.find((entry) => entry.action?.kind === "afterRead");
     expect(row?.text.startsWith("课后读 · ")).toBe(true);
+
+    // 读完写课程页：`index` 是这条在这门课 `## 课后读` 里的序号。
+    act(() => captured?.onAction(row!));
+    await act(async () => {
+      vi.advanceTimersByTime(11_000);
+    });
+    expect(
+      clientMock.data.mock.calls.find(([request]) => request.kind === "course.afterDone")?.[0],
+    ).toMatchObject({ course: "ctm", index: 7, today: TODAY });
   });
 
   it("one tick on a merged row writes every 课后读 of the course, in order", async () => {

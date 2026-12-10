@@ -237,6 +237,8 @@ function afterReadRows(input: ControlCardInput, day: CycleDay): ControlCardRow[]
   // Unchecked readings dated before this month are no longer in the calendar
   // month; they stay on the card until ticked (user 11-27). Map them to the same
   // shape as `calendar.mjs`'s `collectAfterReads` so `afterReadEntry` parses them.
+  // Known limit: `shelf.list` only carries books, so a course with no linked book
+  // never shows its early-month 课后读 here (the calendar has it only this month).
   const items: {
     date: string;
     item: { slug: string; title: string; book?: string; index?: number };

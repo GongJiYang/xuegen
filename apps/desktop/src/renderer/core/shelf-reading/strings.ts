@@ -29,11 +29,12 @@ export const shelfReadingStrings = {
     return `周${names[0]}${names.slice(1).map((name) => `、${name}`).join("")}`;
   },
   courseHeading: "主课教材（跟课读）",
+  /** 跟课读教材的状态一行；课后读在课程页，书房不显示条数（12-10）。 */
+  courseMode: "跟课读",
   /** 书房弹框里代读书单列一节的标题（shelf-dialog-1204 ④）。 */
   dialogProxy: "代读",
   /** 代读节里的「看要点 →」链接文字。 */
   viewDigestArrow: "看要点 →",
-  courseUnread: (n: number): string => (n === 0 ? "课后读都读完了" : `课后读 ${n} 条没读`),
   tabBooks: "书",
   tabPapers: (inbox: number): string => (inbox > 0 ? `论文 ${inbox}` : "论文"),
   /** 书房块标题旁：「3 本在读 · 2 篇待读」；没有待读就只写前半。 */
@@ -97,8 +98,6 @@ export const shelfReadingStrings = {
   /** 书房页：不属于任何科目的书（shelf-1206 ①）。 */
   noSubject: "不属于科目",
   subjectLink: "科目页 →",
-  courseLine: (n: number): string =>
-    n === 0 ? "主课教材 · 课后读都读完了" : `主课教材 · 课后读 ${n} 条没读（在科目页看）`,
   unplannedLine: (role: string): string => (role === "" ? "没排" : `没排 · ${role}`),
   askControl: "改排期（暂停、换节奏、目标日期）跟总控说",
   askControlLink: "和总控说 →",

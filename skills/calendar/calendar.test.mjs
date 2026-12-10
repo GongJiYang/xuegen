@@ -233,39 +233,49 @@ async function writeBook(vault, slug, body, frontmatter = 'kind: book\nslot: pla
   await writeFile(join(dir, `${slug}.md`), `---\n${frontmatter}\n---\n\n${body}\n`, "utf8");
 }
 
-test("讲后读：书页 `## 课后读` 里未勾的行进当天 readingDue，带 book 与 index", async () => {
+test("课后读：课程页 `## 课后读` 里未勾的行进当天 readingDue，带 index；链了书时带 book", async () => {
   const vault = await makeVault();
-  await writeCourse(vault, "mono", ["## Today", "", "- 日期：2026-11-08", ""].join("\n"));
-  await writeBook(
+  await writeCourse(
     vault,
-    "epp",
+    "mono",
     [
-      "# Epp",
-      "",
-      "## 分段",
-      "1. Ch1 pp.1–36",
+      "原书见 [[shelf/epp|Epp]]。",
       "",
       "## 课后读",
       "",
       "- [ ] §1.1–1.4 · pp.1–5、7–12 · mono · 2026-11-10",
       "- [x] §0 · pp.1–2 · mono · 2026-11-09 · 读于 2026-11-11",
       "",
-      "## 读书记录",
+    ].join("\n"),
+  );
+  // 书页的 `## 课后读` 只剩迁移会读：这里排了别的日期，日历不该出现。
+  await writeBook(
+    vault,
+    "epp",
+    [
+      "# Epp",
+      "",
+      "## 课后读",
+      "",
+      "- [ ] §9 · pp.90–91 · mono · 2026-11-13",
       "",
     ].join("\n"),
   );
 
   const day = await jsonCal(["get", vault, "2026-11-10"]);
   assert.deepEqual(day.readingDue, [
-    { slug: "mono#讲后读-epp-1", title: "课后读 · §1.1–1.4 · mono", book: "epp", index: 1 },
+    { slug: "mono#讲后读-mono-1", title: "课后读 · §1.1–1.4 · mono", index: 1, book: "epp" },
   ]);
 
   const prev = await jsonCal(["get", vault, "2026-11-09"]);
   assert.deepEqual(prev.readingDue, [], "已勾的行不进 readingDue");
+
+  const bookPage = await jsonCal(["get", vault, "2026-11-13"]);
+  assert.deepEqual(bookPage.readingDue, [], "书页 `## 课后读` 的行不再出现");
   await rm(vault, { recursive: true, force: true });
 });
 
-test("讲后读：课程页 Today 里的旧「讲后读」行不再读；没有课程页时标题用 slug", async () => {
+test("课后读：不链书时没有 book 键；没有 `## 课后读` 的课程页不出行；旧 Today 行不读", async () => {
   const vault = await makeVault();
   await writeCourse(
     vault,
@@ -276,32 +286,22 @@ test("讲后读：课程页 Today 里的旧「讲后读」行不再读；没有�
       "- 日期：2026-11-08",
       "",
       "- [ ] 讲后读 §1.1–1.4 核心页 · 2026-11-10 读（核心页已定：pp.1–5）",
-    ].join("\n"),
-  );
-  await writeBook(
-    vault,
-    "epp",
-    [
-      "# Epp",
       "",
       "## 课后读",
       "",
-      "- [ ] §1.1–1.4 · pp.1–5 · no-such-course · 2026-11-12",
+      "- [ ] §1.1–1.4 · pp.1–5 · mono · 2026-11-12",
       "",
     ].join("\n"),
   );
+  await writeCourse(vault, "plain", ["## 计划表", "", "| 天 |", ""].join("\n"));
 
   const stale = await jsonCal(["get", vault, "2026-11-10"]);
   assert.deepEqual(stale.readingDue, [], "课程页 Today 的旧讲后读行不再产生条目");
 
   const day = await jsonCal(["get", vault, "2026-11-12"]);
   assert.deepEqual(day.readingDue, [
-    {
-      slug: "no-such-course#讲后读-epp-1",
-      title: "课后读 · §1.1–1.4 · no-such-course",
-      book: "epp",
-      index: 1,
-    },
+    { slug: "mono#讲后读-mono-1", title: "课后读 · §1.1–1.4 · mono", index: 1 },
   ]);
+  assert.ok(!("book" in day.readingDue[0]), "不链书时没有 book 键");
   await rm(vault, { recursive: true, force: true });
 });

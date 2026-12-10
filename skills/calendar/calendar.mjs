@@ -9,7 +9,7 @@ import { readFile, writeFile, readdir, rename, mkdir, unlink } from "node:fs/pro
 import { existsSync } from "node:fs";
 import { join, resolve, basename } from "node:path";
 import { parseCourse } from "../course/course-parse.mjs";
-import { parseAfterReads } from "../reading/shelf-after.mjs";
+import { courseAfterReads } from "../reading/course-after-reads.mjs";
 
 const DAY_PAD = (n) => String(n).padStart(2, "0");
 const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -95,37 +95,21 @@ function collectCoursePlans(course) {
     .map((entry) => ({ date: entry.date, course: course.slug, label: entry.label }));
 }
 
-// 去掉 frontmatter 的正文行（书页 `## 课后读` 一节在正文里）。
-function bodyLines(text) {
-  const lines = text.split("\n");
-  if (lines[0] !== "---") return lines;
-  const end = lines.indexOf("---", 1);
-  return end === -1 ? lines : lines.slice(end + 1);
-}
-
-// 书页 `## 课后读` 里没勾的行 → 排在哪天的 readingDue。
+// 课程页 `## 课后读` 里没勾的行 → 排在哪天的 readingDue。
 // 标题对用户读作「课后读 · <标签> · <课程标题>」（课程标题取课程页的 H1，
-// 没有这门课就用 slug）；slug 写 `<课程>#讲后读-<书>-<序号>`，另带 book / index 给「读完」回写用。
+// 没有这门课就用 slug）；slug 写 `<课程>#讲后读-<课程>-<序号>`（前端靠 `#讲后读-` 认），
+// 另带 index 与（链了书时的）book 给「读完」「陪读」用。
 async function collectAfterReads(vault, courseTitles) {
-  const dir = join(wikiDir(vault), "shelf");
-  if (!existsSync(dir)) return [];
-  const names = await readdir(dir);
   const found = [];
-  for (const name of names.filter((n) => n.endsWith(".md") && !n.startsWith(".")).sort()) {
-    const text = await readFile(join(dir, name), "utf8");
-    if (frontmatterField(text, "kind") !== "book") continue;
-    const book = basename(name, ".md");
-    for (const entry of parseAfterReads(bodyLines(text))) {
-      if (entry.done) continue;
-      const title = courseTitles.get(entry.course) ?? entry.course;
-      found.push({
-        date: entry.date,
-        slug: `${entry.course}#讲后读-${book}-${entry.index}`,
-        title: `课后读 · ${entry.label} · ${title}`,
-        book,
-        index: entry.index,
-      });
-    }
+  for (const { course, title, book, entry } of await courseAfterReads(vault)) {
+    if (entry.done) continue;
+    found.push({
+      date: entry.date,
+      slug: `${course}#讲后读-${course}-${entry.index}`,
+      title: `课后读 · ${entry.label} · ${courseTitles.get(course) ?? title}`,
+      index: entry.index,
+      ...(book === null ? {} : { book }),
+    });
   }
   return found;
 }
@@ -140,23 +124,6 @@ async function loadCourses(vault) {
     courses.push({ ...parseCourse(text, basename(name, ".md")), text });
   }
   return courses;
-}
-
-// 单行 frontmatter 字段值（双引号包裹则去引号）。
-function frontmatterField(text, key) {
-  const lines = text.split("\n");
-  if (lines[0] !== "---") return "";
-  const end = lines.indexOf("---", 1);
-  if (end === -1) return "";
-  for (const line of lines.slice(1, end)) {
-    const match = line.match(/^([A-Za-z_][\w-]*):\s?(.*)$/);
-    if (match && match[1] === key) {
-      let value = match[2].trim();
-      if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
-      return value;
-    }
-  }
-  return "";
 }
 
 // wiki/log.md 的 `## [YYYY-MM-DD] …` → { date: { log: [string] } }
@@ -223,7 +190,7 @@ async function collectMonth(vault, month) {
       bucket(item.date).readingDue.push({
         slug: item.slug,
         title: item.title,
-        book: item.book,
+        ...(item.book === undefined ? {} : { book: item.book }),
         index: item.index,
       });
     }

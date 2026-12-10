@@ -129,11 +129,11 @@ function bookRow(over: Partial<ShelfRow> & { slug: string; subject: string | nul
 }
 
 function courseRow(over: Partial<CourseShelfRow> & { slug: string; subject: string | null }): CourseShelfRow {
-  return { short: over.slug, title: over.slug, unread: 1, meta: "课后读 1 条没读", ...over };
+  return { short: over.slug, title: over.slug, meta: "跟课读", ...over };
 }
 
-const CTM = courseRow({ slug: "CTM", subject: "programming-paradigms", unread: 3 });
-const EPP = courseRow({ slug: "Epp", subject: "discrete-math", unread: 5 });
+const CTM = courseRow({ slug: "CTM", subject: "programming-paradigms" });
+const EPP = courseRow({ slug: "Epp", subject: "discrete-math" });
 const EFFECTIVE_C = bookRow({
   slug: "effective-c",
   short: "Effective C",
@@ -274,10 +274,10 @@ describe("Bear 书房书单：按科目分组（shelf-1206 ①）", () => {
     expect(onSetCards).toHaveBeenCalledWith("effective-c", "off");
   });
 
-  it("主课教材行：状态写课后读，「跟课读」是标签不是按钮", () => {
+  it("主课教材行：状态只写「跟课读」，右边「跟课读」是标签不是按钮", () => {
     renderTabs();
     const line = lineOf("Epp");
-    expect(line.querySelector(".bear-shelf-nm small")?.textContent).toBe(s.courseLine(5));
+    expect(line.querySelector(".bear-shelf-nm small")?.textContent).toBe(s.courseMode);
     expect(line.querySelector(".bear-cp-tag.is-course")?.textContent).toBe(s.modes.course);
     expect(line.querySelectorAll("button")).toHaveLength(0);
   });

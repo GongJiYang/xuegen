@@ -162,7 +162,7 @@ export interface CourseShelfRow {
   slug: string;
   short: string;
   title: string;
-  unread: number;
+  /** 读法一行；课后读在课程页，书房不显示条数（12-10）。 */
   meta: string;
   subject: string | null;
 }
@@ -303,21 +303,17 @@ export function shelfRows(input: ShelfRowsInput): ShelfRow[] {
   ];
 }
 
-/** 主课教材（跟课读）小节：mode course 且没读完的书，按 short 排；meta 是 courseUnread。 */
+/** 主课教材（跟课读）小节：mode course 且没读完的书，按 short 排；meta 只写读法。 */
 export function courseShelfRows(shelf: ShelfListItem[]): CourseShelfRow[] {
   return shelf
     .filter((item) => item.mode === "course" && item.status !== "done")
-    .map((item) => {
-      const unread = item.afterReads.filter((row) => !row.done).length;
-      return {
-        slug: item.slug,
-        short: item.short,
-        title: item.title,
-        unread,
-        meta: shelfReadingStrings.courseUnread(unread),
-        subject: item.subject ?? null,
-      };
-    })
+    .map((item) => ({
+      slug: item.slug,
+      short: item.short,
+      title: item.title,
+      meta: shelfReadingStrings.courseMode,
+      subject: item.subject ?? null,
+    }))
     .sort((left, right) => compareText(left.short, right.short));
 }
 

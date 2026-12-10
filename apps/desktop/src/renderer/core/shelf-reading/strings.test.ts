@@ -27,8 +27,8 @@ describe("shelfReadingStrings.cardsToggle", () => {
   });
 });
 
-describe("shelfReadingStrings.courseUnread", () => {
-  it("没读的条数为 0 时写「都读完了」", () => {
-    expect(s.courseUnread(0)).toBe("课后读都读完了");
+describe("shelfReadingStrings.courseMode", () => {
+  it("跟课读的教材只写读法，不写课后读条数", () => {
+    expect(s.courseMode).toBe("跟课读");
   });
 });
