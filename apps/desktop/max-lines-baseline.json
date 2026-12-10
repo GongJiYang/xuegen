@@ -16,7 +16,7 @@
   "src/renderer/skins/chicago/shell.tsx": 376,
   "src/renderer/skins/chicago/slots.tsx": 354,
   "src/renderer/skins/contract.ts": 543,
-  "src/shared/data-protocol.ts": 527,
-  "src/shared/protocol.ts": 304,
+  "src/shared/data-protocol.ts": 526,
+  "src/shared/protocol.ts": 301,
   "src/renderer/skins/bear/sidebar.tsx": 267
 }

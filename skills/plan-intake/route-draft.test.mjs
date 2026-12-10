@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { parseRoute } from "../cycle-plan/cycle.mjs";
 import {
@@ -55,6 +55,24 @@ async function p(args, { expectFail = false } = {}) {
 async function jsonP(args, opts = {}) {
   const { stdout } = await p([...args, "--json"], opts);
   return JSON.parse(stdout);
+}
+
+function pStdin(args, input) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], { stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("close", (code) => resolve({ ok: code === 0, code, stdout, stderr }));
+    child.stdin.end(input);
+  });
 }
 
 async function writeDraft(vault, slug, draft) {
@@ -356,4 +374,214 @@ test("routeReport：科目的周期取第一次当主项，没当过主项取辅
   assert.equal(report.materials.find((item) => item.subject === "不存在的科目").cycle, null);
   assert.ok(report.problems.some((problem) => problem.includes("不存在的科目")));
   assert.equal(materialLessons({ lessons: 9, chapters: null }, []), 9);
+});
+
+test("CLI：from-route 从路线页生成草稿，再跑一次报已有草稿，没有路线页报错", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+
+  const created = await jsonP(["from-route", vault]);
+  assert.deepEqual(created, { ok: true, slug: "current-route", cycles: 4, materials: 0 });
+  const file = join(vault, "wiki", "plans", ".routes", "current-route.json");
+  const draft = JSON.parse(await readFile(file, "utf8"));
+  assert.equal(draft.title, "当前路线");
+  assert.equal(draft.cycleWeeks, 7);
+  assert.deepEqual(draft.recovery, { every: 2, weeks: 1 });
+  assert.deepEqual(draft.cycles.map((cycle) => cycle.id), ["C1", "C2", "C3", "C4"]);
+
+  const again = await p(["from-route", vault], { expectFail: true });
+  assert.equal(again.code, 1);
+  assert.match(again.stderr, /已有草稿 current-route/);
+
+  const empty = await makeVault();
+  const missing = await p(["from-route", empty], { expectFail: true });
+  assert.equal(missing.code, 1);
+  assert.match(missing.stderr, /还没有路线页/);
+});
+
+test("CLI：save 写入草稿；非法 JSON 退出 1 不写文件；坏 slug 退出 2", async () => {
+  const vault = await makeVault();
+  const draft = baseDraft();
+  const saved = await pStdin(["save", vault, "cs-v19", "--json"], JSON.stringify(draft));
+  assert.equal(saved.code, 0);
+  assert.deepEqual(JSON.parse(saved.stdout), { ok: true, slug: "cs-v19" });
+  const file = join(vault, "wiki", "plans", ".routes", "cs-v19.json");
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), draft);
+
+  const bad = await pStdin(["save", vault, "broken", "--json"], "{oops");
+  assert.equal(bad.code, 1);
+  assert.match(bad.stderr, /不是合法 JSON/);
+  assert.equal(existsSync(join(vault, "wiki", "plans", ".routes", "broken.json")), false);
+
+  const badSlug = await pStdin(["save", vault, "Bad Slug", "--json"], JSON.stringify(draft));
+  assert.equal(badSlug.code, 2);
+});
+
+test("CLI：set-material 写进草稿、show 按书页目录算课次；unset-material 删掉；参数不对退出 2", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  await writeFile(join(vault, "wiki", "shelf", "algo.md"), SHELF, "utf8");
+  await jsonP(["from-route", vault]);
+
+  const set = await jsonP([
+    "set-material",
+    vault,
+    "current-route",
+    "--subject",
+    "数据结构与算法",
+    "--title",
+    "算法（第 4 版）",
+    "--shelf",
+    "algo",
+    "--practice",
+    "book",
+  ]);
+  assert.deepEqual(set, { ok: true, slug: "current-route", subject: "数据结构与算法" });
+
+  const shown = await jsonP(["show", vault, "current-route", "--today", "2026-12-08"]);
+  const algo = shown.materials.find((item) => item.subject === "数据结构与算法");
+  assert.equal(algo.lessons, 4);
+  assert.equal(algo.cycle, "C2");
+
+  const unset = await jsonP(["unset-material", vault, "current-route", "--subject", "数据结构与算法"]);
+  assert.deepEqual(unset, { ok: true, slug: "current-route", subject: "数据结构与算法" });
+  const after = await jsonP(["show", vault, "current-route", "--today", "2026-12-08"]);
+  assert.equal(after.materials.some((item) => item.subject === "数据结构与算法"), false);
+
+  const noSource = await p(
+    ["set-material", vault, "current-route", "--subject", "计算理论", "--title", "Sipser"],
+    { expectFail: true },
+  );
+  assert.equal(noSource.code, 2);
+  const both = await p(
+    [
+      "set-material",
+      vault,
+      "current-route",
+      "--subject",
+      "计算理论",
+      "--title",
+      "Sipser",
+      "--shelf",
+      "algo",
+      "--ref",
+      "raw/x.pdf",
+    ],
+    { expectFail: true },
+  );
+  assert.equal(both.code, 2);
+  const badLessons = await p(
+    ["set-material", vault, "current-route", "--subject", "计算理论", "--title", "Sipser", "--ref", "raw/x.pdf", "--lessons", "0"],
+    { expectFail: true },
+  );
+  assert.equal(badLessons.code, 2);
+  const badPractice = await p(
+    ["set-material", vault, "current-route", "--subject", "计算理论", "--title", "Sipser", "--ref", "raw/x.pdf", "--practice", "wat"],
+    { expectFail: true },
+  );
+  assert.equal(badPractice.code, 2);
+});
+
+test("CLI：from-route / save / set-material / unset-material 都不改 route.md", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  const routePath = join(vault, "wiki", "cycles", "route.md");
+  await writeFile(routePath, ROUTE, "utf8");
+  await writeFile(join(vault, "wiki", "shelf", "algo.md"), SHELF, "utf8");
+
+  await jsonP(["from-route", vault, "--deep-per-week", "5"]);
+  const file = join(vault, "wiki", "plans", ".routes", "current-route.json");
+  assert.equal(JSON.parse(await readFile(file, "utf8")).deepPerWeek, 5);
+  assert.equal(await readFile(routePath, "utf8"), ROUTE);
+
+  await pStdin(["save", vault, "other", "--json"], JSON.stringify(baseDraft()));
+  assert.equal(await readFile(routePath, "utf8"), ROUTE);
+
+  await jsonP([
+    "set-material",
+    vault,
+    "other",
+    "--subject",
+    "计算理论",
+    "--title",
+    "Sipser 计算理论导引",
+    "--ref",
+    "raw/x.pdf",
+    "--practice",
+    "list",
+    "--lessons",
+    "9",
+  ]);
+  assert.equal(await readFile(routePath, "utf8"), ROUTE);
+  const draftAfter = JSON.parse(await readFile(join(vault, "wiki", "plans", ".routes", "other.json"), "utf8"));
+  const theory = draftAfter.materials.find((item) => item.subject === "计算理论");
+  assert.equal(theory.lessons, 9);
+  assert.equal(theory.practice, "list");
+  assert.equal(theory.ref, "raw/x.pdf");
+
+  await jsonP(["unset-material", vault, "other", "--subject", "计算理论"]);
+  assert.equal(await readFile(routePath, "utf8"), ROUTE);
+});
+
+const SHELF_BOOK = `---
+kind: book
+title: "算法（第 4 版）"
+subject: data-structures-algorithms
+file: raw/library/data-structures-algorithms/A.pdf
+---
+
+${SHELF}`;
+
+test("CLI：show --json 带 diff（只比没开始的周期）", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft();
+  draft.cycles[1] = { id: "C2", main: ["数据结构与算法"], aux: ["计算机体系结构", "计算理论"] };
+  draft.cycles.push({ id: "C5", main: ["编译原理"], aux: [] });
+  await writeDraft(vault, "cs-v19", draft);
+
+  const shown = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
+  assert.deepEqual(shown.diff, {
+    same: ["C3", "C4"],
+    changed: [
+      {
+        id: "C2",
+        main: { from: ["数据结构与算法", "C 与系统编程"], to: ["数据结构与算法"] },
+        aux: null,
+      },
+    ],
+    added: ["C5"],
+    removed: [],
+  });
+});
+
+test("CLI：candidates 列出书房和库里的资料；缺 --subject 退出 2", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "subjects"), { recursive: true });
+  await writeFile(join(vault, "wiki", "subjects", "data-structures-algorithms.md"), "# 数据结构与算法\n", "utf8");
+  await writeFile(join(vault, "wiki", "shelf", "algo.md"), SHELF_BOOK, "utf8");
+  await mkdir(join(vault, "raw", "library", "data-structures-algorithms"), { recursive: true });
+  await writeFile(
+    join(vault, "raw", "library", "data-structures-algorithms", "B (z-library.sk).pdf"),
+    "",
+    "utf8",
+  );
+
+  const data = await jsonP(["candidates", vault, "--subject", "数据结构与算法"]);
+  assert.equal(data.subject, "数据结构与算法");
+  assert.equal(data.id, "data-structures-algorithms");
+  assert.deepEqual(data.items.map((item) => item.title), ["算法（第 4 版）", "B"]);
+
+  const text = await p(["candidates", vault, "--subject", "数据结构与算法"]);
+  assert.match(text.stdout, /^《算法（第 4 版）》 · 书房有 · 有目录 · 约 4 次课$/m);
+  assert.match(text.stdout, /^《B》 · 库里有 · 没登记$/m);
+
+  const missing = await p(["candidates", vault], { expectFail: true });
+  assert.equal(missing.code, 2);
+
+  const none = await p(["candidates", vault, "--subject", "线性代数"]);
+  assert.equal(none.stdout.trim(), "还没有科目页");
 });

@@ -1,0 +1,202 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导入路线与填资料</title><style>
+:root{--bg:#0f1012;--shell:#131416;--pane:#1d1e21;--pane2:#26282c;--line:#33363b;--ink:#e6e6e3;--soft:#a3a6ab;--faint:#6c7076;--acc:#8ab4f8;--acc-bg:#1f3352;--main:#8ab4f8;--aux:#e5b567;--proj:#7fcf9b;--rest:#4a4d52;--warn:#f0a060;--card:#1d1e21}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+.doc{max-width:1240px;margin:0 auto;padding:40px 32px 96px}
+h1{font-size:26px;line-height:34px;font-weight:600;margin:0 0 12px}
+h2{font-size:18px;line-height:26px;font-weight:600;margin:64px 0 6px}
+.lead{max-width:76ch;color:var(--soft);margin:0}.lead b{color:var(--ink);font-weight:600}
+.cap{max-width:76ch;color:var(--soft);font-size:13px;line-height:21px;margin:12px 0 0}.cap b{color:var(--ink);font-weight:600}
+.step{display:flex;gap:14px;align-items:baseline;margin:64px 0 6px}.step i{font-style:normal;width:26px;height:26px;border-radius:13px;background:var(--pane2);color:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}.step h2{margin:0}
+table.t{border-collapse:collapse;width:100%;margin-top:16px;font-size:13px;background:var(--pane);border-radius:14px;overflow:hidden}
+.t th,.t td{text-align:left;padding:10px 14px;border-top:1px solid var(--line);vertical-align:top}.t tr:first-child th{border-top:none;color:var(--soft);font-weight:500}
+.t td.rec{color:var(--proj);white-space:nowrap}
+.t .alt{color:var(--faint)}
+code{font:12px ui-monospace,Menlo,monospace;color:var(--soft)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px}
+/* app frame */
+.app{margin-top:20px;background:var(--shell);border-radius:14px;padding:12px;display:flex;gap:12px;height:600px;overflow:hidden;position:relative}
+.side{width:200px;flex:none;padding:6px 8px;font-size:13px;color:var(--soft)}
+.side div{padding:6px 10px;border-radius:8px}.side .on{background:var(--pane2);color:var(--ink)}
+.pane{flex:1;background:var(--pane);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.bar{height:50px;display:flex;align-items:center;gap:12px;padding:0 22px;flex:none;color:var(--soft);font-size:13px}.bar b{color:var(--ink);font-size:15px;font-weight:600}.bar .sp{flex:1}
+.tabs{display:flex;gap:4px;background:var(--pane2);border-radius:10px;padding:3px}.tabs span{padding:3px 12px;border-radius:8px}.tabs .on{background:#3a3d43;color:var(--ink)}
+.btn{height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:13px;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--acc);color:#0d1a2e;border:none;font-weight:600}
+.btn.q{border:none;color:var(--soft)}
+.hl{outline:2px dashed var(--warn);outline-offset:3px}
+/* glass（12-08 用户选的 A：82% + 模糊 24px） */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center}
+.dlg{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden}
+.dlg-h{display:flex;align-items:center;gap:12px;padding:18px 24px 12px}.dlg-h b{font-size:16px}.dlg-h span{color:var(--soft);font-size:13px}.dlg-h .sp{flex:1}
+.dlg-f{display:flex;align-items:center;gap:10px;padding:14px 24px;border-top:1px solid var(--line)}.dlg-f .sp{flex:1}.dlg-f .note{color:var(--faint);font-size:12px}
+.drop{margin:4px 24px 0;border:1.5px dashed var(--line);border-radius:14px;height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--soft)}
+.file{display:flex;align-items:center;gap:12px;margin:14px 24px 0;padding:12px 14px;border-radius:12px;background:var(--pane2)}
+.file .ic{width:34px;height:40px;border-radius:6px;background:#2f3238;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--soft)}
+.file b{display:block;font-size:14px}.file span{color:var(--soft);font-size:12px}
+.prog{margin:10px 24px 0;font-size:13px;color:var(--soft)}.prog i{display:block;height:4px;border-radius:2px;background:var(--pane2);margin-top:6px;overflow:hidden}.prog i::after{content:"";display:block;width:55%;height:100%;background:var(--acc)}
+.found{padding:4px 24px 8px;display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.fi{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.fi .k{width:84px;flex:none;color:var(--soft)}.fi .v{flex:1}.fi .src{color:var(--faint);font-size:12px;white-space:nowrap}
+.fi input{background:var(--pane2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;font-size:13px;padding:3px 8px;width:80px}
+.notice{margin:8px 24px 0;padding:10px 14px;border-radius:12px;background:#2a2417;color:#ecd3a1;font-size:13px}
+.diff{margin:10px 24px 0;font-size:13px}.diff div{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.diff .k{width:56px;color:var(--soft);flex:none}.diff .same{color:var(--faint)}.diff .chg{color:var(--warn)}
+/* route tab */
+.banner{margin:0 22px 8px;padding:10px 14px;border-radius:12px;background:var(--acc-bg);display:flex;align-items:center;gap:12px;font-size:13px}.banner .sp{flex:1}
+.cyl{padding:4px 22px 10px}
+.cy{display:grid;grid-template-columns:60px minmax(0,1.6fr) 150px minmax(0,1.1fr) 140px;align-items:center;gap:16px;padding:11px 10px;border-top:1px solid var(--line);font-size:13px}
+.cy:first-child{border-top:none}.cy.now{background:var(--acc-bg);border-radius:12px}
+.cy b{font-size:15px}.cm{display:flex;flex-direction:column}.cm .m{color:var(--main)}.cm .a{color:var(--aux);font-size:12px}
+.cbar{height:8px;border-radius:4px;background:var(--pane2);overflow:hidden}.cbar i{display:block;height:100%;background:var(--main);opacity:.8}.cbar.empty{background:repeating-linear-gradient(90deg,var(--line),var(--line) 4px,transparent 4px,transparent 8px)}
+.est{color:var(--soft)}.cs{text-align:right}.cs a{color:var(--warn);text-decoration:underline dotted;text-underline-offset:3px}
+/* fill */
+.fill{display:flex;flex:1;min-height:0}
+.subj{width:280px;flex:none;border-right:1px solid var(--line);padding:6px 10px;overflow:hidden;font-size:13px}
+.grp{color:var(--faint);font-size:12px;padding:12px 10px 4px}
+.sr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px}
+.sr .st{margin-left:auto;font-size:12px;color:var(--faint)}.sr .st.ok{color:var(--proj)}.sr .st.todo{color:var(--warn)}
+.sr.on{background:var(--pane2)}
+.form{flex:1;padding:6px 26px 0;overflow:hidden}
+.form h3{font-size:18px;margin:6px 0 2px}.form .role{color:var(--soft);font-size:13px;margin-bottom:16px}
+.fld{margin-bottom:16px}.fld .lb{font-size:13px;color:var(--soft);margin-bottom:6px}
+.pick{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;font-size:13px}
+.pick.on{border-color:var(--acc);background:var(--acc-bg)}
+.pick .rd{width:16px;height:16px;border-radius:8px;border:1.5px solid var(--faint);flex:none}.pick.on .rd{border:5px solid var(--acc)}
+.pick .meta{margin-left:auto;color:var(--soft);font-size:12px;white-space:nowrap}
+.more{display:flex;gap:8px;flex-wrap:wrap}
+.seg-ctl{display:inline-flex;background:var(--pane2);border-radius:10px;padding:3px;gap:2px;font-size:13px}.seg-ctl span{padding:4px 12px;border-radius:8px;color:var(--soft)}.seg-ctl span.on{background:#3a3d43;color:var(--ink)}
+.preview{border-radius:12px;background:var(--pane2);padding:12px 14px;font-size:13px;line-height:21px}
+.mini{display:flex;gap:3px;margin-top:8px}.mini i{height:14px;flex:1;border-radius:3px;background:var(--main);opacity:.75}
+.flow{display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;margin-top:20px;font-size:13px}
+.flow .box{background:var(--pane);border-radius:14px;padding:14px 16px}.flow .box b{display:block;margin-bottom:4px}.flow .box span{color:var(--soft)}
+.flow .arr{text-align:center;color:var(--faint);font-size:18px}
+@media (max-width:900px){.found{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.flow .arr{transform:rotate(90deg)}}
+</style></head><body><div class="doc">
+
+<h1>导入路线、填资料：两个弹框的细节（#380 #284）</h1>
+<p class="lead">流程和长相 12-06 已经批过（<code>plan-model-1206</code> ①②④），对话版也做好了（<code>plan-intake</code> 路线层）。这页只定<b>当时留下的四个细节</b>：入口放哪、弹框和对话怎么分工、要不要单独调模型、样式。每条都给了推荐和备选，下面的图按推荐画；数据取自你真实的路线页（C1–C12，「## 资料」表还没有）和库里的书（12-10）。</p>
+
+<h2>要定的四件事</h2>
+<table class="t">
+<tr><th style="width:120px">问题</th><th>推荐</th><th>备选</th><th style="width:100px"></th></tr>
+<tr><td>① 入口放哪</td><td><b>地图「路线」页签右上</b>：「导入路线」「填资料」两个按钮；没有路线时空白处也放「导入路线」；某周期的「n 门待填」可点，直接打开填资料并停在那个周期。总控里丢文件照旧走对话。</td><td class="alt">计划本右上（1206 稿写的「计划页」；但路线视图 12-08 已搬进地图，放计划本要跨页找）；或两处都放。</td><td class="rec">推荐 · 只放地图</td></tr>
+<tr><td>② 弹框和对话怎么分工</td><td><b>同一份草稿，两条路都能走</b>：弹框和对话都读写 <code>wiki/plans/.routes/&lt;名字&gt;.json</code>，检查和写库都由 <code>route-draft.mjs</code> 做。弹框里关掉，草稿留着；对话里做到一半的草稿，路线页签顶上出一条「有一份没确认的路线草稿 · 打开核对」，点开进弹框接着做。反过来弹框里也有「到总控里说」。</td><td class="alt">弹框只是个外壳：点「开始读」等于在总控里替你发一句话，结果再画成弹框（做起来最省，但要等总控整轮回答，弹框里干等）。</td><td class="rec">推荐 · 共用草稿</td></tr>
+<tr><td>③ 读结构要不要单独调一次模型</td><td><b>要，只调一次</b>（照答题栏 <code>agent/exercise.ts</code> 的做法）：把计划文件、现在的 route.md、科目清单交给模型，只让它按草稿格式填 JSON（每项带出处行号），不给写库工具。写完马上 <code>route-draft.mjs show</code> 检查，有问题就在弹框里列出来，「重新读」再调一次。约 1–2 万 token、半分钟。</td><td class="alt">不调模型，交给总控会话读（就是 ② 的备选）。</td><td class="rec">推荐 · 单独一次</td></tr>
+<tr><td>④ 填资料要不要模型</td><td><b>不要</b>：候选书由脚本列（库里 <code>raw/library/&lt;科目&gt;/</code> + 书房），「会排成几次课」按书的目录算（已有的 <code>estimateLessons</code>）。选了没目录的书，预览写「没有目录，估不出来」，能选，路线里显示「待估」。「上传 PDF」走现在的加书流程。</td><td class="alt">让学根推荐书（要联网或花 token；1206 已定候选只来自库里和书房，不联网）。</td><td class="rec">推荐 · 不要</td></tr>
+<tr><td>⑤ 样式</td><td>照 12-08 定的半透明（82% 底色 + 模糊 24px，遮罩 12%），和其他弹框一致。</td><td class="alt">—</td><td class="rec">已定</td></tr>
+</table>
+
+<div class="flow">
+<div class="box"><b>弹框：导入路线</b><span>单独调一次模型 → 写草稿</span></div><div class="arr">→</div>
+<div class="box"><b><code>.routes/&lt;名字&gt;.json</code></b><span>同一份草稿；<code>route-draft.mjs show</code> 检查</span></div><div class="arr">→</div>
+<div class="box"><b>接受 → route.md</b><span><code>route-draft.mjs accept</code>，jj 记一笔「计划」，「这次改了」可撤销</span></div>
+</div>
+<p class="cap">对话版（总控里丢文件）走中间同一个框：<code>plan-intake</code> 技能写草稿、同一个脚本检查和接受。两边只差「谁来填草稿」。</p>
+
+<div class="step"><i>1</i><h2>入口：地图「路线」页签</h2></div>
+<p class="cap">橙色虚线框是新加的。你现在的路线页还没有「## 资料」表，所以 C2 以后全是「待填」，点「2 门待填」直接进填资料、停在 C2。</p>
+<div class="app" style="height:auto">
+<div class="side"><div>总控</div><div>计划本</div><div>书房</div><div class="on">地图</div><div>每日必做</div></div>
+<div class="pane">
+<div class="bar"><b>学习地图</b><span class="tabs"><span>科目</span><span class="on">路线</span></span><span class="sp"></span><span class="btn hl">导入路线</span><span class="btn hl">填资料</span></div>
+<div class="banner hl"><span>有一份没确认的路线草稿：<b>计算机知识体系 v19</b>（12-10 总控里起的）</span><span class="sp"></span><span class="btn">打开核对</span><span class="btn q">丢掉</span></div>
+<div class="cyl">
+<div class="cy now"><b>C1</b><div class="cm"><span class="m">离散数学 · 编程语言与编程范式</span><span class="a">辅助：数据结构与算法 · C 与系统编程</span></div><div class="cbar"><i style="width:100%"></i></div><div class="est">Epp 15 课；CTM 14 课</div><div class="cs"><span style="color:var(--acc)">进行中 · 01-12 收尾</span></div></div>
+<div class="cy"><b>C2</b><div class="cm"><span class="m">数据结构与算法 · C 与系统编程</span><span class="a">辅助：计算机体系结构 · 计算理论</span></div><div class="cbar empty"></div><div class="est">待填；待填</div><div class="cs"><a class="hl">2 门待填</a></div></div>
+<div class="cy"><b>C3</b><div class="cm"><span class="m">计算机体系结构 · 计算理论</span><span class="a">辅助：操作系统 · 并发编程</span></div><div class="cbar empty"></div><div class="est">待填；待填</div><div class="cs"><a>2 门待填</a></div></div>
+<div class="cy"><b>C4 – C12</b><div class="cm"><span class="m">操作系统 … 系统研究方法</span><span class="a">辅助：18 门</span></div><div class="cbar empty"></div><div class="est">—</div><div class="cs"><a>18 门待填</a></div></div>
+</div>
+</div></div>
+
+<div class="step"><i>2</i><h2>导入：丢文件 → 学根读一次</h2></div>
+<p class="cap">和 1206 稿 ① 一样，只是读的时候弹框里显示进度，不用去总控等。读完自动进下一步。读失败（比如文件不是计划）就在这里说原因，「换个文件」或「到总控里说」。</p>
+<div class="app" style="height:420px">
+<div class="side"></div><div class="pane"></div>
+<div class="scrim"><div class="dlg" style="width:600px">
+<div class="dlg-h"><b>导入路线</b><span class="sp"></span><span class="btn q">关闭</span></div>
+<div class="drop"><span style="font-size:15px;color:var(--ink)">把计划文件拖到这里</span><span style="font-size:13px">或从库里选、粘贴文本（Markdown / PDF / 纯文本）</span></div>
+<div class="file"><div class="ic">MD</div><div><b>计算机知识体系.md</b><span>raw/library · 539 行</span></div></div>
+<div class="prog">学根在读结构…（只读这份文件，不改它）<i></i></div>
+<div class="dlg-f"><span class="note">读完先给你核对，确认之前什么都不写</span><span class="sp"></span><span class="btn q">到总控里说</span><span class="btn q">取消</span></div>
+</div></div>
+</div>
+
+<div class="step"><i>3</i><h2>核对结构：多了「和现在的路线比」</h2></div>
+<p class="cap">项、值、出处行号和 1206 稿 ② 一样。新加一块<b>和现在的路线比</b>：你已经有 C1–C12 了，导入同一份计划时多半只是重读一遍，这里直接说哪些周期没变、哪些变了，免得逐行对。数字可以改（周期长度、恢复周），改了会重新检查。</p>
+<div class="app" style="height:640px">
+<div class="side"></div><div class="pane"></div>
+<div class="scrim"><div class="dlg" style="width:900px">
+<div class="dlg-h"><b>学根读到的路线</b><span>计算机知识体系 · 539 行</span><span class="sp"></span><span class="btn q">关闭</span></div>
+<div class="notice">你已经按这份计划在学：C1（离散 + 编程范式）进行中，01-12 收尾。接受后只更新还没开始的周期，C1 不动。</div>
+<div class="found">
+<div>
+<div class="fi"><span class="k">周期</span><span class="v">12 个，每周期主项 2 门 + 辅助 2 门</span><span class="src">第 219 行</span></div>
+<div class="fi"><span class="k">周期长度</span><span class="v"><input value="7 周"></span><span class="src">第 204 行</span></div>
+<div class="fi"><span class="k">恢复周</span><span class="v">每 2 个周期后 <input value="1 周" style="width:60px"></span><span class="src">第 204 行</span></div>
+</div>
+<div>
+<div class="fi"><span class="k">深度块</span><span class="v">每周 4 个</span><span class="src">第 421 行</span></div>
+<div class="fi"><span class="k">资料</span><span class="v">计划里没写书，接受后逐门填</span><span class="src">—</span></div>
+<div class="fi"><span class="k">贯穿项目</span><span class="v">不进排期，要做放「每日必做」</span><span class="src">第 227 行</span></div>
+</div>
+</div>
+<div class="diff">
+<div><span class="k">和现在比</span><span class="same">C2 – C12 周期、主项、辅助都一样</span></div>
+<div><span class="k"></span><span class="chg">C12 辅助：现在是「候选系统专项 1、2」，计划里写「专项主线 C12 时再选」→ 保持现在的写法</span></div>
+</div>
+<div class="dlg-f"><span class="note">没读出来的：专项主线（第 213 行起）C12 时再选</span><span class="sp"></span><span class="btn q">重新读</span><span class="btn">先存着</span><span class="btn pri">接受，去填资料</span></div>
+</div></div>
+</div>
+<p class="cap"><b>先存着</b> = 关弹框、草稿留下（路线页签顶上那条提示）。<b>接受，去填资料</b> = 写 route.md 的周期表，然后直接进第 4 步。检查有问题时（比如周期重复）按钮变灰，问题列在脚注那一行。</p>
+
+<div class="step"><i>4</i><h2>填资料：候选来自库里，长度按目录算</h2></div>
+<p class="cap">和 1206 稿 ④ 一样。按你真实的库：数据结构与算法文件夹里有《算法》第 4 版和 CLRS，书房里《算法》已有目录（能估课次），CLRS 还没登记（选它会先走加书）。另外库里已有《算法》《C 语言》两份 C1 辅助时建的课程页，C2 开周期时接着用。<b>每门选好就存进草稿</b>，关了下次接着填；「写进计划」才写库。</p>
+<div class="app" style="height:660px">
+<div class="side"></div><div class="pane"></div>
+<div class="scrim"><div class="dlg" style="width:1040px;height:600px">
+<div class="dlg-h"><b>填学习资料</b><span>22 门，已填 0 门</span><span class="sp"></span><span class="btn q">关闭</span></div>
+<div class="fill">
+<div class="subj">
+<div class="grp">C2 · 主项</div>
+<div class="sr on"><span class="dot" style="background:var(--main)"></span>数据结构与算法<span class="st todo">待填</span></div>
+<div class="sr"><span class="dot" style="background:var(--main)"></span>C 与系统编程<span class="st todo">待填</span></div>
+<div class="grp">C2 · 辅助</div>
+<div class="sr"><span class="dot" style="background:var(--aux)"></span>计算机体系结构<span class="st todo">待填</span></div>
+<div class="sr"><span class="dot" style="background:var(--aux)"></span>计算理论<span class="st todo">待填</span></div>
+<div class="grp">C3</div>
+<div class="sr"><span class="dot" style="background:var(--main)"></span>计算机体系结构<span class="st todo">待填</span></div>
+<div class="sr"><span class="dot" style="background:var(--main)"></span>计算理论<span class="st todo">待填</span></div>
+<div class="grp">C4 – C12</div>
+<div class="sr" style="color:var(--soft)">操作系统、并发编程 … 18 门<span class="st todo">待填</span></div>
+<div class="grp">C1 · 在学</div>
+<div class="sr" style="color:var(--soft)">离散数学、编程范式<span class="st ok">Epp · CTM</span></div>
+</div>
+<div class="form">
+<h3>数据结构与算法</h3>
+<div class="role">C2 主项 · 听讲 + 练习 + 检查理解 · 验收到 L3 <span style="color:var(--acc)">改</span></div>
+<div class="fld"><div class="lb">主线资料（课次按它的目录切）</div>
+<div class="pick on"><span class="rd"></span><span><b>算法（第 4 版）</b>　Sedgewick</span><span class="meta">书房有 · 有目录</span></div>
+<div class="pick"><span class="rd"></span><span><b>Introduction to Algorithms</b>（4th）</span><span class="meta">库里有 PDF · 没登记，选了先加书</span></div>
+<div class="more"><span class="btn">从书房选</span><span class="btn">上传 PDF</span></div></div>
+<div class="fld"><div class="lb">练习从哪来</div>
+<div class="seg-ctl"><span class="on">书里的习题</span><span>题单（粘贴）</span><span>学根出题</span><span>先不定</span></div></div>
+<div class="fld"><div class="lb">会排成</div>
+<div class="preview"><b>约 13 次课</b>（示意，实际由脚本按《算法》目录算）；每周 4 个深度块两门分，约 7 周。开 C2 时由「开周期」建课排期，日期以排期为准。
+<div class="mini"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+</div>
+</div>
+<div class="dlg-f"><span class="note">选好就存进草稿，不用一次填完；「写进计划」前什么都不写进库</span><span class="sp"></span><span class="btn q">跳过这门</span><span class="btn">上一门</span><span class="btn">下一门</span><span class="btn pri">写进计划（0 门）</span></div>
+</div></div>
+</div>
+<p class="cap"><b>写进计划</b>：只写 route.md「## 资料」表里填了的几门（<code>route-draft.mjs accept</code>），jj 记一笔「计划」，「这次改了」里一条可撤销；没填的照旧「待填」。<b>不建课程页、不动书房</b>——和对话版一样，开那个周期时由「开周期」建（12-08 定的路线层只写 route.md）。</p>
+
+<h2>后端要补的（派单时拆）</h2>
+<table class="t">
+<tr><th>做什么</th><th>在哪</th></tr>
+<tr><td>读结构的单独模型调用：输入计划文本 + route.md + 科目清单，只输出路线草稿 JSON，失败重试一次</td><td>新 <code>agent/route-read.ts</code>（照 <code>exercise.ts</code>）</td></tr>
+<tr><td>从现在的 route.md 生成一份草稿（只填资料、不导入时用）；草稿和现在路线的差别（第 3 步「和现在比」）</td><td><code>route-draft.mjs</code> 加 <code>from-route</code>、<code>diff</code></td></tr>
+<tr><td>每门科目的候选资料（库里文件夹 + 书房，带「有没有目录」「登记没有」）和课次估算</td><td><code>route-draft.mjs</code> 加 <code>candidates</code>，复用 <code>estimateLessons</code></td></tr>
+<tr><td>数据种类：<code>route.read / route.drafts / route.show / route.candidates / route.setMaterial / route.accept / route.drop</code></td><td><code>main/data</code></td></tr>
+</table>
+<p class="cap">按以前的拆法大约 6 张单：后端两张（脚本、模型调用 + 数据种类）→ core 一张 → Bear 两张（导入 + 核对、填资料）→ 文档站一张。</p>
+
+</div></body></html>

@@ -213,6 +213,7 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
       // The update bar listens to this itself (core/update/use-update).
       return state;
     case "exercise-reply":
+    case "route-read-reply":
       // The answer panel consumes these in a later batch; they never enter chat.
       return state;
     case "commands":

@@ -7,13 +7,15 @@
 //   node route-draft.mjs drop   <库根> <slug> [--json]
 // 无第三方依赖；jj 提交复用 course 技能的 jj.mjs。
 import { readFile, readdir, writeFile, unlink, mkdir } from "node:fs/promises";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addDays, isValidDate, weekday } from "../course/course-schedule.mjs";
 import { parseToc } from "../reading/book-toc.mjs";
 import { loadRoute, parseRoute } from "../cycle-plan/cycle.mjs";
 import { estimateLessons, upsertMaterialRow } from "./plan-draft.mjs";
+import { draftFromRoute, routeDiff, setMaterial, unsetMaterial } from "./route-source.mjs";
+import { subjectCandidates } from "./route-candidates.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
 const PRACTICES = ["book", "list", "tutor"];
@@ -579,12 +581,28 @@ function usage() {
     "  node route-draft.mjs show   <库根> <slug> [--today YYYY-MM-DD] [--json]",
     "  node route-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]",
     "  node route-draft.mjs drop   <库根> <slug> [--json]",
+    "  node route-draft.mjs from-route    <库根> [--slug S] [--deep-per-week N] [--json]",
+    "  node route-draft.mjs save          <库根> <slug> [--json]",
+    "  node route-draft.mjs set-material  <库根> <slug> --subject 名 --title T (--shelf S | --ref R) [--practice book|list|tutor] [--lessons N] [--json]",
+    "  node route-draft.mjs unset-material <库根> <slug> --subject 名 [--json]",
+    "  node route-draft.mjs candidates <库根> --subject 名 [--json]",
     "",
     "草稿放 <库根>/wiki/plans/.routes/<slug>.json。accept 只写 wiki/cycles/route.md：",
     "## Cycles 表里还没开始的周期 + ## 资料 表；已经在学的周期原样保留。",
+    "from-route 从 wiki/cycles/route.md 生成草稿；save 从标准输入读草稿 JSON；",
+    "set-material / unset-material 改草稿里的资料，都不写 route.md。",
+    "candidates 列出库里和书房里这门的候选资料，只读，不写任何文件。",
     "",
     "选项：",
     "  --today YYYY-MM-DD  注入「今天」（测试用），默认本地日期",
+    "  --slug S            from-route 的草稿名，默认 current-route",
+    "  --deep-per-week N   from-route 的每周深度块，默认 4",
+    "  --subject 名        科目名",
+    "  --title T           资料标题",
+    "  --shelf S           书房里的书页 slug",
+    "  --ref R             库里的文件路径",
+    "  --practice P        book / list / tutor",
+    "  --lessons N         课次数（正整数）",
     "  --json              输出机器可读结果",
   ].join("\n");
 }
@@ -598,20 +616,30 @@ function localDate() {
 function parseArgs(argv) {
   const positional = [];
   const options = {};
+  const valued = ["today", "slug", "deep-per-week", "subject", "title", "shelf", "ref", "practice", "lessons"];
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === "--json") {
       options.json = true;
-    } else if (token === "--today") {
-      options.today = argv[i + 1];
-      i += 1;
-    } else if (token.startsWith("--today=")) {
-      options.today = token.slice("--today=".length);
-    } else if (token.startsWith("--")) {
-      fail(`未知选项：${token}`, 2);
-    } else {
-      positional.push(token);
+      continue;
     }
+    if (!token.startsWith("--")) {
+      positional.push(token);
+      continue;
+    }
+    const body = token.slice(2);
+    const eq = body.indexOf("=");
+    const name = eq === -1 ? body : body.slice(0, eq);
+    if (!valued.includes(name)) fail(`未知选项：${token}`, 2);
+    let value;
+    if (eq === -1) {
+      value = argv[i + 1];
+      i += 1;
+    } else {
+      value = body.slice(eq + 1);
+    }
+    if (value === undefined) fail(`选项 ${token} 需要一个值`, 2);
+    options[name === "deep-per-week" ? "deepPerWeek" : name] = value;
   }
   return { positional, options };
 }
@@ -675,13 +703,29 @@ function showText(entry) {
   });
   for (const problem of entry.problems) lines.push(`问题：${problem}`);
   for (const note of entry.notes) lines.push(`提示：${note}`);
+  lines.push(...diffLines(entry.diff));
   return lines.join("\n");
+}
+
+function diffLines(diff) {
+  const lines = [`和现在比：${diff.same.length} 个周期没变`];
+  for (const item of diff.changed) {
+    if (item.main !== null) {
+      lines.push(`${item.id} 主项：${item.main.from.join("、")} → ${item.main.to.join("、")}`);
+    }
+    if (item.aux !== null) {
+      lines.push(`${item.id} 辅助：${item.aux.from.join("、")} → ${item.aux.to.join("、")}`);
+    }
+  }
+  if (diff.added.length > 0) lines.push(`新加：${diff.added.join("、")}`);
+  if (diff.removed.length > 0) lines.push(`去掉：${diff.removed.join("、")}`);
+  return lines;
 }
 
 async function commandShow(vault, slug, options, today) {
   const draft = await readDraft(vault, slug);
-  const { report } = await reportFor(vault, draft, today);
-  const data = { slug, title: draft.title, ...report };
+  const { route, report } = await reportFor(vault, draft, today);
+  const data = { slug, title: draft.title, ...report, diff: routeDiff(draft, route) };
   output(options, data, () => showText(data));
 }
 
@@ -761,6 +805,95 @@ async function commandDrop(vault, slug, options) {
   );
 }
 
+async function writeDraft(vault, slug, draft) {
+  await mkdir(routesDir(vault), { recursive: true });
+  await writeFile(routeFile(vault, slug), `${JSON.stringify(draft, null, 2)}\n`, "utf8");
+}
+
+async function commandFromRoute(vault, options) {
+  const slug = options.slug ?? "current-route";
+  const deepPerWeek = options.deepPerWeek === undefined ? 4 : Number(options.deepPerWeek);
+  if (!isPositiveInt(deepPerWeek)) fail(`--deep-per-week 必须是正整数：${options.deepPerWeek}`, 2);
+  let text;
+  try {
+    text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  } catch {
+    fail("还没有路线页");
+  }
+  if (existsSync(routeFile(vault, slug))) fail(`已有草稿 ${slug}`);
+  const draft = draftFromRoute(text, { slug, deepPerWeek });
+  await writeDraft(vault, slug, draft);
+  const data = { ok: true, slug, cycles: draft.cycles.length, materials: draft.materials.length };
+  output(options, data, () =>
+    `从路线页生成草稿 ${slug}：${draft.cycles.length} 个周期，资料 ${draft.materials.length} 门`,
+  );
+}
+
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function commandSave(vault, slug, options) {
+  if (!/^[a-z0-9-]+$/.test(slug)) fail(`slug 只能用小写字母、数字和连字符：${slug}`, 2);
+  const draft = parseRouteDraft(await readStdin(), slug);
+  await writeDraft(vault, slug, draft);
+  output(options, { ok: true, slug }, () => `已保存路线草稿 ${slug}。`);
+}
+
+async function commandSetMaterial(vault, slug, options) {
+  const subject = options.subject;
+  if (!subject) fail("set-material 需要 --subject", 2);
+  const hasShelf = options.shelf !== undefined;
+  const hasRef = options.ref !== undefined;
+  if (hasShelf === hasRef) fail("set-material 需要 --shelf 或 --ref 其中一个", 2);
+  if (options.practice !== undefined && !PRACTICES.includes(options.practice)) {
+    fail(`--practice 不认识：${options.practice}`, 2);
+  }
+  let lessons = null;
+  if (options.lessons !== undefined) {
+    lessons = Number(options.lessons);
+    if (!isPositiveInt(lessons)) fail(`--lessons 必须是正整数：${options.lessons}`, 2);
+  }
+  const draft = await readDraft(vault, slug);
+  const next = setMaterial(draft, {
+    subject,
+    title: options.title,
+    shelf: hasShelf ? options.shelf : null,
+    ref: hasRef ? options.ref : null,
+    practice: options.practice ?? null,
+    lessons,
+  });
+  await writeDraft(vault, slug, next);
+  output(options, { ok: true, slug, subject }, () => `草稿 ${slug} 的资料 ${subject} 已写入。`);
+}
+
+async function commandUnsetMaterial(vault, slug, options) {
+  const subject = options.subject;
+  if (!subject) fail("unset-material 需要 --subject", 2);
+  const draft = await readDraft(vault, slug);
+  const next = unsetMaterial(draft, subject);
+  await writeDraft(vault, slug, next);
+  output(options, { ok: true, slug, subject }, () => `草稿 ${slug} 已去掉资料 ${subject}。`);
+}
+
+function candidateLine(item) {
+  if (item.shelf === null) return `《${item.title}》 · 库里有 · 没登记`;
+  const parts = [`《${item.title}》`, "书房有", item.hasToc ? "有目录" : "没目录"];
+  if (item.lessons !== null) parts.push(`约 ${item.lessons} 次课`);
+  return parts.join(" · ");
+}
+
+async function commandCandidates(vault, options) {
+  const subject = options.subject;
+  if (!subject) fail("candidates 需要 --subject", 2);
+  const found = await subjectCandidates(vault, subject);
+  output(options, found, () =>
+    found.items.length === 0 ? found.reason : found.items.map(candidateLine).join("\n"),
+  );
+}
+
 async function main() {
   const raw = process.argv.slice(2);
   if (raw.length === 0 || raw[0] === "--help" || raw[0] === "-h") {
@@ -790,6 +923,22 @@ async function main() {
     const slug = positional[1];
     if (!slug) fail("drop 需要 slug", 2);
     await commandDrop(vault, slug, options);
+  } else if (command === "from-route") {
+    await commandFromRoute(vault, options);
+  } else if (command === "save") {
+    const slug = positional[1];
+    if (!slug) fail("save 需要 slug", 2);
+    await commandSave(vault, slug, options);
+  } else if (command === "set-material") {
+    const slug = positional[1];
+    if (!slug) fail("set-material 需要 slug", 2);
+    await commandSetMaterial(vault, slug, options);
+  } else if (command === "unset-material") {
+    const slug = positional[1];
+    if (!slug) fail("unset-material 需要 slug", 2);
+    await commandUnsetMaterial(vault, slug, options);
+  } else if (command === "candidates") {
+    await commandCandidates(vault, options);
   } else {
     fail(`未知命令：${command}`, 2);
   }

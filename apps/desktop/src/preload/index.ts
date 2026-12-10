@@ -6,7 +6,7 @@
  * to the protocol's event messages, and read/write desktop settings.
  */
 
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type {
   AgentToHostMessage,
   DesktopSettings,
@@ -19,6 +19,9 @@ import type { DataRequest, DataResultFor } from "../shared/data-protocol.js";
 
 const bridge: XuegenBridge = {
   platform: process.platform,
+  pathForFile(file: File): string {
+    return webUtils.getPathForFile(file);
+  },
   send(request: HostToAgentMessage): void {
     const envelope: IpcEnvelope<HostToAgentMessage> = { channel: IPC_CHANNEL, payload: request };
     ipcRenderer.send(IPC_CHANNEL, envelope);
