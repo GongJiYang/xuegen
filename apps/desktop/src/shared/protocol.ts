@@ -17,6 +17,7 @@ import type { AskView } from "./ask.js";
 import type { DataRequest, DataResultFor } from "./data-protocol.js";
 import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
 import { isExerciseRequest } from "./exercise.js";
+import { isRouteReadRequest, type RouteReadReply, type RouteReadRequest } from "./route-read.js";
 import type { UpdateStatus } from "./update.js";
 import {
   normalizeBackgroundColor,
@@ -216,7 +217,8 @@ export type HostToAgentMessage =
    * mix. The agent answers with `session-opened` carrying the same `requestId`.
    */
   | { type: "open-session"; requestId: string; sessionFile: string | null; role?: SessionRole }
-  | ExerciseRequest;
+  | ExerciseRequest
+  | RouteReadRequest;
 
 /** Events the agent process sends back to the host. */
 export type AgentToHostEvent =
@@ -225,15 +227,8 @@ export type AgentToHostEvent =
   | { type: "session-opened"; requestId: string; sessionFile: string | null }
   | { type: "state"; state: SessionStatePayload }
   | { type: "message-start"; message: ChatMessage }
-  | {
-      type: "message-delta";
-      messageId: string;
-      text: string;
-    }
-  | {
-      type: "message-end";
-      message: ChatMessage;
-    }
+  | { type: "message-delta"; messageId: string; text: string }
+  | { type: "message-end"; message: ChatMessage }
   | { type: "tool-call"; messageId: string; call: ToolCallView }
   /** 停止时清掉的排队用户消息：从对话里撤掉（fix18，用户 11-11 定）。 */
   | { type: "messages-removed"; ids: string[] }
@@ -253,7 +248,8 @@ export type AgentToHostEvent =
   /** Sent by the main process (not the agent): the in-app update's state changed. */
   | { type: "update-status"; status: UpdateStatus }
   | { type: "fatal" | "error"; error: string }
-  | ExerciseReply;
+  | ExerciseReply
+  | RouteReadReply;
 
 /**
  * What actually crosses the agent → host boundary: an event plus the id of the
@@ -505,6 +501,8 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
       return isThinkingLevel(value.level);
     case "exercise":
       return isExerciseRequest(value);
+    case "route-read":
+      return isRouteReadRequest(value);
     default:
       return false;
   }
@@ -551,6 +549,7 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
 export interface XuegenBridge {
   /** Host OS; skins reserve space for macOS window controls. */
   readonly platform: string;
+  pathForFile(file: File): string;
   /** Send a request to the agent process. */
   send(request: HostToAgentMessage): void;
   /** Subscribe to agent events. Returns an unsubscribe function. */

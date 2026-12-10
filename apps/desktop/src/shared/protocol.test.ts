@@ -37,6 +37,9 @@ describe("isHostToAgentMessage", () => {
       { type: "open-session", requestId: "r1", sessionFile: null, role: { kind: "free" } },
       { type: "open-session", requestId: "r1", sessionFile: "/home/sessions/a.jsonl" },
       { type: "exercise", requestId: "r1", kind: "hint", question: "q" },
+      { type: "route-read", requestId: "r1", slug: "my-plan", text: "计划正文" },
+      { type: "route-read", requestId: "r1", slug: "c1", path: "/tmp/plan.md" },
+      { type: "route-read", requestId: "r1", slug: "c1", path: "C:\\plans\\plan.md" },
     ];
     for (const message of valid) {
       expect(isHostToAgentMessage(message)).toBe(true);
@@ -66,6 +69,15 @@ describe("isHostToAgentMessage", () => {
       { type: "new-session", role: "free" },
       { type: "open-session", requestId: "r1", sessionFile: null, role: { kind: "course", slug: "../x" } },
       { type: "open-session", requestId: "r1" },
+      { type: "route-read", requestId: "r1", slug: "my-plan" },
+      { type: "route-read", requestId: "r1", slug: "my-plan", path: "/tmp/plan.md", text: "计划" },
+      { type: "route-read", requestId: "r1", slug: "My Plan", text: "计划" },
+      { type: "route-read", requestId: "r1", slug: "-plan", text: "计划" },
+      { type: "route-read", requestId: "r1", slug: "my-plan", path: "plan.md" },
+      { type: "route-read", requestId: "r1", slug: "my-plan", path: "/tmp/pl\nan.md" },
+      { type: "route-read", requestId: "r1", slug: "my-plan", text: "" },
+      { type: "route-read", requestId: "r1", slug: "my-plan", text: "a".repeat(200001) },
+      { type: "route-read", requestId: "", slug: "my-plan", text: "计划" },
     ];
     for (const message of invalid) {
       expect(isHostToAgentMessage(message)).toBe(false);

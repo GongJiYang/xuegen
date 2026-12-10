@@ -32,9 +32,13 @@ import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
 import { runExercise } from "./exercise.js";
 import { sessionComplete } from "./exercise-complete.js";
+import { runRouteRead } from "./route-read.js";
+import { routeReadDeps } from "./route-read-io.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
+import { readVaultRoot } from "./guard/facts.js";
 import type { ExerciseRequest } from "../shared/exercise.js";
+import type { RouteReadRequest } from "../shared/route-read.js";
 
 /**
  * Electron `utilityProcess` global, present only inside the agent process.
@@ -234,6 +238,10 @@ class AgentHost {
         void this.exercise(message);
         return;
       }
+      case "route-read": {
+        void this.routeRead(message);
+        return;
+      }
       default:
         assertNever(message);
     }
@@ -251,6 +259,20 @@ class AgentHost {
       complete: sessionComplete(session),
     });
     this.post(reply);
+  }
+
+  private async routeRead(request: RouteReadRequest): Promise<void> {
+    const session = this.session;
+    if (!session) {
+      this.post({ type: "route-read-reply", requestId: request.requestId, ok: false, error: "会话尚未就绪" });
+      return;
+    }
+    const vault = readVaultRoot(resolveHome());
+    if (vault === null) {
+      this.post({ type: "route-read-reply", requestId: request.requestId, ok: false, error: "还没有设置学习库" });
+      return;
+    }
+    this.post(await runRouteRead(request, routeReadDeps(session, vault)));
   }
 
   /** Fetch the full model list, with a reason when it is empty (B6). */
