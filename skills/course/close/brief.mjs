@@ -102,11 +102,12 @@ function afterReadOf(vault, cycle, courses, slug, today, lesson, courseText) {
   if (!cycle) return null;
   const own = courses.get(slug);
   if (!own || own.role !== "main") return null;
+  if (lesson === null) return { date: today, parts: [], reason: "今天没有要上的课" };
   const book = bookOf(courseText);
   if (!book) return { date: today, parts: [], reason: "这门课没链书" };
   const abs = join(vault, "wiki", "shelf", `${book}.md`);
   const toc = parseToc(existsSync(abs) ? readFileSync(abs, "utf8") : "");
-  const sections = lesson === null ? [] : sectionPages(toc, lesson.content);
+  const sections = sectionPages(toc, lesson.content);
   if (sections.length === 0) return { date: today, parts: [], reason: "目录里没有这节的页码" };
   return { date: today, parts: afterReadParts(sections, today), reason: "当天学完当天读" };
 }

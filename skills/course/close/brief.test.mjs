@@ -186,6 +186,19 @@ test("afterRead：没链书、目录缺这节给原因；不是主课 → null",
   assert.equal((await closeBrief(f.staging, extra, "2026-11-16")).afterRead, null);
 });
 
+test("afterRead：今天没有要上的课 → 原因写今天没课，不再报目录缺页码", async (t) => {
+  const f = await makeVault({ cycle: true });
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const allDone = await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3、D4\n"));
+  const b = await closeBrief(f.staging, allDone, "2026-11-21");
+  assert.equal(b.lesson, null);
+  assert.deepEqual(b.afterRead, {
+    date: "2026-11-21",
+    parts: [],
+    reason: "今天没有要上的课",
+  });
+});
+
 test("week 与 concepts：MM-DD 结束日补年；概念页 zh-Hans-CN 排序去扩展名、subject 空 → null", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));

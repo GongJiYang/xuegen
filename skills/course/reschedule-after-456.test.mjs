@@ -44,6 +44,18 @@ const HTSP_TOC = [
 
 const ALGO_TOC = ["- Ch1 基础 · pp.1–40", "", "  - §1.1 入门 · pp.1–20", "  - §1.2 分析 · pp.21–40"];
 
+const CTM_TOC = [
+  "- Ch1 基础 · pp.1–40",
+  "",
+  "  - §1.1 入门 · pp.1–20",
+  "  - §1.2 分析 · pp.21–40",
+  "- Ch2 进阶 · pp.41–120",
+  "",
+  "  - §2.1 甲 · pp.41–50",
+  "  - §2.4 丁 · pp.71–90",
+  "  - §2.7 庚 · pp.101–120",
+];
+
 const DM_A_ROWS = [
   "- [ ] §3.3–3.4 · pp.101–129 · dm-a · 2026-12-01",
   "- [x] §2.1 · pp.21–30 · dm-a · 2026-12-02 · 读于 2026-12-05",
@@ -147,6 +159,11 @@ async function makeVault() {
   await writeFile(join(vault, "wiki", "index.md"), INDEX);
   await writeFile(join(vault, "wiki", "log.md"), LOG);
   return { root, vault, ws, page };
+}
+
+async function rewriteCourse(fixture, slug, { book, rows, toc }) {
+  await writeFile(fixture.page(slug), coursePage({ title: slug, book, rows }));
+  await writeFile(join(fixture.vault, "wiki", "shelf", `${book}.md`), bookPage({ title: book, toc }));
 }
 
 async function cleanup(fixture) {
@@ -303,6 +320,120 @@ test("正式跑：整节拆两天、目录缺的页码不变、已勾行原样�
     ]) {
       assert.equal(after[rel], before[rel], `${rel} 不动`);
     }
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("同一门课排过的节不再排：后面的旧行只排没排过的节", async () => {
+  const fixture = await makeVault();
+  try {
+    await rewriteCourse(fixture, "dm-a", {
+      book: "how-to-solve-it",
+      toc: CTM_TOC,
+      rows: [
+        "- [ ] §1.1–1.2 · pp.1–40 · dm-a · 2026-12-01",
+        "- [ ] §1.2–2.4 · pp.21–90 · dm-a · 2026-12-02",
+      ],
+    });
+    const out = await cliJson([fixture.vault, "--workspace", fixture.ws, "--today", "2026-12-10", "--dry-run"]);
+    assert.deepEqual(
+      out.rows.filter((row) => row.course === "dm-a"),
+      [
+        {
+          course: "dm-a",
+          from: { label: "§1.1–1.2", pages: "1–40", date: "2026-12-01" },
+          to: [
+            { label: "§1.1", pages: "1–20", date: "2026-12-11" },
+            { label: "§1.2", pages: "21–40", date: "2026-12-12" },
+          ],
+        },
+        {
+          course: "dm-a",
+          from: { label: "§1.2–2.4", pages: "21–90", date: "2026-12-02" },
+          to: [
+            { label: "§2.1", pages: "41–50", date: "2026-12-13" },
+            { label: "§2.4", pages: "71–90", date: "2026-12-14" },
+          ],
+        },
+      ],
+    );
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("完全被包含的旧行：不生成新行，dry-run 写（已含在前面，删掉），正式跑删掉旧行", async () => {
+  const fixture = await makeVault();
+  try {
+    await rewriteCourse(fixture, "dm-a", {
+      book: "how-to-solve-it",
+      toc: CTM_TOC,
+      rows: [
+        "- [ ] Ch1–Ch2 · pp.1–120 · dm-a · 2026-12-01",
+        "- [x] §2.1 · pp.21–30 · dm-a · 2026-12-02 · 读于 2026-12-05",
+        "- [ ] §2.4、§2.7 · pp.71–120 · dm-a · 2026-12-03",
+      ],
+    });
+    const args = [fixture.vault, "--workspace", fixture.ws, "--today", "2026-12-10"];
+    const out = await cliJson([...args, "--dry-run"]);
+    const dmA = out.rows.filter((row) => row.course === "dm-a");
+    assert.equal(dmA.length, 2);
+    assert.deepEqual(dmA[1].to, []);
+    const { stdout } = await cli([...args, "--dry-run"]);
+    assert.ok(
+      stdout.includes("dm-a §2.4、§2.7 pp.71–120 2026-12-03 → （已含在前面，删掉）"),
+      stdout,
+    );
+    assert.ok(!stdout.includes("§2.4、§2.7 pp.71–120 2026-12-03 → §2.4"), stdout);
+
+    await cliJson(args);
+    assert.deepEqual(afterRows(await readFile(fixture.page("dm-a"), "utf8")), [
+      "- [x] §2.1 · pp.21–30 · dm-a · 2026-12-02 · 读于 2026-12-05",
+      "- [ ] §1.1 · pp.1–20 · dm-a · 2026-12-11",
+      "- [ ] §1.2 · pp.21–40 · dm-a · 2026-12-12",
+      "- [ ] §2.1 · pp.41–50 · dm-a · 2026-12-13",
+      "- [ ] §2.4 · pp.71–90 · dm-a · 2026-12-14",
+      "- [ ] §2.7 · pp.101–120 · dm-a · 2026-12-15",
+    ]);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("目录缺这节时原页码按页拆：1–45 → 20/20/5 三份，日期递增", async () => {
+  const fixture = await makeVault();
+  try {
+    await rewriteCourse(fixture, "dm-b", {
+      book: "algorithms-4e",
+      toc: ALGO_TOC,
+      rows: [
+        "- [x] §1.2 · pp.21–40 · dm-b · 2026-12-04 · 读于 2026-12-06",
+        "- [ ] §9.9 · pp.1–45 · dm-b · 2026-12-03",
+      ],
+    });
+    const args = [fixture.vault, "--workspace", fixture.ws, "--today", "2026-12-10"];
+    const out = await cliJson([...args, "--dry-run"]);
+    const dmB = out.rows.filter((row) => row.course === "dm-b");
+    assert.deepEqual(dmB, [
+      {
+        course: "dm-b",
+        from: { label: "§9.9", pages: "1–45", date: "2026-12-03" },
+        to: [
+          { label: "§9.9（1/3）", pages: "1–20", date: "2026-12-13" },
+          { label: "§9.9（2/3）", pages: "21–40", date: "2026-12-14" },
+          { label: "§9.9（3/3）", pages: "41–45", date: "2026-12-15" },
+        ],
+      },
+    ]);
+
+    await cliJson(args);
+    assert.deepEqual(afterRows(await readFile(fixture.page("dm-b"), "utf8")), [
+      "- [x] §1.2 · pp.21–40 · dm-b · 2026-12-04 · 读于 2026-12-06",
+      "- [ ] §9.9（1/3） · pp.1–20 · dm-b · 2026-12-13",
+      "- [ ] §9.9（2/3） · pp.21–40 · dm-b · 2026-12-14",
+      "- [ ] §9.9（3/3） · pp.41–45 · dm-b · 2026-12-15",
+    ]);
   } finally {
     await cleanup(fixture);
   }

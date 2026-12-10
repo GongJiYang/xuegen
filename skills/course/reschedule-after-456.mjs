@@ -6,12 +6,14 @@ import {
   AFTER_HEADING,
   COURSE_AFTER_FOLLOWERS,
   formatAfterRead,
+  formatPageList,
   mergeAfterLines,
   parseAfterReads,
+  parsePageList,
 } from "../reading/shelf-after.mjs";
 import { parseToc, sectionPages } from "../reading/book-toc.mjs";
 import { addDays, isValidDate } from "./course-schedule.mjs";
-import { afterReadParts } from "./after-plan.mjs";
+import { AFTER_READ_DAY_CAP, afterReadParts } from "./after-plan.mjs";
 import { commitInternal, gatherCheck, stageInternal } from "./close/staging.mjs";
 import { localDate } from "./close/durable.mjs";
 
@@ -76,20 +78,49 @@ function tocOf(vault) {
   };
 }
 
+function fallbackParts(label, pagesText, startDate) {
+  const pages = parsePageList(pagesText);
+  if (pages.length === 0) return [{ label, pages: String(pagesText), date: startDate }];
+  const count = Math.ceil(pages.length / AFTER_READ_DAY_CAP);
+  const parts = [];
+  for (let index = 0; index < count; index += 1) {
+    parts.push({
+      label: count === 1 ? label : `${label}（${index + 1}/${count}）`,
+      pages: formatPageList(pages.slice(index * AFTER_READ_DAY_CAP, (index + 1) * AFTER_READ_DAY_CAP)),
+      date: addDays(startDate, index),
+    });
+  }
+  return parts;
+}
+
 function buildPlan(rows, vault, startDate) {
   const toc = tocOf(vault);
   let cursor = startDate;
-  return rows.map((row) => {
+  const scheduled = new Map();
+  const planned = [];
+  for (const row of rows) {
+    const done = scheduled.get(row.course) ?? new Set();
+    scheduled.set(row.course, done);
     const sections = sectionPages(toc(row.book), row.entry.label);
-    const parts = sections.length === 0 ? [] : afterReadParts(sections, cursor);
-    const to = parts.length === 0 ? [{ label: row.entry.label, pages: row.entry.pages, date: cursor }] : parts;
-    cursor = addDays(to[to.length - 1].date, 1);
-    return {
+    const fresh = [];
+    for (const section of sections) {
+      const key = `${section.label}|${section.from}|${section.to}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      fresh.push(section);
+    }
+    let to;
+    if (sections.length === 0) to = fallbackParts(row.entry.label, row.entry.pages, cursor);
+    else if (fresh.length === 0) to = [];
+    else to = afterReadParts(fresh, cursor);
+    if (to.length > 0) cursor = addDays(to[to.length - 1].date, 1);
+    planned.push({
       course: row.course,
       from: { label: row.entry.label, pages: row.entry.pages, date: row.entry.date },
       to,
-    };
-  });
+    });
+  }
+  return planned;
 }
 
 function groupByCourse(planned) {
@@ -147,11 +178,12 @@ function rescheduleCourse(vault, workspace, course, rows) {
 function planLines(planned) {
   const lines = [];
   for (const row of planned) {
-    for (const part of row.to) {
-      lines.push(
-        `${row.course} ${row.from.label} pp.${row.from.pages} ${row.from.date} → ${part.label} pp.${part.pages} ${part.date}`,
-      );
+    const from = `${row.course} ${row.from.label} pp.${row.from.pages} ${row.from.date}`;
+    if (row.to.length === 0) {
+      lines.push(`${from} → （已含在前面，删掉）`);
+      continue;
     }
+    for (const part of row.to) lines.push(`${from} → ${part.label} pp.${part.pages} ${part.date}`);
   }
   return lines;
 }
@@ -189,7 +221,8 @@ function usage() {
     "  node reschedule-after-456.mjs <vault> --workspace <工作区> [--today YYYY-MM-DD] [--dry-run] [--json]",
     "",
     "读所有课程页 `## 课后读` 里没勾的行，按（原日期、课程、序号）排序；",
-    "书页 `## 目录` 里找不到这一节时页码不变，当成一份。",
+    "同一门课里排过的节不再排，整条都被包含的旧行直接删掉。",
+    "书页 `## 目录` 里找不到这一节时按原页码拆成每天不超过 20 页的几份。",
     "正式跑时每门课一次计划暂存：删掉本课没勾的行，按新计划顺序加在节末，",
     "已勾的行原样不动；每门课一次提交。--dry-run 只算不写。",
   ].join("\n");
