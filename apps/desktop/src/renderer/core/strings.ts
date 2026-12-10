@@ -754,7 +754,7 @@ export const strings = {
     retry: "重试",
     pendingExtracts: "条摘录待制卡",
     draft: "让学根起草",
-    draftPrompt: "/skill:wiki-save 从本次已核实的内容起草 3–8 张卡，只在回复里列出，我确认后再写入。",
+    draftPrompt: "/skill:wiki-save 从本次已核实的内容起草 3–8 张卡，另为今天的新术语起草背诵卡（单列一组），只在回复里列出，我确认后再写入。",
     empty: "还没有卡片。上面存一张，或让学根起草。",
     decksCaption: "牌组",
     newCard: "＋ 新卡片",
