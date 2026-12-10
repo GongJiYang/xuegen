@@ -77,14 +77,14 @@ order: 20
 ## 「读完了」课后读勾选（10 秒撤销）
 
 **在哪、怎么用**：今日卡「阅读」组里「课后读 · …」的行（前缀 `strings.control.card.afterReadPrefix`）。勾行首勾选框，或点右侧「读完了」（`strings.control.card.afterRead`）。
-**会发生什么**：点后进入 10 秒撤销窗，行变 ✓、副行「已记下」、按钮变「撤销 · n」；过了窗才调 `course.afterDone` → `course-after.mjs done`，把课程页 `## 课后读` 那一行打勾（末尾加「读于 YYYY-MM-DD」），jj 提交就是记录，然后重建两份派生看板。不算读完一段、不调模型。失败时卡底提示没能记下，请在总控里说「课后读读完了」（`afterReadFailed`）。
+**会发生什么**：点后进入 10 秒撤销窗，行变 ✓、副行「已记下」、按钮变「撤销 · n」；过了窗才调 `course.afterDone` → `course-after.mjs done`，把课程页 `## 课后读` 那一行打勾（末尾加「读于 YYYY-MM-DD」），jj 提交就是记录，然后重建两份派生看板。不算读完一段、不调模型。失败时卡底提示没能记进课程页，稍后再点一次，或在对话里说一声（`afterReadFailed`）。
 **规则与限制**：
 - 撤销窗同上 10 秒；窗口里的写法和「读完这段」共用一套（`apps/desktop/src/renderer/core/board/use-control-card.ts:36,128-159`）。
 - 同一门课当天多条课后读合并成一行；写入按条目逐条进行，第一条失败就停（`apps/desktop/src/renderer/core/board/control-card.ts:259-303`、`apps/desktop/src/renderer/core/board/use-control-card.ts:137-158`）。
 - 只列到期日不晚于今天的：本月从 `calendar.month` 取，更早的未勾行从 `shelf.list` 取（`apps/desktop/src/renderer/core/board/control-card.ts:231-257`）。
 - 只改书页，不再写课程页（`skills/reading/SKILL.md:61`）。
 
-**背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)、[core/board/control-card-rows.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-rows.ts)；写入 [main/data/shelf-after-done.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/shelf-after-done.ts)；数据种类 `shelf.afterDone`；脚本 [skills/reading/bookshelf.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/bookshelf.mjs)（`after done`）。
+**背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)、[core/board/control-card-rows.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card-rows.ts)；写入 [main/data/course-after-done.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/course-after-done.ts)；数据种类 `course.afterDone`；脚本 [skills/course/course-after.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-after.mjs)（`done`）。
 **相关**：[课后读](/shelf#课后读) · [读完这段与摘几句](#读完这段阅读行10-秒撤销摘几句表单) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 阅读行「陪读 →」

@@ -56,8 +56,9 @@ export function bookOf(courseText) {
  * 整页写入——`planCheck` 只许改「## 讲解偏好」「## 领域小结」两节
  * （见 checkSubjectPreference），别的行一行都不能动。
  *
- * book 非 null 时两种 kind 都加 `wiki/shelf/<book>.md`（收敛 A2：课后读写进
- * 本课链着的书页，planCheck 只许改它的「## 课后读」一节，见 checkAfterReadSection）。
+ * book 非 null 时两种 kind 都加 `wiki/shelf/<book>.md`（收敛 A2，但 #260 起课后读改写
+ * 课程页）：书页的「## 课后读」只许删行（迁移用），不许新增或勾选，
+ * 见 checkAfterReadSection。
  */
 export function ownedPrefixes(slug, subject, kind = "close", book = null) {
   const owned = [
@@ -319,8 +320,9 @@ function unparsedAfterRows(baseText, newText) {
  * 收课/计划暂存的书页校验（收敛 A2，但 #260 起课后读改写课程页）：
  * 照 checkSubjectPreference 的写法——只有「## 课后读」标题行到下一个 `## ` 之间的内容
  * 可以变，节外每一行必须与基线完全相同；基线没有这一节时等于「插了一节」，
- * 去掉新节后的行必须与基线逐行相同（addAfterRead 把新节插在「## 排期」之后、
- * 不是文末，所以这里不能用 log.md 那种纯追加规则）。整节删掉不允许。
+ * 去掉新节后的行必须与基线逐行相同（书页不再插这一节：课后读的新节写在课程页，
+ * 由 addAfterRead 配 shelf-after.mjs 的 COURSE_AFTER_FOLLOWERS 插在「## 计划表」/
+ * 「## Learning Record」之前，所以这里不能用 log.md 那种纯追加规则）。整节删掉不允许。
  * 书页不再新写课后读：节里相对基线新出现的非空行（认不认得出都算）一律报，
  * 删行允许（迁移要用）。
  * 返回 [{ kind: "shelf-scope", detail }]（空 = 通过）。

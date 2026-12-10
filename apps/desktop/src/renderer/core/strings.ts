@@ -379,7 +379,7 @@ export const strings = {
       missedMany: (name: string, firstId: string, count: number): string =>
         `${name} ${firstId} 起 ${count} 节`,
       missedManySub: (first: string): string => `原排 ${first.slice(5)} 起 · 开课后后面的课次跟着挪`,
-      afterReadFailed: "没能记进书页，请在总控里说「课后读读完了」。",
+      afterReadFailed: "没能记进课程页，稍后再点一次，或在对话里说一声。",
       studied: "今天学过",
       studiedVerify: (short: string): string => `${short} 周核实`,
       studiedSetting: "总控显示「今天学过」",

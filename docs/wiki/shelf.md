@@ -59,7 +59,7 @@ order: 50
 **规则与限制**：
 - 读法是书页 frontmatter 的 `mode: self|proxy|course`，没写就是 `self`；`cards: on|off`，没写就是 `off`（`skills/reading/bookshelf.mjs:33`）。
 - 跟课读的书不排期、不进每天页数，只留课后读与摘录；代读的书照常排段，但不算进每天页数（`skills/reading/bookshelf.mjs:33`、`skills/reading/bookshelf.mjs:1800-1803`）。
-- 跟课读的书点「读完这段」会被脚本拒：「是跟课读的教材，没有自己的分段；课后读用 after done」；代读的书也拒：「读完一段由 digest save 记」（`skills/reading/bookshelf.mjs:1214-1219`）。
+- 跟课读的书点「读完这段」会被脚本拒：「是跟课读的教材，没有自己的分段；课后读在课程页，不在这里记」；代读的书也拒：「读完一段由 digest save 记」（`skills/reading/bookshelf.mjs:1214-1219`）。
 - 跟课读的书不进总控书房块的普通书行，单列一节「主课教材（跟课读）」（`shelfReadingStrings.courseHeading`），每行 meta 是「课后读 n 条没读」或「课后读都读完了」（`courseUnread`）（`apps/desktop/src/renderer/core/board/panel.ts:302-317`、`apps/desktop/src/renderer/skins/bear/control-shelf.tsx:80-92`）。
 - 代读书不排进计划本的周格 / 月格（`apps/desktop/src/renderer/core/board/planbook-items.ts:132-138,161-167`）。
 - 「换个节奏」的提示词（`changePacePrompt`）只留这一支：先问一周读几天、一段多少页，再改 `days` 与 `## 分段`；原来「改成自读」「改成导读」两支已删——界面改读法直接写 `shelf.mode`，这两支没有入口（`apps/desktop/src/renderer/core/board/control-prompts.ts`、`apps/desktop/src/renderer/skins/bear/control-shelf-acts.tsx:71-80`）。
