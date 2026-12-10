@@ -158,7 +158,7 @@ export function App() {
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
   const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse);
-  const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")) }), [sessionList.view, handleStartSession]);
+  const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")), onCourseRequest: handleContinueFresh }), [sessionList.view, handleStartSession, handleContinueFresh]);
   const requestOpenSessions = sessionList.requestOpen;
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).

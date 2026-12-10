@@ -59,8 +59,13 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return typeof value.subject === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.subject);
     case "wiki.read":
       // The path is re-checked against `<vault>/wiki/` in the main process; here
-      // it only has to be a plausible absolute `.md` path.
-      return typeof value.path === "string" && value.path.startsWith("/") && value.path.endsWith(".md");
+      // it only has to be a plausible `.md` path — absolute (concept pages) or
+      // vault-relative under `wiki/` (lecture raw/notes, #414).
+      return (
+        typeof value.path === "string" &&
+        value.path.endsWith(".md") &&
+        (value.path.startsWith("/") || value.path.startsWith("wiki/"))
+      );
     case "shelf.today":
       return typeof value.today === "string" && isIsoDate(value.today);
     case "shelf.list":

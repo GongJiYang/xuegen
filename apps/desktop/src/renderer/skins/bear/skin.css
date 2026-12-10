@@ -6432,3 +6432,35 @@
 /* 问这门课的旧容器也用 .bear-ask；上面的卡片样式只给 section（问题卡），这里把 div 还原成原来的整宽容器。 */
 [data-skin="bear"] div.bear-ask { border: 0; border-radius: 0; background: transparent; padding: 0; margin: 0 auto; max-width: none; font-family: inherit; font-size: inherit; }
 [data-skin="bear"] .bear-side-ask { margin-left: auto; flex: none; font-size: 12px; line-height: 16px; padding: 0 6px; border-radius: 999px; color: var(--accent-11); background: var(--accent-3); }
+
+/* 科目页「讲义」页签（#414 4/4，设计稿 lecture-1208）。 */
+[data-skin="bear"] .bear-lx { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; }
+[data-skin="bear"] .bear-lx-list { font-size: 13px; }
+[data-skin="bear"] .bear-lx-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--gray-2); margin-bottom: 10px; min-height: 40px; }
+[data-skin="bear"] .bear-lx-n { color: var(--soft); }
+[data-skin="bear"] .bear-lx-go { margin-left: auto; padding: 4px 12px; border-radius: 6px; border: 0; background: var(--accent-9); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+[data-skin="bear"] .bear-lx-go:disabled { background: var(--gray-3); color: var(--soft); cursor: default; }
+[data-skin="bear"] .bear-lx-lesson { border-bottom: 1px solid var(--hairline); padding: 8px 0; }
+[data-skin="bear"] .bear-lx-lt { display: flex; align-items: baseline; gap: 8px; }
+[data-skin="bear"] .bear-lx-lt b { font-weight: 600; }
+[data-skin="bear"] .bear-lx-lt b, [data-skin="bear"] .bear-lx-d, [data-skin="bear"] .bear-lx-st { white-space: nowrap; flex: none; }
+[data-skin="bear"] .bear-lx-tp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-skin="bear"] .bear-lx-d { color: var(--soft); font-size: 12px; }
+[data-skin="bear"] .bear-lx-st { margin-left: auto; font-size: 12px; color: var(--soft); }
+[data-skin="bear"] .bear-lx-st[data-st="done"] { color: var(--done); }
+[data-skin="bear"] .bear-lx-sess { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 0 3px 4px; color: var(--soft); font-size: 12px; }
+[data-skin="bear"] .bear-lx-sess:hover { color: var(--ink); }
+[data-skin="bear"] .bear-lx-sess input { margin: 0; }
+[data-skin="bear"] .bear-lx-open { font: inherit; font-size: 12px; color: var(--accent-11); background: none; border: 0; cursor: pointer; padding: 0; }
+[data-skin="bear"] .bear-lx-grp { font-size: 12px; color: var(--soft); margin: 14px 0 4px; }
+[data-skin="bear"] .bear-lx-note { display: flex; gap: 6px; align-items: baseline; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+[data-skin="bear"] .bear-lx-note:hover, [data-skin="bear"] .bear-lx-note[aria-current="true"] { background: var(--gray-3); }
+[data-skin="bear"] .bear-lx-src { margin-left: auto; color: var(--soft); font-size: 12px; }
+[data-skin="bear"] .bear-lx-reader { font-family: var(--font-body); font-size: 15px; line-height: 1.85; max-width: 680px; min-width: 0; }
+[data-skin="bear"] .bear-lx-rh { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-ui); margin-bottom: 4px; }
+[data-skin="bear"] .bear-lx-rh b { font-size: 17px; }
+[data-skin="bear"] .bear-lx-sw { margin-left: auto; display: flex; gap: 2px; background: var(--gray-2); border-radius: 6px; padding: 2px; font-size: 12px; }
+[data-skin="bear"] .bear-lx-sw button { font: inherit; padding: 2px 10px; border-radius: 5px; border: 0; background: none; cursor: pointer; color: var(--soft); }
+[data-skin="bear"] .bear-lx-sw button[data-on] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+[data-skin="bear"] .bear-lx-meta { font-family: var(--font-ui); font-size: 12px; color: var(--soft); margin: 0 0 14px; }
+[data-skin="bear"] .bear-lx-empty { color: var(--soft); font-family: var(--font-ui); font-size: 13px; padding: 40px 0; text-align: center; }

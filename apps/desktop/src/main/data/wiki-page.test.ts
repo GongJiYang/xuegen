@@ -72,6 +72,19 @@ describe("readWikiPage", () => {
     });
   });
 
+  it("reads a vault-relative path under wiki/ (lecture raw, #414)", () => {
+    const file = join(vault, "wiki", "courses", "demo", "lectures", "raw", "2026-12-09-a.md");
+    page(file, "# 上课原文\n\n正文。\n");
+    expect(readWikiPage(vault, "wiki/courses/demo/lectures/raw/2026-12-09-a.md")).toEqual({
+      ok: true,
+      data: {
+        path: "wiki/courses/demo/lectures/raw/2026-12-09-a.md",
+        title: "上课原文",
+        markdown: "# 上课原文\n\n正文。\n",
+      },
+    });
+  });
+
   it("rejects a file outside wiki/", () => {
     const file = join(vault, "notes", "a.md");
     page(file, "# 外面\n");

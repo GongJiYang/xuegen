@@ -162,6 +162,7 @@ function renderPage(overrides: {
   onContinue?: () => void;
   onOpenShelf?: () => void;
   onStudyAhead?: (slug: string, lessonId: string) => void;
+  onLectureNotes?: (slug: string, text: string) => void;
   askSessions?: SubjectPageProps["askSessions"];
   startTab?: SubjectPageProps["startTab"];
 } = {}) {
@@ -169,6 +170,7 @@ function renderPage(overrides: {
   const onContinue = overrides.onContinue ?? vi.fn();
   const onOpenShelf = overrides.onOpenShelf ?? vi.fn();
   const onStudyAhead = overrides.onStudyAhead ?? vi.fn();
+  const onLectureNotes = overrides.onLectureNotes ?? vi.fn();
   const askSessions = overrides.askSessions ?? [
     { file: "d1.md", title: "全称例示是什么？", time: "10:12", date: "2026-11-17" },
     { file: "d0.md", title: "量词顺序是什么？", time: "21:30", date: "2026-12-04" },
@@ -183,11 +185,12 @@ function renderPage(overrides: {
       onContinue={onContinue}
       onOpenShelf={onOpenShelf}
       onStudyAhead={onStudyAhead}
+      onLectureNotes={onLectureNotes}
       {...(overrides.startTab === undefined ? {} : { startTab: overrides.startTab })}
       renderMarkdown={(markdown) => <div data-testid="md">{markdown}</div>}
     />,
   );
-  return { ...rendered, onAsk, onContinue, onOpenShelf, onStudyAhead };
+  return { ...rendered, onAsk, onContinue, onOpenShelf, onStudyAhead, onLectureNotes };
 }
 
 beforeEach(() => {
@@ -203,6 +206,15 @@ afterEach(() => {
 });
 
 describe("科目页 章节", () => {
+  it("在「知识点」后多一个「讲义」页签", () => {
+    renderPage();
+    const labels = [...screen.getByRole("navigation", { name: "离散数学" }).querySelectorAll("button")].map(
+      (button) => button.textContent,
+    );
+    expect(labels).toContain("讲义");
+    expect(labels.indexOf("讲义")).toBe(labels.findIndex((label) => label?.startsWith("知识点")) + 1);
+  });
+
   it("默认展开讲了一半的 Ch3，四节和 §3.3 的两个知识点小标都画出来", () => {
     const { container } = renderPage();
     expect(screen.getByText("Ch3")).toBeTruthy();
@@ -382,6 +394,7 @@ function base() {
     askSessions: [],
     onPickSession: vi.fn(),
     onContinue: vi.fn(),
+    onLectureNotes: vi.fn(),
     onOpenShelf: vi.fn(),
     renderMarkdown: (markdown: string) => <div>{markdown}</div>,
   };

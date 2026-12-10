@@ -76,7 +76,9 @@ export function readWikiPage(vault: string, path: string): DataResponse {
   let full: string;
   try {
     root = realpathSync(join(vault, "wiki"));
-    full = realpathSync(path);
+    // A lecture path arrives vault-relative (`wiki/courses/…`); resolve it
+    // against the vault before the realpath guard below.
+    full = realpathSync(path.startsWith("/") ? path : join(vault, path));
   } catch {
     return PAGE_GONE;
   }
