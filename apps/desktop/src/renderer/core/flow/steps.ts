@@ -7,16 +7,15 @@ export type FlowId = "course.open" | "course.close";
 export const FLOW_STEPS: Record<FlowId, { name: string; total: number; steps: Record<number, string> }> = {
   "course.open": {
     name: "开课",
-    total: 8,
+    total: 7,
     steps: {
       1: "确认会话",
       2: "顺延排期并取开课信息",
       3: "停用的课不上",
       4: "主项还是辅助",
       5: "回忆",
-      6: "定核心页",
-      7: "出今日要点",
-      8: "讲课",
+      6: "出今日要点",
+      7: "讲课",
     },
   },
   "course.close": {

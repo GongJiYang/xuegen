@@ -53,7 +53,7 @@ order: 40
 - 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
 - 写完这次记录后 `Learning Record` 超过 2 条就 `archive`，多出的整条挪进按月归档（`skills/course/close/archive.mjs`、`skills/course/references/close.md:28`）。
 - 概念页写 4–8 个本次术语，已有同名页就补充不重建（`skills/course/SKILL.md:42`）。
-- 课后读日期直接用 `stage` 返回的 `brief.afterRead.date`，由 `after-read` 写进课程页的「## 课后读」（`skills/course/course-close.mjs:445-473`）。
+- 课后读用 `stage` 返回的 `brief.afterRead.parts`（当天读、这节全部页，超 20 页拆到第二天），每一份用 `after-read` 写进课程页的「## 课后读」（`skills/course/course-close.mjs:445-473`）。
 - 领域小结 3–20 行，只改这一节和「讲解偏好」，别的不动（`skills/course/SKILL.md:86`）。
 - 可写的库内路径由课、科目、链着的书决定（`skills/course/close/rules.mjs:62-82`）；课程会话用编辑工具直接写课程页/概念页会被拦（`apps/desktop/src/agent/guard/roles.ts:303-320`）。
 

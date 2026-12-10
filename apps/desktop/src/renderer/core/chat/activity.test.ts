@@ -121,9 +121,9 @@ describe("turnActivity 的步数行", () => {
   it("开课进行中报第几步和正在读的书页", () => {
     const last = assistant({ toolCalls: [coursePage, shift, book] });
     const activity = turnActivity([ask(OPEN), last], true, false);
-    expect(activity?.label).toBe("开课 · 第 6/8 步 · 读原书 pp.145–154");
+    expect(activity?.label).toBe("开课 · 第 6/7 步 · 读原书 pp.145–154");
     expect(["working", "searching"]).toContain(activity?.mood);
-    expect(activity?.progress).toEqual({ current: 6, total: 8 });
+    expect(activity?.progress).toEqual({ current: 6, total: 7 });
   });
 
   it("普通提问没有进度格", () => {

@@ -13,8 +13,8 @@ const SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
 |---|---|---|---|---|
 | D1 | 2026-11-09（周一） | 第 1 课 | — | — |
 | D2 | 2026-11-10（周二） | 第 2 课 | — | — |
-| D3 | 2026-11-16（周一） | 第 3 课 | 书 §3 | 复述 |
-| D4 | 2026-11-18（周三） | 第 4 课 | — | — |
+| D3 | 2026-11-16（周一） | Ch3 §3.3–3.4：多重量词 | 书 §3 | 复述 |
+| D4 | 2026-11-18（周三） | Ch3 §3.4：嵌套量词 | — | — |
 <!-- xuegen:schedule:end -->`;
 
 const CYCLE = `---
@@ -51,6 +51,15 @@ const PLF = `# 编程范式
 <!-- xuegen:schedule:end -->
 `;
 
+const BOOK = `# Epp 离散数学
+
+## 目录
+
+- Ch3 量化命题逻辑 · pp.108–159
+  - §3.3 量词 · pp.108–122
+  - §3.4 嵌套量词 · pp.123–136
+`;
+
 const PAGE = (record = "", weeks = "", schedule = SCHEDULE) => `<!-- xuegen:course-state -->
 # 离散数学（Epp）学习计划
 
@@ -63,6 +72,7 @@ ${schedule}
 ${record}## Relationships
 
 - [[subjects/x|离散]]
+- [[shelf/epp-book|Epp 书页]]
 `;
 
 async function makeVault({ cycle = false } = {}) {
@@ -70,7 +80,7 @@ async function makeVault({ cycle = false } = {}) {
   const vault = join(root, "vault");
   const staging = join(root, "staging");
   if (cycle) {
-    for (const dir of ["cycles", "subjects", "courses"]) {
+    for (const dir of ["cycles", "subjects", "courses", "shelf"]) {
       await mkdir(join(vault, "wiki", dir), { recursive: true });
     }
     await writeFile(join(vault, "wiki", "cycles", "c1.md"), CYCLE);
@@ -78,6 +88,8 @@ async function makeVault({ cycle = false } = {}) {
     await writeFile(join(vault, "wiki", "subjects", "y.md"), "# 范式\n\n## Courses\n\n- [[courses/plf|范式]]\n");
     await writeFile(join(vault, "wiki", "courses", "plf.md"), PLF);
     await writeFile(join(vault, "wiki", "courses", "epp.md"), PAGE());
+    await writeFile(join(vault, "wiki", "courses", "extra.md"), `# 导读课\n\n## 计划表\n\n${SCHEDULE}\n`);
+    await writeFile(join(vault, "wiki", "shelf", "epp-book.md"), BOOK);
   }
   return { root, vault, staging };
 }
@@ -100,8 +112,8 @@ test("lesson/next：今天有课取当天、没课取最早逾期、全完成或
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const done1 = PAGE("### 2026-11-09-01\n\n- 完成：D1\n");
   const b = await closeBrief(f.staging, await stage(f, done1), "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "第 3 课", material: "书 §3", doneWhen: "复述" });
-  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "第 4 课" });
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述" });
+  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
   assert.equal(b.today, "2026-11-16");
   assert.equal(b.recordId, "2026-11-16-01");
   assert.deepEqual(b.records, { count: 1, archiveAfterThis: false });
@@ -113,7 +125,7 @@ test("lesson/next：今天有课取当天、没课取最早逾期、全完成或
   assert.deepEqual([overdue.lesson.id, overdue.next.id], ["D2", "D3"]);
   const again = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3\n")), "2026-11-16");
   assert.equal(again.lesson, null, "今天的课已完成：lesson 为 null，next 仍给下一节");
-  assert.deepEqual(again.next, { id: "D4", date: "2026-11-18", content: "第 4 课" });
+  assert.deepEqual(again.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
   const done = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-09-01\n\n- 完成：D1、D2、D3、D4\n")), "2026-11-16");
   assert.deepEqual([done.lesson, done.next], [null, null]);
   const bare = await closeBrief(f.staging, await stage(f, PAGE("", "", "")), "2026-11-16");
@@ -131,15 +143,60 @@ test("recordId：课程页与 records 里今天的最大编号 + 1；两条记�
   assert.deepEqual(b.records, { count: 2, archiveAfterThis: true });
 });
 
-test("周期：cycleWeek 与 afterRead——周一→周二另一门主课、周四→本周六、周六→当天", async (t) => {
+test("周期：cycleWeek 与 afterRead——当天读整节，超 20 页拆到第二天", async (t) => {
   const f = await makeVault({ cycle: true });
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const m = await stage(f, PAGE());
-  const b = (today) => closeBrief(f.staging, m, today);
-  assert.equal((await b("2026-11-16")).cycleWeek, 2);
-  assert.deepEqual((await b("2026-11-16")).afterRead, { date: "2026-11-17", reason: "另一门主课的下一个上课日" });
-  assert.deepEqual((await b("2026-11-19")).afterRead, { date: "2026-11-21", reason: "落到下周，改排本周六" });
-  assert.deepEqual((await b("2026-11-21")).afterRead, { date: "2026-11-21", reason: "周六的课当天读" });
+  assert.equal((await closeBrief(f.staging, m, "2026-11-16")).cycleWeek, 2);
+  assert.deepEqual((await closeBrief(f.staging, m, "2026-11-16")).afterRead, {
+    date: "2026-11-16",
+    parts: [
+      { label: "§3.3", pages: "108–122", date: "2026-11-16" },
+      { label: "§3.4", pages: "123–136", date: "2026-11-17" },
+    ],
+    reason: "当天学完当天读",
+  });
+  const done = await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3\n"));
+  assert.deepEqual((await closeBrief(f.staging, done, "2026-11-19")).afterRead, {
+    date: "2026-11-19",
+    parts: [{ label: "§3.4", pages: "123–136", date: "2026-11-19" }],
+    reason: "当天学完当天读",
+  });
+  assert.equal((await closeBrief(f.staging, done, "2026-11-21")).afterRead.date, "2026-11-21");
+});
+
+test("afterRead：没链书、目录缺这节给原因；不是主课 → null", async (t) => {
+  const f = await makeVault({ cycle: true });
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const noBook = PAGE().replace("- [[shelf/epp-book|Epp 书页]]\n", "");
+  const noBookBrief = await closeBrief(f.staging, await stage(f, noBook), "2026-11-16");
+  assert.deepEqual(noBookBrief.afterRead, {
+    date: "2026-11-16",
+    parts: [],
+    reason: "这门课没链书",
+  });
+  const noSection = PAGE().replace("Ch3 §3.3–3.4：多重量词", "第 3 课");
+  const noSectionBrief = await closeBrief(f.staging, await stage(f, noSection), "2026-11-16");
+  assert.deepEqual(noSectionBrief.afterRead, {
+    date: "2026-11-16",
+    parts: [],
+    reason: "目录里没有这节的页码",
+  });
+  const extra = { kind: "close", vault: f.vault, slug: "extra", subject: "x", base: {} };
+  assert.equal((await closeBrief(f.staging, extra, "2026-11-16")).afterRead, null);
+});
+
+test("afterRead：今天没有要上的课 → 原因写今天没课，不再报目录缺页码", async (t) => {
+  const f = await makeVault({ cycle: true });
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const allDone = await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3、D4\n"));
+  const b = await closeBrief(f.staging, allDone, "2026-11-21");
+  assert.equal(b.lesson, null);
+  assert.deepEqual(b.afterRead, {
+    date: "2026-11-21",
+    parts: [],
+    reason: "今天没有要上的课",
+  });
 });
 
 test("week 与 concepts：MM-DD 结束日补年；概念页 zh-Hans-CN 排序去扩展名、subject 空 → null", async (t) => {
@@ -202,8 +259,8 @@ test("openBrief：今天这节、下一节、角色、Key Facts、Next Session�
   await writeFile(join(f.vault, "wiki", "profile.md"), `${profile}\n`);
   const b = await openBrief(f.vault, "epp", "2026-11-16");
   assert.equal(b.today, "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "第 3 课", material: "书 §3", doneWhen: "复述" });
-  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "第 4 课" });
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述" });
+  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
   assert.equal(b.role, "main");
   assert.equal(b.cycleWeek, 2);
   assert.deepEqual(b.keyFacts, ["- 当前周：W2 · 量词", "- 原书：讲后读（错开）"]);
@@ -211,7 +268,14 @@ test("openBrief：今天这节、下一节、角色、Key Facts、Next Session�
   assert.equal(b.lastRecord, "### 2026-11-16-01\n\n- 完成：D2\n- 仍待验证：归纳法");
   assert.equal(b.preferences.profile.split("\n").length, 40, "profile 只取前 40 行");
   assert.equal(b.preferences.subject, "- 先讲例子\n- 少用公式");
-  assert.deepEqual(b.afterRead, { date: "2026-11-17", reason: "另一门主课的下一个上课日" });
+  assert.deepEqual(b.afterRead, {
+    date: "2026-11-16",
+    parts: [
+      { label: "§3.3", pages: "108–122", date: "2026-11-16" },
+      { label: "§3.4", pages: "123–136", date: "2026-11-17" },
+    ],
+    reason: "当天学完当天读",
+  });
   assert.equal(b.book, "epp-book");
 });
 
