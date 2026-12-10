@@ -171,3 +171,30 @@ test("sectionPages：整章、跨章范围、章下没有节用章本身", () =>
   ]);
   assert.deepEqual(sectionPages(TOC, "Ch4"), [{ label: "Ch4", from: 161, to: 170 }]);
 });
+
+const CTM_TOC = parseToc(
+  [
+    "## 目录",
+    "- Ch1 起步 · pp.1–22",
+    "  - §1.1 开场 · pp.1–10",
+    "  - §1.2 继续 · pp.11–22",
+    "- Ch2 进阶 · pp.23–106",
+    "  - §2.1 章导言之后 · pp.30–45",
+    "  - §2.2 第二节 · pp.46–60",
+    "  - §2.4 第四节 · pp.75–90",
+    "",
+  ].join("\n"),
+);
+
+test("sectionPages：引用到某章第一节时带上章前几页", () => {
+  assert.deepEqual(sectionPages(CTM_TOC, "Ch2"), [
+    { label: "§2.1", from: 23, to: 45 },
+    { label: "§2.2", from: 46, to: 60 },
+    { label: "§2.4", from: 75, to: 90 },
+  ]);
+  assert.deepEqual(sectionPages(CTM_TOC, "§2.1–2.2"), [
+    { label: "§2.1", from: 23, to: 45 },
+    { label: "§2.2", from: 46, to: 60 },
+  ]);
+  assert.deepEqual(sectionPages(CTM_TOC, "§2.4"), [{ label: "§2.4", from: 75, to: 90 }]);
+});

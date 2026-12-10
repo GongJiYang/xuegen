@@ -82,3 +82,31 @@ test("afterReadParts：不连续的两节写顿号，空输入返回空", () => 
   );
   assert.deepEqual(afterReadParts([], TODAY), []);
 });
+
+test("afterReadParts：同一章连续节合成范围，换章或断号用顿号", () => {
+  assert.deepEqual(
+    afterReadParts(
+      [
+        { label: "§1.15", from: 15, to: 19 },
+        { label: "§1.16", from: 20, to: 24 },
+        { label: "§1.17", from: 25, to: 29 },
+        { label: "§2.1", from: 30, to: 34 },
+      ],
+      TODAY,
+    ),
+    [{ label: "§1.15–1.17、§2.1", pages: "15–34", date: TODAY }],
+  );
+  assert.deepEqual(
+    afterReadParts(
+      [
+        { label: "§2.4", from: 71, to: 75 },
+        { label: "§2.7", from: 91, to: 95 },
+      ],
+      TODAY,
+    ),
+    [{ label: "§2.4、§2.7", pages: "71–75、91–95", date: TODAY }],
+  );
+  assert.deepEqual(afterReadParts([{ label: "§3.1–3.3", from: 31, to: 50 }], TODAY), [
+    { label: "§3.1–3.3", pages: "31–50", date: TODAY },
+  ]);
+});

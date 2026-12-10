@@ -81,6 +81,7 @@ function tocUnits(toc) {
         to: section.to,
         chapter: chapterNo ?? parsed.chapter,
         section: parsed.section,
+        chapterFrom: chapter.from,
       });
     }
   }
@@ -106,8 +107,24 @@ function chapterRangeUnits(units, from, to) {
   return units.filter((unit) => unit.chapter !== null && unit.chapter >= low && unit.chapter <= high);
 }
 
+function firstSectionByChapter(units) {
+  const first = new Map();
+  for (const unit of units) {
+    if (unit.chapter === null || unit.section === null) continue;
+    if (!first.has(unit.chapter)) first.set(unit.chapter, unit);
+  }
+  return first;
+}
+
+function withChapterPreamble(unit, first) {
+  if (first !== unit) return unit;
+  if (typeof unit.chapterFrom !== "number" || unit.chapterFrom >= unit.from) return unit;
+  return { ...unit, from: unit.chapterFrom };
+}
+
 export function sectionPages(toc, refsText) {
   const units = tocUnits(toc);
+  const firstSections = firstSectionByChapter(units);
   const text = String(refsText ?? "");
   const picked = [];
   for (const match of text.matchAll(SECTION_RE)) {
@@ -126,9 +143,10 @@ export function sectionPages(toc, refsText) {
   const seen = new Set();
   const result = [];
   for (const unit of picked) {
-    if (seen.has(unit.label)) continue;
-    seen.add(unit.label);
-    result.push({ label: unit.label, from: unit.from, to: unit.to });
+    const adjusted = withChapterPreamble(unit, firstSections.get(unit.chapter));
+    if (seen.has(adjusted.label)) continue;
+    seen.add(adjusted.label);
+    result.push({ label: adjusted.label, from: adjusted.from, to: adjusted.to });
   }
   return result.sort((a, b) => a.from - b.from);
 }

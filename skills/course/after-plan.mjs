@@ -20,18 +20,30 @@ function sectionNumbers(label) {
 }
 
 function joinLabel(entries) {
-  if (entries.length === 1) return entries[0].label;
-  const parsed = entries.map((entry) => sectionNumbers(entry.label));
-  const first = parsed[0];
-  const consecutive = parsed.every(
-    (item, index) =>
-      item !== null &&
-      first !== null &&
-      item.chapter === first.chapter &&
-      item.section === first.section + index,
-  );
-  if (consecutive) return `${entries[0].label}–${first.chapter}.${parsed[parsed.length - 1].section}`;
-  return entries.map((entry) => entry.label).join("、");
+  const groups = [];
+  for (const entry of entries) {
+    const parsed = sectionNumbers(entry.label);
+    const last = groups[groups.length - 1];
+    const continues =
+      parsed !== null &&
+      last !== undefined &&
+      last.parsed !== null &&
+      parsed.chapter === last.parsed.chapter &&
+      parsed.section === last.last + 1;
+    if (continues) {
+      last.entries.push(entry);
+      last.last = parsed.section;
+    } else {
+      groups.push({ entries: [entry], parsed, last: parsed === null ? null : parsed.section });
+    }
+  }
+  return groups
+    .map((group) =>
+      group.entries.length === 1
+        ? group.entries[0].label
+        : `${group.entries[0].label}–${group.parsed.chapter}.${group.last}`,
+    )
+    .join("、");
 }
 
 export function afterReadParts(sections, startDate, cap = AFTER_READ_DAY_CAP) {
