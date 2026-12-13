@@ -31,6 +31,14 @@
 
 另两个专用工具：`course_plan`（`../tools/course-plan-tool.ts`，4a-i1）只给总控：建课、改计划、刷新看板；`calendar_write`（`../tools/calendar-write-tool.ts`，4a-i2）任何会话都能写日历笔记。批 5a 加的 `cycle_open`（`../tools/cycle-open-tool.ts`）也只给总控：开下一周期走 `skills/cycle-plan/cycle-open.mjs` 周期事务，`staging` 必须在 `<工作区>/.cycle/` 里，其它角色拒（「建周期在总控会话里做」）。
 
+## 外来资料之后只读（#194 2/2）
+
+`untrusted.ts` 把 `book_pages`、`mcp__fetch__*` / `mcp__arxiv__*` / 其它 `mcp__*`、`raw/` 与 `clippings/` 下的 `read`、以及 `pdftotext` / `curl` / `wget` / `unzip -p` 的 bash 结果当外来资料，读到时就把它写进这一轮的 `taint.marked`（`session.ts` 里一份 `createTaint()`，untrusted 与 guard 共用）；`agent_start` 时清空，所以只影响读到资料的那一轮。
+
+tainted 时 guard 拒 `taint.ts` 的 `TAINT_WRITE_TOOLS`（`write`、`edit`、`course_close`、`course_plan`、`cycle_open`、`calendar_write`），原因让模型先用 `ask_user` 问用户，用户确认后下一轮再写。
+
+bash 不拦：`wrap` 收到 `{ readOnly: true }`，沙盒只留工作区与临时目录可写、库内一律只读；失败的 bash 结果在沙盒说明之后（没接沙盒时直接在文字末尾）再接一段 `taintReason`，模型才知道「Operation not permitted」是这一轮只读造成的、该先问用户。
+
 ## 已知缺口（要 Claude 定）
 
 - **`mcp__*` 与其它自定义工具（`toolName` 不在 read/grep/find/ls/write/edit/bash/powershell/course_close 里）默认放行**，只记一条审计（`reason` 写明「默认放行（待界面阶段收紧）」）。guard 看不到它们的参数语义（MCP 各服务器自定义 schema），按路径清单判不了；风险是 MCP 里的写文件/执行类工具绕过了上面所有规则。收紧方式待定：要么按 `mcp__<server>__` 前缀维护白名单，要么在界面阶段给每个 MCP 服务器一个角色。

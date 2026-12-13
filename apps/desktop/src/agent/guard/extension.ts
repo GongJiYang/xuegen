@@ -167,12 +167,16 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
   return (pi) => {
     pi.on("tool_result", (event) => {
       const sandbox = options.sandbox;
-      if (event.toolName !== "bash" || sandbox === undefined || !event.isError) return;
+      if (event.toolName !== "bash" || !event.isError) return;
+      const marked = options.taint?.marked ?? null;
+      if (sandbox === undefined && marked === null) return;
       const index = event.content.findIndex((part) => part.type === "text");
       const part = index === -1 ? undefined : event.content[index];
       if (part === undefined || part.type !== "text") return;
+      let text = sandbox === undefined ? part.text : sandbox.annotate(event.toolCallId, part.text);
+      if (marked !== null) text = `${text}\n${taintReason(marked)}`;
       const content = event.content.slice();
-      content[index] = { ...part, text: sandbox.annotate(event.toolCallId, part.text) };
+      content[index] = { ...part, text };
       return { content };
     });
 

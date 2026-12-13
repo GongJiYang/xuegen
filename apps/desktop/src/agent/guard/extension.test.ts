@@ -731,4 +731,44 @@ describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2�
     const fourth = sandbox.wraps[0]?.options;
     expect(fourth === undefined || fourth.readOnly === false).toBe(true);
   });
+
+  const failedBash = (): ToolResultEvent => ({
+    type: "tool_result",
+    toolCallId: "44",
+    toolName: "bash",
+    input: { command: "python3 skills/wiki-save/save.mjs" },
+    content: [{ type: "text", text: "/bin/bash: Operation not permitted" }],
+    isError: true,
+  });
+
+  it("tainted 时 bash 失败结果末尾接上 taintReason（接沙盒）", () => {
+    const sandbox = fakeSandbox();
+    const guard = harness(options({ sandbox, taint: tainted() }));
+    const replaced = guard.result(failedBash()) as { content: { type: string; text?: string }[] } | undefined;
+    const text = replaced?.content[0]?.text ?? "";
+    expect(text).toContain("<sandbox_violations>");
+    expect(text.endsWith(taintReason(marked))).toBe(true);
+    expect(sandbox.annotates).toHaveLength(1);
+  });
+
+  it("tainted 时没接沙盒也在失败结果的第一个文字块末尾接上 taintReason", () => {
+    const guard = harness(options({ taint: tainted() }));
+    const replaced = guard.result(failedBash()) as { content: { type: string; text?: string }[] } | undefined;
+    expect(replaced?.content[0]?.text).toBe(`/bin/bash: Operation not permitted\n${taintReason(marked)}`);
+  });
+
+  it("不 tainted 时失败结果里没有 taintReason", () => {
+    const sandbox = fakeSandbox();
+    const guard = harness(options({ sandbox, taint: createTaint() }));
+    const replaced = guard.result(failedBash()) as { content: { type: string; text?: string }[] } | undefined;
+    expect(replaced?.content[0]?.text).not.toContain(taintReason(marked));
+  });
+
+  it("tainted 时 bash 成功结果不加 taintReason", () => {
+    const sandbox = fakeSandbox();
+    const guard = harness(options({ sandbox, taint: tainted() }));
+    expect(guard.result({ ...failedBash(), isError: false })).toBeUndefined();
+    const noSandbox = harness(options({ taint: tainted() }));
+    expect(noSandbox.result({ ...failedBash(), isError: false })).toBeUndefined();
+  });
 });
