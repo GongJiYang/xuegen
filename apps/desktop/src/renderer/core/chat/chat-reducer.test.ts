@@ -361,6 +361,15 @@ describe("chatReducer shows an answer's error once", () => {
     expect(errored.errors).toEqual(["402 insufficient balance"]);
   });
 
+  it("ignores the busy-session list until the sidebar reads it", () => {
+    const state = reduce(initialChatState, {
+      type: "busy-sessions",
+      sessionFiles: ["/sessions/a.jsonl"],
+    });
+
+    expect(state).toBe(initialChatState);
+  });
+
   it("fatal still raises the banner", () => {
     const ended = reduce(initialChatState, {
       type: "message-end",

@@ -36,6 +36,7 @@ import {
   withValidRetry,
 } from "../shared/protocol.js";
 import { isDataRequest, type DataResponse } from "../shared/data-protocol.js";
+import { isBusySessionsEvent } from "../shared/busy-sessions.js";
 // The agent-side module only computes a path from the filesystem; importing it
 // here keeps a single implementation of the repo-root walk.
 import { findRepoRoot } from "../agent/environment.js";
@@ -123,6 +124,10 @@ function startAgentProcess(): void {
     }
     if (message.type === "compaction" && !isCompactionPayload(message)) {
       console.error("[main] 收到非法压缩事件，已丢弃:", message);
+      return;
+    }
+    if (message.type === "busy-sessions" && !isBusySessionsEvent(message)) {
+      console.error("[main] 收到非法会话忙碌列表，已丢弃:", message);
       return;
     }
     // Reset the restart budget once the agent reports a healthy start.

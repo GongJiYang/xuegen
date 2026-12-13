@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { historyFromEntries, historyFromMessages, withQueued } from "./history.js";
+import { historyFromEntries, historyFromMessages, withQueued, withStreamingAssistant } from "./history.js";
+import { createEventMapperState } from "./event-mapper.js";
 import type { ChatMessage } from "../shared/protocol.js";
 
 describe("historyFromMessages", () => {
@@ -447,5 +448,62 @@ describe("withQueued", () => {
 
     expect(rebuilt.messages.map((message) => message.markdown)).toEqual(["甲", "答甲", "乙", "丙"]);
     expect(rebuilt.messages.slice(2).map((message) => message.id)).toEqual(["user-q1", "user-q2"]);
+  });
+});
+
+describe("withStreamingAssistant", () => {
+  const answered: ChatMessage = {
+    id: "session-history-0",
+    role: "user",
+    markdown: "甲",
+    streaming: false,
+    toolCalls: [],
+  };
+  const history = {
+    messages: [answered],
+    notes: [{ beforeIndex: 0, kind: "compaction" as const }],
+  };
+  const running = {
+    toolCallId: "call-1",
+    toolName: "read",
+    argsSummary: "{}",
+    status: "running" as const,
+  };
+
+  it("appends the answer a background session is still streaming", () => {
+    const state = {
+      ...createEventMapperState(),
+      currentAssistantId: "assistant-1",
+      assistantMarkdown: "半句话",
+      toolCalls: [running],
+    };
+
+    const rebuilt = withStreamingAssistant(history, state);
+
+    expect(rebuilt.messages.at(-1)).toEqual({
+      id: "assistant-1",
+      role: "assistant",
+      markdown: "半句话",
+      streaming: true,
+      toolCalls: [running],
+    });
+    expect(rebuilt.messages.slice(0, 1)).toEqual(history.messages);
+    expect(rebuilt.notes).toEqual(history.notes);
+  });
+
+  it("appends the answer before its first delta too", () => {
+    const state = { ...createEventMapperState(), currentAssistantId: "assistant-2" };
+
+    const rebuilt = withStreamingAssistant(history, state);
+
+    expect(rebuilt.messages.at(-1)?.streaming).toBe(true);
+    expect(rebuilt.messages.at(-1)?.markdown).toBe("");
+  });
+
+  it("returns the transcript unchanged when no answer is streaming", () => {
+    const rebuilt = withStreamingAssistant(history, createEventMapperState());
+
+    expect(rebuilt.messages).toEqual(history.messages);
+    expect(rebuilt.notes).toEqual(history.notes);
   });
 });

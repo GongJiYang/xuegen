@@ -15,7 +15,7 @@
 
 import { askFromArgs } from "../shared/ask.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
-import { resultTextOf, summarizeArgs, textFromContent } from "./event-mapper.js";
+import { resultTextOf, summarizeArgs, textFromContent, type EventMapperState } from "./event-mapper.js";
 
 /** A restored transcript plus the local-only notes to render between messages. */
 export interface HistoryReplay {
@@ -289,4 +289,17 @@ export function withQueued(
     toolCalls: [],
   }));
   return { ...history, messages: [...history.messages, ...appended] };
+}
+
+export function withStreamingAssistant(history: HistoryReplay, state: EventMapperState): HistoryReplay {
+  const id = state.currentAssistantId;
+  if (id === null) return history;
+  const message: ChatMessage = {
+    id,
+    role: "assistant",
+    markdown: state.assistantMarkdown,
+    streaming: true,
+    toolCalls: state.toolCalls,
+  };
+  return { ...history, messages: [...history.messages, message] };
 }

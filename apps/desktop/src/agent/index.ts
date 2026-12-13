@@ -1,14 +1,8 @@
 /**
- * Agent process: owns one Xuegen Pi session and translates its events into the
- * `shared/` protocol.
- *
  * Runs inside an Electron `utilityProcess`, so a crash here never takes down the
  * window; the main process restarts it. It talks to the host by posting
  * `AgentToHostMessage` values on the process messaging channel and receives
  * `HostToAgentMessage` values on it.
- *
- * The event -> protocol mapping is pure (see `event-mapper.ts`); this module is
- * the stateful shell around it, owning the session and the transport.
  */
 
 import { convertToLlm, serializeConversation, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
@@ -23,11 +17,11 @@ import type {
 } from "../shared/protocol.js";
 import { assertNever, sessionRoleOrFree } from "../shared/protocol.js";
 import { createXuegenSession, findModel, listAvailableModels, listCommands } from "./session.js";
-import { createEventMapperState, mapPiEvent, type EventMapperState } from "./event-mapper.js";
-import { historyFromEntries, withQueued, type HistoryReplay } from "./history.js";
+import { mapPiEvent } from "./event-mapper.js";
+import { createEntry, refreshEntryHistory, type Entry } from "./entry.js";
+import { SessionPool } from "./pool.js";
 import { sessionState } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
-import { stopSessionForRestart } from "./restart.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
 import { runExercise } from "./exercise.js";
@@ -57,31 +51,25 @@ function post(message: AgentToHostMessage): void {
 }
 
 class AgentHost {
-  private session: AgentSession | null = null;
-  private unsubscribe: (() => void) | null = null;
+  private readonly pool = new SessionPool<Entry>();
   private idCounter = 0;
-  private mapperState: EventMapperState = createEventMapperState();
   private cwd = "";
   private models: ModelListPayload = { models: [] };
-  private history: HistoryReplay = { messages: [], notes: [] };
-  private role: SessionRole = { kind: "free" };
   private readonly runLog = new RunLog(resolveHome());
 
   /** Post an event stamped with the session it belongs to. */
   private post(message: AgentToHostEvent): void {
-    post(withSessionId(message, this.session?.sessionId ?? null));
+    post(withSessionId(message, this.pool.active?.session.sessionId ?? null));
   }
 
   async start(): Promise<void> {
     const { session, cwd, role, modelFallbackMessage } = await createXuegenSession({ continueRecent: true });
-    this.session = session;
     this.cwd = cwd;
-    this.role = role;
-    this.unsubscribe = session.subscribe((event) => this.handleEvent(event));
+    this.attach(session, role);
 
     const { models, reason } = await listAvailableModels(session);
     this.models = reason === undefined ? { models } : { models, reason };
-    this.history = historyFromEntries(session.sessionManager.getBranch(), this.nextId("session"));
+    this.refreshHistory();
 
     this.broadcast();
     this.emitContextUsage();
@@ -94,22 +82,25 @@ class AgentHost {
     }
   }
 
+  private attach(session: AgentSession, role: SessionRole): Entry {
+    const entry = createEntry(session, role, (target, event) => this.handleEvent(target, event));
+    this.pool.activate(entry);
+    return entry;
+  }
+
   /** Send the full current snapshot, so late subscribers lose nothing. */
   private broadcast(): void {
-    this.post({
-      type: "ready",
-      state: this.snapshot(),
-      models: this.models,
-    });
-    this.post({ type: "history", messages: this.history.messages, notes: this.history.notes });
+    this.post({ type: "ready", state: this.snapshot(), models: this.models });
+    const history = this.pool.active?.history ?? { messages: [], notes: [] };
+    this.post({ type: "history", messages: history.messages, notes: history.notes });
   }
 
   private snapshot(): SessionStatePayload {
     return sessionState({
-      session: this.session,
+      session: this.pool.active?.session ?? null,
       cwd: this.cwd,
-      role: this.role,
-      queuedFollowUps: this.mapperState.queuedFollowUps,
+      role: this.pool.active?.role ?? { kind: "free" },
+      queuedFollowUps: this.pool.active?.mapperState.queuedFollowUps ?? 0,
     });
   }
 
@@ -123,16 +114,13 @@ class AgentHost {
   };
 
   private refreshHistory(): void {
-    if (!this.session) return;
-    const rebuilt = historyFromEntries(this.session.sessionManager.getBranch(), this.nextId("session"));
-    // Prompts still queued in Pi are not in the session record yet; add them back
-    // so a stop drops the right ones (fix18d).
-    this.history = withQueued(rebuilt, this.mapperState.queuedTexts, this.nextId);
+    const entry = this.pool.active;
+    if (entry) refreshEntryHistory(entry, this.nextId);
   }
 
   /** Report the session's current estimated context usage, when available. */
   private emitContextUsage(): void {
-    const usage = this.session?.getContextUsage();
+    const usage = this.pool.active?.session.getContextUsage();
     if (!usage) return;
     this.post({
       type: "context-usage",
@@ -142,21 +130,27 @@ class AgentHost {
     });
   }
 
-  private handleEvent(event: AgentSessionEvent): void {
-    this.runLog.onEvent(event, runContextOf(this.session, this.role));
-    const mapped = mapPiEvent(this.mapperState, event, this.nextId);
-    this.mapperState = mapped.state;
-    for (const message of mapped.messages) this.post(message);
-    if (mapped.stateChanged) this.emitState();
-    // A turn just settled, or a compaction changed what counts against the
-    // window: refresh the usage the title bar shows.
-    if (event.type === "agent_settled" || event.type === "compaction_end") this.emitContextUsage();
+  private emitBusySessions(): void {
+    this.post({ type: "busy-sessions", sessionFiles: this.pool.streamingFiles() });
+  }
+
+  private handleEvent(entry: Entry, event: AgentSessionEvent): void {
+    this.runLog.onEvent(event, runContextOf(entry.session, entry.role));
+    const mapped = mapPiEvent(entry.mapperState, event, this.nextId);
+    entry.mapperState = mapped.state;
+    if (entry === this.pool.active) {
+      for (const message of mapped.messages) this.post(message);
+      if (mapped.stateChanged) this.emitState();
+      if (event.type === "agent_settled" || event.type === "compaction_end") this.emitContextUsage();
+    }
+    if (event.type === "agent_settled") this.pool.settle(entry.session.sessionId);
+    if (event.type === "agent_start" || event.type === "agent_settled") this.emitBusySessions();
   }
 
   /** The dependencies a session-scoped request needs from the host. */
   private turnDeps(): TurnDeps {
     return createTurnDeps({
-      session: this.session,
+      session: this.pool.active?.session ?? null,
       post: (event) => this.post(event),
       nextId: this.nextId,
       emitState: () => this.emitState(),
@@ -164,9 +158,10 @@ class AgentHost {
         this.refreshHistory();
         this.broadcast();
       },
-      historyMessages: () => this.history.messages,
+      historyMessages: () => this.pool.active?.history.messages ?? [],
       setHistoryMessages: (messages) => {
-        this.history = { ...this.history, messages };
+        const entry = this.pool.active;
+        if (entry) entry.history = { ...entry.history, messages };
       },
     });
   }
@@ -181,7 +176,15 @@ class AgentHost {
         this.emitContextUsage();
         return;
       }
-      case "prompt":
+      case "prompt": {
+        const active = this.pool.active;
+        if (active && !this.pool.canStartAnother(active.session.sessionId)) {
+          this.post({ type: "error", error: "已有 4 个会话在回答，等一个答完再发。" });
+          return;
+        }
+        await runSessionRequest(this.turnDeps(), message);
+        return;
+      }
       case "compact":
       case "abort":
       case "retract": {
@@ -207,7 +210,7 @@ class AgentHost {
         this.post({
           type: "session-opened",
           requestId: message.requestId,
-          sessionFile: this.session?.sessionFile ?? null,
+          sessionFile: this.pool.active?.session.sessionFile ?? null,
         });
         return;
       }
@@ -220,16 +223,17 @@ class AgentHost {
         return;
       }
       case "list-models": {
-        if (!this.session) return;
+        if (!this.pool.active) return;
         await this.refreshModels();
         this.post({ type: "models", models: this.models });
         return;
       }
       case "list-commands": {
-        if (!this.session) return;
+        const active = this.pool.active;
+        if (!active) return;
         // Filter at query time so a toggled skill is reflected on the next call;
         // the renderer sends the current `disabledSkills` with each request.
-        this.post({ type: "commands", commands: listCommands(this.session, message.disabledSkills, this.role) });
+        this.post({ type: "commands", commands: listCommands(active.session, message.disabledSkills, active.role) });
         return;
       }
       case "exercise": {
@@ -249,7 +253,7 @@ class AgentHost {
 
   /** Answer an exercise request with one model call outside the session transcript. */
   private async exercise(request: ExerciseRequest): Promise<void> {
-    const session = this.session;
+    const session = this.pool.active?.session;
     if (!session || (request.sessionId !== undefined && request.sessionId !== session.sessionId)) {
       this.post({ type: "exercise-reply", requestId: request.requestId, ok: false, error: "会话已切换" });
       return;
@@ -262,7 +266,7 @@ class AgentHost {
   }
 
   private async routeRead(request: RouteReadRequest): Promise<void> {
-    const session = this.session;
+    const session = this.pool.active?.session;
     if (!session) {
       this.post({ type: "route-read-reply", requestId: request.requestId, ok: false, error: "会话尚未就绪" });
       return;
@@ -277,73 +281,66 @@ class AgentHost {
 
   /** Fetch the full model list, with a reason when it is empty (B6). */
   private async refreshModels(): Promise<void> {
-    if (!this.session) return;
-    const { models, reason } = await listAvailableModels(this.session);
+    const session = this.pool.active?.session;
+    if (!session) return;
+    const { models, reason } = await listAvailableModels(session);
     this.models = reason === undefined ? { models } : { models, reason };
   }
 
   private async setModel(provider: string, id: string): Promise<void> {
-    if (!this.session) throw new Error("会话尚未就绪");
-    const model = await findModel(this.session, provider, id);
+    const session = this.pool.active?.session;
+    if (!session) throw new Error("会话尚未就绪");
+    const model = await findModel(session, provider, id);
     if (!model) {
       this.post({ type: "error", error: `找不到模型 ${provider}/${id}` });
       return;
     }
     // `persist: true` writes the choice to Pi's default provider/model, so the
     // next session starts on it (B4: the user's model choice must be remembered).
-    await this.session.setModel(model, { persist: true });
+    await session.setModel(model, { persist: true });
     this.emitState();
   }
 
   /** Set the thinking level and remember it as the global default (B4). */
   private setThinkingLevel(level: ThinkingLevel): void {
-    if (!this.session) return;
-    this.session.setThinkingLevel(level, { persist: true });
+    const session = this.pool.active?.session;
+    if (!session) return;
+    session.setThinkingLevel(level, { persist: true });
     this.emitState();
   }
 
-  /** Replace the active session: new, or continue the most recent. */
   private async restart(options: {
     continueRecent: boolean;
     sessionFile?: string;
     role?: SessionRole | undefined;
   }): Promise<void> {
-    this.unsubscribe?.();
-    try {
-      // A turn still running must be aborted and awaited before dispose, or
-      // the partial answer never lands in the session file (restart.ts).
-      await stopSessionForRestart(this.session);
-    } catch (error) {
-      this.post({
-        type: "error",
-        error: `切换前停止回答失败：${error instanceof Error ? error.message : String(error)}`,
-      });
+    const pooled =
+      options.sessionFile === undefined ? undefined : this.pool.findByFile(options.sessionFile);
+    if (pooled) {
+      this.pool.activate(pooled);
+      this.refreshHistory();
+      this.broadcast();
+      this.emitContextUsage();
+      return;
     }
-    this.session = null;
-    this.mapperState = createEventMapperState();
 
     const { session, cwd, role } = await createXuegenSession({
       continueRecent: options.continueRecent,
       ...(options.sessionFile !== undefined ? { sessionFile: options.sessionFile } : {}),
       ...(options.role !== undefined ? { role: options.role } : {}),
     });
-    this.session = session;
     this.cwd = cwd;
-    this.role = role;
-    this.unsubscribe = session.subscribe((event) => this.handleEvent(event));
+    this.attach(session, role);
 
     this.post({ type: "models-changed" });
     await this.refreshModels();
     this.refreshHistory();
-    this.post({ type: "models", models: this.models });
-    this.post({ type: "history", messages: this.history.messages, notes: this.history.notes });
-    this.emitState();
+    this.broadcast();
     this.emitContextUsage();
   }
 
   dispose(): void {
-    this.unsubscribe?.();
-    this.session?.dispose();
+    this.pool.disposeAll();
   }
 }
 
