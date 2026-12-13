@@ -113,9 +113,6 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
         onNewSession={noop}
         onOpenSessions={noop}
         sessions={SAMPLE_SESSIONS}
-        pendingSwitch={false}
-        confirmSwitch={noop}
-        cancelSwitch={noop}
         agentStatus="ready"
         notices={[{ tone: "info", text: strings.chat.empty }]}
         onDismissNotice={noop}
@@ -184,8 +181,8 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
           onSend={noop}
           onStop={() => null}
           onRetract={() => null}
-          carriedDraft={null}
-          onCarriedDraftTaken={noop}
+          restoreDraft={null}
+          onRestoreDraftTaken={noop}
           commandsOpen={false}
           commandGroups={[]}
           commands={[]}

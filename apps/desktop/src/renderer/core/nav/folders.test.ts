@@ -117,6 +117,21 @@ describe("buildFolders", () => {
     expect(folders.find((folder) => folder.key === "other")?.rows.map((row) => row.file)).toEqual(["dom1", "free1"]);
   });
 
+  it("busyFiles 里的会话行标成 busy（#178 侧栏呼吸点）", () => {
+    const folders = buildFolders({
+      groups: groups(),
+      courses,
+      courseRows,
+      domains: domains(),
+      custom,
+      busyFiles: ["free1"],
+    });
+    const rows = folders.flatMap((folder) => folder.rows);
+    expect(rows.find((row) => row.file === "free1")?.busy).toBe(true);
+    expect(rows.find((row) => row.file === "dom1")?.busy).toBe(false);
+    expect(rows.find((row) => row.file === "ctm1")?.busy).toBe(false);
+  });
+
   it("书的会话按 bookSubjects 归到书所属的科目文件夹", () => {
     const folders = buildFolders({
       groups: [
@@ -688,8 +703,8 @@ function searchFolders(): Folder[] {
       name: "离散数学",
       custom: false,
       rows: [
-        { file: "e1", title: "D5 量词", time: "11:30", current: false, lesson: "D5", date: "11-16", topic: "量词" },
-        { file: "e2", title: "D4 逻辑", time: "10:00", current: true, lesson: "D4", date: "11-16", topic: "逻辑" },
+        { file: "e1", title: "D5 量词", time: "11:30", current: false, lesson: "D5", date: "11-16", topic: "量词", busy: false },
+        { file: "e2", title: "D4 逻辑", time: "10:00", current: true, lesson: "D4", date: "11-16", topic: "逻辑", busy: false },
       ],
       today: { label: "D5", full: "离散 D5", topic: "", busy: false, active: true, started: false, when: "today", open: vi.fn() },
       dot: "today",
@@ -699,7 +714,7 @@ function searchFolders(): Folder[] {
       key: "subject:ctm",
       name: "编程范式",
       custom: false,
-      rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false, lesson: "D1", date: "11-16", topic: "" }],
+      rows: [{ file: "c1", title: "CTM D1", time: "09:00", current: false, lesson: "D1", date: "11-16", topic: "", busy: false }],
       today: { label: "D1", full: "编程范式 D1", topic: "", busy: false, active: false, started: false, when: "today", open: vi.fn() },
       dot: "today",
       waiting: false,

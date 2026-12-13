@@ -219,7 +219,6 @@ export function Shell(props: ShellProps) {
       </header>
 
       <main className={props.planbook !== null ? "bear-col bear-col--plan" : "bear-col"}>
-        {props.pendingSwitch && <SwitchGuard onConfirm={props.confirmSwitch} onCancel={props.cancelSwitch} />}
         {props.planbook !== null ? (
           <>
             {/* The planbook owns the left; the conversation (notices + thread +
@@ -329,33 +328,3 @@ export function Shell(props: ShellProps) {
   );
 }
 
-/**
- * The ask before leaving a session mid-answer: a small card under the title
- * bar. 「等它说完」 loses nothing, so it is the solid button and takes focus;
- * Esc means the same.
- */
-function SwitchGuard({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCancel();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
-  return (
-    <div className="bear-guard" role="alertdialog" aria-labelledby="bear-guard-text">
-      <p id="bear-guard-text">{strings.switchGuard.text}</p>
-      <div className="bear-guard-actions">
-        <button type="button" className="bear-btn" onClick={onConfirm}>
-          {strings.switchGuard.confirm}
-        </button>
-        <button type="button" className="bear-btn-primary" onClick={onCancel} autoFocus>
-          {strings.switchGuard.cancel}
-        </button>
-      </div>
-    </div>
-  );
-}

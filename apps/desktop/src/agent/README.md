@@ -12,7 +12,7 @@
 - `skill-paths.ts`：建会话时决定加载哪些技能目录。`readDisabledSkills(home)` 只读 `desktop.json` 的 `disabledSkills`（文件缺/坏按「没有关掉的」算）；`enabledSkillDirs(root, disabled, keep?)` 列出 `root` 下含 `SKILL.md`、没被关掉且通过 `keep` 角色过滤的子目录。**关掉的技能不加载**（12-01 定），不只是不出现在 `/` 菜单。
 - `event-mapper.ts`：纯函数 `mapPiEvent(state, event, nextId)`，把 Pi 事件映射为协议消息；工具调用归属到「最近一条助手消息」，因此 `message_end` 清空流式 id 后工具事件仍能定位；`auto_retry_start` / `auto_retry_end` 给失败的那条消息打 `retry` 标记（重试中／已恢复）。
 - `history.ts`：纯函数 `historyFromEntries()` / `historyFromMessages()`；还原旧会话时，失败消息后面紧跟一条正常回答就标 `retry = "recovered"`。
-- `index.ts`：只剩进程通信与会话驱动；保存最新快照，收到 `init` 时完整重发；`list-commands` 返回 `/` 菜单条目；`ready`/`state` 带当前会话 `role`（总控 / 课程 / 自由）与 `sessionId`。
+- `index.ts`：只剩进程通信与会话驱动；保存最新快照，收到 `init` 时完整重发；`list-commands` 返回 `/` 菜单条目；`ready`/`state` 带当前会话 `role`（总控 / 课程 / 自由）与 `sessionId`。会话由会话池（`pool.ts`）管：切会话不打断正在回答的会话，最多 4 个同时回答，只转发当前会话的事件，`busy-sessions` 报正在回答的会话文件。
 - `snapshot.ts`：纯函数 `sessionState()`，Pi 会话（可为 null）+ 外壳状态 → `SessionStatePayload`，不依赖 SDK 即可测。
 - `session-request.ts`：`withSessionId()`（给每条发出的消息盖章）与 `isStaleRequest()`（判断请求是否属于当前会话）。
 - `turn.ts`：`prompt` / `compact` / `abort` / `retract` 四条会话内请求的执行与错误上报；先做陈旧校验，不通过就回 `error`、不碰会话。

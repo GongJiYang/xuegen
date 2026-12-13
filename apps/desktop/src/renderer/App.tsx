@@ -317,8 +317,8 @@ export function App() {
         <Composer
           streaming={controller.streaming} disabled={controller.disabled}
           onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop} onRetract={controller.retract}
-          carriedDraft={bookSession.panel.draft ?? controller.carriedDraft}
-          onCarriedDraftTaken={bookSession.takeDraft}
+          restoreDraft={bookSession.panel.draft ?? controller.retractedDraft}
+          onRestoreDraftTaken={bookSession.takeDraft}
           commandsOpen={slash.open}
           commandGroups={slash.groups}
           commands={slash.commands}
@@ -353,9 +353,6 @@ export function App() {
     onNewSession: handleNewSession, onOpenBook: bookSession.open,
     onOpenSessions: requestOpenSessions,
     sessions: sessionsView, history: planbook.history,
-    pendingSwitch: controller.pendingSwitch,
-    confirmSwitch: controller.confirmSwitch,
-    cancelSwitch: controller.cancelSwitch,
     agentStatus: controller.agentStatus,
     notices,
     onDismissNotice: (index) => {

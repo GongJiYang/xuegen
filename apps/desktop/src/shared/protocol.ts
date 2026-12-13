@@ -14,10 +14,12 @@
  */
 
 import type { AskView } from "./ask.js";
+import type { BusySessionsEvent } from "./busy-sessions.js";
 import type { DataRequest, DataResultFor } from "./data-protocol.js";
 import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
 import { isExerciseRequest } from "./exercise.js";
 import { isRouteReadRequest, type RouteReadReply, type RouteReadRequest } from "./route-read.js";
+import { isThinkingLevel, type ThinkingLevel } from "./thinking-level.js";
 import type { UpdateStatus } from "./update.js";
 import {
   normalizeBackgroundColor,
@@ -35,6 +37,8 @@ export {
   normalizeDisabledSkills,
   normalizeSkinOptions,
 } from "./settings-normalize.js";
+
+export { THINKING_LEVEL_LABELS, isThinkingLevel, type ThinkingLevel } from "./thinking-level.js";
 
 /** The Electron IPC channel name for agent traffic, shared by main and preload. */
 export const IPC_CHANNEL = "xuegen";
@@ -226,6 +230,7 @@ export type AgentToHostEvent =
   /** Reply to `open-session`: the session now active (its file, once known). */
   | { type: "session-opened"; requestId: string; sessionFile: string | null }
   | { type: "state"; state: SessionStatePayload }
+  | BusySessionsEvent
   | { type: "message-start"; message: ChatMessage }
   | { type: "message-delta"; messageId: string; text: string }
   | { type: "message-end"; message: ChatMessage }
@@ -354,25 +359,6 @@ export interface DesktopSettings {
    * `set` drops it like any unknown key. Null (or absent) means the real clock.
    */
   todayOverride?: string | null;
-}
-
-/**
- * A thinking-level id, matching Pi's `ThinkingLevel`.
- *
- * The UI only offers the three the bug report names (低/中/高); the agent clamps
- * whatever it receives to the current model's supported set.
- */
-export type ThinkingLevel = "low" | "medium" | "high";
-
-/** The thinking levels the 模型 menu offers, with their Chinese labels. */
-export const THINKING_LEVEL_LABELS: { id: ThinkingLevel; label: string }[] = [
-  { id: "low", label: "低" },
-  { id: "medium", label: "中" },
-  { id: "high", label: "高" },
-];
-
-export function isThinkingLevel(value: unknown): value is ThinkingLevel {
-  return value === "low" || value === "medium" || value === "high";
 }
 
 /** The value range `bodyScale` is clamped to on write. */

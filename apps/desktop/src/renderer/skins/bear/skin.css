@@ -915,34 +915,6 @@
   color: var(--soft);
 }
 
-/* Switch guard: asked before leaving a session mid-answer. Same card as .bear-pop, fixed under the title bar. */
-[data-skin="bear"] .bear-guard {
-  position: fixed;
-  top: 3.2em;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(28em, calc(100vw - 2em));
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--card);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--r-2);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
-  font-family: var(--font-ui);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--ink);
-  z-index: 40;
-}
-[data-skin="bear"] .bear-guard p {
-  margin: 0 0 var(--sp-3);
-}
-[data-skin="bear"] .bear-guard-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--sp-3);
-}
-
 /* Dropdown menu items (Radix renders them as divs with role="menuitem"). */
 [data-skin="bear"] .bear-menu,
 [data-skin="bear"] .bear-submenu {
@@ -6274,8 +6246,7 @@
   [data-skin="bear"] .bear-menu,
   [data-skin="bear"] .bear-submenu,
   [data-skin="bear"] .bear-slash,
-  [data-skin="bear"] .bear-sessions,
-  [data-skin="bear"] .bear-guard {
+  [data-skin="bear"] .bear-sessions {
     background: color-mix(in srgb, var(--card) 82%, transparent);
     -webkit-backdrop-filter: blur(24px) saturate(1.6);
     backdrop-filter: blur(24px) saturate(1.6);

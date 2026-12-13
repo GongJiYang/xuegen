@@ -519,39 +519,11 @@ describe("useChat retract", () => {
     act(() => {
       bridge.emit({ type: "retracted", text: "原话" });
     });
-    expect(bridge.controller().carriedDraft).toBe("原话");
+    expect(bridge.controller().retractedDraft).toBe("原话");
     act(() => {
-      bridge.controller().takeCarriedDraft();
+      bridge.controller().takeRetractedDraft();
     });
-    expect(bridge.controller().carriedDraft).toBeNull();
-  });
-
-  it("gives the retracted words before a carried switch draft, one take at a time", () => {
-    const bridge = setUp();
-    act(() => {
-      bridge.emit(sessionState(true));
-    });
-    act(() => {
-      bridge.controller().send("旧的");
-      bridge.controller().guardSwitch(() => undefined);
-      bridge.controller().confirmSwitch();
-    });
-    act(() => {
-      bridge.emit(sessionState(false));
-    });
-    expect(bridge.controller().carriedDraft).toBe("旧的");
-    act(() => {
-      bridge.emit({ type: "retracted", text: "原话" });
-    });
-    expect(bridge.controller().carriedDraft).toBe("原话");
-    act(() => {
-      bridge.controller().takeCarriedDraft();
-    });
-    expect(bridge.controller().carriedDraft).toBe("旧的");
-    act(() => {
-      bridge.controller().takeCarriedDraft();
-    });
-    expect(bridge.controller().carriedDraft).toBeNull();
+    expect(bridge.controller().retractedDraft).toBeNull();
   });
 
   it("names the last answer's id only when the last message is an answer", () => {

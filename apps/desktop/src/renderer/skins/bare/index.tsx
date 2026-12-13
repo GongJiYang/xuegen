@@ -184,9 +184,6 @@ function Shell({
   onDismissNotice,
   contextUsage,
   sessions,
-  pendingSwitch,
-  confirmSwitch,
-  cancelSwitch,
 }: ShellProps) {
   return (
     <div data-slot="shell">
@@ -280,18 +277,6 @@ function Shell({
           {agentStatus}
         </span>
       </header>
-
-      {pendingSwitch && (
-        <div data-slot="switch-guard" role="alertdialog" aria-label={strings.switchGuard.text}>
-          <p>{strings.switchGuard.text}</p>
-          <button type="button" onClick={confirmSwitch}>
-            {strings.switchGuard.confirm}
-          </button>
-          <button type="button" onClick={cancelSwitch}>
-            {strings.switchGuard.cancel}
-          </button>
-        </div>
-      )}
 
       {notices.length > 0 && (
         <ul data-slot="notices">

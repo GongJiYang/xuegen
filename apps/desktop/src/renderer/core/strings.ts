@@ -886,12 +886,6 @@ export const strings = {
     checkpointSavedAction: "开新会话接着上 →",
     actionTitle: "提示",
   },
-  /** The confirm a shell shows when a session switch is held mid-answer. */
-  switchGuard: {
-    text: "学根还在回答，切走会中断这次回答。",
-    confirm: "切换",
-    cancel: "等它说完",
-  },
   panels: {
     boardTitle: "课程看板",
     boardEmpty: "课程看板将在第 2 批接入：显示当前周、本周活动与下次起点。",

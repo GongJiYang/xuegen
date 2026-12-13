@@ -1,12 +1,6 @@
 /**
  * Source guards for the agent entry point.
  *
- * `index.ts` cannot be imported by a test: importing it creates a Pi session and
- * attaches the process message port. The two rules that live there are therefore
- * checked on the source itself — every event the class posts goes through the
- * stamping wrapper, and a session switch unsubscribes and disposes the old
- * session *before* the new one becomes `this.session`.
- *
  * The behaviours behind these rules are tested against `turn.ts` /
  * `session-request.ts`; this file only stops a future edit from bypassing them.
  */
@@ -26,12 +20,20 @@ function classBody(): string {
   return source.slice(start, end);
 }
 
+function restartBody(): string {
+  const body = classBody();
+  const start = body.indexOf("private async restart(");
+  const end = body.indexOf("  dispose(): void {", start);
+  if (start === -1 || end === -1) throw new Error("cannot locate restart()");
+  return body.slice(start, end);
+}
+
 describe("agent entry: every posted event carries a session id", () => {
   it("has exactly one wrapper that stamps withSessionId", () => {
     const body = classBody();
     const wrappers = body.match(/private post\(message: AgentToHostEvent\)/g) ?? [];
     expect(wrappers).toHaveLength(1);
-    expect(body).toContain("withSessionId(message, this.session?.sessionId ?? null)");
+    expect(body).toContain("withSessionId(message, this.pool.active?.session.sessionId ?? null)");
   });
 
   it("never calls the module-level post from inside the class", () => {
@@ -48,33 +50,67 @@ describe("agent entry: every posted event carries a session id", () => {
   });
 });
 
-describe("agent entry: a switch stops the old session first", () => {
-  it("unsubscribes, stops, and clears before assigning the new session", () => {
+describe("agent entry: a switch keeps the other sessions alive", () => {
+  it("reuses a pooled session file before building a new session", () => {
+    const restart = restartBody();
+    expect(restart).toContain("this.pool.findByFile(");
+    expect(restart.indexOf("this.pool.findByFile(")).toBeLessThan(restart.indexOf("createXuegenSession("));
+  });
+
+  it("never stops or disposes a session on a switch", () => {
+    const restart = restartBody();
+    expect(restart).not.toContain("stopSessionForRestart");
+    expect(restart).not.toContain("dispose(");
+    expect(restart).toContain("this.pool.activate(");
+  });
+
+  it("subscribes each session exactly once, through entry.ts", () => {
     const body = classBody();
-    const restartStart = body.indexOf("private async restart(");
-    const restart = body.slice(restartStart, body.indexOf("  dispose(): void {", restartStart));
-    const unsubscribe = restart.indexOf("this.unsubscribe?.()");
-    // The abort-then-dispose ordering lives in restart.ts (tested there); a
-    // bare `dispose()` here would lose the partial answer of a running turn.
-    const stop = restart.indexOf("await stopSessionForRestart(this.session)");
-    const clear = restart.indexOf("this.session = null");
-    const assign = restart.indexOf("this.session = session");
-    expect(unsubscribe).toBeGreaterThan(-1);
-    expect(stop).toBeGreaterThan(unsubscribe);
-    expect(clear).toBeGreaterThan(stop);
-    // The old session must be gone before the new one is subscribed, so a late
-    // event from the old session cannot be stamped with the new id.
-    expect(assign).toBeGreaterThan(clear);
-    expect(restart.indexOf("this.unsubscribe = session.subscribe")).toBeGreaterThan(assign);
-    expect(restart).not.toContain("this.session?.dispose()");
+    expect(body).not.toContain("session.subscribe(");
+    expect(body).toContain("this.attach(session, role)");
+    const entry = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "entry.ts"), "utf8");
+    expect(entry.match(/session\.subscribe\(/g) ?? []).toHaveLength(1);
+  });
+
+  it("disposes the whole pool when the host is disposed", () => {
+    const body = classBody();
+    const dispose = body.slice(body.indexOf("  dispose(): void {"));
+    expect(dispose).toContain("this.pool.disposeAll()");
+  });
+});
+
+describe("agent entry: only the active session reaches the window", () => {
+  it("checks the entry against the active one before posting its events", () => {
+    const body = classBody();
+    const handler = body.slice(body.indexOf("private handleEvent("), body.indexOf("private turnDeps("));
+    const check = handler.indexOf("entry === this.pool.active");
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(handler.indexOf("this.post(message)"));
+  });
+
+  it("settles the pool and reports the answering sessions after a turn", () => {
+    const body = classBody();
+    const handler = body.slice(body.indexOf("private handleEvent("), body.indexOf("private turnDeps("));
+    expect(handler).toContain('event.type === "agent_settled") this.pool.settle(');
+    expect(handler).toContain('event.type === "agent_start" || event.type === "agent_settled"');
+    expect(handler).toContain("this.emitBusySessions()");
   });
 });
 
 describe("agent entry: session-scoped requests go through the stale check", () => {
   it("routes prompt, compact, abort, and retract through runSessionRequest", () => {
     const body = classBody();
-    expect(body).toContain('case "prompt":\n      case "compact":\n      case "abort":\n      case "retract": {');
+    expect(body).toContain('case "compact":\n      case "abort":\n      case "retract": {');
     expect(body).toContain("await runSessionRequest(this.turnDeps(), message)");
+    expect(body.match(/runSessionRequest\(this\.turnDeps\(\), message\)/g) ?? []).toHaveLength(2);
+  });
+
+  it("refuses a prompt when the pool is already answering the maximum", () => {
+    const body = classBody();
+    const prompt = body.slice(body.indexOf('case "prompt":'), body.indexOf('case "compact":'));
+    expect(prompt).toContain("this.pool.canStartAnother(");
+    expect(prompt.indexOf("this.pool.canStartAnother(")).toBeLessThan(prompt.indexOf("runSessionRequest("));
+    expect(prompt).toContain("已有 4 个会话在回答");
   });
 
   it("rebuilds the transcript cache and resends history after a rewind", () => {

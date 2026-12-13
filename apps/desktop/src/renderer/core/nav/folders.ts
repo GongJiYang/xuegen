@@ -32,6 +32,7 @@ export interface FolderRow {
   book?: boolean;
   /** #196: 学根在这个会话里等你答话。 */
   waiting?: boolean | undefined;
+  busy: boolean;
 }
 
 export interface Folder {
@@ -80,6 +81,7 @@ export interface BuildFoldersInput {
   bookSubjects?: Record<string, string | null>;
   /** 会话文件 → 待答的问题（#196），来自 `usePendingAsks()`。 */
   pending?: Record<string, string>;
+  busyFiles?: readonly string[];
 }
 
 /** The lesson part of a course label: after its last space, or the whole label. */
@@ -140,6 +142,7 @@ interface RowMeta {
 export function buildFolders(input: BuildFoldersInput): Folder[] {
   const { domains, custom } = input;
   const pending = input.pending ?? {};
+  const busyFiles = input.busyFiles ?? [];
   const drafts = new Map<string, FolderDraft>();
   const rowMeta = new Map<string, RowMeta>();
   const todayDate = input.today ?? input.groups[0]?.date;
@@ -198,6 +201,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         lesson: null,
         date: group.date.slice(5),
         topic: "",
+        busy: busyFiles.includes(row.file),
         ...(row.kind === "book" ? { book: true } : {}),
         ...(pending[row.file] !== undefined ? { waiting: true } : {}),
       };

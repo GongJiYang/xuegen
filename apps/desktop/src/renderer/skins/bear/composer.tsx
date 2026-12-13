@@ -6,12 +6,6 @@
  * ＋ button that opens the `/` menu, the course chips and a model chip, and a
  * round send button (↑) that turns into ■ stop while 学根 answers with nothing
  * typed. Answering a 「检查理解」 question shows a strip at the top of the card.
- * Behaviour matches Chicago's: Enter sends, Shift+Enter wraps, Escape takes back
- * the running question (its words return to the field, in front of the draft), the `/` menu takes
- * over arrows/Enter/Escape while open, a `/skill:` command inserts into the
- * field, and an unknown `/xxx` is never sent to the model. A stop puts
- * withdrawn queued messages back into an empty field, and so does a confirmed
- * session switch with the words it withdrew from the old queue.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -67,8 +61,8 @@ export function Composer({
   disabled,
   onSend,
   onStop, onRetract,
-  carriedDraft,
-  onCarriedDraftTaken,
+  restoreDraft,
+  onRestoreDraftTaken,
   commandsOpen,
   commandGroups,
   commands,
@@ -175,20 +169,17 @@ export function Composer({
     restore(back);
   }
 
-  // A confirmed session switch withdrew the old session's queued words (its
-  // answer in half stays behind): the new session's field takes them once, in
-  // front of whatever draft it has, and core is told it may forget them.
-  const carriedTakenRef = useRef<string | null>(null);
+  const restoredRef = useRef<string | null>(null);
   useEffect(() => {
-    if (carriedDraft === null) {
-      carriedTakenRef.current = null;
+    if (restoreDraft === null) {
+      restoredRef.current = null;
       return;
     }
-    if (carriedTakenRef.current === carriedDraft) return;
-    carriedTakenRef.current = carriedDraft;
-    restore(carriedDraft);
-    onCarriedDraftTaken();
-  }, [carriedDraft, restore, onCarriedDraftTaken]);
+    if (restoredRef.current === restoreDraft) return;
+    restoredRef.current = restoreDraft;
+    restore(restoreDraft);
+    onRestoreDraftTaken();
+  }, [restoreDraft, restore, onRestoreDraftTaken]);
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     // An IME is still composing (Chinese/Japanese input): the Enter picks a
@@ -216,8 +207,6 @@ export function Composer({
         return;
       }
     }
-    // Escape takes back the question being answered (user 12-05): the words
-    // come back through carriedDraft once the agent confirms; a `/` menu still gets its own Escape first.
     if (event.key === "Escape" && streaming) {
       event.preventDefault();
       stopAndRestore(onRetract);
