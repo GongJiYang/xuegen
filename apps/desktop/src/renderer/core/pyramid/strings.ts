@@ -1,5 +1,6 @@
 export const pyramidStrings = {
   title: "学到哪了",
+  tab: "结构",
   summary: (subject: string, lessons: number, concepts: number, today: number) =>
     `学到哪了 · ${subject} · 学过 ${lessons} 课 · ${concepts} 个知识点${today > 0 ? ` · 今天 +${today} 节` : ""}`,
   levels: ["科目", "章", "节", "知识点"] as const,

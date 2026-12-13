@@ -45,6 +45,8 @@ import { ChangeRow, changeRowsByMessage } from "./change-row.js";
 import { DraftCard } from "./draft-card.js";
 import { PlanDraftCard } from "./plan-draft-card.js";
 import { TodayCardContext } from "./today-context.js";
+import { CourseSubjectContext } from "./tiles-context.js";
+import { PyramidSlot } from "./pyramid-card.js";
 import { TodayFloat } from "./today-float.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 import { SideStudy } from "./book-panel.js";
@@ -103,7 +105,7 @@ export function Thread({
     const published = publishBackToLatest(atBottom, scrollToBottom);
     return () => clearBackToLatest(published);
   }, [atBottom, scrollToBottom]);
-  const card = intro ? <CourseIntroCard card={intro.card} start={intro.start ?? null} /> : null;
+  const card = intro ? (<><CourseIntroCard card={intro.card} start={intro.start ?? null} /><PyramidSlot /></>) : null;
   // Before the opening prompt arrives, the card belongs after the transcript.
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
@@ -119,18 +121,17 @@ export function Thread({
     });
   const notes = (index: number) =>
     notesAt(systemNotes, index, messages.length).map((note, n) => (
-      <p key={`note-${index}-${n}`} className="bear-note" role="note">
-        {note.text}
-      </p>
+      <p key={`note-${index}-${n}`} className="bear-note" role="note">{note.text}</p>
     ));
   // 今天页（总控改版 3/7 ①）：今日卡画在最上面，改了计划的卡片折成行跟在消息后。
   const todayCard = useContext(TodayCardContext);
+  const subject = useContext(CourseSubjectContext);
   const changeRows = todayCard !== null && feed ? changeRowsByMessage(feed.cards) : null;
   const drafts = todayCard !== null ? feed?.drafts : undefined;
   const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
-  const showStudy = todayCard === null && (book != null || pin !== null || (answerPanel ?? null) !== null);
+  const showStudy = todayCard === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
@@ -261,9 +262,7 @@ export function Exercise({ title, nodes, renderContent, status, onOpen }: Exerci
   return (
     <section className="bear-exercise">
       <div className="bear-exercise-title">{title || strings.content.exerciseTitle}</div>
-      {nodes.map((node, index) => (
-        <div key={index}>{renderContent(node)}</div>
-      ))}
+      {nodes.map((node, index) => <div key={index}>{renderContent(node)}</div>)}
       <div className="bear-exercise-status">
         <span className="bear-pill" data-status={status}>{exerciseStrings.status[status]}</span>
         <button type="button" className="bear-exercise-go" onClick={onOpen}>

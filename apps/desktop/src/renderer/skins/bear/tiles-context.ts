@@ -27,3 +27,5 @@ export interface ShellNav {
 }
 
 export const ShellNavContext = createContext<ShellNav | null>(null);
+
+export const CourseSubjectContext = createContext<{ id: string; title: string } | null>(null);

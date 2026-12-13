@@ -1,18 +1,25 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { StudyPanel } from "./study-panel.js";
 import { Thread } from "./slots.js";
 import { TodayCardContext } from "./today-context.js";
+import { CourseSubjectContext } from "./tiles-context.js";
+import { StudyTabSwitchContext } from "./study-slot.js";
 import { PIN_HIDDEN_KEY } from "./pin-rail.js";
 import type { PinBoard } from "../../core/chat/pin-board.js";
 import type { AnswerPanelView } from "../../core/exercise/view.js";
 import type { QuestionState } from "../../core/exercise/answer-state.js";
 import type { ChatMessage } from "@shared/protocol.js";
+import type { PyramidTree } from "../../core/pyramid/pyramid-tree.js";
+import { pyramidStrings } from "../../core/pyramid/strings.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import { termStrings } from "../../core/terms/strings.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
+
+const pyramidMock = vi.hoisted(() => ({ usePyramid: vi.fn() }));
+vi.mock("../../core/pyramid/use-pyramid.js", () => ({ usePyramid: pyramidMock.usePyramid }));
 
 afterEach(() => {
   cleanup();
@@ -224,5 +231,55 @@ describe("StudyPanel 术语 tab", () => {
       (row as HTMLElement).click();
     });
     expect(document.querySelector('.xg-term[data-term="全称例示"]')?.hasAttribute("data-open")).toBe(true);
+  });
+});
+
+const PYRAMID_TREE: PyramidTree = {
+  root: { key: "root", label: "离散数学", level: 0, state: "root", children: [] },
+  lessonsDone: 6,
+  concepts: 7,
+  todaySections: 3,
+  summary: "学到哪了 · 离散数学 · 学过 6 课 · 7 个知识点 · 今天 +3 节",
+};
+
+const SUBJECT = { id: "discrete-math", title: "离散数学" };
+
+describe("StudyPanel 结构 tab", () => {
+  beforeEach(() => {
+    pyramidMock.usePyramid.mockReset();
+    pyramidMock.usePyramid.mockReturnValue({ state: { status: "ready", value: PYRAMID_TREE } });
+  });
+
+  function renderSubject(
+    subject: { id: string; title: string } | null,
+    request: { tab: "structure"; nonce: number } | null = null,
+  ): ReturnType<typeof render> {
+    return render(
+      <StudyTabSwitchContext.Provider value={{ request, open: vi.fn() }}>
+        <CourseSubjectContext.Provider value={subject}>
+          <StudyPanel pin={PIN} messages={[]} answerPanel={null} pane={createRef()} />
+        </CourseSubjectContext.Provider>
+      </StudyTabSwitchContext.Provider>,
+    );
+  }
+
+  it("有科目时多一个「结构」页签，点了画图", async () => {
+    const { container } = renderSubject(SUBJECT);
+    const tab = screen.getByRole("tab", { name: pyramidStrings.tab });
+    await userEvent.click(tab);
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector("svg.bear-pyr")).not.toBeNull();
+    expect(pyramidMock.usePyramid).toHaveBeenCalledWith("discrete-math", "离散数学");
+  });
+
+  it("没有科目时不出「结构」页签", () => {
+    renderSubject(null);
+    expect(screen.queryByRole("tab", { name: pyramidStrings.tab })).toBeNull();
+  });
+
+  it("放大请求直接落到「结构」页签", () => {
+    const { container } = renderSubject(SUBJECT, { tab: "structure", nonce: 1 });
+    expect(screen.getByRole("tab", { name: pyramidStrings.tab }).getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector("svg.bear-pyr")).not.toBeNull();
   });
 });

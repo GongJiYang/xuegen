@@ -8,3 +8,17 @@
 import { createContext } from "react";
 
 export const StudySlotContext = createContext<HTMLElement | null>(null);
+
+export type StudyTab = "defs" | "questions" | "terms" | "structure";
+
+export interface StudyTabRequest {
+  tab: StudyTab;
+  nonce: number;
+}
+
+export interface StudyTabSwitch {
+  request: StudyTabRequest | null;
+  open(tab: StudyTab): void;
+}
+
+export const StudyTabSwitchContext = createContext<StudyTabSwitch | null>(null);
