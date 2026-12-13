@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseRoute } from "../cycle-plan/cycle.mjs";
 import { parseRouteDraft } from "./route-draft.mjs";
-import { draftFromRoute, routeDiff, setMaterial, unsetMaterial } from "./route-source.mjs";
+import { draftFromRoute, routeDiff, setMaterial, setShape, unsetMaterial } from "./route-source.mjs";
 
 const ROUTE = `---
 title: 两年学习路线
@@ -132,6 +132,34 @@ test("unsetMaterial：去掉这门，没有这门时内容不变", () => {
   const same = unsetMaterial(draft, "没有这门");
   assert.deepEqual(same, draft);
   assert.notEqual(same, draft);
+});
+
+test("setShape：只改给的键，recovery null 表示不排恢复周，不改入参；cycleWeeks 0 抛错", () => {
+  const draft = draftFromRoute(ROUTE, {});
+  const before = JSON.stringify(draft);
+
+  const weeks = setShape(draft, { cycleWeeks: 8 });
+  assert.equal(weeks.cycleWeeks, 8);
+  assert.equal(weeks.deepPerWeek, 4);
+  assert.deepEqual(weeks.recovery, { every: 2, weeks: 1 });
+  assert.equal(JSON.stringify(draft), before);
+
+  const none = setShape(draft, { recovery: null });
+  assert.equal(none.recovery, null);
+  assert.equal(none.cycleWeeks, 7);
+  assert.equal(none.deepPerWeek, 4);
+
+  const recovery = setShape(draft, { recovery: { every: 3, weeks: 1 } });
+  assert.deepEqual(recovery.recovery, { every: 3, weeks: 1 });
+  assert.equal(recovery.cycleWeeks, 7);
+
+  const deep = setShape(draft, { deepPerWeek: 6 });
+  assert.equal(deep.deepPerWeek, 6);
+  assert.deepEqual(deep.recovery, { every: 2, weeks: 1 });
+
+  assert.throws(() => setShape(draft, { cycleWeeks: 0 }), /cycleWeeks/);
+  assert.throws(() => setShape(draft, { recovery: { every: 0, weeks: 1 } }), /recovery/);
+  assert.equal(JSON.stringify(draft), before);
 });
 
 test("routeDiff：已开始的周期不比；主项变了进 changed、辅助没变写 null；新加和去掉按周期号", () => {

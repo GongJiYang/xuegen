@@ -144,6 +144,17 @@ export function setMaterial(draft, material) {
   return next;
 }
 
+export function setShape(draft, shape) {
+  const next = structuredClone(draft);
+  if (shape.cycleWeeks !== undefined) next.cycleWeeks = shape.cycleWeeks;
+  if (shape.deepPerWeek !== undefined) next.deepPerWeek = shape.deepPerWeek;
+  if (shape.recovery !== undefined) {
+    next.recovery = shape.recovery === null ? null : { every: shape.recovery.every, weeks: shape.recovery.weeks };
+  }
+  parseRouteDraft(JSON.stringify(next));
+  return next;
+}
+
 export function unsetMaterial(draft, subject) {
   const next = structuredClone(draft);
   next.materials = next.materials.filter((item) => item.subject !== subject);
