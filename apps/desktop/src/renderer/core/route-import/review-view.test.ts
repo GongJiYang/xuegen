@@ -56,7 +56,7 @@ describe("routeReviewView：读到的路线", () => {
 
   it("五条项的固定顺序、值与出处行号", () => {
     expect(view.items).toEqual([
-      { key: "cycles", label: "周期", value: "4 个，每周期主项 2 门 + 辅助 2 门", line: "第 219 行" },
+      { key: "cycles", label: "周期", value: "4 个，每周期主项 2 门 + 导读 2 门", line: "第 219 行" },
       { key: "cycleWeeks", label: "周期长度", value: "7 周", line: "第 143-156 行" },
       { key: "recovery", label: "恢复周", value: "每 2 个周期后 1 周", line: null },
       { key: "deepPerWeek", label: "深度块", value: "每周 4 个", line: null },
@@ -66,7 +66,7 @@ describe("routeReviewView：读到的路线", () => {
 
   it("保留的周期不参与门数一致性的判断", () => {
     const one = show({ rows: [row("C1", ["离散数学"], []), row("C2", C2, C2_AUX)] });
-    expect(routeReviewView(one).items[0]?.value).toBe("2 个，每周期主项 2 门 + 辅助 2 门");
+    expect(routeReviewView(one).items[0]?.value).toBe("2 个，每周期主项 2 门 + 导读 2 门");
   });
 
   it("主项门数不一致时不接每周期几门", () => {
@@ -103,17 +103,17 @@ describe("routeReviewView：读到的路线", () => {
 
 describe("routeReviewView：和现在比", () => {
   it("连续的周期写成一段", () => {
-    expect(routeReviewView(show()).diff).toEqual(["C2 – C4 周期、主项、辅助都一样"]);
+    expect(routeReviewView(show()).diff).toEqual(["C2 – C4 周期、主项、导读都一样"]);
   });
 
   it("只有一个周期时只写编号", () => {
     const one = show({ diff: { same: ["C2"], changed: [], added: [], removed: [] } });
-    expect(routeReviewView(one).diff).toEqual(["C2 周期、主项、辅助都一样"]);
+    expect(routeReviewView(one).diff).toEqual(["C2 周期、主项、导读都一样"]);
   });
 
   it("不连续就逐个列", () => {
     const gap = show({ diff: { same: ["C2", "C4"], changed: [], added: [], removed: [] } });
-    expect(routeReviewView(gap).diff).toEqual(["C2、C4 周期、主项、辅助都一样"]);
+    expect(routeReviewView(gap).diff).toEqual(["C2、C4 周期、主项、导读都一样"]);
   });
 
   it("变了的主项和辅助各一行，先主项后辅助", () => {
@@ -133,7 +133,7 @@ describe("routeReviewView：和现在比", () => {
     });
     expect(routeReviewView(changed).diff).toEqual([
       "C12 主项：现在是「候选系统专项 1、候选系统专项 2」，计划里是「无」",
-      "C12 辅助：现在是「无」，计划里是「专项主线 C12 时再选」",
+      "C12 导读：现在是「无」，计划里是「专项主线 C12 时再选」",
       "新加：C13",
       "去掉：C14",
     ]);

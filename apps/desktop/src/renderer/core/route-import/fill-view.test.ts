@@ -89,7 +89,7 @@ describe("routeFillView：要填的门", () => {
       },
       {
         key: "C2-aux",
-        label: "C2 · 辅助",
+        label: "C2 · 导读",
         items: [{ subject: "体系结构", filled: false, status: "待填" }],
       },
       {
@@ -99,7 +99,7 @@ describe("routeFillView：要填的门", () => {
       },
       {
         key: "C3-aux",
-        label: "C3 · 辅助",
+        label: "C3 · 导读",
         items: [{ subject: "操作系统", filled: false, status: "待填" }],
       },
     ]);
@@ -159,7 +159,7 @@ describe("routeFillView：一门的详情", () => {
 
   it("只当辅助的那门写辅助，末一门没有下一门", () => {
     const detail = routeFillView(show(), "操作系统").detail;
-    expect(detail?.role).toBe("C3 辅助");
+    expect(detail?.role).toBe("C3 导读");
     expect(detail?.hasPrev).toBe(true);
     expect(detail?.hasNext).toBe(false);
   });
