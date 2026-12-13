@@ -11,9 +11,9 @@ describe("taintReason", () => {
 });
 
 describe("TAINT_WRITE_TOOLS", () => {
-  it("六个写库工具一个不少", () => {
+  it("七个写库工具一个不少", () => {
     expect(new Set(TAINT_WRITE_TOOLS)).toEqual(
-      new Set(["write", "edit", "course_close", "course_plan", "cycle_open", "calendar_write"]),
+      new Set(["write", "edit", "course_close", "course_plan", "cycle_open", "calendar_write", "anki_push"]),
     );
   });
 });

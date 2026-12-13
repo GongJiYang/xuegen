@@ -13,6 +13,7 @@ export const TAINT_WRITE_TOOLS: ReadonlySet<string> = new Set([
   "course_plan",
   "cycle_open",
   "calendar_write",
+  "anki_push",
 ]);
 
 export function taintReason(source: string): string {
