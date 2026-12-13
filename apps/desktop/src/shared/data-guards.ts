@@ -41,6 +41,20 @@ function isRouteRef(value: unknown): value is string {
   return isRouteName(value, 300) && !value.startsWith("-");
 }
 
+function isRouteShape(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!isRouteCount(value.cycleWeeks, 52)) return false;
+  if (!isRouteCount(value.deepPerWeek, 20)) return false;
+  const recovery = value.recovery;
+  if (recovery === null) return true;
+  if (!isRecord(recovery)) return false;
+  return isRouteCount(recovery.every, 12) && isRouteCount(recovery.weeks, 8);
+}
+
+function isRouteCount(value: unknown, max: number): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max;
+}
+
 function isRouteMaterial(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const hasShelf = value.shelf !== null;
@@ -162,6 +176,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return isRouteSlug(value.slug) && isRouteMaterial(value.material);
     case "route.unsetMaterial":
       return isRouteSlug(value.slug) && isRouteName(value.subject, 60);
+    case "route.setShape":
+      return isRouteSlug(value.slug) && isRouteShape(value.shape);
     case "shelf.done":
       return (
         typeof value.slug === "string" &&

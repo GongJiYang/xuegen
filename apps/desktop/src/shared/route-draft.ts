@@ -11,7 +11,7 @@ export interface RouteMaterial {
 }
 
 export type RouteDraftEntry =
-  | { slug: string; title: string; cycles: number; filled: number; subjects: number }
+  | { slug: string; title: string; cycles: number; filled: number; subjects: number; updated: string }
   | { slug: string; error: string };
 
 export interface RouteRow {
@@ -35,14 +35,35 @@ export interface RouteDiff {
   removed: string[];
 }
 
+export interface RouteShape {
+  cycleWeeks: number;
+  deepPerWeek: number;
+  recovery: { every: number; weeks: number } | null;
+}
+
 export interface RouteShow {
   slug: string;
   title: string;
+  shape: RouteShape;
+  source: {
+    ref: string;
+    lines: Partial<Record<"cycles" | "cycleWeeks" | "recovery" | "deepPerWeek", number | string>>;
+    missed: string[];
+  };
   rows: RouteRow[];
   kept: string[];
   problems: string[];
   notes: string[];
-  materials: { subject: string; cycle: string | null; lessons: number | null; weeks: number | null }[];
+  materials: {
+    subject: string;
+    cycle: string | null;
+    lessons: number | null;
+    weeks: number | null;
+    title: string | null;
+    shelf: string | null;
+    ref: string | null;
+    practice: RoutePractice | null;
+  }[];
   diff: RouteDiff;
 }
 
@@ -80,6 +101,7 @@ export type RouteDraftRequest =
       };
     }
   | { kind: "route.unsetMaterial"; slug: string; subject: string }
+  | { kind: "route.setShape"; slug: string; shape: RouteShape }
   | { kind: "route.accept"; slug: string; today: string }
   | { kind: "route.drop"; slug: string };
 
@@ -90,6 +112,7 @@ export interface RouteDraftResponseMap {
   "route.fromRoute": { ok: true; slug: string; cycles: number; materials: number };
   "route.setMaterial": { ok: true; slug: string; subject: string };
   "route.unsetMaterial": { ok: true; slug: string; subject: string };
+  "route.setShape": { ok: true; slug: string };
   "route.accept": { ok: true; slug: string; cycles: number; materials: number; jj: string };
   "route.drop": { ok: true; slug: string; dropped: boolean };
 }

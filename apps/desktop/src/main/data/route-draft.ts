@@ -14,11 +14,40 @@ export function routeDraftArgs(vault: string, request: RouteDraftRequest): strin
       return setMaterialArgs(vault, request);
     case "route.unsetMaterial":
       return ["unset-material", vault, request.slug, "--subject", request.subject, "--json"];
+    case "route.setShape":
+      return setShapeArgs(vault, request);
     case "route.accept":
       return ["accept", vault, request.slug, "--today", request.today, "--json"];
     case "route.drop":
       return ["drop", vault, request.slug, "--json"];
   }
+}
+
+type SetShapeRequest = Extract<RouteDraftRequest, { kind: "route.setShape" }>;
+
+function setShapeArgs(vault: string, request: SetShapeRequest): string[] {
+  const shape = request.shape;
+  const args = [
+    "set-shape",
+    vault,
+    request.slug,
+    "--cycle-weeks",
+    String(shape.cycleWeeks),
+    "--deep-per-week",
+    String(shape.deepPerWeek),
+  ];
+  if (shape.recovery === null) {
+    args.push("--no-recovery");
+  } else {
+    args.push(
+      "--recovery-every",
+      String(shape.recovery.every),
+      "--recovery-weeks",
+      String(shape.recovery.weeks),
+    );
+  }
+  args.push("--json");
+  return args;
 }
 
 type SetMaterialRequest = Extract<RouteDraftRequest, { kind: "route.setMaterial" }>;

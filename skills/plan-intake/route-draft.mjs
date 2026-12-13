@@ -6,7 +6,7 @@
 //   node route-draft.mjs accept <库根> <slug> [--today YYYY-MM-DD] [--json]
 //   node route-draft.mjs drop   <库根> <slug> [--json]
 // 无第三方依赖；jj 提交复用 course 技能的 jj.mjs。
-import { readFile, readdir, writeFile, unlink, mkdir } from "node:fs/promises";
+import { readFile, readdir, stat, writeFile, unlink, mkdir } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,11 +14,12 @@ import { addDays, isValidDate, weekday } from "../course/course-schedule.mjs";
 import { parseToc } from "../reading/book-toc.mjs";
 import { loadRoute, parseRoute } from "../cycle-plan/cycle.mjs";
 import { estimateLessons, upsertMaterialRow } from "./plan-draft.mjs";
-import { draftFromRoute, routeDiff, setMaterial, unsetMaterial } from "./route-source.mjs";
+import { draftFromRoute, routeDiff, setMaterial, setShape, unsetMaterial } from "./route-source.mjs";
 import { subjectCandidates } from "./route-candidates.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
 const PRACTICES = ["book", "list", "tutor"];
+const SOURCE_LINE_KEYS = ["cycles", "cycleWeeks", "recovery", "deepPerWeek"];
 const MATERIAL_HEADER = "| 周期 | 开始 | 结束 | 主项 | 辅助（下周期主项） | 状态 |";
 const MATERIAL_SEP = "|---|---|---|---|---|---|";
 
@@ -256,7 +257,8 @@ export function planRoute(draft, route, lessonsBySubject, start) {
   const keptNumbers = kept.map((id) => Number(id.replace(/^C/, "")));
   let expected = keptNumbers.length > 0 ? Math.max(...keptNumbers) + 1 : 1;
 
-  for (const cycle of draft.cycles) {
+  for (let cycleIndex = 0; cycleIndex < draft.cycles.length; cycleIndex += 1) {
+    const cycle = draft.cycles[cycleIndex];
     const number = Number(cycle.id.replace(/^C/, ""));
     if (keptSet.has(cycle.id)) {
       const keptRow = keptRows.get(cycle.id);
@@ -286,7 +288,8 @@ export function planRoute(draft, route, lessonsBySubject, start) {
     };
     rows.push(row);
     cursor = addDays(row.end, 1);
-    if (draft.recovery !== null && draft.recovery !== undefined && number % draft.recovery.every === 0) {
+    const isLastCycle = cycleIndex === draft.cycles.length - 1;
+    if (!isLastCycle && draft.recovery !== null && draft.recovery !== undefined && number % draft.recovery.every === 0) {
       const recovery = {
         id: "恢复周",
         start: cursor,
@@ -383,6 +386,15 @@ export function renderCycles(text, rows) {
   return updated;
 }
 
+function materialColumns(material) {
+  return {
+    title: material.title ?? null,
+    shelf: material.shelf ?? null,
+    ref: material.ref ?? null,
+    practice: material.practice ?? null,
+  };
+}
+
 /** 周期表 + 每门资料的估算/所属周期。 */
 export function routeReport(draft, route, lessonsBySubject, start) {
   const report = planRoute(draft, route, lessonsBySubject, start);
@@ -405,7 +417,13 @@ export function routeReport(draft, route, lessonsBySubject, start) {
     }
     if (cycle === null) {
       report.problems.push(`「${material.subject}」不在路线里`);
-      materials.push({ subject: material.subject, cycle: null, lessons: null, weeks: null });
+      materials.push({
+        subject: material.subject,
+        cycle: null,
+        lessons: null,
+        weeks: null,
+        ...materialColumns(material),
+      });
       continue;
     }
     const found = lessonsBySubject ? lessonsBySubject.get(material.subject) : null;
@@ -416,6 +434,7 @@ export function routeReport(draft, route, lessonsBySubject, start) {
       cycle: cycle.id,
       lessons,
       weeks: lessons === null ? null : Math.ceil(lessons / perWeek),
+      ...materialColumns(material),
     });
   }
   return { ...report, materials };
@@ -585,12 +604,13 @@ function usage() {
     "  node route-draft.mjs save          <库根> <slug> [--json]",
     "  node route-draft.mjs set-material  <库根> <slug> --subject 名 --title T (--shelf S | --ref R) [--practice book|list|tutor] [--lessons N] [--json]",
     "  node route-draft.mjs unset-material <库根> <slug> --subject 名 [--json]",
+    "  node route-draft.mjs set-shape     <库根> <slug> [--cycle-weeks N] [--deep-per-week N] [--recovery-every N --recovery-weeks N | --no-recovery] [--json]",
     "  node route-draft.mjs candidates <库根> --subject 名 [--json]",
     "",
     "草稿放 <库根>/wiki/plans/.routes/<slug>.json。accept 只写 wiki/cycles/route.md：",
     "## Cycles 表里还没开始的周期 + ## 资料 表；已经在学的周期原样保留。",
     "from-route 从 wiki/cycles/route.md 生成草稿；save 从标准输入读草稿 JSON；",
-    "set-material / unset-material 改草稿里的资料，都不写 route.md。",
+    "set-material / unset-material 改草稿里的资料，set-shape 改周期长度 / 深度块 / 恢复周，都不写 route.md。",
     "candidates 列出库里和书房里这门的候选资料，只读，不写任何文件。",
     "",
     "选项：",
@@ -603,24 +623,49 @@ function usage() {
     "  --ref R             库里的文件路径",
     "  --practice P        book / list / tutor",
     "  --lessons N         课次数（正整数）",
+    "  --cycle-weeks N     每个周期的周数（正整数）",
+    "  --recovery-every N  每几个周期后排恢复周（正整数）",
+    "  --recovery-weeks N  恢复周几周（正整数）",
+    "  --no-recovery       不排恢复周",
     "  --json              输出机器可读结果",
   ].join("\n");
 }
 
-function localDate() {
-  const now = new Date();
+function formatDate(date) {
   const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
+
+function localDate() {
+  return formatDate(new Date());
+}
+
+const OPTION_KEYS = new Map([
+  ["today", "today"],
+  ["slug", "slug"],
+  ["deep-per-week", "deepPerWeek"],
+  ["cycle-weeks", "cycleWeeks"],
+  ["recovery-every", "recoveryEvery"],
+  ["recovery-weeks", "recoveryWeeks"],
+  ["subject", "subject"],
+  ["title", "title"],
+  ["shelf", "shelf"],
+  ["ref", "ref"],
+  ["practice", "practice"],
+  ["lessons", "lessons"],
+]);
 
 function parseArgs(argv) {
   const positional = [];
   const options = {};
-  const valued = ["today", "slug", "deep-per-week", "subject", "title", "shelf", "ref", "practice", "lessons"];
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === "--json") {
       options.json = true;
+      continue;
+    }
+    if (token === "--no-recovery") {
+      options.noRecovery = true;
       continue;
     }
     if (!token.startsWith("--")) {
@@ -630,7 +675,7 @@ function parseArgs(argv) {
     const body = token.slice(2);
     const eq = body.indexOf("=");
     const name = eq === -1 ? body : body.slice(0, eq);
-    if (!valued.includes(name)) fail(`未知选项：${token}`, 2);
+    if (!OPTION_KEYS.has(name)) fail(`未知选项：${token}`, 2);
     let value;
     if (eq === -1) {
       value = argv[i + 1];
@@ -639,7 +684,7 @@ function parseArgs(argv) {
       value = body.slice(eq + 1);
     }
     if (value === undefined) fail(`选项 ${token} 需要一个值`, 2);
-    options[name === "deep-per-week" ? "deepPerWeek" : name] = value;
+    options[OPTION_KEYS.get(name)] = value;
   }
   return { positional, options };
 }
@@ -676,12 +721,14 @@ async function commandList(vault, options) {
       const filled = new Set(
         draft.materials.map((item) => item.subject).filter((subject) => subjects.has(subject)),
       ).size;
+      const file = await stat(routeFile(vault, slug));
       entries.push({
         slug,
         title: draft.title,
         cycles: draft.cycles.length,
         filled,
         subjects: subjects.size,
+        updated: formatDate(file.mtime),
       });
     } catch (error) {
       entries.push({ slug, error: error instanceof Error ? error.message : String(error) });
@@ -722,10 +769,36 @@ function diffLines(diff) {
   return lines;
 }
 
+function shapeSource(source) {
+  const lines = {};
+  const raw = source.lines;
+  if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
+    for (const key of SOURCE_LINE_KEYS) {
+      const value = raw[key];
+      if (isPositiveInt(value) || (typeof value === "string" && value.trim() !== "")) lines[key] = value;
+    }
+  }
+  const missed = Array.isArray(source.missed)
+    ? source.missed.filter((item) => typeof item === "string" && item.trim() !== "")
+    : [];
+  return { ref: source.ref, lines, missed };
+}
+
 async function commandShow(vault, slug, options, today) {
   const draft = await readDraft(vault, slug);
   const { route, report } = await reportFor(vault, draft, today);
-  const data = { slug, title: draft.title, ...report, diff: routeDiff(draft, route) };
+  const data = {
+    slug,
+    title: draft.title,
+    shape: {
+      cycleWeeks: draft.cycleWeeks,
+      deepPerWeek: draft.deepPerWeek,
+      recovery: draft.recovery ?? null,
+    },
+    source: shapeSource(draft.source),
+    ...report,
+    diff: routeDiff(draft, route),
+  };
   output(options, data, () => showText(data));
 }
 
@@ -878,6 +951,47 @@ async function commandUnsetMaterial(vault, slug, options) {
   output(options, { ok: true, slug, subject }, () => `草稿 ${slug} 已去掉资料 ${subject}。`);
 }
 
+async function commandSetShape(vault, slug, options) {
+  const hasCycleWeeks = options.cycleWeeks !== undefined;
+  const hasDeep = options.deepPerWeek !== undefined;
+  const hasEvery = options.recoveryEvery !== undefined;
+  const hasWeeks = options.recoveryWeeks !== undefined;
+  const noRecovery = options.noRecovery === true;
+  if (!hasCycleWeeks && !hasDeep && !hasEvery && !hasWeeks && !noRecovery) {
+    fail("set-shape 至少要改一项", 2);
+  }
+  if (hasEvery !== hasWeeks) {
+    fail("set-shape 的 --recovery-every 和 --recovery-weeks 要一起给", 2);
+  }
+  if (noRecovery && (hasEvery || hasWeeks)) {
+    fail("set-shape 的 --no-recovery 不能和恢复周一起给", 2);
+  }
+  const shape = {};
+  if (hasCycleWeeks) {
+    const cycleWeeks = Number(options.cycleWeeks);
+    if (!isPositiveInt(cycleWeeks)) fail(`--cycle-weeks 必须是正整数：${options.cycleWeeks}`, 2);
+    shape.cycleWeeks = cycleWeeks;
+  }
+  if (hasDeep) {
+    const deepPerWeek = Number(options.deepPerWeek);
+    if (!isPositiveInt(deepPerWeek)) fail(`--deep-per-week 必须是正整数：${options.deepPerWeek}`, 2);
+    shape.deepPerWeek = deepPerWeek;
+  }
+  if (noRecovery) {
+    shape.recovery = null;
+  } else if (hasEvery) {
+    const every = Number(options.recoveryEvery);
+    if (!isPositiveInt(every)) fail(`--recovery-every 必须是正整数：${options.recoveryEvery}`, 2);
+    const weeks = Number(options.recoveryWeeks);
+    if (!isPositiveInt(weeks)) fail(`--recovery-weeks 必须是正整数：${options.recoveryWeeks}`, 2);
+    shape.recovery = { every, weeks };
+  }
+  const draft = await readDraft(vault, slug);
+  const next = setShape(draft, shape);
+  await writeDraft(vault, slug, next);
+  output(options, { ok: true, slug }, () => `已改路线草稿 ${slug} 的周期设置。`);
+}
+
 function candidateLine(item) {
   if (item.shelf === null) return `《${item.title}》 · 库里有 · 没登记`;
   const parts = [`《${item.title}》`, "书房有", item.hasToc ? "有目录" : "没目录"];
@@ -937,6 +1051,10 @@ async function main() {
     const slug = positional[1];
     if (!slug) fail("unset-material 需要 slug", 2);
     await commandUnsetMaterial(vault, slug, options);
+  } else if (command === "set-shape") {
+    const slug = positional[1];
+    if (!slug) fail("set-shape 需要 slug", 2);
+    await commandSetShape(vault, slug, options);
   } else if (command === "candidates") {
     await commandCandidates(vault, options);
   } else {

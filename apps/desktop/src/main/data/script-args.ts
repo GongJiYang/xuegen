@@ -42,6 +42,7 @@ export type ScriptCallKind =
   | "route.fromRoute"
   | "route.setMaterial"
   | "route.unsetMaterial"
+  | "route.setShape"
   | "route.accept"
   | "route.drop"
   | "shelf.overview"
@@ -121,6 +122,7 @@ export function scriptCallFor(request: DataRequest, vault: string): ScriptCall |
     case "route.fromRoute":
     case "route.setMaterial":
     case "route.unsetMaterial":
+    case "route.setShape":
     case "route.accept":
     case "route.drop":
       return { script: "plan-intake/route-draft.mjs", args: routeDraftArgs(vault, request) };

@@ -101,6 +101,49 @@ describe("routeDraftArgs", () => {
     ]);
   });
 
+  it("route.setShape passes the recovery weeks", () => {
+    expect(
+      routeDraftArgs(vault, {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 7, deepPerWeek: 4, recovery: { every: 2, weeks: 1 } },
+      }),
+    ).toEqual([
+      "set-shape",
+      vault,
+      "current-route",
+      "--cycle-weeks",
+      "7",
+      "--deep-per-week",
+      "4",
+      "--recovery-every",
+      "2",
+      "--recovery-weeks",
+      "1",
+      "--json",
+    ]);
+  });
+
+  it("route.setShape turns recovery off when it is null", () => {
+    expect(
+      routeDraftArgs(vault, {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 8, deepPerWeek: 6, recovery: null },
+      }),
+    ).toEqual([
+      "set-shape",
+      vault,
+      "current-route",
+      "--cycle-weeks",
+      "8",
+      "--deep-per-week",
+      "6",
+      "--no-recovery",
+      "--json",
+    ]);
+  });
+
   it("route.unsetMaterial passes the subject", () => {
     expect(
       routeDraftArgs(vault, { kind: "route.unsetMaterial", slug: "current-route", subject: "离散" }),

@@ -215,7 +215,7 @@ test("cycleWeeksFor：两门 15 / 14 次、每周 4 个深度块 → 8 周；缺
 
 // ---- 3：planRoute ----
 
-test("planRoute：保留 C1 原行、C2 从 12-25 开始、每 2 个周期后插恢复周", () => {
+test("planRoute：保留 C1 原行、C2 从 12-25 开始、每 2 个周期后插恢复周（末尾不插）", () => {
   const draft = baseDraft();
   const lessons = new Map([
     ["数据结构与算法", 14],
@@ -226,14 +226,13 @@ test("planRoute：保留 C1 原行、C2 从 12-25 开始、每 2 个周期后插
   const report = planRoute(draft, routeWithText(), lessons, "2027-01-04");
   assert.deepEqual(report.kept, ["C1"]);
   assert.match(report.rows[0].line, /\[\[cycles\/c1\\\|C1\]\]/);
-  assert.deepEqual(report.rows.map((row) => row.id), ["C1", "C2", "恢复周", "C3", "C4", "恢复周"]);
+  assert.deepEqual(report.rows.map((row) => row.id), ["C1", "C2", "恢复周", "C3", "C4"]);
   assert.equal(report.rows[1].start, "2026-12-25");
   assert.equal(report.rows[1].end, "2027-02-11");
   assert.equal(report.rows[2].start, "2027-02-12");
   assert.equal(report.rows[2].end, "2027-02-18");
   assert.equal(report.rows[3].start, "2027-02-19");
   assert.equal(report.rows[4].start, "2027-04-02");
-  assert.equal(report.rows[5].start, "2027-05-21");
   assert.deepEqual(report.problems, []);
 });
 
@@ -261,14 +260,24 @@ test("planRoute：路线里草稿没写的周期进 notes（连续写区间）�
   assert.ok(!full.notes.some((note) => note.includes("不在这份草稿里")), full.notes.join("\n"));
 });
 
-test("planRoute：没有 route 时从传入 start 排 C1 / C2 并插恢复周", () => {
+test("planRoute：没有 route 时从传入 start 排 C1 / C2，最后一个周期后不插恢复周", () => {
   const draft = baseDraft({ cycles: baseDraft().cycles.slice(0, 2) });
   const report = planRoute(draft, null, new Map(), "2027-01-04");
   assert.deepEqual(report.kept, []);
-  assert.deepEqual(report.rows.map((row) => row.id), ["C1", "C2", "恢复周"]);
+  assert.deepEqual(report.rows.map((row) => row.id), ["C1", "C2"]);
   assert.equal(report.rows[0].start, "2027-01-04");
   assert.equal(report.rows[0].end, "2027-02-21");
   assert.equal(report.rows[1].start, "2027-02-22");
+});
+
+test("planRoute：最后一个周期后面不排恢复周，中间的照旧", () => {
+  const four = baseDraft({ materials: [] });
+  const fourReport = planRoute(four, null, new Map(), "2027-01-04");
+  assert.deepEqual(fourReport.rows.map((row) => row.id), ["C1", "C2", "恢复周", "C3", "C4"]);
+
+  const three = baseDraft({ materials: [], cycles: baseDraft().cycles.slice(0, 3) });
+  const threeReport = planRoute(three, null, new Map(), "2027-01-04");
+  assert.deepEqual(threeReport.rows.map((row) => row.id), ["C1", "C2", "恢复周", "C3"]);
 });
 
 // ---- 4：renderCycles ----
@@ -282,12 +291,13 @@ test("renderCycles：保留 C1 原行、更新 frontmatter end、Cycles 外的�
   const report = planRoute(draft, routeWithText(), lessons, "2027-01-04");
   const text = renderCycles(ROUTE, report.rows);
   assert.match(text, /^\| \[\[cycles\/c1\\\|C1\]\] \| 2026-11-06 \|/m);
-  assert.match(text, /^end: 2027-05-20$/m);
+  assert.match(text, /^end: 2027-05-13$/m);
   assert.ok(text.includes("## Overview\n\n两年计划。"));
   assert.ok(text.includes("## 资料\n\n| 科目 | 周期 | 主线 | 练习 | 课次 |"));
   assert.ok(text.includes("## Log\n- 2026-11-06: 建立"));
   assert.match(text, /^\| C2 \| 2026-12-25 \| 2027-01-28 \| 数据结构与算法、C 与系统编程 \| 计算机体系结构、计算理论 \| 未开始 \|$/m);
   assert.match(text, /^\| 恢复周 \| 2027-01-29 \| 2027-02-04 \| — \| — \| \|$/m);
+  assert.match(text, /^\| C4 \| 2027-03-26 \| 2027-05-13 \|[^\n]*\n\n## 资料$/m);
   assert.ok(!text.includes("| C2 | 2026-12-25 | 2027-02-11 |"), "新周期不能沿用旧日期");
 });
 
@@ -316,6 +326,26 @@ test("CLI：show 估算课次，accept 只写 route.md 的周期表 / 资料表 
   assert.match(text, /^\| 计算理论 \| C3 \| Sipser 计算理论导引· raw\/library\/计算理论\/sipser\.pdf \| 书里的习题 \| 待估 \|$/m);
   assert.match(text, /^- 2026-12-08: 导入路线《计算机知识体系 v19》：新排 3 个周期，资料 2 门$/m);
   assert.equal(existsSync(join(vault, "wiki", "plans", ".routes", "cs-v19.json")), false);
+});
+
+test("CLI：没有现成路线时 show / accept 都不在最后一个周期后多排恢复周", async () => {
+  const vault = await makeVault();
+  await writeDraft(vault, "cs-v20", baseDraft({ materials: [] }));
+
+  const shown = await jsonP(["show", vault, "cs-v20", "--today", "2026-12-08"]);
+  assert.deepEqual(shown.rows.map((row) => row.id), ["C1", "C2", "恢复周", "C3", "C4"]);
+  const lastEnd = shown.rows[shown.rows.length - 1].end;
+
+  const accepted = await jsonP(["accept", vault, "cs-v20", "--today", "2026-12-08"]);
+  assert.equal(accepted.ok, true);
+  const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  const ids = text.split("\n").flatMap((line) => {
+    if (/^\|\s*恢复周\s*\|/.test(line)) return ["恢复周"];
+    const cycle = /^\|\s*(?:\[\[[^\]|]*\|)?(C\d+)\]?\s*\|/.exec(line);
+    return cycle ? [cycle[1]] : [];
+  });
+  assert.deepEqual(ids, ["C1", "C2", "恢复周", "C3", "C4"]);
+  assert.match(text, new RegExp(`^end: ${lastEnd}$`, "m"));
 });
 
 test("CLI：有 problem 的草稿 accept 退出码 1、route.md 不变", async () => {
@@ -556,6 +586,116 @@ test("CLI：show --json 带 diff（只比没开始的周期）", async () => {
     added: ["C5"],
     removed: [],
   });
+});
+
+test("CLI：show --json 带周期设置、出处行号、没读出来的、资料四栅；没写的给空", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE, "utf8");
+  const draft = baseDraft({
+    source: {
+      ref: "raw/library/计算机知识体系.md",
+      lines: { cycles: "143-156", cycleWeeks: 204, extra: 9 },
+      missed: ["专项主线（第 213 行起）", "", "  "],
+    },
+  });
+  await writeDraft(vault, "cs-v19", draft);
+
+  const shown = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
+  assert.deepEqual(shown.shape, {
+    cycleWeeks: 7,
+    deepPerWeek: 4,
+    recovery: { every: 2, weeks: 1 },
+  });
+  assert.deepEqual(shown.source, {
+    ref: "raw/library/计算机知识体系.md",
+    lines: { cycles: "143-156", cycleWeeks: 204 },
+    missed: ["专项主线（第 213 行起）"],
+  });
+  const algo = shown.materials.find((item) => item.subject === "数据结构与算法");
+  assert.equal(algo.title, "算法（第 4 版）");
+  assert.equal(algo.shelf, "algo");
+  assert.equal(algo.ref, null);
+  assert.equal(algo.practice, "book");
+  const theory = shown.materials.find((item) => item.subject === "计算理论");
+  assert.equal(theory.title, "Sipser 计算理论导引");
+  assert.equal(theory.shelf, null);
+  assert.equal(theory.ref, "raw/library/计算理论/sipser.pdf");
+  assert.equal(theory.practice, "book");
+
+  await writeDraft(vault, "bare", baseDraft({ recovery: null }));
+  const bare = await jsonP(["show", vault, "bare", "--today", "2026-12-08"]);
+  assert.deepEqual(bare.shape, { cycleWeeks: 7, deepPerWeek: 4, recovery: null });
+  assert.deepEqual(bare.source, { ref: "raw/library/计算机知识体系.md", lines: {}, missed: [] });
+});
+
+test("CLI：list --json 每条正常草稿带本地日期 updated，读坏的条目不带", async () => {
+  const vault = await makeVault();
+  await writeDraft(vault, "cs-v19", baseDraft());
+  await writeFile(join(vault, "wiki", "plans", ".routes", "broken.json"), "{oops", "utf8");
+
+  const listed = await jsonP(["list", vault]);
+  const good = listed.find((entry) => entry.slug === "cs-v19");
+  assert.match(good.updated, /^\d{4}-\d{2}-\d{2}$/);
+  const bad = listed.find((entry) => entry.slug === "broken");
+  assert.equal(bad.updated, undefined);
+  assert.equal(typeof bad.error, "string");
+});
+
+test("CLI：set-shape 改周期长度 / 深度块 / 恢复周，不写 route.md；参数不对退出 2", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  const routePath = join(vault, "wiki", "cycles", "route.md");
+  await writeFile(routePath, ROUTE, "utf8");
+  await writeDraft(vault, "cs-v19", baseDraft());
+
+  const changed = await jsonP([
+    "set-shape",
+    vault,
+    "cs-v19",
+    "--cycle-weeks",
+    "8",
+    "--deep-per-week",
+    "6",
+  ]);
+  assert.deepEqual(changed, { ok: true, slug: "cs-v19" });
+  const shown = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
+  assert.deepEqual(shown.shape, {
+    cycleWeeks: 8,
+    deepPerWeek: 6,
+    recovery: { every: 2, weeks: 1 },
+  });
+  assert.equal(await readFile(routePath, "utf8"), ROUTE);
+
+  const text = await p(["set-shape", vault, "cs-v19", "--recovery-every", "3", "--recovery-weeks", "2"]);
+  assert.equal(text.stdout.trim(), "已改路线草稿 cs-v19 的周期设置。");
+  const recovery = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
+  assert.deepEqual(recovery.shape.recovery, { every: 3, weeks: 2 });
+  assert.equal(recovery.shape.cycleWeeks, 8);
+
+  const cleared = await jsonP(["set-shape", vault, "cs-v19", "--no-recovery"]);
+  assert.deepEqual(cleared, { ok: true, slug: "cs-v19" });
+  const after = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
+  assert.equal(after.shape.recovery, null);
+  assert.equal(after.shape.cycleWeeks, 8);
+  assert.equal(await readFile(routePath, "utf8"), ROUTE);
+
+  const bad = [
+    [],
+    ["--recovery-every", "3"],
+    ["--recovery-weeks", "1"],
+    ["--no-recovery", "--recovery-every", "3", "--recovery-weeks", "1"],
+    ["--cycle-weeks", "0"],
+    ["--cycle-weeks", "-2"],
+    ["--deep-per-week", "abc"],
+    ["--recovery-every", "0", "--recovery-weeks", "1"],
+    ["--recovery-every", "2", "--recovery-weeks", "0"],
+  ];
+  for (const args of bad) {
+    const failed = await p(["set-shape", vault, "cs-v19", ...args], { expectFail: true });
+    assert.equal(failed.code, 2, args.join(" "));
+  }
+  assert.deepEqual(JSON.parse(await readFile(join(vault, "wiki", "plans", ".routes", "cs-v19.json"), "utf8")).cycleWeeks, 8);
 });
 
 test("CLI：candidates 列出书房和库里的资料；缺 --subject 退出 2", async () => {

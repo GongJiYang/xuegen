@@ -102,6 +102,16 @@ describe("isDataRequest", () => {
         },
       },
       { kind: "route.unsetMaterial", slug: "current-route", subject: "离散" },
+      {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 7, deepPerWeek: 4, recovery: { every: 2, weeks: 1 } },
+      },
+      {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 12, deepPerWeek: 20, recovery: null },
+      },
       { kind: "route.accept", slug: "current-route", today: "2026-12-10" },
       { kind: "route.drop", slug: "current-route" },
       { kind: "history.list", days: 30 },
@@ -283,6 +293,26 @@ describe("isDataRequest", () => {
       { kind: "route.unsetMaterial", slug: "current-route" },
       { kind: "route.unsetMaterial", slug: "current-route", subject: "   " },
       { kind: "route.setMaterial", slug: "current-route" },
+      {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 0, deepPerWeek: 4, recovery: null },
+      },
+      {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 7, deepPerWeek: 4, recovery: { every: 2 } },
+      },
+      {
+        kind: "route.setShape",
+        slug: "Current_Route",
+        shape: { cycleWeeks: 7, deepPerWeek: 4, recovery: null },
+      },
+      {
+        kind: "route.setShape",
+        slug: "current-route",
+        shape: { cycleWeeks: 7, deepPerWeek: 4 },
+      },
       {
         kind: "route.setMaterial",
         slug: "current-route",
