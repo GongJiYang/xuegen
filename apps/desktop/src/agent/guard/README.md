@@ -1,6 +1,6 @@
 # guard — 工具层权限拦截（路线阶段 2）
 
-按会话角色（总控 / 课程 / 自由）在 Pi 的 `tool_call` 钩子里检查 read / grep / find / ls / write / edit / bash / course_close / course_plan / cycle_open / calendar_write，清单写死在代码里（AuthBench：权限不交给模型生成）。被拦时把中文原因返回给模型并写一行审计；不弹框（界面讨论后再做）。
+按会话角色（总控 / 课程 / 自由）在 Pi 的 `tool_call` 钩子里检查 read / grep / find / ls / write / edit / bash / course_close / course_plan / cycle_open / calendar_write / cards_info / anki_push，清单写死在代码里（AuthBench：权限不交给模型生成）。被拦时把中文原因返回给模型并写一行审计；不弹框（界面讨论后再做）。
 
 模块：
 

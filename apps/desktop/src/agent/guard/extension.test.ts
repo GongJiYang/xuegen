@@ -674,7 +674,7 @@ describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2�
   const marked = "原书《injected-notes》";
   const tainted = (): Taint => ({ marked });
 
-  it.each(["write", "edit", "course_close", "calendar_write"])(
+  it.each(["write", "edit", "course_close", "calendar_write", "anki_push"])(
     "tainted 时 %s 被拦，原因就是 taintReason",
     (toolName) => {
       const taint = tainted();
@@ -699,6 +699,7 @@ describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2�
     for (const event of [
       { type: "tool_call", toolCallId: "41", toolName: "read", input: { path: "/vault/wiki/shelf/x.md" } },
       { type: "tool_call", toolCallId: "42", toolName: "shelf_info", input: {} },
+      { type: "tool_call", toolCallId: "43", toolName: "cards_info", input: {} },
     ] satisfies ToolCallEvent[]) {
       expect(guard.call(event)).toBeUndefined();
     }

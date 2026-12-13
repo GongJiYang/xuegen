@@ -44,6 +44,8 @@ import { createCoursePlanExtension } from "./tools/course-plan-tool.js";
 import { createCycleInfoExtension } from "./tools/cycle-info-tool.js";
 import { createCycleOpenExtension } from "./tools/cycle-open-tool.js";
 import { createShelfInfoExtension } from "./tools/shelf-info-tool.js";
+import { createCardsInfoExtension } from "./tools/cards-info-tool.js";
+import { createAnkiPushExtension } from "./tools/anki-push-tool.js";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { CommandInfo, ModelInfo, SessionRole } from "../shared/protocol.js";
 
@@ -210,6 +212,8 @@ export async function createXuegenSession(
       { name: "ask-user", factory: createAskUserExtension() },
       { name: "cycle-info", factory: createCycleInfoExtension({ repo: repoRoot, home }) },
       { name: "shelf-info", factory: createShelfInfoExtension({ repo: repoRoot, home }) },
+      { name: "cards-info", factory: createCardsInfoExtension({ repo: repoRoot, home }) },
+      { name: "anki-push", factory: createAnkiPushExtension({ repo: repoRoot, home }) },
       { name: "book-pages", factory: createBookPagesExtension({ home }) },
       { name: "tool-search", factory: createToolSearchExtension() },
       { name: "mcp", factory: createMcpExtension() },

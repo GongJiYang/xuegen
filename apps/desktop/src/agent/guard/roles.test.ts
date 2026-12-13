@@ -872,8 +872,8 @@ describe("decide — ask_user：所有角色都放行（#196）", () => {
   });
 });
 
-describe("decide — cycle_info / shelf_info / book_pages：所有角色都放行（#193）", () => {
-  it("lets every role call the three read-only tools", () => {
+describe("decide — cycle_info / shelf_info / book_pages / cards_info：所有角色都放行（#193）", () => {
+  it("lets every role call the four read-only tools", () => {
     // 三个工具只读（周期查询、书房查询、读原书 PDF），领域会话也要用它们读原书页，
     // 所以不能用角色清单拦；参数形状由工具自己抛中文错。
     const everyRole: SessionRole[] = [
@@ -886,6 +886,7 @@ describe("decide — cycle_info / shelf_info / book_pages：所有角色都放�
     const calls: [string, Record<string, unknown>][] = [
       ["cycle_info", { action: "day", date: "2026-11-17" }],
       ["shelf_info", { action: "today" }],
+      ["cards_info", {}],
       ["book_pages", { book: "epp", from: 1, to: 10 }],
     ];
     for (const role of everyRole) {
@@ -893,6 +894,27 @@ describe("decide — cycle_info / shelf_info / book_pages：所有角色都放�
         const decision = decide(role, tool, input, roots, canon, nothing);
         expect(decision.allow, `${roleLabelOf(role)} ${tool}: ${decision.reason}`).toBe(true);
         expect(decision.reason, `${roleLabelOf(role)} ${tool}`).toBe("");
+      }
+    }
+  });
+});
+
+describe("decide — anki_push：领域会话拒，其余角色放行（#193）", () => {
+  it("refuses the read-only domain session, pointing at 总控 and the course session", () => {
+    const domain: SessionRole = { kind: "domain", subject: "programming-paradigms" };
+    for (const input of [{}, { dryRun: true }]) {
+      const decision = decide(domain, "anki_push", input, roots, canon, nothing);
+      expect(decision.allow, JSON.stringify(input)).toBe(false);
+      expect(decision.reason).toBe("领域会话（programming-paradigms）只读：不同步 Anki；要同步请回总控或那门课的会话。");
+    }
+  });
+
+  it("lets 总控 and the course session push to Anki", () => {
+    for (const role of [roles.control as SessionRole, roles.course as SessionRole]) {
+      for (const input of [{}, { dryRun: true }]) {
+        const decision = decide(role, "anki_push", input, roots, canon, nothing);
+        expect(decision.allow, `${roleLabelOf(role)} ${JSON.stringify(input)}: ${decision.reason}`).toBe(true);
+        expect(decision.reason).toBe("");
       }
     }
   });

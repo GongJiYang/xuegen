@@ -69,6 +69,8 @@ const GUARDED_TOOLS = new Set([
   "course_plan",
   "cycle_open",
   "calendar_write",
+  "cards_info",
+  "anki_push",
 ]);
 /** How the audit line marks a call the lists do not cover. */
 const PASS_THROUGH = "这个工具不在权限清单里，默认放行（待界面阶段收紧）";
