@@ -21,6 +21,7 @@ export interface PyramidNode {
 
 export interface PyramidOptions {
   focus?: string | "auto";
+  expandDone?: readonly string[];
 }
 
 export interface PyramidTree {
@@ -154,10 +155,37 @@ function autoFocus(nodes: PyramidNode[]): string | null {
   return done === undefined ? null : done.key;
 }
 
-function collapseOthers(nodes: PyramidNode[], focus: string | "auto"): PyramidNode[] {
+function foldDoneSections(node: PyramidNode, expanded: readonly string[]): PyramidNode {
+  const doneKey = `${node.key}-done`;
+  if (expanded.includes(doneKey)) return node;
+  const now = node.children.filter((child) => child.state === "now");
+  const done = node.children.filter((child) => child.state === "done");
+  if (now.length === 0 || done.length === 0) return node;
+  return {
+    ...node,
+    children: [
+      {
+        key: doneKey,
+        label: pyramidStrings.doneSections(done.length),
+        level: 2,
+        state: "done",
+        children: [],
+        expandable: true,
+      },
+      ...now,
+    ],
+  };
+}
+
+function collapseOthers(
+  nodes: PyramidNode[],
+  focus: string | "auto",
+  expandDone: readonly string[],
+): PyramidNode[] {
   const target = focus === "auto" ? autoFocus(nodes) : focus;
   return nodes.map((node) => {
-    if (node.key === target || node.state === "todo" || node.children.length === 0) return node;
+    if (node.key === target) return foldDoneSections(node, expandDone);
+    if (node.state === "todo" || node.children.length === 0) return node;
     const count = countConcepts(node);
     return {
       ...node,
@@ -206,7 +234,10 @@ export function pyramidTree(
   const root =
     options.focus === undefined
       ? full
-      : { ...full, children: collapseOthers(full.children, options.focus) };
+      : {
+          ...full,
+          children: collapseOthers(full.children, options.focus, options.expandDone ?? []),
+        };
   return {
     root,
     lessonsDone,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import rough from "roughjs";
 import {
   LEVEL_Y,
@@ -218,18 +218,33 @@ export function PyramidChart({
   const layout = layoutPyramid(tree.root, measure);
   const levels = [...new Set(layout.nodes.map((item) => item.node.level))].sort((a, b) => a - b);
   const wrap = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number | null>(null);
   const now = layout.nodes.find((item) => item.node.state === "now");
   const nowCenter = now === undefined ? null : now.x + now.w / 2;
   useEffect(() => {
     const element = wrap.current;
-    if (!scrollToNow || nowCenter === null || element === null) return;
+    if (!fit || element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry === undefined) return;
+      setContainerWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [fit]);
+  const scale = (containerWidth ?? Infinity) / layout.width;
+  const shrink = fit && scale >= 0.8;
+  const scroll = fit ? !shrink : scrollToNow;
+  useEffect(() => {
+    const element = wrap.current;
+    if (!scroll || nowCenter === null || element === null) return;
     element.scrollLeft = nowCenter - element.clientWidth / 2;
-  }, [scrollToNow, nowCenter]);
+  }, [scroll, nowCenter]);
   return (
     <div className="bear-pyr-wrap" ref={wrap}>
       <svg
         className="bear-pyr"
-        width={fit ? "100%" : layout.width}
+        width={shrink ? "100%" : layout.width}
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         role="img"

@@ -271,6 +271,7 @@ describe("StudyPanel 结构 tab", () => {
     expect(container.querySelector("svg.bear-pyr")).not.toBeNull();
     expect(pyramidMock.usePyramid).toHaveBeenCalledWith("discrete-math", "离散数学", {
       focus: "auto",
+      expandDone: [],
     });
   });
 

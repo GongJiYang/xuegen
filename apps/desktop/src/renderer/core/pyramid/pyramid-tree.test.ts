@@ -364,3 +364,77 @@ describe("pyramidTree：只展开一章", () => {
     expect(tree.root.children.map((node) => node.children.length)).toEqual([1, 1, 3, 4, 0]);
   });
 });
+
+describe("pyramidTree：聚焦章里学过的节折起来", () => {
+  const EIGHT = chap(
+    "Ch4",
+    "基本证明",
+    [
+      sec("§4.1", "证明方法", [mark("D1", "2026-12-12", "done")]),
+      sec("§4.2", "反证法", [mark("D2", "2026-12-12", "done")]),
+      sec("§4.3", "穷举", [mark("D3", "2026-12-12", "done")]),
+      sec("§4.4", "构造", [mark("D4", "2026-12-12", "done")]),
+      sec("§4.5", "归纳", [mark("D5", TODAY, "planned")]),
+      sec("§4.6", "强归纳", [mark("D6", TODAY, "planned")]),
+      sec("§4.7", "良序", [mark("D7", TODAY, "planned")]),
+      sec("§4.8", "递归", [mark("D8", TODAY, "planned")]),
+    ],
+    "partial",
+  );
+
+  function focused(expandDone?: readonly string[]): NonNullable<ReturnType<typeof pyramidTree>> {
+    return pyramidTree(
+      view(course({ chapters: [chapters()[0]!, EIGHT] })),
+      "离散数学",
+      TODAY,
+      expandDone === undefined ? { focus: "auto" } : { focus: "auto", expandDone },
+    )!;
+  }
+
+  it("auto 聚焦今天那章：学过的节合成「已学 n 节」，排在今天要上的节前面", () => {
+    const ch4 = focused().root.children[1]!;
+    expect(
+      ch4.children.map((node) => [
+        node.key,
+        node.label,
+        node.level,
+        node.state,
+        node.children.length,
+        node.expandable,
+      ]),
+    ).toEqual([
+      ["ch-Ch4 基本证明-done", "已学 4 节", 2, "done", 0, true],
+      ["sec-§4.5 归纳", "§4.5 归纳", 2, "now", 0, undefined],
+      ["sec-§4.6 强归纳", "§4.6 强归纳", 2, "now", 0, undefined],
+      ["sec-§4.7 良序", "§4.7 良序", 2, "now", 0, undefined],
+      ["sec-§4.8 递归", "§4.8 递归", 2, "now", 0, undefined],
+    ]);
+  });
+
+  it("expandDone 含这个节点时学过的节照原样列出来", () => {
+    const ch4 = focused(["ch-Ch4 基本证明-done"]).root.children[1]!;
+    expect(ch4.children.map((node) => node.key)).toEqual([
+      "sec-§4.1 证明方法",
+      "sec-§4.2 反证法",
+      "sec-§4.3 穷举",
+      "sec-§4.4 构造",
+      "sec-§4.5 归纳",
+      "sec-§4.6 强归纳",
+      "sec-§4.7 良序",
+      "sec-§4.8 递归",
+    ]);
+    expect(ch4.children.some((node) => node.key.endsWith("-done"))).toBe(false);
+  });
+
+  it("聚焦一个学过的章：节照旧全列，不折", () => {
+    const one = pyramidTree(
+      view(course({ chapters: [chapters()[0]!, EIGHT] })),
+      "离散数学",
+      TODAY,
+      { focus: "ch-Ch1 命题" },
+    )!;
+    expect(one.root.children[0]!.children.map((node) => node.key)).toEqual(["sec-§1.2 集合"]);
+    expect(one.root.children[0]!.children.some((node) => node.key.endsWith("-done"))).toBe(false);
+    expect(one.root.children[1]!.children).toEqual([]);
+  });
+});

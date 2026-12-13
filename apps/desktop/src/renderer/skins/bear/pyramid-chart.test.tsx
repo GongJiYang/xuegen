@@ -1,10 +1,38 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { PyramidTree } from "../../core/pyramid/pyramid-tree.js";
 import { pyramidStrings } from "../../core/pyramid/strings.js";
 import { PyramidChart } from "./pyramid-chart.js";
 
-afterEach(cleanup);
+class SizedObserver {
+  static instances: SizedObserver[] = [];
+  constructor(private readonly callback: ResizeObserverCallback) {
+    SizedObserver.instances.push(this);
+  }
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): ResizeObserverEntry[] {
+    return [];
+  }
+  static report(width: number): void {
+    for (const observer of SizedObserver.instances) {
+      observer.callback(
+        [{ contentRect: { width } } as ResizeObserverEntry],
+        observer as unknown as ResizeObserver,
+      );
+    }
+  }
+}
+
+beforeEach(() => {
+  SizedObserver.instances = [];
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const TREE: PyramidTree = {
   root: {
@@ -168,6 +196,44 @@ describe("PyramidChart：只展开一章", () => {
     expect(button).not.toBeNull();
     fireEvent.click(button!);
     fireEvent.keyDown(button!, { key: "Enter" });
+  });
+});
+
+describe("PyramidChart：缩放有下限", () => {
+  function layoutWidth(): number {
+    const { container } = render(<PyramidChart tree={FOCUSED} />);
+    const width = Number(container.querySelector("svg.bear-pyr")?.getAttribute("width"));
+    cleanup();
+    return width;
+  }
+
+  it("容器宽是布局的 0.9 时按容器缩到 100%", () => {
+    const width = layoutWidth();
+    vi.stubGlobal("ResizeObserver", SizedObserver);
+    const { container } = render(<PyramidChart tree={FOCUSED} fit />);
+    act(() => SizedObserver.report(width * 0.9));
+    expect(container.querySelector("svg.bear-pyr")?.getAttribute("width")).toBe("100%");
+  });
+
+  it("容器宽只有布局的一半时按原尺寸画、横向滚到今天", () => {
+    const width = layoutWidth();
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => width / 2,
+    });
+    vi.stubGlobal("ResizeObserver", SizedObserver);
+    try {
+      const { container } = render(<PyramidChart tree={FOCUSED} fit />);
+      act(() => SizedObserver.report(width / 2));
+      expect(Number(container.querySelector("svg.bear-pyr")?.getAttribute("width"))).toBe(width);
+      const wrap = container.querySelector(".bear-pyr-wrap") as HTMLElement;
+      const now = [...container.querySelectorAll("text.bear-pyr-t")].find(
+        (item) => item.textContent === "Ch2 复合命题",
+      )!;
+      expect(wrap.scrollLeft).toBeCloseTo(Number(now.getAttribute("x")) - width / 4, 5);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+    }
   });
 });
 

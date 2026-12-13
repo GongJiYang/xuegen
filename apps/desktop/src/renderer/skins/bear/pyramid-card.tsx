@@ -28,14 +28,31 @@ function treeOf(resource: ReturnType<typeof usePyramid>): PyramidTree | null {
   return resource.state.status === "ready" ? resource.state.value : null;
 }
 
+function usePyramidFocus(): {
+  focus: string;
+  expandDone: string[];
+  pick: (key: string) => void;
+} {
+  const [focus, setFocus] = useState<string>("auto");
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const pick = (key: string): void => {
+    if (key.endsWith("-done")) {
+      setExpanded((previous) => new Set(previous).add(key));
+      return;
+    }
+    setFocus(key);
+  };
+  return { focus, expandDone: [...expanded], pick };
+}
+
 export function PyramidCard({
   subject,
 }: {
   subject: { id: string; title: string };
 }): ReactElement | null {
-  const [focus, setFocus] = useState<string>("auto");
+  const { focus, expandDone, pick } = usePyramidFocus();
   const [zoom, setZoom] = useState(false);
-  const resource = usePyramid(subject.id, subject.title, { focus });
+  const resource = usePyramid(subject.id, subject.title, { focus, expandDone });
   const [open, setOpen] = useState(readOpen);
   const tree = treeOf(resource);
   if (tree === null) return null;
@@ -54,7 +71,7 @@ export function PyramidCard({
           {pyramidStrings.expand}
         </button>
       </header>
-      {open && <PyramidChart fit tree={tree} onPick={setFocus} />}
+      {open && <PyramidChart fit tree={tree} onPick={pick} />}
       {zoom && <PyramidDialog subject={subject} onClose={() => setZoom(false)} />}
     </section>
   );
@@ -65,9 +82,9 @@ export function PyramidStudyBody({
 }: {
   subject: { id: string; title: string };
 }): ReactElement {
-  const [focus, setFocus] = useState<string>("auto");
+  const { focus, expandDone, pick } = usePyramidFocus();
   const [zoom, setZoom] = useState(false);
-  const tree = treeOf(usePyramid(subject.id, subject.title, { focus }));
+  const tree = treeOf(usePyramid(subject.id, subject.title, { focus, expandDone }));
   return (
     <div className="bear-study-body">
       {tree === null ? (
@@ -79,7 +96,7 @@ export function PyramidStudyBody({
               {pyramidStrings.expand}
             </button>
           </div>
-          <PyramidChart fit tree={tree} onPick={setFocus} />
+          <PyramidChart fit tree={tree} onPick={pick} />
           {zoom && <PyramidDialog subject={subject} onClose={() => setZoom(false)} />}
         </>
       )}

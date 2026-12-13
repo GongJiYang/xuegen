@@ -14,4 +14,5 @@ export const pyramidStrings = {
   open: "展开",
   close: "关闭",
   count: (n: number) => `（${n}）`,
+  doneSections: (n: number) => `已学 ${n} 节`,
 } as const;

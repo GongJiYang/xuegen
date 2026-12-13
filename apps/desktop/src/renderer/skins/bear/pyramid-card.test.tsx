@@ -124,6 +124,7 @@ describe("PyramidCard", () => {
     const { container } = render(<PyramidCard subject={SUBJECT} />);
     expect(pyramidMock.usePyramid).toHaveBeenCalledWith("discrete-math", "离散数学", {
       focus: "auto",
+      expandDone: [],
     });
     expect(container.querySelector(".bear-pyr-card")?.hasAttribute("data-open")).toBe(false);
     expect(screen.getByText(FULL.summary)).toBeTruthy();
@@ -170,6 +171,7 @@ describe("PyramidCard", () => {
     ]);
     expect(pyramidMock.usePyramid).toHaveBeenLastCalledWith("discrete-math", "离散数学", {
       focus: "ch-Ch1 命题",
+      expandDone: [],
     });
   });
 
@@ -184,6 +186,75 @@ describe("PyramidCard", () => {
     expect(texts(container)).toEqual(FOCUSED_TEXTS);
     await userEvent.click(within(dialog).getByRole("button", { name: pyramidStrings.close }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("PyramidCard：学过的节折起来", () => {
+  const MIXED: SubjectOutlineView = {
+    title: "离散数学",
+    courses: [
+      {
+        ...VIEW.courses[0]!,
+        chapters: [
+          {
+            label: "Ch2",
+            title: "复合命题",
+            from: 0,
+            to: 0,
+            state: "partial",
+            status: "",
+            donePages: 0,
+            sections: [
+              {
+                label: "§2.1",
+                title: "逻辑等价",
+                from: 0,
+                to: 0,
+                lessons: [{ id: "D1", date: "2026-12-10", dateLabel: "12-10", state: "done" }],
+                afterReads: [],
+                concepts: [],
+              },
+              {
+                label: "§2.2",
+                title: "蕴含",
+                from: 0,
+                to: 0,
+                lessons: [{ id: "D2", date: TODAY, dateLabel: "12-14", state: "planned" }],
+                afterReads: [],
+                concepts: [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    concepts: [],
+  };
+
+  function wireMixed(): void {
+    pyramidMock.usePyramid.mockImplementation(
+      (_subject: string | null, title: string, options?: { focus?: string }) => ({
+        state: { status: "ready", value: pyramidTree(MIXED, title, TODAY, options) },
+      }),
+    );
+  }
+
+  it("点「已学 n 节」把它展开成学过的节", () => {
+    wireMixed();
+    window.localStorage.setItem(OPEN_KEY, "1");
+    const { container } = render(<PyramidCard subject={SUBJECT} />);
+    expect(texts(container)).toEqual(["离散数学", "Ch2 复合命题", "已学 1 节", "§2.2 蕴含"]);
+    fireEvent.click(container.querySelector('g[role="button"]')!);
+    expect(texts(container)).toEqual([
+      "离散数学",
+      "Ch2 复合命题",
+      "§2.1 逻辑等价",
+      "§2.2 蕴含",
+    ]);
+    expect(pyramidMock.usePyramid).toHaveBeenLastCalledWith("discrete-math", "离散数学", {
+      focus: "auto",
+      expandDone: ["ch-Ch2 复合命题-done"],
+    });
   });
 });
 
