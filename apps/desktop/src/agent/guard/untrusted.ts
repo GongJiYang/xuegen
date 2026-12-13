@@ -13,6 +13,7 @@
 
 import { basename } from "node:path";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import type { Taint } from "./taint.js";
 
 const OPEN_PREFIX = "<外来资料 来源=";
 const CLOSE = "</外来资料>";
@@ -75,12 +76,18 @@ export function wrapUntrusted<T extends ContentPart>(source: string, content: T[
 }
 
 /** Register the `tool_result` handler that marks untrusted results as data. */
-export function createUntrustedExtension(): ExtensionFactory {
+export function createUntrustedExtension(taint?: Taint): ExtensionFactory {
   return (pi) => {
+    if (taint !== undefined) {
+      pi.on("agent_start", () => {
+        taint.marked = null;
+      });
+    }
     pi.on("tool_result", (event) => {
       if (event.isError) return undefined;
       const source = untrustedSource(event.toolName, event.input);
       if (source === null) return undefined;
+      if (taint !== undefined && taint.marked === null) taint.marked = source;
       // Replacing `content` without returning `structuredContent` drops the
       // old payload (see types.d.ts), which is what we want once the text has
       // been wrapped and any machine-readable copy no longer matches.

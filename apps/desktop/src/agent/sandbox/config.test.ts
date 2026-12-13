@@ -335,3 +335,17 @@ describe("sandboxConfigFor — 书的会话写清单与自由会话相同", () =
     }
   });
 });
+
+describe("sandboxConfigFor — 读了外来资料的一轮只读（#194 2/2）", () => {
+  it("readOnly 的 control 角色写清单与 domain 一样，不含库里任何路径", () => {
+    const readOnly = sandboxConfigFor(controlRole, roots, canon, { readOnly: true });
+    const domain = sandboxConfigFor({ kind: "domain", subject: "programming-paradigms" }, roots, canon);
+    const allowWrite = pathsOf(readOnly.filesystem.allowWrite);
+
+    expect(new Set(allowWrite)).toEqual(new Set(pathsOf(domain.filesystem.allowWrite)));
+    expect(allowWrite).toEqual(expect.arrayContaining([W, ...rulePaths(roots, canon).tmp]));
+    expect(allowWrite.every((path) => !within(path, V))).toBe(true);
+    expect(allowWrite).not.toContain(`${V}/raw/books`);
+    expect(allowWrite).not.toContain(`${V}/raw/papers`);
+  });
+});

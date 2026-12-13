@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionRole } from "../../shared/protocol.js";
 import { createGuardExtension, type GuardOptions } from "./extension.js";
+import { createTaint, taintReason, type Taint } from "./taint.js";
 import type { AuditEntry } from "./audit.js";
 import type { PathFacts } from "./path.js";
 import type { Roots } from "./roles.js";
@@ -471,7 +472,7 @@ describe("createGuardExtension — cycle_open 必须在拦截清单里（11-15 �
  * 补上违规原因，以及没接沙盒时行为与阶段 2/3 完全一样。
  */
 interface FakeSandbox extends SandboxRunner {
-  wraps: { command: string; commandId: string; role: SessionRole }[];
+  wraps: { command: string; commandId: string; role: SessionRole; options: { readOnly?: boolean } | undefined }[];
   annotates: { commandId: string; stderr: string }[];
 }
 
@@ -483,8 +484,8 @@ function fakeSandbox(
   return {
     wraps,
     annotates,
-    async wrap(command, commandId, role) {
-      wraps.push({ command, commandId, role });
+    async wrap(command, commandId, role, options) {
+      wraps.push({ command, commandId, role, options });
       if (behaviour.wrap) return behaviour.wrap(command);
       return `sandbox-exec -p '(version 1)' /bin/bash -c ${JSON.stringify(command)}`;
     },
@@ -666,5 +667,68 @@ describe("createGuardExtension — 没接沙盒时与阶段 2/3 完全一样", (
 
     expect(verdict).toBeUndefined();
     expect(event.input.command).toBe("unset X_API_KEY; env");
+  });
+});
+
+describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2）", () => {
+  const marked = "原书《injected-notes》";
+  const tainted = (): Taint => ({ marked });
+
+  it.each(["write", "edit", "course_close", "calendar_write"])(
+    "tainted 时 %s 被拦，原因就是 taintReason",
+    (toolName) => {
+      const taint = tainted();
+      const guard = harness(options({ taint }), { kind: "control" });
+      const event: ToolCallEvent = {
+        type: "tool_call",
+        toolCallId: "40",
+        toolName,
+        input: { path: "/vault/wiki/shelf/x.md", date: "2026-12-14", action: "commit", slug: "x" },
+      };
+
+      const verdict = guard.call(event) as { block?: boolean; reason?: string } | undefined;
+      expect(verdict?.block).toBe(true);
+      expect(verdict?.reason).toBe(taintReason(marked));
+      expect(guard.audit().at(-1)?.allow).toBe(false);
+      expect(guard.audit().at(-1)?.reason).toBe(taintReason(marked));
+    },
+  );
+
+  it("tainted 时读的工具照旧放行", () => {
+    const guard = harness(options({ taint: tainted() }));
+    for (const event of [
+      { type: "tool_call", toolCallId: "41", toolName: "read", input: { path: "/vault/wiki/shelf/x.md" } },
+      { type: "tool_call", toolCallId: "42", toolName: "shelf_info", input: {} },
+    ] satisfies ToolCallEvent[]) {
+      expect(guard.call(event)).toBeUndefined();
+    }
+    expect(guard.audit().every((entry) => entry.allow)).toBe(true);
+  });
+
+  it("marked 为 null 时 write 照旧按角色判", () => {
+    const guard = harness(options({ taint: createTaint() }), { kind: "control" });
+    const event: ToolCallEvent = {
+      type: "tool_call",
+      toolCallId: "43",
+      toolName: "write",
+      input: { path: "/vault/wiki/shelf/x.md", content: "x" },
+    };
+    expect(guard.call(event)).toBeUndefined();
+    expect(guard.audit().at(-1)?.allow).toBe(true);
+  });
+
+  it("tainted 时 bash 的 wrap 收到 readOnly", async () => {
+    const sandbox = fakeSandbox();
+    const guard = harness(options({ sandbox, taint: tainted() }));
+    expect(await guard.call(bashEvent("ls"))).toBeUndefined();
+    expect(sandbox.wraps[0]?.options).toEqual({ readOnly: true });
+  });
+
+  it("不 tainted 时 bash 的 wrap 没要求只读", async () => {
+    const sandbox = fakeSandbox();
+    const guard = harness(options({ sandbox, taint: createTaint() }));
+    expect(await guard.call(bashEvent("ls"))).toBeUndefined();
+    const fourth = sandbox.wraps[0]?.options;
+    expect(fourth === undefined || fourth.readOnly === false).toBe(true);
   });
 });
