@@ -3,6 +3,7 @@ const PROMPT = /^下课了：(.*?)。学习记录骨架已写（([\s\S]+)）。�
 export const endStrings = {
   end: "下课",
   endHint: "记下这节课，小结和打勾交给学根在后台写",
+  more: (label: string): string => `${label}的更多选项`,
   onlySummary: "只总结（不下课）",
   onlyCards: "只制卡",
   undo: "撤销下课",

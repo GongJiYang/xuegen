@@ -7,7 +7,7 @@
   "src/renderer/skins/bare/index.tsx": 308,
   "src/renderer/skins/bare/messages.tsx": 393,
   "src/renderer/skins/bare/panels-more.tsx": 353,
-  "src/renderer/skins/bear/composer.tsx": 278,
+  "src/renderer/skins/bear/composer.tsx": 236,
   "src/renderer/skins/bear/planbook.tsx": 350,
   "src/renderer/skins/bear/progress-panel.tsx": 493,
   "src/renderer/skins/bear/shell.tsx": 278,

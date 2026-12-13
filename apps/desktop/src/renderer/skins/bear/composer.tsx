@@ -9,19 +9,12 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import {
-  Root as DropdownMenu,
-  Content as DropdownMenuContent,
-  Item as DropdownMenuItem,
-  Portal as DropdownMenuPortal,
-  Trigger as DropdownMenuTrigger,
-} from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
-import { compactStrings } from "../../core/course-compact/strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
 import { SlashMenu } from "./slash-menu.js";
+import { LessonChips } from "./composer-lessons.js";
 import { ModelChip } from "./composer-model.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
@@ -30,8 +23,6 @@ import { useBackToLatest } from "./back-to-latest.js";
 const SEND_DEBOUNCE_MS = 600;
 /** The field grows with its content up to this many lines, then scrolls. */
 const MAX_LINES = 8;
-/** 「接着学 …」 is the one lesson chip drawn in the link colour (`is-go`). */
-const AHEAD_LABEL = compactStrings.ahead("").split(" ")[0] ?? "";
 
 function SendIcon() {
   return (
@@ -272,41 +263,7 @@ export function Composer({
           >
             ＋
           </button>
-          {lessonActions.length > 0 && (
-            <span className="bear-clessons">
-              {lessonActions.map((action) => {
-                const hover = { title: action.hint };
-                const className = action.label.startsWith(AHEAD_LABEL) ? "bear-clesson is-go" : "bear-clesson";
-                return action.options.length > 0 ? (
-                  <DropdownMenu key={action.label} modal={false}>
-                    <DropdownMenuTrigger className={className} disabled={streaming} {...hover}>
-                      {action.label} ▾
-                    </DropdownMenuTrigger>
-                    <DropdownMenuPortal>
-                      <DropdownMenuContent className="bear-menu" align="start" sideOffset={4}>
-                        {action.options.map((option) => (
-                          <DropdownMenuItem key={option.label} onSelect={option.run}>
-                            {option.label}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenuPortal>
-                  </DropdownMenu>
-                ) : (
-                  <button
-                    key={action.label}
-                    type="button"
-                    className={className}
-                    disabled={streaming}
-                    onClick={action.run}
-                    {...hover}
-                  >
-                    {action.label}
-                  </button>
-                );
-              })}
-            </span>
-          )}
+          {lessonActions.length > 0 && <LessonChips actions={lessonActions} streaming={streaming} />}
           <span className="bear-cbar-sp" aria-hidden="true" />
           <ModelChip />
           {showStop ? (

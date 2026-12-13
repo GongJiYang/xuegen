@@ -703,6 +703,9 @@
   color: var(--gray-8);
   border-color: var(--gray-6);
 }
+[data-skin="bear"] .bear-csplit { display: inline-flex; }
+[data-skin="bear"] .bear-csplit > .bear-clesson.is-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+[data-skin="bear"] .bear-csplit > .bear-clesson.is-more { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding-left: 6px; padding-right: 6px; }
 [data-skin="bear"] .bear-csend {
   flex: none;
   width: 30px;
