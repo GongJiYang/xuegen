@@ -55,3 +55,12 @@ describe("导入路线入口与弹框 CSS", () => {
     expect(banner).toContain("background:var(--accent-3)");
   });
 });
+
+describe("填资料弹框 CSS", () => {
+  it("弹框宽 1000px，左栏 280px", () => {
+    const dlg = rule('[data-skin="bear"] .bear-dlg.bear-rf');
+    expect(dlg).toContain("width:min(1000px");
+    const list = rule('[data-skin="bear"] .bear-rf-list');
+    expect(list).toContain("width:280px");
+  });
+});

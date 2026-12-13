@@ -9,8 +9,10 @@ import { useState, type ReactElement } from "react";
 import { mapStrings } from "../../core/map/strings.js";
 import { useMapRoute } from "../../core/map/use-map-route.js";
 import { useRouteDrafts } from "../../core/route-import/use-route-drafts.js";
+import { useRouteFill } from "../../core/route-import/use-route-fill.js";
 import { useRouteImport } from "../../core/route-import/use-route-import.js";
 import { routeImportStrings as s } from "../../core/route-import/strings.js";
+import { RouteFillDialog } from "./route-fill-dialog.js";
 import { RouteImportDialog } from "./route-import-dialog.js";
 
 export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => void) | null }): ReactElement {
@@ -21,8 +23,14 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
     resource.reload();
   };
   const importApi = useRouteImport(reloadAll);
+  const fillApi = useRouteFill(reloadAll);
   const [importOpen, setImportOpen] = useState(false);
-  const [, setFillCycle] = useState<string | null | undefined>(undefined);
+  const [fillCycle, setFillCycle] = useState<string | null | undefined>(undefined);
+
+  const openFill = (cycle: string | null): void => {
+    setFillCycle(cycle);
+    fillApi.open(cycle);
+  };
 
   const acts = (
     <div className="bear-mr-acts">
@@ -36,7 +44,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
       >
         {s.importButton}
       </button>
-      <button type="button" className="bear-btn bear-mr-act" onClick={() => setFillCycle(null)}>
+      <button type="button" className="bear-btn bear-mr-act" onClick={() => openFill(null)}>
         {s.fillButton}
       </button>
     </div>
@@ -58,7 +66,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
                 importApi.openDraft(banner.slug);
                 setImportOpen(true);
               } else {
-                setFillCycle(null);
+                openFill(null);
               }
             }}
           >
@@ -92,12 +100,25 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
     />
   ) : null;
 
+  const fillDialog =
+    fillCycle !== undefined ? (
+      <RouteFillDialog
+        api={fillApi}
+        onAskControl={onAskControl}
+        onClose={() => {
+          fillApi.close();
+          setFillCycle(undefined);
+        }}
+      />
+    ) : null;
+
   if (resource.state.status === "loading") {
     return (
       <>
         {acts}
         {bannerNode}
         {dialog}
+        {fillDialog}
         <p className="bear-page-loading">{mapStrings.loading}</p>
       </>
     );
@@ -108,6 +129,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
         {acts}
         {bannerNode}
         {dialog}
+        {fillDialog}
         <p className="bear-page-loading">{mapStrings.failed(resource.state.message)}</p>
       </>
     );
@@ -120,6 +142,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
         {acts}
         {bannerNode}
         {dialog}
+        {fillDialog}
         <p className="bear-sp-sub bear-mr-empty">{mapStrings.routeEmpty}</p>
       </>
     );
@@ -130,6 +153,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
       {acts}
       {bannerNode}
       {dialog}
+      {fillDialog}
       <p className="bear-sp-sub bear-mr-summary">{view.summary}</p>
       <ol className="bear-mr">
         {view.rows.map((row) =>
@@ -159,7 +183,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
                   type="button"
                   className="bear-mr-status bear-mr-fill"
                   data-tone="warn"
-                  onClick={() => setFillCycle(row.label)}
+                  onClick={() => openFill(row.label)}
                 >
                   {row.status}
                 </button>

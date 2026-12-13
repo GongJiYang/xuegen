@@ -4,16 +4,20 @@ import userEvent from "@testing-library/user-event";
 import type { RouteView } from "../../core/map/route-view.js";
 import type { RouteDraftsBanner, RouteDraftsState } from "../../core/route-import/use-route-drafts.js";
 import type { RouteImport } from "../../core/route-import/use-route-import.js";
+import type { RouteFill } from "../../core/route-import/use-route-fill.js";
+import type { RouteFillView as FillView } from "../../core/route-import/fill-view.js";
 import { routeImportStrings as s } from "../../core/route-import/strings.js";
 import { MapRoute } from "./map-route.js";
 
 const routeHook = vi.hoisted(() => ({ useMapRoute: vi.fn() }));
 const draftsHook = vi.hoisted(() => ({ useRouteDrafts: vi.fn() }));
 const importHook = vi.hoisted(() => ({ useRouteImport: vi.fn() }));
+const fillHook = vi.hoisted(() => ({ useRouteFill: vi.fn() }));
 
 vi.mock("../../core/map/use-map-route.js", () => routeHook);
 vi.mock("../../core/route-import/use-route-drafts.js", () => draftsHook);
 vi.mock("../../core/route-import/use-route-import.js", () => importHook);
+vi.mock("../../core/route-import/use-route-fill.js", () => fillHook);
 
 afterEach(cleanup);
 
@@ -76,13 +80,59 @@ function importApi(overrides: Partial<RouteImport> = {}): RouteImport {
   };
 }
 
+function fillApi(overrides: Partial<RouteFill> = {}): RouteFill {
+  const view: FillView = {
+    title: s.fillTitle,
+    sub: s.fillSub(1, 0),
+    order: ["离散数学"],
+    groups: [
+      {
+        key: "C2-main",
+        label: s.groupMain("C2"),
+        items: [{ subject: "离散数学", filled: false, status: s.todo }],
+      },
+    ],
+    kept: null,
+    detail: {
+      subject: "离散数学",
+      role: s.roleMain("C2"),
+      material: null,
+      estimate: s.estimatePick,
+      hasPrev: false,
+      hasNext: false,
+    },
+    filled: 0,
+    total: 1,
+    canWrite: false,
+    writeLabel: s.write(0),
+  };
+  return {
+    phase: { step: "open", view, candidates: { rows: [], empty: null } },
+    busy: false,
+    error: null,
+    open: vi.fn(),
+    select: vi.fn(),
+    next: vi.fn(),
+    prev: vi.fn(),
+    choose: vi.fn(),
+    setPractice: vi.fn(),
+    practice: null,
+    write: vi.fn(),
+    close: vi.fn(),
+    shelfBooks: vi.fn(async () => []),
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   routeHook.useMapRoute.mockReset();
   draftsHook.useRouteDrafts.mockReset();
   importHook.useRouteImport.mockReset();
+  fillHook.useRouteFill.mockReset();
   routeHook.useMapRoute.mockReturnValue(resource({ status: "ready", value: VIEW }));
   draftsHook.useRouteDrafts.mockReturnValue(drafts());
   importHook.useRouteImport.mockReturnValue(importApi());
+  fillHook.useRouteFill.mockReturnValue(fillApi());
 });
 
 describe("MapRoute 入口", () => {
@@ -135,9 +185,11 @@ describe("MapRoute 入口", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("资料草稿的提示条不调 openDraft", async () => {
+  it("资料草稿的提示条不调 openDraft，接着填打开填资料弹框", async () => {
     const fake = importApi();
     importHook.useRouteImport.mockReturnValue(fake);
+    const fill = fillApi();
+    fillHook.useRouteFill.mockReturnValue(fill);
     const banner: RouteDraftsBanner = {
       slug: "current-route",
       kind: "fill",
@@ -150,6 +202,39 @@ describe("MapRoute 入口", () => {
 
     await userEvent.click(screen.getByRole("button", { name: banner.open }));
     expect(fake.openDraft).not.toHaveBeenCalled();
+    expect(fill.open).toHaveBeenCalledWith(null);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("点填资料调 open(null) 并出现填资料弹框", async () => {
+    const fill = fillApi();
+    fillHook.useRouteFill.mockReturnValue(fill);
+    render(<MapRoute onAskControl={null} />);
+
+    await userEvent.click(screen.getByRole("button", { name: s.fillButton }));
+    expect(fill.open).toHaveBeenCalledWith(null);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: s.fillTitle })).toBeTruthy();
+  });
+
+  it("点 2 门待填按那一门打开填资料弹框", async () => {
+    const fill = fillApi();
+    fillHook.useRouteFill.mockReturnValue(fill);
+    render(<MapRoute onAskControl={null} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "2 门待填" }));
+    expect(fill.open).toHaveBeenCalledWith("C2");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("关掉填资料弹框调 close 且弹框消失", async () => {
+    const fill = fillApi();
+    fillHook.useRouteFill.mockReturnValue(fill);
+    render(<MapRoute onAskControl={null} />);
+
+    await userEvent.click(screen.getByRole("button", { name: s.fillButton }));
+    await userEvent.click(screen.getByRole("button", { name: s.close }));
+    expect(fill.close).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

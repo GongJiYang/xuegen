@@ -86,5 +86,7 @@ export const routeImportStrings = {
   next: "下一门",
   write: (n: number) => `写进计划（${n} 门）`,
   written: (n: number) => `写进计划了：${n} 门`,
+  preparing: "在准备草稿…",
+  done: "好了",
   failed: (message: string) => `没改成：${message}`,
 } as const;
