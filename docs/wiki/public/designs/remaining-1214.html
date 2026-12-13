@@ -1,0 +1,305 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>剩下几项设计</title><style>
+:root{--bg:#0f1012;--shell:#131416;--pane:#1d1e21;--pane2:#26282c;--line:#33363b;--ink:#e6e6e3;--soft:#a3a6ab;--faint:#6c7076;--acc:#8ab4f8;--acc-bg:#1f3352;--main:#8ab4f8;--aux:#e5b567;--done:#7fcf9b;--warn:#f0a060;--card:#1d1e21}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+.doc{max-width:1240px;margin:0 auto;padding:40px 32px 96px}
+h1{font-size:26px;line-height:34px;font-weight:600;margin:0 0 12px}
+h2{font-size:18px;line-height:26px;font-weight:600;margin:0}
+h3{font-size:15px;margin:28px 0 6px;font-weight:600}
+.lead{max-width:80ch;color:var(--soft);margin:0}.lead b{color:var(--ink);font-weight:600}
+.cap{max-width:80ch;color:var(--soft);font-size:13px;line-height:21px;margin:12px 0 0}.cap b{color:var(--ink);font-weight:600}
+.step{display:flex;gap:14px;align-items:baseline;margin:72px 0 6px}.step i{font-style:normal;width:26px;height:26px;border-radius:13px;background:var(--pane2);color:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.tag{font-size:12px;color:var(--faint);margin-left:6px}
+table.t{border-collapse:collapse;width:100%;margin-top:16px;font-size:13px;background:var(--pane);border-radius:14px;overflow:hidden}
+.t th,.t td{text-align:left;padding:10px 14px;border-top:1px solid var(--line);vertical-align:top}.t tr:first-child th{border-top:none;color:var(--soft);font-weight:500}
+.t .rec{color:var(--done);white-space:nowrap}.t .alt{color:var(--faint)}
+code{font:12px ui-monospace,Menlo,monospace;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+.lbl{font-size:12px;color:var(--faint);margin:0 0 8px}
+.app{background:var(--shell);border-radius:14px;padding:12px;display:flex;gap:12px;overflow:hidden;position:relative}
+.side{width:170px;flex:none;padding:6px 4px;font-size:12px;color:var(--soft)}
+.side div{padding:5px 10px;border-radius:8px;display:flex;gap:6px;align-items:center}.side .on{background:var(--pane2);color:var(--ink)}.side .sub{padding-left:22px;font-size:12px}
+.side .busy::after{content:"";width:6px;height:6px;border-radius:3px;background:var(--acc);margin-left:auto;animation:p 1s ease-in-out infinite alternate}
+@keyframes p{from{opacity:.3}to{opacity:1}}
+.pane{flex:1;background:var(--pane);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.bar{height:46px;display:flex;align-items:center;gap:10px;padding:0 18px;flex:none;color:var(--soft);font-size:13px}.bar b{color:var(--ink);font-size:15px}.bar .sp{flex:1}
+.btn{height:30px;padding:0 13px;border-radius:15px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:13px;color:var(--ink);white-space:nowrap;gap:6px}
+.btn.pri{background:var(--acc);color:#0d1a2e;border:none;font-weight:600}.btn.q{border-color:transparent;color:var(--soft)}
+.hl{outline:2px dashed var(--warn);outline-offset:3px}
+.body{padding:6px 18px 16px;font-size:13px}
+/* map */
+.legend{display:flex;gap:14px;font-size:12px;color:var(--soft);padding:0 18px 8px}.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.now{display:flex;gap:10px;padding:4px 18px 12px}
+.nc{flex:1;border-radius:12px;padding:10px 12px;border:1px solid}.nc b{display:block;font-size:13px}.nc span{font-size:12px;color:var(--soft)}
+.nc.m{border-color:var(--main);background:#1a2638}.nc.a{border-color:var(--aux);background:#2a2417}
+.nc .pb{height:4px;border-radius:2px;background:var(--pane2);margin-top:8px;overflow:hidden}.nc .pb i{display:block;height:100%}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 18px 14px}
+.lane h4{margin:0 0 6px;font-size:12px;color:var(--faint);font-weight:500}
+.chip{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;font-size:12px}.chip:hover{background:var(--pane2)}
+.chip i{width:7px;height:7px;border-radius:4px;flex:none;border:1px solid var(--faint)}
+.chip.m i{background:var(--main);border-color:var(--main)}.chip.a i{background:var(--aux);border-color:var(--aux)}.chip.d i{background:var(--done);border-color:var(--done)}.chip.o{color:var(--faint)}.chip.o i{border-style:dashed}
+.chip em{margin-left:auto;font-style:normal;color:var(--faint);font-size:11px}
+.old .lanes{grid-template-columns:repeat(5,1fr)}
+.oc{border:1px dashed var(--line);border-radius:10px;padding:6px 8px;margin-bottom:6px;font-size:12px}.oc b{display:block;font-size:12px}.oc span{color:var(--faint);font-size:11px}
+.oc.m{border:1px solid var(--main)}.oc.a{border:1px solid var(--aux)}
+/* chat */
+.msg{max-width:620px;margin:10px auto;font-size:13px;line-height:21px}
+.you{margin-left:auto;max-width:360px;background:var(--pane2);padding:8px 12px;border-radius:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:#202125}
+.card .h{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--soft);margin-bottom:8px}.card .h b{color:var(--ink);font-size:13px}.card .h .sp{flex:1}
+.row{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:13px}.row .ok{color:var(--done)}.row .run{color:var(--acc)}.row span.k{color:var(--soft);width:70px;flex:none}
+.composer{margin:8px auto 14px;max-width:620px;border:1px solid var(--line);border-radius:16px;padding:10px 12px;color:var(--faint);font-size:13px}
+.composer .acts{display:flex;gap:8px;margin-top:10px}.composer .acts .sp{flex:1}
+.menu{position:absolute;background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(24px);border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);border-radius:12px;padding:6px;font-size:13px;box-shadow:0 12px 40px rgba(0,0,0,.4);width:250px}
+.menu div{padding:6px 10px;border-radius:8px;display:flex;gap:8px}.menu div span{color:var(--faint);font-size:12px;margin-left:auto}.menu .on{background:var(--pane2)}.menu .sep{height:1px;background:var(--line);padding:0;margin:4px 6px}
+/* diagram */
+.dg{border:1px solid var(--line);border-radius:14px;background:#17181b;overflow:hidden;margin:10px 0}
+.dg .h{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:12px;color:var(--soft);border-bottom:1px solid var(--line)}.dg .h b{color:var(--ink)}.dg .h .sp{flex:1}
+.dg svg{display:block;width:100%;height:auto}
+.zoom{width:380px;flex:none;background:var(--pane);border-radius:16px;display:flex;flex-direction:column}
+.zoom .h{display:flex;gap:8px;align-items:center;padding:12px 14px;font-size:13px}.zoom .h .sp{flex:1}
+.zoom .z{flex:1;margin:0 14px 14px;border-radius:12px;background:#17181b;display:flex;align-items:center}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.cmp figure{margin:0;background:var(--pane);border-radius:14px;padding:12px}.cmp figcaption{font-size:12px;color:var(--soft);margin-bottom:8px}
+/* links */
+.ln{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.ln:first-of-type{border-top:none}
+.ln b{font-size:13px}.ln span{font-size:12px;color:var(--soft)}.ln .m{display:flex;gap:10px;font-size:12px;color:var(--faint)}
+.ask{border:1px solid var(--acc);border-radius:14px;padding:12px 14px;background:#18243a;margin:10px 0}
+@media (max-width:900px){.two,.cmp{grid-template-columns:1fr}.lanes{grid-template-columns:1fr 1fr}.zoom{display:none}}
+</style></head><body><div class="doc">
+
+<h1>剩下几项的设计（#397 #177 #180 #175 #381 #323 #178 #194）</h1>
+<p class="lead">用户 12-14 定了方向：<b>联网只接合法免费源</b>、<b>读了外来资料的这一轮只读</b>、<b>合成一个「下课」按钮</b>、<b>制图和 /画图、/总结成文 这次做</b>。这页把要画界面的几项画出来；每节有推荐和备选，图按推荐画。数据取自真实库（12-14）。没有界面的后端（#193 第 2 批、#194 第 2 批的拦截本身）不在这页。</p>
+
+<table class="t">
+<tr><th>节</th><th>推荐</th><th>备选</th></tr>
+<tr><td>① 地图外观 #397</td><td class="rec">顶上一条「现在」：在学 / 预读的大卡（带进度）；下面四层改成一行一门的紧凑列表（圆点 + 名字 + 周期），不再每门一个虚线框；四列等宽、各自滚动；「候选系统专项」并成一行「C12 再选 2 门」</td><td class="alt">只修小处（未分层并进 D、虚线换细线），保留每门一张卡</td></tr>
+<tr><td>② 下课 #177</td><td class="rec">课程会话输入框旁的「总结 · 制卡 · 收课 ▾」换成一个主按钮「下课」+ 小箭头（只总结 / 只制卡）。点了马上出一张「下课了」卡：机械部分已做完（✓），要写的在后台写（转圈），写完侧栏那门课一行出「小结好了」。卡上「撤销下课」</td><td class="alt">保留三个按钮，只是收课变快</td></tr>
+<tr><td>③ 制图：知识金字塔 #180</td><td class="rec">开课先出一张这一科的金字塔结构图（科目 → 章 → 节 → 术语），标出今天新加的；脚本算结构、界面用 roughjs 画 Excalidraw 手绘风；放在开课卡、学习栏「结构」页签、术语悬停卡、科目页</td><td class="alt">让学根用 Mermaid 每次画</td></tr>
+<tr><td>④ /画图、/总结成文 #175</td><td class="rec">「/」菜单：收课、制卡、画图 ▸（流程图 / 对比图 / 时序图 / 思维导图 / 概念关系）、总结成文。总结成文写好存 <code>wiki/articles/</code>，卡上问「把这个会话移到回收站？」；回收站在侧栏「其他」下，30 天后才删</td><td class="alt">总结成文不问回收站，只存文章</td></tr>
+<tr><td>⑤ 扩展阅读 #381 + 联网 #323</td><td class="rec">科目页知识点行「找扩展阅读」、或在总控 / 问答里说；学根用网页搜索 / arXiv / OpenAlex 查，回一张卡：每篇标题、来源站点、约多长、一句为什么读；「加进书房待读」「打开」。查过的地址列在操作折叠行里</td><td class="alt">只在对话里列链接，不出卡</td></tr>
+<tr><td>⑥ 外来资料后写库 #194</td><td class="rec">用现成的「问你一下」卡：「学根想把要点写进《…》书页 · 写进去 / 先不写」，点了下一轮才写</td><td class="alt">—（用户已定）</td></tr>
+<tr><td>⑦ 切会话不打断 #178</td><td class="rec">切到别的会话不再弹「等它说完 / 切换」；还在回答的会话在侧栏那一行右边一个蓝色呼吸点；最多同时 4 个会话在答</td><td class="alt">—</td></tr>
+</table>
+
+<!-- ① -->
+<div class="step"><i>1</i><h2>地图外观<span class="tag">#397</span></h2></div>
+<p class="cap">现在的问题（12-14 截图）：四列长短差很多（B 列 15 门要往下滚、C 列只有 2 门）；还没开始的每门一个虚线框，满屏虚线显得乱；「候选系统专项 1、2」单独占了「未分层」一列。推荐把「现在在学什么」提到最上面，其它门变成紧凑列表。</p>
+<div class="two">
+<div><p class="lbl">现在</p>
+<div class="app old"><div class="pane"><div class="bar"><b>学习地图</b><span>科目 · 路线</span></div>
+<div class="lanes">
+<div class="lane"><h4>A 数学与理论</h4><div class="oc m"><b>编程语言与编程范式</b><span>C1 主项 · 4/14 课</span></div><div class="oc m"><b>离散数学</b><span>C1 主项 · 6/15 课</span></div><div class="oc a"><b>数据结构与算法</b><span>C1 预读</span></div><div class="oc"><b>计算理论</b><span>C3</span></div><div class="oc"><b>编程语言理论</b><span>C5</span></div></div>
+<div class="lane"><h4>B 计算系统</h4><div class="oc a"><b>C 与系统编程</b><span>C1 预读</span></div><div class="oc"><b>计算机体系结构</b><span>C3</span></div><div class="oc"><b>并发编程</b><span>C4</span></div><div class="oc"><b>操作系统</b><span>C4</span></div><div class="oc"><b>编译原理</b><span>C5</span></div><div class="oc"><b>计算机网络</b><span>C6</span></div><div class="oc"><b>…还有 9 门</b><span>往下滚</span></div></div>
+<div class="lane"><h4>C 方法与交互</h4><div class="oc"><b>图形与视觉</b><span>路线外</span></div><div class="oc"><b>AI 与机器学习</b><span>路线外</span></div></div>
+<div class="lane"><h4>D 工程与职业</h4><div class="oc"><b>软件工程</b><span>C10</span></div><div class="oc"><b>系统设计</b><span>C10</span></div><div class="oc"><b>性能工程</b><span>C11</span></div></div>
+<div class="lane"><h4>未分层</h4><div class="oc"><b>候选系统专项 1</b><span>C12</span></div><div class="oc"><b>候选系统专项 2</b><span>C12</span></div></div>
+</div></div></div></div>
+<div><p class="lbl">推荐</p>
+<div class="app"><div class="pane"><div class="bar"><b>学习地图</b><span>科目 · 路线</span></div>
+<div class="legend"><span><i style="background:var(--main)"></i>在学</span><span><i style="background:var(--aux)"></i>预读</span><span><i style="background:var(--done)"></i>学过</span><span><i style="border:1px dashed var(--faint)"></i>还没开始</span></div>
+<div class="now hl">
+<div class="nc m"><b>离散数学</b><span>C1 主项 · 6/15 课 · 14 知识点</span><div class="pb"><i style="width:40%;background:var(--main)"></i></div></div>
+<div class="nc m"><b>编程语言与编程范式</b><span>C1 主项 · 4/14 课</span><div class="pb"><i style="width:29%;background:var(--main)"></i></div></div>
+<div class="nc a"><b>数据结构与算法</b><span>预读 · 1/14 节</span><div class="pb"><i style="width:7%;background:var(--aux)"></i></div></div>
+<div class="nc a"><b>C 与系统编程</b><span>预读 · 2/14 节</span><div class="pb"><i style="width:14%;background:var(--aux)"></i></div></div>
+</div>
+<div class="lanes hl">
+<div class="lane"><h4>A 数学与理论 · 7</h4><div class="chip m"><i></i>离散数学<em>C1</em></div><div class="chip m"><i></i>编程范式<em>C1</em></div><div class="chip a"><i></i>数据结构与算法<em>C2</em></div><div class="chip o"><i></i>计算理论<em>C3</em></div><div class="chip o"><i></i>编程语言理论<em>C5</em></div><div class="chip o"><i></i>概率论与数理统计<em>C6</em></div><div class="chip o"><i></i>形式化方法<em>C8</em></div></div>
+<div class="lane"><h4>B 计算系统 · 15</h4><div class="chip a"><i></i>C 与系统编程<em>C2</em></div><div class="chip o"><i></i>计算机体系结构<em>C3</em></div><div class="chip o"><i></i>并发编程<em>C4</em></div><div class="chip o"><i></i>操作系统<em>C4</em></div><div class="chip o"><i></i>编译原理<em>C5</em></div><div class="chip o"><i></i>计算机网络<em>C6</em></div><div class="chip o"><i></i>存储系统<em>C7</em></div><div class="chip o"><i></i>数据库系统<em>C7</em></div><div class="chip o"><i></i>… 7 门<em>C8–C11</em></div></div>
+<div class="lane"><h4>C 方法与交互 · 2</h4><div class="chip o"><i></i>图形与视觉<em>路线外</em></div><div class="chip o"><i></i>AI 与机器学习<em>路线外</em></div></div>
+<div class="lane"><h4>D 工程与职业 · 6</h4><div class="chip o"><i></i>软件工程<em>C10</em></div><div class="chip o"><i></i>系统设计<em>C10</em></div><div class="chip o"><i></i>性能工程<em>C11</em></div><div class="chip o"><i></i>系统研究方法<em>C12</em></div><div class="chip o"><i></i>学术英语<em>C12</em></div><div class="chip o"><i></i>C12 再选 2 门专项<em>C12</em></div></div>
+</div></div></div></div>
+</div>
+<p class="cap">点任一门照旧开右边抽屉（结构树、相关科目、打开科目页）。四列等宽，列内超出时各自滚，不把整页拉长；列标题带门数。「现在」那条最多 4 张，按主项在前、预读在后。</p>
+
+<!-- ② -->
+<div class="step"><i>2</i><h2>下课<span class="tag">#177</span></h2></div>
+<p class="cap">现在课程会话输入框旁是「总结 · 制卡 · 收课 ▾」三个按钮，收课要等学根整轮写完（评测里 5–7 分钟、88–136 万 token）。推荐：一个「下课」按钮，<b>机械部分脚本当场做完</b>（勾掉今天这课、更新进度、需要时顺延后面的课、写学习记录骨架、jj 记一笔），<b>要判断的部分交学根在后台写</b>（小结、仍待验证、起草卡片），不用你等；可以直接关窗或去别的会话（配合 ⑦）。</p>
+<div class="two">
+<div><p class="lbl">点「下课」之前</p>
+<div class="app"><div class="side"><div class="on">离散数学</div><div class="sub">D5 全称肯定前件式…</div></div><div class="pane"><div class="bar"><b>离散数学 · D5</b><span class="sp"></span><span>今日要点 · 检查理解</span></div>
+<div class="body"><div class="msg">……这就是全称肯定前件式推理。下一节我们看反证法。</div></div>
+<div class="composer">接着问，或者说「下课」<div class="acts"><span class="sp"></span><span class="btn pri hl">下课</span><span class="btn">▾</span></div></div>
+</div></div>
+<p class="cap">▾ 里：只总结（不收课）、只制卡、撤销上一次下课。「/」菜单里的「收课」「制卡」保留给手动用。</p></div>
+<div><p class="lbl">点了以后（马上出现）</p>
+<div class="app"><div class="side"><div class="on">离散数学</div><div class="sub busy">小结在写…</div></div><div class="pane"><div class="bar"><b>离散数学 · D5</b></div>
+<div class="body"><div class="card hl"><div class="h"><b>下课了 · D5</b><span class="sp"></span><span class="btn q">撤销下课</span></div>
+<div class="row"><span class="ok">✓</span>今天这课已勾掉，进度 6/15 → 7/15</div>
+<div class="row"><span class="ok">✓</span>后面的课不用顺延（下一节 D6 · 12-16）</div>
+<div class="row"><span class="ok">✓</span>学习记录骨架写好（课次、时长、问过的 3 个问题）</div>
+<div class="row"><span class="run">◌</span>学根在后台写：小结、仍待验证、起草卡片（约 2 分钟，写完侧栏提示）</div>
+</div></div>
+<div class="composer">……<div class="acts"><span class="sp"></span><span class="btn">接着学 D6 →</span><span class="btn">制卡</span></div></div>
+</div></div>
+<p class="cap">后台写完：卡上转圈那行变成「✓ 小结、仍待验证 2 条、卡片草稿 4 张 · 看卡片」，侧栏那一行的「小结在写…」换成「小结好了」。写失败就那一行变橙「没写成 · 重试」。撤销下课 = 把这次的勾、进度、顺延和记录一起退回（照现在「撤销这次收课」）。</p></div>
+</div>
+
+<!-- ③ -->
+<div class="step"><i>3</i><h2>制图：知识金字塔<span class="tag">#180（用户 12-14 改方向）</span></h2></div>
+<p class="cap">用户 12-14：制图要像<b>树结构</b>——每次开课先列出这一科学过的知识的<b>金字塔式结构图</b>（科目 → 章 → 节 → 术语），再把今天的新知识点加进去；最重要的是<b>看得出每个术语在哪一层</b>。风格照 <a href="https://m.excalidraw.cn/" style="color:var(--acc)">Excalidraw</a> 的手绘感。下图是真实库离散数学（D1–D6 学过，今天 D7 Ch4 §4.5–4.8）：绿 = 学过，橙 = 今天，虚线 = 还没学。</p>
+<div class="dg hl" style="margin-top:16px"><div class="h"><b>学到哪了</b>· 离散数学 · 学过 6 课 · 7 个术语 · 今天 +3<span class="sp"></span><span class="btn q">收起</span><span class="btn q">放大</span></div>
+<svg style="display:block;width:100%;height:auto" viewBox="0 0 1440 300" xmlns="http://www.w3.org/2000/svg"><rect width="1440" height="300" fill="#17181b" rx="12"/><text x="14" y="35" fill="#6c7076" font-size="11" text-anchor="start" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">科目</text>
+<text x="14" y="115" fill="#6c7076" font-size="11" text-anchor="start" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">章</text>
+<text x="14" y="191" fill="#6c7076" font-size="11" text-anchor="start" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">节</text>
+<text x="14" y="265" fill="#6c7076" font-size="11" text-anchor="start" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">术语</text>
+<path d="M648.9171386605294,16.17931715824149 L791.9326317520712,15.89695021029932 L790.6835238191868,54.26215448654969 L648.1139810315645,54.03572591712542 Z" fill="#1f3352"/>
+<path d="M649.4496481606503,16.87893061755986 C695.0423703686877,15.410203787873577 742.2320116124754,16.928933603101534 791.2403154476236,14.625641009109538 C792.1065802623963,36.3942733433767 791.1217676006015,35.34668811373571 789.6324822854205,52.545002210848814 C743.5451437985114,52.678653315506565 695.3306247883938,53.22582904099564 647.6502477676743,53.89180338366985 C648.8815933499699,36.0272813855556 649.1173723442922,35.42087512375753 649.0593194566203,16.487348595671104" fill="none" stroke="#8ab4f8" stroke-width="2" stroke-linecap="round" />
+<path d="M648.9319896447986,15.334488698991658 C697.7529686013893,17.487074924968596 744.4806466484785,16.62342886449385 790.1058316510466,15.188997704823716 C790.0271198419425,33.710670498679775 791.4588636592312,34.70119941475547 791.6997508656435,53.659540595117804 C744.8341271499594,55.04192931990841 694.7616348111667,53.12915224418883 650.2908157843125,53.909961828041 C650.5010768235228,34.69227316423785 647.7791150315011,35.38836473670207 649.89553257603,15.309326760550428" fill="none" stroke="#8ab4f8" stroke-width="1.1" stroke-linecap="round" />
+<text x="719.8599999999999" y="40.0" fill="#e6e6e3" font-size="15" text-anchor="middle" font-weight="600" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">离散数学 · Epp</text>
+<path d="M719.0342883967043,53.6651712509267 C721.7163048663749,75.0 167.71216206797504,75.0 165.9159833588391,95.49277589778626" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M58.80313892687011,94.67968020882323 L274.25106453553195,95.0330343845951 L273.5378854248312,127.84227463250306 L59.072053245871096,128.69568264714306 Z" fill="#1e3326"/>
+<path d="M58.89290125114986,96.4311453711335 C129.9695239629191,95.76226685173927 201.37859701902727,95.3093849315718 274.77278716865607,96.91023450924621 C272.772435449613,113.1545953382469 272.4921306643033,111.68282391121616 274.4231307051037,128.4255069697714 C201.04099825655166,129.46790509253051 130.25973010573256,127.27483267358487 60.81806906931847,127.48686627664318 C59.38897428779684,110.72019566016527 58.77035151888579,112.24820439450265 59.229038760412685,96.30385153074582" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M59.61511213977968,95.85962431417154 C132.49740401746195,95.95117359978764 202.46371373628986,97.09957700340667 272.4084831473361,94.96240595677818 C274.58527119282746,112.95340584837895 272.60849569928774,111.06940199788978 274.07827316945,129.32121468828464 C201.32976938620897,129.35040755692594 132.26656926279924,128.31060264435033 59.76437167184207,126.81151904409485 C58.61608941508135,113.38804453436684 59.21522157802795,112.61373838167513 59.27094419496093,96.97115354027206" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="166.68" y="117.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">Ch1 命题 · 集合 · 函数</text>
+<path d="M166.87293261305987,127.58687069296947 C165.38173358706345,150.0 167.5614133100861,150.0 165.8175522483349,171.45679267465025" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M113.99809902847204,173.05719962602564 L219.88290904717462,171.34065817771256 L220.79208053547774,201.11193663810906 L112.36972437923747,201.30758178408652 Z" fill="#1e3326"/>
+<path d="M113.65711655994649,170.68136672779764 C148.08876132611846,171.60635611111678 184.51650826870798,170.8947355618818 219.12643547009847,173.17282068990943 C220.98148026401472,187.47079613952872 220.113664773746,187.25332080454055 218.46104156143687,200.60524160989198 C182.8536825912027,203.23063735717844 149.66291005622904,203.388313040887 112.38377753462731,202.40855356473105 C113.76670716823497,187.69149394283585 113.27671347088976,188.49807287914527 112.54578870027716,172.13828607725597" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M114.53101648459878,173.20058764374815 C149.7712644032497,172.61107185772534 185.17980002828045,173.2450077386561 219.09550228994178,172.55543786600109 C220.74250781799117,188.11330377736604 219.29145942593158,187.8715960017652 220.63041802212433,202.21842249515353 C184.67488163997828,201.64700058205074 149.30803667543339,202.32660070223173 112.56060608649214,202.4182129379119 C115.29996656426498,188.13937548733307 114.50462122969665,186.66530899556543 114.52511445464545,172.24285863618007" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="166.68" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§1.2 集合</text>
+<path d="M166.56104499075744,202.67674005838114 C165.01512888904503,224.0 167.68084070904646,224.0 165.73957966015092,246.2025705290993" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="134.68" y="246" width="64" height="26" rx="13.0" fill="#1e3326" stroke="#7fcf9b" stroke-width="1.3" />
+<text x="166.68" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">子集</text>
+<path d="M719.8219136306984,53.46044328745299 C720.6533387193942,75.0 417.98900231063203,75.0 418.22900652378996,96.84092854688015" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M358.4274906603191,94.53392161506305 L476.243097923321,96.53441093739326 L475.9477232402204,127.00882145957138 L360.37716479977644,128.47997001402754 Z" fill="#1e3326"/>
+<path d="M358.98579744230904,97.17518076095321 C397.8675485231549,96.49769718760102 436.70885066992923,95.79268584706739 477.75796519803913,97.24266359657702 C477.9808067542506,111.6532560486997 477.0893215632618,111.44946053348241 475.74852897914985,127.98940112480696 C438.6246201857449,129.0461609149107 399.02031995121945,129.35000045553653 358.4903879906652,127.00738673164314 C359.01194835375287,111.32548846883472 358.3022411314598,111.74195440223548 359.5372006747121,95.98162610096068" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M358.6061149360897,97.01735523734767 C399.8327761841391,95.85743201494991 436.33737098420295,94.59445732708552 477.9584871630569,94.62446519758376 C477.46589278700355,112.21174588101093 476.26709105422987,112.87454056510417 475.3973420444351,126.90764347624456 C437.4778305744858,126.57417952498525 399.37567197004387,127.2122270266545 358.08262357764346,126.64082770758895 C359.54754091669554,111.83944230025307 359.5498927093012,112.4651291215401 360.0821547328386,97.37538195575704" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="418.0" y="117.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">Ch2 复合命题</text>
+<path d="M418.368985491962,127.39868284499404 C417.9005692081464,150.0 346.8947443805404,150.0 347.20153333656566,171.94439900718405" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M284.00251286617316,171.0372964268876 L412.3170648093205,171.5372185976734 L413.5919347170029,202.06126883999443 L283.703343004513,202.76862056909187 Z" fill="#1e3326"/>
+<path d="M283.040548634725,172.87579671367536 C327.7920442898455,170.7616289796788 371.0844781500942,172.6671315294796 411.88972976320616,171.86060846291952 C413.3766445268838,188.22989607617393 412.6304083067927,187.20644213227945 414.13796247920357,202.89030172272288 C371.11944068761636,201.8911231978193 327.02730103085685,201.1146830938525 284.0258069535976,202.9550366133073 C283.7848489199034,187.65298586614767 282.49988973741887,188.1999512103995 284.8014794539178,173.43207556701879" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M283.4708698020149,172.87236139026888 C326.0345175130093,173.22996915992204 370.8540170545897,171.54552112902817 411.7483177491382,171.82270357777298 C413.15090578246304,187.80470048506388 412.9623424765414,185.58523108553055 413.92742047907893,200.69217058484855 C370.68624626695106,201.01868892162565 326.07834631537213,202.86371774783746 282.2815005964911,200.94602666049803 C283.4095747529097,187.67069916095315 284.3799293273215,187.5681146332658 284.6972421908365,171.97774389190118" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="348.18" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§2.1 逻辑等价</text>
+<path d="M349.078308749334,201.17204701539634 C347.06565666793057,224.0 348.28665361758397,224.0 347.760339354741,246.4576864028205" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="313.78000000000003" y="246" width="68.8" height="26" rx="13.0" fill="#1e3326" stroke="#7fcf9b" stroke-width="1.3" />
+<text x="348.18" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">德摩根律</text>
+<path d="M418.2777422840051,128.0455654489132 C419.37449359617267,150.0 488.05988435436825,150.0 487.4433951251402,171.76243396036006" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M424.0357817009852,173.20157511404383 L551.7647187175852,173.0523137034733 L554.0453210961382,202.0726778344727 L423.2189672402512,201.10290167654492 Z" fill="#1e3326"/>
+<path d="M423.10771103458734,172.00952231149978 C466.52901657996887,170.58326655339422 510.83488125164206,172.0480533149247 552.3417518031,172.90320569998178 C552.8286000660494,186.97312133967628 553.2129602836096,185.69770068520663 552.7561463214219,201.74132226230464 C510.797261901308,203.27025620052575 465.52097470347206,201.9194844996863 421.8809027673233,201.80103277193518 C423.9471511677434,188.2016664054994 422.92959814947056,186.45164393876374 422.07435514970587,172.3536846420783" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M424.275812035655,170.88838435043633 C467.0511998626478,170.56835781862495 508.508986473679,171.18177796926722 553.2011021060664,171.46624674775308 C552.2060412738725,187.35929900777688 551.4546565221177,187.69268125106925 551.508350040583,202.03140716158285 C508.67832759593745,201.0931865431674 466.30438898461205,201.8103280370664 422.6272085897551,201.74020603653446 C423.0880430999948,185.97918550382965 422.11279872500535,187.3939449906499 423.4154014934229,172.0888570520916" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="487.82" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§2.3 有效论证</text>
+<path d="M488.5225163403592,202.22342228273519 C489.2470568530698,224.0 486.75063357218573,224.0 488.30154314797943,246.62101649265878" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="447.32" y="246" width="81.0" height="26" rx="13.0" fill="#1e3326" stroke="#7fcf9b" stroke-width="1.3" />
+<text x="487.82" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">肯定前件式</text>
+<path d="M720.6653550598194,53.63174759750258 C719.1199537339998,75.0 681.0310678802338,75.0 678.7762886216985,96.99670765093776" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M621.6626250691011,94.90179667373681 L737.3980424213233,96.67972952324475 L737.4584925338902,126.79104762751156 L621.4965056018798,127.76489178560547 Z" fill="#1e3326"/>
+<path d="M621.3698074751684,94.87800982297911 C659.4350030712583,96.5556447162969 697.5066093602393,95.10280219249204 738.7271494128762,97.23411891954333 C739.5851347902714,110.84623073126477 738.1970427702665,112.77446329616376 738.1883563327474,128.5570478923533 C698.0203551980495,126.71165638749466 658.5451866320241,126.61230761770898 620.6550145062811,128.04447296794729 C620.7062265235471,110.93966446495588 619.5536088820162,111.11174205331113 621.5206428727066,97.47090414054158" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M621.7806769461841,94.78573927089077 C658.4125019119433,97.35448481174481 698.8395455573461,96.7941614336531 737.6604818047036,95.90087960123516 C738.2258613787868,111.79024374954592 738.4827893984278,110.53973801361039 738.7830902722675,129.03278860897433 C697.9971408937166,127.86185294448364 660.4446693742567,127.71590627555241 619.5853777141468,126.9952299988598 C620.5376823945123,110.54625298061289 621.67955499332,112.90511849169224 621.1140146376705,97.08219533954727" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="679.34" y="117.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">Ch3 量化命题</text>
+<path d="M679.5987726554213,127.80901982739097 C679.7384205779716,150.0 615.5171547110264,150.0 616.4653604975488,172.60964280012837" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M561.9147927370559,173.23389708510655 L669.0933047183523,172.83396394163452 L669.3039251631602,201.71690998524164 L563.8296352096627,203.1395245314883 Z" fill="#1e3326"/>
+<path d="M563.224396333319,172.80180940251745 C598.6756874113131,171.71723652348285 633.7879030623619,170.71165496402978 667.885155983158,171.90652117358587 C666.8917838166963,186.5669115556161 668.776136232824,187.37206083646944 667.5563215829352,203.33402705106343 C633.6182807032511,201.5134468424927 598.3592836920798,202.2087266262314 562.7392390307076,201.66878222334455 C564.1396610469578,187.42679578542453 563.2437520867499,187.78521911193522 564.0802601325865,170.56846153247585" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M562.9861892554475,172.71638463967363 C597.1499004808883,171.70466696109088 631.7713707956964,171.08633828121444 667.9870301195408,170.7953472716784 C667.6126623668304,188.21692979352582 668.5101730726768,187.02345827405946 669.7614088478836,202.20393552287783 C634.6053154666641,202.414037796356 598.808584664568,200.72858796751683 562.932609751264,202.7777446572932 C561.2753408557122,188.29046149414637 561.6197947195002,186.91528459571458 561.6473679504321,171.98656270374255" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="615.5" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§3.1 谓词</text>
+<path d="M615.722343200394,201.11709064885346 C617.2810936419527,224.0 615.1828154708277,224.0 615.5535164832855,246.1956640230476" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="581.1" y="246" width="68.8" height="26" rx="13.0" fill="#1e3326" stroke="#7fcf9b" stroke-width="1.3" />
+<text x="615.5" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">全称量词</text>
+<path d="M679.0711506648423,127.57150083010261 C679.9604461833762,150.0 737.4425769844495,150.0 736.7670569488942,172.4332035593353" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M677.7481214937611,170.54203740743893 L795.2750684460806,170.62832203432157 L795.0097622748196,202.7639335546865 L678.0298666748283,203.19262634177082 Z" fill="#1e3326"/>
+<path d="M679.1050893535712,170.65047464329928 C719.0529750083576,173.3333720189163 755.5338461808819,173.21665258460578 795.8285472190184,171.93282533252813 C797.459504219789,186.23112489384638 796.1100783230023,188.3118128585108 796.7082132983835,201.90505105579714 C758.2497957124302,202.95008812647725 717.897536540125,200.845279784137 678.7327439139149,201.86706605817298 C677.4709708218529,185.65616711281308 678.4442991282357,185.87297771193016 678.1885923407923,172.5036737788537" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M678.2266602954503,171.28638822524832 C717.8333766247284,171.7585954523985 757.6472335855534,172.09229878668037 797.5329037720778,173.3579049771308 C796.7428541221217,186.215233083392 794.8816056596402,188.17809884939945 796.8929264518771,202.37492927565935 C756.3908850172977,201.31453552715053 718.1417831873042,202.1946712367022 678.6350252453243,202.39930189278664 C679.1200487896674,186.06944633912806 677.6068831055347,188.43916257440162 679.60716604194,173.13632921911412" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="737.2" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§3.4 前件式</text>
+<path d="M736.2790157709779,201.1215737016421 C736.2837577956772,224.0 736.9007718988331,224.0 737.446698320479,245.2049392047906" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="684.5" y="246" width="105.39999999999999" height="26" rx="13.0" fill="#1e3326" stroke="#7fcf9b" stroke-width="1.3" />
+<text x="737.2" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">全称肯定前件式</text>
+<path d="M719.9432963478309,53.14498567217273 C718.2057672271992,75.0 1023.7651202702777,75.0 1023.1612572234087,96.26221084567145" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M963.8395507902802,95.9356665094368 L1081.0318978966382,95.5311015731336 L1082.634480451048,129.01566166884322 L962.9430399579312,126.85936557011253 Z" fill="#3a2916"/>
+<path d="M965.1475490229287,96.37119740630662 C1004.2529197147499,95.13949395964306 1042.446414332305,95.2742167351423 1082.8296309162083,95.60684998676479 C1082.3609730877654,113.46754173032916 1081.3761718278574,112.1458404159319 1082.6383142819886,129.2624750848979 C1042.4562910061186,127.6077815275026 1002.2377174910856,129.12553457150207 962.955522863499,126.74906428378794 C964.4126489152304,111.95457057242022 964.775980767239,111.3966120218522 965.0465095206191,94.7282378891888" fill="none" stroke="#f0a060" stroke-width="1.5" stroke-linecap="round" />
+<path d="M963.3597811005417,96.4862948343989 C1002.19179345115,95.41141570720288 1043.3483248165182,96.58194251346475 1081.248745544591,94.92875437927438 C1081.4734049303217,112.67792686060963 1081.4991833561571,110.85214658057194 1082.527824629269,128.2078236697935 C1043.929003200634,129.31980747030045 1004.6867925600031,127.81397811018402 965.1291482905826,127.41429362725339 C963.6728577302666,111.69877509700737 965.5239981066387,113.18418223819508 963.4649156511788,95.5850826240001" fill="none" stroke="#f0a060" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="1023.06" y="117.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">Ch4 证明方法</text>
+<path d="M1022.7911284694688,127.72662356014557 C1022.6424383671524,150.0 870.4103195165434,150.0 870.249920841736,172.1276093776263" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M806.9312484658564,172.12168436098366 L936.6891290755079,172.18833761313456 L934.7097765826376,202.77684206041027 L807.1826947307894,201.344364825156 Z" fill="#1e3326"/>
+<path d="M804.6066902710775,172.04692386219787 C849.3857883282209,172.20238754069536 893.8659148275877,172.4536123687406 936.5929569699483,170.69216942597836 C935.8204482716055,187.86418862369928 934.4321384954718,185.74501781032185 936.3911797654347,203.1972155790137 C891.2207663864732,202.40238404989702 848.1849671506808,202.7373746145424 806.4870101689261,201.23635072362876 C805.201349538468,187.7960590923072 806.1046625683792,187.7941279141397 805.7231477288254,171.51344075368215" fill="none" stroke="#7fcf9b" stroke-width="1.5" stroke-linecap="round" />
+<path d="M807.4448144444741,172.51716208763528 C849.2343192092388,172.11201952706534 893.1294720318223,172.62442191581783 936.9249305291378,171.73181659930304 C936.6586965173266,187.50020927971227 936.740512118128,187.91772177915223 936.6814831816238,203.16594080175443 C893.8400269400876,202.42082006538692 849.324901785797,202.6302592160586 806.9467602554693,201.76483276315545 C805.8013698746762,185.93856831444174 806.7636967197564,188.4730311401602 805.6665668947413,171.00296634407817" fill="none" stroke="#7fcf9b" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="870.8599999999999" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§4.1 直接证明</text>
+<path d="M870.2687294994194,201.8498903442781 C870.0280975041996,224.0 872.7390411021138,224.0 869.978414036504,245.61688920454338" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="838.8599999999999" y="246" width="64" height="26" rx="13.0" fill="#1e3326" stroke="#7fcf9b" stroke-width="1.3" />
+<text x="870.8599999999999" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">反例</text>
+<path d="M1022.2896254233046,128.2959606372642 C1024.1637401235023,150.0 1015.7977314732133,150.0 1016.2046890239884,171.91751904811218" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M946.5321992954853,173.2278847947807 L1086.4891239373212,170.82602771813328 L1086.9336202645152,201.15209301386068 L945.4862263622886,202.6517312036137 Z" fill="#3a2916"/>
+<path d="M946.5643581551748,171.17187796775892 C992.5349611127642,171.3431857616265 1039.6975400952401,172.7725116223995 1087.3151901850126,172.14470372219375 C1088.8313851825242,186.93847338527567 1087.161393255698,188.1622570098031 1089.1227590106957,201.52622494087183 C1040.8220481973517,203.37105803398234 993.4278404640238,201.16301572470573 944.92912058899,203.3425605029082 C947.1842529642197,186.6549296522743 946.3627586157927,187.0474549332448 945.6036503032076,173.47073698918382" fill="none" stroke="#f0a060" stroke-width="1.5" stroke-linecap="round" />
+<path d="M946.752659764981,171.21284197029908 C992.0126314614873,171.91793801423674 1040.2946816637373,172.890319077221 1088.5198624722982,172.31821968871716 C1086.8518711841652,185.9707304486319 1087.345411249058,186.27827001157638 1088.98773673974,202.0483759670954 C1041.090899663158,203.47935659332938 992.7795275821373,202.10372931628544 945.2319600996049,202.81113318007363 C944.7840959612496,187.96425420603663 947.3185484952262,187.96626519698833 945.0272794730602,171.30976217869363" fill="none" stroke="#f0a060" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="1017.0799999999999" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§4.6 反证与逆否</text>
+<path d="M1017.513045767664,201.19433392419896 C1017.0004084483888,224.0 979.9546548915761,224.0 980.9909880886762,246.17326692556455" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="945.68" y="246" width="68.8" height="26" rx="13.0" fill="#3a2916" stroke="#f0a060" stroke-width="1.3" />
+<text x="980.0799999999999" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">逆否命题</text>
+<text x="980.0799999999999" y="287" fill="#f0a060" font-size="10.5" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">今天</text>
+<path d="M1017.7946910206372,201.60718822507607 C1018.2372866197753,224.0 1056.1478820011935,224.0 1057.3135162204837,245.18189063342538" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="1024.48" y="246" width="64" height="26" rx="13.0" fill="#3a2916" stroke="#f0a060" stroke-width="1.3" />
+<text x="1056.48" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">反证法</text>
+<text x="1056.48" y="287" fill="#f0a060" font-size="10.5" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">今天</text>
+<path d="M1023.7126522702007,127.4168166076723 C1023.2334854106053,150.0 1169.3826910988744,150.0 1168.5951030383496,172.66401824301383" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<path d="M1097.9142245604717,171.43224004072238 L1238.808075285771,171.4171041026101 L1239.981678949605,202.645437189945 L1098.0591284831094,202.56128301785634 Z" fill="#3a2916"/>
+<path d="M1097.2972560557946,171.6827089490561 C1145.5652764832967,173.40072493518335 1193.8692239001819,172.4618093917961 1238.6170445668029,171.631380253548 C1240.7100185876025,186.21243383646313 1240.2723477153477,186.87426349010664 1238.6114134923234,203.47487263778987 C1193.7783500909634,201.12019031274764 1146.0282003096968,201.3711810103306 1098.1079661417928,202.1193027961939 C1097.8746177129617,186.51216891605233 1098.1566005282607,187.50006642386896 1097.7493403628914,171.09983401097097" fill="none" stroke="#f0a060" stroke-width="1.5" stroke-linecap="round" />
+<path d="M1099.1743310672698,171.48819407022853 C1147.0151125256823,172.18842494792833 1193.5513761308864,171.4949753905875 1241.060655075217,170.77682113875147 C1239.0024674021092,185.7831892624074 1240.613086127722,187.62486659391027 1239.1196118430755,201.70683705888263 C1193.8907592075282,202.2782186501608 1144.4503011356392,201.17974892330972 1097.4512570157815,200.87232450620417 C1098.2005233597279,185.71804752964502 1099.7418465458584,186.7810381113044 1098.5146962319104,172.44174261850387" fill="none" stroke="#f0a060" stroke-width="0.8250000000000001" stroke-linecap="round" />
+<text x="1169.28" y="192.0" fill="#e6e6e3" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">§4.7 √2 无理</text>
+<path d="M1169.8137228052017,202.64221591787518 C1168.8237819505555,224.0 1168.605642046968,224.0 1169.1042810014342,245.03085095773545" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" />
+<rect x="1137.28" y="246" width="64" height="26" rx="13.0" fill="#3a2916" stroke="#f0a060" stroke-width="1.3" />
+<text x="1169.28" y="264.0" fill="#e6e6e3" font-size="12" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">无理数</text>
+<text x="1169.28" y="287" fill="#f0a060" font-size="10.5" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">今天</text>
+<path d="M719.6614161976142,54.399761368598085 C721.7878043445572,75.0 1316.0586840523792,75.0 1315.2204588440886,96.21720805063683" fill="none" stroke="#7a7f86" stroke-width="1.25" stroke-linecap="round" stroke-dasharray="4 5"/>
+<path d="M1248.635624528096,95.4930463400951 C1292.8200433885083,96.45216696205512 1335.3255002388726,95.63283717345185 1379.7480866250264,96.86566287190044 C1380.6955658455786,112.33431166514977 1378.6950259947896,112.79953811031963 1380.9289902974324,128.14476117269504 C1336.06434949256,128.00124683633697 1292.2185964231874,128.64026354696236 1251.5403348210493,128.04810906197937 C1250.726158293787,113.0065683559159 1249.1716094236233,113.33467136383149 1250.4613460095102,95.09369752801838" fill="none" stroke="#5a5e64" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="5 5"/>
+<path d="M1248.829714981085,95.23379808242362 C1293.5227932617006,96.59130400419782 1335.9942205110833,97.28718014521549 1379.303596667636,95.88910001999848 C1378.5920812302593,113.42073497317244 1378.6268139099766,113.21217198452334 1379.8502768039586,128.182183930209 C1336.6877118170157,127.29310406376126 1294.5213262422667,129.47639358558422 1251.0325332749196,128.30451803234902 C1248.9479588645843,112.97395580270437 1249.4457373119533,113.19102452763097 1249.302584510408,96.22075318611635" fill="none" stroke="#5a5e64" stroke-width="0.8250000000000001" stroke-linecap="round" stroke-dasharray="5 5"/>
+<text x="1314.8999999999999" y="117.0" fill="#80848a" font-size="13" text-anchor="middle" font-weight="400" font-family="Xiaolai, 'LXGW WenKai', 'Kaiti SC', STKaiti, cursive">Ch5–10 未学</text></svg></div>
+<table class="t">
+<tr><th>问题</th><th>推荐</th><th>备选</th></tr>
+<tr><td>图从哪来</td><td class="rec">脚本算，不用模型画：结构用科目页已有的「书 → 章 → 节」（<code>subject.outline</code>，地图抽屉也用它），术语取概念页（每页 <code>sources:</code> 写了 §，据此挂到节下）；学过 / 今天 / 没学按课次状态。同一份数据每次画出来一样，开课不多花 token</td><td class="alt">让学根每次用 Mermaid 写一张（慢、每次不一样、层级可能画错）</td></tr>
+<tr><td>手绘风格怎么做</td><td class="rec">界面里用 <b>roughjs</b>（Excalidraw 的手绘线条就是它，MIT，很小）+ 手写体中文字体（小赖字体 / 霞鹜文楷，都是 OFL 开源字体，随应用打包）。查过开源的 Excalidraw MCP（官方 excalidraw/excalidraw-mcp 等），能用但要多开一个服务、让模型算坐标；我们的图是固定结构，直接在界面画更稳</td><td class="alt">接 Excalidraw MCP，让模型画</td></tr>
+<tr><td>显示在哪</td><td class="rec">① <b>开课第一条回答上面一张卡</b>（就是上图），默认收起成一行「学到哪了 · 离散数学 · 学过 6 课 · 7 个术语 · 今天 +3」，点开看全图；② <b>学习栏多一个页签「结构」</b>（今日要点 · 检查理解 · 结构），上课时随时看，讲到新术语它就亮起来；③ <b>术语悬停卡</b>（#179）多一行「层级：离散数学 › Ch4 证明方法 › §4.6 反证与逆否」；④ 科目页加一个「结构」页签看整科全图</td><td class="alt">只放学习栏，不在对话里出卡</td></tr>
+<tr><td>章节太多怎么办</td><td class="rec">只展开学过的章和今天这章到术语一层；还没学的章合成一个虚线框「Ch5–10 未学」；术语一节超过 4 个折成「+n」，点开展开。「放大」在右边开一栏看全图，可缩放、可拖动</td><td class="alt">全部展开，横向滚动</td></tr>
+<tr><td>收课以后</td><td class="rec">今天的橙色节点变绿；收课新写的概念页自动挂上去（下一次开课就是新的全图）</td><td class="alt">—</td></tr>
+</table>
+<p class="cap">别的图（流程图、对比图、时序图）照样用 ④ 的 /画图，画法也换成同一套手绘风格（Mermaid 排布局，roughjs 重描线条）。「存进概念页」保留。</p>
+
+<!-- ④ -->
+<div class="step"><i>4</i><h2>/画图、/总结成文<span class="tag">#175</span></h2></div>
+<div class="two">
+<div><p class="lbl">「/」菜单（12-05 已删到只剩收课、制卡）</p>
+<div class="app" style="height:300px"><div class="pane" style="position:relative"><div class="bar"><b>离散数学 · D5</b></div>
+<div class="menu hl" style="left:30px;bottom:70px"><div>/收课<span>今天到这里</span></div><div>/制卡<span>起草卡片</span></div><div class="sep"></div><div class="on">/画图 ▸<span>选图的类型</span></div><div>/总结成文<span>写成一篇文章</span></div></div>
+<div class="menu" style="left:290px;bottom:120px;width:190px"><div class="on">流程图</div><div>对比图</div><div>时序图</div><div>思维导图</div><div>概念关系图</div></div>
+<div class="composer" style="position:absolute;left:18px;right:18px;bottom:0">/</div></div></div>
+<p class="cap">选了类型，学根按刚才讲的内容画一张（不另外问）；类型不合适会在图下说一句「这段更适合用对比图」。</p></div>
+<div><p class="lbl">/总结成文 写完</p>
+<div class="app" style="height:300px"><div class="side"><div>总控</div><div class="on">离散数学</div><div style="margin-top:auto">其他</div><div class="sub hl">回收站 · 1</div></div><div class="pane"><div class="bar"><b>离散数学 · D5</b></div><div class="body">
+<div class="card hl"><div class="h"><b>文章写好了</b><span class="sp"></span><span class="btn q">打开</span></div>
+<div class="row">《从全称肯定前件式到反证法》 · 约 2400 字</div>
+<div class="row" style="color:var(--soft)">存在 <code>wiki/articles/2026-12-14-modus-ponens.md</code>，链到 D5 和 3 个知识点</div>
+<div class="row" style="margin-top:8px">把这个会话移到回收站？<span class="sp"></span></div>
+<div style="display:flex;gap:8px;margin-top:6px"><span class="btn">移到回收站</span><span class="btn q">留着</span></div></div>
+</div></div></div>
+<p class="cap">回收站：侧栏「其他」下一行「回收站 · n」，点开列会话、可恢复，30 天后才真删（会话是学习的原始记录）。课程会话移走不影响课程页和学习记录。</p></div>
+</div>
+
+<!-- ⑤ -->
+<div class="step"><i>5</i><h2>扩展阅读 + 联网<span class="tag">#381 #323</span></h2></div>
+<p class="cap">来源只用合法免费的：网页搜索（tavily，已配）、抓网页（fetch）、arXiv、OpenAlex（论文元数据）；只在<b>总控</b>和<b>问答</b>里能用。查到的东西只当资料（⑥）；下载 PDF 进库前先问你。</p>
+<div class="two">
+<div><p class="lbl">入口：科目页知识点行</p>
+<div class="app" style="height:250px"><div class="pane"><div class="bar"><b>离散数学</b><span>章节 · 知识点 · 资料</span></div><div class="body">
+<div class="row"><span class="k">§1.2</span>全称肯定前件式<span class="sp" style="flex:1"></span><span class="btn q hl">找扩展阅读</span></div>
+<div class="row"><span class="k">§1.3</span>反证法<span class="sp" style="flex:1"></span></div>
+<div class="row"><span class="k">§2.1</span>谓词与量词</div>
+<p class="cap" style="margin-top:14px">点了打开这一科的问答会话，替你问「给『全称肯定前件式』找几篇值得读的扩展文章」。总控里直接说也一样。</p></div></div></div></div>
+<div><p class="lbl">回答：一张扩展阅读卡</p>
+<div class="app" style="height:250px"><div class="pane"><div class="body">
+<div class="card hl"><div class="h"><b>扩展阅读 · 全称肯定前件式</b><span class="sp"></span><span>查了网页 3 次 · arXiv 1 次</span></div>
+<div class="ln"><b>Why Modus Ponens Is Not Enough</b><div class="m"><span>plato.stanford.edu</span><span>约 25 分钟</span></div><span>哲学百科里讲推理规则的经典条目，补课本没讲的「条件句」争议。</span></div>
+<div class="ln"><b>Teaching Proofs with Natural Deduction</b><div class="m"><span>arXiv 2103.04512</span><span>12 页</span></div><span>从课堂角度讲前件式和反证法的关系，和下一节衔接。</span></div>
+<div style="display:flex;gap:8px;margin-top:8px"><span class="btn">加进书房待读</span><span class="btn q">打开</span></div></div>
+</div></div></div></div>
+</div>
+<p class="cap">「加进书房待读」：网页写成书房的「文章」一页（像论文一样待读、不排日子），arXiv 走现有「加论文」。卡上不自动下载任何东西。</p>
+
+<!-- ⑥ ⑦ -->
+<div class="step"><i>6</i><h2>读了外来资料以后要写库<span class="tag">#194</span></h2></div>
+<div class="app" style="margin-top:16px"><div class="pane"><div class="body"><div class="msg">我读完了第 3 段（pp.41–58），要点如下……
+<div class="ask hl"><b>问你一下</b><div class="row">这一轮读了原书，按规矩不直接写库。要把这 5 条要点写进《Models》书页「## 要点 · 第 3 段」吗？</div><div style="display:flex;gap:8px;margin-top:8px"><span class="btn pri">写进去</span><span class="btn q">先不写</span></div></div></div></div></div></div>
+<p class="cap">就是现在的「问你一下」卡，不加新界面。点「写进去」= 下一轮写（下一轮没读外来资料，不受限）。</p>
+
+<div class="step"><i>7</i><h2>切会话不打断<span class="tag">#178</span></h2></div>
+<div class="app" style="margin-top:16px;height:180px"><div class="side"><div>总控</div><div class="busy hl">离散数学 · D5</div><div class="on">编程范式 · D4</div><div>书房 · Models</div></div><div class="pane"><div class="bar"><b>编程范式 · D4</b></div><div class="body"><div class="msg">（这里照常对话；离散数学那边还在答，答完侧栏圆点消失、那一行加粗表示有没看的新回答）</div></div></div></div>
+<p class="cap">不再弹「等它说完 / 切换」。同时最多 4 个会话在答，第 5 个要发时提示「已有 4 个在回答，等一个答完再发」。</p>
+
+</div></body></html>
