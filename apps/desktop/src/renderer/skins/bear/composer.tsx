@@ -72,7 +72,7 @@ export function Composer({
   onCloseCommands,
   onInput,
   focusRequest,
-  lessonActions, compactDialog, placeholder: hint,
+  lessonActions, lessonError, compactDialog, placeholder: hint,
 }: ComposerProps) {
   const [value, setValue] = useState("");
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
@@ -241,9 +241,9 @@ export function Composer({
           onRun={runCommand}
         />
       )}
-      {unknownCommand && (
+      {(unknownCommand || lessonError) && (
         <div className="bear-cslash-hint" role="alert">
-          {strings.commands.unknown}
+          {unknownCommand ? strings.commands.unknown : lessonError}
         </div>
       )}
       <div className="bear-ccard">

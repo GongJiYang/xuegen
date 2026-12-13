@@ -8,8 +8,10 @@ import type { ChatMessage } from "@shared/protocol.js";
 import type { AssistantMessageProps, UserMessageProps } from "../contract.js";
 import { useMotion } from "../../core/motion/index.js";
 import { retryDisplayOf } from "../../core/chat/retry-state.js";
+import { splitActionMarker } from "../../core/chat/action-marker.js";
 import { AnswerStatus } from "./answer-status.js";
 import { AskCard } from "./ask-card.js";
+import { EndCard } from "./end-card.js";
 import { bearMotion } from "./motion.js";
 
 /** The one soft line an automatic retry leaves behind, or null when the error block applies. */
@@ -33,6 +35,9 @@ export function UserMessage({ message, body, styleTag, actionLabel }: UserMessag
   const actionRef = useRef<HTMLDetailsElement | null>(null);
   useMotion(bearMotion, "appear", ref, [message.id]);
   useMotion(bearMotion, "appear", actionRef, [message.id]);
+  if (splitActionMarker(message.markdown).action === "close-finish") {
+    return <EndCard message={message} body={body} />;
+  }
   if (actionLabel) {
     return (
       <details ref={actionRef} className="bear-you-action">
