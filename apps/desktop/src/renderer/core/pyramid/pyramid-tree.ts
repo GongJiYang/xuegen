@@ -16,6 +16,11 @@ export interface PyramidNode {
   state: PyramidState;
   children: PyramidNode[];
   path?: string;
+  expandable?: boolean;
+}
+
+export interface PyramidOptions {
+  focus?: string | "auto";
 }
 
 export interface PyramidTree {
@@ -142,6 +147,27 @@ function countToday(node: PyramidNode): number {
   return self + node.children.reduce((sum, child) => sum + countToday(child), 0);
 }
 
+function autoFocus(nodes: PyramidNode[]): string | null {
+  const now = nodes.find((node) => node.state === "now");
+  if (now !== undefined) return now.key;
+  const done = [...nodes].reverse().find((node) => node.state === "done");
+  return done === undefined ? null : done.key;
+}
+
+function collapseOthers(nodes: PyramidNode[], focus: string | "auto"): PyramidNode[] {
+  const target = focus === "auto" ? autoFocus(nodes) : focus;
+  return nodes.map((node) => {
+    if (node.key === target || node.state === "todo" || node.children.length === 0) return node;
+    const count = countConcepts(node);
+    return {
+      ...node,
+      label: count > 0 ? `${node.label}${pyramidStrings.count(count)}` : node.label,
+      children: [],
+      expandable: true,
+    };
+  });
+}
+
 function doneLessons(chapters: OutlineChapter[]): number {
   const ids = new Set<string>();
   for (const chapter of chapters) {
@@ -162,19 +188,25 @@ export function pyramidTree(
   view: SubjectOutlineView,
   subjectTitle: string,
   today: string,
+  options: PyramidOptions = {},
 ): PyramidTree | null {
   const course = firstBookCourse(view);
   if (course === null) return null;
-  const root: PyramidNode = {
+  const chapters = chapterNodes(course.chapters, today);
+  const full: PyramidNode = {
     key: "root",
     label: subjectTitle,
     level: 0,
     state: "root",
-    children: chapterNodes(course.chapters, today),
+    children: chapters,
   };
   const lessonsDone = doneLessons(course.chapters);
-  const concepts = countConcepts(root);
-  const todaySections = countToday(root);
+  const concepts = countConcepts(full);
+  const todaySections = countToday(full);
+  const root =
+    options.focus === undefined
+      ? full
+      : { ...full, children: collapseOthers(full.children, options.focus) };
   return {
     root,
     lessonsDone,

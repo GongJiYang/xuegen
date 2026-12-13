@@ -5948,6 +5948,18 @@
 [data-skin="bear"] .bear-pyr-card > header > button { height:28px; padding:0 12px; border:0; border-radius:14px; background:none; color:var(--soft); font:inherit; font-size:12px; cursor:pointer; }
 [data-skin="bear"] .bear-pyr-card > header > button:hover { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-pyr-card[data-open] .bear-pyr-wrap { margin-top:10px; }
+[data-skin="bear"] .bear-pyr [role="button"] { cursor:pointer; }
+[data-skin="bear"] .bear-pyr .bear-pyr-open { fill:var(--soft); }
+[data-skin="bear"] .bear-pyr-bar { display:flex; justify-content:flex-end; }
+[data-skin="bear"] .bear-pyr-zoom { height:24px; padding:0 10px; border:0; border-radius:12px; background:none; color:var(--soft); font:inherit; font-size:12px; line-height:18px; cursor:pointer; }
+[data-skin="bear"] .bear-pyr-zoom:hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-dlg.bear-pyr-dlg { width:min(1400px, calc(100vw - 48px)); padding:0; display:flex; flex-direction:column; }
+[data-skin="bear"] .bear-pyr-dlg .bear-pyr-wrap { padding:8px 16px 16px; }
+[data-skin="bear"] .bear-dlg.bear-pyr-dlg:focus { outline:none; }
+[data-skin="bear"] .bear-pyr-dlg-head { display:flex; align-items:baseline; gap:12px; padding:18px 24px 8px; }
+[data-skin="bear"] .bear-pyr-dlg-sub { flex:1; min-width:0; font-size:13px; line-height:20px; color:var(--soft); }
+[data-skin="bear"] .bear-pyr-dlg-close { height:28px; padding:0 12px; border:1px solid var(--hairline); border-radius:14px; background:none; color:var(--soft); font:inherit; font-size:12px; line-height:18px; cursor:pointer; }
+[data-skin="bear"] .bear-pyr-dlg-close:hover { color:var(--ink); }
 [data-skin="bear"] .bear-book-head { margin: 0; padding: 12px 16px 4px; font-size: 13px; line-height: 20px; color: var(--soft); }
 [data-skin="bear"] .bear-book-group { margin: 12px 0 4px; font-size: 12px; line-height: 18px; color: var(--soft); font-weight: 600; }
 [data-skin="bear"] .bear-book-row { display: grid; grid-template-columns: 16px 2.5em minmax(0, 1fr) auto 8px; align-items: baseline; gap: 6px; width: 100%; padding: 6px 8px; border-radius: 7px; background: none; border: 0; text-align: left; font: inherit; font-size: 13px; line-height: 20px; color: var(--ink); cursor: pointer; }

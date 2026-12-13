@@ -269,7 +269,16 @@ describe("StudyPanel 结构 tab", () => {
     await userEvent.click(tab);
     expect(tab.getAttribute("aria-selected")).toBe("true");
     expect(container.querySelector("svg.bear-pyr")).not.toBeNull();
-    expect(pyramidMock.usePyramid).toHaveBeenCalledWith("discrete-math", "离散数学");
+    expect(pyramidMock.usePyramid).toHaveBeenCalledWith("discrete-math", "离散数学", {
+      focus: "auto",
+    });
+  });
+
+  it("「结构」页签右上能放大，放大出弹框", async () => {
+    renderSubject(SUBJECT);
+    await userEvent.click(screen.getByRole("tab", { name: pyramidStrings.tab }));
+    await userEvent.click(screen.getByRole("button", { name: pyramidStrings.expand }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("没有科目时不出「结构」页签", () => {

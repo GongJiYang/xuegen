@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import rough from "roughjs";
 import {
   LEVEL_Y,
@@ -16,6 +16,7 @@ const LEVEL_LABEL_X = 14;
 const LEVEL_LABEL_DROP = 19;
 const TAG_GAP = 12;
 const TEXT_DROP = 5;
+const OPEN_DROP = 14;
 
 const generator = rough.generator();
 
@@ -160,14 +161,75 @@ function NodeText({ item }: { item: LaidNode }): ReactElement {
   );
 }
 
-export function PyramidChart({ tree }: { tree: PyramidTree }): ReactElement {
+function NodeMark({
+  item,
+  onPick,
+}: {
+  item: LaidNode;
+  onPick: ((key: string) => void) | undefined;
+}): ReactElement {
+  const node = item.node;
+  if (node.expandable !== true) {
+    return (
+      <>
+        <NodeShape item={item} />
+        <NodeText item={item} />
+      </>
+    );
+  }
+  const pick = (): void => onPick?.(node.key);
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      onClick={pick}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        pick();
+      }}
+    >
+      <NodeShape item={item} />
+      <NodeText item={item} />
+      <text
+        className="bear-pyr-open"
+        x={item.x + item.w / 2}
+        y={item.y + item.h + OPEN_DROP}
+        fontSize={12}
+        textAnchor="middle"
+      >
+        {pyramidStrings.open}
+      </text>
+    </g>
+  );
+}
+
+export function PyramidChart({
+  tree,
+  onPick,
+  fit = false,
+  scrollToNow = false,
+}: {
+  tree: PyramidTree;
+  onPick?: (key: string) => void;
+  fit?: boolean;
+  scrollToNow?: boolean;
+}): ReactElement {
   const layout = layoutPyramid(tree.root, measure);
   const levels = [...new Set(layout.nodes.map((item) => item.node.level))].sort((a, b) => a - b);
+  const wrap = useRef<HTMLDivElement>(null);
+  const now = layout.nodes.find((item) => item.node.state === "now");
+  const nowCenter = now === undefined ? null : now.x + now.w / 2;
+  useEffect(() => {
+    const element = wrap.current;
+    if (!scrollToNow || nowCenter === null || element === null) return;
+    element.scrollLeft = nowCenter - element.clientWidth / 2;
+  }, [scrollToNow, nowCenter]);
   return (
-    <div className="bear-pyr-wrap">
+    <div className="bear-pyr-wrap" ref={wrap}>
       <svg
         className="bear-pyr"
-        width={layout.width}
+        width={fit ? "100%" : layout.width}
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         role="img"
@@ -188,10 +250,7 @@ export function PyramidChart({ tree }: { tree: PyramidTree }): ReactElement {
           <EdgeShape key={`${edge.from}>${edge.to}`} edge={edge} />
         ))}
         {layout.nodes.map((item) => (
-          <NodeShape key={item.node.key} item={item} />
-        ))}
-        {layout.nodes.map((item) => (
-          <NodeText key={item.node.key} item={item} />
+          <NodeMark key={item.node.key} item={item} onPick={onPick} />
         ))}
       </svg>
     </div>

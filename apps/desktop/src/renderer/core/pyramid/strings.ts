@@ -12,4 +12,6 @@ export const pyramidStrings = {
   expand: "放大",
   collapse: "收起",
   open: "展开",
+  close: "关闭",
+  count: (n: number) => `（${n}）`,
 } as const;

@@ -50,8 +50,12 @@ const VIEW: SubjectOutlineView = {
 
 let resource: ReturnType<typeof usePyramid> | null = null;
 
-function Harness() {
-  const current = usePyramid("discrete-math", "离散数学");
+function Harness({ focus }: { focus?: string } = {}) {
+  const current = usePyramid(
+    "discrete-math",
+    "离散数学",
+    focus === undefined ? undefined : { focus },
+  );
   useEffect(() => {
     resource = current;
   });
@@ -75,6 +79,18 @@ describe("usePyramid", () => {
     expect(resource.state.value?.root.children[0]!.label).toBe("Ch1 命题");
     expect(resource.state.value?.lessonsDone).toBe(1);
     expect(resource.state.value?.concepts).toBe(1);
+  });
+
+  it("传 focus 时只展开那一章", () => {
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "ready", value: VIEW },
+    });
+    render(<Harness focus="ch-别的章" />);
+    if (resource?.state.status !== "ready") throw new Error("not ready");
+    const chapter = resource.state.value!.root.children[0]!;
+    expect(chapter.label).toBe("Ch1 命题（1）");
+    expect(chapter.children).toEqual([]);
+    expect(chapter.expandable).toBe(true);
   });
 
   it("没有科目大纲时给 null", () => {

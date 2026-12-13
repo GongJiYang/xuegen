@@ -300,3 +300,67 @@ describe("pyramidTree：计数与摘要", () => {
     expect(quiet.summary).toBe("学到哪了 · 离散数学 · 学过 6 课 · 7 个知识点");
   });
 });
+
+describe("pyramidTree：只展开一章", () => {
+  it("focus:auto 展开今天那章，其余章没有子节点、label 后面标着这一章的知识点数", () => {
+    const one = pyramidTree(view(course()), "离散数学", TODAY, { focus: "auto" })!;
+    const chaptersOf = one.root.children;
+    expect(chaptersOf.map((node) => node.children.length)).toEqual([0, 0, 0, 4, 0]);
+    expect(chaptersOf[3]!.label).toBe("Ch4 基本证明");
+    expect(chaptersOf[3]!.expandable).toBeUndefined();
+    expect(chaptersOf[0]!.label).toBe("Ch1 命题（1）");
+    expect(chaptersOf[0]!.expandable).toBe(true);
+    expect(chaptersOf[1]!.label).toBe("Ch2 复合命题（1）");
+    expect(chaptersOf[2]!.label).toBe("Ch3 量化命题（1）");
+    expect(chaptersOf[4]!.label).toBe("Ch5–Ch10 未学");
+    expect(chaptersOf[4]!.expandable).toBeUndefined();
+  });
+
+  it("给章 key 就展开那一章", () => {
+    const one = pyramidTree(view(course()), "离散数学", TODAY, { focus: "ch-Ch3 量化命题" })!;
+    expect(one.root.children.map((node) => node.children.length)).toEqual([0, 0, 3, 0, 0]);
+    expect(one.root.children[2]!.label).toBe("Ch3 量化命题");
+    expect(one.root.children[3]!.label).toBe("Ch4 基本证明（4）");
+    expect(one.root.children[3]!.expandable).toBe(true);
+  });
+
+  it("没有 now 章时展开最后一个 done 章", () => {
+    const one = pyramidTree(view(course()), "离散数学", "2026-12-20", { focus: "auto" })!;
+    expect(one.root.children.map((node) => [node.label, node.children.length])).toEqual([
+      ["Ch1 命题（1）", 0],
+      ["Ch2 复合命题（1）", 0],
+      ["Ch3 量化命题（1）", 0],
+      ["Ch4 基本证明", 4],
+      ["Ch5–Ch10 未学", 0],
+    ]);
+  });
+
+  it("这一章没有知识点就不加括号", () => {
+    const bare = chap(
+      "Ch2",
+      "复合命题",
+      [sec("§2.1", "逻辑等价", [mark("D2", "2026-12-03", "done")])],
+      "done",
+    );
+    const one = pyramidTree(
+      view(course({ chapters: [chapters()[0]!, bare] })),
+      "离散数学",
+      TODAY,
+      { focus: "ch-Ch1 命题" },
+    )!;
+    expect(one.root.children[1]!.label).toBe("Ch2 复合命题");
+    expect(one.root.children[1]!.expandable).toBe(true);
+  });
+
+  it("摘要和计数仍按全树算", () => {
+    const one = pyramidTree(view(course()), "离散数学", TODAY, { focus: "auto" })!;
+    expect(one.summary).toBe(tree.summary);
+    expect(one.concepts).toBe(tree.concepts);
+    expect(one.lessonsDone).toBe(tree.lessonsDone);
+    expect(one.todaySections).toBe(tree.todaySections);
+  });
+
+  it("不传 options 还是全树", () => {
+    expect(tree.root.children.map((node) => node.children.length)).toEqual([1, 1, 3, 4, 0]);
+  });
+});

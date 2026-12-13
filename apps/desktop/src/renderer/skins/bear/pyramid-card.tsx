@@ -3,7 +3,7 @@ import { pyramidStrings } from "../../core/pyramid/strings.js";
 import type { PyramidTree } from "../../core/pyramid/pyramid-tree.js";
 import { usePyramid } from "../../core/pyramid/use-pyramid.js";
 import { PyramidChart } from "./pyramid-chart.js";
-import { StudyTabSwitchContext } from "./study-slot.js";
+import { PyramidDialog } from "./pyramid-dialog.js";
 import { CourseSubjectContext } from "./tiles-context.js";
 
 const OPEN_KEY = "xg.pyramid.open";
@@ -30,12 +30,12 @@ function treeOf(resource: ReturnType<typeof usePyramid>): PyramidTree | null {
 
 export function PyramidCard({
   subject,
-  onExpand,
 }: {
   subject: { id: string; title: string };
-  onExpand: () => void;
 }): ReactElement | null {
-  const resource = usePyramid(subject.id, subject.title);
+  const [focus, setFocus] = useState<string>("auto");
+  const [zoom, setZoom] = useState(false);
+  const resource = usePyramid(subject.id, subject.title, { focus });
   const [open, setOpen] = useState(readOpen);
   const tree = treeOf(resource);
   if (tree === null) return null;
@@ -50,11 +50,12 @@ export function PyramidCard({
         <button type="button" onClick={toggle}>
           {open ? pyramidStrings.collapse : pyramidStrings.open}
         </button>
-        <button type="button" onClick={onExpand}>
+        <button type="button" onClick={() => setZoom(true)}>
           {pyramidStrings.expand}
         </button>
       </header>
-      {open && <PyramidChart tree={tree} />}
+      {open && <PyramidChart fit tree={tree} onPick={setFocus} />}
+      {zoom && <PyramidDialog subject={subject} onClose={() => setZoom(false)} />}
     </section>
   );
 }
@@ -64,13 +65,23 @@ export function PyramidStudyBody({
 }: {
   subject: { id: string; title: string };
 }): ReactElement {
-  const tree = treeOf(usePyramid(subject.id, subject.title));
+  const [focus, setFocus] = useState<string>("auto");
+  const [zoom, setZoom] = useState(false);
+  const tree = treeOf(usePyramid(subject.id, subject.title, { focus }));
   return (
     <div className="bear-study-body">
       {tree === null ? (
         <p className="bear-study-empty">{pyramidStrings.title}</p>
       ) : (
-        <PyramidChart tree={tree} />
+        <>
+          <div className="bear-pyr-bar">
+            <button type="button" className="bear-pyr-zoom" onClick={() => setZoom(true)}>
+              {pyramidStrings.expand}
+            </button>
+          </div>
+          <PyramidChart fit tree={tree} onPick={setFocus} />
+          {zoom && <PyramidDialog subject={subject} onClose={() => setZoom(false)} />}
+        </>
       )}
     </div>
   );
@@ -78,7 +89,6 @@ export function PyramidStudyBody({
 
 export function PyramidSlot(): ReactElement | null {
   const subject = useContext(CourseSubjectContext);
-  const study = useContext(StudyTabSwitchContext);
-  if (subject === null || study === null) return null;
-  return <PyramidCard subject={subject} onExpand={() => study.open("structure")} />;
+  if (subject === null) return null;
+  return <PyramidCard subject={subject} />;
 }
