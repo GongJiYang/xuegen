@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { courseEndArgs, courseEndOf } from "./course-end.js";
+
+describe("courseEndArgs", () => {
+  it("calls course-close.mjs end with the workspace and the pinned day", () => {
+    expect(courseEndArgs("/vault", "epp", "2026-12-14", "/ws")).toEqual([
+      "end",
+      "/vault",
+      "epp",
+      "--workspace",
+      "/ws",
+      "--json",
+      "--today",
+      "2026-12-14",
+    ]);
+  });
+});
+
+describe("courseEndOf", () => {
+  it("keeps only the protocol fields of the script payload", () => {
+    const data = {
+      ok: true,
+      slug: "epp",
+      lesson: { id: "D2", content: "第 2 课" },
+      heading: "### 2026-12-14-01（下课：D2 · 小结待写）",
+      next: { id: "D3", date: "2026-12-16" },
+      committed: true,
+      jj: "ok",
+      board: "ok",
+      changes: [{ path: "wiki/courses/epp.md", action: "update" }],
+    };
+    expect(courseEndOf(data, "epp")).toEqual({
+      slug: "epp",
+      lesson: { id: "D2", content: "第 2 课" },
+      heading: "### 2026-12-14-01（下课：D2 · 小结待写）",
+      next: { id: "D3", date: "2026-12-16" },
+    });
+  });
+
+  it("keeps next null when the course has no later lesson", () => {
+    const data = {
+      lesson: { id: "D9", content: "最后一课" },
+      heading: "### 2026-12-14-03（下课：D9 · 小结待写）",
+      next: null,
+    };
+    expect(courseEndOf(data, "epp").next).toBeNull();
+  });
+
+  it("falls back to empty strings and null for a malformed payload", () => {
+    expect(courseEndOf(null, "epp")).toEqual({ slug: "epp", lesson: { id: "", content: "" }, heading: "", next: null });
+    expect(courseEndOf({ lesson: { id: 7 }, next: { id: "D3" } }, "epp")).toEqual({
+      slug: "epp",
+      lesson: { id: "", content: "" },
+      heading: "",
+      next: null,
+    });
+  });
+});

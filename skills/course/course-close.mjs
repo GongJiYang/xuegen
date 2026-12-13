@@ -3,11 +3,6 @@
 // 两个入口走同一台事务机：课程会话的 course_close（kind=close，收课）与总控的
 // course_plan（kind=plan，建课/改计划）。无第三方依赖。设计见 docs/platform/STAGE3-DESIGN.md
 // 与 docs/platform/TIDY-1110.md §1。
-//
-// 收课暂存也能装本科目页（用 add 复制进来），但只许改它的「## 讲解偏好」一节
-// （rules.checkSubjectPreference）：用户 2026-11-08 要求课上说的「以后讲离散都…」
-// 当场记进本科目页，不该等到总控。这类提交用 --label 偏好，`undo` 只认「收课」，
-// 所以撤不到它。
 //   node course-close.mjs stage   <vault> <slug> --workspace <工作区> [--kind plan] [--new --subject <科目id>] [--today YYYY-MM-DD] [--json]
 //   node course-close.mjs add     <暂存目录> <库内相对路径> [--json]
 //   node course-close.mjs archive <暂存目录> [--keep N] [--json]
@@ -43,6 +38,7 @@ import { fail } from "./close/fail.mjs";
 import { archiveRecords } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
+import { endStaged, localTime } from "./close/end.mjs";
 import { addedCompletedIds, checkSelfReport, isOwned, isSafeRelPath } from "./close/rules.mjs";
 import { addAfterRead, COURSE_AFTER_FOLLOWERS } from "../reading/shelf-after.mjs";
 import { BOARD_RELS, refreshBoard } from "./close/board.mjs";
@@ -213,17 +209,11 @@ function cmdCommit(stagingArg, rawLabel, json) {
   }
 }
 
-/**
- * commit 的 --label（收课暂存）：只允许「收课」（默认）、「存档点」、「偏好」与「讲义」；
- * 别的值直接拒绝，什么都不写。「偏好」用于课上记「以后讲<科目>都…」的那次事务
- * （只改本科目页的「讲解偏好」一节）；「讲义」只许新增或改 lectures/ 下的 .md
- * （见 commitInternal 校验），`undo` 只认「收课」，所以两者都撤不到。
- */
-const COMMIT_LABELS = ["收课", "存档点", "偏好", "讲义"];
+const COMMIT_LABELS = ["收课", "下课", "存档点", "偏好", "讲义"];
 
 function commitLabel(raw) {
   if (raw === undefined) return "收课";
-  if (!COMMIT_LABELS.includes(raw)) fail("--label 只能是 收课、存档点、偏好 或 讲义");
+  if (!COMMIT_LABELS.includes(raw)) fail("--label 只能是 收课、下课、存档点、偏好 或 讲义");
   return raw;
 }
 
@@ -290,7 +280,6 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
   recoverInternal(workspace);
   if (!isJjRepo(vault)) fail("撤销需要库在 jj 下");
   if (!slug) fail("undo 需要 <slug>");
-  // 取当前历史里所有「收课 …」提交，再用精确正则挑本课的最近一条：
   // 只用 glob 会把 slug 前缀相同的另一门课（epp 与 epp-advanced）当成自己。
   let listed;
   try {
@@ -298,7 +287,7 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
       [
         "log",
         "-r",
-        'description(glob:"收课 *") & ::@',
+        '(description(glob:"收课 *") | description(glob:"下课 *")) & ::@',
         "--no-graph",
         "-T",
         'json(description) ++ "\\t" ++ commit_id ++ "\\n"',
@@ -308,7 +297,7 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
   } catch (error) {
     fail(`jj log 失败：${error instanceof Error ? error.message : error}`);
   }
-  const own = new RegExp(`^收课 ${escapeRegExp(slug)} (\\d{4}-\\d{2}-\\d{2})\\s*$`);
+  const own = new RegExp(`^(收课|下课) ${escapeRegExp(slug)} (\\d{4}-\\d{2}-\\d{2})\\s*$`);
   let id = null;
   let originalDate = null;
   for (const line of listed.split("\n")) {
@@ -324,7 +313,7 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
     const match = own.exec(description);
     if (!match) continue;
     id = commitId.trim();
-    originalDate = match[1];
+    originalDate = match[2];
     break;
   }
   if (!id) fail(`没有找到这门课的收课提交：${slug}`);
@@ -656,6 +645,39 @@ function cmdCompact(vaultArg, slug, workspaceArg, todayArg, keepDates, json) {
   }
 }
 
+function cmdEnd(vaultArg, slug, workspaceArg, flags, json) {
+  const vault = resolve(vaultArg ?? fail("end 需要 <vault>"));
+  const workspace = resolve(workspaceArg ?? fail("end 需要 --workspace <工作区>"));
+  if (!slug) fail("end 需要 <slug>");
+  if (flags.today && !/^\d{4}-\d{2}-\d{2}$/.test(flags.today)) fail("--today 要写成 YYYY-MM-DD");
+  if (flags.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(flags.time)) fail("--time 要写成 HH:MM");
+  const today = flags.today ?? localDate();
+  const time = flags.time ?? localTime();
+  const staging = stageInternal(vault, slug, workspace);
+  let ended;
+  try {
+    ended = endStaged(staging, today, time);
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+  const { result } = gatherCheck(staging);
+  if (!result.ok) {
+    const lines = result.problems.map((p) => `  ${p.path}: [${p.kind}] ${p.detail}`).join("\n");
+    rmSync(staging, { recursive: true, force: true });
+    fail(`校验未通过（什么都不写）：\n${lines}`);
+  }
+  commitInternal(staging, "下课", today);
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify({ ok: true, slug, lesson: ended.lesson, heading: ended.heading, next: ended.next })}\n`,
+    );
+    return;
+  }
+  const next = ended.next === null ? "" : `；下一节 ${ended.next.id} ${ended.next.date.slice(5)}`;
+  process.stdout.write(`已下课：${ended.lesson.id}，记录骨架已写${next}\n`);
+}
+
 // ---- CLI ----
 
 function parseArgs(argv) {
@@ -687,19 +709,20 @@ function usage() {
     "  node course-close.mjs add     <暂存目录> <库内相对路径> [--json]",
     "  node course-close.mjs archive <暂存目录> [--keep N] [--json]",
     "  node course-close.mjs check   <暂存目录> [--json]",
-    "  node course-close.mjs commit  <暂存目录> [--label 收课|存档点|偏好|自报] [--json]",
+    "  node course-close.mjs commit  <暂存目录> [--label 收课|下课|存档点|偏好|讲义|自报] [--json]",
     "  node course-close.mjs abort   <暂存目录>",
     "  node course-close.mjs after-read <暂存目录> --label <标签> --pages <页码> --date YYYY-MM-DD [--json]",
     "  node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews --elastic] [--json]",
     "  node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]",
     "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
+    "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
     "  node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]",
     "",
     "  --kind plan：计划暂存。--new（只能配 --kind plan）开新建课程暂存：课程页必须不存在，",
     "  暂存里不放课程页，只复制 index/log/科目页。schedule 只在计划暂存上跑，把排期写进暂存课程页。",
-    "  plan 暂存的 commit 不带 --label 记「计划 <slug> <日期>」（课程页不许新加完成 id）；undo 仍只认「收课」。",
+    "  plan 暂存的 commit 不带 --label 记「计划 <slug> <日期>」（课程页不许新加完成 id）；undo 仍只认「收课」「下课」。",
     "  plan 暂存勾掉课次要用 --label 自报（jj 记「自报 <slug> <日期>」），学习记录要有标题含「自报」的新记录。",
     "  after-read 把一条课后读写进暂存课程页的「## 课后读」，跟课程页一起一笔提交；",
     "  课程页不再写旧式的课后读待办行。",
@@ -726,6 +749,7 @@ async function main() {
   else if (command === "schedule") cmdSchedule(rest[0], flags, json);
   else if (command === "shift") await cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
+  else if (command === "end") cmdEnd(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "undo") cmdUndo(rest[0], rest[1], flags.workspace, json);
   else if (command === "recover") cmdRecover(rest[0], flags.workspace, json);
   else if (command === "snapshot") cmdSnapshot(rest[0], rest[1], rest[2], json);

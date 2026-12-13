@@ -21,6 +21,7 @@ import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, 
 import type { RoutineRequest, RoutineResponseMap } from "./routine.js";
 import type { SubjectOutline } from "./subject-outline.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
+import type { CourseEndRequest, CourseEndResponseMap } from "./course-end.js";
 import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
 import type { RouteDraftRequest, RouteDraftResponseMap } from "./route-draft.js";
 import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
@@ -699,7 +700,7 @@ export type DataRequest =
   | { kind: "check.run" }
   | { kind: "check.last" }
   | { kind: "sessions.others"; current: string }
-  | { kind: "course.stop"; slug: string } | { kind: "course.resume"; slug: string } | CourseCompactRequest
+  | { kind: "course.stop"; slug: string } | { kind: "course.resume"; slug: string } | CourseCompactRequest | CourseEndRequest
   | { kind: "prefs.list" }
   | { kind: "prefs.remove"; subject: string; text: string }
   | { kind: "skills.list" }
@@ -712,7 +713,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];
@@ -729,8 +730,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
     pages: string;
     readOn: string;
   };
-  "shelf.extract": { slug: string; index: number; page: number; text: string };
-  "shelf.card": { slug: string; marked: number[]; skipped: number[] };
+  "shelf.extract": { slug: string; index: number; page: number; text: string }; "shelf.card": { slug: string; marked: number[]; skipped: number[] };
   "cards.stats": CardsStats;
   "cards.add": { file: string; deck: string };
   "cards.sync": {

@@ -287,6 +287,13 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "course.stop":
     case "course.resume":
       return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug);
+    case "course.end":
+      return (
+        typeof value.slug === "string" &&
+        /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
+        typeof value.today === "string" &&
+        isIsoDate(value.today)
+      );
     case "course.compactPreview":
     case "course.compactApply":
       return (

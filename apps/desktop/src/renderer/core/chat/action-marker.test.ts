@@ -61,6 +61,17 @@ describe("withActionMarker / splitActionMarker", () => {
     expect(text).toBe("开课\n⟦xuegen:open|epp|A   B⟧");
     expect(splitActionMarker(text).courseTitle).toBe("A   B");
   });
+
+  it("recognizes the 下课 follow-up marker close-finish", () => {
+    const text = withActionMarker("下课补完", "close-finish", { slug: "epp", title: "离散数学（Epp）" });
+    expect(splitActionMarker(text)).toEqual({
+      action: "close-finish",
+      slug: "epp",
+      courseTitle: "离散数学（Epp）",
+      body: "下课补完",
+    });
+    expect(actionLabel("close-finish", null)).toBe("下课");
+  });
 });
 
 describe("actionLabel", () => {

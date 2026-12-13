@@ -8,6 +8,7 @@ import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-p
 import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
 import { afterReadParts } from "../after-plan.mjs";
 import { bookOf, recordBlocks, RECORD_HEADING_RE, subjectOf } from "./rules.mjs";
+import { nextRecordId } from "./record-id.mjs";
 
 const WEEK_HEADING_RE = /^###\s+(W\d+)\s+—\s+(.+?)｜(\d{4}-\d{2}-\d{2})\s*~\s*(\d{2}-\d{2}|\d{4}-\d{2}-\d{2})/;
 
@@ -21,26 +22,6 @@ function weekOfPage(text, today) {
     if (from <= today && today <= to) return { label: `${match[1]} — ${match[2]}`, from, to };
   }
   return null;
-}
-
-/** 今天第几条记录：课程页与暂存 records/*.md 里 `### <today>-NN` 的最大 NN + 1。 */
-function recordId(staging, slug, today, text) {
-  const re = new RegExp(`^###\\s+${today}-(\\d{2})`);
-  let max = 0;
-  const scan = (body) => {
-    for (const line of body.split("\n")) {
-      const match = re.exec(line);
-      if (match) max = Math.max(max, Number(match[1]));
-    }
-  };
-  scan(text);
-  const dir = join(staging, "wiki", "courses", slug, "records");
-  if (existsSync(dir)) {
-    for (const name of readdirSync(dir)) {
-      if (name.endsWith(".md")) scan(readFileSync(join(dir, name), "utf8"));
-    }
-  }
-  return `${today}-${String(max + 1).padStart(2, "0")}`;
 }
 
 /** 今天这节与下一节：今天有课取当天，否则取最早的逾期未学一节；下一节不依赖 lesson。 */
@@ -141,7 +122,7 @@ export async function closeBrief(staging, manifest, today) {
     next,
     week: weekOfPage(text, today),
     cycleWeek: cycle ? weekOf(cycle, today) : null,
-    recordId: recordId(staging, slug, today, text),
+    recordId: nextRecordId(staging, slug, today, text),
     records: { count, archiveAfterThis: count + 1 > 2 },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
     concepts: concepts(manifest.vault, manifest.subject),

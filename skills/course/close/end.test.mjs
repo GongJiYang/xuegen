@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { endStaged, insertRecord, localTime } from "./end.mjs";
+
+const ROWS = [
+  { id: "D1", date: "2026-11-09", content: "第 1 课" },
+  { id: "D2", date: "2026-11-10", content: "第 2 课" },
+  { id: "R1-D2", date: "2026-11-11", content: "复习：第 2 课" },
+  { id: "D3", date: "2026-11-12", content: "第 3 课" },
+  { id: "D4", date: "2026-11-13", content: "第 4 课" },
+];
+
+function page({ rows = ROWS, record = "### 2026-11-09-01\n\n- 讲了 §1.1。\n- 完成：D1\n\n", preamble = "" } = {}) {
+  return [
+    "<!-- xuegen:course-state -->",
+    "",
+    "# 离散数学（Epp）学习计划",
+    "",
+    "## 计划表（参考）",
+    "",
+    "<!-- xuegen:schedule:start rest=sun -->",
+    "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+    "|---|---|---|---|---|",
+    ...rows.map((row) => `| ${row.id} | ${row.date} | ${row.content} | — | — |`),
+    "<!-- xuegen:schedule:end -->",
+    "",
+    "## Learning Record",
+    "",
+    `${preamble}${record}`,
+    "## Relationships",
+    "",
+    "- [[subjects/discrete-math|离散数学]]",
+    "",
+  ].join("\n");
+}
+
+async function makeStaging({ text = page(), records = {} } = {}) {
+  const root = await mkdtemp(join(tmpdir(), "course-end-"));
+  const staging = join(root, ".close", "epp-20261214-090000");
+  await mkdir(join(staging, "wiki", "courses", "epp", "records"), { recursive: true });
+  await writeFile(
+    join(staging, "manifest.json"),
+    JSON.stringify({ version: 1, kind: "close", vault: join(root, "vault"), slug: "epp", subject: "discrete-math", book: null, base: {} }),
+  );
+  await writeFile(join(staging, "wiki", "courses", "epp.md"), text);
+  for (const [name, body] of Object.entries(records)) {
+    await writeFile(join(staging, "wiki", "courses", "epp", "records", name), body);
+  }
+  return { root, staging, file: join(staging, "wiki", "courses", "epp.md") };
+}
+
+test("endStaged：今天有课次 → 骨架插在第一条记录前，课次行带时间，next 跳过复习与已学", async () => {
+  const fixture = await makeStaging();
+  try {
+    const out = endStaged(fixture.staging, "2026-11-10", "21:30");
+    assert.deepEqual(out.lesson, { id: "D2", content: "第 2 课" });
+    assert.equal(out.heading, "### 2026-11-10-01（下课：D2 · 小结待写）");
+    assert.deepEqual(out.next, { id: "D3", date: "2026-11-12" });
+    const text = await readFile(fixture.file, "utf8");
+    assert.equal(
+      text,
+      page({
+        record:
+          "### 2026-11-10-01（下课：D2 · 小结待写）\n\n- 课次：D2（第 2 课）。21:30 下课；完成判断、小结、仍待验证由学根补写。\n\n### 2026-11-09-01\n\n- 讲了 §1.1。\n- 完成：D1\n\n",
+      }),
+    );
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("endStaged：当天已有 -01 → 新标题 -02；暂存 records 里的当天记录也计入", async () => {
+  const fixture = await makeStaging({
+    records: { "2026-11.md": "# 离散数学 · 2026 年 11 月收课记录\n\n### 2026-11-10-01\n\n- 记一笔。\n" },
+  });
+  try {
+    const out = endStaged(fixture.staging, "2026-11-10", "09:05");
+    assert.equal(out.heading, "### 2026-11-10-02（下课：D2 · 小结待写）");
+    const text = await readFile(fixture.file, "utf8");
+    assert.match(text, /### 2026-11-10-02（下课：D2 · 小结待写）\n\n- 课次：D2（第 2 课）。09:05 下课；/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("endStaged：今天没有课次 → 取第一个没完成的课次（已学的不算）", async () => {
+  const fixture = await makeStaging();
+  try {
+    const out = endStaged(fixture.staging, "2026-11-20", "22:00");
+    assert.deepEqual(out.lesson, { id: "D2", content: "第 2 课" });
+    assert.deepEqual(out.next, { id: "D3", date: "2026-11-12" });
+    assert.match(await readFile(fixture.file, "utf8"), /### 2026-11-20-01（下课：D2 · 小结待写）/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("endStaged：最后一节下课 → next 为 null", async () => {
+  const fixture = await makeStaging({
+    text: page({ record: "### 2026-11-09-01\n\n- 完成：D1、D2、D3\n\n" }),
+  });
+  try {
+    const out = endStaged(fixture.staging, "2026-11-13", "18:00");
+    assert.deepEqual(out.lesson, { id: "D4", content: "第 4 课" });
+    assert.equal(out.next, null);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("insertRecord：Learning Record 里还没有记录时，骨架接在归档行之后，空一行", () => {
+  const text = [
+    "<!-- xuegen:course-state -->",
+    "",
+    "# 离散数学（Epp）学习计划",
+    "",
+    "## Learning Record",
+    "",
+    "- 归档：2026 年 10 月的收课记录见 [[courses/epp/records/2026-10]] · 完成：D1",
+    "",
+    "## Relationships",
+    "",
+    "- [[subjects/discrete-math|离散数学]]",
+    "",
+  ].join("\n");
+  const out = insertRecord(text, "### 2026-11-10-01（下课：D2 · 小结待写）", "- 课次：D2（第 2 课）。21:30 下课。");
+  assert.equal(
+    out,
+    [
+      "<!-- xuegen:course-state -->",
+      "",
+      "# 离散数学（Epp）学习计划",
+      "",
+      "## Learning Record",
+      "",
+      "- 归档：2026 年 10 月的收课记录见 [[courses/epp/records/2026-10]] · 完成：D1",
+      "",
+      "### 2026-11-10-01（下课：D2 · 小结待写）",
+      "",
+      "- 课次：D2（第 2 课）。21:30 下课。",
+      "",
+      "## Relationships",
+      "",
+      "- [[subjects/discrete-math|离散数学]]",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("localTime：补零成 HH:MM", () => {
+  assert.match(localTime(new Date(2026, 11, 14, 9, 5)), /^09:05$/);
+  assert.match(localTime(new Date(2026, 11, 14, 21, 30)), /^21:30$/);
+});
