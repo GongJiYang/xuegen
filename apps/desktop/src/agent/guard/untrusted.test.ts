@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import { createTaint, type Taint } from "./taint.js";
 import { createUntrustedExtension, untrustedSource, wrapUntrusted } from "./untrusted.js";
 
 describe("untrustedSource", () => {
@@ -114,6 +115,79 @@ const bookEvent: ResultEvent = {
   content: [{ type: "text", text: "第 2 页正文" }],
   isError: false,
 };
+
+interface StartEvent {
+  type: "agent_start";
+}
+
+function taintHarness(): {
+  result: (event: ResultEvent) => unknown;
+  start: () => unknown;
+  taint: Taint;
+} {
+  const taint = createTaint();
+  let resultHandler: ((event: ResultEvent) => unknown) | null = null;
+  let startHandler: ((event: StartEvent) => unknown) | null = null;
+  const factory: ExtensionFactory = createUntrustedExtension(taint);
+  factory({
+    on(name: string, callback: (event: never) => unknown) {
+      if (name === "tool_result") resultHandler = callback as unknown as (event: ResultEvent) => unknown;
+      if (name === "agent_start") startHandler = callback as unknown as (event: StartEvent) => unknown;
+      return () => {};
+    },
+  } as unknown as Parameters<typeof factory>[0]);
+  return {
+    result(event) {
+      if (resultHandler === null) throw new Error("tool_result handler was not registered");
+      return resultHandler(event);
+    },
+    start() {
+      if (startHandler === null) throw new Error("agent_start handler was not registered");
+      return startHandler({ type: "agent_start" });
+    },
+    taint,
+  };
+}
+
+describe("createUntrustedExtension — 读了外来资料就记下来源（#194 2/2）", () => {
+  it("book_pages 的结果把来源记成原书", () => {
+    const h = taintHarness();
+    h.result(bookEvent);
+    expect(h.taint.marked).toBe("原书《injected-notes》");
+  });
+
+  it("第二次外来结果不覆盖第一次的来源", () => {
+    const h = taintHarness();
+    h.result(bookEvent);
+    h.result({
+      ...bookEvent,
+      toolName: "mcp__fetch__fetch",
+      input: { url: "https://example.com/a" },
+      content: [{ type: "text", text: "网页正文" }],
+    });
+    expect(h.taint.marked).toBe("原书《injected-notes》");
+  });
+
+  it("下一次 agent_start 清成 null", () => {
+    const h = taintHarness();
+    h.result(bookEvent);
+    expect(h.taint.marked).not.toBeNull();
+    h.start();
+    expect(h.taint.marked).toBeNull();
+  });
+
+  it("非外来工具的结果不设来源", () => {
+    const h = taintHarness();
+    h.result({ ...bookEvent, toolName: "course_close", input: {} });
+    expect(h.taint.marked).toBeNull();
+  });
+
+  it("isError 的结果不设来源", () => {
+    const h = taintHarness();
+    h.result({ ...bookEvent, isError: true });
+    expect(h.taint.marked).toBeNull();
+  });
+});
 
 describe("createUntrustedExtension", () => {
   it("book_pages 的结果被包起来", () => {

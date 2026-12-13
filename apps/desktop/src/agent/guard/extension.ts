@@ -31,6 +31,7 @@ import { appendAudit } from "./audit.js";
 import { existsOnDisk, nodePathFacts } from "./facts.js";
 import { canonicalParts, expandTilde, type CanonicalPath, type PathFacts } from "./path.js";
 import { decide, roleLabel, type Decision, type Roots } from "./roles.js";
+import { TAINT_WRITE_TOOLS, taintReason, type Taint } from "./taint.js";
 
 /** What the extension needs from the session it guards. */
 export interface GuardOptions {
@@ -54,6 +55,7 @@ export interface GuardOptions {
    * guard behaves exactly as stage 2/3 left it (the tests' path).
    */
   sandbox?: SandboxRunner;
+  taint?: Taint;
 }
 
 /** Tools whose input carries a `path` the guard can check and rewrite. */
@@ -143,8 +145,9 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
     const sandbox = options.sandbox;
     if (sandbox === undefined) return undefined;
     const command = String(input.command);
+    const readOnly = (options.taint?.marked ?? null) !== null;
     try {
-      input.command = await sandbox.wrap(command, toolCallId, role);
+      input.command = await sandbox.wrap(command, toolCallId, role, readOnly ? { readOnly: true } : undefined);
       return undefined;
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
@@ -164,12 +167,16 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
   return (pi) => {
     pi.on("tool_result", (event) => {
       const sandbox = options.sandbox;
-      if (event.toolName !== "bash" || sandbox === undefined || !event.isError) return;
+      if (event.toolName !== "bash" || !event.isError) return;
+      const marked = options.taint?.marked ?? null;
+      if (sandbox === undefined && marked === null) return;
       const index = event.content.findIndex((part) => part.type === "text");
       const part = index === -1 ? undefined : event.content[index];
       if (part === undefined || part.type !== "text") return;
+      let text = sandbox === undefined ? part.text : sandbox.annotate(event.toolCallId, part.text);
+      if (marked !== null) text = `${text}\n${taintReason(marked)}`;
       const content = event.content.slice();
-      content[index] = { ...part, text: sandbox.annotate(event.toolCallId, part.text) };
+      content[index] = { ...part, text };
       return { content };
     });
 
@@ -187,6 +194,21 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
         }
         return parts.canonical;
       };
+
+      const marked = options.taint?.marked ?? null;
+      if (marked !== null && TAINT_WRITE_TOOLS.has(event.toolName)) {
+        const reason = taintReason(marked);
+        appendAudit(auditFile, {
+          time: new Date().toISOString(),
+          session: options.sessionId(),
+          role: roleId(role),
+          tool: event.toolName,
+          target: auditTarget(event.input as Record<string, unknown>, canon),
+          allow: false,
+          reason,
+        });
+        return { block: true, reason };
+      }
 
       if (!GUARDED_TOOLS.has(event.toolName)) {
         // 领域会话只读：清单外的工具（cycle_open、mcp__*、将来的工具）不给

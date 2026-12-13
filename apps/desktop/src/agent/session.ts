@@ -32,6 +32,7 @@ import { withTransientRetry } from "./transient-error.js";
 import { createGuardExtension } from "./guard/extension.js";
 import { guardRoots, nodePathFacts, readVaultRoot } from "./guard/facts.js";
 import { createUntrustedExtension } from "./guard/untrusted.js";
+import { createTaint } from "./guard/taint.js";
 import { canonicalParts, expandTilde } from "./guard/path.js";
 import { inferSessionRole } from "./guard/session-role.js";
 import { createSandboxRunner } from "./sandbox/runner.js";
@@ -166,6 +167,7 @@ export async function createXuegenSession(
     process.platform === "darwin" && process.env.XUEGEN_SANDBOX !== "off"
       ? await createSandboxRunner(roots, canon)
       : undefined;
+  const taint = createTaint();
   const guard = createGuardExtension({
     role: () => role.current,
     sessionId: () => sessionId,
@@ -173,6 +175,7 @@ export async function createXuegenSession(
     home,
     cwd,
     facts,
+    taint,
     ...(sandbox !== undefined ? { sandbox } : {}),
   });
 
@@ -197,7 +200,7 @@ export async function createXuegenSession(
       { name: "guard", factory: guard },
       // Mark outside text (book / web / paper / raw files) as data before the
       // model reads it (#194).
-      { name: "untrusted", factory: createUntrustedExtension() },
+      { name: "untrusted", factory: createUntrustedExtension(taint) },
       // The close tool registers after the guard so `course_close` calls are
       // already judged by the role rules; it runs the script itself, off bash.
       { name: "course-close", factory: createCourseCloseExtension({ repo: repoRoot, home, cwd }) },

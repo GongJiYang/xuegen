@@ -116,13 +116,18 @@ function withoutVault(root: string, vault: string): boolean {
  * domains are for 书房「加论文」downloading PDFs (approved by the user on
  * 12-04); no other external network access is allowed.
  */
-export function sandboxConfigFor(role: SessionRole, roots: Roots, canon: CanonFn): SandboxRuntimeConfig {
+export function sandboxConfigFor(
+  role: SessionRole,
+  roots: Roots,
+  canon: CanonFn,
+  options?: { readOnly?: boolean },
+): SandboxRuntimeConfig {
   const rules = rulePaths(roots, canon);
   const pick = (keys: readonly (keyof RulePaths)[]): string[] => keys.flatMap((key) => rules[key]);
   // 领域会话只读：连 ANY_SESSION_WRITE 也不放，bash 只能写工作区与临时目录
   // （guard 已在 decide 里拦下 write/edit，这里守住 bash 这一侧）。
   const writeRoots = (
-    role.kind === "domain"
+    role.kind === "domain" || options?.readOnly === true
       ? [roots.workspace, ...rules.tmp]
       : [roots.workspace, ...rules.tmp, ...pick(ANY_SESSION_WRITE), ...pick(ROLE_WRITE[role.kind])]
   ).filter((root) => withoutVault(root, roots.vault));

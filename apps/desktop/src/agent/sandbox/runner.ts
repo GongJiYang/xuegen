@@ -20,7 +20,12 @@ import { sandboxConfigFor } from "./config.js";
 /** What the guard's bash path gets: wrap on the way in, annotate on the way out. */
 export interface SandboxRunner {
   /** The command rewritten to run inside the sandbox for `role`. */
-  wrap(command: string, commandId: string, role: SessionRole): Promise<string>;
+  wrap(
+    command: string,
+    commandId: string,
+    role: SessionRole,
+    options?: { readOnly?: boolean },
+  ): Promise<string>;
   /** `stderr` with the sandbox violations attributed to `commandId` appended. */
   annotate(commandId: string, stderr: string): string;
   /** Tear the sandbox down (proxies, log monitor); the next `wrap` re-initializes. */
@@ -93,12 +98,12 @@ export async function createSandboxRunner(roots: Roots, canon: CanonFn): Promise
   const rules = rulePaths(roots, canon);
   let initialized = false;
   return {
-    async wrap(command, commandId, role) {
+    async wrap(command, commandId, role, options) {
       const safe = withoutSecrets(command, secretEnvNames(process.env));
       // Xuegen ships on macOS only today; elsewhere the command runs as-is and
       // the guard's text-level bash checks are the whole protection.
       if (process.platform !== "darwin") return safe;
-      const config = sandboxConfigFor(role, roots, canon);
+      const config = sandboxConfigFor(role, roots, canon, options);
       // Every wrap, not just the first: macOS clears /tmp, so a directory made
       // at start-up can vanish during a long session. mkdir -p is cheap when it exists.
       ensureSandboxTmpDir(process.env);
