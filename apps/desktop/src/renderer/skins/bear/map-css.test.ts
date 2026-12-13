@@ -62,6 +62,13 @@ describe("导入路线入口与弹框 CSS", () => {
     expect(banner).toContain("background:var(--accent-3)");
   });
 
+  it("弹框本身不留一圈焦点框", () => {
+    const focus = ruleFrom(
+      '[data-skin="bear"] .bear-dlg.bear-ri:focus, [data-skin="bear"] .bear-dlg.bear-rf:focus',
+    );
+    expect(focus).toContain("outline:none");
+  });
+
   it("弹框里的按钮有边框、固定高度，不挤成竖排", () => {
     const btn = ruleFrom('[data-skin="bear"] .bear-ri .bear-btn, [data-skin="bear"] .bear-rf .bear-btn');
     expect(btn).toContain("border-radius:16px");

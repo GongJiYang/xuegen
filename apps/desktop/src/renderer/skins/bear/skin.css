@@ -6225,6 +6225,7 @@
 [data-skin="bear"] .bear-ri-diff .bear-ri-k { width:56px; }
 [data-skin="bear"] .bear-ri-note-line { margin:6px 24px 0; font-size:12px; line-height:18px; color:var(--soft); }
 @media (max-width: 900px) { [data-skin="bear"] .bear-ri-found { grid-template-columns:1fr; } }
+[data-skin="bear"] .bear-dlg.bear-ri:focus, [data-skin="bear"] .bear-dlg.bear-rf:focus { outline:none; }
 [data-skin="bear"] .bear-dlg.bear-rf { width:min(1000px, calc(100vw - 2 * var(--sp-5))); height:min(640px, calc(100vh - 2 * var(--sp-6))); padding:0; display:flex; flex-direction:column; overflow:hidden; }
 [data-skin="bear"] .bear-rf-body { flex:1; min-height:0; display:flex; }
 [data-skin="bear"] .bear-rf-list { width:280px; flex:none; overflow:auto; padding:6px 10px; border-right:1px solid var(--hairline); font-size:13px; }

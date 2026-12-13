@@ -34,7 +34,10 @@ order: 31
 - 一条估算条加一句说明：条的长短按资料里估出的课次数算，空条表示还没资料、估不出来；正在学的周期按实际已学 / 总课数写。
 - 右边是状态：学完、进行中（附收尾日期）、还没开始（有资料就写开始日期，缺资料就写几门待填）。
 - 当前周期高亮；恢复周单独一行。已经开始的周期用排期的实际日期，不写死日期。
-- 只读：改路线在总控里跟学根说。
+- 右上两个按钮：**导入路线**、**填资料**。有没确认的路线草稿时，表上面出一条提示：「打开核对」接着核对，「丢掉」删草稿；资料填到一半关掉的，提示「接着填」。某周期写着「n 门待填」的，点它直接打开填资料、停在那个周期。
+- **导入路线**：把计划文件（Markdown / PDF / 纯文本）拖进弹框，或粘贴文本。学根单独读一次（只读这份文件，不改它，不用总控等），读完进「核对结构」：周期数、周期长度、恢复周、每周深度块、资料，每项标出计划里的出处行号；周期长度、恢复周、深度块可以直接改，改了会重新检查。「和现在比」说明哪些周期没变、哪些变了。已经开始的周期不动。「先存着」关弹框、草稿留下；「接受，去填资料」写路线页的周期表，接着打开填资料。读不出来可以「换个文件」或「到总控里说」。
+- **填资料**：左边按周期列出还没开始的周期的主项和导读，右边给当前一门选主线资料。候选只来自库里这门科目的文件夹和书房，不联网；书房里有目录的书会写出约几次课。没登记的文件也能选，开那个周期时再加书，路线里先显示「待估」。还可以「从书房选」任一本书、「上传 PDF」（到总控里加书）。再选练习从哪来（书里的习题 / 题单 / 学根出题 / 先不定）。「会排成」按资料的目录估课次和周数，**周期长度跟着资料走，不压缩**。每门选好就存进草稿，可以分几次填；「写进计划」才写路线页的「## 资料」表并记一笔改动（可在「这次改了」里撤销）。不建课程页、不动书房，开周期时再建。
+- 和总控里丢文件说「导入这份计划」用的是同一份草稿、同一个脚本，两边可以接着做。
 
 ## 数据从哪来
 
@@ -44,6 +47,7 @@ order: 31
 - 路线页的 `## 分层` 与周期表：决定每门科目当前是主项、预读、学过还是还没开始，以及属于哪个周期。
 - 课程排期：算每门课上了几节、共几节。
 - 概念目录与书房目录：算知识点数与读节进度。
+- 路线草稿放库里 `wiki/plans/.routes/`，由 `skills/plan-intake/route-draft.mjs` 检查和写路线页；读计划是代理进程里单独一次模型调用（`agent/route-read.ts`）。
 
 数据由 `skills/cycle-plan/map.mjs` 汇总成 `map.subjects`；抽屉的结构树复用科目页的 `subject.outline`，不重新解析书或课程。
 
@@ -52,5 +56,6 @@ order: 31
 - 界面：`apps/desktop/src/renderer/skins/bear/map-page.tsx`（页头、图例、分块、抽屉）。
 - 视图与数据：`apps/desktop/src/renderer/core/map/`（`map-view.ts`、`tree-view.ts`、`route-view.ts`、`use-learning-map.ts`、`use-map-route.ts`、`strings.ts`）。
 - 路线界面：`apps/desktop/src/renderer/skins/bear/map-route.tsx`（「路线」页签）。
+- 导入与填资料界面：`apps/desktop/src/renderer/skins/bear/route-import-dialog.tsx`、`route-review.tsx`、`route-fill-dialog.tsx`；逻辑在 `apps/desktop/src/renderer/core/route-import/`；数据种类 `route.*`（drafts / show / candidates / fromRoute / setMaterial / unsetMaterial / setShape / accept / drop）与消息 `route-read`。
 - 数据脚本：`skills/cycle-plan/map.mjs`（`map.mjs subjects`、`map.mjs route`）。
 - 数据种类：`map.subjects`、`map.route`、`subject.outline`。

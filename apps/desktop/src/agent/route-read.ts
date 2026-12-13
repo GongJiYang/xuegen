@@ -11,7 +11,7 @@ const FORMAT = `只输出一个 JSON 对象，字段：
  "recovery":{"every":每几个周期后,"weeks":休几周} 或 null,
  "cycles":[{"id":"C1","main":["主项科目"],"aux":["辅助科目"]}, …],
  "materials":[{"subject":"科目","title":"书名","shelf":null,"ref":"计划里写的出处","chapters":null,"lessons":null,"practice":null}]}
-规则：cycles 写整条路线的全部周期，按顺序 C1、C2…；科目名尽量用「库里已有的科目」里的写法；materials 只写计划里明确点名了书或课程的科目，没有就写 []；lines 里读不出的那项省略。`;
+规则：deepPerWeek 是每周的深度学习块数：计划写「每周 N 天深度学习 / 深度推进」就写 N；完全读不出时写 4，并在 missed 里加一条「每周深度块没写明，先按 4 个」。cycles 写整条路线的全部周期，按顺序 C1、C2…；科目名尽量用「库里已有的科目」里的写法；materials 只写计划里明确点名了书或课程的科目，没有就写 []；lines 里读不出的那项省略。`;
 
 function numberLines(plan: string): string {
   return plan

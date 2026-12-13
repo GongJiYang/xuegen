@@ -47,6 +47,10 @@ describe("routeReadPrompt", () => {
     expect(prompt.user).toContain("库里已有的科目：离散数学、英语");
   });
 
+  it("tells the model to write 4 when deepPerWeek is unreadable", () => {
+    expect(prompt.user).toContain("完全读不出时写 4");
+  });
+
   it("truncates a long plan to ROUTE_READ_CHARS", () => {
     const long = routeReadPrompt({
       plan: "a".repeat(ROUTE_READ_CHARS + 100),
