@@ -22,6 +22,13 @@ function rule(selector: string): string {
   return CSS.slice(at, end + 1);
 }
 
+function ruleFrom(start: string): string {
+  const at = CSS.indexOf(start);
+  expect(at).toBeGreaterThan(-1);
+  const end = CSS.indexOf("}", at);
+  return CSS.slice(at, end + 1);
+}
+
 describe("学习地图 CSS", () => {
   it("章节行是三列网格，长标题省略而不散架", () => {
     const li = rule('[data-skin="bear"] .bear-map-book li');
@@ -41,5 +48,42 @@ describe("学习地图 CSS", () => {
     const lanes = rule('[data-skin="bear"] .bear-map-lanes');
     expect(lanes).toContain("minmax(160px, 1fr)");
     expect(lanes).not.toContain("minmax(200px, 1fr)");
+  });
+});
+
+describe("导入路线入口与弹框 CSS", () => {
+  it("导入弹框宽度上限 600px", () => {
+    const dlg = rule('[data-skin="bear"] .bear-dlg.bear-ri');
+    expect(dlg).toContain("width:min(600px");
+  });
+
+  it("草稿提示条用浅蓝底", () => {
+    const banner = rule('[data-skin="bear"] .bear-mr-banner');
+    expect(banner).toContain("background:var(--accent-3)");
+  });
+
+  it("弹框本身不留一圈焦点框", () => {
+    const focus = ruleFrom(
+      '[data-skin="bear"] .bear-dlg.bear-ri:focus, [data-skin="bear"] .bear-dlg.bear-rf:focus',
+    );
+    expect(focus).toContain("outline:none");
+  });
+
+  it("弹框里的按钮有边框、固定高度，不挤成竖排", () => {
+    const btn = ruleFrom('[data-skin="bear"] .bear-ri .bear-btn, [data-skin="bear"] .bear-rf .bear-btn');
+    expect(btn).toContain("border-radius:16px");
+    expect(btn).toContain("white-space:nowrap");
+
+    const note = rule('[data-skin="bear"] .bear-ri-foot .bear-ri-note');
+    expect(note).toContain("flex:1");
+  });
+});
+
+describe("填资料弹框 CSS", () => {
+  it("弹框宽 1000px，左栏 280px", () => {
+    const dlg = rule('[data-skin="bear"] .bear-dlg.bear-rf');
+    expect(dlg).toContain("width:min(1000px");
+    const list = rule('[data-skin="bear"] .bear-rf-list');
+    expect(list).toContain("width:280px");
   });
 });

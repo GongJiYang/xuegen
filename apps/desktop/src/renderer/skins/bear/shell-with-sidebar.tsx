@@ -97,6 +97,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
         goPage("subject");
       },
       openChat: () => goPage("session"),
+      askControl: (text: string) => {
+        goPage("session");
+        props.onPrompt(text);
+      },
       ...(props.onOpenBook === undefined
         ? {}
         : {
@@ -106,7 +110,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             },
           }),
     }),
-    [goPage, props.onOpenBook],
+    [goPage, props.onOpenBook, props.onPrompt],
   );
   const wrap = (node: ReactElement): ReactElement => (
     <ComposerModelContext.Provider value={model}>

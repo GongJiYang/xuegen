@@ -480,9 +480,9 @@ function nextMonday(today) {
   return date;
 }
 
-async function lessonMap(vault, draft, problems) {
+async function lessonMap(vault, materials, problems) {
   const map = new Map();
-  for (const material of draft.materials) {
+  for (const material of materials) {
     let toc = null;
     if (typeof material.shelf === "string" && material.shelf !== null) {
       try {
@@ -500,7 +500,15 @@ async function lessonMap(vault, draft, problems) {
 async function reportFor(vault, draft, today) {
   const { text, route } = await readRouteText(vault);
   const extra = [];
-  const lessons = await lessonMap(vault, draft, extra);
+  const lessons = await lessonMap(vault, draft.materials, extra);
+  if (text !== null) {
+    const inDraft = new Set(draft.materials.map((material) => material.subject));
+    const fromRoute = draftFromRoute(text).materials.filter((material) => !inDraft.has(material.subject));
+    const routeLessons = await lessonMap(vault, fromRoute, []);
+    for (const [subject, count] of routeLessons) {
+      if (!lessons.has(subject)) lessons.set(subject, count);
+    }
+  }
   const report = routeReport(draft, route, lessons, nextMonday(today));
   for (const problem of extra) {
     if (!report.problems.includes(problem)) report.problems.push(problem);

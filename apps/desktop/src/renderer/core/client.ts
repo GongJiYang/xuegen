@@ -25,6 +25,13 @@ export function send(request: HostToAgentMessage): void {
   bridge()?.send(request);
 }
 
+export function pathForFile(file: File): string | null {
+  const current = bridge();
+  if (!current) return null;
+  const path = current.pathForFile(file);
+  return path === "" ? null : path;
+}
+
 /** Subscribe to agent events; returns an unsubscribe function. */
 export function subscribe(listener: (event: AgentToHostMessage) => void): () => void {
   const current = bridge();

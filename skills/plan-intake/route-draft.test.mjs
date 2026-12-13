@@ -725,3 +725,57 @@ test("CLI：candidates 列出书房和库里的资料；缺 --subject 退出 2",
   const none = await p(["candidates", vault, "--subject", "线性代数"]);
   assert.equal(none.stdout.trim(), "还没有科目页");
 });
+
+const ROUTE_WITH_MATERIAL = ROUTE.replace(
+  "| 科目 | 周期 | 主线 | 练习 | 课次 |\n|---|---|---|---|---|",
+  "| 科目 | 周期 | 主线 | 练习 | 课次 |\n|---|---|---|---|---|\n| 数据结构与算法 | C2 | 算法（第 4 版）· [[shelf/sedgewick-algorithms]] | 书里的习题 | 约 21 次课 |",
+);
+
+const LONG_SHELF = `# 算法（第 4 版）
+
+## 目录
+
+- Ch1 全书 · pp.1–1280
+`;
+
+function weeksOf(row) {
+  const days = (Date.parse(`${row.end}T00:00:00Z`) - Date.parse(`${row.start}T00:00:00Z`)) / 86_400_000;
+  return Math.round((days + 1) / 7);
+}
+
+test("CLI：导入没写书的计划时，路线页已填的资料也进课次估算", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE_WITH_MATERIAL, "utf8");
+  await writeFile(join(vault, "wiki", "shelf", "sedgewick-algorithms.md"), LONG_SHELF, "utf8");
+  await writeDraft(vault, "cs-v21", baseDraft({ materials: [] }));
+
+  const shown = await jsonP(["show", vault, "cs-v21", "--today", "2026-12-08"]);
+  const c2 = shown.rows.find((row) => row.id === "C2");
+  assert.ok(weeksOf(c2) > shown.shape.cycleWeeks, `C2 应长于 ${shown.shape.cycleWeeks} 周：${JSON.stringify(c2)}`);
+  assert.deepEqual(shown.materials, []);
+  assert.deepEqual(shown.problems, []);
+
+  const accepted = await jsonP(["accept", vault, "cs-v21", "--today", "2026-12-08"]);
+  assert.equal(accepted.ok, true);
+
+  const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
+  assert.match(
+    text,
+    /^\| 数据结构与算法 \| C2 \| 算法（第 4 版）· \[\[shelf\/sedgewick-algorithms\]\] \| 书里的习题 \| 约 21 次课 \|$/m,
+  );
+  assert.match(text, new RegExp(`^\\| C2 \\| [^|]+ \\| ${c2.end} \\|`, "m"));
+});
+
+test("CLI：路线页资料引用的书房页不存在时，show 不报 problem、不挡接受", async () => {
+  const vault = await makeVault();
+  await mkdir(join(vault, "wiki", "cycles"), { recursive: true });
+  await writeFile(join(vault, "wiki", "cycles", "route.md"), ROUTE_WITH_MATERIAL, "utf8");
+  await writeDraft(vault, "cs-v22", baseDraft({ materials: [] }));
+
+  const shown = await jsonP(["show", vault, "cs-v22", "--today", "2026-12-08"]);
+  assert.deepEqual(shown.problems, []);
+
+  const accepted = await jsonP(["accept", vault, "cs-v22", "--today", "2026-12-08"]);
+  assert.equal(accepted.ok, true);
+});
