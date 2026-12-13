@@ -5,7 +5,7 @@
  * 当前周期高亮，恢复周单独一行。只读，不在这里改计划。
  */
 
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { mapStrings } from "../../core/map/strings.js";
 import { useMapRoute } from "../../core/map/use-map-route.js";
 import { useRouteDrafts } from "../../core/route-import/use-route-drafts.js";
@@ -31,6 +31,14 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
     setFillCycle(cycle);
     fillApi.open(cycle);
   };
+  const openFillRef = useRef(openFill);
+  useEffect(() => {
+    openFillRef.current = openFill;
+  });
+  useEffect(() => {
+    if (importApi.phase.step !== "accepted") return;
+    openFillRef.current(null);
+  }, [importApi.phase.step]);
 
   const acts = (
     <div className="bear-mr-acts">

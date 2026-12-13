@@ -156,4 +156,10 @@ describe("RouteImportDialog", () => {
     expect(document.body.querySelector(".bear-ri-sub")!.textContent).toBe(view.sub);
     expect(screen.queryByText(s.readingFoot)).toBeNull();
   });
+
+  it("打开时焦点不落在「关闭」上", () => {
+    render(<RouteImportDialog api={api()} onClose={vi.fn()} onAskControl={null} />);
+
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: s.close }));
+  });
 });

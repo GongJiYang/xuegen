@@ -339,4 +339,10 @@ describe("RouteFillDialog 填资料", () => {
     await userEvent.click(screen.getByRole("button", { name: s.close }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("打开时焦点不落在「关闭」上", () => {
+    render(<RouteFillDialog api={openApi()} onClose={vi.fn()} onAskControl={null} />);
+
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: s.close }));
+  });
 });

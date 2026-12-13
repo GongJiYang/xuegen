@@ -22,6 +22,13 @@ function rule(selector: string): string {
   return CSS.slice(at, end + 1);
 }
 
+function ruleFrom(start: string): string {
+  const at = CSS.indexOf(start);
+  expect(at).toBeGreaterThan(-1);
+  const end = CSS.indexOf("}", at);
+  return CSS.slice(at, end + 1);
+}
+
 describe("学习地图 CSS", () => {
   it("章节行是三列网格，长标题省略而不散架", () => {
     const li = rule('[data-skin="bear"] .bear-map-book li');
@@ -53,6 +60,15 @@ describe("导入路线入口与弹框 CSS", () => {
   it("草稿提示条用浅蓝底", () => {
     const banner = rule('[data-skin="bear"] .bear-mr-banner');
     expect(banner).toContain("background:var(--accent-3)");
+  });
+
+  it("弹框里的按钮有边框、固定高度，不挤成竖排", () => {
+    const btn = ruleFrom('[data-skin="bear"] .bear-ri .bear-btn, [data-skin="bear"] .bear-rf .bear-btn');
+    expect(btn).toContain("border-radius:16px");
+    expect(btn).toContain("white-space:nowrap");
+
+    const note = rule('[data-skin="bear"] .bear-ri-foot .bear-ri-note');
+    expect(note).toContain("flex:1");
   });
 });
 

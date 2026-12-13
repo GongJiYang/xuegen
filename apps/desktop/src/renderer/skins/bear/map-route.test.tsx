@@ -162,6 +162,25 @@ describe("MapRoute 入口", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it("导入接受后关掉导入弹框、打开填资料弹框", async () => {
+    const fake = importApi();
+    importHook.useRouteImport.mockReturnValue(fake);
+    const fill = fillApi();
+    fillHook.useRouteFill.mockReturnValue(fill);
+    const { rerender } = render(<MapRoute onAskControl={null} />);
+
+    await userEvent.click(screen.getByRole("button", { name: s.importButton }));
+    expect(document.querySelector(".bear-ri")).not.toBeNull();
+
+    importHook.useRouteImport.mockReturnValue({ ...fake, phase: { step: "accepted" } });
+    rerender(<MapRoute onAskControl={null} />);
+
+    expect(document.querySelector(".bear-ri")).toBeNull();
+    expect(fill.open).toHaveBeenCalledTimes(1);
+    expect(fill.open).toHaveBeenCalledWith(null);
+    expect(screen.getByRole("navigation", { name: s.fillTitle })).toBeTruthy();
+  });
+
   it("导入草稿的提示条：打开核对调 openDraft 并出弹框，丢掉调 onDrop", async () => {
     const fake = importApi();
     importHook.useRouteImport.mockReturnValue(fake);

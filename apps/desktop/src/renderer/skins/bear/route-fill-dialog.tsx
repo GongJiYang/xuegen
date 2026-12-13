@@ -237,7 +237,11 @@ export function RouteFillDialog({
     <RadixDialog.Root open onOpenChange={(next) => !next && onClose()}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="bear-dlg-overlay" />
-        <RadixDialog.Content className="bear-dlg bear-rf" data-step={phase.step}>
+        <RadixDialog.Content
+          className="bear-dlg bear-rf"
+          data-step={phase.step}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
           <div className="bear-ri-head">
             <RadixDialog.Title className="bear-dlg-title">{s.fillTitle}</RadixDialog.Title>
             {view !== null && <span className="bear-ri-sub">{view.sub}</span>}
