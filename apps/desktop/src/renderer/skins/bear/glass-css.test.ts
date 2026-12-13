@@ -26,7 +26,6 @@ const GLASS_SELECTORS = [
   '[data-skin="bear"] .bear-submenu',
   '[data-skin="bear"] .bear-slash',
   '[data-skin="bear"] .bear-sessions',
-  '[data-skin="bear"] .bear-guard',
 ];
 
 const SCRIM_SELECTORS = [

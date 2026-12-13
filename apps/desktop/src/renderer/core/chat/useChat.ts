@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AgentToHostMessage, ChatMessage, SessionRole } from "@shared/protocol.js";
 import { chatReducer, initialChatState, isThinking } from "./chat-reducer.js";
-import { useSwitchGuard } from "./use-switch-guard.js";
 import { splitActionMarker } from "./action-marker.js";
 import { composeOutgoing } from "./compose-outgoing.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
@@ -55,7 +54,6 @@ export function useChat(
   // The ref mirrors the state so `send` reads it synchronously.
   const [preface, setPrefaceState] = useState<string | null>(null);
   const prefaceRef = useRef<string | null>(null);
-  // The words the agent hands back after a retract; once only, through carriedDraft.
   const [retractedDraft, setRetractedDraft] = useState<string | null>(null);
   const setPreface = useCallback((text: string | null) => {
     prefaceRef.current = text;
@@ -121,20 +119,9 @@ export function useChat(
     return withdrawQueued();
   }, [withdrawQueued]);
 
-  // Every session switch goes through this guard so a mid-answer click asks
-  // first (batch-switch-guard): confirm stops the answer via `stop` and runs the
-  // held switch on the settled snapshot below.
-  const switchGuard = useSwitchGuard({ streamingRef, stop: stop });
-  const { onStateSnapshot } = switchGuard;
+  const guardSwitch = useCallback((run: () => void): void => run(), []);
 
-  // One draft at a time: a retracted question wins over words a switch carried.
-  const takeCarriedDraft = useCallback((): void => {
-    if (retractedDraft !== null) {
-      setRetractedDraft(null);
-      return;
-    }
-    switchGuard.takeCarriedDraft();
-  }, [retractedDraft, switchGuard]);
+  const takeRetractedDraft = useCallback((): void => setRetractedDraft(null), []);
 
   useEffect(() => {
     const unsubscribe = client.subscribe((event: AgentToHostMessage) => {
@@ -147,9 +134,6 @@ export function useChat(
         const left = streaming ? event.state.queuedFollowUps : 0;
         if (queued.length > left) queuedSentRef.current = queued.slice(queued.length - left);
         streamingRef.current = streaming;
-        // A confirmed switch settles on the first non-streaming snapshot (or on
-        // its own timeout); unconfirmed ones are untouched by this.
-        onStateSnapshot(streaming);
         // Synchronously, so a send in the same turn as this snapshot already
         // targets the session it names (the agent drops a stale id).
         sessionIdRef.current = event.state.sessionId ?? undefined;
@@ -175,7 +159,7 @@ export function useChat(
     // required because the agent may have started before this window subscribed.
     client.send({ type: "init" });
     return unsubscribe;
-  }, [onStateSnapshot]);
+  }, []);
 
   // Re-request the command list whenever the disabled-skill set changes, so
   // turning a skill off removes its `/skill:<name>` entry without a restart.
@@ -315,12 +299,9 @@ export function useChat(
       newSession,
       continueSession,
       openSession,
-      pendingSwitch: switchGuard.pendingSwitch,
-      carriedDraft: retractedDraft ?? switchGuard.carriedDraft,
-      takeCarriedDraft,
-      guardSwitch: switchGuard.guardSwitch,
-      confirmSwitch: switchGuard.confirmSwitch,
-      cancelSwitch: switchGuard.cancelSwitch,
+      retractedDraft,
+      takeRetractedDraft,
+      guardSwitch,
       sessionFile: state.session?.sessionFile ?? null,
       setModel,
       setThinkingLevel,
@@ -340,11 +321,11 @@ export function useChat(
     stop,
     retract,
     retractedDraft,
-    takeCarriedDraft,
+    takeRetractedDraft,
     newSession,
     continueSession,
     openSession,
-    switchGuard,
+    guardSwitch,
     setModel,
     setThinkingLevel,
     dismissNotice,

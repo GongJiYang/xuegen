@@ -229,15 +229,6 @@ export interface ShellProps {
   onOpenSessions(): void;
   /** The session list behind the title/menu entry; `history` is the ⋯ menu's 「改动记录…」 state (absent → item hidden). */
   sessions: SessionsView; history?: HistoryProps;
-  /**
-   * A session switch is held waiting on the learner: show the switch-guard
-   * confirm ({@link strings.switchGuard}).
-   */
-  pendingSwitch: boolean;
-  /** 「切换」: stop the answer, then run the held switch. */
-  confirmSwitch(): void;
-  /** 「等它说完」: drop the held switch. */
-  cancelSwitch(): void;
   /** Agent process lifecycle, so the Shell can show a status line. */
   agentStatus: AgentStatus;
   /** Notices (errors, missing login, fallbacks) for the Shell to surface. */
@@ -423,15 +414,9 @@ export interface ComposerProps {
    * not handed back: its answer ends with 「重新回答」.
    */
   onStop(): string | null;
-  /** Esc while answering: take back the question (its words come back via carriedDraft); returns queued words like onStop. */
   onRetract(): string | null;
-  /**
-   * Words a confirmed session switch withdrew from the old session's queue; the
-   * skin puts them into the field once, then calls onCarriedDraftTaken.
-   */
-  carriedDraft: string | null;
-  /** The skin has put {@link carriedDraft} into the field: core forgets it. */
-  onCarriedDraftTaken(): void;
+  restoreDraft: string | null;
+  onRestoreDraftTaken(): void;
   /** True while the `/` command menu is open. */
   commandsOpen: boolean;
   /** The grouped commands the `/` menu shows (already filtered). */

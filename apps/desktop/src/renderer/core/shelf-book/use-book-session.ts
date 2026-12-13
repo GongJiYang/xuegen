@@ -169,7 +169,7 @@ export function useBookSession(input: BookSessionInput): BookSession {
 
   const takeDraft = (): void => {
     panel.takeDraft();
-    controller.takeCarriedDraft();
+    controller.takeRetractedDraft();
   };
 
   return { current, open, openWith, send, panel, takeDraft };

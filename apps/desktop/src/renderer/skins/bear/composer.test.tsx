@@ -44,8 +44,8 @@ function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
     onSend: vi.fn(),
     onStop: vi.fn(),
     onRetract: vi.fn(),
-    carriedDraft: null,
-    onCarriedDraftTaken: vi.fn(),
+    restoreDraft: null,
+    onRestoreDraftTaken: vi.fn(),
     commandsOpen: false,
     commandGroups: [],
     commands: [],
@@ -196,21 +196,21 @@ describe("Bear composer", () => {
     await waitFor(() => expect(field.selectionStart).toBe("B".length));
   });
 
-  it("puts words carried over from a confirmed switch in front of the draft, once", async () => {
+  it("puts words handed back by core in front of the draft, once", async () => {
     const onInput = vi.fn();
-    const onCarriedDraftTaken = vi.fn();
-    const { rerender } = render(<Composer {...baseProps({ carriedDraft: null, onCarriedDraftTaken })} />);
+    const onRestoreDraftTaken = vi.fn();
+    const { rerender } = render(<Composer {...baseProps({ restoreDraft: null, onRestoreDraftTaken })} />);
     const field = screen.getByRole("textbox") as HTMLTextAreaElement;
     await userEvent.type(field, "草稿");
-    expect(onCarriedDraftTaken).not.toHaveBeenCalled();
-    rerender(<Composer {...baseProps({ carriedDraft: "原话", onInput, onCarriedDraftTaken })} />);
+    expect(onRestoreDraftTaken).not.toHaveBeenCalled();
+    rerender(<Composer {...baseProps({ restoreDraft: "原话", onInput, onRestoreDraftTaken })} />);
     await waitFor(() => expect(field.value).toBe("原话\n草稿"));
     expect(onInput).toHaveBeenLastCalledWith("原话\n草稿");
-    expect(onCarriedDraftTaken).toHaveBeenCalledTimes(1);
+    expect(onRestoreDraftTaken).toHaveBeenCalledTimes(1);
     // Core clears the value after taking it: a re-render must not put it in again.
-    rerender(<Composer {...baseProps({ carriedDraft: null, onInput, onCarriedDraftTaken })} />);
+    rerender(<Composer {...baseProps({ restoreDraft: null, onInput, onRestoreDraftTaken })} />);
     expect(field.value).toBe("原话\n草稿");
-    expect(onCarriedDraftTaken).toHaveBeenCalledTimes(1);
+    expect(onRestoreDraftTaken).toHaveBeenCalledTimes(1);
   });
 
   it("let Escape close the / menu instead of stopping", async () => {
