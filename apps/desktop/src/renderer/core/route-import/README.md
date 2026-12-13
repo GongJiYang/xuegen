@@ -7,6 +7,13 @@
 
 - `request.ts`：`requestRouteRead`，把计划文件或文本发给 `route-read`，等同一 `requestId` 的回话，
   180 秒没有回话就返回超时错误。
+- `fill-draft.ts`：`ensureFillDraft` 保证 `current-route` 草稿存在、且和现在的 route.md 一致；
+  路线变了就丢掉旧草稿重建，把还在未开始周期里的旧资料补回去。
+- `use-route-drafts.ts`：路线页签顶上那条提示（导入草稿 / 接着填），加上丢掉与重读。
+- `use-route-import.ts`：导入弹框的阶段（选文件、读、失败、核对、接受），含重新读、改周期设置、
+  先存着、丢掉、到总控里说。
+- `use-route-fill.ts`：填资料弹框的阶段（关着、加载、失败、逐门填、写进计划），含候选缓存、
+  练习来源、上一门 / 下一门、从书房选。
 - `strings.ts`：导入、核对、填资料三个弹框的全部文案（`core/strings.ts` 已到上限，所以单放一份）。
 - `slug.ts`：`newRouteSlug` 按日期起草稿名（重名加 `-2`、`-3`）；`isPlanFile` 只认
   Markdown / PDF / 纯文本。
