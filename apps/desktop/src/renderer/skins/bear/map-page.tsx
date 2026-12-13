@@ -5,7 +5,7 @@
  * `subject.outline`，不重新解析书或课程。
  */
 
-import { useEffect, useState, type ReactElement } from "react";
+import { useContext, useEffect, useState, type ReactElement } from "react";
 import { mapStrings } from "../../core/map/strings.js";
 import { useLearningMap } from "../../core/map/use-learning-map.js";
 import { relatedKeys, type MapNodeView } from "../../core/map/map-view.js";
@@ -13,6 +13,7 @@ import { treeView, type TreeView } from "../../core/map/tree-view.js";
 import { useSubjectOutline } from "../../core/subject/use-subject-outline.js";
 import { todayKey } from "../../core/today.js";
 import { MapRoute } from "./map-route.js";
+import { ShellNavContext } from "./tiles-context.js";
 
 function MapDrawer(props: {
   id: string;
@@ -109,6 +110,7 @@ function DrawerTree({ tree }: { tree: TreeView }): ReactElement {
 
 export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void }): ReactElement {
   const resource = useLearningMap();
+  const nav = useContext(ShellNavContext);
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<"subjects" | "route">("subjects");
 
@@ -166,7 +168,7 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
           </button>
         </nav>
         {tab === "route" ? (
-          <MapRoute />
+          <MapRoute onAskControl={nav?.askControl ?? null} />
         ) : (
           <>
             <ul className="bear-map-legend">

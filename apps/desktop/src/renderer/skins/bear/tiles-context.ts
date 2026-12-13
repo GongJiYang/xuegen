@@ -21,6 +21,7 @@ export interface ShellNav {
   /** `tab` is the 科目页 tab to open on (问答会话的「知识点表 →」). */
   openSubject(id: string, tab?: SubjectPageProps["startTab"]): void;
   openChat(): void;
+  askControl?(text: string): void;
   /** 书房「打开 →」：打开这本书一直用的会话（shelf-1206 ①）。 */
   openBook?(slug: string, short: string): void;
 }

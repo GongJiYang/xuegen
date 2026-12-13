@@ -43,3 +43,15 @@ describe("学习地图 CSS", () => {
     expect(lanes).not.toContain("minmax(200px, 1fr)");
   });
 });
+
+describe("导入路线入口与弹框 CSS", () => {
+  it("导入弹框宽度上限 600px", () => {
+    const dlg = rule('[data-skin="bear"] .bear-dlg.bear-ri');
+    expect(dlg).toContain("width:min(600px");
+  });
+
+  it("草稿提示条用浅蓝底", () => {
+    const banner = rule('[data-skin="bear"] .bear-mr-banner');
+    expect(banner).toContain("background:var(--accent-3)");
+  });
+});
