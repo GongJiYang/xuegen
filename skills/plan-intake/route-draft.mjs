@@ -257,7 +257,8 @@ export function planRoute(draft, route, lessonsBySubject, start) {
   const keptNumbers = kept.map((id) => Number(id.replace(/^C/, "")));
   let expected = keptNumbers.length > 0 ? Math.max(...keptNumbers) + 1 : 1;
 
-  for (const cycle of draft.cycles) {
+  for (let cycleIndex = 0; cycleIndex < draft.cycles.length; cycleIndex += 1) {
+    const cycle = draft.cycles[cycleIndex];
     const number = Number(cycle.id.replace(/^C/, ""));
     if (keptSet.has(cycle.id)) {
       const keptRow = keptRows.get(cycle.id);
@@ -287,7 +288,8 @@ export function planRoute(draft, route, lessonsBySubject, start) {
     };
     rows.push(row);
     cursor = addDays(row.end, 1);
-    if (draft.recovery !== null && draft.recovery !== undefined && number % draft.recovery.every === 0) {
+    const isLastCycle = cycleIndex === draft.cycles.length - 1;
+    if (!isLastCycle && draft.recovery !== null && draft.recovery !== undefined && number % draft.recovery.every === 0) {
       const recovery = {
         id: "恢复周",
         start: cursor,
