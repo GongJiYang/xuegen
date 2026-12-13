@@ -3,6 +3,7 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { pathForFile } from "../../core/client.js";
 import { routeImportStrings as s } from "../../core/route-import/strings.js";
 import type { RouteImport } from "../../core/route-import/use-route-import.js";
+import { RouteReview } from "./route-review.js";
 
 function fileIcon(name: string): string {
   const at = name.lastIndexOf(".");
@@ -113,6 +114,7 @@ export function RouteImportDialog({
 }): ReactElement {
   const phase = api.phase;
   const ask = api.askText();
+  const reviewing = phase.step === "review";
 
   return (
     <RadixDialog.Root open onOpenChange={(next) => !next && onClose()}>
@@ -120,39 +122,46 @@ export function RouteImportDialog({
         <RadixDialog.Overlay className="bear-dlg-overlay" />
         <RadixDialog.Content className="bear-dlg bear-ri" data-step={phase.step}>
           <div className="bear-ri-head">
-            <RadixDialog.Title className="bear-dlg-title">{s.importTitle}</RadixDialog.Title>
+            <RadixDialog.Title className="bear-dlg-title">
+              {reviewing ? phase.view.title : s.importTitle}
+            </RadixDialog.Title>
+            {reviewing && <span className="bear-ri-sub">{phase.view.sub}</span>}
             <span className="bear-ri-grow" />
             <button type="button" className="bear-btn bear-ri-quiet" onClick={onClose}>
               {s.close}
             </button>
           </div>
           <Body api={api} />
-          <div className="bear-ri-foot">
-            {phase.step !== "failed" && <span className="bear-ri-note">{s.readingFoot}</span>}
-            <span className="bear-ri-grow" />
-            {phase.step === "failed" && (
-              <button type="button" className="bear-btn" onClick={api.reset}>
-                {s.changeFile}
-              </button>
-            )}
-            {onAskControl !== null && ask !== null && (
-              <button
-                type="button"
-                className="bear-btn bear-ri-quiet"
-                onClick={() => {
-                  onAskControl(ask);
-                  onClose();
-                }}
-              >
-                {s.askInChat}
-              </button>
-            )}
-            {phase.step === "reading" && (
-              <button type="button" className="bear-btn bear-ri-quiet" onClick={api.reset}>
-                {s.cancel}
-              </button>
-            )}
-          </div>
+          {api.phase.step === "review" ? (
+            <RouteReview api={api} view={api.phase.view} onClose={onClose} />
+          ) : (
+            <div className="bear-ri-foot">
+              {phase.step !== "failed" && <span className="bear-ri-note">{s.readingFoot}</span>}
+              <span className="bear-ri-grow" />
+              {phase.step === "failed" && (
+                <button type="button" className="bear-btn" onClick={api.reset}>
+                  {s.changeFile}
+                </button>
+              )}
+              {onAskControl !== null && ask !== null && (
+                <button
+                  type="button"
+                  className="bear-btn bear-ri-quiet"
+                  onClick={() => {
+                    onAskControl(ask);
+                    onClose();
+                  }}
+                >
+                  {s.askInChat}
+                </button>
+              )}
+              {phase.step === "reading" && (
+                <button type="button" className="bear-btn bear-ri-quiet" onClick={api.reset}>
+                  {s.cancel}
+                </button>
+              )}
+            </div>
+          )}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

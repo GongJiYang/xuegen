@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { routeImportStrings as s } from "../../core/route-import/strings.js";
+import type { RouteReviewView } from "../../core/route-import/review-view.js";
 import type { RouteImport } from "../../core/route-import/use-route-import.js";
 import { pathForFile } from "../../core/client.js";
 import { RouteImportDialog } from "./route-import-dialog.js";
@@ -128,5 +129,31 @@ describe("RouteImportDialog", () => {
     );
 
     expect(screen.queryByRole("button", { name: s.askInChat })).toBeNull();
+  });
+
+  it("review 时标题换成 view.title、带副标题，没有 readingFoot", () => {
+    const view: RouteReviewView = {
+      title: s.reviewTitle,
+      sub: s.reviewSub("计算机知识体系", "539 行"),
+      kept: null,
+      items: [],
+      diff: [],
+      notes: [],
+      problems: [],
+      missed: [],
+      canAccept: true,
+      shape: { cycleWeeks: 7, deepPerWeek: 4, recovery: null },
+    };
+    render(
+      <RouteImportDialog
+        api={api({ phase: { step: "review", slug: "computer-v19", view } })}
+        onClose={vi.fn()}
+        onAskControl={null}
+      />,
+    );
+
+    expect(screen.getByText(view.title)).toBeTruthy();
+    expect(document.body.querySelector(".bear-ri-sub")!.textContent).toBe(view.sub);
+    expect(screen.queryByText(s.readingFoot)).toBeNull();
   });
 });
