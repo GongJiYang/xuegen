@@ -157,11 +157,13 @@ export function useRouteImport(onChanged: () => void): RouteImport {
     void (async () => {
       try {
         const result = await data({ kind: "route.accept", slug, today: todayKey() });
-        if (token !== gen.current) return;
         if (!result.ok) {
+          if (token !== gen.current) return;
           setError(s.failed(result.error));
           return;
         }
+        onChanged();
+        if (token !== gen.current) return;
         const ensured = await ensureFillDraft();
         if (token !== gen.current) return;
         if (!ensured.ok) {
@@ -169,7 +171,6 @@ export function useRouteImport(onChanged: () => void): RouteImport {
           return;
         }
         setPhase({ step: "accepted" });
-        onChanged();
       } finally {
         inFlight.current = false;
         setBusy(false);

@@ -74,10 +74,18 @@ describe("useRouteDrafts", () => {
     expect(result.current.banner).toEqual({
       slug: "current-route",
       kind: "fill",
-      line: "资料填了一半：已填 3 / 22 门",
+      line: "有一份资料还没写进计划",
       open: "接着填",
       drop: "丢掉",
     });
+  });
+
+  it("刚导入、一门没填的 current-route：也是「有一份资料还没写进计划」", async () => {
+    mockData([{ ...FILL, filled: 0 }]);
+    const { result } = renderHook(() => useRouteDrafts());
+    await waitFor(() => expect(result.current.banner).not.toBeNull());
+    expect(result.current.banner?.line).toBe("有一份资料还没写进计划");
+    expect(result.current.banner?.kind).toBe("fill");
   });
 
   it("没有草稿或只有读坏的：不出提示", async () => {

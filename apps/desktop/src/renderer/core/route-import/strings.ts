@@ -2,7 +2,7 @@ export const routeImportStrings = {
   importButton: "导入路线",
   fillButton: "填资料",
   bannerImport: (title: string, date: string) => `有一份没确认的路线草稿：${title}（${date} 存的）`,
-  bannerFill: (filled: number, total: number) => `资料填了一半：已填 ${filled} / ${total} 门`,
+  bannerFill: "有一份资料还没写进计划",
   bannerOpen: "打开核对",
   bannerContinue: "接着填",
   bannerDrop: "丢掉",

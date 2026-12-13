@@ -51,7 +51,7 @@ function bannerOf(entries: RouteDraftEntry[]): RouteDraftsBanner | null {
   return {
     slug: fill.slug,
     kind: "fill",
-    line: s.bannerFill(fill.filled, fill.subjects),
+    line: s.bannerFill,
     open: s.bannerContinue,
     drop: s.bannerDrop,
   };

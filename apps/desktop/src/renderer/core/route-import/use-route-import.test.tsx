@@ -321,6 +321,44 @@ describe("useRouteImport", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("accept 返回前关弹框：成功后仍通知外面刷新一次，phase 保持 pick", async () => {
+    const pending = deferred<{ ok: true; data: unknown }>();
+    clientMock.data.mockImplementation((request: { kind: string; slug?: string }) => {
+      if (request.kind === "route.drafts") return ok([]);
+      if (request.kind === "route.show") return ok(show({ slug: request.slug ?? "" }));
+      if (request.kind === "route.accept") return pending.promise;
+      return fail("unexpected");
+    });
+    const onChanged = vi.fn();
+    const { result } = renderHook(() => useRouteImport(onChanged));
+    await act(async () => {
+      result.current.pick({ path: "/x/plan.md", name: "plan.md" });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.phase.step).toBe("review"));
+
+    await act(async () => {
+      result.current.accept();
+      await Promise.resolve();
+    });
+    expect(kinds()).toContain("route.accept");
+
+    await act(async () => {
+      result.current.reset();
+      await Promise.resolve();
+    });
+    expect(result.current.phase).toEqual({ step: "pick", error: null });
+
+    await act(async () => {
+      pending.resolve({ ok: true, data: { ok: true, slug: "route-20261213", cycles: 1, materials: 0, jj: "abc" } });
+      await Promise.resolve();
+    });
+
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(result.current.phase).toEqual({ step: "pick", error: null });
+    expect(ensureMock.ensureFillDraft).not.toHaveBeenCalled();
+  });
+
   it("接受失败：留在核对并出「没改成：」", async () => {
     mockData([]);
     clientMock.data.mockImplementation((request: { kind: string; slug?: string }) => {
