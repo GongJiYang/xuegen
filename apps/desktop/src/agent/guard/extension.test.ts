@@ -13,6 +13,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionRole } from "../../shared/protocol.js";
 import { createGuardExtension, type GuardOptions } from "./extension.js";
+import { roleLabel } from "./roles.js";
+import { webDeniedReason } from "./web-tools.js";
 import { createTaint, taintReason, type Taint } from "./taint.js";
 import type { AuditEntry } from "./audit.js";
 import type { PathFacts } from "./path.js";
@@ -771,5 +773,66 @@ describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2�
     expect(guard.result({ ...failedBash(), isError: false })).toBeUndefined();
     const noSandbox = harness(options({ taint: tainted() }));
     expect(noSandbox.result({ ...failedBash(), isError: false })).toBeUndefined();
+  });
+});
+
+describe("createGuardExtension — 联网工具只给总控、问答与自由会话（#323 #381）", () => {
+  const call = (toolName: string, input: Record<string, unknown> = {}): ToolCallEvent => ({
+    type: "tool_call",
+    toolCallId: `web-${toolName}`,
+    toolName,
+    input,
+  });
+
+  it("domain 会话放行 mcp__fetch__fetch，并审计为放行", () => {
+    const guard = harness(options(), { kind: "domain", subject: "programming-paradigms" });
+    expect(guard.call(call("mcp__fetch__fetch", { url: "https://example.com" }))).toBeUndefined();
+    const [entry] = guard.audit();
+    expect(entry?.tool).toBe("mcp__fetch__fetch");
+    expect(entry?.allow).toBe(true);
+    expect(entry?.reason).toContain("联网工具");
+  });
+
+  it("domain 会话仍然拦清单外的其他 MCP 工具", () => {
+    const guard = harness(options(), { kind: "domain", subject: "programming-paradigms" });
+    const result = guard.call(call("mcp__foo__bar")) as { block?: boolean; reason?: string } | undefined;
+    expect(result?.block).toBe(true);
+    expect(result?.reason).toContain("只读");
+    expect(guard.audit().at(-1)?.allow).toBe(false);
+  });
+
+  it.each([
+    ["course", { kind: "course", slug: "ctm" } as SessionRole],
+    ["book", { kind: "book", slug: "epp" } as SessionRole],
+  ])("%s 会话拦联网工具，理由就是 webDeniedReason", (_label, role) => {
+    const guard = harness(options(), role);
+    const result = guard.call(call("mcp__tavily__search", { query: "closure" })) as
+      | { block?: boolean; reason?: string }
+      | undefined;
+    expect(result?.block).toBe(true);
+    expect(result?.reason).toBe(webDeniedReason(roleLabel(role)));
+    const [entry] = guard.audit();
+    expect(entry?.allow).toBe(false);
+    expect(entry?.reason).toBe(webDeniedReason(roleLabel(role)));
+  });
+
+  it("control 会话放行联网工具", () => {
+    const guard = harness(options(), { kind: "control" });
+    expect(guard.call(call("mcp__arxiv__search", { query: "graph theory" }))).toBeUndefined();
+    const [entry] = guard.audit();
+    expect(entry?.allow).toBe(true);
+    expect(entry?.reason).toContain("联网工具");
+  });
+
+  it("tool_search 在所有角色放行，domain 也不拦", () => {
+    for (const role of [
+      { kind: "domain", subject: "programming-paradigms" },
+      { kind: "course", slug: "ctm" },
+      { kind: "control" },
+    ] satisfies SessionRole[]) {
+      const guard = harness(options(), role);
+      expect(guard.call(call("tool_search", { query: "fetch" })), role.kind).toBeUndefined();
+      expect(guard.audit().at(-1)?.allow, role.kind).toBe(true);
+    }
   });
 });

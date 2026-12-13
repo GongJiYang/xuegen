@@ -32,6 +32,7 @@ import { existsOnDisk, nodePathFacts } from "./facts.js";
 import { canonicalParts, expandTilde, type CanonicalPath, type PathFacts } from "./path.js";
 import { decide, roleLabel, type Decision, type Roots } from "./roles.js";
 import { TAINT_WRITE_TOOLS, taintReason, type Taint } from "./taint.js";
+import { isToolSearch, isWebTool, webAllowed, webDeniedReason } from "./web-tools.js";
 
 /** What the extension needs from the session it guards. */
 export interface GuardOptions {
@@ -74,6 +75,8 @@ const GUARDED_TOOLS = new Set([
 ]);
 /** How the audit line marks a call the lists do not cover. */
 const PASS_THROUGH = "这个工具不在权限清单里，默认放行（待界面阶段收紧）";
+const WEB_ALLOWED_REASON = "联网工具（用户 12-14 定：只给总控、问答与自由会话）";
+const TOOL_SEARCH_REASON = "工具清单查询，只列工具，所有会话放行";
 
 /** `control` / `free` / `course:<slug>` / `domain:<subject>` / `book:<slug>` as the audit line records it. */
 function roleId(role: SessionRole): string {
@@ -213,6 +216,33 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
       }
 
       if (!GUARDED_TOOLS.has(event.toolName)) {
+        if (isWebTool(event.toolName)) {
+          const allowed = webAllowed(role.kind);
+          const reason = allowed ? WEB_ALLOWED_REASON : webDeniedReason(roleLabel(role));
+          appendAudit(auditFile, {
+            time: new Date().toISOString(),
+            session: options.sessionId(),
+            role: roleId(role),
+            tool: event.toolName,
+            target: auditTarget(event.input as Record<string, unknown>, canon),
+            allow: allowed,
+            reason,
+          });
+          if (!allowed) return { block: true, reason };
+          return;
+        }
+        if (isToolSearch(event.toolName)) {
+          appendAudit(auditFile, {
+            time: new Date().toISOString(),
+            session: options.sessionId(),
+            role: roleId(role),
+            tool: event.toolName,
+            target: auditTarget(event.input as Record<string, unknown>, canon),
+            allow: true,
+            reason: TOOL_SEARCH_REASON,
+          });
+          return;
+        }
         // 领域会话只读：清单外的工具（cycle_open、mcp__*、将来的工具）不给
         // pass-through——否则「未知工具一律拒」在 decide 里拦不到这条路径。
         if (role.kind === "domain") {
