@@ -1,10 +1,3 @@
-/**
- * 学习地图页（plan-map-1208 ④）：四列 + 未分层、抽屉结构树、相关蓝框。
- *
- * 数据钩子都 mock 成 ready：地图用 #347 测试里的真实形状，结构树复用科目页
- * 的 `SubjectOutlineView`（Ch3 讲了一半，展开两节；Ch1 有三个知识点）。
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -93,10 +86,13 @@ const MAP: LearningMap = {
     },
     {
       name: "未分层",
-      subjects: [subject({ id: null, name: "候选系统专项 1", state: "todo", cycle: "C12", concepts: 1 })],
+      subjects: [
+        subject({ id: null, name: "候选系统专项 1", state: "todo", cycle: "C12", concepts: 1 }),
+        subject({ id: null, name: "候选系统专项 2", state: "todo", cycle: "C12" }),
+      ],
     },
   ],
-  counts: { subjects: 8, now: 2, aux: 1, concepts: 35 },
+  counts: { subjects: 9, now: 2, aux: 1, concepts: 36 },
 };
 
 const VIEW = mapView(MAP);
@@ -235,9 +231,16 @@ const OUTLINE: SubjectOutlineView = {
 };
 
 function nodeByName(name: string): HTMLElement {
-  const nodes = [...document.querySelectorAll<HTMLElement>(".bear-map-node")];
-  const found = nodes.find((node) => node.querySelector("b")?.textContent === name);
+  const nodes = [...document.querySelectorAll<HTMLElement>(".bear-map-chip")];
+  const found = nodes.find((node) => node.querySelector("span")?.textContent === name);
   if (found === undefined) throw new Error(`node not found: ${name}`);
+  return found;
+}
+
+function nowByName(name: string): HTMLElement {
+  const cards = [...document.querySelectorAll<HTMLElement>(".bear-map-nowcard")];
+  const found = cards.find((card) => card.querySelector("b")?.textContent === name);
+  if (found === undefined) throw new Error(`now card not found: ${name}`);
   return found;
 }
 
@@ -267,34 +270,83 @@ afterEach(() => {
 });
 
 describe("学习地图 分块", () => {
-  it("四层 + 未分层各一列，列名照数据", () => {
+  it("四层各一列，列名带门数，未分层并进 D", () => {
     const { container } = render(<MapPage onOpenSubject={vi.fn()} />);
     const names = [...container.querySelectorAll(".bear-map-lane h3")].map((el) => el.textContent);
     expect(names).toEqual([
-      "A 数学与理论基础",
-      "B 计算系统",
-      "C 计算方法与交互",
-      "D 应用与工程",
-      "未分层",
+      "A 数学与理论基础 · 4",
+      "B 计算系统 · 1",
+      "C 计算方法与交互 · 1",
+      "D 应用与工程 · 2",
     ]);
     expect(container.querySelector(".bear-map-legend")?.textContent).toContain(mapStrings.legendNow);
   });
 
-  it("离散节点的状态行与进度条", () => {
+  it("每门一行，带周期", () => {
     render(<MapPage onOpenSubject={vi.fn()} />);
-    const node = nodeByName("离散数学");
-    expect(node.querySelector("span")?.textContent).toBe("C1 主项 · 5/15 课 · 13 知识点");
-    const bar = node.querySelector<HTMLElement>(".bear-map-bar > i");
-    expect(bar).not.toBeNull();
-    expect(bar?.style.width).toBe("33%");
+    const chip = nodeByName("离散数学");
+    expect(chip.querySelector("em")?.textContent).toBe("C1");
+    expect(nodeByName("计算理论").querySelector("em")?.textContent).toBe("C3");
+    expect(nodeByName("人工智能与机器学习").querySelector("em")?.textContent).toBe("路线外");
   });
 
-  it("还没有科目页的节点禁用并带 data-ghost", () => {
+  it("还没有科目页的科目禁用并带提示", () => {
     render(<MapPage onOpenSubject={vi.fn()} />);
     const ghost = nodeByName("计算理论") as HTMLButtonElement;
     expect(ghost.disabled).toBe(true);
-    expect(ghost.hasAttribute("data-ghost")).toBe(true);
     expect(ghost.getAttribute("title")).toBe(mapStrings.noPage);
+  });
+
+  it("合并的候选专项一行，禁用", () => {
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    const pick = nodeByName("C12 再选 2 门专项") as HTMLButtonElement;
+    expect(pick.disabled).toBe(true);
+    expect(pick.querySelector("em")?.textContent).toBe("C12");
+    expect(document.querySelectorAll(".bear-map-chip").length).toBe(8);
+  });
+});
+
+describe("学习地图 现在", () => {
+  it("主项在前、预读在后，带状态行与进度条", () => {
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    const cards = [...document.querySelectorAll<HTMLElement>(".bear-map-nowcard")];
+    expect(cards.map((card) => card.querySelector("b")?.textContent)).toEqual([
+      "编程语言与编程范式",
+      "离散数学",
+      "数据结构与算法",
+    ]);
+    const card = nowByName("离散数学");
+    expect(card.querySelector("span")?.textContent).toBe("C1 主项 · 5/15 课 · 13 知识点");
+    const bar = card.querySelector<HTMLElement>(".bear-map-bar > i");
+    expect(bar?.style.width).toBe("33%");
+    expect(card.getAttribute("data-state")).toBe("now");
+  });
+
+  it("点现在卡开抽屉", async () => {
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    await userEvent.click(nowByName("离散数学"));
+    expect(document.querySelector(".bear-map-drawer")).not.toBeNull();
+    expect(nodeByName("离散数学").hasAttribute("data-selected")).toBe(true);
+  });
+
+  it("没有在学和预读时不出「现在」", () => {
+    mapHook.useLearningMap.mockReturnValue({
+      state: {
+        status: "ready",
+        value: mapView({
+          ...MAP,
+          layers: MAP.layers.map((layer) => ({
+            name: layer.name,
+            subjects: layer.subjects.map((item) => ({ ...item, state: "todo" as const })),
+          })),
+          counts: { ...MAP.counts, now: 0, aux: 0 },
+        }),
+      },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    render(<MapPage onOpenSubject={vi.fn()} />);
+    expect(document.querySelector(".bear-map-now")).toBeNull();
   });
 });
 

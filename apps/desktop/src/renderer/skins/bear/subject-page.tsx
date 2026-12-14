@@ -193,7 +193,7 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
       domain === null ? (
         <p className="bear-muted">{subjectStrings.noCourse}</p>
       ) : (
-        <SubjectConcepts rows={view.concepts} domain={domain} renderMarkdown={props.renderMarkdown} />
+        <SubjectConcepts rows={view.concepts} domain={domain} onAsk={props.onAsk} renderMarkdown={props.renderMarkdown} />
       );
   } else if (tab === "lectures") {
     const courseTitles: Record<string, string> = {};

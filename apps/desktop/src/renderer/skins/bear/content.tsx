@@ -17,6 +17,7 @@ import { ArticleCard } from "./article-card.js";
 
 export { mermaidTheme } from "./diagram-canvas.js";
 export { ContentActionsContext } from "../../core/content/actions.js";
+import { ReadingCard } from "./reading-card.js";
 
 interface NodeProps {
   node: ContentNode;
@@ -153,6 +154,8 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
       return <MermaidBlock code={node.code} />;
     case "math-block":
       return <MathBlock latex={node.latex} />;
+    case "reading":
+      return <ReadingCard node={node} />;
     case "table":
       return <Table header={node.header} rows={node.rows} />;
     case "article-saved":

@@ -25,6 +25,9 @@ export const mapStrings = {
   legendDone: "学过",
   legendTodo: "还没开始",
   legendOff: "路线外",
+  offRoute: "路线外",
+  nowTitle: "现在",
+  pickLater: (tag: string, n: number) => `${tag} 再选 ${n} 门专项`,
   stateLine: {
     now: (cycle: string) => `${cycle} 主项`,
     aux: (cycle: string) => `${cycle} 预读`,

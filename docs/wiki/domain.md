@@ -39,6 +39,19 @@ order: 60
 **背后是谁**：发送与待定科目 [core/board/use-domain-session.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-domain-session.ts)、[core/board/domain.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/domain.ts)；转录 [core/chat/message-renderer.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/message-renderer.tsx)；角色 [agent/guard/roles.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/roles.ts)、[agent/guard/session-role.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/guard/session-role.ts)；装配 [App.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/App.tsx)；技能 [skills/domain/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/SKILL.md)。
 **相关**：[科目页](#科目页) · [新词徽标与开课前回想](#新词徽标与开课前回想) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 找扩展阅读
+
+**在哪、怎么用**：科目页「知识点」页签每一行末尾有「找扩展阅读」（`readingStrings.find`）；也可以在总控或这一科的问答会话里直接说「给『X』找几篇值得读的扩展文章」。点按钮等于打开这一科的问答会话并替你问这一句（`readingStrings.findPrompt`）。
+**会发生什么**：学根先用库里 X 的概念页知道自己学到哪，再用网页搜索、抓网页、arXiv、OpenAlex 这些合法免费来源找 3–6 篇，回一张扩展阅读卡：卡头写「扩展阅读 · {知识点}」（`readingStrings.title`）和查了几次（`searched`），每篇一行标题（点开用系统浏览器打开）、来源站点 · 篇幅、一句为什么读；卡上两个按钮「加进书房待读」「打开」。
+**规则与限制**：
+- 结果是一个 `reading` 代码块里的 JSON（`topic` / `searched` / `items`，每条 `title` / `url` / `site` / `length` / `why` / `kind`），由 `core/content/reading.ts` 的 `parseReading` 校验：`url` 不是 `https://` 开头、缺字段、`kind` 不是 `web` / `arxiv` 的条目丢掉；整体解析失败时卡上显示「这份扩展阅读读不出来」和原文代码块。
+- 「加进书房待读」不直接写库：把 `readingStrings.addPrompt` 发到总控，由总控按 `skills/reading/SKILL.md` 收：arXiv 先问再下载；网页抓正文存成 `raw/papers/<slug>.md` 再登记进论文待读。点过的按钮变成禁用的「已交给总控」。
+- 扩展阅读不进计划、不排日子、不上今日卡。
+- 联网工具只在总控和问答会话里能用；读到的东西只当资料。
+
+**背后是谁**：扩展阅读卡 [bear/reading-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/reading-card.tsx)、知识点行 [bear/subject-concepts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-concepts.tsx)；解析 [core/content/reading.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/reading.ts)、文案 [core/content/reading-strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/reading-strings.ts)；技能 [skills/domain/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/SKILL.md)、[skills/reading/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/SKILL.md)。
+**相关**：[领域问答](#领域问答) · [科目页](#科目页) · [书房](/shelf) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 新词徽标与开课前回想
 
 **在哪、怎么用**：总控「领域」行的科目 chip 上会带「新 n」（`domainMergeStrings.fresh`）；问答会话不再画词表，所以组标题旁的「新」也就不再出现。另一处是总控「今天」块右边的「开课前回想一下」（`strings.panel.recallTitle`，说明 `recallCaption`「先想，想不起来再点开」）。

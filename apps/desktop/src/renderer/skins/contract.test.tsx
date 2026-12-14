@@ -346,6 +346,22 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
       { kind: "diagram", code: "┌──┐\n│ab│\n└──┘" },
       { kind: "article-saved", title: "一篇文章", path: "wiki/articles/x.md", words: 1200 },
       { kind: "article-saved", error: "文章信息读不出来" },
+      {
+        kind: "reading",
+        topic: "全称肯定前件式",
+        searched: "网页搜索 3 次 · arXiv 1 次",
+        items: [
+          {
+            title: "Why Modus Ponens Is Not Enough",
+            url: "https://plato.stanford.edu/entries/logic-classical/",
+            site: "plato.stanford.edu",
+            length: "约 25 分钟",
+            why: "补课本没讲的条件句争议。",
+            kind: "web",
+          },
+        ],
+      },
+      { kind: "reading", error: "{oops" },
     ];
 
     for (const node of nodes) {

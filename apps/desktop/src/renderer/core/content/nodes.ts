@@ -9,6 +9,7 @@
 
 import type { ArticleSavedNode } from "./article-saved.js";
 import { parseArticleSaved } from "./article-saved.js";
+import { parseReading, type ReadingNode } from "./reading.js";
 
 /** A fenced code block, tagged with its language (empty when unspecified). */
 export interface CodeNode {
@@ -95,6 +96,7 @@ export type ContentNode =
   | CalloutNode
   | TableNode
   | ArticleSavedNode
+  | ReadingNode
   | PendingNode;
 
 /** Fenced languages that may hold a terminal character diagram. */
@@ -126,6 +128,7 @@ const LANGUAGE_NODES: Record<string, (code: string) => ContentNode> = {
   mermaid: (code) => ({ kind: "mermaid", code }),
   math: (latex) => ({ kind: "math-block", latex }),
   "article-saved": (code) => parseArticleSaved(code),
+  reading: (code) => parseReading(code),
 };
 
 /** Build the node for a fenced code block, resolved by its language tag. */

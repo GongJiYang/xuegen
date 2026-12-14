@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * Guards for the learning-map layout rules called out in review #363.
- *
- * - `.bear-map-book li` is a three-column grid (mark / title / count) so a long
- *   chapter title ellipsizes instead of squeezing the circle and count onto
- *   their own lines; the nested section list spans the full row.
- * - `.bear-map-lanes` uses `minmax(160px, 1fr)` so the drawer (which narrows
- *   the map) no longer drops the fourth lane and "未分层" below the fold.
- */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,10 +35,16 @@ describe("学习地图 CSS", () => {
     expect(sub).not.toContain("flex-basis");
   });
 
-  it("四列在抽屉打开时仍是四列", () => {
+  it("四列等宽，列内各自滚动", () => {
     const lanes = rule('[data-skin="bear"] .bear-map-lanes');
-    expect(lanes).toContain("minmax(160px, 1fr)");
-    expect(lanes).not.toContain("minmax(200px, 1fr)");
+    expect(lanes).toContain("grid-template-columns:repeat(4, minmax(0, 1fr))");
+    const list = rule('[data-skin="bear"] .bear-map-list');
+    expect(list).toContain("overflow-y:auto");
+  });
+
+  it("抽屉打开时改成两列", () => {
+    const lanes = rule('[data-skin="bear"] .bear-map[data-drawer] .bear-map-lanes');
+    expect(lanes).toContain("grid-template-columns:repeat(2, minmax(0, 1fr))");
   });
 });
 
