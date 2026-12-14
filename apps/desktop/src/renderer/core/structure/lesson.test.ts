@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SubjectStructureConcept } from "@shared/subject-structure.js";
+import type { SubjectStructure, SubjectStructureConcept } from "@shared/subject-structure.js";
 import { lessonView } from "./lesson.js";
 import { CONCEPTS, structureFixture } from "./structure-fixture.js";
 
@@ -14,6 +14,23 @@ function learnedConcept(title: string, term: string, date: string): SubjectStruc
     pending: [],
     deps: [],
   };
+}
+
+function doneData(): SubjectStructure {
+  const data = structureFixture();
+  const date = data.today!.date;
+  data.today!.done = true;
+  for (const chapter of data.chapters) {
+    let touched = false;
+    for (const section of chapter.sections) {
+      if (!section.lessons.some((item) => item.date === date)) continue;
+      touched = true;
+      section.state = "done";
+      section.lessons = section.lessons.map((item) => ({ ...item, done: true }));
+    }
+    if (touched) chapter.state = "done";
+  }
+  return data;
 }
 
 describe("lessonView", () => {
@@ -62,6 +79,34 @@ describe("lessonView", () => {
     }
     const view = lessonView(data);
     expect(view?.prereq).toHaveLength(6);
+  });
+
+  it("收课后仍只列今天这几节，卡片为 done", () => {
+    const data = doneData();
+    data.chapters[3]!.sections[1]!.plan = ["分情况证明"];
+    data.chapters[3]!.sections[2]!.plan = ["反证与逆否"];
+    const view = lessonView(data);
+    expect(view).not.toBeNull();
+    expect(view?.sections.map((card) => card.label)).toEqual(["§4.5 分情况证明", "§4.6 反证与逆否"]);
+    expect(view?.sections.every((card) => card.state === "done")).toBe(true);
+
+    const planned = lessonView(doneData());
+    expect(planned?.sections).toHaveLength(1);
+    expect(planned?.sections[0]).toMatchObject({ key: "today-plan", state: "done" });
+  });
+
+  it("收课后摘要换成「今天上完」", () => {
+    const view = lessonView(doneData());
+    expect(view?.summary.startsWith("今天上完：")).toBe(true);
+  });
+
+  it("收课后旧知识不含今天学的概念", () => {
+    const data = doneData();
+    data.concepts[CONCEPTS.cases]!.learned = { lesson: "D7", date: data.today!.date };
+    const view = lessonView(data);
+    const paths = view?.prereq.map((item) => item.path) ?? [];
+    expect(paths).not.toContain(CONCEPTS.cases);
+    expect(paths).toContain(CONCEPTS.compound);
   });
 
   it("没有今天这节课时给 null", () => {

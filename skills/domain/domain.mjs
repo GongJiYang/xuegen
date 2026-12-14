@@ -815,7 +815,10 @@ async function structure(root, id, today) {
           course.book,
           today,
         );
-  const current = course?.lessons.find((lesson) => lesson.date === today && !lesson.done) ?? null;
+  const current =
+    course?.lessons.find((lesson) => lesson.date === today && !lesson.done) ??
+    course?.lessons.find((lesson) => lesson.date === today) ??
+    null;
   return {
     subject: base.subject,
     course: course === null ? null : { slug: course.slug, title: course.title, book: course.book },
@@ -827,6 +830,7 @@ async function structure(root, id, today) {
             date: current.date,
             content: current.content,
             plan: afterColon(current.content)?.items ?? [],
+            done: current.done === true,
           },
     chapters,
     concepts,

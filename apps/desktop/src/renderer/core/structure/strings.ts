@@ -29,6 +29,8 @@ export const structureStrings = {
   learned: (lesson: string, date: string) => `${lesson} · ${date.slice(5)}`,
   lessonSummary: (labels: string, sections: number, prereq: number) =>
     `这节课：${labels} · ${sections} 节 · 要用到 ${prereq} 个旧知识点`,
+  lessonDoneSummary: (labels: string, sections: number, prereq: number) =>
+    `今天上完：${labels} · ${sections} 节 · 用到 ${prereq} 个旧知识点`,
   planned: "今天要讲",
   prereqTitle: "要用到的旧知识",
   expand: "展开",
