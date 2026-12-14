@@ -324,3 +324,62 @@ describe("用户往上滚不被拉回", () => {
     expect(pane.get()).toBe(pane.element.scrollHeight);
   });
 });
+
+describe("可视高度变化引起的夹紧不算往上滚", () => {
+  beforeEach(() => {
+    ManualObserver.instances = [];
+    vi.stubGlobal("ResizeObserver", ManualObserver);
+    vi.stubGlobal("MutationObserver", ManualObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps following when a taller viewport clamps scrollTop", () => {
+    const pane = fakePane({ scrollHeight: 1978, clientHeight: 666 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    pane.element.scrollTop = 1312;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+
+    pane.resize({ clientHeight: 700 });
+    pane.element.scrollTop = 1278;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+  });
+
+  it("does not flip following on and off while the layout toggles", () => {
+    const pane = fakePane({ scrollHeight: 1978, clientHeight: 666 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    pane.element.scrollTop = 1312;
+    act(() => pane.fireScroll());
+
+    const seen: boolean[] = [];
+    for (let round = 0; round < 3; round += 1) {
+      pane.resize({ clientHeight: 666 });
+      pane.element.scrollTop = 1312;
+      act(() => pane.fireScroll());
+      seen.push(result.current.atBottom);
+
+      pane.resize({ clientHeight: 700 });
+      pane.element.scrollTop = 1278;
+      act(() => pane.fireScroll());
+      seen.push(result.current.atBottom);
+    }
+
+    expect(seen).toEqual([true, true, true, true, true, true]);
+  });
+
+  it("leaves following when the reader scrolls up for real", () => {
+    const pane = fakePane({ scrollHeight: 1978, clientHeight: 700 });
+    const { result } = renderHook(() => useFollowOn(pane.element));
+    pane.element.scrollTop = 1278;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(true);
+
+    pane.element.scrollTop = 1000;
+    act(() => pane.fireScroll());
+    expect(result.current.atBottom).toBe(false);
+  });
+});
