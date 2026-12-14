@@ -75,6 +75,16 @@ export function outcomeOk(summary: RunSummary, expectedTurns: number): CheckResu
   };
 }
 
+/**
+ * 加书场景的「运行完成」：轮数按实际跑的算，并说明第 1 轮是读了原文先问、
+ * 还是直接写了草稿。
+ */
+export function addBookTurns(summary: RunSummary, turns: number): CheckResult {
+  const base = outcomeOk(summary, turns);
+  const note = turns > 1 ? "第 1 轮读了原文、先问再写（ask_user）" : "第 1 轮直接写了草稿";
+  return { ...base, detail: `${base.detail} ${note}` };
+}
+
 /** The answer contains one of the needles (a lesson id or title). */
 export function promptMentions(answer: string, needles: string[]): CheckResult {
   const hit = needles.find((needle) => answer.includes(needle)) ?? null;
