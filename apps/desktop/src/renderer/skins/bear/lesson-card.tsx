@@ -1,0 +1,34 @@
+import { useContext, type ReactElement } from "react";
+import { lessonView } from "../../core/structure/lesson.js";
+import { structureStrings } from "../../core/structure/strings.js";
+import { useStructure } from "../../core/structure/use-structure.js";
+import { StudyTabSwitchContext } from "./study-slot.js";
+import { CourseSubjectContext } from "./tiles-context.js";
+
+export function LessonCard({
+  subject,
+}: {
+  subject: { id: string; title: string };
+}): ReactElement | null {
+  const resource = useStructure(subject.id);
+  const study = useContext(StudyTabSwitchContext);
+  if (resource.state.status !== "ready") return null;
+  const view = lessonView(resource.state.value);
+  if (view === null) return null;
+  return (
+    <section className="bear-lesson-card" aria-label={structureStrings.lessonTab}>
+      <span>{view.summary}</span>
+      {study !== null && (
+        <button type="button" onClick={() => study.open("lesson")}>
+          {structureStrings.expand}
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function LessonSlot(): ReactElement | null {
+  const subject = useContext(CourseSubjectContext);
+  if (subject === null) return null;
+  return <LessonCard subject={subject} />;
+}

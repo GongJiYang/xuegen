@@ -46,7 +46,7 @@ import { DraftCard } from "./draft-card.js";
 import { PlanDraftCard } from "./plan-draft-card.js";
 import { TodayCardContext } from "./today-context.js";
 import { CourseSubjectContext } from "./tiles-context.js";
-import { PyramidSlot } from "./pyramid-card.js";
+import { LessonSlot } from "./lesson-card.js";
 import { TodayFloat } from "./today-float.js";
 import { publishBackToLatest, clearBackToLatest } from "./back-to-latest.js";
 import { SideStudy } from "./book-panel.js";
@@ -105,7 +105,7 @@ export function Thread({
     const published = publishBackToLatest(atBottom, scrollToBottom);
     return () => clearBackToLatest(published);
   }, [atBottom, scrollToBottom]);
-  const card = intro ? (<><CourseIntroCard card={intro.card} start={intro.start ?? null} /><PyramidSlot /></>) : null;
+  const card = intro ? (<><CourseIntroCard card={intro.card} start={intro.start ?? null} /><LessonSlot /></>) : null;
   // Before the opening prompt arrives, the card belongs after the transcript.
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).

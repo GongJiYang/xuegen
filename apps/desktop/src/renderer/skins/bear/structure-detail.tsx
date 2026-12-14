@@ -23,21 +23,23 @@ function Terms(props: { terms: string[] }): ReactElement {
 
 export function StructureDetail(props: {
   detail: ConceptDetail;
-  onOpenPage: () => void;
-  onAsk: (question: string) => void;
-  onClose: () => void;
+  onOpenPage?: (() => void) | undefined;
+  onAsk?: ((question: string) => void) | undefined;
+  onClose?: (() => void) | undefined;
 }): ReactElement {
   const { detail } = props;
   return (
     <aside className="bear-mm-detail">
-      <button
-        type="button"
-        className="bear-mm-close"
-        aria-label={structureStrings.close}
-        onClick={props.onClose}
-      >
-        ×
-      </button>
+      {props.onClose !== undefined && (
+        <button
+          type="button"
+          className="bear-mm-close"
+          aria-label={structureStrings.close}
+          onClick={props.onClose}
+        >
+          ×
+        </button>
+      )}
       <h4>{detail.title}</h4>
       <div className="bear-mm-path">{detail.path}</div>
       {detail.definition !== "" && (
@@ -62,18 +64,24 @@ export function StructureDetail(props: {
       {detail.pending.length > 0 && (
         <Row label={structureStrings.detailPending}>{structureStrings.list(detail.pending)}</Row>
       )}
-      <div className="bear-mm-acts">
-        <button type="button" className="bear-mm-btn" onClick={props.onOpenPage}>
-          {structureStrings.openPage}
-        </button>
-        <button
-          type="button"
-          className="bear-mm-btn is-quiet"
-          onClick={() => props.onAsk(structureStrings.askAbout(detail.title))}
-        >
-          {structureStrings.ask}
-        </button>
-      </div>
+      {(props.onOpenPage !== undefined || props.onAsk !== undefined) && (
+        <div className="bear-mm-acts">
+          {props.onOpenPage !== undefined && (
+            <button type="button" className="bear-mm-btn" onClick={props.onOpenPage}>
+              {structureStrings.openPage}
+            </button>
+          )}
+          {props.onAsk !== undefined && (
+            <button
+              type="button"
+              className="bear-mm-btn is-quiet"
+              onClick={() => props.onAsk?.(structureStrings.askAbout(detail.title))}
+            >
+              {structureStrings.ask}
+            </button>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
