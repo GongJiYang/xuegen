@@ -97,6 +97,14 @@ const courseRows = [
   { slug: "c", label: "C 语言" },
 ];
 
+const tomorrowCourseRows = [
+  {
+    slug: "epp",
+    label: "离散数学（Epp, 5th ed）",
+    tomorrow: { id: "D5", content: "Ch5 §5.1：多重量词、量词顺序" },
+  },
+];
+
 const courses: SidebarCourse[] = [
   { key: "course:epp", label: "离散 D5", active: true, busy: true, open: vi.fn() },
 ];
@@ -653,6 +661,106 @@ describe("buildFolders", () => {
     expect(discrete?.today?.when).toBe("tomorrow");
     expect(discrete?.today?.topic).toBe("多重量词、量词顺序");
     expect(discrete?.dot).toBe("none");
+  });
+
+  it("明天的课：只打开会话不算开课，仍标明天", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散 D5", active: true, busy: false, open: vi.fn() }],
+      courseRows: tomorrowCourseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.when).toBe("tomorrow");
+    expect(discrete?.today?.label).toBe("D5");
+    expect(discrete?.today?.started).toBe(false);
+    expect(discrete?.dot).toBe("none");
+    expect(discrete?.today?.topic).toBe("多重量词、量词顺序");
+  });
+
+  it("明天的课：今天已有这门课的对话，算今天开课", () => {
+    const folders = buildFolders({
+      groups: [
+        {
+          date: "2026-11-17",
+          label: "今天",
+          rows: [
+            {
+              file: "e9",
+              time: "11:30",
+              kind: "course" as const,
+              slug: "epp",
+              tag: "离散",
+              title: "D5 多重量词",
+              count: 2,
+              question: null,
+              current: true,
+            },
+          ],
+        },
+      ],
+      courses: [{ key: "course:epp", label: "离散 D5", active: true, busy: false, open: vi.fn() }],
+      courseRows: tomorrowCourseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.when).toBe("today");
+    expect(discrete?.today?.label).toBe("D5");
+    expect(discrete?.today?.started).toBe(true);
+    expect(discrete?.dot).toBe("today");
+  });
+
+  it("明天的课：学根正在答，算今天开课", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散 D5", active: true, busy: false, open: vi.fn() }],
+      courseRows: tomorrowCourseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+      courseFiles: { epp: "e9" },
+      busyFiles: ["e9"],
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.when).toBe("today");
+    expect(discrete?.today?.started).toBe(true);
+    expect(discrete?.today?.busy).toBe(true);
+  });
+
+  it("昨天的对话不算今天开课", () => {
+    const folders = buildFolders({
+      groups: [
+        {
+          date: "2026-11-16",
+          label: "昨天",
+          rows: [
+            {
+              file: "e8",
+              time: "11:30",
+              kind: "course" as const,
+              slug: "epp",
+              tag: "离散",
+              title: "D5 多重量词",
+              count: 2,
+              question: null,
+              current: false,
+            },
+          ],
+        },
+      ],
+      courses: [{ key: "course:epp", label: "离散 D5", active: true, busy: false, open: vi.fn() }],
+      courseRows: tomorrowCourseRows,
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.today?.when).toBe("tomorrow");
+    expect(discrete?.today?.started).toBe(false);
   });
 
   it("今天有课时今日行标成今天，蓝点亮", () => {

@@ -268,18 +268,27 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const courseFile = input.courseFiles?.[slug];
     const lesson = lessonPart(course.label);
     const tomorrow = courseRow?.tomorrow ?? null;
+    const busy = course.busy || (courseFile !== undefined && busyFiles.includes(courseFile));
+    const talkedToday = [...rowMeta.values()].some(
+      (meta) => meta.date === todayDate && meta.kind === "course" && meta.slug === slug,
+    );
     // 今天没课时，科目行改报明天的课（设计稿 12-06 ①「离散数学 → 明天 D5」）。
-    const when: "today" | "tomorrow" = lesson === "" && tomorrow !== null ? "tomorrow" : "today";
+    // 只打开会话不算开课：今天没排课的科目，要有今天的对话或学根正在答才算今天开课。
+    const when: "today" | "tomorrow" = tomorrow !== null && !talkedToday && !busy ? "tomorrow" : "today";
+    const label =
+      when === "tomorrow" && tomorrow !== null ? tomorrow.id : lesson !== "" ? lesson : (tomorrow?.id ?? "");
+    const topicSource =
+      when === "tomorrow" && tomorrow !== null ? tomorrow.content : (courseRow?.topic ?? tomorrow?.content ?? "");
     todayByKey.set(key, {
-      label: when === "tomorrow" && tomorrow !== null ? tomorrow.id : lesson,
+      label,
       full: course.label,
-      topic: when === "tomorrow" && tomorrow !== null ? shortTopic(tomorrow.content) : shortTopic(courseRow?.topic ?? ""),
-      busy: course.busy || (courseFile !== undefined && busyFiles.includes(courseFile)),
+      topic: shortTopic(topicSource),
+      busy,
       active: course.active,
       // A `course:` tab only exists for a course opened today (session-tabs
       // filters on courseStartedOn), so it is proof the lesson was started even
       // when the session list has not picked up the new transcript yet.
-      started: prefix === "course:",
+      started: when === "tomorrow" ? false : prefix === "course:",
       when,
       open: course.open,
     });
