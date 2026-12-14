@@ -57,6 +57,25 @@ describe("command table", () => {
     expect(allCommands(SKILLS, [], true).filter((entry) => entry.group === "上课")).toHaveLength(4);
   });
 
+  it("drops the commands that write to the vault in a read-only session", () => {
+    const all = allCommands(SKILLS, [], false, true);
+    const commands = all.map((entry) => entry.command);
+    expect(commands).not.toContain("/总结成文");
+    expect(all.filter((entry) => entry.group === "画图")).toHaveLength(0);
+    expect(commands.some((command) => command.startsWith("/画图"))).toBe(false);
+    expect(commands).toContain("/skill:diagram");
+    expect(filterCommands(all, "总结").map((entry) => entry.command)).toEqual([]);
+  });
+
+  it("keeps the write commands when the session can write", () => {
+    for (const inCourse of [true, false]) {
+      const all = allCommands(SKILLS, [], inCourse, false);
+      const commands = all.map((entry) => entry.command);
+      expect(commands).toContain("/总结成文");
+      expect(all.filter((entry) => entry.group === "画图")).toHaveLength(5);
+    }
+  });
+
   it("drops a disabled skill from the menu immediately", () => {
     const all = allCommands(SKILLS, ["diagram"]);
     expect(all.some((entry) => entry.command === "/skill:diagram")).toBe(false);

@@ -1,8 +1,13 @@
 import { articleStrings } from "./article-strings.js";
+import type { SessionRole } from "@shared/protocol.js";
 
 export type ArticleSavedNode =
   | { kind: "article-saved"; title: string; path: string; words: number }
   | { kind: "article-saved"; error: string };
+
+export function canTrashAfterArticle(role: SessionRole | null | undefined): boolean {
+  return role === null || role === undefined || role.kind === "free";
+}
 
 function broken(): ArticleSavedNode {
   return { kind: "article-saved", error: articleStrings.broken };

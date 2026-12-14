@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { SessionRole } from "@shared/protocol.js";
 import { articleStrings } from "./article-strings.js";
-import { parseArticleSaved } from "./article-saved.js";
+import { canTrashAfterArticle, parseArticleSaved } from "./article-saved.js";
 import { codeNode } from "./nodes.js";
 
 const saved = {
@@ -49,5 +50,23 @@ describe("parseArticleSaved", () => {
   it("is reachable from the article-saved fence", () => {
     expect(codeNode("article-saved", JSON.stringify(saved))).toEqual({ kind: "article-saved", ...saved });
     expect(codeNode("Article-Saved", JSON.stringify(saved))).toEqual({ kind: "article-saved", ...saved });
+  });
+});
+
+describe("canTrashAfterArticle", () => {
+  it("asks in a free session, and when the role is unknown", () => {
+    expect(canTrashAfterArticle({ kind: "free" })).toBe(true);
+    expect(canTrashAfterArticle(null)).toBe(true);
+    expect(canTrashAfterArticle(undefined)).toBe(true);
+  });
+
+  it("does not ask in a course, control, book or domain session", () => {
+    const roles: SessionRole[] = [
+      { kind: "course", slug: "discrete-math-epp" },
+      { kind: "control" },
+      { kind: "book", slug: "epp" },
+      { kind: "domain", subject: "discrete" },
+    ];
+    for (const role of roles) expect(canTrashAfterArticle(role)).toBe(false);
   });
 });

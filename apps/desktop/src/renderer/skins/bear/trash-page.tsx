@@ -14,7 +14,7 @@ export function TrashPage(props: {
     });
   };
   return (
-    <div className="bear-sp">
+    <div className="bear-sp bear-trash">
       <div className="bear-sp-inner">
         <header className="bear-sp-head">
           <b>{trashStrings.title}</b>

@@ -43,6 +43,10 @@ export const BUILTIN_COMMANDS: SlashCommand[] = [
   ),
 ];
 
+function writesToVault(entry: SlashCommand): boolean {
+  return entry.command === "/总结成文" || entry.group === "画图";
+}
+
 /**
  * Build the full command list: built-ins plus one `/skill:<name>` per agent
  * command.
@@ -54,16 +58,22 @@ export const BUILTIN_COMMANDS: SlashCommand[] = [
  * `inCourse` is false outside a course session (control, free chat): the 上课
  * group (总结 / 制卡 / 收课) only makes sense while a lesson is running, so it
  * is dropped from the menu there.
+ *
+ * `readOnly` is true in a session that may not write the vault (the read-only
+ * 问 session): /总结成文 and the 画图 commands both end by saving into the
+ * vault, so they are dropped rather than offered and then refused.
  */
 export function allCommands(
   agentCommands: CommandInfo[],
   disabledSkills: readonly string[] = [],
   inCourse = true,
+  readOnly = false,
 ): SlashCommand[] {
   const disabled = new Set(disabledSkills);
-  const builtins = inCourse
+  const builtins = (inCourse
     ? BUILTIN_COMMANDS
-    : BUILTIN_COMMANDS.filter((entry) => entry.group !== "上课" || entry.command === "/总结成文");
+    : BUILTIN_COMMANDS.filter((entry) => entry.group !== "上课" || entry.command === "/总结成文")
+  ).filter((entry) => !readOnly || !writesToVault(entry));
   const skillCommands: SlashCommand[] = agentCommands
     .filter((entry) => !disabled.has(entry.name))
     .map((entry) => ({

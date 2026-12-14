@@ -527,7 +527,7 @@ describe("MessageRenderer article card wiring", () => {
     return <span data-testid="article">{actions?.article?.file ?? "none"}</span>;
   }
 
-  function renderAnswer(lastAnswer: boolean): void {
+  function renderAnswer(lastAnswer: boolean, onTrashed?: () => void): void {
     render(
       <MessageRenderer
         slots={fakeSlots}
@@ -540,18 +540,23 @@ describe("MessageRenderer article card wiring", () => {
         onPrompt={() => undefined}
         sessionFile="/sessions/x.jsonl"
         lastAnswer={lastAnswer}
-        onTrashed={() => undefined}
+        onTrashed={onTrashed}
       />,
     );
   }
 
   it("gives the latest answer the current session file", () => {
-    renderAnswer(true);
+    renderAnswer(true, () => undefined);
     expect(screen.getByTestId("article").textContent).toBe("/sessions/x.jsonl");
   });
 
   it("gives an older answer no trash actions", () => {
-    renderAnswer(false);
+    renderAnswer(false, () => undefined);
+    expect(screen.getByTestId("article").textContent).toBe("none");
+  });
+
+  it("offers no 移到回收站 actions when the shell passes no onTrashed", () => {
+    renderAnswer(true);
     expect(screen.getByTestId("article").textContent).toBe("none");
   });
 });

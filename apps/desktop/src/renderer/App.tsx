@@ -68,6 +68,7 @@ import { withActionMarker } from "./core/chat/action-marker.js";
 import { compactStrings } from "./core/course-compact/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
 import { sessionKind } from "./core/board/session-kind.js";
+import { canTrashAfterArticle } from "./core/content/article-saved.js";
 import { useTermWiring, TermScope } from "./core/terms/use-term-wiring.js";
 
 /** The current month as `YYYY-MM`, for the calendar's initial view. */
@@ -129,7 +130,7 @@ export function App() {
   // Destructured so runCommand can name it in its dependency array.
   const controller = useChat(settings.disabledSkills);
   if (controller.sessionFile !== openSessionFile) setOpenSessionFile(controller.sessionFile);
-  const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null);
+  const slash = useSlash(controller.commands, settings.disabledSkills, activeCourse !== null, controller.sessionRole?.kind === "domain");
   const {
     startedToday,
     intro,
@@ -159,7 +160,6 @@ export function App() {
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
   const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse);
   const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")), onCourseRequest: handleContinueFresh }), [sessionList.view, handleStartSession, handleContinueFresh]);
-  const requestOpenSessions = sessionList.requestOpen;
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
   const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true });
@@ -310,7 +310,7 @@ export function App() {
           activity={activity}
           pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open} book={bookSession.panel.view} onBookAsk={bookSession.panel.ask} onBookDigest={bookSession.panel.digest} termReader={terms.termReader}
           renderMessage={(message, thinking) => (
-            <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry} onRetract={message.id === controller.lastAnswerId ? controller.retract : undefined} onPrompt={controller.send} readOnly={controller.sessionRole?.kind === "domain"} sessionFile={controller.sessionFile} lastAnswer={message.id === controller.lastAnswerId} onTrashed={control.openControl}
+            <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry} onRetract={message.id === controller.lastAnswerId ? controller.retract : undefined} onPrompt={controller.send} readOnly={controller.sessionRole?.kind === "domain"} sessionFile={controller.sessionFile} lastAnswer={message.id === controller.lastAnswerId} onTrashed={canTrashAfterArticle(controller.sessionRole) ? control.openControl : undefined}
               exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />
           )}
         />
@@ -351,7 +351,7 @@ export function App() {
     thinkingLevels: controller.thinkingLevels,
     onSelectThinking: controller.setThinkingLevel,
     onNewSession: handleNewSession, onOpenBook: bookSession.open,
-    onOpenSessions: requestOpenSessions,
+    onOpenSessions: sessionList.requestOpen,
     sessions: sessionsView, history: planbook.history,
     agentStatus: controller.agentStatus,
     notices,
