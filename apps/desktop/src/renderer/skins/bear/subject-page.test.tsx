@@ -17,14 +17,18 @@ import { subjectStrings } from "../../core/subject/strings.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
 import { readingStrings } from "../../core/content/reading-strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
+import { CONCEPTS, structureFixture } from "../../core/structure/structure-fixture.js";
+import { structureStrings } from "../../core/structure/strings.js";
 import { setTodayOverride } from "../../core/today.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
 
 const outlineMock = vi.hoisted(() => ({ useSubjectOutline: vi.fn() }));
 const domainMock = vi.hoisted(() => ({ useDomain: vi.fn() }));
+const structureMock = vi.hoisted(() => ({ useStructure: vi.fn() }));
 
 vi.mock("../../core/subject/use-subject-outline.js", () => outlineMock);
 vi.mock("../../core/board/use-domain.js", () => domainMock);
+vi.mock("../../core/structure/use-structure.js", () => structureMock);
 
 const order: DomainTerm = {
   term: "量词顺序",
@@ -198,6 +202,7 @@ beforeEach(() => {
   setTodayOverride("2026-11-17");
   outlineMock.useSubjectOutline.mockReturnValue({ state: { status: "ready", value: view() }, reload: vi.fn(), mutate: vi.fn() });
   domainMock.useDomain.mockReturnValue(domain());
+  structureMock.useStructure.mockReturnValue({ state: { status: "ready", value: structureFixture() } });
 });
 
 afterEach(() => {
@@ -213,7 +218,7 @@ describe("科目页 章节", () => {
       (button) => button.textContent,
     );
     expect(labels).toContain("讲义");
-    expect(labels.indexOf("讲义")).toBe(labels.findIndex((label) => label?.startsWith("知识点")) + 1);
+    expect(labels.indexOf("讲义")).toBe(labels.indexOf(structureStrings.tab) + 1);
   });
 
   it("默认展开讲了一半的 Ch3，四节和 §3.3 的两个知识点小标都画出来", () => {
@@ -503,5 +508,148 @@ describe("科目页 多学这节", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]!.previousElementSibling?.textContent).toContain("D6");
     expect(container.querySelector(".bear-sp-ahead")?.closest(".bear-sp-sec")?.textContent).not.toContain("D7");
+  });
+});
+
+function mapCard(container: HTMLElement, label: string): HTMLElement {
+  const found = [...container.querySelectorAll<HTMLElement>(".bear-mm-card")].find(
+    (node) => node.querySelector("b")?.textContent === label,
+  );
+  if (found === undefined) throw new Error(`no card ${label}`);
+  return found;
+}
+
+function columnLabels(container: HTMLElement, index: number): (string | null)[] {
+  const column = container.querySelectorAll(".bear-mm-col")[index];
+  return [...(column?.querySelectorAll(".bear-mm-card b") ?? [])].map((node) => node.textContent);
+}
+
+describe("科目页 知识结构", () => {
+  it("「知识点」后多一个「知识结构」页签", () => {
+    renderPage();
+    const labels = [...screen.getByRole("navigation", { name: "离散数学" }).querySelectorAll("button")].map(
+      (button) => button.textContent,
+    );
+    expect(labels).toContain(structureStrings.tab);
+    expect(labels.indexOf(structureStrings.tab)).toBe(
+      labels.findIndex((label) => label?.startsWith("知识点")) + 1,
+    );
+  });
+
+  it("打开就画四列，默认展开今天那一章 Ch4", () => {
+    const { container } = renderPage({ startTab: "structure" });
+    expect(container.querySelectorAll(".bear-mm-col")).toHaveLength(4);
+    expect(columnLabels(container, 1)).toEqual([
+      "Ch1 数学语言",
+      "Ch2 复合命题逻辑",
+      "Ch3 量化命题",
+      "Ch4 证明方法",
+      structureStrings.rest("Ch5", "Ch10"),
+    ]);
+    expect(columnLabels(container, 2)).toEqual([
+      "§4.1 直接证明",
+      structureStrings.planned,
+      "§4.5 分情况证明",
+      "§4.6 反证与逆否",
+    ]);
+    expect(columnLabels(container, 3)).toEqual(["证明方法", "分情况证明", "反证与逆否"]);
+  });
+
+  it("点节换成那一节，点章换成那一章", async () => {
+    const { container } = renderPage({ startTab: "structure" });
+    await userEvent.click(mapCard(container, "§4.6 反证与逆否"));
+    expect(columnLabels(container, 3)).toEqual(["反证与逆否"]);
+    await userEvent.click(mapCard(container, "Ch3 量化命题"));
+    expect(columnLabels(container, 2)).toEqual(["§3.1 谓词与量词"]);
+    expect(columnLabels(container, 3)).toEqual(["谓词与量词"]);
+  });
+
+  it("点知识点右边出详情，点 × 收起", async () => {
+    const { container } = renderPage({ startTab: "structure" });
+    await userEvent.click(mapCard(container, "分情况证明"));
+    const detail = container.querySelector(".bear-mm-detail");
+    expect(detail?.querySelector("h4")?.textContent).toBe("分情况证明");
+    expect(detail?.textContent).toContain(structureStrings.detailWhat);
+    await userEvent.click(screen.getByRole("button", { name: structureStrings.close }));
+    expect(container.querySelector(".bear-mm-detail")).toBeNull();
+  });
+
+  it("点科目卡回到今天那一章", async () => {
+    const { container } = renderPage({ startTab: "structure" });
+    await userEvent.click(mapCard(container, "Ch3 量化命题"));
+    await userEvent.click(mapCard(container, "离散数学"));
+    expect(columnLabels(container, 2)).toEqual([
+      "§4.1 直接证明",
+      structureStrings.planned,
+      "§4.5 分情况证明",
+      "§4.6 反证与逆否",
+    ]);
+  });
+
+  it("「回到今天」把聚焦收回今天那一章", async () => {
+    const { container } = renderPage({ startTab: "structure" });
+    await userEvent.click(mapCard(container, "Ch3 量化命题"));
+    await userEvent.click(screen.getByRole("button", { name: structureStrings.back }));
+    expect(columnLabels(container, 2)).toEqual([
+      "§4.1 直接证明",
+      structureStrings.planned,
+      "§4.5 分情况证明",
+      "§4.6 反证与逆否",
+    ]);
+  });
+
+  it("「学过的」只留学过的章，末尾没学的合成卡也不画", async () => {
+    const { container } = renderPage({ startTab: "structure" });
+    await userEvent.click(screen.getByRole("button", { name: structureStrings.filterDone }));
+    expect(columnLabels(container, 1)).toEqual(["Ch1 数学语言", "Ch2 复合命题逻辑", "Ch3 量化命题"]);
+    expect(columnLabels(container, 3)).toEqual(["谓词与量词"]);
+  });
+
+  it("「打开概念页」切到知识点页签并打开那一页", async () => {
+    const openPage = vi.fn();
+    domainMock.useDomain.mockReturnValue(
+      domain({
+        openPage,
+        sections: [
+          {
+            label: "Epp D7",
+            entries: [{ ...order, term: "分情况证明", path: CONCEPTS.cases }],
+          },
+        ],
+      }),
+    );
+    const { container } = renderPage({ startTab: "structure" });
+    await userEvent.click(mapCard(container, "分情况证明"));
+    await userEvent.click(screen.getByRole("button", { name: structureStrings.openPage }));
+    expect(openPage).toHaveBeenCalledWith(expect.objectContaining({ path: CONCEPTS.cases }), "Epp D7");
+    expect(screen.getByRole("button", { name: /知识点/ }).className).toContain("is-on");
+  });
+
+  it("「在这一科问」带着讲讲标题去问", async () => {
+    const onAsk = vi.fn();
+    const { container } = renderPage({ startTab: "structure", onAsk });
+    await userEvent.click(mapCard(container, "分情况证明"));
+    await userEvent.click(screen.getByRole("button", { name: structureStrings.ask }));
+    expect(onAsk).toHaveBeenCalledWith(structureStrings.askAbout("分情况证明"));
+  });
+
+  it("加载中不画；出错一行；没有结构时给一句空态", () => {
+    structureMock.useStructure.mockReturnValue({ state: { status: "loading" } });
+    const loading = renderPage({ startTab: "structure" });
+    expect(loading.container.querySelector(".bear-mm")).toBeNull();
+    loading.unmount();
+
+    structureMock.useStructure.mockReturnValue({
+      state: { status: "error", code: "read-failed", message: "x" },
+    });
+    const failed = renderPage({ startTab: "structure" });
+    expect(failed.container.querySelector(".bear-muted")?.textContent).toBe(subjectStrings.failed);
+    failed.unmount();
+
+    structureMock.useStructure.mockReturnValue({
+      state: { status: "ready", value: { ...structureFixture(), chapters: [] } },
+    });
+    const empty = renderPage({ startTab: "structure" });
+    expect(empty.getByText(structureStrings.empty)).toBeTruthy();
   });
 });

@@ -84,3 +84,26 @@ describe("填资料弹框 CSS", () => {
     expect(list).toContain("width:280px");
   });
 });
+
+describe("知识结构 CSS", () => {
+  it("卡片圆角 12px，左边一条 3px 状态色线", () => {
+    const card = rule('[data-skin="bear"] .bear-mm-card');
+    expect(card).toContain("border-radius:12px");
+    expect(card).toContain("border-left:3px solid var(--gray-8)");
+  });
+
+  it("学过的左边线用 done 色，今天的用 warn 色", () => {
+    expect(ruleFrom('[data-skin="bear"] .bear-mm-card[data-state="done"]')).toContain(
+      "border-left-color:var(--done-11)",
+    );
+    expect(ruleFrom('[data-skin="bear"] .bear-mm-card[data-state="now"]')).toContain(
+      "border-left-color:var(--warn-9)",
+    );
+  });
+
+  it("画布横向滚动，卡片列不换行", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-wrap')).toContain("overflow-x:auto");
+    expect(rule('[data-skin="bear"] .bear-mm')).toContain("width:max-content");
+    expect(rule('[data-skin="bear"] .bear-mm-col')).toContain("flex-direction:column");
+  });
+});
