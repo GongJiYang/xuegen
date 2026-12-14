@@ -15,6 +15,7 @@ export interface MapNodeView {
   id: string | null;
   name: string;
   state: MapState;
+  tag: string;
   /** 「C1 主项 · 5/15 课 · 13 知识点」。 */
   line: string;
   /** 0–1，课优先，其次节，都没有为 null。 */
@@ -25,13 +26,19 @@ export interface MapNodeView {
 
 export interface MapLaneView {
   name: string;
+  count: number;
   nodes: MapNodeView[];
 }
 
 export interface MapView {
   summary: string;
+  now: MapNodeView[];
   lanes: MapLaneView[];
 }
+
+const PICK_PREFIX = "pick:";
+const PLACEHOLDER = /^(.+?)\s+(\d+)$/;
+const NOW_LIMIT = 4;
 
 function keyOf(subject: MapSubject): string {
   return subject.id ?? `name:${subject.name}`;
@@ -60,12 +67,21 @@ function lineOf(subject: MapSubject): string {
   return parts.join(" · ");
 }
 
-function nodeOf(subject: MapSubject): MapNodeView {
+function tagOf(subject: MapSubject, currentCycle: string | null): string {
+  if (subject.state === "off") return mapStrings.offRoute;
+  if (subject.state === "now" || subject.state === "aux") {
+    return currentCycle ?? subject.cycle ?? mapStrings.offRoute;
+  }
+  return subject.cycle ?? mapStrings.offRoute;
+}
+
+function nodeOf(subject: MapSubject, currentCycle: string | null): MapNodeView {
   return {
     key: keyOf(subject),
     id: subject.id,
     name: subject.name,
     state: subject.state,
+    tag: tagOf(subject, currentCycle),
     line: lineOf(subject),
     progress: progressOf(subject),
     related: subject.related,
@@ -73,8 +89,88 @@ function nodeOf(subject: MapSubject): MapNodeView {
   };
 }
 
+export function mergePlaceholders(nodes: MapNodeView[]): MapNodeView[] {
+  const groups = new Map<string, MapNodeView[]>();
+  for (const node of nodes) {
+    const match = PLACEHOLDER.exec(node.name);
+    if (node.state !== "todo" || match === null) continue;
+    const group = `${node.tag}\u0000${match[1]}`;
+    const members = groups.get(group);
+    if (members === undefined) groups.set(group, [node]);
+    else members.push(node);
+  }
+
+  const groupOf = new Map<string, string>();
+  const merged = new Map<string, MapNodeView>();
+  for (const [group, members] of groups) {
+    const first = members[0];
+    if (members.length < 2 || first === undefined) continue;
+    merged.set(group, {
+      key: `${PICK_PREFIX}${group}`,
+      id: null,
+      name: mapStrings.pickLater(first.tag, members.length),
+      state: "todo",
+      tag: first.tag,
+      line: first.tag,
+      progress: null,
+      related: [],
+      clickable: false,
+    });
+    for (const member of members) groupOf.set(member.key, group);
+  }
+  if (merged.size === 0) return nodes;
+
+  const result: MapNodeView[] = [];
+  const placed = new Set<string>();
+  for (const node of nodes) {
+    const group = groupOf.get(node.key);
+    if (group === undefined) {
+      result.push(node);
+      continue;
+    }
+    if (placed.has(group)) continue;
+    placed.add(group);
+    const pick = merged.get(group);
+    if (pick !== undefined) result.push(pick);
+  }
+  return result;
+}
+
+function isEngineeringLane(name: string): boolean {
+  return name.startsWith("D") || name.includes("工程");
+}
+
+function lanesOf(map: LearningMap): MapLaneView[] {
+  const lanes: MapLaneView[] = map.layers.map((layer) => ({
+    name: layer.name,
+    count: 0,
+    nodes: mergePlaceholders(layer.subjects.map((subject) => nodeOf(subject, map.cycle))),
+  }));
+  const target = lanes.find((lane) => isEngineeringLane(lane.name));
+  if (target !== undefined) {
+    for (const lane of lanes) {
+      if (lane === target) continue;
+      const picks = lane.nodes.filter((node) => node.key.startsWith(PICK_PREFIX));
+      if (picks.length === 0) continue;
+      lane.nodes = lane.nodes.filter((node) => !node.key.startsWith(PICK_PREFIX));
+      target.nodes = [...target.nodes, ...picks];
+    }
+  }
+  return lanes
+    .filter((lane) => lane.nodes.length > 0)
+    .map((lane) => ({ ...lane, count: lane.nodes.length }));
+}
+
+function nowOf(lanes: MapLaneView[]): MapNodeView[] {
+  const nodes = lanes.flatMap((lane) => lane.nodes);
+  const main = nodes.filter((node) => node.state === "now");
+  const aux = nodes.filter((node) => node.state === "aux");
+  return [...main, ...aux].slice(0, NOW_LIMIT);
+}
+
 /** 拼出学习地图的摘要与分块节点。 */
 export function mapView(map: LearningMap): MapView {
+  const lanes = lanesOf(map);
   return {
     summary: mapStrings.summary(
       map.route,
@@ -83,10 +179,8 @@ export function mapView(map: LearningMap): MapView {
       map.counts.aux,
       map.counts.concepts,
     ),
-    lanes: map.layers.map((layer) => ({
-      name: layer.name,
-      nodes: layer.subjects.map(nodeOf),
-    })),
+    now: nowOf(lanes),
+    lanes,
   };
 }
 

@@ -153,7 +153,7 @@ describe("ShellWithSidebar 页面化", () => {
 
   it("点侧栏「地图」后出现地图页", async () => {
     mapMock.useLearningMap.mockReturnValue({
-      state: { status: "ready", value: { summary: "地图摘要", lanes: [] } },
+      state: { status: "ready", value: { summary: "地图摘要", now: [], lanes: [] } },
       reload: vi.fn(),
       mutate: vi.fn(),
     });

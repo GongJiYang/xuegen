@@ -193,31 +193,51 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
                 {mapStrings.legendOff}
               </li>
             </ul>
+            {view.now.length > 0 && (
+              <section className="bear-map-now" aria-label={mapStrings.nowTitle}>
+                {view.now.map((node) => (
+                  <button
+                    key={node.key}
+                    type="button"
+                    className="bear-map-nowcard"
+                    data-state={node.state}
+                    disabled={!node.clickable}
+                    title={node.clickable ? undefined : mapStrings.noPage}
+                    onClick={() => node.id !== null && setSelected(node.id === selected ? null : node.id)}
+                  >
+                    <b>{node.name}</b>
+                    <span>{node.line}</span>
+                    {node.progress !== null && (
+                      <i className="bear-map-bar">
+                        <i style={{ width: `${Math.round(node.progress * 100)}%` }} />
+                      </i>
+                    )}
+                  </button>
+                ))}
+              </section>
+            )}
             <div className="bear-map-lanes">
               {view.lanes.map((lane) => (
                 <section key={lane.name} className="bear-map-lane" aria-label={lane.name}>
-                  <h3>{lane.name}</h3>
-                  <div className="bear-map-nodes">
+                  <h3>
+                    {lane.name} · {lane.count}
+                  </h3>
+                  <div className="bear-map-list">
                     {lane.nodes.map((node) => (
                       <button
                         key={node.key}
                         type="button"
-                        className="bear-map-node"
+                        className="bear-map-chip"
                         data-state={node.state}
-                        data-ghost={node.id === null ? "" : undefined}
                         data-selected={node.id !== null && node.id === selected ? "" : undefined}
                         data-related={related.has(node.key) ? "" : undefined}
                         disabled={!node.clickable}
                         title={node.clickable ? undefined : mapStrings.noPage}
                         onClick={() => node.id !== null && setSelected(node.id === selected ? null : node.id)}
                       >
-                        <b>{node.name}</b>
-                        <span>{node.line}</span>
-                        {node.progress !== null && (
-                          <i className="bear-map-bar">
-                            <i style={{ width: `${Math.round(node.progress * 100)}%` }} />
-                          </i>
-                        )}
+                        <i className="bear-map-dot" aria-hidden="true" />
+                        <span>{node.name}</span>
+                        <em>{node.tag}</em>
                       </button>
                     ))}
                   </div>
