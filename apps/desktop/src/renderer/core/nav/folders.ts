@@ -273,7 +273,6 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       (meta) => meta.date === todayDate && meta.kind === "course" && meta.slug === slug,
     );
     // 今天没课时，科目行改报明天的课（设计稿 12-06 ①「离散数学 → 明天 D5」）。
-    // 只打开会话不算开课：今天没排课的科目，要有今天的对话或学根正在答才算今天开课。
     const when: "today" | "tomorrow" = tomorrow !== null && !talkedToday && !busy ? "tomorrow" : "today";
     const label =
       when === "tomorrow" && tomorrow !== null ? tomorrow.id : lesson !== "" ? lesson : (tomorrow?.id ?? "");
