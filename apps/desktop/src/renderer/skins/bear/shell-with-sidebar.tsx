@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactElement } from "react";
 import type { ShellProps } from "../contract.js";
 import { sidebarView } from "../../core/nav/sidebar-view.js";
-import { buildFolders } from "../../core/nav/folders.js";
+import { buildFolders, subjectFor } from "../../core/nav/folders.js";
 import { usePendingAsks } from "../../core/chat/pending-asks.js";
 import { useBusySessions } from "../../core/chat/use-busy-sessions.js";
 import { useCustomFolders } from "../../core/nav/use-custom-folders.js";
@@ -17,12 +17,17 @@ import { Shell } from "./shell.js";
 import { NavSectionContext } from "./nav-section.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
-import { DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
+import { CourseSubjectContext, DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
 import { MapPage } from "./map-page.js";
 import { Markdown } from "./content.js";
-import { StudySlotContext } from "./study-slot.js";
+import { StudySlotContext, StudyTabSwitchContext, type StudyTabRequest, type StudyTabSwitch } from "./study-slot.js";
+
+function courseSlugOf(key: string): string | null {
+  const prefix = key.startsWith("course:") ? "course:" : key.startsWith("open:") ? "open:" : null;
+  return prefix === null ? null : key.slice(prefix.length);
+}
 
 /** 页面化后侧栏这些页在标题栏上的名字（session 不算一页标题）。 */
 const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
@@ -45,6 +50,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
+  const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
   const pending = usePendingAsks();
   const busyFiles = useBusySessions();
@@ -115,9 +121,18 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     }),
     [goPage, props.onOpenBook, props.onPrompt],
   );
+  const studySwitch = useMemo<StudyTabSwitch>(
+    () => ({
+      request: studyRequest,
+      open: (tab) => setStudyRequest((current) => ({ tab, nonce: (current?.nonce ?? 0) + 1 })),
+    }),
+    [studyRequest],
+  );
   const wrap = (node: ReactElement): ReactElement => (
     <ComposerModelContext.Provider value={model}>
-      <StudySlotContext.Provider value={studySlot}>{node}</StudySlotContext.Provider>
+      <StudySlotContext.Provider value={studySlot}>
+        <StudyTabSwitchContext.Provider value={studySwitch}>{node}</StudyTabSwitchContext.Provider>
+      </StudySlotContext.Provider>
     </ComposerModelContext.Provider>
   );
   if (props.focusMode) {
@@ -131,8 +146,13 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     const todayCard = view.todayActive ? (
       <NavSectionContext.Provider value="today">{props.planbook}</NavSectionContext.Provider>
     ) : null;
+    const activeCourse = view.courses.find((course) => course.active) ?? null;
+    const courseSlug = activeCourse === null ? null : courseSlugOf(activeCourse.key);
+    const subject =
+      activeCourse === null || courseSlug === null ? null : subjectFor(courseSlug, activeCourse.label, domains);
     return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
+      <CourseSubjectContext.Provider value={subject}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
         <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} />
         <TilesSinkContext.Provider value={setTiles}>
@@ -152,6 +172,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
         </TilesSinkContext.Provider>
         <div className="bear-study-slot" ref={setStudySlot} />
       </div>
+      </CourseSubjectContext.Provider>
       </DomainsSinkContext.Provider>,
     );
   }

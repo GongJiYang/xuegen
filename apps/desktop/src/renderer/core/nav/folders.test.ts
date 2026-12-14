@@ -1,6 +1,6 @@
 // buildFolders：课程 / 领域会话按科目归档，自建文件夹先认领，free 进「其他」。
 import { describe, expect, it, vi } from "vitest";
-import { buildFolders, filterFolders, lessonOnly, lessonPart, type CustomFolder, type Folder } from "./folders.js";
+import { buildFolders, filterFolders, lessonOnly, lessonPart, subjectFor, type CustomFolder, type Folder } from "./folders.js";
 import type { DomainSource } from "./folders.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 
@@ -752,5 +752,37 @@ describe("filterFolders", () => {
 
   it("没有任何匹配的文件夹去掉", () => {
     expect(filterFolders(searchFolders(), "没有这个")).toEqual([]);
+  });
+});
+
+describe("subjectFor（课程会话的科目）", () => {
+  const domains = {
+    domains: [
+      { id: "discrete", title: "离散数学", courses: ["epp"] },
+      { id: "paradigms", title: "编程语言与编程范式", courses: [] },
+      { id: "pl", title: "编程语言", courses: [] },
+    ],
+    open: vi.fn(),
+  };
+
+  it("科目页链着这门课时按 slug 找", () => {
+    expect(subjectFor("epp", "Epp", domains)).toEqual({
+      id: "discrete",
+      title: "离散数学",
+      courses: ["epp"],
+    });
+  });
+
+  it("没链 slug 时按课程名前缀找科目，长标题优先", () => {
+    expect(subjectFor("ctm", "编程语言与编程范式 D3", domains)?.id).toBe("paradigms");
+    expect(subjectFor("ctm", "编程语言 D3", domains)?.id).toBe("pl");
+  });
+
+  it("认不出课程时给 null", () => {
+    expect(subjectFor("ctm", "CTM", domains)).toBeNull();
+  });
+
+  it("还没有科目源时给 null", () => {
+    expect(subjectFor("epp", "离散数学", null)).toBeNull();
   });
 });

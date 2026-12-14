@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import { useContext, useEffect, type ReactElement } from "react";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
 import { Thread } from "./slots.js";
 import type { ShellProps, ToolDescriptor } from "../contract.js";
@@ -12,6 +12,7 @@ import { strings } from "../../core/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
+import { CourseSubjectContext, DomainsSinkContext } from "./tiles-context.js";
 
 const mapMock = vi.hoisted(() => ({ useLearningMap: vi.fn() }));
 vi.mock("../../core/map/use-learning-map.js", () => mapMock);
@@ -333,5 +334,44 @@ describe("ShellWithSidebar 学习栏第三列", () => {
     );
     expect(container.querySelector(".bear-study-slot")).toBeNull();
     expect(container.querySelector(".bear-thread-wrap.has-study .bear-study")).not.toBeNull();
+  });
+});
+
+function CourseProbe(): ReactElement {
+  const setDomains = useContext(DomainsSinkContext);
+  const subject = useContext(CourseSubjectContext);
+  useEffect(() => {
+    setDomains?.({
+      domains: [{ id: "ctm", title: "计算理论", courses: ["ctm"] }],
+      open: () => undefined,
+      bookSubjects: {},
+    });
+  }, [setDomains]);
+  return <span className="course-probe">{subject?.title ?? ""}</span>;
+}
+
+const COURSE_TABS = {
+  items: [
+    { key: "control", label: "总控", active: false, busy: false },
+    { key: "course:ctm", label: "CTM", active: true, busy: false },
+  ],
+  onPick: vi.fn(),
+};
+
+describe("ShellWithSidebar 课程科目", () => {
+  it("课程会话里把这一科的科目交给开课卡", () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({ tabs: COURSE_TABS, sessionTitle: "CTM", children: <CourseProbe /> })}
+      />,
+    );
+    expect(container.querySelector(".course-probe")?.textContent).toBe("计算理论");
+  });
+
+  it("总控会话里没有科目", () => {
+    const { container } = render(
+      <ShellWithSidebar {...baseProps({ control: { mood: "idle" }, children: <CourseProbe /> })} />,
+    );
+    expect(container.querySelector(".course-probe")?.textContent).toBe("");
   });
 });

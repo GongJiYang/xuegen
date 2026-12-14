@@ -17,9 +17,10 @@ import { exerciseStrings } from "../../core/exercise/strings.js";
 import { strings } from "../../core/strings.js";
 import { AnswerPanel } from "./answer-panel.js";
 import { PinDefs, jumpTo, readHidden, writeHidden } from "./pin-rail.js";
-import { StudySlotContext } from "./study-slot.js";
-
-type StudyTab = "defs" | "questions" | "terms";
+import { PyramidStudyBody } from "./pyramid-card.js";
+import { StudySlotContext, StudyTabSwitchContext, type StudyTab, type StudyTabRequest } from "./study-slot.js";
+import { CourseSubjectContext } from "./tiles-context.js";
+import { pyramidStrings } from "../../core/pyramid/strings.js";
 
 function firstLine(text: string): string {
   return text.split("\n")[0]?.trim() ?? "";
@@ -116,6 +117,8 @@ export function StudyPanel({
   const [hidden, setHidden] = useState(readHidden);
   const [tab, setTab] = useState<StudyTab>(() => (answerPanel !== null ? "questions" : "defs"));
   const slot = useContext(StudySlotContext);
+  const subject = useContext(CourseSubjectContext);
+  const request = useContext(StudyTabSwitchContext)?.request ?? null;
   const termIndex = useContext(TermIndexContext);
   const terms = termsTabView(messages, termIndex, pin);
   // With a shell slot, the panel is its own full-height card in the third grid
@@ -128,6 +131,16 @@ export function StudyPanel({
     if (answerPanel !== null && !wasOpen.current) setTab("questions");
     wasOpen.current = answerPanel !== null;
   }, [answerPanel]);
+
+  const seenRequest = useRef<StudyTabRequest | null>(null);
+
+  useEffect(() => {
+    if (request === null || seenRequest.current === request) return;
+    seenRequest.current = request;
+    writeHidden(false);
+    setHidden(false);
+    setTab(request.tab);
+  }, [request]);
 
   useEffect(() => {
     onHiddenChange?.(hidden);
@@ -188,6 +201,17 @@ export function StudyPanel({
         >
           {terms.label}
         </button>
+        {subject !== null && (
+          <button
+            type="button"
+            role="tab"
+            className="bear-study-tab"
+            aria-selected={tab === "structure"}
+            onClick={() => setTab("structure")}
+          >
+            {pyramidStrings.tab}
+          </button>
+        )}
         <button type="button" className="bear-study-hide" aria-label={exerciseStrings.studyHide} onClick={hide}>
           ⇥
         </button>
@@ -217,6 +241,8 @@ export function StudyPanel({
         </>
       ) : tab === "terms" ? (
         <TermsBody view={terms} pane={pane} />
+      ) : tab === "structure" && subject !== null ? (
+        <PyramidStudyBody subject={subject} />
       ) : (
         <div className="bear-study-body">
           {answerPanel ? (
