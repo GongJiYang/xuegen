@@ -6,7 +6,7 @@
 
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { DEFAULT_DESKTOP_SETTINGS } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { CycleResource } from "./use-cycle.js";
@@ -39,10 +39,12 @@ function Harness({ controller }: { controller: ChatController }) {
 function fakeController(guardSwitch: (run: () => void) => void) {
   return {
     sessionFile: "/sessions/current.jsonl",
+    streaming: false,
     openedHistory: () => [],
     openSession: vi.fn().mockResolvedValue("/sessions/current.jsonl"),
     guardSwitch: vi.fn(guardSwitch),
   } as unknown as ChatController & {
+    streaming: boolean;
     openSession: ReturnType<typeof vi.fn>;
     guardSwitch: ReturnType<typeof vi.fn>;
   };
@@ -72,5 +74,39 @@ describe("useSessionList — session-switch guard", () => {
     act(() => held[0]?.());
     // An unknown row opens with the free role, never a guessed one.
     expect(controller.openSession).toHaveBeenCalledWith("/sessions/picked.jsonl", { kind: "free" });
+  });
+});
+
+describe("useSessionList — refetch after an answer ends", () => {
+  it("refetches the session list when an answer stops streaming", async () => {
+    const data = vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: [] });
+    const controller = fakeController((run) => run());
+    controller.streaming = true;
+    const { rerender } = render(<Harness controller={controller} />);
+    await waitFor(() =>
+      expect(data).toHaveBeenCalledWith({ kind: "sessions.list", current: "/sessions/current.jsonl" }),
+    );
+    data.mockClear();
+
+    controller.streaming = false;
+    rerender(<Harness controller={controller} />);
+    await waitFor(() =>
+      expect(data).toHaveBeenCalledWith({ kind: "sessions.list", current: "/sessions/current.jsonl" }),
+    );
+  });
+
+  it("does not refetch while streaming stays false", async () => {
+    const data = vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: [] });
+    const controller = fakeController((run) => run());
+    const { rerender } = render(<Harness controller={controller} />);
+    await waitFor(() =>
+      expect(data).toHaveBeenCalledWith({ kind: "sessions.list", current: "/sessions/current.jsonl" }),
+    );
+    rerender(<Harness controller={controller} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const listCalls = data.mock.calls.filter(([message]) => message.kind === "sessions.list");
+    expect(listCalls).toHaveLength(1);
   });
 });
