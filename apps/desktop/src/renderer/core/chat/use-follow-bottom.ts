@@ -109,11 +109,12 @@ function useFollowGrowth(
     // 只按 scrollTop 变小、而 scrollHeight 没变小来判断——内容变短时浏览器夹紧 scrollTop 不算用户往上滚。
     let left = false;
     let lastTop = element.scrollTop;
-    let lastHeight = element.scrollHeight;
-    const movedUp = (): boolean => element.scrollTop < lastTop - 1 && element.scrollHeight >= lastHeight;
+    let lastRange = element.scrollHeight - element.clientHeight;
+    const movedUp = (): boolean =>
+      element.scrollTop < lastTop - 1 && element.scrollHeight - element.clientHeight >= lastRange;
     const remember = (): void => {
       lastTop = element.scrollTop;
-      lastHeight = element.scrollHeight;
+      lastRange = element.scrollHeight - element.clientHeight;
     };
     const leave = (): void => {
       left = true;
