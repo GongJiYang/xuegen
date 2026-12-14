@@ -178,6 +178,7 @@ describe("sandboxConfigFor — 形状", () => {
         "sources",
         "synthesis",
         "entities",
+        "articles",
         "log",
         "index",
       ] as const;
@@ -194,6 +195,13 @@ describe("sandboxConfigFor — 形状", () => {
       expect(sandboxAllowsWrite(config, `${V}/raw/papers/x.pdf`)).toBe(true);
       expect(sandboxAllowsWrite(config, `${V}/raw/x.pdf`)).toBe(false);
       expect(sandboxAllowsWrite(config, `${V}/raw/other/x.pdf`)).toBe(false);
+    });
+
+    it(`${name}：wiki/articles 放给每个会话（/总结成文 存文章）`, () => {
+      const config = sandboxConfigFor(role, roots, canon);
+      const article = `${V}/wiki/articles/2026-12-14-closure.md`;
+      expect(sandboxAllowsWrite(config, article)).toBe(true);
+      expect(decide(role, "write", { path: article }, roots, canon, nothing).allow).toBe(true);
     });
   }
 });

@@ -19,9 +19,25 @@ const SKILLS: CommandInfo[] = [
 ];
 
 describe("command table", () => {
-  it("keeps only the three 上课 commands as built-ins", () => {
-    expect(BUILTIN_COMMANDS.map((entry) => entry.command)).toEqual(["/总结", "/制卡", "/收课"]);
-    expect(BUILTIN_COMMANDS.every((entry) => entry.group === "上课")).toBe(true);
+  it("keeps the lesson commands and the diagram commands as built-ins", () => {
+    expect(BUILTIN_COMMANDS.map((entry) => entry.command)).toEqual([
+      "/收课",
+      "/制卡",
+      "/总结",
+      "/总结成文",
+      "/画图 流程图",
+      "/画图 对比图",
+      "/画图 时序图",
+      "/画图 思维导图",
+      "/画图 概念关系图",
+    ]);
+    expect(BUILTIN_COMMANDS.filter((entry) => entry.group === "上课").map((entry) => entry.command)).toEqual([
+      "/收课",
+      "/制卡",
+      "/总结",
+      "/总结成文",
+    ]);
+    expect(BUILTIN_COMMANDS.filter((entry) => entry.group === "画图")).toHaveLength(5);
   });
 
   it("appends one /skill: entry per agent command", () => {
@@ -31,13 +47,33 @@ describe("command table", () => {
     expect(all.filter((entry) => entry.group === "技能")).toHaveLength(SKILLS.length);
   });
 
-  it("hides the 上课 group outside a course session", () => {
+  it("keeps /总结成文 and the 画图 group outside a course session", () => {
     const all = allCommands(SKILLS, [], false);
-    expect(all.some((entry) => entry.group === "上课")).toBe(false);
+    expect(all.map((entry) => entry.command)).toContain("/总结成文");
     expect(all.map((entry) => entry.command)).not.toContain("/总结");
     expect(all.map((entry) => entry.command)).not.toContain("/制卡");
     expect(all.map((entry) => entry.command)).not.toContain("/收课");
-    expect(allCommands(SKILLS, [], true).some((entry) => entry.group === "上课")).toBe(true);
+    expect(all.filter((entry) => entry.group === "画图")).toHaveLength(5);
+    expect(allCommands(SKILLS, [], true).filter((entry) => entry.group === "上课")).toHaveLength(4);
+  });
+
+  it("drops the commands that write to the vault in a read-only session", () => {
+    const all = allCommands(SKILLS, [], false, true);
+    const commands = all.map((entry) => entry.command);
+    expect(commands).not.toContain("/总结成文");
+    expect(all.filter((entry) => entry.group === "画图")).toHaveLength(0);
+    expect(commands.some((command) => command.startsWith("/画图"))).toBe(false);
+    expect(commands).toContain("/skill:diagram");
+    expect(filterCommands(all, "总结").map((entry) => entry.command)).toEqual([]);
+  });
+
+  it("keeps the write commands when the session can write", () => {
+    for (const inCourse of [true, false]) {
+      const all = allCommands(SKILLS, [], inCourse, false);
+      const commands = all.map((entry) => entry.command);
+      expect(commands).toContain("/总结成文");
+      expect(all.filter((entry) => entry.group === "画图")).toHaveLength(5);
+    }
   });
 
   it("drops a disabled skill from the menu immediately", () => {
@@ -49,24 +85,30 @@ describe("command table", () => {
     ).toHaveLength(0);
   });
 
-  it("shows only the three built-ins on an empty query in a course session", () => {
+  it("shows the built-ins on an empty query in a course session", () => {
     const all = allCommands(SKILLS);
-    expect(filterCommands(all, "").map((entry) => entry.command)).toEqual(["/总结", "/制卡", "/收课"]);
-    expect(rankCommands(all, "").map((entry) => entry.command)).toEqual(["/总结", "/制卡", "/收课"]);
+    expect(filterCommands(all, "").map((entry) => entry.command)).toEqual(BUILTIN_COMMANDS.map((entry) => entry.command));
+    expect(rankCommands(all, "").map((entry) => entry.command)).toEqual(BUILTIN_COMMANDS.map((entry) => entry.command));
   });
 
-  it("shows the skills on an empty query outside a course session", () => {
+  it("shows /总结成文 and the 画图 group on an empty query outside a course session", () => {
     const all = allCommands(SKILLS, [], false);
-    expect(all.every((entry) => entry.group === "技能")).toBe(true);
+    expect(all.every((entry) => entry.group !== "技能")).toBe(false);
     expect(filterCommands(all, "").map((entry) => entry.command)).toEqual([
-      "/skill:diagram",
-      "/skill:wiki-save",
-      "/skill:teach",
+      "/总结成文",
+      "/画图 流程图",
+      "/画图 对比图",
+      "/画图 时序图",
+      "/画图 思维导图",
+      "/画图 概念关系图",
     ]);
     expect(rankCommands(all, "").map((entry) => entry.command)).toEqual([
-      "/skill:diagram",
-      "/skill:wiki-save",
-      "/skill:teach",
+      "/总结成文",
+      "/画图 流程图",
+      "/画图 对比图",
+      "/画图 时序图",
+      "/画图 思维导图",
+      "/画图 概念关系图",
     ]);
   });
 
@@ -74,7 +116,16 @@ describe("command table", () => {
     const all = allCommands(SKILLS);
     expect(filterCommands(all, "新会话").map((entry) => entry.command)).not.toContain("/新会话");
     expect(filterCommands(all, "进度").map((entry) => entry.command)).not.toContain("/进度");
-    expect(filterCommands(all, "总结").map((entry) => entry.command)).toEqual(["/总结"]);
+    expect(filterCommands(all, "总结").map((entry) => entry.command)).toEqual(["/总结", "/总结成文"]);
+    expect(filterCommands(all, "画图").map((entry) => entry.command)).toEqual([
+      "/画图 流程图",
+      "/画图 对比图",
+      "/画图 时序图",
+      "/画图 思维导图",
+      "/画图 概念关系图",
+      "/skill:diagram",
+    ]);
+    expect(filterCommands(all, "思维导图").map((entry) => entry.command)).toEqual(["/画图 思维导图"]);
   });
 
   it("filters by command, description, and group", () => {
@@ -96,6 +147,8 @@ describe("command table", () => {
     const groups = groupCommands(filterCommands(allCommands(SKILLS), "skill"));
     expect(groups).toHaveLength(1);
     expect(groups[0]?.group).toBe("技能");
+    expect(groupCommands(filterCommands(allCommands(SKILLS), ""))[0]?.group).toBe("上课");
+    expect(groupCommands(filterCommands(allCommands(SKILLS), ""))[1]?.group).toBe("画图");
   });
 
   it("ranks an exact name match first so Enter runs the intended command", () => {
@@ -139,6 +192,9 @@ describe("command table", () => {
   it("flags an unknown slash command but allows skills and plain text", () => {
     const all = allCommands(SKILLS);
     expect(isUnknownCommand("/总结", all)).toBe(false);
+    expect(isUnknownCommand("/总结成文", all)).toBe(false);
+    expect(isUnknownCommand("/画图 流程图", all)).toBe(false);
+    expect(isUnknownCommand("/画图 思维导图", all)).toBe(false);
     expect(isUnknownCommand("/总控", all)).toBe(true);
     expect(isUnknownCommand("/新会话", all)).toBe(true);
     expect(isUnknownCommand("/进度", all)).toBe(true);

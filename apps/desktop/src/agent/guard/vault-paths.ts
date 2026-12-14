@@ -52,6 +52,7 @@ export interface RulePaths {
   synthesis: string[];
   /** `wiki/knowledge/entities`: 实体页 (同上). */
   entities: string[];
+  articles: string[];
   /** `wiki/subjects`: 科目页 (讲解偏好 / 资料登记). */
   subjects: string[];
   subjectBoard: string[];
@@ -90,6 +91,7 @@ export function rulePaths(roots: Roots, canon: CanonFn): RulePaths {
     sources: all([`${KNOWLEDGE}/sources`]),
     synthesis: all([`${KNOWLEDGE}/synthesis`]),
     entities: all([`${KNOWLEDGE}/entities`]),
+    articles: all(["wiki/articles"]),
     subjects: all(["wiki/subjects"]),
     subjectBoard: all(["wiki/subjects.md"]),
     cycles: all(["wiki/cycles"]),

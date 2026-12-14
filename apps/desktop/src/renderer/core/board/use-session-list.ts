@@ -51,6 +51,7 @@ export function useSessionList(
   const [metas, setMetas] = useState<MetasState>({ status: "loading" });
   const [others, setOthers] = useState<{ label: string; sessions: SessionMeta[] }[]>([]);
   const [olderLessons, setOlderLessons] = useState<Record<string, CycleLesson[]> | null>(null);
+  const [version, setVersion] = useState(0);
   const file = controller.sessionFile;
   const olderMonth = useMemo(() => previousMonth(todayKey().slice(0, 7)), []);
 
@@ -70,11 +71,11 @@ export function useSessionList(
   // Fetch on the first run, whenever the session file changes, and whenever
   // the list opens. setState fires only from the promise/microtask, never
   // synchronously inside the effect (the project's lint rule).
-  const fetched = useRef<{ file: string | null; open: boolean } | null>(null);
+  const fetched = useRef<{ file: string | null; open: boolean; version: number } | null>(null);
   useEffect(() => {
     const was = fetched.current;
-    fetched.current = { file, open };
-    if (was !== null && file === was.file && !(open && !was.open)) return;
+    fetched.current = { file, open, version };
+    if (was !== null && file === was.file && version === was.version && !(open && !was.open)) return;
     if (!file) {
       void Promise.resolve().then(() => setMetas({ status: "ready", value: [] }));
       return;
@@ -87,7 +88,7 @@ export function useSessionList(
     return () => {
       run.cancelled = true;
     };
-  }, [file, open]);
+  }, [file, open, version]);
 
   useEffect(() => {
     if (!open || !file) return;
@@ -160,10 +161,14 @@ export function useSessionList(
     [cycle.today.state, cycle.tomorrow.state, courses.state],
   );
 
+  const reload = useCallback(() => setVersion((current) => current + 1), []);
+
   const view = useMemo<SessionsView>(
     () => ({
       open,
       onOpenChange: setOpen,
+      current: file,
+      onReload: reload,
       status: metas.status === "ready" ? "ready" : metas.status === "error" ? "error" : "loading",
       groups,
       others: otherView,
@@ -180,7 +185,7 @@ export function useSessionList(
         onOpenCourse(slug);
       },
     }),
-    [open, metas.status, groups, otherView, onPick, ctx, onNew, courseRows, onOpenCourse],
+    [open, metas.status, groups, otherView, onPick, ctx, onNew, courseRows, onOpenCourse, file, reload],
   );
 
   const requestOpen = useCallback(() => setOpen(true), []);

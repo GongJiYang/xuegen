@@ -36,19 +36,22 @@ export interface SlashState {
  *   menu updates in step with the checkbox, not only after the agent re-sends
  *   its command list.
  * @param inCourse False outside a course session: the 上课 group is hidden.
+ * @param readOnly True in a session that may not write the vault: the commands
+ *   that save into it (/总结成文, /画图…) are hidden.
  */
 export function useSlash(
   agentCommands: CommandInfo[],
   disabledSkills: readonly string[] = [],
   inCourse = true,
+  readOnly = false,
 ): SlashState {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
 
   const all = useMemo(
-    () => allCommands(agentCommands, disabledSkills, inCourse),
-    [agentCommands, disabledSkills, inCourse],
+    () => allCommands(agentCommands, disabledSkills, inCourse, readOnly),
+    [agentCommands, disabledSkills, inCourse, readOnly],
   );
   const commands = useMemo(() => rankCommands(all, query), [all, query]);
   const groups = useMemo(() => groupCommands(commands), [commands]);

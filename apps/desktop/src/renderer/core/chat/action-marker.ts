@@ -31,6 +31,9 @@ export const ACTION_KINDS = [
   "answers",
   "ahead",
   "plan-accept",
+  "draw",
+  "article",
+  "save-diagram",
 ] as const;
 export type ActionKind = (typeof ACTION_KINDS)[number];
 

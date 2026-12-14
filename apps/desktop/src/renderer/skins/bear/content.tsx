@@ -1,25 +1,22 @@
-/**
- * Bear content renderers.
- *
- * Maps each `ContentNode` core classifies to the skin's markup (bear.md §3):
- * typeset prose via the core HAST pipeline, a thin-ruled table, a code block on
- * `--code-bg`, a character diagram in the half-width `BearDiagramMono` face
- * (7/8 of the body size; Chinese falls back to PingFang SC), a KaTeX
- * formula, a Mermaid graph themed with only ink/paper, and callouts with a rule
- * line. `question` callouts never reach here: core routes them to Exercise.
- */
-
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import katex from "katex";
-import mermaid from "mermaid";
 import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import type { ContentNode } from "../../core/content/nodes.js";
 import { strings } from "../../core/strings.js";
 import { contentStrings } from "../../core/chat/content-strings.js";
 import { hastToReact } from "../../core/content/hast-react.js";
+import { diagramKind } from "../../core/content/diagram-kind.js";
+import { diagramStrings } from "../../core/content/diagram-strings.js";
+import { withActionMarker } from "../../core/chat/action-marker.js";
+import { ContentActionsContext } from "../../core/content/actions.js";
 import { useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
-import { useDark } from "./use-dark.js";
+import { MermaidCanvas } from "./diagram-canvas.js";
+import { DiagramDialog } from "./diagram-dialog.js";
+import { ArticleCard } from "./article-card.js";
+
+export { mermaidTheme } from "./diagram-canvas.js";
+export { ContentActionsContext } from "../../core/content/actions.js";
 import { ReadingCard } from "./reading-card.js";
 
 interface NodeProps {
@@ -97,89 +94,47 @@ function MathBlock({ latex }: { latex: string }) {
   );
 }
 
-/**
- * The Bear Mermaid theme: ink lines and text on paper, nothing else. Mermaid
- * cannot read CSS variables, so the palette is written as literals mirroring
- * `skin.css` — light on gray-1, dark on the inverted scale.
- */
-export function mermaidTheme(dark: boolean) {
-  return {
-    startOnLoad: false,
-    securityLevel: "strict" as const,
-    suppressErrorRendering: true,
-    theme: "base" as const,
-    fontFamily: '-apple-system, "PingFang SC", sans-serif',
-    themeVariables: {
-      background: dark ? "#1c1c1b" : "#fbfbfa",
-      mainBkg: dark ? "#1c1c1b" : "#fbfbfa",
-      primaryColor: dark ? "#1c1c1b" : "#fbfbfa",
-      primaryBorderColor: dark ? "#ededeb" : "#1f2124",
-      nodeBorder: dark ? "#ededeb" : "#1f2124",
-      primaryTextColor: dark ? "#ededeb" : "#1f2124",
-      textColor: dark ? "#ededeb" : "#1f2124",
-      titleColor: dark ? "#ededeb" : "#1f2124",
-      lineColor: dark ? "#a9a9a3" : "#1f2124",
-      secondaryColor: dark ? "#232322" : "#f5f5f4",
-      tertiaryColor: dark ? "#232322" : "#f5f5f4",
-      clusterBkg: dark ? "#232322" : "#f5f5f4",
-      clusterBorder: dark ? "#62625f" : "#bcbcb8",
-      edgeLabelBackground: dark ? "#161615" : "#fbfbfa",
-      noteBkgColor: dark ? "#232322" : "#f5f5f4",
-      noteTextColor: dark ? "#ededeb" : "#1f2124",
-      actorTextColor: dark ? "#ededeb" : "#1f2124",
-      signalTextColor: dark ? "#ededeb" : "#1f2124",
-      labelTextColor: dark ? "#ededeb" : "#1f2124",
-      actorBkg: dark ? "#1c1c1b" : "#fbfbfa",
-      actorBorder: dark ? "#a9a9a3" : "#1f2124",
-      signalColor: dark ? "#a9a9a3" : "#1f2124",
-      actorLineColor: dark ? "#a9a9a3" : "#1f2124",
-      fontSize: "13px",
-    },
-    flowchart: { htmlLabels: false, useMaxWidth: true },
-  };
-}
-
-/** A Mermaid diagram in the two-colour theme; falls back to the source. */
 function MermaidBlock({ code }: { code: string }) {
-  const reactId = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const dark = useDark();
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const container = containerRef.current;
-    if (!container) return;
-
-    mermaid.initialize(mermaidTheme(dark));
-    void mermaid
-      .render(`bear-mermaid-${reactId}-${dark ? "d" : "l"}`, code)
-      .then(({ svg }) => {
-        if (cancelled || !container) return;
-        container.innerHTML = svg;
-        setFailed(false);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-
-    return () => {
-      cancelled = true;
-      if (container) container.innerHTML = "";
-    };
-  }, [code, reactId, dark]);
-
-  if (failed) {
-    return (
-      <figure className="bear-mermaid" aria-label={strings.content.diagramLabel}>
-        <p role="alert">{strings.content.mermaidError}</p>
-        <pre className="bear-code">
-          <code>{code}</code>
-        </pre>
-      </figure>
-    );
-  }
-  return <div className="bear-mermaid" ref={containerRef} aria-label={strings.content.diagramLabel} />;
+  const actions = useContext(ContentActionsContext);
+  const [saved, setSaved] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const kind = diagramKind(code);
+  const send = actions !== null && actions.readOnly !== true ? actions.send : null;
+  return (
+    <figure className="bear-dgm">
+      <header>
+        <b>{diagramStrings.title}</b>
+        {kind !== null && <span>{diagramStrings.kind(kind)}</span>}
+        <span className="bear-ri-grow" />
+        {send !== null && (
+          <button
+            type="button"
+            className="bear-btn bear-ri-quiet"
+            disabled={saved}
+            onClick={() => {
+              send(
+                withActionMarker(
+                  diagramStrings.savePrompt(code),
+                  "save-diagram",
+                  kind === null ? undefined : { slug: null, title: kind },
+                ),
+              );
+              setSaved(true);
+            }}
+          >
+            {saved ? diagramStrings.saved : diagramStrings.save}
+          </button>
+        )}
+        <button type="button" className="bear-btn bear-ri-quiet" onClick={() => setZoom(true)}>
+          {diagramStrings.zoom}
+        </button>
+      </header>
+      <div className="bear-dgm-body">
+        <MermaidCanvas code={code} />
+      </div>
+      {zoom && <DiagramDialog code={code} kind={kind} onClose={() => setZoom(false)} />}
+    </figure>
+  );
 }
 
 /**
@@ -203,6 +158,8 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
       return <ReadingCard node={node} />;
     case "table":
       return <Table header={node.header} rows={node.rows} />;
+    case "article-saved":
+      return <ArticleCard node={node} />;
     case "callout":
       return (
         <div className="bear-callout" data-tone={node.calloutType}>

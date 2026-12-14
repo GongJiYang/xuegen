@@ -133,7 +133,7 @@ export interface SessionsView {
   onOpenCourse?: (slug: string) => void; onStudyAhead?: (slug: string, lessonId: string) => void; onCourseRequest?: (slug: string, text: string) => void;
   /** 科目页「多学这节 →」：开这门课的会话并直接讲 lessonId（subject-page-1206 ⑥）。 */
   /** 「＋」 popover's 其他位置的会话 (Bear); absent = not shown. */
-  others?: OtherSessionsView;
+  others?: OtherSessionsView; current?: string | null; onReload?(): void;
 }
 
 /** One title-bar session tab (`docs/desktop/mockups/tabs.html`). */

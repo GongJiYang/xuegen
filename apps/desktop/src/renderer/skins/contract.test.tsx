@@ -344,6 +344,8 @@ describe.each(SKINS)("skin contract: $id", (definition) => {
       { kind: "callout", calloutType: "note", title: "提示", body: "内容" },
       { kind: "mermaid", code: "graph TD\n  A-->B" },
       { kind: "diagram", code: "┌──┐\n│ab│\n└──┘" },
+      { kind: "article-saved", title: "一篇文章", path: "wiki/articles/x.md", words: 1200 },
+      { kind: "article-saved", error: "文章信息读不出来" },
       {
         kind: "reading",
         topic: "全称肯定前件式",

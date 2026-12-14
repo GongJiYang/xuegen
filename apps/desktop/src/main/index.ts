@@ -39,9 +39,10 @@ import { isDataRequest, type DataResponse } from "../shared/data-protocol.js";
 import { isBusySessionsEvent } from "../shared/busy-sessions.js";
 // The agent-side module only computes a path from the filesystem; importing it
 // here keeps a single implementation of the repo-root walk.
-import { findRepoRoot } from "../agent/environment.js";
+import { findRepoRoot, resolveHome } from "../agent/environment.js";
 import { readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
 import { handleDataRequest } from "./data/handler.js";
+import { purgeTrash } from "./data/session-trash.js";
 import { createUpdater, type Updater } from "./update.js";
 import { initialWindowSize } from "./window-size.js";
 
@@ -295,6 +296,14 @@ function createWindow(): void {
   }
 }
 
+function purgeExpiredTrash(): void {
+  try {
+    purgeTrash(resolveHome(), new Date());
+  } catch (error) {
+    console.error("[main] 清理回收站失败:", error);
+  }
+}
+
 app.on("before-quit", () => {
   quitting = true;
   agentProcess?.kill();
@@ -310,6 +319,7 @@ app.whenReady().then(() => {
 
   updater = createUpdater((status) => sendToRenderer({ type: "update-status", status }));
   startAgentProcess();
+  purgeExpiredTrash();
   installApplicationMenu();
   createWindow();
   // Packaged builds look for a newer release once, quietly, after start-up.

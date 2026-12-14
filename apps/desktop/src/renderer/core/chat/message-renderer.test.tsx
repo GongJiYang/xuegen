@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { useContext } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 import { MessageRenderer } from "./message-renderer.js";
@@ -25,6 +26,7 @@ import type { ContentNode } from "../content/nodes.js";
 import { TermIndexContext, useTermMarks } from "../terms/context.js";
 import { buildTermIndex } from "../terms/term-index.js";
 import { AskContext } from "./ask-context.js";
+import { ContentActionsContext } from "../content/actions.js";
 
 afterEach(cleanup);
 
@@ -516,5 +518,45 @@ describe("MessageRenderer 问你一下 (#196)", () => {
       />,
     );
     expect(seen.at(-1)?.ask ?? null).toBeNull();
+  });
+});
+
+describe("MessageRenderer article card wiring", () => {
+  function Probe() {
+    const actions = useContext(ContentActionsContext);
+    return <span data-testid="article">{actions?.article?.file ?? "none"}</span>;
+  }
+
+  function renderAnswer(lastAnswer: boolean, onTrashed?: () => void): void {
+    render(
+      <MessageRenderer
+        slots={fakeSlots}
+        content={{ Node: Probe }}
+        message={assistant("文章写好了")}
+        thinking={false}
+        onRetry={() => undefined}
+        exerciseStatus={() => "open"}
+        onExerciseOpen={() => undefined}
+        onPrompt={() => undefined}
+        sessionFile="/sessions/x.jsonl"
+        lastAnswer={lastAnswer}
+        onTrashed={onTrashed}
+      />,
+    );
+  }
+
+  it("gives the latest answer the current session file", () => {
+    renderAnswer(true, () => undefined);
+    expect(screen.getByTestId("article").textContent).toBe("/sessions/x.jsonl");
+  });
+
+  it("gives an older answer no trash actions", () => {
+    renderAnswer(false, () => undefined);
+    expect(screen.getByTestId("article").textContent).toBe("none");
+  });
+
+  it("offers no 移到回收站 actions when the shell passes no onTrashed", () => {
+    renderAnswer(true);
+    expect(screen.getByTestId("article").textContent).toBe("none");
   });
 });

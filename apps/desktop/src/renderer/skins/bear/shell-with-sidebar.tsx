@@ -9,6 +9,7 @@ import { navStrings } from "../../core/nav/strings.js";
 import { todayKey } from "../../core/today.js";
 import { useSidebarCollapsed } from "../../core/nav/use-sidebar-collapsed.js";
 import { useNavPage, type NavPage } from "../../core/nav/use-nav-page.js";
+import { useTrash } from "../../core/nav/use-trash.js";
 import { useFollowSession } from "../../core/nav/use-follow-session.js";
 import { strings } from "../../core/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
@@ -22,6 +23,7 @@ import { ComposerModelContext } from "./composer-model.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
 import { MapPage } from "./map-page.js";
 import { Markdown } from "./content.js";
+import { TrashPage } from "./trash-page.js";
 import { StudySlotContext, StudyTabSwitchContext, type StudyTabRequest, type StudyTabSwitch } from "./study-slot.js";
 
 function courseSlugOf(key: string): string | null {
@@ -36,6 +38,7 @@ const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   shelf: navStrings.shelf,
   routine: navStrings.routine,
   subject: "",
+  trash: "回收站",
 };
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
@@ -52,6 +55,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
   const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
+  const trash = useTrash(props.sessions.current ?? null);
   const pending = usePendingAsks();
   const busyFiles = useBusySessions();
   const view = sidebarView(props.tabs, props.sessions, pending);
@@ -155,7 +159,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
       <DomainsSinkContext.Provider value={setDomains}>
       <CourseSubjectContext.Provider value={subject}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
-        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} />
+        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length} />
         <TilesSinkContext.Provider value={setTiles}>
           <TodayCardContext.Provider value={todayCard}>
             <NavSectionContext.Provider value={view.todayActive ? "today" : "all"}>
@@ -180,7 +184,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   return wrap(
     <DomainsSinkContext.Provider value={setDomains}>
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-page={page}>
-      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} />
+      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length} />
       <TilesSinkContext.Provider value={setTiles}>
         <NavSectionContext.Provider value={page}>
           <Shell
@@ -242,6 +246,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                     onOpenShelf={() => goPage("shelf")}
                     renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
                   />
+                ) : page === "trash" ? (
+                  <TrashPage trash={trash} onRestored={props.sessions.onReload} />
                 ) : view.todayActive ? (
                   props.planbook
                 ) : (

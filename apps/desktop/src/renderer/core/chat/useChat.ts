@@ -303,6 +303,7 @@ export function useChat(
       takeRetractedDraft,
       guardSwitch,
       sessionFile: state.session?.sessionFile ?? null,
+      sessionRole: state.session?.role ?? null,
       setModel,
       setThinkingLevel,
       dismissNotice,
