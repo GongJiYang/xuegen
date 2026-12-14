@@ -239,7 +239,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   /* Contain absolutely positioned descendants (table captions, KaTeX MathML):
      without it they overflow the document and the wheel outside the pane
      scrolls the whole window (user 11-18). */
@@ -5886,7 +5886,7 @@
 [data-skin="bear"] .bear-study-hide:hover { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-study-show { position:absolute; top:12px; right:0; width:28px; min-height:76px; padding:6px 6px; border:1px solid var(--rule); border-right:none; border-radius:12px 0 0 12px; background:var(--card); font-family:var(--font-ui); font-size:13px; writing-mode:vertical-rl; color:var(--soft); z-index:4; }
 [data-skin="bear"] .bear-study-show:hover { color:var(--ink); }
-[data-skin="bear"] .bear-study-body { flex:1; min-height:0; overflow-y:auto; padding:12px 20px; }
+[data-skin="bear"] .bear-study-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior-y:none; padding:12px 20px; }
 /* 答题视图占满学习栏：题卡区自己滚，底栏「交完 n / m · 回到课上」固定在最下面。 */
 [data-skin="bear"] .bear-study-body:has(.bear-ap) { padding:0; overflow:hidden; }
 [data-skin="bear"] .bear-ap { display:flex; flex-direction:column; height:100%; }
@@ -5962,7 +5962,7 @@
 @media (max-width: 1099px) { [data-skin="bear"] .bear-thread-wrap:has(> .bear-study) .bear-pane { margin-right:0; } [data-skin="bear"] .bear-study { box-shadow:-8px 0 24px rgba(0,0,0,.25); z-index:5; } }
 
 /* 科目页（subject-page-1206） */
-[data-skin="bear"] .bear-sp { height:100%; min-height:0; overflow-y:auto; font-family:var(--font-ui); color:var(--ink); }
+[data-skin="bear"] .bear-sp { height:100%; min-height:0; overflow-y:auto; overscroll-behavior-y:none; font-family:var(--font-ui); color:var(--ink); }
 [data-skin="bear"] .bear-sp-inner { max-width:800px; margin:0 auto; padding:12px 0; }
 [data-skin="bear"] .bear-sp-head { display:flex; align-items:baseline; gap:10px; padding:0 12px 12px; }
 [data-skin="bear"] .bear-sp-head b { font-size:17px; line-height:24px; }
@@ -6200,7 +6200,7 @@
 [data-skin="bear"] .bear-dlg.bear-ri:focus, [data-skin="bear"] .bear-dlg.bear-rf:focus { outline:none; }
 [data-skin="bear"] .bear-dlg.bear-rf { width:min(1000px, calc(100vw - 2 * var(--sp-5))); height:min(640px, calc(100vh - 2 * var(--sp-6))); padding:0; display:flex; flex-direction:column; overflow:hidden; }
 [data-skin="bear"] .bear-rf-body { flex:1; min-height:0; display:flex; }
-[data-skin="bear"] .bear-rf-list { width:280px; flex:none; overflow:auto; padding:6px 10px; border-right:1px solid var(--hairline); font-size:13px; }
+[data-skin="bear"] .bear-rf-list { width:280px; flex:none; overflow:auto; overscroll-behavior-y:none; padding:6px 10px; border-right:1px solid var(--hairline); font-size:13px; }
 [data-skin="bear"] .bear-rf-grp { margin:0; padding:12px 10px 4px; font-size:12px; line-height:16px; color:var(--soft); }
 [data-skin="bear"] .bear-rf-row { display:flex; align-items:center; gap:8px; width:100%; padding:8px 10px; border:0; border-radius:10px; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
 [data-skin="bear"] .bear-rf-row:hover, [data-skin="bear"] .bear-rf-row[aria-current="true"] { background:var(--gray-3); }
