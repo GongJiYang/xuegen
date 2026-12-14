@@ -867,14 +867,17 @@
 [data-skin="bear"] .bear-art-acts { display:flex; gap:8px; margin-top:6px; }
 [data-skin="bear"] .bear-art .bear-btn { height:28px; padding:0 12px; border-radius:14px; border:1px solid var(--hairline); background:none; font-size:12px; }
 [data-skin="bear"] .bear-art .bear-btn.bear-ri-quiet { border-color:transparent; color:var(--soft); }
-[data-skin="bear"] .bear-dgm { margin:12px 0; border:1px solid var(--hairline); border-radius:14px; overflow:hidden; }
+[data-skin="bear"] .bear-dgm { margin:12px 0; border:1px solid var(--hairline); border-radius:14px; overflow:hidden; background:var(--card); }
 [data-skin="bear"] .bear-dgm > header { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--hairline); font-size:12px; color:var(--soft); }
 [data-skin="bear"] .bear-dgm > header b { color:var(--ink); font-size:13px; }
 [data-skin="bear"] .bear-dgm .bear-btn { height:26px; padding:0 10px; border-radius:13px; border:0; background:none; font-size:12px; color:var(--soft); }
 [data-skin="bear"] .bear-dgm .bear-btn:hover:not(:disabled) { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-dgm-body { padding:12px; overflow-x:auto; }
-[data-skin="bear"] .bear-dlg.bear-dgm-dlg { width:min(1200px, calc(100vw - 48px)); padding:0; }
-[data-skin="bear"] .bear-dgm-dlg .bear-dgm-body { max-height:calc(100vh - 160px); overflow:auto; }
+[data-skin="bear"] .bear-dgm-body svg { display:block; margin:0 auto; }
+[data-skin="bear"] .bear-dlg.bear-dgm-dlg { width:min(1200px, calc(100vw - 48px)); padding:0; background:var(--card); }
+[data-skin="bear"] .bear-dgm-dlg .bear-dgm-body { max-height:calc(100vh - 160px); overflow:auto; display:flex; align-items:center; justify-content:center; }
+[data-skin="bear"] .bear-dgm-dlg .bear-mermaid { flex:1 1 auto; min-width:0; display:flex; align-items:center; justify-content:center; }
+[data-skin="bear"] .bear-dgm-dlg .bear-dgm-body svg { width:100%; height:auto; max-width:100%; max-height:calc(100vh - 200px); margin:auto; }
 [data-skin="bear"] .bear-dlg.bear-dgm-dlg:focus { outline:none; }
 
 [data-skin="bear"] .bear-callout {

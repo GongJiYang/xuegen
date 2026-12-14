@@ -76,6 +76,13 @@ describe("mermaidTheme", () => {
     });
     expect(theme.themeCSS).toContain("rx: 10px");
   });
+
+  it("paints an edge label on the card colour so the line does not cross the text", () => {
+    expect(mermaidTheme(false).themeVariables.edgeLabelBackground).toBe("#ffffff");
+    expect(mermaidTheme(true).themeVariables.edgeLabelBackground).toBe("#1c1c1b");
+    expect(mermaidTheme(false).themeCSS).toContain(".edgeLabel rect");
+    expect(mermaidTheme(false).themeCSS).toContain("opacity: 1");
+  });
 });
 
 describe("MermaidBlock", () => {
@@ -118,7 +125,9 @@ describe("MermaidBlock", () => {
     const save = screen.getByRole("button", { name: diagramStrings.save });
     fireEvent.click(save);
 
-    expect(send).toHaveBeenCalledWith(diagramStrings.savePrompt("flowchart TD; A-->B"));
+    expect(send).toHaveBeenCalledWith(
+      `${diagramStrings.savePrompt("flowchart TD; A-->B")}\n⟦xuegen:save-diagram||流程图⟧`,
+    );
     expect((screen.getByRole("button", { name: diagramStrings.saved }) as HTMLButtonElement).disabled).toBe(true);
   });
 

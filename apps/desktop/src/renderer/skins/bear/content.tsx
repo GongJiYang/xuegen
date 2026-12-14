@@ -7,6 +7,7 @@ import { contentStrings } from "../../core/chat/content-strings.js";
 import { hastToReact } from "../../core/content/hast-react.js";
 import { diagramKind } from "../../core/content/diagram-kind.js";
 import { diagramStrings } from "../../core/content/diagram-strings.js";
+import { withActionMarker } from "../../core/chat/action-marker.js";
 import { ContentActionsContext } from "../../core/content/actions.js";
 import { useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
@@ -110,7 +111,13 @@ function MermaidBlock({ code }: { code: string }) {
             className="bear-btn bear-ri-quiet"
             disabled={saved}
             onClick={() => {
-              send(diagramStrings.savePrompt(code));
+              send(
+                withActionMarker(
+                  diagramStrings.savePrompt(code),
+                  "save-diagram",
+                  kind === null ? undefined : { slug: null, title: kind },
+                ),
+              );
               setSaved(true);
             }}
           >

@@ -28,7 +28,7 @@ export function mermaidTheme(dark: boolean, useMaxWidth = true) {
       tertiaryColor: dark ? "#2a2417" : "#fdf3e2",
       clusterBkg: dark ? "#232322" : "#f5f5f4",
       clusterBorder: dark ? "#62625f" : "#bcbcb8",
-      edgeLabelBackground: dark ? "#161615" : "#fbfbfa",
+      edgeLabelBackground: dark ? "#1c1c1b" : "#ffffff",
       noteBkgColor: dark ? "#2a2417" : "#fdf3e2",
       noteTextColor: ink,
       actorTextColor: ink,
@@ -48,7 +48,8 @@ export function mermaidTheme(dark: boolean, useMaxWidth = true) {
       nodeSpacing: 36,
       rankSpacing: 44,
     },
-    themeCSS: ".node rect, .node polygon { rx: 10px; ry: 10px; } .edgePath path { stroke-width: 1.3px; }",
+    themeCSS:
+      ".node rect, .node polygon { rx: 10px; ry: 10px; } .edgePath path { stroke-width: 1.3px; } .edgeLabel rect { opacity: 1 !important; }",
   };
 }
 

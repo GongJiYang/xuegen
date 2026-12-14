@@ -33,10 +33,11 @@ export function commandEffect(command: string): CommandEffect {
     case "/收课":
       return { kind: "prompt", text: withActionMarker(strings.commands.endTodayPrompt, "close") };
     case "/总结成文":
-      return { kind: "prompt", text: drawStrings.articlePrompt };
+      return { kind: "prompt", text: withActionMarker(drawStrings.articlePrompt, "article") };
     default:
       if (command.startsWith("/画图 ")) {
-        return { kind: "prompt", text: drawStrings.drawPrompt(command.slice("/画图 ".length).trim()) };
+        const type = command.slice("/画图 ".length).trim();
+        return { kind: "prompt", text: withActionMarker(drawStrings.drawPrompt(type), "draw", { slug: null, title: type }) };
       }
       // A skill command is inserted so the user can add their own detail.
       if (command.startsWith("/skill:")) return { kind: "insert", text: `${command} ` };

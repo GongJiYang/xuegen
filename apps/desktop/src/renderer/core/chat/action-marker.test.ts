@@ -56,6 +56,19 @@ describe("withActionMarker / splitActionMarker", () => {
     });
   });
 
+  it("recognizes the 画图 / 总结成文 / 存图 markers", () => {
+    const draw = withActionMarker("画图正文", "draw", { slug: null, title: "概念关系图" });
+    expect(draw).toBe("画图正文\n⟦xuegen:draw||概念关系图⟧");
+    expect(splitActionMarker(draw)).toEqual({
+      action: "draw",
+      slug: null,
+      courseTitle: "概念关系图",
+      body: "画图正文",
+    });
+    expect(splitActionMarker(withActionMarker("文章正文", "article")).action).toBe("article");
+    expect(splitActionMarker(withActionMarker("存图正文", "save-diagram")).action).toBe("save-diagram");
+  });
+
   it("replaces pipe characters in the course title", () => {
     const text = withActionMarker("开课", "open", { slug: "epp", title: "A | B" });
     expect(text).toBe("开课\n⟦xuegen:open|epp|A   B⟧");
@@ -78,6 +91,12 @@ describe("actionLabel", () => {
   it("names the action alone or with the course title", () => {
     expect(actionLabel("summary", null)).toBe(strings.actions.summary);
     expect(actionLabel("open", "离散数学（Epp, 5th ed）")).toBe("开今天的课 · 离散数学（Epp, 5th ed）");
+  });
+
+  it("names 画图 with the chosen type", () => {
+    expect(actionLabel("draw", "概念关系图")).toBe("画图 · 概念关系图");
+    expect(actionLabel("article", null)).toBe("写成文章");
+    expect(actionLabel("save-diagram", "流程图")).toBe("图存进概念页 · 流程图");
   });
 });
 

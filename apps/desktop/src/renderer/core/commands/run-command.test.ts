@@ -50,31 +50,25 @@ describe("commandEffect", () => {
     expect(parts.body).toBe(strings.commands.endTodayPrompt);
   });
 
-  it("maps each /画图 type to the diagram skill prompt", () => {
-    expect(commandEffect("/画图 流程图")).toEqual({
-      kind: "prompt",
-      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张流程图，内容用刚才讲的。",
-    });
-    expect(commandEffect("/画图 对比图")).toEqual({
-      kind: "prompt",
-      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张对比图，内容用刚才讲的。",
-    });
-    expect(commandEffect("/画图 时序图")).toEqual({
-      kind: "prompt",
-      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张时序图，内容用刚才讲的。",
-    });
-    expect(commandEffect("/画图 思维导图")).toEqual({
-      kind: "prompt",
-      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张思维导图，内容用刚才讲的。",
-    });
-    expect(commandEffect("/画图 概念关系图")).toEqual({
-      kind: "prompt",
-      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张概念关系图，内容用刚才讲的。",
-    });
+  it("maps each /画图 type to the diagram skill prompt behind a 画图 marker", () => {
+    for (const type of ["流程图", "对比图", "时序图", "思维导图", "概念关系图"]) {
+      const parts = promptParts(`/画图 ${type}`);
+      expect(parts.action).toBe("draw");
+      expect(parts.body).toBe(`/skill:diagram 按 diagram 技能「/画图 选类型」画一张${type}，内容用刚才讲的。`);
+      const effect = commandEffect(`/画图 ${type}`);
+      if (effect.kind !== "prompt") throw new Error("not a prompt");
+      expect(effect.text.endsWith(`\n⟦xuegen:draw||${type}⟧`)).toBe(true);
+      expect(splitActionMarker(effect.text).courseTitle).toBe(type);
+    }
   });
 
-  it("maps /总结成文 to the article skill prompt", () => {
-    expect(commandEffect("/总结成文")).toEqual({ kind: "prompt", text: drawStrings.articlePrompt });
+  it("maps /总结成文 to the article skill prompt behind an article marker", () => {
+    const parts = promptParts("/总结成文");
+    expect(parts.action).toBe("article");
+    expect(parts.body).toBe(drawStrings.articlePrompt);
+    const effect = commandEffect("/总结成文");
+    if (effect.kind !== "prompt") throw new Error("not a prompt");
+    expect(effect.text.endsWith("\n⟦xuegen:article⟧")).toBe(true);
     expect(drawStrings.articlePrompt).toBe(
       "/skill:article /总结成文：把这次会话学的写成一篇文章，按 article 技能「写成文章」存进库。",
     );
