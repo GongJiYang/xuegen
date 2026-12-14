@@ -214,6 +214,7 @@ test("structure：科目 → 章 → 节 → 课次，今天这节 now", () =>
       date: "2026-11-16",
       content: "Ch4 §4.5–4.6：分情况证明、反证与逆否",
       plan: ["分情况证明", "反证与逆否"],
+      done: false,
     });
 
     assert.deepEqual(
@@ -248,6 +249,30 @@ test("structure：科目 → 章 → 节 → 课次，今天这节 now", () =>
     assert.deepEqual(ch5.sections[1].concepts, [join(vault, "wiki/knowledge/concepts/discrete-math/030-induction.md")]);
   }));
 
+test("structure：今天这节收课后 today 仍在，done 为 true", () =>
+  withVault(
+    async (vault) => {
+      const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
+
+      assert.deepEqual(result.today, {
+        lesson: "D1",
+        date: "2026-11-16",
+        content: "Ch4 §4.5–4.6：分情况证明、反证与逆否",
+        plan: ["分情况证明", "反证与逆否"],
+        done: true,
+      });
+
+      assert.deepEqual(
+        result.chapters[0].sections.map((section) => [section.label, section.state]),
+        [
+          ["§4.5", "done"],
+          ["§4.6", "done"],
+        ],
+      );
+    },
+    ["D1"],
+  ));
+
 test("structure：没有 frontmatter section: 时 titleZh 为 null，即使内容项数和节数相等", () =>
   withVault(async (vault) => {
     const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
@@ -279,6 +304,7 @@ test("structure：课次内容没有冒号时 today.plan 为空", () =>
         date: "2026-11-16",
         content: "Ch4 §4.5–4.6 分情况证明与逆否",
         plan: [],
+        done: false,
       });
     },
     [],
@@ -336,7 +362,7 @@ test("structure：--today 换天后 now 跟着变", () =>
       sectionsOf(before).map((section) => section.state),
       ["done", "done", "todo", "todo"],
     );
-    assert.equal(before.today, null);
+    assert.equal(before.today?.done, true);
 
     const after = await run(["structure", vault, "discrete-math", "--today", "2026-11-18", "--json"]);
     assert.deepEqual(
@@ -352,6 +378,7 @@ test("structure：--today 换天后 now 跟着变", () =>
       date: "2026-11-18",
       content: "Ch5 §5.1–5.2：数列、归纳法、递归",
       plan: ["数列", "归纳法", "递归"],
+      done: false,
     });
     assert.deepEqual(after.chapters[1].sections[0].plan, []);
   }, ["D1"]));

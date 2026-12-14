@@ -1027,7 +1027,7 @@ describe("handleDataRequest", () => {
     if (result.ok) {
       const data = result.data as {
         course: { slug: string; book: string | null } | null;
-        today: { lesson: string; date: string; content: string; plan: string[] } | null;
+        today: { lesson: string; date: string; content: string; plan: string[]; done: boolean } | null;
         chapters: { label: string; state: string; sections: { titleZh: string | null; plan: string[] }[] }[];
       };
       expect(data.course?.slug).toBe("demo");
@@ -1037,6 +1037,7 @@ describe("handleDataRequest", () => {
         date: "2026-11-16",
         content: "Ch3 §3.1：谓词",
         plan: ["谓词"],
+        done: false,
       });
       expect(data.chapters).toHaveLength(1);
       expect(data.chapters[0]?.label).toBe("Ch3");

@@ -36,7 +36,7 @@ export interface SubjectStructureConcept {
 export interface SubjectStructure {
   subject: { id: string; title: string };
   course: { slug: string; title: string; book: string } | null;
-  today: { lesson: string; date: string; content: string; plan: string[] } | null;
+  today: { lesson: string; date: string; content: string; plan: string[]; done: boolean } | null;
   chapters: SubjectStructureChapter[];
   concepts: Record<string, SubjectStructureConcept>;
 }

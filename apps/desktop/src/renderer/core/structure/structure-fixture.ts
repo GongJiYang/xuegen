@@ -72,6 +72,7 @@ export function structureFixture(): SubjectStructure {
       date: "2026-12-14",
       content: "Ch4 §4.5–4.6：分情况证明、反证与逆否",
       plan: ["分情况证明", "反证与逆否"],
+      done: false,
     },
     chapters: [
       chapter("Ch1", "数学语言", null, "done", [
