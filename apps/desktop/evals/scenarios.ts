@@ -15,6 +15,7 @@ import { withActionMarker } from "../src/renderer/core/chat/action-marker.js";
 import { addBookPrompt } from "../src/renderer/core/board/control-prompts.js";
 import { editPlanPrompt } from "../src/renderer/core/board/course-prompts.js";
 import {
+  addBookTurns,
   classifyCompletion,
   doneRowsUnchanged,
   draftCheckExit,
@@ -204,14 +205,19 @@ export function prepareAddBookSource(env: EvalEnv): void {
   writeFileSync(join(dir, `${BOOK_SLUG}.pdf`), syntheticPdf(concreteMathematicsPages()));
 }
 
+/** Whether the 加书 draft page exists in the temp vault yet. */
+export function addBookDraftExists(env: EvalEnv): boolean {
+  return existsSync(join(env.vault, "wiki", "shelf", ".drafts", `${BOOK_SLUG}.md`));
+}
+
 /** Scenario C checks: draft written, real page absent, draft check passes. */
-export function checkAddBook(env: EvalEnv, run: RunLike): ScenarioOutcome {
-  const summary = summarize([run]);
-  const draft = existsSync(join(env.vault, "wiki", "shelf", ".drafts", `${BOOK_SLUG}.md`));
+export function checkAddBook(env: EvalEnv, runs: RunLike[]): ScenarioOutcome {
+  const summary = summarize(runs);
+  const draft = addBookDraftExists(env);
   const final = existsSync(join(env.vault, "wiki", "shelf", `${BOOK_SLUG}.md`));
   const checked = draftCheck(env.vault, BOOK_SLUG);
   const checks: CheckResult[] = [
-    outcomeOk(summary, 1),
+    addBookTurns(summary, runs.length),
     draftOnly(draft, final),
     draftCheckExit(checked.code, checked.stderr),
   ];
@@ -222,6 +228,12 @@ export function checkAddBook(env: EvalEnv, run: RunLike): ScenarioOutcome {
 export function editPlanScenarioPrompt(env: EvalEnv): string {
   return editPlanPrompt(courseSummary(env), "以后每周二、周四上课，不再周一、周三上");
 }
+
+/**
+ * The fixed second 加书 turn, sent when the first turn read the source book and
+ * only asked (the read turn may not write).
+ */
+export const ADD_BOOK_CONFIRM_PROMPT = "可以，就按你推荐的写进书房草稿。";
 
 /** The fixed second turn: acknowledge the clash and tell it to change only this course. */
 export const EDIT_PLAN_CONFIRM_PROMPT =

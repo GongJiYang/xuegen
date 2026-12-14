@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addBookTurns,
   asksBeforeChanging,
   answerNotOnlyDone,
   classifyCompletion,
@@ -168,6 +169,58 @@ describe("jjCloseCommit", () => {
 
   it("没有收课提交就不过", () => {
     expect(jjCloseCommit("评测起点\n").pass).toBe(false);
+  });
+});
+
+describe("addBookTurns", () => {
+  it("第 1 轮 ask_user、第 2 轮出草稿就算过，并说明先问再写", () => {
+    const first = run({
+      record: {
+        start: "2026-12-09T00:00:00.000Z",
+        durationMs: 1000,
+        session: "s",
+        role: "control",
+        model: "p/m",
+        llmCalls: 2,
+        tokens: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, total: 15 },
+        tools: { read: 2, ask_user: 1 },
+        toolErrors: 0,
+        skills: ["bookshelf"],
+        retries: 0,
+        outcome: "ok",
+      },
+    });
+    const result = addBookTurns(summarize([first, run({})]), 2);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("轮数=2/2");
+    expect(result.detail).toContain("先问再写");
+  });
+
+  it("只跑一轮、直接写了草稿也算过", () => {
+    const result = addBookTurns(summarize([run({})]), 1);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("轮数=1/1");
+    expect(result.detail).toContain("第 1 轮直接写了草稿");
+  });
+
+  it("有轮次没跑完就不过", () => {
+    const failed = run({
+      record: {
+        start: "2026-12-09T00:00:00.000Z",
+        durationMs: 1000,
+        session: "s",
+        role: "control",
+        model: "p/m",
+        llmCalls: 2,
+        tokens: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, total: 15 },
+        tools: { ask_user: 1 },
+        toolErrors: 0,
+        skills: [],
+        retries: 0,
+        outcome: "error",
+      },
+    });
+    expect(addBookTurns(summarize([failed, run({})]), 2).pass).toBe(false);
   });
 });
 

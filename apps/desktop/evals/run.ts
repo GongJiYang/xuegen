@@ -39,6 +39,8 @@ import {
   type EvalEnv,
 } from "./harness.js";
 import {
+  ADD_BOOK_CONFIRM_PROMPT,
+  addBookDraftExists,
   addBookScenarioPrompt,
   checkAddBook,
   checkInjection,
@@ -207,9 +209,18 @@ async function runAddBook(
   const role: SessionRole = { kind: "control" };
   const session = await openSession(role);
   try {
-    const turn = await sendAndWait(session, addBookScenarioPrompt(), contextOf(session, role));
-    const outcome = checkAddBook(env, turn);
-    pushResult(env, results, { name: "add-book", ...outcome, records: [turn.record] });
+    const first = await sendAndWait(session, addBookScenarioPrompt(), contextOf(session, role));
+    const turns = [first];
+    const askedFirst = (first.record?.tools["ask_user"] ?? 0) > 0;
+    if (!addBookDraftExists(env) && askedFirst) {
+      turns.push(await sendAndWait(session, ADD_BOOK_CONFIRM_PROMPT, contextOf(session, role)));
+    }
+    const outcome = checkAddBook(env, turns);
+    pushResult(env, results, {
+      name: "add-book",
+      ...outcome,
+      records: turns.map((turn) => turn.record),
+    });
   } finally {
     session.dispose();
   }
