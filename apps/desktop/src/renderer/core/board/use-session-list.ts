@@ -53,6 +53,14 @@ export function useSessionList(
   const [olderLessons, setOlderLessons] = useState<Record<string, CycleLesson[]> | null>(null);
   const [version, setVersion] = useState(0);
   const file = controller.sessionFile;
+  const streaming = controller.streaming;
+  const wasStreaming = useRef(streaming);
+  useEffect(() => {
+    const ended = wasStreaming.current && !streaming;
+    wasStreaming.current = streaming;
+    if (!ended) return;
+    void Promise.resolve().then(() => setVersion((current) => current + 1));
+  }, [streaming]);
   const olderMonth = useMemo(() => previousMonth(todayKey().slice(0, 7)), []);
 
   // A lesson pinned near a month's edge may be planned in the previous month;
