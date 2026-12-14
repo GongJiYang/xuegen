@@ -40,7 +40,7 @@ order: 70
 
 ## 同步到 Anki
 
-**在哪、怎么用**：界面上没有「同步」按钮。卡写进卡片页后由学根用 `anki_push` 工具同步（内部跑 `anki-sync.mjs push`）：收课确认制卡、书房做卡的流程里会顺带同步（`skills/wiki-save/SKILL.md`、`skills/reading/SKILL.md`）；也可以直接对学根说把卡片同步进 Anki。统计用 `cards_info` 工具（内部跑 `flashcards.mjs stats`）。命令行可手跑 `node skills/wiki-save/anki-sync.mjs push <库根>`，仍然可用。
+**在哪、怎么用**：界面上没有「同步」按钮。卡写进卡片页后由学根用 `anki_push` 工具同步（内部跑 `anki-sync.mjs push`）：收课确认制卡后顺带同步（`skills/wiki-save/SKILL.md:57`）；书房做卡照 reading 技能用 bash 直接跑 `anki-sync.mjs push`（`skills/reading/SKILL.md:51`）；也可以直接对学根说把卡片同步进 Anki。统计用 `cards_info` 工具（内部跑 `flashcards.mjs stats`）。命令行可手跑 `node skills/wiki-save/anki-sync.mjs push <库根>`，仍然可用。
 **会发生什么**：脚本扫 `wiki/knowledge/flashcards/` 全部卡片页，把没有 `<!--ID:-->` 的 `Basic` 块经 AnkiConnect 写进 Anki：先 `createDeck` 保证牌组存在，再 `addNote`（标签带 `xuegen` 和页里的 `FILE TAGS`），然后把 ID 回填到块内 `END` 前。输出一行「新增 n｜关联 n｜重复 n｜失败 n｜跳过 n」：「关联」是 Anki 里早有同正面的卡、唯一匹配上后只回填 ID；「重复」是对不上唯一一张的，列出来不手改。写回 ID 的页合并记成一笔 jj。Anki 没开时报「连不上 Anki：请打开 Anki 并确认装了 AnkiConnect」。
 **规则与限制**：
 - 只同步 `Basic`；其它笔记类型记「跳过」（`skills/wiki-save/anki-sync.mjs:338-363`）。
