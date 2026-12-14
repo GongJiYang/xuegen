@@ -15,6 +15,7 @@ import type { DomainState } from "../../core/board/use-domain.js";
 import type { DomainSection } from "../../core/board/domain.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
+import { readingStrings } from "../../core/content/reading-strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { setTodayOverride } from "../../core/today.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
@@ -277,6 +278,16 @@ describe("科目页 知识点", () => {
     expect(screen.getAllByText("课外").length).toBeGreaterThan(0);
     const warn = screen.getByText(subjectStrings.noPages);
     expect(warn.closest(".bear-sp-cite")?.className).toContain("is-warn");
+  });
+
+  it("每行有「找扩展阅读」，点了把 findPrompt 交给 onAsk", async () => {
+    const onAsk = vi.fn();
+    renderPage({ onAsk });
+    await userEvent.click(screen.getByRole("button", { name: /知识点/ }));
+    const find = screen.getAllByRole("button", { name: readingStrings.find });
+    expect(find).toHaveLength(2);
+    await userEvent.click(find[0] as Element);
+    expect(onAsk).toHaveBeenCalledWith(readingStrings.findPrompt("量词否定"));
   });
 });
 
