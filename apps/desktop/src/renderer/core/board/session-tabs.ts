@@ -12,6 +12,7 @@ import type { CycleDay } from "@shared/data-protocol.js";
 import type { SessionRow } from "./session-list.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
+import { sessionDay } from "./session-freshness.js";
 
 export type SessionTabKind = "control" | "course" | "other";
 
@@ -34,6 +35,7 @@ export interface SessionTabsInput {
   currentFile: string | null;
   /** `YYYY-MM-DD` local. */
   today: string;
+  tzOffsetMinutes: number;
   courseSessions: Record<string, string>;
   courseStartedOn: Record<string, string>;
   /** Every row of the session list (any day); matched by file. */
@@ -50,6 +52,20 @@ export interface SessionTabsInput {
 const LESSON_ID = /^(?:R\d+-)?D\d+\b/;
 
 const baseName = (file: string): string => file.slice(file.lastIndexOf("/") + 1);
+
+function courseFile(input: SessionTabsInput, slug: string, remembered: string, byFile: ReadonlyMap<string, SessionRow>): string {
+  if (byFile.has(remembered)) return remembered;
+  const name = input.names[slug];
+  let newest: string | null = null;
+  for (const row of input.rows) {
+    if (row.kind !== "course") continue;
+    const sameCourse = row.slug === slug || (row.slug === null && name !== undefined && row.tag === name);
+    if (!sameCourse) continue;
+    if (sessionDay(row.file, input.tzOffsetMinutes) !== input.today) continue;
+    if (newest === null || compareText(baseName(row.file), baseName(newest)) > 0) newest = row.file;
+  }
+  return newest ?? remembered;
+}
 
 /**
  * Action names that say what the session is about better than a guessed lesson
@@ -101,8 +117,9 @@ export function sessionTabs(input: SessionTabsInput): SessionTab[] {
 
   const courses = Object.entries(input.courseSessions)
     .filter(([slug]) => input.courseStartedOn[slug] === input.today)
-    .sort(([, a], [, b]) => compareText(baseName(a), baseName(b)));
-  for (const [slug, file] of courses) {
+    .map(([slug, remembered]) => ({ slug, file: courseFile(input, slug, remembered, byFile) }))
+    .sort((a, b) => compareText(baseName(a.file), baseName(b.file)));
+  for (const { slug, file } of courses) {
     const name = input.names[slug] ?? byFile.get(file)?.tag ?? slug;
     const id = lessonId(slug, byFile.get(file), input.day);
     tabs.push(

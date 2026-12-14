@@ -180,6 +180,7 @@ export function FolderView(props: {
                   {folder.today.started ? navStrings.continueLesson : navStrings.startLesson}
                 </span>
               )}
+              {folder.today.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
             </button>
           )}
           {rows.map((row) => (
@@ -216,6 +217,7 @@ export function FolderView(props: {
                   {askStrings.waitingTag}
                 </span>
               )}
+              {row.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
             </button>
           ))}
           {folder.rows.length > 3 && (

@@ -82,6 +82,7 @@ export interface BuildFoldersInput {
   /** 会话文件 → 待答的问题（#196），来自 `usePendingAsks()`。 */
   pending?: Record<string, string>;
   busyFiles?: readonly string[];
+  courseFiles?: Readonly<Record<string, string>>;
 }
 
 /** The lesson part of a course label: after its last space, or the whole label. */
@@ -264,6 +265,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const key = targetForCourse(slug, course.label);
     if (todayByKey.has(key)) continue;
     const courseRow = input.courseRows.find((row) => row.slug === slug);
+    const courseFile = input.courseFiles?.[slug];
     const lesson = lessonPart(course.label);
     const tomorrow = courseRow?.tomorrow ?? null;
     // 今天没课时，科目行改报明天的课（设计稿 12-06 ①「离散数学 → 明天 D5」）。
@@ -272,7 +274,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       label: when === "tomorrow" && tomorrow !== null ? tomorrow.id : lesson,
       full: course.label,
       topic: when === "tomorrow" && tomorrow !== null ? shortTopic(tomorrow.content) : shortTopic(courseRow?.topic ?? ""),
-      busy: course.busy,
+      busy: course.busy || (courseFile !== undefined && busyFiles.includes(courseFile)),
       active: course.active,
       // A `course:` tab only exists for a course opened today (session-tabs
       // filters on courseStartedOn), so it is proof the lesson was started even

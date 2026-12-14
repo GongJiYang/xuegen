@@ -65,6 +65,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     today: todayKey(),
     pending,
     busyFiles,
+    ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
     ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
   });
   const subjectTitle =

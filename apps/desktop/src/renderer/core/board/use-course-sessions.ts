@@ -32,6 +32,7 @@ import { openingAction, startedTodayMap } from "./opening-action.js";
 import { startsFresh } from "./session-freshness.js";
 import { resumePrompt, studyPrompt, todayKey, type ResumePoint } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
+import { useCourseSessionFile } from "./use-course-session-file.js";
 
 /**
  * True when `history` already holds a user message carrying the same action
@@ -155,6 +156,8 @@ export function useCourseSessions(
     messagesLength.current = controller.messages.length;
     answeredRef.current = hasAnswer(controller.messages);
   }, [controller.messages]);
+
+  useCourseSessionFile(controller, settings, update, activeCourse);
 
   const startSession = useCallback(
     (

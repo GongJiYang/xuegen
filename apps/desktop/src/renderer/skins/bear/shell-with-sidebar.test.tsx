@@ -1,6 +1,6 @@
 // ShellWithSidebar：普通模式多一条侧栏并把标签移进去，专注模式照旧。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useContext, useEffect, type ReactElement } from "react";
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
@@ -13,12 +13,15 @@ import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { CourseSubjectContext, DomainsSinkContext } from "./tiles-context.js";
+import * as client from "../../core/client.js";
+import type { AgentToHostMessage } from "@shared/protocol.js";
 
 const mapMock = vi.hoisted(() => ({ useLearningMap: vi.fn() }));
 vi.mock("../../core/map/use-learning-map.js", () => mapMock);
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.localStorage.clear();
 });
 
@@ -107,6 +110,46 @@ describe("ShellWithSidebar", () => {
     expect(title.textContent).toContain(navStrings.today);
     expect(title.textContent).not.toContain(navStrings.planbook);
     expect(container.querySelector(".bear-title .bear-bot")).toBeNull();
+  });
+
+  it("课程会话在后台回答时，侧栏今天那一行亮呼吸点", () => {
+    let listener: ((event: AgentToHostMessage) => void) | null = null;
+    vi.spyOn(client, "subscribe").mockImplementation((next) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    });
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: true, busy: false },
+        { key: "course:ctm", label: "CTM", active: false, busy: false },
+      ],
+      onPick: vi.fn(),
+    };
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          tabs: courseTabs,
+          control: { mood: "idle" },
+          sessions: {
+            open: false,
+            onOpenChange: vi.fn(),
+            status: "ready",
+            groups: [],
+            courseFiles: { ctm: "/sessions/ctm.jsonl" },
+            onPick: vi.fn(),
+            onNew: vi.fn(),
+          },
+        })}
+      />,
+    );
+    act(() => {
+      listener?.({ type: "busy-sessions", sessionFiles: ["/sessions/ctm.jsonl"] });
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today?.textContent).toContain(navStrings.busy);
+    expect(today?.querySelector(".bear-side-pulse")).not.toBeNull();
   });
 
   it("课程会话时标题用传入的 sessionTitle", () => {

@@ -4,7 +4,7 @@
  * production types only describe the parts these actions use.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
 import { DEFAULT_DESKTOP_SETTINGS, type ChatMessage, type DesktopSettings } from "@shared/protocol.js";
@@ -55,6 +55,7 @@ function fakeController(
   history: ChatMessage[] = [],
 ) {
   const controller = {
+    sessionFile,
     messages,
     preface: null as string | null,
     openedHistory: vi.fn(() => history),
@@ -986,6 +987,55 @@ describe("useCourseSessions — no resending an identical request", () => {
 
     expect(controller.send).not.toHaveBeenCalled();
     expect(controller.openSession).not.toHaveBeenCalled();
+  });
+
+  it("remembers the file the course session actually landed in", async () => {
+    const planned = "/home/sessions/planned.jsonl";
+    const written = "/home/sessions/written.jsonl";
+    const update = vi.fn();
+    const settings = { ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: planned } };
+    const harness = (controller: ChatController): ReactElement => (
+      <Harness
+        controller={controller}
+        courses={readyCourses([])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={settings}
+        activeCourse="ctm"
+      />
+    );
+    const view = render(harness(fakeController(planned)));
+    expect(update).not.toHaveBeenCalled();
+
+    view.rerender(harness(fakeController(written)));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(update).toHaveBeenCalledWith({ courseSessions: { ctm: written } });
+  });
+
+  it("does not take the session it is switching away from as the course's file", async () => {
+    const free = "/home/sessions/free.jsonl";
+    const update = vi.fn();
+    const controller = fakeController(free);
+    const harness = (activeCourse: string | null): ReactElement => (
+      <Harness
+        controller={controller}
+        courses={readyCourses([])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        activeCourse={activeCourse}
+      />
+    );
+    const view = render(harness(null));
+
+    view.rerender(harness("ctm"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(update).not.toHaveBeenCalled();
   });
 });
 

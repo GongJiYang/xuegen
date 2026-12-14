@@ -5763,6 +5763,9 @@
 [data-skin="bear"] .bear-side-subtile:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
 [data-skin="bear"] .bear-side-subtile-dot { position:absolute; right:-2px; top:-2px; width:7px; height:7px; border-radius:50%; background:var(--accent-9); border:2px solid var(--shell-bg); }
 [data-skin="bear"] .bear-side-busy { font-size:var(--fs-1); color:var(--accent-11); flex:none; }
+[data-skin="bear"] .bear-side-pulse { width:6px; height:6px; margin-left:auto; flex:none; border-radius:3px; background:var(--accent-9); animation:bear-side-pulse 1s ease-in-out infinite alternate; }
+@keyframes bear-side-pulse { from { opacity:.3; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side-pulse { animation:none; } }
 [data-skin="bear"] .bear-side-foot { flex:none; border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }
 
 /* 页面化（总控改版 2/7）：侧栏页占满中间，单块页不再三列挤着。 */

@@ -315,6 +315,22 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByText(navStrings.busy)).toBeTruthy();
   });
 
+  it("今天行回答中时带呼吸点，文字照旧", () => {
+    const { container } = renderSidebar({
+      folders: [
+        folder({
+          today: { label: "D5", full: "离散 D5", topic: "", busy: true, active: false, started: false, when: "today", open: vi.fn() },
+          dot: "today",
+        }),
+      ],
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today?.textContent).toContain(navStrings.busy);
+    const pulse = today?.querySelector(".bear-side-pulse");
+    expect(pulse).not.toBeNull();
+    expect(pulse?.getAttribute("aria-label")).toBe(navStrings.busy);
+  });
+
   it("今天上过的课显示「接着上课」", () => {
     renderSidebar({
       folders: [
@@ -359,6 +375,38 @@ describe("BearSidebar 科目文件夹", () => {
     expect(container.querySelector(".bear-side-lesson")?.textContent).toBe("D3");
     expect(container.querySelector(".bear-side-date")?.textContent).toBe("11-17");
     expect(container.querySelector(".bear-side-topic")?.textContent).toBe("声明性与递归");
+  });
+
+  it("回答中的会话行带呼吸点，不在回答的没有", async () => {
+    const { container } = renderSidebar({
+      folders: [
+        folder({
+          rows: [
+            lessonRow({
+              file: "e1",
+              title: "D3 11-17 声明性与递归",
+              lesson: "D3",
+              date: "11-17",
+              topic: "声明性与递归",
+              busy: true,
+            }),
+            lessonRow({
+              file: "e2",
+              title: "D2 11-16 命题",
+              lesson: "D2",
+              date: "11-16",
+              topic: "命题",
+              busy: false,
+            }),
+          ],
+        }),
+      ],
+    });
+    await userEvent.click(screen.getByLabelText("展开 / 收起"));
+    const pulses = [...container.querySelectorAll(".bear-side-pulse")];
+    expect(pulses).toHaveLength(1);
+    expect(pulses[0]?.getAttribute("aria-label")).toBe(navStrings.busy);
+    expect(pulses[0]?.closest(".bear-side-item")?.textContent).toContain("D3");
   });
 
   it("新建文件夹：输入名字回车后出现并调 create", async () => {
