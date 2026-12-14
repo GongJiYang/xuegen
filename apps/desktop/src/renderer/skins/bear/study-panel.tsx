@@ -17,10 +17,10 @@ import { exerciseStrings } from "../../core/exercise/strings.js";
 import { strings } from "../../core/strings.js";
 import { AnswerPanel } from "./answer-panel.js";
 import { PinDefs, jumpTo, readHidden, writeHidden } from "./pin-rail.js";
-import { PyramidStudyBody } from "./pyramid-card.js";
+import { StructureLesson } from "./structure-lesson.js";
 import { StudySlotContext, StudyTabSwitchContext, type StudyTab, type StudyTabRequest } from "./study-slot.js";
 import { CourseSubjectContext } from "./tiles-context.js";
-import { pyramidStrings } from "../../core/pyramid/strings.js";
+import { structureStrings } from "../../core/structure/strings.js";
 
 function firstLine(text: string): string {
   return text.split("\n")[0]?.trim() ?? "";
@@ -206,10 +206,10 @@ export function StudyPanel({
             type="button"
             role="tab"
             className="bear-study-tab"
-            aria-selected={tab === "structure"}
-            onClick={() => setTab("structure")}
+            aria-selected={tab === "lesson"}
+            onClick={() => setTab("lesson")}
           >
-            {pyramidStrings.tab}
+            {structureStrings.lessonTab}
           </button>
         )}
         <button type="button" className="bear-study-hide" aria-label={exerciseStrings.studyHide} onClick={hide}>
@@ -241,8 +241,8 @@ export function StudyPanel({
         </>
       ) : tab === "terms" ? (
         <TermsBody view={terms} pane={pane} />
-      ) : tab === "structure" && subject !== null ? (
-        <PyramidStudyBody subject={subject} />
+      ) : tab === "lesson" && subject !== null ? (
+        <StructureLesson subject={subject} />
       ) : (
         <div className="bear-study-body">
           {answerPanel ? (

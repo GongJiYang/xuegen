@@ -25,6 +25,7 @@ export type ScriptCallKind =
   | "domain.subjects"
   | "domain.glossary"
   | "subject.outline"
+  | "subject.structure"
   | "lectures.list"
   | "map.subjects"
   | "map.route"
@@ -92,6 +93,11 @@ export function scriptCallFor(request: DataRequest, vault: string): ScriptCall |
       return {
         script: "domain/domain.mjs",
         args: ["outline", vault, request.subject, "--today", request.today, "--json"],
+      };
+    case "subject.structure":
+      return {
+        script: "domain/domain.mjs",
+        args: ["structure", vault, request.subject, "--today", request.today, "--json"],
       };
     case "lectures.list":
       return { script: "course/lectures.mjs", args: ["list", vault, request.subject, "--json"] };

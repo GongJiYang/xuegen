@@ -84,3 +84,56 @@ describe("填资料弹框 CSS", () => {
     expect(list).toContain("width:280px");
   });
 });
+
+describe("知识结构 CSS", () => {
+  it("卡片圆角 12px，左边一条 3px 状态色线", () => {
+    const card = rule('[data-skin="bear"] .bear-mm-card');
+    expect(card).toContain("border-radius:12px");
+    expect(card).toContain("border-left:3px solid var(--gray-8)");
+  });
+
+  it("学过的左边线用 done 色，今天的用 warn 色", () => {
+    expect(ruleFrom('[data-skin="bear"] .bear-mm-card[data-state="done"]')).toContain(
+      "border-left-color:var(--done-11)",
+    );
+    expect(ruleFrom('[data-skin="bear"] .bear-mm-card[data-state="now"]')).toContain(
+      "border-left-color:var(--warn-9)",
+    );
+  });
+
+  it("画布横向滚动，卡片列不换行", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-wrap')).toContain("overflow-x:auto");
+    expect(rule('[data-skin="bear"] .bear-mm')).toContain("width:max-content");
+    expect(rule('[data-skin="bear"] .bear-mm-col')).toContain("flex-direction:column");
+  });
+
+  it("节卡收窄到 220px，标题最多两行", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-col[data-col="section"] .bear-mm-card')).toContain(
+      "max-width:220px",
+    );
+    const label = rule('[data-skin="bear"] .bear-mm-col[data-col="section"] .bear-mm-card > b');
+    expect(label).toContain("display:-webkit-box");
+    expect(label).toContain("-webkit-line-clamp:2");
+    expect(label).toContain("overflow:hidden");
+  });
+
+  it("知识点卡收窄到 160px，标题最多两行", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-col[data-col="concept"] .bear-mm-card')).toContain(
+      "max-width:160px",
+    );
+    const label = rule('[data-skin="bear"] .bear-mm-col[data-col="concept"] .bear-mm-card > b');
+    expect(label).toContain("display:-webkit-box");
+    expect(label).toContain("-webkit-line-clamp:2");
+    expect(label).toContain("overflow:hidden");
+  });
+
+  it("章卡 180px，单行省略", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-col[data-col="chapter"] .bear-mm-card')).toContain(
+      "max-width:180px",
+    );
+    const label = rule('[data-skin="bear"] .bear-mm-col[data-col="chapter"] .bear-mm-card > b');
+    expect(label).toContain("white-space:nowrap");
+    expect(label).toContain("text-overflow:ellipsis");
+    expect(label).toContain("overflow:hidden");
+  });
+});

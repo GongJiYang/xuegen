@@ -21,6 +21,7 @@ import type { DomainSubject } from "./domain-subject.js";
 import type { ShelfReadingFields, ShelfTodayReadingFields, ShelfReadingRequest, ShelfReadingResponseMap, ShelfTodaySelf } from "./shelf-reading.js";
 import type { RoutineRequest, RoutineResponseMap } from "./routine.js";
 import type { SubjectOutline } from "./subject-outline.js";
+import type { SubjectStructure, SubjectStructureRequest, SubjectStructureResponseMap } from "./subject-structure.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { CourseEndRequest, CourseEndResponseMap } from "./course-end.js";
 import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
@@ -673,7 +674,7 @@ export type DataRequest =
   | { kind: "courses.list" }
   | { kind: "terms.list"; since?: string }
   | { kind: "domain.subjects" }
-  | { kind: "domain.glossary"; subject: string } | { kind: "subject.outline"; subject: string; today: string }
+  | { kind: "domain.glossary"; subject: string } | { kind: "subject.outline"; subject: string; today: string } | SubjectStructureRequest
   | { kind: "wiki.read"; path: string }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
@@ -701,9 +702,8 @@ export type DataRequest =
   | { kind: "check.last" }
   | { kind: "sessions.others"; current: string }
   | { kind: "course.stop"; slug: string } | { kind: "course.resume"; slug: string } | CourseCompactRequest | CourseEndRequest
-  | { kind: "prefs.list" }
+  | { kind: "prefs.list" } | { kind: "skills.list" }
   | { kind: "prefs.remove"; subject: string; text: string }
-  | { kind: "skills.list" }
   | { kind: "skills.setEnabled"; name: string; enabled: boolean }
   | { kind: "skills.fetch"; url: string }
   | { kind: "skills.review"; name: string }
@@ -713,7 +713,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SessionTrashResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];
@@ -721,7 +721,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
   "wiki.read": WikiPage;
   "reading.sources": ReadingSource[];
   "shelf.today": ShelfToday;
-  "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview; "subject.outline": SubjectOutline;
+  "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview; "subject.outline": SubjectOutline; "subject.structure": SubjectStructure;
   "shelf.done": { slug: string; position: number; total: number; finished: boolean; next: string | null };
   "course.afterDone": {
     course: string;

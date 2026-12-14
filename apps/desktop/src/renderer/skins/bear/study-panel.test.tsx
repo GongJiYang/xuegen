@@ -12,14 +12,14 @@ import type { PinBoard } from "../../core/chat/pin-board.js";
 import type { AnswerPanelView } from "../../core/exercise/view.js";
 import type { QuestionState } from "../../core/exercise/answer-state.js";
 import type { ChatMessage } from "@shared/protocol.js";
-import type { PyramidTree } from "../../core/pyramid/pyramid-tree.js";
-import { pyramidStrings } from "../../core/pyramid/strings.js";
+import { structureFixture } from "../../core/structure/structure-fixture.js";
+import { structureStrings } from "../../core/structure/strings.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import { termStrings } from "../../core/terms/strings.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
 
-const pyramidMock = vi.hoisted(() => ({ usePyramid: vi.fn() }));
-vi.mock("../../core/pyramid/use-pyramid.js", () => ({ usePyramid: pyramidMock.usePyramid }));
+const structureMock = vi.hoisted(() => ({ useStructure: vi.fn() }));
+vi.mock("../../core/structure/use-structure.js", () => ({ useStructure: structureMock.useStructure }));
 
 afterEach(() => {
   cleanup();
@@ -234,25 +234,19 @@ describe("StudyPanel 术语 tab", () => {
   });
 });
 
-const PYRAMID_TREE: PyramidTree = {
-  root: { key: "root", label: "离散数学", level: 0, state: "root", children: [] },
-  lessonsDone: 6,
-  concepts: 7,
-  todaySections: 3,
-  summary: "学到哪了 · 离散数学 · 学过 6 课 · 7 个知识点 · 今天 +3 节",
-};
-
 const SUBJECT = { id: "discrete-math", title: "离散数学" };
 
-describe("StudyPanel 结构 tab", () => {
+describe("StudyPanel 这节课 tab", () => {
   beforeEach(() => {
-    pyramidMock.usePyramid.mockReset();
-    pyramidMock.usePyramid.mockReturnValue({ state: { status: "ready", value: PYRAMID_TREE } });
+    structureMock.useStructure.mockReset();
+    structureMock.useStructure.mockReturnValue({
+      state: { status: "ready", value: structureFixture() },
+    });
   });
 
   function renderSubject(
     subject: { id: string; title: string } | null,
-    request: { tab: "structure"; nonce: number } | null = null,
+    request: { tab: "lesson"; nonce: number } | null = null,
   ): ReturnType<typeof render> {
     return render(
       <StudyTabSwitchContext.Provider value={{ request, open: vi.fn() }}>
@@ -263,33 +257,26 @@ describe("StudyPanel 结构 tab", () => {
     );
   }
 
-  it("有科目时多一个「结构」页签，点了画图", async () => {
+  it("有科目时多一个「这节课」页签，点了画今天这几节和旧知识", async () => {
     const { container } = renderSubject(SUBJECT);
-    const tab = screen.getByRole("tab", { name: pyramidStrings.tab });
+    const tab = screen.getByRole("tab", { name: structureStrings.lessonTab });
     await userEvent.click(tab);
     expect(tab.getAttribute("aria-selected")).toBe("true");
-    expect(container.querySelector("svg.bear-pyr")).not.toBeNull();
-    expect(pyramidMock.usePyramid).toHaveBeenCalledWith("discrete-math", "离散数学", {
-      focus: "auto",
-      expandDone: [],
-    });
+    expect(container.querySelector(".bear-sl-now .bear-mm-card")).not.toBeNull();
+    expect(screen.getByText(structureStrings.prereqTitle)).toBeTruthy();
+    expect(structureMock.useStructure).toHaveBeenCalledWith("discrete-math");
   });
 
-  it("「结构」页签右上能放大，放大出弹框", async () => {
-    renderSubject(SUBJECT);
-    await userEvent.click(screen.getByRole("tab", { name: pyramidStrings.tab }));
-    await userEvent.click(screen.getByRole("button", { name: pyramidStrings.expand }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
-
-  it("没有科目时不出「结构」页签", () => {
+  it("没有科目时不出「这节课」页签", () => {
     renderSubject(null);
-    expect(screen.queryByRole("tab", { name: pyramidStrings.tab })).toBeNull();
+    expect(screen.queryByRole("tab", { name: structureStrings.lessonTab })).toBeNull();
   });
 
-  it("放大请求直接落到「结构」页签", () => {
-    const { container } = renderSubject(SUBJECT, { tab: "structure", nonce: 1 });
-    expect(screen.getByRole("tab", { name: pyramidStrings.tab }).getAttribute("aria-selected")).toBe("true");
-    expect(container.querySelector("svg.bear-pyr")).not.toBeNull();
+  it("「展开」请求直接落到「这节课」页签", () => {
+    const { container } = renderSubject(SUBJECT, { tab: "lesson", nonce: 1 });
+    expect(
+      screen.getByRole("tab", { name: structureStrings.lessonTab }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(container.querySelector(".bear-sl-now .bear-mm-card")).not.toBeNull();
   });
 });

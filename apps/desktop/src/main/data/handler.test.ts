@@ -950,6 +950,102 @@ describe("handleDataRequest", () => {
     }
   });
 
+  it("subject.structure asks domain.mjs for the knowledge structure with --today", async () => {
+    touch(
+      join(vault, "wiki", "subjects", "demo.md"),
+      ["# 演示科目", "", "## Courses", "", "- [[courses/demo|Demo]]", ""].join("\n"),
+    );
+    touch(
+      join(vault, "wiki", "courses", "demo.md"),
+      [
+        "# Demo",
+        "",
+        "原书 [[shelf/epp|Epp]]。",
+        "",
+        "## 计划表",
+        "",
+        "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-31 -->",
+        "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+        "| --- | --- | --- | --- | --- |",
+        "| D1 | 2026-11-16 | Ch3 §3.1：谓词 | Ch3 §3.1 | 完成 |",
+        "| D2 | 2026-11-18 | Ch3 §3.2：量词 | Ch3 §3.2 | 完成 |",
+        "<!-- xuegen:schedule:end -->",
+        "",
+        "## Learning Record",
+        "",
+      ].join("\n"),
+    );
+    touch(
+      join(vault, "wiki", "shelf", "epp.md"),
+      [
+        "---",
+        "kind: book",
+        "slot: planned",
+        "status: reading",
+        'title: "Epp"',
+        'short: "Epp"',
+        "started: 2026-11-16",
+        "position: 0",
+        'source: "[[knowledge/sources/epp-source|Epp]]"',
+        "---",
+        "",
+        "# Epp",
+        "",
+        "## 分段",
+        "",
+        "1. Ch3 §3.1–3.2 pp.108–130",
+        "",
+        "## 目录",
+        "",
+        "- Ch3 量化命题逻辑 · pp.108–159",
+        "",
+      ].join("\n"),
+    );
+    touch(join(vault, "wiki", "knowledge", "sources", "epp-source.md"), "# Epp\n");
+    touch(
+      join(vault, "wiki", "knowledge", "concepts", "demo", "010-predicate.md"),
+      [
+        "---",
+        'sources: ["[[knowledge/sources/epp-source]] Ch3 §3.1 pp.108–120"]',
+        "section: 谓词",
+        "---",
+        "",
+        "# 谓词",
+        "",
+        "## Definition",
+        "",
+        "带变量的句子。",
+        "",
+      ].join("\n"),
+    );
+    const result = await handleDataRequest({
+      kind: "subject.structure",
+      subject: "demo",
+      today: "2026-11-16",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const data = result.data as {
+        course: { slug: string; book: string | null } | null;
+        today: { lesson: string; date: string; content: string; plan: string[] } | null;
+        chapters: { label: string; state: string; sections: { titleZh: string | null; plan: string[] }[] }[];
+      };
+      expect(data.course?.slug).toBe("demo");
+      expect(data.course?.book).toBe("epp");
+      expect(data.today).toEqual({
+        lesson: "D1",
+        date: "2026-11-16",
+        content: "Ch3 §3.1：谓词",
+        plan: ["谓词"],
+      });
+      expect(data.chapters).toHaveLength(1);
+      expect(data.chapters[0]?.label).toBe("Ch3");
+      expect(data.chapters[0]?.state).toBe("now");
+      expect(data.chapters[0]?.sections[0]?.titleZh).toBe("谓词");
+      expect(data.chapters[0]?.sections[0]?.plan).toEqual(["谓词"]);
+    }
+  });
+
   it("lectures.list asks course/lectures.mjs for the subject's raw and notes", async () => {
     touch(join(vault, "wiki", "subjects", "demo.md"), "# 演示科目\n");
     touch(

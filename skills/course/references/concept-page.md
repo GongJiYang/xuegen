@@ -6,10 +6,13 @@
 - 链接一律写从 `wiki/` 起的完整路径（如 `[[knowledge/concepts/discrete-math/020-set-elements-and-subsets|集合元素与子集]]`），不靠 Obsidian 后缀解析。
 - 已有同名或同义页就补充，不重建。
 - 一个术语一页；定义用自己的话写，不抄原书大段原文。
+- frontmatter 里可选写 `chapter:`（这一章的中文名）与 `section:`（这一节的中文名），给知识结构图用，如 `chapter: 证明方法`、`section: 反证与逆否`；同一章 / 节已有概念页写过的照抄，拿不准就整行不写。
 
 ```markdown
 ---
 sources: ["[[knowledge/sources/2026-11-05-epp-discrete-mathematics]] §1.2 pp.7–12"]
+chapter: 集合与函数
+section: 幂集与笛卡尔积
 ---
 
 # 幂集与笛卡尔积

@@ -9,7 +9,7 @@ import { createContext } from "react";
 
 export const StudySlotContext = createContext<HTMLElement | null>(null);
 
-export type StudyTab = "defs" | "questions" | "terms" | "structure";
+export type StudyTab = "defs" | "questions" | "terms" | "lesson";
 
 export interface StudyTabRequest {
   tab: StudyTab;

@@ -10,14 +10,16 @@ import { askSuggestions, glossaryTerms } from "../../core/domain/ask-intro.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { lectureStrings } from "../../core/lectures/strings.js";
+import { structureStrings } from "../../core/structure/strings.js";
 import { useSubjectOutline } from "../../core/subject/use-subject-outline.js";
 import type { SubjectOutlineView } from "../../core/subject/outline-view.js";
 import { todayKey } from "../../core/today.js";
 import { SubjectChapters } from "./subject-chapters.js";
 import { SubjectConcepts } from "./subject-concepts.js";
+import { SubjectStructureTab } from "./subject-structure-tab.js";
 import { LecturesTab } from "./subject-lectures.js";
 
-type Tab = "chapters" | "concepts" | "lectures" | "ask" | "materials";
+type Tab = "chapters" | "concepts" | "structure" | "lectures" | "ask" | "materials";
 
 export interface SubjectPageProps {
   subjectId: string;
@@ -32,7 +34,7 @@ export interface SubjectPageProps {
   onLectureNotes(slug: string, text: string): void;
   onOpenShelf(): void;
   /** 打开时先停在哪个页签（问答会话「知识点表 →」用）。 */
-  startTab?: "chapters" | "concepts" | "lectures" | "ask" | "materials";
+  startTab?: "chapters" | "concepts" | "structure" | "lectures" | "ask" | "materials";
   renderMarkdown(markdown: string): ReactNode;
 }
 
@@ -169,6 +171,7 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
           ? `${subjectStrings.tabs.concepts} ${view.concepts.length}`
           : subjectStrings.tabs.concepts,
     },
+    { id: "structure", label: structureStrings.tab },
     { id: "lectures", label: lectureStrings.tab },
     { id: "ask", label: subjectStrings.tabs.ask },
     { id: "materials", label: subjectStrings.tabs.materials },
@@ -195,6 +198,14 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
       ) : (
         <SubjectConcepts rows={view.concepts} domain={domain} onAsk={props.onAsk} renderMarkdown={props.renderMarkdown} />
       );
+  } else if (tab === "structure") {
+    body = (
+      <SubjectStructureTab
+        subject={props.subjectId}
+        onOpenConcept={openConcept}
+        onAsk={props.onAsk}
+      />
+    );
   } else if (tab === "lectures") {
     const courseTitles: Record<string, string> = {};
     for (const item of view.courses) courseTitles[item.slug] = item.title;
