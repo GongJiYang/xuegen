@@ -328,6 +328,7 @@ function writeAllowed(role: SessionRole, target: string, roots: Roots, rules: Ru
   // wiki-save「整理文档关系」也产分析与实体页，同样可能发生在任何会话里。
   if (withinAny(target, rules.synthesis)) return true;
   if (withinAny(target, rules.entities)) return true;
+  if (withinAny(target, rules.articles)) return true;
   // Append-only registers: every workflow appends to the log or registers a page.
   if (isAnyFile(target, rules.log) || isAnyFile(target, rules.index)) return true;
   switch (role.kind) {

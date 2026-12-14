@@ -79,6 +79,15 @@ order: 100
 **背后是谁**：界面 [bear/sessions-popover.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sessions-popover.tsx)（`OtherSessions`）；视图 [core/other-sessions/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/other-sessions/view.ts)、[core/other-sessions/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/other-sessions/strings.ts)；取数 [main/data/sessions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/sessions.ts)（`listOtherSessions`）；数据种类 `sessions.others`。
 **相关**：[标题栏的会话列表](#标题栏的会话列表) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 回收站
+
+**在哪、怎么用**：侧栏「其他」一节最下面一行「回收站 · n」（`trashStrings.nav`，`apps/desktop/src/renderer/skins/bear/sidebar.tsx`），没有会话时只写「回收站」；点了打开回收站页（`apps/desktop/src/renderer/skins/bear/trash-page.tsx`）。每行是会话标题、「还剩 n 天」和「恢复」。
+**会发生什么**：页面列出当前会话所在文件夹的回收站（`<数据根>/sessions/<目录>/.trash/`），按移入时间倒序；点「恢复」把会话文件搬回原位置（原文件还在就加 `-restored` 后缀），这一行消失，侧栏会话列表重新拉一次（`apps/desktop/src/renderer/core/nav/use-trash.ts`、`apps/desktop/src/main/data/session-trash.ts`）。一条都没有显示「回收站是空的」。
+**规则与限制**：移到回收站只改文件名和位置，30 天后才真删（`session-trash.ts` 的 `TRASH_DAYS`）；恢复不了显示原因；课程会话移走不影响课程页和学习记录；「文章写好了」卡上的「移到回收站」就是这条路径（`apps/desktop/src/renderer/skins/bear/article-card.tsx`）。
+
+**背后是谁**：界面 [bear/trash-page.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/trash-page.tsx)、侧栏行 [bear/sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar.tsx)；取数 [core/nav/use-trash.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/use-trash.ts)；文案 [core/nav/trash-strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/trash-strings.ts)；数据种类 `sessions.trashList` / `sessions.restore`；脚本 [main/data/session-trash.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/session-trash.ts)。
+**相关**：[侧栏找会话](#侧栏找会话) · [标题栏的会话列表](#标题栏的会话列表) · [自由会话](#自由会话) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 自由会话
 
 **在哪、怎么用**：「＋ 新会话」（`strings.sessions.newSession`，在会话弹层头行）、⋯ 菜单的「新会话」（`strings.topBar.newSession`）、或输入 `/新会话`。打开后就是普通的对话栏，没有课程、不属于总控。

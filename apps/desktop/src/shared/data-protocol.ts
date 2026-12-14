@@ -12,6 +12,7 @@
  */
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
+import type { SessionTrashRequest, SessionTrashResponseMap } from "./session-trash.js";
 import type { CalendarMonth } from "./calendar.js";
 import type { DesktopSettings } from "./protocol.js";
 import type { ShelfOverview } from "./shelf-overview.js";
@@ -693,10 +694,9 @@ export type DataRequest =
   | { kind: "cycle.accept"; cycle: string }
   | { kind: "cycle.preview"; from: string; start: string; main: string[] }
   | { kind: "subjects.list"; date: string }
-  | { kind: "plan.undoable"; since: string }
-  | { kind: "plan.undo"; since: string }
+  | { kind: "plan.undoable"; since: string } | { kind: "plan.undo"; since: string }
   | { kind: "history.list"; days: number } | { kind: "history.undo"; ids: string[] }
-  | { kind: "sessions.list"; current: string }
+  | { kind: "sessions.list"; current: string } | SessionTrashRequest
   | { kind: "sessions.studied"; date: string }
   | { kind: "check.run" }
   | { kind: "check.last" }
@@ -713,7 +713,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

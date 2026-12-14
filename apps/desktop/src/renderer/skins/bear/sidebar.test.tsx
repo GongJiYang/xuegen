@@ -1,5 +1,7 @@
 // BearSidebar：品牌、今天 / 计划本 / 书房 / 卡片、科目文件夹、收起态与角标。
 import { useState, type ReactElement } from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,9 +12,27 @@ import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { trashStrings } from "../../core/nav/trash-strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 
 afterEach(cleanup);
+
+const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+
+function cssRule(selector: string): string {
+  const head = `${selector} {`;
+  const start = CSS.indexOf(head);
+  expect(start, `no rule for ${head}`).toBeGreaterThan(-1);
+  const bodyStart = start + head.length;
+  const end = CSS.indexOf("}", bodyStart);
+  expect(end, `rule ${head} has no closing brace`).toBeGreaterThan(-1);
+  return CSS.slice(bodyStart, end);
+}
+
+function decl(body: string, property: string): string | null {
+  const match = body.match(new RegExp(`${property}:\\s*([^;]+);`));
+  return match?.[1]?.trim() ?? null;
+}
 
 function view(overrides: Partial<SidebarView> = {}): SidebarView {
   return {
@@ -72,6 +92,7 @@ function renderSidebar({
   onPickSession = vi.fn(),
   onOpenSubject = vi.fn(),
   subjectId = null,
+  trashCount = 0,
 }: {
   page?: NavPage;
   onPage?: (page: NavPage) => void;
@@ -84,6 +105,7 @@ function renderSidebar({
   onPickSession?: (file: string) => void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
+  trashCount?: number;
 } = {}) {
   return render(
     <BearSidebar
@@ -99,6 +121,7 @@ function renderSidebar({
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
       subjectId={subjectId}
+      trashCount={trashCount}
     />,
   );
 }
@@ -853,5 +876,42 @@ describe("BearSidebar 待答标签 (#196)", () => {
     const today = screen.getByTitle(navStrings.today);
     expect(today.querySelector(".bear-side-ask")).not.toBeNull();
     expect(today.querySelector(".bear-side-badge")).toBeNull();
+  });
+});
+
+describe("BearSidebar 回收站 (#175)", () => {
+  it("其他一节下写「回收站 · n」，点了进回收站页", async () => {
+    const onPage = vi.fn();
+    renderSidebar({ folders: [folder({ key: "other", name: navStrings.other })], trashCount: 2, onPage });
+    const row = screen.getByTitle(trashStrings.title);
+    expect(row.textContent).toBe(trashStrings.nav(2));
+
+    await userEvent.click(row);
+    expect(onPage).toHaveBeenCalledWith("trash");
+  });
+
+  it("回收站为空时只写「回收站」", () => {
+    renderSidebar({ folders: [folder({ key: "other", name: navStrings.other })], trashCount: 0 });
+    expect(screen.getByTitle(trashStrings.title).textContent).toBe(trashStrings.title);
+  });
+
+  it("没有其他会话时也留一行回收站", () => {
+    renderSidebar({ trashCount: 1 });
+    expect(screen.getByTitle(trashStrings.title).textContent).toBe(trashStrings.nav(1));
+  });
+});
+
+describe("BearSidebar 回收站行与「其他」对齐 (#175 r1)", () => {
+  it("回收站行的字号、字重、颜色与「其他」相同", () => {
+    const head = cssRule('[data-skin="bear"] .bear-side-minor .bear-side-folder-head');
+    const trash = cssRule('[data-skin="bear"] .bear-side-minor .bear-side-trash');
+    for (const property of ["font-size", "font-weight", "color"]) {
+      expect(decl(trash, property), property).toBe(decl(head, property));
+    }
+  });
+
+  it("回收站行的左内边距让文字落在「其他」文字的左缘", () => {
+    const trash = cssRule('[data-skin="bear"] .bear-side-minor .bear-side-trash');
+    expect(decl(trash, "padding-left")).toBe("26px");
   });
 });

@@ -8,9 +8,10 @@ import { Item } from "./sidebar-item.js";
 import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
-import { strings } from "../../core/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { trashStrings } from "../../core/nav/trash-strings.js";
+import { sidebarBadge } from "./sidebar-badge.js";
 import logo from "./assets/xuegen-head.png";
 import { IconBook, IconCalendar, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
 
@@ -27,9 +28,9 @@ export function BearSidebar(props: {
   onPickSession(file: string): void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
+  trashCount?: number;
 }): ReactElement {
-  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession } =
-    props;
+  const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession, trashCount = 0 } = props;
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
   const search = useSidebarSearch(collapsed, onToggle);
@@ -55,17 +56,7 @@ export function BearSidebar(props: {
       observer?.disconnect();
     };
   }, [collapsed, search.query, folders]);
-  const tile = (key: string): PanelTile | undefined => tiles.find((item) => item.key === key);
-  const badge = (
-    key: PanelTile["key"],
-    prefix = "",
-  ): { text: string; warn: boolean; due?: boolean } | undefined => {
-    const found = tile(key);
-    // An empty value means the day has nothing due (or the tile is still loading).
-    if (found === undefined || found.value === "") return undefined;
-    return { text: `${prefix}${found.value}${strings.panel.tileSuffix[key]}`, warn: found.warn };
-  };
-  const cycle = tile("cycle");
+  const cycle = tiles.find((item) => item.key === "cycle");
   const create = (): void => {
     customApi.create(draft);
     setDraft("");
@@ -148,7 +139,7 @@ export function BearSidebar(props: {
           icon={<IconHome />}
           active={page === "session" && view.todayActive}
           collapsed={collapsed}
-          badge={badge("today")}
+          badge={sidebarBadge(tiles, "today")}
           asking={view.controlWaiting}
           disabled={view.onToday === null}
           onClick={() => {
@@ -161,7 +152,7 @@ export function BearSidebar(props: {
           icon={<IconCalendar />}
           active={page === "planbook"}
           collapsed={collapsed}
-          badge={badge("week", "本周 ")}
+          badge={sidebarBadge(tiles, "week", "本周 ")}
           onClick={() => onPage("planbook")}
         />
         <Item
@@ -176,7 +167,7 @@ export function BearSidebar(props: {
           icon={<IconBook />}
           active={page === "shelf"}
           collapsed={collapsed}
-          badge={badge("shelf")}
+          badge={sidebarBadge(tiles, "shelf")}
           onClick={() => onPage("shelf")}
         />
         <Item
@@ -184,7 +175,7 @@ export function BearSidebar(props: {
           icon={<IconRoutine />}
           active={page === "routine"}
           collapsed={collapsed}
-          badge={badge("routine")}
+          badge={sidebarBadge(tiles, "routine")}
           onClick={() => onPage("routine")}
         />
         {collapsed && subjectTiles.length > 0 && (
@@ -234,7 +225,7 @@ export function BearSidebar(props: {
               subjectId={props.subjectId ?? null}
             />
           ))}
-        {!collapsed && minor.length > 0 && (
+        {!collapsed && (
           <div className="bear-side-minor">
             {minor.map((folder) => (
               <FolderView
@@ -248,6 +239,14 @@ export function BearSidebar(props: {
                 subjectId={props.subjectId ?? null}
               />
             ))}
+            <button
+              type="button"
+              className={"bear-side-item bear-side-sub bear-side-trash" + (page === "trash" ? " is-on" : "")}
+              title={trashStrings.title}
+              onClick={() => onPage("trash")}
+            >
+              {trashStrings.nav(trashCount)}
+            </button>
           </div>
         )}
       </div>

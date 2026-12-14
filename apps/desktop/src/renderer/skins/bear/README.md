@@ -7,7 +7,7 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `skin.css`：token 与全部样式，作用域 `[data-skin="bear"]`。
 - `motion.ts`：`MotionPreset`，用 `motion` 的 `animate()`。
 - `body-scale.ts`：字号档位 `[0.875, 1, 1.125, 1.25, 1.5]`（基准 16px）与最近档吸附。
-- `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。
+- `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。Mermaid 图外面是 `bear-dgm` 卡片（类型、放大、存进概念页）；渲染与放大弹框在 `diagram-canvas.tsx` / `diagram-dialog.tsx`。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `menu.tsx`：标题栏、「⋯」菜单与右侧抽屉。抽屉只显示当前工具，不再有页签；技能与设置一律弹框。
 - `sidebar.tsx` / `sidebar-folders.tsx` / `shell-with-sidebar.tsx`：总控改版的左侧栏（学根头像 + 今天 / 计划本 / 书房 / 卡片 + 科目文件夹 + ⌘K 搜索 + 收起）与页面化外壳，在外层包住 `shell.tsx`。
 - `nav-section.ts`：`NavSectionContext` / `showBlock`，决定总控面板某一页只画哪几块。

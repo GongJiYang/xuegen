@@ -8,6 +8,7 @@ import type { DataRequest } from "./data-protocol.js";
 import { SHELF_DRAFT_OPTIONS } from "./shelf-draft.js";
 import { isShelfReadingRequest } from "./shelf-reading.js";
 import { isRoutineRequest } from "./routine.js";
+import { isSessionTrashRequest } from "./session-trash.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -281,6 +282,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return typeof value.current === "string" && value.current.endsWith(".jsonl");
     case "sessions.studied":
       return typeof value.date === "string" && isIsoDate(value.date);
+    case "sessions.trash": case "sessions.trashList": case "sessions.restore":
+      return isSessionTrashRequest(value);
     case "check.run":
     case "check.last":
     case "prefs.list":

@@ -45,6 +45,7 @@ const ANY_SESSION_WRITE: readonly (keyof RulePaths)[] = [
   "sources",
   "synthesis",
   "entities",
+  "articles",
   "log",
   "index",
   "rawIntake",
