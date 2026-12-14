@@ -33,7 +33,11 @@ const PLAIN_COURSE = `# 无书课
 ## Learning Record
 `;
 
-function courseText(done = []) {
+function courseText(done = [], rows = null) {
+  const schedule = rows ?? [
+    "| D1 | 2026-11-16 | Ch4 §4.5–4.6：分情况证明、反证与逆否 | Ch4 §4.5–4.6 | 完成 |",
+    "| D2 | 2026-11-18 | Ch5 §5.1–5.2：数列、归纳法、递归 | Ch5 §5.1–5.2 | 完成 |",
+  ];
   return [
     "# 离散数学（Epp, 5th ed）",
     "",
@@ -44,8 +48,7 @@ function courseText(done = []) {
     "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-31 -->",
     "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
     "| --- | --- | --- | --- | --- |",
-    "| D1 | 2026-11-16 | Ch4 §4.5–4.6：分情况证明、反证与逆否 | Ch4 §4.5–4.6 | 完成 |",
-    "| D2 | 2026-11-18 | Ch5 §5.1–5.2：数列、归纳法、递归 | Ch5 §5.1–5.2 | 完成 |",
+    ...schedule,
     "<!-- xuegen:schedule:end -->",
     "",
     "## Learning Record",
@@ -159,7 +162,7 @@ Back: 逆否是一个命题，逆否命题是它的写法。
 END
 `;
 
-async function freshVault(done = []) {
+async function freshVault(done = [], rows = null) {
   const vault = await mkdtemp(join(tmpdir(), "domain-structure-"));
   const put = async (rel, text) => {
     const file = join(vault, rel);
@@ -168,7 +171,7 @@ async function freshVault(done = []) {
   };
   await put("wiki/subjects/discrete-math.md", SUBJECT);
   await put("wiki/courses/plain.md", PLAIN_COURSE);
-  await put("wiki/courses/discrete-math-epp.md", courseText(done));
+  await put("wiki/courses/discrete-math-epp.md", courseText(done, rows));
   await put("wiki/shelf/epp.md", BOOK);
   for (const [name, text] of Object.entries(CONCEPTS)) {
     await put(`wiki/knowledge/concepts/discrete-math/${name}`, text);
@@ -183,8 +186,8 @@ async function run(args) {
   return JSON.parse(stdout);
 }
 
-async function withVault(fn, done = []) {
-  const vault = await freshVault(done);
+async function withVault(fn, done = [], rows = null) {
+  const vault = await freshVault(done, rows);
   try {
     await fn(vault);
   } finally {
@@ -210,6 +213,7 @@ test("structure：科目 → 章 → 节 → 课次，今天这节 now", () =>
       lesson: "D1",
       date: "2026-11-16",
       content: "Ch4 §4.5–4.6：分情况证明、反证与逆否",
+      plan: ["分情况证明", "反证与逆否"],
     });
 
     assert.deepEqual(
@@ -244,7 +248,7 @@ test("structure：科目 → 章 → 节 → 课次，今天这节 now", () =>
     assert.deepEqual(ch5.sections[1].concepts, [join(vault, "wiki/knowledge/concepts/discrete-math/030-induction.md")]);
   }));
 
-test("structure：titleZh 三种来源（frontmatter、按「、」一一对应、对不上为 null）与 plan", () =>
+test("structure：没有 frontmatter section: 时 titleZh 为 null，即使内容项数和节数相等", () =>
   withVault(async (vault) => {
     const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
     const [ch4, ch5] = result.chapters;
@@ -252,13 +256,50 @@ test("structure：titleZh 三种来源（frontmatter、按「、」一一对应�
     const [s51, s52] = ch5.sections;
 
     assert.equal(s46.titleZh, "反证与逆否");
-    assert.equal(s45.titleZh, "分情况证明");
+    assert.equal(s45.titleZh, null);
     assert.equal(s51.titleZh, null);
     assert.equal(s52.titleZh, null);
 
-    assert.deepEqual(s45.plan, ["分情况证明"]);
+    assert.deepEqual(s45.plan, []);
     assert.deepEqual(s46.plan, ["反证", "逆否"]);
   }));
+
+test("structure：today.plan 从课次内容冒号后按「、」切出", () =>
+  withVault(async (vault) => {
+    const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
+    assert.deepEqual(result.today.plan, ["分情况证明", "反证与逆否"]);
+  }));
+
+test("structure：课次内容没有冒号时 today.plan 为空", () =>
+  withVault(
+    async (vault) => {
+      const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
+      assert.deepEqual(result.today, {
+        lesson: "D1",
+        date: "2026-11-16",
+        content: "Ch4 §4.5–4.6 分情况证明与逆否",
+        plan: [],
+      });
+    },
+    [],
+    [
+      "| D1 | 2026-11-16 | Ch4 §4.5–4.6 分情况证明与逆否 | Ch4 §4.5–4.6 | 完成 |",
+      "| D2 | 2026-11-18 | Ch5 §5.1–5.2：数列、归纳法、递归 | Ch5 §5.1–5.2 | 完成 |",
+    ],
+  ));
+
+test("structure：now 节没有 frontmatter section: 时 plan 为 []", () =>
+  withVault(async (vault) => {
+    const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-18", "--json"]);
+    const now = sectionsOf(result).filter((section) => section.state === "now");
+    assert.deepEqual(
+      now.map((section) => [section.label, section.titleZh, section.plan]),
+      [
+        ["§5.1", null, []],
+        ["§5.2", null, []],
+      ],
+    );
+  }, ["D1"]));
 
 test("structure：概念页细节（definition、terms、pages、learned、cards、pending、deps）", () =>
   withVault(async (vault) => {
@@ -310,8 +351,9 @@ test("structure：--today 换天后 now 跟着变", () =>
       lesson: "D2",
       date: "2026-11-18",
       content: "Ch5 §5.1–5.2：数列、归纳法、递归",
+      plan: ["数列", "归纳法", "递归"],
     });
-    assert.deepEqual(after.chapters[1].sections[0].plan, ["数列", "归纳法", "递归"]);
+    assert.deepEqual(after.chapters[1].sections[0].plan, []);
   }, ["D1"]));
 
 test("structure：未知科目退出码非 0 并在 stderr 说明", () =>

@@ -659,29 +659,12 @@ function firstFrontmatter(concepts, texts, key) {
   return null;
 }
 
-function titleZhFromSchedule(section, sections, contentById) {
-  for (const mark of section.lessons) {
-    const split = afterColon(contentById.get(mark.id) ?? "");
-    if (split === null) continue;
-    const covered = sections.filter((item) => item.lessons.some((lesson) => lesson.id === mark.id));
-    if (covered.length === 1 && covered[0] === section) return split.text;
-    if (covered.length > 1 && covered.length === split.items.length) {
-      const index = covered.indexOf(section);
-      if (index !== -1) return split.items[index];
-    }
-  }
-  return null;
-}
-
-function planOf(titleZh, lessons, today, contentById) {
-  if (titleZh !== null) {
-    const parts = titleZh.split(/[与和、]/).map((part) => part.trim()).filter((part) => part !== "");
-    if (parts.length > 0) return parts;
-  }
-  const current = lessons.find((lesson) => lesson.date === today && !lesson.done);
-  if (current === undefined) return [];
-  const split = afterColon(contentById.get(current.id) ?? "");
-  return split === null ? [] : split.items;
+function planOf(titleZh) {
+  if (titleZh === null) return [];
+  return titleZh
+    .split(/[与和、]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
 }
 
 function stripPendingPrefix(text) {
@@ -775,7 +758,7 @@ async function conceptNodes(concepts, texts, groups, recordLines, book, root, su
   return nodes;
 }
 
-function chapterNodes(bases, sources, concepts, texts, book, contentById, today) {
+function chapterNodes(bases, sources, concepts, texts, book, today) {
   const chapters = bases.map((chapter) => ({
     ...chapter,
     sections: chapter.sections.map((section) => ({ ...section, lessons: marksFor(section, sources) })),
@@ -788,15 +771,14 @@ function chapterNodes(bases, sources, concepts, texts, book, contentById, today)
     const built = chapter.sections.map((section) => {
       const attached = attachedConcepts(section, book, concepts, chapters);
       const state = markState(section.lessons, today);
-      const titleZh =
-        firstFrontmatter(attached, texts, "section") ?? titleZhFromSchedule(section, sections, contentById);
+      const titleZh = firstFrontmatter(attached, texts, "section");
       return {
         label: section.label,
         title: section.title,
         titleZh,
         state,
         lessons: section.lessons.map((mark) => ({ id: mark.id, date: mark.date, done: mark.done })),
-        plan: state === "now" ? planOf(titleZh, section.lessons, today, contentById) : [],
+        plan: state === "now" ? planOf(titleZh) : [],
         concepts: attached.map((concept) => concept.path),
       };
     });
@@ -814,12 +796,6 @@ function chapterNodes(bases, sources, concepts, texts, book, contentById, today)
 async function structure(root, id, today) {
   const base = await outline(root, id, today);
   const course = base.courses.find((item) => item.book !== null) ?? null;
-  const contentById = new Map();
-  for (const item of base.courses) {
-    for (const lesson of item.lessons) {
-      if (!contentById.has(lesson.id)) contentById.set(lesson.id, lesson.content);
-    }
-  }
   const texts = new Map();
   for (const concept of base.concepts) {
     texts.set(concept.path, (await readFile(concept.path, "utf8").catch(() => null)) ?? "");
@@ -837,14 +813,21 @@ async function structure(root, id, today) {
           base.concepts,
           texts,
           course.book,
-          contentById,
           today,
         );
   const current = course?.lessons.find((lesson) => lesson.date === today && !lesson.done) ?? null;
   return {
     subject: base.subject,
     course: course === null ? null : { slug: course.slug, title: course.title, book: course.book },
-    today: current === null ? null : { lesson: current.id, date: current.date, content: current.content },
+    today:
+      current === null
+        ? null
+        : {
+            lesson: current.id,
+            date: current.date,
+            content: current.content,
+            plan: afterColon(current.content)?.items ?? [],
+          },
     chapters,
     concepts,
   };

@@ -956,6 +956,7 @@ describe("handleDataRequest", () => {
         'short: "Epp"',
         "started: 2026-11-16",
         "position: 0",
+        'source: "[[knowledge/sources/epp-source|Epp]]"',
         "---",
         "",
         "# Epp",
@@ -970,6 +971,23 @@ describe("handleDataRequest", () => {
         "",
       ].join("\n"),
     );
+    touch(join(vault, "wiki", "knowledge", "sources", "epp-source.md"), "# Epp\n");
+    touch(
+      join(vault, "wiki", "knowledge", "concepts", "demo", "010-predicate.md"),
+      [
+        "---",
+        'sources: ["[[knowledge/sources/epp-source]] Ch3 §3.1 pp.108–120"]',
+        "section: 谓词",
+        "---",
+        "",
+        "# 谓词",
+        "",
+        "## Definition",
+        "",
+        "带变量的句子。",
+        "",
+      ].join("\n"),
+    );
     const result = await handleDataRequest({
       kind: "subject.structure",
       subject: "demo",
@@ -979,12 +997,17 @@ describe("handleDataRequest", () => {
     if (result.ok) {
       const data = result.data as {
         course: { slug: string; book: string | null } | null;
-        today: { lesson: string; date: string; content: string } | null;
+        today: { lesson: string; date: string; content: string; plan: string[] } | null;
         chapters: { label: string; state: string; sections: { titleZh: string | null; plan: string[] }[] }[];
       };
       expect(data.course?.slug).toBe("demo");
       expect(data.course?.book).toBe("epp");
-      expect(data.today).toEqual({ lesson: "D1", date: "2026-11-16", content: "Ch3 §3.1：谓词" });
+      expect(data.today).toEqual({
+        lesson: "D1",
+        date: "2026-11-16",
+        content: "Ch3 §3.1：谓词",
+        plan: ["谓词"],
+      });
       expect(data.chapters).toHaveLength(1);
       expect(data.chapters[0]?.label).toBe("Ch3");
       expect(data.chapters[0]?.state).toBe("now");
