@@ -11,6 +11,7 @@
 import type { ToolFocus } from "../../skins/contract.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
+import { drawStrings } from "./draw-strings.js";
 
 /** The effect of running a command. */
 export type CommandEffect =
@@ -31,7 +32,12 @@ export function commandEffect(command: string): CommandEffect {
       return { kind: "prompt", text: withActionMarker(strings.commands.summarizePrompt, "summary") };
     case "/收课":
       return { kind: "prompt", text: withActionMarker(strings.commands.endTodayPrompt, "close") };
+    case "/总结成文":
+      return { kind: "prompt", text: drawStrings.articlePrompt };
     default:
+      if (command.startsWith("/画图 ")) {
+        return { kind: "prompt", text: drawStrings.drawPrompt(command.slice("/画图 ".length).trim()) };
+      }
       // A skill command is inserted so the user can add their own detail.
       if (command.startsWith("/skill:")) return { kind: "insert", text: `${command} ` };
       return { kind: "none" };

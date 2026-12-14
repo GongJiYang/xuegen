@@ -21,6 +21,7 @@ import { useSmoothText } from "./use-smooth-text.js";
 import { domainQuestion } from "../board/domain.js";
 import { bookQuestion } from "../shelf-book/book.js";
 import type { ContentNode } from "../content/nodes.js";
+import { ContentActionsContext } from "../content/actions.js";
 import { TermIndexContext, TermPlanContext } from "../terms/context.js";
 import { planTerms } from "../terms/mark-terms.js";
 import type { QuestionStatus } from "../exercise/answer-state.js";
@@ -39,6 +40,8 @@ interface MessageRendererProps {
   exerciseStatus(index: number): QuestionStatus;
   /** Open the answer panel with the cursor on question `index`. */
   onExerciseOpen(index: number): void;
+  onPrompt?: ((text: string) => void) | null;
+  readOnly?: boolean;
 }
 
 /** Render one message using the active skin's slots. */
@@ -51,6 +54,8 @@ export function MessageRenderer({
   onRetract,
   exerciseStatus,
   onExerciseOpen,
+  onPrompt,
+  readOnly,
 }: MessageRendererProps): ReactNode {
   // An assistant answer still arriving — or still catching up after it stopped —
   // is revealed at a steady rate; every other message (and a finished answer that
@@ -64,6 +69,8 @@ export function MessageRenderer({
     [revealing, revealed.text, message.markdown],
   );
   const [copied, setCopied] = useState(false);
+  const contentActions =
+    onPrompt === undefined || onPrompt === null ? null : { send: onPrompt, readOnly: readOnly === true };
 
   // Which terms each markable block of this answer may mark. Only assistant
   // prose and non-question callouts are considered; questions are Exercises and
@@ -176,6 +183,7 @@ export function MessageRenderer({
   }
 
   return (
+    <ContentActionsContext.Provider value={contentActions}>
     <TermPlanContext.Provider value={termPlan}>
       <slots.AssistantMessage
         message={message}
@@ -192,6 +200,7 @@ export function MessageRenderer({
         ask={ask}
       />
     </TermPlanContext.Provider>
+    </ContentActionsContext.Provider>
   );
 }
 

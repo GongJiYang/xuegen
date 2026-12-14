@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { commandEffect } from "./run-command.js";
 import { strings } from "../strings.js";
+import { drawStrings } from "./draw-strings.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 
 /** A prompt command's visible body and folded action. */
@@ -47,6 +48,36 @@ describe("commandEffect", () => {
     const parts = promptParts("/收课");
     expect(parts.action).toBe("close");
     expect(parts.body).toBe(strings.commands.endTodayPrompt);
+  });
+
+  it("maps each /画图 type to the diagram skill prompt", () => {
+    expect(commandEffect("/画图 流程图")).toEqual({
+      kind: "prompt",
+      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张流程图，内容用刚才讲的。",
+    });
+    expect(commandEffect("/画图 对比图")).toEqual({
+      kind: "prompt",
+      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张对比图，内容用刚才讲的。",
+    });
+    expect(commandEffect("/画图 时序图")).toEqual({
+      kind: "prompt",
+      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张时序图，内容用刚才讲的。",
+    });
+    expect(commandEffect("/画图 思维导图")).toEqual({
+      kind: "prompt",
+      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张思维导图，内容用刚才讲的。",
+    });
+    expect(commandEffect("/画图 概念关系图")).toEqual({
+      kind: "prompt",
+      text: "/skill:diagram 按 diagram 技能「/画图 选类型」画一张概念关系图，内容用刚才讲的。",
+    });
+  });
+
+  it("maps /总结成文 to the article skill prompt", () => {
+    expect(commandEffect("/总结成文")).toEqual({ kind: "prompt", text: drawStrings.articlePrompt });
+    expect(drawStrings.articlePrompt).toBe(
+      "/skill:article /总结成文：把这次会话学的写成一篇文章，按 article 技能「写成文章」存进库。",
+    );
   });
 
   it("inserts skill commands and ignores the rest", () => {

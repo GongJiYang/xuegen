@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("mermaid", () => ({
   default: {
@@ -10,9 +10,10 @@ vi.mock("mermaid", () => ({
 
 import mermaid from "mermaid";
 import type { ContentNode } from "../../core/content/nodes.js";
+import { diagramStrings } from "../../core/content/diagram-strings.js";
 import { TermIndexContext, TermPlanContext } from "../../core/terms/context.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
-import { BearContentNode, mermaidTheme } from "./content.js";
+import { BearContentNode, ContentActionsContext, mermaidTheme } from "./content.js";
 
 /** Stub matchMedia; `set(dark)` flips `matches` and fires the change listeners. */
 function fakeMatchMedia(initial: boolean): { set(dark: boolean): void } {
@@ -48,16 +49,32 @@ afterEach(() => {
 });
 
 describe("mermaidTheme", () => {
-  it("uses light ink on the light palette", () => {
-    expect(mermaidTheme(false).themeVariables.lineColor).toBe("#1f2124");
+  it("uses the soft line colour on the light palette", () => {
+    expect(mermaidTheme(false).themeVariables.lineColor).toBe("#6b6f75");
   });
 
-  it("uses light ink for lines on the dark palette", () => {
-    expect(mermaidTheme(true).themeVariables.lineColor).toBe("#a9a9a3");
+  it("uses the soft line colour on the dark palette", () => {
+    expect(mermaidTheme(true).themeVariables.lineColor).toBe("#8a8f96");
   });
 
-  it("uses the dark paper as the node fill", () => {
-    expect(mermaidTheme(true).themeVariables.primaryColor).toBe("#1c1c1b");
+  it("uses the card fill and coloured border for nodes", () => {
+    expect(mermaidTheme(true).themeVariables.primaryColor).toBe("#1f3352");
+    expect(mermaidTheme(false).themeVariables.primaryColor).toBe("#e9f4fe");
+    expect(mermaidTheme(true).themeVariables.primaryBorderColor).toBe("#8ab4f8");
+    expect(mermaidTheme(false).themeVariables.primaryBorderColor).toBe("#0a65a0");
+  });
+
+  it("lays flowcharts out as rounded cards", () => {
+    const theme = mermaidTheme(false);
+    expect(theme.flowchart).toMatchObject({
+      htmlLabels: false,
+      useMaxWidth: true,
+      curve: "basis",
+      padding: 12,
+      nodeSpacing: 36,
+      rankSpacing: 44,
+    });
+    expect(theme.themeCSS).toContain("rx: 10px");
   });
 });
 
@@ -69,13 +86,67 @@ describe("MermaidBlock", () => {
     await act(async () => {});
     expect(mermaid.initialize).toHaveBeenCalledTimes(1);
     expect(mermaid.render).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(mermaid.initialize).mock.calls[0]?.[0]?.themeVariables?.lineColor).toBe("#1f2124");
+    expect(vi.mocked(mermaid.initialize).mock.calls[0]?.[0]?.themeVariables?.lineColor).toBe("#6b6f75");
 
     await act(async () => media.set(true));
 
     expect(mermaid.initialize).toHaveBeenCalledTimes(2);
     expect(mermaid.render).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(mermaid.initialize).mock.calls[1]?.[0]?.themeVariables?.lineColor).toBe("#a9a9a3");
+    expect(vi.mocked(mermaid.initialize).mock.calls[1]?.[0]?.themeVariables?.lineColor).toBe("#8a8f96");
+  });
+
+  it("wraps the diagram in a card with its title and kind", async () => {
+    const { container } = render(<BearContentNode node={{ kind: "mermaid", code: "flowchart TD; A-->B" }} />);
+
+    await act(async () => {});
+    const card = container.querySelector(".bear-dgm");
+    expect(card).not.toBeNull();
+    expect(card?.querySelector("header b")?.textContent).toBe(diagramStrings.title);
+    expect(card?.querySelector("header")?.textContent).toContain(diagramStrings.kind("流程图"));
+    expect(card?.querySelector(".bear-dgm-body .bear-mermaid")).not.toBeNull();
+  });
+
+  it("saves the diagram through the session send and becomes saved", async () => {
+    const send = vi.fn();
+    render(
+      <ContentActionsContext.Provider value={{ send }}>
+        <BearContentNode node={{ kind: "mermaid", code: "flowchart TD; A-->B" }} />
+      </ContentActionsContext.Provider>,
+    );
+
+    await act(async () => {});
+    const save = screen.getByRole("button", { name: diagramStrings.save });
+    fireEvent.click(save);
+
+    expect(send).toHaveBeenCalledWith(diagramStrings.savePrompt("flowchart TD; A-->B"));
+    expect((screen.getByRole("button", { name: diagramStrings.saved }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("hides the save action in a read-only session", async () => {
+    render(
+      <ContentActionsContext.Provider value={{ send: vi.fn(), readOnly: true }}>
+        <BearContentNode node={{ kind: "mermaid", code: "flowchart TD; A-->B" }} />
+      </ContentActionsContext.Provider>,
+    );
+
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: diagramStrings.save })).toBeNull();
+  });
+
+  it("opens a zoom dialog with the same diagram", async () => {
+    const { container } = render(<BearContentNode node={{ kind: "mermaid", code: "flowchart TD; A-->B" }} />);
+
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: diagramStrings.zoom }));
+    await act(async () => {});
+
+    expect(container.querySelector(".bear-dgm-dlg")).toBeNull();
+    expect(document.querySelector(".bear-dgm-dlg")).not.toBeNull();
+    expect(document.querySelector(".bear-dgm-dlg .bear-dgm-body .bear-mermaid")).not.toBeNull();
+    expect(mermaid.render).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: diagramStrings.close }));
+    await act(async () => {});
+    expect(document.querySelector(".bear-dgm-dlg")).toBeNull();
   });
 });
 
