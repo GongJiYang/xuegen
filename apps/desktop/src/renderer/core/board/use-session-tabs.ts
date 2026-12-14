@@ -53,6 +53,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
         isControl: control.isControl,
         currentFile: controller.sessionFile,
         today: todayKey(),
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
         courseSessions: settings.courseSessions,
         courseStartedOn: settings.courseStartedOn,
         rows: groups.flatMap((group) => group.rows),

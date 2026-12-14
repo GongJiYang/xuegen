@@ -46,6 +46,7 @@ const input = (partial: Partial<SessionTabsInput> = {}): SessionTabsInput => ({
   isControl: true,
   currentFile: F_CONTROL,
   today: "2026-11-13",
+  tzOffsetMinutes: 0,
   // Inserted in the reverse of their opening order: the file name decides.
   courseSessions: { ctm: F_CTM, epp: F_EPP, sedgewick: F_OLD },
   courseStartedOn: { ctm: "2026-11-13", epp: "2026-11-13", sedgewick: "2026-11-12" },
@@ -117,6 +118,68 @@ describe("sessionTabs", () => {
 
   it("no tabs outside every cycle", () => {
     expect(sessionTabs(input({ cycleId: null }))).toEqual([]);
+  });
+
+  it("opens today's newest session of the course when the remembered file is not in the list", () => {
+    const missing = `${DIR}/2026-11-13T09-00-00-000Z_x.jsonl`;
+    const newest = `${DIR}/2026-11-13T13-00-00-000Z_y.jsonl`;
+    const older = `${DIR}/2026-11-13T10-00-00-000Z_z.jsonl`;
+    const yesterday = `${DIR}/2026-11-12T23-00-00-000Z_w.jsonl`;
+    const tabs = sessionTabs(
+      input({
+        courseSessions: { ctm: missing },
+        courseStartedOn: { ctm: "2026-11-13" },
+        rows: [
+          row(newest, { slug: "ctm", tag: "CTM", title: "D1 Ch1" }),
+          row(older, { slug: "ctm", tag: "CTM", title: "D1 Ch1" }),
+          row(yesterday, { slug: "ctm", tag: "CTM", title: "D1 Ch1" }),
+        ],
+        names: { ctm: "CTM" },
+      }),
+    );
+    expect(tabs.find((tab) => tab.key === "course:ctm")?.file).toBe(newest);
+  });
+
+  it("keeps the remembered file when the list has it, even if a newer one exists", () => {
+    const newer = `${DIR}/2026-11-13T13-00-00-000Z_y.jsonl`;
+    const tabs = sessionTabs(
+      input({
+        courseSessions: { epp: F_EPP },
+        courseStartedOn: { epp: "2026-11-13" },
+        rows: [
+          row(F_EPP, { slug: "epp", tag: "离散", title: "D4 §2.1 命题逻辑" }),
+          row(newer, { slug: "epp", tag: "离散", title: "D4 §2.1 命题逻辑" }),
+        ],
+      }),
+    );
+    expect(tabs.find((tab) => tab.key === "course:epp")?.file).toBe(F_EPP);
+  });
+
+  it("finds a lesson session whose row only carries the course name", () => {
+    const missing = `${DIR}/2026-11-13T09-00-00-000Z_x.jsonl`;
+    const landed = `${DIR}/2026-11-13T12-00-00-000Z_y.jsonl`;
+    const tabs = sessionTabs(
+      input({
+        courseSessions: { ctm: missing },
+        courseStartedOn: { ctm: "2026-11-13" },
+        rows: [row(landed, { slug: null, tag: "CTM", title: "D1 Ch1" })],
+        names: { ctm: "CTM" },
+      }),
+    );
+    expect(tabs.find((tab) => tab.key === "course:ctm")?.file).toBe(landed);
+  });
+
+  it("keeps the remembered file when no session of the course landed today", () => {
+    const missing = `${DIR}/2026-11-13T09-00-00-000Z_x.jsonl`;
+    const tabs = sessionTabs(
+      input({
+        courseSessions: { ctm: missing },
+        courseStartedOn: { ctm: "2026-11-13" },
+        rows: [row(F_OLD, { slug: "ctm", tag: "CTM", title: "D1 Ch1" })],
+        names: { ctm: "CTM" },
+      }),
+    );
+    expect(tabs.find((tab) => tab.key === "course:ctm")?.file).toBe(missing);
   });
 });
 
