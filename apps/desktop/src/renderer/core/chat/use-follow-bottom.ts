@@ -106,7 +106,7 @@ function useFollowGrowth(
     const element = paneRef.current;
     if (!element) return;
     // 用户离开底部的意图：往上滚过（滚轮、拖滚动条、按键都算），直到用户自己回到底部才清掉。
-    // 只按 scrollTop 变小、而 scrollHeight 没变小来判断——内容变短时浏览器夹紧 scrollTop 不算用户往上滚。
+    // 只按 scrollTop 变小、而可滚范围（scrollHeight - clientHeight）没变小来判断——内容变短或可视高度变大时浏览器夹紧 scrollTop 不算用户往上滚。
     let left = false;
     let lastTop = element.scrollTop;
     let lastRange = element.scrollHeight - element.clientHeight;
