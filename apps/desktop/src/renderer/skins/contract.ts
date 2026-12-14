@@ -125,7 +125,7 @@ export interface SessionsView {
   status: "loading" | "ready" | "error";
   groups: SessionGroup[];
   /** 总控会话文件（`settings.controlSessions` 的值，#196）：会话列表可能还没拉到新会话，侧栏照这份名单查待答。 */
-  controlFiles?: string[];
+  controlFiles?: string[]; courseFiles?: Record<string, string>;
   onPick(file: string): void; onNew(): void;
   /** 「＋」 popover's 开一门课 rows (Bear); absent = not shown. */
   courses?: OpenCourseRow[];

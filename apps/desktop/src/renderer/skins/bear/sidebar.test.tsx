@@ -315,6 +315,22 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByText(navStrings.busy)).toBeTruthy();
   });
 
+  it("今天行回答中时带呼吸点，文字照旧", () => {
+    const { container } = renderSidebar({
+      folders: [
+        folder({
+          today: { label: "D5", full: "离散 D5", topic: "", busy: true, active: false, started: false, when: "today", open: vi.fn() },
+          dot: "today",
+        }),
+      ],
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today?.textContent).toContain(navStrings.busy);
+    const pulse = today?.querySelector(".bear-side-pulse");
+    expect(pulse).not.toBeNull();
+    expect(pulse?.getAttribute("aria-label")).toBe(navStrings.busy);
+  });
+
   it("今天上过的课显示「接着上课」", () => {
     renderSidebar({
       folders: [

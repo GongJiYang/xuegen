@@ -132,6 +132,33 @@ describe("buildFolders", () => {
     expect(rows.find((row) => row.file === "ctm1")?.busy).toBe(false);
   });
 
+  it("今天那门课的会话文件在 busyFiles 里时，今天行也标 busy（#178 3/3）", () => {
+    const idle: SidebarCourse[] = [
+      { key: "course:epp", label: "离散 D5", active: false, busy: false, open: vi.fn() },
+    ];
+    const busy = buildFolders({
+      groups: groups(),
+      courses: idle,
+      courseRows,
+      domains: domains(),
+      custom: [],
+      courseFiles: { epp: "e9" },
+      busyFiles: ["e9"],
+    });
+    expect(busy.find((folder) => folder.key === "subject:discrete")?.today?.busy).toBe(true);
+
+    const idleFolders = buildFolders({
+      groups: groups(),
+      courses: idle,
+      courseRows,
+      domains: domains(),
+      custom: [],
+      courseFiles: { epp: "e9" },
+      busyFiles: ["e1"],
+    });
+    expect(idleFolders.find((folder) => folder.key === "subject:discrete")?.today?.busy).toBe(false);
+  });
+
   it("书的会话按 bookSubjects 归到书所属的科目文件夹", () => {
     const folders = buildFolders({
       groups: [

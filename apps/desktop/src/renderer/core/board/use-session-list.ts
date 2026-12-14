@@ -169,6 +169,7 @@ export function useSessionList(
       others: otherView,
       onPick,
       controlFiles: ctx.controlFiles,
+      courseFiles: ctx.courseSessions,
       onNew: () => {
         onNew();
         setOpen(false);
