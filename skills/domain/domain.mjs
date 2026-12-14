@@ -533,6 +533,323 @@ async function glossary(root, id) {
   return { subject: id, title: page.title, summary: page.summary, groups, other };
 }
 
+function overlaps(a, b) {
+  return a.from <= b.to && b.from <= a.to;
+}
+
+function afterColon(content) {
+  const at = content.search(/[：:]/);
+  if (at === -1) return null;
+  const text = content.slice(at + 1).trim();
+  if (text === "") return null;
+  return { text, items: text.split("、").map((part) => part.trim()).filter((part) => part !== "") };
+}
+
+function mergePageRanges(ranges) {
+  const sorted = [...ranges].sort((a, b) => a.from - b.from || a.to - b.to);
+  const merged = [];
+  for (const range of sorted) {
+    const last = merged[merged.length - 1];
+    if (last !== undefined && range.from <= last.to) {
+      if (range.to > last.to) last.to = range.to;
+    } else {
+      merged.push({ from: range.from, to: range.to });
+    }
+  }
+  return merged;
+}
+
+function pagesLabelOf(ranges) {
+  const merged = mergePageRanges(ranges);
+  if (merged.length === 0) return "";
+  if (merged.length === 1) {
+    const one = merged[0];
+    return one.from === one.to ? `p.${one.from}` : `pp.${one.from}–${one.to}`;
+  }
+  return merged
+    .map((range, index) => {
+      if (range.from === range.to) return `${range.from}`;
+      return index === 0 ? `pp.${range.from}–${range.to}` : `${range.from}–${range.to}`;
+    })
+    .join("、");
+}
+
+function byDateId(a, b) {
+  if (a.date !== b.date) return a.date.localeCompare(b.date, "zh-Hans-CN");
+  return naturalCompare(a.id, b.id);
+}
+
+function markState(marks, today) {
+  if (marks.some((mark) => mark.date === today && !mark.done)) return "now";
+  return marks.length > 0 && marks.every((mark) => mark.done) ? "done" : "todo";
+}
+
+function baseChaptersOf(overview) {
+  if (overview.toc.length > 0) {
+    return overview.toc.map((chapter) => ({
+      label: chapter.label,
+      title: chapter.title,
+      from: chapter.from,
+      to: chapter.to,
+      sections:
+        chapter.sections.length === 0
+          ? [{ label: chapter.label, title: chapter.title, from: chapter.from, to: chapter.to }]
+          : chapter.sections.map((section) => ({
+              label: section.label,
+              title: section.title,
+              from: section.from,
+              to: section.to,
+            })),
+    }));
+  }
+  const chapters = [];
+  for (const section of overview.sections) {
+    const label = section.title.trim().split(/\s+/)[0] ?? section.title;
+    const base = { label, title: section.title, from: section.from, to: section.to };
+    const chapter = chapters.find((item) => item.label === label);
+    if (chapter === undefined) {
+      chapters.push({ label, title: "", from: section.from, to: section.to, sections: [base] });
+    } else {
+      chapter.sections.push(base);
+      chapter.from = Math.min(chapter.from, section.from);
+      chapter.to = Math.max(chapter.to, section.to);
+    }
+  }
+  return chapters;
+}
+
+function marksFor(target, sources) {
+  const seen = new Set();
+  const marks = [];
+  for (const source of sources) {
+    if (!overlaps(source, target)) continue;
+    for (const lesson of source.lessons) {
+      if (seen.has(lesson.id)) continue;
+      seen.add(lesson.id);
+      marks.push({ id: lesson.id, date: lesson.date, done: lesson.done });
+    }
+  }
+  return marks.sort(byDateId);
+}
+
+function chapterAt(chapters, page) {
+  return chapters.find((chapter) => page >= chapter.from && page <= chapter.to);
+}
+
+function attachedConcepts(target, book, concepts, chapters) {
+  const out = [];
+  for (const concept of concepts) {
+    const ranges = concept.refs.filter((ref) => {
+      if (ref.book !== book) return false;
+      const from = chapterAt(chapters, ref.from);
+      const to = chapterAt(chapters, ref.to);
+      if (from === undefined || to === undefined || from !== to) return false;
+      return overlaps(ref, target);
+    });
+    if (ranges.length > 0) out.push(concept);
+  }
+  return out;
+}
+
+function firstFrontmatter(concepts, texts, key) {
+  for (const concept of concepts) {
+    const value = frontmatterField(texts.get(concept.path) ?? "", key);
+    if (value !== null && value.trim() !== "") return value.trim();
+  }
+  return null;
+}
+
+function titleZhFromSchedule(section, sections, contentById) {
+  for (const mark of section.lessons) {
+    const split = afterColon(contentById.get(mark.id) ?? "");
+    if (split === null) continue;
+    const covered = sections.filter((item) => item.lessons.some((lesson) => lesson.id === mark.id));
+    if (covered.length === 1 && covered[0] === section) return split.text;
+    if (covered.length > 1 && covered.length === split.items.length) {
+      const index = covered.indexOf(section);
+      if (index !== -1) return split.items[index];
+    }
+  }
+  return null;
+}
+
+function planOf(titleZh, lessons, today, contentById) {
+  if (titleZh !== null) {
+    const parts = titleZh.split(/[与和、]/).map((part) => part.trim()).filter((part) => part !== "");
+    if (parts.length > 0) return parts;
+  }
+  const current = lessons.find((lesson) => lesson.date === today && !lesson.done);
+  if (current === undefined) return [];
+  const split = afterColon(contentById.get(current.id) ?? "");
+  return split === null ? [] : split.items;
+}
+
+function stripPendingPrefix(text) {
+  return text
+    .replace(/^\s*[-*]\s+/, "")
+    .replace(/^(?:仍待验证|未验证)[：:]\s*/, "")
+    .trim();
+}
+
+function pendingOf(recordLines, title, terms) {
+  const needles = [title, ...terms.map((term) => term.term)].filter((needle) => needle !== "");
+  const out = [];
+  for (const line of recordLines) {
+    if (!/未验证|仍待验证/.test(line)) continue;
+    for (const part of line.split("；")) {
+      const text = stripPendingPrefix(part);
+      if (text === "" || !needles.some((needle) => text.includes(needle))) continue;
+      out.push(text);
+      if (out.length === 3) return out;
+    }
+  }
+  return out;
+}
+
+function bodyOf(text) {
+  const lines = text.split("\n");
+  if (lines[0]?.trim() !== "---") return text;
+  const end = lines.indexOf("---", 1);
+  return end === -1 ? text : lines.slice(end + 1).join("\n");
+}
+
+function depsOf(text, root, subject, self) {
+  const prefix = `knowledge/concepts/${subject}/`;
+  const seen = new Set([self]);
+  const out = [];
+  for (const match of bodyOf(text).matchAll(/\[\[([^\]|#]+)/g)) {
+    const target = match[1].trim();
+    if (!target.startsWith(prefix)) continue;
+    const file = resolve(join(root, "wiki", target.endsWith(".md") ? target : `${target}.md`));
+    if (seen.has(file)) continue;
+    seen.add(file);
+    out.push(file);
+  }
+  return out;
+}
+
+async function cardsOf(root, subject, path) {
+  const file = join(root, "wiki", "knowledge", "flashcards", subject, `${basename(path, ".md")}.md`);
+  const text = await readFile(file, "utf8").catch(() => null);
+  if (text === null) return 0;
+  return text.split("\n").filter((line) => line.trim() === "START").length;
+}
+
+async function learnedGroups(root, subject, concepts) {
+  const coursesDir = join(root, "wiki", "courses");
+  if (!existsSync(coursesDir)) return new Map();
+  const stored = await collectTerms(root);
+  const dir = join(root, "wiki", "knowledge", "concepts", subject);
+  return assignGroups(stored, new Set(concepts.map((concept) => concept.path)), dir);
+}
+
+async function recordLinesOf(root, slug) {
+  const file = join(root, "wiki", "courses", `${slug}.md`);
+  if (await linkedEntry(await vaultRealpath(root), file)) return [];
+  const text = await readFile(file, "utf8").catch(() => null);
+  if (text === null) return [];
+  return sectionLines(text.split("\n"), "## Learning Record");
+}
+
+async function conceptNodes(concepts, texts, groups, recordLines, book, root, subject) {
+  const nodes = {};
+  for (const concept of concepts) {
+    const text = texts.get(concept.path) ?? "";
+    const entries = entriesOf(text, concept.path);
+    const terms = entries
+      .filter((entry) => entry.kind === "term")
+      .map((entry) => ({ term: entry.term, en: entry.en }));
+    const group = groups.get(concept.path);
+    const ranges = concept.refs.filter((ref) => ref.book === book);
+    nodes[concept.path] = {
+      title: concept.title,
+      definition: entries[0].definition,
+      pages: ranges.length === 0 ? null : pagesLabelOf(ranges),
+      learned: group === undefined ? null : { lesson: group.lesson, date: group.date },
+      terms,
+      cards: await cardsOf(root, subject, concept.path),
+      pending: pendingOf(recordLines, concept.title, terms),
+      deps: depsOf(text, root, subject, concept.path),
+    };
+  }
+  return nodes;
+}
+
+function chapterNodes(bases, sources, concepts, texts, book, contentById, today) {
+  const chapters = bases.map((chapter) => ({
+    ...chapter,
+    sections: chapter.sections.map((section) => ({ ...section, lessons: marksFor(section, sources) })),
+  }));
+  const sections = chapters.flatMap((chapter) => chapter.sections);
+  return chapters.map((chapter) => {
+    const chapterConcepts = chapter.sections.flatMap((section) =>
+      attachedConcepts(section, book, concepts, chapters),
+    );
+    const built = chapter.sections.map((section) => {
+      const attached = attachedConcepts(section, book, concepts, chapters);
+      const state = markState(section.lessons, today);
+      const titleZh =
+        firstFrontmatter(attached, texts, "section") ?? titleZhFromSchedule(section, sections, contentById);
+      return {
+        label: section.label,
+        title: section.title,
+        titleZh,
+        state,
+        lessons: section.lessons.map((mark) => ({ id: mark.id, date: mark.date, done: mark.done })),
+        plan: state === "now" ? planOf(titleZh, section.lessons, today, contentById) : [],
+        concepts: attached.map((concept) => concept.path),
+      };
+    });
+    const marks = built.flatMap((section) => section.lessons);
+    return {
+      label: chapter.label,
+      title: chapter.title,
+      titleZh: firstFrontmatter(chapterConcepts, texts, "chapter"),
+      state: markState(marks, today),
+      sections: built,
+    };
+  });
+}
+
+async function structure(root, id, today) {
+  const base = await outline(root, id, today);
+  const course = base.courses.find((item) => item.book !== null) ?? null;
+  const contentById = new Map();
+  for (const item of base.courses) {
+    for (const lesson of item.lessons) {
+      if (!contentById.has(lesson.id)) contentById.set(lesson.id, lesson.content);
+    }
+  }
+  const texts = new Map();
+  for (const concept of base.concepts) {
+    texts.set(concept.path, (await readFile(concept.path, "utf8").catch(() => null)) ?? "");
+  }
+  const recordLines = course === null ? [] : await recordLinesOf(root, course.slug);
+  const groups = await learnedGroups(root, id, base.concepts);
+  const concepts = await conceptNodes(base.concepts, texts, groups, recordLines, course?.book ?? null, root, id);
+  const overview = course?.overview ?? null;
+  const chapters =
+    overview === null
+      ? []
+      : chapterNodes(
+          baseChaptersOf(overview),
+          overview.sections,
+          base.concepts,
+          texts,
+          course.book,
+          contentById,
+          today,
+        );
+  const current = course?.lessons.find((lesson) => lesson.date === today && !lesson.done) ?? null;
+  return {
+    subject: base.subject,
+    course: course === null ? null : { slug: course.slug, title: course.title, book: course.book },
+    today: current === null ? null : { lesson: current.id, date: current.date, content: current.content },
+    chapters,
+    concepts,
+  };
+}
+
 /** 主模块判定必须比真实路径，否则经符号链接调用时静默不执行（见 course-parse.mjs）。 */
 function isMain() {
   try {
@@ -544,7 +861,7 @@ function isMain() {
 
 if (isMain()) {
   const [command, ...args] = process.argv.slice(2);
-  const usage = "用法：node domain.mjs subjects <库根> [--json] | node domain.mjs glossary <库根> <科目id> [--json] | node domain.mjs outline <库根> <科目id> [--today YYYY-MM-DD] [--json]";
+  const usage = "用法：node domain.mjs subjects <库根> [--json] | node domain.mjs glossary <库根> <科目id> [--json] | node domain.mjs outline <库根> <科目id> [--today YYYY-MM-DD] [--json] | node domain.mjs structure <库根> <科目id> [--today YYYY-MM-DD] [--json]";
   if (!command) fail(usage);
   const positional = [];
   let today = null;
@@ -606,6 +923,27 @@ if (isMain()) {
       process.stdout.write(`${result.subject.title}（${id}）｜${result.courses.length} 门课｜${result.concepts.length} 个概念\n`);
       for (const course of result.courses) {
         process.stdout.write(`${course.title}（${course.slug}）｜${course.lessons.length} 课\n`);
+      }
+    }
+  } else if (command === "structure") {
+    if (positional.length > 2) fail(`多余参数：${positional.slice(2).join(" ")}`);
+    const id = positional[1] ?? "";
+    if (!SUBJECT_ID_RE.test(id)) fail(`科目 id 非法：${id || "缺值"}`);
+    const result = await structure(root, id, today ?? localDate());
+    if (json) {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    } else {
+      const lessons = result.chapters.reduce(
+        (sum, chapter) => sum + chapter.sections.reduce((count, section) => count + section.lessons.length, 0),
+        0,
+      );
+      process.stdout.write(
+        `${result.subject.title}（${id}）｜${result.course === null ? "没有链书的课" : result.course.title}｜${result.chapters.length} 章｜${lessons} 课次｜${Object.keys(result.concepts).length} 个概念\n`,
+      );
+      for (const chapter of result.chapters) {
+        process.stdout.write(
+          `${chapter.label} ${chapter.titleZh ?? chapter.title}｜${chapter.state}｜${chapter.sections.length} 节\n`,
+        );
       }
     }
   } else {

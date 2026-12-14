@@ -95,6 +95,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "domain.glossary":
       return typeof value.subject === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.subject);
     case "subject.outline":
+    case "subject.structure":
       return (
         typeof value.subject === "string" &&
         /^[a-z0-9][a-z0-9-]*$/.test(value.subject) &&
