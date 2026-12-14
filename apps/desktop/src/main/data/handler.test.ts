@@ -3,7 +3,7 @@
 // wiki.json and vault, then invoking the same handler the IPC layer calls.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleDataRequest } from "./handler.js";
@@ -101,6 +101,36 @@ describe("handleDataRequest", () => {
       expect(data[0]?.slug).toBe("demo");
       expect(data[0]?.title).toBe("Demo");
     }
+  });
+
+  it("sessions.trash / trashList / restore 经数据通道往返", async () => {
+    const dir = join(home, "sessions", "-tmp-x--");
+    const file = join(dir, "2026-12-01T09-00-00-000Z_a.jsonl");
+    const body = { type: "message", message: { role: "user", content: "我的会话" } };
+    touch(file, `${JSON.stringify(body)}\n`);
+
+    const trashed = await handleDataRequest({ kind: "sessions.trash", file });
+    expect(trashed.ok).toBe(true);
+    if (!trashed.ok) return;
+    const trashedFile = (trashed.data as { file: string }).file;
+    expect(existsSync(file)).toBe(false);
+
+    const listed = await handleDataRequest({ kind: "sessions.trashList", current: file });
+    expect(listed.ok).toBe(true);
+    if (listed.ok) {
+      const entries = listed.data as { file: string; title: string; daysLeft: number }[];
+      expect(entries.map((entry) => entry.file)).toEqual([trashedFile]);
+      expect(entries[0]?.title).toBe("我的会话");
+      expect(entries[0]?.daysLeft).toBe(30);
+    }
+
+    const rejected = await handleDataRequest({ kind: "sessions.trash", file: join(home, "notes.jsonl") });
+    expect(rejected).toEqual({ ok: false, code: "invalid-request", error: "这个会话文件不在可回收的位置。" });
+
+    const restored = await handleDataRequest({ kind: "sessions.restore", file: trashedFile });
+    expect(restored.ok).toBe(true);
+    if (restored.ok) expect((restored.data as { file: string }).file).toBe(file);
+    expect(existsSync(file)).toBe(true);
   });
 
   it("terms.list returns the concept links stored in course records", async () => {

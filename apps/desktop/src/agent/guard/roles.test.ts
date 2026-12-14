@@ -85,6 +85,8 @@ const rows: Row[] = [
   { what: "来源登记页（加书时按 wiki-save 建）", tool: "write", path: "wiki/knowledge/sources/2026-11-09-epp.md", expected: ["allow", "allow", "allow"] },
   { what: "来源登记页（英文目录）", tool: "write", path: "wiki/knowledge/sources/2026-11-09-epp.md", expected: ["allow", "allow", "allow"] },
   { what: "论文页（sources 下，任何会话都能建）", tool: "write", path: "wiki/knowledge/sources/2026-12-03-attention.md", expected: ["allow", "allow", "allow"] },
+  { what: "文章页（/总结成文 存 wiki/articles，任何会话都能写）", tool: "write", path: "wiki/articles/2026-12-14-closure.md", expected: ["allow", "allow", "allow"] },
+  { what: "文章页改稿（任何会话都能改）", tool: "edit", path: "wiki/articles/2026-12-14-closure.md", expected: ["allow", "allow", "allow"] },
   { what: "综合分析页（wiki-save 整理文档关系，任何会话都能跑）", tool: "write", path: "wiki/knowledge/synthesis/linker-map.md", expected: ["allow", "allow", "allow"] },
   { what: "综合分析页（英文目录）", tool: "write", path: "wiki/knowledge/synthesis/linker-map.md", expected: ["allow", "allow", "allow"] },
   { what: "实体页（wiki-save 主理）", tool: "edit", path: "wiki/knowledge/entities/math/godel.md", expected: ["allow", "allow", "allow"] },
@@ -936,6 +938,7 @@ describe("decide — domain：只读（领域总控 v0，domain.html ③）", ()
       for (const path of [
         "wiki/knowledge/concepts/programming-paradigms/010-closure.md",
         "wiki/knowledge/flashcards/discrete-math/010-variables.md",
+        "wiki/articles/2026-12-14-closure.md",
         "wiki/calendar/2026-11-15.md",
         "wiki/log.md",
         "clippings/新文章.md",
@@ -987,6 +990,10 @@ describe("decide — 书的会话（book）", () => {
 
   it("writes the shelf page like every session", () => {
     expect(write("wiki/shelf/epp.md")).toBe(true);
+  });
+
+  it("writes an article from /总结成文 like every session", () => {
+    expect(write("wiki/articles/2026-12-14-closure.md")).toBe(true);
   });
 
   it("labels the role with the book slug", () => {

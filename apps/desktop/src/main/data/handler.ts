@@ -23,6 +23,7 @@ import {
 } from "./skills.js";
 import { listReadingSources } from "./sources.js";
 import { listOtherSessions, listSessions } from "./sessions.js";
+import { sessionTrashRun } from "./session-trash.js";
 import { checkRunResponse, lastCheck } from "./check.js";
 import { courseAfterDone } from "./course-after-done.js";
 import { listStudied } from "./studied.js";
@@ -71,6 +72,8 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return { ok: true, data: lastCheck(resolveHome()) };
     case "sessions.studied":
       return { ok: true, data: listStudied(resolveHome(), request.date) };
+    case "sessions.trash": case "sessions.trashList": case "sessions.restore":
+      return sessionTrashRun(resolveHome(), request);
     case "skills.list":
       return { ok: true, data: listSkills(readSettings().disabledSkills) };
     case "skills.setEnabled":
@@ -84,9 +87,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
         discardSkill(request.name);
         return { name: request.name };
       });
-    case "update.check":
-    case "update.download":
-    case "update.install":
+    case "update.check": case "update.download": case "update.install":
       return { ok: false, code: "unknown", error: "更新请求只能由主进程处理。" };
     default:
       return handleScriptRequest(request);
@@ -96,7 +97,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
 /** Kinds the data channel answers without a skill script (or only in the main process). */
 type HandlerOnlyKind =
   | "anki.status"
-  | "sessions.list"
+  | "sessions.list" | "sessions.trash" | "sessions.trashList" | "sessions.restore"
   | "sessions.others"
   | "check.last"
   | "sessions.studied"

@@ -39,6 +39,7 @@ const emptyRules: RulePaths = {
   sources: [],
   synthesis: [],
   entities: [],
+  articles: [],
   subjects: [],
   subjectBoard: [],
   cycles: [],
