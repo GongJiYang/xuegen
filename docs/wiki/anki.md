@@ -40,7 +40,7 @@ order: 70
 
 ## 同步到 Anki
 
-**在哪、怎么用**：界面上没有「同步」按钮。卡写进卡片页后由学根跑脚本同步：收课确认制卡、书房做卡的流程里会顺带同步（`skills/wiki-save/SKILL.md`、`skills/reading/SKILL.md`）；也可以直接对学根说把卡片同步进 Anki。命令行可手跑 `node skills/wiki-save/anki-sync.mjs push <库根>`。
+**在哪、怎么用**：界面上没有「同步」按钮。卡写进卡片页后由学根用 `anki_push` 工具同步（内部跑 `anki-sync.mjs push`）：收课确认制卡、书房做卡的流程里会顺带同步（`skills/wiki-save/SKILL.md`、`skills/reading/SKILL.md`）；也可以直接对学根说把卡片同步进 Anki。统计用 `cards_info` 工具（内部跑 `flashcards.mjs stats`）。命令行可手跑 `node skills/wiki-save/anki-sync.mjs push <库根>`，仍然可用。
 **会发生什么**：脚本扫 `wiki/knowledge/flashcards/` 全部卡片页，把没有 `<!--ID:-->` 的 `Basic` 块经 AnkiConnect 写进 Anki：先 `createDeck` 保证牌组存在，再 `addNote`（标签带 `xuegen` 和页里的 `FILE TAGS`），然后把 ID 回填到块内 `END` 前。输出一行「新增 n｜关联 n｜重复 n｜失败 n｜跳过 n」：「关联」是 Anki 里早有同正面的卡、唯一匹配上后只回填 ID；「重复」是对不上唯一一张的，列出来不手改。写回 ID 的页合并记成一笔 jj。Anki 没开时报「连不上 Anki：请打开 Anki 并确认装了 AnkiConnect」。
 **规则与限制**：
 - 只同步 `Basic`；其它笔记类型记「跳过」（`skills/wiki-save/anki-sync.mjs:338-363`）。
@@ -49,9 +49,9 @@ order: 70
 - 牌组名以 `书房::` 开头时自动套「书房」牌组的预设；Anki 里没有「书房」牌组时报告 `presetMissing`（`skills/wiki-save/anki-sync.mjs:27-28,386-399`）。
 - 默认地址 `http://127.0.0.1:8765`，单次调用超时 10 秒；`--dry-run` 只列要同步的卡，不连 Anki、不写文件（`skills/wiki-save/anki-sync.mjs:24-25,607`）。
 - 写回 ID 的页合并记成一笔 jj「卡片 <日期>」（一次提交覆盖全部写回页）；库不是 jj 仓库或记账失败都不阻断，只在输出里补一句（`skills/wiki-save/anki-sync.mjs:543-545,573-581`）。
-- 数据通道里有 `cards.sync`（支持 `dryRun`，main 端超时 120 秒），但渲染层没有一处调用——同步实际由收课 / 制卡提示词驱动学根跑脚本（`apps/desktop/src/main/data/handler.ts:43,205-212`、`apps/desktop/src/shared/data-protocol.ts:694`）。
+- 数据通道里有 `cards.sync`（支持 `dryRun`，main 端超时 120 秒），但渲染层没有一处调用——同步实际由收课 / 制卡提示词驱动学根调 `anki_push` 工具（`apps/desktop/src/main/data/handler.ts:43,205-212`、`apps/desktop/src/shared/data-protocol.ts:694`）。
 
-**背后是谁**：脚本 [skills/wiki-save/anki-sync.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/anki-sync.mjs)；技能规则 [skills/wiki-save/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/SKILL.md)；数据种类 `cards.sync`（[shared/data-protocol.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)）与分派 [main/data/handler.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/handler.ts)；jj 记账 [skills/course/close/jj.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/close/jj.mjs)。
+**背后是谁**：工具 [agent/tools/anki-push-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/anki-push-tool.ts)、[agent/tools/cards-info-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/cards-info-tool.ts)；脚本 [skills/wiki-save/anki-sync.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/anki-sync.mjs)；技能规则 [skills/wiki-save/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/wiki-save/SKILL.md)；数据种类 `cards.sync`（[shared/data-protocol.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/data-protocol.ts)）与分派 [main/data/handler.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/handler.ts)；jj 记账 [skills/course/close/jj.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/close/jj.mjs)。
 **相关**：[＋ 新卡片](#新卡片) · [制卡](#制卡) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 制卡

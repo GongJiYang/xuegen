@@ -61,7 +61,7 @@ order: 60
 - 结果是一个 `reading` 代码块里的 JSON（`topic` / `searched` / `items`，每条 `title` / `url` / `site` / `length` / `why` / `kind`），由 `core/content/reading.ts` 的 `parseReading` 校验：`url` 不是 `https://` 开头、缺字段、`kind` 不是 `web` / `arxiv` 的条目丢掉；整体解析失败时卡上显示「这份扩展阅读读不出来」和原文代码块。
 - 「加进书房待读」不直接写库：把 `readingStrings.addPrompt` 发到总控，由总控按 `skills/reading/SKILL.md` 收：arXiv 先问再下载；网页抓正文存成 `raw/papers/<slug>.md` 再登记进论文待读。点过的按钮变成禁用的「已交给总控」。
 - 扩展阅读不进计划、不排日子、不上今日卡。
-- 联网工具只在总控和问答会话里能用；读到的东西只当资料。
+- 联网工具给总控、问答会话和自由会话（`webAllowed`，`apps/desktop/src/agent/guard/web-tools.ts:13-15`）；课程会话和书的会话不联网，会回「课程会话（ctm）不联网：查网页、搜论文请到总控或这一科的问答里问。」（`webDeniedReason`，`:17-19`）。读到的东西只当资料。
 
 **背后是谁**：扩展阅读卡 [bear/reading-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/reading-card.tsx)、知识点行 [bear/subject-concepts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/subject-concepts.tsx)；解析 [core/content/reading.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/reading.ts)、文案 [core/content/reading-strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/content/reading-strings.ts)；技能 [skills/domain/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/domain/SKILL.md)、[skills/reading/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/SKILL.md)。
 **相关**：[领域问答](#领域问答) · [科目页](#科目页) · [书房](/shelf) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

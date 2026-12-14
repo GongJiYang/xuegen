@@ -11,12 +11,13 @@ order: 100
 ## 侧栏找会话
 
 **在哪、怎么用**：Bear 左侧侧栏（`navStrings.label`「导航」）。上面一组是「总控 / 计划本 / 地图 / 书房 / 每日必做」（`navStrings.today`、`planbook`、`map`、`shelf`、`routine`，`apps/desktop/src/renderer/skins/bear/sidebar.tsx:181-227`），下面是「科目」文件夹，底部是「技能与设置」（`sidebar.tsx:229-300`）。搜索占一整行「搜索」，⌘K / Ctrl+K 开合（`navStrings.searchRow`；`sidebar.tsx:126-163`、`apps/desktop/src/renderer/core/nav/use-sidebar-search.ts`）；收起 / 展开用 ⌘B 或左上角 ◧（`apps/desktop/src/renderer/core/nav/use-sidebar-collapsed.ts`）。
-**会发生什么**：科目文件夹最上面是「今天 Dn 主题」或「明天 Dn 主题」的课次行（`navStrings.todayRow`/`tomorrowRow`），右边写「开课」或「接着上课」，点了打开这门课今天的会话；下面按时间列这门课以前的会话（`apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx:140-200`）。点文件夹名字打开科目页。侧栏收起时科目变成首字方块（`apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx`）。正在回答的课次行写「回答中…」（`navStrings.busy`）。只读列表，不写库、不调模型。
+**会发生什么**：科目文件夹最上面是「今天 Dn 主题」或「明天 Dn 主题」的课次行（`navStrings.todayRow`/`tomorrowRow`），右边写「开课」或「接着上课」，点了打开这门课今天的会话；下面按时间列这门课以前的会话（`apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx:140-200`）。点文件夹名字打开科目页。侧栏收起时科目变成首字方块（`apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx`）。正在回答的课次行把右边的「开课 / 接着上课」换成「回答中…」（`navStrings.busy`）并亮一个呼吸点（`bear-side-pulse`）；下面每条会话行在回答时也亮同一个点，系统开了「减少动态效果」时不闪（`apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx:176-184,220`、`skin.css` 的 `prefers-reduced-motion` 规则）。只读列表，不写库、不调模型。
 **规则与限制**：
 - **排序**：有今天 / 明天课次的文件夹在前，然后用户自建文件夹，其余按名字；「往日总控」和「其他」沉底（`apps/desktop/src/renderer/core/nav/folders.ts:309-320`）。
 - **每天一个总控会话**：今天的总控不放进文件夹列表（它就是当前页）；第二天开新的，旧的按日期进「往日总控」（`folders.ts:193-196`，另见下方「每天一个总控会话」）。
 - **领域问答进「其他」**：「问这门课」的会话不单独建文件夹，统一进「其他」（`folders.ts:233-234`）。
 - **搜索**：只按会话标题过滤各文件夹里的行和课次行，不搜正文（`filterFolders`，`folders.ts:323`）。
+- **多会话同时回答**：学根能同时答几个会话，最多 4 个（`MAX_STREAMING`，`apps/desktop/src/agent/pool.ts:8`）；切走不打断、不弹框，正在答的会话在侧栏亮呼吸点（`apps/desktop/src/renderer/core/chat/use-busy-sessions.ts`）。开满 4 个还发，会提示「已有 4 个会话在回答，等一个答完再发。」（`apps/desktop/src/agent/index.ts:180-183`）。
 - **页签快捷键失效**：⌃Tab / ⌘0 还绑在旧的页签视图上，但侧栏模式收到的 `tabs` 恒为 `null`，按了不会有反应（`apps/desktop/src/renderer/skins/bear/shell.tsx:170`、`apps/desktop/src/renderer/skins/bear/use-tab-shortcuts.ts:12`）。⌘1–⌘5 仍是「课程与计划」抽屉里五个工具的快捷键（`shell.tsx:152-166`）。
 
 **背后是谁**：侧栏 [bear/sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar.tsx)、[bear/sidebar-folders.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx)、[bear/sidebar-tiles.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx)；分组与排序 [core/nav/folders.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/folders.ts)；文案 [core/nav/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/strings.ts)。
