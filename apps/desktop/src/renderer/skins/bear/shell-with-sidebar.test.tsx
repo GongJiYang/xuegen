@@ -250,6 +250,23 @@ describe("ShellWithSidebar 页面化", () => {
     expect(container.querySelector(".bear-read")).toBeNull();
   });
 
+  it("点侧栏「回收站」后出现回收站页，标题是「回收站」", async () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({
+          control: { mood: "idle" },
+          planbook: <div className="fake-planbook" />,
+        })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="回收站"]')!);
+    const title = container.querySelector(".bear-title");
+    if (title === null) throw new Error("title bar has no title");
+    expect(title.textContent).toContain("回收站");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("trash");
+    expect(container.querySelector(".fake-planbook")).toBeNull();
+  });
+
   it("每日必做页画总控面板的 routine 块，标题是「每日必做」", async () => {
     const { container } = render(
       <ShellWithSidebar

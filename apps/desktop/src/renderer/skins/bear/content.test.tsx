@@ -133,6 +133,13 @@ describe("MermaidBlock", () => {
     expect(screen.queryByRole("button", { name: diagramStrings.save })).toBeNull();
   });
 
+  it("renders an article-saved fence as the article card", () => {
+    const { container } = render(
+      <BearContentNode node={{ kind: "article-saved", title: "一篇文章", path: "wiki/articles/x.md", words: 1200 }} />,
+    );
+    expect(container.querySelector(".bear-art")).not.toBeNull();
+  });
+
   it("opens a zoom dialog with the same diagram", async () => {
     const { container } = render(<BearContentNode node={{ kind: "mermaid", code: "flowchart TD; A-->B" }} />);
 

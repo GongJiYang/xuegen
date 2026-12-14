@@ -10,6 +10,7 @@ import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { trashStrings } from "../../core/nav/trash-strings.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 
 afterEach(cleanup);
@@ -72,6 +73,7 @@ function renderSidebar({
   onPickSession = vi.fn(),
   onOpenSubject = vi.fn(),
   subjectId = null,
+  trashCount = 0,
 }: {
   page?: NavPage;
   onPage?: (page: NavPage) => void;
@@ -84,6 +86,7 @@ function renderSidebar({
   onPickSession?: (file: string) => void;
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
+  trashCount?: number;
 } = {}) {
   return render(
     <BearSidebar
@@ -99,6 +102,7 @@ function renderSidebar({
       onPickSession={onPickSession}
       onOpenSubject={onOpenSubject}
       subjectId={subjectId}
+      trashCount={trashCount}
     />,
   );
 }
@@ -853,5 +857,27 @@ describe("BearSidebar 待答标签 (#196)", () => {
     const today = screen.getByTitle(navStrings.today);
     expect(today.querySelector(".bear-side-ask")).not.toBeNull();
     expect(today.querySelector(".bear-side-badge")).toBeNull();
+  });
+});
+
+describe("BearSidebar 回收站 (#175)", () => {
+  it("其他一节下写「回收站 · n」，点了进回收站页", async () => {
+    const onPage = vi.fn();
+    renderSidebar({ folders: [folder({ key: "other", name: navStrings.other })], trashCount: 2, onPage });
+    const row = screen.getByTitle(trashStrings.title);
+    expect(row.textContent).toBe(trashStrings.nav(2));
+
+    await userEvent.click(row);
+    expect(onPage).toHaveBeenCalledWith("trash");
+  });
+
+  it("回收站为空时只写「回收站」", () => {
+    renderSidebar({ folders: [folder({ key: "other", name: navStrings.other })], trashCount: 0 });
+    expect(screen.getByTitle(trashStrings.title).textContent).toBe(trashStrings.title);
+  });
+
+  it("没有其他会话时也留一行回收站", () => {
+    renderSidebar({ trashCount: 1 });
+    expect(screen.getByTitle(trashStrings.title).textContent).toBe(trashStrings.nav(1));
   });
 });

@@ -12,6 +12,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import katex from "katex";
 import mermaid from "mermaid";
 import type { ContentNode } from "../../core/content/nodes.js";
+import { articleStrings } from "../../core/content/article-strings.js";
 import { strings } from "../../core/strings.js";
 
 interface NodeProps {
@@ -141,6 +142,8 @@ export function BareContentNode({ node, streaming = false }: NodeProps) {
       return <MathBlock latex={node.latex} />;
     case "table":
       return <Table header={node.header} rows={node.rows} />;
+    case "article-saved":
+      return <p>{"error" in node ? node.error : articleStrings.line(node.title)}</p>;
     case "callout":
       return <BareContentNode node={{ kind: "markdown", markdown: node.body }} streaming={streaming} />;
     case "markdown":

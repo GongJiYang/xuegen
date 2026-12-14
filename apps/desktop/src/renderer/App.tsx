@@ -310,7 +310,7 @@ export function App() {
           activity={activity}
           pin={pinBoard(controller.messages)} feed={planbook.feed} answerPanel={answerPanel} onOpenAnswers={answers.open} book={bookSession.panel.view} onBookAsk={bookSession.panel.ask} onBookDigest={bookSession.panel.digest} termReader={terms.termReader}
           renderMessage={(message, thinking) => (
-            <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry} onRetract={message.id === controller.lastAnswerId ? controller.retract : undefined} onPrompt={controller.send} readOnly={controller.sessionRole?.kind === "domain"}
+            <MessageRenderer slots={skin.slots} content={skin.content} message={message} thinking={thinking} onRetry={controller.retry} onRetract={message.id === controller.lastAnswerId ? controller.retract : undefined} onPrompt={controller.send} readOnly={controller.sessionRole?.kind === "domain"} sessionFile={controller.sessionFile} lastAnswer={message.id === controller.lastAnswerId} onTrashed={control.openControl}
               exerciseStatus={(i) => answers.statusOf(message.id, i)} onExerciseOpen={(i) => answers.open(message.id, i)} />
           )}
         />

@@ -12,6 +12,7 @@ import { useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
 import { MermaidCanvas } from "./diagram-canvas.js";
 import { DiagramDialog } from "./diagram-dialog.js";
+import { ArticleCard } from "./article-card.js";
 
 export { mermaidTheme } from "./diagram-canvas.js";
 export { ContentActionsContext } from "../../core/content/actions.js";
@@ -147,6 +148,8 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
       return <MathBlock latex={node.latex} />;
     case "table":
       return <Table header={node.header} rows={node.rows} />;
+    case "article-saved":
+      return <ArticleCard node={node} />;
     case "callout":
       return (
         <div className="bear-callout" data-tone={node.calloutType}>
