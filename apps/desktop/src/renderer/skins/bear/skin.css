@@ -6080,6 +6080,8 @@
 [data-skin="bear"] .bear-mm-col[data-col="chapter"] .bear-mm-card > b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-skin="bear"] .bear-mm-col[data-col="section"] .bear-mm-card { max-width:220px; }
 [data-skin="bear"] .bear-mm-col[data-col="section"] .bear-mm-card > b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+[data-skin="bear"] .bear-mm-col[data-col="concept"] .bear-mm-card { max-width:160px; }
+[data-skin="bear"] .bear-mm-col[data-col="concept"] .bear-mm-card > b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 [data-skin="bear"] .bear-mm-card > small { font-size:12px; line-height:17px; color:var(--soft); }
 [data-skin="bear"] .bear-mm-card[data-state="done"] { border-left-color:var(--done-11); }
 [data-skin="bear"] .bear-mm-card[data-state="now"] { border-left-color:var(--warn-9); }

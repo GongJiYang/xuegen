@@ -117,6 +117,16 @@ describe("知识结构 CSS", () => {
     expect(label).toContain("overflow:hidden");
   });
 
+  it("知识点卡收窄到 160px，标题最多两行", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-col[data-col="concept"] .bear-mm-card')).toContain(
+      "max-width:160px",
+    );
+    const label = rule('[data-skin="bear"] .bear-mm-col[data-col="concept"] .bear-mm-card > b');
+    expect(label).toContain("display:-webkit-box");
+    expect(label).toContain("-webkit-line-clamp:2");
+    expect(label).toContain("overflow:hidden");
+  });
+
   it("章卡 180px，单行省略", () => {
     expect(rule('[data-skin="bear"] .bear-mm-col[data-col="chapter"] .bear-mm-card')).toContain(
       "max-width:180px",
