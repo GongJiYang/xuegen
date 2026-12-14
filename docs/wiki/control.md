@@ -6,16 +6,17 @@ order: 20
 
 > 本页对应功能清单「总控（面板各块）」一组的前 12 个功能；后 11 个见 [总控（动态与各块）](/control-blocks)。核对于 2026-12-04，代码提交 639f607。
 
-这一组是总控会话里的那一整页面板和「今天」那张卡。左半是今天、本周 / 本月、领域、总进度、书房、卡片，右半是动态和输入区；今日卡把今天要做的事按上课、阅读、复习列出来，每行右边是按钮或勾选框。
+这一组是总控会话里的那一整页面板和「今天」那张卡。左半是今天、本周 / 本月、领域、总进度、书房、卡片，右半是动态和输入区；今日卡把今天要做的事按上课、阅读、每日必做列出来，每行右边是按钮或勾选框。
 
 ## 总控会话与一页面板
 
-**在哪、怎么用**：页签条第一个「总控」（⌘0）、`/总控`（`strings.commands.control`）、会话列表里选「总控」，或今天页的「总控 →」（`strings.control.open`）。它是一个按周期记的会话，标题栏写「总控 · {周期} · 计划本」（`strings.control.title` + `strings.planbook.titleSuffix`）。
+**在哪、怎么用**：侧栏「总控」、`/总控`（`strings.commands.control`）、会话列表里选「总控」，或今天页的「总控 →」（`strings.control.open`）。它是一个按周期记的会话，标题栏写「总控 · {周期} · 计划本」（`strings.control.title` + `strings.planbook.titleSuffix`）。
 **会发生什么**：打开后左半是一整页面板：状态行，然后「今天」「本周 / 本月」「领域」，下面「总进度 / 书房 / 卡片」三列（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:146-262`）；右半是动态和输入区。面板数据都从本地数据通道读，打开页面不调模型；只有点按钮才发消息。标题栏「和总控聊 / 收起聊天」（`strings.planbook.chatShow`/`chatHide`）收起或展开右栏（`apps/desktop/src/renderer/skins/bear/shell.tsx:210-214`）。
 **规则与限制**：
 - 一个周期一个总控会话，记在设置 `controlSessions` 里；没开过就新建，已经就是这个会话时只把光标放回输入框（`apps/desktop/src/renderer/core/board/use-control-session.ts:66-83`）。
 - 总控会话里没有「课程与计划」抽屉，⌘1–⌘5 不生效；面板上的「技能与设置 / 新卡片 / 打开书房 →」把对应工具开成弹框（`apps/desktop/src/renderer/skins/bear/shell.tsx:113-124`）。
 - 面板数据来自 `cycle.overview`、`cycle.day`、`cycle.month`、`subjects.list`、`shelf.list`、`cards.stats`、`anki.status` 等；每个 kind 在 `apps/desktop/src/main/data/handler.ts` 里分派到脚本，界面不直接写库（`apps/desktop/src/main/data/handler.ts:129-279`）。
+- 总控里可以让学根查网页、搜论文：联网工具（`mcp__fetch__*`、`mcp__tavily__*`、`mcp__arxiv__*`）在总控、问答会话和自由会话里放行（`apps/desktop/src/agent/guard/web-tools.ts:3,13-15`）。要把论文收进书房，学根先问你一句再下载（`skills/reading/SKILL.md:59`）；课程会话和书的会话不联网。
 
 **背后是谁**：界面 [bear/shell.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell.tsx)、[bear/control-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel.tsx)；装配 [core/board/use-control-planbook.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-planbook.ts)、[core/board/use-control-session.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-session.ts)；数据种类 `cycle.overview`、`cycle.day`、`cycle.month`、`subjects.list`、`shelf.list`、`cards.stats`、`anki.status`。
 **相关**：[状态行](#状态行六磁贴--两条链接) · [今日卡](#今日卡逐行事项--每行按钮--撤销) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -35,11 +36,11 @@ order: 20
 
 ## 今日卡（逐行事项 + 每行按钮 + 撤销）
 
-**在哪、怎么用**：「今天」块里的白卡，标题是当日（如「C1 · 第 1 周 · 周二 · 主攻日」），右上「让总控说说」（`strings.control.card.askBrief`）。事项按「上课 / 阅读 / 复习」三组排（`strings.control.card.groups`），每行左边一个标记或勾选框、中间文字带灰副行、右边按钮；底行「想改计划，直接在右边跟总控说。」（`strings.control.card.foot`）。
-**会发生什么**：卡由本地数据算出来，打开总控会话就有，不调模型（`apps/desktop/src/renderer/core/board/control-card.ts:1-13`）。点按钮分三类：上课行的「开课 →」「开始 →」进会话，阅读行的勾选框和「读完这段」记阅读，复习行打开 Anki；各行的细节见后面各节。休息日没有课时，只出一条灰行（「明天：…」或「休息，不排任务」）再加阅读行（`apps/desktop/src/renderer/core/board/control-card.ts:366-373`）。
+**在哪、怎么用**：「今天」块里的白卡，标题是当日（如「C1 · 第 1 周 · 周二 · 主攻日」），右上「让总控说说」（`strings.control.card.askBrief`）。事项按「上课 / 阅读 / 每日必做」三组排（`strings.control.card.groups`），每行左边一个标记或勾选框、中间文字带灰副行、右边按钮；底行「想改计划，直接在右边跟总控说。」（`strings.control.card.foot`）。
+**会发生什么**：卡由本地数据算出来，打开总控会话就有，不调模型（`apps/desktop/src/renderer/core/board/control-card.ts:1-13`）。点按钮分三类：上课行的「开课 →」「开始 →」进会话，阅读行的勾选框和「读完这段」记阅读，每日必做行勾一下就记下（勾了就算今天做了，学根不管）；各行的细节见后面各节。休息日没有课时，只出一条灰行（「明天：…」或「休息，不排任务」）再加阅读行和每日必做行（`apps/desktop/src/renderer/core/board/control-card.ts:364-373`）。
 **规则与限制**：
 - 只有周期内（`day.cycle !== null`）才出卡，否则不显示（`apps/desktop/src/renderer/core/board/control-card.ts:360-362`）。
-- 组顺序固定 `lesson → read → review`（`apps/desktop/src/renderer/skins/bear/control-card.tsx:18`）；复习行休息日不出（`apps/desktop/src/renderer/core/board/control-card.ts:338-340`）。
+- 组顺序固定 `lesson → read → review`（`apps/desktop/src/renderer/skins/bear/control-card.tsx:18`）；每日必做行休息日也出（`apps/desktop/src/renderer/core/board/control-card.ts:336-350,364-373`）。
 - 写失败在卡底显示一行错误；有写入或模型在回答时所有行按钮禁用（`apps/desktop/src/renderer/core/board/use-control-card.ts:287`、`apps/desktop/src/renderer/skins/bear/control-card.tsx:155-176`）。
 - 数据来自 `cycle.day`、`calendar.month`、`shelf.today`、`shelf.list`、`anki.status`、`courses.list`（`apps/desktop/src/renderer/core/board/control-card.ts:99-120`）。
 
@@ -54,7 +55,7 @@ order: 20
 **会发生什么**：发一条简报提示词 `/skill:cycle-plan 给出今天的简报（按每日简报格式），只安排、不讲课。`（`strings.control.briefPrompt`），带动作标记 `brief`，在对话里折成一行「今日简报」（`strings.actions.brief`）。如果当前不在总控会话，先切到总控再发；回答出现在右栏动态里（`apps/desktop/src/renderer/core/board/use-control-session.ts:82-105`）。按钮本身不写库。
 **规则与限制**：
 - 简报是让学根安排、不讲课，提示词里写死（`apps/desktop/src/renderer/core/strings.ts:285`）。
-- 不在总控会话时先走切换守卫再发；切的过程中用户选「等它说完」就不发（`apps/desktop/src/renderer/core/board/use-control-session.ts:88-104`）。
+- 不在总控会话时先切到总控再发；切走不打断正在回答的会话（`apps/desktop/src/renderer/core/board/use-control-session.ts:129-161`）。
 - 模型回答中按钮禁用（`apps/desktop/src/renderer/skins/bear/control-card.tsx:208-209`、`apps/desktop/src/renderer/skins/bear/control-panel.tsx:74-79`）。
 
 **背后是谁**：界面 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)、[bear/control-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel.tsx)；动作 [core/board/use-control-session.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-session.ts)；数据种类 提示词消息（不写库）。
@@ -93,7 +94,7 @@ order: 20
 **会发生什么**：点后开一个**自由会话**（不是课程会话），发一条 `/skill:reading` 的陪读提示词（读这本书这一段，或陪读这一课时的课后读），消息在对话里折成「陪读」（`strings.actions.accompany`）。陪读会话先给这段的地图，再逐块陪着读。
 **规则与限制**：
 - 陪读只陪着读懂，不出检查题、不收课、不改书页和课程页；读完仍由用户在今日卡上自己勾（`skills/reading/SKILL.md:70-78`）。
-- 模型正在回答时先走切换守卫，用户选「等它说完」就不切（`apps/desktop/src/renderer/core/board/use-control-planbook.ts:109-116`）。
+- 模型正在回答时也能直接切走，原来的会话继续答（`apps/desktop/src/renderer/core/board/accompany.ts:20-25`；`core/chat/useChat.ts:122` 的 `guardSwitch` 现在直接执行）。
 - 已记下这段的书房行不挂「陪读 →」（`apps/desktop/src/renderer/core/board/control-card-rows.ts:100-107`）；撤销窗里也把它收起（`apps/desktop/src/renderer/core/board/control-card-pending.ts:18-42`）。
 - 提示词只有两种：书里的段用 `accompanyBookPrompt`（`/skill:reading 陪读《书名》（书房 slug）…`），课后读用 `accompanyAfterReadPrompt`（`/skill:reading 陪读「标题」（课程 X 的课后读）…`），两者都写「按 reading 技能「陪读」一节做」，原文里没有「自读 / 导读」字样（`apps/desktop/src/renderer/core/strings.ts:340-348`）。
 
