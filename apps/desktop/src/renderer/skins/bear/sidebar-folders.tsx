@@ -216,6 +216,7 @@ export function FolderView(props: {
                   {askStrings.waitingTag}
                 </span>
               )}
+              {row.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
             </button>
           ))}
           {folder.rows.length > 3 && (
