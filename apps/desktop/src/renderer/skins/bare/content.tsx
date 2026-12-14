@@ -141,6 +141,25 @@ export function BareContentNode({ node, streaming = false }: NodeProps) {
       return <MathBlock latex={node.latex} />;
     case "table":
       return <Table header={node.header} rows={node.rows} />;
+    case "reading":
+      return "error" in node ? (
+        <pre>
+          <code>{node.error}</code>
+        </pre>
+      ) : (
+        <section>
+          <p>{node.topic}</p>
+          <ul>
+            {node.items.map((item) => (
+              <li key={item.url}>
+                <a href={item.url} target="_blank" rel="noreferrer">
+                  {item.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
     case "callout":
       return <BareContentNode node={{ kind: "markdown", markdown: node.body }} streaming={streaming} />;
     case "markdown":

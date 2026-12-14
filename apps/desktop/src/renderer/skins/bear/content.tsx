@@ -20,6 +20,7 @@ import { hastToReact } from "../../core/content/hast-react.js";
 import { useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
 import { useDark } from "./use-dark.js";
+import { ReadingCard } from "./reading-card.js";
 
 interface NodeProps {
   node: ContentNode;
@@ -198,6 +199,8 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
       return <MermaidBlock code={node.code} />;
     case "math-block":
       return <MathBlock latex={node.latex} />;
+    case "reading":
+      return <ReadingCard node={node} />;
     case "table":
       return <Table header={node.header} rows={node.rows} />;
     case "callout":

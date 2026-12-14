@@ -13,6 +13,15 @@ describe("parseContent — fenced code", () => {
     expect(nodes).toEqual([{ kind: "mermaid", code: "graph TD\n  A-->B" }]);
   });
 
+  it("classifies a reading fence as a reading card", () => {
+    const nodes = parseContent(
+      '```reading\n{"topic":"全称肯定前件式","searched":"网页搜索 3 次 · arXiv 1 次","items":[]}\n```',
+    );
+    expect(nodes).toEqual([
+      { kind: "reading", topic: "全称肯定前件式", searched: "网页搜索 3 次 · arXiv 1 次", items: [] },
+    ]);
+  });
+
   it("classifies a math fence as a block formula", () => {
     const nodes = parseContent("```math\nE = mc^2\n```");
     expect(nodes).toEqual([{ kind: "math-block", latex: "E = mc^2" }]);

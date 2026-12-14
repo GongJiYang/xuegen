@@ -3,15 +3,17 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { DomainState } from "../../core/board/use-domain.js";
 import { subjectStrings } from "../../core/subject/strings.js";
+import { readingStrings } from "../../core/content/reading-strings.js";
 import type { ConceptRow } from "../../core/subject/concept-rows.js";
 import { DomainReader } from "./domain-reader.js";
 
 export function SubjectConcepts(props: {
   rows: ConceptRow[];
   domain: DomainState;
+  onAsk(question: string): void;
   renderMarkdown(markdown: string): ReactNode;
 }): ReactNode {
-  const { rows, domain, renderMarkdown } = props;
+  const { rows, domain, onAsk, renderMarkdown } = props;
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const filtered = useMemo(
@@ -32,30 +34,42 @@ export function SubjectConcepts(props: {
           <span>{subjectStrings.knowledge}</span>
           <span>{subjectStrings.cite}</span>
           <span>{subjectStrings.whichLesson}</span>
+          <span />
         </div>
         {filtered.map((row) => (
-          <button
+          <div
             key={row.path}
-            type="button"
-            className={`bear-sp-krow${domain.page?.path === row.path ? " is-on" : ""}`}
-            onClick={() => {
-              for (const section of domain.sections) {
-                const entry = section.entries.find(
-                  (candidate) => candidate.kind === "page" && candidate.path === row.path,
-                );
-                if (entry !== undefined) {
-                  domain.openPage(entry, section.label);
-                  return;
-                }
-              }
-            }}
+            className={`bear-sp-krowline${domain.page?.path === row.path ? " is-on" : ""}`}
           >
-            <span className="bear-sp-ktitle">{row.title}</span>
-            <span className={`bear-sp-cite${row.noPages ? " is-warn" : ""}`}>
-              {row.noPages ? subjectStrings.noPages : row.cites}
-            </span>
-            <span className="bear-sp-lesson">{row.lesson}</span>
-          </button>
+            <button
+              type="button"
+              className="bear-sp-krow"
+              onClick={() => {
+                for (const section of domain.sections) {
+                  const entry = section.entries.find(
+                    (candidate) => candidate.kind === "page" && candidate.path === row.path,
+                  );
+                  if (entry !== undefined) {
+                    domain.openPage(entry, section.label);
+                    return;
+                  }
+                }
+              }}
+            >
+              <span className="bear-sp-ktitle">{row.title}</span>
+              <span className={`bear-sp-cite${row.noPages ? " is-warn" : ""}`}>
+                {row.noPages ? subjectStrings.noPages : row.cites}
+              </span>
+              <span className="bear-sp-lesson">{row.lesson}</span>
+            </button>
+            <button
+              type="button"
+              className="bear-btn bear-ri-quiet"
+              onClick={() => onAsk(readingStrings.findPrompt(row.title))}
+            >
+              {readingStrings.find}
+            </button>
+          </div>
         ))}
       </div>
       <div className="bear-sp-reader">
