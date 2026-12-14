@@ -16,6 +16,7 @@ import type { ChatMessage } from "@shared/protocol.js";
 import { strings } from "../strings.js";
 import { compactStrings } from "../course-compact/strings.js";
 import { splitActionMarker, withActionMarker } from "./action-marker.js";
+import { endStrings } from "./end-strings.js";
 import { hasAnswer } from "./has-answer.js";
 
 export interface LessonAction {
@@ -24,6 +25,7 @@ export interface LessonAction {
   text: string;
   /** The ▾ menu entries; empty means the button runs its own text directly. */
   options: { label: string; text: string }[];
+  end?: true;
 }
 
 /** Count the user 收课 turns that 学根 has answered (the closes a session actually saw). */
@@ -31,7 +33,8 @@ export function closeCount(messages: readonly ChatMessage[]): number {
   let count = 0;
   for (const [index, message] of messages.entries()) {
     if (message.role !== "user") continue;
-    if (splitActionMarker(message.markdown).action !== "close") continue;
+    const action = splitActionMarker(message.markdown).action;
+    if (action !== "close" && action !== "close-finish") continue;
     if (hasAnswer(messages.slice(index + 1))) count += 1;
   }
   return count;
@@ -55,9 +58,10 @@ export function lessonActions(
 
   // Just closed: the last thing the learner asked was 收课 and 学根 answered.
   const lastUserIndex = messages.findLastIndex((message) => message.role === "user");
+  const lastAction = splitActionMarker(messages[lastUserIndex]?.markdown ?? "").action;
   const closed =
     lastUserIndex !== -1 &&
-    splitActionMarker(messages[lastUserIndex]?.markdown ?? "").action === "close" &&
+    (lastAction === "close" || lastAction === "close-finish") &&
     hasAnswer(messages.slice(lastUserIndex + 1));
   if (closed) {
     const ahead: LessonAction[] =
@@ -74,7 +78,7 @@ export function lessonActions(
     return [
       ...ahead,
       {
-        label: strings.lesson.undoClose,
+        label: lastAction === "close-finish" ? endStrings.undo : strings.lesson.undoClose,
         hint: strings.lesson.undoCloseHint,
         text: withActionMarker(strings.lesson.undoClosePrompt, "undo-close"),
         options: [],
@@ -86,17 +90,12 @@ export function lessonActions(
   const closeText = withActionMarker(strings.commands.endTodayPrompt, "close");
   return [
     {
-      label: strings.lesson.summary,
-      hint: strings.lesson.summaryHint,
-      text: withActionMarker(strings.commands.summarizePrompt, "summary"),
-      options: [],
-    },
-    cards,
-    {
-      label: strings.lesson.close,
-      hint: strings.lesson.closeHint,
-      text: closeText,
+      label: endStrings.end,
+      hint: endStrings.endHint,
+      text: "",
       options: [
+        { label: endStrings.onlySummary, text: withActionMarker(strings.commands.summarizePrompt, "summary") },
+        { label: endStrings.onlyCards, text: withActionMarker(strings.cards.draftPrompt, "cards") },
         { label: strings.lesson.closePlain, text: closeText },
         {
           label: strings.lesson.closeNoWiki,
@@ -104,6 +103,7 @@ export function lessonActions(
         },
         { label: strings.lesson.closeNoRecord, text: withActionMarker(strings.lesson.noRecordPrompt, "close-skip") },
       ],
+      end: true,
     },
   ];
 }

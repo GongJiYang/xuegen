@@ -18,6 +18,7 @@ export const ACTION_KINDS = [
   "ask",
   "close",
   "close-skip",
+  "close-finish",
   "checkpoint",
   "continue",
   "brief",

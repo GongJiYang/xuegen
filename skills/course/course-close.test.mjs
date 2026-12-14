@@ -1253,7 +1253,7 @@ jjTest("jj：commit --label 别的 → 非 0、中文报错，库、jj、暂存�
 
     const failed = await cli(["commit", staging, "--label", "收工"], { expectFail: true, env });
     assert.notEqual(failed.code, 0);
-    assert.match(failed.stderr, /--label 只能是 收课、存档点、偏好 或 讲义/);
+    assert.match(failed.stderr, /--label 只能是 收课、下课、存档点、偏好 或 讲义/);
     assert.equal(await readFile(fixture.page, "utf8"), before, "库不动");
     assert.equal(jj(["log", "--no-graph", "-T", "commit_id"]), logBefore, "jj 不多提交");
     assert.equal(existsSync(join(staging, "committed")), false, "暂存仍未提交");
@@ -1831,6 +1831,211 @@ test("shift：排期标记损坏（缺 end 标记）→ 中文报错、不留未
     // 残留暂存会挡住 stage：这里必须能正常开暂存。
     const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
     assert.ok(staging.length > 0);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+const END_ROWS = [
+  { id: "D1", date: "2026-11-09", content: "第 1 课" },
+  { id: "D2", date: "2026-11-10", content: "第 2 课" },
+  { id: "R1-D2", date: "2026-11-11", content: "复习：第 2 课" },
+  { id: "D3", date: "2026-11-12", content: "第 3 课" },
+  { id: "D4", date: "2026-11-13", content: "第 4 课" },
+];
+
+function endPage({ rows = END_ROWS, record = "### 2026-11-09-01\n\n- 讲了 §1.1。\n- 完成：D1\n\n" } = {}) {
+  return [
+    "<!-- xuegen:course-state -->",
+    "",
+    "# 离散数学（Epp）学习计划",
+    "",
+    "## This Week",
+    "",
+    "W1 · 命题逻辑",
+    "",
+    "- [ ] 讲 §1.1",
+    "",
+    "## Today",
+    "",
+    "日期：2026-11-10",
+    "",
+    "- [ ] 讲 §1.2",
+    "",
+    "## Next Session",
+    "",
+    "[[reading/epp|Epp]] §1.2。",
+    "",
+    "## 计划表（参考）",
+    "",
+    "<!-- xuegen:schedule:start rest=sun -->",
+    "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+    "|---|---|---|---|---|",
+    ...rows.map((row) => `| ${row.id} | ${row.date} | ${row.content} | — | — |`),
+    "<!-- xuegen:schedule:end -->",
+    "",
+    "## Learning Record",
+    "",
+    `${record}`,
+    "## Relationships",
+    "",
+    "- [[subjects/discrete-math|离散数学]]",
+    "",
+  ].join("\n");
+}
+
+async function makeEndVault(options) {
+  const fixture = await makeVault();
+  await chmod(fixture.page, 0o644);
+  await writeFile(fixture.page, endPage(options));
+  await chmod(fixture.page, 0o444);
+  return fixture;
+}
+
+jjTest("jj：end 今天有课次 → 骨架插在第一条记录前、jj 记「下课」、勾与排期一个都没动", async () => {
+  const fixture = await makeEndVault();
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    const result = await cliJson(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--time", "21:30"],
+      { env },
+    );
+    assert.equal(result.ok, true);
+    assert.equal(result.slug, "epp");
+    assert.deepEqual(result.lesson, { id: "D2", content: "第 2 课" });
+    assert.equal(result.heading, "### 2026-11-10-01（下课：D2 · 小结待写）");
+    assert.deepEqual(result.next, { id: "D3", date: "2026-11-12" }, "next 跳过复习行");
+    assert.equal(descriptionOf(jj), "下课 epp 2026-11-10", "jj 记「下课 <slug> <today>」");
+
+    const after = await readFile(fixture.page, "utf8");
+    assert.match(
+      after,
+      /## Learning Record\n\n### 2026-11-10-01（下课：D2 · 小结待写）\n\n- 课次：D2（第 2 课）。21:30 下课；完成判断、小结、仍待验证由学根补写。\n\n### 2026-11-09-01/,
+      "骨架在第一条记录之前，归档行之后空一行",
+    );
+    assert.equal(await mode(fixture.page), 0o444, "课程页重新上锁");
+    const stripped = after.replace(
+      "### 2026-11-10-01（下课：D2 · 小结待写）\n\n- 课次：D2（第 2 课）。21:30 下课；完成判断、小结、仍待验证由学根补写。\n\n",
+      "",
+    );
+    assert.equal(stripped, before, "This Week / Today / 计划表原样");
+    assert.match(stripped, /- \[ \] 讲 §1\.2/, "Today 的勾没被打上");
+    const entries = await closeEntries(fixture.ws);
+    assert.equal(entries.length, 1);
+    assert.ok(existsSync(join(fixture.ws, ".close", entries[0], "committed")));
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：end 当天已有 -01 → 新标题 -02；今天没课 → 取第一个未完成课次", async () => {
+  const fixture = await makeEndVault({
+    record: "### 2026-11-10-01\n\n- 早上一笔。\n\n### 2026-11-09-01\n\n- 讲了 §1.1。\n- 完成：D1\n\n",
+  });
+  try {
+    const { env } = await initJj(fixture.vault, fixture.root);
+    const first = await cliJson(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--time", "09:05"],
+      { env },
+    );
+    assert.equal(first.heading, "### 2026-11-10-02（下课：D2 · 小结待写）");
+
+    const later = await cliJson(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-20", "--time", "10:00"],
+      { env },
+    );
+    assert.deepEqual(later.lesson, { id: "D2", content: "第 2 课" });
+    assert.match(await readFile(fixture.page, "utf8"), /### 2026-11-20-01（下课：D2 · 小结待写）/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：end 没有可下课的课次 → 退出码 1、中文报错、库与 jj 都不动、不留暂存", async () => {
+  const fixture = await makeEndVault({
+    record: "### 2026-11-09-01\n\n- 全学完了。\n- 完成：D1、D2、D3、D4\n\n",
+  });
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    const logBefore = jj(["log", "--no-graph", "-T", "commit_id"]);
+    const failed = await cli(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-20"],
+      { expectFail: true, env },
+    );
+    assert.equal(failed.code, 1);
+    assert.match(failed.stderr, /这门课没有可下课的课次/);
+    assert.equal(await readFile(fixture.page, "utf8"), before, "课程页没动");
+    assert.equal(jj(["log", "--no-graph", "-T", "commit_id"]), logBefore, "jj 没有新提交");
+    assert.deepEqual(await closeEntries(fixture.ws), [], "不留未提交暂存");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：end 文本输出一行「已下课…下一节…」", async () => {
+  const fixture = await makeEndVault();
+  try {
+    const { env } = await initJj(fixture.vault, fixture.root);
+    const { stdout } = await cli(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--time", "21:30"],
+      { env },
+    );
+    assert.equal(stdout, "已下课：D2，记录骨架已写；下一节 D3 11-12\n");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：undo 认「下课」→ 撤掉最近一条下课，课程页回到下课前的样子", async () => {
+  const fixture = await makeEndVault();
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    await cliJson(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--time", "21:30"],
+      { env },
+    );
+    const endId = jj(["log", "-r", 'description(glob:"下课 epp *")', "--no-graph", "-T", "commit_id", "--limit", "1"]).trim();
+    assert.notEqual(endId, "");
+    const undone = await cliJson(["undo", fixture.vault, "epp", "--workspace", fixture.ws], { env });
+    assert.equal(undone.undone, endId);
+    assert.deepEqual(undone.restoreFiles, ["wiki/courses/epp.md"]);
+    assert.equal(await readFile(fixture.page, "utf8"), before, "骨架被撤掉");
+    assert.equal(await mode(fixture.page), 0o444);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：commit --label 下课 → jj 记「下课 <slug> <今天>」，undo 能撤它", async () => {
+  const fixture = await makeEndVault();
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws], { env });
+    const text = (await readFile(fixture.page, "utf8")).replace("[[reading/epp|Epp]] §1.2。", "[[reading/epp|Epp]] §1.3。");
+    await writeFile(join(staging, "wiki", "courses", "epp.md"), text);
+    const result = await cliJson(["commit", staging, "--label", "下课"], { env });
+    assert.equal(result.committed, true);
+    assert.equal(descriptionOf(jj), `下课 epp ${localDate()}`);
+    const undone = await cliJson(["undo", fixture.vault, "epp", "--workspace", fixture.ws], { env });
+    assert.deepEqual(undone.restoreFiles, ["wiki/courses/epp.md"]);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end：--time 不是 HH:MM → 非 0 退出、中文报错、不建暂存", async () => {
+  const fixture = await makeEndVault();
+  try {
+    const failed = await cli(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--time", "9点"],
+      { expectFail: true },
+    );
+    assert.notEqual(failed.code, 0);
+    assert.match(failed.stderr, /--time 要写成 HH:MM/);
+    assert.deepEqual(await closeEntries(fixture.ws), []);
   } finally {
     await cleanup(fixture);
   }
@@ -2669,7 +2874,7 @@ jjTest("label 的错配两边都拦：计划暂存 --label 收课、收课暂存
 
     const close = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
     const badClose = await cli(["commit", close.staging, "--label", "自报"], { expectFail: true });
-    assert.match(badClose.stderr, /--label 只能是 收课、存档点、偏好 或 讲义/);
+    assert.match(badClose.stderr, /--label 只能是 收课、下课、存档点、偏好 或 讲义/);
   } finally {
     await cleanup(fixture);
   }

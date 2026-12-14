@@ -1,0 +1,53 @@
+import {
+  Content as DropdownMenuContent,
+  Item as DropdownMenuItem,
+  Portal as DropdownMenuPortal,
+  Root as DropdownMenu,
+  Trigger as DropdownMenuTrigger,
+} from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
+import type { ComposerProps } from "../contract.js";
+import { compactStrings } from "../../core/course-compact/strings.js";
+import { endStrings } from "../../core/chat/end-strings.js";
+
+const AHEAD_LABEL = compactStrings.ahead("").split(" ")[0] ?? "";
+
+export function LessonChips({ actions, streaming }: { actions: ComposerProps["lessonActions"]; streaming: boolean }) {
+  return (
+    <span className="bear-clessons">
+      {actions.map((action) => {
+        const hover = { title: action.hint };
+        const className = action.label.startsWith(AHEAD_LABEL) ? "bear-clesson is-go" : "bear-clesson";
+        return action.options.length > 0 ? (
+          <span key={action.label} className="bear-csplit">
+            <button type="button" className={`${className} is-main`} disabled={streaming} onClick={action.run} {...hover}>
+              {action.label}
+            </button>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger
+                className={`${className} is-more`}
+                aria-label={endStrings.more(action.label)}
+                disabled={streaming}
+                {...hover}
+              >
+                ▾
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuContent className="bear-menu" align="start" sideOffset={4}>
+                  {action.options.map((option) => (
+                    <DropdownMenuItem key={option.label} onSelect={option.run}>
+                      {option.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenuPortal>
+            </DropdownMenu>
+          </span>
+        ) : (
+          <button key={action.label} type="button" className={className} disabled={streaming} onClick={action.run} {...hover}>
+            {action.label}
+          </button>
+        );
+      })}
+    </span>
+  );
+}

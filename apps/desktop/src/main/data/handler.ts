@@ -30,6 +30,7 @@ import { readWikiPage } from "./wiki-page.js";
 import { planUndoRun } from "./plan-undo.js";
 import { historyRun } from "./history.js";
 import { courseStopRun, prefsRemoveRun } from "./course-actions.js";
+import { courseEndRun } from "./course-end.js";
 import { courseCompactRun } from "./course-compact.js";
 import { cycleAcceptOf, cyclePreviewOf } from "./cycle-next.js";
 import { resolveHome } from "../../agent/environment.js";
@@ -195,12 +196,9 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
       return courseCompactRun(vault.vault, own);
     case "course.stop":
     case "course.resume":
-      return courseStopRun(
-        vault.vault,
-        own.kind === "course.stop" ? "stop" : "resume",
-        own.slug,
-        today,
-      );
+      return courseStopRun(vault.vault, own.kind === "course.stop" ? "stop" : "resume", own.slug, today);
+    case "course.end":
+      return courseEndRun(vault.vault, own.slug, own.today);
     case "prefs.remove":
       return prefsRemoveRun(vault.vault, own.subject, own.text);
     case "wiki.read":

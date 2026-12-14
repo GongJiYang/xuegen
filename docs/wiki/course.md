@@ -42,7 +42,9 @@ order: 40
 
 ## 收课
 
-**在哪、怎么用**：课程会话输入框第二排、`＋` 右边的「收课 ▾」（`bear/composer.tsx:282-327`），三项：「收课」（`strings.lesson.closePlain`）、「收课，不写概念页」（`closeNoWiki`）、「不记录，直接结束」（`closeNoRecord`）；或对学根说「今天学到这里」（`strings.topBar.todayDone`，⌘E 同效，快捷键在 `bear/shell.tsx:158-161`）。学根随后调 `course_close` 工具。
+**在哪、怎么用**：课程会话输入框第二排、`＋` 右边的主按钮「下课」（`endStrings.end`，悬停 `endHint`）；点它旁边的 ▾ 只有「只总结（不下课）」（`endStrings.onlySummary`）、「只制卡」（`onlyCards`）和手动收课三项（「收课」`strings.lesson.closePlain`、「收课，不写概念页」`closeNoWiki`、「不记录，直接结束」`closeNoRecord`）。也可以对学根说「今天学到这里」（`strings.topBar.todayDone`，⌘E 同效，快捷键在 `bear/shell.tsx:158-161`）。学根随后调 `course_close` 工具。
+
+**点「下课」会怎样**：界面先用脚本写好一条学习记录骨架（`### <日期>-NN（下课：D5 · 小结待写）`）并让 jj 记一笔「下课」，马上把带 `⟦xuegen:close-finish⟧` 的一句发给学根。学根在后台照 course 技能「下课之后」补完：按证据决定勾不勾（完成条件没满足就不勾，记录里写清还差什么）、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」规则，只列不写）。补完在后台做，可以直接切去别的会话，切会话不打断。对话里留一张「下课了 · D5」卡（`bear/end-card.tsx`、`core/chat/end-results.ts`）：已记下的时间、下一节，以及学根补完没有。
 
 **会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（勾、`Learning Record`、`Today`、`Next Session`、`Key Facts` 当前周）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
 
@@ -91,7 +93,7 @@ order: 40
 
 ## 撤销收课
 
-**在哪、怎么用**：收课回答完之后，输入区按钮换成「撤销这次收课」（`strings.lesson.undoClose`，悬停 `undoCloseHint`），旁边仍有「制卡」；也可以直接对学根说撤销这次收课。底层跑 `course_close` 的 `undo`。
+**在哪、怎么用**：下课（或手动收课）回答完之后，输入区按钮换成「撤销下课」（下课后，`endStrings.undo`）或「撤销这次收课」（手动收课后，`strings.lesson.undoClose`，悬停 `undoCloseHint`），旁边仍有「制卡」；「下课了」卡右上角也有「撤销下课」。也可以直接对学根说撤销这次收课。底层跑 `course_close` 的 `undo`。
 
 **会发生什么**：学根按这门课的 slug 找最近一条「收课 slug 日期」提交，把那次改过的已有文件恢复到收课前：课程页勾、记录、概念页补充、索引、日志、书页、科目页、看板等。那次收课**新建**的页（新概念页、卡片页）保留不删，列出来问用户要不要删；Anki 里的卡也不动。撤销本身记一笔 jj「撤销收课」。
 

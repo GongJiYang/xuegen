@@ -210,7 +210,7 @@ export function App() {
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
   const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
-  const lessonButtons = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp });
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse) });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
@@ -328,7 +328,7 @@ export function App() {
           onCloseCommands={slash.close}
           onInput={slash.update}
           focusRequest={focusRequest}
-          lessonActions={lessonButtons}
+          lessonActions={lessonButtons} lessonError={lessonError}
           compactDialog={compact.dialog}
           placeholder={kind.placeholder}
         />

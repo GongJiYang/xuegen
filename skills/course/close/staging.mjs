@@ -239,7 +239,7 @@ function checkLectureChanges(manifest, changes) {
   }
 }
 
-export function commitInternal(staging, label) {
+export function commitInternal(staging, label, date = localDate()) {
   recoverInternal(workspaceOf(staging));
   const { manifest, result } = gatherCheck(staging);
   if (!result.ok) {
@@ -310,7 +310,7 @@ export function commitInternal(staging, label) {
   const board = refreshBoard(vault);
   const jjResult = jjCommit(
     vault,
-    `${label} ${manifest.slug} ${localDate()}`,
+    `${label} ${manifest.slug} ${date}`,
     [...result.changes.map((change) => change.path), ...board.paths],
   );
   const out = { committed: true, changes: result.changes, jj: jjResult, board: board.ok ? "ok" : board.error };

@@ -20,6 +20,7 @@ import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
 import type { SlashCommand } from "../../core/commands/commands.js";
 import { clearBackToLatest, publishBackToLatest } from "./back-to-latest.js";
+import { endStrings } from "../../core/chat/end-strings.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
 afterEach(cleanup);
@@ -416,6 +417,90 @@ describe("Bear composer", () => {
     );
     expect(container.querySelector(".bear-clesson-hint")).toBeNull();
     expect(screen.getByRole("button", { name: "总结" }).getAttribute("title")).toBe("总结这一节");
+  });
+
+  it("draws 下课 as a main button and a separate ▾ menu button", () => {
+    const run = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            {
+              label: endStrings.end,
+              hint: endStrings.endHint,
+              run,
+              options: [{ label: endStrings.onlySummary, run: vi.fn() }],
+            },
+          ],
+        })}
+      />,
+    );
+    const main = screen.getByRole("button", { name: endStrings.end });
+    const more = screen.getByRole("button", { name: endStrings.more(endStrings.end) });
+    expect(main.className).toContain("bear-clesson");
+    expect(main.className).toContain("is-main");
+    expect(more.className).toContain("bear-clesson");
+    expect(more.className).toContain("is-more");
+    expect(main.getAttribute("title")).toBe(endStrings.endHint);
+    expect(more.getAttribute("title")).toBe(endStrings.endHint);
+    const split = main.parentElement;
+    expect(split?.className).toBe("bear-csplit");
+    expect(more.parentElement).toBe(split);
+    expect(main.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("ends the lesson from the 下课 main button without opening the menu", async () => {
+    const run = vi.fn();
+    const onlySummary = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            { label: endStrings.end, hint: endStrings.endHint, run, options: [{ label: endStrings.onlySummary, run: onlySummary }] },
+          ],
+        })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: endStrings.end }));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menuitem", { name: endStrings.onlySummary })).toBeNull();
+    expect(onlySummary).not.toHaveBeenCalled();
+  });
+
+  it("opens the option menu from ▾ and runs the picked option", async () => {
+    const run = vi.fn();
+    const onlySummary = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            { label: endStrings.end, hint: endStrings.endHint, run, options: [{ label: endStrings.onlySummary, run: onlySummary }] },
+          ],
+        })}
+      />,
+    );
+    const more = screen.getByRole("button", { name: endStrings.more(endStrings.end) });
+    await userEvent.click(more);
+    const item = await screen.findByRole("menuitem", { name: endStrings.onlySummary });
+    expect(run).not.toHaveBeenCalled();
+    await userEvent.click(item);
+    expect(onlySummary).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables both halves of the 下课 split while 学根 answers", () => {
+    const run = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          streaming: true,
+          lessonActions: [
+            { label: endStrings.end, hint: endStrings.endHint, run, options: [{ label: endStrings.onlySummary, run: vi.fn() }] },
+          ],
+        })}
+      />,
+    );
+    expect((screen.getByRole("button", { name: endStrings.end }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: endStrings.more(endStrings.end) }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("draws the compact dialog only when core opens one", () => {
