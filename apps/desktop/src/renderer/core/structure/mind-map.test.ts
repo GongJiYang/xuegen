@@ -12,7 +12,7 @@ describe("mindMapView", () => {
   it("默认聚焦今天那章，其余章变暗，末尾连续没学的章合成一张", () => {
     const view = mindMapView(structureFixture(), ALL);
     expect(view.root.label).toBe("离散数学");
-    expect(view.root.sub).toBe("Epp · 学过 4 课");
+    expect(view.root.sub).toBe("Epp, 5th ed · 学过 4 课");
     expect(view.focusChapter).toBe("Ch4");
     expect(labels(view.columns[0]!)).toEqual([
       "Ch1 数学语言",

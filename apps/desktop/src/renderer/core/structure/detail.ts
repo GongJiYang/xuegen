@@ -1,6 +1,8 @@
 import type { SubjectStructure, SubjectStructureConcept } from "@shared/subject-structure.js";
 import { structureStrings } from "./strings.js";
 
+const WIKILINK_RE = /\[\[([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g;
+
 export interface ConceptDetail {
   title: string;
   path: string;
@@ -22,6 +24,19 @@ export function formatLearned(learned: SubjectStructureConcept["learned"]): stri
 
 function termLabel(term: SubjectStructureConcept["terms"][number]): string {
   return term.en === null || term.en === "" ? term.term : `${term.term}（${term.en}）`;
+}
+
+function plainTarget(target: string): string {
+  const segments = target.trim().split("/");
+  const last = (segments[segments.length - 1] ?? target).replace(/^#+/, "");
+  return last.endsWith(".md") ? last.slice(0, -".md".length) : last;
+}
+
+export function plainWikiText(value: string): string {
+  return value.replace(WIKILINK_RE, (_match: string, target: string, label?: string) => {
+    const shown = (label ?? "").trim();
+    return shown === "" ? plainTarget(target) : shown;
+  });
 }
 
 function hierarchy(data: SubjectStructure, path: string): string[] {
@@ -63,13 +78,13 @@ export function conceptDetail(data: SubjectStructure, path: string): ConceptDeta
   return {
     title: concept.title,
     path: structureStrings.path(hierarchy(data, path)),
-    definition: concept.definition ?? "",
+    definition: plainWikiText(concept.definition ?? ""),
     terms: concept.terms.map(termLabel),
     pages: concept.pages ?? "",
     learned: formatLearned(concept.learned),
     deps: titles(data, concept.deps),
     usedBy: usedBy(data, path),
     cards: structureStrings.detailCards(concept.cards),
-    pending: concept.pending,
+    pending: concept.pending.map(plainWikiText),
   };
 }

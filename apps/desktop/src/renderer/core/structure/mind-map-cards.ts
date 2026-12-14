@@ -117,12 +117,20 @@ export function restCard(from: SubjectStructureChapter, to: SubjectStructureChap
   };
 }
 
+export function courseBookName(course: SubjectStructure["course"]): string | null {
+  if (course === null) return null;
+  const match = /[（(]([^（）()]+)[）)]/.exec(course.title);
+  const name = match?.[1]?.trim() ?? "";
+  return name === "" ? course.title : name;
+}
+
 export function rootCard(data: SubjectStructure): MapCard {
   const lessons = structureStrings.lessonsDone(doneLessons(data.chapters));
+  const book = courseBookName(data.course);
   return {
     key: "root",
     label: data.subject.title,
-    sub: data.course === null ? lessons : `${data.course.book} · ${lessons}`,
+    sub: book === null ? lessons : `${book} · ${lessons}`,
     state: "now",
     chips: [],
     selected: false,

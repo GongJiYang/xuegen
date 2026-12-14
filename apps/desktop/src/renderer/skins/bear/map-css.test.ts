@@ -106,4 +106,24 @@ describe("知识结构 CSS", () => {
     expect(rule('[data-skin="bear"] .bear-mm')).toContain("width:max-content");
     expect(rule('[data-skin="bear"] .bear-mm-col')).toContain("flex-direction:column");
   });
+
+  it("节卡收窄到 220px，标题最多两行", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-col[data-col="section"] .bear-mm-card')).toContain(
+      "max-width:220px",
+    );
+    const label = rule('[data-skin="bear"] .bear-mm-col[data-col="section"] .bear-mm-card > b');
+    expect(label).toContain("display:-webkit-box");
+    expect(label).toContain("-webkit-line-clamp:2");
+    expect(label).toContain("overflow:hidden");
+  });
+
+  it("章卡 180px，单行省略", () => {
+    expect(rule('[data-skin="bear"] .bear-mm-col[data-col="chapter"] .bear-mm-card')).toContain(
+      "max-width:180px",
+    );
+    const label = rule('[data-skin="bear"] .bear-mm-col[data-col="chapter"] .bear-mm-card > b');
+    expect(label).toContain("white-space:nowrap");
+    expect(label).toContain("text-overflow:ellipsis");
+    expect(label).toContain("overflow:hidden");
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conceptDetail } from "./detail.js";
+import { conceptDetail, plainWikiText } from "./detail.js";
 import { CONCEPTS, structureFixture } from "./structure-fixture.js";
 
 describe("conceptDetail", () => {
@@ -43,5 +43,37 @@ describe("conceptDetail", () => {
 
   it("没有这个概念时给 null", () => {
     expect(conceptDetail(structureFixture(), "c-missing")).toBeNull();
+  });
+
+  it("是什么和仍待验证里的链接化成纯文字", () => {
+    const data = structureFixture();
+    const concept = data.concepts[CONCEPTS.compound];
+    if (concept === undefined) throw new Error("fixture missing concept");
+    concept.definition = "见 [[wiki/x|概念页]]。";
+    concept.pending = ["见 [[#2026-12-09-01]]、[[#2026-12-07-01]]"];
+    const detail = conceptDetail(data, CONCEPTS.compound);
+    expect(detail?.definition).toBe("见 概念页。");
+    expect(detail?.pending).toEqual(["见 2026-12-09-01、2026-12-07-01"]);
+  });
+});
+
+describe("plainWikiText", () => {
+  it("带显示名的链接只留显示名", () => {
+    expect(plainWikiText("见 [[wiki/x|概念页]]。")).toBe("见 概念页。");
+  });
+
+  it("裸链接只留最后一段，去掉开头的 #", () => {
+    expect(plainWikiText("见 [[wiki/knowledge/100-ctm]]。")).toBe("见 100-ctm。");
+    expect(plainWikiText("见 [[#2026-12-09-01]]。")).toBe("见 2026-12-09-01。");
+  });
+
+  it("一句里多个链接都化掉", () => {
+    expect(plainWikiText("见 [[#2026-12-09-01]]、[[#2026-12-07-01]]。")).toBe(
+      "见 2026-12-09-01、2026-12-07-01。",
+    );
+  });
+
+  it("没有链接原样返回", () => {
+    expect(plainWikiText("逆否的方向仍写反")).toBe("逆否的方向仍写反");
   });
 });

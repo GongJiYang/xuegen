@@ -19,6 +19,9 @@ interface Lines {
 const NO_LINES: Lines = { edges: [], deps: [] };
 const EDGE_CONTROL = 0.4;
 const DEP_RISE = 36;
+const COLUMN_KINDS = ["chapter", "section", "concept"] as const;
+
+type ColumnKind = "root" | (typeof COLUMN_KINDS)[number];
 
 function rightMiddle(rect: DOMRect, base: DOMRect): Point {
   return { x: rect.right - base.left, y: rect.top - base.top + rect.height / 2 };
@@ -87,6 +90,7 @@ function CardButton(props: { card: MapCard; onPick: () => void }): ReactElement 
       data-state={card.state}
       data-selected={card.selected ? "" : undefined}
       data-dim={card.dim ? "" : undefined}
+      title={card.label}
       onClick={props.onPick}
     >
       <b>{card.label}</b>
@@ -126,8 +130,8 @@ export function StructureMap(props: {
     };
   }, [view]);
 
-  const column = (cards: MapCard[], index: number): ReactElement => (
-    <div className="bear-mm-col" key={`col-${index}`}>
+  const column = (cards: MapCard[], index: number, kind: ColumnKind): ReactElement => (
+    <div className="bear-mm-col" data-col={kind} key={`col-${index}`}>
       {cards.map((card) => (
         <CardButton key={card.key} card={card} onPick={() => onPick(card, index)} />
       ))}
@@ -144,8 +148,8 @@ export function StructureMap(props: {
           <path key={line.key} className="bear-mm-dep" d={line.d} />
         ))}
       </svg>
-      {column([view.root], 0)}
-      {view.columns.map((cards, index) => column(cards, index + 1))}
+      {column([view.root], 0, "root")}
+      {view.columns.map((cards, index) => column(cards, index + 1, COLUMN_KINDS[index] ?? "concept"))}
     </div>
   );
 }

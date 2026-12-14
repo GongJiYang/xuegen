@@ -35,7 +35,16 @@ describe("StructureMap", () => {
     const { container } = render(<StructureMap view={view()} onPick={vi.fn()} />);
     const root = card(container, "离散数学");
     expect(root.querySelector("b")?.textContent).toBe("离散数学");
-    expect(root.querySelector("small")?.textContent).toBe("Epp · 学过 4 课");
+    expect(root.querySelector("small")?.textContent).toBe("Epp, 5th ed · 学过 4 课");
+  });
+
+  it("列带列名，节卡完整标题放 title", () => {
+    const { container } = render(<StructureMap view={view()} onPick={vi.fn()} />);
+    const columns = [...container.querySelectorAll<HTMLElement>(".bear-mm-col")];
+    expect(columns[1]?.dataset.col).toBe("chapter");
+    expect(columns[2]?.dataset.col).toBe("section");
+    expect(columns[3]?.dataset.col).toBe("concept");
+    expect(card(container, "§4.5 分情况证明").getAttribute("title")).toBe("§4.5 分情况证明");
   });
 
   it("卡上带状态：学过 done、今天 now、没学 todo；没聚焦的章 dim", () => {
