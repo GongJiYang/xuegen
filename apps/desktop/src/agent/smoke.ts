@@ -6,6 +6,7 @@
  */
 
 import { createXuegenSession, listAvailableModels, readInstructions, skillsDir } from "./session.js";
+import { roleSkillFilter } from "./role-skills.js";
 import { readDisabledSkills } from "./skill-paths.js";
 
 function assert(condition: boolean, message: string): void {
@@ -18,7 +19,9 @@ function assert(condition: boolean, message: string): void {
 }
 
 async function main(): Promise<void> {
-  const { session, cwd, home, modelFallbackMessage } = await createXuegenSession({ continueRecent: true });
+  const { session, cwd, home, role, modelFallbackMessage } = await createXuegenSession({
+    continueRecent: true,
+  });
 
   try {
     console.log("Xuegen desktop smoke test");
@@ -31,10 +34,16 @@ async function main(): Promise<void> {
       .skills.map((skill) => skill.name)
       .sort();
     // Disabled skills are not loaded at all now (issue 160), so a real home
-    // with desktop.json toggles must not assert them.
-    const expected = ["article", "calendar", "course", "course-board", "teach", "wiki-save"]
-      .filter((name) => !disabled.has(name));
+    // with desktop.json toggles must not assert them. A restored session also
+    // loads only its role's skills (`roleSkillFilter` in session.ts), so the
+    // expectations follow the same filter.
+    const keep = roleSkillFilter(role);
+    const candidates = ["article", "calendar", "course", "course-board", "teach", "wiki-save"];
+    const expected = candidates.filter((name) => !disabled.has(name) && keep(name));
+    const skippedByRole = candidates.filter((name) => !disabled.has(name) && !keep(name));
     console.log(`  skills (${skillsDir}): ${skillNames.join(", ")}`);
+    console.log(`  role: ${role.kind}`);
+    if (skippedByRole.length > 0) console.log(`  skipped by role: ${skippedByRole.join(", ")}`);
     if (disabled.size > 0) console.log(`  disabled (skipped): ${[...disabled].join(", ")}`);
     for (const name of expected) {
       assert(skillNames.includes(name), `skill loaded: ${name}`);

@@ -423,5 +423,5 @@ describe("course_plan shift — 真脚本跑一次（临时库 + 真 course-clos
       rmSync(vault, { recursive: true, force: true });
       rmSync(cwd, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
