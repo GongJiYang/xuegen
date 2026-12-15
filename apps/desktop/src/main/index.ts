@@ -26,6 +26,7 @@ import type {
   HostToAgentMessage,
   IpcEnvelope,
 } from "../shared/protocol.js";
+import type { SetKeysMessage } from "../shared/model-sources.js";
 import {
   DATA_CHANNEL,
   IPC_CHANNEL,
@@ -45,6 +46,9 @@ import { handleDataRequest } from "./data/handler.js";
 import { purgeTrash } from "./data/session-trash.js";
 import { createUpdater, type Updater } from "./update.js";
 import { initialWindowSize } from "./window-size.js";
+import { electronCipher } from "./keys/electron-cipher.js";
+import { keyEnv, readKeys } from "./keys/key-store.js";
+import { setKeysHost } from "./keys/keys-run.js";
 
 /** A renderer settings request, validated at the boundary before it is applied. */
 type SettingsRequest = { action: "get" } | { action: "set"; patch: Partial<DesktopSettings> };
@@ -65,6 +69,7 @@ const DEV_DOCK_ICON = join(__dirname, "../../resources/app-icon.png");
 // Must run before `app.whenReady()`: the Dock and menu bar read the name once at
 // startup, so setting it later would leave "Electron" showing in development.
 app.setName("学根");
+if (process.env.XUEGEN_MOCK_KEYCHAIN === "1") app.commandLine.appendSwitch("use-mock-keychain");
 
 let mainWindow: BrowserWindow | null = null;
 let agentProcess: UtilityProcess | null = null;
@@ -111,6 +116,7 @@ function startAgentProcess(): void {
     stdio: "pipe",
     env: {
       ...process.env,
+      ...keyEnv(readKeys(resolveHome(), electronCipher)),
       XUEGEN_REPO_ROOT: repoRoot,
     },
   });
@@ -318,6 +324,14 @@ app.whenReady().then(() => {
   }
 
   updater = createUpdater((status) => sendToRenderer({ type: "update-status", status }));
+  setKeysHost({
+    cipher: electronCipher,
+    fetch: (url, init) => fetch(url, init),
+    notify: (env) => {
+      const message = { type: "set-keys", env } satisfies SetKeysMessage;
+      agentProcess?.postMessage(message as unknown as HostToAgentMessage);
+    },
+  });
   startAgentProcess();
   purgeExpiredTrash();
   installApplicationMenu();
