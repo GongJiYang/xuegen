@@ -10,6 +10,8 @@
 import { readFile, readdir, writeFile, stat, chmod, mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { listCourses, progressOf, toListEntry, STATE_MARKER } from "./course-parse.mjs";
+import { doneValue, parseDoneIds } from "./done-ids.mjs";
+import { scheduledLessonIds } from "./course-schedule.mjs";
 
 const READONLY_MODE = 0o444;
 const WRITABLE_MODE = 0o644;
@@ -142,7 +144,6 @@ function legacyLine(problem, ctx) {
   }
 }
 
-const LESSON_ID_RE = /(?:R\d+-)?D\d+/g;
 function learningRecordLines(text) {
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line.trim()));
@@ -153,7 +154,8 @@ function learningRecordLines(text) {
 async function archiveProblems(course, coursesDir, file) {
   const problems = [];
   const text = await readFile(file, "utf8");
-  const formatRe = new RegExp(`^- 归档：(\\d{4}) 年 (\\d{1,2}) 月的收课记录见 \\[\\[courses/${course.slug}/records/(\\d{4}-\\d{2})\\]\\] · 完成：(?:(?:R\\d+-)?D\\d+(?:、(?:R\\d+-)?D\\d+)*)?$`);
+  const knownIds = scheduledLessonIds(text);
+  const formatRe = new RegExp(`^- 归档：(\\d{4}) 年 (\\d{1,2}) 月的收课记录见 \\[\\[courses/${course.slug}/records/(\\d{4}-\\d{2})\\]\\] · 完成：.*$`);
   const archiveIds = new Set();
   for (const raw of learningRecordLines(text)) {
     const line = raw.trim();
@@ -163,7 +165,7 @@ async function archiveProblems(course, coursesDir, file) {
       problems.push({ slug: course.slug, kind: "archive-format", detail: `归档行格式不对：${line}` });
     }
     const done = /完成[:：]\s*(.+)$/.exec(line);
-    if (done) for (const id of done[1].match(LESSON_ID_RE) ?? []) archiveIds.add(id);
+    if (done) for (const id of parseDoneIds(done[1], knownIds)) archiveIds.add(id);
   }
   const recordsDir = join(coursesDir, course.slug, "records");
   const names = await readdir(recordsDir).catch(() => []);
@@ -171,8 +173,9 @@ async function archiveProblems(course, coursesDir, file) {
     const recordText = await readFile(join(recordsDir, name), "utf8").catch(() => "");
     const monthIds = new Set();
     for (const raw of recordText.split("\n")) {
-      const match = /^\s*(?:-\s*)?完成[:：]\s*(.+)$/.exec(raw);
-      if (match) for (const id of match[1].match(LESSON_ID_RE) ?? []) monthIds.add(id);
+      const value = doneValue(raw);
+      if (value === null) continue;
+      for (const id of parseDoneIds(value, knownIds)) monthIds.add(id);
     }
     for (const id of monthIds) {
       if (!archiveIds.has(id)) {

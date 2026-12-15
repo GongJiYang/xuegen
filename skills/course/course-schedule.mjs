@@ -18,6 +18,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { basename, dirname, join } from "node:path";
+import { doneIdsInLines, knownIdsOf } from "./done-ids.mjs";
 
 /** 复习间隔（学完后第 N 天）。 */
 export const REVIEW_OFFSETS = [1, 3, 7, 14];
@@ -294,19 +295,18 @@ export function readSchedule(text) {
   return { rows, rest, days, reviews, end, startIndex, endIndex };
 }
 
-const DONE_LINE_RE = /^\s*(?:-\s*)?完成[:：]\s*(.+)$/;
-const ARCHIVE_DONE_LINE_RE = /^\s*-\s*归档：.*·\s*完成[:：]\s*(.+)$/;
-const LESSON_ID_RE = /(?:R\d+-)?D\d+/g;
-
-function collectDoneIds(lines, done) {
-  for (const line of lines) {
-    const match = DONE_LINE_RE.exec(line) ?? ARCHIVE_DONE_LINE_RE.exec(line);
-    if (!match) continue;
-    for (const id of match[1].match(LESSON_ID_RE) ?? []) done.add(id);
+export function scheduledLessonIds(text) {
+  let schedule;
+  try {
+    schedule = readSchedule(text);
+  } catch {
+    return null;
   }
+  return schedule === null ? null : knownIdsOf(schedule.rows);
 }
 
 export function completedIds(text, { recordsDir } = {}) {
+  const knownIds = scheduledLessonIds(text);
   const done = new Set();
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
@@ -316,12 +316,12 @@ export function completedIds(text, { recordsDir } = {}) {
       if (/^##\s/.test(line)) break;
       section.push(line);
     }
-    collectDoneIds(section, done);
+    for (const id of doneIdsInLines(section, knownIds)) done.add(id);
   }
   if (recordsDir && existsSync(recordsDir)) {
     for (const name of readdirSync(recordsDir).sort()) {
       if (!/^\d{4}-\d{2}\.md$/.test(name)) continue;
-      collectDoneIds(readFileSync(join(recordsDir, name), "utf8").split("\n"), done);
+      for (const id of doneIdsInLines(readFileSync(join(recordsDir, name), "utf8").split("\n"), knownIds)) done.add(id);
     }
   }
   return done;

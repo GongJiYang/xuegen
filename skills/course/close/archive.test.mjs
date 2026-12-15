@@ -32,8 +32,8 @@ const B3 = block("2026-11-03-01", "D3");
 const B4 = block("2026-11-10-01", "D4");
 const B5 = block("2026-11-14-01", "D5");
 
-function coursePage({ preamble = "", records = [] } = {}) {
-  return `<!-- xuegen:course-state -->\n# 离散数学（Epp）学习计划\n\n## 计划表\n\n${SCHEDULE}\n\n## Learning Record\n\n${preamble}${records.join("\n")}\n## Relationships\n`;
+function coursePage({ preamble = "", records = [], schedule = SCHEDULE } = {}) {
+  return `<!-- xuegen:course-state -->\n# 离散数学（Epp）学习计划\n\n## 计划表\n\n${schedule}\n\n## Learning Record\n\n${preamble}${records.join("\n")}\n## Relationships\n`;
 }
 
 async function makeVault({ recordFiles = {} } = {}) {
@@ -123,7 +123,17 @@ test("已有「· 完成：D1」归档行，再挪一条完成：D3 → 那行�
   }
 });
 
-test("doneIds 只认行首独立「完成：」行并只保留 Dn / Rn-Dn", async () => {
+const DONE_ID_SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
+| 天 | 日期 | 内容 | 材料 | 完成条件 |
+|---|---|---|---|---|
+| D1 | 2026-10-20 | 第 1 课 | — | — |
+| D2 | 2026-10-27 | 第 2 课 | — | — |
+| D6 | 2026-10-28 | 第 6 课 | — | — |
+| D7 | 2026-10-29 | 第 7 课 | — | — |
+| R1-D2 | 2026-10-30 | 复习：第 2 课 | — | — |
+<!-- xuegen:schedule:end -->`;
+
+test("doneIds 只认行首独立「完成：」行，id 以排期表为准", async () => {
   const messy = [
     "### 2026-10-20-01",
     "",
@@ -135,7 +145,7 @@ test("doneIds 只认行首独立「完成：」行并只保留 Dn / Rn-Dn", asyn
   ].join("\n");
   const f = await makeVault();
   try {
-    await put(f, coursePage({ records: [messy, B4, B5] }));
+    await put(f, coursePage({ records: [messy, B4, B5], schedule: DONE_ID_SCHEDULE }));
     runArchive(f);
     const page = await staged(f, "wiki/courses/epp.md");
     assert.match(page, /- 归档：2026 年 10 月的收课记录见 \[\[courses\/epp\/records\/2026-10\]\] · 完成：D7、D1、R1-D2/);
@@ -172,6 +182,43 @@ test("CLI 端到端：stage → 写第 3 条记录 → archive --json → check 
     assert.deepEqual(archived.months, ["2026-11"]);
     const check = JSON.parse((await run(process.execPath, [CLOSE, "check", staging, "--json"])).stdout);
     assert.equal(check.ok, true, JSON.stringify(check.problems));
+  } finally {
+    await cleanup(f);
+  }
+});
+
+const L_SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
+| 天 | 日期 | 内容 | 材料 | 完成条件 |
+|---|---|---|---|---|
+| L1 | 2026-10-20 | 第 1 课 | — | — |
+| L2 | 2026-10-27 | 第 2 课 | — | — |
+| L3 | 2026-11-03 | 第 3 课 | — | — |
+| L4 | 2026-11-10 | 第 4 课 | — | — |
+| L5 | 2026-11-14 | 第 5 课 | — | — |
+| 机动 | 2026-11-17 | 机动：补进度 | — | — |
+<!-- xuegen:schedule:end -->`;
+
+test("doneIds 以排期表的 id 为准：L 编号、带括号或加粗的完成行、表外的名字都不写进归档行", async () => {
+  const f = await makeVault();
+  try {
+    const records = [
+      block("2026-10-20-01", "L1"),
+      block("2026-10-27-01", "L2（收课）"),
+      "### 2026-11-03-01\n\n- 记一笔。\n- **完成**：L3、X99、全部、机动\n",
+      block("2026-11-10-01", "L4"),
+      block("2026-11-14-01", "L5"),
+    ];
+    await put(
+      f,
+      `<!-- xuegen:course-state -->\n# 离散数学（Epp）学习计划\n\n## 计划表\n\n${L_SCHEDULE}\n\n## Learning Record\n\n${records.join("\n")}\n## Relationships\n`,
+    );
+    runArchive(f);
+    const page = await staged(f, "wiki/courses/epp.md");
+    assert.match(page, /- 归档：2026 年 10 月的收课记录见 \[\[courses\/epp\/records\/2026-10\]\] · 完成：L1、L2/);
+    assert.match(page, /- 归档：2026 年 11 月的收课记录见 \[\[courses\/epp\/records\/2026-11\]\] · 完成：L3\n/);
+    const archiveLines = page.split("\n").filter((line) => line.startsWith("- 归档："));
+    assert.equal(archiveLines.length, 2, page);
+    for (const line of archiveLines) assert.ok(!/X99|全部|机动/.test(line), line);
   } finally {
     await cleanup(f);
   }

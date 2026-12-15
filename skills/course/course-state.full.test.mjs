@@ -357,6 +357,33 @@ test("verify：归档行格式不对与 records 漏课次都报；标准格式�
   }
 });
 
+test("verify：归档行对任意课次编号方案都成立（第1讲 / L2），漏了表里的 L2 照报", async () => {
+  const schedule = `<!-- xuegen:schedule:start rest=sun -->
+| 天 | 日期 | 内容 | 材料 | 完成条件 |
+|---|---|---|---|---|
+| 第1讲 | 2026-11-04 | 第 1 课 | — | — |
+| L2 | 2026-11-11 | 第 2 课 | — | — |
+| 机动 | 2026-11-12 | 机动：补进度 | — | — |
+<!-- xuegen:schedule:end -->`;
+  const page = COURSE.replace("| 天 | 日期 | 内容 |\n|---|---|---|\n| D1 | 11-11 | 测试内容 |", schedule).replace(
+    "## Learning Record\n\n",
+    "## Learning Record\n\n- 归档：2026 年 10 月的收课记录见 [[courses/demo/records/2026-10]] · 完成：第1讲\n\n",
+  );
+  const wiki = await makeWiki({ "demo.md": page });
+  try {
+    const dir = join(wiki.coursesDir, "demo", "records");
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "2026-10.md"), "# 记录\n\n### 2026-10-01-01\n\n- 完成：第1讲、L2\n", "utf8");
+    await seal(wiki.coursesDir);
+    const result = await state("verify", wiki.coursesDir, "--json");
+    const details = JSON.parse(result.stdout).problems.map((problem) => problem.detail);
+    assert.ok(details.includes("归档行漏了 L2（见 records/2026-10.md）"), JSON.stringify(details));
+    assert.ok(!details.some((detail) => detail.startsWith("归档行格式不对")), JSON.stringify(details));
+  } finally {
+    await cleanup(wiki.root);
+  }
+});
+
 test("verify：看板文件不存在时报「不存在」，缺段落与「当前周」也报", async () => {
   const broken = COURSE.replace("## Next Session", "## Next SessionGone").replace("- 当前周：", "- 当前周X：");
   const { root, coursesDir, dash } = await makeWiki({ "demo.md": broken });

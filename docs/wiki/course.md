@@ -53,7 +53,7 @@ order: 40
 - 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
 - `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
 - 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。
-- 哪几节学完了，只认学习记录里**行首单独一行**的「完成：Dn」（含归档记录 `records/YYYY-MM.md` 里的同样行）；「未完成：D6」、句子中间的「完成：」不算，「完成：D7（收课）」只取 D7。开课顺延、科目页 ✓、排紧都用这一份（`skills/course/course-schedule.mjs` `completedIds`，#523）。
+- 哪几节学完了，只认学习记录里**行首单独一行**的「完成：…」（含归档记录 `records/YYYY-MM.md` 里的同样行）；行首可以有列表符或加粗，冒号全角半角都认；「未完成：D6」、句子中间的「完成：」不算；括号里的备注不算（「完成：D7（收课）」取 D7）。课次 id 以排期表为准：表里写 `L3`、`第3讲`、`W2-1` 就按这些认，表里没有的名字不算；没有排期表的老课程按写出来的名字算。开课顺延、科目页 ✓、排紧都用这一份（`skills/course/course-schedule.mjs` `completedIds`、`skills/course/done-ids.mjs`，#523）。
 - 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
 - 写完这次记录后 `Learning Record` 超过 2 条就 `archive`，多出的整条挪进按月归档（`skills/course/close/archive.mjs`、`skills/course/references/close.md:28`）。
 - 概念页写 4–8 个本次术语，已有同名页就补充不重建（`skills/course/SKILL.md:42`）。
