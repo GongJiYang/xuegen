@@ -22,6 +22,15 @@ function chronological(rows) {
     .map((item) => item.row);
 }
 
+function byPlannedDate(rows) {
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) =>
+      a.row.plannedDate === b.row.plannedDate ? a.index - b.index : a.row.plannedDate < b.row.plannedDate ? -1 : 1,
+    )
+    .map((item) => item.row);
+}
+
 function doneSet(done) {
   if (done instanceof Set) return done;
   return new Set(done ?? []);
@@ -57,7 +66,9 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
     nextLesson,
     todayLesson,
     plannedToday: chronological(rows.filter((row) => row.kind === "new" && date !== null && row.date === date)),
-    overdue: chronological(rows.filter((row) => row.kind === "new" && !row.done && date !== null && row.date < date)),
+    overdue: byPlannedDate(
+      rows.filter((row) => row.kind === "new" && !row.done && date !== null && row.plannedDate < date),
+    ),
     upcoming: ordered[1] ?? null,
     hasSchedule: true,
   };

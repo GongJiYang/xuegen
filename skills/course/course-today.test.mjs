@@ -62,14 +62,19 @@ test("顺延：逾期没学的那节顺延到今天，就是「今天这节」�
   assert.equal(out.upcoming.id, "D6");
   assert.equal(out.upcoming.date, "2026-11-30");
   assert.equal(out.rows.find((item) => item.id === "D5").plannedDate, "2026-11-23");
-  assert.deepEqual(out.overdue, []);
+  assert.deepEqual(out.overdue.map((item) => [item.id, item.plannedDate, item.date]), [["D5", "2026-11-23", "2026-11-25"]]);
 });
 
-test("今天之前的未学新课进 overdue，按日期升序", () => {
-  const out = lessonToday(schedule(ROWS, parseDays("", SUN)), new Set(["D1"]), "2026-11-09");
-  assert.deepEqual(out.overdue.map((item) => [item.id, item.date]), []);
-  const later = lessonToday(schedule(ROWS), new Set(["D1", "D2"]), "2026-11-17");
-  assert.deepEqual(later.overdue.map((item) => item.id), []);
+test("今天之前的未学新课进 overdue，按原排日升序，带原排日和投影日", () => {
+  const out = lessonToday(schedule(ROWS), new Set(["D1"]), "2026-11-23");
+  assert.equal(out.todayLesson.id, "D2");
+  assert.deepEqual(out.overdue.map((item) => [item.id, item.plannedDate, item.date]), [
+    ["D2", "2026-11-11", "2026-11-23"],
+    ["D3", "2026-11-16", "2026-11-25"],
+    ["D4", "2026-11-18", "2026-11-30"],
+  ]);
+  const clean = lessonToday(schedule(ROWS), firstFour, "2026-11-23");
+  assert.deepEqual(clean.overdue, []);
 });
 
 test("讲了一半的课次优先，哪怕它排得更晚；已完成的 partial 不算", () => {

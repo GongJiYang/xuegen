@@ -126,9 +126,13 @@ test("四处同口径：顺延后「今天这节」在 brief / 下课 / 周期�
 
     assert.deepEqual(
       day.lessons.map((item) => [item.course, item.id, item.done]),
-      [["epp", "D5", false]],
+      [["epp", "D6", false]],
     );
-    assert.deepEqual(day.overdue, []);
+    assert.deepEqual(
+      day.overdue.map((item) => [item.course, item.id, item.date]),
+      [["epp", "D5", "2026-11-23"]],
+    );
+    assert.equal([...day.lessons, ...day.overdue].find((item) => item.id === "D5").date, "2026-11-23");
 
     assert.equal(structure.today.lesson, "D5");
     assert.equal(structure.today.date, TODAY);

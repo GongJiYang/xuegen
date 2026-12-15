@@ -156,9 +156,8 @@ function courseView(info, today) {
  * 某天的情况。courses：loadCourses 的结果 Map<slug, { subject, role, name, rows, done, days }>。
  * guidedBooks：loadGuidedBooks 的结果 Map<subject, { slug, short, status }>（可选）。
  * lessons：这天的计划行（新课与机动，不含复习；每项带 done：已写进该课「完成：」的新课次）；overdue：这天之前、没写进「完成：」的新课次。
- * 两列都从 lessonToday 的同一份投影行取（与开课 / 收课 brief 同口径）。
  * auxBook：这天辅助科目对应的导读书 slug（没有为 null）；names 里同时放它的短名。
- * today：给了就按今天开课会做的顺延投影；不给就照课程页原样。
+ * today：给了就用顺延后的行显示 today 之后的日子，today 及以前照课程页原计划。
  */
 export function dayInfo(cycle, courses, date, guidedBooks = new Map(), today = null) {
   const base = { date, weekday: WEEKDAY_ZH[weekday(date)] };
@@ -169,10 +168,10 @@ export function dayInfo(cycle, courses, date, guidedBooks = new Map(), today = n
   const lessons = [];
   const overdue = [];
   for (const [slug, info] of courses) {
-    for (const row of courseView(info, today).rows) {
+    for (const row of today !== null && date > today ? info.rows : (info.plannedRows ?? info.rows)) {
       if (row.kind === "review") continue;
-      if (row.date === date) lessons.push({ course: slug, id: row.id, content: row.content, done: row.done });
-      else if (row.kind === "new" && row.date < date && !row.done) {
+      if (row.date === date) lessons.push({ course: slug, id: row.id, content: row.content, done: info.done.has(row.id) });
+      else if (row.kind === "new" && row.date < date && !info.done.has(row.id)) {
         overdue.push({ course: slug, id: row.id, date: row.date, content: row.content });
       }
     }
@@ -227,7 +226,7 @@ export function weekInfo(cycle, courses, date, guidedBooks = new Map(), today = 
  *   names: { slug: 短名 }, subjects: { 科目 slug: 短名 }, roles: { 课程 slug: "main" | "aux" }, cycles: [{ cycle, start, end }], recovery: ['YYYY-MM-DD'] }。
  * days 只含落在周期内的日子；lessons 是这些日子的计划行（新课与机动，不含复习；每项带 done：已写进该课「完成：」）；recovery 是路线页里恢复周落在本月的日子。
  * extra.courses：Map<周期名, loadCourses 的结果>；extra.route：parseRoute 的结果或 null。
- * extra.today：给了就按今天开课会做的顺延投影（同 dayInfo）。
+ * extra.today：给了就用顺延后的行显示 today 之后的日子，today 及以前照课程页原计划。
  */
 export function monthInfo(cycles, month, { courses = new Map(), route = null, guidedBooks = new Map(), today = null } = {}) {
   const days = {};
@@ -249,9 +248,9 @@ export function monthInfo(cycles, month, { courses = new Map(), route = null, gu
     const slot = cycle.template[weekday(date)];
     const rows = [];
     for (const [slug, info] of cycleCourseMap) {
-      for (const row of courseView(info, today).rows) {
+      for (const row of today !== null && date > today ? info.rows : (info.plannedRows ?? info.rows)) {
         if (row.kind !== "review" && row.date === date) {
-          rows.push({ course: slug, id: row.id, content: row.content, done: row.done });
+          rows.push({ course: slug, id: row.id, content: row.content, done: info.done.has(row.id) });
         }
       }
     }
