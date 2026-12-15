@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkpointPhase,
+  lastMessageTime,
   needsRefresh,
   sessionDay,
   staleCourseSession,
@@ -94,6 +95,15 @@ describe("needsRefresh", () => {
     expect(needsRefresh(file, "ctm", false, 3, 100, {})).toBe(true);
   });
 
+  it("is false when never seen and the page is older than the last message", () => {
+    expect(needsRefresh(file, "ctm", false, 3, 100, {}, 200)).toBe(false);
+    expect(needsRefresh(file, "ctm", false, 3, 200, {}, 200)).toBe(false);
+  });
+
+  it("is true when never seen and the page changed after the last message", () => {
+    expect(needsRefresh(file, "ctm", false, 3, 300, {}, 200)).toBe(true);
+  });
+
   it("is true when the course page changed since the last answer", () => {
     expect(needsRefresh(file, "ctm", false, 3, 200, { [file]: 100 })).toBe(true);
   });
@@ -105,6 +115,16 @@ describe("needsRefresh", () => {
 
   it("is false once seen even without a changedAt", () => {
     expect(needsRefresh(file, "ctm", false, 3, undefined, { [file]: 100 })).toBe(false);
+  });
+});
+
+describe("lastMessageTime", () => {
+  it("reads the last message that carries an ISO time, in ms", () => {
+    expect(lastMessageTime([])).toBeUndefined();
+    expect(lastMessageTime([{ at: "2026-11-06T12:00:00.000Z" }, {}])).toBe(Date.parse("2026-11-06T12:00:00.000Z"));
+    expect(lastMessageTime([{ at: "2026-11-06T12:00:00.000Z" }, { at: "2026-11-07T12:00:00.000Z" }])).toBe(
+      Date.parse("2026-11-07T12:00:00.000Z"),
+    );
   });
 });
 

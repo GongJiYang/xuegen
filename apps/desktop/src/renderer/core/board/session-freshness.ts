@@ -71,6 +71,7 @@ export function needsRefresh(
   messageCount: number,
   changedAt: number | undefined,
   seen: Record<string, number>,
+  lastMessageAt?: number,
 ): boolean {
   if (!sessionFile || messageCount === 0) return false;
   // 总控会话 has no course page: a release or skill edit is invisible to it, so
@@ -78,8 +79,19 @@ export function needsRefresh(
   if (isControl) return seen[sessionFile] === undefined;
   if (!activeCourse) return false;
   const last = seen[sessionFile];
-  if (last === undefined) return true;
-  return changedAt !== undefined && changedAt > last;
+  if (last !== undefined) return changedAt !== undefined && changedAt > last;
+  if (lastMessageAt === undefined) return true;
+  return changedAt !== undefined && changedAt > lastMessageAt;
+}
+
+export function lastMessageTime(messages: readonly { at?: string }[]): number | undefined {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const at = messages[index]?.at;
+    if (at === undefined) continue;
+    const time = Date.parse(at);
+    if (Number.isFinite(time)) return time;
+  }
+  return undefined;
 }
 
 /** At or above this context percent a course session offers 「先存档」. */
