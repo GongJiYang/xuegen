@@ -6651,3 +6651,5 @@
 [data-skin="bear"] .bear-keys-model input { accent-color: var(--ink); }
 [data-skin="bear"] .bear-keys-manual { flex: 1 1 160px; }
 [data-skin="bear"] .bear-keys-note { margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--soft); }
+[data-skin="bear"] .bear-menu-manage { color: var(--accent-11); }
+[data-skin="bear"] .bear-menu-label[data-down="true"] { color: var(--faint); }

@@ -91,9 +91,15 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
               date: group.date,
             })),
         );
+  const openTool = props.onOpenTool;
   const model = useMemo(
-    () => ({ models: props.models, current: props.currentModel, onSelect: props.onSelectModel }),
-    [props.models, props.currentModel, props.onSelectModel],
+    () => ({
+      models: props.models,
+      current: props.currentModel,
+      onSelect: props.onSelectModel,
+      onManage: () => openTool("skills"),
+    }),
+    [props.models, props.currentModel, props.onSelectModel, openTool],
   );
   const goPage = useCallback(
     (next: NavPage): void => {

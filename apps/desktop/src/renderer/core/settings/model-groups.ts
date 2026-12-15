@@ -1,3 +1,5 @@
+import { keysStrings } from "../keys/strings.js";
+
 /**
  * Group the composer's model menu by where each model comes from, so two
  * same-named models (official vs. a gateway) read as separate sources instead
@@ -8,6 +10,7 @@
 export interface ModelGroup {
   provider: string;
   label: string;
+  down: boolean;
   models: { provider: string; id: string; name: string }[];
 }
 
@@ -42,18 +45,22 @@ function stripSourceSuffix(name: string, label: string): string {
 export function groupModels(
   models: { provider: string; id: string; name: string }[],
   current: { provider: string } | null,
+  labels: Record<string, string> = {},
+  unreachable: ReadonlySet<string> = new Set(),
 ): ModelGroup[] {
   const groups: ModelGroup[] = [];
   const byProvider = new Map<string, ModelGroup>();
   for (const model of models) {
-    const label = PROVIDER_LABELS[model.provider] ?? model.provider;
+    const base = labels[model.provider] ?? PROVIDER_LABELS[model.provider] ?? model.provider;
+    const down = unreachable.has(model.provider);
+    const label = down ? base + keysStrings.menuUnreachable : base;
     let group = byProvider.get(model.provider);
     if (group === undefined) {
-      group = { provider: model.provider, label, models: [] };
+      group = { provider: model.provider, label, down, models: [] };
       byProvider.set(model.provider, group);
       groups.push(group);
     }
-    group.models.push({ provider: model.provider, id: model.id, name: stripSourceSuffix(model.name, label) });
+    group.models.push({ provider: model.provider, id: model.id, name: stripSourceSuffix(model.name, base) });
   }
   if (current !== null) {
     const index = groups.findIndex((group) => group.provider === current.provider);
