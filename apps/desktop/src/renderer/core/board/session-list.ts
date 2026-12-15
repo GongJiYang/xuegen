@@ -122,6 +122,13 @@ function pinHead(pin: string): string {
   return pinParts(pin).head;
 }
 
+function promptLessonId(body: string): string | null {
+  const at = body.indexOf("下次起点");
+  if (at < 0) return null;
+  const tail = body.slice(at);
+  return /(?:^|[：:（(\s])((?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/.exec(tail)?.[1] ?? null;
+}
+
 /** A lesson by course + id, first on its own day and then across every loaded date. */
 export function findLesson(
   ctx: SessionListContext,
@@ -201,8 +208,7 @@ function rowTitle(
     return strings.domain.tabTitle(title);
   }
   if (kind === "course" && meta.pin !== null) {
-    // 「离散 D2」→ the lesson id after the course's short name; a bare id keeps itself.
-    const { id } = pinParts(meta.pin);
+    const id = promptLessonId(body) ?? pinParts(meta.pin).id;
     const lesson = slug === null ? undefined : findLesson(ctx, slug, id, date);
     return lesson ? `${id} ${lesson.content}` : id;
   }

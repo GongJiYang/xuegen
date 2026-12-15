@@ -274,18 +274,17 @@ export function isDataRequest(value: unknown): value is DataRequest {
         value.ids.every((id) => typeof id === "string" && /^[0-9a-f]{8,64}$/.test(id))
       );
     case "sessions.list":
-      return typeof value.current === "string" && value.current.endsWith(".jsonl");
     case "sessions.others":
       return typeof value.current === "string" && value.current.endsWith(".jsonl");
+    case "sessions.exists":
+      return typeof value.file === "string" && value.file.endsWith(".jsonl");
     case "sessions.studied":
       return typeof value.date === "string" && isIsoDate(value.date);
     case "sessions.trash": case "sessions.trashList": case "sessions.restore":
       return isSessionTrashRequest(value);
     case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily":
       return isKeysRequest(value);
-    case "check.run":
-    case "check.last":
-    case "prefs.list":
+    case "check.run": case "check.last": case "prefs.list":
       return true;
     case "course.stop":
     case "course.resume":

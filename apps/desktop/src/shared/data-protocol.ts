@@ -697,7 +697,7 @@ export type DataRequest =
   | { kind: "subjects.list"; date: string }
   | { kind: "plan.undoable"; since: string } | { kind: "plan.undo"; since: string }
   | { kind: "history.list"; days: number } | { kind: "history.undo"; ids: string[] }
-  | { kind: "sessions.list"; current: string } | SessionTrashRequest
+  | { kind: "sessions.list"; current: string } | { kind: "sessions.exists"; file: string } | SessionTrashRequest
   | { kind: "sessions.studied"; date: string }
   | { kind: "check.run" } | { kind: "check.last" }
   | { kind: "sessions.others"; current: string }
@@ -753,7 +753,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
   "plan.undoable": PlanCommit[];
   "plan.undo": PlanUndoResult;
   "history.list": HistoryEntry[]; "history.undo": HistoryUndoResult;
-  "sessions.list": SessionMeta[];
+  "sessions.list": SessionMeta[]; "sessions.exists": boolean;
   "sessions.studied": StudiedSpan[];
   "check.run": CheckResult;
   "check.last": CheckResult | null;

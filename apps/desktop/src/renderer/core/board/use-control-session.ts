@@ -14,6 +14,7 @@ import type { DesktopSettings } from "@shared/protocol.js";
 import { compareText } from "@shared/text-order.js";
 import type { ChatController } from "../chat/useChat.js";
 import { strings } from "../strings.js";
+import * as client from "../client.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { isStaleControl } from "./control-day.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
@@ -82,6 +83,31 @@ function withOpenedControl(
   return next;
 }
 
+async function controlFileExists(file: string): Promise<boolean> {
+  try {
+    const result = await client.data({ kind: "sessions.exists", file });
+    return result.ok ? result.data : true;
+  } catch {
+    return true;
+  }
+}
+
+async function rememberOpenedControl(
+  update: (patch: SettingsPatch) => void,
+  cycleId: string,
+  remembered: string | null,
+  opened: string,
+): Promise<void> {
+  const exists = remembered === null ? false : await controlFileExists(remembered);
+  update((current) => {
+    const replaced = current.controlSessions[cycleId] ?? remembered;
+    const keep = replaced === null || replaced === opened ? replaced : replaced === remembered ? (exists ? replaced : null) : replaced;
+    return {
+      controlSessions: withOpenedControl(current.controlSessions, cycleId, keep, opened),
+    };
+  });
+}
+
 export function useControlSession(
   controller: ChatController,
   settings: DesktopSettings,
@@ -124,16 +150,7 @@ export function useControlSession(
         .then(async (opened) => {
           opening.current = false;
           if (!opened) return;
-          if (opened !== known && (known === null || controller.messages.length > 0)) {
-            update((current) => ({
-              controlSessions: withOpenedControl(
-                current.controlSessions,
-                cycleId,
-                current.controlSessions[cycleId] ?? remembered,
-                opened,
-              ),
-            }));
-          }
+          if (opened !== known) await rememberOpenedControl(update, cycleId, remembered, opened);
           if (stale) {
             const text = await handoff();
             if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
@@ -162,16 +179,7 @@ export function useControlSession(
         setActiveCourse(null);
         void controller.openSession(known, { kind: "control" }).then(async (opened) => {
           if (!opened) return;
-          if (opened !== known) {
-            update((current) => ({
-              controlSessions: withOpenedControl(
-                current.controlSessions,
-                cycleId,
-                current.controlSessions[cycleId] ?? remembered,
-                opened,
-              ),
-            }));
-          }
+          if (opened !== known) await rememberOpenedControl(update, cycleId, remembered, opened);
           if (stale) {
             const note = await handoff();
             if (note) controller.setPreface(withActionMarker(strings.control.handoffPrompt(note), "handoff"));

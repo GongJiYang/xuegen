@@ -23,6 +23,7 @@ import {
 } from "./session-list.js";
 import { otherSessions } from "../other-sessions/view.js";
 import { openCourses } from "./open-courses.js";
+import { isOldSession } from "./session-freshness.js";
 import { todayKey } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 import type { CycleResource } from "./use-cycle.js";
@@ -156,13 +157,20 @@ export function useSessionList(
       const row = [...groups, ...otherView.groups]
         .flatMap((group) => group.rows)
         .find((item) => item.file === picked);
+      const activeSlug =
+        row?.kind === "course" &&
+        row.slug !== null &&
+        row.file === settings.courseSessions[row.slug] &&
+        !isOldSession(row.file, todayKey(), new Date().getTimezoneOffset())
+          ? row.slug
+          : null;
       controller.guardSwitch(() => {
-        setActiveCourse(row?.slug ?? null);
+        setActiveCourse(activeSlug);
         void controller.openSession(picked, roleOfRow(row));
       });
       setOpen(false);
     },
-    [groups, otherView, controller, setActiveCourse],
+    [groups, otherView, controller, setActiveCourse, settings.courseSessions],
   );
 
   const courseRows = useMemo(
