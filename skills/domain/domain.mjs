@@ -13,7 +13,8 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectTerms, definitionOf } from "../course/course-terms.mjs";
-import { isValidDate, partialLessonIds } from "../course/course-schedule.mjs";
+import { completedIds, isValidDate, partialLessonIds, readSchedule } from "../course/course-schedule.mjs";
+import { lessonToday } from "../course/course-today.mjs";
 import { lessonsOfCourse, overview } from "../reading/shelf-overview.mjs";
 
 const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -815,10 +816,19 @@ async function structure(root, id, today) {
           course.book,
           today,
         );
-  const current =
-    course?.lessons.find((lesson) => lesson.date === today && !lesson.done) ??
-    course?.lessons.find((lesson) => lesson.date === today) ??
-    null;
+  let view = null;
+  if (course !== null) {
+    const text =
+      (await readFile(join(root, "wiki", "courses", `${course.slug}.md`), "utf8").catch(() => null)) ?? "";
+    let schedule = null;
+    try {
+      schedule = readSchedule(text);
+    } catch {
+      schedule = null;
+    }
+    view = lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text) });
+  }
+  const current = view === null ? null : (view.todayLesson ?? view.plannedToday.filter((row) => row.done).at(-1) ?? null);
   return {
     subject: base.subject,
     course: course === null ? null : { slug: course.slug, title: course.title, book: course.book },

@@ -14,7 +14,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, completedIds, isValidDate, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
+import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
+import { lessonToday } from "../course/course-today.mjs";
 
 const WEEKDAY_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 export const TYPES = ["深度", "整合", "低强度", "休息"];
@@ -142,12 +143,22 @@ export function subjectCourses(text) {
   return [...found].map(([slug, alias]) => ({ slug, name: alias ?? slug }));
 }
 
+function courseView(info, today) {
+  return lessonToday(
+    { rows: info.plannedRows ?? info.rows, rest: info.rest, days: info.days, end: info.end ?? null },
+    info.done,
+    today ?? null,
+    { partial: info.partial ?? new Set() },
+  );
+}
+
 /**
  * 某天的情况。courses：loadCourses 的结果 Map<slug, { subject, role, name, rows, done, days }>。
  * guidedBooks：loadGuidedBooks 的结果 Map<subject, { slug, short, status }>（可选）。
  * lessons：这天的计划行（新课与机动，不含复习；每项带 done：已写进该课「完成：」的新课次）；overdue：这天之前、没写进「完成：」的新课次。
+ * 两列都从 lessonToday 的同一份投影行取（与开课 / 收课 brief 同口径）。
  * auxBook：这天辅助科目对应的导读书 slug（没有为 null）；names 里同时放它的短名。
- * today：给了就用顺延后的行显示 today 之后的日子，today 及以前照课程页原计划。
+ * today：给了就按今天开课会做的顺延投影；不给就照课程页原样。
  */
 export function dayInfo(cycle, courses, date, guidedBooks = new Map(), today = null) {
   const base = { date, weekday: WEEKDAY_ZH[weekday(date)] };
@@ -158,10 +169,10 @@ export function dayInfo(cycle, courses, date, guidedBooks = new Map(), today = n
   const lessons = [];
   const overdue = [];
   for (const [slug, info] of courses) {
-    for (const row of today !== null && date > today ? info.rows : (info.plannedRows ?? info.rows)) {
+    for (const row of courseView(info, today).rows) {
       if (row.kind === "review") continue;
-      if (row.date === date) lessons.push({ course: slug, id: row.id, content: row.content, done: info.done.has(row.id) });
-      else if (row.kind === "new" && row.date < date && !info.done.has(row.id)) {
+      if (row.date === date) lessons.push({ course: slug, id: row.id, content: row.content, done: row.done });
+      else if (row.kind === "new" && row.date < date && !row.done) {
         overdue.push({ course: slug, id: row.id, date: row.date, content: row.content });
       }
     }
@@ -216,7 +227,7 @@ export function weekInfo(cycle, courses, date, guidedBooks = new Map(), today = 
  *   names: { slug: 短名 }, subjects: { 科目 slug: 短名 }, roles: { 课程 slug: "main" | "aux" }, cycles: [{ cycle, start, end }], recovery: ['YYYY-MM-DD'] }。
  * days 只含落在周期内的日子；lessons 是这些日子的计划行（新课与机动，不含复习；每项带 done：已写进该课「完成：」）；recovery 是路线页里恢复周落在本月的日子。
  * extra.courses：Map<周期名, loadCourses 的结果>；extra.route：parseRoute 的结果或 null。
- * extra.today：给了就用顺延后的行显示 today 之后的日子，today 及以前照课程页原计划。
+ * extra.today：给了就按今天开课会做的顺延投影（同 dayInfo）。
  */
 export function monthInfo(cycles, month, { courses = new Map(), route = null, guidedBooks = new Map(), today = null } = {}) {
   const days = {};
@@ -238,9 +249,9 @@ export function monthInfo(cycles, month, { courses = new Map(), route = null, gu
     const slot = cycle.template[weekday(date)];
     const rows = [];
     for (const [slug, info] of cycleCourseMap) {
-      for (const row of today !== null && date > today ? info.rows : (info.plannedRows ?? info.rows)) {
+      for (const row of courseView(info, today).rows) {
         if (row.kind !== "review" && row.date === date) {
-          rows.push({ course: slug, id: row.id, content: row.content, done: info.done.has(row.id) });
+          rows.push({ course: slug, id: row.id, content: row.content, done: row.done });
         }
       }
     }
@@ -310,8 +321,9 @@ export function parseRoute(text, name = "cycles/route.md") {
  * cycle（不在周期内时为 null）：{ cycle, title, start, end, plannedEnd, delayDays, week, weeks, daysLeft, next: { cycle, start } | null, subjects, auxSubjects, subjectDays }。
  *   start / end 是按主项课顺延推算的实际日期；plannedEnd 是周期页上的计划结束日，delayDays 是实际结束比计划晚的天数。
  * courses：本周期的每门课（loadCourses 的顺序）{ slug, subject, role, name, total, done, end, next: { id, date, content } | null, lessons: [{ id, date, content, done }] }，只算新课次。
+ * next 与 dayInfo / brief 同口径：取 lessonToday 的 nextLesson（今天该学的在内）；today 决定顺延投影。
  */
-export function planInfo(route, cycle, courses, date) {
+export function planInfo(route, cycle, courses, date, today = null) {
   const routeInfo = route
     ? {
         start: route.start,
@@ -349,19 +361,19 @@ export function planInfo(route, cycle, courses, date) {
     ),
   };
   const list = [...courses].map(([slug, info]) => {
-    const lessons = info.rows.filter((row) => row.kind === "new");
-    const open = lessons.filter((row) => !info.done.has(row.id));
-    const first = open[0] ?? null;
+    const view = courseView(info, today);
+    const lessons = view.rows.filter((row) => row.kind === "new");
+    const first = view.nextLesson;
     return {
       slug,
       subject: info.subject,
       role: info.role,
       name: info.name,
       total: lessons.length,
-      done: lessons.length - open.length,
+      done: lessons.filter((row) => row.done).length,
       end: lessons.length > 0 ? lessons[lessons.length - 1].date : null,
       next: first ? { id: first.id, date: first.date, content: first.content } : null,
-      lessons: lessons.map((row) => ({ id: row.id, date: row.date, content: row.content, done: info.done.has(row.id) })),
+      lessons: lessons.map((row) => ({ id: row.id, date: row.date, content: row.content, done: row.done })),
     };
   });
   return { date, route: routeInfo, cycle: cycleInfo, courses: list };
@@ -582,6 +594,9 @@ export async function loadCourses(vault, cycle, today = null) {
           rows: projectRows(schedule, done, today),
           done,
           days: schedule.days,
+          rest: schedule.rest,
+          end: schedule.end ?? null,
+          partial: partialLessonIds(text),
         });
       }
     }
@@ -620,6 +635,9 @@ export async function loadCourses(vault, cycle, today = null) {
       rows: projectRows(schedule, done, today),
       done,
       days: schedule.days,
+      rest: schedule.rest,
+      end: schedule.end ?? null,
+      partial: partialLessonIds(text),
     });
   }
   return courses;
@@ -839,7 +857,7 @@ async function main() {
       const cycles = await loadElasticCycles(vault, today);
       const cycle = findCycle(cycles, date);
       const route = shiftRoute(await loadRoute(vault), cycles);
-      info = planInfo(route, cycle, cycle ? await loadCourses(vault, cycle, today) : new Map(), date);
+      info = planInfo(route, cycle, cycle ? await loadCourses(vault, cycle, today) : new Map(), date, today);
     } catch (error) {
       fail(error.message);
     }

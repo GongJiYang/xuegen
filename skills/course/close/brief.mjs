@@ -3,7 +3,9 @@
 // 只读，不写任何文件：课程页读暂存里的副本，周期/其他课程/概念目录读正式库（manifest.vault）。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { completedIds, readSchedule } from "../course-schedule.mjs";
+import { completedIds, partialLessonIds, readSchedule } from "../course-schedule.mjs";
+import { lessonToday } from "../course-today.mjs";
+import { isArchived } from "../course-parse.mjs";
 import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-plan/cycle.mjs";
 import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
 import { afterReadParts } from "../after-plan.mjs";
@@ -24,25 +26,26 @@ function weekOfPage(text, today) {
   return null;
 }
 
-/** 今天这节与下一节：今天有课取当天，否则取最早的逾期未学一节；下一节不依赖 lesson。 */
 function lessonAndNext(text, today) {
-  const done = completedIds(text);
   const schedule = readSchedule(text);
-  let lesson = null;
-  let next = null;
-  if (schedule) {
-    const open = (row) => row.kind === "new" && !done.has(row.id);
-    const todayRow = schedule.rows.find((row) => open(row) && row.date === today);
-    const overdue = schedule.rows.filter((row) => open(row) && row.date < today).sort((a, b) => (a.date < b.date ? -1 : 1));
-    const row = todayRow ?? overdue[0] ?? null;
-    if (row) {
-      lesson = { id: row.id, date: row.date, content: row.content, material: row.material, doneWhen: row.doneWhen };
-    }
-    // next 不依赖 lesson：今天的课已完成时 lesson 为 null，模型仍要拿到下一节。
-    const after = schedule.rows.find((item) => open(item) && item.date > today && item.id !== row?.id);
-    if (after) next = { id: after.id, date: after.date, content: after.content };
+  const archived = isArchived(text);
+  if (schedule === null) {
+    return { lesson: null, next: null, plannedToday: [], reason: archived ? "已停用" : null };
   }
-  return { lesson, next };
+  const view = lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived });
+  const row = view.todayLesson ?? view.nextLesson;
+  return {
+    lesson:
+      row === null
+        ? null
+        : { id: row.id, date: row.date, content: row.content, material: row.material, doneWhen: row.doneWhen },
+    next:
+      view.upcoming === null
+        ? null
+        : { id: view.upcoming.id, date: view.upcoming.date, content: view.upcoming.content },
+    plannedToday: view.plannedToday.map((item) => ({ id: item.id, date: item.date, content: item.content, done: item.done })),
+    reason: archived ? "已停用" : null,
+  };
 }
 
 /** 取 `## <heading>` 到下一个 `## ` 之间的正文行（去空行，最多 max 行）；没有为 []。 */
@@ -112,7 +115,7 @@ export async function closeBrief(staging, manifest, today) {
   const slug = manifest.slug;
   const courseAbs = join(staging, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next } = lessonAndNext(text, today);
+  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today);
   const cycle = findCycle(await loadElasticCycles(manifest.vault), today);
   const courses = cycle ? await loadCourses(manifest.vault, cycle) : new Map();
   const count = recordBlocks(text).filter((block) => RECORD_HEADING_RE.test(block.heading)).length;
@@ -120,6 +123,8 @@ export async function closeBrief(staging, manifest, today) {
     today,
     lesson,
     next,
+    plannedToday,
+    reason,
     week: weekOfPage(text, today),
     cycleWeek: cycle ? weekOf(cycle, today) : null,
     recordId: nextRecordId(staging, slug, today, text),
@@ -134,7 +139,7 @@ export async function closeBrief(staging, manifest, today) {
 export async function openBrief(vault, slug, today) {
   const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next } = lessonAndNext(text, today);
+  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today);
   const cycle = findCycle(await loadElasticCycles(vault), today);
   const courses = cycle ? await loadCourses(vault, cycle) : new Map();
   const subject = subjectOf(text);
@@ -143,6 +148,8 @@ export async function openBrief(vault, slug, today) {
     today,
     lesson,
     next,
+    plannedToday,
+    reason,
     role: courses.get(slug)?.role ?? null,
     cycleWeek: cycle ? weekOf(cycle, today) : null,
     keyFacts: sectionLines(text, "Key Facts", 15),

@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import { lessonToday } from "./course-today.mjs";
+import { parseDays, parseRest, partialLessonIds, renderTable } from "./course-schedule.mjs";
+
+const exec = promisify(execFile);
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "course-today.mjs");
+const SUN = parseRest("sun");
+const MW = parseDays("mon,wed", SUN);
+
+const row = (id, date, kind = "new", content = `${id} 的内容`) => ({ id, date, kind, content, material: "—", doneWhen: "—" });
+const schedule = (rows, days = MW) => ({ rows, rest: SUN, days, end: null });
+const ids = (rows) => rows.map((item) => item.id);
+const page = (table, record = "") => `# 课\n\n## 计划表\n\n${table}\n\n## Learning Record\n\n${record}\n`;
+
+const ROWS = [
+  row("D1", "2026-11-09"),
+  row("D2", "2026-11-11"),
+  row("D3", "2026-11-16"),
+  row("D4", "2026-11-18"),
+  row("D5", "2026-11-23"),
+  row("D6", "2026-11-25"),
+];
+const firstFour = new Set(["D1", "D2", "D3", "D4"]);
+
+test("基本：今天排期日那一节是「今天这节」，它之后是「下一节」", () => {
+  const out = lessonToday(schedule(ROWS), firstFour, "2026-11-23");
+  assert.equal(out.hasSchedule, true);
+  assert.equal(out.nextLesson.id, "D5");
+  assert.equal(out.nextLesson.date, "2026-11-23");
+  assert.equal(out.todayLesson.id, "D5");
+  assert.equal(out.upcoming.id, "D6");
+  assert.deepEqual(ids(out.plannedToday), ["D5"]);
+  assert.deepEqual(out.plannedToday.map((item) => item.done), [false]);
+  assert.deepEqual(out.overdue, []);
+  assert.deepEqual(ids(out.rows), ["D1", "D2", "D3", "D4", "D5", "D6"]);
+  assert.equal(out.rows[4].plannedDate, "2026-11-23");
+});
+
+test("今天那节已学完：todayLesson 为 null，plannedToday 带 done，下一节照给", () => {
+  const out = lessonToday(schedule(ROWS), new Set([...firstFour, "D5"]), "2026-11-23");
+  assert.equal(out.nextLesson.id, "D6");
+  assert.equal(out.todayLesson, null);
+  assert.deepEqual(out.plannedToday.map((item) => [item.id, item.done]), [["D5", true]]);
+  assert.equal(out.upcoming, null);
+  assert.deepEqual(out.overdue, []);
+});
+
+test("顺延：逾期没学的那节顺延到今天，就是「今天这节」，不是它后面那节", () => {
+  const out = lessonToday(schedule(ROWS), firstFour, "2026-11-25");
+  assert.deepEqual(ids(out.rows.filter((item) => item.kind === "new")), ["D1", "D2", "D3", "D4", "D5", "D6"]);
+  assert.equal(out.nextLesson.id, "D5");
+  assert.equal(out.nextLesson.date, "2026-11-25");
+  assert.equal(out.todayLesson.id, "D5");
+  assert.equal(out.upcoming.id, "D6");
+  assert.equal(out.upcoming.date, "2026-11-30");
+  assert.equal(out.rows.find((item) => item.id === "D5").plannedDate, "2026-11-23");
+  assert.deepEqual(out.overdue, []);
+});
+
+test("今天之前的未学新课进 overdue，按日期升序", () => {
+  const out = lessonToday(schedule(ROWS, parseDays("", SUN)), new Set(["D1"]), "2026-11-09");
+  assert.deepEqual(out.overdue.map((item) => [item.id, item.date]), []);
+  const later = lessonToday(schedule(ROWS), new Set(["D1", "D2"]), "2026-11-17");
+  assert.deepEqual(later.overdue.map((item) => item.id), []);
+});
+
+test("讲了一半的课次优先，哪怕它排得更晚；已完成的 partial 不算", () => {
+  const rows = [row("L1", "2026-11-09"), row("L2", "2026-11-11"), row("第3讲", "2026-11-16")];
+  const plain = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11");
+  assert.equal(plain.nextLesson.id, "L2");
+  assert.equal(plain.todayLesson.id, "L2");
+  assert.equal(plain.upcoming.id, "第3讲");
+
+  const partial = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11", { partial: new Set(["第3讲"]) });
+  assert.equal(partial.nextLesson.id, "第3讲");
+  assert.equal(partial.todayLesson, null, "排在今天之后，今天不学");
+  assert.equal(partial.upcoming.id, "L2");
+
+  const bothDone = lessonToday(schedule(rows), new Set(["L1", "第3讲"]), "2026-11-11", { partial: new Set(["第3讲"]) });
+  assert.equal(bothDone.nextLesson.id, "L2");
+});
+
+test("partial 从 Learning Record 派生：点了名没写「完成」算，写了「完成」不算，勾选不影响", () => {
+  const rows = [row("L1", "2026-11-09"), row("L2", "2026-11-11"), row("第3讲", "2026-11-16")];
+  const table = renderTable(rows, SUN, MW, "anki");
+  const open = page(table, "### 2026-11-16-01（收课：第3讲 · 开头）\n\n- 讲了前半，还差练习。\n");
+  const opened = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11", { partial: partialLessonIds(open) });
+  assert.equal(opened.nextLesson.id, "第3讲", "任意编号都认，不依赖 D\\d+");
+
+  const closed = page(table, "### 2026-11-16-01（收课：第3讲 · 开头）\n\n- 讲了前半。\n- 完成：第3讲\n");
+  const finished = lessonToday(schedule(rows), new Set(["L1", "第3讲"]), "2026-11-11", { partial: partialLessonIds(closed) });
+  assert.equal(finished.nextLesson.id, "L2");
+
+  const checked = page(table, "### 2026-11-09-01\n\n- 完成：L1\n").replace(
+    "## Learning Record",
+    "## This Week\n\n- [x] 第3讲\n\n## Learning Record",
+  );
+  assert.deepEqual([...partialLessonIds(checked)], [], "勾选不再影响 partial");
+});
+
+test("复习行 R1-L1 与机动行不算课次，任意编号原样透传", () => {
+  const rows = [
+    row("A-1", "2026-11-09", "new", "Ch1：起点"),
+    row("R1-A-1", "2026-11-10", "review", "复习：起点"),
+    row("机动", "2026-11-11", "flex", "机动：补进度"),
+    row("第3讲", "2026-11-16", "new", "Ch3：第三讲"),
+  ];
+  const out = lessonToday(schedule(rows), new Set(["A-1"]), "2026-11-16");
+  assert.equal(out.nextLesson.id, "第3讲");
+  assert.equal(out.todayLesson.id, "第3讲");
+  assert.equal(out.upcoming, null);
+  assert.deepEqual(ids(out.plannedToday), ["第3讲"]);
+  assert.deepEqual(ids(out.overdue), []);
+  assert.deepEqual(out.rows.filter((item) => item.kind === "new").map((item) => item.id), ["A-1", "第3讲"]);
+});
+
+test("没有排期表：全部为空并带 hasSchedule:false", () => {
+  const out = lessonToday(null, new Set(["D1"]), "2026-11-23");
+  assert.deepEqual(out, {
+    rows: [],
+    nextLesson: null,
+    todayLesson: null,
+    plannedToday: [],
+    overdue: [],
+    upcoming: null,
+    hasSchedule: false,
+  });
+});
+
+test("停用的课不给出课次，排期行照旧返回", () => {
+  const out = lessonToday(schedule(ROWS), firstFour, "2026-11-23", { archived: true });
+  assert.equal(out.nextLesson, null);
+  assert.equal(out.todayLesson, null);
+  assert.equal(out.upcoming, null);
+  assert.deepEqual(out.plannedToday, []);
+  assert.equal(out.hasSchedule, true);
+  assert.equal(out.rows.length, 6);
+});
+
+test("休息日：今天不消费课次，下一节照给", () => {
+  const out = lessonToday(schedule(ROWS), new Set(["D1", "D2"]), "2026-11-15");
+  assert.equal(out.todayLesson, null);
+  assert.equal(out.nextLesson.id, "D3");
+  assert.equal(out.nextLesson.date, "2026-11-16");
+  assert.deepEqual(out.plannedToday, []);
+});
+
+test("额外上课日：排期行落在非 days 的星期，就是那天这节", () => {
+  const rows = [row("D1", "2026-11-09"), row("X1", "2026-11-13"), row("D2", "2026-11-16")];
+  const out = lessonToday(schedule(rows), new Set(["D1"]), "2026-11-13");
+  assert.equal(out.nextLesson.id, "X1");
+  assert.equal(out.todayLesson.id, "X1");
+  assert.equal(out.upcoming.id, "D2");
+});
+
+test("跨月：上月最后一节学完，本月第一节是今天这节", () => {
+  const rows = [row("D1", "2026-11-30"), row("D2", "2026-12-02")];
+  const out = lessonToday(schedule(rows), new Set(["D1"]), "2026-12-02");
+  assert.equal(out.todayLesson.id, "D2");
+  assert.equal(out.rows.find((item) => item.id === "D2").plannedDate, "2026-12-02");
+});
+
+test("刚建还没上过：下一节是第一节，今天没排就 todayLesson 为 null", () => {
+  const rows = [row("D1", "2026-12-07"), row("D2", "2026-12-09")];
+  const out = lessonToday(schedule(rows), new Set(), "2026-12-01");
+  assert.equal(out.nextLesson.id, "D1");
+  assert.equal(out.todayLesson, null);
+  assert.equal(out.upcoming.id, "D2");
+  assert.deepEqual(out.overdue, []);
+});
+
+test("全部完成：没有下一节，今天排过的那节只出现在 plannedToday", () => {
+  const out = lessonToday(schedule(ROWS), new Set(ids(ROWS)), "2026-11-25");
+  assert.equal(out.nextLesson, null);
+  assert.equal(out.todayLesson, null);
+  assert.equal(out.upcoming, null);
+  assert.deepEqual(out.plannedToday.map((item) => [item.id, item.done]), [["D6", true]]);
+  assert.deepEqual(out.overdue, []);
+});
+
+test("CLI：输出今天这节 / 下一节 / plannedToday；没有排期标记时 hasSchedule 为 false", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-today-"));
+  try {
+    const file = join(dir, "c.md");
+    const table = renderTable(ROWS, SUN, MW, "anki");
+    await writeFile(file, page(table, "### 2026-11-18-01\n\n- 完成：D1、D2、D3、D4\n"));
+    const { stdout } = await exec(process.execPath, [SCRIPT, file, "--today", "2026-11-23", "--json"]);
+    const out = JSON.parse(stdout);
+    assert.equal(out.todayLesson.id, "D5");
+    assert.equal(out.nextLesson.id, "D5");
+    assert.equal(out.upcoming.id, "D6");
+    assert.deepEqual(out.plannedToday.map((item) => item.id), ["D5"]);
+    assert.equal(out.rows.find((item) => item.id === "D2").done, true);
+
+    const bare = join(dir, "bare.md");
+    await writeFile(bare, "# 没有排期\n");
+    const empty = JSON.parse((await exec(process.execPath, [SCRIPT, bare, "--today", "2026-11-23", "--json"])).stdout);
+    assert.equal(empty.hasSchedule, false);
+    assert.equal(empty.todayLesson, null);
+
+    const plain = await exec(process.execPath, [SCRIPT, file, "--today", "2026-11-23"]);
+    assert.match(plain.stdout, /D5/);
+    assert.match(plain.stdout, /D6/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

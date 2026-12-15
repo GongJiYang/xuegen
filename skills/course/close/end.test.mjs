@@ -87,12 +87,12 @@ test("endStaged：当天已有 -01 → 新标题 -02；暂存 records 里的当�
   }
 });
 
-test("endStaged：今天没有课次 → 取第一个没完成的课次（已学的不算）", async () => {
+test("endStaged：今天没有课次 → 逾期那节顺延到今天下课，下一节按同一份投影给日期", async () => {
   const fixture = await makeStaging();
   try {
     const out = endStaged(fixture.staging, "2026-11-20", "22:00");
     assert.deepEqual(out.lesson, { id: "D2", content: "第 2 课" });
-    assert.deepEqual(out.next, { id: "D3", date: "2026-11-12" });
+    assert.deepEqual(out.next, { id: "D3", date: "2026-11-23" });
     assert.match(await readFile(fixture.file, "utf8"), /### 2026-11-20-01（下课：D2 · 小结待写）/);
   } finally {
     await rm(fixture.root, { recursive: true, force: true });

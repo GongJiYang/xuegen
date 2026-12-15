@@ -945,7 +945,7 @@ async function writeProjectVault(vault) {
   await writeFile(join(vault, "wiki", "courses", "b.md"), courseText(PROJ_B, B_DAYS, "### 2026-11-19-01\n完成：D1、D2、D3、D4"));
 }
 
-test("CLI: --today 按内存顺延显示今天之后的课；今天及以前照原计划；不写文件", async () => {
+test("CLI: --today 按内存顺延统一显示（今天及以前也用投影行）；不写文件", async () => {
   const vault = await mkdtemp(join(tmpdir(), "cycle-today-"));
   try {
     await writeProjectVault(vault);
@@ -979,7 +979,7 @@ test("CLI: --today 按内存顺延显示今天之后的课；今天及以前照�
 
     const todayDay = JSON.parse((await run("node", [SCRIPT, "day", vault, "--date", "2026-11-27", "--today", "2026-11-27", "--json"])).stdout);
     assert.deepEqual(todayDay.lessons, []);
-    assert.deepEqual(todayDay.overdue.map((item) => [item.course, item.id, item.date]), [["a", "D4", "2026-11-18"], ["a", "D5", "2026-11-23"], ["a", "D6", "2026-11-25"]]);
+    assert.deepEqual(todayDay.overdue, [], "顺延把没学的整体推到 11-30 之后，今天没有逾期");
 
     const nextDay = JSON.parse((await run("node", [SCRIPT, "day", vault, "--date", "2026-11-30", "--today", "2026-11-27", "--json"])).stdout);
     assert.deepEqual(nextDay.lessons.map((item) => [item.course, item.id, item.done]), [["a", "D4", false]]);
@@ -989,7 +989,7 @@ test("CLI: --today 按内存顺延显示今天之后的课；今天及以前照�
     assert.deepEqual(dec.lessons["2026-12-02"].map((item) => [item.course, item.id]), [["a", "D5"]]);
     assert.deepEqual(dec.lessons["2026-12-23"].map((item) => [item.course, item.id]), [["a", "D11"]]);
     const nov = JSON.parse((await run("node", [SCRIPT, "month", vault, "2026-11", "--today", "2026-11-27", "--json"])).stdout);
-    assert.deepEqual(nov.lessons["2026-11-18"].map((item) => [item.course, item.id]), [["a", "D4"]]);
+    assert.equal(nov.lessons["2026-11-18"], undefined, "D4 顺延后不在原排日");
     assert.deepEqual(nov.lessons["2026-11-30"].map((item) => [item.course, item.id]), [["a", "D4"]]);
 
     const realToday = JSON.parse((await run("node", [SCRIPT, "overview", vault, "--date", "2026-11-27", "--today", "today", "--json"])).stdout);

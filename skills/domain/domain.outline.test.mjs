@@ -166,7 +166,7 @@ test("outline：科目 → 课程 → 课次 + 书页概览 + 概念页码", () 
     assert.equal(withoutPages.noPages, true);
   }));
 
-test("outline：讲了一半的课次带 partial（This Week 已勾 / Learning Record 有记录没写完成）", () =>
+test("outline：讲了一半的课次带 partial（只看 Learning Record 点名的课次，勾选不算）", () =>
   withVault(async (vault) => {
     const text = COURSE.replace(
       "## Learning Record",
@@ -176,7 +176,7 @@ test("outline：讲了一半的课次带 partial（This Week 已勾 / Learning R
         "- [x] 讲 D3（没讲完）",
         "",
         "## Learning Record",
-        "### 2026-11-18-01",
+        "### 2026-11-18-01（收课：D2）",
         "",
         "- 讲了半节，还差一个例子。",
         "",
@@ -184,14 +184,21 @@ test("outline：讲了一半的课次带 partial（This Week 已勾 / Learning R
     );
     await writeFile(join(vault, "wiki/courses/discrete-math-epp.md"), text, "utf8");
     const result = await run(["outline", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
-    const lessons = result.courses[0].lessons;
     assert.deepEqual(
-      lessons.map((lesson) => [lesson.id, lesson.partial]),
+      result.courses[0].lessons.map((lesson) => [lesson.id, lesson.partial]),
       [
         ["D1", false],
         ["D2", true],
-        ["D3", true],
+        ["D3", false],
       ],
+    );
+
+    const closed = text.replace("- 讲了半节，还差一个例子。", "- 讲了半节。\n- 完成：D2");
+    await writeFile(join(vault, "wiki/courses/discrete-math-epp.md"), closed, "utf8");
+    const after = await run(["outline", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
+    assert.deepEqual(
+      after.courses[0].lessons.map((lesson) => lesson.partial),
+      [false, false, false],
     );
   }));
 
