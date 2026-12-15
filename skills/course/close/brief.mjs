@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { completedIds, partialLessonIds, readSchedule } from "../course-schedule.mjs";
 import { lessonToday } from "../course-today.mjs";
+import { cycleStartOf } from "../course-cycle.mjs";
 import { isArchived } from "../course-parse.mjs";
 import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-plan/cycle.mjs";
 import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
@@ -26,13 +27,13 @@ function weekOfPage(text, today) {
   return null;
 }
 
-function lessonAndNext(text, today) {
+function lessonAndNext(text, today, cycleStart = null) {
   const schedule = readSchedule(text);
   const archived = isArchived(text);
   if (schedule === null) {
-    return { lesson: null, next: null, plannedToday: [], reason: archived ? "已停用" : null };
+    return { lesson: null, next: null, plannedToday: [], week: null, reason: archived ? "已停用" : null };
   }
-  const view = lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived });
+  const view = lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived, cycleStart });
   const row = view.todayLesson ?? view.nextLesson;
   return {
     lesson:
@@ -44,6 +45,7 @@ function lessonAndNext(text, today) {
         ? null
         : { id: view.upcoming.id, date: view.upcoming.date, content: view.upcoming.content },
     plannedToday: view.plannedToday.map((item) => ({ id: item.id, date: item.date, content: item.content, done: item.done })),
+    week: view.week,
     reason: archived ? "已停用" : null,
   };
 }
@@ -115,18 +117,20 @@ export async function closeBrief(staging, manifest, today) {
   const slug = manifest.slug;
   const courseAbs = join(staging, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today);
+  const cycleStart = cycleStartOf(join(manifest.vault, "wiki", "courses", `${slug}.md`), text, today);
+  const { lesson, next, plannedToday, week: derivedWeek, reason } = lessonAndNext(text, today, cycleStart);
   const cycle = findCycle(await loadElasticCycles(manifest.vault), today);
   const courses = cycle ? await loadCourses(manifest.vault, cycle) : new Map();
   const count = recordBlocks(text).filter((block) => RECORD_HEADING_RE.test(block.heading)).length;
+  const week = derivedWeek ?? weekOfPage(text, today);
   return {
     today,
     lesson,
     next,
     plannedToday,
     reason,
-    week: weekOfPage(text, today),
-    cycleWeek: cycle ? weekOf(cycle, today) : null,
+    week,
+    cycleWeek: week?.cycleWeek ?? (cycle ? weekOf(cycle, today) : null),
     recordId: nextRecordId(staging, slug, today, text),
     records: { count, archiveAfterThis: count + 1 > 2 },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),

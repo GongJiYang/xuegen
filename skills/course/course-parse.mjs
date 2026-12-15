@@ -143,7 +143,10 @@ function derive(text, options) {
   if (!options.today) return null;
   let view;
   try {
-    view = courseTodayOf(text, options.today, { cycleStart: options.cycleStart ?? null });
+    view = courseTodayOf(text, options.today, {
+      cycleStart: options.cycleStart ?? null,
+      file: options.file ?? null,
+    });
   } catch {
     return null;
   }
@@ -379,7 +382,7 @@ export async function listCourses(dir, options = {}) {
   for (const slug of slugs) {
     const text = await readFile(join(dir, `${slug}.md`), "utf8");
     if (requireMarker && !isCourseFile(text)) continue;
-    courses.push(parseCourse(text, slug, options));
+    courses.push(parseCourse(text, slug, { ...options, file: join(dir, `${slug}.md`) }));
   }
   return courses;
 }

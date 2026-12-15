@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addDays, completedIds, isValidDate, parseDays, partialLessonIds, readSchedule, shiftSchedule, weekday } from "./course-schedule.mjs";
 import { isArchived, listCourses } from "./course-parse.mjs";
+import { cycleStartOf } from "./course-cycle.mjs";
 
 const EMPTY = {
   rows: [],
@@ -153,7 +154,7 @@ export function courseTodayOf(text, today, options = {}) {
     ...lessonToday(schedule, completedIds(text), today, {
       partial: partialLessonIds(text),
       archived,
-      cycleStart: options.cycleStart ?? null,
+      cycleStart: options.cycleStart ?? cycleStartOf(options.file ?? null, text, today),
     }),
     archived,
   };
@@ -169,9 +170,10 @@ async function vaultToday(vault, today, cycleStart = null) {
   }
   const out = [];
   for (const course of courses) {
-    const text = await readFile(join(dir, `${course.slug}.md`), "utf8").catch(() => null);
+    const file = join(dir, `${course.slug}.md`);
+    const text = await readFile(file, "utf8").catch(() => null);
     if (text === null) continue;
-    const result = courseTodayOf(text, today, { cycleStart });
+    const result = courseTodayOf(text, today, { cycleStart, file });
     out.push({
       slug: course.slug,
       title: course.title,
@@ -211,7 +213,7 @@ async function main() {
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
-  const out = courseTodayOf(text, today, { cycleStart: flags["cycle-start"] ?? null });
+  const out = courseTodayOf(text, today, { cycleStart: flags["cycle-start"] ?? null, file });
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(out)}\n`);
     return;

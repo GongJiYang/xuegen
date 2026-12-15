@@ -49,7 +49,7 @@ function localDate() {
  * 解析统一走 course-parse.mjs，避免看板与 dashboard 两套解析结果不一致。
  */
 function parseCourse(text, file, today) {
-  const parsed = parseCourseShared(text, basename(file, ".md"), { today });
+  const parsed = parseCourseShared(text, basename(file, ".md"), { today, file });
   const section = (name) => findSection(parsed.sections, name);
   const done = parsed.lessonDone;
   const lines = (name) => {
@@ -324,7 +324,7 @@ function main() {
   for (const file of files) {
     const text = readFileSync(join(coursesDir, file), "utf8");
     if (!hasMarker(text)) { skipped.push(file); continue; }
-    const course = parseCourse(text, file, TODAY);
+    const course = parseCourse(text, join(coursesDir, file), TODAY);
     // 停用课不进主表，单列在看板最后的「停用」一节。
     (course.archived ? archivedCourses : courses).push(course);
   }

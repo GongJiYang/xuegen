@@ -121,7 +121,11 @@ test("lesson/next：逾期没学的那节顺延到今天；全完成或无排期
   assert.deepEqual(b.records, { count: 1, archiveAfterThis: false });
   assert.equal(b.cycleWeek, null, "没有周期文件");
   assert.equal(b.afterRead, null);
-  assert.equal(b.week, null);
+  assert.deepEqual(
+    [b.week.from, b.week.to, b.week.doneCount, b.week.plannedCount, b.week.cycleWeek],
+    ["2026-11-16", "2026-11-22", 0, 2, null],
+    "有排期表就用派生周（没有周期链接时是自然周）",
+  );
   assert.deepEqual(b.concepts, { dir: "wiki/knowledge/concepts/x/", pages: [] });
   const overdue = await closeBrief(f.staging, await stage(f, done1), "2026-11-11");
   assert.deepEqual([overdue.lesson.id, overdue.next.id], ["D2", "D3"]);
@@ -220,7 +224,7 @@ test("afterRead：今天没有要上的课 → 原因写今天没课，不再报
   });
 });
 
-test("week 与 concepts：MM-DD 结束日补年；概念页 zh-Hans-CN 排序去扩展名、subject 空 → null", async (t) => {
+test("week 与 concepts：有排期表用派生周，没有排期表才退回手写 ### Wn 标题；概念页 zh-Hans-CN 排序去扩展名、subject 空 → null", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const dir = join(f.vault, "wiki", "knowledge", "concepts", "x");
@@ -230,8 +234,12 @@ test("week 与 concepts：MM-DD 结束日补年；概念页 zh-Hans-CN 排序去
   }
   const weeks = "### W1 — 命题逻辑｜2026-11-06 ~ 11-12\n\n### W2 — 量词（Ch3）｜2026-11-13 ~ 11-19\n";
   const m = await stage(f, PAGE("", weeks));
-  assert.deepEqual((await closeBrief(f.staging, m, "2026-11-16")).week, { label: "W2 — 量词（Ch3）", from: "2026-11-13", to: "2026-11-19" });
-  assert.equal((await closeBrief(f.staging, m, "2026-11-20")).week, null);
+  const derived = await closeBrief(f.staging, m, "2026-11-16");
+  assert.deepEqual([derived.week.from, derived.week.to], ["2026-11-16", "2026-11-22"], "不用手写标题的日期");
+  assert.equal(derived.week.label, "11-16 ~ 11-22 · D1–D2");
+  const handwritten = await stage(f, PAGE("", weeks, ""));
+  assert.deepEqual((await closeBrief(f.staging, handwritten, "2026-11-16")).week, { label: "W2 — 量词（Ch3）", from: "2026-11-13", to: "2026-11-19" });
+  assert.equal((await closeBrief(f.staging, handwritten, "2026-11-20")).week, null);
   assert.deepEqual((await closeBrief(f.staging, m, "2026-11-16")).concepts, { dir: "wiki/knowledge/concepts/x/", pages: ["100-a", "200-b"] });
   assert.equal((await closeBrief(f.staging, { ...m, subject: null }, "2026-11-16")).concepts, null);
 });

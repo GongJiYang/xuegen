@@ -74,12 +74,12 @@ export type ScriptCallKind =
   | "prefs.list";
 
 /** The script call for `request`, or null when the handler needs its own code. */
-export function scriptCallFor(request: DataRequest, vault: string): ScriptCall | null {
+export function scriptCallFor(request: DataRequest, vault: string, today: string | null = null): ScriptCall | null {
   switch (request.kind) {
     case "courses.list":
       return {
         script: "course/course-state.mjs",
-        args: ["list", join(vault, "wiki", "courses"), "--json"],
+        args: ["list", join(vault, "wiki", "courses"), "--json", ...(today === null ? [] : ["--today", today])],
       };
     case "terms.list":
       return {

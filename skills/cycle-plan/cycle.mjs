@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
 import { lessonToday } from "../course/course-today.mjs";
+import { parseCycleWindow } from "./cycle-window.mjs";
 
 const WEEKDAY_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 export const TYPES = ["深度", "整合", "低强度", "休息"];
@@ -34,21 +35,8 @@ function daysBetween(from, to) {
  * 深度日必须链接一个科目 [[subjects/slug\|短名]]；第 4 列（可省略）是辅助科目，只能出现在深度日；同一格里的 [[courses/…]] 忽略（旧格式过渡用）。格式不对就抛错。
  */
 export function parseCycle(text, name = "周期页") {
-  const fm = /^---\n([\s\S]*?)\n---/.exec(text);
-  if (!fm) throw new Error(`${name} 缺少 frontmatter`);
-  const field = (key) => {
-    const match = new RegExp(`^${key}:\\s*(.+)$`, "m").exec(fm[1]);
-    return match ? match[1].trim() : "";
-  };
-  const cycle = field("cycle");
-  const start = field("start");
-  const end = field("end");
-  if (!cycle) throw new Error(`${name} 的 frontmatter 缺少 cycle`);
-  if (!isValidDate(start) || !isValidDate(end)) throw new Error(`${name} 的 start / end 必须是 YYYY-MM-DD`);
-  if (end < start) throw new Error(`${name} 的 end 早于 start`);
+  const { cycle, start, end, title } = parseCycleWindow(text, name);
   const lines = text.split("\n");
-  const heading = lines.find((line) => /^#\s+/.test(line));
-  const title = heading ? heading.replace(/^#\s+/, "").replace(/^C\d+\s*·\s*/, "").trim() : "";
   const head = lines.findIndex((line) => /^##\s+Weekly Template\s*$/.test(line));
   if (head === -1) throw new Error(`${name} 缺少 ## Weekly Template`);
   const template = {};

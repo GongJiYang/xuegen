@@ -122,7 +122,8 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
   const vault = requireVault();
   if ("failure" in vault) return vault.failure;
 
-  const call = scriptCallFor(request, vault.vault);
+  const today = todayOverride();
+  const call = scriptCallFor(request, vault.vault, today);
   if (call !== null) return runScript(call.script, call.args);
 
   // scriptCallFor 返回 null，说明这个 kind 除了调脚本还有别的活；剩下的都在下面的
@@ -133,9 +134,8 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
   // that carry no date of their own *and* whose script accepts the flag
   // (bookshelf.mjs: every command). A request that already
   // carries a date — the renderer computed it with the same override — and a
-  // script without the flag (course-state.mjs, flashcards.mjs, anki-sync.mjs)
-  // are both left exactly as before.
-  const today = todayOverride();
+  // script without the flag (flashcards.mjs, anki-sync.mjs) are both left
+  // exactly as before.
   switch (own.kind) {
     case "reading.sources":
       return { ok: true, data: listReadingSources(vault.vault) };
