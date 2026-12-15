@@ -19,7 +19,7 @@ import type { NoticeItem } from "../../skins/contract.js";
 import * as client from "../client.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
-import { checkpointPhase, needsRefresh, staleCourseSession } from "./session-freshness.js";
+import { checkpointPhase, lastMessageTime, needsRefresh, staleCourseSession } from "./session-freshness.js";
 import { todayKey } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 
@@ -87,6 +87,7 @@ export function useSessionFreshness(
       controller.messages.length,
       course?.changedAt,
       seen.current,
+      lastMessageTime(controller.messages),
     )
       ? isControl
         ? strings.chat.controlRefreshNote
