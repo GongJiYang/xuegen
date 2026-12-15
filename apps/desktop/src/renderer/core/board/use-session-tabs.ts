@@ -13,6 +13,7 @@ import type { SessionTabsView } from "../../skins/contract.js";
 import type { ChatController } from "../chat/useChat.js";
 import { todayKey } from "../today.js";
 import { sessionTabs } from "./session-tabs.js";
+import { isOldSession } from "./session-freshness.js";
 import type { ControlSession } from "./use-control-session.js";
 import type { CycleResource } from "./use-cycle.js";
 import type { SessionListController } from "./use-session-list.js";
@@ -93,12 +94,18 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
       }
       const { file, slug } = picked;
       if (file === null) return;
+      const activeSlug =
+        slug !== null &&
+        file === settings.courseSessions[slug] &&
+        !isOldSession(file, todayKey(), new Date().getTimezoneOffset())
+          ? slug
+          : null;
       controller.guardSwitch(() => {
-        setActiveCourse(slug);
+        setActiveCourse(activeSlug);
         void controller.openSession(file, slug === null ? { kind: "free" } : { kind: "course", slug });
       });
     },
-    [tabs, control, controller, setActiveCourse, openCourseTab],
+    [tabs, control, controller, setActiveCourse, openCourseTab, settings.courseSessions],
   );
 
   return useMemo(

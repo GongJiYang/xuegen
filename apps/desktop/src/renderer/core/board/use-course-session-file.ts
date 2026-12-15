@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import type { DesktopSettings } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
+import { todayKey } from "../today.js";
+import { isOldSession } from "./session-freshness.js";
 
 export function useCourseSessionFile(
   controller: ChatController,
@@ -29,6 +31,10 @@ export function useCourseSessionFile(
       return;
     }
     if (isPending(activeCourse, file)) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
+    if (isOldSession(file, todayKey(), new Date().getTimezoneOffset())) {
       watched.current = { slug: activeCourse, file };
       return;
     }

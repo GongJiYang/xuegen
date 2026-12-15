@@ -47,6 +47,18 @@ export function staleCourseSession(
   return day && day < today ? { slug: activeCourse, day } : null;
 }
 
+function dayBefore(day: string | null, today: string): boolean {
+  return day !== null && day < today;
+}
+
+export function isOldSession(
+  file: string | null,
+  today: string,
+  tzOffsetMinutes: number,
+): boolean {
+  return dayBefore(sessionDay(file, tzOffsetMinutes), today);
+}
+
 /** A course action should open a fresh session: none remembered, or the remembered one is from an earlier day. */
 export function startsFresh(
   slug: string,
@@ -55,7 +67,7 @@ export function startsFresh(
   tzOffsetMinutes: number,
 ): boolean {
   const day = sessionDay(courseSessions[slug] ?? null, tzOffsetMinutes);
-  return day === null || day < today;
+  return day === null || dayBefore(day, today);
 }
 
 /**
