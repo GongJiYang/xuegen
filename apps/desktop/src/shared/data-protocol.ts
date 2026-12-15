@@ -13,8 +13,8 @@
 
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { SessionTrashRequest, SessionTrashResponseMap } from "./session-trash.js";
-import type { CalendarMonth } from "./calendar.js";
-import type { DesktopSettings } from "./protocol.js";
+import type { KeysRequest, KeysResponseMap } from "./model-sources.js";
+import type { CalendarMonth } from "./calendar.js"; import type { DesktopSettings } from "./protocol.js";
 import type { ShelfOverview } from "./shelf-overview.js";
 import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
 import type { DomainSubject } from "./domain-subject.js";
@@ -678,7 +678,7 @@ export type DataRequest =
   | { kind: "wiki.read"; path: string }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
-  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest | RouteDraftRequest
+  | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest | RouteDraftRequest | KeysRequest
   | { kind: "shelf.done"; slug: string; today: string }
   | { kind: "course.afterDone"; course: string; index: number; today: string }
   | { kind: "shelf.extract"; slug: string; page: number; text: string; today: string }
@@ -713,7 +713,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];
