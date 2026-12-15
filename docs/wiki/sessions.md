@@ -14,6 +14,7 @@ order: 100
 **会发生什么**：科目文件夹最上面是「今天 Dn 主题」或「明天 Dn 主题」的课次行（`navStrings.todayRow`/`tomorrowRow`），右边写「开课」或「接着上课」，点了打开这门课今天的会话；今天没排这门课、明天有课时这一行写「明天 Dn 主题」，只点开会话不算开课、右边仍是「开课」，点开场卡上的「开始上课」、学根开始回答（`busy`）才变「今天 Dn」，答完会话列表在每轮回答结束后重取（`apps/desktop/src/renderer/core/board/use-session-list.ts`），有了今天的对话就写「接着上课」（`apps/desktop/src/renderer/core/nav/folders.ts` 的 `talkedToday`、`busy`）；下面按时间列这门课以前的会话（`apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx:140-200`）。点文件夹名字打开科目页。侧栏收起时科目变成首字方块（`apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx`）。正在回答的课次行把右边的「开课 / 接着上课」换成「回答中…」（`navStrings.busy`）并亮一个呼吸点（`bear-side-pulse`）；下面每条会话行在回答时也亮同一个点，系统开了「减少动态效果」时不闪（`apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx:176-184,220`、`skin.css` 的 `prefers-reduced-motion` 规则）。只读列表，不写库、不调模型。
 **规则与限制**：
 - **排序**：有今天 / 明天课次的文件夹在前，然后用户自建文件夹，其余按名字；「往日总控」和「其他」沉底（`apps/desktop/src/renderer/core/nav/folders.ts:309-320`）。
+- **接着上课时记着的文件打不开**：不会把 `courseSessions` 改成空白新会话，而是在新打开的会话里重新出开场卡并暂存开场提示词；点「开始上课」发出去之后才把新会话文件记回 `courseSessions`（`use-course-sessions.ts` 的 `switchOnly` / `use-pending-course-file.ts`）。
 - **每天一个总控会话**：今天的总控不放进文件夹列表（它就是当前页）；第二天开新的，旧的按日期进「往日总控」（`folders.ts:193-196`，另见下方「每天一个总控会话」）。
 - **领域问答进「其他」**：「问这门课」的会话不单独建文件夹，统一进「其他」（`folders.ts:233-234`）。
 - **搜索**：只按会话标题过滤各文件夹里的行和课次行，不搜正文（`filterFolders`，`folders.ts:323`）。
@@ -29,6 +30,7 @@ order: 100
 **会发生什么**：弹层里先「开一门课」（`strings.sessions.openCourse`）列出本周期还有课的课程，其余课程收进「其他课程 N 门」（`strings.sessions.otherCourses`）；再按天分组——「今天 · 11-17 周一」/「昨天 · …」/「MM-DD 周X」（`strings.sessions.today`/`yesterday`）——每组列「时间 · tag · 标题 · N 条」（`strings.sessions.count`）。读不到显示「读不到会话列表。」（`strings.sessions.failed`），一条没有显示「还没有会话。」（`strings.sessions.none`）。点一行打开那条会话。只读列表，不写库、不调模型。
 **规则与限制**：
 - 每个文件夹最多读 80 个 `.jsonl`，按文件名倒序（`apps/desktop/src/main/data/sessions.ts:22,93`）。
+- 主列表除当前会话所在文件夹外，还会并入其他会话文件夹里当天开始的会话、认得出的课程会话（开课标记 / 今日要点）和设置里记住的课程会话文件，所以今天落盘的课一定看得到（`main/data/sessions.ts` 的 `listSessions`、`main/data/handler.ts` 的 `sessions.list`）。
 - 标题按行推断：总控是「今日简报」，课程按课次，其余取第一条消息首行、最多 30 字、超出加「…」（`apps/desktop/src/renderer/core/board/session-list.ts:174-215`、`:63-64,85-88`）。认不出时用「自由提问」兜底（`strings.chat.freeSession`）。
 - 行按开始时间倒序、按本地日分组合并（`session-list.ts:295-307`）；开始时间取自会话文件名的时间戳（`apps/desktop/src/main/data/sessions.ts:19`）。
 - 点一行经 `guardSwitch`，打开时的角色由行推断：总控→control、课程→course、领域→只读 domain、书→book、其余→free（`session-list.ts:161-171`、`apps/desktop/src/renderer/core/board/use-session-list.ts:139-151`）。
@@ -75,7 +77,7 @@ order: 100
 
 **在哪、怎么用**：会话弹层底部的折叠条「其他位置的会话 · N 个」（`otherSessionsStrings.toggle`），点开按天分组列出。
 **会发生什么**：这些是 `<数据根>/sessions/` 下、当前会话所在文件夹**以外**的其他会话文件夹里的 `.jsonl`（`apps/desktop/src/main/data/sessions.ts:149-201`）。每行末尾写「n 条 · {位置}」（`otherSessionsStrings.place`），位置是「主目录」（会话 cwd 是用户主目录时）或那个 cwd 的最后一段目录名（`:133-135`）。点一行和普通行一样打开，继续在那条记录里对话。
-**规则与限制**：只在弹层打开时才去取这一块（`apps/desktop/src/renderer/core/board/use-session-list.ts:92-101`）；排除当前会话所在的文件夹，不是自己 `sessions/` 内的目录、空文件夹都跳过（`apps/desktop/src/main/data/sessions.ts:158,178,180`）；每个文件夹同样最多 80 条（`:22,93`）；打开时的角色按行推断，认不出就按自由会话（`apps/desktop/src/renderer/core/board/session-list.ts:161-171`）。
+**规则与限制**：只在弹层打开时才去取这一块（`apps/desktop/src/renderer/core/board/use-session-list.ts:92-101`）；排除当前会话所在的文件夹，不是自己 `sessions/` 内的目录、空文件夹都跳过（`apps/desktop/src/main/data/sessions.ts:158,178,180`）；已经出现在主列表里的会话不重复列；每个文件夹同样最多 80 条（`:22,93`）；打开时的角色按行推断，认不出就按自由会话（`apps/desktop/src/renderer/core/board/session-list.ts:161-171`）。
 
 **背后是谁**：界面 [bear/sessions-popover.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sessions-popover.tsx)（`OtherSessions`）；视图 [core/other-sessions/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/other-sessions/view.ts)、[core/other-sessions/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/other-sessions/strings.ts)；取数 [main/data/sessions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/sessions.ts)（`listOtherSessions`）；数据种类 `sessions.others`。
 **相关**：[标题栏的会话列表](#标题栏的会话列表) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

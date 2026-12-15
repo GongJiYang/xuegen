@@ -10,6 +10,7 @@ import { setTodayOverride } from "../today.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 import { bookStrings } from "./strings.js";
 import { useBookSession, type BookSession } from "./use-book-session.js";
+import type { SettingsPatch } from "../settings/use-settings.js";
 
 const TODAY = "2026-11-17";
 
@@ -50,7 +51,7 @@ function Harness({
 }: {
   controller: ChatController;
   settings: DesktopSettings;
-  update?: (patch: Partial<DesktopSettings>) => void;
+  update?: (patch: SettingsPatch) => void;
   setActiveCourse?: (slug: string | null) => void;
 }) {
   const bookSession = useBookSession({ controller, settings, update, setActiveCourse });
@@ -71,6 +72,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function lastPatch(update: ReturnType<typeof vi.fn>): Partial<DesktopSettings> {
+  const input = update.mock.calls.at(-1)?.[0];
+  if (typeof input === "function") return input(DEFAULT_DESKTOP_SETTINGS);
+  return input ?? {};
+}
+
 describe("useBookSession — 打开书的会话", () => {
   it("starts an empty session and remembers its file", async () => {
     const controller = fakeController();
@@ -81,7 +88,7 @@ describe("useBookSession — 打开书的会话", () => {
     await act(async () => {});
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "book", slug: "epp" });
     // 文件与书短名一起记下：会话列表只能从这里拿到陪读 / 写要点会话的书名。
-    expect(update).toHaveBeenCalledWith({
+    expect(lastPatch(update)).toEqual({
       bookSessions: { epp: "/sessions/new-book.jsonl" },
       bookShorts: { epp: "Epp" },
     });
@@ -162,7 +169,7 @@ describe("useBookSession — 打开书的会话", () => {
       slug: "epp",
     });
     expect(controller.openSession).toHaveBeenNthCalledWith(2, null, { kind: "book", slug: "epp" });
-    expect(update).toHaveBeenCalledWith({
+    expect(lastPatch(update)).toEqual({
       bookSessions: { epp: "/sessions/new-book.jsonl" },
       bookShorts: { epp: "Epp" },
     });
@@ -185,7 +192,7 @@ describe("useBookSession — 打开书的会话", () => {
     act(() => captured?.open("epp", "Epp"));
     await act(async () => {});
     expect(controller.openSession).toHaveBeenCalledTimes(1);
-    expect(update).toHaveBeenCalledWith({
+    expect(lastPatch(update)).toEqual({
       bookSessions: { epp: "/sessions/replaced.jsonl" },
       bookShorts: { epp: "Epp" },
     });
@@ -269,7 +276,7 @@ describe("useBookSession — 陪读 / 写要点直接发进书的会话", () => 
     await act(async () => {});
     act(() => captured?.openWith("ctm", "CTM", "陪我读这一段\n⟦xuegen:accompany⟧"));
     await act(async () => {});
-    expect(update).toHaveBeenCalledWith({
+    expect(lastPatch(update)).toEqual({
       bookSessions: { ctm: "/sessions/new-book.jsonl" },
       bookShorts: { ctm: "CTM" },
     });
@@ -320,7 +327,7 @@ describe("useBookSession — 陪读 / 写要点直接发进书的会话", () => 
     act(() => captured?.openWith("systems", "Systems", message));
     await act(async () => {});
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "book", slug: "systems" });
-    expect(update).toHaveBeenCalledWith({
+    expect(lastPatch(update)).toEqual({
       bookSessions: { systems: "/sessions/new-book.jsonl" },
       bookShorts: { systems: "Systems" },
     });

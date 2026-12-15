@@ -143,6 +143,37 @@ describe("listSessions", () => {
     writeFileSync(outside, "", "utf8");
     expect(listSessions(home, outside)).toEqual([]);
   });
+
+  it("lists a course session saved today in another session folder", () => {
+    const currentFolder = join(sessionsDir, "--Users-me--");
+    mkdirSync(currentFolder, { recursive: true });
+    const current = join(currentFolder, "2026-11-08T09-00-00-000Z_current.jsonl");
+    writeFileSync(
+      current,
+      JSON.stringify({ type: "message", message: { role: "user", content: "总控" } }),
+      "utf8",
+    );
+    const folder = join(sessionsDir, "--Users-me-learning--");
+    mkdirSync(folder, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const course = join(folder, `${stamp}_ctm.jsonl`);
+    writeFileSync(
+      course,
+      [
+        JSON.stringify({
+          type: "message",
+          message: { role: "user", content: "开始今天的 CTM\n⟦xuegen:open|ctm|CTM 7 周⟧" },
+        }),
+        JSON.stringify({
+          type: "message",
+          message: { role: "assistant", content: "今日要点 · CTM D6\n- 惰性求值" },
+        }),
+      ].join("\n"),
+      "utf8",
+    );
+
+    expect(listSessions(home, current).map((meta) => meta.file)).toContain(course);
+  });
 });
 
 describe("listOtherSessions", () => {

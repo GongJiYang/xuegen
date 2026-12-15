@@ -110,11 +110,82 @@ function currentAllowed(home: string, current: string): boolean {
   return isOwnSessionFile(home, current) || isOwnSessionDir(home, dirname(current));
 }
 
-export function listSessions(home: string, current: string): SessionMeta[] {
+function localDay(epochMs: number): string {
+  const date = new Date(epochMs);
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function isCourseTranscript(meta: SessionMeta): boolean {
+  if (meta.pin !== null) return true;
+  return (
+    meta.firstUser.startsWith("开始今天的") ||
+    meta.firstUser.startsWith("继续 ") ||
+    /⟦xuegen:(?:open|resume|verify|plan|checkpoint|ahead)\b/.test(meta.firstUser)
+  );
+}
+
+function ownDirs(home: string): string[] {
+  const root = resolve(home, "sessions");
+  try {
+    return readdirSync(root)
+      .map((name) => join(root, name))
+      .filter((dir) => isOwnSessionDir(home, dir));
+  } catch {
+    return [];
+  }
+}
+
+function extraMetas(home: string, files: readonly string[]): SessionMeta[] {
+  const metas: SessionMeta[] = [];
+  for (const file of files) {
+    if (!isOwnSessionFile(home, file)) continue;
+    try {
+      const meta = summarizeSession(file, readFileSync(file, "utf8"));
+      if (meta) metas.push(meta);
+    } catch {
+      continue;
+    }
+  }
+  return metas;
+}
+
+export function listSessions(home: string, current: string, extraFiles: readonly string[] = []): SessionMeta[] {
   // A session that has not been saved yet has no file, but its folder is still
   // the one to list: guard the folder (same realpath rule as isOwnSessionFile).
   if (!currentAllowed(home, current)) return [];
-  return listDir(dirname(current));
+  const currentDir = dirname(current);
+  const today = localDay(Date.now());
+  const seen = new Set<string>();
+  const metas: SessionMeta[] = [];
+  const add = (meta: SessionMeta): void => {
+    const key = resolve(meta.file);
+    if (seen.has(key)) return;
+    seen.add(key);
+    metas.push(meta);
+  };
+  for (const meta of listDir(currentDir)) add(meta);
+  const currentReal = (() => {
+    try {
+      return realpathSync(resolve(currentDir));
+    } catch {
+      return null;
+    }
+  })();
+  for (const dir of ownDirs(home)) {
+    let real: string;
+    try {
+      real = realpathSync(dir);
+    } catch {
+      continue;
+    }
+    if (real === currentReal) continue;
+    for (const meta of listDir(dir)) {
+      if (localDay(meta.startedAt) === today || isCourseTranscript(meta)) add(meta);
+    }
+  }
+  for (const meta of extraMetas(home, extraFiles)) add(meta);
+  return metas.sort((a, b) => b.startedAt - a.startedAt);
 }
 
 /** The `cwd` in a transcript's first line (Pi's `session` header), or null when it has none. */

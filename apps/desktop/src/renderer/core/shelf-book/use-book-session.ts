@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import type { SettingsPatch } from "../settings/use-settings.js";
 import type { DesktopSettings } from "@shared/protocol.js";
 import type { SessionRole } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
@@ -30,7 +31,7 @@ export interface BookSession {
 export interface BookSessionInput {
   controller: ChatController;
   settings: DesktopSettings;
-  update(patch: Partial<DesktopSettings>): void;
+  update(patch: SettingsPatch): void;
   setActiveCourse(slug: string | null): void;
 }
 
@@ -76,17 +77,19 @@ export function useBookSession(input: BookSessionInput): BookSession {
       const turn = (opening.current += 1);
       // 陪读 / 写要点 开的书的会话，标记里没有书短名：记下文件时一并记下书短名，
       // 会话列表才能给它命名（短名没变就不写）。
-      const shortPatch =
-        settings.bookShorts[slug] === short ? {} : { bookShorts: { ...settings.bookShorts, [slug]: short } };
+      const needsShort = settings.bookShorts[slug] !== short;
       // A fresh session with no messages yet: name the book until the first message marks it.
       const remember = (opened: string): void => {
         setPending({ slug, short, file: opened });
-        update({ bookSessions: { ...settings.bookSessions, [slug]: opened }, ...shortPatch });
+        update((current) => ({
+          bookSessions: { ...current.bookSessions, [slug]: opened },
+          ...(needsShort ? { bookShorts: { ...current.bookShorts, [slug]: short } } : {}),
+        }));
         after?.(opened);
       };
       // The remembered file still opens: only the short name may be new.
       const rememberShort = (): void => {
-        if ("bookShorts" in shortPatch) update(shortPatch);
+        if (needsShort) update((current) => ({ bookShorts: { ...current.bookShorts, [slug]: short } }));
       };
       const startNew = (): void => {
         void controller.openSession(null, role).then((opened) => {

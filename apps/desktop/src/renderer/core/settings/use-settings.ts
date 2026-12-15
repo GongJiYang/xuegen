@@ -6,7 +6,7 @@
  * renderer never sees a hand-edited or out-of-range value.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_DESKTOP_SETTINGS,
   normalizeDesktopSettings,
@@ -14,11 +14,15 @@ import {
 } from "@shared/protocol.js";
 import * as client from "../client.js";
 
+export type SettingsPatch =
+  | Partial<DesktopSettings>
+  | ((current: DesktopSettings) => Partial<DesktopSettings>);
+
 export interface SettingsController {
   settings: DesktopSettings;
   /** True until the first read resolves. */
   loading: boolean;
-  update(patch: Partial<DesktopSettings>): void;
+  update(patch: SettingsPatch): void;
   /** Replace the store with an authoritative settings object (e.g. one a data
    *  write returned), so callers that write through another channel stay in sync. */
   apply(settings: DesktopSettings): void;
@@ -34,17 +38,25 @@ export interface SettingsController {
 export function useSettings(): SettingsController {
   const [settings, setState] = useState<DesktopSettings>(DEFAULT_DESKTOP_SETTINGS);
   const [loading, setLoading] = useState(true);
+  const latest = useRef(DEFAULT_DESKTOP_SETTINGS);
+  const version = useRef(0);
+
+  const commit = useCallback((next: DesktopSettings) => {
+    const normalized = normalizeDesktopSettings(next);
+    latest.current = normalized;
+    setState(normalized);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     client
       .getSettings()
       .then((loaded) => {
-        if (!cancelled) setState(normalizeDesktopSettings(loaded));
+        if (!cancelled) commit(loaded);
       })
       .catch(() => {
         // The bridge is unavailable (e.g. a test harness); keep the defaults.
-        if (!cancelled) setState(DEFAULT_DESKTOP_SETTINGS);
+        if (!cancelled) commit(DEFAULT_DESKTOP_SETTINGS);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -52,21 +64,29 @@ export function useSettings(): SettingsController {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [commit]);
 
-  const update = useCallback((patch: Partial<DesktopSettings>) => {
-    setState((current) => normalizeDesktopSettings({ ...current, ...patch }));
+  const update = useCallback((input: SettingsPatch) => {
+    const current = latest.current;
+    const patch = typeof input === "function" ? input(current) : input;
+    const id = version.current + 1;
+    version.current = id;
+    commit({ ...current, ...patch });
     void client
       .setSettings(patch)
-      .then((stored) => setState(normalizeDesktopSettings(stored)))
+      .then((stored) => {
+        if (version.current !== id) return;
+        commit(stored);
+      })
       .catch(() => {
         // Persisting failed; the optimistic value stays for this session.
       });
-  }, []);
+  }, [commit]);
 
   const apply = useCallback((next: DesktopSettings) => {
-    setState(normalizeDesktopSettings(next));
-  }, []);
+    version.current += 1;
+    commit(next);
+  }, [commit]);
 
   return { settings, loading, update, apply };
 }

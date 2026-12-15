@@ -16,6 +16,7 @@ import type { ChatController } from "../chat/useChat.js";
 import { strings } from "../strings.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { isStaleControl } from "./control-day.js";
+import type { SettingsPatch } from "../settings/use-settings.js";
 
 export interface ControlSession {
   /** True while the open session is this cycle's 总控 session. */
@@ -84,7 +85,7 @@ function withOpenedControl(
 export function useControlSession(
   controller: ChatController,
   settings: DesktopSettings,
-  update: (patch: Partial<DesktopSettings>) => void,
+  update: (patch: SettingsPatch) => void,
   cycleId: string | null,
   setActiveCourse: (slug: string | null) => void,
   requestFocus: () => void,
@@ -101,6 +102,7 @@ export function useControlSession(
 ): ControlSession {
   const guessed = cycleLoading ? controlCycleOf(settings, controller.sessionFile) : null;
   const isControl = isControlSession(settings, cycleId, controller.sessionFile) || guessed !== null;
+  const opening = useRef(false);
 
   const openControl = useCallback(() => {
     if (cycleId === null) return;
@@ -113,17 +115,33 @@ export function useControlSession(
       requestFocus();
       return;
     }
+    if (opening.current) return;
     controller.guardSwitch(() => {
+      opening.current = true;
       setActiveCourse(null);
-      void controller.openSession(known, { kind: "control" }).then(async (opened) => {
-        if (!opened) return;
-        if (opened !== known)
-          update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
-        if (stale) {
-          const text = await handoff();
-          if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
-        }
-      });
+      void controller
+        .openSession(known, { kind: "control" })
+        .then(async (opened) => {
+          opening.current = false;
+          if (!opened) return;
+          if (opened !== known) {
+            update((current) => ({
+              controlSessions: withOpenedControl(
+                current.controlSessions,
+                cycleId,
+                current.controlSessions[cycleId] ?? remembered,
+                opened,
+              ),
+            }));
+          }
+          if (stale) {
+            const text = await handoff();
+            if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
+          }
+        })
+        .catch(() => {
+          opening.current = false;
+        });
     });
   }, [controller, cycleId, isControl, requestFocus, setActiveCourse, settings.controlSessions, update, handoff]);
 
@@ -144,8 +162,16 @@ export function useControlSession(
         setActiveCourse(null);
         void controller.openSession(known, { kind: "control" }).then(async (opened) => {
           if (!opened) return;
-          if (opened !== known)
-            update({ controlSessions: withOpenedControl(settings.controlSessions, cycleId, remembered, opened) });
+          if (opened !== known) {
+            update((current) => ({
+              controlSessions: withOpenedControl(
+                current.controlSessions,
+                cycleId,
+                current.controlSessions[cycleId] ?? remembered,
+                opened,
+              ),
+            }));
+          }
           if (stale) {
             const note = await handoff();
             if (note) controller.setPreface(withActionMarker(strings.control.handoffPrompt(note), "handoff"));
