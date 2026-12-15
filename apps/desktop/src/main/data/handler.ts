@@ -64,8 +64,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
   switch (request.kind) {
     case "anki.status":
       return { ok: true, data: await fetchAnkiStatus() };
-    case "sessions.list":
-      return { ok: true, data: listSessions(resolveHome(), request.current) };
+    case "sessions.list": return { ok: true, data: listSessions(resolveHome(), request.current, Object.values(readSettings().courseSessions)) };
     case "sessions.others":
       return { ok: true, data: listOtherSessions(resolveHome(), request.current) };
     case "check.last":

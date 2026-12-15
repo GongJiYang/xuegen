@@ -75,4 +75,61 @@ describe("useSettings", () => {
     act(() => result.current.update({ bodyScale: 99 }));
     expect(result.current.settings.bodyScale).toBe(2);
   });
+
+  it("computes a functional update from the latest state and sends only its patch", async () => {
+    vi.spyOn(client, "getSettings").mockResolvedValue({
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { a: "/sessions/a.jsonl" },
+    });
+    const setSettings = vi.spyOn(client, "setSettings").mockImplementation(async (patch) => ({
+      ...DEFAULT_DESKTOP_SETTINGS,
+      ...patch,
+    }));
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => {
+      result.current.update((current) => ({
+        courseSessions: { ...current.courseSessions, b: "/sessions/b.jsonl" },
+      }));
+      result.current.update((current) => ({
+        courseSessions: { ...current.courseSessions, c: "/sessions/c.jsonl" },
+      }));
+    });
+
+    expect(setSettings).toHaveBeenNthCalledWith(1, {
+      courseSessions: { a: "/sessions/a.jsonl", b: "/sessions/b.jsonl" },
+    });
+    expect(setSettings).toHaveBeenNthCalledWith(2, {
+      courseSessions: { a: "/sessions/a.jsonl", b: "/sessions/b.jsonl", c: "/sessions/c.jsonl" },
+    });
+    expect(result.current.settings.courseSessions).toEqual({
+      a: "/sessions/a.jsonl",
+      b: "/sessions/b.jsonl",
+      c: "/sessions/c.jsonl",
+    });
+  });
+
+  it("ignores an older save response that resolves after a newer one", async () => {
+    vi.spyOn(client, "getSettings").mockResolvedValue({ ...DEFAULT_DESKTOP_SETTINGS });
+    let resolveFirst: (value: typeof DEFAULT_DESKTOP_SETTINGS) => void = () => undefined;
+    let resolveSecond: (value: typeof DEFAULT_DESKTOP_SETTINGS) => void = () => undefined;
+    vi.spyOn(client, "setSettings")
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve; }));
+    const { result } = renderHook(() => useSettings());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => {
+      result.current.update((current) => ({ ...current, courseSessions: { a: "/sessions/1.jsonl" } }));
+      result.current.update((current) => ({ ...current, courseSessions: { a: "/sessions/2.jsonl" } }));
+    });
+    await act(async () => {
+      resolveSecond({ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { a: "/sessions/2.jsonl" } });
+      await Promise.resolve();
+      resolveFirst({ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { a: "/sessions/1.jsonl" } });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.settings.courseSessions).toEqual({ a: "/sessions/2.jsonl" }));
+  });
 });

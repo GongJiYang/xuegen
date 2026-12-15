@@ -143,7 +143,13 @@ export function useSessionList(
     return sessionGroups(metas.value, ctx);
   }, [metas, ctx]);
 
-  const otherView = useMemo(() => otherSessions(others, ctx), [others, ctx]);
+  const otherView = useMemo(() => {
+    const listed = new Set(metas.status === "ready" ? metas.value.map((meta) => meta.file) : []);
+    const rest = others
+      .map((folder) => ({ ...folder, sessions: folder.sessions.filter((meta) => !listed.has(meta.file)) }))
+      .filter((folder) => folder.sessions.length > 0);
+    return otherSessions(rest, ctx);
+  }, [others, ctx, metas]);
 
   const onPick = useCallback(
     (picked: string) => {

@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo } from "react";
+import type { SettingsPatch } from "../core/settings/use-settings.js";
 import type { BodyFont, DesktopSettings } from "@shared/protocol.js";
 import { coerceBodyScaleForFont } from "../core/settings/body-font.js";
 import { SKINS, skinIds } from "./registry.js";
@@ -28,7 +29,7 @@ export interface SkinAppearance {
 /** Derive appearance props for the active skin and bind their writes. */
 export function useSkinAppearance(
   settings: DesktopSettings,
-  update: (patch: Partial<DesktopSettings>) => void,
+  update: (patch: SettingsPatch) => void,
   loadedId: string,
 ): SkinAppearance {
   const skinChoices = SKINS.map((entry) => ({ id: entry.id, name: entry.name }));
@@ -63,9 +64,9 @@ export function useSkinAppearance(
 
   const onSkinOption = useCallback(
     (key: string, value: string) => {
-      update({ skinOptions: { ...settings.skinOptions, [loadedId]: { ...skinOptions, [key]: value } } });
+      update((current) => ({ skinOptions: { ...current.skinOptions, [loadedId]: { ...skinOptions, [key]: value } } }));
     },
-    [update, settings.skinOptions, loadedId, skinOptions],
+    [update, loadedId, skinOptions],
   );
 
   const onWindowBackground = useCallback(
@@ -90,7 +91,7 @@ export function useSkinAppearance(
 /** Development only: ⌘⇧K cycles through the registered skins. */
 export function useSkinCycleShortcut(
   loadedId: string,
-  update: (patch: Partial<DesktopSettings>) => void,
+  update: (patch: SettingsPatch) => void,
 ): void {
   useEffect(() => {
     if (!import.meta.env.DEV) return;

@@ -11,6 +11,7 @@ import { DEFAULT_DESKTOP_SETTINGS, type ChatMessage, type DesktopSettings } from
 import type { CourseSummary } from "@shared/data-protocol.js";
 import type { ChatController } from "../chat/useChat.js";
 import { studyPrompt, type ResumePoint } from "../today.js";
+import type { SettingsPatch } from "../settings/use-settings.js";
 import type { CoursesResource } from "./use-courses.js";
 import { dateKey } from "./use-calendar.js";
 import { verifyMessage } from "./use-shell-panels.js";
@@ -95,7 +96,7 @@ function Harness({
 }: {
   controller: ChatController;
   courses: CoursesResource;
-  update: (patch: Partial<DesktopSettings>) => void;
+  update: (patch: SettingsPatch) => void;
   setActiveCourse: (slug: string | null) => void;
   settings?: DesktopSettings;
   resume?: ResumePoint | null;
@@ -124,6 +125,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function applyPatch(current: DesktopSettings, input: SettingsPatch): DesktopSettings {
+  const patch = typeof input === "function" ? input(current) : input;
+  return { ...current, ...patch };
+}
+
+function patchesOf(update: ReturnType<typeof vi.fn>, base: DesktopSettings = DEFAULT_DESKTOP_SETTINGS): Partial<DesktopSettings>[] {
+  return update.mock.calls.map(([input]) => {
+    const patch = typeof input === "function" ? input(base) : input;
+    return patch;
+  });
+}
+
 describe("useCourseSessions", () => {
   it("opens the course's remembered session, remembers a new file, and sends", async () => {
     const controller = fakeController("/home/sessions/opened.jsonl");
@@ -145,7 +158,7 @@ describe("useCourseSessions", () => {
 
     expect(setActiveCourse).toHaveBeenCalledWith("algebra");
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "algebra" });
-    expect(update).toHaveBeenCalledWith({
+    expect(patchesOf(update)).toContainEqual({
       courseSessions: { algebra: "/home/sessions/opened.jsonl" },
     });
     expect(controller.send).toHaveBeenCalledWith("开始今天的学习");
@@ -226,7 +239,7 @@ describe("useCourseSessions", () => {
     });
 
     expect(setActiveCourse).toHaveBeenCalledWith("algebra");
-    expect(update).toHaveBeenCalledWith({
+    expect(patchesOf(update)).toContainEqual({
       courseSessions: { algebra: "/home/sessions/fresh.jsonl" },
     });
   });
@@ -505,10 +518,10 @@ describe("useCourseSessions — returning to a course", () => {
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
     expect(controller.send).not.toHaveBeenCalled();
     expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
-    expect(update).toHaveBeenCalledWith(
+    expect(patchesOf(update)).toContainEqual(
       expect.objectContaining({ courseStartedOn: { ctm: today } }),
     );
-    expect(update).toHaveBeenCalledWith(
+    expect(patchesOf(update)).toContainEqual(
       expect.objectContaining({ courseSessions: { ctm: "/home/sessions/new.jsonl" } }),
     );
   });
@@ -585,7 +598,7 @@ describe("useCourseSessions — returning to a course", () => {
     expect(controller.send).not.toHaveBeenCalled();
     expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("继续"));
     expect(actions?.intro?.start?.label).toBe("接着上次");
-    expect(update).toHaveBeenCalledWith(
+    expect(patchesOf(update)).toContainEqual(
       expect.objectContaining({ courseStartedOn: { ctm: today } }),
     );
   });
@@ -1007,12 +1020,43 @@ describe("useCourseSessions — no resending an identical request", () => {
     const view = render(harness(fakeController(planned)));
     expect(update).not.toHaveBeenCalled();
 
-    view.rerender(harness(fakeController(written)));
+    view.rerender(
+      harness(
+        fakeController(written, [
+          { id: "a1", role: "assistant", markdown: "今天读 2.1", streaming: false, toolCalls: [] },
+        ]),
+      ),
+    );
     await act(async () => {
       await Promise.resolve();
     });
 
-    expect(update).toHaveBeenCalledWith({ courseSessions: { ctm: written } });
+    expect(patchesOf(update)).toContainEqual({ courseSessions: { ctm: written } });
+  });
+
+  it("does not remember a new empty session file without content or an opening request", async () => {
+    const planned = "/home/sessions/planned.jsonl";
+    const empty = "/home/sessions/empty.jsonl";
+    const update = vi.fn();
+    const settings = { ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: planned } };
+    const harness = (controller: ChatController): ReactElement => (
+      <Harness
+        controller={controller}
+        courses={readyCourses([])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={settings}
+        activeCourse="ctm"
+      />
+    );
+    const view = render(harness(fakeController(planned)));
+
+    view.rerender(harness(fakeController(empty)));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("does not take the session it is switching away from as the course's file", async () => {
@@ -1036,6 +1080,219 @@ describe("useCourseSessions — no resending an identical request", () => {
     });
 
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("useCourseSessions — switch-only fallback", () => {
+  const today = "2026-11-04";
+  const course = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 0, total: 0, tasks: [] },
+    overall: { done: 0, total: 0 },
+    lastRecord: null,
+    nextSession: "2.1",
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as CourseSummary;
+
+  it("keeps the remembered mapping, shows the opening card and stages the preface when the agent opens another file", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 4, 9));
+    const known = "/home/sessions/missing.jsonl";
+    const opened = "/home/sessions/fallback.jsonl";
+    const controller = fakeController(opened);
+    controller.openSession.mockResolvedValue(opened);
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: known }, courseStartedOn: { ctm: today } }}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(known, { kind: "course", slug: "ctm" });
+    expect(update).not.toHaveBeenCalledWith(expect.anything());
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course));
+    expect(actions?.intro?.start?.label).toBe("开始上课");
+  });
+
+  it("remembers the opened file only after the staged opening is sent", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 4, 9));
+    const known = "/home/sessions/missing.jsonl";
+    const opened = "/home/sessions/fallback.jsonl";
+    const controller = fakeController(opened);
+    controller.openSession.mockResolvedValue(opened);
+    let current: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { ctm: known },
+      courseStartedOn: { ctm: today },
+    };
+    const update = vi.fn((input: SettingsPatch) => {
+      current = applyPatch(current, input);
+    });
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={current}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(update).not.toHaveBeenCalled();
+
+    act(() => {
+      actions?.intro?.start?.run();
+    });
+
+    expect(controller.sendPreface).toHaveBeenCalledTimes(1);
+    expect(current.courseSessions).toEqual({ ctm: opened });
+  });
+
+  it("keeps both changes when another settings update lands before the open continuation", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 4, 9));
+    const controller = fakeController("/home/sessions/new.jsonl");
+    let resolveOpen: (file: string) => void = () => undefined;
+    controller.openSession.mockReturnValue(
+      new Promise<string>((resolve) => {
+        resolveOpen = resolve;
+      }),
+    );
+    let current: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { ctm: "/home/sessions/old.jsonl" },
+    };
+    const update = vi.fn((input: SettingsPatch) => {
+      current = applyPatch(current, input);
+    });
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={current}
+      />,
+    );
+
+    act(() => {
+      actions?.handleStudy(course);
+    });
+    act(() => {
+      update((latest) => ({ controlSessions: { ...latest.controlSessions, C1: "/home/sessions/control.jsonl" } }));
+    });
+    await act(async () => {
+      resolveOpen("/home/sessions/new.jsonl");
+      await Promise.resolve();
+    });
+
+    expect(current.courseSessions).toEqual({ ctm: "/home/sessions/new.jsonl" });
+    expect(current.controlSessions).toEqual({ C1: "/home/sessions/control.jsonl" });
+  });
+
+  it("keeps normal switch-only behavior when the agent opens the remembered file", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 4, 9));
+    const known = "/home/sessions/ctm.jsonl";
+    const controller = fakeController(known, [
+      { id: "a1", role: "assistant", markdown: "今天读 2.1", streaming: false, toolCalls: [] },
+    ]);
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: known }, courseStartedOn: { ctm: today } }}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(known, { kind: "course", slug: "ctm" });
+    expect(update).not.toHaveBeenCalled();
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(actions?.intro).toBeNull();
+  });
+
+  it("opening without a message, switching away and coming back by tab keeps the mapping and shows the card", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 4, 9));
+    const started = "/home/sessions/started.jsonl";
+    const fallback = "/home/sessions/fallback.jsonl";
+    const controller = fakeController(started);
+    controller.openSession.mockResolvedValueOnce(started).mockResolvedValueOnce(fallback);
+    let settings: DesktopSettings = DEFAULT_DESKTOP_SETTINGS;
+    function StateHarness() {
+      const [currentSettings, setSettings] = useState<DesktopSettings>(DEFAULT_DESKTOP_SETTINGS);
+      const [activeCourse, setActiveCourse] = useState<string | null>(null);
+      useEffect(() => {
+        settings = currentSettings;
+      });
+      const update = (input: SettingsPatch) => {
+        setSettings((current) => applyPatch(current, input));
+      };
+      const current = useCourseSessions(
+        controller,
+        currentSettings,
+        update,
+        readyCourses([course]),
+        null,
+        activeCourse,
+        setActiveCourse,
+        () => undefined,
+      );
+      useEffect(() => {
+        actions = current;
+      });
+      return null;
+    }
+    render(<StateHarness />);
+
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(settings.courseSessions).toEqual({ ctm: started });
+    expect(controller.send).not.toHaveBeenCalled();
+
+    await act(async () => {
+      actions?.handleNewSession();
+      await Promise.resolve();
+    });
+    controller.setPreface.mockClear();
+
+    await act(async () => {
+      actions?.openCourseTab("ctm");
+      await Promise.resolve();
+    });
+
+    expect(controller.openSession).toHaveBeenLastCalledWith(started, { kind: "course", slug: "ctm" });
+    expect(settings.courseSessions).toEqual({ ctm: started });
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course));
+    expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 });
 
@@ -1090,7 +1347,7 @@ describe("useCourseSessions — verifiedOn", () => {
     });
 
     expect(controller.send).toHaveBeenCalledWith(verify);
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ verifiedOn: { ctm: today } }));
+    expect(patchesOf(update)).toContainEqual(expect.objectContaining({ verifiedOn: { ctm: today } }));
   });
 
   it("records the day when the 周核实 goes out in the already-open session", () => {
@@ -1115,7 +1372,7 @@ describe("useCourseSessions — verifiedOn", () => {
     });
 
     expect(controller.send).toHaveBeenCalledWith(verify);
-    expect(update).toHaveBeenCalledWith({ verifiedOn: { ctm: today } });
+    expect(patchesOf(update)).toContainEqual({ verifiedOn: { ctm: today } });
   });
 
   it("does not record the day for a plain opening message", async () => {
@@ -1140,7 +1397,7 @@ describe("useCourseSessions — verifiedOn", () => {
     });
 
     expect(controller.send).toHaveBeenCalledWith(opened);
-    expect(update).not.toHaveBeenCalledWith(
+    expect(patchesOf(update)).not.toContainEqual(
       expect.objectContaining({ verifiedOn: expect.anything() }),
     );
   });
@@ -1171,7 +1428,7 @@ describe("useCourseSessions — verifiedOn", () => {
     });
 
     expect(controller.send).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ verifiedOn: { ctm: today } }));
+    expect(patchesOf(update)).toContainEqual(expect.objectContaining({ verifiedOn: { ctm: today } }));
   });
 
   it("records the day once in the already-open session even when the 核实 is already there", () => {
@@ -1197,7 +1454,7 @@ describe("useCourseSessions — verifiedOn", () => {
       actions?.handleStartSession("ctm", verify);
     });
     expect(controller.send).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith({ verifiedOn: { ctm: today } });
+    expect(patchesOf(update)).toContainEqual({ verifiedOn: { ctm: today } });
 
     update.mockClear();
     rerender(

@@ -5,6 +5,7 @@ import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from "@shared/protocol
 import type { ChatController } from "../chat/useChat.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
+import type { SettingsPatch } from "../settings/use-settings.js";
 import {
   PAST_CONTROL_KEEP,
   controlCycleOf,
@@ -86,7 +87,7 @@ function Harness({
   cycleId: string | null;
   ready: boolean;
   cycleLoading?: boolean;
-  update?: (patch: Partial<DesktopSettings>) => void;
+  update?: (patch: SettingsPatch) => void;
   handoff?: () => Promise<string | null>;
 }) {
   const control = useControlSession(controller, settings, update, cycleId, vi.fn(), vi.fn(), ready, cycleLoading, handoff);
@@ -100,6 +101,13 @@ afterEach(() => {
   captured = null;
   vi.restoreAllMocks();
 });
+
+function appliedPatch(
+  call: unknown,
+  base: DesktopSettings,
+): Partial<DesktopSettings> {
+  return typeof call === "function" ? (call as (current: DesktopSettings) => Partial<DesktopSettings>)(base) : (call as Partial<DesktopSettings>);
+}
 
 describe("useControlSession", () => {
   it("jumps to the 总控 session once ready, exactly once, sending nothing", async () => {
@@ -288,7 +296,7 @@ describe("useControlSession — 每天一个总控会话", () => {
     });
 
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "control" });
-    expect(update).toHaveBeenCalledWith({
+    expect(appliedPatch(update.mock.calls[0]?.[0], settings)).toEqual({
       controlSessions: {
         C1: "/sessions/new.jsonl",
         [`past-control:${stale}`]: stale,
@@ -354,11 +362,33 @@ describe("useControlSession — 每天一个总控会话", () => {
       captured?.openControl();
     });
 
-    const written = update.mock.calls[0]?.[0]?.controlSessions ?? {};
+    const written = appliedPatch(update.mock.calls[0]?.[0], settings).controlSessions ?? {};
     const remaining = Object.keys(written).filter((key) => key.startsWith("past-control:"));
     expect(remaining).toHaveLength(PAST_CONTROL_KEEP);
     expect(written[`past-control:${oldest}`]).toBeUndefined();
     expect(written[`past-control:${stale}`]).toBe(stale);
+  });
+
+  it("keeps the remembered control mapping when the agent opens another empty file", async () => {
+    const today = fileAt(0);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: today },
+    };
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) =>
+        Promise.resolve(file === null ? "/sessions/new.jsonl" : "/sessions/replaced.jsonl"),
+      ),
+    });
+    const update = vi.fn();
+    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} update={update} />);
+
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(today, { kind: "control" });
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("今天的总控会话照旧打开，不发交接", async () => {

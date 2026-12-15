@@ -33,6 +33,9 @@ import { startsFresh } from "./session-freshness.js";
 import { resumePrompt, studyPrompt, todayKey, type ResumePoint } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 import { useCourseSessionFile } from "./use-course-session-file.js";
+import { usePendingCourseFile } from "./use-pending-course-file.js";
+import { startSessionPatch } from "./course-session-patch.js";
+import type { SettingsPatch } from "../settings/use-settings.js";
 
 /**
  * True when `history` already holds a user message carrying the same action
@@ -96,6 +99,7 @@ export interface CourseSessionActions {
   handleStudy(course: CourseSummary): void;
   /** 「继续学习」/「回到这门课」: resume the most recent course the same way. */
   handleResume(): void;
+  openCourseTab(slug: string): void;
   /**
    * Study a course in its own session. Already in that course's session: just
    * send. Otherwise switch to the course's remembered session (or a fresh one),
@@ -112,7 +116,7 @@ export interface CourseSessionActions {
 export function useCourseSessions(
   controller: ChatController,
   settings: DesktopSettings,
-  update: (patch: Partial<DesktopSettings>) => void,
+  update: (patch: SettingsPatch) => void,
   courses: CoursesResource,
   resume: ResumePoint | null,
   activeCourse: string | null,
@@ -157,7 +161,9 @@ export function useCourseSessions(
     answeredRef.current = hasAnswer(controller.messages);
   }, [controller.messages]);
 
-  useCourseSessionFile(controller, settings, update, activeCourse);
+  const { isPending: isPendingCourseFile, stage: stagePendingCourse, clear: clearPendingCourse, remember: rememberPendingCourse } =
+    usePendingCourseFile(controller, activeCourse, update);
+  useCourseSessionFile(controller, settings, update, activeCourse, isPendingCourseFile);
 
   const startSession = useCallback(
     (
@@ -171,6 +177,7 @@ export function useCourseSessions(
       // A click while this course's session is still opening starts no second
       // session: nothing is sent and no card is shown for the dropped click.
       if (opening.current.has(slug)) return;
+      clearPendingCourse();
       // An opening (card !== null) is staged, not sent: the card's 开始上课
       // button sends it, or the learner's next words carry it. Anything else is
       // a course-management request (改计划, 周核实): send it right away.
@@ -191,14 +198,15 @@ export function useCourseSessions(
       const marksVerify = splitActionMarker(text).action === "verify";
       if (activeCourse === slug && !freshNow) {
         if (card) setIntro({ card, beforeIndex: controller.messages.length });
-        if (marksVerify && settings.verifiedOn[slug] !== todayKey()) {
-          update({ verifiedOn: { ...settings.verifiedOn, [slug]: todayKey() } });
+        const verifyDay = todayKey();
+        if (marksVerify && settings.verifiedOn[slug] !== verifyDay) {
+          update((current) => ({ verifiedOn: { ...current.verifiedOn, [slug]: verifyDay } }));
         }
         // Clicked again while this course is already open: the request is in
         // this very transcript, so sending it again would redo the work.
         if (!alreadyAsked(controller.messages, text)) deliver(text);
         if (startedOn) {
-          update({ courseStartedOn: { ...settings.courseStartedOn, [slug]: startedOn } });
+          update((current) => ({ courseStartedOn: { ...current.courseStartedOn, [slug]: startedOn } }));
         }
         return;
       }
@@ -222,17 +230,10 @@ export function useCourseSessions(
             // catches up on the next render, so here it still holds the cleared
             // transcript of the session we just left (batch-no-resend-2).
             const alreadyInSession = known !== null && alreadyAsked(controller.openedHistory(), text);
-            const patch: Partial<DesktopSettings> = {};
-            if (opened && opened !== known) {
-              patch.courseSessions = { ...settings.courseSessions, [slug]: opened };
+            const write = { slug, opened, known, startedOn, marksVerify, verifyDay: todayKey() };
+            if ((opened !== null && opened !== known) || startedOn || marksVerify) {
+              update((current) => startSessionPatch(current, write) ?? {});
             }
-            if (startedOn) {
-              patch.courseStartedOn = { ...settings.courseStartedOn, [slug]: startedOn };
-            }
-            if (marksVerify) {
-              patch.verifiedOn = { ...settings.verifiedOn, [slug]: todayKey() };
-            }
-            if (Object.keys(patch).length > 0) update(patch);
             if (card) {
               // The switched session's history is in place now; put the card after
               // it, still before the prompt that is about to be sent.
@@ -255,10 +256,10 @@ export function useCourseSessions(
       activeCourse,
       controller,
       settings.courseSessions,
-      settings.courseStartedOn,
       settings.verifiedOn,
       update,
       setActiveCourse,
+      clearPendingCourse,
     ],
   );
 
@@ -269,7 +270,7 @@ export function useCourseSessions(
    * out.
    */
   const switchOnly = useCallback(
-    (slug: string, retryText: string | null, card: CourseIntro | null) => {
+    (slug: string, retryText: string | null, card: CourseIntro | null, fallbackText: string | null = retryText) => {
       const known = settings.courseSessions[slug] ?? null;
       // No remembered file: nothing switches, the open session just becomes
       // this course's — no guard needed.
@@ -282,13 +283,16 @@ export function useCourseSessions(
         setIntro(null);
         setActiveCourse(slug);
         void controller.openSession(known, { kind: "course", slug }).then((opened) => {
-          const patch: Partial<DesktopSettings> = {};
-          if (opened && opened !== known) {
-            patch.courseSessions = { ...settings.courseSessions, [slug]: opened };
+          if (opened === null) return;
+          if (opened !== known) {
+            const text = retryText ?? fallbackText;
+            if (text === null) return;
+            controller.setPreface(text);
+            if (card) setIntro({ card, beforeIndex: messagesLength.current });
+            stagePendingCourse(slug, opened, messagesLength.current);
+            return;
           }
-          if (Object.keys(patch).length > 0) update(patch);
-          // No session was opened, so there is nowhere to retry the opening.
-          if (retryText === null || opened === null) return;
+          if (retryText === null) return;
           if (!answeredRef.current) {
             controller.setPreface(retryText);
             if (card) setIntro({ card, beforeIndex: messagesLength.current });
@@ -296,7 +300,7 @@ export function useCourseSessions(
         });
       });
     },
-    [controller, settings.courseSessions, update, setActiveCourse],
+    [controller, settings.courseSessions, stagePendingCourse, setActiveCourse],
   );
 
   /**
@@ -318,7 +322,7 @@ export function useCourseSessions(
         return;
       }
       if (action === "switch-only" && settings.courseSessions[slug]) {
-        switchOnly(slug, fallbackText, card);
+        switchOnly(slug, fallbackText, card, fallbackText);
         return;
       }
       startSession(slug, fallbackText, card, today, false, true);
@@ -326,24 +330,22 @@ export function useCourseSessions(
     [activeCourse, requestFocus, settings.courseSessions, settings.courseStartedOn, startSession, switchOnly],
   );
 
-  const handleStartSession = useCallback(
-    (slug: string, text: string) => startSession(slug, text, null, null),
-    [startSession],
-  );
-
-  const handleContinueFresh = useCallback(
-    (slug: string, text: string) => startSession(slug, text, null, null, false, true),
-    [startSession],
-  );
-
-  const handleStudy = useCallback(
-    (course: CourseSummary) => openCourse(course.slug, studyPrompt(course), courseIntro(course)),
-    [openCourse],
-  );
+  const handleStartSession = useCallback((slug: string, text: string) => startSession(slug, text, null, null), [startSession]);
+  const handleContinueFresh = useCallback((slug: string, text: string) => startSession(slug, text, null, null, false, true), [startSession]);
+  const handleStudy = useCallback((course: CourseSummary) => openCourse(course.slug, studyPrompt(course), courseIntro(course)), [openCourse]);
 
   const handleResume = useCallback(() => {
     if (resume) openCourse(resume.course.slug, resumePrompt(resume), courseIntro(resume.course));
   }, [openCourse, resume]);
+
+  const openCourseTab = useCallback(
+    (slug: string) => {
+      const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined;
+      if (course === undefined) switchOnly(slug, null, null, null);
+      else openCourse(slug, studyPrompt(course), courseIntro(course));
+    },
+    [courses.state, openCourse, switchOnly],
+  );
 
   const handleNewCourse = useCallback(
     (request: NewCourseRequest) => {
@@ -379,11 +381,11 @@ export function useCourseSessions(
     pendingNewCourse.current = null;
     void Promise.resolve().then(() => {
       setActiveCourse(slug);
-      update({
-        courseSessions: { ...settings.courseSessions, [slug]: pending.sessionFile },
-      });
+      update((current) => ({
+        courseSessions: { ...current.courseSessions, [slug]: pending.sessionFile },
+      }));
     });
-  }, [courses.state, settings.courseSessions, update, setActiveCourse]);
+  }, [courses.state, update, setActiveCourse]);
 
   const handleNewSession = useCallback(() => {
     controller.guardSwitch(() => {
@@ -406,10 +408,13 @@ export function useCourseSessions(
                 ? null
                 : {
                     label: splitActionMarker(controller.preface).action === "resume" ? introStrings.resume : introStrings.start,
-                    run: controller.sendPreface,
+                    run: () => {
+                      controller.sendPreface();
+                      rememberPendingCourse();
+                    },
                   },
           },
-    [intro, controller.preface, controller.sendPreface],
+    [intro, controller.preface, controller.sendPreface, rememberPendingCourse],
   );
 
   return {
@@ -418,6 +423,7 @@ export function useCourseSessions(
     intro: introView,
     handleStudy,
     handleResume,
+    openCourseTab,
     handleStartSession,
     handleContinueFresh,
     handleNewCourse,
