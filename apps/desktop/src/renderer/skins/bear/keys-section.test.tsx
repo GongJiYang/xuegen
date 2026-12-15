@@ -1,0 +1,235 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { KeysOverview, KeysRequest, SourceRow } from "@shared/model-sources.js";
+import type { ModelInfo } from "@shared/protocol.js";
+import { keysStrings } from "../../core/keys/strings.js";
+import { rowMeta } from "../../core/keys/view.js";
+import { ComposerModelContext } from "./composer-model.js";
+import { KeysSection } from "./keys-section.js";
+
+const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
+vi.mock("../../core/client.js", () => ({ data: clientMock.data }));
+
+const DEEPSEEK: SourceRow = {
+  id: "deepseek",
+  name: "DeepSeek 官方",
+  kind: "deepseek",
+  baseUrl: "https://api.deepseek.com/v1",
+  keyTail: "0098",
+  keyStored: "keychain",
+  test: "ok",
+  models: [{ id: "deepseek-chat", name: "DeepSeek Chat" }],
+};
+
+const GATEWAY: SourceRow = {
+  id: "gateway",
+  name: "WorkBuddy 网关",
+  kind: "gateway",
+  baseUrl: "http://127.0.0.1:7864/v1",
+  keyTail: "3f1a",
+  keyStored: "keychain",
+  test: "unreachable",
+  models: [],
+};
+
+const PLAIN: SourceRow = {
+  id: "open-design",
+  name: "OpenDesign",
+  kind: "openai",
+  baseUrl: "https://amr-link.open-design.ai/v1",
+  keyTail: "91c2",
+  keyStored: "plain",
+  test: "untested",
+  models: [{ id: "od-flash" }],
+};
+
+const OVERVIEW: KeysOverview = {
+  available: true,
+  sources: [DEEPSEEK, GATEWAY, PLAIN],
+  tavilyTail: "",
+  plainCount: 0,
+};
+
+const ok = (data: unknown) => Promise.resolve({ ok: true, data });
+
+function requestsOf(kind: string): KeysRequest[] {
+  return clientMock.data.mock.calls
+    .map(([request]) => request as KeysRequest)
+    .filter((request) => request.kind === kind);
+}
+
+function renderSection(model?: {
+  models: ModelInfo[];
+  current: ModelInfo | null;
+  onSelect: (provider: string, id: string) => void;
+}) {
+  const content = <KeysSection />;
+  return render(
+    model === undefined ? (
+      content
+    ) : (
+      <ComposerModelContext.Provider value={model}>{content}</ComposerModelContext.Provider>
+    ),
+  );
+}
+
+beforeEach(() => {
+  cleanup();
+  clientMock.data.mockReset();
+});
+
+describe("KeysSection", () => {
+  it("总览三行显示名字和 meta，ok 那段是 ok 色调", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const { container } = renderSection();
+    await waitFor(() => expect(container.querySelectorAll(".bear-keys-row[data-test]").length).toBe(3));
+    for (const row of [DEEPSEEK, GATEWAY, PLAIN]) {
+      const item = container.querySelector(`.bear-keys-row[data-test="${row.test}"]`);
+      if (!(item instanceof HTMLElement)) throw new Error(`no row for ${row.name}`);
+      expect(item.querySelector(".bear-keys-name")?.textContent).toContain(row.name);
+      const meta = item.querySelector(".bear-keys-meta");
+      expect(meta?.textContent).toBe(rowMeta(row));
+    }
+    const okRow = container.querySelector('.bear-keys-row[data-test="ok"]');
+    if (!(okRow instanceof HTMLElement)) throw new Error("no ok row");
+    const state = okRow.querySelector(".bear-keys-meta span");
+    expect(state?.getAttribute("data-tone")).toBe("ok");
+  });
+
+  it("有明文密钥时点搬进钥匙串会发请求并显示搬好了", async () => {
+    const initial: KeysOverview = { ...OVERVIEW, plainCount: 2 };
+    const next: KeysOverview = { ...OVERVIEW, plainCount: 0 };
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") return ok(initial);
+      if (request.kind === "keys.migrate") return ok({ moved: ["a", "b"], overview: next });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    renderSection();
+    expect(await screen.findByText(keysStrings.migrateAsk(2))).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.migrateYes }));
+    expect(requestsOf("keys.migrate")).toHaveLength(1);
+    expect(await screen.findByText(keysStrings.migrateDone(2))).toBeTruthy();
+  });
+
+  it("点先不搬会藏起提示且不发请求", async () => {
+    const initial: KeysOverview = { ...OVERVIEW, plainCount: 2 };
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(initial) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    renderSection();
+    expect(await screen.findByText(keysStrings.migrateAsk(2))).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.migrateNo }));
+    expect(screen.queryByText(keysStrings.migrateAsk(2))).toBeNull();
+    expect(requestsOf("keys.migrate")).toHaveLength(0);
+  });
+
+  it("钥匙串不能用时显示说明并禁用加来源", async () => {
+    const unavailable: KeysOverview = { ...OVERVIEW, available: false, sources: [] };
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(unavailable) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    renderSection();
+    expect(await screen.findByText(keysStrings.unavailable)).toBeTruthy();
+    const add = screen.getByRole("button", { name: keysStrings.add });
+    expect(add.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("点某行测一下发 keys.test，请求不带 apiKey", async () => {
+    const one: KeysOverview = { ...OVERVIEW, sources: [DEEPSEEK] };
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") return ok(one);
+      if (request.kind === "keys.test") return ok({ state: "ok", ms: 100, models: ["deepseek-chat"] });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    renderSection();
+    await userEvent.click(await screen.findByRole("button", { name: keysStrings.test }));
+    await waitFor(() => expect(requestsOf("keys.test")).toHaveLength(1));
+    const request = requestsOf("keys.test")[0];
+    if (request?.kind !== "keys.test") throw new Error("no test request");
+    expect(request.id).toBe("deepseek");
+    expect(request.source).toEqual({
+      kind: "deepseek",
+      baseUrl: "https://api.deepseek.com/v1",
+    });
+    expect(request.source).not.toHaveProperty("apiKey");
+  });
+
+  it("删正在用的来源会问换哪个模型，确定后先换再删", async () => {
+    const one: KeysOverview = { ...OVERVIEW, sources: [DEEPSEEK] };
+    const next: KeysOverview = { ...OVERVIEW, sources: [] };
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") return ok(one);
+      if (request.kind === "keys.remove") return ok(next);
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    const onSelect = vi.fn();
+    const current: ModelInfo = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek Chat" };
+    const alt: ModelInfo = { provider: "open-design", id: "od-flash", name: "OpenDesign Flash" };
+    const { container } = renderSection({ models: [current, alt], current, onSelect });
+    await waitFor(() => expect(container.querySelector('.bear-keys-row[data-test="ok"]')).not.toBeNull());
+    const row = container.querySelector('.bear-keys-row[data-test="ok"]');
+    if (!(row instanceof HTMLElement)) throw new Error("no row");
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.remove }));
+    expect(screen.getByRole("alert").firstChild?.textContent).toBe(
+      keysStrings.removeSwitch(DEEPSEEK.name, alt.name),
+    );
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.removeSwitchYes }));
+    expect(onSelect).toHaveBeenCalledWith("open-design", "od-flash");
+    await waitFor(() => expect(requestsOf("keys.remove")).toHaveLength(1));
+  });
+
+  it("删正在用的来源点取消什么都不发", async () => {
+    const one: KeysOverview = { ...OVERVIEW, sources: [DEEPSEEK] };
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(one) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const onSelect = vi.fn();
+    const current: ModelInfo = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek Chat" };
+    const alt: ModelInfo = { provider: "open-design", id: "od-flash", name: "OpenDesign Flash" };
+    const { container } = renderSection({ models: [current, alt], current, onSelect });
+    await waitFor(() => expect(container.querySelector('.bear-keys-row[data-test="ok"]')).not.toBeNull());
+    const row = container.querySelector('.bear-keys-row[data-test="ok"]');
+    if (!(row instanceof HTMLElement)) throw new Error("no row");
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.remove }));
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.cancel }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(requestsOf("keys.remove")).toHaveLength(0);
+  });
+
+  it("Tavily 没填时显示提示，点填密钥保存会发 keys.tavily", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") return ok(OVERVIEW);
+      if (request.kind === "keys.tavily") return ok({ ...OVERVIEW, tavilyTail: "tv" });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    renderSection();
+    expect(await screen.findByText(keysStrings.tavilyNone)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.tavilyFill }));
+    await userEvent.type(
+      screen.getByPlaceholderText(keysStrings.keyPlaceholderNew),
+      "tv",
+    );
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.save }));
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.tavily", apiKey: "tv" }),
+    );
+  });
+
+  it("点改把该行变成表单，取消回到行", async () => {
+    const one: KeysOverview = { ...OVERVIEW, sources: [DEEPSEEK] };
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(one) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    renderSection();
+    await userEvent.click(await screen.findByRole("button", { name: keysStrings.edit }));
+    const name = screen.getByLabelText(keysStrings.formName) as HTMLInputElement;
+    expect(name.value).toBe(DEEPSEEK.name);
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.cancel }));
+    expect(screen.queryByLabelText(keysStrings.formName)).toBeNull();
+    expect(document.querySelector(`.bear-keys-row[data-test="ok"]`)).not.toBeNull();
+  });
+});

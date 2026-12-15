@@ -14,6 +14,7 @@ import { CheckBlock } from "./check-block.js";
 import { CardsPanel } from "./cards-panel.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
 import { PrefsBlock } from "./prefs-block.js";
+import { KeysSection } from "./keys-section.js";
 
 export function SkillsPanel({
   skills,
@@ -47,6 +48,7 @@ export function SkillsPanel({
   }
   return (
     <section data-slot="skills" aria-label={strings.tools.skills}>
+      <KeysSection />
       {panels !== undefined && (
         <div className="bear-sk-anki">
           <b>{routineStrings.ankiTitle}</b>
