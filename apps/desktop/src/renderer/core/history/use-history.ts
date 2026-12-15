@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HistoryEntry } from "@shared/history.js";
 import * as client from "../client.js";
+import { useVaultReload } from "../board/reload-registry.js";
 import { historyStrings } from "./strings.js";
 import {
   historyDays,
@@ -29,6 +30,8 @@ export function useHistory(ctx: HistoryContext, reload: () => void): HistoryProp
   const daysView = useMemo(() => historyDays(entries, ctx), [entries, ctx]);
   const manual = useMemo(() => manualRows(entries, ctx), [entries, ctx]);
   const inFlight = useRef(false);
+
+  useVaultReload(() => setVersion((current) => current + 1));
 
   useEffect(() => {
     if (!open) return;

@@ -18,7 +18,7 @@ import { useBodyScaleShortcuts } from "./core/settings/use-body-scale-shortcuts.
 import { useDocumentAppearance } from "./core/settings/use-document-appearance.js";
 import { useCourses } from "./core/board/use-courses.js";
 import { useActiveCourse, useCourseSessions } from "./core/board/use-course-sessions.js";
-import { useBoardReload } from "./core/board/use-board-reload.js";
+import { useVaultReloadTriggers } from "./core/board/use-vault-reload.js";
 import { useSessionFreshness } from "./core/board/use-session-freshness.js";
 import { useReading } from "./core/board/use-reading.js";
 import { useCards, useAnki } from "./core/board/use-cards.js";
@@ -92,8 +92,8 @@ export function App() {
   const reading = useReading();
   const cards = useCards(), anki = useAnki(), routine = useRoutine();
   const calendar = useCalendar(currentMonth());
-  const cycle = useCycle(todayKey(), addDays(todayKey(), 1), calendar.month);
-  const subjects = useSubjects(todayKey());
+  const cycle = useCycle(calendar.month);
+  const subjects = useSubjects();
   const skills = useSkills();
   const skillsPanel = useSkillsPanel(skills, apply, {
     on: settings.showStudied,
@@ -229,7 +229,7 @@ export function App() {
     bodyScale: settings.bodyScale,
   });
 
-  useBoardReload(controller.streaming, [courses, reading, cards, calendar.resource, cycle, subjects]);
+  useVaultReloadTriggers(controller.streaming);
 
   useSkinCycleShortcut(loadedId, update);
 

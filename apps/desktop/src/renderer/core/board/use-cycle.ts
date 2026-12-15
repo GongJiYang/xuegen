@@ -4,7 +4,9 @@
 
 import type { CycleDay, CycleMonth, CycleOverview } from "@shared/data-protocol.js";
 import * as client from "../client.js";
+import { todayKey } from "../today.js";
 import { useBoardResource, type BoardResource } from "./use-resource.js";
+import { addDays } from "./planbook-range.js";
 
 export interface CycleResource {
   today: BoardResource<CycleDay>;
@@ -14,21 +16,16 @@ export interface CycleResource {
   reload(): void;
 }
 
-/**
- * @param today    `YYYY-MM-DD` of today (the caller reads the clock).
- * @param tomorrow `YYYY-MM-DD` of tomorrow.
- * @param month    The `YYYY-MM` the calendar is showing.
- */
-export function useCycle(today: string, tomorrow: string, month: string): CycleResource {
-  const todayResource = useBoardResource(() => client.data({ kind: "cycle.day", date: today }), [today]);
+export function useCycle(month: string): CycleResource {
+  const todayResource = useBoardResource(() => client.data({ kind: "cycle.day", date: todayKey() }), []);
   const tomorrowResource = useBoardResource(
-    () => client.data({ kind: "cycle.day", date: tomorrow }),
-    [tomorrow],
+    () => client.data({ kind: "cycle.day", date: addDays(todayKey(), 1) }),
+    [],
   );
   const monthResource = useBoardResource(() => client.data({ kind: "cycle.month", month }), [month]);
   const overviewResource = useBoardResource(
-    () => client.data({ kind: "cycle.overview", date: today }),
-    [today],
+    () => client.data({ kind: "cycle.overview", date: todayKey() }),
+    [],
   );
   return {
     today: todayResource,

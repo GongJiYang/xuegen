@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import type { DomainGlossary } from "@shared/data-protocol.js";
 import * as client from "../client.js";
+import { useVaultReload } from "../board/reload-registry.js";
 import { buildTermIndex, type TermIndex } from "./term-index.js";
 
 const cached = new Map<string, DomainGlossary>();
@@ -32,6 +33,12 @@ async function loadAll(subjectIds: readonly string[]): Promise<DomainGlossary[]>
 export function useSessionTerms(subjectIds: readonly string[]): TermIndex | null {
   const idsKey = subjectIds.join(",");
   const [loaded, setLoaded] = useState<{ key: string; index: TermIndex | null }>({ key: "", index: null });
+  const [version, setVersion] = useState(0);
+
+  useVaultReload(() => {
+    for (const id of idsKey === "" ? [] : idsKey.split(",")) cached.delete(id);
+    setVersion((current) => current + 1);
+  });
 
   useEffect(() => {
     const ids = idsKey === "" ? [] : idsKey.split(",");
@@ -44,7 +51,7 @@ export function useSessionTerms(subjectIds: readonly string[]): TermIndex | null
     return () => {
       cancelled = true;
     };
-  }, [idsKey]);
+  }, [idsKey, version]);
 
   return idsKey !== "" && loaded.key === idsKey ? loaded.index : null;
 }

@@ -139,7 +139,7 @@ function MaterialsTab(props: {
 }
 
 export function SubjectPage(props: SubjectPageProps): ReactElement {
-  const resource = useSubjectOutline(props.subjectId, todayKey());
+  const resource = useSubjectOutline(props.subjectId);
   const domain = useDomain(props.subjectId);
   const [tab, setTab] = useState<Tab>(props.startTab ?? "chapters");
   const view = resource.state.status === "ready" ? resource.state.value : null;
