@@ -69,6 +69,7 @@ export type ScriptCallKind =
   | "cycle.day"
   | "cycle.month"
   | "cycle.overview"
+  | "course.today"
   | "subjects.list"
   | "prefs.list";
 
@@ -222,6 +223,11 @@ export function scriptCallFor(request: DataRequest, vault: string): ScriptCall |
       return {
         script: "cycle-plan/cycle.mjs",
         args: ["month", vault, request.month, "--today", "today", "--json"],
+      };
+    case "course.today":
+      return {
+        script: "course/course-today.mjs",
+        args: ["--vault", vault, "--today", request.today, "--json"],
       };
     case "cycle.overview":
       return {

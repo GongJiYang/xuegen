@@ -1,24 +1,36 @@
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
-import type { CourseCompactResult } from "@shared/course-compact.js";
+import type { CourseToday } from "@shared/course-today.js";
 import { useNextLesson } from "./use-next-lesson.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../client.js", () => ({ data: clientMock.data }));
 
-const RESULT: CourseCompactResult = {
-  ok: true,
-  today: "2026-11-17",
-  keepDates: false,
-  moves: [],
-  endBefore: "2026-12-16",
-  endAfter: "2026-12-16",
-  freed: [],
-  rows: [],
-  written: false,
-  next: { id: "D6", content: "第 6 课" },
-};
+const lesson = (id: string, date: string): CourseToday["nextLesson"] => ({
+  id,
+  date,
+  plannedDate: date,
+  kind: "new",
+  content: `第 ${id.slice(1)} 课`,
+  material: "书",
+  doneWhen: "能复述",
+  done: false,
+});
+
+const COURSES: CourseToday[] = [
+  {
+    slug: "discrete-math",
+    title: "离散数学",
+    hasSchedule: true,
+    archived: false,
+    todayLesson: null,
+    nextLesson: lesson("D6", "2026-11-19"),
+    upcoming: lesson("D7", "2026-11-24"),
+    plannedToday: [],
+    overdue: [],
+  },
+];
 
 let latest: string | null = "unset";
 
@@ -33,7 +45,7 @@ function Harness({ slug, closed }: { slug: string | null; closed: number }) {
 beforeEach(() => {
   latest = "unset";
   clientMock.data.mockReset();
-  clientMock.data.mockResolvedValue({ ok: true, data: RESULT });
+  clientMock.data.mockResolvedValue({ ok: true, data: COURSES });
 });
 
 describe("useNextLesson", () => {
@@ -43,14 +55,22 @@ describe("useNextLesson", () => {
     expect(clientMock.data).not.toHaveBeenCalled();
   });
 
-  it("asks the script after a close and returns the next id", async () => {
+  it("asks course.today after a close and returns that course's next id", async () => {
     render(<Harness slug="discrete-math" closed={1} />);
     await waitFor(() => expect(latest).toBe("D6"));
     expect(clientMock.data).toHaveBeenCalledWith({
-      kind: "course.compactPreview",
-      slug: "discrete-math",
+      kind: "course.today",
       today: expect.any(String),
     });
+  });
+
+  it("returns null when the course is not in the answer or has no next lesson", async () => {
+    clientMock.data.mockResolvedValue({
+      ok: true,
+      data: [{ ...COURSES[0]!, nextLesson: null }],
+    });
+    render(<Harness slug="discrete-math" closed={1} />);
+    await waitFor(() => expect(latest).toBeNull());
   });
 
   it("asks again when another close happens", async () => {

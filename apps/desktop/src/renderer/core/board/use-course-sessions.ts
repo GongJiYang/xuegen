@@ -25,17 +25,19 @@ import type { ChatController } from "../chat/useChat.js";
 import { splitActionMarker, splitPreface } from "../chat/action-marker.js";
 import { hasAnswer } from "../chat/has-answer.js";
 import { findNewCourseSlug } from "./course-claim.js";
-import { courseIntro, type CourseIntro, type CourseIntroState } from "./course-intro.js";
+import type { CourseIntro, CourseIntroState } from "./course-intro.js";
 import { introStrings } from "./intro-strings.js";
 import { newCoursePrompt, type NewCourseRequest } from "./course-prompts.js";
 import { openingAction, startedTodayMap } from "./opening-action.js";
 import { startsFresh } from "./session-freshness.js";
-import { resumePrompt, studyPrompt, todayKey, type ResumePoint } from "../today.js";
+import { todayKey, type ResumePoint } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 import { useCourseSessionFile } from "./use-course-session-file.js";
 import { usePendingCourseFile } from "./use-pending-course-file.js";
 import { startSessionPatch } from "./course-session-patch.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
+import type { CourseTodayMap } from "./course-today.js";
+import { useCourseOpeners } from "./course-open.js";
 
 /**
  * True when `history` already holds a user message carrying the same action
@@ -122,6 +124,8 @@ export function useCourseSessions(
   activeCourse: string | null,
   setActiveCourse: (slug: string | null) => void,
   requestFocus: () => void,
+  /** `course.today`：开课 / 接着上的课次与日期只认它（#492）。 */
+  courseToday: CourseTodayMap | null = null,
 ): CourseSessionActions {
   const pendingNewCourse = useRef<PendingNewCourse | null>(null);
   // Courses whose `openSession` call is still in flight. A ref (not state) so a
@@ -332,20 +336,13 @@ export function useCourseSessions(
 
   const handleStartSession = useCallback((slug: string, text: string) => startSession(slug, text, null, null), [startSession]);
   const handleContinueFresh = useCallback((slug: string, text: string) => startSession(slug, text, null, null, false, true), [startSession]);
-  const handleStudy = useCallback((course: CourseSummary) => openCourse(course.slug, studyPrompt(course), courseIntro(course)), [openCourse]);
-
-  const handleResume = useCallback(() => {
-    if (resume) openCourse(resume.course.slug, resumePrompt(resume), courseIntro(resume.course));
-  }, [openCourse, resume]);
-
-  const openCourseTab = useCallback(
-    (slug: string) => {
-      const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined;
-      if (course === undefined) switchOnly(slug, null, null, null);
-      else openCourse(slug, studyPrompt(course), courseIntro(course));
-    },
-    [courses.state, openCourse, switchOnly],
-  );
+  const { handleStudy, handleResume, openCourseTab } = useCourseOpeners({
+    openCourse,
+    switchOnly,
+    courses,
+    resume,
+    courseToday,
+  });
 
   const handleNewCourse = useCallback(
     (request: NewCourseRequest) => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execFile } from "node:child_process";
@@ -216,5 +216,49 @@ test("CLI：输出今天这节 / 下一节 / plannedToday；没有排期标记�
     assert.match(plain.stdout, /D6/);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI --vault：整库逐门给 slug / 标题 / 今天这节 / 下一节 / 原排 / 欠账；停用与没有排期各带标记", async () => {
+  const root = await mkdtemp(join(tmpdir(), "course-today-vault-"));
+  try {
+    const dir = join(root, "wiki", "courses");
+    await mkdir(dir, { recursive: true });
+    const head = (title) => `<!-- xuegen:course-state — 测试 -->\n\n# ${title}\n\n## 计划表\n\n`;
+    const table = renderTable(ROWS, SUN, MW, "anki");
+    await writeFile(
+      join(dir, "ctm.md"),
+      `${head("编程范式")}${table}\n\n## Learning Record\n\n### 2026-11-18-01\n\n- 完成：D1、D2、D3、D4、D5\n`,
+    );
+    await writeFile(
+      join(dir, "archived.md"),
+      `${head("停用课")}${table}\n\n## Key Facts\n\n- 状态：停用（2026-11-01）\n\n## Learning Record\n\n`,
+    );
+    await writeFile(join(dir, "noschedule.md"), `${head("没有排期")}\n\n## Learning Record\n\n`);
+    await writeFile(join(dir, "notes.md"), "# 不是课程页\n");
+
+    const { stdout } = await exec(process.execPath, [SCRIPT, "--vault", root, "--today", "2026-11-23", "--json"]);
+    const out = JSON.parse(stdout);
+    assert.deepEqual(out.map((item) => item.slug), ["archived", "ctm", "noschedule"]);
+
+    const ctm = out.find((item) => item.slug === "ctm");
+    assert.equal(ctm.title, "编程范式");
+    assert.equal(ctm.hasSchedule, true);
+    assert.equal(ctm.archived, false);
+    assert.equal(ctm.todayLesson, null);
+    assert.equal(ctm.nextLesson.id, "D6");
+    assert.deepEqual(ctm.plannedToday.map((item) => [item.id, item.done]), [["D5", true]]);
+
+    const archived = out.find((item) => item.slug === "archived");
+    assert.equal(archived.archived, true);
+    assert.equal(archived.nextLesson, null);
+    assert.equal(archived.todayLesson, null);
+
+    const none = out.find((item) => item.slug === "noschedule");
+    assert.equal(none.hasSchedule, false);
+    assert.equal(none.nextLesson, null);
+    assert.deepEqual(none.plannedToday, []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

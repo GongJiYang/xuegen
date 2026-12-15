@@ -27,7 +27,7 @@ order: 21
 **会发生什么**：条上只写第一条没上的课、阅读 done / total、每日必做 done / total；当天没有某一项就不显示（`apps/desktop/src/renderer/core/board/today-strip.ts:22-35`）。卡重新滚回视野时自动收起。
 **规则与限制**：
 - 今日条、今日卡和哨兵是 `.bear-pane` 下的兄弟，宽度跟卡一致（`apps/desktop/src/renderer/skins/bear/today-float.tsx:1-14`）。
-- 「上课」取第一条没完成、也不是「原排 …」补课行的课（`apps/desktop/src/renderer/core/board/today-strip.ts:22-30`）。
+- 「上课」取第一条没完成、也不是「原排 …」补课行的课（`apps/desktop/src/renderer/core/board/today-strip.ts:22-30`）；那一条的课次只由排期表 + 完成记录算（`course.today` 的 `todayLesson`，与侧栏、总进度、科目页、开课提示词同一份，见 `core/board/course-today.ts`），今天排的那节已学完就只出 done 行、「原排 …」补课行照旧取周期日的欠账。
 - 条上只读今日卡的视图，不另外读库。
 
 **背后是谁**：今日条与浮层 [bear/today-float.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/today-float.tsx)、[bear/today-strip-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/today-strip-store.ts)；纯函数 [core/board/today-strip.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/today-strip.ts)；数据种类 无。
@@ -48,7 +48,7 @@ order: 21
 ## 多学：接着学与往前排
 
 **在哪、怎么用**：一门课收课后，会话按钮里先出「接着学 Dn →」（`compactStrings.ahead`，`apps/desktop/src/renderer/core/chat/lesson-actions.ts:60-77`）；在这个会话里直接讲下一节，讲完照常收课。同一个会话收过两次课后，最前面多出「今天到这里」（`compactStrings.wrapUp`，`apps/desktop/src/renderer/core/chat/use-lesson-actions.ts:25-27`）。科目页「章节」页签里，下一节也带「多学这节 →」（`compactStrings.studyAhead`，`apps/desktop/src/renderer/skins/bear/subject-chapters.tsx:88`）。
-**会发生什么**：点「接着学 Dn →」只是在这个会话里继续，不另开课。点「今天到这里」或「多学这节 →」会读一次预览，算出后面的课要往前挪多少；弹框标题「多学了：后面的课往前排？」，可选「往前排（默认）」或「日期不动，空出那天」，底栏「取消 / 确认」。确认后才改课程页，结课时写明「结课 … → …；周期不动。」（`apps/desktop/src/renderer/core/course-compact/strings.ts`）。
+**会发生什么**：「接着学 Dn →」里的 `Dn` 取 `course.today` 的下一节（与侧栏同一份；排紧预览只做预览，不再提供课次）。点它只是在这个会话里继续，不另开课。点「今天到这里」或「多学这节 →」会读一次预览，算出后面的课要往前挪多少；弹框标题「多学了：后面的课往前排？」，可选「往前排（默认）」或「日期不动，空出那天」，底栏「取消 / 确认」。确认后才改课程页，结课时写明「结课 … → …；周期不动。」（`apps/desktop/src/renderer/core/course-compact/strings.ts`）。
 **规则与限制**：
 - 「今天到这里」只在同一会话收过两次课之后出现（`closeCount(...) >= 2`，`apps/desktop/src/renderer/core/chat/use-lesson-actions.ts:25`）。
 - 预览读 `course.compactPreview`，确认后走 `course.compactApply`（`apps/desktop/src/renderer/core/course-compact/use-compact-preview.ts:39,95`；`apps/desktop/src/main/data/handler.ts:268`）。

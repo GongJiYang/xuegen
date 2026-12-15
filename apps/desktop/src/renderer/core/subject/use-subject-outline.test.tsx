@@ -26,7 +26,9 @@ function Harness({ subject }: { subject: string | null }) {
 beforeEach(() => {
   resource = null;
   clientMock.data.mockReset();
-  clientMock.data.mockResolvedValue({ ok: true, data: OUTLINE });
+  clientMock.data.mockImplementation((request: { kind: string }) =>
+    Promise.resolve({ ok: true, data: request.kind === "course.today" ? [] : OUTLINE }),
+  );
 });
 
 describe("useSubjectOutline", () => {
@@ -45,6 +47,7 @@ describe("useSubjectOutline", () => {
       subject: "discrete-math",
       today: "2026-11-17",
     });
+    expect(clientMock.data).toHaveBeenCalledWith({ kind: "course.today", today: "2026-11-17" });
     expect(resource?.state).toEqual({
       status: "ready",
       value: { title: "离散数学", courses: [], concepts: [] },

@@ -112,6 +112,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
         (value.path.startsWith("/") || value.path.startsWith("wiki/"))
       );
     case "shelf.today":
+    case "course.today":
       return typeof value.today === "string" && isIsoDate(value.today);
     case "shelf.list":
       // The range is optional but must be given as a pair of valid ISO dates with from ≤ to.

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { completedIds, isValidDate, parseDays, partialLessonIds, readSchedule, shiftSchedule } from "./course-schedule.mjs";
-import { isArchived } from "./course-parse.mjs";
+import { isArchived, listCourses } from "./course-parse.mjs";
 
 const EMPTY = {
   rows: [],
@@ -105,19 +106,73 @@ function fail(message) {
 }
 
 function usage() {
-  return "用法：node course-today.mjs <课程页.md> [--today YYYY-MM-DD] [--json]";
+  return [
+    "用法：node course-today.mjs <课程页.md> [--today YYYY-MM-DD] [--json]",
+    "      node course-today.mjs --vault <库> [--today YYYY-MM-DD] [--json]",
+  ].join("\n");
+}
+
+function courseTodayOf(text, today) {
+  let schedule = null;
+  try {
+    schedule = readSchedule(text);
+  } catch {
+    schedule = null;
+  }
+  const archived = isArchived(text);
+  if (!schedule) return { ...EMPTY, rows: [], archived, hasSchedule: false };
+  return {
+    ...lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived }),
+    archived,
+  };
+}
+
+async function vaultToday(vault, today) {
+  const dir = join(vault, "wiki", "courses");
+  let courses;
+  try {
+    courses = await listCourses(dir);
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+  const out = [];
+  for (const course of courses) {
+    const text = await readFile(join(dir, `${course.slug}.md`), "utf8").catch(() => null);
+    if (text === null) continue;
+    const result = courseTodayOf(text, today);
+    out.push({
+      slug: course.slug,
+      title: course.title,
+      hasSchedule: result.hasSchedule,
+      archived: result.archived,
+      todayLesson: result.todayLesson,
+      nextLesson: result.nextLesson,
+      upcoming: result.upcoming,
+      plannedToday: result.plannedToday,
+      overdue: result.overdue,
+    });
+  }
+  return out;
 }
 
 async function main() {
   const { positional, flags } = parseArgs(process.argv.slice(2));
   const [file] = positional;
-  if (flags.help || !file) {
+  if (flags.help || (flags.vault === undefined && !file)) {
+    process.stdout.write(`${usage()}\n`);
+    return;
+  }
+  const today = flags.today ?? localToday();
+  if (!isValidDate(today)) fail(`--today 必须是 YYYY-MM-DD，收到 ${today}`);
+  if (flags.vault !== undefined) {
+    process.stdout.write(`${JSON.stringify(await vaultToday(flags.vault, today))}\n`);
+    return;
+  }
+  if (!file) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
   const text = await readFile(file, "utf8").catch(() => fail(`读不到 ${file}`));
-  const today = flags.today ?? localToday();
-  if (!isValidDate(today)) fail(`--today 必须是 YYYY-MM-DD，收到 ${today}`);
   let schedule;
   try {
     schedule = readSchedule(text);
