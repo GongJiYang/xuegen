@@ -4,7 +4,7 @@
  * context the shell provides, so the composer itself stays unaware of models.
  */
 
-import { Fragment, createContext, useContext, type ReactElement } from "react";
+import { Fragment, createContext, useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import {
   Content as DropdownMenuContent,
   Item as DropdownMenuItem,
@@ -16,7 +16,11 @@ import {
   Separator as DropdownMenuSeparator,
   Trigger as DropdownMenuTrigger,
 } from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
+import type { KeysOverview } from "@shared/model-sources.js";
 import type { ModelInfo } from "@shared/protocol.js";
+import { data } from "../../core/client.js";
+import { sourceLabels, unreachableIds } from "../../core/keys/view.js";
+import { keysStrings } from "../../core/keys/strings.js";
 import { groupModels } from "../../core/settings/model-groups.js";
 import { strings } from "../../core/strings.js";
 
@@ -24,6 +28,7 @@ export interface ComposerModel {
   models: ModelInfo[];
   current: ModelInfo | null;
   onSelect(provider: string, id: string): void;
+  onManage?: () => void;
 }
 
 export const ComposerModelContext = createContext<ComposerModel | null>(null);
@@ -39,12 +44,29 @@ function Check({ on }: { on: boolean }) {
 
 export function ModelChip(): ReactElement | null {
   const model = useContext(ComposerModelContext);
+  const [sources, setSources] = useState<KeysOverview | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   if (model === null) return null;
-  const { models, current, onSelect } = model;
-  const groups = groupModels(models, current);
-  const showHeadings = groups.length > 1;
+  const { models, current, onSelect, onManage } = model;
+  const groups = groupModels(models, current, sourceLabels(sources), unreachableIds(sources));
+  const showHeadings = groups.length > 1 || groups.some((group) => group.down);
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu
+      modal={false}
+      onOpenChange={(open) => {
+        if (open) {
+          void data({ kind: "keys.overview" }).then((result) => {
+            if (result.ok && alive.current) setSources(result.data);
+          });
+        }
+      }}
+    >
       <DropdownMenuTrigger
         className="bear-cchip bear-cmodel"
         title={current?.name ?? strings.topBar.modelTitle}
@@ -70,7 +92,14 @@ export function ModelChip(): ReactElement | null {
               {groups.map((group, groupIndex) => (
                 <Fragment key={group.provider}>
                   {groupIndex > 0 ? <DropdownMenuSeparator className="bear-menu-sep" /> : null}
-                  {showHeadings ? <DropdownMenuLabel className="bear-menu-label">{group.label}</DropdownMenuLabel> : null}
+                  {showHeadings ? (
+                    <DropdownMenuLabel
+                      className="bear-menu-label"
+                      data-down={group.down ? "true" : undefined}
+                    >
+                      {group.label}
+                    </DropdownMenuLabel>
+                  ) : null}
                   {group.models.map((entry) => (
                     <DropdownMenuRadioItem key={`${entry.provider}::${entry.id}`} value={`${entry.provider}::${entry.id}`}>
                       <Check on={current?.provider === entry.provider && current?.id === entry.id} />
@@ -81,6 +110,15 @@ export function ModelChip(): ReactElement | null {
               ))}
             </DropdownMenuRadioGroup>
           )}
+          {onManage !== undefined ? (
+            <>
+              <DropdownMenuSeparator className="bear-menu-sep" />
+              <DropdownMenuItem className="bear-menu-manage" onSelect={() => onManage()}>
+                <Check on={false} />
+                {keysStrings.menuManage}
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenuPortal>
     </DropdownMenu>

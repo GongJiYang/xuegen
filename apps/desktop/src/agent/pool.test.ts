@@ -131,6 +131,15 @@ describe("SessionPool", () => {
     expect(pool.canStartAnother("d")).toBe(true);
   });
 
+  it("lists every pooled entry", () => {
+    const pool = new SessionPool<FakeEntry>();
+    const first = fake("a", { file: "/sessions/a.jsonl", streaming: true });
+    const second = fake("b", { file: "/sessions/b.jsonl" });
+    pool.activate(first);
+    pool.activate(second);
+    expect(pool.entries().map((entry) => entry.session.sessionId).sort()).toEqual(["a", "b"]);
+  });
+
   it("disposes every pooled session", () => {
     const disposed: string[] = [];
     const pool = new SessionPool<FakeEntry>();

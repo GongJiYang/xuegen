@@ -138,6 +138,7 @@ async function start() {
   delete env.NODE_OPTIONS;
   env.XUEGEN_HOME = join(root, "home");
   env.XUEGEN_DESKTOP_CWD = join(root, "workspace");
+  env.XUEGEN_MOCK_KEYCHAIN = "1";
   const ankiPort = Number(named.anki ?? 18765);
   env.XUEGEN_ANKI_URL = `http://127.0.0.1:${ankiPort}`;
   if (named.today) env.XUEGEN_TODAY = named.today;

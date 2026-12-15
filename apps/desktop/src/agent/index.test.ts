@@ -28,6 +28,35 @@ function restartBody(): string {
   return body.slice(start, end);
 }
 
+describe("agent entry: 密钥更新不重启就生效", () => {
+  it("reloadKeys 写环境变量、重读每个会话的模型、再发新的模型列表", () => {
+    const body = classBody();
+    const start = body.indexOf("async reloadKeys(");
+    expect(start).toBeGreaterThan(-1);
+    const reload = body.slice(start, body.indexOf("\n  }", start));
+    expect(reload).toContain("applyKeyEnv(env, process.env)");
+    expect(reload).toContain("reloadModelRuntimes(");
+    expect(reload).toContain("this.pool.entries()");
+    expect(reload).toContain("entry.session.modelRuntime");
+    expect(reload).toContain("await this.refreshModels()");
+    expect(reload).toContain('this.post({ type: "models", models: this.models })');
+  });
+
+  it("在交给 host.handle 之前先判 set-keys", () => {
+    const tail = source.slice(source.indexOf("process.parentPort.on(\"message\""));
+    expect(tail).toContain("isSetKeysMessage(event.data)");
+    expect(tail).toContain("host.reloadKeys(event.data.env)");
+    expect(tail.indexOf("isSetKeysMessage(")).toBeLessThan(tail.indexOf("host.handle("));
+  });
+
+  it("setModel 委托给 model-control 的 applyModel", () => {
+    const body = classBody();
+    const setModel = body.slice(body.indexOf("private async setModel("), body.indexOf("private setThinkingLevel("));
+    expect(setModel).toContain("applyModel(session, provider, id)");
+    expect(setModel.indexOf("applyModel(")).toBeLessThan(setModel.indexOf("this.emitState()"));
+  });
+});
+
 describe("agent entry: every posted event carries a session id", () => {
   it("has exactly one wrapper that stamps withSessionId", () => {
     const body = classBody();

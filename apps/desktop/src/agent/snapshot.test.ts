@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { sessionState, type SnapshotSession } from "./snapshot.js";
+import { activeSnapshot, sessionState, type SnapshotSession } from "./snapshot.js";
 
 function session(overrides: Partial<SnapshotSession> = {}): SnapshotSession {
   return {
@@ -64,5 +64,12 @@ describe("sessionState", () => {
 
   it("drops a model value Pi cannot describe", () => {
     expect(sessionState({ ...base, session: session({ model: undefined }) }).model).toBeNull();
+  });
+
+  it("activeSnapshot reads the active entry or falls back to an empty state", () => {
+    const active = { session: session(), role: { kind: "free" } as const, mapperState: { queuedFollowUps: 3 } };
+    expect(activeSnapshot(active, "/work").sessionId).toBe("S1");
+    expect(activeSnapshot(active, "/work").queuedFollowUps).toBe(3);
+    expect(activeSnapshot(null, "/work").sessionId).toBeNull();
   });
 });

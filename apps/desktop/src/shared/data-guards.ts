@@ -9,6 +9,7 @@ import { SHELF_DRAFT_OPTIONS } from "./shelf-draft.js";
 import { isShelfReadingRequest } from "./shelf-reading.js";
 import { isRoutineRequest } from "./routine.js";
 import { isSessionTrashRequest } from "./session-trash.js";
+import { isKeysRequest } from "./model-sources.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -83,11 +84,7 @@ function isRouteMaterial(value: unknown): boolean {
 export function isDataRequest(value: unknown): value is DataRequest {
   if (!isRecord(value)) return false;
   switch (value.kind) {
-    case "courses.list":
-    case "reading.sources":
-    case "cards.stats":
-    case "anki.status":
-    case "skills.list":
+    case "courses.list": case "reading.sources": case "cards.stats": case "anki.status": case "skills.list":
       return true;
     case "terms.list":
       return value.since === undefined || (typeof value.since === "string" && isIsoDate(value.since));
@@ -284,6 +281,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return typeof value.date === "string" && isIsoDate(value.date);
     case "sessions.trash": case "sessions.trashList": case "sessions.restore":
       return isSessionTrashRequest(value);
+    case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily":
+      return isKeysRequest(value);
     case "check.run":
     case "check.last":
     case "prefs.list":
