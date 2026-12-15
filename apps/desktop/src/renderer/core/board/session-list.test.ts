@@ -288,6 +288,39 @@ describe("sessionGroups: pins whose course short name contains a space", () => {
   });
 });
 
+describe("sessionGroups — opening prompt lesson id", () => {
+  it("prefers the lesson named after 下次起点 over a stale pin", () => {
+    const file = `${DIR}/2026-12-15T01-45-54-855Z_ctm.jsonl`;
+    const row = sessionGroups(
+      [
+        meta(
+          "2026-12-15T01-45-54-855Z_ctm.jsonl",
+          Date.UTC(2026, 11, 15, 1, 45),
+          withActionMarker(
+            "开始今天的 CTM 7 周学习计划，下次起点：2026-12-15（周二）：D6 · Ch4 §4.4–4.5、§4.8（课程文件：wiki/courses/ctm.md）",
+            "open",
+            { slug: "ctm", title: "CTM 7 周学习计划" },
+          ),
+          "CTM D5 12-10",
+          2,
+        ),
+      ],
+      ctx({
+        courseSessions: { ctm: file },
+        lessons: {
+          "2026-12-15": [{ course: "ctm", id: "D5", content: "Ch4 §4.1–4.3：dataflow 变量、线程、流" }],
+          "2026-12-17": [{ course: "ctm", id: "D6", content: "Ch4 §4.4–4.5、§4.8：惰性求值、声明式并发的局限" }],
+        },
+      }),
+    )[0]?.rows[0];
+    expect(row).toMatchObject({
+      kind: "course",
+      slug: "ctm",
+      title: "D6 Ch4 §4.4–4.5、§4.8：惰性求值、声明式并发的局限",
+    });
+  });
+});
+
 describe("sessionGroups", () => {
   const metas: SessionMeta[] = [
     meta(

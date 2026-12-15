@@ -704,6 +704,18 @@ describe("handleDataRequest", () => {
     });
   });
 
+  it("sessions.exists reports whether an own session file is on disk", async () => {
+    const dir = join(home, "sessions", "--Users-me-app--");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "2026-11-08T09-00-00-000Z_a.jsonl");
+    writeFileSync(file, "", "utf8");
+    expect(await handleDataRequest({ kind: "sessions.exists", file })).toEqual({ ok: true, data: true });
+    expect(await handleDataRequest({ kind: "sessions.exists", file: join(dir, "missing.jsonl") })).toEqual({
+      ok: true,
+      data: false,
+    });
+  });
+
   it("course.stop and course.resume toggle the 停用 line through the staging transaction", async () => {
     const workspace = mkdtempSync(join(tmpdir(), "xuegen-data-ws-"));
     const previous = process.env.XUEGEN_DESKTOP_CWD;

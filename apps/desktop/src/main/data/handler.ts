@@ -23,6 +23,7 @@ import {
 } from "./skills.js";
 import { listReadingSources } from "./sources.js";
 import { listOtherSessions, listSessions } from "./sessions.js";
+import { isOwnSessionFile } from "../../agent/session-file.js";
 import { sessionTrashRun } from "./session-trash.js";
 import { checkRunResponse, lastCheck } from "./check.js";
 import { courseAfterDone } from "./course-after-done.js";
@@ -65,6 +66,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
     case "anki.status":
       return { ok: true, data: await fetchAnkiStatus() };
     case "sessions.list": return { ok: true, data: listSessions(resolveHome(), request.current, Object.values(readSettings().courseSessions)) };
+    case "sessions.exists": return { ok: true, data: isOwnSessionFile(resolveHome(), request.file) };
     case "sessions.others":
       return { ok: true, data: listOtherSessions(resolveHome(), request.current) };
     case "check.last":
@@ -96,7 +98,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
 /** Kinds the data channel answers without a skill script (or only in the main process). */
 type HandlerOnlyKind =
   | "anki.status"
-  | "sessions.list" | "sessions.trash" | "sessions.trashList" | "sessions.restore"
+  | "sessions.list" | "sessions.exists" | "sessions.trash" | "sessions.trashList" | "sessions.restore"
   | "sessions.others"
   | "check.last"
   | "sessions.studied"

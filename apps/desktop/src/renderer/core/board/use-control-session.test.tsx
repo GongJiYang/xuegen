@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
+import * as client from "../client.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 import { strings } from "../strings.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
@@ -369,26 +370,45 @@ describe("useControlSession — 每天一个总控会话", () => {
     expect(written[`past-control:${stale}`]).toBe(stale);
   });
 
-  it("keeps the remembered control mapping when the agent opens another empty file", async () => {
-    const today = fileAt(0);
-    const settings: DesktopSettings = {
-      ...DEFAULT_DESKTOP_SETTINGS,
-      controlSessions: { C1: today },
-    };
-    const controller = fakeController({
-      openSession: vi.fn((file: string | null) =>
-        Promise.resolve(file === null ? "/sessions/new.jsonl" : "/sessions/replaced.jsonl"),
-      ),
+  it("记着的总控文件打不开时，新开的会话写回并成为今天的总控，不保留不存在的旧文件", async () => {
+    const missing = fileAt(0);
+    const opened = "/sessions/new.jsonl";
+    const exists = vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: false });
+    const controller = fakeController();
+    controller.openSession.mockImplementation(() => {
+      controller.sessionFile = opened;
+      return Promise.resolve(opened);
     });
-    const update = vi.fn();
-    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} update={update} />);
+    let currentSettings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: missing },
+    };
+    function StateHarness() {
+      const [settings, setSettings] = useState<DesktopSettings>(currentSettings);
+      const update = (patch: SettingsPatch) => {
+        setSettings((current) => {
+          const partial = typeof patch === "function" ? patch(current) : patch;
+          const next = { ...current, ...partial };
+          currentSettings = next;
+          return next;
+        });
+      };
+      const control = useControlSession(controller, settings, update, "C1", vi.fn(), vi.fn(), false);
+      useEffect(() => {
+        captured = control;
+      });
+      return null;
+    }
+    render(<StateHarness />);
 
     await act(async () => {
       captured?.openControl();
     });
+    await waitFor(() => expect(captured?.isControl).toBe(true));
 
-    expect(controller.openSession).toHaveBeenCalledWith(today, { kind: "control" });
-    expect(update).not.toHaveBeenCalled();
+    expect(controller.openSession).toHaveBeenCalledWith(missing, { kind: "control" });
+    expect(exists).toHaveBeenCalledWith({ kind: "sessions.exists", file: missing });
+    expect(currentSettings.controlSessions).toEqual({ C1: opened });
   });
 
   it("今天的总控会话照旧打开，不发交接", async () => {
