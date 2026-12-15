@@ -70,8 +70,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
     case "sessions.exists": return { ok: true, data: isOwnSessionFile(resolveHome(), request.file) };
     case "sessions.others":
       return { ok: true, data: listOtherSessions(resolveHome(), request.current) };
-    case "check.last":
-      return { ok: true, data: lastCheck(resolveHome()) };
+    case "check.last": return { ok: true, data: lastCheck(resolveHome()) };
     case "sessions.studied":
       return { ok: true, data: listStudied(resolveHome(), request.date) };
     case "sessions.trash": case "sessions.trashList": case "sessions.restore":
