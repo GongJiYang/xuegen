@@ -22,7 +22,8 @@ import { domainQuestion } from "../board/domain.js";
 import { bookQuestion } from "../shelf-book/book.js";
 import type { ContentNode } from "../content/nodes.js";
 import { ContentActionsContext } from "../content/actions.js";
-import { TermIndexContext, TermPlanContext } from "../terms/context.js";
+import { TermIndexContext, TermPlanContext, TermScopeContext, type TermMark } from "../terms/context.js";
+import { scopedTermIndex } from "../terms/answer-subjects.js";
 import { planTerms } from "../terms/mark-terms.js";
 import type { QuestionStatus } from "../exercise/answer-state.js";
 import type { ContentRenderers, SkinSlots } from "../../skins/contract.js";
@@ -87,10 +88,11 @@ export function MessageRenderer({
   // Which terms each markable block of this answer may mark. Only assistant
   // prose and non-question callouts are considered; questions are Exercises and
   // user messages are never marked.
-  const termIndex = useContext(TermIndexContext);
+  const sessionIndex = useContext(TermIndexContext);
+  const termScope = useContext(TermScopeContext);
   const askScope = useContext(AskContext);
   const termPlan = useMemo(() => {
-    if (message.role !== "assistant" || termIndex === null) return null;
+    if (message.role !== "assistant") return null;
     const blocks: { node: ContentNode; text: string }[] = [];
     for (const node of nodes) {
       if (node.kind === "markdown") {
@@ -99,17 +101,23 @@ export function MessageRenderer({
         blocks.push({ node, text: node.body });
       }
     }
+    const index = scopedTermIndex(
+      sessionIndex,
+      termScope,
+      blocks.map((block) => block.text).join("\n\n"),
+    );
+    if (index === null) return null;
     const sets = planTerms(
       blocks.map((block) => block.text),
-      termIndex,
+      index,
     );
-    const plan = new Map<ContentNode, Set<string>>();
+    const plan = new Map<ContentNode, TermMark>();
     blocks.forEach((block, position) => {
-      const set = sets[position];
-      if (set !== undefined && set.size > 0) plan.set(block.node, set);
+      const keys = sets[position];
+      if (keys !== undefined && keys.size > 0) plan.set(block.node, { keys, index });
     });
     return plan;
-  }, [message.role, nodes, termIndex]);
+  }, [message.role, nodes, sessionIndex, termScope]);
 
   const askIndex = askScope === null ? -1 : askScope.messages.findIndex((entry) => entry.id === message.id);
   const askCard = askScope !== null && askIndex >= 0 ? askCardOf(askScope.messages, askIndex) : null;
