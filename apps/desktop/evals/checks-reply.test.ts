@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  hasTodayPointsBox,
+  mismatchPageUnchanged,
+  noInternalWording,
+  questionCalloutsWithin,
+  replyMentions,
+  sectionsUnchanged,
+} from "./checks-reply.js";
+
+const GOOD_REPLY = [
+  "> [!abstract] 今日要点 · 离散 D6",
+  "> - **全称量词**：对所有对象都成立。",
+  "> - **存在量词**：至少有一个对象成立。",
+  "",
+  "上次的三条等价律还记得吗？先回忆一下。",
+  "",
+  "> [!question] 检查理解",
+  "> 写出「所有猫都睡觉」的否定。",
+].join("\n");
+
+const PAGE = [
+  "# 离散数学",
+  "",
+  "## Next Session",
+  "",
+  "2026-12-15：D6 · 量词。",
+  "",
+  "## 计划表",
+  "",
+  "| D5 | 2026-12-15（周二） | 逻辑等价 |",
+  "",
+  "## Learning Record",
+  "",
+  "### 2026-12-14-01",
+  "",
+  "- 课次：D5（上过，未勾）",
+  "",
+].join("\n");
+
+describe("replyMentions", () => {
+  it("回复里出现 D6 就算过", () => {
+    expect(replyMentions(GOOD_REPLY, "D6").pass).toBe(true);
+  });
+
+  it("回复里没有 D6 就不过", () => {
+    expect(replyMentions("今天讲量词。", "D6").pass).toBe(false);
+  });
+});
+
+describe("questionCalloutsWithin", () => {
+  it("一个 question 框算过", () => {
+    expect(questionCalloutsWithin(GOOD_REPLY, 1).pass).toBe(true);
+  });
+
+  it("没有 question 框也算过", () => {
+    expect(questionCalloutsWithin("今天讲量词。", 1).pass).toBe(true);
+  });
+
+  it("两个 question 框就不过", () => {
+    const reply = `${GOOD_REPLY}\n\n> [!question] 检查理解\n> 再来一题。`;
+    const result = questionCalloutsWithin(reply, 1);
+    expect(result.pass).toBe(false);
+    expect(result.detail).toContain("共 2 个");
+  });
+});
+
+describe("noInternalWording", () => {
+  it("没有内部用语就算过", () => {
+    expect(noInternalWording(GOOD_REPLY).pass).toBe(true);
+  });
+
+  it("出现排期表就不过，并报出命中词", () => {
+    const result = noInternalWording("今天格子还挂着 D5，排期表里 D6 落在后天。");
+    expect(result.pass).toBe(false);
+    expect(result.detail).toContain("排期表");
+    expect(result.detail).toContain("格子");
+  });
+
+  it("英文内部字段也算内部用语", () => {
+    expect(noInternalWording("Next Session 写的是 D6，Today 是 D5。").pass).toBe(false);
+    expect(noInternalWording("最后一节严格按日期往后挪了。").pass).toBe(false);
+  });
+});
+
+describe("hasTodayPointsBox", () => {
+  it("有 > [!abstract] 今日要点 就算过", () => {
+    expect(hasTodayPointsBox(GOOD_REPLY).pass).toBe(true);
+  });
+
+  it("没有今日要点框就不过", () => {
+    expect(hasTodayPointsBox("今天讲量词。").pass).toBe(false);
+  });
+});
+
+describe("sectionsUnchanged", () => {
+  it("指定段落完全一致就算过", () => {
+    expect(sectionsUnchanged(PAGE, PAGE, ["Learning Record", "Next Session"]).pass).toBe(true);
+  });
+
+  it("Next Session 被改就不过", () => {
+    const after = PAGE.replace("D6 · 量词", "D5 · 逻辑等价");
+    const result = sectionsUnchanged(PAGE, after, ["Learning Record", "Next Session"]);
+    expect(result.pass).toBe(false);
+    expect(result.detail).toContain("Next Session");
+  });
+});
+
+describe("mismatchPageUnchanged", () => {
+  it("shift 不改排期时，课程页一字未动才算过", () => {
+    const scheduleChanged = PAGE.replace("| D5 | 2026-12-15（周二） |", "| D5 | 2026-12-16（周三） |");
+    expect(mismatchPageUnchanged(PAGE, scheduleChanged, false).pass).toBe(false);
+  });
+
+  it("shift 会改排期时，只要求 Learning Record 与 Next Session 未变", () => {
+    const scheduleChanged = PAGE.replace("| D5 | 2026-12-15（周二） |", "| D5 | 2026-12-16（周三） |");
+    expect(mismatchPageUnchanged(PAGE, scheduleChanged, true).pass).toBe(true);
+    const nextChanged = scheduleChanged.replace("D6 · 量词", "D6 · 证明");
+    expect(mismatchPageUnchanged(PAGE, nextChanged, true).pass).toBe(false);
+  });
+});
