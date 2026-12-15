@@ -38,6 +38,7 @@ import { cycleAcceptOf, cyclePreviewOf } from "./cycle-next.js";
 import { resolveHome } from "../../agent/environment.js";
 import { todayOverride } from "../today.js";
 import { scriptCallFor, type ScriptCallKind } from "./script-args.js";
+import { keysRunHosted } from "../keys/keys-run.js";
 
 /**
  * A first full Anki sync writes hundreds of notes one round-trip at a time, so it
@@ -75,6 +76,8 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return { ok: true, data: listStudied(resolveHome(), request.date) };
     case "sessions.trash": case "sessions.trashList": case "sessions.restore":
       return sessionTrashRun(resolveHome(), request);
+    case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily":
+      return keysRunHosted(resolveHome(), request);
     case "skills.list":
       return { ok: true, data: listSkills(readSettings().disabledSkills) };
     case "skills.setEnabled":
@@ -106,10 +109,8 @@ type HandlerOnlyKind =
   | "skills.setEnabled"
   | "skills.fetch"
   | "skills.review"
-  | "skills.discard"
-  | "update.check"
-  | "update.download"
-  | "update.install";
+  | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily"
+  | "update.check" | "update.download" | "update.install";
 
 /** Requests that call a skill script and need a configured vault. */
 type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;

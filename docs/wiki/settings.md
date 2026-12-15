@@ -4,9 +4,30 @@ order: 90
 
 # 技能与设置
 
-> 本页对应功能清单「技能与设置」一组；核对于 2026-12-08，代码提交 1f77896。
+> 本页对应功能清单「技能与设置」一组；核对于 2026-12-15，代码提交 738dfe9。
 
 这一组是学根自己的设置：从「技能与设置」进 Anki 卡片、装哪些技能、总控显不显示「今天学过」、版本与更新检查、库检查、课上说过的讲解偏好，以及标题栏里的外观、字体、字号和专注模式。技能目录、检查结果和界面设置都落在本机的学根目录与 Wiki 库里，开关大多写进 `~/.xuegen/desktop.json`。
+
+## 模型与密钥
+
+**在哪、怎么用**：「技能与设置」弹框最上面一节「模型与密钥」（`keysStrings.title`，副标题 `keysStrings.sub`，`apps/desktop/src/renderer/skins/bear/skills-panel.tsx:51` 的 `KeysSection`）。输入框模型名的菜单最底下「添加或管理来源…」（`keysStrings.menuManage`）也能进来：点了打开「技能与设置」并落到这一节（`apps/desktop/src/renderer/skins/bear/composer-model.tsx:113-121`、`apps/desktop/src/renderer/skins/bear/shell-with-sidebar.tsx:94-103`）。输入框模型名菜单还会在打开时取一次来源总览，用来源名字当组名，上次测试连不上的来源组名后面标灰字「 · 连不上」（`composer-model.tsx:57-68,96-101`、`apps/desktop/src/renderer/core/settings/model-groups.ts:45-73`）。
+**会发生什么**：
+- 来源列表：每个来源一行，写名字、类型标签（DeepSeek 官方 / OpenAI 兼容 / Anthropic / 本机网关）、地址、密钥只显示后 4 位、上次测试结果（能用 / 密钥不对 / 连不上 / 出错了 / 还没测过），能用时再写几个模型；每行右边「测一下」「改」「删掉」（`apps/desktop/src/renderer/skins/bear/keys-section.tsx:95-172`、`apps/desktop/src/renderer/core/keys/view.ts:46-61`）。
+- 「＋ 加一个来源」：四种类型「DeepSeek 官方」「OpenAI 兼容」「Anthropic」「本机网关」，DeepSeek 官方和本机网关自动填好地址（`apps/desktop/src/shared/model-sources.ts:12-27`、`apps/desktop/src/renderer/core/keys/use-key-form.ts:49-56`）。填密钥后点「测一下」发一条最小请求取模型列表，8 秒超时；401/403 判「密钥不对」，连不上判「连不上」，404 算能连上但没有模型列表、要手填模型名（`apps/desktop/src/main/keys/probe.ts:40-74`）。取到的模型列成勾选框，勾上的才进模型选单；测试没过也能保存（测试结果一并记下，这一行会标「连不上」或「密钥不对」）（`apps/desktop/src/renderer/skins/bear/keys-form.tsx:79-126,128-142`、`apps/desktop/src/renderer/core/keys/use-key-form.ts:76-107`、`apps/desktop/src/main/keys/keys-run.ts:111-126`）。保存后不用重启，模型选单马上更新（`apps/desktop/src/agent/index.ts:289-294`）。
+- 删掉当前正在用的来源时先问「当前模型在「X」里，删掉后换成 Y？」或「……删掉后就没有能用的模型了，还是删掉？」，确认后才删（`apps/desktop/src/renderer/core/keys/view.ts:105-126`、`keys-section.tsx:26-33,150-168`）。
+- 密钥存放：用系统钥匙串（Electron `safeStorage`）加密存在 `~/.xuegen/keys.enc`（`apps/desktop/src/main/keys/electron-cipher.ts`、`key-store.ts:33-40`）；`models.json` 的 `apiKey` 只写 `$XUEGEN_KEY_<ID>_API_KEY` 占位（`apps/desktop/src/main/keys/models-file.ts:91-93,139-145`）；学根启动 / 改了设置时把密钥作为环境变量 `XUEGEN_KEY_<ID>_API_KEY` 交给 agent 进程（`apps/desktop/src/main/index.ts:327-334`、`apps/desktop/src/agent/index.ts:289-294`、`apps/desktop/src/agent/keys-env.ts:3-15`），bash 命令执行前会 `unset` 这些凭据变量，模型读不到（`apps/desktop/src/agent/secret-env.ts:10-29`）；密钥不进日志、不进对话。
+- 已有明文密钥：`models.json` 或 `auth.json` 里有明文时，这一节顶上问「有 N 个密钥还是明文写在配置文件里，搬进钥匙串？」，点「搬进钥匙串」才搬，点「先不搬」这次先收起；搬之前先把原文件备份成 `*.bak-keys-<时间>`（`keys-section.tsx:60-83`、`apps/desktop/src/main/keys/migrate.ts:82-136`、`apps/desktop/src/main/keys/models-file.ts:76-88`）。
+- 联网工具：Tavily 填密钥后写进钥匙串，并在 `~/.xuegen/mcp.json` 的 tavily 条目加 `Authorization: Bearer ${XUEGEN_KEY_TAVILY_API_KEY}`；新开的对话起能用网页搜索。arXiv 论文、抓网页不用密钥，已经能用（`keys-section.tsx:186-266`、`apps/desktop/src/main/keys/mcp-file.ts:64-89`）。
+- 钥匙串不能用的电脑：顶上显示「这台电脑的钥匙串不能用，暂时不能保存密钥。」，「＋ 加一个来源」禁用，不能保存密钥（`keys-section.tsx:55-59,173-183`）。
+**规则与限制**：
+- 来源的显示与提示都是纯函数：行文字 `rowParts`、类型 `presetOf`、测试结果 `probeLine`、删掉确认 `removePrompt`、模型选单的 `sourceLabels` / `unreachableIds`（`apps/desktop/src/renderer/core/keys/view.ts:46-126`）；文案只取 `keysStrings`（`apps/desktop/src/renderer/core/keys/strings.ts:1-54`）。
+- 来源数据请求只有 `keys.overview / keys.test / keys.save / keys.remove / keys.migrate / keys.tavily`（`apps/desktop/src/main/keys/keys-run.ts:196-216`）；界面状态由 `useKeySources` 统一收发（`apps/desktop/src/renderer/core/keys/use-key-sources.ts:22-135`）。
+- 保存的模型列表按勾选写入 `models.json`，新来源自动取第一个模型（`apps/desktop/src/renderer/core/keys/use-key-form.ts:94-96,109-127`）；改来源时密钥留空就沿用已存的密钥（`keys-run.ts:102-105`）。
+- 钥匙串不可用时 `keys.save` 直接报错不保存（`apps/desktop/src/main/keys/keys-run.ts:95`）；`keys.remove` 只删来源与元数据、不写密钥文件（`keys-run.ts:139-142`）；错误原样显示在节里（`use-key-sources.ts:71-97`）。
+- 改了密钥会通过 `set-keys` 通知 agent 重新载入模型运行时并广播新的模型列表（`apps/desktop/src/shared/model-sources.ts:93-96`、`apps/desktop/src/agent/index.ts:289-294`）。
+
+**背后是谁**：界面 [bear/keys-section.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/keys-section.tsx)、[bear/keys-form.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/keys-form.tsx)；模型选单入口 [bear/composer-model.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/composer-model.tsx)、[bear/shell-with-sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell-with-sidebar.tsx)；界面逻辑 [core/keys/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/keys/)（`view.ts`、`strings.ts`、`use-key-sources.ts`、`use-key-form.ts`）；主进程 [main/keys/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/keys/)（`key-store.ts`、`models-file.ts`、`sources-meta.ts`、`probe.ts`、`migrate.ts`、`overview.ts`、`mcp-file.ts`、`keys-run.ts`、`electron-cipher.ts`）；agent 侧 [agent/keys-env.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/keys-env.ts)、[agent/secret-env.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/secret-env.ts)；协议 [shared/model-sources.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/model-sources.ts)；数据种类 `keys.overview`、`keys.test`、`keys.save`、`keys.remove`、`keys.migrate`、`keys.tavily`。
+**相关**：[对话区的模型与思考强度选择](/chat#模型与思考强度选择) · [功能清单的「技能与设置」一组](/FEATURES#技能与设置) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## Anki 卡片入口
 
@@ -84,7 +105,7 @@ order: 90
 
 ## 外观 / 正文字体 / 正文字号 / 专注模式
 
-**在哪、怎么用**：标题栏「⋯」菜单里四个子菜单：「外观」（`strings.topBar.appearance`）选皮肤，「正文字体」（`bodyFont`）选像素 / 黑体 / 楷体 / 宋体（`fontNames`），「正文字号」（`bodyScale`）选档位，「专注模式」（`focusMode`）是勾选项。同一菜单里还有「新会话」「会话列表」「模型 ▸」「思考强度 ▸」。模型的主入口在输入框右下角的名字按钮里，点开按来源分组、模型多时在框里滚动；「⋯」菜单里也还有一份，但不分组（`skins/bear/composer-model.tsx:44-88`、`core/settings/model-groups.ts`、`skins/bear/menu.tsx:77-108`）。
+**在哪、怎么用**：标题栏「⋯」菜单里四个子菜单：「外观」（`strings.topBar.appearance`）选皮肤，「正文字体」（`bodyFont`）选像素 / 黑体 / 楷体 / 宋体（`fontNames`），「正文字号」（`bodyScale`）选档位，「专注模式」（`focusMode`）是勾选项。同一菜单里还有「新会话」「会话列表」「模型 ▸」「思考强度 ▸」。模型的主入口在输入框右下角的名字按钮里，点开按来源分组、模型多时在框里滚动；「⋯」菜单里也还有一份，但不分组（`skins/bear/composer-model.tsx:45-126`、`core/settings/model-groups.ts:45-73`、`skins/bear/menu.tsx:77-108`）。
 **会发生什么**：点一项立刻生效并写进设置；字号档位显示为 14 / 16 / 18 / 20 / 24px（`bearBodyPx`）。切换字体时会把当前字号换算到新字体的档位上。勾上「专注模式」，侧窗收起、对话居中；再点一次恢复。外观、字体、字号会保留到下次打开，专注模式只留在本次运行里。
 **规则与限制**：
 - 皮肤、字体、字号写进 `~/.xuegen/desktop.json` 的 `skin`、`bodyFont`、`bodyScale`（`apps/desktop/src/renderer/skins/use-appearance.ts:41-60`、`apps/desktop/src/main/settings.ts:22`），保存前把字号夹在 0.75–2 之间（`apps/desktop/src/shared/protocol.ts:397-409,548`）。

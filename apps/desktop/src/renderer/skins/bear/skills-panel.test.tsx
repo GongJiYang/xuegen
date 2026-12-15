@@ -327,6 +327,16 @@ describe("Bear 技能 panel · 讲解偏好", () => {
 });
 
 describe("Bear 技能 panel · Anki 卡片入口", () => {
+  it("模型与密钥在 Anki 块前面", () => {
+    const { container } = render(<SkillsPanel {...baseProps({ panels: SAMPLE_PANELS })} />);
+    const keys = container.querySelector('section[data-slot="keys"]');
+    const anki = container.querySelector(".bear-sk-anki");
+    if (!(keys instanceof HTMLElement) || !(anki instanceof HTMLElement)) {
+      throw new Error("missing keys or anki block");
+    }
+    expect(keys.compareDocumentPosition(anki) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("最上面一行打开卡片面板，再返回技能列表", async () => {
     const { container } = render(<SkillsPanel {...baseProps({ panels: SAMPLE_PANELS })} />);
     const row = container.querySelector(".bear-sk-anki");

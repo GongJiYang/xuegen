@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模型与密钥设计</title><style>
+:root{--bg:#0f1012;--shell:#131416;--pane:#1d1e21;--pane2:#26282c;--dlg:#202124;--line:#33363b;--ink:#e6e6e3;--soft:#a3a6ab;--faint:#6c7076;--acc:#8ab4f8;--done:#7fcf9b;--warn:#f0a060;--bad:#ef7b7b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",sans-serif}
+.doc{max-width:1180px;margin:0 auto;padding:40px 32px 96px}
+h1{font-size:26px;line-height:34px;font-weight:600;margin:0 0 12px}
+h2{font-size:18px;line-height:26px;font-weight:600;margin:0}
+.lead{max-width:80ch;color:var(--soft);margin:0}.lead b{color:var(--ink);font-weight:600}
+.cap{max-width:80ch;color:var(--soft);font-size:13px;line-height:21px;margin:12px 0 0}.cap b{color:var(--ink);font-weight:600}
+.step{display:flex;gap:14px;align-items:baseline;margin:64px 0 6px}.step i{font-style:normal;width:26px;height:26px;border-radius:13px;background:var(--pane2);color:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+table.t{border-collapse:collapse;width:100%;margin-top:16px;font-size:13px;background:var(--pane);border-radius:14px;overflow:hidden}
+.t th,.t td{text-align:left;padding:10px 14px;border-top:1px solid var(--line);vertical-align:top}.t tr:first-child th{border-top:none;color:var(--soft);font-weight:500}
+.t .rec{color:var(--done)}.t .alt{color:var(--faint)}
+code{font:12px ui-monospace,Menlo,monospace;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px;align-items:start}
+.lbl{font-size:12px;color:var(--faint);margin:0 0 8px}
+/* dialog */
+.dlg{background:var(--dlg);border:1px solid var(--line);border-radius:16px;padding:18px 22px 20px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.dh{display:flex;align-items:center;margin-bottom:10px}.dh b{font-size:17px}.dh span{margin-left:auto;color:var(--soft);font-size:13px}
+.sec{padding:12px 0;border-top:1px solid var(--line)}.sec:first-of-type{border-top:none}
+.st{display:flex;align-items:baseline;gap:8px}.st b{font-size:14px}.st em{font-style:normal;color:var(--soft);font-size:12px}.st a{margin-left:auto;color:var(--acc);font-size:12px;text-decoration:none}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 10px;border-radius:10px;margin-top:6px}
+.row:hover{background:var(--pane2)}
+.row .n{font-size:13px;display:flex;gap:8px;align-items:center}.row .n i{font-style:normal;font-size:11px;color:var(--soft);border:1px solid var(--line);border-radius:6px;padding:0 6px;line-height:18px}
+.row .m{grid-column:1;font-size:12px;color:var(--faint)}
+.row .acts{grid-row:1/3;grid-column:2;display:flex;gap:12px;align-items:center;font-size:12px}.acts a{color:var(--acc);text-decoration:none}.acts a.q{color:var(--soft)}
+.ok{color:var(--done)}.bad{color:var(--bad)}.dim{color:var(--faint)}
+.add{margin-top:8px;color:var(--acc);font-size:13px;padding:6px 10px;display:inline-block}
+.form{margin-top:8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--pane)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.seg span{font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:14px;color:var(--soft)}.seg .on{background:#1f3352;border-color:var(--acc);color:var(--ink)}
+.f{display:grid;grid-template-columns:64px 1fr;gap:8px 10px;align-items:center;font-size:12px;color:var(--soft)}
+.in{height:30px;border:1px solid var(--line);border-radius:8px;padding:0 10px;display:flex;align-items:center;color:var(--ink);font-size:13px;background:var(--dlg)}.in.ph{color:var(--faint)}
+.fb{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:12px}
+.btn{height:30px;padding:0 13px;border-radius:15px;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:13px;color:var(--ink)}.btn.pri{background:var(--acc);color:#0d1a2e;border:none;font-weight:600}
+.foot{font-size:12px;color:var(--faint);margin-top:8px}
+.hl{outline:2px dashed var(--warn);outline-offset:4px;border-radius:10px}
+/* model menu */
+.menu{width:340px;background:var(--dlg);border:1px solid var(--line);border-radius:12px;padding:6px;font-size:13px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.menu .g{font-size:11px;color:var(--faint);padding:6px 10px 2px}
+.menu .it{padding:6px 10px;border-radius:8px;display:flex}.menu .it.on{background:var(--pane2)}.menu .it span{margin-left:auto;color:var(--faint);font-size:12px}
+.menu hr{border:none;border-top:1px solid var(--line);margin:6px 4px}
+.menu .mg{color:var(--acc)}
+</style></head><body><div class="doc">
+
+<h1>模型与密钥（#466）</h1>
+<p class="lead">让你在学根里自己加模型来源、填密钥，不用再改 <code>~/.xuegen/models.json</code>、<code>mcp.json</code>。<b>放在「技能与设置」最上面新加的一节「模型与密钥」</b>，模型选单底部加一行入口跳过来。密钥加密存在本机，界面上只显示后 4 位。</p>
+
+<div class="step"><i>1</i><h2>「技能与设置」里的「模型与密钥」</h2></div>
+<p class="cap">左边是平时的样子：每个来源一行，写类型、地址、密钥后 4 位、上次测试结果；右边是点了「＋ 加一个来源」之后。<b>选类型会自动填好地址</b>（DeepSeek 官方、本机网关等），只要贴密钥；「测一下」发一条最小请求，顺便列出这个来源有哪些模型，勾上的才进模型选单。</p>
+<div class="two">
+<div><p class="lbl">平时</p>
+<div class="dlg">
+ <div class="dh"><b>技能与设置</b><span>关闭</span></div>
+ <div class="sec hl">
+  <div class="st"><b>模型与密钥</b><em>学根用哪些模型来源</em></div>
+  <div class="row"><div class="n">DeepSeek 官方 <i>DeepSeek</i></div><div class="acts"><a>测一下</a><a class="q">改</a><a class="q">删掉</a></div><div class="m">api.deepseek.com · 密钥 ••••0098 · <span class="ok">能用</span> · 2 个模型</div></div>
+  <div class="row"><div class="n">WorkBuddy 网关 <i>本机网关</i></div><div class="acts"><a>测一下</a><a class="q">改</a><a class="q">删掉</a></div><div class="m">127.0.0.1:7864 · 密钥 ••••3f1a · <span class="bad">连不上（网关没开？）</span></div></div>
+  <div class="row"><div class="n">OpenDesign <i>OpenAI 兼容</i></div><div class="acts"><a>测一下</a><a class="q">改</a><a class="q">删掉</a></div><div class="m">amr-link.open-design.ai · 密钥 ••••91c2 · <span class="dim">还没测过</span></div></div>
+  <a class="add">＋ 加一个来源</a>
+ </div>
+ <div class="sec hl">
+  <div class="st"><b>联网工具</b><em>查网页、搜论文</em></div>
+  <div class="row"><div class="n">Tavily 网页搜索</div><div class="acts"><a>填密钥</a></div><div class="m">没填密钥，学根不能用网页搜索</div></div>
+  <div class="row"><div class="n">arXiv 论文 · 抓网页</div><div class="acts"></div><div class="m">不用密钥，已经能用</div></div>
+ </div>
+ <div class="sec"><div class="st"><b>Anki 卡片</b><em>同步、看到期数、新卡片</em><a>打开 →</a></div></div>
+ <div class="sec"><div class="st"><b>学根</b><a>检查更新</a></div></div>
+ <p class="foot">密钥用系统钥匙串加密，只存在这台电脑上；不进日志、不进对话，也不会发给模型。</p>
+</div></div>
+
+<div><p class="lbl">点了「＋ 加一个来源」</p>
+<div class="dlg">
+ <div class="dh"><b>技能与设置</b><span>关闭</span></div>
+ <div class="sec">
+  <div class="st"><b>模型与密钥</b><em>学根用哪些模型来源</em></div>
+  <div class="form hl">
+   <div class="seg"><span class="on">DeepSeek 官方</span><span>OpenAI 兼容</span><span>Anthropic</span><span>本机网关</span></div>
+   <div class="f">
+    <span>名字</span><div class="in">DeepSeek 官方</div>
+    <span>地址</span><div class="in">https://api.deepseek.com/v1</div>
+    <span>密钥</span><div class="in">sk-••••••••••••••••0098</div>
+   </div>
+   <div class="fb"><span class="btn">测一下</span><span class="ok">能用 · 0.8 秒 · 找到 2 个模型</span></div>
+   <div class="f" style="margin-top:10px"><span>模型</span><div style="font-size:13px;color:var(--ink);line-height:26px">☑ deepseek-flash（DeepSeek V4.1 Flash）<br>☐ deepseek-v4-pro</div></div>
+   <div class="fb"><span class="btn pri">保存</span><span class="btn">取消</span><span class="dim">保存后马上出现在模型选单里，不用重启</span></div>
+  </div>
+ </div>
+ <p class="foot">测试没通过也能保存（比如网关暂时没开），这一行会标「连不上」。</p>
+</div></div>
+</div>
+
+<div class="step"><i>2</i><h2>模型选单底部的入口</h2></div>
+<p class="cap">选单还是按来源分组（#321）；最底下多一行「添加或管理来源…」，点了打开「技能与设置」并滚到「模型与密钥」。某个来源连不上时，它的组名后面标灰字。</p>
+<div class="two"><div>
+<div class="menu">
+ <div class="g">DeepSeek 官方</div><div class="it on">DeepSeek V4.1 Flash<span>当前</span></div>
+ <div class="g">WorkBuddy 网关 · 连不上</div><div class="it" style="color:var(--faint)">DeepSeek V4.1 Flash（-sg）</div>
+ <div class="g">OpenDesign</div><div class="it">DeepSeek V4.1 Flash Eco</div>
+ <hr><div class="it mg hl">添加或管理来源…</div>
+</div></div>
+<div><p class="cap" style="margin-top:0">要你定的几件事和推荐做法在下表；你看完告诉我哪几项要改。</p></div></div>
+
+<div class="step"><i>3</i><h2>要你定的几件事</h2></div>
+<table class="t">
+<tr><th>问题</th><th>推荐</th><th>其他做法</th></tr>
+<tr><td>放在哪</td><td class="rec">「技能与设置」最上面一节 + 模型选单底部入口</td><td class="alt">单独一个弹框 / 只放在模型选单里</td></tr>
+<tr><td>密钥存哪</td><td class="rec">系统钥匙串加密（Electron safeStorage）后存文件，<code>models.json</code> 里只留「密钥在钥匙串」的标记</td><td class="alt">照旧明文写 <code>models.json</code>（简单，但别的程序能读）</td></tr>
+<tr><td>已有的明文密钥</td><td class="rec">第一次打开这一节时问一句「把已有的 3 个密钥搬进钥匙串？」，同意才搬，先备份</td><td class="alt">自动搬 / 不搬</td></tr>
+<tr><td>来源类型</td><td class="rec">DeepSeek 官方、OpenAI 兼容、Anthropic、本机网关四种；前一种和最后一种自动填地址</td><td class="alt">只做 OpenAI 兼容一种，地址全手填</td></tr>
+<tr><td>模型列表</td><td class="rec">「测一下」时从接口取，勾选哪些进选单；取不到就手填模型名</td><td class="alt">全部手填</td></tr>
+<tr><td>联网工具</td><td class="rec">同一节下「联网工具」：只列要密钥的（Tavily），不用密钥的写一行「已经能用」</td><td class="alt">放另一页 / 这次不做</td></tr>
+<tr><td>删掉正在用的来源</td><td class="rec">先问「当前模型在这个来源里，删掉后换成 X？」</td><td class="alt">不让删</td></tr>
+</table>
+</div></body></html>

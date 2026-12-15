@@ -16,11 +16,14 @@ import type {
   ThinkingLevel,
 } from "../shared/protocol.js";
 import { assertNever, sessionRoleOrFree } from "../shared/protocol.js";
-import { createXuegenSession, findModel, listAvailableModels, listCommands } from "./session.js";
+import { isSetKeysMessage, type SetKeysMessage } from "../shared/model-sources.js";
+import { createXuegenSession, listCommands } from "./session.js";
+import { applyKeyEnv, reloadModelRuntimes } from "./keys-env.js";
+import { applyModel, applyThinkingLevel, modelErrors, modelsFor } from "./model-control.js";
 import { mapPiEvent } from "./event-mapper.js";
 import { createEntry, refreshEntryHistory, type Entry } from "./entry.js";
 import { SessionPool } from "./pool.js";
-import { sessionState } from "./snapshot.js";
+import { activeSnapshot } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
@@ -41,7 +44,7 @@ import type { RouteReadRequest } from "../shared/route-read.js";
 declare const process: NodeJS.Process & {
   parentPort: {
     postMessage(message: AgentToHostMessage): void;
-    on(event: "message", listener: (message: { data: HostToAgentMessage }) => void): void;
+    on(event: "message", listener: (message: { data: HostToAgentMessage | SetKeysMessage }) => void): void;
   };
 };
 
@@ -67,19 +70,15 @@ class AgentHost {
     this.cwd = cwd;
     this.attach(session, role);
 
-    const { models, reason } = await listAvailableModels(session);
-    this.models = reason === undefined ? { models } : { models, reason };
+    const payload = await modelsFor(session);
+    this.models = payload;
     this.refreshHistory();
 
     this.broadcast();
     this.emitContextUsage();
     this.post({ type: "agent-status", status: "ready" });
 
-    // Warnings are user-facing; post them after the ready snapshot so the UI has state.
-    if (modelFallbackMessage) this.post({ type: "error", error: `会话以不同模型恢复：${modelFallbackMessage}` });
-    if (models.length === 0) {
-      this.post({ type: "error", error: "未登录或无可用模型。请先在终端运行 xuegen 并执行 /login。" });
-    }
+    for (const error of modelErrors(payload.models, modelFallbackMessage)) this.post({ type: "error", error });
   }
 
   private attach(session: AgentSession, role: SessionRole): Entry {
@@ -96,12 +95,7 @@ class AgentHost {
   }
 
   private snapshot(): SessionStatePayload {
-    return sessionState({
-      session: this.pool.active?.session ?? null,
-      cwd: this.cwd,
-      role: this.pool.active?.role ?? { kind: "free" },
-      queuedFollowUps: this.pool.active?.mapperState.queuedFollowUps ?? 0,
-    });
+    return activeSnapshot(this.pool.active, this.cwd);
   }
 
   private emitState(): void {
@@ -122,12 +116,7 @@ class AgentHost {
   private emitContextUsage(): void {
     const usage = this.pool.active?.session.getContextUsage();
     if (!usage) return;
-    this.post({
-      type: "context-usage",
-      tokens: usage.tokens,
-      contextWindow: usage.contextWindow,
-      percent: usage.percent,
-    });
+    this.post({ type: "context-usage", ...usage });
   }
 
   private emitBusySessions(): void {
@@ -283,29 +272,30 @@ class AgentHost {
   private async refreshModels(): Promise<void> {
     const session = this.pool.active?.session;
     if (!session) return;
-    const { models, reason } = await listAvailableModels(session);
-    this.models = reason === undefined ? { models } : { models, reason };
+    this.models = await modelsFor(session);
   }
 
   private async setModel(provider: string, id: string): Promise<void> {
     const session = this.pool.active?.session;
     if (!session) throw new Error("会话尚未就绪");
-    const model = await findModel(session, provider, id);
-    if (!model) {
-      this.post({ type: "error", error: `找不到模型 ${provider}/${id}` });
+    const error = await applyModel(session, provider, id);
+    if (error) {
+      this.post({ type: "error", error });
       return;
     }
-    // `persist: true` writes the choice to Pi's default provider/model, so the
-    // next session starts on it (B4: the user's model choice must be remembered).
-    await session.setModel(model, { persist: true });
     this.emitState();
+  }
+
+  async reloadKeys(env: Record<string, string>): Promise<void> {
+    applyKeyEnv(env, process.env);
+    await reloadModelRuntimes(this.pool.entries().map((entry) => entry.session.modelRuntime));
+    await this.refreshModels();
+    this.post({ type: "models", models: this.models });
   }
 
   /** Set the thinking level and remember it as the global default (B4). */
   private setThinkingLevel(level: ThinkingLevel): void {
-    const session = this.pool.active?.session;
-    if (!session) return;
-    session.setThinkingLevel(level, { persist: true });
+    if (!applyThinkingLevel(this.pool.active?.session ?? null, level)) return;
     this.emitState();
   }
 
@@ -347,6 +337,12 @@ class AgentHost {
 const host = new AgentHost();
 
 process.parentPort.on("message", (event) => {
+  if (isSetKeysMessage(event.data)) {
+    void host.reloadKeys(event.data.env).catch((error) => {
+      post({ type: "fatal", error: error instanceof Error ? error.message : String(error) });
+    });
+    return;
+  }
   void host.handle(event.data).catch((error) => {
     post({ type: "fatal", error: error instanceof Error ? error.message : String(error) });
   });

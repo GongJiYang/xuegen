@@ -29,6 +29,22 @@ export interface SnapshotInput {
   queuedFollowUps: number;
 }
 
+export function activeSnapshot(
+  active: {
+    session: SnapshotSession;
+    role: SessionRole;
+    mapperState: { queuedFollowUps: number };
+  } | null,
+  cwd: string,
+): SessionStatePayload {
+  return sessionState({
+    session: active?.session ?? null,
+    cwd,
+    role: active?.role ?? { kind: "free" },
+    queuedFollowUps: active?.mapperState.queuedFollowUps ?? 0,
+  });
+}
+
 /** Build the session state payload. */
 export function sessionState(input: SnapshotInput): SessionStatePayload {
   const { session, cwd, role, queuedFollowUps } = input;

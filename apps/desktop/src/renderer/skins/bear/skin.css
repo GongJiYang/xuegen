@@ -6616,3 +6616,47 @@
 [data-skin="bear"] .bear-reading-acts { display:flex; gap:8px; margin-top:6px; }
 [data-skin="bear"] .bear-reading .bear-btn { height:28px; padding:0 12px; border-radius:14px; border:1px solid var(--hairline); background:none; font-size:12px; }
 [data-skin="bear"] .bear-reading .bear-btn.bear-ri-quiet { border-color:transparent; color:var(--soft); }
+[data-skin="bear"] .bear-keys { padding: 0 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+[data-skin="bear"] .bear-keys .bear-keys-head { display: flex; align-items: baseline; gap: 8px; padding-top: 4px; }
+[data-skin="bear"] .bear-keys .bear-keys-head b { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-head em { font-style: normal; font-size: 12px; line-height: 18px; color: var(--soft); }
+[data-skin="bear"] .bear-keys .bear-keys-head-web { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+[data-skin="bear"] .bear-keys .bear-keys-list { list-style: none; margin: 6px 0 0; padding: 0; }
+[data-skin="bear"] .bear-keys .bear-keys-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 10px; margin: 0; border-radius: 10px; }
+[data-skin="bear"] .bear-keys .bear-keys-row:hover { background: var(--pane-2); }
+[data-skin="bear"] .bear-keys .bear-keys-name { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-tag { font-style: normal; font-size: 12px; line-height: 18px; padding: 0 6px; border: 1px solid var(--hairline); border-radius: 6px; color: var(--soft); white-space: nowrap; }
+[data-skin="bear"] .bear-keys .bear-keys-meta { grid-column: 1; font-size: 12px; line-height: 18px; color: var(--soft); overflow-wrap: anywhere; }
+[data-skin="bear"] .bear-keys .bear-keys-meta [data-tone="ok"], [data-skin="bear"] .bear-keys .bear-keys-probe[data-tone="ok"] { color: var(--done); }
+[data-skin="bear"] .bear-keys .bear-keys-meta [data-tone="bad"], [data-skin="bear"] .bear-keys .bear-keys-probe[data-tone="bad"] { color: var(--danger); }
+[data-skin="bear"] .bear-keys .bear-keys-meta [data-tone="dim"] { color: var(--soft); }
+[data-skin="bear"] .bear-keys .bear-keys-acts { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 12px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+[data-skin="bear"] .bear-keys .bear-cp-link { color: var(--accent-11); }
+[data-skin="bear"] .bear-keys .bear-cp-link:hover { color: var(--accent-11); text-decoration: underline; }
+[data-skin="bear"] .bear-keys .bear-cp-link:disabled { color: var(--gray-8); }
+[data-skin="bear"] .bear-keys .bear-cp-link.bear-keys-quiet { color: var(--soft); }
+[data-skin="bear"] .bear-keys .bear-cp-link.bear-keys-quiet:hover { color: var(--ink); text-decoration: underline; }
+[data-skin="bear"] .bear-keys .bear-keys-confirm, [data-skin="bear"] .bear-keys .bear-keys-inline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 12px; line-height: 18px; }
+[data-skin="bear"] .bear-keys .bear-keys-add { margin-top: 8px; padding: 6px 10px; border: 0; background: none; color: var(--accent-11); font-size: 13px; line-height: 20px; cursor: pointer; }
+[data-skin="bear"] .bear-keys .bear-keys-add:disabled { color: var(--faint); cursor: default; }
+[data-skin="bear"] .bear-keys .bear-keys-banner, [data-skin="bear"] .bear-keys .bear-keys-warn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--pane-2); font-size: 12px; line-height: 18px; color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-warn { color: var(--danger); }
+[data-skin="bear"] .bear-keys .bear-keys-form { margin-top: 8px; padding: 14px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--pane); }
+[data-skin="bear"] .bear-keys .bear-keys-seg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+[data-skin="bear"] .bear-keys .bear-keys-seg button { padding: 3px 10px; border: 1px solid var(--hairline); border-radius: 14px; background: none; font-size: 12px; line-height: 18px; color: var(--soft); cursor: pointer; }
+[data-skin="bear"] .bear-keys .bear-keys-seg button[aria-checked="true"] { background: var(--accent-3); border-color: var(--accent-9); color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-fields { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 10px; align-items: center; font-size: 12px; line-height: 18px; color: var(--soft); }
+[data-skin="bear"] .bear-keys .bear-keys-input { height: 30px; min-width: 0; padding: 0 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
+[data-skin="bear"] .bear-keys .bear-keys-testrow, [data-skin="bear"] .bear-keys .bear-keys-formfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; line-height: 18px; }
+[data-skin="bear"] .bear-keys .bear-keys-formfoot { margin-top: 12px; }
+[data-skin="bear"] .bear-keys .bear-keys-btn { height: 30px; padding: 0 13px; border-radius: 15px; font-size: 13px; line-height: 28px; white-space: nowrap; }
+[data-skin="bear"] .bear-keys .bear-btn-primary { color: var(--card); }
+[data-skin="bear"] .bear-keys .bear-btn-primary:disabled { color: var(--gray-8); }
+[data-skin="bear"] .bear-keys .bear-btn-secondary { color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-models { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-model { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; }
+[data-skin="bear"] .bear-keys .bear-keys-model input { accent-color: var(--ink); }
+[data-skin="bear"] .bear-keys .bear-keys-manual { flex: 1 1 160px; }
+[data-skin="bear"] .bear-keys .bear-keys-note { margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--soft); }
+[data-skin="bear"] .bear-menu .bear-menu-manage { color: var(--accent-11); }
+[data-skin="bear"] .bear-menu-label[data-down="true"] { color: var(--faint); }
