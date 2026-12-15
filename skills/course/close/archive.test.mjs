@@ -123,6 +123,27 @@ test("已有「· 完成：D1」归档行，再挪一条完成：D3 → 那行�
   }
 });
 
+test("doneIds 只认行首独立「完成：」行并只保留 Dn / Rn-Dn", async () => {
+  const messy = [
+    "### 2026-10-20-01",
+    "",
+    "- 未完成：D6",
+    "- 完成：D7（收课）",
+    "- 中间……已完成：D3",
+    "- 完成：D1、R1-D2",
+    "",
+  ].join("\n");
+  const f = await makeVault();
+  try {
+    await put(f, coursePage({ records: [messy, B4, B5] }));
+    runArchive(f);
+    const page = await staged(f, "wiki/courses/epp.md");
+    assert.match(page, /- 归档：2026 年 10 月的收课记录见 \[\[courses\/epp\/records\/2026-10\]\] · 完成：D7、D1、R1-D2/);
+  } finally {
+    await cleanup(f);
+  }
+});
+
 test("只有 2 条 → 什么都不写", async () => {
   const f = await makeVault();
   try {

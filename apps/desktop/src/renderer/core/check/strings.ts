@@ -40,6 +40,8 @@ export const checkStrings = {
     "board-missing": "课程看板不存在",
     "board-stale": "课程看板和课程页对不上",
     "board-not-readonly": "课程看板不是只读",
+    "archive-format": "归档行格式不对",
+    "archive-missing": "归档行漏了课次",
   } as Record<string, string>,
   unknown: "有一处要看",
 };

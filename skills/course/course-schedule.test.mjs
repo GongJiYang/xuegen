@@ -1,7 +1,7 @@
 // course-schedule.mjs 的测试：日期计算、排期、复习间隔、顺延、标记段替换，以及一次真实的 CLI 运行。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, chmod, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,6 +137,44 @@ test("completedIds reads 完成： lines from Learning Record only", () => {
   const done = completedIds(course(""));
   assert.deepEqual([...done].sort(), ["D1", "R1-D0"]);
   assert.equal(completedIds("## Today\n完成：D9\n").size, 0);
+});
+
+test("completedIds only counts line-start 完成： lines, filters ids, and merges recordsDir", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-ids-"));
+  try {
+    const recordsDir = join(dir, "records");
+    await mkdir(recordsDir, { recursive: true });
+    await writeFile(
+      join(recordsDir, "2026-12.md"),
+      [
+        "# 记录",
+        "",
+        "### 2026-12-01-01",
+        "",
+        "- 未完成：D6",
+        "- 完成：D7（收课）",
+        "- 中间……已完成：D3",
+        "- 完成：D4、R1-D2",
+        "",
+      ].join("\n"),
+    );
+    const text = [
+      "## Learning Record",
+      "- 未完成：D6",
+      "完成：D7（收课）",
+      "(完成：D6)",
+      "- 中间……已完成：D3",
+      "- 归档：2026 年 10 月的收课记录见 [[courses/epp/records/2026-10]] · 完成：D1、D2",
+      "- 完成：D5、R1-D2",
+      "## Next",
+      "完成：D9",
+      "",
+    ].join("\n");
+    assert.deepEqual([...completedIds(text)].sort(), ["D1", "D2", "D5", "D7", "R1-D2"]);
+    assert.deepEqual([...completedIds(text, { recordsDir })].sort(), ["D1", "D2", "D4", "D5", "D7", "R1-D2"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("shift moves the earliest missed row to today and everything after it by the same study days", () => {

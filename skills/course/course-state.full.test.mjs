@@ -315,6 +315,48 @@ test("verify：看板按内容判过期——只把看板 mtime 改旧不报，�
   }
 });
 
+test("verify：归档行格式不对与 records 漏课次都报；标准格式且一致时不报", async () => {
+  const records = {
+    "2026-11.md": "# 记录\n\n### 2026-11-01-01\n\n- 完成：D1\n",
+    "2026-12.md": "# 记录\n\n### 2026-12-01-01\n\n- 完成：D3、D4\n",
+  };
+  const badLine =
+    "- 归档：2026 年 11 月见 [[courses/demo/records/2026-11]]、2026 年 12 月见 [[courses/demo/records/2026-12]]（D4 已移入）· 完成：D1、D3";
+  const goodLines = [
+    "- 归档：2026 年 11 月的收课记录见 [[courses/demo/records/2026-11]] · 完成：D1",
+    "- 归档：2026 年 12 月的收课记录见 [[courses/demo/records/2026-12]] · 完成：D3、D4",
+  ].join("\n");
+  const withArchive = (line) => COURSE.replace("## Learning Record\n\n", `## Learning Record\n\n${line}\n\n`);
+
+  const bad = await makeWiki({ "demo.md": withArchive(badLine) });
+  try {
+    const dir = join(bad.coursesDir, "demo", "records");
+    await mkdir(dir, { recursive: true });
+    for (const [name, text] of Object.entries(records)) await writeFile(join(dir, name), text, "utf8");
+    await seal(bad.coursesDir);
+    const result = await state("verify", bad.coursesDir, "--json");
+    const problems = JSON.parse(result.stdout).problems;
+    const details = problems.map((problem) => problem.detail);
+    assert.ok(details.some((detail) => detail.startsWith("归档行格式不对：- 归档：2026 年 11 月见")), JSON.stringify(details));
+    assert.ok(details.includes("归档行漏了 D4（见 records/2026-12.md）"), JSON.stringify(details));
+  } finally {
+    await cleanup(bad.root);
+  }
+
+  const good = await makeWiki({ "demo.md": withArchive(goodLines) });
+  try {
+    const dir = join(good.coursesDir, "demo", "records");
+    await mkdir(dir, { recursive: true });
+    for (const [name, text] of Object.entries(records)) await writeFile(join(dir, name), text, "utf8");
+    await seal(good.coursesDir);
+    const result = await state("verify", good.coursesDir, "--json");
+    const details = JSON.parse(result.stdout).problems.map((problem) => problem.detail);
+    assert.ok(!details.some((detail) => detail.startsWith("归档行")), JSON.stringify(details));
+  } finally {
+    await cleanup(good.root);
+  }
+});
+
 test("verify：看板文件不存在时报「不存在」，缺段落与「当前周」也报", async () => {
   const broken = COURSE.replace("## Next Session", "## Next SessionGone").replace("- 当前周：", "- 当前周X：");
   const { root, coursesDir, dash } = await makeWiki({ "demo.md": broken });

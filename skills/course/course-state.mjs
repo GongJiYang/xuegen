@@ -7,7 +7,7 @@
 //   node course-state.mjs verify <coursesDir> [看板文件] [--json]   校验锁、标记与必要段落；看板是否过期
 //   node course-state.mjs dashboard <coursesDir> <outFile> 生成只读看板
 //   node course-state.mjs list <coursesDir> [--json]       列出课程结构化状态
-import { readFile, writeFile, stat, chmod, mkdir } from "node:fs/promises";
+import { readFile, readdir, writeFile, stat, chmod, mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { listCourses, progressOf, toListEntry, STATE_MARKER } from "./course-parse.mjs";
 
@@ -142,6 +142,47 @@ function legacyLine(problem, ctx) {
   }
 }
 
+const LESSON_ID_RE = /(?:R\d+-)?D\d+/g;
+function learningRecordLines(text) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line.trim()));
+  if (start === -1) return [];
+  const end = lines.findIndex((line, index) => index > start && /^##\s/.test(line));
+  return lines.slice(start + 1, end === -1 ? lines.length : end);
+}
+async function archiveProblems(course, coursesDir, file) {
+  const problems = [];
+  const text = await readFile(file, "utf8");
+  const formatRe = new RegExp(`^- 归档：(\\d{4}) 年 (\\d{1,2}) 月的收课记录见 \\[\\[courses/${course.slug}/records/(\\d{4}-\\d{2})\\]\\] · 完成：(?:(?:R\\d+-)?D\\d+(?:、(?:R\\d+-)?D\\d+)*)?$`);
+  const archiveIds = new Set();
+  for (const raw of learningRecordLines(text)) {
+    const line = raw.trim();
+    if (!line.startsWith("- 归档：")) continue;
+    const match = formatRe.exec(line);
+    if (!match || match[1] !== match[3].slice(0, 4) || Number(match[2]) !== Number(match[3].slice(5, 7))) {
+      problems.push({ slug: course.slug, kind: "archive-format", detail: `归档行格式不对：${line}` });
+    }
+    const done = /完成[:：]\s*(.+)$/.exec(line);
+    if (done) for (const id of done[1].match(LESSON_ID_RE) ?? []) archiveIds.add(id);
+  }
+  const recordsDir = join(coursesDir, course.slug, "records");
+  const names = await readdir(recordsDir).catch(() => []);
+  for (const name of names.filter((item) => /^\d{4}-\d{2}\.md$/.test(item)).sort()) {
+    const recordText = await readFile(join(recordsDir, name), "utf8").catch(() => "");
+    const monthIds = new Set();
+    for (const raw of recordText.split("\n")) {
+      const match = /^\s*(?:-\s*)?完成[:：]\s*(.+)$/.exec(raw);
+      if (match) for (const id of match[1].match(LESSON_ID_RE) ?? []) monthIds.add(id);
+    }
+    for (const id of monthIds) {
+      if (!archiveIds.has(id)) {
+        problems.push({ slug: course.slug, kind: "archive-missing", detail: `归档行漏了 ${id}（见 records/${name}）` });
+      }
+    }
+  }
+  return problems;
+}
+
 async function verify(coursesDir, dashboardFile, json = false) {
   const problems = [];
   // legacyLine 重组原句用的上下文（权限位、缺哪些段落）。
@@ -169,6 +210,7 @@ async function verify(coursesDir, dashboardFile, json = false) {
     if (!course.currentWeek) {
       problems.push({ slug: course.slug, kind: "no-week", detail: "Key Facts 缺少「当前周」" });
     }
+    problems.push(...(await archiveProblems(course, coursesDir, file)));
   }
   if (dashboardFile) {
     const expected = renderDashboard(courses, localDate());

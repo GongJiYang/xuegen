@@ -573,7 +573,7 @@ export async function loadCourses(vault, cycle, today = null) {
         const schedule = readSchedule(text);
         if (!schedule) continue;
         if (!schedule.rows.some((row) => row.kind === "new" && cycle.start <= row.date && row.date <= cycle.end)) continue;
-        const done = completedIds(text);
+        const done = completedIds(text, { recordsDir: join(vault, "wiki", "courses", slug, "records") });
         courses.set(slug, {
           subject,
           role,
@@ -605,7 +605,7 @@ export async function loadCourses(vault, cycle, today = null) {
     }
     if (!schedule) continue;
     if (isArchived(text)) continue; // 停用课不进周期（含带过来的带读）
-    const done = completedIds(text);
+    const done = completedIds(text, { recordsDir: join(vault, "wiki", "courses", slug, "records") });
     const pending = schedule.rows.some(
       (row) => row.kind === "new" && cycle.start <= row.date && row.date <= cycle.end && !done.has(row.id),
     );
