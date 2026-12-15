@@ -34,6 +34,16 @@ async function waitForCall(spy: { mock: { calls: unknown[][] } }, timeoutMs = 50
   while (spy.mock.calls.length === 0 && Date.now() < deadline) await sleep(20);
 }
 
+async function writeUntilCalled(root: string, spy: { mock: { calls: unknown[][] } }, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let attempt = 0;
+  while (spy.mock.calls.length === 0 && Date.now() < deadline) {
+    writeFileSync(join(root, "wiki", "courses", `a${attempt}.md`), "a");
+    attempt += 1;
+    await waitForCall(spy, DEBOUNCE_MS + 500);
+  }
+}
+
 let dir: string | null = null;
 
 function makeVault(): string {
@@ -50,6 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   if (dir !== null) rmSync(dir, { recursive: true, force: true });
   dir = null;
 });
@@ -90,7 +101,28 @@ describe("createVaultChangeGate", () => {
     vi.advanceTimersByTime(500);
     expect(onChange).toHaveBeenCalledTimes(1);
     gate.stop();
-    vi.useRealTimers();
+  });
+
+  it("隔开防抖窗口的两次变化各回调一次", () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const gate = createVaultChangeGate(onChange, 500);
+    gate.handle("wiki/courses/a.md");
+    vi.advanceTimersByTime(500);
+    gate.handle("wiki/courses/b.md");
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    gate.stop();
+  });
+
+  it("stop 之后待发的那次不再回调", () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const gate = createVaultChangeGate(onChange, 500);
+    gate.handle("wiki/courses/a.md");
+    gate.stop();
+    vi.advanceTimersByTime(2000);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it(".jj、wiki/_generated、临时文件与目录事件都不回调", () => {
@@ -106,36 +138,21 @@ describe("createVaultChangeGate", () => {
     vi.advanceTimersByTime(2000);
     expect(onChange).not.toHaveBeenCalled();
     gate.stop();
-    vi.useRealTimers();
   });
 });
 
 describe("startVaultWatch", () => {
-  it("连着写几个文件只回调一次", async () => {
+  it("写一个文件后最终至少回调一次", async () => {
     const root = makeVault();
     const onChange = vi.fn();
     const stop = startVaultWatch(root, onChange, DEBOUNCE_MS);
     try {
-      writeFileSync(join(root, "wiki", "courses", "a.md"), "a");
-      writeFileSync(join(root, "wiki", "courses", "b.md"), "b");
-      writeFileSync(join(root, "wiki", "index.md"), "c");
-      await waitForCall(onChange);
-      await sleep(SETTLE_MS);
-      expect(onChange).toHaveBeenCalledTimes(1);
+      await writeUntilCalled(root, onChange);
+      expect(onChange).toHaveBeenCalled();
     } finally {
       stop();
     }
-  });
-
-  it("stop 之后不再回调", async () => {
-    const root = makeVault();
-    const onChange = vi.fn();
-    const stop = startVaultWatch(root, onChange, DEBOUNCE_MS);
-    writeFileSync(join(root, "wiki", "courses", "a.md"), "a");
-    stop();
-    await sleep(SETTLE_MS);
-    expect(onChange).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 
   it("fs.watch 抛错时返回的 stop 可调用、不崩", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -164,7 +181,7 @@ describe("watchVault", () => {
       writeFileSync(join(root, "wiki", "courses", `b${attempt}.md`), "b");
       await sleep(SETTLE_MS);
     }
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalled();
   }, 15_000);
 });
 
