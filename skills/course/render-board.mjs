@@ -7,17 +7,23 @@ import { readdirSync, readFileSync, writeFileSync, chmodSync, statSync, existsSy
 import { join, dirname, basename } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseCourse as parseCourseShared, findSection, isTask, isTaskDone, hasMarker, isArchived, archivedDate, STATE_MARKER } from "./course-parse.mjs";
+import { parseCourse as parseCourseShared, findSection, isTask, isTaskDone, hasMarker, isArchived, archivedDate, STATE_MARKER, weekProgressOf, withLessonCheckbox } from "./course-parse.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MARKER = STATE_MARKER;
 const LIST_RE = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
 
-const [coursesDir, outFile] = process.argv.slice(2);
+const ARGS = process.argv.slice(2);
+const flagValue = (name) => {
+  const index = ARGS.indexOf(name);
+  return index === -1 ? null : (ARGS[index + 1] ?? null);
+};
+const [coursesDir, outFile] = ARGS.filter((arg, index) => !arg.startsWith("--") && !(ARGS[index - 1] ?? "").startsWith("--"));
 if (!coursesDir || !outFile) {
-  console.error("用法：node render-board.mjs <wiki/courses 目录> <输出 html>");
+  console.error("用法：node render-board.mjs <wiki/courses 目录> <输出 html> [--today YYYY-MM-DD]");
   process.exit(2);
 }
+const TODAY = flagValue("--today") ?? localDate();
 
 /* ---------- Markdown 解析 ---------- */
 
@@ -32,14 +38,26 @@ function countTasks(section) {
   return { done, total };
 }
 
+function localDate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 /**
  * 渲染所需的课程视图：在共享 parseCourse 的结构化结果上补齐渲染专用字段。
  *
  * 解析统一走 course-parse.mjs，避免看板与 dashboard 两套解析结果不一致。
  */
-function parseCourse(text, file) {
-  const parsed = parseCourseShared(text, basename(file, ".md"));
+function parseCourse(text, file, today) {
+  const parsed = parseCourseShared(text, basename(file, ".md"), { today });
   const section = (name) => findSection(parsed.sections, name);
+  const done = parsed.lessonDone;
+  const lines = (name) => {
+    const body = section(name);
+    return body === null ? null : { lines: withLessonCheckbox(body.lines, done) };
+  };
+  const weekSection = lines("This Week");
+  const todaySection = lines("Today");
   return {
     file,
     archived: isArchived(text),
@@ -47,11 +65,13 @@ function parseCourse(text, file) {
     slug: parsed.slug,
     title: parsed.title,
     sections: parsed.sections,
-    week: parsed.currentWeek || "",
+    weekLines: weekSection === null ? null : weekSection.lines,
+    todayLines: todaySection === null ? null : todaySection.lines,
+    week: parsed.currentWeek || (parsed.derivedWeek ? parsed.derivedWeek.label : ""),
     position: parsed.position || "",
     nextSession: parsed.nextSession || "",
-    weekCount: countTasks(section("This Week")),
-    todayCount: countTasks(section("Today")),
+    weekCount: parsed.derivedWeek ? weekProgressOf(parsed) : countTasks(section("This Week")),
+    todayCount: countTasks(todaySection),
     overallCount: countTasks(section("Overall Goals")),
     today: parsed.today || "",
     records: parsed.records,
@@ -243,11 +263,11 @@ function renderCourse(c, rank) {
   <div class="cols">
     <section class="panel">
       <h3>本周计划 ${week ? `<span class="count">${c.weekCount.done}/${c.weekCount.total}</span>` : ""}</h3>
-      ${week ? renderBlocks(week.lines) : `<p class="muted">未设定</p>`}
+      ${week ? renderBlocks(c.weekLines) : `<p class="muted">未设定</p>`}
     </section>
     <section class="panel">
       <h3>今日 ${c.today ? `<span class="muted small">${esc(c.today)}</span>` : ""} <span class="count">${c.todayCount.done}/${c.todayCount.total}</span></h3>
-      ${today ? renderBlocks(today.lines) : `<p class="muted">未设定</p>`}
+      ${today ? renderBlocks(c.todayLines) : `<p class="muted">未设定</p>`}
     </section>
   </div>
 
@@ -275,12 +295,12 @@ function generatedDir(wikiDir) {
   return join(wikiDir, "_generated");
 }
 
-function verifyStatus(coursesDir, dash) {
+function verifyStatus(coursesDir, dash, today) {
   const script = join(here, "course-state.mjs");
   if (!existsSync(script) || !existsSync(dash)) return { ok: null, text: "未生成 Markdown 看板" };
   const lines = (s) => String(s).split("\n").map((l) => l.trim()).filter(Boolean);
   try {
-    const out = execFileSync(process.execPath, [script, "verify", coursesDir, dash], {
+    const out = execFileSync(process.execPath, [script, "verify", coursesDir, dash, "--today", today], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -304,7 +324,7 @@ function main() {
   for (const file of files) {
     const text = readFileSync(join(coursesDir, file), "utf8");
     if (!hasMarker(text)) { skipped.push(file); continue; }
-    const course = parseCourse(text, file);
+    const course = parseCourse(text, file, TODAY);
     // 停用课不进主表，单列在看板最后的「停用」一节。
     (course.archived ? archivedCourses : courses).push(course);
   }
@@ -316,7 +336,7 @@ function main() {
   // 生成物目录：wiki/_generated。
   const dashDir = generatedDir(dirname(coursesDir));
   const dash = join(dashDir, "courses.md");
-  const verify = verifyStatus(coursesDir, dash);
+  const verify = verifyStatus(coursesDir, dash, TODAY);
   const now = new Date();
   const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const sum = (k, f) => courses.reduce((a, c) => a + c[k][f], 0);

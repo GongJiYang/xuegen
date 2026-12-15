@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { completedIds, isValidDate, parseDays, partialLessonIds, readSchedule, shiftSchedule } from "./course-schedule.mjs";
+import { addDays, completedIds, isValidDate, parseDays, partialLessonIds, readSchedule, shiftSchedule, weekday } from "./course-schedule.mjs";
 import { isArchived, listCourses } from "./course-parse.mjs";
 
 const EMPTY = {
@@ -13,8 +13,34 @@ const EMPTY = {
   plannedToday: [],
   overdue: [],
   upcoming: null,
+  week: null,
   hasSchedule: false,
 };
+
+const DAY_MS = 86_400_000;
+
+function daysBetween(from, to) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+function mondayOf(date) {
+  return addDays(date, -((weekday(date) + 6) % 7));
+}
+
+export function weekOf(rows, today, { cycleStart = null } = {}) {
+  if (!isValidDate(today)) return null;
+  const onCycle = isValidDate(cycleStart) && cycleStart <= today;
+  const from = onCycle ? addDays(cycleStart, Math.floor(daysBetween(cycleStart, today) / 7) * 7) : mondayOf(today);
+  const to = addDays(from, 6);
+  const lessons = chronological((rows ?? []).filter((row) => row.kind === "new" && row.date >= from && row.date <= to)).map(
+    (row) => ({ id: row.id, content: row.content, done: row.done === true }),
+  );
+  const doneCount = lessons.filter((lesson) => lesson.done).length;
+  const range = lessons.length === 0 ? "本周无课" : lessons.length === 1 ? lessons[0].id : `${lessons[0].id}–${lessons[lessons.length - 1].id}`;
+  const label = `${from.slice(5)} ~ ${to.slice(5)} · ${range}`;
+  const cycleWeek = onCycle ? Math.floor(daysBetween(cycleStart, today) / 7) + 1 : null;
+  return { from, to, lessons, doneCount, plannedCount: lessons.length, label, cycleWeek };
+}
 
 function chronological(rows) {
   return rows
@@ -45,7 +71,7 @@ function project(schedule, done, today) {
   return shiftSchedule(base, done, today, rest, days, schedule.end ?? null).rows;
 }
 
-export function lessonToday(schedule, done, today = null, { partial = new Set(), archived = false } = {}) {
+export function lessonToday(schedule, done, today = null, { partial = new Set(), archived = false, cycleStart = null } = {}) {
   if (!schedule || !Array.isArray(schedule.rows)) return { ...EMPTY };
   const completed = doneSet(done);
   const date = today ?? null;
@@ -55,8 +81,9 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
     plannedDate: plannedById.get(row.id) ?? row.date,
     done: completed.has(row.id),
   }));
+  const week = weekOf(rows, date, { cycleStart });
   if (archived) {
-    return { rows, nextLesson: null, todayLesson: null, plannedToday: [], overdue: [], upcoming: null, hasSchedule: true };
+    return { rows, nextLesson: null, todayLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true };
   }
   const open = chronological(rows.filter((row) => row.kind === "new" && !row.done));
   const ordered = [...open.filter((row) => partial.has(row.id)), ...open.filter((row) => !partial.has(row.id))];
@@ -71,6 +98,7 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
       rows.filter((row) => row.kind === "new" && !row.done && date !== null && row.plannedDate < date),
     ),
     upcoming: ordered[1] ?? null,
+    week,
     hasSchedule: true,
   };
 }
@@ -112,7 +140,7 @@ function usage() {
   ].join("\n");
 }
 
-function courseTodayOf(text, today) {
+export function courseTodayOf(text, today, options = {}) {
   let schedule = null;
   try {
     schedule = readSchedule(text);
@@ -122,12 +150,16 @@ function courseTodayOf(text, today) {
   const archived = isArchived(text);
   if (!schedule) return { ...EMPTY, rows: [], archived, hasSchedule: false };
   return {
-    ...lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived }),
+    ...lessonToday(schedule, completedIds(text), today, {
+      partial: partialLessonIds(text),
+      archived,
+      cycleStart: options.cycleStart ?? null,
+    }),
     archived,
   };
 }
 
-async function vaultToday(vault, today) {
+async function vaultToday(vault, today, cycleStart = null) {
   const dir = join(vault, "wiki", "courses");
   let courses;
   try {
@@ -139,7 +171,7 @@ async function vaultToday(vault, today) {
   for (const course of courses) {
     const text = await readFile(join(dir, `${course.slug}.md`), "utf8").catch(() => null);
     if (text === null) continue;
-    const result = courseTodayOf(text, today);
+    const result = courseTodayOf(text, today, { cycleStart });
     out.push({
       slug: course.slug,
       title: course.title,
@@ -150,6 +182,7 @@ async function vaultToday(vault, today) {
       upcoming: result.upcoming,
       plannedToday: result.plannedToday,
       overdue: result.overdue,
+      week: result.week,
     });
   }
   return out;
@@ -165,7 +198,7 @@ async function main() {
   const today = flags.today ?? localToday();
   if (!isValidDate(today)) fail(`--today 必须是 YYYY-MM-DD，收到 ${today}`);
   if (flags.vault !== undefined) {
-    process.stdout.write(`${JSON.stringify(await vaultToday(flags.vault, today))}\n`);
+    process.stdout.write(`${JSON.stringify(await vaultToday(flags.vault, today, flags["cycle-start"] ?? null))}\n`);
     return;
   }
   if (!file) {
@@ -173,14 +206,12 @@ async function main() {
     return;
   }
   const text = await readFile(file, "utf8").catch(() => fail(`读不到 ${file}`));
-  let schedule;
   try {
-    schedule = readSchedule(text);
+    readSchedule(text);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
-  const archived = isArchived(text);
-  const out = lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived });
+  const out = courseTodayOf(text, today, { cycleStart: flags["cycle-start"] ?? null });
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(out)}\n`);
     return;
@@ -189,7 +220,7 @@ async function main() {
     process.stdout.write("没有排期标记\n");
     return;
   }
-  if (archived) {
+  if (out.archived) {
     process.stdout.write("这门课已停用\n");
     return;
   }
@@ -198,6 +229,7 @@ async function main() {
   else if (out.nextLesson) lines.push(`下一节：${out.nextLesson.id}  ${out.nextLesson.date}  ${out.nextLesson.content}`);
   else lines.push("没有未学的新课次");
   if (out.upcoming) lines.push(`下一节：${out.upcoming.id}  ${out.upcoming.date}  ${out.upcoming.content}`);
+  if (out.week) lines.push(`本周 ${out.week.doneCount}/${out.week.plannedCount}（${out.week.label}）`);
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 

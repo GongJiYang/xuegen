@@ -136,6 +136,7 @@ test("没有排期表：全部为空并带 hasSchedule:false", () => {
     plannedToday: [],
     overdue: [],
     upcoming: null,
+    week: null,
     hasSchedule: false,
   });
 });

@@ -48,18 +48,18 @@ order: 40
 
 **点「下课」会怎样**：界面先用脚本写好一条学习记录骨架（`### <日期>-NN（下课：D5 · 小结待写）`）并让 jj 记一笔「下课」，马上把带 `⟦xuegen:close-finish⟧` 的一句发给学根。学根在后台照 course 技能「下课之后」补完：按证据决定勾不勾（完成条件没满足就不勾，记录里写清还差什么）、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」规则，只列不写）。补完在后台做，可以直接切去别的会话，切会话不打断。对话里留一张「下课了 · D5」卡（`bear/end-card.tsx`、`core/chat/end-results.ts`）：已记下的时间、下一节，以及学根补完没有。
 
-**会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（勾、`Learning Record`、`Today`、`Next Session`、`Key Facts` 当前周）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
+**会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（`Learning Record` 的 `完成：` 行与记录正文、非课次任务的勾、`Next Session`）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
 
 **规则与限制**：
-- 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
+- 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:79` 第 0 步）。
 - 下课骨架记哪一节、`next` 报哪一节，与开课 brief 同口径：`lessonToday` 的「今天这节」，今天没排就取该学的下一节（`skills/course/course-today.mjs`），不按排期表顺序取第一条没学的。
-- `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
-- 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。
+- `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:79`、`skills/course/references/close.md:21-29`）。
+- 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:89`）。
 - 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
 - 写完这次记录后 `Learning Record` 超过 2 条就 `archive`，多出的整条挪进按月归档（`skills/course/close/archive.mjs`、`skills/course/references/close.md:28`）。
 - 概念页写 4–8 个本次术语，已有同名页就补充不重建（`skills/course/SKILL.md:42`）。
 - 课后读用 `stage` 返回的 `brief.afterRead.parts`（当天读、这节全部页，超 20 页拆到第二天），每一份用 `after-read` 写进课程页的「## 课后读」（`skills/course/course-close.mjs:445-473`）。
-- 领域小结 3–20 行，只改这一节和「讲解偏好」，别的不动（`skills/course/SKILL.md:86`）。
+- 领域小结 3–20 行，只改这一节和「讲解偏好」，别的不动（`skills/course/SKILL.md:90`）。
 - 可写的库内路径由课、科目、链着的书决定（`skills/course/close/rules.mjs:62-82`）；课程会话用编辑工具直接写课程页/概念页会被拦（`apps/desktop/src/agent/guard/roles.ts:303-320`）。
 
 **背后是谁**：按钮与提示词 [core/chat/lesson-actions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/lesson-actions.ts)；工具 [agent/tools/course-close-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)；事务脚本 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs) 与 `skills/course/close/`（staging / rules / archive / durable / board / jj）；技能与格式 [skills/course/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)、`skills/course/references/close.md`、`record.md`、`snapshot.md`；看板脚本 [skills/course/render-board.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-board.mjs)、[render-snapshot.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/render-snapshot.mjs)。

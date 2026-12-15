@@ -14,6 +14,16 @@ export interface CourseTodayLesson {
   done: boolean;
 }
 
+export interface CourseTodayWeek {
+  from: string;
+  to: string;
+  lessons: { id: string; content: string; done: boolean }[];
+  doneCount: number;
+  plannedCount: number;
+  label: string;
+  cycleWeek: number | null;
+}
+
 /** One course's 今天这节 / 下一节, from `course-today.mjs --vault --json`. */
 export interface CourseToday {
   slug: string;
@@ -32,6 +42,7 @@ export interface CourseToday {
   plannedToday: CourseTodayLesson[];
   /** 原排日在今天之前、还没学的新课（按原排日升序）。 */
   overdue: CourseTodayLesson[];
+  week?: CourseTodayWeek | null;
 }
 
 export type CourseTodayRequest = { kind: "course.today"; today: string };

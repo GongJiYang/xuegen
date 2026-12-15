@@ -9,7 +9,7 @@
 //   node course-state.mjs list <coursesDir> [--json]       列出课程结构化状态
 import { readFile, writeFile, stat, chmod, mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { listCourses, progressOf, toListEntry, STATE_MARKER } from "./course-parse.mjs";
+import { listCourses, progressOf, toListEntry, STATE_MARKER, weekProgressOf } from "./course-parse.mjs";
 
 const READONLY_MODE = 0o444;
 const WRITABLE_MODE = 0o644;
@@ -32,6 +32,15 @@ function progress(tasks) {
   return `${done}/${total}`;
 }
 
+function weekProgress(course) {
+  const { done, total } = weekProgressOf(course);
+  return `${done}/${total}`;
+}
+
+function currentWeekOf(course) {
+  return course.currentWeek ?? (course.derivedWeek ? course.derivedWeek.label : null);
+}
+
 /** 上次记录的展示文本：只用日期（保持看板与 dashboard 既有输出）。 */
 function lastRecordLabel(record) {
   return record ? record.date : null;
@@ -39,6 +48,11 @@ function lastRecordLabel(record) {
 
 function cell(text) {
   return (text ?? "—").replace(/\|/g, "\\|").replace(/\n/g, " ").trim() || "—";
+}
+
+function flagValue(args, name) {
+  const index = args.indexOf(name);
+  return index === -1 ? null : (args[index + 1] ?? null);
 }
 
 function renderDashboard(courses, date) {
@@ -49,7 +63,7 @@ function renderDashboard(courses, date) {
   body.push("|---|---|---|---|---|---|");
   for (const course of courses) {
     body.push(
-      `| [[courses/${course.slug}\\|${cell(course.title)}]] | ${cell(course.currentWeek)} | ${progress(course.week)} | ${progress(course.overall)} | ${cell(lastRecordLabel(course.lastRecord) ?? "未记录")} | ${cell(course.nextSession)} |`,
+      `| [[courses/${course.slug}\\|${cell(course.title)}]] | ${cell(currentWeekOf(course))} | ${weekProgress(course)} | ${progress(course.overall)} | ${cell(lastRecordLabel(course.lastRecord) ?? "未记录")} | ${cell(course.nextSession)} |`,
     );
   }
   body.push("");
@@ -58,10 +72,10 @@ function renderDashboard(courses, date) {
   for (const course of courses) {
     body.push(`## ${course.title}`, "");
     body.push(`- 状态源：[[courses/${course.slug}]]`);
-    body.push(`- 当前周：${cell(course.currentWeek)}`);
+    body.push(`- 当前周：${cell(currentWeekOf(course))}`);
     body.push(`- 本周安排：${cell(course.weekLabel)}`);
     body.push("");
-    body.push(`### 本周活动（${progress(course.week)}）`, "");
+    body.push(`### 本周活动（${weekProgress(course)}）`, "");
     if (course.week.length === 0) body.push("- （本周未安排活动）");
     for (const task of course.week) body.push(`- [${task.done ? "x" : " "}] ${task.label}`);
     body.push("");
@@ -142,12 +156,12 @@ function legacyLine(problem, ctx) {
   }
 }
 
-async function verify(coursesDir, dashboardFile, json = false) {
+async function verify(coursesDir, dashboardFile, json = false, today = localDate()) {
   const problems = [];
   // legacyLine 重组原句用的上下文（权限位、缺哪些段落）。
   const ctx = { coursesDir, dashboardFile, fileModes: new Map(), missingSections: new Map(), dirMode: 0, dashMode: 0 };
   // 缺标记的页也要读进来：否则删掉标记的课会被 listCourses 静默过滤，verify 报不出「缺少标记」。
-  const courses = await loadCourses(coursesDir, { requireMarker: false });
+  const courses = await loadCourses(coursesDir, { requireMarker: false, today });
   ctx.dirMode = await mode(coursesDir);
   if (ctx.dirMode & 0o222) {
     problems.push({ slug: null, kind: "dir-writable", detail: "课程目录可写，应为只读" });
@@ -166,12 +180,12 @@ async function verify(coursesDir, dashboardFile, json = false) {
     if (course.missingSections.length) {
       problems.push({ slug: course.slug, kind: "missing-section", detail: `缺少段落：${course.missingSections.join("、")}` });
     }
-    if (!course.currentWeek) {
+    if (!course.currentWeek && !course.derivedWeek) {
       problems.push({ slug: course.slug, kind: "no-week", detail: "Key Facts 缺少「当前周」" });
     }
   }
   if (dashboardFile) {
-    const expected = renderDashboard(courses, localDate());
+    const expected = renderDashboard(courses, today);
     const actual = await readFile(dashboardFile, "utf8").catch(() => null);
     if (actual === null) {
       problems.push({ slug: null, kind: "board-missing", detail: "看板不存在" });
@@ -193,7 +207,7 @@ async function verify(coursesDir, dashboardFile, json = false) {
   }
   for (const course of courses) {
     process.stdout.write(
-      `${course.slug}: ${course.title}｜${course.currentWeek ?? "当前周？"}｜本周 ${progress(course.week)}｜总目标 ${progress(course.overall)}｜上次记录 ${lastRecordLabel(course.lastRecord) ?? "—"}\n`,
+      `${course.slug}: ${course.title}｜${currentWeekOf(course) ?? "当前周？"}｜本周 ${weekProgress(course)}｜总目标 ${progress(course.overall)}｜上次记录 ${lastRecordLabel(course.lastRecord) ?? "—"}\n`,
     );
   }
   if (problems.length) {
@@ -203,9 +217,8 @@ async function verify(coursesDir, dashboardFile, json = false) {
   process.stdout.write("verify: OK（只读锁、标记、段落一致性均通过）\n");
 }
 
-/** 列出课程：`--json` 输出数组，否则一行一门。 */
-async function listCommand(coursesDir, json) {
-  const courses = await listCourses(coursesDir);
+async function listCommand(coursesDir, json, today = localDate()) {
+  const courses = await listCourses(coursesDir, { today });
   const entries = [];
   for (const course of courses) {
     const file = join(coursesDir, `${course.slug}.md`);
@@ -235,23 +248,28 @@ if (command === "lock" || command === "unlock") {
   await setMode(args, command === "lock" ? READONLY_MODE : WRITABLE_MODE);
 } else if (command === "list") {
   if (args.length === 0) fail("list 需要 courses 目录");
-  await listCommand(resolve(args[0]), args.includes("--json"));
+  await listCommand(resolve(args[0]), args.includes("--json"), flagValue(args, "--today") ?? localDate());
 } else if (command === "verify") {
-  // --json 是标志不是位置参数：第二个非 -- 参数才是看板文件。
-  const positional = args.filter((arg) => !arg.startsWith("--"));
+  const positional = args.filter((arg, index) => !arg.startsWith("--") && !(args[index - 1] ?? "").startsWith("--"));
   if (positional.length === 0) fail("verify 需要 courses 目录");
-  await verify(resolve(positional[0]), positional[1] ? resolve(positional[1]) : null, args.includes("--json"));
+  await verify(
+    resolve(positional[0]),
+    positional[1] ? resolve(positional[1]) : null,
+    args.includes("--json"),
+    flagValue(args, "--today") ?? localDate(),
+  );
 } else if (command === "dashboard") {
   if (args.length < 2) fail("dashboard 需要 courses 目录与输出文件");
-  const courses = await loadCourses(resolve(args[0]));
+  const today = flagValue(args, "--today") ?? localDate();
+  const courses = await loadCourses(resolve(args[0]), { today });
   const outFile = resolve(args[1]);
-  const text = renderDashboard(courses, localDate());
+  const text = renderDashboard(courses, today);
   await mkdir(dirname(outFile), { recursive: true });
   await chmod(outFile, WRITABLE_MODE).catch(() => {});
   await writeFile(outFile, text, "utf8");
   await chmod(outFile, READONLY_MODE);
   process.stdout.write(
-    `${outFile}（${courses.length} 门课程：${courses.map((course) => `${course.slug} 本周 ${progress(course.week)}`).join("，")}）\n`,
+    `${outFile}（${courses.length} 门课程：${courses.map((course) => `${course.slug} 本周 ${weekProgress(course)}`).join("，")}）\n`,
   );
 } else {
   fail(`未知命令：${command}`);

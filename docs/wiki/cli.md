@@ -42,11 +42,11 @@ order: 120
 - `env -u NODE_OPTIONS node skills/course/course-state.mjs verify <courses目录> [看板文件] [--json]`
 - `env -u NODE_OPTIONS node skills/course/course-state.mjs dashboard <courses目录> <输出文件>`
 
-**会发生什么**：`lock` 把文件设成 `0444`、目录设成 `0555`，`unlock` 恢复 `0644 / 0755`；`list` 解析每门课的当前周、本周与总目标完成数、上次记录、下次起点；`verify` 查目录/文件只读锁、状态标记、必备段落、看板是否存在及是否过期；`dashboard` 从课程页生成只读看板并 `chmod 0444`。
+**会发生什么**：`lock` 把文件设成 `0444`、目录设成 `0555`，`unlock` 恢复 `0644 / 0755`；`list` 每门课给出当前周、本周与总目标完成数、上次记录、下次起点（有排期表的课，当前周与本周 `x/y` 由排期表 + `Learning Record` 的 `完成：` 行算，不数 `This Week` 的手写勾选；没有排期表的课照旧数手写勾选）；`verify` 查目录/文件只读锁、状态标记、必备段落、看板是否存在及是否过期；`dashboard` 从课程页生成只读看板并 `chmod 0444`。
 **规则与限制**：
-- 目录用 `0555`，否则只读文件仍可被删除（`skills/course/course-state.mjs:105-114`）。
-- `verify` 的 `--json` 是标志，第二个非 `--` 位置参数才是看板文件（`skills/course/course-state.mjs:239-243`）。
-- 问题种类固定：目录可写、非只读、缺标记、缺段落、缺当前周、看板缺失/过期/非只读（`skills/course/course-state.mjs:116-141`）。
+- 目录用 `0555`，否则只读文件仍可被删除（`skills/course/course-state.mjs:118-127`）。
+- `verify` 的 `--json` 是标志，第二个非 `--` 位置参数才是看板文件（`skills/course/course-state.mjs:252-260`）。
+- 问题种类固定：目录可写、非只读、缺标记、缺段落、缺当前周、看板缺失/过期/非只读（`skills/course/course-state.mjs:133-157`）。有排期表的课不报「缺当前周」（当前周由脚本算）。`list` / `dashboard` / `render-board` / `verify` 都接受 `--today YYYY-MM-DD`（缺省本机今天）。
 - 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:129`）。
 
 **背后是谁**：[`skills/course/course-state.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-state.mjs)、共享解析 `skills/course/course-parse.mjs`；数据种类 `courses.list`、`check.run`。
