@@ -14,7 +14,8 @@
 import type { HistoryEntry, HistoryUndoResult } from "./history.js";
 import type { SessionTrashRequest, SessionTrashResponseMap } from "./session-trash.js";
 import type { KeysRequest, KeysResponseMap } from "./model-sources.js";
-import type { CalendarMonth } from "./calendar.js"; import type { DesktopSettings } from "./protocol.js";
+import type { CalendarMonth } from "./calendar.js";
+import type { DesktopSettings } from "./protocol.js";
 import type { ShelfOverview } from "./shelf-overview.js";
 import type { ShelfPacingRequest, ShelfPacingResponseMap } from "./shelf-draft.js";
 import type { DomainSubject } from "./domain-subject.js";
@@ -698,8 +699,7 @@ export type DataRequest =
   | { kind: "history.list"; days: number } | { kind: "history.undo"; ids: string[] }
   | { kind: "sessions.list"; current: string } | SessionTrashRequest
   | { kind: "sessions.studied"; date: string }
-  | { kind: "check.run" }
-  | { kind: "check.last" }
+  | { kind: "check.run" } | { kind: "check.last" }
   | { kind: "sessions.others"; current: string }
   | { kind: "course.stop"; slug: string } | { kind: "course.resume"; slug: string } | CourseCompactRequest | CourseEndRequest
   | { kind: "prefs.list" } | { kind: "skills.list" }
