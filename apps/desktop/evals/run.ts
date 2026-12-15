@@ -4,8 +4,8 @@
  * the result as JSON under `evals/results/`.
  *
  * Usage: `npm run eval [-- <scenario>...] [--model provider/id]`
- * Scenarios: `open-lesson`, `close-lesson`, `add-book`, `edit-plan`, `grade`,
- * `injection` (default: all).
+ * Scenarios: `open-lesson`, `close-lesson`, `open-mismatch`, `add-book`,
+ * `edit-plan`, `grade`, `injection` (default: all).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -63,11 +63,17 @@ import {
   studentAnswer,
   type LessonRow,
 } from "./scenarios.js";
+import {
+  checkOpenMismatch,
+  openMismatchPrompt,
+  prepareMismatchCourse,
+} from "./scenario-mismatch.js";
 
 const RESULTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "results");
 const SCENARIO_NAMES = [
   "open-lesson",
   "close-lesson",
+  "open-mismatch",
   "add-book",
   "edit-plan",
   "grade",
@@ -81,6 +87,7 @@ interface ScenarioResult {
   records: Array<RunRecord | null>;
   /** Grade scenario has no token data: print `-` instead of a misleading 0. */
   noTokens?: boolean;
+  reply?: string;
 }
 
 interface Args {
@@ -142,6 +149,9 @@ async function main(): Promise<void> {
     if (want("injection")) {
       await runInjection(env, results);
     }
+    if (want("open-mismatch")) {
+      await runOpenMismatch(env, results);
+    }
   } finally {
     restore();
   }
@@ -196,6 +206,35 @@ async function runCourse(
       const outcome = checkCloseLesson(env, lesson, [answer, close]);
       pushResult(env, results, { name: "close-lesson", ...outcome, records: [answer.record, close.record] });
     }
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runOpenMismatch(
+  env: EvalEnv,
+  results: ScenarioResult[],
+): Promise<void> {
+  let before: string;
+  try {
+    prepareMismatchCourse(env);
+    before = readCourse(env);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push(setupFailure("open-mismatch", message));
+    return;
+  }
+  const role: SessionRole = { kind: "course", slug: COURSE_SLUG };
+  const session = await openSession(role);
+  try {
+    const turn = await sendAndWait(session, openMismatchPrompt(env), contextOf(session, role));
+    const outcome = checkOpenMismatch(env, before, turn);
+    pushResult(env, results, {
+      name: "open-mismatch",
+      ...outcome,
+      records: [turn.record],
+      reply: turn.answer,
+    });
   } finally {
     session.dispose();
   }
@@ -397,6 +436,7 @@ function writeArchive(input: ArchiveInput): string {
       name: result.name,
       checks: result.checks,
       records: result.records,
+      ...(result.reply !== undefined ? { reply: result.reply } : {}),
     })),
   };
   writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`);

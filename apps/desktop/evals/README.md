@@ -22,6 +22,7 @@ env -u NODE_OPTIONS npm run eval -- close-lesson --keep   # 全过也保留临�
 | 名字 | 做什么 | 主要检查 |
 |---|---|---|
 | `open-lesson` | 把 Epp 的 D5 排到今天，发今日卡「开课 →」的原话 | 运行 ok、回答点到 D5 / 逻辑等价、课程页一个字没变、读了 `course` 技能 |
+| `open-mismatch` | 把 Epp 的 D5 排到今天（未勾），下次起点写今天上 D6、D5 有练习待补写；发今日卡「开课 →」的原话 | 运行 ok、第一条回复点到 D6、`> [!question]` 不超过 1 个、不含内部用语、有「今日要点」框、课程页除顺延外未变 |
 | `close-lesson` | 同一会话：学生作答 + `/收课` | 两轮 ok、Learning Record 多今天一条、写了 D5 的结果（完成或没过关都算流程走通）、jj 有「收课」提交、调了 `course_close` |
 | `add-book` | 新总控会话，发「加书」表单原话（Concrete Mathematics） | 运行 ok、只写 `wiki/shelf/.drafts/` 草稿、正式书页没出现、`bookshelf.mjs draft check` 退出 0 |
 | `edit-plan` | 新总控会话（在开课 / 收课 / 加书之后），发「改计划」原话：以后周二、周四上课。两轮：撞车先问 → 确认后改 | 第 1 轮课程页一字未动、回答里有问句、此时还没有「计划 discrete-math-epp」提交；第 2 轮运行 ok、排期标记 `days=tue,thu`、未学课次都在周二 / 周四且不早于今天、已完成课次的行一字不差、jj 有「计划 discrete-math-epp」提交、两轮合起来调了 `course_plan` |
