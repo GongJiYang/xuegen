@@ -50,6 +50,7 @@ export type ReadingOutcome = "next" | "postpone" | "done";
 export interface CourseSummary {
   slug: string;
   title: string;
+  currentWeek?: string | null;
   weekLabel: string | null;
   week: { done: number; total: number; tasks: { label: string; done: boolean }[] };
   overall: { done: number; total: number };

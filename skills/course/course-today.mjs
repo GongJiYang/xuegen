@@ -38,8 +38,9 @@ export function weekOf(rows, today, { cycleStart = null } = {}) {
   );
   const doneCount = lessons.filter((lesson) => lesson.done).length;
   const range = lessons.length === 0 ? "本周无课" : lessons.length === 1 ? lessons[0].id : `${lessons[0].id}–${lessons[lessons.length - 1].id}`;
-  const label = `${from.slice(5)} ~ ${to.slice(5)} · ${range}`;
   const cycleWeek = onCycle ? Math.floor(daysBetween(cycleStart, today) / 7) + 1 : null;
+  const weekPrefix = cycleWeek === null ? "" : `第 ${cycleWeek} 周 · `;
+  const label = `${weekPrefix}${from.slice(5)} ~ ${to.slice(5)} · ${range}`;
   return { from, to, lessons, doneCount, plannedCount: lessons.length, label, cycleWeek };
 }
 

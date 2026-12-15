@@ -269,10 +269,10 @@ export function parseCourse(text, slug, options = {}) {
   return {
     slug,
     title: titleLine ? titleLine.slice(2).trim() : slug,
-    currentWeek: keyFact(lines, "当前周"),
+    currentWeek: derived ? derived.week.label : keyFact(lines, "当前周"),
     derivedWeek: derived ? derived.week : null,
     lessonDone: derived ? derived.doneById : null,
-    weekLabel: firstLineAfter(lines, "## This Week"),
+    weekLabel: derived ? derived.week.label : firstLineAfter(lines, "## This Week"),
     position: keyFact(lines, "当前位置") ?? keyFact(lines, "阅读位置"),
     today: keyFact(sectionLines(lines, "## Today") ?? [], "日期"),
     overall,
@@ -319,6 +319,7 @@ export function toListEntry(course) {
   return {
     slug: course.slug,
     title: course.title,
+    currentWeek: course.currentWeek,
     weekLabel: course.weekLabel,
     week: {
       ...weekProgressOf(course),

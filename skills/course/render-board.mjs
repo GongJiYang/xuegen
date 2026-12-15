@@ -25,6 +25,17 @@ if (!coursesDir || !outFile) {
 }
 const TODAY = flagValue("--today") ?? localDate();
 
+function weekLinesOf(bodyLines, derivedWeek) {
+  if (!derivedWeek) return bodyLines;
+  const plain = (line) => {
+    const text = line.trim();
+    return Boolean(text) && !isTask(line) && !/^[#>|]/.test(text);
+  };
+  const at = bodyLines.findIndex(plain);
+  if (at === -1) return [derivedWeek.label, "", ...bodyLines];
+  return bodyLines.map((line, index) => (index === at ? derivedWeek.label : line));
+}
+
 /* ---------- Markdown 解析 ---------- */
 
 function countTasks(section) {
@@ -58,6 +69,7 @@ function parseCourse(text, file, today) {
   };
   const weekSection = lines("This Week");
   const todaySection = lines("Today");
+  const weekBody = weekSection === null ? null : weekLinesOf(weekSection.lines, parsed.derivedWeek);
   return {
     file,
     archived: isArchived(text),
@@ -65,7 +77,7 @@ function parseCourse(text, file, today) {
     slug: parsed.slug,
     title: parsed.title,
     sections: parsed.sections,
-    weekLines: weekSection === null ? null : weekSection.lines,
+    weekLines: weekBody,
     todayLines: todaySection === null ? null : todaySection.lines,
     week: parsed.currentWeek || (parsed.derivedWeek ? parsed.derivedWeek.label : ""),
     position: parsed.position || "",

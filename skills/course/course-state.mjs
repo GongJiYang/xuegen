@@ -38,7 +38,7 @@ function weekProgress(course) {
 }
 
 function currentWeekOf(course) {
-  return course.currentWeek ?? (course.derivedWeek ? course.derivedWeek.label : null);
+  return course.currentWeek;
 }
 
 /** 上次记录的展示文本：只用日期（保持看板与 dashboard 既有输出）。 */

@@ -219,8 +219,8 @@ test("看板 HTML / dashboard 文本 / courses.list 三处本周数字一致，�
     assert.deepEqual(meta.courses[0].weekCount, { done: 1, total: 2 }, "看板进度条");
     assert.match(dashboard, /\| 1\/2 \|/, "dashboard 表格的本周列");
     assert.ok(page.includes(`<b>1/2</b>`), "看板 HTML 的本周 bar");
-    assert.ok(dashboard.includes("2026-11-09 ~ 2026-11-15"), "dashboard 的当前周由排期算");
-    assert.ok(page.includes("2026-11-09 ~ 2026-11-15"), "看板的当前周由排期算");
+    assert.ok(dashboard.includes("11-09 ~ 11-15 · L3–L4"), "dashboard 的当前周由排期算");
+    assert.ok(page.includes("11-09 ~ 11-15 · L3–L4"), "看板的当前周由排期算");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -128,7 +128,7 @@ test("本周：课程链接的周期页起点是周五 → 12-11 ~ 12-17、第 6
     ["K4", false],
   ]);
   assert.deepEqual([view.week.doneCount, view.week.plannedCount], [1, 3]);
-  assert.equal(view.week.label, "12-11 ~ 12-17 · K2–K4");
+  assert.equal(view.week.label, "第 6 周 · 12-11 ~ 12-17 · K2–K4");
   const natural = weekOf(view.rows, TODAY);
   assert.equal(natural.from, NATURAL_FROM, "不传周期起点仍是自然周");
   assert.notDeepEqual(natural.from, view.week.from);
@@ -147,12 +147,12 @@ test("CLI：course-today / course-state list / 看板都用周期周", async (t)
     assert.deepEqual({ done: entry.week.done, total: entry.week.total }, { done: 1, total: 3 });
     const board = JSON.parse(await run(BOARD, f.dir, html, "--today", TODAY));
     assert.deepEqual(board.courses[0].weekCount, { done: 1, total: 3 });
-    assert.equal(board.courses[0].week, "12-11 ~ 12-17 · K2–K4");
+    assert.equal(board.courses[0].week, "第 6 周 · 12-11 ~ 12-17 · K2–K4");
     const page = await readFile(html, "utf8");
-    assert.ok(page.includes("12-11 ~ 12-17 · K2–K4"), "看板的当前周按周期周算");
+    assert.ok(page.includes("第 6 周 · 12-11 ~ 12-17 · K2–K4"), "看板的当前周按周期周算");
     const dash = join(f.vault, "wiki", "_generated", "courses.md");
     await run(STATE, "dashboard", f.dir, dash, "--today", TODAY);
-    assert.ok((await readFile(dash, "utf8")).includes("12-11 ~ 12-17 · K2–K4"), "Markdown 看板的当前周按周期周算");
+    assert.ok((await readFile(dash, "utf8")).includes("第 6 周 · 12-11 ~ 12-17 · K2–K4"), "Markdown 看板的当前周按周期周算");
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }
@@ -205,7 +205,7 @@ test("brief.week：删掉手写 ### Wn 标题也不为 null；没有排期表才
   assert.ok(!/^###\s+W\d+/m.test(text), "课程页里没有手写周标题");
   const brief = await closeBrief(join(f.root, "staging"), await stage(f, text), TODAY);
   assert.notEqual(brief.week, null);
-  assert.equal(brief.week.label, "12-11 ~ 12-17 · K2–K4");
+  assert.equal(brief.week.label, "第 6 周 · 12-11 ~ 12-17 · K2–K4");
   const handwritten = PAGE({ schedule: "" }).replace(
     "## 计划表\n",
     "## 计划表\n\n### W2 — 量词｜2026-12-11 ~ 2026-12-17\n",
