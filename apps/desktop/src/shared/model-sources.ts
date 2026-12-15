@@ -26,6 +26,15 @@ export const SOURCE_PRESETS: readonly SourcePreset[] = [
   },
 ];
 
+export const DEFAULT_SOURCE_NAMES: Record<string, string> = {
+  opendesign: "OpenDesign",
+  deepseek: "DeepSeek 官方",
+  minimax: "MiniMax",
+  workbuddy: "WorkBuddy 网关",
+  anthropic: "Claude",
+  openai: "OpenAI",
+};
+
 export interface SourceModel {
   id: string;
   name?: string;

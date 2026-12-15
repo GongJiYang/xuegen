@@ -1,7 +1,13 @@
 import type { DataResponse } from "../../shared/data-protocol.js";
-import type { KeysRequest, ProbeResult, SourceMeta } from "../../shared/model-sources.js";
+import {
+  DEFAULT_SOURCE_NAMES,
+  type KeysRequest,
+  type ProbeResult,
+  type SourceMeta,
+} from "../../shared/model-sources.js";
 import { keyEnv, readKeys, writeKeys, type KeyCipher } from "./key-store.js";
 import {
+  inferKind,
   readModelsJson,
   removeProvider,
   slugId,
@@ -80,8 +86,20 @@ async function testSource(
     deps.fetch,
   );
   if (request.id !== undefined) {
+    const id = request.id;
     const meta = readSourcesMeta(home);
-    if (meta[request.id]) writeSourcesMeta(home, recordTest(meta, request.id, result, clock()));
+    if (!meta[id]) {
+      const inModels = Object.prototype.hasOwnProperty.call(models.providers ?? {}, id);
+      const inAuth = Object.prototype.hasOwnProperty.call(readAuthFile(home), id);
+      if (inModels || inAuth) {
+        meta[id] = {
+          name: DEFAULT_SOURCE_NAMES[id] ?? id,
+          kind: inferKind(models.providers?.[id] ?? {}, id),
+          test: "untested",
+        };
+      }
+    }
+    if (meta[id]) writeSourcesMeta(home, recordTest(meta, id, result, clock()));
   }
   return { ok: true, data: result };
 }

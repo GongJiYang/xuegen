@@ -113,8 +113,13 @@ export function slugId(name: string, taken: readonly string[]): string {
   return candidate;
 }
 
-export function inferKind(entry: ProviderEntry): SourceKind {
+export function inferKind(entry: ProviderEntry, id?: string): SourceKind {
   if (entry.api === "anthropic-messages") return "anthropic";
+  if (!entry.baseUrl) {
+    if (id === "deepseek") return "deepseek";
+    if (id === "anthropic") return "anthropic";
+    return "openai";
+  }
   const hostname = hostnameOf(entry.baseUrl);
   if (hostname === "127.0.0.1" || hostname === "localhost" || hostname === "[::1]") {
     return "gateway";

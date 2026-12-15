@@ -1,3 +1,4 @@
+import { DEFAULT_SOURCE_NAMES } from "@shared/model-sources.js";
 import { keysStrings } from "../keys/strings.js";
 
 /**
@@ -15,13 +16,7 @@ export interface ModelGroup {
 }
 
 /** Provider id → the small heading shown in the menu. Unknown ids pass through. */
-export const PROVIDER_LABELS: Record<string, string> = {
-  opendesign: "OpenDesign",
-  deepseek: "DeepSeek 官方",
-  minimax: "MiniMax",
-  anthropic: "Claude",
-  openai: "OpenAI",
-};
+export const PROVIDER_LABELS: Record<string, string> = DEFAULT_SOURCE_NAMES;
 
 /** Drop a trailing `（<label>）` / `(<label>)`; the heading already says the source. */
 function stripSourceSuffix(name: string, label: string): string {

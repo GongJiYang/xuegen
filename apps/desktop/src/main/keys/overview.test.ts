@@ -145,6 +145,47 @@ describe("overview", () => {
     expect(noneRow && "ms" in noneRow).toBe(false);
   });
 
+  it("只有占位密钥的 deepseek 仍推断为 DeepSeek 并回落到预设地址", () => {
+    const home = tempHome();
+    writeFileSync(
+      join(home, MODELS_FILE),
+      JSON.stringify({ providers: { deepseek: { apiKey: keyMarker("deepseek") } } }),
+    );
+    const overview = buildOverview(home, xorCipher);
+    expect(overview.sources).toEqual([
+      {
+        id: "deepseek",
+        name: "DeepSeek 官方",
+        kind: "deepseek",
+        baseUrl: "https://api.deepseek.com/v1",
+        keyStored: "keychain",
+        keyTail: "",
+        test: "untested",
+        models: [],
+      },
+    ]);
+  });
+
+  it("没有起名的老来源用默认名", () => {
+    const home = tempHome();
+    writeFileSync(
+      join(home, MODELS_FILE),
+      JSON.stringify({
+        providers: {
+          opendesign: { baseUrl: "https://amr-link.open-design.ai/v1" },
+          minimax: { baseUrl: "https://api.minimax.chat/v1" },
+          workbuddy: { baseUrl: "http://127.0.0.1:7864/v1" },
+        },
+      }),
+    );
+    const names = Object.fromEntries(buildOverview(home, xorCipher).sources.map((row) => [row.id, row.name]));
+    expect(names).toEqual({
+      opendesign: "OpenDesign",
+      minimax: "MiniMax",
+      workbuddy: "WorkBuddy 网关",
+    });
+  });
+
   it("plainCount 对同一个 id 只算一次", () => {
     const home = tempHome();
     writeFileSync(

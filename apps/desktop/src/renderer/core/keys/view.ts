@@ -71,7 +71,10 @@ export function probeLine(result: ProbeResult): string {
   if (result.state === "untested") return "";
   if (result.state === "ok") {
     if (result.models.length === 0) return keysStrings.probeOkEmpty;
-    return keysStrings.probeOk(((result.ms ?? 0) / 1000).toFixed(1), result.models.length);
+    return keysStrings.probeOk(
+      Math.max(0.1, (result.ms ?? 0) / 1000).toFixed(1),
+      result.models.length,
+    );
   }
   if (result.state === "auth") return keysStrings.probeAuth;
   if (result.state === "unreachable") return keysStrings.probeUnreachable;

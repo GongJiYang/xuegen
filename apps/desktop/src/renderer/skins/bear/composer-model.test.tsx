@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -78,6 +79,33 @@ describe("ModelChip", () => {
     await openMenu();
     await waitFor(() => expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.overview" }));
     expect(await screen.findByText(`${GATEWAY.name}${keysStrings.menuUnreachable}`)).toBeTruthy();
+  });
+
+  it("keeps overview source names as group headings in StrictMode", async () => {
+    const named: KeysOverview = {
+      ...OVERVIEW,
+      sources: [
+        {
+          ...GATEWAY,
+          id: "deepseek",
+          name: "我的 DeepSeek",
+          kind: "deepseek",
+          baseUrl: "https://api.deepseek.com/v1",
+          test: "ok",
+        },
+        GATEWAY,
+      ],
+    };
+    clientMock.data.mockResolvedValue({ ok: true, data: named });
+    render(
+      <StrictMode>
+        <ComposerModelContext.Provider value={baseModel()}>
+          <ModelChip />
+        </ComposerModelContext.Provider>
+      </StrictMode>,
+    );
+    await openMenu();
+    expect(await screen.findByText("我的 DeepSeek")).toBeTruthy();
   });
 
   it("shows the manage entry last and calls onManage", async () => {

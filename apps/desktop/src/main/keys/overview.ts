@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SOURCE_NAMES,
   SOURCE_PRESETS,
   type KeysOverview,
   type SourceKind,
@@ -14,10 +15,6 @@ function presetBaseUrl(kind: SourceKind): string {
   return preset ? preset.baseUrl : "";
 }
 
-function defaultName(id: string): string {
-  return id === "deepseek" ? "DeepSeek 官方" : id;
-}
-
 export function buildOverview(home: string, cipher: KeyCipher): KeysOverview {
   const available = cipher.available();
   const keys = readKeys(home, cipher);
@@ -28,10 +25,10 @@ export function buildOverview(home: string, cipher: KeyCipher): KeysOverview {
 
   for (const [id, entry] of Object.entries(models.providers ?? {})) {
     const info = meta[id];
-    const kind = info?.kind ?? inferKind(entry);
+    const kind = info?.kind ?? inferKind(entry, id);
     const row: SourceRow = {
       id,
-      name: info?.name ?? defaultName(id),
+      name: info?.name ?? DEFAULT_SOURCE_NAMES[id] ?? id,
       kind,
       baseUrl: entry.baseUrl ?? presetBaseUrl(kind),
       keyTail: "",
@@ -65,10 +62,10 @@ export function buildOverview(home: string, cipher: KeyCipher): KeysOverview {
   for (const [id, entry] of Object.entries(auth)) {
     if (providerIds.has(id)) continue;
     if (entry.type !== "api_key" || typeof entry.key !== "string" || entry.key.length === 0) continue;
-    const kind: SourceKind = id === "deepseek" ? "deepseek" : "openai";
+    const kind: SourceKind = inferKind({}, id);
     sources.push({
       id,
-      name: meta[id]?.name ?? defaultName(id),
+      name: meta[id]?.name ?? DEFAULT_SOURCE_NAMES[id] ?? id,
       kind,
       baseUrl: presetBaseUrl(kind),
       keyStored: "plain",

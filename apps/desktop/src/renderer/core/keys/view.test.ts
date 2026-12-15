@@ -169,8 +169,9 @@ describe("probeLine", () => {
     expect(probeLine({ state: "ok", models: [] })).toBe(keysStrings.probeOkEmpty);
   });
 
-  it("能用但没给时间按 0 算", () => {
-    expect(probeLine({ state: "ok", models: ["a"] })).toBe("能用 · 0.0 秒 · 找到 1 个模型");
+  it("能用但不到 0.1 秒按 0.1 秒算", () => {
+    expect(probeLine({ state: "ok", ms: 23, models: ["a"] })).toBe("能用 · 0.1 秒 · 找到 1 个模型");
+    expect(probeLine({ state: "ok", models: ["a"] })).toBe("能用 · 0.1 秒 · 找到 1 个模型");
   });
 
   it("其他状态", () => {

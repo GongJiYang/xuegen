@@ -46,12 +46,12 @@ export function ModelChip(): ReactElement | null {
   const model = useContext(ComposerModelContext);
   const [sources, setSources] = useState<KeysOverview | null>(null);
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   if (model === null) return null;
   const { models, current, onSelect, onManage } = model;
   const groups = groupModels(models, current, sourceLabels(sources), unreachableIds(sources));

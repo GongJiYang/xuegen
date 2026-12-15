@@ -225,6 +225,53 @@ describe("keysRun", () => {
     expect(readSourcesMeta(other)).toEqual({});
   });
 
+  it("test 老来源没有 meta 时按默认名和推断类型新建并记录结果", async () => {
+    const home = tempHome();
+    writeModelsJson(home, {
+      providers: {
+        opendesign: { baseUrl: "https://amr-link.open-design.ai/v1", apiKey: keyMarker("opendesign") },
+      },
+    });
+    writeKeys(home, xorCipher, { opendesign: "sk-old-source-1234" });
+    const { deps: d } = deps({ fetch: makeFetch(["m1"]).fetchImpl });
+    const tested = await keysRun(
+      home,
+      {
+        kind: "keys.test",
+        id: "opendesign",
+        source: { kind: "openai", baseUrl: "https://amr-link.open-design.ai/v1" },
+      },
+      d,
+    );
+    expect(probeOf(tested).state).toBe("ok");
+    expect(readSourcesMeta(home).opendesign).toMatchObject({
+      name: "OpenDesign",
+      kind: "openai",
+      test: "ok",
+      testedAt: FIXED_NOW.toISOString(),
+    });
+    const overview = overviewOf(await keysRun(home, { kind: "keys.overview" }, d));
+    const row = overview.sources.find((item) => item.id === "opendesign");
+    expect(row?.name).toBe("OpenDesign");
+    expect(row?.test).toBe("ok");
+  });
+
+  it("test 的 id 不在 models 和 auth 里时不新建 meta", async () => {
+    const home = tempHome();
+    const { deps: d } = deps({ fetch: makeFetch(["m1"]).fetchImpl });
+    const result = await keysRun(
+      home,
+      {
+        kind: "keys.test",
+        id: "ghost",
+        source: { kind: "openai", baseUrl: "https://example.com/v1", apiKey: "sk-direct-1234" },
+      },
+      d,
+    );
+    expect(probeOf(result).state).toBe("ok");
+    expect(readSourcesMeta(home)).toEqual({});
+  });
+
   it("test 用钥匙串密钥时请求带正确的 Authorization", async () => {
     const home = tempHome();
     writeKeys(home, xorCipher, { deepseek: "sk-keychain-4321" });

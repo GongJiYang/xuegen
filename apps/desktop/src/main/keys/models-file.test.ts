@@ -119,6 +119,13 @@ describe("models-file", () => {
     expect(inferKind({ baseUrl: "not a url" })).toBe("openai");
   });
 
+  it("inferKind 没有 baseUrl 时按 id 推断类型", () => {
+    expect(inferKind({ apiKey: "$X" }, "deepseek")).toBe("deepseek");
+    expect(inferKind({}, "anthropic")).toBe("anthropic");
+    expect(inferKind({ baseUrl: "" }, "deepseek")).toBe("deepseek");
+    expect(inferKind({}, "other")).toBe("openai");
+  });
+
   it("keyMarker 生成占位并只认完全相同的值", () => {
     expect(keyMarker("deepseek")).toBe("$XUEGEN_KEY_DEEPSEEK_API_KEY");
     expect(isKeyMarker("deepseek", "$XUEGEN_KEY_DEEPSEEK_API_KEY")).toBe(true);
