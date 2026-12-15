@@ -28,6 +28,7 @@ export interface SessionTabsDeps {
   courseTitles: Record<string, string>;
   currentTitle: string | null;
   setActiveCourse(slug: string | null): void;
+  openCourseTab(slug: string): void;
 }
 
 export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
@@ -41,6 +42,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
     courseTitles,
     currentTitle,
     setActiveCourse,
+    openCourseTab,
   } = deps;
   const day = cycle.today.state.status === "ready" ? cycle.today.state.value : null;
   const month = cycle.month.state.status === "ready" ? cycle.month.state.value : null;
@@ -85,6 +87,10 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
         control.openControl();
         return;
       }
+      if (picked.kind === "course" && picked.slug !== null) {
+        openCourseTab(picked.slug);
+        return;
+      }
       const { file, slug } = picked;
       if (file === null) return;
       controller.guardSwitch(() => {
@@ -92,7 +98,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
         void controller.openSession(file, slug === null ? { kind: "free" } : { kind: "course", slug });
       });
     },
-    [tabs, control, controller, setActiveCourse],
+    [tabs, control, controller, setActiveCourse, openCourseTab],
   );
 
   return useMemo(

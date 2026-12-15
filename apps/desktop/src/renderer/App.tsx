@@ -136,6 +136,7 @@ export function App() {
     intro,
     handleStudy,
     handleResume,
+    openCourseTab,
     handleStartSession,
     handleContinueFresh,
     handleNewCourse,
@@ -150,10 +151,7 @@ export function App() {
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
     () => setFocusRequest((value) => value + 1), agentReady, cycle.today.state.status === "loading", handoff.handoff);
-  const studyCourse = (slug: string): void => {
-    const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined;
-    if (course) handleStudy(course);
-  };
+  const studyCourse = (slug: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course); };
   const [focusMode, setFocusMode] = useState(false);
   const stopFocus = useCallback(() => setFocusMode(false), []);
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
@@ -204,6 +202,7 @@ export function App() {
     courseTitles,
     currentTitle: domainTabTitle(domainSession.current, activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null),
     setActiveCourse,
+    openCourseTab,
   });
   const chat = useChatColumn();
   const activity = useTurnActivity(controller.messages, controller.streaming, controller.thinking);

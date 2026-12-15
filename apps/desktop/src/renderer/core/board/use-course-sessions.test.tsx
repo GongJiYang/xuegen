@@ -1020,12 +1020,43 @@ describe("useCourseSessions — no resending an identical request", () => {
     const view = render(harness(fakeController(planned)));
     expect(update).not.toHaveBeenCalled();
 
-    view.rerender(harness(fakeController(written)));
+    view.rerender(
+      harness(
+        fakeController(written, [
+          { id: "a1", role: "assistant", markdown: "今天读 2.1", streaming: false, toolCalls: [] },
+        ]),
+      ),
+    );
     await act(async () => {
       await Promise.resolve();
     });
 
     expect(patchesOf(update)).toContainEqual({ courseSessions: { ctm: written } });
+  });
+
+  it("does not remember a new empty session file without content or an opening request", async () => {
+    const planned = "/home/sessions/planned.jsonl";
+    const empty = "/home/sessions/empty.jsonl";
+    const update = vi.fn();
+    const settings = { ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: planned } };
+    const harness = (controller: ChatController): ReactElement => (
+      <Harness
+        controller={controller}
+        courses={readyCourses([])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={settings}
+        activeCourse="ctm"
+      />
+    );
+    const view = render(harness(fakeController(planned)));
+
+    view.rerender(harness(fakeController(empty)));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("does not take the session it is switching away from as the course's file", async () => {
@@ -1204,6 +1235,64 @@ describe("useCourseSessions — switch-only fallback", () => {
     expect(update).not.toHaveBeenCalled();
     expect(controller.setPreface).not.toHaveBeenCalled();
     expect(actions?.intro).toBeNull();
+  });
+
+  it("opening without a message, switching away and coming back by tab keeps the mapping and shows the card", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 4, 9));
+    const started = "/home/sessions/started.jsonl";
+    const fallback = "/home/sessions/fallback.jsonl";
+    const controller = fakeController(started);
+    controller.openSession.mockResolvedValueOnce(started).mockResolvedValueOnce(fallback);
+    let settings: DesktopSettings = DEFAULT_DESKTOP_SETTINGS;
+    function StateHarness() {
+      const [currentSettings, setSettings] = useState<DesktopSettings>(DEFAULT_DESKTOP_SETTINGS);
+      const [activeCourse, setActiveCourse] = useState<string | null>(null);
+      useEffect(() => {
+        settings = currentSettings;
+      });
+      const update = (input: SettingsPatch) => {
+        setSettings((current) => applyPatch(current, input));
+      };
+      const current = useCourseSessions(
+        controller,
+        currentSettings,
+        update,
+        readyCourses([course]),
+        null,
+        activeCourse,
+        setActiveCourse,
+        () => undefined,
+      );
+      useEffect(() => {
+        actions = current;
+      });
+      return null;
+    }
+    render(<StateHarness />);
+
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(settings.courseSessions).toEqual({ ctm: started });
+    expect(controller.send).not.toHaveBeenCalled();
+
+    await act(async () => {
+      actions?.handleNewSession();
+      await Promise.resolve();
+    });
+    controller.setPreface.mockClear();
+
+    await act(async () => {
+      actions?.openCourseTab("ctm");
+      await Promise.resolve();
+    });
+
+    expect(controller.openSession).toHaveBeenLastCalledWith(started, { kind: "course", slug: "ctm" });
+    expect(settings.courseSessions).toEqual({ ctm: started });
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course));
+    expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 });
 

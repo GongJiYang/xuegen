@@ -11,6 +11,7 @@ export function useCourseSessionFile(
   isPending: (slug: string, file: string) => boolean = () => false,
 ): void {
   const watched = useRef({ slug: activeCourse, file: controller.sessionFile });
+  const ready = controller.messages.length > 0 || controller.preface !== null || controller.streaming;
   useEffect(() => {
     const file = controller.sessionFile;
     const previous = watched.current;
@@ -19,14 +20,34 @@ export function useCourseSessionFile(
       return;
     }
     if (file === previous.file) return;
+    if (activeCourse === null || file === null) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
+    if (file === settings.courseSessions[activeCourse]) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
+    if (isPending(activeCourse, file)) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
+    if (!ready) return;
     watched.current = { slug: activeCourse, file };
-    if (activeCourse === null || file === null) return;
-    if (file === settings.courseSessions[activeCourse]) return;
-    if (isPending(activeCourse, file)) return;
     void Promise.resolve().then(() => {
       update((current) => ({
         courseSessions: { ...current.courseSessions, [activeCourse]: file },
       }));
     });
-  }, [activeCourse, controller.sessionFile, settings.courseSessions, update, isPending]);
+  }, [
+    activeCourse,
+    controller.sessionFile,
+    controller.messages.length,
+    controller.preface,
+    controller.streaming,
+    settings.courseSessions,
+    update,
+    isPending,
+    ready,
+  ]);
 }

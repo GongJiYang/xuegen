@@ -124,7 +124,7 @@ export function useControlSession(
         .then(async (opened) => {
           opening.current = false;
           if (!opened) return;
-          if (opened !== known) {
+          if (opened !== known && (known === null || controller.messages.length > 0)) {
             update((current) => ({
               controlSessions: withOpenedControl(
                 current.controlSessions,

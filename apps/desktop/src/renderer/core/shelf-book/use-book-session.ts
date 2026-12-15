@@ -3,7 +3,7 @@
  * forever (user 12-05), keeping the same shape as `use-domain-session.ts`.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import type { DesktopSettings } from "@shared/protocol.js";
 import type { SessionRole } from "@shared/protocol.js";
@@ -42,6 +42,7 @@ export function useBookSession(input: BookSessionInput): BookSession {
   const [pending, setPending] = useState<{ slug: string; short: string; file: string } | null>(null);
   // Every `open` bumps the count so a late `.then` from a slower click is stale.
   const opening = useRef(0);
+  const deferred = useRef<{ slug: string; short: string; file: string; needsShort: boolean } | null>(null);
   // The short name of every book this run opened: a session reached through
   // `bookSessions` (陪读 / 写要点) still gets its title from here.
   const [recentShorts, setRecentShorts] = useState<Record<string, string>>({});
@@ -79,8 +80,13 @@ export function useBookSession(input: BookSessionInput): BookSession {
       // 会话列表才能给它命名（短名没变就不写）。
       const needsShort = settings.bookShorts[slug] !== short;
       // A fresh session with no messages yet: name the book until the first message marks it.
-      const remember = (opened: string): void => {
+      const remember = (opened: string, persist: boolean): void => {
         setPending({ slug, short, file: opened });
+        if (!persist) {
+          deferred.current = { slug, short, file: opened, needsShort };
+          return;
+        }
+        deferred.current = null;
         update((current) => ({
           bookSessions: { ...current.bookSessions, [slug]: opened },
           ...(needsShort ? { bookShorts: { ...current.bookShorts, [slug]: short } } : {}),
@@ -91,21 +97,22 @@ export function useBookSession(input: BookSessionInput): BookSession {
       const rememberShort = (): void => {
         if (needsShort) update((current) => ({ bookShorts: { ...current.bookShorts, [slug]: short } }));
       };
-      const startNew = (): void => {
+      const startNew = (persist: boolean): void => {
         void controller.openSession(null, role).then((opened) => {
           if (turn !== opening.current) return;
           if (opened === null) {
             setPending(null);
             return;
           }
-          remember(opened);
+          remember(opened, persist);
         });
       };
+      deferred.current = null;
       controller.guardSwitch(() => {
         // A book session is not a course: no course page owns the left column.
         setActiveCourse(null);
         if (file === null) {
-          startNew();
+          startNew(true);
           return;
         }
         void controller.openSession(file, role).then((opened) => {
@@ -123,15 +130,30 @@ export function useBookSession(input: BookSessionInput): BookSession {
           // comes back as another file, or as null when nothing opened at all:
           // both mean the remembered file is gone, so take the 「新开」 path.
           if (opened === null) {
-            startNew();
+            startNew(false);
             return;
           }
-          remember(opened);
+          const persist = after !== undefined || controller.messages.length > 0 || controller.streaming;
+          remember(opened, persist);
         });
       });
     },
     [controller, settings, setActiveCourse, update],
   );
+
+  useEffect(() => {
+    const waiting = deferred.current;
+    if (waiting === null) return;
+    if (controller.sessionFile !== waiting.file) return;
+    if (controller.messages.length === 0 && !controller.streaming) return;
+    deferred.current = null;
+    void Promise.resolve().then(() => {
+      update((current) => ({
+        bookSessions: { ...current.bookSessions, [waiting.slug]: waiting.file },
+        ...(waiting.needsShort ? { bookShorts: { ...current.bookShorts, [waiting.slug]: waiting.short } } : {}),
+      }));
+    });
+  }, [controller.sessionFile, controller.messages.length, controller.streaming, update]);
 
   const rememberShort = useCallback((slug: string, short: string) => {
     setRecentShorts((current) => (current[slug] === short ? current : { ...current, [slug]: short }));

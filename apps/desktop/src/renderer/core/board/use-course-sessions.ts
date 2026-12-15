@@ -99,6 +99,7 @@ export interface CourseSessionActions {
   handleStudy(course: CourseSummary): void;
   /** 「继续学习」/「回到这门课」: resume the most recent course the same way. */
   handleResume(): void;
+  openCourseTab(slug: string): void;
   /**
    * Study a course in its own session. Already in that course's session: just
    * send. Otherwise switch to the course's remembered session (or a fresh one),
@@ -329,24 +330,22 @@ export function useCourseSessions(
     [activeCourse, requestFocus, settings.courseSessions, settings.courseStartedOn, startSession, switchOnly],
   );
 
-  const handleStartSession = useCallback(
-    (slug: string, text: string) => startSession(slug, text, null, null),
-    [startSession],
-  );
-
-  const handleContinueFresh = useCallback(
-    (slug: string, text: string) => startSession(slug, text, null, null, false, true),
-    [startSession],
-  );
-
-  const handleStudy = useCallback(
-    (course: CourseSummary) => openCourse(course.slug, studyPrompt(course), courseIntro(course)),
-    [openCourse],
-  );
+  const handleStartSession = useCallback((slug: string, text: string) => startSession(slug, text, null, null), [startSession]);
+  const handleContinueFresh = useCallback((slug: string, text: string) => startSession(slug, text, null, null, false, true), [startSession]);
+  const handleStudy = useCallback((course: CourseSummary) => openCourse(course.slug, studyPrompt(course), courseIntro(course)), [openCourse]);
 
   const handleResume = useCallback(() => {
     if (resume) openCourse(resume.course.slug, resumePrompt(resume), courseIntro(resume.course));
   }, [openCourse, resume]);
+
+  const openCourseTab = useCallback(
+    (slug: string) => {
+      const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined;
+      if (course === undefined) switchOnly(slug, null, null, null);
+      else openCourse(slug, studyPrompt(course), courseIntro(course));
+    },
+    [courses.state, openCourse, switchOnly],
+  );
 
   const handleNewCourse = useCallback(
     (request: NewCourseRequest) => {
@@ -424,6 +423,7 @@ export function useCourseSessions(
     intro: introView,
     handleStudy,
     handleResume,
+    openCourseTab,
     handleStartSession,
     handleContinueFresh,
     handleNewCourse,

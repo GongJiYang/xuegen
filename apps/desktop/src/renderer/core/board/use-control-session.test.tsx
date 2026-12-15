@@ -369,6 +369,28 @@ describe("useControlSession — 每天一个总控会话", () => {
     expect(written[`past-control:${stale}`]).toBe(stale);
   });
 
+  it("keeps the remembered control mapping when the agent opens another empty file", async () => {
+    const today = fileAt(0);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: today },
+    };
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) =>
+        Promise.resolve(file === null ? "/sessions/new.jsonl" : "/sessions/replaced.jsonl"),
+      ),
+    });
+    const update = vi.fn();
+    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} update={update} />);
+
+    await act(async () => {
+      captured?.openControl();
+    });
+
+    expect(controller.openSession).toHaveBeenCalledWith(today, { kind: "control" });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("今天的总控会话照旧打开，不发交接", async () => {
     const today = fileAt(0);
     const settings: DesktopSettings = {
