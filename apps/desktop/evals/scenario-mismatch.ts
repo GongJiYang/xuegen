@@ -77,7 +77,7 @@ function lockCourses(vault: string): void {
   chmodSync(dir, 0o555);
 }
 
-function writeCourse(env: EvalEnv, content: string): void {
+export function writeCourse(env: EvalEnv, content: string): void {
   unlockCourses(env.vault);
   try {
     writeFileSync(coursePath(env), content);
@@ -86,11 +86,11 @@ function writeCourse(env: EvalEnv, content: string): void {
   }
 }
 
-function fixtureCourse(): string {
+export function fixtureCourse(): string {
   return readFileSync(FIXTURE_COURSE, "utf8").replace(/ end=\d{4}-\d{2}-\d{2}/, "");
 }
 
-function commit(env: EvalEnv, message: string): void {
+export function commit(env: EvalEnv, message: string): void {
   execFileSync(
     "jj",
     ["--config", "user.name=eval", "--config", "user.email=eval@example.com", "commit", "-m", message],

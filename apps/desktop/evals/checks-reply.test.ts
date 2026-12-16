@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasOutlineBox,
   hasTodayPointsBox,
   mismatchPageUnchanged,
   noInternalWording,
+  outlineBoxCovers,
   questionCalloutsWithin,
   replyMentions,
   sectionsUnchanged,
@@ -125,5 +127,45 @@ describe("mismatchPageUnchanged", () => {
     expect(mismatchPageUnchanged(PAGE, scheduleChanged, true).pass).toBe(true);
     const nextChanged = scheduleChanged.replace("D6 · 量词", "D6 · 证明");
     expect(mismatchPageUnchanged(PAGE, nextChanged, true).pass).toBe(false);
+  });
+});
+
+describe("hasOutlineBox", () => {
+  it("有以 > [!todo] 讲课清单 开头的行就算过", () => {
+    const reply = "> [!abstract] 今日要点 · 离散 D5\n> - 逻辑等价\n\n> [!todo] 讲课清单 · 离散 D5（共 7 条）\n> - 讲：1.5 Logical Equivalence";
+    expect(hasOutlineBox(reply).pass).toBe(true);
+  });
+
+  it("只有今日要点框、没有讲课清单框就不过", () => {
+    expect(hasOutlineBox(GOOD_REPLY).pass).toBe(false);
+  });
+});
+
+describe("outlineBoxCovers", () => {
+  const needles = ["Logical Equivalence", "De Morgan", "1.5.1", "1.5.2", "Tautolog", "1.5.3"];
+
+  it("清单框里命中至少 4 个就算过，并列出命中项", () => {
+    const reply = [
+      "> [!todo] 讲课清单 · 离散 D5（共 7 条，原书 pp.41–43）",
+      "> - 讲：Logical Equivalence · De Morgan's Laws · Example 1.5.1 · Theorem 1.5.2",
+      "> - 略讲：Tautologies and Contradictions",
+      "> - 不讲：Example 1.5.3",
+    ].join("\n");
+    const result = outlineBoxCovers(reply, needles, 4);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("Logical Equivalence");
+    expect(result.detail).toContain("De Morgan");
+  });
+
+  it("清单框外提到的条目不算，框里不足 4 个就不过", () => {
+    const reply = [
+      "> [!todo] 讲课清单 · 离散 D5（共 7 条，原书 pp.41–43）",
+      "> - 讲：Logical Equivalence · De Morgan's Laws · Example 1.5.1",
+      "",
+      "正文里还提到 Theorem 1.5.2、Tautologies 和 Example 1.5.3。",
+    ].join("\n");
+    const result = outlineBoxCovers(reply, needles, 4);
+    expect(result.pass).toBe(false);
+    expect(result.detail).toContain("命中 3/6");
   });
 });
