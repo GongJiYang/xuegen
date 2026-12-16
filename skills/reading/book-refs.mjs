@@ -108,8 +108,12 @@ export function sectionRefs(pages, toc, offset) {
   });
 }
 
-export function forwardProblems(lessons, refsBySection, sectionLabels) {
+export function forwardProblems(lessons, refsBySection, sectionLabels, sectionOrder = sectionLabels) {
   const known = new Set(Array.isArray(sectionLabels) ? sectionLabels : []);
+  const rank = new Map();
+  for (const label of Array.isArray(sectionOrder) ? sectionOrder : []) {
+    if (!rank.has(label)) rank.set(label, rank.size);
+  }
   const refs = new Map();
   for (const entry of Array.isArray(refsBySection) ? refsBySection : []) {
     refs.set(entry.section, Array.isArray(entry.refs) ? entry.refs : []);
@@ -120,9 +124,13 @@ export function forwardProblems(lessons, refsBySection, sectionLabels) {
   list.forEach((lesson, index) => {
     const sections = Array.isArray(lesson.sections) ? lesson.sections : [];
     for (const section of sections) {
+      const here = rank.get(section);
+      if (here === undefined) continue;
       for (const ref of refs.get(section) ?? []) {
         const to = ref.to;
         if (known.size > 0 && !known.has(to)) continue;
+        const there = rank.get(to);
+        if (there === undefined || there >= here) continue;
         const some = list.findIndex((item) =>
           (Array.isArray(item.sections) ? item.sections : []).includes(to),
         );
@@ -224,7 +232,7 @@ async function checkCommand(vault, slug, options) {
     sections: sectionPages(toc, `${lesson.content} ${lesson.material}`).map((item) => item.label),
   }));
   const labels = toc.flatMap((chapter) => chapter.sections.map((section) => section.label));
-  const problems = forwardProblems(scheduled, sections, labels);
+  const problems = forwardProblems(scheduled, sections, labels, labels);
   if (options.json) {
     process.stdout.write(`${JSON.stringify({ course: slug, book, problems })}\n`);
     return problems.length === 0 ? 0 : 1;
@@ -238,6 +246,8 @@ async function checkCommand(vault, slug, options) {
     if (problem.kind === "missing") return `${head}，但 ${problem.to} 没有排课`;
     return `${head}，但 ${problem.to} 排在 ${problem.laterLesson}（${problem.laterDate}）`;
   });
+  const later = problems.filter((problem) => problem.kind === "later").length;
+  lines.push(`共 ${problems.length} 条：书里在前、课程排在后 ${later} 条，没排 ${problems.length - later} 条`);
   process.stdout.write(`${lines.join("\n")}\n`);
   return 1;
 }

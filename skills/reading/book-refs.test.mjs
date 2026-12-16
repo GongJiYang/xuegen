@@ -77,9 +77,10 @@ test("sectionRefs：按书内页码读每一节的文字，同一个 to 只留�
   ]);
 });
 
-test("forwardProblems：排在后面报 later，没排报 missing，同课不报", () => {
+test("forwardProblems：书里在前、课程排在后报 later，书里在前没排报 missing，同课不报", () => {
   const refs = [{ section: "§4.4", refs: [{ to: "§2.8", raw: "2.8.2.1", page: 277 }] }];
   const labels = ["§2.8", "§4.4"];
+  const order = ["§2.8", "§4.4"];
   const later = forwardProblems(
     [
       { id: "D1", date: "2026-12-01", sections: ["§4.4"] },
@@ -87,6 +88,7 @@ test("forwardProblems：排在后面报 later，没排报 missing，同课不报
     ],
     refs,
     labels,
+    order,
   );
   assert.deepEqual(later, [
     {
@@ -99,12 +101,22 @@ test("forwardProblems：排在后面报 later，没排报 missing，同课不报
       laterDate: "2026-12-08",
     },
   ]);
-  const missing = forwardProblems([{ id: "D1", date: "2026-12-01", sections: ["§4.4"] }], refs, labels);
+  const missing = forwardProblems(
+    [{ id: "D1", date: "2026-12-01", sections: ["§4.4"] }],
+    refs,
+    labels,
+    order,
+  );
   assert.deepEqual(missing, [
     { kind: "missing", lesson: "D1", section: "§4.4", to: "§2.8", page: 277 },
   ]);
   assert.deepEqual(
-    forwardProblems([{ id: "D1", date: "2026-12-01", sections: ["§4.4", "§2.8"] }], refs, labels),
+    forwardProblems(
+      [{ id: "D1", date: "2026-12-01", sections: ["§4.4", "§2.8"] }],
+      refs,
+      labels,
+      order,
+    ),
     [],
   );
   assert.deepEqual(
@@ -115,6 +127,63 @@ test("forwardProblems：排在后面报 later，没排报 missing，同课不报
       ],
       refs,
       labels,
+      order,
+    ),
+    [],
+  );
+});
+
+test("forwardProblems：书里往后指的引用不报", () => {
+  const refs = [{ section: "§1.8", refs: [{ to: "§4.5", raw: "4.5", page: 40 }] }];
+  const labels = ["§1.8", "§4.5"];
+  const order = ["§1.8", "§4.5"];
+  assert.deepEqual(
+    forwardProblems(
+      [
+        { id: "D1", date: "2026-12-01", sections: ["§1.8"] },
+        { id: "D2", date: "2026-12-08", sections: ["§4.5"] },
+      ],
+      refs,
+      labels,
+      order,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    forwardProblems(
+      [{ id: "D1", date: "2026-12-01", sections: ["§1.8"] }],
+      refs,
+      labels,
+      order,
+    ),
+    [],
+  );
+});
+
+test("forwardProblems：节不在目录顺序里就不判断", () => {
+  const refs = [
+    { section: "§2.8", refs: [{ to: "§4.4", raw: "4.4", page: 10 }] },
+    { section: "§4.4", refs: [{ to: "§2.8", raw: "2.8", page: 20 }] },
+  ];
+  const labels = ["§2.8", "§4.4"];
+  assert.deepEqual(
+    forwardProblems(
+      [{ id: "D1", date: "2026-12-01", sections: ["§2.8"] }],
+      refs,
+      labels,
+      ["§2.8"],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    forwardProblems(
+      [
+        { id: "D1", date: "2026-12-01", sections: ["§4.4"] },
+        { id: "D2", date: "2026-12-08", sections: ["§2.8"] },
+      ],
+      refs,
+      labels,
+      ["§4.4"],
     ),
     [],
   );

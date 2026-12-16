@@ -72,10 +72,12 @@ order: 120
 - `env -u NODE_OPTIONS node skills/reading/book-refs.mjs refs <库根> <书slug> [--json]`
 - `env -u NODE_OPTIONS node skills/reading/book-refs.mjs check <库根> <课程slug> [--today YYYY-MM-DD] [--json]`
 
-**会发生什么**：`refs` 读书页 frontmatter 的 `file` / `page_offset`，用 `pdftotext` 一次读出整本 PDF，按 `## 目录` 的每一节找「见第 x.y 节」「Section 2.8.2.1」「§2.8」这类引用，映到最长前缀的节标签后输出；`check` 再用课程排期表给每一课定节，报出被引用的节排在后面（`later`）或没有排课（`missing`）。
+**会发生什么**：`refs` 读书页 frontmatter 的 `file` / `page_offset`，用 `pdftotext` 一次读出整本 PDF，按 `## 目录` 的每一节找「见第 x.y 节」「Section 2.8.2.1」「§2.8」这类引用，映到最长前缀的节标签后输出；`check` 再用课程排期表给每一课定节，只报**书里排在前面**的节：作者在那里已经讲过，引用它的那节默认你读过，所以课程里排在后面（`later`）或没有排课（`missing`）才算问题。书里往后指的引用（§1.8 写「见 §4.5」，作者提前告诉你后面会讲）不算前置依赖，不报。
 **规则与限制**：
 - 只认带点的节号（`\d+(\.\d+)+`）；`Figure 2.8`、`Table 2.8`、`Exercise 2.8`、`(2.8)` 这类不算引用。
 - `refs` 缺 `file`、找不到 PDF、目录为空或没装 `pdftotext` 时退出码 2；`check` 有问题退出码 1、没问题 0。
+- 前后按书页 `## 目录` 的节标签顺序判断；目录里找不到引用方或被引用方的节时，这一条不判断。
+- 文本输出最后一行是汇总：`共 N 条：书里在前、课程排在后 M 条，没排 K 条`；没有问题只输出「没有发现排在后面的前置章节」。
 - `--json` 时 `refs` 输出 `[{ section, refs: [{ to, raw, page }] }]`，`check` 输出 `{ course, book, problems }`。
 - 只读，不写书页、课程页或任何状态。
 
