@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import { localDate } from "../run-log-file.js";
 import {
+  checkToday,
   courseCloseArgs,
   createCourseCloseExtension,
   type CloseAction,
@@ -326,9 +327,17 @@ async function tool(
   home: string,
   repo = "/repo",
   writeFile?: WriteLectureFile,
+  now?: () => Date,
 ): Promise<CapturedTool> {
   let captured: CapturedTool | null = null;
-  const factory = createCourseCloseExtension({ repo, home, cwd: CWD, ...(writeFile ? { writeFile } : {}), execFile: exec });
+  const factory = createCourseCloseExtension({
+    repo,
+    home,
+    cwd: CWD,
+    ...(writeFile ? { writeFile } : {}),
+    ...(now ? { now } : {}),
+    execFile: exec,
+  });
   // The factory awaits `typebox` before registering, so it must be awaited.
   await factory({
     registerTool(definition: unknown) {
@@ -356,6 +365,9 @@ describe("course_close — 工具 schema", () => {
       expect(label?.description).toContain("课后读");
       expect(properties.pages?.description).toContain("after-read");
       expect(properties.date?.description).toContain("after-read");
+      expect(properties.today?.description).toBe(
+        "shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天",
+      );
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
@@ -483,6 +495,103 @@ describe("course_close — commit 收课时存原文 (#414)", () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
       rmSync(staging, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("checkToday — shift / stage 的 today 只能是本机今天", () => {
+  it("undefined 与空串都交给工具用本机日期", () => {
+    expect(checkToday(undefined, "2026-12-16")).toBeNull();
+    expect(checkToday("", "2026-12-16")).toBeNull();
+  });
+
+  it("等于本机今天时通过", () => {
+    expect(checkToday("2026-12-16", "2026-12-16")).toBeNull();
+  });
+
+  it("其他日期返回明确的错误话术", () => {
+    expect(checkToday("2026-11-17", "2026-12-16")).toBe(
+      "today 写成了 2026-11-17，本机今天是 2026-12-16。不要填 today，工具会用本机日期。",
+    );
+  });
+});
+
+describe("course_close — shift / stage 拒绝不是本机今天的 today", () => {
+  const NOW = () => new Date(2026, 11, 16, 12, 0, 0);
+
+  it("shift 猜错 today 时不跑脚本，直接报工具错误", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await tool(exec, home, "/repo", undefined, NOW);
+      await expect(
+        registered.execute("1", { action: "shift", slug: "discrete-math-epp", today: "2026-11-17" }),
+      ).rejects.toThrow(
+        "today 写成了 2026-11-17，本机今天是 2026-12-16。不要填 today，工具会用本机日期。",
+      );
+      expect(exec.calls).toHaveLength(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("stage 猜错 today 时不跑脚本，直接报工具错误", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await tool(exec, home, "/repo", undefined, NOW);
+      await expect(
+        registered.execute("2", { action: "stage", slug: "discrete-math-epp", today: "2026-11-17" }),
+      ).rejects.toThrow(
+        "today 写成了 2026-11-17，本机今天是 2026-12-16。不要填 today，工具会用本机日期。",
+      );
+      expect(exec.calls).toHaveLength(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("today 等于本机今天时照常跑脚本", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await tool(exec, home, "/repo", undefined, NOW);
+      const result = await registered.execute("3", {
+        action: "shift",
+        slug: "discrete-math-epp",
+        today: "2026-12-16",
+      });
+      expect(result.isError).toBeUndefined();
+      expect(exec.calls).toHaveLength(1);
+      expect(exec.calls[0]?.args).toContain("2026-12-16");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("不填 today 时照常跑脚本", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await tool(exec, home, "/repo", undefined, NOW);
+      const result = await registered.execute("4", COMPLETE.stage);
+      expect(result.isError).toBeUndefined();
+      expect(exec.calls).toHaveLength(1);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("其他 action 不受 today 检查影响", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await tool(exec, home, "/repo", undefined, NOW);
+      const result = await registered.execute("5", { ...COMPLETE.check, today: "2026-11-17" });
+      expect(result.isError).toBeUndefined();
+      expect(exec.calls).toHaveLength(1);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
     }
   });
 });
