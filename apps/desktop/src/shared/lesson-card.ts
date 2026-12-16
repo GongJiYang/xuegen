@@ -1,5 +1,5 @@
 import { clip, textOf } from "./clip.js";
-import type { LessonReview } from "./lesson-calls.js";
+import type { LessonNote, LessonReview } from "./lesson-calls.js";
 
 export interface LessonCardView {
   n: number;
@@ -11,6 +11,7 @@ export interface LessonCardView {
   check?: string | undefined;
   terms: string[];
   review?: LessonReview | undefined;
+  notes?: LessonNote[] | undefined;
 }
 
 const N_MAX = 60;

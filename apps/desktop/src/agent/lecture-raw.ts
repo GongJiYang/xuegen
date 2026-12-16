@@ -49,6 +49,13 @@ export function cardMarkdown(card: LessonCardView): string {
       lines.push("", `审核：没对照（${card.review.reason ?? ""}）`);
     }
   }
+  if (card.notes !== undefined && card.notes.length > 0) {
+    lines.push("", "页边提问：");
+    for (const note of card.notes) {
+      lines.push(`- 第 ${note.paragraph + 1} 段 · 问：${note.question}`);
+      lines.push(`  答：${note.answer.replace(/\r?\n|\r/g, " ")}`);
+    }
+  }
   return lines.join("\n");
 }
 

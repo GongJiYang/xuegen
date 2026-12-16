@@ -653,3 +653,85 @@ describe("historyFromEntries lesson review (#555 2/7)", () => {
     expect(messages[1]?.toolCalls[0]?.card?.review).toBeUndefined();
   });
 });
+
+describe("historyFromEntries lesson ask notes (#555 2b/7)", () => {
+  const cardCall = {
+    type: "message",
+    message: {
+      role: "assistant",
+      content: [
+        {
+          type: "toolCall",
+          id: "call_card",
+          name: "lesson_card",
+          arguments: { n: 1, title: "乘积记号", paragraphs: ["第一段。", "第二段。"], covers: [], terms: [] },
+        },
+      ],
+    },
+  };
+  const ask = (toolCallId: string, note: unknown) => ({
+    type: "custom",
+    customType: "xuegen.lesson-ask",
+    data: { toolCallId, note },
+  });
+  const note = (paragraph: number, question: string, answer: string, at: string) => ({
+    paragraph,
+    question,
+    answer,
+    at,
+  });
+
+  it("appends persisted ask notes to the matching card in entry order", () => {
+    const first = note(0, "第一问", "第一答", "2026-12-16T10:00:00.000Z");
+    const second = note(1, "第二问", "第二答", "2026-12-16T10:01:00.000Z");
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        cardCall,
+        ask("call_card", first),
+        ask("call_card", second),
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card?.notes).toEqual([first, second]);
+  });
+
+  it("skips malformed ask entries and other cards", () => {
+    const good = note(0, "问", "答", "2026-12-16T10:00:00.000Z");
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        cardCall,
+        ask("call_card", { ...good, answer: "" }),
+        ask("call_card", { ...good, at: "not-a-time" }),
+        ask("call_card", { ...good, paragraph: -1 }),
+        ask("call_other", good),
+        { type: "custom", customType: "xuegen.lesson-ask", data: { toolCallId: "call_card" } },
+        { type: "custom", customType: "other", data: { toolCallId: "call_card", note: good } },
+        null,
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card?.notes).toBeUndefined();
+  });
+
+  it("keeps both the review and the ask notes on the same card", () => {
+    const review = {
+      verdict: "ok",
+      issues: [],
+      model: "haiku-test",
+      same: false,
+    };
+    const stored = note(0, "问", "答", "2026-12-16T10:00:00.000Z");
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        cardCall,
+        { type: "custom", customType: "xuegen.lesson-review", data: { toolCallId: "call_card", review } },
+        ask("call_card", stored),
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card).toMatchObject({ review, notes: [stored] });
+  });
+});

@@ -1,8 +1,16 @@
 // @vitest-environment node
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentToHostEvent } from "../shared/protocol.js";
 import { findLessonCard, lessonCall, type SideCallContext } from "./side-calls.js";
+
+const { completeSimple } = vi.hoisted(() => ({ completeSimple: vi.fn() }));
+
+vi.mock("@earendil-works/pi-ai/compat", () => ({ completeSimple }));
+
+beforeEach(() => {
+  completeSimple.mockReset();
+});
 
 const cardCall = {
   type: "message",
@@ -37,6 +45,7 @@ function fakeSession(options: { entries?: unknown[]; sessionId?: string } = {}):
     modelRuntime: {
       getAvailable: vi.fn().mockResolvedValue([main, reviewer]),
       getProviderAuthStatus: vi.fn().mockReturnValue({ source: "runtime", configured: true }),
+      getAuth: vi.fn().mockResolvedValue({ auth: {} }),
       getModel: vi.fn((provider: string, id: string) =>
         [main, reviewer].find((model) => model.provider === provider && model.id === id),
       ),
@@ -81,6 +90,33 @@ describe("findLessonCard", () => {
       ],
     });
     expect(findLessonCard(bad.session, "call_2")).toBeNull();
+  });
+
+  it("attaches ask notes recorded for the same toolCallId, in order", () => {
+    const askEntry = (paragraph: number, question: string, answer: string, at: string) => ({
+      type: "custom",
+      customType: "xuegen.lesson-ask",
+      data: { toolCallId: "call_1", note: { paragraph, question, answer, at } },
+    });
+    const { session } = fakeSession({
+      entries: [
+        cardCall,
+        askEntry(0, "第一问", "第一答", "2026-12-16T10:00:00.000Z"),
+        { type: "custom", customType: "xuegen.lesson-ask", data: { toolCallId: "call_1", note: {} } },
+        askEntry(1, "第二问", "第二答", "2026-12-16T10:01:00.000Z"),
+      ],
+    });
+    expect(findLessonCard(session, "call_1")).toEqual({
+      n: 1,
+      title: "乘积记号",
+      covers: [],
+      paragraphs: ["正文。"],
+      terms: [],
+      notes: [
+        { paragraph: 0, question: "第一问", answer: "第一答", at: "2026-12-16T10:00:00.000Z" },
+        { paragraph: 1, question: "第二问", answer: "第二答", at: "2026-12-16T10:01:00.000Z" },
+      ],
+    });
   });
 });
 
@@ -147,5 +183,43 @@ describe("lessonCall", () => {
         same: false,
       },
     });
+  });
+
+  it("answers an ask on the main model and saves a lesson-ask custom entry", async () => {
+    completeSimple.mockResolvedValue({ content: [{ type: "text", text: "  因为要对任意 n 说话。  " }] });
+    const posted: AgentToHostEvent[] = [];
+    const { session, appendCustomEntry } = fakeSession({ entries: [cardCall] });
+    await lessonCall(
+      {
+        type: "lesson-call",
+        requestId: "r2",
+        kind: "ask",
+        toolCallId: "call_1",
+        paragraph: 0,
+        question: "为什么？",
+      },
+      context(session, posted),
+    );
+    expect(completeSimple).toHaveBeenCalledTimes(1);
+    const [model, request] = completeSimple.mock.calls[0] ?? [];
+    expect(model).toMatchObject({ provider: "p", id: "deepseek-chat" });
+    expect(request.systemPrompt).toContain("你在学习卡的页边回答读者对某一段的提问。");
+    expect(posted).toHaveLength(1);
+    const reply = posted[0] as Extract<AgentToHostEvent, { type: "lesson-call-reply" }>;
+    expect(reply).toMatchObject({
+      type: "lesson-call-reply",
+      requestId: "r2",
+      toolCallId: "call_1",
+      ok: true,
+      kind: "ask",
+      note: { paragraph: 0, question: "为什么？", answer: "因为要对任意 n 说话。" },
+    });
+    if (reply.ok && reply.kind === "ask") {
+      expect(new Date(reply.note.at).toISOString()).toBe(reply.note.at);
+      expect(appendCustomEntry).toHaveBeenCalledWith("xuegen.lesson-ask", {
+        toolCallId: "call_1",
+        note: reply.note,
+      });
+    }
   });
 });

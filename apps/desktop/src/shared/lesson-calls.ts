@@ -1,12 +1,20 @@
 import { clip } from "./clip.js";
 
-export interface LessonCallRequest {
+export const LESSON_QUESTION_MAX = 300;
+export const LESSON_ANSWER_MAX = 1200;
+
+interface LessonCallBase {
   type: "lesson-call";
   requestId: string;
   sessionId?: string | undefined;
-  kind: "review";
   toolCallId: string;
 }
+
+export type LessonCallRequest =
+  | (LessonCallBase & { kind: "review" })
+  | (LessonCallBase & { kind: "ask"; paragraph: number; question: string });
+
+export type LessonAskRequest = Extract<LessonCallRequest, { kind: "ask" }>;
 
 export interface LessonReviewIssue {
   claim: string;
@@ -22,6 +30,13 @@ export interface LessonReview {
   same: boolean;
 }
 
+export interface LessonNote {
+  paragraph: number;
+  question: string;
+  answer: string;
+  at: string;
+}
+
 export type LessonCallReply =
   | {
       type: "lesson-call-reply";
@@ -30,6 +45,14 @@ export type LessonCallReply =
       ok: true;
       kind: "review";
       review: LessonReview;
+    }
+  | {
+      type: "lesson-call-reply";
+      requestId: string;
+      toolCallId: string;
+      ok: true;
+      kind: "ask";
+      note: LessonNote;
     }
   | { type: "lesson-call-reply"; requestId: string; toolCallId: string; ok: false; error: string };
 
@@ -48,8 +71,12 @@ export function isLessonCallRequest(value: unknown): value is LessonCallRequest 
   if (!isRecord(value)) return false;
   if (!isNonEmptyString(value.requestId)) return false;
   if (!isNonEmptyString(value.toolCallId)) return false;
-  if (value.kind !== "review") return false;
   if (value.sessionId !== undefined && typeof value.sessionId !== "string") return false;
+  if (value.kind === "review") return true;
+  if (value.kind !== "ask") return false;
+  if (typeof value.paragraph !== "number") return false;
+  if (!Number.isInteger(value.paragraph) || value.paragraph < 0) return false;
+  if (!isNonEmptyString(value.question)) return false;
   return true;
 }
 
@@ -86,4 +113,43 @@ export function lessonReviewFrom(value: unknown): LessonReview | null {
     model: value.model,
     same: value.same,
   };
+}
+
+export function lessonNoteFrom(value: unknown): LessonNote | null {
+  if (!isRecord(value)) return null;
+  const paragraph = value.paragraph;
+  if (typeof paragraph !== "number" || !Number.isInteger(paragraph) || paragraph < 0) return null;
+  if (!isNonEmptyString(value.question) || !isNonEmptyString(value.answer)) return null;
+  if (typeof value.at !== "string" || Number.isNaN(Date.parse(value.at))) return null;
+  return {
+    paragraph,
+    question: clip(value.question.trim(), LESSON_QUESTION_MAX),
+    answer: clip(value.answer.trim(), LESSON_ANSWER_MAX),
+    at: value.at,
+  };
+}
+
+export interface LessonAskEntry {
+  toolCallId: string;
+  note: LessonNote;
+}
+
+export function lessonAskFrom(value: unknown): LessonAskEntry | null {
+  if (!isRecord(value)) return null;
+  if (value.type !== "custom" || value.customType !== "xuegen.lesson-ask") return null;
+  const data = value.data;
+  if (!isRecord(data) || !isNonEmptyString(data.toolCallId)) return null;
+  const note = lessonNoteFrom(data.note);
+  if (note === null) return null;
+  return { toolCallId: data.toolCallId, note };
+}
+
+export function lessonNotesFromEntries(entries: readonly unknown[], toolCallId: string): LessonNote[] {
+  const notes: LessonNote[] = [];
+  for (const entry of entries) {
+    const parsed = lessonAskFrom(entry);
+    if (parsed === null || parsed.toolCallId !== toolCallId) continue;
+    notes.push(parsed.note);
+  }
+  return notes;
 }

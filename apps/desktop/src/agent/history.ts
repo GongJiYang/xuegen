@@ -13,7 +13,7 @@
  * sees the summary plus the kept messages, not this full transcript.
  */
 
-import { lessonReviewFrom } from "../shared/lesson-calls.js";
+import { lessonAskFrom, lessonReviewFrom } from "../shared/lesson-calls.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
 import {
   resultTextOf,
@@ -107,6 +107,24 @@ function applyToolResult(restored: RestoredEntry[], value: unknown): void {
   }
 }
 
+
+function applyLessonAsk(restored: RestoredEntry[], value: unknown): void {
+  const ask = lessonAskFrom(value);
+  if (ask === null) return;
+  for (let index = restored.length - 1; index >= 0; index -= 1) {
+    const entry = restored[index];
+    if (!entry) continue;
+    const callIndex = entry.message.toolCalls.findIndex((call) => call.toolCallId === ask.toolCallId);
+    if (callIndex === -1) continue;
+    const existing = entry.message.toolCalls[callIndex];
+    if (!existing || existing.card === undefined) return;
+    const toolCalls = [...entry.message.toolCalls];
+    const notes = [...(existing.card.notes ?? []), ask.note];
+    toolCalls[callIndex] = { ...existing, card: { ...existing.card, notes } };
+    restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
+    return;
+  }
+}
 
 function applyLessonReview(restored: RestoredEntry[], value: unknown): void {
   const record = value as { customType?: unknown; data?: unknown } | null | undefined;
@@ -258,6 +276,7 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
     }
     if (record.type === "custom") {
       applyLessonReview(restored, entry);
+      applyLessonAsk(restored, entry);
       return;
     }
     if (record.type !== "message") return;

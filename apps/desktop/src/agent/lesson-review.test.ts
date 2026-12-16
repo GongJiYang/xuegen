@@ -57,7 +57,7 @@ describe("runLessonReview", () => {
       deps({ findCard: () => ({ ...card, pages: undefined }), complete, save }),
     );
     expect(reply).toMatchObject({ type: "lesson-call-reply", ok: true, kind: "review" });
-    if (reply.ok) expect(reply.review.verdict).toBe("unchecked");
+    if (reply.ok && reply.kind === "review") expect(reply.review.verdict).toBe("unchecked");
     expect(complete).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -67,7 +67,7 @@ describe("runLessonReview", () => {
     const complete = vi.fn();
     const reply = await runLessonReview(request, deps({ courseText: () => "没有链书", complete, save }));
     expect(reply.ok).toBe(true);
-    if (reply.ok) {
+    if (reply.ok && reply.kind === "review") {
       expect(reply.review.verdict).toBe("unchecked");
       expect(reply.review.reason).toContain("链到书");
     }
@@ -87,7 +87,7 @@ describe("runLessonReview", () => {
       }),
     );
     expect(reply.ok).toBe(true);
-    if (reply.ok) {
+    if (reply.ok && reply.kind === "review") {
       expect(reply.review).toEqual({
         verdict: "unchecked",
         issues: [],
@@ -140,7 +140,7 @@ describe("runLessonReview", () => {
       deps({ complete: () => Promise.resolve('{"verdict":"doubt","issues":[]}'), save }),
     );
     expect(reply.ok).toBe(true);
-    if (reply.ok) expect(reply.review).toMatchObject({ verdict: "ok", issues: [] });
+    if (reply.ok && reply.kind === "review") expect(reply.review).toMatchObject({ verdict: "ok", issues: [] });
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ verdict: "ok", issues: [] }));
   });
 

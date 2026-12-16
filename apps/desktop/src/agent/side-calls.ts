@@ -2,14 +2,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { convertToLlm, serializeConversation, type AgentSession } from "@earendil-works/pi-coding-agent";
 import type { ExerciseRequest } from "../shared/exercise.js";
-import type { LessonCallRequest } from "../shared/lesson-calls.js";
+import { lessonNotesFromEntries, type LessonCallRequest } from "../shared/lesson-calls.js";
 import { cardFromArgs, type LessonCardView } from "../shared/lesson-card.js";
 import type { AgentToHostEvent, SessionRole } from "../shared/protocol.js";
 import type { RouteReadRequest } from "../shared/route-read.js";
-import { bookText as readBookText } from "./book-text.js";
+import { bookText as readBookText, type BookTextResult } from "./book-text.js";
 import { runExercise } from "./exercise.js";
 import { modelComplete, sessionComplete } from "./exercise-complete.js";
 import { readVaultRoot } from "./guard/facts.js";
+import { runLessonAsk } from "./lesson-ask.js";
 import { runLessonReview } from "./lesson-review.js";
 import { pickReviewModel, readReviewModel } from "./lesson-review-model.js";
 import { runRouteRead } from "./route-read.js";
@@ -24,7 +25,8 @@ export interface SideCallContext {
 }
 
 export function findLessonCard(session: AgentSession, toolCallId: string): LessonCardView | null {
-  for (const entry of session.sessionManager.getBranch()) {
+  const branch = session.sessionManager.getBranch();
+  for (const entry of branch) {
     const record = entry as { type?: unknown; message?: { role?: unknown; content?: unknown } };
     if (record.type !== "message" || record.message?.role !== "assistant") continue;
     const content = record.message.content;
@@ -33,7 +35,10 @@ export function findLessonCard(session: AgentSession, toolCallId: string): Lesso
       if (typeof block !== "object" || block === null) continue;
       const call = block as { type?: unknown; id?: unknown; name?: unknown; arguments?: unknown };
       if (call.type !== "toolCall" || call.id !== toolCallId || call.name !== "lesson_card") continue;
-      return cardFromArgs(call.arguments);
+      const card = cardFromArgs(call.arguments);
+      if (card === null) return null;
+      const notes = lessonNotesFromEntries(branch, toolCallId);
+      return notes.length > 0 ? { ...card, notes } : card;
     }
   }
   return null;
@@ -99,6 +104,29 @@ export async function lessonCall(request: LessonCallRequest, ctx: SideCallContex
     fail("找不到这张卡");
     return;
   }
+  const vault = readVaultRoot(ctx.home);
+  const course = await readCourseText(vault, ctx.role);
+  const bookText = (book: string, from: number, to: number): Promise<BookTextResult> =>
+    vault === null
+      ? Promise.resolve({ ok: false, reason: "读不到库的位置（wiki.json 缺失或没有 root）" })
+      : readBookText(vault, book, from, to);
+  if (request.kind === "ask") {
+    const reply = await runLessonAsk(request, {
+      findCard: (toolCallId) => findLessonCard(session, toolCallId),
+      courseText: () => course,
+      bookText,
+      complete: sessionComplete(session),
+      save: (note) => {
+        session.sessionManager.appendCustomEntry("xuegen.lesson-ask", {
+          toolCallId: request.toolCallId,
+          note,
+        });
+      },
+      now: () => new Date().toISOString(),
+    });
+    ctx.post(reply);
+    return;
+  }
   let modelInfo: { id: string; same: boolean };
   let complete: (systemPrompt: string, user: string) => Promise<string>;
   try {
@@ -119,15 +147,10 @@ export async function lessonCall(request: LessonCallRequest, ctx: SideCallContex
     fail(error instanceof Error ? error.message : String(error));
     return;
   }
-  const vault = readVaultRoot(ctx.home);
-  const course = await readCourseText(vault, ctx.role);
   const reply = await runLessonReview(request, {
     findCard: (toolCallId) => findLessonCard(session, toolCallId),
     courseText: () => course,
-    bookText: (book, from, to) =>
-      vault === null
-        ? Promise.resolve({ ok: false, reason: "读不到库的位置（wiki.json 缺失或没有 root）" })
-        : readBookText(vault, book, from, to),
+    bookText,
     complete,
     model: modelInfo,
     save: (review) => {

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   isLessonCallRequest,
+  lessonAskFrom,
+  lessonNoteFrom,
+  lessonNotesFromEntries,
   lessonReviewFrom,
   type LessonCallRequest,
+  type LessonNote,
   type LessonReview,
 } from "./lesson-calls.js";
 
@@ -11,6 +15,23 @@ describe("isLessonCallRequest", () => {
     const valid: LessonCallRequest[] = [
       { type: "lesson-call", requestId: "r1", kind: "review", toolCallId: "call_1" },
       { type: "lesson-call", requestId: "r2", kind: "review", toolCallId: "call_2", sessionId: "s1" },
+      {
+        type: "lesson-call",
+        requestId: "r3",
+        kind: "ask",
+        toolCallId: "call_1",
+        paragraph: 0,
+        question: "为什么？",
+      },
+      {
+        type: "lesson-call",
+        requestId: "r4",
+        kind: "ask",
+        toolCallId: "call_2",
+        sessionId: "s1",
+        paragraph: 3,
+        question: "问".repeat(400),
+      },
     ];
     for (const request of valid) expect(isLessonCallRequest(request)).toBe(true);
   });
@@ -26,8 +47,88 @@ describe("isLessonCallRequest", () => {
       { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1" },
       { type: "lesson-call", requestId: "r1", kind: "review" },
       { type: "lesson-call", requestId: "r1", kind: "review", toolCallId: "call_1", sessionId: 7 },
+      { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1", paragraph: 0 },
+      { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1", paragraph: 0, question: "  " },
+      { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1", paragraph: 0, question: 7 },
+      { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1", paragraph: -1, question: "问" },
+      { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1", paragraph: 1.5, question: "问" },
+      { type: "lesson-call", requestId: "r1", kind: "ask", toolCallId: "call_1", paragraph: "0", question: "问" },
     ];
     for (const value of invalid) expect(isLessonCallRequest(value)).toBe(false);
+  });
+});
+
+describe("lessonNoteFrom", () => {
+  const note: LessonNote = {
+    paragraph: 1,
+    question: "为什么？",
+    answer: "因为这样。",
+    at: "2026-12-16T10:00:00.000Z",
+  };
+
+  it("accepts a well-formed note", () => {
+    expect(lessonNoteFrom(note)).toEqual(note);
+  });
+
+  it("clips an oversized question and answer", () => {
+    const parsed = lessonNoteFrom({
+      ...note,
+      question: "问".repeat(301),
+      answer: "答".repeat(1201),
+    });
+    expect([...(parsed?.question ?? "")]).toHaveLength(301);
+    expect([...(parsed?.answer ?? "")]).toHaveLength(1201);
+    expect(parsed?.question.endsWith("…")).toBe(true);
+    expect(parsed?.answer.endsWith("…")).toBe(true);
+  });
+
+  it("returns null for malformed notes", () => {
+    const invalid: unknown[] = [
+      null,
+      {},
+      { ...note, paragraph: -1 },
+      { ...note, paragraph: 1.5 },
+      { ...note, paragraph: "1" },
+      { ...note, question: "" },
+      { ...note, answer: "   " },
+      { ...note, at: "not-a-time" },
+      { ...note, at: 7 },
+    ];
+    for (const value of invalid) expect(lessonNoteFrom(value)).toBeNull();
+  });
+});
+
+describe("lessonAskFrom / lessonNotesFromEntries", () => {
+  const note: LessonNote = {
+    paragraph: 0,
+    question: "为什么？",
+    answer: "因为这样。",
+    at: "2026-12-16T10:00:00.000Z",
+  };
+  const entry = (toolCallId: string, value: unknown) => ({
+    type: "custom",
+    customType: "xuegen.lesson-ask",
+    data: { toolCallId, note: value },
+  });
+
+  it("reads a persisted ask entry", () => {
+    expect(lessonAskFrom(entry("call_1", note))).toEqual({ toolCallId: "call_1", note });
+  });
+
+  it("skips malformed or unrelated entries when collecting a card's notes", () => {
+    const entries = [
+      entry("call_1", { ...note, answer: "第一答" }),
+      entry("call_1", { ...note, answer: "" }),
+      entry("call_2", { ...note, answer: "别的卡" }),
+      { type: "custom", customType: "other", data: { toolCallId: "call_1", note } },
+      { type: "custom", customType: "xuegen.lesson-ask", data: { note } },
+      null,
+      entry("call_1", { ...note, answer: "第二答" }),
+    ];
+    expect(lessonNotesFromEntries(entries, "call_1").map((item) => item.answer)).toEqual([
+      "第一答",
+      "第二答",
+    ]);
   });
 });
 

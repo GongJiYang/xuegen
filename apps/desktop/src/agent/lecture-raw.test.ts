@@ -297,3 +297,83 @@ describe("lectureRawMarkdown — 学习卡审核（#555 2/7）", () => {
     expect(output).toContain("正文。\n\n审核：没对照（卡片没有页码）");
   });
 });
+
+describe("lectureRawMarkdown — 页边提问（#555 2b/7）", () => {
+  function cardWith(overrides: Partial<LessonCardView> = {}): ChatMessage {
+    const base = message("assistant", "");
+    return {
+      ...base,
+      toolCalls: [
+        {
+          toolCallId: "call_card",
+          toolName: "lesson_card",
+          argsSummary: "{}",
+          status: "success",
+          card: {
+            n: 1,
+            title: "乘积记号",
+            covers: [],
+            paragraphs: ["正文。"],
+            terms: [],
+            ...overrides,
+          },
+        },
+      ],
+    };
+  }
+
+  it("有页边提问时写在审核行之后，答案换行变空格", () => {
+    const output = render([
+      cardWith({
+        review: { verdict: "ok", issues: [], model: "haiku-test", same: false },
+        notes: [
+          {
+            paragraph: 0,
+            question: "为什么要分离最后一项？",
+            answer: "第一行\n第二行",
+            at: "2026-12-16T10:00:00.000Z",
+          },
+          {
+            paragraph: 2,
+            question: "追问",
+            answer: "另一答",
+            at: "2026-12-16T10:01:00.000Z",
+          },
+        ],
+      }),
+    ]);
+    expect(output).toContain(
+      [
+        "审核：已对照原书（haiku-test）",
+        "",
+        "页边提问：",
+        "- 第 1 段 · 问：为什么要分离最后一项？",
+        "  答：第一行 第二行",
+        "- 第 3 段 · 问：追问",
+        "  答：另一答",
+      ].join("\n"),
+    );
+  });
+
+  it("没有审核行时页边提问接在正文之后", () => {
+    const output = render([
+      cardWith({
+        notes: [
+          {
+            paragraph: 0,
+            question: "问",
+            answer: "答",
+            at: "2026-12-16T10:00:00.000Z",
+          },
+        ],
+      }),
+    ]);
+    expect(output).toContain("正文。\n\n页边提问：\n- 第 1 段 · 问：问\n  答：答");
+  });
+
+  it("notes 为空数组时输出不变", () => {
+    const output = render([cardWith({ notes: [] })]);
+    expect(output).toBe(render([cardWith()]));
+    expect(output).not.toContain("页边提问");
+  });
+});
