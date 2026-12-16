@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // course-parse.mjs / course-state.mjs list 的测试：node:test + node:assert，无第三方依赖。
 // 在 os.tmpdir() 下建临时库，用真实课程文件的结构构造样例，不触碰真实库。
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -306,4 +306,77 @@ test("isArchived：Key Facts 里有「- 状态：停用（…）」为真；没�
   const course = parseCourse(archived, "x");
   assert.equal(course.archived, true);
   assert.equal(toListEntry(course).archived, true);
+});
+
+describe("lastRecord 按日期取最新", () => {
+  const recordPage = (record) =>
+    ["<!-- xuegen:course-state -->", "# 课", "## Overall Goals", "- [ ] 目标", "## Learning Record", record].join("\n");
+  const lastOf = (record) => parseCourse(recordPage(record), "x").lastRecord;
+
+  const NEW_FIRST = [
+    "### 2026-12-14-01（收课：D7）",
+    "",
+    "- 完成：D7",
+    "",
+    "### 2026-12-10-01（用户自报）",
+    "",
+    "- 完成：D3",
+    "",
+  ].join("\n");
+
+  test("新在上：取日期最大的那条", () => {
+    assert.deepEqual(lastOf(NEW_FIRST), { date: "2026-12-14", seq: "01" });
+  });
+
+  test("旧在上：同两条顺序反过来，结果不变", () => {
+    const oldFirst = [
+      "### 2026-12-10-01（用户自报）",
+      "",
+      "- 完成：D3",
+      "",
+      "### 2026-12-14-01（收课：D7）",
+      "",
+      "- 完成：D7",
+      "",
+    ].join("\n");
+    assert.deepEqual(lastOf(oldFirst), { date: "2026-12-14", seq: "01" });
+  });
+
+  test("混序三条：同日取序号大的", () => {
+    const mixed = [
+      "### 2026-12-10-01（用户自报）",
+      "",
+      "### 2026-12-14-02（收课：D8）",
+      "",
+      "### 2026-12-14-01（收课：D7）",
+      "",
+    ].join("\n");
+    assert.deepEqual(lastOf(mixed), { date: "2026-12-14", seq: "02" });
+  });
+
+  test("只有一条：就是那一条", () => {
+    assert.deepEqual(lastOf("### 2026-12-10-01（用户自报）\n"), { date: "2026-12-10", seq: "01" });
+  });
+
+  test("没有记录：null", () => {
+    assert.equal(lastOf(""), null);
+  });
+
+  test("标题不带日期的块不算最新", () => {
+    const withNote = [
+      "### 2026-12-10-01（用户自报）",
+      "",
+      "### 备注",
+      "",
+      "- 随手记",
+      "",
+      "### 2026-12-14-01（收课：D7）",
+      "",
+      "### 备注",
+      "",
+      "- 又一条随手记",
+      "",
+    ].join("\n");
+    assert.deepEqual(lastOf(withNote), { date: "2026-12-14", seq: "01" });
+  });
 });

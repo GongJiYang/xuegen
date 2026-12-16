@@ -160,6 +160,33 @@ function parseRecords(recordLines) {
   return records;
 }
 
+const RECORD_KEY_RE = /^(?:###\s+)?(\d{4}-\d{2}-\d{2})(?:-(\d+))?/;
+
+export function recordKey(heading) {
+  const match = RECORD_KEY_RE.exec(heading.trim());
+  if (!match) return null;
+  return `${match[1]}-${(match[2] ?? "").padStart(2, "0")}`;
+}
+
+export function newestIndex(headings) {
+  let best = -1;
+  let bestKey = null;
+  headings.forEach((heading, index) => {
+    const key = recordKey(heading);
+    if (key === null) return;
+    if (bestKey === null || key > bestKey) {
+      best = index;
+      bestKey = key;
+    }
+  });
+  return best;
+}
+
+export function lastRecordOf(records) {
+  const index = newestIndex(records.map((record) => record.heading));
+  return index === -1 ? null : records[index];
+}
+
 /** 表格行 → 单元格数组；`|` 首尾去掉后按 `|` 切分。 */
 function tableCells(line) {
   return line
@@ -208,8 +235,8 @@ export function parseCourse(text, slug, options = {}) {
   const week = tasksOf(lines, "## This Week") ?? [];
   const recordSection = sections.find((section) => section.name === "Learning Record");
   const records = parseRecords(recordSection ? recordSection.lines : []);
-  const last = records.length ? records[records.length - 1] : null;
-  const year = inferYear(records, options.today);
+  const last = lastRecordOf(records);
+  const year = inferYear(records, last, options.today);
 
   return {
     slug,
@@ -234,7 +261,9 @@ export function parseCourse(text, slug, options = {}) {
 }
 
 /** 年份：优先用最近记录的年份，其次 options.today，最后本机当年。 */
-function inferYear(records, today) {
+function inferYear(records, last, today) {
+  const latest = last ? last.date.match(/^(\d{4})/) : null;
+  if (latest) return latest[1];
   for (let i = records.length - 1; i >= 0; i -= 1) {
     const match = records[i].date.match(/^(\d{4})-/);
     if (match) return match[1];
