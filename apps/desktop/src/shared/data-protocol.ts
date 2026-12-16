@@ -55,14 +55,14 @@ export interface CourseSummary {
   lastRecord: { date: string; seq: string } | null;
   nextSession: string | null;
   styleHint: string | null;
+  /** `周核实W<n>` 完成 id（Learning Record 的「完成：」行，含归档行）；老脚本输出里没有这个字段。 */
+  verified?: string[];
   /** 停用课（Key Facts 有「状态：停用」行）不出现在周期与当天课表里。 */
   archived: boolean;
   /** 停用日期（`YYYY-MM-DD`），没停用为 null。 */
   archivedOn: string | null;
-  /** The course file's modification time (ms since epoch), from `course-state.mjs list`. */
-  changedAt?: number;
-  /** The course file's absolute path, from `course-state.mjs list`. */
-  file?: string;
+  /** The course file's modification time (ms since epoch) and absolute path, from `course-state.mjs list`. */
+  changedAt?: number; file?: string;
 }
 
 /** One concept-page link of a 「存库」 line, as `course-terms.mjs list --json` reports it. */

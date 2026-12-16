@@ -23,6 +23,7 @@ import {
   renderTable,
   shiftSchedule,
   studyDaysBetween,
+  verifiedIds,
   weekday,
   writeSchedule,
 } from "./course-schedule.mjs";
@@ -137,6 +138,22 @@ test("completedIds reads 完成： lines from Learning Record only", () => {
   const done = completedIds(course(""));
   assert.deepEqual([...done].sort(), ["D1", "R1-D0"]);
   assert.equal(completedIds("## Today\n完成：D9\n").size, 0);
+});
+
+test("completedIds keeps 周核实Wn from a record and from the archive line", () => {
+  const text = [
+    "<!-- xuegen:course-state -->",
+    "# 周核实课",
+    "## Learning Record",
+    "- 归档：2026 年 9 月的收课记录见 [[courses/x/records/2026-09]] · 完成：D1、周核实W5",
+    "### 2026-11-08-01（周核实 W6）",
+    "完成：周核实W6",
+    "## Next Session",
+    "完成：D9",
+  ].join("\n");
+  assert.deepEqual([...completedIds(text)].sort(), ["D1", "周核实W5", "周核实W6"]);
+  assert.deepEqual(verifiedIds(text), ["周核实W5", "周核实W6"]);
+  assert.deepEqual(verifiedIds(course("")), []);
 });
 
 test("shift moves the earliest missed row to today and everything after it by the same study days", () => {

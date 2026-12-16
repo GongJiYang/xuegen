@@ -6,7 +6,7 @@
 // 调用方：staging.mjs 的 gatherCheck；course-close.mjs 的 cmd* 与测试转出。
 import { posix } from "node:path";
 import { parseCourse } from "../course-parse.mjs";
-import { completedIds, readSchedule } from "../course-schedule.mjs";
+import { completedIds, readSchedule, VERIFY_ID_RE } from "../course-schedule.mjs";
 import { AFTER_HEADING, parseAfterReads } from "../../reading/shelf-after.mjs";
 
 const COURSE_PAGE_MAX_LINES = 200;
@@ -147,7 +147,8 @@ export function checkCoursePage(text, slug) {
   }
   const ids = new Set(schedule ? schedule.rows.map((row) => row.id) : []);
   for (const id of completedIds(text)) {
-    if (!ids.has(id)) problems.push(`「完成：」里的课次不在排期表：${id}`);
+    if (ids.has(id) || VERIFY_ID_RE.test(id)) continue;
+    problems.push(`「完成：」里的课次不在排期表：${id}`);
   }
   return problems;
 }

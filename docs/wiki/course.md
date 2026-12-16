@@ -157,13 +157,13 @@ order: 40
 
 **在哪、怎么用**：整合日在今天页焦点块里，每门主课一行「{课}：本周 n/m」（`strings.cycle.verifyRow`）加「核实 →」（`cycle.verify`）；总控今日卡也有核实行：未开始显示「开始 →」（`control.card.verify`），开始过但没收课显示「回到核实 →」（`verifyBack`）和「进行中 · 在会话里收课才算做完」（`verifyInProgress`），已收课显示「已收课」（`verifyDone`）加「回到会话 →」（`verifyBackSession`）。
 
-**会发生什么**：点「核实 →」切到这门课的会话，发一条核实提示词（`strings.cycle.verifyPrompt`，带课程文件位置，消息折叠成「周核实」）。学根按周核实流程出 2–3 道无提示题，核对完再在会话里收课；收课后本周这条「周核实」任务打勾，今日卡才算做完。界面会记住哪门课的核实是今天开的，用来区分「回到核实」和「开始」。
+**会发生什么**：点「核实 →」切到这门课的会话，发一条核实提示词（`strings.cycle.verifyPrompt`，带课程文件位置，消息折叠成「周核实」）。学根按周核实流程出 2–3 道无提示题，核对完再在会话里收课；收课时写一条「周核实 Wn」记录（正文第一行 `完成：周核实W<n>`，n 是周期第几周）并给本周这条「周核实」任务打勾，今日卡才算做完。今天点过核实、记录还没写，界面读作「进行中」，用来区分「回到核实」和「开始」。
 
 **规则与限制**：
 - 只对主课做周核实（`skills/course/SKILL.md:69`）。
 - 出的是无提示题，覆盖本周最核心的关系，不用讲解代替出题（`skills/course/references/weekly-check.md:1-6`）。
-- 「已收课」只来自课程页里这条「周核实」任务被勾上；今天点了核实不等于做完（`apps/desktop/src/renderer/core/board/control-card.ts:172` 起）。
-- 今日卡和这里显示同一套状态，判断来源是设置里的 `verifiedOn`（`apps/desktop/src/renderer/core/board/control-card.ts:118-119`，设置值由 `apps/desktop/src/renderer/App.tsx:180` 传入）。
+- 「已收课」以记录为准：课程页 Learning Record 里有 `完成：周核实W<n>`（老课程页的周核实任务还勾着也算）；今天点了核实不等于做完（`apps/desktop/src/renderer/core/board/planbook-items.ts:195-200`）。
+- 「进行中」看今天的会话有没有这门课的核实（`sessions.studied` 的 `action` 是 `verify`），不看设置；周核实不再往 `desktop.json` 写标记（`apps/desktop/src/renderer/core/board/control-card.ts:175-177`）。
 
 **背后是谁**：界面 [bear/cycle-today.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/cycle-today.tsx)、[bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)、[bear/today-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/today-panel.tsx)；消息与状态 [core/board/use-shell-panels.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shell-panels.ts)、[core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；技能 [skills/course/references/weekly-check.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/references/weekly-check.md)。
 **相关**：[收课](#收课) · [开课](#开课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

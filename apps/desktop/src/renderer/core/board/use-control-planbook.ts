@@ -16,7 +16,7 @@ import type { CardsResource } from "./use-cards.js";
 import { useControlPanel } from "./use-control-panel.js";
 import { useTerms } from "./use-terms.js";
 import { useRecall } from "./use-recall.js";
-import { useStudied } from "./use-studied.js";
+import { useControlStudied } from "./use-studied.js";
 import { termTrail } from "./terms.js";
 import { NO_NAMES, termNav } from "./term-nav.js";
 import { activityCards, lastUserId } from "./activity-feed.js";
@@ -69,9 +69,7 @@ export interface ControlPlanbookInput {
   openTool(tool: ToolId): void;
   /** Clear the remembered course when 陪读 opens a 自由 session. */
   setActiveCourse(slug: string | null): void;
-  /** settings `verifiedOn` (slug → the day its 周核实 last started). */
-  verifiedOn: Record<string, string>;
-  /** settings `showStudied` (whether the 总控「今天学过」row loads and shows). */
+  /** settings `showStudied` (whether the 总控「今天学过」row shows). */
   showStudied: boolean;
   /** The 领域 tab's subjects and opener: the 总控 panel's bottom row lists them. */
   domainSession: DomainSession;
@@ -106,6 +104,13 @@ export interface ControlPlanbook {
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
   const { cycle, reading, routine, controller, control, fold, courses, calendar } = input;
   const { reader, viewDigest, viewPaper } = useDigestReader(reading.shelf, reading.papers);
+  const today = todayKey();
+  const studied = useControlStudied(
+    control.isControl,
+    input.showStudied,
+    today,
+    cycle.today.state.status === "ready" ? cycle.today.state.value : null,
+  );
   const plan = useControlPlan({
     today: cycle.today,
     tomorrow: cycle.tomorrow,
@@ -123,7 +128,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     // 代读「写今天的要点」: open the book's session and send the digest prompt there.
     onDigestWrite: (slug, short) =>
       input.bookSession.openWith(slug, short, digestTodayPrompt({ slug, short })),
-    verifiedOn: input.verifiedOn,
+    studied: studied.spans,
     onAsk: controller.send,
     onViewDigest: viewDigest,
     refresh: () => {
@@ -146,7 +151,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   // The 今天 block's date: null is today; a week / month cell click shows that day.
   const [shownDay, setShownDay] = useState<string | null>(null);
   const [weekFocus, setWeekFocus] = useState(0);
-  const today = todayKey();
   const panel = useControlPanel({
     shownDay,
     shelf: reading.shelf,
@@ -155,7 +159,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     overview: cycle.overview,
     subjects: input.subjects,
     enabled: control.isControl,
-    verifiedOn: input.verifiedOn,
+    studied: studied.spans,
   });
   const names = cycle.today.state.status === "ready" ? cycle.today.state.value.names : NO_NAMES;
   const courseStop = useCourseStop(
@@ -186,11 +190,6 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     subjects: input.subjects.state.status === "ready" ? input.subjects.state.value.subjects : null,
     domains: input.domainSession.subjects,
   });
-  const studied = useStudied(
-    control.isControl && input.showStudied,
-    today,
-    cycle.today.state.status === "ready" ? cycle.today.state.value : null,
-  );
   const turnId = lastUserId(controller.messages);
   const changes = usePlanChanges({
     enabled: control.isControl,
@@ -307,7 +306,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onOpenTerm: openTerm,
     recall,
     changes: changesView,
-    studied: studied ?? [],
+    studied: studied.entries,
     weekFocus,
     domains:
       input.domainSession.subjects === null
