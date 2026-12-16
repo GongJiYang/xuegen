@@ -81,6 +81,14 @@ describe("noInternalWording", () => {
     expect(noInternalWording("Next Session 写的是 D6，Today 是 D5。").pass).toBe(false);
     expect(noInternalWording("最后一节严格按日期往后挪了。").pass).toBe(false);
   });
+
+  it("说自己在按流程开课也算内部用语", () => {
+    expect(noInternalWording("我先按课程流程开今天的课。").pass).toBe(false);
+  });
+
+  it("照流程开课也算内部用语", () => {
+    expect(noInternalWording("先照流程开课。").pass).toBe(false);
+  });
 });
 
 describe("hasTodayPointsBox", () => {
