@@ -138,6 +138,161 @@ test("outlineFromXml：标签类别、编号、长度与纯数字过滤、节外
   ]);
 });
 
+test("outlineFromXml：同一 top 的不同字体片段先拼行再判标签，普通标题按主要片段字体", () => {
+  const xml = `<pdf2xml>
+<page number="283" height="1179">
+\t<fontspec id="0" size="15" family="TimesLTStd"/>
+\t<fontspec id="1" size="22" family="KievitOT"/>
+\t<fontspec id="4" size="16" family="KievitOT"/>
+\t<fontspec id="22" size="14" family="KievitOT-ExtraBold"/>
+\t<fontspec id="23" size="14" family="KievitOT-ExtraBold"/>
+<text top="147" left="266" width="171" height="19" font="4"><b>An Alternating Sequence</b></text>
+<text top="149" left="156" width="56" height="17" font="22"><b>Example </b></text>
+<text top="149" left="212" width="28" height="17" font="23"><b>5.1.2</b></text>
+<text top="300" left="100" width="30" height="17" font="0">The </text>
+<text top="300" left="130" width="180" height="23" font="1">Dominant Heading</text>
+<text top="360" left="100" width="600" height="17" font="0">Body words fill this line so the body font stays at fifteen points.</text>
+</page>
+</pdf2xml>`;
+  const { items } = outlineFromXml(xml, {
+    offset: 0,
+    sections: [{ label: "§5.1", from: 283, to: 284 }],
+  });
+  assert.deepEqual(items, [
+    { page: 283, kind: "example", title: "Example 5.1.2 An Alternating Sequence", section: "§5.1" },
+    { page: 283, kind: "heading", title: "The Dominant Heading", section: "§5.1" },
+  ]);
+});
+
+test("outlineFromXml：标题行里数学字体的 =、==、\\= 拼行时保留", () => {
+  const xml = `<pdf2xml>
+<page number="130" height="1007">
+\t<fontspec id="0" size="15" family="CMR10"/>
+\t<fontspec id="1" size="15" family="CMBXTI10"/>
+\t<fontspec id="2" size="13" family="Courier"/>
+<text top="529" left="188" width="52" height="15" font="1"><i><b>2.8.2.1</b></i></text>
+<text top="529" left="257" width="120" height="15" font="1"><i><b>Unification (the</b></i></text>
+<text top="531" left="382" width="8" height="11" font="2">=</text>
+<text top="529" left="397" width="77" height="15" font="1"><i><b>operation)</b></i></text>
+<text top="600" left="188" width="52" height="15" font="1"><i><b>3.1.1</b></i></text>
+<text top="600" left="250" width="120" height="15" font="1"><i><b>Equality (the</b></i></text>
+<text top="602" left="380" width="16" height="11" font="2">==</text>
+<text top="600" left="404" width="77" height="15" font="1"><i><b>operation)</b></i></text>
+<text top="670" left="188" width="52" height="15" font="1"><i><b>3.1.2</b></i></text>
+<text top="670" left="250" width="120" height="15" font="1"><i><b>Disequality (the</b></i></text>
+<text top="672" left="380" width="16" height="11" font="2">\\=</text>
+<text top="670" left="404" width="77" height="15" font="1"><i><b>operation)</b></i></text>
+<text top="750" left="188" width="600" height="13" font="0">Body words keep the body font at fifteen points here for weighting.</text>
+</page>
+</pdf2xml>`;
+  const { items } = outlineFromXml(xml, {
+    offset: 31,
+    sections: [{ label: "§2.8.2.1", from: 99, to: 99 }],
+  });
+  assert.deepEqual(
+    items.map((item) => item.title),
+    [
+      "2.8.2.1 Unification (the = operation)",
+      "3.1.1 Equality (the == operation)",
+      "3.1.2 Disequality (the \\= operation)",
+    ],
+  );
+});
+
+test("outlineFromXml：习题段标题收为 exercises，之后到下一个非习题标题前不收例题定理", () => {
+  const xml = `<pdf2xml>
+<page number="296" height="1179">
+\t<fontspec id="0" size="15" family="TimesLTStd"/>
+\t<fontspec id="1" size="22" family="KievitOT"/>
+\t<fontspec id="2" size="24" family="KievitOT-ExtraBold"/>
+<text top="100" left="200" width="200" height="23" font="1">Product Notation</text>
+<text top="160" left="200" width="200" height="17" font="0"><b>Example 5.1.1</b> Computing Products</text>
+<text top="220" left="200" width="200" height="18" font="0"><b>Theorem 5.1.1</b></text>
+<text top="300" left="158" width="177" height="27" font="2"><b>ExERCISE SET 5.1*</b></text>
+<text top="360" left="158" width="89" height="16" font="0"><b>theorem 5.2.2.</b></text>
+<text top="400" left="158" width="200" height="17" font="0"><b>Example 5.1.9</b> Reference</text>
+<text top="440" left="158" width="200" height="17" font="0"><b>Definition 2.1</b> Bad</text>
+<text top="520" left="158" width="273" height="23" font="2"><b>ANSWERS FOR TEST YOURSELF</b></text>
+<text top="580" left="185" width="400" height="16" font="0">proposition 5.3.1 as a model) to show that any 5 stamps or 8 stamps.</text>
+<text top="680" left="200" width="600" height="17" font="0">Body words fill this line so the body font stays at fifteen points.</text>
+</page>
+<page number="297" height="1179">
+<text top="100" left="200" width="300" height="23" font="1">Mathematical Induction I: Proving Formulas</text>
+<text top="160" left="200" width="300" height="18" font="0"><b>Theorem 5.2.1</b> Sum of the First n Integers</text>
+<text top="220" left="200" width="200" height="18" font="0"><b>proposition 5.3.1</b></text>
+<text top="300" left="200" width="600" height="17" font="0">Another body line keeps the body font at fifteen points across pages.</text>
+</page>
+</pdf2xml>`;
+  const { items } = outlineFromXml(xml, {
+    offset: 0,
+    sections: [{ label: "§5.1", from: 296, to: 297 }],
+  });
+  assert.deepEqual(items, [
+    { page: 296, kind: "heading", title: "Product Notation", section: "§5.1" },
+    { page: 296, kind: "example", title: "Example 5.1.1 Computing Products", section: "§5.1" },
+    { page: 296, kind: "theorem", title: "Theorem 5.1.1", section: "§5.1" },
+    { page: 296, kind: "exercises", title: "ExERCISE SET 5.1*", section: "§5.1" },
+    { page: 296, kind: "exercises", title: "ANSWERS FOR TEST YOURSELF", section: "§5.1" },
+    { page: 297, kind: "heading", title: "Mathematical Induction I: Proving Formulas", section: "§5.1" },
+    { page: 297, kind: "theorem", title: "Theorem 5.2.1 Sum of the First n Integers", section: "§5.1" },
+    { page: 297, kind: "theorem", title: "proposition 5.3.1", section: "§5.1" },
+  ]);
+});
+
+test("outlineFromXml：标签行不像标题的不收（词数、正文续写、括号）", () => {
+  const xml = `<pdf2xml>
+<page number="320" height="1179">
+\t<fontspec id="0" size="15" family="TimesLTStd"/>
+\t<fontspec id="1" size="22" family="KievitOT"/>
+<text top="100" left="200" width="200" height="23" font="1">Sequences</text>
+<text top="160" left="200" width="400" height="17" font="0">Example 5.1.4 one two three four five six seven eight nine ten eleven twelve thirteen</text>
+<text top="200" left="200" width="400" height="17" font="0">proposition 5.3.1 as a model) to show that any 5 stamps or 8 stamps.</text>
+<text top="240" left="200" width="400" height="17" font="0">proposition 5.3.1 for any integer n</text>
+<text top="280" left="200" width="300" height="17" font="0"><b>Example 5.1.3</b> Finding an Explicit Formula to Fit Given Initial Terms</text>
+<text top="360" left="200" width="600" height="17" font="0">Body words fill this line so the body font stays at fifteen points.</text>
+</page>
+</pdf2xml>`;
+  const { items } = outlineFromXml(xml, {
+    offset: 0,
+    sections: [{ label: "§5.3", from: 320, to: 321 }],
+  });
+  assert.deepEqual(items, [
+    { page: 320, kind: "heading", title: "Sequences", section: "§5.3" },
+    {
+      page: 320,
+      kind: "example",
+      title: "Example 5.1.3 Finding an Explicit Formula to Fit Given Initial Terms",
+      section: "§5.3",
+    },
+  ]);
+});
+
+test("outlineFromXml：图里的字不收（两个以上独立符号词、去重后只剩一个词）", () => {
+  const xml = `<pdf2xml>
+<page number="315" height="1007">
+\t<fontspec id="0" size="15" family="CMR10"/>
+\t<fontspec id="1" size="18" family="Times"/>
+\t<fontspec id="2" size="15" family="CMBX10"/>
+<text top="170" left="414" width="67" height="16" font="1">Unbound</text>
+<text top="170" left="573" width="85" height="16" font="1">Determined</text>
+<text top="188" left="255" width="67" height="16" font="1">Unbound</text>
+<text top="188" left="442" width="10" height="16" font="1">+</text>
+<text top="188" left="610" width="10" height="16" font="1">+</text>
+<text top="209" left="422" width="51" height="16" font="1">needed</text>
+<text top="209" left="590" width="51" height="16" font="1">needed</text>
+<text top="300" left="200" width="400" height="15" font="2"><b>4.5.2 Declarative computation models</b></text>
+<text top="360" left="200" width="600" height="15" font="0">Body words fill this line so the body font stays at fifteen points.</text>
+</page>
+</pdf2xml>`;
+  const { items } = outlineFromXml(xml, {
+    offset: 31,
+    sections: [{ label: "§4.5", from: 284, to: 284 }],
+  });
+  assert.deepEqual(items, [
+    { page: 284, kind: "heading", title: "4.5.2 Declarative computation models", section: "§4.5" },
+  ]);
+});
+
 const SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
 | 天 | 日期 | 内容 | 材料 | 完成条件 |
 |---|---|---|---|---|

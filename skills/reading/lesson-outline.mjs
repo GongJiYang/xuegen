@@ -11,8 +11,10 @@ import { readSchedule } from "../course/course-schedule.mjs";
 const execFileAsync = promisify(execFile);
 const FONT_REJECT_RE = /math|symbol|dingbat|pi/i;
 const LABEL_RE =
-  /^(Example|Theorem|Definition|Lemma|Corollary|Proposition|Principle|Algorithm|例|定理|定义|引理|推论)\s*\d+(?:\.\d+)*(?![0-9])/i;
+  /^(Example|Theorem|Definition|Lemma|Corollary|Proposition|Principle|Algorithm|例|定理|定义|引理|推论)\s*(\d+(?:\.\d+)*)(?![0-9])(.*)$/i;
 const NUMBERED_RE = /^\d+(?:\.\d+){1,3}\s+\S/;
+const EXERCISE_RE = /exercise set|exercises|problems|test yourself|answers for test yourself|习题|练习/i;
+const SYMBOL_TOKEN_RE = /^[+\-=|→←↔⇒⇔≤≥≠≈×÷±·∈∉⊆⊂∪∩¬∧∨∀∃∞∑∏√]+$/u;
 const LABEL_KIND = {
   example: "example",
   algorithm: "example",
@@ -63,17 +65,27 @@ function labelKind(label) {
   return LABEL_KIND[key] ?? null;
 }
 
+function labelKindOf(text) {
+  const match = LABEL_RE.exec(text);
+  if (match === null) return undefined;
+  const rest = match[3].trim();
+  if (text.includes(")") && !text.includes("(")) return null;
+  const words = rest === "" ? [] : rest.split(/\s+/);
+  if (words.length > 12) return null;
+  if (/^[a-z]/.test(rest) && !rest.includes(":")) return null;
+  return labelKind(match[1]);
+}
+
+function headingShape(line, bodySize) {
+  if (line.size >= bodySize + 2 && !FONT_REJECT_RE.test(line.family)) return true;
+  return NUMBERED_RE.test(line.text) && line.size >= bodySize && (line.bold || line.size > bodySize);
+}
+
 function classify(line, bodySize) {
-  const labeled = LABEL_RE.exec(line.text);
-  if (labeled !== null) return labelKind(labeled[1]);
-  if (line.size >= bodySize + 2 && !FONT_REJECT_RE.test(line.family)) return "heading";
-  if (
-    NUMBERED_RE.test(line.text) &&
-    line.size >= bodySize &&
-    (line.bold || line.size > bodySize)
-  ) {
-    return "heading";
-  }
+  if (headingShape(line, bodySize) && EXERCISE_RE.test(line.text)) return "exercises";
+  const label = labelKindOf(line.text);
+  if (label !== undefined) return label;
+  if (headingShape(line, bodySize)) return "heading";
   return null;
 }
 
@@ -81,6 +93,9 @@ function validTitle(text) {
   const length = Array.from(text).length;
   if (length < 2 || length > 90) return false;
   if (/^\d+$/.test(text)) return false;
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.filter((word) => SYMBOL_TOKEN_RE.test(word)).length >= 2) return false;
+  if (words.length > 1 && new Set(words.map((word) => word.toLowerCase())).size === 1) return false;
   return true;
 }
 
@@ -153,27 +168,30 @@ export function outlineFromXml(xml, { offset = 0, sections = [] } = {}) {
     const lines = [];
     for (let index = 0; index < sorted.length; index += 1) {
       const first = sorted[index];
-      let text = first.text;
-      let bold = first.bold;
+      const group = [first];
       let next = index + 1;
-      while (
-        next < sorted.length &&
-        sameFont(first, sorted[next]) &&
-        Math.abs(sorted[next].top - first.top) <= 2
-      ) {
-        text = `${text} ${sorted[next].text}`.replace(/\s+/g, " ").trim();
-        bold = bold || sorted[next].bold;
+      while (next < sorted.length && Math.abs(sorted[next].top - first.top) <= 2) {
+        group.push(sorted[next]);
         next += 1;
+      }
+      const ordered = [...group].sort((a, b) => a.left - b.left || a.top - b.top || a.seq - b.seq);
+      let main = ordered[0];
+      for (const fragment of ordered) {
+        if (Array.from(fragment.text).length > Array.from(main.text).length) main = fragment;
       }
       lines.push({
         page: first.page,
         top: first.top,
-        height: first.height || first.size,
-        fontId: first.fontId,
-        size: first.size,
-        family: first.family,
-        bold,
-        text,
+        height: main.height || main.size,
+        fontId: main.fontId,
+        size: main.size,
+        family: main.family,
+        bold: ordered.some((fragment) => fragment.bold),
+        text: ordered
+          .map((fragment) => fragment.text)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim(),
         seq: first.seq,
       });
       index = next - 1;
@@ -204,11 +222,15 @@ export function outlineFromXml(xml, { offset = 0, sections = [] } = {}) {
     textPages.get(line.text).add(line.page);
   }
   const candidates = [];
+  let inExercises = false;
   for (const line of allLines) {
+    const kind = classify(line, bodySize);
+    if (kind === "exercises") inExercises = true;
+    else if (kind === "heading") inExercises = false;
     if (textPages.get(line.text).size >= 3) continue;
     if (!validTitle(line.text)) continue;
-    const kind = classify(line, bodySize);
     if (kind === null) continue;
+    if (inExercises && (kind === "example" || kind === "theorem" || kind === "definition")) continue;
     const page = line.page - offset;
     const section = sectionOfPage(sections, page);
     if (section === null) continue;
