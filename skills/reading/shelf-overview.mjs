@@ -52,14 +52,6 @@ function localDate() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function sectionRange(body, heading) {
-  const start = body.findIndex((line) => line.trim() === heading);
-  if (start === -1) return null;
-  const rest = body.slice(start + 1);
-  const end = rest.findIndex((line) => /^##\s/.test(line));
-  return { start: start + 1, end: end === -1 ? body.length : start + 1 + end };
-}
-
 // 升序页码数组 → 连续段合并的 [{from, to}]；空数组 → []。
 function pagesToRanges(pages) {
   const ranges = [];
@@ -71,31 +63,6 @@ function pagesToRanges(pages) {
   return ranges;
 }
 
-// ---- `## 不读` ----
-
-const SKIP_RE = /^(.*?)\s*pp\.(\d+)(?:\s*[–-]\s*(\d+))?\s*(起)?\s*[（(](.*)[）)]\s*$/;
-
-// `## 不读` 一节 → [{title, from, to, dest}]：每行按 ` · ` 拆，dest 去掉开头
-// 「后续周期」；「pp.829 起」的 to 为 null，裸 `pp.<n>` 的 to = from。不匹配的项忽略。
-function parseSkips(body) {
-  const range = sectionRange(body, "## 不读");
-  if (range === null) return [];
-  const skips = [];
-  for (const line of body.slice(range.start, range.end)) {
-    for (const item of line.split("·")) {
-      const match = item.trim().match(SKIP_RE);
-      if (match === null) continue;
-      skips.push({
-        title: match[1].trim(),
-        from: Number(match[2]),
-        to: match[4] !== undefined ? null : Number(match[3] ?? match[2]),
-        dest: match[5].replace(/^后续周期\s*/, ""),
-      });
-    }
-  }
-  return skips;
-}
-
 // ---- 节 / 课次的章节引用 ----
 
 const SECTION_RE = /§(\d+)\.(\d+)(?:\s*[–-]\s*(?:(\d+)\.)?(\d+))?/g;
@@ -103,7 +70,7 @@ const CHAPTER_RE = /Ch(\d+)/g;
 
 // 一段文本里的章节引用 → { chapters: Set<章号>, sections: Set<"章.节"> }：
 // `§1.1–1.4` 展开成 1.1…1.4；只写 `ChN`（后面不跟 §）的是章标记，挂上整章。
-function refsOf(text) {
+export function refsOf(text) {
   const refs = { chapters: new Set(), sections: new Set() };
   for (const match of text.matchAll(SECTION_RE)) {
     const chap = Number(match[1]);
@@ -408,7 +375,6 @@ export async function overview(vault, slug, today) {
     targetPage: target === null ? null : dated.length === 0 ? axis.from : dated[dated.length - 1].to,
     coreRead,
     sections,
-    skips: parseSkips(page.body),
     toc: parseToc(page.body),
   };
 }

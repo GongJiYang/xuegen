@@ -20,6 +20,14 @@ export interface SubjectOutlineCourse {
   lessons: SubjectOutlineLesson[];
   /** `shelf-overview.mjs overview` output; null without a readable book. */
   overview: ShelfOverview | null;
+  skips: SubjectOutlineSkip[];
+}
+
+export interface SubjectOutlineSkip {
+  title: string;
+  chapters: number[];
+  sections: string[];
+  reason: string;
 }
 
 /** A page range that matched a book's source. */

@@ -312,7 +312,7 @@ function courseOutline(
     summary: summaryOf(course, overview),
     next: nextOf(course),
     chapters,
-    skips: hasBook ? overview.skips.map(({ title, dest }) => ({ title, dest })) : [],
+    skips: [],
   };
 }
 

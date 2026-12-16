@@ -64,7 +64,6 @@ function eppOverview(overrides: Partial<ShelfOverview> = {}): ShelfOverview {
       ]),
       section(2, "Ch3 §3.3–3.4", 131, 159, [{ id: "D5", date: "2026-11-18", done: false }]),
     ],
-    skips: [{ title: "Ch11 §11.1–11.2", from: 760, to: 790, dest: "C6 概率论" }],
     toc: [
       {
         label: "Ch3",
@@ -109,6 +108,7 @@ function eppCourse(overrides: Partial<SubjectOutlineCourse> = {}): SubjectOutlin
       { id: "D6", date: "2026-11-20", plannedDate: "2026-11-20", done: false, content: "量词推理" },
     ],
     overview: eppOverview(),
+    skips: [],
     ...overrides,
   };
 }
@@ -208,7 +208,7 @@ describe("subjectOutlineView：有目录", () => {
       dateLabel: "11-18",
       state: "partial",
     });
-    expect(course.skips).toEqual([{ title: "Ch11 §11.1–11.2", dest: "C6 概率论" }]);
+    expect(course.skips).toEqual([]);
     expect(course.book).toBe("epp");
     expect(course.short).toBe("Epp");
   });

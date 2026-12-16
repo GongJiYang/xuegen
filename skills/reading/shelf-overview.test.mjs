@@ -147,7 +147,7 @@ async function writeBook(vault, text) {
   await writeFile(join(vault, "wiki", "shelf", "book.md"), text);
 }
 
-test("overview：横轴、章节、自读块、课次、课后读、不读", async () => {
+test("overview：横轴、章节、自读块、课次、课后读", async () => {
   const vault = await makeVault();
   try {
     await writeBook(vault, bookPage());
@@ -262,10 +262,7 @@ test("overview：横轴、章节、自读块、课次、课后读、不读", asy
     ]);
     assert.deepEqual(result.sections[2].afterReads, []);
     assert.deepEqual(result.coreRead, [{ from: 21, to: 22 }]);
-    assert.deepEqual(result.skips, [
-      { title: "Ch2 §2.3", from: 41, to: 50, dest: "C2 算法" },
-      { title: "Ch3", from: 51, to: null, dest: "C3 计算理论" },
-    ]);
+    assert.equal("skips" in result, false);
   } finally {
     await rm(vault, { recursive: true, force: true });
   }

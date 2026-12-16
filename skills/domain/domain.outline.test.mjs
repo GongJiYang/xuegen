@@ -166,6 +166,73 @@ test("outline：科目 → 课程 → 课次 + 书页概览 + 概念页码", () 
     assert.equal(withoutPages.noPages, true);
   }));
 
+function courseWithGaps(lines) {
+  return COURSE.replace(
+    "## Learning Record",
+    ["### 明确缺口", "", ...lines, "", "## Learning Record"].join("\n"),
+  );
+}
+
+test("outline：课程页「明确缺口」的 `- 不学：` 行 → skips", () =>
+  withVault(async (vault) => {
+    await writeFile(
+      join(vault, "wiki/courses/discrete-math-epp.md"),
+      courseWithGaps([
+        "- 不学：Ch12（先不学）",
+        "- 不学：§9.8–9.9",
+        "- 不排：无。Ch12 用户说先不学。",
+      ]),
+      "utf8",
+    );
+    const result = await run(["outline", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
+    assert.deepEqual(result.courses[0].skips, [
+      { title: "Ch12", chapters: [12], sections: [], reason: "先不学" },
+      { title: "§9.8–9.9", chapters: [], sections: ["9.8", "9.9"], reason: "" },
+    ]);
+  }));
+
+test("outline：没有 `### 明确缺口` 或没有 `- 不学：` 行 → skips []", () =>
+  withVault(async (vault) => {
+    const withoutGaps = await run([
+      "outline",
+      vault,
+      "discrete-math",
+      "--today",
+      "2026-11-16",
+      "--json",
+    ]);
+    assert.deepEqual(withoutGaps.courses[0].skips, []);
+    await writeFile(
+      join(vault, "wiki/courses/discrete-math-epp.md"),
+      courseWithGaps(["- 不排：无。", "- Ch12 先不学"]),
+      "utf8",
+    );
+    const withoutSkipLines = await run([
+      "outline",
+      vault,
+      "discrete-math",
+      "--today",
+      "2026-11-16",
+      "--json",
+    ]);
+    assert.deepEqual(withoutSkipLines.courses[0].skips, []);
+  }));
+
+test("outline：书页 `## 不读` 不进 skips（只认课程页「明确缺口」）", () =>
+  withVault(async (vault) => {
+    await writeFile(
+      join(vault, "wiki/shelf/epp.md"),
+      BOOK.replace(
+        "## 目录",
+        ["## 不读", "", "Ch9 §9.8–9.9 pp.400–420（后续周期 C6 概率论）", "", "## 目录"].join("\n"),
+      ),
+      "utf8",
+    );
+    const result = await run(["outline", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
+    assert.deepEqual(result.courses[0].skips, []);
+    assert.equal("skips" in result.courses[0].overview, false);
+  }));
+
 test("outline：讲了一半的课次带 partial（This Week 已勾 / Learning Record 有记录没写完成）", () =>
   withVault(async (vault) => {
     const text = COURSE.replace(
