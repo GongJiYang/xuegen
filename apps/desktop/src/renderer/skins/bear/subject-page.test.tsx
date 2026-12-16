@@ -65,7 +65,7 @@ function course(overrides: Partial<CourseOutline> = {}): CourseOutline {
     short: "Epp",
     summary: "讲过 1 次 · 还剩 2 次（排到 11-20）",
     next: { id: "D5", date: "2026-11-18", dateLabel: "11-18", state: "planned" },
-    skips: [{ title: "Ch11 §11.1–11.2", dest: "C6 概率论" }],
+    skips: [{ title: "Ch11", chapters: [11], sections: [], reason: "先推后学概率" }],
     chapters: [
       {
         label: "Ch3",
@@ -252,16 +252,58 @@ describe("科目页 章节", () => {
     expect(title?.getAttribute("title")).toBe("§3.1 谓词与量词");
   });
 
-  it("Ch11 不排：虚线卡片、状态写「不排：C6 概率论」，点不开", async () => {
+  it("Ch11 写了不学：虚线卡片、状态写「不学：先推后学概率」，点不开", async () => {
     const { container } = renderPage();
     const skip = [...container.querySelectorAll<HTMLElement>(".bear-sp-ch")].find((card) =>
       card.textContent?.includes("Ch11"),
     );
     expect(skip?.className).toContain("is-skip");
-    expect(skip?.textContent).toContain(subjectStrings.skip("C6 概率论"));
+    expect(skip?.textContent).toContain(subjectStrings.skip("先推后学概率"));
     expect(screen.queryByText("§11.1")).toBeNull();
     await userEvent.click(screen.getByText("Ch11"));
     expect(screen.queryByText("§11.1")).toBeNull();
+  });
+
+  it("没课次也没写不学：Ch11 写「未排课」，卡片带 is-unplanned、还能点开", async () => {
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "ready", value: view({ courses: [course({ skips: [] })] }) },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const { container } = renderPage();
+    const card = [...container.querySelectorAll<HTMLElement>(".bear-sp-ch")].find((item) =>
+      item.textContent?.includes("Ch11"),
+    );
+    expect(card?.className).toContain("is-unplanned");
+    expect(card?.className).not.toContain("is-skip");
+    const status = card?.querySelector(".bear-sp-status");
+    expect(status?.textContent).toBe(subjectStrings.unplanned);
+    expect(status?.className).toContain("is-unplanned");
+    await userEvent.click(screen.getByText("Ch11"));
+    expect(screen.getByText("§11.1")).toBeTruthy();
+  });
+
+  it("课程页写了不学：Ch11 写「不学：先不学」，带 is-skip", () => {
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: {
+        status: "ready",
+        value: view({
+          courses: [
+            course({
+              skips: [{ title: "Ch11", chapters: [11], sections: [], reason: "先不学" }],
+            }),
+          ],
+        }),
+      },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const { container } = renderPage();
+    const card = [...container.querySelectorAll<HTMLElement>(".bear-sp-ch")].find((item) =>
+      item.textContent?.includes("Ch11"),
+    );
+    expect(card?.className).toContain("is-skip");
+    expect(card?.querySelector(".bear-sp-status")?.textContent).toBe("不学：先不学");
   });
 
   it("点知识点小标切到知识点页签，并打开对应的概念页", async () => {

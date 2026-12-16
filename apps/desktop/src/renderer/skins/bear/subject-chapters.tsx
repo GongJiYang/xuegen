@@ -3,6 +3,7 @@
 import { Fragment, useState, type ReactElement } from "react";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { aheadLesson } from "../../core/subject/outline-view.js";
+import { chapterSkip } from "../../core/subject/chapter-skip.js";
 import { pageLabel } from "../../core/subject/page-ranges.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import type {
@@ -26,15 +27,6 @@ function defaultOpen(courses: CourseOutline[]): string | null {
     if (planned !== undefined) return chapterKey(course, planned);
   }
   return null;
-}
-
-function skipOf(course: CourseOutline, chapter: OutlineChapter): string | null {
-  if (chapter.state !== "none") return null;
-  return (
-    course.skips.find(
-      (skip) => skip.title === chapter.label || skip.title.startsWith(`${chapter.label} `),
-    )?.dest ?? null
-  );
 }
 
 function markText(mark: LessonMark): string {
@@ -124,7 +116,7 @@ function ChapterCard(props: {
   onOpenConcept(path: string): void;
 }): ReactElement {
   const { course, chapter, ahead, open, onToggle, onStudyAhead, onOpenConcept } = props;
-  const skipped = skipOf(course, chapter);
+  const mark = chapterSkip(course, chapter);
   const head = (
     <>
       <span className="bear-sp-ch-label">{chapter.label}</span>
@@ -133,12 +125,14 @@ function ChapterCard(props: {
         {chapter.from > 0 ? pageLabel(chapter.from, chapter.to) : ""}
       </span>
       <Bar chapter={chapter} />
-      <span className={`bear-sp-status is-${chapter.state}`}>
-        {skipped !== null ? subjectStrings.skip(skipped) : chapter.status}
+      <span
+        className={`bear-sp-status is-${chapter.state}${mark?.kind === "unplanned" ? " is-unplanned" : ""}`}
+      >
+        {mark !== null ? mark.text : chapter.status}
       </span>
     </>
   );
-  if (skipped !== null) {
+  if (mark?.kind === "skip") {
     return (
       <div className="bear-sp-ch is-skip" data-chapter={chapter.label}>
         <div className="bear-sp-ch-head">{head}</div>
@@ -146,7 +140,11 @@ function ChapterCard(props: {
     );
   }
   return (
-    <div className="bear-sp-ch" data-chapter={chapter.label} data-open={open ? "true" : undefined}>
+    <div
+      className={`bear-sp-ch${mark?.kind === "unplanned" ? " is-unplanned" : ""}`}
+      data-chapter={chapter.label}
+      data-open={open ? "true" : undefined}
+    >
       <button type="button" className="bear-sp-ch-head" aria-expanded={open} onClick={onToggle}>
         {head}
       </button>

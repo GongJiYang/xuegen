@@ -122,8 +122,9 @@ function outline(course: SubjectOutlineCourse, concepts: SubjectOutlineConcept[]
 }
 
 describe("subjectOutlineView：有目录", () => {
+  const skips = [{ title: "Ch11", chapters: [11], sections: [], reason: "先不学" }];
   const view = subjectOutlineView(
-    outline(eppCourse(), [
+    outline(eppCourse({ skips }), [
       concept("concepts/010-negation.md", "多重量词的否定", [
         { book: "epp", from: 131, to: 139 },
         { book: "epp", from: 137, to: 138 },
@@ -208,7 +209,7 @@ describe("subjectOutlineView：有目录", () => {
       dateLabel: "11-18",
       state: "partial",
     });
-    expect(course.skips).toEqual([]);
+    expect(course.skips).toEqual(skips);
     expect(course.book).toBe("epp");
     expect(course.short).toBe("Epp");
   });

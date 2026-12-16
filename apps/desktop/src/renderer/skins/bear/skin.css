@@ -6030,6 +6030,7 @@
 [data-skin="bear"] .bear-sp-status { margin-left:auto; flex:none; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); text-align:right; }
 [data-skin="bear"] .bear-sp-status.is-done { color:var(--done); }
 [data-skin="bear"] .bear-sp-status.is-partial { color:var(--accent-11); font-weight:600; }
+[data-skin="bear"] .bear-sp-status.is-unplanned { color:var(--faint); }
 [data-skin="bear"] .bear-sp-secs { border-top:1px solid var(--hairline); padding:2px 12px 8px 56px; }
 [data-skin="bear"] .bear-sp-sec { display:grid; grid-template-columns:minmax(200px, 1.4fr) 78px 120px 1fr; gap:var(--sp-2); padding:7px 0; border-top:1px solid var(--hairline); font-size:13px; line-height:20px; }
 [data-skin="bear"] .bear-sp-secs > .bear-sp-sec:first-child { border-top:none; }
