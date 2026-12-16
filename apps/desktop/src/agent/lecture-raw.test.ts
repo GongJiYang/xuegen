@@ -240,3 +240,60 @@ describe("lectureRawMarkdown — 学习卡（#555 1/7）", () => {
     );
   });
 });
+
+describe("lectureRawMarkdown — 学习卡审核（#555 2/7）", () => {
+  function reviewed(review: LessonCardView["review"]): string {
+    const base = message("assistant", "");
+    return render([
+      {
+        ...base,
+        toolCalls: [
+          {
+            toolCallId: "call_card",
+            toolName: "lesson_card",
+            argsSummary: "{}",
+            status: "success",
+            card: { n: 1, title: "乘积记号", covers: [], paragraphs: ["正文。"], terms: [], review },
+          },
+        ],
+      },
+    ]);
+  }
+
+  it("存疑卡片写出审核存疑和每一条问题", () => {
+    const output = reviewed({
+      verdict: "doubt",
+      issues: [
+        { claim: "上下限可以不同", book: "for every integer n ≥ m", fix: "同一组上下限 m、n" },
+        { claim: "0! = 0", book: "0! = 1", fix: "0! = 1" },
+      ],
+      model: "haiku-test",
+      same: false,
+    });
+    expect(output).toContain(
+      [
+        "正文。",
+        "",
+        "审核存疑：",
+        "- 「上下限可以不同」原书：for every integer n ≥ m；建议：同一组上下限 m、n",
+        "- 「0! = 0」原书：0! = 1；建议：0! = 1",
+      ].join("\n"),
+    );
+  });
+
+  it("已对照原书写出模型名", () => {
+    const output = reviewed({ verdict: "ok", issues: [], model: "haiku-test", same: false });
+    expect(output).toContain("正文。\n\n审核：已对照原书（haiku-test）");
+  });
+
+  it("没对照写出原因", () => {
+    const output = reviewed({
+      verdict: "unchecked",
+      issues: [],
+      reason: "卡片没有页码",
+      model: "haiku-test",
+      same: false,
+    });
+    expect(output).toContain("正文。\n\n审核：没对照（卡片没有页码）");
+  });
+});

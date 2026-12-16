@@ -574,3 +574,82 @@ describe("withStreamingAssistant", () => {
     expect(rebuilt.notes).toEqual(history.notes);
   });
 });
+
+describe("historyFromEntries lesson review (#555 2/7)", () => {
+  const cardCall = {
+    type: "message",
+    message: {
+      role: "assistant",
+      content: [
+        {
+          type: "toolCall",
+          id: "call_card",
+          name: "lesson_card",
+          arguments: { n: 1, title: "乘积记号", paragraphs: ["正文"], covers: [], terms: [] },
+        },
+      ],
+    },
+  };
+
+  const review = (verdict: "ok" | "doubt" | "unchecked", extra: Record<string, unknown> = {}) => ({
+    verdict,
+    issues: verdict === "doubt" ? [{ claim: "上下限不同", book: "同一组", fix: "改掉" }] : [],
+    ...(verdict === "unchecked" ? { reason: "卡片没有页码" } : {}),
+    model: "haiku-test",
+    same: false,
+    ...extra,
+  });
+
+  it("attaches a persisted review to the matching lesson_card", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        cardCall,
+        {
+          type: "custom",
+          customType: "xuegen.lesson-review",
+          data: { toolCallId: "call_card", review: review("doubt") },
+        },
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card?.review).toEqual(review("doubt"));
+  });
+
+  it("keeps the last review when the same card was reviewed more than once", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        cardCall,
+        {
+          type: "custom",
+          customType: "xuegen.lesson-review",
+          data: { toolCallId: "call_card", review: review("doubt") },
+        },
+        {
+          type: "custom",
+          customType: "xuegen.lesson-review",
+          data: { toolCallId: "call_card", review: review("ok") },
+        },
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card?.review).toEqual(review("ok"));
+  });
+
+  it("skips malformed or unrelated custom entries", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        cardCall,
+        { type: "custom", customType: "xuegen.lesson-review", data: { toolCallId: "call_card", review: { verdict: "ok" } } },
+        { type: "custom", customType: "other", data: { toolCallId: "call_card", review: review("ok") } },
+        { type: "custom", customType: "xuegen.lesson-review", data: { review: review("ok") } },
+        { type: "custom", customType: "xuegen.lesson-review", data: { toolCallId: "missing", review: review("ok") } },
+        null,
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card?.review).toBeUndefined();
+  });
+});

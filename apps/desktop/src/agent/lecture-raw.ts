@@ -30,13 +30,25 @@ interface Section {
   text: string;
 }
 
-function cardMarkdown(card: LessonCardView): string {
+export function cardMarkdown(card: LessonCardView): string {
   const meta: string[] = [];
   if (card.section !== undefined) meta.push(card.section);
   if (card.pages !== undefined) meta.push(`原书 pp.${card.pages.from}–${card.pages.to}`);
   const suffix = meta.length > 0 ? `（${meta.join(" · ")}）` : "";
   const lines = [`### 第 ${card.n} 张 · ${card.title}${suffix}`, "", card.paragraphs.join("\n\n")];
   if (card.check !== undefined) lines.push("", `小题：${card.check}`);
+  if (card.review !== undefined) {
+    if (card.review.verdict === "doubt") {
+      lines.push("", "审核存疑：");
+      for (const issue of card.review.issues) {
+        lines.push(`- 「${issue.claim}」原书：${issue.book}；建议：${issue.fix}`);
+      }
+    } else if (card.review.verdict === "ok") {
+      lines.push("", `审核：已对照原书（${card.review.model}）`);
+    } else {
+      lines.push("", `审核：没对照（${card.review.reason ?? ""}）`);
+    }
+  }
   return lines.join("\n");
 }
 

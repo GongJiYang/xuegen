@@ -40,6 +40,7 @@ describe("isHostToAgentMessage", () => {
       { type: "route-read", requestId: "r1", slug: "my-plan", text: "计划正文" },
       { type: "route-read", requestId: "r1", slug: "c1", path: "/tmp/plan.md" },
       { type: "route-read", requestId: "r1", slug: "c1", path: "C:\\plans\\plan.md" },
+      { type: "lesson-call", requestId: "r1", kind: "review", toolCallId: "call_1" },
     ];
     for (const message of valid) {
       expect(isHostToAgentMessage(message)).toBe(true);
@@ -78,6 +79,8 @@ describe("isHostToAgentMessage", () => {
       { type: "route-read", requestId: "r1", slug: "my-plan", text: "" },
       { type: "route-read", requestId: "r1", slug: "my-plan", text: "a".repeat(200001) },
       { type: "route-read", requestId: "", slug: "my-plan", text: "计划" },
+      { type: "lesson-call", requestId: "r1", kind: "other", toolCallId: "call_1" },
+      { type: "lesson-call", requestId: "r1", kind: "review" },
     ];
     for (const message of invalid) {
       expect(isHostToAgentMessage(message)).toBe(false);

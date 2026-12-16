@@ -13,6 +13,7 @@
  * sees the summary plus the kept messages, not this full transcript.
  */
 
+import { lessonReviewFrom } from "../shared/lesson-calls.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
 import {
   resultTextOf,
@@ -101,6 +102,28 @@ function applyToolResult(restored: RestoredEntry[], value: unknown): void {
       status: result.isError === true ? "error" : "success",
       resultText: resultTextOf(value),
     };
+    restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
+    return;
+  }
+}
+
+
+function applyLessonReview(restored: RestoredEntry[], value: unknown): void {
+  const record = value as { customType?: unknown; data?: unknown } | null | undefined;
+  if (!record || record.customType !== "xuegen.lesson-review") return;
+  const data = record.data as { toolCallId?: unknown; review?: unknown } | null | undefined;
+  if (!data || typeof data.toolCallId !== "string") return;
+  const review = lessonReviewFrom(data.review);
+  if (review === null) return;
+  for (let index = restored.length - 1; index >= 0; index -= 1) {
+    const entry = restored[index];
+    if (!entry) continue;
+    const callIndex = entry.message.toolCalls.findIndex((call) => call.toolCallId === data.toolCallId);
+    if (callIndex === -1) continue;
+    const existing = entry.message.toolCalls[callIndex];
+    if (!existing || existing.card === undefined) return;
+    const toolCalls = [...entry.message.toolCalls];
+    toolCalls[callIndex] = { ...existing, card: { ...existing.card, review } };
     restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
     return;
   }
@@ -231,6 +254,10 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
     if (!record) return;
     if (record.type === "compaction") {
       notePositions.push(restored.length);
+      return;
+    }
+    if (record.type === "custom") {
+      applyLessonReview(restored, entry);
       return;
     }
     if (record.type !== "message") return;

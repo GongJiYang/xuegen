@@ -1,4 +1,5 @@
 import { clip, textOf } from "./clip.js";
+import type { LessonReview } from "./lesson-calls.js";
 
 export interface LessonCardView {
   n: number;
@@ -9,6 +10,7 @@ export interface LessonCardView {
   paragraphs: string[];
   check?: string | undefined;
   terms: string[];
+  review?: LessonReview | undefined;
 }
 
 const N_MAX = 60;
@@ -44,7 +46,7 @@ function pagesFrom(value: unknown): { from: number; to: number } | null {
   if (typeof from !== "number" || typeof to !== "number") return null;
   if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
   if (from < 1 || to < 1 || from > to) return null;
-  if (to - from > PAGE_SPAN_MAX) return null;
+  if (to - from + 1 > PAGE_SPAN_MAX) return null;
   return { from, to };
 }
 

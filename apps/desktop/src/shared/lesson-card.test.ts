@@ -140,7 +140,7 @@ describe("cardFromArgs", () => {
       expect(view, JSON.stringify(pages)).not.toBeNull();
       expect(view !== null && "pages" in view, JSON.stringify(pages)).toBe(false);
     }
-    expect(cardFromArgs(base({ pages: { from: 10, to: 20 } }))?.pages).toEqual({ from: 10, to: 20 });
+    expect(cardFromArgs(base({ pages: { from: 10, to: 19 } }))?.pages).toEqual({ from: 10, to: 19 });
     expect(cardFromArgs(base({ pages: { from: 7, to: 7 } }))?.pages).toEqual({ from: 7, to: 7 });
   });
 
@@ -158,5 +158,18 @@ describe("cardFromArgs", () => {
     const view = cardFromArgs(base({ section: "   ", check: "" }));
     expect(view !== null && "section" in view).toBe(false);
     expect(view !== null && "check" in view).toBe(false);
+  });
+});
+
+describe("cardFromArgs — pages 跨度按页数算（#555 2/7）", () => {
+  it("41–50 共 10 页保留", () => {
+    const view = cardFromArgs(base({ pages: { from: 41, to: 50 } }));
+    expect(view?.pages).toEqual({ from: 41, to: 50 });
+  });
+
+  it("41–51 共 11 页丢掉", () => {
+    const view = cardFromArgs(base({ pages: { from: 41, to: 51 } }));
+    expect(view).not.toBeNull();
+    expect(view !== null && "pages" in view).toBe(false);
   });
 });

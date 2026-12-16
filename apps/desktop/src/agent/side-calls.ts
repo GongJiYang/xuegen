@@ -1,0 +1,141 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { convertToLlm, serializeConversation, type AgentSession } from "@earendil-works/pi-coding-agent";
+import type { ExerciseRequest } from "../shared/exercise.js";
+import type { LessonCallRequest } from "../shared/lesson-calls.js";
+import { cardFromArgs, type LessonCardView } from "../shared/lesson-card.js";
+import type { AgentToHostEvent, SessionRole } from "../shared/protocol.js";
+import type { RouteReadRequest } from "../shared/route-read.js";
+import { bookText as readBookText } from "./book-text.js";
+import { runExercise } from "./exercise.js";
+import { modelComplete, sessionComplete } from "./exercise-complete.js";
+import { readVaultRoot } from "./guard/facts.js";
+import { runLessonReview } from "./lesson-review.js";
+import { pickReviewModel, readReviewModel } from "./lesson-review-model.js";
+import { runRouteRead } from "./route-read.js";
+import { routeReadDeps } from "./route-read-io.js";
+import { findModel, listAvailableModels } from "./session.js";
+
+export interface SideCallContext {
+  session: AgentSession | null;
+  role: SessionRole;
+  home: string;
+  post(event: AgentToHostEvent): void;
+}
+
+export function findLessonCard(session: AgentSession, toolCallId: string): LessonCardView | null {
+  for (const entry of session.sessionManager.getBranch()) {
+    const record = entry as { type?: unknown; message?: { role?: unknown; content?: unknown } };
+    if (record.type !== "message" || record.message?.role !== "assistant") continue;
+    const content = record.message.content;
+    if (!Array.isArray(content)) continue;
+    for (const block of content) {
+      if (typeof block !== "object" || block === null) continue;
+      const call = block as { type?: unknown; id?: unknown; name?: unknown; arguments?: unknown };
+      if (call.type !== "toolCall" || call.id !== toolCallId || call.name !== "lesson_card") continue;
+      return cardFromArgs(call.arguments);
+    }
+  }
+  return null;
+}
+
+async function readCourseText(vault: string | null, role: SessionRole): Promise<string | null> {
+  if (vault === null || role.kind !== "course") return null;
+  try {
+    return await readFile(join(vault, "wiki", "courses", `${role.slug}.md`), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+export async function exerciseCall(request: ExerciseRequest, ctx: SideCallContext): Promise<void> {
+  const session = ctx.session;
+  if (!session || (request.sessionId !== undefined && request.sessionId !== session.sessionId)) {
+    ctx.post({ type: "exercise-reply", requestId: request.requestId, ok: false, error: "会话已切换" });
+    return;
+  }
+  const reply = await runExercise(request, {
+    transcript: () => serializeConversation(convertToLlm(session.messages)),
+    complete: sessionComplete(session),
+  });
+  ctx.post(reply);
+}
+
+export async function routeReadCall(request: RouteReadRequest, ctx: SideCallContext): Promise<void> {
+  const session = ctx.session;
+  if (!session) {
+    ctx.post({ type: "route-read-reply", requestId: request.requestId, ok: false, error: "会话尚未就绪" });
+    return;
+  }
+  const vault = readVaultRoot(ctx.home);
+  if (vault === null) {
+    ctx.post({
+      type: "route-read-reply",
+      requestId: request.requestId,
+      ok: false,
+      error: "还没有设置学习库",
+    });
+    return;
+  }
+  ctx.post(await runRouteRead(request, routeReadDeps(session, vault)));
+}
+
+export async function lessonCall(request: LessonCallRequest, ctx: SideCallContext): Promise<void> {
+  const fail = (error: string): void => {
+    ctx.post({
+      type: "lesson-call-reply",
+      requestId: request.requestId,
+      toolCallId: request.toolCallId,
+      ok: false,
+      error,
+    });
+  };
+  const session = ctx.session;
+  if (!session || (request.sessionId !== undefined && request.sessionId !== session.sessionId)) {
+    fail("会话已切换");
+    return;
+  }
+  if (findLessonCard(session, request.toolCallId) === null) {
+    fail("找不到这张卡");
+    return;
+  }
+  let modelInfo: { id: string; same: boolean };
+  let complete: (systemPrompt: string, user: string) => Promise<string>;
+  try {
+    const { models } = await listAvailableModels(session);
+    const picked = pickReviewModel(models, session.model, readReviewModel(ctx.home));
+    if (picked === null) {
+      fail("没有可用的审核模型");
+      return;
+    }
+    const model = findModel(session, picked.provider, picked.id);
+    if (model === undefined) {
+      fail(`找不到审核模型 ${picked.provider}/${picked.id}`);
+      return;
+    }
+    modelInfo = { id: picked.id, same: picked.same };
+    complete = modelComplete(session, model);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  const vault = readVaultRoot(ctx.home);
+  const course = await readCourseText(vault, ctx.role);
+  const reply = await runLessonReview(request, {
+    findCard: (toolCallId) => findLessonCard(session, toolCallId),
+    courseText: () => course,
+    bookText: (book, from, to) =>
+      vault === null
+        ? Promise.resolve({ ok: false, reason: "读不到库的位置（wiki.json 缺失或没有 root）" })
+        : readBookText(vault, book, from, to),
+    complete,
+    model: modelInfo,
+    save: (review) => {
+      session.sessionManager.appendCustomEntry("xuegen.lesson-review", {
+        toolCallId: request.toolCallId,
+        review,
+      });
+    },
+  });
+  ctx.post(reply);
+}
