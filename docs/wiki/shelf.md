@@ -151,7 +151,7 @@ order: 50
 ## 课后读
 
 **在哪、怎么用**：今日卡「阅读」组的「课后读 · …」行（`strings.control.card.afterReadPrefix`），点「读完了」（`afterRead`）勾掉，10 秒内还能「撤销」（`undo`）；右侧「陪读 →」也可以开陪读。未读项也出现在计划本「课后读」道（`planbook.lanes.after`）。书房不显示课后读（课后读跟着课走，在课程页和总控里看）（`apps/desktop/src/renderer/core/strings.ts:305-307`、`apps/desktop/src/renderer/core/strings.ts:338-353`、`apps/desktop/src/renderer/core/board/control-card.ts:231-303`、`apps/desktop/src/renderer/core/board/planbook-items.ts:108-128`、`apps/desktop/src/renderer/core/board/panel.ts:165`）。
-**会发生什么**：勾「读完了」先等 10 秒撤销窗，再调 `course.afterDone` → `course-after.mjs done`，只改课程页 `## 课后读` 那一行（末尾加「读于 YYYY-MM-DD」），jj 提交就是记录；不算读完一段、不调模型。课讲完后由收课把条目写进课程页（当天读这一节全部页，超 20 页拆到第二天）；读过的页照读不跳，今日卡读到那几页会提一句（`apps/desktop/src/renderer/core/board/use-control-card.ts:121-176`、`apps/desktop/src/main/data/course-after-done.ts`、`skills/reading/SKILL.md:45`）。
+**会发生什么**：勾「读完了」先等 10 秒撤销窗，再调 `course.afterDone` → `course-after.mjs done`，只改课程页 `## 课后读` 那一行（末尾加「读于 YYYY-MM-DD」），jj 提交就是记录；不算读完一段、不调模型。课讲完后由收课把条目写进课程页（今天课上讲到的那几页，当天读）；读过的页照读不跳，今日卡读到那几页会提一句（`apps/desktop/src/renderer/core/board/use-control-card.ts:121-176`、`apps/desktop/src/main/data/course-after-done.ts`、`skills/reading/SKILL.md:45`）。
 **规则与限制**：
 - 撤销窗 10 秒（`UNDO_WINDOW_MS = 10_000`，`apps/desktop/src/renderer/core/board/use-control-card.ts:36`）。
 - 行来自计划本某天的到期阅读 + 课程页 `## 课后读` 里更早的未勾行，按课程 slug 合并（`apps/desktop/src/renderer/core/board/control-card.ts:231-303`）；写入只走 `course.afterDone`（`apps/desktop/src/main/data/handler.ts:148`、`apps/desktop/src/main/data/course-after-done.ts`）。

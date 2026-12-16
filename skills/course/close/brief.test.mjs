@@ -143,24 +143,24 @@ test("recordId：课程页与 records 里今天的最大编号 + 1；两条记�
   assert.deepEqual(b.records, { count: 2, archiveAfterThis: true });
 });
 
-test("周期：cycleWeek 与 afterRead——当天读整节，超 20 页拆到第二天", async (t) => {
+test("周期：cycleWeek 与 afterRead——课后读给这节各小节页码候选，日期今天", async (t) => {
   const f = await makeVault({ cycle: true });
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const m = await stage(f, PAGE());
   assert.equal((await closeBrief(f.staging, m, "2026-11-16")).cycleWeek, 2);
   assert.deepEqual((await closeBrief(f.staging, m, "2026-11-16")).afterRead, {
     date: "2026-11-16",
-    parts: [
-      { label: "§3.3", pages: "108–122", date: "2026-11-16" },
-      { label: "§3.4", pages: "123–136", date: "2026-11-17" },
+    sections: [
+      { label: "§3.3", pages: "108–122" },
+      { label: "§3.4", pages: "123–136" },
     ],
-    reason: "当天学完当天读",
+    reason: "今天讲到哪几页就读哪几页",
   });
   const done = await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3\n"));
   assert.deepEqual((await closeBrief(f.staging, done, "2026-11-19")).afterRead, {
     date: "2026-11-19",
-    parts: [{ label: "§3.4", pages: "123–136", date: "2026-11-19" }],
-    reason: "当天学完当天读",
+    sections: [{ label: "§3.4", pages: "123–136" }],
+    reason: "今天讲到哪几页就读哪几页",
   });
   assert.equal((await closeBrief(f.staging, done, "2026-11-21")).afterRead.date, "2026-11-21");
 });
@@ -172,18 +172,32 @@ test("afterRead：没链书、目录缺这节给原因；不是主课 → null",
   const noBookBrief = await closeBrief(f.staging, await stage(f, noBook), "2026-11-16");
   assert.deepEqual(noBookBrief.afterRead, {
     date: "2026-11-16",
-    parts: [],
+    sections: [],
     reason: "这门课没链书",
   });
   const noSection = PAGE().replace("Ch3 §3.3–3.4：多重量词", "第 3 课");
   const noSectionBrief = await closeBrief(f.staging, await stage(f, noSection), "2026-11-16");
   assert.deepEqual(noSectionBrief.afterRead, {
     date: "2026-11-16",
-    parts: [],
+    sections: [],
     reason: "目录里没有这节的页码",
   });
   const extra = { kind: "close", vault: f.vault, slug: "extra", subject: "x", base: {} };
   assert.equal((await closeBrief(f.staging, extra, "2026-11-16")).afterRead, null);
+});
+
+test("afterRead：超过 20 页的节不拆、仍是一项，日期只给今天", async (t) => {
+  const f = await makeVault({ cycle: true });
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  await writeFile(
+    join(f.vault, "wiki", "shelf", "epp-book.md"),
+    "# Epp 离散数学\n\n## 目录\n\n- Ch3 量化命题逻辑 · pp.108–159\n  - §3.3 量词 · pp.108–140\n",
+  );
+  assert.deepEqual((await closeBrief(f.staging, await stage(f, PAGE()), "2026-11-16")).afterRead, {
+    date: "2026-11-16",
+    sections: [{ label: "§3.3", pages: "108–140" }],
+    reason: "今天讲到哪几页就读哪几页",
+  });
 });
 
 test("afterRead：今天没有要上的课 → 原因写今天没课，不再报目录缺页码", async (t) => {
@@ -194,7 +208,7 @@ test("afterRead：今天没有要上的课 → 原因写今天没课，不再报
   assert.equal(b.lesson, null);
   assert.deepEqual(b.afterRead, {
     date: "2026-11-21",
-    parts: [],
+    sections: [],
     reason: "今天没有要上的课",
   });
 });
@@ -270,11 +284,11 @@ test("openBrief：今天这节、下一节、角色、Key Facts、Next Session�
   assert.equal(b.preferences.subject, "- 先讲例子\n- 少用公式");
   assert.deepEqual(b.afterRead, {
     date: "2026-11-16",
-    parts: [
-      { label: "§3.3", pages: "108–122", date: "2026-11-16" },
-      { label: "§3.4", pages: "123–136", date: "2026-11-17" },
+    sections: [
+      { label: "§3.3", pages: "108–122" },
+      { label: "§3.4", pages: "123–136" },
     ],
-    reason: "当天学完当天读",
+    reason: "今天讲到哪几页就读哪几页",
   });
   assert.equal(b.book, "epp-book");
 });
