@@ -72,7 +72,7 @@ test("subjectCandidates：书房按 frontmatter 认书、库里 PDF 跳过书房
       ref: null,
       registered: true,
       hasToc: true,
-      lessons: 4,
+      lessons: 8,
     },
     {
       title: "B",

@@ -10,7 +10,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { PAGES_PER_LESSON, draftReport, estimateLessons, parseDraft } from "./plan-draft.mjs";
+import { DIFFICULTY_FACTORS, LESSON_BUDGET, draftReport, estimateLessons, parseDraft } from "./plan-draft.mjs";
 import { parseCycle } from "../cycle-plan/cycle.mjs";
 
 const run = promisify(execFile);
@@ -93,6 +93,39 @@ const effectiveC = [
 
 const bigChapter = [{ label: "ChX", title: "Big", from: 1, to: 100, sections: [] }];
 
+const pairOfTwenty = [
+  {
+    label: "Ch1",
+    title: "Pair",
+    from: 1,
+    to: 40,
+    sections: [
+      { label: "§1.1", title: "A", from: 1, to: 20 },
+      { label: "§1.2", title: "B", from: 21, to: 40 },
+    ],
+  },
+];
+
+const hardSection = [
+  {
+    label: "Ch3",
+    title: "Hard",
+    from: 1,
+    to: 24,
+    sections: [{ label: "§3.1", title: "Proofs", from: 1, to: 24 }],
+  },
+];
+
+const longSection = [
+  {
+    label: "Ch4",
+    title: "Long",
+    from: 1,
+    to: 80,
+    sections: [{ label: "§4.1", title: "Long", from: 1, to: 80 }],
+  },
+];
+
 const CYCLE = `---
 cycle: C1
 start: 2026-11-06
@@ -170,43 +203,79 @@ function baseDraft(overrides = {}) {
 
 // ---- 1 / 2 / 3：estimateLessons ----
 
-test("PAGES_PER_LESSON 是 40", () => {
-  assert.equal(PAGES_PER_LESSON, 40);
+test("LESSON_BUDGET 是 30", () => {
+  assert.equal(LESSON_BUDGET, 30);
 });
 
-test("estimateLessons：Sedgewick Ch1 按 40 页上限逐节切开", () => {
+test("DIFFICULTY_FACTORS 是 light 0.7 / normal 1.0 / hard 1.3", () => {
+  assert.deepEqual(DIFFICULTY_FACTORS, { light: 0.7, normal: 1.0, hard: 1.3 });
+});
+
+test("estimateLessons：Sedgewick Ch1 按 30 当量页逐节切开", () => {
   assert.deepEqual(estimateLessons(sedgewick, ["Ch1"]), [
-    { id: "D1", title: "Ch1 §1.1", from: 4, to: 37 },
-    { id: "D2", title: "Ch1 §1.2", from: 38, to: 73 },
-    { id: "D3", title: "Ch1 §1.3", from: 74, to: 107 },
-    { id: "D4", title: "Ch1 §1.4", from: 108, to: 135 },
-    { id: "D5", title: "Ch1 §1.5", from: 136, to: 151 },
+    { id: "D1", title: "Ch1 §1.1", from: 4, to: 37, weight: 34 },
+    { id: "D2", title: "Ch1 §1.2", from: 38, to: 73, weight: 36 },
+    { id: "D3", title: "Ch1 §1.3", from: 74, to: 107, weight: 34 },
+    { id: "D4", title: "Ch1 §1.4", from: 108, to: 135, weight: 28 },
+    { id: "D5", title: "Ch1 §1.5", from: 136, to: 151, weight: 16 },
   ]);
 });
 
-test("estimateLessons：Sedgewick Ch2 连续节合到 40 页为止", () => {
+test("estimateLessons：Sedgewick Ch2 连续节合到 30 当量页为止", () => {
   assert.deepEqual(estimateLessons(sedgewick, ["Ch2"]), [
-    { id: "D1", title: "Ch2 §2.1–2.2", from: 153, to: 181 },
-    { id: "D2", title: "Ch2 §2.3–2.4", from: 182, to: 213 },
-    { id: "D3", title: "Ch2 §2.5", from: 214, to: 226 },
+    { id: "D1", title: "Ch2 §2.1–2.2", from: 153, to: 181, weight: 29 },
+    { id: "D2", title: "Ch2 §2.3", from: 182, to: 194, weight: 13 },
+    { id: "D3", title: "Ch2 §2.4", from: 195, to: 213, weight: 19 },
+    { id: "D4", title: "Ch2 §2.5", from: 214, to: 226, weight: 13 },
   ]);
 });
 
 test("estimateLessons：无节章 34 页一次课；100 页平分成 3 次、最后到章末", () => {
   assert.deepEqual(estimateLessons(effectiveC, ["Ch2"]), [
-    { id: "D1", title: "Ch2", from: 13, to: 46 },
+    { id: "D1", title: "Ch2", from: 13, to: 46, weight: 34 },
   ]);
   assert.deepEqual(estimateLessons(bigChapter, null), [
-    { id: "D1", title: "ChX（1/3）", from: 1, to: 34 },
-    { id: "D2", title: "ChX（2/3）", from: 35, to: 67 },
-    { id: "D3", title: "ChX（3/3）", from: 68, to: 100 },
+    { id: "D1", title: "ChX（1/3）", from: 1, to: 34, weight: 34 },
+    { id: "D2", title: "ChX（2/3）", from: 35, to: 67, weight: 33 },
+    { id: "D3", title: "ChX（3/3）", from: 68, to: 100, weight: 33 },
   ]);
 });
 
 test("estimateLessons：chapters 只给 Ch2 就只有 Ch2 的课次", () => {
   const lessons = estimateLessons(sedgewick, ["Ch2"]);
-  assert.equal(lessons.length, 3);
+  assert.equal(lessons.length, 4);
   assert.ok(lessons.every((lesson) => lesson.title.startsWith("Ch2")));
+});
+
+test("estimateLessons：两节各 20 页全 normal 切两次；bookFactor 0.65 合成一次 weight 26", () => {
+  assert.deepEqual(estimateLessons(pairOfTwenty, null), [
+    { id: "D1", title: "Ch1 §1.1", from: 1, to: 20, weight: 20 },
+    { id: "D2", title: "Ch1 §1.2", from: 21, to: 40, weight: 20 },
+  ]);
+  assert.deepEqual(estimateLessons(pairOfTwenty, null, { bookFactor: 0.65 }), [
+    { id: "D1", title: "Ch1 §1.1–1.2", from: 1, to: 40, weight: 26 },
+  ]);
+});
+
+test("estimateLessons：单节 24 页 hard 当量 31.2，单独一次课 weight 31", () => {
+  assert.deepEqual(estimateLessons(hardSection, null, { difficulty: { "§3.1": "hard" } }), [
+    { id: "D1", title: "Ch3 §3.1", from: 1, to: 24, weight: 31 },
+  ]);
+});
+
+test("estimateLessons：单节 80 页拆 3 次、页码平分、最后到节末", () => {
+  assert.deepEqual(estimateLessons(longSection, null), [
+    { id: "D1", title: "Ch4 §4.1（1/3）", from: 1, to: 27, weight: 27 },
+    { id: "D2", title: "Ch4 §4.1（2/3）", from: 28, to: 54, weight: 27 },
+    { id: "D3", title: "Ch4 §4.1（3/3）", from: 55, to: 80, weight: 26 },
+  ]);
+});
+
+test("estimateLessons：difficulty 只给章标签，该章各节按 light 0.7 算", () => {
+  assert.deepEqual(estimateLessons(sedgewick, ["Ch2"], { difficulty: { Ch2: "light" } }), [
+    { id: "D1", title: "Ch2 §2.1–2.3", from: 153, to: 194, weight: 29 },
+    { id: "D2", title: "Ch2 §2.4–2.5", from: 195, to: 226, weight: 22 },
+  ]);
 });
 
 // ---- 4：draftReport ----
@@ -238,6 +307,18 @@ test("draftReport：截止太近、now 撞主攻日都报出来，周六低强�
   assert.ok(!sat.problems.some((problem) => problem.includes("主攻日")), sat.problems.join("\n"));
 });
 
+test("draftReport：草稿带 bookFactor / difficulty 时按加权切课次", () => {
+  const weighted = draftReport(
+    baseDraft({ toc: pairOfTwenty, bookFactor: 0.65, difficulty: { Ch1: "normal" } }),
+    { today: "2026-11-06", cycle: null },
+  );
+  assert.equal(weighted.lessons.length, 1);
+  assert.equal(weighted.lessons[0].weight, 26);
+
+  const plain = draftReport(baseDraft({ toc: pairOfTwenty }), { today: "2026-11-06", cycle: null });
+  assert.equal(plain.lessons.length, 2);
+});
+
 // ---- 5：parseDraft ----
 
 test("parseDraft：缺 days / place 非法 / route 缺 routeCycle 都抛错并带字段名", () => {
@@ -250,6 +331,21 @@ test("parseDraft：缺 days / place 非法 / route 缺 routeCycle 都抛错并�
 
   const noCycle = baseDraft({ place: "route", routeCycle: null });
   assert.throws(() => parseDraft(JSON.stringify(noCycle), "x.json"), /routeCycle/);
+});
+
+test("parseDraft：bookFactor 越界、difficulty 值不认识都抛错并带字段名", () => {
+  assert.throws(
+    () => parseDraft(JSON.stringify(baseDraft({ bookFactor: 2 })), "x.json"),
+    /bookFactor 要在 0\.3–1\.5/,
+  );
+  assert.throws(
+    () => parseDraft(JSON.stringify(baseDraft({ bookFactor: "0.8" })), "x.json"),
+    /bookFactor 要在 0\.3–1\.5/,
+  );
+  assert.throws(
+    () => parseDraft(JSON.stringify(baseDraft({ difficulty: { "§5.2": "medium" } })), "x.json"),
+    /difficulty 里 §5\.2 的难度不认识：medium/,
+  );
 });
 
 // ---- 6：CLI list ----
@@ -283,7 +379,7 @@ test("accept route：资料表插在 Log 前、Cycles 不动、草稿删除；�
   assert.equal(out.ok, true);
   assert.equal(out.place, "route");
   assert.equal(out.subject, "计算理论");
-  assert.equal(out.lessons, 8);
+  assert.equal(out.lessons, 9);
   assert.ok([ "ok", "skipped" ].includes(out.jj) || String(out.jj).startsWith("failed:"));
 
   const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
@@ -292,7 +388,7 @@ test("accept route：资料表插在 Log 前、Cycles 不动、草稿删除；�
   assert.ok(text.includes(ROUTE.slice(ROUTE.indexOf("## Cycles"), ROUTE.indexOf("## Log"))), "Cycles 表逐字不变");
   assert.match(
     text,
-    /\| 计算理论 \| C3 \| 计算理论导引（Sipser）· raw\/library\/theory-of-computation\/sipser\.pdf \| 书里的习题 \| 约 8 次课 \|/,
+    /\| 计算理论 \| C3 \| 计算理论导引（Sipser）· raw\/library\/theory-of-computation\/sipser\.pdf \| 书里的习题 \| 约 9 次课 \|/,
   );
   assert.equal(existsSync(join(vault, "wiki", "plans", ".drafts", "sipser.json")), false);
 

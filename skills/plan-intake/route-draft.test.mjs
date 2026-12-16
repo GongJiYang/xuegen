@@ -312,9 +312,9 @@ test("CLI：show 估算课次，accept 只写 route.md 的周期表 / 资料表 
 
   const shown = await jsonP(["show", vault, "cs-v19", "--today", "2026-12-08"]);
   const algo = shown.materials.find((item) => item.subject === "数据结构与算法");
-  assert.equal(algo.lessons, 4);
+  assert.equal(algo.lessons, 8);
   assert.equal(algo.cycle, "C2");
-  assert.equal(algo.weeks, 2);
+  assert.equal(algo.weeks, 4);
 
   const accepted = await jsonP(["accept", vault, "cs-v19", "--today", "2026-12-08"]);
   assert.equal(accepted.ok, true);
@@ -322,7 +322,7 @@ test("CLI：show 估算课次，accept 只写 route.md 的周期表 / 资料表 
   assert.ok([ "ok", "skipped" ].includes(accepted.jj) || String(accepted.jj).startsWith("failed:"));
 
   const text = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8");
-  assert.match(text, /^\| 数据结构与算法 \| C2 \| 算法（第 4 版）· \[\[shelf\/algo\]\] \| 书里的习题 \| 约 4 次课 \|$/m);
+  assert.match(text, /^\| 数据结构与算法 \| C2 \| 算法（第 4 版）· \[\[shelf\/algo\]\] \| 书里的习题 \| 约 8 次课 \|$/m);
   assert.match(text, /^\| 计算理论 \| C3 \| Sipser 计算理论导引· raw\/library\/计算理论\/sipser\.pdf \| 书里的习题 \| 待估 \|$/m);
   assert.match(text, /^- 2026-12-08: 导入路线《计算机知识体系 v19》：新排 3 个周期，资料 2 门$/m);
   assert.equal(existsSync(join(vault, "wiki", "plans", ".routes", "cs-v19.json")), false);
@@ -472,7 +472,7 @@ test("CLI：set-material 写进草稿、show 按书页目录算课次；unset-ma
 
   const shown = await jsonP(["show", vault, "current-route", "--today", "2026-12-08"]);
   const algo = shown.materials.find((item) => item.subject === "数据结构与算法");
-  assert.equal(algo.lessons, 4);
+  assert.equal(algo.lessons, 8);
   assert.equal(algo.cycle, "C2");
 
   const unset = await jsonP(["unset-material", vault, "current-route", "--subject", "数据结构与算法"]);
@@ -716,7 +716,7 @@ test("CLI：candidates 列出书房和库里的资料；缺 --subject 退出 2",
   assert.deepEqual(data.items.map((item) => item.title), ["算法（第 4 版）", "B"]);
 
   const text = await p(["candidates", vault, "--subject", "数据结构与算法"]);
-  assert.match(text.stdout, /^《算法（第 4 版）》 · 书房有 · 有目录 · 约 4 次课$/m);
+  assert.match(text.stdout, /^《算法（第 4 版）》 · 书房有 · 有目录 · 约 8 次课$/m);
   assert.match(text.stdout, /^《B》 · 库里有 · 没登记$/m);
 
   const missing = await p(["candidates", vault], { expectFail: true });

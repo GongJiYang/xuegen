@@ -15,7 +15,8 @@ import { parseToc } from "../reading/book-toc.mjs";
 import { findCycle, loadCycles, parseRoute } from "../cycle-plan/cycle.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
-export const PAGES_PER_LESSON = 40;
+export const LESSON_BUDGET = 30;
+export const DIFFICULTY_FACTORS = { light: 0.7, normal: 1.0, hard: 1.3 };
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const WEEKDAY_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const PLACES = ["route", "now", "shelf"];
@@ -122,6 +123,23 @@ export function parseDraft(text, name = "草稿") {
       }
     }
   }
+  if (data.bookFactor !== null && data.bookFactor !== undefined) {
+    const factor = data.bookFactor;
+    if (typeof factor !== "number" || !Number.isFinite(factor) || factor < 0.3 || factor > 1.5) {
+      throw new Error(`${name} 的 bookFactor 要在 0.3–1.5`);
+    }
+  }
+  if (data.difficulty !== null && data.difficulty !== undefined) {
+    const table = data.difficulty;
+    if (typeof table !== "object" || Array.isArray(table)) {
+      throw new Error(`${name} 的 difficulty 必须是对象`);
+    }
+    for (const [key, value] of Object.entries(table)) {
+      if (!Object.hasOwn(DIFFICULTY_FACTORS, value)) {
+        throw new Error(`${name} 的 difficulty 里 ${key} 的难度不认识：${value}`);
+      }
+    }
+  }
   if (data.practice !== null && data.practice !== undefined && !PRACTICES.includes(data.practice)) {
     throw new Error(`${name} 的 practice 不认识：${data.practice}`);
   }
@@ -140,51 +158,61 @@ function sectionTitle(chapter, sections) {
 }
 
 /** 按目录估课次；chapters 为 null 表示全部章，按目录顺序。 */
-export function estimateLessons(toc, chapters) {
+export function estimateLessons(toc, chapters, options = {}) {
   const list = Array.isArray(toc) ? toc : [];
+  const bookFactor = options.bookFactor ?? 1;
+  const difficulty = options.difficulty ?? {};
   const wanted = chapters === null || chapters === undefined ? null : new Set(chapters);
   const picked = list.filter((chapter) => wanted === null || wanted.has(chapter.label));
   const lessons = [];
   let seq = 0;
-  const push = (title, from, to) => {
+  const push = (title, from, to, weight) => {
     seq += 1;
-    lessons.push({ id: `D${seq}`, title, from, to });
+    lessons.push({ id: `D${seq}`, title, from, to, weight: Math.round(weight) });
+  };
+  const factorOf = (sectionLabel, chapterLabel) =>
+    bookFactor * DIFFICULTY_FACTORS[difficulty[sectionLabel] ?? difficulty[chapterLabel] ?? "normal"];
+  const split = (title, from, to, weight, factor) => {
+    const pages = to - from + 1;
+    const n = Math.max(1, Math.round(weight / LESSON_BUDGET));
+    const base = Math.floor(pages / n);
+    const extra = pages % n;
+    let cursor = from;
+    for (let i = 0; i < n; i += 1) {
+      const size = base + (i < extra ? 1 : 0);
+      const end = i === n - 1 ? to : cursor + size - 1;
+      push(n === 1 ? title : `${title}（${i + 1}/${n}）`, cursor, end, size * factor);
+      cursor = end + 1;
+    }
   };
   for (const chapter of picked) {
     const sections = Array.isArray(chapter.sections) ? chapter.sections : [];
     if (sections.length > 0) {
       let group = [];
-      let pages = 0;
+      let groupWeight = 0;
       const flush = () => {
         if (group.length === 0) return;
-        push(sectionTitle(chapter, group), group[0].from, group[group.length - 1].to);
+        push(sectionTitle(chapter, group), group[0].from, group[group.length - 1].to, groupWeight);
         group = [];
-        pages = 0;
+        groupWeight = 0;
       };
       for (const section of sections) {
-        const size = sectionPages(section);
-        if (group.length > 0 && pages + size > PAGES_PER_LESSON) flush();
+        const factor = factorOf(section.label, chapter.label);
+        const weight = sectionPages(section) * factor;
+        if (group.length > 0 && groupWeight + weight > LESSON_BUDGET) flush();
+        if (weight > LESSON_BUDGET) {
+          split(`${chapter.label} ${section.label}`, section.from, section.to, weight, factor);
+          continue;
+        }
         group.push(section);
-        pages += size;
+        groupWeight += weight;
       }
       flush();
       continue;
     }
     const pages = chapter.to - chapter.from + 1;
-    const n = Math.max(1, Math.round(pages / PAGES_PER_LESSON));
-    if (n === 1) {
-      push(chapter.label, chapter.from, chapter.to);
-      continue;
-    }
-    const base = Math.floor(pages / n);
-    const extra = pages % n;
-    let cursor = chapter.from;
-    for (let i = 0; i < n; i += 1) {
-      const size = base + (i < extra ? 1 : 0);
-      const to = i === n - 1 ? chapter.to : cursor + size - 1;
-      push(`${chapter.label}（${i + 1}/${n}）`, cursor, to);
-      cursor = to + 1;
-    }
+    const factor = factorOf(chapter.label, chapter.label);
+    split(chapter.label, chapter.from, chapter.to, pages * factor, factor);
   }
   return lessons;
 }
@@ -200,7 +228,13 @@ export function draftReport(draft, ctx) {
   const cycle = ctx ? ctx.cycle : null;
   const toc = Array.isArray(draft.toc) ? draft.toc : [];
   const lessons =
-    draft.lessons ?? (toc.length === 0 ? [] : estimateLessons(toc, draft.chapters ?? null));
+    draft.lessons ??
+    (toc.length === 0
+      ? []
+      : estimateLessons(toc, draft.chapters ?? null, {
+          bookFactor: draft.bookFactor ?? 1,
+          difficulty: draft.difficulty ?? {},
+        }));
   const days = Array.isArray(draft.days) ? draft.days : [];
   const weeks = lessons.length === 0 ? null : Math.ceil(lessons.length / days.length);
   const problems = [];
