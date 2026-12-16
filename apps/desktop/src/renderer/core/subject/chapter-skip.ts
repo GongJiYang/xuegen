@@ -1,5 +1,3 @@
-/** 空章的说明：课程页写了「不学」就写不学，没写就是「未排课」。 */
-
 import type { SubjectOutlineSkip } from "@shared/subject-outline.js";
 import { subjectStrings } from "./strings.js";
 import type { CourseOutline, OutlineChapter } from "./outline-view.js";
@@ -29,7 +27,6 @@ function matches(skip: SubjectOutlineSkip, chapter: OutlineChapter, number: numb
   );
 }
 
-/** 一章没课次时：命中的课程页「不学」写原因，否则写「未排课」；有课次返回 null。 */
 export function chapterSkip(course: CourseOutline, chapter: OutlineChapter): ChapterSkip | null {
   if (chapter.state !== "none") return null;
   const number = firstInteger(chapter.label);
