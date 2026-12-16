@@ -98,12 +98,13 @@ async function cmdStage(vaultArg, slug, flags, json) {
   const workspace = resolve(flags.workspace ?? fail("stage 需要 --workspace <工作区>"));
   if (!slug) fail("stage 需要 <slug>");
   if (flags.today && !/^\d{4}-\d{2}-\d{2}$/.test(flags.today)) fail("--today 要写成 YYYY-MM-DD");
+  const kind = flags.kind ?? "close";
   const staging = stageInternal(vault, slug, workspace, {
-    kind: flags.kind ?? "close",
+    kind,
     isNew: flags.new === true,
     subject: flags.subject ?? null,
   });
-  if (json && (flags.kind ?? "close") === "close") {
+  if (kind === "close") {
     let brief = null;
     let briefError;
     try {
@@ -111,9 +112,16 @@ async function cmdStage(vaultArg, slug, flags, json) {
     } catch (error) {
       briefError = error instanceof Error ? error.message : String(error);
     }
-    const out = brief === null ? { staging, brief, briefError } : { staging, brief };
-    process.stdout.write(`${JSON.stringify(out)}\n`);
-    return;
+    if (brief !== null) {
+      const manifest = loadManifest(staging);
+      manifest.outlineCount = brief.outline?.items?.length ?? 0;
+      saveManifest(staging, manifest);
+    }
+    if (json) {
+      const out = brief === null ? { staging, brief, briefError } : { staging, brief };
+      process.stdout.write(`${JSON.stringify(out)}\n`);
+      return;
+    }
   }
   process.stdout.write(json ? `${JSON.stringify({ staging })}\n` : `${staging}\n`);
 }

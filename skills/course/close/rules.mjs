@@ -417,6 +417,37 @@ function blockCompletedIds(block) {
 
 export const RECORD_HEADING_RE = /^###\s+\d{4}-\d{2}-\d{2}-\d{2}/;
 
+export function checkOutlineLine(baseText, stagedText, outlineCount) {
+  if (!(outlineCount > 0)) return [];
+  const left = new Map();
+  for (const block of recordBlocks(baseText ?? "")) {
+    const text = blockText(block);
+    left.set(text, (left.get(text) ?? 0) + 1);
+  }
+  const fresh = [];
+  for (const block of recordBlocks(stagedText)) {
+    const text = blockText(block);
+    const count = left.get(text) ?? 0;
+    if (count > 0) {
+      left.set(text, count - 1);
+      continue;
+    }
+    fresh.push(block);
+  }
+  const closeBlocks = fresh.filter((block) => block.heading.includes("收课"));
+  if (closeBlocks.length === 0) return [];
+  const lined = closeBlocks.every((block) =>
+    block.body.some((line) => {
+      const trimmed = line.trim();
+      return trimmed.startsWith("清单：") || trimmed.startsWith("- 清单：");
+    }),
+  );
+  if (lined) return [];
+  return [
+    "这节课有讲课清单：学习记录里要写一行「清单：讲 a/b · 略讲 c · 不讲 d（…）· 没讲 …」（见 course 技能 references/record.md）",
+  ];
+}
+
 /**
  * 自报提交的课程页校验，返回问题字符串数组（空 = 通过）：
  * ① added 为空 → 「自报提交没有新勾掉的课次（完成：行没变）」
@@ -605,6 +636,11 @@ export function planCheck(manifest, staged, current) {
         }
         for (const problem of checkCourseAfterReads(baseText, item.text)) {
           problems.push({ path, ...problem });
+        }
+        if ((manifest.kind ?? "close") === "close") {
+          for (const detail of checkOutlineLine(baseText, item.text, manifest.outlineCount)) {
+            problems.push({ path, kind: "course-page", detail });
+          }
         }
       } else if (isArchiveRecord(manifest.slug, path) && (manifest.kind ?? "close") === "plan") {
         // 计划暂存不许往归档记录里新加「完成：」行：完成状态只能由课程页来（收课时整条记录

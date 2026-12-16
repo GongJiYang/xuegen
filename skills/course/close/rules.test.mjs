@@ -15,6 +15,7 @@ import {
   checkCoursePage,
   checkNoDeletedLines,
   checkNoNewAfterReadLines,
+  checkOutlineLine,
   checkSelfReport,
   checkSubjectPreference,
   isOwned,
@@ -909,4 +910,56 @@ test("checkNoNewAfterReadLines：课程页新增的「讲后读」待办行报 c
   assert.deepEqual(checkNoNewAfterReadLines(base, base.replace("- [ ] 讲 §1.1", "- [ ] 讲 §1.1\n- [ ] 讲后读过的页")), [
     { kind: "course-page", detail: "课程页里旧式的课后读待办行不再写，用 course_close after-read 写进课程页的「## 课后读」" },
   ]);
+});
+
+const OUTLINE_PROBLEM =
+  "这节课有讲课清单：学习记录里要写一行「清单：讲 a/b · 略讲 c · 不讲 d（…）· 没讲 …」（见 course 技能 references/record.md）";
+
+test("checkOutlineLine：没清单、旧 manifest、非收课标题不报；有清单有行不报、无行报", () => {
+  const base = coursePage();
+  const staged = base.replace(
+    "## Relationships",
+    "### 2026-11-09-02 收课\n\n- 讲了第二节。\n- 完成：D1\n\n## Relationships",
+  );
+  assert.deepEqual(checkOutlineLine(base, staged, 0), []);
+  assert.deepEqual(checkOutlineLine(base, staged, undefined), []);
+  assert.deepEqual(checkOutlineLine(base, staged, null), []);
+  const withDash = staged.replace("- 讲了第二节。", "- 讲了第二节。\n- 清单：讲 a/b · 略讲 c · 不讲 d（…）· 没讲 …");
+  assert.deepEqual(checkOutlineLine(base, withDash, 3), []);
+  const withPlain = staged.replace("- 讲了第二节。", "- 讲了第二节。\n清单：讲 a/b");
+  assert.deepEqual(checkOutlineLine(base, withPlain, 3), []);
+  assert.deepEqual(checkOutlineLine(base, staged, 3), [OUTLINE_PROBLEM]);
+  const pinned = base.replace("## Relationships", "### 2026-11-15-01 存档点\n\n- 改计划\n\n## Relationships");
+  assert.deepEqual(checkOutlineLine(base, pinned, 3), []);
+  const pref = base.replace("## Relationships", "### 2026-11-15-02 偏好\n\n- 先讲例子\n\n## Relationships");
+  assert.deepEqual(checkOutlineLine(base, pref, 3), []);
+  const withOtherLine = staged.replace(
+    "## Relationships",
+    "### 2026-11-15-03 收课\n\n- 清单：讲 x\n\n## Relationships",
+  );
+  assert.deepEqual(checkOutlineLine(base, withOtherLine, 3), [OUTLINE_PROBLEM]);
+});
+
+test("planCheck：收课暂存缺清单行进 problems，计划暂存不查", () => {
+  const page = "wiki/courses/epp.md";
+  const base = coursePage();
+  const staged = base.replace(
+    "## Relationships",
+    "### 2026-11-09-02 收课\n\n- 讲了第二节。\n- 完成：D1\n\n## Relationships",
+  );
+  const current = new Map([[page, { sha: "s", text: base }]]);
+  const close = planCheck(
+    { kind: "close", slug: "epp", subject: "discrete-math", outlineCount: 3, base: { [page]: "s" } },
+    [{ path: page, sha: "s2", text: staged, symlink: false }],
+    current,
+  );
+  assert.deepEqual(close.problems.map((item) => [item.path, item.kind, item.detail]), [
+    [page, "course-page", OUTLINE_PROBLEM],
+  ]);
+  const plan = planCheck(
+    { kind: "plan", slug: "epp", subject: "discrete-math", outlineCount: 3, base: { [page]: "s" } },
+    [{ path: page, sha: "s2", text: staged, symlink: false }],
+    current,
+  );
+  assert.deepEqual(plan.problems, []);
 });
