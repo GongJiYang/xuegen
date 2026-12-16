@@ -6,7 +6,12 @@
 export type PlanDraftPlace = "route" | "now" | "shelf";
 export interface PlanDraftLesson { id: string; title: string; from: number; to: number; weight?: number }
 export interface PlanDraftSubject { id: string; name: string; new: boolean; layer: string | null; why: string }
-export interface PlanDraftReport { lessons: PlanDraftLesson[]; weeks: number | null; problems: string[] }
+export interface PlanDraftReport {
+  lessons: PlanDraftLesson[];
+  weeks: number | null;
+  problems: string[];
+  oversize?: { label: string; weight: number }[];
+}
 /** One draft of `plan-draft.mjs list --json`；读坏的草稿只有 slug + error。 */
 export type PlanDraft =
   | {
