@@ -9,6 +9,7 @@
  * section.
  */
 
+import type { LessonCardView } from "../shared/lesson-card.js";
 import type { ChatMessage } from "../shared/protocol.js";
 
 /** The in-band action marker (e.g. a close trigger); not part of the lesson. */
@@ -29,12 +30,29 @@ interface Section {
   text: string;
 }
 
+function cardMarkdown(card: LessonCardView): string {
+  const meta: string[] = [];
+  if (card.section !== undefined) meta.push(card.section);
+  if (card.pages !== undefined) meta.push(`原书 pp.${card.pages.from}–${card.pages.to}`);
+  const suffix = meta.length > 0 ? `（${meta.join(" · ")}）` : "";
+  const lines = [`### 第 ${card.n} 张 · ${card.title}${suffix}`, "", card.paragraphs.join("\n\n")];
+  if (card.check !== undefined) lines.push("", `小题：${card.check}`);
+  return lines.join("\n");
+}
+
 /** Collapse consecutive same-role messages into one section. */
 function toSections(messages: readonly ChatMessage[]): Section[] {
   const sections: Section[] = [];
   for (const message of messages) {
     let text = message.markdown.replace(ACTION_MARKER, "");
     if (message.role === "user") text = text.replace(OPENING_NOTE, "");
+    if (message.role === "assistant") {
+      const cards = message.toolCalls
+        .map((call) => call.card)
+        .filter((card): card is LessonCardView => card !== undefined)
+        .map(cardMarkdown);
+      if (cards.length > 0) text = [text.trim(), ...cards].filter((part) => part !== "").join("\n\n");
+    }
     text = text.trim();
     if (text === "") continue;
     const last = sections[sections.length - 1];

@@ -7,6 +7,8 @@
  * question.
  */
 
+import { clip, textOf } from "./clip.js";
+
 /** 「问你一下」(#196): one question with 2–4 options the learner picks from, or answers in their own words. */
 export interface AskOption {
   label: string;
@@ -24,18 +26,6 @@ const QUESTION_MAX = 120;
 const WHY_MAX = 120;
 const LABEL_MAX = 40;
 const DETAIL_MAX = 80;
-
-/** Clip a string to `max` characters, appending an ellipsis when it was longer. */
-function clip(value: string, max: number): string {
-  const chars = [...value];
-  return chars.length > max ? `${chars.slice(0, max).join("")}…` : value;
-}
-
-function textOf(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
-  return trimmed === "" ? undefined : trimmed;
-}
 
 function optionFrom(value: unknown): AskOption | null {
   if (typeof value !== "object" || value === null) return null;

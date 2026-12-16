@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import type { LessonCardView } from "../shared/lesson-card.js";
 import type { ChatMessage } from "../shared/protocol.js";
 import { lectureRawMarkdown } from "./lecture-raw.js";
 
@@ -119,5 +120,123 @@ describe("lectureRawMarkdown — 一段上课原文", () => {
     expect(output).not.toContain("## 你");
     expect(output).not.toContain("## 学根");
     expect(output.endsWith("\n")).toBe(true);
+  });
+});
+
+describe("lectureRawMarkdown — 学习卡（#555 1/7）", () => {
+  function card(overrides: Partial<LessonCardView> = {}): LessonCardView {
+    return {
+      n: 1,
+      title: "函数的复合",
+      covers: ["5.1 复合的定义"],
+      paragraphs: ["第一段正文。", "第二段正文。"],
+      terms: ["复合"],
+      ...overrides,
+    };
+  }
+
+  function cardMessage(markdown: string, cards: LessonCardView[]): ChatMessage {
+    const base = message("assistant", markdown);
+    return {
+      ...base,
+      toolCalls: cards.map((entry, index) => ({
+        toolCallId: `call_${index}`,
+        toolName: "lesson_card",
+        argsSummary: "{}",
+        status: "success" as const,
+        card: entry,
+      })),
+    };
+  }
+
+  it("只有卡片、没有文字的 assistant 消息不再被跳过", () => {
+    const output = render([
+      message("user", "开始第 5 节"),
+      cardMessage("", [card({ section: "§5.1", pages: { from: 12, to: 15 }, check: "求 $f(g(1))$。" })]),
+    ]);
+    expect(output).toContain(
+      "## 学根\n\n### 第 1 张 · 函数的复合（§5.1 · 原书 pp.12–15）\n\n第一段正文。\n\n第二段正文。\n\n小题：求 $f(g(1))$。",
+    );
+    expect(output.match(/## 学根/g)).toHaveLength(1);
+    expect(output.endsWith("小题：求 $f(g(1))$。\n")).toBe(true);
+  });
+
+  it("多张卡片按 toolCalls 顺序接在消息文字后面", () => {
+    const output = render([
+      message("user", "开始第 5 节"),
+      cardMessage("先看两张卡。", [
+        card({ n: 1, title: "第一张", paragraphs: ["甲"] }),
+        card({ n: 2, title: "第二张", paragraphs: ["乙一", "乙二"] }),
+      ]),
+    ]);
+    const body = output.slice(output.indexOf("## 学根"));
+    expect(body).toBe(
+      [
+        "## 学根",
+        "",
+        "先看两张卡。",
+        "",
+        "### 第 1 张 · 第一张",
+        "",
+        "甲",
+        "",
+        "### 第 2 张 · 第二张",
+        "",
+        "乙一",
+        "",
+        "乙二",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("括号里缺的部分省掉，缺两样就整对括号不写", () => {
+    const onlySection = render([cardMessage("", [card({ section: "§5.1" })])]);
+    expect(onlySection).toContain("### 第 1 张 · 函数的复合（§5.1）\n");
+    const onlyPages = render([cardMessage("", [card({ pages: { from: 3, to: 3 } })])]);
+    expect(onlyPages).toContain("### 第 1 张 · 函数的复合（原书 pp.3–3）\n");
+    const neither = render([cardMessage("", [card()])]);
+    expect(neither).toContain("### 第 1 张 · 函数的复合\n\n第一段正文。");
+    expect(neither).not.toContain("（）");
+  });
+
+  it("没有 check 就不写小题行", () => {
+    const output = render([cardMessage("", [card()])]);
+    expect(output).not.toContain("小题：");
+    expect(output.endsWith("第二段正文。\n")).toBe(true);
+  });
+
+  it("没有卡片的会话输出和以前一字不差", () => {
+    const output = render([
+      message("user", "今天学集合"),
+      {
+        ...message("assistant", ""),
+        toolCalls: [
+          { toolCallId: "call_1", toolName: "bash", argsSummary: '{"command":"ls"}', status: "success" },
+        ],
+      },
+      message("assistant", "集合是一些对象的整体。"),
+    ]);
+    expect(output).toBe(
+      [
+        "---",
+        "kind: lecture-raw",
+        `course: ${SLUG}`,
+        `date: ${DATE}`,
+        `session: ${SESSION}`,
+        "---",
+        "",
+        `# ${SLUG} · ${DATE} 上课原文`,
+        "",
+        "## 你",
+        "",
+        "今天学集合",
+        "",
+        "## 学根",
+        "",
+        "集合是一些对象的整体。",
+        "",
+      ].join("\n"),
+    );
   });
 });

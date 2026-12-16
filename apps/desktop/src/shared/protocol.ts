@@ -18,6 +18,7 @@ import type { BusySessionsEvent } from "./busy-sessions.js";
 import type { DataRequest, DataResultFor } from "./data-protocol.js";
 import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
 import { isExerciseRequest } from "./exercise.js";
+import type { LessonCardView } from "./lesson-card.js";
 import { isRouteReadRequest, type RouteReadReply, type RouteReadRequest } from "./route-read.js";
 import { isThinkingLevel, type ThinkingLevel } from "./thinking-level.js";
 import type { UpdateStatus } from "./update.js";
@@ -67,6 +68,7 @@ export interface ToolCallView {
   resultText?: string;
   /** Set for ask_user calls (#196): the question card's content. */
   ask?: AskView | undefined;
+  card?: LessonCardView | undefined;
 }
 
 /** One message in the conversation, as the renderer needs it. */

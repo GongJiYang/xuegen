@@ -195,6 +195,73 @@ describe("historyFromEntries tool calls", () => {
     expect(messages[1]?.toolCalls[0]?.ask).toBeUndefined();
   });
 
+  it("carries the card on a restored lesson_card call (#555 1/7)", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始第 1 节" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "toolCall",
+                id: "call_card",
+                name: "lesson_card",
+                arguments: {
+                  n: 2,
+                  title: "函数的复合",
+                  section: "§5.1",
+                  pages: { from: 12, to: 15 },
+                  covers: ["5.1 复合的定义"],
+                  paragraphs: ["第一段。", "第二段。"],
+                  check: "求 $f(g(1))$。",
+                  terms: ["复合"],
+                },
+              },
+            ],
+          },
+        },
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card).toEqual({
+      n: 2,
+      title: "函数的复合",
+      section: "§5.1",
+      pages: { from: 12, to: 15 },
+      covers: ["5.1 复合的定义"],
+      paragraphs: ["第一段。", "第二段。"],
+      check: "求 $f(g(1))$。",
+      terms: ["复合"],
+    });
+  });
+
+  it("leaves card off when a restored lesson_card call is not usable", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "开始" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "toolCall",
+                id: "call_card",
+                name: "lesson_card",
+                arguments: { n: 0, title: "标题", paragraphs: ["正文"] },
+              },
+            ],
+          },
+        },
+      ],
+      "s",
+    );
+    expect(messages[1]?.toolCalls[0]?.card).toBeUndefined();
+    expect(messages[1]?.toolCalls[0]?.toolName).toBe("lesson_card");
+  });
+
   it("keeps a tool-only assistant message so its steps still count", () => {
     const { messages } = historyFromEntries(
       [
