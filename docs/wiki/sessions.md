@@ -51,7 +51,7 @@ order: 100
 
 ## 书的会话
 
-**在哪、怎么用**：在书房打开一本书，或点今日卡上的「陪读 →」「写今天的要点」。一本书一个会话，一直复用；标题是书的短名（`apps/desktop/src/renderer/App.tsx:287-296`），输入框占位「问《书》…」（`bookStrings.placeholder`）。
+**在哪、怎么用**：在书房打开一本书，或点今日卡上的「陪读 →」「写今天的要点」。一本书一个会话，一直复用；标题是书的短名（`apps/desktop/src/renderer/App.tsx:287-296`）。书的短名以书页当前的 `short` 为准，书页改名后列表跟着变；书页没了才用上次记下的名字（`apps/desktop/src/renderer/core/board/session-list.ts`、`use-session-list.ts`），输入框占位「问《书》…」（`bookStrings.placeholder`）。
 **会发生什么**：右栏换成书面板，两个页签「分段」（有章节时显示「目录」）和「要点 n」（`apps/desktop/src/renderer/skins/bear/book-panel.tsx:1-8`、`apps/desktop/src/renderer/core/shelf-book/panel-strings.ts`）；点一段把「讲讲第 n 段…」填进输入框。回答只按这本书，每个要点后标书内页码，书里没有的明说是推断（`apps/desktop/src/renderer/core/shelf-book/strings.ts:4-5`）。
 **规则与限制**：「陪读 →」「写今天的要点」都进这本书自己的会话，不另开一个（`apps/desktop/src/renderer/core/board/accompany.ts:1-28`、`apps/desktop/src/renderer/core/shelf-book/use-book-session.ts`）；写权限和自由会话一样，见下方表。
 
