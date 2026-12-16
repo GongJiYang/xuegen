@@ -76,7 +76,10 @@ export function hasOutlineBox(reply: string): CheckResult {
 export function outlineBoxCovers(reply: string, needles: string[], minHits: number): CheckResult {
   const lines = outlineBoxLines(reply);
   const text = lines.join("\n").toLowerCase();
-  const hits = needles.filter((needle) => text.includes(needle.toLowerCase()));
+  const hits = needles.filter((needle) =>
+    needle.split("|").some((variant) => text.includes(variant.toLowerCase())),
+  );
+  const labels = hits.map((needle) => needle.split("|")[0] ?? needle);
   const pass = hits.length >= minHits;
   return {
     name: `讲课清单框点到至少 ${minHits} 条`,
@@ -84,7 +87,7 @@ export function outlineBoxCovers(reply: string, needles: string[], minHits: numb
     detail:
       hits.length === 0
         ? "讲课清单框里一条也没命中"
-        : `命中 ${hits.length}/${needles.length} 个：${hits.join("、")}`,
+        : `命中 ${hits.length}/${needles.length} 个：${labels.join("、")}`,
   };
 }
 

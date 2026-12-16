@@ -142,7 +142,14 @@ describe("hasOutlineBox", () => {
 });
 
 describe("outlineBoxCovers", () => {
-  const needles = ["Logical Equivalence", "De Morgan", "1.5.1", "1.5.2", "Tautolog", "1.5.3"];
+  const needles = [
+    "Logical Equivalence|逻辑等价",
+    "De Morgan|德摩根",
+    "1.5.1",
+    "1.5.2",
+    "Tautolog|重言",
+    "1.5.3",
+  ];
 
   it("清单框里命中至少 4 个就算过，并列出命中项", () => {
     const reply = [
@@ -153,8 +160,33 @@ describe("outlineBoxCovers", () => {
     ].join("\n");
     const result = outlineBoxCovers(reply, needles, 4);
     expect(result.pass).toBe(true);
+    expect(result.detail).toContain("命中 6/6");
     expect(result.detail).toContain("Logical Equivalence");
     expect(result.detail).toContain("De Morgan");
+  });
+
+  it("中文短标题的清单框也命中 6/6", () => {
+    const reply = [
+      "> [!todo] 讲课清单 · 离散 D5（共 7 条，原书 pp.41–43）",
+      "> - 讲：§1.5 逻辑等价 ★ · 德摩根律 ★ · 例 1.5.1 否定“并且”句 ★ · 定理 1.5.2 等价律表 ★ · 重言式与矛盾式 · 例 1.5.3（$p \\lor \\lnot p$ 是重言式）",
+    ].join("\n");
+    const result = outlineBoxCovers(reply, needles, 4);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("命中 6/6");
+    expect(result.detail).toContain("Logical Equivalence");
+    expect(result.detail).toContain("De Morgan");
+    expect(result.detail).toContain("Tautolog");
+  });
+
+  it("a|b 两个写法都不在时不算命中", () => {
+    const reply = [
+      "> [!todo] 讲课清单 · 离散 D5（共 7 条，原书 pp.41–43）",
+      "> - 讲：Logical Equivalence · De Morgan's Laws · Example 1.5.1",
+    ].join("\n");
+    const result = outlineBoxCovers(reply, ["Logical Equivalence", "De Morgan", "1.5.1", "甲|乙"], 4);
+    expect(result.pass).toBe(false);
+    expect(result.detail).toContain("命中 3/4");
+    expect(result.detail).not.toContain("甲");
   });
 
   it("清单框外提到的条目不算，框里不足 4 个就不过", () => {
