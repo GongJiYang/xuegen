@@ -199,13 +199,35 @@ test("checkAppendOnly：纯追加通过，改动/删除报出第一处不同的�
   assert.match(checkAppendOnly("a\nb\n", "a\n"), /第 2 行/);
 });
 
-test("checkNoDeletedLines：不删行通过，删行点名那条，空行不算", () => {
-  assert.equal(checkNoDeletedLines("a\n\nb\n", "a\nb\nc\n"), null);
-  assert.equal(checkNoDeletedLines("a\n", "a\n"), null);
-  assert.equal(checkNoDeletedLines("a\nb\n", "a\n").includes("被删除或改动：b"), true);
-  const reason = checkNoDeletedLines("a\nb\n", "a\n");
-  assert.match(reason, /被删除或改动：b/);
-  assert.equal(checkNoDeletedLines("a  \nb\n", "a\nb\n"), null, "行尾空白不算改动");
+test("checkNoDeletedLines：只改条目后面的说明也通过", () => {
+  const base = "- [[courses/ctm]] - CTM 7 周学习计划\n";
+  assert.equal(checkNoDeletedLines(base, "- [[courses/ctm]] - CTM（28 节）\n"), null);
+});
+
+test("checkNoDeletedLines：条目被删点名它", () => {
+  const base = "- [[courses/ctm]] - CTM 7 周学习计划\n";
+  const reason = checkNoDeletedLines(base, "- [[courses/other]] - 别的课\n");
+  assert.equal(reason, "条目被删除：[[courses/ctm]]");
+});
+
+test("checkNoDeletedLines：标题被删点名它，行尾空白不算改动", () => {
+  assert.equal(checkNoDeletedLines("## Courses\n", "# 索引\n"), "标题被删除：## Courses");
+  assert.equal(checkNoDeletedLines("## Courses  \n", "## Courses\n"), null);
+});
+
+test("checkNoDeletedLines：普通说明行改了也通过", () => {
+  const base = "Last updated: 2026-11-06，共 7 周\n";
+  assert.equal(checkNoDeletedLines(base, "Last updated: 2026-12-24，共 8 周\n"), null);
+});
+
+test("checkNoDeletedLines：一行两个链接，删掉的那个点名", () => {
+  const reason = checkNoDeletedLines("- [[a]] 与 [[b]]\n", "- [[a]] 与 b\n");
+  assert.equal(reason, "条目被删除：[[b]]");
+});
+
+test("checkNoDeletedLines：带别名或锚点的链接按 target 比", () => {
+  assert.equal(checkNoDeletedLines("- [[courses/ctm|CTM]]\n", "- [[courses/ctm#x]]\n"), null);
+  assert.equal(checkNoDeletedLines("- [[courses/ctm#x]]\n", "- [[courses/ctm|CTM]]\n"), null);
 });
 
 test("checkCoursePage：合法通过；缺标记、超 200 行、完成 id 不在排期、排期表坏掉都报", () => {

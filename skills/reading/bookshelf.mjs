@@ -1765,7 +1765,7 @@ function renderIndex(books, today, shelfName) {
   return `${blocks.join("\n\n")}\n`;
 }
 
-async function writeIndex(vault, today) {
+export async function writeIndex(vault, today) {
   const books = await loadBooks(vault);
   const dir = shelfDir(vault);
   await mkdir(dir, { recursive: true });

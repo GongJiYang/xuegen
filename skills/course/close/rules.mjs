@@ -1,5 +1,5 @@
 // 收课校验规则：全部纯函数，不读文件、不起子进程，供测试直接调用。
-// 独占的知识：什么路径属于这门课、log 只能追加、index 不许删行、课程页与概念页的合法形状、
+// 独占的知识：什么路径属于这门课、log 只能追加、index 只保护条目与标题、课程页与概念页的合法形状、
 // 以及收课暂存里的科目页只能改「## 讲解偏好」「## 领域小结」两节。
 // 对外接口：planCheck 汇总校验，以及各 check*/is*/owned*/subjectOf/stagingName 判定函数；
 // addedCompletedIds/checkSelfReport 是计划暂存「自报」提交（用户说学过、直接勾课次）的校验。
@@ -114,18 +114,32 @@ export function checkAppendOnly(baseText, newText) {
   return `不是纯追加：第 ${line} 行起的内容与基线不同（log.md 只能在末尾追加）`;
 }
 
-/** index.md 不许删行：基线每个非空行（去掉行尾空白）都必须还在。通过返回 null。 */
+/** index.md 的保护范围：基线里的条目标（[[…]] 的 target）与以 # 开头的标题行都必须还在；
+ * 普通说明行与条目后面的说明可以改。通过返回 null，否则一句中文原因。 */
 export function checkNoDeletedLines(baseText, newText) {
   const present = new Set(newText.split("\n").map((line) => line.replace(/\s+$/, "")));
+  const newTargets = linkTargets(newText);
   for (const line of baseText.split("\n")) {
     const trimmed = line.replace(/\s+$/, "");
     if (trimmed === "") continue;
-    if (!present.has(trimmed)) {
-      const shown = trimmed.length > 60 ? `${trimmed.slice(0, 57)}…` : trimmed;
-      return `基线里的行被删除或改动：${shown}`;
+    if (trimmed.startsWith("#")) {
+      if (!present.has(trimmed)) return `标题被删除：${trimmed}`;
+      continue;
+    }
+    for (const target of linkTargets(trimmed)) {
+      if (!newTargets.has(target)) return `条目被删除：[[${target}]]`;
     }
   }
   return null;
+}
+
+function linkTargets(text) {
+  const targets = new Set();
+  for (const match of text.matchAll(/\[\[([^\]\n]+)\]\]/g)) {
+    const target = match[1].split("|")[0].split("#")[0].trim();
+    if (target !== "") targets.add(target);
+  }
+  return targets;
 }
 
 export function checkCoursePage(text, slug) {
