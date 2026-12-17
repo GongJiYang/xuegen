@@ -5,7 +5,7 @@ const { completeSimple } = vi.hoisted(() => ({ completeSimple: vi.fn() }));
 
 vi.mock("@earendil-works/pi-ai/compat", () => ({ completeSimple }));
 
-import { sessionComplete } from "./exercise-complete.js";
+import { modelComplete, sessionComplete } from "./exercise-complete.js";
 
 interface FakeAuth {
   apiKey?: string;
@@ -62,5 +62,23 @@ describe("sessionComplete", () => {
 
     await expect(sessionComplete(session)("系统提示", "学生的话")).rejects.toThrow("没有可用模型");
     expect(completeSimple).not.toHaveBeenCalled();
+  });
+});
+
+describe("modelComplete", () => {
+  it("calls the explicitly passed model instead of the session model", async () => {
+    const session = fakeSession({ model: { provider: "p", id: "main", api: "openai-completions" } });
+    const reviewer = {
+      provider: "p2",
+      id: "review",
+      api: "openai-completions",
+      baseUrl: "https://r.example",
+    } as unknown as NonNullable<AgentSession["model"]>;
+
+    const text = await modelComplete(session, reviewer)("系统提示", "原书");
+
+    expect(text).toBe("批改结果");
+    const [model] = completeSimple.mock.calls[0] ?? [];
+    expect(model).toMatchObject({ provider: "p2", id: "review", baseUrl: "https://r.example" });
   });
 });

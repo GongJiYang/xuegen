@@ -16,6 +16,7 @@
 
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { askFromArgs } from "../shared/ask.js";
+import { cardFromArgs } from "../shared/lesson-card.js";
 import type { AgentToHostMessage, ChatMessage, ModelInfo, ToolCallView } from "../shared/protocol.js";
 
 /** Mutable state the mapper reads and advances. Kept in the shell and passed in. */
@@ -115,6 +116,18 @@ export function resultTextOf(result: unknown): string {
   } catch {
     return String(result);
   }
+}
+
+export function toolPayloadFrom(toolName: string, args: unknown): Pick<ToolCallView, "ask" | "card"> {
+  if (toolName === "ask_user") {
+    const ask = askFromArgs(args);
+    return ask !== null ? { ask } : {};
+  }
+  if (toolName === "lesson_card") {
+    const card = cardFromArgs(args);
+    return card !== null ? { card } : {};
+  }
+  return {};
 }
 
 /** The failed message with the given retry marker (`null` clears it), or null when there is none. */
@@ -265,13 +278,13 @@ export function mapPiEvent(
       // message's `message_end`, once `currentAssistantId` is already cleared.
       const targetId = next.lastAssistantMessageId;
       if (!targetId) break;
-      const ask = event.toolName === "ask_user" ? askFromArgs(event.args) : null;
+      const payload = toolPayloadFrom(event.toolName, event.args);
       const call: ToolCallView = {
         toolCallId: event.toolCallId,
         toolName: event.toolName,
         argsSummary: summarizeArgs(event.args),
         status: "running",
-        ...(ask !== null ? { ask } : {}),
+        ...payload,
       };
       next = { ...next, toolCalls: updateToolCall(next.toolCalls, call) };
       messages.push({ type: "tool-call", messageId: targetId, call });
@@ -288,6 +301,7 @@ export function mapPiEvent(
         status: event.isError ? "error" : "success",
         resultText: resultTextOf(event.result),
         ...(existing?.ask !== undefined ? { ask: existing.ask } : {}),
+        ...(existing?.card !== undefined ? { card: existing.card } : {}),
       };
       next = { ...next, toolCalls: updateToolCall(next.toolCalls, call) };
       messages.push({ type: "tool-call", messageId: targetId, call });

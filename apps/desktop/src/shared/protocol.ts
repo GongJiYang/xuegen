@@ -17,8 +17,10 @@ import type { AskView } from "./ask.js";
 import type { BusySessionsEvent } from "./busy-sessions.js";
 import type { DataRequest, DataResultFor } from "./data-protocol.js";
 import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
-import { isExerciseRequest } from "./exercise.js";
-import { isRouteReadRequest, type RouteReadReply, type RouteReadRequest } from "./route-read.js";
+import type { LessonCallReply, LessonCallRequest } from "./lesson-calls.js";
+import type { LessonCardView } from "./lesson-card.js";
+import type { RouteReadReply, RouteReadRequest } from "./route-read.js";
+import { isSideCallRequest } from "./side-calls.js";
 import { isThinkingLevel, type ThinkingLevel } from "./thinking-level.js";
 import type { UpdateStatus } from "./update.js";
 import {
@@ -67,6 +69,7 @@ export interface ToolCallView {
   resultText?: string;
   /** Set for ask_user calls (#196): the question card's content. */
   ask?: AskView | undefined;
+  card?: LessonCardView | undefined;
 }
 
 /** One message in the conversation, as the renderer needs it. */
@@ -222,7 +225,8 @@ export type HostToAgentMessage =
    */
   | { type: "open-session"; requestId: string; sessionFile: string | null; role?: SessionRole }
   | ExerciseRequest
-  | RouteReadRequest;
+  | RouteReadRequest
+  | LessonCallRequest;
 
 /** Events the agent process sends back to the host. */
 export type AgentToHostEvent =
@@ -254,7 +258,8 @@ export type AgentToHostEvent =
   | { type: "update-status"; status: UpdateStatus }
   | { type: "fatal" | "error"; error: string }
   | ExerciseReply
-  | RouteReadReply;
+  | RouteReadReply
+  | LessonCallReply;
 
 /**
  * What actually crosses the agent → host boundary: an event plus the id of the
@@ -486,9 +491,9 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
     case "set-thinking-level":
       return isThinkingLevel(value.level);
     case "exercise":
-      return isExerciseRequest(value);
     case "route-read":
-      return isRouteReadRequest(value);
+    case "lesson-call":
+      return isSideCallRequest(value);
     default:
       return false;
   }

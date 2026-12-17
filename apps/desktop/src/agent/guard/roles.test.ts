@@ -874,6 +874,35 @@ describe("decide — ask_user：所有角色都放行（#196）", () => {
   });
 });
 
+describe("decide — lesson_card：只有课程会话放行（#555 1/7）", () => {
+  it("lets the course session hand out lesson cards", () => {
+    const decision = decide(
+      roles.course as SessionRole,
+      "lesson_card",
+      { n: 1, title: "集合", covers: [], paragraphs: ["正文"], terms: [] },
+      roots,
+      canon,
+      nothing,
+    );
+    expect(decision.allow).toBe(true);
+    expect(decision.reason).toBe("");
+  });
+
+  it("refuses every other role with the same reason", () => {
+    const everyOther: SessionRole[] = [
+      roles.control as SessionRole,
+      roles.free as SessionRole,
+      { kind: "domain", subject: "programming-paradigms" },
+      { kind: "book", slug: "epp" },
+    ];
+    for (const role of everyOther) {
+      const decision = decide(role, "lesson_card", {}, roots, canon, nothing);
+      expect(decision.allow, roleLabelOf(role)).toBe(false);
+      expect(decision.reason, roleLabelOf(role)).toBe("学习卡只在课程会话里用。");
+    }
+  });
+});
+
 describe("decide — cycle_info / shelf_info / book_pages / cards_info：所有角色都放行（#193）", () => {
   it("lets every role call the four read-only tools", () => {
     // 三个工具只读（周期查询、书房查询、读原书 PDF），领域会话也要用它们读原书页，

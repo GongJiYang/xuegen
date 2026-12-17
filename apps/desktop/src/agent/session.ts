@@ -42,6 +42,7 @@ import { createCalendarWriteExtension } from "./tools/calendar-write-tool.js";
 import { createCourseCloseExtension } from "./tools/course-close-tool.js";
 import { createCoursePlanExtension } from "./tools/course-plan-tool.js";
 import { createCycleInfoExtension } from "./tools/cycle-info-tool.js";
+import { createLessonCardExtension } from "./tools/lesson-card-tool.js";
 import { createCycleOpenExtension } from "./tools/cycle-open-tool.js";
 import { createShelfInfoExtension } from "./tools/shelf-info-tool.js";
 import { createCardsInfoExtension } from "./tools/cards-info-tool.js";
@@ -210,6 +211,7 @@ export async function createXuegenSession(
       { name: "cycle-open", factory: createCycleOpenExtension({ repo: repoRoot, home, cwd }) },
       { name: "calendar-write", factory: createCalendarWriteExtension({ repo: repoRoot, home }) },
       { name: "ask-user", factory: createAskUserExtension() },
+      { name: "lesson-card", factory: createLessonCardExtension() },
       { name: "cycle-info", factory: createCycleInfoExtension({ repo: repoRoot, home }) },
       { name: "shelf-info", factory: createShelfInfoExtension({ repo: repoRoot, home }) },
       { name: "cards-info", factory: createCardsInfoExtension({ repo: repoRoot, home }) },

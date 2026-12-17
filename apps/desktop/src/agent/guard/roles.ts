@@ -147,6 +147,7 @@ export function decide(
       ? input.path
       : null;
   if (tool === "anki_push") return decideAnkiPush(role);
+  if (tool === "lesson_card") return decideLessonCard(role);
   // 领域会话只读（docs/desktop/mockups/domain.html ③）：写工具、专用工具与清单外
   // 工具一律拒；读工具照旧走 decideRead，bash 照旧走 decideBash（写保护靠沙盒）。
   if (
@@ -180,6 +181,11 @@ function decideAnkiPush(role: SessionRole): Decision {
   if (role.kind === "domain") {
     return deny(`${roleLabel(role)}只读：不同步 Anki；要同步请回总控或那门课的会话。`);
   }
+  return ALLOW;
+}
+
+function decideLessonCard(role: SessionRole): Decision {
+  if (role.kind !== "course") return deny("学习卡只在课程会话里用。");
   return ALLOW;
 }
 
