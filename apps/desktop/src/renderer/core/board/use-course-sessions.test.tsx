@@ -1296,8 +1296,7 @@ describe("useCourseSessions — switch-only fallback", () => {
   });
 });
 
-describe("useCourseSessions — verifiedOn", () => {
-  const today = "2026-11-04";
+describe("useCourseSessions — 周核实不再写设置", () => {
   const course = {
     slug: "ctm",
     title: "CTM 7 周",
@@ -1307,6 +1306,7 @@ describe("useCourseSessions — verifiedOn", () => {
     lastRecord: null,
     nextSession: "2.1",
     styleHint: null,
+    verified: [],
     archived: false,
     archivedOn: null,
   } as CourseSummary;
@@ -1319,13 +1319,12 @@ describe("useCourseSessions — verifiedOn", () => {
   }
 
   const verify = verifyMessage("ctm", "CTM 7 周");
-  const opened = "开始今天的 CTM 7 周\n⟦xuegen:open|ctm|CTM 7 周⟧";
 
   function message(id: string, role: "user" | "assistant", markdown: string): ChatMessage {
     return { id, role, markdown, streaming: false, toolCalls: [] };
   }
 
-  it("records the day when the 周核实 goes out in the switched session", async () => {
+  it("sends the 周核实 into the switched session and writes no 周核实 stamp", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 9));
     const file = stampFor(dateKey(new Date()));
@@ -1347,129 +1346,32 @@ describe("useCourseSessions — verifiedOn", () => {
     });
 
     expect(controller.send).toHaveBeenCalledWith(verify);
-    expect(patchesOf(update)).toContainEqual(expect.objectContaining({ verifiedOn: { ctm: today } }));
+    expect(patchesOf(update)).not.toContainEqual(expect.objectContaining({ verifiedOn: expect.anything() }));
   });
 
-  it("records the day when the 周核实 goes out in the already-open session", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 4, 9));
-    const file = stampFor(dateKey(new Date()));
-    const controller = fakeController(file);
-    const update = vi.fn();
-    render(
-      <Harness
-        controller={controller}
-        courses={readyCourses([course])}
-        update={update}
-        setActiveCourse={vi.fn()}
-        activeCourse="ctm"
-        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: file } }}
-      />,
-    );
-
-    act(() => {
-      actions?.handleStartSession("ctm", verify);
-    });
-
-    expect(controller.send).toHaveBeenCalledWith(verify);
-    expect(patchesOf(update)).toContainEqual({ verifiedOn: { ctm: today } });
-  });
-
-  it("does not record the day for a plain opening message", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 4, 9));
-    const file = stampFor(dateKey(new Date()));
-    const controller = fakeController(file);
-    const update = vi.fn();
-    render(
-      <Harness
-        controller={controller}
-        courses={readyCourses([course])}
-        update={update}
-        setActiveCourse={vi.fn()}
-        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: file } }}
-      />,
-    );
-
-    await act(async () => {
-      actions?.handleStartSession("ctm", opened);
-      await Promise.resolve();
-    });
-
-    expect(controller.send).toHaveBeenCalledWith(opened);
-    expect(patchesOf(update)).not.toContainEqual(
-      expect.objectContaining({ verifiedOn: expect.anything() }),
-    );
-  });
-
-  it("only switches when today's session already holds that 核实, but still records the day", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 4, 9));
-    const file = stampFor(dateKey(new Date()));
-    const history = [
-      message("u1", "user", verify),
-      message("a1", "assistant", "第三周对得上"),
-    ];
-    const controller = fakeController(file, history, history);
-    const update = vi.fn();
-    render(
-      <Harness
-        controller={controller}
-        courses={readyCourses([course])}
-        update={update}
-        setActiveCourse={vi.fn()}
-        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: file } }}
-      />,
-    );
-
-    await act(async () => {
-      actions?.handleStartSession("ctm", verify);
-      await Promise.resolve();
-    });
-
-    expect(controller.send).not.toHaveBeenCalled();
-    expect(patchesOf(update)).toContainEqual(expect.objectContaining({ verifiedOn: { ctm: today } }));
-  });
-
-  it("records the day once in the already-open session even when the 核实 is already there", () => {
+  it("still only switches when the session already holds that 核实", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 4, 9));
     const file = stampFor(dateKey(new Date()));
     const history = [message("u1", "user", verify), message("a1", "assistant", "第三周对得上")];
     const controller = fakeController(file, history, history);
     const update = vi.fn();
-    const settings = { ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: file } };
-    const { rerender } = render(
+    render(
       <Harness
         controller={controller}
         courses={readyCourses([course])}
         update={update}
         setActiveCourse={vi.fn()}
-        activeCourse="ctm"
-        settings={settings}
+        settings={{ ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: file } }}
       />,
     );
 
-    act(() => {
+    await act(async () => {
       actions?.handleStartSession("ctm", verify);
+      await Promise.resolve();
     });
+
     expect(controller.send).not.toHaveBeenCalled();
-    expect(patchesOf(update)).toContainEqual({ verifiedOn: { ctm: today } });
-
-    update.mockClear();
-    rerender(
-      <Harness
-        controller={controller}
-        courses={readyCourses([course])}
-        update={update}
-        setActiveCourse={vi.fn()}
-        activeCourse="ctm"
-        settings={{ ...settings, verifiedOn: { ctm: today } }}
-      />,
-    );
-    act(() => {
-      actions?.handleStartSession("ctm", verify);
-    });
-    expect(update).not.toHaveBeenCalled();
+    expect(patchesOf(update)).toEqual([]);
   });
 });

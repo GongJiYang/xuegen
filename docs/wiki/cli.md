@@ -267,7 +267,7 @@ data-protocol 里有、但渲染层没有任何调用的 `kind`；以及脚本�
 |---|---|---|
 | `skills/course/history.mjs list / undo` | 对应上面两个 history kind，后端就绪无 UI。 | 列改动、撤改动，revert 后重画看板（`skills/course/history.mjs:8-9`） |
 | `skills/wiki-save/rename-vault.mjs` | 一次性改名工具（旧库布局 → 新布局），无界面入口。 | 按 map.json 改写链接、改目录名、搬文件（`skills/wiki-save/rename-vault.mjs:4-10`） |
-| `skills/reading/bookshelf.mjs index / plan / check` | 重建索引、重写排期表、校验分段页数：只对学根说才触发，无按钮。 | `index` 重建目录页、`plan` 重写排期表、`check` 校验分段页数（`skills/reading/bookshelf.mjs:11-12,20`） |
+| `skills/reading/bookshelf.mjs index / plan / check` | 重建索引、重写排期表、校验分段页数：只对学根说才触发，无按钮。 | `index` 重建目录页、`plan` 重写排期表、`check` 校验分段页数，也报书页里格式不对的行（`skills/reading/bookshelf.mjs:11-12,20`） |
 | `skills/course/course-close.mjs after-read / archive / recover / schedule / snapshot` | 收课事务内部的子命令，由 `course_close` 工具串起，无单独入口。 | 分别写课后读、归档旧记录、补完中断提交、重排课次、出学习快照（`skills/course/course-close.mjs:17-22`） |
 | `skills/course/course-schedule.mjs next` | 算下一节，被课程页与排程内部使用，无单独入口。 | 按课程页算下一节与日期（`skills/course/course-schedule.mjs:6`） |
 | `skills/wiki-save/flashcards.mjs stats` | 被 `cards.stats` kind 包了一层进界面；脚本本身无独立命令行入口需求。 | 统计卡片总数、待同步与各牌组张数（`skills/wiki-save/flashcards.mjs:4`） |

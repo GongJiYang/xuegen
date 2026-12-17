@@ -12,7 +12,7 @@
  * clock itself.
  */
 
-import type { CardsStats, CycleOverview, ShelfListItem, SubjectsOverview } from "@shared/data-protocol.js";
+import type { CardsStats, CycleOverview, ShelfListItem, StudiedSpan, SubjectsOverview } from "@shared/data-protocol.js";
 import type { RoutineState } from "@shared/routine.js";
 import { todayKey } from "../today.js";
 import {
@@ -63,8 +63,8 @@ export interface ControlPanelInput {
   enabled: boolean;
   /** The date the 今天 block shows (a clicked cell), or null for today. */
   shownDay: string | null;
-  /** settings `verifiedOn` (slug → the day its 周核实 last started). */
-  verifiedOn: Record<string, string>;
+  /** Today's `sessions.studied` spans (the 周核实 cells' 进行中). */
+  studied: StudiedSpan[];
 }
 
 function readyValue<T>(state: AsyncState<T>): T | null {
@@ -73,15 +73,15 @@ function readyValue<T>(state: AsyncState<T>): T | null {
 
 export function useControlPanel(input: ControlPanelInput): ControlPanelData {
   const today = todayKey();
-  const day = usePlanbook("day", today, input.enabled, input.verifiedOn);
+  const day = usePlanbook("day", today, input.enabled, input.studied);
   // A clicked cell's day loads on its own; today's day keeps feeding the tiles.
   const other = usePlanbook(
     "day",
     input.shownDay ?? today,
     input.enabled && input.shownDay !== null,
-    input.verifiedOn,
+    input.studied,
   );
-  const week = usePlanbook("week", today, input.enabled, input.verifiedOn);
+  const week = usePlanbook("week", today, input.enabled, input.studied);
   const shelfItems: ShelfListItem[] | null = readyValue(input.shelf.list.state);
   const overview = readyValue(input.overview.state);
   const routine: RoutineState | null = input.routine.state;

@@ -22,6 +22,7 @@ import {
   sessionGroups,
   type SessionListContext,
 } from "./session-list.js";
+import { bookShorts } from "./cycle-today.js";
 import { otherSessions } from "../other-sessions/view.js";
 import { openCourses } from "./open-courses.js";
 import { isOldSession } from "./session-freshness.js";
@@ -53,6 +54,8 @@ export function useSessionList(
   const [metas, setMetas] = useState<MetasState>({ status: "loading" });
   const [others, setOthers] = useState<{ label: string; sessions: SessionMeta[] }[]>([]);
   const [olderLessons, setOlderLessons] = useState<Record<string, CycleLesson[]> | null>(null);
+  const [liveBookShorts, setLiveBookShorts] = useState<Record<string, string>>({});
+  const shelfLoaded = useRef(false);
   const [version, setVersion] = useState(0);
   useVaultReload(() => setVersion((current) => current + 1));
   const file = controller.sessionFile;
@@ -102,6 +105,19 @@ export function useSessionList(
   }, [file, open, version]);
 
   useEffect(() => {
+    if (shelfLoaded.current && !open) return;
+    shelfLoaded.current = true;
+    const run = { cancelled: false };
+    void client.data({ kind: "shelf.list" }).then((result) => {
+      if (run.cancelled) return;
+      setLiveBookShorts(bookShorts(result.ok ? result.data : null));
+    });
+    return () => {
+      run.cancelled = true;
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (!open || !file) return;
     const run = { cancelled: false };
     void client.data({ kind: "sessions.others", current: file }).then((result) => {
@@ -126,6 +142,7 @@ export function useSessionList(
       courseSessions: settings.courseSessions,
       bookSessions: settings.bookSessions,
       bookShorts: settings.bookShorts,
+      liveBookShorts,
       // The cycle's short names win; a course never in the cycle keeps its title.
       courseNames: { ...titles, ...(month?.names ?? {}) },
       lessons: olderLessons === null ? (month?.lessons ?? {}) : mergeLessons(olderLessons, month?.lessons ?? {}),
@@ -138,6 +155,7 @@ export function useSessionList(
     settings.courseSessions,
     settings.bookSessions,
     settings.bookShorts,
+    liveBookShorts,
     olderLessons,
   ]);
 

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { findCycle, loadCourses, loadElasticCycles } from "../../cycle-plan/cycle.mjs";
+import { VERIFY_ID_RE } from "../course-schedule.mjs";
 import { localDate } from "./durable.mjs";
 import { addedCompletedIds, afterSectionRows, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
 
@@ -25,7 +26,7 @@ export function closeWarnings({ isMain, book, baseCourseText, courseText }) {
   if (
     isMain &&
     book !== null &&
-    addedCompletedIds(baseCourseText, courseText ?? "").length > 0 &&
+    addedCompletedIds(baseCourseText, courseText ?? "").some((id) => !VERIFY_ID_RE.test(id)) &&
     !hasNewAfterReadRows(baseCourseText, courseText)
   ) {
     warnings.push(AFTER_READ_WARNING);

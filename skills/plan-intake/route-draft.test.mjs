@@ -731,12 +731,17 @@ const ROUTE_WITH_MATERIAL = ROUTE.replace(
   "| 科目 | 周期 | 主线 | 练习 | 课次 |\n|---|---|---|---|---|\n| 数据结构与算法 | C2 | 算法（第 4 版）· [[shelf/sedgewick-algorithms]] | 书里的习题 | 约 21 次课 |",
 );
 
-const LONG_SHELF = `# 算法（第 4 版）
-
-## 目录
-
-- Ch1 全书 · pp.1–1280
-`;
+const LONG_SHELF = [
+  "# 算法（第 4 版）",
+  "",
+  "## 目录",
+  "",
+  ...Array.from(
+    { length: 21 },
+    (_, i) => `- Ch${i + 1} 第 ${i + 1} 部 · pp.${i * 10 + 1}–${(i + 1) * 10}`,
+  ),
+  "",
+].join("\n");
 
 function weeksOf(row) {
   const days = (Date.parse(`${row.end}T00:00:00Z`) - Date.parse(`${row.start}T00:00:00Z`)) / 86_400_000;

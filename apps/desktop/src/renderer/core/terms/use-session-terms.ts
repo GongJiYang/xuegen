@@ -1,15 +1,15 @@
 /**
- * Loads the glossaries of the subjects a session touches and merges them into
- * one {@link TermIndex}. Each subject is fetched once and kept in a module-level
- * cache, so switching back to a subject never re-requests it; a failed subject
- * is skipped rather than failing the whole answer.
+ * Loads the glossaries of the subjects a session touches. Each subject is
+ * fetched once and kept in a module-level cache, so switching back to a subject
+ * never re-requests it; a failed subject is skipped rather than failing the
+ * whole answer. The caller decides how to index them (one index per subject in
+ * the 总控, one merged index elsewhere).
  */
 
 import { useEffect, useState } from "react";
 import type { DomainGlossary } from "@shared/data-protocol.js";
 import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
-import { buildTermIndex, type TermIndex } from "./term-index.js";
 
 const cached = new Map<string, DomainGlossary>();
 
@@ -29,10 +29,13 @@ async function loadAll(subjectIds: readonly string[]): Promise<DomainGlossary[]>
   return loaded.filter((glossary): glossary is DomainGlossary => glossary !== null);
 }
 
-/** The merged term index for the session's subjects; null while empty or loading. */
-export function useSessionTerms(subjectIds: readonly string[]): TermIndex | null {
+/** The session's subject glossaries; null while empty or loading. */
+export function useSessionGlossaries(subjectIds: readonly string[]): DomainGlossary[] | null {
   const idsKey = subjectIds.join(",");
-  const [loaded, setLoaded] = useState<{ key: string; index: TermIndex | null }>({ key: "", index: null });
+  const [loaded, setLoaded] = useState<{ key: string; glossaries: DomainGlossary[] | null }>({
+    key: "",
+    glossaries: null,
+  });
   const [version, setVersion] = useState(0);
 
   useVaultReload(() => {
@@ -46,12 +49,12 @@ export function useSessionTerms(subjectIds: readonly string[]): TermIndex | null
     let cancelled = false;
     void loadAll(ids).then((glossaries) => {
       if (cancelled) return;
-      setLoaded({ key: idsKey, index: buildTermIndex(glossaries) });
+      setLoaded({ key: idsKey, glossaries });
     });
     return () => {
       cancelled = true;
     };
   }, [idsKey, version]);
 
-  return idsKey !== "" && loaded.key === idsKey ? loaded.index : null;
+  return idsKey !== "" && loaded.key === idsKey ? loaded.glossaries : null;
 }

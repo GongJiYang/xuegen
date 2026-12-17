@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CourseSummary, CycleDay } from "@shared/data-protocol.js";
+import type { CourseSummary, CycleDay, StudiedSpan } from "@shared/data-protocol.js";
 import { assertNever } from "@shared/protocol.js";
 import type { ControlCardExtract, ControlCardProps, ToolId } from "../../skins/contract.js";
 import * as client from "../client.js";
@@ -54,8 +54,8 @@ export interface ControlCardInput {
   onViewDigest?: (slug: string, short: string, index: number) => void;
   /** Send 总控 a message (the 「⋯」 menu's items); absent hides the menu. */
   onAsk?: (text: string) => void;
-  /** settings `verifiedOn`: a course whose 周核实 started today reads as done. */
-  verifiedOn: Record<string, string>;
+  /** Today's study spans (`sessions.studied`): a course whose 周核实 ran today reads 进行中. */
+  studied: StudiedSpan[];
   /** Reload the course list and the calendar month after a successful write. */
   refresh(): void;
 }
@@ -93,7 +93,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         routine: input.routine.state,
         bookNames: bookShorts(input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : null),
         books: input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : [],
-        verifiedOn: input.verifiedOn,
+        studied: input.studied,
       }),
     [
       today,
@@ -104,7 +104,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
       input.shelf.list.state,
       input.courses.state,
       input.routine.state,
-      input.verifiedOn,
+      input.studied,
     ],
   );
 
