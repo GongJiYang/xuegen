@@ -254,6 +254,7 @@ export type AgentToHostEvent =
   | { type: "agent-status"; status: AgentStatus }
   /** Commands the composer's `/` menu offers, sourced from the loaded skills. */
   | { type: "commands"; commands: CommandInfo[] }
+  | { type: "vault-changed" }
   /** Sent by the main process (not the agent): the in-app update's state changed. */
   | { type: "update-status"; status: UpdateStatus }
   | { type: "fatal" | "error"; error: string }

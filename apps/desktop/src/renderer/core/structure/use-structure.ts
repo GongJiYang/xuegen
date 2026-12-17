@@ -9,11 +9,10 @@ export interface StructureResource {
 }
 
 export function useStructure(subject: string | null): StructureResource {
-  const today = todayKey();
   const resource = useBoardResource<SubjectStructure | null>(() => {
     if (subject === null) return Promise.resolve({ ok: true, data: null } as const);
-    return client.data({ kind: "subject.structure", subject, today });
-  }, [subject, today]);
+    return client.data({ kind: "subject.structure", subject, today: todayKey() });
+  }, [subject]);
   const state = resource.state;
   if (state.status !== "ready") return { state };
   if (state.value === null) return { state: { status: "loading" } };

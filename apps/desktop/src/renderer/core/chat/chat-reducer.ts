@@ -211,6 +211,7 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
       return state;
     case "busy-sessions":
       return state;
+    case "vault-changed":
     case "update-status":
       // The update bar listens to this itself (core/update/use-update).
       return state;

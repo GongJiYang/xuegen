@@ -1,7 +1,7 @@
 /**
  * 学习地图数据：按今天的周期取 `map.subjects`，切成页面视图。
  *
- * 结构树不另写钩子：直接用 `useSubjectOutline(id, today)` + `treeView`。
+ * 结构树不另写钩子：直接用 `useSubjectOutline(id)` + `treeView`。
  */
 
 import * as client from "../client.js";
