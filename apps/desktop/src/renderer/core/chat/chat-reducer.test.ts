@@ -380,3 +380,24 @@ describe("chatReducer shows an answer's error once", () => {
     expect(fatal.errors).toEqual(["boom"]);
   });
 });
+
+describe("chatReducer lesson ask replies (#555 2b/7)", () => {
+  it("ignores a kind ask lesson-call-reply without changing state or throwing", () => {
+    const state = reduce(initialChatState, { type: "message-end", message: userMessage });
+    const next = reduce(state, {
+      type: "lesson-call-reply",
+      requestId: "r1",
+      toolCallId: "call_1",
+      ok: true,
+      kind: "ask",
+      note: {
+        paragraph: 1,
+        question: "为什么？",
+        answer: "因为这样。",
+        at: "2026-12-16T10:00:00.000Z",
+      },
+    });
+    expect(next).toBe(state);
+    expect(next.messages).toHaveLength(1);
+  });
+});

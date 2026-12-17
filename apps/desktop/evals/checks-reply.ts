@@ -49,6 +49,48 @@ export function hasTodayPointsBox(reply: string): CheckResult {
   };
 }
 
+const OUTLINE_HEAD_RE = /^[ \t]*>\s*\[!todo\]\s*讲课清单/;
+
+function outlineBoxLines(reply: string): string[] {
+  const lines = reply.split("\n");
+  const start = lines.findIndex((line) => OUTLINE_HEAD_RE.test(line));
+  if (start === -1) return [];
+  const picked: string[] = [];
+  for (let index = start; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    if (!/^[ \t]*>/.test(line)) break;
+    picked.push(line);
+  }
+  return picked;
+}
+
+export function hasOutlineBox(reply: string): CheckResult {
+  const pass = outlineBoxLines(reply).length > 0;
+  return {
+    name: "有讲课清单框",
+    pass,
+    detail: pass ? "找到 > [!todo] 讲课清单" : "没有 > [!todo] 讲课清单",
+  };
+}
+
+export function outlineBoxCovers(reply: string, needles: string[], minHits: number): CheckResult {
+  const lines = outlineBoxLines(reply);
+  const text = lines.join("\n").toLowerCase();
+  const hits = needles.filter((needle) =>
+    needle.split("|").some((variant) => text.includes(variant.toLowerCase())),
+  );
+  const labels = hits.map((needle) => needle.split("|")[0] ?? needle);
+  const pass = hits.length >= minHits;
+  return {
+    name: `讲课清单框点到至少 ${minHits} 条`,
+    pass,
+    detail:
+      hits.length === 0
+        ? "讲课清单框里一条也没命中"
+        : `命中 ${hits.length}/${needles.length} 个：${labels.join("、")}`,
+  };
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

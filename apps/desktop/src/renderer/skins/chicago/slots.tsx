@@ -36,6 +36,7 @@ import { lastAssistantMessage } from "../../core/chat/last-assistant.js";
 import { thinkingFor } from "../../core/chat/thinking.js";
 import { isAborted, translateModelError } from "../../core/chat/model-error.js";
 import { retryDisplayOf } from "../../core/chat/retry-state.js";
+import { useUserText } from "../../core/content/use-user-text.js";
 import { chicagoMotion, INTENT_ATTRIBUTE } from "./motion.js";
 import { Dialog } from "./dialog.js";
 import { StopIcon } from "./stop-icon.js";
@@ -187,12 +188,13 @@ export function UserMessage({ message, body, styleTag, actionLabel }: UserMessag
   const actionRef = useRef<HTMLDetailsElement | null>(null);
   useMotion(chicagoMotion, "appear", ref, [message.id]);
   useMotion(chicagoMotion, "appear", actionRef, [message.id]);
+  const you = useUserText(body || message.markdown);
   if (actionLabel) {
     return (
       <details ref={actionRef} className="chicago-you-action">
         <summary>{actionLabel}</summary>
         <div className="chicago-you" {...{ [INTENT_ATTRIBUTE]: "print" }}>
-          {body || message.markdown}
+          {you}
         </div>
       </details>
     );
@@ -200,7 +202,7 @@ export function UserMessage({ message, body, styleTag, actionLabel }: UserMessag
   return (
     <div ref={ref} className="chicago-you" {...{ [INTENT_ATTRIBUTE]: "print" }}>
       {styleTag && <span className="chicago-style-tag">{styleTag}</span>}
-      {body || message.markdown}
+      {you}
     </div>
   );
 }

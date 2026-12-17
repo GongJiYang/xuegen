@@ -6,6 +6,7 @@
 import { useRef } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { AssistantMessageProps, UserMessageProps } from "../contract.js";
+import { useUserText } from "../../core/content/use-user-text.js";
 import { useMotion } from "../../core/motion/index.js";
 import { retryDisplayOf } from "../../core/chat/retry-state.js";
 import { splitActionMarker } from "../../core/chat/action-marker.js";
@@ -35,6 +36,7 @@ export function UserMessage({ message, body, styleTag, actionLabel }: UserMessag
   const actionRef = useRef<HTMLDetailsElement | null>(null);
   useMotion(bearMotion, "appear", ref, [message.id]);
   useMotion(bearMotion, "appear", actionRef, [message.id]);
+  const you = useUserText(body || message.markdown);
   if (splitActionMarker(message.markdown).action === "close-finish") {
     return <EndCard message={message} body={body} />;
   }
@@ -42,14 +44,14 @@ export function UserMessage({ message, body, styleTag, actionLabel }: UserMessag
     return (
       <details ref={actionRef} className="bear-you-action">
         <summary>{actionLabel}</summary>
-        <div className="bear-you bear-you-action-body">{body || message.markdown}</div>
+        <div className="bear-you bear-you-action-body">{you}</div>
       </details>
     );
   }
   return (
     <div ref={ref} className="bear-you">
       {styleTag && <span className="bear-style-tag">{styleTag}</span>}
-      {body || message.markdown}
+      {you}
     </div>
   );
 }

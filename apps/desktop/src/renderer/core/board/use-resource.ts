@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DataErrorCode } from "@shared/data-protocol.js";
 import type { AsyncState } from "./state.js";
 import { errorState } from "./state.js";
+import { useVaultReload } from "./reload-registry.js";
 
 /** The result shape a loader returns: the data-channel result narrowed by kind. */
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; code: DataErrorCode; error: string };
@@ -73,6 +74,8 @@ export function useBoardResource<T>(loader: Loader<T>, deps: readonly unknown[])
     setState((current) => (current.status === "ready" ? current : { status: "loading" }));
     begin();
   }, [begin]);
+
+  useVaultReload(load);
 
   useEffect(() => {
     begin();

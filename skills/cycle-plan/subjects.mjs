@@ -8,7 +8,7 @@ import { realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isValidDate } from "../course/course-schedule.mjs";
-import { CYCLE_DAYS, findCycle, parseCycle, weekOf } from "./cycle.mjs";
+import { cycleWeeks, findCycle, parseCycle, weekOf } from "./cycle.mjs";
 
 const MARKS = { "●": "now", "!": "warn", "✓": "done", "○": "plan", "◌": "none" };
 
@@ -135,12 +135,12 @@ export async function currentCycle(vault, date) {
   } catch {
     return null;
   }
-  for (const name of names.filter((item) => /^c\d+\.md$/.test(item)).sort()) {
+  for (const name of names.filter((item) => /^[A-Za-z0-9_-]+\.md$/.test(item) && item !== "route.md").sort()) {
     const text = await readFile(join(dir, name), "utf8");
     const cycle = parseCycle(text, `cycles/${name}`);
     if (!findCycle([cycle], date)) continue;
     const aux = /^-\s*辅助：\s*(.+)$/m.exec(text);
-    return { cycle: cycle.cycle, week: weekOf(cycle, date), weeks: CYCLE_DAYS / 7, aux: aux ? aux[1].trim() : null };
+    return { cycle: cycle.cycle, week: weekOf(cycle, date), weeks: cycleWeeks(cycle), aux: aux ? aux[1].trim() : null };
   }
   return null;
 }

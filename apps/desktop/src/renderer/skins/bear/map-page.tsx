@@ -11,7 +11,6 @@ import { useLearningMap } from "../../core/map/use-learning-map.js";
 import { relatedKeys, type MapNodeView } from "../../core/map/map-view.js";
 import { treeView, type TreeView } from "../../core/map/tree-view.js";
 import { useSubjectOutline } from "../../core/subject/use-subject-outline.js";
-import { todayKey } from "../../core/today.js";
 import { MapRoute } from "./map-route.js";
 import { ShellNavContext } from "./tiles-context.js";
 
@@ -23,7 +22,7 @@ function MapDrawer(props: {
   onPick: (id: string) => void;
   relatedNodes: MapNodeView[];
 }): ReactElement {
-  const resource = useSubjectOutline(props.id, todayKey());
+  const resource = useSubjectOutline(props.id);
   const tree = resource.state.status === "ready" && resource.state.value !== null
     ? treeView(resource.state.value)
     : null;

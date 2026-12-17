@@ -1,0 +1,386 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文章式上课动效</title><style>
+:root{--bg:#131314;--card:#1e1f20;--card2:#282a2c;--line:#333537;--ink:#e3e3e3;--soft:#a8abb0;--faint:#6f7378;--acc:#7cacf8;--acc-bg:#1f3760;--acc-line:#2e4b7a;--ok:#6dd58c;--warn:#f2b66d;
+--e-out:cubic-bezier(.2,.8,.2,1);--e-in:cubic-bezier(.4,0,1,1);--e-io:cubic-bezier(.4,0,.2,1)}
+*{box-sizing:border-box}
+body{margin:0;background:#0c0c0d;font:14px/22px -apple-system,"PingFang SC",sans-serif;color:var(--ink)}
+.doc{max-width:1500px;margin:0 auto;padding:24px 28px 64px}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:16px;margin:40px 0 8px}
+.lead,.note{color:var(--soft);max-width:125ch}.note{font-size:12px;line-height:18px}.lead b,.note b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 10px}
+.ctl button{height:30px;padding:0 12px;border-radius:15px;border:1px solid #3c4043;background:var(--card);color:var(--ink);font:13px -apple-system,"PingFang SC",sans-serif;cursor:pointer;transition:transform .08s,background .12s}
+.ctl button:hover{background:var(--card2)}.ctl button:active{transform:scale(.97)}.ctl button:disabled{opacity:.4;cursor:default}
+.ctl button.pri{background:var(--acc);color:#0b1d3a;border:none;font-weight:600}
+.ctl label{font-size:12px;color:var(--soft);display:flex;gap:6px;align-items:center;margin-left:8px}
+.say{min-height:22px;font-size:13px;color:var(--soft);margin-bottom:10px;transition:opacity .15s}.say b{color:var(--ink)}
+.shift{font-size:12px;color:var(--ok);margin-left:10px}
+.stage{position:relative;overflow:hidden}
+.app{width:1440px;height:880px;background:var(--bg);border-radius:12px;display:flex;padding:12px;overflow:hidden;border:1px solid #222;transform-origin:0 0;position:absolute;left:0;top:0}
+.rail{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:8px;color:var(--faint);margin-right:12px}
+.rail img{width:36px;border-radius:50%}
+.pane{background:var(--card);border-radius:16px;display:flex;flex-direction:column;min-width:0;overflow:hidden;flex:1;position:relative}
+.ph{display:flex;align-items:center;gap:10px;height:52px;padding:0 20px;flex:none;font-size:13px;color:var(--soft)}.ph b{color:var(--ink);font-size:15px;font-weight:600}.ph .sp{flex:1}
+.ph .lk{cursor:pointer;border-radius:8px;padding:2px 6px;transition:background .12s}.ph .lk:hover{background:var(--card2);color:var(--ink)}
+.budget{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;width:120px}.bar i{display:block;height:100%;background:var(--acc);transition:width .4s var(--e-out)}
+.prog{display:flex;gap:6px;align-items:center;padding:0 20px 8px}
+.pd{width:8px;height:8px;border-radius:4px;background:#3a3c3f;transition:background .2s,box-shadow .2s;cursor:pointer}
+.pd.done{background:var(--ok)}.pd.now{background:var(--acc);box-shadow:0 0 0 3px rgba(124,172,248,.25)}.pd.star{outline:1px solid var(--warn);outline-offset:1px}
+.pd:hover{transform:scale(1.3)}.prog .gap{width:10px}
+.read{flex:1;display:flex;gap:28px;padding:4px 24px 0 90px;overflow:hidden;position:relative;transition:padding-left .26s var(--e-out)}
+.read .col{width:640px;flex:none;position:relative}
+.read .margin{width:340px;flex:none;transition:width .26s var(--e-out),opacity .2s}
+.read.narrow{padding-left:20px}.read.narrow .margin{width:0;opacity:0}
+.more{font-size:12px;color:var(--faint);padding:0 14px 4px}
+.fold{display:flex;gap:10px;align-items:center;height:36px;padding:0 14px;border-radius:10px;background:var(--card2);margin-bottom:6px;font-size:13px;color:var(--soft);cursor:pointer;transition:background .12s,color .12s;overflow:hidden;white-space:nowrap}
+.fold:hover{background:#303235;color:var(--ink)}
+.fold .s{color:var(--ok)}.fold .sp{flex:1}.fold .q{font-size:12px;color:var(--faint)}
+.kc{background:var(--card2);border-radius:16px;padding:18px 22px 16px;margin:10px 0;border:1px solid var(--acc-line);position:relative}
+.kh{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--soft);margin-bottom:6px;flex-wrap:wrap}
+.kt{font-size:18px;font-weight:600;margin:0 0 8px;font-family:"Songti SC",serif}
+.pg{color:var(--acc);font-size:12px;cursor:pointer;border-radius:6px;padding:0 4px;transition:background .12s}.pg:hover{background:var(--acc-bg)}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:10px;font-size:11px;border:1px solid var(--line);color:var(--soft)}
+.badge.ok{color:var(--ok);border-color:#2f5a3d}.badge.w{color:var(--warn);border-color:#6b4f22}.badge.star{color:var(--warn);border-color:transparent;padding:0 2px}
+.spin{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--faint);border-top-color:var(--acc);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.body{font-family:"Songti SC",serif;font-size:16.5px;line-height:29px}
+.body p{margin:6px 0;position:relative;border-radius:4px;transition:background .12s;cursor:text}
+.body p:hover,.body p.hov{background:rgba(124,172,248,.06)}
+.hint{position:absolute;right:-74px;top:3px;font:12px/20px -apple-system,"PingFang SC",sans-serif;color:var(--acc);opacity:0;transition:opacity .12s;cursor:pointer;white-space:nowrap}
+.body p:hover .hint,.body p.hov .hint{opacity:1}.body p.asked .hint{display:none}
+.aline{position:absolute;left:-14px;top:3px;bottom:3px;width:2px;background:var(--acc);transform-origin:top;transition:opacity .2s}
+.asked.dim .aline{opacity:.35}
+.qchip{position:absolute;right:-56px;top:3px;font:12px/20px -apple-system,"PingFang SC",sans-serif;color:var(--acc);border:1px solid var(--acc-line);border-radius:10px;padding:0 7px;background:var(--card);cursor:pointer;transition:background .12s}.qchip:hover{background:var(--acc-bg)}
+.term{border-bottom:1px dotted var(--soft);cursor:pointer}.term:hover{color:var(--acc);border-color:var(--acc)}
+.math{font-family:"Times New Roman",serif;font-style:italic}
+.diff{font-size:13px;line-height:21px;border:1px solid #6b4f22;background:#2a2418;border-radius:10px;padding:10px 12px;margin:4px 0 10px;overflow:hidden;font-family:-apple-system,"PingFang SC",sans-serif}
+.diff b{color:var(--warn)}
+.check{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.check .t{font-size:12px;color:var(--soft);margin-bottom:4px}
+.ta{height:56px;border-radius:10px;border:1px solid #3c4043;background:var(--card);padding:8px 12px;color:var(--faint);font-size:13px;margin-top:8px}
+.acts{display:flex;align-items:center;gap:8px;margin-top:10px}.acts .sp{flex:1}
+.btn{height:30px;padding:0 14px;border-radius:15px;display:inline-flex;align-items:center;font-size:13px;border:1px solid #3c4043;color:var(--ink);white-space:nowrap;cursor:pointer;transition:transform .08s,background .12s;user-select:none}
+.btn:hover{background:#333537}.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--acc);color:#0b1d3a;border:none;font-weight:600}.btn.pri:hover{background:#8fb9fa}.btn.ghost{border-color:transparent;color:var(--soft)}
+.gen{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--faint);padding:2px 4px}
+.pulse{width:6px;height:6px;border-radius:3px;background:var(--acc);animation:breathe 1.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+.note-card{position:absolute;width:340px;background:var(--card2);border:1px solid var(--acc-line);border-radius:12px;padding:10px 12px;font-size:13px;line-height:21px;transform-origin:0 0}
+.conn{position:absolute;left:-29px;top:14px;width:28px;border-top:1px dashed var(--acc-line);transform-origin:right}
+.nc-q{color:var(--ink);font-weight:600;margin-bottom:4px}
+.nc-a{color:#cfd1d4;min-height:21px}
+.caret{display:inline-block;width:6px;height:14px;background:var(--acc);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.nc-f{display:flex;gap:10px;margin-top:8px;font-size:12px;color:var(--soft)}.nc-f span{cursor:pointer}.nc-f span:hover{color:var(--ink)}.nc-f span:first-child{color:var(--acc)}
+.stack{display:flex;flex:none;width:0;overflow-x:auto;overflow-y:hidden;margin-left:12px;border-radius:16px;scrollbar-width:none;background:var(--bg)}
+.stack::-webkit-scrollbar{display:none}
+.sp-pane{width:420px;flex:none;background:var(--card);display:flex;flex-direction:column;overflow:hidden;position:sticky;border-left:1px solid var(--line);box-shadow:-12px 0 20px rgba(0,0,0,.45)}
+.sp-pane:first-child{border-left:none;box-shadow:none}
+.sp-pane .vt{position:absolute;top:16px;left:11px;writing-mode:vertical-lr;letter-spacing:.04em;color:var(--soft);font-size:13px;opacity:0;white-space:nowrap;transition:opacity .12s}
+.sp-pane .sh,.sp-pane .sb{transition:opacity .12s}
+.sp-pane.spine .sh,.sp-pane.spine .sb{opacity:0;pointer-events:none}.sp-pane.spine .vt{opacity:1}
+.sp-pane.spine{cursor:pointer}.sp-pane.spine:hover{background:#242526}
+.kd{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:8px;padding:0 6px;line-height:18px}
+.lnk{color:var(--acc);cursor:pointer;border-radius:4px;padding:0 2px;transition:background .12s}.lnk:hover{background:var(--acc-bg)}
+.from{background:var(--acc-bg)!important;color:var(--ink)!important;border-radius:4px}
+.bl{margin-top:16px;border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--faint)}
+.bl .it{display:block;padding:6px 10px;border-radius:8px;margin-top:6px;background:var(--card2);color:var(--soft);cursor:pointer;font-size:13px;line-height:20px;transition:background .12s}
+.bl .it:hover{background:#303235;color:var(--ink)}.bl .it.dead{cursor:default}.bl .it small{display:block;color:var(--faint);font-size:12px}
+.pop{position:absolute;z-index:30;width:300px;background:#2b2d30;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:20px;color:#cfd1d4;box-shadow:0 8px 24px rgba(0,0,0,.45);pointer-events:none;transform-origin:top left}
+.pop .k{font-size:11px;color:var(--faint);margin-bottom:2px}.pop b{color:var(--ink)}
+.sh{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;font-size:12px;color:var(--soft);border-bottom:1px solid var(--line);flex:none;white-space:nowrap}.sh b{color:var(--ink);font-size:13px}.sh .sp{flex:1}.sh .x{cursor:pointer;padding:0 4px;border-radius:6px}.sh .x:hover{background:var(--card2);color:var(--ink)}
+.sb{flex:1;overflow:hidden;padding:12px 16px;font-size:14px;line-height:23px;width:420px}
+.book{font-family:"Times New Roman",serif;font-size:14px;line-height:22px;color:#d8d8d8;background:#202124;border-radius:8px;padding:12px 14px}
+.book h4{margin:0 0 6px;font-size:15px;color:#7cc3ef}
+.hl{border-radius:2px;background:rgba(242,182,109,0)}
+.src{font-size:12px;color:var(--faint);margin-top:8px}
+.scrim{position:absolute;inset:52px 0 0 0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .18s var(--e-in)}
+.drawer{position:absolute;top:52px;bottom:0;left:0;width:300px;background:var(--card);border-right:1px solid var(--line);transform:translateX(-104%);transition:transform .18s var(--e-in);padding:10px 12px;font-size:12px;line-height:18px;color:var(--soft);box-shadow:8px 0 24px rgba(0,0,0,.3)}
+.pane.toc-open .scrim{opacity:1;pointer-events:auto;transition-timing-function:var(--e-out);transition-duration:.24s}
+.pane.toc-open .drawer{transform:none;transition-timing-function:var(--e-out);transition-duration:.24s}
+.drawer .g{color:var(--faint);margin:10px 0 2px}.drawer .g:first-child{margin-top:0}
+.drawer .t{display:flex;gap:6px;padding:4px 6px;border-radius:6px;cursor:pointer;transition:background .12s}.drawer .t:hover{background:var(--card2)}
+.drawer .t .s{width:12px;flex:none;text-align:center}.drawer .t.done .s{color:var(--ok)}.drawer .t.now{background:var(--acc-bg);color:var(--ink)}.drawer .t.now .s{color:var(--acc)}.drawer .t.wait{color:var(--faint)}
+.end{background:var(--card2);border-radius:16px;padding:18px 22px;margin-top:10px;border:1px solid var(--acc-line)}
+.end .h{font-weight:600;font-size:16px;display:flex;gap:10px;align-items:baseline}.end .h span{font-size:12px;color:var(--soft);font-weight:400;font-variant-numeric:tabular-nums}
+.end .sec{font-size:12px;color:var(--faint);margin:14px 0 4px}
+.cl{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;font-size:13px;color:var(--soft)}
+.cl div{display:flex;gap:8px;align-items:center}.cl i{width:14px;text-align:center;font-style:normal;color:var(--faint)}
+.cl .y i{color:var(--ok)}.cl .h2 i{color:var(--acc)}.cl .n i{color:var(--warn)}
+.end .r{font-size:13px;color:var(--soft);margin:4px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid #3c4043;border-radius:15px;position:relative;overflow:hidden}
+.seg .ind{position:absolute;top:0;bottom:0;left:0;background:var(--acc-bg);border-radius:15px;opacity:0;transition:transform .22s var(--e-out),width .22s var(--e-out),opacity .15s}
+.seg span{position:relative;padding:0 12px;line-height:28px;font-size:13px;color:var(--soft);cursor:pointer;transition:color .15s}.seg span.on{color:var(--ink)}
+.toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:#2b2d30;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap}
+table{border-collapse:collapse;font-size:13px;margin-top:8px}td,th{border:1px solid #333;padding:6px 10px;text-align:left;vertical-align:top}th{background:#1b1c1d}
+td code{font-size:12px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+</style></head><body><div class="doc">
+<h1>文章式上课 · 动效稿（#555）</h1>
+<p class="lead">静态稿 <code>lesson-article-1216.html</code> 已批，这份只补<b>动效</b>：每个交互怎么动、动多久。下面是一个能点的学根窗口，点「▶ 自动演示」从头放一遍，也可以按按钮单步看，或者直接在窗口里点（悬停一段出现「问 ⌘↵」、点「原书 p.…」、点带虚线的术语、在右边的列里接着点链接、点竖条、点顶部「目录」）。勾「慢放」可以三倍慢看清楚。系统开了「减少动态效果」时一律直接切换。</p>
+<div class="ctl">
+ <button class="pri" id="b-auto">▶ 自动演示</button>
+ <button data-step="ask">① 在一段上提问</button>
+ <button data-step="collapse">② 收成小标</button>
+ <button data-step="next">③ 下一张</button>
+ <button data-step="fix">④ 存疑：按原书改</button>
+ <button data-step="andy">⑤ 叠放链（Andy 式）</button>
+ <button data-step="book">⑥ 打开原书页</button>
+ <button data-step="closeStack">⑦ 关掉右边</button>
+ <button data-step="toc">⑧ 目录</button>
+ <button data-step="end">⑨ 下课</button>
+ <button id="b-reset">↺ 重置</button>
+ <label><input type="checkbox" id="slow">慢放 ×3</label>
+</div>
+<div class="say" id="say">从第 4 张卡开始：前 3 张已读，收成了一行。</div>
+<div class="stage" id="stage"><div class="app" id="app"></div></div>
+
+<h2>Andy 的叠放笔记在学根里怎么体现</h2>
+<p class="note">点上面「⑤ 叠放链」看完整一遍：悬停预览 → 点「空积」开概念页 → 在那一列里点「单位元」→ 从「链接到这里」打开第 3 张 → 三列放不下时左边那列变竖条 → 点竖条拉回 → 在第 1 列点原书，右边两列被替换。</p>
+<table>
+<tr><th>Andy 的做法（notes.andymatuschak.org）</th><th>学根里</th></tr>
+<tr><td>一条笔记只讲一个概念，彼此密集链接</td><td>一张卡一个知识块；正文里的术语、页码、前面的卡都是链接，术语点开是库里已有的<b>概念页</b>（没有的收课时补写）</td></tr>
+<tr><td>点链接不跳走，在右边新开一列</td><td>同样开在右边；<b>正文固定在左边不动</b></td></tr>
+<tr><td>在第 i 列点链接，替换第 i 列右边的所有列</td><td>同</td></tr>
+<tr><td>列多了往左叠：每列停在左边自己的位置，被压住的只露竖排标题，整排可以横向滚</td><td>同：每列 420px，停在「序号 × 40px」处；露出不到 90px 就只显示竖排标题；点竖条滚回来</td></tr>
+<tr><td>打开下一列的那个链接保持高亮</td><td>同</td></tr>
+<tr><td>悬停链接先看预览</td><td>同：停 350ms 出预览（和已有的术语悬停卡是同一个东西）</td></tr>
+<tr><td>每条笔记底部「Links to this note」</td><td>「链接到这里」：今天哪几张卡、哪些概念页、以前哪天的课提到它，能点的直接开在右边</td></tr>
+<tr><td><b>不同</b>：Andy 的第一条笔记也会被叠走</td><td>你要求正文不被挤走，所以文章不进叠放，最窄 640px，永远完整可读；只有右边的列会叠</td></tr>
+</table>
+
+<h2>动效规格（给任务单用）</h2>
+<p class="note">时长都不超过 260ms，只动位置、透明度、高度和宽度，不动字号。实现用 Bear 已有的 motion 和 CSS 过渡，不加新依赖（#491 结论）。<b>回答流进页边小卡的过程中正文不滚动、不位移</b>，窗口里提问后会显示「正文位移 0px」。</p>
+<table>
+<tr><th>交互</th><th>动的是什么</th><th>时长</th><th>缓动</th><th>减少动态效果时</th></tr>
+<tr><td>悬停一段</td><td>底色淡蓝 6%，右边「问 ⌘↵」淡入</td><td>120ms</td><td>线性</td><td>直接显示</td></tr>
+<tr><td>提问</td><td>段落左边蓝线从上往下长出来</td><td>180ms</td><td>out <code>(.2,.8,.2,1)</code></td><td>直接显示</td></tr>
+<tr><td>页边小卡出现</td><td>从右 16px 滑入并淡入；虚线从卡片往段落画出来（晚 120ms）</td><td>220ms / 160ms</td><td>out</td><td>直接显示</td></tr>
+<tr><td>回答流入</td><td>文字逐字进小卡，末尾一个闪烁光标；小卡变高，正文不动</td><td>跟模型输出</td><td>—</td><td>同左</td></tr>
+<tr><td>收成小标</td><td>小卡缩向段落右边并淡出，「问 1」从 0.6 放大到 1；蓝线变淡到 35%</td><td>220ms + 160ms</td><td>in <code>(.4,0,1,1)</code> / out</td><td>直接换</td></tr>
+<tr><td>点「问 1」</td><td>收起的反向：从小标长回小卡</td><td>220ms</td><td>out</td><td>直接换</td></tr>
+<tr><td>下一张：当前卡收成一行</td><td>高度从卡片高度收到 36px，内容淡出；之后一行淡入</td><td>220ms + 120ms</td><td>in-out <code>(.4,0,.2,1)</code></td><td>直接换</td></tr>
+<tr><td>下一张：新卡出现</td><td>从下 12px 上移并淡入；收起的行超过 3 条时最旧的一条高度收到 0，换成「前 n 张」</td><td>240ms</td><td>out</td><td>直接出现</td></tr>
+<tr><td>进度点、时间条</td><td>点变色，下一个点放大 1→1.7→1；时间条变宽，分钟数滚动到新值</td><td>200 / 300 / 400ms</td><td>out</td><td>只变色、直接换数</td></tr>
+<tr><td>审核</td><td>「审核中」转圈 → 「✓ 已对照原书」淡入并从 0.9 放大；存疑时黄框高度展开</td><td>100 + 180ms / 220ms</td><td>out</td><td>直接换</td></tr>
+<tr><td>按原书改</td><td>黄框高度收起，标题淡出换成原书的写法再淡入</td><td>200ms</td><td>in-out</td><td>直接换</td></tr>
+<tr><td>生成中</td><td>底部小圆点呼吸，只在后台生成下一张时出现</td><td>1.4s 循环</td><td>ease-in-out</td><td>静止的点</td></tr>
+<tr><td>打开第一列</td><td>右边叠放区宽度从 0 展开到 640px；正文左边距 90→20、页边收起（开着的小卡先收成小标）</td><td>260ms</td><td>out</td><td>直接显示</td></tr>
+<tr><td>链接开新列</td><td>右边要被替换的列淡出；新列从右 24px 滑入并淡入；整排横向滚到最右；原书页里对应那句黄色高亮淡入（晚 200ms）</td><td>120ms / 220ms / 260ms</td><td>in / out / out</td><td>直接换</td></tr>
+<tr><td>列叠起来</td><td>跟着横向滚动走，不另加动画；某列露出不到 90px 时内容淡出、竖排标题淡入</td><td>120ms</td><td>线性</td><td>直接换</td></tr>
+<tr><td>点竖条</td><td>整排横向滚回，让这一列完整露出</td><td>260ms</td><td>out</td><td>直接跳</td></tr>
+<tr><td>悬停预览</td><td>停 350ms 后出现，淡入并从 0.98 放大；移开就淡出</td><td>120ms / 100ms</td><td>out / in</td><td>直接显示</td></tr>
+<tr><td>关掉右边</td><td>叠放区宽度收到 0，正文边距回原位；列上的 ✕ 只关这一列和它右边的</td><td>200ms</td><td>in</td><td>直接收</td></tr>
+<tr><td>目录</td><td>抽屉从左边滑出，遮罩 35% 淡入；关时反向</td><td>开 240ms / 关 180ms</td><td>开 out / 关 in</td><td>直接显示</td></tr>
+<tr><td>下课卡</td><td>当前卡上移 8px 淡出，下课卡上移淡入；清单逐条打勾（每条晚 40ms）</td><td>160ms / 240ms / 每条 160ms</td><td>out</td><td>一次显示</td></tr>
+<tr><td>反馈</td><td>选中的底色块滑到点的选项下面；两项都选后，提示条从下 8px 滑入</td><td>220ms / 200ms</td><td>out</td><td>直接换</td></tr>
+</table>
+</div>
+<script>
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let SPEED=1,S=1,busy=false;
+const E={out:'cubic-bezier(.2,.8,.2,1)',in:'cubic-bezier(.4,0,1,1)',io:'cubic-bezier(.4,0,.2,1)'};
+function A(el,kf,ms,ease=E.out,delay=0,keep=false){const a=el.animate(kf,{duration:RM?0:ms*SPEED,delay:RM?0:delay*SPEED,easing:ease,fill:'both'});return a.finished.then(()=>{if(keep){try{a.commitStyles()}catch(e){}}a.cancel()})}
+const wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms*SPEED));
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const CARDS=[
+{n:1,sec:'§5.1',title:'数列与项：下标、首项、通项公式',meta:'小题对'},
+{n:2,sec:'§5.1',title:'由前几项猜通项：猜出来的要验证',meta:'小题对'},
+{n:3,sec:'§5.1',title:'求和记号 ∑：指标是哑变量，换元三处一起换',meta:'问过 1 次 · 小题对'},
+{n:4,sec:'§5.1',pg:'pp.264–265',bp:'p.264',bk:'p264',title:'乘积记号 ∏，以及为什么 0! = 1',term:'空积',
+ paras:['把求和那套照抄一遍，只是加号换成乘号：<span class="math">∏<sub>k=m</sub><sup>n</sup> a<sub>k</sub> = a<sub>m</sub>·a<sub>m+1</sub>···a<sub>n</sub></span>。上下限、哑变量、换元的规矩和 ∑ 完全一样。',
+ '递归写法也一样：<span class="math">∏<sub>k=m</sub><sup>n</sup> a<sub>k</sub> = (∏<sub>k=m</sub><sup>n−1</sup> a<sub>k</sub>)·a<sub>n</sub></span>，也就是<b>分离最后一项</b>。后面讲归纳步时，这个动作要用好几次。',
+ '最常见的特例是阶乘：<span class="math">n! = ∏<sub>k=1</sub><sup>n</sup> k</span>。加法的单位元是 0，一项都没有的和是 0；乘法的单位元是 1，所以一项都没有的积是 1。<b>0! = 1 是<span class="term" data-page="空积">空积</span></b>，不是「乘了零次得零」。'],
+ q:'为什么约定 0! = 1 而不是 0？用「空积」说一句。',
+ ask:'为什么要强调「分离最后一项」？直接展开不行吗？',
+ ans:'展开只能看几项，没法对「任意 n」说话。分离最后一项后，前 n−1 项是一个整体，<b>可以整块换成已经知道的东西</b>。归纳步里换进去的就是归纳假设。',
+ book:'<h4>Product Notation</h4>The notation for the product of a sequence of numbers is analogous to the notation for their sum. … <span class="hl">A recursive definition for the product notation is the following: … the product of a<sub>m</sub> through a<sub>n</sub> equals the product through a<sub>n−1</sub>, times a<sub>n</sub>.</span>',
+ termDef:'<b>空积</b>（empty product）：一项都没有的乘积，约定等于 1，因为 1 是乘法的单位元。对照：空和等于 0。<div class="src">出现在：第 4 张（0! = 1） · 原书 p.265</div>'},
+{n:5,sec:'§5.2',pg:'pp.275–277',bp:'p.275',bk:'p275',star:true,title:'数学归纳法原理',term:'归纳假设',
+ paras:['P(n) 是关于整数 n 的一句话。要证明「对所有 n ≥ a，P(n) 都对」，只做两件事。',
+ '<b>基础步</b>：验证 P(a) 对。<b>归纳步</b>：对任意 k ≥ a，假设 P(k) 对（这叫<span class="term" data-page="归纳假设">归纳假设</span>），推出 P(k+1) 对。',
+ '像推倒多米诺骨牌：第一块倒了，并且每一块倒下都会推倒下一块，那么所有骨牌都会倒。原书把它当作一条原理接受，不在这里证明。'],
+ q:'归纳步里「假设 P(k) 对」是不是循环论证？用一句话说为什么不是。',
+ book:'<h4>Principle of Mathematical Induction</h4>Let P(n) be a property that is defined for integers n, and let a be a fixed integer. Suppose the following two statements are true: <span class="hl">1. P(a) is true. 2. For every integer k ≥ a, if P(k) is true then P(k + 1) is true.</span> Then the statement “for every integer n ≥ a, P(n)” is true.',
+ termDef:'<b>归纳假设</b>（inductive hypothesis）：归纳步里先假设成立的那句 P(k)。它只是推出 P(k+1) 的前提，不是要证的结论。<div class="src">出现在：第 5、6 张 · 原书 p.276</div>'},
+{n:6,sec:'§5.2',pg:'pp.278–279',bp:'p.278',bk:'p278',star:true,flag:true,title:'例 5.2.2：1 + 2 + … + n = n(n+1)/2',fixed:'例 5.2.1：1 + 2 + … + n = n(n+1)/2',term:'归纳假设',
+ paras:['要证：对所有整数 n ≥ 1，<span class="math">1 + 2 + … + n = n(n+1)/2</span>。把这句话记作 P(n)。',
+ '<b>基础步</b>：n = 1 时左边是 1，右边是 1·2/2 = 1，相等。',
+ '<b>归纳步</b>：设 P(k) 对。把 <span class="math">1+…+k+(k+1)</span> 用上一节的动作<b>分离最后一项</b>，前 k 项换成 k(k+1)/2（这一步用的是<span class="term" data-page="归纳假设">归纳假设</span>），得 <span class="math">k(k+1)/2 + (k+1) = (k+1)(k+2)/2</span>，正是 P(k+1)。'],
+ q:'指出归纳步里「换进去」的那一步：用的是哪个假设？',
+ book:'<h4>Example 5.2.1 Sum of the First n Integers</h4>Use mathematical induction to prove that <span class="hl">1 + 2 + ··· + n = n(n + 1)/2 for every integer n ≥ 1.</span> Solution: Let the property P(n) be the equation …',
+ termDef:'<b>归纳假设</b>（inductive hypothesis）：归纳步里先假设成立的那句 P(k)。它只是推出 P(k+1) 的前提，不是要证的结论。<div class="src">出现在：第 5、6 张 · 原书 p.276</div>'},
+{n:7,sec:'§5.2',star:true,title:'几何级数求和'},{n:8,sec:'§5.2',title:'归纳证明的写法格式'},
+{n:9,sec:'§5.3',star:true,title:'整除性命题'},{n:10,sec:'§5.3',star:true,title:'不等式命题'},{n:11,sec:'§5.3',title:'归纳证明里的常见错误'}];
+let idx,note,chip,app,col,read,stack,pane,minutes;
+function say(t){const s=$('#say');s.innerHTML=t}
+function init(){
+ idx=3;note=null;chip=null;minutes=52;
+ app=$('#app');
+ app.innerHTML=`<div class="rail"><img src="xuegen-head.png" alt=""><span>⌕</span><span>▤</span><span>◉</span><span>▦</span></div>
+ <div class="pane" id="pane"><div class="ph"><b>离散 · D8 数列与归纳法</b><span>12-16</span><span class="sp"></span><span class="budget"><span id="cn"></span><span class="bar"><i id="bar"></i></span><span id="tm"></span></span><span class="lk" data-act="toc">目录</span><span>⋯</span></div>
+ <div class="prog" id="prog"></div>
+ <div class="read" id="read"><div class="col" id="col"><div class="more" id="more" hidden></div><div class="gen" id="gen"><span class="pulse"></span><span></span></div></div><div class="margin"></div></div>
+ <div class="scrim" data-act="toc"></div><div class="drawer" id="drawer"></div></div>
+ <div class="stack" id="stack"></div>`;
+ col=$('#col');read=$('#read');stack=$('#stack');pane=$('#pane');
+ const prog=$('#prog');let sec='';
+ CARDS.forEach((c,i)=>{if(sec&&c.sec!==sec)prog.insertAdjacentHTML('beforeend','<span class="gap"></span>');sec=c.sec;const d=document.createElement('span');d.className='pd'+(c.star?' star':'');d.title=`第 ${c.n} 张 · ${c.title}`;prog.appendChild(d)});
+ for(let i=0;i<idx;i++)col.insertBefore(foldEl(CARDS[i]),$('#gen'));
+ col.insertBefore(cardEl(CARDS[idx]),$('#gen'));
+ const b0=$('.kc .rev');b0.className='badge ok';b0.innerHTML='✓ 已对照原书';
+ dots();meter(false);genText();drawer();fit();
+}
+function foldEl(c){const f=document.createElement('div');f.className='fold';f.innerHTML=`<span class="s">✓</span>${c.n}　${c.title}<span class="sp"></span><span class="q">${c.meta||'小题对'}</span>`;return f}
+function cardEl(c){const d=document.createElement('div');d.className='kc';
+ d.innerHTML=`<div class="kh"><span>第 ${c.n} 张 · ${c.sec}</span><span class="pg" data-page="${c.bk}">原书 ${c.pg}</span><span class="badge rev"><i class="spin"></i>审核中…</span>${c.star?'<span class="badge star">★ 完成条件要用</span>':''}</div>
+ <div class="kt">${c.title}</div><div class="body">${c.paras.map((p,i)=>`<p data-i="${i}">${p}<span class="hint" data-act="ask">问 ⌘↵</span></p>`).join('')}</div>
+ <div class="check"><div class="t">小题</div>${c.q}<div class="ta">写你的答案</div><div class="acts"><span class="btn ghost">提示</span><span class="btn ghost">跳过</span><span class="sp"></span><span class="btn">交</span><span class="btn pri" data-act="next">下一张 →</span></div></div>`;return d}
+function dots(pulse){const ds=$$('.pd');ds.forEach((d,i)=>{d.classList.toggle('done',i<idx);d.classList.toggle('now',i===idx)});if(pulse&&ds[idx])A(ds[idx],[{transform:'scale(1)'},{transform:'scale(1.7)'},{transform:'scale(1)'}],300)}
+function meter(anim=true){$('#cn').textContent=`第 ${idx+1} / ${CARDS.length} 张`;$('#bar').style.width=(minutes/180*100)+'%';
+ const t=$('#tm'),to=minutes,fmt=m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')} / 3:00`;
+ if(!anim||RM){t.textContent=fmt(to);return}const from=to-12,t0=performance.now(),D=400*SPEED;
+ (function f(now){const k=Math.min(1,(now-t0)/D);t.textContent=fmt(Math.round(from+(to-from)*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
+function genText(){const g=$('#gen');if(!g)return;g.lastElementChild.textContent=idx+2<=CARDS.length?`第 ${idx+2} 张已备好${idx+3<=CARDS.length?` · 第 ${idx+3} 张生成中`:''}`:'最后一张'}
+function drawer(){let h='',sec='';CARDS.forEach((c,i)=>{if(c.sec!==sec){sec=c.sec;h+=`<div class="g">${sec} ${{'§5.1':'数列','§5.2':'数学归纳法 I','§5.3':'数学归纳法 II'}[sec]}</div>`}
+ const st=i<idx?'done':i===idx?'now':'wait';h+=`<div class="t ${st}"><span class="s">${i<idx?'✓':i===idx?'●':c.star?'★':'·'}</span><span>${c.n}　${c.title}</span></div>`});$('#drawer').innerHTML=h}
+async function setBadge(b,kind){if(!b)return;await A(b,[{opacity:1},{opacity:0}],100,E.in);
+ if(kind==='ok'){b.className='badge ok';b.innerHTML='✓ 已对照原书'}else if(kind==='fixed'){b.className='badge ok';b.innerHTML='✓ 已按原书改'}else{b.className='badge w';b.innerHTML='存疑'}
+ await A(b,[{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'none'}],180)}
+async function verify(card,c){await wait(900);const b=$('.rev',card);if(!c.flag){await setBadge(b,'ok');return}
+ await setBadge(b,'w');const d=document.createElement('div');d.className='diff';
+ d.innerHTML=`<b>存疑</b>　审核对照原书 p.278：这张卡写「例 5.2.2」，原书这一题是 <b>Example 5.2.1</b>（5.2.2 是几何级数）。<div class="acts"><span class="btn" data-act="fix">按原书改这张卡</span><span class="btn ghost" data-page="p278">我自己看原书</span></div>`;
+ $('.kh',card).after(d);const h=d.offsetHeight;await A(d,[{height:'0px',opacity:0,marginTop:'0px',marginBottom:'0px',paddingTop:'0px',paddingBottom:'0px'},{height:h+'px',opacity:1,marginTop:'4px',marginBottom:'10px',paddingTop:'10px',paddingBottom:'10px'}],220)}
+const steps={
+ async ask(i=1){if(note||$('.qchip',col))return steps.expand();const card=$('.kc',col);if(!card)return;const c=CARDS[idx];if(!c.ask){say('这张卡没有准备示例问题，回到第 4 张看（点 ↺ 重置）。');return}
+  say('<b>① 提问</b>：悬停一段出现「问 ⌘↵」；点了以后这段左边长出蓝线，问题和回答出现在<b>右边页边小卡</b>，和这段对齐。正文一个字都不动。');
+  const p=$$('.body p',card)[i],y0=card.offsetTop;p.classList.add('hov');await wait(600);p.classList.remove('hov');p.classList.add('asked');
+  const ln=document.createElement('span');ln.className='aline';p.appendChild(ln);await A(ln,[{transform:'scaleY(0)'},{transform:'scaleY(1)'}],180);
+  note=mkNote(p,c,'');read.appendChild(note);
+  A(note,[{opacity:0,transform:'translateX(16px)'},{opacity:1,transform:'none'}],220);await A($('.conn',note),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],160,E.out,120);
+  await stream($('.nc-a',note),c.ans);A($('.nc-f',note),[{opacity:0},{opacity:1}],160);
+  $('#say').insertAdjacentHTML('beforeend',`<span class="shift">正文位移 ${card.offsetTop-y0}px</span>`)},
+ async collapse(){if(!note)return;const p=$('.asked',col);if(!p){note.remove();note=null;return}
+  say('<b>② 收起</b>：小卡缩回这段右边，变成「问 1」小标，蓝线变淡。点小标再长回来。');
+  chip=document.createElement('span');chip.className='qchip';chip.dataset.act='expand';chip.textContent='问 1';chip.style.visibility='hidden';p.appendChild(chip);
+  const nr=note.getBoundingClientRect(),cr=chip.getBoundingClientRect(),dx=(cr.left-nr.left)/S,dy=(cr.top-nr.top)/S;
+  await A(note,[{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(.15)`,opacity:0}],220,E.in);note.remove();note=null;
+  p.classList.add('dim');chip.style.visibility='';await A(chip,[{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],160)},
+ async expand(){const p=$('.asked',col),ch=$('.qchip',col);if(!p||!ch||note)return;const c=CARDS[idx];
+  say('点「问 1」：从小标长回页边小卡，回答还在，不用重问。');
+  note=mkNote(p,c,c.ans,true);read.appendChild(note);const nr=note.getBoundingClientRect(),cr=ch.getBoundingClientRect();
+  ch.remove();p.classList.remove('dim');await A(note,[{transform:`translate(${(cr.left-nr.left)/S}px,${(cr.top-nr.top)/S}px) scale(.15)`,opacity:0},{transform:'none',opacity:1}],220)},
+ async next(){const cur=$('.kc',col);if(!cur||idx>=5){if(idx>=5)say('演示只做到第 6 张，接着可以点 ⑨ 下课。');return}
+  say('<b>③ 下一张</b>：当前卡收成一行（只留标题和小题结果），下一张从下面上来。页面不往下长，进度点和时间跟着走。');
+  if(note){A(note,[{opacity:1},{opacity:0}],120,E.in).then(()=>{});const n=note;note=null;setTimeout(()=>n.remove(),130*SPEED)}
+  const c=CARDS[idx],h=cur.offsetHeight;cur.style.overflow='hidden';
+  await A(cur,[{height:h+'px',opacity:1},{height:'36px',opacity:0}],220,E.io);
+  const f=foldEl({...c,meta:$('.asked',cur)?'问过 1 次 · 小题对':'小题对'});cur.replaceWith(f);A(f,[{opacity:0},{opacity:1}],120);
+  idx++;minutes+=12;const folds=$$('.fold',col);
+  if(folds.length>3){const old=folds[0];await A(old,[{height:'36px',marginBottom:'6px',opacity:1},{height:'0px',marginBottom:'0px',opacity:0}],180,E.io);old.remove();const m=$('#more');m.hidden=false;m.textContent=`▸ 前 ${idx-3} 张`}
+  const nc=cardEl(CARDS[idx]);col.insertBefore(nc,$('#gen'));A(nc,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],240);
+  dots(true);meter();genText();drawer();await verify(nc,CARDS[idx]);
+  if(CARDS[idx].flag)say('<b>审核</b>：第 6 张出来后另一个模型对照原书审，发现例题编号对不上，标「存疑」，黄框展开。可以点「按原书改这张卡」。')},
+ async fix(){const d=$('.diff',col);if(!d){say('先走到第 6 张（点 ③ 下一张两次）才有存疑框。');return}
+  say('<b>④ 按原书改</b>：黄框收起，标题换成原书的写法，徽标变成「已按原书改」。');
+  await A(d,[{height:d.offsetHeight+'px',opacity:1},{height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px',marginTop:'0px',marginBottom:'0px'}],200,E.io);d.remove();
+  const t=$('.kc .kt',col);await A(t,[{opacity:1},{opacity:0}],100,E.in);t.textContent=CARDS[idx].fixed;CARDS[idx].title=CARDS[idx].fixed;drawer();A(t,[{opacity:0},{opacity:1}],160);
+  await setBadge($('.kc .badge',col),'fixed')},
+ async book(){const c=CARDS[idx];say(`<b>⑥ 原书页</b>：右边开一列放原书 ${c.bp}，对应那句黄色高亮。正文往左让出位置，开着的页边小卡先收成小标。`);await openPage(c.bk,$('.kc .pg',col))},
+ async andy(){if(idx!==3){say('叠放链在第 4 张演示，先点 ↺ 重置。');return}
+  const t=$('.kc .term',col);say('<b>⑤ 叠放链</b>：悬停正文里带虚线的「空积」，先出预览，不用点开就能看个大概。');showPop(t);await wait(1500);hidePop();
+  say('点「空积」：右边开一列概念页，正文不动，「空积」保持高亮，表示右边那列是从这里打开的。');await openPage('空积',t);await wait(1600);
+  const l1=$('.sp-pane:last-child .lnk[data-page="单位元"]',stack);say('在「空积」这列里接着点「单位元」：再往右开一列。顺着一条线读下去，不离开正文。');showPop(l1);await wait(900);hidePop();await openPage('单位元',l1);await wait(1600);
+  const b=$('.sp-pane:last-child .it[data-page="c3"]',stack);say('每列底部有「链接到这里」：哪些卡、哪些概念页、哪天的课提到了它。点「第 3 张」，前面读过的卡也开在右边。');await openPage('c3',b);await wait(1800);
+  say('三列放不下了：每列停在左边自己的位置，被压住的「空积」只露一条竖排标题，「单位元」露出一半。点竖条可以把它拉回来。');await wait(1800);
+  await scrollToPane(0);say('点了「空积」竖条：整排往回滚，「空积」完整露出来，后面两列变成压在右边。');await wait(1600);
+  const pl=$('.sp-pane:first-child .lnk[data-page="p265"]',stack);say('在第 1 列里点「原书 p.265」：<b>它右边原来的两列关掉</b>，原书页开在它右边。在哪一列点，就从哪一列往右换。');await openPage('p265',pl);await wait(1200)},
+ async closeStack(){if(!stack.children.length)return;say('<b>⑦ 关掉右边</b>：叠放列收起，正文回到原来的位置。');hidePop();
+  await A(stack,[{width:stack.offsetWidth+'px'},{width:'0px'}],200,E.in,0,true);stack.innerHTML='';read.classList.remove('narrow');$$('.from',app).forEach(e=>e.classList.remove('from'))},
+ async toc(){const open=pane.classList.toggle('toc-open');say(open?'<b>⑧ 目录</b>：完整讲课清单从左边滑出（✓ 读过、● 当前、★ 完成条件要用），点一条跳过去。点遮罩关掉。':'目录关上。');await wait(open?240:180)},
+ async end(){if(pane.classList.contains('toc-open'))await steps.toc();if(stack.children.length)await steps.closeStack();
+  say('<b>⑨ 下课</b>：下课卡换上来，清单逐条打勾（讲 / 略讲 / 没讲），下面是原书核对和两个反馈。');
+  const cur=$('.kc',col),g=$('#gen');if(note){note.remove();note=null}
+  if(cur)await A(cur,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],160,E.in);cur&&cur.remove();g&&g.remove();
+  const e=document.createElement('div');e.className='end';
+  const st=['y','y','y','y','y','y','y','h2','y','n','n'],ic={y:'✓',h2:'◐',n:'○'},lb={y:'',h2:'（略讲）',n:'（没讲，下次先讲）'};
+  e.innerHTML=`<div class="h">下课 · 离散 D8<span>2:46 / 3:00 · 讲 8 · 略讲 1 · 没讲 2</span></div><div class="r" style="font-size:12px;color:var(--faint)">演示里直接跳到第 9 张后下课</div><div class="sec">讲课清单</div><div class="cl">${CARDS.map((c,i)=>`<div data-s="${st[i]}"><i>·</i><span>${c.n}　${c.title}${lb[st[i]]}</span></div>`).join('')}</div>
+  <div class="sec">回原书对过</div><div class="r">今日要点 6 条、定义 3 条、定理 2 条都对上；更正 1 条：第 6 张例题编号（已按原书改）。</div>
+  <div class="sec">这节课怎么样</div><div class="r">量 <span class="seg" data-k="a"><i class="ind"></i><span>偏少</span><span>刚好</span><span>偏多</span></span>　难度 <span class="seg" data-k="b"><i class="ind"></i><span>轻松</span><span>正好</span><span>吃力</span></span></div>
+  <div class="acts"><span class="sp"></span><span class="btn pri">写学习记录并收课</span></div>`;
+  col.appendChild(e);idx=9;minutes=166;dots();meter(false);await A(e,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],240);
+  const rows=$$('.cl div',e);rows.forEach((r,i)=>{const s=r.dataset.s,ii=$('i',r);setTimeout(()=>{r.className=s;ii.textContent=ic[s];A(ii,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],160)},(RM?0:i*40*SPEED))});
+  await wait(rows.length*40+200)},
+ async feedback(){const e=$('.end',col);if(!e)return;say('<b>反馈</b>：点一个选项，底色块滑过去。两项都选了，提示下次怎么排。');
+  pick($$('.seg[data-k="a"] span',e)[2]);await wait(500);pick($$('.seg[data-k="b"] span',e)[2]);await wait(400)}
+};
+function mkNote(p,c,ans,full){const n=document.createElement('div');n.className='note-card';
+ n.style.left=($('.margin',read).offsetLeft)+'px';let t=0,el=p;while(el&&el!==read){t+=el.offsetTop;el=el.offsetParent}n.style.top=(t-6)+'px';
+ n.innerHTML=`<span class="conn"></span><div class="nc-q">${c.ask}</div><div class="nc-a">${full?ans:''}</div><div class="nc-f" ${full?'':'style="opacity:0"'}><span data-page="${c.bk}">原书 ${c.bp}</span><span>追问</span><span>并进正文</span><span data-act="collapse">收起</span></div>`;return n}
+async function stream(el,html){const tmp=document.createElement('div');tmp.innerHTML=html;const txt=tmp.textContent;if(RM){el.innerHTML=html;return}
+ for(let i=0;i<=txt.length;i+=2){el.innerHTML=txt.slice(0,i)+'<span class="caret"></span>';await new Promise(r=>setTimeout(r,22*SPEED))}el.innerHTML=html}
+const PAGES={
+ '空积':{kind:'概念页',title:'空积',body:'<b>空积</b>（empty product）：一项都没有的乘积，约定等于 1，因为 1 是乘法的<span class="lnk" data-page="单位元">单位元</span>。对照：<span class="lnk" data-page="空和">空和</span>等于 0。<br>例：<span class="math">0! = ∏<sub>k=1</sub><sup>0</sup> k = 1</span>。',src:'原书 <span class="lnk" data-page="p265">p.265</span> · 这节课新出现，收课时写进概念页',back:[['第 4 张 · 乘积记号 ∏','今天 · 离散 D8','c4'],['阶乘','概念页','阶乘']]},
+ '单位元':{kind:'概念页',title:'单位元',body:'对运算 ∗，如果对任何 a 都有 a ∗ e = e ∗ a = a，e 就叫<b>单位元</b>。加法的单位元是 0，乘法的是 1，集合的并是 ∅。<br>「一项都没有」的运算结果约定成单位元：<span class="lnk" data-page="空和">空和</span> = 0，<span class="lnk" data-page="空积">空积</span> = 1。',back:[['空积','概念页','空积'],['空和','概念页','空和'],['第 3 张 · 求和记号 ∑','今天 · 离散 D8','c3'],['集合的运算','概念页 · 离散 D3（12-04）',null]]},
+ '空和':{kind:'概念页',title:'空和',body:'一项都没有的和等于 0，0 是加法的<span class="lnk" data-page="单位元">单位元</span>：<span class="math">∑<sub>k=1</sub><sup>0</sup> a<sub>k</sub> = 0</span>。',back:[['第 3 张 · 求和记号 ∑','今天 · 离散 D8','c3'],['单位元','概念页','单位元']]},
+ '阶乘':{kind:'概念页',title:'阶乘',body:'<span class="math">n! = 1·2···n</span>，约定 <span class="math">0! = 1</span>（<span class="lnk" data-page="空积">空积</span>）。递归写法 <span class="math">n! = (n−1)!·n</span>，就是分离最后一项。',back:[['第 4 张 · 乘积记号 ∏','今天 · 离散 D8','c4']]},
+ 'c3':{kind:'第 3 张',title:'求和记号 ∑',body:'<div class="body" style="font-size:15px;line-height:26px">∑<sub>k=m</sub><sup>n</sup> a<sub>k</sub> 里的 k 是<b>哑变量</b>，换成 i 意思不变。换元要三处一起换：下限、上限、通项。上限小于下限时一项都没有，结果是<span class="lnk" data-page="空和">空和</span> 0。</div>',src:'原书 pp.261–263 · 小题对 · 问过 1 次',back:[['单位元','概念页','单位元'],['空和','概念页','空和']]},
+ '归纳假设':{kind:'概念页',title:'归纳假设',body:'<b>归纳假设</b>（inductive hypothesis）：归纳步里先假设成立的那句 P(k)。它只是推出 P(k+1) 的前提，不是要证的结论。',src:'原书 <span class="lnk" data-page="p275">p.276</span>',back:[['第 5 张 · 数学归纳法原理','今天 · 离散 D8',null],['第 6 张 · 例 5.2.1','今天 · 离散 D8',null]]},
+ 'p264':{kind:'原书',title:'Epp p.264',book:1,body:CARDS[3].book},
+ 'p265':{kind:'原书',title:'Epp p.265',book:1,body:'<h4>Factorial Notation</h4>For each positive integer n, n! is the product of all the integers from 1 to n. <span class="hl">Zero factorial, 0!, is defined to be 1.</span> The definition of zero factorial as 1 is made for convenience …'},
+ 'p275':{kind:'原书',title:'Epp p.275',book:1,body:CARDS[4].book},
+ 'p278':{kind:'原书',title:'Epp p.278',book:1,body:CARDS[5].book}};
+function paneEl(key,i){const P=PAGES[key];const d=document.createElement('div');d.className='sp-pane';d.dataset.key=key;d.style.left=(i*40)+'px';
+ d.innerHTML=`<span class="vt">${P.kind} · ${P.title}</span><div class="sh"><span class="kd">${P.kind}</span><b>${P.title}</b><span class="sp"></span><span class="x" data-act="closeFrom">✕</span></div><div class="sb">${P.book?`<div class="book">${P.body}</div><div class="src">↗ 在 PDF 里打开这一页（原文为示意）</div>`:P.body}${P.src?`<div class="src">${P.src}</div>`:''}${P.back?`<div class="bl">链接到这里 · ${P.back.length}${P.back.map(b=>`<span class="it${b[2]?'':' dead'}" ${b[2]?`data-page="${b[2]}"`:''}>${b[0]}<small>${b[1]}</small></span>`).join('')}</div>`:''}</div>`;return d}
+const STACKW=640;
+function scrollTo(x){const st=stack,from=st.scrollLeft,to=Math.max(0,Math.min(x,st.scrollWidth-st.clientWidth));if(RM){st.scrollLeft=to;return Promise.resolve()}
+ const t0=performance.now(),D=260*SPEED;return new Promise(r=>{(function f(now){const k=Math.min(1,(now-t0)/D);st.scrollLeft=from+(to-from)*(1-Math.pow(1-k,3));updateSpines();if(k<1)requestAnimationFrame(f);else r()})(t0)})}
+const scrollToPane=i=>scrollTo(i*(420-40));
+function updateSpines(){const ps=$$('.sp-pane',stack),sr=stack.getBoundingClientRect();ps.forEach((p,i)=>{const l=p.getBoundingClientRect().left,r=i<ps.length-1?ps[i+1].getBoundingClientRect().left:sr.right;p.classList.toggle('spine',(r-l)/S<90)})}
+async function openPage(key,from){hidePop();
+ if(key==='c4'){const k=$('.kc',col);if(k)A(k,[{boxShadow:'0 0 0 0 rgba(124,172,248,0)'},{boxShadow:'0 0 0 4px rgba(124,172,248,.4)'},{boxShadow:'0 0 0 0 rgba(124,172,248,0)'}],700);return}
+ if(!PAGES[key])return;const panes=$$('.sp-pane',stack),fp=from?from.closest('.sp-pane'):null,fi=fp?panes.indexOf(fp):-1;
+ $$('.from',fp||col).forEach(e=>e.classList.remove('from'));if(from)from.classList.add('from');
+ if(panes[fi+1]&&panes[fi+1].dataset.key===key){await scrollToPane(fi+1);return}
+ const drop=panes.slice(fi+1);if(drop.length){await Promise.all(drop.map(p=>A(p,[{opacity:1},{opacity:0}],120,E.in)));drop.forEach(p=>p.remove())}
+ const opening=!stack.children.length;if(opening){if(note)await steps.collapse();read.classList.add('narrow')}
+ const p=paneEl(key,fi+1);stack.appendChild(p);
+ const ps=[A(p,[{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],220)];
+ if(opening)ps.push(A(stack,[{width:'0px'},{width:STACKW+'px'}],260,E.out,0,true));
+ await Promise.all(ps);await scrollTo(stack.scrollWidth);updateSpines();
+ const hl=$('.hl',p);if(hl)A(hl,[{background:'rgba(242,182,109,0)'},{background:'rgba(242,182,109,.24)'}],200,E.out,200,true)}
+async function closeFrom(x){const p=x.closest('.sp-pane'),ps=$$('.sp-pane',stack),i=ps.indexOf(p);if(i<=0)return steps.closeStack();
+ const drop=ps.slice(i);await Promise.all(drop.map(q=>A(q,[{opacity:1},{opacity:0}],120,E.in)));drop.forEach(q=>q.remove());$$('.from',ps[i-1]).forEach(e=>e.classList.remove('from'));await scrollTo(stack.scrollWidth);updateSpines()}
+let popT=0,popEl=null;
+function showPop(el){hidePop();const P=PAGES[el.dataset.page];if(!P)return;const ar=app.getBoundingClientRect(),r=el.getBoundingClientRect();
+ popEl=document.createElement('div');popEl.className='pop';const tmp=document.createElement('div');tmp.innerHTML=P.body;const txt=tmp.textContent.slice(0,72)+'…';
+ popEl.innerHTML=`<div class="k">${P.kind} · 点开在右边新开一列</div><b>${P.title}</b><div>${txt}</div>`;
+ let x=(r.left-ar.left)/S,y=(r.bottom-ar.top)/S+6;if(x+300>1428)x=1428-300;popEl.style.left=x+'px';popEl.style.top=y+'px';app.appendChild(popEl);
+ A(popEl,[{opacity:0,transform:'scale(.98)'},{opacity:1,transform:'none'}],120)}
+function hidePop(){clearTimeout(popT);if(popEl){const e=popEl;popEl=null;A(e,[{opacity:1},{opacity:0}],100,E.in).then(()=>e.remove())}}
+function pick(opt){const seg=opt.parentElement,ind=$('.ind',seg);$$('span',seg).forEach(s=>s.classList.toggle('on',s===opt));
+ ind.style.width=opt.offsetWidth+'px';ind.style.transform=`translateX(${opt.offsetLeft}px)`;ind.style.opacity=1;
+ const e=$('.end',col);if($$('.seg .on',e).length===2&&!$('.toast',pane)){const t=document.createElement('div');t.className='toast';
+  const a=$('.seg[data-k="a"] .on',e).textContent,b=$('.seg[data-k="b"] .on',e).textContent;
+  t.textContent=(a==='偏多'||b==='吃力')?`记下了「${a} · ${b}」。再有一次同向，后面的课按新课量出重排预览给你确认。`:`记下了「${a} · ${b}」。`;
+  pane.appendChild(t);A(t,[{opacity:0,transform:'translate(-50%,8px)'},{opacity:1,transform:'translate(-50%,0)'}],200)}}
+async function run(name,...a){if(busy)return;busy=true;$$('.ctl button').forEach(b=>b.disabled=b.id!=='b-reset');try{await steps[name](...a)}finally{busy=false;$$('.ctl button').forEach(b=>b.disabled=false)}}
+document.addEventListener('click',e=>{
+ const s=e.target.closest('[data-step]');if(s){if(s.dataset.step==='end'&&$('.end',col))return run('feedback');return run(s.dataset.step)}
+ if(e.target.closest('.seg span')&&!e.target.classList.contains('ind')){pick(e.target.closest('.seg>span'));return}
+ const sp=e.target.closest('.sp-pane.spine');if(sp&&!busy){scrollToPane($$('.sp-pane',stack).indexOf(sp));return}
+ const pg=e.target.closest('[data-page]');if(pg&&app.contains(pg)){if(!busy){busy=true;openPage(pg.dataset.page,pg).finally(()=>busy=false)}return}
+ const a=e.target.closest('[data-act]');if(!a||!app.contains(a))return;const act=a.dataset.act;
+ if(act==='closeFrom'){if(!busy){busy=true;closeFrom(a).finally(()=>busy=false)}return}
+ if(act==='ask'){const p=a.closest('p');if(note||$('.qchip',col)){return run('expand')}return run('ask',+p.dataset.i)}
+ if(steps[act])return run(act)});
+document.addEventListener('mouseover',e=>{const l=e.target.closest('[data-page]');if(!l||!app.contains(l)||busy||l.closest('.bl'))return;clearTimeout(popT);popT=setTimeout(()=>showPop(l),350*SPEED)});
+document.addEventListener('mouseout',e=>{if(e.target.closest('[data-page]'))hidePop()});
+$('#b-reset').onclick=()=>{busy=false;init();say('从第 4 张卡开始：前 3 张已读，收成了一行。')};
+$('#slow').onchange=e=>SPEED=e.target.checked?3:1;
+$('#b-auto').onclick=async()=>{if(busy)return;init();busy=true;$$('.ctl button').forEach(b=>b.disabled=b.id!=='b-reset');const go=async(n,p)=>{await steps[n]();await wait(p)};
+ try{await wait(500);await go('ask',1800);await go('collapse',1200);await go('andy',1000);await go('closeStack',900);await go('next',1400);await go('next',1800);await go('fix',1200);await go('book',1400);await go('closeStack',900);await go('toc',1400);await go('toc',600);await go('end',900);await go('feedback',600);
+  $('#say').insertAdjacentHTML('beforeend','　<b>演示完了。</b>点 ↺ 重置，或者自己在窗口里点。')}finally{busy=false;$$('.ctl button').forEach(b=>b.disabled=false)}};
+function fit(){const st=$('#stage');S=Math.min(1,st.clientWidth/1442);app.style.transform=`scale(${S})`;st.style.height=(882*S)+'px'}
+addEventListener('resize',fit);
+init();
+</script></body></html>

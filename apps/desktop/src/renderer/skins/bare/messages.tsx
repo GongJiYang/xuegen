@@ -16,7 +16,6 @@ import type {
   ThreadProps,
   ThinkingProps,
   ToolActivityProps,
-  UserMessageProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
@@ -28,6 +27,8 @@ import { useFollowBottom } from "../../core/chat/use-follow-bottom.js";
 import { lastAssistantMessage } from "../../core/chat/last-assistant.js";
 import { thinkingFor } from "../../core/chat/thinking.js";
 import { SlashMenu } from "./panels-more.js";
+
+export { UserMessage } from "./message-user.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
@@ -107,23 +108,6 @@ export function CourseIntroCard({ card }: CourseIntroCardProps) {
       <p>{lines.next}</p>
       <p>{lines.week}</p>
     </section>
-  );
-}
-
-export function UserMessage({ message, body, styleTag, actionLabel }: UserMessageProps) {
-  if (actionLabel) {
-    return (
-      <details data-role="user">
-        <summary>{actionLabel}</summary>
-        <p>{body || message.markdown}</p>
-      </details>
-    );
-  }
-  return (
-    <article data-role="user">
-      {styleTag && <span data-slot="style-tag">[{styleTag}]</span>}
-      <p>{body || message.markdown}</p>
-    </article>
   );
 }
 

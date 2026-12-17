@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
+import { VaultReloadProvider } from "./core/board/reload-registry.js";
 import * as client from "./core/client.js";
 import { setTodayOverride } from "./core/today.js";
 import "./index.css";
@@ -23,7 +24,9 @@ async function bootstrap(): Promise<void> {
   if (!container) throw new Error("missing #root");
   createRoot(container).render(
     <StrictMode>
-      <App />
+      <VaultReloadProvider>
+        <App />
+      </VaultReloadProvider>
     </StrictMode>,
   );
 }
