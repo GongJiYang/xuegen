@@ -277,6 +277,7 @@ test("openBrief：今天这节、下一节、角色、Key Facts、Next Session�
     reason: "当天学完当天读",
   });
   assert.equal(b.book, "epp-book");
+  assert.deepEqual(b.outline, { book: "epp-book", items: [], counts: null, reason: "书页没有 PDF 文件" });
 });
 
 test("openBrief：没有记录、profile、科目链接时对应字段为 null", async (t) => {
@@ -295,4 +296,58 @@ test("openBrief：没有记录、profile、科目链接时对应字段为 null",
   assert.equal(b.cycleWeek, null);
   assert.equal(b.afterRead, null);
   assert.equal(b.book, null);
+});
+
+const BOOK_WITH_PDF = `---
+kind: book
+title: "Epp"
+file: "raw/books/epp.pdf"
+page_offset: 23
+---
+
+# Epp 离散数学
+
+## 目录
+
+- Ch3 量化命题逻辑 · pp.108–159
+  - §3.3 量词 · pp.108–122
+  - §3.4 嵌套量词 · pp.123–136
+`;
+
+const OUTLINE_XML = `<pdf2xml>
+<page number="131" height="1000">
+\t<fontspec id="0" size="15" family="TimesLTStd"/>
+\t<fontspec id="1" size="22" family="KievitOT"/>
+<text top="100" height="24" font="1">Quantifiers</text>
+<text top="150" height="17" font="0">A body line long enough to make fifteen points the body font size.</text>
+</page>
+</pdf2xml>`;
+
+test("openBrief / closeBrief：outline 注入 pdftohtml 抽清单，抛错时返回抽取失败", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  await writeFile(join(f.vault, "wiki", "shelf", "epp-book.md"), BOOK_WITH_PDF);
+  const calls = [];
+  const runPdftohtml = async (...args) => {
+    calls.push(args);
+    return OUTLINE_XML;
+  };
+  const expected = {
+    book: "epp-book",
+    items: [{ page: 108, kind: "heading", title: "Quantifiers", section: "§3.3" }],
+    counts: { headings: 1, examples: 0, theorems: 0, definitions: 0, pages: 29 },
+    reason: null,
+  };
+  const opened = await openBrief(f.vault, "epp", "2026-11-16", { runPdftohtml });
+  assert.deepEqual(opened.outline, expected);
+  assert.equal(calls[0][1], 131);
+  assert.equal(calls[0][2], 159);
+  const closed = await closeBrief(f.staging, await stage(f, PAGE()), "2026-11-16", { runPdftohtml });
+  assert.deepEqual(closed.outline, expected);
+  const failed = await openBrief(f.vault, "epp", "2026-11-16", {
+    runPdftohtml: async () => {
+      throw new Error("炸了");
+    },
+  });
+  assert.deepEqual(failed.outline, { items: [], counts: null, reason: "抽取失败：炸了" });
 });

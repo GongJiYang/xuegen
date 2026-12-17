@@ -10,6 +10,7 @@ import type {
   CycleOverview,
   CycleSlot,
   ShelfBook,
+  StudiedSpan,
   SubjectsOverview,
 } from "@shared/data-protocol.js";
 import type { Paper } from "@shared/shelf-reading.js";
@@ -77,7 +78,7 @@ function day(date = TODAY): CycleDay {
 const OVERVIEW: CycleOverview = { date: TODAY, route: null, cycle: null, courses: [] };
 const SUBJECTS: SubjectsOverview = { date: TODAY, cycle: null, subjects: [] };
 
-function mockClient(): void {
+function mockClient(studied: StudiedSpan[] = []): void {
   clientMock.data.mockImplementation((request: { kind: string; month?: string; date?: string }) => {
     const ok = (data: unknown) => Promise.resolve({ ok: true, data });
     switch (request.kind) {
@@ -102,7 +103,7 @@ function mockClient(): void {
       case "anki.status":
         return ok({ running: false });
       case "sessions.studied":
-        return ok([]);
+        return ok(studied);
       case "course.stop":
       case "course.resume":
         return ok(null);
@@ -198,7 +199,6 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
     openTool: vi.fn(),
     setActiveCourse: vi.fn(),
     bookSession: { openWith: vi.fn() },
-    verifiedOn: {},
     showStudied: true,
     // The 领域 row reads the subject list; a fake keeps this assembly test free of requests.
     domainSession: { current: null, subjects: null, open: vi.fn(), send: vi.fn() },
@@ -293,6 +293,17 @@ describe("useControlPlanbook 组装", () => {
     expect(hook.current().panelProps.shownToday).toBe(true);
     expect(hook.current().panelShowCard).toBe(true);
     expect(hook.current().panelProps.day?.date).toBe(TODAY);
+  });
+
+  it("今天开过周核实（sessions.studied）→ 今日卡核实行读作进行中", async () => {
+    clientMock.data.mockReset();
+    mockClient([{ slug: "discrete-math", action: "verify", pin: null, from: 1, to: 2 }]);
+    const base = input();
+    const verifyDay: CycleDay = { ...day(), type: "整合", subject: null, course: null, lessons: [] };
+    const hook = render({ ...base, cycle: { ...base.cycle, today: resource(verifyDay) } });
+    await settle();
+    const rows = hook.current().card?.view.rows ?? [];
+    expect(rows.find((row) => row.action?.kind === "verify")?.mark).toBe("now");
   });
 
   it("panelProps.courseStop 读课程表里停用的课（logic-ui-1116 B）", async () => {

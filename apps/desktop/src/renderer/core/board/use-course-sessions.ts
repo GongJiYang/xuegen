@@ -193,15 +193,8 @@ export function useCourseSessions(
         remembered !== undefined &&
         startsFresh(slug, settings.courseSessions, todayKey(), new Date().getTimezoneOffset());
       const freshNow = fresh || stale;
-      // A 周核实 sent today — now, or already in today's transcript — is recorded
-      // so the 今日卡 offers 「回到核实 →」 instead of starting it again.
-      const marksVerify = splitActionMarker(text).action === "verify";
       if (activeCourse === slug && !freshNow) {
         if (card) setIntro({ card, beforeIndex: controller.messages.length });
-        const verifyDay = todayKey();
-        if (marksVerify && settings.verifiedOn[slug] !== verifyDay) {
-          update((current) => ({ verifiedOn: { ...current.verifiedOn, [slug]: verifyDay } }));
-        }
         // Clicked again while this course is already open: the request is in
         // this very transcript, so sending it again would redo the work.
         if (!alreadyAsked(controller.messages, text)) deliver(text);
@@ -230,8 +223,8 @@ export function useCourseSessions(
             // catches up on the next render, so here it still holds the cleared
             // transcript of the session we just left (batch-no-resend-2).
             const alreadyInSession = known !== null && alreadyAsked(controller.openedHistory(), text);
-            const write = { slug, opened, known, startedOn, marksVerify, verifyDay: todayKey() };
-            if ((opened !== null && opened !== known) || startedOn || marksVerify) {
+            const write = { slug, opened, known, startedOn };
+            if ((opened !== null && opened !== known) || startedOn) {
               update((current) => startSessionPatch(current, write) ?? {});
             }
             if (card) {
@@ -256,7 +249,6 @@ export function useCourseSessions(
       activeCourse,
       controller,
       settings.courseSessions,
-      settings.verifiedOn,
       update,
       setActiveCourse,
       clearPendingCourse,

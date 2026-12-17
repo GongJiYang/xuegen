@@ -65,21 +65,28 @@ function skipElement(element: Element): boolean {
 }
 
 /** The span that marks one occurrence of a term. */
-function termSpan(key: string, value: string): Element {
+function termSpan(key: string, value: string, subjectId: string | null): Element {
+  const properties: Record<string, unknown> = {
+    className: ["xg-term"],
+    dataTerm: key,
+    tabIndex: 0,
+  };
+  if (subjectId !== null) properties["dataSubject"] = subjectId;
   return {
     type: "element",
     tagName: "span",
-    properties: {
-      className: ["xg-term"],
-      dataTerm: key,
-      tabIndex: 0,
-    } as Element["properties"],
+    properties: properties as Element["properties"],
     children: [{ type: "text", value }],
   };
 }
 
 /** Split one text value, wrapping each allowed, not-yet-used term once. */
-function markText(value: string, allowed: ReadonlySet<string>, used: Set<string>): ElementContent[] {
+function markText(
+  value: string,
+  allowed: ReadonlySet<string>,
+  used: Set<string>,
+  index: TermIndex | null,
+): ElementContent[] {
   const out: ElementContent[] = [];
   let remaining = value;
   while (remaining !== "") {
@@ -100,7 +107,7 @@ function markText(value: string, allowed: ReadonlySet<string>, used: Set<string>
     }
     if (bestIndex > 0) out.push({ type: "text", value: remaining.slice(0, bestIndex) });
     const matched = remaining.slice(bestIndex, bestIndex + bestKey.length);
-    out.push(termSpan(bestKey, matched));
+    out.push(termSpan(bestKey, matched, index?.byKey.get(bestKey)?.subjectId ?? null));
     used.add(bestKey);
     remaining = remaining.slice(bestIndex + bestKey.length);
   }
@@ -112,11 +119,12 @@ function markElements(
   children: readonly ElementContent[],
   allowed: ReadonlySet<string>,
   used: Set<string>,
+  index: TermIndex | null,
 ): ElementContent[] {
   const out: ElementContent[] = [];
   for (const child of children) {
     if (child.type === "text") {
-      for (const piece of markText(child.value, allowed, used)) out.push(piece);
+      for (const piece of markText(child.value, allowed, used, index)) out.push(piece);
       continue;
     }
     if (child.type !== "element") {
@@ -127,17 +135,22 @@ function markElements(
       out.push(child);
       continue;
     }
-    out.push({ ...child, children: markElements(child.children, allowed, used) });
+    out.push({ ...child, children: markElements(child.children, allowed, used, index) });
   }
   return out;
 }
 
 /** Rewrite the root's children, which may also hold a doctype. */
-function markRoot(children: readonly RootContent[], allowed: ReadonlySet<string>, used: Set<string>): RootContent[] {
+function markRoot(
+  children: readonly RootContent[],
+  allowed: ReadonlySet<string>,
+  used: Set<string>,
+  index: TermIndex | null,
+): RootContent[] {
   const out: RootContent[] = [];
   for (const child of children) {
     if (child.type === "text") {
-      for (const piece of markText(child.value, allowed, used)) out.push(piece);
+      for (const piece of markText(child.value, allowed, used, index)) out.push(piece);
       continue;
     }
     if (child.type !== "element") {
@@ -148,12 +161,17 @@ function markRoot(children: readonly RootContent[], allowed: ReadonlySet<string>
       out.push(child);
       continue;
     }
-    out.push({ ...child, children: markElements(child.children, allowed, used) });
+    out.push({ ...child, children: markElements(child.children, allowed, used, index) });
   }
   return out;
 }
 
-/** Mark each allowed term once in a copy of `tree` (the input is not changed). */
-export function markTerms(tree: Root, allowed: ReadonlySet<string>): Root {
-  return { ...tree, children: markRoot(tree.children, allowed, new Set<string>()) };
+/**
+ * Mark each allowed term once in a copy of `tree` (the input is not changed).
+ *
+ * With an `index`, each mark also records the subject its definition came from,
+ * so the hover box can tell two subjects' same-word entries apart.
+ */
+export function markTerms(tree: Root, allowed: ReadonlySet<string>, index?: TermIndex | null): Root {
+  return { ...tree, children: markRoot(tree.children, allowed, new Set<string>(), index ?? null) };
 }

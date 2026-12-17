@@ -6,9 +6,12 @@ import { join } from "node:path";
 import { completedIds, readSchedule } from "../course-schedule.mjs";
 import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-plan/cycle.mjs";
 import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
+import { lessonOutline } from "../../reading/lesson-outline.mjs";
 import { afterReadParts } from "../after-plan.mjs";
 import { bookOf, recordBlocks, RECORD_HEADING_RE, subjectOf } from "./rules.mjs";
 import { nextRecordId } from "./record-id.mjs";
+
+export { bookOf };
 
 const WEEK_HEADING_RE = /^###\s+(W\d+)\s+—\s+(.+?)｜(\d{4}-\d{2}-\d{2})\s*~\s*(\d{2}-\d{2}|\d{4}-\d{2}-\d{2})/;
 
@@ -25,7 +28,7 @@ function weekOfPage(text, today) {
 }
 
 /** 今天这节与下一节：今天有课取当天，否则取最早的逾期未学一节；下一节不依赖 lesson。 */
-function lessonAndNext(text, today) {
+export function lessonAndNext(text, today) {
   const done = completedIds(text);
   const schedule = readSchedule(text);
   let lesson = null;
@@ -93,6 +96,26 @@ function afterReadOf(vault, cycle, courses, slug, today, lesson, courseText) {
   return { date: today, parts: afterReadParts(sections, today), reason: "当天学完当天读" };
 }
 
+async function outlineOf(vault, slug, today, options) {
+  try {
+    const result = await lessonOutline(vault, slug, today, {
+      runPdftohtml: options.runPdftohtml,
+    });
+    return {
+      book: result.book,
+      items: result.items,
+      counts: result.counts,
+      reason: result.reason,
+    };
+  } catch (error) {
+    return {
+      items: [],
+      counts: null,
+      reason: `抽取失败：${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
 /** 本科目概念目录：目录在正式库里；subject 为空时整项为 null。 */
 function concepts(vault, subject) {
   if (!subject) return null;
@@ -108,7 +131,7 @@ function concepts(vault, subject) {
   return { dir: rel, pages };
 }
 
-export async function closeBrief(staging, manifest, today) {
+export async function closeBrief(staging, manifest, today, options = {}) {
   const slug = manifest.slug;
   const courseAbs = join(staging, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
@@ -125,13 +148,14 @@ export async function closeBrief(staging, manifest, today) {
     recordId: nextRecordId(staging, slug, today, text),
     records: { count, archiveAfterThis: count + 1 > 2 },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
+    outline: await outlineOf(manifest.vault, slug, today, options),
     concepts: concepts(manifest.vault, manifest.subject),
   };
 }
 
 // 开课用的现成信息：shift --json 时随顺延结果一起返回，模型不用再整页读课程页、
 // 读 profile 与科目页偏好、跑 cycle.mjs day。只读，读正式库（shift 提交完再算）。
-export async function openBrief(vault, slug, today) {
+export async function openBrief(vault, slug, today, options = {}) {
   const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
   const { lesson, next } = lessonAndNext(text, today);
@@ -153,6 +177,7 @@ export async function openBrief(vault, slug, today) {
       subject: subjectPrefs.length === 0 ? null : subjectPrefs.join("\n"),
     },
     afterRead: afterReadOf(vault, cycle, courses, slug, today, lesson, text),
+    outline: await outlineOf(vault, slug, today, options),
     book: bookOf(text),
   };
 }

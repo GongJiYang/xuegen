@@ -188,27 +188,34 @@ function isVerifyTask(task: { label: string }): boolean {
 }
 
 /**
- * Whether the course's 周核实 is done — only its checked week task counts, so
- * today card and week grid share one verdict (converge 11-15).
+ * Whether the course's 周核实 for `week` is done: the Learning Record's
+ * 「完成：周核实W<week>」 line (archived rows included) or the checked week task.
+ * `week` null (a date outside every cycle) reads only the checked task.
  */
-export function verifyDone(courses: CourseSummary[], slug: string): boolean {
+export function verifyDone(courses: CourseSummary[], slug: string, week: number | null): boolean {
   const course = courses.find((item) => item.slug === slug);
-  return course?.week.tasks.some((task) => isVerifyTask(task) && task.done) === true;
+  if (course === undefined) return false;
+  const recorded = week !== null && (course.verified ?? []).includes(`周核实W${week}`);
+  return recorded || course.week.tasks.some((task) => isVerifyTask(task) && task.done);
 }
 
 /**
  * A 整合日's 周核实, one main-lane item per main course (panel v2: the day's 主课
  * cells read 「● 离散 周核实」). Done once the course's week task says so;
- * started that day but not checked off reads ●; a past 整合日 not known to be
- * done stays plain ○ — it is not a missed lesson.
+ * today's own cell reads ● once the learner started it today (`studied` holds
+ * today's spans only); a past 整合日 not known to be done stays plain ○ — it is
+ * not a missed lesson.
  */
 export function verifyItems(input: PlanbookInput, date: string): PlanItem[] {
-  if (slotOf(input.cycleMonths, date)?.type !== "整合") return [];
+  const slot = slotOf(input.cycleMonths, date);
+  if (slot?.type !== "整合") return [];
   return [...mainCourseSlugs(input)].map((slug) => {
     const name =
       input.cycleMonths.map((month) => month.names[slug]).find((value) => value !== undefined) ?? slug;
-    const done = date <= input.today && verifyDone(input.courses, slug);
-    const started = input.verifiedOn?.[slug] === date;
+    const done = date <= input.today && verifyDone(input.courses, slug, slot.week);
+    const started =
+      date === input.today &&
+      (input.studied ?? []).some((span) => span.slug === slug && span.action === "verify");
     return {
       lane: "main",
       text: strings.control.card.verifyRow(name),

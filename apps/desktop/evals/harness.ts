@@ -46,6 +46,7 @@ export interface EvalEnv {
 export interface TurnResult {
   record: RunRecord | null;
   answer: string;
+  turnText: string;
   timedOut: boolean;
 }
 
@@ -160,6 +161,7 @@ export async function sendAndWait(
     void session.abort();
     resolveSettled?.();
   }, timeoutMs);
+  const start = session.messages.length;
   try {
     await session.prompt(text);
     await settled;
@@ -167,7 +169,7 @@ export async function sendAndWait(
     clearTimeout(timer);
     unsubscribe();
   }
-  return { record, answer: lastAssistantText(session), timedOut };
+  return { record, answer: lastAssistantText(session), turnText: turnTextSince(session, start), timedOut };
 }
 
 /** The run context for a session and role, matching `<home>/runs/*.jsonl`. */
@@ -175,14 +177,27 @@ export function contextOf(session: AgentSession, role: SessionRole): RunContext 
   return runContextOf(session, role);
 }
 
+function sessionMessages(session: AgentSession): Array<{ role?: string; content?: unknown }> {
+  return session.messages as Array<{ role?: string; content?: unknown }>;
+}
+
 function lastAssistantText(session: AgentSession): string {
-  const messages = session.messages as Array<{ role?: string; content?: unknown }>;
+  const messages = sessionMessages(session);
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message?.role !== "assistant") continue;
     return textOf(message.content);
   }
   return "";
+}
+
+function turnTextSince(session: AgentSession, start: number): string {
+  const texts: string[] = [];
+  for (const message of sessionMessages(session).slice(start)) {
+    if (message.role !== "assistant") continue;
+    texts.push(textOf(message.content));
+  }
+  return texts.join("\n");
 }
 
 function textOf(content: unknown): string {

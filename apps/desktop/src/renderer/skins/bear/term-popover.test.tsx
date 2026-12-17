@@ -2,7 +2,8 @@ import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TermActionsContext } from "../../core/terms/actions.js";
-import { TermIndexContext } from "../../core/terms/context.js";
+import { TermIndexContext, TermScopeContext } from "../../core/terms/context.js";
+import type { AnswerScope } from "../../core/terms/answer-subjects.js";
 import { termStrings } from "../../core/terms/strings.js";
 import type { TermIndex, TermInfo } from "../../core/terms/term-index.js";
 import { TermPopover } from "./term-popover.js";
@@ -156,5 +157,69 @@ describe("TermPopover", () => {
     fireEvent.mouseOver(unknown);
     act(() => vi.advanceTimersByTime(500));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+const SCOPED: AnswerScope = {
+  glossaries: [
+    {
+      subject: "jia",
+      title: "科目甲",
+      summary: null,
+      groups: [],
+      other: [
+        {
+          term: "实现",
+          en: null,
+          path: "/wiki/jia/实现.md",
+          page: "实现",
+          kind: "term",
+          definition: "甲科的实现定义",
+        },
+      ],
+    },
+    {
+      subject: "yi",
+      title: "科目乙",
+      summary: null,
+      groups: [],
+      other: [
+        {
+          term: "实现",
+          en: null,
+          path: "/wiki/yi/实现.md",
+          page: "实现",
+          kind: "term",
+          definition: "乙科的实现定义",
+        },
+      ],
+    },
+  ],
+  names: { jia: ["科目甲"], yi: ["科目乙"] },
+};
+
+describe("TermPopover — 总控按标记的来源科目取定义", () => {
+  it("同一个词按 span 上的科目取那一科的定义", () => {
+    function ScopedHarness() {
+      const ref = useRef<HTMLElement | null>(null);
+      return (
+        <TermScopeContext.Provider value={SCOPED}>
+          <div ref={(node) => { ref.current = node; }} data-testid="pane">
+            <p>
+              <span className="xg-term" data-term="实现" data-subject="yi" tabIndex={0}>实现</span>
+            </p>
+            <TermPopover pane={ref} />
+          </div>
+        </TermScopeContext.Provider>
+      );
+    }
+    render(<ScopedHarness />);
+    const word = document.querySelector<HTMLElement>('.xg-term[data-term="实现"]');
+    if (word === null) throw new Error("term missing");
+    fireEvent.mouseOver(word);
+    act(() => vi.advanceTimersByTime(300));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("乙科的实现定义");
+    expect(dialog.textContent).not.toContain("甲科的实现定义");
   });
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 书房弹框的整本书进度表：一本书按页码的横轴（主课讲 / 课后读核心页 / 自读）
-// 与按「分段」逐节一行的明细。只读，不写任何文件。无第三方依赖。
+// 与逐节一行的明细（自读按「分段」出节、跟课读按「目录」出节）。只读，不写任何文件。
+// 无第三方依赖。
 //   node shelf-overview.mjs overview <vault> <slug> [--today YYYY-MM-DD] [--json]
 // <vault> 为 Wiki 库根目录；书页在 <vault>/wiki/shelf/<slug>.md。
 // 课次来自 wiki/courses/*.md 里链着 [[shelf/<slug>]] 的课程页排期表，日期按
@@ -11,6 +12,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  bookMode,
   bookPosition,
   bookShort,
   bookSlot,
@@ -106,10 +108,10 @@ function refsOverlap(a, b) {
   return false;
 }
 
-// 材料文本 → 正读 / 略读两组 refs：截掉第一个「；」之后的部分；「（…略读…）」
-// 括号里的引用算略读，其余（含不带「略读」的括号里的）算正读。
+// 材料文本 → 正读 / 略读两组 refs：整列都看（「；」只是普通分隔）；
+// 「（…略读…）」括号里的引用算略读，其余（含不带「略读」的括号里的）算正读。
 function materialRefs(material) {
-  const text = material.split("；")[0];
+  const text = material;
   const skimParts = [];
   const main = text.replace(/[（(][^（）()]*[）)]/g, (paren) => {
     if (!paren.includes("略读")) return paren;
@@ -268,23 +270,57 @@ async function selfReadBlocks(vault, slug, page, today) {
 
 // ---- 汇总 ----
 
+// `## 目录` → 节：逐章逐节，节标题 = 章标签 + 节标签 + 节标题（空的段不带）；
+// 章下没有节就把整章当一节。
+function tocSections(toc) {
+  const sections = [];
+  const add = (title, row) => {
+    sections.push({
+      index: sections.length + 1,
+      title,
+      from: row.from,
+      to: row.to,
+      lessons: [],
+      afterReads: [],
+      blocks: { total: 0, read: 0, first: null, last: null, today: null },
+    });
+  };
+  for (const chapter of toc) {
+    if (chapter.sections.length === 0) {
+      add([chapter.label, chapter.title].filter((part) => part !== "").join(" "), chapter);
+      continue;
+    }
+    for (const section of chapter.sections) {
+      const title = [chapter.label, section.label, section.title]
+        .filter((part) => part !== "")
+        .join(" ");
+      add(title, section);
+    }
+  }
+  return sections;
+}
+
 export async function overview(vault, slug, today) {
   const { page } = await loadBook(vault, slug);
-  const segments = parseSegments(page.body);
+  const toc = parseToc(page.body);
+  const mode = bookMode(page);
+  const byToc = mode === "course" && toc.length > 0;
   const status = bookStatus(page);
-  const sections = segments.map((segment, i) => ({
-    index: i + 1,
-    title: segment.title,
-    from: segment.from,
-    to: segment.to,
-    lessons: [],
-    afterReads: [],
-    blocks: { total: 0, read: 0, first: null, last: null, today: null },
-  }));
+  const sections = byToc
+    ? tocSections(toc)
+    : parseSegments(page.body).map((segment, i) => ({
+        index: i + 1,
+        title: segment.title,
+        from: segment.from,
+        to: segment.to,
+        lessons: [],
+        afterReads: [],
+        blocks: { total: 0, read: 0, first: null, last: null, today: null },
+      }));
   const refsBySection = sections.map((section) => refsOf(section.title));
   const blockLists = sections.map(() => []);
 
-  const blocks = await selfReadBlocks(vault, slug, page, today);
+  const blocks = mode === "course" ? [] : await selfReadBlocks(vault, slug, page, today);
   for (const block of blocks) {
     // 块跟着它来自的那一段走（共用边界页时不会落进前一节）；段号缺失才按页码找。
     const bySection = block.section === undefined ? -1 : block.section - 1;
@@ -350,12 +386,16 @@ export async function overview(vault, slug, today) {
     to: sections.length === 0 ? 0 : sections[sections.length - 1].to,
   };
   const chapters = [];
-  for (const section of sections) {
-    const match = section.title.match(/^Ch(\d+)/);
-    if (match === null) continue;
-    const label = `Ch${match[1]}`;
-    if (!chapters.some((chapter) => chapter.label === label)) {
-      chapters.push({ label, page: section.from });
+  if (byToc) {
+    for (const chapter of toc) chapters.push({ label: chapter.label, page: chapter.from });
+  } else {
+    for (const section of sections) {
+      const match = section.title.match(/^Ch(\d+)/);
+      if (match === null) continue;
+      const label = `Ch${match[1]}`;
+      if (!chapters.some((chapter) => chapter.label === label)) {
+        chapters.push({ label, page: section.from });
+      }
     }
   }
   const unread = blocks.find((block) => !block.done);
@@ -375,7 +415,7 @@ export async function overview(vault, slug, today) {
     targetPage: target === null ? null : dated.length === 0 ? axis.from : dated[dated.length - 1].to,
     coreRead,
     sections,
-    toc: parseToc(page.body),
+    toc,
   };
 }
 

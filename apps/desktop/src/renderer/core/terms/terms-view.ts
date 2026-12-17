@@ -7,6 +7,7 @@
 import type { ChatMessage } from "@shared/protocol.js";
 import type { PinBoard, PinDefinition } from "../chat/pin-board.js";
 import { planTerms, searchableText } from "./mark-terms.js";
+import { scopedTermIndex, type AnswerScope } from "./answer-subjects.js";
 import { termStrings } from "./strings.js";
 import type { TermIndex, TermInfo } from "./term-index.js";
 
@@ -40,24 +41,34 @@ function freshEntry(item: PinDefinition): FreshTerm {
   return { term, en, definition: item.body };
 }
 
-/** The used terms across assistant answers, in first-appearance order. */
-function usedTerms(messages: readonly ChatMessage[], index: TermIndex | null, freshNames: ReadonlySet<string>): TermInfo[] {
-  if (index === null) return [];
+/**
+ * The used terms across assistant answers, in first-appearance order.
+ *
+ * Each answer resolves its own lookup, so the 总控 lists only the words the
+ * answer actually marked, from the subject that answer talks about.
+ */
+function usedTerms(
+  messages: readonly ChatMessage[],
+  index: TermIndex | null,
+  scope: AnswerScope | null,
+  freshNames: ReadonlySet<string>,
+): TermInfo[] {
+  if (index === null && scope === null) return [];
   const answers = messages.filter((message) => message.role === "assistant");
-  const texts = answers.map((message) => message.markdown);
-  const plan = planTerms(texts, index);
   const used: TermInfo[] = [];
   const seen = new Set<string>();
-  for (let position = 0; position < answers.length; position += 1) {
-    const allowed = plan[position];
+  for (const answer of answers) {
+    const answerIndex = scopedTermIndex(index, scope, answer.markdown);
+    if (answerIndex === null) continue;
+    const allowed = planTerms([answer.markdown], answerIndex)[0];
     if (allowed === undefined) continue;
-    const source = searchableText(texts[position] ?? "");
+    const source = searchableText(answer.markdown);
     const ordered = [...allowed].sort((a, b) => source.indexOf(a) - source.indexOf(b) || b.length - a.length);
     for (const key of ordered) {
       if (seen.has(key)) continue;
       seen.add(key);
       if (freshNames.has(key)) continue;
-      const info = index.byKey.get(key);
+      const info = answerIndex.byKey.get(key);
       if (info !== undefined) used.push(info);
     }
   }
@@ -69,10 +80,11 @@ export function termsTabView(
   messages: readonly ChatMessage[],
   index: TermIndex | null,
   pin: PinBoard | null,
+  scope: AnswerScope | null = null,
 ): TermsTabView {
   const fresh = (pin?.defs?.items ?? []).filter((item) => item.term.trim() !== "").map(freshEntry);
   const freshNames = new Set(fresh.map((entry) => entry.term));
-  const used = usedTerms(messages, index, freshNames);
+  const used = usedTerms(messages, index, scope, freshNames);
   return {
     label: termStrings.tab(fresh.length + used.length),
     fresh,

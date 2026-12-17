@@ -18,6 +18,7 @@ import type {
   CycleMonth,
   CycleOverview,
   ShelfListItem,
+  StudiedSpan,
 } from "@shared/data-protocol.js";
 import { ankiDueCount } from "./cycle-today.js";
 import {
@@ -97,8 +98,8 @@ export interface PlanbookInput {
   overview: CycleOverview | null;
   courses: CourseSummary[];
   anki: AnkiStatus | null;
-  /** The day each course's weekly verify was last started (`settings.verifiedOn`). */
-  verifiedOn?: Record<string, string>;
+  /** Today's study spans (`sessions.studied`); a 周核实 started today reads 进行中. */
+  studied?: StudiedSpan[];
 }
 
 const ALL_LANES: PlanLane[] = ["main", "after", "guide", "self"];

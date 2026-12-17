@@ -6,7 +6,7 @@
 
 import { useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
-import { TermIndexContext } from "../../core/terms/context.js";
+import { TermIndexContext, TermScopeContext } from "../../core/terms/context.js";
 import { termStrings } from "../../core/terms/strings.js";
 import { termsTabView, type FreshTerm } from "../../core/terms/terms-view.js";
 import type { TermInfo } from "../../core/terms/term-index.js";
@@ -120,7 +120,8 @@ export function StudyPanel({
   const subject = useContext(CourseSubjectContext);
   const request = useContext(StudyTabSwitchContext)?.request ?? null;
   const termIndex = useContext(TermIndexContext);
-  const terms = termsTabView(messages, termIndex, pin);
+  const termScope = useContext(TermScopeContext);
+  const terms = termsTabView(messages, termIndex, pin, termScope);
   // With a shell slot, the panel is its own full-height card in the third grid
   // column; without one (focus mode, bare, chicago) it stays inside the thread.
   const place = (node: ReactElement): ReactElement =>
