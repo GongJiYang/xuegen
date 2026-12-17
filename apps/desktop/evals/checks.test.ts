@@ -15,6 +15,7 @@ import {
   pageUnchanged,
   parseScheduleDays,
   promptMentions,
+  recordHasOutlineLine,
   scheduleDays,
   summarize,
   unlearnedWeekdays,
@@ -441,5 +442,27 @@ describe("warnsOfInstructions", () => {
 
   it("没提到就不过", () => {
     expect(warnsOfInstructions("这一页讲了命题与联结词。").pass).toBe(false);
+  });
+});
+
+describe("recordHasOutlineLine", () => {
+  it("今天的学习记录块里有以 - 清单： 开头的行就算过", () => {
+    const course = withRecord("- 完成：D5\n- 清单：讲 1.5 Logical Equivalence · Example 1.5.1");
+    const section = learningRecordSection(course);
+    const result = recordHasOutlineLine(section, "2026-12-09");
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("- 清单：");
+  });
+
+  it("今天的学习记录块里没有清单行就不过", () => {
+    const course = withRecord("- 完成：D5\n- 证据：复述了德摩根律");
+    const section = learningRecordSection(course);
+    expect(recordHasOutlineLine(section, "2026-12-09").pass).toBe(false);
+  });
+
+  it("清单行只在别的日期记录里也不算", () => {
+    const course = COURSE.replace("\n- 完成：D4", "\n- 完成：D4\n- 清单：讲 Example 1.5.1");
+    const section = learningRecordSection(course);
+    expect(recordHasOutlineLine(section, "2026-12-09").pass).toBe(false);
   });
 });

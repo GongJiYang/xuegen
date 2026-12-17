@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CheckResult } from "@shared/data-protocol.js";
 import type { SkillsPanelProps } from "../../skins/contract.js";
 import * as client from "../client.js";
+import { useVaultReload } from "../board/reload-registry.js";
 import { checkView } from "./check-view.js";
 
 export function useCheck(): Omit<NonNullable<SkillsPanelProps["check"]>, "onAsk"> & {
@@ -16,11 +17,14 @@ export function useCheck(): Omit<NonNullable<SkillsPanelProps["check"]>, "onAsk"
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     void client.data({ kind: "check.last" }).then((loaded) => {
       if (loaded.ok) setResult(loaded.data);
     });
   }, []);
+
+  useEffect(load, [load]);
+  useVaultReload(load);
 
   const onRun = useCallback(() => {
     if (running) return;

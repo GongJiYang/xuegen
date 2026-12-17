@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import type { DomainGlossary } from "@shared/data-protocol.js";
 import * as client from "../client.js";
+import { useVaultReload } from "../board/reload-registry.js";
 
 const cached = new Map<string, DomainGlossary>();
 
@@ -35,6 +36,12 @@ export function useSessionGlossaries(subjectIds: readonly string[]): DomainGloss
     key: "",
     glossaries: null,
   });
+  const [version, setVersion] = useState(0);
+
+  useVaultReload(() => {
+    for (const id of idsKey === "" ? [] : idsKey.split(",")) cached.delete(id);
+    setVersion((current) => current + 1);
+  });
 
   useEffect(() => {
     const ids = idsKey === "" ? [] : idsKey.split(",");
@@ -47,7 +54,7 @@ export function useSessionGlossaries(subjectIds: readonly string[]): DomainGloss
     return () => {
       cancelled = true;
     };
-  }, [idsKey]);
+  }, [idsKey, version]);
 
   return idsKey !== "" && loaded.key === idsKey ? loaded.glossaries : null;
 }

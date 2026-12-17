@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { addDays, isValidDate, weekday } from "../course/course-schedule.mjs";
 import {
   cycleSubjects,
+  daysBetween,
   loadCourses,
   loadCycles,
   loadElasticCycles,
@@ -159,9 +160,44 @@ export async function loadAccept(vault, cN) {
   return acceptInfo(cycle, courses, next);
 }
 
+/** 新周期的周模板：主项科目按 mains 换掉（与 previewWeek 同一套映射）。 */
+function retargetTemplate(template, from, mains) {
+  const current = cycleSubjects(from);
+  const out = {};
+  for (const [day, slot] of Object.entries(template)) {
+    const index = slot.subject === null ? -1 : current.indexOf(slot.subject);
+    const subject = index !== -1 && index < mains.length ? mains[index] : slot.subject;
+    out[day] = { ...slot, subject };
+  }
+  return out;
+}
+
 /**
- * `cycle.mjs preview`：{ days: [...] }。from 是沿用模板的周期；start 是新周期第一天；
- * mains 是用户选的主项科目 slug（1–2 个）。
+ * 新周期的初始结束日：先取路线页那一行的长度（恢复周后晚一周开始也照同样长度）；
+ * 路线里没有这一行时退回 7 周（49 天）当草稿；该周期主课排期的最后一节更晚就用它。
+ * 三处都没有推算依据时不做校验，用户可以改（用户 2026-12-15 定：周期长度不写死）。
+ */
+async function draftEnd(vault, from, start, mains) {
+  const route = shiftRoute(await loadRoute(vault), await loadElasticCycles(vault));
+  const row = nextRouteRow(route, from.cycle);
+  let end = row === null ? addDays(start, 48) : addDays(row.end, daysBetween(row.start, start));
+  try {
+    const window = { ...from, start, end: addDays(end, 365), template: retargetTemplate(from.template, from, mains) };
+    let last = null;
+    for (const info of (await loadCourses(vault, window)).values()) {
+      if (info.role !== "main") continue;
+      for (const item of info.rows) if (item.kind === "new" && (last === null || item.date > last)) last = item.date;
+    }
+    if (last !== null && last > end) end = last;
+  } catch {
+    // 科目页还没建全：草稿日期照路线行 / 7 周，不报错（开周期时再定）。
+  }
+  return end;
+}
+
+/**
+ * `cycle.mjs preview`：{ days: [...], start, end }。from 是沿用模板的周期；start 是新周期第一天；
+ * mains 是用户选的主项科目 slug（1–2 个）；end 是新周期的初始草稿结束日（按主课排期推算）。
  */
 export async function loadPreview(vault, fromCN, start, mains) {
   if (!isValidDate(start)) throw new Error(`--start 必须是 YYYY-MM-DD，收到 ${start}`);
@@ -173,5 +209,5 @@ export async function loadPreview(vault, fromCN, start, mains) {
   if (!from) throw new Error(`没有这个周期：${fromCN}`);
   // 短名优先用周期页周模板里写的别名（与每日简报一致），其次是科目路线表 / 科目页。
   const names = { ...Object.fromEntries(await subjectNameMap(vault)), ...from.subjects };
-  return previewWeek(from, mains, names, start);
+  return { ...previewWeek(from, mains, names, start), start, end: await draftEnd(vault, from, start, mains) };
 }

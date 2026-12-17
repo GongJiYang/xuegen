@@ -13,9 +13,15 @@
  * sees the summary plus the kept messages, not this full transcript.
  */
 
-import { askFromArgs } from "../shared/ask.js";
+import { lessonAskFrom, lessonReviewFrom } from "../shared/lesson-calls.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
-import { resultTextOf, summarizeArgs, textFromContent, type EventMapperState } from "./event-mapper.js";
+import {
+  resultTextOf,
+  summarizeArgs,
+  textFromContent,
+  toolPayloadFrom,
+  type EventMapperState,
+} from "./event-mapper.js";
 
 /** A restored transcript plus the local-only notes to render between messages. */
 export interface HistoryReplay {
@@ -44,13 +50,13 @@ function toolCallsFrom(content: unknown): ToolCallView[] {
     const candidate = block as { type?: unknown; id?: unknown; name?: unknown; arguments?: unknown };
     if (candidate.type !== "toolCall") continue;
     if (typeof candidate.id !== "string" || typeof candidate.name !== "string") continue;
-    const ask = candidate.name === "ask_user" ? askFromArgs(candidate.arguments) : null;
+    const payload = toolPayloadFrom(candidate.name, candidate.arguments);
     calls.push({
       toolCallId: candidate.id,
       toolName: candidate.name,
       argsSummary: summarizeArgs(candidate.arguments),
       status: "success",
-      ...(ask !== null ? { ask } : {}),
+      ...payload,
     });
   }
   return calls;
@@ -96,6 +102,46 @@ function applyToolResult(restored: RestoredEntry[], value: unknown): void {
       status: result.isError === true ? "error" : "success",
       resultText: resultTextOf(value),
     };
+    restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
+    return;
+  }
+}
+
+
+function applyLessonAsk(restored: RestoredEntry[], value: unknown): void {
+  const ask = lessonAskFrom(value);
+  if (ask === null) return;
+  for (let index = restored.length - 1; index >= 0; index -= 1) {
+    const entry = restored[index];
+    if (!entry) continue;
+    const callIndex = entry.message.toolCalls.findIndex((call) => call.toolCallId === ask.toolCallId);
+    if (callIndex === -1) continue;
+    const existing = entry.message.toolCalls[callIndex];
+    if (!existing || existing.card === undefined) return;
+    const toolCalls = [...entry.message.toolCalls];
+    const notes = [...(existing.card.notes ?? []), ask.note];
+    toolCalls[callIndex] = { ...existing, card: { ...existing.card, notes } };
+    restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
+    return;
+  }
+}
+
+function applyLessonReview(restored: RestoredEntry[], value: unknown): void {
+  const record = value as { customType?: unknown; data?: unknown } | null | undefined;
+  if (!record || record.customType !== "xuegen.lesson-review") return;
+  const data = record.data as { toolCallId?: unknown; review?: unknown } | null | undefined;
+  if (!data || typeof data.toolCallId !== "string") return;
+  const review = lessonReviewFrom(data.review);
+  if (review === null) return;
+  for (let index = restored.length - 1; index >= 0; index -= 1) {
+    const entry = restored[index];
+    if (!entry) continue;
+    const callIndex = entry.message.toolCalls.findIndex((call) => call.toolCallId === data.toolCallId);
+    if (callIndex === -1) continue;
+    const existing = entry.message.toolCalls[callIndex];
+    if (!existing || existing.card === undefined) return;
+    const toolCalls = [...entry.message.toolCalls];
+    toolCalls[callIndex] = { ...existing, card: { ...existing.card, review } };
     restored[index] = { ...entry, message: { ...entry.message, toolCalls } };
     return;
   }
@@ -226,6 +272,11 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
     if (!record) return;
     if (record.type === "compaction") {
       notePositions.push(restored.length);
+      return;
+    }
+    if (record.type === "custom") {
+      applyLessonReview(restored, entry);
+      applyLessonAsk(restored, entry);
       return;
     }
     if (record.type !== "message") return;

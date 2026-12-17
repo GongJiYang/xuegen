@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import * as client from "../client.js";
+import { useVaultReload } from "../board/reload-registry.js";
 
 export type LectureTextStatus = "idle" | "loading" | "ready" | "error";
 
@@ -33,6 +34,8 @@ const EMPTY: Loaded = { path: null, status: "ready", text: "" };
 
 export function useLectureText(path: string | null): LectureText {
   const [loaded, setLoaded] = useState<Loaded>(EMPTY);
+  const [version, setVersion] = useState(0);
+  useVaultReload(() => setVersion((current) => current + 1));
   useEffect(() => {
     if (path === null) return;
     let live = true;
@@ -47,7 +50,7 @@ export function useLectureText(path: string | null): LectureText {
     return () => {
       live = false;
     };
-  }, [path]);
+  }, [path, version]);
   if (path === null) return { status: "idle", text: "" };
   if (loaded.path !== path) return { status: "loading", text: "" };
   return { status: loaded.status, text: loaded.text };
