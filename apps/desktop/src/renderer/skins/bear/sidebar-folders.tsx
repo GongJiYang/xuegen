@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactElement } from "react";
-import type { Folder } from "../../core/nav/folders.js";
+import type { Folder, FolderToday } from "../../core/nav/folders.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
@@ -7,6 +7,13 @@ import { askStrings } from "../../core/chat/ask-strings.js";
 import { IconBook, IconChevron } from "./side-icons.js";
 
 const SESSION_MIME = "text/x-xuegen-session";
+
+/** 课程行的前缀：「今天」「明天」，或下一节那天（`MM-DD`）；`none` 行不加前缀。 */
+function whenLabel(today: FolderToday): string {
+  if (today.when === "today") return navStrings.todayRow;
+  if (today.when === "tomorrow") return navStrings.tomorrowRow;
+  return (today.date ?? "").slice(5);
+}
 
 function customIdOf(folder: Folder): string | null {
   return folder.custom ? folder.key.slice("custom:".length) : null;
@@ -151,38 +158,37 @@ export function FolderView(props: {
       )}
       {open && (
         <div className="bear-side-folder-kids">
-          {folder.today !== null && (
+          {(folder.todayRows ?? (folder.today === null ? [] : [folder.today])).map((today, index) => (
             <button
+              key={`${today.full}-${today.label}-${index}`}
               type="button"
-              className={
-                "bear-side-item bear-side-sub bear-side-today" + (folder.today.active ? " is-on" : "")
-              }
-              title={folder.today.full}
+              className={"bear-side-item bear-side-sub bear-side-today" + (today.active ? " is-on" : "")}
+              title={today.full}
               onClick={() => {
                 onPage("session");
-                folder.today?.open();
+                today.open();
               }}
             >
-              {folder.today.label !== "" && (
+              {today.label !== "" && (
                 <>
-                  <span className="bear-side-when">
-                    {folder.today.when === "tomorrow" ? navStrings.tomorrowRow : navStrings.todayRow}
-                  </span>
+                  {today.when !== "none" && (
+                    <span className="bear-side-when">{whenLabel(today)}</span>
+                  )}
                   <span className="bear-side-topic is-today">
-                    {[folder.today.label, folder.today.topic].filter((part) => part !== "").join(" ")}
+                    {[today.label, today.topic].filter((part) => part !== "").join(" ")}
                   </span>
                 </>
               )}
-              {folder.today.busy ? (
+              {today.busy ? (
                 <span className="bear-side-busy">{navStrings.busy}</span>
               ) : (
-                <span className={"bear-side-go" + (folder.today.label === "" ? " bear-side-go-solo" : "")}>
-                  {folder.today.started ? navStrings.continueLesson : navStrings.startLesson}
+                <span className={"bear-side-go" + (today.label === "" ? " bear-side-go-solo" : "")}>
+                  {today.started ? navStrings.continueLesson : navStrings.startLesson}
                 </span>
               )}
-              {folder.today.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
+              {today.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}
             </button>
-          )}
+          ))}
           {rows.map((row) => (
             <button
               key={row.file}

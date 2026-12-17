@@ -303,7 +303,10 @@ test("CLI: plan --write, next, shift --write, and the read-only lock", async () 
     assert.match(await readFile(file, "utf8"), /\| D2 \| 2026-11-05（周四） \|/);
 
     const next = await run("node", [SCRIPT, "next", file, "--date", "2026-11-05", "--json"]);
-    assert.deepEqual(JSON.parse(next.stdout).rows.map((row) => row.id), ["D2", "R1-D1"]);
+    const parsed = JSON.parse(next.stdout);
+    assert.equal(parsed.todayLesson.id, "D2", "今天排的 D2 就是今天这节");
+    assert.equal(parsed.nextLesson.id, "D2");
+    assert.equal(parsed.upcoming.id, "D3");
 
     const shifted = await run("node", [SCRIPT, "shift", file, "--today", "2026-11-07", "--write", "--json"]);
     const result = JSON.parse(shifted.stdout);

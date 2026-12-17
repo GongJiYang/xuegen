@@ -7,6 +7,7 @@ import type {
 import { formatLearned } from "./detail.js";
 import type { MapCard } from "./mind-map.js";
 import { structureStrings } from "./strings.js";
+import type { CourseTodayLesson } from "@shared/course-today.js";
 
 export interface LessonPrereq {
   path: string;
@@ -142,6 +143,36 @@ function summaryLabels(data: SubjectStructure, sections: TodaySection[]): string
   if (chapter === null) return "";
   const range = rangeLabel(sections);
   return range === "" ? chapter.label : `${chapter.label} ${range}`;
+}
+
+/**
+ * 让 `subject.structure` 的「这节课」跟 `course.today` 对齐（#492）：两者不同时以
+ * `course.today` 为准——今天还有这节就是这节（未完成），没有了就是「今天上完」。
+ * `todayLesson === undefined` 表示还没有这份数据，原样返回。
+ */
+export function alignToday(
+  data: SubjectStructure,
+  todayLesson: CourseTodayLesson | null | undefined,
+  today: string,
+): SubjectStructure {
+  if (todayLesson === undefined) return data;
+  if (todayLesson === null) {
+    if (data.today === null || data.today.done || data.today.date > today) return data;
+    return { ...data, today: { ...data.today, done: true } };
+  }
+  if (data.today !== null && data.today.lesson === todayLesson.id) {
+    return { ...data, today: { ...data.today, done: todayLesson.done } };
+  }
+  return {
+    ...data,
+    today: {
+      lesson: todayLesson.id,
+      date: todayLesson.date,
+      content: todayLesson.content,
+      plan: [],
+      done: todayLesson.done,
+    },
+  };
 }
 
 export function lessonView(data: SubjectStructure): LessonView | null {

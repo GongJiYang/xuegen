@@ -9,6 +9,7 @@
 
 import type { CourseSummary } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
+import type { CourseTodayLesson } from "@shared/course-today.js";
 
 export interface CourseIntro {
   title: string;
@@ -53,8 +54,13 @@ export function courseIntroLines(card: CourseIntro): CourseIntroLines {
   };
 }
 
-/** Summarise a course for the opening card. */
-export function courseIntro(course: CourseSummary): CourseIntro {
+/**
+ * Summarise a course for the opening card.
+ *
+ * `next` 取 `course.today` 的今天这节 / 下一节（#492）；没有这份数据时才用课程页
+ * `Next Session` 的文字。
+ */
+export function courseIntro(course: CourseSummary, next: CourseTodayLesson | null = null): CourseIntro {
   let lastDone: string | null = null;
   for (const task of course.week.tasks) {
     if (task.done) lastDone = task.label;
@@ -63,7 +69,7 @@ export function courseIntro(course: CourseSummary): CourseIntro {
     title: course.title,
     lastDate: course.lastRecord?.date ?? null,
     lastDone,
-    next: course.nextSession,
+    next: next === null ? course.nextSession : `${next.id} · ${next.date.slice(5)}`,
     week: { done: course.week.done, total: course.week.total },
   };
 }

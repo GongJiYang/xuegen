@@ -921,3 +921,92 @@ describe("subjectFor（课程会话的科目）", () => {
     expect(subjectFor("epp", "离散数学", null)).toBeNull();
   });
 });
+
+describe("buildFolders：今天这节 / 下一节只认 course.today（#492）", () => {
+  const line = (overrides: Partial<NonNullable<ReturnType<typeof lineOf>>> = {}) => ({
+    ...lineOf(),
+    ...overrides,
+  });
+
+  function lineOf() {
+    return { when: "today" as const, date: "2026-11-17", label: "L3", topic: "关系式编程" };
+  }
+
+  it("行里 Dn 与主题来自同一条：今天 L3 + L3 的主题", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散数学（Epp, 5th ed）", active: false, busy: false, open: vi.fn() }],
+      courseRows: [{ slug: "epp", label: "离散数学（Epp, 5th ed）", line: line() }],
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.todayRows?.[0]).toMatchObject({ when: "today", label: "L3", topic: "关系式编程" });
+  });
+
+  it("同科目两门课各自一行", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [
+        { key: "course:epp", label: "离散数学（Epp, 5th ed）", active: false, busy: false, open: vi.fn() },
+        { key: "open:epp-workbook", label: "离散数学练习册", active: false, busy: false, open: vi.fn() },
+      ],
+      courseRows: [
+        { slug: "epp", label: "离散数学（Epp, 5th ed）", line: line() },
+        {
+          slug: "epp-workbook",
+          label: "离散数学练习册",
+          line: line({ label: "第2讲", topic: "集合运算" }),
+        },
+      ],
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.todayRows?.map((row) => row.label)).toEqual(["L3", "第2讲"]);
+    expect(discrete?.todayRows?.map((row) => row.topic)).toEqual(["关系式编程", "集合运算"]);
+    expect(discrete?.today?.label).toBe("L3");
+  });
+
+  it("今天排的已学完：一行给「今天上完 L2 · 下一节 L3 日期」", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "course:epp", label: "离散数学（Epp, 5th ed）", active: false, busy: false, open: vi.fn() }],
+      courseRows: [
+        {
+          slug: "epp",
+          label: "离散数学（Epp, 5th ed）",
+          line: { when: "none", date: null, label: "今天上完 L2", topic: "下一节 L3 12-17" },
+        },
+      ],
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.todayRows?.[0]).toMatchObject({ when: "none", label: "今天上完 L2", topic: "下一节 L3 12-17" });
+    expect(discrete?.dot).toBe("none");
+  });
+
+  it("没有排期的课：一行写「没有排期」，不留空着的「今天」", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [{ key: "open:epp", label: "离散数学（Epp, 5th ed）", active: false, busy: false, open: vi.fn() }],
+      courseRows: [
+        {
+          slug: "epp",
+          label: "离散数学（Epp, 5th ed）",
+          line: { when: "none", date: null, label: "没有排期", topic: "" },
+        },
+      ],
+      domains: domains(),
+      custom: [],
+      today: "2026-11-17",
+    });
+    const discrete = folders.find((folder) => folder.key === "subject:discrete");
+    expect(discrete?.todayRows?.[0]).toMatchObject({ when: "none", label: "没有排期", topic: "" });
+    expect(discrete?.today?.label).toBe("没有排期");
+  });
+});

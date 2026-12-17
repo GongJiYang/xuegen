@@ -25,6 +25,7 @@ import type { SubjectOutline } from "./subject-outline.js";
 import type { SubjectStructure, SubjectStructureRequest, SubjectStructureResponseMap } from "./subject-structure.js";
 import type { CourseCompactRequest, CourseCompactResponseMap } from "./course-compact.js";
 import type { CourseEndRequest, CourseEndResponseMap } from "./course-end.js";
+import type { CourseTodayRequest, CourseTodayResponseMap } from "./course-today.js";
 import type { PlanDraftRequest, PlanDraftResponseMap } from "./plan-draft.js";
 import type { RouteDraftRequest, RouteDraftResponseMap } from "./route-draft.js";
 import type { LearningMapRequest, LearningMapResponseMap } from "./learning-map.js";
@@ -49,6 +50,7 @@ export type ReadingOutcome = "next" | "postpone" | "done";
 export interface CourseSummary {
   slug: string;
   title: string;
+  currentWeek?: string | null;
   weekLabel: string | null;
   week: { done: number; total: number; tasks: { label: string; done: boolean }[] };
   overall: { done: number; total: number };
@@ -691,7 +693,7 @@ export type DataRequest =
   | { kind: "calendar.month"; month: string }
   | { kind: "calendar.write"; date: string; text: string }
   | { kind: "cycle.day"; date: string }
-  | { kind: "cycle.month"; month: string } | { kind: "cycle.overview"; date: string }
+  | { kind: "cycle.month"; month: string } | { kind: "cycle.overview"; date: string } | CourseTodayRequest
   | { kind: "cycle.accept"; cycle: string }
   | { kind: "cycle.preview"; from: string; start: string; main: string[] }
   | { kind: "subjects.list"; date: string }
@@ -713,7 +715,7 @@ export type DataRequest =
   | { kind: "update.install" };
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];
@@ -733,14 +735,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
   "shelf.extract": { slug: string; index: number; page: number; text: string }; "shelf.card": { slug: string; marked: number[]; skipped: number[] };
   "cards.stats": CardsStats;
   "cards.add": { file: string; deck: string };
-  "cards.sync": {
-    added: number;
-    duplicates: unknown[];
-    failed: unknown[];
-    skipped: unknown[];
-    decks: string[];
-    presetMissing: boolean;
-  };
+  "cards.sync": { added: number; duplicates: unknown[]; failed: unknown[]; skipped: unknown[]; decks: string[]; presetMissing: boolean };
   "anki.status": AnkiStatus;
   "calendar.month": CalendarMonth;
   "calendar.write": { date: string; file: string | null; wrote: boolean };

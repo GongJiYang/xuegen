@@ -11,6 +11,7 @@
 import type { CourseSummary, CycleDay } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
+import { lessonLineOf, type CourseLessonLine, type CourseTodayMap } from "./course-today.js";
 
 /** One 「开一门课」 row: the course, its label, and the lesson line under it. */
 export interface OpenCourseRow {
@@ -23,6 +24,8 @@ export interface OpenCourseRow {
   tomorrow: { id: string; content: string } | null;
   /** `cycle` = today's cycle (main first, then aux); `other` = every other course. */
   group: "cycle" | "other";
+  /** 今天这节 / 下一节（`course.today`），侧栏那一行照它显示；没有数据为 null。 */
+  line?: CourseLessonLine | null;
 }
 
 /** A course with no planned lessons at all (0/0) is not finished — it is untouched. */
@@ -49,19 +52,44 @@ function lessonLine(day: CycleDay, slug: string): string | null {
  * @param day     Today's cycle day, or null while it is still loading (then every course is 其他).
  * @param courses The course list (`courses.list`).
  * @param tomorrow Tomorrow's cycle day, or null when it is loading / outside a cycle.
+ * @param today   `course.today` 的今天这节 / 下一节；给了就用它，没给照旧看周期日。
  */
 export function openCourses(
   day: CycleDay | null,
   courses: CourseSummary[],
   tomorrow: CycleDay | null = null,
+  courseToday: CourseTodayMap | null = null,
 ): OpenCourseRow[] {
   const bySlug = new Map(courses.map((course) => [course.slug, course]));
   const rows: OpenCourseRow[] = [];
   const listed = new Set<string>();
+  const tomorrowDate = tomorrow?.date ?? "";
 
   function tomorrowLesson(slug: string): { id: string; content: string } | null {
     const lesson = tomorrow?.lessons.find((item) => item.course === slug && item.done !== true);
     return lesson === undefined ? null : { id: lesson.id, content: lesson.content };
+  }
+
+  function rowOf(slug: string, label: string, group: OpenCourseRow["group"], sub: string | null, topic: string | null): OpenCourseRow {
+    const line = courseToday === null ? null : lessonLineOf(courseToday, slug, tomorrowDate);
+    const next = courseToday?.[slug]?.nextLesson ?? null;
+    const tomorrowRow =
+      line === null
+        ? topic === null
+          ? tomorrowLesson(slug)
+          : null
+        : line.when === "tomorrow" && next !== null
+          ? { id: next.id, content: next.content }
+          : null;
+    return {
+      slug,
+      label,
+      sub,
+      topic: line !== null && line.topic !== "" ? line.topic : topic,
+      tomorrow: tomorrowRow,
+      group,
+      line,
+    };
   }
 
   if (day !== null) {
@@ -76,29 +104,16 @@ export function openCourses(
       listed.add(slug);
       const name = day.names[slug] ?? course?.title ?? slug;
       const topic = day.lessons.find((lesson) => lesson.course === slug)?.content ?? null;
-      rows.push({
-        slug,
-        label: day.roles[slug] === "aux" ? `${strings.sessions.auxPrefix}${name}` : name,
-        sub: lessonLine(day, slug),
-        topic,
-        tomorrow: topic === null ? tomorrowLesson(slug) : null,
-        group: "cycle",
-      });
+      const label = day.roles[slug] === "aux" ? `${strings.sessions.auxPrefix}${name}` : name;
+      rows.push(rowOf(slug, label, "cycle", lessonLine(day, slug), topic));
     }
   }
 
   const other = courses
-    .filter((course) => !listed.has(course.slug) && !isFinished(course))
+    .filter((course) => !listed.has(course.slug) && !isFinished(course) && course.archived !== true)
     .sort((left, right) => compareText(left.title, right.title));
   for (const course of other) {
-    rows.push({
-      slug: course.slug,
-      label: course.title,
-      sub: null,
-      topic: null,
-      tomorrow: tomorrowLesson(course.slug),
-      group: "other",
-    });
+    rows.push(rowOf(course.slug, course.title, "other", null, null));
   }
 
   return rows;

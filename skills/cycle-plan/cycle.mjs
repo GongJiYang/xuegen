@@ -16,8 +16,10 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, completedIds, isValidDate, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
+import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
+import { lessonToday } from "../course/course-today.mjs";
+import { parseCycleWindow } from "./cycle-window.mjs";
 
 const WEEKDAY_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 export const TYPES = ["深度", "整合", "低强度", "休息"];
@@ -41,21 +43,8 @@ export function cycleWeeks(cycle) {
  * 深度日必须链接一个科目 [[subjects/slug\|短名]]；第 4 列（可省略）是辅助科目，只能出现在深度日；同一格里的 [[courses/…]] 忽略（旧格式过渡用）。格式不对就抛错。
  */
 export function parseCycle(text, name = "周期页") {
-  const fm = /^---\n([\s\S]*?)\n---/.exec(text);
-  if (!fm) throw new Error(`${name} 缺少 frontmatter`);
-  const field = (key) => {
-    const match = new RegExp(`^${key}:\\s*(.+)$`, "m").exec(fm[1]);
-    return match ? match[1].trim() : "";
-  };
-  const cycle = field("cycle");
-  const start = field("start");
-  const end = field("end");
-  if (!cycle) throw new Error(`${name} 的 frontmatter 缺少 cycle`);
-  if (!isValidDate(start) || !isValidDate(end)) throw new Error(`${name} 的 start / end 必须是 YYYY-MM-DD`);
-  if (end < start) throw new Error(`${name} 的 end 早于 start`);
+  const { cycle, start, end, title } = parseCycleWindow(text, name);
   const lines = text.split("\n");
-  const heading = lines.find((line) => /^#\s+/.test(line));
-  const title = heading ? heading.replace(/^#\s+/, "").replace(/^C\d+\s*·\s*/, "").trim() : "";
   const head = lines.findIndex((line) => /^##\s+Weekly Template\s*$/.test(line));
   if (head === -1) throw new Error(`${name} 缺少 ## Weekly Template`);
   const template = {};
@@ -148,6 +137,15 @@ export function subjectCourses(text) {
     }
   }
   return [...found].map(([slug, alias]) => ({ slug, name: alias ?? slug }));
+}
+
+function courseView(info, today) {
+  return lessonToday(
+    { rows: info.plannedRows ?? info.rows, rest: info.rest, days: info.days, end: info.end ?? null },
+    info.done,
+    today ?? null,
+    { partial: info.partial ?? new Set() },
+  );
 }
 
 /**
@@ -319,8 +317,9 @@ export function parseRoute(text, name = "cycles/route.md") {
  * cycle（不在周期内时为 null）：{ cycle, title, start, end, plannedEnd, delayDays, week, weeks, daysLeft, next: { cycle, start } | null, subjects, auxSubjects, subjectDays }。
  *   start / end 是按主项课顺延推算的实际日期；plannedEnd 是周期页上的计划结束日，delayDays 是实际结束比计划晚的天数。
  * courses：本周期的每门课（loadCourses 的顺序）{ slug, subject, role, name, total, done, end, next: { id, date, content } | null, lessons: [{ id, date, content, done }] }，只算新课次。
+ * next 与 dayInfo / brief 同口径：取 lessonToday 的 nextLesson（今天该学的在内）；today 决定顺延投影。
  */
-export function planInfo(route, cycle, courses, date) {
+export function planInfo(route, cycle, courses, date, today = null) {
   const routeInfo = route
     ? {
         start: route.start,
@@ -358,19 +357,19 @@ export function planInfo(route, cycle, courses, date) {
     ),
   };
   const list = [...courses].map(([slug, info]) => {
-    const lessons = info.rows.filter((row) => row.kind === "new");
-    const open = lessons.filter((row) => !info.done.has(row.id));
-    const first = open[0] ?? null;
+    const view = courseView(info, today);
+    const lessons = view.rows.filter((row) => row.kind === "new");
+    const first = view.nextLesson;
     return {
       slug,
       subject: info.subject,
       role: info.role,
       name: info.name,
       total: lessons.length,
-      done: lessons.length - open.length,
+      done: lessons.filter((row) => row.done).length,
       end: lessons.length > 0 ? lessons[lessons.length - 1].date : null,
       next: first ? { id: first.id, date: first.date, content: first.content } : null,
-      lessons: lessons.map((row) => ({ id: row.id, date: row.date, content: row.content, done: info.done.has(row.id) })),
+      lessons: lessons.map((row) => ({ id: row.id, date: row.date, content: row.content, done: row.done })),
     };
   });
   return { date, route: routeInfo, cycle: cycleInfo, courses: list };
@@ -676,6 +675,9 @@ export async function loadCourses(vault, cycle, today = null) {
           rows: projectRows(schedule, done, today),
           done,
           days: schedule.days,
+          rest: schedule.rest,
+          end: schedule.end ?? null,
+          partial: partialLessonIds(text, { recordsDir: join(vault, "wiki", "courses", slug, "records") }),
         });
       }
     }
@@ -714,6 +716,9 @@ export async function loadCourses(vault, cycle, today = null) {
       rows: projectRows(schedule, done, today),
       done,
       days: schedule.days,
+      rest: schedule.rest,
+      end: schedule.end ?? null,
+      partial: partialLessonIds(text, { recordsDir: join(vault, "wiki", "courses", slug, "records") }),
     });
   }
   return courses;
@@ -995,7 +1000,7 @@ async function main() {
       const cycles = await loadElasticCycles(vault, today);
       const cycle = findCycle(cycles, date);
       const route = shiftRoute(await loadRoute(vault), cycles);
-      info = planInfo(route, cycle, cycle ? await loadCourses(vault, cycle, today) : new Map(), date);
+      info = planInfo(route, cycle, cycle ? await loadCourses(vault, cycle, today) : new Map(), date, today);
     } catch (error) {
       fail(error.message);
     }

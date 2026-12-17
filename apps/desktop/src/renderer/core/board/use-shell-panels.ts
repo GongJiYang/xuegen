@@ -23,6 +23,7 @@ import type { useReading } from "./use-reading.js";
 import type { useCards, useAnki } from "./use-cards.js";
 import type { useCalendar } from "./use-calendar.js";
 import type { CycleResource } from "./use-cycle.js";
+import type { CourseToday } from "@shared/course-today.js";
 import type { useControlSession } from "./use-control-session.js";
 import type { useSessionList } from "./use-session-list.js";
 import { shellPanels } from "./shell-panels.js";
@@ -60,6 +61,8 @@ export interface ShellPanelsArgs {
   calendar: ReturnType<typeof useCalendar>;
   cycle: CycleResource;
   subjects: BoardResource<SubjectsOverview>;
+  /** `course.today`：今天这节 / 下一节（#492）。 */
+  courseToday?: Readonly<Record<string, CourseToday>> | null;
   skillsPanel: Omit<SkillsPanelProps, "tool">;
   todayPlan: TodayPlanItem[];
   tomorrowPlan: TodayPlanItem[];
@@ -101,6 +104,7 @@ export function useShellPanels(input: ShellPanelsArgs): ShellPanels {
     calendar,
     cycle: input.cycle,
     subjects: input.subjects,
+    courseToday: input.courseToday,
     today: todayKey(),
     skillsPanel: input.skillsPanel,
     todayPlan: input.todayPlan,

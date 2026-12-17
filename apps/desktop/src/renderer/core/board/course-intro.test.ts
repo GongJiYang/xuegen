@@ -63,6 +63,23 @@ describe("courseIntro", () => {
   it("keeps a null next session", () => {
     expect(courseIntro(course()).next).toBeNull();
   });
+
+  it("takes 本周 x/y from the summary, never recounting the task boxes", () => {
+    const intro = courseIntro(
+      course({
+        week: {
+          done: 1,
+          total: 2,
+          tasks: [
+            { label: "L3 Ch3", done: false },
+            { label: "L4 Ch4", done: false },
+            { label: "周核实 W2", done: true },
+          ],
+        },
+      }),
+    );
+    expect(intro.week).toEqual({ done: 1, total: 2 });
+  });
 });
 
 describe("courseIntroLines", () => {

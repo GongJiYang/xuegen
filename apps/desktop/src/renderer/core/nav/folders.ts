@@ -10,6 +10,8 @@ import type { SessionsView } from "../../skins/contract.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
+import { shortTopic } from "../board/course-today.js";
+import { todayRowsByFolder, type CourseRowInput, type FolderToday } from "./folder-today.js";
 
 /** Structurally the DomainsSink the 总控 panel sends; core names it without a skin import. */
 export interface DomainSource {
@@ -42,22 +44,10 @@ export interface Folder {
   custom: boolean;
   /** Newest first, as the session groups arrive. */
   rows: FolderRow[];
-  /** Today's lesson for this subject, from the sidebar's course tabs. */
-  today: {
-    /** Only the lesson part, e.g. "D5"; shown after 「课 · 」. */
-    label: string;
-    /** The full course label, for the hover title. */
-    full: string;
-    /** Today's short lesson topic, e.g. "效率、高阶编程"; "" when none. */
-    topic: string;
-    busy: boolean;
-    active: boolean;
-    /** 今天已有这门课的课程会话。 */
-    started: boolean;
-    /** 「今天」还是「明天」的课。 */
-    when: "today" | "tomorrow";
-    open: () => void;
-  } | null;
+  /** The subject's first course row (see `todayRows`); kept for callers that take one. */
+  today: FolderToday | null;
+  /** 今天这节 / 下一节的课程行：同一科目两门课各自一行（#492）。 */
+  todayRows?: FolderToday[];
   dot: "today" | "none";
   /** #196: 这一组里任一会话在等答话。 */
   waiting: boolean;
@@ -72,7 +62,7 @@ export interface CustomFolder {
 export interface BuildFoldersInput {
   groups: SessionsView["groups"];
   courses: SidebarCourse[];
-  courseRows: { slug: string; label: string; topic?: string | null; tomorrow?: { id: string; content: string } | null }[];
+  courseRows: CourseRowInput[];
   domains: DomainSource | null;
   custom: CustomFolder[];
   /** `YYYY-MM-DD` of today, for placing today's 总控 row; defaults to the newest group's day. */
@@ -91,18 +81,9 @@ export function lessonOnly(label: string): string {
   return cut < 0 ? label : label.slice(cut + 1);
 }
 
-/** The lesson part of a course label, or "" when the label names no lesson. */
-export function lessonPart(label: string): string {
-  const cut = label.lastIndexOf(" ");
-  return cut < 0 ? "" : label.slice(cut + 1);
-}
-
-/** The short lesson topic: after a full-width colon, else without a leading "ChN §x". */
-export function shortTopic(content: string): string {
-  const cut = content.lastIndexOf("：");
-  if (cut >= 0) return content.slice(cut + 1).trim();
-  return content.replace(/^(?:Ch\d+\s*)?(?:§[\d.–\-、，,]+\s*)?/, "").trim();
-}
+export { shortTopic };
+export { lessonPart } from "./folder-today.js";
+export type { FolderToday };
 
 /** The part of a course label before its parenthetical edition hint. */
 function shortName(label: string): string {
@@ -146,7 +127,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   const busyFiles = input.busyFiles ?? [];
   const drafts = new Map<string, FolderDraft>();
   const rowMeta = new Map<string, RowMeta>();
-  const todayDate = input.today ?? input.groups[0]?.date;
+  const todayDate = input.today ?? input.groups[0]?.date ?? "";
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
@@ -252,70 +233,42 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     }
   }
 
-  const todayByKey = new Map<string, Folder["today"]>();
-  const todaySlugByKey = new Map<string, string>();
-  for (const course of input.courses) {
-    const prefix = course.key.startsWith("course:")
-      ? "course:"
-      : course.key.startsWith("open:")
-        ? "open:"
-        : null;
-    if (prefix === null) continue;
-    const slug = course.key.slice(prefix.length);
-    const key = targetForCourse(slug, course.label);
-    if (todayByKey.has(key)) continue;
-    const courseRow = input.courseRows.find((row) => row.slug === slug);
-    const courseFile = input.courseFiles?.[slug];
-    const lesson = lessonPart(course.label);
-    const tomorrow = courseRow?.tomorrow ?? null;
-    const busy = course.busy || (courseFile !== undefined && busyFiles.includes(courseFile));
-    const talkedToday = [...rowMeta.values()].some(
-      (meta) => meta.date === todayDate && meta.kind === "course" && meta.slug === slug,
-    );
-    // 今天没课时，科目行改报明天的课（设计稿 12-06 ①「离散数学 → 明天 D5」）。
-    const when: "today" | "tomorrow" = tomorrow !== null && !talkedToday && !busy ? "tomorrow" : "today";
-    const label =
-      when === "tomorrow" && tomorrow !== null ? tomorrow.id : lesson !== "" ? lesson : (tomorrow?.id ?? "");
-    const topicSource =
-      when === "tomorrow" && tomorrow !== null ? tomorrow.content : (courseRow?.topic ?? tomorrow?.content ?? "");
-    todayByKey.set(key, {
-      label,
-      full: course.label,
-      topic: shortTopic(topicSource),
-      busy,
-      active: course.active,
-      // A `course:` tab only exists for a course opened today (session-tabs
-      // filters on courseStartedOn), so it is proof the lesson was started even
-      // when the session list has not picked up the new transcript yet.
-      started: when === "tomorrow" ? false : prefix === "course:",
-      when,
-      open: course.open,
-    });
-    todaySlugByKey.set(key, slug);
-  }
+  const todayByKey = todayRowsByFolder({
+    courses: input.courses,
+    courseRows: input.courseRows,
+    rowMeta,
+    courseFiles: input.courseFiles,
+    busyFiles,
+    todayDate,
+    targetForCourse,
+  });
 
   const folders: Folder[] = [...drafts.values()].map((found) => {
-    const today = todayByKey.get(found.key) ?? null;
-    const todaySlug = todaySlugByKey.get(found.key);
+    const ownRows = todayByKey.get(found.key) ?? [];
+    const today = ownRows[0]?.row ?? null;
+    const todaySlugs = ownRows.map((item) => item.slug);
     // The course tab already proves it: the session list only covers the open
     // session's workspace and misses a brand-new transcript until it is written,
     // so counting rows alone would flip 「接着上课」 back to 「开课」. Still count
     // today's rows too, for a course opened without a tab (outside a cycle).
-    const started =
-      today !== null &&
-      (today.started ||
-        found.rows.some((row) => {
-          const meta = rowMeta.get(row.file);
-          return meta !== undefined && meta.date === todayDate && meta.kind === "course" && meta.slug === todaySlug;
-        }));
+    const startedToday = found.rows.filter((row: FolderRow) => {
+      const meta = rowMeta.get(row.file);
+      if (meta === undefined) return false;
+      return meta.date === todayDate && meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
+    });
+    const arrived = (row: FolderToday, slug: string): FolderToday => ({
+      ...row,
+      started: row.started || startedToday.some((item) => rowMeta.get(item.file)?.slug === slug),
+    });
+    const resolved = ownRows.map((item) => arrived(item.row, item.slug));
     const rows =
       today === null
         ? found.rows
-        : found.rows.filter((row) => {
+        : found.rows.filter((row: FolderRow) => {
             const meta = rowMeta.get(row.file);
             if (meta === undefined) return true;
             const isToday = meta.date === todayDate;
-            const sameCourse = meta.kind === "course" && meta.slug === todaySlug;
+            const sameCourse = meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
             return !(isToday && sameCourse);
           });
     return {
@@ -323,8 +276,9 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       name: found.name,
       custom: found.custom,
       rows,
-      today: today === null ? null : { ...today, started },
-      dot: today !== null && today.when === "today" && today.label !== "" ? "today" : "none",
+      today: resolved[0] ?? null,
+      todayRows: resolved,
+      dot: resolved.some((row) => row.when === "today" && row.label !== "") ? "today" : "none",
       waiting: rows.some((row) => row.waiting === true),
     };
   });

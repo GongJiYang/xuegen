@@ -29,6 +29,7 @@ import { isOldSession } from "./session-freshness.js";
 import { todayKey } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
 import type { CycleResource } from "./use-cycle.js";
+import type { CourseTodayMap } from "./course-today.js";
 
 export interface SessionListController {
   /** The Shell's `sessions` view; `groups` also feeds the calendar's `daySessions`. */
@@ -49,6 +50,8 @@ export function useSessionList(
   onNew: () => void,
   /** Open a course's today session — the same as 「开课 →」 on the 总控 card. */
   onOpenCourse: (slug: string) => void,
+  /** `course.today`：今天这节 / 下一节（#492）；null 时照旧看周期日。 */
+  courseToday: CourseTodayMap | null = null,
 ): SessionListController {
   const [open, setOpen] = useState(false);
   const [metas, setMetas] = useState<MetasState>({ status: "loading" });
@@ -199,8 +202,9 @@ export function useSessionList(
         cycle.today.state.status === "ready" ? cycle.today.state.value : null,
         courses.state.status === "ready" ? courses.state.value : [],
         cycle.tomorrow.state.status === "ready" ? cycle.tomorrow.state.value : null,
+        courseToday,
       ),
-    [cycle.today.state, cycle.tomorrow.state, courses.state],
+    [cycle.today.state, cycle.tomorrow.state, courses.state, courseToday],
   );
 
   const reload = useCallback(() => setVersion((current) => current + 1), []);

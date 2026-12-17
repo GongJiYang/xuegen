@@ -41,6 +41,7 @@ import { useControlPlan } from "./use-control-plan.js";
 import { planbookProps } from "./planbook-props.js";
 import type { useReading } from "./use-reading.js";
 import type { CycleResource } from "./use-cycle.js";
+import type { CourseTodayMap } from "./course-today.js";
 import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
 import type { DomainSession } from "./use-domain-session.js";
 import type { BookSession } from "../shelf-book/use-book-session.js";
@@ -67,13 +68,12 @@ export interface ControlPlanbookInput {
   /** `handleStartSession`: send `text` in the course's own session. */
   startSession(slug: string, text: string): void;
   openTool(tool: ToolId): void;
-  /** Clear the remembered course when 陪读 opens a 自由 session. */
   setActiveCourse(slug: string | null): void;
   /** settings `showStudied` (whether the 总控「今天学过」row shows). */
   showStudied: boolean;
+  courseToday?: CourseTodayMap | null | undefined;
   /** The 领域 tab's subjects and opener: the 总控 panel's bottom row lists them. */
   domainSession: DomainSession;
-  /** Open a book's session and send a marked 陪读 / 写要点 message there. */
   bookSession: Pick<BookSession, "openWith">;
 }
 
@@ -129,6 +129,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     onDigestWrite: (slug, short) =>
       input.bookSession.openWith(slug, short, digestTodayPrompt({ slug, short })),
     studied: studied.spans,
+    courseToday: input.courseToday,
     onAsk: controller.send,
     onViewDigest: viewDigest,
     refresh: () => {
@@ -140,9 +141,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
   });
   const drafts = useDraftsPanel(reading.shelf);
   const planDrafts = usePlanDrafts({ enabled: control.isControl, streaming: controller.streaming, send: controller.send });
-  const bookNames = bookShorts(
-    reading.shelf.list.state.status === "ready" ? reading.shelf.list.state.value : null,
-  );
+  const bookNames = bookShorts(reading.shelf.list.state.status === "ready" ? reading.shelf.list.state.value : null);
   const tomorrow =
     cycle.tomorrow.state.status === "ready" ? tomorrowLine(cycle.tomorrow.state.value, bookNames) : null;
   const { showCard, ...props } = planbookProps(plan.plan, plan.card, tomorrow, todayKey());

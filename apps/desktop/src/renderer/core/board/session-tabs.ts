@@ -13,6 +13,7 @@ import type { SessionRow } from "./session-list.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
 import { sessionDay } from "./session-freshness.js";
+import { nextLessonOf, todayLessonOf, type CourseTodayMap } from "./course-today.js";
 
 export type SessionTabKind = "control" | "course" | "other";
 
@@ -44,6 +45,8 @@ export interface SessionTabsInput {
   names: Record<string, string>;
   /** Today's cycle day, for a lesson id before the session has a pin. */
   day: CycleDay | null;
+  /** `course.today`：标签上的今天这节只认它（#492）；null 时照旧先看会话标题钉住的 Dn。 */
+  courseToday?: CourseTodayMap | null;
   /** The open session's title, for a tab opened from 「＋」. */
   currentTitle: string | null;
   streaming: boolean;
@@ -80,11 +83,19 @@ const ACTION_TITLES = new Set<string>([
 ]);
 
 /**
- * What a course tab shows after the course name: the row's pinned lesson id,
+ * What a course tab shows after the course name: 今天这节 / 下一节 from
+ * `course.today`, else the row's pinned lesson id (the transcript's own history),
  * else the row's action name when it is one of {@link ACTION_TITLES}, else
  * today's first open lesson of that course.
  */
-function lessonId(slug: string, row: SessionRow | undefined, day: CycleDay | null): string | null {
+function lessonId(
+  slug: string,
+  row: SessionRow | undefined,
+  day: CycleDay | null,
+  courseToday: CourseTodayMap | null,
+): string | null {
+  const today = todayLessonOf(courseToday, slug) ?? nextLessonOf(courseToday, slug);
+  if (today !== null) return today.id;
   const pinned = row ? LESSON_ID.exec(row.title)?.[0] : undefined;
   if (pinned) return pinned;
   if (row && ACTION_TITLES.has(row.title)) return row.title;
@@ -121,7 +132,7 @@ export function sessionTabs(input: SessionTabsInput): SessionTab[] {
     .sort((a, b) => compareText(baseName(a.file), baseName(b.file)));
   for (const { slug, file } of courses) {
     const name = input.names[slug] ?? byFile.get(file)?.tag ?? slug;
-    const id = lessonId(slug, byFile.get(file), input.day);
+    const id = lessonId(slug, byFile.get(file), input.day, input.courseToday ?? null);
     tabs.push(
       tab(
         { key: `course:${slug}`, kind: "course", label: id ? `${name} ${id}` : name, file, slug },

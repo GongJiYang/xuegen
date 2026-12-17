@@ -3,7 +3,10 @@
 // 只读，不写任何文件：课程页读暂存里的副本，周期/其他课程/概念目录读正式库（manifest.vault）。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { completedIds, readSchedule } from "../course-schedule.mjs";
+import { completedIds, partialLessonIds, readSchedule } from "../course-schedule.mjs";
+import { lessonToday } from "../course-today.mjs";
+import { cycleStartOf } from "../course-cycle.mjs";
+import { isArchived } from "../course-parse.mjs";
 import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-plan/cycle.mjs";
 import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
 import { lessonOutline } from "../../reading/lesson-outline.mjs";
@@ -28,25 +31,31 @@ function weekOfPage(text, today) {
   return null;
 }
 
-/** 今天这节与下一节：今天有课取当天，否则取最早的逾期未学一节；下一节不依赖 lesson。 */
-export function lessonAndNext(text, today) {
-  const done = completedIds(text);
+export function lessonAndNext(text, today, cycleStart = null, recordsDir = undefined) {
   const schedule = readSchedule(text);
-  let lesson = null;
-  let next = null;
-  if (schedule) {
-    const open = (row) => row.kind === "new" && !done.has(row.id);
-    const todayRow = schedule.rows.find((row) => open(row) && row.date === today);
-    const overdue = schedule.rows.filter((row) => open(row) && row.date < today).sort((a, b) => (a.date < b.date ? -1 : 1));
-    const row = todayRow ?? overdue[0] ?? null;
-    if (row) {
-      lesson = { id: row.id, date: row.date, content: row.content, material: row.material, doneWhen: row.doneWhen };
-    }
-    // next 不依赖 lesson：今天的课已完成时 lesson 为 null，模型仍要拿到下一节。
-    const after = schedule.rows.find((item) => open(item) && item.date > today && item.id !== row?.id);
-    if (after) next = { id: after.id, date: after.date, content: after.content };
+  const archived = isArchived(text);
+  if (schedule === null) {
+    return { lesson: null, next: null, plannedToday: [], week: null, reason: archived ? "已停用" : null };
   }
-  return { lesson, next };
+  const view = lessonToday(schedule, completedIds(text, { recordsDir }), today, {
+    partial: partialLessonIds(text, { recordsDir }),
+    archived,
+    cycleStart,
+  });
+  const row = view.todayLesson ?? view.nextLesson;
+  return {
+    lesson:
+      row === null
+        ? null
+        : { id: row.id, date: row.date, content: row.content, material: row.material, doneWhen: row.doneWhen },
+    next:
+      view.upcoming === null
+        ? null
+        : { id: view.upcoming.id, date: view.upcoming.date, content: view.upcoming.content },
+    plannedToday: view.plannedToday.map((item) => ({ id: item.id, date: item.date, content: item.content, done: item.done })),
+    week: view.week,
+    reason: archived ? "已停用" : null,
+  };
 }
 
 /** 取 `## <heading>` 到下一个 `## ` 之间的正文行（去空行，最多 max 行）；没有为 []。 */
@@ -136,16 +145,25 @@ export async function closeBrief(staging, manifest, today, options = {}) {
   const slug = manifest.slug;
   const courseAbs = join(staging, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next } = lessonAndNext(text, today);
+  const cycleStart = cycleStartOf(join(manifest.vault, "wiki", "courses", `${slug}.md`), text, today);
+  const { lesson, next, plannedToday, week: derivedWeek, reason } = lessonAndNext(
+    text,
+    today,
+    cycleStart,
+    join(manifest.vault, "wiki", "courses", slug, "records"),
+  );
   const cycle = findCycle(await loadElasticCycles(manifest.vault), today);
   const courses = cycle ? await loadCourses(manifest.vault, cycle) : new Map();
   const count = recordBlocks(text).filter((block) => RECORD_HEADING_RE.test(block.heading)).length;
+  const week = derivedWeek ?? weekOfPage(text, today);
   return {
     today,
     lesson,
     next,
-    week: weekOfPage(text, today),
-    cycleWeek: cycle ? weekOf(cycle, today) : null,
+    plannedToday,
+    reason,
+    week,
+    cycleWeek: week?.cycleWeek ?? (cycle ? weekOf(cycle, today) : null),
     recordId: nextRecordId(staging, slug, today, text),
     records: { count, archiveAfterThis: count + 1 > 2 },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
@@ -159,7 +177,7 @@ export async function closeBrief(staging, manifest, today, options = {}) {
 export async function openBrief(vault, slug, today, options = {}) {
   const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next } = lessonAndNext(text, today);
+  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today, null, join(vault, "wiki", "courses", slug, "records"));
   const cycle = findCycle(await loadElasticCycles(vault), today);
   const courses = cycle ? await loadCourses(vault, cycle) : new Map();
   const subject = subjectOf(text);
@@ -168,6 +186,8 @@ export async function openBrief(vault, slug, today, options = {}) {
     today,
     lesson,
     next,
+    plannedToday,
+    reason,
     role: courses.get(slug)?.role ?? null,
     cycleWeek: cycle ? weekOf(cycle, today) : null,
     keyFacts: sectionLines(text, "Key Facts", 15),

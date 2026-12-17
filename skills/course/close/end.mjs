@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { completedIds, readSchedule } from "../course-schedule.mjs";
+import { completedIds, partialLessonIds, readSchedule } from "../course-schedule.mjs";
+import { lessonToday } from "../course-today.mjs";
 import { nextRecordId } from "./record-id.mjs";
 import { loadManifest } from "./staging.mjs";
 
@@ -45,18 +46,22 @@ export function endStaged(staging, today, time) {
   const text = readFileSync(file, "utf8");
   const schedule = readSchedule(text);
   if (schedule === null) throw new Error("这门课没有可下课的课次");
-  const done = completedIds(text);
-  const open = schedule.rows.filter((row) => row.kind === "new" && !done.has(row.id));
-  const lesson = open.find((row) => row.date === today) ?? open[0];
-  if (lesson === undefined) throw new Error("这门课没有可下课的课次");
-  const after = schedule.rows.slice(schedule.rows.indexOf(lesson) + 1);
-  const nextRow = after.find((row) => row.kind === "new" && !done.has(row.id)) ?? null;
+  const recordsDir = join(manifest.vault, "wiki", "courses", manifest.slug, "records");
+  const done = completedIds(text, { recordsDir });
+  const view = lessonToday(
+    { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
+    done,
+    today,
+    { partial: partialLessonIds(text, { recordsDir }) },
+  );
+  const lesson = view.todayLesson ?? view.nextLesson;
+  if (lesson === null) throw new Error("这门课没有可下课的课次");
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;
   writeFileSync(file, insertRecord(text, heading, body));
   return {
     heading,
     lesson: { id: lesson.id, content: lesson.content },
-    next: nextRow === null ? null : { id: nextRow.id, date: nextRow.date },
+    next: view.upcoming === null ? null : { id: view.upcoming.id, date: view.upcoming.date },
   };
 }
