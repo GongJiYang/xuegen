@@ -14,10 +14,12 @@
 // 完成判定：`## Learning Record` 里出现「完成：D3、R1-D2」这样的行（收课时由 course 技能写入）。
 // --write 只改课程页本身；课程页默认只读，写入前先用 course-state.mjs unlock，写完再 lock。
 import { readFile, writeFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { doneIdsInLines, knownIdsOf } from "./done-ids.mjs";
+import { lessonToday } from "./course-today.mjs";
 
 /** 复习间隔（学完后第 N 天）。 */
 export const REVIEW_OFFSETS = [1, 3, 7, 14];
@@ -262,6 +264,10 @@ function tableCells(line) {
   return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((value) => value.trim().replace(/\\\|/g, "|"));
 }
 
+function escapeRe(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function kindOf(id) {
   if (id === "机动") return "flex";
   return /^R\d+-/.test(id) ? "review" : "new";
@@ -301,17 +307,40 @@ export function readSchedule(text) {
  */
 export const VERIFY_ID_RE = /^周核实W(\d+)$/;
 
-/** Learning Record 里「完成：…」列出的课次 id。 */
-export function completedIds(text) {
+export function scheduledLessonIds(text) {
+  let schedule;
+  try {
+    schedule = readSchedule(text);
+  } catch {
+    return null;
+  }
+  return schedule === null ? null : knownIdsOf(schedule.rows);
+}
+
+function addDoneIds(done, lines, knownIds) {
+  for (const id of doneIdsInLines(lines, knownIds)) done.add(id);
+  if (knownIds === null) return;
+  for (const id of doneIdsInLines(lines, null)) if (VERIFY_ID_RE.test(id)) done.add(id);
+}
+
+export function completedIds(text, { recordsDir } = {}) {
+  const knownIds = scheduledLessonIds(text);
+  const done = new Set();
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
-  if (start === -1) return new Set();
-  const done = new Set();
-  for (const line of lines.slice(start + 1)) {
-    if (/^##\s/.test(line)) break;
-    const match = line.match(/完成[:：]\s*(.+)$/);
-    if (!match) continue;
-    for (const id of match[1].split(/[,，、\s]+/)) if (id) done.add(id.trim());
+  if (start !== -1) {
+    const section = [];
+    for (const line of lines.slice(start + 1)) {
+      if (/^##\s/.test(line)) break;
+      section.push(line);
+    }
+    addDoneIds(done, section, knownIds);
+  }
+  if (recordsDir && existsSync(recordsDir)) {
+    for (const name of readdirSync(recordsDir).sort()) {
+      if (!/^\d{4}-\d{2}\.md$/.test(name)) continue;
+      addDoneIds(done, readFileSync(join(recordsDir, name), "utf8").split("\n"), knownIds);
+    }
   }
   return done;
 }
@@ -449,8 +478,7 @@ function nextLessonDay(date, days) {
   return day;
 }
 
-/** 讲了一半但没完成的课次：This Week / Today 里已勾的 Dn，或当天 Learning Record 没写「完成：Dn」。 */
-export function partialLessonIds(text) {
+export function partialLessonIds(text, { recordsDir } = {}) {
   let schedule;
   try {
     schedule = readSchedule(text);
@@ -458,78 +486,32 @@ export function partialLessonIds(text) {
     return new Set();
   }
   if (schedule === null) return new Set();
-  const done = completedIds(text);
-  const rows = schedule.rows.filter((row) => row.kind === "new" && !done.has(row.id));
-  const ids = new Set(rows.map((row) => row.id));
+  const done = completedIds(text, { recordsDir });
+  const known = schedule.rows.filter((row) => row.kind === "new").map((row) => row.id);
+  const matchers = known.map((id) => [id, new RegExp(`(?<![A-Za-z0-9-])${escapeRe(id)}(?![A-Za-z0-9])`)]);
   const partial = new Set();
   const lines = text.split("\n");
-
-  // This Week / Today：已勾的行里点名的课次，但还没记完成。
-  // Today 的真实格式是 `日期：2026-11-18（周三 · D5）` 一行写课次，勾选项里不写课次：
-  // 这一节里只要有勾选项，就把 `日期：` 行里的 Dn 算讲了一半。
-  let section = null;
-  let todayChecked = false;
-  const todayDateIds = [];
-  const flushToday = () => {
-    if (!todayChecked) return;
-    for (const id of todayDateIds) if (ids.has(id)) partial.add(id);
-  };
-  for (const line of lines) {
-    const heading = line.match(/^##\s+(.+?)\s*$/);
-    if (heading) {
-      flushToday();
-      const name = /^(This Week|Today)(?=\s|$|[（(])/i.exec(heading[1]);
-      section = name ? (name[1].toLowerCase() === "today" ? "Today" : "This Week") : null;
-      todayChecked = false;
-      todayDateIds.length = 0;
-      continue;
-    }
-    if (section === null) continue;
-    if (/^\s*-\s*\[[xX]\]/.test(line)) {
-      if (section === "Today") todayChecked = true;
-      for (const match of line.matchAll(/\bD\d+\b/g)) if (ids.has(match[0])) partial.add(match[0]);
-      continue;
-    }
-    if (section === "Today") {
-      const dateLine = /^\s*日期[:：]\s*(.+)$/.exec(line);
-      if (dateLine) for (const match of dateLine[1].matchAll(/\bD\d+\b/g)) todayDateIds.push(match[0]);
-    }
-  }
-  flushToday();
-
-  // Learning Record：真实标题是 `### 2026-11-18-01（收课：D5 · Ch3 §3.3–3.4）`。
-  // 优先从标题括号里取 `收课：` 后的 Dn（可多个），这条记录没写「完成：Dn」的算讲了一半；
-  // 顺延后课次日期会变，所以标题里没有课次时才退回按日期对排期。
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
-  if (start !== -1) {
-    let date = null;
-    let titleIds = [];
-    let blockDone = new Set();
-    const flush = () => {
-      if (titleIds.length > 0) {
-        for (const id of titleIds) if (ids.has(id) && !blockDone.has(id)) partial.add(id);
-        return;
-      }
-      if (date === null || blockDone.size > 0) return;
-      for (const row of rows) if (row.date === date) partial.add(row.id);
-    };
-    for (const line of lines.slice(start + 1)) {
-      if (/^##\s/.test(line)) break;
-      const heading = line.match(/^###\s+(\d{4}-\d{2}-\d{2})-\d+(.*)$/);
-      if (heading) {
-        flush();
-        date = heading[1];
-        titleIds = [];
-        blockDone = new Set();
-        const close = /收课[:：]\s*([^）)]*)/.exec(heading[2]);
-        if (close) for (const match of close[1].matchAll(/\bD\d+\b/g)) titleIds.push(match[0]);
-        continue;
-      }
-      const match = line.match(/完成[:：]\s*(.+)$/);
-      if (match) for (const id of match[1].split(/[,，、\s]+/)) if (id) blockDone.add(id.trim());
+  if (start === -1) return partial;
+  let block = null;
+  const flush = () => {
+    if (block === null) return;
+    const finished = doneIdsInLines(block.split("\n"), knownIdsOf(schedule.rows));
+    for (const [id, matcher] of matchers) {
+      if (done.has(id) || finished.has(id)) continue;
+      if (matcher.test(block)) partial.add(id);
     }
-    flush();
+  };
+  for (const line of lines.slice(start + 1)) {
+    if (/^##\s/.test(line)) break;
+    if (/^###\s/.test(line)) {
+      flush();
+      block = line;
+      continue;
+    }
+    if (block !== null) block += `\n${line}`;
   }
+  flush();
   return partial;
 }
 
@@ -683,6 +665,7 @@ async function main() {
   }
   if (!file) fail(`缺少课程页路径\n${usage()}`);
   const text = await readFile(file, "utf8").catch(() => fail(`读不到 ${file}`));
+  const recordsDir = join(dirname(file), basename(file, ".md"), "records");
 
   if (command === "plan") {
     const start = requireDate(flags.start, "--start");
@@ -738,8 +721,8 @@ async function main() {
   if (command === "compact") {
     const today = flags.today ? requireDate(flags.today, "--today") : localToday();
     const keepDates = flags["keep-dates"] === true;
-    const done = completedIds(text);
-    const partial = partialLessonIds(text);
+    const done = completedIds(text, { recordsDir });
+    const partial = partialLessonIds(text, { recordsDir });
     const result = compactSchedule(schedule.rows, done, today, schedule.rest, schedule.days, partial, keepDates);
     const changed = result.moves.length > 0;
     if (changed && flags.write) {
@@ -756,9 +739,13 @@ async function main() {
         chmodState("lock");
       }
     }
-    // 下一节：讲了一半的排最前，否则按日期第一节没学的新课。
-    const unlearnedNew = schedule.rows.filter((row) => row.kind === "new" && !done.has(row.id));
-    const nextRow = unlearnedNew.find((row) => partial.has(row.id) || row.partial) ?? unlearnedNew[0];
+    const view = lessonToday(
+      { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
+      done,
+      today,
+      { partial },
+    );
+    const nextRow = view.nextLesson;
     const summary = {
       ok: true,
       today,
@@ -785,7 +772,7 @@ async function main() {
   if (command === "shift") {
     const today = flags.today ? requireDate(flags.today, "--today") : localToday();
     const end = flags.end ? requireDate(flags.end, "--end") : schedule.end;
-    const done = completedIds(text);
+    const done = completedIds(text, { recordsDir });
     const { rows, shiftedDays, movedReviews, dropped } = shiftSchedule(schedule.rows, done, today, schedule.rest, schedule.days, end);
     const changed = shiftedDays > 0 || movedReviews > 0 || dropped.length > 0;
     const lastLesson = lastNewLessonDate(rows);
@@ -820,10 +807,19 @@ async function main() {
 
   if (command === "next") {
     const date = flags.date ? requireDate(flags.date, "--date") : localToday();
-    const rows = schedule.rows.filter((row) => row.date === date);
-    if (flags.json) process.stdout.write(`${JSON.stringify({ date, rows })}\n`);
-    else if (rows.length === 0) process.stdout.write(`${date} 没有安排\n`);
-    else for (const row of rows) process.stdout.write(`${row.id}  ${row.content}\n`);
+    const view = lessonToday(
+      { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
+      completedIds(text, { recordsDir }),
+      date,
+      { partial: partialLessonIds(text, { recordsDir }) },
+    );
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify({ date, todayLesson: view.todayLesson, nextLesson: view.nextLesson, upcoming: view.upcoming })}\n`);
+      return;
+    }
+    if (view.todayLesson) process.stdout.write(`${view.todayLesson.id}  ${view.todayLesson.content}\n`);
+    else if (view.nextLesson) process.stdout.write(`${view.nextLesson.id}  ${view.nextLesson.date}  ${view.nextLesson.content}\n`);
+    else process.stdout.write("没有未学的新课次\n");
     return;
   }
 

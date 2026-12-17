@@ -7,6 +7,7 @@
 import { posix } from "node:path";
 import { parseCourse } from "../course-parse.mjs";
 import { completedIds, readSchedule, VERIFY_ID_RE } from "../course-schedule.mjs";
+import { doneIdsInLines } from "../done-ids.mjs";
 import { AFTER_HEADING, parseAfterReads } from "../../reading/shelf-after.mjs";
 
 const COURSE_PAGE_MAX_LINES = 200;
@@ -160,7 +161,9 @@ export function checkCoursePage(text, slug) {
     problems.push(`排期表无法解析：${error instanceof Error ? error.message : error}`);
   }
   const ids = new Set(schedule ? schedule.rows.map((row) => row.id) : []);
-  for (const id of completedIds(text)) {
+  const record = sectionOf(text, RECORD_SECTION_RE);
+  const doneIds = record === null ? new Set() : doneIdsInLines(record.lines.slice(record.start + 1, record.end), null);
+  for (const id of doneIds) {
     if (ids.has(id) || VERIFY_ID_RE.test(id)) continue;
     problems.push(`「完成：」里的课次不在排期表：${id}`);
   }

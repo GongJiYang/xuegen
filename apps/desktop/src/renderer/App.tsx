@@ -25,6 +25,7 @@ import { useCards, useAnki } from "./core/board/use-cards.js";
 import { useRoutine } from "./core/board/use-routine.js";
 import { useCalendar } from "./core/board/use-calendar.js";
 import { useCycle } from "./core/board/use-cycle.js";
+import { useCourseToday } from "./core/board/use-course-today.js";
 import { useSubjects } from "./core/board/use-subjects.js";
 import { isControlSession, useControlSession } from "./core/board/use-control-session.js";
 import { useControlPlanbook } from "./core/board/use-control-planbook.js";
@@ -93,6 +94,8 @@ export function App() {
   const cards = useCards(), anki = useAnki(), routine = useRoutine();
   const calendar = useCalendar(currentMonth());
   const cycle = useCycle(calendar.month);
+  const courseToday = useCourseToday(todayKey());
+  const courseTodayMap = courseToday.bySlug;
   const subjects = useSubjects();
   const skills = useSkills();
   const skillsPanel = useSkillsPanel(skills, apply, {
@@ -100,26 +103,19 @@ export function App() {
     onToggle: (on) => update({ showStudied: on }),
   });
 
-  const resume = useMemo(
-    () => (courses.state.status === "ready" ? resumePoint(courses.state.value) : null),
-    [courses.state],
-  );
+  const resume = useMemo(() => (courses.state.status === "ready" ? resumePoint(courses.state.value) : null), [courses.state]);
 
   // Today's concrete plan/record list, for the 今天窗口 (B14). Derived from the
   // calendar resource (already loaded) and the course titles.
   const courseTitles = useMemo<Record<string, string>>(
-    () =>
-      courses.state.status === "ready"
-        ? Object.fromEntries(courses.state.value.map((course) => [course.slug, course.title]))
-        : {},
+    () => (courses.state.status === "ready" ? Object.fromEntries(courses.state.value.map((course) => [course.slug, course.title])) : {}),
     [courses.state],
   );
   // 今天 / 明天 from the calendar month already loaded. On a month's last day the
   // next day is outside it, so 明天 reads empty until the calendar moves on.
   const [todayPlan, tomorrowPlan] = useMemo(() => {
     const days = calendar.resource.state.status === "ready" ? calendar.resource.state.value.days : {};
-    const today = todayKey();
-    return [todayPlanItems(days[today], courseTitles), todayPlanItems(days[addDays(today, 1)], courseTitles)];
+    return [todayPlanItems(days[todayKey()], courseTitles), todayPlanItems(days[addDays(todayKey(), 1)], courseTitles)];
   }, [calendar.resource.state, courseTitles]);
   // The course whose session is *running*, if any. The open file is reported by
   // the agent and lets a relaunch that resumes a course's session know which
@@ -141,7 +137,7 @@ export function App() {
     handleContinueFresh,
     handleNewCourse,
     handleNewSession,
-  } = useCourseSessions(controller, settings, update, courses, resume, activeCourse, setActiveCourse, () => setFocusRequest((value) => value + 1));
+  } = useCourseSessions(controller, settings, update, courses, resume, activeCourse, setActiveCourse, () => setFocusRequest((value) => value + 1), courseTodayMap);
   const cycleId = cycle.today.state.status === "ready" ? cycle.today.state.value.cycle : null;
   // The 总控 session has no course page: it is refreshed on release/skill edits instead.
   const openIsControl = isControlSession(settings, cycleId, openSessionFile);
@@ -156,7 +152,7 @@ export function App() {
   const stopFocus = useCallback(() => setFocusMode(false), []);
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
-  const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse);
+  const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse, courseTodayMap);
   const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")), onCourseRequest: handleContinueFresh }), [sessionList.view, handleStartSession, handleContinueFresh]);
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
@@ -178,6 +174,7 @@ export function App() {
     controller,
     control,
     fold,
+    courseToday: courseTodayMap,
     courses,
     calendar,
     cards,
@@ -199,6 +196,7 @@ export function App() {
     cycleId,
     sessionList,
     courseTitles,
+    courseToday: courseTodayMap,
     currentTitle: domainTabTitle(domainSession.current, activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null),
     setActiveCourse,
     openCourseTab,
@@ -251,6 +249,7 @@ export function App() {
     calendar,
     cycle,
     subjects,
+    courseToday: courseTodayMap,
     skillsPanel: withCheckAsk(skillsPanel, skillsPanel.checkResult, control.isControl ? controller.send : null),
     todayPlan,
     tomorrowPlan,

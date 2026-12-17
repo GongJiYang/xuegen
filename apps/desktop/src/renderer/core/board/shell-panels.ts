@@ -8,6 +8,7 @@
 
 import type { ReadingDue, ReadingPriority, ReadingStats } from "@shared/data-protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
+import type { CourseToday } from "@shared/course-today.js";
 import type { SubjectsOverview } from "@shared/data-protocol.js";
 import type { SessionsView, ShellPanels, SkillsPanelProps, ToolFocus } from "../../skins/contract.js";
 import type { NewCourseRequest } from "./course-prompts.js";
@@ -41,6 +42,8 @@ export interface ShellPanelsInput {
   calendar: ReturnType<typeof useCalendar>;
   cycle: CycleResource;
   subjects: BoardResource<SubjectsOverview>;
+  /** `course.today`：今天这节 / 下一节（#492）。 */
+  courseToday?: Readonly<Record<string, CourseToday>> | null | undefined;
   /** `YYYY-MM-DD` of today, for the 总进度 marks. */
   today: string;
   skillsPanel: Omit<SkillsPanelProps, "tool">;
@@ -104,6 +107,7 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
           ? groupProgress(input.subjects.state.value, courses.state.value, input.today)
           : null,
       overview: input.cycle.overview.state,
+      courseToday: input.courseToday ?? null,
     },
     reading: {
       shelf:

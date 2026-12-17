@@ -1578,7 +1578,7 @@ jjTest("jj：shift 没有要顺延的 → {shifted:false}、退出 0、无新提
     });
     assert.equal(result.shifted, false);
     assert.ok(result.brief, "shift --json 也带开课 brief");
-    assert.equal(result.brief.lesson, null, "今天这节还没到");
+    assert.equal(result.brief.lesson.id, "D1", "今天还没到：lesson 给该学的下一节 D1");
     assert.equal(await readFile(fixture.page, "utf8"), before, "课程页没动");
     assert.deepEqual(await closeEntries(fixture.ws), [], "没有残留暂存目录");
     assert.equal(descriptionOf(jj), "基线", "jj 没有新提交");

@@ -9,6 +9,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifiedIds } from "./course-schedule.mjs";
+import { courseTodayOf } from "./course-today.mjs";
 
 /** 状态文件首行标记；脚本据此识别课程状态文件。 */
 export const STATE_MARKER = "xuegen:course-state";
@@ -101,6 +102,59 @@ function tasksOf(lines, heading) {
     done: isTaskDone(line),
     label: taskLabel(line),
   }));
+}
+
+function firstToken(label) {
+  return String(label)
+    .trim()
+    .split(/[\s（(：:、，,]/)[0];
+}
+
+export function lessonIdOfLabel(label, ids) {
+  const token = firstToken(label);
+  return ids.has(token) ? token : null;
+}
+
+export function lessonIdOfTaskLine(line, ids) {
+  const match = String(line).trim().match(/^[-*]\s+\[[ xX]\]\s+(.*)$/);
+  return match ? lessonIdOfLabel(match[1], ids) : null;
+}
+
+function withLessonDone(tasks, doneById) {
+  if (doneById === null) return tasks;
+  const ids = new Set(Object.keys(doneById));
+  return tasks.map((task) => {
+    const id = lessonIdOfLabel(task.label, ids);
+    return id === null ? task : { ...task, done: doneById[id] === true };
+  });
+}
+
+export function withLessonCheckbox(lines, doneById) {
+  if (!doneById) return lines;
+  const ids = new Set(Object.keys(doneById));
+  return lines.map((line) => {
+    const id = lessonIdOfTaskLine(line, ids);
+    if (id === null) return line;
+    const box = doneById[id] ? "x" : " ";
+    return line.replace(/^(\s*[-*]\s+\[)[ xX](\])/, (_, pre, post) => `${pre}${box}${post}`);
+  });
+}
+
+function derive(text, options) {
+  if (!options.today) return null;
+  let view;
+  try {
+    view = courseTodayOf(text, options.today, {
+      cycleStart: options.cycleStart ?? null,
+      file: options.file ?? null,
+    });
+  } catch {
+    return null;
+  }
+  if (!view.hasSchedule) return null;
+  const doneById = {};
+  for (const row of view.rows) if (row.kind === "new") doneById[row.id] = row.done;
+  return { week: view.week, doneById };
 }
 
 /** 段落里第一条非空、非任务、非标题/引用/表格的正文行。 */
@@ -233,7 +287,8 @@ export function parseCourse(text, slug, options = {}) {
   const titleLine = lines.find((line) => line.startsWith("# "));
   const sections = splitSections(lines);
   const overall = tasksOf(lines, "## Overall Goals") ?? [];
-  const week = tasksOf(lines, "## This Week") ?? [];
+  const derived = derive(text, options);
+  const week = withLessonDone(tasksOf(lines, "## This Week") ?? [], derived ? derived.doneById : null);
   const recordSection = sections.find((section) => section.name === "Learning Record");
   const records = parseRecords(recordSection ? recordSection.lines : []);
   const last = lastRecordOf(records);
@@ -242,8 +297,10 @@ export function parseCourse(text, slug, options = {}) {
   return {
     slug,
     title: titleLine ? titleLine.slice(2).trim() : slug,
-    currentWeek: keyFact(lines, "当前周"),
-    weekLabel: firstLineAfter(lines, "## This Week"),
+    currentWeek: derived ? derived.week.label : keyFact(lines, "当前周"),
+    derivedWeek: derived ? derived.week : null,
+    lessonDone: derived ? derived.doneById : null,
+    weekLabel: derived ? derived.week.label : firstLineAfter(lines, "## This Week"),
     position: keyFact(lines, "当前位置") ?? keyFact(lines, "阅读位置"),
     today: keyFact(sectionLines(lines, "## Today") ?? [], "日期"),
     overall,
@@ -281,13 +338,24 @@ export function progressOf(tasks) {
   return { done, total: tasks.length };
 }
 
+export function weekProgressOf(course) {
+  if (course.derivedWeek) {
+    return { done: course.derivedWeek.doneCount, total: course.derivedWeek.plannedCount };
+  }
+  return progressOf(course.week);
+}
+
 /** 把解析结果裁剪成 list --json 的条目（日期一律 YYYY-MM-DD）。 */
 export function toListEntry(course) {
   return {
     slug: course.slug,
     title: course.title,
+    currentWeek: course.currentWeek,
     weekLabel: course.weekLabel,
-    week: { ...progressOf(course.week), tasks: course.week.map((task) => ({ label: task.label, done: task.done })) },
+    week: {
+      ...weekProgressOf(course),
+      tasks: course.week.map((task) => ({ label: task.label, done: task.done })),
+    },
     overall: progressOf(course.overall),
     lastRecord: course.lastRecord,
     nextSession: course.nextSession,
@@ -347,7 +415,7 @@ export async function listCourses(dir, options = {}) {
   for (const slug of slugs) {
     const text = await readFile(join(dir, `${slug}.md`), "utf8");
     if (requireMarker && !isCourseFile(text)) continue;
-    courses.push(parseCourse(text, slug, options));
+    courses.push(parseCourse(text, slug, { ...options, file: join(dir, `${slug}.md`) }));
   }
   return courses;
 }

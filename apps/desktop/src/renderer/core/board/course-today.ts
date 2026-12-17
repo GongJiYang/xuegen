@@ -1,0 +1,112 @@
+/**
+ * 今天这节 / 下一节的读法（#492）：全桌面只用 `course.today` 这一份。
+ *
+ * 纯函数：输入的 `CourseToday[]` 由 `course.today` 请求给出（脚本
+ * `course-today.mjs --vault` 逐门算，排期 + 完成 id 一次算定），这里只按 slug
+ * 取用、拼成侧栏 / ＋ 列表那一行。没有数据时一律返回 null，调用方回退旧口径。
+ */
+
+import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
+
+/** slug → 这门课的今天这节 / 下一节。 */
+export type CourseTodayMap = Readonly<Record<string, CourseToday>>;
+
+/** 侧栏 / ＋ 列表那一行的「今天 / 明天 / 日期」前缀。 */
+export type LessonWhen = "today" | "tomorrow" | "date" | "none";
+
+export interface CourseLessonLine {
+  when: LessonWhen;
+  /** `when === "date"` 时要显示的 `YYYY-MM-DD`，其余为 null。 */
+  date: string | null;
+  /** 行首的课次，或「今天上完 D2」「没有排期」。 */
+  label: string;
+  /** 主题，或「下一节 D3 12-20」「全部学完」。 */
+  topic: string;
+}
+
+export const courseTodayStrings = {
+  doneToday: (id: string): string => `今天上完 ${id}`,
+  next: (id: string, date: string): string => `下一节 ${id} ${date.slice(5)}`,
+  allDone: "全部学完",
+  noSchedule: "没有排期",
+} as const;
+
+export function courseTodayBySlug(list: readonly CourseToday[] | null | undefined): CourseTodayMap {
+  const map: Record<string, CourseToday> = {};
+  for (const course of list ?? []) map[course.slug] = course;
+  return map;
+}
+
+/** 课程页有没有排期；没有数据（还没加载）时返回 null，调用方按旧口径走。 */
+export function hasScheduleOf(map: CourseTodayMap | null | undefined, slug: string): boolean | null {
+  const course = map?.[slug];
+  return course === undefined ? null : course.hasSchedule;
+}
+
+export function todayLessonOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+): CourseTodayLesson | null {
+  const course = map?.[slug];
+  return course === undefined || course.archived ? null : course.todayLesson;
+}
+
+export function nextLessonOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+): CourseTodayLesson | null {
+  const course = map?.[slug];
+  return course === undefined || course.archived ? null : course.nextLesson;
+}
+
+/** 今天排过、已经写进「完成：」的最后一节（「今天上完 Dn」用）。 */
+export function doneTodayOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+): CourseTodayLesson | null {
+  const course = map?.[slug];
+  if (course === undefined) return null;
+  const done = course.plannedToday.filter((row) => row.done);
+  return done.length === 0 ? null : done[done.length - 1]!;
+}
+
+/** 侧栏 / ＋ 列表的课程行：课次与主题来自同一条 todayLesson ?? nextLesson。 */
+export function lessonLineOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+  tomorrow: string,
+): CourseLessonLine | null {
+  const course = map?.[slug];
+  if (course === undefined || course.archived) return null;
+  if (!course.hasSchedule) {
+    return { when: "none", date: null, label: courseTodayStrings.noSchedule, topic: "" };
+  }
+  const today = course.todayLesson;
+  if (today !== null) {
+    return { when: "today", date: today.date, label: today.id, topic: shortTopic(today.content) };
+  }
+  const done = doneTodayOf(map, slug);
+  const next = course.nextLesson;
+  if (done !== null) {
+    return {
+      when: "none",
+      date: null,
+      label: courseTodayStrings.doneToday(done.id),
+      topic: next === null ? courseTodayStrings.allDone : courseTodayStrings.next(next.id, next.date),
+    };
+  }
+  if (next === null) return { when: "none", date: null, label: courseTodayStrings.allDone, topic: "" };
+  return {
+    when: next.date === tomorrow ? "tomorrow" : "date",
+    date: next.date,
+    label: next.id,
+    topic: shortTopic(next.content),
+  };
+}
+
+/** The short lesson topic: after a full-width colon, else without a leading "ChN §x". */
+export function shortTopic(content: string): string {
+  const cut = content.lastIndexOf("：");
+  if (cut >= 0) return content.slice(cut + 1).trim();
+  return content.replace(/^(?:Ch\d+\s*)?(?:§[\d.–\-、，,]+\s*)?/, "").trim();
+}

@@ -69,7 +69,8 @@ order: 90
 **规则与限制**：
 - 库检查跑 `skills/wiki-save/vault-lint.mjs <vault> --json`，课程检查跑 `skills/course/course-state.mjs verify <vault>/wiki/courses --json`（`apps/desktop/src/main/data/check.ts:85-86`）。
 - 库组的问题种类：文件名/目录名不合规、生成文件位置、空目录、概念页缺三位编号、卡片页缺同名概念页、链接没写全、断链、概念页缺来源（`apps/desktop/src/renderer/core/check/strings.ts:26-33`）。
-- 课程组的问题种类：课程目录不是只读、课程页不是只读、缺状态标记、缺固定段落、缺「当前周」、看板不存在、看板过期、看板不是只读（`strings.ts:35-42`）；认不出的种类显示「有一处要看」（`strings.ts:44`）。
+- 课程组的问题种类：课程目录不是只读、课程页不是只读、缺状态标记、缺固定段落、缺「当前周」、看板不存在、看板过期、看板不是只读、归档行格式不对、归档行漏了课次（`strings.ts:35-44`）；认不出的种类显示「有一处要看」（`strings.ts:46`）。
+- 「归档行格式不对」：课程页学习记录开头的「- 归档：… · 完成：…」不是脚本写的一月一行格式（例如两个月被手改成一行）；「归档行漏了课次」：`records/YYYY-MM.md` 里记了「完成：Dn」，归档行却没有（`skills/course/course-state.mjs`，#523）。
 - 检查结果存成 `<home>/check-last.json`，打开面板时先读上次结果；时间按本地 `MM-DD HH:mm` 显示（`check.ts:66-72`、`apps/desktop/src/renderer/core/check/check-view.ts:34-40`）。
 - 「交给总控 →」只在总控会话且确实有问题时出现（`check-view.ts:103-110`、`apps/desktop/src/renderer/core/check/use-check.ts:25-38`）。
 

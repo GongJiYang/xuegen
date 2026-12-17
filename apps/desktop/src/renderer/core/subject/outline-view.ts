@@ -23,8 +23,9 @@ import { conceptsFor } from "./concept-chips.js";
 import { conceptRows } from "./concept-rows.js";
 import { contains, overlaps } from "./page-ranges.js";
 import { subjectStrings } from "./strings.js";
-
 import type { ConceptRow } from "./concept-rows.js";
+import type { CourseTodayMap } from "../board/course-today.js";
+import { nextOf, summaryOf } from "./course-next.js";
 
 export type { ConceptRow } from "./concept-rows.js";
 
@@ -273,30 +274,19 @@ function buildLessonChapters(lessons: SubjectOutlineLesson[]): OutlineChapter[] 
     });
 }
 
-function summaryOf(course: SubjectOutlineCourse, overview: ShelfOverview | null): string {
-  const pending = course.lessons.filter((lesson) => !lesson.done).sort((a, b) => compareText(a.date, b.date));
-  const done = course.lessons.length - pending.length;
-  const last = pending.length > 0 ? pending[pending.length - 1]!.date.slice(5) : null;
-  const afterLeft =
-    overview === null
-      ? 0
-      : overview.sections.reduce(
-          (sum, section) => sum + section.afterReads.filter((afterRead) => !afterRead.done).length,
-          0,
-        );
-  return subjectStrings.summary(done, pending.length, last, afterLeft);
-}
-
-function nextOf(course: SubjectOutlineCourse): LessonMark | null {
-  const pending = course.lessons
-    .filter((lesson) => !lesson.done)
-    .sort((a, b) => compareText(a.date, b.date));
-  return pending.length === 0 ? null : markOf(pending[0]!);
+/** 这本书还剩几段课后读没读；没有书页为 null。 */
+function afterReadLeftOf(overview: ShelfOverview | null): number | null {
+  if (overview === null) return null;
+  return overview.sections.reduce(
+    (sum, section) => sum + section.afterReads.filter((afterRead) => !afterRead.done).length,
+    0,
+  );
 }
 
 function courseOutline(
   course: SubjectOutlineCourse,
   concepts: SubjectOutlineConcept[],
+  courseToday: CourseTodayMap | null,
 ): CourseOutline {
   const overview = course.book !== null && course.overview !== null ? course.overview : null;
   const hasBook = overview !== null;
@@ -309,16 +299,20 @@ function courseOutline(
     book: course.book,
     bookTitle: hasBook ? overview.title : null,
     short: hasBook ? overview.short : null,
-    summary: summaryOf(course, overview),
-    next: nextOf(course),
+    summary: summaryOf(course, afterReadLeftOf(overview)),
+    next: nextOf(course, courseToday, markOf),
     chapters,
     skips: hasBook ? overview.skips.map(({ title, dest }) => ({ title, dest })) : [],
   };
 }
 
 /** 拼出科目页的章 / 节 / 知识点视图。`today` 预留给界面层的相对日期。 */
-export function subjectOutlineView(outline: SubjectOutline, _today: string): SubjectOutlineView {
-  const courses = outline.courses.map((course) => courseOutline(course, outline.concepts));
+export function subjectOutlineView(
+  outline: SubjectOutline,
+  _today: string,
+  courseToday: CourseTodayMap | null = null,
+): SubjectOutlineView {
+  const courses = outline.courses.map((course) => courseOutline(course, outline.concepts, courseToday));
   return {
     title: outline.subject.title,
     courses,

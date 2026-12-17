@@ -16,6 +16,7 @@ import { sessionTabs } from "./session-tabs.js";
 import { isOldSession } from "./session-freshness.js";
 import type { ControlSession } from "./use-control-session.js";
 import type { CycleResource } from "./use-cycle.js";
+import type { CourseTodayMap } from "./course-today.js";
 import type { SessionListController } from "./use-session-list.js";
 
 export interface SessionTabsDeps {
@@ -27,6 +28,8 @@ export interface SessionTabsDeps {
   sessionList: SessionListController;
   /** Course slug → full title, for courses the cycle has no short name for. */
   courseTitles: Record<string, string>;
+  /** `course.today`：今天这节 / 下一节（#492）。 */
+  courseToday?: CourseTodayMap | null;
   currentTitle: string | null;
   setActiveCourse(slug: string | null): void;
   openCourseTab(slug: string): void;
@@ -45,6 +48,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
     setActiveCourse,
     openCourseTab,
   } = deps;
+  const courseToday = deps.courseToday ?? null;
   const day = cycle.today.state.status === "ready" ? cycle.today.state.value : null;
   const month = cycle.month.state.status === "ready" ? cycle.month.state.value : null;
   const groups = sessionList.view.groups;
@@ -62,6 +66,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
         rows: groups.flatMap((group) => group.rows),
         names: { ...courseTitles, ...(month?.names ?? {}), ...(day?.names ?? {}) },
         day,
+        courseToday,
         currentTitle,
         streaming: controller.streaming,
       }),
@@ -74,6 +79,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
       settings.courseStartedOn,
       groups,
       courseTitles,
+      courseToday,
       month,
       day,
       currentTitle,

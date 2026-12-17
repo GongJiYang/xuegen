@@ -20,7 +20,9 @@ function Harness({ subject }: { subject: string | null }) {
 beforeEach(() => {
   state = null;
   clientMock.data.mockReset();
-  clientMock.data.mockResolvedValue({ ok: true, data: structureFixture() });
+  clientMock.data.mockImplementation((request: { kind: string }) =>
+    Promise.resolve({ ok: true, data: request.kind === "course.today" ? [] : structureFixture() }),
+  );
 });
 
 describe("useStructure", () => {

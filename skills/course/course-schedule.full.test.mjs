@@ -322,7 +322,7 @@ test("elastic：顺延很多天后不进「留到下个周期」，最后一节�
 
 // ---- 7. next ----
 
-test("next：休息日 / 最后一节之后 / 全部完成时都不报错，返回空 rows", async () => {
+test("next：今天该学的那节；今天没课就报下一节与日期；全学完都为 null", async () => {
   const dir = await mkdtemp(join(tmpdir(), "course-schedule-full-next-"));
   try {
     const planned = await planCli(dir, { lessons: 4, start: "2026-11-09", end: "2026-11-18", days: "mon,wed", reviews: "anki" });
@@ -333,26 +333,29 @@ test("next：休息日 / 最后一节之后 / 全部完成时都不报错，返�
 
     const lessonDay = await next("2026-11-11");
     assert.equal(lessonDay.date, "2026-11-11");
-    assert.deepEqual(lessonDay.rows.map((row) => row.id), ["D2"]);
+    assert.equal(lessonDay.todayLesson.id, "D1", "没学的 D1 顺延到今天");
+    assert.equal(lessonDay.nextLesson.id, "D1");
+    assert.equal(lessonDay.upcoming.id, "D2");
 
-    const restDay = await next("2026-11-15"); // 周日
-    assert.deepEqual(restDay, { date: "2026-11-15", rows: [] });
+    const restDay = await next("2026-11-15");
+    assert.equal(restDay.todayLesson, null, "休息日没有今天这节");
+    assert.equal(restDay.nextLesson.id, "D1");
+    assert.equal(restDay.nextLesson.date, "2026-11-16");
+    assert.equal(restDay.upcoming.id, "D2");
 
-    const afterLast = await next("2026-11-30");
-    assert.deepEqual(afterLast, { date: "2026-11-30", rows: [] });
+    const late = await next("2026-11-18");
+    assert.equal(late.todayLesson.id, "D1");
+    assert.equal(late.upcoming, null, "越出周期结束日的课次不留");
 
     const text = (await readFile(planned.file, "utf8")).replace("完成：无", "完成：D1、D2、D3、D4");
     await writeFile(planned.file, text);
     const allDone = await next("2026-11-11");
-    assert.deepEqual(allDone.date, "2026-11-11");
-    assert.deepEqual(
-      allDone.rows.map((row) => row.id),
-      ["D2"],
-      "next 不看完成状态，只按日期取排期行",
-    );
+    assert.equal(allDone.todayLesson, null);
+    assert.equal(allDone.nextLesson, null, "全学完没有下一节");
+    assert.equal(allDone.upcoming, null);
 
     const plain = await run("node", [SCRIPT, "next", planned.file, "--date", "2026-11-15"]);
-    assert.equal(plain.stdout.trim(), "2026-11-15 没有安排");
+    assert.equal(plain.stdout.trim(), "没有未学的新课次");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

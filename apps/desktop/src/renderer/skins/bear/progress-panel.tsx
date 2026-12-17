@@ -372,6 +372,7 @@ export function ProgressPanel({
   sources,
   groups,
   overview,
+  courseToday,
 }: ProgressPanelProps) {
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<{ title: string; placement: CyclePlacement | null } | null>(null);
@@ -381,21 +382,12 @@ export function ProgressPanel({
   const ready = overview.status === "ready" ? overview.value : null;
   const route = ready ? routeView(ready, today) : null;
   const cycleTop = ready ? cycleView(ready, today) : null;
-  const cardList = ready ? courseCards(ready, today) : [];
+  const cardList = ready ? courseCards(ready, today, courseToday ?? null) : [];
   const cards = new Map(cardList.map((card) => [card.slug, card]));
   const aux = ready ? auxRows(ready) : [];
   const mainSlugs = new Set(groups?.main.flatMap((group) => group.courses.map((item) => item.course.slug)) ?? []);
   const renderRow = (course: CourseSummary, mark: CourseMark | null, meta: string | null): ReactNode => (
-    <CourseRow
-      key={course.slug}
-      course={course}
-      mark={mark}
-      meta={meta}
-      card={cards.get(course.slug) ?? null}
-      started={startedToday[course.slug] === true}
-      onStudy={() => onStudy(course)}
-      onEditPlan={(next) => onEditPlan(course, next)}
-    />
+    <CourseRow key={course.slug} course={course} mark={mark} meta={meta} card={cards.get(course.slug) ?? null} started={startedToday[course.slug] === true} onStudy={() => onStudy(course)} onEditPlan={(next) => onEditPlan(course, next)} />
   );
   const newCourseButton = (
     <button

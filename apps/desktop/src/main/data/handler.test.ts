@@ -361,6 +361,82 @@ describe("handleDataRequest", () => {
     if (overview.ok) expect(overview.data).toMatchObject({ route: null, cycle: { cycle: "C1" } });
   });
 
+  it("courses.list 的本周按课程所属周期的周算，与 cycle.day 同一个周期起点", async () => {
+    const originalToday = process.env.XUEGEN_TODAY;
+    process.env.XUEGEN_TODAY = "2026-12-15";
+    try {
+      touch(
+        join(vault, "wiki", "cycles", "c9.md"),
+        [
+          "---",
+          "cycle: C9",
+          "start: 2026-11-06",
+          "end: 2026-12-24",
+          "---",
+          "",
+          "## Weekly Template",
+          "",
+          "| 星期 | 类型 | 课程 |",
+          "|---|---|---|",
+          "| 周一 | 深度 | [[subjects/demo\\|Demo]] |",
+          "| 周二 | 深度 | [[subjects/demo\\|Demo]] |",
+          "| 周三 | 深度 | [[subjects/demo\\|Demo]] |",
+          "| 周四 | 低强度 | — |",
+          "| 周五 | 整合 | — |",
+          "| 周六 | 低强度 | — |",
+          "| 周日 | 休息 | — |",
+          "",
+        ].join("\n"),
+      );
+      touch(
+        join(vault, "wiki", "subjects", "demo.md"),
+        ["# Demo 科目", "", "## Courses", "- [[courses/demo]] - Demo", ""].join("\n"),
+      );
+      touch(
+        join(vault, "wiki", "courses", "demo.md"),
+        [
+          "<!-- xuegen:course-state -->",
+          "# Demo",
+          "",
+          "## 计划表",
+          "",
+          "<!-- xuegen:schedule:start rest=sun -->",
+          "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+          "|---|---|---|---|---|",
+          "| K1 | 2026-12-09（周三） | 第 1 课 | — | — |",
+          "| K2 | 2026-12-11（周五） | 第 2 课 | — | — |",
+          "| K3 | 2026-12-15（周二） | 第 3 课 | — | — |",
+          "| K4 | 2026-12-16（周三） | 第 4 课 | — | — |",
+          "<!-- xuegen:schedule:end -->",
+          "",
+          "## Learning Record",
+          "",
+          "### 2026-12-11-01",
+          "",
+          "- 完成：K1、K2",
+          "",
+          "## Relationships",
+          "",
+          "- [[subjects/demo|Demo]]",
+          "- [[cycles/c9]]",
+          "",
+        ].join("\n"),
+      );
+      const list = await handleDataRequest({ kind: "courses.list" });
+      expect(list.ok).toBe(true);
+      if (list.ok) {
+        const [demo] = list.data as { week: { done: number; total: number } }[];
+        expect(demo?.week).toMatchObject({ done: 1, total: 3 });
+      }
+      const day = await handleDataRequest({ kind: "cycle.day", date: "2026-12-15" });
+      expect(day.ok).toBe(true);
+      if (day.ok) expect(day.data).toMatchObject({ cycle: "C9", week: 6 });
+    } finally {
+      if (originalToday === undefined) delete process.env.XUEGEN_TODAY;
+      else process.env.XUEGEN_TODAY = originalToday;
+    }
+  });
+
   it("cycle.accept and cycle.preview serve the 开周期 wizard data", async () => {
     touch(
       join(vault, "wiki", "cycles", "c1.md"),
