@@ -119,7 +119,7 @@ order: 40
 **规则与限制**：
 - 改计划只在总控；课程会话里提出时，学根请用户回总控（`skills/course/references/plan.md:127-134`）。
 - 日期只由脚本算，模型只列课次（`skills/course/references/plan.md:104-125`）；`course-schedule.mjs` 的 `--write` 在沙盒里会被拦，写入只经 `course_plan` / `course_close`。
-- 主课固定 7 周学时、不设完结，没学就整体往后顺延，不砍课不压缩（`skills/course/references/plan.md:122`）。
+- 主课不固定日期、不设完结，没学就整体往后顺延，不砍课不压缩，周期长度跟主课排期走（`skills/course/references/plan.md:122`）。存盘的周期页与路线页日期要跟上时跑 `cycle.mjs sync`：先 `--dry-run` 给你看后移几天，同意后再写（脚本自己记一笔 jj，`skills/cycle-plan/SKILL.md` 的「脚本」一节）。
 - 计划暂存只写课程页（含 `wiki/courses/<slug>/`）、本科目页、`index.md`、`log.md`；不写概念页和卡片（`skills/course/references/plan.md:17`）。
 
 **背后是谁**：菜单 [bear/lesson-menu.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/lesson-menu.tsx)；挪课提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)（`moveLessonPrompt`）；总进度表单 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs)（`shift`、`schedule`）与 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。

@@ -656,7 +656,7 @@ export const strings = {
     placementHint: (role: "main" | "aux"): string =>
       role === "aux"
         ? "导读只做了解，不出检查题；不设完结，没上的课往后顺延。"
-        : "按教材章节切课次；按 7 周学时排，日期跟实际走。",
+        : "按教材章节切课次；周期长度跟主课排期走，日期跟实际走。",
     placementSubmit: "交给学根排课",
     create: "建课",
     cancel: "取消",
@@ -1070,7 +1070,7 @@ export const strings = {
     mainSuggested: "路线建议",
     mainGuide: (cycle: string): string => `${cycle} 里在导读`,
     mainsNone: "科目页还没读出来。",
-    materialsCaption: "每个主项 7 周只主攻一份主资料 · 从科目页登记过的资料里选",
+    materialsCaption: "每个主项在周期内只主攻一份主资料 · 从科目页登记过的资料里选",
     materialsNone: "科目页还没登记资料，交给总控后在聊天里说用哪份。",
     fromCaption: "主课从哪开始：",
     fromContinue: "接着导读的进度往下讲",
