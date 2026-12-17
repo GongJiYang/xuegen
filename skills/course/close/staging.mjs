@@ -326,7 +326,8 @@ export function shiftStaged(staging, today, endFlag) {
   const schedule = readSchedule(text);
   if (schedule === null) return null;
   const end = endFlag ?? schedule.end;
-  const done = completedIds(text);
+  const recordsDir = join(manifest.vault, "wiki", "courses", manifest.slug, "records");
+  const done = completedIds(text, { recordsDir });
   const { rows, shiftedDays, movedReviews, dropped } = shiftSchedule(
     schedule.rows,
     done,
@@ -358,8 +359,9 @@ export function compactStaged(staging, today, keepDates) {
   const text = readFileSync(file, "utf8");
   const schedule = readSchedule(text);
   if (schedule === null) return null;
-  const done = completedIds(text);
-  const partial = partialLessonIds(text);
+  const recordsDir = join(manifest.vault, "wiki", "courses", manifest.slug, "records");
+  const done = completedIds(text, { recordsDir });
+  const partial = partialLessonIds(text, { recordsDir });
   const result = compactSchedule(
     schedule.rows,
     done,

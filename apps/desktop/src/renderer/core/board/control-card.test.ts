@@ -1472,3 +1472,91 @@ describe("owedItems", () => {
     expect(owedItems(null)).toEqual([]);
   });
 });
+
+describe("lessonRows 取 course.today 的今天这节（#492）", () => {
+  const lesson = (id: string, date: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    date,
+    plannedDate: date,
+    kind: "new" as const,
+    content: `${id} 的内容`,
+    material: "书",
+    doneWhen: "能复述",
+    done: false,
+    ...overrides,
+  });
+
+  it("今天这节的内容取 course.today（任意编号原样透传，不用周期日的旧内容）", () => {
+    const card = controlCard({
+      today: TODAY,
+      day: day({ lessons: [{ course: "ctm", id: "第2讲", content: "旧内容" }] }),
+      calendar: null,
+      courseToday: {
+        ctm: {
+          slug: "ctm",
+          title: "编程范式",
+          hasSchedule: true,
+          archived: false,
+          todayLesson: lesson("第2讲", TODAY),
+          nextLesson: lesson("第2讲", TODAY),
+          upcoming: null,
+          plannedToday: [lesson("第2讲", TODAY)],
+          overdue: [],
+        },
+      },
+    });
+    const row = card?.rows.find((item) => item.group === "lesson" && item.missed !== true);
+    expect(row?.text).toBe("CTM 第2讲 · 第2讲 的内容");
+    expect(row?.mark).toBe("now");
+  });
+
+  it("今天这节是别的课次时，这一行让给「原排 …」，不冒充今天这节", () => {
+    const card = controlCard({
+      today: TODAY,
+      day: day({
+        lessons: [{ course: "ctm", id: "D6", content: "今天排的" }],
+        overdue: [{ course: "ctm", id: "D5", content: "之前没学", date: "2026-11-09" }],
+      }),
+      calendar: null,
+      courseToday: {
+        ctm: {
+          slug: "ctm",
+          title: "编程范式",
+          hasSchedule: true,
+          archived: false,
+          todayLesson: lesson("D5", TODAY, { plannedDate: "2026-11-09" }),
+          nextLesson: lesson("D5", TODAY, { plannedDate: "2026-11-09" }),
+          upcoming: lesson("D6", TODAY),
+          plannedToday: [],
+          overdue: [lesson("D5", TODAY, { plannedDate: "2026-11-09" })],
+        },
+      },
+    });
+    const rows = card?.rows.filter((item) => item.group === "lesson") ?? [];
+    expect(rows.some((row) => row.missed !== true)).toBe(false);
+    expect(rows.map((row) => row.missed)).toEqual([true]);
+    expect(rows[0]?.lessons?.map((item) => item.id)).toEqual(["D5"]);
+  });
+
+  it("停用的课不出今日卡的上课行", () => {
+    const card = controlCard({
+      today: TODAY,
+      day: day({ lessons: [{ course: "ctm", id: "D5", content: "内容" }] }),
+      calendar: null,
+      courseToday: {
+        ctm: {
+          slug: "ctm",
+          title: "编程范式",
+          hasSchedule: true,
+          archived: true,
+          todayLesson: null,
+          nextLesson: null,
+          upcoming: null,
+          plannedToday: [],
+          overdue: [],
+        },
+      },
+    });
+    expect(card?.rows.some((row) => row.group === "lesson")).toBe(false);
+  });
+});

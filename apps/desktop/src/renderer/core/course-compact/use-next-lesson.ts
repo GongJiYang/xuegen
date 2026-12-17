@@ -8,7 +8,7 @@ interface NextLessonState {
   next: string | null;
 }
 
-/** 收课后「接着学 Dn →」要的下一节：只在这门课收过课以后去问脚本。 */
+/** 收课后「接着学 Dn →」要的下一节：只在这门课收过课以后去问 `course.today`（#492，与侧栏同一份）。 */
 export function useNextLesson(slug: string | null, closed: number): string | null {
   const [state, setState] = useState<NextLessonState | null>(null);
 
@@ -16,10 +16,11 @@ export function useNextLesson(slug: string | null, closed: number): string | nul
     if (slug === null || closed === 0) return;
     let live = true;
     void client
-      .data({ kind: "course.compactPreview", slug, today: todayKey() })
+      .data({ kind: "course.today", today: todayKey() })
       .then((result) => {
         if (!live) return;
-        setState({ slug, closed, next: result.ok ? (result.data.next?.id ?? null) : null });
+        const course = result.ok ? result.data.find((item) => item.slug === slug) : undefined;
+        setState({ slug, closed, next: course?.nextLesson?.id ?? null });
       });
     return () => {
       live = false;

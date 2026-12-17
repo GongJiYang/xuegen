@@ -59,6 +59,46 @@ const input = (partial: Partial<SessionTabsInput> = {}): SessionTabsInput => ({
 });
 
 describe("sessionTabs", () => {
+  it("#492：会话标题里钉住的 D9 只属于那条会话，课程标签的今天这节取 course.today（L3）", () => {
+    const tabs = sessionTabs(
+      input({
+        rows: [row(F_CTM, { slug: "ctm", tag: "CTM", title: "D9 旧口径的下一节" })],
+        courseToday: {
+          ctm: {
+            slug: "ctm",
+            title: "编程范式",
+            hasSchedule: true,
+            archived: false,
+            todayLesson: {
+              id: "L3",
+              date: "2026-11-13",
+              plannedDate: "2026-11-13",
+              kind: "new",
+              content: "Ch4",
+              material: "书",
+              doneWhen: "能复述",
+              done: false,
+            },
+            nextLesson: {
+              id: "L3",
+              date: "2026-11-13",
+              plannedDate: "2026-11-13",
+              kind: "new",
+              content: "Ch4",
+              material: "书",
+              doneWhen: "能复述",
+              done: false,
+            },
+            upcoming: null,
+            plannedToday: [],
+            overdue: [],
+          },
+        },
+      }),
+    );
+    expect(tabs[2]?.label).toBe("CTM L3");
+  });
+
   it("总控 first, then today's course sessions in opening order; earlier days' courses stay out", () => {
     const tabs = sessionTabs(input());
     expect(tabs.map((tab) => tab.label)).toEqual(["总控 · C1", "离散 D4", "CTM D1"]);

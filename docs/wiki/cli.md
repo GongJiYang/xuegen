@@ -34,6 +34,22 @@ order: 120
 **背后是谁**：[`bin/xuegen-data-root.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/bin/xuegen-data-root.mjs)；测试 `scripts/xuegen-data-root.test.mjs`。
 **相关**：[功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 今天这节与本周（course-today.mjs）
+
+**在哪、怎么用**：脚本命令，界面只读；开课 brief、下课、周期视图、科目页「这节课」都取它的同一份结果。
+- `env -u NODE_OPTIONS node skills/course/course-today.mjs <课程页.md> [--today YYYY-MM-DD] [--json]`
+- `env -u NODE_OPTIONS node skills/course/course-today.mjs --vault <库> [--today YYYY-MM-DD] [--json]`
+
+**会发生什么**：只读不写。只由排期表 + `Learning Record` 的「完成：」行算出「今天这节」「下一节」「逾期」「本周」，不读 `This Week` 的手写勾选与手写课次。
+**规则与限制**：
+- 「今天这节」取排期日不晚于今天的下一节未完成新课，逾期优先；今天排过但已学完的那节只进 `plannedToday`。
+- 本周按课程所属周期的周算：周期页 frontmatter 的 `start` 是第 1 周第一天，第 N 周为第 N 个七天；没有周期、周期页缺失或今天在周期之外就退回自然周（周一到周日）。
+- 本周标签写作 `第 N 周 · MM-DD ~ MM-DD · 首个课次–末个课次`；退回自然周时不写「第 N 周」，本周没课写「本周无课」。
+- 没有排期标记的课输出 `hasSchedule: false`，界面显示「没有排期」，不落回手写文字。
+
+**背后是谁**：[`skills/course/course-today.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-today.mjs)、排期解析 `skills/course/course-schedule.mjs`、周期起止 `skills/course/course-cycle.mjs`；测试 `skills/course/course-today.test.mjs`、`skills/course/course-week.test.mjs`、`skills/course/course-cycle.test.mjs`。
+**相关**：[课程会话](/course) · [总控](/control) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 课程状态文件（wiki/courses/*.md 只读锁、list、verify）
 
 **在哪、怎么用**：脚本命令，界面只读展示。
@@ -42,12 +58,13 @@ order: 120
 - `env -u NODE_OPTIONS node skills/course/course-state.mjs verify <courses目录> [看板文件] [--json]`
 - `env -u NODE_OPTIONS node skills/course/course-state.mjs dashboard <courses目录> <输出文件>`
 
-**会发生什么**：`lock` 把文件设成 `0444`、目录设成 `0555`，`unlock` 恢复 `0644 / 0755`；`list` 解析每门课的当前周、本周与总目标完成数、上次记录、下次起点；`verify` 查目录/文件只读锁、状态标记、必备段落、看板是否存在及是否过期；`dashboard` 从课程页生成只读看板并 `chmod 0444`。
+**会发生什么**：`lock` 把文件设成 `0444`、目录设成 `0555`，`unlock` 恢复 `0644 / 0755`；`list` 每门课给出当前周、本周与总目标完成数、上次记录、下次起点（有排期表的课，当前周、`This Week` 首行与本周 `x/y` 一律由排期表 + `Learning Record` 的 `完成：` 行算，忽略 Key Facts 手写的「当前周」，也不数 `This Week` 的手写勾选；没有排期表的课照旧读手写）；`verify` 查目录/文件只读锁、状态标记、必备段落、看板是否存在及是否过期；`dashboard` 从课程页生成只读看板并 `chmod 0444`。
 **规则与限制**：
-- 目录用 `0555`，否则只读文件仍可被删除（`skills/course/course-state.mjs:105-114`）。
-- `verify` 的 `--json` 是标志，第二个非 `--` 位置参数才是看板文件（`skills/course/course-state.mjs:239-243`）。
-- 问题种类固定：目录可写、非只读、缺标记、缺段落、缺当前周、看板缺失/过期/非只读（`skills/course/course-state.mjs:116-141`）。
-- 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:129`）。
+- 有排期表的课，当前周写作 `第 N 周 · MM-DD ~ MM-DD · 首个课次–末个课次`（本周没课写「本周无课」）。本周按课程所属周期的周算：周期页 frontmatter 的 `start` 是第 1 周第一天，第 N 周为第 N 个七天；没有周期、周期页缺失或今天在周期之外就退回自然周（周一到周日），退回时不写「第 N 周」。
+- 目录用 `0555`，否则只读文件仍可被删除（`skills/course/course-state.mjs:118-127`）。
+- `verify` 的 `--json` 是标志，第二个非 `--` 位置参数才是看板文件（`skills/course/course-state.mjs:252-260`）。
+- 问题种类固定：目录可写、非只读、缺标记、缺段落、缺当前周、看板缺失/过期/非只读（`skills/course/course-state.mjs:133-157`）。有排期表的课不报「缺当前周」（当前周由脚本算）。`list` / `dashboard` / `render-board` / `verify` 都接受 `--today YYYY-MM-DD`（缺省本机今天）。
+- 数据通道 `courses.list` 会定位到 `list ... --json`（`apps/desktop/src/main/data/handler.ts:129`），条目里的 `currentWeek` 与 `weekLabel` 是同一个派生值（没有排期表的课才是手写）。
 
 **背后是谁**：[`skills/course/course-state.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-state.mjs)、共享解析 `skills/course/course-parse.mjs`；数据种类 `courses.list`、`check.run`。
 **相关**：[领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

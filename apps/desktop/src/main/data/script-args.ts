@@ -69,16 +69,17 @@ export type ScriptCallKind =
   | "cycle.day"
   | "cycle.month"
   | "cycle.overview"
+  | "course.today"
   | "subjects.list"
   | "prefs.list";
 
 /** The script call for `request`, or null when the handler needs its own code. */
-export function scriptCallFor(request: DataRequest, vault: string): ScriptCall | null {
+export function scriptCallFor(request: DataRequest, vault: string, today: string | null = null): ScriptCall | null {
   switch (request.kind) {
     case "courses.list":
       return {
         script: "course/course-state.mjs",
-        args: ["list", join(vault, "wiki", "courses"), "--json"],
+        args: ["list", join(vault, "wiki", "courses"), "--json", ...(today === null ? [] : ["--today", today])],
       };
     case "terms.list":
       return {
@@ -222,6 +223,11 @@ export function scriptCallFor(request: DataRequest, vault: string): ScriptCall |
       return {
         script: "cycle-plan/cycle.mjs",
         args: ["month", vault, request.month, "--today", "today", "--json"],
+      };
+    case "course.today":
+      return {
+        script: "course/course-today.mjs",
+        args: ["--vault", vault, "--today", request.today, "--json"],
       };
     case "cycle.overview":
       return {

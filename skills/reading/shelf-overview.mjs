@@ -128,7 +128,7 @@ function escapeRe(text) {
 // 一门课程页的 kind:"new" 排期行：date 是「今天开课」的投影日（shiftSchedule），
 // plannedDate 是课程页上的原排日，content 是排期表「内容」列。没有排期标记或标记
 // 不完整返回 null（调用方跳过这门课）。
-export function lessonsOfCourse(text, today) {
+export function lessonsOfCourse(text, today, { recordsDir } = {}) {
   let schedule;
   try {
     schedule = readSchedule(text);
@@ -136,7 +136,7 @@ export function lessonsOfCourse(text, today) {
     return null;
   }
   if (schedule === null) return null;
-  const done = completedIds(text);
+  const done = completedIds(text, { recordsDir });
   const projected = shiftSchedule(
     schedule.rows,
     done,
@@ -174,7 +174,7 @@ export async function courseLessons(vault, slug, today) {
     const text = await readFile(join(dir, name), "utf8");
     if (!link.test(text)) continue;
     if (isArchived(text)) continue;
-    const rows = lessonsOfCourse(text, today);
+    const rows = lessonsOfCourse(text, today, { recordsDir: join(dir, basename(name, ".md"), "records") });
     if (rows === null) continue;
     for (const row of rows) {
       lessons.push({

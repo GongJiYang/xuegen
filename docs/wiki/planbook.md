@@ -67,7 +67,7 @@ order: 30
 
 ## 总进度
 
-**在哪、怎么用**：非总控会话里是右侧抽屉的「总进度」工具（`strings.tools.progress`）。自上而下：顶部路线卡「两年路线」（`strings.plan.routeLabel` + `routeSub`）和周期卡（`plan.cycleLabel` + `week` + `cycleSub`）；按科目分组列课程（图例 `progress.legend`），组底「资料 n · m 本未排课」折叠（`progress.materials`）里每份没排的资料带「排课」（`plan.planMaterial`）；每门课点开看「本周 n/m · 上次 …」（`progress.weekProgress`/`lastRecord`）、周任务列表（只读勾选样式）、下次起点，以及「改计划」（`progress.editPlan`，就地输入框 +「提交」`submit`）和「开课 → / 回到这节课 →」（`progress.study`/`backToCourse`）。列表底部「＋ 新课程」（`progress.newCourse`）开建课表单。
+**在哪、怎么用**：非总控会话里是右侧抽屉的「总进度」工具（`strings.tools.progress`）。自上而下：顶部路线卡「两年路线」（`strings.plan.routeLabel` + `routeSub`）和周期卡（`plan.cycleLabel` + `week` + `cycleSub`）；按科目分组列课程（图例 `progress.legend`），组底「资料 n · m 本未排课」折叠（`progress.materials`）里每份没排的资料带「排课」（`plan.planMaterial`）；每门课点开看「本周 n/m · 上次 …」（`progress.weekProgress`/`lastRecord`；有排期表的课，这个 n/m 由排期表 + `Learning Record` 的 `完成：` 行算，不数手写勾选，见 #492 3/3）、周任务列表（课次行的勾也按完成 id 画，只读）、下次起点，以及「改计划」（`progress.editPlan`，就地输入框 +「提交」`submit`）和「开课 → / 回到这节课 →」（`progress.study`/`backToCourse`）。列表底部「＋ 新课程」（`progress.newCourse`）开建课表单。
 **会发生什么**：打开只读，不调模型。课程按「主课 / 导读 / 路线外 / 已学专题」分组（`strings.progress.sectionMain`/`sectionAux`/`sectionOther`/`sectionLearned`，`apps/desktop/src/renderer/core/strings.ts:696-699`；「导读」这组名是源码原文，指 `role === "aux"` 的辅助课），超过 14 天没学的课标「!」（`STALE_DAYS`）；「改计划」和「开课 →」把话交给课程会话，界面不改课程文件。数据都来自本地数据通道，打开页面不写库。
 **规则与限制**：
 - 课程标记：全学完 ✓、没记录 ○、超 14 天没学 !、其余 ●（`apps/desktop/src/renderer/core/board/progress-groups.ts:14,58-62`）；没归到科目的课收进「未归科目」（`progress-groups.ts:96-107`）。

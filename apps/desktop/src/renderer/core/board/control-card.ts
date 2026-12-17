@@ -23,6 +23,7 @@ import type {
 import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
 import { cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
+import { todayLessonOf, type CourseTodayMap } from "./course-today.js";
 import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, proxyRows, shelfRows } from "./control-card-rows.js";
 import { verifyDone } from "./planbook-items.js";
 
@@ -119,6 +120,8 @@ interface ControlCardInput {
   routine?: RoutineState | null;
   /** Today's study spans (`sessions.studied`): a 周核实 started today reads 进行中. */
   studied?: StudiedSpan[];
+  /** `course.today`: 今天这节只认它（#492）；null 时照旧看周期日的排期行。 */
+  courseToday?: CourseTodayMap | null;
 }
 
 /** One lesson row. `mark` is ignored once the lesson is written into its 「完成：」 line. */
@@ -150,11 +153,18 @@ function lessonRef(day: CycleDay, lesson: { course: string; id: string; content:
  * The morning's main lessons (● now). 导读课改书房导读后 aux 课次不出行 — old
  * `roles: aux` rows produce no row either (their reading lives in the 阅读组).
  */
-function lessonRows(day: CycleDay): ControlCardRow[] {
+function lessonRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   const rows: ControlCardRow[] = [];
   for (const lesson of day.lessons) {
     if (day.roles[lesson.course] === "aux") continue;
-    rows.push(lessonRow(day, lesson, "now", `${cycleName(day, lesson.course)} ${lesson.id} · ${lesson.content}`));
+    const course = input.courseToday?.[lesson.course];
+    if (course?.archived === true) continue;
+    const today = todayLessonOf(input.courseToday, lesson.course);
+    // 今天这节是别的课次（顺延过来的逾期课次）：这行让给「原排 …」，不再冒充今天这节。
+    if (today !== null && today.id !== lesson.id) continue;
+    const id = today?.id ?? lesson.id;
+    const content = today?.content ?? lesson.content;
+    rows.push(lessonRow(day, { ...lesson, id, content }, "now", `${cycleName(day, lesson.course)} ${id} · ${content}`));
   }
   return rows;
 }
@@ -225,7 +235,7 @@ function missedRows(day: CycleDay): ControlCardRow[] {
 
 /** The 上课 group: lessons, 周核实, then the lessons not taken on their day. */
 function lessonGroup(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
-  return [...lessonRows(day), ...verifyRows(input, day), ...missedRows(day)];
+  return [...lessonRows(input, day), ...verifyRows(input, day), ...missedRows(day)];
 }
 
 /**

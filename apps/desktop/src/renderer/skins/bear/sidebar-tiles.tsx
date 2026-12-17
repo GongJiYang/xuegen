@@ -2,11 +2,12 @@ import type { ReactElement } from "react";
 import type { Folder } from "../../core/nav/folders.js";
 import { navStrings } from "../../core/nav/strings.js";
 
-/** The tile's hover / aria label: the subject, and its today / tomorrow lesson. */
+/** The tile's hover / aria label: the subject, and its today / tomorrow / dated lesson. */
 function tileTitle(folder: Folder): string {
   if (folder.today === null) return folder.name;
-  const when = folder.today.when === "tomorrow" ? navStrings.tomorrowRow : navStrings.todayRow;
-  return `${folder.name} · ${when} ${folder.today.label}`;
+  const { when, date, label } = folder.today;
+  const prefix = when === "today" ? navStrings.todayRow : when === "tomorrow" ? navStrings.tomorrowRow : (date ?? "").slice(5);
+  return `${folder.name} · ${[prefix, label].filter((part) => part !== "").join(" ")}`;
 }
 
 /** 收起时窄栏里的科目首字方块（设计稿 12-06 ②「编」「离」）。 */

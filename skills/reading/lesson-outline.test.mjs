@@ -382,7 +382,7 @@ test("lessonOutline：正常返回今天这节、书、清单与计数，传给 
 });
 
 test("lessonOutline：各种没有清单的原因都返回 items 为空", async (t) => {
-  const noLesson = await makeVault({ course: coursePage({ record: "- 完成：D1\n" }) });
+  const noLesson = await makeVault({ course: coursePage({ record: "- 完成：D1、D2、D9\n" }) });
   t.after(() => rm(noLesson.root, { recursive: true, force: true }));
   const r1 = await lessonOutline(noLesson.vault, "epp", "2026-11-09", {
     runPdftohtml: async () => LESSON_XML,

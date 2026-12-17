@@ -56,6 +56,7 @@ import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
 import type { SlashCommand, SlashGroup } from "../core/commands/commands.js";
 import type { ResumePoint, TodayPlanItem } from "../core/today.js";
+import type { CourseToday } from "@shared/course-today.js";
 import type { UpdateBarState } from "../core/update/use-update.js";
 import type { CourseStopProps } from "../core/course-stop/view.js";
 import type { HistoryProps } from "../core/history/view.js";
@@ -563,15 +564,12 @@ export interface ProgressPanelProps extends ToolPanelProps {
   /** Courses grouped by subject for the current cycle, or null to show the plain list. */
   groups: ProgressGroups | null;
   /** The two-year route, the current cycle and its courses' lesson counts (cycle.mjs overview). */
-  overview: AsyncState<CycleOverview>;
+  overview: AsyncState<CycleOverview>; /** 今天这节 / 下一节（`course.today`），#492。 */
+  courseToday?: Readonly<Record<string, CourseToday>> | null;
 }
 
 /** What adding a reading source produced, for the panel's confirmation line. */
-export interface AddedReading {
-  title: string;
-  /** The scheduled due date (`YYYY-MM-DD`). */
-  due: string;
-}
+export interface AddedReading { title: string; /** The scheduled due date (`YYYY-MM-DD`). */ due: string; }
 
 export interface ReadingPanelProps extends ToolPanelProps, ShelfDigestProps {
   /** The 书房 section above the queue (`shelf.list` through `shelfPanel`). */

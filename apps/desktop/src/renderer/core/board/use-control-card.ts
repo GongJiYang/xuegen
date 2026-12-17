@@ -19,6 +19,7 @@ import { bookShorts } from "./cycle-today.js";
 import { todayKey } from "../today.js";
 import { askLessonPrompt, moveLessonPrompt, selfReportPrompt } from "./control-prompts.js";
 import type { ShelfResource } from "./use-shelf.js";
+import type { CourseTodayMap } from "./course-today.js";
 
 /** How long 「读完了」/「读完这段」 can be undone before the write runs. */
 const UNDO_WINDOW_MS = 10_000;
@@ -56,6 +57,8 @@ export interface ControlCardInput {
   onAsk?: (text: string) => void;
   /** Today's study spans (`sessions.studied`): a course whose 周核实 ran today reads 进行中. */
   studied: StudiedSpan[];
+  /** `course.today`：今天这节 / 下一节（#492）。 */
+  courseToday?: CourseTodayMap | null | undefined;
   /** Reload the course list and the calendar month after a successful write. */
   refresh(): void;
 }
@@ -94,6 +97,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         bookNames: bookShorts(input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : null),
         books: input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : [],
         studied: input.studied,
+        courseToday: input.courseToday ?? null,
       }),
     [
       today,
@@ -104,6 +108,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
       input.shelf.list.state,
       input.courses.state,
       input.routine.state,
+      input.courseToday,
       input.studied,
     ],
   );

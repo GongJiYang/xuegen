@@ -184,6 +184,7 @@ test("list --json：跳过无标记文件、按 slug 排序、字段完整", asy
     "archived",
     "archivedOn",
     "changedAt",
+    "currentWeek",
     "file",
     "lastRecord",
     "nextSession",

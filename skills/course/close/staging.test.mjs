@@ -10,7 +10,7 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { escapeRegExp, gatherCheck, stageInternal, workspaceOf } from "./staging.mjs";
+import { escapeRegExp, gatherCheck, shiftStaged, stageInternal, workspaceOf } from "./staging.mjs";
 
 const STAGING_URL = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "staging.mjs")).href;
 
@@ -217,6 +217,35 @@ test("workspaceOf：从 <ws>/.close/<name> 推出工作区根", async () => {
 });
 
 // ---- gatherCheck ----
+
+test("shiftStaged：库里 records 的「完成：D1」算已学，不从 D1 起顺延", async () => {
+  const withRecords = await makeFixture();
+  try {
+    await writeFile(
+      join(withRecords.vault, "wiki", "courses", "epp", "records", "2026-11.md"),
+      "# 记录\n\n### 2026-11-09-01\n\n- 完成：D1\n",
+    );
+    const staging = stageInternal(withRecords.vault, "epp", withRecords.ws);
+    const result = shiftStaged(staging, "2026-11-11", null);
+    assert.equal(result.changed, true);
+    assert.equal(result.shiftedDays, 1);
+    const page = await readFile(join(staging, "wiki", "courses", "epp.md"), "utf8");
+    assert.match(page, /\| D1 \| 2026-11-09（周一） \|/);
+    assert.match(page, /\| D2 \| 2026-11-11（周三） \|/);
+  } finally {
+    await cleanup(withRecords);
+  }
+  const without = await makeFixture();
+  try {
+    const staging = stageInternal(without.vault, "epp", without.ws);
+    const result = shiftStaged(staging, "2026-11-11", null);
+    assert.equal(result.shiftedDays, 2);
+    const page = await readFile(join(staging, "wiki", "courses", "epp.md"), "utf8");
+    assert.match(page, /\| D1 \| 2026-11-11（周三） \|/);
+  } finally {
+    await cleanup(without);
+  }
+});
 
 test("gatherCheck：干净的暂存 ok 且 changes 为空；改坏的暂存放在 problems 里逐条说明", async () => {
   const fixture = await makeFixture();

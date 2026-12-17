@@ -15,6 +15,7 @@
  */
 
 import type { CalendarDay, CourseSummary } from "@shared/data-protocol.js";
+import type { CourseTodayLesson } from "@shared/course-today.js";
 import { withActionMarker } from "./chat/action-marker.js";
 // `isoDate` formats a local day exactly like `dateKey` in board/use-calendar;
 // importing that hook module here would create an import cycle (use-calendar
@@ -148,19 +149,34 @@ export function courseFileHint(course: Pick<CourseSummary, "slug" | "file">): st
   return `（课程文件：wiki/courses/${course.slug}.md，下次起点以此为准，不必先列目录或读看板）`;
 }
 
+/**
+ * 课次与日期只由 `course.today` 给（`todayLesson ?? nextLesson`，#492）；课程页
+ * `Next Session` 的文字降级成「开场要补的事」，不再当课次来源。
+ */
+function lessonPart(next: CourseTodayLesson | null, fallback: string | null): string {
+  if (next !== null) return `${next.id}（${next.date}）`;
+  return fallback ?? "";
+}
+
 /** The prompt the "继续学习" button sends for a resume point. */
-export function resumePrompt(resume: ResumePoint): string {
+export function resumePrompt(resume: ResumePoint, next: CourseTodayLesson | null = null): string {
   const title = resume.course.title;
-  const prompt = resume.nextSession
-    ? `继续 ${title}，从下次起点开始：${resume.nextSession}`
-    : `继续 ${title}，从下次起点开始`;
+  const lesson = lessonPart(next, null);
+  const prompt = lesson === ""
+    ? resume.nextSession
+      ? `继续 ${title}，从下次起点开始：${resume.nextSession}`
+      : `继续 ${title}，从下次起点开始`
+    : `继续 ${title}，从 ${lesson} 开始${resume.nextSession ? `。开场要补的事：${resume.nextSession}` : ""}`;
   return withActionMarker(`${prompt}${courseFileHint(resume.course)}`, "resume", resume.course);
 }
 
 /** The prompt that opens a course's session from the progress panel. */
-export function studyPrompt(course: CourseSummary): string {
-  const prompt = course.nextSession
-    ? `开始今天的 ${course.title}，下次起点：${course.nextSession}`
-    : `开始今天的 ${course.title}`;
+export function studyPrompt(course: CourseSummary, next: CourseTodayLesson | null = null): string {
+  const lesson = lessonPart(next, null);
+  const prompt = lesson === ""
+    ? course.nextSession
+      ? `开始今天的 ${course.title}，下次起点：${course.nextSession}`
+      : `开始今天的 ${course.title}`
+    : `开始今天的 ${course.title}，今天这节：${lesson}${course.nextSession ? `。开场要补的事：${course.nextSession}` : ""}`;
   return withActionMarker(`${prompt}${courseFileHint(course)}`, "open", course);
 }

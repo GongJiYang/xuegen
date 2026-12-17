@@ -92,6 +92,28 @@ describe("prompts", () => {
     );
   });
 
+  it("#492：有 course.today 的今天这节时，课次与日期用它，Next Session 只当「开场要补的事」", () => {
+    const next = {
+      id: "L3",
+      date: "2026-11-17",
+      plannedDate: "2026-11-17",
+      kind: "new" as const,
+      content: "Ch4 §4.1：关系式编程",
+      material: "书",
+      doneWhen: "能复述",
+      done: false,
+    };
+    expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "12-17 第 3 讲" }), next)).body).toBe(
+      "开始今天的 CTM，今天这节：L3（2026-11-17）。开场要补的事：12-17 第 3 讲（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+    );
+    const resume = resumePoint([
+      course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "12-17 第 3 讲" }),
+    ]);
+    expect(resume && marked(resumePrompt(resume, next)).body).toBe(
+      "继续 CTM，从 L3（2026-11-17） 开始。开场要补的事：12-17 第 3 讲（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+    );
+  });
+
   it("names the course file's absolute path and vault root when known", () => {
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", file: "/Users/x/V/wiki/courses/a.md" }))).body).toBe(
       "开始今天的 CTM（课程文件：/Users/x/V/wiki/courses/a.md；库根：/Users/x/V。下次起点以此为准，不必先找库、列目录或读看板）",

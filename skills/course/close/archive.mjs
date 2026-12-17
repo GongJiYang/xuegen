@@ -4,20 +4,20 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { blockText, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
+import { doneValue, parseDoneIds } from "../done-ids.mjs";
+import { scheduledLessonIds } from "../course-schedule.mjs";
 
 const SECTION_RE = /^##\s+Learning Record\s*$/;
 const HEADING_KEY_RE = /^###\s+(\d{4}-\d{2}-\d{2}-\d{2})/;
-const DONE_RE = /完成[:：]\s*(.+)$/;
 
-/** 一份文本里所有记录块「完成：」行的 id，按第一次出现的顺序去重。 */
-function doneIds(text) {
+function doneIds(text, knownIds) {
   const ids = [];
   for (const block of recordBlocks(text, { whole: true })) {
     for (const line of block.body) {
-      const match = DONE_RE.exec(line);
-      if (!match) continue;
-      for (const id of match[1].split(/[,，、\s]+/)) {
-        if (id && !ids.includes(id.trim())) ids.push(id.trim());
+      const value = doneValue(line);
+      if (value === null) continue;
+      for (const id of parseDoneIds(value, knownIds)) {
+        if (!ids.includes(id)) ids.push(id);
       }
     }
   }
@@ -41,6 +41,7 @@ export function archiveRecords(staging, manifest, { keep = 2, addToStaging } = {
   const courseRel = `wiki/courses/${slug}.md`;
   const courseAbs = join(staging, courseRel);
   const text = readFileSync(courseAbs, "utf8");
+  const knownIds = scheduledLessonIds(text);
   const allBlocks = recordBlocks(text);
   const records = allBlocks.filter((block) => RECORD_HEADING_RE.test(block.heading));
   const keyOf = (block) => HEADING_KEY_RE.exec(block.heading)[1];
@@ -111,10 +112,10 @@ export function archiveRecords(staging, manifest, { keep = 2, addToStaging } = {
   }
   const archiveLines = [...months].sort().map((month) => {
     const rel = `wiki/courses/${slug}/records/${month}.md`;
-    const ids = doneIds(recordsText(staging, manifest.vault, rel));
+    const ids = doneIds(recordsText(staging, manifest.vault, rel), knownIds);
     // 旧归档行里已有的 id 兜底保留：records 文件丢了也不把「完成」信息写丢。
-    const old = DONE_RE.exec(oldLines.get(month) ?? "");
-    if (old) for (const id of old[1].split(/[,，、\s]+/)) if (id && !ids.includes(id.trim())) ids.push(id.trim());
+    const old = /^\s*-\s*归档：.*·\s*完成[:：]\s*(.+)$/.exec(oldLines.get(month) ?? "");
+    if (old) for (const id of parseDoneIds(old[1], knownIds)) if (!ids.includes(id)) ids.push(id);
     const [year, monthNum] = month.split("-");
     return `- 归档：${year} 年 ${Number(monthNum)} 月的收课记录见 [[courses/${slug}/records/${month}]] · 完成：${ids.join("、")}`;
   });

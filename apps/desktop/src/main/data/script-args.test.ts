@@ -22,7 +22,7 @@ const CASES: Case[] = [
     name: "courses.list",
     request: { kind: "courses.list" },
     script: "course/course-state.mjs",
-    args: ["list", `${VAULT}/wiki/courses`, "--json"],
+    args: ["list", `${VAULT}/wiki/courses`, "--json", "--today", TODAY],
   },
   {
     name: "terms.list",
@@ -356,6 +356,12 @@ const CASES: Case[] = [
     args: ["overview", VAULT, "--date", TODAY, "--today", "today", "--json"],
   },
   {
+    name: "course.today",
+    request: { kind: "course.today", today: TODAY },
+    script: "course/course-today.mjs",
+    args: ["--vault", VAULT, "--today", TODAY, "--json"],
+  },
+  {
     name: "subjects.list",
     request: { kind: "subjects.list", date: TODAY },
     script: "cycle-plan/subjects.mjs",
@@ -371,7 +377,14 @@ const CASES: Case[] = [
 
 describe("scriptCallFor", () => {
   it.each(CASES)("$name maps to its script and argv", ({ request, script, args }) => {
-    expect(scriptCallFor(request, VAULT)).toEqual({ script, args });
+    expect(scriptCallFor(request, VAULT, TODAY)).toEqual({ script, args });
+  });
+
+  it("courses.list 不传 today 时按本机日期算", () => {
+    expect(scriptCallFor({ kind: "courses.list" }, VAULT)).toEqual({
+      script: "course/course-state.mjs",
+      args: ["list", `${VAULT}/wiki/courses`, "--json"],
+    });
   });
 
   it("returns null for a request the handler has to do itself", () => {
