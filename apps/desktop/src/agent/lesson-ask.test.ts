@@ -186,4 +186,27 @@ describe("runLessonAsk", () => {
       error: "connection lost",
     });
   });
+
+  it("does not repeat earlier notes in the card markdown", async () => {
+    const notes = [
+      note({
+        paragraph: 1,
+        question: "旧问题甲",
+        answer: "旧回答甲",
+        at: "2026-12-16T08:01:00.000Z",
+      }),
+      note({
+        paragraph: 1,
+        question: "旧问题乙",
+        answer: "旧回答乙",
+        at: "2026-12-16T08:02:00.000Z",
+      }),
+    ];
+    const complete = vi.fn().mockResolvedValue("新回答");
+    await runLessonAsk(request, deps({ findCard: () => ({ ...card, notes }), complete }));
+    const user = complete.mock.calls[0]?.[1] as string;
+    expect(user.split("旧问题甲")).toHaveLength(2);
+    expect(user.split("旧问题乙")).toHaveLength(2);
+    expect(user).not.toContain("页边提问：");
+  });
 });

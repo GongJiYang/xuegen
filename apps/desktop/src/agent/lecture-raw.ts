@@ -59,6 +59,10 @@ export function cardMarkdown(card: LessonCardView): string {
   return lines.join("\n");
 }
 
+export function cardPromptMarkdown(card: LessonCardView): string {
+  return cardMarkdown({ ...card, review: undefined, notes: undefined });
+}
+
 /** Collapse consecutive same-role messages into one section. */
 function toSections(messages: readonly ChatMessage[]): Section[] {
   const sections: Section[] = [];

@@ -2,7 +2,7 @@ import type { LessonCallReply, LessonCallRequest, LessonReview } from "../shared
 import { lessonReviewFrom } from "../shared/lesson-calls.js";
 import type { LessonCardView } from "../shared/lesson-card.js";
 import { courseBook, type BookTextResult } from "./book-text.js";
-import { cardMarkdown } from "./lecture-raw.js";
+import { cardPromptMarkdown } from "./lecture-raw.js";
 import { extractJson } from "./route-read.js";
 
 const SYSTEM_PROMPT =
@@ -84,7 +84,7 @@ export async function runLessonReview(
     if (book === null) return await uncheckedReply("课程页没有链到书");
     const source = await deps.bookText(book, card.pages.from, card.pages.to);
     if (!source.ok) return await uncheckedReply(source.reason);
-    const user = `${cardMarkdown(card)}\n\n原书（${source.label}）：\n${source.text}`;
+    const user = `${cardPromptMarkdown(card)}\n\n原书（${source.label}）：\n${source.text}`;
     const first = parseReviewReply(await deps.complete(SYSTEM_PROMPT, user), deps.model);
     let review: LessonReview;
     if (first.ok) {

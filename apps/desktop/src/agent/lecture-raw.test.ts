@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { LessonCardView } from "../shared/lesson-card.js";
 import type { ChatMessage } from "../shared/protocol.js";
-import { lectureRawMarkdown } from "./lecture-raw.js";
+import { cardPromptMarkdown, lectureRawMarkdown } from "./lecture-raw.js";
 
 const SLUG = "discrete-math-epp";
 const DATE = "2026-12-09";
@@ -375,5 +375,35 @@ describe("lectureRawMarkdown — 页边提问（#555 2b/7）", () => {
     const output = render([cardWith({ notes: [] })]);
     expect(output).toBe(render([cardWith()]));
     expect(output).not.toContain("页边提问");
+  });
+});
+
+describe("cardPromptMarkdown — 给模型的卡片 Markdown（#555 r1）", () => {
+  it("不带审核行和页边提问，保留标题、正文、小题", () => {
+    const markdown = cardPromptMarkdown({
+      n: 1,
+      title: "乘积记号",
+      section: "§5.1",
+      pages: { from: 264, to: 265 },
+      covers: ["5.1 乘积记号"],
+      paragraphs: ["第一段正文。", "第二段正文。"],
+      check: "为什么 0! = 1？",
+      terms: ["乘积"],
+      review: {
+        verdict: "doubt",
+        issues: [{ claim: "上下限可以不同", book: "for every integer n ≥ m", fix: "同一组上下限 m、n" }],
+        model: "haiku-test",
+        same: false,
+      },
+      notes: [
+        { paragraph: 0, question: "旧问题一", answer: "旧回答一", at: "2026-12-16T10:00:00.000Z" },
+        { paragraph: 1, question: "旧问题二", answer: "旧回答二", at: "2026-12-16T10:01:00.000Z" },
+      ],
+    });
+    expect(markdown).not.toContain("审核");
+    expect(markdown).not.toContain("页边提问");
+    expect(markdown).toContain("### 第 1 张 · 乘积记号（§5.1 · 原书 pp.264–265）");
+    expect(markdown).toContain("第一段正文。\n\n第二段正文。");
+    expect(markdown).toContain("小题：为什么 0! = 1？");
   });
 });

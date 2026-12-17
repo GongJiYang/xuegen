@@ -9,7 +9,7 @@ import {
 import type { LessonCardView } from "../shared/lesson-card.js";
 import { compareText } from "../shared/text-order.js";
 import { courseBook, type BookTextResult } from "./book-text.js";
-import { cardMarkdown } from "./lecture-raw.js";
+import { cardPromptMarkdown } from "./lecture-raw.js";
 
 const SYSTEM_PROMPT =
   "你在学习卡的页边回答读者对某一段的提问。只回答这个问题，用中文，三到六句，必要时用 $…$ 写公式。依据是这张卡和给你的原书文字；原书没有写到的要说明是你的补充。不要重写或复述整段正文，不要出题，不要说「好问题」之类的话。";
@@ -66,7 +66,7 @@ export async function runLessonAsk(
     const source = await bookPart(card, deps);
     const prior = priorNotes(card, paragraph);
     const parts = [
-      cardMarkdown(card),
+      cardPromptMarkdown(card),
       `读者问的是第 ${paragraph + 1} 段：${paragraphText}`,
       ...(prior.length > 0
         ? ["以前的问答：", ...prior.map((note) => `问：${note.question}\n答：${note.answer}`)]

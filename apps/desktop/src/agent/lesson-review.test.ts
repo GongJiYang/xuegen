@@ -172,4 +172,24 @@ describe("runLessonReview", () => {
     expect(complete).toHaveBeenCalledTimes(2);
     expect(save).not.toHaveBeenCalled();
   });
+
+  it("does not send page notes or a previous review to the reviewer", async () => {
+    const complete = vi.fn().mockResolvedValue('{"verdict":"ok","issues":[]}');
+    const withNotes: LessonCardView = {
+      ...card,
+      review: {
+        verdict: "doubt",
+        issues: [{ claim: "旧说法", book: "原书旧说法", fix: "旧建议" }],
+        model: "haiku-old",
+        same: false,
+      },
+      notes: [
+        { paragraph: 0, question: "旧问题", answer: "旧回答", at: "2026-12-16T10:00:00.000Z" },
+      ],
+    };
+    await runLessonReview(request, deps({ findCard: () => withNotes, complete }));
+    const user = complete.mock.calls[0]?.[1] as string;
+    expect(user).not.toContain("页边提问：");
+    expect(user).not.toContain("审核");
+  });
 });
