@@ -341,10 +341,11 @@ export interface DesktopSettings {
   courseStartedOn: Record<string, string>;
   /**
    * The day each course last had its 周核实 started (slug → YYYY-MM-DD).
-   * The 今日卡 shows a verified course's row as done (「回到核实 →」), and
-   * a second click only switches back.
+   *
+   * Legacy: 写完周核实时不再写这个值（做完以 Learning Record 的「完成：周核实Wn」为准，
+   * 进行中看今天的会话），保留字段只为读入老 `desktop.json` 时不报错；normalize 会丢掉它。
    */
-  verifiedOn: Record<string, string>;
+  verifiedOn?: Record<string, string>;
   /** The 总控 session file of each study cycle, keyed by cycle id (`C1`). */
   controlSessions: Record<string, string>;
   /** The local day (`YYYY-MM-DD`) the 总控 brief was last asked for, keyed by cycle id. */
@@ -382,7 +383,6 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   bookSessions: {},
   bookShorts: {},
   courseStartedOn: {},
-  verifiedOn: {},
   controlSessions: {},
   controlBriefOn: {},
   showStudied: true,
@@ -524,7 +524,6 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
     bookSessions: normalizeCourseSessions(record.bookSessions),
     bookShorts: normalizeBookShorts(record.bookShorts),
     courseStartedOn: normalizeCourseStartedOn(record.courseStartedOn),
-    verifiedOn: normalizeCourseStartedOn(record.verifiedOn),
     controlSessions: normalizeCourseSessions(record.controlSessions),
     controlBriefOn: normalizeCourseStartedOn(record.controlBriefOn),
     showStudied: record.showStudied !== false,

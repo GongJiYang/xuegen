@@ -3087,6 +3087,7 @@ jjTest("jj：收课把课后读写进课程页，与课程页同一笔提交；u
       "wiki/_generated/courses.md",
       "wiki/courses/epp.md",
       "wiki/log.md",
+      "wiki/shelf/index.md",
     ]);
     const pageText = await readFile(join(fixture.vault, "wiki", "courses", "epp.md"), "utf8");
     assert.match(pageText, /## 课后读\n\n- \[ \] §1\.1 · pp\.1–5 · epp · 2026-11-10/);

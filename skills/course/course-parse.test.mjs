@@ -192,6 +192,7 @@ test("list --json：跳过无标记文件、按 slug 排序、字段完整", asy
     "slug",
     "styleHint",
     "title",
+    "verified",
     "week",
     "weekLabel",
   ]);
@@ -213,6 +214,26 @@ test("toListEntry：日期一律 YYYY-MM-DD，lastRecord 为 null 时保留 null
   assert.equal(entry.lastRecord, null);
   const full = toListEntry(parseCourse(FULL, "ctm"));
   assert.match(full.lastRecord.date, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("verified：从「完成：」行（含节首归档行）挑出周核实Wn，按周号升序；没有为 []", () => {
+  const text = [
+    "<!-- xuegen:course-state -->",
+    "# 周核实课",
+    "## This Week",
+    "- [x] 模块 1a",
+    "## Learning Record",
+    "- 归档：2026 年 9 月的收课记录见 [[courses/x/records/2026-09]] · 完成：D1、周核实W5",
+    "### 2026-11-08-02（周核实 W6）",
+    "完成：周核实W6",
+    "",
+    "- 3/3 独立完成。",
+    "### 2026-11-09-01（收课：D2 · Ch2）",
+    "完成：D2",
+  ].join("\n");
+  assert.deepEqual(parseCourse(text, "x").verified, ["周核实W5", "周核实W6"]);
+  assert.deepEqual(parseCourse(FULL, "ctm").verified, []);
+  assert.deepEqual(toListEntry(parseCourse(text, "x")).verified, ["周核实W5", "周核实W6"]);
 });
 
 test("计划表也认 course-schedule.mjs 写的完整日期（带星期）", () => {

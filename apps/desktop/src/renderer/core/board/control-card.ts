@@ -18,6 +18,7 @@ import type {
   CycleDay,
   ShelfListItem,
   ShelfToday,
+  StudiedSpan,
 } from "@shared/data-protocol.js";
 import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
@@ -117,8 +118,8 @@ interface ControlCardInput {
   courses?: CourseSummary[];
   /** 今天该做的每日必做与已勾的（`routine.list`）。 */
   routine?: RoutineState | null;
-  /** slug → the day its 周核实 was last started (settings `verifiedOn`). */
-  verifiedOn?: Record<string, string>;
+  /** Today's study spans (`sessions.studied`): a 周核实 started today reads 进行中. */
+  studied?: StudiedSpan[];
   /** `course.today`: 今天这节只认它（#492）；null 时照旧看周期日的排期行。 */
   courseToday?: CourseTodayMap | null;
 }
@@ -169,9 +170,10 @@ function lessonRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
 }
 
 /**
- * A 整合日's 周核实 rows, one per main course. Done only when the course page's
- * 「周核实」 task is checked; started today but not checked off is 进行中 — the
- * click only switches back to the session (no resend).
+ * A 整合日's 周核实 rows, one per main course. Done once the course's Learning
+ * Record says 「完成：周核实W<week>」 (or its 「周核实」 task is checked); started
+ * today but not finished is 进行中 — the click only switches back to the session
+ * (no resend).
  */
 function verifyRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   if (day.type !== "整合") return [];
@@ -179,8 +181,10 @@ function verifyRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   const rows: ControlCardRow[] = [];
   for (const [slug, role] of Object.entries(day.roles)) {
     if (role !== "main") continue;
-    const done = verifyDone(input.courses ?? [], slug);
-    const started = input.verifiedOn?.[slug] === input.today;
+    const done = verifyDone(input.courses ?? [], slug, day.week);
+    const started = (input.studied ?? []).some(
+      (span) => span.slug === slug && span.action === "verify",
+    );
     rows.push({
       group: "lesson",
       mark: done ? "done" : started ? "now" : "plan",

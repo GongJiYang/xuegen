@@ -60,6 +60,7 @@ function courseSummary(slug: string, verified: boolean): CourseSummary {
     lastRecord: null,
     nextSession: null,
     styleHint: null,
+    verified: [],
     archived: false,
     archivedOn: null,
   };
@@ -240,14 +241,17 @@ describe("controlCard", () => {
     ]);
   });
 
-  it("verify day, started today but not checked off: ● + 回到核实 →", () => {
-    // `verifiedOn` 是「slug → 那次周核实开始的日子」（`YYYY-MM-DD` 字符串）：今天开始过
-    // 而课程页任务还没勾的读作进行中，按钮只回到那次核实。
+  it("verify day, started today but not finished: ● + 回到核实 →", () => {
+    // 今天开过周核实会话（`sessions.studied` 里 action 为 verify）而课程页还没写完
+    // 「完成：周核实Wn」的读作进行中，按钮只回到那次核实；只有课次会话的不算。
     const started = controlCard({
       today: TODAY,
       day: day({ type: "整合", subject: null, course: null }),
       calendar: EMPTY_MONTH,
-      verifiedOn: { "discrete-math-epp": TODAY, ctm: "2026-11-04" },
+      studied: [
+        { slug: "discrete-math-epp", action: "verify", pin: null, from: 1, to: 2 },
+        { slug: "ctm", action: "lesson", pin: "CTM D3", from: 3, to: 4 },
+      ],
     });
     expect(started?.rows[0]).toEqual({
       group: "lesson",
@@ -264,8 +268,8 @@ describe("controlCard", () => {
   });
 
   it("verify day, course page task checked: ✓ + 已收课 + 回到会话 →", () => {
-    // Done comes only from the course page's 「周核实」 week task — a verifiedOn
-    // stamp alone does not finish the row.
+    // Done comes from the course page (a checked 周核实 task, or the record's
+    // 「完成：周核实Wn」 line) — today's verify span alone does not finish the row.
     const courses = [
       courseSummary("discrete-math-epp", true),
       courseSummary("ctm", false),
@@ -275,7 +279,10 @@ describe("controlCard", () => {
       day: day({ type: "整合", subject: null, course: null }),
       calendar: EMPTY_MONTH,
       courses,
-      verifiedOn: { "discrete-math-epp": TODAY, ctm: TODAY },
+      studied: [
+        { slug: "discrete-math-epp", action: "verify", pin: null, from: 1, to: 2 },
+        { slug: "ctm", action: "verify", pin: null, from: 3, to: 4 },
+      ],
     });
     expect(view?.rows[0]).toEqual({
       group: "lesson",
@@ -290,6 +297,20 @@ describe("controlCard", () => {
     expect(view?.rows[1]?.mark).toBe("now");
     expect(view?.rows[1]?.sub).toBe(strings.control.card.verifyInProgress);
     expect(view?.rows[1]?.button).toBe(strings.control.card.verifyBack);
+  });
+
+  it("verify day, the record says 完成：周核实W1: ✓ + 已收课", () => {
+    // 周核实做完看课程页 Learning Record 的「完成：周核实Wn」行（n 是这一天的周期周号）。
+    const recorded = { ...courseSummary("discrete-math-epp", false), verified: ["周核实W1"] };
+    const view = controlCard({
+      today: TODAY,
+      day: day({ type: "整合", subject: null, course: null }),
+      calendar: EMPTY_MONTH,
+      courses: [recorded, courseSummary("ctm", false)],
+    });
+    expect(view?.rows[0]?.mark).toBe("done");
+    expect(view?.rows[0]?.button).toBe(strings.control.card.verifyBackSession);
+    expect(view?.rows[1]?.mark).toBe("plan");
   });
 
   it("每日必做: one review row per due item, done ones untick on click", () => {

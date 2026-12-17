@@ -8,6 +8,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { verifiedIds } from "./course-schedule.mjs";
 import { courseTodayOf } from "./course-today.mjs";
 
 /** 状态文件首行标记；脚本据此识别课程状态文件。 */
@@ -281,6 +282,7 @@ export function parseCourse(text, slug, options = {}) {
     nextSession: firstLineAfter(lines, "## Next Session"),
     plan: parsePlanRows(sections, year),
     records,
+    verified: verifiedIds(text),
     sections,
     marked: hasMarker(text),
     archived: isArchived(text),
@@ -328,6 +330,7 @@ export function toListEntry(course) {
     overall: progressOf(course.overall),
     lastRecord: course.lastRecord,
     nextSession: course.nextSession,
+    verified: course.verified,
     archived: course.archived,
     archivedOn: course.archivedOn ?? null,
     styleHint: course.styleHint ?? null,

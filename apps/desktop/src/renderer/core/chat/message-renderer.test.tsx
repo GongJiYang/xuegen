@@ -23,7 +23,8 @@ import type {
   UserMessageProps,
 } from "../../skins/contract.js";
 import type { ContentNode } from "../content/nodes.js";
-import { TermIndexContext, useTermMarks } from "../terms/context.js";
+import { TermIndexContext, TermScopeContext, useTermMarks } from "../terms/context.js";
+import type { AnswerScope } from "../terms/answer-subjects.js";
 import { buildTermIndex } from "../terms/term-index.js";
 import { AskContext } from "./ask-context.js";
 import { ContentActionsContext } from "../content/actions.js";
@@ -343,6 +344,51 @@ describe("MessageRenderer term plan", () => {
     );
 
     expect(seen.some((marks) => marks?.has("全称例示") === true)).toBe(true);
+  });
+
+  function scopedTerm(subject: string, name: string): DomainTerm {
+    return { term: name, en: null, path: `/wiki/${subject}/${name}.md`, page: name, kind: "term", definition: null };
+  }
+
+  const SCOPE: AnswerScope = {
+    glossaries: [
+      { subject: "jia", title: "科目甲", summary: null, groups: [], other: [scopedTerm("jia", "实现")] },
+      { subject: "yi", title: "科目乙", summary: null, groups: [], other: [scopedTerm("yi", "实现"), scopedTerm("yi", "谓词")] },
+    ],
+    names: { jia: ["科目甲"], yi: ["科目乙"] },
+  };
+
+  function planInScope(markdown: string): (ReadonlySet<string> | null)[] {
+    const seen: (ReadonlySet<string> | null)[] = [];
+    function Probe({ node }: { node: ContentNode }) {
+      seen.push(useTermMarks(node));
+      return null;
+    }
+    render(
+      <TermScopeContext.Provider value={SCOPE}>
+        <MessageRenderer
+          slots={fakeSlots}
+          content={{ Node: Probe }}
+          message={assistant(markdown)}
+          thinking={false}
+          onRetry={() => undefined}
+          exerciseStatus={() => "open"}
+          onExerciseOpen={() => undefined}
+        />
+      </TermScopeContext.Provider>,
+    );
+    return seen;
+  }
+
+  it("总控里讲别的领域时不标术语", () => {
+    const seen = planInScope("JEPA 论文里的实现思路。");
+    expect(seen.some((marks) => marks !== null && marks.size > 0)).toBe(false);
+  });
+
+  it("总控里讲某科目时才按那一科的词表标", () => {
+    const seen = planInScope("科目乙里讲谓词，也讲实现。");
+    const flat = seen.flatMap((marks) => (marks === null ? [] : [...marks]));
+    expect(flat.sort()).toEqual(["实现", "谓词"]);
   });
 });
 

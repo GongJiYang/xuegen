@@ -165,7 +165,7 @@ export function App() {
     courseTitle: activeCourse ? (courseTitles[activeCourse] ?? activeCourse) : null,
   });
   // 术语悬停：课程 / 书 / 问答只认本科目，总控认所有科目（线路在 core/terms/use-term-wiring）。
-  const terms = useTermWiring(domainSession.current?.subject ?? null, domainSession.subjects, bookSession.current?.slug ?? null, activeCourse, activeCourse === null ? null : courseTitles[activeCourse] ?? activeCourse, control.isControl, reading.shelf.list.state, domainSession.open);
+  const terms = useTermWiring(domainSession.current?.subject ?? null, domainSession.subjects, courseTitles, bookSession.current?.slug ?? null, activeCourse, activeCourse === null ? null : courseTitles[activeCourse] ?? activeCourse, control.isControl, reading.shelf.list.state, domainSession.open);
   const domain = useDomain(domainSession.current?.subject ?? null, { citations: true });
   const fold = useControlFold(control.isControl, controller.messages, controller.systemNotes);
   const planbook = useControlPlanbook({
@@ -184,7 +184,6 @@ export function App() {
     startSession: handleStartSession,
     openTool,
     setActiveCourse,
-    verifiedOn: settings.verifiedOn,
     showStudied: settings.showStudied,
     domainSession,
     bookSession,

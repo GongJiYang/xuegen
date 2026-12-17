@@ -11,7 +11,7 @@
  *   lessons.
  */
 
-import type { CalendarMonth, CycleMonth } from "@shared/data-protocol.js";
+import type { CalendarMonth, CycleMonth, StudiedSpan } from "@shared/data-protocol.js";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
 import {
@@ -40,7 +40,7 @@ async function loadRange(
   anchor: string,
   today: string,
   first: CycleMonth,
-  verifiedOn: Record<string, string>,
+  studied: StudiedSpan[],
 ): Promise<LoadResult<PlanbookResult>> {
   const range = view === "day" ? { start: anchor, end: anchor } : planWeekRange([first], anchor);
   const months = [...new Set([range.start.slice(0, 7), range.end.slice(0, 7)])];
@@ -90,7 +90,7 @@ async function loadRange(
     overview: overview?.data ?? null,
     courses: courses?.data ?? [],
     anki: anki.data,
-    verifiedOn,
+    studied,
   };
   return {
     ok: true,
@@ -105,7 +105,7 @@ async function loadPlanbook(
   view: PlanbookView,
   anchor: string,
   today: string,
-  verifiedOn: Record<string, string>,
+  studied: StudiedSpan[],
 ): Promise<LoadResult<PlanbookResult>> {
   const month = anchor.slice(0, 7);
   const first = await client.data({ kind: "cycle.month", month });
@@ -128,7 +128,7 @@ async function loadPlanbook(
     };
     return { ok: true, data: { view: "month", month, days: buildMonth(input, month) } };
   }
-  return loadRange(view, anchor, today, first.data, verifiedOn);
+  return loadRange(view, anchor, today, first.data, studied);
 }
 
 /**
@@ -143,20 +143,20 @@ const DISABLED = new Promise<LoadResult<PlanbookResult>>(() => {});
  * `anchor` is the day a day view shows, any day inside the wanted week, or any
  * day of the wanted month. Reloads when `view`/`anchor` change. `enabled`
  * false makes no request at all — the state simply stays `loading`.
- * `verifiedOn` marks a weekly verify started that day (its cell reads ● while the
- * course page's task stays unchecked; and reloads when it changes).
+ * `studied` is today's `sessions.studied` spans: a 周核实 started today reads ● on
+ * today's cell (no other day can know it), and the view reloads when they change.
  */
 export function usePlanbook(
   view: PlanbookView,
   anchor: string,
   enabled = true,
-  verifiedOn: Record<string, string> = NO_VERIFIES,
+  studied: StudiedSpan[] = NO_STUDIED,
 ): BoardResource<PlanbookResult> {
-  const verifiedKey = JSON.stringify(verifiedOn);
+  const studiedKey = studied.map((span) => `${span.slug}:${span.action}`).join(",");
   return useBoardResource(
-    () => (enabled ? loadPlanbook(view, anchor, todayKey(), verifiedOn) : DISABLED),
-    [view, anchor, enabled, verifiedKey],
+    () => (enabled ? loadPlanbook(view, anchor, todayKey(), studied) : DISABLED),
+    [view, anchor, enabled, studiedKey],
   );
 }
 
-const NO_VERIFIES: Record<string, string> = {};
+const NO_STUDIED: StudiedSpan[] = [];
