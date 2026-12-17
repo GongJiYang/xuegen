@@ -52,8 +52,10 @@ export interface SessionListContext {
   courseSessions: Record<string, string>;
   /** `settings.bookSessions` (书页 slug → file). */
   bookSessions: Record<string, string>;
-  /** `settings.bookShorts` (书页 slug → 书短名；会话标题用). */
+  /** `settings.bookShorts` (书页 slug → 书短名；书页没了时的兜底). */
   bookShorts: Record<string, string>;
+  /** `bookShorts(shelf.list)`：书页当下的短名（优先于 `bookShorts`）。 */
+  liveBookShorts: Record<string, string>;
   /** slug → 短名（cycle month 的 names；没有时用课程标题）. */
   courseNames: Record<string, string>;
   /** cycle month 的 lessons（可空对象）. */
@@ -190,9 +192,11 @@ function rowTitle(
   courseTitle: string | null,
 ): string {
   if (kind === "control") return strings.sessions.controlTitle;
-  // 书的会话先看设置里记下的书短名（第一句是陪读 / 写要点时，标记里没有书短名），
-  // 再看标记里的书短名；两者都没有（第一句还没发的新会话）才落成「书」。
+  // 书的会话先看书页当下的短名，再看设置里记下的（书页没了仍能显示旧名；第一句是
+  // 陪读 / 写要点时标记里没有书短名）；两者都没有（第一句还没发的新会话）才落成「书」。
   if (kind === "book") {
+    const live = slug === null ? undefined : ctx.liveBookShorts[slug];
+    if (live !== undefined && live !== "") return live;
     const remembered = slug === null ? undefined : ctx.bookShorts[slug];
     if (remembered !== undefined && remembered !== "") return remembered;
     return courseTitle && courseTitle !== "" ? courseTitle : bookStrings.tag;
