@@ -11,7 +11,7 @@ vi.mock("mermaid", () => ({
 import mermaid from "mermaid";
 import type { ContentNode } from "../../core/content/nodes.js";
 import { diagramStrings } from "../../core/content/diagram-strings.js";
-import { TermIndexContext, TermPlanContext } from "../../core/terms/context.js";
+import { TermIndexContext, TermPlanContext, type TermMark } from "../../core/terms/context.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
 import { BearContentNode, ContentActionsContext, mermaidTheme } from "./content.js";
 
@@ -191,7 +191,7 @@ const TERM_INDEX: TermIndex = {
 
 describe("term marks", () => {
   it("marks a planned term in prose when the term contexts are provided", () => {
-    const plan = new Map<ContentNode, Set<string>>([[TERM_NODE, new Set(["全称例示"])]]);
+    const plan = new Map<ContentNode, TermMark>([[TERM_NODE, { keys: new Set(["全称例示"]), index: TERM_INDEX }]]);
     const { container } = render(
       <TermIndexContext.Provider value={TERM_INDEX}>
         <TermPlanContext.Provider value={plan}>

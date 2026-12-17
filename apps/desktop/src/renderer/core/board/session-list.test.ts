@@ -27,6 +27,7 @@ const BASE_CTX: SessionListContext = {
   courseSessions: { epp: COURSE },
   bookSessions: {},
   bookShorts: {},
+  liveBookShorts: {},
   courseNames: { epp: "离散", ctm: "CTM" },
   lessons: {
     "2026-11-08": [{ course: "epp", id: "D2", content: "Ch2 §2.1–2.2：真值表" }],
@@ -144,6 +145,50 @@ describe("roleOfRow", () => {
     )[0]?.rows[0];
     expect(row).toMatchObject({ kind: "book", slug: "ctm", tag: "书", title: "CTM" });
     expect(roleOfRow(row)).toEqual({ kind: "book", slug: "ctm" });
+  });
+
+  const BOOK_FILE = `${DIR}/2026-11-08T12-50-00-000Z_accompany.jsonl`;
+  const bookCtx = (overrides: Partial<SessionListContext>): SessionListContext =>
+    ctx({ courseSessions: {}, bookSessions: { ctm: BOOK_FILE }, ...overrides });
+  const bookRow = (overrides: Partial<SessionListContext>) =>
+    sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-50-00-000Z_accompany.jsonl",
+          Date.UTC(2026, 10, 8, 12, 50),
+          withActionMarker("陪我读这一段", "accompany"),
+          null,
+          2,
+        ),
+      ],
+      bookCtx(overrides),
+    )[0]?.rows[0];
+
+  it("prefers the book page's current short name over the remembered one", () => {
+    const row = bookRow({ bookShorts: { ctm: "旧名" }, liveBookShorts: { ctm: "离散" } });
+    expect(row).toMatchObject({ kind: "book", slug: "ctm", title: "离散" });
+  });
+
+  it("uses the remembered short name when the book page no longer lists it", () => {
+    const row = bookRow({ bookShorts: { ctm: "旧名" }, liveBookShorts: { epp: "Epp" } });
+    expect(row?.title).toBe("旧名");
+  });
+
+  it("falls back to the marker's book title, then 「书」, when neither has a name", () => {
+    const marked = sessionGroups(
+      [
+        meta(
+          "2026-11-08T12-45-00-000Z_book.jsonl",
+          Date.UTC(2026, 10, 8, 12, 45),
+          withActionMarker("第 1 节讲什么", "book", { slug: "ctm", title: "CTM" }),
+          null,
+          2,
+        ),
+      ],
+      bookCtx({}),
+    )[0]?.rows[0];
+    expect(marked).toMatchObject({ kind: "book", slug: "ctm", title: "CTM" });
+    expect(bookRow({})?.title).toBe("书");
   });
 
   it("still falls back to 「书」 when bookShorts has no short name for the slug", () => {

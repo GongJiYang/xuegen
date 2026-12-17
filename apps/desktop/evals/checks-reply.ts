@@ -8,6 +8,9 @@ const INTERNAL_WORDS = [
   "往后挪了",
   "最后一节",
   "严格按日期",
+  "按课程流程",
+  "照流程",
+  "按流程",
 ] as const;
 
 export function replyMentions(reply: string, needle: string): CheckResult {

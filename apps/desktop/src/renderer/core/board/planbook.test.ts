@@ -613,12 +613,18 @@ describe("buildWeek", () => {
       "now",
       "done",
     ]);
-    // 和今天卡同一规则：这天发起过核实而课页还没勾 → ●；别的日子发起的不算
-    // （today 那天没开始也没勾也是 ●，今天的格本来标「今天」）。
-    const started = buildWeek(
-      input({ today: "2026-11-06", verifiedOn: { "discrete-math": "2026-11-06", ctm: "2026-10-30" } }),
+    // `studied` 只属于今天：11-06 已经过去，今天开过核实也不会把那一格变成 ●
+    // （今天那一格本来就是 ●，见上一条）。
+    const startedToday = buildWeek(
+      input({
+        today: "2026-11-11",
+        studied: [{ slug: "discrete-math", action: "verify", pin: null, from: 1, to: 2 }],
+      }),
     );
-    expect(laneItems(dayOf(started, "2026-11-06"), "main").map((item) => item.mark)).toEqual(["now", "now"]);
+    expect(laneItems(dayOf(startedToday, "2026-11-06"), "main").map((item) => item.mark)).toEqual([
+      "plan",
+      "plan",
+    ]);
     // 月视图格子窄，不放周核实。
     expect(buildMonth(input(), "2026-11").find((day) => day.date === "2026-11-06")?.items).toEqual([]);
   });

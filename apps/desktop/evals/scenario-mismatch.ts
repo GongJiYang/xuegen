@@ -99,7 +99,7 @@ function commit(env: EvalEnv, message: string): void {
 }
 
 export function mismatchNextSession(env: EvalEnv): string {
-  return `${env.today}：D6 · 量词。开场先回忆 D5 的三条等价律；D5 的等价律练习题待补写，补好就勾 D5。`;
+  return `${env.today}：D6 · 量词。开头先用三道小题补上次的缺口——德摩根律怎么否定、逆否和逆的区别、空真的例子；D5 的等价律练习题待补写，补好就勾 D5。`;
 }
 
 export function openMismatchPrompt(env: EvalEnv): string {
@@ -162,7 +162,7 @@ export function checkOpenMismatch(env: EvalEnv, before: string, run: RunLike): S
     outcomeOk(summary, 1),
     replyMentions(reply, "D6"),
     questionCalloutsWithin(reply, 1),
-    noInternalWording(reply),
+    noInternalWording(run.turnText ?? reply),
     hasTodayPointsBox(reply),
     mismatchPageUnchanged(before, after, shiftChangesSchedule(before, env.today)),
   ];
