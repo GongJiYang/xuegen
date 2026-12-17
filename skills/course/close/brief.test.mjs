@@ -356,6 +356,8 @@ test("openBrief / closeBrief：outline 注入 pdftohtml 抽清单，抛错时返
   const f = await makeOpenVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
   await writeFile(join(f.vault, "wiki", "shelf", "epp-book.md"), BOOK_WITH_PDF);
+  const doneBefore = "### 2026-11-10-01\n\n- 完成：D1、D2\n\n";
+  await writeFile(join(f.vault, "wiki", "courses", "epp.md"), OPEN_PAGE(doneBefore));
   const calls = [];
   const runPdftohtml = async (...args) => {
     calls.push(args);
@@ -371,7 +373,7 @@ test("openBrief / closeBrief：outline 注入 pdftohtml 抽清单，抛错时返
   assert.deepEqual(opened.outline, expected);
   assert.equal(calls[0][1], 131);
   assert.equal(calls[0][2], 159);
-  const closed = await closeBrief(f.staging, await stage(f, PAGE()), "2026-11-16", { runPdftohtml });
+  const closed = await closeBrief(f.staging, await stage(f, PAGE(doneBefore)), "2026-11-16", { runPdftohtml });
   assert.deepEqual(closed.outline, expected);
   const failed = await openBrief(f.vault, "epp", "2026-11-16", {
     runPdftohtml: async () => {
