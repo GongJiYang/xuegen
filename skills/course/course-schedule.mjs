@@ -294,6 +294,13 @@ export function readSchedule(text) {
   return { rows, rest, days, reviews, end, startIndex, endIndex };
 }
 
+/**
+ * 不是课次的任务的完成 id：`周核实W<n>`（不带空格，n 为周期第几周，与 CycleDay.week 一致）。
+ * 这类任务由学根写一条带「完成：周核实W<n>」的 Learning Record 就算做完；
+ * 记录归档后归档行「- 归档：… · 完成：…」里也带着它，所以状态不丢。
+ */
+export const VERIFY_ID_RE = /^周核实W(\d+)$/;
+
 /** Learning Record 里「完成：…」列出的课次 id。 */
 export function completedIds(text) {
   const lines = text.split("\n");
@@ -307,6 +314,17 @@ export function completedIds(text) {
     for (const id of match[1].split(/[,，、\s]+/)) if (id) done.add(id.trim());
   }
   return done;
+}
+
+/** completedIds 里的周核实 id，按周号升序去重（`周核实W5` 在 `周核实W6` 前）。 */
+export function verifiedIds(text) {
+  const weeks = new Set();
+  for (const id of completedIds(text)) {
+    const match = VERIFY_ID_RE.exec(id);
+    if (match === null) continue;
+    weeks.add(Number(match[1]));
+  }
+  return [...weeks].sort((a, b) => a - b).map((week) => `周核实W${week}`);
 }
 
 /**

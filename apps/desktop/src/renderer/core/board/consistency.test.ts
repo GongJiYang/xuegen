@@ -21,7 +21,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { CourseSummary, CycleMonth } from "@shared/data-protocol.js";
+import type { CourseSummary, CycleMonth, StudiedSpan } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { controlCard, type ControlCardRow } from "./control-card.js";
 import {
@@ -408,14 +408,14 @@ describe("同一份数据进四处视图", () => {
     });
     const marks = (
       courses: CourseSummary[],
-      verifiedOn: Record<string, string>,
+      studied: StudiedSpan[],
     ): { card: string | undefined; grid: string | undefined } => {
       const card = controlCard({
         today: verifyDate,
         day: verifyDay,
         calendar: CALENDAR_MONTH,
         courses,
-        verifiedOn,
+        studied,
       });
       const week = buildWeek({
         today: verifyDate,
@@ -426,7 +426,7 @@ describe("同一份数据进四处视图", () => {
         overview: OVERVIEW,
         courses,
         anki: ANKI,
-        verifiedOn,
+        studied,
       });
       const cardRow = card?.rows.find((row) => row.action?.kind === "verify" && row.action.slug === COURSE_A);
       const gridItem = week.days
@@ -435,11 +435,12 @@ describe("同一份数据进四处视图", () => {
       return { card: cardRow?.mark, grid: gridItem?.mark };
     };
 
-    // 进行中（开始过、课页还没勾）与做完（课页已勾）两处记号一致；没开始时
+    // 进行中（今天开过核实、课页还没写完）与做完（课页已勾）两处记号一致；没开始时
     // 表格今天的格是 ●（「今天」标记）、今日卡上是 ○。
-    expect(marks([course(false)], {})).toEqual({ card: "plan", grid: "now" });
-    expect(marks([course(false)], { [COURSE_A]: verifyDate })).toEqual({ card: "now", grid: "now" });
-    expect(marks([course(true)], { [COURSE_A]: verifyDate })).toEqual({ card: "done", grid: "done" });
+    const verifySpan: StudiedSpan = { slug: COURSE_A, action: "verify", pin: null, from: 1, to: 2 };
+    expect(marks([course(false)], [])).toEqual({ card: "plan", grid: "now" });
+    expect(marks([course(false)], [verifySpan])).toEqual({ card: "now", grid: "now" });
+    expect(marks([course(true)], [verifySpan])).toEqual({ card: "done", grid: "done" });
   });
 
   it("没学的课：今日卡、右侧面板、排程本对同一份 overdue 说同样的「课程 → 节数」", () => {

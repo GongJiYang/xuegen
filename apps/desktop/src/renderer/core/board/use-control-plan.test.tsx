@@ -122,7 +122,7 @@ function input(overrides: Partial<ControlPlanInput> = {}): ControlPlanInput {
     onOpenTool: vi.fn(),
     onAskBrief: vi.fn(),
     onAccompany: vi.fn(),
-    verifiedOn: {},
+    studied: [],
     refresh: vi.fn(),
     isControl: true,
     fold: fold(),

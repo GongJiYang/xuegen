@@ -186,7 +186,6 @@ export function App() {
     startSession: handleStartSession,
     openTool,
     setActiveCourse,
-    verifiedOn: settings.verifiedOn,
     showStudied: settings.showStudied,
     domainSession,
     bookSession,

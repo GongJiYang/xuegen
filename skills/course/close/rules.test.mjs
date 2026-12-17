@@ -236,6 +236,12 @@ test("checkCoursePage：`## 课后读` 一节不算行数上限", () => {
   assert.match(checkCoursePage(grow(base, 201), "epp").join("\n"), /超过 200 行上限/);
 });
 
+test("checkCoursePage：`完成：` 里的周核实Wn 不是课次，不算「不在排期表」", () => {
+  const page = withCloseRecord(coursePage(), "周核实W6");
+  assert.deepEqual(checkCoursePage(page, "epp"), []);
+  assert.deepEqual(checkCoursePage(withCloseRecord(coursePage(), "D1、周核实W6"), "epp"), []);
+});
+
 const COURSE_AFTER = "## 课后读\n\n- [ ] §1.1 · pp.1–5 · epp · 2026-11-10\n\n";
 
 const withCourseAfter = (text) => text.replace("## 计划表（参考）", `${COURSE_AFTER}## 计划表（参考）`);
