@@ -14,10 +14,11 @@
 // 完成判定：`## Learning Record` 里出现「完成：D3、R1-D2」这样的行（收课时由 course 技能写入）。
 // --write 只改课程页本身；课程页默认只读，写入前先用 course-state.mjs unlock，写完再 lock。
 import { readFile, writeFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { doneIdsInLines, knownIdsOf } from "./done-ids.mjs";
 
 /** 复习间隔（学完后第 N 天）。 */
 export const REVIEW_OFFSETS = [1, 3, 7, 14];
@@ -301,17 +302,40 @@ export function readSchedule(text) {
  */
 export const VERIFY_ID_RE = /^周核实W(\d+)$/;
 
-/** Learning Record 里「完成：…」列出的课次 id。 */
-export function completedIds(text) {
+export function scheduledLessonIds(text) {
+  let schedule;
+  try {
+    schedule = readSchedule(text);
+  } catch {
+    return null;
+  }
+  return schedule === null ? null : knownIdsOf(schedule.rows);
+}
+
+function addDoneIds(done, lines, knownIds) {
+  for (const id of doneIdsInLines(lines, knownIds)) done.add(id);
+  if (knownIds === null) return;
+  for (const id of doneIdsInLines(lines, null)) if (VERIFY_ID_RE.test(id)) done.add(id);
+}
+
+export function completedIds(text, { recordsDir } = {}) {
+  const knownIds = scheduledLessonIds(text);
+  const done = new Set();
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
-  if (start === -1) return new Set();
-  const done = new Set();
-  for (const line of lines.slice(start + 1)) {
-    if (/^##\s/.test(line)) break;
-    const match = line.match(/完成[:：]\s*(.+)$/);
-    if (!match) continue;
-    for (const id of match[1].split(/[,，、\s]+/)) if (id) done.add(id.trim());
+  if (start !== -1) {
+    const section = [];
+    for (const line of lines.slice(start + 1)) {
+      if (/^##\s/.test(line)) break;
+      section.push(line);
+    }
+    addDoneIds(done, section, knownIds);
+  }
+  if (recordsDir && existsSync(recordsDir)) {
+    for (const name of readdirSync(recordsDir).sort()) {
+      if (!/^\d{4}-\d{2}\.md$/.test(name)) continue;
+      addDoneIds(done, readFileSync(join(recordsDir, name), "utf8").split("\n"), knownIds);
+    }
   }
   return done;
 }
@@ -450,7 +474,7 @@ function nextLessonDay(date, days) {
 }
 
 /** 讲了一半但没完成的课次：This Week / Today 里已勾的 Dn，或当天 Learning Record 没写「完成：Dn」。 */
-export function partialLessonIds(text) {
+export function partialLessonIds(text, { recordsDir } = {}) {
   let schedule;
   try {
     schedule = readSchedule(text);
@@ -458,7 +482,7 @@ export function partialLessonIds(text) {
     return new Set();
   }
   if (schedule === null) return new Set();
-  const done = completedIds(text);
+  const done = completedIds(text, { recordsDir });
   const rows = schedule.rows.filter((row) => row.kind === "new" && !done.has(row.id));
   const ids = new Set(rows.map((row) => row.id));
   const partial = new Set();
@@ -683,6 +707,7 @@ async function main() {
   }
   if (!file) fail(`缺少课程页路径\n${usage()}`);
   const text = await readFile(file, "utf8").catch(() => fail(`读不到 ${file}`));
+  const recordsDir = join(dirname(file), basename(file, ".md"), "records");
 
   if (command === "plan") {
     const start = requireDate(flags.start, "--start");
@@ -738,8 +763,8 @@ async function main() {
   if (command === "compact") {
     const today = flags.today ? requireDate(flags.today, "--today") : localToday();
     const keepDates = flags["keep-dates"] === true;
-    const done = completedIds(text);
-    const partial = partialLessonIds(text);
+    const done = completedIds(text, { recordsDir });
+    const partial = partialLessonIds(text, { recordsDir });
     const result = compactSchedule(schedule.rows, done, today, schedule.rest, schedule.days, partial, keepDates);
     const changed = result.moves.length > 0;
     if (changed && flags.write) {
@@ -785,7 +810,7 @@ async function main() {
   if (command === "shift") {
     const today = flags.today ? requireDate(flags.today, "--today") : localToday();
     const end = flags.end ? requireDate(flags.end, "--end") : schedule.end;
-    const done = completedIds(text);
+    const done = completedIds(text, { recordsDir });
     const { rows, shiftedDays, movedReviews, dropped } = shiftSchedule(schedule.rows, done, today, schedule.rest, schedule.days, end);
     const changed = shiftedDays > 0 || movedReviews > 0 || dropped.length > 0;
     const lastLesson = lastNewLessonDate(rows);

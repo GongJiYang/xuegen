@@ -86,7 +86,7 @@ W1 · 本周主题｜日期范围：未设定
 
 - 勾选只出现在 `Overall Goals` / `This Week` / `Today` 三个区；`计划表` 里的任务不带复选框，避免同一件事有两份状态。
 - `Overall Goals` 是里程碑（数量少、可核实），不是把周任务抄一遍。
-- 课程页是唯一的课程状态来源；配置只绑定 Wiki 路径。`wiki/index.md` 是目录，不复制计划或进度。新建课程时登记到索引的 `## Courses` 区域，避免孤立页面；同一课程不重复登记；若库里还没有该区域，按库内既有排版风格补一个。**课程页有上限（约 200 行）**（`## 课后读` 一节不算）：`Learning Record` 只放收课与周核实的记录；改计划不在这里写记录，只在 `wiki/log.md` 记一条 `course`。课程页不重复周期页已有的内容（周期起止、课次总数、上课星期），写一句链接 [[cycles/cN]] 即可。收课后若 `Learning Record` 超过 2 条记录（`stage` 返回的 `brief.records.archiveAfterThis` 为 true），写完本次记录后用 `course_close` 的 `archive`（传 `staging`）一步归档：更早的整条原样挪进 `wiki/courses/<slug>/records/YYYY-MM.md`，节首的「- 归档：… · 完成：…」行由它写好（脚本靠这行判断已完成）；不手写脚本搬记录、不手改归档行。归档随 `commit` 一起提交和上锁。不分裂成每天一份文件。截图是可重建的输出，不从图片反向维护进度，也不持久保存第二份报告 JSON 或 HTML。
+- 课程页是唯一的课程状态来源；配置只绑定 Wiki 路径。`wiki/index.md` 是目录，不复制计划或进度。新建课程时登记到索引的 `## Courses` 区域，避免孤立页面；同一课程不重复登记；若库里还没有该区域，按库内既有排版风格补一个。**课程页有上限（约 200 行）**（`## 课后读` 一节不算）：`Learning Record` 只放收课与周核实的记录；改计划不在这里写记录，只在 `wiki/log.md` 记一条 `course`。课程页不重复周期页已有的内容（周期起止、课次总数、上课星期），写一句链接 [[cycles/cN]] 即可。收课后若 `Learning Record` 超过 2 条记录（`stage` 返回的 `brief.records.archiveAfterThis` 为 true），写完本次记录后用 `course_close` 的 `archive`（传 `staging`）一步归档：更早的整条原样挪进 `wiki/courses/<slug>/records/YYYY-MM.md`，节首的「- 归档：… · 完成：…」行由它写好（脚本靠这行判断已完成）；不手写脚本搬记录、不手改归档行。记录里的「完成：」行只写在行首、单独一行。归档随 `commit` 一起提交和上锁。不分裂成每天一份文件。截图是可重建的输出，不从图片反向维护进度，也不持久保存第二份报告 JSON 或 HTML。
 
 ## 学习周期里的课（主项 / 辅助）
 

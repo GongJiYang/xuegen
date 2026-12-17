@@ -350,8 +350,9 @@ async function outline(root, id, today) {
     if (courseText === null) continue;
     const bookMatch = courseText.match(/\[\[shelf\/([a-z0-9][a-z0-9-]*)(?:\||\]\])/);
     const book = bookMatch === null ? null : bookMatch[1];
-    const partial = partialLessonIds(courseText);
-    const lessons = (lessonsOfCourse(courseText, today) ?? []).map((lesson) => ({
+    const recordsDir = join(root, "wiki", "courses", slug, "records");
+    const partial = partialLessonIds(courseText, { recordsDir });
+    const lessons = (lessonsOfCourse(courseText, today, { recordsDir }) ?? []).map((lesson) => ({
       id: lesson.id,
       date: lesson.date,
       plannedDate: lesson.plannedDate,
