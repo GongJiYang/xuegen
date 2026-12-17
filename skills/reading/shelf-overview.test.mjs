@@ -513,3 +513,188 @@ test("overview：带 ## 目录 的书页解析 toc，不带则为 []", async () 
     await rm(vault, { recursive: true, force: true });
   }
 });
+
+// 跟课读的测试书：目录两章各两节（§1.2 故意不写节标题），分段写法和目录不同。
+const COURSE_TOC = [
+  "## 目录",
+  "- Ch1 第一章 · pp.1–40",
+  "  - §1.1 起步 · pp.1–20",
+  "  - §1.2 · pp.21–40",
+  "- Ch2 第二章 · pp.41–80",
+  "  - §2.1 Defining practical languages · pp.41–60",
+  "  - §2.2 语言内核 · pp.61–80",
+  "",
+].join("\n");
+
+const COURSE_SEGMENTS = [
+  "## 分段",
+  "1. Ch1 §1.1–1.2 pp.1–40",
+  "2. Ch2 §2.1–2.3 pp.41–80",
+  "",
+].join("\n");
+
+function courseBookPage({ mode = "course", toc = COURSE_TOC, segments = COURSE_SEGMENTS } = {}) {
+  const fm = [
+    "kind: book",
+    "slot: planned",
+    "order: 1",
+    "status: reading",
+    'title: "Course Book"',
+    'short: "CB"',
+    "started: 2026-11-20",
+    "position: 0",
+    `mode: ${mode}`,
+  ];
+  const body = ["# Course Book", "", segments, toc];
+  return `---\n${fm.join("\n")}\n---\n\n${body.join("\n")}`;
+}
+
+// 课程页：只有一行排期，材料列原文写进去。
+function oneLessonCourse(material) {
+  const rows = planSchedule(
+    [{ content: "a", material }],
+    { start: "2026-11-16", end: "2026-12-31", rest: SUN, days: C_DAYS, reviews: "anki" },
+  );
+  return [
+    "# 课",
+    "",
+    BOOK_LINK,
+    "",
+    "## 计划表",
+    "",
+    renderTable(rows, SUN, C_DAYS, "anki"),
+    "",
+    "## Learning Record",
+    "",
+  ].join("\n");
+}
+
+test("overview：跟课读的书按 ## 目录 出节，不出自读块", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, courseBookPage());
+    const result = await overview(vault, "book", TODAY);
+    assert.deepEqual(
+      result.sections.map((section) => section.title),
+      [
+        "Ch1 §1.1 起步",
+        "Ch1 §1.2",
+        "Ch2 §2.1 Defining practical languages",
+        "Ch2 §2.2 语言内核",
+      ],
+    );
+    assert.deepEqual(
+      result.sections.map((section) => [section.index, section.from, section.to]),
+      [
+        [1, 1, 20],
+        [2, 21, 40],
+        [3, 41, 60],
+        [4, 61, 80],
+      ],
+    );
+    for (const section of result.sections) {
+      assert.deepEqual(section.blocks, {
+        total: 0,
+        read: 0,
+        first: null,
+        last: null,
+        today: null,
+      });
+    }
+    assert.equal(result.nowPage, null);
+    assert.deepEqual(result.axis, { from: 1, to: 80 });
+    assert.deepEqual(result.chapters, [
+      { label: "Ch1", page: 1 },
+      { label: "Ch2", page: 41 },
+    ]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：自读的书仍按 ## 分段 出节", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, courseBookPage({ mode: "self" }));
+    const result = await overview(vault, "book", TODAY);
+    assert.deepEqual(
+      result.sections.map((section) => section.title),
+      ["Ch1 §1.1–1.2", "Ch2 §2.1–2.3"],
+    );
+    assert.equal(result.sections[0].blocks.total, 4);
+    assert.equal(result.sections[1].blocks.total, 4);
+    assert.equal(result.nowPage, 1);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：跟课读的书没有 ## 目录 时退回分段，仍不出自读块", async () => {
+  const vault = await makeVault();
+  try {
+    await writeBook(vault, courseBookPage({ toc: "" }));
+    const result = await overview(vault, "book", TODAY);
+    assert.deepEqual(
+      result.sections.map((section) => [section.title, section.from, section.to]),
+      [
+        ["Ch1 §1.1–1.2", 1, 40],
+        ["Ch2 §2.1–2.3", 41, 80],
+      ],
+    );
+    for (const section of result.sections) assert.equal(section.blocks.total, 0);
+    assert.equal(result.nowPage, null);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：课次材料列的「；」之后也解析，略读仍只算略读", async () => {
+  const vault = await makeVault();
+  try {
+    const toc = [
+      "## 目录",
+      "- Ch1 表达式 · pp.1–40",
+      "  - §1.1 起步 · pp.1–20",
+      "- Ch2 状态 · pp.41–90",
+      "  - §2.2 单赋值 · pp.41–60",
+      "  - §2.3 内核语言 · pp.61–90",
+      "",
+    ].join("\n");
+    await writeFile(
+      join(vault, "wiki", "courses", "c.md"),
+      oneLessonCourse("Epp Ch1 §1.1；Ch2 §2.2（略读 §2.3）"),
+    );
+    await writeBook(vault, courseBookPage({ toc }));
+    const result = await overview(vault, "book", TODAY);
+    assert.deepEqual(
+      result.sections.map((section) => section.lessons.map((lesson) => [lesson.id, lesson.skim])),
+      [[["D1", false]], [["D1", false]], [["D1", true]]],
+    );
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("overview：材料列只写裸章号时挂到该章每一节", async () => {
+  const vault = await makeVault();
+  try {
+    const toc = [
+      "## 目录",
+      "- Ch3 记忆 · pp.81–120",
+      "  - §3.1 短时 · pp.81–100",
+      "  - §3.2 长时 · pp.101–120",
+      "- Ch4 学习 · pp.121–160",
+      "  - §4.1 练习 · pp.121–160",
+      "",
+    ].join("\n");
+    await writeFile(join(vault, "wiki", "courses", "c.md"), oneLessonCourse("Ch3"));
+    await writeBook(vault, courseBookPage({ toc }));
+    const result = await overview(vault, "book", TODAY);
+    assert.deepEqual(
+      result.sections.map((section) => section.lessons.map((lesson) => lesson.skim)),
+      [[false], [false], []],
+    );
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

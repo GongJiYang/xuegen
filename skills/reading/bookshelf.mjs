@@ -52,7 +52,7 @@ import { fileURLToPath } from "node:url";
 import { AFTER_HEADING, formatPageList, parsePageList } from "./shelf-after.mjs";
 import { bookAfterReads } from "./course-after-reads.mjs";
 import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-guided.mjs";
-import { parseToc } from "./book-toc.mjs";
+import { parseEntry, parseToc } from "./book-toc.mjs";
 import { markSubjectScheduled, sourceTarget, subjectsBySource } from "./shelf-subject.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 
@@ -464,6 +464,44 @@ export function parseExtracts(body) {
     });
   }
   return extracts;
+}
+
+const BAD_LINE_RULES = [
+  {
+    section: "## 分段",
+    checked: () => true,
+    valid: (text) => {
+      const match = text.match(SEGMENT_RE);
+      if (match === null) return false;
+      return Number(match[2]) <= Number(match[3]);
+    },
+  },
+  { section: "## 摘录", checked: () => true, valid: (text) => EXTRACT_RE.test(text) },
+  { section: "## 读书记录", checked: (text) => text.startsWith("- "), valid: (text) => RECORD_RE.test(text) },
+  {
+    section: "## 目录",
+    checked: (text) => text.startsWith("-"),
+    valid: (text) => parseEntry(text.replace(/^-\s*/, "")) !== null,
+  },
+];
+
+export function badLines(body) {
+  const lines = Array.isArray(body) ? body : String(body ?? "").split("\n");
+  let first = 0;
+  while (first < lines.length && String(lines[first] ?? "").trim() === "") first += 1;
+  const bad = [];
+  for (const rule of BAD_LINE_RULES) {
+    const range = sectionRange(lines, rule.section);
+    if (range === null) continue;
+    for (let i = range.start; i < range.end; i += 1) {
+      const text = String(lines[i] ?? "").trim();
+      if (text === "" || text.startsWith(">") || text.startsWith("<!--")) continue;
+      if (!rule.checked(text)) continue;
+      if (rule.valid(text)) continue;
+      bad.push({ section: rule.section, line: i - first + 1, text });
+    }
+  }
+  return bad.sort((a, b) => a.line - b.line);
 }
 
 // ---- 代读要点（`## 要点 · 第 N 段　<段名>（pp.a–b）`，每段一节）----
@@ -1868,25 +1906,32 @@ async function commandCheck(vault, positional, options) {
   const targets =
     positional[0] === undefined ? await loadBooks(vault) : [await loadBook(vault, positional[0])];
   const problems = [];
+  const bad = [];
   for (const { slug, page } of targets) {
-    if (!isPaced(page)) continue;
-    for (const chunk of selfChunks(page)) {
-      const pages = chunk.to - chunk.from + 1;
-      if (pages > SEGMENT_CAP) {
-        problems.push({ slug, index: chunk.index, title: chunk.title, pages });
+    if (isPaced(page)) {
+      for (const chunk of selfChunks(page)) {
+        const pages = chunk.to - chunk.from + 1;
+        if (pages > SEGMENT_CAP) {
+          problems.push({ slug, index: chunk.index, title: chunk.title, pages });
+        }
       }
     }
+    for (const line of badLines(page.body)) bad.push({ slug, ...line });
   }
-  output(options, { ok: problems.length === 0, cap: SEGMENT_CAP, problems }, () =>
-    problems.length === 0
-      ? `check: 都不超过 ${SEGMENT_CAP} 页`
-      : problems
-          .map(
-            (problem) =>
-              `${problem.slug} 第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${SEGMENT_CAP} 页`,
-          )
-          .join("\n"),
-  );
+  const ok = problems.length === 0 && bad.length === 0;
+  output(options, { ok, cap: SEGMENT_CAP, problems, badLines: bad }, () => {
+    const rows = problems.map(
+      (problem) =>
+        `${problem.slug} 第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${SEGMENT_CAP} 页`,
+    );
+    for (const line of bad) {
+      rows.push(
+        `${line.slug} ${line.section.replace(/^##\s*/, "")} 第 ${line.line} 行格式不对：${line.text}`,
+      );
+    }
+    if (rows.length === 0) return `check: 都不超过 ${SEGMENT_CAP} 页，书页格式都对`;
+    return rows.join("\n");
+  });
 }
 
 // ---- 加书草稿：wiki/shelf/.drafts/<slug>.md ----
