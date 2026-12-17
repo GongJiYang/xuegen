@@ -32,6 +32,47 @@ export interface SessionSubjectsInput {
   subjects: readonly { id: string; pages: number }[] | null;
 }
 
+/** A book row the 总控 may use as a subject name; only the fields it needs. */
+export interface SubjectBookRow {
+  subject?: string | null;
+  title: string;
+  short: string;
+}
+
+export interface SubjectNamesInput {
+  domains: readonly SessionSubjectRow[] | null;
+  /** Course slug → its title, for the course names a subject's answers may use. */
+  courseTitles: Readonly<Record<string, string>>;
+  books: readonly SubjectBookRow[] | null;
+}
+
+/**
+ * Subject id → the names an answer may use for it: the subject title, each
+ * course's title (its slug when unnamed), and each book's title and short name.
+ *
+ * All from data, so a new subject or a new course works without a code change.
+ */
+export function subjectNames(input: SubjectNamesInput): Record<string, string[]> {
+  const names = new Map<string, Set<string>>();
+  const add = (subject: string, name: string): void => {
+    const trimmed = name.trim();
+    if (trimmed === "") return;
+    const found = names.get(subject) ?? new Set<string>();
+    found.add(trimmed);
+    names.set(subject, found);
+  };
+  for (const domain of input.domains ?? []) {
+    add(domain.id, domain.title);
+    for (const course of domain.courses ?? []) add(domain.id, input.courseTitles[course] ?? course);
+  }
+  for (const book of input.books ?? []) {
+    if (book.subject === undefined || book.subject === null) continue;
+    add(book.subject, book.title);
+    add(book.subject, book.short);
+  }
+  return Object.fromEntries([...names].map(([subject, set]) => [subject, [...set]]));
+}
+
 /** The subject ids the session's answers may mark terms from. */
 export function sessionSubjectIds(input: SessionSubjectsInput): string[] {
   if (input.domain !== null) return [input.domain];
