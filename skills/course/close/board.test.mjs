@@ -65,6 +65,36 @@ async function makeVault({ newLayout, withCourse = true } = {}) {
   return { root, vault };
 }
 
+async function writeShelf(vault) {
+  const dir = join(vault, "wiki", "shelf");
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, "epp.md"),
+    [
+      "---",
+      "kind: book",
+      "slot: planned",
+      "order: 1",
+      "status: reading",
+      'title: "Discrete Mathematics with Applications"',
+      'short: "Epp"',
+      "started: 2026-11-09",
+      "position: 0",
+      "---",
+      "",
+      "# Epp",
+      "",
+      "## 分段",
+      "1. Ch1 pp.1–36",
+      "2. Ch2 pp.37–65",
+      "",
+      "## 读书记录",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
 async function cleanup(fixture) {
   try {
     await chmod(fixture.root, 0o755);
@@ -124,9 +154,36 @@ test("refreshBoard：课程目录为空时返回 ok:false、中文原因，不�
   }
 });
 
-test("BOARD_RELS：恰为 wiki/_generated/ 下两条看板路径（undo 按它把看板踢出改动清单）", () => {
+test("refreshBoard：库里有 wiki/shelf 时连书房索引一起重画", async () => {
+  const fixture = await makeVault({ newLayout: true });
+  await writeShelf(fixture.vault);
+  try {
+    const result = refreshBoard(fixture.vault);
+    assert.deepEqual(result, {
+      ok: true,
+      paths: ["wiki/_generated/courses.md", "wiki/_generated/courses.html", "wiki/shelf/index.md"],
+    });
+    assert.match(await readFile(join(fixture.vault, "wiki", "shelf", "index.md"), "utf8"), /\[\[shelf\/epp\|Epp\]\]/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("refreshBoard：没有 wiki/shelf 目录时不重画书房索引、paths 不含它", async () => {
+  const fixture = await makeVault({ newLayout: true });
+  try {
+    const result = refreshBoard(fixture.vault);
+    assert.deepEqual(result, { ok: true, paths: ["wiki/_generated/courses.md", "wiki/_generated/courses.html"] });
+    await assert.rejects(stat(join(fixture.vault, "wiki", "shelf")), /ENOENT/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("BOARD_RELS：恰为看板两条与书房索引一条（undo 按它把重画产物踢出改动清单）", () => {
   assert.deepEqual([...BOARD_RELS].sort(), [
     "wiki/_generated/courses.html",
     "wiki/_generated/courses.md",
+    "wiki/shelf/index.md",
   ]);
 });

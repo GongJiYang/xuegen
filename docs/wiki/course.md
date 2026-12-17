@@ -48,11 +48,12 @@ order: 40
 
 **点「下课」会怎样**：界面先用脚本写好一条学习记录骨架（`### <日期>-NN（下课：D5 · 小结待写）`）并让 jj 记一笔「下课」，马上把带 `⟦xuegen:close-finish⟧` 的一句发给学根。学根在后台照 course 技能「下课之后」补完：按证据决定勾不勾（完成条件没满足就不勾，记录里写清还差什么）、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」规则，只列不写）。补完在后台做，可以直接切去别的会话，切会话不打断。对话里留一张「下课了 · D5」卡（`bear/end-card.tsx`、`core/chat/end-results.ts`）：已记下的时间、下一节，以及学根补完没有。
 
-**会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（勾、`Learning Record`、`Today`、`Next Session`、`Key Facts` 当前周）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
+**会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（勾、`Learning Record`、`Today`、`Next Session`、`Key Facts` 当前周）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板，库里有书房时同时重画书房索引 `wiki/shelf/index.md`。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
 
 **规则与限制**：
 - 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
 - `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
+- `wiki/index.md` 不能删条目和标题，条目后面的说明可以改（日期、课次数写错了就改对）（`skills/course/close/rules.mjs`）。
 - 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。
 - 有讲课清单的课，收课时先核对：逐条看讲了 / 略讲了 / 没讲，写进学习记录的「清单：」一行（没有这一行 `check` 不让提交）。完成条件用到的条目没讲到，这节不打勾，没讲的写进下次起点。今日要点和课上给的定义、定理、公式会回原书那一页对一次，对不上的写「更正：」一行，概念页按原书写，收课回复里会告诉你（`skills/course/SKILL.md`「核对讲课清单与原书」、`close/rules.mjs` `checkOutlineLine`）。
 - 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
