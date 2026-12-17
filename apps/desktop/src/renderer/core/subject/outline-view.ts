@@ -10,6 +10,7 @@ import type {
   SubjectOutlineConcept,
   SubjectOutlineCourse,
   SubjectOutlineLesson,
+  SubjectOutlineSkip,
 } from "@shared/subject-outline.js";
 import type {
   ShelfOverview,
@@ -83,7 +84,7 @@ export interface CourseOutline {
   summary: string;
   next: LessonMark | null;
   chapters: OutlineChapter[];
-  skips: { title: string; dest: string }[];
+  skips: SubjectOutlineSkip[];
 }
 
 export interface SubjectOutlineView {
@@ -302,7 +303,7 @@ function courseOutline(
     summary: summaryOf(course, afterReadLeftOf(overview)),
     next: nextOf(course, courseToday, markOf),
     chapters,
-    skips: hasBook ? overview.skips.map(({ title, dest }) => ({ title, dest })) : [],
+    skips: course.skips ?? [],
   };
 }
 

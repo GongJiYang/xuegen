@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { collectTerms, definitionOf } from "../course/course-terms.mjs";
 import { completedIds, isValidDate, partialLessonIds, readSchedule } from "../course/course-schedule.mjs";
 import { lessonToday } from "../course/course-today.mjs";
-import { lessonsOfCourse, overview } from "../reading/shelf-overview.mjs";
+import { lessonsOfCourse, overview, refsOf } from "../reading/shelf-overview.mjs";
 
 const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const H1_PREFIX_RE = /^\S+?：/;
@@ -329,6 +329,39 @@ async function outlineConcepts(root, subject) {
   return concepts;
 }
 
+const SKIP_LINE_RE = /^-\s*不学：/;
+const GAP_HEADING = "### 明确缺口";
+
+function compareSectionRefs(a, b) {
+  const [chapA, secA] = a.split(".");
+  const [chapB, secB] = b.split(".");
+  return Number(chapA) === Number(chapB) ? Number(secA) - Number(secB) : Number(chapA) - Number(chapB);
+}
+
+function skipsOfCourse(courseText) {
+  const lines = courseText.split("\n");
+  const start = lines.findIndex((line) => line.trim() === GAP_HEADING);
+  if (start === -1) return [];
+  const skips = [];
+  for (const line of lines.slice(start + 1)) {
+    const text = line.trim();
+    if (text.startsWith("#") || text.startsWith("<!--")) break;
+    if (!SKIP_LINE_RE.test(text)) continue;
+    const body = text.replace(SKIP_LINE_RE, "").trim();
+    const match = body.match(/^(.*)[（(]([^（()）]*)[）)]$/);
+    const title = (match === null ? body : match[1]).trim();
+    const reason = match === null ? "" : match[2].trim();
+    const refs = refsOf(title);
+    skips.push({
+      title,
+      chapters: [...refs.chapters].sort((a, b) => a - b),
+      sections: [...refs.sections].sort(compareSectionRefs),
+      reason,
+    });
+  }
+  return skips;
+}
+
 /** 科目页 → 课程 → 课次 + 书页概览 + 概念页码。只读。 */
 async function outline(root, id, today) {
   const file = join(root, "wiki", "subjects", `${id}.md`);
@@ -369,7 +402,14 @@ async function outline(root, id, today) {
         bookOverview = await overview(root, book, today).catch(() => null);
       }
     }
-    courses.push({ slug, title: h1Of(courseText) || slug, book, lessons, overview: bookOverview });
+    courses.push({
+      slug,
+      title: h1Of(courseText) || slug,
+      book,
+      lessons,
+      overview: bookOverview,
+      skips: skipsOfCourse(courseText),
+    });
   }
   return {
     subject: { id, title },

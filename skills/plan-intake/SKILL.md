@@ -51,7 +51,7 @@ description: 给一本书、一门课（课表、视频课链接）或一份大�
 - **卡上点了「接受」但不是直接写库的那种**：界面会在总控代发一句「接受课程草稿 <slug>，放在「<去处>」…」，末尾带 `⟦xuegen:plan-accept|<slug>|<标题>⟧`。先看话里的去处和草稿 `place` 是否一样；不一样就先改草稿（`place`；改成按路线要补 `routeCycle`），再 `show` 一遍确认没有 `problems`，然后按下面对应的那条做。改成「按路线」的，改完草稿替用户跑 `node "$D" accept "<库根>" <slug> --json`。
 - **现在就学**：照 `course`「新建课程」走 `course_plan`：
   1. 科目是新的：在同一个暂存里新建 `wiki/subjects/<id>.md`（frontmatter `layer`、`route: 路线外` 或路线里的角色、`related`；正文照已有科目页的结构，`## Materials` 列这本书），登记 `index.md`。
-  2. 新建课程页，课次用草稿 `report.lessons`（`show --json` 里有），`gaps` 写进「明确缺口」，排期 `days` 用草稿的；截止日用 `deadline`，没有就不写 `end`（`--elastic`）。
+  2. 新建课程页，课次用草稿 `report.lessons`（`show --json` 里有），`gaps` 写进「明确缺口」（每条按 `- 不学：<章节>（原因）` 的格式），排期 `days` 用草稿的；截止日用 `deadline`，没有就不写 `end`（`--elastic`）。
   3. `check` → `commit` 通过后跑 `node "$D" drop "<库根>" <slug>`。
 - **只放进书房**：交 `reading`「加书」流程（写书房草稿、用户在书房卡上选排法），完成后 `drop` 掉这份计划草稿。
 - **不要了**：界面跑 `drop`。**改一下再说**：用户接着在对话里说要改什么，你改草稿再 `show`。

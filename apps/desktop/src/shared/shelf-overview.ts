@@ -54,14 +54,6 @@ export interface ShelfTocChapter {
   sections: ShelfTocSection[];
 }
 
-/** A `## 不读` item. `to` is null for 「pp.829 起」. */
-export interface ShelfOverviewSkip {
-  title: string;         // "Ch9 §9.8–9.9"
-  from: number;
-  to: number | null;
-  dest: string;          // "C6 概率论" (the parenthesised text without a leading 「后续周期」)
-}
-
 /** `shelf-overview.mjs overview <vault> <slug> --json`. */
 export interface ShelfOverview {
   slug: string;
@@ -77,7 +69,6 @@ export interface ShelfOverview {
   targetPage: number | null;                      // `to` of the last block dated ≤ target; axis.from when none is; null without target
   coreRead: { from: number; to: number }[];       // pages already read as 课后读 (ticked rows + `## 讲后读已读`), merged ascending
   sections: ShelfOverviewSection[];
-  skips: ShelfOverviewSkip[];
   /** `## 目录` chapters; empty without that section. */
   toc: ShelfTocChapter[];
 }

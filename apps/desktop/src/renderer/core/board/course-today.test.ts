@@ -238,6 +238,7 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
         {
           slug: "ctm",
           title: "编程范式",
+          skips: [],
           book: null,
           overview: null,
           lessons: [
@@ -294,6 +295,7 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
         {
           slug: "ctm",
           title: "编程范式",
+          skips: [],
           book: null,
           overview: null,
           lessons: [{ id: "D6", date: TODAY, plannedDate: TODAY, content: "Ch5", done: false, partial: false }],

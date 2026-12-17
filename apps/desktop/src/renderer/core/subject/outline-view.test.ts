@@ -64,7 +64,6 @@ function eppOverview(overrides: Partial<ShelfOverview> = {}): ShelfOverview {
       ]),
       section(2, "Ch3 §3.3–3.4", 131, 159, [{ id: "D5", date: "2026-11-18", done: false }]),
     ],
-    skips: [{ title: "Ch11 §11.1–11.2", from: 760, to: 790, dest: "C6 概率论" }],
     toc: [
       {
         label: "Ch3",
@@ -109,6 +108,7 @@ function eppCourse(overrides: Partial<SubjectOutlineCourse> = {}): SubjectOutlin
       { id: "D6", date: "2026-11-20", plannedDate: "2026-11-20", done: false, content: "量词推理" },
     ],
     overview: eppOverview(),
+    skips: [],
     ...overrides,
   };
 }
@@ -122,8 +122,9 @@ function outline(course: SubjectOutlineCourse, concepts: SubjectOutlineConcept[]
 }
 
 describe("subjectOutlineView：有目录", () => {
+  const skips = [{ title: "Ch11", chapters: [11], sections: [], reason: "先不学" }];
   const view = subjectOutlineView(
-    outline(eppCourse(), [
+    outline(eppCourse({ skips }), [
       concept("concepts/010-negation.md", "多重量词的否定", [
         { book: "epp", from: 131, to: 139 },
         { book: "epp", from: 137, to: 138 },
@@ -208,7 +209,7 @@ describe("subjectOutlineView：有目录", () => {
       dateLabel: "11-18",
       state: "partial",
     });
-    expect(course.skips).toEqual([{ title: "Ch11 §11.1–11.2", dest: "C6 概率论" }]);
+    expect(course.skips).toEqual(skips);
     expect(course.book).toBe("epp");
     expect(course.short).toBe("Epp");
   });
