@@ -46,12 +46,13 @@ export function endStaged(staging, today, time) {
   const text = readFileSync(file, "utf8");
   const schedule = readSchedule(text);
   if (schedule === null) throw new Error("这门课没有可下课的课次");
-  const done = completedIds(text);
+  const recordsDir = join(manifest.vault, "wiki", "courses", manifest.slug, "records");
+  const done = completedIds(text, { recordsDir });
   const view = lessonToday(
     { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
     done,
     today,
-    { partial: partialLessonIds(text) },
+    { partial: partialLessonIds(text, { recordsDir }) },
   );
   const lesson = view.todayLesson ?? view.nextLesson;
   if (lesson === null) throw new Error("这门课没有可下课的课次");

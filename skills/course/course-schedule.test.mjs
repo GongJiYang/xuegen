@@ -1,7 +1,7 @@
 // course-schedule.mjs 的测试：日期计算、排期、复习间隔、顺延、标记段替换，以及一次真实的 CLI 运行。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, chmod, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -140,6 +140,104 @@ test("completedIds reads 完成： lines from Learning Record only", () => {
   assert.equal(completedIds("## Today\n完成：D9\n").size, 0);
 });
 
+test("completedIds only counts line-start 完成： lines, filters ids, and merges recordsDir", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-ids-"));
+  try {
+    const recordsDir = join(dir, "records");
+    await mkdir(recordsDir, { recursive: true });
+    await writeFile(
+      join(recordsDir, "2026-12.md"),
+      [
+        "# 记录",
+        "",
+        "### 2026-12-01-01",
+        "",
+        "- 未完成：D6",
+        "- 完成：D7（收课）",
+        "- 中间……已完成：D3",
+        "- 完成：D4、R1-D2",
+        "",
+      ].join("\n"),
+    );
+    const text = [
+      "## Learning Record",
+      "- 未完成：D6",
+      "完成：D7（收课）",
+      "(完成：D6)",
+      "- 中间……已完成：D3",
+      "- 归档：2026 年 10 月的收课记录见 [[courses/epp/records/2026-10]] · 完成：D1、D2",
+      "- 完成：D5、R1-D2",
+      "## Next",
+      "完成：D9",
+      "",
+    ].join("\n");
+    assert.deepEqual([...completedIds(text)].sort(), ["D1", "D2", "D5", "D7", "R1-D2"]);
+    assert.deepEqual([...completedIds(text, { recordsDir })].sort(), ["D1", "D2", "D4", "D5", "D7", "R1-D2"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+function courseWithIds(ids, recordLines) {
+  const items = ids.map((id, index) => ({ id, content: `第 ${index + 1} 课：主题${index + 1}` }));
+  const rows = planSchedule(items, { start: "2026-11-04", end: "2027-01-31", rest: SUN });
+  return ["# 测试课", "", "## 计划表", "", renderTable(rows, SUN), "", "## Learning Record", "", ...recordLines, ""].join("\n");
+}
+
+test("completedIds 以排期表的 id 为准：L / 中文 / 带连字符 / 复习行都认", () => {
+  const letters = courseWithIds(["L1", "L2", "L3"], ["- 完成：L1、L3"]);
+  assert.deepEqual([...completedIds(letters)].sort(), ["L1", "L3"]);
+
+  const chinese = courseWithIds(["第1讲", "第2讲"], ["* **完成**：第2讲"]);
+  assert.deepEqual([...completedIds(chinese)], ["第2讲"]);
+
+  const hyphen = courseWithIds(["W2-1", "W2-2"], ["- 完成: W2-1"]);
+  assert.deepEqual([...completedIds(hyphen)], ["W2-1"]);
+
+  const review = courseWithIds(["L1", "L2"], ["- 完成：R1-L1", "- 完成：R3-L2"]);
+  assert.deepEqual([...completedIds(review)].sort(), ["R1-L1", "R3-L2"]);
+});
+
+test("completedIds 认完成行的常见写法，不认非行首与「未完成 / 已完成 / 完成条件」", () => {
+  const text = courseWithIds(["D1", "D2", "D5", "D6", "D7", "D8"], [
+    "完成：D7（收课）",
+    "* **完成**：D8",
+    "完成: D5, D6",
+    "- 未完成：D1",
+    "- 已完成：D2",
+    "完成条件：D1 能复述",
+    "……这节完成：D2",
+    "(完成：D1)",
+    "- 完成：D99",
+    "- 完成：全部",
+  ]);
+  assert.deepEqual([...completedIds(text)].sort(), ["D5", "D6", "D7", "D8"]);
+
+  const semicolons = courseWithIds(["D7", "D8"], ["完成：D7；D8"]);
+  assert.deepEqual([...completedIds(semicolons)].sort(), ["D7", "D8"]);
+});
+
+test("completedIds 读 records 里的完成行，同样按排期表的 id 过滤", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-known-"));
+  try {
+    const recordsDir = join(dir, "records");
+    await mkdir(recordsDir, { recursive: true });
+    await writeFile(
+      join(recordsDir, "2026-12.md"),
+      ["# 记录", "", "### 2026-12-01-01", "", "- 完成：L2", "- 完成：D99", "- 完成：全部", ""].join("\n"),
+    );
+    const text = courseWithIds(["L1", "L2", "L3"], ["- 完成：L1"]);
+    assert.deepEqual([...completedIds(text, { recordsDir })].sort(), ["L1", "L2"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("没有排期表的课程页（老课程、自由课程）照旧按切出来的名字算", () => {
+  const text = "## Learning Record\n\n- 完成：自定义课次、读书\n";
+  assert.deepEqual([...completedIds(text)].sort(), ["自定义课次", "读书"]);
+});
+
 test("completedIds keeps 周核实Wn from a record and from the archive line", () => {
   const text = [
     "<!-- xuegen:course-state -->",
@@ -154,6 +252,21 @@ test("completedIds keeps 周核实Wn from a record and from the archive line", (
   assert.deepEqual([...completedIds(text)].sort(), ["D1", "周核实W5", "周核实W6"]);
   assert.deepEqual(verifiedIds(text), ["周核实W5", "周核实W6"]);
   assert.deepEqual(verifiedIds(course("")), []);
+});
+
+test("有排期表时 completedIds 也保留周核实Wn（课程页与 records），不在表里的课次仍滤掉", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-verify-"));
+  try {
+    const recordsDir = join(dir, "records");
+    await mkdir(recordsDir, { recursive: true });
+    await writeFile(join(recordsDir, "2026-11.md"), ["# 记录", "", "- 完成：周核实W5、D99", ""].join("\n"));
+    const text = courseWithIds(["L1", "L2"], ["- 完成：L1、周核实W6、D99"]);
+    assert.deepEqual([...completedIds(text)].sort(), ["L1", "周核实W6"]);
+    assert.deepEqual([...completedIds(text, { recordsDir })].sort(), ["L1", "周核实W5", "周核实W6"]);
+    assert.deepEqual(verifiedIds(text), ["周核实W6"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("shift moves the earliest missed row to today and everything after it by the same study days", () => {

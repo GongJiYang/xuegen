@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { lessonToday } from "./course-today.mjs";
+import { courseTodayOf, lessonToday } from "./course-today.mjs";
 import { parseDays, parseRest, partialLessonIds, renderTable } from "./course-schedule.mjs";
 
 const exec = promisify(execFile);
@@ -261,5 +261,20 @@ test("CLI --vault：整库逐门给 slug / 标题 / 今天这节 / 下一节 / �
     assert.deepEqual(none.plannedToday, []);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("courseTodayOf 读 recordsDir：只记在月度归档里的完成也算，今天这节跳过它", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-today-records-"));
+  try {
+    const recordsDir = join(dir, "records");
+    await mkdir(recordsDir, { recursive: true });
+    await writeFile(join(recordsDir, "2026-11.md"), ["# 记录", "", "### 2026-11-09-01", "", "- 完成：D1", ""].join("\n"));
+    const table = renderTable([row("D1", "2026-11-09"), row("D2", "2026-11-11")], SUN, MW, "anki");
+    const text = page(table);
+    assert.equal(courseTodayOf(text, "2026-11-11", { cycleStart: null }).todayLesson?.id, "D1");
+    assert.equal(courseTodayOf(text, "2026-11-11", { cycleStart: null, recordsDir }).todayLesson?.id, "D2");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

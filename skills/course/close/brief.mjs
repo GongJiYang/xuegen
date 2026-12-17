@@ -31,13 +31,17 @@ function weekOfPage(text, today) {
   return null;
 }
 
-export function lessonAndNext(text, today, cycleStart = null) {
+export function lessonAndNext(text, today, cycleStart = null, recordsDir = undefined) {
   const schedule = readSchedule(text);
   const archived = isArchived(text);
   if (schedule === null) {
     return { lesson: null, next: null, plannedToday: [], week: null, reason: archived ? "已停用" : null };
   }
-  const view = lessonToday(schedule, completedIds(text), today, { partial: partialLessonIds(text), archived, cycleStart });
+  const view = lessonToday(schedule, completedIds(text, { recordsDir }), today, {
+    partial: partialLessonIds(text, { recordsDir }),
+    archived,
+    cycleStart,
+  });
   const row = view.todayLesson ?? view.nextLesson;
   return {
     lesson:
@@ -142,7 +146,12 @@ export async function closeBrief(staging, manifest, today, options = {}) {
   const courseAbs = join(staging, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
   const cycleStart = cycleStartOf(join(manifest.vault, "wiki", "courses", `${slug}.md`), text, today);
-  const { lesson, next, plannedToday, week: derivedWeek, reason } = lessonAndNext(text, today, cycleStart);
+  const { lesson, next, plannedToday, week: derivedWeek, reason } = lessonAndNext(
+    text,
+    today,
+    cycleStart,
+    join(manifest.vault, "wiki", "courses", slug, "records"),
+  );
   const cycle = findCycle(await loadElasticCycles(manifest.vault), today);
   const courses = cycle ? await loadCourses(manifest.vault, cycle) : new Map();
   const count = recordBlocks(text).filter((block) => RECORD_HEADING_RE.test(block.heading)).length;
@@ -168,7 +177,7 @@ export async function closeBrief(staging, manifest, today, options = {}) {
 export async function openBrief(vault, slug, today, options = {}) {
   const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today);
+  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today, null, join(vault, "wiki", "courses", slug, "records"));
   const cycle = findCycle(await loadElasticCycles(vault), today);
   const courses = cycle ? await loadCourses(vault, cycle) : new Map();
   const subject = subjectOf(text);

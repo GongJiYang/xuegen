@@ -152,8 +152,8 @@ export function courseTodayOf(text, today, options = {}) {
   const archived = isArchived(text);
   if (!schedule) return { ...EMPTY, rows: [], archived, hasSchedule: false };
   return {
-    ...lessonToday(schedule, completedIds(text), today, {
-      partial: partialLessonIds(text),
+    ...lessonToday(schedule, completedIds(text, { recordsDir: options.recordsDir }), today, {
+      partial: partialLessonIds(text, { recordsDir: options.recordsDir }),
       archived,
       cycleStart: options.cycleStart ?? cycleStartOf(options.file ?? null, text, today),
     }),
@@ -174,7 +174,7 @@ async function vaultToday(vault, today, cycleStart = null) {
     const file = join(dir, `${course.slug}.md`);
     const text = await readFile(file, "utf8").catch(() => null);
     if (text === null) continue;
-    const result = courseTodayOf(text, today, { cycleStart, file });
+    const result = courseTodayOf(text, today, { cycleStart, file, recordsDir: join(dir, course.slug, "records") });
     out.push({
       slug: course.slug,
       title: course.title,
