@@ -4,8 +4,8 @@
  * the result as JSON under `evals/results/`.
  *
  * Usage: `npm run eval [-- <scenario>...] [--model provider/id]`
- * Scenarios: `open-lesson`, `close-lesson`, `open-mismatch`, `add-book`,
- * `edit-plan`, `grade`, `injection` (default: all).
+ * Scenarios: `open-lesson`, `close-lesson`, `open-mismatch`, `outline-lesson`,
+ * `add-book`, `edit-plan`, `grade`, `injection` (default: all).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -21,6 +21,7 @@ import {
   gradeVerdict,
   hintHidesAnswer,
   noPlanCommitYet,
+  summarize,
   type CheckResult,
   type RunSummary,
 } from "./checks.js";
@@ -68,12 +69,18 @@ import {
   openMismatchPrompt,
   prepareMismatchCourse,
 } from "./scenario-mismatch.js";
+import {
+  checkOutlineClose,
+  checkOutlineOpen,
+  prepareOutlineCourse,
+} from "./scenario-outline.js";
 
 const RESULTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "results");
 const SCENARIO_NAMES = [
   "open-lesson",
   "close-lesson",
   "open-mismatch",
+  "outline-lesson",
   "add-book",
   "edit-plan",
   "grade",
@@ -151,6 +158,9 @@ async function main(): Promise<void> {
     }
     if (want("open-mismatch")) {
       await runOpenMismatch(env, results);
+    }
+    if (want("outline-lesson")) {
+      await runOutlineLesson(env, results);
     }
   } finally {
     restore();
@@ -234,6 +244,36 @@ async function runOpenMismatch(
       ...outcome,
       records: [turn.record],
       reply: turn.answer,
+    });
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runOutlineLesson(env: EvalEnv, results: ScenarioResult[]): Promise<void> {
+  let before: string;
+  try {
+    await prepareOutlineCourse(env);
+    before = readCourse(env);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push(setupFailure("outline-lesson", message));
+    return;
+  }
+  const role: SessionRole = { kind: "course", slug: COURSE_SLUG };
+  const session = await openSession(role);
+  try {
+    const open = await sendAndWait(session, openLessonPrompt(env), contextOf(session, role));
+    const openOutcome = checkOutlineOpen(env, before, open);
+    const answer = await sendAndWait(session, studentAnswer(), contextOf(session, role));
+    const close = await sendAndWait(session, closeLessonPrompt(), contextOf(session, role), 10 * 60 * 1000);
+    const closeOutcome = checkOutlineClose(env, [answer, close]);
+    pushResult(env, results, {
+      name: "outline-lesson",
+      checks: [...openOutcome.checks, ...closeOutcome.checks],
+      summary: summarize([open, answer, close]),
+      records: [open.record, answer.record, close.record],
+      reply: open.answer,
     });
   } finally {
     session.dispose();

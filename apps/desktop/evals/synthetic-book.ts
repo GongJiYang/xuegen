@@ -25,7 +25,50 @@ export function syntheticPdf(pages: string[][]): Buffer {
     objects[contentId] = `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`;
   });
   objects[fontId] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  return assemblePdf(objects);
+}
 
+export interface StyledLine {
+  text: string;
+  size: number;
+  bold?: boolean;
+}
+
+function escapePdfText(text: string): string {
+  return text.replace(/[()\\]/g, (match) => `\\${match}`);
+}
+
+export function syntheticStyledPdf(pages: StyledLine[][]): Buffer {
+  const objects: Array<string | undefined> = [];
+  const pageCount = pages.length;
+  const regularFontId = 3 + pageCount * 2;
+  const boldFontId = regularFontId + 1;
+  const kids = pages.map((_, index) => `${3 + index * 2} 0 R`).join(" ");
+  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objects[2] = `<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`;
+  pages.forEach((lines, index) => {
+    const pageId = 3 + index * 2;
+    const contentId = pageId + 1;
+    let y = 730;
+    const commands = lines.map((line) => {
+      const font = line.bold === true ? "F2" : "F1";
+      const command = `BT /${font} ${line.size} Tf 72 ${y.toFixed(2)} Td (${escapePdfText(line.text)}) Tj ET`;
+      y -= line.size * 1.6;
+      return command;
+    });
+    const stream = commands.join(" ");
+    objects[pageId] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ` +
+      `/Resources << /Font << /F1 ${regularFontId} 0 R /F2 ${boldFontId} 0 R >> >> ` +
+      `/Contents ${contentId} 0 R >>`;
+    objects[contentId] = `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`;
+  });
+  objects[regularFontId] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  objects[boldFontId] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  return assemblePdf(objects);
+}
+
+function assemblePdf(objects: Array<string | undefined>): Buffer {
   let out = "%PDF-1.4\n";
   const offsets: number[] = [];
   for (let id = 1; id < objects.length; id += 1) {
@@ -117,26 +160,37 @@ export function syntheticCjkPdf(pages: string[][]): Buffer {
     "/FontDescriptor << /Type /FontDescriptor /FontName /STSong-Light /Flags 4 " +
     "/FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 880 /Descent -120 " +
     "/CapHeight 880 /StemV 80 >> >>] >>";
+  return assemblePdf(objects);
+}
 
-  let out = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  for (let id = 1; id < objects.length; id += 1) {
-    const body = objects[id];
-    if (body === undefined) continue;
-    offsets[id] = Buffer.byteLength(out);
-    out += `${id} 0 obj\n${body}\nendobj\n`;
-  }
-  const xref = Buffer.byteLength(out);
-  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
-  for (let id = 1; id < objects.length; id += 1) {
-    if (objects[id] === undefined) {
-      out += "0000000000 65535 f \n";
-      continue;
-    }
-    out += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
-  }
-  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(out, "latin1");
+export function miniEppPages(): StyledLine[][] {
+  return [
+    [
+      { text: "1.5 Logical Equivalence", size: 18, bold: true },
+      { text: "Two statements are logically equivalent when they always share the same truth value.", size: 11 },
+      { text: "We test equivalence by comparing the final columns of their truth tables.", size: 11 },
+      { text: "De Morgan's Laws", size: 14, bold: true },
+      { text: "The negation of a conjunction is the disjunction of the negations.", size: 11 },
+      { text: "The negation of a disjunction is the conjunction of the negations.", size: 11 },
+      { text: "Example 1.5.1 Negating an And Statement", size: 11, bold: true },
+      { text: "Write a negation for the statement that it is below freezing and raining.", size: 11 },
+    ],
+    [
+      { text: "Theorem 1.5.2 Logical Equivalences", size: 11, bold: true },
+      { text: "These laws let us rewrite a compound statement into an equivalent form.", size: 11 },
+      { text: "Each law can be checked directly with a truth table.", size: 11 },
+      { text: "Tautologies and Contradictions", size: 14, bold: true },
+      { text: "A tautology is true for every assignment of truth values to its variables.", size: 11 },
+      { text: "A contradiction is false for every assignment of truth values.", size: 11 },
+      { text: "Example 1.5.3 Showing a Tautology", size: 11, bold: true },
+      { text: "Show that the statement p or not p is a tautology.", size: 11 },
+    ],
+    [
+      { text: "Exercise Set 1.5", size: 14, bold: true },
+      { text: "1. Use Example 1.5.1 to negate the statement.", size: 11, bold: true },
+      { text: "State the resulting negation in clear English.", size: 11 },
+    ],
+  ];
 }
 
 /** A UTF-16BE hex string for a Type0 font's `<...> Tj` text. */

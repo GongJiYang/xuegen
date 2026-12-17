@@ -210,6 +210,71 @@ describe("mapPiEvent ask_user (#196)", () => {
   });
 });
 
+describe("mapPiEvent lesson_card (#555 1/7)", () => {
+  const args = {
+    n: 1,
+    title: "集合的定义",
+    section: "§1.1",
+    pages: { from: 2, to: 4 },
+    covers: ["1.1 集合与元素"],
+    paragraphs: ["第一段。", "第二段。"],
+    check: "空集是任何集合的子集吗？",
+    terms: ["集合", "空集"],
+  };
+
+  it("carries the validated card on the lesson_card call", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_card", "lesson_card", args),
+    ]);
+    const call = toolCallsOf(messages)[0]?.call;
+    expect(call?.card).toEqual({
+      n: 1,
+      title: "集合的定义",
+      section: "§1.1",
+      pages: { from: 2, to: 4 },
+      covers: ["1.1 集合与元素"],
+      paragraphs: ["第一段。", "第二段。"],
+      check: "空集是任何集合的子集吗？",
+      terms: ["集合", "空集"],
+    });
+  });
+
+  it("keeps card when the call finishes", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_card", "lesson_card", args),
+      toolEnd("call_card", "lesson_card", false, { content: [{ type: "text", text: "第 1 张学习卡已交给界面。" }] }),
+    ]);
+    const call = toolCallsOf(messages).at(-1)?.call;
+    expect(call?.status).toBe("success");
+    expect(call?.card?.title).toBe("集合的定义");
+  });
+
+  it("leaves card off when the arguments are not a usable card", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_bad", "lesson_card", { n: 99, title: "", paragraphs: [] }),
+    ]);
+    const call = toolCallsOf(messages)[0]?.call;
+    expect(call?.card).toBeUndefined();
+    expect(call?.toolName).toBe("lesson_card");
+    expect(call?.status).toBe("running");
+  });
+
+  it("leaves card off for other tools", () => {
+    const { messages } = run([
+      assistantStart(),
+      assistantEnd(),
+      toolStart("call_bash", "bash", { command: "ls" }),
+    ]);
+    expect(toolCallsOf(messages)[0]?.call.card).toBeUndefined();
+  });
+});
+
 describe("mapPiEvent messages", () => {
   it("streams text deltas and finalizes with the authoritative content", () => {
     const { messages } = run([

@@ -8,6 +8,7 @@ import { findCycle, loadCourses, loadElasticCycles, weekOf } from "../../cycle-p
 import { parseToc, sectionPages } from "../../reading/book-toc.mjs";
 import { lessonOutline } from "../../reading/lesson-outline.mjs";
 import { afterReadParts } from "../after-plan.mjs";
+import { lastRecordOf } from "../course-parse.mjs";
 import { bookOf, recordBlocks, RECORD_HEADING_RE, subjectOf } from "./rules.mjs";
 import { nextRecordId } from "./record-id.mjs";
 
@@ -76,7 +77,7 @@ function fileLines(path, max) {
 function lastRecordText(text) {
   const blocks = recordBlocks(text).filter((block) => RECORD_HEADING_RE.test(block.heading));
   if (blocks.length === 0) return null;
-  const block = blocks[blocks.length - 1];
+  const block = lastRecordOf(blocks);
   const lines = [block.heading, ...block.body];
   while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
   return lines.slice(0, 30).join("\n");

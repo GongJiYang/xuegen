@@ -119,7 +119,7 @@ order: 40
 **规则与限制**：
 - 改计划只在总控；课程会话里提出时，学根请用户回总控（`skills/course/references/plan.md:127-134`）。
 - 日期只由脚本算，模型只列课次（`skills/course/references/plan.md:104-125`）；`course-schedule.mjs` 的 `--write` 在沙盒里会被拦，写入只经 `course_plan` / `course_close`。
-- 主课固定 7 周学时、不设完结，没学就整体往后顺延，不砍课不压缩（`skills/course/references/plan.md:122`）。
+- 主课不固定日期、不设完结，没学就整体往后顺延，不砍课不压缩，周期长度跟主课排期走（`skills/course/references/plan.md:122`）。存盘的周期页与路线页日期要跟上时跑 `cycle.mjs sync`：先 `--dry-run` 给你看后移几天，同意后再写（脚本自己记一笔 jj，`skills/cycle-plan/SKILL.md` 的「脚本」一节）。
 - 计划暂存只写课程页（含 `wiki/courses/<slug>/`）、本科目页、`index.md`、`log.md`；不写概念页和卡片（`skills/course/references/plan.md:17`）。
 
 **背后是谁**：菜单 [bear/lesson-menu.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/lesson-menu.tsx)；挪课提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)（`moveLessonPrompt`）；总进度表单 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs)（`shift`、`schedule`）与 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。
@@ -181,7 +181,7 @@ order: 40
 - 排课是给「已登记没排期」的资料用的；周期课的日期一律服从周期模板，不按表单的开始/截止/休息日（`skills/course/references/plan.md:91-102`）。
 - 主课按周期主项日排，加 `elastic`；辅助课（`placement.role === "aux"`）的提示词写「只铺课、加 elastic，不设完结」（`apps/desktop/src/renderer/core/board/course-prompts.ts:105-131`，`elastic` 在 `:118-119`）；辅助科目不建课，导读在书房里按星期读（`skills/course/references/plan.md:98`）。
 - 日期仍只由 `course-schedule.mjs` 算；`course-schedule plan` 只替换课程页计划表标记之间的表格（`skills/course/course-schedule.mjs:1-18`）。
-- 排不下时脚本报错并给「建议截止日期」，由用户决定延后还是删减，模型不擅自压缩（`skills/course/references/plan.md:99`）。
+- 排不下时脚本报错并给「建议截止日期」：按资料排课、不为日期删减或略读，只把周期顺延（`cycle.mjs sync`），模型不擅自压缩（`skills/course/references/plan.md:99`）。
 - 界面按钮只发提示词，不直接写课程页（`apps/desktop/src/renderer/skins/bear/progress-panel.tsx:150-158`）。
 
 **背后是谁**：界面 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)、[bear/plan-progress.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-progress.tsx)、[bear/progress-groups.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-groups.tsx)；周期位次 [core/board/plan-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/plan-view.ts)（`cyclePlacement`）；提示词 [core/board/course-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/course-prompts.ts)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。

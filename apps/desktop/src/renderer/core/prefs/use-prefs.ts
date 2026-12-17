@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SubjectPrefs } from "@shared/data-protocol.js";
 import type { SkillsPanelProps } from "../../skins/contract.js";
 import * as client from "../client.js";
+import { useVaultReload } from "../board/reload-registry.js";
 import { prefsView } from "./prefs-view.js";
 
 export function usePrefs(): NonNullable<SkillsPanelProps["prefs"]> {
@@ -23,6 +24,7 @@ export function usePrefs(): NonNullable<SkillsPanelProps["prefs"]> {
   }, []);
 
   useEffect(load, [load]);
+  useVaultReload(load);
 
   const onRemove = useCallback(
     (subject: string, text: string) => {

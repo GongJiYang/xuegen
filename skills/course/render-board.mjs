@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync, chmodSync, statSync, existsSy
 import { join, dirname, basename } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseCourse as parseCourseShared, findSection, isTask, isTaskDone, hasMarker, isArchived, archivedDate, STATE_MARKER } from "./course-parse.mjs";
+import { parseCourse as parseCourseShared, findSection, isTask, isTaskDone, hasMarker, isArchived, archivedDate, lastRecordOf, STATE_MARKER } from "./course-parse.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MARKER = STATE_MARKER;
@@ -55,7 +55,7 @@ function parseCourse(text, file) {
     overallCount: countTasks(section("Overall Goals")),
     today: parsed.today || "",
     records: parsed.records,
-    lastRecord: parsed.records.length ? parsed.records[parsed.records.length - 1] : null,
+    lastRecord: lastRecordOf(parsed.records),
   };
 }
 
