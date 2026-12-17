@@ -7,7 +7,7 @@ function pageCount(section) {
   return Math.max(0, section.to - section.from + 1);
 }
 
-function rangePages(from, to) {
+export function rangePages(from, to) {
   const pages = [];
   for (let page = from; page <= to; page += 1) pages.push(page);
   return pages;
