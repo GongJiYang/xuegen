@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  badLines,
   bookCards,
   bookMode,
   bookView,
@@ -2410,9 +2411,9 @@ test("check：paced 书超过 20 页的段报出来；导读与旧书不报；�
   await writeBook(vault, "c", C_FIELDS, "# C\n\n## 分段\n1. Ch1 pp.1–34\n\n## 读书记录\n");
   await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
   const ok = await jsonB(["check", vault]);
-  assert.deepEqual(ok, { ok: true, cap: 20, problems: [] });
+  assert.deepEqual(ok, { ok: true, cap: 20, problems: [], badLines: [] });
   const okText = await b(["check", vault]);
-  assert.match(okText.stdout, /^check: 都不超过 20 页$/m);
+  assert.match(okText.stdout, /^check: 都不超过 20 页，书页格式都对$/m);
 
   const fatBody =
     "# Mom\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 pp.17–30\n3. Ch2 下 pp.31–52\n\n## 读书记录\n";
@@ -2427,6 +2428,108 @@ test("check：paced 书超过 20 页的段报出来；导读与旧书不报；�
   const badText = await b(["check", vault]);
   assert.match(badText.stdout, /^mom 第 3 段 Ch2 下 22 页，超过 20 页$/m);
   assert.equal(await readBook(vault, "mom"), fat, "check 不改书页");
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("badLines：## 分段 里认不出的行报出来，空行、引用行、注释行不报", () => {
+  const body = [
+    "# 书",
+    "",
+    "## 分段",
+    "1. §1.1 Intro pp.1-10",
+    "2. §1.2 Intro p.11",
+    "3. Ch3 pp.40–30",
+    "",
+    "> 页码是书内页码",
+    "<!-- xuegen:note -->",
+    "",
+    "## 读书记录",
+    "",
+  ].join("\n");
+  assert.deepEqual(badLines(body), [
+    { section: "## 分段", line: 5, text: "2. §1.2 Intro p.11" },
+    { section: "## 分段", line: 6, text: "3. Ch3 pp.40–30" },
+  ]);
+});
+
+test("badLines：## 摘录 里认不出的行报出来", () => {
+  const body = ["# 书", "", "## 摘录", "- p.12: 原句 #待做卡", "- 12: 原句", "", "## 读书记录", ""].join(
+    "\n",
+  );
+  assert.deepEqual(badLines(body), [{ section: "## 摘录", line: 5, text: "- 12: 原句" }]);
+});
+
+test("badLines：## 读书记录 里不是 `- 日期:` 的行报出来，不带 `- ` 的说明不报", () => {
+  const body = [
+    "# 书",
+    "",
+    "## 读书记录",
+    "- 2026-12-01: 读到 p.30",
+    "- 12-01 读到 p.30",
+    "随手一句，不是记录",
+    "",
+  ].join("\n");
+  assert.deepEqual(badLines(body), [{ section: "## 读书记录", line: 5, text: "- 12-01 读到 p.30" }]);
+});
+
+test("badLines：## 目录 里 parseEntry 认不出的行报出来", () => {
+  const body = [
+    "# 书",
+    "",
+    "## 目录",
+    "- Ch1 Intro · pp.1–20",
+    "  - §1.1 开场 · p.21",
+    "- Ch2 没有页码",
+    "",
+  ].join("\n");
+  assert.deepEqual(badLines(body), [{ section: "## 目录", line: 6, text: "- Ch2 没有页码" }]);
+});
+
+test("badLines：四节都没有或都没有坏行 → []", () => {
+  assert.deepEqual(badLines(""), []);
+  assert.deepEqual(badLines("# 书\n\n## 读书记录\n"), []);
+});
+
+test("check：报出书页里格式不对的行；只有坏行、段长都不超时 ok 也为 false", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+  assert.deepEqual(await jsonB(["check", vault]), {
+    ok: true,
+    cap: 20,
+    problems: [],
+    badLines: [],
+  });
+
+  const badBody =
+    "# Mom\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 p.17–30\n\n## 读书记录\n- 12-01 读到 p.30\n";
+  await writeBook(vault, "mom", MOM_FIELDS, badBody);
+  const onlyBad = await jsonB(["check", vault]);
+  assert.equal(onlyBad.ok, false);
+  assert.deepEqual(onlyBad.problems, []);
+  assert.deepEqual(onlyBad.badLines, [
+    { slug: "mom", section: "## 分段", line: 5, text: "2. Ch2 上 p.17–30" },
+    { slug: "mom", section: "## 读书记录", line: 8, text: "- 12-01 读到 p.30" },
+  ]);
+  const onlyBadText = await b(["check", vault]);
+  assert.match(onlyBadText.stdout, /^mom 分段 第 5 行格式不对：2\. Ch2 上 p\.17–30$/m);
+  assert.match(onlyBadText.stdout, /^mom 读书记录 第 8 行格式不对：- 12-01 读到 p\.30$/m);
+
+  const bothBody =
+    "# Mom\n\n## 分段\n1. Ch1 pp.1–16\n2. Ch2 上 pp.17–52\n3. Ch3 p.53\n\n## 读书记录\n";
+  await writeBook(vault, "mom", MOM_FIELDS, bothBody);
+  const bothBefore = await readBook(vault, "mom");
+  const both = await jsonB(["check", vault]);
+  assert.equal(both.ok, false);
+  assert.deepEqual(both.problems, [{ slug: "mom", index: 2, title: "Ch2 上", pages: 36 }]);
+  assert.deepEqual(both.badLines, [
+    { slug: "mom", section: "## 分段", line: 6, text: "3. Ch3 p.53" },
+  ]);
+  const bothText = await b(["check", vault]);
+  assert.deepEqual(bothText.stdout.trimEnd().split("\n"), [
+    "mom 第 2 段 Ch2 上 36 页，超过 20 页",
+    "mom 分段 第 6 行格式不对：3. Ch3 p.53",
+  ]);
+  assert.equal(await readBook(vault, "mom"), bothBefore, "check 不改书页");
   await rm(vault, { recursive: true, force: true });
 });
 

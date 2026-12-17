@@ -9,8 +9,9 @@ import { diagramKind } from "../../core/content/diagram-kind.js";
 import { diagramStrings } from "../../core/content/diagram-strings.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { ContentActionsContext } from "../../core/content/actions.js";
-import { useTermMarks } from "../../core/terms/context.js";
+import { useTermIndex, useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
+import type { TermIndex } from "../../core/terms/term-index.js";
 import { MermaidCanvas } from "./diagram-canvas.js";
 import { DiagramDialog } from "./diagram-dialog.js";
 import { ArticleCard } from "./article-card.js";
@@ -25,11 +26,19 @@ interface NodeProps {
 }
 
 /** Render typeset prose from a Markdown node using the shared HAST pipeline. */
-export function Markdown({ markdown, terms }: { markdown: string; terms?: ReadonlySet<string> | null }) {
+export function Markdown({
+  markdown,
+  terms,
+  index,
+}: {
+  markdown: string;
+  terms?: ReadonlySet<string> | null;
+  index?: TermIndex | null;
+}) {
   const tree = useMemo(() => {
     const parsed = markdownToHast(markdown);
-    return terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms);
-  }, [markdown, terms]);
+    return terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms, index ?? null);
+  }, [markdown, terms, index]);
   return <>{hastToReact(tree)}</>;
 }
 
@@ -145,6 +154,7 @@ function MermaidBlock({ code }: { code: string }) {
  */
 export function BearContentNode({ node }: NodeProps): ReactNode {
   const marks = useTermMarks(node);
+  const nodeIndex = useTermIndex(node);
   switch (node.kind) {
     case "code":
       return <CodeBlock language={node.language} code={node.code} />;
@@ -167,11 +177,11 @@ export function BearContentNode({ node }: NodeProps): ReactNode {
             {node.title ||
               (node.calloutType === "warning" ? strings.content.warningLabel : strings.content.noticeLabel)}
           </div>
-          <Markdown markdown={node.body} terms={marks} />
+          <Markdown markdown={node.body} terms={marks} index={nodeIndex} />
         </div>
       );
     case "markdown":
-      return <Markdown markdown={node.markdown} terms={marks} />;
+      return <Markdown markdown={node.markdown} terms={marks} index={nodeIndex} />;
     case "pending":
       return (
         <div className="bear-pending" role="status">

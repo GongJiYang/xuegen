@@ -23,6 +23,7 @@ import {
   renderTable,
   shiftSchedule,
   studyDaysBetween,
+  verifiedIds,
   weekday,
   writeSchedule,
 } from "./course-schedule.mjs";
@@ -235,6 +236,37 @@ test("completedIds 读 records 里的完成行，同样按排期表的 id 过滤
 test("没有排期表的课程页（老课程、自由课程）照旧按切出来的名字算", () => {
   const text = "## Learning Record\n\n- 完成：自定义课次、读书\n";
   assert.deepEqual([...completedIds(text)].sort(), ["自定义课次", "读书"]);
+});
+
+test("completedIds keeps 周核实Wn from a record and from the archive line", () => {
+  const text = [
+    "<!-- xuegen:course-state -->",
+    "# 周核实课",
+    "## Learning Record",
+    "- 归档：2026 年 9 月的收课记录见 [[courses/x/records/2026-09]] · 完成：D1、周核实W5",
+    "### 2026-11-08-01（周核实 W6）",
+    "完成：周核实W6",
+    "## Next Session",
+    "完成：D9",
+  ].join("\n");
+  assert.deepEqual([...completedIds(text)].sort(), ["D1", "周核实W5", "周核实W6"]);
+  assert.deepEqual(verifiedIds(text), ["周核实W5", "周核实W6"]);
+  assert.deepEqual(verifiedIds(course("")), []);
+});
+
+test("有排期表时 completedIds 也保留周核实Wn（课程页与 records），不在表里的课次仍滤掉", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "course-schedule-verify-"));
+  try {
+    const recordsDir = join(dir, "records");
+    await mkdir(recordsDir, { recursive: true });
+    await writeFile(join(recordsDir, "2026-11.md"), ["# 记录", "", "- 完成：周核实W5、D99", ""].join("\n"));
+    const text = courseWithIds(["L1", "L2"], ["- 完成：L1、周核实W6、D99"]);
+    assert.deepEqual([...completedIds(text)].sort(), ["L1", "周核实W6"]);
+    assert.deepEqual([...completedIds(text, { recordsDir })].sort(), ["L1", "周核实W5", "周核实W6"]);
+    assert.deepEqual(verifiedIds(text), ["周核实W6"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("shift moves the earliest missed row to today and everything after it by the same study days", () => {

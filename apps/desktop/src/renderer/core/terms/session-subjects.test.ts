@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionSubjectIds, type SessionSubjectsInput } from "./session-subjects.js";
+import { sessionSubjectIds, subjectNames, type SessionSubjectsInput } from "./session-subjects.js";
 
 const DOMAINS = [
   { id: "discrete", title: "离散数学", courses: ["epp"] },
@@ -40,5 +40,41 @@ describe("sessionSubjectIds", () => {
 
   it("都认不出时返回空", () => {
     expect(sessionSubjectIds({ ...BASE, course: { slug: "unknown", name: "未知课" }, domains: null })).toEqual([]);
+  });
+});
+
+
+describe("subjectNames", () => {
+  it("收科目标题、课程名（没有名字时用 slug）、书的标题与短名", () => {
+    expect(
+      subjectNames({
+        domains: [
+          { id: "discrete", title: "离散数学", courses: ["epp", "logic"] },
+          { id: "prog", title: "编程语言与编程范式" },
+        ],
+        courseTitles: { epp: "离散数学精讲" },
+        books: [
+          { subject: "discrete", title: "具体数学", short: "具体" },
+          { subject: null, title: "无科目的书", short: "无科" },
+        ],
+      }),
+    ).toEqual({
+      discrete: ["离散数学", "离散数学精讲", "logic", "具体数学", "具体"],
+      prog: ["编程语言与编程范式"],
+    });
+  });
+
+  it("没有科目来源时给空表", () => {
+    expect(subjectNames({ domains: null, courseTitles: {}, books: null })).toEqual({});
+  });
+
+  it("同一科目重复的名字只留一次", () => {
+    expect(
+      subjectNames({
+        domains: [{ id: "x", title: "同科", courses: [] }],
+        courseTitles: {},
+        books: [{ subject: "x", title: "同科", short: "同科" }],
+      }),
+    ).toEqual({ x: ["同科"] });
   });
 });

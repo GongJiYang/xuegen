@@ -83,7 +83,7 @@ function input(overrides: Partial<ControlCardInput> = {}): ControlCardInput {
     onOpenTool: vi.fn(),
     onAskBrief: vi.fn(),
     onAccompany: vi.fn(),
-    verifiedOn: {},
+    studied: [],
     refresh: vi.fn(),
     ...overrides,
   };

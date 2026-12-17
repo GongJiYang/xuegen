@@ -122,6 +122,15 @@ test("归档提醒：Learning Record 超 2 条 → 提醒；归档行不数、�
   assert.deepEqual(closeWarnings({ ...none, courseText: archived }), [], "归档后剩 2 条不提醒");
 });
 
+test("周核实只写「完成：周核实Wn」时不算新勾课次：不提醒补课后读", () => {
+  const base = page(BASE_REC);
+  const staged = page(`${BASE_REC}${rec("2026-11-16-02", "周核实W6")}`);
+  assert.deepEqual(
+    closeWarnings({ isMain: true, book: "epp-book", baseCourseText: base, courseText: staged }),
+    [],
+  );
+});
+
 test("gatherCloseWarnings：本周期主课才发课后读提醒；日期在周期外只按记录数提醒", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));

@@ -295,6 +295,13 @@ export function readSchedule(text) {
   return { rows, rest, days, reviews, end, startIndex, endIndex };
 }
 
+/**
+ * 不是课次的任务的完成 id：`周核实W<n>`（不带空格，n 为周期第几周，与 CycleDay.week 一致）。
+ * 这类任务由学根写一条带「完成：周核实W<n>」的 Learning Record 就算做完；
+ * 记录归档后归档行「- 归档：… · 完成：…」里也带着它，所以状态不丢。
+ */
+export const VERIFY_ID_RE = /^周核实W(\d+)$/;
+
 export function scheduledLessonIds(text) {
   let schedule;
   try {
@@ -303,6 +310,12 @@ export function scheduledLessonIds(text) {
     return null;
   }
   return schedule === null ? null : knownIdsOf(schedule.rows);
+}
+
+function addDoneIds(done, lines, knownIds) {
+  for (const id of doneIdsInLines(lines, knownIds)) done.add(id);
+  if (knownIds === null) return;
+  for (const id of doneIdsInLines(lines, null)) if (VERIFY_ID_RE.test(id)) done.add(id);
 }
 
 export function completedIds(text, { recordsDir } = {}) {
@@ -316,15 +329,26 @@ export function completedIds(text, { recordsDir } = {}) {
       if (/^##\s/.test(line)) break;
       section.push(line);
     }
-    for (const id of doneIdsInLines(section, knownIds)) done.add(id);
+    addDoneIds(done, section, knownIds);
   }
   if (recordsDir && existsSync(recordsDir)) {
     for (const name of readdirSync(recordsDir).sort()) {
       if (!/^\d{4}-\d{2}\.md$/.test(name)) continue;
-      for (const id of doneIdsInLines(readFileSync(join(recordsDir, name), "utf8").split("\n"), knownIds)) done.add(id);
+      addDoneIds(done, readFileSync(join(recordsDir, name), "utf8").split("\n"), knownIds);
     }
   }
   return done;
+}
+
+/** completedIds 里的周核实 id，按周号升序去重（`周核实W5` 在 `周核实W6` 前）。 */
+export function verifiedIds(text) {
+  const weeks = new Set();
+  for (const id of completedIds(text)) {
+    const match = VERIFY_ID_RE.exec(id);
+    if (match === null) continue;
+    weeks.add(Number(match[1]));
+  }
+  return [...weeks].sort((a, b) => a - b).map((week) => `周核实W${week}`);
 }
 
 /**
