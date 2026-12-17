@@ -42,7 +42,8 @@ import { isBusySessionsEvent } from "../shared/busy-sessions.js";
 // here keeps a single implementation of the repo-root walk.
 import { findRepoRoot, resolveHome } from "../agent/environment.js";
 import { readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
-import { handleDataRequest } from "./data/handler.js";
+import { runDataRequest } from "./data/vault-notify.js";
+import { isVaultWriteTool, watchVault } from "./vault-watch.js";
 import { purgeTrash } from "./data/session-trash.js";
 import { createUpdater, type Updater } from "./update.js";
 import { initialWindowSize } from "./window-size.js";
@@ -137,6 +138,7 @@ function startAgentProcess(): void {
       console.error("[main] 收到非法会话忙碌列表，已丢弃:", message);
       return;
     }
+    if (isVaultWriteTool(message)) sendToRenderer({ type: "vault-changed" });
     // Reset the restart budget once the agent reports a healthy start.
     if (message.type === "agent-status" && message.status === "ready") restartCount = 0;
     sendToRenderer(messageWithValidRetry(message));
@@ -334,6 +336,7 @@ app.whenReady().then(() => {
   });
   startAgentProcess();
   purgeExpiredTrash();
+  const resyncVaultWatch = watchVault(() => sendToRenderer({ type: "vault-changed" }));
   installApplicationMenu();
   createWindow();
   // Packaged builds look for a newer release once, quietly, after start-up.
@@ -356,6 +359,7 @@ app.whenReady().then(() => {
       return readSettingsForRenderer();
     }
     const next = request.action === "get" ? readSettingsForRenderer() : writeSettings(request.patch);
+    if (request.action !== "get") resyncVaultWatch();
     // Keep the window background in step with the stored colour so a palette
     // switch updates the chrome behind a translucent moment (e.g. while the
     // renderer repaints) and the next launch opens in the right colour.
@@ -376,7 +380,7 @@ app.whenReady().then(() => {
       if (request.kind === "update.check" && updater) return { ok: true, data: await updater.check(true) };
       if (request.kind === "update.download" && updater) return { ok: true, data: await updater.download() };
       if (request.kind === "update.install" && updater) return { ok: true, data: await updater.install() };
-      return await handleDataRequest(request);
+      return await runDataRequest(request, () => sendToRenderer({ type: "vault-changed" }));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       console.error("[main] 数据请求失败:", detail);

@@ -14,6 +14,7 @@ import type { DesktopSettings } from "@shared/protocol.js";
 import type { SessionsView } from "../../skins/contract.js";
 import type { ChatController } from "../chat/useChat.js";
 import * as client from "../client.js";
+import { useVaultReload } from "./reload-registry.js";
 import {
   mergeLessons,
   previousMonth,
@@ -59,6 +60,7 @@ export function useSessionList(
   const [liveBookShorts, setLiveBookShorts] = useState<Record<string, string>>({});
   const shelfLoaded = useRef(false);
   const [version, setVersion] = useState(0);
+  useVaultReload(() => setVersion((current) => current + 1));
   const file = controller.sessionFile;
   const streaming = controller.streaming;
   const wasStreaming = useRef(streaming);

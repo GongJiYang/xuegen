@@ -5,7 +5,7 @@
  * `HostToAgentMessage` values on it.
  */
 
-import { convertToLlm, serializeConversation, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type {
   AgentToHostEvent,
   AgentToHostMessage,
@@ -27,15 +27,9 @@ import { activeSnapshot } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
-import { runExercise } from "./exercise.js";
-import { sessionComplete } from "./exercise-complete.js";
-import { runRouteRead } from "./route-read.js";
-import { routeReadDeps } from "./route-read-io.js";
+import { exerciseCall, lessonCall, routeReadCall, type SideCallContext } from "./side-calls.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
-import { readVaultRoot } from "./guard/facts.js";
-import type { ExerciseRequest } from "../shared/exercise.js";
-import type { RouteReadRequest } from "../shared/route-read.js";
 
 /**
  * Electron `utilityProcess` global, present only inside the agent process.
@@ -225,47 +219,28 @@ class AgentHost {
         this.post({ type: "commands", commands: listCommands(active.session, message.disabledSkills, active.role) });
         return;
       }
-      case "exercise": {
-        // Grading runs beside an ongoing lesson: do not await it, or a long
-        // exercise call would block the conversation stream behind it.
-        void this.exercise(message);
+      case "exercise":
+        void exerciseCall(message, this.sideCallContext());
         return;
-      }
-      case "route-read": {
-        void this.routeRead(message);
+      case "route-read":
+        void routeReadCall(message, this.sideCallContext());
         return;
-      }
+      case "lesson-call":
+        void lessonCall(message, this.sideCallContext());
+        return;
       default:
         assertNever(message);
     }
   }
 
-  /** Answer an exercise request with one model call outside the session transcript. */
-  private async exercise(request: ExerciseRequest): Promise<void> {
-    const session = this.pool.active?.session;
-    if (!session || (request.sessionId !== undefined && request.sessionId !== session.sessionId)) {
-      this.post({ type: "exercise-reply", requestId: request.requestId, ok: false, error: "会话已切换" });
-      return;
-    }
-    const reply = await runExercise(request, {
-      transcript: () => serializeConversation(convertToLlm(session.messages)),
-      complete: sessionComplete(session),
-    });
-    this.post(reply);
-  }
-
-  private async routeRead(request: RouteReadRequest): Promise<void> {
-    const session = this.pool.active?.session;
-    if (!session) {
-      this.post({ type: "route-read-reply", requestId: request.requestId, ok: false, error: "会话尚未就绪" });
-      return;
-    }
-    const vault = readVaultRoot(resolveHome());
-    if (vault === null) {
-      this.post({ type: "route-read-reply", requestId: request.requestId, ok: false, error: "还没有设置学习库" });
-      return;
-    }
-    this.post(await runRouteRead(request, routeReadDeps(session, vault)));
+  private sideCallContext(): SideCallContext {
+    const active = this.pool.active;
+    return {
+      session: active?.session ?? null,
+      role: active?.role ?? { kind: "free" },
+      home: resolveHome(),
+      post: (event) => this.post(event),
+    };
   }
 
   /** Fetch the full model list, with a reason when it is empty (B6). */

@@ -196,8 +196,9 @@ test("checkCycle: lesson days within the subject's deep days, no same-day clash,
   });
   assert.ok(checkCycle(cycle, bad).some((problem) => /周一）不是 subjects\/y 的深度日/.test(problem)));
 
+  // 周期长度不写死：短于 7 周、长于 7 周都不报长度（用户 2026-12-15 定）。
   const short = parseCycle(CYCLE.replace("end: 2026-12-24", "end: 2026-12-17"));
-  assert.ok(checkCycle(short, good).some((problem) => /42 天/.test(problem)));
+  assert.deepEqual(checkCycle(short, good), []);
 
   const onlyA = coursesFrom({ a: courseText(aRows, A_DAYS) });
   assert.ok(checkCycle(cycle, onlyA).some((problem) => /subjects\/y 本周期没有排课的课程/.test(problem)));
@@ -248,10 +249,10 @@ test("CLI: day, week and check against a temporary vault", async () => {
     const ok = JSON.parse((await run("node", [SCRIPT, "check", vault, "--json"])).stdout);
     assert.deepEqual(ok, { ok: true, problems: [] });
 
-    await writeFile(join(vault, "wiki", "cycles", "c1.md"), CYCLE.replace("end: 2026-12-24", "end: 2026-12-31"));
+    await writeFile(join(vault, "wiki", "cycles", "c1.md"), CYCLE.replace("end: 2026-12-24", "end: 2026-11-10"));
     await assert.rejects(run("node", [SCRIPT, "check", vault, "--json"]), (error) => {
       const result = JSON.parse(error.stdout);
-      return result.ok === false && result.problems.some((problem) => /56 天/.test(problem));
+      return result.ok === false && result.problems.some((problem) => /落后于主课排期（最后一节 11-19），跑 `cycle\.mjs sync`/.test(problem));
     });
   } finally {
     await rm(vault, { recursive: true, force: true });
@@ -658,7 +659,12 @@ test("CLI: 主项课顺延把实际结束日推到计划结束之后；辅助课
     assert.match(text, /路线 2026-11-06 ~ 2027-04-13 · 还有 17 周/);
 
     // 带读不设完结（用户 2026-11-11 定）：辅助课晚于实际结束日的课次不再算「在周期之外」。
-    assert.deepEqual(JSON.parse((await run("node", [SCRIPT, "check", vault, "--json"])).stdout), { ok: true, problems: [] });
+    // #524：主项课最后一节越过存盘结束日时只报「落后」，不报越界也不报长度。
+    await assert.rejects(run("node", [SCRIPT, "check", vault, "--json"]), (error) => {
+      const result = JSON.parse(error.stdout);
+      assert.deepEqual(result.problems, ["C1 存盘结束日 12-24 落后于主课排期（最后一节 12-29），跑 `cycle.mjs sync`"]);
+      return result.ok === false;
+    });
 
     // 只有辅助课晚（主项最后一节 12-23）：实际结束日仍是 12-24，delayDays 0
     const aOnTime = planSchedule(lessons(14), { start: "2026-11-06", end: "2026-12-24", rest: SUN, days: A_DAYS, reviews: "anki" });

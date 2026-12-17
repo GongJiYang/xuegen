@@ -10,11 +10,13 @@ import * as client from "../client.js";
 import { useBoardResource, type BoardResource } from "../board/use-resource.js";
 import { courseTodayBySlug } from "../board/course-today.js";
 import { useCourseToday } from "../board/use-course-today.js";
+import { todayKey } from "../today.js";
 import { subjectOutlineView, type SubjectOutlineView } from "./outline-view.js";
 
 export type SubjectOutlineResource = BoardResource<SubjectOutlineView | null>;
 
-export function useSubjectOutline(subject: string | null, today: string): SubjectOutlineResource {
+export function useSubjectOutline(subject: string | null): SubjectOutlineResource {
+  const today = todayKey();
   const courseToday = useCourseToday(today, subject !== null);
   const map = courseTodayBySlug(courseToday.state.status === "ready" ? courseToday.state.value : null);
   const resource = useBoardResource<SubjectOutline | null>(() => {

@@ -7,10 +7,11 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { completeSimple } from "@earendil-works/pi-ai/compat";
 
-/** Answer-panel completion on the session's model, outside the conversation. */
-export function sessionComplete(session: AgentSession): (systemPrompt: string, user: string) => Promise<string> {
+export function modelComplete(
+  session: AgentSession,
+  model: NonNullable<AgentSession["model"]> | undefined,
+): (systemPrompt: string, user: string) => Promise<string> {
   return async (systemPrompt, user) => {
-    const model = session.model;
     if (!model) throw new Error("没有可用模型");
     const auth = await session.modelRuntime.getAuth(model);
     const requestModel = auth?.auth.baseUrl ? { ...model, baseUrl: auth.auth.baseUrl } : model;
@@ -36,4 +37,9 @@ export function sessionComplete(session: AgentSession): (systemPrompt: string, u
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("");
   };
+}
+
+/** Answer-panel completion on the session's model, outside the conversation. */
+export function sessionComplete(session: AgentSession): (systemPrompt: string, user: string) => Promise<string> {
+  return modelComplete(session, session.model);
 }

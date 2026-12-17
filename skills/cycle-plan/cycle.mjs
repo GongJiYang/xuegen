@@ -1,33 +1,41 @@
 #!/usr/bin/env node
-// Xuegen 学习周期：读 wiki/cycles/<cN>.md 的 frontmatter 与周模板、wiki/cycles/route.md 的两年路线，
+// Xuegen 学习周期：读 wiki/cycles/<id>.md 的 frontmatter 与周模板、wiki/cycles/route.md 的两年路线，
 // 按天给出类型、当天课次与过期未学的课次，以及总进度顶部的路线 / 本周期 / 每门课进度。
-// 只读，不写任何文件。无第三方依赖；排期表的解析复用 course 技能的 course-schedule.mjs。
+// day / week / month / overview / check 只读；sync 把存盘日期改成按主课排期推算的实际日期，记一笔 jj。
+// 无第三方依赖；排期表的解析复用 course 技能的 course-schedule.mjs。
 //   node cycle.mjs day <vault> [--date YYYY-MM-DD] [--json]
 //   node cycle.mjs week <vault> [--date YYYY-MM-DD] [--json]
 //   node cycle.mjs month <vault> YYYY-MM [--json]
 //   node cycle.mjs overview <vault> [--date YYYY-MM-DD] [--json]
 //   node cycle.mjs check <vault> [--json]
+//   node cycle.mjs sync <vault> [--dry-run] [--json]
 //   node cycle.mjs accept <vault> <cN> [--json]
 //   node cycle.mjs preview <vault> --from <cN> --start <YYYY-MM-DD> --main <slugA[,slugB]> [--json]
 // <vault> 是库根目录（含 wiki/）。accept / preview 的实现见同目录 cycle-next.mjs（开周期向导用）。
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
+import { jjCommit } from "../course/close/jj.mjs";
 import { lessonToday } from "../course/course-today.mjs";
 import { parseCycleWindow } from "./cycle-window.mjs";
 
 const WEEKDAY_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 export const TYPES = ["深度", "整合", "低强度", "休息"];
-export const CYCLE_DAYS = 49;
+const CYCLE_ID = /^[A-Za-z0-9_-]+$/;
 
-function daysBetween(from, to) {
+export function daysBetween(from, to) {
   const ms = (date) => {
     const [y, m, d] = date.split("-").map(Number);
     return Date.UTC(y, m - 1, d);
   };
   return Math.round((ms(to) - ms(from)) / 86_400_000);
+}
+
+/** 周期共几周：start ~ end 的天数向上取整。周期长度不写死（用户 2026-12-15 定）。 */
+export function cycleWeeks(cycle) {
+  return Math.ceil((daysBetween(cycle.start, cycle.end) + 1) / 7);
 }
 
 /**
@@ -290,10 +298,11 @@ export function parseRoute(text, name = "cycles/route.md") {
     const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim());
     if (!isValidDate(cells[1] ?? "")) continue; // 表头与分隔行
     const alias = /\[\[[^\]|\\]+\\?\|([^\]]+)\]\]/.exec(cells[0]);
-    const plain = /^\[\[cycles\/(c\d+)\]\]$/.exec(cells[0]);
-    const id = alias ? alias[1].trim() : plain ? plain[1].toUpperCase() : cells[0];
+    const plain = /^\[\[cycles\/([^\]|\\]+)\]\]$/.exec(cells[0]);
+    const plainId = plain ? (/^c\d+$/i.test(plain[1]) ? plain[1].toUpperCase() : plain[1]) : null;
+    const id = alias ? alias[1].trim() : plainId ?? cells[0];
     const recovery = id === "恢复周";
-    if (!recovery && !/^C\d+$/.test(id)) throw new Error(`${name} 的周期「${cells[0]}」不认识（应为 C1… 或 恢复周）`);
+    if (!recovery && !CYCLE_ID.test(id)) throw new Error(`${name} 的周期「${cells[0]}」不认识（应为周期 id 或 恢复周）`);
     if (!isValidDate(cells[2] ?? "") || cells[2] < cells[1]) throw new Error(`${name} 的 ${id}（${cells[1]}）结束日期不对`);
     rows.push({ id, start: cells[1], end: cells[2], main: list(cells[3]), aux: list(cells[4]), status: cells[5] ?? "", recovery });
   }
@@ -333,7 +342,7 @@ export function planInfo(route, cycle, courses, date, today = null) {
     plannedEnd: cycle.plannedEnd ?? cycle.end,
     delayDays: cycle.delayDays ?? 0,
     week: weekOf(cycle, date),
-    weeks: Math.ceil((daysBetween(cycle.start, cycle.end) + 1) / 7),
+    weeks: cycleWeeks(cycle),
     daysLeft: Math.max(0, daysBetween(date, cycle.end)),
     next: next ? { cycle: next.id, start: next.start } : null,
     subjects: cycle.subjects,
@@ -367,8 +376,9 @@ export function planInfo(route, cycle, courses, date, today = null) {
 }
 
 /**
- * 检查一个周期：长度、休息日、模板里每个科目本周期有课、每门课的上课日都是它科目的深度日、
- * 同一科目同一天不排两门课、新课次都在周期内。辅助科目可以暂时没有课。
+ * 检查一个周期：休息日、模板里每个科目本周期有课、每门课的上课日都是它科目的深度日、
+ * 同一科目同一天不排两门课、新课次都在周期内（周期长度不查，跟主课排期走）。辅助科目可以暂时没有课。
+ * 主课排期最后一节越过存盘结束日时报「落后」，跑 sync 同步（用户 2026-12-15 定）。
  * 带读（辅助课）不设完结（用户 2026-11-11 定）：模板辅助课晚于 end 的课次不报「在周期之外」（早于 start 照报）；
  * carried 课（不在本周期模板里、顺延带过来的带读）跳过「上课日不是深度日」与「在周期之外」两条，
  * 「同一科目同一天两门课」照查（subject 为 null 时跳过）。
@@ -376,8 +386,6 @@ export function planInfo(route, cycle, courses, date, today = null) {
  */
 export function checkCycle(cycle, courses) {
   const problems = [];
-  const span = daysBetween(cycle.plannedStart ?? cycle.start, cycle.plannedEnd ?? cycle.end) + 1;
-  if (span !== CYCLE_DAYS) problems.push(`${cycle.cycle}：start ~ end 共 ${span} 天，应为 ${CYCLE_DAYS} 天（7 周）`);
   if (!Object.values(cycle.template).some((slot) => slot.type === "休息")) problems.push(`${cycle.cycle}：周模板没有休息日`);
   const names = (list) => list.map((day) => WEEKDAY_ZH[day]).join("、");
   const deepDays = (subject) =>
@@ -414,6 +422,17 @@ export function checkCycle(cycle, courses) {
         taken.set(key, slug);
       }
     }
+  }
+  const storedEnd = cycle.plannedEnd ?? cycle.end;
+  const last = [...courses.values()]
+    .filter((info) => info.role === "main")
+    .flatMap((info) => info.rows.filter((row) => row.kind === "new").map((row) => row.date))
+    .sort()
+    .at(-1);
+  if (last && last > storedEnd) {
+    problems.push(
+      `${cycle.cycle} 存盘结束日 ${storedEnd.slice(5)} 落后于主课排期（最后一节 ${last.slice(5)}），跑 \`cycle.mjs sync\``,
+    );
   }
   return problems;
 }
@@ -468,6 +487,81 @@ export function shiftRoute(route, elastic) {
   return { ...route, plannedEnd: route.end, end: addDays(route.end, delay), rows };
 }
 
+/**
+ * 把存盘日期同步成推算值（纯函数）：cycles 是周期页（按 start 排序），elastic 是同序的实际周期，route 可空。
+ * 每个周期：start / end 只往后移（实际日期比存盘晚才改，不自动提前）；
+ * 路线页的该行用同步后的日期，它后面的行（周期与恢复周）整体后移同样的天数，路线 frontmatter 的 end 同步。
+ * 返回 { changes: [{ cycle, start, end }], rows: [{ id, from, to }], route: { from, to, days } | null, days }，
+ * 每个字段 { from, to, days }；changes / rows 只含真的变了的项，days 是路线总共后移的天数。
+ */
+export function syncPlan(cycles, elastic, route) {
+  const byId = new Map(elastic.map((cycle) => [cycle.cycle, cycle]));
+  const targets = new Map();
+  const changes = [];
+  for (const cycle of cycles) {
+    const actual = byId.get(cycle.cycle);
+    const start = actual && actual.start > cycle.start ? actual.start : cycle.start;
+    const end = actual && actual.end > cycle.end ? actual.end : cycle.end;
+    const change = {
+      cycle: cycle.cycle,
+      start: { from: cycle.start, to: start, days: daysBetween(cycle.start, start) },
+      end: { from: cycle.end, to: end, days: daysBetween(cycle.end, end) },
+    };
+    if (change.start.days !== 0 || change.end.days !== 0) changes.push(change);
+    targets.set(cycle.cycle, { start, end, days: change.end.days });
+  }
+  const rows = [];
+  let delay = 0;
+  for (const row of route?.rows ?? []) {
+    const own = targets.get(row.id) ?? null;
+    const start = own ? own.start : addDays(row.start, delay);
+    const end = own ? own.end : addDays(row.end, delay);
+    if (own) delay = own.days;
+    if (start !== row.start || end !== row.end) {
+      rows.push({ id: row.id, from: { start: row.start, end: row.end }, to: { start, end } });
+    }
+  }
+  const routeEnd = route ? addDays(route.end, delay) : null;
+  return {
+    changes,
+    rows,
+    route: route ? { from: route.end, to: routeEnd, days: daysBetween(route.end, routeEnd) } : null,
+    days: delay,
+  };
+}
+
+/** frontmatter 的一个字段换成新值（只动第一个 frontmatter 里的那一行）。 */
+export function setFrontmatter(text, key, value) {
+  const match = /^---\n([\s\S]*?)\n---/.exec(text);
+  if (!match) return text;
+  const body = match[1]
+    .split("\n")
+    .map((line) => (new RegExp(`^${key}:\\s*`).test(line) ? `${key}: ${value}` : line))
+    .join("\n");
+  return `---\n${body}\n---${text.slice(match[0].length)}`;
+}
+
+/** 路线表里改过日期的行按原开始日找回，换掉两个日期格（其余列原样）。 */
+export function setRouteDates(text, rows) {
+  const byStart = new Map(rows.map((row) => [row.from.start, row]));
+  const lines = text.split("\n");
+  const head = lines.findIndex((line) => /^##\s+Cycles\s*$/.test(line));
+  if (head === -1) return text;
+  for (let i = head + 1; i < lines.length; i += 1) {
+    if (/^##\s/.test(lines[i])) break;
+    if (!/^\|/.test(lines[i].trim())) continue;
+    const cells = lines[i].trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim());
+    const row = byStart.get(cells[1] ?? "");
+    if (!row) continue;
+    const parts = lines[i].split(/(?<!\\)\|/);
+    if (parts.length < 4) continue;
+    parts[2] = ` ${row.to.start} `;
+    parts[3] = ` ${row.to.end} `;
+    lines[i] = parts.join("|");
+  }
+  return lines.join("\n");
+}
+
 // ---- 读库 ----
 
 async function readCycleFiles(vault) {
@@ -479,7 +573,7 @@ async function readCycleFiles(vault) {
     return [];
   }
   const files = [];
-  for (const name of names.filter((item) => /^c\d+\.md$/.test(item)).sort()) {
+  for (const name of names.filter((item) => /^[A-Za-z0-9_-]+\.md$/.test(item) && item !== "route.md").sort()) {
     files.push({ name: `cycles/${name}`, text: await readFile(join(dir, name), "utf8") });
   }
   return files;
@@ -708,7 +802,7 @@ function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    if (["json", "help"].includes(key)) flags[key] = true;
+    if (["json", "help", "dry-run"].includes(key)) flags[key] = true;
     else {
       flags[key] = argv[i + 1];
       i += 1;
@@ -738,6 +832,7 @@ function usage() {
     "  node cycle.mjs month <vault> YYYY-MM [--today YYYY-MM-DD|today] [--json]",
     "  node cycle.mjs overview <vault> [--date YYYY-MM-DD] [--today YYYY-MM-DD|today] [--json]",
     "  node cycle.mjs check <vault> [--json]",
+    "  node cycle.mjs sync <vault> [--dry-run] [--json]",
     "  node cycle.mjs accept <vault> <cN> [--json]",
     "  node cycle.mjs preview <vault> --from <cN> --start <YYYY-MM-DD> --main <slugA[,slugB]> [--json]",
     "",
@@ -807,6 +902,67 @@ async function main() {
     return;
   }
 
+  if (command === "sync") {
+    const dryRun = flags["dry-run"] === true;
+    let pages;
+    let plan;
+    let routeText;
+    try {
+      pages = [];
+      for (const file of await readCycleFiles(vault)) {
+        pages.push({ ...file, cycle: parseCycle(file.text, file.name) });
+      }
+      pages.sort((a, b) => (a.cycle.start < b.cycle.start ? -1 : 1));
+      routeText = await readFile(join(vault, "wiki", "cycles", "route.md"), "utf8").catch(() => null);
+      const route = routeText === null ? null : parseRoute(routeText);
+      plan = syncPlan(
+        pages.map((page) => page.cycle),
+        await loadElasticCycles(vault),
+        route,
+      );
+    } catch (error) {
+      fail(error.message);
+    }
+    const changed = plan.changes.length > 0 || plan.rows.length > 0;
+    let committed = "skipped";
+    if (!dryRun && changed) {
+      const written = [];
+      for (const change of plan.changes) {
+        const page = pages.find((item) => item.cycle.cycle === change.cycle);
+        let text = page.text;
+        if (change.start.days !== 0) text = setFrontmatter(text, "start", change.start.to);
+        if (change.end.days !== 0) text = setFrontmatter(text, "end", change.end.to);
+        await writeFile(join(vault, "wiki", page.name), text);
+        written.push(`wiki/${page.name}`);
+      }
+      if (plan.rows.length > 0 && routeText !== null) {
+        let text = setRouteDates(routeText, plan.rows);
+        if (plan.route.days !== 0) text = setFrontmatter(text, "end", plan.route.to);
+        await writeFile(join(vault, "wiki", "cycles", "route.md"), text);
+        written.push("wiki/cycles/route.md");
+      }
+      committed = jjCommit(vault, `同步周期日期 ${localToday()}`, written);
+    }
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify({ dryRun, changes: plan.changes, rows: plan.rows, route: plan.route, committed })}\n`);
+      return;
+    }
+    const lines = plan.changes.map((change) =>
+      change.end.days !== 0
+        ? `${change.cycle} 结束 ${change.end.from.slice(5)} → ${change.end.to.slice(5)}（+${change.end.days} 天）`
+        : `${change.cycle} 开始 ${change.start.from.slice(5)} → ${change.start.to.slice(5)}（+${change.start.days} 天）`,
+    );
+    if (plan.rows.length > 0) {
+      lines.push(
+        `路线：后移 ${plan.route.days} 天，共 ${plan.rows.length} 行，路线结束 ${plan.route.from.slice(5)} → ${plan.route.to.slice(5)}`,
+      );
+    }
+    if (!changed) lines.push("同步：没有要改的日期");
+    else if (dryRun) lines.push("（--dry-run，没有写文件）");
+    process.stdout.write(`${lines.join("\n")}\n`);
+    return;
+  }
+
   if (command === "month") {
     const month = positional[2];
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month ?? "")) fail(`month 需要 YYYY-MM，收到 ${month ?? "（空）"}`);
@@ -871,7 +1027,7 @@ async function main() {
 
   if (command === "accept") {
     const cN = positional[2];
-    if (!/^C\d+$/i.test(cN ?? "")) fail(`accept 需要 <cN>（如 C1），收到 ${cN ?? "（空）"}`);
+    if (!CYCLE_ID.test(cN ?? "")) fail(`accept 需要周期 id（如 C1），收到 ${cN ?? "（空）"}`);
     let info;
     try {
       const { loadAccept } = await import("./cycle-next.mjs");
@@ -903,7 +1059,7 @@ async function main() {
       .split(",")
       .map((slug) => slug.trim())
       .filter((slug) => slug !== "");
-    if (!/^C\d+$/i.test(from ?? "")) fail(`preview 需要 --from <cN>（如 C1），收到 ${from ?? "（空）"}`);
+    if (!CYCLE_ID.test(from ?? "")) fail(`preview 需要 --from <周期 id>（如 C1），收到 ${from ?? "（空）"}`);
     let info;
     try {
       const { loadPreview } = await import("./cycle-next.mjs");

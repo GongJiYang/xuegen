@@ -18,7 +18,7 @@ import { useBodyScaleShortcuts } from "./core/settings/use-body-scale-shortcuts.
 import { useDocumentAppearance } from "./core/settings/use-document-appearance.js";
 import { useCourses } from "./core/board/use-courses.js";
 import { useActiveCourse, useCourseSessions } from "./core/board/use-course-sessions.js";
-import { useBoardReload } from "./core/board/use-board-reload.js";
+import { useVaultReloadTriggers } from "./core/board/use-vault-reload.js";
 import { useSessionFreshness } from "./core/board/use-session-freshness.js";
 import { useReading } from "./core/board/use-reading.js";
 import { useCards, useAnki } from "./core/board/use-cards.js";
@@ -93,11 +93,10 @@ export function App() {
   const reading = useReading();
   const cards = useCards(), anki = useAnki(), routine = useRoutine();
   const calendar = useCalendar(currentMonth());
-  const cycle = useCycle(todayKey(), addDays(todayKey(), 1), calendar.month);
-  // 今天这节 / 下一节只算一次（#492）：侧栏、今日卡、总进度、科目页、接着学、开课都用它。
+  const cycle = useCycle(calendar.month);
   const courseToday = useCourseToday(todayKey());
   const courseTodayMap = courseToday.bySlug;
-  const subjects = useSubjects(todayKey());
+  const subjects = useSubjects();
   const skills = useSkills();
   const skillsPanel = useSkillsPanel(skills, apply, {
     on: settings.showStudied,
@@ -227,7 +226,7 @@ export function App() {
     bodyScale: settings.bodyScale,
   });
 
-  useBoardReload(controller.streaming, [courses, reading, cards, calendar.resource, cycle, subjects, courseToday]);
+  useVaultReloadTriggers(controller.streaming);
 
   useSkinCycleShortcut(loadedId, update);
 

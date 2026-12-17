@@ -83,6 +83,24 @@ order: 120
 **背后是谁**：`skills/course/lectures.mjs`、共享解析 `skills/course/close/rules.mjs`（`subjectOf`、`recordBlocks`）与 `skills/course/course-schedule.mjs`（`readSchedule`）；数据种类 `lectures.list`。
 **相关**：[课程会话](/course) · [领域](/domain) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 书房原文引用检查（book-refs.mjs）
+
+**在哪、怎么用**：脚本命令，排课或重排后由 `course` 技能调用，也可手跑（只读，不改库）。
+- `env -u NODE_OPTIONS node skills/reading/book-refs.mjs refs <库根> <书slug> [--json]`
+- `env -u NODE_OPTIONS node skills/reading/book-refs.mjs check <库根> <课程slug> [--today YYYY-MM-DD] [--json]`
+
+**会发生什么**：`refs` 读书页 frontmatter 的 `file` / `page_offset`，用 `pdftotext` 一次读出整本 PDF，按 `## 目录` 的每一节找「见第 x.y 节」「Section 2.8.2.1」「§2.8」这类引用，映到最长前缀的节标签后输出；`check` 再用课程排期表给每一课定节，只报**书里排在前面**的节：作者在那里已经讲过，引用它的那节默认你读过，所以课程里排在后面（`later`）或没有排课（`missing`）才算问题。书里往后指的引用（§1.8 写「见 §4.5」，作者提前告诉你后面会讲）不算前置依赖，不报。
+**规则与限制**：
+- 只认带点的节号（`\d+(\.\d+)+`）；`Figure 2.8`、`Table 2.8`、`Exercise 2.8`、`(2.8)` 这类不算引用。
+- `refs` 缺 `file`、找不到 PDF、目录为空或没装 `pdftotext` 时退出码 2；`check` 有问题退出码 1、没问题 0。
+- 前后按书页 `## 目录` 的节标签顺序判断；目录里找不到引用方或被引用方的节时，这一条不判断。
+- 文本输出最后一行是汇总：`共 N 条：书里在前、课程排在后 M 条，没排 K 条`；没有问题只输出「没有发现排在后面的前置章节」。
+- `--json` 时 `refs` 输出 `[{ section, refs: [{ to, raw, page }] }]`，`check` 输出 `{ course, book, problems }`。
+- 只读，不写书页、课程页或任何状态。
+
+**背后是谁**：[`skills/reading/book-refs.mjs`](https://github.com/GongJiYang/xuegen/blob/desktop/skills/reading/book-refs.mjs)、目录解析 `skills/reading/book-toc.mjs`、课次投影 `skills/reading/shelf-overview.mjs`。
+**相关**：[书房](/shelf) · [课程](/course) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 课程看板渲染（wiki/_generated/courses.md/.html）
 
 **在哪、怎么用**：收课提交时自动重画；也可对学根说「看下看板」。手动跑：
@@ -229,7 +247,7 @@ order: 120
 ## Agent 工具（course_close / course_plan / calendar_write / cycle_open / cycle_info / shelf_info / book_pages / cards_info / anki_push / ask_user）
 
 **在哪、怎么用**：会话里由学根调用，受限角色。`course_close` 只给课程会话且只能收本课；`course_plan`、`cycle_open` 只给总控；`calendar_write` 所有角色都能用；`cycle_info`、`shelf_info`、`book_pages`、`cards_info` 只读，所有角色都能用（含领域会话）；`anki_push` 除领域会话外都能用，领域会话回「领域会话（X）只读：不同步 Anki；要同步请回总控或那门课的会话。」；`ask_user` 也只把问题交回用户、不写库，所有角色都能用（`apps/desktop/src/agent/guard/roles.ts`）。
-**会发生什么**：每个工具在 agent 自己的 Node 里、沙盒外跑对应脚本，把调用映射成 argv 再回传 stdout。`course_close` 收课事务（stage → add → check → commit，另有 snapshot / after-read / archive / undo）；`course_plan` 建课改计划；`cycle_open` 开新周期；`calendar_write` 调 `calendar.mjs write`，原子写入、空正文删文件；`cycle_info` 调 `cycle.mjs` 的 day / week / overview / check；`shelf_info` 调 `bookshelf.mjs` 的 today / list / week；`book_pages` 按书页 `page_offset` 换算页码后调 `pdftotext` 读 PDF（一次 ≤ 10 页）；`cards_info` 调 `flashcards.mjs stats`，报总数、待同步、各牌组；`anki_push` 调 `anki-sync.mjs push`，`dryRun` 只预演、不写 Anki；`ask_user` 把一个问题、一句为什么和 2–4 个选项带进协议（`ToolCallView.ask`），并结束这一轮等用户回答，不跑脚本。失败时脚本非零退出，但其 JSON 问题仍返回给模型。
+**会发生什么**：每个工具在 agent 自己的 Node 里、沙盒外跑对应脚本，把调用映射成 argv 再回传 stdout。`course_close` 收课事务（stage → add → check → commit，另有 snapshot / after-read / archive / undo）；`course_plan` 建课改计划；`cycle_open` 开新周期；`calendar_write` 调 `calendar.mjs write`，原子写入、空正文删文件；`cycle_info` 调 `cycle.mjs` 的 day / week / overview / check（`sync` 按 cycle-plan 技能用 bash 跑，先 `--dry-run`，同意后再写）；`shelf_info` 调 `bookshelf.mjs` 的 today / list / week；`book_pages` 按书页 `page_offset` 换算页码后调 `pdftotext` 读 PDF（一次 ≤ 10 页）；`cards_info` 调 `flashcards.mjs stats`，报总数、待同步、各牌组；`anki_push` 调 `anki-sync.mjs push`，`dryRun` 只预演、不写 Anki；`ask_user` 把一个问题、一句为什么和 2–4 个选项带进协议（`ToolCallView.ask`），并结束这一轮等用户回答，不跑脚本。失败时脚本非零退出，但其 JSON 问题仍返回给模型。
 **规则与限制**：
 - `course_plan` / `cycle_open` 带 staging 时必须在 `<工作区>/.close` / `.cycle` 里（`roles.ts:143-175`）。
 - `course_close` 的 `slug` 必须等于本课，staging 必须是本课的 `.close/<slug>-*`；`add` 只收库内相对路径（`roles.ts:177-199`）。

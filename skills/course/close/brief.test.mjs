@@ -327,6 +327,15 @@ test("openBrief：没有记录、profile、科目链接时对应字段为 null",
   assert.equal(b.book, null);
 });
 
+test("openBrief：Learning Record 新在上时 lastRecord 取日期最大的那条", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const records = "### 2026-12-14-01（收课：D7）\n\n- 完成：D7\n\n### 2026-12-10-01（用户自报）\n\n- 完成：D3\n\n";
+  await writeFile(join(f.vault, "wiki", "courses", "epp.md"), OPEN_PAGE(records));
+  const b = await openBrief(f.vault, "epp", "2026-12-14");
+  assert.ok(b.lastRecord.startsWith("### 2026-12-14-01"), b.lastRecord);
+});
+
 const BOOK_WITH_PDF = `---
 kind: book
 title: "Epp"
