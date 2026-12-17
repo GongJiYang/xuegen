@@ -9,6 +9,7 @@ import {
   replyMentions,
   sectionsUnchanged,
 } from "./checks-reply.js";
+import { OUTLINE_NEEDLES } from "./scenario-outline.js";
 
 const GOOD_REPLY = [
   "> [!abstract] 今日要点 · 离散 D6",
@@ -175,6 +176,17 @@ describe("outlineBoxCovers", () => {
     expect(result.detail).toContain("命中 6/6");
     expect(result.detail).toContain("Logical Equivalence");
     expect(result.detail).toContain("De Morgan");
+    expect(result.detail).toContain("Tautolog");
+  });
+
+  it("清单框里写「永真式」也认 Tautology 这一条", () => {
+    const reply = [
+      "> [!todo] 讲课清单 · 离散 D5（共 7 条，原书 pp.41–43）",
+      "> - 讲：逻辑等价 · 德摩根律 · 例 1.5.1 · 定理 1.5.2 · 永真式与矛盾式",
+    ].join("\n");
+    const result = outlineBoxCovers(reply, OUTLINE_NEEDLES, 4);
+    expect(result.pass).toBe(true);
+    expect(result.detail).toContain("命中 5/6");
     expect(result.detail).toContain("Tautolog");
   });
 

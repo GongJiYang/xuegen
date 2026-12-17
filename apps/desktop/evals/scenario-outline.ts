@@ -21,12 +21,12 @@ import { miniEppPages, syntheticStyledPdf } from "./synthetic-book.js";
 
 const COURSE_SLUG = "discrete-math-epp";
 const BOOK_SLUG = "epp-mini";
-const OUTLINE_NEEDLES = [
+export const OUTLINE_NEEDLES = [
   "Logical Equivalence|逻辑等价",
   "De Morgan|德摩根",
   "1.5.1",
   "1.5.2",
-  "Tautolog|重言",
+  "Tautolog|重言|永真",
   "1.5.3",
 ];
 
