@@ -14,6 +14,7 @@ const ctx: SessionListContext = {
   courseSessions: {},
   bookSessions: {},
   bookShorts: {},
+  liveBookShorts: {},
   courseNames: {},
   lessons: {},
 };

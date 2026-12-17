@@ -17,6 +17,7 @@ export interface CheckResult {
 export interface RunLike {
   record: RunRecord | null;
   answer?: string;
+  turnText?: string;
   timedOut: boolean;
 }
 

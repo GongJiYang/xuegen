@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
-import { useSessionTerms } from "./use-session-terms.js";
-import type { TermIndex } from "./term-index.js";
+import { useSessionGlossaries } from "./use-session-terms.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../client.js", () => ({ data: clientMock.data }));
@@ -29,12 +28,12 @@ function glossary(subject: string, name: string): DomainGlossary {
   };
 }
 
-let captured: TermIndex | null = null;
+let captured: DomainGlossary[] | null = null;
 
 function Harness({ ids }: { ids: readonly string[] }) {
-  const index = useSessionTerms(ids);
+  const loaded = useSessionGlossaries(ids);
   useEffect(() => {
-    captured = index;
+    captured = loaded;
   });
   return null;
 }
@@ -50,14 +49,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("useSessionTerms", () => {
-  it("merges the glossaries of every subject", async () => {
+describe("useSessionGlossaries", () => {
+  it("loads every subject's glossary", async () => {
     clientMock.data.mockImplementation((request: { subject: string }) =>
       Promise.resolve({ ok: true, data: glossary(request.subject, `${request.subject}术语`) }),
     );
     render(<Harness ids={["session-a", "session-b"]} />);
     await act(async () => {});
-    expect([...(captured?.byKey.keys() ?? [])].sort()).toEqual(["session-a术语", "session-b术语"]);
+    expect((captured ?? []).map((item) => item.subject)).toEqual(["session-a", "session-b"]);
     expect(clientMock.data).toHaveBeenCalledTimes(2);
   });
 
@@ -69,7 +68,7 @@ describe("useSessionTerms", () => {
     );
     render(<Harness ids={["session-fail", "session-ok"]} />);
     await act(async () => {});
-    expect([...(captured?.byKey.keys() ?? [])]).toEqual(["session-ok术语"]);
+    expect((captured ?? []).map((item) => item.subject)).toEqual(["session-ok"]);
   });
 
   it("does not request the same subject again when the ids stay the same", async () => {

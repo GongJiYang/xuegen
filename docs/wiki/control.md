@@ -129,12 +129,12 @@ order: 20
 
 ## 周核实行
 
-**在哪、怎么用**：整合日的今日卡「上课」组，每门主课一行「{课} · 周核实」（`strings.control.card.verifyRow`）。还没开始时右边「开始 →」（`verify`，副行「逐项核对本周学的」`verifySub`）；今天已经发过核实但还没收课，右边「回到核实 →」（`verifyBack`，副行「进行中 · 在会话里收课才算做完」`verifyInProgress`）；课程页的周核实任务已勾，右边「已收课」（`verifyDone`）和「回到会话 →」（`verifyBackSession`）。
-**会发生什么**：点「开始 →」切到这门课的会话，发一条周核实提示词（`strings.cycle.verifyPrompt`，带 `verify` 标记）；点「回到核实 →」也切回该课会话。收课、勾掉课程页的周核实任务后，这一行才变成「已收课」。
+**在哪、怎么用**：整合日的今日卡「上课」组，每门主课一行「{课} · 周核实」（`strings.control.card.verifyRow`）。还没开始时右边「开始 →」（`verify`，副行「逐项核对本周学的」`verifySub`）；今天已经开过核实会话但还没写完记录，右边「回到核实 →」（`verifyBack`，副行「进行中 · 在会话里收课才算做完」`verifyInProgress`）；课程页已经记下这一周的周核实做完，右边「已收课」（`verifyDone`）和「回到会话 →」（`verifyBackSession`）。
+**会发生什么**：点「开始 →」切到这门课的会话，发一条周核实提示词（`strings.cycle.verifyPrompt`，带 `verify` 标记）；点「回到核实 →」也切回该课会话。收课时按周核实流程写一条记录（正文第一行 `完成：周核实W<n>`）、并给课程页的周核实任务打勾，这一行才变成「已收课」。
 **规则与限制**：
-- 只在整合日出现（`day.type !== "整合"` 直接返回空），每门 `role === "main"` 的课一行（`apps/desktop/src/renderer/core/board/control-card.ts:165-188`）。
-- 「已收课」看的是课程页的周核实任务是否勾上（`verifyDone`），不是设置里的标记（`apps/desktop/src/renderer/core/board/control-card.ts:171`）。
-- 「进行中」看设置 `verifiedOn[slug]` 是否等于今天；今天发过核实才记这个值（`apps/desktop/src/renderer/core/board/control-card.ts:172`、`apps/desktop/src/renderer/core/board/use-course-sessions.ts:184-189`）。
+- 只在整合日出现（`day.type !== "整合"` 直接返回空），每门 `role === "main"` 的课一行（`apps/desktop/src/renderer/core/board/control-card.ts:165-190`）。
+- 「已收课」以记录为准：课程页 Learning Record 里有 `完成：周核实W<n>`（n 是这一天的周期周号，归档行里带的也算），或者老课程页的周核实任务还勾着（`verifyDone`，`apps/desktop/src/renderer/core/board/planbook-items.ts:195-200`）。
+- 「进行中」看今天的会话：`sessions.studied` 里这门课今天的 `action` 是 `verify`（今天点过一次核实）就是进行中，不再读设置（`apps/desktop/src/renderer/core/board/control-card.ts:175-177`、`apps/desktop/src/renderer/core/board/use-studied.ts`）。
 - 已发过的同一条核实提示词不重发，只切回会话（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:43-56,190-192`）。
 
 **背后是谁**：今日卡 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；核实提示词 [core/board/use-shell-panels.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shell-panels.ts)；数据种类 `cycle.day`、`courses.list`；技能 [skills/course](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)。

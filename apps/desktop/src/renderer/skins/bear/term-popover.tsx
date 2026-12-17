@@ -92,7 +92,7 @@ export function TermPopover({ pane }: { pane: RefObject<HTMLElement | null> }): 
       clearHide();
       const key = element.dataset["term"];
       if (key === undefined) return;
-      const info = lookupRef.current(key);
+      const info = lookupRef.current(key, element.dataset["subject"] ?? null);
       if (info === null) return;
       if (activeRef.current !== null && activeRef.current !== element) {
         activeRef.current.removeAttribute("data-open");

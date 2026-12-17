@@ -5,6 +5,7 @@ import type { PinBoard } from "../chat/pin-board.js";
 import { termStrings } from "./strings.js";
 import { buildTermIndex } from "./term-index.js";
 import { termsTabView } from "./terms-view.js";
+import type { AnswerScope } from "./answer-subjects.js";
 
 function term(name: string): DomainTerm {
   return {
@@ -77,5 +78,36 @@ describe("termsTabView", () => {
     expect(view.used).toEqual([]);
     expect(view.empty).toBe(termStrings.empty);
     expect(view.label).toBe("术语 0");
+  });
+});
+
+describe("termsTabView — 总控按每条回答挑科目", () => {
+  function glossaryOf(subject: string, title: string, terms: string[]): DomainGlossary {
+    return {
+      subject,
+      title,
+      summary: null,
+      groups: [],
+      other: terms.map((name) => ({ ...term(name), path: `/wiki/${subject}/${name}.md`, page: name })),
+    };
+  }
+
+  const SCOPE: AnswerScope = {
+    glossaries: [glossaryOf("jia", "科目甲", ["实现", "接口"]), glossaryOf("yi", "科目乙", ["实现", "谓词"])],
+    names: { jia: ["科目甲"], yi: ["科目乙"] },
+  };
+
+  it("只列被标出来的术语，未讲到的科目不进页签", () => {
+    const view = termsTabView(
+      [
+        assistant("JEPA 论文里的实现思路。"),
+        assistant("科目乙里讲谓词，也讲实现。"),
+      ],
+      null,
+      null,
+      SCOPE,
+    );
+    expect(view.used.map((info) => info.term)).toEqual(["谓词", "实现"]);
+    expect(view.used.every((info) => info.subjectId === "yi")).toBe(true);
   });
 });

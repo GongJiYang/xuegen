@@ -32,9 +32,10 @@ order: 40
 
 **规则与限制**：
 - 「今日要点」标题写「今日要点 · 课程短名 课次」，4–8 条，每条一行术语加定义；同一节课只出一个框（`skills/teach/SKILL.md:94-103`）。
+- **讲课清单**（#554）：开课时 `skills/reading/lesson-outline.mjs` 从原书 PDF 抽出这节课的小标题、例题、定理、定义（带书内页码），随开课信息交给学根。学根在今日要点框后面出一个「讲课清单」框（`> [!todo]`），每条标「讲 / 略讲 / 不讲（理由）」：完成条件要用的条目不能标不讲，定义和定理至少略讲，讲法可以压缩，知识点不省；顺序可以改、几条可以并讲，但要在框里写明。每讲一块之前先读原书那几页，讲完在回复最后一行写「讲完：… · 下一条：…」。清单比一节课能讲的多时，开场说清今天大概讲到哪。还没讲过的方法不出要你作答的题。抽不出清单时（没链书、不是 PDF、本机没有 `pdftohtml`），学根自己读原书列，或者照常讲（`skills/teach/SKILL.md`「讲课清单」）。
 - 「检查理解」一题一个 `> [!question]` 框，框里只放题干、不放答案；题卡按钮是「去回答」（答过「看批改」），提示、跳过、追问都在右侧答题栏里（`skills/teach/SKILL.md:104-115`）。
 - 陪读（书房导读、课后读、自读）不出检查理解题，只帮用户读懂那几页——括号里这三个叫法是技能原文，照抄（`skills/teach/SKILL.md:109`）。
-- 讲到一个完整的关键关系就停，没有字数和段数限制；说「继续」就接着讲下一个，不停下来等答题；说过「别出题」本会话不主动出题。出题在关键关系讲完、或回答显示没把握时，一次 1–2 道；按答题表现加快或放慢、回退一步换讲法。冲突时的优先级：事实与安全 > 用户当场的要求 > 课程与偏好 > 技能默认 > 界面格式（`skills/teach/SKILL.md`「规则冲突时听谁的」「讲解」「检验」「按表现调整」）。开课第一条回复最多一道回忆题，答完或直接说「继续」都行；上次欠下的补写、验收题等讲到相关内容后再出。开课不念排期内部情况，只在今天要上的内容因此变了时说一句；界面加的「先重读课程页」提示，学根静默照做、不汇报，且只在课程页在你最后一次说话之后真的改过时才加（`skills/course/SKILL.md`「以文件为准」「开课顺序」、`core/board/session-freshness.ts` `needsRefresh`）。
+- 讲到一个完整的关键关系就停，没有字数和段数限制；说「继续」就接着讲下一个，不停下来等答题；说过「别出题」本会话不主动出题。出题在关键关系讲完、或回答显示没把握时，一次 1–2 道；按答题表现加快或放慢、回退一步换讲法。冲突时的优先级：事实与安全 > 用户当场的要求 > 课程与偏好 > 技能默认 > 界面格式（`skills/teach/SKILL.md`「规则冲突时听谁的」「讲解」「检验」「按表现调整」）。开课第一条回复最多一道回忆题，答完或直接说「继续」都行；上次欠下的补写、验收题等讲到相关内容后再出。课程页「下次起点」写了几道补缺口的题也一样，学根照样只出一道，其余讲到相关内容再出，补问时换数字或换对象、不出原题。开课不念排期内部情况，只在今天要上的内容因此变了时说一句；界面加的「先重读课程页」提示，学根静默照做、不汇报，且只在课程页在你最后一次说话之后真的改过时才加（`skills/course/SKILL.md`「以文件为准」「开课顺序」、`core/board/session-freshness.ts` `needsRefresh`）。
 - 字符图放在 ` ```text ` 围栏里，画完必须跑 `diagram-check.mjs` 校验；节点超过 6 个或连线会交叉时改用 mermaid（`skills/diagram/SKILL.md:10,22,33,46-51`）。
 - 讲课阶段不写任何库文件（`skills/course/SKILL.md:42`）。
 
@@ -47,12 +48,14 @@ order: 40
 
 **点「下课」会怎样**：界面先用脚本写好一条学习记录骨架（`### <日期>-NN（下课：D5 · 小结待写）`）并让 jj 记一笔「下课」，马上把带 `⟦xuegen:close-finish⟧` 的一句发给学根。学根在后台照 course 技能「下课之后」补完：按证据决定勾不勾（完成条件没满足就不勾，记录里写清还差什么）、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」规则，只列不写）。补完在后台做，可以直接切去别的会话，切会话不打断。对话里留一张「下课了 · D5」卡（`bear/end-card.tsx`、`core/chat/end-results.ts`）：已记下的时间、下一节，以及学根补完没有。
 
-**会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（勾、`Learning Record`、`Today`、`Next Session`、`Key Facts` 当前周）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
+**会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（勾、`Learning Record`、`Today`、`Next Session`、`Key Facts` 当前周）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板，库里有书房时同时重画书房索引 `wiki/shelf/index.md`。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
 
 **规则与限制**：
 - 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
 - `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
+- `wiki/index.md` 不能删条目和标题，条目后面的说明可以改（日期、课次数写错了就改对）（`skills/course/close/rules.mjs`）。
 - 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。
+- 有讲课清单的课，收课时先核对：逐条看讲了 / 略讲了 / 没讲，写进学习记录的「清单：」一行（没有这一行 `check` 不让提交）。完成条件用到的条目没讲到，这节不打勾，没讲的写进下次起点。今日要点和课上给的定义、定理、公式会回原书那一页对一次，对不上的写「更正：」一行，概念页按原书写，收课回复里会告诉你（`skills/course/SKILL.md`「核对讲课清单与原书」、`close/rules.mjs` `checkOutlineLine`）。
 - 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
 - 写完这次记录后 `Learning Record` 超过 2 条就 `archive`，多出的整条挪进按月归档（`skills/course/close/archive.mjs`、`skills/course/references/close.md:28`）。
 - 概念页写 4–8 个本次术语，已有同名页就补充不重建（`skills/course/SKILL.md:42`）。
@@ -157,13 +160,13 @@ order: 40
 
 **在哪、怎么用**：整合日在今天页焦点块里，每门主课一行「{课}：本周 n/m」（`strings.cycle.verifyRow`）加「核实 →」（`cycle.verify`）；总控今日卡也有核实行：未开始显示「开始 →」（`control.card.verify`），开始过但没收课显示「回到核实 →」（`verifyBack`）和「进行中 · 在会话里收课才算做完」（`verifyInProgress`），已收课显示「已收课」（`verifyDone`）加「回到会话 →」（`verifyBackSession`）。
 
-**会发生什么**：点「核实 →」切到这门课的会话，发一条核实提示词（`strings.cycle.verifyPrompt`，带课程文件位置，消息折叠成「周核实」）。学根按周核实流程出 2–3 道无提示题，核对完再在会话里收课；收课后本周这条「周核实」任务打勾，今日卡才算做完。界面会记住哪门课的核实是今天开的，用来区分「回到核实」和「开始」。
+**会发生什么**：点「核实 →」切到这门课的会话，发一条核实提示词（`strings.cycle.verifyPrompt`，带课程文件位置，消息折叠成「周核实」）。学根按周核实流程出 2–3 道无提示题，核对完再在会话里收课；收课时写一条「周核实 Wn」记录（正文第一行 `完成：周核实W<n>`，n 是周期第几周）并给本周这条「周核实」任务打勾，今日卡才算做完。今天点过核实、记录还没写，界面读作「进行中」，用来区分「回到核实」和「开始」。
 
 **规则与限制**：
 - 只对主课做周核实（`skills/course/SKILL.md:69`）。
 - 出的是无提示题，覆盖本周最核心的关系，不用讲解代替出题（`skills/course/references/weekly-check.md:1-6`）。
-- 「已收课」只来自课程页里这条「周核实」任务被勾上；今天点了核实不等于做完（`apps/desktop/src/renderer/core/board/control-card.ts:172` 起）。
-- 今日卡和这里显示同一套状态，判断来源是设置里的 `verifiedOn`（`apps/desktop/src/renderer/core/board/control-card.ts:118-119`，设置值由 `apps/desktop/src/renderer/App.tsx:180` 传入）。
+- 「已收课」以记录为准：课程页 Learning Record 里有 `完成：周核实W<n>`（老课程页的周核实任务还勾着也算）；今天点了核实不等于做完（`apps/desktop/src/renderer/core/board/planbook-items.ts:195-200`）。
+- 「进行中」看今天的会话有没有这门课的核实（`sessions.studied` 的 `action` 是 `verify`），不看设置；周核实不再往 `desktop.json` 写标记（`apps/desktop/src/renderer/core/board/control-card.ts:175-177`）。
 
 **背后是谁**：界面 [bear/cycle-today.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/cycle-today.tsx)、[bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)、[bear/today-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/today-panel.tsx)；消息与状态 [core/board/use-shell-panels.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-shell-panels.ts)、[core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；技能 [skills/course/references/weekly-check.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/references/weekly-check.md)。
 **相关**：[收课](#收课) · [开课](#开课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

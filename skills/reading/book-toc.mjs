@@ -10,7 +10,7 @@ function linesOf(body) {
   return Array.isArray(body) ? body : String(body ?? "").split("\n");
 }
 
-function parseEntry(text) {
+export function parseEntry(text) {
   const match = text.match(ENTRY_RE);
   if (match === null) return null;
   const pages = match[3].trim().match(PAGES_RE);

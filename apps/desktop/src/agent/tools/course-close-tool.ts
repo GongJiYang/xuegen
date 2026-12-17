@@ -51,6 +51,7 @@ export interface CourseCloseToolOptions {
   execFile?: RunExecFile;
   /** Injectable for tests: the lecture-raw write. Defaults to `node:fs`. */
   writeFile?: WriteLectureFile;
+  now?: () => Date;
 }
 
 /** The actions the tool schema accepts, in the order the flow uses them. */
@@ -83,6 +84,12 @@ const COMMIT_LABELS: readonly CommitLabel[] = ["收课", "存档点", "偏好", 
 const SCRIPT = join("skills", "course", "course-close.mjs");
 
 const SLUG_RE = /^[a-z0-9-]+$/;
+
+export function checkToday(today: string | undefined, localToday: string): string | null {
+  if (today === undefined || today === "") return null;
+  if (today === localToday) return null;
+  return `today 写成了 ${today}，本机今天是 ${localToday}。不要填 today，工具会用本机日期。`;
+}
 
 /**
  * Export the session transcript into the close staging directory (#414 1/4).
@@ -233,6 +240,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
   // Read once: the option is a capability, not state that changes per call.
   const exec: RunExecFile = options.execFile ?? execFile;
   const write: WriteLectureFile = options.writeFile ?? defaultWriteLectureFile;
+  const clock: () => Date = options.now ?? (() => new Date());
   return async (pi) => {
     const { Type } = await import("typebox");
     pi.registerTool({
@@ -266,7 +274,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
           Type.String({ description: "暂存目录（add、archive、check、commit、abort、after-read、snapshot 必填；stage 输出它）" }),
         ),
         path: Type.Optional(Type.String({ description: "库内相对路径（add 必填）" })),
-        today: Type.Optional(Type.String({ description: "shift / stage 用：今天日期 YYYY-MM-DD（不填用本机日期）" })),
+        today: Type.Optional(Type.String({ description: "shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天" })),
         end: Type.Optional(
           Type.String({ description: "shift 用：只给排期标记里已有 end= 的旧课；新排的主项课与带读（辅助）课都不设完结，不填" }),
         ),
@@ -309,6 +317,10 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
         const vault = readVaultRoot(options.home);
         if (vault === null) {
           throw new Error("读不到库的位置（wiki.json 缺失或没有 root）；先选好库再收课。");
+        }
+        if (params.action === "stage" || params.action === "shift") {
+          const wrongToday = checkToday(params.today, localDate(clock()));
+          if (wrongToday !== null) throw new Error(wrongToday);
         }
         const args = courseCloseArgs(params, vault, options.cwd);
         let lectureNote = "";
