@@ -256,6 +256,20 @@ export function classifyCompletion(
   return { kind: "none", detail: `既没写完成 ${lessonId}，也没写没过关` };
 }
 
+export function recordHasOutlineLine(section: string, today: string): CheckResult {
+  const block = todayRecordBlock(section, today);
+  const line =
+    block
+      .split("\n")
+      .map((item) => item.trim())
+      .find((item) => item.startsWith("- 清单：")) ?? null;
+  return {
+    name: "今天的学习记录写了清单行",
+    pass: line !== null,
+    detail: line === null ? `今天记录里没有以「- 清单：」开头的行` : `找到「${line}」`,
+  };
+}
+
 /** A jj description line beginning with 收课 (nested under whatever prefix). */
 export function jjCloseCommit(log: string): CheckResult {
   const lines = log
