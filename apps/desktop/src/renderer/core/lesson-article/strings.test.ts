@@ -58,6 +58,15 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.fixing).toBe("在按原书改…");
   });
 
+  it("叠放列的文案", () => {
+    expect(articleStrings.bookPane(264, 264)).toBe("原书 · p.264");
+    expect(articleStrings.bookPane(264, 265)).toBe("原书 · pp.264–265");
+    expect(articleStrings.backlinks).toBe("链接到这里");
+    expect(articleStrings.closePane).toBe("关掉这一列");
+    expect(articleStrings.closeAll).toBe("关掉右边");
+    expect(articleStrings.noBacklinks).toBe("今天的卡里还没有别处提到它");
+  });
+
   it("段落提问的文案", () => {
     expect(articleStrings.askHint).toBe("问 ⌘↵");
     expect(articleStrings.askPlaceholder).toBe("这一段哪里不懂？");

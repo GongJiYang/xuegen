@@ -1,6 +1,12 @@
 export const articleStrings = {
   cardLabel: (n: number) => `第 ${n} 张`,
   pages: (from: number, to: number) => (from === to ? `原书 p.${from}` : `原书 pp.${from}–${to}`),
+  bookPane: (from: number, to: number) =>
+    from === to ? `原书 · p.${from}` : `原书 · pp.${from}–${to}`,
+  backlinks: "链接到这里",
+  closePane: "关掉这一列",
+  closeAll: "关掉右边",
+  noBacklinks: "今天的卡里还没有别处提到它",
   earlier: (n: number) => `前 ${n} 张`,
   next: "下一张 →",
   writing: "在写下一张…",

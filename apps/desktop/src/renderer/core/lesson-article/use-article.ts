@@ -7,6 +7,7 @@ import { articleStrings } from "./strings.js";
 import { useCardChecks, type CardChecks } from "./use-card-checks.js";
 import { useLessonAsks, type LessonAsks } from "./use-lesson-asks.js";
 import { useReviews, type Reviews } from "./use-reviews.js";
+import { useStack, type StackState } from "./use-stack.js";
 
 export interface ArticleState {
   view: ArticleView | null;
@@ -14,6 +15,7 @@ export interface ArticleState {
   checks: CardChecks;
   asks: LessonAsks;
   reviews: Reviews;
+  stack: StackState;
   next(): void;
   show(n: number): void;
 }
@@ -41,6 +43,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const checks = useCardChecks(sessionKey);
   const asks = useLessonAsks(sessionKey, null);
   const reviews = useReviews(cards, sessionKey, null);
+  const stack = useStack(sessionKey);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const switched = lastSessionKey !== sessionKey;
 
@@ -139,6 +142,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     checks,
     asks,
     reviews,
+    stack,
     next,
     show,
   };
