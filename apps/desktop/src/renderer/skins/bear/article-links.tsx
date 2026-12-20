@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useMemo, type JSX, type MouseEvent, type R
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { paneKey, type PaneTarget } from "../../core/lesson-article/stack.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import { planTerms } from "../../core/terms/mark-terms.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
@@ -53,7 +53,7 @@ export function termClickTarget(found: HTMLElement): PaneTarget | null {
   return { kind: "term", term, subject: found.dataset["subject"] ?? null };
 }
 
-export function articleCardClick(article: ArticleState, event: MouseEvent<HTMLElement>): void {
+export function articleCardClick(article: NodeArticle, event: MouseEvent<HTMLElement>): void {
   const found = event.target instanceof Element ? event.target.closest(".xg-term") : null;
   if (!(found instanceof HTMLElement)) return;
   const target = termClickTarget(found);
@@ -67,7 +67,7 @@ export function ArticlePages({
   article,
   pages,
 }: {
-  article: ArticleState;
+  article: NodeArticle;
   pages: { from: number; to: number };
 }): JSX.Element {
   const target: PaneTarget = { kind: "book", from: pages.from, to: pages.to };

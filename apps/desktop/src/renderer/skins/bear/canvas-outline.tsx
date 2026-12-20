@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useState, type JSX } from "react";
+import { Fragment, memo, useCallback, useState, type JSX } from "react";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { clip } from "@shared/clip.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
@@ -61,7 +61,7 @@ function kidLabel(node: Exclude<CanvasNodeView, { kind: "card" | "root" }>): str
   return `笔记 ${body.trim() === "" ? canvasStrings.emptyNote : short(body)}`;
 }
 
-export function CanvasOutline({
+export const CanvasOutline = memo(function CanvasOutline({
   nodes,
   total,
   selected,
@@ -166,4 +166,4 @@ export function CanvasOutline({
       )}
     </nav>
   );
-}
+});

@@ -9,6 +9,7 @@ import type { ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import { useArticle } from "../../core/lesson-article/use-article.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type * as CanvasViewParts from "./canvas-view-parts.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
@@ -464,6 +465,32 @@ describe("CanvasView", () => {
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(h.nodeRendersById["card:1"]).toBe(1);
     expect(h.nodeRendersById["card:3"]).toBe(1);
+    expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
+  });
+
+  it("用真实 useArticle 时点目录只有新旧选中节点的内容重画", () => {
+    stubReducedMotion(true);
+    const messages = messagesOf(cardView(1), cardView(2), cardView(3));
+    function LiveCanvas(): ReactNode {
+      const article = useArticle(messages, { prefetch: false });
+      return <CanvasView article={article} renderMessage={() => null} />;
+    }
+    const { container } = render(<LiveCanvas />);
+    measure({
+      "card:1": { w: 640, h: 300 },
+      "card:2": { w: 640, h: 300 },
+      "card:3": { w: 640, h: 300 },
+    });
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:3"] .bear-node-title')!);
+    h.nodeRendersById = {};
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
+    expect(h.nodeRendersById["card:1"]).toBe(1);
+    expect(h.nodeRendersById["card:3"]).toBe(1);
+    expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
+    h.nodeRendersById = {};
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[2]!);
+    expect(h.nodeRendersById["card:3"]).toBe(1);
+    expect(h.nodeRendersById["card:1"]).toBe(1);
     expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
   });
 

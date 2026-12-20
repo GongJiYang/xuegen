@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion, type Transition } from "moti
 import type { LessonReview } from "@shared/lesson-calls.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ReviewState } from "../../core/lesson-article/use-reviews.js";
 
 const DOUBT_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
@@ -58,7 +58,7 @@ export function ReviewBadge({ state }: { state: ReviewState }): JSX.Element | nu
   );
 }
 
-export function DoubtBox({ article, card }: { article: ArticleState; card: ArticleCard }): JSX.Element {
+export function DoubtBox({ article, card }: { article: NodeArticle; card: ArticleCard }): JSX.Element {
   const reduceMotion = useReducedMotion() === true;
   const [fixingId, setFixingId] = useState<string | null>(null);
   const reviewState = article.reviews.stateOf(card);

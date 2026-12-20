@@ -2,7 +2,7 @@ import { useState, type JSX } from "react";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { ArticleNote } from "../../core/lesson-article/layout.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import { Markdown } from "./content.js";
 
@@ -12,7 +12,7 @@ export function AskThread({
   paragraph,
   notes,
 }: {
-  article: ArticleState;
+  article: NodeArticle;
   card: ArticleCard;
   paragraph: number;
   notes: ParagraphAsk[];

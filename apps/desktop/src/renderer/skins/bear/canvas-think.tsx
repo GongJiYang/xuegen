@@ -3,7 +3,7 @@ import type { Root as HastRoot, RootContent } from "hast";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { CheckStatus } from "../../core/lesson-article/card-check.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import { Markdown } from "./content.js";
@@ -27,7 +27,7 @@ export function CanvasThink({
   article,
   card,
 }: {
-  article: ArticleState;
+  article: NodeArticle;
   card: ArticleCard;
 }): JSX.Element | null {
   const question = card.card.check ?? null;

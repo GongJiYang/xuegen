@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import { edgePath } from "../../core/lesson-canvas/edges.js";
 import type { CanvasEdgeView, CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
@@ -165,7 +165,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
   onEditNote,
   onRemove,
 }: {
-  article: ArticleState;
+  article: NodeArticle;
   node: CanvasNodeView;
   card: ArticleCard | undefined;
   selected: boolean;

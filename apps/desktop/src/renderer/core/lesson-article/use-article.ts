@@ -25,6 +25,8 @@ export interface ArticleState {
   focus(n: number): void;
 }
 
+export type NodeArticle = Pick<ArticleState, "checks" | "asks" | "reviews" | "stack">;
+
 function firstCardIndex(messages: readonly ChatMessage[]): number {
   return messages.findIndex(
     (message) =>
@@ -68,7 +70,10 @@ export function useArticle(
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const switched = lastSessionKey !== sessionKey;
 
-  const view = cards.length === 0 ? null : articleView(cards, currentN);
+  const view = useMemo(
+    () => (cards.length === 0 ? null : articleView(cards, currentN)),
+    [cards, currentN],
+  );
   const currentCardN = view?.current?.card.n ?? null;
   const lastMessage = messages[messages.length - 1];
 
@@ -151,7 +156,7 @@ export function useArticle(
     ask.send(nextMessage(checks));
   }, [ask, checks, requestKey]);
 
-  const next = (): void => {
+  const next = useCallback((): void => {
     if (view === null) return;
     const target = nextCardN(view);
     if (target !== null) {
@@ -170,12 +175,15 @@ export function useArticle(
     setSentAt(messages.length);
     setAutoSendN(null);
     ask.send(nextMessage(checks));
-  };
+  }, [ask, checks, messages.length, pending, view]);
 
-  const show = (n: number): void => {
-    if (!cards.some((entry) => entry.card.n === n)) return;
-    setCurrentN(n);
-  };
+  const show = useCallback(
+    (n: number): void => {
+      if (!cards.some((entry) => entry.card.n === n)) return;
+      setCurrentN(n);
+    },
+    [cards],
+  );
 
   const focus = useCallback(
     (n: number): void => {

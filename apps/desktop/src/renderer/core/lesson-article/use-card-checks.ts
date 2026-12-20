@@ -215,5 +215,8 @@ export function useCardChecks(sessionKey: string | null): CardChecks {
     return report;
   }, [active, sessionKey, write]);
 
-  return { get, setDraft, submit, hint, skip, takeReport };
+  return useMemo(
+    () => ({ get, setDraft, submit, hint, skip, takeReport }),
+    [get, hint, setDraft, skip, submit, takeReport],
+  );
 }

@@ -328,6 +328,18 @@ describe("useArticle — 页边问答挂到提问时正在读的卡", () => {
     expect(result.current.focusN).toBeNull();
   });
 
+  it("focus(n) 前后 view 是同一个引用", () => {
+    const messages = messagesOf(1, 2, 3);
+    const { result } = renderHook(
+      () => useArticle(messages, { prefetch: false }),
+      { wrapper: makeWrapper(vi.fn()) },
+    );
+    const before = result.current.view;
+    act(() => result.current.focus(1));
+    expect(result.current.focusN).toBe(1);
+    expect(result.current.view).toBe(before);
+  });
+
   it("focus 只接受已交的卡号，切会话清空", () => {
     const { result, rerender } = renderHook(
       ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { prefetch: false }),

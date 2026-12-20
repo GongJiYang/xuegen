@@ -23,6 +23,7 @@ import {
   useCanvasGo,
   useCanvasSizing,
   useCanvasWheel,
+  useNodeArticle,
 } from "./canvas-view-hooks.js";
 import {
   CARD_WIDTH,
@@ -68,6 +69,7 @@ export function CanvasView({
     [attach],
   );
   useTermToStack(article, termClickRef);
+  const nodeArticle = useNodeArticle(article);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(null);
@@ -170,8 +172,6 @@ export function CanvasView({
 
   if (article.view === null || article.view.current === null) return null;
 
-  const { openAsk, closeAsk, onSlotClick, onEditNote, onRemove } = actions;
-
   const zoomBy = (factor: number): void => {
     const viewport = viewportSize(viewportRef.current);
     animateTo(zoomAt(getView(), factor, { x: viewport.w / 2, y: viewport.h / 2 }));
@@ -225,18 +225,18 @@ export function CanvasView({
                 flash={flash === node.id}
                 selected={selected === node.id}
                 onMeasure={measure}
-                onClick={onSlotClick}
+                onClick={actions.onSlotClick}
               >
                 <CanvasNodeContent
-                  article={article}
+                  article={nodeArticle}
                   node={node}
                   card={node.kind === "ask" ? cardById.get(node.cardId) : undefined}
                   selected={selected === node.id}
                   color={store.state.colors[node.id] ?? null}
-                  onAsk={openAsk}
-                  onClose={closeAsk}
-                  onEditNote={onEditNote}
-                  onRemove={onRemove}
+                  onAsk={actions.openAsk}
+                  onClose={actions.closeAsk}
+                  onEditNote={actions.onEditNote}
+                  onRemove={actions.onRemove}
                 />
               </NodeSlot>
             );

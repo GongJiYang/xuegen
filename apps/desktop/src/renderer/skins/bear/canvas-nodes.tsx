@@ -3,7 +3,7 @@ import type { CanvasColor, CanvasNote, NoteShape } from "@shared/lesson-canvas.j
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { ArticleNote } from "../../core/lesson-article/layout.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import { cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
@@ -57,7 +57,7 @@ export function CardNode({
   onAsk,
   color = null,
 }: {
-  article: ArticleState;
+  article: NodeArticle;
   card: ArticleCard;
   selected: boolean;
   onAsk?: (paragraph: number) => void;
@@ -130,7 +130,7 @@ export function AskNode({
   onClose,
   color = null,
 }: {
-  article: ArticleState;
+  article: NodeArticle;
   card: ArticleCard;
   paragraph: number;
   notes: ParagraphAsk[];

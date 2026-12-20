@@ -57,5 +57,8 @@ export function useStack(sessionKey: string | null): StackState {
     return links;
   }, [panes]);
 
-  return { panes, open, close, closeAll, activeLinks };
+  return useMemo(
+    () => ({ panes, open, close, closeAll, activeLinks }),
+    [activeLinks, close, closeAll, open, panes],
+  );
 }
