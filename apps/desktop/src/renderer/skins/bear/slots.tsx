@@ -47,7 +47,11 @@ import { ThreadEmpty } from "./thread-empty.js";
 import { TurnSteps } from "./turn-steps.js";
 import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
+import { articleCards } from "../../core/lesson-article/cards.js";
 import { useArticle } from "../../core/lesson-article/use-article.js";
+import { useLessonView } from "../../core/lesson-views/context.js";
+import { activeLessonView } from "../../core/lesson-views/registry.js";
+import { ArticleBlock } from "./article-block.js";
 import { ArticleColumn, type TermClick } from "./article-column.js";
 
 /**
@@ -105,7 +109,9 @@ export function Thread({
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
-  const article = useArticle(messages);
+  const lessonView = useLessonView();
+  const mode = activeLessonView(lessonView.prefs, articleCards(messages).length > 0);
+  const article = useArticle(messages, { prefetch: mode === "canvas" });
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
@@ -127,13 +133,13 @@ export function Thread({
   const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
-  const showStudy = todayCard === null && article.view === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
+  const showStudy = todayCard === null && mode === "chat" && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
-        {article.view !== null ? (
+        {mode === "canvas" ? (
           <ArticleColumn article={article} layout={article.layout} renderMessage={renderMessage} termClickRef={termClickRef} />
         ) : (
           <>
@@ -180,6 +186,7 @@ export function Thread({
                     >
                       {renderMessage(message, thinkingFor(messages, index, thinking))}
                     </div>
+                    {article.view?.current?.messageId === message.id && <ArticleBlock article={article} />}
                     {changeCard !== undefined && feed !== null && feed !== undefined && (
                       <ChangeRow card={changeCard} onUndo={feed.onUndo} />
                     )}
@@ -194,7 +201,7 @@ export function Thread({
             {messages.length > 0 && cardIndex === messages.length && card}
           </>
         )}
-        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} onTermClick={article.view !== null ? (term, subject, target) => termClickRef.current?.(term, subject, target) ?? false : undefined} />
+        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} onTermClick={mode === "canvas" ? (term, subject, target) => termClickRef.current?.(term, subject, target) ?? false : undefined} />
       </div>
       {showStudy && (
         <SideStudy

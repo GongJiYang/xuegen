@@ -139,6 +139,19 @@ describe("useArticle — 预先多写一张", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("prefetch 为 false 时不自动多写一张", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { prefetch: false }),
+      { initialProps: { messages: messagesOf(1) }, wrapper: makeWrapper(send) },
+    );
+    expect(send).not.toHaveBeenCalled();
+    rerender({ messages: messagesOf(1, 2) });
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.view?.current?.card.n).toBe(1);
+    expect(result.current.view?.ahead).toBe(1);
+  });
+
   it("StrictMode 下也只自动发一次", () => {
     const send = vi.fn();
     function Wrapper({ children }: { children: ReactNode }) {

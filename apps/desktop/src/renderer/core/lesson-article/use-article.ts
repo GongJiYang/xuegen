@@ -41,7 +41,10 @@ function nextMessage(checks: CardChecks): string {
 }
 
 /* eslint-disable react-hooks/refs */
-export function useArticle(messages: readonly ChatMessage[]): ArticleState {
+export function useArticle(
+  messages: readonly ChatMessage[],
+  options?: { prefetch?: boolean },
+): ArticleState {
   const cards = useMemo(() => articleCards(messages), [messages]);
   const [currentN, setCurrentN] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
@@ -114,7 +117,9 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     }
   }
 
+  const prefetch = options?.prefetch !== false;
   const canPrefetch =
+    prefetch &&
     !switched &&
     view !== null &&
     ask !== null &&

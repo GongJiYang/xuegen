@@ -11,6 +11,8 @@ import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { LessonAsks, ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
+import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
+import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import type { TermInfo, TermIndex } from "../../core/terms/term-index.js";
 import { ArticleBlock } from "./article-block.js";
@@ -568,5 +570,36 @@ describe("文章列接进 Thread", () => {
     expect(container.querySelector(".bear-article-title")?.textContent).toBe("第 1 张的标题");
     expect(container.querySelector(".bear-turn-part")).toBeNull();
     expect(container.querySelector(".bear-thread-wrap.has-study")).toBeNull();
+  });
+
+  it("对话式时画对话流与学习卡块，不画文章列", () => {
+    const messages = messagesOf(card(1, { title: "对话里的卡" }));
+    const control: LessonViewControl = {
+      prefs: readLessonViewPrefs({ lessonView: "chat" }),
+      setView: vi.fn(),
+      setLayout: vi.fn(),
+      setEnabled: vi.fn(),
+    };
+    const { container } = render(
+      <LessonViewContext.Provider value={control}>
+        <Thread
+          termReader={null}
+          header={null}
+          older={null}
+          messages={messages}
+          thinking={false}
+          noModels={false}
+          modelsReason={null}
+          intro={null}
+          systemNotes={[]}
+          activity={null}
+          pin={null}
+          renderMessage={(message) => <p>{message.id}</p>}
+        />
+      </LessonViewContext.Provider>,
+    );
+    expect(container.querySelector(".bear-article-layout")).toBeNull();
+    expect(container.querySelector(".bear-turn-part")).toBeTruthy();
+    expect(container.querySelector(".bear-article-title")?.textContent).toBe("对话里的卡");
   });
 });

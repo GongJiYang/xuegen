@@ -16,6 +16,8 @@ import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
 import { checkStrings } from "../../core/check/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
+import { useLessonView } from "../../core/lesson-views/context.js";
+import { lessonViewStrings } from "../../core/lesson-views/strings.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
 afterEach(cleanup);
@@ -341,5 +343,34 @@ describe("Bear Shell session shortcuts", () => {
     window.dispatchEvent(event);
     expect(onPick).toHaveBeenLastCalledWith("control");
     expect(event.defaultPrevented).toBe(true);
+  });
+});
+
+describe("Bear Shell · 上课视图偏好", () => {
+  it("provides skin lesson view prefs and writes changes back through onSkinOption", async () => {
+    const onSkinOption = vi.fn();
+    function Probe() {
+      const lessonView = useLessonView();
+      return (
+        <>
+          <span data-testid="view">{lessonView.prefs.view}</span>
+          <button type="button" onClick={() => lessonView.setView("chat")}>
+            {lessonViewStrings.views.chat.name}
+          </button>
+        </>
+      );
+    }
+    render(
+      <Shell
+        {...baseProps({
+          skinOptions: { lessonView: "canvas", lessonLayout: "scroll" },
+          onSkinOption,
+          children: <Probe />,
+        })}
+      />,
+    );
+    expect(screen.getByTestId("view").textContent).toBe("canvas");
+    await userEvent.click(screen.getByRole("button", { name: lessonViewStrings.views.chat.name }));
+    expect(onSkinOption).toHaveBeenCalledWith("lessonView", "chat");
   });
 });
