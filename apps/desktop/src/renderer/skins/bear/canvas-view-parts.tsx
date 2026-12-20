@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useRef,
   type CSSProperties,
@@ -13,7 +14,7 @@ import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { edgePath } from "../../core/lesson-canvas/edges.js";
 import type { CanvasEdgeView, CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import type { CanvasRect, CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasRect } from "../../core/lesson-canvas/viewport.js";
 import { AskNode, CardNode, NoteNode, QuestionNode } from "./canvas-nodes.js";
 
 export const CARD_WIDTH = 640;
@@ -58,7 +59,7 @@ export function releasePointer(event: ReactPointerEvent<HTMLDivElement>): void {
   if (typeof element.releasePointerCapture === "function") element.releasePointerCapture(event.pointerId);
 }
 
-export function NodeSlot({
+export const NodeSlot = memo(function NodeSlot({
   id,
   left,
   top,
@@ -101,7 +102,7 @@ export function NodeSlot({
       {children}
     </div>
   );
-}
+});
 
 export function drawEdges(
   edges: readonly CanvasEdgeView[],
@@ -150,7 +151,7 @@ export function drawEdges(
   return out;
 }
 
-export function CanvasNodeContent({
+export const CanvasNodeContent = memo(function CanvasNodeContent({
   article,
   node,
   card,
@@ -210,12 +211,8 @@ export function CanvasNodeContent({
     case "root":
       return null;
   }
-}
+});
 
 export function dragWorldPoint(from: CanvasPoint, dx: number, dy: number, scale: number): CanvasPoint {
   return { x: from.x + dx / scale, y: from.y + dy / scale };
-}
-
-export function viewTransform(view: CanvasView): string {
-  return `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
 }

@@ -9,6 +9,8 @@ import type { ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import type * as CanvasViewParts from "./canvas-view-parts.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
@@ -19,17 +21,46 @@ const h = vi.hoisted(() => ({
   dispatch: vi.fn(),
   error: null as string | null,
   state: { version: 1, positions: {}, colors: {}, notes: [], links: [] } as CanvasState,
+  nodeRenders: 0,
+  version: 0,
+  listeners: new Set<() => void>(),
 }));
 
-vi.mock("../../core/lesson-canvas/use-canvas-state.js", () => ({
-  useCanvasState: () => ({
-    state: h.state,
-    ready: true,
-    dispatch: h.dispatch,
-    saving: false,
-    error: h.error,
-  }),
-}));
+vi.mock("../../core/lesson-canvas/use-canvas-state.js", async () => {
+  const React = await import("react");
+  const subscribe = (listener: () => void) => {
+    h.listeners.add(listener);
+    return () => {
+      h.listeners.delete(listener);
+    };
+  };
+  const snapshot = () => h.version;
+  return {
+    useCanvasState: () => {
+      React.useSyncExternalStore(subscribe, snapshot);
+      return {
+        state: h.state,
+        ready: true,
+        dispatch: h.dispatch,
+        saving: false,
+        error: h.error,
+      };
+    },
+  };
+});
+
+vi.mock("./canvas-view-parts.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof CanvasViewParts>();
+  const React = await import("react");
+  const Actual = actual.CanvasNodeContent;
+  const Mocked = React.memo(function MockedCanvasNodeContent(
+    props: React.ComponentProps<typeof Actual>,
+  ) {
+    h.nodeRenders += 1;
+    return React.createElement(Actual, props);
+  });
+  return { ...actual, CanvasNodeContent: Mocked };
+});
 
 vi.mock("../../core/lesson-article/request.js", () => ({
   requestLessonCall: () => new Promise(() => undefined),
@@ -212,8 +243,16 @@ function failureMessage(): ChatMessage {
 beforeEach(() => {
   window.localStorage.clear();
   h.dispatch.mockReset();
+  h.dispatch.mockImplementation((action: CanvasAction) => {
+    if (action.type !== "move") return;
+    h.state = { ...h.state, positions: { ...h.state.positions, [action.id]: action.to } };
+    h.version += 1;
+    for (const listener of h.listeners) listener();
+  });
   h.error = null;
   h.state = emptyCanvasState();
+  h.nodeRenders = 0;
+  h.listeners.clear();
   FakeResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.stubGlobal("PointerEvent", TestPointerEvent);
@@ -386,6 +425,46 @@ describe("CanvasView", () => {
     expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(2));
     rerender(<CanvasView article={{ ...article, focusN: 1 }} renderMessage={() => null} />);
     expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(1));
+  });
+
+  it("连续滚轮与平移拖动不增加节点内容渲染次数", async () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = h.nodeRenders;
+    const beforeTransform = world.style.transform;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    for (let index = 0; index < 5; index += 1) {
+      fireEvent.wheel(canvas, { deltaX: 10, deltaY: 12, clientX: 100, clientY: 100 });
+    }
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 2, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 120, clientY: 110 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 140, clientY: 130 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 140, clientY: 130 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 220));
+    });
+    expect(h.nodeRenders).toBe(before);
+    expect(world.style.transform).not.toBe(beforeTransform);
+  });
+
+  it("拖节点过程中不重画节点内容，松手后只多一轮", () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 } });
+    const before = h.nodeRenders;
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const header = slot.querySelector<HTMLElement>(".bear-node-head")!;
+    fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(header, { pointerId: 1, clientX: 50, clientY: 30 });
+    fireEvent.pointerMove(header, { pointerId: 1, clientX: 90, clientY: 50 });
+    expect(h.nodeRenders).toBe(before);
+    expect(slot.style.left).toBe("140px");
+    expect(slot.style.top).toBe("100px");
+    fireEvent.pointerUp(header, { pointerId: 1, clientX: 90, clientY: 50 });
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "move", id: "card:1", to: { x: 140, y: 100 } });
+    expect(h.nodeRenders).toBe(before + 1);
   });
 
   it("保存出错时显示错误", () => {

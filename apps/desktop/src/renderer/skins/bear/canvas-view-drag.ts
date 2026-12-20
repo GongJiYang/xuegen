@@ -1,7 +1,16 @@
-import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
+import { VIEW_SETTLE_MS } from "../../core/lesson-canvas/use-live-view.js";
 import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { capturePointer, dragWorldPoint, releasePointer } from "./canvas-view-parts.js";
 
@@ -14,13 +23,13 @@ export type DragState =
       startY: number;
       from: CanvasPoint;
       id: string;
+      slot: HTMLElement | null;
       moved: boolean;
       point: CanvasPoint | null;
     };
 
 interface PointerOptions {
-  view: CanvasView;
-  setView: (view: CanvasView) => void;
+  live: LiveView;
   positions: ReadonlyMap<string, CanvasPoint>;
   dispatch: (action: CanvasAction) => void;
   stack: ArticleState["stack"];
@@ -38,24 +47,34 @@ export interface CanvasPointer {
 }
 
 export function useCanvasPointer({
-  view,
-  setView,
+  live,
   positions,
   dispatch,
   stack,
   selected,
   setSelected,
 }: PointerOptions): CanvasPointer {
-  const [override, setOverride] = useState<{ id: string; point: CanvasPoint } | null>(null);
+  const { get, set } = live;
   const [panning, setPanning] = useState(false);
   const dragRef = useRef<DragState | null>(null);
-  const pointOf = useCallback(
-    (id: string): CanvasPoint | undefined => {
-      if (override !== null && override.id === id) return override.point;
-      return positions.get(id);
+  const movingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointOf = useCallback((id: string): CanvasPoint | undefined => positions.get(id), [positions]);
+
+  useEffect(
+    () => () => {
+      if (movingTimerRef.current !== null) clearTimeout(movingTimerRef.current);
     },
-    [override, positions],
+    [],
   );
+
+  const markMoving = (element: HTMLElement): void => {
+    element.dataset.moving = "";
+    if (movingTimerRef.current !== null) clearTimeout(movingTimerRef.current);
+    movingTimerRef.current = setTimeout(() => {
+      movingTimerRef.current = null;
+      delete element.dataset.moving;
+    }, VIEW_SETTLE_MS);
+  };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
@@ -84,6 +103,7 @@ export function useCanvasPointer({
         startY: event.clientY,
         from: start,
         id,
+        slot,
         moved: false,
         point: null,
       };
@@ -95,7 +115,7 @@ export function useCanvasPointer({
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      from: view,
+      from: get(),
       moved: false,
     };
     setPanning(true);
@@ -110,12 +130,16 @@ export function useCanvasPointer({
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 3) return;
     drag.moved = true;
     if (drag.kind === "pan") {
-      setView({ x: drag.from.x + dx, y: drag.from.y + dy, scale: drag.from.scale });
+      set({ x: drag.from.x + dx, y: drag.from.y + dy, scale: drag.from.scale });
       return;
     }
-    const point = dragWorldPoint(drag.from, dx, dy, view.scale);
+    const point = dragWorldPoint(drag.from, dx, dy, get().scale);
     drag.point = point;
-    setOverride({ id: drag.id, point });
+    if (drag.slot !== null) {
+      drag.slot.style.left = `${point.x}px`;
+      drag.slot.style.top = `${point.y}px`;
+    }
+    markMoving(event.currentTarget);
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -128,7 +152,6 @@ export function useCanvasPointer({
       if (!drag.moved) setSelected(null);
       return;
     }
-    setOverride(null);
     if (drag.moved && drag.point !== null) {
       dispatch({ type: "move", id: drag.id, to: drag.point });
     } else if (!drag.moved) {

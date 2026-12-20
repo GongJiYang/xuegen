@@ -1,5 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
-import type { ArticleCard } from "../../core/lesson-article/cards.js";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
@@ -12,11 +11,19 @@ import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
-import { useCanvasViewport } from "../../core/lesson-canvas/use-view-animation.js";
+import { useLiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
-import { useCanvasFlash, useCanvasFocus, useCanvasFocusCard, useCanvasGo, useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
+import {
+  useCanvasActions,
+  useCanvasFlash,
+  useCanvasFocus,
+  useCanvasFocusCard,
+  useCanvasGo,
+  useCanvasSizing,
+  useCanvasWheel,
+} from "./canvas-view-hooks.js";
 import {
   CARD_WIDTH,
   CanvasNodeContent,
@@ -26,7 +33,6 @@ import {
   nodeWidth,
   parseOpenKey,
   viewportSize,
-  viewTransform,
 } from "./canvas-view-parts.js";
 
 export function CanvasView({
@@ -43,8 +49,24 @@ export function CanvasView({
   const sessionKey = ask?.messages[0]?.id ?? null;
   const sessionId = ask?.sessionId ?? null;
   const store = useCanvasState(sessionKey, true, sessionId);
-  const { view, setView, animateTo } = useCanvasViewport({ x: 0, y: 0, scale: 1 });
+  const live = useLiveView({ x: 0, y: 0, scale: 1 });
+  const { attach, get: getView, set: setView, animateTo } = live;
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const attachViewport = useCallback(
+    (element: HTMLDivElement | null) => {
+      viewportRef.current = element;
+      attach(worldRef.current, element);
+    },
+    [attach],
+  );
+  const attachWorld = useCallback(
+    (element: HTMLDivElement | null) => {
+      worldRef.current = element;
+      attach(element, viewportRef.current);
+    },
+    [attach],
+  );
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -94,14 +116,17 @@ export function CanvasView({
   );
   useCanvasFocusCard(selected, nodesById, article.focus);
   const pointer = useCanvasPointer({
-    view,
-    setView,
+    live,
     positions,
     dispatch: store.dispatch,
     stack: article.stack,
     selected,
     setSelected,
   });
+  const edgeNodes = useMemo(
+    () => drawEdges(graph.edges, pointer.pointOf, sizes, paragraphTops),
+    [graph.edges, pointer.pointOf, sizes, paragraphTops],
+  );
 
   useEffect(() => {
     if (fittedRef.current || graph.nodes.length === 0) return;
@@ -120,10 +145,9 @@ export function CanvasView({
     setPendingFocus(cardNodeId(maxCardN));
   }, [maxCardN]);
 
-  useCanvasWheel(viewportRef, view, setView);
+  useCanvasWheel(viewportRef, live);
   useCanvasFocus({
-    view,
-    animateTo,
+    live,
     pendingFocus,
     setPendingFocus,
     focusTextarea,
@@ -133,46 +157,22 @@ export function CanvasView({
     viewportRef,
   });
 
-  const goToNode = useCanvasGo({ view, animateTo, positions, sizes, viewportRef, setSelected, flashNode });
+  const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode });
+  const actions = useCanvasActions({
+    dispatch: store.dispatch,
+    setOpen,
+    setSelected,
+    setPendingFocus,
+    setFocusTextarea,
+  });
 
   if (article.view === null || article.view.current === null) return null;
 
-  const openAsk = (card: ArticleCard, paragraph: number): void => {
-    const key = `${card.card.n}:${paragraph}`;
-    setOpen((previous) => {
-      if (previous.has(key)) return previous;
-      const next = new Set(previous);
-      next.add(key);
-      return next;
-    });
-    const id = `ask:${card.card.n}:${paragraph}`;
-    setSelected(id);
-    setPendingFocus(id);
-    setFocusTextarea(id);
-  };
-
-  const closeAsk = (cardN: number, paragraph: number): void => {
-    const key = `${cardN}:${paragraph}`;
-    setOpen((previous) => {
-      if (!previous.has(key)) return previous;
-      const next = new Set(previous);
-      next.delete(key);
-      return next;
-    });
-    if (selected === `ask:${cardN}:${paragraph}`) setSelected(null);
-  };
-
-  const onSlotClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    if (target.closest("button, a, input, textarea, select") !== null) return;
-    const slot = target.closest<HTMLElement>("[data-node-slot]");
-    if (slot?.dataset.nodeSlot !== undefined) setSelected(slot.dataset.nodeSlot);
-  };
+  const { openAsk, closeAsk, onSlotClick, onEditNote, onRemove } = actions;
 
   const zoomBy = (factor: number): void => {
     const viewport = viewportSize(viewportRef.current);
-    animateTo(zoomAt(view, factor, { x: viewport.w / 2, y: viewport.h / 2 }));
+    animateTo(zoomAt(getView(), factor, { x: viewport.w / 2, y: viewport.h / 2 }));
   };
 
   const fitEverything = (): void => {
@@ -196,21 +196,17 @@ export function CanvasView({
     <ArticleContext.Provider value={article}>
       <div
         className="bear-canvas"
-        ref={viewportRef}
+        ref={attachViewport}
         tabIndex={-1}
         data-panning={pointer.panning ? "" : undefined}
-        style={{
-          backgroundSize: `${24 * view.scale}px ${24 * view.scale}px`,
-          backgroundPosition: `${view.x}px ${view.y}px`,
-        }}
         onPointerDown={pointer.onPointerDown}
         onPointerMove={pointer.onPointerMove}
         onPointerUp={pointer.onPointerUp}
         onKeyDown={pointer.onKeyDown}
       >
-        <div className="bear-canvas-world" style={{ transform: viewTransform(view) }}>
+        <div className="bear-canvas-world" ref={attachWorld}>
           <svg className="bear-canvas-edges" aria-hidden="true">
-            {drawEdges(graph.edges, pointer.pointOf, sizes, paragraphTops)}
+            {edgeNodes}
           </svg>
           {graph.nodes.map((node) => {
             const point = pointer.pointOf(node.id);
@@ -236,8 +232,8 @@ export function CanvasView({
                   color={store.state.colors[node.id] ?? null}
                   onAsk={openAsk}
                   onClose={closeAsk}
-                  onEditNote={(id, text) => store.dispatch({ type: "edit-note", id, text })}
-                  onRemove={(id) => store.dispatch({ type: "remove", id })}
+                  onEditNote={onEditNote}
+                  onRemove={onRemove}
                 />
               </NodeSlot>
             );
@@ -285,7 +281,7 @@ export function CanvasView({
             <button type="button" aria-label={canvasStrings.zoomOut} onClick={() => zoomBy(1 / 1.2)}>
               −
             </button>
-            <span>{Math.round(view.scale * 100)}%</span>
+            <span>{Math.round(live.committed.scale * 100)}%</span>
             <button type="button" aria-label={canvasStrings.zoomIn} onClick={() => zoomBy(1.2)}>
               ＋
             </button>
