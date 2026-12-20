@@ -63,7 +63,7 @@ export function useCanvasPointer({
     if (!(target instanceof Element)) return;
     if (
       target.closest(
-        ".bear-canvas-tools, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending",
+        ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending",
       ) !== null
     ) {
       return;

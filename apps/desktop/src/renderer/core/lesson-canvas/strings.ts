@@ -15,4 +15,12 @@ export const canvasStrings = {
   zoomIn: "放大",
   zoomOut: "缩小",
   fitAll: "全部",
+  outline: "目录",
+  showOutline: "展开目录",
+  hideOutline: "收起目录",
+  otherNodes: "画布上的其他节点",
+  left: (n: number) => `还有 ${n} 节，写好自动起标题`,
+  askTo: (n: number) => `输入框的问题会贴在第 ${n} 节旁`,
+  emptyNote: "（空）",
+  askPara: (p: number) => `问 · 第 ${p} 段`,
 } as const;

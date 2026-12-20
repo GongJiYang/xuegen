@@ -137,6 +137,8 @@ function stateOf(
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
     ...overrides,
   };
 }
@@ -162,6 +164,8 @@ describe("ArticleBlock", () => {
       readAt: new Map(),
       next: vi.fn(),
       show: vi.fn(),
+      focusN: null,
+      focus: vi.fn(),
     };
     const { container } = render(<ArticleBlock article={article} />);
     expect(container.firstChild).toBeNull();
@@ -179,6 +183,8 @@ describe("ArticleBlock", () => {
       readAt: new Map(),
       next: vi.fn(),
       show: vi.fn(),
+      focusN: null,
+      focus: vi.fn(),
     };
     const { container } = render(<ArticleBlock article={article} />);
     expect(container.firstChild).toBeNull();
@@ -546,7 +552,7 @@ describe("ArticleBlock", () => {
 });
 
 describe("文章列接进 Thread", () => {
-  it("画布式只画画布，不画文章列与对话流，也不画右边学习栏", () => {
+  it("画布式只画画布，不画文章列与对话流，但保留右边学习栏", () => {
     const messages = messagesOf(card(1, { title: "第 1 张的标题" }));
     const { container } = render(
       <Thread
@@ -568,7 +574,7 @@ describe("文章列接进 Thread", () => {
     expect(container.querySelector(".bear-canvas")).toBeTruthy();
     expect(container.querySelector(".bear-article-layout")).toBeNull();
     expect(container.querySelector(".bear-turn-part")).toBeNull();
-    expect(container.querySelector(".bear-thread-wrap.has-study")).toBeNull();
+    expect(container.querySelector(".bear-thread-wrap.has-study")).not.toBeNull();
   });
 
   it("对话式时画对话流与学习卡块，不画文章列", () => {

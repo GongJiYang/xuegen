@@ -134,7 +134,7 @@ export function Thread({
   const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
-  const showStudy = todayCard === null && mode === "chat" && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
+  const showStudy = todayCard === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>

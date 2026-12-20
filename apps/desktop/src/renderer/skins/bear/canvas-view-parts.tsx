@@ -64,6 +64,7 @@ export function NodeSlot({
   top,
   width,
   hidden,
+  flash,
   onMeasure,
   onClick,
   children,
@@ -73,6 +74,7 @@ export function NodeSlot({
   top: number;
   width: number;
   hidden: boolean;
+  flash?: boolean | undefined;
   onMeasure: (id: string, element: HTMLElement) => void;
   onClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -93,6 +95,7 @@ export function NodeSlot({
       ref={ref}
       style={{ left, top, width, visibility: hidden ? "hidden" : undefined }}
       data-node-slot={id}
+      data-flash={flash ? "" : undefined}
       onClick={onClick}
     >
       {children}

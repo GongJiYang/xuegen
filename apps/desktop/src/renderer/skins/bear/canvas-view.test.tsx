@@ -183,6 +183,8 @@ function articleOf(
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
     ...overrides,
   };
 }
@@ -208,6 +210,7 @@ function failureMessage(): ChatMessage {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   h.dispatch.mockReset();
   h.error = null;
   h.state = emptyCanvasState();
@@ -341,6 +344,50 @@ describe("CanvasView", () => {
     expect(container.querySelector('.bear-canvas-edge[data-kind="seq"]')).toBeNull();
   });
 
+  it("点目录项后选中节点并把画布平移到它", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
+    measure({
+      "card:1": { w: 640, h: 400 },
+      "card:2": { w: 640, h: 400 },
+    });
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
+    expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+  });
+
+  it("选中 ask 节点调 article.focus(卡号)", () => {
+    const ask: ParagraphAsk = { paragraph: 0, question: "为什么", answer: "因为", error: null, at: "t" };
+    const article = articleOf([1, 2], 2, { asks: asksOf([ask]) });
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 400 }, "ask:1:0": { w: 340, h: 200 } });
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="ask:1:0"] .bear-node')!);
+    expect(article.focus).toHaveBeenCalledWith(1);
+  });
+
+  it("浮条上方的 askTo 跟着 focusN 变", () => {
+    const article = articleOf([1, 2], 2);
+    const { container, rerender } = renderCanvas(article);
+    expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(2));
+    rerender(<CanvasView article={{ ...article, focusN: 1 }} renderMessage={() => null} />);
+    expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(1));
+  });
+
   it("保存出错时显示错误", () => {
     h.error = "没存上";
     const { container } = renderCanvas(articleOf([1], 1));
@@ -391,6 +438,37 @@ describe("Thread 画布模式", () => {
     const { container } = renderThread({});
     expect(container.querySelector(".bear-canvas")).not.toBeNull();
     expect(container.querySelector(".bear-turn-part")).toBeNull();
+  });
+
+  it("画布模式也渲染右边学习栏", () => {
+    const control: LessonViewControl = {
+      prefs: readLessonViewPrefs({}),
+      setView: vi.fn(),
+      setLayout: vi.fn(),
+      setEnabled: vi.fn(),
+    };
+    const { container } = render(
+      <LessonViewContext.Provider value={control}>
+        <Thread
+          termReader={null}
+          header={null}
+          older={null}
+          messages={messagesOf(cardView(1))}
+          thinking={false}
+          noModels={false}
+          modelsReason={null}
+          intro={null}
+          systemNotes={[]}
+          activity={null}
+          pin={null}
+          book={{ slug: "s", short: "S", head: "S · 自己读", groups: [], digests: [] }}
+          renderMessage={() => null}
+        />
+      </LessonViewContext.Provider>,
+    );
+    expect(container.querySelector(".bear-canvas")).not.toBeNull();
+    expect(container.querySelector(".bear-thread-wrap.has-study")).not.toBeNull();
+    expect(container.querySelector(".bear-study")).not.toBeNull();
   });
 
   it("对话式不渲染 .bear-canvas", () => {

@@ -310,6 +310,38 @@ describe("useArticle — 页边问答挂到提问时正在读的卡", () => {
     expect(result.current.readAt.get("u2")).toBe(2);
   });
 
+  it("focus(1) 后来一条用户消息记到 1（即使当前显示到 2），新卡显示后 focusN 回到 null", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: messagesOf(1, 2) }, wrapper: makeWrapper(send) },
+    );
+    expect(result.current.view?.current?.card.n).toBe(2);
+    act(() => result.current.focus(1));
+    expect(result.current.focusN).toBe(1);
+    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？")] });
+    expect(result.current.view?.current?.card.n).toBe(2);
+    expect(result.current.readAt.get("u1")).toBe(1);
+    act(() => result.current.next());
+    rerender({ messages: messagesOf(1, 2, 3) });
+    expect(result.current.view?.current?.card.n).toBe(3);
+    expect(result.current.focusN).toBeNull();
+  });
+
+  it("focus 只接受已交的卡号，切会话清空", () => {
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { prefetch: false }),
+      { initialProps: { messages: messagesOf(1, 2) }, wrapper: makeWrapper(vi.fn()) },
+    );
+    act(() => result.current.focus(9));
+    expect(result.current.focusN).toBeNull();
+    act(() => result.current.focus(1));
+    expect(result.current.focusN).toBe(1);
+    const other = messagesOf(1).map((message) => ({ ...message, id: "b1" }));
+    rerender({ messages: other });
+    expect(result.current.focusN).toBeNull();
+  });
+
   it("切会话后旧消息和切过来时已有的消息都不在 map 里", () => {
     const sessionA: ChatMessage[] = [...messagesOf(1), user("u1", "为什么？")];
     const sessionB: ChatMessage[] = [

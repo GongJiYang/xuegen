@@ -160,6 +160,8 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
         setCards: vi.fn(),
         drop: vi.fn(),
         show: vi.fn(),
+        focusN: null,
+        focus: vi.fn(),
         reload: vi.fn(),
       },
       add: vi.fn(),

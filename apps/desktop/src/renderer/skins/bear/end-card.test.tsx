@@ -114,6 +114,8 @@ function articleStateOf(statuses: Record<number, CheckStatus>, takeReport = vi.f
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
   };
 }
 

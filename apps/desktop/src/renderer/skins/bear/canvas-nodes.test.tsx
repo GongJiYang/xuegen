@@ -86,6 +86,8 @@ function articleOf(overrides: Partial<ArticleState> = {}): ArticleState {
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
     ...overrides,
   };
 }

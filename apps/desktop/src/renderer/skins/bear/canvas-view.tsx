@@ -9,13 +9,14 @@ import { fitAll, fitWidth, zoomAt, type CanvasRect } from "../../core/lesson-can
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll, SCROLL } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { useCanvasViewport } from "../../core/lesson-canvas/use-view-animation.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
-import { useCanvasFocus, useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
+import { useCanvasFlash, useCanvasFocus, useCanvasFocusCard, useCanvasGo, useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 import {
   CARD_WIDTH,
   CanvasNodeContent,
@@ -48,6 +49,8 @@ export function CanvasView({
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(null);
+  const { open: outlineOpen, toggle: toggleOutline } = useOutlineOpen();
+  const { flash, flashNode } = useCanvasFlash();
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
   const fittedRef = useRef(false);
@@ -84,10 +87,12 @@ export function CanvasView({
     [visible, questions, article.asks, store.state, openList],
   );
   const cardById = useMemo(() => new Map(visible.map((card) => [cardNodeId(card.card.n), card])), [visible]);
+  const nodesById = useMemo(() => new Map(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
   const positions = useMemo(
     () => layoutScroll({ nodes: graph.nodes, edges: graph.edges, sizes, paragraphTops, pinned: store.state.positions }),
     [graph.nodes, graph.edges, sizes, paragraphTops, store.state.positions],
   );
+  useCanvasFocusCard(selected, nodesById, article.focus);
   const pointer = useCanvasPointer({
     view,
     setView,
@@ -104,8 +109,8 @@ export function CanvasView({
     const viewport = viewportSize(viewportRef.current);
     if (viewport.w === 0 || viewport.h === 0) return;
     fittedRef.current = true;
-    setView(fitWidth(FIT_WIDTH, 60, viewport));
-  }, [graph.nodes, sizes, setView]);
+    setView(fitWidth(FIT_WIDTH, outlineOpen ? 260 : 60, viewport));
+  }, [graph.nodes, sizes, setView, outlineOpen]);
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
@@ -127,6 +132,8 @@ export function CanvasView({
     sizes,
     viewportRef,
   });
+
+  const goToNode = useCanvasGo({ view, animateTo, positions, sizes, viewportRef, setSelected, flashNode });
 
   if (article.view === null || article.view.current === null) return null;
 
@@ -217,6 +224,7 @@ export function CanvasView({
                 top={point.y}
                 width={nodeWidth(node)}
                 hidden={size === undefined}
+                flash={flash === node.id}
                 onMeasure={measure}
                 onClick={onSlotClick}
               >
@@ -256,6 +264,19 @@ export function CanvasView({
             </div>
           )}
         </div>
+        <CanvasOutline
+          nodes={graph.nodes}
+          total={visible[visible.length - 1]?.card.total ?? null}
+          selected={selected}
+          focusN={article.focusN}
+          onGo={goToNode}
+          onGenerate={article.next}
+          writing={article.writing}
+          open={outlineOpen}
+          onToggle={toggleOutline}
+          colors={store.state.colors}
+        />
+        <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
         <div className="bear-canvas-tools">
           <button type="button" className="bear-btn-primary" disabled={article.writing} onClick={article.next}>
             {article.writing ? canvasStrings.writing : canvasStrings.generate}

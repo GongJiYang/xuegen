@@ -39,6 +39,8 @@ function articleOf(open: ArticleState["stack"]["open"]): ArticleState {
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
   };
 }
 

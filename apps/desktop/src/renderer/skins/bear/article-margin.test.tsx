@@ -72,6 +72,8 @@ function stateOf(entry: LessonCardView, asks: LessonAsks): ArticleState {
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
   };
 }
 

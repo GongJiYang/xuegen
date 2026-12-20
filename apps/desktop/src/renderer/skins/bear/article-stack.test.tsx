@@ -105,6 +105,8 @@ function stateOf(panes: Pane[], ...entries: LessonCardView[]): ArticleState {
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
   };
 }
 

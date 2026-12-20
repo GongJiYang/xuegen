@@ -80,6 +80,8 @@ function articleOf(check: CardCheck): ArticleState {
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
   };
 }
 

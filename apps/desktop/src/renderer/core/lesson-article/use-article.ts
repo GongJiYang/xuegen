@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
@@ -19,8 +19,10 @@ export interface ArticleState {
   reviews: Reviews;
   stack: StackState;
   readAt: ReadonlyMap<string, number>;
+  focusN: number | null;
   next(): void;
   show(n: number): void;
+  focus(n: number): void;
 }
 
 function firstCardIndex(messages: readonly ChatMessage[]): number {
@@ -47,6 +49,7 @@ export function useArticle(
 ): ArticleState {
   const cards = useMemo(() => articleCards(messages), [messages]);
   const [currentN, setCurrentN] = useState<number | null>(null);
+  const [focusN, setFocusN] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [wantNext, setWantNext] = useState(false);
   const [sentAt, setSentAt] = useState<number | null>(null);
@@ -77,6 +80,7 @@ export function useArticle(
     }
     setLastSessionKey(sessionKey);
     setCurrentN(cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null);
+    setFocusN(null);
     setPending(false);
     setWantNext(false);
     setSentAt(null);
@@ -94,7 +98,7 @@ export function useArticle(
       const message = messages[index];
       if (message?.role !== "user") continue;
       if (readAt.current.has(message.id) || skippedReadAt.current.has(message.id)) continue;
-      readAt.current.set(message.id, currentCardN);
+      readAt.current.set(message.id, focusN ?? currentCardN);
     }
   }
 
@@ -103,6 +107,7 @@ export function useArticle(
     if (nextEntry !== undefined) {
       if (wantNext) {
         setCurrentN(nextEntry.card.n);
+        setFocusN(null);
         setWantNext(false);
       }
       setPending(false);
@@ -151,6 +156,7 @@ export function useArticle(
     const target = nextCardN(view);
     if (target !== null) {
       setCurrentN(target);
+      setFocusN(null);
       setWantNext(false);
       return;
     }
@@ -171,6 +177,14 @@ export function useArticle(
     setCurrentN(n);
   };
 
+  const focus = useCallback(
+    (n: number): void => {
+      if (!cards.some((entry) => entry.card.n === n)) return;
+      setFocusN(n);
+    },
+    [cards],
+  );
+
   const readAtMap = readAt.current;
   const layout = useMemo(
     () => articleLayout(messages, articleStrings.nextPrompt, readAtMap),
@@ -186,8 +200,10 @@ export function useArticle(
     reviews,
     stack,
     readAt: readAt.current,
+    focusN,
     next,
     show,
+    focus,
   };
 }
 /* eslint-enable react-hooks/refs */

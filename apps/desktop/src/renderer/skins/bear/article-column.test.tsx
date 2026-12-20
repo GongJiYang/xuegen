@@ -69,6 +69,8 @@ function stateOf(current: number | null, ...ns: number[]): ArticleState {
     readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
+    focusN: null,
+    focus: vi.fn(),
   };
 }
 

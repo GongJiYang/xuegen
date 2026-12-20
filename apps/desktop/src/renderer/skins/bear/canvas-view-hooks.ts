@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
+import { prefersReducedMotion } from "../../core/motion/index.js";
 import { focusOn, panBy, zoomAt, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { nextFrame, viewportSize } from "./canvas-view-parts.js";
@@ -123,4 +125,97 @@ export function useCanvasFocus({
       setFocusTextarea(null);
     });
   }, [focusTextarea, setFocusTextarea, viewportRef]);
+}
+
+function nFromCardId(id: string): number | null {
+  if (!id.startsWith("card:")) return null;
+  const n = Number(id.slice("card:".length));
+  return Number.isFinite(n) ? n : null;
+}
+
+export function cardNOfNode(
+  node: CanvasNodeView,
+  byId: ReadonlyMap<string, CanvasNodeView>,
+): number | null {
+  if (node.kind === "card") return node.card.card.n;
+  if (node.kind === "ask" || node.kind === "question") return nFromCardId(node.cardId);
+  if (node.kind === "note") {
+    const seen = new Set<string>();
+    let parent = node.note.parent;
+    while (parent !== null && !seen.has(parent)) {
+      seen.add(parent);
+      const entry = byId.get(parent);
+      if (entry === undefined) return nFromCardId(parent);
+      if (entry.kind === "card") return entry.card.card.n;
+      if (entry.kind === "ask" || entry.kind === "question") return nFromCardId(entry.cardId);
+      parent = entry.kind === "note" ? entry.note.parent : null;
+    }
+  }
+  return null;
+}
+
+export function useCanvasFlash(): { flash: string | null; flashNode: (id: string) => void } {
+  const [flash, setFlash] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const flashNode = useCallback((id: string) => {
+    if (prefersReducedMotion()) return;
+    if (timer.current !== null) clearTimeout(timer.current);
+    setFlash(id);
+    timer.current = setTimeout(() => {
+      setFlash(null);
+      timer.current = null;
+    }, 900);
+  }, []);
+  return { flash, flashNode };
+}
+
+export function useCanvasFocusCard(
+  selected: string | null,
+  nodesById: ReadonlyMap<string, CanvasNodeView>,
+  focus: (n: number) => void,
+): void {
+  useEffect(() => {
+    if (selected === null) return;
+    const node = nodesById.get(selected);
+    if (node === undefined) return;
+    const n = cardNOfNode(node, nodesById);
+    if (n !== null) focus(n);
+  }, [selected, nodesById, focus]);
+}
+
+export function useCanvasGo({
+  view,
+  animateTo,
+  positions,
+  sizes,
+  viewportRef,
+  setSelected,
+  flashNode,
+}: {
+  view: CanvasView;
+  animateTo: (view: CanvasView) => void;
+  positions: ReadonlyMap<string, CanvasPoint>;
+  sizes: ReadonlyMap<string, CanvasSize>;
+  viewportRef: RefObject<HTMLDivElement | null>;
+  setSelected: (id: string | null) => void;
+  flashNode: (id: string) => void;
+}): (id: string) => void {
+  return (id: string): void => {
+    const point = positions.get(id);
+    const size = sizes.get(id);
+    if (point !== undefined && size !== undefined) {
+      const viewport = viewportSize(viewportRef.current);
+      if (viewport.w > 0 && viewport.h > 0) {
+        animateTo(focusOn(view, { x: point.x, y: point.y, w: size.w, h: size.h }, viewport));
+      }
+    }
+    setSelected(id);
+    flashNode(id);
+  };
 }
