@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { AskContext } from "../chat/ask-context.js";
@@ -109,6 +109,120 @@ describe("useArticle — 当前卡、下一张与回看", () => {
     expect(() => act(() => result.current.next())).not.toThrow();
     expect(result.current.writing).toBe(false);
     expect(result.current.view?.current?.card.n).toBe(1);
+  });
+});
+
+describe("useArticle — 预先多写一张", () => {
+  it("只有 1 张卡、空闲时自动发一次「下一张」", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(() => useArticle(messagesOf(1)), { wrapper: makeWrapper(send) });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+    expect(result.current.view?.current?.card.n).toBe(1);
+    expect(result.current.view?.ahead).toBe(0);
+    expect(result.current.writing).toBe(false);
+    rerender();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("StrictMode 下也只自动发一次", () => {
+    const send = vi.fn();
+    function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <StrictMode>
+          <AskContext.Provider value={{ messages: [], answer: vi.fn(), send }}>{children}</AskContext.Provider>
+        </StrictMode>
+      );
+    }
+    renderHook(() => useArticle(messagesOf(1)), { wrapper: Wrapper });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("预发的新卡到了不自动翻，点了下一张才翻，翻完再预发下一张", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: messagesOf(1) }, wrapper: makeWrapper(send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: messagesOf(1, 2) });
+    expect(result.current.view?.current?.card.n).toBe(1);
+    expect(result.current.view?.ahead).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => result.current.next());
+    expect(result.current.view?.current?.card.n).toBe(2);
+    expect(result.current.view?.ahead).toBe(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("下一张");
+  });
+
+  it("最后一条还在流式回答时不发", () => {
+    const send = vi.fn();
+    const streaming = messagesOf(1).map((message) => ({ ...message, streaming: true }));
+    const idle = messagesOf(1);
+    const { rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: streaming }, wrapper: makeWrapper(send) },
+    );
+    expect(send).not.toHaveBeenCalled();
+    rerender({ messages: idle });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("同一张卡只预发一次，回复没带新卡也不会反复发", () => {
+    const send = vi.fn();
+    const initial = messagesOf(1);
+    const askNext: ChatMessage = { id: "u1", role: "user", markdown: "下一张", streaming: false, toolCalls: [] };
+    const reply = (streaming: boolean): ChatMessage => ({
+      id: "a2",
+      role: "assistant",
+      markdown: "写完了",
+      streaming,
+      toolCalls: [],
+    });
+    const { rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: initial }, wrapper: makeWrapper(send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: [...initial, askNext, reply(true)] });
+    rerender({ messages: [...initial, askNext, reply(false)] });
+    rerender({ messages: [...initial, askNext, reply(false)] });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("预发途中点下一张显示在写，下一张到了自动翻过去", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: messagesOf(1, 2) }, wrapper: makeWrapper(send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => result.current.next());
+    expect(result.current.writing).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: messagesOf(1, 2, 3) });
+    expect(result.current.view?.current?.card.n).toBe(3);
+    expect(result.current.writing).toBe(false);
+  });
+
+  it("切开会话后预发记录和点击状态一起清掉", () => {
+    const send = vi.fn();
+    const sessionA = messagesOf(1);
+    const sessionB: ChatMessage[] = [
+      { id: "b1", role: "assistant", markdown: "", streaming: true, toolCalls: [call(1)] },
+    ];
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: sessionA }, wrapper: makeWrapper(send) },
+    );
+    act(() => result.current.next());
+    expect(result.current.writing).toBe(true);
+    rerender({ messages: sessionB });
+    expect(result.current.writing).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: sessionB.map((message) => ({ ...message, streaming: false })) });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 import { AskContext } from "../chat/ask-context.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
@@ -15,7 +15,11 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const cards = useMemo(() => articleCards(messages), [messages]);
   const [currentN, setCurrentN] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
+  const [wantNext, setWantNext] = useState(false);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  const [prefetched, setPrefetched] = useState<number[]>([]);
+  const [autoSendN, setAutoSendN] = useState<number | null>(null);
+  const sentKey = useRef<string | null>(null);
   const ask = useContext(AskContext);
   const sessionKey = messages[0]?.id ?? null;
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
@@ -23,12 +27,16 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
 
   const view = cards.length === 0 ? null : articleView(cards, currentN);
   const currentCardN = view?.current?.card.n ?? null;
+  const lastMessage = messages[messages.length - 1];
 
   if (switched) {
     setLastSessionKey(sessionKey);
     setCurrentN(cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null);
     setPending(false);
+    setWantNext(false);
     setSentAt(null);
+    setPrefetched([]);
+    setAutoSendN(null);
   }
 
   if (!switched && cards.length > 0 && currentN === null) {
@@ -38,29 +46,66 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   if (!switched && pending && currentCardN !== null) {
     const nextEntry = cards.find((entry) => entry.card.n > currentCardN);
     if (nextEntry !== undefined) {
-      setCurrentN(nextEntry.card.n);
+      if (wantNext) {
+        setCurrentN(nextEntry.card.n);
+        setWantNext(false);
+      }
       setPending(false);
       setSentAt(null);
+      setAutoSendN(null);
     } else if (sentAt !== null) {
-      const last = messages[messages.length - 1];
-      if (messages.length > sentAt + 1 && last?.role === "assistant" && !last.streaming) {
+      if (messages.length > sentAt + 1 && lastMessage?.role === "assistant" && !lastMessage.streaming) {
         setPending(false);
+        setWantNext(false);
         setSentAt(null);
+        setAutoSendN(null);
       }
     }
   }
+
+  const canPrefetch =
+    !switched &&
+    view !== null &&
+    ask !== null &&
+    view.ahead === 0 &&
+    !pending &&
+    lastMessage?.streaming !== true &&
+    currentCardN !== null &&
+    !prefetched.includes(currentCardN);
+  if (canPrefetch) {
+    setPending(true);
+    setSentAt(messages.length);
+    setPrefetched((previous) =>
+      previous.includes(currentCardN) ? previous : [...previous, currentCardN],
+    );
+    setAutoSendN(currentCardN);
+  }
+
+  const requestKey = autoSendN === null ? null : `${sessionKey ?? ""}:${autoSendN}`;
+  useEffect(() => {
+    if (requestKey === null || ask === null) return;
+    if (sentKey.current === requestKey) return;
+    sentKey.current = requestKey;
+    ask.send(articleStrings.nextPrompt);
+  }, [ask, requestKey]);
 
   const next = (): void => {
     if (view === null) return;
     const target = nextCardN(view);
     if (target !== null) {
       setCurrentN(target);
+      setWantNext(false);
       return;
     }
-    if (pending) return;
     if (ask === null) return;
+    if (pending) {
+      setWantNext(true);
+      return;
+    }
     setPending(true);
+    setWantNext(true);
     setSentAt(messages.length);
+    setAutoSendN(null);
     ask.send(articleStrings.nextPrompt);
   };
 
@@ -71,7 +116,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
 
   return {
     view,
-    writing: view !== null && pending,
+    writing: view !== null && wantNext,
     next,
     show,
   };
