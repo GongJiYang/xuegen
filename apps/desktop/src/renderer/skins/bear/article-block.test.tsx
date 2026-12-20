@@ -4,8 +4,10 @@ import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import type { LessonReview, LessonReviewIssue } from "@shared/lesson-calls.js";
 import { articleCards, articleView } from "../../core/lesson-article/cards.js";
+import type { CardCheck } from "../../core/lesson-article/card-check.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import { ArticleBlock } from "./article-block.js";
 import { Thread } from "./slots.js";
 
@@ -44,11 +46,41 @@ function messagesOf(...entries: LessonCardView[]): ChatMessage[] {
   ];
 }
 
-function stateOf(messages: ChatMessage[], current: number | null, overrides: Partial<ArticleState> = {}): ArticleState {
+function idleCheck(n: number, question: string): CardCheck {
+  return {
+    n,
+    question,
+    draft: "",
+    answer: null,
+    status: "idle",
+    feedback: null,
+    hints: [],
+    hinting: false,
+    reported: false,
+  };
+}
+
+function checksOf(check?: CardCheck): CardChecks {
+  return {
+    get: (_n, question) => check ?? idleCheck(_n, question),
+    setDraft: vi.fn(),
+    submit: vi.fn(),
+    hint: vi.fn(),
+    skip: vi.fn(),
+    takeReport: vi.fn(() => null),
+  };
+}
+
+function stateOf(
+  messages: ChatMessage[],
+  current: number | null,
+  overrides: Partial<ArticleState> = {},
+): ArticleState {
   const cards = articleCards(messages);
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
     writing: false,
+    checks: checksOf(),
     next: vi.fn(),
     show: vi.fn(),
     ...overrides,
@@ -65,7 +97,13 @@ function review(verdict: LessonReview["verdict"], issues: LessonReviewIssue[] = 
 
 describe("ArticleBlock", () => {
   it("view 为 null 时不渲染", () => {
-    const article: ArticleState = { view: null, writing: false, next: vi.fn(), show: vi.fn() };
+    const article: ArticleState = {
+      view: null,
+      writing: false,
+      checks: checksOf(),
+      next: vi.fn(),
+      show: vi.fn(),
+    };
     const { container } = render(<ArticleBlock article={article} />);
     expect(container.firstChild).toBeNull();
   });
@@ -74,6 +112,7 @@ describe("ArticleBlock", () => {
     const article: ArticleState = {
       view: articleView([], null),
       writing: false,
+      checks: checksOf(),
       next: vi.fn(),
       show: vi.fn(),
     };
@@ -158,12 +197,130 @@ describe("ArticleBlock", () => {
     expect(second.container.querySelector(".bear-article-review")).toBeNull();
   });
 
-  it("有 check 时画小题和内容", () => {
+  it("有 check 时画小题、输入框和按钮", () => {
     const entry = card(1, { check: "为什么 0! = 1？" });
     const { container } = render(<ArticleBlock article={stateOf(messagesOf(entry), 1)} />);
     const check = container.querySelector(".bear-article-check");
     expect(check?.textContent).toContain(articleStrings.check);
     expect(check?.textContent).toContain("为什么 0! = 1？");
+    expect(container.querySelector(".bear-article-check-input")).toBeTruthy();
+    expect(screen.getByRole("button", { name: articleStrings.hint })).toBeTruthy();
+    expect(screen.getByRole("button", { name: articleStrings.skip })).toBeTruthy();
+    expect(screen.getByRole("button", { name: articleStrings.submit })).toBeTruthy();
+  });
+
+  it("空草稿时「交」disabled，输入后点「交」调 submit", () => {
+    const entry = card(1, { check: "题目" });
+    const check = idleCheck(1, "题目");
+    const checks: CardChecks = {
+      get: () => check,
+      setDraft: vi.fn((_n: number, _question: string, text: string) => {
+        check.draft = text;
+      }),
+      submit: vi.fn(),
+      hint: vi.fn(),
+      skip: vi.fn(),
+      takeReport: vi.fn(() => null),
+    };
+    const article = () => stateOf(messagesOf(entry), 1, { checks });
+    const { container, rerender } = render(<ArticleBlock article={article()} />);
+    const submitBefore = screen.getByRole("button", {
+      name: articleStrings.submit,
+    }) as HTMLButtonElement;
+    expect(submitBefore.disabled).toBe(true);
+    const input = container.querySelector(".bear-article-check-input") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "我的答案" } });
+    expect(checks.setDraft).toHaveBeenCalledWith(1, "题目", "我的答案");
+    rerender(<ArticleBlock article={article()} />);
+    const submitAfter = screen.getByRole("button", {
+      name: articleStrings.submit,
+    }) as HTMLButtonElement;
+    expect(submitAfter.disabled).toBe(false);
+    fireEvent.click(submitAfter);
+    expect(checks.submit).toHaveBeenCalledWith(1, "题目");
+  });
+
+  it("输入后点「交」调 submit，⌘↵ 也提交", () => {
+    const entry = card(1, { check: "题目" });
+    const check = { ...idleCheck(1, "题目"), draft: "答案" };
+    const checks = checksOf(check);
+    const { container } = render(<ArticleBlock article={stateOf(messagesOf(entry), 1, { checks })} />);
+    fireEvent.click(screen.getByRole("button", { name: articleStrings.submit }));
+    expect(checks.submit).toHaveBeenCalledWith(1, "题目");
+    const input = container.querySelector(".bear-article-check-input") as HTMLTextAreaElement;
+    fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+    expect(checks.submit).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+    expect(checks.submit).toHaveBeenCalledTimes(3);
+  });
+
+  it("点「提示」「跳过」调对应动作，提示中 disabled", () => {
+    const entry = card(1, { check: "题目" });
+    const checks = checksOf(idleCheck(1, "题目"));
+    render(<ArticleBlock article={stateOf(messagesOf(entry), 1, { checks })} />);
+    fireEvent.click(screen.getByRole("button", { name: articleStrings.hint }));
+    expect(checks.hint).toHaveBeenCalledWith(1, "题目");
+    fireEvent.click(screen.getByRole("button", { name: articleStrings.skip }));
+    expect(checks.skip).toHaveBeenCalledWith(1, "题目");
+    cleanup();
+    const busy = checksOf({ ...idleCheck(1, "题目"), hinting: true });
+    render(<ArticleBlock article={stateOf(messagesOf(entry), 1, { checks: busy })} />);
+    const hint = screen.getByRole("button", { name: articleStrings.hint }) as HTMLButtonElement;
+    expect(hint.disabled).toBe(true);
+    fireEvent.click(hint);
+    expect(busy.hint).not.toHaveBeenCalled();
+  });
+
+  it("grading 显示在批改…；right 显示对和反馈；failed 显示再交一次和错误", () => {
+    const entry = card(1, { check: "题目" });
+    const grading = render(
+      <ArticleBlock
+        article={stateOf(messagesOf(entry), 1, {
+          checks: checksOf({ ...idleCheck(1, "题目"), status: "grading" }),
+        })}
+      />,
+    );
+    expect(grading.container.querySelector(".bear-article-check-wait")?.textContent).toBe(
+      articleStrings.grading,
+    );
+    expect(grading.container.querySelector(".bear-article-check-input")).toBeNull();
+    cleanup();
+    const right = render(
+      <ArticleBlock
+        article={stateOf(messagesOf(entry), 1, {
+          checks: checksOf({
+            ...idleCheck(1, "题目"),
+            status: "right",
+            answer: "答案",
+            feedback: "很好",
+          }),
+        })}
+      />,
+    );
+    expect(right.container.querySelector(".bear-pill")?.textContent).toBe(articleStrings.verdict.right);
+    expect(right.container.querySelector(".bear-article-check-result")?.textContent).toContain("很好");
+    cleanup();
+    const failed = render(
+      <ArticleBlock
+        article={stateOf(messagesOf(entry), 1, {
+          checks: checksOf({ ...idleCheck(1, "题目"), status: "failed", feedback: "超时" }),
+        })}
+      />,
+    );
+    expect(screen.getByRole("button", { name: articleStrings.retry })).toBeTruthy();
+    expect(failed.container.querySelector(".bear-article-check-error")?.textContent).toBe("超时");
+  });
+
+  it("skipped 显示跳过了", () => {
+    const entry = card(1, { check: "题目" });
+    const { container } = render(
+      <ArticleBlock
+        article={stateOf(messagesOf(entry), 1, {
+          checks: checksOf({ ...idleCheck(1, "题目"), status: "skipped" }),
+        })}
+      />,
+    );
+    expect(container.querySelector(".bear-article-check-wait")?.textContent).toBe(articleStrings.skipped);
   });
 });
 

@@ -5,6 +5,7 @@ import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleCards, articleView } from "../../core/lesson-article/cards.js";
 import type { ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import { ArticleColumn } from "./article-column.js";
 
 afterEach(cleanup);
@@ -22,11 +23,33 @@ function messagesOf(...ns: number[]): ChatMessage[] {
   return [{ id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: ns.map(call) }];
 }
 
+function noChecks(): CardChecks {
+  return {
+    get: (n, question) => ({
+      n,
+      question,
+      draft: "",
+      answer: null,
+      status: "idle",
+      feedback: null,
+      hints: [],
+      hinting: false,
+      reported: false,
+    }),
+    setDraft: vi.fn(),
+    submit: vi.fn(),
+    hint: vi.fn(),
+    skip: vi.fn(),
+    takeReport: vi.fn(() => null),
+  };
+}
+
 function stateOf(current: number | null, ...ns: number[]): ArticleState {
   const cards = articleCards(messagesOf(...ns));
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
     writing: false,
+    checks: noChecks(),
     next: vi.fn(),
     show: vi.fn(),
   };

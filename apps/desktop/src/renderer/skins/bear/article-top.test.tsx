@@ -4,6 +4,7 @@ import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleCards, articleView } from "../../core/lesson-article/cards.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import { ArticleTop } from "./article-top.js";
 
 afterEach(cleanup);
@@ -29,6 +30,27 @@ function call(entry: LessonCardView): ToolCallView {
   };
 }
 
+function noChecks(): CardChecks {
+  return {
+    get: (n, question) => ({
+      n,
+      question,
+      draft: "",
+      answer: null,
+      status: "idle",
+      feedback: null,
+      hints: [],
+      hinting: false,
+      reported: false,
+    }),
+    setDraft: vi.fn(),
+    submit: vi.fn(),
+    hint: vi.fn(),
+    skip: vi.fn(),
+    takeReport: vi.fn(() => null),
+  };
+}
+
 function stateOf(current: number | null, entries: LessonCardView[]): ArticleState {
   const messages: ChatMessage[] = [
     { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: entries.map(call) },
@@ -37,6 +59,7 @@ function stateOf(current: number | null, entries: LessonCardView[]): ArticleStat
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
     writing: false,
+    checks: noChecks(),
     next: vi.fn(),
     show: vi.fn(),
   };

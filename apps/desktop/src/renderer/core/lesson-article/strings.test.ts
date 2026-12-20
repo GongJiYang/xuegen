@@ -22,6 +22,20 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.label).toBe("学习文章");
   });
 
+  it("小题框的文案", () => {
+    expect(articleStrings.reportLabel).toBe("学习卡小题");
+    expect(articleStrings.answerPlaceholder).toBe("写你的答案");
+    expect(articleStrings.hint).toBe("提示");
+    expect(articleStrings.skip).toBe("跳过");
+    expect(articleStrings.submit).toBe("交");
+    expect(articleStrings.grading).toBe("在批改…");
+    expect(articleStrings.verdict.right).toBe("对");
+    expect(articleStrings.verdict.partial).toBe("部分对");
+    expect(articleStrings.verdict.wrong).toBe("没对");
+    expect(articleStrings.skipped).toBe("跳过了");
+    expect(articleStrings.retry).toBe("再交一次");
+  });
+
   it("进度文字与目录抽屉文案", () => {
     expect(articleStrings.progress(4, 11)).toBe("第 4 / 11 张");
     expect(articleStrings.toc).toBe("目录");

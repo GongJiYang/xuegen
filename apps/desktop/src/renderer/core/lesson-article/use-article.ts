@@ -1,14 +1,26 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
+import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
 import { articleStrings } from "./strings.js";
+import { useCardChecks, type CardChecks } from "./use-card-checks.js";
 
 export interface ArticleState {
   view: ArticleView | null;
   writing: boolean;
+  checks: CardChecks;
   next(): void;
   show(n: number): void;
+}
+
+function nextMessage(checks: CardChecks): string {
+  const report = checks.takeReport();
+  if (report === null) return articleStrings.nextPrompt;
+  return withActionMarker(`${report}\n\n${articleStrings.nextPrompt}`, "answers", {
+    slug: null,
+    title: articleStrings.reportLabel,
+  });
 }
 
 export function useArticle(messages: readonly ChatMessage[]): ArticleState {
@@ -22,6 +34,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const sentKey = useRef<string | null>(null);
   const ask = useContext(AskContext);
   const sessionKey = messages[0]?.id ?? null;
+  const checks = useCardChecks(sessionKey);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const switched = lastSessionKey !== sessionKey;
 
@@ -86,8 +99,8 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     if (requestKey === null || ask === null) return;
     if (sentKey.current === requestKey) return;
     sentKey.current = requestKey;
-    ask.send(articleStrings.nextPrompt);
-  }, [ask, requestKey]);
+    ask.send(nextMessage(checks));
+  }, [ask, checks, requestKey]);
 
   const next = (): void => {
     if (view === null) return;
@@ -106,7 +119,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     setWantNext(true);
     setSentAt(messages.length);
     setAutoSendN(null);
-    ask.send(articleStrings.nextPrompt);
+    ask.send(nextMessage(checks));
   };
 
   const show = (n: number): void => {
@@ -117,6 +130,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   return {
     view,
     writing: view !== null && wantNext,
+    checks,
     next,
     show,
   };

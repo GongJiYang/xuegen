@@ -6680,6 +6680,12 @@
 [data-skin="bear"] .bear-article-p + .bear-article-p { margin-top: var(--sp-3); }
 [data-skin="bear"] .bear-article-check { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-left: 3px solid var(--accent-9); background: var(--accent-3); border-radius: 0 10px 10px 0; }
 [data-skin="bear"] .bear-article-check-label { display: block; color: var(--accent-11); margin-bottom: 4px; font-size: var(--fs-1); line-height: var(--lh-1); }
+[data-skin="bear"] .bear-article-check-input { width: 100%; margin-top: var(--sp-3); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--gray-6); background: var(--pane); color: inherit; font: inherit; resize: vertical; box-sizing: border-box; }
+[data-skin="bear"] .bear-article-check-actions { display: flex; gap: 12px; justify-content: flex-end; align-items: center; margin-top: 8px; }
+[data-skin="bear"] .bear-article-check-hint { margin-top: 8px; color: var(--gray-11); }
+[data-skin="bear"] .bear-article-check-result { margin-top: var(--sp-3); }
+[data-skin="bear"] .bear-article-check-wait { margin-top: 8px; color: var(--gray-11); }
+[data-skin="bear"] .bear-article-check-error { margin-top: 8px; color: var(--danger); }
 [data-skin="bear"] .bear-article-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-4); }
 [data-skin="bear"] .bear-article-layout { display: grid; grid-template-columns: minmax(0, 640px) 340px; gap: 28px; justify-content: center; margin: var(--sp-4) auto; }
 [data-skin="bear"] .bear-article-main { min-width: 0; }

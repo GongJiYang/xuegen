@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { AskContext } from "../chat/ask-context.js";
 import { useArticle } from "./use-article.js";
+
+const h = vi.hoisted(() => ({ requestExercise: vi.fn() }));
+
+vi.mock("../exercise/request.js", () => ({ requestExercise: h.requestExercise }));
 
 function card(n: number): LessonCardView {
   return { n, title: `卡 ${n}`, covers: [], paragraphs: ["…"], terms: [] };
@@ -266,5 +270,66 @@ describe("useArticle — 切会话与「下一张」恢复", () => {
     expect(result.current.writing).toBe(false);
     act(() => result.current.next());
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("useArticle — 小题结果随下一张告诉学根", () => {
+  it("答完第 1 张点下一张带上结果和 answers 标记，再发一次不重复报告", async () => {
+    h.requestExercise.mockReset();
+    h.requestExercise.mockResolvedValue({
+      type: "exercise-reply",
+      requestId: "x",
+      ok: true,
+      verdict: "right",
+      text: "很好",
+    });
+    const send = vi.fn();
+    const initial: ChatMessage[] = [
+      { id: "a1", role: "assistant", markdown: "", streaming: true, toolCalls: [call(1)] },
+    ];
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: initial }, wrapper: makeWrapper(send) },
+    );
+    expect(send).not.toHaveBeenCalled();
+    act(() => result.current.checks.setDraft(1, "卡 1 的小题", "我的答案"));
+    act(() => result.current.checks.submit(1, "卡 1 的小题"));
+    await waitFor(() => expect(result.current.checks.get(1, "卡 1 的小题").status).toBe("right"));
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    const first = String(send.mock.calls[0]?.[0]);
+    expect(first).toContain("学习卡小题的结果");
+    expect(first).toContain("下一张");
+    expect(first).toContain("⟦xuegen:answers||学习卡小题⟧");
+    const userAsk: ChatMessage = {
+      id: "u1",
+      role: "user",
+      markdown: "下一张",
+      streaming: false,
+      toolCalls: [],
+    };
+    const reply: ChatMessage = {
+      id: "a2",
+      role: "assistant",
+      markdown: "继续",
+      streaming: false,
+      toolCalls: [],
+    };
+    rerender({ messages: [...initial, userAsk, reply] });
+    expect(result.current.writing).toBe(false);
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("下一张");
+  });
+
+  it("没答题时照旧只发下一张", () => {
+    const send = vi.fn();
+    const initial: ChatMessage[] = [
+      { id: "a1", role: "assistant", markdown: "", streaming: true, toolCalls: [call(1)] },
+    ];
+    const { result } = renderHook(() => useArticle(initial), { wrapper: makeWrapper(send) });
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
   });
 });
