@@ -1,0 +1,60 @@
+import { useEffect, type RefObject } from "react";
+import type { CanvasNote } from "@shared/lesson-canvas.js";
+import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import { makeCanvasNote } from "../../core/lesson-canvas/new-note.js";
+import { toWorld, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+
+const BLOCKED = [
+  ".bear-node",
+  ".bear-canvas-float",
+  ".bear-canvas-outline",
+  ".bear-canvas-tools",
+  ".bear-article-stack",
+  "input",
+  "textarea",
+  "button",
+  "a",
+].join(", ");
+
+export function useCanvasDoubleClick({
+  viewportRef,
+  getView,
+  notes,
+  dispatch,
+  setSelected,
+  setFocusTextarea,
+}: {
+  viewportRef: RefObject<HTMLDivElement | null>;
+  getView: () => CanvasView;
+  notes: readonly CanvasNote[];
+  dispatch: (action: CanvasAction) => void;
+  setSelected: (id: string | null) => void;
+  setFocusTextarea: (id: string | null) => void;
+}): void {
+  useEffect(() => {
+    const element = viewportRef.current;
+    if (element === null) return;
+    const onDoubleClick = (event: MouseEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(BLOCKED) !== null) return;
+      const frame = element.getBoundingClientRect();
+      const point = toWorld(getView(), {
+        x: event.clientX - frame.left,
+        y: event.clientY - frame.top,
+      });
+      const note = makeCanvasNote({
+        notes,
+        parent: null,
+        paragraph: null,
+        quote: null,
+        shape: "box",
+      });
+      dispatch({ type: "add-note", note, at: { x: point.x - 100, y: point.y - 20 } });
+      setSelected(note.id);
+      setFocusTextarea(note.id);
+    };
+    element.addEventListener("dblclick", onDoubleClick);
+    return () => element.removeEventListener("dblclick", onDoubleClick);
+  }, [viewportRef, getView, notes, dispatch, setSelected, setFocusTextarea]);
+}

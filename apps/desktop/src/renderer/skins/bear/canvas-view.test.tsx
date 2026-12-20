@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -10,7 +10,7 @@ import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js"
 import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { useArticle } from "../../core/lesson-article/use-article.js";
-import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import { canvasReduce, type CanvasAction } from "../../core/lesson-canvas/state.js";
 import type * as CanvasViewParts from "./canvas-view-parts.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
@@ -247,8 +247,9 @@ beforeEach(() => {
   window.localStorage.clear();
   h.dispatch.mockReset();
   h.dispatch.mockImplementation((action: CanvasAction) => {
-    if (action.type !== "move") return;
-    h.state = { ...h.state, positions: { ...h.state.positions, [action.id]: action.to } };
+    const next = canvasReduce(h.state, action);
+    if (next === h.state) return;
+    h.state = next;
     h.version += 1;
     for (const listener of h.listeners) listener();
   });
@@ -628,6 +629,167 @@ describe("CanvasView", () => {
     h.error = "没存上";
     const { container } = renderCanvas(articleOf([1], 1));
     expect(container.querySelector(".bear-canvas-error")?.textContent).toBe("没存上");
+  });
+
+  it("选中节点出节点工具条，点空白收起", () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    expect(container.querySelector(".bear-canvas-float")).toBeNull();
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    expect(container.querySelector(".bear-canvas-float")).not.toBeNull();
+    expect(screen.getByRole("button", { name: canvasStrings.addChild })).not.toBeNull();
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 5, clientY: 5 });
+    expect(container.querySelector(".bear-canvas-float")).toBeNull();
+  });
+
+  it("节点工具条点色块 dispatch color", () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.colorNames["1"] }));
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "color", id: "card:1", color: "1" });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.noColor }));
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "color", id: "card:1", color: null });
+  });
+
+  it("学习卡点由这节新建节点，继承颜色并选中聚焦", async () => {
+    h.state = { ...emptyCanvasState(), colors: { "card:1": "3" } };
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.addChild }));
+    expect(h.dispatch).toHaveBeenNthCalledWith(1, {
+      type: "add-note",
+      at: null,
+      note: {
+        id: "note:n1",
+        parent: "card:1",
+        paragraph: null,
+        quote: null,
+        text: "",
+        shape: "box",
+      },
+    });
+    expect(h.dispatch).toHaveBeenNthCalledWith(2, {
+      type: "color",
+      id: "note:n1",
+      color: "3",
+    });
+    expect(container.querySelector('[data-node-slot="note:n1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(container.querySelector('[data-node-slot="note:n1"] textarea'));
+    });
+  });
+
+  it("笔记工具条改形状、放回自动排、删除", () => {
+    h.state = {
+      ...emptyCanvasState(),
+      notes: [
+        { id: "note:n1", parent: "card:1", paragraph: null, quote: null, text: "", shape: "box" },
+      ],
+      positions: { "note:n1": { x: 500, y: 300 } },
+    };
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="note:n1"] .bear-node')!);
+    expect(container.querySelector('[data-node-slot="note:n1"] .bear-node')).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.shapePill }));
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "shape", id: "note:n1", shape: "pill" });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.unpin }));
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "unpin", id: "note:n1" });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.remove }));
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "remove", id: "note:n1" });
+    expect(container.querySelector('[data-node-slot="note:n1"]')).toBeNull();
+    expect(container.querySelector(".bear-canvas-float")).toBeNull();
+  });
+
+  it("双击空白 dispatch add-note，at 按当前平移换算", () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "getBoundingClientRect", {
+      value: () => ({ left: 0, top: 0, width: 1200, height: 800, right: 1200, bottom: 800 }),
+      configurable: true,
+    });
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 105, clientY: 55 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 105, clientY: 55 });
+    fireEvent.doubleClick(canvas, { clientX: 500, clientY: 300 });
+    expect(h.dispatch).toHaveBeenCalledWith({
+      type: "add-note",
+      at: { x: 300, y: 230 },
+      note: {
+        id: "note:n1",
+        parent: null,
+        paragraph: null,
+        quote: null,
+        text: "",
+        shape: "box",
+      },
+    });
+  });
+
+  it("在节点内双击不建节点", () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    fireEvent.doubleClick(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    expect(h.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("在卡段落选中文字后出浮条，点新建节点 dispatch add-note", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const para = container.querySelector<HTMLElement>('[data-node-slot="card:1"] [data-para="0"]')!;
+    const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
+    const textNode = walker.nextNode();
+    if (!(textNode instanceof Text)) throw new Error("no text");
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, 3);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.mouseUp(canvas);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.selNote }));
+    expect(h.dispatch).toHaveBeenCalledWith({
+      type: "add-note",
+      at: null,
+      note: {
+        id: "note:n1",
+        parent: "card:1",
+        paragraph: 0,
+        quote: "第 1",
+        text: "",
+        shape: "box",
+      },
+    });
+    selection.removeAllRanges();
+  });
+
+  it("选中非学习卡节点按 Delete 删除，输入框里按不删", () => {
+    h.state = {
+      ...emptyCanvasState(),
+      notes: [
+        { id: "note:n1", parent: "card:1", paragraph: null, quote: null, text: "", shape: "box" },
+      ],
+    };
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="note:n1"] .bear-node')!);
+    const textarea = container.querySelector<HTMLTextAreaElement>('[data-node-slot="note:n1"] textarea')!;
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: "Delete" });
+    expect(h.dispatch).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "remove", id: "note:n1" });
+    expect(container.querySelector('[data-node-slot="note:n1"]')).toBeNull();
   });
 });
 

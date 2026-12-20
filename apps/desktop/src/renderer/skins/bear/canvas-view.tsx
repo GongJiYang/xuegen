@@ -4,7 +4,7 @@ import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { AskContext } from "../../core/chat/ask-context.js";
-import { fitAll, fitWidth, zoomAt, type CanvasRect } from "../../core/lesson-canvas/viewport.js";
+import { fitWidth } from "../../core/lesson-canvas/viewport.js";
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll, SCROLL } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
@@ -15,7 +15,9 @@ import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-ter
 import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
+import { CanvasToolsLayer } from "./canvas-tools-layer.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
+import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
 import {
   useCanvasActions,
   useCanvasFlash,
@@ -51,7 +53,7 @@ export function CanvasView({
   const sessionId = ask?.sessionId ?? null;
   const store = useCanvasState(sessionKey, true, sessionId);
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
-  const { attach, get: getView, set: setView, animateTo } = live;
+  const { attach, set: setView } = live;
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HTMLDivElement | null>(null);
   const attachViewport = useCallback(
@@ -169,23 +171,6 @@ export function CanvasView({
 
   if (article.view === null || article.view.current === null) return null;
 
-  const zoomBy = (factor: number): void => {
-    const viewport = viewportSize(viewportRef.current);
-    animateTo(zoomAt(getView(), factor, { x: viewport.w / 2, y: viewport.h / 2 }));
-  };
-
-  const fitEverything = (): void => {
-    const viewport = viewportSize(viewportRef.current);
-    const rects: CanvasRect[] = [];
-    for (const node of nodes) {
-      const point = positions.get(node.id);
-      const size = sizes.get(node.id);
-      if (point === undefined || size === undefined) continue;
-      rects.push({ x: point.x, y: point.y, w: size.w, h: size.h });
-    }
-    animateTo(fitAll(rects, viewport));
-  };
-
   const lastCard = visible[visible.length - 1];
   const lastId = lastCard === undefined ? null : cardNodeId(lastCard.card.n);
   const writingPoint = lastId === null ? undefined : pointer.pointOf(lastId);
@@ -279,18 +264,31 @@ export function CanvasView({
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
           </button>
           <span className="bear-canvas-zoom">
-            <button type="button" aria-label={canvasStrings.zoomOut} onClick={() => zoomBy(1 / 1.2)}>
+            <button type="button" aria-label={canvasStrings.zoomOut} onClick={() => zoomCanvas(live, viewportRef, 1 / 1.2)}>
               −
             </button>
             <span>{Math.round(live.committed.scale * 100)}%</span>
-            <button type="button" aria-label={canvasStrings.zoomIn} onClick={() => zoomBy(1.2)}>
+            <button type="button" aria-label={canvasStrings.zoomIn} onClick={() => zoomCanvas(live, viewportRef, 1.2)}>
               ＋
             </button>
-            <button type="button" onClick={fitEverything}>
+            <button type="button" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes)}>
               {canvasStrings.fitAll}
             </button>
           </span>
         </div>
+        <CanvasToolsLayer
+          article={article}
+          selected={selected}
+          setSelected={setSelected}
+          setFocusTextarea={setFocusTextarea}
+          nodesById={nodesById}
+          positions={positions}
+          sizes={sizes}
+          state={store.state}
+          dispatch={store.dispatch}
+          live={live}
+          viewportRef={viewportRef}
+        />
         {store.error !== null && (
           <p className="bear-canvas-error" role="status">
             {store.error}
