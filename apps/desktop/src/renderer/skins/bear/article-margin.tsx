@@ -15,8 +15,8 @@ import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import { useMotion } from "../../core/motion/index.js";
-import { Markdown } from "./content.js";
 import { bearMotion } from "./motion.js";
+import { AskThread, QuestionBody } from "./article-ask-thread.js";
 
 const ENTER_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
 const EXIT_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.4, 0, 1, 1] };
@@ -104,14 +104,6 @@ function ParagraphAskCard({
   register,
   onCollapse,
 }: ParagraphAskCardProps): JSX.Element {
-  const [draft, setDraft] = useState("");
-  const busy = article.asks.busy(current, paragraph);
-  const send = (): void => {
-    const question = draft.trim();
-    if (question === "" || busy) return;
-    setDraft("");
-    article.asks.ask(current, paragraph, question);
-  };
   const setRef = useCallback(
     (element: HTMLElement | null): void => register(paraKey, element),
     [paraKey, register],
@@ -126,33 +118,7 @@ function ParagraphAskCard({
           {articleStrings.collapse}
         </button>
       </header>
-      {notes.map((note, index) => (
-        <div className="bear-article-ask-item" key={`${note.at}-${index}`}>
-          <div className="q">{note.question}</div>
-          <div className="a">
-            {note.answer === null ? (
-              <span className="bear-article-ask-wait">{articleStrings.answering}</span>
-            ) : (
-              <Markdown markdown={note.answer} />
-            )}
-            {note.error !== null && <p className="err">{articleStrings.askError(note.error)}</p>}
-          </div>
-        </div>
-      ))}
-      <textarea className="bear-article-ask-input" rows={2} disabled={busy} value={draft}
-        placeholder={notes.length === 0 ? articleStrings.askPlaceholder : articleStrings.followPlaceholder}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            send();
-          }
-        }} />
-      <div className="bear-article-ask-actions">
-        <button type="button" className="bear-btn-primary" disabled={busy || draft.trim() === ""} onClick={send}>
-          {articleStrings.askSend}
-        </button>
-      </div>
+      <AskThread article={article} card={current} paragraph={paragraph} notes={notes} />
     </motion.section>
   );
 }
@@ -176,16 +142,7 @@ function NoteCard({ note, noteKey, top, register }: NoteCardProps): JSX.Element 
   );
   return (
     <section ref={setRef} className="bear-article-note" data-streaming={note.streaming ? "" : undefined} style={{ top }}>
-      <div className="bear-article-note-q">
-        <Markdown markdown={note.question} />
-      </div>
-      <div className="bear-article-note-a">
-        {note.answer === "" ? (
-          <span className="bear-article-note-wait">{articleStrings.answering}</span>
-        ) : (
-          <Markdown markdown={note.answer} />
-        )}
-      </div>
+      <QuestionBody note={note} />
     </section>
   );
 }
