@@ -52,7 +52,7 @@ import { useArticle } from "../../core/lesson-article/use-article.js";
 import { useLessonView } from "../../core/lesson-views/context.js";
 import { activeLessonView } from "../../core/lesson-views/registry.js";
 import { ArticleBlock } from "./article-block.js";
-import type { TermClick } from "./article-column.js";
+import type { TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { CanvasView } from "./canvas-view.js";
 
 /**

@@ -44,6 +44,21 @@ order: 40
 **背后是谁**：讲法与版式 [skills/teach/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/teach/SKILL.md)；字符图 [skills/diagram/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/diagram/SKILL.md) 与 [skills/diagram/diagram-check.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/diagram/diagram-check.mjs)；右侧学习栏 [bear/study-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/study-panel.tsx)、[bear/structure-lesson.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/structure-lesson.tsx)、[core/structure/lesson.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/structure/lesson.ts)、[core/chat/pin-board.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/chat/pin-board.ts)；答题栏 [bear/answer-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/answer-panel.tsx)、[core/exercise/use-answer-panel.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/exercise/use-answer-panel.ts)、[core/exercise/result-message.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/exercise/result-message.ts)；文案 [core/exercise/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/exercise/strings.ts)；批改 [apps/desktop/src/agent/exercise.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/exercise.ts)。
 **相关**：[开课](#开课) · [收课](#收课) · [制卡](https://gongjiyang.github.io/xuegen/anki#制卡) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
+## 上课视图
+
+**在哪、怎么用**：设置里「上课视图」可选「对话式」或「画布」。对话式就是平常的对话，学根讲的学习卡插在对话里；画布把这一节的卡、提问和笔记铺在一块可移动的画布上。这节课还没出学习卡时先用对话式。
+
+**画布上能做什么**：
+- 拖卡头移动卡片；在空白处滚轮平移，⌘ + 滚轮缩放。
+- 画布左侧有目录，点一条跳到对应位置；也能点「生成下一节」让学根接着讲。
+- 选中一段文字，可以拿它新建节点，也可以直接问「这句哪里不懂」。双击空白处新建一个节点。
+- 选中节点后上方出工具条：上色、换形状、删除、由这节新建、放回自动排。
+- 从节点边缘拖出连线：连到另一个节点就连上；线上可以改颜色、加字、删除。
+
+**画布存在哪**：画布存进这节课的会话里，下次打开这节课还在。
+
+**相关**：[讲课](#讲课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
 ## 收课
 
 **在哪、怎么用**：课程会话输入框第二排、`＋` 右边的主按钮「下课」（`endStrings.end`，悬停 `endHint`）；点它旁边的 ▾ 只有「只总结（不下课）」（`endStrings.onlySummary`）、「只制卡」（`onlyCards`）和手动收课三项（「收课」`strings.lesson.closePlain`、「收课，不写概念页」`closeNoWiki`、「不记录，直接结束」`closeNoRecord`）。也可以对学根说「今天学到这里」（`strings.topBar.todayDone`，⌘E 同效，快捷键在 `bear/shell.tsx:158-161`）。学根随后调 `course_close` 工具。

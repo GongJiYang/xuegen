@@ -36,14 +36,6 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.retry).toBe("再交一次");
   });
 
-  it("进度文字与目录抽屉文案", () => {
-    expect(articleStrings.progress(4, 11)).toBe("第 4 / 11 张");
-    expect(articleStrings.toc).toBe("目录");
-    expect(articleStrings.tocOpening).toBe("开场");
-    expect(articleStrings.tocCards).toBe("今天的卡");
-    expect(articleStrings.close).toBe("关闭");
-  });
-
   it("审核与按原书改的文案", () => {
     expect(articleStrings.fixPrompt(2, [{ claim: "甲", book: "乙", fix: "丙" }])).toBe(
       "第 2 张学习卡对照原书有存疑，请按原书改：\n- 卡里写「甲」，原书：乙；建议：丙\n只改这些句子，重新交第 2 张（n 不变），别的卡不动。",
@@ -74,8 +66,6 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.askPlaceholder).toBe("这一段哪里不懂？");
     expect(articleStrings.askSend).toBe("问");
     expect(articleStrings.followPlaceholder).toBe("接着问");
-    expect(articleStrings.collapse).toBe("收起");
-    expect(articleStrings.paragraphLabel(2)).toBe("第 2 段");
     expect(articleStrings.askError("超时")).toBe("没问成：超时");
   });
 });
