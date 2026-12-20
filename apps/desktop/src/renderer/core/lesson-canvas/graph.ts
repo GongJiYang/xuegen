@@ -20,12 +20,18 @@ export interface CanvasEdgeView {
   label: string;
 }
 
+export interface CanvasOpenParagraph {
+  n: number;
+  paragraph: number;
+}
+
 export interface CanvasGraphInput {
   cards: readonly ArticleCard[];
   asksOf(card: ArticleCard): readonly ParagraphAsk[];
   questions: readonly ArticleNote[];
   state: CanvasState;
   root: string | null;
+  open?: readonly CanvasOpenParagraph[];
 }
 
 const ROOT_ID = "root";
@@ -81,7 +87,20 @@ function addNoteTree(
   }
 }
 
+function askParagraphs(
+  input: CanvasGraphInput,
+  card: ArticleCard,
+  grouped: ReadonlyMap<number, ParagraphAsk[]>,
+): number[] {
+  const paragraphs = new Set(grouped.keys());
+  for (const entry of input.open ?? []) {
+    if (entry.n === card.card.n) paragraphs.add(entry.paragraph);
+  }
+  return [...paragraphs].sort((a, b) => a - b);
+}
+
 function buildNodes(input: CanvasGraphInput, cards: readonly ArticleCard[]): CanvasNodeView[] {
+
   const nodes: CanvasNodeView[] = [];
   if (input.root !== null) {
     nodes.push({ id: ROOT_ID, kind: "root", title: input.root });
@@ -92,7 +111,7 @@ function buildNodes(input: CanvasGraphInput, cards: readonly ArticleCard[]): Can
     const cardId = cardNodeId(card.card.n);
     nodes.push({ id: cardId, kind: "card", card });
     const grouped = groupAsks(input.asksOf(card));
-    const paragraphs = [...grouped.keys()].sort((a, b) => a - b);
+    const paragraphs = askParagraphs(input, card, grouped);
     for (const paragraph of paragraphs) {
       const asks = grouped.get(paragraph) ?? [];
       nodes.push({
@@ -166,7 +185,7 @@ function buildEdges(
   for (const card of cards) {
     const cardId = cardNodeId(card.card.n);
     const grouped = groupAsks(input.asksOf(card));
-    const paragraphs = [...grouped.keys()].sort((a, b) => a - b);
+    const paragraphs = askParagraphs(input, card, grouped);
     for (const paragraph of paragraphs) {
       const to = askNodeId(card.card.n, paragraph);
       edges.push({

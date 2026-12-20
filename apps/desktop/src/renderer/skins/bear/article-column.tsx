@@ -1,9 +1,9 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useCallback, useMemo, useRef, useState, type JSX } from "react";
 import { motion, useReducedMotion, type Transition } from "motion/react";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import type { ArticleLayout } from "../../core/lesson-article/layout.js";
-import { paneKey, type PaneTarget } from "../../core/lesson-article/stack.js";
+import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { ThreadProps } from "../contract.js";
@@ -25,7 +25,7 @@ function emptyPanels(cardN: number | null): AskPanels {
   return { cardN, collapsed: new Set(), opened: new Set() };
 }
 
-export type TermClick = (term: string, subject: string | null, target: HTMLElement) => boolean;
+export type { TermClick };
 
 const ENDING_TRANSITION: Transition = { type: "tween", duration: 0.24, ease: [0.2, 0.8, 0.2, 1] };
 
@@ -89,23 +89,7 @@ export function ArticleColumn({
     },
     [cardN],
   );
-  useLayoutEffect(() => {
-    if (termClickRef === undefined) return;
-    termClickRef.current = (term, subject, target) => {
-      const pane = target.closest(".bear-article-pane");
-      const host = pane?.closest(".bear-article-stack") ?? null;
-      let index = -1;
-      if (pane !== null && host !== null) {
-        index = Array.from(host.querySelectorAll(".bear-article-pane")).indexOf(pane);
-      }
-      const next: PaneTarget = { kind: "term", term, subject };
-      article.stack.open(next, index, `${index}:${paneKey(next)}`);
-      return true;
-    };
-    return () => {
-      termClickRef.current = null;
-    };
-  });
+  useTermToStack(article, termClickRef);
   const scope = useMemo(() => ({ ...article, layout }), [article, layout]);
   if (view === null || current === null) return null;
   const isFirst = view.read.rows.length === 0 && view.read.hidden === 0;

@@ -52,7 +52,8 @@ import { useArticle } from "../../core/lesson-article/use-article.js";
 import { useLessonView } from "../../core/lesson-views/context.js";
 import { activeLessonView } from "../../core/lesson-views/registry.js";
 import { ArticleBlock } from "./article-block.js";
-import { ArticleColumn, type TermClick } from "./article-column.js";
+import type { TermClick } from "./article-column.js";
+import { CanvasView } from "./canvas-view.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -140,7 +141,7 @@ export function Thread({
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
         {mode === "canvas" ? (
-          <ArticleColumn article={article} layout={article.layout} renderMessage={renderMessage} termClickRef={termClickRef} />
+          <CanvasView article={article} renderMessage={renderMessage} termClickRef={termClickRef} />
         ) : (
           <>
             {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}

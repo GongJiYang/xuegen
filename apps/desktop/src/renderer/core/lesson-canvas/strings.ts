@@ -10,4 +10,9 @@ export const canvasStrings = {
   closeAsk: "删除这段提问",
   remove: "删除",
   notePlaceholder: "写点什么…",
+  generate: "生成下一节",
+  writing: "学根在写…",
+  zoomIn: "放大",
+  zoomOut: "缩小",
+  fitAll: "全部",
 } as const;

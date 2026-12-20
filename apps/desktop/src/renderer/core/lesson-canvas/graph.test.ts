@@ -197,3 +197,57 @@ describe("canvasGraph", () => {
     expect(cardNodeId(3)).toBe("card:3");
   });
 });
+
+describe("canvasGraph open", () => {
+  it("open 里的段落即使没有问答也生成空 ask 节点和 ask 连线", () => {
+    const graph = canvasGraph({
+      cards: [card(1)],
+      asksOf: () => [],
+      questions: [],
+      state: emptyCanvasState(),
+      root: null,
+      open: [
+        { n: 1, paragraph: 2 },
+        { n: 2, paragraph: 0 },
+      ],
+    });
+    expect(graph.nodes.map((node) => node.id)).toEqual(["card:1", "ask:1:2"]);
+    expect(graph.nodes[1]).toMatchObject({
+      id: "ask:1:2",
+      kind: "ask",
+      cardId: "card:1",
+      paragraph: 2,
+      asks: [],
+    });
+    expect(graph.edges).toEqual([
+      {
+        id: "ask:ask:1:2",
+        from: "card:1",
+        to: "ask:1:2",
+        kind: "ask",
+        paragraph: 2,
+        color: null,
+        label: "",
+      },
+    ]);
+  });
+
+  it("open 和已有问答同一段只生成一个节点，按段落排序", () => {
+    const askOne = ask(0, "问", "2026-12-01T00:00:00Z");
+    const graph = canvasGraph({
+      cards: [card(1)],
+      asksOf: () => [askOne],
+      questions: [],
+      state: emptyCanvasState(),
+      root: null,
+      open: [
+        { n: 1, paragraph: 0 },
+        { n: 1, paragraph: 1 },
+      ],
+    });
+    expect(graph.nodes.map((node) => node.id)).toEqual(["card:1", "ask:1:0", "ask:1:1"]);
+    expect(graph.nodes[1]).toMatchObject({ id: "ask:1:0", asks: [askOne] });
+    expect(graph.nodes[2]).toMatchObject({ id: "ask:1:1", asks: [] });
+    expect(graph.edges.map((edge) => edge.to)).toEqual(["ask:1:0", "ask:1:1"]);
+  });
+});
