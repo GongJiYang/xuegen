@@ -65,6 +65,8 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.closePane).toBe("关掉这一列");
     expect(articleStrings.closeAll).toBe("关掉右边");
     expect(articleStrings.noBacklinks).toBe("今天的卡里还没有别处提到它");
+    expect(articleStrings.noPage).toBe("库里还没有这个概念页，收课时会补写");
+    expect(articleStrings.loading).toBe("在读…");
   });
 
   it("段落提问的文案", () => {

@@ -1,9 +1,12 @@
-import { useCallback, useRef, useState, type JSX } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type JSX } from "react";
+import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import type { ArticleLayout } from "../../core/lesson-article/layout.js";
+import { paneKey, type PaneTarget } from "../../core/lesson-article/stack.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleBlock } from "./article-block.js";
 import { ArticleMargin } from "./article-margin.js";
+import { ArticleStack } from "./article-stack.js";
 import { ArticleToc } from "./article-toc.js";
 import { ArticleTop } from "./article-top.js";
 
@@ -17,16 +20,21 @@ function emptyPanels(cardN: number | null): AskPanels {
   return { cardN, collapsed: new Set(), opened: new Set() };
 }
 
+export type TermClick = (term: string, subject: string | null, target: HTMLElement) => boolean;
+
 export function ArticleColumn({
   article,
   layout,
   renderMessage,
+  termClickRef,
 }: {
   article: ArticleState;
   layout: ArticleLayout;
   renderMessage: ThreadProps["renderMessage"];
+  termClickRef?: { current: TermClick | null };
 }): JSX.Element | null {
   const view = article.view;
+  const course = useCourseSlug();
   const current = view?.current ?? null;
   const cardN = current?.card.n ?? null;
   const [tocOpen, setTocOpen] = useState(false);
@@ -73,9 +81,35 @@ export function ArticleColumn({
     },
     [cardN],
   );
+  useLayoutEffect(() => {
+    if (termClickRef === undefined) return;
+    termClickRef.current = (term, subject, target) => {
+      const pane = target.closest(".bear-article-pane");
+      const host = pane?.closest(".bear-article-stack") ?? null;
+      let index = -1;
+      if (pane !== null && host !== null) {
+        index = Array.from(host.querySelectorAll(".bear-article-pane")).indexOf(pane);
+      }
+      const next: PaneTarget = { kind: "term", term, subject };
+      article.stack.open(next, index, `${index}:${paneKey(next)}`);
+      return true;
+    };
+    return () => {
+      termClickRef.current = null;
+    };
+  });
   if (view === null || current === null) return null;
   return (
-    <div className="bear-article-layout" ref={layoutRef}>
+    <div
+      className="bear-article-layout"
+      ref={layoutRef}
+      data-stack={article.stack.panes.length > 0 ? "" : undefined}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || article.stack.panes.length === 0) return;
+        event.preventDefault();
+        article.stack.close(article.stack.panes.length - 1);
+      }}
+    >
       <div className="bear-article-main">
         <ArticleTop article={article} onToc={() => setTocOpen(true)} />
         <ArticleBlock article={article} onAsk={openAsk} />
@@ -99,6 +133,7 @@ export function ArticleColumn({
         onCollapse={collapseAsk}
         onExpand={expandAsk}
       />
+      <ArticleStack article={article} course={course} />
     </div>
   );
 }

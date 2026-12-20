@@ -7,6 +7,8 @@ export const articleStrings = {
   closePane: "关掉这一列",
   closeAll: "关掉右边",
   noBacklinks: "今天的卡里还没有别处提到它",
+  noPage: "库里还没有这个概念页，收课时会补写",
+  loading: "在读…",
   earlier: (n: number) => `前 ${n} 张`,
   next: "下一张 →",
   writing: "在写下一张…",

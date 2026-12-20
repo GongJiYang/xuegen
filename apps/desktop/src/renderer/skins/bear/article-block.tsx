@@ -8,6 +8,7 @@ import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { useMotion } from "../../core/motion/index.js";
 import { bearMotion } from "./motion.js";
 import { Markdown } from "./content.js";
+import { ArticlePages, articleCardClick, useArticleMarks, useOpenTermLinks } from "./article-links.js";
 
 const DOUBT_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
 const OK_TRANSITION: Transition = { type: "tween", duration: 0.18, ease: [0.2, 0.8, 0.2, 1] };
@@ -77,8 +78,12 @@ export function ArticleBlock({
   const view = article.view;
   const current = view?.current ?? null;
   useMotion(bearMotion, "appear", ref, [current?.card.n ?? null]);
-  if (view === null || current === null) return null;
-  const card = current.card;
+  const card = current?.card ?? null;
+  const question = card?.check ?? null;
+  const check = card === null || question === null ? null : article.checks.get(card.n, question);
+  const marks = useArticleMarks(card, question, check?.hints);
+  useOpenTermLinks(ref, article.stack.activeLinks, -1);
+  if (view === null || current === null || card === null) return null;
   const reviewState = article.reviews.stateOf(current);
   const doubt =
     reviewState.status === "done" &&
@@ -87,8 +92,6 @@ export function ArticleBlock({
       ? reviewState.review
       : null;
   const fixing = fixingId === current.toolCallId;
-  const question = card.check ?? null;
-  const check = question === null ? null : article.checks.get(card.n, question);
   const asks = article.asks.notesOf(current);
   return (
     <section className="bear-article" aria-label={articleStrings.label}>
@@ -111,15 +114,13 @@ export function ArticleBlock({
           <span className="bear-article-row-title">{row.card.title}</span>
         </button>
       ))}
-      <article className="bear-article-card" ref={ref} data-n={card.n} key={card.n}>
+      <article className="bear-article-card" ref={ref} data-n={card.n} key={card.n} onClick={(event) => articleCardClick(article, event)}>
         <header className="bear-article-head">
           <span className="bear-article-label">
             {articleStrings.cardLabel(card.n)}
             {card.section ? ` · ${card.section}` : ""}
           </span>
-          {card.pages && (
-            <span className="bear-article-pages">{articleStrings.pages(card.pages.from, card.pages.to)}</span>
-          )}
+          {card.pages && <ArticlePages article={article} pages={card.pages} />}
           {reviewBadge(reviewState, reduceMotion)}
         </header>
         <h3 className="bear-article-title">{card.title}</h3>
@@ -191,7 +192,7 @@ export function ArticleBlock({
                 }
               }}
             >
-              <Markdown markdown={p} />
+              <Markdown markdown={p} terms={marks?.sets[i] ?? null} index={marks?.index ?? null} />
               <button
                 type="button"
                 className="bear-article-p-ask"
@@ -220,10 +221,10 @@ export function ArticleBlock({
         {question !== null && check !== null && (
           <div className="bear-article-check" data-status={check.status}>
             <span className="bear-article-check-label">{articleStrings.check}</span>
-            <Markdown markdown={question} />
+            <Markdown markdown={question} terms={marks?.sets[card.paragraphs.length] ?? null} index={marks?.index ?? null} />
             {check.hints.map((hint, index) => (
               <div className="bear-article-check-hint" key={index}>
-                <Markdown markdown={hint} />
+                <Markdown markdown={hint} terms={marks?.sets[card.paragraphs.length + 1 + index] ?? null} index={marks?.index ?? null} />
               </div>
             ))}
             {(check.status === "idle" || check.status === "failed") && (

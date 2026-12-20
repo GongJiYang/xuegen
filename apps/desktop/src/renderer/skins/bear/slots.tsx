@@ -50,7 +50,7 @@ import { TermHover } from "./term-popover.js";
 import { useArticle } from "../../core/lesson-article/use-article.js";
 import { articleLayout } from "../../core/lesson-article/layout.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
-import { ArticleColumn } from "./article-column.js";
+import { ArticleColumn, type TermClick } from "./article-column.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -84,6 +84,7 @@ export function Thread({
   feed, book, onBookAsk, onBookDigest, termReader,
 }: ThreadProps) {
   const paneRef = useRef<HTMLDivElement | null>(null);
+  const termClickRef = useRef<TermClick | null>(null);
   const presence = usePresence(activity, 160);
   // Restore the reading position across a skin switch (core remembers it).
   useScrollMemory(paneRef);
@@ -136,7 +137,7 @@ export function Thread({
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
         {article.view !== null ? (
-          <ArticleColumn article={article} layout={layout} renderMessage={renderMessage} />
+          <ArticleColumn article={article} layout={layout} renderMessage={renderMessage} termClickRef={termClickRef} />
         ) : (
           <>
             {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}
@@ -196,7 +197,7 @@ export function Thread({
             {messages.length > 0 && cardIndex === messages.length && card}
           </>
         )}
-        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} />
+        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} onTermClick={article.view !== null ? (term, subject, target) => termClickRef.current?.(term, subject, target) ?? false : undefined} />
       </div>
       {showStudy && (
         <SideStudy

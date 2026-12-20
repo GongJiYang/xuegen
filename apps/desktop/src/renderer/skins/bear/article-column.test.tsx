@@ -156,6 +156,32 @@ describe("ArticleColumn", () => {
     expect(article.show).toHaveBeenCalledWith(2);
   });
 
+
+  it("有叠放列时加 data-stack，Escape 关最右一列", () => {
+    const base = stateOf(1, 1);
+    const close = vi.fn();
+    const article: ArticleState = {
+      ...base,
+      stack: {
+        panes: [
+          { key: "card:1", target: { kind: "card", n: 1 }, from: null },
+          { key: "card:2", target: { kind: "card", n: 2 }, from: "0:card:2" },
+        ],
+        open: vi.fn(),
+        close,
+        closeAll: vi.fn(),
+        activeLinks: new Set<string>(),
+      },
+    };
+    const { container } = render(
+      <ArticleColumn article={article} layout={emptyLayout()} renderMessage={() => null} />,
+    );
+    const layout = container.querySelector(".bear-article-layout");
+    expect(layout?.hasAttribute("data-stack")).toBe(true);
+    fireEvent.keyDown(container.querySelector(".bear-article-title")!, { key: "Escape" });
+    expect(close).toHaveBeenCalledWith(1);
+  });
+
   it("有 failure 时调用 renderMessage", () => {
     const failure = failureMessage();
     const renderMessage = vi.fn(() => <p>出错了</p>);

@@ -39,11 +39,19 @@ function termOf(target: EventTarget | null): HTMLElement | null {
   return found instanceof HTMLElement ? found : null;
 }
 
-export function TermPopover({ pane }: { pane: RefObject<HTMLElement | null> }): React.ReactElement | null {
+export function TermPopover({
+  pane,
+  onTermClick,
+}: {
+  pane: RefObject<HTMLElement | null>;
+  onTermClick?: ((term: string, subject: string | null, target: HTMLElement) => boolean) | undefined;
+}): React.ReactElement | null {
   const lookup = useTermInfo();
   const lookupRef = useRef(lookup);
+  const onTermClickRef = useRef(onTermClick);
   useEffect(() => {
     lookupRef.current = lookup;
+    onTermClickRef.current = onTermClick;
   });
   const actions = useContext(TermActionsContext);
   const [pop, setPop] = useState<PopState | null>(null);
@@ -129,6 +137,9 @@ export function TermPopover({ pane }: { pane: RefObject<HTMLElement | null> }): 
     const onClick = (event: MouseEvent): void => {
       const target = termOf(event.target);
       if (target !== null) {
+        const key = target.dataset["term"] ?? "";
+        const subject = target.dataset["subject"] ?? null;
+        if (onTermClickRef.current?.(key, subject, target) === true) return;
         show(target, true);
         return;
       }
@@ -242,14 +253,16 @@ export function TermHover({
   pane,
   termReader,
   renderMessage,
+  onTermClick,
 }: {
   pane: RefObject<HTMLElement | null>;
   termReader: { view: ReaderView | null; onClose(): void } | null;
   renderMessage(message: ChatMessage, thinking: boolean): React.ReactNode;
+  onTermClick?: ((term: string, subject: string | null, target: HTMLElement) => boolean) | undefined;
 }): React.ReactElement {
   return (
     <>
-      <TermPopover pane={pane} />
+      <TermPopover pane={pane} onTermClick={onTermClick} />
       {termReader !== null && termReader.view !== null && (
         <Reader
           feed={{ reader: termReader.view, readerNav: null, onCloseReader: termReader.onClose }}

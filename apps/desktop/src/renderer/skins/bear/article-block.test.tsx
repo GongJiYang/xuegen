@@ -11,6 +11,8 @@ import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { LessonAsks, ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
+import { TermIndexContext } from "../../core/terms/context.js";
+import type { TermInfo, TermIndex } from "../../core/terms/term-index.js";
 import { ArticleBlock } from "./article-block.js";
 import { Thread } from "./slots.js";
 
@@ -51,6 +53,22 @@ function messagesOf(...entries: LessonCardView[]): ChatMessage[] {
       toolCalls: entries.map(call),
     },
   ];
+}
+
+function termIndex(term: string, subject = "discrete"): TermIndex {
+  const info: TermInfo = {
+    key: term,
+    term,
+    en: null,
+    definition: `${term}的定义`,
+    page: term,
+    path: `/wiki/${term}.md`,
+    subjectId: subject,
+    subjectTitle: subject,
+    lesson: "D8",
+    date: "2026-12-16",
+  };
+  return { byKey: new Map([[term, info]]), keys: [term] };
 }
 
 function idleCheck(n: number, question: string): CardCheck {
@@ -206,6 +224,57 @@ describe("ArticleBlock", () => {
     const { container } = render(<ArticleBlock article={article} />);
     expect(container.querySelector(".bear-article-label")?.textContent).toBe("第 4 张 · §5.1");
     expect(container.querySelector(".bear-article-pages")?.textContent).toBe("原书 pp.264–265");
+  });
+
+
+  it("点「原书 pp.264–265」调 open 开原书列", () => {
+    const entry = card(4, { pages: { from: 264, to: 265 } });
+    const article = stateOf(messagesOf(entry), 4);
+    render(<ArticleBlock article={article} />);
+    fireEvent.click(screen.getByRole("button", { name: "原书 pp.264–265" }));
+    expect(article.stack.open).toHaveBeenCalledWith(
+      { kind: "book", from: 264, to: 265 },
+      -1,
+      "-1:book:264-265",
+    );
+  });
+
+  it("点术语 span 调 open 开术语列并阻止冒泡", () => {
+    const entry = card(1, { paragraphs: ["看这个空积。"] });
+    const article = stateOf(messagesOf(entry), 1);
+    const { container } = render(
+      <TermIndexContext.Provider value={termIndex("空积")}>
+        <ArticleBlock article={article} />
+      </TermIndexContext.Provider>,
+    );
+    const span = container.querySelector<HTMLElement>('.xg-term[data-term="空积"]');
+    expect(span).not.toBeNull();
+    fireEvent.click(span!);
+    expect(article.stack.open).toHaveBeenCalledWith(
+      { kind: "term", term: "空积", subject: "discrete" },
+      -1,
+      "-1:term:discrete:空积",
+    );
+  });
+
+  it("activeLinks 里的原书与术语链接带 data-open", () => {
+    const entry = card(4, { pages: { from: 264, to: 265 }, paragraphs: ["看这个空积。"] });
+    const article = stateOf(messagesOf(entry), 4, {
+      stack: {
+        panes: [],
+        open: vi.fn(),
+        close: vi.fn(),
+        closeAll: vi.fn(),
+        activeLinks: new Set(["-1:book:264-265", "-1:term:discrete:空积"]),
+      },
+    });
+    const { container } = render(
+      <TermIndexContext.Provider value={termIndex("空积")}>
+        <ArticleBlock article={article} />
+      </TermIndexContext.Provider>,
+    );
+    expect(container.querySelector(".bear-article-pages")?.hasAttribute("data-open")).toBe(true);
+    expect(container.querySelector('.xg-term[data-term="空积"]')?.hasAttribute("data-open")).toBe(true);
   });
 
   it("review ok 显示已对照原书", () => {
