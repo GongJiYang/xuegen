@@ -21,6 +21,7 @@ import { withActionMarker } from "./chat/action-marker.js";
 // importing that hook module here would create an import cycle (use-calendar
 // needs `todayKey` for its initial selection), so the format helper it is.
 import { isoDate } from "./format.js";
+import { articleStrings } from "./lesson-article/strings.js";
 
 let overrideDay: string | null = null;
 
@@ -167,7 +168,7 @@ export function resumePrompt(resume: ResumePoint, next: CourseTodayLesson | null
       ? `继续 ${title}，从下次起点开始：${resume.nextSession}`
       : `继续 ${title}，从下次起点开始`
     : `继续 ${title}，从 ${lesson} 开始${resume.nextSession ? `。开场要补的事：${resume.nextSession}` : ""}`;
-  return withActionMarker(`${prompt}${courseFileHint(resume.course)}`, "resume", resume.course);
+  return withActionMarker(`${prompt}。${articleStrings.openMode}${courseFileHint(resume.course)}`, "resume", resume.course);
 }
 
 /** The prompt that opens a course's session from the progress panel. */
@@ -178,5 +179,5 @@ export function studyPrompt(course: CourseSummary, next: CourseTodayLesson | nul
       ? `开始今天的 ${course.title}，下次起点：${course.nextSession}`
       : `开始今天的 ${course.title}`
     : `开始今天的 ${course.title}，今天这节：${lesson}${course.nextSession ? `。开场要补的事：${course.nextSession}` : ""}`;
-  return withActionMarker(`${prompt}${courseFileHint(course)}`, "open", course);
+  return withActionMarker(`${prompt}。${articleStrings.openMode}${courseFileHint(course)}`, "open", course);
 }
