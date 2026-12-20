@@ -1,0 +1,120 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
+import type { LessonCardView } from "@shared/lesson-card.js";
+import { articleCards, articleView } from "../../core/lesson-article/cards.js";
+import type { ArticleLayout } from "../../core/lesson-article/layout.js";
+import type { ArticleState } from "../../core/lesson-article/use-article.js";
+import { ArticleColumn } from "./article-column.js";
+
+afterEach(cleanup);
+
+function card(n: number): LessonCardView {
+  return { n, title: `第 ${n} 张的标题`, covers: [], paragraphs: [`第 ${n} 张的正文`], terms: [] };
+}
+
+function call(n: number): ToolCallView {
+  return { toolCallId: `t${n}`, toolName: "lesson_card", argsSummary: "", status: "success", card: card(n) };
+}
+
+function messagesOf(...ns: number[]): ChatMessage[] {
+  if (ns.length === 0) return [];
+  return [{ id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: ns.map(call) }];
+}
+
+function stateOf(current: number | null, ...ns: number[]): ArticleState {
+  const cards = articleCards(messagesOf(...ns));
+  return {
+    view: cards.length === 0 ? null : articleView(cards, current),
+    writing: false,
+    next: vi.fn(),
+    show: vi.fn(),
+  };
+}
+
+function emptyLayout(overrides: Partial<ArticleLayout> = {}): ArticleLayout {
+  return { opening: [], notes: [], failure: null, ...overrides };
+}
+
+function failureMessage(): ChatMessage {
+  return {
+    id: "a9",
+    role: "assistant",
+    markdown: "",
+    streaming: false,
+    toolCalls: [],
+    errorMessage: "terminated",
+  };
+}
+
+describe("ArticleColumn", () => {
+  it("view 为 null 时不渲染", () => {
+    const { container } = render(
+      <ArticleColumn
+        article={stateOf(null)}
+        layout={emptyLayout()}
+        renderMessage={() => null}
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("有卡时画 ArticleBlock", () => {
+    const { container } = render(
+      <ArticleColumn
+        article={stateOf(1, 1)}
+        layout={emptyLayout()}
+        renderMessage={() => null}
+      />,
+    );
+    expect(container.querySelector(".bear-article-title")?.textContent).toBe("第 1 张的标题");
+  });
+
+  it("只显示当前卡的 notes，别的卡的不显示", () => {
+    const layout = emptyLayout({
+      notes: [
+        { key: "u1", cardN: 1, question: "第一张的问题", answer: "第一张的回答", streaming: false },
+        { key: "u2", cardN: 2, question: "第二张的问题", answer: "第二张的回答", streaming: false },
+      ],
+    });
+    render(
+      <ArticleColumn
+        article={stateOf(1, 1, 2)}
+        layout={layout}
+        renderMessage={() => null}
+      />,
+    );
+    expect(screen.getByText("第一张的问题")).toBeTruthy();
+    expect(screen.getByText("第一张的回答")).toBeTruthy();
+    expect(screen.queryByText("第二张的问题")).toBeNull();
+    expect(screen.queryByText("第二张的回答")).toBeNull();
+  });
+
+  it("answer 为空时显示「在回答…」", () => {
+    const layout = emptyLayout({
+      notes: [{ key: "u1", cardN: 1, question: "为什么？", answer: "", streaming: true }],
+    });
+    render(
+      <ArticleColumn
+        article={stateOf(1, 1)}
+        layout={layout}
+        renderMessage={() => null}
+      />,
+    );
+    expect(screen.getByText("在回答…")).toBeTruthy();
+  });
+
+  it("有 failure 时调用 renderMessage", () => {
+    const failure = failureMessage();
+    const renderMessage = vi.fn(() => <p>出错了</p>);
+    render(
+      <ArticleColumn
+        article={stateOf(1, 1)}
+        layout={emptyLayout({ failure })}
+        renderMessage={renderMessage}
+      />,
+    );
+    expect(renderMessage).toHaveBeenCalledWith(failure, false);
+    expect(screen.getByText("出错了")).toBeTruthy();
+  });
+});

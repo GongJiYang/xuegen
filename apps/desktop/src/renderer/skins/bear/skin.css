@@ -6676,7 +6676,19 @@
 [data-skin="bear"] .bear-article-review[data-state="ok"] { color: var(--done-11); }
 [data-skin="bear"] .bear-article-review[data-state="doubt"] { color: var(--warn-text); }
 [data-skin="bear"] .bear-article-title { margin: var(--sp-2) 0 var(--sp-3); }
+[data-skin="bear"] .bear-body .bear-article-title::before { content: none; }
 [data-skin="bear"] .bear-article-p + .bear-article-p { margin-top: var(--sp-3); }
 [data-skin="bear"] .bear-article-check { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-left: 3px solid var(--accent-9); background: var(--accent-3); border-radius: 0 10px 10px 0; }
 [data-skin="bear"] .bear-article-check-label { display: block; color: var(--accent-11); margin-bottom: 4px; font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-article-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-4); }
+[data-skin="bear"] .bear-article-layout { display: grid; grid-template-columns: minmax(0, 640px) 340px; gap: 28px; justify-content: center; margin: var(--sp-4) auto; }
+[data-skin="bear"] .bear-article-main { min-width: 0; }
+[data-skin="bear"] .bear-article-main .bear-article { margin: 0; max-width: none; }
+[data-skin="bear"] .bear-article-margin { display: flex; flex-direction: column; gap: 12px; position: sticky; top: var(--sp-4); align-self: start; }
+[data-skin="bear"] .bear-article-note { padding: 12px 14px; border-radius: 12px; background: var(--pane-2); border-left: 2px solid var(--accent-9); font-size: var(--fs-2); line-height: var(--lh-2); }
+[data-skin="bear"] .bear-article-note-q { color: var(--gray-11); margin-bottom: 6px; }
+[data-skin="bear"] .bear-article-note-wait { color: var(--gray-11); }
+[data-skin="bear"] .bear-article-failure { margin-top: var(--sp-4); }
+@media (max-width: 1099px) { [data-skin="bear"] .bear-article-layout { grid-template-columns: minmax(0, 640px); } [data-skin="bear"] .bear-article-margin { position: static; } }
+[data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column:has(.bear-article-layout) { max-width: 1040px; }
+[data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column:has(.bear-article-layout) > .bear-thread-wrap { max-width: none; }

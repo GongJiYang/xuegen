@@ -167,8 +167,8 @@ describe("ArticleBlock", () => {
   });
 });
 
-describe("ArticleBlock 接进 Thread", () => {
-  it("文章块跟在交当前卡的那条消息后面，文章式拿掉右边学习栏", () => {
+describe("文章列接进 Thread", () => {
+  it("文章式只画文章列与页边，不画对话流，也不画右边学习栏", () => {
     const messages = messagesOf(card(1, { title: "第 1 张的标题" }));
     const { container } = render(
       <Thread
@@ -187,9 +187,10 @@ describe("ArticleBlock 接进 Thread", () => {
         renderMessage={(message) => <p>{message.id}</p>}
       />,
     );
-    const part = container.querySelector('.bear-turn-part[data-message-id="a1"]');
-    expect(part?.nextElementSibling?.classList.contains("bear-article")).toBe(true);
+    expect(container.querySelector(".bear-article-layout")).toBeTruthy();
+    expect(container.querySelector(".bear-article-margin")).toBeTruthy();
     expect(container.querySelector(".bear-article-title")?.textContent).toBe("第 1 张的标题");
+    expect(container.querySelector(".bear-turn-part")).toBeNull();
     expect(container.querySelector(".bear-thread-wrap.has-study")).toBeNull();
   });
 });

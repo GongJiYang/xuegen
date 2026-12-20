@@ -12,5 +12,7 @@ export const articleStrings = {
   asked: (n: number) => `问 ${n}`,
   nextPrompt: "下一张",
   label: "学习文章",
+  margin: "页边",
+  answering: "在回答…",
   openMode: "讲课方式：文章式",
 } as const;

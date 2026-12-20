@@ -114,6 +114,17 @@ describe("prompts", () => {
     );
   });
 
+  it("下次起点以「。」结尾时不重复句号", () => {
+    const resume = resumePoint([
+      course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "读完 §2。" }),
+    ]);
+    const resumeBody = resume && marked(resumePrompt(resume)).body;
+    expect(resumeBody).toContain("从下次起点开始：读完 §2。讲课方式：文章式");
+    expect(resumeBody).not.toContain("。。");
+    const studyBody = marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "读完 §2。" }))).body;
+    expect(studyBody).not.toContain("。。");
+  });
+
   it("names the course file's absolute path and vault root when known", () => {
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", file: "/Users/x/V/wiki/courses/a.md" }))).body).toBe(
       "开始今天的 CTM。讲课方式：文章式（课程文件：/Users/x/V/wiki/courses/a.md；库根：/Users/x/V。下次起点以此为准，不必先找库、列目录或读看板）",

@@ -8,7 +8,7 @@
  * Text comes from `core/strings.ts`; only markup and class names live here.
  */
 
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   BoardPanelProps,
@@ -48,7 +48,9 @@ import { TurnSteps } from "./turn-steps.js";
 import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
 import { useArticle } from "../../core/lesson-article/use-article.js";
-import { ArticleBlock } from "./article-block.js";
+import { articleLayout } from "../../core/lesson-article/layout.js";
+import { articleStrings } from "../../core/lesson-article/strings.js";
+import { ArticleColumn } from "./article-column.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -105,6 +107,7 @@ export function Thread({
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
   const article = useArticle(messages);
+  const layout = useMemo(() => articleLayout(messages, articleStrings.nextPrompt), [messages]);
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
@@ -132,62 +135,67 @@ export function Thread({
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
-        {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}
-        {older && (
-          <button type="button" className="bear-cc-older" onClick={older.onToggle}>
-            {older.label}
-          </button>
-        )}
-        {messages.length === 0 ? (
-          card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
+        {article.view !== null ? (
+          <ArticleColumn article={article} layout={layout} renderMessage={renderMessage} />
         ) : (
-          messages.map((message, index) => {
-            const turn = turns[index] ?? null;
-            const open = turn !== null && openTurns.has(turn.key);
-            const hasText = message.markdown.trim() !== "" || !!message.errorMessage;
-            const changeCard = changeRows?.get(message.id);
-            return (
-              <Fragment key={message.id}>
-                {notes(index)}
-                {cardIndex === index && card}
-                {turn?.first && turn.toolCount > 0 && (
-                  <Fragment>
-                    <button
-                      type="button"
-                      className="bear-turn-tools"
-                      aria-expanded={open}
-                      onClick={() => toggleTurn(turn.key)}
+          <>
+            {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}
+            {older && (
+              <button type="button" className="bear-cc-older" onClick={older.onToggle}>
+                {older.label}
+              </button>
+            )}
+            {messages.length === 0 ? (
+              card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
+            ) : (
+              messages.map((message, index) => {
+                const turn = turns[index] ?? null;
+                const open = turn !== null && openTurns.has(turn.key);
+                const hasText = message.markdown.trim() !== "" || !!message.errorMessage;
+                const changeCard = changeRows?.get(message.id);
+                return (
+                  <Fragment key={message.id}>
+                    {notes(index)}
+                    {cardIndex === index && card}
+                    {turn?.first && turn.toolCount > 0 && (
+                      <Fragment>
+                        <button
+                          type="button"
+                          className="bear-turn-tools"
+                          aria-expanded={open}
+                          onClick={() => toggleTurn(turn.key)}
+                        >
+                          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+                          {turn.label}
+                        </button>
+                        {open && <TurnSteps groups={turn.groups} renderCall={(call) => <ToolActivity call={call} />} />}
+                      </Fragment>
+                    )}
+                    <div
+                      ref={index === lastAssistantIndex ? answerRef : undefined}
+                      data-message-id={message.id}
+                      className="bear-turn-part"
+                      data-turn={turn ? "" : undefined}
+                      data-tools-open={open ? "" : undefined}
+                      data-turn-last={turn?.last ? "" : undefined}
+                      data-has-text={hasText ? "" : undefined}
                     >
-                      <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-                      {turn.label}
-                    </button>
-                    {open && <TurnSteps groups={turn.groups} renderCall={(call) => <ToolActivity call={call} />} />}
+                      {renderMessage(message, thinkingFor(messages, index, thinking))}
+                    </div>
+                    {changeCard !== undefined && feed !== null && feed !== undefined && (
+                      <ChangeRow card={changeCard} onUndo={feed.onUndo} />
+                    )}
                   </Fragment>
-                )}
-                <div
-                  ref={index === lastAssistantIndex ? answerRef : undefined}
-                  data-message-id={message.id}
-                  className="bear-turn-part"
-                  data-turn={turn ? "" : undefined}
-                  data-tools-open={open ? "" : undefined}
-                  data-turn-last={turn?.last ? "" : undefined}
-                  data-has-text={hasText ? "" : undefined}
-                >
-                  {renderMessage(message, thinkingFor(messages, index, thinking))}
-                </div>
-                {article.view?.current?.messageId === message.id && <ArticleBlock article={article} />}
-                {changeCard !== undefined && feed !== null && feed !== undefined && (
-                  <ChangeRow card={changeCard} onUndo={feed.onUndo} />
-                )}
-              </Fragment>
-            );
-          })
+                );
+              })
+            )}
+            {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
+            {drafts !== undefined && drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
+            {planDrafts !== undefined && planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
+            {messages.length > 0 && notes(messages.length)}
+            {messages.length > 0 && cardIndex === messages.length && card}
+          </>
         )}
-        {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
-        {drafts !== undefined && drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
-        {planDrafts !== undefined && planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
-        {messages.length > 0 && notes(messages.length)}
-        {messages.length > 0 && cardIndex === messages.length && card}
         <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} />
       </div>
       {showStudy && (

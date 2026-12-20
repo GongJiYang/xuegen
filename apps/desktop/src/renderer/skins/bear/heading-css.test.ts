@@ -35,4 +35,9 @@ describe("Bear 回答小标题前缀", () => {
     const h4 = rule('[data-skin="bear"] .bear-body h4::before');
     expect(h4).toContain('content: "#### "');
   });
+
+  it("文章式卡片标题不带 ### 前缀", () => {
+    const title = rule('[data-skin="bear"] .bear-body .bear-article-title::before');
+    expect(title).toContain("content: none");
+  });
 });
