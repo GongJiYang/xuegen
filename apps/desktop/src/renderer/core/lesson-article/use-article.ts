@@ -16,8 +16,17 @@ export interface ArticleState {
   asks: LessonAsks;
   reviews: Reviews;
   stack: StackState;
+  readAt: ReadonlyMap<string, number>;
   next(): void;
   show(n: number): void;
+}
+
+function firstCardIndex(messages: readonly ChatMessage[]): number {
+  return messages.findIndex(
+    (message) =>
+      message.role === "assistant" &&
+      message.toolCalls.some((call) => call.toolName === "lesson_card" && call.card !== undefined),
+  );
 }
 
 function nextMessage(checks: CardChecks): string {
@@ -29,6 +38,7 @@ function nextMessage(checks: CardChecks): string {
   });
 }
 
+/* eslint-disable react-hooks/refs */
 export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const cards = useMemo(() => articleCards(messages), [messages]);
   const [currentN, setCurrentN] = useState<number | null>(null);
@@ -38,6 +48,8 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const [prefetched, setPrefetched] = useState<number[]>([]);
   const [autoSendN, setAutoSendN] = useState<number | null>(null);
   const sentKey = useRef<string | null>(null);
+  const readAt = useRef(new Map<string, number>());
+  const skippedReadAt = useRef(new Set<string>());
   const ask = useContext(AskContext);
   const sessionKey = messages[0]?.id ?? null;
   const checks = useCardChecks(sessionKey);
@@ -52,6 +64,11 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const lastMessage = messages[messages.length - 1];
 
   if (switched) {
+    readAt.current.clear();
+    skippedReadAt.current.clear();
+    for (const message of messages) {
+      if (message.role === "user") skippedReadAt.current.add(message.id);
+    }
     setLastSessionKey(sessionKey);
     setCurrentN(cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null);
     setPending(false);
@@ -63,6 +80,16 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
 
   if (!switched && cards.length > 0 && currentN === null) {
     setCurrentN(cards[cards.length - 1]?.card.n ?? null);
+  }
+
+  const firstCard = firstCardIndex(messages);
+  if (!switched && currentCardN !== null && firstCard !== -1) {
+    for (let index = firstCard + 1; index < messages.length; index += 1) {
+      const message = messages[index];
+      if (message?.role !== "user") continue;
+      if (readAt.current.has(message.id) || skippedReadAt.current.has(message.id)) continue;
+      readAt.current.set(message.id, currentCardN);
+    }
   }
 
   if (!switched && pending && currentCardN !== null) {
@@ -143,7 +170,9 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     asks,
     reviews,
     stack,
+    readAt: readAt.current,
     next,
     show,
   };
 }
+/* eslint-enable react-hooks/refs */

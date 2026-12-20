@@ -9,6 +9,7 @@ import { ArticleMargin } from "./article-margin.js";
 import { ArticleStack } from "./article-stack.js";
 import { ArticleToc } from "./article-toc.js";
 import { ArticleTop } from "./article-top.js";
+import { Markdown } from "./content.js";
 
 interface AskPanels {
   cardN: number | null;
@@ -99,6 +100,7 @@ export function ArticleColumn({
     };
   });
   if (view === null || current === null) return null;
+  const isFirst = view.read.rows.length === 0 && view.read.hidden === 0;
   return (
     <div
       className="bear-article-layout"
@@ -112,6 +114,11 @@ export function ArticleColumn({
     >
       <div className="bear-article-main">
         <ArticleTop article={article} onToc={() => setTocOpen(true)} />
+        {isFirst && layout.opening.length > 0 && (
+          <div className="bear-article-opening">
+            {layout.opening.map((markdown, i) => <Markdown key={i} markdown={markdown} />)}
+          </div>
+        )}
         <ArticleBlock article={article} onAsk={openAsk} />
         {layout.failure !== null && (
           <div className="bear-article-failure">{renderMessage(layout.failure, false)}</div>

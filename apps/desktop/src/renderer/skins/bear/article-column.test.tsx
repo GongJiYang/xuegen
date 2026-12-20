@@ -62,6 +62,7 @@ function stateOf(current: number | null, ...ns: number[]): ArticleState {
     asks: noAsks(),
     reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
+    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
   };
@@ -151,9 +152,46 @@ describe("ArticleColumn", () => {
     expect(screen.getByText("第 1 / 2 张")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "目录" }));
     expect(screen.getByText("开场")).toBeTruthy();
-    expect(screen.getByText("今天的开场")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "2 · 第 2 张的标题" }));
     expect(article.show).toHaveBeenCalledWith(2);
+  });
+
+  it("当前是第一张时在正文上方画开场", () => {
+    const { container } = render(
+      <ArticleColumn
+        article={stateOf(1, 1, 2)}
+        layout={emptyLayout({ opening: ["今日要点", "回忆题：为什么？"] })}
+        renderMessage={() => null}
+      />,
+    );
+    const opening = container.querySelector(".bear-article-opening");
+    expect(opening?.textContent).toContain("今日要点");
+    expect(opening?.textContent).toContain("回忆题：为什么？");
+    const main = container.querySelector(".bear-article-main");
+    const children = Array.from(main?.children ?? []);
+    expect(children.findIndex((node) => node.classList.contains("bear-article-opening")))
+      .toBeLessThan(children.findIndex((node) => node.classList.contains("bear-article")));
+  });
+
+  it("show(2) 后不画开场", () => {
+    const article = stateOf(1, 1, 2);
+    const { container, rerender } = render(
+      <ArticleColumn
+        article={article}
+        layout={emptyLayout({ opening: ["今日要点"] })}
+        renderMessage={() => null}
+      />,
+    );
+    expect(container.querySelector(".bear-article-opening")).not.toBeNull();
+    rerender(
+      <ArticleColumn
+        article={stateOf(2, 1, 2)}
+        layout={emptyLayout({ opening: ["今日要点"] })}
+        renderMessage={() => null}
+      />,
+    );
+    expect(container.querySelector(".bear-article-opening")).toBeNull();
   });
 
 

@@ -6708,6 +6708,7 @@
 [data-skin="bear"] .bear-article-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-4); }
 [data-skin="bear"] .bear-article-layout { display: grid; grid-template-columns: minmax(0, 640px) 340px; gap: 28px; justify-content: center; margin: var(--sp-4) auto; position: relative; }
 [data-skin="bear"] .bear-article-main { min-width: 0; }
+[data-skin="bear"] .bear-article-opening { margin-bottom: var(--sp-4); }
 [data-skin="bear"] .bear-article-main .bear-article { margin: 0; max-width: none; }
 [data-skin="bear"] .bear-article-margin { position: relative; align-self: start; min-height: 1px; }
 [data-skin="bear"] .bear-article-note { position: absolute; left: 0; right: 0; padding: 12px 14px; border-radius: 12px; background: var(--pane-2); border-left: 2px solid var(--accent-9); font-size: var(--fs-2); line-height: var(--lh-2); }

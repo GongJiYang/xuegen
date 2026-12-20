@@ -240,6 +240,55 @@ describe("useArticle — 预先多写一张", () => {
   });
 });
 
+describe("useArticle — 页边问答挂到提问时正在读的卡", () => {
+  const user = (id: string, markdown: string): ChatMessage => ({
+    id,
+    role: "user",
+    markdown,
+    streaming: false,
+    toolCalls: [],
+  });
+
+  it("当前看 1 时来消息记 1，翻到 2 后再来记 2", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: messagesOf(1, 2) }, wrapper: makeWrapper(send) },
+    );
+    act(() => result.current.show(1));
+    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？")] });
+    expect(result.current.view?.current?.card.n).toBe(1);
+    expect(result.current.readAt.get("u1")).toBe(1);
+    act(() => result.current.next());
+    expect(result.current.view?.current?.card.n).toBe(2);
+    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？"), user("u2", "然后呢？")] });
+    expect(result.current.readAt.get("u2")).toBe(2);
+  });
+
+  it("切会话后旧消息和切过来时已有的消息都不在 map 里", () => {
+    const sessionA: ChatMessage[] = [...messagesOf(1), user("u1", "为什么？")];
+    const sessionB: ChatMessage[] = [
+      { id: "b1", role: "assistant", markdown: "", streaming: false, toolCalls: [call(1), call(2)] },
+      user("b2", "旧问题"),
+    ];
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: sessionA }, wrapper: makeWrapper(vi.fn()) },
+    );
+    act(() => result.current.show(1));
+    rerender({ messages: [...sessionA, user("u1b", "再问")] });
+    expect(result.current.readAt.get("u1b")).toBe(1);
+    rerender({ messages: sessionA });
+    expect(result.current.readAt.get("u1b")).toBe(1);
+    rerender({ messages: sessionB });
+    expect(result.current.readAt.has("u1b")).toBe(false);
+    expect(result.current.readAt.has("b2")).toBe(false);
+    rerender({ messages: [...sessionB, user("b3", "新问题")] });
+    expect(result.current.readAt.has("b2")).toBe(false);
+    expect(result.current.readAt.get("b3")).toBe(2);
+  });
+});
+
 describe("useArticle — 切会话与「下一张」恢复", () => {
   it("换会话后按新会话的卡重新定当前卡", () => {
     const sessionB1 = (ns: number[]): ChatMessage[] => [

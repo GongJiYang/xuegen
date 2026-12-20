@@ -130,6 +130,7 @@ function stateOf(
     asks: asksOf(),
     reviews: reviewsOf(),
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
+    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     ...overrides,
@@ -153,6 +154,7 @@ describe("ArticleBlock", () => {
       asks: asksOf(),
       reviews: reviewsOf(),
       stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
+      readAt: new Map(),
       next: vi.fn(),
       show: vi.fn(),
     };
@@ -168,6 +170,7 @@ describe("ArticleBlock", () => {
       asks: asksOf(),
       reviews: reviewsOf(),
       stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
+      readAt: new Map(),
       next: vi.fn(),
       show: vi.fn(),
     };

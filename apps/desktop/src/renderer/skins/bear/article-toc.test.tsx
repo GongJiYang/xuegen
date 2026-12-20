@@ -86,6 +86,7 @@ function stateOf(current: number | null, entries: LessonCardView[]): ArticleStat
     asks: noAsks(),
     reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
+    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
   };

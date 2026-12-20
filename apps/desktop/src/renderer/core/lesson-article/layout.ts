@@ -36,6 +36,26 @@ function maxCardBefore(messages: readonly ChatMessage[], end: number): number {
   return max;
 }
 
+function minCardBefore(messages: readonly ChatMessage[], end: number): number | null {
+  let min: number | null = null;
+  for (let index = 0; index < end; index += 1) {
+    const message = messages[index];
+    if (message?.role !== "assistant") continue;
+    for (const call of message.toolCalls) {
+      if (call.toolName !== "lesson_card" || call.card === undefined) continue;
+      if (min === null || call.card.n < min) min = call.card.n;
+    }
+  }
+  return min;
+}
+
+function fallbackCardN(messages: readonly ChatMessage[], end: number): number {
+  const max = maxCardBefore(messages, end);
+  const min = minCardBefore(messages, end);
+  if (min !== null && max > min) return max - 1;
+  return max;
+}
+
 function readOpening(messages: readonly ChatMessage[], firstCard: number): string[] {
   const opening: string[] = [];
   for (let index = 0; index <= firstCard; index += 1) {
@@ -51,6 +71,7 @@ function readNote(
   messages: readonly ChatMessage[],
   index: number,
   question: string,
+  readAt?: ReadonlyMap<string, number>,
 ): ArticleNote {
   const answers: string[] = [];
   let answered = false;
@@ -65,16 +86,21 @@ function readNote(
     if (text !== "") answers.push(text);
   }
   const source = messages[index];
+  const read = source === undefined ? undefined : readAt?.get(source.id);
   return {
     key: source?.id ?? "",
-    cardN: maxCardBefore(messages, index),
+    cardN: read ?? fallbackCardN(messages, index),
     question,
     answer: answers.join("\n\n"),
     streaming: !answered || streaming,
   };
 }
 
-export function articleLayout(messages: readonly ChatMessage[], nextPrompt: string): ArticleLayout {
+export function articleLayout(
+  messages: readonly ChatMessage[],
+  nextPrompt: string,
+  readAt?: ReadonlyMap<string, number>,
+): ArticleLayout {
   const firstCard = firstCardIndex(messages);
   if (firstCard === -1) return { opening: [], notes: [], failure: null };
   const opening = readOpening(messages, firstCard);
@@ -85,7 +111,7 @@ export function articleLayout(messages: readonly ChatMessage[], nextPrompt: stri
     if (splitActionMarker(message.markdown).action !== null) continue;
     const question = message.markdown.trim();
     if (question === nextPrompt) continue;
-    notes.push(readNote(messages, index, question));
+    notes.push(readNote(messages, index, question, readAt));
   }
   const last = messages[messages.length - 1];
   const failure =

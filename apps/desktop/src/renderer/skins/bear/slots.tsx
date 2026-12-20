@@ -108,7 +108,7 @@ export function Thread({
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
   const article = useArticle(messages);
-  const layout = useMemo(() => articleLayout(messages, articleStrings.nextPrompt), [messages]);
+  const layout = useMemo(() => articleLayout(messages, articleStrings.nextPrompt, article.readAt), [messages, article.readAt]);
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
