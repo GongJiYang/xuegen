@@ -5,6 +5,7 @@ import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleCards, articleView } from "../../core/lesson-article/cards.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
+import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import { ArticleTop } from "./article-top.js";
 
 afterEach(cleanup);
@@ -51,6 +52,14 @@ function noChecks(): CardChecks {
   };
 }
 
+function noAsks(): LessonAsks {
+  return {
+    notesOf: () => [],
+    ask: vi.fn(),
+    busy: () => false,
+  };
+}
+
 function stateOf(current: number | null, entries: LessonCardView[]): ArticleState {
   const messages: ChatMessage[] = [
     { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: entries.map(call) },
@@ -60,6 +69,7 @@ function stateOf(current: number | null, entries: LessonCardView[]): ArticleStat
     view: cards.length === 0 ? null : articleView(cards, current),
     writing: false,
     checks: noChecks(),
+    asks: noAsks(),
     next: vi.fn(),
     show: vi.fn(),
   };

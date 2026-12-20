@@ -1,32 +1,20 @@
-import { useRef, useState, type JSX } from "react";
-import type { ArticleLayout, ArticleNote } from "../../core/lesson-article/layout.js";
-import { articleStrings } from "../../core/lesson-article/strings.js";
+import { useCallback, useRef, useState, type JSX } from "react";
+import type { ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
-import { useMotion } from "../../core/motion/index.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleBlock } from "./article-block.js";
+import { ArticleMargin } from "./article-margin.js";
 import { ArticleToc } from "./article-toc.js";
 import { ArticleTop } from "./article-top.js";
-import { Markdown } from "./content.js";
-import { bearMotion } from "./motion.js";
 
-function ArticleNoteCard({ note }: { note: ArticleNote }): JSX.Element {
-  const ref = useRef<HTMLElement | null>(null);
-  useMotion(bearMotion, "appear", ref, [note.key]);
-  return (
-    <section ref={ref} className="bear-article-note" data-streaming={note.streaming ? "" : undefined}>
-      <div className="bear-article-note-q">
-        <Markdown markdown={note.question} />
-      </div>
-      <div className="bear-article-note-a">
-        {note.answer === "" ? (
-          <span className="bear-article-note-wait">{articleStrings.answering}</span>
-        ) : (
-          <Markdown markdown={note.answer} />
-        )}
-      </div>
-    </section>
-  );
+interface AskPanels {
+  cardN: number | null;
+  collapsed: ReadonlySet<number>;
+  opened: ReadonlySet<number>;
+}
+
+function emptyPanels(cardN: number | null): AskPanels {
+  return { cardN, collapsed: new Set(), opened: new Set() };
 }
 
 export function ArticleColumn({
@@ -38,16 +26,59 @@ export function ArticleColumn({
   layout: ArticleLayout;
   renderMessage: ThreadProps["renderMessage"];
 }): JSX.Element | null {
-  const [tocOpen, setTocOpen] = useState(false);
   const view = article.view;
   const current = view?.current ?? null;
+  const cardN = current?.card.n ?? null;
+  const [tocOpen, setTocOpen] = useState(false);
+  const [panels, setPanels] = useState<AskPanels>(() => emptyPanels(cardN));
+  const layoutRef = useRef<HTMLDivElement | null>(null);
+  if (panels.cardN !== cardN) setPanels(emptyPanels(cardN));
+  const active = panels.cardN === cardN ? panels : emptyPanels(cardN);
+  const openAsk = useCallback(
+    (paragraph: number): void => {
+      setPanels((previous) => {
+        const base = previous.cardN === cardN ? previous : emptyPanels(cardN);
+        const collapsed = new Set(base.collapsed);
+        collapsed.delete(paragraph);
+        const opened = new Set(base.opened);
+        opened.add(paragraph);
+        return { cardN, collapsed, opened };
+      });
+    },
+    [cardN],
+  );
+  const collapseAsk = useCallback(
+    (paragraph: number): void => {
+      setPanels((previous) => {
+        const base = previous.cardN === cardN ? previous : emptyPanels(cardN);
+        const collapsed = new Set(base.collapsed);
+        collapsed.add(paragraph);
+        const opened = new Set(base.opened);
+        opened.delete(paragraph);
+        return { cardN, collapsed, opened };
+      });
+    },
+    [cardN],
+  );
+  const expandAsk = useCallback(
+    (paragraph: number): void => {
+      setPanels((previous) => {
+        const base = previous.cardN === cardN ? previous : emptyPanels(cardN);
+        const collapsed = new Set(base.collapsed);
+        collapsed.delete(paragraph);
+        const opened = new Set(base.opened);
+        opened.add(paragraph);
+        return { cardN, collapsed, opened };
+      });
+    },
+    [cardN],
+  );
   if (view === null || current === null) return null;
-  const notes = layout.notes.filter((note) => note.cardN === current.card.n);
   return (
-    <div className="bear-article-layout">
+    <div className="bear-article-layout" ref={layoutRef}>
       <div className="bear-article-main">
         <ArticleTop article={article} onToc={() => setTocOpen(true)} />
-        <ArticleBlock article={article} />
+        <ArticleBlock article={article} onAsk={openAsk} />
         {layout.failure !== null && (
           <div className="bear-article-failure">{renderMessage(layout.failure, false)}</div>
         )}
@@ -58,11 +89,16 @@ export function ArticleColumn({
           layout={layout}
         />
       </div>
-      <aside className="bear-article-margin" aria-label={articleStrings.margin}>
-        {notes.map((note) => (
-          <ArticleNoteCard key={note.key} note={note} />
-        ))}
-      </aside>
+      <ArticleMargin
+        article={article}
+        layout={layout}
+        current={current}
+        layoutRef={layoutRef}
+        collapsed={active.collapsed}
+        opened={active.opened}
+        onCollapse={collapseAsk}
+        onExpand={expandAsk}
+      />
     </div>
   );
 }

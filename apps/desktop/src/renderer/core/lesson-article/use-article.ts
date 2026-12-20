@@ -5,11 +5,13 @@ import { AskContext } from "../chat/ask-context.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
 import { articleStrings } from "./strings.js";
 import { useCardChecks, type CardChecks } from "./use-card-checks.js";
+import { useLessonAsks, type LessonAsks } from "./use-lesson-asks.js";
 
 export interface ArticleState {
   view: ArticleView | null;
   writing: boolean;
   checks: CardChecks;
+  asks: LessonAsks;
   next(): void;
   show(n: number): void;
 }
@@ -35,6 +37,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
   const ask = useContext(AskContext);
   const sessionKey = messages[0]?.id ?? null;
   const checks = useCardChecks(sessionKey);
+  const asks = useLessonAsks(sessionKey, null);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const switched = lastSessionKey !== sessionKey;
 
@@ -131,6 +134,7 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     view,
     writing: view !== null && wantNext,
     checks,
+    asks,
     next,
     show,
   };

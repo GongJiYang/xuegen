@@ -29,4 +29,11 @@ export const articleStrings = {
   tocOpening: "开场",
   tocCards: "今天的卡",
   close: "关闭",
+  askHint: "问 ⌘↵",
+  askPlaceholder: "这一段哪里不懂？",
+  askSend: "问",
+  followPlaceholder: "接着问",
+  collapse: "收起",
+  paragraphLabel: (k: number) => `第 ${k} 段`,
+  askError: (e: string) => `没问成：${e}`,
 } as const;

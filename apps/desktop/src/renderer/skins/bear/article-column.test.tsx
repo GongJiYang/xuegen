@@ -6,6 +6,7 @@ import { articleCards, articleView } from "../../core/lesson-article/cards.js";
 import type { ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
+import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import { ArticleColumn } from "./article-column.js";
 
 afterEach(cleanup);
@@ -44,12 +45,21 @@ function noChecks(): CardChecks {
   };
 }
 
+function noAsks(): LessonAsks {
+  return {
+    notesOf: () => [],
+    ask: vi.fn(),
+    busy: () => false,
+  };
+}
+
 function stateOf(current: number | null, ...ns: number[]): ArticleState {
   const cards = articleCards(messagesOf(...ns));
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
     writing: false,
     checks: noChecks(),
+    asks: noAsks(),
     next: vi.fn(),
     show: vi.fn(),
   };

@@ -8,6 +8,7 @@ import type { CardCheck } from "../../core/lesson-article/card-check.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
+import type { LessonAsks, ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import { ArticleBlock } from "./article-block.js";
 import { Thread } from "./slots.js";
 
@@ -71,6 +72,14 @@ function checksOf(check?: CardCheck): CardChecks {
   };
 }
 
+function asksOf(notes: ParagraphAsk[] = []): LessonAsks {
+  return {
+    notesOf: vi.fn(() => notes),
+    ask: vi.fn(),
+    busy: vi.fn(() => false),
+  };
+}
+
 function stateOf(
   messages: ChatMessage[],
   current: number | null,
@@ -81,6 +90,7 @@ function stateOf(
     view: cards.length === 0 ? null : articleView(cards, current),
     writing: false,
     checks: checksOf(),
+    asks: asksOf(),
     next: vi.fn(),
     show: vi.fn(),
     ...overrides,
@@ -101,6 +111,7 @@ describe("ArticleBlock", () => {
       view: null,
       writing: false,
       checks: checksOf(),
+      asks: asksOf(),
       next: vi.fn(),
       show: vi.fn(),
     };
@@ -113,6 +124,7 @@ describe("ArticleBlock", () => {
       view: articleView([], null),
       writing: false,
       checks: checksOf(),
+      asks: asksOf(),
       next: vi.fn(),
       show: vi.fn(),
     };
@@ -309,6 +321,41 @@ describe("ArticleBlock", () => {
     );
     expect(screen.getByRole("button", { name: articleStrings.retry })).toBeTruthy();
     expect(failed.container.querySelector(".bear-article-check-error")?.textContent).toBe("超时");
+  });
+
+  it("段落带 data-para 和 tabIndex，点「问 ⌘↵」或聚焦按 ⌘↵ 调 onAsk", () => {
+    const entry = card(1, { paragraphs: ["第一段", "第二段"] });
+    const onAsk = vi.fn();
+    const { container } = render(<ArticleBlock article={stateOf(messagesOf(entry), 1)} onAsk={onAsk} />);
+    const paragraphs = container.querySelectorAll<HTMLElement>(".bear-article-p");
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0]?.dataset.para).toBe("0");
+    expect(paragraphs[1]?.dataset.para).toBe("1");
+    expect(paragraphs[0]?.tabIndex).toBe(0);
+    fireEvent.click(paragraphs[1]!.querySelector(".bear-article-p-ask")!);
+    expect(onAsk).toHaveBeenCalledWith(1);
+    fireEvent.keyDown(paragraphs[0]!, { key: "Enter", metaKey: true });
+    expect(onAsk).toHaveBeenCalledWith(0);
+    fireEvent.keyDown(paragraphs[0]!, { key: "Enter", ctrlKey: true });
+    expect(onAsk).toHaveBeenCalledTimes(3);
+  });
+
+  it("有历史问答的段落带 data-asked，右侧显示「问 1」且点它调 onAsk", () => {
+    const entry = card(1, { paragraphs: ["第一段", "第二段"] });
+    const asks = asksOf([
+      { paragraph: 0, question: "为什么", answer: "因为", error: null, at: "2026-12-20T01:00:00.000Z" },
+    ]);
+    const onAsk = vi.fn();
+    const { container } = render(
+      <ArticleBlock article={stateOf(messagesOf(entry), 1, { asks })} onAsk={onAsk} />,
+    );
+    const paragraphs = container.querySelectorAll<HTMLElement>(".bear-article-p");
+    expect(paragraphs[0]?.dataset.asked).toBe("");
+    expect(paragraphs[1]?.dataset.asked).toBeUndefined();
+    const mark = paragraphs[0]!.querySelector(".bear-article-p-mark") as HTMLButtonElement;
+    expect(mark.textContent).toBe("问 1");
+    fireEvent.click(mark);
+    expect(onAsk).toHaveBeenCalledWith(0);
   });
 
   it("skipped 显示跳过了", () => {

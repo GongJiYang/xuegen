@@ -43,4 +43,14 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.tocCards).toBe("今天的卡");
     expect(articleStrings.close).toBe("关闭");
   });
+
+  it("段落提问的文案", () => {
+    expect(articleStrings.askHint).toBe("问 ⌘↵");
+    expect(articleStrings.askPlaceholder).toBe("这一段哪里不懂？");
+    expect(articleStrings.askSend).toBe("问");
+    expect(articleStrings.followPlaceholder).toBe("接着问");
+    expect(articleStrings.collapse).toBe("收起");
+    expect(articleStrings.paragraphLabel(2)).toBe("第 2 段");
+    expect(articleStrings.askError("超时")).toBe("没问成：超时");
+  });
 });

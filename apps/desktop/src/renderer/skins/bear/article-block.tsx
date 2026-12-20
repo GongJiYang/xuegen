@@ -22,7 +22,13 @@ function isVerdict(status: CheckStatus): status is "right" | "partial" | "wrong"
   return status === "right" || status === "partial" || status === "wrong";
 }
 
-export function ArticleBlock({ article }: { article: ArticleState }): JSX.Element | null {
+export function ArticleBlock({
+  article,
+  onAsk,
+}: {
+  article: ArticleState;
+  onAsk?: (paragraph: number) => void;
+}): JSX.Element | null {
   const ref = useRef<HTMLElement | null>(null);
   const view = article.view;
   const current = view?.current ?? null;
@@ -32,6 +38,7 @@ export function ArticleBlock({ article }: { article: ArticleState }): JSX.Elemen
   const review = card.review;
   const question = card.check ?? null;
   const check = question === null ? null : article.checks.get(card.n, question);
+  const asks = article.asks.notesOf(current);
   return (
     <section className="bear-article" aria-label={articleStrings.label}>
       {view.read.hidden > 0 && (
@@ -69,11 +76,48 @@ export function ArticleBlock({ article }: { article: ArticleState }): JSX.Elemen
           )}
         </header>
         <h3 className="bear-article-title">{card.title}</h3>
-        {card.paragraphs.map((p, i) => (
-          <div className="bear-article-p" key={i}>
-            <Markdown markdown={p} />
-          </div>
-        ))}
+        {card.paragraphs.map((p, i) => {
+          const count = asks.filter((ask) => ask.paragraph === i).length;
+          return (
+            <div
+              className="bear-article-p"
+              key={i}
+              data-para={i}
+              data-asked={count > 0 ? "" : undefined}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  onAsk?.(i);
+                }
+              }}
+            >
+              <Markdown markdown={p} />
+              <button
+                type="button"
+                className="bear-article-p-ask"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onAsk?.(i);
+                }}
+              >
+                {articleStrings.askHint}
+              </button>
+              {count > 0 && (
+                <button
+                  type="button"
+                  className="bear-pill bear-article-p-mark"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onAsk?.(i);
+                  }}
+                >
+                  {articleStrings.asked(count)}
+                </button>
+              )}
+            </div>
+          );
+        })}
         {question !== null && check !== null && (
           <div className="bear-article-check" data-status={check.status}>
             <span className="bear-article-check-label">{articleStrings.check}</span>
