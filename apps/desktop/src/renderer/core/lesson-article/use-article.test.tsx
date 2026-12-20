@@ -9,6 +9,7 @@ import { useArticle } from "./use-article.js";
 const h = vi.hoisted(() => ({ requestExercise: vi.fn() }));
 
 vi.mock("../exercise/request.js", () => ({ requestExercise: h.requestExercise }));
+vi.mock("./request.js", () => ({ requestLessonCall: () => new Promise(() => undefined) }));
 
 function card(n: number): LessonCardView {
   return { n, title: `卡 ${n}`, covers: [], paragraphs: ["…"], terms: [] };
@@ -32,6 +33,15 @@ function makeWrapper(send: ReturnType<typeof vi.fn>) {
 }
 
 describe("useArticle — 当前卡、下一张与回看", () => {
+  it("带 reviews，成功卡自动进入对照原书", () => {
+    const { result } = renderHook(() => useArticle(messagesOf(1)), { wrapper: makeWrapper(vi.fn()) });
+    const current = result.current.view?.current ?? null;
+    expect(current).not.toBeNull();
+    if (current !== null) {
+      expect(result.current.reviews.stateOf(current)).toEqual({ status: "checking" });
+    }
+  });
+
   it("没有卡时 view 为 null、writing 为 false，next/show 什么都不做", () => {
     const send = vi.fn();
     const { result } = renderHook(() => useArticle([]), { wrapper: makeWrapper(send) });

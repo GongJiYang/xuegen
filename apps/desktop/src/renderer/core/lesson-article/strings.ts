@@ -9,6 +9,18 @@ export const articleStrings = {
   reviewOk: "✓ 已对照原书",
   reviewDoubt: (n: number) => `${n} 处存疑`,
   reviewSkipped: "没对照原书",
+  reviewFailed: "没对照成",
+  doubtTitle: "对不上",
+  bookSays: "原书",
+  suggest: "建议",
+  fix: "按原书改这张卡",
+  keep: "我看过了，卡片没错",
+  fixing: "在按原书改…",
+  fixLabel: (n: number) => `按原书改第 ${n} 张`,
+  fixPrompt: (n: number, issues: { claim: string; book: string; fix: string }[]) =>
+    `第 ${n} 张学习卡对照原书有存疑，请按原书改：\n${issues
+      .map((issue) => `- 卡里写「${issue.claim}」，原书：${issue.book}；建议：${issue.fix}`)
+      .join("\n")}\n只改这些句子，重新交第 ${n} 张（n 不变），别的卡不动。`,
   asked: (n: number) => `问 ${n}`,
   nextPrompt: "下一张",
   reportLabel: "学习卡小题",

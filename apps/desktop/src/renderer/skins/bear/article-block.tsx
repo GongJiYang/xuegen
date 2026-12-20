@@ -1,11 +1,16 @@
-import { useRef, type JSX } from "react";
+import { useRef, useState, type JSX } from "react";
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
 import type { LessonReview } from "@shared/lesson-calls.js";
 import type { CheckStatus } from "../../core/lesson-article/card-check.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
+import type { ReviewState } from "../../core/lesson-article/use-reviews.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { useMotion } from "../../core/motion/index.js";
 import { bearMotion } from "./motion.js";
 import { Markdown } from "./content.js";
+
+const DOUBT_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
+const OK_TRANSITION: Transition = { type: "tween", duration: 0.18, ease: [0.2, 0.8, 0.2, 1] };
 
 function reviewLabel(review: LessonReview): string {
   switch (review.verdict) {
@@ -22,6 +27,43 @@ function isVerdict(status: CheckStatus): status is "right" | "partial" | "wrong"
   return status === "right" || status === "partial" || status === "wrong";
 }
 
+function reviewBadge(state: ReviewState, reduceMotion: boolean): JSX.Element | null {
+  if (state.status === "none") return null;
+  if (state.status === "checking") {
+    return (
+      <span className="bear-article-review" data-state="checking">
+        <span className="bear-spin" aria-hidden="true" />
+        {articleStrings.reviewing}
+      </span>
+    );
+  }
+  if (state.status === "failed") {
+    return (
+      <span className="bear-article-review" data-state="failed">
+        {articleStrings.reviewFailed}
+      </span>
+    );
+  }
+  const label = reviewLabel(state.review);
+  if (state.review.verdict === "ok") {
+    return (
+      <motion.span
+        className="bear-article-review"
+        data-state="ok"
+        initial={reduceMotion ? false : { scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1, transition: reduceMotion ? { duration: 0 } : OK_TRANSITION }}
+      >
+        {label}
+      </motion.span>
+    );
+  }
+  return (
+    <span className="bear-article-review" data-state={state.review.verdict}>
+      {label}
+    </span>
+  );
+}
+
 export function ArticleBlock({
   article,
   onAsk,
@@ -30,12 +72,21 @@ export function ArticleBlock({
   onAsk?: (paragraph: number) => void;
 }): JSX.Element | null {
   const ref = useRef<HTMLElement | null>(null);
+  const reduceMotion = useReducedMotion() === true;
+  const [fixingId, setFixingId] = useState<string | null>(null);
   const view = article.view;
   const current = view?.current ?? null;
   useMotion(bearMotion, "appear", ref, [current?.card.n ?? null]);
   if (view === null || current === null) return null;
   const card = current.card;
-  const review = card.review;
+  const reviewState = article.reviews.stateOf(current);
+  const doubt =
+    reviewState.status === "done" &&
+    reviewState.review.verdict === "doubt" &&
+    !article.reviews.dismissed(current)
+      ? reviewState.review
+      : null;
+  const fixing = fixingId === current.toolCallId;
   const question = card.check ?? null;
   const check = question === null ? null : article.checks.get(card.n, question);
   const asks = article.asks.notesOf(current);
@@ -69,13 +120,61 @@ export function ArticleBlock({
           {card.pages && (
             <span className="bear-article-pages">{articleStrings.pages(card.pages.from, card.pages.to)}</span>
           )}
-          {review && (
-            <span className="bear-article-review" data-state={review.verdict}>
-              {reviewLabel(review)}
-            </span>
-          )}
+          {reviewBadge(reviewState, reduceMotion)}
         </header>
         <h3 className="bear-article-title">{card.title}</h3>
+        <AnimatePresence initial={false}>
+          {doubt !== null && (
+            <motion.div
+              className="bear-article-doubt"
+              role="note"
+              key={current.toolCallId}
+              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              animate={{
+                height: "auto",
+                opacity: 1,
+                transition: reduceMotion ? { duration: 0 } : DOUBT_TRANSITION,
+              }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { height: 0, opacity: 0, transition: DOUBT_TRANSITION }
+              }
+            >
+              {doubt.issues.map((item, index) => (
+                <div className="bear-article-doubt-item" key={index}>
+                  <b>{articleStrings.doubtTitle}</b>：「{item.claim}」
+                  <div>
+                    {articleStrings.bookSays}：{item.book}
+                  </div>
+                  <div>
+                    {articleStrings.suggest}：{item.fix}
+                  </div>
+                </div>
+              ))}
+              <div className="bear-article-doubt-actions">
+                <button
+                  type="button"
+                  className="bear-btn-primary"
+                  disabled={fixing}
+                  onClick={() => {
+                    setFixingId(current.toolCallId);
+                    article.reviews.fix(current);
+                  }}
+                >
+                  {fixing ? articleStrings.fixing : articleStrings.fix}
+                </button>
+                <button
+                  type="button"
+                  className="bear-link"
+                  onClick={() => article.reviews.dismiss(current)}
+                >
+                  {articleStrings.keep}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         {card.paragraphs.map((p, i) => {
           const count = asks.filter((ask) => ask.paragraph === i).length;
           return (

@@ -66,6 +66,7 @@ function stateOf(entry: LessonCardView, asks: LessonAsks): ArticleState {
     writing: false,
     checks: noChecks(),
     asks,
+    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
     next: vi.fn(),
     show: vi.fn(),
   };

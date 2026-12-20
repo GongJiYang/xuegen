@@ -60,6 +60,7 @@ function stateOf(current: number | null, ...ns: number[]): ArticleState {
     writing: false,
     checks: noChecks(),
     asks: noAsks(),
+    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
     next: vi.fn(),
     show: vi.fn(),
   };

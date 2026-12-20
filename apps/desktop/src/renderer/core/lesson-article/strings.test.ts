@@ -44,6 +44,20 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.close).toBe("关闭");
   });
 
+  it("审核与按原书改的文案", () => {
+    expect(articleStrings.fixPrompt(2, [{ claim: "甲", book: "乙", fix: "丙" }])).toBe(
+      "第 2 张学习卡对照原书有存疑，请按原书改：\n- 卡里写「甲」，原书：乙；建议：丙\n只改这些句子，重新交第 2 张（n 不变），别的卡不动。",
+    );
+    expect(articleStrings.fixLabel(2)).toBe("按原书改第 2 张");
+    expect(articleStrings.fix).toBe("按原书改这张卡");
+    expect(articleStrings.keep).toBe("我看过了，卡片没错");
+    expect(articleStrings.doubtTitle).toBe("对不上");
+    expect(articleStrings.bookSays).toBe("原书");
+    expect(articleStrings.suggest).toBe("建议");
+    expect(articleStrings.reviewFailed).toBe("没对照成");
+    expect(articleStrings.fixing).toBe("在按原书改…");
+  });
+
   it("段落提问的文案", () => {
     expect(articleStrings.askHint).toBe("问 ⌘↵");
     expect(articleStrings.askPlaceholder).toBe("这一段哪里不懂？");

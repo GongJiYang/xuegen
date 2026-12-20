@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import type { LessonReview, LessonReviewIssue } from "@shared/lesson-calls.js";
@@ -9,8 +10,13 @@ import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { LessonAsks, ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
+import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { ArticleBlock } from "./article-block.js";
 import { Thread } from "./slots.js";
+
+vi.mock("../../core/lesson-article/request.js", () => ({
+  requestLessonCall: () => new Promise(() => undefined),
+}));
 
 afterEach(cleanup);
 
@@ -80,6 +86,19 @@ function asksOf(notes: ParagraphAsk[] = []): LessonAsks {
   };
 }
 
+function reviewsOf(overrides: Partial<Reviews> = {}): Reviews {
+  return {
+    stateOf: (entry): ReviewState =>
+      entry.card.review === undefined
+        ? { status: "none" }
+        : { status: "done", review: entry.card.review },
+    dismissed: () => false,
+    dismiss: vi.fn(),
+    fix: vi.fn(),
+    ...overrides,
+  };
+}
+
 function stateOf(
   messages: ChatMessage[],
   current: number | null,
@@ -91,6 +110,7 @@ function stateOf(
     writing: false,
     checks: checksOf(),
     asks: asksOf(),
+    reviews: reviewsOf(),
     next: vi.fn(),
     show: vi.fn(),
     ...overrides,
@@ -112,6 +132,7 @@ describe("ArticleBlock", () => {
       writing: false,
       checks: checksOf(),
       asks: asksOf(),
+      reviews: reviewsOf(),
       next: vi.fn(),
       show: vi.fn(),
     };
@@ -125,6 +146,7 @@ describe("ArticleBlock", () => {
       writing: false,
       checks: checksOf(),
       asks: asksOf(),
+      reviews: reviewsOf(),
       next: vi.fn(),
       show: vi.fn(),
     };
@@ -191,12 +213,83 @@ describe("ArticleBlock", () => {
     expect(badge?.getAttribute("data-state")).toBe("ok");
   });
 
-  it("review doubt 显示存疑处数", () => {
-    const entry = card(1, { review: review("doubt", [issue("甲"), issue("乙")]) });
+  it("review doubt 显示存疑处数和黄框条目", () => {
+    const entry = card(1, {
+      review: review("doubt", [
+        { claim: "上下限可以不同", book: "同一组上下限 m、n", fix: "三条都用同一组" },
+        issue("乙"),
+      ]),
+    });
     const { container } = render(<ArticleBlock article={stateOf(messagesOf(entry), 1)} />);
     const badge = container.querySelector(".bear-article-review");
     expect(badge?.textContent).toBe(articleStrings.reviewDoubt(2));
     expect(badge?.getAttribute("data-state")).toBe("doubt");
+    const doubt = container.querySelector(".bear-article-doubt");
+    expect(doubt?.getAttribute("role")).toBe("note");
+    const items = container.querySelectorAll(".bear-article-doubt-item");
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain(articleStrings.doubtTitle);
+    expect(items[0]?.textContent).toContain("上下限可以不同");
+    expect(items[0]?.textContent).toContain(`原书：同一组上下限 m、n`);
+    expect(items[0]?.textContent).toContain("建议：三条都用同一组");
+  });
+
+  it("checking 显示在对照原书和转圈", () => {
+    const article = stateOf(messagesOf(card(1)), 1, {
+      reviews: reviewsOf({ stateOf: () => ({ status: "checking" }) }),
+    });
+    const { container } = render(<ArticleBlock article={article} />);
+    const badge = container.querySelector(".bear-article-review");
+    expect(badge?.textContent).toBe(articleStrings.reviewing);
+    expect(badge?.getAttribute("data-state")).toBe("checking");
+    expect(badge?.querySelector(".bear-spin")).toBeTruthy();
+  });
+
+  it("failed 显示没对照成", () => {
+    const article = stateOf(messagesOf(card(1)), 1, {
+      reviews: reviewsOf({ stateOf: () => ({ status: "failed", error: "超时" }) }),
+    });
+    const { container } = render(<ArticleBlock article={article} />);
+    const badge = container.querySelector(".bear-article-review");
+    expect(badge?.textContent).toBe(articleStrings.reviewFailed);
+    expect(badge?.getAttribute("data-state")).toBe("failed");
+  });
+
+  it("点「按原书改这张卡」调 fix，按钮显示在按原书改并禁用", () => {
+    const entry = card(1, { review: review("doubt", [issue("甲")]) });
+    const reviews = reviewsOf();
+    const article = stateOf(messagesOf(entry), 1, { reviews });
+    render(<ArticleBlock article={article} />);
+    const fix = screen.getByRole("button", { name: articleStrings.fix });
+    fireEvent.click(fix);
+    expect(reviews.fix).toHaveBeenCalledWith(article.view?.current);
+    const fixing = screen.getByRole("button", { name: articleStrings.fixing }) as HTMLButtonElement;
+    expect(fixing.disabled).toBe(true);
+  });
+
+  it("点「我看过了，卡片没错」调 dismiss，黄框消失，角标仍是 1 处存疑", async () => {
+    const entry = card(1, { review: review("doubt", [issue("甲")]) });
+    const base = stateOf(messagesOf(entry), 1);
+    const dismiss = vi.fn();
+    function StatefulArticle() {
+      const [dismissed, setDismissed] = useState(false);
+      const reviews: Reviews = {
+        ...base.reviews,
+        dismissed: () => dismissed,
+        dismiss: (card) => {
+          dismiss(card);
+          setDismissed(true);
+        },
+      };
+      return <ArticleBlock article={{ ...base, reviews }} />;
+    }
+    const { container } = render(<StatefulArticle />);
+    fireEvent.click(screen.getByRole("button", { name: articleStrings.keep }));
+    expect(dismiss).toHaveBeenCalledWith(base.view?.current);
+    await waitFor(() => expect(container.querySelector(".bear-article-doubt")).toBeNull());
+    expect(container.querySelector(".bear-article-review")?.textContent).toBe(
+      articleStrings.reviewDoubt(1),
+    );
   });
 
   it("review unchecked 显示没对照原书，没有 review 不画", () => {
