@@ -19,7 +19,11 @@ function canvasReplyState(reply: LessonCallReply): CanvasState {
   return reply.ok && reply.kind === "canvas" ? reply.state : emptyCanvasState();
 }
 
-export function useCanvasState(sessionKey: string | null, enabled: boolean): CanvasStore {
+export function useCanvasState(
+  sessionKey: string | null,
+  enabled: boolean,
+  sessionId: string | null,
+): CanvasStore {
   const active = enabled && sessionKey !== null;
   const [state, setState] = useState<CanvasState>(emptyCanvasState);
   const [ready, setReady] = useState(!active);
@@ -28,6 +32,7 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
   const currentRef = useRef(state);
   const readyRef = useRef(!active);
   const pendingRef = useRef(false);
+  const pendingSessionIdRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ticketRef = useRef(0);
   const generationRef = useRef(0);
@@ -39,23 +44,21 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
     timerRef.current = null;
   }, []);
 
-  const sendSave = useCallback((value: CanvasState, quiet: boolean) => {
+  const sendSave = useCallback((value: CanvasState, quiet: boolean, sessionId: string | null) => {
+    const payload = {
+      kind: "canvas-save" as const,
+      toolCallId: CANVAS_CALL_ID,
+      state: value,
+      ...(sessionId !== null ? { sessionId } : {}),
+    };
     if (quiet) {
-      void requestLessonCall({
-        kind: "canvas-save",
-        toolCallId: CANVAS_CALL_ID,
-        state: value,
-      }).catch(() => undefined);
+      void requestLessonCall(payload).catch(() => undefined);
       return;
     }
     const generation = generationRef.current;
     inFlightRef.current += 1;
     setSaving(true);
-    void requestLessonCall({
-      kind: "canvas-save",
-      toolCallId: CANVAS_CALL_ID,
-      state: value,
-    })
+    void requestLessonCall(payload)
       .then((reply) => {
         if (generation !== generationRef.current) return;
         const saved = reply.ok && reply.kind === "canvas";
@@ -76,7 +79,9 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
     clearTimer();
     if (!pendingRef.current) return;
     pendingRef.current = false;
-    sendSave(currentRef.current, true);
+    const sessionId = pendingSessionIdRef.current;
+    pendingSessionIdRef.current = null;
+    sendSave(currentRef.current, true, sessionId);
   }, [clearTimer, sendSave]);
 
   const dispatch = useCallback(
@@ -87,15 +92,18 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
       setState(next);
       if (!readyRef.current) return;
       pendingRef.current = true;
+      pendingSessionIdRef.current = sessionId;
       clearTimer();
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         if (!pendingRef.current) return;
         pendingRef.current = false;
-        sendSave(currentRef.current, false);
+        const queuedSessionId = pendingSessionIdRef.current;
+        pendingSessionIdRef.current = null;
+        sendSave(currentRef.current, false, queuedSessionId);
       }, CANVAS_SAVE_DELAY);
     },
-    [clearTimer, sendSave],
+    [clearTimer, sendSave, sessionId],
   );
 
   useEffect(() => {
@@ -106,6 +114,7 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
     setSaving(false);
     setError(null);
     pendingRef.current = false;
+    pendingSessionIdRef.current = null;
     clearTimer();
     if (!active) {
       readyRef.current = true;
@@ -113,7 +122,14 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
     } else {
       readyRef.current = false;
       setReady(false);
-      void requestLessonCall({ kind: "canvas-load", toolCallId: CANVAS_CALL_ID }, 10000)
+      void requestLessonCall(
+        {
+          kind: "canvas-load",
+          toolCallId: CANVAS_CALL_ID,
+          ...(sessionId !== null ? { sessionId } : {}),
+        },
+        10000,
+      )
         .then((reply) => {
           if (ticket !== ticketRef.current) return;
           const next = canvasReplyState(reply);
@@ -136,7 +152,7 @@ export function useCanvasState(sessionKey: string | null, enabled: boolean): Can
       generationRef.current += 1;
       flush();
     };
-  }, [active, sessionKey, enabled, clearTimer, flush]);
+  }, [active, sessionKey, enabled, sessionId, clearTimer, flush]);
 
   return { state, ready, dispatch, saving, error };
 }

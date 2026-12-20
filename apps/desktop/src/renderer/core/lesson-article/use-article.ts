@@ -57,9 +57,10 @@ export function useArticle(
   const skippedReadAt = useRef(new Set<string>());
   const ask = useContext(AskContext);
   const sessionKey = messages[0]?.id ?? null;
+  const sessionId = ask?.sessionId ?? null;
   const checks = useCardChecks(sessionKey);
-  const asks = useLessonAsks(sessionKey, null);
-  const reviews = useReviews(cards, sessionKey, null);
+  const asks = useLessonAsks(sessionKey, sessionId);
+  const reviews = useReviews(cards, sessionKey, sessionId);
   const stack = useStack(sessionKey);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const switched = lastSessionKey !== sessionKey;

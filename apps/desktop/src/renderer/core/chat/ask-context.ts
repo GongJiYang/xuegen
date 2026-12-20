@@ -16,6 +16,7 @@ export interface AskScopeValue {
   messages: readonly ChatMessage[];
   answer(option: AskOption): void;
   send(text: string): void;
+  sessionId?: string | null;
 }
 
 /** What the AssistantMessage slot receives to draw a question card (#196). */

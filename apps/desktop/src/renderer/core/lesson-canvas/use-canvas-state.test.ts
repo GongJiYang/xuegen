@@ -64,10 +64,10 @@ describe("useCanvasState", () => {
   });
 
   it("未启用或没有会话时不发请求，直接是空的 ready 状态", () => {
-    const disabled = renderHook(() => useCanvasState("s1", false));
+    const disabled = renderHook(() => useCanvasState("s1", false, null));
     expect(disabled.result.current.state).toEqual(emptyCanvasState());
     expect(disabled.result.current.ready).toBe(true);
-    const noSession = renderHook(() => useCanvasState(null, true));
+    const noSession = renderHook(() => useCanvasState(null, true, null));
     expect(noSession.result.current.state).toEqual(emptyCanvasState());
     expect(noSession.result.current.ready).toBe(true);
     expect(h.requestLessonCall).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe("useCanvasState", () => {
 
   it("启用后发 canvas-load，拿到状态后 ready", async () => {
     h.requestLessonCall.mockResolvedValue(loadReply(loaded));
-    const { result } = renderHook(() => useCanvasState("s1", true));
+    const { result } = renderHook(() => useCanvasState("s1", true, null));
     expect(result.current.ready).toBe(false);
     expect(result.current.state).toEqual(emptyCanvasState());
     expect(h.requestLessonCall).toHaveBeenCalledWith(
@@ -89,7 +89,7 @@ describe("useCanvasState", () => {
 
   it("加载失败回到空状态且 ready", async () => {
     h.requestLessonCall.mockResolvedValue(failReply());
-    const { result } = renderHook(() => useCanvasState("s1", true));
+    const { result } = renderHook(() => useCanvasState("s1", true, null));
     await settle();
     expect(result.current.ready).toBe(true);
     expect(result.current.state).toEqual(emptyCanvasState());
@@ -104,7 +104,7 @@ describe("useCanvasState", () => {
         }),
     );
     const { result, rerender } = renderHook(
-      ({ key }: { key: string }) => useCanvasState(key, true),
+      ({ key }: { key: string }) => useCanvasState(key, true, null),
       { initialProps: { key: "s1" } },
     );
     rerender({ key: "s2" });
@@ -128,7 +128,7 @@ describe("useCanvasState", () => {
     h.requestLessonCall.mockImplementation((request: { kind: string }) =>
       Promise.resolve(request.kind === "canvas-load" ? loadReply(loaded) : saveReply(loaded)),
     );
-    const { result } = renderHook(() => useCanvasState("s1", true));
+    const { result } = renderHook(() => useCanvasState("s1", true, null));
     await settle();
     act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 5, y: 6 } }));
     const moved = { ...loaded, positions: { "note:1": { x: 5, y: 6 } } };
@@ -153,7 +153,7 @@ describe("useCanvasState", () => {
     h.requestLessonCall.mockImplementation((request: { kind: string }) =>
       Promise.resolve(request.kind === "canvas-load" ? loadReply(loaded) : saveReply(loaded)),
     );
-    const { result } = renderHook(() => useCanvasState("s1", true));
+    const { result } = renderHook(() => useCanvasState("s1", true, null));
     await settle();
     act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 1, y: 1 } }));
     act(() => vi.advanceTimersByTime(1000));
@@ -178,7 +178,7 @@ describe("useCanvasState", () => {
     h.requestLessonCall.mockImplementation((request: { kind: string }) =>
       Promise.resolve(request.kind === "canvas-load" ? loadReply(loaded) : saveReply(loaded)),
     );
-    const { result, unmount } = renderHook(() => useCanvasState("s1", true));
+    const { result, unmount } = renderHook(() => useCanvasState("s1", true, null));
     await settle();
     act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 7, y: 8 } }));
     expect(callsOfKind("canvas-save")).toHaveLength(0);
@@ -198,7 +198,7 @@ describe("useCanvasState", () => {
       Promise.resolve(request.kind === "canvas-load" ? loadReply(loaded) : saveReply(loaded)),
     );
     const { result, rerender } = renderHook(
-      ({ key }: { key: string }) => useCanvasState(key, true),
+      ({ key }: { key: string }) => useCanvasState(key, true, null),
       { initialProps: { key: "s1" } },
     );
     await settle();
@@ -207,6 +207,45 @@ describe("useCanvasState", () => {
     expect(callsOfKind("canvas-save")).toHaveLength(1);
     expect(callsOfKind("canvas-load")).toHaveLength(2);
     expect(result.current.state).toEqual(emptyCanvasState());
+  });
+
+  it("canvas-load 和 canvas-save 带上当前 sessionId", async () => {
+    vi.useFakeTimers();
+    h.requestLessonCall.mockImplementation((request: { kind: string }) =>
+      Promise.resolve(request.kind === "canvas-load" ? loadReply(loaded) : saveReply(loaded)),
+    );
+    const { result } = renderHook(() => useCanvasState("s1", true, "sid-1"));
+    expect(h.requestLessonCall).toHaveBeenCalledWith(
+      { kind: "canvas-load", toolCallId: "canvas", sessionId: "sid-1" },
+      10000,
+    );
+    await settle();
+    act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 5, y: 6 } }));
+    await act(async () => {
+      vi.advanceTimersByTime(CANVAS_SAVE_DELAY);
+      await Promise.resolve();
+    });
+    const saves = callsOfKind("canvas-save");
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.[0]?.sessionId).toBe("sid-1");
+  });
+
+  it("dispatch 后 sessionId 变了再 flush，发出去的是旧 sessionId", async () => {
+    vi.useFakeTimers();
+    h.requestLessonCall.mockImplementation((request: { kind: string }) =>
+      Promise.resolve(request.kind === "canvas-load" ? loadReply(loaded) : saveReply(loaded)),
+    );
+    const { result, rerender, unmount } = renderHook(
+      ({ sid }: { sid: string | null }) => useCanvasState("s1", true, sid),
+      { initialProps: { sid: "sid-1" } },
+    );
+    await settle();
+    act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 9, y: 9 } }));
+    rerender({ sid: "sid-2" });
+    unmount();
+    const saves = callsOfKind("canvas-save");
+    expect(saves).toHaveLength(1);
+    expect(saves[0]?.[0]?.sessionId).toBe("sid-1");
   });
 
   it("save 失败显示错误，下一次成功清掉；进行中 saving 为真", async () => {
@@ -218,7 +257,7 @@ describe("useCanvasState", () => {
         resolvers.push(resolve);
       });
     });
-    const { result } = renderHook(() => useCanvasState("s1", true));
+    const { result } = renderHook(() => useCanvasState("s1", true, null));
     await settle();
     act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 1, y: 2 } }));
     act(() => vi.advanceTimersByTime(CANVAS_SAVE_DELAY));
@@ -242,7 +281,7 @@ describe("useCanvasState", () => {
   it("ready 之前 dispatch 只改界面，不发 save", async () => {
     vi.useFakeTimers();
     h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
-    const { result } = renderHook(() => useCanvasState("s1", true));
+    const { result } = renderHook(() => useCanvasState("s1", true, null));
     act(() => result.current.dispatch({ type: "move", id: "note:1", to: { x: 1, y: 1 } }));
     act(() => vi.advanceTimersByTime(CANVAS_SAVE_DELAY * 2));
     expect(callsOfKind("canvas-save")).toHaveLength(0);

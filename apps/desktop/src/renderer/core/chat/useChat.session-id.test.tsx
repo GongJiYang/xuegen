@@ -94,6 +94,19 @@ describe("useChat stamps requests with the session id", () => {
     vi.restoreAllMocks();
   });
 
+  it("exposes the session id from the latest state snapshot", () => {
+    const bridge = setUp();
+    expect(bridge.controller().sessionId).toBeNull();
+    act(() => {
+      bridge.emit({ type: "state", state: stateWith("A") });
+    });
+    expect(bridge.controller().sessionId).toBe("A");
+    act(() => {
+      bridge.emit({ type: "state", state: stateWith("B") });
+    });
+    expect(bridge.controller().sessionId).toBe("B");
+  });
+
   it("sends a prompt with the id from `ready`", () => {
     const bridge = setUp();
     act(() => {

@@ -115,6 +115,7 @@ function fakeController(messages: ChatMessage[]): ChatController {
     retractedDraft: null,
     takeRetractedDraft: vi.fn(),
     sessionFile: "/sessions/domain.jsonl",
+    sessionId: null,
     sessionRole: null,
     setModel: vi.fn(),
     setThinkingLevel: vi.fn(),

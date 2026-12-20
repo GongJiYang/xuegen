@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
@@ -6,10 +6,10 @@ import type { LessonCardView } from "@shared/lesson-card.js";
 import { AskContext } from "../chat/ask-context.js";
 import { useArticle } from "./use-article.js";
 
-const h = vi.hoisted(() => ({ requestExercise: vi.fn() }));
+const h = vi.hoisted(() => ({ requestExercise: vi.fn(), requestLessonCall: vi.fn() }));
 
 vi.mock("../exercise/request.js", () => ({ requestExercise: h.requestExercise }));
-vi.mock("./request.js", () => ({ requestLessonCall: () => new Promise(() => undefined) }));
+vi.mock("./request.js", () => ({ requestLessonCall: h.requestLessonCall }));
 
 function card(n: number): LessonCardView {
   return { n, title: `卡 ${n}`, covers: [], paragraphs: ["…"], terms: [] };
@@ -32,7 +32,39 @@ function makeWrapper(send: ReturnType<typeof vi.fn>) {
   };
 }
 
+beforeEach(() => {
+  h.requestLessonCall.mockReset();
+  h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
+});
+
 describe("useArticle — 当前卡、下一张与回看", () => {
+  it("AskContext 的 sessionId 传给页边提问和对照原书", () => {
+    function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <AskContext.Provider value={{ messages: [], answer: vi.fn(), send: vi.fn(), sessionId: "sid-9" }}>
+          {children}
+        </AskContext.Provider>
+      );
+    }
+    const { result } = renderHook(() => useArticle(messagesOf(1), { prefetch: false }), {
+      wrapper: Wrapper,
+    });
+    expect(h.requestLessonCall).toHaveBeenCalledWith(
+      { kind: "review", toolCallId: "t1", sessionId: "sid-9" },
+      180000,
+    );
+    const entry = result.current.view?.current;
+    if (entry === null || entry === undefined) throw new Error("no current card");
+    act(() => result.current.asks.ask(entry, 0, "为什么？"));
+    expect(h.requestLessonCall).toHaveBeenCalledWith({
+      kind: "ask",
+      toolCallId: "t1",
+      paragraph: 0,
+      question: "为什么？",
+      sessionId: "sid-9",
+    });
+  });
+
   it("带 reviews，成功卡自动进入对照原书", () => {
     const { result } = renderHook(() => useArticle(messagesOf(1)), { wrapper: makeWrapper(vi.fn()) });
     const current = result.current.view?.current ?? null;
