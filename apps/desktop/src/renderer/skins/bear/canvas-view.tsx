@@ -9,6 +9,7 @@ import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll, SCROLL } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
+import { nodeArticleFor, useCardArticles, useStableNodes, visibleCards } from "./canvas-node-scope.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-view.js";
@@ -23,7 +24,6 @@ import {
   useCanvasGo,
   useCanvasSizing,
   useCanvasWheel,
-  useNodeArticle,
 } from "./canvas-view-hooks.js";
 import {
   CARD_WIDTH,
@@ -69,7 +69,6 @@ export function CanvasView({
     [attach],
   );
   useTermToStack(article, termClickRef);
-  const nodeArticle = useNodeArticle(article);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(null);
@@ -80,11 +79,8 @@ export function CanvasView({
   const fittedRef = useRef(false);
   const previousMaxCard = useRef<number | null>(null);
 
-  const visible = useMemo(() => {
-    const current = article.view?.current ?? null;
-    if (article.view === null || current === null) return [];
-    return article.view.cards.filter((card) => card.card.n <= current.card.n);
-  }, [article.view]);
+  const visible = useMemo(() => visibleCards(article.view), [article.view]);
+  const nodeArticles = useCardArticles(article, visible);
   const visibleN = useMemo(() => new Set(visible.map((card) => card.card.n)), [visible]);
   const questions = useMemo(
     () => article.layout.notes.filter((note) => visibleN.has(note.cardN)),
@@ -110,11 +106,12 @@ export function CanvasView({
       }),
     [visible, questions, article.asks, store.state, openList],
   );
+  const nodes = useStableNodes(graph.nodes);
   const cardById = useMemo(() => new Map(visible.map((card) => [cardNodeId(card.card.n), card])), [visible]);
-  const nodesById = useMemo(() => new Map(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
+  const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const positions = useMemo(
-    () => layoutScroll({ nodes: graph.nodes, edges: graph.edges, sizes, paragraphTops, pinned: store.state.positions }),
-    [graph.nodes, graph.edges, sizes, paragraphTops, store.state.positions],
+    () => layoutScroll({ nodes, edges: graph.edges, sizes, paragraphTops, pinned: store.state.positions }),
+    [nodes, graph.edges, sizes, paragraphTops, store.state.positions],
   );
   useCanvasFocusCard(selected, nodesById, article.focus);
   const pointer = useCanvasPointer({
@@ -131,13 +128,13 @@ export function CanvasView({
   );
 
   useEffect(() => {
-    if (fittedRef.current || graph.nodes.length === 0) return;
-    if (!graph.nodes.every((node) => sizes.has(node.id))) return;
+    if (fittedRef.current || nodes.length === 0) return;
+    if (!nodes.every((node) => sizes.has(node.id))) return;
     const viewport = viewportSize(viewportRef.current);
     if (viewport.w === 0 || viewport.h === 0) return;
     fittedRef.current = true;
     setView(fitWidth(FIT_WIDTH, outlineOpen ? 260 : 60, viewport));
-  }, [graph.nodes, sizes, setView, outlineOpen]);
+  }, [nodes, sizes, setView, outlineOpen]);
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
@@ -180,7 +177,7 @@ export function CanvasView({
   const fitEverything = (): void => {
     const viewport = viewportSize(viewportRef.current);
     const rects: CanvasRect[] = [];
-    for (const node of graph.nodes) {
+    for (const node of nodes) {
       const point = positions.get(node.id);
       const size = sizes.get(node.id);
       if (point === undefined || size === undefined) continue;
@@ -210,10 +207,11 @@ export function CanvasView({
           <svg className="bear-canvas-edges" aria-hidden="true">
             {edgeNodes}
           </svg>
-          {graph.nodes.map((node) => {
+          {nodes.map((node) => {
             const point = pointer.pointOf(node.id);
             if (point === undefined) return null;
             const size = sizes.get(node.id);
+            const scopedArticle = nodeArticleFor(node, nodeArticles);
             return (
               <NodeSlot
                 key={node.id}
@@ -228,7 +226,7 @@ export function CanvasView({
                 onClick={actions.onSlotClick}
               >
                 <CanvasNodeContent
-                  article={nodeArticle}
+                  article={scopedArticle}
                   node={node}
                   card={node.kind === "ask" ? cardById.get(node.cardId) : undefined}
                   selected={selected === node.id}
@@ -264,7 +262,7 @@ export function CanvasView({
           )}
         </div>
         <CanvasOutline
-          nodes={graph.nodes}
+          nodes={nodes}
           total={visible[visible.length - 1]?.card.total ?? null}
           selected={selected}
           focusN={article.focusN}

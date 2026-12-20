@@ -41,6 +41,7 @@ export interface FollowBottomOptions {
   answer?: AnswerStart | null;
   /** True while that answer is streaming; false clears the pin. */
   answerStreaming?: boolean;
+  enabled?: boolean;
 }
 
 export interface FollowBottom {
@@ -101,10 +102,11 @@ function useFollowGrowth(
   atBottomRef: MutableRefObject<boolean>,
   pinnedRef: MutableRefObject<boolean>,
   setFollowing: (value: boolean) => void,
+  enabled: boolean,
 ): void {
   useEffect(() => {
     const element = paneRef.current;
-    if (!element) return;
+    if (!element || !enabled) return;
     // 用户离开底部的意图：往上滚过（滚轮、拖滚动条、按键都算），直到用户自己回到底部才清掉。
     // 只按 scrollTop 变小、而可滚范围（scrollHeight - clientHeight）没变小来判断——内容变短或可视高度变大时浏览器夹紧 scrollTop 不算用户往上滚。
     let left = false;
@@ -157,8 +159,29 @@ function useFollowGrowth(
       element.scrollTop = element.scrollHeight;
       remember();
     };
-    const resizeObserver = new ResizeObserver(follow);
-    const mutationObserver = new MutationObserver(follow);
+    let frame: number | null = null;
+    const cancelFrame = (): void => {
+      if (frame === null) return;
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+      else clearTimeout(frame);
+      frame = null;
+    };
+    const schedule = (): void => {
+      if (frame !== null) return;
+      if (typeof requestAnimationFrame === "function") {
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          follow();
+        });
+      } else {
+        frame = setTimeout(() => {
+          frame = null;
+          follow();
+        }, 0) as unknown as number;
+      }
+    };
+    const resizeObserver = new ResizeObserver(schedule);
+    const mutationObserver = new MutationObserver(schedule);
     const content = element.firstElementChild;
     if (content) resizeObserver.observe(content);
     mutationObserver.observe(element, { childList: true, subtree: true, characterData: true });
@@ -169,12 +192,13 @@ function useFollowGrowth(
     // whether following begins on or off.
     onScroll();
     return () => {
+      cancelFrame();
       element.removeEventListener("scroll", onScroll);
       element.removeEventListener("wheel", onWheel);
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [paneRef, atBottomRef, pinnedRef, setFollowing]);
+  }, [paneRef, atBottomRef, pinnedRef, setFollowing, enabled]);
 }
 
 /**
@@ -208,7 +232,7 @@ export function useFollowBottom(
   }, [paneRef, setFollowing]);
 
   usePinAnswer(paneRef, options.answer ?? null, options.answerStreaming ?? false, atBottomRef, pinnedRef, setFollowing);
-  useFollowGrowth(paneRef, atBottomRef, pinnedRef, setFollowing);
+  useFollowGrowth(paneRef, atBottomRef, pinnedRef, setFollowing, options.enabled ?? true);
 
   return { atBottom, scrollToBottom };
 }

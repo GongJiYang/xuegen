@@ -94,9 +94,12 @@ export function Thread({
   // Pin a new answer's opening line to the viewport top, then stop following.
   const answerRef = useRef<HTMLDivElement | null>(null);
   const lastAssistant = lastAssistantMessage(messages);
+  const lessonView = useLessonView();
+  const mode = activeLessonView(lessonView.prefs, articleCards(messages).length > 0);
   const { atBottom, scrollToBottom } = useFollowBottom(paneRef, {
     answer: lastAssistant ? { key: lastAssistant.id, elementRef: answerRef } : null,
     answerStreaming: lastAssistant?.streaming ?? false,
+    enabled: mode !== "canvas",
   });
   const lastAssistantIndex = lastAssistant ? messages.indexOf(lastAssistant) : -1;
   // The button hangs on the composer's top edge (design ?d=bearv3), so the Thread
@@ -110,8 +113,6 @@ export function Thread({
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
-  const lessonView = useLessonView();
-  const mode = activeLessonView(lessonView.prefs, articleCards(messages).length > 0);
   const article = useArticle(messages, { prefetch: mode === "canvas" });
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);

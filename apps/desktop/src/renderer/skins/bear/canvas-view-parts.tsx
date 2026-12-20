@@ -165,7 +165,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
   onEditNote,
   onRemove,
 }: {
-  article: NodeArticle;
+  article: NodeArticle | undefined;
   node: CanvasNodeView;
   card: ArticleCard | undefined;
   selected: boolean;
@@ -177,6 +177,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
 }): JSX.Element | null {
   switch (node.kind) {
     case "card":
+      if (article === undefined) return null;
       return (
         <CardNode
           article={article}
@@ -187,7 +188,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
         />
       );
     case "ask":
-      if (card === undefined) return null;
+      if (article === undefined || card === undefined) return null;
       return (
         <AskNode
           article={article}

@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -11,7 +10,6 @@ import {
 } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
-import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
@@ -307,9 +305,4 @@ export function useCanvasActions({
     [dispatch],
   );
   return { openAsk, closeAsk, onSlotClick, onEditNote, onRemove };
-}
-
-export function useNodeArticle(article: NodeArticle): NodeArticle {
-  const { checks, asks, reviews, stack } = article;
-  return useMemo(() => ({ checks, asks, reviews, stack }), [checks, asks, reviews, stack]);
 }

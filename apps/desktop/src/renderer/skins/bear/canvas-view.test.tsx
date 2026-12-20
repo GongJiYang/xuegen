@@ -494,6 +494,31 @@ describe("CanvasView", () => {
     expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
   });
 
+  it("一条提问到达时只有挂它的那张卡重画", () => {
+    const messages = messagesOf(cardView(1), cardView(2), cardView(3));
+    let captured: ArticleState | null = null;
+    function LiveCanvas(): ReactNode {
+      const article = useArticle(messages, { prefetch: false });
+      captured = article;
+      return <CanvasView article={article} renderMessage={() => null} />;
+    }
+    const { container } = render(<LiveCanvas />);
+    measure({
+      "card:1": { w: 640, h: 300 },
+      "card:2": { w: 640, h: 300 },
+      "card:3": { w: 640, h: 300 },
+    });
+    expect(container.querySelector('[data-node-slot="card:1"]')).not.toBeNull();
+    h.nodeRendersById = {};
+    const current = captured as ArticleState | null;
+    const entry = current?.view?.cards[0];
+    if (current === null || entry === undefined) throw new Error("no card");
+    act(() => current.asks.ask(entry, 0, "为什么"));
+    expect(h.nodeRendersById["card:1"]).toBe(1);
+    expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
+    expect(h.nodeRendersById["card:3"] ?? 0).toBe(0);
+  });
+
   it("点目录跳转时动画期间标 data-moving，闪光等动画结束才出现", () => {
     stubReducedMotion(false);
     vi.useFakeTimers();
@@ -581,7 +606,7 @@ describe("CanvasView", () => {
     expect(world.style.transform).not.toBe(beforeTransform);
   });
 
-  it("拖节点过程中不重画节点内容，松手后只多一轮", () => {
+  it("拖节点过程中和松手后都不重画节点内容", () => {
     const article = articleOf([1], 1);
     const { container } = renderCanvas(article);
     measure({ "card:1": { w: 640, h: 300 } });
@@ -596,7 +621,7 @@ describe("CanvasView", () => {
     expect(slot.style.top).toBe("100px");
     fireEvent.pointerUp(header, { pointerId: 1, clientX: 90, clientY: 50 });
     expect(h.dispatch).toHaveBeenCalledWith({ type: "move", id: "card:1", to: { x: 140, y: 100 } });
-    expect(h.nodeRenders).toBe(before + 1);
+    expect(h.nodeRenders).toBe(before);
   });
 
   it("保存出错时显示错误", () => {

@@ -2,8 +2,8 @@
 import { useState, type ReactElement } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BearSidebar } from "./sidebar.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
@@ -604,10 +604,58 @@ describe("BearSidebar 角标与周期", () => {
 
 /** 总控改版 7/7：⌘K 侧栏搜索会话。 */
 describe("BearSidebar 滚动提示", () => {
+  let frames: { id: number; callback: FrameRequestCallback }[] = [];
+  let nextId = 1;
+
+  function flushFrames(): void {
+    const due = frames;
+    frames = [];
+    act(() => {
+      for (const frame of due) frame.callback(0);
+    });
+  }
+
+  beforeEach(() => {
+    frames = [];
+    nextId = 1;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      const id = nextId++;
+      frames.push({ id, callback });
+      return id;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      frames = frames.filter((frame) => frame.id !== id);
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   function setScroll(el: Element, { scrollHeight, clientHeight, scrollTop }: { scrollHeight: number; clientHeight: number; scrollTop: number }): void {
     Object.defineProperty(el, "scrollHeight", { configurable: true, value: scrollHeight });
     Object.defineProperty(el, "clientHeight", { configurable: true, value: clientHeight });
     Object.defineProperty(el, "scrollTop", { configurable: true, value: scrollTop });
+  }
+
+  function sidebarElement(folders: Folder[]): ReturnType<typeof BearSidebar> {
+    return (
+      <BearSidebar
+        view={view()}
+        page="session"
+        onPage={vi.fn()}
+        collapsed={false}
+        onToggle={vi.fn()}
+        onOpenTool={vi.fn()}
+        tiles={[]}
+        folders={folders}
+        customApi={customApi()}
+        onPickSession={vi.fn()}
+        onOpenSubject={vi.fn()}
+        subjectId={null}
+        trashCount={0}
+      />
+    );
   }
 
   it("还能往下滚时给滚动区加 data-more，到底后去掉", () => {
@@ -618,10 +666,12 @@ describe("BearSidebar 滚动提示", () => {
 
     setScroll(main, { scrollHeight: 500, clientHeight: 300, scrollTop: 0 });
     fireEvent.scroll(main);
+    flushFrames();
     expect(main.getAttribute("data-more")).toBe("true");
 
     setScroll(main, { scrollHeight: 500, clientHeight: 300, scrollTop: 200 });
     fireEvent.scroll(main);
+    flushFrames();
     expect(main.getAttribute("data-more")).toBeNull();
   });
 
@@ -633,7 +683,64 @@ describe("BearSidebar 滚动提示", () => {
 
     setScroll(main, { scrollHeight: 300, clientHeight: 300, scrollTop: 0 });
     fireEvent.scroll(main);
+    flushFrames();
     expect(main.getAttribute("data-more")).toBeNull();
+  });
+
+  it("folders 换新数组但内容相同，不再读 scrollHeight", () => {
+    const makeFolders = (): Folder[] => [
+      folder({
+        key: "subject:discrete",
+        name: "离散数学",
+        rows: [lessonRow({ file: "e1", title: "D5 量词" })],
+      }),
+    ];
+    const { container, rerender } = render(sidebarElement(makeFolders()));
+    const main = container.querySelector(".bear-side-main");
+    expect(main).not.toBeNull();
+    if (main === null) return;
+    let reads = 0;
+    Object.defineProperty(main, "scrollHeight", {
+      configurable: true,
+      get: () => {
+        reads += 1;
+        return 300;
+      },
+    });
+    Object.defineProperty(main, "clientHeight", { configurable: true, value: 300 });
+    Object.defineProperty(main, "scrollTop", { configurable: true, value: 0 });
+    flushFrames();
+    expect(reads).toBe(1);
+    reads = 0;
+
+    rerender(sidebarElement(makeFolders()));
+    flushFrames();
+    expect(reads).toBe(0);
+  });
+
+  it("同一帧多次滚动只读一次 scrollHeight", () => {
+    const { container } = renderSidebar();
+    const main = container.querySelector(".bear-side-main");
+    expect(main).not.toBeNull();
+    if (main === null) return;
+    let reads = 0;
+    Object.defineProperty(main, "scrollHeight", {
+      configurable: true,
+      get: () => {
+        reads += 1;
+        return 300;
+      },
+    });
+    Object.defineProperty(main, "clientHeight", { configurable: true, value: 300 });
+    Object.defineProperty(main, "scrollTop", { configurable: true, value: 0 });
+    flushFrames();
+    reads = 0;
+    fireEvent.scroll(main);
+    fireEvent.scroll(main);
+    fireEvent.scroll(main);
+    expect(reads).toBe(0);
+    flushFrames();
+    expect(reads).toBe(1);
   });
 });
 
