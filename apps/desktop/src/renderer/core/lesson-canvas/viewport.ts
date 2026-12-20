@@ -1,0 +1,90 @@
+import type { CanvasPoint } from "@shared/lesson-canvas.js";
+
+export interface CanvasView {
+  x: number;
+  y: number;
+  scale: number;
+}
+
+export interface CanvasRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CanvasSize {
+  w: number;
+  h: number;
+}
+
+export const SCALE_MIN = 0.3;
+export const SCALE_MAX = 1.6;
+
+function clampScale(scale: number): number {
+  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, scale));
+}
+
+export function toWorld(view: CanvasView, screen: CanvasPoint): CanvasPoint {
+  return {
+    x: (screen.x - view.x) / view.scale,
+    y: (screen.y - view.y) / view.scale,
+  };
+}
+
+export function zoomAt(view: CanvasView, factor: number, screen: CanvasPoint): CanvasView {
+  const scale = clampScale(view.scale * factor);
+  const world = toWorld(view, screen);
+  return {
+    x: screen.x - world.x * scale,
+    y: screen.y - world.y * scale,
+    scale,
+  };
+}
+
+export function panBy(view: CanvasView, dx: number, dy: number): CanvasView {
+  return { x: view.x + dx, y: view.y + dy, scale: view.scale };
+}
+
+export function focusOn(view: CanvasView, rect: CanvasRect, viewport: CanvasSize, topPad = 60): CanvasView {
+  const scale = view.scale < 0.7 ? 0.9 : view.scale;
+  const x = viewport.w / 2 - (rect.x + rect.w / 2) * scale;
+  const y =
+    rect.h * scale > viewport.h - 140
+      ? topPad - rect.y * scale
+      : viewport.h / 2 - (rect.y + rect.h / 2) * scale;
+  return { x, y, scale };
+}
+
+export function boundsOf(rects: readonly CanvasRect[]): CanvasRect | null {
+  if (rects.length === 0) return null;
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const rect of rects) {
+    minX = Math.min(minX, rect.x);
+    minY = Math.min(minY, rect.y);
+    maxX = Math.max(maxX, rect.x + rect.w);
+    maxY = Math.max(maxY, rect.y + rect.h);
+  }
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+export function fitAll(rects: readonly CanvasRect[], viewport: CanvasSize, pad = 40): CanvasView {
+  const bounds = boundsOf(rects);
+  if (bounds === null) return { x: 0, y: 0, scale: 1 };
+  const widthRatio = bounds.w > 0 ? (viewport.w - pad * 2) / bounds.w : Infinity;
+  const heightRatio = bounds.h > 0 ? (viewport.h - pad * 2) / bounds.h : Infinity;
+  const scale = Math.min(1, Math.max(SCALE_MIN, Math.min(widthRatio, heightRatio)));
+  return {
+    x: (viewport.w - bounds.w * scale) / 2 - bounds.x * scale,
+    y: pad - bounds.y * scale,
+    scale,
+  };
+}
+
+export function fitWidth(width: number, left: number, viewport: CanvasSize, pad = 20): CanvasView {
+  const scale = width > 0 ? Math.min(1, Math.max(0, (viewport.w - pad * 2) / width)) : 1;
+  return { x: pad - left * scale, y: 0, scale };
+}
