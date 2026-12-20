@@ -159,6 +159,32 @@ describe("cardFromArgs", () => {
     expect(view !== null && "section" in view).toBe(false);
     expect(view !== null && "check" in view).toBe(false);
   });
+
+  it("total 是 n..60 的整数时带上", () => {
+    expect(cardFromArgs(base({ n: 1, total: 1 }))?.total).toBe(1);
+    expect(cardFromArgs(base({ n: 4, total: 11 }))?.total).toBe(11);
+    expect(cardFromArgs(base({ n: 60, total: 60 }))?.total).toBe(60);
+  });
+
+  it("total 小于 n 时不带，卡片照常成立", () => {
+    const view = cardFromArgs(base({ n: 5, total: 4 }));
+    expect(view).not.toBeNull();
+    expect(view !== null && "total" in view).toBe(false);
+  });
+
+  it("total 不是整数时不带，卡片照常成立", () => {
+    for (const total of [4.5, "5", null, true]) {
+      const view = cardFromArgs(base({ n: 2, total }));
+      expect(view, String(total)).not.toBeNull();
+      expect(view !== null && "total" in view, String(total)).toBe(false);
+    }
+  });
+
+  it("total 超过 60 时不带，卡片照常成立", () => {
+    const view = cardFromArgs(base({ n: 2, total: 61 }));
+    expect(view).not.toBeNull();
+    expect(view !== null && "total" in view).toBe(false);
+  });
 });
 
 describe("cardFromArgs — pages 跨度按页数算（#555 2/7）", () => {

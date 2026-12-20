@@ -21,4 +21,12 @@ describe("articleStrings — 文章式上课的文案", () => {
     expect(articleStrings.nextPrompt).toBe("下一张");
     expect(articleStrings.label).toBe("学习文章");
   });
+
+  it("进度文字与目录抽屉文案", () => {
+    expect(articleStrings.progress(4, 11)).toBe("第 4 / 11 张");
+    expect(articleStrings.toc).toBe("目录");
+    expect(articleStrings.tocOpening).toBe("开场");
+    expect(articleStrings.tocCards).toBe("今天的卡");
+    expect(articleStrings.close).toBe("关闭");
+  });
 });

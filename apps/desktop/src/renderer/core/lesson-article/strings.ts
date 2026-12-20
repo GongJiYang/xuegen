@@ -15,4 +15,9 @@ export const articleStrings = {
   margin: "页边",
   answering: "在回答…",
   openMode: "讲课方式：文章式",
+  progress: (n: number, total: number) => `第 ${n} / ${total} 张`,
+  toc: "目录",
+  tocOpening: "开场",
+  tocCards: "今天的卡",
+  close: "关闭",
 } as const;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleCards, articleView } from "../../core/lesson-article/cards.js";
@@ -102,6 +102,23 @@ describe("ArticleColumn", () => {
       />,
     );
     expect(screen.getByText("在回答…")).toBeTruthy();
+  });
+
+  it("顶栏有进度，点「目录」打开抽屉，抽屉里点卡会跳转并关闭", () => {
+    const article = stateOf(1, 1, 2);
+    render(
+      <ArticleColumn
+        article={article}
+        layout={emptyLayout({ opening: ["今天的开场"] })}
+        renderMessage={() => null}
+      />,
+    );
+    expect(screen.getByText("第 1 / 2 张")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "目录" }));
+    expect(screen.getByText("开场")).toBeTruthy();
+    expect(screen.getByText("今天的开场")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "2 · 第 2 张的标题" }));
+    expect(article.show).toHaveBeenCalledWith(2);
   });
 
   it("有 failure 时调用 renderMessage", () => {
