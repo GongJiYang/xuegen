@@ -81,10 +81,11 @@ function stateOf(current: number | null, entries: LessonCardView[]): ArticleStat
   const cards = articleCards(messages);
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
+    layout: { opening: [], notes: [], failure: null, ending: null },
     writing: false,
     checks: noChecks(),
     asks: noAsks(),
-    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
+    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn(), fixedCount: () => 0 },
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
     readAt: new Map(),
     next: vi.fn(),
@@ -93,7 +94,7 @@ function stateOf(current: number | null, entries: LessonCardView[]): ArticleStat
 }
 
 function layoutOf(opening: string[] = ["今日要点：先看定义", "讲课清单：一张一张来"]): ArticleLayout {
-  return { opening, notes: [], failure: null };
+  return { opening, notes: [], failure: null, ending: null };
 }
 
 describe("ArticleToc", () => {

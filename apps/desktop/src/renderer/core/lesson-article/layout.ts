@@ -13,6 +13,7 @@ export interface ArticleLayout {
   opening: string[];
   notes: ArticleNote[];
   failure: ChatMessage | null;
+  ending: ChatMessage | null;
 }
 
 function firstCardIndex(messages: readonly ChatMessage[]): number {
@@ -96,13 +97,25 @@ function readNote(
   };
 }
 
+function readEnding(messages: readonly ChatMessage[], firstCard: number): ChatMessage | null {
+  let ending: ChatMessage | null = null;
+  for (let index = firstCard + 1; index < messages.length; index += 1) {
+    const message = messages[index];
+    if (message?.role !== "user") continue;
+    const action = splitActionMarker(message.markdown).action;
+    if (action === "close-finish") ending = message;
+    else if (action === "undo-close") ending = null;
+  }
+  return ending;
+}
+
 export function articleLayout(
   messages: readonly ChatMessage[],
   nextPrompt: string,
   readAt?: ReadonlyMap<string, number>,
 ): ArticleLayout {
   const firstCard = firstCardIndex(messages);
-  if (firstCard === -1) return { opening: [], notes: [], failure: null };
+  if (firstCard === -1) return { opening: [], notes: [], failure: null, ending: null };
   const opening = readOpening(messages, firstCard);
   const notes: ArticleNote[] = [];
   for (let index = firstCard + 1; index < messages.length; index += 1) {
@@ -116,5 +129,5 @@ export function articleLayout(
   const last = messages[messages.length - 1];
   const failure =
     last !== undefined && last.role === "assistant" && last.errorMessage !== undefined ? last : null;
-  return { opening, notes, failure };
+  return { opening, notes, failure, ending: readEnding(messages, firstCard) };
 }

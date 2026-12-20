@@ -1,12 +1,15 @@
+import { useContext, type JSX } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
+import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { articleCards, articleView } from "../../core/lesson-article/cards.js";
 import type { ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
+import { withActionMarker } from "../../core/chat/action-marker.js";
 import { ArticleColumn } from "./article-column.js";
 
 afterEach(cleanup);
@@ -57,10 +60,11 @@ function stateOf(current: number | null, ...ns: number[]): ArticleState {
   const cards = articleCards(messagesOf(...ns));
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
+    layout: { opening: [], notes: [], failure: null, ending: null },
     writing: false,
     checks: noChecks(),
     asks: noAsks(),
-    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
+    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn(), fixedCount: () => 0 },
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
     readAt: new Map(),
     next: vi.fn(),
@@ -69,7 +73,7 @@ function stateOf(current: number | null, ...ns: number[]): ArticleState {
 }
 
 function emptyLayout(overrides: Partial<ArticleLayout> = {}): ArticleLayout {
-  return { opening: [], notes: [], failure: null, ...overrides };
+  return { opening: [], notes: [], failure: null, ending: null, ...overrides };
 }
 
 function failureMessage(): ChatMessage {
@@ -218,6 +222,75 @@ describe("ArticleColumn", () => {
     expect(layout?.hasAttribute("data-stack")).toBe(true);
     fireEvent.keyDown(container.querySelector(".bear-article-title")!, { key: "Escape" });
     expect(close).toHaveBeenCalledWith(1);
+  });
+
+  it("有 ending 时不画当前卡，所有卡收成行，下面画 renderMessage(ending)", () => {
+    const ending: ChatMessage = {
+      id: "u9",
+      role: "user",
+      markdown: withActionMarker("下课了", "close-finish", { slug: "ctm", title: "离散" }),
+      streaming: false,
+      toolCalls: [],
+    };
+    const renderMessage = vi.fn(() => <p>下课卡</p>);
+    const { container } = render(
+      <ArticleColumn
+        article={stateOf(2, 1, 2)}
+        layout={emptyLayout({ ending })}
+        renderMessage={renderMessage}
+      />,
+    );
+    expect(container.querySelector(".bear-article-title")).toBeNull();
+    expect(container.querySelector(".bear-article-card")).toBeNull();
+    expect(renderMessage).toHaveBeenCalledWith(ending, false);
+    expect(screen.getByText("下课卡")).toBeTruthy();
+    const rows = [...container.querySelectorAll(".bear-article-row")];
+    expect(rows.map((row) => row.querySelector(".bear-article-row-title")?.textContent)).toEqual([
+      "第 1 张的标题",
+      "第 2 张的标题",
+    ]);
+  });
+
+  it("撤销下课后恢复画当前卡", () => {
+    const ending: ChatMessage = {
+      id: "u9",
+      role: "user",
+      markdown: withActionMarker("下课了", "close-finish", { slug: "ctm", title: "离散" }),
+      streaming: false,
+      toolCalls: [],
+    };
+    const renderMessage = vi.fn(() => <p>下课卡</p>);
+    const article = stateOf(2, 1, 2);
+    const { container, rerender } = render(
+      <ArticleColumn article={article} layout={emptyLayout({ ending })} renderMessage={renderMessage} />,
+    );
+    expect(container.querySelector(".bear-article-card")).toBeNull();
+    rerender(
+      <ArticleColumn article={article} layout={emptyLayout()} renderMessage={renderMessage} />,
+    );
+    expect(container.querySelector(".bear-article-title")?.textContent).toBe("第 2 张的标题");
+  });
+
+  it("renderMessage 里能通过 ArticleContext 拿到文章状态", () => {
+    function Probe(): JSX.Element {
+      const article = useContext(ArticleContext);
+      return <span data-probe>{article?.view?.cards.length ?? "none"}</span>;
+    }
+    const ending: ChatMessage = {
+      id: "u9",
+      role: "user",
+      markdown: withActionMarker("下课了", "close-finish", { slug: "ctm", title: "离散" }),
+      streaming: false,
+      toolCalls: [],
+    };
+    const { container } = render(
+      <ArticleColumn
+        article={stateOf(2, 1, 2)}
+        layout={emptyLayout({ ending })}
+        renderMessage={() => <Probe />}
+      />,
+    );
+    expect(container.querySelector("[data-probe]")?.textContent).toBe("2");
   });
 
   it("有 failure 时调用 renderMessage", () => {

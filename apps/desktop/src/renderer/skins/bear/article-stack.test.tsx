@@ -73,6 +73,7 @@ function stateOf(panes: Pane[], ...entries: LessonCardView[]): ArticleState {
   const cards = articleCards(messagesOf(...entries));
   return {
     view: articleView(cards, entries[entries.length - 1]?.n ?? null),
+    layout: { opening: [], notes: [], failure: null, ending: null },
     writing: false,
     checks: {
       get: (n, question) => ({
@@ -93,7 +94,7 @@ function stateOf(panes: Pane[], ...entries: LessonCardView[]): ArticleState {
       takeReport: vi.fn(() => null),
     },
     asks: { notesOf: () => [], ask: vi.fn(), busy: () => false },
-    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
+    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn(), fixedCount: () => 0 },
     stack: {
       panes,
       open: vi.fn(),

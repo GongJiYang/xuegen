@@ -8,7 +8,7 @@
  * Text comes from `core/strings.ts`; only markup and class names live here.
  */
 
-import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 
 import type {
   BoardPanelProps,
@@ -48,8 +48,6 @@ import { TurnSteps } from "./turn-steps.js";
 import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
 import { useArticle } from "../../core/lesson-article/use-article.js";
-import { articleLayout } from "../../core/lesson-article/layout.js";
-import { articleStrings } from "../../core/lesson-article/strings.js";
 import { ArticleColumn, type TermClick } from "./article-column.js";
 
 /**
@@ -108,7 +106,6 @@ export function Thread({
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
   const article = useArticle(messages);
-  const layout = useMemo(() => articleLayout(messages, articleStrings.nextPrompt, article.readAt), [messages, article.readAt]);
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
@@ -137,7 +134,7 @@ export function Thread({
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
         {article.view !== null ? (
-          <ArticleColumn article={article} layout={layout} renderMessage={renderMessage} termClickRef={termClickRef} />
+          <ArticleColumn article={article} layout={article.layout} renderMessage={renderMessage} termClickRef={termClickRef} />
         ) : (
           <>
             {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}

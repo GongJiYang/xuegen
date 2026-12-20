@@ -9,6 +9,7 @@ import { useMotion } from "../../core/motion/index.js";
 import { bearMotion } from "./motion.js";
 import { Markdown } from "./content.js";
 import { ArticlePages, articleCardClick, useArticleMarks, useOpenTermLinks } from "./article-links.js";
+import { ArticleRowList } from "./article-rows.js";
 
 const DOUBT_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
 const OK_TRANSITION: Transition = { type: "tween", duration: 0.18, ease: [0.2, 0.8, 0.2, 1] };
@@ -100,20 +101,7 @@ export function ArticleBlock({
           {articleStrings.earlier(view.read.hidden)}
         </div>
       )}
-      {view.read.rows.map((row) => (
-        <button
-          type="button"
-          className="bear-article-row"
-          key={row.card.n}
-          onClick={() => article.show(row.card.n)}
-        >
-          <span className="bear-article-row-mark" aria-hidden="true">
-            ✓
-          </span>
-          <span className="bear-article-row-n">{row.card.n}</span>
-          <span className="bear-article-row-title">{row.card.title}</span>
-        </button>
-      ))}
+      <ArticleRowList article={article} rows={view.read.rows} />
       <article className="bear-article-card" ref={ref} data-n={card.n} key={card.n} onClick={(event) => articleCardClick(article, event)}>
         <header className="bear-article-head">
           <span className="bear-article-label">

@@ -30,7 +30,7 @@ describe("articleLayout — 消息分拣", () => {
       user("u1", "随便问问"),
       assistant("a2", "失败", { errorMessage: "terminated" }),
     ];
-    expect(articleLayout(messages, "下一张")).toEqual({ opening: [], notes: [], failure: null });
+    expect(articleLayout(messages, "下一张")).toEqual({ opening: [], notes: [], failure: null, ending: null });
   });
 
   it("第一张卡之前的开场和交卡那条的正文都按原文进 opening", () => {
@@ -149,5 +149,44 @@ describe("articleLayout — 消息分拣", () => {
     expect(articleLayout([cardMessage("a1", 1), failed], "下一张").failure).toBe(failed);
     expect(articleLayout([cardMessage("a1", 1), assistant("a2", "好")], "下一张").failure).toBeNull();
     expect(articleLayout([cardMessage("a1", 1), user("u1", "然后呢")], "下一张").failure).toBeNull();
+  });
+
+  it("第一张卡之后最后一条 close-finish 是 ending", () => {
+    const first = user("u0", "下课\n⟦xuegen:close-finish⟧");
+    const second = user("u1", "下课\n⟦xuegen:close-finish⟧");
+    const messages = [
+      first,
+      cardMessage("a1", 1),
+      user("u2", "下课之前的问题"),
+      second,
+      assistant("a2", "好"),
+    ];
+    expect(articleLayout(messages, "下一张").ending).toBe(second);
+  });
+
+  it("close-finish 之后又有 undo-close 时 ending 为 null", () => {
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", "下课\n⟦xuegen:close-finish⟧"),
+      assistant("a2", "好"),
+      user("u2", "撤销\n⟦xuegen:undo-close⟧"),
+    ];
+    expect(articleLayout(messages, "下一张").ending).toBeNull();
+  });
+
+  it("撤销下课后再次下课，ending 是新的那条", () => {
+    const again = user("u3", "下课\n⟦xuegen:close-finish⟧");
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", "下课\n⟦xuegen:close-finish⟧"),
+      user("u2", "撤销\n⟦xuegen:undo-close⟧"),
+      again,
+    ];
+    expect(articleLayout(messages, "下一张").ending).toBe(again);
+  });
+
+  it("只有第一张卡之前的 close-finish 不算 ending", () => {
+    const messages = [user("u0", "下课\n⟦xuegen:close-finish⟧"), cardMessage("a1", 1)];
+    expect(articleLayout(messages, "下一张").ending).toBeNull();
   });
 });

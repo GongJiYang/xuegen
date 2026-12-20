@@ -113,6 +113,7 @@ function reviewsOf(overrides: Partial<Reviews> = {}): Reviews {
     dismissed: () => false,
     dismiss: vi.fn(),
     fix: vi.fn(),
+    fixedCount: () => 0,
     ...overrides,
   };
 }
@@ -125,6 +126,7 @@ function stateOf(
   const cards = articleCards(messages);
   return {
     view: cards.length === 0 ? null : articleView(cards, current),
+    layout: { opening: [], notes: [], failure: null, ending: null },
     writing: false,
     checks: checksOf(),
     asks: asksOf(),
@@ -149,6 +151,7 @@ describe("ArticleBlock", () => {
   it("view 为 null 时不渲染", () => {
     const article: ArticleState = {
       view: null,
+      layout: { opening: [], notes: [], failure: null, ending: null },
       writing: false,
       checks: checksOf(),
       asks: asksOf(),
@@ -165,6 +168,7 @@ describe("ArticleBlock", () => {
   it("当前卡为 null 时不渲染", () => {
     const article: ArticleState = {
       view: articleView([], null),
+      layout: { opening: [], notes: [], failure: null, ending: null },
       writing: false,
       checks: checksOf(),
       asks: asksOf(),

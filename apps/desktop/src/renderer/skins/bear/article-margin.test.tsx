@@ -63,10 +63,11 @@ function stateOf(entry: LessonCardView, asks: LessonAsks): ArticleState {
   const cards = articleCards(messagesOf(entry));
   return {
     view: articleView(cards, entry.n),
+    layout: { opening: [], notes: [], failure: null, ending: null },
     writing: false,
     checks: noChecks(),
     asks,
-    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn() },
+    reviews: { stateOf: () => ({ status: "none" }), dismissed: () => false, dismiss: vi.fn(), fix: vi.fn(), fixedCount: () => 0 },
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
     readAt: new Map(),
     next: vi.fn(),
@@ -74,7 +75,7 @@ function stateOf(entry: LessonCardView, asks: LessonAsks): ArticleState {
   };
 }
 
-const EMPTY_LAYOUT: ArticleLayout = { opening: [], notes: [], failure: null };
+const EMPTY_LAYOUT: ArticleLayout = { opening: [], notes: [], failure: null, ending: null };
 
 function renderColumn(entry: LessonCardView, asks: LessonAsks): ReturnType<typeof render> {
   return render(

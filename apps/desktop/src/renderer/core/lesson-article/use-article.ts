@@ -3,6 +3,7 @@ import type { ChatMessage } from "@shared/protocol.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
+import { articleLayout, type ArticleLayout } from "./layout.js";
 import { articleStrings } from "./strings.js";
 import { useCardChecks, type CardChecks } from "./use-card-checks.js";
 import { useLessonAsks, type LessonAsks } from "./use-lesson-asks.js";
@@ -11,6 +12,7 @@ import { useStack, type StackState } from "./use-stack.js";
 
 export interface ArticleState {
   view: ArticleView | null;
+  layout: ArticleLayout;
   writing: boolean;
   checks: CardChecks;
   asks: LessonAsks;
@@ -163,8 +165,15 @@ export function useArticle(messages: readonly ChatMessage[]): ArticleState {
     setCurrentN(n);
   };
 
+  const readAtMap = readAt.current;
+  const layout = useMemo(
+    () => articleLayout(messages, articleStrings.nextPrompt, readAtMap),
+    [messages, readAtMap],
+  );
+
   return {
     view,
+    layout,
     writing: view !== null && wantNext,
     checks,
     asks,

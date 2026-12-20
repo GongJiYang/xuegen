@@ -17,6 +17,7 @@ export interface Reviews {
   dismissed(card: ArticleCard): boolean;
   dismiss(card: ArticleCard): void;
   fix(card: ArticleCard): void;
+  fixedCount(): number;
 }
 
 type LocalReview =
@@ -219,8 +220,10 @@ export function useReviews(
     [activeResults, ask],
   );
 
+  const fixedCount = useCallback((): number => fixedRef.current.size, []);
+
   return useMemo(
-    () => ({ stateOf, dismissed, dismiss, fix }),
-    [dismiss, dismissed, fix, stateOf],
+    () => ({ stateOf, dismissed, dismiss, fix, fixedCount }),
+    [dismiss, dismissed, fix, fixedCount, stateOf],
   );
 }

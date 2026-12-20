@@ -57,3 +57,35 @@ export const articleStrings = {
   paragraphLabel: (k: number) => `第 ${k} 段`,
   askError: (e: string) => `没问成：${e}`,
 } as const;
+
+export const endArticle = {
+  amount: "今天的量",
+  difficulty: "难度",
+  amounts: ["偏少", "刚好", "偏多"],
+  levels: ["轻松", "正好", "吃力"],
+  tip: "已告诉学根，写进这次的学习记录；后面的课怎么按它重排，下一步会先给你看预览。",
+  cards: (cards: number, reviewed: number, doubts: number, fixed: number): string => {
+    const head = `学习卡 ${cards} 张`;
+    const parts: string[] = [];
+    if (reviewed > 0) parts.push(`对照原书 ${reviewed} 张`);
+    if (doubts > 0) parts.push(`${doubts} 处存疑`);
+    if (fixed > 0) parts.push(`${fixed} 处改过`);
+    return parts.length === 0 ? head : `${head} · ${parts.join("，")}`;
+  },
+  checks: (
+    checks: { right: number; partial: number; wrong: number; skipped: number },
+    asks: number,
+  ): string => {
+    const parts: string[] = [];
+    if (checks.right > 0) parts.push(`对 ${checks.right}`);
+    if (checks.partial > 0) parts.push(`部分对 ${checks.partial}`);
+    if (checks.wrong > 0) parts.push(`没对 ${checks.wrong}`);
+    if (checks.skipped > 0) parts.push(`跳过 ${checks.skipped}`);
+    if (asks > 0) parts.push(`提问 ${asks} 次`);
+    return parts.length === 0 ? "" : `小题：${parts.join(" · ")}`;
+  },
+  feedbackPrompt: (amount: string, level: string, report: string | null): string => {
+    const head = `这节课的反馈：量 ${amount} · 难度 ${level}。请在这次的学习记录里加一行「反馈：量 ${amount} · 难度 ${level}」。`;
+    return report === null ? head : `${head}\n\n${report}`;
+  },
+} as const;
