@@ -223,3 +223,132 @@ describe("lessonCall", () => {
     }
   });
 });
+
+describe("lessonCall canvas", () => {
+  const canvasState = {
+    version: 1 as const,
+    positions: { "note:1": { x: 10, y: 20 } },
+    colors: { "note:1": "2" as const },
+    notes: [{ id: "note:1", parent: null, paragraph: 0, quote: null, text: "甲", shape: "box" as const }],
+    links: [],
+  };
+  const entry = (state: unknown) => ({
+    type: "custom",
+    customType: "xuegen.lesson-canvas",
+    data: { state },
+  });
+
+  it("loads the last canvas entry, or an empty canvas", async () => {
+    const emptyPosted: AgentToHostEvent[] = [];
+    await lessonCall(
+      { type: "lesson-call", requestId: "r1", kind: "canvas-load", toolCallId: "canvas" },
+      context(fakeSession({ entries: [cardCall] }).session, emptyPosted),
+    );
+    expect(emptyPosted).toEqual([
+      {
+        type: "lesson-call-reply",
+        requestId: "r1",
+        toolCallId: "canvas",
+        ok: true,
+        kind: "canvas",
+        state: { version: 1, positions: {}, colors: {}, notes: [], links: [] },
+      },
+    ]);
+    const posted: AgentToHostEvent[] = [];
+    const first = { ...canvasState, colors: { "note:1": "1" as const } };
+    await lessonCall(
+      { type: "lesson-call", requestId: "r2", kind: "canvas-load", toolCallId: "canvas" },
+      context(fakeSession({ entries: [entry(first), entry(canvasState)] }).session, posted),
+    );
+    expect(posted[0]).toMatchObject({ ok: true, kind: "canvas", state: canvasState });
+  });
+
+  it("saves a new canvas state and skips identical saves", async () => {
+    const posted: AgentToHostEvent[] = [];
+    const fresh = fakeSession({ entries: [cardCall] });
+    await lessonCall(
+      { type: "lesson-call", requestId: "r1", kind: "canvas-save", toolCallId: "canvas", state: canvasState },
+      context(fresh.session, posted),
+    );
+    expect(fresh.appendCustomEntry).toHaveBeenCalledWith("xuegen.lesson-canvas", { state: canvasState });
+    expect(posted[0]).toMatchObject({ ok: true, kind: "canvas", state: canvasState });
+
+    const repeatedPosted: AgentToHostEvent[] = [];
+    const repeated = fakeSession({ entries: [entry(canvasState)] });
+    await lessonCall(
+      { type: "lesson-call", requestId: "r2", kind: "canvas-save", toolCallId: "canvas", state: canvasState },
+      context(repeated.session, repeatedPosted),
+    );
+    expect(repeated.appendCustomEntry).not.toHaveBeenCalled();
+    expect(repeatedPosted[0]).toMatchObject({ ok: true, kind: "canvas", state: canvasState });
+  });
+
+  it("cleans a bad canvas state before saving and replying", async () => {
+    const posted: AgentToHostEvent[] = [];
+    const { session, appendCustomEntry } = fakeSession({ entries: [cardCall] });
+    const badState = {
+      ...canvasState,
+      positions: { ...canvasState.positions, "note:2": { x: "bad", y: 0 } },
+      colors: { "note:1": "2", "note:2": "9" },
+    } as unknown as typeof canvasState;
+    await lessonCall(
+      {
+        type: "lesson-call",
+        requestId: "r1",
+        kind: "canvas-save",
+        toolCallId: "canvas",
+        state: badState,
+      },
+      context(session, posted),
+    );
+    expect(appendCustomEntry).toHaveBeenCalledWith("xuegen.lesson-canvas", { state: canvasState });
+    expect(posted[0]).toMatchObject({ ok: true, kind: "canvas", state: canvasState });
+  });
+
+  it("reports 没存上 when saving throws", async () => {
+    const posted: AgentToHostEvent[] = [];
+    const { session, appendCustomEntry } = fakeSession({ entries: [cardCall] });
+    appendCustomEntry.mockImplementation(() => {
+      throw new Error("disk");
+    });
+    await lessonCall(
+      { type: "lesson-call", requestId: "r1", kind: "canvas-save", toolCallId: "canvas", state: canvasState },
+      context(session, posted),
+    );
+    expect(posted).toEqual([
+      {
+        type: "lesson-call-reply",
+        requestId: "r1",
+        toolCallId: "canvas",
+        ok: false,
+        error: "没存上",
+      },
+    ]);
+  });
+
+  it("rejects canvas calls for another session", async () => {
+    const posted: AgentToHostEvent[] = [];
+    const { session, appendCustomEntry } = fakeSession({ entries: [cardCall] });
+    await lessonCall(
+      {
+        type: "lesson-call",
+        requestId: "r1",
+        kind: "canvas-save",
+        toolCallId: "canvas",
+        sessionId: "other",
+        state: canvasState,
+      },
+      context(session, posted),
+    );
+    expect(posted).toEqual([
+      {
+        type: "lesson-call-reply",
+        requestId: "r1",
+        toolCallId: "canvas",
+        ok: false,
+        error: "会话已切换",
+      },
+    ]);
+    expect(appendCustomEntry).not.toHaveBeenCalled();
+  });
+});

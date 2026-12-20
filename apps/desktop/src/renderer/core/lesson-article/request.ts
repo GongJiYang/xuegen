@@ -3,7 +3,9 @@ import { send, subscribe } from "../client.js";
 
 type LessonCallPayload =
   | Omit<Extract<LessonCallRequest, { kind: "review" }>, "type" | "requestId">
-  | Omit<Extract<LessonCallRequest, { kind: "ask" }>, "type" | "requestId">;
+  | Omit<Extract<LessonCallRequest, { kind: "ask" }>, "type" | "requestId">
+  | Omit<Extract<LessonCallRequest, { kind: "canvas-load" }>, "type" | "requestId">
+  | Omit<Extract<LessonCallRequest, { kind: "canvas-save" }>, "type" | "requestId">;
 
 let counter = 0;
 
