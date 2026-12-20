@@ -47,6 +47,8 @@ import { ThreadEmpty } from "./thread-empty.js";
 import { TurnSteps } from "./turn-steps.js";
 import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
+import { useArticle } from "../../core/lesson-article/use-article.js";
+import { ArticleBlock } from "./article-block.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -102,6 +104,7 @@ export function Thread({
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
+  const article = useArticle(messages);
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
@@ -123,7 +126,7 @@ export function Thread({
   const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
   if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
-  const showStudy = todayCard === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
+  const showStudy = todayCard === null && article.view === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
@@ -172,6 +175,7 @@ export function Thread({
                 >
                   {renderMessage(message, thinkingFor(messages, index, thinking))}
                 </div>
+                {article.view?.current?.messageId === message.id && <ArticleBlock article={article} />}
                 {changeCard !== undefined && feed !== null && feed !== undefined && (
                   <ChangeRow card={changeCard} onUndo={feed.onUndo} />
                 )}

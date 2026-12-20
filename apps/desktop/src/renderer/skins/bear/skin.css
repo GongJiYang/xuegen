@@ -6661,3 +6661,22 @@
 [data-skin="bear"] .bear-keys .bear-keys-note { margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--soft); }
 [data-skin="bear"] .bear-menu .bear-menu-manage { color: var(--accent-11); }
 [data-skin="bear"] .bear-menu-label[data-down="true"] { color: var(--faint); }
+
+/* 文章式上课（#555） */
+[data-skin="bear"] .bear-article { display: flex; flex-direction: column; gap: 8px; margin: var(--sp-4) 0; max-width: 640px; }
+[data-skin="bear"] .bear-article-row { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--pane-2); color: var(--gray-11); text-align: left; cursor: pointer; font-size: var(--fs-2); line-height: var(--lh-2); }
+[data-skin="bear"] .bear-article-row:hover { background: var(--accent-3); }
+[data-skin="bear"] .bear-article-row-mark { color: var(--done-11); }
+[data-skin="bear"] .bear-article-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-skin="bear"] .bear-article-earlier { cursor: default; }
+[data-skin="bear"] .bear-article-card { padding: var(--sp-5) var(--sp-6); border-radius: 16px; background: var(--card); box-shadow: 0 1px 0 var(--rule); }
+[data-skin="bear"] .bear-article-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--gray-11); font-size: var(--fs-1); line-height: var(--lh-1); }
+[data-skin="bear"] .bear-article-pages { color: var(--accent-11); }
+[data-skin="bear"] .bear-article-review { margin-left: auto; }
+[data-skin="bear"] .bear-article-review[data-state="ok"] { color: var(--done-11); }
+[data-skin="bear"] .bear-article-review[data-state="doubt"] { color: var(--warn-text); }
+[data-skin="bear"] .bear-article-title { margin: var(--sp-2) 0 var(--sp-3); }
+[data-skin="bear"] .bear-article-p + .bear-article-p { margin-top: var(--sp-3); }
+[data-skin="bear"] .bear-article-check { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-left: 3px solid var(--accent-9); background: var(--accent-3); border-radius: 0 10px 10px 0; }
+[data-skin="bear"] .bear-article-check-label { display: block; color: var(--accent-11); margin-bottom: 4px; font-size: var(--fs-1); line-height: var(--lh-1); }
+[data-skin="bear"] .bear-article-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-4); }
