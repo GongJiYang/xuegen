@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上课画布稿</title>
+<style>
+:root{
+  --bg:#f6f5f2; --pane:#ffffff; --pane2:#efede8; --card:#ffffff; --ink:#1f1e1c; --gray:#6f6c66; --faint:#a19d96; --rule:#e2dfd8;
+  --accent:#3b6fd8; --accent-soft:rgba(59,111,216,.10); --shadow:0 1px 2px rgba(0,0,0,.06),0 10px 28px -14px rgba(0,0,0,.22);
+  --c-gray:#8b877f; --c-blue:#3b6fd8; --c-green:#2f9461; --c-yellow:#c99a1a; --c-red:#d0533f; --c-purple:#8257c9;
+  --ok:#2f9461; --warn:#b7860f; --grid:rgba(0,0,0,.07);
+  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#18181a; --pane:#1f1f22; --pane2:#28282c; --card:#232326; --ink:#e9e6e1; --gray:#a29e97; --faint:#6e6b66; --rule:#36363c;
+  --accent:#6f9bff; --accent-soft:rgba(111,155,255,.14); --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -14px rgba(0,0,0,.75);
+  --c-gray:#8f8b84; --c-blue:#6f9bff; --c-green:#4fbf86; --c-yellow:#e2b941; --c-red:#ef7a66; --c-purple:#a787ec;
+  --ok:#4fbf86; --warn:#e2b941; --grid:rgba(255,255,255,.06); color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"PingFang SC",system-ui,sans-serif;display:grid;grid-template-rows:48px auto 1fr}
+button{font:inherit;color:inherit}
+.top{display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--pane);border-bottom:1px solid var(--rule)}
+.tabs{display:flex;gap:4px}
+.tabs button{border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;color:var(--gray)}
+.tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.lesson{margin-left:8px;color:var(--gray);white-space:nowrap}
+.lesson b{color:var(--ink);font-weight:600}
+.spacer{flex:1}
+.btn{border:1px solid var(--rule);background:var(--pane);padding:5px 12px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.info{padding:8px 16px;background:var(--pane);border-bottom:1px solid var(--rule);color:var(--gray);font-size:13px;display:flex;gap:18px;flex-wrap:wrap}
+.info b{color:var(--ink)}
+.main{display:grid;grid-template-columns:240px minmax(0,1fr) 288px;min-height:0}
+.main.no-today{grid-template-columns:240px minmax(0,1fr) 0}
+.main.no-today .today{display:none}
+
+.outline{background:var(--pane);border-right:1px solid var(--rule);overflow:auto;padding:14px 10px}
+.ol-h{display:flex;justify-content:space-between;padding:0 8px 8px;color:var(--gray);font-size:12px;letter-spacing:.06em}
+.ol-item,.ol-kid{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:8px;cursor:pointer}
+.ol-item{padding:7px 8px;font-weight:500}
+.ol-item:hover,.ol-kid:hover{background:var(--accent-soft)}
+.ol-item.cur{color:var(--accent)}
+.ol-no{color:var(--faint);font-variant-numeric:tabular-nums;width:14px;flex:none}
+.ol-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ol-kid{padding:4px 8px 4px 30px;color:var(--gray);font-size:13px}
+.ol-kid span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kdot{width:7px;height:7px;border-radius:50%;background:var(--nc);flex:none;transform:translateY(-1px)}
+.ol-sep{margin:14px 8px 6px;color:var(--faint);font-size:12px}
+.ol-pending{margin:12px 8px 8px;color:var(--faint);font-size:13px}
+.ol-gen{margin:0 8px}
+
+.viewport{position:relative;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(var(--grid) 1.1px,transparent 1.3px);cursor:grab;touch-action:none}
+.viewport.panning{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg.edges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.edge{fill:none;stroke-width:1.5}
+.edge.seq{stroke:var(--rule);stroke-width:2}
+.edge.ask{stroke:var(--accent);stroke-dasharray:4 4;opacity:.8}
+.edge.note{stroke:var(--nc);opacity:.85}
+
+.node{position:absolute;background:var(--card);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);cursor:default;--nc:var(--c-gray)}
+.node.sel{outline:2px solid var(--accent);outline-offset:3px}
+.node.enter{animation:enter 220ms cubic-bezier(.2,.8,.2,1)}
+.node.flash{animation:flash 900ms ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--accent),var(--shadow)}30%{box-shadow:0 0 0 6px var(--accent-soft),var(--shadow)}100%{box-shadow:var(--shadow)}}
+.hd{display:flex;align-items:center;gap:10px;padding:10px 16px 6px;color:var(--gray);font-size:12px;cursor:grab;user-select:none}
+.hd .tag{white-space:nowrap}
+.hd .x{margin-left:auto;border:0;background:none;color:var(--faint);cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px}
+.hd .x:hover{color:var(--ink);background:var(--pane2)}
+.pages{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;font-size:12px}
+.rv{margin-left:auto;white-space:nowrap}
+.rv.ok{color:var(--ok)}
+.rv.doubt{color:var(--warn)}
+
+.node-card{--nc:transparent}
+.node-card::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--nc)}
+.node-card h3{margin:2px 20px 10px;font:600 19px/1.45 var(--serif);text-wrap:balance}
+.paras{padding:0 20px 2px;font:15.5px/1.85 var(--serif)}
+.paras p{position:relative;margin:0 -8px 10px;padding:2px 8px;border-radius:6px;transition:background-color 120ms linear}
+.paras p:hover{background:var(--accent-soft)}
+.paras p.asked{box-shadow:inset 2px 0 var(--accent)}
+.paras i{font-style:italic}
+.askp{position:absolute;right:-10px;top:4px;transform:translateX(100%);opacity:0;border:0;padding:1px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:12px/1.6 -apple-system,"PingFang SC",sans-serif;cursor:pointer;transition:opacity 120ms linear}
+.paras p:hover .askp{opacity:1}
+.expand{margin:0 20px 6px;border:0;background:none;padding:0;color:var(--accent);cursor:pointer;font-size:13px}
+.node-card.compact .paras p:not(:first-child){display:none}
+.node-card.compact .paras p:first-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.node-card.compact.expanded .paras p{display:block}
+.node-card.article{border-radius:6px}
+.node-card.article .hd{padding:26px 44px 4px}
+.node-card.article h3{margin:4px 44px 16px;font-size:24px}
+.node-card.article .paras{padding:0 44px;font-size:17px;line-height:1.95}
+.node-card.article .paras p{margin-bottom:14px}
+.node-card.article .think{margin:6px 44px 28px}
+
+.think{margin:2px 20px 16px;padding-top:10px;border-top:1px solid var(--rule)}
+.think-toggle{display:flex;align-items:baseline;gap:12px;width:100%;padding:3px 0;border:0;background:none;text-align:left;cursor:pointer}
+.think-label{flex:none;color:var(--accent);font-size:12px;letter-spacing:.12em}
+.think-q{flex:1;min-width:0;color:var(--gray);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.think-toggle:hover .think-q{color:var(--ink)}
+.chev{color:var(--faint)}
+.think-full{margin:6px 0 2px;font:15px/1.75 var(--serif)}
+.think-row{display:flex;align-items:center;gap:12px;margin-top:6px}
+.think-input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--rule);background:transparent;color:inherit;padding:6px 2px;font:inherit;outline:none}
+.think-input:focus{border-bottom-color:var(--accent)}
+.link{border:0;background:none;padding:0;color:var(--gray);cursor:pointer;font-size:13px}
+.link:hover{color:var(--ink)}
+.pill-btn{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:3px 14px;cursor:pointer;font-size:13px}
+.pill-btn:disabled{opacity:.4;cursor:default}
+.think-hint{margin-top:6px;color:var(--gray);font-size:13px}
+.think-res{display:flex;gap:10px;align-items:baseline;margin-top:8px;font-size:13.5px}
+.verdict{flex:none;padding:0 8px;border-radius:999px;font-size:12px;line-height:20px}
+.verdict.partial{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.verdict.right{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.think-fb{margin-top:4px;color:var(--gray);font-size:13.5px;line-height:1.7}
+.muted{color:var(--gray);font-size:13px;margin-top:6px}
+
+.node-ask{--nc:var(--c-blue)}
+.node-ask::before,.node-note::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--nc)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--nc);flex:none}
+blockquote{margin:0 16px 8px;padding-left:10px;border-left:2px solid var(--rule);color:var(--gray);font:13.5px/1.7 var(--serif)}
+.q{margin:0 16px 6px;color:var(--gray);font-size:13.5px}
+.a{margin:0 16px 10px;font-size:14px;line-height:1.75}
+.ask-input,.follow{display:block;width:calc(100% - 32px);margin:0 16px 12px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--pane);color:inherit;font:inherit;resize:none;outline:none}
+.ask-input:focus,.follow:focus{border-color:var(--accent)}
+.wait{display:flex;gap:8px;align-items:center;margin:0 16px 12px;color:var(--gray);font-size:13px}
+.node-note{background:color-mix(in srgb,var(--nc) 13%,var(--card));border-color:color-mix(in srgb,var(--nc) 45%,var(--rule))}
+.note-text{margin:0 16px 14px;min-height:22px;outline:none;font-size:14px;line-height:1.7}
+.note-text:empty::before{content:attr(data-ph);color:var(--faint)}
+.node-note.shape-pill{border-radius:999px}
+.node-note.shape-pill::before,.node-note.shape-pill blockquote{display:none}
+.node-note.shape-pill .hd{padding:8px 18px 0}
+.node-note.shape-pill .note-text{margin:0 20px 10px;text-align:center;font-weight:600}
+.node-note.shape-sticky{border-radius:3px;transform:rotate(-1.2deg);box-shadow:0 14px 24px -16px rgba(0,0,0,.5)}
+.node-note.shape-sticky::before{display:none}
+.node-root{padding-bottom:16px;--nc:var(--accent)}
+.node-root .hd{cursor:grab}
+.node-root h2{margin:0 18px 4px;font:600 22px/1.4 var(--serif)}
+.node-root .sub{margin:0 18px;color:var(--gray);font-size:13px}
+.sk{height:12px;margin:12px 20px;border-radius:6px;background:linear-gradient(90deg,var(--pane2),var(--rule),var(--pane2));background-size:200% 100%;animation:sh 1.2s linear infinite}
+.sk.short{width:45%}
+.sk.title{height:18px;width:60%;margin-top:4px}
+@keyframes sh{to{background-position:-200% 0}}
+.spin{width:11px;height:11px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:spin .7s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.float{position:fixed;z-index:30;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:var(--pane);border:1px solid var(--rule);box-shadow:var(--shadow);transform:translate(-50%,calc(-100% - 10px));white-space:nowrap}
+.float[hidden]{display:none}
+.float .sep{width:1px;height:18px;background:var(--rule);margin:0 4px}
+.float button.t{border:0;background:none;padding:3px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+.float button.t:hover{background:var(--accent-soft);color:var(--accent)}
+.float button.t[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.sw{width:16px;height:16px;padding:0;border-radius:50%;border:2px solid var(--pane);box-shadow:0 0 0 1px var(--rule);cursor:pointer;background:var(--c)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+
+.askbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,calc(100% - 200px));display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;border-radius:999px;background:color-mix(in srgb,var(--pane) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--rule);box-shadow:var(--shadow);cursor:default}
+.askbar input{flex:1;min-width:0;border:0;background:none;outline:none;color:inherit;font:inherit;padding:6px 0}
+.askbar .to{color:var(--faint);font-size:12px;white-space:nowrap}
+.zoom{position:absolute;right:16px;bottom:22px;display:flex;align-items:center;gap:2px;padding:4px;border-radius:10px;background:var(--pane);border:1px solid var(--rule);box-shadow:var(--shadow);cursor:default}
+.zoom button{border:0;background:none;padding:3px 8px;border-radius:6px;cursor:pointer}
+.zoom button:hover{background:var(--accent-soft)}
+.zoom span{min-width:44px;text-align:center;color:var(--gray);font-size:12px;font-variant-numeric:tabular-nums}
+.hints{position:absolute;left:16px;top:12px;color:var(--faint);font-size:12px;pointer-events:none}
+
+.today{background:var(--pane);border-left:1px solid var(--rule);overflow:auto;padding:16px 16px 24px}
+.today h4{margin:18px 0 8px;font-size:12px;color:var(--gray);letter-spacing:.06em;font-weight:600}
+.today h4:first-child{margin-top:0}
+.callout{padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13.5px;line-height:1.7}
+.callout ul{margin:0;padding-left:18px}
+.check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.check li{display:flex;gap:8px}
+.check li span:first-child{width:14px;flex:none;color:var(--faint)}
+.check li.done span:first-child{color:var(--ok)}
+.check li.cur{font-weight:600}
+.stat{font-size:13.5px;color:var(--gray);line-height:1.8}
+
+.notes{position:fixed;right:20px;top:100px;width:min(460px,calc(100vw - 40px));max-height:calc(100vh - 130px);overflow:auto;z-index:40;background:var(--pane);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px;font-size:13.5px;line-height:1.75}
+.notes h3{margin:0 0 6px;font-size:15px}
+.notes h4{margin:14px 0 4px;font-size:13px;color:var(--gray)}
+.notes ol,.notes ul{margin:0;padding-left:20px}
+.notes .close{float:right}
+.toast{position:fixed;left:50%;top:110px;transform:translateX(-50%);z-index:50;padding:8px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;opacity:0;transition:opacity 160ms linear;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:1100px){.main{grid-template-columns:0 minmax(0,1fr) 0}.outline,.today{display:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="tabs" role="tablist"></div>
+  <div class="lesson">离散数学 · D8 · <b>数列与求和</b> · <span id="prog"></span></div>
+  <div class="spacer"></div>
+  <button class="btn primary" id="gen">生成下一节</button>
+  <button class="btn" id="toggleToday">今日要点</button>
+  <button class="btn" id="showNotes">说明与待定</button>
+</header>
+<div class="info" id="info"></div>
+<div class="main" id="main">
+  <nav class="outline" id="outline" aria-label="目录"></nav>
+  <div class="viewport" id="vp">
+    <div class="world" id="world"><svg class="edges" id="edges"></svg></div>
+    <div class="hints">拖空白处平移 · 滚轮移动 · ⌘/Ctrl + 滚轮缩放 · 双击空白处新建节点 · 选中正文文字可建节点</div>
+    <form class="askbar" id="askbar"><input id="askInput" placeholder="问学根…" autocomplete="off"><span class="to" id="askTo"></span></form>
+    <div class="zoom"><button id="zOut" aria-label="缩小">−</button><span id="zLabel">100%</span><button id="zIn" aria-label="放大">＋</button><button id="zFit">全部</button></div>
+  </div>
+  <aside class="today" id="today"></aside>
+</div>
+<div class="float" id="selTool" hidden>
+  <button class="t" data-sel="note">新建节点</button>
+  <button class="t" data-sel="ask">提问这句</button>
+</div>
+<div class="float" id="nodeTool" hidden></div>
+<div class="notes" id="notes" hidden></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SECTIONS = [
+  { sec: "§5.1", title: "数列：定义在整数上的函数", pages: "p.264", paras: [
+    "上一代两人、祖父母四人、曾祖父母八人……2、4、8、16、32、64、128 这样一长串，是数学里最常出现的东西：一个过程重复下去，就得到一串有序的数。要描述这串数，就得给每个数配一个位置号——位置 1 对应 2，位置 2 对应 4，位置 3 对应 8。",
+    "这就是<b>数列</b>（sequence）的定义：一个函数，它的定义域要么是「两个给定整数之间的所有整数」，要么是「所有大于等于某个整数的整数」。注意它是函数：<i>a<sub>k</sub></i> 里的 <i>k</i> 是自变量，不是随便贴的标签。",
+    "<i>a<sub>k</sub></i> 叫<b>项</b>（term），<i>k</i> 叫下标或索引。写 <i>a<sub>m</sub>, a<sub>m+1</sub>, …, a<sub>n</sub></i> 时，<i>a<sub>m</sub></i> 是首项，<i>a<sub>n</sub></i> 是末项。"],
+    check: "数列 a<sub>k</sub> = 2<sup>k</sup>（k ≥ 1）的定义域是什么？它为什么算「函数」？",
+    hint: "先写出定义域是哪些整数，再想：同一个 k 会不会对应两个数？",
+    feedback: "定义域说对了（所有 ≥ 1 的整数）。「为什么是函数」还差一句：每个 k 恰好对应一个 a<sub>k</sub>。" },
+  { sec: "§5.1", title: "求和记号 Σ", pages: "pp.266–267", paras: [
+    "一串数加起来很常见，写成 a<sub>1</sub> + a<sub>2</sub> + … + a<sub>n</sub> 太长。Σ（大写希腊字母 sigma）把它压成一行：Σ<sub>k=m</sub><sup>n</sup> a<sub>k</sub>，读作「k 从 m 到 n，把 a<sub>k</sub> 加起来」。",
+    "<i>k</i> 叫<b>求和下标</b>，m 是下限，n 是上限。下标只是个占位的名字：把 k 全换成 i，和不变——后面换下标时要用到这一点。",
+    "例 5.1.6：Σ<sub>k=1</sub><sup>5</sup> k<sup>2</sup> = 1 + 4 + 9 + 16 + 25 = 55。先把每一项写出来再加，是检查自己读懂记号最稳的办法。"],
+    check: "把 1 + 1/2 + 1/3 + … + 1/7 写成 Σ 记号。",
+    hint: "第 k 项长什么样？k 从几数到几？",
+    feedback: "写对了：Σ<sub>k=1</sub><sup>7</sup> 1/k。" },
+  { sec: "§5.1", title: "乘积记号 Π 与阶乘", pages: "p.268", paras: [
+    "连乘也有一个记号：Π（大写 pi）。Π<sub>k=m</sub><sup>n</sup> a<sub>k</sub> = a<sub>m</sub> · a<sub>m+1</sub> ⋯ a<sub>n</sub>。",
+    "最常见的连乘是<b>阶乘</b>：n! = Π<sub>k=1</sub><sup>n</sup> k = 1 · 2 ⋯ n，并且约定 0! = 1。",
+    "约定 0! = 1 不是随便定的：它让 n! = n · (n−1)! 对 n = 1 也成立——递推式不用为第一项开特例。"],
+    check: "5! / 3! 等于多少？为什么不用把两个阶乘都算出来？",
+    hint: "把 5! 写成 5 · 4 · 3!。",
+    feedback: "20 对了。理由也对：5! = 5 · 4 · 3!，3! 直接约掉。" },
+  { sec: "§5.1.13", title: "换下标：把 k 换成 j = k + 1", pages: "p.270", paras: [
+    "书里给的三步（例 5.1.13）：要把 Σ<sub>k=0</sub><sup>6</sup> 1/(k+1) 按 j = k + 1 改写。第一步，把 k 用 j 表示：k = j − 1。",
+    "第二步，改上下限：k = 0 时 j = 1，k = 6 时 j = 7。第三步，把每处 k + 1 换成 j，得到 Σ<sub>j=1</sub><sup>7</sup> 1/j。",
+    "换下标不改变和，只改变「从哪里数起」。用处在后面：两个和的下标对不齐时，先换到同一个起点，才能逐项合并。"],
+    check: "把 Σ<sub>i=1</sub><sup>n</sup> (i−1)<sup>2</sup> 换成从 j = 0 开始。",
+    hint: "令 j = i − 1，上下限各是多少？",
+    feedback: "上下限对了（0 到 n−1），被加的式子写成 j<sup>2</sup> 也对。" },
+  { sec: "§5.1", title: "从前几项猜通项", pages: "p.271", paras: [
+    "给出前几项让你写通项，是在找「位置号 k → 数」的规律。1, −1/4, 1/9, −1/16 …… 先分开看符号和大小。",
+    "符号正负交替：用 (−1)<sup>k+1</sup>（k 从 1 起）。大小是 1/k<sup>2</sup>。合起来 a<sub>k</sub> = (−1)<sup>k+1</sup>/k<sup>2</sup>。",
+    "同一串前几项可以对应不止一个公式——书里提醒，猜出来的是「一个」合理的通项，不是唯一答案。"],
+    check: "写出 0, 1/2, 2/3, 3/4 …… 的一个通项（k 从 1 起）。",
+    hint: "分子比分母小几？",
+    feedback: "a<sub>k</sub> = (k−1)/k，对。" },
+];
+
+const ANSWER = "这一段在原书 p.264 就是用来引出「位置 → 数」的对应：每个位置号 k 恰好对应一个数，这正是函数的定义——定义域是那一串整数。所以说数列是函数，k 是自变量。";
+const COLORS = ["gray", "blue", "green", "yellow", "red", "purple"];
+const COLOR_NAMES = { gray: "灰", blue: "蓝", green: "绿", yellow: "黄", red: "红", purple: "紫" };
+
+const VERSIONS = {
+  A: { tab: "A 白板", cardClass: "", cardW: 540, kidW: 340,
+       info: "<b>A 白板（Heptabase 式）</b><span>每节一张卡从左往右排，提问和笔记挂在卡下面，像一面白板，最自由。</span><span>取舍：读正文要横着移，文章连贯感最弱。</span>" },
+  B: { tab: "B 思维导图", cardClass: "compact", cardW: 420, kidW: 320,
+       info: "<b>B 思维导图</b><span>左边是这节课的根节点，各小节是分支，提问和笔记是叶子；每节默认只露前三行，点「展开全文」读。</span><span>取舍：一眼看清结构，读正文要多点一下。</span>" },
+  C: { tab: "C 卷轴文章 + 画布（推荐）", cardClass: "article", cardW: 640, kidW: 340,
+       info: "<b>C 卷轴文章 + 画布（推荐）</b><span>正文像一页页纸从上往下排，文章感最强；提问和笔记贴在对应段落右边；任何卡都能拖开，加上节点后整节课就是一张导图。</span><span>取舍：一开始像文章，导图感要等你拖动、加节点后才出来。</span>" },
+};
+
+const $ = (s) => document.querySelector(s);
+const vp = $("#vp"), world = $("#world"), edges = $("#edges");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let V = "C";
+let S;
+
+function seed() {
+  S = { nodes: new Map(), order: [], seq: 0, tx: 0, ty: 0, s: 1, sel: null, written: 0, cur: null };
+  world.querySelectorAll(".node").forEach((el) => el.remove());
+  if (V === "B") addNode({ type: "root" });
+  addCard(false);
+  addCard(false);
+  const c1 = S.order[0];
+  addNode({ type: "ask", parent: c1, para: 0, q: "为什么一定要说数列是「函数」？", a: ANSWER, follow: [] });
+  addNode({ type: "note", parent: c1, para: 1, color: "yellow", shape: "box", quote: "k 是自变量，不是随便贴的标签", text: "下标 = 位置号。换下标只是给位置换个名字。" });
+  S.cur = c1;
+}
+
+function addNode(data) {
+  const id = "n" + ++S.seq;
+  const n = { id, x: 0, y: 0, placed: false, color: data.type === "ask" ? "blue" : data.type === "note" ? "gray" : null, ...data };
+  S.nodes.set(id, n);
+  renderNode(n, true);
+  return n;
+}
+
+function addCard(writing) {
+  const idx = S.written++;
+  const n = addNode({ type: "card", idx, writing, review: idx < 2 ? "ok" : "none", think: { open: false, status: "idle", draft: "", hint: false } });
+  S.order.push(n.id);
+  return n;
+}
+
+function kidsOf(id) { return [...S.nodes.values()].filter((n) => n.parent === id); }
+function el(n) { return world.querySelector(`[data-id="${n.id}"]`); }
+function w(n) { return el(n).offsetWidth; }
+function h(n) { return el(n).offsetHeight; }
+function strip(html) { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; }
+function short(t, len = 16) { t = strip(t || ""); return t.length > len ? t.slice(0, len) + "…" : t; }
+
+function cardHTML(n) {
+  const d = SECTIONS[n.idx], no = n.idx + 1;
+  if (n.writing) return `<div class="hd" data-drag><span class="tag">第 ${no} 节</span><span class="spin"></span><span>学根在写…</span></div><div class="sk title"></div><div class="sk"></div><div class="sk"></div><div class="sk short"></div><div style="height:12px"></div>`;
+  const rv = n.review === "ok" ? `<span class="rv ok">✓ 已对照原书</span>` : n.review === "checking" ? `<span class="rv"><span class="spin" style="display:inline-block;vertical-align:-1px"></span> 在对照原书</span>` : n.review === "doubt" ? `<span class="rv doubt">1 处存疑</span>` : "";
+  const asked = new Set(kidsOf(n.id).map((k) => k.para));
+  const paras = d.paras.map((p, i) => `<p data-para="${i}" class="${asked.has(i) ? "asked" : ""}">${p}<button class="askp" data-askp="${i}">问</button></p>`).join("");
+  const expand = VERSIONS[V].cardClass === "compact" ? `<button class="expand">${n.expanded ? "收起" : "展开全文"}</button>` : "";
+  return `<div class="hd" data-drag><span class="tag">第 ${no} 节 · ${d.sec}</span><button class="pages" title="在右边打开原书这几页">原书 ${d.pages}</button>${rv}</div>
+    <h3>${d.title}</h3><div class="paras">${paras}</div>${expand}<div class="think">${thinkHTML(n, d)}</div>`;
+}
+
+function thinkHTML(n, d) {
+  const t = n.think;
+  if (!t.open && t.status === "idle") return `<button class="think-toggle"><span class="think-label">想一想</span><span class="think-q">${strip(d.check)}</span><span class="chev">›</span></button>`;
+  let body = `<div class="think-label">想一想</div><div class="think-full">${d.check}</div>`;
+  if (t.hint) body += `<div class="think-hint">提示：${d.hint}</div>`;
+  if (t.status === "idle") body += `<div class="think-row"><input class="think-input" placeholder="写一句就行，↵ 交" value="${t.draft}"><button class="link t-hint">提示</button><button class="link t-skip">跳过</button><button class="pill-btn t-send">交</button></div>`;
+  if (t.status === "grading") body += `<div class="muted" style="display:flex;gap:8px;align-items:center"><span class="spin"></span>学根在看…</div>`;
+  if (t.status === "done") body += `<div class="think-res"><span class="verdict ${n.idx === 0 ? "partial" : "right"}">${n.idx === 0 ? "部分对" : "对"}</span><span>${t.draft}</span></div><div class="think-fb">${d.feedback}</div>`;
+  if (t.status === "skipped") body += `<div class="muted">跳过了，下课卡上会记一笔。</div>`;
+  return body;
+}
+
+function askHTML(n) {
+  const p = S.nodes.get(n.parent);
+  const where = p ? `问 · 第 ${p.idx + 1} 节${n.para != null ? ` 第 ${n.para + 1} 段` : ""}` : "问";
+  let html = `<div class="hd" data-drag><span class="dot"></span><span class="tag">${where}</span><button class="x" aria-label="删除">×</button></div>`;
+  if (n.quote) html += `<blockquote>${n.quote}</blockquote>`;
+  if (!n.q) return html + `<textarea class="ask-input" rows="2" placeholder="想问这里什么？⌘↵ 发出"></textarea>`;
+  html += `<div class="q">${n.q}</div>`;
+  if (!n.a) return html + `<div class="wait"><span class="spin"></span>学根在答…</div>`;
+  html += `<div class="a">${n.a}</div>`;
+  for (const f of n.follow) html += `<div class="q">${f.q}</div>${f.a ? `<div class="a">${f.a}</div>` : `<div class="wait"><span class="spin"></span>学根在答…</div>`}`;
+  return html + `<input class="follow" placeholder="接着问，↵ 发出">`;
+}
+
+function noteHTML(n) {
+  let html = `<div class="hd" data-drag><span class="dot"></span><span class="tag">${n.parent ? "笔记" : "节点"}</span><button class="x" aria-label="删除">×</button></div>`;
+  if (n.quote) html += `<blockquote>${n.quote}</blockquote>`;
+  return html + `<div class="note-text" contenteditable="true" data-ph="写点什么…">${n.text || ""}</div>`;
+}
+
+function rootHTML() {
+  return `<div class="hd" data-drag><span class="tag">离散数学 · D8</span></div><h2>数列与求和</h2><div class="sub">Epp §5.1 · 今天 ${SECTIONS.length} 节 · 已写 ${S.written}</div>`;
+}
+
+function renderNode(n, entering) {
+  let node = el(n);
+  if (!node) {
+    node = document.createElement("div");
+    node.dataset.id = n.id;
+    world.appendChild(node);
+  }
+  const cls = ["node", "node-" + n.type];
+  if (n.type === "card") cls.push(VERSIONS[V].cardClass);
+  if (n.expanded) cls.push("expanded");
+  if (n.type === "note") cls.push("shape-" + (n.shape || "box"));
+  if (S.sel === n.id) cls.push("sel");
+  if (entering && !reduce) cls.push("enter");
+  node.className = cls.filter(Boolean).join(" ");
+  node.style.width = (n.type === "card" ? VERSIONS[V].cardW : n.type === "root" ? 260 : n.shape === "pill" ? 220 : VERSIONS[V].kidW) + "px";
+  node.style.left = n.x + "px";
+  node.style.top = n.y + "px";
+  if (n.color) node.style.setProperty("--nc", `var(--c-${n.color})`);
+  else node.style.removeProperty("--nc");
+  node.innerHTML = n.type === "card" ? cardHTML(n) : n.type === "ask" ? askHTML(n) : n.type === "note" ? noteHTML(n) : rootHTML();
+}
+
+function paraTop(card, para) {
+  if (para == null) return 18;
+  const p = el(card).querySelector(`[data-para="${para}"]`);
+  return p && p.offsetParent ? p.offsetTop : 18;
+}
+
+function layoutA() {
+  S.order.forEach((id, i) => {
+    const c = S.nodes.get(id);
+    if (!c.placed) { c.x = 60 + i * 620; c.y = 60; }
+    let y = c.y + h(c) + 56;
+    for (const k of kidsOf(id)) {
+      if (!k.placed) { k.x = c.x + 24; k.y = y; }
+      y += h(k) + 20;
+    }
+  });
+}
+
+function layoutB() {
+  const root = [...S.nodes.values()].find((n) => n.type === "root");
+  let y = 40;
+  for (const id of S.order) {
+    const c = S.nodes.get(id);
+    const kids = kidsOf(id);
+    const kidsH = kids.reduce((sum, k) => sum + h(k), 0) + Math.max(0, kids.length - 1) * 20;
+    const slot = Math.max(h(c), kidsH);
+    if (!c.placed) { c.x = 380; c.y = y + (slot - h(c)) / 2; }
+    let ky = c.y + h(c) / 2 - kidsH / 2;
+    for (const k of kids) {
+      if (!k.placed) { k.x = c.x + w(c) + 90; k.y = ky; }
+      ky += h(k) + 20;
+    }
+    y += slot + 44;
+  }
+  if (root && !root.placed) { root.x = 40; root.y = (40 + y - 44) / 2 - h(root) / 2; }
+}
+
+function layoutC() {
+  let y = 60;
+  for (const id of S.order) {
+    const c = S.nodes.get(id);
+    if (!c.placed) { c.x = 60; c.y = y; }
+    let bottom = c.y + h(c);
+    let cy = -Infinity;
+    const kids = kidsOf(id).sort((a, b) => (a.para ?? 99) - (b.para ?? 99));
+    for (const k of kids) {
+      if (!k.placed) { k.x = c.x + w(c) + 64; k.y = Math.max(c.y + paraTop(c, k.para), cy); }
+      cy = k.y + h(k) + 14;
+      bottom = Math.max(bottom, cy);
+    }
+    y = (c.placed ? y + h(c) : bottom) + 64;
+  }
+}
+
+function relayout() {
+  ({ A: layoutA, B: layoutB, C: layoutC })[V]();
+  for (const n of S.nodes.values()) { const e = el(n); e.style.left = n.x + "px"; e.style.top = n.y + "px"; }
+  drawEdges();
+  renderOutline();
+  renderToday();
+  placeNodeTool();
+}
+
+function box(n) { return { x: n.x, y: n.y, w: w(n), h: h(n) }; }
+
+function path(a, b, fromY) {
+  if (b.x >= a.x + a.w - 20) {
+    const sx = a.x + a.w, sy = fromY ?? a.y + Math.min(a.h / 2, 40), ex = b.x, ey = b.y + 18, dx = Math.max(40, (ex - sx) / 2);
+    return `M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}`;
+  }
+  if (b.y >= a.y + a.h - 10) {
+    const sx = a.x + 40, sy = a.y + a.h, ex = b.x + 40, ey = b.y, dy = Math.max(24, (ey - sy) / 2);
+    return `M${sx},${sy} C${sx},${sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
+  }
+  return `M${a.x + a.w / 2},${a.y + a.h / 2} L${b.x + b.w / 2},${b.y + b.h / 2}`;
+}
+
+function drawEdges() {
+  const out = [];
+  const cards = S.order.map((id) => S.nodes.get(id));
+  if (V === "A") for (let i = 1; i < cards.length; i++) out.push(`<path class="edge seq" d="${path(box(cards[i - 1]), box(cards[i]))}"/>`);
+  if (V === "B") {
+    const root = [...S.nodes.values()].find((n) => n.type === "root");
+    for (const c of cards) out.push(`<path class="edge seq" d="${path(box(root), box(c))}"/>`);
+  }
+  for (const k of S.nodes.values()) {
+    if (!k.parent) continue;
+    const p = S.nodes.get(k.parent);
+    const a = box(p);
+    const fromY = k.para != null && V !== "B" ? p.y + paraTop(p, k.para) + 14 : undefined;
+    out.push(`<path class="edge ${k.type}" style="--nc:var(--c-${k.color})" d="${path(a, box(k), fromY)}"/>`);
+  }
+  edges.innerHTML = out.join("");
+}
+
+function renderOutline() {
+  let html = `<div class="ol-h"><span>目录</span><span>${S.written} / ${SECTIONS.length} 节</span></div>`;
+  for (const id of S.order) {
+    const c = S.nodes.get(id);
+    const title = c.writing ? "在写…" : SECTIONS[c.idx].title;
+    html += `<button class="ol-item ${S.cur === id ? "cur" : ""}" data-go="${id}"><span class="ol-no">${c.idx + 1}</span><span class="ol-t">${title}</span>${c.color ? `<span class="kdot" style="--nc:var(--c-${c.color})"></span>` : ""}</button>`;
+    for (const k of kidsOf(id)) html += kidItem(k);
+  }
+  const free = [...S.nodes.values()].filter((n) => n.type === "note" && !n.parent);
+  if (free.length) { html += `<div class="ol-sep">画布上的其他节点</div>`; for (const k of free) html += kidItem(k); }
+  const left = SECTIONS.length - S.written;
+  html += left > 0 ? `<div class="ol-pending">还有 ${left} 节没写，写好自动起标题</div><button class="btn ol-gen" data-gen>生成下一节</button>` : `<div class="ol-pending">今天的卡写完了，可以下课</div>`;
+  $("#outline").innerHTML = html;
+  $("#prog").textContent = `第 ${S.written} / ${SECTIONS.length} 节`;
+  $("#gen").disabled = left === 0;
+}
+
+function kidItem(k) {
+  const label = k.type === "ask" ? "问 " + short(k.q || k.quote || "（还没问）") : (k.parent ? "笔记 " : "") + short(k.text || k.quote || "（空）");
+  return `<button class="ol-kid" data-go="${k.id}"><span class="kdot" style="--nc:var(--c-${k.color})"></span><span>${label}</span></button>`;
+}
+
+function renderToday() {
+  const cards = S.order.map((id) => S.nodes.get(id));
+  const done = cards.filter((c) => c.think.status === "done").length;
+  const skipped = cards.filter((c) => c.think.status === "skipped").length;
+  const asks = [...S.nodes.values()].filter((n) => n.type === "ask" && n.q).length;
+  const notes = [...S.nodes.values()].filter((n) => n.type === "note").length;
+  $("#today").innerHTML = `<h4>今日要点</h4><div class="callout"><ul>
+      <li>数列是定义域为一段整数的函数，a<sub>k</sub> 的 k 是自变量</li>
+      <li>Σ、Π 的下标是占位的名字，换名不改值</li>
+      <li>换下标三步：用新下标表示旧下标 → 改上下限 → 代入</li></ul></div>
+    <h4>讲课清单</h4><ul class="check">${SECTIONS.map((s, i) => {
+      const c = cards[i];
+      const state = c && !c.writing ? "done" : "";
+      return `<li class="${state} ${c && S.cur === c.id ? "cur" : ""}"><span>${state ? "✓" : "○"}</span><span>${s.title}</span></li>`;
+    }).join("")}</ul>
+    <h4>这节课到现在</h4><div class="stat">想一想：答了 ${done} · 跳过 ${skipped}<br>提问 ${asks} 次 · 节点 ${notes} 个</div>
+    <h4>课后读</h4><div class="stat">Epp pp.264–271（今天讲到的页）</div>`;
+}
+
+function applyTransform() {
+  world.style.transform = `translate(${S.tx}px,${S.ty}px) scale(${S.s})`;
+  vp.style.backgroundSize = `${24 * S.s}px ${24 * S.s}px`;
+  vp.style.backgroundPosition = `${S.tx}px ${S.ty}px`;
+  $("#zLabel").textContent = Math.round(S.s * 100) + "%";
+  placeNodeTool();
+  hideSelTool();
+}
+
+function animateTo(tx, ty, s) {
+  if (reduce) { S.tx = tx; S.ty = ty; S.s = s; applyTransform(); return; }
+  const from = { tx: S.tx, ty: S.ty, s: S.s }, t0 = performance.now();
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / 320), e = 1 - Math.pow(1 - p, 3);
+    S.tx = from.tx + (tx - from.tx) * e; S.ty = from.ty + (ty - from.ty) * e; S.s = from.s + (s - from.s) * e;
+    applyTransform();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function focusNode(id) {
+  const n = S.nodes.get(id);
+  if (!n) return;
+  const vw = vp.clientWidth, vh = vp.clientHeight, s = S.s < 0.7 ? 0.9 : S.s;
+  const tx = vw / 2 - (n.x + w(n) / 2) * s;
+  const ty = h(n) * s > vh - 140 ? 60 - n.y * s : vh / 2 - (n.y + h(n) / 2) * s;
+  animateTo(tx, ty, s);
+  if (n.type === "card") S.cur = id;
+  else if (n.parent) S.cur = n.parent;
+  select(id);
+  const e = el(n);
+  e.classList.remove("flash");
+  void e.offsetWidth;
+  e.classList.add("flash");
+  renderOutline();
+  renderToday();
+  updateAskTo();
+}
+
+function fit() {
+  const all = [...S.nodes.values()];
+  const minX = Math.min(...all.map((n) => n.x)), minY = Math.min(...all.map((n) => n.y));
+  const maxX = Math.max(...all.map((n) => n.x + w(n))), maxY = Math.max(...all.map((n) => n.y + h(n)));
+  const s = Math.max(0.3, Math.min(1, (vp.clientWidth - 80) / (maxX - minX), (vp.clientHeight - 120) / (maxY - minY)));
+  animateTo((vp.clientWidth - (maxX - minX) * s) / 2 - minX * s, 40 - minY * s, s);
+}
+
+function select(id) {
+  S.sel = id;
+  world.querySelectorAll(".node.sel").forEach((e) => e.classList.remove("sel"));
+  if (id) el(S.nodes.get(id)).classList.add("sel");
+  renderNodeTool();
+}
+
+function renderNodeTool() {
+  const tool = $("#nodeTool");
+  const n = S.sel && S.nodes.get(S.sel);
+  if (!n || n.type === "root") { tool.hidden = true; return; }
+  let html = COLORS.map((c) => `<button class="sw" style="--c:var(--c-${c})" aria-label="${COLOR_NAMES[c]}" aria-pressed="${n.color === c}" data-color="${c}"></button>`).join("");
+  if (n.type === "card") html += `<button class="sw" style="--c:transparent" aria-label="不上色" aria-pressed="${!n.color}" data-color=""></button><span class="sep"></span><button class="t" data-tool="note">由这节新建节点</button>`;
+  if (n.type === "note") html += `<span class="sep"></span>` + ["box", "pill", "sticky"].map((s) => `<button class="t" data-shape="${s}" aria-pressed="${(n.shape || "box") === s}">${{ box: "方框", pill: "胶囊", sticky: "便签" }[s]}</button>`).join("");
+  if (n.type !== "card") html += `<span class="sep"></span><button class="t" data-tool="del">删除</button>`;
+  tool.innerHTML = html;
+  tool.hidden = false;
+  placeNodeTool();
+}
+
+function placeNodeTool() {
+  const tool = $("#nodeTool");
+  const n = S && S.sel && S.nodes.get(S.sel);
+  if (!n || tool.hidden) return;
+  const r = el(n).getBoundingClientRect(), v = vp.getBoundingClientRect();
+  const top = Math.max(v.top + 52, r.top);
+  tool.style.left = Math.min(Math.max(r.left + r.width / 2, v.left + 160), v.right - 160) + "px";
+  tool.style.top = top + "px";
+}
+
+function hideSelTool() { $("#selTool").hidden = true; }
+
+function addKid(type, parent, para, extra = {}) {
+  const n = addNode({ type, parent, para, follow: [], ...extra });
+  rerenderCard(parent);
+  relayout();
+  focusNode(n.id);
+  setTimeout(() => {
+    const target = el(n).querySelector(type === "ask" ? ".ask-input" : ".note-text");
+    if (target) target.focus();
+  }, reduce ? 0 : 340);
+  return n;
+}
+
+function rerenderCard(id) { const c = id && S.nodes.get(id); if (c && c.type === "card") renderNode(c); }
+
+function answer(n, follow) {
+  setTimeout(() => {
+    if (!S.nodes.has(n.id)) return;
+    if (follow) follow.a = "（示意）学根接着这一问回答，答案留在这张小卡里，不进对话流。";
+    else n.a = n.quote ? `（示意）学根结合你选的这句和原书 ${SECTIONS[S.nodes.get(n.parent)?.idx ?? 0].pages} 回答，答案贴在这里，可以接着问。` : ANSWER;
+    renderNode(n); relayout(); renderOutline();
+  }, 1100);
+}
+
+function generate() {
+  if (S.written >= SECTIONS.length) { toast("今天的卡写完了，可以下课"); return; }
+  const c = addCard(true);
+  relayout();
+  focusNode(c.id);
+  setTimeout(() => {
+    c.writing = false; c.review = "checking";
+    renderNode(c, true); relayout(); renderOutline();
+    setTimeout(() => { c.review = c.idx === 3 ? "doubt" : "ok"; renderNode(c); relayout(); }, 1600);
+  }, 1400);
+}
+
+function updateAskTo() {
+  const c = S.cur && S.nodes.get(S.cur);
+  $("#askTo").textContent = c && c.type === "card" ? `贴在第 ${c.idx + 1} 节旁` : "";
+}
+
+function toast(text) {
+  const t = $("#toast");
+  t.textContent = text;
+  t.classList.add("on");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("on"), 1800);
+}
+
+function toWorld(cx, cy) {
+  const r = vp.getBoundingClientRect();
+  return { x: (cx - r.left - S.tx) / S.s, y: (cy - r.top - S.ty) / S.s };
+}
+
+let drag = null;
+vp.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (e.target.closest(".askbar,.zoom")) return;
+  const nodeEl = e.target.closest(".node");
+  if (nodeEl) {
+    const n = S.nodes.get(nodeEl.dataset.id);
+    const handle = e.target.closest("[data-drag]") && !e.target.closest("button");
+    if (!handle && n.type !== "root") return;
+    drag = { kind: "node", n, sx: e.clientX, sy: e.clientY, x: n.x, y: n.y, moved: false };
+  } else {
+    drag = { kind: "pan", sx: e.clientX, sy: e.clientY, tx: S.tx, ty: S.ty, moved: false };
+    vp.classList.add("panning");
+  }
+  vp.setPointerCapture(e.pointerId);
+});
+vp.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (!drag.moved) return;
+  if (drag.kind === "pan") { S.tx = drag.tx + dx; S.ty = drag.ty + dy; applyTransform(); return; }
+  drag.n.x = drag.x + dx / S.s; drag.n.y = drag.y + dy / S.s; drag.n.placed = true;
+  relayout();
+});
+vp.addEventListener("pointerup", () => {
+  if (!drag) return;
+  if (drag.kind === "pan" && !drag.moved) select(null);
+  if (drag.kind === "node" && !drag.moved) select(drag.n.id);
+  drag = null;
+  vp.classList.remove("panning");
+});
+vp.addEventListener("wheel", (e) => {
+  if (e.target.closest("textarea")) return;
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    const r = vp.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    const s = Math.min(1.6, Math.max(0.3, S.s * Math.exp(-e.deltaY * 0.01)));
+    S.tx = px - (px - S.tx) * (s / S.s); S.ty = py - (py - S.ty) * (s / S.s); S.s = s;
+  } else { S.tx -= e.deltaX; S.ty -= e.deltaY; }
+  applyTransform();
+}, { passive: false });
+vp.addEventListener("dblclick", (e) => {
+  if (e.target.closest(".node,.askbar,.zoom")) return;
+  const p = toWorld(e.clientX, e.clientY);
+  const n = addNode({ type: "note", parent: null, color: "purple", shape: "box", x: p.x - 100, y: p.y - 20, placed: true, text: "" });
+  relayout(); select(n.id);
+  setTimeout(() => el(n).querySelector(".note-text").focus(), 0);
+});
+
+world.addEventListener("click", (e) => {
+  const nodeEl = e.target.closest(".node");
+  if (!nodeEl) return;
+  const n = S.nodes.get(nodeEl.dataset.id);
+  const t = e.target;
+  if (n.type === "card" && !e.target.closest(".askp,.pages,.think,.expand")) { S.cur = n.id; renderOutline(); renderToday(); updateAskTo(); }
+  if (t.closest(".askp")) { e.stopPropagation(); addKid("ask", n.id, Number(t.closest(".askp").dataset.askp)); return; }
+  if (t.closest(".pages")) { toast(`在右边叠放列打开原书 ${SECTIONS[n.idx].pages}（沿用已做的 Andy 式叠放列）`); return; }
+  if (t.closest(".expand")) { n.expanded = !n.expanded; renderNode(n); relayout(); return; }
+  if (t.closest(".think-toggle")) { n.think.open = true; renderNode(n); relayout(); el(n).querySelector(".think-input")?.focus(); return; }
+  if (t.closest(".t-hint")) { n.think.hint = true; renderNode(n); relayout(); return; }
+  if (t.closest(".t-skip")) { n.think.status = "skipped"; renderNode(n); relayout(); return; }
+  if (t.closest(".t-send")) { submitThink(n); return; }
+  if (t.closest(".x")) { removeNode(n); return; }
+});
+
+function submitThink(n) {
+  const input = el(n).querySelector(".think-input");
+  n.think.draft = (input?.value || "").trim();
+  if (!n.think.draft) return;
+  n.think.status = "grading"; renderNode(n); relayout();
+  setTimeout(() => { n.think.status = "done"; renderNode(n); relayout(); }, 1000);
+}
+
+function removeNode(n) {
+  for (const k of kidsOf(n.id)) S.nodes.delete(k.id), el(k).remove();
+  el(n).remove(); S.nodes.delete(n.id);
+  if (S.sel === n.id) select(null);
+  rerenderCard(n.parent); relayout();
+}
+
+world.addEventListener("keydown", (e) => {
+  const nodeEl = e.target.closest(".node");
+  if (!nodeEl) return;
+  const n = S.nodes.get(nodeEl.dataset.id);
+  if (e.target.matches(".ask-input") && e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    const q = e.target.value.trim(); if (!q) return;
+    n.q = q; renderNode(n); relayout(); answer(n);
+  }
+  if (e.target.matches(".follow") && e.key === "Enter") {
+    const q = e.target.value.trim(); if (!q) return;
+    const f = { q, a: "" }; n.follow.push(f); renderNode(n); relayout(); answer(n, f);
+  }
+  if (e.target.matches(".think-input") && e.key === "Enter") submitThink(n);
+});
+world.addEventListener("input", (e) => {
+  if (e.target.matches(".think-input")) { S.nodes.get(e.target.closest(".node").dataset.id).think.draft = e.target.value; return; }
+  if (!e.target.matches(".note-text")) return;
+  S.nodes.get(e.target.closest(".node").dataset.id).text = e.target.innerHTML;
+  relayout();
+});
+
+let pendingSel = null;
+document.addEventListener("mouseup", (e) => {
+  if (e.target.closest(".float")) return;
+  setTimeout(() => {
+    const sel = getSelection();
+    const text = sel && sel.toString().trim();
+    if (!text || sel.rangeCount === 0) { hideSelTool(); return; }
+    const anchor = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    const para = anchor && anchor.closest(".node-card .paras p");
+    if (!para) { hideSelTool(); return; }
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    pendingSel = { card: para.closest(".node").dataset.id, para: Number(para.dataset.para), text };
+    const tool = $("#selTool");
+    tool.style.left = r.left + r.width / 2 + "px";
+    tool.style.top = r.top + "px";
+    tool.hidden = false;
+  }, 0);
+});
+$("#selTool").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sel]");
+  if (!b || !pendingSel) return;
+  const { card, para, text } = pendingSel;
+  getSelection().removeAllRanges(); hideSelTool();
+  if (b.dataset.sel === "note") addKid("note", card, para, { quote: text, color: "blue", shape: "box", text: "" });
+  else addKid("ask", card, para, { quote: text });
+});
+$("#nodeTool").addEventListener("click", (e) => {
+  const n = S.sel && S.nodes.get(S.sel);
+  if (!n) return;
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.color !== undefined) { n.color = b.dataset.color || null; renderNode(n); relayout(); renderNodeTool(); }
+  if (b.dataset.shape) { n.shape = b.dataset.shape; renderNode(n); relayout(); renderNodeTool(); }
+  if (b.dataset.tool === "del") removeNode(n);
+  if (b.dataset.tool === "note") addKid("note", n.id, null, { color: n.color || "green", shape: "box", text: "" });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input,textarea,[contenteditable]")) return;
+  if (e.key === "Escape") select(null);
+  if ((e.key === "Delete" || e.key === "Backspace") && S.sel) { const n = S.nodes.get(S.sel); if (n && n.type !== "card" && n.type !== "root") removeNode(n); }
+});
+
+$("#outline").addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go) focusNode(go.dataset.go);
+  if (e.target.closest("[data-gen]")) generate();
+});
+$("#gen").addEventListener("click", generate);
+$("#askbar").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("#askInput").value.trim();
+  if (!q) return;
+  $("#askInput").value = "";
+  const n = addNode({ type: "ask", parent: S.cur, para: null, q, follow: [] });
+  relayout(); focusNode(n.id); answer(n);
+});
+$("#zIn").onclick = () => zoomBy(1.2);
+$("#zOut").onclick = () => zoomBy(1 / 1.2);
+$("#zFit").onclick = fit;
+function zoomBy(f) {
+  const s = Math.min(1.6, Math.max(0.3, S.s * f)), px = vp.clientWidth / 2, py = vp.clientHeight / 2;
+  animateTo(px - (px - S.tx) * (s / S.s), py - (py - S.ty) * (s / S.s), s);
+}
+$("#toggleToday").onclick = () => { $("#main").classList.toggle("no-today"); setTimeout(placeNodeTool, 0); };
+$("#showNotes").onclick = () => { $("#notes").hidden = !$("#notes").hidden; };
+
+$("#notes").innerHTML = `<button class="btn close" onclick="this.parentElement.hidden=true">关</button>
+  <h3>三版共用的改动</h3>
+  <ul>
+    <li>上课变成一张能拖动、缩放的画布；每节学习卡、提问、笔记都是画布上的节点，按住卡头拖动。</li>
+    <li>学根写好下一节自动起标题；点「生成下一节」，新卡出现在画布上，左边目录同步。</li>
+    <li>左边目录：每节和挂在它下面的提问 / 笔记，点一下画布平移过去并闪一下。</li>
+    <li>选中正文里的文字 →「新建节点」或「提问这句」，节点带着引用，用线连回那一段。</li>
+    <li>点任何节点 → 上方小工具条：6 种颜色；笔记可换形状（方框 / 胶囊 / 便签）；双击空白处新建一个自由节点。</li>
+    <li>段落提问保留你说不错的那套：悬停段落出现「问」，答案就留在小卡里，可接着问。</li>
+    <li>「想一想」改成卡底一行，点开才出现输入框（不再是大蓝块 + 大输入框），结果用小标签。</li>
+    <li>右边「今日要点」学习栏回来了（今日要点、讲课清单、这节课到现在、课后读），顶栏可收起。</li>
+    <li>底部输入框改成画布上的浮条，答案贴在当前这节旁边，不再出现对话流和「回到最新」。</li>
+    <li>点「原书 p.x」仍在右边开 Andy 式叠放列（上一批已做）；下课卡照旧。</li>
+  </ul>
+  <h4>待你定</h4>
+  <ol>
+    <li>默认用哪一版（推荐 C：先像文章读，拖开后像导图）。</li>
+    <li>画布上节点的位置、颜色、自建节点要不要跟着会话存下来，重开这节课还原？（推荐：存进会话，像页边提问那样。）</li>
+    <li>下课时要不要把这张画布存进库：例如在课程记录里存一份导图（Mermaid）或图片？</li>
+    <li>节点之间要不要能手动连线（这稿没做，只有自动连线）？</li>
+    <li>窗口窄（&lt; 1100px）时：推荐目录和学习栏收起，画布照旧。</li>
+  </ol>`;
+
+function buildTabs() {
+  $(".tabs").innerHTML = Object.entries(VERSIONS).map(([k, v]) => `<button role="tab" aria-selected="${k === V}" data-v="${k}">${v.tab}</button>`).join("");
+}
+$(".tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]");
+  if (!b || b.dataset.v === V) return;
+  V = b.dataset.v; start();
+});
+
+function start() {
+  buildTabs();
+  $("#info").innerHTML = VERSIONS[V].info;
+  hideSelTool();
+  $("#nodeTool").hidden = true;
+  seed();
+  relayout();
+  updateAskTo();
+  S.s = V === "C" ? Math.min(1, (vp.clientWidth - 40) / 1104) : 1; S.tx = 20 - 60 * S.s; S.ty = 0;
+  applyTransform();
+  if (V !== "C") fit();
+}
+start();
+</script>
+</body>
+</html>
