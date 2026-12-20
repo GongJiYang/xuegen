@@ -16,4 +16,9 @@ describe("articleStrings — 文章式上课的文案", () => {
   it("卡片标签带张数", () => {
     expect(articleStrings.cardLabel(2)).toBe("第 2 张");
   });
+
+  it("下一张提示语与学习文章标签", () => {
+    expect(articleStrings.nextPrompt).toBe("下一张");
+    expect(articleStrings.label).toBe("学习文章");
+  });
 });

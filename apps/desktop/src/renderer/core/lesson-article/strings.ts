@@ -10,4 +10,6 @@ export const articleStrings = {
   reviewDoubt: (n: number) => `${n} 处存疑`,
   reviewSkipped: "没对照原书",
   asked: (n: number) => `问 ${n}`,
+  nextPrompt: "下一张",
+  label: "学习文章",
 } as const;

@@ -10,21 +10,13 @@
 
 import { Fragment, useContext, useEffect, useRef, useState } from "react";
 
-import {
-  Root as Accordion,
-  Content as AccordionContent,
-  Item as AccordionItem,
-  Trigger as AccordionTrigger,
-} from "@animate-ui/react/primitives/radix-ui/accordion";
 import type {
   BoardPanelProps,
   CourseIntroCardProps,
   ExerciseProps,
-  ModelPickerProps,
   NotesPanelProps,
   NoticeProps,
   ThreadProps,
-  ToolActivityProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
@@ -53,7 +45,7 @@ import { SideStudy } from "./book-panel.js";
 import { readHidden } from "./pin-rail.js";
 import { ThreadEmpty } from "./thread-empty.js";
 import { TurnSteps } from "./turn-steps.js";
-import { statusKey } from "./tool-status.js";
+import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
 
 /**
@@ -224,39 +216,9 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
 
 export { AssistantMessage, UserMessage } from "./message-slots.js";
 
-export { Thinking } from "./activity-line.js";
+export { ToolActivity, ModelPicker } from "./tool-activity.js";
 
-export function ToolActivity({ call }: ToolActivityProps) {
-  const summary = `${call.toolName} ${call.argsSummary}`.trim();
-  return (
-    <Accordion type="single" collapsible className="bear-tool">
-      <AccordionItem value="detail">
-        <AccordionTrigger className="bear-tool-summary">
-          <span aria-hidden="true">▸</span>
-          <span>
-            {summary} · {strings.tool[statusKey(call.status)]}
-          </span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <dl className="bear-tool-detail">
-            {call.argsSummary && (
-              <>
-                <dt>{strings.tool.arguments}</dt>
-                <dd>{call.argsSummary}</dd>
-              </>
-            )}
-            {call.resultText && (
-              <>
-                <dt>{call.status === "error" ? strings.tool.error : strings.tool.result}</dt>
-                <dd>{call.resultText}</dd>
-              </>
-            )}
-          </dl>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
-  );
-}
+export { Thinking } from "./activity-line.js";
 
 export function Exercise({ title, nodes, renderContent, status, onOpen }: ExerciseProps) {
   return (
@@ -270,30 +232,6 @@ export function Exercise({ title, nodes, renderContent, status, onOpen }: Exerci
         </button>
       </div>
     </section>
-  );
-}
-
-export function ModelPicker({ models, current, onSelect, disabled }: ModelPickerProps) {
-  const value = current ? `${current.provider}::${current.id}` : "";
-  const label = current ? current.name : strings.topBar.modelPlaceholder;
-  return (
-    <select
-      className="bear-model-select"
-      aria-label={strings.topBar.modelTitle}
-      value={value}
-      disabled={disabled || models.length === 0}
-      onChange={(event) => {
-        const [provider, id] = event.target.value.split("::");
-        if (provider && id) onSelect(provider, id);
-      }}
-    >
-      <option value="">{models.length === 0 ? strings.topBar.modelEmpty : label}</option>
-      {models.map((model) => (
-        <option key={`${model.provider}::${model.id}`} value={`${model.provider}::${model.id}`}>
-          {model.name} ({model.provider})
-        </option>
-      ))}
-    </select>
   );
 }
 
