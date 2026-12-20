@@ -111,3 +111,46 @@ describe("useArticle — 当前卡、下一张与回看", () => {
     expect(result.current.view?.current?.card.n).toBe(1);
   });
 });
+
+describe("useArticle — 切会话与「下一张」恢复", () => {
+  it("换会话后按新会话的卡重新定当前卡", () => {
+    const sessionB1 = (ns: number[]): ChatMessage[] => [
+      { id: "b1", role: "assistant", markdown: "", streaming: false, toolCalls: ns.map(call) },
+    ];
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: messagesOf(1, 2, 3, 4) }, wrapper: makeWrapper(vi.fn()) },
+    );
+    expect(result.current.view?.current?.card.n).toBe(4);
+    rerender({ messages: sessionB1([1]) });
+    expect(result.current.view?.current?.card.n).toBe(1);
+    rerender({ messages: sessionB1([1, 2]) });
+    expect(result.current.view?.current?.card.n).toBe(1);
+    expect(result.current.view?.ahead).toBe(1);
+  });
+
+  it("点了下一张但回复没带来新卡且已结束，按钮恢复可再点", () => {
+    const send = vi.fn();
+    const initial = messagesOf(1, 2, 3);
+    const userAsk: ChatMessage = { id: "u2", role: "user", markdown: "下一张", streaming: false, toolCalls: [] };
+    const reply = (streaming: boolean): ChatMessage => ({
+      id: "a2",
+      role: "assistant",
+      markdown: "",
+      streaming,
+      toolCalls: [],
+    });
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: initial }, wrapper: makeWrapper(send) },
+    );
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: [...initial, userAsk, reply(true)] });
+    expect(result.current.writing).toBe(true);
+    rerender({ messages: [...initial, userAsk, reply(false)] });
+    expect(result.current.writing).toBe(false);
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+});
