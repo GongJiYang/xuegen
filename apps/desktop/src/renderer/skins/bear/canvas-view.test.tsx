@@ -625,6 +625,167 @@ describe("CanvasView", () => {
     expect(h.nodeRenders).toBe(before);
   });
 
+  it("选中节点后四条边各出一个连线手柄", () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    fireEvent.click(slot.querySelector<HTMLElement>(".bear-node-title")!);
+    expect(slot.hasAttribute("data-selected")).toBe(true);
+    const handles = [...slot.querySelectorAll<HTMLElement>(".bear-canvas-handle")];
+    expect(handles.map((handle) => handle.dataset.side)).toEqual(["top", "right", "bottom", "left"]);
+    expect(handles.every((handle) => handle.getAttribute("aria-label") === canvasStrings.linkHandle)).toBe(true);
+  });
+
+  it("从手柄拖到另一节点松手 dispatch link 并选中这条线", () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const slot1 = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const handle = slot1.querySelector<HTMLElement>('.bear-canvas-handle[data-side="bottom"]')!;
+    const target = container.querySelector<HTMLElement>('[data-node-slot="card:2"] .bear-node-title')!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientX: 120, clientY: 500 });
+    fireEvent.pointerUp(target, { pointerId: 1, clientX: 120, clientY: 500 });
+    expect(h.dispatch).toHaveBeenCalledWith({
+      type: "link",
+      link: { id: "link:n1", from: "card:1", to: "card:2", color: null, label: "" },
+    });
+    const linkPath = container.querySelector<SVGPathElement>('.bear-canvas-edge[data-kind="link"]');
+    expect(linkPath?.hasAttribute("data-selected")).toBe(true);
+  });
+
+  it("手柄拖到空白处或自己身上松手不建连线", () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const slot1 = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const handle = slot1.querySelector<HTMLElement>('.bear-canvas-handle[data-side="right"]')!;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 900, clientY: 900 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 900, clientY: 900 });
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(slot1.querySelector<HTMLElement>(".bear-node-title")!, { pointerId: 2, clientX: 120, clientY: 120 });
+    fireEvent.pointerUp(slot1.querySelector<HTMLElement>(".bear-node-title")!, { pointerId: 2, clientX: 120, clientY: 120 });
+    expect(h.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("拖连线过程中节点内容不重画，预览线只改 d", () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const before = h.nodeRenders;
+    const slot1 = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const handle = slot1.querySelector<HTMLElement>('.bear-canvas-handle[data-side="right"]')!;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 260, clientY: 140 });
+    const preview = container.querySelector<SVGPathElement>('.bear-canvas-edge[data-kind="preview"]');
+    expect(preview?.getAttribute("d")).not.toBe("");
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 320, clientY: 180 });
+    expect(preview?.getAttribute("d")).toContain("320");
+    expect(h.nodeRenders).toBe(before);
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 320, clientY: 180 });
+  });
+
+  it("点线的点击路径选中线出线工具条，再点节点工具条消失", () => {
+    h.state = {
+      ...emptyCanvasState(),
+      links: [{ id: "link:n1", from: "card:1", to: "card:2", color: null, label: "" }],
+    };
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    expect(container.querySelector(".bear-canvas-link-tool")).toBeNull();
+    const hit = container.querySelector<SVGPathElement>('.bear-canvas-edge-hit[data-link-id="link:n1"]')!;
+    expect(hit).not.toBeNull();
+    fireEvent.click(hit);
+    expect(container.querySelector(".bear-canvas-link-tool")).not.toBeNull();
+    expect(container.querySelector('.bear-canvas-edge[data-kind="link"]')?.hasAttribute("data-selected")).toBe(true);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    expect(container.querySelector(".bear-canvas-link-tool")).toBeNull();
+    expect(container.querySelector('.bear-canvas-edge[data-kind="link"]')?.hasAttribute("data-selected")).toBe(false);
+  });
+
+  it("选中线按 Delete 或 Backspace dispatch unlink", () => {
+    h.state = {
+      ...emptyCanvasState(),
+      links: [{ id: "link:n1", from: "card:1", to: "card:2", color: null, label: "" }],
+    };
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.click(container.querySelector<SVGPathElement>(".bear-canvas-edge-hit")!);
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "unlink", id: "link:n1" });
+    expect(container.querySelector(".bear-canvas-link-tool")).toBeNull();
+    h.dispatch.mockClear();
+    act(() => {
+      h.state = {
+        ...emptyCanvasState(),
+        links: [{ id: "link:n1", from: "card:1", to: "card:2", color: null, label: "" }],
+      };
+      h.version += 1;
+      for (const listener of h.listeners) listener();
+    });
+    fireEvent.click(container.querySelector<SVGPathElement>(".bear-canvas-edge-hit")!);
+    fireEvent.keyDown(canvas, { key: "Backspace" });
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "unlink", id: "link:n1" });
+  });
+
+  it("手柄拖动按 Esc 取消，不建连线且清掉预览", () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const slot1 = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const handle = slot1.querySelector<HTMLElement>('.bear-canvas-handle[data-side="bottom"]')!;
+    const target = container.querySelector<HTMLElement>('[data-node-slot="card:2"] .bear-node-title')!;
+    const preview = container.querySelector<SVGPathElement>('.bear-canvas-edge[data-kind="preview"]')!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientX: 120, clientY: 500 });
+    expect(preview.getAttribute("d")).not.toBe("");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(preview.getAttribute("d")).toBe("");
+    fireEvent.pointerUp(target, { pointerId: 1, clientX: 120, clientY: 500 });
+    expect(h.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("已有的同向连线再拖一次不重复 dispatch", () => {
+    h.state = {
+      ...emptyCanvasState(),
+      links: [{ id: "link:n1", from: "card:1", to: "card:2", color: null, label: "" }],
+    };
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const slot1 = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const handle = slot1.querySelector<HTMLElement>('.bear-canvas-handle[data-side="bottom"]')!;
+    const target = container.querySelector<HTMLElement>('[data-node-slot="card:2"] .bear-node-title')!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(target, { pointerId: 1, clientX: 120, clientY: 500 });
+    fireEvent.pointerUp(target, { pointerId: 1, clientX: 120, clientY: 500 });
+    expect(h.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("拖节点过程中相连的手动连线 d 跟着变", () => {
+    h.state = {
+      ...emptyCanvasState(),
+      links: [{ id: "link:n1", from: "card:1", to: "card:2", color: "2", label: "相关" }],
+    };
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 }, "card:2": { w: 640, h: 300 } });
+    const path = container.querySelector<SVGPathElement>('.bear-canvas-edge[data-kind="link"]')!;
+    const before = path.getAttribute("d");
+    const header = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-head')!;
+    fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(header, { pointerId: 1, clientX: 50, clientY: 30 });
+    expect(path.getAttribute("d")).not.toBe(before);
+    expect(container.querySelector(".bear-canvas-edge-tag")?.textContent).toBe("相关");
+    fireEvent.pointerUp(header, { pointerId: 1, clientX: 50, clientY: 30 });
+  });
+
   it("保存出错时显示错误", () => {
     h.error = "没存上";
     const { container } = renderCanvas(articleOf([1], 1));

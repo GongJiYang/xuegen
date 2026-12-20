@@ -33,4 +33,9 @@ export const canvasStrings = {
   selNote: "新建节点",
   selAsk: "提问这句",
   selAskPlaceholder: "问这句…，↵ 发",
+  linkAddLabel: "加字",
+  linkEditLabel: "改字",
+  linkLabelPlaceholder: "写在线上的字，↵ 好",
+  linkRemove: "删除这条线",
+  linkHandle: "从这里拖出一条线",
 } as const;

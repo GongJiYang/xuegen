@@ -1,5 +1,10 @@
 import { clip } from "@shared/clip.js";
-import { CANVAS_QUOTE_MAX, type CanvasNote, type NoteShape } from "@shared/lesson-canvas.js";
+import {
+  CANVAS_QUOTE_MAX,
+  type CanvasLink,
+  type CanvasNote,
+  type NoteShape,
+} from "@shared/lesson-canvas.js";
 
 export function nextNoteId(notes: readonly CanvasNote[]): string {
   const taken = new Set(notes.map((note) => note.id));
@@ -24,4 +29,11 @@ export function makeCanvasNote(input: {
     text: input.text ?? "",
     shape: input.shape ?? "box",
   };
+}
+
+export function newLinkId(links: readonly CanvasLink[] = []): string {
+  const taken = new Set(links.map((link) => link.id));
+  let index = links.length + 1;
+  while (taken.has(`link:n${index}`)) index += 1;
+  return `link:n${index}`;
 }

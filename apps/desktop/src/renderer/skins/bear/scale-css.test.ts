@@ -122,6 +122,18 @@ describe("bear scale in CSS", () => {
     expect(body).not.toContain("backdrop-filter");
   });
 
+  it("gives link edges a thick transparent hit path", () => {
+    const body = rule(`${PREFIX}.bear-canvas-edge-hit`);
+    expect(body).toContain("pointer-events: stroke");
+    expect(body).toContain("stroke-width: 12");
+  });
+
+  it("hides the link handles while panning or zooming", () => {
+    const body = rule(`${PREFIX}.bear-canvas[data-moving] .bear-canvas-handle`);
+    expect(body).toContain("opacity: 0");
+    expect(body).toContain("pointer-events: none");
+  });
+
   it("keeps every Bear table caption for screen readers only", () => {
     const body = rule(`${PREFIX}.bear-table > caption`);
     expect(body).toMatch(/position:\s*absolute/);

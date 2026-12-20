@@ -15,6 +15,8 @@ import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-ter
 import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
+import { CanvasEdges } from "./canvas-edges.js";
+import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasToolsLayer } from "./canvas-tools-layer.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
@@ -32,7 +34,6 @@ import {
   CanvasNodeContent,
   FIT_WIDTH,
   NodeSlot,
-  drawEdges,
   nodeWidth,
   parseOpenKey,
   viewportSize,
@@ -73,7 +74,7 @@ export function CanvasView({
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const [selected, setSelected] = useState<string | null>(null);
+  const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { open: outlineOpen, toggle: toggleOutline } = useOutlineOpen();
   const { flash, flashNode } = useCanvasFlash();
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
@@ -117,17 +118,13 @@ export function CanvasView({
   );
   useCanvasFocusCard(selected, nodesById, article.focus);
   const pointer = useCanvasPointer({
-    live,
-    positions,
-    dispatch: store.dispatch,
-    stack: article.stack,
-    selected,
-    setSelected,
+    live, positions,
+    dispatch: store.dispatch, stack: article.stack,
+    selected, setSelected,
   });
-  const edgeNodes = useMemo(
-    () => drawEdges(graph.edges, pointer.pointOf, sizes, paragraphTops),
-    [graph.edges, pointer.pointOf, sizes, paragraphTops],
-  );
+  useCanvasLinkDrag({
+    viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
+  });
 
   useEffect(() => {
     if (fittedRef.current || nodes.length === 0) return;
@@ -189,9 +186,10 @@ export function CanvasView({
         onKeyDown={pointer.onKeyDown}
       >
         <div className="bear-canvas-world" ref={attachWorld}>
-          <svg className="bear-canvas-edges" aria-hidden="true">
-            {edgeNodes}
-          </svg>
+          <CanvasEdges
+            edges={graph.edges} pointOf={pointer.pointOf} sizes={sizes}
+            paragraphTops={paragraphTops} selectedLink={selectedLink}
+          />
           {nodes.map((node) => {
             const point = pointer.pointOf(node.id);
             if (point === undefined) return null;
@@ -280,6 +278,8 @@ export function CanvasView({
           article={article}
           selected={selected}
           setSelected={setSelected}
+          selectedLink={selectedLink}
+          setSelectedLink={setSelectedLink}
           setFocusTextarea={setFocusTextarea}
           nodesById={nodesById}
           positions={positions}

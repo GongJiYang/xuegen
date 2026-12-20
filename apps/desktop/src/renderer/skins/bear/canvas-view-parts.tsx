@@ -14,6 +14,7 @@ import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import { edgePath } from "../../core/lesson-canvas/edges.js";
 import type { CanvasEdgeView, CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
+import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import type { CanvasRect } from "../../core/lesson-canvas/viewport.js";
 import { AskNode, CardNode, NoteNode, QuestionNode } from "./canvas-nodes.js";
 
@@ -21,6 +22,7 @@ export const CARD_WIDTH = 640;
 export const NODE_WIDTH = 340;
 export const PILL_WIDTH = 220;
 export const FIT_WIDTH = CARD_WIDTH + 64 + NODE_WIDTH;
+const HANDLE_SIDES = ["top", "right", "bottom", "left"] as const;
 
 export function viewportSize(element: HTMLElement | null): CanvasSize {
   return { w: element?.clientWidth ?? 0, h: element?.clientHeight ?? 0 };
@@ -103,6 +105,15 @@ export const NodeSlot = memo(function NodeSlot({
       onClick={onClick}
     >
       {children}
+      {id !== "root" &&
+        HANDLE_SIDES.map((side) => (
+          <span
+            key={side}
+            className="bear-canvas-handle"
+            data-side={side}
+            aria-label={canvasStrings.linkHandle}
+          />
+        ))}
     </div>
   );
 });
@@ -112,6 +123,7 @@ export function drawEdges(
   pointOf: (id: string) => CanvasPoint | undefined,
   sizes: ReadonlyMap<string, CanvasSize>,
   paragraphTops: ReadonlyMap<string, readonly number[]>,
+  selectedLink: string | null = null,
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
   for (const edge of edges) {
@@ -128,29 +140,44 @@ export function drawEdges(
       edge.paragraph === null
         ? undefined
         : fromPoint.y + (paragraphTops.get(edge.from)?.[edge.paragraph] ?? 0) + 14;
+    const fromOffset = fromY === undefined ? undefined : fromY - fromPoint.y;
     const style =
       edge.color === null
         ? undefined
         : ({ "--nc": `var(--canvas-${edge.color})` } as CSSProperties);
+    const d = edgePath(from, to, fromY);
+    const linkId = edge.id.startsWith("link:") ? edge.id.slice("link:".length) : null;
     out.push(
       <path
         key={edge.id}
         className="bear-canvas-edge"
         data-kind={edge.kind}
-        d={edgePath(from, to, fromY)}
+        data-edge-id={edge.id}
+        data-edge-from={edge.from}
+        data-edge-to={edge.to}
+        data-from-offset={fromOffset}
+        data-link-id={linkId ?? undefined}
+        data-selected={linkId !== null && selectedLink === linkId ? "" : undefined}
+        d={d}
         style={style}
       />,
     );
-    if (edge.kind === "link" && edge.label !== "") {
-      const x = (from.x + from.w / 2 + to.x + to.w / 2) / 2;
-      const y = (from.y + from.h / 2 + to.y + to.h / 2) / 2;
+    if (linkId !== null) {
       out.push(
-        <text key={`${edge.id}:label`} className="bear-canvas-edge-label" x={x} y={y} textAnchor="middle">
-          {edge.label}
-        </text>,
+        <path
+          key={`${edge.id}:hit`}
+          className="bear-canvas-edge-hit"
+          data-edge-id={edge.id}
+          data-edge-from={edge.from}
+          data-edge-to={edge.to}
+          data-from-offset={fromOffset}
+          data-link-id={linkId}
+          d={d}
+        />,
       );
     }
   }
+  out.push(<path key="preview" className="bear-canvas-edge" data-kind="preview" d="" />);
   return out;
 }
 
