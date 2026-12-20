@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   error: null as string | null,
   state: { version: 1, positions: {}, colors: {}, notes: [], links: [] } as CanvasState,
   nodeRenders: 0,
+  nodeRendersById: {} as Record<string, number>,
   version: 0,
   listeners: new Set<() => void>(),
 }));
@@ -57,6 +58,7 @@ vi.mock("./canvas-view-parts.js", async (importOriginal) => {
     props: React.ComponentProps<typeof Actual>,
   ) {
     h.nodeRenders += 1;
+    h.nodeRendersById[props.node.id] = (h.nodeRendersById[props.node.id] ?? 0) + 1;
     return React.createElement(Actual, props);
   });
   return { ...actual, CanvasNodeContent: Mocked };
@@ -252,6 +254,7 @@ beforeEach(() => {
   h.error = null;
   h.state = emptyCanvasState();
   h.nodeRenders = 0;
+  h.nodeRendersById = {};
   h.listeners.clear();
   FakeResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
@@ -260,8 +263,23 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+function stubReducedMotion(matches: boolean): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion") ? matches : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
 
 describe("CanvasView", () => {
   it("只显示到当前这节，预先写好的下一张不显示", () => {
@@ -384,16 +402,7 @@ describe("CanvasView", () => {
   });
 
   it("点目录项后选中节点并把画布平移到它", () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.includes("prefers-reduced-motion"),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
+    stubReducedMotion(true);
     const article = articleOf([1, 2], 2);
     const { container } = renderCanvas(article);
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
@@ -408,6 +417,102 @@ describe("CanvasView", () => {
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
     expect(world.style.transform).not.toBe(before);
+  });
+
+  it("指针进来或窗口重新可见时预热画布合成层，离开或失焦后去掉", () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-warm")).toBe(false);
+    act(() => {
+      canvas.dispatchEvent(new Event("pointerenter"));
+    });
+    expect(canvas.hasAttribute("data-warm")).toBe(true);
+    act(() => {
+      canvas.dispatchEvent(new Event("pointerleave"));
+    });
+    expect(canvas.hasAttribute("data-warm")).toBe(false);
+    act(() => {
+      canvas.dispatchEvent(new Event("pointerenter"));
+      canvas.dataset.moving = "";
+      canvas.dispatchEvent(new Event("pointerleave"));
+    });
+    expect(canvas.hasAttribute("data-warm")).toBe(true);
+    delete canvas.dataset.moving;
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expect(canvas.hasAttribute("data-warm")).toBe(false);
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(canvas.hasAttribute("data-warm")).toBe(true);
+    delete (document as unknown as { visibilityState?: string }).visibilityState;
+  });
+
+  it("点目录跳转时只有新旧选中节点的内容重画", () => {
+    stubReducedMotion(true);
+    const article = articleOf([1, 2, 3], 3);
+    const { container } = renderCanvas(article);
+    measure({
+      "card:1": { w: 640, h: 300 },
+      "card:2": { w: 640, h: 300 },
+      "card:3": { w: 640, h: 300 },
+    });
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:3"] .bear-node-title')!);
+    h.nodeRendersById = {};
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
+    expect(h.nodeRendersById["card:1"]).toBe(1);
+    expect(h.nodeRendersById["card:3"]).toBe(1);
+    expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
+  });
+
+  it("点目录跳转时动画期间标 data-moving，闪光等动画结束才出现", () => {
+    stubReducedMotion(false);
+    vi.useFakeTimers();
+    const frames: { id: number; callback: FrameRequestCallback }[] = [];
+    let nextId = 1;
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      const id = nextId++;
+      frames.push({ id, callback });
+      return id;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      const index = frames.findIndex((frame) => frame.id === id);
+      if (index >= 0) frames.splice(index, 1);
+    });
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
+    measure({ "card:1": { w: 640, h: 400 }, "card:2": { w: 640, h: 400 } });
+    const slot = () => container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
+    expect(canvas.hasAttribute("data-moving")).toBe(true);
+    expect(slot().hasAttribute("data-flash")).toBe(false);
+    const flush = (time: number): void => {
+      const due = frames.splice(0, frames.length);
+      now = time;
+      act(() => {
+        for (const frame of due) frame.callback(time);
+      });
+    };
+    flush(160);
+    expect(canvas.hasAttribute("data-moving")).toBe(true);
+    expect(slot().hasAttribute("data-flash")).toBe(false);
+    flush(400);
+    expect(slot().hasAttribute("data-flash")).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(120);
+    });
+    expect(canvas.hasAttribute("data-moving")).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(900);
+    });
+    expect(slot().hasAttribute("data-flash")).toBe(false);
   });
 
   it("选中 ask 节点调 article.focus(卡号)", () => {

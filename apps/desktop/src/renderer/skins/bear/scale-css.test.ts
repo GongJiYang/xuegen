@@ -108,6 +108,12 @@ describe("bear scale in CSS", () => {
     }
   });
 
+  it("uses the UI face and --fs-1 for the canvas toolbar, not the reading body", () => {
+    const body = rule(`${PREFIX}.bear-canvas-tools`);
+    expect(body).toContain("font-size: var(--fs-1)");
+    expect(body).toContain("font-family: var(--font-ui)");
+  });
+
   it("keeps every Bear table caption for screen readers only", () => {
     const body = rule(`${PREFIX}.bear-table > caption`);
     expect(body).toMatch(/position:\s*absolute/);

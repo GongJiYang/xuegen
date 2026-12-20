@@ -218,14 +218,18 @@ export function useCanvasGo({
     (id: string): void => {
       const point = positions.get(id);
       const size = sizes.get(id);
+      let animated = false;
       if (point !== undefined && size !== undefined) {
         const viewport = viewportSize(viewportRef.current);
         if (viewport.w > 0 && viewport.h > 0) {
-          animateTo(focusOn(get(), { x: point.x, y: point.y, w: size.w, h: size.h }, viewport));
+          animateTo(focusOn(get(), { x: point.x, y: point.y, w: size.w, h: size.h }, viewport), () =>
+            flashNode(id),
+          );
+          animated = true;
         }
       }
       setSelected(id);
-      flashNode(id);
+      if (!animated) flashNode(id);
     },
     [get, animateTo, positions, sizes, viewportRef, setSelected, flashNode],
   );

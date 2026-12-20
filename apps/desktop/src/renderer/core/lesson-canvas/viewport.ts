@@ -47,7 +47,8 @@ export function panBy(view: CanvasView, dx: number, dy: number): CanvasView {
 }
 
 export function focusOn(view: CanvasView, rect: CanvasRect, viewport: CanvasSize, topPad = 60): CanvasView {
-  const scale = view.scale < 0.7 ? 0.9 : view.scale;
+  const preferred = view.scale < 0.7 ? 0.9 : view.scale;
+  const scale = Math.abs(preferred - view.scale) / view.scale < 0.05 ? view.scale : preferred;
   const x = viewport.w / 2 - (rect.x + rect.w / 2) * scale;
   const y =
     rect.h * scale > viewport.h - 140

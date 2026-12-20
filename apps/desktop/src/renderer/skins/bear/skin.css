@@ -7149,6 +7149,7 @@
 [data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column:has(.bear-canvas) { max-width: none; }
 [data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column:has(.bear-canvas) > .bear-thread-wrap { max-width: none; }
 [data-skin="bear"] .bear-canvas-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+[data-skin="bear"] .bear-canvas[data-warm] .bear-canvas-world,
 [data-skin="bear"] .bear-canvas[data-moving] .bear-canvas-world { will-change: transform; }
 [data-skin="bear"] .bear-canvas-edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 [data-skin="bear"] .bear-canvas-edge { fill: none; stroke-width: 1.5; stroke: var(--nc, var(--accent-9)); }
@@ -7156,10 +7157,11 @@
 [data-skin="bear"] .bear-canvas-edge[data-kind="link"] { stroke-width: 2; }
 [data-skin="bear"] .bear-canvas-edge-label { fill: var(--gray-11); font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-canvas-slot { position: absolute; }
-[data-skin="bear"] .bear-canvas-tools { position: absolute; top: 12px; right: 16px; display: flex; gap: 10px; align-items: center; z-index: 5; }
-[data-skin="bear"] .bear-canvas-zoom { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--pane); border: 1px solid var(--rule); }
+[data-skin="bear"] .bear-canvas-tools { position: absolute; top: 12px; right: 16px; display: flex; gap: 10px; align-items: center; z-index: 5; font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); }
+[data-skin="bear"] .bear-canvas-tools .bear-btn-primary { height: 28px; padding: 0 12px; border-radius: 8px; white-space: nowrap; }
+[data-skin="bear"] .bear-canvas-zoom { display: inline-flex; align-items: center; gap: 2px; height: 28px; box-sizing: border-box; padding: 0 4px; border-radius: 10px; background: var(--pane); border: 1px solid var(--rule); }
 [data-skin="bear"] .bear-canvas-zoom span { min-width: 44px; text-align: center; color: var(--gray-11); font-size: var(--fs-1); line-height: var(--lh-1); font-variant-numeric: tabular-nums; }
-[data-skin="bear"] .bear-canvas-zoom button { border: 0; background: none; padding: 3px 8px; border-radius: 6px; color: inherit; font: inherit; cursor: pointer; min-height: 24px; }
+[data-skin="bear"] .bear-canvas-zoom button { border: 0; background: none; padding: 2px 8px; border-radius: 6px; color: inherit; font: inherit; cursor: pointer; min-height: 24px; }
 [data-skin="bear"] .bear-canvas-zoom button:hover { background: var(--accent-3); }
 [data-skin="bear"] .bear-node-sk { height: 12px; margin: 12px 40px; border-radius: 6px; background: linear-gradient(90deg, var(--pane-2), var(--rule), var(--pane-2)); background-size: 200% 100%; animation: bear-sk 1.2s linear infinite; }
 [data-skin="bear"] .bear-node-sk[data-short] { width: 45%; }
@@ -7221,12 +7223,13 @@
 [data-skin="bear"] .bear-canvas-outline > .bear-btn { margin: 0 8px; }
 [data-skin="bear"] .bear-canvas-askto { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); margin: 0; color: var(--gray-11); font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); z-index: 8; pointer-events: none; white-space: nowrap; }
 [data-skin="bear"] .bear-canvas-slot[data-flash] { border-radius: 14px; }
+[data-skin="bear"] .bear-canvas-slot[data-flash]::after { content: ""; position: absolute; inset: 0; border-radius: 14px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-9) 25%, transparent); pointer-events: none; }
 @keyframes bear-canvas-flash {
-  from { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-9) 25%, transparent); }
-  to { box-shadow: 0 0 0 6px transparent; }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-skin="bear"] .bear-canvas-slot[data-flash] { animation: bear-canvas-flash 900ms ease-out; }
+  [data-skin="bear"] .bear-canvas-slot[data-flash]::after { animation: bear-canvas-flash 900ms ease-out; }
 }
 [data-skin="bear"] .bear-column:has(.bear-canvas) { position: relative; }
 [data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(600px, calc(100% - 320px)); max-width: none; margin: 0; padding: 0; z-index: 8; }

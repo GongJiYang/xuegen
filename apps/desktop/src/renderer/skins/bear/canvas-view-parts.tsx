@@ -66,6 +66,7 @@ export const NodeSlot = memo(function NodeSlot({
   width,
   hidden,
   flash,
+  selected,
   onMeasure,
   onClick,
   children,
@@ -76,6 +77,7 @@ export const NodeSlot = memo(function NodeSlot({
   width: number;
   hidden: boolean;
   flash?: boolean | undefined;
+  selected: boolean;
   onMeasure: (id: string, element: HTMLElement) => void;
   onClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -97,6 +99,7 @@ export const NodeSlot = memo(function NodeSlot({
       style={{ left, top, width, visibility: hidden ? "hidden" : undefined }}
       data-node-slot={id}
       data-flash={flash ? "" : undefined}
+      data-selected={selected ? "" : undefined}
       onClick={onClick}
     >
       {children}

@@ -183,6 +183,25 @@ describe("useLiveView", () => {
     expect("moving" in viewport.dataset).toBe(false);
   });
 
+  it("animateTo 结束时调 onDone，中途被新动画取代时不调", () => {
+    const { result } = renderHook(() => useLiveView({ x: 0, y: 0, scale: 1 }));
+    const world = makeWorld();
+    const viewport = makeViewport();
+    act(() => result.current.attach(world.element, viewport.element));
+    const done = vi.fn();
+    act(() => result.current.animateTo({ x: 100, y: 0, scale: 1 }, done));
+    expect(done).not.toHaveBeenCalled();
+    flush(160);
+    expect(done).not.toHaveBeenCalled();
+    act(() => result.current.animateTo({ x: 0, y: 100, scale: 1 }));
+    flush(1000);
+    expect(done).not.toHaveBeenCalled();
+    const second = vi.fn();
+    act(() => result.current.animateTo({ x: 0, y: 0, scale: 1 }, second));
+    flush(2000);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
   it("减少动态效果时 animateTo 直接到位、不排帧", () => {
     setReducedMotion(true);
     const { result } = renderHook(() => useLiveView({ x: 0, y: 0, scale: 1 }));

@@ -56,6 +56,13 @@ describe("viewport", () => {
     expect(focusOn({ x: 0, y: 0, scale: 0.8 }, rect, viewport, 20).y).toBe(20 - 200 * 0.8);
   });
 
+  it("focusOn 目标缩放与当前相差不到 5% 时保持当前缩放", () => {
+    const rect = { x: 100, y: 200, w: 100, h: 100 };
+    const viewport = { w: 800, h: 600 };
+    expect(focusOn({ x: 0, y: 0, scale: 0.88 }, rect, viewport).scale).toBe(0.88);
+    expect(focusOn({ x: 0, y: 0, scale: 0.5 }, rect, viewport).scale).toBe(0.9);
+  });
+
   it("fitAll 空数组返回初始视图", () => {
     expect(fitAll([], { w: 1000, h: 800 })).toEqual({ x: 0, y: 0, scale: 1 });
   });

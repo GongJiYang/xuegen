@@ -11,7 +11,7 @@ import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
-import { useLiveView } from "../../core/lesson-canvas/use-live-view.js";
+import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
@@ -145,6 +145,8 @@ export function CanvasView({
     setPendingFocus(cardNodeId(maxCardN));
   }, [maxCardN]);
 
+  const hasCanvas = article.view !== null && article.view.current !== null;
+  useCanvasWarm(viewportRef, hasCanvas);
   useCanvasWheel(viewportRef, live);
   useCanvasFocus({
     live,
@@ -221,6 +223,7 @@ export function CanvasView({
                 width={nodeWidth(node)}
                 hidden={size === undefined}
                 flash={flash === node.id}
+                selected={selected === node.id}
                 onMeasure={measure}
                 onClick={onSlotClick}
               >

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { prefersReducedMotion } from "../motion/index.js";
 import type { CanvasView } from "./viewport.js";
 
@@ -9,7 +9,7 @@ const GRID_SIZE = 24;
 export interface LiveView {
   get(): CanvasView;
   set(view: CanvasView): void;
-  animateTo(view: CanvasView): void;
+  animateTo(view: CanvasView, onDone?: () => void): void;
   committed: CanvasView;
   attach(world: HTMLElement | null, viewport: HTMLElement | null): void;
 }
@@ -120,7 +120,7 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
   );
 
   const animateTo = useCallback(
-    (target: CanvasView) => {
+    (target: CanvasView, onDone?: () => void) => {
       cancelAnimation();
       clearSettle();
       if (prefersReducedMotion()) {
@@ -128,6 +128,7 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
         writeNow();
         clearMoving();
         commit();
+        onDone?.();
         return;
       }
       const from = currentRef.current;
@@ -149,6 +150,7 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
           settleTimerRef.current = null;
           clearMoving();
         }, settleMs);
+        onDone?.();
       };
       animationFrameRef.current = requestAnimationFrame(step);
     },
@@ -168,4 +170,41 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
   );
 
   return { get, set, animateTo, committed, attach };
+}
+
+export function useCanvasWarm(ref: RefObject<HTMLElement | null>, enabled = true): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const element = ref.current;
+    if (element === null) return;
+    const warm = (): void => {
+      element.dataset.warm = "";
+    };
+    const cool = (): void => {
+      if (element.dataset.moving !== undefined) return;
+      delete element.dataset.warm;
+    };
+    const blur = (): void => {
+      delete element.dataset.warm;
+    };
+    const visibility = (): void => {
+      if (document.visibilityState === "visible") warm();
+    };
+    element.addEventListener("pointerenter", warm);
+    element.addEventListener("pointerdown", warm);
+    element.addEventListener("pointerleave", cool);
+    element.addEventListener("wheel", warm, { passive: true });
+    window.addEventListener("focus", warm);
+    window.addEventListener("blur", blur);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      element.removeEventListener("pointerenter", warm);
+      element.removeEventListener("pointerdown", warm);
+      element.removeEventListener("pointerleave", cool);
+      element.removeEventListener("wheel", warm);
+      window.removeEventListener("focus", warm);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [ref, enabled]);
 }
