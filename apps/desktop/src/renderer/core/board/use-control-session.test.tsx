@@ -311,6 +311,73 @@ describe("useControlSession — 每天一个总控会话", () => {
     expect(staged.body).toBe(strings.control.handoffPrompt("昨天改了计划"));
   });
 
+  it("stages the handoff for the 总控 file even after switching to a course session", async () => {
+    const stale = fileAt(-2);
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: stale },
+    };
+    const controlFile = "/sessions/new.jsonl";
+    const courseFile = "/sessions/course.jsonl";
+    let currentSession: string | null = stale;
+    let preface: string | null = null;
+    let resolveHandoff: (text: string | null) => void = () => undefined;
+    const handoff = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          resolveHandoff = resolve;
+        }),
+    );
+    const delivered: string[] = [];
+    const send = vi.fn((text: string) => {
+      delivered.push(preface === null ? text : `${preface}\n${text}`);
+    });
+    const controller = fakeController({
+      openSession: vi.fn((file: string | null) => {
+        const opened = file ?? controlFile;
+        currentSession = opened;
+        return Promise.resolve(opened);
+      }),
+      setPreface: vi.fn((text: string | null, forSession?: string | null) => {
+        if (text !== null && forSession !== undefined && forSession !== currentSession) return;
+        preface = text;
+      }),
+      send,
+    });
+    render(
+      <Harness
+        controller={controller}
+        settings={settings}
+        cycleId="C1"
+        ready={false}
+        handoff={handoff}
+      />,
+    );
+
+    await act(async () => {
+      captured?.openControl();
+    });
+    await waitFor(() => expect(handoff).toHaveBeenCalledTimes(1));
+
+    currentSession = courseFile;
+    await act(async () => {
+      resolveHandoff("昨天改了计划");
+      await Promise.resolve();
+    });
+
+    await waitFor(() =>
+      expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("昨天改了计划"), controlFile),
+    );
+    expect(preface).toBeNull();
+
+    act(() => {
+      controller.send("第一句话");
+    });
+    const last = delivered.at(-1) ?? "";
+    expect(last).toBe("第一句话");
+    expect(last).not.toContain("⟦xuegen:handoff⟧");
+  });
+
   it("askBrief stages yesterday's handoff ahead of the brief", async () => {
     const stale = fileAt(-2);
     const settings: DesktopSettings = {

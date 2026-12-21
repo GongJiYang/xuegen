@@ -552,6 +552,32 @@ describe("useChat preface", () => {
 
   const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" });
 
+  function openSetUp(): {
+    emit(event: AgentToHostMessage): void;
+    lastRequestId(): string;
+  } {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    let listener: ((event: AgentToHostMessage) => void) | null = null;
+    vi.spyOn(client, "subscribe").mockImplementation((next) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    });
+    render(<ActionsHarness />);
+    return {
+      emit: (event) => {
+        listener?.(event);
+      },
+      lastRequestId: () => {
+        const calls = send.mock.calls.flatMap(([message]) => (message.type === "open-session" ? [message] : []));
+        const call = calls.at(-1);
+        if (!call) throw new Error("no open-session sent");
+        return call.requestId;
+      },
+    };
+  }
+
   it("attaches a staged preface to the next send and clears it", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
     render(<ActionsHarness />);
@@ -596,6 +622,99 @@ describe("useChat preface", () => {
       void captured?.openSession("/home/sessions/course.jsonl", { kind: "course", slug: "epp" });
     });
     expect(captured?.preface).toBeNull();
+  });
+
+  it("keeps a preface staged for the session it was set in", () => {
+    const bridge = openSetUp();
+    act(() => {
+      void captured?.openSession("/home/sessions/A.jsonl", { kind: "free" });
+    });
+    act(() => {
+      bridge.emit({
+        type: "session-opened",
+        requestId: bridge.lastRequestId(),
+        sessionFile: "/home/sessions/A.jsonl",
+      });
+    });
+    act(() => {
+      captured?.setPreface("x", "/home/sessions/A.jsonl");
+    });
+    expect(captured?.preface).toBe("x");
+  });
+
+  it("drops a preface staged for a session the user switched away from", () => {
+    const bridge = openSetUp();
+    act(() => {
+      void captured?.openSession("/home/sessions/A.jsonl", { kind: "free" });
+    });
+    act(() => {
+      bridge.emit({
+        type: "session-opened",
+        requestId: bridge.lastRequestId(),
+        sessionFile: "/home/sessions/A.jsonl",
+      });
+    });
+    act(() => {
+      void captured?.openSession("/home/sessions/B.jsonl", { kind: "free" });
+    });
+    act(() => {
+      captured?.setPreface("x", "/home/sessions/A.jsonl");
+    });
+    expect(captured?.preface).toBeNull();
+    act(() => {
+      captured?.send("hi");
+    });
+    const message = vi.mocked(client.send).mock.calls.at(-1)?.[0];
+    if (message?.type !== "prompt") throw new Error("no prompt sent");
+    expect(message.text).not.toContain("x");
+  });
+
+  it("ignores a stale state snapshot from the old session while switching", () => {
+    const bridge = openSetUp();
+    act(() => {
+      void captured?.openSession("/home/sessions/A.jsonl", { kind: "free" });
+    });
+    act(() => {
+      bridge.emit({
+        type: "session-opened",
+        requestId: bridge.lastRequestId(),
+        sessionFile: "/home/sessions/A.jsonl",
+      });
+    });
+    act(() => {
+      void captured?.openSession("/home/sessions/B.jsonl", { kind: "free" });
+    });
+    act(() => {
+      bridge.emit({
+        type: "state",
+        state: {
+          cwd: "/tmp",
+          model: null,
+          sessionFile: "/home/sessions/A.jsonl",
+          sessionId: "a",
+          streaming: false,
+          queuedFollowUps: 0,
+          thinkingLevel: null,
+          thinkingLevels: [],
+          role: { kind: "free" },
+        },
+      });
+    });
+    act(() => {
+      captured?.setPreface("x", "/home/sessions/A.jsonl");
+    });
+    expect(captured?.preface).toBeNull();
+    act(() => {
+      bridge.emit({
+        type: "session-opened",
+        requestId: bridge.lastRequestId(),
+        sessionFile: "/home/sessions/B.jsonl",
+      });
+    });
+    act(() => {
+      captured?.setPreface("y", "/home/sessions/B.jsonl");
+    });
+    expect(captured?.preface).toBe("y");
   });
 });
 
