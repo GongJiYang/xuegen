@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学根新结构稿</title>
+<style>
+:root{
+  --bg:#f6f5f2; --pane:#ffffff; --pane2:#efede8; --card:#ffffff; --ink:#1f1e1c; --gray:#6f6c66; --faint:#a19d96; --rule:#e2dfd8;
+  --accent:#3b6fd8; --accent-soft:rgba(59,111,216,.10); --shadow:0 1px 2px rgba(0,0,0,.06),0 10px 28px -14px rgba(0,0,0,.22);
+  --ok:#2f9461; --warn:#b7860f; --grid:rgba(0,0,0,.07);
+  --s1:#d0533f; --s2:#c97a1a; --s3:#2f9461; --s4:#3b6fd8; --s5:#8257c9;
+  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC",serif;
+  --ui:-apple-system,"PingFang SC",system-ui,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#18181a; --pane:#1f1f22; --pane2:#28282c; --card:#232326; --ink:#e9e6e1; --gray:#a29e97; --faint:#6e6b66; --rule:#36363c;
+  --accent:#6f9bff; --accent-soft:rgba(111,155,255,.14); --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -14px rgba(0,0,0,.75);
+  --ok:#4fbf86; --warn:#e2b941; --grid:rgba(255,255,255,.06);
+  --s1:#ef7a66; --s2:#e2a041; --s3:#4fbf86; --s4:#6f9bff; --s5:#a787ec; color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){
+  --bg:#18181a; --pane:#1f1f22; --pane2:#28282c; --card:#232326; --ink:#e9e6e1; --gray:#a29e97; --faint:#6e6b66; --rule:#36363c;
+  --accent:#6f9bff; --accent-soft:rgba(111,155,255,.14); --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -14px rgba(0,0,0,.75);
+  --ok:#4fbf86; --warn:#e2b941; --grid:rgba(255,255,255,.06);
+  --s1:#ef7a66; --s2:#e2a041; --s3:#4fbf86; --s4:#6f9bff; --s5:#a787ec; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 var(--ui)}
+button,input{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--pane);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.top h1{margin:0;font-size:15px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:5px 12px;border-radius:8px;cursor:pointer;color:var(--gray)}
+.tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.spacer{flex:1}
+.ghost{border:1px solid var(--rule);background:var(--pane);height:28px;padding:0 10px;border-radius:8px;cursor:pointer}
+section.page{display:none;padding:20px 20px 40px;max-width:1360px;margin:0 auto}
+section.page.on{display:block}
+.lead{color:var(--gray);max-width:900px;margin:0 0 14px}
+.lead b{color:var(--ink)}
+
+/* app frame + sidebar */
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);height:720px;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--pane);box-shadow:var(--shadow)}
+.sb{background:var(--pane2);border-right:1px solid var(--rule);padding:14px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;padding:2px 8px 12px;font-weight:700;font-size:15px}
+.brand i{width:24px;height:24px;border-radius:50%;background:var(--ink);opacity:.85}
+.search{margin:0 4px 10px;border:1px solid var(--rule);border-radius:8px;padding:4px 10px;color:var(--faint);display:flex;justify-content:space-between;background:var(--pane)}
+.si{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:8px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.si:hover{background:var(--accent-soft)}
+.si.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.si .ic{width:16px;text-align:center;color:var(--gray)}
+.si.on .ic{color:var(--accent)}
+.si small{margin-left:auto;color:var(--faint);font-weight:400}
+.sh{padding:12px 10px 4px;color:var(--faint);font-size:12px;display:flex;justify-content:space-between}
+.sdot{width:8px;height:8px;border-radius:50%;flex:none}
+.sb .grow{flex:1}
+.pin{font-size:11px;color:var(--faint)}
+.main{position:relative;min-width:0;overflow:hidden;background:var(--bg)}
+.bar{position:absolute;left:0;right:0;top:0;height:44px;display:flex;align-items:center;gap:12px;padding:0 16px;z-index:6;color:var(--gray)}
+.bar .t{color:var(--ink);font-weight:600}
+.bar .chip{border:1px solid var(--rule);background:var(--pane);border-radius:999px;padding:2px 10px}
+
+/* ① subject canvas */
+.cv{position:absolute;inset:0;background-image:radial-gradient(var(--grid) 1.1px,transparent 1.3px);background-size:22px 22px}
+.ruler{position:absolute;left:0;right:0;top:44px;height:30px;display:flex;align-items:flex-end;padding-left:60px;gap:0;border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 92%,transparent);z-index:5}
+.tick{position:relative;height:30px;border-left:1px solid var(--rule);padding:4px 8px;color:var(--faint);font-size:12px;white-space:nowrap}
+.tick.today{color:var(--accent);font-weight:600;border-left:2px solid var(--accent);background:var(--accent-soft)}
+.band{position:absolute;top:74px;bottom:0;background:var(--accent-soft);opacity:.55;border-left:2px solid var(--accent);display:none}
+.card{position:absolute;background:var(--card);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);padding:12px 16px;width:300px}
+.card .h{display:flex;gap:8px;align-items:center;color:var(--gray);font-size:12px;margin-bottom:4px}
+.card .h i{width:8px;height:8px;border-radius:50%;background:var(--nc,var(--accent))}
+.card h4{margin:0 0 4px;font:600 15px/1.4 var(--serif)}
+.card p{margin:0;color:var(--gray);font:13px/1.65 var(--serif)}
+.card.done{opacity:.75}
+.card.small{width:220px;padding:10px 14px}
+.card.note{background:color-mix(in srgb,var(--s2) 12%,var(--card));border-color:color-mix(in srgb,var(--s2) 40%,var(--rule))}
+.card.pinned{border-style:dashed}
+svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+svg.lines path{fill:none;stroke:var(--faint);stroke-width:1.5}
+svg.lines path.m{stroke:var(--s5);stroke-width:2}
+.next{position:absolute;border:1.5px dashed var(--accent);color:var(--accent);border-radius:12px;padding:10px 16px;background:var(--pane);cursor:pointer;font-weight:600}
+.next small{display:block;color:var(--gray);font-weight:400}
+.composer{position:absolute;left:calc((100% - 312px) / 2);bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 360px));background:var(--pane);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);padding:8px 12px;z-index:8}
+.composer .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.src{display:inline-flex;align-items:center;gap:4px;border-radius:6px;background:var(--accent-soft);color:var(--accent);padding:1px 8px;font-size:12px}
+.composer .in{display:flex;justify-content:space-between;color:var(--faint)}
+.drawer{position:absolute;right:12px;top:84px;bottom:12px;width:300px;background:var(--pane);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:9}
+.drawer .dh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.drawer .dh b{flex:1}
+.drawer .db{padding:12px 14px;overflow:auto;flex:1}
+.q{background:var(--pane2);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.a{font:13px/1.7 var(--serif);margin-bottom:6px}
+.cite{display:inline-block;font:11px var(--ui);color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 4px;margin-left:2px;cursor:pointer}
+.acts{display:flex;gap:10px;color:var(--accent);font-size:12px;margin-bottom:14px}
+.acts span{cursor:pointer}
+.mini{position:absolute;left:12px;bottom:16px;z-index:8;display:flex;gap:6px}
+.mini button{border:1px solid var(--rule);background:var(--pane);border-radius:8px;height:28px;padding:0 10px;cursor:pointer;color:var(--gray)}
+.variant{display:inline-flex;gap:4px;margin-left:8px}
+.variant button{border:1px solid var(--rule);background:var(--pane);border-radius:7px;padding:2px 10px;cursor:pointer;color:var(--gray)}
+.variant button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+/* ② 学房 */
+.room{position:absolute;inset:0;overflow:auto;padding:58px 28px 28px}
+.room h2{margin:0 0 4px;font-size:18px}
+.room .sub{color:var(--gray);margin:0 0 18px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-bottom:22px}
+.folder{border:1px solid var(--rule);border-radius:14px;background:var(--pane);padding:14px;cursor:pointer}
+.folder:hover{border-color:var(--accent)}
+.folder .ft{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px}
+.folder .stack{display:flex;gap:4px;margin-bottom:8px}
+.folder .stack i{width:26px;height:36px;border-radius:3px;background:var(--pane2);border:1px solid var(--rule)}
+.folder small{color:var(--gray)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.item{display:flex;gap:12px;border:1px solid var(--rule);border-radius:12px;background:var(--pane);padding:12px;cursor:pointer}
+.item:hover{border-color:var(--accent)}
+.cover{width:44px;height:60px;border-radius:4px;flex:none;background:linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 55%,#000))}
+.item b{display:block;line-height:1.35}
+.item small{color:var(--gray);display:block}
+.prog{height:3px;background:var(--pane2);border-radius:2px;margin-top:6px}
+.prog i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.kind{font-size:11px;color:var(--faint)}
+/* book session */
+.book{position:absolute;inset:44px 0 0 0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
+.pdf{overflow:auto;padding:18px 28px;border-right:1px solid var(--rule)}
+.pagehead{display:flex;gap:10px;align-items:center;color:var(--gray);margin-bottom:10px}
+.paper{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:28px 36px;max-width:620px;margin:0 auto;font:14px/1.8 var(--serif);color:var(--ink)}
+.paper h3{font:600 16px var(--serif);margin:0 0 10px}
+.paper mark{background:color-mix(in srgb,var(--s2) 30%,transparent);color:inherit;border-radius:2px}
+.chat{display:flex;flex-direction:column;min-width:0}
+.chat .db{padding:14px;overflow:auto;flex:1}
+.chat .cin{margin:10px;border:1px solid var(--rule);border-radius:12px;padding:8px 12px;color:var(--faint)}
+.tabsline{display:flex;gap:2px;padding:8px 10px;border-bottom:1px solid var(--rule)}
+.tabsline span{padding:3px 10px;border-radius:7px;color:var(--gray)}
+.tabsline span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+/* ③ 日志 month */
+.jr{position:absolute;inset:0;padding:54px 20px 16px;display:flex;flex-direction:column}
+.jbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.jbar .t{font-size:16px;font-weight:600;min-width:150px;text-align:center}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--pane2);border:1px solid var(--rule)}
+.seg button{border:0;background:none;height:24px;padding:0 12px;border-radius:7px;cursor:pointer;color:var(--gray)}
+.seg button[aria-pressed=true]{background:var(--pane);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15);font-weight:600}
+.month{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(6,minmax(0,1fr));border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--pane)}
+.month .wd{padding:6px 8px;color:var(--gray);font-size:12px;border-bottom:1px solid var(--rule);text-align:right}
+.day{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:4px 6px;display:flex;flex-direction:column;gap:3px;min-height:0;overflow:hidden;cursor:pointer}
+.day:nth-child(7n){border-right:0}
+.day .n{text-align:right;font-weight:600;font-size:12px}
+.day.out .n{color:var(--faint);font-weight:400}
+.day.today{background:var(--accent-soft)}
+.day.today .n span{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px}
+.ev{display:flex;align-items:center;gap:5px;font-size:11.5px;border-radius:5px;padding:1px 6px;background:color-mix(in srgb,var(--c) 14%,transparent);border-left:3px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab}
+.ev.ok{opacity:.6;text-decoration:line-through}
+.ev.drag{box-shadow:0 0 0 2px var(--accent);background:var(--pane)}
+.jn{font-size:11px;color:var(--gray)}
+.jn::before{content:"✎ ";color:var(--faint)}
+.dropping{outline:2px dashed var(--accent);outline-offset:-3px}
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--pane);border:1px solid var(--rule);border-radius:10px;padding:8px 14px;box-shadow:var(--shadow);color:var(--gray);z-index:10;white-space:nowrap}
+.toast a{color:var(--accent);margin-left:10px;cursor:pointer}
+
+/* ④ 某一天 */
+.dayp{position:absolute;inset:0;overflow:auto;padding:58px 0 30px}
+.dcol{max-width:720px;margin:0 auto;padding:0 24px}
+.dcol h2{margin:0;font:600 22px var(--serif)}
+.dcol .sub{color:var(--gray);margin:2px 0 18px}
+.plan{border:1px solid var(--rule);border-radius:14px;background:var(--pane);margin-bottom:18px;overflow:hidden}
+.plan .ph{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--rule);color:var(--gray)}
+.prow{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--rule)}
+.prow:last-child{border-bottom:0}
+.prow .cb{width:15px;height:15px;border:1.5px solid var(--faint);border-radius:4px;flex:none}
+.prow .cb.ok{background:var(--ok);border-color:var(--ok)}
+.prow .l{flex:1;min-width:0}
+.prow .l b{font-weight:600}
+.prow .l small{display:block;color:var(--gray)}
+.prow a{color:var(--accent);cursor:pointer;white-space:nowrap}
+.write{font:15px/1.9 var(--serif);color:var(--ink)}
+.write p{margin:0 0 10px}
+.write .ph2{color:var(--faint)}
+.wlink{color:var(--accent);border-bottom:1px dashed var(--accent);cursor:pointer}
+
+/* ⑤ 学桌 */
+.desk{position:absolute;inset:0;overflow:auto;padding:58px 28px 28px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.wd2{border:1px solid var(--rule);border-radius:14px;background:var(--pane);padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-height:130px}
+.wd2 .wh{display:flex;align-items:center;gap:8px}
+.wd2 .wh b{flex:1}
+.wd2 .pinb{border:1px solid var(--rule);background:var(--pane);border-radius:7px;padding:1px 8px;cursor:pointer;color:var(--gray);font-size:12px}
+.wd2 .pinb[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.wd2 p{margin:0;color:var(--gray)}
+.wd2 .big{font-size:22px;font-weight:600}
+.wd2.off{opacity:.55}
+
+.decide{margin-top:18px;border:1px dashed var(--rule);border-radius:12px;padding:12px 16px;max-width:980px}
+.decide h3{margin:0 0 6px;font-size:13px}
+.decide ol{margin:0;padding-left:20px;color:var(--gray)}
+.decide li{margin:3px 0}
+.decide li b{color:var(--ink)}
+@media (max-width:820px){.app{grid-template-columns:1fr;height:auto;min-height:720px}.sb{display:none}.main{min-height:720px}.drawer{display:none}.composer{width:calc(100% - 32px)}.book{grid-template-columns:1fr}.chat{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>学根新结构稿 · 12-20（#571）</h1>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="p1">① 科目画布</button>
+    <button role="tab" aria-selected="false" data-p="p2">② 学房</button>
+    <button role="tab" aria-selected="false" data-p="p3">③ 学房 · 一本书</button>
+    <button role="tab" aria-selected="false" data-p="p4">④ 日志 · 月</button>
+    <button role="tab" aria-selected="false" data-p="p5">⑤ 日志 · 某一天</button>
+    <button role="tab" aria-selected="false" data-p="p6">⑥ 学桌</button>
+  </nav>
+  <span class="spacer"></span>
+  <button class="ghost" id="theme">深 / 浅</button>
+</header>
+
+<template id="sidebar">
+  <aside class="sb">
+    <div class="brand"><i></i>学根</div>
+    <div class="search"><span>搜索</span><span>⌘K</span></div>
+    <div class="si" data-k="journal"><span class="ic">▦</span>日志<small>今天 2 项</small></div>
+    <div class="sh"><span>学习</span><span>＋</span></div>
+    <div class="si" data-k="discrete"><span class="sdot" style="background:var(--s1)"></span>离散数学<small>D9 今天</small></div>
+    <div class="si" data-k="ctm"><span class="sdot" style="background:var(--s4)"></span>编程范式 · CTM<small>D6 周二</small></div>
+    <div class="si" data-k="ds"><span class="sdot" style="background:var(--s3)"></span>数据结构与算法</div>
+    <div class="si" data-k="c"><span class="sdot" style="background:var(--s2)"></span>C 与系统编程</div>
+    <div class="sh"><span>空间</span></div>
+    <div class="si" data-k="room"><span class="ic">▤</span>学房<small>5 在读</small></div>
+    <div class="si" data-k="desk"><span class="ic">◫</span>学桌</div>
+    <div class="sh"><span>钉在侧栏</span><span class="pin">来自学桌</span></div>
+    <div class="si" data-k="anki"><span class="ic">◇</span>Anki<small>12 到期</small></div>
+    <div class="si" data-k="map"><span class="ic">◎</span>地图</div>
+    <div class="grow"></div>
+    <div class="si"><span class="ic">⚙</span>技能与设置</div>
+  </aside>
+</template>
+
+<section class="page on" id="p1">
+  <p class="lead">点侧栏的科目就进<b>这一科的整张画布</b>（所有课次都在上面）。没有固定的左右栏：<b>顶上一条日期标尺</b>只是象征性地标出每天学到哪，卡片可以拖到任何地方。底部输入框就是这一科的<b>领域总控</b>：问问题、改计划都在这里；输入框里打 <code>@</code> 选资料（相当于 NotebookLM 勾选来源），回答出现在右边可收起的抽屉里，带页码，点「钉到画布」变成卡片。今天的末尾有「＋ 下一节」。
+  <span class="variant">「今天」显示：<button aria-pressed="true" data-band="ruler">A 日期标尺</button><button aria-pressed="false" data-band="band">B 今天淡色带</button></span></p>
+  <div class="app"><slot-sb data-on="discrete"></slot-sb>
+    <div class="main">
+      <div class="cv"></div>
+      <div class="bar"><span class="t">离散数学</span><span class="chip">Epp 5th · 第 9 / 24 节</span><span class="spacer"></span><span>⌕ 定位</span><span>− 70% ＋</span><span>⋯</span></div>
+      <div class="ruler" id="ruler">
+        <div class="tick" style="width:147px">12-09 · D6</div>
+        <div class="tick" style="width:147px">12-14 · D7</div>
+        <div class="tick" style="width:147px">12-16 · D8</div>
+        <div class="tick today" style="width:260px">12-20 今天 · D9 §5.2 数学归纳法</div>
+      </div>
+      <div class="band" id="band" style="left:501px;width:260px"></div>
+      <svg class="lines" viewBox="0 0 1160 720" preserveAspectRatio="none"><path class="m" d="M480,330 C492,330 492,340 505,340"/><path d="M625,250 L625,300"/></svg>
+      <div class="card done small" style="left:40px;top:110px;width:140px;--nc:var(--s1)"><div class="h"><i></i>D6 · 4 张卡</div><h4>直接证明</h4><p>收起 · 点开展开</p></div>
+      <div class="card done small" style="left:190px;top:110px;width:140px;--nc:var(--s1)"><div class="h"><i></i>D7 · 5 张卡</div><h4>分情况证明</h4><p>收起 · 点开展开</p></div>
+      <div class="card done small" style="left:340px;top:110px;width:140px;--nc:var(--s1)"><div class="h"><i></i>D8 · 8 张卡</div><h4>数列与 Σ</h4><p>收起 · 点开展开</p></div>
+      <div class="card note small" style="left:320px;top:300px;width:160px"><div class="h">笔记</div><p style="font-family:var(--ui)">下标只是位置号，换下标 = 给位置换名字</p></div>
+      <div class="card" style="left:505px;top:110px;width:240px"><div class="h"><i></i>§5.2 · 1 · 正在讲</div><h4>归纳法的三步</h4><p>基础步：P(a) 成立；归纳步：假设 P(k) 成立，推出 P(k+1)……</p></div>
+      <div class="card small pinned" style="left:505px;top:300px;width:240px"><div class="h">钉过来的回答 · 问答</div><p>「为什么归纳步可以假设 P(k)？」——因为我们证的是一个蕴涵式…<span class="cite">p.289</span></p></div>
+      <div class="next" style="left:505px;top:450px">＋ 下一节<small>§5.2 · 2 归纳法证求和公式</small></div>
+      <div class="mini"><button>目录</button><button>今天</button></div>
+      <div class="composer"><div class="row"><span class="src">@ Epp 第 5 章</span><span class="src">@ D8 讲义</span></div><div class="in"><span>问离散数学，或「明天少学一点」「这节讲慢点」…</span><span>↑</span></div></div>
+      <div class="drawer"><div class="dh"><b>离散数学 · 问答</b><span style="color:var(--faint)">收起 ⇥</span></div>
+        <div class="db">
+          <div class="q">归纳步里为什么可以直接假设 P(k)？这不是循环论证吗？</div>
+          <div class="a">不是。我们要证的是「对所有 k ≥ a，P(k) → P(k+1)」这个蕴涵式本身<span class="cite">p.289</span>。蕴涵式只说「如果前件成立，那么后件成立」，并没有声称前件为真<span class="cite">p.290</span>。</div>
+          <div class="acts"><span>钉到画布</span><span>存成笔记</span><span>做成卡</span></div>
+          <div class="q">明天能不能少排一点？我周日有事</div>
+          <div class="a" style="font-family:var(--ui)">好。明天（12-21）原排 §5.3，改成只讲 §5.3 前半；后半挪到 12-23，之后整体顺延 1 天。</div>
+          <div class="acts"><span>看排期变化</span><span>撤销</span></div>
+        </div></div>
+    </div>
+  </div>
+  <div class="decide"><h3>这一屏要你定的</h3><ol>
+    <li><b>「今天」怎么显示</b>：A 顶部日期标尺（推荐，最轻，不占画布）/ B 今天那一段画布底色变淡蓝（上方切换看）。</li>
+    <li><b>以前的课次</b>：默认收成小卡（上图左边三张，点开展开该次所有卡）还是全部展开。推荐收成小卡，画布不会越来越乱，性能也好。</li>
+    <li><b>问答抽屉</b>：默认收起、有新回答时弹出（推荐）/ 一直开着。</li>
+  </ol></div>
+</section>
+
+<section class="page" id="p2">
+  <p class="lead"><b>学房</b>（原书房）：上面是按科目分的文件夹，下面是最近在读的资料。每一份资料（书、论文、网页、视频、自己的笔记）点进去就是<b>它自己的会话</b>（下一页）。没有排书、没有每天页数——想读就进去读，想问就问。右上角可以加资料，或者让学根联网找。</p>
+  <div class="app"><slot-sb data-on="room"></slot-sb>
+    <div class="main"><div class="room">
+      <div style="display:flex;align-items:center;gap:10px"><h2>学房</h2><span class="spacer"></span><button class="ghost">＋ 加资料</button><button class="ghost">联网找资料</button></div>
+      <p class="sub">5 本在读 · 3 篇论文待读 · 12 条笔记</p>
+      <div class="fgrid">
+        <div class="folder"><div class="ft"><span class="sdot" style="background:var(--s1)"></span>离散数学</div><div class="stack"><i></i><i></i><i></i></div><small>3 本书 · 4 条笔记</small></div>
+        <div class="folder"><div class="ft"><span class="sdot" style="background:var(--s4)"></span>编程范式 · CTM</div><div class="stack"><i></i><i></i><i></i><i></i></div><small>5 本书 · 1 篇论文</small></div>
+        <div class="folder"><div class="ft"><span class="sdot" style="background:var(--s3)"></span>数据结构与算法</div><div class="stack"><i></i><i></i></div><small>2 本书</small></div>
+        <div class="folder"><div class="ft"><span class="sdot" style="background:var(--s2)"></span>C 与系统编程</div><div class="stack"><i></i></div><small>1 本书</small></div>
+        <div class="folder"><div class="ft"><span class="sdot" style="background:var(--faint)"></span>没分科目</div><div class="stack"><i></i><i></i><i></i></div><small>3 篇 JEPA 论文</small></div>
+      </div>
+      <div style="font-weight:600;margin-bottom:8px">最近</div>
+      <div class="items">
+        <div class="item"><div class="cover" style="--c:var(--s1)"></div><div style="min-width:0"><span class="kind">书 · 离散数学</span><b>Discrete Mathematics with Applications</b><small>读到 p.289 · 昨天问过 3 次</small><div class="prog"><i style="width:38%"></i></div></div></div>
+        <div class="item"><div class="cover" style="--c:var(--s4)"></div><div style="min-width:0"><span class="kind">书 · CTM</span><b>Concepts, Techniques, and Models</b><small>读到 p.253</small><div class="prog"><i style="width:27%"></i></div></div></div>
+        <div class="item"><div class="cover" style="--c:var(--s5)"></div><div style="min-width:0"><span class="kind">论文 · 没分科目</span><b>V-JEPA 2</b><small>还没读 · 学根可以先写要点</small><div class="prog"><i style="width:0"></i></div></div></div>
+        <div class="item"><div class="cover" style="--c:var(--s2)"></div><div style="min-width:0"><span class="kind">笔记 · 离散数学</span><b>下标与换元</b><small>从 12-16 的画布存下来</small></div></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="decide"><h3>这一屏要你定的</h3><ol>
+    <li><b>原来的「代读 / 陪读 / 自己读 / 按星期读」</b>：全部去掉，只留「进去读、进去问、让学根写要点」三件事（推荐，符合「不强制」）。</li>
+    <li><b>文件夹</b>：按科目自动分（推荐，和侧栏科目一致）/ 允许自己建文件夹。</li>
+  </ol></div>
+</section>
+
+<section class="page" id="p3">
+  <p class="lead">点进一本书：<b>左边原书，右边这本书的会话</b>（一直是同一个会话）。右边三个页签：<b>问答</b>（只按这本书答，带页码，点页码左边翻过去并高亮）、<b>笔记</b>（存下来的回答和高亮，能拖到科目画布）、<b>要点</b>（让学根写这一章要点）。不是三栏，资料列表在上一页，这里只有两栏。</p>
+  <div class="app"><slot-sb data-on="room"></slot-sb>
+    <div class="main">
+      <div class="bar"><span>学房 › 离散数学 ›</span><span class="t">Discrete Mathematics with Applications</span><span class="spacer"></span><span>‹ p.289 ›</span><span>⋯</span></div>
+      <div class="book">
+        <div class="pdf"><div class="paper"><h3>5.2 Mathematical Induction I</h3><p>Mathematical induction is one of the more recently developed techniques of proof in the history of mathematics…</p><p><mark>Suppose P(n) is a property that is defined for integers n, and let a be a fixed integer. Suppose the following two statements are true: 1. P(a) is true. 2. For all integers k ≥ a, if P(k) is true then P(k + 1) is true.</mark> Then the statement “for all integers n ≥ a, P(n)” is true.</p><p>The validity of proof by mathematical induction is generally taken as an axiom…</p></div></div>
+        <div class="chat"><div class="tabsline"><span class="on">问答</span><span>笔记 4</span><span>要点</span></div>
+          <div class="db">
+            <div class="q">这段的两个条件，哪个是基础步？</div>
+            <div class="a">第 1 条「P(a) is true」是基础步<span class="cite">p.289</span>；第 2 条是归纳步：对任意 k ≥ a，由 P(k) 推出 P(k+1)<span class="cite">p.289</span>。</div>
+            <div class="acts"><span>存成笔记</span><span>钉到离散数学画布</span></div>
+          </div>
+          <div class="cin">问这本书…（选中左边的文字可以直接问）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="p4">
+  <p class="lead"><b>日志</b>（照你给的 Journal 月视图）：每天格子里是各科预定的小节（颜色 = 科目，学完划掉），写过日志的那天有 ✎ 一行。右上角切 周 / 月 / 年 / 列表。<b>拖一个小节到另一天</b> = 改计划，后面自动重排（下面演示：把 12-21 的离散拖到 12-23）。点某一天进那天的页面。这一页也替代了原来总控的「今天各科学什么」。</p>
+  <div class="app"><slot-sb data-on="journal"></slot-sb>
+    <div class="main"><div class="jr">
+      <div class="jbar"><button class="ghost">‹</button><span class="t">2026 年 12 月</span><button class="ghost">›</button><button class="ghost">今天</button><span class="spacer"></span><div class="seg"><button aria-pressed="false">周</button><button aria-pressed="true">月</button><button aria-pressed="false">年</button><button aria-pressed="false">列表</button></div></div>
+      <div class="month" id="month"></div>
+      <div class="toast" id="jtoast">离散 D10 挪到 12-23 · 后面 3 节顺延一天<a>看变化</a><a>撤销</a></div>
+    </div></div>
+  </div>
+  <div class="decide"><h3>这一屏要你定的</h3><ol>
+    <li><b>拖动改计划后</b>：直接改 + 底部提示可撤销（推荐，上图）/ 先弹预览再确认。</li>
+    <li><b>格子里显示什么</b>：只显示科目 + 课次（推荐，像日历）/ 加上小节标题（会很挤）。</li>
+    <li><b>Anki、每日必做</b>要不要也进格子：推荐不进，放到「某一天」页面里。</li>
+  </ol></div>
+</section>
+
+<section class="page" id="p5">
+  <p class="lead">点进某一天：上面是<b>这天的预定</b>（各科小节 + Anki + 每日必做），每行有「去学 →」跳到对应科目画布今天那一段；下面是<b>自由写的 daily</b>（存进库 <code>journal/2026-12-20.md</code>，Obsidian 里也能看），可以链到画布上的卡片。多学一节、今天不学，也在这一页点一下就行，后面自动重排。</p>
+  <div class="app"><slot-sb data-on="journal"></slot-sb>
+    <div class="main"><div class="dayp"><div class="dcol">
+      <h2>12 月 20 日 · 周日</h2><p class="sub">今天预定 2 节 · 学完 1 节</p>
+      <div class="plan"><div class="ph"><span>今天的预定</span><span>多学一节 · 今天不学了</span></div>
+        <div class="prow"><span class="cb ok"></span><div class="l"><b>离散数学 · D9 §5.2 前半</b><small>归纳法的三步 · 讲了 4 张卡</small></div><a>回到画布 →</a></div>
+        <div class="prow"><span class="cb"></span><div class="l"><b>编程范式 · CTM · 读 §4.4.1</b><small>学房里读，约 6 页</small></div><a>去学 →</a></div>
+        <div class="prow"><span class="cb"></span><div class="l"><b>Anki</b><small>12 张到期</small></div><a>打开 →</a></div>
+      </div>
+      <div class="write">
+        <p>今天把归纳法的三步理顺了，卡点在于以为归纳步是「假设结论成立」——其实是证一个蕴涵式。见 <span class="wlink">离散数学 · 归纳法的三步</span>。</p>
+        <p>CTM 下午没精神，明天补。</p>
+        <p class="ph2">接着写……</p>
+      </div>
+    </div></div></div>
+  </div>
+</section>
+
+<section class="page" id="p6">
+  <p class="lead"><b>学桌</b>（#569，原 NotebookLM 的 Studio）：所有杂项都是小部件——讲义、Anki、知识结构、小测、总结成文、画布存进库、地图、计划本…… 每个小部件可以<b>钉到侧栏</b>（钉住的出现在侧栏「钉在侧栏」下），也可以关掉。以后外部插件也装在这里（#565）。</p>
+  <div class="app"><slot-sb data-on="desk"></slot-sb>
+    <div class="main"><div class="desk">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><h2 style="margin:0;font-size:18px">学桌</h2><span class="spacer"></span><button class="ghost">排序</button><button class="ghost">＋ 装插件</button></div>
+      <div class="wgrid">
+        <div class="wd2"><div class="wh"><b>Anki</b><button class="pinb" aria-pressed="true">已钉</button></div><span class="big">12</span><p>张到期 · 离散 5 · CTM 7</p></div>
+        <div class="wd2"><div class="wh"><b>讲义</b><button class="pinb" aria-pressed="false">钉到侧栏</button></div><p>D8 数列与求和 · 可以整理</p><p>D7 分情况证明 · ✓ 已写</p></div>
+        <div class="wd2"><div class="wh"><b>知识结构</b><button class="pinb" aria-pressed="false">钉到侧栏</button></div><p>按科目看章 → 节 → 术语，今天的新词标出来</p></div>
+        <div class="wd2"><div class="wh"><b>地图</b><button class="pinb" aria-pressed="true">已钉</button></div><p>路线 · 周期 · 各科分层（#568 待定是否并进日志）</p></div>
+        <div class="wd2"><div class="wh"><b>小测</b><button class="pinb" aria-pressed="false">钉到侧栏</button></div><p>从画布上的卡片出题，做完记到卡上</p></div>
+        <div class="wd2"><div class="wh"><b>总结成文</b><button class="pinb" aria-pressed="false">钉到侧栏</button></div><p>把一段画布写成一篇文章存进库</p></div>
+        <div class="wd2"><div class="wh"><b>画布存进库</b><button class="pinb" aria-pressed="false">钉到侧栏</button></div><p>各科画布存成 .canvas · 上次 12-16</p></div>
+        <div class="wd2 off"><div class="wh"><b>计划本</b><button class="pinb" aria-pressed="false">已关</button></div><p>日志替代了它的大部分功能（#568）</p></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="decide"><h3>整体要你定的</h3><ol>
+    <li><b>侧栏结构</b>：日志 / 科目 / 学房 · 学桌 / 钉住的小部件（每一屏左边）。原来的「总控」入口去掉，跨科目的今天看日志，每科的事在科目画布底部输入框问（领域总控）。</li>
+    <li><b>还要不要一个「全局问答」</b>（不属于任何科目的提问）：推荐放在日志「某一天」页底部一个输入框，替代原来总控的自由提问。</li>
+    <li>这版通过后，按 #571 拆：数据（科目画布 / 日志存库）→ 排期放松 → 科目画布 → 学房 → 日志 → 学桌 → 侧栏与总控拆分 → 迁移旧数据。</li>
+  </ol></div>
+</section>
+
+<script>
+const root = document.documentElement;
+try { const t = localStorage.getItem("theme"); if (t) root.dataset.theme = t; } catch {}
+document.getElementById("theme").addEventListener("click", () => {
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("theme", root.dataset.theme); } catch {}
+});
+const tpl = document.getElementById("sidebar");
+document.querySelectorAll("slot-sb").forEach((s) => {
+  const node = tpl.content.firstElementChild.cloneNode(true);
+  node.querySelectorAll(".si").forEach((i) => i.classList.toggle("on", i.dataset.k === s.dataset.on));
+  s.replaceWith(node);
+});
+const show = (id) => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.p === id)));
+  document.querySelectorAll("section.page").forEach((s) => s.classList.toggle("on", s.id === id));
+};
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.p)));
+const go = { discrete: "p1", room: "p2", journal: "p4", desk: "p6" };
+document.addEventListener("click", (e) => {
+  const si = e.target.closest(".si");
+  if (si && go[si.dataset.k]) show(go[si.dataset.k]);
+  if (e.target.closest(".item")) show("p3");
+  if (e.target.closest(".day:not(.out)")) show("p5");
+});
+document.querySelectorAll("[data-band]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-band]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  const band = b.dataset.band === "band";
+  document.getElementById("band").style.display = band ? "block" : "none";
+  document.getElementById("ruler").style.opacity = band ? "0.35" : "1";
+}));
+document.querySelectorAll(".pinb").forEach((p) => p.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const on = p.getAttribute("aria-pressed") !== "true";
+  p.setAttribute("aria-pressed", String(on));
+  p.textContent = on ? "已钉" : "钉到侧栏";
+}));
+const month = document.getElementById("month");
+"一二三四五六日".split("").forEach((d) => { const e = document.createElement("div"); e.className = "wd"; e.textContent = "周" + d; month.appendChild(e); });
+const ev = {
+  2: [["s4", "CTM D5", 1]], 4: [["s1", "离散 D6", 1]], 9: [["s1", "离散 D6", 1]], 10: [["s4", "CTM D5", 1]],
+  14: [["s1", "离散 D7", 1]], 15: [["s4", "CTM D6", 0]], 16: [["s1", "离散 D8", 1]], 17: [["s4", "CTM D6", 0]],
+  18: [["note"]], 20: [["s1", "离散 D9", 1], ["s4", "CTM 读 §4.4.1", 0], ["note"]],
+  21: [["s1", "离散 D10", 0, "drag"]], 22: [["s4", "CTM D6", 0]], 23: [["s1", "离散 D11", 0]], 24: [["s4", "CTM D7", 0]],
+  28: [["s1", "离散 D12", 0]], 29: [["s4", "CTM D8", 0]], 30: [["s1", "离散 D13", 0]], 31: [["s4", "CTM D9", 0]],
+};
+for (let i = 0; i < 42; i += 1) {
+  const n = i;
+  const out = n < 1 || n > 31;
+  const d = document.createElement("div");
+  d.className = "day" + (out ? " out" : "") + (n === 20 ? " today" : "") + (n === 23 ? " dropping" : "");
+  const label = out ? (n < 1 ? 30 + n : n - 31) : n;
+  d.innerHTML = `<div class="n">${n === 20 ? "<span>20</span>" : label}</div>`;
+  for (const e of ev[n] || []) {
+    if (e[0] === "note") { d.insertAdjacentHTML("beforeend", `<div class="jn">${n === 18 ? "周五复盘" : "归纳法理顺了…"}</div>`); continue; }
+    d.insertAdjacentHTML("beforeend", `<div class="ev${e[2] ? " ok" : ""}${e[3] ? " drag" : ""}" style="--c:var(--${e[0]})">${e[1]}</div>`);
+  }
+  month.appendChild(d);
+}
+const start = document.querySelector(`.tabs button[data-p="${location.hash.slice(1)}"]`);
+if (start) start.click();
+</script>
+</body>
+</html>
