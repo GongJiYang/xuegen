@@ -23,6 +23,7 @@ describe("Bear CourseIntroCard start button", () => {
     const run = vi.fn();
     render(<CourseIntroCard card={CARD} start={{ label: "开始上课", run }} />);
     const button = screen.getByRole("button", { name: "开始上课" });
+    expect(button.className).toContain("bear-btn--md");
     fireEvent.click(button);
     expect(run).toHaveBeenCalledTimes(1);
   });

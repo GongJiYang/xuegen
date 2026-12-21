@@ -555,7 +555,6 @@
   min-width: 0;
 }
 [data-skin="bear"] .bear-csplit { display: inline-flex; }
-[data-skin="bear"] .bear-csplit > .bear-clesson.is-more { margin-left: -1px; }
 [data-skin="bear"] .bear-csend {
   flex: none;
   display: grid;

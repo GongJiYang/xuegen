@@ -103,7 +103,7 @@ export function CardNode({
                 />
                 <button
                   type="button"
-                  className="bear-chip bear-node-p-ask"
+                  className="bear-chip bear-chip--accent bear-node-p-ask"
                   onClick={(event) => {
                     event.stopPropagation();
                     onAsk?.(index);

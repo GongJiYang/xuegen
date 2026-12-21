@@ -63,6 +63,37 @@ describe("bear chips and tabs in CSS", () => {
     expect(quiet).toContain("background:var(--gray-3)");
   });
 
+  it("defines the accent chip and the joined chip group", () => {
+    const accent = rule(`${PREFIX}.bear-chip--accent`);
+    expect(accent).toContain("color:var(--accent-11)");
+    expect(accent).toContain("border-color:color-mix(in srgb, var(--accent-9) 45%, transparent)");
+    const accentHover = rule(`${PREFIX}button.bear-chip--accent:not(:disabled):hover`);
+    expect(accentHover).toContain("background:var(--accent-3)");
+    expect(accentHover).toContain("color:var(--accent-11)");
+
+    expect(rule(`${PREFIX}.bear-chip-group`)).toContain("display:inline-flex");
+    const next = rule(`${PREFIX}.bear-chip-group > .bear-chip:not(:first-child)`);
+    expect(next).toContain("margin-left:-1px");
+    expect(next).toContain("border-top-left-radius:0");
+    expect(next).toContain("border-bottom-left-radius:0");
+    const first = rule(`${PREFIX}.bear-chip-group > .bear-chip:not(:last-child)`);
+    expect(first).toContain("border-top-right-radius:0");
+    expect(first).toContain("border-bottom-right-radius:0");
+  });
+
+  it("leaves the lesson chip splitting to the chip group", () => {
+    const offenders: string[] = [];
+    for (const match of SKIN.matchAll(RULE)) {
+      const group = match[1] ?? "";
+      const names = declarationNames(match[2] ?? "");
+      for (const selector of group.split(",").map((part) => part.trim())) {
+        if (!/\.bear-clesson(?![A-Za-z0-9_-])/.test(selector)) continue;
+        if (names.includes("margin-left")) offenders.push(selector);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("defines the 32px tab, hover and selected underline", () => {
     const tabs = rule(`${PREFIX}.bear-tabs`);
     expect(tabs).toContain("display:flex");

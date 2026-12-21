@@ -228,7 +228,7 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
       <p>{lines.last}</p>
       <p>{lines.next}</p>
       <p>{lines.week}</p>
-      {start && <button type="button" className="bear-btn bear-btn-primary bear-intro-start" onClick={start.run}>{start.label}</button>}
+      {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" onClick={start.run}>{start.label}</button>}
     </section>
   );
 }

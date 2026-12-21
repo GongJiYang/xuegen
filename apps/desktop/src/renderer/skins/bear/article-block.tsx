@@ -70,7 +70,7 @@ export function ArticleBlock({
               <Markdown markdown={p} terms={marks?.sets[i] ?? null} index={marks?.index ?? null} />
               <button
                 type="button"
-                className="bear-chip bear-article-p-ask"
+                className="bear-chip bear-chip--accent bear-article-p-ask"
                 onClick={(event) => {
                   event.stopPropagation();
                   onAsk?.(i);

@@ -444,7 +444,8 @@ describe("Bear composer", () => {
     expect(main.getAttribute("title")).toBe(endStrings.endHint);
     expect(more.getAttribute("title")).toBe(endStrings.endHint);
     const split = main.parentElement;
-    expect(split?.className).toBe("bear-csplit");
+    expect(split?.className).toContain("bear-csplit");
+    expect(split?.className).toContain("bear-chip-group");
     expect(more.parentElement).toBe(split);
     expect(main.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
