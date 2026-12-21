@@ -57,7 +57,7 @@ export interface ChatController {
    */
   preface: string | null;
   /** Stage (or clear with null) the preface for this session's next message. */
-  setPreface(text: string | null): void;
+  setPreface(text: string | null, forSession?: string | null): void;
   /** Send the staged preface on its own (the 开始上课 / 接着上次 button). */
   sendPreface(): void;
   /** A note put in front of the next prompts (send and sendCommand) until set back to null. */
