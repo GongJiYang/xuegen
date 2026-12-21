@@ -67,7 +67,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
           <span className="bear-ri-grow" />
           <button
             type="button"
-            className="bear-btn"
+            className="bear-btn bear-btn--md bear-btn-secondary"
             disabled={drafts.busy}
             onClick={() => {
               if (banner.kind === "import") {
@@ -82,7 +82,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
           </button>
           <button
             type="button"
-            className="bear-btn bear-ri-quiet"
+            className="bear-btn bear-btn--md bear-btn-ghost"
             disabled={drafts.busy}
             onClick={() => drafts.onDrop(banner.slug)}
           >

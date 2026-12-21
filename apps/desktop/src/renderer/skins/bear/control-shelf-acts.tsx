@@ -64,7 +64,7 @@ export function ModeMenu({
       <span className="bear-cp-mode-acts">
         <button
           type="button"
-          className="bear-btn-primary"
+          className="bear-btn bear-btn-primary"
           onClick={() => {
             setOpen(false);
             if (choice !== mode) onSetMode?.(book.slug, choice);

@@ -191,7 +191,7 @@ export function AddPaper({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         </p>
       )}
       <p className="bear-cp-addbook-acts">
-        <button type="button" className="bear-btn-primary" onClick={submit}>
+        <button type="button" className="bear-btn bear-btn-primary" onClick={submit}>
           {s.formPaperSend}
         </button>
         <button type="button" className="bear-cp-link" onClick={close}>

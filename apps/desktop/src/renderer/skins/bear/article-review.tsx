@@ -102,7 +102,7 @@ export function DoubtBox({ article, card }: { article: NodeArticle; card: Articl
           <div className="bear-article-doubt-actions">
             <button
               type="button"
-              className="bear-btn-primary"
+              className="bear-btn bear-btn-primary"
               disabled={fixing}
               onClick={() => {
                 setFixingId(card.toolCallId);

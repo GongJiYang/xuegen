@@ -52,7 +52,7 @@ export function ArticleCard({ node }: { node: ArticleSavedNode }): ReactElement 
         <b>{articleStrings.title}</b>
         <span className="bear-ri-grow" />
         {send !== null && (
-          <button type="button" className="bear-btn bear-ri-quiet" onClick={openArticle}>
+          <button type="button" className="bear-btn bear-btn-ghost" onClick={openArticle}>
             {articleStrings.open}
           </button>
         )}
@@ -68,10 +68,10 @@ export function ArticleCard({ node }: { node: ArticleSavedNode }): ReactElement 
           <>
             <p className="bear-art-ask">{articleStrings.ask}</p>
             <div className="bear-art-acts">
-              <button type="button" className="bear-btn" disabled={busy} onClick={trash}>
+              <button type="button" className="bear-btn bear-btn-secondary" disabled={busy} onClick={trash}>
                 {articleStrings.trash}
               </button>
-              <button type="button" className="bear-btn bear-ri-quiet" onClick={() => setDone("kept")}>
+              <button type="button" className="bear-btn bear-btn-ghost" onClick={() => setDone("kept")}>
                 {articleStrings.keep}
               </button>
             </div>

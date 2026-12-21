@@ -71,11 +71,11 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
       {editing && <p className="bear-draft-meta">{s.editHint}</p>}
       <div className="bear-draft-acts">
         {card.broken === null && (
-          <button type="button" className="bear-btn-primary" disabled={busy || card.problems.length > 0} onClick={() => panel.onAccept(card.slug, place)}>
+          <button type="button" className="bear-btn bear-btn-primary" disabled={busy || card.problems.length > 0} onClick={() => panel.onAccept(card.slug, place)}>
             {card.choices.find((c) => c.place === place)?.accept ?? ""}
           </button>
         )}
-        {card.broken === null && <button type="button" className="bear-btn-secondary" onClick={edit}>{s.edit}</button>}
+        {card.broken === null && <button type="button" className="bear-btn bear-btn-secondary" onClick={edit}>{s.edit}</button>}
         <button type="button" className="bear-cp-link" disabled={busy} onClick={() => panel.onDrop(card.slug)}>{s.drop}</button>
       </div>
     </article>

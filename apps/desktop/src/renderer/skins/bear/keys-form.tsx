@@ -79,7 +79,7 @@ export function KeysForm({
         <div className="bear-keys-testrow">
           <button
             type="button"
-            className="bear-btn-secondary bear-keys-btn"
+            className="bear-btn bear-btn-secondary bear-keys-btn"
             disabled={form.probing || form.baseUrl.trim() === ""}
             onClick={() => void form.test()}
           >
@@ -128,13 +128,13 @@ export function KeysForm({
       <div className="bear-keys-formfoot">
         <button
           type="button"
-          className="bear-btn-primary bear-keys-btn"
+          className="bear-btn bear-btn-primary bear-keys-btn"
           disabled={!form.canSave || saving}
           onClick={() => void submit()}
         >
           {keysStrings.save}
         </button>
-        <button type="button" className="bear-btn-secondary bear-keys-btn" onClick={onCancel}>
+        <button type="button" className="bear-btn bear-btn-secondary bear-keys-btn" onClick={onCancel}>
           {keysStrings.cancel}
         </button>
         <span className="bear-muted">{keysStrings.saveNote}</span>

@@ -66,10 +66,11 @@ describe("导入路线入口与弹框 CSS", () => {
     expect(focus).toContain("outline:none");
   });
 
-  it("弹框里的按钮有边框、固定高度，不挤成竖排", () => {
+  it("弹框里的按钮只固定不收缩，尺寸交给基础按钮", () => {
     const btn = ruleFrom('[data-skin="bear"] .bear-ri .bear-btn, [data-skin="bear"] .bear-rf .bear-btn');
-    expect(btn).toContain("border-radius:16px");
-    expect(btn).toContain("white-space:nowrap");
+    expect(btn).toContain("flex:none");
+    expect(btn).not.toContain("height");
+    expect(btn).not.toContain("border-radius");
 
     const note = rule('[data-skin="bear"] .bear-ri-foot .bear-ri-note');
     expect(note).toContain("flex:1");

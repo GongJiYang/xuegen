@@ -83,7 +83,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       <header>
         <b>{endStrings.title(view.lesson)}</b>
         <span className="bear-ri-grow" />
-        <button type="button" className="bear-btn bear-ri-quiet" onClick={undo}>
+        <button type="button" className="bear-btn bear-btn-ghost" onClick={undo}>
           {endStrings.undo}
         </button>
       </header>

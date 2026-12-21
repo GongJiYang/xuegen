@@ -109,17 +109,17 @@ export function CompactDialog({ view }: { view: CompactDialogView }): ReactEleme
           )}
           <div className="bear-sr-actions">
             {view.nothing ? (
-              <button type="button" className="bear-btn-primary" autoFocus onClick={view.onConfirm}>
+              <button type="button" className="bear-btn bear-btn-primary" autoFocus onClick={view.onConfirm}>
                 {compactStrings.ok}
               </button>
             ) : (
               <>
-                <button type="button" className="bear-btn" onClick={view.onCancel}>
+                <button type="button" className="bear-btn bear-btn-ghost" onClick={view.onCancel}>
                   {compactStrings.cancel}
                 </button>
                 <button
                   type="button"
-                  className="bear-btn-primary"
+                  className="bear-btn bear-btn-primary"
                   autoFocus
                   disabled={view.pending}
                   onClick={view.onConfirm}

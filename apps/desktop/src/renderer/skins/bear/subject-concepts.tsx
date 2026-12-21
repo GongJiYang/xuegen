@@ -64,7 +64,7 @@ export function SubjectConcepts(props: {
             </button>
             <button
               type="button"
-              className="bear-btn bear-ri-quiet"
+              className="bear-btn bear-btn-ghost"
               onClick={() => onAsk(readingStrings.findPrompt(row.title))}
             >
               {readingStrings.find}

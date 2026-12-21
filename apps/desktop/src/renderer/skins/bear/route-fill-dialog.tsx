@@ -57,7 +57,7 @@ function SourcePicker({
       <div className="bear-rf-more">
         <button
           type="button"
-          className="bear-btn"
+          className="bear-btn bear-btn--md bear-btn-secondary"
           onClick={() => {
             void api.shelfBooks().then((found) => setBooks(found));
           }}
@@ -67,7 +67,7 @@ function SourcePicker({
         {onAskControl !== null && (
           <button
             type="button"
-            className="bear-btn"
+            className="bear-btn bear-btn--md bear-btn-secondary"
             onClick={() => {
               onAskControl(s.uploadPrompt(detail.subject));
               onClose();
@@ -187,7 +187,7 @@ function OpenFoot({ api, view }: { api: RouteFill; view: RouteFillView }): React
       <span className="bear-ri-grow" />
       <button
         type="button"
-        className="bear-btn bear-ri-quiet"
+        className="bear-btn bear-btn--md bear-btn-ghost"
         disabled={!detail?.hasNext || api.busy}
         onClick={() => api.next()}
       >
@@ -195,7 +195,7 @@ function OpenFoot({ api, view }: { api: RouteFill; view: RouteFillView }): React
       </button>
       <button
         type="button"
-        className="bear-btn"
+        className="bear-btn bear-btn--md bear-btn-secondary"
         disabled={!detail?.hasPrev || api.busy}
         onClick={() => api.prev()}
       >
@@ -203,7 +203,7 @@ function OpenFoot({ api, view }: { api: RouteFill; view: RouteFillView }): React
       </button>
       <button
         type="button"
-        className="bear-btn"
+        className="bear-btn bear-btn--md bear-btn-secondary"
         disabled={!detail?.hasNext || api.busy}
         onClick={() => api.next()}
       >
@@ -211,7 +211,7 @@ function OpenFoot({ api, view }: { api: RouteFill; view: RouteFillView }): React
       </button>
       <button
         type="button"
-        className="bear-btn-primary"
+        className="bear-btn bear-btn-primary bear-btn--md"
         disabled={!view.canWrite || api.busy}
         onClick={() => api.write()}
       >
@@ -246,7 +246,7 @@ export function RouteFillDialog({
             <RadixDialog.Title className="bear-dlg-title">{s.fillTitle}</RadixDialog.Title>
             {view !== null && <span className="bear-ri-sub">{view.sub}</span>}
             <span className="bear-ri-grow" />
-            <button type="button" className="bear-btn bear-ri-quiet" onClick={onClose}>
+            <button type="button" className="bear-btn bear-btn--md bear-btn-ghost" onClick={onClose}>
               {s.close}
             </button>
           </div>
@@ -278,7 +278,7 @@ export function RouteFillDialog({
           {phase.step === "written" ? (
             <div className="bear-ri-foot">
               <span className="bear-ri-grow" />
-              <button type="button" className="bear-btn-primary" onClick={onClose}>
+              <button type="button" className="bear-btn bear-btn-primary bear-btn--md" onClick={onClose}>
                 {s.done}
               </button>
             </div>

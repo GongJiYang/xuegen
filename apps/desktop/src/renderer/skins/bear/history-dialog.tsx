@@ -132,14 +132,14 @@ export function HistoryDialog({ history }: { history: HistoryProps }) {
             ))}
             <div className="bear-sr-actions">
               <RadixAlert.Cancel asChild>
-                <button type="button" className="bear-btn" autoFocus>
+                <button type="button" className="bear-btn bear-btn-ghost" autoFocus>
                   {historyStrings.cancel}
                 </button>
               </RadixAlert.Cancel>
               <RadixAlert.Action asChild>
                 <button
                   type="button"
-                  className="bear-btn-primary"
+                  className="bear-btn bear-btn-primary"
                   onClick={() => {
                     if (confirm !== null) history.onUndo(confirm);
                     setConfirm(null);

@@ -119,7 +119,7 @@ function MermaidBlock({ code }: { code: string }) {
         {send !== null && (
           <button
             type="button"
-            className="bear-btn bear-ri-quiet"
+            className="bear-btn bear-btn-ghost"
             disabled={saved}
             onClick={() => {
               send(
@@ -135,7 +135,7 @@ function MermaidBlock({ code }: { code: string }) {
             {saved ? diagramStrings.saved : diagramStrings.save}
           </button>
         )}
-        <button type="button" className="bear-btn bear-ri-quiet" onClick={() => setZoom(true)}>
+        <button type="button" className="bear-btn bear-btn-ghost" onClick={() => setZoom(true)}>
           {diagramStrings.zoom}
         </button>
       </header>

@@ -167,7 +167,7 @@ describe("RoutinePage", () => {
     if (form === null) throw new Error("没有 .bear-rt-add");
     const input = form.querySelector("input");
     expect(input?.getAttribute("placeholder")).toBe(routineStrings.addPlaceholder);
-    expect(form.querySelector("button")?.className).toBe("bear-btn-primary");
+    expect(form.querySelector("button")?.className).toBe("bear-btn bear-btn-primary");
     // 页面不再自己写一遍标题和说明：标题 / caption 由外层 Block 给。
     expect(container.querySelector("h2")).toBeNull();
     expect(container.querySelector(".bear-rt-sub")?.textContent).not.toBe(routineStrings.pageSub);
