@@ -90,6 +90,7 @@ export interface ChatController {
   takeRetractedDraft(): void;
   /** The active session's transcript file, or null before one exists. */
   sessionFile: string | null;
+  sessionId: string | null;
   sessionRole: SessionRole | null;
   setModel(provider: string, id: string): void;
   /** Change the thinking level and persist it as the default (B4). */

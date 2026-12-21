@@ -679,6 +679,7 @@ export type DataRequest =
   | { kind: "domain.subjects" }
   | { kind: "domain.glossary"; subject: string } | { kind: "subject.outline"; subject: string; today: string } | SubjectStructureRequest
   | { kind: "wiki.read"; path: string }
+  | { kind: "shelf.pageText"; course: string; from: number; to: number }
   | { kind: "reading.sources" }
   | { kind: "shelf.today"; today: string }
   | { kind: "shelf.list"; from?: string; to?: string } | { kind: "shelf.overview"; slug: string; today: string } | ShelfPacingRequest | ShelfReadingRequest | RoutineRequest | LearningMapRequest | PlanDraftRequest | LecturesRequest | RouteDraftRequest | KeysRequest
@@ -721,6 +722,7 @@ export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingRes
   "domain.subjects": DomainSubject[];
   "domain.glossary": DomainGlossary;
   "wiki.read": WikiPage;
+  "shelf.pageText": { book: string; from: number; to: number; label: string; text: string };
   "reading.sources": ReadingSource[];
   "shelf.today": ShelfToday;
   "shelf.list": ShelfListItem[]; "shelf.overview": ShelfOverview; "subject.outline": SubjectOutline; "subject.structure": SubjectStructure;

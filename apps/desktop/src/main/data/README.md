@@ -2,7 +2,9 @@
 
 负责：把渲染进程的数据请求（`shared/data-protocol.ts` 的 `DataRequest`）转成对 skill 脚本、AnkiConnect 与技能目录的调用，返回 `DataResponse`。这里是唯一产生知识库副作用的地方。
 
-- `handler.ts`：按请求种类路由到白名单脚本子命令；`skills.*` 与 `anki.status` 单独处理。
+- `handler.ts`：按请求种类路由到白名单脚本子命令；`anki.status`、`shelf.pageText` 与技能请求单独处理。
+- `handler-skills.ts`：`skills.*` 请求（列表、启用/禁用、抓取、审核、丢弃）与 `SkillError` 转失败响应的处理，由 `handler.ts` 转发进来。
+- `book-page.ts`：`shelf.pageText` —— 读课程页找链的书页，再按 `from`/`to` 调 `bookText` 取原书文字（一次最多 10 页）。
 - `scripts.ts`：以 `ELECTRON_RUN_AS_NODE=1` 调用 `skills/<name>/*.mjs`，默认 15 秒超时（`cards.sync` 首次全量同步给 120 秒，见 `runScript(..., { timeoutMs })`），把超时/非零退出/非法 JSON 统一转成 `{ok:false}`。
 - `vault.ts`：从 `$XUEGEN_HOME/wiki.json` 的 `root` 读取库根（只读）。
 - `anki.ts`：只读 AnkiConnect 客户端；动作白名单（`version`/`deckNames`/`getNumCardsReviewedToday`/`findCards`），1.5 秒超时，连不上返回 `{running:false}`；禁止任何写入类 action。
@@ -32,6 +34,7 @@
 - history.list → skills/course/history.mjs list（只读）：`--days` 1–90，返回库内 jj 改动条目（verb/slug/added/可否撤销）
 - history.undo → skills/course/history.mjs undo（写）：`--ids` 撤一批条目；`--workspace` 同 plan.undo；脚本输出经 `history.ts` 转成协议类型
 - wiki.read → wiki-page.ts（只读，限 wiki/ 内的 .md）
+- shelf.pageText → book-page.ts（只读：课程页链的书页按页取 PDF 文字，最多 10 页）
 - shelf.today / shelf.list → skills/reading/bookshelf.mjs（today / list，只读）
 - shelf.overview → skills/reading/shelf-overview.mjs overview（只读）：一本书的整本进度表（分段 × 主课课次 / 课后读 / 自读块 / 不读去向）（书房界面 12-06 已删，数据留给科目页）
 - shelf.week → skills/reading/bookshelf.mjs week（只读）：周一到周日每天在读书目的页数合计，超每日上限标出

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CANVAS_CALL_ID,
+  canvasStateFromEntries,
+  isLessonCallReply,
   isLessonCallRequest,
   lessonAskFrom,
   lessonNoteFrom,
@@ -9,6 +12,7 @@ import {
   type LessonNote,
   type LessonReview,
 } from "./lesson-calls.js";
+import { emptyCanvasState, type CanvasState } from "./lesson-canvas.js";
 
 describe("isLessonCallRequest", () => {
   it("accepts a valid review request", () => {
@@ -181,5 +185,84 @@ describe("lessonReviewFrom", () => {
       { verdict: "ok", issues: [], model: "m", same: false, reason: 7 },
     ];
     for (const value of invalid) expect(lessonReviewFrom(value)).toBeNull();
+  });
+});
+
+describe("canvas lesson calls", () => {
+  const state: CanvasState = {
+    version: 1,
+    positions: { "note:1": { x: 10, y: 20 } },
+    colors: { "note:1": "2" },
+    notes: [{ id: "note:1", parent: null, paragraph: 0, quote: null, text: "甲", shape: "box" }],
+    links: [],
+  };
+
+  it("accepts canvas-load and canvas-save with a bounded state", () => {
+    const valid: LessonCallRequest[] = [
+      { type: "lesson-call", requestId: "r5", kind: "canvas-load", toolCallId: CANVAS_CALL_ID },
+      {
+        type: "lesson-call",
+        requestId: "r6",
+        kind: "canvas-save",
+        toolCallId: CANVAS_CALL_ID,
+        state,
+      },
+    ];
+    for (const request of valid) expect(isLessonCallRequest(request)).toBe(true);
+  });
+
+  it("rejects bad canvas-save states", () => {
+    const base = {
+      type: "lesson-call",
+      requestId: "r1",
+      kind: "canvas-save",
+      toolCallId: CANVAS_CALL_ID,
+    };
+    const invalid: unknown[] = [
+      base,
+      { ...base, state: null },
+      { ...base, state: [] },
+      { ...base, state: "state" },
+      { ...base, state: { pad: "x".repeat(1_000_001) } },
+    ];
+    for (const value of invalid) expect(isLessonCallRequest(value)).toBe(false);
+  });
+
+  it("guards canvas replies by state object", () => {
+    const reply = {
+      type: "lesson-call-reply",
+      requestId: "r1",
+      toolCallId: CANVAS_CALL_ID,
+      ok: true,
+      kind: "canvas",
+      state,
+    };
+    expect(isLessonCallReply(reply)).toBe(true);
+    for (const badState of [null, [], "state"]) {
+      expect(isLessonCallReply({ ...reply, state: badState })).toBe(false);
+    }
+  });
+
+  it("reads the last canvas entry, ignoring malformed and unrelated ones", () => {
+    const entries = [
+      { type: "custom", customType: "xuegen.lesson-canvas", data: { state: emptyCanvasState() } },
+      { type: "custom", customType: "xuegen.lesson-ask", data: { state } },
+      { type: "custom", customType: "xuegen.lesson-canvas", data: { state } },
+    ];
+    expect(canvasStateFromEntries(entries)).toEqual(state);
+  });
+
+  it("returns an empty canvas when there is no canvas entry or the data is bad", () => {
+    expect(canvasStateFromEntries([])).toEqual(emptyCanvasState());
+    expect(
+      canvasStateFromEntries([
+        { type: "custom", customType: "xuegen.lesson-canvas", data: null },
+      ]),
+    ).toEqual(emptyCanvasState());
+    expect(
+      canvasStateFromEntries([
+        { type: "custom", customType: "xuegen.lesson-canvas", data: { state: { version: 2 } } },
+      ]),
+    ).toEqual(emptyCanvasState());
   });
 });

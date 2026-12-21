@@ -2,7 +2,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { convertToLlm, serializeConversation, type AgentSession } from "@earendil-works/pi-coding-agent";
 import type { ExerciseRequest } from "../shared/exercise.js";
-import { lessonNotesFromEntries, type LessonCallRequest } from "../shared/lesson-calls.js";
+import {
+  canvasStateFromEntries,
+  lessonNotesFromEntries,
+  type LessonCallRequest,
+} from "../shared/lesson-calls.js";
+import { canvasStateFrom } from "../shared/lesson-canvas.js";
 import { cardFromArgs, type LessonCardView } from "../shared/lesson-card.js";
 import type { AgentToHostEvent, SessionRole } from "../shared/protocol.js";
 import type { RouteReadRequest } from "../shared/route-read.js";
@@ -98,6 +103,38 @@ export async function lessonCall(request: LessonCallRequest, ctx: SideCallContex
   const session = ctx.session;
   if (!session || (request.sessionId !== undefined && request.sessionId !== session.sessionId)) {
     fail("会话已切换");
+    return;
+  }
+  if (request.kind === "canvas-load") {
+    ctx.post({
+      type: "lesson-call-reply",
+      requestId: request.requestId,
+      toolCallId: request.toolCallId,
+      ok: true,
+      kind: "canvas",
+      state: canvasStateFromEntries(session.sessionManager.getBranch()),
+    });
+    return;
+  }
+  if (request.kind === "canvas-save") {
+    const state = canvasStateFrom(request.state);
+    const previous = canvasStateFromEntries(session.sessionManager.getBranch());
+    if (JSON.stringify(previous) !== JSON.stringify(state)) {
+      try {
+        session.sessionManager.appendCustomEntry("xuegen.lesson-canvas", { state });
+      } catch {
+        fail("没存上");
+        return;
+      }
+    }
+    ctx.post({
+      type: "lesson-call-reply",
+      requestId: request.requestId,
+      toolCallId: request.toolCallId,
+      ok: true,
+      kind: "canvas",
+      state,
+    });
     return;
   }
   if (findLessonCard(session, request.toolCallId) === null) {

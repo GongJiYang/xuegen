@@ -31,9 +31,35 @@ class ManualObserver {
   }
 }
 
-/** Fire every registered observer callback (content grew). */
-function grow(): void {
+let frames: { id: number; callback: FrameRequestCallback }[] = [];
+let nextFrameId = 1;
+
+function installFrameStub(): void {
+  frames = [];
+  nextFrameId = 1;
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    const id = nextFrameId++;
+    frames.push({ id, callback });
+    return id;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+    frames = frames.filter((frame) => frame.id !== id);
+  });
+}
+
+function flushFrames(): void {
+  const due = frames;
+  frames = [];
+  for (const frame of due) frame.callback(0);
+}
+
+function triggerObservers(): void {
   for (const observer of ManualObserver.instances) observer.trigger();
+}
+
+function grow(): void {
+  triggerObservers();
+  flushFrames();
 }
 
 /** A scrollable element whose metrics the test controls. */
@@ -43,13 +69,27 @@ function fakePane(metrics: { scrollHeight: number; clientHeight: number }): {
   grow(by: number): void;
   resize(next: { scrollHeight?: number; clientHeight?: number }): void;
   fireScroll(): void;
+  reads(): number;
 } {
   const element = document.createElement("div");
   let top = 0;
+  let readCount = 0;
   // Mutable metrics: a shorter session replaces both sizes at once.
   const size = { scrollHeight: metrics.scrollHeight, clientHeight: metrics.clientHeight };
-  Object.defineProperty(element, "scrollHeight", { get: () => size.scrollHeight, configurable: true });
-  Object.defineProperty(element, "clientHeight", { get: () => size.clientHeight, configurable: true });
+  Object.defineProperty(element, "scrollHeight", {
+    get: () => {
+      readCount += 1;
+      return size.scrollHeight;
+    },
+    configurable: true,
+  });
+  Object.defineProperty(element, "clientHeight", {
+    get: () => {
+      readCount += 1;
+      return size.clientHeight;
+    },
+    configurable: true,
+  });
   Object.defineProperty(element, "scrollTop", {
     get: () => top,
     set: (next: number) => {
@@ -68,12 +108,18 @@ function fakePane(metrics: { scrollHeight: number; clientHeight: number }): {
       size.clientHeight = next.clientHeight ?? size.clientHeight;
     },
     fireScroll: () => element.dispatchEvent(new Event("scroll")),
+    reads: () => readCount,
   };
 }
 
 function useFollowOn(element: HTMLElement) {
   const ref = useRef<HTMLElement | null>(element);
   return useFollowBottom(ref);
+}
+
+function useFollowOff(element: HTMLElement) {
+  const ref = useRef<HTMLElement | null>(element);
+  return useFollowBottom(ref, { enabled: false });
 }
 
 /** Give an element a viewport position, which jsdom does not compute. */
@@ -87,6 +133,7 @@ describe("useFollowBottom", () => {
     ManualObserver.instances = [];
     vi.stubGlobal("ResizeObserver", ManualObserver);
     vi.stubGlobal("MutationObserver", ManualObserver);
+    installFrameStub();
   });
 
   afterEach(() => {
@@ -241,6 +288,7 @@ describe("用户往上滚不被拉回", () => {
     ManualObserver.instances = [];
     vi.stubGlobal("ResizeObserver", ManualObserver);
     vi.stubGlobal("MutationObserver", ManualObserver);
+    installFrameStub();
   });
 
   afterEach(() => {
@@ -330,6 +378,7 @@ describe("可视高度变化引起的夹紧不算往上滚", () => {
     ManualObserver.instances = [];
     vi.stubGlobal("ResizeObserver", ManualObserver);
     vi.stubGlobal("MutationObserver", ManualObserver);
+    installFrameStub();
   });
 
   afterEach(() => {
@@ -381,5 +430,51 @@ describe("可视高度变化引起的夹紧不算往上滚", () => {
     pane.element.scrollTop = 1000;
     act(() => pane.fireScroll());
     expect(result.current.atBottom).toBe(false);
+  });
+});
+
+describe("合帧与关闭", () => {
+  beforeEach(() => {
+    ManualObserver.instances = [];
+    vi.stubGlobal("ResizeObserver", ManualObserver);
+    vi.stubGlobal("MutationObserver", ManualObserver);
+    installFrameStub();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("observer 回调只排一帧，同一帧多次变化只读一次布局", () => {
+    const pane = fakePane({ scrollHeight: 100, clientHeight: 100 });
+    renderHook(() => useFollowOn(pane.element));
+    const before = pane.reads();
+    pane.grow(100);
+    act(() => {
+      triggerObservers();
+      triggerObservers();
+    });
+    expect(pane.reads()).toBe(before);
+    expect(frames).toHaveLength(1);
+    act(() => flushFrames());
+    expect(pane.get()).toBe(200);
+  });
+
+  it("enabled 为 false 时不挂观察器、不读布局", () => {
+    const pane = fakePane({ scrollHeight: 100, clientHeight: 100 });
+    const { result } = renderHook(() => useFollowOff(pane.element));
+    expect(ManualObserver.instances).toHaveLength(0);
+    expect(pane.reads()).toBe(0);
+    expect(result.current.atBottom).toBe(true);
+  });
+
+  it("卸载时取消还没跑的那一帧", () => {
+    const pane = fakePane({ scrollHeight: 100, clientHeight: 100 });
+    const { unmount } = renderHook(() => useFollowOn(pane.element));
+    pane.grow(100);
+    act(() => triggerObservers());
+    expect(frames).toHaveLength(1);
+    unmount();
+    expect(frames).toHaveLength(0);
   });
 });

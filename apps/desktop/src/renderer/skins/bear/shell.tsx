@@ -16,15 +16,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-  Root as Popover,
-  Content as PopoverContent,
-  Portal as PopoverPortal,
-  Trigger as PopoverTrigger,
-} from "@animate-ui/react/primitives/radix-ui/popover";
-import type { ContextUsageView, ShellProps, ToolId } from "../contract.js";
+import type { ShellProps, ToolId } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { LessonViewContext, useLessonViewControl } from "../../core/lesson-views/context.js";
 import { bearBodyScale } from "./body-scale.js";
+import { ContextButton } from "./context-button.js";
 import { MoreMenu } from "./menu.js";
 import { Notice } from "./slots.js";
 import { ToolPanel } from "./tool-panel.js";
@@ -38,27 +34,6 @@ const BEAR_PAPER_DARK = "#161615";
 
 /** The drawer slides in from the right: one short tween, no flip, no spring. */
 const DRAWER_SLIDE = { type: "tween", duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
-
-/** The context-usage button and its popover (detail, progress bar, compact). */
-function ContextButton({ contextUsage }: { contextUsage: ContextUsageView }) {
-  const percent = contextUsage.percent === null ? null : Math.min(100, Math.max(0, contextUsage.percent));
-  return (
-    <Popover>
-      <PopoverTrigger className="bear-btn">{contextUsage.label}</PopoverTrigger>
-      <PopoverPortal>
-        <PopoverContent className="bear-pop" align="end" sideOffset={6}>
-          <p>{contextUsage.detail}</p>
-          <div className="bear-progress">
-            <div className="bear-progress-fill" style={{ width: `${percent ?? 0}%` }} />
-          </div>
-          <button type="button" disabled={contextUsage.compacting} onClick={contextUsage.onCompact}>
-            {strings.chat.compactNow}
-          </button>
-        </PopoverContent>
-      </PopoverPortal>
-    </Popover>
-  );
-}
 
 export function Shell(props: ShellProps) {
   const {
@@ -102,6 +77,7 @@ export function Shell(props: ShellProps) {
   const [lastTool, setLastTool] = useState<ToolId>(tools[0]?.id ?? "progress");
   const reduceMotion = useReducedMotion();
   const dark = useDark();
+  const lessonView = useLessonViewControl(props.skinOptions, props.onSkinOption);
 
   // The control session is one page (the panel holds what the drawer would):
   // no 课程与计划 button, no drawer, no ⌘1–5 (user 11-12).
@@ -170,6 +146,7 @@ export function Shell(props: ShellProps) {
   useTabShortcuts(focusMode ? null : props.tabs);
 
   return (
+    <LessonViewContext.Provider value={lessonView}>
     <div
       className="bear-root"
       data-drawer={open ? "open" : undefined}
@@ -325,6 +302,7 @@ export function Shell(props: ShellProps) {
         </AnimatePresence>
       </RadixDialog.Root>
     </div>
+    </LessonViewContext.Provider>
   );
 }
 

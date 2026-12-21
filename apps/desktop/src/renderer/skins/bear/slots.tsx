@@ -10,21 +10,13 @@
 
 import { Fragment, useContext, useEffect, useRef, useState } from "react";
 
-import {
-  Root as Accordion,
-  Content as AccordionContent,
-  Item as AccordionItem,
-  Trigger as AccordionTrigger,
-} from "@animate-ui/react/primitives/radix-ui/accordion";
 import type {
   BoardPanelProps,
   CourseIntroCardProps,
   ExerciseProps,
-  ModelPickerProps,
   NotesPanelProps,
   NoticeProps,
   ThreadProps,
-  ToolActivityProps,
 } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { exerciseStrings } from "../../core/exercise/strings.js";
@@ -53,8 +45,15 @@ import { SideStudy } from "./book-panel.js";
 import { readHidden } from "./pin-rail.js";
 import { ThreadEmpty } from "./thread-empty.js";
 import { TurnSteps } from "./turn-steps.js";
-import { statusKey } from "./tool-status.js";
+import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
+import { articleCards } from "../../core/lesson-article/cards.js";
+import { useArticle } from "../../core/lesson-article/use-article.js";
+import { useLessonView } from "../../core/lesson-views/context.js";
+import { activeLessonView } from "../../core/lesson-views/registry.js";
+import { ArticleBlock } from "./article-block.js";
+import type { TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
+import { CanvasView } from "./canvas-view.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -88,15 +87,19 @@ export function Thread({
   feed, book, onBookAsk, onBookDigest, termReader,
 }: ThreadProps) {
   const paneRef = useRef<HTMLDivElement | null>(null);
+  const termClickRef = useRef<TermClick | null>(null);
   const presence = usePresence(activity, 160);
   // Restore the reading position across a skin switch (core remembers it).
   useScrollMemory(paneRef);
   // Pin a new answer's opening line to the viewport top, then stop following.
   const answerRef = useRef<HTMLDivElement | null>(null);
   const lastAssistant = lastAssistantMessage(messages);
+  const lessonView = useLessonView();
+  const mode = activeLessonView(lessonView.prefs, articleCards(messages).length > 0);
   const { atBottom, scrollToBottom } = useFollowBottom(paneRef, {
     answer: lastAssistant ? { key: lastAssistant.id, elementRef: answerRef } : null,
     answerStreaming: lastAssistant?.streaming ?? false,
+    enabled: mode !== "canvas",
   });
   const lastAssistantIndex = lastAssistant ? messages.indexOf(lastAssistant) : -1;
   // The button hangs on the composer's top edge (design ?d=bearv3), so the Thread
@@ -110,6 +113,7 @@ export function Thread({
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
+  const article = useArticle(messages, { prefetch: mode === "canvas" });
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>
@@ -137,62 +141,69 @@ export function Thread({
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
-        {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}
-        {older && (
-          <button type="button" className="bear-cc-older" onClick={older.onToggle}>
-            {older.label}
-          </button>
-        )}
-        {messages.length === 0 ? (
-          card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
+        {mode === "canvas" ? (
+          <CanvasView article={article} renderMessage={renderMessage} termClickRef={termClickRef} />
         ) : (
-          messages.map((message, index) => {
-            const turn = turns[index] ?? null;
-            const open = turn !== null && openTurns.has(turn.key);
-            const hasText = message.markdown.trim() !== "" || !!message.errorMessage;
-            const changeCard = changeRows?.get(message.id);
-            return (
-              <Fragment key={message.id}>
-                {notes(index)}
-                {cardIndex === index && card}
-                {turn?.first && turn.toolCount > 0 && (
-                  <Fragment>
-                    <button
-                      type="button"
-                      className="bear-turn-tools"
-                      aria-expanded={open}
-                      onClick={() => toggleTurn(turn.key)}
+          <>
+            {todayCard !== null && <TodayFloat card={todayCard} paneRef={paneRef} />}
+            {older && (
+              <button type="button" className="bear-cc-older" onClick={older.onToggle}>
+                {older.label}
+              </button>
+            )}
+            {messages.length === 0 ? (
+              card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
+            ) : (
+              messages.map((message, index) => {
+                const turn = turns[index] ?? null;
+                const open = turn !== null && openTurns.has(turn.key);
+                const hasText = message.markdown.trim() !== "" || !!message.errorMessage;
+                const changeCard = changeRows?.get(message.id);
+                return (
+                  <Fragment key={message.id}>
+                    {notes(index)}
+                    {cardIndex === index && card}
+                    {turn?.first && turn.toolCount > 0 && (
+                      <Fragment>
+                        <button
+                          type="button"
+                          className="bear-turn-tools"
+                          aria-expanded={open}
+                          onClick={() => toggleTurn(turn.key)}
+                        >
+                          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+                          {turn.label}
+                        </button>
+                        {open && <TurnSteps groups={turn.groups} renderCall={(call) => <ToolActivity call={call} />} />}
+                      </Fragment>
+                    )}
+                    <div
+                      ref={index === lastAssistantIndex ? answerRef : undefined}
+                      data-message-id={message.id}
+                      className="bear-turn-part"
+                      data-turn={turn ? "" : undefined}
+                      data-tools-open={open ? "" : undefined}
+                      data-turn-last={turn?.last ? "" : undefined}
+                      data-has-text={hasText ? "" : undefined}
                     >
-                      <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-                      {turn.label}
-                    </button>
-                    {open && <TurnSteps groups={turn.groups} renderCall={(call) => <ToolActivity call={call} />} />}
+                      {renderMessage(message, thinkingFor(messages, index, thinking))}
+                    </div>
+                    {article.view?.current?.messageId === message.id && <ArticleBlock article={article} />}
+                    {changeCard !== undefined && feed !== null && feed !== undefined && (
+                      <ChangeRow card={changeCard} onUndo={feed.onUndo} />
+                    )}
                   </Fragment>
-                )}
-                <div
-                  ref={index === lastAssistantIndex ? answerRef : undefined}
-                  data-message-id={message.id}
-                  className="bear-turn-part"
-                  data-turn={turn ? "" : undefined}
-                  data-tools-open={open ? "" : undefined}
-                  data-turn-last={turn?.last ? "" : undefined}
-                  data-has-text={hasText ? "" : undefined}
-                >
-                  {renderMessage(message, thinkingFor(messages, index, thinking))}
-                </div>
-                {changeCard !== undefined && feed !== null && feed !== undefined && (
-                  <ChangeRow card={changeCard} onUndo={feed.onUndo} />
-                )}
-              </Fragment>
-            );
-          })
+                );
+              })
+            )}
+            {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
+            {drafts !== undefined && drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
+            {planDrafts !== undefined && planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
+            {messages.length > 0 && notes(messages.length)}
+            {messages.length > 0 && cardIndex === messages.length && card}
+          </>
         )}
-        {presence.shown && <ActivityLine activity={presence.shown} leaving={presence.leaving} />}
-        {drafts !== undefined && drafts.cards.map((draft) => <DraftCard key={draft.slug} card={draft} panel={drafts} />)}
-        {planDrafts !== undefined && planDrafts.cards.map((draft) => <PlanDraftCard key={draft.slug} card={draft} panel={planDrafts} />)}
-        {messages.length > 0 && notes(messages.length)}
-        {messages.length > 0 && cardIndex === messages.length && card}
-        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} />
+        <TermHover pane={paneRef} termReader={termReader} renderMessage={renderMessage} onTermClick={mode === "canvas" ? (term, subject, target) => termClickRef.current?.(term, subject, target) ?? false : undefined} />
       </div>
       {showStudy && (
         <SideStudy
@@ -224,39 +235,9 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
 
 export { AssistantMessage, UserMessage } from "./message-slots.js";
 
-export { Thinking } from "./activity-line.js";
+export { ToolActivity, ModelPicker } from "./tool-activity.js";
 
-export function ToolActivity({ call }: ToolActivityProps) {
-  const summary = `${call.toolName} ${call.argsSummary}`.trim();
-  return (
-    <Accordion type="single" collapsible className="bear-tool">
-      <AccordionItem value="detail">
-        <AccordionTrigger className="bear-tool-summary">
-          <span aria-hidden="true">▸</span>
-          <span>
-            {summary} · {strings.tool[statusKey(call.status)]}
-          </span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <dl className="bear-tool-detail">
-            {call.argsSummary && (
-              <>
-                <dt>{strings.tool.arguments}</dt>
-                <dd>{call.argsSummary}</dd>
-              </>
-            )}
-            {call.resultText && (
-              <>
-                <dt>{call.status === "error" ? strings.tool.error : strings.tool.result}</dt>
-                <dd>{call.resultText}</dd>
-              </>
-            )}
-          </dl>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
-  );
-}
+export { Thinking } from "./activity-line.js";
 
 export function Exercise({ title, nodes, renderContent, status, onOpen }: ExerciseProps) {
   return (
@@ -270,30 +251,6 @@ export function Exercise({ title, nodes, renderContent, status, onOpen }: Exerci
         </button>
       </div>
     </section>
-  );
-}
-
-export function ModelPicker({ models, current, onSelect, disabled }: ModelPickerProps) {
-  const value = current ? `${current.provider}::${current.id}` : "";
-  const label = current ? current.name : strings.topBar.modelPlaceholder;
-  return (
-    <select
-      className="bear-model-select"
-      aria-label={strings.topBar.modelTitle}
-      value={value}
-      disabled={disabled || models.length === 0}
-      onChange={(event) => {
-        const [provider, id] = event.target.value.split("::");
-        if (provider && id) onSelect(provider, id);
-      }}
-    >
-      <option value="">{models.length === 0 ? strings.topBar.modelEmpty : label}</option>
-      {models.map((model) => (
-        <option key={`${model.provider}::${model.id}`} value={`${model.provider}::${model.id}`}>
-          {model.name} ({model.provider})
-        </option>
-      ))}
-    </select>
   );
 }
 

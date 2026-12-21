@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { ToolId } from "../contract.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import { filterFolders, type Folder } from "../../core/nav/folders.js";
@@ -12,6 +12,7 @@ import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
 import { sidebarBadge } from "./sidebar-badge.js";
+import { useSidebarMore } from "./sidebar-more.js";
 import logo from "./assets/xuegen-head.png";
 import { IconBook, IconCalendar, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
 
@@ -41,21 +42,7 @@ export function BearSidebar(props: {
   const subjectTiles = shown.filter(
     (folder) => folder.key.startsWith("subject:") || folder.key.startsWith("course:"),
   );
-  const mainRef = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const main = mainRef.current;
-    if (main === null) return;
-    const update = (): void => setMore(main.scrollHeight - main.scrollTop - main.clientHeight > 1);
-    update();
-    main.addEventListener("scroll", update);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(main);
-    return () => {
-      main.removeEventListener("scroll", update);
-      observer?.disconnect();
-    };
-  }, [collapsed, search.query, folders]);
+  const { mainRef, more } = useSidebarMore(collapsed, search.query, folders);
   const cycle = tiles.find((item) => item.key === "cycle");
   const create = (): void => {
     customApi.create(draft);

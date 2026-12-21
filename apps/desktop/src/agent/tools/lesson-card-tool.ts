@@ -8,9 +8,12 @@ export function createLessonCardExtension(): ExtensionFactory {
       name: "lesson_card",
       label: "学习卡",
       description:
-        "文章式上课时交出一张学习卡：一张卡讲讲课清单里一个知识块，按清单顺序。只有开课消息里写明「文章式」时才用，否则照常在回复里讲。正文分段写（每段一个完整意思，可用 $…$ 公式）；pages 写书内页码；covers 写这张卡覆盖的讲课清单条目原文；check 写一道只考这张卡讲过内容的小题；terms 写这张卡出现的术语。",
+        "文章式上课时交出一张学习卡：一张卡讲讲课清单里一个知识块，按清单顺序。只有开课消息里写明「文章式」时才用，否则照常在回复里讲。正文分段写（每段一个完整意思，可用 $…$ 公式）；pages 写书内页码；covers 写这张卡覆盖的讲课清单条目原文；check 写一道只考这张卡讲过内容的小题；terms 写这张卡出现的术语。total 写今天按讲课清单计划的总张数。",
       parameters: Type.Object({
         n: Type.Integer({ description: "第几张，1–60" }),
+        total: Type.Optional(
+          Type.Integer({ description: "今天计划一共几张卡（每张都写同一个数），1–60（可选）" }),
+        ),
         title: Type.String({ description: "这张卡的标题，≤ 60 字" }),
         section: Type.Optional(Type.String({ description: "章节号，如「§5.1」，≤ 20 字（可选）" })),
         pages: Type.Optional(

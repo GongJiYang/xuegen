@@ -23,6 +23,7 @@ import { termStrings } from "./strings.js";
 import { buildTermIndex, type TermIndex } from "./term-index.js";
 import { useSessionGlossaries } from "./use-session-terms.js";
 import { AskContext, type AskScopeValue } from "../chat/ask-context.js";
+import { CourseSlugContext } from "../lesson-article/course-context.js";
 
 export interface TermWiring {
   /** The one index of a course / book / 领域 session; null in the 总控. */
@@ -31,6 +32,7 @@ export interface TermWiring {
   termScope: AnswerScope | null;
   actions: TermActions;
   termReader: { view: ReaderView | null; onClose(): void };
+  course?: string | null;
 }
 
 /** Provide the term lookup and actions to the transcript. */
@@ -47,7 +49,9 @@ export function TermScope({
     <TermIndexContext.Provider value={value.termIndex}>
       <TermScopeContext.Provider value={value.termScope}>
         <TermActionsContext.Provider value={value.actions}>
-          <AskContext.Provider value={ask ?? null}>{children}</AskContext.Provider>
+          <CourseSlugContext.Provider value={value.course ?? null}>
+            <AskContext.Provider value={ask ?? null}>{children}</AskContext.Provider>
+          </CourseSlugContext.Provider>
         </TermActionsContext.Provider>
       </TermScopeContext.Provider>
     </TermIndexContext.Provider>
@@ -114,5 +118,5 @@ export function useTermWiring(
     }),
     [reader, openDomain],
   );
-  return { termIndex, termScope, actions, termReader: { view: reader.view, onClose: reader.close } };
+  return { termIndex, termScope, actions, termReader: { view: reader.view, onClose: reader.close }, course: courseSlug };
 }

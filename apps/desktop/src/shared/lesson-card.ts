@@ -3,6 +3,7 @@ import type { LessonNote, LessonReview } from "./lesson-calls.js";
 
 export interface LessonCardView {
   n: number;
+  total?: number | undefined;
   title: string;
   section?: string | undefined;
   pages?: { from: number; to: number } | undefined;
@@ -38,6 +39,12 @@ function stringList(value: unknown, itemMax: number): string[] {
     if (out.length >= LIST_MAX) break;
   }
   return out;
+}
+
+function totalFrom(value: unknown, n: number): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value)) return undefined;
+  if (value < n || value > N_MAX) return undefined;
+  return value;
 }
 
 function pagesFrom(value: unknown): { from: number; to: number } | null {
@@ -86,6 +93,7 @@ export function cardFromArgs(args: unknown): LessonCardView | null {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return null;
   const candidate = args as {
     n?: unknown;
+    total?: unknown;
     title?: unknown;
     section?: unknown;
     pages?: unknown;
@@ -100,11 +108,13 @@ export function cardFromArgs(args: unknown): LessonCardView | null {
   if (title === undefined) return null;
   const paragraphs = paragraphsFrom(candidate.paragraphs);
   if (paragraphs.length === 0) return null;
+  const total = totalFrom(candidate.total, n);
   const section = textOf(candidate.section);
   const pages = pagesFrom(candidate.pages);
   const check = textOf(candidate.check);
   return {
     n,
+    ...(total !== undefined ? { total } : {}),
     title: clip(title, TITLE_MAX),
     ...(section !== undefined ? { section: clip(section, SECTION_MAX) } : {}),
     ...(pages !== null ? { pages } : {}),

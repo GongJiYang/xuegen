@@ -158,6 +158,34 @@ describe("TermPopover", () => {
     act(() => vi.advanceTimersByTime(500));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("onTermClick 返回 true 时点击不钉住", () => {
+    const onTermClick = vi.fn(() => true);
+    function ClickHarness() {
+      const pane = useRef<HTMLElement | null>(null);
+      return (
+        <TermIndexContext.Provider value={TERM_INDEX}>
+          <TermActionsContext.Provider value={actions}>
+            <div ref={(node) => { pane.current = node; }} data-testid="pane">
+              <p>
+                这里说到 <span className="xg-term" data-term="全称例示" tabIndex={0}>全称例示</span> 这个词。
+              </p>
+              <TermPopover pane={pane} onTermClick={onTermClick} />
+            </div>
+          </TermActionsContext.Provider>
+        </TermIndexContext.Provider>
+      );
+    }
+    render(<ClickHarness />);
+    fireEvent.click(term());
+    act(() => vi.advanceTimersByTime(0));
+    expect(onTermClick).toHaveBeenCalledWith("全称例示", null, term());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.mouseOut(term());
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
 });
 
 const SCOPED: AnswerScope = {

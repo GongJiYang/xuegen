@@ -111,6 +111,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
         value.path.endsWith(".md") &&
         (value.path.startsWith("/") || value.path.startsWith("wiki/"))
       );
+    case "shelf.pageText": return typeof value.course === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.course) && typeof value.from === "number" && Number.isInteger(value.from) && value.from >= 1 && typeof value.to === "number" && Number.isInteger(value.to) && value.to >= 1 && value.from <= value.to && value.to - value.from + 1 <= 10;
     case "shelf.today":
     case "course.today":
       return typeof value.today === "string" && isIsoDate(value.today);

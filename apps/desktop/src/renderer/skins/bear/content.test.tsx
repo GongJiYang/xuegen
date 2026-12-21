@@ -1,5 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type * as HastReactModule from "../../core/content/hast-react.js";
+
+const h = vi.hoisted(() => ({ toReact: 0 }));
+
+vi.mock("../../core/content/hast-react.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof HastReactModule>();
+  return {
+    ...actual,
+    hastToReact: (tree: Parameters<typeof actual.hastToReact>[0]) => {
+      h.toReact += 1;
+      return actual.hastToReact(tree);
+    },
+  };
+});
 
 vi.mock("mermaid", () => ({
   default: {
@@ -206,6 +220,18 @@ describe("term marks", () => {
   it("does not mark anything without the term contexts", () => {
     const { container } = render(<BearContentNode node={TERM_NODE} />);
     expect(container.querySelectorAll(".xg-term")).toHaveLength(0);
+  });
+});
+
+describe("Markdown 缓存渲染", () => {
+  it("父组件重渲染而 props 不变时不再转换 HAST", () => {
+    h.toReact = 0;
+    const node: ContentNode = { kind: "markdown", markdown: "一段**正文**，含 $x^2$。" };
+    const { rerender } = render(<BearContentNode node={node} />);
+    expect(h.toReact).toBe(1);
+    rerender(<BearContentNode node={{ ...node }} />);
+    rerender(<BearContentNode node={{ ...node }} />);
+    expect(h.toReact).toBe(1);
   });
 });
 

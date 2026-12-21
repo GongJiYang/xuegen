@@ -1,6 +1,6 @@
-import { useContext, useMemo, useState, type ReactNode } from "react";
+import { memo, useContext, useMemo, useState, type ReactNode } from "react";
 import katex from "katex";
-import { markdownToHast } from "../../core/content/markdown-to-hast.js";
+import { markdownToHastCached } from "../../core/content/markdown-cache.js";
 import type { ContentNode } from "../../core/content/nodes.js";
 import { strings } from "../../core/strings.js";
 import { contentStrings } from "../../core/chat/content-strings.js";
@@ -26,7 +26,7 @@ interface NodeProps {
 }
 
 /** Render typeset prose from a Markdown node using the shared HAST pipeline. */
-export function Markdown({
+export const Markdown = memo(function Markdown({
   markdown,
   terms,
   index,
@@ -36,11 +36,12 @@ export function Markdown({
   index?: TermIndex | null;
 }) {
   const tree = useMemo(() => {
-    const parsed = markdownToHast(markdown);
+    const parsed = markdownToHastCached(markdown);
     return terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms, index ?? null);
   }, [markdown, terms, index]);
-  return <>{hastToReact(tree)}</>;
-}
+  const output = useMemo(() => hastToReact(tree), [tree]);
+  return <>{output}</>;
+});
 
 /** A GFM table: thin `--rule` lines, no background. */
 function Table({ header, rows }: { header: string[]; rows: string[][] }) {

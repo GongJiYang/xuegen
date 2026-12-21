@@ -1,17 +1,82 @@
-import { useContext, type ReactElement } from "react";
+import { useContext, useState, type ReactElement } from "react";
+import { motion, useReducedMotion, type Transition } from "motion/react";
 import type { ChatMessage } from "@shared/protocol.js";
+import { ArticleContext } from "../../core/lesson-article/article-context.js";
+import { articleEndSummary } from "../../core/lesson-article/end-summary.js";
+import { endArticle } from "../../core/lesson-article/strings.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { endStrings } from "../../core/chat/end-strings.js";
 import { endCardOf } from "../../core/chat/end-results.js";
 import { strings } from "../../core/strings.js";
 
+const SEG_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
+const TIP_TRANSITION: Transition = { type: "tween", duration: 0.2, ease: [0.2, 0.8, 0.2, 1] };
+
+function Seg({
+  name,
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  options: readonly string[];
+  value: string | null;
+  onChange: (value: string) => void;
+}): ReactElement {
+  const reduceMotion = useReducedMotion() === true;
+  return (
+    <span className="bear-end-seg" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          className="bear-end-seg-btn"
+          onClick={() => onChange(option)}
+        >
+          {value === option && (
+            <motion.span
+              className="bear-end-seg-pill"
+              layoutId={`bear-end-seg-${name}`}
+              transition={reduceMotion ? { duration: 0 } : SEG_TRANSITION}
+            />
+          )}
+          <span className="bear-end-seg-text">{option}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
 export function EndCard({ message, body }: { message: ChatMessage; body: string }): ReactElement {
   const scope = useContext(AskContext);
+  const article = useContext(ArticleContext);
+  const [amount, setAmount] = useState<string | null>(null);
+  const [level, setLevel] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion() === true;
   const messages = scope?.messages ?? [];
   const found = messages.findIndex((entry) => entry.id === message.id);
   const view = endCardOf(body, messages, found === -1 ? messages.length : found);
+  const summary = article === null ? null : articleEndSummary(article);
+  const checksText =
+    summary === null ? "" : endArticle.checks(summary.checks, summary.asks);
   const undo = (): void => scope?.send(withActionMarker(strings.lesson.undoClosePrompt, "undo-close"));
+  const sendFeedback = (nextAmount: string | null, nextLevel: string | null): void => {
+    setAmount(nextAmount);
+    setLevel(nextLevel);
+    if (nextAmount === null || nextLevel === null || article === null || scope === null) return;
+    const report = article.checks.takeReport();
+    scope.send(
+      withActionMarker(endArticle.feedbackPrompt(nextAmount, nextLevel, report), "answers", {
+        slug: null,
+        title: "下课反馈",
+      }),
+    );
+  };
 
   return (
     <section className="bear-end-card">
@@ -39,6 +104,45 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       >
         {view.answering ? `◌ ${endStrings.working}` : `✓ ${endStrings.done}`}
       </p>
+      {summary !== null && (
+        <>
+          <p className="bear-end-row">
+            {endArticle.cards(summary.cards, summary.reviewed, summary.doubts, summary.fixed)}
+          </p>
+          {checksText !== "" && <p className="bear-end-row">{checksText}</p>}
+          <div className="bear-end-feedback">
+            <span>{endArticle.amount}</span>
+            <Seg
+              name="amount"
+              label={endArticle.amount}
+              options={endArticle.amounts}
+              value={amount}
+              onChange={(next) => sendFeedback(next, level)}
+            />
+            <span>{endArticle.difficulty}</span>
+            <Seg
+              name="level"
+              label={endArticle.difficulty}
+              options={endArticle.levels}
+              value={level}
+              onChange={(next) => sendFeedback(amount, next)}
+            />
+          </div>
+          {amount !== null && level !== null && (
+            <motion.p
+              className="bear-end-tip"
+              initial={reduceMotion ? false : { y: 8, opacity: 0 }}
+              animate={{
+                y: 0,
+                opacity: 1,
+                transition: reduceMotion ? { duration: 0 } : TIP_TRANSITION,
+              }}
+            >
+              {endArticle.tip}
+            </motion.p>
+          )}
+        </>
+      )}
     </section>
   );
 }

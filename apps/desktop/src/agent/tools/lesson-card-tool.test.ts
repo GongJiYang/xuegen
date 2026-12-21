@@ -5,6 +5,7 @@ import { createLessonCardExtension } from "./lesson-card-tool.js";
 
 interface Params {
   n: number;
+  total?: number;
   title: string;
   section?: string;
   pages?: { from: number; to: number };
@@ -18,6 +19,7 @@ interface CapturedTool {
   name: string;
   label: string;
   description: string;
+  parameters: { properties?: Record<string, { description?: string }> };
   execute(toolCallId: string, params: Params): Promise<AgentToolResult<undefined>>;
 }
 
@@ -54,6 +56,10 @@ describe("lesson_card — registration", () => {
     expect(registered.label).toBe("学习卡");
     expect(registered.description).toContain("文章式上课时交出一张学习卡");
     expect(registered.description).toContain("只有开课消息里写明「文章式」时才用");
+    expect(registered.description.endsWith("total 写今天按讲课清单计划的总张数。")).toBe(true);
+    expect(registered.parameters.properties?.total?.description).toBe(
+      "今天计划一共几张卡（每张都写同一个数），1–60（可选）",
+    );
   });
 });
 
@@ -62,6 +68,13 @@ describe("lesson_card — execute", () => {
     const result = await (await tool()).execute("1", valid);
     expect(result.terminate).toBeUndefined();
     expect(result.details).toBeUndefined();
+    const text = result.content[0]?.type === "text" ? result.content[0].text : "";
+    expect(text).toBe("第 2 张学习卡已交给界面。");
+  });
+
+  it("total 带合法的总张数时照常交卡", async () => {
+    const result = await (await tool()).execute("6", { ...valid, total: 11 });
+    expect(result.terminate).toBeUndefined();
     const text = result.content[0]?.type === "text" ? result.content[0].text : "";
     expect(text).toBe("第 2 张学习卡已交给界面。");
   });

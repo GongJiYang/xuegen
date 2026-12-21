@@ -108,6 +108,32 @@ describe("bear scale in CSS", () => {
     }
   });
 
+  it("uses the UI face and --fs-1 for the canvas toolbar, not the reading body", () => {
+    const body = rule(`${PREFIX}.bear-canvas-tools`);
+    expect(body).toContain("font-size: var(--fs-1)");
+    expect(body).toContain("font-family: var(--font-ui)");
+  });
+
+  it("uses the UI face and --fs-1 for floating canvas tools, without backdrop-filter", () => {
+    const body = rule(`${PREFIX}.bear-canvas-float`);
+    expect(body).toContain("font-family: var(--font-ui)");
+    expect(body).toContain("font-size: var(--fs-1)");
+    expect(body).toContain("line-height: var(--lh-1)");
+    expect(body).not.toContain("backdrop-filter");
+  });
+
+  it("gives link edges a thick transparent hit path", () => {
+    const body = rule(`${PREFIX}.bear-canvas-edge-hit`);
+    expect(body).toContain("pointer-events: stroke");
+    expect(body).toContain("stroke-width: 12");
+  });
+
+  it("hides the link handles while panning or zooming", () => {
+    const body = rule(`${PREFIX}.bear-canvas[data-moving] .bear-canvas-handle`);
+    expect(body).toContain("opacity: 0");
+    expect(body).toContain("pointer-events: none");
+  });
+
   it("keeps every Bear table caption for screen readers only", () => {
     const body = rule(`${PREFIX}.bear-table > caption`);
     expect(body).toMatch(/position:\s*absolute/);

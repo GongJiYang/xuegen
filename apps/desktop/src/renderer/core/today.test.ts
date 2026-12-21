@@ -66,7 +66,7 @@ describe("prompts", () => {
       course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "1.3" }),
     ]);
     expect(withNext && marked(resumePrompt(withNext))).toEqual({
-      body: "继续 CTM，从下次起点开始：1.3（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      body: "继续 CTM，从下次起点开始：1.3。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
       action: "resume",
       slug: "a",
       courseTitle: "CTM",
@@ -76,19 +76,19 @@ describe("prompts", () => {
       course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" } }),
     ]);
     expect(noNext && marked(resumePrompt(noNext)).body).toBe(
-      "继续 CTM，从下次起点开始（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "继续 CTM，从下次起点开始。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
   });
 
   it("builds the study prompt", () => {
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "1.3" })))).toEqual({
-      body: "开始今天的 CTM，下次起点：1.3（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      body: "开始今天的 CTM，下次起点：1.3。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
       action: "open",
       slug: "a",
       courseTitle: "CTM",
     });
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM" }))).body).toBe(
-      "开始今天的 CTM（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "开始今天的 CTM。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
   });
 
@@ -104,22 +104,33 @@ describe("prompts", () => {
       done: false,
     };
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "12-17 第 3 讲" }), next)).body).toBe(
-      "开始今天的 CTM，今天这节：L3（2026-11-17）。开场要补的事：12-17 第 3 讲（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "开始今天的 CTM，今天这节：L3（2026-11-17）。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
     const resume = resumePoint([
       course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "12-17 第 3 讲" }),
     ]);
     expect(resume && marked(resumePrompt(resume, next)).body).toBe(
-      "继续 CTM，从 L3（2026-11-17） 开始。开场要补的事：12-17 第 3 讲（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "继续 CTM，从 L3（2026-11-17） 开始。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
+  });
+
+  it("下次起点以「。」结尾时不重复句号", () => {
+    const resume = resumePoint([
+      course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "读完 §2。" }),
+    ]);
+    const resumeBody = resume && marked(resumePrompt(resume)).body;
+    expect(resumeBody).toContain("从下次起点开始：读完 §2。讲课方式：文章式");
+    expect(resumeBody).not.toContain("。。");
+    const studyBody = marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "读完 §2。" }))).body;
+    expect(studyBody).not.toContain("。。");
   });
 
   it("names the course file's absolute path and vault root when known", () => {
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", file: "/Users/x/V/wiki/courses/a.md" }))).body).toBe(
-      "开始今天的 CTM（课程文件：/Users/x/V/wiki/courses/a.md；库根：/Users/x/V。下次起点以此为准，不必先找库、列目录或读看板）",
+      "开始今天的 CTM。讲课方式：文章式（课程文件：/Users/x/V/wiki/courses/a.md；库根：/Users/x/V。下次起点以此为准，不必先找库、列目录或读看板）",
     );
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", file: "/elsewhere/a.md" }))).body).toBe(
-      "开始今天的 CTM（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "开始今天的 CTM。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
   });
 });

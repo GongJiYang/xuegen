@@ -8,19 +8,13 @@
  */
 
 import type { DataRequest, DataResponse } from "../../shared/data-protocol.js";
-import { assertNever, normalizeDesktopSettings } from "../../shared/protocol.js";
-import { readSettings, writeSettings } from "../settings.js";
+import { assertNever } from "../../shared/protocol.js";
+import { readSettings } from "../settings.js";
 import { runScript, withToday } from "./scripts.js";
 import { readVaultRoot } from "./vault.js";
 import { ankiUrlOverride, fetchAnkiStatus } from "./anki.js";
-import {
-  SkillError,
-  discardSkill,
-  fetchSkill,
-  listSkills,
-  promotePendingSkill,
-  reviewSkill,
-} from "./skills.js";
+import { skillsRequest } from "./handler-skills.js";
+import { bookPageText } from "./book-page.js";
 import { listReadingSources } from "./sources.js";
 import { listOtherSessions, listSessions } from "./sessions.js";
 import { isOwnSessionFile } from "../../agent/session-file.js";
@@ -77,19 +71,12 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return sessionTrashRun(resolveHome(), request);
     case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily":
       return keysRunHosted(resolveHome(), request);
-    case "skills.list":
-      return { ok: true, data: listSkills(readSettings().disabledSkills) };
-    case "skills.setEnabled":
-      return handleSetEnabled(request.name, request.enabled);
-    case "skills.fetch":
-      return handleFetch(request.url);
-    case "skills.review":
-      return guarded(() => reviewSkill(request.name));
-    case "skills.discard":
-      return guarded(() => {
-        discardSkill(request.name);
-        return { name: request.name };
-      });
+    case "skills.list": case "skills.setEnabled": case "skills.fetch": case "skills.review": case "skills.discard": return skillsRequest(request);
+    case "shelf.pageText": {
+      const vault = requireVault();
+      if ("failure" in vault) return vault.failure;
+      return bookPageText(vault.vault, request.course, request.from, request.to);
+    }
     case "update.check": case "update.download": case "update.install":
       return { ok: false, code: "unknown", error: "更新请求只能由主进程处理。" };
     default:
@@ -109,7 +96,8 @@ type HandlerOnlyKind =
   | "skills.fetch"
   | "skills.review"
   | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily"
-  | "update.check" | "update.download" | "update.install";
+  | "update.check" | "update.download" | "update.install"
+  | "shelf.pageText";
 
 /** Requests that call a skill script and need a configured vault. */
 type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;
@@ -210,41 +198,3 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
   }
 }
 
-/** Toggle a skill; enabling a pending skill first moves it into `skills/`. */
-async function handleSetEnabled(name: string, enabled: boolean): Promise<DataResponse> {
-  try {
-    if (enabled) promotePendingSkill(name);
-    const current = readSettings();
-    const disabled = new Set(current.disabledSkills);
-    if (enabled) disabled.delete(name);
-    else disabled.add(name);
-    const next = writeSettings({ disabledSkills: [...disabled] });
-    return { ok: true, data: normalizeDesktopSettings(next) };
-  } catch (error) {
-    return failureOf(error);
-  }
-}
-
-/** Clone a skill repo into the pending area; never enables it. */
-async function handleFetch(url: string): Promise<DataResponse> {
-  try {
-    return { ok: true, data: await fetchSkill(url) };
-  } catch (error) {
-    return failureOf(error);
-  }
-}
-
-/** Run a synchronous skill operation, turning a throw into a failure response. */
-function guarded(run: () => unknown): DataResponse {
-  try {
-    return { ok: true, data: run() };
-  } catch (error) {
-    return failureOf(error);
-  }
-}
-
-/** Convert a thrown error into a failure response, keeping a `SkillError`'s code. */
-function failureOf(error: unknown): DataResponse {
-  if (error instanceof SkillError) return { ok: false, code: error.code, error: error.message };
-  return { ok: false, code: "unknown", error: error instanceof Error ? error.message : String(error) };
-}
