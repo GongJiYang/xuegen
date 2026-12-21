@@ -142,10 +142,10 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
           <b>{mapStrings.title}</b>
           <span className="bear-sp-sub">{view.summary}</span>
         </header>
-        <nav className="bear-sp-tabs" aria-label={mapStrings.title}>
+        <nav className="bear-tabs bear-sp-tabs" aria-label={mapStrings.title}>
           <button
             type="button"
-            className={`bear-sp-tab${tab === "subjects" ? " is-on" : ""}`}
+            className={`bear-tab bear-sp-tab${tab === "subjects" ? " is-on" : ""}`}
             aria-current={tab === "subjects" ? "page" : undefined}
             onClick={() => {
               setTab("subjects");
@@ -156,7 +156,7 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
           </button>
           <button
             type="button"
-            className={`bear-sp-tab${tab === "route" ? " is-on" : ""}`}
+            className={`bear-tab bear-sp-tab${tab === "route" ? " is-on" : ""}`}
             aria-current={tab === "route" ? "page" : undefined}
             onClick={() => {
               setTab("route");
@@ -226,7 +226,7 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
                       <button
                         key={node.key}
                         type="button"
-                        className="bear-map-chip"
+                        className={`bear-chip bear-map-chip${node.id !== null && node.id === selected ? " is-on" : ""}`}
                         data-state={node.state}
                         data-selected={node.id !== null && node.id === selected ? "" : undefined}
                         data-related={related.has(node.key) ? "" : undefined}

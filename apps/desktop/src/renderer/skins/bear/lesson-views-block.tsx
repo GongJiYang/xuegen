@@ -25,7 +25,7 @@ export function LessonViewsBlock() {
               />
               <span className="bear-lv-name">
                 {view.name}
-                {prefs.view === view.id && <span className="bear-pill">{lessonViewStrings.default}</span>}
+                {prefs.view === view.id && <span className="bear-chip bear-chip--quiet bear-pill">{lessonViewStrings.default}</span>}
               </span>
               <span className="bear-lv-desc">{view.description}</span>
               {view.canDisable && (

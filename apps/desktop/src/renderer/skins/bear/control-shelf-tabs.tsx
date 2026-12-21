@@ -19,7 +19,7 @@ export function ShelfTabs(props: ControlPanelProps) {
   return (
     <>
       <div
-        className="bear-cp-tabs"
+        className="bear-tabs bear-cp-tabs"
         role="tablist"
         aria-label={strings.panel.blockShelf}
         onKeyDown={(event) => {
@@ -33,7 +33,7 @@ export function ShelfTabs(props: ControlPanelProps) {
           role="tab"
           aria-selected={tab === "books"}
           tabIndex={tab === "books" ? 0 : -1}
-          className={`bear-cp-tab${tab === "books" ? " is-on" : ""}`}
+          className={`bear-tab bear-cp-tab${tab === "books" ? " is-on" : ""}`}
           onClick={() => setTab("books")}
         >
           {s.tabBooks}
@@ -43,7 +43,7 @@ export function ShelfTabs(props: ControlPanelProps) {
           role="tab"
           aria-selected={tab === "papers"}
           tabIndex={tab === "papers" ? 0 : -1}
-          className={`bear-cp-tab${tab === "papers" ? " is-on" : ""}`}
+          className={`bear-tab bear-cp-tab${tab === "papers" ? " is-on" : ""}`}
           onClick={() => setTab("papers")}
         >
           {s.tabPapers(inbox)}

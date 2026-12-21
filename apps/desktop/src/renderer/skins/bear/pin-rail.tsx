@@ -202,7 +202,7 @@ export function PinRail({ pin, pane }: { pin: PinBoard; pane: RefObject<HTMLElem
         <div className="bear-pin-chipwrap">
           <button
             type="button"
-            className="bear-pin-chip"
+            className="bear-chip bear-pin-chip"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >

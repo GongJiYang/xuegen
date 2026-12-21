@@ -37,7 +37,7 @@ export function AskIntro(props: AskIntroProps) {
                 <button
                   key={suggestion}
                   type="button"
-                  className="bear-ask-chip"
+                  className="bear-chip bear-ask-chip"
                   onClick={() => onAsk(suggestion)}
                 >
                   {suggestion}

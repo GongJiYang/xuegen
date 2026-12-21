@@ -49,7 +49,7 @@ export function DomainStrip({
     <button
       key={subject.id}
       type="button"
-      className={`bear-ds-chip${subject.pages === 0 ? " is-empty" : ""}`}
+      className={`bear-chip bear-ds-chip${subject.pages === 0 ? " is-empty" : ""}`}
       onClick={() => onOpen(subject.id, subject.title)}
     >
       {subject.title}
@@ -71,7 +71,7 @@ export function DomainStrip({
           rest.length > 0 && (
             <button
               type="button"
-              className="bear-ds-chip is-more"
+              className="bear-chip bear-ds-chip is-more"
               aria-expanded={false}
               onClick={() => setOpen(true)}
             >

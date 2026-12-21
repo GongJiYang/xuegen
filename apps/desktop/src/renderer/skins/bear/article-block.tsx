@@ -70,7 +70,7 @@ export function ArticleBlock({
               <Markdown markdown={p} terms={marks?.sets[i] ?? null} index={marks?.index ?? null} />
               <button
                 type="button"
-                className="bear-article-p-ask"
+                className="bear-chip bear-article-p-ask"
                 onClick={(event) => {
                   event.stopPropagation();
                   onAsk?.(i);
@@ -81,7 +81,7 @@ export function ArticleBlock({
               {count > 0 && (
                 <button
                   type="button"
-                  className="bear-pill bear-article-p-mark"
+                  className="bear-chip bear-pill bear-article-p-mark"
                   onClick={(event) => {
                     event.stopPropagation();
                     onAsk?.(i);
@@ -149,7 +149,7 @@ export function ArticleBlock({
             )}
             {isVerdict(check.status) && (
               <div className="bear-article-check-result">
-                <span className="bear-pill" data-status={check.status}>
+                <span className="bear-chip bear-chip--quiet bear-pill" data-status={check.status}>
                   {articleStrings.verdict[check.status]}
                 </span>
                 <Markdown markdown={check.feedback ?? ""} />

@@ -16,7 +16,7 @@ export function LessonChips({ actions, streaming }: { actions: ComposerProps["le
     <span className="bear-clessons">
       {actions.map((action) => {
         const hover = { title: action.hint };
-        const className = action.label.startsWith(AHEAD_LABEL) ? "bear-clesson is-go" : "bear-clesson";
+        const className = action.label.startsWith(AHEAD_LABEL) ? "bear-chip bear-clesson is-go" : "bear-chip bear-clesson";
         return action.options.length > 0 ? (
           <span key={action.label} className="bear-csplit">
             <button type="button" className={`${className} is-main`} disabled={streaming} onClick={action.run} {...hover}>
