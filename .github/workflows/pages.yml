@@ -9,6 +9,8 @@ on:
     branches: [desktop]
     paths:
       - "docs/wiki/**"
+      - "apps/desktop/src/renderer/skins/**"
+      - "apps/desktop/scripts/ui-catalog/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -50,6 +52,7 @@ jobs:
       - name: 构建文档
         run: |
           set -euo pipefail
+          (cd apps/desktop && npm ci && npm run ui-catalog)
           cd docs/wiki
           npm ci
           npm run build

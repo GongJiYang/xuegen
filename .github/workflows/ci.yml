@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run ui-catalog:check
+      - run: npm run ui-catalog
       - run: npm test
       - run: npm run build
 
@@ -52,7 +52,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: docs/wiki/package-lock.json
+          cache-dependency-path: |
+            docs/wiki/package-lock.json
+            apps/desktop/package-lock.json
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm run ui-catalog
+        working-directory: apps/desktop
       - run: npm ci
       - run: npm test
       - run: npm run build

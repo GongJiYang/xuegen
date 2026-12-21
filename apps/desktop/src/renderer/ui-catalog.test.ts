@@ -11,6 +11,8 @@ import { scanTsx } from "../../scripts/ui-catalog/scan-tsx.mjs";
 import { buildInventory } from "../../scripts/ui-catalog/build.mjs";
 // @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
 import { screenOf } from "../../scripts/ui-catalog/screens.mjs";
+// @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
+import { parseArgs } from "../../scripts/ui-catalog/args.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = here;
@@ -145,6 +147,16 @@ describe("buildInventory", () => {
     expect(group.spread["border-radius"]).toEqual(["继承"]);
     expect(screenOf("skins/bear/canvas-view.tsx")).toBe("上课画布");
     expect(screenOf("skins/bear/unknown-file.tsx")).toBe("其它");
+  });
+});
+
+describe("parseArgs", () => {
+  it("默认输出路径，--out 覆盖，缺值报错", () => {
+    expect(parseArgs([], "/default/inventory.json")).toEqual({ out: "/default/inventory.json" });
+    expect(parseArgs(["--out", "/tmp/catalog.json"], "/default/inventory.json")).toEqual({
+      out: "/tmp/catalog.json",
+    });
+    expect(() => parseArgs(["--out"], "/default/inventory.json")).toThrow();
   });
 });
 
