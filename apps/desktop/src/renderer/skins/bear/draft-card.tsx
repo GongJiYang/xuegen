@@ -93,13 +93,13 @@ export function DraftCard({ card, panel }: { card: DraftCardView; panel: DraftsP
       <div className="bear-draft-acts">
         <button
           type="button"
-          className="bear-btn-primary"
+          className="bear-btn bear-btn-primary"
           disabled={busy || card.problems.length > 0}
           onClick={() => panel.onAccept(card.slug, card.fits ? card.recommended : picked)}
         >
           {card.acceptLabel}
         </button>
-        <button type="button" className="bear-btn-secondary" onClick={edit}>
+        <button type="button" className="bear-btn bear-btn-secondary" onClick={edit}>
           {s.edit}
         </button>
         <button type="button" className="bear-cp-link" disabled={busy} onClick={() => panel.onDrop(card.slug)}>

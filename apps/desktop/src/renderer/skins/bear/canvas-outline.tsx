@@ -157,7 +157,7 @@ export const CanvasOutline = memo(function CanvasOutline({
           {total !== null && shown < total && (
             <>
               <p className="bear-canvas-ol-left">{canvasStrings.left(total - shown)}</p>
-              <button type="button" className="bear-btn" disabled={writing} onClick={onGenerate}>
+              <button type="button" className="bear-btn bear-btn-ghost" disabled={writing} onClick={onGenerate}>
                 {writing ? canvasStrings.writing : canvasStrings.generate}
               </button>
             </>

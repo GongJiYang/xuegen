@@ -49,14 +49,14 @@ export function ReadingCard({ node }: { node: ReadingNode }): ReactElement {
             {askControl !== null && (
               <button
                 type="button"
-                className="bear-btn"
+                className="bear-btn bear-btn-secondary"
                 disabled={added.has(item.url)}
                 onClick={() => add(item)}
               >
                 {added.has(item.url) ? s.added : s.add}
               </button>
             )}
-            <button type="button" className="bear-btn bear-ri-quiet" onClick={() => open(item.url)}>
+            <button type="button" className="bear-btn bear-btn-ghost" onClick={() => open(item.url)}>
               {s.open}
             </button>
           </div>

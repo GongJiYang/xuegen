@@ -11,7 +11,7 @@ export function ContextButton({ contextUsage }: { contextUsage: ContextUsageView
   const percent = contextUsage.percent === null ? null : Math.min(100, Math.max(0, contextUsage.percent));
   return (
     <Popover>
-      <PopoverTrigger className="bear-btn">{contextUsage.label}</PopoverTrigger>
+      <PopoverTrigger className="bear-btn bear-btn-ghost">{contextUsage.label}</PopoverTrigger>
       <PopoverPortal>
         <PopoverContent className="bear-pop" align="end" sideOffset={6}>
           <p>{contextUsage.detail}</p>

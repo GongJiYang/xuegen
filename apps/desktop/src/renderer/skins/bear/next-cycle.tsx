@@ -14,7 +14,7 @@ export function NextCycleBanner({ view }: { view: NextCycleView }) {
   return (
     <div className="bear-nc-banner">
       <span>{view.banner}</span>
-      <button type="button" className="bear-btn-primary" onClick={view.onOpen}>
+      <button type="button" className="bear-btn bear-btn-primary" onClick={view.onOpen}>
         {text.open}
       </button>
     </div>
@@ -62,10 +62,10 @@ function Steps({ wizard }: { wizard: NextCycleWizardView }) {
         {wizard.state === "ready" && wizard.error === null && <Step wizard={wizard} />}
       </div>
       <div className="bear-nc-btns">
-        <button type="button" className="bear-btn" onClick={wizard.onBack}>
+        <button type="button" className="bear-btn bear-btn-ghost" onClick={wizard.onBack}>
           {wizard.step === 0 ? text.cancel : text.back}
         </button>
-        <button type="button" className="bear-btn-primary" disabled={!wizard.canNext} onClick={wizard.onNext}>
+        <button type="button" className="bear-btn bear-btn-primary" disabled={!wizard.canNext} onClick={wizard.onNext}>
           {last ? text.submit : text.next}
         </button>
       </div>

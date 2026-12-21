@@ -135,7 +135,7 @@ export function ArticleBlock({
                   </button>
                   <button
                     type="button"
-                    className="bear-btn-primary"
+                    className="bear-btn bear-btn-primary"
                     disabled={check.draft.trim() === ""}
                     onClick={() => article.checks.submit(card.n, question)}
                   >
@@ -166,7 +166,7 @@ export function ArticleBlock({
         <footer className="bear-article-foot">
           <button
             type="button"
-            className="bear-btn-primary bear-article-next"
+            className="bear-btn bear-btn-primary bear-article-next"
             disabled={article.writing}
             onClick={article.next}
           >

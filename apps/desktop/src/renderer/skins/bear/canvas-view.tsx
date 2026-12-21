@@ -258,7 +258,7 @@ export function CanvasView({
         />
         <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
         <div className="bear-canvas-tools">
-          <button type="button" className="bear-btn-primary" disabled={article.writing} onClick={article.next}>
+          <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing} onClick={article.next}>
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
           </button>
           <span className="bear-canvas-zoom">

@@ -55,7 +55,7 @@ function AddForm(props: {
             setDuplicate(false);
           }}
         />
-        <button type="submit" className="bear-btn-primary">
+        <button type="submit" className="bear-btn bear-btn-primary">
           {routineStrings.add}
         </button>
       </form>

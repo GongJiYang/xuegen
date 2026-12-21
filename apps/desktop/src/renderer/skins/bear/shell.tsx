@@ -163,12 +163,12 @@ export function Shell(props: ShellProps) {
           <>
             <ContextButton contextUsage={contextUsage} />
             {props.planbook !== null && (
-              <button type="button" className="bear-btn" onClick={props.onToggleChat}>
+              <button type="button" className="bear-btn bear-btn-ghost" onClick={props.onToggleChat}>
                 {props.chatLabel ?? (props.chatOpen ? strings.planbook.chatHide : strings.planbook.chatShow)}
               </button>
             )}
             {hasDrawer && (
-              <button type="button" className="bear-btn" onClick={() => onDrawerOpenChange(!open)}>
+              <button type="button" className="bear-btn bear-btn-ghost" onClick={() => onDrawerOpenChange(!open)}>
                 {strings.topBar.coursesAndPlans}
               </button>
             )}

@@ -58,12 +58,12 @@ export function CourseMenu({ slug, name, pending, onStop }: CourseMenuProps) {
             <p className="bear-sr-note">{courseStopStrings.dialogBody1}</p>
             <p className="bear-sr-note">{courseStopStrings.dialogBody2}</p>
             <div className="bear-sr-actions">
-              <button type="button" className="bear-btn" autoFocus onClick={() => setDialog(false)}>
+              <button type="button" className="bear-btn bear-btn-ghost" autoFocus onClick={() => setDialog(false)}>
                 {courseStopStrings.cancel}
               </button>
               <button
                 type="button"
-                className="bear-btn-primary"
+                className="bear-btn bear-btn-primary"
                 disabled={pending !== null}
                 onClick={() => {
                   onStop(slug);

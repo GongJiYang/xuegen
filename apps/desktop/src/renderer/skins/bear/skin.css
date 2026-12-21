@@ -33,9 +33,11 @@
   /* 字号与行高成对 */
   --fs-1: 12px; --lh-1: 16px; --fs-2: 14px; --lh-2: 20px; --fs-3: 16px; --lh-3: 24px;
   --fs-4: 18px; --lh-4: 26px; --fs-6: 24px; --lh-6: 30px;
+  --fs-1b: 13px; --lh-1b: 18px;
   /* 间距、圆角 */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
-  --r-1: 4px; --r-2: 8px;
+  --r-1: 4px; --r-2: 8px; --r-3: 16px; --r-pill: 999px;
+  --dur-1: 120ms; --ease-out: ease-out;
   --paper: var(--gray-1);
   --shell-bg: #ebebe8;
   --pane: #ffffff;
@@ -157,33 +159,24 @@
   opacity: 1;
   color: var(--gray-8);
 }
-[data-skin="bear"] .bear-bar button:hover,
-[data-skin="bear"] .bear-btn:hover {
+[data-skin="bear"] .bear-bar button:hover {
   color: var(--ink);
 }
-[data-skin="bear"] .bear-btn-accent {
-  color: var(--accent-11);
-}
-[data-skin="bear"] .bear-btn-accent:hover {
-  color: var(--accent-11);
-  text-decoration: underline;
-}
+/* 基础件 · 按钮 */
+[data-skin="bear"] .bear-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:28px; padding:0 10px; border-radius:var(--r-2); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:500; white-space:nowrap; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-btn--md { height:32px; padding:0 14px; font-size:var(--fs-1b); line-height:var(--lh-1b); }
+[data-skin="bear"] .bear-btn:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; }
 /* The one solid button in a panel. Text uses --card so it flips to dark on the dark theme's light blue. */
-[data-skin="bear"] .bear-btn-primary {
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--r-1);
-  background: var(--accent-11);
-  color: var(--card);
-  font-weight: 500;
-}
-[data-skin="bear"] .bear-btn-primary:not(:disabled):hover {
-  background: var(--gray-12);
-  color: var(--card);
-}
-[data-skin="bear"] .bear-btn-primary:disabled {
-  background: var(--gray-4);
-  color: var(--gray-8);
-}
+[data-skin="bear"] .bear-btn-primary { background:var(--accent-11); color:var(--card); }
+[data-skin="bear"] .bear-btn-primary:not(:disabled):hover { background:var(--gray-12); color:var(--card); }
+[data-skin="bear"] .bear-btn-primary:disabled { background:var(--gray-4); color:var(--gray-8); }
+[data-skin="bear"] .bear-btn-secondary { border:1px solid var(--rule); color:var(--ink); }
+[data-skin="bear"] .bear-btn-secondary:not(:disabled):hover { background:var(--gray-3); border-color:var(--gray-8); }
+[data-skin="bear"] .bear-btn-secondary:disabled { border-color:var(--hairline); }
+[data-skin="bear"] .bear-btn-ghost { color:var(--soft); }
+[data-skin="bear"] .bear-btn-ghost:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-btn-accent { color:var(--accent-11); }
+[data-skin="bear"] .bear-btn-accent:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }
 
 /* The column: about 40 characters of body text (42em minus padding), centred; notices sit on top of the thread. */
 [data-skin="bear"] .bear-col {
@@ -865,13 +858,9 @@
 [data-skin="bear"] .bear-art-where { margin:2px 0 0; font-size:12px; color:var(--soft); }
 [data-skin="bear"] .bear-art-ask { margin:10px 0 0; font-size:13px; }
 [data-skin="bear"] .bear-art-acts { display:flex; gap:8px; margin-top:6px; }
-[data-skin="bear"] .bear-art .bear-btn { height:28px; padding:0 12px; border-radius:14px; border:1px solid var(--hairline); background:none; font-size:12px; }
-[data-skin="bear"] .bear-art .bear-btn.bear-ri-quiet { border-color:transparent; color:var(--soft); }
 [data-skin="bear"] .bear-dgm { margin:12px 0; border:1px solid var(--hairline); border-radius:14px; overflow:hidden; background:var(--card); }
 [data-skin="bear"] .bear-dgm > header { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--hairline); font-size:12px; color:var(--soft); }
 [data-skin="bear"] .bear-dgm > header b { color:var(--ink); font-size:13px; }
-[data-skin="bear"] .bear-dgm .bear-btn { height:26px; padding:0 10px; border-radius:13px; border:0; background:none; font-size:12px; color:var(--soft); }
-[data-skin="bear"] .bear-dgm .bear-btn:hover:not(:disabled) { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-dgm-body { padding:12px; overflow-x:auto; }
 [data-skin="bear"] .bear-dgm-body svg { display:block; margin:0 auto; }
 [data-skin="bear"] .bear-dlg.bear-dgm-dlg { width:min(1200px, calc(100vw - 48px)); padding:0; background:var(--card); }
@@ -1125,18 +1114,6 @@
 [data-skin="bear"] [data-slot="skills-install"] input {
   flex: 1 1 auto;
   min-width: 0;
-}
-[data-skin="bear"] .bear-btn-secondary {
-  flex: none;
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--gray-7);
-  border-radius: var(--r-1);
-  color: var(--gray-12);
-}
-[data-skin="bear"] .bear-btn-secondary:not(:disabled):hover {
-  background: var(--gray-4);
-  border-color: var(--gray-8);
-  color: var(--gray-12);
 }
 [data-skin="bear"] .bear-tabpanels .bear-skill-list li {
   padding: 0;
@@ -6058,7 +6035,7 @@
 [data-skin="bear"] .bear-sp-krowline:hover { background:var(--gray-3); }
 [data-skin="bear"] .bear-sp-krowline.is-on { background:var(--accent-3); }
 [data-skin="bear"] .bear-sp-krow { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr); gap:var(--sp-2); width:100%; text-align:left; font-size:var(--fs-2); line-height:var(--lh-2); color:var(--ink); }
-[data-skin="bear"] .bear-sp-krowline .bear-btn { min-height:24px; padding:0 4px; font-size:12px; line-height:16px; white-space:nowrap; color:var(--soft); }
+[data-skin="bear"] .bear-sp-krowline .bear-btn { min-height:24px; height:24px; padding:0 6px; }
 [data-skin="bear"] .bear-sp-ktitle { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-skin="bear"] .bear-sp-cite { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-1); line-height:var(--lh-2); color:var(--soft); }
 [data-skin="bear"] .bear-sp-cite.is-warn { color:var(--warn-text); }
@@ -6264,7 +6241,6 @@
 [data-skin="bear"] .bear-dlg.bear-ri { width:min(600px, calc(100vw - 2 * var(--sp-5))); padding:0; display:flex; flex-direction:column; }
 [data-skin="bear"] .bear-ri-head { display:flex; align-items:center; gap:12px; padding:18px 24px 12px; }
 [data-skin="bear"] .bear-ri-grow { flex:1; }
-[data-skin="bear"] .bear-ri-quiet { border:0; color:var(--soft); }
 [data-skin="bear"] .bear-ri-drop { margin:4px 24px 0; height:130px; border:1.5px dashed var(--hairline); border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--soft); font-size:13px; }
 [data-skin="bear"] .bear-ri-drop > b { color:var(--ink); font-size:15px; font-weight:500; }
 [data-skin="bear"] .bear-ri-drop[data-over] { border-color:var(--accent-9); background:var(--accent-3); }
@@ -6323,9 +6299,8 @@
 [data-skin="bear"] .bear-rf-preview { margin:0; padding:12px 14px; border-radius:12px; background:var(--gray-3); font-size:13px; line-height:21px; }
 [data-skin="bear"] .bear-rf-written { margin:16px 24px; font-size:14px; }
 @media (max-width: 900px) { [data-skin="bear"] .bear-rf-list { width:200px; } }
-[data-skin="bear"] .bear-ri .bear-btn, [data-skin="bear"] .bear-rf .bear-btn, [data-skin="bear"] .bear-mr-banner .bear-btn { height:32px; padding:0 14px; border-radius:16px; border:1px solid var(--hairline); background:none; font-size:13px; white-space:nowrap; flex:none; }
-[data-skin="bear"] .bear-ri .bear-btn.bear-ri-quiet, [data-skin="bear"] .bear-rf .bear-btn.bear-ri-quiet, [data-skin="bear"] .bear-mr-banner .bear-btn.bear-ri-quiet { border-color:transparent; color:var(--soft); }
-[data-skin="bear"] .bear-ri .bear-btn-primary, [data-skin="bear"] .bear-rf .bear-btn-primary { height:32px; padding:0 16px; border-radius:16px; font-size:13px; white-space:nowrap; flex:none; }
+[data-skin="bear"] .bear-ri .bear-btn, [data-skin="bear"] .bear-rf .bear-btn, [data-skin="bear"] .bear-mr-banner .bear-btn { flex:none; }
+[data-skin="bear"] .bear-ri .bear-btn-primary, [data-skin="bear"] .bear-rf .bear-btn-primary { flex:none; }
 [data-skin="bear"] .bear-ri-foot .bear-ri-note { flex:1; min-width:0; }
 @media (max-width: 1100px) {
   [data-skin="bear"] .bear-mr-row { grid-template-columns:48px minmax(0,1fr) 120px; }
@@ -6621,8 +6596,6 @@
 [data-skin="bear"] .bear-reading-meta { margin:2px 0 0; font-size:12px; color:var(--soft); }
 [data-skin="bear"] .bear-reading-why { margin:2px 0 0; font-size:13px; line-height:20px; }
 [data-skin="bear"] .bear-reading-acts { display:flex; gap:8px; margin-top:6px; }
-[data-skin="bear"] .bear-reading .bear-btn { height:28px; padding:0 12px; border-radius:14px; border:1px solid var(--hairline); background:none; font-size:12px; }
-[data-skin="bear"] .bear-reading .bear-btn.bear-ri-quiet { border-color:transparent; color:var(--soft); }
 [data-skin="bear"] .bear-keys { padding: 0 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--hairline); }
 [data-skin="bear"] .bear-keys .bear-keys-head { display: flex; align-items: baseline; gap: 8px; padding-top: 4px; }
 [data-skin="bear"] .bear-keys .bear-keys-head b { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--ink); }
@@ -6657,9 +6630,6 @@
 [data-skin="bear"] .bear-keys .bear-keys-testrow, [data-skin="bear"] .bear-keys .bear-keys-formfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; line-height: 18px; }
 [data-skin="bear"] .bear-keys .bear-keys-formfoot { margin-top: 12px; }
 [data-skin="bear"] .bear-keys .bear-keys-btn { height: 30px; padding: 0 13px; border-radius: 15px; font-size: 13px; line-height: 28px; white-space: nowrap; }
-[data-skin="bear"] .bear-keys .bear-btn-primary { color: var(--card); }
-[data-skin="bear"] .bear-keys .bear-btn-primary:disabled { color: var(--gray-8); }
-[data-skin="bear"] .bear-keys .bear-btn-secondary { color: var(--ink); }
 [data-skin="bear"] .bear-keys .bear-keys-models { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); }
 [data-skin="bear"] .bear-keys .bear-keys-model { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; }
 [data-skin="bear"] .bear-keys .bear-keys-model input { accent-color: var(--ink); }
@@ -7150,7 +7120,6 @@
 [data-skin="bear"] .bear-canvas-handle:hover { width: 12px; height: 12px; }
 [data-skin="bear"] .bear-canvas[data-moving] .bear-canvas-handle { opacity: 0; visibility: hidden; pointer-events: none; }
 [data-skin="bear"] .bear-canvas-tools { position: absolute; top: 12px; right: 16px; display: flex; gap: 10px; align-items: center; z-index: 5; font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); }
-[data-skin="bear"] .bear-canvas-tools .bear-btn-primary { height: 28px; padding: 0 12px; border-radius: 8px; white-space: nowrap; }
 [data-skin="bear"] .bear-canvas-float {
   position: absolute;
   z-index: 6;

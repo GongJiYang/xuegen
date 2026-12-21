@@ -191,16 +191,16 @@ export function RouteReview({
         )}
         <span className="bear-ri-grow" />
         {api.askText() !== null && (
-          <button type="button" className="bear-btn bear-ri-quiet" disabled={api.busy} onClick={() => api.reread()}>
+          <button type="button" className="bear-btn bear-btn--md bear-btn-ghost" disabled={api.busy} onClick={() => api.reread()}>
             {s.reread}
           </button>
         )}
-        <button type="button" className="bear-btn" disabled={api.busy} onClick={onClose}>
+        <button type="button" className="bear-btn bear-btn--md bear-btn-secondary" disabled={api.busy} onClick={onClose}>
           {s.keep}
         </button>
         <button
           type="button"
-          className="bear-btn-primary"
+          className="bear-btn bear-btn-primary bear-btn--md"
           disabled={!view.canAccept || api.busy}
           onClick={() => api.accept()}
         >

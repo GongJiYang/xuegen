@@ -102,7 +102,7 @@ export function SkillsPanel({
           />
           <button
             type="button"
-            className="bear-btn-secondary"
+            className="bear-btn bear-btn-secondary"
             onClick={() => {
               if (url.trim()) onFetch(url.trim());
               setUrl("");

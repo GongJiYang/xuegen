@@ -27,7 +27,7 @@ export function DiagramDialog({
               </RadixDialog.Title>
               {kind !== null && <span>{diagramStrings.kind(kind)}</span>}
               <span className="bear-ri-grow" />
-              <button type="button" className="bear-btn bear-ri-quiet" onClick={onClose}>
+              <button type="button" className="bear-btn bear-btn-ghost" onClick={onClose}>
                 {diagramStrings.close}
               </button>
             </header>

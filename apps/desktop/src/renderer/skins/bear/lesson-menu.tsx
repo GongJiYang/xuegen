@@ -91,12 +91,12 @@ export function SelfReportDialog({ open, lessons, checked, menu, onClose }: Self
           </ul>
           <p className="bear-sr-later">{t.later}</p>
           <div className="bear-sr-actions">
-            <button type="button" className="bear-btn" onClick={onClose}>
+            <button type="button" className="bear-btn bear-btn-ghost" onClick={onClose}>
               {t.cancel}
             </button>
             <button
               type="button"
-              className="bear-btn-primary"
+              className="bear-btn bear-btn-primary"
               disabled={ids.length === 0}
               onClick={() => {
                 menu.onSelfReport(first.slug, first.name, ids);

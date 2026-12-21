@@ -60,7 +60,7 @@ function PickBody({ api }: { api: RouteImport }): ReactElement {
       <div className="bear-ri-pasterow">
         <button
           type="button"
-          className="bear-btn-primary"
+          className="bear-btn bear-btn-primary bear-btn--md"
           disabled={paste.trim() === ""}
           onClick={() => api.pick({ text: paste })}
         >
@@ -131,7 +131,7 @@ export function RouteImportDialog({
             </RadixDialog.Title>
             {reviewing && <span className="bear-ri-sub">{phase.view.sub}</span>}
             <span className="bear-ri-grow" />
-            <button type="button" className="bear-btn bear-ri-quiet" onClick={onClose}>
+            <button type="button" className="bear-btn bear-btn--md bear-btn-ghost" onClick={onClose}>
               {s.close}
             </button>
           </div>
@@ -143,14 +143,14 @@ export function RouteImportDialog({
               {phase.step !== "failed" && <span className="bear-ri-note">{s.readingFoot}</span>}
               <span className="bear-ri-grow" />
               {phase.step === "failed" && (
-                <button type="button" className="bear-btn" onClick={api.reset}>
+                <button type="button" className="bear-btn bear-btn--md bear-btn-secondary" onClick={api.reset}>
                   {s.changeFile}
                 </button>
               )}
               {onAskControl !== null && ask !== null && (
                 <button
                   type="button"
-                  className="bear-btn bear-ri-quiet"
+                  className="bear-btn bear-btn--md bear-btn-ghost"
                   onClick={() => {
                     onAskControl(ask);
                     onClose();
@@ -160,7 +160,7 @@ export function RouteImportDialog({
                 </button>
               )}
               {phase.step === "reading" && (
-                <button type="button" className="bear-btn bear-ri-quiet" onClick={api.reset}>
+                <button type="button" className="bear-btn bear-btn--md bear-btn-ghost" onClick={api.reset}>
                   {s.cancel}
                 </button>
               )}

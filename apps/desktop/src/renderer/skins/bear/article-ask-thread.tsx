@@ -55,7 +55,7 @@ export function AskThread({
         }}
       />
       <div className="bear-article-ask-actions">
-        <button type="button" className="bear-btn-primary" disabled={busy || draft.trim() === ""} onClick={send}>
+        <button type="button" className="bear-btn bear-btn-primary" disabled={busy || draft.trim() === ""} onClick={send}>
           {articleStrings.askSend}
         </button>
       </div>

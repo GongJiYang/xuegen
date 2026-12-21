@@ -17,7 +17,7 @@ export function ChangesBanner({ changes }: { changes: PlanChangesView }) {
         {changes.undo !== null && changes.undo.status !== "undone" && (
           <button
             type="button"
-            className="bear-btn"
+            className="bear-btn bear-btn-ghost"
             disabled={changes.undo.status === "undoing"}
             onClick={changes.onUndo}
           >
