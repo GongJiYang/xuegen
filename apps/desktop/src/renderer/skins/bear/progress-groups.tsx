@@ -60,7 +60,7 @@ export function Materials({
     <div className="bear-pg-mats">
       <button
         type="button"
-        className="bear-pg-mats-toggle"
+        className="bear-link bear-link--soft bear-pg-mats-toggle"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
@@ -79,7 +79,7 @@ export function Materials({
                     <span className="bear-pg-title">{item.title}</span>
                     <span className="bear-pg-meta">{strings.progress.materialNote(item.role, item.status)}</span>
                     {onPlan && item.mark === "none" && (
-                      <button type="button" className="bear-link bear-link-accent" onClick={() => onPlan(item.title)}>
+                      <button type="button" className="bear-link" onClick={() => onPlan(item.title)}>
                         {strings.plan.planMaterial}
                       </button>
                     )}
@@ -176,7 +176,7 @@ export function GroupedProgress({
                     </span>
                   ) : (
                     onPlanMaterial && (
-                      <button type="button" className="bear-link bear-link-accent" onClick={() => onPlanMaterial(row.subjectName)}>
+                      <button type="button" className="bear-link" onClick={() => onPlanMaterial(row.subjectName)}>
                         {strings.plan.planMaterial}
                       </button>
                     )

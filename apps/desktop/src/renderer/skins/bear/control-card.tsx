@@ -167,7 +167,7 @@ function Row({
           {row.side && (
             <button
               type="button"
-              className="bear-cc-side"
+              className="bear-link bear-cc-side"
               disabled={busy}
               onClick={() => onAction({ ...row, action: row.side!.action })}
             >
@@ -220,7 +220,7 @@ export function ControlCard({
       <section className="bear-cc" aria-label={view.headline}>
         <div className="bear-cc-head">
           <span className="bear-cc-title">{view.headline}</span>
-          <button type="button" className="bear-cc-ask" disabled={busy} onClick={onAskBrief}>
+          <button type="button" className="bear-link bear-link--md bear-cc-ask" disabled={busy} onClick={onAskBrief}>
             {strings.control.card.askBrief}
           </button>
         </div>
@@ -299,7 +299,7 @@ export function ControlCard({
         {error && <p className="bear-cc-error">{error}</p>}
       </section>
       {older && (
-        <button type="button" className="bear-cc-older" onClick={older.onToggle}>
+        <button type="button" className="bear-link bear-link--soft bear-cc-older" onClick={older.onToggle}>
           {older.label}
         </button>
       )}

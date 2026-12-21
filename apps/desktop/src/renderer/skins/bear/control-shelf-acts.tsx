@@ -33,7 +33,7 @@ export function ModeMenu({
   const s = shelfReadingStrings;
   if (!open) {
     return (
-      <button type="button" className={triggerClass ?? "bear-cp-link"} onClick={() => setOpen(true)}>
+      <button type="button" className={triggerClass ?? "bear-link bear-link--md"} onClick={() => setOpen(true)}>
         {triggerLabel ?? strings.panel.bookMode}
       </button>
     );
@@ -72,12 +72,12 @@ export function ModeMenu({
         >
           {s.ok}
         </button>
-        <button type="button" className="bear-cp-link" onClick={() => setOpen(false)}>
+        <button type="button" className="bear-link bear-link--md" onClick={() => setOpen(false)}>
           {s.cancel}
         </button>
         <button
           type="button"
-          className="bear-cp-link"
+          className="bear-link bear-link--md"
           onClick={() => {
             setOpen(false);
             onAsk(changePacePrompt(book));

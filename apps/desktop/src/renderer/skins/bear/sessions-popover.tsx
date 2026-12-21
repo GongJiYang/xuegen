@@ -79,7 +79,7 @@ function OpenCourses({ rows, onOpen }: { rows: OpenCourseRow[]; onOpen(slug: str
       {other.length > 0 && (
         <button
           type="button"
-          className="bear-sessions-more"
+          className="bear-link bear-sessions-more"
           aria-expanded={more}
           onClick={() => setMore(!more)}
         >
@@ -99,7 +99,7 @@ function OtherSessions({ view, onPick }: { view: OtherSessionsView; onPick(file:
   const [open, setOpen] = useState(false);
   return (
     <section className="bear-sessions-others">
-      <button type="button" className="bear-sessions-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="bear-link bear-sessions-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {otherSessionsStrings.toggle(view.count)} {open ? "▾" : "▸"}
       </button>
       {open &&
@@ -149,7 +149,7 @@ export function SessionsButton({
         <PopoverContent className="bear-sessions" align="start" sideOffset={6}>
           <div className="bear-sessions-head">
             <span className="bear-sessions-title">{strings.sessions.title}</span>
-            <button type="button" className="bear-sessions-new" onClick={sessions.onNew}>
+            <button type="button" className="bear-link bear-link--md bear-sessions-new" onClick={sessions.onNew}>
               {strings.sessions.newSession}
             </button>
           </div>

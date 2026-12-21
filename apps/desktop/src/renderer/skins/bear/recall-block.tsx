@@ -56,7 +56,7 @@ export function RecallBlock({
                     {openDomain === null ? (
                       panel.recallMore(group.more)
                     ) : (
-                      <button type="button" className="bear-cp-link" onClick={openDomain}>
+                      <button type="button" className="bear-link" onClick={openDomain}>
                         {panel.recallMore(group.more)}
                       </button>
                     )}
@@ -66,7 +66,7 @@ export function RecallBlock({
             )}
             {openDomain !== null && (
               <p className="bear-cp-recall-foot">
-                <button type="button" className="bear-cp-link" onClick={openDomain}>
+                <button type="button" className="bear-link" onClick={openDomain}>
                   {panel.recallDomain(group.name)}
                 </button>
               </p>

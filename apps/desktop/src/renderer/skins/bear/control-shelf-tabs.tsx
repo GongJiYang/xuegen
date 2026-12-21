@@ -58,7 +58,7 @@ export function ShelfTabs(props: ControlPanelProps) {
             {nav !== null && (
               <>
                 {" · "}
-                <button type="button" className="bear-cp-link" onClick={() => nav.openChat()}>
+                <button type="button" className="bear-link" onClick={() => nav.openChat()}>
                   {s.askControlLink}
                 </button>
               </>

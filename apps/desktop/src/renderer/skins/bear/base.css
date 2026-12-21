@@ -130,3 +130,13 @@
 [data-skin="bear"] .bear-tab { height:32px; padding:0 10px; margin-bottom:-1px; border-bottom:2px solid transparent; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1b); white-space:nowrap; }
 [data-skin="bear"] .bear-tab:not(:disabled):hover { color:var(--ink); }
 [data-skin="bear"] .bear-tab[aria-selected="true"], [data-skin="bear"] .bear-tab.is-on { color:var(--ink); border-bottom-color:var(--ink); }
+
+/* 基础件 · 文字链 */
+[data-skin="bear"] .bear-link { display:inline-flex; align-items:center; gap:4px; padding:0; border:0; background:none; color:var(--accent-11); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:500; white-space:nowrap; cursor:pointer; text-decoration:none; transition: color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-link:not(:disabled):hover { color:var(--accent-11); text-decoration:underline; text-underline-offset:2px; }
+[data-skin="bear"] .bear-link--soft { color:var(--soft); font-weight:400; }
+[data-skin="bear"] .bear-link--soft:not(:disabled):hover { color:var(--ink); }
+[data-skin="bear"] .bear-link--md { font-size:var(--fs-1b); line-height:var(--lh-1b); }
+[data-skin="bear"] .bear-link--inherit { font-size:inherit; line-height:inherit; }
+[data-skin="bear"] .bear-link:disabled { color:var(--faint); cursor:not-allowed; text-decoration:none; }
+[data-skin="bear"] .bear-link:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:2px; }

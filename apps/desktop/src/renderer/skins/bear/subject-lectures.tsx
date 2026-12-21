@@ -91,7 +91,7 @@ function LessonRow(props: {
           <span>{raw.label}</span>
           <button
             type="button"
-            className="bear-lx-open"
+            className="bear-link bear-lx-open"
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();

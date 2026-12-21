@@ -80,10 +80,10 @@ function NewCardForm({
         />
       </label>
       <div className="bear-actions">
-        <button type="button" className="bear-link" onClick={() => onDone(null)}>
+        <button type="button" className="bear-link bear-link--soft" onClick={() => onDone(null)}>
           {strings.cards.cancel}
         </button>
-        <button type="button" className="bear-link bear-link-accent" disabled={!ready} onClick={save}>
+        <button type="button" className="bear-link" disabled={!ready} onClick={save}>
           {strings.cards.add}
         </button>
       </div>
@@ -112,7 +112,7 @@ export function CardsPanel({ cards, anki, onAdd, onRetryAnki }: CardsPanelProps)
         ) : (
           <>
             <span>{strings.cards.ankiNotRunning}</span>
-            <button type="button" className="bear-link" onClick={onRetryAnki}>
+            <button type="button" className="bear-link bear-link--soft" onClick={onRetryAnki}>
               {strings.cards.retry}
             </button>
           </>
@@ -143,7 +143,7 @@ export function CardsPanel({ cards, anki, onAdd, onRetryAnki }: CardsPanelProps)
             <span>{strings.cards.decksCaption}</span>
             <button
               type="button"
-              className="bear-link"
+              className="bear-link bear-link--soft"
               aria-expanded={creating}
               onClick={() => {
                 setSavedDeck(null);

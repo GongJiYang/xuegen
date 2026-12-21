@@ -48,7 +48,7 @@ export function ShelfList({
             <p className="bear-shelf-group-h">
               <b>{group.title}</b>
               {id !== null && nav !== null && (
-                <button type="button" className="bear-cp-link" onClick={() => nav.openSubject(id)}>
+                <button type="button" className="bear-link" onClick={() => nav.openSubject(id)}>
                   {s.subjectLink}
                 </button>
               )}
@@ -103,7 +103,7 @@ function ShelfLine({
         {nav?.openBook && (
           <button
             type="button"
-            className="bear-cp-link bear-shelf-open"
+            className="bear-link bear-link--md bear-shelf-open"
             onClick={() => nav.openBook!(item.row.slug, item.row.short)}
           >
             {bookStrings.open}
@@ -142,7 +142,7 @@ function ShelfLine({
         <small>{row.line}</small>
       </span>
       {row.readMode === "proxy" && lastDigest !== null && (
-        <button type="button" className="bear-cp-link" onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}>
+        <button type="button" className="bear-link bear-link--md" onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}>
           {s.digestView}
         </button>
       )}
@@ -165,7 +165,7 @@ function ShelfLine({
       {nav?.openBook && (
         <button
           type="button"
-          className="bear-cp-link bear-shelf-open"
+          className="bear-link bear-link--md bear-shelf-open"
           onClick={() => nav.openBook!(row.slug, row.short)}
         >
           {bookStrings.open}
@@ -203,7 +203,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
   const panel = strings.panel;
   if (!open) {
     return (
-      <button type="button" className="bear-cp-link" onClick={() => setOpen(true)}>
+      <button type="button" className="bear-link" onClick={() => setOpen(true)}>
         {panel.shelfAdd}
       </button>
     );
@@ -295,7 +295,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         <button type="button" className="bear-btn bear-btn-primary" onClick={submit}>
           {r.formSendBook}
         </button>
-        <button type="button" className="bear-cp-link" onClick={close}>
+        <button type="button" className="bear-link" onClick={close}>
           {f.cancel}
         </button>
       </p>

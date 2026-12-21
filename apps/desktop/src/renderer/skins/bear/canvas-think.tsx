@@ -81,13 +81,13 @@ export function CanvasThink({
               />
               <button
                 type="button"
-                className="bear-link"
+                className="bear-link bear-link--soft bear-link--md"
                 disabled={check.hinting}
                 onClick={() => article.checks.hint(n, question)}
               >
                 {articleStrings.hint}
               </button>
-              <button type="button" className="bear-link" onClick={() => article.checks.skip(n, question)}>
+              <button type="button" className="bear-link bear-link--soft bear-link--md" onClick={() => article.checks.skip(n, question)}>
                 {articleStrings.skip}
               </button>
               <button

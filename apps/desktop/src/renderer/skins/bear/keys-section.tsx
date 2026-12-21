@@ -64,12 +64,12 @@ export function KeysSection(): ReactElement {
         migrated === null && (
           <p className="bear-keys-banner">
             {keysStrings.migrateAsk(overview.plainCount)}
-            <button type="button" className="bear-cp-link" onClick={() => void migrate()}>
+            <button type="button" className="bear-link" onClick={() => void migrate()}>
               {keysStrings.migrateYes}
             </button>
             <button
               type="button"
-              className="bear-cp-link bear-keys-quiet"
+              className="bear-link bear-link--soft"
               onClick={() => setMigrateHidden(true)}
             >
               {keysStrings.migrateNo}
@@ -87,7 +87,7 @@ export function KeysSection(): ReactElement {
         </p>
       )}
       {overview === null ? (
-        <button type="button" className="bear-keys-add" disabled onClick={() => setFormFor("new")}>
+        <button type="button" className="bear-link bear-keys-add bear-link--md" disabled onClick={() => setFormFor("new")}>
           {keysStrings.add}
         </button>
       ) : (
@@ -126,7 +126,7 @@ export function KeysSection(): ReactElement {
                   <div className="bear-keys-acts">
                     <button
                       type="button"
-                      className="bear-cp-link"
+                      className="bear-link"
                       disabled={testingId !== null}
                       onClick={() => void testRow(row.id)}
                     >
@@ -134,14 +134,14 @@ export function KeysSection(): ReactElement {
                     </button>
                     <button
                       type="button"
-                      className="bear-cp-link"
+                      className="bear-link"
                       onClick={() => setFormFor(row.id)}
                     >
                       {keysStrings.edit}
                     </button>
                     <button
                       type="button"
-                      className="bear-cp-link bear-keys-quiet"
+                      className="bear-link bear-link--soft"
                       onClick={() => setConfirmFor(row.id)}
                     >
                       {keysStrings.remove}
@@ -175,7 +175,7 @@ export function KeysSection(): ReactElement {
           ) : (
             <button
               type="button"
-              className="bear-keys-add"
+              className="bear-link bear-keys-add bear-link--md"
               disabled={overview.available === false}
               onClick={() => setFormFor("new")}
             >
@@ -204,7 +204,7 @@ export function KeysSection(): ReactElement {
                 {tavilyTail === "" ? (
                   <button
                     type="button"
-                    className="bear-cp-link"
+                    className="bear-link"
                     onClick={() => setTavilyOpen(true)}
                   >
                     {keysStrings.tavilyFill}
@@ -213,14 +213,14 @@ export function KeysSection(): ReactElement {
                   <>
                     <button
                       type="button"
-                      className="bear-cp-link"
+                      className="bear-link"
                       onClick={() => setTavilyOpen(true)}
                     >
                       {keysStrings.edit}
                     </button>
                     <button
                       type="button"
-                      className="bear-cp-link bear-keys-quiet"
+                      className="bear-link bear-link--soft"
                       onClick={() => void setTavily(null)}
                     >
                       {keysStrings.remove}

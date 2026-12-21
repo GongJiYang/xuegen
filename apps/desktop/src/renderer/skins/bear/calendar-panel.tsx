@@ -66,7 +66,7 @@ function DayDetail({
     <div className="bear-mcal-detail">
       <div className="bear-mcal-detail-head">
         <span className="bear-mcal-detail-title">{dayTitle(date)}</span>
-        <button type="button" className="bear-link bear-link-accent" onClick={() => onEditDay(date)}>
+        <button type="button" className="bear-link" onClick={() => onEditDay(date)}>
           {day?.note ? strings.calendar.editNote : strings.calendar.writeNote}
         </button>
       </div>
@@ -201,15 +201,15 @@ export function CalendarPanel({
       <div className="bear-mcal-head">
         <span className="bear-mcal-month">{strings.calendar.monthTitle(year ?? 0, monthNumber ?? 0)}</span>
         <span className="bear-mcal-nav">
-          <button type="button" className="bear-link" aria-label={strings.calendar.prevMonth} onClick={onPrevMonth}>
+          <button type="button" className="bear-link bear-link--soft" aria-label={strings.calendar.prevMonth} onClick={onPrevMonth}>
             ‹
           </button>
           {onToday && (
-            <button type="button" className="bear-link" onClick={onToday}>
+            <button type="button" className="bear-link bear-link--soft" onClick={onToday}>
               {strings.calendar.today}
             </button>
           )}
-          <button type="button" className="bear-link" aria-label={strings.calendar.nextMonth} onClick={onNextMonth}>
+          <button type="button" className="bear-link bear-link--soft" aria-label={strings.calendar.nextMonth} onClick={onNextMonth}>
             ›
           </button>
         </span>

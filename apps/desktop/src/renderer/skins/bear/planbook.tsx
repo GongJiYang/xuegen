@@ -158,7 +158,7 @@ function WeekView({
                     <button type="button" onClick={() => onOpenDay(day.date)}>
                       {strings.planbook.ankiToday(day.ankiDue)}
                     </button>
-                    <button type="button" className="bear-pb-link" onClick={onOpenAnki}>
+                    <button type="button" className="bear-link bear-pb-link" onClick={onOpenAnki}>
                       {strings.planbook.ankiOpen}
                     </button>
                   </span>

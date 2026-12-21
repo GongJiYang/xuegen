@@ -229,7 +229,7 @@ export function TermPopover({
       <div className="acts">
         <button
           type="button"
-          className="bear-cp-link"
+          className="bear-link"
           onClick={() => {
             actions?.openPage(info);
             if (activeRef.current !== null) activeRef.current.removeAttribute("data-open");
@@ -240,7 +240,7 @@ export function TermPopover({
         >
           {termStrings.openPage}
         </button>
-        <button type="button" className="bear-cp-link" onClick={() => actions?.ask(info)}>
+        <button type="button" className="bear-link" onClick={() => actions?.ask(info)}>
           {termStrings.ask}
         </button>
       </div>

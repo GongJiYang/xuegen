@@ -120,7 +120,7 @@ export function ArticleBlock({
                 <div className="bear-article-check-actions">
                   <button
                     type="button"
-                    className="bear-link"
+                    className="bear-link bear-link--inherit"
                     disabled={check.hinting}
                     onClick={() => article.checks.hint(card.n, question)}
                   >
@@ -128,7 +128,7 @@ export function ArticleBlock({
                   </button>
                   <button
                     type="button"
-                    className="bear-link"
+                    className="bear-link bear-link--inherit"
                     onClick={() => article.checks.skip(card.n, question)}
                   >
                     {articleStrings.skip}

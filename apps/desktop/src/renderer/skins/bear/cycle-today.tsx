@@ -38,7 +38,7 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
           {focus.carriedFrom && <p className="bear-cy-carried">{strings.cycle.carried(focus.carriedFrom)}</p>}
           <button
             type="button"
-            className="bear-link bear-link-accent"
+            className="bear-link"
             disabled={!agentReady}
             onClick={() => onStudyCourse(focus.lesson.course)}
           >
@@ -59,7 +59,7 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
                 <span className="bear-cy-text">{strings.cycle.verifyRow(row.name, row.done, row.total)}</span>
                 <button
                   type="button"
-                  className="bear-link bear-link-accent"
+                  className="bear-link"
                   disabled={!agentReady}
                   onClick={() => onVerifyCourse(row.slug)}
                 >
@@ -130,7 +130,7 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
             </span>
             <button
               type="button"
-              className="bear-link bear-link-accent"
+              className="bear-link"
               disabled={!agentReady}
               onClick={() => onStudyCourse(aux.lesson.course)}
             >

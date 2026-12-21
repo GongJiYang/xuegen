@@ -158,13 +158,13 @@ export function WeekControls(props: ControlPanelProps) {
       </span>
       <span className="bear-cp-meta">{props.label}</span>
       <span className="bear-cp-nav">
-        <button type="button" className="bear-cp-link" onClick={props.onPrev}>
+        <button type="button" className="bear-link bear-link--md" onClick={props.onPrev}>
           {strings.planbook.paging[props.view].prev}
         </button>
-        <button type="button" className="bear-cp-link" disabled={props.todayDisabled} onClick={props.onToday}>
+        <button type="button" className="bear-link bear-link--md" disabled={props.todayDisabled} onClick={props.onToday}>
           {strings.planbook.paging[props.view].now}
         </button>
-        <button type="button" className="bear-cp-link" onClick={props.onNext}>
+        <button type="button" className="bear-link bear-link--md" onClick={props.onNext}>
           {strings.planbook.paging[props.view].next}
         </button>
       </span>

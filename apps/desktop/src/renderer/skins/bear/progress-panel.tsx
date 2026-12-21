@@ -211,10 +211,10 @@ function NewCourseForm({
       />
       <p className="bear-muted bear-reading-hint">{strings.progress.readingHints[reading]}</p>
       <div className="bear-actions">
-        <button type="button" className="bear-link" onClick={onCancel}>
+        <button type="button" className="bear-link bear-link--soft" onClick={onCancel}>
           {strings.progress.cancel}
         </button>
-        <button type="button" className="bear-link bear-link-accent" disabled={!title.trim()} onClick={submit}>
+        <button type="button" className="bear-link" disabled={!title.trim()} onClick={submit}>
           {placement ? strings.progress.placementSubmit : strings.progress.create}
         </button>
       </div>
@@ -336,7 +336,7 @@ function CourseRow({
               />
               <button
                 type="button"
-                className="bear-link bear-link-accent"
+                className="bear-link"
                 disabled={!change.trim()}
                 onClick={submitChange}
               >
@@ -347,13 +347,13 @@ function CourseRow({
           <div className="bear-actions">
             <button
               type="button"
-              className="bear-link"
+              className="bear-link bear-link--soft"
               aria-expanded={change !== null}
               onClick={() => setChange(change === null ? "" : null)}
             >
               {change === null ? strings.progress.editPlan : strings.progress.cancel}
             </button>
-            <button type="button" className="bear-link bear-link-accent" onClick={onStudy}>
+            <button type="button" className="bear-link" onClick={onStudy}>
               {started ? strings.progress.backToCourse : strings.progress.study}
             </button>
           </div>
@@ -392,7 +392,7 @@ export function ProgressPanel({
   const newCourseButton = (
     <button
       type="button"
-      className="bear-link"
+      className="bear-link bear-link--soft"
       aria-expanded={creating}
       onClick={() => {
         setDraft(null);

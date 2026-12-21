@@ -20,7 +20,7 @@ export function ChangeRow({ card, onUndo }: { card: ActivityCard; onUndo(cardId:
       {card.undo !== null && card.undo.status !== "undone" && (
         <button
           type="button"
-          className="bear-change-undo"
+          className="bear-link bear-change-undo"
           disabled={card.undo.status === "undoing"}
           onClick={() => onUndo(card.id)}
         >

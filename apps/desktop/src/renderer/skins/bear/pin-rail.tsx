@@ -72,7 +72,7 @@ export function PinDefs({
       {showJump && (
         <button
           type="button"
-          className="bear-pin-jump"
+          className="bear-link bear-link--soft bear-pin-jump"
           onClick={() => {
             jumpTo(pane, defs.messageId);
             onJump?.();
@@ -141,7 +141,7 @@ function Sections({
                   </li>
                 ))}
               </ol>
-              <button type="button" className="bear-pin-jump" onClick={() => jump(questions.messageId)}>
+              <button type="button" className="bear-link bear-link--soft bear-pin-jump" onClick={() => jump(questions.messageId)}>
                 {strings.chat.pinJumpQuestions}
               </button>
             </>
@@ -192,7 +192,7 @@ export function PinRail({ pin, pane }: { pin: PinBoard; pane: RefObject<HTMLElem
           <Sections pin={pin} pane={pane} />
           <button
             type="button"
-            className="bear-pin-collapse"
+            className="bear-link bear-pin-collapse"
             onClick={() => updateHidden(true)}
           >
             {navStrings.pinCollapse}
@@ -214,7 +214,7 @@ export function PinRail({ pin, pane }: { pin: PinBoard; pane: RefObject<HTMLElem
               {hidden && (
                 <button
                   type="button"
-                  className="bear-pin-expand"
+                  className="bear-link bear-pin-expand"
                   onClick={() => updateHidden(false)}
                 >
                   {navStrings.pinExpand}

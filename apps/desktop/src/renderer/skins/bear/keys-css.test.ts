@@ -10,10 +10,6 @@ const SELECTORS = new Set(
 );
 
 const REQUIRED = [
-  '[data-skin="bear"] .bear-keys .bear-cp-link',
-  '[data-skin="bear"] .bear-keys .bear-cp-link:hover',
-  '[data-skin="bear"] .bear-keys .bear-cp-link.bear-keys-quiet',
-  '[data-skin="bear"] .bear-keys .bear-cp-link.bear-keys-quiet:hover',
   '[data-skin="bear"] .bear-keys .bear-keys-row',
   '[data-skin="bear"] .bear-keys .bear-keys-input',
   '[data-skin="bear"] .bear-keys .bear-keys-seg button',
