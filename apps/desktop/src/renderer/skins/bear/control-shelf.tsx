@@ -238,7 +238,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         <label htmlFor="bear-addbook-book">{f.book}</label>
         <input
           id="bear-addbook-book"
-          className="bear-cp-input"
+          className="bear-input bear-cp-input"
           placeholder={f.bookPlaceholder}
           value={title}
           autoFocus
@@ -279,7 +279,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         <label htmlFor="bear-addbook-target">{f.target}</label>
         <input
           id="bear-addbook-target"
-          className="bear-cp-input"
+          className="bear-input bear-cp-input"
           placeholder={f.targetPlaceholder}
           value={target}
           onChange={(event) => setTarget(event.target.value)}

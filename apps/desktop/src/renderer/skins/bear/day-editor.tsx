@@ -20,6 +20,7 @@ export function DayEditor({ title, initialText, savePath, onSave, onCancel }: Da
       <div className="bear-daydlg" role="dialog" aria-label={title}>
         <h3>{title}</h3>
         <textarea
+          className="bear-textarea bear-textarea--body"
           aria-label={title}
           value={text}
           placeholder={strings.dayEditor.placeholder}

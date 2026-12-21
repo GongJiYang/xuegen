@@ -66,7 +66,7 @@ function ExtractForm({ extract }: { extract: ControlCardExtract }) {
       <label className="bear-cc-field">
         {card.extractPage}
         <input
-          className="bear-cc-input bear-cc-page"
+          className="bear-input bear-cc-input bear-cc-page"
           placeholder={extract.pages}
           value={page}
           onChange={(event) => setPage(event.target.value)}
@@ -75,7 +75,7 @@ function ExtractForm({ extract }: { extract: ControlCardExtract }) {
       <label className="bear-cc-field bear-cc-grow">
         {card.extractText}
         <textarea
-          className="bear-cc-input"
+          className="bear-textarea bear-cc-input"
           rows={2}
           autoFocus
           value={text}

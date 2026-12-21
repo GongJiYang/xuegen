@@ -45,7 +45,7 @@ export function ModelPicker({ models, current, onSelect, disabled }: ModelPicker
   const label = current ? current.name : strings.topBar.modelPlaceholder;
   return (
     <select
-      className="bear-model-select"
+      className="bear-input bear-model-select"
       aria-label={strings.topBar.modelTitle}
       value={value}
       disabled={disabled || models.length === 0}

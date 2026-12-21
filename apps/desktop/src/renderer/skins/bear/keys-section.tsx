@@ -231,7 +231,7 @@ export function KeysSection(): ReactElement {
               {tavilyOpen && (
                 <div className="bear-keys-inline">
                   <input
-                    className="bear-keys-input"
+                    className="bear-input bear-keys-input"
                     type="password"
                     autoComplete="off"
                     autoFocus

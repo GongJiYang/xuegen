@@ -73,7 +73,7 @@ function AskTab(props: {
         }}
       >
         <input
-          className="bear-sp-askinput"
+          className="bear-input bear-sp-askinput"
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder={placeholder}

@@ -68,7 +68,7 @@ export function CanvasThink({
             <div className="bear-think-row">
               <input
                 ref={inputRef}
-                className="bear-think-input"
+                className="bear-input bear-textarea--body bear-think-input"
                 placeholder={canvasStrings.thinkPlaceholder}
                 value={check.draft}
                 onChange={(event) => article.checks.setDraft(n, question, event.target.value)}

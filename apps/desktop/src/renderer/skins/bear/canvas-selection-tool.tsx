@@ -133,7 +133,7 @@ export function CanvasSelectionTool({
     >
       {asking ? (
         <input
-          className="bear-canvas-sel-ask"
+          className="bear-input bear-input--sm bear-canvas-sel-ask"
           aria-label={canvasStrings.selAsk}
           placeholder={canvasStrings.selAskPlaceholder}
           autoFocus

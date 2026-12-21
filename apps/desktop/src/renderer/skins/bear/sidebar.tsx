@@ -187,7 +187,7 @@ export function BearSidebar(props: {
         )}
         {!collapsed && creating && (
           <input
-            className="bear-side-folder-input"
+            className="bear-input bear-input--sm bear-side-folder-input"
             placeholder={navStrings.folderNamePlaceholder}
             value={draft}
             autoFocus

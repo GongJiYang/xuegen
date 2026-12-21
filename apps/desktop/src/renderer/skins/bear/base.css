@@ -140,3 +140,13 @@
 [data-skin="bear"] .bear-link--inherit { font-size:inherit; line-height:inherit; }
 [data-skin="bear"] .bear-link:disabled { color:var(--faint); cursor:not-allowed; text-decoration:none; }
 [data-skin="bear"] .bear-link:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:2px; }
+
+/* 基础件 · 输入框 */
+[data-skin="bear"] .bear-input { height:32px; padding:0 10px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--card); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1b); min-width:0; transition: border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-input--sm { height:28px; font-size:var(--fs-1); line-height:var(--lh-1); }
+[data-skin="bear"] .bear-input::placeholder, [data-skin="bear"] .bear-textarea::placeholder { color:var(--faint); }
+[data-skin="bear"] .bear-input:focus, [data-skin="bear"] .bear-textarea:focus { outline:2px solid var(--accent-4); outline-offset:0; border-color:var(--accent-9); }
+[data-skin="bear"] .bear-input:disabled, [data-skin="bear"] .bear-textarea:disabled { background:var(--gray-2); color:var(--faint); cursor:not-allowed; }
+[data-skin="bear"] .bear-textarea { padding:8px 10px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--gray-1); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-2); line-height:22px; resize:vertical; min-width:0; }
+[data-skin="bear"] select.bear-input { padding-right:28px; }
+[data-skin="bear"] .bear-textarea--body { font-family:var(--font-body); font-size:var(--bear-body-size); line-height:1.6; }

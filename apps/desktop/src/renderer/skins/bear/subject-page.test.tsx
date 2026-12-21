@@ -343,7 +343,7 @@ describe("科目页 问这门课", () => {
     const { container } = renderPage();
     await userEvent.click(screen.getByRole("button", { name: /问这门课/ }));
     const input = screen.getByPlaceholderText(askStrings.placeholder("离散数学"));
-    expect(input.className).toBe("bear-sp-askinput");
+    expect(input.className).toBe("bear-input bear-sp-askinput");
     expect(screen.getByText(subjectStrings.askIntro)).toBeTruthy();
     expect(container.querySelector(".bear-sp-askbox")).not.toBeNull();
     const send = screen.getByRole("button", { name: subjectStrings.askSend });
