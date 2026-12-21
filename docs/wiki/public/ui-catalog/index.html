@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="bear">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>界面样式目录 · 学根</title>
+<link rel="stylesheet" href="./skin.css">
+<link rel="stylesheet" href="./catalog.css">
+</head>
+<body>
+<div class="cat-missing" id="cat-missing" hidden>还没生成清单：在 apps/desktop 跑 npm run ui-catalog</div>
+<div class="cat-app" id="cat-app">
+  <nav class="cat-nav" id="cat-nav">
+    <div class="cat-nav-head">
+      <h1>界面样式目录</h1>
+      <button type="button" class="cat-nav-toggle" id="cat-nav-toggle" aria-expanded="false" aria-controls="cat-nav-body">目录 ▾</button>
+    </div>
+    <p class="cat-nav-sub">Bear · 由脚本生成</p>
+    <div class="cat-nav-body" id="cat-nav-body"></div>
+  </nav>
+  <main class="cat-main">
+    <div class="cat-top">
+      <input class="cat-search" id="cat-search" type="search" placeholder="搜类名、变量、动画，例如 bear-csend、--fs-1、rise" aria-label="搜类名、变量、动画">
+      <div class="cat-seg" id="cat-theme" role="group" aria-label="主题">
+        <button type="button" data-theme-choice="auto" class="cat-on">跟系统</button>
+        <button type="button" data-theme-choice="light">浅</button>
+        <button type="button" data-theme-choice="dark">深</button>
+      </div>
+      <div class="cat-seg" id="cat-state" role="group" aria-label="状态">
+        <button type="button" data-ui-state="normal" class="cat-on">常态</button>
+        <button type="button" data-ui-state="hover">悬停</button>
+        <button type="button" data-ui-state="disabled">禁用</button>
+      </div>
+    </div>
+    <div id="cat-content"></div>
+  </main>
+</div>
+<script src="./catalog.js"></script>
+</body>
+</html>

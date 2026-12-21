@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>界面样式目录 · 设计稿 12-21（#566）</title>
+<style>
+:root {
+  --gray-1:#fbfbfa;--gray-2:#f5f5f4;--gray-3:#efefee;--gray-4:#e8e8e7;--gray-5:#e1e1e0;--gray-6:#e6e6e4;--gray-7:#d9d9d6;--gray-8:#bcbcb8;--gray-11:#63635f;--gray-12:#1f2124;
+  --card:#fff;--accent-3:#e9f4fe;--accent-4:#d6ecfb;--accent-9:#1aa3ff;--accent-11:#0a65a0;--warn-9:#c98a12;--warn-11:#8a5a00;--done-11:#2f7a50;--danger:#b3261e;
+  --fs-1:12px;--lh-1:16px;--fs-2:14px;--lh-2:20px;--fs-3:16px;--lh-3:24px;--fs-4:18px;--lh-4:26px;
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
+  --r-1:4px;--r-2:8px;
+  --shell-bg:#ebebe8;--pane:#fff;--pane-2:#f3f3f1;--side-hi:var(--gray-4);
+  --ink:var(--gray-12);--soft:var(--gray-11);--rule:var(--gray-7);--hairline:var(--gray-6);
+  --font-ui:-apple-system,"PingFang SC",sans-serif;--font-mono:ui-monospace,"SF Mono",monospace;
+  /* 提议新增（灰色字标出） */
+  --fs-1b:13px;--r-3:16px;--r-pill:999px;
+  --dur-1:120ms;--dur-2:160ms;--dur-3:220ms;--dur-4:400ms;
+  --ease-out:ease-out;--ease-em:cubic-bezier(.2,.8,.2,1);
+  --shadow-1:0 1px 2px rgb(0 0 0/.06);--shadow-2:0 8px 24px rgb(0 0 0/.12);--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);
+  --mark:#fff4d6;--mark-ink:#8a5a00;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --gray-1:#161615;--gray-2:#1c1c1b;--gray-3:#232322;--gray-4:#2a2a29;--gray-5:#313130;--gray-6:#2e2e2c;--gray-7:#3e3e3b;--gray-8:#62625f;--gray-11:#a9a9a3;--gray-12:#ededeb;
+  --card:#1c1c1b;--shell-bg:#131314;--pane:#1e1f20;--pane-2:#282a2c;--side-hi:#2a2b2d;
+  --accent-3:#0f2a3d;--accent-4:#133a55;--accent-11:#6cc3ff;--warn-11:#e8b45a;--done-11:#6cc092;--danger:#f2766b;--mark:#3a2f12;--mark-ink:#e8b45a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --gray-1:#161615;--gray-2:#1c1c1b;--gray-3:#232322;--gray-4:#2a2a29;--gray-5:#313130;--gray-6:#2e2e2c;--gray-7:#3e3e3b;--gray-8:#62625f;--gray-11:#a9a9a3;--gray-12:#ededeb;
+  --card:#1c1c1b;--shell-bg:#131314;--pane:#1e1f20;--pane-2:#282a2c;--side-hi:#2a2b2d;
+  --accent-3:#0f2a3d;--accent-4:#133a55;--accent-11:#6cc3ff;--warn-11:#e8b45a;--done-11:#6cc092;--danger:#f2766b;--mark:#3a2f12;--mark-ink:#e8b45a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--shell-bg);color:var(--ink);font:var(--fs-2)/var(--lh-2) var(--font-ui)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+code,.mono{font-family:var(--font-mono);font-size:12px}
+
+/* 稿子外壳 */
+.memo{max-width:1180px;margin:16px auto;padding:16px 20px;background:var(--mark);color:var(--mark-ink);border-radius:12px;font-size:13px;line-height:20px}
+.memo b{color:var(--ink)}
+.memo ol{margin:6px 0 0;padding-left:20px}
+.app{max-width:1180px;margin:0 auto 40px;display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--pane);border-radius:16px;overflow:hidden;min-height:80vh}
+.memo,.spec,.lede{overflow-wrap:anywhere}
+@media (max-width:760px){.memo{margin:16px}.app{grid-template-columns:minmax(0,1fr);margin:0 16px 40px}.main{padding:16px}.nav{position:static!important;border-right:0!important;border-bottom:1px solid var(--hairline);max-height:none}.search{min-width:0;width:100%}}
+.nav{position:sticky;top:0;align-self:start;padding:16px 12px;border-right:1px solid var(--hairline);display:flex;flex-direction:column;gap:2px;max-height:100vh;overflow:auto}
+.nav h1{font-size:var(--fs-3);margin:0 0 4px 8px}
+.nav .sub{font-size:var(--fs-1);color:var(--soft);margin:0 0 12px 8px}
+.nav .grp{font-size:var(--fs-1);color:var(--soft);margin:12px 8px 4px}
+.nav a{display:flex;justify-content:space-between;padding:5px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px}
+.nav a:hover,.nav a.on{background:var(--side-hi)}
+.nav a span{color:var(--soft);font-size:var(--fs-1)}
+.main{padding:20px 28px 40px;min-width:0}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+.search{flex:1;min-width:200px;height:32px;border:1px solid var(--rule);border-radius:var(--r-2);background:var(--card);padding:0 10px;font:inherit;color:var(--ink)}
+.seg{display:inline-flex;background:var(--gray-3);border-radius:var(--r-2);padding:2px}
+.seg button{height:28px;padding:0 10px;border-radius:6px;font-size:var(--fs-1);color:var(--soft)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow-1)}
+h2{font-size:var(--fs-4);line-height:var(--lh-4);margin:32px 0 4px}
+h2:first-of-type{margin-top:4px}
+.lede{color:var(--soft);font-size:13px;margin:0 0 14px}
+.tag-new{font-size:11px;color:var(--warn-11);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}
+
+/* 一个件 = 一张卡 */
+.item{border:1px solid var(--hairline);border-radius:12px;margin:0 0 14px;overflow:hidden;background:var(--card)}
+.item-h{display:flex;align-items:baseline;gap:10px;padding:12px 16px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+.item-h b{font-size:var(--fs-3)}
+.item-h code{color:var(--accent-11)}
+.item-h .where{margin-left:auto;font-size:var(--fs-1);color:var(--soft)}
+.item-b{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0}
+@media (max-width:900px){.item-b{grid-template-columns:1fr}}
+.stage{padding:20px 16px;display:flex;flex-direction:column;gap:12px;background:var(--pane);border-right:1px solid var(--hairline)}
+.stage .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stage .lbl{width:64px;font-size:11px;color:var(--soft)}
+.spec{padding:12px 16px;font-size:var(--fs-1);line-height:18px}
+.spec table{width:100%;border-collapse:collapse}
+.spec td{padding:3px 0;vertical-align:top;border-bottom:1px dashed var(--hairline)}
+.spec td:first-child{color:var(--soft);width:96px;white-space:nowrap}
+.spec .used{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
+.spec .used span{background:var(--gray-3);border-radius:999px;padding:1px 8px}
+.spec .now{margin-top:10px;padding:8px 10px;background:var(--gray-2);border-radius:8px;color:var(--soft)}
+.spec .now b{color:var(--warn-11);font-weight:500}
+.spec .edit{margin-top:8px;color:var(--soft)}
+.spec .edit code{color:var(--ink)}
+
+/* 统一后的基础件（就是要落进 skin.css 的样子） */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:var(--font-ui);font-size:var(--fs-1);line-height:var(--lh-1);font-weight:500;white-space:nowrap;transition:background var(--dur-1) var(--ease-out),color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out)}
+.btn--sm{height:28px;padding:0 10px;border-radius:var(--r-2)}
+.btn--md{height:32px;padding:0 14px;border-radius:var(--r-2);font-size:var(--fs-1b)}
+.btn-primary{background:var(--accent-11);color:var(--card)}
+.btn-primary:hover,.btn-primary.is-hover{background:var(--gray-12)}
+.btn-secondary{border:1px solid var(--rule);color:var(--ink)}
+.btn-secondary:hover,.btn-secondary.is-hover{background:var(--gray-3);border-color:var(--gray-8)}
+.btn-ghost{color:var(--soft)}
+.btn-ghost:hover,.btn-ghost.is-hover{background:var(--gray-3);color:var(--ink)}
+.btn-link{height:auto!important;padding:0!important;color:var(--accent-11)}
+.btn-link:hover,.btn-link.is-hover{text-decoration:underline}
+.btn-link.soft{color:var(--soft)}
+.btn-icon{width:28px;padding:0!important;border-radius:50%!important;color:var(--soft);font-size:15px}
+.btn-icon.btn--md{width:32px}
+.btn-icon:hover,.btn-icon.is-hover{background:var(--gray-3);color:var(--ink)}
+.btn:disabled{background:var(--gray-4);color:var(--gray-8);border-color:transparent;cursor:not-allowed}
+.btn-link:disabled,.btn-ghost:disabled,.btn-icon:disabled{background:none}
+.btn:focus-visible{outline:2px solid var(--accent-9);outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:var(--r-pill);border:1px solid var(--rule);font-size:var(--fs-1);color:var(--soft)}
+.chip:hover,.chip.is-hover{color:var(--ink);background:var(--gray-3)}
+.chip.on{background:var(--accent-3);border-color:transparent;color:var(--accent-11)}
+.tabs{display:inline-flex;gap:2px;border-bottom:1px solid var(--hairline)}
+.tabs button{height:32px;padding:0 10px;font-size:var(--fs-1b);color:var(--soft);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);border-color:var(--ink)}
+.input{height:32px;padding:0 10px;border:1px solid var(--rule);border-radius:var(--r-2);background:var(--card);color:var(--ink);font:var(--fs-1b)/1 var(--font-ui);min-width:200px}
+.input:focus{outline:2px solid var(--accent-4);border-color:var(--accent-9)}
+.textarea{padding:8px 10px;border:1px solid var(--rule);border-radius:var(--r-2);background:var(--gray-1);color:var(--ink);font:var(--fs-2)/22px var(--font-ui);width:100%;min-height:64px;resize:vertical}
+.float{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border-radius:10px;background:color-mix(in srgb,var(--pane) 96%,transparent);border:1px solid var(--rule);box-shadow:var(--shadow-3);font-size:var(--fs-1)}
+.float .t{min-height:24px;padding:3px 8px;border-radius:6px;color:var(--soft)}
+.float .t:hover{background:var(--gray-3);color:var(--ink)}
+.float .sep{width:1px;height:16px;background:var(--rule)}
+.menu{width:200px;background:var(--card);border:1px solid var(--gray-6);border-radius:var(--r-2);box-shadow:var(--shadow-2);padding:4px}
+.menu button{display:flex;width:100%;padding:6px 10px;border-radius:6px;font-size:var(--fs-2);gap:8px}
+.menu button:hover{background:var(--gray-3)}
+.menu hr{border:0;height:1px;background:var(--hairline);margin:4px 0}
+.card{background:var(--card);border:1px solid var(--gray-6);border-radius:var(--r-2);padding:12px 16px;max-width:320px}
+.card-lg{border-radius:var(--r-3);background:var(--pane-2);border:0}
+
+/* 动画 */
+.anims{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.anim{border:1px solid var(--hairline);border-radius:12px;background:var(--card);padding:12px;display:flex;flex-direction:column;gap:8px}
+.anim .box{height:64px;border-radius:8px;background:var(--pane-2);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.anim .dot{width:72px;height:24px;border-radius:6px;background:var(--accent-9)}
+.anim .meta{font-size:var(--fs-1);color:var(--soft);line-height:18px}
+.anim .meta b{color:var(--ink);font-weight:500}
+.anim .from{font-size:11px;color:var(--warn-11)}
+@keyframes m-fade{from{opacity:0}to{opacity:1}}
+@keyframes m-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes m-slide{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}
+@keyframes m-pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes m-breathe{from{opacity:1}to{opacity:.35}}
+@keyframes m-shimmer{to{background-position:-200% 0}}
+@keyframes m-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes m-flash{from{background:rgb(26 163 255/.35)}to{background:transparent}}
+@keyframes m-spin{to{transform:rotate(360deg)}}
+.shim{background:linear-gradient(90deg,var(--gray-4) 25%,var(--gray-2) 50%,var(--gray-4) 75%);background-size:200% 100%}
+
+/* 变量 */
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sw div{border:1px solid var(--hairline);border-radius:8px;overflow:hidden;font-size:11px}
+.sw i{display:block;height:36px}
+.sw span{display:block;padding:4px 8px;color:var(--soft)}
+.scale-row{display:flex;align-items:baseline;gap:14px;padding:6px 0;border-bottom:1px dashed var(--hairline)}
+.scale-row .k{width:150px;font-size:var(--fs-1);color:var(--soft)}
+.scale-row .n{margin-left:auto;font-size:var(--fs-1);color:var(--soft)}
+.radii{display:flex;gap:12px;flex-wrap:wrap}
+.radii div{width:96px;height:56px;border:1px solid var(--rule);background:var(--pane-2);display:flex;align-items:flex-end;padding:4px 6px;font-size:11px;color:var(--soft)}
+
+/* 按界面查 */
+.screens{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px}
+@media (max-width:760px){.screens{grid-template-columns:1fr}}
+.screens .list button{display:flex;justify-content:space-between;width:100%;padding:6px 10px;border-radius:6px;font-size:13px}
+.screens .list button.on,.screens .list button:hover{background:var(--side-hi)}
+.screens .list button span{color:var(--soft);font-size:var(--fs-1)}
+.screens .detail{border:1px solid var(--hairline);border-radius:12px;padding:12px 16px;background:var(--card)}
+.screens .detail h3{margin:0 0 8px;font-size:var(--fs-3)}
+.screens .detail .k{font-size:var(--fs-1);color:var(--soft);margin:10px 0 4px}
+.screens .detail .pills{display:flex;flex-wrap:wrap;gap:4px}
+.screens .detail .pills span{font:12px var(--font-mono);background:var(--gray-3);border-radius:4px;padding:1px 6px}
+.screens .detail .pills span.base{background:var(--accent-3);color:var(--accent-11)}
+.screens .detail .pills span.old{text-decoration:line-through;color:var(--soft)}
+
+.decide{border:1px dashed var(--warn-9);border-radius:12px;padding:12px 16px;margin-top:28px;background:var(--pane)}
+.decide h2{margin-top:0}
+.decide li{margin:6px 0}
+.decide .rec{color:var(--done-11)}
+</style>
+</head>
+<body>
+
+<div class="memo">
+  <b>这是什么</b>：#566 的设计稿。下面整页就是要做出来的「界面样式目录」本身——左边按「基础件 / 动画 / 变量 / 按界面查」分；每个件一张卡：左边是真样子（可切深浅、悬停、禁用），右边是数值、<b>用在哪些界面</b>、<b>现在有几种不一致的写法</b>、<b>要单独改去哪一行</b>。数字取自 12-21 的摸底（133 个按钮类名、20 个动画、199 处写死的 px 字号）。
+  <ol>
+    <li>真页面里，「用在哪」「现在的写法」「去哪改」都由脚本从 <code>skin.css</code> + <code>skins/bear/*.tsx</code> 生成，CI 检查不过期，不手写。</li>
+    <li>统一后的数值<b>全部取现在最常用的值</b>，不另起风格；会有少数按钮大小变化 1–4px，合并前你在测试窗口按界面看。</li>
+    <li>页尾「要你定的」6 条，带推荐。</li>
+  </ol>
+</div>
+
+<div class="app">
+  <nav class="nav" id="nav">
+    <h1>界面样式目录</h1>
+    <p class="sub">Bear · 由脚本生成 · 12-21</p>
+    <div class="grp">基础件</div>
+    <a href="#btn" class="on">按钮 <span>133 → 6</span></a>
+    <a href="#chip">胶囊 / 标签页 <span>15 → 2</span></a>
+    <a href="#input">输入框 <span>30 → 2</span></a>
+    <a href="#float">浮条 / 菜单 <span>41 → 2</span></a>
+    <a href="#card">卡片 <span>188 → 3</span></a>
+    <div class="grp">动效</div>
+    <a href="#anim">动画 <span>20 → 9</span></a>
+    <a href="#trans">过渡时长 <span>7 → 4</span></a>
+    <div class="grp">变量</div>
+    <a href="#color">颜色</a>
+    <a href="#type">字号 <span>199 处写死</span></a>
+    <a href="#radius">圆角 / 阴影 <span>154 处写死</span></a>
+    <div class="grp">反查</div>
+    <a href="#screen">按界面查 <span>13 个界面</span></a>
+    <a href="#decide">要你定的 <span>6</span></a>
+  </nav>
+
+  <main class="main">
+    <div class="top">
+      <input class="search" placeholder="搜类名、变量、动画，例如 bear-csend、--fs-1、rise" id="q">
+      <div class="seg" id="theme"><button data-t="auto" class="on">跟系统</button><button data-t="light">浅</button><button data-t="dark">深</button></div>
+      <div class="seg" id="state"><button data-s="" class="on">常态</button><button data-s="is-hover">悬停</button><button data-s="disabled">禁用</button></div>
+    </div>
+
+    <h2 id="btn">按钮</h2>
+    <p class="lede">现在 133 个按钮类名，<b>56 个</b>的字号 / 高度靠继承所在容器（画布按钮变成正文大字就是这样来的）。统一成 6 种 × 两档高度：小 28px、中 32px，字体一律界面字体。</p>
+
+    <section class="item" data-k="bear-btn-primary 主按钮 csend ap-submit">
+      <div class="item-h"><b>主按钮</b><code>.bear-btn.bear-btn-primary</code><span class="where">一块面板里最多一个</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><span class="lbl">小 28</span><button class="btn btn--sm btn-primary sx">生成下一节</button><button class="btn btn--sm btn-primary sx">照这样建</button></div>
+          <div class="row"><span class="lbl">中 32</span><button class="btn btn--md btn-primary sx">开始上课</button><button class="btn btn--md btn-primary sx">提交 <kbd style="font-size:11px;opacity:.7">⌘↵</kbd></button></div>
+        </div>
+        <div class="spec">
+          <table>
+            <tr><td>高度 / 内边距</td><td>28 · 0 10px ｜ 32 · 0 14px</td></tr>
+            <tr><td>字号</td><td><code>--fs-1</code> 12 ｜ <code>--fs-1b</code> 13<span class="tag-new">新变量</span></td></tr>
+            <tr><td>圆角</td><td><code>--r-2</code> 8px</td></tr>
+            <tr><td>颜色</td><td>底 <code>--accent-11</code>，字 <code>--card</code>；悬停底 <code>--gray-12</code></td></tr>
+            <tr><td>过渡</td><td>底色 / 字色 <code>--dur-1</code> <code>--ease-out</code></td></tr>
+          </table>
+          <div class="used"><span>上课画布 2</span><span>课程会话 3</span><span>弹框 4</span><span>技能与设置 1</span><span>书房 1</span></div>
+          <div class="now">现在 6 种写法：<code>bear-btn-primary</code> <code>bear-csend</code> <code>bear-ap-submit</code> <code>bear-lx-go</code> <code>bear-think-send</code> <code>bear-up-btn</code> —— <b>高度 3 种（30/34/继承）、圆角 6 种、字号 2 种</b></div>
+          <div class="edit">全局改：<code>skin.css</code> 「基础件 · 按钮」一节 ｜ 单独改某处：页面给出选择器与行号，例 <code>.bear-canvas-tools .bear-btn-primary</code> → <code>skin.css:7153</code>（统一后删掉）</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="item" data-k="bear-btn-secondary 次按钮 pb-btn keys-btn">
+      <div class="item-h"><b>次按钮</b><code>.bear-btn.bear-btn-secondary</code><span class="where">主按钮旁边的「取消 / 换一个」</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><span class="lbl">小 28</span><button class="btn btn--sm btn-secondary sx">放回自动排</button><button class="btn btn--sm btn-secondary sx">恢复</button></div>
+          <div class="row"><span class="lbl">中 32</span><button class="btn btn--md btn-secondary sx">返回</button><button class="btn btn--md btn-secondary sx">测一下</button></div>
+        </div>
+        <div class="spec">
+          <table>
+            <tr><td>边框</td><td>1px <code>--rule</code>；悬停 <code>--gray-8</code>、底 <code>--gray-3</code></td></tr>
+            <tr><td>其余</td><td>同主按钮（尺寸、字号、圆角、过渡）</td></tr>
+          </table>
+          <div class="used"><span>课程会话 2</span><span>计划本 1</span><span>技能与设置 1</span><span>回收站 1</span><span>弹框 1</span></div>
+          <div class="now">现在 6 种：<b>字号 12/13/继承、高度 24/30/32/继承、圆角 12/15/16/4</b></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="item" data-k="bear-btn-ghost 无框按钮 lesson-card dgm">
+      <div class="item-h"><b>无框按钮</b><code>.bear-btn.bear-btn-ghost</code><span class="where">工具条、卡片底部的一排动作</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><span class="lbl">小 28</span><button class="btn btn--sm btn-ghost sx">放大</button><button class="btn btn--sm btn-ghost sx">存进概念页</button><button class="btn btn--sm btn-ghost sx">下课 ▾</button></div>
+        </div>
+        <div class="spec">
+          <table><tr><td>样子</td><td>无底无框，字 <code>--soft</code>；悬停底 <code>--gray-3</code>、字 <code>--ink</code></td></tr></table>
+          <div class="used"><span>课程会话 6</span><span>上课画布 3</span><span>总控今日卡 4</span></div>
+          <div class="now">现在是 <code>.bear-btn</code> 在各处被上下文改尺寸：<b>868（28/12）、873（26/12）、6061（24/12）、6326（32/13）、6624（28/12）</b>——统一后这 5 处删掉</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="item" data-k="bear-link 文字链 cp-link link-accent">
+      <div class="item-h"><b>文字链</b><code>.bear-link</code> <code>.bear-link.soft</code><span class="where">行内的「展开」「陪读 →」「详情 ▸」</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><button class="btn btn-link sx">陪读 →</button><button class="btn btn-link sx">开课 →</button><button class="btn btn-link soft sx">展开</button><button class="btn btn-link soft sx">重试</button></div>
+        </div>
+        <div class="spec">
+          <table>
+            <tr><td>字号</td><td>默认 <code>--fs-1</code>；放在正文行里用 <code>.bear-link--inherit</code> 跟正文走（唯一允许继承的）</td></tr>
+            <tr><td>颜色</td><td>强调 <code>--accent-11</code> ｜ 弱 <code>--soft</code>；悬停下划线</td></tr>
+          </table>
+          <div class="used"><span>总控今日卡 21</span><span>课程会话 14</span><span>科目页 9</span><span>书房 6</span><span>地图 4</span><span>其它 5</span></div>
+          <div class="now">现在 <b>59 个类名</b>，字号 12 / 13 / 14 / 继承四种混用</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="item" data-k="bear-btn-icon 图标按钮 cplus csend side-toggle study-hide">
+      <div class="item-h"><b>图标按钮</b><code>.bear-btn.bear-btn-icon</code><span class="where">只有图标、没有字（必须带 aria-label）</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><span class="lbl">小 28</span><button class="btn btn--sm btn-icon sx" aria-label="关闭">×</button><button class="btn btn--sm btn-icon sx" aria-label="更多">⋯</button><button class="btn btn--sm btn-icon sx" aria-label="收起">⇥</button></div>
+          <div class="row"><span class="lbl">中 32</span><button class="btn btn--md btn-icon sx" aria-label="添加">＋</button><button class="btn btn--md btn-icon btn-primary sx" aria-label="发送">↑</button></div>
+        </div>
+        <div class="spec">
+          <table><tr><td>尺寸</td><td>正方 28 / 32，圆形；图标字号 15px</td></tr></table>
+          <div class="used"><span>侧栏 6</span><span>输入框 2</span><span>学习栏 2</span><span>地图 2</span><span>上课画布 2</span></div>
+          <div class="now">现在 16 个：<b>图标字号 9 种、高度 10 种</b></div>
+        </div>
+      </div>
+    </section>
+
+    <h2 id="chip">胶囊 / 标签页</h2>
+    <section class="item" data-k="bear-chip pill ask-chip pin-chip sp-kp">
+      <div class="item-h"><b>胶囊</b><code>.bear-chip</code> <code>.bear-chip.on</code><span class="where">可选的小标签、术语、筛选</span></div>
+      <div class="item-b">
+        <div class="stage"><div class="row"><button class="chip sx">今日要点</button><button class="chip on sx">✓ 合一</button><button class="chip sx">问这句</button><button class="chip sx">#离散</button></div></div>
+        <div class="spec"><table><tr><td>尺寸</td><td>高 24，内边距 0 10px，全圆角，<code>--fs-1</code></td></tr></table>
+          <div class="now">现在 12 个：<b>字号 6 种（含 12.5px）、圆角 6 种</b>（<code>bear-ask-chip</code> <code>bear-pin-chip</code> <code>bear-pill</code> <code>bear-sp-kp</code> …合并）</div></div>
+      </div>
+    </section>
+    <section class="item" data-k="bear-tabs cp-tab sp-tab study-tab 标签页">
+      <div class="item-h"><b>标签页</b><code>.bear-tabs</code><span class="where">学习栏、科目页、设置的页签</span></div>
+      <div class="item-b">
+        <div class="stage"><div class="row"><div class="tabs"><button class="on">今日要点</button><button>检查理解 0/0</button><button>术语 3</button><button>这节课</button></div></div></div>
+        <div class="spec"><table><tr><td>尺寸</td><td>高 32，<code>--fs-1b</code>，选中下划线 2px</td></tr></table>
+          <div class="now">现在 3 个：<b>字号 13 / 14、高度 32 / 继承</b></div></div>
+      </div>
+    </section>
+
+    <h2 id="input">输入框</h2>
+    <section class="item" data-k="bear-input keys-input cc-input cp-input side-folder-input textarea">
+      <div class="item-h"><b>单行 / 多行</b><code>.bear-input</code> <code>.bear-textarea</code><span class="where">对话输入框（胶囊）单独保留</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><input class="input" placeholder="新文件夹名"><input class="input" placeholder="API 密钥" type="password"></div>
+          <textarea class="textarea" placeholder="写在线上的字，↵ 好"></textarea>
+        </div>
+        <div class="spec"><table>
+          <tr><td>单行</td><td>高 32，边 1px <code>--rule</code>，<code>--r-2</code>，底 <code>--card</code>，<code>--fs-1b</code>；聚焦描边 <code>--accent-9</code></td></tr>
+          <tr><td>多行</td><td>内边距 8 10，底 <code>--gray-1</code>，<code>--fs-2</code>/22</td></tr></table>
+          <div class="now">现在 30 个类名：<b>高度 28/30/32，边框色 3 种，底色 3 种，字号 12/13/14</b></div></div>
+      </div>
+    </section>
+
+    <h2 id="float">浮条 / 菜单</h2>
+    <section class="item" data-k="bear-canvas-float float 浮条 menu pop">
+      <div class="item-h"><b>浮条 · 菜单</b><code>.bear-float</code> <code>.bear-menu</code><span class="where">选字浮条、节点工具条、⋯ 菜单</span></div>
+      <div class="item-b">
+        <div class="stage">
+          <div class="row"><div class="float"><button class="t">新建节点</button><button class="t">提问这句</button><span class="sep"></span><button class="t">红</button><button class="t">删除</button></div></div>
+          <div class="row"><div class="menu"><button>改动记录…</button><button>撤销这一轮</button><hr><button style="color:var(--danger)">移到回收站</button></div></div>
+        </div>
+        <div class="spec"><table>
+          <tr><td>浮条</td><td>圆角 10，阴影 <code>--shadow-3</code><span class="tag-new">新变量</span>，按钮 24 高</td></tr>
+          <tr><td>菜单</td><td><code>--r-2</code>，阴影 <code>--shadow-2</code>，项 <code>--fs-2</code></td></tr></table>
+          <div class="now">画布的 <code>.bear-canvas-float</code> 改名 <code>.bear-float</code>，书房 / 侧栏的小菜单也用它；<b>黑色阴影现在写死 22 处</b></div></div>
+      </div>
+    </section>
+
+    <h2 id="card">卡片</h2>
+    <section class="item" data-k="bear-card cc ccard study 卡片">
+      <div class="item-h"><b>卡片 3 档</b><code>.bear-card</code> <code>.bear-card-lg</code><span class="where">内容卡 / 浮层大卡 / 对话输入胶囊</span></div>
+      <div class="item-b">
+        <div class="stage"><div class="row"><div class="card"><b>今日要点</b><div style="color:var(--soft);font-size:13px">合一：两个部分值的一致化</div></div><div class="card card-lg"><b>学习栏</b><div style="color:var(--soft);font-size:13px">圆角 16</div></div></div></div>
+        <div class="spec"><table><tr><td>圆角</td><td>8（内容卡）· 16（浮层 / 大卡）· 20（只给对话输入框）</td></tr></table>
+          <div class="now">现在圆角 10/12/14/16/20 混用；<code>.bear-study</code> 阴影在 5744 和 6003 重复写了两遍</div></div>
+      </div>
+    </section>
+
+    <h2 id="anim">动画</h2>
+    <p class="lede">20 个 <code>@keyframes</code> 里很多是同一件事：合并成 9 个。点卡片重播；系统开了「减少动态效果」时一律不动。</p>
+    <div class="anims" id="anims"></div>
+
+    <h2 id="trans">过渡时长</h2>
+    <p class="lede">现在 7 种时长（120/140/160/180/200/240/400ms）、4 种曲线。收成 4 档 + 2 条曲线，写成变量。</p>
+    <div class="item"><div class="spec">
+      <table>
+        <tr><td><code>--dur-1</code> 120ms</td><td>悬停变色、按钮按下（现在 16 处 120 + 5 处 140 并进来）</td></tr>
+        <tr><td><code>--dur-2</code> 160ms</td><td>淡出、侧栏展开（160 / 180）</td></tr>
+        <tr><td><code>--dur-3</code> 220ms</td><td>面板、卡片进入（200 / 220 / 240 / 260）</td></tr>
+        <tr><td><code>--dur-4</code> 400ms</td><td>进度条长度</td></tr>
+        <tr><td><code>--ease-out</code></td><td>默认（现在 21 处）</td></tr>
+        <tr><td><code>--ease-em</code></td><td>进入类的动画 <code>cubic-bezier(.2,.8,.2,1)</code>（motion 库那 4 个文件也改用同一条）</td></tr>
+      </table>
+    </div></div>
+
+    <h2 id="color">颜色</h2>
+    <p class="lede">颜色变量本来就齐（69 个）；只差阴影和少数写死的 <code>#fff</code> / <code>#c792ea</code>。</p>
+    <div class="sw" id="sw"></div>
+
+    <h2 id="type">字号</h2>
+    <p class="lede">199 处直接写 px：12px 98 处（就是 <code>--fs-1</code>），<b>13px 60 处没有对应变量</b>，14px 21 处，另有 12.5 / 15 / 17 / 18px。</p>
+    <div class="item"><div class="spec" style="padding:8px 16px">
+      <div class="scale-row"><span class="k"><code>--fs-1</code> 12/16</span><span style="font-size:12px">按钮、标签、旁注</span><span class="n">98 处可直接换</span></div>
+      <div class="scale-row"><span class="k"><code>--fs-1b</code> 13/18 <span class="tag-new">新</span></span><span style="font-size:13px">中按钮、标签页、输入框、侧栏行</span><span class="n">60 处</span></div>
+      <div class="scale-row"><span class="k"><code>--fs-2</code> 14/20</span><span style="font-size:14px">界面正文、菜单项</span><span class="n">21 处</span></div>
+      <div class="scale-row"><span class="k"><code>--fs-3</code> 16/24</span><span style="font-size:16px">小标题</span><span class="n">2 处</span></div>
+      <div class="scale-row"><span class="k"><code>--fs-4</code> 18/26</span><span style="font-size:18px">页标题</span><span class="n">3 处</span></div>
+      <div class="scale-row"><span class="k" style="color:var(--warn-11)">12.5 / 15 / 17 / 11</span><span style="color:var(--soft)">归到最近的一档</span><span class="n">14 处</span></div>
+      <div class="edit">正文（课文、回答）走 <code>--bear-body-size</code>，跟设置里的字号走，不在此列。</div>
+    </div></div>
+
+    <h2 id="radius">圆角 / 阴影</h2>
+    <div class="radii">
+      <div style="border-radius:4px"><code>--r-1</code> 4</div>
+      <div style="border-radius:8px"><code>--r-2</code> 8</div>
+      <div style="border-radius:16px"><code>--r-3</code> 16 新</div>
+      <div style="border-radius:999px;justify-content:center"><code>--r-pill</code></div>
+      <div style="border-radius:8px;box-shadow:var(--shadow-1)"><code>--shadow-1</code></div>
+      <div style="border-radius:8px;box-shadow:var(--shadow-2)"><code>--shadow-2</code></div>
+      <div style="border-radius:8px;box-shadow:var(--shadow-3)"><code>--shadow-3</code></div>
+    </div>
+    <p class="lede" style="margin-top:10px">现在 154 处写死圆角（10/12/6/999/14/8/16/3/2/4/7/20…），收成 4 档；22 处写死的黑色阴影收成 3 个变量，深色主题可以单独调深。</p>
+
+    <h2 id="screen">按界面查</h2>
+    <p class="lede">选一个界面，看它用了哪些件、变量、动画；划掉的是统一后要换掉的旧类名。想只改「上课画布」的按钮：在这里找到它的类名 → 点开看行号。</p>
+    <div class="screens"><div class="list" id="slist"></div><div class="detail" id="sdetail"></div></div>
+
+    <section class="decide" id="decide">
+      <h2>要你定的</h2>
+      <ol>
+        <li><b>目录页放哪？</b> A 文档站一页（脚本生成，静态，任何电脑都能看）；B 学根里开发用的页面（测试窗口打开，样式 100% 是真的）；C 两个都有。<span class="rec">推荐 A</span>：文档站已有「设计稿」页，样式直接引用 <code>skin.css</code> 同一份文件，CI 里生成；B 以后需要再加。</li>
+        <li><b>13px 要不要成为正式一档（<code>--fs-1b</code>）？</b> 60 处在用，侧栏行、标签页、输入框都是 13。<span class="rec">推荐要</span>——不然这 60 处要么变大要么变小，整体观感会变。</li>
+        <li><b>按钮圆角统一成 8px？</b> 现在主按钮 4px、画布 8px、对话里多是胶囊 14–17px。<span class="rec">推荐 8px</span>；胶囊形只给「胶囊」那一类。对话区「下课 ▾」这类现在是胶囊的会变成 8px 圆角。</li>
+        <li><b>加阴影变量 3 个（深色主题单独调深）？</b><span class="rec">推荐加</span>。</li>
+        <li><b>动画 20 → 9 合并</b>（下面每张动画卡写了合并了谁）？合并后有几处进入动画的位移从 4/6px 变 8px、时长差 20–60ms。<span class="rec">推荐合并</span>。</li>
+        <li><b>做法顺序</b>：① 扫描脚本 + 目录页（不改任何外观）→ 你看目录确认清单对 → ② 按钮 / 胶囊 / 标签页 → ③ 输入框 / 浮条 / 卡片 → ④ 字号圆角阴影变量 → ⑤ 动画。每步开测试窗口给你按界面看。<span class="rec">推荐这样分</span>，第 ① 步没有视觉变化，风险最小。</li>
+      </ol>
+    </section>
+  </main>
+</div>
+
+<script>
+const anims=[
+  {n:"fade",k:"m-fade 160ms var(--ease-out)",d:"淡入",m:"bear-fade-in · bear-fade · bear-seg-in · bear-spine-in",u:"回答逐段出现、计划本、画布书脊"},
+  {n:"rise",k:"m-rise 220ms var(--ease-em)",d:"淡入 + 上移 8px",m:"bear-activity-in · bear-rise · bear-canvas-in",u:"今日卡、活动行、画布节点"},
+  {n:"slide",k:"m-slide 220ms var(--ease-em)",d:"从右滑入",m:"bear-slide",u:"学习栏阅读器"},
+  {n:"pop",k:"m-pop 240ms cubic-bezier(.3,.7,.4,1.4)",d:"勾选弹一下",m:"bear-pop",u:"今日卡勾选框"},
+  {n:"breathe",k:"m-breathe 900ms ease-in-out infinite alternate",d:"呼吸",m:"bear-breathe · bear-side-pulse · bear-ri-pulse",u:"侧栏回答中的点、导入进度"},
+  {n:"shimmer",k:"m-shimmer 1.2s linear infinite",d:"骨架闪光",m:"bear-pending-shimmer · bear-steps-shimmer · bear-sk",u:"等待中、步骤行、画布骨架",shim:true},
+  {n:"grow",k:"m-grow 400ms var(--ease-em)",d:"进度条长出来",m:"bear-grow",u:"今日卡进度条"},
+  {n:"flash",k:"m-flash 1.6s var(--ease-out)",d:"刚改过的闪一下",m:"bear-flash · bear-canvas-flash",u:"计划本改动、画布目录跳转"},
+  {n:"spin",k:"m-spin 700ms linear infinite",d:"转圈",m:"bear-spin",u:"画布生成中"},
+];
+const box=document.getElementById("anims");
+anims.forEach(a=>{
+  const el=document.createElement("button");el.className="anim";el.type="button";
+  el.innerHTML=`<div class="box"><div class="dot ${a.shim?"shim":""}"></div></div><div class="meta"><b>bear-${a.n}</b> · ${a.d}<br><code>${a.k.replace(/^m-\w+ /,"")}</code><br>用在：${a.u}</div><div class="from">合并：${a.m}</div>`;
+  const dot=el.querySelector(".dot");
+  const play=()=>{dot.style.animation="none";void dot.offsetWidth;dot.style.animation=a.k.replace(/var\(--ease-em\)/,"cubic-bezier(.2,.8,.2,1)").replace(/var\(--ease-out\)/,"ease-out");};
+  el.addEventListener("click",play);box.appendChild(el);setTimeout(play,300);
+});
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)document.querySelectorAll(".dot").forEach(d=>d.style.animation="none");
+
+const sw=[["--ink","正文字"],["--soft","次要字"],["--rule","边框"],["--hairline","细线"],["--pane","面板底"],["--pane-2","次面板底"],["--card","卡片底"],["--shell-bg","窗口底"],["--accent-9","强调"],["--accent-11","强调字 / 主按钮"],["--accent-3","强调浅底"],["--warn-11","警示字"],["--done-11","完成"],["--danger","危险"]];
+document.getElementById("sw").innerHTML=sw.map(([v,l])=>`<div><i style="background:var(${v})"></i><span><code>${v}</code> ${l}</span></div>`).join("");
+
+const screens={
+  "上课画布":{n:121,base:["bear-btn-primary","bear-btn-ghost","bear-btn-icon","bear-float","bear-chip","bear-card"],old:["bear-canvas-float","bear-canvas-tools .bear-btn-primary","bear-node-x","bear-canvas-sw","bear-node-p-ask"],tok:["--fs-1","--rule","--pane","--accent-9","--canvas-1…6"],an:["rise","shimmer","flash","spin","fade"]},
+  "侧栏":{n:47,base:["bear-btn-icon","bear-input","bear-menu"],old:["bear-side-toggle","bear-side-newfolder","bear-side-folder-input","bear-side-folder-menu button"],tok:["--side-hi","--fs-1b","--soft"],an:["breathe"]},
+  "总控今日卡":{n:290,base:["bear-link","bear-btn-ghost","bear-chip","bear-card"],old:["bear-cp-link","bear-cc-btn","bear-cp-chip","bear-cc-box"],tok:["--card","--gray-6","--accent-11"],an:["rise","pop","grow","breathe","shimmer"]},
+  "课程会话对话区":{n:177,base:["bear-btn-primary","bear-btn-secondary","bear-btn-ghost","bear-link","bear-textarea"],old:["bear-ap-submit","bear-ap-back","bear-answer-status-act","bear-lesson-card > button"],tok:["--bear-body-size","--fs-1","--rule"],an:["fade","shimmer"]},
+  "学习栏":{n:74,base:["bear-tabs","bear-btn-icon","bear-card"],old:["bear-study-tab","bear-study-hide"],tok:["--pane","--r-3"],an:["slide","rise"]},
+  "科目页":{n:138,base:["bear-tabs","bear-link","bear-chip"],old:["bear-sp-tab","bear-sp-kp"],tok:["--fs-1b","--soft"],an:[]},
+  "地图":{n:57,base:["bear-chip","bear-btn-icon"],old:["bear-map-chip","bear-map-x"],tok:["--accent-9","#c792ea（写死）"],an:[]},
+  "书房":{n:77,base:["bear-btn-primary","bear-link","bear-menu"],old:["bear-draft-acts button"],tok:["--series-1…4"],an:[]},
+  "计划本":{n:32,base:["bear-btn-secondary","bear-tabs"],old:["bear-pb-btn","bear-pb-seg button"],tok:["--gray-4"],an:["fade","flash"]},
+  "每日必做":{n:21,base:["bear-link","bear-card"],old:[],tok:["--card"],an:[]},
+  "技能与设置":{n:20,base:["bear-btn-primary","bear-input"],old:["bear-keys-btn","bear-keys-input"],tok:["--card","--rule"],an:[]},
+  "弹框":{n:117,base:["bear-btn-primary","bear-btn-secondary","bear-menu"],old:["bear-ri .bear-btn-primary","bear-dlg-overlay（遮罩两处冲突）"],tok:["--shadow-2","--card"],an:["breathe","pop"]},
+  "输入框":{n:35,base:["bear-btn-icon"],old:["bear-cplus","bear-csend"],tok:["--pane-2"],an:[]},
+};
+const sl=document.getElementById("slist"),sd=document.getElementById("sdetail");
+const show=k=>{const s=screens[k];[...sl.children].forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  sd.innerHTML=`<h3>${k}</h3><div style="color:var(--soft);font-size:12px">用到 ${s.n} 个类名（下面只列按钮与基础件）</div>
+  <div class="k">统一后用的基础件</div><div class="pills">${s.base.map(x=>`<span class="base">.${x}</span>`).join("")}</div>
+  <div class="k">要换掉的旧写法</div><div class="pills">${s.old.length?s.old.map(x=>`<span class="old">.${x}</span>`).join(""):"<span>无</span>"}</div>
+  <div class="k">变量</div><div class="pills">${s.tok.map(x=>`<span>${x}</span>`).join("")}</div>
+  <div class="k">动画</div><div class="pills">${s.an.length?s.an.map(x=>`<span>bear-${x}</span>`).join(""):"<span>无</span>"}</div>`;};
+Object.keys(screens).forEach(k=>{const b=document.createElement("button");b.dataset.k=k;b.innerHTML=`${k}<span>${screens[k].n}</span>`;b.onclick=()=>show(k);sl.appendChild(b);});
+show("上课画布");
+
+document.getElementById("theme").addEventListener("click",e=>{const t=e.target.dataset.t;if(!t)return;[...e.currentTarget.children].forEach(b=>b.classList.toggle("on",b===e.target));if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=t;});
+document.getElementById("state").addEventListener("click",e=>{const s=e.target.dataset.s;if(s===undefined)return;[...e.currentTarget.children].forEach(b=>b.classList.toggle("on",b===e.target));
+  document.querySelectorAll(".sx").forEach(b=>{b.classList.remove("is-hover");b.disabled=false;if(s==="is-hover")b.classList.add("is-hover");if(s==="disabled")b.disabled=true;});});
+document.getElementById("q").addEventListener("input",e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll(".item[data-k]").forEach(it=>{it.style.display=!q||it.dataset.k.toLowerCase().includes(q)||it.textContent.toLowerCase().includes(q)?"":"none";});});
+</script>
+</body>
+</html>

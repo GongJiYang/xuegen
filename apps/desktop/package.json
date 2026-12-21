@@ -16,7 +16,8 @@
     "test": "LC_ALL=en_US.UTF-8 vitest run",
     "smoke": "tsx src/agent/smoke.ts",
     "proof": "node e2e/proof.mjs",
-    "eval": "tsx evals/run.ts"
+    "eval": "tsx evals/run.ts",
+    "ui-catalog": "node scripts/ui-catalog/index.mjs"
   },
   "dependencies": {
     "@animate-ui/react": "2.4.2",
@@ -46,6 +47,7 @@
     "jsdom": "25.0.1",
     "katex": "0.16.47",
     "mermaid": "11.17.2",
+    "postcss": "8.5.32",
     "prettier": "3.9.10",
     "react": "19.1.10",
     "react-dom": "19.1.10",
