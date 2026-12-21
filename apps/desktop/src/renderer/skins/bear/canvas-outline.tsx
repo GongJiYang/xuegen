@@ -114,7 +114,7 @@ export const CanvasOutline = memo(function CanvasOutline({
         <span>{shown}{total !== null ? ` / ${total}` : ""}</span>
         <button
           type="button"
-          className="bear-link"
+          className="bear-link bear-link--soft"
           aria-label={open ? canvasStrings.hideOutline : canvasStrings.showOutline}
           onClick={onToggle}
         >

@@ -75,7 +75,7 @@ export function ArticlePages({
   return (
     <button
       type="button"
-      className="bear-article-pages"
+      className="bear-link bear-article-pages"
       data-open={article.stack.activeLinks.has(key) ? "" : undefined}
       onClick={() => article.stack.open(target, -1, key)}
     >

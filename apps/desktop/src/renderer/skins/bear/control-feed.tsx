@@ -61,19 +61,19 @@ function Card({ card, last, feed }: { card: ActivityCard; last: boolean; feed: C
       {!card.busy && (
         <p className="bear-feed-acts">
           {changes.length > 0 && (
-            <button type="button" className="bear-cp-link" onClick={() => feed.onShowInWeek(card.id)}>
+            <button type="button" className="bear-link" onClick={() => feed.onShowInWeek(card.id)}>
               {text.showInWeek}
             </button>
           )}
           {card.messages.length > 1 && (
-            <button type="button" className="bear-cp-link" onClick={() => feed.onShowAnswer(card.id)}>
+            <button type="button" className="bear-link" onClick={() => feed.onShowAnswer(card.id)}>
               {text.showAnswer}
             </button>
           )}
           {card.undo !== null && card.undo.status !== "undone" && (
             <button
               type="button"
-              className="bear-cp-link"
+              className="bear-link"
               disabled={card.undo.status === "undoing"}
               onClick={() => feed.onUndo(card.id)}
             >
@@ -117,7 +117,7 @@ export function ControlFeed({
           <span>{feed.caption}</span>
         </header>
         {older && (
-          <button type="button" className="bear-cc-older" onClick={older.onToggle}>
+          <button type="button" className="bear-link bear-link--soft bear-cc-older" onClick={older.onToggle}>
             {older.label}
           </button>
         )}

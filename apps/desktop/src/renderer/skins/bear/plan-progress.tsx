@@ -73,7 +73,7 @@ function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardP
             ))}
           </ol>
           {card.lessons.length > 3 && (
-            <button type="button" className="bear-p4-more" onClick={() => setAll((value) => !value)}>
+            <button type="button" className="bear-link bear-link--soft bear-p4-more" onClick={() => setAll((value) => !value)}>
               {all ? strings.plan.fewerLessons : strings.plan.allLessons(card.total)}
             </button>
           )}
@@ -89,17 +89,17 @@ function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardP
                   if (event.key === "Enter") submit();
                 }}
               />
-              <button type="button" className="bear-link bear-link-accent" disabled={!change.trim()} onClick={submit}>
+              <button type="button" className="bear-link" disabled={!change.trim()} onClick={submit}>
                 {strings.progress.submit}
               </button>
             </div>
           )}
           <div className="bear-p4-actions">
-            <button type="button" className="bear-link" onClick={() => setChange(change === null ? "" : null)}>
+            <button type="button" className="bear-link bear-link--soft" onClick={() => setChange(change === null ? "" : null)}>
               {change === null ? strings.progress.editPlan : strings.progress.cancel}
             </button>
             {course && (
-              <button type="button" className="bear-link bear-link-accent" onClick={() => onStudy(course)}>
+              <button type="button" className="bear-link" onClick={() => onStudy(course)}>
                 {started ? strings.progress.backToCourse : strings.cycle.start}
               </button>
             )}
@@ -177,7 +177,7 @@ export function PlanProgress(props: PlanProgressProps) {
           {finished.length > 0 && (
             <button
               type="button"
-              className="bear-p4-link"
+              className="bear-link bear-link--soft bear-p4-link"
               aria-expanded={open}
               onClick={() => setDoneOpen((value) => ({ ...value, [group.slug]: !open }))}
             >
@@ -220,7 +220,7 @@ export function PlanProgress(props: PlanProgressProps) {
               {!row.course && (
                 <button
                   type="button"
-                  className="bear-link bear-link-accent"
+                  className="bear-link"
                   onClick={() => props.onPlanMaterial("", cyclePlacement(overview, row.subject, row.subjectName, "aux"))}
                 >
                   {strings.plan.planMaterial}

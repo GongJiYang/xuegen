@@ -17,7 +17,7 @@ import { readBearCss } from "./read-bear-css.js";
 
 const CSS = readBearCss();
 
-const BUTTON_RESET = '[data-skin="bear"] .bear-pb :where(button) {';
+const BUTTON_RESET = '[data-skin="bear"] .bear-pb :where(button:not([class*="bear-link"])) {';
 const P_RESET = '[data-skin="bear"] :where(.bear-pb p) {';
 const FIRST_CLASS_RULE = '[data-skin="bear"] .bear-pb-cell {';
 

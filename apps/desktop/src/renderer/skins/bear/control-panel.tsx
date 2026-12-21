@@ -74,7 +74,7 @@ export function StatusStrip({
         </Fragment>
       ))}
       <span className="bear-cp-strip-acts">
-        <button type="button" className="bear-cp-link" disabled={busy} onClick={onAskBrief}>
+        <button type="button" className="bear-link" disabled={busy} onClick={onAskBrief}>
           {strings.panel.askToday}
         </button>
       </span>
@@ -179,21 +179,21 @@ export function ControlPanel(props: ControlPanelProps) {
         actions={
           <>
             {!props.shownToday && (
-              <button type="button" className="bear-cp-link" onClick={props.onBackToToday}>
+              <button type="button" className="bear-link" onClick={props.onBackToToday}>
                 {strings.panel.backToToday}
               </button>
             )}
             {section === "today" && (
               <button
                 type="button"
-                className="bear-cp-link"
+                className="bear-link"
                 disabled={props.busy}
                 onClick={props.onAskBrief}
               >
                 {strings.panel.askToday}
               </button>
             )}
-            <button type="button" className="bear-cp-link" onClick={props.onPrint}>
+            <button type="button" className="bear-link" onClick={props.onPrint}>
               {strings.panel.todayPrint}
             </button>
           </>
@@ -276,7 +276,7 @@ export function ControlPanel(props: ControlPanelProps) {
             caption={shelfCaption}
             actions={
               section !== "shelf" ? (
-                <button type="button" className="bear-cp-link" onClick={() => props.onOpenShelf()}>
+                <button type="button" className="bear-link" onClick={() => props.onOpenShelf()}>
                   {strings.panel.shelfOpen}
                 </button>
               ) : undefined
@@ -290,7 +290,7 @@ export function ControlPanel(props: ControlPanelProps) {
             id="bear-cp-cards"
             title={strings.panel.blockCards}
             actions={
-              <button type="button" className="bear-cp-link" onClick={props.onOpenCards}>
+              <button type="button" className="bear-link" onClick={props.onOpenCards}>
                 {strings.panel.cardsNew}
               </button>
             }

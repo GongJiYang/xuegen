@@ -82,10 +82,10 @@ function InboxPaper({
       </p>
       <p className="bear-cp-meta">{s.paperMeta(paper.url, paper.pages, paper.added)}</p>
       <div className="bear-cp-acts">
-        <button type="button" className="bear-cp-link" onClick={() => onAsk(proxyPaperPrompt(paper))}>
+        <button type="button" className="bear-link" onClick={() => onAsk(proxyPaperPrompt(paper))}>
           {s.actProxy}
         </button>
-        <button type="button" className="bear-cp-link" onClick={() => onAsk(selfPaperPrompt(paper))}>
+        <button type="button" className="bear-link" onClick={() => onAsk(selfPaperPrompt(paper))}>
           {s.actSelf}
         </button>
         {picking ? (
@@ -98,11 +98,11 @@ function InboxPaper({
             onClose={() => setPicking(false)}
           />
         ) : (
-          <button type="button" className="bear-cp-link" onClick={() => setPicking(true)}>
+          <button type="button" className="bear-link" onClick={() => setPicking(true)}>
             {s.actPriority}
           </button>
         )}
-        <button type="button" className="bear-cp-link" onClick={requestDrop}>
+        <button type="button" className="bear-link" onClick={requestDrop}>
           {confirming ? s.actDropConfirm : s.actDrop}
         </button>
       </div>
@@ -124,7 +124,7 @@ export function AddPaper({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
   };
   if (!open) {
     return (
-      <button type="button" className="bear-cp-link" onClick={() => setOpen(true)}>
+      <button type="button" className="bear-link" onClick={() => setOpen(true)}>
         {s.addPaper}
       </button>
     );
@@ -194,7 +194,7 @@ export function AddPaper({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         <button type="button" className="bear-btn bear-btn-primary" onClick={submit}>
           {s.formPaperSend}
         </button>
-        <button type="button" className="bear-cp-link" onClick={close}>
+        <button type="button" className="bear-link" onClick={close}>
           {s.cancel}
         </button>
       </p>
@@ -208,7 +208,7 @@ function PapersFoot({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
   return (
     <div className="bear-cp-foot">
       <AddPaper onAsk={onAsk} />
-      <button type="button" className="bear-cp-link" onClick={() => onAsk(findPapersPrompt(""))}>
+      <button type="button" className="bear-link" onClick={() => onAsk(findPapersPrompt(""))}>
         {s.findPaper}
       </button>
     </div>
@@ -264,7 +264,7 @@ export function ShelfPapers({
           <div className="bear-cp-acts">
             <button
               type="button"
-              className="bear-cp-link"
+              className="bear-link"
               onClick={() => onViewPaper?.(paper.slug, paper.title)}
             >
               {s.digestView}

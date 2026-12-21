@@ -68,7 +68,7 @@ function PaneView({
           <span>{paneTitle(pane.target)}</span>
           <button
             type="button"
-            className="bear-link"
+            className="bear-link bear-link--soft"
             aria-label={articleStrings.closePane}
             onClick={() => article.stack.close(index)}
           >

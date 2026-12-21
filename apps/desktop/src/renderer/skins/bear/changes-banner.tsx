@@ -24,10 +24,10 @@ export function ChangesBanner({ changes }: { changes: PlanChangesView }) {
             {changes.undo.status === "undoing" ? text.undoing : text.undo}
           </button>
         )}
-        <button type="button" className="bear-cp-link" onClick={changes.onShowAnswer}>
+        <button type="button" className="bear-link" onClick={changes.onShowAnswer}>
           {text.showAnswer}
         </button>
-        <button type="button" className="bear-cp-link" onClick={changes.onDismiss}>
+        <button type="button" className="bear-link" onClick={changes.onDismiss}>
           {text.dismiss}
         </button>
       </span>

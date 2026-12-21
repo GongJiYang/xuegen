@@ -227,7 +227,7 @@ export function FolderView(props: {
             </button>
           ))}
           {folder.rows.length > 3 && (
-            <button type="button" className="bear-side-more" onClick={() => setShowAll((value) => !value)}>
+            <button type="button" className="bear-link bear-link--soft bear-side-more" onClick={() => setShowAll((value) => !value)}>
               {showAll ? navStrings.less : navStrings.older(folder.rows.length - 3)}
             </button>
           )}

@@ -108,7 +108,7 @@ export function TodayPanel({
             {strings.today.nextSession}
             <Rich text={resume.nextSession ?? strings.today.nextSessionUnset} />
           </p>
-          <button type="button" className="bear-link bear-link-accent" disabled={!agentReady} onClick={onResume}>
+          <button type="button" className="bear-link" disabled={!agentReady} onClick={onResume}>
             {resumeLabel}
           </button>
         </div>

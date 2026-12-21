@@ -169,7 +169,7 @@ function QuestionCard({
             </>
           )}
           {answer.length > MINE_CLAMP && (
-            <button type="button" className="bear-ap-more" onClick={() => onToggle(mineKey)}>
+            <button type="button" className="bear-link bear-ap-more" onClick={() => onToggle(mineKey)}>
               {mineClamped ? exerciseStrings.expand : exerciseStrings.collapse}
             </button>
           )}
@@ -180,7 +180,7 @@ function QuestionCard({
             </div>
           )}
           {feedback.length > FEEDBACK_CLAMP && (
-            <button type="button" className="bear-ap-more" onClick={() => onToggle(fbKey)}>
+            <button type="button" className="bear-link bear-ap-more" onClick={() => onToggle(fbKey)}>
               {fbClamped ? exerciseStrings.expand : exerciseStrings.collapse}
             </button>
           )}
@@ -228,7 +228,7 @@ function QuestionCard({
       {question.error !== null && (
         <button
           type="button"
-          className="bear-ap-retry"
+          className="bear-link bear-ap-retry"
           onClick={() => {
             view.onDraft(question.index, answer);
             view.onSubmit(question.index);

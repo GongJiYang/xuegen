@@ -49,11 +49,11 @@ export function Reader({
                 </div>
                 <span className="bear-reader-acts">
                   {reader.external !== null && (
-                    <a className="bear-cp-link" href={reader.external} target="_blank" rel="noreferrer">
+                    <a className="bear-link" href={reader.external} target="_blank" rel="noreferrer">
                       {text.openInObsidian}
                     </a>
                   )}
-                  <RadixDialog.Close className="bear-cp-link">{text.readerClose}</RadixDialog.Close>
+                  <RadixDialog.Close className="bear-link">{text.readerClose}</RadixDialog.Close>
                 </span>
               </div>
               <div
@@ -74,7 +74,7 @@ export function Reader({
                 <nav className="bear-reader-nav">
                   <button
                     type="button"
-                    className="bear-cp-link"
+                    className="bear-link"
                     disabled={nav.onPrev === null}
                     onClick={() => nav.onPrev?.()}
                   >
@@ -86,7 +86,7 @@ export function Reader({
                   </span>
                   <button
                     type="button"
-                    className="bear-cp-link"
+                    className="bear-link"
                     disabled={nav.onNext === null}
                     onClick={() => nav.onNext?.()}
                   >

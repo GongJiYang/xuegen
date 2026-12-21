@@ -44,13 +44,13 @@ function MapDrawer(props: {
         <p className="bear-map-rel">
           {mapStrings.drawerRelated}
           {props.relatedNodes.map((node) => (
-            <button key={node.key} type="button" className="bear-cp-link" onClick={() => props.onPick(node.id!)}>
+            <button key={node.key} type="button" className="bear-link" onClick={() => props.onPick(node.id!)}>
               {node.name}
             </button>
           ))}
         </p>
       )}
-      <button type="button" className="bear-cp-link bear-map-open" onClick={() => props.onOpenSubject(props.id)}>
+      <button type="button" className="bear-link bear-map-open" onClick={() => props.onOpenSubject(props.id)}>
         {mapStrings.openSubject}
       </button>
     </aside>

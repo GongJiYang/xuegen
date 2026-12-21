@@ -50,16 +50,16 @@ export function DomainReader(props: {
         <div className="bear-dp-body">{renderMarkdown(page.markdown)}</div>
       )}
       <nav className="bear-dp-nav">
-        <button type="button" className="bear-cp-link" onClick={domain.closePage}>
+        <button type="button" className="bear-link" onClick={domain.closePage}>
           {strings.domain.back}
         </button>
-        <button type="button" className="bear-cp-link" onClick={() => domain.step(-1)}>
+        <button type="button" className="bear-link" onClick={() => domain.step(-1)}>
           {strings.feed.readerPrev}
         </button>
-        <button type="button" className="bear-cp-link" onClick={() => domain.step(1)}>
+        <button type="button" className="bear-link" onClick={() => domain.step(1)}>
           {strings.feed.readerNext}
         </button>
-        <a className="bear-cp-link" href={page.external}>
+        <a className="bear-link" href={page.external}>
           {strings.feed.openInObsidian}
         </a>
       </nav>

@@ -231,7 +231,7 @@ export function StudyPanel({
             <div className="bear-study-foot">
               <button
                 type="button"
-                className="bear-pin-jump"
+                className="bear-link bear-pin-jump"
                 onClick={() => jumpTo(pane, defs.messageId)}
               >
                 {strings.chat.pinJumpDefs}

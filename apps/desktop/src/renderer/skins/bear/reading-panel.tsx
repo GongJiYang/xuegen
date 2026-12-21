@@ -63,7 +63,7 @@ function BookBlock({ book, onShelfCards }: { book: ShelfBookView; onShelfCards: 
             {book.pending > 0 && (
               <button
                 type="button"
-                className="bear-link bear-link-accent bear-shelf-cards"
+                className="bear-link"
                 onClick={() => onShelfCards(book.slug)}
               >
                 {strings.reading.shelfCards(book.pending)}
@@ -140,7 +140,7 @@ export function ReadingPanel({ shelf, onShelfCards, onViewDigest }: ReadingPanel
                     {book.lastDigest !== null && onViewDigest !== undefined && (
                       <button
                         type="button"
-                        className="bear-link bear-link-accent"
+                        className="bear-link"
                         onClick={() => onViewDigest(book.slug, book.short, book.lastDigest as number)}
                       >
                         {shelfReadingStrings.viewDigestArrow}

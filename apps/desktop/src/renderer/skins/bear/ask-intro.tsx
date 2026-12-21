@@ -20,7 +20,7 @@ export function AskIntro(props: AskIntroProps) {
         {nav !== null && (
           <button
             type="button"
-            className="bear-link bear-ask-concepts"
+            className="bear-link bear-link--soft bear-ask-concepts"
             onClick={() => nav.openSubject(subjectId, "concepts")}
           >
             {askStrings.concepts}

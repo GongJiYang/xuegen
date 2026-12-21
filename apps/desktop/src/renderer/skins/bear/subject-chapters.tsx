@@ -74,7 +74,7 @@ function SectionRow(props: {
             {mark.id === ahead && onStudyAhead !== undefined && (
               <button
                 type="button"
-                className="bear-sp-ahead"
+                className="bear-link bear-sp-ahead"
                 onClick={() => onStudyAhead(course.slug, mark.id)}
               >
                 {compactStrings.studyAhead}

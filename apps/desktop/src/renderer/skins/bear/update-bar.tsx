@@ -8,7 +8,7 @@ export function UpdateBar({ status, dismissed, onDownload, onInstall, onDismiss 
   const [notes, setNotes] = useState(false);
   if (dismissed || status.kind === "idle") return null;
   const close = (
-    <button type="button" className="bear-up-link" onClick={onDismiss}>
+    <button type="button" className="bear-link bear-link--soft bear-up-link" onClick={onDismiss}>
       {strings.update.close}
     </button>
   );
@@ -20,12 +20,12 @@ export function UpdateBar({ status, dismissed, onDownload, onInstall, onDismiss 
           <span className="bear-up-dot" />
           <span>{strings.update.available(status.version, status.notes.length)}</span>
           {status.notes.length > 0 && (
-            <button type="button" className="bear-up-link" onClick={() => setNotes((value) => !value)}>
+            <button type="button" className="bear-link bear-link--soft bear-up-link" onClick={() => setNotes((value) => !value)}>
               {notes ? strings.update.hideNotes : strings.update.showNotes}
             </button>
           )}
           <span className="bear-up-gap" />
-          <button type="button" className="bear-up-link" onClick={onDismiss}>
+          <button type="button" className="bear-link bear-link--soft bear-up-link" onClick={onDismiss}>
             {strings.update.later}
           </button>
           <button type="button" className="bear-up-btn bear-btn bear-btn-primary" onClick={onDownload}>

@@ -129,7 +129,7 @@ function MaterialsTab(props: {
           <span className="bear-sp-material-book">
             {course.bookTitle ?? subjectStrings.noTextbook}
           </span>
-          <button type="button" className="bear-sp-shelf" onClick={props.onOpenShelf}>
+          <button type="button" className="bear-link bear-sp-shelf" onClick={props.onOpenShelf}>
             {subjectStrings.shelf}
           </button>
         </li>
@@ -238,7 +238,7 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
           <b>{props.title}</b>
           {course !== undefined && <span className="bear-sp-sub">{course.title}</span>}
           {course?.next != null && (
-            <button type="button" className="bear-sp-continue" onClick={() => props.onContinue(course.slug)}>
+            <button type="button" className="bear-link bear-link--md bear-sp-continue" onClick={() => props.onContinue(course.slug)}>
               {`${subjectStrings.continue} ${course.next.id} →`}
             </button>
           )}

@@ -102,7 +102,7 @@ export function DraftCard({ card, panel }: { card: DraftCardView; panel: DraftsP
         <button type="button" className="bear-btn bear-btn-secondary" onClick={edit}>
           {s.edit}
         </button>
-        <button type="button" className="bear-cp-link" disabled={busy} onClick={() => panel.onDrop(card.slug)}>
+        <button type="button" className="bear-link" disabled={busy} onClick={() => panel.onDrop(card.slug)}>
           {s.drop}
         </button>
       </div>

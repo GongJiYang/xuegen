@@ -44,7 +44,7 @@ export function RouteCard({ view }: { view: RouteView }) {
           ))}
         </ol>
       )}
-      <button type="button" className="bear-link bear-plan-more" onClick={toggle}>
+      <button type="button" className="bear-link bear-link--soft bear-plan-more" onClick={toggle}>
         {open ? strings.plan.hideCycles(view.cycles.length) : strings.plan.showCycles(view.cycles.length)}
       </button>
     </section>

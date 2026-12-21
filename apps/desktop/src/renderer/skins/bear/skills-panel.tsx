@@ -39,7 +39,7 @@ export function SkillsPanel({
     return (
       <section data-slot="skills" aria-label={strings.tools.skills}>
         <p className="bear-sk-back">
-          <button type="button" className="bear-cp-link" onClick={() => setShowCards(false)}>
+          <button type="button" className="bear-link" onClick={() => setShowCards(false)}>
             {routineStrings.ankiBack}
           </button>
         </p>
@@ -54,7 +54,7 @@ export function SkillsPanel({
         <div className="bear-sk-anki">
           <b>{routineStrings.ankiTitle}</b>
           <span>{routineStrings.ankiHint}</span>
-          <button type="button" className="bear-cp-link" onClick={() => setShowCards(true)}>
+          <button type="button" className="bear-link" onClick={() => setShowCards(true)}>
             {routineStrings.ankiOpen}
           </button>
         </div>
