@@ -46,6 +46,46 @@ function input(tool: string, args: Record<string, unknown>, expected: string): v
   expect(untrustedSource(tool, args)).toBe(expected);
 }
 
+describe("untrustedSource bash 按路径与读法识别（#482）", () => {
+  it.each([
+    "cat raw/books/epp.md",
+    "head -50 /Users/x/vault/clippings/a.md",
+    "python3 -c \"import fitz; fitz.open('raw/books/a.pdf')\"",
+    "mutool draw -F txt x.pdf",
+    "curl -s https://x",
+    "git clone https://github.com/a/b",
+    "ls raw/books && cat raw/books/a.md",
+    "node skills/reading/bookshelf.mjs add raw/books/a.pdf",
+    "unzip -l a.epub",
+    "env LANG=C pdftotext a.pdf -",
+    "find raw -exec cat {} \\;",
+  ])("%s 算外来文本", (command) => {
+    expect(untrustedSource("bash", { command })).toBe("命令输出的外来文本");
+  });
+
+  it.each([
+    "ls raw/books",
+    "find raw -name '*.pdf'",
+    "stat raw/papers/a.pdf",
+    "wc -c raw/books/a.pdf",
+    "node skills/course/course-today.mjs ctm",
+    "git status",
+    "jj log",
+    "ls",
+    "mkdir -p raw/papers",
+  ])("%s 不算外来文本", (command) => {
+    expect(untrustedSource("bash", { command })).toBeNull();
+  });
+
+  it("grep 工具搜索库里的 raw/ 算外来资料", () => {
+    input("grep", { pattern: "x", path: "raw/books" }, "库里的原始资料 books");
+  });
+
+  it("grep 工具搜索 wiki/ 不算外来资料", () => {
+    expect(untrustedSource("grep", { pattern: "x", path: "wiki/" })).toBeNull();
+  });
+});
+
 describe("wrapUntrusted", () => {
   it("文字块被包起来，末尾有一句只当数据的提醒", () => {
     const result = wrapUntrusted("原书《x》", [{ type: "text", text: "正文" }]);

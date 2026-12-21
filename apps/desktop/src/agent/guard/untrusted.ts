@@ -13,6 +13,7 @@
 
 import { basename } from "node:path";
 import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import { readsOutsideText } from "./outside-command.js";
 import type { Taint } from "./taint.js";
 
 const OPEN_PREFIX = "<外来资料 来源=";
@@ -40,15 +41,10 @@ export function untrustedSource(toolName: string, input: Record<string, unknown>
   if (toolName === "bash" && typeof input.command === "string" && readsOutsideText(input.command)) {
     return "命令输出的外来文本";
   }
-  if (toolName === "read" && typeof input.path === "string" && isLibraryRaw(input.path)) {
+  if ((toolName === "read" || toolName === "grep") && typeof input.path === "string" && isLibraryRaw(input.path)) {
     return `库里的原始资料 ${basename(input.path)}`;
   }
   return null;
-}
-
-/** A bash command that may pull outside text into the result. */
-function readsOutsideText(command: string): boolean {
-  return ["pdftotext", "curl ", "wget ", "unzip -p"].some((token) => command.includes(token));
 }
 
 /** A path under the library's `raw/` or `clippings/` intake directories. */
