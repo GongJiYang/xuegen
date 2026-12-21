@@ -50,14 +50,14 @@ export function KeysForm({
       <div className="bear-keys-fields">
         <label htmlFor={nameId}>{keysStrings.formName}</label>
         <input
-          className="bear-keys-input"
+          className="bear-input bear-keys-input"
           id={nameId}
           value={form.name}
           onChange={(event) => form.setName(event.target.value)}
         />
         <label htmlFor={urlId}>{keysStrings.formUrl}</label>
         <input
-          className="bear-keys-input"
+          className="bear-input bear-keys-input"
           id={urlId}
           placeholder={keysStrings.urlPlaceholder}
           value={form.baseUrl}
@@ -65,7 +65,7 @@ export function KeysForm({
         />
         <label htmlFor={keyId}>{keysStrings.formKey}</label>
         <input
-          className="bear-keys-input"
+          className="bear-input bear-keys-input"
           id={keyId}
           type="password"
           autoComplete="off"
@@ -110,7 +110,7 @@ export function KeysForm({
                 </label>
               ))}
               <input
-                className="bear-keys-input bear-keys-manual"
+                className="bear-input bear-keys-input bear-keys-manual"
                 placeholder={keysStrings.manualPlaceholder}
                 value={form.manual}
                 onChange={(event) => form.setManual(event.target.value)}

@@ -92,10 +92,10 @@ describe("bear sidebar layout in CSS", () => {
     );
   });
 
-  it("focuses the folder name input with an accent ring", () => {
-    expect(rule(`${PREFIX}.bear-side-folder-input:focus`).replace(/\s+/g, " ")).toContain(
-      "box-shadow:0 0 0 2px var(--accent-4)",
-    );
+  it("focuses the folder name input with the shared accent ring", () => {
+    expect(CSS).toContain('[data-skin="bear"] .bear-input:focus');
+    expect(CSS).toContain("outline:2px solid var(--accent-4)");
+    expect(CSS).toContain("border-color:var(--accent-9)");
     expect(rule(`${PREFIX}.bear-side-search:focus`).replace(/\s+/g, " ")).toContain(
       "box-shadow:0 0 0 2px var(--accent-4)",
     );

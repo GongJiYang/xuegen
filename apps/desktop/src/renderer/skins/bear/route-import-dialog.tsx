@@ -50,7 +50,7 @@ function PickBody({ api }: { api: RouteImport }): ReactElement {
         <span>{s.dropHint}</span>
       </div>
       <textarea
-        className="bear-ri-paste"
+        className="bear-textarea bear-ri-paste"
         aria-label={s.pasteLabel}
         placeholder={s.pasteLabel}
         rows={4}

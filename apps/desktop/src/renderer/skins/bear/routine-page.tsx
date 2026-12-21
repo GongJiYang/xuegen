@@ -47,6 +47,7 @@ function AddForm(props: {
         }}
       >
         <input
+          className="bear-input"
           aria-label={routineStrings.addPlaceholder}
           placeholder={routineStrings.addPlaceholder}
           value={name}

@@ -113,7 +113,7 @@ function QuestionCard({
         <>
           <textarea
             ref={textareaRef}
-            className="bear-ap-input"
+            className="bear-textarea bear-ap-input"
             rows={3}
             value={question.draft}
             placeholder={exerciseStrings.placeholder}
@@ -196,7 +196,7 @@ function QuestionCard({
           ))}
           <div className="bear-ap-followup-row">
             <input
-              className="bear-ap-followup-input"
+              className="bear-input bear-ap-followup-input"
               value={ask}
               placeholder={exerciseStrings.followupPlaceholder}
               onChange={(event) => onAsk(event.target.value)}

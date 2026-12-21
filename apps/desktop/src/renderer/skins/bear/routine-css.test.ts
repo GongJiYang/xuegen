@@ -37,17 +37,15 @@ describe("bear 每日必做 page CSS", () => {
     expect(rule(`${PREFIX}.bear-rt-add`)).toContain("width: 100%");
   });
 
-  it("gives the add field room and the framed look the shelf form has", () => {
+  it("keeps the add field flexible; the shared input primitive supplies its frame", () => {
     const body = rule(`${PREFIX}.bear-rt-add input`);
     expect(body).toContain("flex: 1");
     expect(body).toContain("min-width: 0");
-    expect(body).toContain("height: 32px");
-    expect(body).toContain("border: 1px solid var(--rule)");
-    expect(body).toContain("border-radius: 8px");
-    expect(body).toContain("font-size: 14px");
-    const focus = rule(`${PREFIX}.bear-rt-add input:focus`);
-    expect(focus).toContain("border-color: var(--accent-9)");
-    expect(focus).toContain("outline: none");
+    expect(body).not.toContain("height");
+    expect(body).not.toContain("border");
+    expect(body).not.toContain("font-size");
+    expect(CSS).toContain('[data-skin="bear"] .bear-input {');
+    expect(CSS).not.toContain(`${PREFIX}.bear-rt-add input:focus`);
   });
 
   it("keeps the seven dots in one column on the right", () => {

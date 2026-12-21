@@ -70,7 +70,7 @@ export function FolderView(props: {
     >
       {renaming ? (
         <input
-          className="bear-side-folder-input"
+          className="bear-input bear-input--sm bear-side-folder-input"
           value={draft}
           autoFocus
           onChange={(event) => setDraft(event.target.value)}

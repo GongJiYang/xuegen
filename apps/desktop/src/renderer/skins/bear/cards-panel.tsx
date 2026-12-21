@@ -38,7 +38,7 @@ function NewCardForm({
         <span className="bear-card-label">{strings.cards.deckLabel}</span>
         {decks.length > 0 ? (
           <select
-            className="bear-card-input"
+            className="bear-input bear-card-input"
             aria-label={strings.cards.deckLabel}
             value={deck}
             onChange={(event) => setDeck(event.target.value)}
@@ -51,7 +51,7 @@ function NewCardForm({
           </select>
         ) : (
           <input
-            className="bear-card-input"
+            className="bear-input bear-card-input"
             aria-label={strings.cards.deckLabel}
             value={deck}
             onChange={(event) => setDeck(event.target.value)}
@@ -61,7 +61,7 @@ function NewCardForm({
       <label className="bear-card-field">
         <span className="bear-card-label">{strings.cards.frontLabel}</span>
         <input
-          className="bear-card-input"
+          className="bear-input bear-card-input"
           aria-label={strings.cards.frontLabel}
           placeholder={strings.cards.frontPlaceholder}
           value={front}
@@ -71,7 +71,7 @@ function NewCardForm({
       <label className="bear-card-field is-top">
         <span className="bear-card-label">{strings.cards.backLabel}</span>
         <textarea
-          className="bear-card-input"
+          className="bear-textarea bear-card-input"
           rows={3}
           aria-label={strings.cards.backLabel}
           placeholder={strings.cards.backPlaceholder}

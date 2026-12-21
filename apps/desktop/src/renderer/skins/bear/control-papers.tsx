@@ -148,7 +148,7 @@ export function AddPaper({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
         <label htmlFor="bear-addpaper-link">{s.formPaperLink}</label>
         <input
           id="bear-addpaper-link"
-          className="bear-cp-input"
+          className="bear-input bear-cp-input"
           placeholder={s.formPaperPlaceholder}
           value={link}
           autoFocus

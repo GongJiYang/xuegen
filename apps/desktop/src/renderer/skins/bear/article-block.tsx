@@ -105,7 +105,7 @@ export function ArticleBlock({
             {(check.status === "idle" || check.status === "failed") && (
               <>
                 <textarea
-                  className="bear-article-check-input"
+                  className="bear-textarea bear-textarea--body bear-article-check-input"
                   placeholder={articleStrings.answerPlaceholder}
                   value={check.draft}
                   rows={3}

@@ -71,6 +71,7 @@ export function CanvasLinkTool({
       <span className="bear-canvas-tool-sep" />
       {editing ? (
         <input
+          className="bear-input bear-input--sm"
           aria-label={link.label === "" ? canvasStrings.linkAddLabel : canvasStrings.linkEditLabel}
           placeholder={canvasStrings.linkLabelPlaceholder}
           maxLength={80}

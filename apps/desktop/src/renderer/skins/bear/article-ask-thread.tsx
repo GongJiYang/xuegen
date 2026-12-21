@@ -41,7 +41,7 @@ export function AskThread({
         </div>
       ))}
       <textarea
-        className="bear-article-ask-input"
+        className="bear-textarea bear-textarea--body bear-article-ask-input"
         rows={2}
         disabled={busy}
         value={draft}
