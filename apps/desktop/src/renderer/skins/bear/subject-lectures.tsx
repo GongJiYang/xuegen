@@ -165,7 +165,7 @@ export function LecturesTab(props: {
           <span className="bear-lx-n">
             {selected.length > 0 ? lectureStrings.picked(selected.length) : lectureStrings.pickHint}
           </span>
-          <button type="button" className="bear-lx-go" disabled={selected.length === 0} onClick={go}>
+          <button type="button" className="bear-lx-go bear-btn bear-btn-primary" disabled={selected.length === 0} onClick={go}>
             {lectureStrings.go}
           </button>
         </div>

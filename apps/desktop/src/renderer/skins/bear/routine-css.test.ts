@@ -9,11 +9,9 @@
  * a 32px framed add field, and a quiet grey delete link.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 const PREFIX = '[data-skin="bear"] ';
 
 function rule(selector: string): string {

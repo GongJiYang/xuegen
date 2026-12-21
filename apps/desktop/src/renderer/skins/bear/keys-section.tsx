@@ -152,14 +152,14 @@ export function KeysSection(): ReactElement {
                       {prompt.text}
                       <button
                         type="button"
-                        className="bear-btn bear-btn-primary bear-keys-btn"
+                        className="bear-btn bear-btn-primary bear-btn--md bear-keys-btn"
                         onClick={() => void confirmRemove(row, prompt)}
                       >
                         {prompt.yes}
                       </button>
                       <button
                         type="button"
-                        className="bear-btn bear-btn-secondary bear-keys-btn"
+                        className="bear-btn bear-btn-secondary bear-btn--md bear-keys-btn"
                         onClick={() => setConfirmFor(null)}
                       >
                         {keysStrings.cancel}
@@ -241,7 +241,7 @@ export function KeysSection(): ReactElement {
                   />
                   <button
                     type="button"
-                    className="bear-btn bear-btn-primary bear-keys-btn"
+                    className="bear-btn bear-btn-primary bear-btn--md bear-keys-btn"
                     disabled={tavilyKey.trim() === ""}
                     onClick={() => void submitTavily()}
                   >
@@ -249,7 +249,7 @@ export function KeysSection(): ReactElement {
                   </button>
                   <button
                     type="button"
-                    className="bear-btn bear-btn-secondary bear-keys-btn"
+                    className="bear-btn bear-btn-secondary bear-btn--md bear-keys-btn"
                     onClick={closeTavily}
                   >
                     {keysStrings.cancel}

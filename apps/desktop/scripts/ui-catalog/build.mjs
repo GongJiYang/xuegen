@@ -133,8 +133,37 @@ function classesInSelector(selector) {
   return found;
 }
 
-export function buildInventory({ css, tsxFiles }) {
-  const scanned = scanCss(css);
+export function buildInventory({ css, cssFiles, tsxFiles }) {
+  const sources =
+    Array.isArray(cssFiles) && cssFiles.length > 0
+      ? cssFiles
+      : [{ file: "skin.css", text: css ?? "" }];
+  const joined = sources.map((source) => source.text).join("\n");
+  const ranges = [];
+  let nextLine = 1;
+  for (const source of sources) {
+    const lineCount = source.text.split("\n").length;
+    ranges.push({ file: source.file, start: nextLine, end: nextLine + lineCount - 1 });
+    nextLine += lineCount;
+  }
+  const locate = (line) => {
+    for (const range of ranges) {
+      if (line >= range.start && line <= range.end) {
+        return { file: range.file, line: line - range.start + 1 };
+      }
+    }
+    return { file: ranges[ranges.length - 1]?.file ?? "skin.css", line };
+  };
+  const scanned = scanCss(joined);
+  for (const rule of scanned.rules) Object.assign(rule, locate(rule.line));
+  for (const frame of scanned.keyframes) {
+    Object.assign(frame, locate(frame.line));
+    for (const use of frame.uses) Object.assign(use, locate(use.line));
+  }
+  for (const item of scanned.transitions) Object.assign(item, locate(item.line));
+  for (const group of Object.values(scanned.hardcoded)) {
+    for (const item of group) Object.assign(item, locate(item.line));
+  }
   const allClasses = new Set();
   const componentRules = new Map();
 
@@ -142,7 +171,14 @@ export function buildInventory({ css, tsxFiles }) {
     for (const cls of rule.classes) allClasses.add(cls);
     if (!rule.subject) continue;
     allClasses.add(rule.subject);
-    const entry = { selector: rule.selector, line: rule.line, media: rule.media, scoped: rule.scoped, props: rule.props };
+    const entry = {
+      selector: rule.selector,
+      file: rule.file,
+      line: rule.line,
+      media: rule.media,
+      scoped: rule.scoped,
+      props: rule.props,
+    };
     if (!componentRules.has(rule.subject)) componentRules.set(rule.subject, []);
     componentRules.get(rule.subject).push(entry);
   }
@@ -172,14 +208,14 @@ export function buildInventory({ css, tsxFiles }) {
   const components = [...allClasses]
     .sort(cmp)
     .map((cls) => {
-      const rules = sortedBy(componentRules.get(cls) ?? [], ["line", "selector"]);
+      const rules = sortedBy(componentRules.get(cls) ?? [], ["file", "line", "selector"]);
       const base = {};
       const scopedOverrides = [];
       const states = [];
       for (const rule of rules) {
         const state = stateOfSelector(rule.selector);
-        if (state) states.push({ state, selector: rule.selector, line: rule.line, props: rule.props });
-        else if (rule.scoped) scopedOverrides.push({ selector: rule.selector, line: rule.line, props: rule.props });
+        if (state) states.push({ state, selector: rule.selector, file: rule.file, line: rule.line, props: rule.props });
+        else if (rule.scoped) scopedOverrides.push({ selector: rule.selector, file: rule.file, line: rule.line, props: rule.props });
         else Object.assign(base, rule.props);
       }
       const inheritsSize = !("height" in base || "min-height" in base || "font-size" in base || "font" in base);
@@ -276,11 +312,11 @@ export function buildInventory({ css, tsxFiles }) {
     components,
     groups,
     keyframes: scanned.keyframes,
-    transitions: sortedBy(scanned.transitions, ["line", "selector", "property"]),
+    transitions: sortedBy(scanned.transitions, ["file", "line", "selector", "property"]),
     hardcoded: {
-      fontSize: sortedBy(scanned.hardcoded.fontSize, ["line", "selector", "value"]),
-      radius: sortedBy(scanned.hardcoded.radius, ["line", "selector", "value"]),
-      color: sortedBy(scanned.hardcoded.color, ["line", "selector", "value"]),
+      fontSize: sortedBy(scanned.hardcoded.fontSize, ["file", "line", "selector", "value"]),
+      radius: sortedBy(scanned.hardcoded.radius, ["file", "line", "selector", "value"]),
+      color: sortedBy(scanned.hardcoded.color, ["file", "line", "selector", "value"]),
     },
     screens,
     dynamic,

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readBearCss } from "./read-bear-css.js";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SessionTrashEntry } from "@shared/session-trash.js";
@@ -30,7 +29,7 @@ function trash(overrides: Partial<TrashView> = {}): TrashView {
 
 afterEach(cleanup);
 
-const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const CSS = readBearCss();
 
 function cssRule(selector: string): string {
   const head = `${selector} {`;

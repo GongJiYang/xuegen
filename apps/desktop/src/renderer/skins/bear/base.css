@@ -1,0 +1,117 @@
+/* 字体 */
+/* Code and character diagrams: every non-CJK glyph is exactly half an em
+   (Iosevka subset, see scripts/make-bear-diagram-font.py); Chinese falls back
+   to PingFang SC at a full em, so diagram columns line up. */
+@font-face {
+  font-family: "BearDiagramMono";
+  src: url("./assets/bear-diagram-mono.woff2") format("woff2");
+  font-display: block;
+}
+
+/* 变量 */
+[data-skin="bear"] {
+  /* 灰阶（BEAR-VISUAL-PLAN 二） */
+  --gray-1: #fbfbfa; --gray-2: #f5f5f4; --gray-3: #efefee; --gray-4: #e8e8e7; --gray-5: #e1e1e0;
+  --gray-6: #e6e6e4; --gray-7: #d9d9d6; --gray-8: #bcbcb8; --gray-11: #63635f; --gray-12: #1f2124;
+  --card: #ffffff;
+  --accent-3: #e9f4fe; --accent-4: #d6ecfb; --accent-9: #1aa3ff; --accent-11: #0a65a0;
+  --warn-9: #c98a12; --warn-11: #8a5a00; --done-11: #2f7a50;
+  /* 书房周柱的类别色（前四本书 + 其他），dataviz 校验过 */
+  --series-1: #2a78d6; --series-2: #1baf7a; --series-3: #eda100; --series-4: #6250d6; --series-0: #b8b8b4;
+  /* 字号与行高成对 */
+  --fs-1: 12px; --lh-1: 16px; --fs-2: 14px; --lh-2: 20px; --fs-3: 16px; --lh-3: 24px;
+  --fs-4: 18px; --lh-4: 26px; --fs-6: 24px; --lh-6: 30px;
+  --fs-1b: 13px; --lh-1b: 18px;
+  /* 间距、圆角 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  --r-1: 4px; --r-2: 8px; --r-3: 16px; --r-pill: 999px;
+  --dur-1: 120ms; --ease-out: ease-out;
+  --paper: var(--gray-1);
+  --shell-bg: #ebebe8;
+  --pane: #ffffff;
+  --pane-2: #f3f3f1;
+  --side-hi: var(--gray-4);
+  --ink: var(--gray-12);
+  --soft: var(--gray-11);
+  --rule: var(--gray-7);
+  --hairline: var(--gray-6);
+  --code-bg: var(--gray-3);
+  --accent: var(--accent-9);
+  --warn: var(--warn-9);
+  --warn-text: var(--warn-11);
+  --faint: var(--gray-8);
+  --done: var(--done-11);
+  --danger: #b3261e;
+  --font-ui: -apple-system, "PingFang SC", sans-serif;
+  --font-body: "PingFang SC", -apple-system, sans-serif;
+  --font-mono: "BearDiagramMono", "PingFang SC", monospace;
+}
+
+/* Dark (follows the system appearance). Text steps stay ≥ 4.5:1 on gray-1…gray-5. */
+@media (prefers-color-scheme: dark) {
+  [data-skin="bear"] {
+    --gray-1: #161615; --gray-2: #1c1c1b; --gray-3: #232322; --gray-4: #2a2a29; --gray-5: #313130;
+    --gray-6: #2e2e2c; --gray-7: #3e3e3b; --gray-8: #62625f; --gray-11: #a9a9a3; --gray-12: #ededeb;
+    --card: #1c1c1b;
+    --shell-bg: #131314;
+    --pane: #1e1f20;
+    --pane-2: #282a2c;
+    --side-hi: #2a2b2d;
+    --accent-3: #0f2a3d; --accent-4: #133a55; --accent-9: #1aa3ff; --accent-11: #6cc3ff;
+    --warn-9: #d99a2b; --warn-11: #e8b45a; --done-11: #6cc092;
+    --series-1: #3987e5; --series-2: #199e70; --series-3: #c98500; --series-4: #9085e9; --series-0: #5c5c59;
+    --danger: #f2766b;
+    color-scheme: dark;
+  }
+}
+
+[data-skin="bear"][data-body-font="kai"] {
+  --font-body: "Kaiti SC", "STKaiti", serif;
+}
+[data-skin="bear"][data-body-font="song"] {
+  --font-body: "Songti SC", "STSong", serif;
+}
+/* `pixel` falls through to the default 黑体 stack (bear.md §3). */
+
+/* 重置 */
+/* Buttons: text-only chrome — soft, ink on hover, no box. Scoped on the
+   skin (not .bear-root) so the drawer and menus, which render in portals
+   outside the root, get the same reset. */
+[data-skin="bear"] button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+/* Every enabled button reacts to the pointer: text to ink unless a rule says otherwise. */
+/* Zero specificity (:where): any rule that styles a button's hover wins over this fallback. */
+[data-skin="bear"] :where(button:not(:disabled):hover) {
+  color: var(--gray-12);
+}
+[data-skin="bear"] button:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  color: var(--gray-8);
+}
+
+/* 基础件 · 按钮 */
+[data-skin="bear"] .bear-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:28px; padding:0 10px; border-radius:var(--r-2); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:500; white-space:nowrap; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-btn--md { height:32px; padding:0 14px; font-size:var(--fs-1b); line-height:var(--lh-1b); }
+[data-skin="bear"] .bear-btn:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; }
+[data-skin="bear"] .bear-btn-icon { width:28px; padding:0; border-radius:50%; color:var(--soft); font-size:15px; }
+[data-skin="bear"] .bear-btn-icon.bear-btn--md { width:32px; }
+[data-skin="bear"] .bear-btn-icon:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-btn-icon.bear-btn-primary { color:var(--card); }
+/* The one solid button in a panel. Text uses --card so it flips to dark on the dark theme's light blue. */
+[data-skin="bear"] .bear-btn-primary { background:var(--accent-11); color:var(--card); }
+[data-skin="bear"] .bear-btn-primary:not(:disabled):hover { background:var(--gray-12); color:var(--card); }
+[data-skin="bear"] .bear-btn-primary:disabled { background:var(--gray-4); color:var(--gray-8); }
+[data-skin="bear"] .bear-btn-secondary { border:1px solid var(--rule); color:var(--ink); }
+[data-skin="bear"] .bear-btn-secondary:not(:disabled):hover { background:var(--gray-3); border-color:var(--gray-8); }
+[data-skin="bear"] .bear-btn-secondary:disabled { border-color:var(--hairline); }
+[data-skin="bear"] .bear-btn-ghost { color:var(--soft); }
+[data-skin="bear"] .bear-btn-ghost:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-btn-accent { color:var(--accent-11); }
+[data-skin="bear"] .bear-btn-accent:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }

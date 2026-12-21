@@ -9,6 +9,7 @@ import { scanCss } from "../../scripts/ui-catalog/scan-css.mjs";
 import { scanTsx } from "../../scripts/ui-catalog/scan-tsx.mjs";
 // @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
 import { buildInventory } from "../../scripts/ui-catalog/build.mjs";
+import { readBearCss } from "./skins/bear/read-bear-css.js";
 // @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
 import { screenOf } from "../../scripts/ui-catalog/screens.mjs";
 // @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
@@ -223,14 +224,14 @@ describe("parseArgs", () => {
 
 describe("真实文件冒烟", () => {
   it("skin.css keyframes 20 个、tokens 至少 60 个", () => {
-    const css = readFileSync(join(bearDir, "skin.css"), "utf8");
+    const css = readBearCss();
     const scanned = scanCss(css);
     expect(scanned.keyframes).toHaveLength(20);
     expect(scanned.tokens.length).toBeGreaterThanOrEqual(60);
   });
 
   it("真实 tsx 里 bear-btn-primary 被 canvas- 开头的文件使用", () => {
-    const css = readFileSync(join(bearDir, "skin.css"), "utf8");
+    const css = readBearCss();
     const files = readdirSync(join(rendererDir, "skins/bear"))
       .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
       .map((name) => ({

@@ -6,10 +6,9 @@
  * test computes styles in jsdom.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const CSS = readBearCss();
 const PREFIX = '[data-skin="bear"][data-titlebar="inset"] ';
 
 const insetRules = CSS.split("\n").filter((line) => line.startsWith(PREFIX));

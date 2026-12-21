@@ -31,10 +31,10 @@ function walk(dir) {
 }
 
 function readInputs() {
-  const cssFiles = readdirSync(BEAR)
-    .filter((name) => name.endsWith(".css"))
-    .sort(cmp)
-    .map((name) => readFileSync(join(BEAR, name), "utf8"));
+  const cssFiles = ["base.css", "skin.css"].map((file) => ({
+    file,
+    text: readFileSync(join(BEAR, file), "utf8"),
+  }));
   const tsxFiles = walk(RENDERER)
     .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
     .map((file) => ({
@@ -42,7 +42,15 @@ function readInputs() {
       text: readFileSync(file, "utf8"),
     }))
     .sort((a, b) => cmp(a.file, b.file));
-  return { css: cssFiles.join("\n"), tsxFiles };
+  return {
+    css: cssFiles.map((item) => item.text).join("\n"),
+    cssFiles,
+    tsxFiles,
+  };
+}
+
+function withoutBaseImport(text) {
+  return text.replace(/^\s*@import\s+["']\.\/base\.css["'];?[ \t]*\r?\n?/, "");
 }
 
 const { out } = parseArgs(process.argv.slice(2), OUTPUT);
@@ -51,7 +59,10 @@ const outDir = dirname(outPath);
 const inputs = readInputs();
 const inventory = buildInventory(inputs);
 const output = `${JSON.stringify(inventory)}\n`;
-const catalog = catalogCss(inputs.css);
+const catalogSource = inputs.cssFiles
+  .map((item) => (item.file === "skin.css" ? withoutBaseImport(item.text) : item.text))
+  .join("\n");
+const catalog = catalogCss(catalogSource);
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(outPath, output, "utf8");

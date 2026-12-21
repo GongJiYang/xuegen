@@ -1,5 +1,5 @@
 (() => {
-  const SKIN_FULL = "apps/desktop/src/renderer/skins/bear/skin.css";
+  const SKIN_DIR = "apps/desktop/src/renderer/skins/bear";
   const BUTTON_GROUPS = new Set([
     "主按钮（实心）",
     "次按钮（描边）",
@@ -60,10 +60,11 @@
 
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-  const lineRef = (line, selector) => {
-    const full = `${SKIN_FULL}:${line}`;
+  const lineRef = (file, line, selector) => {
+    const name = file || "skin.css";
+    const full = `${SKIN_DIR}/${name}:${line}`;
     const title = selector ? `${full}\n${selector}` : full;
-    return `<button type="button" class="cat-line-ref" data-copy="${esc(full)}" title="${esc(title)}">skin.css:${line}</button>`;
+    return `<button type="button" class="cat-line-ref" data-copy="${esc(full)}" title="${esc(title)}">${esc(name)}:${line}</button>`;
   };
 
   const shortSelector = (selector) => {
@@ -159,7 +160,7 @@
       ? `<div class="cat-sub">状态</div><ul class="cat-states">${states
           .map(
             (item) =>
-              `<li><span class="cat-state-name">${esc(STATE_LABELS[item.state] ?? item.state)}</span><span class="cat-ov-props">${propsSummary(item.props)}</span>${lineRef(item.line, item.selector)}</li>`,
+              `<li><span class="cat-state-name">${esc(STATE_LABELS[item.state] ?? item.state)}</span><span class="cat-ov-props">${propsSummary(item.props)}</span>${lineRef(item.file, item.line, item.selector)}</li>`,
           )
           .join("")}</ul>`
       : "";
@@ -168,7 +169,7 @@
       ? `<div class="cat-sub">在别处被改</div><ul class="cat-overrides">${overrides
           .map(
             (item) =>
-              `<li><code title="${esc(item.selector)}">${esc(shortSelector(item.selector))}</code><span class="cat-ov-props">${propsSummary(item.props)}</span>${lineRef(item.line, item.selector)}</li>`,
+              `<li><code title="${esc(item.selector)}">${esc(shortSelector(item.selector))}</code><span class="cat-ov-props">${propsSummary(item.props)}</span>${lineRef(item.file, item.line, item.selector)}</li>`,
           )
           .join("")}</ul>`
       : "";
@@ -190,7 +191,7 @@
     const editHtml = `<div class="cat-sub">去哪改</div><div class="cat-edit"><ul>${baseRules
       .map(
         (rule) =>
-          `<li>${lineRef(rule.line, rule.selector)} <code title="${esc(rule.selector)}">${esc(shortSelector(rule.selector))}</code></li>`,
+          `<li>${lineRef(rule.file, rule.line, rule.selector)} <code title="${esc(rule.selector)}">${esc(shortSelector(rule.selector))}</code></li>`,
       )
       .join("") || "<li>没有基础规则</li>"}</ul></div>`;
     return `<section class="cat-card" id="cat-card-${esc(component.cls)}" data-cls="${esc(component.cls)}">
@@ -300,7 +301,7 @@
     const uses = (keyframe.uses ?? [])
       .map(
         (use) =>
-          `<div class="cat-anim-use"><code>${esc(use.selector)}</code><br>${esc(use.duration ?? "—")} · ${esc(use.easing ?? "—")}${use.iteration === "infinite" ? " · 无限循环" : ""} · ${esc(screensForSelector(use.selector))} ${lineRef(use.line)}</div>`,
+          `<div class="cat-anim-use"><code>${esc(use.selector)}</code><br>${esc(use.duration ?? "—")} · ${esc(use.easing ?? "—")}${use.iteration === "infinite" ? " · 无限循环" : ""} · ${esc(screensForSelector(use.selector))} ${lineRef(use.file, use.line)}</div>`,
       )
       .join("");
     return `<div class="cat-anim-card" role="button" tabindex="0" data-anim="${esc(keyframe.name)}" data-anim-rule="${esc(rule)}">
@@ -345,7 +346,7 @@
           `<div class="cat-trans-group" data-trans-group><div class="cat-trans-head">${esc(key)} <span class="cat-count">${items.length} 处</span></div><div class="cat-table-wrap"><table class="cat-table"><thead><tr><th>选择器</th><th class="cat-col-val">属性</th><th class="cat-col-line">行号</th></tr></thead><tbody>${items
             .map(
               (item) =>
-                `<tr data-trans-row data-search="${esc(`${item.selector} ${item.property} ${item.duration ?? ""} ${item.easing ?? ""}`.toLowerCase())}"><td><code>${esc(item.selector)}</code></td><td>${esc(item.property)}</td><td>${lineRef(item.line)}</td></tr>`,
+                `<tr data-trans-row data-search="${esc(`${item.selector} ${item.property} ${item.duration ?? ""} ${item.easing ?? ""}`.toLowerCase())}"><td><code>${esc(item.selector)}</code></td><td>${esc(item.property)}</td><td>${lineRef(item.file, item.line)}</td></tr>`,
             )
             .join("")}</tbody></table></div></div>`,
       )
@@ -375,7 +376,7 @@
         return `<details class="cat-hard"><summary><b>${title}</b> · 共 ${rows.length} 处 · ${dist}</summary><div class="cat-hard-body"><div class="cat-dist">按值分布：${dist}</div><div class="cat-table-wrap"><table class="cat-table"><thead><tr><th class="cat-col-val">值</th><th>选择器</th><th class="cat-col-line">行号</th></tr></thead><tbody>${rows
           .map(
             (row) =>
-              `<tr><td>${esc(row.value)}</td><td><code>${esc(row.selector)}</code></td><td>${lineRef(row.line)}</td></tr>`,
+              `<tr><td>${esc(row.value)}</td><td><code>${esc(row.selector)}</code></td><td>${lineRef(row.file, row.line)}</td></tr>`,
           )
           .join("")}</tbody></table></div></div></details>`;
       })

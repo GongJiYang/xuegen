@@ -4,11 +4,9 @@
  * and reduced motion turns all three animations off.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 
 /** The text between the media query's braces, balanced so a nested block is safe. */
 function reducedMotionBlock(): string {

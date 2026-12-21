@@ -92,7 +92,7 @@ export function CanvasThink({
               </button>
               <button
                 type="button"
-                className="bear-think-send"
+                className="bear-think-send bear-btn bear-btn-primary"
                 disabled={check.draft.trim() === ""}
                 onClick={() => article.checks.submit(n, question)}
               >

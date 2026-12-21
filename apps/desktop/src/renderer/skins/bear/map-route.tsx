@@ -44,7 +44,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
     <div className="bear-mr-acts">
       <button
         type="button"
-        className="bear-btn bear-mr-act"
+        className="bear-btn bear-btn-secondary bear-btn--md bear-mr-act"
         onClick={() => {
           importApi.reset();
           setImportOpen(true);
@@ -52,7 +52,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
       >
         {s.importButton}
       </button>
-      <button type="button" className="bear-btn bear-mr-act" onClick={() => openFill(null)}>
+      <button type="button" className="bear-btn bear-btn-secondary bear-btn--md bear-mr-act" onClick={() => openFill(null)}>
         {s.fillButton}
       </button>
     </div>

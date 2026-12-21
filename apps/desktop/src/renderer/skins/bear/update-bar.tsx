@@ -28,7 +28,7 @@ export function UpdateBar({ status, dismissed, onDownload, onInstall, onDismiss 
           <button type="button" className="bear-up-link" onClick={onDismiss}>
             {strings.update.later}
           </button>
-          <button type="button" className="bear-up-btn" onClick={onDownload}>
+          <button type="button" className="bear-up-btn bear-btn bear-btn-primary" onClick={onDownload}>
             {strings.update.install}
           </button>
         </>
@@ -51,7 +51,7 @@ export function UpdateBar({ status, dismissed, onDownload, onInstall, onDismiss 
           <span className="bear-up-dot is-ok" />
           <span>{strings.update.ready(status.version)}</span>
           <span className="bear-up-gap" />
-          <button type="button" className="bear-up-btn" onClick={onInstall}>
+          <button type="button" className="bear-up-btn bear-btn bear-btn-primary" onClick={onInstall}>
             {strings.update.restart}
           </button>
         </>
