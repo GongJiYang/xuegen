@@ -220,7 +220,7 @@ export function ControlCard({
       <section className="bear-cc" aria-label={view.headline}>
         <div className="bear-cc-head">
           <span className="bear-cc-title">{view.headline}</span>
-          <button type="button" className="bear-link bear-cc-ask" disabled={busy} onClick={onAskBrief}>
+          <button type="button" className="bear-link bear-link--md bear-cc-ask" disabled={busy} onClick={onAskBrief}>
             {strings.control.card.askBrief}
           </button>
         </div>

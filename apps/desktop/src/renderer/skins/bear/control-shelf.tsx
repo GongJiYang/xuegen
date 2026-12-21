@@ -103,7 +103,7 @@ function ShelfLine({
         {nav?.openBook && (
           <button
             type="button"
-            className="bear-link bear-shelf-open"
+            className="bear-link bear-link--md bear-shelf-open"
             onClick={() => nav.openBook!(item.row.slug, item.row.short)}
           >
             {bookStrings.open}
@@ -142,7 +142,7 @@ function ShelfLine({
         <small>{row.line}</small>
       </span>
       {row.readMode === "proxy" && lastDigest !== null && (
-        <button type="button" className="bear-link" onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}>
+        <button type="button" className="bear-link bear-link--md" onClick={() => onViewDigest?.(row.slug, row.short, lastDigest)}>
           {s.digestView}
         </button>
       )}
@@ -165,7 +165,7 @@ function ShelfLine({
       {nav?.openBook && (
         <button
           type="button"
-          className="bear-link bear-shelf-open"
+          className="bear-link bear-link--md bear-shelf-open"
           onClick={() => nav.openBook!(row.slug, row.short)}
         >
           {bookStrings.open}

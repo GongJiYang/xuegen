@@ -111,7 +111,7 @@ export function HistoryDialog({ history }: { history: HistoryProps }) {
                   </details>
                 )}
                 {history.canMore && (
-                  <button type="button" className="bear-link bear-hist-more" onClick={history.onMore}>
+                  <button type="button" className="bear-link bear-link--inherit bear-hist-more" onClick={history.onMore}>
                     {historyStrings.more}
                   </button>
                 )}

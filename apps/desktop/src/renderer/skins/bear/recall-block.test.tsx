@@ -60,6 +60,13 @@ describe("Bear RecallBlock", () => {
     expect(onOpenDomain).toHaveBeenCalledWith("programming-paradigms", "编程语言与编程范式");
   });
 
+  it("概念页脚链接保持基本文字链字号，不加中号修饰", () => {
+    render(<RecallBlock groups={[CTM]} onOpenTerm={vi.fn()} onOpenDomain={vi.fn()} />);
+    const foot = screen.getByRole("button", { name: "CTM 全部概念页 → 领域" });
+    expect(foot.className).toContain("bear-link");
+    expect(foot.className).not.toContain("bear-link--md");
+  });
+
   it("says so when the lesson saved no pages, and still offers 领域", () => {
     const { container } = render(
       <RecallBlock groups={[{ ...CTM, terms: [] }]} onOpenTerm={vi.fn()} onOpenDomain={vi.fn()} />,

@@ -43,7 +43,7 @@ export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusP
           </span>
           <button
             type="button"
-            className="bear-link bear-answer-status-link bear-answer-status-act"
+            className="bear-link bear-link--md bear-answer-status-link bear-answer-status-act"
             title={strings.chat.retryTitle}
             onClick={onRetry}
           >
@@ -56,7 +56,7 @@ export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusP
               </span>
               <button
                 type="button"
-                className="bear-link bear-answer-status-link bear-answer-status-act"
+                className="bear-link bear-link--md bear-answer-status-link bear-answer-status-act"
                 title={strings.chat.retractTitle}
                 onClick={onRetract}
               >
@@ -89,7 +89,7 @@ export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusP
       <p className="bear-answer-status-row bear-answer-status-actions bear-answer-status-act">
         <button
           type="button"
-          className="bear-link bear-answer-status-link"
+          className="bear-link bear-link--md bear-answer-status-link"
           title={strings.chat.retryTitle}
           onClick={onRetry}
         >
@@ -102,7 +102,7 @@ export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusP
             </span>
             <button
               type="button"
-              className="bear-link bear-answer-status-link"
+              className="bear-link bear-link--md bear-answer-status-link"
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
             >

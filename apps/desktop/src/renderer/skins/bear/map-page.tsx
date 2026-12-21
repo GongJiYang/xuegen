@@ -50,7 +50,7 @@ function MapDrawer(props: {
           ))}
         </p>
       )}
-      <button type="button" className="bear-link bear-map-open" onClick={() => props.onOpenSubject(props.id)}>
+      <button type="button" className="bear-link bear-link--md bear-map-open" onClick={() => props.onOpenSubject(props.id)}>
         {mapStrings.openSubject}
       </button>
     </aside>

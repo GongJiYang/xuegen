@@ -58,7 +58,7 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
                 </ol>
               )}
             </dd>
-            <button type="button" className="bear-link bear-pd-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? s.hideLessons : s.showLessons}</button>
+            <button type="button" className="bear-link bear-link--md bear-pd-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? s.hideLessons : s.showLessons}</button>
           </div>
           <div className="bear-pd-row">
             <dt>{s.rowSchedule}</dt>
@@ -76,7 +76,7 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
           </button>
         )}
         {card.broken === null && <button type="button" className="bear-btn bear-btn-secondary" onClick={edit}>{s.edit}</button>}
-        <button type="button" className="bear-link" disabled={busy} onClick={() => panel.onDrop(card.slug)}>{s.drop}</button>
+        <button type="button" className="bear-link bear-link--md" disabled={busy} onClick={() => panel.onDrop(card.slug)}>{s.drop}</button>
       </div>
     </article>
   );

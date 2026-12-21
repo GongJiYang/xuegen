@@ -367,6 +367,22 @@ describe("Bear 总控面板布局", () => {
     expect(labels2).toEqual([strings.panel.backToToday, strings.panel.todayPrint]);
     expect(labels2).not.toContain(strings.panel.todaySettings);
   });
+
+  it("今天卡头部动作按钮按容器 14px 加中号文字链", () => {
+    const { container } = render(
+      <NavSectionContext.Provider value="today">
+        <ControlPanel {...props()} />
+      </NavSectionContext.Provider>,
+    );
+    const acts = container.querySelector("#bear-cp-today .bear-cp-head-acts");
+    if (acts === null) throw new Error("今天 block has no actions");
+    const buttons = [...acts.querySelectorAll("button")];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.className).toContain("bear-link");
+      expect(button.className).toContain("bear-link--md");
+    }
+  });
 });
 
 /**

@@ -60,7 +60,7 @@ export function PaneBacklinks({
           return (
             <button
               type="button"
-              className="bear-link bear-article-backlink"
+              className="bear-link bear-link--md bear-article-backlink"
               key={entry.card.n}
               data-open={article.stack.activeLinks.has(key) ? "" : undefined}
               onClick={() => article.stack.open(next, index, key)}

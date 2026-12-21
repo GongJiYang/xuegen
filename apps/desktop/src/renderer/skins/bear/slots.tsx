@@ -246,7 +246,7 @@ export function Exercise({ title, nodes, renderContent, status, onOpen }: Exerci
       {nodes.map((node, index) => <div key={index}>{renderContent(node)}</div>)}
       <div className="bear-exercise-status">
         <span className="bear-chip bear-chip--quiet bear-pill" data-status={status}>{exerciseStrings.status[status]}</span>
-        <button type="button" className="bear-link bear-exercise-go" onClick={onOpen}>
+        <button type="button" className="bear-link bear-link--md bear-exercise-go" onClick={onOpen}>
           {isSettled(status) ? exerciseStrings.viewGrading : exerciseStrings.goAnswer}
         </button>
       </div>
@@ -273,12 +273,12 @@ export function Notice({ notice, onDismiss }: NoticeProps) {
         {notice.detail && <ErrorDetail raw={notice.detail} />}
       </span>
       {notice.action && (
-        <button type="button" className="bear-link bear-notice-action" onClick={notice.action.run}>
+        <button type="button" className="bear-link bear-link--md bear-notice-action" onClick={notice.action.run}>
           {notice.action.label}
         </button>
       )}
       {onDismiss && (
-        <button type="button" className="bear-link bear-link--soft bear-notice-dismiss" onClick={onDismiss}>
+        <button type="button" className="bear-link bear-link--soft bear-link--md bear-notice-dismiss" onClick={onDismiss}>
           {strings.chat.dismiss}
         </button>
       )}

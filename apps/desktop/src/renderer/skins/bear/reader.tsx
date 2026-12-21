@@ -49,11 +49,11 @@ export function Reader({
                 </div>
                 <span className="bear-reader-acts">
                   {reader.external !== null && (
-                    <a className="bear-link" href={reader.external} target="_blank" rel="noreferrer">
+                    <a className="bear-link bear-link--inherit" href={reader.external} target="_blank" rel="noreferrer">
                       {text.openInObsidian}
                     </a>
                   )}
-                  <RadixDialog.Close className="bear-link">{text.readerClose}</RadixDialog.Close>
+                  <RadixDialog.Close className="bear-link bear-link--inherit">{text.readerClose}</RadixDialog.Close>
                 </span>
               </div>
               <div
