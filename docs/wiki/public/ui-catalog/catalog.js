@@ -10,6 +10,15 @@
     "列表行/单元格按钮",
     "通用/工具条按钮（继承型）",
   ]);
+  const GROUP_SAMPLES = {
+    "主按钮（实心）": "开始上课",
+    "次按钮（描边）": "返回",
+    "文字链按钮": "展开 →",
+    "图标/选择控件": "×",
+    "胶囊/标签按钮": "今日要点",
+    "标签页/分段按钮": "术语",
+    "列表行/单元格按钮": "D8 显式通项",
+  };
   const COLOR_VALUE = /^(#|rgb|hsl|oklch|color\()/i;
   const state = { query: "", screen: null, theme: "auto", uiState: "normal" };
   let inventory = null;
@@ -37,9 +46,19 @@
 
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-  const lineRef = (line) => {
+  const lineRef = (line, selector) => {
     const full = `${SKIN_FULL}:${line}`;
-    return `<button type="button" class="cat-line-ref" data-copy="${esc(full)}" title="${esc(full)}">skin.css:${line}</button>`;
+    const title = selector ? `${full}\n${selector}` : full;
+    return `<button type="button" class="cat-line-ref" data-copy="${esc(full)}" title="${esc(title)}">skin.css:${line}</button>`;
+  };
+
+  const shortSelector = (selector) => {
+    const cleaned = String(selector ?? "")
+      .replace(/\[data-skin="bear"\]\s*/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const chars = Array.from(cleaned);
+    return chars.length > 40 ? `${chars.slice(0, 39).join("")}…` : cleaned;
   };
 
   const groupDomId = (name) => {
@@ -60,20 +79,44 @@
     return !/^--(fs|lh|sp|r|font|bear-body-size)/.test(token.name);
   };
 
-  const sampleLabel = (cls) => {
-    const part = String(cls).split("-").pop();
-    return part ? part : "示例";
+  const sampleLabel = (group) => GROUP_SAMPLES[group] ?? "示例";
+
+  const ancestorClasses = (component) => {
+    if (Object.keys(component.base ?? {}).length > 0) return [];
+    const first = (component.scopedOverrides ?? [])[0];
+    if (!first) return [];
+    const selector = String(first.selector).split(",")[0] ?? "";
+    const cleaned = selector.replace(/\[data-skin="bear"\]/g, "");
+    const parts = cleaned.split(/\s*[>+~]\s*|\s+/).filter(Boolean);
+    const escaped = component.cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const subjectPattern = new RegExp(`\\.${escaped}(?![A-Za-z0-9_-])`);
+    let subjectIndex = parts.findIndex((part) => subjectPattern.test(part));
+    if (subjectIndex < 0) subjectIndex = parts.length - 1;
+    const classes = [];
+    for (const part of parts.slice(0, subjectIndex)) {
+      for (const match of part.matchAll(/\.(bear-[A-Za-z0-9_-]+)/g)) {
+        if (match[1] !== component.cls && !classes.includes(match[1])) classes.push(match[1]);
+      }
+    }
+    return classes;
   };
 
   const sampleHtml = (component) => {
     const cls = esc(component.cls);
+    const label = sampleLabel(component.group);
+    let node;
     if (BUTTON_GROUPS.has(component.group)) {
-      return `<div class="bear-root" data-bear-scale="1"><button type="button" class="cat-sample ${cls}" data-example>${esc(sampleLabel(component.cls))}</button></div>`;
+      node = `<button type="button" class="cat-sample ${cls}" data-example>${esc(label)}</button>`;
+    } else if (component.group === "输入框") {
+      node = `<input class="cat-sample ${cls}" data-example placeholder="输入…" aria-label="输入…">`;
+    } else {
+      node = `<div class="cat-sample ${cls}" data-example>${esc(label)}</div>`;
     }
-    if (component.group === "输入框") {
-      return `<div class="bear-root" data-bear-scale="1"><input class="cat-sample ${cls}" data-example placeholder="示例"></div>`;
-    }
-    return `<div class="bear-root" data-bear-scale="1"><div class="cat-sample ${cls}" data-example>示例</div></div>`;
+    const wrapped = ancestorClasses(component).reduceRight(
+      (inner, name) => `<div class="${esc(name)}">${inner}</div>`,
+      node,
+    );
+    return `<div class="bear-root" data-bear-scale="1">${wrapped}</div>`;
   };
 
   const propsSummary = (props) =>
@@ -87,13 +130,13 @@
       ? `<table class="cat-props"><tbody>${baseRows
           .map(([name, value]) => `<tr><td>${esc(name)}</td><td><code>${esc(value)}</code></td></tr>`)
           .join("")}</tbody></table>`
-      : `<div class="cat-muted">没有基础属性</div>`;
+      : `<div class="cat-muted">没有自己的基础规则，只在下面这些地方被定义</div>`;
     const overrides = component.scopedOverrides ?? [];
     const overridesHtml = overrides.length
       ? `<div class="cat-sub">在别处被改</div><ul class="cat-overrides">${overrides
           .map(
             (item) =>
-              `<li><code>${esc(item.selector)}</code><br><span>${propsSummary(item.props)}</span> ${lineRef(item.line)}</li>`,
+              `<li><code title="${esc(item.selector)}">${esc(shortSelector(item.selector))}</code><span class="cat-ov-props">${propsSummary(item.props)}</span>${lineRef(item.line, item.selector)}</li>`,
           )
           .join("")}</ul>`
       : "";
@@ -113,7 +156,10 @@
     const usedHtml = `<div class="cat-sub">用在</div><div class="cat-pills">${pills || '<span class="cat-muted">没有直接用到</span>'}</div><details class="cat-details"><summary>文件:行（${(component.usedIn ?? []).length}）</summary><ul>${usedList || "<li>无</li>"}</ul></details>`;
     const baseRules = (component.rules ?? []).filter((rule) => !rule.scoped);
     const editHtml = `<div class="cat-sub">去哪改</div><div class="cat-edit"><ul>${baseRules
-      .map((rule) => `<li><code>${esc(rule.selector)}</code> ${lineRef(rule.line)}</li>`)
+      .map(
+        (rule) =>
+          `<li>${lineRef(rule.line, rule.selector)} <code title="${esc(rule.selector)}">${esc(shortSelector(rule.selector))}</code></li>`,
+      )
       .join("") || "<li>没有基础规则</li>"}</ul></div>`;
     return `<section class="cat-card" id="cat-card-${esc(component.cls)}" data-cls="${esc(component.cls)}">
       <div class="cat-card-head"><code class="cat-cls">.${esc(component.cls)}</code>${component.inheritsSize ? '<span class="cat-badge">尺寸靠继承</span>' : ""}</div>
@@ -190,6 +236,7 @@
       if (!collapsed) renderCardsInto(body, group, matched, query, false);
     }
     applyUiState();
+    positionExamples();
   };
 
   const animRule = (keyframe) => {
@@ -436,6 +483,17 @@
       <section id="cat-screen"><h2>按界面查</h2><p class="cat-lede">选一个界面，看它用了哪些类名、变量、动画；点类名跳到它的卡。</p><div class="cat-screens"><div class="cat-screen-list" id="cat-screen-list"></div><div class="cat-screen-detail" id="cat-screen-detail"></div></div></section>`;
   };
 
+  const positionExamples = (root = document) => {
+    for (const sample of root.querySelectorAll("[data-example]")) {
+      const position = window.getComputedStyle(sample).position;
+      if (position === "fixed" || position === "sticky") {
+        sample.style.position = "absolute";
+        sample.style.top = "8px";
+        sample.style.left = "8px";
+      }
+    }
+  };
+
   const applyUiState = () => {
     for (const sample of document.querySelectorAll("[data-example]")) {
       sample.removeAttribute("data-force-hover");
@@ -535,6 +593,7 @@
           const group = inventory.groups.find((item) => item.name === component.group);
           renderCardsInto(body, group, group.members, "", true);
           applyUiState();
+          positionExamples();
         }
       }
       let card = document.getElementById(`cat-card-${cls}`);
@@ -542,6 +601,7 @@
         const group = inventory.groups.find((item) => item.name === component.group);
         renderCardsInto(body, group, group.members, "", true);
         applyUiState();
+        positionExamples();
         card = document.getElementById(`cat-card-${cls}`);
       }
       if (card) {
@@ -574,6 +634,15 @@
         else document.documentElement.dataset.theme = state.theme;
       });
     }
+    const navToggle = document.getElementById("cat-nav-toggle");
+    if (navToggle) {
+      navToggle.addEventListener("click", () => {
+        const nav = document.getElementById("cat-nav");
+        if (!nav) return;
+        const open = nav.classList.toggle("cat-open");
+        navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
     const uiState = document.getElementById("cat-state");
     if (uiState) {
       uiState.addEventListener("click", (event) => {
@@ -601,6 +670,7 @@
         if (body) {
           renderCardsInto(body, group, group.members, state.query, true);
           applyUiState();
+          positionExamples();
         }
         return;
       }
@@ -616,6 +686,7 @@
         if (!body.hidden && body.dataset.rendered !== "1") {
           renderCardsInto(body, group, group.members, state.query, false);
           applyUiState();
+          positionExamples();
         }
         return;
       }
@@ -670,6 +741,7 @@
     renderTokens();
     renderHardcoded();
     renderScreens();
+    positionExamples();
     bindEvents();
   };
 

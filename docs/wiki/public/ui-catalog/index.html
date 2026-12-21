@@ -11,7 +11,10 @@
 <div class="cat-missing" id="cat-missing" hidden>还没生成清单：在 apps/desktop 跑 npm run ui-catalog</div>
 <div class="cat-app" id="cat-app">
   <nav class="cat-nav" id="cat-nav">
-    <h1>界面样式目录</h1>
+    <div class="cat-nav-head">
+      <h1>界面样式目录</h1>
+      <button type="button" class="cat-nav-toggle" id="cat-nav-toggle" aria-expanded="false" aria-controls="cat-nav-body">目录 ▾</button>
+    </div>
     <p class="cat-nav-sub">Bear · 由脚本生成</p>
     <div class="cat-nav-body" id="cat-nav-body"></div>
   </nav>
