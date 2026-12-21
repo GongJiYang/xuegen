@@ -34,6 +34,7 @@ export default defineConfig({
   lang: "zh-CN",
   base: "/xuegen/",
   srcExclude: ["**/node_modules/**", "graph-data/**"],
+  rewrites: { "ui-catalog.md": "ui-catalog-guide.md" },
   themeConfig: {
     nav: [
       { text: "首页", link: "/" },
@@ -55,6 +56,7 @@ export default defineConfig({
           { text: "技能地图", link: "/skills" },
           { text: "设计准则", link: "/principles" },
           { text: "设计稿", link: "/designs" },
+          { text: "界面样式目录", link: "/ui-catalog-guide" },
         ],
       },
       {

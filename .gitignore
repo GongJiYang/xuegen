@@ -28,3 +28,5 @@ docs/desktop/mockups/fix-*/
 
 # 界面样式目录清单由构建现场生成，不进仓库（#566）。
 docs/wiki/public/ui-catalog/inventory.json
+docs/wiki/public/ui-catalog/skin.css
+docs/wiki/public/ui-catalog/assets/

@@ -1,15 +1,17 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./args.mjs";
 import { buildInventory } from "./build.mjs";
+import { catalogCss, referencedAssets } from "./css-variants.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DESKTOP = resolve(HERE, "../..");
 const REPO = resolve(DESKTOP, "../..");
 const RENDERER = join(DESKTOP, "src/renderer");
 const BEAR = join(RENDERER, "skins/bear");
+const ASSETS = join(BEAR, "assets");
 const OUTPUT = join(REPO, "docs/wiki/public/ui-catalog/inventory.json");
 
 function cmp(a, b) {
@@ -45,9 +47,17 @@ function readInputs() {
 
 const { out } = parseArgs(process.argv.slice(2), OUTPUT);
 const outPath = resolve(process.cwd(), out);
+const outDir = dirname(outPath);
 const inputs = readInputs();
 const inventory = buildInventory(inputs);
 const output = `${JSON.stringify(inventory)}\n`;
+const catalog = catalogCss(inputs.css);
 
-mkdirSync(dirname(outPath), { recursive: true });
+mkdirSync(outDir, { recursive: true });
 writeFileSync(outPath, output, "utf8");
+writeFileSync(join(outDir, "skin.css"), catalog.endsWith("\n") ? catalog : `${catalog}\n`, "utf8");
+mkdirSync(join(outDir, "assets"), { recursive: true });
+for (const name of referencedAssets(inputs.css)) {
+  const source = join(ASSETS, name);
+  if (existsSync(source)) copyFileSync(source, join(outDir, "assets", name));
+}

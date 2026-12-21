@@ -13,6 +13,8 @@ import { buildInventory } from "../../scripts/ui-catalog/build.mjs";
 import { screenOf } from "../../scripts/ui-catalog/screens.mjs";
 // @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
 import { parseArgs } from "../../scripts/ui-catalog/args.mjs";
+// @ts-expect-error 脚本是无类型的 ESM，测试按路径导入
+import { catalogCss } from "../../scripts/ui-catalog/css-variants.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = here;
@@ -182,5 +184,34 @@ describe("真实文件冒烟", () => {
     expect(
       primary.usedIn.some((u: { file: string }) => (u.file.split("/").pop() ?? "").startsWith("canvas-")),
     ).toBe(true);
+  });
+});
+
+
+describe("catalogCss", () => {
+  const css = [
+    '[data-skin="bear"]{--ink:#000}',
+    '@media (prefers-color-scheme: dark){[data-skin="bear"]{--ink:#fff}}',
+    '[data-skin="bear"] .bear-a:hover{color:red}',
+    '[data-skin="bear"] .bear-b:not(:disabled):hover{color:red}',
+    '[data-skin="bear"] .bear-c{color:blue}',
+  ].join("\n");
+  const result = catalogCss(css);
+
+  it("深色 media 改写选择器并补一份强制深色规则", () => {
+    expect(result).toContain('@media (prefers-color-scheme: dark)');
+    expect(result).toContain('[data-skin="bear"]:not([data-theme="light"]){--ink:#fff}');
+    expect(result).toContain('[data-skin="bear"][data-theme="dark"]{--ink:#fff}');
+  });
+
+  it("给含 :hover 的选择器追加 data-force-hover 副本", () => {
+    expect(result).toContain('[data-skin="bear"] .bear-a:hover{color:red}');
+    expect(result).toContain('[data-skin="bear"] .bear-a[data-force-hover]{color:red}');
+    expect(result).toContain('[data-skin="bear"] .bear-b:not(:disabled)[data-force-hover]{color:red}');
+  });
+
+  it("不含 hover 的规则不复制", () => {
+    expect(result.match(/\.bear-c\{color:blue\}/g)).toHaveLength(1);
+    expect(result.match(/\.bear-c\[data-force-hover\]/g)).toBeNull();
   });
 });
