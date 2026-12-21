@@ -153,7 +153,7 @@ export function useControlSession(
           if (opened !== known) await rememberOpenedControl(update, cycleId, remembered, opened);
           if (stale) {
             const text = await handoff();
-            if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"));
+            if (text) controller.setPreface(withActionMarker(strings.control.handoffPrompt(text), "handoff"), opened);
           }
         })
         .catch(() => {
@@ -182,7 +182,7 @@ export function useControlSession(
           if (opened !== known) await rememberOpenedControl(update, cycleId, remembered, opened);
           if (stale) {
             const note = await handoff();
-            if (note) controller.setPreface(withActionMarker(strings.control.handoffPrompt(note), "handoff"));
+            if (note) controller.setPreface(withActionMarker(strings.control.handoffPrompt(note), "handoff"), opened);
           }
           send();
         });

@@ -185,9 +185,11 @@ export function useCourseSessions(
       // An opening (card !== null) is staged, not sent: the card's 开始上课
       // button sends it, or the learner's next words carry it. Anything else is
       // a course-management request (改计划, 周核实): send it right away.
-      const deliver = (message: string): void => {
-        if (card !== null) controller.setPreface(message);
-        else if (command) controller.sendCommand(message);
+      const deliver = (message: string, sessionFile?: string | null): void => {
+        if (card !== null) {
+          if (sessionFile === undefined) controller.setPreface(message);
+          else controller.setPreface(message, sessionFile);
+        } else if (command) controller.sendCommand(message);
         else controller.send(message);
       };
       // A remembered session from an earlier day is stale: 改计划 / 周核实 open a fresh one too.
@@ -239,7 +241,7 @@ export function useCourseSessions(
               );
             }
             if (alreadyInSession) return;
-            deliver(text);
+            deliver(text, opened);
           })
           .catch(() => {
             // `openSession` resolves null rather than rejecting, but if it ever
@@ -283,14 +285,14 @@ export function useCourseSessions(
           if (opened !== known) {
             const text = retryText ?? fallbackText;
             if (text === null) return;
-            controller.setPreface(text);
+            controller.setPreface(text, opened);
             if (card) setIntro({ card, beforeIndex: messagesLength.current });
             stagePendingCourse(slug, opened, messagesLength.current);
             return;
           }
           if (retryText === null) return;
           if (!answeredRef.current) {
-            controller.setPreface(retryText);
+            controller.setPreface(retryText, opened);
             if (card) setIntro({ card, beforeIndex: messagesLength.current });
           }
         });

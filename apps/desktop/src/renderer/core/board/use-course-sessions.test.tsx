@@ -62,7 +62,7 @@ function fakeController(
     openedHistory: vi.fn(() => history),
     send: vi.fn(),
     sendCommand: vi.fn(),
-    setPreface: vi.fn((text: string | null) => {
+    setPreface: vi.fn((text: string | null, _forSession?: string | null) => {
       controller.preface = text;
     }),
     sendPreface: vi.fn(),
@@ -314,7 +314,7 @@ describe("useCourseSessions — opening card", () => {
 
     expect(controller.send).not.toHaveBeenCalled();
     expect(controller.sendCommand).not.toHaveBeenCalled();
-    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(studyCourse));
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(studyCourse), "/home/sessions/new.jsonl");
     expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 
@@ -464,7 +464,7 @@ describe("useCourseSessions — returning to a course", () => {
 
     expect(controller.openSession).toHaveBeenCalledWith("/home/sessions/ctm.jsonl", { kind: "course", slug: "ctm" });
     expect(controller.send).not.toHaveBeenCalled();
-    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"), "/home/sessions/ctm.jsonl");
     expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 
@@ -517,7 +517,7 @@ describe("useCourseSessions — returning to a course", () => {
     // The day's first lesson does not reuse yesterday's session.
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
     expect(controller.send).not.toHaveBeenCalled();
-    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"), "/home/sessions/new.jsonl");
     expect(patchesOf(update)).toContainEqual(
       expect.objectContaining({ courseStartedOn: { ctm: today } }),
     );
@@ -548,7 +548,7 @@ describe("useCourseSessions — returning to a course", () => {
 
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
     expect(controller.send).not.toHaveBeenCalled();
-    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"), "/home/sessions/new.jsonl");
   });
 
   it("stages the opening when today's course has no recorded session", async () => {
@@ -571,7 +571,7 @@ describe("useCourseSessions — returning to a course", () => {
     });
 
     expect(controller.send).not.toHaveBeenCalled();
-    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"));
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("开始今天的"), "/home/sessions/new.jsonl");
     expect(actions?.intro).not.toBeNull();
   });
 
@@ -596,7 +596,7 @@ describe("useCourseSessions — returning to a course", () => {
     });
 
     expect(controller.send).not.toHaveBeenCalled();
-    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("继续"));
+    expect(controller.setPreface).toHaveBeenCalledWith(expect.stringContaining("继续"), "/home/sessions/new.jsonl");
     expect(actions?.intro?.start?.label).toBe("接着上次");
     expect(patchesOf(update)).toContainEqual(
       expect.objectContaining({ courseStartedOn: { ctm: today } }),
@@ -1123,7 +1123,7 @@ describe("useCourseSessions — switch-only fallback", () => {
 
     expect(controller.openSession).toHaveBeenCalledWith(known, { kind: "course", slug: "ctm" });
     expect(update).not.toHaveBeenCalledWith(expect.anything());
-    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course));
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course), opened);
     expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 
@@ -1291,7 +1291,7 @@ describe("useCourseSessions — switch-only fallback", () => {
 
     expect(controller.openSession).toHaveBeenLastCalledWith(started, { kind: "course", slug: "ctm" });
     expect(settings.courseSessions).toEqual({ ctm: started });
-    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course));
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course), fallback);
     expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 });
