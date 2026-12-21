@@ -6,8 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readBearCss } from "./read-bear-css.js";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { historyStrings } from "../../core/history/strings.js";
@@ -16,7 +15,7 @@ import { HistoryDialog } from "./history-dialog.js";
 
 afterEach(cleanup);
 
-const SHEET = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const SHEET = readBearCss();
 
 function row(over: Partial<HistoryRow> = {}): HistoryRow {
   return {

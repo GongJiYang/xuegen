@@ -127,7 +127,7 @@ export function BookPanel({
         >
           {bookPanelStrings.tabDigests(typeof view === "string" ? 0 : view.digests.length)}
         </button>
-        <button type="button" className="bear-study-hide" aria-label={exerciseStrings.studyHide} onClick={hide}>
+        <button type="button" className="bear-study-hide bear-btn bear-btn-icon" aria-label={exerciseStrings.studyHide} onClick={hide}>
           ⇥
         </button>
       </div>

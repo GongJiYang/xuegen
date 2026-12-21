@@ -1,10 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearBaseCss, readBearCss, readBearSkinCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 const PREFIX = '[data-skin="bear"] ';
 
 function rule(selector: string): string {
@@ -54,7 +52,7 @@ describe("bear buttons in CSS", () => {
     expect(body).toContain("line-height:var(--lh-1b)");
   });
 
-  it("only lets the base button, md size and the compact table row set button dimensions", () => {
+  it("only lets the base button, md size, icon button and the compact table row set button dimensions", () => {
     const offenders: string[] = [];
     const RULE = /([^{}]+)\{([^{}]*)\}/g;
     for (const match of stripped.matchAll(RULE)) {
@@ -65,6 +63,7 @@ describe("bear buttons in CSS", () => {
         if (!selector.includes(".bear-btn")) continue;
         if (selector === `${PREFIX}.bear-btn` || selector === `${PREFIX}.bear-btn--md`) continue;
         if (selector === `${PREFIX}.bear-sp-krowline .bear-btn`) continue;
+        if (selector.startsWith(`${PREFIX}.bear-btn-icon`)) continue;
         if (names.some((name) => name === "height" || name === "font-size" || name === "border-radius")) {
           offenders.push(selector);
         }
@@ -108,5 +107,78 @@ describe("bear buttons in CSS", () => {
     expect(accentHover).toContain("background:var(--accent-3)");
     expect(accentHover).toContain("color:var(--accent-11)");
     expect(accentHover).not.toContain("underline");
+  });
+
+  it("starts skin.css with the base import", () => {
+    const first = readBearSkinCss()
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim()
+      .split("\n")[0]
+      ?.trim();
+    expect(first).toBe('@import "./base.css";');
+  });
+
+  it("moves variables, the button reset and button primitives into base.css", () => {
+    const base = readBearBaseCss();
+    expect(base).toContain("/* 变量 */");
+    expect(base).toContain("/* 重置 */");
+    expect(base).toContain("/* 基础件 · 按钮 */");
+    expect(base).toContain('[data-skin="bear"] {');
+    expect(base).toContain("--fs-1b: 13px");
+    expect(base).toContain(`${PREFIX}.bear-btn {`);
+    expect(base).toContain(`${PREFIX}.bear-btn-icon {`);
+    expect(base).toContain(`${PREFIX}button {`);
+  });
+
+  it("defines the circular icon button and its md, hover and primary variants", () => {
+    const icon = rule(`${PREFIX}.bear-btn-icon`);
+    expect(icon).toContain("width:28px");
+    expect(icon).toContain("padding:0");
+    expect(icon).toContain("border-radius:50%");
+    expect(icon).toContain("color:var(--soft)");
+    expect(icon).toContain("font-size:15px");
+    expect(rule(`${PREFIX}.bear-btn-icon.bear-btn--md`)).toContain("width:32px");
+    const hover = rule(`${PREFIX}.bear-btn-icon:not(:disabled):hover`);
+    expect(hover).toContain("background:var(--gray-3)");
+    expect(hover).toContain("color:var(--ink)");
+    expect(rule(`${PREFIX}.bear-btn-icon.bear-btn-primary`)).toContain("color:var(--card)");
+  });
+
+  it("keeps migrated buttons free of dimensions and paint in skin.css", () => {
+    const migrated = [
+      "bear-ap-submit",
+      "bear-lx-go",
+      "bear-think-send",
+      "bear-up-btn",
+      "bear-keys-btn",
+      "bear-ap-back",
+      "bear-mr-act",
+      "bear-pb-btn",
+      "bear-sp-trash-restore",
+      "bear-csend",
+      "bear-cplus",
+      "bear-study-hide",
+      "bear-side-toggle",
+      "bear-side-searchicon",
+      "bear-map-x",
+    ];
+    const forbidden = new Set(["height", "font-size", "border-radius", "background", "padding"]);
+    const skin = readBearSkinCss().replace(/\/\*[\s\S]*?\*\//g, "");
+    const offenders: string[] = [];
+    const RULE = /([^{}]+)\{([^{}]*)\}/g;
+    for (const match of skin.matchAll(RULE)) {
+      const group = match[1] ?? "";
+      const body = match[2] ?? "";
+      const names = declarationNames(body);
+      for (const selector of group.split(",").map((part) => part.trim())) {
+        const last = (selector.split(/\s+/).pop() ?? "").replace(/\([^)]*\)/g, "");
+        const hit = migrated.find((cls) => new RegExp(`\\.${cls}(?![A-Za-z0-9_-])`).test(last));
+        if (!hit) continue;
+        const allowed = selector.includes(".bear-csend.is-stop") ? names.filter((name) => name !== "background") : names;
+        const bad = allowed.filter((name) => forbidden.has(name));
+        if (bad.length > 0) offenders.push(`${selector} -> ${bad.join(",")}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

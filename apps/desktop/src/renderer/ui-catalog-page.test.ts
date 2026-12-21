@@ -97,6 +97,7 @@ const inventory = {
         {
           selector:
             '[data-skin="bear"] .bear-very-long-ancestor-wrapper .bear-very-long-name',
+          file: "base.css",
           line: 101,
           media: null,
           scoped: false,
@@ -289,6 +290,10 @@ describe("界面样式目录页", () => {
     expect(editCode.startsWith("[data-skin")).toBe(false);
     const editRef = edit?.querySelector(".cat-line-ref") as HTMLElement | null;
     expect(editRef?.title).toContain(".bear-very-long-ancestor-wrapper .bear-very-long-name");
+    expect(editRef?.textContent).toBe("base.css:101");
+    expect(editRef?.dataset.copy).toBe(
+      "apps/desktop/src/renderer/skins/bear/base.css:101",
+    );
   });
 
   it("手机导航按钮点了才展开目录", async () => {

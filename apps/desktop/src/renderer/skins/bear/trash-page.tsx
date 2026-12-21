@@ -37,7 +37,7 @@ export function TrashPage(props: {
                 )}
                 <button
                   type="button"
-                  className="bear-sp-trash-restore"
+                  className="bear-sp-trash-restore bear-btn bear-btn-secondary"
                   disabled={trash.restoring === entry.file}
                   onClick={() => restore(entry.file)}
                 >

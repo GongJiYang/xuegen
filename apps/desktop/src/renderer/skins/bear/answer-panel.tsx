@@ -141,7 +141,7 @@ function QuestionCard({
             </button>
             <button
               type="button"
-              className="bear-ap-submit"
+              className="bear-ap-submit bear-btn bear-btn-primary bear-btn--md"
               disabled={question.pending !== null}
               onClick={() => view.onSubmit(question.index)}
             >
@@ -322,7 +322,7 @@ export function AnswerPanel({ view }: { view: AnswerPanelView }): React.ReactNod
 
       <footer className="bear-ap-foot">
         <span>{exerciseStrings.footDone(done, view.questions.length)}</span>
-        <button type="button" className="bear-ap-back" onClick={view.onClose}>
+        <button type="button" className="bear-ap-back bear-btn bear-btn-secondary bear-btn--md" onClick={view.onClose}>
           {exerciseStrings.backToLesson}
         </button>
       </footer>

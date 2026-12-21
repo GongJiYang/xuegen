@@ -15,11 +15,9 @@
  * to a concrete colour, which is what a browser paints).
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readBearCss } from "./read-bear-css.js";
 
-// jsdom serves `import.meta.url` over http, so the sheet is read from the app root.
-const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const CSS = readBearCss();
 /** Comments are dropped first: one sits between two selectors of a rule. */
 const SHEET = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 const TRANSPARENT = new Set(["", "none", "transparent", "rgba(0, 0, 0, 0)", "buttonface"]);

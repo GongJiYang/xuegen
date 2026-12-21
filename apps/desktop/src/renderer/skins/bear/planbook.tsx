@@ -307,22 +307,22 @@ export function Planbook(props: PlanbookProps) {
         </span>
         <span className="bear-pb-range">{props.label}</span>
         <span className="bear-pb-nav">
-          <button type="button" className="bear-pb-btn" onClick={props.onPrev}>
+          <button type="button" className="bear-pb-btn bear-btn bear-btn-secondary" onClick={props.onPrev}>
             {strings.planbook.prev}
           </button>
           <button
             type="button"
-            className="bear-pb-btn"
+            className="bear-pb-btn bear-btn bear-btn-secondary"
             disabled={props.todayDisabled}
             onClick={props.onToday}
           >
             {strings.planbook.today}
           </button>
-          <button type="button" className="bear-pb-btn" onClick={props.onNext}>
+          <button type="button" className="bear-pb-btn bear-btn bear-btn-secondary" onClick={props.onNext}>
             {strings.planbook.next}
           </button>
         </span>
-        <button type="button" className="bear-pb-btn bear-pb-print" onClick={props.onPrint}>
+        <button type="button" className="bear-pb-btn bear-pb-print bear-btn bear-btn-secondary" onClick={props.onPrint}>
           {strings.planbook.print}
         </button>
       </div>

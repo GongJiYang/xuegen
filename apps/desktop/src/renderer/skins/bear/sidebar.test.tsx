@@ -1,8 +1,7 @@
 // BearSidebar：品牌、今天 / 计划本 / 书房 / 卡片、科目文件夹、收起态与角标。
 import { useState, type ReactElement } from "react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readBearCss } from "./read-bear-css.js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BearSidebar } from "./sidebar.js";
@@ -17,7 +16,7 @@ import { askStrings } from "../../core/chat/ask-strings.js";
 
 afterEach(cleanup);
 
-const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const CSS = readBearCss();
 
 function cssRule(selector: string): string {
   const head = `${selector} {`;

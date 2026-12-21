@@ -8,11 +8,9 @@
  * shares the same 82% card color and 24px blur; the scrims fade to 12% black.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 
 const MEDIA = "@media not (prefers-reduced-transparency: reduce) {";
 

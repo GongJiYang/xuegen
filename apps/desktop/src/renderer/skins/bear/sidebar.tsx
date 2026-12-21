@@ -54,7 +54,7 @@ export function BearSidebar(props: {
       <div className="bear-side-chrome">
         <button
           type="button"
-          className="bear-side-toggle"
+          className="bear-side-toggle bear-btn bear-btn-icon"
           aria-label={collapsed ? navStrings.expand : navStrings.collapse}
           title="⌘B"
           onClick={onToggle}
@@ -100,7 +100,7 @@ export function BearSidebar(props: {
       {collapsed && (
         <button
           type="button"
-          className="bear-side-item bear-side-searchicon"
+          className="bear-side-item bear-side-searchicon bear-btn bear-btn-icon"
           title={navStrings.search}
           aria-label={navStrings.search}
           onClick={search.toggle}

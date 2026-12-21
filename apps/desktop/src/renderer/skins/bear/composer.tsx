@@ -255,7 +255,7 @@ export function Composer({
         <div className="bear-cbar">
           <button
             type="button"
-            className="bear-cplus"
+            className="bear-cplus bear-btn bear-btn-icon bear-btn--md"
             aria-label={composerStrings.commands}
             title="/"
             disabled={disabled}
@@ -267,13 +267,13 @@ export function Composer({
           <span className="bear-cbar-sp" aria-hidden="true" />
           <ModelChip />
           {showStop ? (
-            <button type="button" className="bear-csend is-stop" aria-label={strings.input.stop} title={strings.input.stopTitle} onClick={() => stopAndRestore()}>
+            <button type="button" className="bear-csend is-stop bear-btn bear-btn-icon bear-btn-primary bear-btn--md" aria-label={strings.input.stop} title={strings.input.stopTitle} onClick={() => stopAndRestore()}>
               <StopIcon />
             </button>
           ) : (
             <button
               type="button"
-              className="bear-csend"
+              className="bear-csend bear-btn bear-btn-icon bear-btn-primary bear-btn--md"
               aria-label={strings.input.send}
               disabled={sendDisabled}
               onClick={submit}

@@ -13,11 +13,9 @@
  * reset to (0,1,0), so neither can ever out-rank a class rule again.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 
 const BUTTON_RESET = '[data-skin="bear"] .bear-pb :where(button) {';
 const P_RESET = '[data-skin="bear"] :where(.bear-pb p) {';

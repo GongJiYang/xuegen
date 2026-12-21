@@ -6,11 +6,9 @@
  * control panel composer ends up below the viewport.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 const PREFIX = '[data-skin="bear"] ';
 
 function rule(selector: string): string {
@@ -43,16 +41,16 @@ describe("bear sidebar layout in CSS", () => {
     expect(rule(`${PREFIX}.bear-app[data-side="collapsed"]`).replace(/\s+/g, " ")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
   });
 
-  it("makes the toggle a 28px target", () => {
+  it("makes the toggle a 28px icon target", () => {
     const toggle = rule(`${PREFIX}.bear-side-toggle`).replace(/\s+/g, " ");
-    expect(toggle).toContain("width:28px");
-    expect(toggle).toContain("height:28px");
-    expect(toggle).toContain("font-size:18px");
-    expect(toggle).toContain("line-height:28px");
     expect(toggle).toContain("display:inline-flex");
     expect(toggle).toContain("align-items:center");
     expect(toggle).toContain("justify-content:center");
     expect(toggle).not.toContain("margin-left:auto");
+    expect(toggle).not.toContain("height:");
+    const icon = rule(`${PREFIX}.bear-btn-icon`).replace(/\s+/g, " ");
+    expect(icon).toContain("width:28px");
+    expect(icon).toContain("border-radius:50%");
   });
 
   it("targets inset mode with a compound selector on <html>, never a descendant", () => {

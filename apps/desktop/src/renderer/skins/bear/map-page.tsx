@@ -28,7 +28,7 @@ function MapDrawer(props: {
     : null;
   return (
     <aside className="bear-map-drawer" aria-label={props.node.name}>
-      <button type="button" className="bear-map-x" aria-label={mapStrings.close} onClick={props.onClose}>
+      <button type="button" className="bear-map-x bear-btn bear-btn-icon" aria-label={mapStrings.close} onClick={props.onClose}>
         ✕
       </button>
       <h3>{props.node.name}</h3>

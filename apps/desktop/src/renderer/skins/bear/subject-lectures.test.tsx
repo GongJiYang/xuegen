@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readBearCss } from "./read-bear-css.js";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { SubjectLectures } from "@shared/lectures.js";
 import { lectureStrings } from "../../core/lectures/strings.js";
 import { LecturesTab } from "./subject-lectures.js";
 
 // jsdom 环境里 import.meta.url 不是 file:，照 history-dialog.test.tsx 用 cwd。
-const CSS = readFileSync(join(process.cwd(), "src/renderer/skins/bear/skin.css"), "utf8");
+const CSS = readBearCss();
 const PREFIX = '[data-skin="bear"] ';
 
 /** Every `selector { body }` pair whose selector mentions `needle`. */
@@ -178,11 +177,12 @@ describe("LecturesTab", () => {
 });
 
 describe("讲义页签 in CSS", () => {
-  it("不可点的「整理成讲义」按钮看得见字：用 --soft，不用白字", () => {
-    const rules = rulesMatching(`${PREFIX}.bear-lx-go:disabled`);
+  it("不可点的「整理成讲义」按钮走基础件禁用色，不用白字", () => {
+    expect(rulesMatching(`${PREFIX}.bear-lx-go:disabled`)).toHaveLength(0);
+    const rules = rulesMatching(`${PREFIX}.bear-btn-primary:disabled`);
     expect(rules).toHaveLength(1);
     const body = rules[0]!.body;
-    expect(body).toContain("color: var(--soft)");
+    expect(body).toContain("color:var(--gray-8)");
     expect(body).not.toContain("#fff");
   });
 

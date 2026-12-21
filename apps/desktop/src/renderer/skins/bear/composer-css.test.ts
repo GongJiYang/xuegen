@@ -7,11 +7,9 @@
  * disabled send button keeps a visible outline on a dark card.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readBearCss } from "./read-bear-css.js";
 
-const CSS = readFileSync(join(fileURLToPath(new URL(".", import.meta.url)), "skin.css"), "utf8");
+const CSS = readBearCss();
 const PREFIX = '[data-skin="bear"] ';
 
 function rule(selector: string): string {
@@ -53,9 +51,9 @@ describe("bear composer CSS", () => {
     expect(body).not.toContain("margin-bottom");
   });
 
-  it("gives the disabled send button a visible outline on dark and light cards", () => {
-    const body = rule(`${PREFIX}button.bear-csend:disabled`);
-    expect(body).toContain("background: var(--gray-6)");
-    expect(body).toContain("color: var(--gray-11)");
+  it("gives the disabled send button the shared primary disabled colors", () => {
+    const body = rule(`${PREFIX}.bear-btn-primary:disabled`);
+    expect(body).toContain("background:var(--gray-4)");
+    expect(body).toContain("color:var(--gray-8)");
   });
 });
