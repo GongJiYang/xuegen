@@ -10,6 +10,17 @@
     "列表行/单元格按钮",
     "通用/工具条按钮（继承型）",
   ]);
+  const STATE_LABELS = {
+    hover: "悬停",
+    active: "按下",
+    focus: "聚焦",
+    disabled: "禁用",
+    checked: "选中",
+    aria: "无障碍",
+    data: "数据",
+    is: "状态类",
+    open: "展开",
+  };
   const GROUP_SAMPLES = {
     "主按钮（实心）": "开始上课",
     "次按钮（描边）": "返回",
@@ -79,7 +90,16 @@
     return !/^--(fs|lh|sp|r|font|bear-body-size)/.test(token.name);
   };
 
-  const sampleLabel = (group) => GROUP_SAMPLES[group] ?? "示例";
+  const isRoundMainButton = (component) => {
+    const base = component.base ?? {};
+    if (base["border-radius"] === "50%") return true;
+    return base.width !== undefined && base.height !== undefined && base.width === base.height;
+  };
+
+  const sampleLabel = (component) => {
+    if (component.group === "主按钮（实心）" && isRoundMainButton(component)) return "↑";
+    return GROUP_SAMPLES[component.group] ?? "示例";
+  };
 
   const ancestorClasses = (component) => {
     if (Object.keys(component.base ?? {}).length > 0) return [];
@@ -103,7 +123,7 @@
 
   const sampleHtml = (component) => {
     const cls = esc(component.cls);
-    const label = sampleLabel(component.group);
+    const label = sampleLabel(component);
     let node;
     if (BUTTON_GROUPS.has(component.group)) {
       node = `<button type="button" class="cat-sample ${cls}" data-example>${esc(label)}</button>`;
@@ -131,6 +151,15 @@
           .map(([name, value]) => `<tr><td>${esc(name)}</td><td><code>${esc(value)}</code></td></tr>`)
           .join("")}</tbody></table>`
       : `<div class="cat-muted">没有自己的基础规则，只在下面这些地方被定义</div>`;
+    const states = component.states ?? [];
+    const statesHtml = states.length
+      ? `<div class="cat-sub">状态</div><ul class="cat-states">${states
+          .map(
+            (item) =>
+              `<li><span class="cat-state-name">${esc(STATE_LABELS[item.state] ?? item.state)}</span><span class="cat-ov-props">${propsSummary(item.props)}</span>${lineRef(item.line, item.selector)}</li>`,
+          )
+          .join("")}</ul>`
+      : "";
     const overrides = component.scopedOverrides ?? [];
     const overridesHtml = overrides.length
       ? `<div class="cat-sub">在别处被改</div><ul class="cat-overrides">${overrides
@@ -167,6 +196,7 @@
         <div class="cat-stage">${sampleHtml(component)}</div>
         <div class="cat-spec">
           <div class="cat-sub">基础属性</div>${baseTable}
+          ${statesHtml}
           ${overridesHtml}
           ${usedHtml}
           ${editHtml}

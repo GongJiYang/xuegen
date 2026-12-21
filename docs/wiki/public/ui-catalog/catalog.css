@@ -57,6 +57,11 @@ code{font-family:var(--font-mono);font-size:12px;overflow-wrap:anywhere;word-bre
 .cat-overrides{margin:0;padding:0;list-style:none}
 .cat-overrides li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;padding:4px 0;border-bottom:1px dashed var(--hairline);overflow-wrap:anywhere;word-break:break-word;min-width:0}
 .cat-overrides li:last-child{border-bottom:0}
+.cat-states{margin:0;padding:0;list-style:none}
+.cat-states li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;padding:4px 0;border-bottom:1px dashed var(--hairline);overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.cat-states li:last-child{border-bottom:0}
+.cat-states li span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.cat-state-name{color:var(--ink);font-weight:500}
 .cat-overrides li code,.cat-overrides li span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .cat-ov-props{color:var(--soft)}
 .cat-line-ref{font-family:var(--font-mono);font-size:11px;color:var(--accent-11);text-decoration:underline dotted;cursor:pointer;overflow-wrap:anywhere;word-break:break-word;text-align:left;max-width:100%}

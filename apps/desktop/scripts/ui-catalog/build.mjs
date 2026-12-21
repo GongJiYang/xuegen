@@ -50,6 +50,80 @@ function sortedBy(items, keys) {
   });
 }
 
+function lastCompound(selector) {
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i];
+    if (quote) {
+      if (ch === quote && selector[i - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[") {
+      depth += 1;
+      continue;
+    }
+    if (ch === ")" || ch === "]") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth === 0 && (ch === ">" || ch === "+" || ch === "~" || /\s/.test(ch))) start = i + 1;
+  }
+  return selector.slice(start).trim();
+}
+
+function withoutParens(value) {
+  let result = "";
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (quote) {
+      if (depth === 0) result += ch;
+      if (ch === quote && value[i - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      if (depth === 0) result += ch;
+      continue;
+    }
+    if (ch === "(") {
+      depth += 1;
+      continue;
+    }
+    if (ch === ")") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth === 0) result += ch;
+  }
+  return result;
+}
+
+const STATE_MATCHERS = [
+  ["hover", /:hover(?![A-Za-z0-9_-])/],
+  ["active", /:active(?![A-Za-z0-9_-])/],
+  ["focus", /:(?:focus|focus-visible|focus-within)(?![A-Za-z0-9_-])/],
+  ["disabled", /:disabled(?![A-Za-z0-9_-])/],
+  ["checked", /:checked(?![A-Za-z0-9_-])/],
+  ["aria", /\[aria-/],
+  ["data", /\[data-/],
+  ["is", /\.is-/],
+  ["open", /\[open(?=[\s=\]])/],
+];
+
+function stateOfSelector(selector) {
+  const compound = withoutParens(lastCompound(selector));
+  const matched = STATE_MATCHERS.find(([, pattern]) => pattern.test(compound));
+  return matched ? matched[0] : null;
+}
+
 function classesInSelector(selector) {
   const found = [];
   BEAR_CLASS_RE.lastIndex = 0;
@@ -100,8 +174,11 @@ export function buildInventory({ css, tsxFiles }) {
       const rules = sortedBy(componentRules.get(cls) ?? [], ["line", "selector"]);
       const base = {};
       const scopedOverrides = [];
+      const states = [];
       for (const rule of rules) {
-        if (rule.scoped) scopedOverrides.push({ selector: rule.selector, line: rule.line, props: rule.props });
+        const state = stateOfSelector(rule.selector);
+        if (state) states.push({ state, selector: rule.selector, line: rule.line, props: rule.props });
+        else if (rule.scoped) scopedOverrides.push({ selector: rule.selector, line: rule.line, props: rule.props });
         else Object.assign(base, rule.props);
       }
       const inheritsSize = !("height" in base || "min-height" in base || "font-size" in base || "font" in base);
@@ -120,6 +197,7 @@ export function buildInventory({ css, tsxFiles }) {
         rules,
         base,
         scopedOverrides,
+        states,
         inheritsSize,
         usedIn,
         screens: uniqueSorted(usedIn.map((item) => item.screen)),

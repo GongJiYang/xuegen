@@ -34,7 +34,59 @@ const inventory = {
           props: { height: "34px", padding: "0 16px" },
         },
       ],
+      states: [
+        {
+          state: "hover",
+          selector: '[data-skin="bear"] .bear-ap-submit:hover',
+          line: 5987,
+          props: { background: "var(--accent-12)" },
+        },
+        {
+          state: "disabled",
+          selector: '[data-skin="bear"] .bear-ap-submit:disabled',
+          line: 5988,
+          props: { background: "var(--gray-4)", color: "var(--gray-8)" },
+        },
+      ],
       inheritsSize: true,
+      usedIn: [],
+      screens: [],
+    },
+    {
+      cls: "bear-csend",
+      group: "主按钮（实心）",
+      rules: [
+        {
+          selector: '[data-skin="bear"] .bear-csend',
+          line: 709,
+          media: null,
+          scoped: false,
+          props: { width: "30px", height: "30px", "border-radius": "50%" },
+        },
+      ],
+      base: { width: "30px", height: "30px", "border-radius": "50%" },
+      scopedOverrides: [],
+      states: [],
+      inheritsSize: false,
+      usedIn: [],
+      screens: [],
+    },
+    {
+      cls: "bear-icon",
+      group: "图标/选择控件",
+      rules: [
+        {
+          selector: '[data-skin="bear"] .bear-icon',
+          line: 710,
+          media: null,
+          scoped: false,
+          props: { width: "24px", height: "24px" },
+        },
+      ],
+      base: { width: "24px", height: "24px" },
+      scopedOverrides: [],
+      states: [],
+      inheritsSize: false,
       usedIn: [],
       screens: [],
     },
@@ -97,8 +149,13 @@ const inventory = {
   groups: [
     {
       name: "主按钮（实心）",
-      members: ["bear-ap-submit"],
-      spread: { "font-size": ["继承"], height: ["34px"], "border-radius": ["继承"] },
+      members: ["bear-ap-submit", "bear-csend"],
+      spread: { "font-size": ["继承"], height: ["30px", "34px"], "border-radius": ["50%", "继承"] },
+    },
+    {
+      name: "图标/选择控件",
+      members: ["bear-icon"],
+      spread: { "font-size": ["继承"], height: ["24px"], "border-radius": ["继承"] },
     },
     {
       name: "文字链按钮",
@@ -163,6 +220,37 @@ describe("界面样式目录页", () => {
     );
     const input = document.getElementById("cat-card-bear-input");
     expect(input?.querySelector("[data-example]")?.getAttribute("placeholder")).toBe("输入…");
+  });
+
+  it("卡片在基础属性下面列出状态规则与行号", async () => {
+    window.eval(catalogJs);
+    await waitForCard();
+    const submit = document.getElementById("cat-card-bear-ap-submit");
+    const subs = Array.from(submit?.querySelectorAll(".cat-spec > .cat-sub") ?? []).map(
+      (node) => node.textContent,
+    );
+    expect(subs.indexOf("状态")).toBeGreaterThan(subs.indexOf("基础属性"));
+    const items = Array.from(submit?.querySelectorAll(".cat-states li") ?? []);
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain("悬停");
+    expect(items[0]?.textContent).toContain("background: var(--accent-12)");
+    expect(items[0]?.querySelector(".cat-line-ref")?.textContent).toBe("skin.css:5987");
+    expect(items[1]?.textContent).toContain("禁用");
+    expect(items[1]?.textContent).toContain("background: var(--gray-4)");
+  });
+
+  it("圆形主按钮的示例文字用箭头，图标组用叉", async () => {
+    window.eval(catalogJs);
+    await waitForCard();
+    expect(
+      document.getElementById("cat-card-bear-ap-submit")?.querySelector("[data-example]")?.textContent,
+    ).toBe("开始上课");
+    expect(
+      document.getElementById("cat-card-bear-csend")?.querySelector("[data-example]")?.textContent,
+    ).toBe("↑");
+    expect(
+      document.getElementById("cat-card-bear-icon")?.querySelector("[data-example]")?.textContent,
+    ).toBe("×");
   });
 
   it("固定定位的示例改成相对卡片左上角，页面不保留 fixed", async () => {

@@ -137,6 +137,65 @@ describe("buildInventory", () => {
     expect(noSize.inheritsSize).toBe(true);
   });
 
+  it("状态规则不进基础属性，按状态单独列出", () => {
+    const css = [
+      '[data-skin="bear"] .bear-a{background:blue}',
+      '[data-skin="bear"] .bear-a:disabled{background:gray;color:var(--gray-8)}',
+      '[data-skin="bear"] .bear-a.is-on{color:red}',
+    ].join("\n");
+    const inventory = buildInventory({ css, tsxFiles: [] });
+    const component = inventory.components.find((c: { cls: string }) => c.cls === "bear-a");
+    expect(component.base).toEqual({ background: "blue" });
+    expect(component.states).toHaveLength(2);
+    expect(component.states).toContainEqual(expect.objectContaining({
+      state: "disabled",
+      selector: '[data-skin="bear"] .bear-a:disabled',
+      props: { background: "gray", color: "var(--gray-8)" },
+    }));
+    expect(component.states).toContainEqual(expect.objectContaining({
+      state: "is",
+      selector: '[data-skin="bear"] .bear-a.is-on',
+      props: { color: "red" },
+    }));
+  });
+
+  it("状态识别覆盖悬停、按下、聚焦、选中、无障碍、数据与展开", () => {
+    const css = [
+      '[data-skin="bear"] .bear-a{color:blue}',
+      '[data-skin="bear"] .bear-a:hover{color:h}',
+      '[data-skin="bear"] .bear-a:active{color:a}',
+      '[data-skin="bear"] .bear-a:focus-visible{color:f}',
+      '[data-skin="bear"] .bear-a:focus-within{color:w}',
+      '[data-skin="bear"] .bear-a:checked{color:c}',
+      '[data-skin="bear"] .bear-a[aria-pressed="true"]{color:aria}',
+      '[data-skin="bear"] .bear-a[data-on]{color:data}',
+      '[data-skin="bear"] .bear-a[open]{color:open}',
+    ].join("\n");
+    const inventory = buildInventory({ css, tsxFiles: [] });
+    const component = inventory.components.find((c: { cls: string }) => c.cls === "bear-a");
+    expect(component.base).toEqual({ color: "blue" });
+    expect(component.states.map((item: { state: string }) => item.state).sort()).toEqual([
+      "active",
+      "aria",
+      "checked",
+      "data",
+      "focus",
+      "focus",
+      "hover",
+      "open",
+    ]);
+  });
+
+  it("inheritsSize 不受状态规则影响", () => {
+    const css = [
+      '[data-skin="bear"] .bear-a{background:blue}',
+      '[data-skin="bear"] .bear-a:disabled{height:20px;font-size:12px}',
+    ].join("\n");
+    const inventory = buildInventory({ css, tsxFiles: [] });
+    const component = inventory.components.find((c: { cls: string }) => c.cls === "bear-a");
+    expect(component.inheritsSize).toBe(true);
+  });
+
   it("组件收集用法与界面，组内 spread 列出不同值与继承", () => {
     const primary = inventory.components.find((c: { cls: string }) => c.cls === "bear-btn-primary");
     expect(primary.usedIn).toEqual([
