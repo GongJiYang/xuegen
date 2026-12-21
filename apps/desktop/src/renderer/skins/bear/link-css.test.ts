@@ -117,6 +117,26 @@ describe("bear links in CSS", () => {
     expect(focus).toContain("outline:2px solid var(--accent-9)");
   });
 
+  it("restores link alignment and row height with layout properties", () => {
+    const flat = (selector: string): string => rule(selector).replace(/\s+/g, "");
+    expect(flat(`${PREFIX}.bear-side-more`)).toContain("display:flex");
+    expect(flat(`${PREFIX}.bear-side-more`)).toContain("align-items:center");
+    expect(flat(`${PREFIX}.bear-side-more`)).toContain("min-height:24px");
+    expect(flat(`${PREFIX}.bear-side-more`)).toContain("margin:0006px");
+    expect(flat(`${PREFIX}.bear-pin-collapse`)).toContain("min-height:24px");
+    expect(flat(`${PREFIX}.bear-pin-expand`)).toContain("min-height:24px");
+    expect(flat(`${PREFIX}.bear-exercise-go`)).toContain("min-height:24px");
+    expect(flat(`${PREFIX}.bear-ap-more`)).toContain("min-height:20px");
+    expect(flat(`${PREFIX}.bear-ap-retry`)).toContain("min-height:20px");
+    expect(flat(`${PREFIX}.bear-cc-side`)).toContain("min-height:24px");
+    expect(flat(`${PREFIX}.bear-sessions-more`)).toContain("min-height:24px");
+    expect(flat(`${PREFIX}.bear-sessions-more`)).toContain("margin:0var(--sp-2)");
+    expect(flat(`${PREFIX}.bear-keys .bear-keys-add`)).toContain("min-height:32px");
+    expect(flat(`${PREFIX}.bear-keys .bear-keys-add`)).toContain("margin:8px10px0");
+    expect(flat(`${PREFIX}.bear-canvas-outline header .bear-link`)).toContain("min-width:24px");
+    expect(flat(`${PREFIX}.bear-canvas-outline header .bear-link`)).toContain("min-height:24px");
+  });
+
   it("removes the old accent link modifier", () => {
     expect(CSS.replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain(".bear-link-accent");
   });

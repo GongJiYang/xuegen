@@ -871,6 +871,9 @@
 [data-skin="bear"] .bear-tabpanels ul li {
   padding: var(--sp-1) 0;
 }
+[data-skin="bear"] .bear-tabpanels .bear-link {
+  margin: 0.2em 0;
+}
 [data-skin="bear"] .bear-tabpanels button:not([class*="bear-link"]) {
   color: var(--soft);
 }
@@ -2397,10 +2400,12 @@
 [data-skin="bear"] .bear-pin-collapse {
   display: block;
   margin-top: var(--sp-3);
+  min-height: 24px;
 }
 [data-skin="bear"] .bear-pin-expand {
   display: block;
   margin-top: var(--sp-3);
+  min-height: 24px;
 }
 [data-skin="bear"] .bear-pin-chipwrap {
   position: absolute;
@@ -3113,6 +3118,9 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+}
+[data-skin="bear"] .bear-cc-side {
+  min-height: 24px;
 }
 /* 阅读 rows tick: a 15px box, filled with the done green once ticked. */
 [data-skin="bear"] .bear-cc-box {
@@ -4652,6 +4660,10 @@
   color: var(--gray-12);
   font-weight: 500;
 }
+[data-skin="bear"] .bear-sessions-more {
+  min-height: 24px;
+  margin: 0 var(--sp-2);
+}
 [data-skin="bear"] .bear-sessions-others {
   margin-top: var(--sp-2);
   padding-top: var(--sp-2);
@@ -5449,7 +5461,10 @@
 [data-skin="bear"] .bear-side-go-solo { margin-left:0; font-size:var(--fs-1); }
 [data-skin="bear"] .bear-side-dot { width:6px; height:6px; border-radius:50%; background:var(--accent-9); margin-left:auto; flex:none; }
 [data-skin="bear"] .bear-side-more {
-  display:block;
+  display:flex;
+  align-items:center;
+  min-height:24px;
+  margin:0 0 0 6px;
 }
 [data-skin="bear"] .bear-side-folder-headrow { display:flex; align-items:center; height:32px; border-radius:7px; }
 /* One chip for the caret and the name: the buttons stay transparent so the row paints. */
@@ -5474,6 +5489,7 @@
 @media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side-caret { transition:none; } }
 
 [data-skin="bear"] .bear-exercise-status { display:flex; align-items:center; gap:var(--sp-3); font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); margin-top:var(--sp-1); }
+[data-skin="bear"] .bear-exercise-go { min-height:24px; }
 [data-skin="bear"] .bear-pill[data-status="right"] { color:var(--done); }
 [data-skin="bear"] .bear-pill[data-status="partial"] { color:var(--warn-text); }
 [data-skin="bear"] .bear-pill[data-status="wrong"] { color:var(--danger); }
@@ -5565,6 +5581,7 @@
 [data-skin="bear"] .bear-ap-fb { font-size:var(--fs-2); line-height:22px; margin:0; color:var(--ink); }
 [data-skin="bear"] .bear-ap-fb > b { display:block; margin-bottom:2px; font-size:var(--fs-1); color:var(--soft); }
 [data-skin="bear"] .bear-ap-fb[data-clamp] { display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden; }
+[data-skin="bear"] .bear-ap-more, [data-skin="bear"] .bear-ap-retry { min-height:20px; }
 [data-skin="bear"] .bear-ap-followup { border-top:1px solid var(--hairline); padding-top:8px; }
 [data-skin="bear"] .bear-ap-ask { margin:0 0 4px; font-size:var(--fs-1); color:var(--soft); }
 [data-skin="bear"] .bear-ap-followup-row { display:flex; align-items:center; gap:8px; }
@@ -6196,7 +6213,7 @@
 [data-skin="bear"] .bear-keys .bear-keys-meta [data-tone="dim"] { color: var(--soft); }
 [data-skin="bear"] .bear-keys .bear-keys-acts { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 12px; font-size: 12px; line-height: 18px; white-space: nowrap; }
 [data-skin="bear"] .bear-keys .bear-keys-confirm, [data-skin="bear"] .bear-keys .bear-keys-inline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 12px; line-height: 18px; }
-[data-skin="bear"] .bear-keys .bear-keys-add { margin-top: 8px; }
+[data-skin="bear"] .bear-keys .bear-keys-add { margin: 8px 10px 0; min-height: 32px; }
 [data-skin="bear"] .bear-keys .bear-keys-banner, [data-skin="bear"] .bear-keys .bear-keys-warn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--pane-2); font-size: 12px; line-height: 18px; color: var(--ink); }
 [data-skin="bear"] .bear-keys .bear-keys-warn { color: var(--danger); }
 [data-skin="bear"] .bear-keys .bear-keys-form { margin-top: 8px; padding: 14px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--pane); }
@@ -6779,6 +6796,8 @@
 [data-skin="bear"] .bear-canvas-outline header > span:nth-child(2) { font-variant-numeric: tabular-nums; }
 [data-skin="bear"] .bear-canvas-outline header .bear-link {
   margin-left: auto;
+  min-width: 24px;
+  min-height: 24px;
 }
 [data-skin="bear"] .bear-canvas-ol-card { padding: 7px 8px; border-radius: 8px; display: flex; gap: 8px; width: 100%; text-align: left; align-items: baseline; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-2); line-height: var(--lh-2); cursor: pointer; }
 [data-skin="bear"] .bear-canvas-ol-card .n { color: var(--gray-11); font-variant-numeric: tabular-nums; flex: none; }
