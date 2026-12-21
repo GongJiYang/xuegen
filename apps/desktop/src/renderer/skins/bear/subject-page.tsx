@@ -90,7 +90,7 @@ function AskTab(props: {
             <button
               key={suggestion}
               type="button"
-              className="bear-ask-chip"
+              className="bear-chip bear-ask-chip"
               onClick={() => props.onAsk(suggestion)}
             >
               {suggestion}
@@ -243,12 +243,12 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
             </button>
           )}
         </header>
-        <nav className="bear-sp-tabs" aria-label={props.title}>
+        <nav className="bear-tabs bear-sp-tabs" aria-label={props.title}>
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
-              className={`bear-sp-tab${tab === item.id ? " is-on" : ""}`}
+              className={`bear-tab bear-sp-tab${tab === item.id ? " is-on" : ""}`}
               aria-current={tab === item.id ? "page" : undefined}
               onClick={() => setTab(item.id)}
             >

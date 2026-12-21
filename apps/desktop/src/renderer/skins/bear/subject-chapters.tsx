@@ -88,7 +88,7 @@ function SectionRow(props: {
           <button
             key={chip.path}
             type="button"
-            className="bear-sp-kp"
+            className="bear-chip bear-sp-kp"
             onClick={() => onOpenConcept(chip.path)}
           >
             <span>{chip.title}</span>

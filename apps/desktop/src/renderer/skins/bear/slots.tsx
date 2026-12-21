@@ -228,7 +228,7 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
       <p>{lines.last}</p>
       <p>{lines.next}</p>
       <p>{lines.week}</p>
-      {start && <button type="button" className="bear-btn bear-btn-primary bear-intro-start" onClick={start.run}>{start.label}</button>}
+      {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" onClick={start.run}>{start.label}</button>}
     </section>
   );
 }
@@ -245,7 +245,7 @@ export function Exercise({ title, nodes, renderContent, status, onOpen }: Exerci
       <div className="bear-exercise-title">{title || strings.content.exerciseTitle}</div>
       {nodes.map((node, index) => <div key={index}>{renderContent(node)}</div>)}
       <div className="bear-exercise-status">
-        <span className="bear-pill" data-status={status}>{exerciseStrings.status[status]}</span>
+        <span className="bear-chip bear-chip--quiet bear-pill" data-status={status}>{exerciseStrings.status[status]}</span>
         <button type="button" className="bear-exercise-go" onClick={onOpen}>
           {isSettled(status) ? exerciseStrings.viewGrading : exerciseStrings.goAnswer}
         </button>

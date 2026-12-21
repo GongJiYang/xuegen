@@ -108,11 +108,11 @@ export function BookPanel({
   return place(
     <aside className="bear-study bear-book" aria-label={label}>
       {typeof view !== "string" && <p className="bear-book-head">{view.head}</p>}
-      <div className="bear-study-tabs" role="tablist">
+      <div className="bear-tabs bear-study-tabs" role="tablist">
         <button
           type="button"
           role="tab"
-          className="bear-study-tab"
+          className="bear-tab bear-study-tab"
           aria-selected={tab === "rows"}
           onClick={() => setTab("rows")}
         >
@@ -121,7 +121,7 @@ export function BookPanel({
         <button
           type="button"
           role="tab"
-          className="bear-study-tab"
+          className="bear-tab bear-study-tab"
           aria-selected={tab === "digests"}
           onClick={() => setTab("digests")}
         >

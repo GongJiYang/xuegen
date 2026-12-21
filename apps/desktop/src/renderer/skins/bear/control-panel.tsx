@@ -55,7 +55,7 @@ export function StatusStrip({
           )}
           <button
             type="button"
-            className={`bear-cp-chip${tile.value === "" ? " is-loading" : ""}${tile.warn ? " is-warn" : ""}`}
+            className={`bear-chip bear-cp-chip${tile.value === "" ? " is-loading" : ""}${tile.warn ? " is-warn" : ""}`}
             title={tile.sub !== "" ? tile.sub : undefined}
             onClick={() => onJump(tile.key)}
           >

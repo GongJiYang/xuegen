@@ -49,7 +49,6 @@ describe("bear scale in CSS", () => {
     const readable = [
       `${PREFIX}.bear-pb-it.is-ghost`,
       `${PREFIX}.bear-pb-it.is-ghost small`,
-      `${PREFIX}.bear-ds-chip.is-empty,\n${PREFIX}.bear-ds-chip.is-more`,
       `${PREFIX}.bear-feed-ask`,
       `${PREFIX}.bear-feed-doing`,
       `${PREFIX}.bear-stab-more`,
@@ -88,9 +87,7 @@ describe("bear scale in CSS", () => {
   it("pairs every scale font-size with its line-height", () => {
     const pairs = [
       [`${PREFIX}.bear-ds-fresh`, "1"],
-      [`${PREFIX}.bear-ds-chip span`, "1"],
       [`${PREFIX}.bear-pb-it small`, "1"],
-      [`${PREFIX}.bear-ds-chip`, "2"],
     ] as const;
     for (const [selector, step] of pairs) {
       const body = rule(selector);

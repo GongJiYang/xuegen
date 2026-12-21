@@ -174,11 +174,11 @@ export function StudyPanel({
 
   return place(
     <aside className="bear-study" aria-label={exerciseStrings.studyShow}>
-      <div className="bear-study-tabs" role="tablist">
+      <div className="bear-tabs bear-study-tabs" role="tablist">
         <button
           type="button"
           role="tab"
-          className="bear-study-tab"
+          className="bear-tab bear-study-tab"
           aria-selected={tab === "defs"}
           onClick={() => setTab("defs")}
         >
@@ -187,7 +187,7 @@ export function StudyPanel({
         <button
           type="button"
           role="tab"
-          className="bear-study-tab"
+          className="bear-tab bear-study-tab"
           aria-selected={tab === "questions"}
           onClick={() => setTab("questions")}
         >
@@ -196,7 +196,7 @@ export function StudyPanel({
         <button
           type="button"
           role="tab"
-          className="bear-study-tab"
+          className="bear-tab bear-study-tab"
           aria-selected={tab === "terms"}
           onClick={() => setTab("terms")}
         >
@@ -206,7 +206,7 @@ export function StudyPanel({
           <button
             type="button"
             role="tab"
-            className="bear-study-tab"
+            className="bear-tab bear-study-tab"
             aria-selected={tab === "lesson"}
             onClick={() => setTab("lesson")}
           >
