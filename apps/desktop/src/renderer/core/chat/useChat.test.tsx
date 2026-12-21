@@ -668,6 +668,54 @@ describe("useChat preface", () => {
     if (message?.type !== "prompt") throw new Error("no prompt sent");
     expect(message.text).not.toContain("x");
   });
+
+  it("ignores a stale state snapshot from the old session while switching", () => {
+    const bridge = openSetUp();
+    act(() => {
+      void captured?.openSession("/home/sessions/A.jsonl", { kind: "free" });
+    });
+    act(() => {
+      bridge.emit({
+        type: "session-opened",
+        requestId: bridge.lastRequestId(),
+        sessionFile: "/home/sessions/A.jsonl",
+      });
+    });
+    act(() => {
+      void captured?.openSession("/home/sessions/B.jsonl", { kind: "free" });
+    });
+    act(() => {
+      bridge.emit({
+        type: "state",
+        state: {
+          cwd: "/tmp",
+          model: null,
+          sessionFile: "/home/sessions/A.jsonl",
+          sessionId: "a",
+          streaming: false,
+          queuedFollowUps: 0,
+          thinkingLevel: null,
+          thinkingLevels: [],
+          role: { kind: "free" },
+        },
+      });
+    });
+    act(() => {
+      captured?.setPreface("x", "/home/sessions/A.jsonl");
+    });
+    expect(captured?.preface).toBeNull();
+    act(() => {
+      bridge.emit({
+        type: "session-opened",
+        requestId: bridge.lastRequestId(),
+        sessionFile: "/home/sessions/B.jsonl",
+      });
+    });
+    act(() => {
+      captured?.setPreface("y", "/home/sessions/B.jsonl");
+    });
+    expect(captured?.preface).toBe("y");
+  });
 });
 
 describe("useChat keeps /skill at the front of the wire text", () => {

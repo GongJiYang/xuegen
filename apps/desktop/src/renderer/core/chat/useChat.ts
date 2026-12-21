@@ -55,6 +55,7 @@ export function useChat(
   const [preface, setPrefaceState] = useState<string | null>(null);
   const prefaceRef = useRef<string | null>(null);
   const openedFileRef = useRef<string | null>(null);
+  const switchingRef = useRef(false);
   const [retractedDraft, setRetractedDraft] = useState<string | null>(null);
   const setPreface = useCallback((text: string | null, forSession?: string | null) => {
     if (text !== null && forSession !== undefined && forSession !== openedFileRef.current) return;
@@ -139,9 +140,11 @@ export function useChat(
         // Synchronously, so a send in the same turn as this snapshot already
         // targets the session it names (the agent drops a stale id).
         sessionIdRef.current = event.state.sessionId ?? undefined;
-        openedFileRef.current = event.state.sessionFile;
+        if (event.type === "ready") switchingRef.current = false;
+        if (!switchingRef.current) openedFileRef.current = event.state.sessionFile;
       }
       if (event.type === "session-opened") {
+        switchingRef.current = false;
         openedFileRef.current = event.sessionFile;
         openRequests.current.get(event.requestId)?.(event.sessionFile);
         openRequests.current.delete(event.requestId);
@@ -223,6 +226,7 @@ export function useChat(
     onceNoteRef.current = null;
     setPreface(null);
     openedFileRef.current = null;
+    switchingRef.current = true;
     dispatch({ kind: "clear-messages" });
     // A fresh session starts at the top of an empty transcript.
     resetScrollMemory();
@@ -233,6 +237,7 @@ export function useChat(
     onceNoteRef.current = null;
     setPreface(null);
     openedFileRef.current = null;
+    switchingRef.current = true;
     dispatch({ kind: "clear-messages" });
     resetScrollMemory();
     const requestId = `open-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -246,6 +251,7 @@ export function useChat(
     onceNoteRef.current = null;
     setPreface(null);
     openedFileRef.current = null;
+    switchingRef.current = true;
     dispatch({ kind: "clear-messages" });
     resetScrollMemory();
     client.send({ type: "continue-session" });

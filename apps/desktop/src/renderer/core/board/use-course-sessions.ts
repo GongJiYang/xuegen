@@ -187,8 +187,7 @@ export function useCourseSessions(
       // a course-management request (改计划, 周核实): send it right away.
       const deliver = (message: string, sessionFile?: string | null): void => {
         if (card !== null) {
-          if (sessionFile === undefined) controller.setPreface(message);
-          else controller.setPreface(message, sessionFile);
+          controller.setPreface(message, sessionFile);
         } else if (command) controller.sendCommand(message);
         else controller.send(message);
       };
