@@ -232,7 +232,7 @@ export function AddBook({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
     if (event.key === "Escape") close();
   };
   return (
-    <div className="bear-cp-addbook" role="dialog" aria-label={f.title}>
+    <div className="bear-pop bear-cp-addbook" role="dialog" aria-label={f.title}>
       <p className="bear-cp-addbook-h">{f.title}</p>
       <div className="bear-cp-addbook-grid">
         <label htmlFor="bear-addbook-book">{f.book}</label>

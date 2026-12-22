@@ -13,15 +13,15 @@ import { strings } from "../../core/strings.js";
 
 export function SlashMenu({ groups, commands, selected, onSelect, onRun }: SlashMenuProps) {
   return (
-    <div className="bear-slash" role="listbox" aria-label={strings.input.slashHint}>
+    <div className="bear-menu bear-slash" role="listbox" aria-label={strings.input.slashHint}>
       {commands.length === 0 ? (
-        <div className="bear-slash-item">
+        <div className="bear-menu-item bear-slash-item">
           <span className="bear-slash-desc">{strings.input.slashEmpty}</span>
         </div>
       ) : (
         groups.map((group) => (
           <div key={group.group}>
-            <div className="bear-slash-group">{group.group}</div>
+            <div className="bear-menu-label bear-slash-group">{group.group}</div>
             {group.commands.map((command) => {
               const index = commands.indexOf(command);
               return (
@@ -31,7 +31,7 @@ export function SlashMenu({ groups, commands, selected, onSelect, onRun }: Slash
                   role="option"
                   aria-selected={index === selected}
                   data-selected={index === selected ? "true" : undefined}
-                  className="bear-slash-item"
+                  className="bear-menu-item bear-slash-item"
                   onMouseDown={(event) => event.stopPropagation()}
                   onMouseEnter={() => onSelect(index)}
                   onClick={() => onRun(command)}

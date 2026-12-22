@@ -59,6 +59,11 @@ describe("CanvasLinkTool", () => {
     expect(screen.getByRole("button", { name: canvasStrings.linkEditLabel })).not.toBeNull();
   });
 
+  it("容器同时挂基础浮条类", () => {
+    const { container } = renderTool(vi.fn());
+    expect(container.querySelector(".bear-float.bear-canvas-float")).not.toBeNull();
+  });
+
   it("删除 dispatch unlink", () => {
     const dispatch = vi.fn();
     renderTool(dispatch);

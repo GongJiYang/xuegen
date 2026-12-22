@@ -109,11 +109,11 @@ describe("bear scale in CSS", () => {
     expect(body).toContain("font-family: var(--font-ui)");
   });
 
-  it("uses the UI face and --fs-1 for floating canvas tools, without backdrop-filter", () => {
-    const body = rule(`${PREFIX}.bear-canvas-float`);
-    expect(body).toContain("font-family: var(--font-ui)");
-    expect(body).toContain("font-size: var(--fs-1)");
-    expect(body).toContain("line-height: var(--lh-1)");
+  it("uses the UI face and --fs-1 for floats, without backdrop-filter", () => {
+    const body = rule(`${PREFIX}.bear-float`);
+    expect(body).toContain("font-family:var(--font-ui)");
+    expect(body).toContain("font-size:var(--fs-1)");
+    expect(body).toContain("line-height:var(--lh-1)");
     expect(body).not.toContain("backdrop-filter");
   });
 

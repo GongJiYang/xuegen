@@ -249,6 +249,22 @@ describe("Bear composer", () => {
     expect(onRunCommand).toHaveBeenCalledWith(MAKE_CARDS);
   });
 
+  it("marks the selected / row with the shared menu item class", () => {
+    render(
+      <Composer
+        {...baseProps({
+          commandsOpen: true,
+          commands: [MAKE_CARDS],
+          commandGroups: [{ group: "上课", commands: [MAKE_CARDS] }],
+          selectedCommand: 0,
+        })}
+      />,
+    );
+    const row = screen.getByRole("option");
+    expect(row.classList.contains("bear-menu-item")).toBe(true);
+    expect(row.getAttribute("data-selected")).toBe("true");
+  });
+
   it("no longer renders the old answering banner", () => {
     const { container } = render(<Composer {...baseProps()} />);
     expect(container.querySelector(".bear-answering")).toBeNull();

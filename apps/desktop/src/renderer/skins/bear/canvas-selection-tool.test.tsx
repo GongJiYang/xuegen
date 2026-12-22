@@ -151,6 +151,7 @@ describe("CanvasSelectionTool", () => {
     const para = canvas.querySelector<HTMLElement>('[data-para="1"]')!;
     selectText(textNodeOf(para), 0, 3);
     await fireSelectionMouseUp(canvas);
+    expect(canvas.querySelector(".bear-float.bear-canvas-float")).not.toBeNull();
     const noteButton = screen.getByRole("button", { name: canvasStrings.selNote });
     expect(screen.getByRole("button", { name: canvasStrings.selAsk })).not.toBeNull();
     fireEvent.click(noteButton);

@@ -66,9 +66,9 @@ export function CanvasLinkTool({
   );
 
   return (
-    <div className="bear-canvas-float bear-canvas-link-tool" style={{ left: anchor.left, top: anchor.top }}>
+    <div className="bear-float bear-canvas-float bear-canvas-link-tool" style={{ left: anchor.left, top: anchor.top }}>
       {swatches}
-      <span className="bear-canvas-tool-sep" />
+      <span className="bear-float-sep" />
       {editing ? (
         <input
           className="bear-input bear-input--sm"
@@ -91,12 +91,12 @@ export function CanvasLinkTool({
           }}
         />
       ) : (
-        <button type="button" className="t" onClick={startEdit}>
+        <button type="button" className="bear-float-btn" onClick={startEdit}>
           {link.label === "" ? canvasStrings.linkAddLabel : canvasStrings.linkEditLabel}
         </button>
       )}
-      <span className="bear-canvas-tool-sep" />
-      <button type="button" className="t" aria-label={canvasStrings.linkRemove} onClick={onRemove}>
+      <span className="bear-float-sep" />
+      <button type="button" className="bear-float-btn" aria-label={canvasStrings.linkRemove} onClick={onRemove}>
         {canvasStrings.remove}
       </button>
     </div>

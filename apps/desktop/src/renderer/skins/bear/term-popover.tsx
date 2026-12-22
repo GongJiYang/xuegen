@@ -203,7 +203,7 @@ export function TermPopover({
   return (
     <div
       ref={popRef}
-      className="bear-term-pop"
+      className="bear-pop bear-term-pop"
       role="dialog"
       aria-label={info.term}
       style={{ left: pop.left, top: pop.top }}

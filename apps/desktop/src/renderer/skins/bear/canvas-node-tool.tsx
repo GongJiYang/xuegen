@@ -66,7 +66,7 @@ export function CanvasNodeTool({
         <button
           key={`shape:${entry.value}`}
           type="button"
-          className="t"
+          className="bear-float-btn"
           aria-pressed={shape === entry.value}
           onClick={() => onShape(entry.value)}
         >
@@ -77,33 +77,33 @@ export function CanvasNodeTool({
   }
   if (node.kind === "card") {
     groups.push([
-      <button key="add-child" type="button" className="t" onClick={onAddChild}>
+      <button key="add-child" type="button" className="bear-float-btn" onClick={onAddChild}>
         {canvasStrings.addChild}
       </button>,
     ]);
   }
   if (pinned) {
     groups.push([
-      <button key="unpin" type="button" className="t" onClick={onUnpin}>
+      <button key="unpin" type="button" className="bear-float-btn" onClick={onUnpin}>
         {canvasStrings.unpin}
       </button>,
     ]);
   }
   if (node.kind !== "card") {
     groups.push([
-      <button key="remove" type="button" className="t" onClick={onRemove}>
+      <button key="remove" type="button" className="bear-float-btn" onClick={onRemove}>
         {canvasStrings.remove}
       </button>,
     ]);
   }
   const content: JSX.Element[] = [];
   groups.forEach((group, index) => {
-    if (index > 0) content.push(<span key={`sep:${index}`} className="bear-canvas-tool-sep" />);
+    if (index > 0) content.push(<span key={`sep:${index}`} className="bear-float-sep" />);
     content.push(...group);
   });
   return (
     <div
-      className="bear-canvas-float bear-canvas-node-tool"
+      className="bear-float bear-canvas-float bear-canvas-node-tool"
       style={{ left: anchor.left, top: anchor.top }}
     >
       {content}

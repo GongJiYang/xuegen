@@ -92,7 +92,7 @@ export function MoreMenu(props: MoreMenuProps) {
                 {strings.topBar.modelLabel}
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="bear-submenu" sideOffset={4}>
+                <DropdownMenuSubContent className="bear-menu" sideOffset={4}>
                   {props.models.length === 0 ? (
                     <DropdownMenuItem disabled>
                       <Check on={false} />
@@ -134,7 +134,7 @@ export function MoreMenu(props: MoreMenuProps) {
                 {strings.topBar.thinkingLevel}
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="bear-submenu" sideOffset={4}>
+                <DropdownMenuSubContent className="bear-menu" sideOffset={4}>
                   <DropdownMenuRadioGroup
                     value={props.thinkingLevel ?? ""}
                     onValueChange={props.onSelectThinking}
@@ -160,7 +160,7 @@ export function MoreMenu(props: MoreMenuProps) {
                 {strings.topBar.bodyFont}
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="bear-submenu" sideOffset={4}>
+                <DropdownMenuSubContent className="bear-menu" sideOffset={4}>
                   <DropdownMenuRadioGroup
                     value={props.bodyFont}
                     onValueChange={(value) => {
@@ -184,7 +184,7 @@ export function MoreMenu(props: MoreMenuProps) {
                 {strings.topBar.bodyScale}
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="bear-submenu" sideOffset={4}>
+                <DropdownMenuSubContent className="bear-menu" sideOffset={4}>
                   <DropdownMenuRadioGroup
                     value={scale}
                     onValueChange={(value) => props.onBodyScale(Number(value))}
@@ -206,7 +206,7 @@ export function MoreMenu(props: MoreMenuProps) {
                 {strings.topBar.appearance}
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="bear-submenu" sideOffset={4}>
+                <DropdownMenuSubContent className="bear-menu" sideOffset={4}>
                   <DropdownMenuRadioGroup value={props.activeSkin} onValueChange={props.onSelectSkin}>
                     {props.skins.map((skin) => (
                       <DropdownMenuRadioItem key={skin.id} value={skin.id}>

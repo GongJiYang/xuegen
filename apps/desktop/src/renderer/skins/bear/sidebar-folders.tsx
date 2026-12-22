@@ -137,6 +137,7 @@ export function FolderView(props: {
         <div className="bear-side-folder-menu">
           <button
             type="button"
+            className="bear-menu-item bear-menu-item--sm"
             onClick={() => {
               setDraft(folder.name);
               setRenaming(true);
@@ -147,6 +148,7 @@ export function FolderView(props: {
           </button>
           <button
             type="button"
+            className="bear-menu-item bear-menu-item--sm"
             onClick={() => {
               if (window.confirm(navStrings.removeConfirm(folder.name))) customApi.remove(id);
               setMenu(false);

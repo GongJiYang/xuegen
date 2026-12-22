@@ -190,6 +190,11 @@ describe("CanvasNodeTool", () => {
 
   it("用分隔线分组", () => {
     const { container } = renderTool({ node: noteNode(), pinned: true });
-    expect(container.querySelectorAll(".bear-canvas-tool-sep")).toHaveLength(3);
+    expect(container.querySelectorAll(".bear-float-sep")).toHaveLength(3);
+  });
+
+  it("容器同时挂基础浮条类", () => {
+    const { container } = renderTool({ node: noteNode() });
+    expect(container.querySelector(".bear-float.bear-canvas-float")).not.toBeNull();
   });
 });
