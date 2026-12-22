@@ -58,15 +58,13 @@ export function CanvasSelectionTool({
   notes,
   viewportRef,
   dispatch,
-  setSelected,
-  setFocusTextarea,
+  onNewNote,
 }: {
   article: ArticleState;
   notes: readonly CanvasNote[];
   viewportRef: RefObject<HTMLDivElement | null>;
   dispatch: (action: CanvasAction) => void;
-  setSelected: (id: string | null) => void;
-  setFocusTextarea: (id: string | null) => void;
+  onNewNote: (id: string) => void;
 }): JSX.Element | null {
   const [selection, setSelection] = useState<CardSelection | null>(null);
   const [asking, setAsking] = useState(false);
@@ -114,8 +112,7 @@ export function CanvasSelectionTool({
     });
     close();
     dispatch({ type: "add-note", note, at: null });
-    setSelected(note.id);
-    setFocusTextarea(note.id);
+    onNewNote(note.id);
   };
 
   const submitAsk = (): void => {

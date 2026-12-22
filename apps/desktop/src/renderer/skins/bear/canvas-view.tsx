@@ -18,6 +18,7 @@ import { ArticleStack } from "./article-stack.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasToolsLayer } from "./canvas-tools-layer.js";
+import { useCanvasNewNote } from "./canvas-new-note.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
 import {
@@ -165,6 +166,7 @@ export function CanvasView({
     setPendingFocus,
     setFocusTextarea,
   });
+  const onNewNote = useCanvasNewNote({ live, positions, sizes, viewportRef, setSelected, setFocusTextarea });
 
   if (article.view === null || article.view.current === null) return null;
 
@@ -280,7 +282,7 @@ export function CanvasView({
           setSelected={setSelected}
           selectedLink={selectedLink}
           setSelectedLink={setSelectedLink}
-          setFocusTextarea={setFocusTextarea}
+          onNewNote={onNewNote}
           nodesById={nodesById}
           positions={positions}
           sizes={sizes}

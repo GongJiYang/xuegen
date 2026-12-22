@@ -24,7 +24,7 @@ describe("useBookPage", () => {
     const { result } = renderHook(() => useBookPage(null, 264, 265));
     expect(result.current.status).toBe("error");
     if (result.current.status === "error") {
-      expect(result.current.message).toContain("这门课没有链书");
+      expect(result.current.message).toBe("没认出这是哪门课，读不到原书");
     }
     expect(h.data).not.toHaveBeenCalled();
   });
@@ -99,6 +99,16 @@ describe("useBookPage", () => {
     if (result.current.status === "error") {
       expect(result.current.code).toBe("invalid-request");
       expect(result.current.message).toContain("找不到这门课");
+      expect(result.current.message).not.toContain("请求格式非法");
+    }
+  });
+
+  it("falls back to the translated summary when the failure detail is empty", async () => {
+    h.data.mockResolvedValue({ ok: false, code: "invalid-request", error: "" });
+    const { result } = renderHook(() => useBookPage("missing", 1, 2));
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    if (result.current.status === "error") {
+      expect(result.current.message).toBe("请求格式非法。");
     }
   });
 });

@@ -127,13 +127,14 @@ export function useCanvasFocus({
 
   useEffect(() => {
     if (focusTextarea === null) return;
+    if (!sizes.has(focusTextarea)) return;
     return nextFrame(() => {
       const slot = viewportRef.current?.querySelector(`[data-node-slot="${focusTextarea}"]`);
       const area = slot?.querySelector("textarea");
-      if (area instanceof HTMLTextAreaElement) area.focus();
+      if (area instanceof HTMLTextAreaElement) area.focus({ preventScroll: true });
       setFocusTextarea(null);
     });
-  }, [focusTextarea, setFocusTextarea, viewportRef]);
+  }, [focusTextarea, sizes, setFocusTextarea, viewportRef]);
 }
 
 function nFromCardId(id: string): number | null {

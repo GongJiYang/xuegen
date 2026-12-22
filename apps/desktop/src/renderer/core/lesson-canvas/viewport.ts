@@ -18,6 +18,15 @@ export interface CanvasSize {
   h: number;
 }
 
+export interface CanvasInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const REVEAL_INSETS: CanvasInsets = { top: 64, right: 24, bottom: 140, left: 24 };
+
 export const SCALE_MIN = 0.3;
 export const SCALE_MAX = 1.6;
 
@@ -54,6 +63,34 @@ export function focusOn(view: CanvasView, rect: CanvasRect, viewport: CanvasSize
       ? topPad - rect.y * scale
       : viewport.h / 2 - (rect.y + rect.h / 2) * scale;
   return { x, y, scale };
+}
+
+function revealAxis(
+  start: number,
+  size: number,
+  viewportSize: number,
+  insetStart: number,
+  insetEnd: number,
+): number {
+  const available = viewportSize - insetStart - insetEnd;
+  if (size > available) return insetStart - start;
+  if (start < insetStart) return insetStart - start;
+  if (start + size > insetStart + available) return insetStart + available - size - start;
+  return 0;
+}
+
+export function reveal(
+  view: CanvasView,
+  rect: CanvasRect,
+  viewport: CanvasSize,
+  insets: CanvasInsets = REVEAL_INSETS,
+): CanvasView {
+  const left = rect.x * view.scale + view.x;
+  const top = rect.y * view.scale + view.y;
+  const dx = revealAxis(left, rect.w * view.scale, viewport.w, insets.left, insets.right);
+  const dy = revealAxis(top, rect.h * view.scale, viewport.h, insets.top, insets.bottom);
+  if (dx === 0 && dy === 0) return view;
+  return { x: view.x + dx, y: view.y + dy, scale: view.scale };
 }
 
 export function boundsOf(rects: readonly CanvasRect[]): CanvasRect | null {
