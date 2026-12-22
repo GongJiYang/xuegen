@@ -16,6 +16,8 @@ core 决定「是什么」：对话状态、设置、文案、内容解析、动
   - `message-renderer.tsx`：唯一知道「一条消息如何映射到插槽」的地方；内容分类一次后交给皮肤的 `ContentRenderers`，`question` callout 路由到 `Exercise` 插槽 → 答题栏（`core/exercise/`）；用户消息把 `[风格：X]` 前缀拆成 `styleTag` + `body`。
   - `style-prefix.ts`：`splitStyleTag`，把旧会话消息开头的 `[风格：X]` 拆成小标签。
 - `board/`：课程 / 阅读 / 卡片 / 日历 / 技能的视图模型与控制器，`AsyncState` 三态建模（见该目录 README）。
+- `canvas/`：画布数据层——列表与单张画布的加载 / 补丁队列、纯函数补丁队列、`CanvasAction` ↔ `.canvas` 文档的翻译层（见该目录 README）。
+
 - `commands/`：`/` 菜单的命令表、过滤、分组与选择（见该目录 README）。
 - `today.ts`：`resumePoint`（接着上次）、`resumePrompt`、`studyPrompt` 纯函数。
 - `content/`：`nodes.ts` 定义内容节点类型；`parse-content.ts` 是纯分类管线（代码块、Mermaid、公式、表格、callout），流式不完整 Markdown 不抛错。

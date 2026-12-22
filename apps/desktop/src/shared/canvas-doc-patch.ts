@@ -22,6 +22,18 @@ function nodeIdExists(doc: CanvasDoc, id: string): boolean {
   return doc.rest.order.some((entry) => entry.kind === "raw" && entry.raw.id === id);
 }
 
+function deleteExtraField(
+  fields: Record<string, Record<string, unknown>>,
+  id: string,
+  key: string,
+): boolean {
+  const extras = fields[id];
+  if (extras === undefined || !Object.hasOwn(extras, key)) return false;
+  delete extras[key];
+  if (Object.keys(extras).length === 0) delete fields[id];
+  return true;
+}
+
 function pairKey(a: string, b: string): string {
   return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
 }
@@ -43,7 +55,23 @@ function applyNodeSet(doc: CanvasDoc, fields: CanvasNodePatch): boolean {
     }
     if (CANVAS_NODE_KEYS.includes(key)) {
       const record = node as unknown as Record<string, unknown>;
-      if (value === null && (key === "color" || key === "text" || key === "file" || key === "url")) {
+      if (key === "color") {
+        if (value === null) {
+          if (key in record) {
+            delete record[key];
+            changed = true;
+          }
+          if (deleteExtraField(doc.rest.nodeFields, node.id, key)) changed = true;
+          continue;
+        }
+        if (!sameValue(record[key], value)) {
+          record[key] = value;
+          changed = true;
+        }
+        if (deleteExtraField(doc.rest.nodeFields, node.id, key)) changed = true;
+        continue;
+      }
+      if (value === null && (key === "text" || key === "file" || key === "url")) {
         if (key in record) {
           delete record[key];
           changed = true;
@@ -83,7 +111,23 @@ function applyEdgeSet(doc: CanvasDoc, fields: CanvasEdgePatch): boolean {
     }
     if (CANVAS_EDGE_KEYS.includes(key)) {
       const record = edge as unknown as Record<string, unknown>;
-      if (value === null && (key === "label" || key === "color")) {
+      if (key === "color") {
+        if (value === null) {
+          if (key in record) {
+            delete record[key];
+            changed = true;
+          }
+          if (deleteExtraField(doc.rest.edgeFields, edge.id, key)) changed = true;
+          continue;
+        }
+        if (!sameValue(record[key], value)) {
+          record[key] = value;
+          changed = true;
+        }
+        if (deleteExtraField(doc.rest.edgeFields, edge.id, key)) changed = true;
+        continue;
+      }
+      if (value === null && key === "label") {
         if (key in record) {
           delete record[key];
           changed = true;
@@ -113,6 +157,7 @@ export function applyCanvasPatch(
 ): { ok: true; doc: CanvasDoc; changed: boolean } | { ok: false; reason: string } {
   const next = cloneValue(doc);
   if (next.rest === undefined) next.rest = emptyRest();
+  if (next.rest.rawEdges === undefined) next.rest.rawEdges = [];
   let changed = false;
   for (const candidate of patch.addNodes ?? []) {
     if (nodeIdExists(next, candidate.id)) continue;

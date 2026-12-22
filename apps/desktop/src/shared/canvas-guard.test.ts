@@ -23,9 +23,11 @@ describe("isDataRequest — canvas.*", () => {
       { title: "新标题", subject: null },
       { addNodes: [node("a", { color: "1", xuegen: { kind: "card", cardId: "c1" } })] },
       { setNodes: [{ id: "a", x: 1.5, y: -2, text: "改", xuegen: { extra: { ok: true } } }] },
+      { setNodes: [{ id: "a", color: null }] },
       { removeNodes: ["a"] },
       { addEdges: [{ id: "e", fromNode: "a", toNode: "b", label: "边", xuegen: { by: "flow", why: "原因" } }] },
       { setEdges: [{ id: "e", label: "改", xuegen: { by: "user" } }] },
+      { setEdges: [{ id: "e", color: null }] },
       { removeEdges: ["e"] },
     ];
     const valid: unknown[] = [

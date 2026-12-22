@@ -100,7 +100,7 @@ function isNodeSet(value: unknown): boolean {
   for (const key of ["x", "y", "width", "height"]) {
     if (value[key] !== undefined && !isFiniteNumber(value[key])) return false;
   }
-  if (value.color !== undefined && !isColor(value.color)) return false;
+  if (value.color !== undefined && value.color !== null && !isColor(value.color)) return false;
   if (value.text !== undefined) {
     if (typeof value.text !== "string" || value.text.length > CANVAS_TEXT_LIMIT) return false;
   }
@@ -124,7 +124,7 @@ function isEdgeSet(value: unknown): boolean {
   if (value.fromNode !== undefined && !isNodeId(value.fromNode)) return false;
   if (value.toNode !== undefined && !isNodeId(value.toNode)) return false;
   if (value.label !== undefined && typeof value.label !== "string") return false;
-  if (value.color !== undefined && !isColor(value.color)) return false;
+  if (value.color !== undefined && value.color !== null && !isColor(value.color)) return false;
   if (value.xuegen !== undefined && !isEdgeXuegenPatch(value.xuegen)) return false;
   return true;
 }

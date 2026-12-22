@@ -158,6 +158,115 @@ describe("parseCanvasDoc", () => {
     expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: result.doc });
   });
 
+  it("不认识的十六进制颜色原样保留；补丁设 1–6 以补丁为准，设 null 两处都清掉", () => {
+    const text = JSON.stringify({
+      nodes: [
+        { id: "a", type: "text", x: 0, y: 0, width: 10, height: 10, color: "#ff8800", text: "甲", xuegen: { kind: "note" } },
+      ],
+      edges: [
+        { id: "e", fromNode: "a", toNode: "b", color: "#00ff00", xuegen: { by: "user" } },
+      ],
+    });
+    const parsed = parseCanvasDoc(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.nodes[0]?.color).toBeUndefined();
+    expect(parsed.doc.edges[0]?.color).toBeUndefined();
+    expect(parsed.doc.rest.nodeFields.a).toEqual({ color: "#ff8800" });
+    expect(parsed.doc.rest.edgeFields.e).toEqual({ color: "#00ff00" });
+    const out = serializeCanvasDoc(parsed.doc);
+    expect(out).toContain('"color": "#ff8800"');
+    expect(out).toContain('"color": "#00ff00"');
+    expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: parsed.doc });
+
+    const other = applyCanvasPatch(parsed.doc, { setNodes: [{ id: "a", text: "乙" }] }, "2026-12-22T10:00:00.000Z");
+    expect(other.ok).toBe(true);
+    if (!other.ok) return;
+    const otherOut = serializeCanvasDoc(other.doc);
+    expect(otherOut).toContain('"color": "#ff8800"');
+    expect(otherOut).toContain('"color": "#00ff00"');
+    const otherBack = parseCanvasDoc(otherOut);
+    expect(otherBack.ok).toBe(true);
+    if (!otherBack.ok) return;
+    expect(otherBack.doc.nodes[0]?.text).toBe("乙");
+    expect(otherBack.doc.rest.nodeFields.a).toEqual({ color: "#ff8800" });
+    expect(otherBack.doc.rest.edgeFields.e).toEqual({ color: "#00ff00" });
+
+    const colored = applyCanvasPatch(
+      parsed.doc,
+      { setNodes: [{ id: "a", color: "2" }], setEdges: [{ id: "e", color: "3" }] },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(colored.ok).toBe(true);
+    if (!colored.ok) return;
+    expect(colored.doc.nodes[0]?.color).toBe("2");
+    expect(colored.doc.edges[0]?.color).toBe("3");
+    expect(colored.doc.rest.nodeFields.a?.color).toBeUndefined();
+    expect(colored.doc.rest.edgeFields.e?.color).toBeUndefined();
+    const coloredOut = serializeCanvasDoc(colored.doc);
+    expect(coloredOut).not.toContain("#ff8800");
+    expect(coloredOut).not.toContain("#00ff00");
+    expect(coloredOut).toContain('"color": "2"');
+    expect(coloredOut).toContain('"color": "3"');
+
+    const cleared = applyCanvasPatch(
+      colored.doc,
+      { setNodes: [{ id: "a", color: null }], setEdges: [{ id: "e", color: null }] },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.doc.nodes[0]?.color).toBeUndefined();
+    expect(cleared.doc.edges[0]?.color).toBeUndefined();
+    const clearedOut = serializeCanvasDoc(cleared.doc);
+    expect(clearedOut).not.toContain('"color"');
+  });
+
+  it("坏节点当 raw 留在原位，坏边放进 rawEdges 接在最后；改别的节点后仍在", () => {
+    const badNode = { id: "bad", type: "text", x: "no", y: 0, width: 10, height: 10 };
+    const noIdNode = { type: "text", x: 0, y: 0, width: 10, height: 10 };
+    const badEdge = { id: "bad-edge", fromNode: "a" };
+    const text = JSON.stringify({
+      nodes: [
+        { id: "a", type: "text", x: 0, y: 0, width: 100, height: 50, text: "甲", xuegen: { kind: "note" } },
+        badNode,
+        { id: "b", type: "text", x: 10, y: 0, width: 100, height: 50, text: "乙", xuegen: { kind: "note" } },
+        noIdNode,
+      ],
+      edges: [
+        { id: "e1", fromNode: "a", toNode: "b", xuegen: { by: "user" } },
+        badEdge,
+      ],
+    });
+    const parsed = parseCanvasDoc(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.nodes.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(parsed.doc.rest.order).toEqual([
+      { kind: "node", id: "a" },
+      { kind: "raw", raw: badNode },
+      { kind: "node", id: "b" },
+      { kind: "raw", raw: noIdNode },
+    ]);
+    expect(parsed.doc.rest.rawEdges).toEqual([badEdge]);
+
+    const patched = applyCanvasPatch(parsed.doc, { setNodes: [{ id: "a", text: "改" }] }, "2026-12-22T10:00:00.000Z");
+    expect(patched.ok).toBe(true);
+    if (!patched.ok) return;
+    const out = serializeCanvasDoc(patched.doc);
+    expect(out.indexOf('"a"')).toBeLessThan(out.indexOf('"bad"'));
+    expect(out.indexOf('"bad"')).toBeLessThan(out.indexOf('"b"'));
+    expect(out.indexOf('"b"')).toBeLessThan(out.indexOf('"bad-edge"'));
+    const reparsed = parseCanvasDoc(out);
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.doc.nodes.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(reparsed.doc.nodes[0]?.text).toBe("改");
+    expect(reparsed.doc.rest.order).toEqual(parsed.doc.rest.order);
+    expect(reparsed.doc.rest.rawEdges).toEqual([badEdge]);
+    expect(parseCanvasDoc(serializeCanvasDoc(reparsed.doc))).toEqual({ ok: true, doc: reparsed.doc });
+  });
+
   it("parse → serialize → parse 相等", () => {
     const doc = docWith(
       [node("a", { x: 12.5, y: -3, width: 200, height: 80, color: "3", xuegen: { kind: "material", file: "raw/x.pdf" } })],

@@ -53,6 +53,7 @@ export {
   CANVAS_TITLE_LIMIT,
 } from "./canvas-doc-types.js";
 export { applyCanvasPatch } from "./canvas-doc-patch.js";
+export { emptyRest } from "./canvas-doc-types.js";
 
 export function emptyCanvasDoc(input: { title: string; subject: string | null; now: string }): CanvasDoc {
   return {
@@ -97,8 +98,17 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
   const nodes: CanvasDocNode[] = [];
   for (const item of raw.nodes) {
     if (!isRecord(item)) continue;
-    if (!isNonEmptyString(item.id) || !isNonEmptyString(item.type)) continue;
-    if (!isFiniteNumber(item.x) || !isFiniteNumber(item.y) || !isFiniteNumber(item.width) || !isFiniteNumber(item.height)) continue;
+    if (
+      !isNonEmptyString(item.id) ||
+      !isNonEmptyString(item.type) ||
+      !isFiniteNumber(item.x) ||
+      !isFiniteNumber(item.y) ||
+      !isFiniteNumber(item.width) ||
+      !isFiniteNumber(item.height)
+    ) {
+      rest.order.push({ kind: "raw", raw: item });
+      continue;
+    }
     if (!CANVAS_NODE_TYPES.includes(item.type)) {
       rest.order.push({ kind: "raw", raw: item });
       continue;
@@ -127,6 +137,7 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
     const extras: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(item)) {
       if (!CANVAS_NODE_KEYS.includes(key)) extras[key] = value;
+      else if (key === "color" && !isCanvasColor(value)) extras[key] = value;
     }
     if (Object.keys(extras).length > 0) rest.nodeFields[node.id] = extras;
     nodes.push(node);
@@ -135,7 +146,10 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
   const edges: CanvasDocEdge[] = [];
   for (const item of raw.edges) {
     if (!isRecord(item)) continue;
-    if (!isNonEmptyString(item.id) || !isNonEmptyString(item.fromNode) || !isNonEmptyString(item.toNode)) continue;
+    if (!isNonEmptyString(item.id) || !isNonEmptyString(item.fromNode) || !isNonEmptyString(item.toNode)) {
+      rest.rawEdges.push(item);
+      continue;
+    }
     const rawEdgeXuegen = isRecord(item.xuegen) ? item.xuegen : {};
     const by = typeof rawEdgeXuegen.by === "string" && CANVAS_EDGE_BYS.includes(rawEdgeXuegen.by)
       ? rawEdgeXuegen.by as CanvasEdgeBy
@@ -156,6 +170,7 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
     const extras: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(item)) {
       if (!CANVAS_EDGE_KEYS.includes(key)) extras[key] = value;
+      else if (key === "color" && !isCanvasColor(value)) extras[key] = value;
     }
     if (Object.keys(extras).length > 0) rest.edgeFields[edge.id] = extras;
     edges.push(edge);
@@ -224,6 +239,7 @@ export function serializeCanvasDoc(doc: CanvasDoc): string {
     nodes.push(serializeNode(node, rest.nodeFields[node.id]));
   }
   const edges = doc.edges.map((edge) => serializeEdge(edge, rest.edgeFields[edge.id]));
+  for (const raw of rest.rawEdges ?? []) edges.push(raw);
   const xuegen: Record<string, unknown> = {
     version: 1,
     title: doc.xuegen.title,

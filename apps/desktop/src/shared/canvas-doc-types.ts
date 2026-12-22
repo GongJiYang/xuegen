@@ -53,6 +53,7 @@ export interface CanvasDocRest {
   xuegen: Record<string, unknown>;
   nodeFields: Record<string, Record<string, unknown>>;
   edgeFields: Record<string, Record<string, unknown>>;
+  rawEdges: Record<string, unknown>[];
   order: CanvasOrderEntry[];
 }
 
@@ -146,7 +147,7 @@ export function isNonEmptyString(value: unknown): value is string {
 }
 
 export function emptyRest(): CanvasDocRest {
-  return { top: {}, xuegen: {}, nodeFields: {}, edgeFields: {}, order: [] };
+  return { top: {}, xuegen: {}, nodeFields: {}, edgeFields: {}, rawEdges: [], order: [] };
 }
 
 export function cloneValue<T>(value: T): T {
