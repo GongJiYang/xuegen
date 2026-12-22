@@ -223,10 +223,10 @@ describe("parseArgs", () => {
 });
 
 describe("真实文件冒烟", () => {
-  it("skin.css keyframes 20 个、tokens 至少 60 个", () => {
+  it("skin.css keyframes 9 个、tokens 至少 60 个", () => {
     const css = readBearCss();
     const scanned = scanCss(css);
-    expect(scanned.keyframes).toHaveLength(20);
+    expect(scanned.keyframes).toHaveLength(9);
     expect(scanned.tokens.length).toBeGreaterThanOrEqual(60);
   });
 

@@ -16,6 +16,7 @@
 
 import { animate } from "motion";
 import type { MotionDetail, MotionHandle, MotionIntent, MotionPreset } from "../../core/motion/index.js";
+import { DUR, EASE_EM } from "./motion-tokens.js";
 
 /** The one accent colour (bear.md §2), read for the `confirm` flash. */
 const ACCENT = "#1aa3ff";
@@ -29,25 +30,25 @@ function handleOf(controls: { cancel(): void } | null): MotionHandle {
 function run(intent: MotionIntent, target: Element, detail?: MotionDetail): MotionHandle | null {
   switch (intent) {
     case "appear":
-      return handleOf(animate(target, { opacity: [0, 1] }, { duration: 0.12, ease: "easeOut" }));
+      return handleOf(animate(target, { opacity: [0, 1] }, { duration: DUR.base, ease: "easeOut" }));
     case "confirm": {
       const original = target.ownerDocument.defaultView?.getComputedStyle(target).color ?? "inherit";
-      return handleOf(animate(target, { color: [ACCENT, original] }, { duration: 0.2, ease: "easeOut" }));
+      return handleOf(animate(target, { color: [ACCENT, original] }, { duration: DUR.enter, ease: "easeOut" }));
     }
     case "busy":
       return handleOf(
-        animate(target, { opacity: [1, 0.55] }, { duration: 0.9, repeat: Infinity, repeatType: "reverse" }),
+        animate(target, { opacity: [1, 0.45] }, { duration: 0.9, repeat: Infinity, repeatType: "reverse" }),
       );
     case "progress": {
       const value = detail?.value;
       if (typeof value !== "number") return null;
       const from = typeof detail?.from === "number" ? detail.from : value;
       return handleOf(
-        animate(target, { width: [`${from}%`, `${value}%`] }, { duration: 0.24, ease: "easeOut" }),
+        animate(target, { width: [`${from}%`, `${value}%`] }, { duration: DUR.long, ease: EASE_EM }),
       );
     }
     case "alert":
-      return handleOf(animate(target, { opacity: [1, 0.35, 1] }, { duration: 0.15, ease: "easeOut" }));
+      return handleOf(animate(target, { opacity: [1, 0.35, 1] }, { duration: DUR.base, ease: "easeOut" }));
     case "expand":
     case "collapse":
       // The Animate UI accordion/dialog own these springs.

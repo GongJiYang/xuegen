@@ -9,9 +9,10 @@ import { withActionMarker } from "../../core/chat/action-marker.js";
 import { endStrings } from "../../core/chat/end-strings.js";
 import { endCardOf } from "../../core/chat/end-results.js";
 import { strings } from "../../core/strings.js";
+import { DUR, EASE_EM } from "./motion-tokens.js";
 
-const SEG_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
-const TIP_TRANSITION: Transition = { type: "tween", duration: 0.2, ease: [0.2, 0.8, 0.2, 1] };
+const SEG_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
+const TIP_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 
 function Seg({
   name,

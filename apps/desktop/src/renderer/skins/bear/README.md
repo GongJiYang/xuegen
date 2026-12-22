@@ -6,7 +6,7 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `index.ts`：`bearSkin` 模块（懒加载 `skin.css`），登记在 `skins/registry.ts`。
 - `base.css`：变量、重置、基础件（按钮 / 胶囊 / 标签页 / 输入框 / 浮条 / 卡片，改基础件只改这里）。
 - `skin.css`：各界面的排版与上下文样式，**不许再写按钮的尺寸、圆角、字号**。
-- `motion.ts`：`MotionPreset`，用 `motion` 的 `animate()`。
+- `motion.ts`：`MotionPreset`，用 `motion` 的 `animate()`；时长与曲线取自 `motion-tokens.ts`（与 `base.css` 的 `--dur-*`、`--ease-em` 一致）。
 - `body-scale.ts`：字号档位 `[0.875, 1, 1.125, 1.25, 1.5]`（基准 16px）与最近档吸附。
 - `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。Mermaid 图外面是 `bear-dgm` 卡片（类型、放大、存进概念页）；渲染与放大弹框在 `diagram-canvas.tsx` / `diagram-dialog.tsx`。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `menu.tsx`：标题栏、「⋯」菜单与右侧抽屉。抽屉只显示当前工具，不再有页签；技能与设置一律弹框。
