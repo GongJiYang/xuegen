@@ -20,7 +20,7 @@ export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
       ? answer.slice(askStrings.answerPrefix.length)
       : answer;
     return (
-      <p className="bear-ask bear-ask-done">
+      <p className="bear-ask bear-ask-done bear-card">
         {askStrings.answered} · {card.view.question}
         {shown !== "" && (
           <>
@@ -41,7 +41,7 @@ export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
   };
 
   return (
-    <section className="bear-ask" role="group" aria-label={askStrings.tag}>
+    <section className="bear-ask bear-card" role="group" aria-label={askStrings.tag}>
       <div className="bear-ask-h">
         <span className="bear-ask-tag">{askStrings.tag}</span>
       </div>
@@ -51,7 +51,7 @@ export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
         <button
           key={`${index}-${option.label}`}
           type="button"
-          className="bear-ask-opt"
+          className="bear-ask-opt bear-card bear-card--sm bear-card--pick"
           data-rec={option.recommended === true ? "" : undefined}
           onClick={() => onPick(option)}
         >

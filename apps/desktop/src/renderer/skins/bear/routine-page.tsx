@@ -231,7 +231,7 @@ export function RoutinePage(props: {
         </>
       ) : (
         <>
-          <ul className="bear-rt-list">
+          <ul className="bear-rt-list bear-card bear-card--flush">
             {routine.items.map((item, index) => (
               <ItemRow
                 key={item.name}

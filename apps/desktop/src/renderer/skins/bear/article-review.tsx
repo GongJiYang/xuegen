@@ -73,7 +73,7 @@ export function DoubtBox({ article, card }: { article: NodeArticle; card: Articl
     <AnimatePresence initial={false}>
       {doubt !== null && (
         <motion.div
-          className="bear-article-doubt"
+          className="bear-article-doubt bear-card bear-card--sm bear-card--warn"
           role="note"
           key={card.toolCallId}
           initial={reduceMotion ? false : { height: 0, opacity: 0 }}

@@ -161,7 +161,7 @@ export function LecturesTab(props: {
   return (
     <div className="bear-lx">
       <div className="bear-lx-list">
-        <div className="bear-lx-bar">
+        <div className="bear-lx-bar bear-card bear-card--sm bear-card--fill">
           <span className="bear-lx-n">
             {selected.length > 0 ? lectureStrings.picked(selected.length) : lectureStrings.pickHint}
           </span>

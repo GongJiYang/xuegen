@@ -22,12 +22,12 @@ export function DraftCard({ card, panel }: { card: DraftCardView; panel: DraftsP
     document.querySelector<HTMLTextAreaElement>(".bear-cinput")?.focus();
   };
   return (
-    <article className="bear-draft" aria-label={card.heading}>
+    <article className="bear-draft bear-card" aria-label={card.heading}>
       <p className="bear-draft-h" role="heading" aria-level={3}>
         {card.heading}
       </p>
       <p className="bear-draft-sum">{card.summary}</p>
-      {card.why !== null && <p className="bear-draft-why">{card.why}</p>}
+      {card.why !== null && <p className="bear-draft-why bear-card bear-card--sm bear-card--fill">{card.why}</p>}
       {card.rows.length > 0 && (
         <table className="bear-draft-table">
           <thead>
@@ -66,7 +66,7 @@ export function DraftCard({ card, panel }: { card: DraftCardView; panel: DraftsP
           aria-label={card.heading}
         >
           {card.choices.map((choice) => (
-            <RadioGroup.Item key={choice.kind} value={choice.kind} className="bear-draft-choice">
+            <RadioGroup.Item key={choice.kind} value={choice.kind} className="bear-draft-choice bear-card bear-card--sm bear-card--pick">
               <span className="bear-draft-dot" aria-hidden="true" />
               <span className="bear-draft-choice-text">
                 <b>{choice.title}</b>

@@ -15,7 +15,7 @@ export function LessonViewsBlock() {
         {LESSON_VIEWS.map((view) => {
           const off = prefs.off.includes(view.id);
           return (
-            <label className="bear-lv-item" data-off={off ? "" : undefined} key={view.id}>
+            <label className="bear-lv-item bear-card bear-card--sm bear-card--fill" data-off={off ? "" : undefined} key={view.id}>
               <input
                 type="radio"
                 name="bear-lv"
@@ -47,7 +47,7 @@ export function LessonViewsBlock() {
           <h4 className="bear-lv-sub">{lessonViewStrings.layoutTitle}</h4>
           <div role="radiogroup" aria-label={lessonViewStrings.layoutTitle} className="bear-lv-list">
             {CANVAS_LAYOUTS.map((layout) => (
-              <label className="bear-lv-item" data-off={!layout.ready ? "" : undefined} key={layout.id}>
+              <label className="bear-lv-item bear-card bear-card--sm bear-card--fill" data-off={!layout.ready ? "" : undefined} key={layout.id}>
                 <input
                   type="radio"
                   name="bear-lv-layout"

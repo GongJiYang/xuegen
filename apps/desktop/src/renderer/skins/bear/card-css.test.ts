@@ -88,6 +88,81 @@ function isHookSubject(selector: string): boolean {
   return false;
 }
 
+
+const CARD_HOOKS = [
+  "bear-shelf-list",
+  "bear-sp-ch",
+  "bear-rt-list",
+  "bear-dgm",
+  "bear-today-card",
+  "bear-cc",
+  "bear-draft",
+  "bear-art",
+  "bear-end-card",
+  "bear-reading",
+  "bear-keys-form",
+  "bear-ask",
+  "bear-ask-done",
+  "bear-feed-card",
+  "bear-lesson-card",
+  "bear-up-bar",
+  "bear-cp-mode",
+  "bear-canvas-error",
+  "bear-canvas-failure",
+  "bear-cc-extract",
+  "bear-ask-opt",
+  "bear-draft-choice",
+  "bear-rf-pick",
+  "bear-activity",
+  "bear-rf-preview",
+  "bear-ri-file",
+  "bear-map-lane",
+  "bear-lv-item",
+  "bear-article-row",
+  "bear-keys-banner",
+  "bear-keys-warn",
+  "bear-notice",
+  "bear-nc-cycle",
+  "bear-nc-banner",
+  "bear-p4-done",
+  "bear-up-notes",
+  "bear-lx-bar",
+  "bear-draft-why",
+  "bear-cp-banner",
+  "bear-mr-banner",
+  "bear-ri-notice",
+  "bear-article-doubt",
+];
+
+const CARD_VISUAL_EXCEPTIONS = new Map<string, Set<string>>([
+  [`${PREFIX}.bear-sp-ch.is-skip`, new Set(["border-style", "background"])],
+  [`${PREFIX}.bear-cp .bear-cc`, new Set(["border", "background", "padding"])],
+  [`${PREFIX}.bear-today-card[data-floating]`, new Set(["box-shadow"])],
+  [`${PREFIX}.bear-canvas-error`, new Set(["color"])],
+  [`${PREFIX}.bear-canvas-failure`, new Set(["color"])],
+  [`${PREFIX}.bear-article-row`, new Set(["padding"])],
+  [`${PREFIX}.bear-article-row:hover`, new Set(["background"])],
+  [`${PREFIX}.bear-up-notes`, new Set(["padding-left"])],
+  [`${PREFIX}.bear-keys .bear-keys-warn`, new Set(["color"])],
+  [`${PREFIX}.bear-notice[data-tone="error"]`, new Set(["color"])],
+  [`${PREFIX}.bear-ri-notice`, new Set(["color"])],
+]);
+
+function isCardSubject(selector: string): boolean {
+  const last = finalCompound(selector);
+  return CARD_HOOKS.some((cls) => new RegExp(`\\.${cls}(?![A-Za-z0-9_-])`).test(last));
+}
+
+function isCardVisual(name: string): boolean {
+  return (
+    name.startsWith("border") ||
+    name.startsWith("background") ||
+    name.startsWith("padding") ||
+    name === "box-shadow" ||
+    name === "color"
+  );
+}
+
 describe("bear large cards and dialogs in CSS", () => {
   it("adds the large-card and dialog primitives to base.css", () => {
     expect(BASE).toContain("/* 基础件 · 大卡与弹框 */");
@@ -135,6 +210,92 @@ describe("bear large cards and dialogs in CSS", () => {
     expect(title).toContain("font-size:var(--fs-4)");
     expect(title).toContain("line-height:var(--lh-4)");
     expect(title).toContain("font-weight:600");
+  });
+
+
+  it("adds the content-card primitives before the large-card section", () => {
+    expect(BASE).toContain("/* 基础件 · 卡片 */");
+    const cardAt = BASE.indexOf("/* 基础件 · 卡片 */");
+    const largeAt = BASE.indexOf("/* 基础件 · 大卡与弹框 */");
+    expect(cardAt).toBeGreaterThan(-1);
+    expect(largeAt).toBeGreaterThan(cardAt);
+
+    const card = flat(rule(BASE_RULES, `${PREFIX}.bear-card`));
+    expect(card).toContain("padding:12px 16px");
+    expect(card).toContain("border:1px solid var(--gray-6)");
+    expect(card).toContain("border-radius:var(--r-2)");
+    expect(card).toContain("background:var(--card)");
+
+    expect(flat(rule(BASE_RULES, `${PREFIX}.bear-card--sm`))).toContain("padding:8px 12px");
+    expect(flat(rule(BASE_RULES, `${PREFIX}.bear-card--flush`))).toContain("padding:0");
+
+    const fill = flat(rule(BASE_RULES, `${PREFIX}.bear-card--fill`));
+    expect(fill).toContain("border-color:transparent");
+    expect(fill).toContain("background:var(--pane-2)");
+
+    const accent = flat(rule(BASE_RULES, `${PREFIX}.bear-card--accent`));
+    expect(accent).toContain("border-color:transparent");
+    expect(accent).toContain("background:var(--accent-3)");
+
+    const warn = flat(rule(BASE_RULES, `${PREFIX}.bear-card--warn`));
+    expect(warn).toContain("border-color:color-mix(in srgb, var(--warn-9) 40%, transparent)");
+    expect(warn).toContain("background:color-mix(in srgb, var(--warn-9) 12%, transparent)");
+
+    const pick = flat(rule(BASE_RULES, `${PREFIX}.bear-card--pick`));
+    expect(pick).toContain("color:var(--ink)");
+    expect(pick).toContain("text-align:left");
+    expect(pick).toContain("cursor:pointer");
+    expect(pick).toContain(
+      "transition:background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out)",
+    );
+
+    const hover = flat(rule(BASE_RULES, `${PREFIX}.bear-card--pick:not(:disabled):hover`));
+    expect(hover).toContain("border-color:var(--gray-8)");
+    expect(hover).toContain("background:var(--gray-3)");
+    expect(hover).toContain("color:var(--ink)");
+
+    for (const selector of [
+      `${PREFIX}.bear-card--pick[aria-pressed="true"]`,
+      `${PREFIX}.bear-card--pick[data-state="checked"]`,
+      `${PREFIX}.bear-card--pick[aria-pressed="true"]:not(:disabled):hover`,
+      `${PREFIX}.bear-card--pick[data-state="checked"]:not(:disabled):hover`,
+    ]) {
+      const selected = flat(rule(BASE_RULES, selector));
+      expect(selected).toContain("border-color:var(--accent-9)");
+      expect(selected).toContain("background:var(--accent-3)");
+    }
+
+    const focus = flat(rule(BASE_RULES, `${PREFIX}.bear-card--pick:focus-visible`));
+    expect(focus).toContain("outline:2px solid var(--accent-9)");
+    expect(focus).toContain("outline-offset:1px");
+  });
+
+  it("keeps migrated content-card hooks free of visual declarations in skin.css", () => {
+    const offenders: string[] = [];
+    for (const entry of rulesFrom(SKIN)) {
+      if (!isCardSubject(entry.selector)) continue;
+      const allowed = CARD_VISUAL_EXCEPTIONS.get(entry.selector);
+      for (const name of declarationNames(entry.body)) {
+        if (!isCardVisual(name)) continue;
+        if (allowed?.has(name) === true) continue;
+        offenders.push(`${entry.selector} -> ${name}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("uses the shared radius token on cards that only change corners", () => {
+    for (const selector of [
+      `${PREFIX}.bear-mm-card`,
+      `${PREFIX}.bear-map-nowcard`,
+      `${PREFIX}.bear-ri-drop`,
+      `${PREFIX}.bear-today-strip`,
+    ]) {
+      const body = flat(rule(SKIN, selector));
+      expect(body).toContain("border-radius:var(--r-2)");
+    }
+    const check = flat(rule(SKIN, `${PREFIX}.bear-article-check`));
+    expect(check).toContain("border-radius:0 var(--r-2) var(--r-2) 0");
   });
 
   it("removes the standalone dialog rules from skin.css", () => {

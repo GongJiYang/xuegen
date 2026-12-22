@@ -217,7 +217,7 @@ export function MapPage({ onOpenSubject }: { onOpenSubject: (id: string) => void
             )}
             <div className="bear-map-lanes">
               {view.lanes.map((lane) => (
-                <section key={lane.name} className="bear-map-lane" aria-label={lane.name}>
+                <section key={lane.name} className="bear-map-lane bear-card bear-card--sm bear-card--fill" aria-label={lane.name}>
                   <h3>
                     {lane.name} · {lane.count}
                   </h3>

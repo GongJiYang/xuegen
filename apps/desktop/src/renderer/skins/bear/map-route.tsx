@@ -62,7 +62,7 @@ export function MapRoute({ onAskControl }: { onAskControl: ((text: string) => vo
   const bannerNode =
     banner === null ? null : (
       <>
-        <div className="bear-mr-banner" data-kind={banner.kind}>
+        <div className="bear-mr-banner bear-card bear-card--sm bear-card--accent" data-kind={banner.kind}>
           <span>{banner.line}</span>
           <span className="bear-ri-grow" />
           <button

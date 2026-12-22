@@ -90,9 +90,9 @@ export function UpdateBar({ status, dismissed, onDownload, onInstall, onDismiss 
   }
   return (
     <div className="bear-up" role="status">
-      <div className="bear-up-bar">{line}</div>
+      <div className="bear-up-bar bear-card bear-card--sm">{line}</div>
       {status.kind === "available" && notes && (
-        <ul className="bear-up-notes">
+        <ul className="bear-up-notes bear-card bear-card--sm bear-card--fill">
           {status.notes.map((note, index) => (
             <li key={index}>{note}</li>
           ))}

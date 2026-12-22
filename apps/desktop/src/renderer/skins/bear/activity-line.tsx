@@ -25,7 +25,7 @@ function stepState(step: number, current: number): "done" | "cur" | "todo" {
 export function ActivityLine({ activity, leaving }: { activity: Activity; leaving: boolean }) {
   const progress = activity.progress;
   return (
-    <div className={`bear-activity${leaving ? " is-leaving" : ""}`}>
+    <div className={`bear-activity bear-card bear-card--fill${leaving ? " is-leaving" : ""}`}>
       <div className="bear-activity-row">
         <MiniBot mood={activity.mood} size={24} />
         <span className="bear-activity-label" key={activity.label}><Thinking label={activity.label} /></span>

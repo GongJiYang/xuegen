@@ -112,7 +112,7 @@ function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardP
 
 function Finished({ items }: { items: GroupedCourse[] }) {
   return (
-    <ul className="bear-p4-done">
+    <ul className="bear-p4-done bear-card bear-card--sm bear-card--fill">
       {items.map((item) => (
         <li key={item.course.slug}>
           <span className="bear-p4-check">{MARKS.done}</span>

@@ -14,7 +14,7 @@ function fileIcon(name: string): string {
 
 function FileLine({ name }: { name: string }): ReactElement {
   return (
-    <div className="bear-ri-file">
+    <div className="bear-ri-file bear-card bear-card--fill">
       <i className="bear-ri-ic">{fileIcon(name)}</i>
       <b>{name}</b>
     </div>

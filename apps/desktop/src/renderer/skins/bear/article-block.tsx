@@ -35,7 +35,7 @@ export function ArticleBlock({
   return (
     <section className="bear-article" aria-label={articleStrings.label}>
       {view.read.hidden > 0 && (
-        <div className="bear-article-row bear-article-earlier">
+        <div className="bear-article-row bear-article-earlier bear-card bear-card--sm bear-card--fill">
           {articleStrings.earlier(view.read.hidden)}
         </div>
       )}

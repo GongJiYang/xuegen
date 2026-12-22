@@ -42,7 +42,7 @@ function SourcePicker({
             <button
               key={row.key}
               type="button"
-              className="bear-rf-pick"
+              className="bear-rf-pick bear-card bear-card--sm bear-card--pick"
               aria-pressed={row.selected}
               disabled={api.busy}
               onClick={() => api.choose({ title: row.title, shelf: row.shelf, ref: row.ref })}
@@ -82,7 +82,7 @@ function SourcePicker({
           <button
             key={book.slug}
             type="button"
-            className="bear-rf-pick"
+            className="bear-rf-pick bear-card bear-card--sm bear-card--pick"
             aria-pressed={detail.material?.shelf === book.slug}
             onClick={() => {
               api.choose({ title: book.title, shelf: book.slug, ref: null });
@@ -170,7 +170,7 @@ function OpenBody({
               ))}
             </div>
             <p className="bear-rf-lb">{s.estimateTitle}</p>
-            <p className="bear-rf-preview">{detail.estimate}</p>
+            <p className="bear-rf-preview bear-card bear-card--fill">{detail.estimate}</p>
           </>
         )}
         {api.error !== null && <p className="bear-ri-error">{api.error}</p>}

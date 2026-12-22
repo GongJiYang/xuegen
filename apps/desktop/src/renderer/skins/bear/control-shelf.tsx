@@ -53,7 +53,7 @@ export function ShelfList({
                 </button>
               )}
             </p>
-            <div className="bear-shelf-list">
+            <div className="bear-shelf-list bear-card bear-card--flush">
               {group.items.map((item) => (
                 <ShelfLine
                   key={lineKey(item)}

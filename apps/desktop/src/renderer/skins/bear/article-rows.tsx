@@ -14,7 +14,7 @@ export function ArticleRowList({
       {rows.map((row) => (
         <button
           type="button"
-          className="bear-article-row"
+          className="bear-article-row bear-card bear-card--sm bear-card--fill"
           key={row.card.n}
           onClick={() => article.show(row.card.n)}
         >

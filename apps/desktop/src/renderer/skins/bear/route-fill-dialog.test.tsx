@@ -177,11 +177,13 @@ describe("RouteFillDialog 填资料", () => {
     const form = within(document.body.querySelector(".bear-rf-form") as HTMLElement);
 
     const picked = form.getByRole("button", { name: /算法 4th/ });
+    expect(picked.classList.contains("bear-card--pick")).toBe(true);
     expect(picked.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText(s.tagShelfToc(40))).toBeTruthy();
     expect(screen.getByText(s.tagFile)).toBeTruthy();
 
     const other = form.getByRole("button", { name: /数据结构/ });
+    expect(other.classList.contains("bear-card--pick")).toBe(true);
     expect(other.getAttribute("aria-pressed")).toBe("false");
 
     await userEvent.click(other);

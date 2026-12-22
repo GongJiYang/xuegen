@@ -45,6 +45,7 @@ describe("bear 图卡片 CSS", () => {
   });
 
   it("图卡片自己有一层卡片底色，连线文字才能和它一致", () => {
-    expect(lastRule('[data-skin="bear"] .bear-dgm')).toContain("background:var(--card)");
+    expect(lastRule('[data-skin="bear"] .bear-card')).toContain("background:var(--card)");
+    expect(lastRule('[data-skin="bear"] .bear-dgm')).not.toContain("background");
   });
 });

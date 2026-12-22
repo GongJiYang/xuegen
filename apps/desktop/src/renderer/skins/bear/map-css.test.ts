@@ -53,8 +53,9 @@ describe("导入路线入口与弹框 CSS", () => {
   });
 
   it("草稿提示条用浅蓝底", () => {
-    const banner = rule('[data-skin="bear"] .bear-mr-banner');
-    expect(banner).toContain("background:var(--accent-3)");
+    const accent = rule('[data-skin="bear"] .bear-card--accent');
+    expect(accent).toContain("background:var(--accent-3)");
+    expect(rule('[data-skin="bear"] .bear-mr-banner')).not.toContain("background");
   });
 
   it("弹框本身不留一圈焦点框", () => {
@@ -85,9 +86,9 @@ describe("填资料弹框 CSS", () => {
 });
 
 describe("知识结构 CSS", () => {
-  it("卡片圆角 12px，左边一条 3px 状态色线", () => {
+  it("卡片圆角用共享变量，左边一条 3px 状态色线", () => {
     const card = rule('[data-skin="bear"] .bear-mm-card');
-    expect(card).toContain("border-radius:12px");
+    expect(card).toContain("border-radius:var(--r-2)");
     expect(card).toContain("border-left:3px solid var(--gray-8)");
   });
 
