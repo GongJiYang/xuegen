@@ -9,6 +9,8 @@ on:
     branches: [desktop]
     paths:
       - "docs/wiki/**"
+      - "skills/*/SKILL.md"
+      - "apps/desktop/src/shared/learning-flow/**"
       - "apps/desktop/src/renderer/skins/**"
       - "apps/desktop/scripts/ui-catalog/**"
       - ".github/workflows/pages.yml"

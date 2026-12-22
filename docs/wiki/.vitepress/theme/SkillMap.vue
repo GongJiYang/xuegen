@@ -77,6 +77,19 @@ function usedOn(name) {
   const names = usedBy(steps.value, name);
   return names.length > 0 ? names.join("、") : "—";
 }
+
+function byOf(step) {
+  return data.by[step.by];
+}
+
+function fileName(path) {
+  const parts = path.split("/");
+  return parts[parts.length - 1] || path;
+}
+
+function fileUrl(path) {
+  return "https://github.com/GongJiYang/xuegen/blob/desktop/" + path;
+}
 </script>
 
 <template>
@@ -127,18 +140,38 @@ function usedOn(name) {
       <aside class="sm-panel">
         <template v-if="focus">
           <h4>{{ focus.name }}</h4>
+          <div v-if="tab === 'app'" class="sm-meta">
+            <p><b>靠什么</b> {{ byOf(focus).name }} · {{ byOf(focus).note }}</p>
+            <p><b>做什么</b> {{ focus.what }}</p>
+            <p v-if="focus.writes"><b>写进库</b> {{ focus.writes }}</p>
+          </div>
           <p class="sm-where">{{ whereText(focus) }}</p>
-          <div v-for="skillName in focus.skills" :key="skillName" class="sm-sk">
-            <b>{{ skillName }}</b>
-            <p>{{ skillDescription(skillName) }}</p>
-            <p><code>{{ scriptsLabel(skillName) }}</code></p>
-            <p v-if="tab === 'app'">
-              <a
-                :href="'https://github.com/GongJiYang/xuegen/blob/desktop/skills/' + skillName + '/SKILL.md'"
-                target="_blank"
-                rel="noreferrer"
-                >skills/{{ skillName }}/SKILL.md</a
-              >
+          <template v-if="tab === 'app' && focus.skills && focus.skills.length">
+            <div v-for="skillName in focus.skills" :key="skillName" class="sm-sk">
+              <b>{{ skillName }}</b>
+              <p>{{ skillDescription(skillName) }}</p>
+              <p><code>{{ scriptsLabel(skillName) }}</code></p>
+              <p v-if="tab === 'app'">
+                <a
+                  :href="'https://github.com/GongJiYang/xuegen/blob/desktop/skills/' + skillName + '/SKILL.md'"
+                  target="_blank"
+                  rel="noreferrer"
+                  >skills/{{ skillName }}/SKILL.md</a
+                >
+              </p>
+            </div>
+          </template>
+          <template v-else-if="tab !== 'app'">
+            <div v-for="skillName in focus.skills" :key="skillName" class="sm-sk">
+              <b>{{ skillName }}</b>
+              <p>{{ skillDescription(skillName) }}</p>
+              <p><code>{{ scriptsLabel(skillName) }}</code></p>
+            </div>
+          </template>
+          <div v-if="tab === 'app' && focus.files && focus.files.length" class="sm-files">
+            <b>相关文件</b>
+            <p v-for="file in focus.files" :key="file">
+              <a :href="fileUrl(file)" :title="file" target="_blank" rel="noreferrer">{{ fileName(file) }}</a>
             </p>
           </div>
           <a v-if="focus.doc" class="sm-doc" :href="withBase(focus.doc)"
@@ -292,6 +325,33 @@ function usedOn(name) {
   font-size: 12px;
   line-height: 18px;
   color: var(--vp-c-text-2);
+}
+.sm-meta {
+  margin: 6px 0 8px;
+}
+.sm-meta p {
+  margin: 2px 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vp-c-text-2);
+}
+.sm-meta b,
+.sm-files b {
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+}
+.sm-files {
+  border-top: 1px solid var(--vp-c-divider);
+  padding: 8px 0;
+}
+.sm-files p {
+  margin: 2px 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.sm-files a {
+  color: var(--vp-c-brand-1);
+  word-break: break-all;
 }
 .sm-doc {
   display: inline-block;

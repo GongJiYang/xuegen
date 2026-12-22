@@ -54,6 +54,7 @@ export default defineConfig({
           { text: "首页", link: "/" },
           { text: "功能清单", link: "/FEATURES" },
           { text: "技能地图", link: "/skills" },
+          { text: "学习框架", link: "/framework" },
           { text: "设计准则", link: "/principles" },
           { text: "设计稿", link: "/designs" },
           { text: "界面样式目录", link: "/ui-catalog-guide" },
@@ -61,7 +62,9 @@ export default defineConfig({
       },
       {
         text: "功能",
-        items: loadFeatureItems(fileURLToPath(new URL("..", import.meta.url))),
+        items: loadFeatureItems(fileURLToPath(new URL("..", import.meta.url))).filter(
+          (item) => item.link !== "/framework",
+        ),
       },
     ],
     outline: { label: "本页目录" },

@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="bear">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流程与设定 · 设计稿 1222</title>
+<style>
+
+
+
+
+
+[data-skin="bear"] {
+  
+  --gray-1: #fbfbfa; --gray-2: #f5f5f4; --gray-3: #efefee; --gray-4: #e8e8e7; --gray-5: #e1e1e0;
+  --gray-6: #e6e6e4; --gray-7: #d9d9d6; --gray-8: #bcbcb8; --gray-11: #63635f; --gray-12: #1f2124;
+  --card: #ffffff;
+  --accent-3: #e9f4fe; --accent-4: #d6ecfb; --accent-9: #1aa3ff; --accent-11: #0a65a0;
+  --warn-9: #c98a12; --warn-11: #8a5a00; --done-11: #2f7a50;
+  
+  --series-1: #2a78d6; --series-2: #1baf7a; --series-3: #eda100; --series-4: #6250d6; --series-0: #b8b8b4;
+  
+  --fs-1: 12px; --lh-1: 16px; --fs-2: 14px; --lh-2: 20px; --fs-3: 16px; --lh-3: 24px;
+  --fs-4: 18px; --lh-4: 26px; --fs-6: 24px; --lh-6: 30px;
+  --fs-1b: 13px; --lh-1b: 18px;
+  --lh-1r: 18px; --lh-1br: 20px; --lh-2r: 22px;
+  
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  --r-1: 4px; --r-2: 8px; --r-3: 16px; --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06); --shadow-2: 0 8px 24px rgb(0 0 0 / 0.12); --shadow-3: 0 16px 40px -12px rgb(0 0 0 / 0.35);
+  --dur-1: 120ms; --dur-2: 160ms; --dur-3: 220ms; --dur-4: 400ms; --ease-out: ease-out; --ease-em: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --paper: var(--gray-1);
+  --shell-bg: #ebebe8;
+  --pane: #ffffff;
+  --pane-2: #f3f3f1;
+  --side-hi: var(--gray-4);
+  --ink: var(--gray-12);
+  --soft: var(--gray-11);
+  --rule: var(--gray-7);
+  --hairline: var(--gray-6);
+  --code-bg: var(--gray-3);
+  --accent: var(--accent-9);
+  --warn: var(--warn-9);
+  --warn-text: var(--warn-11);
+  --faint: var(--gray-8);
+  --done: var(--done-11);
+  --danger: #b3261e;
+  --font-ui: -apple-system, "PingFang SC", sans-serif;
+  --font-body: "PingFang SC", -apple-system, sans-serif;
+  --font-mono: "BearDiagramMono", "PingFang SC", monospace;
+}
+
+
+@media (prefers-color-scheme: dark) {
+  [data-skin="bear"] {
+    --gray-1: #161615; --gray-2: #1c1c1b; --gray-3: #232322; --gray-4: #2a2a29; --gray-5: #313130;
+    --gray-6: #2e2e2c; --gray-7: #3e3e3b; --gray-8: #62625f; --gray-11: #a9a9a3; --gray-12: #ededeb;
+    --card: #1c1c1b;
+    --shell-bg: #131314;
+    --pane: #1e1f20;
+    --pane-2: #282a2c;
+    --side-hi: #2a2b2d;
+    --accent-3: #0f2a3d; --accent-4: #133a55; --accent-9: #1aa3ff; --accent-11: #6cc3ff;
+    --warn-9: #d99a2b; --warn-11: #e8b45a; --done-11: #6cc092;
+    --series-1: #3987e5; --series-2: #199e70; --series-3: #c98500; --series-4: #9085e9; --series-0: #5c5c59;
+    --danger: #f2766b;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-2: 0 8px 24px rgb(0 0 0 / 0.45); --shadow-3: 0 16px 40px -12px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+}
+
+[data-skin="bear"][data-body-font="kai"] {
+  --font-body: "Kaiti SC", "STKaiti", serif;
+}
+[data-skin="bear"][data-body-font="song"] {
+  --font-body: "Songti SC", "STSong", serif;
+}
+
+
+
+
+[data-skin="bear"] button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+
+[data-skin="bear"] :where(button:not(:disabled):hover) {
+  color: var(--gray-12);
+}
+[data-skin="bear"] button:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  color: var(--gray-8);
+}
+
+[data-skin="bear"] :focus-visible {
+  outline: 2px solid var(--accent-11);
+  outline-offset: 2px;
+  border-radius: var(--r-1);
+}
+[data-skin="bear"] :focus:not(:focus-visible) {
+  outline: none;
+}
+
+
+[data-skin="bear"] .bear-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:28px; padding:0 10px; border-radius:var(--r-2); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:500; white-space:nowrap; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-btn--md { height:32px; padding:0 14px; font-size:var(--fs-1b); line-height:var(--lh-1b); }
+[data-skin="bear"] .bear-btn:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; }
+[data-skin="bear"] .bear-btn-icon { width:28px; padding:0; border-radius:50%; color:var(--soft); font-size:15px; }
+[data-skin="bear"] .bear-btn-icon.bear-btn--md { width:32px; }
+[data-skin="bear"] .bear-btn-icon:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-btn-icon.bear-btn-primary { color:var(--card); }
+
+[data-skin="bear"] .bear-btn-primary { background:var(--accent-11); color:var(--card); }
+[data-skin="bear"] .bear-btn-primary:not(:disabled):hover { background:var(--gray-12); color:var(--card); }
+[data-skin="bear"] .bear-btn-primary:disabled { background:var(--gray-4); color:var(--gray-8); }
+[data-skin="bear"] .bear-btn-secondary { border:1px solid var(--rule); color:var(--ink); }
+[data-skin="bear"] .bear-btn-secondary:not(:disabled):hover { background:var(--gray-3); border-color:var(--gray-8); }
+[data-skin="bear"] .bear-btn-secondary:disabled { border-color:var(--hairline); }
+[data-skin="bear"] .bear-btn-ghost { color:var(--soft); }
+[data-skin="bear"] .bear-btn-ghost:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-btn-accent { color:var(--accent-11); }
+[data-skin="bear"] .bear-btn-accent:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }
+
+
+[data-skin="bear"] .bear-chip { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 10px; border-radius:var(--r-pill); border:1px solid var(--rule); background:none; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); white-space:nowrap; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] button.bear-chip:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-chip.is-on, [data-skin="bear"] .bear-chip[aria-pressed="true"], [data-skin="bear"] .bear-chip[aria-selected="true"] { background:var(--accent-3); border-color:transparent; color:var(--accent-11); }
+[data-skin="bear"] .bear-chip--quiet { border-color:transparent; background:var(--gray-3); }
+[data-skin="bear"] .bear-chip--accent { color:var(--accent-11); border-color:color-mix(in srgb, var(--accent-9) 45%, transparent); }
+[data-skin="bear"] button.bear-chip--accent:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }
+[data-skin="bear"] .bear-chip-group { display:inline-flex; }
+[data-skin="bear"] .bear-chip-group > .bear-chip:not(:first-child) { margin-left:-1px; border-top-left-radius:0; border-bottom-left-radius:0; }
+[data-skin="bear"] .bear-chip-group > .bear-chip:not(:last-child) { border-top-right-radius:0; border-bottom-right-radius:0; }
+[data-skin="bear"] .bear-tabs { display:flex; gap:2px; border-bottom:1px solid var(--hairline); }
+[data-skin="bear"] .bear-tab { height:32px; padding:0 10px; margin-bottom:-1px; border-bottom:2px solid transparent; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1b); white-space:nowrap; }
+[data-skin="bear"] .bear-tab:not(:disabled):hover { color:var(--ink); }
+[data-skin="bear"] .bear-tab[aria-selected="true"], [data-skin="bear"] .bear-tab.is-on { color:var(--ink); border-bottom-color:var(--ink); }
+
+
+[data-skin="bear"] .bear-link { display:inline-flex; align-items:center; gap:4px; padding:0; border:0; background:none; color:var(--accent-11); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:500; white-space:nowrap; cursor:pointer; text-decoration:none; transition: color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-link:not(:disabled):hover { color:var(--accent-11); text-decoration:underline; text-underline-offset:2px; }
+[data-skin="bear"] .bear-link--soft { color:var(--soft); font-weight:400; }
+[data-skin="bear"] .bear-link--soft:not(:disabled):hover { color:var(--ink); }
+[data-skin="bear"] .bear-link--md { font-size:var(--fs-1b); line-height:var(--lh-1b); }
+[data-skin="bear"] .bear-link--inherit { font-size:inherit; line-height:inherit; }
+[data-skin="bear"] .bear-link:disabled { color:var(--faint); cursor:not-allowed; text-decoration:none; }
+[data-skin="bear"] .bear-link:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:2px; }
+
+
+[data-skin="bear"] .bear-input { height:32px; padding:0 10px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--card); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1b); min-width:0; transition: border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-input--sm { height:28px; font-size:var(--fs-1); line-height:var(--lh-1); }
+[data-skin="bear"] .bear-input::placeholder, [data-skin="bear"] .bear-textarea::placeholder { color:var(--faint); }
+[data-skin="bear"] .bear-input:focus, [data-skin="bear"] .bear-textarea:focus { outline:2px solid var(--accent-4); outline-offset:0; border-color:var(--accent-9); }
+[data-skin="bear"] .bear-input:disabled, [data-skin="bear"] .bear-textarea:disabled { background:var(--gray-2); color:var(--faint); cursor:not-allowed; }
+[data-skin="bear"] .bear-textarea { padding:8px 10px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--gray-1); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2r); resize:vertical; min-width:0; }
+[data-skin="bear"] select.bear-input { padding-right:28px; }
+[data-skin="bear"] .bear-textarea--body { font-family:var(--font-body); font-size:var(--bear-body-size); line-height:1.6; }
+
+
+[data-skin="bear"] .bear-float { display:flex; align-items:center; gap:4px; padding:4px 6px; border:1px solid var(--rule); border-radius:10px; background:color-mix(in srgb, var(--pane) 96%, transparent); box-shadow:var(--shadow-3); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); }
+[data-skin="bear"] .bear-float-btn { display:inline-flex; align-items:center; min-height:24px; padding:3px 8px; border-radius:6px; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); white-space:nowrap; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-float-btn:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-float-btn[aria-pressed="true"], [data-skin="bear"] .bear-float-btn[aria-pressed="true"]:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }
+[data-skin="bear"] .bear-float-btn:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
+[data-skin="bear"] .bear-float-sep { flex:none; width:1px; height:16px; margin:0 4px; background:var(--rule); }
+
+
+[data-skin="bear"] .bear-menu, [data-skin="bear"] .bear-pop { border:1px solid var(--gray-6); border-radius:var(--r-2); background:var(--card); box-shadow:var(--shadow-2); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); z-index:40; }
+[data-skin="bear"] .bear-pop { padding:12px 16px; }
+[data-skin="bear"] .bear-menu { padding:4px; min-width:168px; max-height:min(var(--radix-dropdown-menu-content-available-height, 70vh), 70vh); overflow-y:auto; overscroll-behavior:contain; }
+[data-skin="bear"] .bear-menu-item, [data-skin="bear"] .bear-menu :where([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) { display:flex; align-items:baseline; gap:8px; padding:6px 10px; border-radius:6px; color:var(--ink); cursor:default; user-select:none; }
+[data-skin="bear"] .bear-menu :where([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) { outline:none; }
+[data-skin="bear"] .bear-menu-item--sm { padding:4px 8px; min-height:24px; font-size:var(--fs-1); line-height:var(--lh-1); }
+[data-skin="bear"] .bear-menu-item:not(:disabled):hover, [data-skin="bear"] .bear-menu-item[data-selected="true"], [data-skin="bear"] .bear-menu :where([data-highlighted]) { background:var(--menu-hi, var(--gray-4)); color:var(--ink); }
+[data-skin="bear"] .bear-menu-item--accent, [data-skin="bear"] .bear-menu .bear-menu-item--accent[data-highlighted] { color:var(--accent-11); }
+[data-skin="bear"] .bear-menu :where([data-disabled]) { color:var(--gray-8); }
+[data-skin="bear"] .bear-menu-sep { height:1px; margin:4px 0; background:var(--hairline); }
+[data-skin="bear"] .bear-menu-label { padding:6px 10px 2px; font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; color:var(--soft); }
+[data-skin="bear"] .bear-menu-label[data-down="true"] { color:var(--faint); }
+[data-skin="bear"] .bear-subtrigger::after { content:"▸"; margin-left:auto; color:var(--soft); }
+
+
+[data-skin="bear"] .bear-card { padding:12px 16px; border:1px solid var(--gray-6); border-radius:var(--r-2); background:var(--card); }
+[data-skin="bear"] .bear-card--sm { padding:8px 12px; }
+[data-skin="bear"] .bear-card--flush { padding:0; }
+[data-skin="bear"] .bear-card--fill { border-color:transparent; background:var(--pane-2); }
+[data-skin="bear"] .bear-card--accent { border-color:transparent; background:var(--accent-3); }
+[data-skin="bear"] .bear-card--warn { border-color:color-mix(in srgb, var(--warn-9) 40%, transparent); background:color-mix(in srgb, var(--warn-9) 12%, transparent); }
+[data-skin="bear"] .bear-card--pick { color:var(--ink); text-align:left; cursor:pointer; transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-card--pick:not(:disabled):hover { border-color:var(--gray-8); background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-card--pick[aria-pressed="true"], [data-skin="bear"] .bear-card--pick[data-state="checked"], [data-skin="bear"] .bear-card--pick[aria-pressed="true"]:not(:disabled):hover, [data-skin="bear"] .bear-card--pick[data-state="checked"]:not(:disabled):hover { border-color:var(--accent-9); background:var(--accent-3); }
+[data-skin="bear"] .bear-card--pick:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
+
+
+[data-skin="bear"] .bear-card-lg { padding:16px 20px; border-radius:var(--r-3); background:var(--pane-2); }
+[data-skin="bear"] .bear-dlg-overlay { position:fixed; inset:0; z-index:45; background:rgb(0 0 0 / 0.24); }
+[data-skin="bear"] .bear-dlg { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:46; box-sizing:border-box; width:min(640px, calc(100vw - 2 * var(--sp-5))); max-height:calc(100vh - 2 * var(--sp-6)); overflow:auto; padding:var(--sp-4) var(--sp-5); border:1px solid var(--gray-6); border-radius:var(--r-3); background:var(--card); box-shadow:var(--shadow-2); color:var(--ink); font-family:var(--font-ui); }
+[data-skin="bear"] .bear-dlg-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:var(--sp-3); }
+[data-skin="bear"] .bear-dlg-title { margin:0; font-size:var(--fs-4); line-height:var(--lh-4); font-weight:600; }
+
+
+@keyframes bear-fade    { from { opacity:0; } to { opacity:1; } }
+@keyframes bear-rise    { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@keyframes bear-slide   { from { opacity:0; transform:translateX(32px); } to { opacity:1; transform:none; } }
+@keyframes bear-pop     { 0% { transform:scale(0.8); } 60% { transform:scale(1.12); } 100% { transform:scale(1); } }
+@keyframes bear-breathe { from { opacity:1; } to { opacity:0.45; } }
+@keyframes bear-shimmer { to { background-position:-200% 0; } }
+@keyframes bear-grow    { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes bear-flash   { from { background:color-mix(in srgb, var(--accent-9) 30%, transparent); } to { background:transparent; } }
+@keyframes bear-spin    { to { transform:rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skin="bear"] *, [data-skin="bear"] *::before, [data-skin="bear"] *::after { animation:none !important; transition:none !important; }
+}
+
+body{margin:0;background:var(--shell-bg);color:var(--ink);font-family:var(--font-ui);font-size:var(--fs-2);line-height:var(--lh-2)}
+.doc{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+.doc h1{font-size:var(--fs-6);line-height:var(--lh-6);margin:0 0 8px}
+.doc>p{color:var(--soft);max-width:680px;margin:0 0 8px}
+.sec{margin:40px 0 12px;display:flex;gap:12px;align-items:baseline}
+.sec b{font-size:var(--fs-4);line-height:var(--lh-4)}.sec span{color:var(--soft);font-size:var(--fs-1b)}
+.win{background:var(--pane);border-radius:var(--r-3);padding:20px 24px;border:1px solid var(--hairline)}
+.setrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--hairline)}
+.setrow:first-of-type{border-top:0}
+.setrow>div{flex:1;min-width:0}.setrow small{display:block;color:var(--soft);font-size:var(--fs-1);line-height:var(--lh-1r)}
+.phead{display:flex;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.phead h2{margin:0;font-size:var(--fs-4);line-height:var(--lh-4)}.phead .m{color:var(--soft);font-size:var(--fs-1b)}
+.phead .r{margin-left:auto}
+.grp{margin:24px 0 4px;font-size:var(--fs-1);line-height:var(--lh-1);font-weight:600;color:var(--soft)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 40px auto;gap:16px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--hairline)}
+.grp+.row{border-top:0}
+.row .t b{font-weight:500;display:block}.row .t small{color:var(--soft);font-size:var(--fs-1);line-height:var(--lh-1r);display:block}
+.row .u{justify-self:end}.row .u:empty{display:block}
+.seg button{min-width:64px;height:28px;justify-content:center}
+[data-skin="bear"] .sw{position:relative;width:40px;height:24px;border-radius:var(--r-pill);background:var(--gray-7);transition:background var(--dur-1) var(--ease-out)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform var(--dur-2) var(--ease-em)}
+[data-skin="bear"] .sw[aria-checked=true]{background:var(--accent-9)}.sw[aria-checked=true]::after{transform:translateX(16px)}
+.sw:focus-visible{outline:2px solid var(--accent-9);outline-offset:2px;border-radius:var(--r-pill)}
+.step{display:inline-flex;align-items:center;gap:4px}.step output{min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.lane{margin-bottom:20px}.lane h3{margin:0 0 8px;font-size:var(--fs-1);line-height:var(--lh-1);color:var(--soft);font-weight:600}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.cell{display:flex;flex-direction:column;gap:2px;min-height:58px}
+.cell b{font-weight:500}.cell small{color:var(--soft);font-size:var(--fs-1);line-height:var(--lh-1)}
+.cell[data-off] b{color:var(--soft);text-decoration:line-through}
+.cell .st{display:flex;gap:6px;align-items:center}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--accent-9);display:inline-block}
+.det{position:sticky;top:16px}
+.det h3{margin:0 0 4px;font-size:var(--fs-3);line-height:var(--lh-3)}.det p{margin:0 0 12px;color:var(--soft);font-size:var(--fs-1b);line-height:var(--lh-1br)}
+.det dl{display:grid;grid-template-columns:56px 1fr;gap:6px 8px;margin:0 0 12px;font-size:var(--fs-1b);line-height:var(--lh-1br)}.det dt{color:var(--soft)}.det dd{margin:0}
+.det .ctl{border-top:1px solid var(--hairline);padding:12px 0 0;margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.det .ctl .l{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.say{margin-top:24px}.say pre{margin:8px 0 0;white-space:pre-wrap;font-family:var(--font-ui);font-size:var(--fs-1b);line-height:var(--lh-2r)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--soft);font-size:var(--fs-1);line-height:var(--lh-1);margin:0 0 16px}
+.ask{counter-reset:a;padding:0;list-style:none}.ask li{counter-increment:a;padding:12px 0 12px 32px;position:relative;border-top:1px solid var(--hairline)}
+.ask li::before{content:counter(a);position:absolute;left:0;top:12px;width:20px;height:20px;border-radius:50%;background:var(--accent-3);color:var(--accent-11);font-size:var(--fs-1);line-height:20px;text-align:center}
+.ask small{display:block;color:var(--soft);font-size:var(--fs-1b);line-height:var(--lh-1br)}
+[hidden]{display:none!important}
+@media(max-width:760px){.cols{grid-template-columns:1fr}.det{position:static}.row{grid-template-columns:1fr auto}.row .u{display:none}.row.wide{grid-template-columns:1fr}.seg{width:100%}.seg button{flex:1;min-width:0}}
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>流程与设定</h1>
+<p>在「技能与设置」里加一页，把学习流程里常想调的数和能关的步骤放到一起。下面都能点，改了以后看页面底部「学根会收到的话」。</p>
+
+<div class="sec"><b>① 入口</b><span>「技能与设置」弹框里多一行</span></div>
+<div class="win" style="max-width:640px">
+  <div class="setrow"><div>流程与设定<small id="sum"></small></div><button class="bear-link bear-link--md" id="open">打开 →</button></div>
+  <div class="setrow"><div>Anki 卡片<small>同步、看到期数、新卡片</small></div><button class="bear-link bear-link--md">打开 →</button></div>
+</div>
+
+<div class="sec" id="page"><b>② 这一页</b><span>点「打开」后占满右边，不是弹框</span></div>
+<div class="win">
+  <div class="phead"><h2>流程与设定</h2><span class="m">从下一个新会话起生效；页数上限马上生效</span><button class="bear-link bear-link--soft bear-link--md r" id="reset">全部恢复默认</button></div>
+  <div class="bear-tabs" role="tablist"><button class="bear-tab" role="tab" aria-selected="true" data-tab="common">常用</button><button class="bear-tab" role="tab" aria-selected="false" data-tab="flow">整个流程</button></div>
+  <div id="common"></div>
+  <div id="flow" hidden>
+    <p class="legend" style="margin-top:16px"><span>学根做：模型按技能做</span><span>自动：程序算，不花模型</span><span>另问一次：单独调用一次模型</span><span><i class="dot"></i> 你改过</span></p>
+    <div class="cols"><div id="lanes"></div><aside class="bear-card-lg det" id="det"></aside></div>
+  </div>
+  <section class="bear-card bear-card--fill say"><b>学根会收到的话</b> <span style="color:var(--soft);font-size:var(--fs-1b)">只写你改过的；没改就什么都不加</span><pre id="say"></pre></section>
+</div>
+
+<div class="sec"><b>③ 要你定的</b><span>都写了推荐</span></div>
+<ol class="ask">
+<li>两个页签：「常用」一张清单，「整个流程」看每一步靠什么。<small>推荐两个都要。常用页够日常用；流程页替代原来想做的「流程与提示词」页，以后开放改全文也从这里点进去。</small></li>
+<li>数量用「少 / 标准 / 多」三档，不让填任意数字；只有页数能一页页加减。<small>推荐。模型对范围的执行比对精确数字稳，档位也不会填出离谱的值。</small></li>
+<li>课后读默认关：收课不再写新的，已经积压的留在今日卡，由你勾掉或删掉。<small>推荐。随时能打开。</small></li>
+<li>这里是全局设定；某一科自己的「讲解偏好」优先于这里。<small>推荐。更细的要求照旧直接跟学根说，它会记进那一科的偏好，这里不再放一个输入框。</small></li>
+</ol>
+</div>
+<script>
+const seg=(k,t,s,o,d,say)=>({k,t,s,type:"seg",o,d,say});
+const num=(k,t,s,min,max,st,d)=>({k,t,s,type:"num",min,max,st,d});
+const sw=(k,t,s,d,say)=>({k,t,s,type:"sw",d,say});
+const G=[
+["讲课",[
+ seg("depth","讲解深浅","用多少术语、推导到多深",["大白话","标准","深入"],1,["讲解用大白话：少用术语，一次只推进一个点。","","讲解往深里走：补上推导、边界情况和反例。"]),
+ seg("len","讲多细","每一节写多长",["精简","标准","展开"],1,["每节讲得精简，只讲主线。","","每节讲得展开，多给例子。"]),
+ seg("points","今日要点","开课时列几条术语",["3–5 条","4–8 条","6–10 条"],1,["今日要点写 3–5 条。","","今日要点写 6–10 条。"]),
+ sw("recall","开场回忆题","开课先问一道上次的内容",true,"开课不出回忆题，直接开讲。"),
+ sw("think","想一想","每节末尾的小题",true,"学习卡不带小题。"),
+ sw("review","自动对照原书","每节写完核对一次原书，多花一次模型调用",true),
+ sw("ahead","预先写好下一节","你还在看这节时先写下一节；关了就点「生成下一节」才写",true)]],
+["收课与复习",[
+ sw("after","课后读","收课时把今天讲到的原书页列进今日卡；关了只是不再新增",false,"收课时把今天讲到的原书页写进课后读。"),
+ sw("cards","收课后提议做卡","关了仍可以用 /制卡",true,"收课后不提议做卡。"),
+ seg("cardn","一节课做几张卡","",["3–6 张","6–12 张","10–20 张"],1,["一节课做 3–6 张卡。","","一节课做 10–20 张卡。"]),
+ sw("weekly","周核实","整合日出几道题核对这一周",true,"不安排周核实。"),
+ seg("weekn","周核实出几道题","",["1 道","2–3 道","4–5 道"],1,["周核实出 1 道题。","","周核实出 4–5 道题。"])]],
+["读书",[
+ seg("digest","代读要点写多长","",["短","标准","详细"],1,["代读要点写短一些，每栏一两句。","","代读要点写详细，每栏展开讲。"]),
+ num("segp","自己读一段最多几页","排书时按这个切",10,40,5,20),
+ num("dayp","每天读书最多几页","超过会提醒，不会拦",10,80,5,30)]]];
+const ALL=G.flatMap(g=>g[1]),BY=Object.fromEntries(ALL.map(x=>[x.k,x]));
+const V=Object.fromEntries(ALL.map(x=>[x.k,x.d]));
+const DEP={cardn:"cards",weekn:"weekly"};
+const M="学根做",A="自动",Q="另问一次";
+const F=[
+["立计划",[["加一本书",M,"给书名或 PDF，学根排出草稿，你点头才写进库",[]],["建一门课",M,"按书的目录和难度切成一节节课",[]],["导入路线",Q,"把写好的长期计划读成周期表",[]],["排期",A,"把课次排到日子；少学了自动往后挪",[]],["每天预定",A,"今天有哪些课、读哪几页",["dayp"]]]],
+["上课",[["开课",M,"读上次留下的、列出这节要讲的",["points","recall"]],["讲课",M,"一节一节写学习卡",["depth","len"]],["想一想",M,"每节末尾的小题",["think"]],["批改",Q,"看你的答案对不对、哪里漏了",[]],["段落提问",Q,"对着某一段问，不打断讲课",[]],["对照原书",Q,"核对这一节和原书是否一致",["review"]],["预写下一节",M,"你看这节时先写好下一节",["ahead"]],["画图",M,"/画图 时按刚讲的内容画",[]]]],
+["收课",[["记下这节课",M,"讲到哪、还有什么没弄懂；排期靠它，不能关",[]],["课后读",A,"把讲到的原书页列进今日卡",["after"]],["概念页",M,"把新术语写成页，供以后查",[]],["做卡",M,"提议几张卡，你点头才写",["cards","cardn"]],["讲义",M,"勾选几节原文，整理成讲义",[]],["总结成文",M,"/总结成文 写成文章",[]]]],
+["读书",[["自己读",A,"按星期切好每天读哪几页",["segp"]],["代读",M,"学根读一段写要点",["digest"]],["陪读",M,"你读原书，卡住了问",[]],["论文",M,"下载并写要点",[]]]],
+["回顾与调整",[["周核实",M,"出几道题核对这一周",["weekly","weekn"]],["开下一周期",M,"验收这个周期，排下一个",[]],["每日简报",M,"你点「让总控说说」才写",[]],["问这门课",M,"按库里的内容回答",[]],["每日必做",A,"你自己勾，学根不管",[]],["Anki 到期数",A,"只显示张数",[]]]]];
+let cur=[1,0];
+const $=s=>document.querySelector(s);
+const el=(h)=>{const t=document.createElement("template");t.innerHTML=h.trim();return t.content.firstChild};
+const changed=k=>V[k]!==BY[k].d;
+const locked=k=>DEP[k]&&!V[DEP[k]];
+function ctl(x){
+ if(x.type==="sw"){const b=el(`<button class="sw" role="switch" aria-label="${x.t}" aria-checked="${V[x.k]}"></button>`);b.onclick=()=>set(x.k,!V[x.k]);return b}
+ if(x.type==="seg"){const d=el(`<div class="bear-chip-group seg" role="radiogroup" aria-label="${x.t}"></div>`);x.o.forEach((o,i)=>{const b=el(`<button class="bear-chip${V[x.k]===i?" is-on":""}" role="radio" aria-checked="${V[x.k]===i}">${o}</button>`);b.disabled=!!locked(x.k);b.onclick=()=>set(x.k,i);d.append(b)});return d}
+ const d=el(`<span class="step"><button class="bear-btn bear-btn-secondary" aria-label="少几页">−</button><output>${V[x.k]} 页</output><button class="bear-btn bear-btn-secondary" aria-label="多几页">＋</button></span>`);
+ const [a,,c]=d.children;a.disabled=V[x.k]<=x.min;c.disabled=V[x.k]>=x.max;a.onclick=()=>set(x.k,V[x.k]-x.st);c.onclick=()=>set(x.k,V[x.k]+x.st);return d}
+function undo(k){if(!changed(k))return "";const b=el(`<button class="bear-link bear-link--soft">恢复</button>`);b.onclick=()=>set(k,BY[k].d);return b}
+function set(k,v){V[k]=v;draw()}
+function draw(){
+ const act=document.activeElement?.getAttribute("aria-label")||document.activeElement?.textContent;
+ const c=$("#common");c.replaceChildren();
+ G.forEach(([n,xs])=>{c.append(el(`<div class="grp">${n}</div>`));xs.forEach(x=>{const r=el(`<div class="row${x.type==="seg"?" wide":""}"><div class="t"><b>${x.t}</b>${locked(x.k)?`<small>「${BY[DEP[x.k]].t}」已关，这项不起作用</small>`:x.s?`<small>${x.s}</small>`:""}</div><div class="u"></div><div class="c"></div></div>`);r.querySelector(".c").append(ctl(x));r.querySelector(".u").append(undo(x.k));c.append(r)})});
+ const L=$("#lanes");L.replaceChildren();
+ F.forEach(([n,cs],i)=>{const d=el(`<div class="lane"><h3>${n}</h3><div class="cells"></div></div>`);cs.forEach((s,j)=>{const off=s[3].some(k=>BY[k].type==="sw"&&!V[k]),ch=s[3].some(changed);
+  const b=el(`<button class="bear-card bear-card--sm bear-card--pick cell" aria-pressed="${cur[0]===i&&cur[1]===j}" ${off&&s[3].every(k=>BY[k].type==="sw"||locked(k))?"data-off":""}><span class="st"><b>${s[0]}</b>${ch?'<i class="dot" title="你改过"></i>':""}</span><small>${s[1]}${off&&s[0]!=="开课"?" · 已关":s[3].length?" · 可调":""}</small></button>`);b.onclick=()=>{cur=[i,j];draw()};d.lastChild.append(b)});L.append(d)});
+ const s=F[cur[0]][1][cur[1]],D=$("#det");D.replaceChildren(el(`<h3>${s[0]}</h3>`),el(`<p>${s[2]}</p>`),el(`<dl><dt>靠什么</dt><dd>${{[M]:"学根按技能做",[A]:"程序自动算，不花模型",[Q]:"单独问一次模型，不占这节课的上下文"}[s[1]]}</dd></dl>`));
+ if(s[3].length){const w=el(`<div class="ctl"></div>`);s[3].forEach(k=>{const l=el(`<div class="l" style="${BY[k].type==="seg"?"flex-direction:column;align-items:flex-start":""}"><span>${BY[k].t}</span></div>`);l.append(ctl(BY[k]));w.append(l)});D.append(w)}else D.append(el(`<p style="margin:0">这一步没有可调的。</p>`));
+ const ch=ALL.filter(x=>changed(x.k)),lines=ch.filter(x=>x.say&&!locked(x.k)).map(x=>"· "+(x.type==="sw"?x.say:x.say[V[x.k]])).filter(x=>x.length>2);
+ $("#say").textContent=lines.length?"用户的学习设定（优先于技能里的默认做法；用户当场说的、这一科的讲解偏好更优先）：\n"+lines.join("\n"):"（没有改动会影响讲课的设定）";
+ const off=ALL.filter(x=>x.type==="sw"&&!V[x.k]).map(x=>x.t);
+ $("#sum").textContent=(ch.length?`改了 ${ch.length} 项`:"都是默认")+(off.length?` · 关着：${off.join("、")}`:"");
+ $("#reset").disabled=!ch.length;
+}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.setAttribute("aria-selected",x===b);$("#"+x.dataset.tab).hidden=x!==b})});
+$("#open").onclick=()=>$("#page").scrollIntoView({behavior:"smooth"});
+$("#reset").onclick=()=>{ALL.forEach(x=>V[x.k]=x.d);draw()};
+draw();
+</script>
+</body>
+</html>
