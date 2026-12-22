@@ -57,7 +57,7 @@ describe("bear 每日必做 page CSS", () => {
   it("keeps 删除 quiet grey until it is pointed at", () => {
     const body = rule(`${PREFIX}.bear-rt-del`);
     expect(body).toContain("color: var(--soft)");
-    expect(body).toContain("font-size: 12px");
+    expect(body).toContain("font-size: var(--fs-1)");
     expect(body).not.toContain("var(--accent-11)");
     expect(rule(`${PREFIX}.bear-rt-del:hover`)).toContain("color: var(--danger, var(--ink))");
   });

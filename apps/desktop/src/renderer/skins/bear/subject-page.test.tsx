@@ -347,6 +347,8 @@ describe("科目页 问这门课", () => {
     expect(screen.getByText(subjectStrings.askIntro)).toBeTruthy();
     expect(container.querySelector(".bear-sp-askbox")).not.toBeNull();
     const send = screen.getByRole("button", { name: subjectStrings.askSend });
+    expect(send.className).toContain("bear-btn");
+    expect(send.className).toContain("bear-btn--md");
     expect((send as HTMLButtonElement).disabled).toBe(true);
   });
 

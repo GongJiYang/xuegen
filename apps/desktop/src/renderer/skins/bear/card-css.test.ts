@@ -365,7 +365,7 @@ describe("bear large cards and dialogs in CSS", () => {
     expect(detail).toContain("width:300px");
     expect(detail).toContain("flex:none");
     expect(detail).toContain("font-size:var(--fs-1b)");
-    expect(detail).toContain("line-height:21px");
+    expect(detail).toContain("line-height:var(--lh-1br)");
     expect(detail).not.toContain("font-size:13px");
 
     const slDetail = flat(rule(SKIN, `${PREFIX}.bear-sl-detail .bear-mm-detail`));
@@ -443,7 +443,7 @@ describe("bear large cards and dialogs in CSS", () => {
       "border-radius:3px",
     );
     expect(flat(rule(SKIN, `${PREFIX}.bear-node[data-kind="note"][data-shape="pill"]`))).toContain(
-      "border-radius:999px",
+      "border-radius:var(--r-pill)",
     );
   });
 });

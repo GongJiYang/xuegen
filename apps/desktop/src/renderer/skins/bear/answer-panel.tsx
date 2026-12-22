@@ -125,7 +125,7 @@ function QuestionCard({
           />
           <div className="bear-ap-acts">
             <button
-              type="button"
+              type="button" className="bear-btn bear-btn--md bear-btn-secondary"
               disabled={question.pending !== null || question.hints.length >= HINT_LIMIT}
               onClick={() => view.onHint(question.index)}
             >
@@ -133,7 +133,7 @@ function QuestionCard({
             </button>
             <span className="bear-ap-left">{exerciseStrings.hintsLeft(HINT_LIMIT - question.hints.length)}</span>
             <button
-              type="button"
+              type="button" className="bear-btn bear-btn--md bear-btn-secondary"
               disabled={question.pending !== null}
               onClick={() => view.onSkip(question.index)}
             >
@@ -211,7 +211,7 @@ function QuestionCard({
               }}
             />
             <button
-              type="button"
+              type="button" className="bear-btn bear-btn--md bear-btn-secondary"
               onClick={() => {
                 if (ask.trim() !== "") {
                   view.onFollowup(question.index, ask);

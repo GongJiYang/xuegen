@@ -65,12 +65,12 @@ function paintOf(selector: string): string[] {
 }
 
 describe("bear sidebar subject row hover", () => {
-  it("paints one --side-hi chip of 32px with 7px corners behind the whole row", () => {
+  it("paints one --side-hi chip of 32px with 8px corners behind the whole row", () => {
     mount(true);
     const row = styleOf(".bear-side-folder-headrow");
 
     expect(row.height).toBe("32px");
-    expect(row.borderRadius).toBe("7px");
+    expect(row.borderRadius).toBe("var(--r-2)");
 
     // The row paints, and it paints with --side-hi (not some inherited colour).
     const paint = paintOf(".bear-side-folder-headrow");

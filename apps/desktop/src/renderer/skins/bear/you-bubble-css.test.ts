@@ -27,7 +27,7 @@ describe("bear 你的消息气泡 CSS", () => {
     expect(body).toContain("border-left: 0");
     expect(body).toContain("margin: 1em 0 1em auto");
     expect(body).toContain("max-width: 75%");
-    expect(body).toContain("border-radius: 12px");
+    expect(body).toContain("border-radius: var(--r-3)");
   });
 
   it("按钮代发的折叠消息也靠右", () => {

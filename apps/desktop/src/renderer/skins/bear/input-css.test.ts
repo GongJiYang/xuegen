@@ -102,7 +102,7 @@ describe("bear inputs in CSS", () => {
     expect(textarea).toContain("color:var(--ink)");
     expect(textarea).toContain("font-family:var(--font-ui)");
     expect(textarea).toContain("font-size:var(--fs-2)");
-    expect(textarea).toContain("line-height:22px");
+    expect(textarea).toContain("line-height:var(--lh-2r)");
     expect(textarea).toContain("resize:vertical");
     expect(textarea).toContain("min-width:0");
 
@@ -132,6 +132,13 @@ describe("bear inputs in CSS", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("keeps the subject ask box free of its own frame", () => {
+    const body = rule(`${PREFIX}.bear-sp-askbox`);
+    expect(declarationNames(body).sort()).toEqual(["align-items", "display", "gap"]);
+    expect(body.replace(/\s+/g, " ")).toContain("gap:8px");
+    expect(SKIN).not.toContain(`${PREFIX}.bear-sp-askbox:focus-within`);
   });
 
   it("keeps the tabpanel native-input fallback from out-ranking the primitives", () => {

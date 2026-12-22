@@ -67,14 +67,14 @@ export function StructureDetail(props: {
       {(props.onOpenPage !== undefined || props.onAsk !== undefined) && (
         <div className="bear-mm-acts">
           {props.onOpenPage !== undefined && (
-            <button type="button" className="bear-mm-btn" onClick={props.onOpenPage}>
+            <button type="button" className="bear-btn bear-btn-secondary bear-mm-btn" onClick={props.onOpenPage}>
               {structureStrings.openPage}
             </button>
           )}
           {props.onAsk !== undefined && (
             <button
               type="button"
-              className="bear-mm-btn is-quiet"
+              className="bear-btn bear-btn-ghost bear-mm-btn"
               onClick={() => props.onAsk?.(structureStrings.askAbout(detail.title))}
             >
               {structureStrings.ask}

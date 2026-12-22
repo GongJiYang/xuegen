@@ -161,8 +161,14 @@ describe("bear buttons in CSS", () => {
       "bear-side-toggle",
       "bear-side-searchicon",
       "bear-map-x",
+      "bear-mm-btn",
     ];
-    const forbidden = new Set(["height", "font-size", "border-radius", "background", "padding"]);
+    const migratedSelectors = [
+      `${PREFIX}.bear-lesson-card > button`,
+      `${PREFIX}.bear-ap-acts button:not(.bear-ap-submit)`,
+      `${PREFIX}.bear-ap-followup-row button`,
+    ];
+    const forbidden = new Set(["height", "font-size", "border-radius", "background", "padding", "border", "color"]);
     const skin = readBearSkinCss().replace(/\/\*[\s\S]*?\*\//g, "");
     const offenders: string[] = [];
     const RULE = /([^{}]+)\{([^{}]*)\}/g;
@@ -171,11 +177,19 @@ describe("bear buttons in CSS", () => {
       const body = match[2] ?? "";
       const names = declarationNames(body);
       for (const selector of group.split(",").map((part) => part.trim())) {
-        const last = (selector.split(/\s+/).pop() ?? "").replace(/\([^)]*\)/g, "");
-        const hit = migrated.find((cls) => new RegExp(`\\.${cls}(?![A-Za-z0-9_-])`).test(last));
+        const normalized = selector.replace(/\s+/g, " ");
+        const last = (normalized.split(/\s+/).pop() ?? "").replace(/\([^)]*\)/g, "");
+        const selectorHit = migratedSelectors.some(
+          (hook) => normalized === hook || normalized.startsWith(`${hook}:`),
+        );
+        const hit =
+          selectorHit || migrated.find((cls) => new RegExp(`\\.${cls}(?![A-Za-z0-9_-])`).test(last));
         if (!hit) continue;
         const allowed = selector.includes(".bear-csend.is-stop") ? names.filter((name) => name !== "background") : names;
-        const bad = allowed.filter((name) => forbidden.has(name));
+        const bad = allowed.filter(
+          (name) =>
+            forbidden.has(name) || name.startsWith("border-") || name.startsWith("background-"),
+        );
         if (bad.length > 0) offenders.push(`${selector} -> ${bad.join(",")}`);
       }
     }

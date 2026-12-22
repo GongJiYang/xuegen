@@ -19,7 +19,7 @@ export function LessonCard({
     <section className="bear-lesson-card bear-card bear-card--sm" aria-label={structureStrings.lessonTab}>
       <span>{view.summary}</span>
       {study !== null && (
-        <button type="button" onClick={() => study.open("lesson")}>
+        <button type="button" className="bear-btn bear-btn-ghost" onClick={() => study.open("lesson")}>
           {structureStrings.expand}
         </button>
       )}

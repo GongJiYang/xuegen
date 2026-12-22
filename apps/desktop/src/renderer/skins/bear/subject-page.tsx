@@ -79,7 +79,7 @@ function AskTab(props: {
           placeholder={placeholder}
           aria-label={placeholder}
         />
-        <button type="submit" className="bear-btn bear-btn-primary" disabled={text.trim() === ""}>
+        <button type="submit" className="bear-btn bear-btn-primary bear-btn--md" disabled={text.trim() === ""}>
           {subjectStrings.askSend}
         </button>
       </form>
