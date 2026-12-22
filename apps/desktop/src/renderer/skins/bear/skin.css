@@ -5645,6 +5645,8 @@
 [data-skin="bear"] .bear-course-body,
 [data-skin="bear"] .bear-nc-body,
 [data-skin="bear"] .bear-pin-md,
+[data-skin="bear"] .bear-node,
+[data-skin="bear"] .bear-article-pane-body,
 [data-skin="bear"] .bear-table,
 [data-skin="bear"] pre,
 [data-skin="bear"] code,
@@ -6114,7 +6116,7 @@
 [data-skin="bear"] .bear-article-pane[data-spine] .bear-article-spine { display: block; width: 40px; flex: 0 0 40px; writing-mode: vertical-lr; padding: 16px 10px; background: var(--pane-2); color: var(--gray-11); border: 0; cursor: pointer; text-align: left; }
 [data-skin="bear"] .bear-article-pane-body { flex: 1; min-width: 0; overflow-y: auto; padding: var(--sp-4) var(--sp-5); }
 [data-skin="bear"] .bear-article-pane[data-spine] .bear-article-pane-body { opacity: 0; pointer-events: none; }
-[data-skin="bear"] .bear-article-pane-head { display: flex; justify-content: space-between; align-items: center; color: var(--gray-11); font-size: var(--fs-2); line-height: var(--lh-2); margin-bottom: var(--sp-3); }
+[data-skin="bear"] .bear-article-pane-head { display: flex; justify-content: space-between; align-items: center; color: var(--gray-11); font-size: var(--fs-2); line-height: var(--lh-2); margin-bottom: var(--sp-3); -webkit-user-select: none; user-select: none; }
 [data-skin="bear"] .bear-article-booktext { white-space: pre-wrap; font-size: var(--fs-2); line-height: var(--lh-2); }
 [data-skin="bear"] .bear-article-backlinks { margin-top: var(--sp-5); padding-top: var(--sp-3); border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-2); line-height: var(--lh-2); }
 [data-skin="bear"] .bear-article-pane-sub { color: var(--gray-11); font-size: var(--fs-1); line-height: var(--lh-1); margin-bottom: var(--sp-2); }
@@ -6150,6 +6152,7 @@
   border: 1px solid var(--rule);
   border-radius: 14px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 28px -14px rgb(0 0 0 / 0.3);
+  cursor: auto;
 }
 [data-skin="bear"] .bear-node[data-selected] {
   outline: 2px solid var(--accent-9);
@@ -6171,6 +6174,7 @@
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   cursor: grab;
+  -webkit-user-select: none;
   user-select: none;
 }
 [data-skin="bear"] .bear-node-dot {
