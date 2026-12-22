@@ -20,6 +20,6 @@ describe("TAINT_WRITE_TOOLS", () => {
 
 describe("createTaint", () => {
   it("初始没有来源", () => {
-    expect(createTaint()).toEqual({ marked: null });
+    expect(createTaint()).toEqual({ marked: null, commands: new Map() });
   });
 });

@@ -77,11 +77,15 @@ export function createUntrustedExtension(taint?: Taint): ExtensionFactory {
     if (taint !== undefined) {
       pi.on("agent_start", () => {
         taint.marked = null;
+        taint.commands.clear();
       });
     }
     pi.on("tool_result", (event) => {
+      const original = event.toolName === "bash" ? taint?.commands.get(event.toolCallId) : undefined;
+      if (event.toolName === "bash") taint?.commands.delete(event.toolCallId);
       if (event.isError) return undefined;
-      const source = untrustedSource(event.toolName, event.input);
+      const input = original === undefined ? event.input : { ...event.input, command: original };
+      const source = untrustedSource(event.toolName, input);
       if (source === null) return undefined;
       if (taint !== undefined && taint.marked === null) taint.marked = source;
       // Replacing `content` without returning `structuredContent` drops the

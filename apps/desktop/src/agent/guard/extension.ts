@@ -165,6 +165,7 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
         allow: false,
         reason: `沙盒启动失败（${detail}）`,
       });
+      options.taint?.commands.delete(toolCallId);
       return { block: true, reason: `沙盒启动失败（${detail}），这次 bash 没有运行；请告诉用户。` };
     }
   };
@@ -299,6 +300,7 @@ export function createGuardExtension(options: GuardOptions): ExtensionFactory {
       // while every other call keeps its plain return so the decision path
       // stays synchronous.
       if (event.toolName === "bash") {
+        options.taint?.commands.set(event.toolCallId, String(input.command));
         if (options.sandbox !== undefined) {
           return sandboxWrap(input, event.toolCallId, role);
         }

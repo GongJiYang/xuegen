@@ -23,8 +23,11 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { repoRoot } from "../environment.js";
+import { createGuardExtension } from "../guard/extension.js";
 import { nodePathFacts, guardRoots } from "../guard/facts.js";
 import { canonicalParts, expandTilde } from "../guard/path.js";
+import { createTaint } from "../guard/taint.js";
+import { createUntrustedExtension, untrustedSource } from "../guard/untrusted.js";
 import type { SessionRole } from "../../shared/protocol.js";
 import { sandboxConfigFor } from "./config.js";
 import { createSandboxRunner, type SandboxRunner } from "./runner.js";
@@ -149,6 +152,53 @@ describe.skipIf(!DARWIN)("沙盒真实生效（真 seatbelt）", () => {
     const wrapped = await kit.wrapped("echo hi", "wrap-shape");
     expect(wrapped).not.toBe("echo hi");
     expect(wrapped).toContain("sandbox-exec");
+  });
+
+  it("真的 wrap 包 echo hi：guard + untrusted 按原命令判断，不标外来资料（#595）", async () => {
+    const taint = createTaint();
+    const handlers = new Map<string, Array<(event: unknown) => unknown>>();
+    const pi = {
+      on(name: string, callback: (event: unknown) => unknown) {
+        const list = handlers.get(name) ?? [];
+        list.push(callback);
+        handlers.set(name, list);
+        return () => {};
+      },
+    };
+    const facts = nodePathFacts();
+    const guard = createGuardExtension({
+      role: () => courseRole,
+      sessionId: () => "sandbox-e2e",
+      roots: guardRoots(kit.home, kit.workspace, facts),
+      home: kit.home,
+      cwd: kit.workspace,
+      facts,
+      exists: () => false,
+      sandbox: kit.runner,
+      taint,
+    });
+    const untrusted = createUntrustedExtension(taint);
+    guard(pi as unknown as Parameters<typeof guard>[0]);
+    untrusted(pi as unknown as Parameters<typeof guard>[0]);
+    const input = { command: "echo hi" };
+    for (const handler of handlers.get("tool_call") ?? []) {
+      await handler({ type: "tool_call", toolCallId: "wrap-taint-flow", toolName: "bash", input });
+    }
+    expect(String(input.command)).toContain("sandbox-exec");
+    expect(untrustedSource("bash", { command: String(input.command) })).not.toBeNull();
+    const resultEvent = {
+      type: "tool_result",
+      toolCallId: "wrap-taint-flow",
+      toolName: "bash",
+      input,
+      content: [{ type: "text", text: "hi\n" }],
+      isError: false,
+    };
+    for (const handler of handlers.get("tool_result") ?? []) {
+      await handler(resultEvent);
+    }
+    expect(resultEvent.content[0]?.text).toBe("hi\n");
+    expect(taint.marked).toBeNull();
   });
 
   it("工作区可写；课程会话写不了课程页与概念页，自由会话写得了概念页", async () => {
