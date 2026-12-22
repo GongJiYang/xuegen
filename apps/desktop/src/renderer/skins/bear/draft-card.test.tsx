@@ -126,6 +126,10 @@ describe("Bear 草稿卡：放不下时选一种", () => {
     const radios = within(group).getAllByRole("radio");
     expect(radios).toHaveLength(3);
     expect(radios[0]?.getAttribute("aria-checked")).toBe("true");
+    expect(radios[0]?.classList.contains("bear-card--pick")).toBe(true);
+    expect(radios[0]?.getAttribute("data-state")).toBe("checked");
+    expect(radios[1]?.classList.contains("bear-card--pick")).toBe(true);
+    expect(radios[1]?.getAttribute("data-state")).toBe("unchecked");
     expect(screen.queryByRole("table")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: s.acceptChosen }));

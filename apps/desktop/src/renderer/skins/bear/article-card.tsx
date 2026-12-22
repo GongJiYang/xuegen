@@ -14,7 +14,7 @@ export function ArticleCard({ node }: { node: ArticleSavedNode }): ReactElement 
 
   if ("error" in node) {
     return (
-      <section className="bear-art">
+      <section className="bear-art bear-card">
         <header>
           <b>{articleStrings.title}</b>
         </header>
@@ -47,7 +47,7 @@ export function ArticleCard({ node }: { node: ArticleSavedNode }): ReactElement 
   };
 
   return (
-    <section className="bear-art">
+    <section className="bear-art bear-card">
       <header>
         <b>{articleStrings.title}</b>
         <span className="bear-ri-grow" />

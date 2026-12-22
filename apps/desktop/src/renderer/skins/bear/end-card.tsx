@@ -79,7 +79,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   };
 
   return (
-    <section className="bear-end-card">
+    <section className="bear-end-card bear-card">
       <header>
         <b>{endStrings.title(view.lesson)}</b>
         <span className="bear-ri-grow" />

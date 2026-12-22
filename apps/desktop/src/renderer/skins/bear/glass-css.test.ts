@@ -16,7 +16,6 @@ const MEDIA = "@media not (prefers-reduced-transparency: reduce) {";
 
 const GLASS_SELECTORS = [
   '[data-skin="bear"] .bear-dlg',
-  '[data-skin="bear"] .bear-daydlg',
   '[data-skin="bear"] .bear-reader',
   '[data-skin="bear"] .bear-pop',
   '[data-skin="bear"] .bear-menu',
@@ -24,8 +23,6 @@ const GLASS_SELECTORS = [
 
 const SCRIM_SELECTORS = [
   '[data-skin="bear"] .bear-dlg-overlay',
-  '[data-skin="bear"] .bear-reader-overlay',
-  '[data-skin="bear"] .bear-daydlg-scrim',
 ];
 
 function mediaBlock(): string {
@@ -53,7 +50,7 @@ describe("半透明弹窗（glass-1208 A）", () => {
     expect(CSS).toContain(MEDIA);
   });
 
-  it("5 个弹窗 / 菜单面都是 82% 卡片底色 + 24px 磨砂", () => {
+  it("4 个弹窗 / 菜单面都是 82% 卡片底色 + 24px 磨砂", () => {
     const bodies = bodiesBySelector(mediaBlock());
     for (const selector of GLASS_SELECTORS) {
       const body = bodies.get(selector);
@@ -64,7 +61,7 @@ describe("半透明弹窗（glass-1208 A）", () => {
     }
   });
 
-  it("三个遮罩都淡到 12% 黑", () => {
+  it("遮罩淡到 12% 黑", () => {
     const bodies = bodiesBySelector(mediaBlock());
     for (const selector of SCRIM_SELECTORS) {
       const body = bodies.get(selector);

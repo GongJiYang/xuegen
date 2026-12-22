@@ -156,7 +156,7 @@ export function RouteReview({
 }): ReactElement {
   return (
     <>
-      {view.kept !== null && <p className="bear-ri-notice">{view.kept}</p>}
+      {view.kept !== null && <p className="bear-ri-notice bear-card bear-card--sm bear-card--warn">{view.kept}</p>}
       <div className="bear-ri-found">
         <Column items={view.items.slice(0, 3)} shape={view.shape} api={api} />
         <Column items={view.items.slice(3)} shape={view.shape} api={api} />

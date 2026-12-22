@@ -20,7 +20,7 @@ export function DiagramDialog({
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
-          <figure className="bear-dgm">
+          <figure className="bear-dgm bear-card bear-card--flush">
             <header>
               <RadixDialog.Title asChild>
                 <b>{diagramStrings.title}</b>

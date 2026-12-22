@@ -134,14 +134,14 @@ function ChapterCard(props: {
   );
   if (mark?.kind === "skip") {
     return (
-      <div className="bear-sp-ch is-skip" data-chapter={chapter.label}>
+      <div className="bear-sp-ch bear-card bear-card--flush is-skip" data-chapter={chapter.label}>
         <div className="bear-sp-ch-head">{head}</div>
       </div>
     );
   }
   return (
     <div
-      className={`bear-sp-ch${mark?.kind === "unplanned" ? " is-unplanned" : ""}`}
+      className={`bear-sp-ch bear-card bear-card--flush${mark?.kind === "unplanned" ? " is-unplanned" : ""}`}
       data-chapter={chapter.label}
       data-open={open ? "true" : undefined}
     >

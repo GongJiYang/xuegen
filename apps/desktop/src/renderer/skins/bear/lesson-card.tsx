@@ -16,7 +16,7 @@ export function LessonCard({
   const view = lessonView(resource.state.value);
   if (view === null) return null;
   return (
-    <section className="bear-lesson-card" aria-label={structureStrings.lessonTab}>
+    <section className="bear-lesson-card bear-card bear-card--sm" aria-label={structureStrings.lessonTab}>
       <span>{view.summary}</span>
       {study !== null && (
         <button type="button" onClick={() => study.open("lesson")}>

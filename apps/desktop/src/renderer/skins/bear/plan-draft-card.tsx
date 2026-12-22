@@ -22,7 +22,7 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
     document.querySelector<HTMLTextAreaElement>(".bear-cinput")?.focus();
   };
   return (
-    <article className="bear-draft bear-pd" aria-label={card.heading}>
+    <article className="bear-draft bear-pd bear-card" aria-label={card.heading}>
       <p className="bear-draft-h" role="heading" aria-level={3}>
         {card.heading} <span className="bear-pd-unsaved">{s.unsaved}</span>
       </p>
@@ -39,7 +39,7 @@ export function PlanDraftCard({ card, panel }: { card: PlanDraftCardView; panel:
             <dd>
               <RadioGroup.Root className="bear-draft-choices" value={place} onValueChange={(v) => setPlace(v as PlanDraftPlace)} aria-label={s.rowPlace}>
                 {card.choices.map((c) => (
-                  <RadioGroup.Item key={c.place} value={c.place} className="bear-draft-choice">
+                  <RadioGroup.Item key={c.place} value={c.place} className="bear-draft-choice bear-card bear-card--sm bear-card--pick">
                     <span className="bear-draft-dot" aria-hidden="true" />
                     <span className="bear-draft-choice-text"><b>{c.title}</b><small>{c.line}</small></span>
                   </RadioGroup.Item>

@@ -10,7 +10,7 @@ import { strings } from "../../core/strings.js";
 export function ChangesBanner({ changes }: { changes: PlanChangesView }) {
   const text = strings.planChanges;
   return (
-    <div className="bear-cp-banner" role="status">
+    <div className="bear-cp-banner bear-card bear-card--sm bear-card--accent" role="status">
       <b>{text.banner(changes.lines.length)}</b>
       <span className="bear-cp-banner-lines">{changes.lines.join(" · ")}</span>
       <span className="bear-cp-banner-acts">

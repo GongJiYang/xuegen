@@ -184,3 +184,22 @@
 [data-skin="bear"] .bear-menu-label { padding:6px 10px 2px; font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; color:var(--soft); }
 [data-skin="bear"] .bear-menu-label[data-down="true"] { color:var(--faint); }
 [data-skin="bear"] .bear-subtrigger::after { content:"▸"; margin-left:auto; color:var(--soft); }
+
+/* 基础件 · 卡片 */
+[data-skin="bear"] .bear-card { padding:12px 16px; border:1px solid var(--gray-6); border-radius:var(--r-2); background:var(--card); }
+[data-skin="bear"] .bear-card--sm { padding:8px 12px; }
+[data-skin="bear"] .bear-card--flush { padding:0; }
+[data-skin="bear"] .bear-card--fill { border-color:transparent; background:var(--pane-2); }
+[data-skin="bear"] .bear-card--accent { border-color:transparent; background:var(--accent-3); }
+[data-skin="bear"] .bear-card--warn { border-color:color-mix(in srgb, var(--warn-9) 40%, transparent); background:color-mix(in srgb, var(--warn-9) 12%, transparent); }
+[data-skin="bear"] .bear-card--pick { color:var(--ink); text-align:left; cursor:pointer; transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-card--pick:not(:disabled):hover { border-color:var(--gray-8); background:var(--gray-3); color:var(--ink); }
+[data-skin="bear"] .bear-card--pick[aria-pressed="true"], [data-skin="bear"] .bear-card--pick[data-state="checked"], [data-skin="bear"] .bear-card--pick[aria-pressed="true"]:not(:disabled):hover, [data-skin="bear"] .bear-card--pick[data-state="checked"]:not(:disabled):hover { border-color:var(--accent-9); background:var(--accent-3); }
+[data-skin="bear"] .bear-card--pick:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
+
+/* 基础件 · 大卡与弹框 */
+[data-skin="bear"] .bear-card-lg { padding:16px 20px; border-radius:var(--r-3); background:var(--pane-2); }
+[data-skin="bear"] .bear-dlg-overlay { position:fixed; inset:0; z-index:45; background:rgb(0 0 0 / 0.24); }
+[data-skin="bear"] .bear-dlg { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:46; box-sizing:border-box; width:min(640px, calc(100vw - 2 * var(--sp-5))); max-height:calc(100vh - 2 * var(--sp-6)); overflow:auto; padding:var(--sp-4) var(--sp-5); border:1px solid var(--gray-6); border-radius:var(--r-3); background:var(--card); box-shadow:var(--shadow-2); color:var(--ink); font-family:var(--font-ui); }
+[data-skin="bear"] .bear-dlg-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:var(--sp-3); }
+[data-skin="bear"] .bear-dlg-title { margin:0; font-size:var(--fs-4); line-height:var(--lh-4); font-weight:600; }

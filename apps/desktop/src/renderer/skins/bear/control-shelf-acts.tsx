@@ -40,7 +40,7 @@ export function ModeMenu({
   }
   return (
     <span
-      className="bear-cp-mode"
+      className="bear-cp-mode bear-card bear-card--sm"
       onKeyDown={(event) => {
         if (event.key === "Escape") setOpen(false);
       }}
@@ -52,7 +52,7 @@ export function ModeMenu({
         aria-label={s.modeTitle}
       >
         {(["self", "proxy", "course"] as const).map((key) => (
-          <RadioGroup.Item key={key} value={key} className="bear-draft-choice">
+          <RadioGroup.Item key={key} value={key} className="bear-draft-choice bear-card bear-card--sm bear-card--pick">
             <span className="bear-draft-dot" aria-hidden="true" />
             <span className="bear-draft-choice-text">
               <b>{s.modes[key]}</b>

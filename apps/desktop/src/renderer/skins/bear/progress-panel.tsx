@@ -165,7 +165,7 @@ function NewCourseForm({
       </h3>
       {placement ? (
         <>
-          <div className="bear-nc-cycle">
+          <div className="bear-nc-cycle bear-card bear-card--sm bear-card--fill">
             <span className="bear-nc-tag">{strings.progress.placementTag(placement.cycle, placement.role)}</span>
             <span>{strings.progress.placementLine(placement.days, placement.role, placement.end, placement.cycle)}</span>
           </div>

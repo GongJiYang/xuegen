@@ -70,7 +70,7 @@ function QuestionCard({
   );
 
   return (
-    <section className="bear-ap-card">
+    <section className="bear-card-lg bear-ap-card">
       <div className="bear-ap-qhead">
         <b className="bear-ap-qtitle">{exerciseStrings.questionHead(question.index)}</b>
         <span className="bear-chip bear-chip--quiet bear-pill" data-status={status}>

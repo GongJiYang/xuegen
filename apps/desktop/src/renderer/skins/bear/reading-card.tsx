@@ -14,7 +14,7 @@ export function ReadingCard({ node }: { node: ReadingNode }): ReactElement {
 
   if ("error" in node) {
     return (
-      <section className="bear-reading">
+      <section className="bear-reading bear-card">
         <header>
           <b>{s.broken}</b>
         </header>
@@ -32,7 +32,7 @@ export function ReadingCard({ node }: { node: ReadingNode }): ReactElement {
   };
 
   return (
-    <section className="bear-reading">
+    <section className="bear-reading bear-card">
       <header>
         <b>{s.title(node.topic)}</b>
         <span className="bear-ri-grow" />

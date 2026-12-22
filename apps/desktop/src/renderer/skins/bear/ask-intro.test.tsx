@@ -41,6 +41,13 @@ describe("Bear 问答会话顶上", () => {
     expect(onAsk).toHaveBeenCalledWith("迭代计算和递归计算差在哪？");
   });
 
+  it("does not wrap the intro in the content-card primitive", () => {
+    const { container } = render(<AskIntro {...props()} />);
+    const root = container.querySelector(".bear-ask");
+    expect(root?.tagName).toBe("DIV");
+    expect(root?.classList.contains("bear-card")).toBe(false);
+  });
+
   it("keeps the scope line but drops the empty state once the session has messages", () => {
     const { container } = render(<AskIntro {...props({ empty: false, suggestions: [] })} />);
     expect(container.querySelector(".bear-ask-empty")).toBeNull();

@@ -111,7 +111,7 @@ function MermaidBlock({ code }: { code: string }) {
   const kind = diagramKind(code);
   const send = actions !== null && actions.readOnly !== true ? actions.send : null;
   return (
-    <figure className="bear-dgm">
+    <figure className="bear-dgm bear-card bear-card--flush">
       <header>
         <b>{diagramStrings.title}</b>
         {kind !== null && <span>{diagramStrings.kind(kind)}</span>}

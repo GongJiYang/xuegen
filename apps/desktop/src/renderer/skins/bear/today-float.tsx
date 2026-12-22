@@ -84,7 +84,7 @@ export function TodayFloat({
           <span className="bear-today-strip-open">{open ? todayStripStrings.close : todayStripStrings.open}</span>
         </button>
       )}
-      <div className="bear-today-card" ref={cardRef} data-floating={open && past ? "" : undefined}>
+      <div className="bear-today-card bear-card" ref={cardRef} data-floating={open && past ? "" : undefined}>
         {card}
       </div>
       <div className="bear-today-sentinel" ref={sentinelRef} aria-hidden="true" />

@@ -29,7 +29,7 @@ export function StructureDetail(props: {
 }): ReactElement {
   const { detail } = props;
   return (
-    <aside className="bear-mm-detail">
+    <aside className="bear-card-lg bear-mm-detail">
       {props.onClose !== undefined && (
         <button
           type="button"

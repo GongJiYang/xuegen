@@ -35,6 +35,8 @@ describe("AskCard waiting", () => {
     const options = [...container.querySelectorAll<HTMLButtonElement>(".bear-ask-opt")];
     expect(options).toHaveLength(3);
     expect(options[0]?.hasAttribute("data-rec")).toBe(true);
+    expect(options.every((option) => option.classList.contains("bear-card--pick"))).toBe(true);
+    expect(container.querySelector("section.bear-ask")?.classList.contains("bear-card")).toBe(true);
     expect(options[0]?.textContent).toContain(askStrings.recommended);
     expect(options[0]?.textContent).toContain("离散周二周四，范式周一周三");
     expect(options[1]?.hasAttribute("data-rec")).toBe(false);
@@ -76,6 +78,7 @@ describe("AskCard answered", () => {
       />,
     );
     const done = document.querySelector(".bear-ask-done");
+    expect(done?.classList.contains("bear-card")).toBe(true);
     expect(done?.textContent).toContain(askStrings.answered);
     expect(done?.textContent).toContain(view.question);
     expect(done?.querySelector("b")?.textContent).toBe("两门对调");

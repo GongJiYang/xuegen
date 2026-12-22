@@ -53,7 +53,7 @@ export function KeysSection(): ReactElement {
         <em>{keysStrings.sub}</em>
       </div>
       {overview !== null && !overview.available && (
-        <p className="bear-keys-warn" role="status">
+        <p className="bear-keys-warn bear-card bear-card--sm bear-card--fill" role="status">
           {keysStrings.unavailable}
         </p>
       )}
@@ -62,7 +62,7 @@ export function KeysSection(): ReactElement {
         overview.plainCount > 0 &&
         !migrateHidden &&
         migrated === null && (
-          <p className="bear-keys-banner">
+          <p className="bear-keys-banner bear-card bear-card--sm bear-card--fill">
             {keysStrings.migrateAsk(overview.plainCount)}
             <button type="button" className="bear-link" onClick={() => void migrate()}>
               {keysStrings.migrateYes}
@@ -77,12 +77,12 @@ export function KeysSection(): ReactElement {
           </p>
         )}
       {migrated !== null && migrated > 0 && (
-        <p className="bear-keys-banner" role="status">
+        <p className="bear-keys-banner bear-card bear-card--sm bear-card--fill" role="status">
           {keysStrings.migrateDone(migrated)}
         </p>
       )}
       {error !== null && (
-        <p className="bear-keys-warn" role="alert">
+        <p className="bear-keys-warn bear-card bear-card--sm bear-card--fill" role="alert">
           {error}
         </p>
       )}

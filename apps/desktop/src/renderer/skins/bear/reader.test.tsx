@@ -37,6 +37,8 @@ describe("Bear Reader", () => {
     );
     expect(screen.getByText("概念页 · 离散 D1 · 11-07")).toBeTruthy();
     expect(screen.getByText("离散术语 2 / 5")).toBeTruthy();
+    expect(document.querySelector(".bear-dlg-overlay")).not.toBeNull();
+    expect(document.querySelector(".bear-reader-overlay")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: strings.feed.readerNext }));
     expect(onNext).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowLeft" });

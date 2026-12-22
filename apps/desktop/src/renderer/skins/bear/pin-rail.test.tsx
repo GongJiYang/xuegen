@@ -63,6 +63,8 @@ describe("Bear pin rail", () => {
     await userEvent.click(chip);
     expect(screen.getByText("今日要点 · 离散 D1")).toBeTruthy();
     expect(screen.getByText("量词顺序")).toBeTruthy();
+    const pop = document.querySelector(".bear-pin-pop");
+    expect(pop?.classList.contains("bear-pop")).toBe(true);
   });
 
   it("draws the rail in the right margin and folds it away when collapsed", async () => {

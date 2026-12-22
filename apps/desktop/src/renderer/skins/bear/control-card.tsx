@@ -55,7 +55,7 @@ function ExtractForm({ extract }: { extract: ControlCardExtract }) {
   const [text, setText] = useState("");
   return (
     <li
-      className="bear-cc-extract"
+      className="bear-cc-extract bear-card bear-card--sm"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -217,7 +217,7 @@ export function ControlCard({
   const card = strings.control.card;
   return (
     <>
-      <section className="bear-cc" aria-label={view.headline}>
+      <section className="bear-cc bear-card" aria-label={view.headline}>
         <div className="bear-cc-head">
           <span className="bear-cc-title">{view.headline}</span>
           <button type="button" className="bear-link bear-link--md bear-cc-ask" disabled={busy} onClick={onAskBrief}>

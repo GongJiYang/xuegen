@@ -264,7 +264,7 @@ export function Notice({ notice, onDismiss }: NoticeProps) {
   return (
     <div
       ref={ref}
-      className="bear-notice"
+      className="bear-notice bear-card bear-card--sm bear-card--fill"
       data-tone={notice.tone}
       role={notice.tone === "error" ? "alert" : "status"}
     >

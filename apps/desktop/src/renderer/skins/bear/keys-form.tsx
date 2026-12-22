@@ -33,7 +33,7 @@ export function KeysForm({
   };
 
   return (
-    <div className="bear-keys-form" data-slot="keys-form">
+    <div className="bear-keys-form bear-card" data-slot="keys-form">
       <div className="bear-keys-seg" role="radiogroup" aria-label="来源类型">
         {SOURCE_PRESETS.map((preset) => (
           <button

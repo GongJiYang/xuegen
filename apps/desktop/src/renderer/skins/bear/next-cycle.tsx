@@ -12,7 +12,7 @@ const text = strings.nextCycle;
 export function NextCycleBanner({ view }: { view: NextCycleView }) {
   if (view.banner === null) return null;
   return (
-    <div className="bear-nc-banner">
+    <div className="bear-nc-banner bear-card bear-card--sm bear-card--fill">
       <span>{view.banner}</span>
       <button type="button" className="bear-btn bear-btn-primary" onClick={view.onOpen}>
         {text.open}

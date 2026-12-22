@@ -209,7 +209,7 @@ export function PinRail({ pin, pane }: { pin: PinBoard; pane: RefObject<HTMLElem
             {chip}
           </button>
           {open && (
-            <div className="bear-pin-pop">
+            <div className="bear-pop bear-pin-pop">
               <Sections pin={pin} pane={pane} onJump={() => setOpen(false)} />
               {hidden && (
                 <button

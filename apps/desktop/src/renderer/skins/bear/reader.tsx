@@ -38,7 +38,7 @@ export function Reader({
   return (
     <RadixDialog.Root open={reader !== null} onOpenChange={(next) => !next && feed.onCloseReader()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="bear-reader-overlay" />
+        <RadixDialog.Overlay className="bear-dlg-overlay" />
         <RadixDialog.Content className="bear-reader" aria-describedby={undefined} onKeyDown={onKeyDown}>
           {reader !== null && (
             <>

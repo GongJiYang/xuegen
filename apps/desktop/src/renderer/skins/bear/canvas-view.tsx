@@ -292,12 +292,12 @@ export function CanvasView({
           viewportRef={viewportRef}
         />
         {store.error !== null && (
-          <p className="bear-canvas-error" role="status">
+          <p className="bear-canvas-error bear-card bear-card--sm" role="status">
             {store.error}
           </p>
         )}
         {article.layout.failure !== null && (
-          <div className="bear-canvas-failure">{renderMessage(article.layout.failure, false)}</div>
+          <div className="bear-canvas-failure bear-card bear-card--sm">{renderMessage(article.layout.failure, false)}</div>
         )}
         {article.layout.ending !== null && (
           <div className="bear-canvas-ending">{renderMessage(article.layout.ending, false)}</div>

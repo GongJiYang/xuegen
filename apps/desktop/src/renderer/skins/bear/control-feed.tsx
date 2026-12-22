@@ -17,7 +17,7 @@ function Card({ card, last, feed }: { card: ActivityCard; last: boolean; feed: C
   const text = strings.feed;
   const changes = card.changes ?? [];
   return (
-    <article className={`bear-feed-card${last ? "" : " is-old"}${card.busy ? " is-busy" : ""}`}>
+    <article className={`bear-feed-card bear-card bear-card--sm${last ? "" : " is-old"}${card.busy ? " is-busy" : ""}`}>
       {card.busy ? (
         <>
           <p className="bear-feed-busy">
