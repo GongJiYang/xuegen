@@ -138,14 +138,9 @@ const CARD_VISUAL_EXCEPTIONS = new Map<string, Set<string>>([
   [`${PREFIX}.bear-sp-ch.is-skip`, new Set(["border-style", "background"])],
   [`${PREFIX}.bear-cp .bear-cc`, new Set(["border", "background", "padding"])],
   [`${PREFIX}.bear-today-card[data-floating]`, new Set(["box-shadow"])],
-  [`${PREFIX}.bear-canvas-error`, new Set(["color"])],
-  [`${PREFIX}.bear-canvas-failure`, new Set(["color"])],
   [`${PREFIX}.bear-article-row`, new Set(["padding"])],
   [`${PREFIX}.bear-article-row:hover`, new Set(["background"])],
   [`${PREFIX}.bear-up-notes`, new Set(["padding-left"])],
-  [`${PREFIX}.bear-keys .bear-keys-warn`, new Set(["color"])],
-  [`${PREFIX}.bear-notice[data-tone="error"]`, new Set(["color"])],
-  [`${PREFIX}.bear-ri-notice`, new Set(["color"])],
 ]);
 
 function isCardSubject(selector: string): boolean {
@@ -158,8 +153,7 @@ function isCardVisual(name: string): boolean {
     name.startsWith("border") ||
     name.startsWith("background") ||
     name.startsWith("padding") ||
-    name === "box-shadow" ||
-    name === "color"
+    name === "box-shadow"
   );
 }
 
@@ -282,6 +276,13 @@ describe("bear large cards and dialogs in CSS", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("keeps secondary text colors on migrated cards", () => {
+    expect(flat(rule(SKIN, `${PREFIX}.bear-lesson-card`))).toContain("color:var(--soft)");
+    expect(flat(rule(SKIN, `${PREFIX}.bear-draft .bear-draft-why`))).toContain("color:var(--soft)");
+    expect(flat(rule(SKIN, `${PREFIX}.bear-ask-done`))).toContain("color:var(--soft)");
+    expect(flat(rule(SKIN, `${PREFIX}.bear-article-row`))).toContain("color:var(--gray-11)");
   });
 
   it("uses the shared radius token on cards that only change corners", () => {
