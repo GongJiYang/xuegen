@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import type { DataErrorCode } from "@shared/data-protocol.js";
 import { errorState, type AsyncState } from "../board/state.js";
+import { articleStrings } from "./strings.js";
 import * as client from "../client.js";
 
 export type BookPageText = {
@@ -14,8 +16,14 @@ interface Loaded {
   value: AsyncState<BookPageText>;
 }
 
+function bookError(code: DataErrorCode, detail: string): AsyncState<BookPageText> {
+  if (detail !== "") return { status: "error", code, message: detail };
+  const empty = errorState(code, "");
+  return { status: "error", code, message: empty.status === "error" ? empty.message : "" };
+}
+
 function noBook(): AsyncState<BookPageText> {
-  return errorState("invalid-request", "这门课没有链书");
+  return bookError("invalid-request", articleStrings.noCourse);
 }
 
 export function useBookPage(
@@ -42,7 +50,7 @@ export function useBookPage(
                 to: result.data.to,
               },
             }
-          : errorState(result.code, result.error);
+          : bookError(result.code, result.error);
         setLoaded({ key, value });
       });
     }

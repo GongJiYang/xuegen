@@ -1,3 +1,4 @@
+import type { SessionRole } from "@shared/protocol.js";
 import { strings } from "../strings.js";
 import { askStrings } from "../domain/ask-strings.js";
 import { bookStrings } from "../shelf-book/strings.js";
@@ -43,4 +44,13 @@ export function sessionKind(input: SessionKindInput): SessionKind {
     return { title: input.courseTitle, placeholder: undefined, kind: "course" };
   }
   return { title: null, placeholder: undefined, kind: "other" };
+}
+
+export function readingCourse(
+  activeCourse: string | null,
+  role: SessionRole | null | undefined,
+): string | null {
+  if (activeCourse !== null) return activeCourse;
+  if (role?.kind === "course" && role.slug !== "") return role.slug;
+  return null;
 }

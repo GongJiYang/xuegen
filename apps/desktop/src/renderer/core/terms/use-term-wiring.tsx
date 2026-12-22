@@ -72,12 +72,12 @@ export function useTermWiring(
   courseTitles: Readonly<Record<string, string>>,
   bookSlug: string | null,
   courseSlug: string | null,
-  courseName: string | null,
   control: boolean,
   shelf: AsyncState<ShelfListItem[]>,
   openDomain: (subject: string, title: string, question?: string) => void,
 ): TermWiring {
   const bookSubjects = useMemo(() => shelfSubjects(shelf), [shelf]);
+  const courseName = courseSlug === null ? null : (courseTitles[courseSlug] ?? courseSlug);
   const subjectIds = useMemo(
     () =>
       sessionSubjectIds({

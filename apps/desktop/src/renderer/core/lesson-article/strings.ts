@@ -20,6 +20,7 @@ export const articleStrings = {
   reviewFailed: "没对照成",
   doubtTitle: "对不上",
   bookSays: "原书",
+  noCourse: "没认出这是哪门课，读不到原书",
   suggest: "建议",
   fix: "按原书改这张卡",
   keep: "我看过了，卡片没错",

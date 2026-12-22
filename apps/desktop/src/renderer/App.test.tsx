@@ -11,10 +11,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
 import type { ChatController } from "./core/chat/useChat.js";
-import type { ShellProps, SkinModule } from "./skins/contract.js";
+import type { ComposerProps, ShellProps, SkinModule } from "./skins/contract.js";
 import type { AskIntroProps } from "./core/domain/ask-intro.js";
 import { askStrings } from "./core/domain/ask-strings.js";
 import { domainAskMessage } from "./core/board/domain.js";
+import { useCourseSlug } from "./core/lesson-article/course-context.js";
+import { endStrings } from "./core/chat/end-strings.js";
 
 const PAGE_PATH = "/v/wiki/knowledge/concepts/discrete/100-closure.md";
 const PAGE: DomainTerm = {
@@ -47,7 +49,12 @@ vi.mock("./core/client.js", () => ({
 const chatMock = vi.hoisted(() => ({ controller: null as ChatController | null }));
 vi.mock("./core/chat/useChat.js", () => ({ useChat: () => chatMock.controller }));
 
-const skinMock = vi.hoisted(() => ({ props: null as ShellProps | null, ask: null as AskIntroProps | null }));
+const skinMock = vi.hoisted(() => ({
+  props: null as ShellProps | null,
+  ask: null as AskIntroProps | null,
+  composer: null as ComposerProps | null,
+  courseSlug: null as string | null,
+}));
 vi.mock("./skins/use-skin.js", () => ({
   useSkin: () => ({ module: fakeSkin(), loadedId: "bear", notice: null }),
 }));
@@ -55,6 +62,14 @@ vi.mock("./skins/use-skin.js", () => ({
 /** The slots App renders around the Shell; everything else is never drawn here. */
 function fakeSkin(): SkinModule {
   const Empty = (): null => null;
+  const Thread = (): null => {
+    skinMock.courseSlug = useCourseSlug();
+    return null;
+  };
+  const Composer = (props: ComposerProps): null => {
+    skinMock.composer = props;
+    return null;
+  };
   return {
     slots: {
       Shell: (props: ShellProps) => {
@@ -65,8 +80,8 @@ function fakeSkin(): SkinModule {
         skinMock.ask = props;
         return null;
       },
-      Thread: Empty,
-      Composer: Empty,
+      Thread,
+      Composer,
       UpdateBar: Empty,
       DayEditor: Empty,
       ControlCard: Empty,
@@ -137,6 +152,8 @@ function domainMessage(): ChatMessage {
 beforeEach(() => {
   skinMock.props = null;
   skinMock.ask = null;
+  skinMock.composer = null;
+  skinMock.courseSlug = null;
   chatMock.controller = fakeController([domainMessage()]);
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: { kind: string; path?: string }) => {
@@ -190,5 +207,21 @@ describe("App 接线：问答会话的左边", () => {
       empty: false,
       suggestions: [],
     });
+  });
+
+  it("打开以前的课时 activeCourse 为 null，仍认出所属课程但不出现下课按钮", async () => {
+    chatMock.controller = {
+      ...fakeController([
+        { id: "a1", role: "assistant", markdown: "讲解", streaming: false, toolCalls: [] },
+      ]),
+      sessionRole: { kind: "course", slug: "old-course" },
+    };
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    expect(skinMock.courseSlug).toBe("old-course");
+    const labels = (skinMock.composer?.lessonActions ?? []).map((action) => action.label);
+    expect(labels).not.toContain(endStrings.end);
   });
 });
