@@ -1,4 +1,4 @@
-import type { CheckResult } from "./checks.js";
+import type { CheckResult, RunLike } from "./checks.js";
 
 const POINTS_HEAD_RE = /^[ \t]*>\s*\[!abstract\]\s*今日要点/;
 
@@ -52,4 +52,8 @@ export function noAfterReadLine(reply: string): CheckResult {
     pass: hit === undefined,
     detail: hit === undefined ? "回复里没有课后读一行" : `出现：${hit.slice(0, 60)}`,
   };
+}
+
+export function turnReplyText(run: Pick<RunLike, "answer" | "turnText">): string {
+  return run.turnText ?? run.answer ?? "";
 }

@@ -5,6 +5,7 @@ import {
   noAfterReadLine,
   pointsBoxCountWithin,
   replyNotEndingWithQuestion,
+  turnReplyText,
 } from "./checks-learning.js";
 import { hasTodayPointsBox, mismatchPageUnchanged, questionCalloutsWithin } from "./checks-reply.js";
 import { shiftCourseToToday, type EvalEnv } from "./harness.js";
@@ -56,7 +57,7 @@ export function prepareLearningScenario(env: EvalEnv): string {
 
 export function checkLearningOpen(env: EvalEnv, before: string, run: RunLike): ScenarioOutcome {
   const summary = summarize([run]);
-  const reply = run.answer ?? "";
+  const reply = turnReplyText(run);
   const after = readCourse(env);
   const checks: CheckResult[] = [
     outcomeOk(summary, 1),

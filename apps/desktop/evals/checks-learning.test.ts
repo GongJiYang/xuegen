@@ -4,6 +4,7 @@ import {
   pointsBoxCountWithin,
   replyEndsWithQuestion,
   replyNotEndingWithQuestion,
+  turnReplyText,
 } from "./checks-learning.js";
 
 const GOOD = [
@@ -76,5 +77,19 @@ describe("noAfterReadLine", () => {
 
   it("引用块里的课后读一行也不过", () => {
     expect(noAfterReadLine("> 课后读 · pp.1–5").pass).toBe(false);
+  });
+});
+
+describe("turnReplyText", () => {
+  it("拼上整轮助手文字：要点框在更早一条、结尾在最后一条都看得到", () => {
+    const turnText = `${GOOD}\n\n今天先讲逻辑等价。`;
+    const reply = turnReplyText({ answer: "今天先讲逻辑等价。", turnText });
+    expect(reply).toBe(turnText);
+    expect(pointsBoxCountWithin(reply, 3, 5).pass).toBe(true);
+    expect(noAfterReadLine(reply).pass).toBe(true);
+  });
+
+  it("没有整轮文字时退回最后一条回答", () => {
+    expect(turnReplyText({ answer: "最后一句" })).toBe("最后一句");
   });
 });
