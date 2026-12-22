@@ -184,3 +184,10 @@
 [data-skin="bear"] .bear-menu-label { padding:6px 10px 2px; font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; color:var(--soft); }
 [data-skin="bear"] .bear-menu-label[data-down="true"] { color:var(--faint); }
 [data-skin="bear"] .bear-subtrigger::after { content:"▸"; margin-left:auto; color:var(--soft); }
+
+/* 基础件 · 大卡与弹框 */
+[data-skin="bear"] .bear-card-lg { padding:16px 20px; border-radius:var(--r-3); background:var(--pane-2); }
+[data-skin="bear"] .bear-dlg-overlay { position:fixed; inset:0; z-index:45; background:rgb(0 0 0 / 0.24); }
+[data-skin="bear"] .bear-dlg { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:46; box-sizing:border-box; width:min(640px, calc(100vw - 2 * var(--sp-5))); max-height:calc(100vh - 2 * var(--sp-6)); overflow:auto; padding:var(--sp-4) var(--sp-5); border:1px solid var(--gray-6); border-radius:var(--r-3); background:var(--card); box-shadow:var(--shadow-2); color:var(--ink); font-family:var(--font-ui); }
+[data-skin="bear"] .bear-dlg-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:var(--sp-3); }
+[data-skin="bear"] .bear-dlg-title { margin:0; font-size:var(--fs-4); line-height:var(--lh-4); font-weight:600; }

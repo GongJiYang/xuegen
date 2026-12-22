@@ -40,7 +40,7 @@ export function ArticleBlock({
         </div>
       )}
       <ArticleRowList article={article} rows={view.read.rows} />
-      <article className="bear-article-card" ref={ref} data-n={card.n} key={card.n} onClick={(event) => articleCardClick(article, event)}>
+      <article className="bear-card-lg bear-article-card" ref={ref} data-n={card.n} key={card.n} onClick={(event) => articleCardClick(article, event)}>
         <header className="bear-article-head">
           <span className="bear-article-label">
             {articleStrings.cardLabel(card.n)}

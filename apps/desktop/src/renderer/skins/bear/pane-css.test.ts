@@ -60,7 +60,7 @@ describe("bear shell / pane contrast", () => {
 
   it("keeps the composer and answer cards one step lighter on --pane-2", () => {
     expect(rule(`${PREFIX}.bear-ccard`).replace(/\s+/g, " ")).toContain("background: var(--pane-2)");
-    expect(CSS.replace(/\s+/g, " ")).toContain(`${PREFIX}.bear-ap-card { background:var(--pane-2);`);
+    expect(rule(`${PREFIX}.bear-card-lg`).replace(/\s+/g, " ")).toContain("background:var(--pane-2)");
   });
 
   it("lights the sidebar selection and hover against the shell", () => {
