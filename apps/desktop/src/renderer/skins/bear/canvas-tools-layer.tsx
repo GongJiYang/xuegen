@@ -55,7 +55,7 @@ export interface CanvasToolsLayerProps {
   setSelected: (id: string | null) => void;
   selectedLink: string | null;
   setSelectedLink: (id: string | null) => void;
-  setFocusTextarea: (id: string | null) => void;
+  onNewNote: (id: string) => void;
   nodesById: ReadonlyMap<string, CanvasNodeView>;
   positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -71,7 +71,7 @@ export function CanvasToolsLayer({
   setSelected,
   selectedLink,
   setSelectedLink,
-  setFocusTextarea,
+  onNewNote,
   nodesById,
   positions,
   sizes,
@@ -85,8 +85,7 @@ export function CanvasToolsLayer({
     getView: live.get,
     notes: state.notes,
     dispatch,
-    setSelected,
-    setFocusTextarea,
+    onNewNote,
   });
 
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -177,8 +176,7 @@ export function CanvasToolsLayer({
     });
     dispatch({ type: "add-note", note, at: null });
     if (inherited !== null) dispatch({ type: "color", id: note.id, color: inherited });
-    setSelected(note.id);
-    setFocusTextarea(note.id);
+    onNewNote(note.id);
   };
 
   const handleUnpin = (): void => {
@@ -236,8 +234,7 @@ export function CanvasToolsLayer({
         notes={state.notes}
         viewportRef={viewportRef}
         dispatch={dispatch}
-        setSelected={setSelected}
-        setFocusTextarea={setFocusTextarea}
+        onNewNote={onNewNote}
       />
     </>
   );

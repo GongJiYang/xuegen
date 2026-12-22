@@ -839,6 +839,7 @@ describe("CanvasView", () => {
       color: "3",
     });
     expect(container.querySelector('[data-node-slot="note:n1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
+    measure({ "note:n1": { w: 340, h: 120 } });
     await waitFor(() => {
       expect(document.activeElement).toBe(container.querySelector('[data-node-slot="note:n1"] textarea'));
     });
@@ -951,6 +952,101 @@ describe("CanvasView", () => {
     fireEvent.keyDown(canvas, { key: "Delete" });
     expect(h.dispatch).toHaveBeenCalledWith({ type: "remove", id: "note:n1" });
     expect(container.querySelector('[data-node-slot="note:n1"]')).toBeNull();
+  });
+
+  it("新节点量好尺寸前不聚焦，量好后 textarea 得到焦点", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.addChild }));
+    const textarea = container.querySelector<HTMLTextAreaElement>('[data-node-slot="note:n1"] textarea')!;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(document.activeElement).not.toBe(textarea);
+    measure({ "note:n1": { w: 340, h: 120 } });
+    await waitFor(() => expect(document.activeElement).toBe(textarea));
+  });
+
+  it("选中文字新建的节点量好后聚焦输入框", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const para = container.querySelector<HTMLElement>('[data-node-slot="card:1"] [data-para="0"]')!;
+    const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
+    const textNode = walker.nextNode();
+    if (!(textNode instanceof Text)) throw new Error("no text");
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, 3);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.mouseUp(canvas);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.selNote }));
+    selection.removeAllRanges();
+    measure({ "note:n1": { w: 340, h: 120 } });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(container.querySelector('[data-node-slot="note:n1"] textarea'));
+    });
+  });
+
+  it("双击空白新建的节点量好后聚焦输入框", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.doubleClick(canvas, { clientX: 500, clientY: 300 });
+    measure({ "note:n1": { w: 340, h: 120 } });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(container.querySelector('[data-node-slot="note:n1"] textarea'));
+    });
+  });
+
+  it("新节点被底部挡住时画布移进可见区", async () => {
+    stubReducedMotion(true);
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
+    Object.defineProperty(canvas, "getBoundingClientRect", {
+      value: () => ({ left: 0, top: 0, width: 1200, height: 800, right: 1200, bottom: 800 }),
+      configurable: true,
+    });
+    measure({ "card:1": { w: 640, h: 300 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    fireEvent.doubleClick(canvas, { clientX: 500, clientY: 750 });
+    measure({ "note:n1": { w: 340, h: 120 } });
+    expect(world.style.transform).not.toBe(before);
+  });
+
+  it("新节点已在可见区内时画布不动", async () => {
+    stubReducedMotion(true);
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
+    Object.defineProperty(canvas, "getBoundingClientRect", {
+      value: () => ({ left: 0, top: 0, width: 1200, height: 800, right: 1200, bottom: 800 }),
+      configurable: true,
+    });
+    measure({ "card:1": { w: 640, h: 300 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    fireEvent.doubleClick(canvas, { clientX: 500, clientY: 200 });
+    measure({ "note:n1": { w: 340, h: 120 } });
+    expect(world.style.transform).toBe(before);
   });
 });
 

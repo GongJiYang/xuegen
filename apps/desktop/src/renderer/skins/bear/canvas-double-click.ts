@@ -21,15 +21,13 @@ export function useCanvasDoubleClick({
   getView,
   notes,
   dispatch,
-  setSelected,
-  setFocusTextarea,
+  onNewNote,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
   notes: readonly CanvasNote[];
   dispatch: (action: CanvasAction) => void;
-  setSelected: (id: string | null) => void;
-  setFocusTextarea: (id: string | null) => void;
+  onNewNote: (id: string) => void;
 }): void {
   useEffect(() => {
     const element = viewportRef.current;
@@ -51,10 +49,9 @@ export function useCanvasDoubleClick({
         shape: "box",
       });
       dispatch({ type: "add-note", note, at: { x: point.x - 100, y: point.y - 20 } });
-      setSelected(note.id);
-      setFocusTextarea(note.id);
+      onNewNote(note.id);
     };
     element.addEventListener("dblclick", onDoubleClick);
     return () => element.removeEventListener("dblclick", onDoubleClick);
-  }, [viewportRef, getView, notes, dispatch, setSelected, setFocusTextarea]);
+  }, [viewportRef, getView, notes, dispatch, onNewNote]);
 }

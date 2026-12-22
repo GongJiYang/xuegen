@@ -7,6 +7,7 @@ import {
   fitWidth,
   focusOn,
   panBy,
+  reveal,
   toWorld,
   zoomAt,
 } from "./viewport.js";
@@ -90,5 +91,43 @@ describe("viewport", () => {
         { x: 400, y: 300, w: 100, h: 100 },
       ]),
     ).toEqual({ x: 50, y: 120, w: 450, h: 300 });
+  });
+});
+
+describe("reveal", () => {
+  it("已在可用区内时返回同一个 view 对象", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const rect = { x: 100, y: 100, w: 200, h: 100 };
+    expect(reveal(view, rect, { w: 1000, h: 800 })).toBe(view);
+  });
+
+  it("被底部挡住时上移到贴边，缩放不变", () => {
+    const view = { x: 10, y: 20, scale: 0.5 };
+    const rect = { x: 200, y: 1400, w: 400, h: 200 };
+    expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: 10, y: -140, scale: 0.5 });
+  });
+
+  it("被左边挡住时右移到贴边", () => {
+    const view = { x: 100, y: 100, scale: 1 };
+    const rect = { x: -200, y: 100, w: 100, h: 100 };
+    expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: 224, y: 100, scale: 1 });
+  });
+
+  it("被上边挡住时下移到贴边", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const rect = { x: 100, y: 10, w: 200, h: 100 };
+    expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: 0, y: 54, scale: 1 });
+  });
+
+  it("被右边挡住时左移到贴边", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const rect = { x: 900, y: 100, w: 200, h: 100 };
+    expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: -124, y: 0, scale: 1 });
+  });
+
+  it("比可用区还大时贴左上边", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const rect = { x: 100, y: 100, w: 1200, h: 900 };
+    expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: -76, y: -36, scale: 1 });
   });
 });

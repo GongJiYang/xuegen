@@ -94,8 +94,7 @@ function articleOf(): ArticleState {
 
 function setup(notes: readonly CanvasNote[] = [], article = articleOf()) {
   const dispatch = vi.fn();
-  const setSelected = vi.fn();
-  const setFocusTextarea = vi.fn();
+  const onNewNote = vi.fn();
   function Harness() {
     const ref = useRef<HTMLDivElement | null>(null);
     return (
@@ -111,15 +110,14 @@ function setup(notes: readonly CanvasNote[] = [], article = articleOf()) {
           notes={notes}
           viewportRef={ref}
           dispatch={dispatch}
-          setSelected={setSelected}
-          setFocusTextarea={setFocusTextarea}
+          onNewNote={onNewNote}
         />
       </div>
     );
   }
   const view = render(<Harness />);
   const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
-  return { ...view, canvas, dispatch, setSelected, setFocusTextarea, article };
+  return { ...view, canvas, dispatch, onNewNote, article };
 }
 
 function selectText(node: Node, start: number, end: number): void {
@@ -147,7 +145,7 @@ async function fireSelectionMouseUp(canvas: HTMLElement): Promise<void> {
 
 describe("CanvasSelectionTool", () => {
   it("在学习卡段落里选中文字后出浮条，点新建节点 dispatch add-note", async () => {
-    const { canvas, dispatch, setSelected, setFocusTextarea } = setup();
+    const { canvas, dispatch, onNewNote } = setup();
     const para = canvas.querySelector<HTMLElement>('[data-para="1"]')!;
     selectText(textNodeOf(para), 0, 3);
     await fireSelectionMouseUp(canvas);
@@ -170,8 +168,7 @@ describe("CanvasSelectionTool", () => {
     });
     if (action.type !== "add-note") throw new Error("wrong action");
     expect(action.note.id.startsWith("note:")).toBe(true);
-    expect(setSelected).toHaveBeenCalledWith(action.note.id);
-    expect(setFocusTextarea).toHaveBeenCalledWith(action.note.id);
+    expect(onNewNote).toHaveBeenCalledWith(action.note.id);
     expect(window.getSelection()?.toString()).toBe("");
     expect(screen.queryByRole("button", { name: canvasStrings.selNote })).toBeNull();
   });
