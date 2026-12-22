@@ -58,6 +58,16 @@ describe("bear chips and tabs in CSS", () => {
       expect(body).toContain("color:var(--accent-11)");
     }
 
+    for (const selected of [
+      `${PREFIX}button.bear-chip.is-on:not(:disabled):hover`,
+      `${PREFIX}button.bear-chip[aria-pressed="true"]:not(:disabled):hover`,
+      `${PREFIX}button.bear-chip[aria-selected="true"]:not(:disabled):hover`,
+    ]) {
+      const body = rule(selected);
+      expect(body).toContain("background:var(--accent-3)");
+      expect(body).toContain("color:var(--accent-11)");
+    }
+
     const quiet = rule(`${PREFIX}.bear-chip--quiet`);
     expect(quiet).toContain("border-color:transparent");
     expect(quiet).toContain("background:var(--gray-3)");

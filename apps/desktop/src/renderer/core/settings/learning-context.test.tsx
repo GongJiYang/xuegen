@@ -94,6 +94,22 @@ describe("useLearningControl", () => {
     expect(result.current.settings).toEqual({});
   });
 
+  it("resetAll 只触发一次 update，结果 learning 为 {}", () => {
+    const seen: SettingsPatch[] = [];
+    const { result } = renderHook(() => useLearningControl(), {
+      wrapper: makeWrapper({ depth: "deep", afterRead: true, dailyPages: 45 }, (patch) => seen.push(patch)),
+    });
+    act(() => result.current.resetAll());
+    expect(seen).toHaveLength(1);
+    const patch = seen[0];
+    const computed =
+      typeof patch === "function"
+        ? patch({ learning: { depth: "deep", afterRead: true, dailyPages: 45 } } as DesktopSettings)
+        : patch;
+    expect(computed).toEqual({ learning: {} });
+    expect(result.current.settings).toEqual({});
+  });
+
   it("LearningContext 的值是 settings 和 set", () => {
     const { result } = renderHook(() => ({ context: LearningContext, control: useLearningControl() }));
     expect(result.current.control.settings).toEqual({});

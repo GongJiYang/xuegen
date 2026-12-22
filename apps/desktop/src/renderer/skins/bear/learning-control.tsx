@@ -64,14 +64,20 @@ export function LearningControl({ row }: { row: LearningRow }): ReactElement {
       </div>
     );
   }
+  const atMin = row.value <= row.min;
+  const atMax = row.value >= row.max;
   return (
     <span className="bear-learning-step">
       <button
         type="button"
         className="bear-btn bear-btn-secondary"
         aria-label={learningStrings.lessPages(row.increment)}
-        disabled={row.locked || row.value <= row.min}
-        onClick={() => set(row.key, row.value - row.increment)}
+        disabled={row.locked}
+        aria-disabled={atMin ? true : undefined}
+        onClick={() => {
+          if (row.locked || atMin) return;
+          set(row.key, row.value - row.increment);
+        }}
       >
         −
       </button>
@@ -80,8 +86,12 @@ export function LearningControl({ row }: { row: LearningRow }): ReactElement {
         type="button"
         className="bear-btn bear-btn-secondary"
         aria-label={learningStrings.morePages(row.increment)}
-        disabled={row.locked || row.value >= row.max}
-        onClick={() => set(row.key, row.value + row.increment)}
+        disabled={row.locked}
+        aria-disabled={atMax ? true : undefined}
+        onClick={() => {
+          if (row.locked || atMax) return;
+          set(row.key, row.value + row.increment);
+        }}
       >
         ＋
       </button>

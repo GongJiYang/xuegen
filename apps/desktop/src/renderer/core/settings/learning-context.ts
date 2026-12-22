@@ -1,7 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { DEFAULTS } from "@shared/learning-flow/learning-options.js";
 import {
-  LEARNING_OPTIONS,
   normalizeLearning,
   type LearningKey,
   type LearningSettings,
@@ -12,11 +11,13 @@ import type { SettingsPatch } from "./use-settings.js";
 export interface LearningContextValue {
   settings: LearningSettings;
   set(key: LearningKey, value: LearningValueMap[LearningKey]): void;
+  clear(): void;
 }
 
 export const LearningContext = createContext<LearningContextValue>({
   settings: {},
   set: () => undefined,
+  clear: () => undefined,
 });
 
 export function LearningProvider({
@@ -34,7 +35,10 @@ export function LearningProvider({
     },
     [update],
   );
-  const value = useMemo(() => ({ settings, set }), [settings, set]);
+  const clear = useCallback((): void => {
+    update({ learning: {} });
+  }, [update]);
+  const value = useMemo(() => ({ settings, set, clear }), [settings, set, clear]);
   return createElement(LearningContext.Provider, { value }, children);
 }
 
@@ -50,7 +54,7 @@ export interface LearningControl {
 }
 
 export function useLearningControl(): LearningControl {
-  const { settings, set } = useContext(LearningContext);
+  const { settings, set, clear } = useContext(LearningContext);
   const reset = useCallback(
     (key: LearningKey): void => {
       set(key, DEFAULTS[key]);
@@ -58,7 +62,7 @@ export function useLearningControl(): LearningControl {
     [set],
   );
   const resetAll = useCallback((): void => {
-    for (const option of LEARNING_OPTIONS) set(option.key, DEFAULTS[option.key]);
-  }, [set]);
+    clear();
+  }, [clear]);
   return { settings, set, reset, resetAll };
 }

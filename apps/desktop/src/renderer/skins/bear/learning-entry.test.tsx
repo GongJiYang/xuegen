@@ -120,4 +120,29 @@ describe("流程与设定入口", () => {
     expect(container.querySelector(".bear-learning")).toBeNull();
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull();
   });
+
+  it("设置页上右侧学习栏隐藏，返回会话后恢复显示", async () => {
+    const onPick = vi.fn();
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: false, busy: false },
+        { key: "course:ctm", label: "CTM", active: true, busy: false },
+      ],
+      onPick,
+    };
+    const { container, rerender } = render(
+      <ShellWithSidebar {...props({ tabs: courseTabs, sessionTitle: "CTM" })} />,
+    );
+    rerender(
+      <ShellWithSidebar {...props({ tabs: courseTabs, sessionTitle: "CTM", activeTool: "skills" })} />,
+    );
+    const row = document.querySelector(".bear-sk-learning");
+    if (!(row instanceof HTMLElement)) throw new Error("no learning entry");
+    await userEvent.click(row.querySelector<HTMLButtonElement>("button")!);
+    const slot = container.querySelector(".bear-study-slot");
+    expect(slot).not.toBeNull();
+    expect(slot?.hasAttribute("hidden")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "返回对话" }));
+    expect(container.querySelector(".bear-study-slot")?.hasAttribute("hidden")).toBe(false);
+  });
 });

@@ -99,15 +99,37 @@ describe("流程与设定页 · 常用清单", () => {
     expect(within(group).getByRole("radio", { name: "标准" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("页数到边界置灰，按钮写着少 / 多 5 页", async () => {
+  it("页数到边界用 aria-disabled，按钮写着少 / 多 5 页", async () => {
     render(<Harness initial={{ segmentPages: 40, dailyPages: 10 }} />);
     const segment = screen.getByText("40 页").parentElement;
     const daily = screen.getByText("10 页").parentElement;
     if (segment === null || daily === null) throw new Error("no pages control");
-    expect(within(segment).getByRole("button", { name: "多 5 页" }).hasAttribute("disabled")).toBe(true);
-    expect(within(segment).getByRole("button", { name: "少 5 页" }).hasAttribute("disabled")).toBe(false);
-    expect(within(daily).getByRole("button", { name: "少 5 页" }).hasAttribute("disabled")).toBe(true);
-    expect(within(daily).getByRole("button", { name: "多 5 页" }).hasAttribute("disabled")).toBe(false);
+    const segmentMore = within(segment).getByRole("button", { name: "多 5 页" });
+    const segmentLess = within(segment).getByRole("button", { name: "少 5 页" });
+    const dailyLess = within(daily).getByRole("button", { name: "少 5 页" });
+    const dailyMore = within(daily).getByRole("button", { name: "多 5 页" });
+    expect(segmentMore.getAttribute("aria-disabled")).toBe("true");
+    expect(segmentMore.hasAttribute("disabled")).toBe(false);
+    expect(segmentLess.getAttribute("aria-disabled")).toBeNull();
+    expect(segmentLess.hasAttribute("disabled")).toBe(false);
+    expect(dailyLess.getAttribute("aria-disabled")).toBe("true");
+    expect(dailyLess.hasAttribute("disabled")).toBe(false);
+    expect(dailyMore.getAttribute("aria-disabled")).toBeNull();
+    expect(dailyMore.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("在最大值处点「＋」不写入，按钮仍在焦点", async () => {
+    const onUpdate = vi.fn();
+    render(<Harness initial={{ segmentPages: 40 }} onUpdate={onUpdate} />);
+    const segment = screen.getByText("40 页").parentElement;
+    if (segment === null) throw new Error("no pages control");
+    const more = within(segment).getByRole("button", { name: "多 5 页" });
+    more.focus();
+    expect(document.activeElement).toBe(more);
+    await userEvent.click(more);
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(more);
+    expect(more.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("依赖的开关关着时置灰或换说明", () => {
