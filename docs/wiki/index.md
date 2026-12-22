@@ -12,6 +12,9 @@ hero:
       text: 看架构图
       link: /graph/
       target: _self
+    - theme: alt
+      text: 学习框架
+      link: /framework
 
 vbFeatures:
   - title: 总控（今天）

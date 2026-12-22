@@ -6,6 +6,7 @@ import { parseFrontmatter, checkSkillMap, shorten } from "./.vitepress/skill-map
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const skillsDir = join(root, "skills");
+const flowPath = join(root, "apps", "desktop", "src", "shared", "learning-flow", "flow.json");
 
 function listScripts(dir) {
   return readdirSync(dir)
@@ -33,14 +34,26 @@ function loadSkills() {
 }
 
 export default {
-  watch: ["../../skills/*/SKILL.md", "./skill-map.json"],
+  watch: [
+    "../../skills/*/SKILL.md",
+    "./skill-map.json",
+    "../../apps/desktop/src/shared/learning-flow/flow.json",
+  ],
   load() {
     const skills = loadSkills();
-    const map = JSON.parse(readFileSync(join(here, "skill-map.json"), "utf8"));
+    const flow = JSON.parse(readFileSync(flowPath, "utf8"));
+    const config = JSON.parse(readFileSync(join(here, "skill-map.json"), "utf8"));
+    const map = {
+      app: {
+        lanes: flow.lanes,
+        steps: flow.steps.map((step) => ({ ...step, hint: step.trigger })),
+      },
+      ...config,
+    };
     const problems = checkSkillMap(map, skills.map((skill) => skill.name));
     if (problems.length > 0) {
       throw new Error("技能地图：\n" + problems.join("\n"));
     }
-    return { skills, map };
+    return { skills, map, by: flow.by };
   },
 };
