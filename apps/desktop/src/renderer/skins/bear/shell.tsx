@@ -24,6 +24,7 @@ import { ContextButton } from "./context-button.js";
 import { MoreMenu } from "./menu.js";
 import { Notice } from "./slots.js";
 import { ToolPanel } from "./tool-panel.js";
+import { SkillsDialogContext } from "./skills-panel.js";
 import { SessionsButton } from "./sessions-popover.js";
 import { useTabShortcuts } from "./use-tab-shortcuts.js";
 import { useDark } from "./use-dark.js";
@@ -261,7 +262,9 @@ export function Shell(props: ShellProps) {
             </div>
             <div className="bear-tabpanels">
               {dialogTool !== null && (
-                <ToolPanel tool={dialogTool} panels={panels} onAsked={() => setDismissedFor(activeTool)} />
+                <SkillsDialogContext.Provider value={true}>
+                  <ToolPanel tool={dialogTool} panels={panels} onAsked={() => setDismissedFor(activeTool)} />
+                </SkillsDialogContext.Provider>
               )}
             </div>
           </RadixDialog.Content>

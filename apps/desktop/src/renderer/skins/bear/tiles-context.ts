@@ -24,6 +24,7 @@ export interface ShellNav {
   askControl?(text: string): void;
   /** 书房「打开 →」：打开这本书一直用的会话（shelf-1206 ①）。 */
   openBook?(slug: string, short: string): void;
+  openLearning?(): void;
 }
 
 export const ShellNavContext = createContext<ShellNav | null>(null);

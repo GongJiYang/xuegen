@@ -6,7 +6,8 @@
  * buttons for pending), and the review dialog with enable/discard.
  */
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
+import { Dialog as RadixDialog } from "radix-ui";
 import type { SkillsPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { skillLabel } from "../../core/board/skills-description.js";
@@ -16,6 +17,12 @@ import { routineStrings } from "../../core/board/routine-strings.js";
 import { PrefsBlock } from "./prefs-block.js";
 import { KeysSection } from "./keys-section.js";
 import { LessonViewsBlock } from "./lesson-views-block.js";
+import { ShellNavContext } from "./tiles-context.js";
+import { learningStrings } from "../../core/learning/strings.js";
+import { learningSummary } from "../../core/learning/view.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+
+export const SkillsDialogContext = createContext(false);
 
 export function SkillsPanel({
   skills,
@@ -35,6 +42,9 @@ export function SkillsPanel({
 }: SkillsPanelProps) {
   const [url, setUrl] = useState("");
   const [showCards, setShowCards] = useState(false);
+  const nav = useContext(ShellNavContext);
+  const learning = useLearning();
+  const inDialog = useContext(SkillsDialogContext);
   if (showCards && panels !== undefined) {
     return (
       <section data-slot="skills" aria-label={strings.tools.skills}>
@@ -50,6 +60,31 @@ export function SkillsPanel({
   return (
     <section data-slot="skills" aria-label={strings.tools.skills}>
       <KeysSection />
+      {nav !== null && (
+        <div className="bear-sk-learning">
+          <b>{learningStrings.entry}</b>
+          <span>{learningSummary(learning)}</span>
+          {inDialog ? (
+            <RadixDialog.Close asChild>
+              <button
+                type="button"
+                className="bear-link bear-link--md"
+                onClick={() => nav.openLearning?.()}
+              >
+                {learningStrings.open}
+              </button>
+            </RadixDialog.Close>
+          ) : (
+            <button
+              type="button"
+              className="bear-link bear-link--md"
+              onClick={() => nav.openLearning?.()}
+            >
+              {learningStrings.open}
+            </button>
+          )}
+        </div>
+      )}
       {panels !== undefined && (
         <div className="bear-sk-anki">
           <b>{routineStrings.ankiTitle}</b>
