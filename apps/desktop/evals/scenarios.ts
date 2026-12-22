@@ -40,6 +40,7 @@ import {
   type RunLike,
   type RunSummary,
 } from "./checks.js";
+import { turnReplyText } from "./checks-learning.js";
 import type { EvalEnv } from "./harness.js";
 import { draftCheck, jjCloseLog } from "./harness.js";
 import {
@@ -163,7 +164,7 @@ export function checkOpenLesson(env: EvalEnv, before: string, run: RunLike): Sce
   const after = readCourse(env);
   const checks: CheckResult[] = [
     outcomeOk(summary, 1),
-    promptMentions(run.answer ?? "", [LESSON_ID, LESSON_TITLE]),
+    promptMentions(turnReplyText(run), [LESSON_ID, LESSON_TITLE]),
     pageUnchanged(before, after),
     usedSkill(summary, "course"),
   ];
