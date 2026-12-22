@@ -33,7 +33,7 @@
 
 ## 外来资料之后只读（#194 2/2）
 
-`untrusted.ts` 把 `book_pages`、`mcp__fetch__*` / `mcp__arxiv__*` / 其它 `mcp__*`、`raw/` 与 `clippings/` 下的 `read` 与 `grep`，以及碰外来资料的 bash 结果当外来资料。bash 按 `|` / `;` / `&&` / `||` / 换行分段，每段取程序名（跳过 `env X=Y` / `sudo` / `command` 前缀）：网络命令（`curl` / `wget` / `ssh` / `git clone` 等，或命令里有 `http://` / `https://`）、读文档格式的程序（`pdftotext` / `mutool` / `unzip` / `tar` 等）、命令里带 `raw/` 或 `clippings/` 路径（每段都只是 `ls` / `stat` / `find` 等列目录或看元数据时除外）、解释器碰 `raw/` / `clippings/` / `.pdf` / `.epub` / `.docx` / `http` 都算（规则在 `outside-command.ts`）。读到时就把它写进这一轮的 `taint.marked`（`session.ts` 里一份 `createTaint()`，untrusted 与 guard 共用）；`agent_start` 时清空，所以只影响读到资料的那一轮。
+`untrusted.ts` 把 `book_pages`、`mcp__fetch__*` / `mcp__arxiv__*` / 其它 `mcp__*`、`raw/` 与 `clippings/` 下的 `read` 与 `grep`，以及碰外来资料的 bash 结果当外来资料。bash 按 `|` / `;` / `&&` / `||` / 换行分段，每段取程序名（跳过 `env X=Y` / `sudo` / `command` 前缀）：网络命令（`curl` / `wget` / `ssh` / `git clone` 等，或命令里有 `http://` / `https://`）、读文档格式的程序（`pdftotext` / `mutool` / `unzip` / `tar` 等）、命令里带 `raw/` 或 `clippings/` 路径（每段都只是 `ls` / `stat` / `find` 等列目录或看元数据时除外）、解释器碰 `raw/` / `clippings/` / `.pdf` / `.epub` / `.docx` / `http` 都算（规则在 `outside-command.ts`）。读到时就把它写进这一轮的 `taint.marked`（`session.ts` 里一份 `createTaint()`，untrusted 与 guard 共用）；`agent_start` 时清空，所以只影响读到资料的那一轮。判断用改写前的原命令（guard 按 toolCallId 记在 `taint.commands`），因为沙盒参数里本来就有 `raw/` 路径（#595）。
 
 tainted 时 guard 拒 `taint.ts` 的 `TAINT_WRITE_TOOLS`（`write`、`edit`、`course_close`、`course_plan`、`cycle_open`、`calendar_write`），原因让模型先用 `ask_user` 问用户，用户确认后下一轮再写。
 

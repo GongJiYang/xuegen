@@ -674,7 +674,7 @@ describe("createGuardExtension — 没接沙盒时与阶段 2/3 完全一样", (
 
 describe("createGuardExtension — 读了外来资料的一轮只读（#194 2/2）", () => {
   const marked = "原书《injected-notes》";
-  const tainted = (): Taint => ({ marked });
+  const tainted = (): Taint => ({ marked, commands: new Map() });
 
   it.each(["write", "edit", "course_close", "calendar_write", "anki_push"])(
     "tainted 时 %s 被拦，原因就是 taintReason",

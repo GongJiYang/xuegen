@@ -1,9 +1,10 @@
 export interface Taint {
   marked: string | null;
+  commands: Map<string, string>;
 }
 
 export function createTaint(): Taint {
-  return { marked: null };
+  return { marked: null, commands: new Map() };
 }
 
 export const TAINT_WRITE_TOOLS: ReadonlySet<string> = new Set([
