@@ -22,6 +22,7 @@
   --fs-1: 12px; --lh-1: 16px; --fs-2: 14px; --lh-2: 20px; --fs-3: 16px; --lh-3: 24px;
   --fs-4: 18px; --lh-4: 26px; --fs-6: 24px; --lh-6: 30px;
   --fs-1b: 13px; --lh-1b: 18px;
+  --lh-1r: 18px; --lh-1br: 20px; --lh-2r: 22px;
   /* 间距、圆角 */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   --r-1: 4px; --r-2: 8px; --r-3: 16px; --r-pill: 999px;
@@ -158,7 +159,7 @@
 [data-skin="bear"] .bear-input::placeholder, [data-skin="bear"] .bear-textarea::placeholder { color:var(--faint); }
 [data-skin="bear"] .bear-input:focus, [data-skin="bear"] .bear-textarea:focus { outline:2px solid var(--accent-4); outline-offset:0; border-color:var(--accent-9); }
 [data-skin="bear"] .bear-input:disabled, [data-skin="bear"] .bear-textarea:disabled { background:var(--gray-2); color:var(--faint); cursor:not-allowed; }
-[data-skin="bear"] .bear-textarea { padding:8px 10px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--gray-1); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-2); line-height:22px; resize:vertical; min-width:0; }
+[data-skin="bear"] .bear-textarea { padding:8px 10px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--gray-1); color:var(--ink); font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2r); resize:vertical; min-width:0; }
 [data-skin="bear"] select.bear-input { padding-right:28px; }
 [data-skin="bear"] .bear-textarea--body { font-family:var(--font-body); font-size:var(--bear-body-size); line-height:1.6; }
 

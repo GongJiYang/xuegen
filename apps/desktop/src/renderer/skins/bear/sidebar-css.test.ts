@@ -184,10 +184,10 @@ describe("bear sidebar 待答标签 (#196)", () => {
 
   it("待答标签是 12px 的小标签，不再是一个点", () => {
     const body = rule(`${PREFIX}.bear-side-ask`).replace(/\s+/g, " ");
-    expect(body).toContain("font-size: 12px");
-    expect(body).toContain("line-height: 16px");
+    expect(body).toContain("font-size: var(--fs-1)");
+    expect(body).toContain("line-height: var(--lh-1)");
     expect(body).toContain("padding: 0 6px");
-    expect(body).toContain("border-radius: 999px");
+    expect(body).toContain("border-radius: var(--r-pill)");
     expect(body).toContain("color: var(--accent-11)");
     expect(body).toContain("background: var(--accent-3)");
   });

@@ -102,7 +102,7 @@ describe("bear inputs in CSS", () => {
     expect(textarea).toContain("color:var(--ink)");
     expect(textarea).toContain("font-family:var(--font-ui)");
     expect(textarea).toContain("font-size:var(--fs-2)");
-    expect(textarea).toContain("line-height:22px");
+    expect(textarea).toContain("line-height:var(--lh-2r)");
     expect(textarea).toContain("resize:vertical");
     expect(textarea).toContain("min-width:0");
 
