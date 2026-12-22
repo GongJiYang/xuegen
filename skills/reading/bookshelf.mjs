@@ -46,7 +46,8 @@
 // 加书先写草稿 `wiki/shelf/.drafts/<slug>.md`，`draft check` 给几种排法，
 // 用户选了 `draft accept --option` 才搬进书房。
 import { readFile, writeFile, readdir, rename, mkdir, unlink } from "node:fs/promises";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AFTER_HEADING, formatPageList, parsePageList } from "./shelf-after.mjs";
@@ -400,6 +401,38 @@ export function chunksOf(segments) {
 // 用户 11-30 定：自读一段 ≤ 20 页（导读不受限），书房每天合计 ≤ 30 页（课后读不算）。
 export const SEGMENT_CAP = 20;
 export const DAILY_CAP = 30;
+
+export function readCaps(env = process.env) {
+  const caps = { segmentPages: SEGMENT_CAP, dailyPages: DAILY_CAP };
+  try {
+    const home = env.XUEGEN_HOME ? env.XUEGEN_HOME : join(homedir(), ".xuegen");
+    const parsed = JSON.parse(readFileSync(join(home, "desktop.json"), "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return caps;
+    const learning = parsed.learning;
+    if (typeof learning !== "object" || learning === null || Array.isArray(learning)) return caps;
+    if (
+      typeof learning.segmentPages === "number" &&
+      Number.isInteger(learning.segmentPages) &&
+      learning.segmentPages >= 10 &&
+      learning.segmentPages <= 40
+    ) {
+      caps.segmentPages = learning.segmentPages;
+    }
+    if (
+      typeof learning.dailyPages === "number" &&
+      Number.isInteger(learning.dailyPages) &&
+      learning.dailyPages >= 10 &&
+      learning.dailyPages <= 80
+    ) {
+      caps.dailyPages = learning.dailyPages;
+    }
+  } catch {
+    return caps;
+  }
+  return caps;
+}
+
+const DEFAULT_CAPS = { segmentPages: SEGMENT_CAP, dailyPages: DAILY_CAP };
 
 // 新加的自读书写 `pace: segments`：`## 分段` 每行就是一天读的一段（学根按目录切）。
 export function isPaced(page) {
@@ -1859,7 +1892,7 @@ export function loadByDate(books, today, from, to) {
 
 // week：from 起 7 天（默认 today 所在那周的周一到周日）每天的合计页数。
 // 每天合计超过 DAILY_CAP 就标 over——只报告，不拦写入。
-async function commandWeek(vault, options, today) {
+async function commandWeek(vault, options, today, caps = DEFAULT_CAPS) {
   let from;
   if (options.from === undefined) {
     from = mondayOf(today);
@@ -1873,7 +1906,7 @@ async function commandWeek(vault, options, today) {
   const result = {
     from,
     to,
-    cap: DAILY_CAP,
+    cap: caps.dailyPages,
     days: WEEKDAY_ORDER.map((weekday, i) => {
       const date = addDays(from, i);
       const day = byDate.get(date) ?? { total: 0, books: new Map() };
@@ -1881,7 +1914,7 @@ async function commandWeek(vault, options, today) {
         date,
         weekday,
         total: day.total,
-        over: day.total > DAILY_CAP,
+        over: day.total > caps.dailyPages,
         books: [...day.books.values()].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)),
       };
     }),
@@ -1894,7 +1927,7 @@ async function commandWeek(vault, options, today) {
           (day.books.length === 0
             ? ""
             : `（${day.books.map((book) => `${book.short} ${book.pages}`).join(" · ")}）`) +
-          (day.over ? `，超过 ${DAILY_CAP} 页` : ""),
+          (day.over ? `，超过 ${caps.dailyPages} 页` : ""),
       )
       .join("\n"),
   );
@@ -1902,7 +1935,7 @@ async function commandWeek(vault, options, today) {
 
 // check：paced 自读书（pace: segments）的段长体检——一段超过 SEGMENT_CAP 页就报出来。
 // 只报告：不写任何文件，ok: false 退出码仍是 0。给了 slug 只查那本。
-async function commandCheck(vault, positional, options) {
+async function commandCheck(vault, positional, options, caps = DEFAULT_CAPS) {
   const targets =
     positional[0] === undefined ? await loadBooks(vault) : [await loadBook(vault, positional[0])];
   const problems = [];
@@ -1911,7 +1944,7 @@ async function commandCheck(vault, positional, options) {
     if (isPaced(page)) {
       for (const chunk of selfChunks(page)) {
         const pages = chunk.to - chunk.from + 1;
-        if (pages > SEGMENT_CAP) {
+        if (pages > caps.segmentPages) {
           problems.push({ slug, index: chunk.index, title: chunk.title, pages });
         }
       }
@@ -1919,17 +1952,17 @@ async function commandCheck(vault, positional, options) {
     for (const line of badLines(page.body)) bad.push({ slug, ...line });
   }
   const ok = problems.length === 0 && bad.length === 0;
-  output(options, { ok, cap: SEGMENT_CAP, problems, badLines: bad }, () => {
+  output(options, { ok, cap: caps.segmentPages, problems, badLines: bad }, () => {
     const rows = problems.map(
       (problem) =>
-        `${problem.slug} 第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${SEGMENT_CAP} 页`,
+        `${problem.slug} 第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${caps.segmentPages} 页`,
     );
     for (const line of bad) {
       rows.push(
         `${line.slug} ${line.section.replace(/^##\s*/, "")} 第 ${line.line} 行格式不对：${line.text}`,
       );
     }
-    if (rows.length === 0) return `check: 都不超过 ${SEGMENT_CAP} 页，书页格式都对`;
+    if (rows.length === 0) return `check: 都不超过 ${caps.segmentPages} 页，书页格式都对`;
     return rows.join("\n");
   });
 }
@@ -1980,10 +2013,10 @@ function draftDays(page) {
 }
 
 // 超段的段：导读不受限；自读一段超过 SEGMENT_CAP 页先改草稿再收。
-function draftProblems(slug, page) {
+function draftProblems(slug, page, segmentCap = SEGMENT_CAP) {
   if (bookSlot(page) === "guided") return [];
   return draftChunks(page)
-    .filter((chunk) => chunk.to - chunk.from + 1 > SEGMENT_CAP)
+    .filter((chunk) => chunk.to - chunk.from + 1 > segmentCap)
     .map((chunk) => ({ slug, index: chunk.index, title: chunk.title, pages: chunk.to - chunk.from + 1 }));
 }
 
@@ -2001,7 +2034,7 @@ function draftRows(chunks, days, start) {
 
 // 每行那天书房已有的合计 + 这行页数：maxDaily 是各行合计的最大值，
 // overDays 是合计 > DAILY_CAP 的日子（行序即日期升序）。
-function draftDaily(rows, books, today) {
+function draftDaily(rows, books, today, dailyCap = DAILY_CAP) {
   let maxDaily = 0;
   const overDays = [];
   if (rows.length === 0) return { maxDaily, overDays };
@@ -2009,7 +2042,7 @@ function draftDaily(rows, books, today) {
   for (const row of rows) {
     const total = (loads.get(row.date)?.total ?? 0) + (row.to - row.from + 1);
     if (total > maxDaily) maxDaily = total;
-    if (total > DAILY_CAP) overDays.push(row.date);
+    if (total > dailyCap) overDays.push(row.date);
   }
   return { maxDaily, overDays };
 }
@@ -2059,7 +2092,7 @@ const weekdayRank = (weekday) => (weekday + 6) % 7;
 // 每个星期 w 现有合计的最大值（没读为 0）；load + segMax <= DAILY_CAP 的星期是候选，
 // 按 load 升序（相同按周一到周日）取前 n 个（n = 草稿 days 的个数，没写为 7；
 // 候选不够就全取）。挑出来的 days 按周一到周日写回原串；排完仍超上限就不出这一项。
-function lightDaysOption(chunks, daysCount, books, today, start, segMax) {
+function lightDaysOption(chunks, daysCount, books, today, start, segMax, dailyCap = DAILY_CAP) {
   const loads = loadByDate(books, today, start, addDays(start, 27));
   const weekly = new Map(Array.from({ length: 7 }, (_, w) => [w, 0]));
   for (const [date, day] of loads) {
@@ -2067,13 +2100,13 @@ function lightDaysOption(chunks, daysCount, books, today, start, segMax) {
     if (day.total > weekly.get(w)) weekly.set(w, day.total);
   }
   const picked = [1, 2, 3, 4, 5, 6, 0]
-    .filter((w) => weekly.get(w) + segMax <= DAILY_CAP)
+    .filter((w) => weekly.get(w) + segMax <= dailyCap)
     .sort((a, b) => weekly.get(a) - weekly.get(b) || weekdayRank(a) - weekdayRank(b))
     .slice(0, daysCount)
     .sort((a, b) => weekdayRank(a) - weekdayRank(b));
   if (picked.length === 0) return null;
   const rows = draftRows(chunks, picked, start);
-  const { maxDaily, overDays } = draftDaily(rows, books, today);
+  const { maxDaily, overDays } = draftDaily(rows, books, today, dailyCap);
   if (overDays.length > 0) return null;
   return {
     kind: "light-days",
@@ -2090,7 +2123,7 @@ function lightDaysOption(chunks, daysCount, books, today, start, segMax) {
 // queue 排法：草稿当 queued 插进计划内队伍，用 queueSpans 串出它的 start / end；
 // shifted 是排队链上预计读完被挪后的书（按 slug 排）。没有占位者、或草稿是导读
 // （不进计划内队伍）时不出这一项。占位者暂停时串不出日期，start / end 给空串。
-function queueOption(draft, chunks, daysRaw, books, today) {
+function queueOption(draft, chunks, daysRaw, books, today, dailyCap = DAILY_CAP) {
   const placement = queuePlacement(books);
   if (placement === null) return null;
   const before = queueSpans(books, today);
@@ -2128,7 +2161,7 @@ function queueOption(draft, chunks, daysRaw, books, today) {
   let rows = [];
   if (span.start !== "") {
     rows = draftRows(chunks, draftDays(draft.page), span.start);
-    ({ maxDaily, overDays } = draftDaily(rows, books, today));
+    ({ maxDaily, overDays } = draftDaily(rows, books, today, dailyCap));
   }
   return {
     kind: "queue",
@@ -2145,14 +2178,14 @@ function queueOption(draft, chunks, daysRaw, books, today) {
 // 一本草稿的体检 + 排法：draft check / list 的结果，accept 也用它找选中的排法。
 // 开始日 S = 明天。fits（照排不超上限）时只有 as-is；否则依次给 light-days、
 // queue、ignore-cap，recommended 是第一项的 kind。
-export function draftReport(slug, page, books, today) {
+export function draftReport(slug, page, books, today, caps = DEFAULT_CAPS) {
   const chunks = draftChunks(page);
   const segPages = chunks.map((chunk) => chunk.to - chunk.from + 1);
   const segMax = segPages.length === 0 ? 0 : Math.max(...segPages);
   const daysRaw = field(page, "days");
   const days = draftDays(page);
   const rows = draftRows(chunks, days, addDays(today, 1));
-  const daily = draftDaily(rows, books, today);
+  const daily = draftDaily(rows, books, today, caps.dailyPages);
   const asIs = {
     kind: "as-is",
     days: daysRaw === "" ? null : daysRaw,
@@ -2173,8 +2206,9 @@ export function draftReport(slug, page, books, today) {
       today,
       addDays(today, 1),
       segMax,
+      caps.dailyPages,
     );
-    const queue = queueOption({ slug, page, file: "" }, chunks, asIs.days, books, today);
+    const queue = queueOption({ slug, page, file: "" }, chunks, asIs.days, books, today, caps.dailyPages);
     options.length = 0;
     if (light !== null) options.push(light);
     if (queue !== null) options.push(queue);
@@ -2189,7 +2223,7 @@ export function draftReport(slug, page, books, today) {
     pages: segPages.reduce((sum, n) => sum + n, 0),
     segments: chunks.length,
     segmentPages: { min: segPages.length === 0 ? 0 : Math.min(...segPages), max: segMax },
-    problems: draftProblems(slug, page),
+    problems: draftProblems(slug, page, caps.segmentPages),
     fits,
     recommended: options[0].kind,
     options,
@@ -2197,20 +2231,20 @@ export function draftReport(slug, page, books, today) {
 }
 
 // draft check / list 的文字输出：一行概要，超段的段一行一个，每种排法一行。
-function draftReportText(report) {
+function draftReportText(report, caps = DEFAULT_CAPS) {
   const lines = [
     `《${report.title}》${report.pages} 页 · ${report.segments} 段 · ` +
       `每段 ${report.segmentPages.min}–${report.segmentPages.max} 页`,
   ];
   for (const problem of report.problems) {
-    lines.push(`第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${SEGMENT_CAP} 页`);
+    lines.push(`第 ${problem.index} 段 ${problem.title} ${problem.pages} 页，超过 ${caps.segmentPages} 页`);
   }
   for (const option of report.options) {
     lines.push(
       `${option.kind}：${option.days ?? "每天"} · ${option.start.slice(5)} 开始 · ` +
         `预计 ${option.end.slice(5)} 读完 · 每天最多 ${option.maxDaily} 页` +
         (option.overDays.length > 0
-          ? ` · ${option.overDays.map((date) => date.slice(5)).join("、")} 超过 ${DAILY_CAP} 页`
+          ? ` · ${option.overDays.map((date) => date.slice(5)).join("、")} 超过 ${caps.dailyPages} 页`
           : "") +
         (option.shifted.length > 0
           ? ` · ${option.shifted.map((book) => `${book.short} 挪到 ${book.to.slice(5)}`).join("、")}`
@@ -2220,36 +2254,36 @@ function draftReportText(report) {
   return lines.join("\n");
 }
 
-async function commandDraftList(vault, options, today) {
+async function commandDraftList(vault, options, today, caps = DEFAULT_CAPS) {
   const books = await loadBooks(vault);
   const reports = [];
   for (const { slug, page } of await loadDrafts(vault)) {
-    reports.push(draftReport(slug, page, books, today));
+    reports.push(draftReport(slug, page, books, today, caps));
   }
   reports.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
   output(options, reports, () =>
-    reports.length === 0 ? "没有加书草稿。" : reports.map(draftReportText).join("\n"),
+    reports.length === 0 ? "没有加书草稿。" : reports.map((report) => draftReportText(report, caps)).join("\n"),
   );
 }
 
-async function commandDraftCheck(vault, positional, options, today) {
+async function commandDraftCheck(vault, positional, options, today, caps = DEFAULT_CAPS) {
   const slug = positional[0];
   if (!slug) fail("draft check 需要 slug");
   const { page } = await loadDraft(vault, slug);
-  const report = draftReport(slug, page, await loadBooks(vault), today);
-  output(options, report, () => draftReportText(report));
+  const report = draftReport(slug, page, await loadBooks(vault), today, caps);
+  output(options, report, () => draftReportText(report, caps));
 }
 
 // accept：把草稿按选中的排法搬进书房。校验顺序：草稿在不在 → 书房有没有同名 →
 // 有没有超段的段 → --option 是不是算出来的排法之一。
-async function commandDraftAccept(vault, positional, options, today) {
+async function commandDraftAccept(vault, positional, options, today, caps = DEFAULT_CAPS) {
   const slug = positional[0];
   if (!slug) fail("draft accept 需要 slug");
   const draft = await loadDraft(vault, slug);
   if (existsSync(join(shelfDir(vault), `${slug}.md`))) fail(`书房里已经有 ${slug}`);
   const books = await loadBooks(vault);
-  const report = draftReport(slug, draft.page, books, today);
-  if (report.problems.length > 0) fail(`有段超过 ${SEGMENT_CAP} 页，先改草稿`);
+  const report = draftReport(slug, draft.page, books, today, caps);
+  if (report.problems.length > 0) fail(`有段超过 ${caps.segmentPages} 页，先改草稿`);
   const kind = options.option;
   if (typeof kind !== "string" || kind === "") fail("draft accept 需要 --option <排法>");
   const chosen = report.options.find((option) => option.kind === kind);
@@ -2410,6 +2444,7 @@ async function main() {
     fail(`--today 日期非法：${options.today}`);
   }
   const today = todayFrom(options);
+  const caps = readCaps();
   const vaultArg = () => resolve(positional[0] ?? fail(`${command} 需要 vault 路径`));
 
   if (command === "list") {
@@ -2463,11 +2498,11 @@ async function main() {
   } else if (command === "week") {
     const vault = vaultArg();
     requireVault(vault);
-    await commandWeek(vault, options, today);
+    await commandWeek(vault, options, today, caps);
   } else if (command === "check") {
     const vault = vaultArg();
     requireVault(vault);
-    await commandCheck(vault, positional.slice(1), options);
+    await commandCheck(vault, positional.slice(1), options, caps);
   } else if (command === "outline") {
     const vault = vaultArg();
     requireVault(vault);
@@ -2500,11 +2535,11 @@ async function main() {
     const vault = resolve(positional[1] ?? fail(`draft ${sub} 需要 vault 路径`));
     requireVault(vault);
     if (sub === "list") {
-      await commandDraftList(vault, options, today);
+      await commandDraftList(vault, options, today, caps);
     } else if (sub === "check") {
-      await commandDraftCheck(vault, positional.slice(2), options, today);
+      await commandDraftCheck(vault, positional.slice(2), options, today, caps);
     } else if (sub === "accept") {
-      await commandDraftAccept(vault, positional.slice(2), options, today);
+      await commandDraftAccept(vault, positional.slice(2), options, today, caps);
     } else {
       await commandDraftDrop(vault, positional.slice(2), options, today);
     }

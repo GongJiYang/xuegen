@@ -26,6 +26,7 @@ import {
   parsePageList,
   parseSegments,
   queueEnds,
+  readCaps,
   selfChunks,
   withDigest,
 } from "./bookshelf.mjs";
@@ -3487,5 +3488,163 @@ test("outline：书不存在时非零退出，stderr 说没有这本书", async 
   const missing = await b(["outline", vault, "nope", "--today", "2026-12-03"], { expectFail: true });
   assert.notEqual(missing.code, 0);
   assert.match(missing.stderr, /没有这本书/);
+  await rm(vault, { recursive: true, force: true });
+});
+
+// ---- 学习设定：书房页数上限 ----
+
+async function makeCapsHome(desktop) {
+  const home = await mkdtemp(join(tmpdir(), "bookshelf-caps-"));
+  if (desktop !== undefined) {
+    const text = typeof desktop === "string" ? desktop : JSON.stringify(desktop);
+    await writeFile(join(home, "desktop.json"), text, "utf8");
+  }
+  return home;
+}
+
+test("readCaps：默认 20 / 30；改了且合法就用改后的值", async () => {
+  const empty = await makeCapsHome();
+  assert.deepEqual(readCaps({ XUEGEN_HOME: empty }), { segmentPages: 20, dailyPages: 30 });
+
+  const changed = await makeCapsHome({
+    learning: { segmentPages: 35, dailyPages: 60 },
+  });
+  assert.deepEqual(readCaps({ XUEGEN_HOME: changed }), { segmentPages: 35, dailyPages: 60 });
+
+  const smaller = await makeCapsHome({
+    learning: { segmentPages: 10, dailyPages: 10 },
+  });
+  assert.deepEqual(readCaps({ XUEGEN_HOME: smaller }), { segmentPages: 10, dailyPages: 10 });
+
+  await rm(empty, { recursive: true, force: true });
+  await rm(changed, { recursive: true, force: true });
+  await rm(smaller, { recursive: true, force: true });
+});
+
+test("readCaps：坏 JSON、缺文件、越界、非整数都退回默认，不报错不打印", async () => {
+  const broken = await makeCapsHome("{not json");
+  assert.deepEqual(readCaps({ XUEGEN_HOME: broken }), { segmentPages: 20, dailyPages: 30 });
+
+  const bad = await makeCapsHome({
+    learning: { segmentPages: 9, dailyPages: 81 },
+  });
+  assert.deepEqual(readCaps({ XUEGEN_HOME: bad }), { segmentPages: 20, dailyPages: 30 });
+
+  const nonInteger = await makeCapsHome({
+    learning: { segmentPages: 25.5, dailyPages: "45" },
+  });
+  assert.deepEqual(readCaps({ XUEGEN_HOME: nonInteger }), { segmentPages: 20, dailyPages: 30 });
+
+  const wrongShape = await makeCapsHome({ learning: "x" });
+  assert.deepEqual(readCaps({ XUEGEN_HOME: wrongShape }), { segmentPages: 20, dailyPages: 30 });
+
+  for (const dir of [broken, bad, nonInteger, wrongShape]) await rm(dir, { recursive: true, force: true });
+});
+
+test("week：读学习设定的每天页数上限（改大、改小、坏文件回默认）", async () => {
+  const vault = await makeVault();
+  await writeBook(vault, "epp", { ...EPP_FIELDS, started: "2026-11-30" }, EPP_BODY);
+  await writeBook(vault, "c", C_FIELDS, C_BODY);
+  await writeBook(vault, "mom", MOM_FIELDS, MOM_BODY);
+
+  const big = await makeCapsHome({ learning: { dailyPages: 50 } });
+  const bigWeek = await jsonB(["week", vault, "--today", "2026-11-30"], { env: { XUEGEN_HOME: big } });
+  assert.equal(bigWeek.cap, 50);
+  assert.equal(bigWeek.days[2].over, false, "42 页不超过 50");
+
+  const small = await makeCapsHome({ learning: { dailyPages: 10 } });
+  const smallWeek = await jsonB(["week", vault, "--today", "2026-11-30"], { env: { XUEGEN_HOME: small } });
+  assert.equal(smallWeek.cap, 10);
+  assert.deepEqual(
+    smallWeek.days.map((day) => day.over),
+    [true, false, true, false, true, false, false],
+  );
+  const smallText = await b(["week", vault, "--today", "2026-11-30"], { env: { XUEGEN_HOME: small } });
+  assert.match(smallText.stdout, /超过 10 页/);
+
+  const broken = await makeCapsHome("{broken");
+  const brokenWeek = await jsonB(["week", vault, "--today", "2026-11-30"], {
+    env: { XUEGEN_HOME: broken },
+  });
+  assert.equal(brokenWeek.cap, 30);
+  assert.equal(brokenWeek.days[2].over, true);
+
+  for (const dir of [big, small, broken]) await rm(dir, { recursive: true, force: true });
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("check：读学习设定的每段页数上限（改大、改小）", async () => {
+  const vault = await makeVault();
+  const body = "# Mom\n\n## 分段\n1. Ch1 pp.1–25\n\n## 读书记录\n";
+  await writeBook(vault, "mom", MOM_FIELDS, body);
+
+  const def = await jsonB(["check", vault]);
+  assert.equal(def.cap, 20);
+  assert.deepEqual(def.problems, [{ slug: "mom", index: 1, title: "Ch1", pages: 25 }]);
+
+  const big = await makeCapsHome({ learning: { segmentPages: 30 } });
+  const ok = await jsonB(["check", vault], { env: { XUEGEN_HOME: big } });
+  assert.equal(ok.cap, 30);
+  assert.deepEqual(ok.problems, []);
+  const okText = await b(["check", vault], { env: { XUEGEN_HOME: big } });
+  assert.match(okText.stdout, /^check: 都不超过 30 页，书页格式都对$/m);
+
+  const small = await makeCapsHome({ learning: { segmentPages: 10 } });
+  const bad = await jsonB(["check", vault], { env: { XUEGEN_HOME: small } });
+  assert.equal(bad.cap, 10);
+  assert.deepEqual(bad.problems, [{ slug: "mom", index: 1, title: "Ch1", pages: 25 }]);
+  const badText = await b(["check", vault], { env: { XUEGEN_HOME: small } });
+  assert.match(badText.stdout, /^mom 第 1 段 Ch1 25 页，超过 10 页$/m);
+
+  await rm(big, { recursive: true, force: true });
+  await rm(small, { recursive: true, force: true });
+  await rm(vault, { recursive: true, force: true });
+});
+
+test("draft check：读学习设定的段长与每天页数上限", async () => {
+  const vault = await makeVault();
+  const body = "# Long\n\n## 分段\n1. Ch1 pp.1–25\n\n## 读书记录\n";
+  await writeDraft(
+    vault,
+    "long",
+    {
+      kind: "book",
+      slot: "free",
+      pace: "segments",
+      title: '"Long"',
+      short: '"Long"',
+      reason: '"一段二十五页"',
+    },
+    body,
+  );
+
+  const def = await jsonB(["draft", "check", vault, "long", "--today", "2026-11-30"]);
+  assert.deepEqual(def.problems, [{ slug: "long", index: 1, title: "Ch1", pages: 25 }]);
+  assert.equal(def.fits, true);
+
+  const big = await makeCapsHome({ learning: { segmentPages: 30, dailyPages: 40 } });
+  const ok = await jsonB(["draft", "check", vault, "long", "--today", "2026-11-30"], {
+    env: { XUEGEN_HOME: big },
+  });
+  assert.deepEqual(ok.problems, []);
+  assert.equal(ok.fits, true);
+  const okText = await b(["draft", "check", vault, "long", "--today", "2026-11-30"], {
+    env: { XUEGEN_HOME: big },
+  });
+  assert.doesNotMatch(okText.stdout, /超过 30 页/);
+
+  const small = await makeCapsHome({ learning: { segmentPages: 10, dailyPages: 15 } });
+  const bad = await jsonB(["draft", "check", vault, "long", "--today", "2026-11-30"], {
+    env: { XUEGEN_HOME: small },
+  });
+  assert.deepEqual(bad.problems, [{ slug: "long", index: 1, title: "Ch1", pages: 25 }]);
+  const badText = await b(["draft", "check", vault, "long", "--today", "2026-11-30"], {
+    env: { XUEGEN_HOME: small },
+  });
+  assert.match(badText.stdout, /第 1 段 Ch1 25 页，超过 10 页/);
+  assert.match(badText.stdout, /超过 15 页/);
+
+  await rm(big, { recursive: true, force: true });
+  await rm(small, { recursive: true, force: true });
   await rm(vault, { recursive: true, force: true });
 });
