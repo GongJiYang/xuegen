@@ -1,0 +1,389 @@
+import { describe, expect, it } from "vitest";
+import {
+  CANVAS_EDGE_LIMIT,
+  CANVAS_NODE_LIMIT,
+  CANVAS_TEXT_LIMIT,
+  CANVAS_TITLE_LIMIT,
+  applyCanvasPatch,
+  canvasIdFor,
+  emptyCanvasDoc,
+  isCanvasId,
+  parseCanvasDoc,
+  serializeCanvasDoc,
+  type CanvasDoc,
+  type CanvasDocEdge,
+  type CanvasDocNode,
+} from "./canvas-doc.js";
+
+const NOW = "2026-12-22T09:00:00.000Z";
+
+function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
+  return {
+    id,
+    type: "text",
+    x: 0,
+    y: 0,
+    width: 120,
+    height: 60,
+    text: id,
+    xuegen: { kind: "note" },
+    ...over,
+  };
+}
+
+function edge(id: string, fromNode: string, toNode: string, by: "flow" | "ai" | "user" = "flow"): CanvasDocEdge {
+  return { id, fromNode, toNode, xuegen: { by } };
+}
+
+function docWith(nodes: CanvasDocNode[] = [], edges: CanvasDocEdge[] = []): CanvasDoc {
+  const doc = emptyCanvasDoc({ title: "画布", subject: "discrete-math", now: NOW });
+  return { ...doc, nodes, edges };
+}
+
+describe("emptyCanvasDoc / serializeCanvasDoc", () => {
+  it("建出最小画布，序列化两空格缩进、末尾换行、键顺序固定", () => {
+    const doc = emptyCanvasDoc({ title: "第一章", subject: null, now: NOW });
+    expect(doc.nodes).toEqual([]);
+    expect(doc.edges).toEqual([]);
+    expect(doc.xuegen).toEqual({
+      version: 1,
+      title: "第一章",
+      subject: null,
+      created: NOW,
+      updated: NOW,
+    });
+    const text = serializeCanvasDoc(doc);
+    expect(text.endsWith("\n")).toBe(true);
+    expect(text).toContain('\n  "nodes": [');
+    expect(text.indexOf('"nodes"')).toBeLessThan(text.indexOf('"edges"'));
+    expect(text.indexOf('"edges"')).toBeLessThan(text.indexOf('"xuegen"'));
+    expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
+  });
+
+  it("节点和边的键顺序固定", () => {
+    const doc = docWith([node("a", { color: "1", text: "文字" })], [edge("e1", "a", "b")]);
+    const text = serializeCanvasDoc(doc);
+    const nodeText = text.slice(text.indexOf('"id": "a"'));
+    expect(nodeText.indexOf('"id"')).toBeLessThan(nodeText.indexOf('"type"'));
+    expect(nodeText.indexOf('"type"')).toBeLessThan(nodeText.indexOf('"x"'));
+    expect(nodeText.indexOf('"height":')).toBeLessThan(nodeText.indexOf('"color":'));
+    expect(nodeText.indexOf('"color":')).toBeLessThan(nodeText.indexOf('"text":'));
+    expect(nodeText.indexOf('"text":')).toBeLessThan(nodeText.indexOf('"xuegen":'));
+  });
+});
+
+describe("parseCanvasDoc", () => {
+  it("坏 JSON、缺 nodes 或 edges 数组都不 ok", () => {
+    for (const text of ["{", "", "[]", "null", '{"nodes":[]}', '{"edges":[]}', '{"nodes":{},"edges":[]}', '{"nodes":[],"edges":{}}']) {
+      const result = parseCanvasDoc(text);
+      expect(result.ok, text).toBe(false);
+      if (!result.ok) expect(result.reason.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("外来 .canvas 没有 xuegen 也能读：补默认 kind / by、空标题与时间，跳过坏节点坏边", () => {
+    const text = JSON.stringify({
+      nodes: [
+        { id: "g1", type: "group", x: 0, y: 0, width: 300, height: 200, label: "组", color: "2", custom: "keep" },
+        { id: "n1", type: "text", x: 10, y: 20, width: 100, height: 50, text: "笔记", customNode: 1 },
+        { id: "f1", type: "file", x: 1, y: 2, width: 3, height: 4, file: "raw/a.pdf", subpath: "#page=1" },
+        { id: "l1", type: "link", x: 5, y: 6, width: 70, height: 80, url: "https://example.com" },
+        { id: "bad-coord", type: "text", x: "no", y: 0, width: 10, height: 10 },
+        { type: "text", x: 0, y: 0, width: 10, height: 10 },
+        "not a node",
+      ],
+      edges: [
+        { id: "e1", fromNode: "n1", toNode: "f1", label: "看", customEdge: true },
+        { id: "bad-edge", fromNode: "n1" },
+        "not an edge",
+      ],
+      unknownTop: { a: 1 },
+    });
+    const result = parseCanvasDoc(text);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const doc = result.doc;
+    expect(doc.nodes.map((item) => item.id)).toEqual(["n1", "f1", "l1"]);
+    expect(doc.nodes[0]?.xuegen).toEqual({ kind: "note" });
+    expect(doc.nodes[1]?.xuegen).toEqual({ kind: "material" });
+    expect(doc.nodes[2]?.xuegen).toEqual({ kind: "note" });
+    expect(doc.edges).toHaveLength(1);
+    expect(doc.edges[0]?.xuegen).toEqual({ by: "user" });
+    expect(doc.xuegen.title).toBe("");
+    expect(doc.xuegen.created).toBe("");
+    expect(doc.xuegen.updated).toBe("");
+    expect(doc.xuegen.subject).toBeNull();
+
+    const out = serializeCanvasDoc(doc);
+    expect(out).toContain('"type": "group"');
+    expect(out).toContain('"customNode": 1');
+    expect(out).toContain('"subpath": "#page=1"');
+    expect(out).toContain('"customEdge": true');
+    expect(out).toContain('"unknownTop"');
+    expect(out.indexOf('"g1"')).toBeLessThan(out.indexOf('"n1"'));
+    expect(parseCanvasDoc(out)).toEqual({ ok: true, doc });
+  });
+
+  it("xuegen 里不认识的字段原样保留", () => {
+    const text = JSON.stringify({
+      nodes: [
+        {
+          id: "a",
+          type: "text",
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          text: "x",
+          xuegen: { kind: "card", cardId: "c1", extra: { deep: true } },
+        },
+      ],
+      edges: [
+        {
+          id: "e",
+          fromNode: "a",
+          toNode: "a",
+          xuegen: { by: "ai", why: "因为", score: 0.8 },
+        },
+      ],
+      xuegen: { version: 1, title: "T", subject: "math", created: "c", updated: "u", extraDoc: 7 },
+    });
+    const result = parseCanvasDoc(text);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.nodes[0]?.xuegen).toEqual({ kind: "card", cardId: "c1", extra: { deep: true } });
+    expect(result.doc.edges[0]?.xuegen).toEqual({ by: "ai", why: "因为", score: 0.8 });
+    const out = serializeCanvasDoc(result.doc);
+    expect(out).toContain('"extraDoc": 7');
+    expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: result.doc });
+  });
+
+  it("parse → serialize → parse 相等", () => {
+    const doc = docWith(
+      [node("a", { x: 12.5, y: -3, width: 200, height: 80, color: "3", xuegen: { kind: "material", file: "raw/x.pdf" } })],
+      [edge("e1", "a", "b", "user")],
+    );
+    const once = parseCanvasDoc(serializeCanvasDoc(doc));
+    expect(once.ok).toBe(true);
+    if (!once.ok) return;
+    expect(once.doc).toEqual(doc);
+    expect(parseCanvasDoc(serializeCanvasDoc(once.doc))).toEqual(once);
+  });
+});
+
+describe("applyCanvasPatch", () => {
+  it("addNodes 加新节点；已有 id 跳过且不覆盖位置；没有实际变化返回原对象", () => {
+    const original = docWith([node("a", { x: 50, y: 60 })]);
+    const result = applyCanvasPatch(
+      original,
+      { addNodes: [node("a", { x: 1, y: 2 }), node("b")] },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changed).toBe(true);
+    expect(result.doc).not.toBe(original);
+    expect(result.doc.nodes.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(result.doc.nodes[0]?.x).toBe(50);
+    expect(result.doc.nodes[0]?.y).toBe(60);
+    expect(result.doc.xuegen.updated).toBe("2026-12-22T10:00:00.000Z");
+    expect(original.nodes).toHaveLength(1);
+
+    const unchanged = applyCanvasPatch(original, { addNodes: [node("a")] }, "2026-12-22T11:00:00.000Z");
+    expect(unchanged.ok).toBe(true);
+    if (!unchanged.ok) return;
+    expect(unchanged.changed).toBe(false);
+    expect(unchanged.doc).toBe(original);
+    expect(unchanged.doc.xuegen.updated).toBe(NOW);
+  });
+
+  it("setNodes 只改给出的字段，xuegen 浅合并，id 不存在跳过", () => {
+    const original = docWith([
+      node("a", { text: "旧", xuegen: { kind: "card", cardId: "c1", keep: true } }),
+    ]);
+    const result = applyCanvasPatch(
+      original,
+      {
+        setNodes: [
+          { id: "a", text: "新", x: 9, xuegen: { cardId: "c2", extra: 1 } },
+          { id: "missing", text: "无" },
+        ],
+      },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changed).toBe(true);
+    const updated = result.doc.nodes[0];
+    expect(updated?.text).toBe("新");
+    expect(updated?.x).toBe(9);
+    expect(updated?.y).toBe(0);
+    expect(updated?.xuegen).toEqual({ kind: "card", cardId: "c2", keep: true, extra: 1 });
+    expect(original.nodes[0]?.xuegen).toEqual({ kind: "card", cardId: "c1", keep: true });
+
+    const same = applyCanvasPatch(
+      result.doc,
+      { setNodes: [{ id: "a", text: "新", x: 9 }] },
+      "2026-12-22T11:00:00.000Z",
+    );
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(same.changed).toBe(false);
+    expect(same.doc).toBe(result.doc);
+  });
+
+  it("removeNodes 连到它的边一起删", () => {
+    const original = docWith(
+      [node("a"), node("b"), node("c")],
+      [edge("e1", "a", "b"), edge("e2", "b", "c"), edge("e3", "a", "c")],
+    );
+    const result = applyCanvasPatch(original, { removeNodes: ["b", "nope"] }, "2026-12-22T10:00:00.000Z");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changed).toBe(true);
+    expect(result.doc.nodes.map((item) => item.id)).toEqual(["a", "c"]);
+    expect(result.doc.edges.map((item) => item.id)).toEqual(["e3"]);
+  });
+
+  it("addEdges 跳过缺端点、自连、同 id 与同一对同 by 的重复边；不同 by 可共存", () => {
+    const original = docWith([node("a"), node("b"), node("c")], [edge("e1", "a", "b", "flow")]);
+    const result = applyCanvasPatch(
+      original,
+      {
+        addEdges: [
+          edge("e1", "b", "c", "flow"),
+          edge("e2", "a", "b", "flow"),
+          edge("e3", "b", "a", "flow"),
+          edge("e4", "a", "a", "flow"),
+          edge("e5", "a", "missing", "flow"),
+          edge("e6", "a", "b", "ai"),
+          edge("e7", "b", "c", "user"),
+        ],
+      },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.doc.edges.map((item) => item.id)).toEqual(["e1", "e6", "e7"]);
+    expect(result.doc.edges[1]?.xuegen.by).toBe("ai");
+    expect(result.doc.edges[2]?.xuegen.by).toBe("user");
+
+    const none = applyCanvasPatch(original, { addEdges: [edge("e9", "a", "b", "flow")] }, NOW);
+    expect(none.ok).toBe(true);
+    if (!none.ok) return;
+    expect(none.changed).toBe(false);
+    expect(none.doc).toBe(original);
+  });
+
+  it("setEdges 只改给出的字段并浅合并 xuegen；removeEdges 删边；不存在跳过", () => {
+    const original = docWith([node("a"), node("b")], [edge("e1", "a", "b", "flow"), edge("e2", "b", "a", "ai")]);
+    const set = applyCanvasPatch(
+      original,
+      { setEdges: [{ id: "e1", label: "推导", xuegen: { why: "来源" } }, { id: "nope", label: "x" }] },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(set.ok).toBe(true);
+    if (!set.ok) return;
+    expect(set.changed).toBe(true);
+    expect(set.doc.edges[0]).toEqual({
+      id: "e1",
+      fromNode: "a",
+      toNode: "b",
+      label: "推导",
+      xuegen: { by: "flow", why: "来源" },
+    });
+    expect(set.doc.edges[1]).toEqual(original.edges[1]);
+
+    const removed = applyCanvasPatch(set.doc, { removeEdges: ["e2", "nope"] }, "2026-12-22T10:00:00.000Z");
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) return;
+    expect(removed.doc.edges.map((item) => item.id)).toEqual(["e1"]);
+  });
+
+  it("title / subject 可改，相同值不算变化", () => {
+    const original = docWith();
+    const titled = applyCanvasPatch(original, { title: "新标题", subject: "math" }, "2026-12-22T10:00:00.000Z");
+    expect(titled.ok).toBe(true);
+    if (!titled.ok) return;
+    expect(titled.changed).toBe(true);
+    expect(titled.doc.xuegen.title).toBe("新标题");
+    expect(titled.doc.xuegen.subject).toBe("math");
+    const same = applyCanvasPatch(titled.doc, { title: "新标题", subject: "math" }, "2026-12-22T11:00:00.000Z");
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(same.changed).toBe(false);
+    expect(same.doc).toBe(titled.doc);
+    const cleared = applyCanvasPatch(titled.doc, { subject: null }, "2026-12-22T11:00:00.000Z");
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.doc.xuegen.subject).toBeNull();
+  });
+
+  it("上限：节点 2000、边 4000、文字 20000、标题 80，超了返回中文原因不截断", () => {
+    const original = docWith();
+    const tooManyNodes = Array.from({ length: CANVAS_NODE_LIMIT + 1 }, (_, i) => node(`n${i}`));
+    const nodesResult = applyCanvasPatch(original, { addNodes: tooManyNodes }, NOW);
+    expect(nodesResult.ok).toBe(false);
+    if (!nodesResult.ok) expect(nodesResult.reason).toContain("2000");
+
+    const fullNodes = Array.from({ length: CANVAS_NODE_LIMIT }, (_, i) => node(`n${i}`));
+    const base = docWith(fullNodes);
+    const atLimit = applyCanvasPatch(base, { setNodes: [{ id: "n0", x: 1 }] }, NOW);
+    expect(atLimit.ok).toBe(true);
+
+    const manyEdges = Array.from({ length: CANVAS_EDGE_LIMIT }, (_, i) => edge(`e${i}`, `n${i}`, `n${i + 1}`));
+    const edgeDoc = docWith(fullNodes, manyEdges);
+    const edgesResult = applyCanvasPatch(edgeDoc, { addEdges: [edge("overflow", "n0", "n1", "user")] }, NOW);
+    expect(edgesResult.ok).toBe(false);
+    if (!edgesResult.ok) expect(edgesResult.reason).toContain("4000");
+
+    const textResult = applyCanvasPatch(
+      original,
+      { addNodes: [node("long", { text: "字".repeat(CANVAS_TEXT_LIMIT + 1) })] },
+      NOW,
+    );
+    expect(textResult.ok).toBe(false);
+    if (!textResult.ok) expect(textResult.reason).toContain("20000");
+
+    const titleResult = applyCanvasPatch(original, { title: "题".repeat(CANVAS_TITLE_LIMIT + 1) }, NOW);
+    expect(titleResult.ok).toBe(false);
+    if (!titleResult.ok) expect(titleResult.reason).toContain("80");
+    expect(original.nodes).toEqual([]);
+    expect(original.xuegen.title).toBe("画布");
+  });
+
+  it("补丁不改原对象，序列化往返仍相等", () => {
+    const original = docWith([node("a")], []);
+    const result = applyCanvasPatch(
+      original,
+      { addNodes: [node("b", { xuegen: { kind: "answer", answerId: "q1" } })], addEdges: [edge("e1", "a", "b")] },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(original.nodes).toHaveLength(1);
+    expect(original.edges).toHaveLength(0);
+    const parsed = parseCanvasDoc(serializeCanvasDoc(result.doc));
+    expect(parsed).toEqual({ ok: true, doc: result.doc });
+  });
+});
+
+describe("canvasIdFor / isCanvasId", () => {
+  it("按日期顺延编号", () => {
+    expect(canvasIdFor("2026-12-22", [])).toBe("2026-12-22-01");
+    expect(canvasIdFor("2026-12-22", ["2026-12-22-01"])).toBe("2026-12-22-02");
+    expect(canvasIdFor("2026-12-22", ["2026-12-22-01", "2026-12-22-03"])).toBe("2026-12-22-02");
+    expect(canvasIdFor("2026-12-22", ["2026-12-21-01"])).toBe("2026-12-22-01");
+    const ninetyNine = Array.from({ length: 99 }, (_, i) => `2026-12-22-${String(i + 1).padStart(2, "0")}`);
+    expect(canvasIdFor("2026-12-22", ninetyNine)).toBe("2026-12-22-100");
+  });
+
+  it("合法 id：日期编号或合规小写文件名；拒绝斜杠、..、空", () => {
+    for (const id of ["2026-12-22-01", "2026-12-22-100", "my-notes", "abc123", "a-b-c"]) {
+      expect(isCanvasId(id), id).toBe(true);
+    }
+    for (const id of ["", "a/b", "..", ".", "a..b", "../x", "Bad", "a_b", "-lead", "trail-", "a b"]) {
+      expect(isCanvasId(id), id).toBe(false);
+    }
+  });
+});

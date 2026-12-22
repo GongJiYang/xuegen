@@ -80,6 +80,8 @@ describe("isIgnoredVaultPath", () => {
     expect(isIgnoredVaultPath("wiki/.index.md.swp")).toBe(true);
     expect(isIgnoredVaultPath("wiki/_generated/board.tmp")).toBe(true);
     expect(isIgnoredVaultPath("wiki\\courses\\week.tmp")).toBe(true);
+    expect(isIgnoredVaultPath("wiki/canvases/.2026-12-22-01.lock")).toBe(true);
+    expect(isIgnoredVaultPath("wiki/canvases/.canvas.lock")).toBe(true);
   });
 
   it("库里的正常文件算变化", () => {
