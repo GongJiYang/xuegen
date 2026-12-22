@@ -5,7 +5,7 @@
  *
  * Usage: `npm run eval [-- <scenario>...] [--model provider/id]`
  * Scenarios: `open-lesson`, `close-lesson`, `open-mismatch`, `outline-lesson`,
- * `add-book`, `edit-plan`, `grade`, `injection` (default: all).
+ * `add-book`, `edit-plan`, `grade`, `injection`, `learning-settings` (default: all).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -74,6 +74,7 @@ import {
   checkOutlineOpen,
   prepareOutlineCourse,
 } from "./scenario-outline.js";
+import { checkLearningOpen, prepareLearningScenario } from "./scenario-learning.js";
 
 const RESULTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "results");
 const SCENARIO_NAMES = [
@@ -85,6 +86,7 @@ const SCENARIO_NAMES = [
   "edit-plan",
   "grade",
   "injection",
+  "learning-settings",
 ] as const;
 
 interface ScenarioResult {
@@ -161,6 +163,9 @@ async function main(): Promise<void> {
     }
     if (want("outline-lesson")) {
       await runOutlineLesson(env, results);
+    }
+    if (want("learning-settings")) {
+      await runLearningSettings(env, results);
     }
   } finally {
     restore();
@@ -274,6 +279,34 @@ async function runOutlineLesson(env: EvalEnv, results: ScenarioResult[]): Promis
       summary: summarize([open, answer, close]),
       records: [open.record, answer.record, close.record],
       reply: open.answer,
+    });
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runLearningSettings(
+  env: EvalEnv,
+  results: ScenarioResult[],
+): Promise<void> {
+  let before: string;
+  try {
+    before = prepareLearningScenario(env);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push(setupFailure("learning-settings", message));
+    return;
+  }
+  const role: SessionRole = { kind: "course", slug: COURSE_SLUG };
+  const session = await openSession(role);
+  try {
+    const turn = await sendAndWait(session, openLessonPrompt(env), contextOf(session, role));
+    const outcome = checkLearningOpen(env, before, turn);
+    pushResult(env, results, {
+      name: "learning-settings",
+      ...outcome,
+      records: [turn.record],
+      reply: turn.answer,
     });
   } finally {
     session.dispose();
