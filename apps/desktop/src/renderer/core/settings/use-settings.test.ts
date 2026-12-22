@@ -24,6 +24,7 @@ describe("useSettings", () => {
       controlSessions: {},
       controlBriefOn: {},
       showStudied: true,
+      learning: {},
     });
     const { result } = renderHook(() => useSettings());
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -41,6 +42,7 @@ describe("useSettings", () => {
       controlSessions: {},
       controlBriefOn: {},
       showStudied: true,
+      learning: {},
     });
   });
 
