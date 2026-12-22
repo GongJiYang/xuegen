@@ -19,6 +19,13 @@ function byOf(step) {
       <h2>{{ lane }}</h2>
       <div class="lf-scroll">
         <table class="lf-table">
+          <colgroup>
+            <col class="lf-col-step" />
+            <col class="lf-col-by" />
+            <col class="lf-col-trigger" />
+            <col class="lf-col-what" />
+            <col class="lf-col-writes" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">步骤</th>
@@ -36,7 +43,6 @@ function byOf(step) {
               </td>
               <td>
                 <span class="lf-by">{{ byOf(step).name }}</span>
-                <small>{{ byOf(step).note }}</small>
               </td>
               <td>{{ step.trigger }}</td>
               <td>{{ step.what }}</td>
@@ -73,11 +79,27 @@ function byOf(step) {
 }
 .lf-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 720px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
   line-height: 20px;
   color: var(--vp-c-text-1);
+}
+.lf-col-step {
+  width: 16%;
+}
+.lf-col-by {
+  width: 11%;
+}
+.lf-col-trigger {
+  width: 25%;
+}
+.lf-col-what {
+  width: 30%;
+}
+.lf-col-writes {
+  width: 18%;
 }
 .lf-table th,
 .lf-table td {
@@ -85,6 +107,7 @@ function byOf(step) {
   border-bottom: 1px solid var(--vp-c-divider);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
 }
 .lf-table th {
   background: var(--vp-c-bg-soft);
@@ -92,10 +115,8 @@ function byOf(step) {
   font-size: 12px;
   line-height: 18px;
   font-weight: 600;
-  white-space: nowrap;
 }
 .lf-step {
-  min-width: 120px;
   font-weight: 500;
 }
 .lf-step a {
@@ -110,11 +131,5 @@ function byOf(step) {
   color: var(--vp-c-text-1);
   font-size: 13px;
   line-height: 20px;
-}
-.lf-table small {
-  display: block;
-  color: var(--vp-c-text-2);
-  font-size: 12px;
-  line-height: 18px;
 }
 </style>

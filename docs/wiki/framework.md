@@ -1,4 +1,5 @@
 ---
+aside: false
 order: 5
 ---
 
