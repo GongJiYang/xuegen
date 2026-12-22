@@ -24,7 +24,7 @@ describe("Bear DayEditor", () => {
     expect(scrim.classList.contains("bear-daydlg-scrim")).toBe(true);
   });
 
-  it("cancels on Escape and on a scrim click, but not on a click inside the dialog", () => {
+  it("cancels on Escape, not on a scrim or dialog click", () => {
     const onCancel = vi.fn();
     const { container } = render(
       <DayEditor
@@ -41,6 +41,6 @@ describe("Bear DayEditor", () => {
     fireEvent.click(screen.getByRole("dialog"));
     expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.click(container.firstElementChild as HTMLElement);
-    expect(onCancel).toHaveBeenCalledTimes(2);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

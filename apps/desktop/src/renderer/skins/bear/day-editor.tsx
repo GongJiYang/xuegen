@@ -16,12 +16,7 @@ export function DayEditor({ title, initialText, savePath, onSave, onCancel }: Da
     if (event.key === "Escape") onCancel();
   }
   return (
-    <div
-      className="bear-dlg-overlay bear-daydlg-scrim"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
-    >
+    <div className="bear-dlg-overlay bear-daydlg-scrim">
       <div className="bear-dlg bear-daydlg" role="dialog" aria-label={title}>
         <h3>{title}</h3>
         <textarea
