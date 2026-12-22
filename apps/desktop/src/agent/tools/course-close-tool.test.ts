@@ -368,6 +368,12 @@ describe("course_close — 工具 schema", () => {
       expect(properties.today?.description).toBe(
         "shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天",
       );
+      expect(registered.description).toContain(
+        "学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read",
+      );
+      expect(properties.action?.description).toContain(
+        "学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read",
+      );
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

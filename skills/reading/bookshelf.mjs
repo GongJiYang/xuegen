@@ -47,7 +47,6 @@
 // 用户选了 `draft accept --option` 才搬进书房。
 import { readFile, writeFile, readdir, rename, mkdir, unlink } from "node:fs/promises";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AFTER_HEADING, formatPageList, parsePageList } from "./shelf-after.mjs";
@@ -56,6 +55,7 @@ import { guidedDayAt, guidedSchedule, nextGuidedDay, parseDays } from "./shelf-g
 import { parseEntry, parseToc } from "./book-toc.mjs";
 import { markSubjectScheduled, sourceTarget, subjectsBySource } from "./shelf-subject.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
+import { readLearning } from "./learning.mjs";
 
 // 页码列表的解析与格式化挪在 shelf-after.mjs（课后读与 coreOverlap 共用），这里继续导出。
 export { formatPageList, parsePageList };
@@ -404,30 +404,22 @@ export const DAILY_CAP = 30;
 
 export function readCaps(env = process.env) {
   const caps = { segmentPages: SEGMENT_CAP, dailyPages: DAILY_CAP };
-  try {
-    const home = env.XUEGEN_HOME ? env.XUEGEN_HOME : join(homedir(), ".xuegen");
-    const parsed = JSON.parse(readFileSync(join(home, "desktop.json"), "utf8"));
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return caps;
-    const learning = parsed.learning;
-    if (typeof learning !== "object" || learning === null || Array.isArray(learning)) return caps;
-    if (
-      typeof learning.segmentPages === "number" &&
-      Number.isInteger(learning.segmentPages) &&
-      learning.segmentPages >= 10 &&
-      learning.segmentPages <= 40
-    ) {
-      caps.segmentPages = learning.segmentPages;
-    }
-    if (
-      typeof learning.dailyPages === "number" &&
-      Number.isInteger(learning.dailyPages) &&
-      learning.dailyPages >= 10 &&
-      learning.dailyPages <= 80
-    ) {
-      caps.dailyPages = learning.dailyPages;
-    }
-  } catch {
-    return caps;
+  const learning = readLearning(env);
+  if (
+    typeof learning.segmentPages === "number" &&
+    Number.isInteger(learning.segmentPages) &&
+    learning.segmentPages >= 10 &&
+    learning.segmentPages <= 40
+  ) {
+    caps.segmentPages = learning.segmentPages;
+  }
+  if (
+    typeof learning.dailyPages === "number" &&
+    Number.isInteger(learning.dailyPages) &&
+    learning.dailyPages >= 10 &&
+    learning.dailyPages <= 80
+  ) {
+    caps.dailyPages = learning.dailyPages;
   }
   return caps;
 }
