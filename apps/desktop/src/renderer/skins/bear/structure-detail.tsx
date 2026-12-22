@@ -74,7 +74,7 @@ export function StructureDetail(props: {
           {props.onAsk !== undefined && (
             <button
               type="button"
-              className="bear-btn bear-btn-secondary bear-mm-btn is-quiet"
+              className="bear-btn bear-btn-ghost bear-mm-btn"
               onClick={() => props.onAsk?.(structureStrings.askAbout(detail.title))}
             >
               {structureStrings.ask}
