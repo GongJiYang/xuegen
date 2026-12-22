@@ -17,7 +17,8 @@ export function scheduleWithToday(text: string, today: string): string {
 }
 
 function rewriteMarker(line: string, today: string): string {
-  const withRest = replaceValue(line, "rest", (value) => restWithout(value, today));
+  const withoutEnd = line.replace(/ end=\d{4}-\d{2}-\d{2}/, "");
+  const withRest = replaceValue(withoutEnd, "rest", (value) => restWithout(value, today));
   return replaceValue(withRest, "days", (value) => daysWith(value, today));
 }
 
