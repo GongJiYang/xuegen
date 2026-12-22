@@ -74,6 +74,7 @@ export interface RulePaths {
   rawIntake: string[];
   /** `wiki/calendar`: 手写日历笔记，只由 `calendar.mjs` 写. */
   calendar: string[];
+  canvases: string[];
   /** 库规则与提示词：`wiki/prompts/**`、库根 `AGENTS.md`（只读：模型不改自己遵守的规则）. */
   vaultRules: string[];
   version: string[];
@@ -105,6 +106,7 @@ export function rulePaths(roots: Roots, canon: CanonFn): RulePaths {
     raw: all(["raw"]),
     rawIntake: all(["raw/books", "raw/papers"]),
     calendar: all(["wiki/calendar"]),
+    canvases: all(["wiki/canvases"]),
     vaultRules: all(["wiki/prompts", "AGENTS.md"]),
     version: all([".git", ".jj"]),
     // Absolute paths, not vault-relative: the OS temp directory (`/private/tmp`

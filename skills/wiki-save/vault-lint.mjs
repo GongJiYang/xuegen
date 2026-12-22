@@ -66,10 +66,31 @@ function stripMdSuffix(name) {
 function checkEntryName(entry, isDir, problems) {
   const first = segments(entry)[0];
   if (first !== "wiki" && first !== "clippings") return;
+  if (segments(entry)[0] === "wiki" && segments(entry)[1] === "canvases") return;
   const name = basename(entry);
   if (name.startsWith(".")) return;
   if (!checkName(name)) {
     problems.push(problem("name", entry, `${isDir ? "目录" : "文件"}名不合规：${name}`));
+  }
+}
+
+function checkCanvasEntry(entry, isDir, problems) {
+  const parts = segments(entry);
+  if (parts[0] !== "wiki" || parts[1] !== "canvases" || parts.length < 3) return;
+  const name = basename(entry);
+  if (name.startsWith(".")) return;
+  if (!isDir && (name.endsWith(".tmp") || name.endsWith(".lock"))) return;
+  if (parts.length > 3 || isDir) {
+    problems.push(problem("name", entry, `画布目录只许 .canvas 文件：${name}`));
+    return;
+  }
+  if (!name.endsWith(".canvas")) {
+    problems.push(problem("name", entry, `画布目录只许 .canvas 文件：${name}`));
+    return;
+  }
+  const id = name.slice(0, -".canvas".length);
+  if (!checkName(id)) {
+    problems.push(problem("name", entry, `文件名不合规：${name}`));
   }
 }
 
@@ -145,6 +166,7 @@ export function lintTree(entries) {
   for (const entry of entries) {
     const isDir = entry.endsWith("/");
     checkEntryName(entry, isDir, problems);
+    checkCanvasEntry(entry, isDir, problems);
     checkRawDir(entry, isDir, problems);
     checkGenerated(entry, isDir, problems);
   }
@@ -368,6 +390,26 @@ export async function lintBrokenLinks(vault, entries) {
   return problems;
 }
 
+export async function lintCanvasFiles(vault, entries) {
+  const problems = [];
+  for (const entry of entries) {
+    if (entry.endsWith("/")) continue;
+    const parts = segments(entry);
+    if (parts[0] !== "wiki" || parts[1] !== "canvases" || parts.length !== 3) continue;
+    const name = basename(entry);
+    if (name.startsWith(".") || name.endsWith(".tmp") || name.endsWith(".lock")) continue;
+    if (!name.endsWith(".canvas")) continue;
+    const text = await readFile(join(vault, entry), "utf8").catch(() => null);
+    if (text === null) continue;
+    try {
+      JSON.parse(text);
+    } catch {
+      problems.push(problem("canvas-json", entry, "画布不是合法 JSON"));
+    }
+  }
+  return problems;
+}
+
 // 概念页 frontmatter：只查 wiki/ 下路径里有 concepts 段的 .md，每页最多报一条。
 export async function lintConceptFrontmatter(vault, entries) {
   const problems = [];
@@ -410,6 +452,7 @@ async function main() {
   problems.push(...(await lintLinks(vault, entries, allowedLinkRoots(entries))));
   problems.push(...(await lintBrokenLinks(vault, entries)));
   problems.push(...(await lintConceptFrontmatter(vault, entries)));
+  problems.push(...(await lintCanvasFiles(vault, entries)));
   if (json) {
     process.stdout.write(`${JSON.stringify({ problems }, null, 2)}\n`);
   } else if (problems.length === 0) {

@@ -83,6 +83,7 @@ const DENY_WRITE: readonly (keyof RulePaths)[] = [
   "coursesBoard",
   "cycles",
   "calendar",
+  "canvases",
 ];
 
 /**

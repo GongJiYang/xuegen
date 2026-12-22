@@ -149,7 +149,7 @@ describe("sandboxConfigFor — 形状", () => {
       // denyWrite：版本目录（.git/.jj）、库规则（wiki/prompts、库根 AGENTS.md）、
       // 课程页与看板（两种拼写）、周期、日历，外加 repo 与 home。
       expect(denyWrite).toEqual(expect.arrayContaining([R, H]));
-      for (const key of ["version", "vaultRules", "courses", "coursesBoard", "cycles", "calendar"] as const) {
+      for (const key of ["version", "vaultRules", "courses", "coursesBoard", "cycles", "calendar", "canvases"] as const) {
         expect(denyWrite, `denyWrite 少了 ${key}`).toEqual(expect.arrayContaining(rules[key]));
       }
       // `raw/` 不能进 denyWrite：denyWrite 会从 allowWrite 里挖掉子目录，留着它
@@ -167,6 +167,7 @@ describe("sandboxConfigFor — 形状", () => {
           `${V}/wiki/_generated/courses.md`,
           `${V}/wiki/cycles`,
           `${V}/wiki/calendar`,
+          `${V}/wiki/canvases`,
         ]),
       );
 
@@ -355,5 +356,18 @@ describe("sandboxConfigFor — 读了外来资料的一轮只读（#194 2/2）",
     expect(allowWrite.every((path) => !within(path, V))).toBe(true);
     expect(allowWrite).not.toContain(`${V}/raw/books`);
     expect(allowWrite).not.toContain(`${V}/raw/papers`);
+  });
+});
+
+describe("sandboxConfigFor — 画布只由学根自己写", () => {
+  it("所有角色的 denyWrite 都含 wiki/canvases，bash 写不了", () => {
+    const rules = rulePaths(roots, canon);
+    for (const { name, role } of ROLES) {
+      const config = sandboxConfigFor(role, roots, canon);
+      expect(pathsOf(config.filesystem.denyWrite), name).toEqual(expect.arrayContaining(rules.canvases));
+      for (const dir of rules.canvases) {
+        expect(sandboxAllowsWrite(config, `${dir}/2026-12-22-01.canvas`), `${name}: ${dir}`).toBe(false);
+      }
+    }
   });
 });

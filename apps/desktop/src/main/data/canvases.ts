@@ -1,0 +1,65 @@
+import type { DataResponse } from "../../shared/data-protocol.js";
+import type { CanvasRequest } from "../../shared/canvas-doc.js";
+import { resolveHome } from "../../agent/environment.js";
+import {
+  createCanvas,
+  listCanvases,
+  listTrashedCanvases,
+  patchCanvas,
+  readCanvas,
+  restoreCanvas,
+  trashCanvas,
+} from "../../agent/canvas-store.js";
+import { readVaultRoot } from "./vault.js";
+import { todayOverride } from "../today.js";
+
+function localDate(now: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function todayOf(): string {
+  return todayOverride() ?? localDate(new Date());
+}
+
+export function canvasesRun(request: CanvasRequest): DataResponse {
+  const vault = readVaultRoot();
+  if (!vault) {
+    return {
+      ok: false,
+      code: "vault-missing",
+      error: "未配置知识库：请在终端运行 xuegen 并完成初始化。",
+    };
+  }
+  const home = resolveHome();
+  const now = new Date().toISOString();
+  try {
+    switch (request.kind) {
+      case "canvas.list":
+        return { ok: true, data: listCanvases(vault) };
+      case "canvas.read":
+        return { ok: true, data: readCanvas(vault, request.id) };
+      case "canvas.create":
+        return {
+          ok: true,
+          data: createCanvas(vault, {
+            title: request.title,
+            subject: request.subject,
+            today: todayOf(),
+            now,
+          }),
+        };
+      case "canvas.patch":
+        return { ok: true, data: patchCanvas(vault, request.id, request.patch, now) };
+      case "canvas.trash":
+        return { ok: true, data: trashCanvas(vault, home, request.id) };
+      case "canvas.trashList":
+        return { ok: true, data: listTrashedCanvases(home) };
+      case "canvas.restore":
+        return { ok: true, data: restoreCanvas(vault, home, request.id) };
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, code: "invalid-request", error: message };
+  }
+}

@@ -14,6 +14,7 @@
   - **库优先于「临时目录 / 工作区可写」**（11-09 真机验收返修）：目标在库内（`within(target, roots.vault)`）时只按库的规则判，工作区与临时目录的放行只适用于库外；工作区落在库里时同理。库可能整个放在临时目录下（测试库、备份、`~/.xuegen` 之外的自选位置），若先看 `rules.tmp`，库里的每一条规则都会被一句「临时目录可写」盖掉。判定函数在 `vault-paths.ts`：`isInVault` / `isOutsideVaultScratch`；`roles.ts` 与 `bash.ts` 共用同一对谓词，不各写一份。
   - 角色清单：总控写意图页（`profile.md`、`subjects*`、`cycles/`），课程页与看板只经 `course_plan` 计划事务（整理批 1）；课程写本科目页（讲解偏好），课程页与概念页只经 `course_close` 收课写入（阶段 3，见「专用工具」）；自由写 `knowledge/`。所有角色都能写工作区、`/private/tmp`、`log.md`、`index.md`、书房、闪卡、来源登记（含论文页）、分析与实体页（这些出自任何会话都能跑的工作流）。
   - 日历笔记 `wiki/calendar/**` 任何角色都不直接写（只经 `calendar.mjs`，原子写入且正文为空时删文件）。
+  - 画布 `wiki/canvases/**` 任何角色用 write / edit 直接写都拒，理由「画布只由学根自己写，请别手写文件。」；bash 侧由沙盒 `denyWrite` 的 `canvases` 挡住；读取不受限。
   - bash：只拦能在命令文本上确定的三类——命令里出现凭据路径、递归删除（`rm -r` / `-rf` / `-fr` / `-Rf` / `--recursive`）的目标不在工作区或 `/private/tmp`（同样库优先：目标在库内时即使也在临时目录里也拒）、非 `course-state.mjs` 的 `chmod`/`chflags` 课程页。其余放行并审计；放行后命令改写进阶段 4a 的系统沙盒（`../sandbox/`）执行——写受保护位置、读凭据、连外网由操作系统拦下。
 - `session-role.ts`：纯函数 `roleFromHints` + `inferSessionRole`。从会话文件开头的 `⟦xuegen:open|slug|…⟧` 标记、`desktop.json` 的记忆映射、旧式开课文本推出角色，推不出按 `free`。
 - `audit.ts`：`<home>/guard.log` 一行一条 JSONL（时间、会话 id、角色、工具、规范化路径或命令前 200 字、放行与否、原因），超过 5 MB 轮转为 `guard.log.1`；写失败或轮转失败只打 stderr（主进程转成 `[agent]` 前缀），判定照旧生效。
