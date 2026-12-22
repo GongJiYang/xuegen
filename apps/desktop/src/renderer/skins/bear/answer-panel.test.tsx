@@ -192,6 +192,33 @@ describe("AnswerPanel", () => {
     expect(hint.disabled).toBe(true);
   });
 
+  it("renders the hint and skip buttons as md secondary base buttons", () => {
+    const { container } = render(<AnswerPanel view={makeView()} />);
+    const buttons = [...container.querySelectorAll(".bear-ap-acts button")].filter(
+      (button) => !button.classList.contains("bear-ap-submit"),
+    );
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.classList.contains("bear-btn")).toBe(true);
+      expect(button.classList.contains("bear-btn--md")).toBe(true);
+      expect(button.classList.contains("bear-btn-secondary")).toBe(true);
+    }
+  });
+
+  it("renders the follow-up send button as an md secondary base button", () => {
+    const { container } = render(
+      <AnswerPanel
+        view={makeView({
+          questions: [question(1, { status: "right", answer: "甲", feedback: "对" })],
+        })}
+      />,
+    );
+    const button = container.querySelector(".bear-ap-followup-row button");
+    expect(button?.classList.contains("bear-btn")).toBe(true);
+    expect(button?.classList.contains("bear-btn--md")).toBe(true);
+    expect(button?.classList.contains("bear-btn-secondary")).toBe(true);
+  });
+
   it("puts the question number in the card head", () => {
     const { container } = render(<AnswerPanel view={makeView()} />);
     const head = container.querySelector(".bear-ap-card .bear-ap-qhead");

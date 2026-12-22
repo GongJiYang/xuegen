@@ -41,6 +41,14 @@ describe("LessonCard", () => {
     expect(screen.getByRole("button", { name: structureStrings.expand })).toBeTruthy();
   });
 
+  it("「展开」用 ghost 基础按钮", () => {
+    wire();
+    const { container } = renderCard();
+    const button = container.querySelector(".bear-lesson-card > button");
+    expect(button?.classList.contains("bear-btn")).toBe(true);
+    expect(button?.classList.contains("bear-btn-ghost")).toBe(true);
+  });
+
   it("点「展开」切到学习栏的「这节课」页签", async () => {
     wire();
     const { open } = renderCard();

@@ -5238,8 +5238,6 @@
 [data-skin="bear"] .bear-study-go { flex:none; font-size:var(--fs-1); color:var(--accent-11); }
 [data-skin="bear"] .bear-lesson-card { display:flex; align-items:center; gap:10px; margin:12px 0; font-size:var(--fs-1b); line-height:var(--lh-1br); color:var(--soft); }
 [data-skin="bear"] .bear-lesson-card > span { flex:1; min-width:0; }
-[data-skin="bear"] .bear-lesson-card > button { height:28px; padding:0 12px; border:0; border-radius:var(--r-2); background:none; color:var(--soft); font:inherit; font-size:var(--fs-1); line-height:var(--lh-1r); cursor:pointer; }
-[data-skin="bear"] .bear-lesson-card > button:hover { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-sl-now { display:flex; flex-direction:column; gap:8px; margin:0 0 var(--sp-3); }
 [data-skin="bear"] .bear-sl-now .bear-mm-card { min-width:0; max-width:none; cursor:default; }
 [data-skin="bear"] .bear-sl-head { margin:0 0 6px; font-size:var(--fs-1); line-height:var(--lh-1r); font-weight:500; color:var(--soft); }
@@ -5290,7 +5288,6 @@
 [data-skin="bear"] .bear-ap-input { width:100%; box-sizing:border-box; min-height:76px; max-height:176px; overflow-y:auto; resize:none; }
 [data-skin="bear"] .bear-ap-acts { display:flex; align-items:center; gap:8px; font-size:var(--fs-1); }
 [data-skin="bear"] .bear-ap-acts .bear-ap-submit { margin-left:auto; }
-[data-skin="bear"] .bear-ap-acts button:not(.bear-ap-submit) { height:34px; padding:0 14px; border-radius:var(--r-2); border:1px solid var(--rule); }
 [data-skin="bear"] .bear-ap-left { color:var(--soft); }
 [data-skin="bear"] .bear-ap-submit kbd { font-family:inherit; font-size:var(--fs-1); opacity:0.8; }
 [data-skin="bear"] .bear-ap-mylabel { font-size:var(--fs-1); color:var(--soft); }
@@ -5304,7 +5301,6 @@
 [data-skin="bear"] .bear-ap-ask { margin:0 0 4px; font-size:var(--fs-1); color:var(--soft); }
 [data-skin="bear"] .bear-ap-followup-row { display:flex; align-items:center; gap:8px; }
 [data-skin="bear"] .bear-ap-followup-input { flex:1; min-width:0; }
-[data-skin="bear"] .bear-ap-followup-row button { height:32px; padding:0 14px; border-radius:var(--r-2); border:1px solid var(--rule); }
 [data-skin="bear"] .bear-ap-foot .bear-ap-back { margin-left:auto; }
 @media (max-width: 1099px) { [data-skin="bear"] .bear-thread-wrap:has(> .bear-study) .bear-pane { margin-right:0; } [data-skin="bear"] .bear-study { box-shadow:var(--shadow-3); z-index:5; } }
 
@@ -5368,9 +5364,8 @@
 [data-skin="bear"] .bear-sp-reader .bear-dp-title { font-size:var(--fs-4); }
 
 [data-skin="bear"] .bear-sp-ask { padding:var(--sp-4) 12px; }
-[data-skin="bear"] .bear-sp-askbox { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--rule); border-radius: var(--r-2); background: var(--card); }
+[data-skin="bear"] .bear-sp-askbox { display:flex; align-items:center; gap:8px; }
 [data-skin="bear"] .bear-sp-askinput { flex: 1; min-width: 0; }
-[data-skin="bear"] .bear-sp-askbox:focus-within { border-color: var(--accent-9); }
 [data-skin="bear"] .bear-sp-ask-intro { margin: 6px 2px 0; font-size:var(--fs-2); line-height:var(--lh-2); color:var(--soft); }
 [data-skin="bear"] .bear-sp-ask-chips { justify-content: flex-start; margin-top: 10px; }
 [data-skin="bear"] .bear-sp-ask-sec { margin: 18px 0 4px; font-size: var(--fs-1); color: var(--faint); }
@@ -5433,8 +5428,6 @@
 [data-skin="bear"] .bear-mm-tags > span { padding:1px 8px; border-radius:var(--r-pill); border:1px solid var(--hairline); font-size:var(--fs-1); line-height:var(--lh-1r); }
 [data-skin="bear"] .bear-mm-close { position:absolute; top:10px; right:10px; width:24px; height:24px; border:0; border-radius:var(--r-pill); background:none; color:var(--soft); font:inherit; font-size:var(--fs-2); line-height:24px; cursor:pointer; }
 [data-skin="bear"] .bear-mm-acts { display:flex; gap:8px; margin-top:10px; }
-[data-skin="bear"] .bear-mm-btn { height:28px; padding:0 12px; border:1px solid var(--hairline); border-radius:var(--r-2); background:none; font:inherit; font-size:var(--fs-1); line-height:var(--lh-1r); color:var(--ink); white-space:nowrap; cursor:pointer; }
-[data-skin="bear"] .bear-mm-btn.is-quiet { border-color:transparent; color:var(--soft); }
 /* 学习地图（plan-map-1208 ④）：比科目页宽，四列 + 右侧抽屉 */
 [data-skin="bear"] .bear-map { position:relative; }
 [data-skin="bear"] .bear-map-inner { max-width:1120px; margin:0 auto; padding:12px 12px 24px; }

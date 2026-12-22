@@ -85,6 +85,16 @@ describe("StructureDetail", () => {
     expect(onAsk).toHaveBeenCalledWith(structureStrings.askAbout("谓词与量词"));
   });
 
+  it("「打开概念页」和「在这一科问」都用基础按钮", () => {
+    const { container } = renderDetail(CONCEPTS.predicates);
+    const buttons = [...container.querySelectorAll(".bear-mm-btn")];
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.classList.contains("bear-btn")).toBe(true);
+      expect(button.classList.contains("bear-btn-secondary")).toBe(true);
+    }
+  });
+
   it("右上角的 × 关掉详情", async () => {
     const { onClose } = renderDetail(CONCEPTS.predicates);
     await userEvent.click(screen.getByRole("button", { name: structureStrings.close }));

@@ -134,6 +134,13 @@ describe("bear inputs in CSS", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("keeps the subject ask box free of its own frame", () => {
+    const body = rule(`${PREFIX}.bear-sp-askbox`);
+    expect(declarationNames(body).sort()).toEqual(["align-items", "display", "gap"]);
+    expect(body.replace(/\s+/g, " ")).toContain("gap:8px");
+    expect(SKIN).not.toContain(`${PREFIX}.bear-sp-askbox:focus-within`);
+  });
+
   it("keeps the tabpanel native-input fallback from out-ranking the primitives", () => {
     const fallback =
       `${PREFIX}.bear-tabpanels :where(input:not(.bear-input), textarea:not(.bear-textarea), select:not(.bear-input))`;
