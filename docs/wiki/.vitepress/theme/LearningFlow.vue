@@ -80,6 +80,7 @@ function byOf(step) {
 .lf-table {
   width: 100%;
   min-width: 720px;
+  display: table;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
