@@ -774,3 +774,26 @@ describe("buildMonth", () => {
     }
   });
 });
+
+describe("周核实关着", () => {
+  it("没做完的核实不进格子、本周目标为空，总数跟着少", () => {
+    const on = buildWeek(input());
+    const off = buildWeek(input({ weekly: false }));
+    expect(laneItems(dayOf(on, "2026-11-06"), "main")).toHaveLength(2);
+    expect(laneItems(dayOf(off, "2026-11-06"), "main")).toEqual([]);
+    expect(off.goals).toEqual([]);
+    const count = (week: ReturnType<typeof buildWeek>): number =>
+      week.days.reduce((sum, day) => sum + day.items.length, 0);
+    expect(count(on) - count(off)).toBe(2);
+  });
+
+  it("已做完的核实照旧留在格子里", () => {
+    const courses = COURSES.map((course) =>
+      course.slug === "ctm" ? { ...course, verified: ["周核实W1"] } : course,
+    );
+    const week = buildWeek(input({ weekly: false, courses }));
+    expect(laneItems(dayOf(week, "2026-11-06"), "main").map((item) => [item.short, item.mark])).toEqual([
+      ["CTM 周核实", "done"],
+    ]);
+  });
+});

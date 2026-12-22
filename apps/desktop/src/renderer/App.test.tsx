@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { DomainGlossary, DomainTerm } from "@shared/data-protocol.js";
 import type { ChatController } from "./core/chat/useChat.js";
@@ -17,6 +17,8 @@ import { askStrings } from "./core/domain/ask-strings.js";
 import { domainAskMessage } from "./core/board/domain.js";
 import { useCourseSlug } from "./core/lesson-article/course-context.js";
 import { endStrings } from "./core/chat/end-strings.js";
+import { DEFAULT_DESKTOP_SETTINGS } from "@shared/protocol.js";
+import { useLearning } from "./core/settings/learning-context.js";
 
 const PAGE_PATH = "/v/wiki/knowledge/concepts/discrete/100-closure.md";
 const PAGE: DomainTerm = {
@@ -54,6 +56,7 @@ const skinMock = vi.hoisted(() => ({
   ask: null as AskIntroProps | null,
   composer: null as ComposerProps | null,
   courseSlug: null as string | null,
+  learning: null as Record<string, boolean> | null,
 }));
 vi.mock("./skins/use-skin.js", () => ({
   useSkin: () => ({ module: fakeSkin(), loadedId: "bear", notice: null }),
@@ -64,6 +67,7 @@ function fakeSkin(): SkinModule {
   const Empty = (): null => null;
   const Thread = (): null => {
     skinMock.courseSlug = useCourseSlug();
+    skinMock.learning = useLearning() as Record<string, boolean>;
     return null;
   };
   const Composer = (props: ComposerProps): null => {
@@ -154,6 +158,7 @@ beforeEach(() => {
   skinMock.ask = null;
   skinMock.composer = null;
   skinMock.courseSlug = null;
+  skinMock.learning = null;
   chatMock.controller = fakeController([domainMessage()]);
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: { kind: string; path?: string }) => {
@@ -223,5 +228,20 @@ describe("App 接线：问答会话的左边", () => {
     expect(skinMock.courseSlug).toBe("old-course");
     const labels = (skinMock.composer?.lessonActions ?? []).map((action) => action.label);
     expect(labels).not.toContain(endStrings.end);
+  });
+});
+
+describe("App 接线：学习设定从 settings.learning 到界面", () => {
+  it("settings.learning 经 Provider 交给皮肤里的 useLearning", async () => {
+    const client = await import("./core/client.js");
+    vi.mocked(client.getSettings).mockResolvedValue({
+      ...DEFAULT_DESKTOP_SETTINGS,
+      learning: { ahead: false, review: false },
+    });
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    await waitFor(() => expect(skinMock.learning).toEqual({ ahead: false, review: false }));
   });
 });

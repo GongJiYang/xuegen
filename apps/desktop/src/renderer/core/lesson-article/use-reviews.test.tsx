@@ -184,3 +184,81 @@ describe("useReviews", () => {
     expect(result.current.dismissed(entry)).toBe(false);
   });
 });
+
+describe("useReviews — 学习设定 review", () => {
+  beforeEach(() => {
+    h.requestLessonCall.mockReset();
+  });
+
+  it("关着：不发审核请求，状态保持 none；已有审核结果的卡照旧显示", () => {
+    h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
+    const fresh = card(1);
+    const ok = review("ok");
+    const reviewed = card(2, { review: ok });
+    const { result, rerender } = renderHook(
+      ({ list }: { list: ArticleCard[] }) => useReviews(list, "s1", null, false),
+      { initialProps: { list: [fresh, reviewed] } },
+    );
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    expect(result.current.stateOf(fresh)).toEqual({ status: "none" });
+    expect(result.current.stateOf(reviewed)).toEqual({ status: "done", review: ok });
+    const later = card(3);
+    rerender({ list: [fresh, reviewed, later] });
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    expect(result.current.stateOf(later)).toEqual({ status: "none" });
+  });
+
+  it("关变开：只审之后新出现的卡，不补审以前的", async () => {
+    h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
+    const old = card(1);
+    const { result, rerender } = renderHook(
+      ({ list, enabled }: { list: ArticleCard[]; enabled: boolean }) =>
+        useReviews(list, "s1", null, enabled),
+      { initialProps: { list: [old], enabled: false } },
+    );
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    rerender({ list: [old], enabled: true });
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    expect(result.current.stateOf(old)).toEqual({ status: "none" });
+    const fresh = card(2);
+    rerender({ list: [old, fresh], enabled: true });
+    await waitFor(() => expect(h.requestLessonCall).toHaveBeenCalledTimes(1));
+    expect(h.requestLessonCall.mock.calls[0]?.[0]).toEqual({ kind: "review", toolCallId: "t2" });
+    expect(result.current.stateOf(old)).toEqual({ status: "none" });
+    expect(result.current.stateOf(fresh)).toEqual({ status: "checking" });
+  });
+
+  it("开变关：排队没发的丢掉，已发的照收", async () => {
+    const resolvers: Array<(value: unknown) => void> = [];
+    h.requestLessonCall.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const entries = [card(1), card(2), card(3)];
+    const { result, rerender } = renderHook(
+      ({ list, enabled }: { list: ArticleCard[]; enabled: boolean }) =>
+        useReviews(list, "s1", null, enabled),
+      { initialProps: { list: entries, enabled: true } },
+    );
+    expect(h.requestLessonCall).toHaveBeenCalledTimes(2);
+    expect(result.current.stateOf(entries[2]!)).toEqual({ status: "checking" });
+    rerender({ list: entries, enabled: false });
+    expect(result.current.stateOf(entries[2]!)).toEqual({ status: "none" });
+    const ok = review("ok");
+    await act(async () => {
+      resolvers[0]?.({
+        type: "lesson-call-reply",
+        requestId: "x",
+        toolCallId: "t1",
+        ok: true,
+        kind: "review",
+        review: ok,
+      });
+    });
+    expect(h.requestLessonCall).toHaveBeenCalledTimes(2);
+    expect(result.current.stateOf(entries[0]!)).toEqual({ status: "done", review: ok });
+    expect(result.current.stateOf(entries[2]!)).toEqual({ status: "none" });
+  });
+});

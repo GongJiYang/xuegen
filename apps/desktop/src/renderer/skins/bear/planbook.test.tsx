@@ -305,3 +305,13 @@ describe("Bear Planbook", () => {
     expect(screen.getByRole("alert").textContent).toBe("读取失败");
   });
 });
+
+describe("Bear Planbook — 周核实关着", () => {
+  it("本周目标整块不出现，不提周核实", () => {
+    const week: PlanWeek = { ...WEEK, weekly: false, goals: [] };
+    const { container } = render(<Planbook {...props({ week })} />);
+    expect(screen.queryByText(strings.planbook.goalsCaption)).toBeNull();
+    expect(screen.queryByText(strings.planbook.goalsEmpty)).toBeNull();
+    expect(container.textContent).not.toContain("周核实");
+  });
+});

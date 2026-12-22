@@ -122,6 +122,7 @@ interface ControlCardInput {
   studied?: StudiedSpan[];
   /** `course.today`: 今天这节只认它（#492）；null 时照旧看周期日的排期行。 */
   courseToday?: CourseTodayMap | null;
+  weekly?: boolean;
 }
 
 /** One lesson row. `mark` is ignored once the lesson is written into its 「完成：」 line. */
@@ -179,9 +180,11 @@ function verifyRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
   if (day.type !== "整合") return [];
   const card = strings.control.card;
   const rows: ControlCardRow[] = [];
+  const weekly = input.weekly !== false;
   for (const [slug, role] of Object.entries(day.roles)) {
     if (role !== "main") continue;
     const done = verifyDone(input.courses ?? [], slug, day.week);
+    if (!weekly && !done) continue;
     const started = (input.studied ?? []).some(
       (span) => span.slug === slug && span.action === "verify",
     );

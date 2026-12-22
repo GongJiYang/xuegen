@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CourseSummary, CycleMonth, StudiedSpan } from "@shared/data-protocol.js";
 import type { PlanbookInput } from "./planbook.js";
-import { verifyDone, verifyItems } from "./planbook-items.js";
+import { verifyDone, verifyItems, weekGoals } from "./planbook-items.js";
 
 const TODAY = "2026-11-13";
 
@@ -124,5 +124,23 @@ describe("verifyItems", () => {
 
   it("other days carry no 周核实 item", () => {
     expect(verifyItems(input(), "2026-11-14")).toEqual([]);
+  });
+});
+
+describe("周核实关着", () => {
+  it("verifyItems：没做完的不出，已做完的照旧显示", () => {
+    expect(verifyItems(input(), TODAY, false)).toEqual([]);
+    const done = verifyItems(
+      input({ courses: [course({ verified: ["周核实W6"] })] }),
+      TODAY,
+      false,
+    );
+    expect(done).toHaveLength(1);
+    expect(done[0]).toMatchObject({ slug: "ctm", text: "CTM · 周核实", mark: "done" });
+  });
+
+  it("weekGoals：关着时本周目标为空", () => {
+    expect(weekGoals(input())).toHaveLength(1);
+    expect(weekGoals(input(), false)).toEqual([]);
   });
 });

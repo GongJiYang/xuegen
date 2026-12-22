@@ -11,6 +11,7 @@ import type { CalendarPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { dayTitle } from "../../core/format.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
+import { LearningContext } from "../../core/settings/learning-context.js";
 
 afterEach(cleanup);
 
@@ -158,5 +159,18 @@ describe("Bear 日历 panel", () => {
     expect(detail.textContent).toContain("✓");
     // The unfinished lesson on the same day keeps its ○ / ● mark.
     expect(detail.textContent).toContain("○");
+  });
+});
+
+describe("Bear 日历 panel — 周核实关着", () => {
+  it("整合日详情不写周核实，月视图图例也不提周核实", () => {
+    const { container } = render(
+      <LearningContext.Provider value={{ weekly: false }}>
+        <CalendarPanel {...baseProps({ selected: "2026-11-06" })} />
+      </LearningContext.Provider>,
+    );
+    expect(screen.queryByText(strings.plan.verifyItem)).toBeNull();
+    expect(container.querySelector(".bear-mcal-cyclegend")?.textContent).not.toContain("周核实");
+    expect(container.textContent).not.toContain("周核实");
   });
 });

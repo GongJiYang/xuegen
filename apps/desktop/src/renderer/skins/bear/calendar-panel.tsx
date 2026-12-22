@@ -14,7 +14,9 @@ import type { CalendarDay, CycleDayType } from "@shared/data-protocol.js";
 import type { CalendarPanelProps } from "../contract.js";
 import type { SessionRow } from "../../core/board/session-list.js";
 import { SessionRowButton } from "./sessions-popover.js";
-import { cellAuxTag, cellFlag, cellReadingTag, cellTag, dayLessons, daySlotLine, hasAux, legendNames } from "../../core/board/plan-view.js";
+import { cellAuxTag, cellFlag, cellReadingTag, cellTag, cycleLegend, dayLessons, daySlotLine } from "../../core/board/plan-view.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+import { learningValue } from "@shared/learning-flow/settings.js";
 import { dayTitle } from "../../core/format.js";
 import { todayKey } from "../../core/today.js";
 import { strings } from "../../core/strings.js";
@@ -49,6 +51,7 @@ function DayDetail({
   isToday,
   sessions,
   onOpenSession,
+  weekly,
 }: {
   date: string;
   day: CalendarDay | undefined;
@@ -60,6 +63,7 @@ function DayDetail({
   isToday: boolean;
   sessions: SessionRow[];
   onOpenSession(file: string): void;
+  weekly: boolean;
 }) {
   const titleOf = (slug: string): string => courseTitles[slug] ?? slug;
   return (
@@ -85,7 +89,7 @@ function DayDetail({
               </span>
             </li>
           ))}
-          {slotType === "整合" && (
+          {slotType === "整合" && weekly && (
             <li>
               <span className="bear-pg-mark">○</span>
               <span>{strings.plan.verifyItem}</span>
@@ -191,6 +195,7 @@ export function CalendarPanel({
   onOpenSession,
 }: CalendarPanelProps) {
   const today = todayKey();
+  const weekly = learningValue(useLearning(), "weekly");
   const days = month.status === "ready" ? month.value.days : {};
   const cycle = cycleMonth.status === "ready" ? cycleMonth.value : null;
   const cycleDays = cycle ? cycle.days : {};
@@ -256,7 +261,7 @@ export function CalendarPanel({
         })}
       </div>
       {Object.keys(cycleDays).length > 0 ? (
-        <p className="bear-mcal-cyclegend">{hasAux(cycle) ? strings.plan.legendAux : strings.plan.legend(legendNames(cycle))}</p>
+        <p className="bear-mcal-cyclegend">{cycleLegend(cycle, weekly)}</p>
       ) : (
         <div className="bear-mcal-legend">
           <span>
@@ -288,6 +293,7 @@ export function CalendarPanel({
         isToday={selected === today}
         sessions={daySessions(selected)}
         onOpenSession={onOpenSession}
+        weekly={weekly}
       />
     </section>
   );

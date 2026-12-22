@@ -467,10 +467,10 @@ export const strings = {
     verifyItem: "两科周核实 · 汇总本周问题",
     ankiItem: "Anki",
     restItem: "休息，不排任务",
-    legend: (names: string[]): string =>
-      `${names.length > 0 ? `${names.join(" / ")} = 主攻课\u3000` : ""}整合 = 周核实\u3000Anki = 低强度\u3000读书 = 书房自读\u3000顶部蓝线 = 周期起止\u3000空白 = 休息`,
-    legendAux:
-      "上行主课 · 下行导读　整合 = 周核实　Anki = 低强度　读书 = 书房自读　顶部蓝线 = 周期起止　空白 = 休息",
+    legend: (names: string[], weekly = true): string =>
+      `${names.length > 0 ? `${names.join(" / ")} = 主攻课\u3000` : ""}${weekly ? "整合 = 周核实" : "整合 = 整合日"}\u3000Anki = 低强度\u3000读书 = 书房自读\u3000顶部蓝线 = 周期起止\u3000空白 = 休息`,
+    legendAux: "上行主课 · 下行导读　整合 = 周核实　Anki = 低强度　读书 = 书房自读　顶部蓝线 = 周期起止　空白 = 休息",
+    legendAuxOff: "上行主课 · 下行导读　整合 = 整合日　Anki = 低强度　读书 = 书房自读　顶部蓝线 = 周期起止　空白 = 休息",
     auxTitle: "导读",
     auxNote: "只做了解 · 不考核 · 每次 ≤ 45 分钟",
     auxProgress: (done: number, total: number): string => `${done} / ${total} 节`,

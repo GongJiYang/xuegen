@@ -631,3 +631,20 @@ describe("useControlPlanbook — 陪读与写要点进书的会话", () => {
     expect(sendCommand.mock.calls[0]?.[0]).toContain("⟦xuegen:accompany⟧");
   });
 });
+
+describe("useControlPlanbook — 学习设定 weekly", () => {
+  beforeEach(() => {
+    setTodayOverride(TODAY);
+    mockClient();
+  });
+  afterEach(() => {
+    setTodayOverride(null);
+    clientMock.data.mockReset();
+  });
+
+  it("learning.weekly=false 传到 planbook 的周模型", async () => {
+    const hook = render(input({ learning: { weekly: false } }));
+    await settle();
+    expect(hook.current().panelProps.week?.weekly).toBe(false);
+  });
+});
