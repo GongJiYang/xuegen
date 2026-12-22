@@ -34,7 +34,7 @@ function messagesOf(): ChatMessage[] {
 
 function renderThread(learning: Record<string, boolean>, send: ReturnType<typeof vi.fn>): void {
   render(
-    <LearningContext.Provider value={learning}>
+    <LearningContext.Provider value={{ settings: learning, set: vi.fn() }}>
       <AskContext.Provider value={{ messages: [], answer: vi.fn(), send }}>
         <Thread
           termReader={null}

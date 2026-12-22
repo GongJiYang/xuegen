@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { LEARNING_FLOW } from "./flow.js";
 import {
   LEARNING_OPTIONS,
+  learningPreview,
   learningPrompt,
   learningValue,
   normalizeLearning,
@@ -285,6 +286,49 @@ describe("learningPrompt", () => {
         header,
         "- 自己读的书一段最多 15 页。",
         "- 书房每天合计最多 55 页。",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("learningPreview", () => {
+  const header = "用户的学习设定（优先于技能里的默认做法；用户当场说的、这一科的「讲解偏好」更优先）：";
+
+  it("没改会影响讲课的设定时返回 null", () => {
+    expect(learningPreview(normalizeLearning({}))).toBeNull();
+    expect(learningPreview(normalizeLearning({ review: false, ahead: false }))).toBeNull();
+  });
+
+  it("不分角色，按表顺序列出所有会说的话", () => {
+    const settings = normalizeLearning({
+      depth: "deep",
+      afterRead: true,
+      weeklyCount: "many",
+      digest: "long",
+      segmentPages: 25,
+      dailyPages: 40,
+    });
+    expect(learningPreview(settings)).toBe(
+      [
+        header,
+        "- 讲解往深里走：补上推导、边界情况和反例。",
+        "- 收课时把今天讲到的原书页写进课后读。",
+        "- 周核实出 4–5 道题。",
+        "- 代读要点写详细，每栏展开讲。",
+        "- 自己读的书一段最多 25 页。",
+        "- 书房每天合计最多 40 页。",
+      ].join("\n"),
+    );
+  });
+
+  it("周核实关着时不列周核实出几道题", () => {
+    const settings = normalizeLearning({ weekly: false, weeklyCount: "few", offerCards: false, cardCount: "many" });
+    expect(learningPreview(settings)).toBe(
+      [
+        header,
+        "- 收课后不提议做卡。",
+        "- 一节课做 10–20 张卡。",
+        "- 不安排周核实，也不提醒。",
       ].join("\n"),
     );
   });

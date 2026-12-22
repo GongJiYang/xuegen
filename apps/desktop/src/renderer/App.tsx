@@ -14,7 +14,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useChat } from "./core/chat/useChat.js";
 import { MessageRenderer } from "./core/chat/message-renderer.js";
 import { useSettings } from "./core/settings/use-settings.js";
-import { LearningContext } from "./core/settings/learning-context.js";
+import { LearningProvider } from "./core/settings/learning-context.js";
 import { useBodyScaleShortcuts } from "./core/settings/use-body-scale-shortcuts.js";
 import { useDocumentAppearance } from "./core/settings/use-document-appearance.js";
 import { useCourses } from "./core/board/use-courses.js";
@@ -388,7 +388,7 @@ export function App() {
   };
 
   return (
-    <LearningContext.Provider value={settings.learning}>
+    <LearningProvider settings={settings.learning} update={update}>
       <Shell {...shellProps} />
       {editingDay && (
         <DayEditor
@@ -405,6 +405,6 @@ export function App() {
           onCancel={() => setEditingDay(null)}
         />
       )}
-    </LearningContext.Provider>
+    </LearningProvider>
   );
 }

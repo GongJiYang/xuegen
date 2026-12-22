@@ -165,7 +165,7 @@ describe("Bear 日历 panel", () => {
 describe("Bear 日历 panel — 周核实关着", () => {
   it("整合日详情不写周核实，月视图图例也不提周核实", () => {
     const { container } = render(
-      <LearningContext.Provider value={{ weekly: false }}>
+      <LearningContext.Provider value={{ settings: { weekly: false }, set: vi.fn() }}>
         <CalendarPanel {...baseProps({ selected: "2026-11-06" })} />
       </LearningContext.Provider>,
     );

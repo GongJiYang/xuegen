@@ -192,7 +192,7 @@ describe("Bear 今天 panel — 周核实关着", () => {
       overdue: [],
     };
     const { container } = render(
-      <LearningContext.Provider value={{ weekly: false }}>
+      <LearningContext.Provider value={{ settings: { weekly: false }, set: vi.fn() }}>
         <TodayPanel {...baseProps({ cycleToday: { status: "ready", value: friday } })} />
       </LearningContext.Provider>,
     );

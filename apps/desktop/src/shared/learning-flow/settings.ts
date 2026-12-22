@@ -71,18 +71,26 @@ function sayOf(option: LearningOptionDef, value: string | number | boolean): str
   return option.say(value);
 }
 
-export function learningPrompt(
-  settings: LearningSettings,
-  roleKind: LearningPromptRole,
-): string | null {
-  if (roleKind === "domain") return null;
+function promptOf(settings: LearningSettings, keep: (option: LearningOptionDef) => boolean): string | null {
   const lines: string[] = [];
   for (const option of LEARNING_OPTIONS) {
-    if (!option.roles.includes(roleKind)) continue;
+    if (!keep(option)) continue;
     if (option.key === "weeklyCount" && !learningValue(settings, "weekly")) continue;
     const say = sayOf(option, learningValue(settings, option.key));
     if (say !== null && say !== "") lines.push(`- ${say}`);
   }
   if (lines.length === 0) return null;
   return `${PROMPT_HEADER}\n${lines.join("\n")}`;
+}
+
+export function learningPrompt(
+  settings: LearningSettings,
+  roleKind: LearningPromptRole,
+): string | null {
+  if (roleKind === "domain") return null;
+  return promptOf(settings, (option) => option.roles.includes(roleKind));
+}
+
+export function learningPreview(settings: LearningSettings): string | null {
+  return promptOf(settings, () => true);
 }

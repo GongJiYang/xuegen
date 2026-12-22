@@ -13,6 +13,7 @@ import { useTrash } from "../../core/nav/use-trash.js";
 import { useFollowSession } from "../../core/nav/use-follow-session.js";
 import { strings } from "../../core/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
+import { learningStrings } from "../../core/learning/strings.js";
 import { BearSidebar } from "./sidebar.js";
 import { Shell } from "./shell.js";
 import { NavSectionContext } from "./nav-section.js";
@@ -39,6 +40,7 @@ const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   routine: navStrings.routine,
   subject: "",
   trash: "回收站",
+  learning: learningStrings.title,
 };
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
