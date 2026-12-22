@@ -146,7 +146,7 @@ export function SessionsButton({
         </PopoverTrigger>
       )}
       <PopoverPortal>
-        <PopoverContent className="bear-sessions" align="start" sideOffset={6}>
+        <PopoverContent className="bear-pop bear-sessions" align="start" sideOffset={6}>
           <div className="bear-sessions-head">
             <span className="bear-sessions-title">{strings.sessions.title}</span>
             <button type="button" className="bear-link bear-link--md bear-sessions-new" onClick={sessions.onNew}>

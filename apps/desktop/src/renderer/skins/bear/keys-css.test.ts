@@ -14,7 +14,7 @@ const REQUIRED = [
   '[data-skin="bear"] .bear-keys .bear-keys-input',
   '[data-skin="bear"] .bear-keys .bear-keys-seg button',
   '[data-skin="bear"] .bear-keys .bear-keys-add',
-  '[data-skin="bear"] .bear-menu .bear-menu-manage',
+  '[data-skin="bear"] .bear-menu-item--accent',
 ];
 
 describe("bear keys CSS specificity", () => {

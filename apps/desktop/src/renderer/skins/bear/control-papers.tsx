@@ -142,7 +142,7 @@ export function AddPaper({ onAsk }: { onAsk: ControlPanelProps["onAsk"] }) {
     if (event.key === "Escape") close();
   };
   return (
-    <div className="bear-cp-addbook" role="dialog" aria-label={s.formPaperTitle}>
+    <div className="bear-pop bear-cp-addbook" role="dialog" aria-label={s.formPaperTitle}>
       <p className="bear-cp-addbook-h">{s.formPaperTitle}</p>
       <div className="bear-cp-addbook-grid">
         <label htmlFor="bear-addpaper-link">{s.formPaperLink}</label>

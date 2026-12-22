@@ -161,7 +161,7 @@ export function LessonMenuButton({ row, rows, menu, busy }: LessonMenuButtonProp
                 <small>{m.moveSub}</small>
               </span>
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bear-lm-sep" />
+            <DropdownMenuSeparator className="bear-menu-sep" />
             <DropdownMenuItem onSelect={() => menu.onAsk(first)}>
               <span className="bear-lm-item">
                 <b>{m.ask}</b>

@@ -113,7 +113,7 @@ export function ModelChip(): ReactElement | null {
           {onManage !== undefined ? (
             <>
               <DropdownMenuSeparator className="bear-menu-sep" />
-              <DropdownMenuItem className="bear-menu-manage" onSelect={() => onManage()}>
+              <DropdownMenuItem className="bear-menu-item--accent" onSelect={() => onManage()}>
                 <Check on={false} />
                 {keysStrings.menuManage}
               </DropdownMenuItem>

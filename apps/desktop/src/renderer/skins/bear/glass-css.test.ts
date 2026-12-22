@@ -18,12 +18,8 @@ const GLASS_SELECTORS = [
   '[data-skin="bear"] .bear-dlg',
   '[data-skin="bear"] .bear-daydlg',
   '[data-skin="bear"] .bear-reader',
-  '[data-skin="bear"] .bear-cp-addbook',
   '[data-skin="bear"] .bear-pop',
   '[data-skin="bear"] .bear-menu',
-  '[data-skin="bear"] .bear-submenu',
-  '[data-skin="bear"] .bear-slash',
-  '[data-skin="bear"] .bear-sessions',
 ];
 
 const SCRIM_SELECTORS = [
@@ -57,7 +53,7 @@ describe("半透明弹窗（glass-1208 A）", () => {
     expect(CSS).toContain(MEDIA);
   });
 
-  it("10 个弹窗 / 菜单面都是 82% 卡片底色 + 24px 磨砂", () => {
+  it("5 个弹窗 / 菜单面都是 82% 卡片底色 + 24px 磨砂", () => {
     const bodies = bodiesBySelector(mediaBlock());
     for (const selector of GLASS_SELECTORS) {
       const body = bodies.get(selector);

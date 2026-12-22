@@ -262,14 +262,14 @@ export function CanvasView({
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
           </button>
           <span className="bear-canvas-zoom">
-            <button type="button" aria-label={canvasStrings.zoomOut} onClick={() => zoomCanvas(live, viewportRef, 1 / 1.2)}>
+            <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomOut} onClick={() => zoomCanvas(live, viewportRef, 1 / 1.2)}>
               −
             </button>
             <span>{Math.round(live.committed.scale * 100)}%</span>
-            <button type="button" aria-label={canvasStrings.zoomIn} onClick={() => zoomCanvas(live, viewportRef, 1.2)}>
+            <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={() => zoomCanvas(live, viewportRef, 1.2)}>
               ＋
             </button>
-            <button type="button" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes)}>
+            <button type="button" className="bear-float-btn" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes)}>
               {canvasStrings.fitAll}
             </button>
           </span>

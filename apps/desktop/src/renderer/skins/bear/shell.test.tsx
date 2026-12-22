@@ -144,7 +144,9 @@ describe("Bear Shell", () => {
     render(<Shell {...baseProps({ contextUsage })} />);
     await userEvent.click(screen.getByRole("button", { name: contextUsage.label }));
     expect(await screen.findByText(contextUsage.detail)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: strings.chat.compactNow }));
+    const compact = screen.getByRole("button", { name: strings.chat.compactNow });
+    expect(compact.classList.contains("bear-link")).toBe(true);
+    await userEvent.click(compact);
     expect(onCompact).toHaveBeenCalledTimes(1);
   });
 

@@ -128,7 +128,7 @@ export function CanvasSelectionTool({
 
   return (
     <div
-      className="bear-canvas-float bear-canvas-sel-tool"
+      className="bear-float bear-canvas-float bear-canvas-sel-tool"
       style={{ left: selection.x, top: selection.y }}
     >
       {asking ? (
@@ -152,10 +152,10 @@ export function CanvasSelectionTool({
         />
       ) : (
         <>
-          <button type="button" className="t" onClick={createNote}>
+          <button type="button" className="bear-float-btn" onClick={createNote}>
             {canvasStrings.selNote}
           </button>
-          <button type="button" className="t" onClick={() => setAsking(true)}>
+          <button type="button" className="bear-float-btn" onClick={() => setAsking(true)}>
             {canvasStrings.selAsk}
           </button>
         </>
