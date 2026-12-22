@@ -953,15 +953,6 @@
   border-bottom: 1px solid var(--ink);
 }
 
-/* Keyboard focus: a 2px accent-11 ring (≥ 3:1 on every background step). */
-[data-skin="bear"] :focus-visible {
-  outline: 2px solid var(--accent-11);
-  outline-offset: 2px;
-  border-radius: var(--r-1);
-}
-[data-skin="bear"] :focus:not(:focus-visible) {
-  outline: none;
-}
 /* ── 今天 / 总进度 (BE-2) ───────────────────────────────────────────────── */
 
 [data-skin="bear"] .bear-tabpanels .bear-section {

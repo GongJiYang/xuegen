@@ -149,6 +149,21 @@ describe("bear floats, menus and popovers in CSS", () => {
     expect(float).not.toContain("backdrop-filter");
   });
 
+  it("moves the global keyboard focus rules into the base reset", () => {
+    const base = readBearBaseCss();
+    expect(SKIN).not.toContain(`${PREFIX}:focus-visible {`);
+    expect(SKIN).not.toContain(`${PREFIX}:focus:not(:focus-visible)`);
+    const focusIndex = base.indexOf(`${PREFIX}:focus-visible {`);
+    const buttonsIndex = base.indexOf("/* 基础件 · 按钮 */");
+    expect(focusIndex).toBeGreaterThan(-1);
+    expect(buttonsIndex).toBeGreaterThan(focusIndex);
+    const focus = rule(BASE_RULES, `${PREFIX}:focus-visible`);
+    expect(focus).toContain("outline: 2px solid var(--accent-11)");
+    expect(focus).toContain("outline-offset: 2px");
+    expect(focus).toContain("border-radius: var(--r-1)");
+    expect(rule(BASE_RULES, `${PREFIX}:focus:not(:focus-visible)`)).toContain("outline: none");
+  });
+
   it("moves menus and popovers into base.css", () => {
     const shared = rule(BASE_RULES, `${PREFIX}.bear-menu`);
     expect(shared).toContain("border:1px solid var(--gray-6)");
@@ -180,13 +195,13 @@ describe("bear floats, menus and popovers in CSS", () => {
     expect(item).toContain("border-radius:6px");
     expect(item).toContain("color:var(--ink)");
     expect(item).toContain("cursor:default");
-    expect(item).toContain("outline:none");
+    expect(item).not.toContain("outline:none");
     expect(item).toContain("user-select:none");
     const roleItem = rule(
-      BASE,
+      BASE_RULES,
       `${PREFIX}.bear-menu :where([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])`,
     );
-    expect(roleItem).toBe(item);
+    expect(roleItem).toContain("outline:none");
 
     const sm = rule(BASE_RULES, `${PREFIX}.bear-menu-item--sm`);
     expect(sm).toContain("padding:4px 8px");
