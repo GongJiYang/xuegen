@@ -109,12 +109,14 @@
 
 | 意图 | Bear |
 |---|---|
-| `appear` | 透明度 0→1，120ms ease-out（新消息、通知） |
-| `confirm` | 文字颜色闪到 `--accent` 再回原色，200ms |
-| `busy` | 透明度 1↔0.55 循环，900ms |
-| `expand` / `collapse` | 交给 Animate UI accordion / dialog 自带的弹簧 |
-| `progress` | 进度条宽度过渡 240ms |
-| `alert` | 透明度闪一次，150ms，不抖动位移 |
+| `appear` | 透明度 0→1，160ms ease-out（新消息、通知） |
+| `confirm` | 文字颜色闪到 `--accent` 再回原色，220ms |
+| `busy` | 透明度 1↔0.45 循环，900ms |
+| `expand` / `collapse` | 交给 Animate UI accordion / dialog（`EXPAND` 用 220ms + `--ease-em`） |
+| `progress` | 进度条宽度过渡 400ms，`--ease-em` |
+| `alert` | 透明度闪一次，160ms，不抖动位移 |
+
+CSS 动效收成 9 个 keyframes（都在 `base.css`）：`bear-fade`、`bear-rise`、`bear-slide`、`bear-pop`、`bear-breathe`、`bear-shimmer`、`bear-grow`、`bear-flash`、`bear-spin`。时长分 4 档：`--dur-1` 120ms、`--dur-2` 160ms、`--dur-3` 220ms、`--dur-4` 400ms；曲线用 `--ease-out` 和 `--ease-em`（`cubic-bezier(0.2, 0.8, 0.2, 1)`）。`prefers-reduced-motion: reduce` 时由 `base.css` 一条规则统一关掉所有动画和过渡。JS 侧的时长与曲线在 `motion-tokens.ts`（`DUR`、`EASE_EM`），与 CSS 变量一致。
 
 `MotionPreset.run` 用 `motion` 的 `animate()` 实现，返回可取消的 handle。
 

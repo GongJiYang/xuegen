@@ -27,7 +27,7 @@
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   --r-1: 4px; --r-2: 8px; --r-3: 16px; --r-pill: 999px;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06); --shadow-2: 0 8px 24px rgb(0 0 0 / 0.12); --shadow-3: 0 16px 40px -12px rgb(0 0 0 / 0.35);
-  --dur-1: 120ms; --ease-out: ease-out;
+  --dur-1: 120ms; --dur-2: 160ms; --dur-3: 220ms; --dur-4: 400ms; --ease-out: ease-out; --ease-em: cubic-bezier(0.2, 0.8, 0.2, 1);
   --paper: var(--gray-1);
   --shell-bg: #ebebe8;
   --pane: #ffffff;
@@ -204,3 +204,18 @@
 [data-skin="bear"] .bear-dlg { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:46; box-sizing:border-box; width:min(640px, calc(100vw - 2 * var(--sp-5))); max-height:calc(100vh - 2 * var(--sp-6)); overflow:auto; padding:var(--sp-4) var(--sp-5); border:1px solid var(--gray-6); border-radius:var(--r-3); background:var(--card); box-shadow:var(--shadow-2); color:var(--ink); font-family:var(--font-ui); }
 [data-skin="bear"] .bear-dlg-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:var(--sp-3); }
 [data-skin="bear"] .bear-dlg-title { margin:0; font-size:var(--fs-4); line-height:var(--lh-4); font-weight:600; }
+
+/* 动画 */
+@keyframes bear-fade    { from { opacity:0; } to { opacity:1; } }
+@keyframes bear-rise    { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@keyframes bear-slide   { from { opacity:0; transform:translateX(32px); } to { opacity:1; transform:none; } }
+@keyframes bear-pop     { 0% { transform:scale(0.8); } 60% { transform:scale(1.12); } 100% { transform:scale(1); } }
+@keyframes bear-breathe { from { opacity:1; } to { opacity:0.45; } }
+@keyframes bear-shimmer { to { background-position:-200% 0; } }
+@keyframes bear-grow    { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes bear-flash   { from { background:color-mix(in srgb, var(--accent-9) 30%, transparent); } to { background:transparent; } }
+@keyframes bear-spin    { to { transform:rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skin="bear"] *, [data-skin="bear"] *::before, [data-skin="bear"] *::after { animation:none !important; transition:none !important; }
+}

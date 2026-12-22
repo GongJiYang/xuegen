@@ -27,13 +27,14 @@ import { ToolPanel } from "./tool-panel.js";
 import { SessionsButton } from "./sessions-popover.js";
 import { useTabShortcuts } from "./use-tab-shortcuts.js";
 import { useDark } from "./use-dark.js";
+import { DUR, EASE_EM } from "./motion-tokens.js";
 
 /** The paper colour the window should open with (anti-flash). */
 const BEAR_PAPER = "#fbfbfa";
 const BEAR_PAPER_DARK = "#161615";
 
 /** The drawer slides in from the right: one short tween, no flip, no spring. */
-const DRAWER_SLIDE = { type: "tween", duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
+const DRAWER_SLIDE = { type: "tween", duration: DUR.enter, ease: EASE_EM } as const;
 
 export function Shell(props: ShellProps) {
   const {

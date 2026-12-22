@@ -445,7 +445,7 @@
   border: 1px solid var(--rule);
   border-radius: 20px;
   background: var(--pane-2);
-  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-ccard:focus-within {
   background: var(--gray-4);
@@ -1066,7 +1066,7 @@
 [data-skin="bear"] .bear-meter-fill {
   height: 100%;
   background: var(--ink);
-  transition: width 240ms ease-out;
+  transition: width var(--dur-4) var(--ease-em);
 }
 [data-skin="bear"] .bear-course-body {
   overflow: hidden;
@@ -1133,7 +1133,7 @@
   padding: 0.1em 0;
   color: var(--soft);
   box-shadow: inset 0 -1px 0 transparent;
-  transition: color 120ms ease-out, box-shadow 120ms ease-out;
+  transition: color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-tabpanels .bear-seg-item[data-state="checked"] {
   color: var(--ink);
@@ -1204,7 +1204,7 @@
   border-radius: var(--r-2);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  transition: background 120ms ease-out;
+  transition: background var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-tabpanels .bear-mcal-day:hover {
   background: var(--code-bg);
@@ -1221,7 +1221,7 @@
   border-radius: 50%;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
-  transition: background 120ms ease-out, color 120ms ease-out;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-mcal-day.is-today .bear-mcal-num {
   background: none;
@@ -1786,15 +1786,9 @@
   margin: 0;
 }
 /* The in-progress line fades in on appear and out on leave; a changed label replays (batch-ui-fix3 C). */
-[data-skin="bear"] .bear-activity { animation: bear-activity-in 200ms ease-out both; }
-[data-skin="bear"] .bear-activity.is-leaving { animation: bear-activity-out 160ms ease-in both; }
-[data-skin="bear"] .bear-activity-label { display: inline-flex; animation: bear-fade-in 160ms ease-out both; }
-@keyframes bear-activity-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes bear-activity-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes bear-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  [data-skin="bear"] .bear-activity, [data-skin="bear"] .bear-activity.is-leaving, [data-skin="bear"] .bear-activity-label { animation: none; }
-}
+[data-skin="bear"] .bear-activity { animation: bear-rise var(--dur-3) var(--ease-em) both; }
+[data-skin="bear"] .bear-activity.is-leaving { animation: bear-fade var(--dur-2) var(--ease-out) reverse both; }
+[data-skin="bear"] .bear-activity-label { display: inline-flex; animation: bear-fade var(--dur-2) var(--ease-out) both; }
 /* Elapsed time / step count next to the in-progress line (batch-ui-fix2). */
 [data-skin="bear"] .bear-activity-meta {
   color: var(--gray-11);
@@ -4106,84 +4100,21 @@
    Micro-interactions only (bear.md §5): blocks rise in once when the panel
    mounts, paged weeks / months and a switched day fade in, a ticked box pops,
    progress bars grow. Everything sits behind the reduced-motion query. */
-@keyframes bear-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes bear-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes bear-pop {
-  0% {
-    transform: scale(0.8);
-  }
-  60% {
-    transform: scale(1.12);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes bear-breathe {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.45;
-  }
-}
-@keyframes bear-grow {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-@keyframes bear-flash {
-  from {
-    background: rgb(26 163 255 / 0.3);
-  }
-  to {
-    background: transparent;
-  }
-}
-@keyframes bear-slide {
-  from {
-    transform: translateX(32px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   [data-skin="bear"] .bear-pb-it.is-changed {
-    animation: bear-flash 1.6s ease-out 1;
+    animation: bear-flash 1.6s var(--ease-out) 1;
   }
   [data-skin="bear"] .bear-reader {
-    animation: bear-slide 220ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: bear-slide var(--dur-3) var(--ease-em) both;
   }
   [data-skin="bear"] .bear-feed-card:last-of-type {
-    animation: bear-rise 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: bear-rise var(--dur-3) var(--ease-em) both;
   }
   [data-skin="bear"] .bear-feed-dot {
-    animation: bear-breathe 0.9s ease-in-out infinite alternate;
+    animation: bear-breathe 900ms ease-in-out infinite alternate;
   }
   [data-skin="bear"] .bear-cp-block {
-    animation: bear-rise 320ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: bear-rise var(--dur-3) var(--ease-em) both;
     animation-delay: 120ms;
   }
   [data-skin="bear"] .bear-cp-block + .bear-cp-block {
@@ -4191,30 +4122,30 @@
   }
   [data-skin="bear"] .bear-cp-bar i {
     transform-origin: left center;
-    transition: width 400ms cubic-bezier(0.2, 0.7, 0.3, 1);
-    animation: bear-grow 520ms 200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    transition: width var(--dur-4) var(--ease-em);
+    animation: bear-grow var(--dur-4) 200ms var(--ease-em) both;
   }
 
   [data-skin="bear"] .bear-pb-week,
   [data-skin="bear"] .bear-pb-month,
   [data-skin="bear"] .bear-pb-daylist {
-    animation: bear-fade 220ms ease-out both;
+    animation: bear-fade var(--dur-2) var(--ease-out) both;
   }
   [data-skin="bear"] .bear-pb-cell {
-    transition: background 140ms ease-out;
+    transition: background var(--dur-1) var(--ease-out);
   }
 
   [data-skin="bear"] .bear-cc-rows li {
-    transition: color 200ms ease-out, opacity 200ms ease-out;
+    transition: color var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out);
   }
   [data-skin="bear"] .bear-cc-box {
-    transition: background 140ms ease-out, border-color 140ms ease-out;
+    transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
   }
   [data-skin="bear"] .bear-cc-box.is-on {
     animation: bear-pop 240ms cubic-bezier(0.3, 0.7, 0.4, 1.4);
   }
   [data-skin="bear"] .bear-stab {
-    transition: color 160ms ease-out, border-color 200ms ease-out;
+    transition: color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
   }
   [data-skin="bear"] .bear-stab-dot {
     animation: bear-breathe 900ms ease-in-out infinite alternate;
@@ -4493,7 +4424,7 @@
 [data-skin="bear"] .bear-ask-chip:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 1px; }
 /* 问答会话的空状态（.bear-ask-empty）已经说了能问什么，聊天区通用的「开始学习…」不再重复。 */
 [data-skin="bear"]:has(.bear-ask-empty) .bear-empty { display: none; }
-@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-ask-empty { animation: bear-fade-in 160ms ease-out; } }
+@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-ask-empty { animation: bear-fade var(--dur-2) var(--ease-out) both; } }
 
 /* 总控 v3 ①: the 领域 row — one chip per subject, opens its 领域 page. */
 [data-skin="bear"] .bear-ds-chips {
@@ -5048,8 +4979,7 @@
   [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 0; }
   [data-skin="bear"] .bear-study-slot > .bear-study { position:fixed; top:12px; right:12px; bottom:12px; width:420px; }
 }
-[data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1br); overflow:hidden; transition:width 160ms ease-out; }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side { transition:none; } }
+[data-skin="bear"] .bear-side { display:flex; flex-direction:column; min-height:0; padding:10px 8px; font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1br); overflow:hidden; transition:width var(--dur-2) var(--ease-out); }
 [data-skin="bear"] .bear-side-brand { display:flex; align-items:center; gap:var(--sp-2); padding:4px 6px 12px; }
 [data-skin="bear"] .bear-side-chrome { display:flex; gap:2px; padding:0 2px 4px; justify-content:flex-end; }
 [data-skin="bear"] .bear-side[data-collapsed] .bear-side-chrome { flex-direction:column; align-items:center; justify-content:center; }
@@ -5087,9 +5017,7 @@
 [data-skin="bear"] .bear-side-subtile:focus-visible { outline:2px solid var(--accent-9); outline-offset:1px; }
 [data-skin="bear"] .bear-side-subtile-dot { position:absolute; right:-2px; top:-2px; width:7px; height:7px; border-radius:50%; background:var(--accent-9); border:2px solid var(--shell-bg); }
 [data-skin="bear"] .bear-side-busy { font-size:var(--fs-1); color:var(--accent-11); flex:none; }
-[data-skin="bear"] .bear-side-pulse { width:6px; height:6px; margin-left:auto; flex:none; border-radius:var(--r-pill); background:var(--accent-9); animation:bear-side-pulse 1s ease-in-out infinite alternate; }
-@keyframes bear-side-pulse { from { opacity:.3; } to { opacity:1; } }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side-pulse { animation:none; } }
+[data-skin="bear"] .bear-side-pulse { width:6px; height:6px; margin-left:auto; flex:none; border-radius:var(--r-pill); background:var(--accent-9); animation:bear-breathe 900ms ease-in-out infinite alternate; }
 [data-skin="bear"] .bear-side-foot { flex:none; border-top:1px solid var(--hairline); padding-top:var(--sp-2); margin-top:6px; }
 
 /* 页面化（总控改版 2/7）：侧栏页占满中间，单块页不再三列挤着。 */
@@ -5136,9 +5064,8 @@
 [data-skin="bear"] .bear-today-strip-open { margin-left:auto; color:var(--accent-11); white-space:nowrap; }
 /* 展开：今日卡贴在今日条下面浮起 */
 [data-skin="bear"] .bear-today-card[data-floating] { position:sticky; top:calc(var(--sp-2) + 46px); z-index:3; max-height:60vh; overflow-y:auto; box-shadow:0 -6px 0 0 var(--pane), var(--shadow-2); }
-[data-skin="bear"] .bear-pane:has(.bear-today-card[data-floating]) > :not(.bear-today-card):not(.bear-today-strip) { opacity:0.45; pointer-events:none; transition:opacity 120ms; }
+[data-skin="bear"] .bear-pane:has(.bear-today-card[data-floating]) > :not(.bear-today-card):not(.bear-today-strip) { opacity:0.45; pointer-events:none; transition:opacity var(--dur-1) var(--ease-out); }
 [data-skin="bear"] .bear-today-sentinel { height:0; }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-pane:has(.bear-today-card[data-floating]) > * { transition:none; } }
 
 /* 今天页里原来右栏「动态」的折叠行。 */
 [data-skin="bear"] .bear-change-row { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); margin:var(--sp-2) 0 var(--sp-3); }
@@ -5165,7 +5092,7 @@
 [data-skin="bear"] .bear-side-folder-input { display:block; box-sizing:border-box; width:100%; margin:6px 0; }
 [data-skin="bear"] .bear-side-folder[data-drop="true"] { background:var(--accent-3); border-radius:var(--r-2); }
 [data-skin="bear"] .bear-side-folder-head { font-weight:600; font-size:var(--fs-1b); }
-[data-skin="bear"] .bear-side-caret { color:var(--faint); transition:transform 120ms ease-out; }
+[data-skin="bear"] .bear-side-caret { color:var(--faint); transition:transform var(--dur-1) var(--ease-out); }
 [data-skin="bear"] .bear-side-caret:not([data-open]) { transform:rotate(-90deg); }
 [data-skin="bear"] .bear-side-folder-kids { margin-left:15px; border-left:1px solid var(--hairline); padding-left:6px; }
 [data-skin="bear"] .bear-side-sub { padding-left:6px; height:28px; font-size:var(--fs-1); color:var(--soft); gap:6px; }
@@ -5205,7 +5132,6 @@
 [data-skin="bear"] .bear-side-minor .bear-side-caret svg { width:12px; height:12px; }
 [data-skin="bear"] .bear-side-minor .bear-side-trash { font-weight:400; font-size:var(--fs-1); color:var(--soft); padding-left:26px; }
 [data-skin="bear"] .bear-side-minor .bear-side-trash.is-on { color:var(--ink); background:var(--side-hi); }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-side-caret { transition:none; } }
 
 [data-skin="bear"] .bear-exercise-status { display:flex; align-items:center; gap:var(--sp-3); font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); margin-top:var(--sp-1); }
 [data-skin="bear"] .bear-exercise-go { min-height:24px; }
@@ -5564,9 +5490,7 @@
 [data-skin="bear"] .bear-ri-file { display:flex; align-items:center; gap:12px; margin:14px 24px 0; }
 [data-skin="bear"] .bear-ri-ic { width:34px; height:40px; border-radius:var(--r-2); background:var(--gray-5); display:flex; align-items:center; justify-content:center; font-size:var(--fs-1); font-style:normal; color:var(--soft); }
 [data-skin="bear"] .bear-ri-prog { margin:10px 24px 0; font-size:var(--fs-1b); color:var(--soft); }
-[data-skin="bear"] .bear-ri-prog > i { display:block; height:4px; margin-top:6px; border-radius:var(--r-pill); background:var(--accent-9); opacity:.6; animation:bear-ri-pulse 1.2s ease-in-out infinite alternate; }
-@keyframes bear-ri-pulse { from { opacity:.25; } to { opacity:.8; } }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-ri-prog > i { animation:none; } }
+[data-skin="bear"] .bear-ri-prog > i { display:block; height:4px; margin-top:6px; border-radius:var(--r-pill); background:var(--accent-9); opacity:.6; animation:bear-breathe 900ms ease-in-out infinite alternate; }
 [data-skin="bear"] .bear-ri-error { margin:10px 24px 0; font-size:var(--fs-1b); color:var(--warn-text); }
 [data-skin="bear"] .bear-ri-foot { display:flex; align-items:center; gap:10px; margin-top:14px; padding:14px 24px; border-top:1px solid var(--hairline); }
 [data-skin="bear"] .bear-ri-note { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); }
@@ -5678,12 +5602,9 @@
 
 /* 回答里还没收完的表格 / 公式 / 图：固定高度占位，收完一次换成成品（#172）。 */
 [data-skin="bear"] .bear-pending { height: 96px; margin: 0.4em 0 0.9em; border-radius: var(--r-2); display: flex; align-items: center; justify-content: center; font-family: var(--font-ui); font-size: var(--fs-1); color: var(--soft);
-  background: linear-gradient(90deg, var(--gray-2), var(--gray-4), var(--gray-2)); background-size: 200% 100%; animation: bear-pending-shimmer 1.4s linear infinite; }
-@keyframes bear-pending-shimmer { to { background-position: -200% 0; } }
+  background: linear-gradient(90deg, var(--gray-2), var(--gray-4), var(--gray-2)); background-size: 200% 100%; animation: bear-shimmer 1.2s linear infinite; }
 /* 新段落淡入：只作用于正在写的回答里新插入的元素；已显示的不重播。 */
-[data-skin="bear"] .bear-answer[data-streaming] :is(p, li, table, pre, .bear-pending, .katex-display, .bear-mermaid) { animation: bear-seg-in 120ms ease-out both; }
-@keyframes bear-seg-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-pending, [data-skin="bear"] .bear-answer[data-streaming] * { animation: none !important; } }
+[data-skin="bear"] .bear-answer[data-streaming] :is(p, li, table, pre, .bear-pending, .katex-display, .bear-mermaid) { animation: bear-fade var(--dur-2) var(--ease-out) both; }
 /* 活动行步骤卡（#173）：一行标签 + 用时，有流程时下面一排进度格。 */
 [data-skin="bear"] .bear-activity-row {
   display: flex;
@@ -5715,15 +5636,7 @@
 [data-skin="bear"] .bear-activity-steps li[data-state="cur"] {
   background: linear-gradient(90deg, var(--accent-9), var(--accent-3));
   background-size: 200% 100%;
-  animation: bear-steps-shimmer 1.2s linear infinite;
-}
-@keyframes bear-steps-shimmer {
-  to { background-position: -200% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-skin="bear"] .bear-activity-steps li[data-state="cur"] {
-    animation: none;
-  }
+  animation: bear-shimmer 1.2s linear infinite;
 }
 
 /* 改动记录弹框（history-1118 B/C，⋯ 菜单入口） */
@@ -5942,26 +5855,23 @@
 [data-skin="bear"] .bear-article-review[data-state="doubt"] { color: var(--warn-text); }
 [data-skin="bear"] .bear-article-review[data-state="failed"] { color: var(--danger); }
 [data-skin="bear"] .bear-article-review[data-state="checking"] { display: inline-flex; align-items: center; gap: 6px; }
-[data-skin="bear"] .bear-spin { display: inline-block; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-9) 25%, transparent); border-top-color: var(--accent-9); animation: bear-spin 0.7s linear infinite; }
-@keyframes bear-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-spin { animation: none; } }
+[data-skin="bear"] .bear-spin { display: inline-block; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-9) 25%, transparent); border-top-color: var(--accent-9); animation: bear-spin 700ms linear infinite; }
 [data-skin="bear"] .bear-article-title { margin: var(--sp-2) 0 var(--sp-3); }
 [data-skin="bear"] .bear-article-doubt { margin: var(--sp-3) 0; font-size: var(--fs-2); line-height: var(--lh-2); overflow: hidden; }
 [data-skin="bear"] .bear-article-doubt-item + .bear-article-doubt-item { margin-top: 8px; }
 [data-skin="bear"] .bear-article-doubt-actions { display: flex; gap: 12px; justify-content: flex-end; align-items: center; margin-top: 8px; }
 [data-skin="bear"] .bear-body .bear-article-title::before { content: none; }
-[data-skin="bear"] .bear-article-p { position: relative; border-radius: var(--r-2); transition: background-color 120ms linear; }
+[data-skin="bear"] .bear-article-p { position: relative; border-radius: var(--r-2); transition: background-color var(--dur-1) var(--ease-out); }
 [data-skin="bear"] .bear-article-p:hover, [data-skin="bear"] .bear-article-p:focus-visible { background: color-mix(in srgb, var(--accent-9) 6%, transparent); }
 [data-skin="bear"] .bear-article-p:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; }
 [data-skin="bear"] .bear-article-p::before { content: ""; position: absolute; left: -12px; top: 0; bottom: 0; width: 2px; background: var(--accent-9); transform: scaleY(0); transform-origin: top; }
 [data-skin="bear"] .bear-article-p[data-asked]::before { transform: scaleY(1); }
-[data-skin="bear"] .bear-article-p-ask { position: absolute; right: -8px; top: 0; transform: translateX(100%); opacity: 0; transition: opacity 120ms linear; }
+[data-skin="bear"] .bear-article-p-ask { position: absolute; right: -8px; top: 0; transform: translateX(100%); opacity: 0; transition: opacity var(--dur-1) var(--ease-out); }
 [data-skin="bear"] .bear-article-p:hover .bear-article-p-ask, [data-skin="bear"] .bear-article-p:focus-visible .bear-article-p-ask, [data-skin="bear"] .bear-article-p:focus-within .bear-article-p-ask { opacity: 1; }
 [data-skin="bear"] .bear-article-p[data-asked] .bear-article-p-ask { top: 28px; }
 [data-skin="bear"] .bear-article-p-mark { position: absolute; right: -8px; top: 0; transform: translateX(100%); border-color: var(--accent-9); color: var(--accent-11); background: var(--pane); cursor: pointer; }
 [data-skin="bear"] .bear-article-p + .bear-article-p { margin-top: var(--sp-3); }
-@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-article-p::before { transition: transform 180ms ease-out; } }
-@media (prefers-reduced-motion: reduce) { [data-skin="bear"] .bear-article-p, [data-skin="bear"] .bear-article-p-ask { transition: none; } }
+@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-article-p::before { transition: transform var(--dur-2) var(--ease-out); } }
 [data-skin="bear"] .bear-article-check { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-left: 3px solid var(--accent-9); background: var(--accent-3); border-radius: 0 var(--r-2) var(--r-2) 0; }
 [data-skin="bear"] .bear-article-check-label { display: block; color: var(--accent-11); margin-bottom: 4px; font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-article-check-input { width: 100%; margin-top: var(--sp-3); resize: vertical; box-sizing: border-box; }
@@ -5993,8 +5903,7 @@
 [data-skin="bear"] .bear-article-pane-error { color: var(--danger); }
 [data-skin="bear"] .bear-article-booknav { display: flex; justify-content: space-between; margin-top: var(--sp-3); }
 [data-skin="bear"] .bear-article-booknav button:disabled { opacity: 0.4; cursor: default; }
-@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-article-pane-body { transition: opacity 120ms linear; } [data-skin="bear"] .bear-article-pane[data-spine] .bear-article-spine { animation: bear-spine-in 120ms linear; } }
-@keyframes bear-spine-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { [data-skin="bear"] .bear-article-pane-body { transition: opacity var(--dur-1) var(--ease-out); } [data-skin="bear"] .bear-article-pane[data-spine] .bear-article-spine { animation: bear-fade var(--dur-2) var(--ease-out) both; } }
 @media (max-width: 999px) { [data-skin="bear"] .bear-article-stack { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 92vw); max-width: min(440px, 92vw); height: auto; z-index: 30; } }
 [data-skin="bear"] .bear-lv-list { display: flex; flex-direction: column; gap: 6px; }
 [data-skin="bear"] .bear-lv-item { display: grid; grid-template-columns: auto 1fr auto; column-gap: 10px; row-gap: 2px; align-items: baseline; cursor: pointer; }
@@ -6104,7 +6013,7 @@
   margin: 0 -8px 12px;
   padding: 2px 8px;
   border-radius: var(--r-2);
-  transition: background-color 120ms linear;
+  transition: background-color var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-node-p:hover {
   background: color-mix(in srgb, var(--accent-9) 8%, transparent);
@@ -6118,7 +6027,7 @@
   top: 0;
   transform: translateX(100%);
   opacity: 0;
-  transition: opacity 120ms linear;
+  transition: opacity var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-node-p:hover .bear-node-p-ask,
 [data-skin="bear"] .bear-node-p:focus-visible .bear-node-p-ask,
@@ -6314,13 +6223,6 @@
   line-height: var(--lh-2);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-skin="bear"] .bear-node-p,
-  [data-skin="bear"] .bear-node-p-ask {
-    transition: none;
-  }
-}
-
 [data-skin="bear"] .bear-body:has(> .bear-canvas) { overflow: hidden; padding: 0; position: relative; }
 [data-skin="bear"] .bear-canvas {
   position: absolute;
@@ -6360,7 +6262,7 @@
   border: 2px solid var(--accent-9);
   cursor: crosshair;
   opacity: 0;
-  transition: opacity 120ms;
+  transition: opacity var(--dur-1) var(--ease-out);
   z-index: 2;
 }
 [data-skin="bear"] .bear-canvas-handle[data-side="top"] { top: 0; left: 50%; transform: translate(-50%, -50%); }
@@ -6398,19 +6300,14 @@
 }
 [data-skin="bear"] .bear-canvas-zoom { display: inline-flex; align-items: center; gap: 2px; height: 28px; box-sizing: border-box; padding: 0 4px; border-radius: var(--r-2); background: var(--pane); border: 1px solid var(--rule); }
 [data-skin="bear"] .bear-canvas-zoom span { min-width: 44px; text-align: center; color: var(--gray-11); font-size: var(--fs-1); line-height: var(--lh-1); font-variant-numeric: tabular-nums; }
-[data-skin="bear"] .bear-node-sk { height: 12px; margin: 12px 40px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--pane-2), var(--rule), var(--pane-2)); background-size: 200% 100%; animation: bear-sk 1.2s linear infinite; }
+[data-skin="bear"] .bear-node-sk { height: 12px; margin: 12px 40px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--pane-2), var(--rule), var(--pane-2)); background-size: 200% 100%; animation: bear-shimmer 1.2s linear infinite; }
 [data-skin="bear"] .bear-node-sk[data-short] { width: 45%; }
 [data-skin="bear"] .bear-canvas-error,
 [data-skin="bear"] .bear-canvas-failure { position: absolute; left: 16px; bottom: 16px; z-index: 6; max-width: min(420px, calc(100% - 32px)); color: var(--gray-11); font-size: var(--fs-2); line-height: var(--lh-2); }
 [data-skin="bear"] .bear-canvas-ending { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 48px)); max-height: calc(100% - 120px); overflow: auto; z-index: 6; }
 [data-skin="bear"] .bear-canvas .bear-article-stack { position: absolute; top: 0; right: 0; bottom: 0; height: auto; z-index: 7; }
-@keyframes bear-sk { to { background-position: -200% 0; } }
-@keyframes bear-canvas-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  [data-skin="bear"] .bear-canvas-slot { animation: bear-canvas-in 220ms cubic-bezier(.2,.8,.2,1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-skin="bear"] .bear-node-sk { animation: none; }
+  [data-skin="bear"] .bear-canvas-slot { animation: bear-rise var(--dur-3) var(--ease-em); }
 }
 @media (min-width: 1000px) {
   [data-skin="bear"] .bear-canvas .bear-article-stack { width: max-content !important; max-width: 100%; }
@@ -6463,12 +6360,8 @@
 [data-skin="bear"] .bear-canvas-askto { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); margin: 0; color: var(--gray-11); font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); z-index: 8; pointer-events: none; white-space: nowrap; }
 [data-skin="bear"] .bear-canvas-slot[data-flash] { border-radius: var(--r-2); }
 [data-skin="bear"] .bear-canvas-slot[data-flash]::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-2); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-9) 25%, transparent); pointer-events: none; }
-@keyframes bear-canvas-flash {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  [data-skin="bear"] .bear-canvas-slot[data-flash]::after { animation: bear-canvas-flash 900ms ease-out; }
+  [data-skin="bear"] .bear-canvas-slot[data-flash]::after { animation: bear-fade 900ms var(--ease-out) reverse both; }
 }
 [data-skin="bear"] .bear-column:has(.bear-canvas) { position: relative; }
 [data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(600px, calc(100% - 320px)); max-width: none; margin: 0; padding: 0; z-index: 8; }

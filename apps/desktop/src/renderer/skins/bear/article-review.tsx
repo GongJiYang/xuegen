@@ -5,9 +5,10 @@ import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ReviewState } from "../../core/lesson-article/use-reviews.js";
+import { DUR, EASE_EM } from "./motion-tokens.js";
 
-const DOUBT_TRANSITION: Transition = { type: "tween", duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
-const OK_TRANSITION: Transition = { type: "tween", duration: 0.18, ease: [0.2, 0.8, 0.2, 1] };
+const DOUBT_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
+const OK_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 
 function reviewLabel(review: LessonReview): string {
   switch (review.verdict) {

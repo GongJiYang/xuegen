@@ -5,10 +5,11 @@ import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { paneLinkKey, termClickTarget, useOpenTermLinks } from "./article-links.js";
 import { BookPaneBody, CardPaneBody, PaneBacklinks, TermPaneBody } from "./article-pane-bodies.js";
+import { DUR, EASE_EM } from "./motion-tokens.js";
 
-const OPEN_TRANSITION: Transition = { duration: 0.26, ease: [0.2, 0.8, 0.2, 1] };
-const SLIDE_TRANSITION: Transition = { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] };
-const EXIT_TRANSITION: Transition = { duration: 0.12, ease: "linear" };
+const OPEN_TRANSITION: Transition = { duration: DUR.enter, ease: EASE_EM };
+const SLIDE_TRANSITION: Transition = { duration: DUR.enter, ease: EASE_EM };
+const EXIT_TRANSITION: Transition = { duration: DUR.fast, ease: "easeOut" };
 
 function PaneView({
   article,

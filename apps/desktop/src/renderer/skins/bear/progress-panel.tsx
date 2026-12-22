@@ -42,9 +42,10 @@ import { auxRows, courseCards, cycleView, routeView, type CourseCard } from "../
 import { CycleCard, RouteCard } from "./plan-top.js";
 import { PlanProgress } from "./plan-progress.js";
 import { todayKey } from "../../core/today.js";
+import { DUR, EASE_EM } from "./motion-tokens.js";
 
 /** Course rows open and close with one short tween. */
-const EXPAND: Transition = { type: "tween", duration: 0.18, ease: [0.22, 1, 0.36, 1] };
+const EXPAND: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 
 /** Today as `YYYY-MM-DD`, from the one clock (`XUEGEN_TODAY` applies). */
 const todayIso = todayKey;
