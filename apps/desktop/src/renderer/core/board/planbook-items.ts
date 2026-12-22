@@ -206,25 +206,28 @@ export function verifyDone(courses: CourseSummary[], slug: string, week: number 
  * today's spans only); a past 整合日 not known to be done stays plain ○ — it is
  * not a missed lesson.
  */
-export function verifyItems(input: PlanbookInput, date: string): PlanItem[] {
+export function verifyItems(input: PlanbookInput, date: string, weekly = true): PlanItem[] {
   const slot = slotOf(input.cycleMonths, date);
   if (slot?.type !== "整合") return [];
-  return [...mainCourseSlugs(input)].map((slug) => {
+  const items: PlanItem[] = [];
+  for (const slug of mainCourseSlugs(input)) {
     const name =
       input.cycleMonths.map((month) => month.names[slug]).find((value) => value !== undefined) ?? slug;
     const done = date <= input.today && verifyDone(input.courses, slug, slot.week);
+    if (!weekly && !done) continue;
     const started =
       date === input.today &&
       (input.studied ?? []).some((span) => span.slug === slug && span.action === "verify");
-    return {
+    items.push({
       lane: "main",
       text: strings.control.card.verifyRow(name),
       short: `${name} ${strings.actions.verify}`,
       mark: done ? "done" : started || date === input.today ? "now" : "plan",
       slug,
       id: null,
-    };
-  });
+    });
+  }
+  return items;
 }
 
 /** The slugs of the current cycle's main courses (overview first, roles as fallback). */
@@ -245,7 +248,8 @@ export function mainCourseSlugs(input: PlanbookInput): Set<string> {
 }
 
 /** 周核实 tasks of the main courses — the 「本周目标」 rows, each with its short name. */
-export function weekGoals(input: PlanbookInput): PlanWeek["goals"] {
+export function weekGoals(input: PlanbookInput, weekly = true): PlanWeek["goals"] {
+  if (!weekly) return [];
   const mains = mainCourseSlugs(input);
   const names = new Map<string, string>();
   for (const month of input.cycleMonths) {

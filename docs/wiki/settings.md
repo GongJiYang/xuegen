@@ -6,7 +6,7 @@ order: 90
 
 > 本页对应功能清单「技能与设置」一组；核对于 2026-12-15，代码提交 738dfe9。
 
-这一组是学根自己的设置：从「技能与设置」进 Anki 卡片、装哪些技能、总控显不显示「今天学过」、版本与更新检查、库检查、课上说过的讲解偏好，以及标题栏里的外观、字体、字号和专注模式。技能目录、检查结果和界面设置都落在本机的学根目录与 Wiki 库里，开关大多写进 `~/.xuegen/desktop.json`。
+这一组是学根自己的设置：从「技能与设置」进流程与设定、Anki 卡片、装哪些技能、总控显不显示「今天学过」、版本与更新检查、库检查、课上说过的讲解偏好，以及标题栏里的外观、字体、字号和专注模式。技能目录、检查结果和界面设置都落在本机的学根目录与 Wiki 库里，开关大多写进 `~/.xuegen/desktop.json`。
 
 ## 模型与密钥
 
@@ -28,6 +28,41 @@ order: 90
 
 **背后是谁**：界面 [bear/keys-section.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/keys-section.tsx)、[bear/keys-form.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/keys-form.tsx)；模型选单入口 [bear/composer-model.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/composer-model.tsx)、[bear/shell-with-sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell-with-sidebar.tsx)；界面逻辑 [core/keys/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/keys/)（`view.ts`、`strings.ts`、`use-key-sources.ts`、`use-key-form.ts`）；主进程 [main/keys/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/keys/)（`key-store.ts`、`models-file.ts`、`sources-meta.ts`、`probe.ts`、`migrate.ts`、`overview.ts`、`mcp-file.ts`、`keys-run.ts`、`electron-cipher.ts`）；agent 侧 [agent/keys-env.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/keys-env.ts)、[agent/secret-env.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/secret-env.ts)；协议 [shared/model-sources.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/model-sources.ts)；数据种类 `keys.overview`、`keys.test`、`keys.save`、`keys.remove`、`keys.migrate`、`keys.tavily`。
 **相关**：[对话区的模型与思考强度选择](/chat#模型与思考强度选择) · [功能清单的「技能与设置」一组](/FEATURES#技能与设置) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
+
+## 流程与设定
+
+**在哪、怎么用**：「技能与设置」弹框里「模型与密钥」下面一行「流程与设定」（`learningStrings.entry`），说明文字是当前摘要（`learningSummary`：「都是默认 · 关着：课后读」或「改了 N 项 · 关着：…」），右边「打开 →」（`learningStrings.open`）。点了先关掉设置弹框，再切到「流程与设定」页（`bear/learning-page.tsx`）；页面右上角「返回对话」回到原来的会话，不切回总控，也不动正在进行的会话。侧栏没有这一项的入口，专注模式里不显示这一行（`apps/desktop/src/renderer/skins/bear/skills-panel.tsx`、`shell-with-sidebar.tsx`）。
+**会发生什么**：页面顶部是标题「流程与设定」、说明「讲课的设定从下次打开会话起生效，其余马上生效」和「全部恢复默认」（没有改动时置灰，点了直接恢复，不弹确认）。下面两个页签：「常用」按讲课 / 收课与复习 / 读书三组列出 15 项，每行是标题、说明、改过才出现的「恢复」和控件；「整个流程」左边按五条道列出每一步（`学根做 · 可调` / `自动` / `学根做 · 已关`，改过的带蓝点），右边详情写做什么、靠什么、什么时候，有可调项就列控件。改任何一项都会马上写进设置；页面底部「学根会收到的话」由 `learningPreview` 拼出会发给模型的那几行，没改会影响讲课的设定时写「（没有改动会影响讲课的设定）」。
+
+15 项各一句：
+- **讲解深浅**（`depth`）：大白话 / 标准 / 深入，默认标准；改了会加一句讲解用词和推导深度。
+- **讲多细**（`length`）：精简 / 标准 / 展开，默认标准；控制每节写多长。
+- **今日要点**（`points`）：3–5 条 / 4–8 条 / 6–10 条，默认 4–8 条；开课时列几条术语。
+- **开场回忆题**（`recall`）：默认开；关了开课不出回忆题，直接开讲。
+- **想一想**（`think`）：默认开；关了学习卡不带每节末尾的小题。
+- **自动对照原书**（`review`）：默认开；关了学习卡写完不再自动对照原书。
+- **预先写好下一节**（`ahead`）：默认开；关了要自己点「生成下一节」才写。
+- **课后读**（`afterRead`）：默认关；开了收课时把今天讲到的原书页写进课后读。
+- **收课后提议做卡**（`offerCards`）：默认开；关了收课后不提议做卡，仍可打 `/制卡`。
+- **一节课做几张卡**（`cardCount`）：3–6 张 / 6–12 张 / 10–20 张，默认 6–12 张；「收课后提议做卡」关着时仍可调，只在你打 `/制卡` 时有用。
+- **周核实**（`weekly`）：默认开；关了不安排周核实也不提醒。
+- **周核实出几道题**（`weeklyCount`）：1 道 / 2–3 道 / 4–5 道，默认 2–3 道；「周核实」关着时置灰。
+- **代读要点写多长**（`digest`）：短 / 标准 / 详细，默认标准。
+- **自己读一段最多几页**（`segmentPages`）：10–40 页、每次 5 页，默认 20 页；排书时按这个切。
+- **每天读书最多几页**（`dailyPages`）：10–80 页、每次 5 页，默认 30 页；超过会提醒，不会拦。
+
+**规则与限制**：
+- 这里是全局设定；某一科自己的「讲解偏好」优先于这里，用户当场说的也优先（`skills/teach/SKILL.md`、`core/learning/view.ts`）。
+- 设定写进 `~/.xuegen/desktop.json` 的 `learning`，只保存和默认不同的项；改回默认就自动去掉（`normalizeLearning`，`apps/desktop/src/shared/learning-flow/settings.ts:31-52`）。写入用函数式更新，连续改几项不丢前一次（`core/settings/learning-context.ts` 的 `LearningProvider` / `useLearningControl`）。
+- `learningPrompt(settings, role)` 按会话角色只取该角色要听的话；`learningPreview(settings)` 不分角色按表顺序列出全部会对模型说的话，开头那句相同；`weekly` 关着时不列 `weeklyCount`。自动对照原书和预先写好下一节只是界面开关，不产生提示词（`apps/desktop/src/shared/learning-flow/settings.ts:92-126`）。
+- 依赖别的开关的项：`weeklyCount` 在 `weekly` 关着时说明改成「「周核实」已关，这项不起作用」并置灰；`cardCount` 在 `offerCards` 关着时说明改成「「收课后提议做卡」已关，只在你打 /制卡 时有用」，仍可调（`core/learning/view.ts` 的 `learningGroups`）。
+- 「整个流程」去掉 `minor` 的步骤；某一步的开关全关且没有别的可调项还有效时才算关掉（只关「开课」的回忆题不算关掉），关掉的格子带删除线（`flowLanes`、`shared/learning-flow/flow.json`）。
+- 页数用「− / ＋」按 5 页加减，到上下界置灰；三档用 `role="radiogroup"`，左右键切换；页签也支持左右键（`bear/learning-control.tsx`、`learning-page.tsx`）。
+- 文案都在 `core/learning/strings.ts`，组件里不写中文；视图模型 `learningGroups` / `flowLanes` / `learningSummary` 是纯函数（`core/learning/view.ts`）。窄于 900px 时流程详情落到格子下面，清单控件换行时靠左。
+- 入口依赖 `ShellNavContext` 的 `openLearning()`；没有这个上下文（专注模式、别的皮肤）就不显示这一行（`bear/skills-panel.tsx`、`bear/tiles-context.ts`）。
+
+**背后是谁**：入口 [bear/skills-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/skills-panel.tsx)、[bear/shell-with-sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell-with-sidebar.tsx)；页面 [bear/learning-page.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/learning-page.tsx)、[bear/learning-common.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/learning-common.tsx)、[bear/learning-flow-map.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/learning-flow-map.tsx)、[bear/learning-control.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/learning-control.tsx)；逻辑 [core/learning/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/learning/view.ts)、[core/learning/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/learning/strings.ts)、[core/settings/learning-context.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/settings/learning-context.ts)；设定表 [shared/learning-flow/settings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/learning-flow/settings.ts)、[learning-options.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/learning-flow/learning-options.ts)、[flow.json](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/learning-flow/flow.json)；数据是本地设置，无脚本。
+**相关**：[功能清单的「技能与设置」一组](/FEATURES#技能与设置) · [学习框架](/framework) · [课程会话](/course) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## Anki 卡片入口
 

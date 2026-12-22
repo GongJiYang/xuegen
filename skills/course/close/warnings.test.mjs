@@ -72,6 +72,15 @@ const rec = (id, done) => `### ${id}\n\n- 记一笔。\n- 完成：${done}\n\n`;
 const BASE_REC = rec("2026-11-09-01", "D1");
 const CLOSE_REC = `${rec("2026-11-10-01", "D2")}${rec("2026-11-16-01", "D3")}`;
 
+async function makeHome(desktop) {
+  const home = await mkdtemp(join(tmpdir(), "close-warnings-home-"));
+  if (desktop !== undefined) {
+    const text = typeof desktop === "string" ? desktop : JSON.stringify(desktop);
+    await writeFile(join(home, "desktop.json"), text, "utf8");
+  }
+  return home;
+}
+
 /** 临时小库：周期页（epp 是主课）、科目页、书页、index/log——check 的 e2e 需要。 */
 async function makeVault() {
   const root = await mkdtemp(join(tmpdir(), "close-warnings-"));
@@ -99,6 +108,7 @@ test("课后读提醒：主课新勾课次 + 链着书 + 课程页课后读没�
     book: "epp-book",
     baseCourseText: base,
     courseText: staged,
+    learning: { afterRead: true },
     ...over,
   });
   assert.deepEqual(closeWarnings(args()), [AFTER_READ, ARCHIVE]);
@@ -111,6 +121,21 @@ test("课后读提醒：主课新勾课次 + 链着书 + 课程页课后读没�
     [AFTER_READ, ARCHIVE],
     "基线已有这一节、没新行也提醒",
   );
+});
+
+test("课后读提醒：设定没开课后读不发；开了照旧发", () => {
+  const base = page(BASE_REC);
+  const staged = page(`${BASE_REC}${CLOSE_REC}`);
+  const args = (learning) => ({
+    isMain: true,
+    book: "epp-book",
+    baseCourseText: base,
+    courseText: staged,
+    learning,
+  });
+  assert.deepEqual(closeWarnings(args({})), [ARCHIVE], "没有这个键不发");
+  assert.deepEqual(closeWarnings(args({ afterRead: false })), [ARCHIVE], "关了不发");
+  assert.deepEqual(closeWarnings(args({ afterRead: true })), [AFTER_READ, ARCHIVE], "开了照旧提醒");
 });
 
 test("归档提醒：Learning Record 超 2 条 → 提醒；归档行不数、回到 2 条消失", () => {
@@ -126,7 +151,13 @@ test("周核实只写「完成：周核实Wn」时不算新勾课次：不提醒
   const base = page(BASE_REC);
   const staged = page(`${BASE_REC}${rec("2026-11-16-02", "周核实W6")}`);
   assert.deepEqual(
-    closeWarnings({ isMain: true, book: "epp-book", baseCourseText: base, courseText: staged }),
+    closeWarnings({
+      isMain: true,
+      book: "epp-book",
+      baseCourseText: base,
+      courseText: staged,
+      learning: { afterRead: true },
+    }),
     [],
   );
 });
@@ -134,41 +165,76 @@ test("周核实只写「完成：周核实Wn」时不算新勾课次：不提醒
 test("gatherCloseWarnings：本周期主课才发课后读提醒；日期在周期外只按记录数提醒", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
+  const home = await makeHome({ learning: { afterRead: true } });
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const env = { XUEGEN_HOME: home };
   const staging = join(f.root, "staging");
   await mkdir(join(staging, "wiki", "courses"), { recursive: true });
   const manifest = { kind: "close", vault: f.vault, slug: "epp", subject: "x", book: "epp-book", base: {} };
   await writeFile(join(staging, "wiki", "courses", "epp.md"), page(`${BASE_REC}${rec("2026-11-16-01", "D3")}`));
-  assert.deepEqual(await gatherCloseWarnings(staging, manifest, "2026-11-16"), [AFTER_READ]);
+  assert.deepEqual(await gatherCloseWarnings(staging, manifest, "2026-11-16", env), [AFTER_READ]);
   await writeFile(join(staging, "wiki", "courses", "epp.md"), page(`${BASE_REC}${CLOSE_REC}`));
   assert.deepEqual(
-    await gatherCloseWarnings(staging, manifest, "1999-01-01"),
+    await gatherCloseWarnings(staging, manifest, "1999-01-01", env),
     [ARCHIVE],
     "日期在周期外判不出主课：课后读提醒不发，归档提醒照发",
+  );
+});
+
+test("gatherCloseWarnings：没设定、关了、坏文件都不发课后读提醒", async (t) => {
+  const f = await makeVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const staging = join(f.root, "staging");
+  await mkdir(join(staging, "wiki", "courses"), { recursive: true });
+  const manifest = { kind: "close", vault: f.vault, slug: "epp", subject: "x", book: "epp-book", base: {} };
+  await writeFile(join(staging, "wiki", "courses", "epp.md"), page(`${BASE_REC}${rec("2026-11-16-01", "D3")}`));
+  const homes = [
+    await makeHome(),
+    await makeHome({ learning: {} }),
+    await makeHome({ learning: { afterRead: false } }),
+    await makeHome("{not json"),
+  ];
+  for (const home of homes) {
+    t.after(() => rm(home, { recursive: true, force: true }));
+    assert.deepEqual(
+      await gatherCloseWarnings(staging, manifest, "2026-11-16", { XUEGEN_HOME: home }),
+      [],
+    );
+  }
+  const on = await makeHome({ learning: { afterRead: true } });
+  t.after(() => rm(on, { recursive: true, force: true }));
+  assert.deepEqual(
+    await gatherCloseWarnings(staging, manifest, "2026-11-16", { XUEGEN_HOME: on }),
+    [AFTER_READ],
   );
 });
 
 test("check 端到端：两条提醒各一条；after-read / archive 后各自消失；ok 不受影响", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
+  const home = await makeHome({ learning: { afterRead: true } });
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const runClose = (args) =>
+    run(process.execPath, [CLOSE, ...args], { env: { ...process.env, XUEGEN_HOME: home } });
   const staged = JSON.parse(
-    (await run(process.execPath, [CLOSE, "stage", f.vault, "epp", "--workspace", f.ws, "--json"])).stdout,
+    (await runClose(["stage", f.vault, "epp", "--workspace", f.ws, "--json"])).stdout,
   ).staging;
   const check = async () =>
-    JSON.parse((await run(process.execPath, [CLOSE, "check", staged, "--json"])).stdout);
+    JSON.parse((await runClose(["check", staged, "--json"])).stdout);
   await writeFile(join(staged, "wiki", "courses", "epp.md"), page(`${BASE_REC}${CLOSE_REC}`));
   let out = await check();
   assert.equal(out.ok, true, JSON.stringify(out.problems));
   assert.deepEqual(out.warnings, [AFTER_READ, ARCHIVE]);
-  const plain = await run(process.execPath, [CLOSE, "check", staged]);
+  const plain = await runClose(["check", staged]);
   assert.match(plain.stdout, new RegExp(`^提醒：${AFTER_READ}$`, "m"));
   assert.match(plain.stdout, new RegExp(`^提醒：${ARCHIVE}$`, "m"));
-  await run(process.execPath, [
-    CLOSE, "after-read", staged, "--label", "§3", "--pages", "30–40", "--date", "2026-11-17", "--json",
+  await runClose([
+    "after-read", staged, "--label", "§3", "--pages", "30–40", "--date", "2026-11-17", "--json",
   ]);
   out = await check();
   assert.equal(out.ok, true, JSON.stringify(out.problems));
   assert.deepEqual(out.warnings, [ARCHIVE], "写了课后读，只剩归档提醒");
-  await run(process.execPath, [CLOSE, "archive", staged, "--json"]);
+  await runClose(["archive", staged, "--json"]);
   out = await check();
   assert.equal(out.ok, true, JSON.stringify(out.problems));
   assert.deepEqual(out.warnings, [], "归档后没有提醒");

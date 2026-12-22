@@ -306,6 +306,11 @@ export function hasAux(month: CycleMonth | null): boolean {
   return month ? Object.values(month.days).some((slot) => slot.aux !== null) : false;
 }
 
+export function cycleLegend(month: CycleMonth | null, weekly = true): string {
+  if (hasAux(month)) return weekly ? strings.plan.legendAux : strings.plan.legendAuxOff;
+  return strings.plan.legend(legendNames(month), weekly);
+}
+
 /** 「周一 · 周三」 for a subject of the current cycle, or "". */
 export function subjectDaysLine(overview: CycleOverview, subject: string): string {
   return strings.plan.days(overview.cycle?.subjectDays[subject] ?? []);

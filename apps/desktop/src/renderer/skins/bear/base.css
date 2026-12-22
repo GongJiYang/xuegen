@@ -132,6 +132,7 @@
 [data-skin="bear"] .bear-chip { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 10px; border-radius:var(--r-pill); border:1px solid var(--rule); background:none; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); white-space:nowrap; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
 [data-skin="bear"] button.bear-chip:not(:disabled):hover { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-chip.is-on, [data-skin="bear"] .bear-chip[aria-pressed="true"], [data-skin="bear"] .bear-chip[aria-selected="true"] { background:var(--accent-3); border-color:transparent; color:var(--accent-11); }
+[data-skin="bear"] button.bear-chip.is-on:not(:disabled):hover, [data-skin="bear"] button.bear-chip[aria-pressed="true"]:not(:disabled):hover, [data-skin="bear"] button.bear-chip[aria-selected="true"]:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }
 [data-skin="bear"] .bear-chip--quiet { border-color:transparent; background:var(--gray-3); }
 [data-skin="bear"] .bear-chip--accent { color:var(--accent-11); border-color:color-mix(in srgb, var(--accent-9) 45%, transparent); }
 [data-skin="bear"] button.bear-chip--accent:not(:disabled):hover { background:var(--accent-3); color:var(--accent-11); }
@@ -142,6 +143,13 @@
 [data-skin="bear"] .bear-tab { height:32px; padding:0 10px; margin-bottom:-1px; border-bottom:2px solid transparent; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1b); line-height:var(--lh-1b); white-space:nowrap; }
 [data-skin="bear"] .bear-tab:not(:disabled):hover { color:var(--ink); }
 [data-skin="bear"] .bear-tab[aria-selected="true"], [data-skin="bear"] .bear-tab.is-on { color:var(--ink); border-bottom-color:var(--ink); }
+
+/* 基础件 · 开关 */
+[data-skin="bear"] .bear-switch { position:relative; width:40px; height:24px; border-radius:var(--r-pill); background:var(--gray-7); transition:background var(--dur-1) var(--ease-out); }
+[data-skin="bear"] .bear-switch::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform var(--dur-2) var(--ease-em); }
+[data-skin="bear"] .bear-switch[aria-checked="true"] { background:var(--accent-9); }
+[data-skin="bear"] .bear-switch[aria-checked="true"]::after { transform:translateX(16px); }
+[data-skin="bear"] .bear-switch:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:var(--r-pill); }
 
 /* 基础件 · 文字链 */
 [data-skin="bear"] .bear-link { display:inline-flex; align-items:center; gap:4px; padding:0; border:0; background:none; color:var(--accent-11); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:500; white-space:nowrap; cursor:pointer; text-decoration:none; transition: color var(--dur-1) var(--ease-out); }

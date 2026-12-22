@@ -46,7 +46,7 @@ function WeekView({
     // Keyed by the week so paging re-mounts it and the fade-in replays.
     <div key={week.start} className="bear-pb-week">
       <div className="bear-pb-goals">
-        <section>
+        {week.weekly !== false && (<section>
           <p className="bear-pb-cap">{strings.planbook.goalsCaption}</p>
           {week.goals.length === 0 ? (
             <p className="bear-pb-goal is-empty">{strings.planbook.goalsEmpty}</p>
@@ -57,7 +57,7 @@ function WeekView({
               </p>
             ))
           )}
-        </section>
+        </section>)}
         <section>
           <p className="bear-pb-cap">{strings.planbook.reviewCaption}</p>
           <p className="bear-pb-goal is-empty">

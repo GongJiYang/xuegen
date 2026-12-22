@@ -18,13 +18,13 @@ function markerOf(text: string): string {
 }
 
 describe("scheduleWithToday", () => {
-  it("今天不在上课日时加进 days，其他属性不动", () => {
+  it("今天不在上课日时加进 days 并去掉结束日，其他属性不动", () => {
     const text = page("<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-20 -->");
 
     const result = scheduleWithToday(text, "2026-12-10");
 
     expect(markerOf(result)).toBe(
-      "<!-- xuegen:schedule:start rest=sun days=mon,wed,thu reviews=anki end=2026-12-20 -->",
+      "<!-- xuegen:schedule:start rest=sun days=mon,wed,thu reviews=anki -->",
     );
     expect(result.split("\n").filter((line) => line !== markerOf(result))).toEqual(
       text.split("\n").filter((line) => line !== markerOf(text)),
@@ -32,9 +32,20 @@ describe("scheduleWithToday", () => {
   });
 
   it("今天已经是上课日时原样返回", () => {
-    const text = page("<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-20 -->");
+    const text = page("<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki -->");
 
     expect(scheduleWithToday(text, "2026-12-09")).toBe(text);
+  });
+
+  it("今天已经是上课日但带结束日时只去掉结束日", () => {
+    const text = page("<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-20 -->");
+
+    const result = scheduleWithToday(text, "2026-12-09");
+
+    expect(markerOf(result)).toBe("<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki -->");
+    expect(result.split("\n").filter((line) => line !== markerOf(result))).toEqual(
+      text.split("\n").filter((line) => line !== markerOf(text)),
+    );
   });
 
   it("今天是休息日时取消休息并加进 days", () => {
@@ -65,6 +76,7 @@ describe("scheduleWithToday", () => {
     const result = scheduleWithToday(text, "2026-12-10");
 
     expect(markerOf(result)).toContain("days=mon,wed,thu");
+    expect(markerOf(result)).not.toContain("end=");
     const before = text.split("\n");
     const after = result.split("\n");
     expect(after).toHaveLength(before.length);

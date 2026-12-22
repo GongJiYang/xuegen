@@ -11,6 +11,8 @@ import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number
 import type { TodayPlanItem } from "../../core/today.js";
 import type { TodayPanelProps } from "../contract.js";
 import { cycleTodayView } from "../../core/board/cycle-today.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+import { learningValue } from "@shared/learning-flow/settings.js";
 import { strings } from "../../core/strings.js";
 import { CycleToday } from "./cycle-today.js";
 import { Rich } from "./rich.js";
@@ -65,6 +67,7 @@ export function TodayPanel({
   onVerifyCourse,
   onOpenControl,
 }: TodayPanelProps) {
+  const weekly = learningValue(useLearning(), "weekly");
   if (cycleToday.status === "loading") {
     return (
       <section className="bear-today" aria-label={strings.today.title}>
@@ -74,7 +77,7 @@ export function TodayPanel({
   }
   const cycleDay = cycleToday.status === "ready" ? cycleToday.value : null;
   const view = cycleDay
-    ? cycleTodayView(cycleDay, cycleTomorrow.status === "ready" ? cycleTomorrow.value : null)
+    ? cycleTodayView(cycleDay, cycleTomorrow.status === "ready" ? cycleTomorrow.value : null, weekly)
     : null;
   if (cycleDay && view) {
     return (

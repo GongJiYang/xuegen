@@ -47,7 +47,7 @@ function nextMessage(checks: CardChecks): string {
 /* eslint-disable react-hooks/refs */
 export function useArticle(
   messages: readonly ChatMessage[],
-  options?: { prefetch?: boolean },
+  options?: { prefetch?: boolean; review?: boolean },
 ): ArticleState {
   const cards = useMemo(() => articleCards(messages), [messages]);
   const [currentN, setCurrentN] = useState<number | null>(null);
@@ -65,7 +65,7 @@ export function useArticle(
   const sessionId = ask?.sessionId ?? null;
   const checks = useCardChecks(sessionKey);
   const asks = useLessonAsks(sessionKey, sessionId);
-  const reviews = useReviews(cards, sessionKey, sessionId);
+  const reviews = useReviews(cards, sessionKey, sessionId, options?.review !== false);
   const stack = useStack(sessionKey);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const switched = lastSessionKey !== sessionKey;

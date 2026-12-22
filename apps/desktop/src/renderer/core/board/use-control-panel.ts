@@ -65,6 +65,7 @@ export interface ControlPanelInput {
   shownDay: string | null;
   /** Today's `sessions.studied` spans (the 周核实 cells' 进行中). */
   studied: StudiedSpan[];
+  weekly?: boolean;
 }
 
 function readyValue<T>(state: AsyncState<T>): T | null {
@@ -73,15 +74,17 @@ function readyValue<T>(state: AsyncState<T>): T | null {
 
 export function useControlPanel(input: ControlPanelInput): ControlPanelData {
   const today = todayKey();
-  const day = usePlanbook("day", today, input.enabled, input.studied);
+  const weekly = input.weekly ?? true;
+  const day = usePlanbook("day", today, input.enabled, input.studied, weekly);
   // A clicked cell's day loads on its own; today's day keeps feeding the tiles.
   const other = usePlanbook(
     "day",
     input.shownDay ?? today,
     input.enabled && input.shownDay !== null,
     input.studied,
+    weekly,
   );
-  const week = usePlanbook("week", today, input.enabled, input.studied);
+  const week = usePlanbook("week", today, input.enabled, input.studied, weekly);
   const shelfItems: ShelfListItem[] | null = readyValue(input.shelf.list.state);
   const overview = readyValue(input.overview.state);
   const routine: RoutineState | null = input.routine.state;
@@ -100,6 +103,7 @@ export function useControlPanel(input: ControlPanelInput): ControlPanelData {
     shelf: shelfItems,
     routine,
     cards,
+    weekly,
   });
   const shelf =
     shelfItems !== null && overview !== null

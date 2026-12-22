@@ -49,6 +49,11 @@ import { createCardsInfoExtension } from "./tools/cards-info-tool.js";
 import { createAnkiPushExtension } from "./tools/anki-push-tool.js";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { CommandInfo, ModelInfo, SessionRole } from "../shared/protocol.js";
+import {
+  learningPrompt,
+  normalizeLearning,
+  type LearningSettings,
+} from "../shared/learning-flow/settings.js";
 
 /**
  * The repository `skills/` directory, resolved from the repo root (not copied).
@@ -91,6 +96,23 @@ export function skillPaths(
  */
 export function readInstructions(home: string): string {
   return readFileSync(join(stableRoot(home), "instructions.md"), "utf8");
+}
+
+export function readLearningSettings(home: string): LearningSettings {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(home, "desktop.json"), "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    return normalizeLearning((parsed as Record<string, unknown>).learning);
+  } catch {
+    return {};
+  }
+}
+
+function appendPrompts(home: string, role: SessionRole): string[] {
+  const prompts = [readInstructions(home), rolePrompt(role, readVaultRoot(home))];
+  const learning = role.kind === "domain" ? null : learningPrompt(readLearningSettings(home), role.kind);
+  if (learning !== null) prompts.push(learning);
+  return prompts;
 }
 
 export interface CreateXuegenSessionOptions {
@@ -194,7 +216,7 @@ export async function createXuegenSession(
     noThemes: true,
     noContextFiles: true,
     additionalSkillPaths: skillPaths(home, readDisabledSkills(home), roleSkillFilter(role.current)),
-    appendSystemPrompt: [readInstructions(home), rolePrompt(role.current, readVaultRoot(home))],
+    appendSystemPrompt: appendPrompts(home, role.current),
     // Named inline extensions so the startup diagnostics (and the smoke test)
     // show `<inline:tool-search>` / `<inline:mcp>` instead of opaque indices.
     // The guard runs first so its check precedes every other `tool_call`

@@ -49,6 +49,8 @@ import { ToolActivity } from "./tool-activity.js";
 import { TermHover } from "./term-popover.js";
 import { articleCards } from "../../core/lesson-article/cards.js";
 import { useArticle } from "../../core/lesson-article/use-article.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+import { learningValue } from "@shared/learning-flow/settings.js";
 import { useLessonView } from "../../core/lesson-views/context.js";
 import { activeLessonView } from "../../core/lesson-views/registry.js";
 import { ArticleBlock } from "./article-block.js";
@@ -113,7 +115,11 @@ export function Thread({
   const cardIndex = intro ? Math.min(intro.beforeIndex, messages.length) : null;
   // One answer = one turn; its tool rows fold into a single line (open per turn).
   const turns = assistantTurns(messages);
-  const article = useArticle(messages, { prefetch: mode === "canvas" });
+  const learning = useLearning();
+  const article = useArticle(messages, {
+    prefetch: mode === "canvas" && learningValue(learning, "ahead"),
+    review: learningValue(learning, "review"),
+  });
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
   const toggleTurn = (key: string): void =>

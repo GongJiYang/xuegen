@@ -721,3 +721,10 @@ describe("bookTitle", () => {
     expect(bookTitle("离散数学（Epp, 5th ed）")).toBe("离散数学（Epp, 5th ed）");
   });
 });
+
+describe("panelTiles — 周核实关着", () => {
+  it("整合日的今天格只写「整合日」，不提示做周核实", () => {
+    const integration = { ...DAY, type: "整合" as const, items: [] };
+    expect(tile(panelTiles(input({ day: integration, weekly: false })), "today").sub).toBe("整合日");
+  });
+});

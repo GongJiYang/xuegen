@@ -8,6 +8,7 @@ import {
   cellReadingTag,
   cellTag,
   courseCards,
+  cycleLegend,
   cyclePlacement,
   cycleView,
   dayLessons,
@@ -590,5 +591,35 @@ describe("cyclePlacement", () => {
       end: "2026-12-24",
     });
     expect(cyclePlacement({ ...OVERVIEW, cycle: null }, "discrete-math", "离散数学", "main")).toBeNull();
+  });
+});
+
+describe("cycleLegend", () => {
+  it("周核实关着时图例不提周核实", () => {
+    const month: CycleMonth = {
+      month: "2026-11",
+      days: {
+        "2026-11-06": {
+          cycle: "C1",
+          week: 1,
+          type: "整合",
+          subject: null,
+          course: null,
+          aux: null,
+          auxCourse: null,
+          auxBook: null,
+        },
+      },
+      lessons: {},
+      names: { epp: "离散" },
+      subjects: {},
+      roles: {},
+      cycles: [{ cycle: "C1", start: "2026-11-06", end: "2026-12-24" }],
+      recovery: [],
+    };
+    expect(cycleLegend(month, true)).toContain("整合 = 周核实");
+    expect(cycleLegend(month, false)).not.toContain("周核实");
+    expect(cycleLegend(month, false)).toContain("整合");
+    expect(cycleLegend(null, false)).not.toContain("周核实");
   });
 });

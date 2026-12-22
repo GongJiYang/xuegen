@@ -59,6 +59,7 @@ export interface ControlCardInput {
   studied: StudiedSpan[];
   /** `course.today`：今天这节 / 下一节（#492）。 */
   courseToday?: CourseTodayMap | null | undefined;
+  weekly?: boolean;
   /** Reload the course list and the calendar month after a successful write. */
   refresh(): void;
 }
@@ -98,6 +99,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
         books: input.shelf.list.state.status === "ready" ? input.shelf.list.state.value : [],
         studied: input.studied,
         courseToday: input.courseToday ?? null,
+        weekly: input.weekly ?? true,
       }),
     [
       today,
@@ -110,6 +112,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
       input.routine.state,
       input.courseToday,
       input.studied,
+      input.weekly,
     ],
   );
 

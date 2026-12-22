@@ -56,6 +56,7 @@ export function useReviews(
   cards: readonly ArticleCard[],
   sessionKey: string | null,
   sessionId: string | null,
+  review = true,
 ): Reviews {
   const [state, setState] = useState<ReviewsState>(() => emptyState(sessionKey));
   const sessionRef = useRef(sessionKey);
@@ -65,6 +66,7 @@ export function useReviews(
   const queueRef = useRef<string[]>([]);
   const inFlightRef = useRef(new Set<string>());
   const fixedRef = useRef(new Set<string>());
+  const enabledRef = useRef(review);
   const pumpRef = useRef<(key: string | null) => void>(() => undefined);
   const ask = useContext(AskContext);
 
@@ -79,6 +81,7 @@ export function useReviews(
 
   const pump = useCallback(
     (key: string | null): void => {
+      if (!enabledRef.current) return;
       while (inFlightRef.current.size < 2 && queueRef.current.length > 0) {
         const toolCallId = queueRef.current.shift();
         if (toolCallId === undefined) break;
@@ -139,12 +142,29 @@ export function useReviews(
   }, [cards, sessionId]);
 
   useEffect(() => {
+    enabledRef.current = review;
     if (sessionRef.current !== sessionKey) {
       sessionRef.current = sessionKey;
       requestedRef.current.clear();
       queueRef.current = [];
       inFlightRef.current.clear();
       fixedRef.current.clear();
+    }
+    if (!review) {
+      for (const entry of cards) requestedRef.current.add(entry.toolCallId);
+      queueRef.current = [];
+      updateIfActive(sessionKey, (previous) => {
+        let changed = false;
+        const results = new Map(previous.results);
+        for (const [id, result] of results) {
+          if (result.status === "checking" && !inFlightRef.current.has(id)) {
+            results.delete(id);
+            changed = true;
+          }
+        }
+        return changed ? { ...previous, results } : previous;
+      });
+      return;
     }
     const fresh = cards.filter(
       (entry) =>
@@ -165,7 +185,7 @@ export function useReviews(
       });
     }
     pump(sessionKey);
-  }, [cards, sessionKey, updateIfActive, pump]);
+  }, [cards, sessionKey, review, updateIfActive, pump]);
 
   const activeResults = useMemo(
     () => (state.key === sessionKey ? state.results : EMPTY_RESULTS),

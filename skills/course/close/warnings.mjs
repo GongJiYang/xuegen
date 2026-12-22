@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { findCycle, loadCourses, loadElasticCycles } from "../../cycle-plan/cycle.mjs";
 import { VERIFY_ID_RE } from "../course-schedule.mjs";
+import { readLearning } from "../../reading/learning.mjs";
 import { localDate } from "./durable.mjs";
 import { addedCompletedIds, afterSectionRows, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
 
@@ -21,9 +22,10 @@ function hasNewAfterReadRows(baseText, stagedText) {
   return false;
 }
 
-export function closeWarnings({ isMain, book, baseCourseText, courseText }) {
+export function closeWarnings({ isMain, book, baseCourseText, courseText, learning }) {
   const warnings = [];
   if (
+    learning?.afterRead === true &&
     isMain &&
     book !== null &&
     addedCompletedIds(baseCourseText, courseText ?? "").some((id) => !VERIFY_ID_RE.test(id)) &&
@@ -43,7 +45,7 @@ export function closeWarnings({ isMain, book, baseCourseText, courseText }) {
  * check 的提醒（IO 外壳）。提醒不是校验：周期文件缺失或损坏时判不出主课，
  * 就跳过课后读提醒——绝不能让 check 因此失败。
  */
-export async function gatherCloseWarnings(staging, manifest, today = localDate()) {
+export async function gatherCloseWarnings(staging, manifest, today = localDate(), env = process.env) {
   const read = (base, rel) => {
     const file = join(base, rel);
     return existsSync(file) && statSync(file).isFile() ? readFileSync(file, "utf8") : null;
@@ -63,5 +65,6 @@ export async function gatherCloseWarnings(staging, manifest, today = localDate()
     book,
     baseCourseText: read(manifest.vault, courseRel),
     courseText: read(staging, courseRel),
+    learning: readLearning(env),
   });
 }

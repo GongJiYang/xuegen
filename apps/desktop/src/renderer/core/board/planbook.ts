@@ -82,6 +82,7 @@ export interface PlanWeek {
    * after `end` (C1 W1 → 11-13), or null when that week has none.
    */
   reviewDate: string | null;
+  weekly?: boolean;
 }
 
 /** Everything the builders need; `today` and `anchor` are explicit inputs. */
@@ -100,6 +101,7 @@ export interface PlanbookInput {
   anki: AnkiStatus | null;
   /** Today's study spans (`sessions.studied`); a 周核实 started today reads 进行中. */
   studied?: StudiedSpan[];
+  weekly?: boolean;
 }
 
 const ALL_LANES: PlanLane[] = ["main", "after", "guide", "self"];
@@ -114,7 +116,7 @@ function planDay(
   lanes: PlanLane[],
 ): PlanDay {
   const items = [
-    ...(lanes === ALL_LANES ? verifyItems(input, date) : []),
+    ...(lanes === ALL_LANES ? verifyItems(input, date, input.weekly !== false) : []),
     ...lessonItems(input, date),
     ...afterReadItems(input, date),
     ...(guided.get(date) ?? []),
@@ -157,9 +159,10 @@ export function buildWeek(input: PlanbookInput): PlanWeek {
   return {
     ...range,
     days,
-    goals: weekGoals(input),
+    goals: weekGoals(input, input.weekly !== false),
     overdue: missedLessons(input),
     reviewDate: reviewDayOf(input, range.end),
+    weekly: input.weekly !== false,
   };
 }
 

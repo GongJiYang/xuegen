@@ -301,3 +301,11 @@ describe("aux lessons", () => {
     expect(bookShorts(null)).toEqual({});
   });
 });
+
+describe("周核实关着", () => {
+  it("整合日不再给周核实焦点，只留整合日", () => {
+    const integration = day({ type: "整合", subject: null, course: null });
+    expect(cycleTodayView(integration, null)?.focus).toEqual({ kind: "verify" });
+    expect(cycleTodayView(integration, null, false)?.focus).toEqual({ kind: "integration" });
+  });
+});

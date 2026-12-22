@@ -71,6 +71,12 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
         </div>
       );
     }
+    case "integration":
+      return (
+        <div className="bear-cy-focus">
+          <div className="bear-cy-title">{strings.cycle.dayType["整合"]}</div>
+        </div>
+      );
     case "light":
       return (
         <div className="bear-cy-focus">

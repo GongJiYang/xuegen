@@ -9,10 +9,9 @@
  * components only exist after the skin resolves.
  */
 
-import type { ControlCardProps, ControlPanelProps, PlanbookProps, ToolId } from "../../skins/contract.js";
-import type { SubjectsOverview } from "@shared/data-protocol.js";
-import type { BoardResource } from "./use-resource.js";
-import type { CardsResource } from "./use-cards.js";
+import type { ControlCardProps, ControlPanelProps, PlanbookProps } from "../../skins/contract.js";
+import type { ControlPlanbookInput } from "./control-planbook-input.js";
+export type { ControlPlanbookInput } from "./control-planbook-input.js";
 import { useControlPanel } from "./use-control-panel.js";
 import { useTerms } from "./use-terms.js";
 import { useRecall } from "./use-recall.js";
@@ -30,52 +29,18 @@ import { useState } from "react";
 import { digestTodayPrompt } from "./control-prompts.js";
 import { openAccompany } from "./accompany.js";
 import { todayKey } from "../today.js";
-import type { useChat } from "../chat/useChat.js";
 import { bookShorts, tomorrowLine } from "./cycle-today.js";
-import type { useRoutine } from "./use-routine.js";
-import type { useCalendar } from "./use-calendar.js";
-import type { CoursesResource } from "./use-courses.js";
-import type { useControlFold } from "./use-control-fold.js";
-import type { useControlSession } from "./use-control-session.js";
 import { useControlPlan } from "./use-control-plan.js";
 import { planbookProps } from "./planbook-props.js";
-import type { useReading } from "./use-reading.js";
-import type { CycleResource } from "./use-cycle.js";
-import type { CourseTodayMap } from "./course-today.js";
 import { courseTitleOf, verifyMessage } from "./use-shell-panels.js";
-import type { DomainSession } from "./use-domain-session.js";
-import type { BookSession } from "../shelf-book/use-book-session.js";
 import { useCourseStop } from "../course-stop/use-course-stop.js";
 import { useHistory } from "../history/use-history.js";
 import type { HistoryProps } from "../history/view.js";
 import { useDraftsPanel } from "../shelf-draft/use-drafts-panel.js";
 import { usePlanDrafts } from "../plan-draft/use-plan-drafts.js";
 import { useDigestReader } from "./use-digest-reader.js";
+import { learningValue } from "@shared/learning-flow/settings.js";
 
-export interface ControlPlanbookInput {
-  cycle: CycleResource;
-  reading: ReturnType<typeof useReading>;
-  routine: ReturnType<typeof useRoutine>;
-  controller: ReturnType<typeof useChat>;
-  control: ReturnType<typeof useControlSession>;
-  fold: ReturnType<typeof useControlFold>;
-  courses: CoursesResource;
-  calendar: ReturnType<typeof useCalendar>;
-  cards: CardsResource;
-  subjects: BoardResource<SubjectsOverview>;
-  /** Start today's lesson of the named course. */
-  studyCourse(slug: string): void;
-  /** `handleStartSession`: send `text` in the course's own session. */
-  startSession(slug: string, text: string): void;
-  openTool(tool: ToolId): void;
-  setActiveCourse(slug: string | null): void;
-  /** settings `showStudied` (whether the 总控「今天学过」row shows). */
-  showStudied: boolean;
-  courseToday?: CourseTodayMap | null | undefined;
-  /** The 领域 tab's subjects and opener: the 总控 panel's bottom row lists them. */
-  domainSession: DomainSession;
-  bookSession: Pick<BookSession, "openWith">;
-}
 
 /** The 面板 props App hands to the skin, minus the 今日卡 element. */
 export type ControlPanelHookProps = Omit<ControlPanelProps, "todayCard">;
@@ -103,6 +68,7 @@ export interface ControlPlanbook {
 
 export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook {
   const { cycle, reading, routine, controller, control, fold, courses, calendar } = input;
+  const weekly = learningValue(input.learning ?? {}, "weekly");
   const { reader, viewDigest, viewPaper } = useDigestReader(reading.shelf, reading.papers);
   const today = todayKey();
   const studied = useControlStudied(
@@ -130,6 +96,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
       input.bookSession.openWith(slug, short, digestTodayPrompt({ slug, short })),
     studied: studied.spans,
     courseToday: input.courseToday,
+    weekly,
     onAsk: controller.send,
     onViewDigest: viewDigest,
     refresh: () => {
@@ -159,6 +126,7 @@ export function useControlPlanbook(input: ControlPlanbookInput): ControlPlanbook
     subjects: input.subjects,
     enabled: control.isControl,
     studied: studied.spans,
+    weekly,
   });
   const names = cycle.today.state.status === "ready" ? cycle.today.state.value.names : NO_NAMES;
   const courseStop = useCourseStop(

@@ -60,7 +60,7 @@ export function useControlPlan(input: ControlPlanInput): ControlPlan {
   // The 总控 panel's right block pages weeks / months; the day is the left block.
   const [view, setView] = useState<PlanView>("week");
   const [anchor, setAnchor] = useState(todayKey);
-  const resource = usePlanbook(view, anchor, input.isControl, input.studied);
+  const resource = usePlanbook(view, anchor, input.isControl, input.studied, input.weekly ?? true);
   // A 总控 answer may have moved lessons: the grid reloads like the other boards.
   useReloadOnAnswer(input.streaming, resource.reload);
   const week: PlanWeek | null =

@@ -41,6 +41,7 @@ async function loadRange(
   today: string,
   first: CycleMonth,
   studied: StudiedSpan[],
+  weekly: boolean,
 ): Promise<LoadResult<PlanbookResult>> {
   const range = view === "day" ? { start: anchor, end: anchor } : planWeekRange([first], anchor);
   const months = [...new Set([range.start.slice(0, 7), range.end.slice(0, 7)])];
@@ -91,6 +92,7 @@ async function loadRange(
     courses: courses?.data ?? [],
     anki: anki.data,
     studied,
+    weekly,
   };
   return {
     ok: true,
@@ -106,6 +108,7 @@ async function loadPlanbook(
   anchor: string,
   today: string,
   studied: StudiedSpan[],
+  weekly: boolean,
 ): Promise<LoadResult<PlanbookResult>> {
   const month = anchor.slice(0, 7);
   const first = await client.data({ kind: "cycle.month", month });
@@ -125,10 +128,11 @@ async function loadPlanbook(
       overview: null,
       courses: [],
       anki: null,
+      weekly,
     };
     return { ok: true, data: { view: "month", month, days: buildMonth(input, month) } };
   }
-  return loadRange(view, anchor, today, first.data, studied);
+  return loadRange(view, anchor, today, first.data, studied, weekly);
 }
 
 /**
@@ -151,11 +155,12 @@ export function usePlanbook(
   anchor: string,
   enabled = true,
   studied: StudiedSpan[] = NO_STUDIED,
+  weekly = true,
 ): BoardResource<PlanbookResult> {
   const studiedKey = studied.map((span) => `${span.slug}:${span.action}`).join(",");
   return useBoardResource(
-    () => (enabled ? loadPlanbook(view, anchor, todayKey(), studied) : DISABLED),
-    [view, anchor, enabled, studiedKey],
+    () => (enabled ? loadPlanbook(view, anchor, todayKey(), studied, weekly) : DISABLED),
+    [view, anchor, enabled, studiedKey, weekly],
   );
 }
 

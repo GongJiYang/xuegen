@@ -15,6 +15,7 @@ import { compareText } from "../../../shared/text-order.js";
 export type CycleFocus =
   | { kind: "lesson"; lesson: CycleLesson; name: string; carriedFrom: string | null }
   | { kind: "verify" }
+  | { kind: "integration" }
   | { kind: "light" }
   | { kind: "rest" };
 
@@ -124,7 +125,11 @@ export function bookShorts(
  * skill shifts it to today when the course is opened, so it (not today's
  * planned lesson) is the one to start.
  */
-export function cycleTodayView(day: CycleDay, tomorrow: CycleDay | null): CycleTodayView | null {
+export function cycleTodayView(
+  day: CycleDay,
+  tomorrow: CycleDay | null,
+  weekly = true,
+): CycleTodayView | null {
   const headline = cycleHeadline(day);
   if (headline === null) return null;
   const isAux = (slug: string): boolean => day.roles[slug] === "aux";
@@ -146,7 +151,9 @@ export function cycleTodayView(day: CycleDay, tomorrow: CycleDay | null): CycleT
         carriedFrom: carried ? carried.date : null,
       }
     : day.type === "整合"
-      ? { kind: "verify" }
+      ? weekly
+        ? { kind: "verify" }
+        : { kind: "integration" }
       : day.type === "休息"
         ? { kind: "rest" }
         : { kind: "light" };

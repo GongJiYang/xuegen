@@ -306,6 +306,29 @@ describe("normalizeDesktopSettings", () => {
     });
     expect(normalized.bookShorts).toEqual({ ctm: "CTM", epp: "Epp" });
   });
+
+  it("defaults learning to an empty object and drops unknown or default entries", () => {
+    expect(normalizeDesktopSettings({ skin: "bare", bodyScale: 1 }).learning).toEqual({});
+    const normalized = normalizeDesktopSettings({
+      skin: "bare",
+      bodyScale: 1,
+      learning: {
+        depth: "deep",
+        points: "standard",
+        recall: false,
+        segmentPages: 99,
+        bogus: true,
+      },
+    });
+    expect(normalized.learning).toEqual({ depth: "deep", recall: false });
+  });
+
+  it("keeps a valid learning object from an older file that had no learning field", () => {
+    expect(DEFAULT_DESKTOP_SETTINGS.learning).toEqual({});
+    expect(normalizeDesktopSettings({ skin: "bare", bodyScale: 1, learning: { dailyPages: 45 } }).learning).toEqual({
+      dailyPages: 45,
+    });
+  });
 });
 
 describe("normalizeCourseStartedOn", () => {

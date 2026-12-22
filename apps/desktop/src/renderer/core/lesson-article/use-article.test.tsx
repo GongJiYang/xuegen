@@ -481,3 +481,76 @@ describe("useArticle — 小题结果随下一张告诉学根", () => {
     expect(send).toHaveBeenCalledWith("下一张");
   });
 });
+
+describe("useArticle — 学习设定 review 与 ahead", () => {
+  it("review 关着时不发审核请求，状态保持 none", () => {
+    h.requestLessonCall.mockReset();
+    h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(
+      () => useArticle(messagesOf(1), { prefetch: false, review: false }),
+      { wrapper: makeWrapper(vi.fn()) },
+    );
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    const current = result.current.view?.current ?? null;
+    if (current === null) throw new Error("no current card");
+    expect(result.current.reviews.stateOf(current)).toEqual({ status: "none" });
+  });
+
+  it("review 关变开只审之后新出现的卡", async () => {
+    h.requestLessonCall.mockReset();
+    h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
+    const { result, rerender } = renderHook(
+      ({ messages, review }: { messages: ChatMessage[]; review: boolean }) =>
+        useArticle(messages, { prefetch: false, review }),
+      { initialProps: { messages: messagesOf(1), review: false }, wrapper: makeWrapper(vi.fn()) },
+    );
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    rerender({ messages: messagesOf(1), review: true });
+    expect(h.requestLessonCall).not.toHaveBeenCalled();
+    const old = result.current.view?.current ?? null;
+    if (old === null) throw new Error("no current card");
+    expect(result.current.reviews.stateOf(old)).toEqual({ status: "none" });
+    rerender({ messages: messagesOf(1, 2), review: true });
+    await waitFor(() => expect(h.requestLessonCall).toHaveBeenCalledTimes(1));
+    expect(h.requestLessonCall.mock.calls[0]?.[0]).toEqual({ kind: "review", toolCallId: "t2" });
+  });
+
+  it("prefetch 关着时点下一张照常发送", () => {
+    const send = vi.fn();
+    const { result } = renderHook(() => useArticle(messagesOf(1), { prefetch: false }), {
+      wrapper: makeWrapper(send),
+    });
+    expect(send).not.toHaveBeenCalled();
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+    expect(result.current.writing).toBe(true);
+  });
+
+  it("prefetch 从关变开立即补发一次，不重复发", () => {
+    const send = vi.fn();
+    const { rerender } = renderHook(
+      ({ prefetch }: { prefetch: boolean }) => useArticle(messagesOf(1), { prefetch }),
+      { initialProps: { prefetch: false }, wrapper: makeWrapper(send) },
+    );
+    expect(send).not.toHaveBeenCalled();
+    rerender({ prefetch: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+    rerender({ prefetch: true });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefetch 从开变关不再自动发，之后新卡也不发", () => {
+    const send = vi.fn();
+    const { rerender } = renderHook(
+      ({ messages, prefetch }: { messages: ChatMessage[]; prefetch: boolean }) =>
+        useArticle(messages, { prefetch }),
+      { initialProps: { messages: messagesOf(1), prefetch: true }, wrapper: makeWrapper(send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: messagesOf(1), prefetch: false });
+    rerender({ messages: messagesOf(1, 2), prefetch: false });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});

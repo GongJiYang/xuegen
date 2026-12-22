@@ -32,6 +32,7 @@ export interface PanelTilesInput {
   shelf: ShelfListItem[] | null;
   routine: RoutineState | null;
   cards: CardsStats | null;
+  weekly?: boolean;
 }
 
 function loading(key: PanelTile["key"]): PanelTile {
@@ -50,7 +51,7 @@ function cycleTile(overview: CycleOverview | null): PanelTile {
   };
 }
 
-function todayTile(day: PlanDay | null): PanelTile {
+function todayTile(day: PlanDay | null, weekly: boolean): PanelTile {
   if (day === null) return loading("today");
   // `day.items` never holds an Anki row — the count lives in `day.ankiDue`.
   const done = day.items.filter((item) => item.mark === "done").length;
@@ -61,13 +62,15 @@ function todayTile(day: PlanDay | null): PanelTile {
   const next = day.items.find((item) => item.lane === "main" && item.mark !== "done");
   const pending = day.items.some((item) => item.mark !== "done");
   const sub =
-    day.type === "整合" && verifying.length > 0
-      ? strings.panel.tileTodayVerify(typeName, verifying.length)
-      : next
-        ? strings.panel.tileTodaySub(typeName, next.short || next.text)
-        : pending
-          ? typeName
-          : strings.panel.tileAllDone;
+    day.type === "整合" && !weekly
+      ? typeName
+      : day.type === "整合" && verifying.length > 0
+        ? strings.panel.tileTodayVerify(typeName, verifying.length)
+        : next
+          ? strings.panel.tileTodaySub(typeName, next.short || next.text)
+          : pending
+            ? typeName
+            : strings.panel.tileAllDone;
   return { key: "today", value: strings.panel.tileItems(done, day.items.length), sub, warn: false };
 }
 
@@ -124,7 +127,7 @@ function cardsTile(cards: CardsStats | null): PanelTile {
 export function panelTiles(input: PanelTilesInput): PanelTile[] {
   return [
     cycleTile(input.overview),
-    todayTile(input.day),
+    todayTile(input.day, input.weekly !== false),
     weekTile(input.week),
     shelfTile(input.shelf, input.overview),
     routineTile(input.routine),

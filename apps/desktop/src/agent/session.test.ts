@@ -87,3 +87,99 @@ describe("createXuegenSession: role decides skills and system prompt", () => {
     expect(session.systemPrompt).toContain("本会话是课程会话（课程 ctm）");
   });
 });
+
+function writeLearning(learning: unknown): void {
+  writeFileSync(join(home, "desktop.json"), JSON.stringify({ learning }));
+}
+
+describe("createXuegenSession: learning settings in the system prompt", () => {
+  it("adds the changed settings for the role after the role sentence", async () => {
+    writeLearning({ depth: "deep", points: "few", recall: false, segmentPages: 35 });
+    const bundle = await createXuegenSession({
+      continueRecent: false,
+      role: { kind: "course", slug: "ctm" },
+    });
+    session = bundle.session;
+    expect(session.systemPrompt).toContain(
+      "用户的学习设定（优先于技能里的默认做法；用户当场说的、这一科的「讲解偏好」更优先）：",
+    );
+    expect(session.systemPrompt).toContain("- 讲解往深里走：补上推导、边界情况和反例。");
+    expect(session.systemPrompt).toContain("- 今日要点写 3–5 条。");
+    expect(session.systemPrompt).toContain("- 开课不出回忆题，直接开讲。");
+    expect(session.systemPrompt).not.toContain("- 自己读的书一段最多 35 页。");
+    const roleIndex = session.systemPrompt.indexOf("本会话是课程会话（课程 ctm）");
+    const learningIndex = session.systemPrompt.indexOf("用户的学习设定");
+    expect(roleIndex).toBeGreaterThan(-1);
+    expect(learningIndex).toBeGreaterThan(roleIndex);
+  });
+
+  it("gives each role only its own settings, and none to a domain session", async () => {
+    writeLearning({ depth: "plain", digest: "short", segmentPages: 25, weekly: false });
+    const free = await createXuegenSession({ continueRecent: false, role: { kind: "free" } });
+    expect(free.session.systemPrompt).toContain("- 讲解用大白话：少用术语，一次只推进一个点。");
+    expect(free.session.systemPrompt).not.toContain("代读要点写短一些");
+    free.session.dispose();
+
+    const book = await createXuegenSession({ continueRecent: false, role: { kind: "book", slug: "epp" } });
+    expect(book.session.systemPrompt).toContain("- 代读要点写短一些，每栏一两句。");
+    expect(book.session.systemPrompt).toContain("- 自己读的书一段最多 25 页。");
+    book.session.dispose();
+
+    const control = await createXuegenSession({ continueRecent: false, role: { kind: "control" } });
+    expect(control.session.systemPrompt).toContain("- 不安排周核实，也不提醒。");
+    expect(control.session.systemPrompt).toContain("- 自己读的书一段最多 25 页。");
+    expect(control.session.systemPrompt).not.toContain("- 讲解用大白话");
+    control.session.dispose();
+
+    const domain = await createXuegenSession({
+      continueRecent: false,
+      role: { kind: "domain", subject: "discrete-math" },
+    });
+    session = domain.session;
+    expect(domain.session.systemPrompt).not.toContain("用户的学习设定");
+  });
+
+  it("keeps the appended prompts byte-identical when nothing was changed", async () => {
+    const baseline = await createXuegenSession({ continueRecent: false, role: { kind: "course", slug: "ctm" } });
+    const before = baseline.session.systemPrompt;
+    baseline.session.dispose();
+    writeLearning({ depth: "standard", recall: true, segmentPages: 20 });
+    const bundle = await createXuegenSession({ continueRecent: false, role: { kind: "course", slug: "ctm" } });
+    session = bundle.session;
+    expect(bundle.session.systemPrompt).toBe(before);
+  });
+
+  it("treats a missing or broken desktop.json as no settings", async () => {
+    writeFileSync(join(home, "desktop.json"), "{broken");
+    const bundle = await createXuegenSession({
+      continueRecent: false,
+      role: { kind: "course", slug: "ctm" },
+    });
+    session = bundle.session;
+    expect(bundle.session.systemPrompt).not.toContain("用户的学习设定");
+  });
+
+  it("uses the current settings when resuming an old session", async () => {
+    const sessions = join(home, "sessions");
+    mkdirSync(sessions, { recursive: true });
+    const file = join(sessions, "ctm-old.jsonl");
+    const header = JSON.stringify({
+      type: "session",
+      version: 3,
+      id: "test-old",
+      timestamp: "2026-11-17T09:00:00.000Z",
+      cwd,
+    });
+    const message = JSON.stringify({
+      type: "message",
+      message: { role: "user", content: [{ type: "text", text: "开课\n⟦xuegen:open|ctm|CTM⟧" }] },
+    });
+    writeFileSync(file, `${header}\n${message}\n`);
+    writeLearning({ length: "long", afterRead: true });
+    const bundle = await createXuegenSession({ continueRecent: false, sessionFile: file });
+    session = bundle.session;
+    expect(bundle.role).toEqual({ kind: "course", slug: "ctm" });
+    expect(session.systemPrompt).toContain("- 每节讲得展开，多给例子。");
+    expect(session.systemPrompt).toContain("- 收课时把今天讲到的原书页写进课后读。");
+  });
+});

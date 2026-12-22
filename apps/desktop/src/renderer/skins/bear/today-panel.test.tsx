@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { TodayPanel } from "./today-panel.js";
 import type { TodayPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
+import { LearningContext } from "../../core/settings/learning-context.js";
 import { SAMPLE_COURSES, SAMPLE_CYCLE_DAY, SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 
 afterEach(cleanup);
@@ -175,5 +176,29 @@ describe("Bear 今天 panel", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: strings.control.open }));
     expect(onOpenControl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Bear 今天 panel — 周核实关着", () => {
+  it("整合日只写「整合日」，不列核实、不出现核实按钮", () => {
+    const friday = {
+      ...SAMPLE_CYCLE_DAY,
+      date: "2026-11-13",
+      weekday: "周五",
+      week: 2,
+      type: "整合" as const,
+      course: null,
+      lessons: [],
+      overdue: [],
+    };
+    const { container } = render(
+      <LearningContext.Provider value={{ settings: { weekly: false }, set: vi.fn(), clear: vi.fn() }}>
+        <TodayPanel {...baseProps({ cycleToday: { status: "ready", value: friday } })} />
+      </LearningContext.Provider>,
+    );
+    expect(screen.getByText(strings.cycle.dayType["整合"])).toBeTruthy();
+    expect(screen.queryByText(strings.cycle.verifyTitle)).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.cycle.verify })).toBeNull();
+    expect(container.textContent).not.toContain("周核实");
   });
 });

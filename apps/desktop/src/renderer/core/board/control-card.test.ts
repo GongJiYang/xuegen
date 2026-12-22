@@ -1560,3 +1560,30 @@ describe("lessonRows 取 course.today 的今天这节（#492）", () => {
     expect(card?.rows.some((row) => row.group === "lesson")).toBe(false);
   });
 });
+
+describe("周核实关着", () => {
+  it("今日卡：没做完的不出，已做完的照旧显示", () => {
+    const none = controlCard({
+      today: TODAY,
+      day: day({ type: "整合", subject: null, course: null }),
+      calendar: EMPTY_MONTH,
+      courses: [courseSummary("discrete-math-epp", false), courseSummary("ctm", false)],
+      weekly: false,
+    });
+    expect(none?.rows.filter((row) => row.group === "lesson")).toEqual([]);
+    const oneDone = controlCard({
+      today: TODAY,
+      day: day({ type: "整合", subject: null, course: null }),
+      calendar: EMPTY_MONTH,
+      courses: [courseSummary("discrete-math-epp", true), courseSummary("ctm", false)],
+      weekly: false,
+    });
+    expect(oneDone?.rows.filter((row) => row.group === "lesson")).toEqual([
+      expect.objectContaining({
+        text: "离散 · 周核实",
+        mark: "done",
+        button: strings.control.card.verifyBackSession,
+      }),
+    ]);
+  });
+});

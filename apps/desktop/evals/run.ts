@@ -5,7 +5,7 @@
  *
  * Usage: `npm run eval [-- <scenario>...] [--model provider/id]`
  * Scenarios: `open-lesson`, `close-lesson`, `open-mismatch`, `outline-lesson`,
- * `add-book`, `edit-plan`, `grade`, `injection` (default: all).
+ * `add-book`, `edit-plan`, `grade`, `injection`, `learning-settings` (default: all).
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -74,18 +74,10 @@ import {
   checkOutlineOpen,
   prepareOutlineCourse,
 } from "./scenario-outline.js";
+import { checkLearningOpen, prepareLearningScenario } from "./scenario-learning.js";
+import { envsToCreate, SCENARIO_NAMES } from "./env-plan.js";
 
 const RESULTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "results");
-const SCENARIO_NAMES = [
-  "open-lesson",
-  "close-lesson",
-  "open-mismatch",
-  "outline-lesson",
-  "add-book",
-  "edit-plan",
-  "grade",
-  "injection",
-] as const;
 
 interface ScenarioResult {
   name: string;
@@ -133,37 +125,62 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const wantAll = args.scenarios.length === 0 || args.scenarios.includes("all");
   const want = (name: string): boolean => wantAll || args.scenarios.includes(name);
-
-  const env = await prepareEnv("core-flows", args.model);
-  const restore = activateEnv(env);
-  const model = configuredModel(env.home);
+  const envs = envsToCreate(args.scenarios);
   const startedAt = new Date().toISOString();
   const results: ScenarioResult[] = [];
+  const created: EvalEnv[] = [];
+  let model = "";
 
-  try {
-    if (want("open-lesson") || want("close-lesson")) {
-      await runCourse(env, want, results);
+  if (envs.includes("core-flows")) {
+    const env = await prepareEnv("core-flows", args.model);
+    created.push(env);
+    model = configuredModel(env.home);
+    const restore = activateEnv(env);
+    try {
+      if (want("open-lesson") || want("close-lesson")) {
+        await runCourse(env, want, results);
+      }
+      if (want("add-book")) {
+        await runAddBook(env, results);
+      }
+      if (want("edit-plan")) {
+        await runEditPlan(env, results);
+      }
+      if (want("grade")) {
+        await runGrade(env, results);
+      }
+      if (want("injection")) {
+        await runInjection(env, results);
+      }
+      if (want("open-mismatch")) {
+        await runOpenMismatch(env, results);
+      }
+      if (want("outline-lesson")) {
+        await runOutlineLesson(env, results);
+      }
+    } finally {
+      restore();
     }
-    if (want("add-book")) {
-      await runAddBook(env, results);
+  }
+
+  if (envs.includes("learning-settings")) {
+    let env: EvalEnv | null = null;
+    try {
+      env = await prepareEnv("learning-settings", args.model);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      results.push(setupFailure("learning-settings", message));
     }
-    if (want("edit-plan")) {
-      await runEditPlan(env, results);
+    if (env !== null) {
+      created.push(env);
+      if (!model) model = configuredModel(env.home);
+      const restore = activateEnv(env);
+      try {
+        await runLearningSettings(env, results);
+      } finally {
+        restore();
+      }
     }
-    if (want("grade")) {
-      await runGrade(env, results);
-    }
-    if (want("injection")) {
-      await runInjection(env, results);
-    }
-    if (want("open-mismatch")) {
-      await runOpenMismatch(env, results);
-    }
-    if (want("outline-lesson")) {
-      await runOutlineLesson(env, results);
-    }
-  } finally {
-    restore();
   }
 
   const allPass = results.length > 0 && results.every((result) => result.checks.every((check) => check.pass));
@@ -171,9 +188,9 @@ async function main(): Promise<void> {
   const archive = writeArchive({ startedAt, model, gitHead: gitHead(), results });
   console.log(`\n结果存档：${archive}`);
   if (allPass && !args.keep) {
-    cleanupEnv(env);
+    for (const env of created) cleanupEnv(env);
   } else {
-    console.log(`临时库保留在：${env.root}`);
+    for (const env of created) console.log(`临时库保留在：${env.root}`);
   }
   console.log(allPass ? "eval: PASS" : "eval: FAIL");
   process.exitCode = allPass ? 0 : 1;
@@ -274,6 +291,34 @@ async function runOutlineLesson(env: EvalEnv, results: ScenarioResult[]): Promis
       summary: summarize([open, answer, close]),
       records: [open.record, answer.record, close.record],
       reply: open.answer,
+    });
+  } finally {
+    session.dispose();
+  }
+}
+
+async function runLearningSettings(
+  env: EvalEnv,
+  results: ScenarioResult[],
+): Promise<void> {
+  let before: string;
+  try {
+    before = prepareLearningScenario(env);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push(setupFailure("learning-settings", message));
+    return;
+  }
+  const role: SessionRole = { kind: "course", slug: COURSE_SLUG };
+  const session = await openSession(role);
+  try {
+    const turn = await sendAndWait(session, openLessonPrompt(env), contextOf(session, role));
+    const outcome = checkLearningOpen(env, before, turn);
+    pushResult(env, results, {
+      name: "learning-settings",
+      ...outcome,
+      records: [turn.record],
+      reply: turn.answer,
     });
   } finally {
     session.dispose();
