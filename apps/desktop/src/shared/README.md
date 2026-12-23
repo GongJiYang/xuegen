@@ -13,6 +13,7 @@
 - `assertNever()`：联合类型穷尽检查。
 - `busy-sessions.ts`：`busy-sessions` 事件（会话池里正在回答的会话文件列表，`{ sessionFiles }`）的类型与 `isBusySessionsEvent()` 守卫（#178）。
 - `session-trash.ts`：会话回收站的请求与返回类型（`sessions.trash` / `trashList` / `restore`）与 `isSessionTrashRequest()` 守卫（#175）。
+- `canvas-teach.ts` / `canvas-teach-placement.ts` / `canvas-placement.ts`：画布讲课的请求/回复类型与守卫、卡片节点与小节进度类型、卡片摆位与找空位纯函数（#571）。
 - `learning-flow/flow.ts`：学习流程数据（`flow.json`）的类型、`parseFlow()` 校验与 `LEARNING_FLOW`（#570）；文档站的技能地图和学习框架页读同一份数据。
 
 `data-protocol.ts`：数据通道（`DATA_CHANNEL`）的请求/响应类型；`isDataRequest()` 守卫拆在 `data-guards.ts`（文件行数上限），由这里 re-export。请求按 `kind` 判别（`courses.list`、`reading.*`、`cards.*`、`anki.status`、`calendar.*`、`skills.*`、`check.*`、`prefs.*`、`course.stop/resume`），响应是 `{ok:true,data} | {ok:false,error,code}`。含学习周期的 cycle.day / cycle.month（CycleDay、CycleMonth）。

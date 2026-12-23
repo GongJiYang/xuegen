@@ -153,7 +153,7 @@ order: 120
 **会发生什么**：`vault-lint.mjs` 查 `wiki/` 与 `clippings/` 的文件和目录名、`raw/` 前两层分区名、生成物位置、空目录、概念页编号、卡片页与概念页对应、`[[…]]` 断链与 frontmatter；有问题退出码 1，`--json` 恒为 0。`rename-vault.mjs` 默认试运行只打印计划；`--apply` 才改写链接、改目录、搬文件、删空目录。
 **规则与限制**：
 - lint 不查 `raw/` 里的原料文件名，也不查库规则文档里的示例链接（`skills/wiki-save/vault-lint.mjs:1-21,30-40`）。
-- 画布放在 `wiki/canvases/<id>.canvas`（JSON Canvas 1.0，学根字段在 `xuegen` 键下，Obsidian 能打开）；`vault-lint` 只许这个目录里放 `.canvas` 文件并检查内容是合法 JSON。画布界面与读写见[画布](/canvas)。画布可以放资料：拖文件、从学房选或贴网址会收进库（`raw/` 或 `clippings/`），打开原文走 `material.open`，只许打开库内 `raw/`、`clippings/` 的文件，详见[画布 · 放资料](/canvas#放资料)。
+- 画布放在 `wiki/canvases/<id>.canvas`（JSON Canvas 1.0，学根字段在 `xuegen` 键下，Obsidian 能打开）；`vault-lint` 只许这个目录里放 `.canvas` 文件并检查内容是合法 JSON。画布界面与读写见[画布](/canvas)。画布可以放资料：拖文件、从学房选或贴网址会收进库（`raw/` 或 `clippings/`），打开原文走 `material.open`，只许打开库内 `raw/`、`clippings/` 的文件，详见[画布 · 放资料](/canvas#放资料)；点资料卡上的小节就按 `canvas-teach` 单独调模型写讲解卡，存在画布文件里，详见[画布 · 点小节就讲](/canvas#点小节就讲)。
 - 改名脚本前置检查不过就什么都不动；`--apply` 中途出错即停并打印已做到哪步，不做 jj 提交（`skills/wiki-save/rename-vault.mjs:1-10`）。
 - 有 `--skip-jj-check` / `--skip-process-check` 两个跳过前置检查的开关（`skills/wiki-save/rename-vault.mjs:4`）。
 

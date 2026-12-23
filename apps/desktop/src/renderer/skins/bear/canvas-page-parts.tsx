@@ -193,6 +193,16 @@ export function CanvasPageToast({
   );
 }
 
+export function CanvasPageNextReady({ onClick }: { onClick: () => void }): JSX.Element {
+  return (
+    <div className="bear-canvas-toast bear-canvas-next-ready bear-float" role="status">
+      <button type="button" className="bear-float-btn" onClick={onClick}>
+        {canvasStrings.teachNextReady}
+      </button>
+    </div>
+  );
+}
+
 export function CanvasPageNoCanvas({
   creating,
   onCreate,

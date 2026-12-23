@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
+import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
 import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasDoubleClick } from "./canvas-double-click.js";
@@ -15,6 +18,7 @@ import { CanvasMaterialEmpty, CanvasMaterialMenu } from "./canvas-material-parts
 import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
 import {
   CanvasPageError,
+  CanvasPageNextReady,
   CanvasPageTitle,
   CanvasPageToast,
   CanvasPageZoom,
@@ -25,6 +29,8 @@ import { useCanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
+import { useCanvasPageTeach } from "./canvas-page-teach.js";
+import { pageLayoutSizes, useCanvasPageCardHeight } from "./canvas-page-height.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
 export function CanvasPageCanvas({
@@ -44,10 +50,14 @@ export function CanvasPageCanvas({
 }): JSX.Element {
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
     useCanvasPageLive(canvasId);
-  const { sizes, paragraphTops, measure } = useCanvasSizing();
+  const far = displayView.scale <= 0.4;
+  const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
+  const sizes = useMemo(() => pageLayoutSizes(far, measuredSizes, doc.nodes), [far, measuredSizes, doc.nodes]);
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
+  const learning = useLearning();
+  const ahead = learningValue(normalizeLearning(learning), "ahead");
 
   const nodes = useMemo(() => pageNodes(doc), [doc]);
   const edges = useMemo(() => pageEdges(doc), [doc]);
@@ -98,6 +108,9 @@ export function CanvasPageCanvas({
     obstacles,
   });
 
+  const teach = useCanvasPageTeach({ canvasId, doc, sizes, live, viewportRef, setView, reload, ahead, showToast });
+  useCanvasPageCardHeight({ doc, sizes, apply: applyPatch, far });
+
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
     doc,
@@ -131,7 +144,7 @@ export function CanvasPageCanvas({
     stackActions,
   });
   useCanvasWarm(viewportRef, true);
-  useCanvasWheel(viewportRef, live);
+  useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN);
   useCanvasLinkDrag({
     viewportRef,
     live,
@@ -175,6 +188,8 @@ export function CanvasPageCanvas({
     <div
       className="bear-canvas"
       data-canvas-mode="page"
+      data-far={far ? "" : undefined}
+      style={far ? ({ "--far-inv": `${1 / displayView.scale}` } as CSSProperties) : undefined}
       ref={attachViewport}
       tabIndex={-1}
       data-drop={dragActive ? "" : undefined}
@@ -210,7 +225,18 @@ export function CanvasPageCanvas({
           stacks={stackActions.stacks}
           movingIds={stackActions.movingIds}
           viewScale={displayView.scale}
+          far={far}
           onExpandStack={expandStackTop}
+          canvasId={canvasId}
+          teachVersion={teach.teachVersion}
+          sectionProgressByMaterial={teach.sectionProgressByMaterial}
+          lessonMeta={teach.lessonMeta}
+          skeletons={teach.skeletons}
+          onTeachSection={teach.onTeachSection}
+          onShowSection={teach.onShowSection}
+          onNextCard={teach.onNextCard}
+          onRetryTeach={teach.onRetryTeach}
+          onDismissTeach={teach.onDismissTeach}
         />
       </div>
       <CanvasPageTitle
@@ -264,13 +290,7 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
       />
-      {dialog === "shelf" && (
-        <ShelfPickerDialog
-          open
-          onClose={closeDialog}
-          onPlace={placePicks}
-        />
-      )}
+      {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && (
         <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />
       )}
@@ -283,6 +303,7 @@ export function CanvasPageCanvas({
           onClose={clearToast}
         />
       )}
+      {teach.nextReadyNodeId !== null && <CanvasPageNextReady onClick={teach.onGoNextReady} />}
     </div>
   );
 }

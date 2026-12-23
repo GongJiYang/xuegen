@@ -80,4 +80,29 @@ export const canvasStrings = {
   linkLabelPlaceholder: "写在线上的字，↵ 好",
   linkRemove: "删除这条线",
   linkHandle: "从这里拖出一条线",
+  teachSection: "讲这节",
+  teachWhole: "讲这份",
+  teachTeaching: "在讲",
+  teachDone: "讲过",
+  teachGo: "去看",
+  teachReading: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
+    const word = kind === "book" ? "原书" : "原文";
+    return range === null ? `在读${word}…` : `在读${word} ${range}…`;
+  },
+  teachWriting: (n: number): string => `在写第 ${n} 张…`,
+  teachNext: "讲下一张",
+  teachWritingNext: "在写…",
+  teachSectionDone: "这一节讲完了",
+  teachThink: "想一想",
+  teachOpenOriginal: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
+    const word = kind === "book" ? "原书" : "原文";
+    return range === null ? `看${word}` : `看${word} ${range}`;
+  },
+  teachOpenTitle: (range: string | null): string =>
+    range === null ? "打开原文" : `打开原文（${range}，不跳页）`,
+  teachCardHead: (title: string, n: number, total: number): string => `${title} · 第 ${n} / ${total} 张`,
+  teachRetry: "再试一次",
+  teachDismiss: "算了",
+  teachNextReady: "下一张写好了 · 去看",
+  teachFailed: "没讲出来",
 } as const;

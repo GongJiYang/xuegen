@@ -5,7 +5,9 @@ import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { actionToPatch, restorePatch } from "../../core/canvas/doc-view.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { lessonCardOf } from "../../core/canvas/teach-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { teachStateFrom, type TeachSectionState, type TeachState } from "@shared/canvas-teach.js";
 
 function sizeExtra(
   action: CanvasAction,
@@ -71,7 +73,17 @@ export function useCanvasPageActions({
     const action: CanvasAction = { type: "move", id, to };
     const patch = actionToPatch(docRef.current, action, sizeExtra(action, sizesRef.current));
     if (patch === null) return;
-    applyRef.current({ ...patch, raiseNodes: [id] });
+    const node = docRef.current.nodes.find((entry) => entry.id === id);
+    const marked =
+      node !== undefined && node.xuegen.kind === "card" && node.xuegen.moved !== true
+        ? {
+            ...patch,
+            setNodes: (patch.setNodes ?? []).map((fields, index) =>
+              index === 0 ? { ...fields, xuegen: { moved: true } } : fields,
+            ),
+          }
+        : patch;
+    applyRef.current({ ...marked, raiseNodes: [id] });
   }, []);
 
   const onNewNote = useCallback(
@@ -85,8 +97,45 @@ export function useCanvasPageActions({
   const removeNode = useCallback(
     (id: string): void => {
       const current = docRef.current;
+      const node = current.nodes.find((item) => item.id === id);
+      const lesson = node === undefined ? null : lessonCardOf(node);
+      const material =
+        lesson === null
+          ? undefined
+          : current.nodes.find((item) => item.id === lesson.source.material);
+      if (node !== undefined && lesson !== null && material !== undefined) {
+        const previousTeach = teachStateFrom(material.xuegen.teach);
+        const nextTeach: TeachState = { ...previousTeach };
+        const state = previousTeach[lesson.source.section];
+        if (state !== undefined) {
+          const rest: TeachSectionState = { ...state };
+          delete rest.ready;
+          const cards = state.cards.filter((cardId) => cardId !== id);
+          const nextState: TeachSectionState = {
+            ...rest,
+            status: cards.length > 0 && cards.length >= state.plan.length ? "done" : "teaching",
+            cards,
+          };
+          nextTeach[lesson.source.section] = nextState;
+        }
+        const changed = JSON.stringify(previousTeach) !== JSON.stringify(nextTeach);
+        const removePatch = {
+          removeNodes: [id],
+          ...(changed ? { setNodes: [{ id: material.id, xuegen: { teach: nextTeach } }] } : {}),
+        };
+        const restore = restorePatch(current, id);
+        applyRef.current(removePatch);
+        showToast(canvasStrings.deletedNode, () => {
+          applyRef.current({
+            ...restore,
+            ...(changed ? { setNodes: [{ id: material.id, xuegen: { teach: previousTeach } }] } : {}),
+          });
+          clearToast();
+        });
+        return;
+      }
       const patch = restorePatch(current, id);
-      const kind = current.nodes.find((item) => item.id === id)?.xuegen.kind;
+      const kind = node?.xuegen.kind;
       const isNote = kind === "note";
       const isMaterial = kind === "material";
       dispatch({ type: "remove", id });

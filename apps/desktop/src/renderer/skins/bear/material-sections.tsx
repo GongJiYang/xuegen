@@ -1,0 +1,244 @@
+import { Fragment, useEffect, useRef, useState, type JSX } from "react";
+import type { MaterialSection } from "@shared/material.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
+import { sectionGroups, sectionRange } from "../../core/canvas/material-view.js";
+import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
+import type { SectionProgress } from "../../core/canvas/teach-view.js";
+
+export interface MaterialListUiState {
+  expanded: ReadonlySet<string>;
+  scrollTop: number;
+}
+
+export interface MaterialListStore {
+  get(materialId: string): MaterialListUiState | undefined;
+  set(materialId: string, state: MaterialListUiState): void;
+}
+
+function SectionRow({
+  section,
+  hasChildren,
+  open,
+  onToggle,
+  format,
+  canvasId,
+  materialId,
+  progress,
+  onTeach,
+  onShow,
+}: {
+  section: MaterialSection;
+  hasChildren: boolean;
+  open: boolean;
+  onToggle: () => void;
+  format: "pdf" | "epub" | "md";
+  canvasId: string;
+  materialId: string;
+  progress: SectionProgress | undefined;
+  onTeach: ((sectionId: string) => void) | undefined;
+  onShow: ((sectionId: string) => void) | undefined;
+}): JSX.Element {
+  const range = sectionRange(section, format);
+  const state = progress ?? { status: "none" as const, lastCardId: null, done: false, total: 0 };
+  const request = canvasId === "" ? undefined : getTeachRequest(teachKey(canvasId, materialId, section.id));
+  const pending = request !== undefined && (request.pendingNext || request.skeleton);
+  const status = pending && state.status === "none" ? "teaching" : state.status;
+  const canTeach = !hasChildren;
+  return (
+    <div className="bear-mat-sec" data-level={String(section.level)}>
+      {hasChildren ? (
+        <button
+          type="button"
+          className="bear-mat-tri"
+          aria-expanded={open}
+          aria-label={
+            open
+              ? canvasStrings.collapseSection(section.title)
+              : canvasStrings.expandSection(section.title)
+          }
+          onClick={onToggle}
+        >
+          {open ? "▾" : "▸"}
+        </button>
+      ) : (
+        <span className="bear-mat-tri-gap" aria-hidden="true" />
+      )}
+      <span className="bear-mat-sec-title">{section.title}</span>
+      {canTeach && status === "none" ? (
+        <span className="bear-mat-end">
+          {range !== null && <span className="bear-mat-range">{range}</span>}
+          <button
+            type="button"
+            className="bear-mat-act bear-mat-act--hover"
+            onClick={() => onTeach?.(section.id)}
+          >
+            {canvasStrings.teachSection}
+          </button>
+        </span>
+      ) : canTeach && status !== "none" ? (
+        <span className="bear-mat-end">
+          <button
+            type="button"
+            className="bear-mat-act bear-mat-act--status"
+            data-status={status}
+            aria-label={canvasStrings.teachGo}
+            title={range ?? undefined}
+            onClick={() => onShow?.(section.id)}
+          >
+            <span className="bear-mat-act-idle">
+              {status === "teaching" ? canvasStrings.teachTeaching : canvasStrings.teachDone}
+            </span>
+            <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
+          </button>
+        </span>
+      ) : (
+        range !== null && <span className="bear-mat-range">{range}</span>
+      )}
+    </div>
+  );
+}
+
+export function MaterialSections({
+  sections,
+  format,
+  canvasId,
+  materialId,
+  progress,
+  onTeach,
+  onShow,
+  listStore,
+}: {
+  sections: readonly MaterialSection[];
+  format: "pdf" | "epub" | "md";
+  canvasId: string;
+  materialId: string;
+  progress: Readonly<Record<string, SectionProgress>>;
+  onTeach: ((sectionId: string) => void) | undefined;
+  onShow: ((sectionId: string) => void) | undefined;
+  listStore?: MaterialListStore | undefined;
+}): JSX.Element {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(listStore?.get(materialId)?.expanded ?? []),
+  );
+  const expandedRef = useRef(expanded);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const groups = sectionGroups(sections);
+
+  useEffect(() => {
+    expandedRef.current = expanded;
+  }, [expanded]);
+
+  useEffect(() => {
+    const element = listRef.current;
+    if (element === null) return;
+    const saved = listStore?.get(materialId);
+    if (saved !== undefined) element.scrollTop = saved.scrollTop;
+    const save = (): void => {
+      listStore?.set(materialId, { expanded: expandedRef.current, scrollTop: element.scrollTop });
+    };
+    const onWheel = (event: WheelEvent): void => {
+      event.stopPropagation();
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    element.addEventListener("scroll", save, { passive: true });
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("scroll", save);
+      save();
+    };
+  }, [listStore, materialId]);
+
+  const toggle = (id: string): void => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      if (listStore !== undefined) {
+        const scrollTop = listRef.current?.scrollTop ?? listStore.get(materialId)?.scrollTop ?? 0;
+        listStore.set(materialId, { expanded: next, scrollTop });
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="bear-mat-list" ref={listRef}>
+      {groups.map((group) => {
+        const open = expanded.has(group.top.id);
+        const topChildren = group.subchildren[group.top.id] ?? [];
+        const hasChildren = group.children.length > 0 || topChildren.length > 0;
+        return (
+          <div key={group.top.id} className="bear-mat-group">
+            <SectionRow
+              section={group.top}
+              hasChildren={hasChildren}
+              open={open}
+              onToggle={() => toggle(group.top.id)}
+              format={format}
+              canvasId={canvasId}
+              materialId={materialId}
+              progress={progress[group.top.id]}
+              onTeach={onTeach}
+              onShow={onShow}
+            />
+            {open && (
+              <>
+                {group.children.map((child) => {
+                  const sub = group.subchildren[child.id] ?? [];
+                  const childOpen = expanded.has(child.id);
+                  return (
+                    <Fragment key={child.id}>
+                      <SectionRow
+                        section={child}
+                        hasChildren={sub.length > 0}
+                        open={childOpen}
+                        onToggle={() => toggle(child.id)}
+                        format={format}
+                        canvasId={canvasId}
+                        materialId={materialId}
+                        progress={progress[child.id]}
+                        onTeach={onTeach}
+                        onShow={onShow}
+                      />
+                      {childOpen &&
+                        sub.map((grand) => (
+                          <SectionRow
+                            key={grand.id}
+                            section={grand}
+                            hasChildren={false}
+                            open={false}
+                            onToggle={() => undefined}
+                            format={format}
+                            canvasId={canvasId}
+                            materialId={materialId}
+                            progress={progress[grand.id]}
+                            onTeach={onTeach}
+                            onShow={onShow}
+                          />
+                        ))}
+                    </Fragment>
+                  );
+                })}
+                {topChildren.map((grand) => (
+                  <SectionRow
+                    key={grand.id}
+                    section={grand}
+                    hasChildren={false}
+                    open={false}
+                    onToggle={() => undefined}
+                    format={format}
+                    canvasId={canvasId}
+                    materialId={materialId}
+                    progress={progress[grand.id]}
+                    onTeach={onTeach}
+                    onShow={onShow}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

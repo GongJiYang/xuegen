@@ -73,6 +73,15 @@ describe("flowLanes", () => {
     });
   });
 
+  it("画布讲课靠另问一次，能调深浅、篇幅、想一想和预写", () => {
+    const cells = flowLanes({}).flatMap((lane) => lane.cells);
+    expect(cells.find((cell) => cell.id === "canvas-teach")).toMatchObject({
+      name: "画布讲课",
+      byName: "另问一次",
+      optionKeys: ["depth", "length", "think", "ahead"],
+    });
+  });
+
   it("只关回忆题不算开课关掉；周核实关掉算 off", () => {
     const settings = normalizeLearning({ recall: false, weekly: false, weeklyCount: "few" });
     const cells = flowLanes(settings).flatMap((lane) => lane.cells);

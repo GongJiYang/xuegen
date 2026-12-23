@@ -166,7 +166,9 @@ export function flowLanes(settings: LearningSettings): FlowLane[] {
       lane = { lane: step.lane, cells: [] };
       lanes.push(lane);
     }
-    const options = LEARNING_OPTIONS.filter((option) => option.step === step.id);
+    const options = LEARNING_OPTIONS.filter(
+      (option) => option.step === step.id || (step.options ?? []).includes(option.key),
+    );
     lane.cells.push(cellOf(step.id, step.name, step.by, options, settings));
   }
   return lanes;

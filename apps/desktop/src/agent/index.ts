@@ -27,7 +27,7 @@ import { activeSnapshot } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
-import { exerciseCall, lessonCall, materialSplitCall, routeReadCall, type SideCallContext } from "./side-calls.js";
+import { canvasTeachCall, exerciseCall, lessonCall, materialSplitCall, routeReadCall, type SideCallContext } from "./side-calls.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
 
@@ -227,6 +227,9 @@ class AgentHost {
         return;
       case "material-split":
         void materialSplitCall(message, this.sideCallContext());
+        return;
+      case "canvas-teach":
+        void canvasTeachCall(message, this.sideCallContext());
         return;
       case "lesson-call":
         void lessonCall(message, this.sideCallContext());

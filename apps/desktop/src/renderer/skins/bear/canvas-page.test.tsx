@@ -14,6 +14,8 @@ import {
 } from "@shared/canvas-doc.js";
 import type { MaterialChoice } from "@shared/material.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { resetTeachStore } from "../../core/canvas/teach-store.js";
+import { LearningProvider } from "../../core/settings/learning-context.js";
 
 if (typeof Element.prototype.animate !== "function") {
   Element.prototype.getAnimations = vi.fn(() => []) as unknown as Element["getAnimations"];
@@ -177,6 +179,7 @@ class TestPointerEvent extends MouseEvent {
 }
 
 beforeEach(() => {
+  resetTeachStore();
   docs = new Map();
   listItems = [];
   trashItems = [];
@@ -738,6 +741,31 @@ describe("CanvasPage 换画布与视野", () => {
     });
   });
 
+  it("看全部最小缩到 10%，缩小按钮和百分比显示都到 10% 为止", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, width: 40000, height: 40000, text: "甲" })]));
+    offsetWidthSpy.mockReturnValue(40000);
+    offsetHeightSpy.mockReturnValue(40000);
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.5 }));
+    const { unmount } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.fitAll }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { scale: number };
+      expect(saved.scale).toBe(0.1);
+    });
+    expect(screen.getByRole("button", { name: "10%" })).toBeTruthy();
+    unmount();
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.12 }));
+    const second = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.zoomOut }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { scale: number };
+      expect(saved.scale).toBe(0.1);
+    });
+    expect(second.container.querySelector(".bear-canvas")).toBeTruthy();
+  });
+
   it("看全部、缩小、百分比回 100% 都更新视野", async () => {
     docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.5 }));
@@ -1282,5 +1310,781 @@ describe("CanvasPage 叠在一起的卡", () => {
     fireEvent.click(screen.getByRole("button", { name: "撤销" }));
     await waitFor(() => expect(docs.get("a")?.nodes.find((entry) => entry.id === "a")).toMatchObject({ x: 0, y: 0 }));
     expect(docs.get("a")?.nodes.find((entry) => entry.id === "b")).toMatchObject({ x: 700, y: 300 });
+  });
+});
+
+describe("CanvasPage 画布讲课", () => {
+  const sections = [
+    { id: "s1", level: 1 as const, title: "Ch1", from: 1, to: 19 },
+    { id: "s2", level: 2 as const, title: "Sec 1.1", from: 3, to: 8 },
+    { id: "s3", level: 1 as const, title: "Ch2", from: 20, to: 40 },
+  ];
+
+  function teachMaterial(over: Record<string, unknown> = {}): CanvasDocNode {
+    return materialNode("m1", { sections, ...over });
+  }
+
+  function lessonNode(
+    id: string,
+    n: number,
+    over: {
+      section?: string;
+      title?: string;
+      paragraphs?: string[];
+      check?: string;
+      pages?: { from: number; to: number };
+      total?: number;
+      x?: number;
+      y?: number;
+      height?: number;
+      moved?: boolean;
+    } = {},
+  ): CanvasDocNode {
+    const section = over.section ?? "s3";
+    const title = over.title ?? `卡${n}`;
+    return node(id, {
+      x: over.x ?? 480,
+      y: over.y ?? 0,
+      width: 480,
+      height: over.height ?? 80,
+      text: `## ${title}`,
+      xuegen: {
+        kind: "card",
+        card: {
+          n,
+          total: over.total ?? 2,
+          title,
+          paragraphs: over.paragraphs ?? ["正文"],
+          ...(over.check === undefined ? {} : { check: over.check }),
+          terms: [],
+          ...(over.pages === undefined ? {} : { pages: over.pages }),
+        },
+        summary: "小结",
+        source: {
+          material: "m1",
+          section,
+          title: section === "s2" ? "Sec 1.1" : "Ch2",
+        },
+        at: "2026-12-22T10:00:00.000Z",
+        ...(over.moved === true ? { moved: true } : {}),
+      },
+    });
+  }
+
+  function teachCalls(): Array<{
+    type: string;
+    requestId: string;
+    canvasId: string;
+    materialId: string;
+    sectionId: string;
+    action: string;
+  }> {
+    return clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .filter((message) => message?.type === "canvas-teach")
+      .map((message) => message as unknown as {
+        type: string;
+        requestId: string;
+        canvasId: string;
+        materialId: string;
+        sectionId: string;
+        action: string;
+      });
+  }
+
+  function replyTeach(
+    requestId: string,
+    reply: { ok: true; nodeId?: string; done: boolean } | { ok: false; error: string },
+  ): void {
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "canvas-teach-reply", requestId, ...reply });
+      }
+    });
+  }
+
+  function rowOf(container: HTMLElement, title: string): HTMLElement {
+    const row = Array.from(container.querySelectorAll<HTMLElement>(".bear-mat-sec")).find(
+      (entry) => entry.querySelector(".bear-mat-sec-title")?.textContent === title,
+    );
+    if (row === undefined) throw new Error(`no row ${title}`);
+    return row;
+  }
+
+  function setView(id: string, view: { x: number; y: number; scale: number }): void {
+    window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(view));
+  }
+
+  function savedView(id: string): { x: number; y: number; scale: number } {
+    return JSON.parse(window.localStorage.getItem(`xuegen.canvas.view.${id}`) ?? "null") as {
+      x: number;
+      y: number;
+      scale: number;
+    };
+  }
+
+  it("leaf rows show 讲这节 on hover, rows with children only expand, rows stay unclickable, and no-text / needs-model have no 讲这节", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    const ch1 = rowOf(container, "Ch1");
+    const ch2 = rowOf(container, "Ch2");
+    expect(ch1.textContent).not.toContain("讲这节");
+    expect(ch1.querySelector(".bear-mat-tri")).not.toBeNull();
+    expect(ch2.querySelector(".bear-mat-act--hover")?.textContent).toBe(canvasStrings.teachSection);
+    expect(ch2.querySelector(".bear-mat-range")?.textContent).toBe("p.20–40");
+    fireEvent.click(ch2.querySelector(".bear-mat-sec-title")!);
+    expect(teachCalls()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachSection }));
+    expect(teachCalls()).toHaveLength(1);
+    expect(teachCalls()[0]).toMatchObject({
+      canvasId: "a",
+      materialId: "m1",
+      sectionId: "s3",
+      action: "next",
+    });
+    cleanup();
+
+    docs.set("b", makeDoc("", [teachMaterial({ status: "no-text" })]));
+    const noText = renderPage("b");
+    await screen.findByText("CTM 第 4 章");
+    expect(noText.container.textContent).not.toContain("讲这节");
+    noText.unmount();
+    docs.set("c", makeDoc("", [teachMaterial({ status: "needs-model" })]));
+    const needsModel = renderPage("c");
+    await screen.findByText("CTM 第 4 章");
+    expect(needsModel.container.textContent).not.toContain("讲这节");
+  });
+
+  it("single-section material puts 讲这份 before 打开原文", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        format: "md",
+        file: "raw/articles/a.md",
+        url: "https://example.com/a",
+        pages: undefined,
+        sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 1 }],
+      }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    const foot = container.querySelector<HTMLElement>(".bear-mat-foot")!;
+    const whole = screen.getByRole("button", { name: canvasStrings.teachWhole });
+    const open = screen.getByRole("button", { name: canvasStrings.materialOpenOriginal });
+    expect(foot.textContent?.indexOf(canvasStrings.teachWhole)).toBeLessThan(
+      foot.textContent?.indexOf(canvasStrings.materialOpenOriginal) ?? -1,
+    );
+    expect(whole.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(whole);
+    expect(teachCalls()[0]).toMatchObject({ materialId: "m1", sectionId: "s1", action: "next" });
+    expect(container.querySelector("[data-teach-slot]")).not.toBeNull();
+  });
+
+  it("shows 在讲 / 讲过 on the row, changes to 去看 on hover, and pans to the section's last card", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 900 }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const first = renderPage("a");
+    await screen.findByText("卡1");
+    const row = rowOf(first.container, "Ch2");
+    expect(row.textContent).toContain(canvasStrings.teachTeaching);
+    expect(row.textContent).toContain(canvasStrings.teachGo);
+    expect(row.querySelector(".bear-mat-range")).toBeNull();
+    expect(row.querySelector(".bear-mat-act--status")?.getAttribute("data-status")).toBe("teaching");
+    expect(row.querySelector(".bear-mat-act--status")?.getAttribute("title")).toBe("p.20–40");
+    fireEvent.click(row.querySelector(".bear-mat-act--status")!);
+    await waitFor(() => expect(savedView("a").y).toBeLessThan(0));
+    first.unmount();
+
+    docs.set("b", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "done", plan: [{ title: "A" }], cards: ["c1"] },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, total: 1 }),
+    ]));
+    setView("b", { x: 0, y: 0, scale: 1 });
+    const second = renderPage("b");
+    await screen.findByText("卡1");
+    const doneRow = rowOf(second.container, "Ch2");
+    expect(doneRow.textContent).toContain(canvasStrings.teachDone);
+    expect(doneRow.querySelector(".bear-mat-act--status")?.getAttribute("data-status")).toBe("done");
+  });
+
+  it("keeps the expanded section open after clicking 讲这节 and marks the row 在讲", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") }));
+    expect(screen.getByText("Sec 1.1")).toBeTruthy();
+    const row = rowOf(container, "Sec 1.1");
+    fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
+    expect(screen.getByText("Sec 1.1")).toBeTruthy();
+    expect(rowOf(container, "Sec 1.1").textContent).toContain(canvasStrings.teachTeaching);
+  });
+
+  it("keeps the list scroll position and expanded rows when a teach reply refreshes the material", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") }));
+    const list = container.querySelector<HTMLElement>(".bear-mat-list")!;
+    Object.defineProperty(list, "scrollTop", { configurable: true, writable: true, value: 120 });
+    const row = rowOf(container, "Sec 1.1");
+    fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
+    const request = teachCalls()[0]!;
+    docs.set("a", makeDoc("", [
+      teachMaterial({ teach: { s2: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } } }),
+      lessonNode("c1", 1, { section: "s2" }),
+    ]));
+    replyTeach(request.requestId, { ok: true, nodeId: "c1", done: false });
+    await waitFor(() => expect(rowOf(container, "Sec 1.1").textContent).toContain(canvasStrings.teachTeaching));
+    expect(container.querySelector(".bear-mat-list")).toBe(list);
+    expect(list.scrollTop).toBe(120);
+    expect(screen.getByText("Sec 1.1")).toBeTruthy();
+  });
+
+  it("clicking 讲这节 shows a skeleton at the planned spot, switches to 在写 after 10s, pans to it, and writes nothing", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    vi.useFakeTimers();
+    const before = patchCalls.length;
+    fireEvent.click(rowOf(container, "Ch2").querySelector(".bear-mat-act--hover")!);
+    const slot = container.querySelector<HTMLElement>("[data-teach-slot]");
+    expect(slot).not.toBeNull();
+    expect(slot?.textContent).toContain("在读原文 p.20–40…");
+    expect(slot?.querySelectorAll(".bear-node-sk").length).toBeGreaterThan(0);
+    expect(savedView("a").x).toBeLessThan(0);
+    expect(patchCalls).toHaveLength(before);
+    expect(docs.get("a")?.nodes).toHaveLength(1);
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(container.querySelector("[data-teach-slot]")?.textContent).toContain("在写第 1 张…");
+  });
+
+  it("skeleton failure shows the reason with 再试一次 and 算了", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(rowOf(container, "Ch2").querySelector(".bear-mat-act--hover")!);
+    const request = teachCalls()[0]!;
+    replyTeach(request.requestId, { ok: false, error: "读不出原文" });
+    expect(await screen.findByText("读不出原文")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachRetry }));
+    expect(teachCalls()).toHaveLength(2);
+    expect(container.textContent).not.toContain("读不出原文");
+    const second = teachCalls()[1]!;
+    replyTeach(second.requestId, { ok: false, error: "还是读不出" });
+    expect(await screen.findByText("还是读不出")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachDismiss }));
+    expect(container.querySelector("[data-teach-slot]")).toBeNull();
+  });
+
+  it("renders lesson cards with head, markdown body, check without inputs, pages link, next button and done text", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, {
+        title: "第一张",
+        paragraphs: ["**重点** 和 $x$"],
+        check: "为什么？",
+        pages: { from: 12, to: 13 },
+        total: 2,
+      }),
+      lessonNode("c2", 2, { title: "第二张", total: 2 }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByText("第二张");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(slot.textContent).toContain("Ch2 · 第 1 / 2 张");
+    expect(slot.querySelector("strong")?.textContent).toBe("重点");
+    expect(slot.textContent).toContain(canvasStrings.teachThink);
+    expect(slot.textContent).toContain("为什么？");
+    expect(slot.querySelector("input, textarea")).toBeNull();
+    expect(slot.textContent).not.toContain("提交");
+    const link = within(slot).getByRole("button", { name: "看原文 p.12–13" });
+    expect(link.getAttribute("title")).toContain("p.12–13");
+    fireEvent.click(link);
+    await waitFor(() => expect(openCalls).toEqual(["raw/books/ctm.pdf"]));
+    expect(within(slot).queryByRole("button", { name: canvasStrings.teachNext })).toBeNull();
+    const newest = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
+    expect(within(newest).getByRole("button", { name: canvasStrings.teachNext })).toBeTruthy();
+    expect(container.textContent).not.toContain(canvasStrings.teachSectionDone);
+  });
+
+  it("shows 这一节讲完了 on the last card when done", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: { s3: { status: "done", plan: [{ title: "A" }], cards: ["c1"] } },
+      }),
+      lessonNode("c1", 1, { total: 1 }),
+    ]));
+    renderPage("a");
+    await screen.findByText("卡1");
+    expect(screen.getByText(canvasStrings.teachSectionDone)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: canvasStrings.teachNext })).toBeNull();
+  });
+
+  it("讲下一张 disables with spinner and pans to the new card when it arrives", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1"] },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, total: 3 }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const button = screen.getByRole("button", { name: canvasStrings.teachWritingNext }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.querySelector(".bear-spin")).not.toBeNull();
+    const request = teachCalls()[0]!;
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, total: 3 }),
+      lessonNode("c2", 2, { x: 480, y: 500, total: 3 }),
+    ]));
+    replyTeach(request.requestId, { ok: true, nodeId: "c2", done: false });
+    await screen.findByText("卡2");
+    await waitFor(() => expect(savedView("a").y).toBeLessThan(0));
+    expect(container.querySelector('[data-node-slot="c2"]')?.textContent).toContain(canvasStrings.teachNext);
+  });
+
+  it("does not steal the view if the user panned or typed while waiting; shows the bottom hint instead", async () => {
+    const makeTeachDoc = (cards: CanvasDocNode[], teachCards: string[]): CanvasDoc => makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: teachCards,
+          },
+        },
+      }),
+      ...cards,
+    ]);
+    docs.set("a", makeTeachDoc([lessonNode("c1", 1, { x: 480, y: 0, total: 3 })], ["c1"]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const first = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const canvas = first.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 41, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 41, clientX: 160, clientY: 140 });
+    fireEvent.pointerUp(canvas, { pointerId: 41, clientX: 160, clientY: 140 });
+    const panned = savedView("a");
+    const request = teachCalls()[0]!;
+    docs.set("a", makeTeachDoc([
+      lessonNode("c1", 1, { x: 480, y: 0, total: 3 }),
+      lessonNode("c2", 2, { x: 480, y: 500, total: 3 }),
+    ], ["c1", "c2"]));
+    replyTeach(request.requestId, { ok: true, nodeId: "c2", done: false });
+    const hint = await screen.findByRole("button", { name: canvasStrings.teachNextReady });
+    expect(savedView("a")).toEqual(panned);
+    fireEvent.click(hint);
+    await waitFor(() => expect(savedView("a").y).not.toBe(panned.y));
+    first.unmount();
+
+    docs.set("b", makeTeachDoc([
+      lessonNode("c1", 1, { x: 480, y: 0, total: 3 }),
+      node("n1", { x: 0, y: 0, text: "笔记" }),
+    ], ["c1"]));
+    setView("b", { x: 0, y: 0, scale: 1 });
+    const second = renderPage("b");
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const textarea = second.container.querySelector<HTMLTextAreaElement>('[data-node-slot="n1"] textarea')!;
+    fireEvent.change(textarea, { target: { value: "正在写" } });
+    const typedRequest = teachCalls().filter((call) => call.action === "next").at(-1)!;
+    const viewBeforeReply = savedView("b");
+    docs.set("b", makeTeachDoc([
+      lessonNode("c1", 1, { x: 480, y: 0, total: 3 }),
+      node("n1", { x: 0, y: 0, text: "笔记" }),
+      lessonNode("c2", 2, { x: 480, y: 500, total: 3 }),
+    ], ["c1", "c2"]));
+    replyTeach(typedRequest.requestId, { ok: true, nodeId: "c2", done: false });
+    expect(await screen.findByRole("button", { name: canvasStrings.teachNextReady })).toBeTruthy();
+    expect(savedView("b")).toEqual(viewBeforeReply);
+  });
+
+  it("auto-sends prepare after a card is released when ahead is on, and not when ahead is off", async () => {
+    const base = (): CanvasDoc => makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1"] },
+        },
+      }),
+      lessonNode("c1", 1, { total: 3 }),
+    ]);
+    docs.set("a", base());
+    const first = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const request = teachCalls()[0]!;
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { total: 3 }),
+      lessonNode("c2", 2, { total: 3 }),
+    ]));
+    replyTeach(request.requestId, { ok: true, nodeId: "c2", done: false });
+    await waitFor(() => expect(teachCalls().some((call) => call.action === "prepare")).toBe(true));
+    expect(teachCalls().filter((call) => call.action === "prepare")[0]).toMatchObject({
+      canvasId: "a",
+      materialId: "m1",
+      sectionId: "s3",
+    });
+    first.unmount();
+
+    resetTeachStore();
+    clientMock.send.mockClear();
+    docs.set("b", base());
+    const props = canvasProps("b");
+    render(
+      <LearningProvider settings={{ ahead: false }} update={() => undefined}>
+        <CanvasPage {...props} />
+      </LearningProvider>,
+    );
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const offRequest = teachCalls()[0]!;
+    docs.set("b", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { total: 3 }),
+      lessonNode("c2", 2, { total: 3 }),
+    ]));
+    replyTeach(offRequest.requestId, { ok: true, nodeId: "c2", done: false });
+    await screen.findByText("卡2");
+    expect(teachCalls().some((call) => call.action === "prepare")).toBe(false);
+  });
+
+  it("keeps request state across unmount and finishes requests while away", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { total: 3 }),
+    ]));
+    const first = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const request = teachCalls()[0]!;
+    first.unmount();
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { total: 3 }),
+      lessonNode("c2", 2, { total: 3 }),
+    ]));
+    replyTeach(request.requestId, { ok: true, nodeId: "c2", done: false });
+    expect(teachCalls().some((call) => call.action === "prepare")).toBe(true);
+    const second = renderPage("a");
+    await screen.findByText("卡2");
+    expect(second.container.querySelector('[data-node-slot="c2"]')?.textContent).toContain(canvasStrings.teachNext);
+  });
+
+  it("keeps the skeleton across unmount until dismissed or answered", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    const first = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(rowOf(first.container, "Ch2").querySelector(".bear-mat-act--hover")!);
+    expect(first.container.querySelector("[data-teach-slot]")).not.toBeNull();
+    first.unmount();
+    const second = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    expect(second.container.querySelector("[data-teach-slot]")?.textContent).toContain("在读原文 p.20–40…");
+  });
+
+  it("deletes the newest lesson card with undo and moves 讲下一张 back to the previous card", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "done", plan: [{ title: "A" }, { title: "B" }], cards: ["c1", "c2"] },
+        },
+      }),
+      lessonNode("c1", 1, { title: "第一张", total: 2 }),
+      lessonNode("c2", 2, { title: "第二张", total: 2 }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByText("第二张");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="c2"] .bear-node-head')!);
+    fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Delete" });
+    await waitFor(() => expect(docs.get("a")?.nodes.some((entry) => entry.id === "c2")).toBe(false));
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain(canvasStrings.undo);
+    expect(within(container.querySelector<HTMLElement>('[data-node-slot="c1"]')!).getByRole("button", {
+      name: canvasStrings.teachNext,
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(docs.get("a")?.nodes.some((entry) => entry.id === "c2")).toBe(true));
+    await screen.findByText("第二张");
+    expect(screen.getByText(canvasStrings.teachSectionDone)).toBeTruthy();
+  });
+
+  it("uses 看原书 for books and 看原文 for papers", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({ pages: 61 }),
+      lessonNode("c1", 1, { pages: { from: 12, to: 13 }, total: 1 }),
+    ]));
+    const book = renderPage("a");
+    await screen.findByText("卡1");
+    const bookSlot = book.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(within(bookSlot).getByRole("button", { name: "看原书 p.12–13" })).toBeTruthy();
+    book.unmount();
+
+    docs.set("b", makeDoc("", [
+      teachMaterial({ format: "md", pages: undefined, file: "raw/articles/a.md", url: "https://example.com/a" }),
+      lessonNode("c1", 1, { pages: { from: 12, to: 13 }, total: 1 }),
+    ]));
+    const web = renderPage("b");
+    await screen.findByText("卡1");
+    const webSlot = web.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(within(webSlot).getByRole("button", { name: "看原文 p.12–13" })).toBeTruthy();
+  });
+
+  it("adds data-title to lesson and material titles for the far overlay", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial(),
+      lessonNode("c1", 1, { title: "第一张", total: 1 }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.29 }));
+    const { container } = renderPage("a");
+    await screen.findByText("第一张");
+    expect(container.querySelector(".bear-node-title")?.getAttribute("data-title")).toBe("第一张");
+    expect(container.querySelector(".bear-mat-title")?.getAttribute("data-title")).toBe("CTM 第 4 章");
+  });
+
+  it("does not measure or write back card heights while far", async () => {
+    offsetHeightSpy.mockReturnValue(200);
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1", "c2"] },
+        },
+      }),
+      lessonNode("c1", 1, { y: 0, height: 100, total: 2 }),
+      lessonNode("c2", 2, { y: 150, height: 200, total: 2 }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.29 }));
+    renderPage("a");
+    await screen.findByText("卡2");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    expect(offsetWidthSpy).not.toHaveBeenCalled();
+    expect(offsetHeightSpy).not.toHaveBeenCalled();
+
+    cleanup();
+    patchCalls.length = 0;
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.41 }));
+    const near = renderPage("a");
+    await screen.findByText("卡2");
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    patchCalls.length = 0;
+    offsetWidthSpy.mockClear();
+    offsetHeightSpy.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.zoomOut }));
+    await waitFor(() => expect(near.container.querySelector(".bear-canvas")?.hasAttribute("data-far")).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(offsetWidthSpy).not.toHaveBeenCalled();
+    expect(offsetHeightSpy).not.toHaveBeenCalled();
+    expect(patchCalls).toHaveLength(0);
+  });
+
+  it("缩放不超过 40% 时画布根带 data-far，超过就去掉", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({ teach: { s3: { status: "done", plan: [{ title: "A" }], cards: ["c1"] } } }),
+      lessonNode("c1", 1, { total: 1 }),
+      node("n1", { x: 0, y: 400, text: "笔记" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.4 }));
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-far")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "40%" }));
+    await waitFor(() => expect(canvas.hasAttribute("data-far")).toBe(false));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.41 }));
+    const second = renderPage("a");
+    await screen.findByText("卡1");
+    expect(second.container.querySelector<HTMLElement>(".bear-canvas")?.hasAttribute("data-far")).toBe(false);
+  });
+
+  it("writes back a card's measured height once and pushes an unmoved next card down in the same patch", async () => {
+    offsetHeightSpy.mockReturnValue(200);
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { y: 0, height: 100, total: 3 }),
+      lessonNode("c2", 2, { y: 150, height: 200, total: 3 }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByText("卡2");
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]?.patch.setNodes).toEqual(
+      expect.arrayContaining([
+        { id: "c1", height: 200 },
+        { id: "c2", y: 248 },
+      ]),
+    );
+    expect(patchCalls[0]?.patch.setNodes).toHaveLength(2);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(container.textContent).not.toContain(canvasStrings.undo);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(1);
+  });
+
+  it("does not push the first card of the next column when a card grows", async () => {
+    offsetHeightSpy.mockReturnValue(200);
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }, { title: "D" }],
+            cards: ["c1", "c2", "c3", "c4"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, height: 200, total: 4 }),
+      lessonNode("c2", 2, { x: 480, y: 248, height: 200, total: 4 }),
+      lessonNode("c3", 3, { x: 480, y: 496, height: 100, total: 4 }),
+      lessonNode("c4", 4, { x: 480, y: 650, height: 200, total: 4 }),
+    ]));
+    renderPage("a");
+    await screen.findByText("卡4");
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]?.patch.setNodes).toEqual([{ id: "c3", height: 200 }]);
+  });
+
+  it("does not push a next card marked moved and marks user-dragged cards moved", async () => {
+    offsetHeightSpy.mockReturnValue(200);
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { y: 0, height: 100, total: 3 }),
+      lessonNode("c2", 2, { y: 150, height: 200, total: 3, moved: true }),
+    ]));
+    const first = renderPage("a");
+    await screen.findByText("卡2");
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]?.patch.setNodes).toEqual([{ id: "c1", height: 200 }]);
+    first.unmount();
+
+    offsetWidthSpy.mockReturnValue(480);
+    offsetHeightSpy.mockReturnValue(80);
+    docs.set("b", makeDoc("", [
+      teachMaterial(),
+      lessonNode("c1", 1, { x: 480, y: 0, height: 80 }),
+    ]));
+    setView("b", { x: 0, y: 0, scale: 1 });
+    const second = renderPage("b");
+    await screen.findByText("卡1");
+    patchCalls.length = 0;
+    const head = second.container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node-head')!;
+    const canvas = second.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 51, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(head, { pointerId: 51, clientX: 40, clientY: 30 });
+    fireEvent.pointerUp(canvas, { pointerId: 51, clientX: 40, clientY: 30 });
+    await waitFor(() => expect(patchCalls.length).toBeGreaterThan(0));
+    const moved = patchCalls.find((call) => call.patch.setNodes?.[0]?.id === "c1");
+    expect(moved?.patch.setNodes?.[0]).toMatchObject({
+      id: "c1",
+      x: 520,
+      y: 30,
+      xuegen: { moved: true },
+    });
+  });
+
+  it("does not rerender a lesson card while dragging another card", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }], cards: ["c1"] },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, total: 1 }),
+      node("n1", { x: 0, y: 0, text: "笔记" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    cardRenders.byId = {};
+    const head = container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node-head')!;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 61, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(head, { pointerId: 61, clientX: 30, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 61, clientX: 30, clientY: 20 });
+    await waitFor(() => expect(patchCalls.some((call) => call.patch.setNodes?.[0]?.id === "n1")).toBe(true));
+    expect(cardRenders.byId["c1"] ?? 0).toBe(0);
   });
 });

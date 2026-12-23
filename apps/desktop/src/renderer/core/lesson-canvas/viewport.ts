@@ -29,10 +29,11 @@ export const REVEAL_INSETS: CanvasInsets = { top: 64, right: 24, bottom: 140, le
 export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom: 48, left: 32 };
 
 export const SCALE_MIN = 0.3;
+export const CANVAS_PAGE_SCALE_MIN = 0.1;
 export const SCALE_MAX = 1.6;
 
-function clampScale(scale: number): number {
-  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, scale));
+function clampScale(scale: number, minScale: number): number {
+  return Math.min(SCALE_MAX, Math.max(minScale, scale));
 }
 
 export function toWorld(view: CanvasView, screen: CanvasPoint): CanvasPoint {
@@ -42,8 +43,13 @@ export function toWorld(view: CanvasView, screen: CanvasPoint): CanvasPoint {
   };
 }
 
-export function zoomAt(view: CanvasView, factor: number, screen: CanvasPoint): CanvasView {
-  const scale = clampScale(view.scale * factor);
+export function zoomAt(
+  view: CanvasView,
+  factor: number,
+  screen: CanvasPoint,
+  minScale = SCALE_MIN,
+): CanvasView {
+  const scale = clampScale(view.scale * factor, minScale);
   const world = toWorld(view, screen);
   return {
     x: screen.x - world.x * scale,
@@ -109,12 +115,17 @@ export function boundsOf(rects: readonly CanvasRect[]): CanvasRect | null {
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
-export function fitAll(rects: readonly CanvasRect[], viewport: CanvasSize, pad = 40): CanvasView {
+export function fitAll(
+  rects: readonly CanvasRect[],
+  viewport: CanvasSize,
+  pad = 40,
+  minScale = SCALE_MIN,
+): CanvasView {
   const bounds = boundsOf(rects);
   if (bounds === null) return { x: 0, y: 0, scale: 1 };
   const widthRatio = bounds.w > 0 ? (viewport.w - pad * 2) / bounds.w : Infinity;
   const heightRatio = bounds.h > 0 ? (viewport.h - pad * 2) / bounds.h : Infinity;
-  const scale = Math.min(1, Math.max(SCALE_MIN, Math.min(widthRatio, heightRatio)));
+  const scale = Math.min(1, Math.max(minScale, Math.min(widthRatio, heightRatio)));
   return {
     x: (viewport.w - bounds.w * scale) / 2 - bounds.x * scale,
     y: pad - bounds.y * scale,
@@ -122,14 +133,19 @@ export function fitAll(rects: readonly CanvasRect[], viewport: CanvasSize, pad =
   };
 }
 
-export function fitAllIn(rects: readonly CanvasRect[], viewport: CanvasSize, insets: CanvasInsets): CanvasView {
+export function fitAllIn(
+  rects: readonly CanvasRect[],
+  viewport: CanvasSize,
+  insets: CanvasInsets,
+  minScale = SCALE_MIN,
+): CanvasView {
   const bounds = boundsOf(rects);
   if (bounds === null) return { x: 0, y: 0, scale: 1 };
   const availableW = viewport.w - insets.left - insets.right;
   const availableH = viewport.h - insets.top - insets.bottom;
   const widthRatio = bounds.w > 0 ? availableW / bounds.w : Infinity;
   const heightRatio = bounds.h > 0 ? availableH / bounds.h : Infinity;
-  const scale = Math.min(1, Math.max(SCALE_MIN, Math.min(widthRatio, heightRatio)));
+  const scale = Math.min(1, Math.max(minScale, Math.min(widthRatio, heightRatio)));
   return {
     x: insets.left + (availableW - bounds.w * scale) / 2 - bounds.x * scale,
     y: insets.top + (availableH - bounds.h * scale) / 2 - bounds.y * scale,
