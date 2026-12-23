@@ -8,6 +8,7 @@ import {
 import { placeTeachCard } from "@shared/canvas-teach-placement.js";
 import { cardFromArgs } from "@shared/lesson-card.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
+import { sectionToneMap, type SectionTone } from "@shared/canvas-tone.js";
 import { materialKindOf, materialOf, sectionRange, type MaterialKind } from "./material-view.js";
 
 export interface LessonCardSource {
@@ -40,6 +41,7 @@ export interface LessonCardMeta {
   sectionId: string;
   pagesLabel: string | null;
   materialKind: MaterialKind | null;
+  tone: SectionTone;
 }
 
 export interface TeachPlacement {
@@ -150,11 +152,26 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
     bySection.set(key, list);
   }
   const materialById = new Map(doc.nodes.map((node) => [node.id, node]));
+  const activeByMaterial = new Map<string, string[]>();
+  for (const key of bySection.keys()) {
+    const [materialId = "", sectionId = ""] = key.split("\u0000");
+    const list = activeByMaterial.get(materialId) ?? [];
+    list.push(sectionId);
+    activeByMaterial.set(materialId, list);
+  }
+  const toneByMaterial = new Map<string, Map<string, SectionTone>>();
   const out = new Map<string, LessonCardMeta>();
   for (const [key, list] of bySection) {
     const [materialId = "", sectionId = ""] = key.split("\u0000");
     const materialNode = materialById.get(materialId);
     const material = materialNode === undefined ? null : materialOf(materialNode);
+    if (materialNode !== undefined && material !== null && !toneByMaterial.has(materialId)) {
+      toneByMaterial.set(
+        materialId,
+        sectionToneMap(material.sections, materialNode.xuegen.teach, activeByMaterial.get(materialId) ?? []),
+      );
+    }
+    const tone = toneByMaterial.get(materialId)?.get(sectionId) ?? 1;
     const section = material?.sections.find((item) => item.id === sectionId);
     const ordered = sectionCards(doc, materialId, sectionId);
     const state = materialNode === undefined ? undefined : teachStateFrom(materialNode.xuegen.teach)[sectionId];
@@ -177,6 +194,7 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
           material === null || section === undefined
             ? null
             : lessonCardPagesLabel(data.card, section, material.format),
+        tone,
       });
     }
   }

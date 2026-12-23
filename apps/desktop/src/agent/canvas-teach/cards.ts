@@ -7,6 +7,7 @@ import type {
   TeachState,
 } from "../../shared/canvas-teach.js";
 import { buildTeachCardNode } from "../../shared/canvas-teach.js";
+import { sectionReleaseTone } from "../../shared/canvas-tone.js";
 import { placeTeachCard, type TeachCardRect } from "../../shared/canvas-teach-placement.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { isRecord, rectOf, uniqueId, type CanvasTeachDeps } from "./deps.js";
@@ -165,6 +166,7 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
     status: done ? "done" : "teaching",
     plan: state.plan,
     cards,
+    tone: state.tone ?? sectionReleaseTone(teach, section.id),
   };
   const nextTeach: TeachState = { ...teach, [section.id]: nextSection };
   deps.patchDoc(

@@ -95,43 +95,90 @@ describe("canvas page visual rules", () => {
 });
 
 describe("canvas page far zoom rules", () => {
-  it("shows only titles on lesson and material cards when far, keeping notes unchanged", () => {
-    const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+  const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+
+  it("hides near lesson and material content and shows the absolute far overlays", () => {
     for (const selector of [
       `${prefix} .bear-node[data-kind="card"] .bear-node-head`,
+      `${prefix} .bear-node[data-kind="card"] .bear-node-title`,
       `${prefix} .bear-node[data-kind="card"] .bear-lesson-p`,
       `${prefix} .bear-node[data-kind="card"] .bear-lesson-check`,
       `${prefix} .bear-node[data-kind="card"] .bear-lesson-foot`,
       `${prefix} .bear-node[data-kind="material"] .bear-node-head`,
+      `${prefix} .bear-node[data-kind="material"] .bear-mat-title`,
       `${prefix} .bear-node[data-kind="material"] .bear-mat-meta`,
+      `${prefix} .bear-node[data-kind="material"] .bear-mat-note`,
+      `${prefix} .bear-node[data-kind="material"] .bear-mat-model`,
       `${prefix} .bear-node[data-kind="material"] .bear-mat-list`,
       `${prefix} .bear-node[data-kind="material"] .bear-mat-foot`,
+      `${prefix} .bear-node[data-kind="note"] .bear-node-head`,
+      `${prefix} .bear-node[data-kind="note"] .bear-node-text`,
     ]) {
       expect(decl(selector, "visibility")).toBe("hidden");
     }
-    const title = `${prefix} .bear-node[data-kind="card"] .bear-node-title`;
-    expect(decl(title, "color")).toBe("transparent");
-    expect(decl(title, "position")).toBe("relative");
-    expect(decl(title, "font-size")).toBeNull();
-    const titleOverlay = `${title}::after`;
-    expect(decl(titleOverlay, "content")).toBe("attr(data-title)");
-    expect(decl(titleOverlay, "position")).toBe("absolute");
-    expect(decl(titleOverlay, "font-size")).toContain("var(--fs-6)");
-    expect(decl(titleOverlay, "line-height")).toContain("var(--lh-6)");
-    expect(decl(titleOverlay, "-webkit-line-clamp")).toBe("3");
-    expect(decl(titleOverlay, "overflow")).toBe("hidden");
-    const materialTitle = `${prefix} .bear-node[data-kind="material"] .bear-mat-title`;
-    expect(decl(materialTitle, "color")).toBe("transparent");
-    expect(decl(materialTitle, "position")).toBe("relative");
-    expect(decl(materialTitle, "font-size")).toBeNull();
-    const materialOverlay = `${materialTitle}::after`;
-    expect(decl(materialOverlay, "content")).toBe("attr(data-title)");
-    expect(decl(materialOverlay, "position")).toBe("absolute");
-    expect(decl(materialOverlay, "font-size")).toContain("var(--fs-3)");
-    expect(decl(materialOverlay, "line-height")).toContain("var(--lh-3)");
-    expect(decl(materialOverlay, "-webkit-line-clamp")).toBe("3");
-    expect(decl(materialOverlay, "overflow")).toBe("hidden");
-    expect(CSS).not.toContain(`${prefix} .bear-node[data-kind="note"]`);
+    for (const overlay of [
+      `${prefix} .bear-lesson-far`,
+      `${prefix} .bear-mat-far`,
+      `${prefix} .bear-note-far`,
+    ]) {
+      expect(decl(overlay, "position")).toBe("absolute");
+      expect(decl(overlay, "overflow")).toBe("hidden");
+    }
+    const title = `${prefix} .bear-lesson-far-title`;
+    expect(decl(title, "font-size")).toContain("var(--far-k)");
+    expect(decl(title, "font-weight")).toBe("600");
+    expect(decl(title, "-webkit-line-clamp")).toBe("3");
+    expect(decl(title, "overflow")).toBe("hidden");
+    const summary = `${prefix} .bear-lesson-far-summary`;
+    expect(decl(summary, "font-size")).toBe("calc(var(--fs-1) * var(--far-k))");
+    expect(decl(summary, "line-height")).toBe("calc(var(--fs-1) * 1.5 * var(--far-k))");
+    expect(decl(summary, "color")).toBe("var(--soft)");
+    expect(decl(summary, "overflow")).toBe("hidden");
+    expect(ruleBody(summary)).toContain("mask-image");
+    const materialMeta = `${prefix} .bear-mat-far-meta`;
+    expect(decl(materialMeta, "font-size")).toBe("calc(var(--fs-1) * var(--far-k))");
+    expect(decl(materialMeta, "color")).toBe("var(--soft)");
+    expect(decl(materialMeta, "text-overflow")).toBe("ellipsis");
+    const note = `${prefix} .bear-note-far`;
+    expect(decl(note, "font-size")).toBe("calc(var(--fs-1b) * var(--far-k))");
+    expect(decl(note, "text-overflow")).toBe("ellipsis");
+  });
+
+  it("hides the summary at tiny far scales", () => {
+    const tiny = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far][data-far-tiny]';
+    expect(decl(`${tiny} .bear-lesson-far-summary`, "display")).toBe("none");
+    expect(decl(`${tiny} .bear-mat-far-meta`, "display")).toBe("none");
+  });
+
+  it("draws continuous 1px screen borders, 2px selection and a solid card background in far", () => {
+    const card = `${prefix} .bear-node`;
+    expect(decl(card, "border-color")).toBe("transparent");
+    expect(decl(card, "background")).toBe("var(--pane-2)");
+    expect(decl(card, "box-shadow")).toBe("0 0 0 calc(1px * var(--far-k)) var(--rule)");
+    expect(decl(card, "cursor")).toBe("pointer");
+    const selected = `${prefix} .bear-node[data-selected]`;
+    expect(decl(selected, "outline")).toBe("none");
+    expect(decl(selected, "box-shadow")).toBe("0 0 0 calc(2px * var(--far-k)) var(--accent-9)");
+    expect(decl(`${prefix} .bear-canvas-edge`, "stroke-width")).toBe("calc(1.5px * var(--far-k))");
+    expect(decl(`${prefix} .bear-canvas-handle`, "display")).toBe("none");
+    expect(decl(prefix, "background-image")).toBe("none");
+  });
+
+  it("gives lesson cards a 3px screen top bar colored by tone or user color", () => {
+    const bar = '[data-skin="bear"] .bear-node[data-kind="card"]::before';
+    expect(decl(bar, "height")).toBe("3px");
+    expect(decl(bar, "background")).toBe("var(--nc, var(--tone, transparent))");
+    const farBar = `${prefix} .bear-node[data-kind="card"]::before`;
+    expect(decl(farBar, "height")).toBe("calc(3px * var(--far-k))");
+    for (const tone of [1, 2, 3, 4]) {
+      expect(CSS).toContain(`.bear-node[data-tone="${tone}"]`);
+      expect(CSS).toContain(`.bear-mat-sec-dot[data-tone="${tone}"]`);
+      expect(CSS).toContain(`--tone: var(--series-${tone})`);
+    }
+    expect(CSS).not.toContain('[data-kind="card"]:not([data-color])::before');
+    const dot = '[data-skin="bear"] .bear-mat-sec-dot';
+    expect(decl(dot, "background")).toBe("var(--tone, var(--series-1))");
+    expect(decl(dot, "border-radius")).toBe("50%");
   });
 });
 

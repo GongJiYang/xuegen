@@ -28,6 +28,8 @@ export function useCanvasDoubleClick({
   onNewNote,
   nextNoteId,
   makeNoteId,
+  skipBlank = false,
+  onCardDoubleClick,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
@@ -36,6 +38,8 @@ export function useCanvasDoubleClick({
   onNewNote: (id: string) => void;
   nextNoteId?: () => string;
   makeNoteId?: () => string;
+  skipBlank?: boolean;
+  onCardDoubleClick?: (id: string, target: Element) => boolean;
 }): void {
   useEffect(() => {
     const element = viewportRef.current;
@@ -44,6 +48,14 @@ export function useCanvasDoubleClick({
       const target = event.target;
       if (!(target instanceof Element) || !element.contains(target)) return;
       if (isInteractiveTarget(target)) return;
+      const nodeElement = target.closest<HTMLElement>(".bear-node");
+      if (nodeElement !== null) {
+        const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
+        const id = slot?.dataset.nodeSlot;
+        if (id !== undefined && onCardDoubleClick?.(id, target) === true) event.preventDefault();
+        return;
+      }
+      if (skipBlank) return;
       if (target.closest(BLOCKED) !== null) return;
       const frame = element.getBoundingClientRect();
       const point = toWorld(getView(), {
@@ -64,5 +76,5 @@ export function useCanvasDoubleClick({
     };
     element.addEventListener("dblclick", onDoubleClick);
     return () => element.removeEventListener("dblclick", onDoubleClick);
-  }, [viewportRef, getView, notes, dispatch, onNewNote, nextNoteId, makeNoteId]);
+  }, [viewportRef, getView, notes, dispatch, onNewNote, nextNoteId, makeNoteId, skipBlank, onCardDoubleClick]);
 }

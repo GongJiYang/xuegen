@@ -2,6 +2,8 @@ import { memo, useState, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { materialFarMeta } from "../../core/canvas/far-view.js";
+import { sectionToneMap } from "@shared/canvas-tone.js";
 import {
   materialKindOf,
   materialMeta,
@@ -30,6 +32,7 @@ export interface MaterialNodeProps {
   onTeachSection?: ((materialId: string, sectionId: string) => void) | undefined;
   onShowSection?: ((materialId: string, sectionId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
+  far?: boolean | undefined;
 }
 
 function MaterialNodeView({
@@ -43,6 +46,7 @@ function MaterialNodeView({
   onTeachSection,
   onShowSection,
   listStore,
+  far = false,
 }: MaterialNodeProps): JSX.Element | null {
   const material = materialOf(node);
   const [splitting, setSplitting] = useState(false);
@@ -57,6 +61,14 @@ function MaterialNodeView({
       ? undefined
       : getTeachRequest(teachKey(canvasId, node.id, wholeSection.id));
   const wholePending = wholeRequest !== undefined && (wholeRequest.pendingNext || wholeRequest.skeleton);
+  const activeIds = material.sections
+    .filter((section) => {
+      const state = sectionProgress[section.id];
+      return state !== undefined && state.status !== "none";
+    })
+    .map((section) => section.id);
+  const tones = sectionToneMap(material.sections, node.xuegen.teach, activeIds);
+  const farMeta = materialFarMeta(material, sectionProgress);
 
   const split = (): void => {
     if (splitting) return;
@@ -78,6 +90,7 @@ function MaterialNodeView({
       kind="material"
       color={color}
       selected={selected}
+      title={far ? canvasStrings.zoomCardTitle : undefined}
       head={
         <>
           <span className="bear-node-dot" aria-hidden="true" />
@@ -87,6 +100,12 @@ function MaterialNodeView({
     >
       <div className="bear-mat">
         <h3 className="bear-mat-title" data-title={material.title}>{material.title}</h3>
+        {far && (
+          <div className="bear-mat-far">
+            <div className="bear-mat-far-title" data-title={material.title} />
+            <div className="bear-mat-far-meta">{farMeta}</div>
+          </div>
+        )}
         <p className="bear-mat-meta">{meta}</p>
         {material.status === "no-text" && <p className="bear-mat-note">{canvasStrings.materialNoText}</p>}
         {material.status === "needs-model" && (
@@ -112,6 +131,7 @@ function MaterialNodeView({
             onTeach={onTeachSection === undefined ? undefined : (sectionId) => onTeachSection(node.id, sectionId)}
             onShow={onShowSection === undefined ? undefined : (sectionId) => onShowSection(node.id, sectionId)}
             listStore={listStore}
+            tones={tones}
           />
         )}
         <div className="bear-mat-foot">
@@ -138,6 +158,7 @@ export function materialNodePropsEqual(left: MaterialNodeProps, right: MaterialN
   if (left === right) return true;
   if (left.node.id !== right.node.id) return false;
   if (left.selected !== right.selected || left.color !== right.color) return false;
+  if (left.far !== right.far) return false;
   if (left.onOpen !== right.onOpen || left.onSplit !== right.onSplit) return false;
   if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
   if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;

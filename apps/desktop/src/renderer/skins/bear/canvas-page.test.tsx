@@ -1338,10 +1338,12 @@ describe("CanvasPage 画布讲课", () => {
       y?: number;
       height?: number;
       moved?: boolean;
+      summary?: string | null;
     } = {},
   ): CanvasDocNode {
     const section = over.section ?? "s3";
     const title = over.title ?? `卡${n}`;
+    const summary = over.summary === undefined ? "小结" : over.summary;
     return node(id, {
       x: over.x ?? 480,
       y: over.y ?? 0,
@@ -1359,7 +1361,7 @@ describe("CanvasPage 画布讲课", () => {
           terms: [],
           ...(over.pages === undefined ? {} : { pages: over.pages }),
         },
-        summary: "小结",
+        ...(summary === null ? {} : { summary }),
         source: {
           material: "m1",
           section,
@@ -2086,5 +2088,188 @@ describe("CanvasPage 画布讲课", () => {
     fireEvent.pointerUp(canvas, { pointerId: 61, clientX: 30, clientY: 20 });
     await waitFor(() => expect(patchCalls.some((call) => call.patch.setNodes?.[0]?.id === "n1")).toBe(true));
     expect(cardRenders.byId["c1"] ?? 0).toBe(0);
+  });
+
+  it("far lesson card shows a stripped summary and falls back to the first sentence", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial(),
+      lessonNode("c1", 1, { title: "公式", summary: "看 $x^2$ 和 `code`", total: 1 }),
+      lessonNode("c2", 2, { title: "无小结", summary: null, paragraphs: ["第一句。第二句。"], x: 1000, total: 1 }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByText("公式");
+    const summaries = container.querySelectorAll<HTMLElement>(".bear-lesson-far-summary");
+    expect(Array.from(summaries).map((entry) => entry.textContent)).toEqual(["看 x^2 和 code", "第一句。"]);
+  });
+
+  it("hides the far summary at tiny scales", async () => {
+    docs.set("a", makeDoc("", [teachMaterial(), lessonNode("c1", 1, { total: 1 })]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const first = renderPage("a");
+    await screen.findByText("卡1");
+    expect(first.container.querySelector(".bear-canvas")?.hasAttribute("data-far-tiny")).toBe(false);
+    first.unmount();
+    setView("a", { x: 0, y: 0, scale: 0.2 });
+    const second = renderPage("a");
+    await screen.findByText("卡1");
+    expect(second.container.querySelector(".bear-canvas")?.hasAttribute("data-far-tiny")).toBe(true);
+  });
+
+  it("far material card shows section and taught counts, or pages when there is no outline", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "done", plan: [{ title: "A" }], cards: ["c1"], tone: 1 },
+        },
+      }),
+      lessonNode("c1", 1, { total: 1 }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const first = renderPage("a");
+    await screen.findByText("卡1");
+    expect(first.container.querySelector(".bear-mat-far-meta")?.textContent).toBe("3 节 · 讲过 1 节");
+    first.unmount();
+
+    docs.set("b", makeDoc("", [teachMaterial()]));
+    setView("b", { x: 0, y: 0, scale: 0.3 });
+    const second = renderPage("b");
+    await screen.findByText("CTM 第 4 章");
+    expect(second.container.querySelector(".bear-mat-far-meta")?.textContent).toBe("3 节");
+    second.unmount();
+
+    docs.set("c", makeDoc("", [
+      materialNode("m1", {
+        sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }],
+      }),
+    ]));
+    setView("c", { x: 0, y: 0, scale: 0.3 });
+    const third = renderPage("c");
+    await screen.findByText("CTM 第 4 章");
+    expect(third.container.querySelector(".bear-mat-far-meta")?.textContent).toBe("共 40 页");
+  });
+
+  it("double-clicking a far card zooms to 100% and centers it at 64px, but not on a note input", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial(),
+      lessonNode("c1", 1, { x: 120, y: 200, total: 1 }),
+      node("n1", { x: 800, y: 300, text: "笔记" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.doubleClick(container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node')!, {
+      clientX: 100,
+      clientY: 100,
+    });
+    await waitFor(() => expect(savedView("a")).toEqual({ x: 400 - 360, y: 64 - 200, scale: 1 }));
+    expect(container.querySelector(".bear-canvas")?.hasAttribute("data-far")).toBe(false);
+  });
+
+  it("double-clicking blank space while far does not create a note", async () => {
+    docs.set("a", makeDoc("", [node("n1", { text: "笔记" })]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("笔记");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.doubleClick(canvas, { clientX: 300, clientY: 200 });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(patchCalls.some((call) => (call.patch.addNodes ?? []).length > 0)).toBe(false);
+    expect(container.querySelectorAll(".bear-node")).toHaveLength(1);
+  });
+
+  it("double-clicking a near lesson or material card also zooms, while a note stays editable", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial(),
+      lessonNode("c1", 1, { x: 480, y: 100, total: 1 }),
+      node("n1", { x: 0, y: 400, text: "笔记" }),
+    ]));
+    setView("a", { x: 10, y: 20, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.doubleClick(container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node')!, {
+      clientX: 500,
+      clientY: 100,
+    });
+    await waitFor(() => expect(savedView("a")).toEqual({ x: 400 - (480 + 240), y: 64 - 100, scale: 1 }));
+    setView("b", { x: 10, y: 20, scale: 1 });
+    docs.set("b", makeDoc("", [node("n1", { x: 0, y: 400, text: "笔记" })]));
+    const second = renderPage("b");
+    await screen.findByDisplayValue("笔记");
+    fireEvent.doubleClick(second.container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node')!, {
+      clientX: 100,
+      clientY: 100,
+    });
+    expect(savedView("b")).toEqual({ x: 10, y: 20, scale: 1 });
+  });
+
+  it("pressing Enter on a selected card zooms it to 100%", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 120, y: 200, width: 340, height: 80, text: "笔记" })]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("笔记");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node')!);
+    fireEvent.keyDown(canvas, { key: "Enter" });
+    await waitFor(() => expect(savedView("a")).toEqual({ x: 400 - 290, y: 64 - 200, scale: 1 }));
+  });
+
+  it("far selection shows no node toolbar, and far cards show the zoom title", async () => {
+    docs.set("a", makeDoc("", [teachMaterial(), lessonNode("c1", 1, { total: 1 })]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    const card = container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node')!;
+    expect(card.getAttribute("title")).toBe("双击放大");
+    fireEvent.click(card);
+    expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull();
+    expect(container.querySelector(".bear-canvas-node-tool")).toBeNull();
+  });
+
+  it("colors cards and material status dots by section tone and preserves stored tones", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"], tone: 1 },
+          s3: { status: "teaching", plan: [{ title: "A" }], cards: ["c2"], tone: 3 },
+        },
+      }),
+      lessonNode("c1", 1, { section: "s1", title: "卡1", x: 480, y: 0, total: 1 }),
+      lessonNode("c2", 1, { section: "s3", title: "卡2", x: 480, y: 200, total: 1 }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    expect(container.querySelector('[data-node-slot="c1"] .bear-node')?.getAttribute("data-tone")).toBe("1");
+    expect(container.querySelector('[data-node-slot="c2"] .bear-node')?.getAttribute("data-tone")).toBe("3");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") }));
+    const row = Array.from(container.querySelectorAll<HTMLElement>(".bear-mat-sec")).find(
+      (entry) => entry.querySelector(".bear-mat-sec-title")?.textContent === "Ch2",
+    )!;
+    expect(row.querySelector(".bear-mat-sec-dot")?.getAttribute("data-tone")).toBe("3");
+  });
+
+  it("far cards do not rerender while zooming within far", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }], cards: ["c1"] },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, total: 1 }),
+      node("n1", { x: 0, y: 0, text: "笔记" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    cardRenders.byId = {};
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(Number(canvas.style.getPropertyValue("--far-k"))).toBeCloseTo(1 / 0.3);
+    fireEvent.wheel(canvas, { deltaY: 20, ctrlKey: true, clientX: 300, clientY: 200 });
+    await waitFor(() => expect(savedView("a").scale).not.toBe(0.3));
+    await waitFor(() =>
+      expect(Number(canvas.style.getPropertyValue("--far-k"))).toBeCloseTo(1 / savedView("a").scale),
+    );
+    expect(cardRenders.byId["c1"] ?? 0).toBe(0);
+    expect(cardRenders.byId["n1"] ?? 0).toBe(0);
   });
 });

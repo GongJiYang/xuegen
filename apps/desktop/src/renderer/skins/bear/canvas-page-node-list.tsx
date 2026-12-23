@@ -74,7 +74,8 @@ function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
     left.materialId === right.materialId &&
     left.sectionId === right.sectionId &&
     left.pagesLabel === right.pagesLabel &&
-    left.materialKind === right.materialKind
+    left.materialKind === right.materialKind &&
+    left.tone === right.tone
   );
 }
 
@@ -199,7 +200,7 @@ export function CanvasPageNodeList({
             moving={movingIds.has(entry.id)}
             hidden={!sizes.has(entry.id)}
             stackBelow={below}
-            viewScale={viewScale}
+            viewScale={below > 0 ? (far ? 0.3 : viewScale) : 1}
             far={far}
             canvasId={canvasId}
             teachVersion={teachVersion}

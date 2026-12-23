@@ -47,6 +47,9 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
     if (viewport !== null) {
       viewport.style.backgroundSize = `${GRID_SIZE * view.scale}px ${GRID_SIZE * view.scale}px`;
       viewport.style.backgroundPosition = `${view.x}px ${view.y}px`;
+      if (typeof viewport.style.setProperty === "function") {
+        viewport.style.setProperty("--far-k", String(1 / view.scale));
+      }
     }
   }, []);
 

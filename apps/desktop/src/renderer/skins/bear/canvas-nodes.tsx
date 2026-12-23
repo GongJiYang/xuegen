@@ -1,5 +1,6 @@
 import type { JSX, ReactNode, Ref } from "react";
 import type { CanvasColor, CanvasNote, NoteShape } from "@shared/lesson-canvas.js";
+import type { SectionTone } from "@shared/canvas-tone.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { ArticleNote } from "../../core/lesson-article/layout.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
@@ -22,6 +23,8 @@ export function NodeFrame({
   head,
   children,
   nodeRef,
+  tone,
+  title,
 }: {
   id: string;
   kind: "card" | "ask" | "question" | "note" | "material" | "answer";
@@ -31,15 +34,19 @@ export function NodeFrame({
   head: ReactNode;
   children: ReactNode;
   nodeRef?: Ref<HTMLElement>;
+  tone?: SectionTone | undefined;
+  title?: string | undefined;
 }): JSX.Element {
   return (
     <section
       className="bear-node"
       data-kind={kind}
       data-color={color ?? undefined}
+      data-tone={tone}
       data-shape={shape}
       data-selected={selected ? "" : undefined}
       data-node={id}
+      title={title}
       ref={nodeRef}
     >
       <header className="bear-node-head" data-drag="">
@@ -202,6 +209,7 @@ export function NoteNode({
   onRemove,
   color = null,
   label,
+  far = false,
 }: {
   note: CanvasNote;
   selected: boolean;
@@ -209,6 +217,7 @@ export function NoteNode({
   onRemove: () => void;
   color?: CanvasColor | null;
   label?: string;
+  far?: boolean;
 }): JSX.Element {
   return (
     <NodeFrame
@@ -217,6 +226,7 @@ export function NoteNode({
       color={color}
       shape={note.shape}
       selected={selected}
+      title={far ? canvasStrings.zoomCardTitle : undefined}
       head={
         <>
           <span className="bear-node-dot" aria-hidden="true" />
@@ -235,6 +245,7 @@ export function NoteNode({
       {note.quote !== null && note.quote !== "" && (
         <blockquote className="bear-node-quote">{note.quote}</blockquote>
       )}
+      {far && <div className="bear-note-far">{note.text}</div>}
       <textarea
         className="bear-node-text"
         placeholder={canvasStrings.notePlaceholder}

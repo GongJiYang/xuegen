@@ -52,6 +52,7 @@ describe("runCanvasTeach next", () => {
           { title: "例子", from: 3, to: 4 },
         ],
         cards: [reply.nodeId],
+        tone: 1,
       },
     });
     const card = doc.nodes.find((node) => node.id === reply.nodeId);

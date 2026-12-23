@@ -57,6 +57,7 @@ export const canvasStrings = {
   undo: "撤销",
   zoomIn: "放大",
   zoomOut: "缩小",
+  zoomCardTitle: "双击放大",
   fitAll: "看全部",
   tidy: "整理",
   tidyNone: "没有叠在一起的卡",

@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useState, type CSSProperties, type JSX } from "react";
+import { useEffect, useMemo, useState, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
-import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
-import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
-import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
+import { randomEdgeId } from "../../core/canvas/doc-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useLearning } from "../../core/settings/learning-context.js";
 import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { CanvasEdges } from "./canvas-edges.js";
-import { useCanvasDoubleClick } from "./canvas-double-click.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasPageNodeList } from "./canvas-page-node-list.js";
 import { useCanvasPageMaterial } from "./canvas-page-material.js";
@@ -30,6 +27,8 @@ import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
+import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
+import { useCanvasPageModel } from "./canvas-page-model.js";
 import { pageLayoutSizes, useCanvasPageCardHeight } from "./canvas-page-height.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
@@ -51,23 +50,21 @@ export function CanvasPageCanvas({
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
     useCanvasPageLive(canvasId);
   const far = displayView.scale <= 0.4;
+  const farTiny = displayView.scale <= 0.2;
+  const [everFar, setEverFar] = useState(far);
+  if (far && !everFar) setEverFar(true);
   const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
-  const sizes = useMemo(() => pageLayoutSizes(far, measuredSizes, doc.nodes), [far, measuredSizes, doc.nodes]);
+  const sizes = useMemo(
+    () => pageLayoutSizes(far || everFar, measuredSizes, doc.nodes),
+    [far, everFar, measuredSizes, doc.nodes],
+  );
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
   const learning = useLearning();
   const ahead = learningValue(normalizeLearning(learning), "ahead");
 
-  const nodes = useMemo(() => pageNodes(doc), [doc]);
-  const edges = useMemo(() => pageEdges(doc), [doc]);
-  const links = useMemo(() => pageLinks(doc), [doc]);
-  const state = useMemo<CanvasState>(() => docToState(doc), [doc]);
-  const positions = useMemo<ReadonlyMap<string, CanvasPoint>>(
-    () => new Map(doc.nodes.map((node) => [node.id, { x: node.x, y: node.y }])),
-    [doc],
-  );
-  const obstacles = useMemo(() => doc.nodes.map((node) => ({ x: node.x, y: node.y, w: node.width, h: node.height })), [doc]);
+  const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(doc);
 
   const { zoomBy, resetZoom, fitAllNodes } = useCanvasPageViewport({
     nodes,
@@ -156,13 +153,15 @@ export function CanvasPageCanvas({
     nextLinkId: randomEdgeId,
     autoSelectLink: false,
   });
-  useCanvasDoubleClick({
+  const { focusCard } = useCanvasPageCardClicks({
+    doc,
+    sizes,
+    live,
     viewportRef,
-    getView: live.get,
+    far,
     notes: state.notes,
     dispatch,
     onNewNote,
-    nextNoteId: randomNoteId,
   });
 
   useEffect(() => {
@@ -189,7 +188,7 @@ export function CanvasPageCanvas({
       className="bear-canvas"
       data-canvas-mode="page"
       data-far={far ? "" : undefined}
-      style={far ? ({ "--far-inv": `${1 / displayView.scale}` } as CSSProperties) : undefined}
+      data-far-tiny={far && farTiny ? "" : undefined}
       ref={attachViewport}
       tabIndex={-1}
       data-drop={dragActive ? "" : undefined}
@@ -289,6 +288,7 @@ export function CanvasPageCanvas({
         state={state}
         dispatch={dispatch}
         onRemoveNode={removeNode}
+        onFocusCard={focusCard}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && (

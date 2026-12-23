@@ -62,6 +62,14 @@ export function panBy(view: CanvasView, dx: number, dy: number): CanvasView {
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
 }
 
+export function focusCardAt100(rect: CanvasRect, viewport: CanvasSize, top = 64): CanvasView {
+  return {
+    x: viewport.w / 2 - (rect.x + rect.w / 2),
+    y: top - rect.y,
+    scale: 1,
+  };
+}
+
 export function focusOn(view: CanvasView, rect: CanvasRect, viewport: CanvasSize, topPad = 60): CanvasView {
   const scale = view.scale < 0.7 ? 0.9 : view.scale;
   const x = viewport.w / 2 - (rect.x + rect.w / 2) * scale;
