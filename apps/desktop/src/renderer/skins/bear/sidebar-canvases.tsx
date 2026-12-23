@@ -95,7 +95,7 @@ export function SidebarCanvases({
           <div className="bear-side-canvas" data-key={item.id} key={item.id}>
             {renamingId === item.id ? (
               <input
-                className="bear-input bear-input--sm bear-side-folder-input"
+                className="bear-input bear-input--sm bear-side-folder-input bear-side-canvas-input"
                 value={draft}
                 autoFocus
                 onChange={(event) => setDraft(event.target.value)}
@@ -111,7 +111,7 @@ export function SidebarCanvases({
                   }
                 }}
                 onBlur={() => {
-                  if (!doneRef.current) cancelRename();
+                  if (!doneRef.current) commitRename(item.id);
                 }}
               />
             ) : (
@@ -133,6 +133,8 @@ export function SidebarCanvases({
                 <button
                   type="button"
                   className="bear-side-folder-more"
+                  aria-label={canvasStrings.moreActions(shownTitle)}
+                  aria-expanded={menuId === item.id}
                   onClick={() => setMenuId((current) => (current === item.id ? null : item.id))}
                 >
                   ⋯

@@ -29,7 +29,7 @@ import { LearningPage } from "./learning-page.js";
 import { CanvasPage } from "./canvas-page.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { useCanvases } from "../../core/canvas/use-canvases.js";
-import { useShellCanvas } from "./shell-with-sidebar-canvas.js";
+import { ShellCanvasToast, useShellCanvas, useSidebarDataKeeper } from "./shell-with-sidebar-canvas.js";
 import { StudySlotContext, StudyTabSwitchContext, type StudyTabRequest, type StudyTabSwitch } from "./study-slot.js";
 
 function courseSlugOf(key: string): string | null {
@@ -68,6 +68,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const busyFiles = useBusySessions();
   const view = sidebarView(props.tabs, props.sessions, pending);
   useFollowSession(view.todayActive, page, setPage);
+  const showSidebarKeeper = useSidebarDataKeeper(page, view.todayActive, props.planbook, tiles.length === 0 || domains === null);
   const folders = buildFolders({
     groups: props.sessions.groups,
     courses: view.courses,
@@ -193,6 +194,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           </TodayCardContext.Provider>
         </TilesSinkContext.Provider>
         <div className="bear-study-slot" ref={setStudySlot} />
+        <ShellCanvasToast toast={canvas.toast} onClose={canvas.clearToast} />
       </div>
       </CourseSubjectContext.Provider>
       </DomainsSinkContext.Provider>,
@@ -274,6 +276,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                       props.sessions.onReload?.();
                       canvases.reload();
                     }}
+                    onOpenCanvas={canvas.sidebar.onOpenCanvas}
                   />
                 ) : page === "learning" ? (
                   <LearningPage />
@@ -288,9 +291,15 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             }
           />
           </ShellNavContext.Provider>
+          {showSidebarKeeper && (
+            <div className="bear-sidebar-data-keeper" hidden aria-hidden="true">
+              {props.planbook}
+            </div>
+          )}
         </NavSectionContext.Provider>
       </TilesSinkContext.Provider>
       <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning" || page === "canvas"} />
+      <ShellCanvasToast toast={canvas.toast} onClose={canvas.clearToast} />
     </div>
     </DomainsSinkContext.Provider>,
   );

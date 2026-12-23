@@ -147,20 +147,12 @@ function canvasProps(id: string | null, extra: Partial<CanvasPageProps> = {}): C
     const result = await clientMock.data({ kind: "canvas.create", title: "", subject: null });
     return result.ok ? (result.data as { id: string }).id : null;
   });
-  const trash = vi.fn(async (target: string) => {
-    const result = await clientMock.data({ kind: "canvas.trash", id: target });
-    return result.ok ? (result.data as { id: string }).id : null;
-  });
-  const restore = vi.fn(async (target: string) => {
-    const result = await clientMock.data({ kind: "canvas.restore", id: target });
-    return result.ok;
-  });
   const rename = vi.fn(async (target: string, title: string) => {
     const result = await clientMock.data({ kind: "canvas.patch", id: target, patch: { title } });
     return result.ok;
   });
   const onOpen = vi.fn();
-  return { canvasId: id, items: listItems, create, trash, restore, rename, onOpen, ...extra };
+  return { canvasId: id, items: listItems, create, rename, onOpen, ...extra };
 }
 
 function renderPage(id: string | null, extra: Partial<CanvasPageProps> = {}) {
@@ -233,6 +225,42 @@ describe("CanvasPage 基本", () => {
     await waitFor(() => expect(patchCalls.some((call) => (call.patch.addNodes ?? []).length === 1)).toBe(true));
     const textarea = await screen.findByPlaceholderText("写点什么…");
     await waitFor(() => expect(document.activeElement).toBe(textarea));
+  });
+
+  it("新建笔记时节点还隐藏 focus 不生效，等尺寸量好后再聚焦", async () => {
+    docs.set("a", makeDoc("", []));
+    const originalFocus = HTMLTextAreaElement.prototype.focus;
+    let hiddenAttempts = 0;
+    vi.spyOn(HTMLTextAreaElement.prototype, "focus").mockImplementation(function (
+      this: HTMLTextAreaElement,
+      options?: FocusOptions,
+    ) {
+      const slot = this.closest<HTMLElement>("[data-node-slot]");
+      if (slot?.style.visibility === "hidden") {
+        hiddenAttempts += 1;
+        return;
+      }
+      originalFocus.call(this, options);
+    });
+    const { container } = renderPage("a");
+    const canvas = await waitFor(() => {
+      const element = container.querySelector<HTMLElement>(".bear-canvas");
+      if (element === null) throw new Error("no canvas");
+      return element;
+    });
+    fireEvent.doubleClick(canvas, { clientX: 300, clientY: 200 });
+    const textarea = await screen.findByPlaceholderText("写点什么…");
+    await waitFor(() => expect(document.activeElement).toBe(textarea));
+    expect(hiddenAttempts).toBeGreaterThan(0);
+  });
+
+  it("画布页笔记小标题写「笔记」，不写「节点」", async () => {
+    docs.set("a", makeDoc("", [node("n1", { text: "甲" })]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const head = container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node-head');
+    expect(head?.textContent).toContain("笔记");
+    expect(head?.textContent).not.toContain("节点");
   });
 
   it("其它 kind 渲染为只读节点：text 用 Markdown，file / url 显示文件名和网址", async () => {
@@ -334,6 +362,25 @@ describe("CanvasPage 节点操作", () => {
     await waitFor(() => expect(container.querySelector('.bear-canvas-edge[data-kind="link"]')).not.toBeNull());
   });
 
+  it("连完线不自动选中，点线才出工具条", async () => {
+    docs.set("a", makeDoc("", [
+      node("a1", { x: 0, y: 0, text: "甲" }),
+      node("b1", { x: 500, y: 0, text: "乙" }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const handle = container.querySelector<HTMLElement>('[data-node-slot="a1"] .bear-canvas-handle')!;
+    const target = container.querySelector<HTMLElement>('[data-node-slot="b1"] .bear-node')!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 550, clientY: 20 });
+    fireEvent.pointerUp(target, { pointerId: 1, clientX: 550, clientY: 20 });
+    await waitFor(() => expect(container.querySelector('.bear-canvas-edge[data-kind="link"]')).not.toBeNull());
+    expect(container.querySelector(".bear-canvas-link-tool")).toBeNull();
+    const hit = container.querySelector<SVGPathElement>(".bear-canvas-edge-hit")!;
+    fireEvent.click(hit);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-link-tool")).not.toBeNull());
+  });
+
   it("选中节点按 Delete 删除，提示删掉了，撤销放回原位和连线", async () => {
     docs.set("a", makeDoc("", [
       node("a1", { x: 10, y: 20, text: "甲" }),
@@ -346,13 +393,25 @@ describe("CanvasPage 节点操作", () => {
     fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Delete" });
     await waitFor(() => expect(patchCalls.some((call) => (call.patch.removeNodes ?? []).includes("a1"))).toBe(true));
     const toast = await screen.findByRole("status");
-    expect(toast.textContent).toContain(canvasStrings.deletedNode);
+    expect(toast.textContent).toContain("笔记删掉了");
+    expect(toast.textContent).toContain(canvasStrings.undo);
     await userEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
     await waitFor(() => expect(patchCalls.some((call) => (call.patch.addNodes ?? []).some((entry) => entry.id === "a1"))).toBe(true));
     const restore = patchCalls.find((call) => (call.patch.addNodes ?? []).some((entry) => entry.id === "a1"));
     expect(restore?.patch.addNodes?.[0]).toMatchObject({ id: "a1", x: 10, y: 20 });
     expect(restore?.patch.addEdges?.[0]).toMatchObject({ id: "e1", fromNode: "a1", toNode: "b1" });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("删非笔记提示「删掉了」，不带「笔记」", async () => {
+    docs.set("a", makeDoc("", [node("m1", { text: "资料", xuegen: { kind: "material" } })]));
+    const { container } = renderPage("a");
+    await screen.findByText("资料");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="m1"] .bear-node-head')!);
+    fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Delete" });
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain("删掉了");
+    expect(toast.textContent).not.toContain("笔记");
   });
 
   it("节点工具条：非笔记只给颜色和删除，笔记给形状不给放回自动排", async () => {
@@ -426,10 +485,9 @@ describe("CanvasPage 换画布与视野", () => {
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b");
   });
 
-  it("当前画布被移进回收站后提示并可撤销，打开下一张", async () => {
+  it("列表里少了一张不自己猜删除，不出撤销提示", async () => {
     docs.set("a", makeDoc("甲", [node("n1", { text: "甲" })]));
     docs.set("b", makeDoc("乙", [node("n2", { text: "乙" })]));
-    trashItems = [listItem("a", "甲")];
     const itemsA = [listItem("a", "甲"), listItem("b", "乙", { updated: "2026-12-21T09:00:00.000Z" })];
     const props = canvasProps("a", { items: itemsA });
     const { rerender } = render(<CanvasPage {...props} />);
@@ -440,13 +498,8 @@ describe("CanvasPage 换画布与视野", () => {
         items={[listItem("b", "乙", { updated: "2026-12-21T09:00:00.000Z" })]}
       />,
     );
-    const toast = await screen.findByRole("status");
-    expect(toast.textContent).toContain(canvasStrings.trashedCanvas);
-    expect(props.onOpen).toHaveBeenCalledWith("b");
-    expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("b");
-    await userEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
-    await waitFor(() => expect(props.restore).toHaveBeenCalledWith("a"));
-    await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a"));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(props.onOpen).not.toHaveBeenCalled();
   });
 
   it("看全部、缩小、百分比回 100% 都更新视野", async () => {

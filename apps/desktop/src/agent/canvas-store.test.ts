@@ -52,7 +52,7 @@ afterEach(() => {
 
 describe("canvas-store 生命周期", () => {
   it("建 → 读 → 改 → 删 → 恢复，写入落在 wiki/canvases/<id>.canvas", () => {
-    const created = createCanvas(vault, { title: "第一张", subject: "discrete-math", today: TODAY, now: NOW });
+    const created = createCanvas(vault, { title: "第一张", subject: "discrete-math", today: TODAY, now: NOW }, home);
     expect(created.id).toBe("2026-12-22-01");
     expect(created.doc.xuegen.title).toBe("第一张");
     const file = join(vault, "wiki", "canvases", `${created.id}.canvas`);
@@ -98,15 +98,16 @@ describe("canvas-store 生命周期", () => {
     expect(listTrashedCanvases(home)).toEqual([]);
   });
 
-  it("同一天再建顺延编号；回收站重名加 -2", () => {
-    const first = createCanvas(vault, { title: "一", subject: null, today: TODAY, now: NOW });
-    const second = createCanvas(vault, { title: "二", subject: null, today: TODAY, now: NOW });
+  it("同一天再建顺延编号（避开回收站里的原号）；回收站重名加 -2", () => {
+    const first = createCanvas(vault, { title: "一", subject: null, today: TODAY, now: NOW }, home);
+    const second = createCanvas(vault, { title: "二", subject: null, today: TODAY, now: NOW }, home);
     expect(first.id).toBe("2026-12-22-01");
     expect(second.id).toBe("2026-12-22-02");
 
     trashCanvas(vault, home, first.id);
-    const again = createCanvas(vault, { title: "又一", subject: null, today: TODAY, now: NOW });
-    expect(again.id).toBe(first.id);
+    const again = createCanvas(vault, { title: "又一", subject: null, today: TODAY, now: NOW }, home);
+    expect(again.id).toBe("2026-12-22-03");
+    writeFileSync(join(vault, "wiki", "canvases", `${first.id}.canvas`), '{"nodes":[],"edges":[]}', "utf8");
     trashCanvas(vault, home, first.id);
     const trashDir = join(home, "trash", "canvases");
     expect(existsSync(join(trashDir, `${first.id}.canvas`))).toBe(true);
@@ -114,14 +115,25 @@ describe("canvas-store 生命周期", () => {
     expect(listTrashedCanvases(home).map((item) => item.id).sort()).toEqual([first.id, `${first.id}-2`].sort());
   });
 
-  it("恢复时原 id 已被占用就报错，不覆盖", () => {
-    const created = createCanvas(vault, { title: "原", subject: null, today: TODAY, now: NOW });
+  it("恢复时原 id 已被占用就换一个新号恢复，不覆盖", () => {
+    const created = createCanvas(vault, { title: "原", subject: null, today: TODAY, now: NOW }, home);
     trashCanvas(vault, home, created.id);
     const target = join(vault, "wiki", "canvases", `${created.id}.canvas`);
     writeFileSync(target, '{"nodes":[],"edges":[]}', "utf8");
-    expect(() => restoreCanvas(vault, home, created.id)).toThrow();
+    const restored = restoreCanvas(vault, home, created.id);
+    expect(restored.id).toBe("2026-12-22-02");
+    expect(existsSync(join(vault, "wiki", "canvases", `${restored.id}.canvas`))).toBe(true);
     expect(readFileSync(target, "utf8")).toBe('{"nodes":[],"edges":[]}');
-    expect(existsSync(join(home, "trash", "canvases", `${created.id}.canvas`))).toBe(true);
+    expect(existsSync(join(home, "trash", "canvases", `${created.id}.canvas`))).toBe(false);
+    expect(readCanvas(vault, restored.id).xuegen.title).toBe("原");
+  });
+
+  it("新建取号避开回收站里的原号（含 -2 这类后缀）", () => {
+    const trashDir = join(home, "trash", "canvases");
+    mkdirSync(trashDir, { recursive: true });
+    writeFileSync(join(trashDir, `${TODAY}-01-2.canvas`), '{"nodes":[],"edges":[]}', "utf8");
+    const created = createCanvas(vault, { title: "新", subject: null, today: TODAY, now: NOW }, home);
+    expect(created.id).toBe("2026-12-22-02");
   });
 
   it("列表按 updated 倒序，没有 updated 用文件修改时间", () => {
@@ -160,7 +172,7 @@ describe("canvas-store 坏文件与边界", () => {
   it("非法 id、路径越界、目录或文件软链都拒绝", () => {
     for (const id of ["../x", "a/b", "", "..", "Bad_Name"]) {
       expect(() => readCanvas(vault, id), id).toThrow();
-      expect(() => createCanvas(vault, { title: "x", subject: null, today: "../x", now: NOW }), id).toThrow();
+      expect(() => createCanvas(vault, { title: "x", subject: null, today: "../x", now: NOW }, home), id).toThrow();
     }
     const outside = join(dir as string, "outside");
     mkdirSync(outside, { recursive: true });
@@ -168,7 +180,7 @@ describe("canvas-store 坏文件与边界", () => {
     mkdirSync(join(vault, "wiki"), { recursive: true });
     symlinkSync(outside, join(vault, "wiki", "canvases"), "dir");
     expect(() => listCanvases(vault)).toThrow();
-    expect(() => createCanvas(vault, { title: "x", subject: null, today: TODAY, now: NOW })).toThrow();
+    expect(() => createCanvas(vault, { title: "x", subject: null, today: TODAY, now: NOW }, home)).toThrow();
   });
 
   it("画布文件本身软链到库外也拒绝", () => {
@@ -181,7 +193,7 @@ describe("canvas-store 坏文件与边界", () => {
   });
 
   it("没有变化不写盘（mtime 不变）", async () => {
-    const created = createCanvas(vault, { title: "不动", subject: null, today: TODAY, now: NOW });
+    const created = createCanvas(vault, { title: "不动", subject: null, today: TODAY, now: NOW }, home);
     patchCanvas(vault, created.id, { addNodes: [node("a")] }, NOW);
     const file = join(vault, "wiki", "canvases", `${created.id}.canvas`);
     const before = statSync(file).mtimeMs;
@@ -194,7 +206,7 @@ describe("canvas-store 坏文件与边界", () => {
   });
 
   it("遗留锁（超过 10 秒）删掉重来；新锁占着时报「画布正在被另一处写，稍后再试」", () => {
-    const created = createCanvas(vault, { title: "锁", subject: null, today: TODAY, now: NOW });
+    const created = createCanvas(vault, { title: "锁", subject: null, today: TODAY, now: NOW }, home);
     const canvases = join(vault, "wiki", "canvases");
     const lock = join(canvases, `.${created.id}.lock`);
     writeFileSync(lock, "123");
@@ -215,7 +227,7 @@ describe("canvas-store 坏文件与边界", () => {
   });
 
   it("两个子进程同时各写 50 个节点，最后 100 个都在", async () => {
-    const created = createCanvas(vault, { title: "并发", subject: null, today: TODAY, now: NOW });
+    const created = createCanvas(vault, { title: "并发", subject: null, today: TODAY, now: NOW }, home);
     const script = [
       'import { patchCanvas } from "./src/agent/canvas-store.ts";',
       "const vault = process.env.CANVAS_TEST_VAULT;",

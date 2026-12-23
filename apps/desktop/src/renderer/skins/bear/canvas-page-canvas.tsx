@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type Mouse
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
@@ -111,6 +112,7 @@ export function CanvasPageCanvas({
     dispatch,
     setSelectedLink,
     nextLinkId: randomEdgeId,
+    autoSelectLink: false,
   });
   useCanvasDoubleClick({
     viewportRef,
@@ -127,7 +129,7 @@ export function CanvasPageCanvas({
     const area = slot?.querySelector("textarea");
     if (!(area instanceof HTMLTextAreaElement)) return;
     area.focus({ preventScroll: true });
-    setFocusTextarea(null);
+    if (document.activeElement === area) setFocusTextarea(null);
   }, [focusTextarea, doc, sizes, viewportRef]);
 
   const onSlotClick = useCallback(
@@ -172,6 +174,7 @@ export function CanvasPageCanvas({
   return (
     <div
       className="bear-canvas"
+      data-canvas-mode="page"
       ref={attachViewport}
       tabIndex={-1}
       data-panning={pointer.panning ? "" : undefined}
@@ -211,6 +214,7 @@ export function CanvasPageCanvas({
                   note={entry.note}
                   selected={selected === entry.id}
                   color={entry.color}
+                  label={canvasStrings.note}
                   onText={(text) => dispatch({ type: "edit-note", id: entry.id, text })}
                   onRemove={() => removeNode(entry.id)}
                 />

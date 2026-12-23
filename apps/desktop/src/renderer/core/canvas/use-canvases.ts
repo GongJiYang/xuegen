@@ -11,7 +11,7 @@ export interface CanvasesResource {
   error: string | null;
   create(title?: string, subject?: string | null): Promise<string | null>;
   trash(id: string): Promise<string | null>;
-  restore(trashId: string): Promise<boolean>;
+  restore(trashId: string): Promise<string | null>;
   rename(id: string, title: string): Promise<boolean>;
   reload(): void;
 }
@@ -95,15 +95,15 @@ export function useCanvases(): CanvasesResource {
   );
 
   const restore = useCallback(
-    async (trashId: string): Promise<boolean> => {
+    async (trashId: string): Promise<string | null> => {
       const result = await client.data({ kind: "canvas.restore", id: trashId });
       if (!result.ok) {
         fail(result.error);
-        return false;
+        return null;
       }
       setError(null);
       reload();
-      return true;
+      return result.data.id;
     },
     [fail, reload],
   );

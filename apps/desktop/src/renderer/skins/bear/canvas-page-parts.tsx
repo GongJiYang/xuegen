@@ -73,6 +73,7 @@ export function CanvasPageTitle({
         <button
           type="button"
           className="bear-btn bear-btn-ghost bear-canvas-title-btn"
+          data-empty={title === "" ? "" : undefined}
           title={shown}
           onClick={start}
         >

@@ -1,22 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useState, type JSX } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
-import { recentCanvasId, resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
+import { resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { useCanvasDoc } from "../../core/canvas/use-canvas-doc.js";
 import { CanvasPageCanvas } from "./canvas-page-canvas.js";
-import {
-  CanvasPageError,
-  CanvasPageNoCanvas,
-  CanvasPageToast,
-  useCanvasPageToast,
-} from "./canvas-page-parts.js";
+import { CanvasPageError, CanvasPageNoCanvas } from "./canvas-page-parts.js";
 
 export interface CanvasPageProps {
   canvasId: string | null;
   items: readonly CanvasListItem[];
   create: () => Promise<string | null>;
-  trash: (id: string) => Promise<string | null>;
-  restore: (id: string) => Promise<boolean>;
   rename: (id: string, title: string) => Promise<boolean>;
   onOpen: (id: string | null) => void;
   itemsLoading?: boolean;
@@ -81,7 +74,6 @@ export function CanvasPage({
   canvasId,
   items,
   create,
-  restore,
   rename,
   onOpen,
   itemsLoading = false,
@@ -90,9 +82,6 @@ export function CanvasPage({
 }: CanvasPageProps): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
-  const { toast, showToast, clearToast } = useCanvasPageToast();
-  const seenRef = useRef<Set<string>>(new Set());
-  const handledTrashRef = useRef<string | null>(null);
   const effectiveId = canvasId ?? (items.length > 0 ? resolveCurrentCanvasId(items) : null);
 
   useEffect(() => {
@@ -104,29 +93,6 @@ export function CanvasPage({
     writeCurrentCanvasId(effectiveId);
     onOpen(effectiveId);
   }, [canvasId, effectiveId, onOpen]);
-
-  useEffect(() => {
-    if (canvasId === null) return;
-    if (items.some((item) => item.id === canvasId)) {
-      seenRef.current.add(canvasId);
-      if (handledTrashRef.current === canvasId) handledTrashRef.current = null;
-      return;
-    }
-    if (!seenRef.current.has(canvasId)) return;
-    if (handledTrashRef.current === canvasId) return;
-    handledTrashRef.current = canvasId;
-    const next = recentCanvasId(items);
-    writeCurrentCanvasId(next);
-    showToast(canvasStrings.trashedCanvas, () => {
-      void restore(canvasId).then((ok) => {
-        if (!ok) return;
-        writeCurrentCanvasId(canvasId);
-        clearToast();
-        onOpen(canvasId);
-      });
-    });
-    onOpen(next);
-  }, [canvasId, items, restore, showToast, clearToast, onOpen]);
 
   const createCanvas = useCallback((): void => {
     if (creating) return;
@@ -163,7 +129,6 @@ export function CanvasPage({
           rename={rename}
         />
       )}
-      {toast !== null && <CanvasPageToast message={toast.message} onUndo={toast.undo} onClose={clearToast} />}
     </div>
   );
 }

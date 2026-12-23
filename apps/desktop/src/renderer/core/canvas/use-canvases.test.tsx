@@ -143,11 +143,11 @@ describe("useCanvases", () => {
     expect(trashId).toBe("a-2");
     expect(lastCall("canvas.trash")).toEqual({ kind: "canvas.trash", id: "a" });
     expect(calls("canvas.list")).toBe(2);
-    let restored = false;
+    let restored: string | null = null;
     await act(async () => {
       restored = await captured!.restore("a-2");
     });
-    expect(restored).toBe(true);
+    expect(restored).toBe("a-2");
     expect(lastCall("canvas.restore")).toEqual({ kind: "canvas.restore", id: "a-2" });
     expect(calls("canvas.list")).toBe(3);
     await act(async () => {

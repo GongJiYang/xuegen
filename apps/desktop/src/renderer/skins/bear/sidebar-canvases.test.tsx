@@ -10,6 +10,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { BearSidebar } from "./sidebar.js";
 import { IconCanvas } from "./side-icons.js";
+import { readBearCss } from "./read-bear-css.js";
 
 afterEach(() => {
   cleanup();
@@ -110,6 +111,26 @@ describe("SidebarCanvases", () => {
     expect(onOpenCanvas).toHaveBeenCalledWith("b");
   });
 
+  it("row more button has an accessible name and expanded state", async () => {
+    renderSidebar({ canvases: [item("a", { title: "甲" })] });
+    const more = screen.getByRole("button", { name: "甲 的更多操作" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("renames inline, saves on blur, and cancels only on Escape", async () => {
+    const onRenameCanvas = vi.fn();
+    renderSidebar({ canvases: [item("a", { title: "旧名字" })], onRenameCanvas });
+    await userEvent.click(screen.getByText("⋯"));
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.rename }));
+    const input = screen.getByDisplayValue("旧名字");
+    await userEvent.clear(input);
+    await userEvent.type(input, "失焦保存");
+    fireEvent.blur(input);
+    expect(onRenameCanvas).toHaveBeenCalledWith("a", "失焦保存");
+  });
+
   it("renames inline with Enter and cancels with Escape", async () => {
     const onRenameCanvas = vi.fn();
     renderSidebar({ canvases: [item("a", { title: "旧名字" })], onRenameCanvas });
@@ -158,6 +179,18 @@ describe("SidebarCanvases", () => {
     expect(button.querySelector("svg")).not.toBeNull();
     await userEvent.click(button);
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("canvas row text and rename input line up with subject folder names", () => {
+    const css = readBearCss();
+    const decl = (selector: string, property: string): string | null => {
+      const start = css.indexOf(`${selector} {`);
+      expect(start, selector).toBeGreaterThan(-1);
+      const body = css.slice(start + selector.length + 2, css.indexOf("}", start));
+      return body.match(new RegExp(`${property}:\\s*([^;]+);`))?.[1]?.trim() ?? null;
+    };
+    expect(decl('[data-skin="bear"] .bear-side-canvas-row .bear-side-canvas-open', "padding-left")).toBe("26px");
+    expect(decl('[data-skin="bear"] .bear-side-canvas-input', "padding-left")).toBe("25px");
   });
 
   it("IconCanvas uses a 24 viewBox and 1.6 stroke", () => {

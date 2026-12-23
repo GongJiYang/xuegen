@@ -65,7 +65,7 @@ export function assertDirSafe(vault: string, create: boolean): string {
 }
 
 export function canvasTarget(vault: string, id: string): { dir: string; target: string } {
-  if (!isCanvasId(id)) throw new Error("画布 id 不合法。");
+  if (!isCanvasId(id)) throw new Error("画布编号不合法。");
   const dir = assertDirSafe(vault, false);
   const target = resolve(dir, `${id}.canvas`);
   if (dirname(target) !== resolve(dir)) throw new Error("画布路径不在 wiki/canvases/ 里。");

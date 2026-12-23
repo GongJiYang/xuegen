@@ -94,6 +94,30 @@ export function listTrashedCanvases(home: string): CanvasTrashEntry[] {
   return scanCanvasDir(join(home, "trash", "canvases"));
 }
 
+function canvasIdsIn(dir: string): string[] {
+  try {
+    return readdirSync(dir)
+      .filter((name) => name.endsWith(".canvas"))
+      .map((name) => name.slice(0, -".canvas".length));
+  } catch {
+    return [];
+  }
+}
+
+function originalCanvasId(id: string): string {
+  return id.replace(/-\d+$/, "");
+}
+
+function nextRestoreId(id: string, existing: string[]): string {
+  const dated = /^(\d{4}-\d{2}-\d{2})-\d{2,3}$/.exec(id);
+  if (dated !== null) return canvasIdFor(dated[1] ?? "", existing);
+  const used = new Set(existing);
+  for (let index = 2; ; index += 1) {
+    const candidate = `${id}-${index}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+
 export function readCanvas(vault: string, id: string): CanvasDoc {
   const { target } = canvasTarget(vault, id);
   if (!existsSync(target)) throw new Error("找不到画布。");
@@ -112,18 +136,13 @@ export function readCanvas(vault: string, id: string): CanvasDoc {
 export function createCanvas(
   vault: string,
   input: { title: string; subject: string | null; today: string; now: string },
+  home: string,
 ): { id: string; doc: CanvasDoc } {
   if (!isRealDay(input.today)) throw new Error("画布日期不合法。");
   if (input.title.length > TITLE_LIMIT) throw new Error(`画布标题超过上限 ${TITLE_LIMIT} 字。`);
   const dir = assertDirSafe(vault, true);
-  let existing: string[];
-  try {
-    existing = readdirSync(dir)
-      .filter((name) => name.endsWith(".canvas"))
-      .map((name) => name.slice(0, -".canvas".length));
-  } catch {
-    existing = [];
-  }
+  const trashIds = canvasIdsIn(join(home, "trash", "canvases")).flatMap((id) => [id, originalCanvasId(id)]);
+  const existing = [...canvasIdsIn(dir), ...trashIds];
   for (;;) {
     const id = canvasIdFor(input.today, existing);
     const target = join(dir, `${id}.canvas`);
@@ -194,15 +213,21 @@ export function trashCanvas(vault: string, home: string, id: string): { id: stri
 }
 
 export function restoreCanvas(vault: string, home: string, id: string): { id: string; file: string } {
-  if (!isCanvasId(id)) throw new Error("画布 id 不合法。");
+  if (!isCanvasId(id)) throw new Error("画布编号不合法。");
   const source = join(home, "trash", "canvases", `${id}.canvas`);
   if (!existsSync(source)) throw new Error("回收站里没有这张画布。");
   const dir = assertDirSafe(vault, true);
-  const target = resolve(dir, `${id}.canvas`);
-  if (dirname(target) !== resolve(dir)) throw new Error("画布路径不在 wiki/canvases/ 里。");
   return withLock(dir, id, () => {
-    if (existsSync(target)) throw new Error("原 id 已被占用，不能覆盖。");
+    let targetId = id;
+    let target = resolve(dir, `${targetId}.canvas`);
+    if (dirname(target) !== resolve(dir)) throw new Error("画布路径不在 wiki/canvases/ 里。");
+    if (existsSync(target)) {
+      targetId = nextRestoreId(id, canvasIdsIn(dir));
+      target = resolve(dir, `${targetId}.canvas`);
+      if (dirname(target) !== resolve(dir)) throw new Error("画布路径不在 wiki/canvases/ 里。");
+    }
+    if (existsSync(target)) throw new Error("画布放不回去了。");
     moveFile(source, target);
-    return { id, file: target };
+    return { id: targetId, file: target };
   });
 }

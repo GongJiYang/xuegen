@@ -42,12 +42,16 @@ export function canvasesRun(request: CanvasRequest): DataResponse {
       case "canvas.create":
         return {
           ok: true,
-          data: createCanvas(vault, {
-            title: request.title,
-            subject: request.subject,
-            today: todayOf(),
-            now,
-          }),
+          data: createCanvas(
+            vault,
+            {
+              title: request.title,
+              subject: request.subject,
+              today: todayOf(),
+              now,
+            },
+            home,
+          ),
         };
       case "canvas.patch":
         return { ok: true, data: patchCanvas(vault, request.id, request.patch, now) };

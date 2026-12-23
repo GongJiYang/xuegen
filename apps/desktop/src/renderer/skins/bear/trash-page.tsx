@@ -9,8 +9,9 @@ export function TrashPage(props: {
   trash: TrashView;
   canvases?: CanvasTrashView;
   onRestored?: (() => void) | undefined;
+  onOpenCanvas?: ((id: string) => void) | undefined;
 }): ReactElement {
-  const { trash, canvases, onRestored } = props;
+  const { trash, canvases, onRestored, onOpenCanvas } = props;
   const restore = (file: string): void => {
     void trash.restore(file).then((ok) => {
       if (ok) onRestored?.();
@@ -18,9 +19,14 @@ export function TrashPage(props: {
   };
   const restoreCanvas = (id: string): void => {
     void canvases?.restore(id).then((restored) => {
-      if (restored !== null) onRestored?.();
+      if (restored === null) return;
+      onRestored?.();
+      onOpenCanvas?.(restored);
     });
   };
+  const hasSessions = trash.entries.length > 0;
+  const hasCanvases = canvases !== undefined && canvases.entries.length > 0;
+  const both = hasSessions && hasCanvases;
   return (
     <div className="bear-sp bear-trash">
       <div className="bear-sp-inner">
@@ -32,32 +38,42 @@ export function TrashPage(props: {
           <p className="bear-sp-sub">{trashStrings.loadFailed(trash.error ?? "")}</p>
         ) : trash.status === "loading" ? (
           <p className="bear-sp-sub">{strings.panel.blockLoading}</p>
-        ) : trash.entries.length === 0 ? (
-          <p className="bear-sp-sub">{trashStrings.empty}</p>
         ) : (
-          <ul className="bear-sp-sessions">
-            {trash.entries.map((entry) => (
-              <li key={entry.file} className="bear-sp-session">
-                <span className="bear-sp-session-time">{trashStrings.daysLeft(entry.daysLeft)}</span>
-                <span className="bear-sp-session-title">{entry.title}</span>
-                {trash.errors[entry.file] !== undefined && (
-                  <span className="bear-sp-trash-error">{trash.errors[entry.file]}</span>
-                )}
-                <button
-                  type="button"
-                  className="bear-sp-trash-restore bear-btn bear-btn-secondary"
-                  disabled={trash.restoring === entry.file}
-                  onClick={() => restore(entry.file)}
-                >
-                  {trashStrings.restore}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {canvases !== undefined && canvases.entries.length > 0 && (
           <>
-            <header className="bear-sp-head">
+            {hasSessions && (
+              <section className="bear-trash-group">
+                {both && (
+                  <header className="bear-sp-head bear-trash-group-head">
+                    <b>{trashStrings.sessionsGroup}</b>
+                  </header>
+                )}
+                <ul className="bear-sp-sessions">
+                  {trash.entries.map((entry) => (
+                    <li key={entry.file} className="bear-sp-session">
+                      <span className="bear-sp-session-time">{trashStrings.daysLeft(entry.daysLeft)}</span>
+                      <span className="bear-sp-session-title">{entry.title}</span>
+                      {trash.errors[entry.file] !== undefined && (
+                        <span className="bear-sp-trash-error">{trash.errors[entry.file]}</span>
+                      )}
+                      <button
+                        type="button"
+                        className="bear-sp-trash-restore bear-btn bear-btn-secondary"
+                        disabled={trash.restoring === entry.file}
+                        onClick={() => restore(entry.file)}
+                      >
+                        {trashStrings.restore}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {!hasSessions && !hasCanvases && <p className="bear-sp-sub">{trashStrings.empty}</p>}
+          </>
+        )}
+        {hasCanvases && (
+          <section className="bear-trash-group">
+            <header className="bear-sp-head bear-trash-group-head">
               <b>{canvasStrings.trashTitle}</b>
               <span className="bear-sp-sub">{canvasStrings.trashNote}</span>
             </header>
@@ -81,7 +97,7 @@ export function TrashPage(props: {
                 </li>
               ))}
             </ul>
-          </>
+          </section>
         )}
       </div>
     </div>

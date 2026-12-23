@@ -67,8 +67,9 @@ export function useCanvasPageActions({
   const removeNode = useCallback(
     (id: string): void => {
       const patch = restorePatch(doc, id);
+      const isNote = doc.nodes.find((item) => item.id === id)?.xuegen.kind === "note";
       dispatch({ type: "remove", id });
-      showToast(canvasStrings.deletedNode, () => {
+      showToast(isNote ? canvasStrings.deletedNote : canvasStrings.deletedNode, () => {
         apply(patch);
         clearToast();
       });
