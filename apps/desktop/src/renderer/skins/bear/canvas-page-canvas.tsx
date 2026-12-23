@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useState, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
 import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
-import { fitAll, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasDoubleClick } from "./canvas-double-click.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
@@ -22,10 +21,12 @@ import {
   useCanvasPageToast,
 } from "./canvas-page-parts.js";
 import { CanvasPageTools } from "./canvas-page-tools.js";
+import { useCanvasPageSelection } from "./canvas-page-selection.js";
+import { useCanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
+import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
-import { viewportSize } from "./canvas-view-parts.js";
 
 const EMPTY_STACK = { panes: [] as readonly unknown[], close: (_index: number): void => undefined };
 
@@ -50,7 +51,6 @@ export function CanvasPageCanvas({
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
-  const initialisedRef = useRef(storedView !== null);
 
   const nodes = useMemo(() => pageNodes(doc), [doc]);
   const edges = useMemo(() => pageEdges(doc), [doc]);
@@ -62,25 +62,16 @@ export function CanvasPageCanvas({
   );
   const obstacles = useMemo(() => doc.nodes.map((node) => ({ x: node.x, y: node.y, w: node.width, h: node.height })), [doc]);
 
-  useEffect(() => {
-    if (initialisedRef.current) return;
-    const viewport = viewportSize(viewportRef.current);
-    if (viewport.w === 0 || viewport.h === 0) return;
-    if (nodes.length === 0) {
-      initialisedRef.current = true;
-      setView({ x: viewport.w / 2, y: viewport.h / 2, scale: 1 });
-      return;
-    }
-    if (!nodes.every((node) => sizes.has(node.id))) return;
-    initialisedRef.current = true;
-    const rects = nodes.flatMap((node) => {
-      const point = positions.get(node.id);
-      const size = sizes.get(node.id);
-      if (point === undefined || size === undefined) return [];
-      return [{ x: point.x, y: point.y, w: size.w, h: size.h }];
-    });
-    setView(fitAll(rects, viewport));
-  }, [nodes, positions, sizes, setView, viewportRef]);
+  const { zoomBy, resetZoom, fitAllNodes } = useCanvasPageViewport({
+    nodes,
+    positions,
+    sizes,
+    viewportRef,
+    storedView,
+    setView,
+    live,
+  });
+  const applyPatch = store.apply;
 
   const reload = store.reload;
   const {
@@ -112,7 +103,7 @@ export function CanvasPageCanvas({
   const { title, dispatch, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
     doc,
-    apply: store.apply,
+    apply: applyPatch,
     sizes,
     setSelected,
     setFocusTextarea,
@@ -120,6 +111,21 @@ export function CanvasPageCanvas({
     clearToast,
     rename,
   });
+  const stackActions = useCanvasPageStackActions({
+    doc,
+    apply: applyPatch,
+    sizes,
+    showToast,
+    clearToast,
+    getView: live.get,
+    setView,
+    viewportRef,
+  });
+
+  useEffect(() => {
+    if (selected === null) return;
+    applyPatch({ raiseNodes: [selected] });
+  }, [selected, applyPatch]);
 
   const pointer = useCanvasPointer({
     live,
@@ -128,6 +134,7 @@ export function CanvasPageCanvas({
     stack: EMPTY_STACK,
     selected,
     setSelected,
+    onNodeDown: setSelected,
   });
   useCanvasWarm(viewportRef, true);
   useCanvasWheel(viewportRef, live);
@@ -160,44 +167,17 @@ export function CanvasPageCanvas({
     if (document.activeElement === area) setFocusTextarea(null);
   }, [focusTextarea, doc, sizes, viewportRef]);
 
-  const onSlotClick = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>): void => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest("button, a, input, textarea, select") !== null) return;
-      const slot = target.closest<HTMLElement>("[data-node-slot]");
-      const id = slot?.dataset.nodeSlot;
-      if (id !== undefined) setSelected(id);
-    },
-    [setSelected],
-  );
+  const { onSlotClick, onFocus } = useCanvasPageSelection(setSelected);
 
-  const zoomBy = useCallback(
-    (factor: number): void => {
-      const viewport = viewportSize(viewportRef.current);
-      setView(zoomAt(live.get(), factor, { x: viewport.w / 2, y: viewport.h / 2 }));
-    },
-    [live, setView, viewportRef],
+  const visibleEdges = useMemo(
+    () =>
+      stackActions.movingIds.size === 0
+        ? edges
+        : edges.filter(
+            (edge) => !stackActions.movingIds.has(edge.from) && !stackActions.movingIds.has(edge.to),
+          ),
+    [edges, stackActions.movingIds],
   );
-  const resetZoom = useCallback((): void => {
-    const viewport = viewportSize(viewportRef.current);
-    const current = live.get();
-    setView(zoomAt(current, 1 / current.scale, { x: viewport.w / 2, y: viewport.h / 2 }));
-  }, [live, setView, viewportRef]);
-  const fitAllNodes = useCallback((): void => {
-    const viewport = viewportSize(viewportRef.current);
-    const rects = nodes.flatMap((node) => {
-      const point = positions.get(node.id);
-      const size = sizes.get(node.id);
-      if (point === undefined || size === undefined) return [];
-      return [{ x: point.x, y: point.y, w: size.w, h: size.h }];
-    });
-    if (rects.length === 0) {
-      setView({ x: viewport.w / 2, y: viewport.h / 2, scale: 1 });
-      return;
-    }
-    setView(fitAll(rects, viewport));
-  }, [nodes, positions, sizes, setView, viewportRef]);
 
   return (
     <div
@@ -211,13 +191,14 @@ export function CanvasPageCanvas({
       onPointerMove={pointer.onPointerMove}
       onPointerUp={pointer.onPointerUp}
       onKeyDown={pointer.onKeyDown}
+      onFocus={onFocus}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
       <div className="bear-canvas-world" ref={attachWorld}>
         <CanvasEdges
-          edges={edges}
+          edges={visibleEdges}
           pointOf={pointer.pointOf}
           sizes={sizes}
           paragraphTops={paragraphTops}
@@ -236,6 +217,10 @@ export function CanvasPageCanvas({
           splitMaterial={splitMaterial}
           placeholders={placeholders}
           dismissPlaceholder={dismissPlaceholder}
+          stacks={stackActions.stacks}
+          movingIds={stackActions.movingIds}
+          viewScale={displayView.scale}
+          onExpandStack={stackActions.expandStack}
         />
       </div>
       <CanvasPageTitle
@@ -250,6 +235,8 @@ export function CanvasPageCanvas({
         onZoomIn={() => zoomBy(1.2)}
         onReset={resetZoom}
         onFitAll={fitAllNodes}
+        onTidy={stackActions.tidy}
+        tidyDisabled={stackActions.tidyDisabled}
         leading={
           <CanvasMaterialMenu
             onFromComputer={openFilePicker}

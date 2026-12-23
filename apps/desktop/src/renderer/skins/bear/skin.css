@@ -6321,6 +6321,8 @@
 [data-skin="bear"] .bear-canvas-edge-label { fill: var(--nc, var(--gray-11)); color: var(--nc, var(--gray-11)); font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-canvas-edge-tag { position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: var(--r-1); border: 1px solid var(--rule); background: var(--pane); color: var(--nc, var(--gray-11)); white-space: nowrap; pointer-events: none; font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-canvas-slot { position: absolute; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot.is-moving { transition: left var(--dur-3) var(--ease-em), top var(--dur-3) var(--ease-em); }
+[data-skin="bear"] .bear-canvas-stack-cap { position:absolute; top:-28px; right:0; z-index:3; transform-origin:top right; }
 [data-skin="bear"] .bear-canvas-slot[data-link-target] > .bear-node,
 [data-skin="bear"] .bear-node[data-link-target] { outline: 2px solid var(--accent-9); outline-offset: 3px; }
 [data-skin="bear"] .bear-canvas-handle {

@@ -14,6 +14,7 @@ import {
   type CanvasEdgeXuegen,
   type CanvasNodePatch,
   type CanvasNodeXuegen,
+  type CanvasOrderEntry,
   type CanvasPatch,
 } from "./canvas-doc-types.js";
 
@@ -150,6 +151,58 @@ function applyEdgeSet(doc: CanvasDoc, fields: CanvasEdgePatch): boolean {
   return changed;
 }
 
+
+function sameOrder(left: readonly CanvasOrderEntry[], right: readonly CanvasOrderEntry[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((entry, index) => {
+    const other = right[index];
+    if (other === undefined || entry.kind !== other.kind) return false;
+    if (entry.kind === "raw" || other.kind === "raw") {
+      return entry.kind === "raw" && other.kind === "raw" && entry.raw === other.raw;
+    }
+    return entry.id === other.id;
+  });
+}
+
+function raiseNodes(doc: CanvasDoc, ids: readonly string[]): boolean {
+  const existing = new Set(doc.nodes.map((node) => node.id));
+  const wanted: string[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (!existing.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    wanted.push(id);
+  }
+  if (wanted.length === 0) return false;
+  const useOrder = doc.rest.order.length > 0;
+  const current: CanvasOrderEntry[] = useOrder
+    ? [...doc.rest.order]
+    : doc.nodes.map((node) => ({ kind: "node", id: node.id }));
+  const listed = new Set(current.flatMap((entry) => (entry.kind === "node" ? [entry.id] : [])));
+  for (const node of doc.nodes) {
+    if (!listed.has(node.id)) current.push({ kind: "node", id: node.id });
+  }
+  const wantedSet = new Set(wanted);
+  const kept = current.filter((entry) => entry.kind === "raw" || !wantedSet.has(entry.id));
+  const next: CanvasOrderEntry[] = [
+    ...kept,
+    ...wanted.map((id) => ({ kind: "node" as const, id })),
+  ];
+  if (sameOrder(current, next)) return false;
+  if (useOrder) {
+    doc.rest.order = next;
+  }
+  const rank = new Map<string, number>();
+  let index = 0;
+  for (const entry of next) {
+    if (entry.kind !== "node") continue;
+    rank.set(entry.id, index);
+    index += 1;
+  }
+  doc.nodes.sort((left, right) => (rank.get(left.id) ?? index) - (rank.get(right.id) ?? index));
+  return true;
+}
+
 export function applyCanvasPatch(
   doc: CanvasDoc,
   patch: CanvasPatch,
@@ -187,6 +240,7 @@ export function applyCanvasPatch(
     removedNodes.add(id);
     changed = true;
   }
+  if (patch.raiseNodes !== undefined && raiseNodes(next, patch.raiseNodes)) changed = true;
   if (removedNodes.size > 0) {
     const before = next.edges.length;
     next.edges = next.edges.filter((edge) => {

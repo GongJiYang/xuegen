@@ -477,6 +477,80 @@ describe("applyCanvasPatch", () => {
   });
 });
 
+describe("raiseNodes", () => {
+  it("按给出顺序挪到最后（最上），不存在的跳过，已经在最后且顺序一致不算变化", () => {
+    const original = docWith([node("a"), node("b"), node("c")]);
+    const raised = applyCanvasPatch(original, { raiseNodes: ["b"] }, "2026-12-22T10:00:00.000Z");
+    expect(raised.ok).toBe(true);
+    if (!raised.ok) return;
+    expect(raised.changed).toBe(true);
+    expect(raised.doc.nodes.map((item) => item.id)).toEqual(["a", "c", "b"]);
+    expect(raised.doc.xuegen.updated).toBe("2026-12-22T10:00:00.000Z");
+
+    const same = applyCanvasPatch(raised.doc, { raiseNodes: ["b"] }, "2026-12-22T11:00:00.000Z");
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(same.changed).toBe(false);
+    expect(same.doc).toBe(raised.doc);
+
+    const missing = applyCanvasPatch(raised.doc, { raiseNodes: ["nope"] }, "2026-12-22T11:00:00.000Z");
+    expect(missing.ok).toBe(true);
+    if (!missing.ok) return;
+    expect(missing.changed).toBe(false);
+
+    const multiple = applyCanvasPatch(raised.doc, { raiseNodes: ["a", "c", "a"] }, "2026-12-22T11:00:00.000Z");
+    expect(multiple.ok).toBe(true);
+    if (!multiple.ok) return;
+    expect(multiple.doc.nodes.map((item) => item.id)).toEqual(["b", "a", "c"]);
+    const roundTrip = parseCanvasDoc(serializeCanvasDoc(multiple.doc));
+    expect(roundTrip).toEqual({ ok: true, doc: multiple.doc });
+  });
+
+  it("和 rest.order 里的外来节点一起写回，再读出来顺序一致", () => {
+    const group = { id: "g1", type: "group", x: 0, y: 0, width: 300, height: 200, label: "组" };
+    const text = JSON.stringify({
+      nodes: [
+        { id: "a", type: "text", x: 0, y: 0, width: 100, height: 50, text: "甲", xuegen: { kind: "note" } },
+        group,
+        { id: "b", type: "text", x: 0, y: 0, width: 100, height: 50, text: "乙", xuegen: { kind: "note" } },
+        { id: "c", type: "text", x: 0, y: 0, width: 100, height: 50, text: "丙", xuegen: { kind: "note" } },
+      ],
+      edges: [],
+    });
+    const parsed = parseCanvasDoc(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const raised = applyCanvasPatch(parsed.doc, { raiseNodes: ["a"] }, "2026-12-22T10:00:00.000Z");
+    expect(raised.ok).toBe(true);
+    if (!raised.ok) return;
+    const out = serializeCanvasDoc(raised.doc);
+    const reparse = parseCanvasDoc(out);
+    expect(reparse).toEqual({ ok: true, doc: raised.doc });
+    expect(raised.doc.nodes.map((item) => item.id)).toEqual(["b", "c", "a"]);
+    expect(reparse.ok && reparse.doc.rest.order).toEqual([
+      { kind: "raw", raw: group },
+      { kind: "node", id: "b" },
+      { kind: "node", id: "c" },
+      { kind: "node", id: "a" },
+    ]);
+    const outOrder = out.indexOf('"g1"');
+    expect(outOrder).toBeLessThan(out.indexOf('"b"'));
+    expect(out.indexOf('"b"')).toBeLessThan(out.indexOf('"a"'));
+
+    const skipped = applyCanvasPatch(raised.doc, { raiseNodes: ["g1"] }, "2026-12-22T11:00:00.000Z");
+    expect(skipped.ok).toBe(true);
+    if (!skipped.ok) return;
+    expect(skipped.changed).toBe(false);
+
+    const again = applyCanvasPatch(raised.doc, { raiseNodes: ["c"] }, "2026-12-22T11:00:00.000Z");
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    const againOut = serializeCanvasDoc(again.doc);
+    expect(parseCanvasDoc(againOut)).toEqual({ ok: true, doc: again.doc });
+    expect(again.doc.nodes.map((item) => item.id)).toEqual(["b", "a", "c"]);
+  });
+});
+
 describe("canvasIdFor / isCanvasId", () => {
   it("按日期顺延编号", () => {
     expect(canvasIdFor("2026-12-22", [])).toBe("2026-12-22-01");

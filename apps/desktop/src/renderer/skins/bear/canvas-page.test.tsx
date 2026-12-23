@@ -951,3 +951,194 @@ describe("CanvasPage 放资料", () => {
     await screen.findByText("Ch1");
   });
 });
+
+describe("CanvasPage 叠在一起的卡", () => {
+  function slotIds(container: HTMLElement): (string | undefined)[] {
+    return Array.from(container.querySelectorAll<HTMLElement>("[data-node-slot]")).map(
+      (element) => element.dataset.nodeSlot,
+    );
+  }
+
+  function makeDrag(container: HTMLElement, id: string, toX: number, toY: number): void {
+    const head = container.querySelector<HTMLElement>(`[data-node-slot="${id}"] .bear-node-head`)!;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 21, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(head, { pointerId: 21, clientX: toX, clientY: toY });
+    fireEvent.pointerUp(canvas, { pointerId: 21, clientX: toX, clientY: toY });
+  }
+
+  it("点选一张卡浮到最上，DOM 顺序不变，已在最上不发补丁", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, text: "甲" }),
+      node("b", { x: 400, y: 0, text: "乙" }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const before = slotIds(container);
+    expect(before).toEqual(["a", "b"]);
+
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="b"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector('[data-node-slot="b"] [data-selected]')).not.toBeNull());
+    expect(patchCalls.some((call) => (call.patch.raiseNodes ?? []).includes("b"))).toBe(false);
+
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node-head')!);
+    await waitFor(() => expect(patchCalls.some((call) => call.patch.raiseNodes?.[0] === "a")).toBe(true));
+    expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["b", "a"]);
+    expect(slotIds(container)).toEqual(before);
+    const zA = Number(container.querySelector<HTMLElement>('[data-node-slot="a"]')!.style.zIndex);
+    const zB = Number(container.querySelector<HTMLElement>('[data-node-slot="b"]')!.style.zIndex);
+    expect(zA).toBeGreaterThan(zB);
+
+    const raiseCount = patchCalls.filter((call) => call.patch.raiseNodes !== undefined).length;
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector('[data-node-slot="a"] [data-selected]')).not.toBeNull());
+    expect(patchCalls.filter((call) => call.patch.raiseNodes !== undefined)).toHaveLength(raiseCount);
+  });
+
+  it("输入中浮上不丢光标和选区", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, text: "甲" }),
+      node("b", { x: 400, y: 0, text: "乙" }),
+    ]));
+    const { container } = renderPage("a");
+    const area = (await screen.findByDisplayValue("甲")) as HTMLTextAreaElement;
+    area.focus();
+    await waitFor(() => expect(docs.get("a")?.nodes.map((entry) => entry.id)).toEqual(["b", "a"]));
+    expect(slotIds(container)).toEqual(["a", "b"]);
+    expect(document.activeElement).toBe(area);
+    const current = screen.getByDisplayValue("甲");
+    expect(current).toBe(area);
+    area.setSelectionRange(1, 1);
+    await userEvent.type(area, "乙");
+    await waitFor(() => expect((area as HTMLTextAreaElement).value).toBe("甲乙"));
+    expect(document.activeElement).toBe(area);
+  });
+
+  it("拖动一张非最上的卡也会把它浮上来", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, text: "甲" }),
+      node("b", { x: 400, y: 0, text: "乙" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    makeDrag(container, "a", 60, 20);
+    await waitFor(() => expect(patchCalls.some((call) => call.patch.raiseNodes?.[0] === "a")).toBe(true));
+    await waitFor(() => expect(patchCalls.some((call) => (call.patch.setNodes ?? []).some((item) => item.id === "a" && item.x === 60))).toBe(true));
+  });
+
+  it("重叠的摞在顶卡出 +N 胶囊，缩放小于 50% 时反比放大最多 2 倍", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, text: "甲" }),
+      node("b", { x: 10, y: 0, text: "乙" }),
+      node("c", { x: 20, y: 0, text: "丙" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.4 }));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const caps = container.querySelectorAll<HTMLButtonElement>(".bear-canvas-stack-cap");
+    expect(caps).toHaveLength(1);
+    expect(caps[0]?.textContent).toBe("+2");
+    expect(caps[0]?.getAttribute("aria-label")).toBe("下面还压着 2 张，点开摊开");
+    expect(caps[0]?.closest('[data-node-slot="c"]')).not.toBeNull();
+    expect(caps[0]?.style.transform).toContain("scale(2)");
+  });
+
+  it("点胶囊摊开一摞：一个补丁、视野看全、提示和撤销，带过渡类名", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 100, y: 100, width: 340, height: 80, text: "甲" }),
+      node("b", { x: 100, y: 100, width: 340, height: 80, text: "乙" }),
+      node("c", { x: 100, y: 100, width: 340, height: 80, text: "丙" }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const cap = container.querySelector<HTMLButtonElement>(".bear-canvas-stack-cap")!;
+    expect(container.querySelector('[data-node-slot="b"]')?.classList.contains("is-moving")).toBe(false);
+    fireEvent.click(cap);
+    expect(container.querySelector('[data-node-slot="b"]')?.classList.contains("is-moving")).toBe(true);
+    expect(container.querySelector('[data-node-slot="a"]')?.classList.contains("is-moving")).toBe(true);
+    await waitFor(() => {
+      const expand = patchCalls.find((call) => (call.patch.setNodes ?? []).length === 2);
+      expect(expand).toBeTruthy();
+      expect(expand?.patch.setNodes).toEqual(expect.arrayContaining([
+        { id: "b", x: 464, y: 100 },
+        { id: "a", x: 828, y: 100 },
+      ]));
+    });
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain("摊开了 3 张");
+    expect(toast.textContent).toContain("撤销");
+    const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { scale: number };
+    expect(saved.scale).toBeLessThan(1);
+    expect(container.querySelector(".bear-canvas-stack-cap")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }));
+    await waitFor(() => {
+      expect(docs.get("a")?.nodes.find((entry) => entry.id === "a")).toMatchObject({ x: 100, y: 100 });
+      expect(docs.get("a")?.nodes.find((entry) => entry.id === "b")).toMatchObject({ x: 100, y: 100 });
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("没有重叠时整理禁用并写 title；有重叠时启用、只推叠住的、没叠的不动、提示和过渡", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, width: 340, height: 80, text: "甲" }),
+      node("b", { x: 400, y: 0, width: 340, height: 80, text: "乙" }),
+    ]));
+    const first = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const disabled = await screen.findByRole("button", { name: "整理" }) as HTMLButtonElement;
+    expect(disabled.disabled).toBe(true);
+    expect(disabled.title).toBe("没有叠在一起的卡");
+    const floatButtons = Array.from(first.container.querySelectorAll<HTMLButtonElement>(".bear-canvas-tools .bear-float-btn"));
+    const tidyIndex = floatButtons.findIndex((button) => button.textContent === "整理");
+    const fitIndex = floatButtons.findIndex((button) => button.textContent === canvasStrings.fitAll);
+    expect(tidyIndex).toBeGreaterThanOrEqual(0);
+    expect(tidyIndex).toBeLessThan(fitIndex);
+    first.unmount();
+
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, width: 340, height: 80, text: "甲" }),
+      node("b", { x: 100, y: 0, width: 340, height: 80, text: "乙" }),
+      node("c", { x: 1000, y: 0, width: 340, height: 80, text: "丙" }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const tidy = await screen.findByRole("button", { name: "整理" }) as HTMLButtonElement;
+    expect(tidy.disabled).toBe(false);
+    expect(container.querySelector('[data-node-slot="a"]')?.classList.contains("is-moving")).toBe(false);
+    fireEvent.click(tidy);
+    expect(container.querySelector('[data-node-slot="a"]')?.classList.contains("is-moving")).toBe(true);
+    await waitFor(() => expect(patchCalls.some((call) => (call.patch.setNodes ?? []).some((item) => item.id === "a"))).toBe(true));
+    const tidyCall = patchCalls.find((call) => (call.patch.setNodes ?? []).some((item) => item.id === "a"));
+    expect(tidyCall?.patch.setNodes?.map((item) => item.id).sort()).toEqual(["a", "b"]);
+    expect(docs.get("a")?.nodes.find((entry) => entry.id === "c")).toMatchObject({ x: 1000, y: 0 });
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain("整理好了，挪了 2 张");
+    expect(toast.textContent).toContain("撤销");
+  });
+
+  it("整理后撤销把挪过的放回原位，之后单独拖过的那张不动", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, width: 340, height: 80, text: "甲" }),
+      node("b", { x: 100, y: 0, width: 340, height: 80, text: "乙" }),
+      node("c", { x: 1000, y: 0, width: 340, height: 80, text: "丙" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(await screen.findByRole("button", { name: "整理" }));
+    await waitFor(() => {
+      const moved = docs.get("a")?.nodes.find((entry) => entry.id === "a");
+      expect(moved?.x !== 0 || moved?.y !== 0).toBe(true);
+    });
+    const start = docs.get("a")?.nodes.find((entry) => entry.id === "b");
+    expect(start).toBeTruthy();
+    if (start === undefined) return;
+    makeDrag(container, "b", 700 - start.x, 300 - start.y);
+    await waitFor(() => expect(docs.get("a")?.nodes.find((entry) => entry.id === "b")).toMatchObject({ x: 700, y: 300 }));
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }));
+    await waitFor(() => expect(docs.get("a")?.nodes.find((entry) => entry.id === "a")).toMatchObject({ x: 0, y: 0 }));
+    expect(docs.get("a")?.nodes.find((entry) => entry.id === "b")).toMatchObject({ x: 700, y: 300 });
+  });
+});

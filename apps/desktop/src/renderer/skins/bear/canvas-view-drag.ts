@@ -75,6 +75,7 @@ interface PointerOptions {
   stack: { panes: readonly unknown[]; close(index: number): void };
   selected: string | null;
   setSelected: (id: string | null) => void;
+  onNodeDown?: ((id: string) => void) | undefined;
 }
 
 export interface CanvasPointer {
@@ -93,6 +94,7 @@ export function useCanvasPointer({
   stack,
   selected,
   setSelected,
+  onNodeDown,
 }: PointerOptions): CanvasPointer {
   const { get, set } = live;
   const [panning, setPanning] = useState(false);
@@ -135,6 +137,7 @@ export function useCanvasPointer({
       const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
       const id = slot?.dataset.nodeSlot ?? nodeElement.dataset.node ?? null;
       if (id === null) return;
+      onNodeDown?.(id);
       const start = pointOf(id);
       if (start === undefined) return;
       dragRef.current = {

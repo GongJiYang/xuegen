@@ -61,3 +61,17 @@ describe("canvas page visual rules", () => {
     expect(decl(link, "stroke-width")).toBe("2.5");
   });
 });
+
+describe("canvas page stack and tidy visual rules", () => {
+  it("only programmatic moves transition with dur-3 and ease-em; capsule stays above the card corner", () => {
+    const moving = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot.is-moving';
+    const body = ruleBody(moving);
+    expect(body).toContain("transition");
+    expect(body).toContain("var(--dur-3)");
+    expect(body).toContain("var(--ease-em)");
+    expect(ruleBody('[data-skin="bear"] .bear-canvas-slot')).not.toContain("transition");
+    const cap = '[data-skin="bear"] .bear-canvas-stack-cap';
+    expect(decl(cap, "position")).toBe("absolute");
+    expect(ruleBody(cap)).not.toContain("background");
+  });
+});

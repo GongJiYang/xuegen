@@ -144,6 +144,7 @@ function isCanvasPatch(value: unknown): boolean {
     if (!value.setNodes.every(isNodeSet)) return false;
   }
   if (value.removeNodes !== undefined && !isStringArray(value.removeNodes, CANVAS_NODE_LIMIT)) return false;
+  if (value.raiseNodes !== undefined && !isStringArray(value.raiseNodes, CANVAS_NODE_LIMIT)) return false;
   if (value.addEdges !== undefined) {
     if (!Array.isArray(value.addEdges) || value.addEdges.length > CANVAS_EDGE_LIMIT) return false;
     if (!value.addEdges.every(isDocEdge)) return false;

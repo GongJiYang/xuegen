@@ -248,4 +248,30 @@ describe("canvas-store 坏文件与边界", () => {
     expect(doc.nodes).toHaveLength(100);
     expect(new Set(doc.nodes.map((item) => item.id)).size).toBe(100);
   }, 25_000);
+
+  it("两个子进程同时各改自己节点并 raiseNodes，两个修改都保留且顺序写回一致", async () => {
+    const created = createCanvas(vault, { title: "并发浮上", subject: null, today: TODAY, now: NOW }, home);
+    patchCanvas(vault, created.id, { addNodes: [node("p1-n"), node("p2-n")] }, NOW);
+    const script = [
+      'import { patchCanvas } from "./src/agent/canvas-store.ts";',
+      "const vault = process.env.CANVAS_TEST_VAULT;",
+      "const id = process.env.CANVAS_TEST_ID;",
+      "const nodeId = process.env.CANVAS_TEST_NODE;",
+      "for (let i = 0; i < 20; i += 1) {",
+      "  patchCanvas(vault, id, { setNodes: [{ id: nodeId, x: i, y: i }], raiseNodes: [nodeId] }, \"2026-12-22T10:00:00.000Z\");",
+      "}",
+    ].join("\n");
+    const runChild = (nodeId: string): Promise<{ stdout: string; stderr: string }> =>
+      execFileAsync(process.execPath, ["--import", "tsx", "-e", script], {
+        cwd: process.cwd(),
+        env: { ...process.env, CANVAS_TEST_VAULT: vault, CANVAS_TEST_ID: created.id, CANVAS_TEST_NODE: nodeId },
+        timeout: 20_000,
+      });
+    await Promise.all([runChild("p1-n"), runChild("p2-n")]);
+    const doc = readCanvas(vault, created.id);
+    expect(doc.nodes.map((item) => item.id).sort()).toEqual(["p1-n", "p2-n"]);
+    expect(doc.nodes.find((item) => item.id === "p1-n")).toMatchObject({ x: 19, y: 19 });
+    expect(doc.nodes.find((item) => item.id === "p2-n")).toMatchObject({ x: 19, y: 19 });
+    expect(readFileSync(join(vault, "wiki", "canvases", `${created.id}.canvas`), "utf8")).toContain('"nodes"');
+  }, 25_000);
 });

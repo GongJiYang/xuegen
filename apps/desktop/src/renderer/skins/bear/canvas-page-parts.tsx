@@ -90,6 +90,8 @@ export function CanvasPageZoom({
   onZoomIn,
   onReset,
   onFitAll,
+  onTidy,
+  tidyDisabled = false,
   leading,
 }: {
   scale: number;
@@ -97,6 +99,8 @@ export function CanvasPageZoom({
   onZoomIn: () => void;
   onReset: () => void;
   onFitAll: () => void;
+  onTidy?: (() => void) | undefined;
+  tidyDisabled?: boolean | undefined;
   leading?: ReactNode;
 }): JSX.Element {
   return (
@@ -112,6 +116,17 @@ export function CanvasPageZoom({
         <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={onZoomIn}>
           ＋
         </button>
+        {onTidy !== undefined && (
+          <button
+            type="button"
+            className="bear-float-btn"
+            disabled={tidyDisabled}
+            title={tidyDisabled ? canvasStrings.tidyNone : undefined}
+            onClick={onTidy}
+          >
+            {canvasStrings.tidy}
+          </button>
+        )}
         <button type="button" className="bear-float-btn" onClick={onFitAll}>
           {canvasStrings.fitAll}
         </button>
