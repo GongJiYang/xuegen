@@ -1,6 +1,7 @@
 import { isCanvasId } from "./canvas-doc.js";
 import type { CanvasDocNode } from "./canvas-doc-types.js";
 import { cardFromArgs } from "./lesson-card.js";
+import type { SectionTone } from "./canvas-tone.js";
 
 export type CanvasTeachAction = "next" | "prepare";
 
@@ -45,6 +46,7 @@ export interface TeachSectionState {
   status: "teaching" | "done";
   plan: TeachPlanItem[];
   cards: string[];
+  tone?: SectionTone;
   ready?: TeachReadyCard;
 }
 
@@ -130,6 +132,7 @@ function sectionStateFrom(value: unknown): TeachSectionState | null {
   }
   const cards = value.cards.filter((id): id is string => typeof id === "string" && id !== "");
   const state: TeachSectionState = { status: value.status, plan, cards };
+  if (value.tone === 1 || value.tone === 2 || value.tone === 3 || value.tone === 4) state.tone = value.tone;
   const ready = readyFrom(value.ready);
   if (ready !== null) state.ready = ready;
   return state;

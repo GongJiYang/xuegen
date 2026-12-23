@@ -8,6 +8,7 @@ import type {
   TeachState,
 } from "../../shared/canvas-teach.js";
 import { teachStateFrom } from "../../shared/canvas-teach.js";
+import { sectionReleaseTone } from "../../shared/canvas-tone.js";
 import { learningValue, normalizeLearning } from "../../shared/learning-flow/settings.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { cardLengthProblem, cardVisibleLength } from "./card-text.js";
@@ -194,7 +195,12 @@ async function runNext(
   if (state !== undefined && state.plan.length > 0 && state.cards.length >= state.plan.length) {
     const nextTeach: TeachState = {
       ...teach,
-      [section.id]: { status: "done", plan: state.plan, cards: state.cards },
+      [section.id]: {
+        status: "done",
+        plan: state.plan,
+        cards: state.cards,
+        tone: state.tone ?? sectionReleaseTone(teach, section.id),
+      },
     };
     deps.patchDoc(
       request.canvasId,

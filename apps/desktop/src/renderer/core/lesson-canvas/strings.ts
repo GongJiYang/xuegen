@@ -14,6 +14,7 @@ export const canvasStrings = {
   writing: "学根在写…",
   zoomIn: "放大",
   zoomOut: "缩小",
+  zoomCardTitle: "双击放大",
   fitAll: "全部",
   outline: "目录",
   showOutline: "展开目录",

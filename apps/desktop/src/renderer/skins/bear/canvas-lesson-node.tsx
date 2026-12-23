@@ -2,6 +2,7 @@ import { memo, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { lessonFarSummary } from "../../core/canvas/far-view.js";
 import type { LessonCardData, LessonCardMeta } from "../../core/canvas/teach-view.js";
 import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 import { NodeFrame } from "./canvas-nodes.js";
@@ -14,6 +15,10 @@ export interface LessonNodeProps {
   selected: boolean;
   color: CanvasColor | null;
   pendingNext: boolean;
+  far?: boolean;
+  farTitleLines?: number | undefined;
+  farTitleSmall?: boolean | undefined;
+  farSummaryLines?: number | undefined;
   onOpen: (file: string) => void;
   onNext: (materialId: string, sectionId: string) => void;
 }
@@ -25,17 +30,26 @@ function LessonNodeView({
   selected,
   color,
   pendingNext,
+  far = false,
+  farTitleLines,
+  farTitleSmall,
+  farSummaryLines,
   onOpen,
   onNext,
 }: LessonNodeProps): JSX.Element {
   const card = data.card;
   const total = meta.total;
+  const summary = lessonFarSummary(data.summary, card.paragraphs);
+  const titleLines = farTitleLines ?? 3;
+  const summaryLines = farSummaryLines ?? 3;
   return (
     <NodeFrame
       id={node.id}
       kind="card"
       color={color}
+      tone={meta.tone}
       selected={selected}
+      title={far ? canvasStrings.zoomCardTitle : undefined}
       head={
         <span className="bear-lesson-label">
           {canvasStrings.teachCardHead(meta.sectionTitle, card.n, total)}
@@ -44,6 +58,22 @@ function LessonNodeView({
     >
       <div className="bear-lesson">
         <h3 className="bear-node-title" data-title={card.title}>{card.title}</h3>
+        {far && (
+          <div className="bear-lesson-far">
+            <div
+              className="bear-lesson-far-title"
+              data-title={card.title}
+              data-small={farTitleSmall === true ? "" : undefined}
+              style={titleLines > 0 ? { WebkitLineClamp: titleLines } : { display: "none" }}
+            />
+            <div
+              className="bear-lesson-far-summary"
+              style={summaryLines > 0 ? { WebkitLineClamp: summaryLines } : { display: "none" }}
+            >
+              {summary}
+            </div>
+          </div>
+        )}
         <div className="bear-node-paras">
           {card.paragraphs.map((paragraph, index) => (
             <div className="bear-lesson-p" key={index}>
@@ -103,9 +133,18 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
   if (left.node !== right.node) return false;
   if (left.selected !== right.selected || left.color !== right.color) return false;
   if (left.pendingNext !== right.pendingNext) return false;
+  if (left.far !== right.far) return false;
+  if (
+    left.farTitleLines !== right.farTitleLines ||
+    left.farTitleSmall !== right.farTitleSmall ||
+    left.farSummaryLines !== right.farSummaryLines
+  ) {
+    return false;
+  }
   if (left.onOpen !== right.onOpen || left.onNext !== right.onNext) return false;
   return (
     left.meta.isNewest === right.meta.isNewest &&
+    left.meta.tone === right.meta.tone &&
     left.meta.sectionDone === right.meta.sectionDone &&
     left.meta.sectionTitle === right.meta.sectionTitle &&
     left.meta.total === right.meta.total &&

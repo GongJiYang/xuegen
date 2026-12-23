@@ -63,6 +63,7 @@ export function CanvasPageTools({
   state,
   dispatch,
   onRemoveNode,
+  onFocusCard,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -76,11 +77,22 @@ export function CanvasPageTools({
   state: CanvasState;
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
+  onFocusCard: (id: string) => void;
 }): JSX.Element {
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null || selected === null) return;
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Enter") {
+        const target = event.target;
+        if (!(target instanceof Element) || !element.contains(target)) return;
+        if (target.closest("input, textarea, select, button, a, [contenteditable], [role='dialog']") !== null) {
+          return;
+        }
+        event.preventDefault();
+        onFocusCard(selected);
+        return;
+      }
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
       if (!(target instanceof Element) || !element.contains(target)) return;
@@ -93,7 +105,7 @@ export function CanvasPageTools({
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, selected, onRemoveNode, setSelected]);
+  }, [viewportRef, selected, onRemoveNode, setSelected, onFocusCard]);
 
   useEffect(() => {
     const element = viewportRef.current;
@@ -157,10 +169,11 @@ export function CanvasPageTools({
 
   const link = selectedLink === null ? undefined : pageLinks(doc).find((entry) => entry.id === selectedLink);
   const linkAnchor = link === undefined ? null : linkAnchorOf(link, positions, sizes, view);
+  const far = view.scale <= 0.4;
 
   return (
     <>
-      {selectedNode !== undefined && selected !== null && nodeAnchor !== null && (
+      {!far && selectedNode !== undefined && selected !== null && nodeAnchor !== null && (
         <CanvasNodeTool
           mode="page"
           node={toolNodeOf(selected, selectedNode.xuegen.kind, selectedNode.xuegen.kind === "note" ? selectedNote : null)}

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type JSX } from "react";
 import type { MaterialSection } from "@shared/material.js";
+import type { SectionTone } from "@shared/canvas-tone.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { sectionGroups, sectionRange } from "../../core/canvas/material-view.js";
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
@@ -24,6 +25,7 @@ function SectionRow({
   canvasId,
   materialId,
   progress,
+  tone,
   onTeach,
   onShow,
 }: {
@@ -35,6 +37,7 @@ function SectionRow({
   canvasId: string;
   materialId: string;
   progress: SectionProgress | undefined;
+  tone: SectionTone | undefined;
   onTeach: ((sectionId: string) => void) | undefined;
   onShow: ((sectionId: string) => void) | undefined;
 }): JSX.Element {
@@ -86,6 +89,7 @@ function SectionRow({
             onClick={() => onShow?.(section.id)}
           >
             <span className="bear-mat-act-idle">
+              <span className="bear-mat-sec-dot" data-tone={tone} aria-hidden="true" />
               {status === "teaching" ? canvasStrings.teachTeaching : canvasStrings.teachDone}
             </span>
             <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
@@ -107,6 +111,7 @@ export function MaterialSections({
   onTeach,
   onShow,
   listStore,
+  tones,
 }: {
   sections: readonly MaterialSection[];
   format: "pdf" | "epub" | "md";
@@ -116,6 +121,7 @@ export function MaterialSections({
   onTeach: ((sectionId: string) => void) | undefined;
   onShow: ((sectionId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
+  tones?: ReadonlyMap<string, SectionTone> | undefined;
 }): JSX.Element {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(listStore?.get(materialId)?.expanded ?? []),
@@ -178,6 +184,7 @@ export function MaterialSections({
               canvasId={canvasId}
               materialId={materialId}
               progress={progress[group.top.id]}
+              tone={tones?.get(group.top.id) ?? 1}
               onTeach={onTeach}
               onShow={onShow}
             />
@@ -197,6 +204,7 @@ export function MaterialSections({
                         canvasId={canvasId}
                         materialId={materialId}
                         progress={progress[child.id]}
+                        tone={tones?.get(child.id) ?? 1}
                         onTeach={onTeach}
                         onShow={onShow}
                       />
@@ -212,6 +220,7 @@ export function MaterialSections({
                             canvasId={canvasId}
                             materialId={materialId}
                             progress={progress[grand.id]}
+                            tone={tones?.get(grand.id) ?? 1}
                             onTeach={onTeach}
                             onShow={onShow}
                           />
@@ -230,6 +239,7 @@ export function MaterialSections({
                     canvasId={canvasId}
                     materialId={materialId}
                     progress={progress[grand.id]}
+                    tone={tones?.get(grand.id) ?? 1}
                     onTeach={onTeach}
                     onShow={onShow}
                   />

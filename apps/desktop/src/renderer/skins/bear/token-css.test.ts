@@ -53,7 +53,6 @@ const RADIUS_WHITELIST: WhitelistItem[] = [
   { selector: ".bear-swk-legend i", property: "border-radius", value: "2px" },
   { selector: ".bear-swk-list-books i", property: "border-radius", value: "2px" },
   { selector: ".bear-map-legend i", property: "border-radius", value: "3px" },
-  { selector: ".bear-node[data-kind=\"card\"]::before", property: "border-radius", value: "0 0 3px 3px" },
   {
     selector:
       '.bear-node[data-kind="ask"]::before, .bear-node[data-kind="question"]::before, .bear-node[data-kind="note"]::before',

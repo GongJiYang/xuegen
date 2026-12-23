@@ -27,6 +27,10 @@ export interface CanvasPageCardProps {
   stackBelow: number;
   viewScale: number;
   far: boolean;
+  farTitleLines?: number | undefined;
+  farTitleSmall?: boolean | undefined;
+  farBodyLines?: number | undefined;
+  farMetaText?: string | undefined;
   canvasId: string;
   teachVersion: number;
   sectionProgress?: Readonly<Record<string, SectionProgress>> | undefined;
@@ -56,6 +60,7 @@ function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof l
     sectionId: data.source.section,
     pagesLabel: null,
     materialKind: null,
+    tone: 1,
   };
 }
 
@@ -69,6 +74,10 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   stackBelow,
   viewScale,
   far,
+  farTitleLines,
+  farTitleSmall,
+  farBodyLines,
+  farMetaText,
   canvasId,
   teachVersion,
   sectionProgress,
@@ -116,6 +125,11 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onTeachSection={onTeachSection}
             onShowSection={onShowSection}
             listStore={listStore}
+            far={far}
+            farTitleLines={farTitleLines}
+            farTitleSmall={farTitleSmall}
+            farMetaLines={farBodyLines}
+            farMetaText={farMetaText}
           />
         ) : lesson !== null ? (
           <LessonNode
@@ -125,11 +139,15 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             selected={selected}
             color={color}
             pendingNext={pendingNext}
+            far={far}
+            farTitleLines={farTitleLines}
+            farTitleSmall={farTitleSmall}
+            farSummaryLines={farBodyLines}
             onOpen={onOpenMaterial}
             onNext={onNextCard}
           />
         ) : (
-          <ReadOnlyNode node={node} color={color} selected={selected} />
+          <ReadOnlyNode node={node} color={color} selected={selected} far={far} />
         )
       ) : (
         <NoteNode
@@ -137,6 +155,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
           selected={selected}
           color={color}
           label={canvasStrings.note}
+          far={far}
           onText={(text) => onEditNote(node.id, text)}
           onRemove={() => onRemove(node.id)}
         />
@@ -157,4 +176,31 @@ export const CanvasPageCard = memo(function CanvasPageCard({
       )}
     </NodeSlot>
   );
-});
+}, canvasPageCardPropsEqual);
+
+function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: CanvasPageCardProps): boolean {
+  if (left === right) return true;
+  if (left.node !== right.node) return false;
+  if (left.selected !== right.selected || left.color !== right.color) return false;
+  if (left.zIndex !== right.zIndex || left.moving !== right.moving || left.hidden !== right.hidden) return false;
+  if (left.stackBelow !== right.stackBelow || left.far !== right.far) return false;
+  if (
+    left.farTitleLines !== right.farTitleLines ||
+    left.farTitleSmall !== right.farTitleSmall ||
+    left.farBodyLines !== right.farBodyLines ||
+    left.farMetaText !== right.farMetaText
+  ) {
+    return false;
+  }
+  if (left.stackBelow > 0 && left.viewScale !== right.viewScale) return false;
+  if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
+  if (left.sectionProgress !== right.sectionProgress || left.lessonMeta !== right.lessonMeta) return false;
+  if (left.pendingNext !== right.pendingNext || left.listStore !== right.listStore) return false;
+  if (left.onMeasure !== right.onMeasure || left.onClick !== right.onClick) return false;
+  if (left.onEditNote !== right.onEditNote || left.onRemove !== right.onRemove) return false;
+  if (left.onOpenMaterial !== right.onOpenMaterial || left.onSplitMaterial !== right.onSplitMaterial) return false;
+  if (left.onExpandStack !== right.onExpandStack) return false;
+  if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;
+  if (left.onNextCard !== right.onNextCard) return false;
+  return true;
+}
