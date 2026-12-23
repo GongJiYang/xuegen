@@ -18,12 +18,18 @@ function decl(selector: string, property: string): string | null {
 describe("canvas page visual rules", () => {
   it("title is stronger and lines up with the top bar text", () => {
     expect(decl('[data-skin="bear"] .bear-canvas-page-title', "left")).toBe("1.4em");
+    expect(decl('[data-skin="bear"] .bear-canvas-page-title', "max-width")).toContain("calc(100% - 380px)");
     const title = '[data-skin="bear"] .bear-canvas-title-btn';
+    expect(decl(title, "justify-content")).toBe("flex-start");
     expect(decl(title, "font-size")).toBe("var(--fs-2)");
     expect(decl(title, "font-weight")).toBe("600");
     expect(decl(title, "color")).toBe("var(--ink)");
     expect(ruleBody(`${title}:hover`)).toContain("background");
     expect(decl('[data-skin="bear"] .bear-canvas-title-btn[data-empty]', "color")).toBe("var(--soft)");
+    const titleText = '[data-skin="bear"] .bear-canvas-title-text';
+    expect(decl(titleText, "overflow")).toBe("hidden");
+    expect(decl(titleText, "text-overflow")).toBe("ellipsis");
+    expect(decl(titleText, "min-width")).toBe("0");
   });
 
   it("uncolored page notes and materials drop the left bar and use a faint dot", () => {

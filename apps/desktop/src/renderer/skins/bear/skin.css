@@ -6251,8 +6251,9 @@
 [data-skin="bear"] .bear-canvas[data-panning] { cursor: grabbing; }
 [data-skin="bear"] .bear-canvas-page { position:relative; width:100%; height:100%; min-height:0; }
 [data-skin="bear"] .bear-canvas-page-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--sp-3); color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); }
-[data-skin="bear"] .bear-canvas-page-title { position:absolute; left:1.4em; top:var(--sp-3); z-index:6; display:flex; align-items:center; gap:var(--sp-2); max-width:min(420px, calc(100% - 240px)); }
-[data-skin="bear"] .bear-canvas-title-btn { max-width:min(320px, 50vw); overflow:hidden; text-overflow:ellipsis; margin-left:-4px; padding:0 4px; border-radius:var(--r-2); color:var(--ink); font-size:var(--fs-2); line-height:var(--lh-2); font-weight:600; }
+[data-skin="bear"] .bear-canvas-page-title { position:absolute; left:1.4em; top:var(--sp-3); z-index:6; display:flex; align-items:center; gap:var(--sp-2); min-width:0; max-width:min(420px, calc(100% - 380px)); }
+[data-skin="bear"] .bear-canvas-title-btn { display:flex; justify-content:flex-start; max-width:min(320px, 100%); min-width:0; overflow:hidden; text-overflow:ellipsis; margin-left:-4px; padding:0 4px; border-radius:var(--r-2); color:var(--ink); font-size:var(--fs-2); line-height:var(--lh-2); font-weight:600; }
+[data-skin="bear"] .bear-canvas-title-text { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-skin="bear"] .bear-canvas-title-btn:hover { background:var(--gray-3); color:var(--ink); }
 [data-skin="bear"] .bear-canvas-title-btn[data-empty] { color:var(--soft); }
 [data-skin="bear"] .bear-canvas-page-title input { width:min(280px, 40vw); }

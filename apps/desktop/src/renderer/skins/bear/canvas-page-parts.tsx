@@ -26,6 +26,15 @@ export function CanvasPageTitle({
     onFocusHandled();
   }, [autoFocus, onFocusHandled]);
 
+  useEffect(() => {
+    if (!editing || autoFocus) return;
+    const input = inputRef.current;
+    if (input === null) return;
+    input.focus();
+    input.setSelectionRange(0, 0);
+    input.scrollLeft = 0;
+  }, [editing, autoFocus]);
+
   const start = (): void => {
     doneRef.current = false;
     setDraft(title);
@@ -77,7 +86,7 @@ export function CanvasPageTitle({
           title={shown}
           onClick={start}
         >
-          {shown}
+          <span className="bear-canvas-title-text">{shown}</span>
         </button>
       )}
     </div>

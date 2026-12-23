@@ -4,6 +4,7 @@
 组装成画布 `kind: "material"` 节点；以及列出学房可选的资料。
 
 - `outline.ts`：`extractOutline` —— 按扩展名拆目录；PDF 用 `pdfinfo` / `pdftohtml` / `pdftotext`，Markdown 按 `#` / `##` 切。
+- `pdf-title.ts`：`pdfTitleFromXml` —— 从 `pdftohtml` 前两页 XML 取第一页有字那页上半部最大字号的行作标题。
 - `epub-outline.ts`：`unzip -p` 读 container → opf → nav/ncx，取三层标题和 href。
 - `intake.ts`：`intakeFile` —— 校验、去重（大小 + sha256）、复制到 `raw/papers|books|articles/`、带上原名、匹配书页/论文页。
 - `add.ts`：`addMaterial` —— 收进库 → 拆目录 → 一次补丁加节点；同画布同 `file` 复用节点；空标题顺带命名（≤ 80 字，词边界断开加「…」）；md / txt 有第一个 `#` 标题就用它，没有才用文件名。

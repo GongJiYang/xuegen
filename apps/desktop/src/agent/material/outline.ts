@@ -6,6 +6,7 @@ import type { RunExecFile } from "../tools/run-script.js";
 import { extractEpubOutline } from "./epub-outline.js";
 import { commandFailure, runPoppler } from "./exec.js";
 import { fileNameTitle } from "./file-title.js";
+import { pdfTitleFromXml } from "./pdf-title.js";
 import { cleanMarkupText, parseAttributes } from "./xml.js";
 
 export interface PdfInfo {
@@ -81,10 +82,14 @@ function isGarbledTitle(title: string): boolean {
   return meaningful === null || meaningful.length === 0;
 }
 
-export function cleanPdfTitle(title: string, filePath: string): string {
+function usablePdfTitle(title: string, filePath: string): string | null {
   const trimmed = title.replace(/\s+/g, " ").trim();
-  if (looksLikeFileName(trimmed, filePath) || isGarbledTitle(trimmed)) return fileNameTitle(filePath);
+  if (trimmed === "" || looksLikeFileName(trimmed, filePath) || isGarbledTitle(trimmed)) return null;
   return trimmed;
+}
+
+export function cleanPdfTitle(title: string, filePath: string): string {
+  return usablePdfTitle(title, filePath) ?? fileNameTitle(filePath);
 }
 
 export async function readPdfInfo(filePath: string, exec: RunExecFile = execFile): Promise<PdfInfo> {
@@ -100,9 +105,11 @@ export async function readPdfInfo(filePath: string, exec: RunExecFile = execFile
 
 async function extractPdfOutline(filePath: string, exec: RunExecFile): Promise<MaterialOutline> {
   const info = await readPdfInfo(filePath, exec);
-  const title = cleanPdfTitle(info.title, filePath);
   const author = info.author.replace(/\s+/g, " ").trim();
-  const xml = await runPoppler(exec, "pdftohtml", ["-xml", "-i", "-stdout", "-f", "1", "-l", "1", filePath]);
+  const xml = await runPoppler(exec, "pdftohtml", ["-xml", "-i", "-stdout", "-f", "1", "-l", "2", filePath]);
+  const infoTitle = usablePdfTitle(info.title, filePath);
+  const pageTitle = infoTitle === null && info.pages <= 60 && xml.ok ? pdfTitleFromXml(xml.stdout) : null;
+  const title = infoTitle ?? pageTitle ?? fileNameTitle(filePath);
   const items = xml.ok ? parsePdfOutline(xml.stdout) : [];
   const sections = outlineToSections(items, info.pages);
   const base = {
