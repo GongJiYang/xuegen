@@ -1,9 +1,9 @@
 import { clip } from "../../shared/clip.js";
-import type { TeachCard, TeachPlanItem } from "../../shared/canvas-teach.js";
+import { TEACH_PLAN_MAX, type TeachCard, type TeachPlanItem } from "../../shared/canvas-teach.js";
 import { cardFromArgs } from "../../shared/lesson-card.js";
 import { extractJson } from "../route-read.js";
+import { cardLengthProblem, fixTextttCode, trimCheckAnswer } from "./card-text.js";
 
-const PLAN_MAX = 8;
 const TITLE_MAX = 120;
 const SUMMARY_MAX = 200;
 
@@ -76,7 +76,7 @@ export function parseTeachJson(raw: string): { ok: true; value: unknown } | { ok
 function parsePlan(value: unknown): { ok: true; plan: TeachPlanItem[] } | { ok: false; reason: string } {
   if (!Array.isArray(value)) return { ok: false, reason: "计划不是数组" };
   if (value.length === 0) return { ok: false, reason: "计划是空的" };
-  if (value.length > PLAN_MAX) return { ok: false, reason: `计划最多 ${PLAN_MAX} 张` };
+  if (value.length > TEACH_PLAN_MAX) return { ok: false, reason: `计划最多 ${TEACH_PLAN_MAX} 张` };
   const plan: TeachPlanItem[] = [];
   for (const [index, raw] of value.entries()) {
     const position = index + 1;
@@ -112,12 +112,19 @@ function parseSummary(value: unknown): { ok: true; summary: string } | { ok: fal
   return { ok: true, summary: clip(value.trim(), SUMMARY_MAX) };
 }
 
+function rawParagraphs(value: unknown): string[] {
+  if (!isRecord(value) || !Array.isArray(value.paragraphs)) return [];
+  return value.paragraphs.flatMap((item) =>
+    typeof item === "string" ? [fixTextttCode(item)] : [],
+  );
+}
+
 function parseCard(
   value: unknown,
   expectedN: number,
   total: number,
   think: boolean,
-): { ok: true; card: TeachCard } | { ok: false; reason: string } {
+): { ok: true; card: TeachCard; lengthProblem?: string } | { ok: false; reason: string } {
   const view = cardFromArgs(value);
   if (view === null) return { ok: false, reason: "卡片格式不对" };
   if (view.n !== expectedN) return { ok: false, reason: `卡片编号不对，应该是第 ${expectedN} 张` };
@@ -125,16 +132,18 @@ function parseCard(
     n: expectedN,
     total,
     title: view.title,
-    paragraphs: view.paragraphs,
-    ...(think && view.check !== undefined ? { check: view.check } : {}),
+    covers: view.covers,
+    paragraphs: view.paragraphs.map(fixTextttCode),
+    ...(think && view.check !== undefined ? { check: trimCheckAnswer(view.check) } : {}),
     terms: view.terms,
     ...(view.pages !== undefined ? { pages: view.pages } : {}),
   };
-  return { ok: true, card };
+  const lengthProblem = cardLengthProblem(rawParagraphs(value));
+  return lengthProblem === null ? { ok: true, card } : { ok: true, card, lengthProblem };
 }
 
 export type FirstTeachResult =
-  | { ok: true; plan: TeachPlanItem[]; card: TeachCard; summary: string }
+  | { ok: true; plan: TeachPlanItem[]; card: TeachCard; summary: string; lengthProblem?: string }
   | { ok: false; reason: string };
 
 export function parseFirstTeach(raw: string, think: boolean): FirstTeachResult {
@@ -147,11 +156,17 @@ export function parseFirstTeach(raw: string, think: boolean): FirstTeachResult {
   if (!card.ok) return card;
   const summary = parseSummary(parsed.value.summary);
   if (!summary.ok) return summary;
-  return { ok: true, plan: plan.plan, card: card.card, summary: summary.summary };
+  return {
+    ok: true,
+    plan: plan.plan,
+    card: card.card,
+    summary: summary.summary,
+    ...(card.lengthProblem === undefined ? {} : { lengthProblem: card.lengthProblem }),
+  };
 }
 
 export type NextTeachResult =
-  | { ok: true; card: TeachCard; summary: string }
+  | { ok: true; card: TeachCard; summary: string; lengthProblem?: string }
   | { ok: false; reason: string };
 
 export function parseNextTeach(raw: string, expectedN: number, total: number, think: boolean): NextTeachResult {
@@ -162,5 +177,10 @@ export function parseNextTeach(raw: string, expectedN: number, total: number, th
   if (!card.ok) return card;
   const summary = parseSummary(parsed.value.summary);
   if (!summary.ok) return summary;
-  return { ok: true, card: card.card, summary: summary.summary };
+  return {
+    ok: true,
+    card: card.card,
+    summary: summary.summary,
+    ...(card.lengthProblem === undefined ? {} : { lengthProblem: card.lengthProblem }),
+  };
 }

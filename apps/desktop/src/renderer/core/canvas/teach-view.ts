@@ -65,6 +65,7 @@ export function lessonCardOf(node: CanvasDocNode): LessonCardData | null {
     n: view.n,
     ...(view.total !== undefined ? { total: view.total } : {}),
     title: view.title,
+    covers: view.covers,
     paragraphs: view.paragraphs,
     ...(view.check !== undefined ? { check: view.check } : {}),
     terms: view.terms,
@@ -198,7 +199,7 @@ export function teachPlacementForSection(
       return data !== null && data.source.material === materialNode.id;
     })
     .map(rectOf);
-  const card: TeachCard = { n: nextN, title: "", paragraphs: [], terms: [] };
+  const card: TeachCard = { n: nextN, title: "", covers: [], paragraphs: [], terms: [] };
   return placeTeachCard({
     material: { x: materialNode.x, y: materialNode.y, width: materialNode.width, height: materialNode.height },
     previous: previous === undefined ? null : rectOf(previous),

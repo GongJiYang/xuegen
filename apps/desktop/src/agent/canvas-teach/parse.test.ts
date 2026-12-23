@@ -6,6 +6,7 @@ function card(overrides: Record<string, unknown> = {}): Record<string, unknown> 
     n: 1,
     total: 2,
     title: "定义",
+    covers: ["定义"],
     paragraphs: ["先看定义。"],
     check: "想一想？",
     terms: ["定义"],
@@ -83,6 +84,7 @@ describe("parseFirstTeach", () => {
         n: 1,
         total: 2,
         title: "定义",
+        covers: ["定义"],
         paragraphs: ["先看定义。"],
         check: "想一想？",
         terms: ["定义"],
@@ -119,8 +121,10 @@ describe("parseFirstTeach", () => {
     ).toMatchObject({ ok: false, reason: expect.stringContaining("summary") });
   });
 
-  it("rejects plans longer than 8 cards and bad page ranges", () => {
-    const many = Array.from({ length: 9 }, (_, index) => ({ title: `卡${index + 1}` }));
+  it("allows up to 20 planned cards and rejects 21, plus bad page ranges", () => {
+    const twenty = Array.from({ length: 20 }, (_, index) => ({ title: `卡${index + 1}` }));
+    expect(parseFirstTeach(JSON.stringify({ plan: twenty, card: card(), summary: "s" }), true).ok).toBe(true);
+    const many = Array.from({ length: 21 }, (_, index) => ({ title: `卡${index + 1}` }));
     expect(parseFirstTeach(JSON.stringify({ plan: many, card: card(), summary: "s" }), true).ok).toBe(false);
     expect(
       parseFirstTeach(
@@ -132,6 +136,24 @@ describe("parseFirstTeach", () => {
 });
 
 describe("parseNextTeach", () => {
+  it("fixes texttt code and trims an answer after check's question", () => {
+    const raw = JSON.stringify({
+      card: card({
+        n: 2,
+        total: 2,
+        paragraphs: [String.raw`$\texttt{fun lazy \{F1 X\} end}$`],
+        check: "这里为什么成立？因为每个节点都有父节点，所以一定能回溯到根。",
+      }),
+      summary: "下一张。",
+    });
+    const parsed = parseNextTeach(raw, 2, 2, true);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.card.paragraphs).toEqual(["`fun lazy {F1 X} end`"]);
+      expect(parsed.card.check).toBe("这里为什么成立？");
+    }
+  });
+
   it("validates the next card number and total", () => {
     const raw = JSON.stringify({ card: card({ n: 2, total: 2 }), summary: "下一张。" });
     const parsed = parseNextTeach(raw, 2, 2, true);

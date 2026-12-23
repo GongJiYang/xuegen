@@ -98,6 +98,7 @@ export function firstResponse(overrides: { plan?: unknown[]; card?: Record<strin
       n: 1,
       total: 2,
       title: "定义卡",
+      covers: ["定义"],
       paragraphs: ["这是定义。"],
       check: "想一想？",
       terms: ["定义"],

@@ -3,17 +3,34 @@ import { learningValue, normalizeLearning, learningPrompt, type LearningSettings
 import type { MaterialFormat } from "../../shared/material.js";
 import { wrapUntrusted } from "../guard/untrusted.js";
 
-const CHECK_RULE = "\ncheck 是一道只考这张卡的小问题，要动脑、一两句话能答，不考背诵。";
+const CHECK_RULE =
+  "【想一想】check：一道小题，只用这张卡的内容就能答，一两句话，要动一下脑子（换个数、换个情形会怎样），不考背诵。只写问题，不写答案。\n";
 
-export const CANVAS_TEACH_SYSTEM_PROMPT = `你在给一个第一次学这些内容的人讲书。
-一张卡只讲一个知识块，要能独立看懂。
-先说要解决什么问题，再从已知推出来，用一个最小的例子落地；直觉要贴切，类比不成立的地方说清楚。
-定义、记号照原书；术语第一次出现写「中文（英文）」并用一句人话解释；原书没有的内容标明「（补充）」；不编页码、不编引文。
-原书的定义、定理、关键条件一个都不能漏；讲法可以更简单，内容不能缩水。
-段落短，每段一个意思，3–6 段；公式用 $…$；代码用代码块。中文写，不要客套、不要「本节我们将」。
-不重复前面卡片讲过的，要用到就一句话带回来，写明「前面《卡片标题》讲过」。${CHECK_RULE}
-summary ≤ 80 字，给以后写后面的卡用。
-只输出 JSON。`;
+export const CANVAS_TEACH_SYSTEM_PROMPT = `你在给一个第一次学这些内容的人讲书。讲的是原书，但要讲到他真的能懂。
+
+【一张卡多大】
+- 一张卡只讲一件事。一件事 = 一个概念，或一条规则，或一个例子的来龙去脉。装不下就拆成下一张，不要压缩。
+- 正文 250–450 个汉字，3–5 段，每段 1–3 句。读一张卡不超过两分钟。
+- 先直觉，后形式：先用一张卡讲清楚它是什么、为什么需要它；严格的定义、规则、语义另起一张，不要挤在同一张。
+
+【怎么讲】
+- 开头一句话说清：现在卡在哪个问题上，这张卡解决它。不要写「本节」「这张卡」「我们将」「现在卡在」「这一张讲两件事」。
+- 接着给一个小而具体的例子，让他看见发生了什么：按顺序说第一步怎样、第二步怎样、结果是什么。
+- 然后才说这叫什么、一般规律是什么。
+- 讲规则、公式、形式定义时：先用一句大白话说它规定了什么，再写原书的式子，然后逐个说明式子里每个符号指什么，最后用前面那个例子走一遍。
+- 能打比方就打一个贴切的，一句话；比方在哪里不成立也说一句。没有贴切的就不打。
+- 用短句和常用词。术语第一次出现写「中文（英文）」，后面紧跟一句人话解释。一张卡新术语不超过 2 个。
+- 动笔前先在 covers 里列出原文里这张卡必须讲到的定义、条件、例外、结论（1–5 条，每条不超过 40 字；原文写「或者」「除非」「否则」的，几种情况都要列上），正文必须把每一条都讲到，不能丢、不能改；不属于这张的留给后面的卡。原书没有、你自己加的，句末标「（补充）」；为了讲解自己编的小例子不用标。
+- 前面卡片讲过的不重讲，要用到就带一句「前面《标题》讲过」。
+
+【写法】
+- 数学用 $…$。代码、变量名、函数名一律用反引号 \`…\`；两行以上的代码用独立的代码块（\`\`\`），单独占一段。绝不把代码写进 $…$，绝不用 \\texttt。
+- 不用加粗小标题，不列一长串条目。
+- 用中文，不客套，不说「非常重要」「显然」。
+
+${CHECK_RULE}summary：不超过 60 字，这张卡的结论。
+只输出 JSON。
+`;
 
 export interface PriorCardSummary {
   title: string;
@@ -64,14 +81,14 @@ function wrappedText(materialTitle: string, sectionText: string): string {
 }
 
 function formatUnit(format: MaterialFormat): string {
-  if (format === "pdf") return "from/to 用 PDF 页码";
-  if (format === "md") return "from/to 用行号";
-  return "epub 可以省略 from/to";
+  if (format === "pdf") return "from/to 用【第 N 页】里的数";
+  if (format === "md") return "from/to 用【第 N 行】里的数";
+  return "epub 没有页码，省略 from/to，不要编";
 }
 
 function cardSchema(think: boolean): string {
   const check = think ? ',"check":"想一想的问题"' : "";
-  return `{"n":当前第几张,"total":计划总张数,"title":"卡片标题","paragraphs":["第一段","第二段"]${check},"terms":["术语"],"pages":{"from":起页,"to":止页}}`;
+  return `{"n":当前第几张,"total":计划总张数,"title":"卡片标题","covers":["这张卡必须讲到的点"],"paragraphs":["第一段","第二段"]${check},"terms":["术语"],"pages":{"from":起页,"to":止页}}`;
 }
 
 function onlySectionLine(sectionTitle: string): string {
@@ -95,11 +112,13 @@ export function firstTeachPrompt(input: FirstTeachPromptInput): { systemPrompt: 
     onlySectionLine(input.sectionTitle),
     wrappedText(input.materialTitle, input.sectionText),
     `只输出一个 JSON 对象，不要代码块，不要别的字：
-{"plan":[{"title":"卡片标题","from":起始,"to":结束}],"card":${card},"summary":"不超过 80 字的小结"}`,
+{"plan":[{"title":"卡片标题","from":起始,"to":结束}],"card":${card},"summary":"不超过 60 字的小结"}`,
     `规则：
-- 计划 1–8 张，一张一个完整知识块，按原书顺序，覆盖这一节的定义、定理、关键例子；纯过渡、习题不单独成卡。
-- ${formatUnit(input.format)}；页数从原文的页码/行号来，不要编。
-- 现在写第 1 张，card 的 n 是 1，total 是计划张数；pages 写这张卡讲到的 PDF 页码（不知道可省略）。
+- 按原书顺序，把这一节的概念、定义、规则、关键例子都排进去；一张一件事，大约每 1–2 页原文一张，最多 20 张；过渡、历史、习题不排。
+- 第 1 张讲最根本的那个问题和最小的例子，不讲定义细节。
+- 标题像人话，看标题就知道这张回答什么问题，不超过 20 个字。
+- from/to 用【第 N 页】/【第 N 行】里的数；${formatUnit(input.format)}。
+- 现在写第 1 张，card 的 n 是 1，total 是计划张数；pages 写这张卡讲到的页码（不知道可省略）。
 - 只讲这一节，不写别的。`,
   ].join("\n\n");
   return { systemPrompt: systemPrompt(input.settings), user };
@@ -140,10 +159,10 @@ export function nextTeachPrompt(input: NextTeachPromptInput): { systemPrompt: st
   parts.push(
     `这一张对应的原文：\n${wrappedText(input.materialTitle, input.sectionText)}`,
     `只输出一个 JSON 对象，不要代码块，不要别的字：
-{"card":${card},"summary":"不超过 80 字的小结"}`,
+{"card":${card},"summary":"不超过 60 字的小结"}`,
     `规则：
 - card 的 n 是 ${input.index}，total 是 ${input.plan.length}；只讲这一张对应的知识块。
-- ${formatUnit(input.format)}；pages 写这张卡讲到的 PDF 页码（不知道可省略）。
+- ${formatUnit(input.format)}；pages 写这张卡讲到的页码（不知道可省略）。
 - 前面讲过的不要重复；只讲这一节。`,
   );
   return { systemPrompt: systemPrompt(input.settings), user: parts.join("\n\n") };

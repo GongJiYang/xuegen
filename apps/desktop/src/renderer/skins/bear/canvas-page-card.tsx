@@ -11,6 +11,7 @@ import {
   type SectionProgress,
 } from "../../core/canvas/teach-view.js";
 import { MaterialNode, type MaterialSplitOutcome } from "./material-node.js";
+import type { MaterialListStore } from "./material-sections.js";
 import { LessonNode } from "./canvas-lesson-node.js";
 import { NoteNode } from "./canvas-nodes.js";
 import { ReadOnlyNode } from "./canvas-page-nodes.js";
@@ -40,6 +41,7 @@ export interface CanvasPageCardProps {
   onTeachSection: (materialId: string, sectionId: string) => void;
   onShowSection: (materialId: string, sectionId: string) => void;
   onNextCard: (materialId: string, sectionId: string) => void;
+  listStore?: MaterialListStore | undefined;
 }
 
 function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
@@ -79,6 +81,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onTeachSection,
   onShowSection,
   onNextCard,
+  listStore,
 }: CanvasPageCardProps): JSX.Element {
   const note = pageNoteOf(node);
   const lesson = lessonCardOf(node);
@@ -108,6 +111,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onSplit={onSplitMaterial}
             onTeachSection={onTeachSection}
             onShowSection={onShowSection}
+            listStore={listStore}
           />
         ) : lesson !== null ? (
           <LessonNode

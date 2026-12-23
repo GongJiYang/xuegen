@@ -67,6 +67,7 @@ describe("runCanvasTeach next", () => {
         n: 1,
         total: 2,
         title: "定义卡",
+        covers: ["定义"],
         paragraphs: ["这是定义。"],
         check: "想一想？",
         terms: ["定义"],
@@ -217,5 +218,29 @@ describe("runCanvasTeach next", () => {
     expect(reply).toMatchObject({ ok: true, done: false });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(complete.mock.calls[1]?.[1]).toContain("上一次的输出有问题：");
+  });
+
+  it("retries once with a length reason when a card is too long", async () => {
+    const f = fixture();
+    const long = firstResponse({ card: { paragraphs: ["字".repeat(351), "字".repeat(350)] } });
+    const complete = vi.fn().mockResolvedValueOnce(long).mockResolvedValueOnce(firstResponse());
+    const reply = await runCanvasTeach(request({ canvasId: f.canvasId }), makeDeps(f, { complete }));
+    expect(reply).toMatchObject({ ok: true, done: false });
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete.mock.calls[1]?.[1]).toContain("太长了（701 字）");
+    expect(complete.mock.calls[1]?.[1]).toContain("一张卡只讲一件事，压到 450 字以内，多出来的留给后面的卡");
+  });
+
+  it("accepts a still-too-long card on the second try without failing", async () => {
+    const f = fixture();
+    const long = firstResponse({ card: { paragraphs: ["字".repeat(351), "字".repeat(350)] } });
+    const complete = vi.fn().mockResolvedValue(long);
+    const reply = await runCanvasTeach(request({ canvasId: f.canvasId }), makeDeps(f, { complete }));
+    expect(reply).toMatchObject({ ok: true, done: false });
+    expect(complete).toHaveBeenCalledTimes(2);
+    if (!reply.ok || reply.nodeId === undefined) throw new Error("expected ok");
+    const card = readCanvas(f.vault, f.canvasId).nodes.find((node) => node.id === reply.nodeId);
+    const paragraphs = (card?.xuegen.card as { paragraphs: string[] }).paragraphs;
+    expect(paragraphs.join("").length).toBe(701);
   });
 });

@@ -17,6 +17,8 @@ export type CanvasTeachReply =
   | { type: "canvas-teach-reply"; requestId: string; ok: true; nodeId?: string; done: boolean }
   | { type: "canvas-teach-reply"; requestId: string; ok: false; error: string };
 
+export const TEACH_PLAN_MAX = 20;
+
 export interface TeachPlanItem {
   title: string;
   from?: number;
@@ -27,6 +29,7 @@ export interface TeachCard {
   n: number;
   total?: number;
   title: string;
+  covers: string[];
   paragraphs: string[];
   check?: string;
   terms: string[];
@@ -99,6 +102,7 @@ function teachCardFrom(value: unknown): TeachCard | null {
     n: view.n,
     ...(view.total !== undefined ? { total: view.total } : {}),
     title: view.title,
+    covers: view.covers,
     paragraphs: view.paragraphs,
     ...(view.check !== undefined ? { check: view.check } : {}),
     terms: view.terms,

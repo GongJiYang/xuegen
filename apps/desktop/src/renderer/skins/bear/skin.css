@@ -6504,8 +6504,8 @@
 [data-skin="bear"] .bear-mat-act--hover { opacity:0; pointer-events:none; }
 [data-skin="bear"] .bear-mat-sec:hover .bear-mat-act--hover,
 [data-skin="bear"] .bear-mat-sec:focus-within .bear-mat-act--hover { opacity:1; pointer-events:auto; }
-[data-skin="bear"] .bear-mat-sec:hover .bear-mat-end .bear-mat-range,
-[data-skin="bear"] .bear-mat-sec:focus-within .bear-mat-end .bear-mat-range { opacity:0; }
+[data-skin="bear"] .bear-mat-sec:hover .bear-mat-end .bear-mat-range { visibility:hidden; pointer-events:none; }
+[data-skin="bear"] .bear-mat-sec:focus-within .bear-mat-end .bear-mat-range { visibility:hidden; pointer-events:none; }
 [data-skin="bear"] .bear-mat-act--status { min-width:28px; }
 [data-skin="bear"] .bear-mat-act--status[data-status="teaching"] { color:var(--accent-11); }
 [data-skin="bear"] .bear-mat-act--status[data-status="done"] { color:var(--soft); }

@@ -42,7 +42,7 @@ describe("isCanvasTeachRequest", () => {
 
 describe("placeTeachCard", () => {
   const material = { x: 100, y: 200, width: 320, height: 300 };
-  const card: TeachCard = { n: 1, total: 2, title: "定义", paragraphs: ["短段"], terms: [] };
+  const card: TeachCard = { n: 1, total: 2, title: "定义", covers: [], paragraphs: ["短段"], terms: [] };
 
   it("puts the first card 96 to the right of the material, top aligned", () => {
     const placed = placeTeachCard({
@@ -103,6 +103,7 @@ describe("estimateTeachCardHeight", () => {
     const card: TeachCard = {
       n: 1,
       title: "t",
+      covers: [],
       paragraphs: ["字".repeat(30), "字".repeat(31)],
       terms: [],
     };
@@ -116,6 +117,7 @@ describe("teachCardMarkdown", () => {
       n: 2,
       total: 3,
       title: "函数的复合",
+      covers: [],
       paragraphs: ["先看定义。", "再看例子。"],
       check: "算一下 $f(g(1))$。",
       terms: ["复合"],

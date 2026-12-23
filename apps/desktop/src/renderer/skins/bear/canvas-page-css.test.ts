@@ -75,6 +75,12 @@ describe("canvas page visual rules", () => {
     expect(CSS).toContain('[data-skin="bear"] .bear-mat-sec:hover .bear-mat-act--hover');
     expect(CSS).toContain('[data-skin="bear"] .bear-mat-sec:focus-within .bear-mat-act--hover');
     expect(CSS).toContain('[data-skin="bear"] .bear-mat-sec:hover .bear-mat-end .bear-mat-range');
+    const hoverRange = '[data-skin="bear"] .bear-mat-sec:hover .bear-mat-end .bear-mat-range';
+    const focusRange = '[data-skin="bear"] .bear-mat-sec:focus-within .bear-mat-end .bear-mat-range';
+    expect(decl(hoverRange, "visibility")).toBe("hidden");
+    expect(decl(hoverRange, "pointer-events")).toBe("none");
+    expect(decl(focusRange, "visibility")).toBe("hidden");
+    expect(decl(focusRange, "pointer-events")).toBe("none");
     expect(CSS).toContain('[data-skin="bear"] .bear-mat-act--status[data-status="teaching"] { color:var(--accent-11); }');
     expect(CSS).toContain('[data-skin="bear"] .bear-mat-act--status[data-status="done"] { color:var(--soft); }');
     expect(CSS).toContain('[data-skin="bear"] .bear-lesson-check {');

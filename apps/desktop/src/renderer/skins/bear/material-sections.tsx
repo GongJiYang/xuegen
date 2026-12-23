@@ -5,6 +5,16 @@ import { sectionGroups, sectionRange } from "../../core/canvas/material-view.js"
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { SectionProgress } from "../../core/canvas/teach-view.js";
 
+export interface MaterialListUiState {
+  expanded: ReadonlySet<string>;
+  scrollTop: number;
+}
+
+export interface MaterialListStore {
+  get(materialId: string): MaterialListUiState | undefined;
+  set(materialId: string, state: MaterialListUiState): void;
+}
+
 function SectionRow({
   section,
   hasChildren,
@@ -65,24 +75,24 @@ function SectionRow({
             {canvasStrings.teachSection}
           </button>
         </span>
+      ) : canTeach && status !== "none" ? (
+        <span className="bear-mat-end">
+          <button
+            type="button"
+            className="bear-mat-act bear-mat-act--status"
+            data-status={status}
+            aria-label={canvasStrings.teachGo}
+            title={range ?? undefined}
+            onClick={() => onShow?.(section.id)}
+          >
+            <span className="bear-mat-act-idle">
+              {status === "teaching" ? canvasStrings.teachTeaching : canvasStrings.teachDone}
+            </span>
+            <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
+          </button>
+        </span>
       ) : (
-        <>
-          {range !== null && <span className="bear-mat-range">{range}</span>}
-          {canTeach && status !== "none" && (
-            <button
-              type="button"
-              className="bear-mat-act bear-mat-act--status"
-              data-status={status}
-              aria-label={canvasStrings.teachGo}
-              onClick={() => onShow?.(section.id)}
-            >
-              <span className="bear-mat-act-idle">
-                {status === "teaching" ? canvasStrings.teachTeaching : canvasStrings.teachDone}
-              </span>
-              <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
-            </button>
-          )}
-        </>
+        range !== null && <span className="bear-mat-range">{range}</span>
       )}
     </div>
   );
@@ -96,6 +106,7 @@ export function MaterialSections({
   progress,
   onTeach,
   onShow,
+  listStore,
 }: {
   sections: readonly MaterialSection[];
   format: "pdf" | "epub" | "md";
@@ -104,26 +115,48 @@ export function MaterialSections({
   progress: Readonly<Record<string, SectionProgress>>;
   onTeach: ((sectionId: string) => void) | undefined;
   onShow: ((sectionId: string) => void) | undefined;
+  listStore?: MaterialListStore | undefined;
 }): JSX.Element {
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(listStore?.get(materialId)?.expanded ?? []),
+  );
+  const expandedRef = useRef(expanded);
   const listRef = useRef<HTMLDivElement | null>(null);
   const groups = sectionGroups(sections);
 
   useEffect(() => {
+    expandedRef.current = expanded;
+  }, [expanded]);
+
+  useEffect(() => {
     const element = listRef.current;
     if (element === null) return;
+    const saved = listStore?.get(materialId);
+    if (saved !== undefined) element.scrollTop = saved.scrollTop;
+    const save = (): void => {
+      listStore?.set(materialId, { expanded: expandedRef.current, scrollTop: element.scrollTop });
+    };
     const onWheel = (event: WheelEvent): void => {
       event.stopPropagation();
     };
     element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, []);
+    element.addEventListener("scroll", save, { passive: true });
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("scroll", save);
+      save();
+    };
+  }, [listStore, materialId]);
 
   const toggle = (id: string): void => {
     setExpanded((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      if (listStore !== undefined) {
+        const scrollTop = listRef.current?.scrollTop ?? listStore.get(materialId)?.scrollTop ?? 0;
+        listStore.set(materialId, { expanded: next, scrollTop });
+      }
       return next;
     });
   };

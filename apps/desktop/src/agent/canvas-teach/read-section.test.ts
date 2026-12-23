@@ -80,7 +80,7 @@ describe("readSectionText PDF", () => {
 });
 
 describe("readSectionText Markdown", () => {
-  it("slices by line range and clamps to the section", async () => {
+  it("slices by line range, clamps to the section and marks every 20 lines", async () => {
     const vault = tempVault();
     mkdirSync(join(vault, "raw", "articles"), { recursive: true });
     writeFileSync(join(vault, "raw", "articles", "a.md"), "l1\nl2\nl3\nl4", "utf8");
@@ -89,7 +89,20 @@ describe("readSectionText Markdown", () => {
       from: 1,
       to: 4,
     });
-    expect(text).toBe("l2\nl3");
+    expect(text).toBe("【第 2 行】\nl2\nl3");
+  });
+
+  it("marks line numbers at the start and every 20 lines after", async () => {
+    const vault = tempVault();
+    mkdirSync(join(vault, "raw", "articles"), { recursive: true });
+    const lines = Array.from({ length: 45 }, (_, index) => `l${index + 1}`);
+    writeFileSync(join(vault, "raw", "articles", "a.md"), lines.join("\n"), "utf8");
+    const section: MaterialSection = { id: "s1", level: 1, title: "节", from: 1, to: 45 };
+    const text = await readSectionText(vault, material("raw/articles/a.md", "md", [section]), section);
+    expect(text).toContain("【第 1 行】\nl1");
+    expect(text).toContain("【第 21 行】\nl21");
+    expect(text).toContain("【第 41 行】\nl41");
+    expect(text).not.toContain("【第 2 行】");
   });
 });
 
@@ -112,6 +125,7 @@ describe("readSectionText epub", () => {
     ];
     const m = material("raw/books/b.epub", "epub", sections);
     const second = await readSectionText(vault, m, sections[1]!, undefined, exec);
+    expect(second).not.toContain("【第");
     expect(second).toContain("second text");
     expect(second).not.toContain("first text");
     expect(second).not.toContain("third text");

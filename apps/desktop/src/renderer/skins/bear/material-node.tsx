@@ -11,7 +11,7 @@ import {
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { SectionProgress } from "../../core/canvas/teach-view.js";
 import { NodeFrame } from "./canvas-nodes.js";
-import { MaterialSections } from "./material-sections.js";
+import { MaterialSections, type MaterialListStore } from "./material-sections.js";
 
 export interface MaterialSplitOutcome {
   ok: boolean;
@@ -29,6 +29,7 @@ export interface MaterialNodeProps {
   sectionProgress?: Readonly<Record<string, SectionProgress>> | undefined;
   onTeachSection?: ((materialId: string, sectionId: string) => void) | undefined;
   onShowSection?: ((materialId: string, sectionId: string) => void) | undefined;
+  listStore?: MaterialListStore | undefined;
 }
 
 function MaterialNodeView({
@@ -41,6 +42,7 @@ function MaterialNodeView({
   sectionProgress = {},
   onTeachSection,
   onShowSection,
+  listStore,
 }: MaterialNodeProps): JSX.Element | null {
   const material = materialOf(node);
   const [splitting, setSplitting] = useState(false);
@@ -109,6 +111,7 @@ function MaterialNodeView({
             progress={sectionProgress}
             onTeach={onTeachSection === undefined ? undefined : (sectionId) => onTeachSection(node.id, sectionId)}
             onShow={onShowSection === undefined ? undefined : (sectionId) => onShowSection(node.id, sectionId)}
+            listStore={listStore}
           />
         )}
         <div className="bear-mat-foot">
@@ -138,6 +141,7 @@ export function materialNodePropsEqual(left: MaterialNodeProps, right: MaterialN
   if (left.onOpen !== right.onOpen || left.onSplit !== right.onSplit) return false;
   if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
   if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;
+  if (left.listStore !== right.listStore) return false;
   if (JSON.stringify(left.sectionProgress ?? {}) !== JSON.stringify(right.sectionProgress ?? {})) return false;
   const leftMaterial = materialOf(left.node);
   const rightMaterial = materialOf(right.node);

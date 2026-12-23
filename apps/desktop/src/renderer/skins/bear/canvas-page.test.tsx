@@ -1470,7 +1470,9 @@ describe("CanvasPage 画布讲课", () => {
     const row = rowOf(first.container, "Ch2");
     expect(row.textContent).toContain(canvasStrings.teachTeaching);
     expect(row.textContent).toContain(canvasStrings.teachGo);
+    expect(row.querySelector(".bear-mat-range")).toBeNull();
     expect(row.querySelector(".bear-mat-act--status")?.getAttribute("data-status")).toBe("teaching");
+    expect(row.querySelector(".bear-mat-act--status")?.getAttribute("title")).toBe("p.20–40");
     fireEvent.click(row.querySelector(".bear-mat-act--status")!);
     await waitFor(() => expect(savedView("a").y).toBeLessThan(0));
     first.unmount();
@@ -1501,6 +1503,27 @@ describe("CanvasPage 画布讲课", () => {
     fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
     expect(screen.getByText("Sec 1.1")).toBeTruthy();
     expect(rowOf(container, "Sec 1.1").textContent).toContain(canvasStrings.teachTeaching);
+  });
+
+  it("keeps the list scroll position and expanded rows when a teach reply refreshes the material", async () => {
+    docs.set("a", makeDoc("", [teachMaterial()]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") }));
+    const list = container.querySelector<HTMLElement>(".bear-mat-list")!;
+    Object.defineProperty(list, "scrollTop", { configurable: true, writable: true, value: 120 });
+    const row = rowOf(container, "Sec 1.1");
+    fireEvent.click(row.querySelector(".bear-mat-act--hover")!);
+    const request = teachCalls()[0]!;
+    docs.set("a", makeDoc("", [
+      teachMaterial({ teach: { s2: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } } }),
+      lessonNode("c1", 1, { section: "s2" }),
+    ]));
+    replyTeach(request.requestId, { ok: true, nodeId: "c1", done: false });
+    await waitFor(() => expect(rowOf(container, "Sec 1.1").textContent).toContain(canvasStrings.teachTeaching));
+    expect(container.querySelector(".bear-mat-list")).toBe(list);
+    expect(list.scrollTop).toBe(120);
+    expect(screen.getByText("Sec 1.1")).toBeTruthy();
   });
 
   it("clicking 讲这节 shows a skeleton at the planned spot, switches to 在写 after 10s, pans to it, and writes nothing", async () => {

@@ -1,0 +1,146 @@
+const TEXT_TTT_OPEN = "\\texttt{";
+const ESCAPED_CHARS = new Set(["{", "}", "$", "_"]);
+
+interface ParsedTexttt {
+  content: string;
+  end: number;
+}
+
+function parseTextttAt(text: string, start: number): ParsedTexttt | null {
+  if (!text.startsWith(TEXT_TTT_OPEN, start)) return null;
+  let depth = 1;
+  let index = start + TEXT_TTT_OPEN.length;
+  while (index < text.length) {
+    const char = text[index] ?? "";
+    if (char === "\\") {
+      if (index + 1 >= text.length) return null;
+      index += 2;
+      continue;
+    }
+    if (char === "{") {
+      depth += 1;
+      index += 1;
+      continue;
+    }
+    if (char === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return { content: text.slice(start + TEXT_TTT_OPEN.length, index), end: index + 1 };
+      }
+      index += 1;
+      continue;
+    }
+    index += 1;
+  }
+  return null;
+}
+
+function unescapeTexttt(content: string): string {
+  let out = "";
+  for (let index = 0; index < content.length; index += 1) {
+    const char = content[index] ?? "";
+    if (char === "\\" && ESCAPED_CHARS.has(content[index + 1] ?? "")) {
+      out += content[index + 1] ?? "";
+      index += 1;
+      continue;
+    }
+    out += char;
+  }
+  return out;
+}
+
+function inlineCode(content: string): string {
+  const runs = content.match(/`+/g) ?? [];
+  const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+  const fence = "`".repeat(longest + 1);
+  const pad = content.startsWith("`") || content.endsWith("`") ? " " : "";
+  return `${fence}${pad}${content}${pad}${fence}`;
+}
+
+function codeFor(content: string, block: boolean): string {
+  if (!block || !content.includes("\n")) return inlineCode(content);
+  const runs = content.match(/`+/g) ?? [];
+  const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}\n${content}\n${fence}`;
+}
+
+function findMathClose(text: string, start: number, double: boolean): number {
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index] ?? "";
+    if (char === "\\") {
+      index += 1;
+      continue;
+    }
+    if (double) {
+      if (char === "$" && text[index + 1] === "$") return index;
+      continue;
+    }
+    if (char === "$") return index;
+  }
+  return -1;
+}
+
+function exactTextttContent(inner: string): string | null {
+  const parsed = parseTextttAt(inner, 0);
+  if (parsed === null || parsed.end !== inner.length) return null;
+  if (parsed.content.includes(TEXT_TTT_OPEN)) return null;
+  return unescapeTexttt(parsed.content);
+}
+
+export function fixTextttCode(text: string): string {
+  let out = "";
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] === "$") {
+      const double = text.startsWith("$$", index);
+      const openLength = double ? 2 : 1;
+      const close = findMathClose(text, index + openLength, double);
+      if (close !== -1) {
+        const inner = text.slice(index + openLength, close);
+        const content = exactTextttContent(inner);
+        out += content === null ? text.slice(index, close + openLength) : codeFor(content, double);
+        index = close + openLength;
+        continue;
+      }
+    }
+    if (text.startsWith(TEXT_TTT_OPEN, index)) {
+      const parsed = parseTextttAt(text, index);
+      if (parsed !== null && !parsed.content.includes(TEXT_TTT_OPEN)) {
+        out += codeFor(unescapeTexttt(parsed.content), false);
+        index = parsed.end;
+        continue;
+      }
+    }
+    out += text[index] ?? "";
+    index += 1;
+  }
+  return out;
+}
+
+export function trimCheckAnswer(check: string): string {
+  const first = check.indexOf("？");
+  if (first === -1) return check;
+  const tail = check.slice(first + 1);
+  if ([...tail.replace(/\s/g, "")].length <= 6) return check;
+  const last = check.lastIndexOf("？");
+  if (last < first) return check;
+  return check.slice(0, last + 1).trim();
+}
+
+function visibleChars(text: string): number {
+  const withoutBlocks = text.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, "");
+  return [...withoutBlocks.replace(/\s/g, "")].length;
+}
+
+export function cardLengthProblem(paragraphs: readonly string[]): string | null {
+  let total = 0;
+  let longest = 0;
+  for (const paragraph of paragraphs) {
+    const length = visibleChars(paragraph);
+    total += length;
+    if (length > longest) longest = length;
+  }
+  if (total <= 700 && longest <= 260) return null;
+  return `太长了（${total} 字），一张卡只讲一件事，压到 450 字以内，多出来的留给后面的卡`;
+}

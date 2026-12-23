@@ -5,32 +5,29 @@ import { CANVAS_TEACH_SYSTEM_PROMPT, firstTeachPrompt, nextTeachPrompt } from ".
 const baseSettings = normalizeLearning({});
 
 describe("canvas teach system prompt", () => {
-  it("is a Chinese constant under 1500 chars covering the teaching rules", () => {
-    expect(CANVAS_TEACH_SYSTEM_PROMPT.length).toBeLessThanOrEqual(1500);
+  it("is a Chinese constant under 2000 chars covering the new teaching rules", () => {
+    expect(CANVAS_TEACH_SYSTEM_PROMPT.length).toBeLessThanOrEqual(2000);
     for (const phrase of [
       "第一次学",
-      "知识块",
-      "独立看懂",
-      "最小",
-      "定义",
-      "记号",
+      "一张卡只讲一件事",
+      "250–450 个汉字",
+      "先直觉，后形式",
       "中文（英文）",
+      "covers",
       "（补充）",
-      "不编页码",
-      "一个都不能漏",
-      "3–6 段",
-      "$…$",
-      "不重复",
-      "前面《",
-      "check",
-      "summary",
+      "前面《标题》讲过",
+      "反引号",
+      "绝不把代码写进 $…$",
+      "\\texttt",
+      "【想一想】check",
+      "summary：不超过 60 字",
       "只输出 JSON",
     ]) {
       expect(CANVAS_TEACH_SYSTEM_PROMPT, phrase).toContain(phrase);
     }
   });
 
-  it("appends depth, length and think settings for the canvas role", () => {
+  it("drops the think paragraph and check field when think is off", () => {
     const settings = normalizeLearning({ depth: "deep", length: "short", think: false });
     const prompt = firstTeachPrompt({
       materialTitle: "A Book",
@@ -42,7 +39,10 @@ describe("canvas teach system prompt", () => {
     expect(prompt.systemPrompt).toContain("讲解往深里走");
     expect(prompt.systemPrompt).toContain("每节讲得精简");
     expect(prompt.systemPrompt).toContain("学习卡不带小题（不填 check）");
+    expect(prompt.systemPrompt).not.toContain("【想一想】");
+    expect(prompt.systemPrompt).toContain("summary：不超过 60 字");
     expect(prompt.user).not.toContain('"check"');
+    expect(prompt.user).toContain('"covers"');
   });
 });
 
@@ -60,10 +60,34 @@ describe("firstTeachPrompt", () => {
     expect(prompt.user).toContain("<\\/外来资料>");
     expect(prompt.user).toContain("第一节");
     expect(prompt.user).toContain("只讲「第一节」这一节的内容");
-    expect(prompt.user).toContain("1–8");
+    expect(prompt.user).toContain("最多 20 张");
+    expect(prompt.user).toContain("一张一件事");
+    expect(prompt.user).toContain("第 1 张讲最根本的那个问题和最小的例子");
+    expect(prompt.user).toContain("不超过 20 个字");
+    expect(prompt.user).toContain("【第 N 页】/【第 N 行】");
+    expect(prompt.user).toContain("过渡、历史、习题不排");
     expect(prompt.user).toContain('"plan"');
     expect(prompt.user).toContain('"card"');
+    expect(prompt.user).toContain('"covers"');
     expect(prompt.user).toContain('"summary"');
+    expect(prompt.user).toContain('"check"');
+  });
+
+  it("tells epub to omit from/to and keeps covers in the next card schema", () => {
+    const prompt = nextTeachPrompt({
+      materialTitle: "A Book",
+      sectionTitle: "第一节",
+      sectionText: "原文",
+      format: "epub",
+      plan: [{ title: "定义" }],
+      index: 1,
+      priorCards: [],
+      otherCards: [],
+      linkedCards: [],
+      settings: baseSettings,
+    });
+    expect(prompt.user).toContain("epub 没有页码，省略 from/to");
+    expect(prompt.user).toContain('"covers"');
     expect(prompt.user).toContain('"check"');
   });
 });
@@ -95,6 +119,7 @@ describe("nextTeachPrompt", () => {
     expect(prompt.user).toContain("只讲「第一节」这一节的内容");
     expect(prompt.user).not.toContain("WHOLE_BOOK_SECRET");
     expect(prompt.user).toContain('"card"');
+    expect(prompt.user).toContain('"covers"');
     expect(prompt.user).not.toContain('"plan"');
   });
 });

@@ -92,9 +92,14 @@ async function readMarkdownSection(
   const boundsTo = section.to ?? lines.length;
   const from = range?.from !== undefined ? Math.max(boundsFrom, range.from) : boundsFrom;
   const to = range?.to !== undefined ? Math.min(boundsTo, range.to) : boundsTo;
-  const slice = lines.slice(Math.max(0, from - 1), Math.max(0, to)).join("\n");
-  if (slice.trim() === "") throw new Error("这几页读不出文字");
-  return capText(slice);
+  const sliced = lines.slice(Math.max(0, from - 1), Math.max(0, to));
+  if (sliced.join("\n").trim() === "") throw new Error("这几页读不出文字");
+  const body = sliced
+    .map((line, index) =>
+      index % 20 === 0 ? `【第 ${from + index} 行】\n${line}` : line,
+    )
+    .join("\n");
+  return capText(body);
 }
 
 function splitHref(href: string): { file: string; anchor: string } {

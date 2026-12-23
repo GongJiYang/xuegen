@@ -183,6 +183,25 @@ describe("MaterialNode", () => {
     ).toBe(false);
   });
 
+  it("keeps expanded rows and scroll position through a remount with the same list store", () => {
+    const saved = new Map<string, { expanded: ReadonlySet<string>; scrollTop: number }>();
+    const listStore = {
+      get: (id: string) => saved.get(id),
+      set: (id: string, state: { expanded: ReadonlySet<string>; scrollTop: number }) => {
+        saved.set(id, state);
+      },
+    };
+    const first = renderNode(materialNode(), { canvasId: "a", listStore });
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") }));
+    expect(screen.getByText("Sec 1.1")).toBeTruthy();
+    const list = first.container.querySelector<HTMLElement>(".bear-mat-list")!;
+    Object.defineProperty(list, "scrollTop", { configurable: true, writable: true, value: 120 });
+    first.unmount();
+    const second = renderNode(materialNode(), { canvasId: "a", listStore });
+    expect(screen.getByText("Sec 1.1")).toBeTruthy();
+    expect(second.container.querySelector<HTMLElement>(".bear-mat-list")?.scrollTop).toBe(120);
+  });
+
   it("renders three levels, lets second level expand, and aligns rows without a triangle", () => {
     const sections: MaterialSection[] = [
       { id: "s1", level: 1, title: "Part 1", from: 1, to: 20 },

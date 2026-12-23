@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/refs */
-import { useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
+import { useMemo, useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import type { MaterialSplitOutcome } from "./material-node.js";
 import { MATERIAL_WIDTH } from "@shared/material.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
@@ -9,6 +9,7 @@ import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { LessonCardMeta, SectionProgress } from "../../core/canvas/teach-view.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import { MaterialPlaceholderCard } from "./canvas-material-parts.js";
+import type { MaterialListStore, MaterialListUiState } from "./material-sections.js";
 import { CanvasTeachSkeleton } from "./canvas-lesson-node.js";
 import { CanvasPageCard } from "./canvas-page-card.js";
 import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
@@ -131,6 +132,16 @@ export function CanvasPageNodeList({
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
   const [domOrder, setDomOrder] = useState<string[]>(() => ids);
+  const listStateRef = useRef(new Map<string, MaterialListUiState>());
+  const listStore = useMemo<MaterialListStore>(
+    () => ({
+      get: (materialId) => listStateRef.current.get(materialId),
+      set: (materialId, state) => {
+        listStateRef.current.set(materialId, state);
+      },
+    }),
+    [],
+  );
   const progressCache = useRef(new Map<string, Readonly<Record<string, SectionProgress>>>());
   const metaCache = useRef(new Map<string, LessonCardMeta>());
   const present = new Set(ids);
@@ -201,6 +212,7 @@ export function CanvasPageNodeList({
             onTeachSection={onTeachSection}
             onShowSection={onShowSection}
             onNextCard={onNextCard}
+            listStore={listStore}
           />
         );
       })}
