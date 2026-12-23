@@ -3,6 +3,7 @@ import { handleDataRequest } from "./handler.js";
 
 const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
   "calendar.write",
+  "canvas.addMaterial",
   "canvas.create",
   "canvas.patch",
   "canvas.restore",

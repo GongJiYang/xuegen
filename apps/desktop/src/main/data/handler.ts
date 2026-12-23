@@ -34,6 +34,7 @@ import { todayOverride } from "../today.js";
 import { scriptCallFor, type ScriptCallKind } from "./script-args.js";
 import { keysRunHosted } from "../keys/keys-run.js";
 import { canvasesRun } from "./canvases.js";
+import { materialsRun } from "./materials.js";
 
 /**
  * A first full Anki sync writes hundreds of notes one round-trip at a time, so it
@@ -74,6 +75,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return keysRunHosted(resolveHome(), request);
     case "skills.list": case "skills.setEnabled": case "skills.fetch": case "skills.review": case "skills.discard": return skillsRequest(request);
     case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": return canvasesRun(request);
+    case "canvas.addMaterial": case "material.choices": return materialsRun(request);
     case "shelf.pageText": {
       const vault = requireVault();
       if ("failure" in vault) return vault.failure;
@@ -99,7 +101,7 @@ type HandlerOnlyKind =
   | "skills.review"
   | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily"
   | "update.check" | "update.download" | "update.install"
-  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore";
+  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.addMaterial" | "material.choices";
 
 /** Requests that call a skill script and need a configured vault. */
 type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;
