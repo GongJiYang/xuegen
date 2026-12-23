@@ -12,6 +12,7 @@ import { cardFromArgs, type LessonCardView } from "../shared/lesson-card.js";
 import type { AgentToHostEvent, SessionRole } from "../shared/protocol.js";
 import type { RouteReadRequest } from "../shared/route-read.js";
 import type { MaterialSplitRequest } from "../shared/material-split.js";
+import type { CanvasTeachRequest } from "../shared/canvas-teach.js";
 import { bookText as readBookText, type BookTextResult } from "./book-text.js";
 import { runExercise } from "./exercise.js";
 import { modelComplete, sessionComplete } from "./exercise-complete.js";
@@ -23,6 +24,8 @@ import { runRouteRead } from "./route-read.js";
 import { routeReadDeps } from "./route-read-io.js";
 import { runMaterialSplit } from "./material/split.js";
 import { materialSplitDeps } from "./material/split-io.js";
+import { canvasTeachDeps } from "./canvas-teach/io.js";
+import { runCanvasTeach } from "./canvas-teach/run.js";
 import { appendRunRecord } from "./run-log-file.js";
 import { roleId } from "./guard/roles.js";
 import { findModel, listAvailableModels } from "./session.js";
@@ -115,6 +118,50 @@ export async function materialSplitCall(request: MaterialSplitRequest, ctx: Side
   const reply = await runMaterialSplit(
     request,
     materialSplitDeps(session, vault, {
+      complete: async (systemPrompt: string, user: string) => {
+        calls += 1;
+        return complete(systemPrompt, user);
+      },
+    }),
+  );
+  appendRunRecord(ctx.home, {
+    start: new Date(started).toISOString(),
+    durationMs: Date.now() - started,
+    session: session.sessionId ?? "",
+    role: roleId(ctx.role),
+    model: session.model ? `${session.model.provider}/${session.model.id}` : "",
+    llmCalls: calls,
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    tools: {},
+    toolErrors: 0,
+    skills: [],
+    retries: Math.max(0, calls - 1),
+    outcome: reply.ok ? "ok" : "error",
+    ...(reply.ok ? {} : { error: reply.error.slice(0, 200) }),
+  });
+  ctx.post(reply);
+}
+
+export async function canvasTeachCall(request: CanvasTeachRequest, ctx: SideCallContext): Promise<void> {
+  const fail = (error: string): void => {
+    ctx.post({ type: "canvas-teach-reply", requestId: request.requestId, ok: false, error });
+  };
+  const session = ctx.session;
+  if (!session) {
+    fail("会话尚未就绪");
+    return;
+  }
+  const vault = readVaultRoot(ctx.home);
+  if (vault === null) {
+    fail("还没有设置学习库");
+    return;
+  }
+  const started = Date.now();
+  let calls = 0;
+  const complete = sessionComplete(session);
+  const reply = await runCanvasTeach(
+    request,
+    canvasTeachDeps(session, vault, ctx.home, {
       complete: async (systemPrompt: string, user: string) => {
         calls += 1;
         return complete(systemPrompt, user);

@@ -18,7 +18,7 @@ export interface LearningValueMap {
 
 export type LearningKey = keyof LearningValueMap;
 export type LearningSettings = Partial<LearningValueMap>;
-export type LearningRole = "course" | "control" | "book" | "free";
+export type LearningRole = "course" | "control" | "book" | "free" | "canvas";
 export type LearningPromptRole = LearningRole | "domain";
 
 export interface LearningChoiceOption {
@@ -92,7 +92,7 @@ export const LEARNING_OPTIONS: readonly LearningOptionDef[] = [
       { value: "standard", label: "标准", say: "" },
       { value: "deep", label: "深入", say: "讲解往深里走：补上推导、边界情况和反例。" },
     ],
-    roles: ["course", "free", "book"],
+    roles: ["course", "free", "book", "canvas"],
   },
   {
     key: "length",
@@ -107,7 +107,7 @@ export const LEARNING_OPTIONS: readonly LearningOptionDef[] = [
       { value: "standard", label: "标准", say: "" },
       { value: "long", label: "展开", say: "每节讲得展开，多给例子。" },
     ],
-    roles: ["course", "free"],
+    roles: ["course", "free", "canvas"],
   },
   {
     key: "points",
@@ -144,7 +144,7 @@ export const LEARNING_OPTIONS: readonly LearningOptionDef[] = [
     kind: "toggle",
     default: DEFAULTS.think,
     say: "学习卡不带小题（不填 check）。",
-    roles: ["course"],
+    roles: ["course", "canvas"],
   },
   {
     key: "review",

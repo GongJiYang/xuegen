@@ -2,6 +2,7 @@ import { isExerciseRequest } from "./exercise.js";
 import { isLessonCallRequest } from "./lesson-calls.js";
 import { isRouteReadRequest } from "./route-read.js";
 import { isMaterialSplitRequest } from "./material-split.js";
+import { isCanvasTeachRequest } from "./canvas-teach.js";
 
 export function isSideCallRequest(value: Record<string, unknown>): boolean {
   switch (value.type) {
@@ -11,6 +12,8 @@ export function isSideCallRequest(value: Record<string, unknown>): boolean {
       return isRouteReadRequest(value);
     case "material-split":
       return isMaterialSplitRequest(value);
+    case "canvas-teach":
+      return isCanvasTeachRequest(value);
     case "lesson-call":
       return isLessonCallRequest(value);
     default:

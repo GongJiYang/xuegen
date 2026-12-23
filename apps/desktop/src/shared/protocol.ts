@@ -21,6 +21,7 @@ import type { LessonCallReply, LessonCallRequest } from "./lesson-calls.js";
 import type { LessonCardView } from "./lesson-card.js";
 import type { RouteReadReply, RouteReadRequest } from "./route-read.js";
 import type { MaterialSplitReply, MaterialSplitRequest } from "./material-split.js";
+import type { CanvasTeachReply, CanvasTeachRequest } from "./canvas-teach.js";
 import { isSideCallRequest } from "./side-calls.js";
 import { isThinkingLevel, type ThinkingLevel } from "./thinking-level.js";
 import type { UpdateStatus } from "./update.js";
@@ -233,6 +234,7 @@ export type HostToAgentMessage =
   | ExerciseRequest
   | RouteReadRequest
   | MaterialSplitRequest
+  | CanvasTeachRequest
   | LessonCallRequest;
 
 /** Events the agent process sends back to the host. */
@@ -268,6 +270,7 @@ export type AgentToHostEvent =
   | ExerciseReply
   | RouteReadReply
   | MaterialSplitReply
+  | CanvasTeachReply
   | LessonCallReply;
 
 /**
@@ -391,6 +394,7 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
     case "exercise":
     case "route-read":
     case "material-split":
+    case "canvas-teach":
     case "lesson-call":
       return isSideCallRequest(value);
     default:
