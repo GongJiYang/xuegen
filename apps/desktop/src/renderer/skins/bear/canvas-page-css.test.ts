@@ -124,17 +124,45 @@ describe("canvas page far zoom rules", () => {
       expect(decl(overlay, "position")).toBe("absolute");
       expect(decl(overlay, "overflow")).toBe("hidden");
     }
+    const lessonFar = `${prefix} .bear-lesson-far`;
+    expect(decl(lessonFar, "left")).toBe("calc(12px * var(--far-k))");
+    expect(decl(lessonFar, "right")).toBe("calc(12px * var(--far-k))");
+    expect(decl(lessonFar, "top")).toBe("calc(14px * var(--far-k))");
+    expect(decl(lessonFar, "bottom")).toBe("calc(10px * var(--far-k))");
+    const materialFar = `${prefix} .bear-mat-far`;
+    expect(decl(materialFar, "left")).toBe("calc(12px * var(--far-k))");
+    expect(decl(materialFar, "right")).toBe("calc(12px * var(--far-k))");
+    expect(decl(materialFar, "top")).toBe("calc(14px * var(--far-k))");
+    expect(decl(materialFar, "bottom")).toBe("calc(10px * var(--far-k))");
     const title = `${prefix} .bear-lesson-far-title`;
+    expect(decl(title, "font-family")).toBe("var(--font-ui)");
     expect(decl(title, "font-size")).toContain("var(--far-k)");
     expect(decl(title, "font-weight")).toBe("600");
     expect(decl(title, "-webkit-line-clamp")).toBe("3");
     expect(decl(title, "overflow")).toBe("hidden");
+    expect(decl(title, "word-break")).toBe("normal");
+    expect(decl(title, "overflow-wrap")).toBe("break-word");
+    expect(decl(title, "hyphens")).toBe("none");
+    const materialTitle = `${prefix} .bear-mat-far-title`;
+    expect(decl(materialTitle, "font-family")).toBe("var(--font-ui)");
+    expect(decl(materialTitle, "word-break")).toBe("normal");
+    expect(decl(materialTitle, "overflow-wrap")).toBe("break-word");
+    expect(decl(materialTitle, "hyphens")).toBe("none");
+    expect(decl(`${prefix} .bear-lesson-far-title[data-small]`, "font-size")).toBe(
+      "calc(var(--fs-1b) * var(--far-k))",
+    );
+    expect(decl(`${prefix} .bear-mat-far-title[data-small]`, "font-size")).toBe(
+      "calc(var(--fs-1b) * var(--far-k))",
+    );
     const summary = `${prefix} .bear-lesson-far-summary`;
+    expect(decl(summary, "font-family")).toBe("var(--font-ui)");
     expect(decl(summary, "font-size")).toBe("calc(var(--fs-1) * var(--far-k))");
     expect(decl(summary, "line-height")).toBe("calc(var(--fs-1) * 1.5 * var(--far-k))");
     expect(decl(summary, "color")).toBe("var(--soft)");
     expect(decl(summary, "overflow")).toBe("hidden");
-    expect(ruleBody(summary)).toContain("mask-image");
+    expect(decl(summary, "display")).toBe("-webkit-box");
+    expect(decl(summary, "-webkit-box-orient")).toBe("vertical");
+    expect(ruleBody(summary)).not.toContain("mask-image");
     const materialMeta = `${prefix} .bear-mat-far-meta`;
     expect(decl(materialMeta, "font-size")).toBe("calc(var(--fs-1) * var(--far-k))");
     expect(decl(materialMeta, "color")).toBe("var(--soft)");
@@ -167,7 +195,12 @@ describe("canvas page far zoom rules", () => {
   it("gives lesson cards a 3px screen top bar colored by tone or user color", () => {
     const bar = '[data-skin="bear"] .bear-node[data-kind="card"]::before';
     expect(decl(bar, "height")).toBe("3px");
+    expect(decl(bar, "left")).toBe("0");
+    expect(decl(bar, "right")).toBe("0");
+    expect(decl(bar, "top")).toBe("0");
     expect(decl(bar, "background")).toBe("var(--nc, var(--tone, transparent))");
+    const card = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="card"]';
+    expect(decl(card, "overflow")).toBe("hidden");
     const farBar = `${prefix} .bear-node[data-kind="card"]::before`;
     expect(decl(farBar, "height")).toBe("calc(3px * var(--far-k))");
     for (const tone of [1, 2, 3, 4]) {

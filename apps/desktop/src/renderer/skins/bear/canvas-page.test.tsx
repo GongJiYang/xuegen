@@ -2125,7 +2125,7 @@ describe("CanvasPage 画布讲课", () => {
       }),
       lessonNode("c1", 1, { total: 1 }),
     ]));
-    setView("a", { x: 0, y: 0, scale: 0.3 });
+    setView("a", { x: 0, y: 0, scale: 0.4 });
     const first = renderPage("a");
     await screen.findByText("卡1");
     expect(first.container.querySelector(".bear-mat-far-meta")?.textContent).toBe("3 节 · 讲过 1 节");
@@ -2143,10 +2143,43 @@ describe("CanvasPage 画布讲课", () => {
         sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }],
       }),
     ]));
-    setView("c", { x: 0, y: 0, scale: 0.3 });
+    setView("c", { x: 0, y: 0, scale: 0.4 });
     const third = renderPage("c");
     await screen.findByText("CTM 第 4 章");
     expect(third.container.querySelector(".bear-mat-far-meta")?.textContent).toBe("共 40 页");
+  });
+
+  it("writes whole-line clamps into the far overlays and hides them when no whole line fits", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({ teach: { s3: { status: "teaching", plan: [{ title: "A" }], cards: ["c1", "c2"] } } }),
+      lessonNode("c1", 1, { y: 0, height: 400, total: 2, summary: "这是一段小结。" }),
+      lessonNode("c2", 2, { y: 500, height: 80, total: 2, summary: "放不下的小结。" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡2");
+    const tall = container.querySelector<HTMLElement>('[data-node-slot="c1"]');
+    expect(tall?.querySelector<HTMLElement>(".bear-lesson-far-title")?.style.webkitLineClamp).toBe("1");
+    expect(tall?.querySelector<HTMLElement>(".bear-lesson-far-summary")?.style.webkitLineClamp).toBe("3");
+    const short = container.querySelector<HTMLElement>('[data-node-slot="c2"]');
+    expect(short?.querySelector<HTMLElement>(".bear-lesson-far-title")?.style.display).toBe("none");
+    expect(short?.querySelector<HTMLElement>(".bear-lesson-far-summary")?.style.display).toBe("none");
+  });
+
+  it("falls back to the short material meta when the far card is too narrow", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "done", plan: [{ title: "A" }], cards: ["c1"], tone: 1 },
+        },
+      }),
+      lessonNode("c1", 1, { total: 1 }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    const meta = container.querySelector<HTMLElement>(".bear-mat-far-meta");
+    expect(meta?.textContent).toBe("3 节");
   });
 
   it("double-clicking a far card zooms to 100% and centers it at 64px, but not on a note input", async () => {

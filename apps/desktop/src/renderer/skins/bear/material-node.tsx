@@ -33,6 +33,10 @@ export interface MaterialNodeProps {
   onShowSection?: ((materialId: string, sectionId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
   far?: boolean | undefined;
+  farTitleLines?: number | undefined;
+  farTitleSmall?: boolean | undefined;
+  farMetaLines?: number | undefined;
+  farMetaText?: string | undefined;
 }
 
 function MaterialNodeView({
@@ -47,6 +51,10 @@ function MaterialNodeView({
   onShowSection,
   listStore,
   far = false,
+  farTitleLines,
+  farTitleSmall,
+  farMetaLines,
+  farMetaText,
 }: MaterialNodeProps): JSX.Element | null {
   const material = materialOf(node);
   const [splitting, setSplitting] = useState(false);
@@ -68,7 +76,9 @@ function MaterialNodeView({
     })
     .map((section) => section.id);
   const tones = sectionToneMap(material.sections, node.xuegen.teach, activeIds);
-  const farMeta = materialFarMeta(material, sectionProgress);
+  const farMeta = farMetaText ?? materialFarMeta(material, sectionProgress);
+  const titleLines = farTitleLines ?? 3;
+  const metaLines = farMetaLines ?? 1;
 
   const split = (): void => {
     if (splitting) return;
@@ -102,8 +112,18 @@ function MaterialNodeView({
         <h3 className="bear-mat-title" data-title={material.title}>{material.title}</h3>
         {far && (
           <div className="bear-mat-far">
-            <div className="bear-mat-far-title" data-title={material.title} />
-            <div className="bear-mat-far-meta">{farMeta}</div>
+            <div
+              className="bear-mat-far-title"
+              data-title={material.title}
+              data-small={farTitleSmall === true ? "" : undefined}
+              style={titleLines > 0 ? { WebkitLineClamp: titleLines } : { display: "none" }}
+            />
+            <div
+              className="bear-mat-far-meta"
+              style={metaLines > 0 ? { WebkitLineClamp: metaLines } : { display: "none" }}
+            >
+              {farMeta}
+            </div>
           </div>
         )}
         <p className="bear-mat-meta">{meta}</p>
@@ -159,6 +179,14 @@ export function materialNodePropsEqual(left: MaterialNodeProps, right: MaterialN
   if (left.node.id !== right.node.id) return false;
   if (left.selected !== right.selected || left.color !== right.color) return false;
   if (left.far !== right.far) return false;
+  if (
+    left.farTitleLines !== right.farTitleLines ||
+    left.farTitleSmall !== right.farTitleSmall ||
+    left.farMetaLines !== right.farMetaLines ||
+    left.farMetaText !== right.farMetaText
+  ) {
+    return false;
+  }
   if (left.onOpen !== right.onOpen || left.onSplit !== right.onSplit) return false;
   if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
   if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;

@@ -27,6 +27,10 @@ export interface CanvasPageCardProps {
   stackBelow: number;
   viewScale: number;
   far: boolean;
+  farTitleLines?: number | undefined;
+  farTitleSmall?: boolean | undefined;
+  farBodyLines?: number | undefined;
+  farMetaText?: string | undefined;
   canvasId: string;
   teachVersion: number;
   sectionProgress?: Readonly<Record<string, SectionProgress>> | undefined;
@@ -70,6 +74,10 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   stackBelow,
   viewScale,
   far,
+  farTitleLines,
+  farTitleSmall,
+  farBodyLines,
+  farMetaText,
   canvasId,
   teachVersion,
   sectionProgress,
@@ -118,6 +126,10 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onShowSection={onShowSection}
             listStore={listStore}
             far={far}
+            farTitleLines={farTitleLines}
+            farTitleSmall={farTitleSmall}
+            farMetaLines={farBodyLines}
+            farMetaText={farMetaText}
           />
         ) : lesson !== null ? (
           <LessonNode
@@ -128,6 +140,9 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             color={color}
             pendingNext={pendingNext}
             far={far}
+            farTitleLines={farTitleLines}
+            farTitleSmall={farTitleSmall}
+            farSummaryLines={farBodyLines}
             onOpen={onOpenMaterial}
             onNext={onNextCard}
           />
@@ -169,6 +184,14 @@ function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: CanvasPageCa
   if (left.selected !== right.selected || left.color !== right.color) return false;
   if (left.zIndex !== right.zIndex || left.moving !== right.moving || left.hidden !== right.hidden) return false;
   if (left.stackBelow !== right.stackBelow || left.far !== right.far) return false;
+  if (
+    left.farTitleLines !== right.farTitleLines ||
+    left.farTitleSmall !== right.farTitleSmall ||
+    left.farBodyLines !== right.farBodyLines ||
+    left.farMetaText !== right.farMetaText
+  ) {
+    return false;
+  }
   if (left.stackBelow > 0 && left.viewScale !== right.viewScale) return false;
   if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
   if (left.sectionProgress !== right.sectionProgress || left.lessonMeta !== right.lessonMeta) return false;

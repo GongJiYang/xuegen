@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { MaterialXuegen } from "@shared/material.js";
-import { lessonFarSummary, materialFarMeta, stripSummaryMarks } from "./far-view.js";
+import {
+  farLessonFit,
+  farMaterialFit,
+  farWholeLines,
+  fitFarMeta,
+  lessonFarSummary,
+  materialFarMeta,
+  materialFarMetaShort,
+  stripSummaryMarks,
+} from "./far-view.js";
 import type { SectionProgress } from "./teach-view.js";
 
 function material(over: Partial<MaterialXuegen> = {}): MaterialXuegen {
@@ -60,5 +69,59 @@ describe("far-view", () => {
         {},
       ),
     ).toBe("网页");
+  });
+});
+
+describe("far text fit", () => {
+  it("counts whole lines from the file height and scale, leaving padding out", () => {
+    expect(farWholeLines(240, 0.4, 18)).toBe(4);
+    expect(farWholeLines(240, 0.4, 18, 8)).toBe(3);
+    expect(farWholeLines(40, 0.4, 18)).toBe(0);
+    expect(farWholeLines(240, 0.4, 0)).toBe(0);
+  });
+
+  it("fits lesson title and summary lines, hiding when no whole line is left", () => {
+    expect(
+      farLessonFit({ cardHeight: 400, cardWidth: 480, scale: 0.3, title: "短标题", summary: "小结" }),
+    ).toEqual({ titleLines: 1, titleSmall: false, summaryLines: 3 });
+    expect(
+      farLessonFit({ cardHeight: 400, cardWidth: 480, scale: 0.3, title: "短标题", summary: "" }),
+    ).toEqual({ titleLines: 1, titleSmall: false, summaryLines: 0 });
+    expect(
+      farLessonFit({ cardHeight: 80, cardWidth: 480, scale: 0.3, title: "短标题", summary: "小结" }),
+    ).toEqual({ titleLines: 0, titleSmall: true, summaryLines: 0 });
+  });
+
+  it("drops the title to 13px when it would not fit at the normal far size", () => {
+    const fit = farLessonFit({
+      cardHeight: 400,
+      cardWidth: 300,
+      scale: 0.3,
+      title: "Concepts and Definitions of the Whole Thing",
+      summary: "小结",
+    });
+    expect(fit.titleSmall).toBe(true);
+    expect(fit.titleLines).toBe(3);
+  });
+
+  it("fits material title and one-line meta from the file height", () => {
+    expect(
+      farMaterialFit({ cardHeight: 240, cardWidth: 320, scale: 0.4, title: "CTM 第 4 章" }),
+    ).toEqual({ titleLines: 1, titleSmall: false, metaLines: 1 });
+    expect(
+      farMaterialFit({ cardHeight: 160, cardWidth: 320, scale: 0.3, title: "CTM 第 4 章" }),
+    ).toEqual({ titleLines: 1, titleSmall: true, metaLines: 0 });
+  });
+
+  it("uses the short material meta when the long one does not fit the far width", () => {
+    expect(fitFarMeta("169 节 · 讲过 12 节", "169 节", 160)).toBe("169 节 · 讲过 12 节");
+    expect(fitFarMeta("169 节 · 讲过 12 节", "169 节", 60)).toBe("169 节");
+    expect(fitFarMeta("共 40 页", "共 40 页", 10)).toBe("共 40 页");
+    expect(materialFarMetaShort(material())).toBe("3 节");
+    expect(
+      materialFarMetaShort(
+        material({ sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }] }),
+      ),
+    ).toBe("共 40 页");
   });
 });
