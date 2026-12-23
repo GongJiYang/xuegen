@@ -268,6 +268,46 @@ describe("runCanvasAsk", () => {
     expect(node).toMatchObject({ x: 1044, y: 50 + 200 + 32 });
   });
 
+  it("writes vertical push moves with y in the same patch as the new answer", async () => {
+    const f = fixture({
+      extraNodes: [
+        {
+          id: "a1",
+          type: "text",
+          x: 1044,
+          y: 50,
+          width: 340,
+          height: 200,
+          text: "## 第一答\n\nA1",
+          xuegen: {
+            kind: "answer",
+            answer: { question: "第一问", title: "第一答", paragraphs: ["A1"] },
+            summary: "第一答小结",
+            source: { node: "c1" },
+            at: NOW,
+          },
+        },
+        {
+          id: "n1",
+          type: "text",
+          x: 1044,
+          y: 300,
+          width: 340,
+          height: 80,
+          text: "下面的笔记",
+          xuegen: { kind: "note" },
+        },
+      ],
+    });
+    const complete = vi.fn().mockResolvedValue(answerResponse());
+    const reply = await runCanvasAsk(request(f), makeAskDeps(f, { complete }));
+    if (!reply.ok) throw new Error("expected ok");
+    const doc = readCanvas(f.vault, f.canvasId);
+    const node = doc.nodes.find((item) => item.id === reply.nodeId);
+    expect(node).toMatchObject({ x: 1044, y: 282 });
+    expect(doc.nodes.find((item) => item.id === "n1")?.y).toBe(548);
+  });
+
   it("moves the right column in the same patch when the answer column is inserted", async () => {
     const f = fixture({
       extraNodes: [

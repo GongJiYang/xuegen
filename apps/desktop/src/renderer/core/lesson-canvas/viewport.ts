@@ -30,6 +30,7 @@ export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom
 export const CANVAS_PAGE_TOP_INSET = 56;
 export const CANVAS_PAGE_SIDE_INSET = 24;
 export const CANVAS_PAGE_ASK_GAP = 16;
+export const CANVAS_PAGE_ASK_BOTTOM = 16;
 
 export const SCALE_MIN = 0.3;
 export const CANVAS_PAGE_SCALE_MIN = 0.1;
@@ -115,7 +116,7 @@ export function canvasPageVisibleInsets(askBoxHeight: number): CanvasInsets {
   return {
     top: CANVAS_PAGE_TOP_INSET,
     right: CANVAS_PAGE_SIDE_INSET,
-    bottom: Math.max(0, askBoxHeight) + CANVAS_PAGE_ASK_GAP,
+    bottom: Math.max(0, askBoxHeight) + CANVAS_PAGE_ASK_BOTTOM + CANVAS_PAGE_ASK_GAP,
     left: CANVAS_PAGE_SIDE_INSET,
   };
 }

@@ -91,11 +91,76 @@ describe("placeAnswerCard", () => {
     expect(placed).toMatchObject({ x: 100, y: 100 + 300 + 48, moves: [] });
   });
 
-  it("falls back to findEmptyPoint when a wide card cannot be moved", () => {
+  it("puts the answer below an immovable card in another column instead of jumping sideways", () => {
     const c1 = node("c1", 516, 200, 480, 200, { kind: "card" });
     const wide = node("w1", 200, 200, 900, 200, { kind: "note" });
     const placed = placeAnswerCard({ nodes: [c1, wide], askedId: "c1", height: 200 });
-    expect(placed.x).not.toBe(1044);
-    expect(placed.x + placed.width).toBeGreaterThanOrEqual(1044 + 340 + 24 - 1);
+    expect(placed).toMatchObject({ x: 1044, y: 432, moves: [] });
+  });
+
+  it("places follow-ups right below the last answer and pushes same-column cards keeping original gaps", () => {
+    const a = node("A", 256, -100, 480, 811, { kind: "card" });
+    const b = node("B", 256, 850, 480, 400, { kind: "card" });
+    const a1 = answer("a1", 784, -100, "A", 430);
+    const a2 = answer("a2", 784, 566, "B", 463);
+    const a3 = answer("a3", 784, 1130, "B", 436);
+    const note = node("n", 784, 1628, 340, 80, { kind: "note" });
+    const nodes = [a, b, a1, a2, a3, note];
+    for (const askedId of ["A", "a1"]) {
+      const placed = placeAnswerCard({ nodes, askedId, height: 420 });
+      expect(placed).toMatchObject({
+        x: 784,
+        y: 362,
+        moves: [
+          { id: "a2", y: 1018 },
+          { id: "a3", y: 1582 },
+          { id: "n", y: 2080 },
+        ],
+      });
+    }
+  });
+
+  it("only pushes cards that would be covered and ignores cards far below", () => {
+    const c1 = node("c1", 0, 0, 480, 200, { kind: "card" });
+    const b = node("B", 0, 400, 480, 200, { kind: "card" });
+    const a1 = answer("a1", 528, 0, "c1", 100);
+    const a2 = answer("a2", 528, 400, "B", 100);
+    const placed = placeAnswerCard({ nodes: [c1, b, a1, a2], askedId: "c1", height: 100 });
+    expect(placed).toMatchObject({ x: 528, y: 132, moves: [] });
+  });
+
+  it("moves a new answer below a moved card and pushes later cards past it", () => {
+    const c1 = node("c1", 0, 0, 480, 200, { kind: "card" });
+    const b = node("B", 0, 400, 480, 200, { kind: "card" });
+    const a1 = answer("a1", 528, 0, "c1", 100);
+    const a2 = node("a2", 528, 150, 340, 100, {
+      kind: "answer",
+      moved: true,
+      answer: { question: "问", title: "答", paragraphs: ["正文"] },
+      summary: "小结",
+      source: { node: "B" },
+      at: NOW,
+    });
+    const a3 = answer("a3", 528, 300, "B", 100);
+    const placed = placeAnswerCard({ nodes: [c1, b, a1, a2, a3], askedId: "c1", height: 100 });
+    expect(placed).toMatchObject({ x: 528, y: 282, moves: [{ id: "a3", y: 432 }] });
+  });
+
+  it("moves a new answer below a material card that it would cover", () => {
+    const c1 = node("c1", 0, 0, 480, 200, { kind: "card" });
+    const a1 = answer("a1", 528, 0, "c1", 100);
+    const material = node("m1", 600, 100, 320, 200, { kind: "material" });
+    const placed = placeAnswerCard({ nodes: [c1, a1, material], askedId: "c1", height: 200 });
+    expect(placed).toMatchObject({ x: 528, y: 332, moves: [] });
+  });
+
+  it("pushes a covered card past a different-column blocker", () => {
+    const c1 = node("c1", 0, 0, 480, 200, { kind: "card" });
+    const b = node("B", 0, 400, 480, 200, { kind: "card" });
+    const a1 = answer("a1", 528, 0, "c1", 100);
+    const a2 = answer("a2", 528, 150, "B", 100);
+    const material = node("m1", 700, 400, 320, 100, { kind: "material" });
+    const placed = placeAnswerCard({ nodes: [c1, b, a1, a2, material], askedId: "c1", height: 200 });
+    expect(placed).toMatchObject({ x: 528, y: 132, moves: [{ id: "a2", y: 532 }] });
   });
 });

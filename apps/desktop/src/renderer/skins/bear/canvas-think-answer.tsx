@@ -15,10 +15,12 @@ export function CanvasThinkAnswer({
   canvasId,
   node,
   onRevealBlock,
+  onLearn,
 }: {
   canvasId: string;
   node: CanvasDocNode;
   onRevealBlock?: ((nodeId: string) => void) | undefined;
+  onLearn?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const state = useGradeState(canvasId, node.id);
   const tries = parseCardTries(node.xuegen.tries);
@@ -28,23 +30,53 @@ export function CanvasThinkAnswer({
   const [rightOpen, setRightOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
+  const gradeRef = useRef<HTMLDivElement | null>(null);
+  const lastHeightRef = useRef<number | null>(null);
+  const frameCancelRef = useRef<(() => void) | null>(null);
+  const revealRef = useRef(onRevealBlock);
   const right = result?.verdict === "right";
   const showInput = right ? rightOpen : expanded;
-  const previousShowInputRef = useRef(showInput);
-  const resultKey = result === null ? "" : `${result.verdict}\u0000${result.text}`;
-  const previousResultRef = useRef(resultKey);
 
   useEffect(() => {
-    if (previousShowInputRef.current === showInput) return;
-    previousShowInputRef.current = showInput;
-    if (showInput) onRevealBlock?.(node.id);
-  }, [showInput, node.id, onRevealBlock]);
+    revealRef.current = onRevealBlock;
+  }, [onRevealBlock]);
 
   useEffect(() => {
-    if (previousResultRef.current === resultKey) return;
-    previousResultRef.current = resultKey;
-    onRevealBlock?.(node.id);
-  }, [resultKey, node.id, onRevealBlock]);
+    const element = gradeRef.current;
+    if (element === null) return;
+    const heightOf = (): number => element.offsetHeight || element.getBoundingClientRect().height;
+    lastHeightRef.current = heightOf();
+    if (typeof ResizeObserver === "undefined") return;
+    const scheduleReveal = (): void => {
+      if (frameCancelRef.current !== null) return;
+      const run = (): void => {
+        frameCancelRef.current = null;
+        revealRef.current?.(node.id);
+      };
+      if (typeof requestAnimationFrame === "function") {
+        const frame = requestAnimationFrame(run);
+        frameCancelRef.current = () => cancelAnimationFrame(frame);
+        return;
+      }
+      const timer = setTimeout(run, 0);
+      frameCancelRef.current = () => clearTimeout(timer);
+    };
+    const observer = new ResizeObserver(() => {
+      const height = heightOf();
+      const previous = lastHeightRef.current;
+      lastHeightRef.current = height;
+      if (previous === null || height <= previous) return;
+      scheduleReveal();
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      if (frameCancelRef.current !== null) {
+        frameCancelRef.current();
+        frameCancelRef.current = null;
+      }
+    };
+  }, [node.id]);
 
   useEffect(() => {
     if (!showInput) return;
@@ -67,11 +99,12 @@ export function CanvasThinkAnswer({
     if (draft.trim() === "" || state.pending) return;
     setExpanded(true);
     setRightOpen(false);
+    onLearn?.(node.id);
     sendGrade({ canvasId, nodeId: node.id, answer: draft });
   };
 
   return (
-    <div className="bear-grade">
+    <div className="bear-grade" ref={gradeRef}>
       {result !== null && (
         <div className="bear-grade-result" data-verdict={result.verdict}>
           <span className="bear-grade-verdict">{canvasStrings.thinkVerdict[result.verdict]}</span>

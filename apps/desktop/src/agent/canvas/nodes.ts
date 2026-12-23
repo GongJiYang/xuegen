@@ -42,11 +42,18 @@ export function uniqueId(deps: IdDeps, doc: CanvasDoc, prefix: string): string {
 
 export function patchWithMoves(
   patch: CanvasPatch,
-  moves: ReadonlyArray<{ id: string; x: number }>,
+  moves: ReadonlyArray<{ id: string; x?: number; y?: number }>,
 ): CanvasPatch {
   if (moves.length === 0) return patch;
   return {
     ...patch,
-    setNodes: [...(patch.setNodes ?? []), ...moves.map((move) => ({ id: move.id, x: move.x }))],
+    setNodes: [
+      ...(patch.setNodes ?? []),
+      ...moves.map((move) => ({
+        id: move.id,
+        ...(move.x === undefined ? {} : { x: move.x }),
+        ...(move.y === undefined ? {} : { y: move.y }),
+      })),
+    ],
   };
 }

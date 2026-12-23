@@ -205,15 +205,17 @@ export function CanvasPageNextReady({ onClick }: { onClick: () => void }): JSX.E
 
 export function CanvasPageBackButton({
   label,
+  dropped = false,
   onBack,
   onClose,
 }: {
   label: string;
+  dropped?: boolean | undefined;
   onBack: () => void;
   onClose: () => void;
 }): JSX.Element {
   return (
-    <div className="bear-float bear-canvas-back" role="group">
+    <div className="bear-float bear-canvas-back" role="group" data-drop={dropped ? "" : undefined}>
       <button type="button" className="bear-float-btn" onClick={onBack}>
         {label}
       </button>

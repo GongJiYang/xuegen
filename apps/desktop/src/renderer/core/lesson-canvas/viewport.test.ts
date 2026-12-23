@@ -148,16 +148,16 @@ describe("reveal", () => {
     expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: -124, y: 0, scale: 1 });
   });
 
-  it("画布页可见区扣掉顶部 56 和底部输入框实际高度 + 16", () => {
-    expect(canvasPageVisibleInsets(80)).toEqual({ top: 56, right: 24, bottom: 96, left: 24 });
-    expect(canvasPageVisibleInsets(0)).toEqual({ top: 56, right: 24, bottom: 16, left: 24 });
+  it("画布页可见区扣掉顶部 56 和底部输入框实际高度加离底与间隔各 16", () => {
+    expect(canvasPageVisibleInsets(80)).toEqual({ top: 56, right: 24, bottom: 112, left: 24 });
+    expect(canvasPageVisibleInsets(0)).toEqual({ top: 56, right: 24, bottom: 32, left: 24 });
   });
 
   it("revealVertical 只上下移动，放不下时对齐顶边", () => {
     const view = { x: 10, y: 0, scale: 1 };
     const insets = canvasPageVisibleInsets(80);
     const below = revealVertical(view, { x: 200, y: 500, w: 200, h: 100 }, { w: 1000, h: 600 }, insets);
-    expect(below).toEqual({ x: 10, y: -96, scale: 1 });
+    expect(below).toEqual({ x: 10, y: -112, scale: 1 });
     const above = revealVertical(view, { x: 200, y: 10, w: 200, h: 100 }, { w: 1000, h: 600 }, insets);
     expect(above).toEqual({ x: 10, y: 46, scale: 1 });
     const tall = revealVertical(view, { x: 200, y: 200, w: 200, h: 800 }, { w: 1000, h: 600 }, insets);

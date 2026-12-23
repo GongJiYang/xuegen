@@ -52,6 +52,7 @@ export const canvasStrings = {
   close: "关闭",
   deletedNode: "删掉了",
   deletedNote: "笔记删掉了",
+  noteAdded: "记成笔记了",
   note: "笔记",
   trashedCanvas: "已移到回收站",
   undo: "撤销",

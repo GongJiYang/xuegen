@@ -61,6 +61,23 @@ export function learningCardIdForAsk(doc: CanvasDoc, nodeId: string | null): str
   return null;
 }
 
+
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function rectsOverlap(left: ScreenRect, right: ScreenRect): boolean {
+  return (
+    left.left < right.right &&
+    left.right > right.left &&
+    left.top < right.bottom &&
+    left.bottom > right.top
+  );
+}
+
 export function truncateBackTitle(title: string, max = 16): string {
   const chars = [...title];
   if (chars.length <= max) return title;

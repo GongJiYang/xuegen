@@ -7,6 +7,7 @@ import {
   rectInsideArea,
   rectIntersectsArea,
   rectOutsideViewport,
+  rectsOverlap,
   truncateBackTitle,
 } from "./ask-view.js";
 import { learningCardKey, readLearningCardId, writeLearningCardId } from "./learning-store.js";
@@ -100,6 +101,14 @@ describe("ask view", () => {
     expect(learningCardIdForAsk(d, "a1")).toBe("c1");
     expect(learningCardIdForAsk(d, "c1")).toBe("c1");
     expect(learningCardIdForAsk(d, "missing")).toBeNull();
+  });
+
+  it("checks whether two screen rectangles overlap", () => {
+    const left = { left: 0, top: 0, right: 100, bottom: 40 };
+    expect(rectsOverlap(left, { left: 80, top: 20, right: 200, bottom: 60 })).toBe(true);
+    expect(rectsOverlap(left, { left: 100, top: 0, right: 200, bottom: 40 })).toBe(false);
+    expect(rectsOverlap(left, { left: 0, top: 40, right: 100, bottom: 80 })).toBe(false);
+    expect(rectsOverlap(left, { left: 20, top: 10, right: 80, bottom: 30 })).toBe(true);
   });
 
   it("truncates back title to 16 characters and detects rectangles outside the viewport", () => {

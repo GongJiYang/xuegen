@@ -6747,6 +6747,7 @@
   transform: translateX(-50%);
   z-index: 7;
 }
+[data-skin="bear"] .bear-canvas-back[data-drop] { top: 52px; }
 [data-skin="bear"] .bear-canvas-sel-float {
   position: absolute;
   z-index: 10;

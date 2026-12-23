@@ -64,6 +64,37 @@ describe("card push", () => {
     expect([...moves.entries()]).toEqual([["a2", 248]]);
   });
 
+  it("pushes notes and links below a grown answer card in the same column", () => {
+    const nodes: CanvasDocNode[] = [
+      answer("a1", 1008, 0, 100),
+      {
+        id: "n1",
+        type: "text",
+        x: 1008,
+        y: 150,
+        width: 340,
+        height: 80,
+        text: "笔记",
+        xuegen: { kind: "note" },
+      },
+      {
+        id: "l1",
+        type: "link",
+        x: 1008,
+        y: 250,
+        width: 340,
+        height: 80,
+        url: "https://example.com",
+        xuegen: { kind: "note" },
+      },
+    ];
+    const moves = pushMovesForHeightChanges(nodes, new Map([["a1", 200]]));
+    expect([...moves.entries()]).toEqual([
+      ["n1", 250],
+      ["l1", 350],
+    ]);
+  });
+
   it("temporary moves follow measured heights without writing anything", () => {
     const nodes = [
       card("c1", 480, 0, 100),

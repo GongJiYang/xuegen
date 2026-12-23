@@ -17,6 +17,7 @@ import {
 } from "./canvas-page-parts.js";
 import { CanvasAskBox } from "./canvas-ask-box.js";
 import { CanvasSelectionBar } from "./canvas-selection-bar.js";
+import { useCanvasBackDrop } from "./canvas-page-back-overlap.js";
 import type { CanvasPageAsk } from "./canvas-page-ask.js";
 import type { CanvasPageBack } from "./canvas-page-learning.js";
 import type { MaterialDialogKind, MaterialPlaceOutcome } from "./canvas-material-add.js";
@@ -97,6 +98,15 @@ export function CanvasPageLayers({
   createNoteFromQuote: (text: string, nodeId: string) => void;
   onAskBoxHeight?: ((height: number) => void) | undefined;
 }): JSX.Element {
+  const backDropped = useCanvasBackDrop({
+    viewportRef,
+    back,
+    selected,
+    doc,
+    positions,
+    sizes,
+    view,
+  });
   return (
     <>
       <CanvasPageTools
@@ -130,6 +140,7 @@ export function CanvasPageLayers({
       {back !== null && (
         <CanvasPageBackButton
           label={canvasStrings.backTo(back.title)}
+          dropped={backDropped}
           onBack={onBack}
           onClose={onDismissBack}
         />

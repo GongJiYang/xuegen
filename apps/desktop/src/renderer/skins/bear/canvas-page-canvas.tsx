@@ -154,6 +154,8 @@ export function CanvasPageCanvas({
       displayView,
       visibleInsets,
       applyPatch,
+      showToast,
+      clearToast,
       setFocusTextarea,
       positions,
       dispatch,
@@ -239,6 +241,7 @@ export function CanvasPageCanvas({
         teach={teach}
         ask={ask}
         onRevealBlock={revealAnswerBlock}
+        onLearn={learning.recordLearned}
       />
       <CanvasPageHud
         title={title}

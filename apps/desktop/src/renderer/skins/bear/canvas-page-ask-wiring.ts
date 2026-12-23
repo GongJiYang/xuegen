@@ -36,6 +36,8 @@ export function useCanvasPageAskWiring({
   displayView,
   visibleInsets,
   applyPatch,
+  showToast,
+  clearToast,
   setFocusTextarea,
   positions,
   dispatch,
@@ -56,6 +58,8 @@ export function useCanvasPageAskWiring({
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
   applyPatch: CanvasDocStore["apply"];
+  showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
+  clearToast: () => void;
   setFocusTextarea: (id: string | null) => void;
   positions: ReadonlyMap<string, CanvasPoint>;
   dispatch: (action: CanvasAction) => void;
@@ -82,6 +86,8 @@ export function useCanvasPageAskWiring({
     doc,
     apply: applyPatch,
     markMoving: stackActions.markMoving,
+    showToast,
+    clearToast,
     setSelected,
     setFocusTextarea,
   });
