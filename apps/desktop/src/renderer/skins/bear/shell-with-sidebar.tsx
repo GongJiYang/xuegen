@@ -26,6 +26,10 @@ import { MapPage } from "./map-page.js";
 import { Markdown } from "./content.js";
 import { TrashPage } from "./trash-page.js";
 import { LearningPage } from "./learning-page.js";
+import { CanvasPage } from "./canvas-page.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvases } from "../../core/canvas/use-canvases.js";
+import { useShellCanvas } from "./shell-with-sidebar-canvas.js";
 import { StudySlotContext, StudyTabSwitchContext, type StudyTabRequest, type StudyTabSwitch } from "./study-slot.js";
 
 function courseSlugOf(key: string): string | null {
@@ -42,6 +46,7 @@ const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
   subject: "",
   trash: "回收站",
   learning: learningStrings.title,
+  canvas: canvasStrings.groupTitle,
 };
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
@@ -106,11 +111,13 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   );
   const goPage = useCallback(
     (next: NavPage): void => {
-      if (next !== "session" && next !== "learning" && !view.todayActive) view.onToday?.();
+      if (next !== "session" && next !== "learning" && next !== "canvas" && !view.todayActive) view.onToday?.();
       setPage(next);
     },
     [view, setPage],
   );
+  const canvases = useCanvases();
+  const canvas = useShellCanvas(canvases, page, goPage);
   const nav = useMemo<ShellNav>(
     () => ({
       openSubject: (id, tab) => {
@@ -169,7 +176,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
       <DomainsSinkContext.Provider value={setDomains}>
       <CourseSubjectContext.Provider value={subject}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
-        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length} />
+        <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length + canvas.trashCount} {...canvas.sidebar} />
         <TilesSinkContext.Provider value={setTiles}>
           <TodayCardContext.Provider value={todayCard}>
             <NavSectionContext.Provider value={view.todayActive ? "today" : "all"}>
@@ -194,7 +201,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   return wrap(
     <DomainsSinkContext.Provider value={setDomains}>
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-page={page}>
-      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length} />
+      <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length + canvas.trashCount} {...canvas.sidebar} />
       <TilesSinkContext.Provider value={setTiles}>
         <NavSectionContext.Provider value={page}>
           <ShellNavContext.Provider value={nav}>
@@ -204,7 +211,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             control={null}
             sessionTitle={page === "subject" ? subjectTitle : PAGE_TITLES[page]}
             chatOpen={false}
-            {...(page === "learning"
+            {...(page === "learning" || page === "canvas"
               ? { chatLabel: learningStrings.returnChat, onToggleChat: () => goPage("session") }
               : onSubject === null
               ? { onToggleChat: () => goPage("session") }
@@ -260,9 +267,18 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                     renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
                   />
                 ) : page === "trash" ? (
-                  <TrashPage trash={trash} onRestored={props.sessions.onReload} />
+                  <TrashPage
+                    trash={trash}
+                    canvases={canvas.trash}
+                    onRestored={() => {
+                      props.sessions.onReload?.();
+                      canvases.reload();
+                    }}
+                  />
                 ) : page === "learning" ? (
                   <LearningPage />
+                ) : page === "canvas" ? (
+                  <CanvasPage {...canvas.page} />
                 ) : view.todayActive ? (
                   props.planbook
                 ) : (
@@ -274,7 +290,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           </ShellNavContext.Provider>
         </NavSectionContext.Provider>
       </TilesSinkContext.Provider>
-      <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning"} />
+      <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning" || page === "canvas"} />
     </div>
     </DomainsSinkContext.Provider>,
   );

@@ -32,6 +32,12 @@ describe("useNavPage", () => {
     expect(result.current[0]).toBe("learning");
   });
 
+  it("画布页读回来是 canvas", () => {
+    window.localStorage.setItem(NAV_PAGE_KEY, "canvas");
+    const { result } = renderHook(() => useNavPage());
+    expect(result.current[0]).toBe("canvas");
+  });
+
   it("坏存档回到会话页", () => {
     window.localStorage.setItem(NAV_PAGE_KEY, "not-a-page");
     const { result } = renderHook(() => useNavPage());

@@ -19,6 +19,9 @@ export interface CanvasPageProps {
   restore: (id: string) => Promise<boolean>;
   rename: (id: string, title: string) => Promise<boolean>;
   onOpen: (id: string | null) => void;
+  itemsLoading?: boolean;
+  autoFocusTitle?: boolean;
+  onAutoFocusHandled?: () => void;
 }
 
 function CanvasPageBody({
@@ -81,6 +84,9 @@ export function CanvasPage({
   restore,
   rename,
   onOpen,
+  itemsLoading = false,
+  autoFocusTitle = false,
+  onAutoFocusHandled,
 }: CanvasPageProps): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
@@ -135,17 +141,24 @@ export function CanvasPage({
       .finally(() => setCreating(false));
   }, [creating, create, onOpen]);
 
-  const handleTitleFocus = useCallback((): void => setFocusTitleId(null), []);
+  const handleTitleFocus = useCallback((): void => {
+    setFocusTitleId(null);
+    onAutoFocusHandled?.();
+  }, [onAutoFocusHandled]);
 
   return (
     <div className="bear-canvas-page">
       {effectiveId === null ? (
-        <CanvasPageNoCanvas creating={creating} onCreate={createCanvas} />
+        itemsLoading ? (
+          <div className="bear-canvas-page-empty" />
+        ) : (
+          <CanvasPageNoCanvas creating={creating} onCreate={createCanvas} />
+        )
       ) : (
         <CanvasPageBody
           key={effectiveId}
           canvasId={effectiveId}
-          autoFocusTitle={focusTitleId === effectiveId}
+          autoFocusTitle={focusTitleId === effectiveId || autoFocusTitle}
           onTitleFocusHandled={handleTitleFocus}
           rename={rename}
         />

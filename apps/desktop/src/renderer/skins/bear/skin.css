@@ -5011,7 +5011,7 @@
 [data-skin="bear"] .bear-side-item.is-on .bear-side-glyph { color:var(--ink); }
 [data-skin="bear"] .bear-side-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-skin="bear"] .bear-side-group { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); padding:14px var(--sp-2) var(--sp-1); }
-[data-skin="bear"] .bear-side-group-label { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--faint); letter-spacing:.02em; }
+[data-skin="bear"] .bear-side-group-label, [data-skin="bear"] .bear-side-canvas-label { font-size:var(--fs-1); line-height:var(--lh-1); color:var(--faint); letter-spacing:.02em; }
 [data-skin="bear"] .bear-side-rsep { width:24px; height:1px; background:var(--hairline); margin:8px auto; flex:none; }
 [data-skin="bear"] .bear-side-subtile { position:relative; display:flex; align-items:center; justify-content:center; width:28px; height:28px; margin:3px auto; border-radius:var(--r-2); background:var(--side-hi); color:var(--ink); font-size:var(--fs-1); font-weight:600; flex:none; }
 [data-skin="bear"] .bear-side-subtile:hover { background:var(--gray-6); }
@@ -5023,6 +5023,7 @@
 
 /* 页面化（总控改版 2/7）：侧栏页占满中间，单块页不再三列挤着。 */
 [data-skin="bear"] .bear-app[data-page] .bear-pb-area { max-width:none; }
+[data-skin="bear"] .bear-app[data-page="canvas"] .bear-pb-area { padding:0; overflow:hidden; }
 [data-skin="bear"] .bear-cp[data-section] .bear-cp-row3 { display:block; }
 [data-skin="bear"] .bear-page-loading { color:var(--soft); padding:var(--sp-5); }
 [data-skin="bear"] .bear-cards .bear-section { display:flex; align-items:baseline; gap:var(--sp-3); }
@@ -5127,6 +5128,15 @@
 [data-skin="bear"] .bear-side-folder-more:hover { background:var(--side-hi); }
 [data-skin="bear"] .bear-side-folder-menu { display:flex; flex-direction:column; margin:2px 0 4px 20px; --menu-hi: var(--side-hi); }
 [data-skin="bear"] .bear-side-folder-menu button { text-align:left; }
+[data-skin="bear"] .bear-side-canvas-row { display:flex; align-items:center; height:32px; border-radius:var(--r-2); }
+[data-skin="bear"] .bear-side-canvas-row:hover,
+[data-skin="bear"] .bear-side-canvas-row:has(> .bear-side-canvas-open.is-on) { background:var(--side-hi); }
+[data-skin="bear"] .bear-side-canvas-row > .bear-side-canvas-open,
+[data-skin="bear"] .bear-side-canvas-row > .bear-side-canvas-open:hover,
+[data-skin="bear"] .bear-side-canvas-row > .bear-side-canvas-open.is-on { background:transparent; height:32px; }
+[data-skin="bear"] .bear-side-canvas-row .bear-side-canvas-open { flex:1; min-width:0; }
+[data-skin="bear"] .bear-side-canvas:hover .bear-side-folder-more,
+[data-skin="bear"] .bear-side-canvas:focus-within .bear-side-folder-more { opacity:1; }
 
 [data-skin="bear"] .bear-side-minor { margin-top:auto; padding-top:12px; }
 [data-skin="bear"] .bear-side-minor .bear-side-folder-head { font-weight:400; font-size:var(--fs-1); color:var(--soft); }

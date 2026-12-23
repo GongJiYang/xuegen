@@ -1,16 +1,24 @@
 import type { ReactElement } from "react";
 import type { TrashView } from "../../core/nav/use-trash.js";
+import type { CanvasTrashView } from "../../core/canvas/use-canvas-trash.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
 import { strings } from "../../core/strings.js";
 
 export function TrashPage(props: {
   trash: TrashView;
+  canvases?: CanvasTrashView;
   onRestored?: (() => void) | undefined;
 }): ReactElement {
-  const { trash, onRestored } = props;
+  const { trash, canvases, onRestored } = props;
   const restore = (file: string): void => {
     void trash.restore(file).then((ok) => {
       if (ok) onRestored?.();
+    });
+  };
+  const restoreCanvas = (id: string): void => {
+    void canvases?.restore(id).then((restored) => {
+      if (restored !== null) onRestored?.();
     });
   };
   return (
@@ -46,6 +54,34 @@ export function TrashPage(props: {
               </li>
             ))}
           </ul>
+        )}
+        {canvases !== undefined && canvases.entries.length > 0 && (
+          <>
+            <header className="bear-sp-head">
+              <b>{canvasStrings.trashTitle}</b>
+              <span className="bear-sp-sub">{canvasStrings.trashNote}</span>
+            </header>
+            <ul className="bear-sp-sessions">
+              {canvases.entries.map((entry) => (
+                <li key={entry.id} className="bear-sp-session">
+                  <span className="bear-sp-session-title">
+                    {entry.title === "" ? canvasStrings.untitled : entry.title}
+                  </span>
+                  {canvases.errors[entry.id] !== undefined && (
+                    <span className="bear-sp-trash-error">{canvases.errors[entry.id]}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="bear-sp-trash-restore bear-btn bear-btn-secondary"
+                    disabled={canvases.restoring === entry.id}
+                    onClick={() => restoreCanvas(entry.id)}
+                  >
+                    {canvasStrings.trashRestore}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </div>
