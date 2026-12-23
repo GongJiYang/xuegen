@@ -16,7 +16,7 @@
 - `plan-undo.ts`：`plan-undo.mjs list / undo` 的 JSON 输出 → `PlanCommit[]` / `PlanUndoResult`（「开周期」提交也在列）。
 - `history.ts`：`history.mjs list / undo` 的 JSON 输出 → `HistoryEntry[]` / `HistoryUndoResult`（「改动记录」的后端）。
 - `studied.ts`：`sessions.studied` —— 从 `<home>/sessions/`（含直接子目录）的会话文件里读出当天每门课的上课时段（开课/核实标记定课程，`studiedInTranscript` / `mergeStudied` 为纯函数，`listStudied` 是薄外壳）。
-- `materials.ts`：`canvas.addMaterial` / `material.choices` —— 把资料收进库、拆目录并加进画布（同画布同文件复用节点），以及列出学房可选资料。
+- `materials.ts`：`canvas.addMaterial` / `material.choices` —— 把资料收进库、拆目录并加进画布（同画布同文件或同网址复用节点；网址走主进程抓取），以及列出学房可选资料。
 - `canvases.ts`：`canvas.list` / `canvas.read` / `canvas.create` / `canvas.patch` / `canvas.trash` / `canvas.trashList` / `canvas.restore` —— 转发到 `agent/canvas-store.ts`（`wiki/canvases/<id>.canvas` 的读写、补丁合并、回收站；日期取 `todayOverride()` 同一规则）。
 - `session-trash.ts`：`sessions.trash` / `sessions.trashList` / `sessions.restore` —— 会话回收站：会话文件移进 `<会话目录>/.trash/`，旁边写一份 `{ trashedAt, from }` 记录；可列出、可恢复（同名时加 `-restored`），`purgeTrash` 删 30 天前的（`main/index.ts` 启动时跑一次）。`listSessions` / `listOtherSessions` 不列回收站。
 

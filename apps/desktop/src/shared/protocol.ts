@@ -20,6 +20,7 @@ import type { ExerciseReply, ExerciseRequest } from "./exercise.js";
 import type { LessonCallReply, LessonCallRequest } from "./lesson-calls.js";
 import type { LessonCardView } from "./lesson-card.js";
 import type { RouteReadReply, RouteReadRequest } from "./route-read.js";
+import type { MaterialSplitReply, MaterialSplitRequest } from "./material-split.js";
 import { isSideCallRequest } from "./side-calls.js";
 import { isThinkingLevel, type ThinkingLevel } from "./thinking-level.js";
 import type { UpdateStatus } from "./update.js";
@@ -231,6 +232,7 @@ export type HostToAgentMessage =
   | { type: "open-session"; requestId: string; sessionFile: string | null; role?: SessionRole }
   | ExerciseRequest
   | RouteReadRequest
+  | MaterialSplitRequest
   | LessonCallRequest;
 
 /** Events the agent process sends back to the host. */
@@ -265,6 +267,7 @@ export type AgentToHostEvent =
   | { type: "fatal" | "error"; error: string }
   | ExerciseReply
   | RouteReadReply
+  | MaterialSplitReply
   | LessonCallReply;
 
 /**
@@ -387,6 +390,7 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
       return isThinkingLevel(value.level);
     case "exercise":
     case "route-read":
+    case "material-split":
     case "lesson-call":
       return isSideCallRequest(value);
     default:

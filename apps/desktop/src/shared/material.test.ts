@@ -158,6 +158,7 @@ describe("material guards", () => {
       { kind: "canvas.addMaterial", id: "notes", source: { shelf: "epp" }, x: 0, y: 0 },
       { kind: "canvas.addMaterial", id: "notes", source: { file: "raw/papers/a.pdf" }, x: 0, y: 0 },
       { kind: "canvas.addMaterial", id: "notes", source: { file: "clippings/a.md" }, x: -3, y: 4.5 },
+      { kind: "canvas.addMaterial", id: "notes", source: { url: "https://example.com/post" }, x: 0, y: 0 },
     ];
     for (const request of valid) {
       expect(isDataRequest(request), JSON.stringify(request)).toBe(true);
@@ -176,6 +177,9 @@ describe("material guards", () => {
       { kind: "canvas.addMaterial", id: "notes", source: { file: "../a.md" }, x: 0, y: 0 },
       { kind: "canvas.addMaterial", id: "notes", source: { file: "raw/../a.md" }, x: 0, y: 0 },
       { kind: "canvas.addMaterial", id: "notes", source: { file: "/tmp/a.md" }, x: 0, y: 0 },
+      { kind: "canvas.addMaterial", id: "notes", source: { url: "" }, x: 0, y: 0 },
+      { kind: "canvas.addMaterial", id: "notes", source: { url: "https://example.com/\n" }, x: 0, y: 0 },
+      { kind: "canvas.addMaterial", id: "notes", source: { url: `https://${"a".repeat(4096)}` }, x: 0, y: 0 },
       { kind: "canvas.addMaterial", id: "notes", source: { path: "/tmp/a.md" }, x: Number.NaN, y: 0 },
       { kind: "canvas.addMaterial", id: "notes", source: { path: "/tmp/a.md" }, x: 0, y: 0, extra: 1 },
       { kind: "canvas.addMaterial", id: "notes", source: { path: "/tmp/a.md", extra: 1 }, x: 0, y: 0 },

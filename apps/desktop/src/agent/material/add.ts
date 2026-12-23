@@ -17,10 +17,13 @@ import { patchCanvas, readCanvas } from "../canvas-store.js";
 import { extractOutline } from "./outline.js";
 import { intakeFile, type IntakeResult } from "./intake.js";
 import { readShelfPage, shelfTocItems, SLUG_RE } from "./wiki.js";
+import { prepareUrlMaterial, type UrlMaterialOptions } from "./url-material.js";
+import { urlKeyCandidates } from "./url-check.js";
 
 export interface AddMaterialOptions {
   exec?: RunExecFile;
   now?: string;
+  url?: UrlMaterialOptions;
 }
 
 function isStatus(value: unknown): value is MaterialStatus {
@@ -31,8 +34,27 @@ async function resolveSource(
   vault: string,
   source: MaterialSource,
   exec: RunExecFile,
+  options: AddMaterialOptions,
 ): Promise<IntakeResult> {
   if ("path" in source) return intakeFile(vault, source.path, { exec });
+  if ("url" in source) {
+    const urlOptions: UrlMaterialOptions = { ...(options.url ?? {}) };
+    if (options.now !== undefined) urlOptions.now = options.now;
+    const prepared = await prepareUrlMaterial(vault, source.url, urlOptions);
+    if (prepared.kind === "pdf") {
+      try {
+        const intake = await intakeFile(vault, prepared.path, { exec });
+        intake.url = prepared.url;
+        return intake;
+      } finally {
+        await prepared.cleanup();
+      }
+    }
+    const intake = await intakeFile(vault, join(vault, prepared.file), { exec });
+    intake.url = prepared.url;
+    if (intake.title === undefined) intake.title = prepared.title;
+    return intake;
+  }
   if ("file" in source) {
     if (!source.file.startsWith("raw/") && !source.file.startsWith("clippings/")) {
       throw new Error("资料文件要在库里的 raw/ 或 clippings/ 下。");
@@ -49,6 +71,19 @@ async function resolveSource(
   intake.title = shelf.title;
   intake.pageOffset = shelf.pageOffset;
   return intake;
+}
+
+function existingUrlNode(doc: CanvasDoc, url: string): { id: string; status: MaterialStatus } | null {
+  const keys = new Set(urlKeyCandidates(url));
+  for (const node of doc.nodes) {
+    if (node.xuegen.kind !== "material") continue;
+    const stored = node.xuegen.url;
+    if (typeof stored !== "string") continue;
+    if (urlKeyCandidates(stored).some((key) => keys.has(key))) {
+      return { id: node.id, status: isStatus(node.xuegen.status) ? node.xuegen.status : "ready" };
+    }
+  }
+  return null;
 }
 
 function existingNode(doc: CanvasDoc, file: string): { id: string; status: MaterialStatus } | null {
@@ -99,7 +134,11 @@ export async function addMaterial(
 ): Promise<MaterialAddResult> {
   const exec = options.exec ?? execFile;
   const doc = readCanvas(vault, request.id);
-  const intake = await resolveSource(vault, request.source, exec);
+  if ("url" in request.source) {
+    const reused = existingUrlNode(doc, request.source.url);
+    if (reused !== null) return { nodeId: reused.id, status: reused.status, reused: true };
+  }
+  const intake = await resolveSource(vault, request.source, exec, options);
   const reused = existingNode(doc, intake.file);
   if (reused !== null) return { nodeId: reused.id, status: reused.status, reused: true };
   const outline = await extractOutline(join(vault, intake.file), exec);

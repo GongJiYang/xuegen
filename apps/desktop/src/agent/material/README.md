@@ -9,6 +9,8 @@
 - `add.ts`：`addMaterial` —— 收进库 → 拆目录 → 一次补丁加节点；同画布同 `file` 复用节点；空标题顺带命名。
 - `choices.ts`：`materialChoices` —— 书房的书（含缺失文件）、有 `file` 的论文、`raw/` 下未登记文件（最多 200）。
 - `wiki.ts`：frontmatter、书页 `## 目录`、书页/论文页查找。
+- `split.ts` / `split-io.ts`：`material-split` 单独一次模型调用，取前 40 页 PDF 或全文，按外来资料包起来拆目录，校验重试一次后补丁只改节点的 sections/text/status/splitBy。
+- `url-check.ts` / `fetch-url.ts` / `html-markdown.ts` / `url-material.ts`：`source.url` 的 http/https 与内网检查、最多 5 跳重定向、30 秒超时、100 MB 上限、arXiv 转 pdf、网页转 Markdown 存 `raw/articles/`、PDF 临时文件走 `intakeFile`。
 - `exec.ts` / `xml.ts` / `file-title.ts` / `pdf-fixture.ts`：命令封装（60 秒、16 MB）、XML 还原、文件名标题、测试用最小 PDF。
 
 不负责：画布文件读写（`agent/canvas-store.ts`）、界面渲染、模型调用。

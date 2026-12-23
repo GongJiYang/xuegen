@@ -24,6 +24,7 @@ export interface MaterialXuegen {
   pages?: number;
   status: MaterialStatus;
   sections: MaterialSection[];
+  splitBy?: "model";
 }
 
 export interface OutlineItem {
@@ -35,7 +36,7 @@ export interface OutlineItem {
   href?: string;
 }
 
-export type MaterialSource = { path: string } | { shelf: string } | { file: string };
+export type MaterialSource = { path: string } | { shelf: string } | { file: string } | { url: string };
 
 export interface MaterialChoice {
   kind: "book" | "paper" | "file";
@@ -188,6 +189,14 @@ function isSource(value: unknown): value is MaterialSource {
     return typeof value.shelf === "string" && value.shelf.length <= 200 && /^[a-z0-9][a-z0-9-]*$/.test(value.shelf);
   }
   if (keys[0] === "file") return isVaultFile(value.file);
+  if (keys[0] === "url") {
+    return (
+      typeof value.url === "string" &&
+      value.url.trim() !== "" &&
+      value.url.length <= 4096 &&
+      !/[\r\n\0]/.test(value.url)
+    );
+  }
   return false;
 }
 
