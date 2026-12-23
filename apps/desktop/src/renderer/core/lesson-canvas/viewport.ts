@@ -26,7 +26,7 @@ export interface CanvasInsets {
 }
 
 export const REVEAL_INSETS: CanvasInsets = { top: 64, right: 24, bottom: 140, left: 24 };
-export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom: 48, left: 32 };
+export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom: 120, left: 32 };
 
 export const SCALE_MIN = 0.3;
 export const CANVAS_PAGE_SCALE_MIN = 0.1;

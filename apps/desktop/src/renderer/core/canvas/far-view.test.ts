@@ -125,3 +125,45 @@ describe("far text fit", () => {
     ).toBe("共 40 页");
   });
 });
+
+describe("far answer and page far overlay", () => {
+  it("reserves a line for the answer mark before fitting title and summary", async () => {
+    const { farAnswerFit } = await import("./far-view.js");
+    const fit = farAnswerFit({
+      cardHeight: 400,
+      cardWidth: 340,
+      scale: 0.3,
+      title: "回答标题",
+      summary: "回答小结",
+    });
+    expect(fit.titleLines).toBe(1);
+    expect(fit.summaryLines).toBeGreaterThanOrEqual(1);
+  });
+
+  it("uses the measured card height instead of the file height for far material meta", async () => {
+    const { farOverlayForNode } = await import("./page-far.js");
+    const material = {
+      id: "m1",
+      type: "text" as const,
+      x: 0,
+      y: 0,
+      width: 320,
+      height: 240,
+      xuegen: {
+        kind: "material" as const,
+        format: "pdf" as const,
+        title: "论文",
+        file: "raw/papers/p.pdf",
+        status: "ready" as const,
+        sections: [
+          { id: "s1", level: 1 as const, title: "A", from: 1, to: 2 },
+          { id: "s2", level: 1 as const, title: "B", from: 3, to: 4 },
+        ],
+      },
+    };
+    const tall = farOverlayForNode({ node: material, cardWidth: 320, cardHeight: 240, scale: 0.3, progress: {} });
+    expect(tall?.farBodyLines).toBe(1);
+    const short = farOverlayForNode({ node: material, cardWidth: 320, cardHeight: 80, scale: 0.3, progress: {} });
+    expect(short?.farBodyLines).toBe(0);
+  });
+});

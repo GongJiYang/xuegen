@@ -5,21 +5,14 @@ import { MATERIAL_WIDTH } from "@shared/material.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasStack } from "../../core/canvas/stack.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import {
-  farLessonFit,
-  farMaterialFit,
-  fitFarMeta,
-  lessonFarSummary,
-  materialFarMeta,
-  materialFarMetaShort,
-} from "../../core/canvas/far-view.js";
-import { materialOf } from "../../core/canvas/material-view.js";
+import { farOverlayForNode } from "../../core/canvas/page-far.js";
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
-import { lessonCardOf, type LessonCardMeta, type SectionProgress } from "../../core/canvas/teach-view.js";
+import type { LessonCardMeta, SectionProgress } from "../../core/canvas/teach-view.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import { MaterialPlaceholderCard } from "./canvas-material-parts.js";
 import type { MaterialListStore, MaterialListUiState } from "./material-sections.js";
 import { CanvasTeachSkeleton } from "./canvas-lesson-node.js";
+import { CanvasAnswerSkeleton, type AnswerSkeletonView } from "./canvas-answer-node.js";
 import { CanvasPageCard } from "./canvas-page-card.js";
 import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 
@@ -115,6 +108,9 @@ export function CanvasPageNodeList({
   onNextCard,
   onRetryTeach,
   onDismissTeach,
+  answerSkeletons,
+  onRetryAnswer,
+  onDismissAnswer,
 }: {
   nodes: readonly CanvasPageNode[];
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -142,6 +138,9 @@ export function CanvasPageNodeList({
   onNextCard: (materialId: string, sectionId: string) => void;
   onRetryTeach: (materialId: string, sectionId: string) => void;
   onDismissTeach: (materialId: string, sectionId: string) => void;
+  answerSkeletons: readonly AnswerSkeletonView[];
+  onRetryAnswer: (key: string) => void;
+  onDismissAnswer: (key: string) => void;
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
   const [domOrder, setDomOrder] = useState<string[]>(() => ids);
@@ -204,38 +203,19 @@ export function CanvasPageNodeList({
         let farBodyLines: number | undefined;
         let farMetaText: string | undefined;
         if (far) {
-          const lesson = lessonCardOf(entry.doc);
-          if (lesson !== null) {
-            const fit = farLessonFit({
-              cardHeight: entry.doc.height,
-              cardWidth: entry.doc.width,
-              scale: viewScale,
-              title: lesson.card.title,
-              summary: lessonFarSummary(lesson.summary, lesson.card.paragraphs),
-            });
-            farTitleLines = fit.titleLines;
-            farTitleSmall = fit.titleSmall;
-            farBodyLines = fit.summaryLines;
-          } else {
-            const material = materialOf(entry.doc);
-            if (material !== null) {
-              const progress = sectionProgressByMaterial.get(entry.id) ?? {};
-              const fullMeta = materialFarMeta(material, progress);
-              farMetaText = fitFarMeta(
-                fullMeta,
-                materialFarMetaShort(material),
-                entry.doc.width * viewScale - 24,
-              );
-              const fit = farMaterialFit({
-                cardHeight: entry.doc.height,
-                cardWidth: entry.doc.width,
-                scale: viewScale,
-                title: material.title,
-              });
-              farTitleLines = fit.titleLines;
-              farTitleSmall = fit.titleSmall;
-              farBodyLines = fit.metaLines;
-            }
+          const size = sizes.get(entry.id);
+          const overlay = farOverlayForNode({
+            node: entry.doc,
+            cardWidth: size?.w ?? entry.doc.width,
+            cardHeight: size?.h ?? entry.doc.height,
+            scale: viewScale,
+            progress: sectionProgressByMaterial.get(entry.id) ?? {},
+          });
+          if (overlay !== null) {
+            farTitleLines = overlay.farTitleLines;
+            farTitleSmall = overlay.farTitleSmall;
+            farBodyLines = overlay.farBodyLines;
+            farMetaText = overlay.farMetaText;
           }
         }
         return (
@@ -279,6 +259,14 @@ export function CanvasPageNodeList({
           skeleton={skeleton}
           onRetry={() => onRetryTeach(skeleton.materialId, skeleton.sectionId)}
           onDismiss={() => onDismissTeach(skeleton.materialId, skeleton.sectionId)}
+        />
+      ))}
+      {answerSkeletons.map((skeleton) => (
+        <CanvasAnswerSkeleton
+          key={skeleton.key}
+          skeleton={skeleton}
+          onRetry={() => onRetryAnswer(skeleton.key)}
+          onDismiss={() => onDismissAnswer(skeleton.key)}
         />
       ))}
       {placeholders.map((placeholder) => (

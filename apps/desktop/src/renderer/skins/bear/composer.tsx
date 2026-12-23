@@ -24,7 +24,7 @@ const SEND_DEBOUNCE_MS = 600;
 /** The field grows with its content up to this many lines, then scrolls. */
 const MAX_LINES = 8;
 
-function SendIcon() {
+export function SendIcon() {
   return (
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
       <path

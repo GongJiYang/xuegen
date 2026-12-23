@@ -142,6 +142,18 @@ export function farLessonFit(input: {
   return { ...title, summaryLines };
 }
 
+export function farAnswerFit(input: {
+  cardHeight: number;
+  cardWidth: number;
+  scale: number;
+  title: string;
+  summary: string;
+}): FarLessonFit {
+  const markScreen = 18;
+  const cardHeight = Math.max(0, input.cardHeight - (input.scale > 0 ? markScreen / input.scale : 0));
+  return farLessonFit({ ...input, cardHeight });
+}
+
 export function farMaterialFit(input: {
   cardHeight: number;
   cardWidth: number;

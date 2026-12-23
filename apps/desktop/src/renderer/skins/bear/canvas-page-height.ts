@@ -49,7 +49,7 @@ export function useCanvasPageCardHeight({
     if (far) return;
     const patches = new Map<string, CanvasNodePatch>();
     for (const node of doc.nodes) {
-      if (node.xuegen.kind !== "card") continue;
+      if (node.xuegen.kind !== "card" && node.xuegen.kind !== "material") continue;
       if (adjustedRef.current.has(node.id)) continue;
       const size = sizes.get(node.id);
       if (size === undefined) continue;

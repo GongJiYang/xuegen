@@ -57,6 +57,7 @@ export function useCanvasPageTeach({
   reload,
   ahead,
   showToast,
+  recordLearned,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -67,6 +68,7 @@ export function useCanvasPageTeach({
   reload: () => void;
   ahead: boolean;
   showToast: (message: string) => void;
+  recordLearned: (nodeId: string) => void;
 }): CanvasPageTeach {
   const teachVersion = useTeachRequestsVersion();
   const docRef = useRef(doc);
@@ -170,13 +172,16 @@ export function useCanvasPageTeach({
       if (reply === null) continue;
       if (reply.action === "prepare") continue;
       if (reply.ok) {
-        if (reply.nodeId !== undefined) handleArrival(entry.key, reply.nodeId);
+        if (reply.nodeId !== undefined) {
+          recordLearned(reply.nodeId);
+          handleArrival(entry.key, reply.nodeId);
+        }
       } else if (!entry.state.skeleton) {
         showToastRef.current(reply.error ?? canvasStrings.teachFailed);
       }
     }
     if (changed) reloadRef.current();
-  }, [teachVersion, handleArrival]);
+  }, [teachVersion, handleArrival, recordLearned]);
 
   useEffect(() => {
     if (waitingPanRef.current.length === 0) return;

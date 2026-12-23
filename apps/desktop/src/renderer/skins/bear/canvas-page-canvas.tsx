@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useMemo, useState, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
 import { randomEdgeId } from "../../core/canvas/doc-view.js";
@@ -6,29 +6,26 @@ import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useLearning } from "../../core/settings/learning-context.js";
 import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
-import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
-import { CanvasPageNodeList } from "./canvas-page-node-list.js";
+import { CanvasPageWorld } from "./canvas-page-world.js";
+import { CanvasPageLayers } from "./canvas-page-layers.js";
 import { useCanvasPageMaterial } from "./canvas-page-material.js";
 import { useCanvasPageActions } from "./canvas-page-actions.js";
-import { CanvasMaterialEmpty, CanvasMaterialMenu } from "./canvas-material-parts.js";
-import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
-import {
-  CanvasPageError,
-  CanvasPageNextReady,
-  CanvasPageTitle,
-  CanvasPageToast,
-  CanvasPageZoom,
-  useCanvasPageToast,
-} from "./canvas-page-parts.js";
-import { CanvasPageTools } from "./canvas-page-tools.js";
+import { useCanvasPageToast } from "./canvas-page-parts.js";
 import { useCanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
+import { useCanvasPageFocusTextarea } from "./canvas-page-focus.js";
+import { useCanvasPageGradeReload } from "./canvas-page-grade.js";
+import { CanvasPageHud } from "./canvas-page-hud.js";
+import { useCanvasPageQuoteNote } from "./canvas-page-quote-note.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
+import { useCanvasPageLearning } from "./canvas-page-learning.js";
+import { useCanvasPageAsk } from "./canvas-page-ask.js";
+
 import { pageLayoutSizes, useCanvasPageCardHeight } from "./canvas-page-height.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
@@ -61,8 +58,8 @@ export function CanvasPageCanvas({
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
-  const learning = useLearning();
-  const ahead = learningValue(normalizeLearning(learning), "ahead");
+  const learningSettings = useLearning();
+  const ahead = learningValue(normalizeLearning(learningSettings), "ahead");
 
   const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(doc);
 
@@ -78,6 +75,7 @@ export function CanvasPageCanvas({
   const applyPatch = store.apply;
 
   const reload = store.reload;
+  useCanvasPageGradeReload(reload);
   const {
     placeholders,
     dismissPlaceholder,
@@ -105,7 +103,28 @@ export function CanvasPageCanvas({
     obstacles,
   });
 
-  const teach = useCanvasPageTeach({ canvasId, doc, sizes, live, viewportRef, setView, reload, ahead, showToast });
+  const learning = useCanvasPageLearning({
+    canvasId,
+    doc,
+    sizes,
+    displayView,
+    viewportRef,
+    far,
+    setView,
+    setSelected,
+  });
+  const teach = useCanvasPageTeach({
+    canvasId,
+    doc,
+    sizes,
+    live,
+    viewportRef,
+    setView,
+    reload,
+    ahead,
+    showToast,
+    recordLearned: learning.recordLearned,
+  });
   useCanvasPageCardHeight({ doc, sizes, apply: applyPatch, far });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
@@ -130,6 +149,27 @@ export function CanvasPageCanvas({
     viewportRef,
   });
 
+  const ask = useCanvasPageAsk({
+    canvasId,
+    doc,
+    sizes,
+    live,
+    viewportRef,
+    setView,
+    reload,
+    selected,
+    setSelected,
+    learningId: learning.learningId,
+    recordLearned: learning.recordLearned,
+    markMoving: stackActions.markMoving,
+  });
+  const createNoteFromQuote = useCanvasPageQuoteNote({
+    doc,
+    apply: applyPatch,
+    markMoving: stackActions.markMoving,
+    setSelected,
+    setFocusTextarea,
+  });
   const { pointer, onSlotClick, onFocus, onEditNote, expandStackTop } = useCanvasPageInteraction({
     live,
     positions,
@@ -164,24 +204,7 @@ export function CanvasPageCanvas({
     onNewNote,
   });
 
-  useEffect(() => {
-    if (focusTextarea === null) return;
-    const slot = viewportRef.current?.querySelector(`[data-node-slot="${focusTextarea}"]`);
-    const area = slot?.querySelector("textarea");
-    if (!(area instanceof HTMLTextAreaElement)) return;
-    area.focus({ preventScroll: true });
-    if (document.activeElement === area) setFocusTextarea(null);
-  }, [focusTextarea, doc, sizes, viewportRef]);
-
-  const visibleEdges = useMemo(
-    () =>
-      stackActions.movingIds.size === 0
-        ? edges
-        : edges.filter(
-            (edge) => !stackActions.movingIds.has(edge.from) && !stackActions.movingIds.has(edge.to),
-          ),
-    [edges, stackActions.movingIds],
-  );
+  useCanvasPageFocusTextarea({ focusTextarea, setFocusTextarea, doc, sizes, viewportRef });
 
   return (
     <div
@@ -201,50 +224,37 @@ export function CanvasPageCanvas({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <div className="bear-canvas-world" ref={attachWorld}>
-        <CanvasEdges
-          edges={visibleEdges}
-          pointOf={pointer.pointOf}
-          sizes={sizes}
-          paragraphTops={paragraphTops}
-          selectedLink={selectedLink}
-        />
-        <CanvasPageNodeList
-          nodes={nodes}
-          sizes={sizes}
-          selected={selected}
-          measure={measure}
-          onSlotClick={onSlotClick}
-          onEditNote={onEditNote}
-          onRemoveNode={removeNode}
-          openMaterial={openMaterial}
-          splitMaterial={splitMaterial}
-          placeholders={placeholders}
-          dismissPlaceholder={dismissPlaceholder}
-          stacks={stackActions.stacks}
-          movingIds={stackActions.movingIds}
-          viewScale={displayView.scale}
-          far={far}
-          onExpandStack={expandStackTop}
-          canvasId={canvasId}
-          teachVersion={teach.teachVersion}
-          sectionProgressByMaterial={teach.sectionProgressByMaterial}
-          lessonMeta={teach.lessonMeta}
-          skeletons={teach.skeletons}
-          onTeachSection={teach.onTeachSection}
-          onShowSection={teach.onShowSection}
-          onNextCard={teach.onNextCard}
-          onRetryTeach={teach.onRetryTeach}
-          onDismissTeach={teach.onDismissTeach}
-        />
-      </div>
-      <CanvasPageTitle
-        title={title}
-        autoFocus={autoFocusTitle}
-        onFocusHandled={onTitleFocusHandled}
-        onSave={saveTitle}
+      <CanvasPageWorld
+        worldRef={attachWorld}
+        edges={edges}
+        pointOf={pointer.pointOf}
+        sizes={sizes}
+        paragraphTops={paragraphTops}
+        selectedLink={selectedLink}
+        movingIds={stackActions.movingIds}
+        nodes={nodes}
+        selected={selected}
+        measure={measure}
+        onSlotClick={onSlotClick}
+        onEditNote={onEditNote}
+        onRemoveNode={removeNode}
+        openMaterial={openMaterial}
+        splitMaterial={splitMaterial}
+        placeholders={placeholders}
+        dismissPlaceholder={dismissPlaceholder}
+        stackActions={stackActions}
+        viewScale={displayView.scale}
+        far={far}
+        onExpandStack={expandStackTop}
+        canvasId={canvasId}
+        teach={teach}
+        ask={ask}
       />
-      <CanvasPageZoom
+      <CanvasPageHud
+        title={title}
+        autoFocusTitle={autoFocusTitle}
+        onTitleFocusHandled={onTitleFocusHandled}
+        onSaveTitle={saveTitle}
         scale={displayView.scale}
         onZoomOut={() => zoomBy(1 / 1.2)}
         onZoomIn={() => zoomBy(1.2)}
@@ -252,30 +262,14 @@ export function CanvasPageCanvas({
         onFitAll={fitAllNodes}
         onTidy={stackActions.tidy}
         tidyDisabled={stackActions.tidyDisabled}
-        leading={
-          <CanvasMaterialMenu
-            onFromComputer={openFilePicker}
-            onFromShelf={() => openDialog("shelf")}
-            onPasteUrl={() => openDialog("url")}
-          />
-        }
+        onFromComputer={openFilePicker}
+        onFromShelf={() => openDialog("shelf")}
+        onPasteUrl={() => openDialog("url")}
+        showEmpty={nodes.length === 0 && placeholders.length === 0}
+        setFileInput={setFileInput}
+        onFileInputChange={onFileInputChange}
       />
-      {nodes.length === 0 && placeholders.length === 0 && (
-        <CanvasMaterialEmpty
-          onFromComputer={openFilePicker}
-          onFromShelf={() => openDialog("shelf")}
-          onPasteUrl={() => openDialog("url")}
-        />
-      )}
-      <input
-        ref={setFileInput}
-        type="file"
-        multiple
-        accept=".pdf,.epub,.md,.markdown,.txt"
-        hidden
-        onChange={onFileInputChange}
-      />
-      <CanvasPageTools
+      <CanvasPageLayers
         doc={doc}
         viewportRef={viewportRef}
         selected={selected}
@@ -289,21 +283,26 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
         onFocusCard={focusCard}
+        dialog={dialog}
+        closeDialog={closeDialog}
+        placePicks={placePicks}
+        placeUrl={placeUrl}
+        error={store.error}
+        onRetryError={store.retry}
+        toast={toast}
+        onClearToast={clearToast}
+        nextReadyNodeId={teach.nextReadyNodeId}
+        onGoNextReady={teach.onGoNextReady}
+        answerReadyNodeId={ask.answerReadyNodeId}
+        onGoAnswerReady={ask.onGoAnswerReady}
+        back={learning.back}
+        onBack={learning.onBack}
+        onDismissBack={learning.onDismissBack}
+        showAsk={nodes.length > 0}
+        canvasId={canvasId}
+        ask={ask}
+        createNoteFromQuote={createNoteFromQuote}
       />
-      {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
-      {dialog === "url" && (
-        <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />
-      )}
-      {store.error !== null && <CanvasPageError message={store.error} onRetry={store.retry} />}
-      {toast !== null && (
-        <CanvasPageToast
-          message={toast.message}
-          onUndo={toast.undo}
-          undoLabel={toast.undoLabel}
-          onClose={clearToast}
-        />
-      )}
-      {teach.nextReadyNodeId !== null && <CanvasPageNextReady onClick={teach.onGoNextReady} />}
     </div>
   );
 }

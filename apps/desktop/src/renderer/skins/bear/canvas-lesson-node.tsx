@@ -5,10 +5,13 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { lessonFarSummary } from "../../core/canvas/far-view.js";
 import type { LessonCardData, LessonCardMeta } from "../../core/canvas/teach-view.js";
 import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
+import { CanvasFarCard } from "./canvas-far-card.js";
+import { CanvasThinkAnswer } from "./canvas-think-answer.js";
 import { NodeFrame } from "./canvas-nodes.js";
 import { Markdown } from "./content.js";
 
 export interface LessonNodeProps {
+  canvasId: string;
   node: CanvasDocNode;
   data: LessonCardData;
   meta: LessonCardMeta;
@@ -24,6 +27,7 @@ export interface LessonNodeProps {
 }
 
 function LessonNodeView({
+  canvasId,
   node,
   data,
   meta,
@@ -59,20 +63,13 @@ function LessonNodeView({
       <div className="bear-lesson">
         <h3 className="bear-node-title" data-title={card.title}>{card.title}</h3>
         {far && (
-          <div className="bear-lesson-far">
-            <div
-              className="bear-lesson-far-title"
-              data-title={card.title}
-              data-small={farTitleSmall === true ? "" : undefined}
-              style={titleLines > 0 ? { WebkitLineClamp: titleLines } : { display: "none" }}
-            />
-            <div
-              className="bear-lesson-far-summary"
-              style={summaryLines > 0 ? { WebkitLineClamp: summaryLines } : { display: "none" }}
-            >
-              {summary}
-            </div>
-          </div>
+          <CanvasFarCard
+            title={card.title}
+            summary={summary}
+            titleLines={titleLines}
+            titleSmall={farTitleSmall}
+            summaryLines={summaryLines}
+          />
         )}
         <div className="bear-node-paras">
           {card.paragraphs.map((paragraph, index) => (
@@ -87,6 +84,7 @@ function LessonNodeView({
             <div className="bear-lesson-check-q">
               <Markdown markdown={card.check} />
             </div>
+            <CanvasThinkAnswer canvasId={canvasId} node={node} />
           </div>
         )}
         <div className="bear-lesson-foot">
@@ -130,6 +128,7 @@ function LessonNodeView({
 
 export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodeProps): boolean {
   if (left === right) return true;
+  if (left.canvasId !== right.canvasId) return false;
   if (left.node !== right.node) return false;
   if (left.selected !== right.selected || left.color !== right.color) return false;
   if (left.pendingNext !== right.pendingNext) return false;

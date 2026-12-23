@@ -4,6 +4,7 @@ import type { DataResultFor } from "@shared/data-protocol.js";
 import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
 import { realNowIso } from "../today.js";
+import { isMissingCanvasError, reasonOf } from "./doc-error.js";
 import {
   TEXT_PATCH_DELAY_MS,
   classifyPatch,
@@ -35,6 +36,7 @@ interface Session {
   forceHead: boolean;
   failed: boolean;
   reloadPending: boolean;
+  reloadPendingForce: boolean;
   skipOwnReload: boolean;
   lastChangeAt: number;
 }
@@ -65,14 +67,6 @@ function armSession(session: Session, pump: (session: Session) => void, immediat
   pump(session);
 }
 
-function isMissingError(message: string): boolean {
-  return message.includes("找不到画布");
-}
-
-function reasonOf(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
 export function useCanvasDoc(id: string | null): CanvasDocStore {
   const [status, setStatus] = useState<CanvasDocStatus>(id === null ? "idle" : "loading");
   const [doc, setDoc] = useState<CanvasDoc | null>(null);
@@ -90,10 +84,11 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         if (ticket !== ticketRef.current || sessionRef.current !== session) return;
         if (session.inFlight !== null || session.waiting.length > 0) {
           session.reloadPending = true;
+          if (force) session.reloadPendingForce = true;
           return;
         }
         if (!result.ok) {
-          if (isMissingError(result.error)) {
+          if (isMissingCanvasError(result.error)) {
             docRef.current = null;
             setDoc(null);
             setStatus("missing");
@@ -151,9 +146,11 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
           session.forceHead = false;
           if (result.data.changed) session.skipOwnReload = true;
           if (current && session.reloadPending) {
+            const force = session.reloadPendingForce;
             session.reloadPending = false;
+            session.reloadPendingForce = false;
             session.skipOwnReload = false;
-            reloadDoc(session);
+            reloadDoc(session, force);
           }
           return;
         }
@@ -226,6 +223,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     session.skipOwnReload = false;
     if (session.inFlight !== null || session.waiting.length > 0) {
       session.reloadPending = true;
+      session.reloadPendingForce = true;
       return;
     }
     reloadDoc(session, true);
@@ -257,6 +255,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       forceHead: false,
       failed: false,
       reloadPending: false,
+      reloadPendingForce: false,
       skipOwnReload: false,
       lastChangeAt: 0,
     };
@@ -266,7 +265,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       .then((result) => {
         if (ticket !== ticketRef.current) return;
         if (!result.ok) {
-          setStatus(isMissingError(result.error) ? "missing" : "error");
+          setStatus(isMissingCanvasError(result.error) ? "missing" : "error");
           setError(result.error);
           return;
         }
