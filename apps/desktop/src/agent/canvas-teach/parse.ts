@@ -2,7 +2,13 @@ import { clip } from "../../shared/clip.js";
 import { TEACH_PLAN_MAX, type TeachCard, type TeachPlanItem } from "../../shared/canvas-teach.js";
 import { cardFromArgs } from "../../shared/lesson-card.js";
 import { extractJson } from "../route-read.js";
-import { cardLengthProblem, fixTextttCode, trimCheckAnswer } from "./card-text.js";
+import {
+  cardLengthProblem,
+  cleanCardTitle,
+  fixTextttCode,
+  normalizeMathParagraphs,
+  trimCheckAnswer,
+} from "./card-text.js";
 
 const TITLE_MAX = 120;
 const SUMMARY_MAX = 200;
@@ -158,7 +164,7 @@ function parsePlan(value: unknown): { ok: true; plan: TeachPlanItem[] } | { ok: 
     if (typeof raw.title !== "string" || raw.title.trim() === "") {
       return { ok: false, reason: `计划第 ${position} 张缺标题` };
     }
-    const item: TeachPlanItem = { title: clip(raw.title.trim(), TITLE_MAX) };
+    const item: TeachPlanItem = { title: clip(cleanCardTitle(raw.title.trim()), TITLE_MAX) };
     if (raw.from !== undefined) {
       if (typeof raw.from !== "number" || !Number.isInteger(raw.from) || raw.from < 1) {
         return { ok: false, reason: `计划第 ${position} 张的 from 不是正整数` };
@@ -202,13 +208,22 @@ function parseCard(
   const view = cardFromArgs(value);
   if (view === null) return { ok: false, reason: "卡片格式不对" };
   if (view.n !== expectedN) return { ok: false, reason: `卡片编号不对，应该是第 ${expectedN} 张` };
+  const normalizedParagraphs = normalizeMathParagraphs(
+    view.paragraphs.map((paragraph) => fixLiteralNewlines(paragraph)),
+  ).map((paragraph) => fixTextttCode(paragraph));
+  const check =
+    think && view.check !== undefined
+      ? trimCheckAnswer(
+          normalizeMathParagraphs([fixLiteralNewlines(view.check)]).join("\n"),
+        )
+      : undefined;
   const card: TeachCard = {
     n: expectedN,
     total,
-    title: view.title,
+    title: cleanCardTitle(view.title),
     covers: view.covers,
-    paragraphs: view.paragraphs.map((paragraph) => fixLiteralNewlines(fixTextttCode(paragraph))),
-    ...(think && view.check !== undefined ? { check: trimCheckAnswer(view.check) } : {}),
+    paragraphs: normalizedParagraphs,
+    ...(check !== undefined ? { check } : {}),
     terms: view.terms,
     ...(view.pages !== undefined ? { pages: view.pages } : {}),
   };

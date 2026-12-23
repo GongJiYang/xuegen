@@ -86,7 +86,7 @@ function MaterialNodeView({
       }
     >
       <div className="bear-mat">
-        <h3 className="bear-mat-title">{material.title}</h3>
+        <h3 className="bear-mat-title" data-title={material.title}>{material.title}</h3>
         <p className="bear-mat-meta">{meta}</p>
         {material.status === "no-text" && <p className="bear-mat-note">{canvasStrings.materialNoText}</p>}
         {material.status === "needs-model" && (

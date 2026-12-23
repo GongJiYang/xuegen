@@ -73,7 +73,8 @@ function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
     left.materialFile === right.materialFile &&
     left.materialId === right.materialId &&
     left.sectionId === right.sectionId &&
-    left.pagesLabel === right.pagesLabel
+    left.pagesLabel === right.pagesLabel &&
+    left.materialKind === right.materialKind
   );
 }
 
@@ -92,6 +93,7 @@ export function CanvasPageNodeList({
   stacks,
   movingIds,
   viewScale,
+  far,
   onExpandStack,
   canvasId,
   teachVersion,
@@ -118,6 +120,7 @@ export function CanvasPageNodeList({
   stacks: readonly CanvasStack[];
   movingIds: ReadonlySet<string>;
   viewScale: number;
+  far: boolean;
   onExpandStack: (topId: string) => void;
   canvasId: string;
   teachVersion: number;
@@ -197,6 +200,7 @@ export function CanvasPageNodeList({
             hidden={!sizes.has(entry.id)}
             stackBelow={below}
             viewScale={viewScale}
+            far={far}
             canvasId={canvasId}
             teachVersion={teachVersion}
             sectionProgress={progress}

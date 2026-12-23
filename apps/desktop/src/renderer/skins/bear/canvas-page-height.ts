@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { CanvasDoc, CanvasNodePatch } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasDocNode, CanvasNodePatch } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { lessonCardOf, sectionCards } from "../../core/canvas/teach-view.js";
@@ -19,18 +19,34 @@ function rectsOverlap(
   );
 }
 
+export function pageLayoutSizes(
+  far: boolean,
+  measured: ReadonlyMap<string, CanvasSize>,
+  nodes: readonly CanvasDocNode[],
+): ReadonlyMap<string, CanvasSize> {
+  if (!far) return measured;
+  const next = new Map(measured);
+  for (const node of nodes) {
+    if (!next.has(node.id)) next.set(node.id, { w: node.width, h: node.height });
+  }
+  return next;
+}
+
 export function useCanvasPageCardHeight({
   doc,
   sizes,
   apply,
+  far,
 }: {
   doc: CanvasDoc;
   sizes: ReadonlyMap<string, CanvasSize>;
   apply: CanvasDocStore["apply"];
+  far: boolean;
 }): void {
   const adjustedRef = useRef(new Set<string>());
 
   useEffect(() => {
+    if (far) return;
     const patches = new Map<string, CanvasNodePatch>();
     for (const node of doc.nodes) {
       if (node.xuegen.kind !== "card") continue;
@@ -66,5 +82,5 @@ export function useCanvasPageCardHeight({
     }
     if (patches.size === 0) return;
     apply({ setNodes: [...patches.values()] });
-  }, [doc, sizes, apply]);
+  }, [doc, sizes, apply, far]);
 }

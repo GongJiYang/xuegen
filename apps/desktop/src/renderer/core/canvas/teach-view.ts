@@ -8,7 +8,7 @@ import {
 import { placeTeachCard } from "@shared/canvas-teach-placement.js";
 import { cardFromArgs } from "@shared/lesson-card.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
-import { materialOf, sectionRange } from "./material-view.js";
+import { materialKindOf, materialOf, sectionRange, type MaterialKind } from "./material-view.js";
 
 export interface LessonCardSource {
   material: string;
@@ -39,6 +39,7 @@ export interface LessonCardMeta {
   materialId: string;
   sectionId: string;
   pagesLabel: string | null;
+  materialKind: MaterialKind | null;
 }
 
 export interface TeachPlacement {
@@ -171,6 +172,7 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
         materialFile: material?.file ?? null,
         materialId,
         sectionId,
+        materialKind: material === null ? null : materialKindOf(material),
         pagesLabel:
           material === null || section === undefined
             ? null

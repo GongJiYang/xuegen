@@ -70,6 +70,7 @@ export const NodeSlot = memo(function NodeSlot({
   flash,
   selected,
   moving,
+  far,
   zIndex,
   onMeasure,
   onClick,
@@ -83,6 +84,7 @@ export const NodeSlot = memo(function NodeSlot({
   flash?: boolean | undefined;
   selected: boolean;
   moving?: boolean | undefined;
+  far?: boolean | undefined;
   zIndex?: number | undefined;
   onMeasure: (id: string, element: HTMLElement) => void;
   onClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
@@ -92,12 +94,14 @@ export const NodeSlot = memo(function NodeSlot({
   useEffect(() => {
     const element = ref.current;
     if (element === null) return;
+    if (far === true && !hidden) return;
     onMeasure(id, element);
+    if (far === true) return;
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => onMeasure(id, element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [id, onMeasure]);
+  }, [id, onMeasure, far, hidden]);
   return (
     <div
       className={moving ? "bear-canvas-slot is-moving" : "bear-canvas-slot"}

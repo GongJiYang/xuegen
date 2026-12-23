@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cardLengthProblem, cardVisibleLength, fixTextttCode, trimCheckAnswer } from "./card-text.js";
+import {
+  cardLengthProblem,
+  cardVisibleLength,
+  cleanCardTitle,
+  fixTextttCode,
+  normalizeMathParagraphs,
+  trimCheckAnswer,
+} from "./card-text.js";
 
 describe("fixTextttCode", () => {
   it("turns math-wrapped texttt into inline code and removes escapes", () => {
@@ -56,5 +63,49 @@ describe("cardLengthProblem", () => {
     expect(cardLengthProblem(["字".repeat(561)])).toBe(
       "现在 561 字，压到 450 字以内；一张卡只讲一件事",
     );
+  });
+});
+
+
+describe("normalizeMathParagraphs", () => {
+  it("turns inline \\(...\\) into $...$ and keeps existing math", () => {
+    expect(normalizeMathParagraphs([String.raw`先算 \(x+1\)，再看 $y$ 和 $$z$$`])).toEqual([
+      "先算 $x+1$，再看 $y$ 和 $$z$$",
+    ]);
+  });
+
+  it("turns a display formula into $$...$$ and splits it out when text surrounds it", () => {
+    const formula = String.raw`\[ \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V \]`;
+    const block = String.raw`$$\text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$$`;
+    expect(normalizeMathParagraphs([formula])).toEqual([block]);
+    expect(normalizeMathParagraphs([String.raw`先算注意力：${formula} 再看下一层。`])).toEqual([
+      "先算注意力：",
+      block,
+      "再看下一层。",
+    ]);
+  });
+
+  it("keeps display formulas inline when splitting would exceed eight paragraphs", () => {
+    const paragraphs = Array.from({ length: 8 }, (_, index) => String.raw`第${index + 1}段 \[x_${index + 1}\] 尾巴`);
+    const normalized = normalizeMathParagraphs(paragraphs);
+    expect(normalized).toHaveLength(8);
+    expect(normalized[0]).toBe("第1段 $x_1$ 尾巴");
+    expect(normalized[7]).toBe("第8段 $x_8$ 尾巴");
+    expect(normalized.join("\n")).not.toContain("$$");
+  });
+
+  it("leaves code blocks and inline backticks untouched", () => {
+    const inline = String.raw`用 \`\(x\)\` 写`;
+    expect(normalizeMathParagraphs([inline])).toEqual([inline]);
+    const fenced = "```\n\\(x\\)\n\\[y\\]\n```";
+    expect(normalizeMathParagraphs([fenced])).toEqual([fenced]);
+  });
+});
+
+describe("cleanCardTitle", () => {
+  it("removes dollar math and turns LaTeX commands into plain characters", () => {
+    expect(cleanCardTitle(String.raw`为什么用 $\sqrt{d_k}$ 缩放`)).toBe("为什么用 √d_k 缩放");
+    expect(cleanCardTitle(String.raw`$x^2$ 的导数`)).toBe("x^2 的导数");
+    expect(cleanCardTitle(String.raw`$\text{softmax}(QK^T)$`)).toBe("softmax(QK^T)");
   });
 });

@@ -6536,6 +6536,20 @@
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-list { visibility:hidden; }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-foot { visibility:hidden; }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-node-title {
+  position: relative;
+  color: transparent;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-title {
+  position: relative;
+  color: transparent;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-node-title::after {
+  content: attr(data-title);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  color: var(--ink);
   font-size: calc(var(--fs-6) * var(--far-inv, 1));
   line-height: calc(var(--lh-6) * var(--far-inv, 1));
   display: -webkit-box;
@@ -6543,5 +6557,22 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
+  pointer-events: none;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-title::after {
+  content: attr(data-title);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  color: var(--ink);
+  font-size: calc(var(--fs-3) * var(--far-inv, 1));
+  line-height: calc(var(--lh-3) * var(--far-inv, 1));
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }
 [data-skin="bear"] .bear-canvas-next-ready { z-index:9; }

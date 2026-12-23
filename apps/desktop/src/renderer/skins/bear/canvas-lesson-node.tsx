@@ -43,7 +43,7 @@ function LessonNodeView({
       }
     >
       <div className="bear-lesson">
-        <h3 className="bear-node-title">{card.title}</h3>
+        <h3 className="bear-node-title" data-title={card.title}>{card.title}</h3>
         <div className="bear-node-paras">
           {card.paragraphs.map((paragraph, index) => (
             <div className="bear-lesson-p" key={index}>
@@ -69,7 +69,7 @@ function LessonNodeView({
               if (meta.materialFile !== null) onOpen(meta.materialFile);
             }}
           >
-            {canvasStrings.teachOpenOriginal(meta.pagesLabel)}
+            {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
           </button>
           <span className="bear-lesson-foot-gap" />
           {meta.isNewest && !meta.sectionDone && (
@@ -110,7 +110,8 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
     left.meta.sectionTitle === right.meta.sectionTitle &&
     left.meta.total === right.meta.total &&
     left.meta.materialFile === right.meta.materialFile &&
-    left.meta.pagesLabel === right.meta.pagesLabel
+    left.meta.pagesLabel === right.meta.pagesLabel &&
+    left.meta.materialKind === right.meta.materialKind
   );
 }
 

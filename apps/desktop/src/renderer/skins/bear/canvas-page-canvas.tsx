@@ -30,7 +30,7 @@ import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
-import { useCanvasPageCardHeight } from "./canvas-page-height.js";
+import { pageLayoutSizes, useCanvasPageCardHeight } from "./canvas-page-height.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
 export function CanvasPageCanvas({
@@ -50,7 +50,9 @@ export function CanvasPageCanvas({
 }): JSX.Element {
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
     useCanvasPageLive(canvasId);
-  const { sizes, paragraphTops, measure } = useCanvasSizing();
+  const far = displayView.scale <= 0.4;
+  const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
+  const sizes = useMemo(() => pageLayoutSizes(far, measuredSizes, doc.nodes), [far, measuredSizes, doc.nodes]);
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function CanvasPageCanvas({
   });
 
   const teach = useCanvasPageTeach({ canvasId, doc, sizes, live, viewportRef, setView, reload, ahead, showToast });
-  useCanvasPageCardHeight({ doc, sizes, apply: applyPatch });
+  useCanvasPageCardHeight({ doc, sizes, apply: applyPatch, far });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
@@ -182,8 +184,6 @@ export function CanvasPageCanvas({
     [edges, stackActions.movingIds],
   );
 
-  const far = displayView.scale <= 0.4;
-
   return (
     <div
       className="bear-canvas"
@@ -225,6 +225,7 @@ export function CanvasPageCanvas({
           stacks={stackActions.stacks}
           movingIds={stackActions.movingIds}
           viewScale={displayView.scale}
+          far={far}
           onExpandStack={expandStackTop}
           canvasId={canvasId}
           teachVersion={teach.teachVersion}

@@ -27,6 +27,13 @@ describe("canvas teach system prompt", () => {
     }
   });
 
+  it("uses the current system prompt wording for math delimiters", () => {
+    expect(CANVAS_TEACH_SYSTEM_PROMPT).toContain(
+      String.raw`数学一律用 $…$；重要的式子单独占一段，用 $$…$$。不用 \( \) 和 \[ \]。`,
+    );
+    expect(CANVAS_TEACH_SYSTEM_PROMPT).toContain("重要的式子单独占一段");
+  });
+
   it("drops the think paragraph and check field when think is off", () => {
     const settings = normalizeLearning({ depth: "deep", length: "short", think: false });
     const prompt = firstTeachPrompt({

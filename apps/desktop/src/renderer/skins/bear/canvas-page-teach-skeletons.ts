@@ -1,7 +1,7 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import { TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
-import { materialOf, sectionRange } from "../../core/canvas/material-view.js";
+import { materialKindOf, materialOf, sectionRange } from "../../core/canvas/material-view.js";
 import {
   sectionCards,
   teachPlacementForSection,
@@ -46,6 +46,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
     const n = cards.length + 1;
     const placement = teachPlacementForSection(doc, materialNode, parts.sectionId, n);
     const range = sectionRange(section, material.format);
+    const kind = materialKindOf(material);
     out.push({
       key: entry.key,
       materialId: parts.materialId,
@@ -60,7 +61,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
           ? null
           : state.phase === "writing"
             ? canvasStrings.teachWriting(n)
-            : canvasStrings.teachReading(range),
+            : canvasStrings.teachReading(range, kind),
       error: state.error,
     });
   }

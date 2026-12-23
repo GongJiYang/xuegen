@@ -26,6 +26,7 @@ export interface CanvasPageCardProps {
   hidden: boolean;
   stackBelow: number;
   viewScale: number;
+  far: boolean;
   canvasId: string;
   teachVersion: number;
   sectionProgress?: Readonly<Record<string, SectionProgress>> | undefined;
@@ -54,6 +55,7 @@ function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof l
     materialId: data.source.material,
     sectionId: data.source.section,
     pagesLabel: null,
+    materialKind: null,
   };
 }
 
@@ -66,6 +68,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   hidden,
   stackBelow,
   viewScale,
+  far,
   canvasId,
   teachVersion,
   sectionProgress,
@@ -94,6 +97,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
       hidden={hidden}
       selected={selected}
       moving={moving}
+      far={far}
       zIndex={zIndex}
       onMeasure={onMeasure}
       onClick={onClick}

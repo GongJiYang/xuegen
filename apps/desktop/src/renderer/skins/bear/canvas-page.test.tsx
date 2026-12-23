@@ -1561,7 +1561,7 @@ describe("CanvasPage 画布讲课", () => {
     fireEvent.click(rowOf(container, "Ch2").querySelector(".bear-mat-act--hover")!);
     const slot = container.querySelector<HTMLElement>("[data-teach-slot]");
     expect(slot).not.toBeNull();
-    expect(slot?.textContent).toContain("在读原书 p.20–40…");
+    expect(slot?.textContent).toContain("在读原文 p.20–40…");
     expect(slot?.querySelectorAll(".bear-node-sk").length).toBeGreaterThan(0);
     expect(savedView("a").x).toBeLessThan(0);
     expect(patchCalls).toHaveLength(before);
@@ -1619,7 +1619,7 @@ describe("CanvasPage 画布讲课", () => {
     expect(slot.textContent).toContain("为什么？");
     expect(slot.querySelector("input, textarea")).toBeNull();
     expect(slot.textContent).not.toContain("提交");
-    const link = within(slot).getByRole("button", { name: "看原书 p.12–13" });
+    const link = within(slot).getByRole("button", { name: "看原文 p.12–13" });
     expect(link.getAttribute("title")).toContain("p.12–13");
     fireEvent.click(link);
     await waitFor(() => expect(openCalls).toEqual(["raw/books/ctm.pdf"]));
@@ -1848,7 +1848,7 @@ describe("CanvasPage 画布讲课", () => {
     first.unmount();
     const second = renderPage("a");
     await screen.findByText("CTM 第 4 章");
-    expect(second.container.querySelector("[data-teach-slot]")?.textContent).toContain("在读原书 p.20–40…");
+    expect(second.container.querySelector("[data-teach-slot]")?.textContent).toContain("在读原文 p.20–40…");
   });
 
   it("deletes the newest lesson card with undo and moves 讲下一张 back to the previous card", async () => {
@@ -1875,6 +1875,75 @@ describe("CanvasPage 画布讲课", () => {
     await waitFor(() => expect(docs.get("a")?.nodes.some((entry) => entry.id === "c2")).toBe(true));
     await screen.findByText("第二张");
     expect(screen.getByText(canvasStrings.teachSectionDone)).toBeTruthy();
+  });
+
+  it("uses 看原书 for books and 看原文 for papers", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({ pages: 61 }),
+      lessonNode("c1", 1, { pages: { from: 12, to: 13 }, total: 1 }),
+    ]));
+    const book = renderPage("a");
+    await screen.findByText("卡1");
+    const bookSlot = book.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(within(bookSlot).getByRole("button", { name: "看原书 p.12–13" })).toBeTruthy();
+    book.unmount();
+
+    docs.set("b", makeDoc("", [
+      teachMaterial({ format: "md", pages: undefined, file: "raw/articles/a.md", url: "https://example.com/a" }),
+      lessonNode("c1", 1, { pages: { from: 12, to: 13 }, total: 1 }),
+    ]));
+    const web = renderPage("b");
+    await screen.findByText("卡1");
+    const webSlot = web.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(within(webSlot).getByRole("button", { name: "看原文 p.12–13" })).toBeTruthy();
+  });
+
+  it("adds data-title to lesson and material titles for the far overlay", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial(),
+      lessonNode("c1", 1, { title: "第一张", total: 1 }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.29 }));
+    const { container } = renderPage("a");
+    await screen.findByText("第一张");
+    expect(container.querySelector(".bear-node-title")?.getAttribute("data-title")).toBe("第一张");
+    expect(container.querySelector(".bear-mat-title")?.getAttribute("data-title")).toBe("CTM 第 4 章");
+  });
+
+  it("does not measure or write back card heights while far", async () => {
+    offsetHeightSpy.mockReturnValue(200);
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1", "c2"] },
+        },
+      }),
+      lessonNode("c1", 1, { y: 0, height: 100, total: 2 }),
+      lessonNode("c2", 2, { y: 150, height: 200, total: 2 }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.29 }));
+    renderPage("a");
+    await screen.findByText("卡2");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    expect(offsetWidthSpy).not.toHaveBeenCalled();
+    expect(offsetHeightSpy).not.toHaveBeenCalled();
+
+    cleanup();
+    patchCalls.length = 0;
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.41 }));
+    const near = renderPage("a");
+    await screen.findByText("卡2");
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    patchCalls.length = 0;
+    offsetWidthSpy.mockClear();
+    offsetHeightSpy.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.zoomOut }));
+    await waitFor(() => expect(near.container.querySelector(".bear-canvas")?.hasAttribute("data-far")).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(offsetWidthSpy).not.toHaveBeenCalled();
+    expect(offsetHeightSpy).not.toHaveBeenCalled();
+    expect(patchCalls).toHaveLength(0);
   });
 
   it("缩放不超过 40% 时画布根带 data-far，超过就去掉", async () => {

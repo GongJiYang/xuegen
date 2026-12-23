@@ -199,6 +199,32 @@ describe("parseNextTeach", () => {
     }
   });
 
+  it("normalizes bracket math in paragraphs and strips math from the title", () => {
+    const raw = JSON.stringify({
+      card: card({
+        n: 2,
+        total: 2,
+        title: String.raw`为什么用 $\sqrt{d_k}$ 缩放`,
+        paragraphs: [
+          String.raw`先算注意力：\[ \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V \] 再看下一层。`,
+          String.raw`其中 \(d_k\) 是维度。`,
+        ],
+      }),
+      summary: "下一张。",
+    });
+    const parsed = parseNextTeach(raw, 2, 2, true);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.card.title).toBe("为什么用 √d_k 缩放");
+      expect(parsed.card.paragraphs).toEqual([
+        "先算注意力：",
+        String.raw`$$\text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$$`,
+        "再看下一层。",
+        "其中 $d_k$ 是维度。",
+      ]);
+    }
+  });
+
   it("validates the next card number and total", () => {
     const raw = JSON.stringify({ card: card({ n: 2, total: 2 }), summary: "下一张。" });
     const parsed = parseNextTeach(raw, 2, 2, true);

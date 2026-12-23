@@ -144,3 +144,177 @@ export function cardLengthProblem(paragraphs: readonly string[]): string | null 
   if (total <= 560) return null;
   return `现在 ${total} 字，压到 450 字以内；一张卡只讲一件事`;
 }
+
+interface CodeScan {
+  fence: boolean;
+  inline: boolean;
+}
+
+function toggleCode(scan: CodeScan, char: string, run: number): void {
+  if (run >= 3) {
+    if (!scan.inline) scan.fence = !scan.fence;
+    return;
+  }
+  if (char === "`" && !scan.fence) scan.inline = !scan.inline;
+}
+
+function findClose(text: string, start: number, close: string): number {
+  for (let index = start; index < text.length; index += 1) {
+    if (text[index] === "\\") {
+      if (text.startsWith(close, index)) return index;
+      index += 1;
+      continue;
+    }
+    if (text.startsWith(close, index)) return index;
+  }
+  return -1;
+}
+
+function findDollarClose(text: string, start: number, double: boolean): number {
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index] ?? "";
+    if (char === "\\") {
+      index += 1;
+      continue;
+    }
+    if (double) {
+      if (char === "$" && text[index + 1] === "$") return index;
+      continue;
+    }
+    if (char === "$") return index;
+  }
+  return -1;
+}
+
+function convertMath(text: string, inlineDisplay: boolean): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let hadBlock = false;
+  let index = 0;
+  const scan: CodeScan = { fence: false, inline: false };
+  while (index < text.length) {
+    const char = text[index] ?? "";
+    if (char === "`" || text.startsWith("~~~", index)) {
+      let run = 0;
+      while (text[index + run] === char) run += 1;
+      const segment = text.slice(index, index + run);
+      current += segment;
+      toggleCode(scan, char, run);
+      index += run;
+      continue;
+    }
+    if (scan.fence || scan.inline) {
+      current += char;
+      index += 1;
+      continue;
+    }
+    if (char === "$") {
+      const double = text.startsWith("$$", index);
+      const openLength = double ? 2 : 1;
+      const close = findDollarClose(text, index + openLength, double);
+      if (close !== -1) {
+        current += text.slice(index, close + openLength);
+        index = close + openLength;
+        continue;
+      }
+    }
+    if (text.startsWith("\\(", index)) {
+      const close = findClose(text, index + 2, "\\)");
+      if (close !== -1) {
+        const inner = text.slice(index + 2, close).trim();
+        current += `$${inner}$`;
+        index = close + 2;
+        continue;
+      }
+    }
+    if (text.startsWith("\\[", index)) {
+      const close = findClose(text, index + 2, "\\]");
+      if (close !== -1) {
+        const inner = text.slice(index + 2, close).trim();
+        if (inlineDisplay) {
+          current += `$${inner}$`;
+        } else {
+          const before = current.trim();
+          if (before !== "") parts.push(before);
+          parts.push(`$$${inner}$$`);
+          current = "";
+          hadBlock = true;
+        }
+        index = close + 2;
+        continue;
+      }
+    }
+    current += char;
+    index += 1;
+  }
+  if (hadBlock) {
+    const tail = current.trim();
+    if (tail !== "") parts.push(tail);
+    return parts;
+  }
+  if (current !== "") parts.push(current);
+  return parts;
+}
+
+export function normalizeMathParagraphs(paragraphs: readonly string[]): string[] {
+  const split = paragraphs.flatMap((paragraph) => convertMath(paragraph, false));
+  if (split.length <= 8) return split;
+  return paragraphs.flatMap((paragraph) => convertMath(paragraph, true));
+}
+
+const TITLE_SYMBOLS: Record<string, string> = {
+  sqrt: "√",
+  cdot: "·",
+  times: "×",
+  div: "÷",
+  pm: "±",
+  mp: "∓",
+  le: "≤",
+  leq: "≤",
+  ge: "≥",
+  geq: "≥",
+  ne: "≠",
+  neq: "≠",
+  approx: "≈",
+  infty: "∞",
+  partial: "∂",
+  nabla: "∇",
+  sum: "Σ",
+  int: "∫",
+  to: "→",
+  rightarrow: "→",
+  leftarrow: "←",
+  alpha: "α",
+  beta: "β",
+  gamma: "γ",
+  delta: "δ",
+  epsilon: "ε",
+  theta: "θ",
+  lambda: "λ",
+  mu: "μ",
+  pi: "π",
+  rho: "ρ",
+  sigma: "σ",
+  tau: "τ",
+  phi: "φ",
+  omega: "ω",
+  Delta: "Δ",
+  Sigma: "Σ",
+  Omega: "Ω",
+};
+
+export function cleanCardTitle(title: string): string {
+  let out = title.replace(/\$\$?/g, "");
+  out = out.replace(/\\\(|\\\)|\\\[|\\\]/g, "");
+  let previous = "";
+  while (previous !== out) {
+    previous = out;
+    out = out.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2");
+  }
+  out = out.replace(/\\([A-Za-z]+)/g, (_, name: string) => TITLE_SYMBOLS[name] ?? "");
+  out = out.replace(/\\[ ,;:!]/g, "");
+  out = out.replace(/[{}]/g, "");
+  out = out.replace(/√\s+/g, "√");
+  out = out.replace(/\s+/g, " ").trim();
+  return out === "" ? title.trim() : out;
+}
