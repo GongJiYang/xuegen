@@ -60,14 +60,15 @@ describe("materialSplitPrompt", () => {
     expect(prompt.user).toContain('"level"');
     expect(prompt.user).toContain('"from"');
     expect(prompt.user).toContain("3–12");
+    expect(prompt.user).toContain("level 只能是 1、2 或 3");
     expect(prompt.user).toContain("不翻译");
   });
 });
 
 describe("parseSplitSections", () => {
-  it("accepts ordered sections with levels 1 and 2", () => {
+  it("accepts ordered sections with levels 1, 2 and 3", () => {
     const parsed = parseSplitSections(
-      '{"sections":[{"title":"Ch1","level":1,"from":1},{"title":"Sec 1.1","level":2,"from":3}]}',
+      '{"sections":[{"title":"Ch1","level":1,"from":1},{"title":"Sec 1.1","level":2,"from":3},{"title":"Sub 1.1.1","level":3,"from":4}]}',
       10,
     );
     expect(parsed).toEqual({
@@ -75,6 +76,7 @@ describe("parseSplitSections", () => {
       items: [
         { title: "Ch1", level: 1, from: 1 },
         { title: "Sec 1.1", level: 2, from: 3 },
+        { title: "Sub 1.1.1", level: 3, from: 4 },
       ],
     });
   });
@@ -87,7 +89,7 @@ describe("parseSplitSections", () => {
       ok: false,
       reason: expect.stringContaining("标题"),
     });
-    expect(parseSplitSections('{"sections":[{"title":"A","level":3,"from":1}]}', 10)).toMatchObject({
+    expect(parseSplitSections('{"sections":[{"title":"A","level":4,"from":1}]}', 10)).toMatchObject({
       ok: false,
       reason: expect.stringContaining("level"),
     });
@@ -113,12 +115,14 @@ describe("buildSplitSections", () => {
     const two = buildSplitSections(pdfMaterial(), [
       { title: "Ch1", level: 1, from: 1 },
       { title: "Sec", level: 2, from: 4 },
+      { title: "Sub", level: 3, from: 5 },
       { title: "Ch2", level: 1, from: 8 },
     ]);
     expect(two).toEqual([
       { id: "s1", level: 1, title: "Ch1", from: 1, to: 7 },
       { id: "s2", level: 2, title: "Sec", from: 4, to: 7 },
-      { id: "s3", level: 1, title: "Ch2", from: 8, to: 12 },
+      { id: "s3", level: 3, title: "Sub", from: 5, to: 7 },
+      { id: "s4", level: 1, title: "Ch2", from: 8, to: 12 },
     ]);
     const one = buildSplitSections(pdfMaterial(), [{ title: "Only", level: 1, from: 3 }]);
     expect(one).toEqual([{ id: "s1", level: 1, title: "Only", from: 3, to: 12 }]);

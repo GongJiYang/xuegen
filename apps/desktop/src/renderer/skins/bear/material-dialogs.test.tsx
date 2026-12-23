@@ -59,11 +59,45 @@ describe("ShelfPickerDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("writes 学房里还没有资料 when there are no choices", async () => {
+  it("writes 学房里还没有资料 when there are no choices, disables submit and says 放进来", async () => {
     clientMock.data.mockResolvedValue({ ok: true, data: [] });
     render(<ShelfPickerDialog open onClose={vi.fn()} onPlace={vi.fn()} />);
     expect(await screen.findByText(canvasStrings.shelfEmpty)).toBeTruthy();
-    expect((screen.getByRole("button", { name: canvasStrings.shelfSubmit(0) }) as HTMLButtonElement).disabled).toBe(true);
+    const submit = screen.getByRole("button", { name: "放进来" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+  });
+
+  it("focuses the search input when opened", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: CHOICES });
+    render(<ShelfPickerDialog open onClose={vi.fn()} onPlace={vi.fn()} />);
+    await screen.findByText("Book A");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(canvasStrings.shelfSearch)));
+  });
+
+  it("shows only the 10 most recent files until searched", async () => {
+    const files: MaterialChoice[] = Array.from({ length: 12 }, (_, index) => ({
+      kind: "file",
+      title: `File ${index + 1}`,
+      subtitle: `raw/articles/f${index + 1}.md`,
+      source: { file: `raw/articles/f${index + 1}.md` },
+    }));
+    clientMock.data.mockResolvedValue({ ok: true, data: files });
+    render(<ShelfPickerDialog open onClose={vi.fn()} onPlace={vi.fn()} />);
+    await screen.findByText("File 1");
+    expect(screen.getByText("File 10")).toBeTruthy();
+    expect(screen.queryByText("File 11")).toBeNull();
+    await userEvent.type(screen.getByLabelText(canvasStrings.shelfSearch), "File 12");
+    expect(screen.getByText("File 12")).toBeTruthy();
+  });
+
+  it("renders compact rows with separators instead of cards", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: CHOICES });
+    render(<ShelfPickerDialog open onClose={vi.fn()} onPlace={vi.fn()} />);
+    await screen.findByText("Book A");
+    const row = screen.getByRole("checkbox", { name: /Book A/ });
+    expect(row.className).not.toContain("bear-card");
+    expect(row.querySelector("b")?.textContent).toBe("Book A");
+    expect(row.querySelector("small")?.textContent).toContain("math");
   });
 
   it("shows a failure reason when choices cannot be read", async () => {
@@ -74,11 +108,12 @@ describe("ShelfPickerDialog", () => {
 });
 
 describe("UrlDialog", () => {
-  it("submits on Enter and closes on success", async () => {
+  it("focuses the url input when opened, submits on Enter and closes on success", async () => {
     const onPlace = vi.fn(async () => ({ ok: true as const }));
     const onClose = vi.fn();
     render(<UrlDialog open onClose={onClose} onPlace={onPlace} />);
     const input = screen.getByPlaceholderText(canvasStrings.urlPlaceholder);
+    await waitFor(() => expect(document.activeElement).toBe(input));
     await userEvent.type(input, "https://example.com/a{Enter}");
     await waitFor(() => expect(onPlace).toHaveBeenCalledWith({ url: "https://example.com/a" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());

@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import { useRef, type JSX } from "react";
 import {
   Content as DropdownMenuContent,
   Item as DropdownMenuItem,
@@ -48,14 +48,28 @@ export function CanvasMaterialMenu({
   onFromShelf: () => void;
   onPasteUrl: () => void;
 }): JSX.Element {
+  const openedDialogRef = useRef(false);
+  const pick = (action: () => void): void => {
+    openedDialogRef.current = true;
+    action();
+  };
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger className="bear-float-btn">{canvasStrings.addMaterialMenu}</DropdownMenuTrigger>
       <DropdownMenuPortal>
-        <DropdownMenuContent className="bear-menu" align="end" sideOffset={6}>
-          <DropdownMenuItem onSelect={onFromComputer}>{canvasStrings.fromComputer}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onFromShelf}>{canvasStrings.fromShelf}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onPasteUrl}>{canvasStrings.pasteUrl}</DropdownMenuItem>
+        <DropdownMenuContent
+          className="bear-menu"
+          align="end"
+          sideOffset={6}
+          onCloseAutoFocus={(event) => {
+            if (!openedDialogRef.current) return;
+            openedDialogRef.current = false;
+            event.preventDefault();
+          }}
+        >
+          <DropdownMenuItem onSelect={() => pick(onFromComputer)}>{canvasStrings.fromComputer}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => pick(onFromShelf)}>{canvasStrings.fromShelf}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => pick(onPasteUrl)}>{canvasStrings.pasteUrl}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuPortal>
     </DropdownMenu>

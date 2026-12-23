@@ -3,6 +3,7 @@ import type { CanvasNote } from "@shared/lesson-canvas.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { makeCanvasNote } from "../../core/lesson-canvas/new-note.js";
 import { toWorld, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { isInteractiveTarget } from "./canvas-events.js";
 
 const BLOCKED = [
   ".bear-node",
@@ -41,7 +42,8 @@ export function useCanvasDoubleClick({
     if (element === null) return;
     const onDoubleClick = (event: MouseEvent): void => {
       const target = event.target;
-      if (!(target instanceof Element)) return;
+      if (!(target instanceof Element) || !element.contains(target)) return;
+      if (isInteractiveTarget(target)) return;
       if (target.closest(BLOCKED) !== null) return;
       const frame = element.getBoundingClientRect();
       const point = toWorld(getView(), {

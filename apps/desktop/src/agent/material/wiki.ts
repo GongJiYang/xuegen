@@ -123,6 +123,25 @@ export function shelfPages(vault: string): ShelfPage[] {
     .filter((page): page is ShelfPage => page !== null);
 }
 
+export function subjectTitles(vault: string): Record<string, string> {
+  const dir = join(vault, "wiki", "subjects");
+  const out: Record<string, string> = {};
+  for (const name of markdownFiles(dir)) {
+    const slug = basename(name, ".md");
+    let text: string;
+    try {
+      text = readFileSync(join(dir, name), "utf8");
+    } catch {
+      continue;
+    }
+    const heading = /^#\s+(.+)$/m.exec(text)?.[1]?.trim() ?? "";
+    const frontmatter = parseFrontmatter(text);
+    const title = heading !== "" ? heading : (frontmatter.title ?? "");
+    if (title !== "") out[slug] = title;
+  }
+  return out;
+}
+
 export interface PaperPage {
   slug: string;
   title: string;

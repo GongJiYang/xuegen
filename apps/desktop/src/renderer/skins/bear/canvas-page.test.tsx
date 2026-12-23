@@ -713,7 +713,7 @@ describe("CanvasPage 放资料", () => {
     await waitFor(() => expect(container.querySelector(".bear-mat-placeholder")).toBeNull());
   });
 
-  it("拖文件进来画一圈边，松手位置换算成画布坐标，多个依次往下错开 40px", async () => {
+  it("拖文件进来画一圈边，松手位置换算成画布坐标，多个向右排开", async () => {
     docs.set("a", makeDoc("", []));
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 10, y: 20, scale: 2 }));
     const pending: Array<{ request: Record<string, unknown>; resolve: (value: unknown) => void }> = [];
@@ -747,8 +747,8 @@ describe("CanvasPage 放资料", () => {
     });
     expect(pending[1]?.request).toMatchObject({
       source: { path: "/tmp/B.pdf" },
-      x: 100,
-      y: 90,
+      x: 444,
+      y: 50,
     });
     expect(container.querySelectorAll(".bear-mat-placeholder")).toHaveLength(2);
     docs.set("a", makeDoc("", [
@@ -800,6 +800,69 @@ describe("CanvasPage 放资料", () => {
     expect(patchCalls).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.materialDismiss }));
     expect(container.querySelector(".bear-mat-placeholder")).toBeNull();
+  });
+
+  it("鼠标点空画布按钮、菜单项和弹框不会拖画布或捕获指针", async () => {
+    docs.set("a", makeDoc("", [node("n1", { text: "甲" })]));
+    materialChoices = [{ kind: "book", title: "Book A", subtitle: "数学", source: { shelf: "book-a" } }];
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const capture = vi.fn();
+    Object.defineProperty(canvas, "setPointerCapture", { value: capture, configurable: true });
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.addMaterialMenu }));
+    const shelfItem = await screen.findByRole("menuitem", { name: canvasStrings.fromShelf });
+    fireEvent.pointerDown(shelfItem, { button: 0, pointerId: 7 });
+    expect(capture).not.toHaveBeenCalled();
+    await userEvent.click(shelfItem);
+    const search = await screen.findByLabelText(canvasStrings.shelfSearch);
+    await waitFor(() => expect(document.activeElement).toBe(search));
+    const checkbox = screen.getAllByRole("checkbox")[0]!;
+    fireEvent.pointerDown(checkbox, { button: 0, pointerId: 8 });
+    expect(capture).not.toHaveBeenCalled();
+    expect(canvas.hasAttribute("data-panning")).toBe(false);
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("弹框里双击、滚轮和 Backspace 不影响画布", async () => {
+    docs.set("a", makeDoc("", [node("n1", { text: "甲" })]));
+    materialChoices = [{ kind: "book", title: "Book A", subtitle: "数学", source: { shelf: "book-a" } }];
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="n1"] .bear-node-head')!);
+    const beforeView = window.localStorage.getItem("xuegen.canvas.view.a");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.addMaterialMenu }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.fromShelf }));
+    const checkbox = await screen.findByRole("checkbox", { name: /Book A/ });
+    fireEvent.doubleClick(checkbox, { clientX: 20, clientY: 20 });
+    fireEvent.wheel(checkbox, { deltaY: 120, deltaX: 30 });
+    fireEvent.keyDown(checkbox, { key: "Backspace" });
+    expect(patchCalls.some((call) => (call.patch.addNodes ?? []).length > 0)).toBe(false);
+    expect(window.localStorage.getItem("xuegen.canvas.view.a")).toBe(beforeView);
+    expect(docs.get("a")?.nodes.some((entry) => entry.id === "n1")).toBe(true);
+  });
+
+  it("拖落点已有节点时往右找空位", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 100, y: 50, width: 340, height: 200, text: "甲" })]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const pending: Array<{ request: Record<string, unknown>; resolve: (value: unknown) => void }> = [];
+    addMaterialImpl = vi.fn(
+      (request: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          pending.push({ request, resolve });
+        }),
+    );
+    clientMock.pathForFile.mockImplementation((file: File) => `/tmp/${file.name}`);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 150, clientY: 80 });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: { types: ["Files"], files: [new File(["a"], "A.pdf")] },
+    });
+    canvas.dispatchEvent(drop);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(pending[0]?.request).toMatchObject({ x: 150 + 344, y: 80 });
   });
 
   it("从学房选弹框勾多份后放到画布上", async () => {

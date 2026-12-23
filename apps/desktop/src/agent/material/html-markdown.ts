@@ -104,6 +104,32 @@ function cleanLines(text: string): string {
     .trim();
 }
 
+function tableToMarkdown(tableHtml: string): string {
+  const rows: string[] = [];
+  for (const row of tableHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)) {
+    const cells: string[] = [];
+    for (const cell of (row[1] ?? "").matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]\s*>/gi)) {
+      const text = cleanText(cell[1] ?? "");
+      if (text !== "") cells.push(text);
+    }
+    if (cells.length === 0) continue;
+    rows.push(cells.length === 1 ? (cells[0] ?? "") : cells.join(" | "));
+  }
+  return rows.length === 0 ? "\n\n" : `\n\n${rows.join("\n")}\n\n`;
+}
+
+function dropRepeatedTitle(markdown: string, title: string): string {
+  const needle = title.replace(/\s+/g, " ").trim();
+  if (needle === "") return markdown;
+  const lines = markdown.split("\n");
+  const index = lines.findIndex((line) => line.trim() !== "");
+  if (index === -1) return markdown;
+  const first = (lines[index] ?? "").trim().replace(/^#{1,6}\s+/, "").trim();
+  if (first !== needle) return markdown;
+  lines.splice(index, 1);
+  return lines.join("\n").replace(/^\n+/, "");
+}
+
 export function htmlToMarkdown(html: string, baseUrl?: string): { title: string; markdown: string } {
   const title = extractHtmlTitle(html);
   let content = html.replace(/<!--[\s\S]*?-->/g, " ");
@@ -148,6 +174,7 @@ export function htmlToMarkdown(html: string, baseUrl?: string): { title: string;
   content = content.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attrs: string, body: string) => {
     const href = resolveHref(attributeOf(attrs ?? "", "href"), baseUrl);
     const label = cleanText(body ?? "");
+    if (label === "") return "";
     if (href === "" || /^javascript:/i.test(href)) return label;
     return `[${label}](${href})`;
   });
@@ -155,6 +182,9 @@ export function htmlToMarkdown(html: string, baseUrl?: string): { title: string;
     const hashes = "#".repeat(Number(level));
     return `\n\n${hashes} ${cleanText(body ?? "")}\n\n`;
   });
+  content = content.replace(/<table\b[^>]*>([\s\S]*?)<\/table\s*>/gi, (_match, body: string) =>
+    tableToMarkdown(body ?? ""),
+  );
   content = content
     .replace(/<tr\b[^>]*>/gi, "\n")
     .replace(/<\/tr\s*>/gi, "\n")
@@ -177,5 +207,6 @@ export function htmlToMarkdown(html: string, baseUrl?: string): { title: string;
   content = content.replace(/\uE000MATH(\d+)\uE001/g, (_match, index: string) => math[Number(index)] ?? "");
   content = content.replace(/\uE000BLOCK(\d+)\uE001/g, (_match, index: string) => blocks[Number(index)] ?? "");
   content = content.replace(/\uE000CODE(\d+)\uE001/g, (_match, index: string) => inlineCode[Number(index)] ?? "");
-  return { title, markdown: cleanLines(content) };
+  const markdown = dropRepeatedTitle(cleanLines(content), title);
+  return { title, markdown };
 }

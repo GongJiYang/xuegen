@@ -1,16 +1,14 @@
 import { execFile } from "node:child_process";
 import { posix } from "node:path";
-import type { MaterialSection, OutlineItem } from "../../shared/material.js";
+import { cleanMaterialTitle, type MaterialSection, type OutlineItem } from "../../shared/material.js";
 import type { RunExecFile } from "../tools/run-script.js";
 import type { MaterialOutline } from "./outline.js";
 import { fileNameTitle } from "./file-title.js";
 import { runCommand } from "./exec.js";
 import { cleanMarkupText, parseAttributes } from "./xml.js";
 
-const TITLE_LIMIT = 120;
-
 function cleanTitle(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, TITLE_LIMIT);
+  return cleanMaterialTitle(value);
 }
 
 async function unzipEntry(
@@ -35,14 +33,15 @@ function sectionsFromItems(items: OutlineItem[], baseFile: string): MaterialSect
   const seen = new Set<string>();
   const sections: MaterialSection[] = [];
   for (const item of items) {
-    if (item.level < 1 || item.level > 2) continue;
+    if (item.level < 1 || item.level > 3) continue;
     const title = cleanTitle(item.title);
     const href = resolveHref(baseFile, item.href ?? "");
     if (title === "" || href === "") continue;
     const key = `${href}\u0000${title}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    sections.push({ id: `s${sections.length + 1}`, level: item.level === 1 ? 1 : 2, title, href });
+    const level: 1 | 2 | 3 = item.level === 1 ? 1 : item.level === 2 ? 2 : 3;
+    sections.push({ id: `s${sections.length + 1}`, level, title, href });
   }
   return sections;
 }
@@ -71,7 +70,7 @@ export function parseEpubNav(html: string): OutlineItem[] {
       depth = Math.max(0, depth - 1);
       continue;
     }
-    if (depth > 2) continue;
+    if (depth > 3) continue;
     const attrs = parseAttributes(match[1] ?? "");
     const href = attrs.href ?? "";
     if (href === "") continue;
@@ -107,7 +106,7 @@ export function parseEpubNcx(xml: string): OutlineItem[] {
     if (attrs.src !== undefined) current.href = attrs.src;
   }
   return items
-    .filter((item) => item.level <= 2 && item.title !== "" && item.href !== "")
+    .filter((item) => item.level <= 3 && item.title !== "" && item.href !== "")
     .map((item) => ({ level: item.level, title: item.title, href: item.href }));
 }
 

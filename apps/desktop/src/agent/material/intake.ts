@@ -5,6 +5,7 @@ import { copyFile, mkdir, readdir, realpath, rename, stat, unlink } from "node:f
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { compareText } from "../../shared/text-order.js";
 import type { RunExecFile } from "../tools/run-script.js";
+import { fileNameTitle } from "./file-title.js";
 import { readPdfInfo } from "./outline.js";
 import { matchPaperPage, matchShelfPage } from "./wiki.js";
 
@@ -15,6 +16,7 @@ export interface IntakeOptions {
 
 export interface IntakeResult {
   file: string;
+  originalTitle?: string;
   shelf?: string;
   title?: string;
   author?: string;
@@ -192,7 +194,7 @@ export async function intakeFile(
       file = target.rel;
     }
   }
-  const result: IntakeResult = { file };
+  const result: IntakeResult = { file, originalTitle: fileNameTitle(sourcePath) };
   const shelf = matchShelfPage(vault, file);
   if (shelf !== null) {
     result.shelf = shelf.slug;

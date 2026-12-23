@@ -1,5 +1,6 @@
 import { useCallback, type RefObject } from "react";
 import * as client from "../../core/client.js";
+import type { PlacementRect } from "../../core/canvas/material-placement.js";
 import { requestMaterialSplit } from "../../core/canvas/material-split-request.js";
 import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { useCanvasMaterialAdd, type MaterialAddController } from "./canvas-material-add.js";
@@ -15,14 +16,16 @@ export function useCanvasPageMaterial({
   getView,
   reload,
   showToast,
+  obstacles,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
   reload: () => void;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
+  obstacles: readonly PlacementRect[];
 }): CanvasPageMaterialController {
-  const controller = useCanvasMaterialAdd({ canvasId, viewportRef, getView, reload });
+  const controller = useCanvasMaterialAdd({ canvasId, viewportRef, getView, reload, obstacles });
 
   const openMaterial = useCallback(
     (file: string): void => {

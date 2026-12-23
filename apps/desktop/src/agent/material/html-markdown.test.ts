@@ -46,4 +46,30 @@ describe("htmlToMarkdown", () => {
   it("extracts a fallback title from h1", () => {
     expect(extractHtmlTitle("<html><body><h1>Heading <em>One</em></h1></body></html>")).toBe("Heading One");
   });
+
+  it("drops empty links, empty table rows and turns single-cell rows into paragraphs", () => {
+    const html = `<html><head><title>Tables</title></head><body><article>
+      <p>Before <a href="https://example.com/empty"></a> after.</p>
+      <table>
+        <tr><td><a href="https://example.com/empty"></a></td><td></td></tr>
+        <tr><td>Only cell</td></tr>
+        <tr><td>A</td><td>B</td></tr>
+      </table>
+    </article></body></html>`;
+    const converted = htmlToMarkdown(html, "https://example.com/tables");
+    expect(converted.markdown).not.toContain("[](");
+    expect(converted.markdown).not.toMatch(/^\s*\|/m);
+    expect(converted.markdown).toContain("Before after.");
+    expect(converted.markdown).toContain("Only cell");
+    expect(converted.markdown).not.toContain("Only cell |");
+    expect(converted.markdown).toContain("A | B");
+  });
+
+  it("keeps a title only once when the body starts with the same heading", () => {
+    const html = `<html><head><title>Same Title</title></head><body><article><h1>Same Title</h1><p>Body text</p></article></body></html>`;
+    const converted = htmlToMarkdown(html, "https://example.com/same");
+    expect(converted.title).toBe("Same Title");
+    expect(converted.markdown).not.toContain("# Same Title");
+    expect(converted.markdown).toContain("Body text");
+  });
 });

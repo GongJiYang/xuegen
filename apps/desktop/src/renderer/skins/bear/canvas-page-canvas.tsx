@@ -60,6 +60,7 @@ export function CanvasPageCanvas({
     () => new Map(doc.nodes.map((node) => [node.id, { x: node.x, y: node.y }])),
     [doc],
   );
+  const obstacles = useMemo(() => doc.nodes.map((node) => ({ x: node.x, y: node.y, w: node.width, h: node.height })), [doc]);
 
   useEffect(() => {
     if (initialisedRef.current) return;
@@ -105,6 +106,7 @@ export function CanvasPageCanvas({
     getView: live.get,
     reload,
     showToast,
+    obstacles,
   });
 
   const { title, dispatch, removeNode, onNewNote, saveTitle } = useCanvasPageActions({

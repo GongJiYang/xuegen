@@ -44,7 +44,7 @@ export const canvasStrings = {
   shelfNoMatch: "没有匹配的资料",
   shelfLoading: "读取中",
   shelfFailed: (reason: string): string => `资料列表读不出来：${reason}`,
-  shelfSubmit: (count: number): string => `放 ${count} 份进来`,
+  shelfSubmit: (count: number): string => (count === 0 ? "放进来" : `放 ${count} 份进来`),
   urlDialogTitle: "贴网址",
   urlPlaceholder: "粘贴网址（http 或 https）",
   urlSubmit: "放进来",

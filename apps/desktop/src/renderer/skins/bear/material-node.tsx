@@ -1,10 +1,11 @@
-import { memo, useEffect, useRef, useState, type JSX } from "react";
+import { Fragment, memo, useEffect, useRef, useState, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import type { MaterialSection } from "@shared/material.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import {
   materialKindOf,
+  materialMeta,
   materialOf,
   sameMaterialXuegen,
   sectionGroups,
@@ -23,6 +24,45 @@ export interface MaterialNodeProps {
   color: CanvasColor | null;
   onOpen: (file: string) => void;
   onSplit: (nodeId: string) => Promise<MaterialSplitOutcome>;
+}
+
+function SectionRow({
+  section,
+  hasChildren,
+  open,
+  onToggle,
+  format,
+}: {
+  section: MaterialSection;
+  hasChildren: boolean;
+  open: boolean;
+  onToggle: () => void;
+  format: "pdf" | "epub" | "md";
+}): JSX.Element {
+  const range = sectionRange(section, format);
+  return (
+    <div className="bear-mat-sec" data-level={String(section.level)}>
+      {hasChildren ? (
+        <button
+          type="button"
+          className="bear-mat-tri"
+          aria-expanded={open}
+          aria-label={
+            open
+              ? canvasStrings.collapseSection(section.title)
+              : canvasStrings.expandSection(section.title)
+          }
+          onClick={onToggle}
+        >
+          {open ? "▾" : "▸"}
+        </button>
+      ) : (
+        <span className="bear-mat-tri-gap" aria-hidden="true" />
+      )}
+      <span className="bear-mat-sec-title">{section.title}</span>
+      {range !== null && <span className="bear-mat-range">{range}</span>}
+    </div>
+  );
 }
 
 function MaterialSections({
@@ -59,38 +99,57 @@ function MaterialSections({
     <div className="bear-mat-list" ref={listRef}>
       {groups.map((group) => {
         const open = expanded.has(group.top.id);
-        const range = sectionRange(group.top, format);
+        const topChildren = group.subchildren[group.top.id] ?? [];
+        const hasChildren = group.children.length > 0 || topChildren.length > 0;
         return (
           <div key={group.top.id} className="bear-mat-group">
-            <div className="bear-mat-sec" data-level="1">
-              {group.children.length > 0 ? (
-                <button
-                  type="button"
-                  className="bear-mat-tri"
-                  aria-expanded={open}
-                  aria-label={
-                    open
-                      ? canvasStrings.collapseSection(group.top.title)
-                      : canvasStrings.expandSection(group.top.title)
-                  }
-                  onClick={() => toggle(group.top.id)}
-                >
-                  {open ? "▾" : "▸"}
-                </button>
-              ) : null}
-              <span className="bear-mat-sec-title">{group.top.title}</span>
-              {range !== null && <span className="bear-mat-range">{range}</span>}
-            </div>
-            {open &&
-              group.children.map((child) => {
-                const childRange = sectionRange(child, format);
-                return (
-                  <div key={child.id} className="bear-mat-sec" data-level="2">
-                    <span className="bear-mat-sec-title">{child.title}</span>
-                    {childRange !== null && <span className="bear-mat-range">{childRange}</span>}
-                  </div>
-                );
-              })}
+            <SectionRow
+              section={group.top}
+              hasChildren={hasChildren}
+              open={open}
+              onToggle={() => toggle(group.top.id)}
+              format={format}
+            />
+            {open && (
+              <>
+                {group.children.map((child) => {
+                  const sub = group.subchildren[child.id] ?? [];
+                  const childOpen = expanded.has(child.id);
+                  return (
+                    <Fragment key={child.id}>
+                      <SectionRow
+                        section={child}
+                        hasChildren={sub.length > 0}
+                        open={childOpen}
+                        onToggle={() => toggle(child.id)}
+                        format={format}
+                      />
+                      {childOpen &&
+                        sub.map((grand) => (
+                          <SectionRow
+                            key={grand.id}
+                            section={grand}
+                            hasChildren={false}
+                            open={false}
+                            onToggle={() => undefined}
+                            format={format}
+                          />
+                        ))}
+                    </Fragment>
+                  );
+                })}
+                {topChildren.map((grand) => (
+                  <SectionRow
+                    key={grand.id}
+                    section={grand}
+                    hasChildren={false}
+                    open={false}
+                    onToggle={() => undefined}
+                    format={format}
+                  />
+                ))}
+              </>
+            )}
           </div>
         );
       })}
@@ -105,10 +164,7 @@ function MaterialNodeView({ node, selected, color, onOpen, onSplit }: MaterialNo
 
   if (material === null) return null;
   const kind = materialKindOf(material);
-  const meta =
-    material.pages === undefined
-      ? canvasStrings.materialMetaSections(material.sections.length)
-      : canvasStrings.materialMetaPages(material.sections.length, material.pages);
+  const meta = materialMeta(material);
 
   const split = (): void => {
     if (splitting) return;

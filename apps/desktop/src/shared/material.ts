@@ -6,7 +6,7 @@ export type MaterialStatus = "ready" | "needs-model" | "no-text";
 
 export interface MaterialSection {
   id: string;
-  level: 1 | 2;
+  level: 1 | 2 | 3;
   title: string;
   from?: number;
   to?: number;
@@ -83,8 +83,30 @@ export const MATERIAL_TEXT_MAX_LINES = 60;
 export const MATERIAL_TITLE_MAX = 120;
 export const MATERIAL_SECTION_LIMIT = 400;
 
+export function cleanMaterialTitle(value: string): string {
+  return value
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(\p{N})\s+\./gu, "$1.")
+    .slice(0, MATERIAL_TITLE_MAX);
+}
+
 function cleanTitle(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, MATERIAL_TITLE_MAX);
+  return cleanMaterialTitle(value);
+}
+
+export function materialCanvasTitle(title: string): string {
+  const trimmed = title.replace(/\s+/g, " ").trim();
+  const chars = Array.from(trimmed);
+  const max = 80;
+  if (chars.length <= max) return trimmed;
+  const head = chars.slice(0, max - 1).join("");
+  const lastSpace = head.lastIndexOf(" ");
+  if (lastSpace > 0) {
+    const cut = head.slice(0, lastSpace).trimEnd();
+    if (cut !== "") return `${cut}…`;
+  }
+  return `${head.trimEnd()}…`;
 }
 
 function pageOf(item: OutlineItem): number | null {
@@ -92,13 +114,23 @@ function pageOf(item: OutlineItem): number | null {
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
+function trimToLimit(kept: { level: 1 | 2 | 3; title: string; page: number }[]): typeof kept {
+  let chosen = kept;
+  for (const deepest of [3, 2]) {
+    if (chosen.length <= MATERIAL_SECTION_LIMIT) break;
+    chosen = chosen.filter((item) => item.level < deepest);
+  }
+  if (chosen.length > MATERIAL_SECTION_LIMIT) chosen = chosen.slice(0, MATERIAL_SECTION_LIMIT);
+  return chosen;
+}
+
 export function outlineToSections(items: readonly OutlineItem[], pages: number): MaterialSection[] {
   if (!Number.isInteger(pages) || pages < 1) return [];
-  const kept: { level: 1 | 2; title: string; page: number }[] = [];
+  const kept: { level: 1 | 2 | 3; title: string; page: number }[] = [];
   const seen = new Set<string>();
   let lastPage = 0;
   for (const item of items) {
-    if (!(item.level <= 2)) continue;
+    if (!(item.level <= 3)) continue;
     const page = pageOf(item);
     if (page === null || page < 1 || page > pages) continue;
     if (page < lastPage) continue;
@@ -108,10 +140,11 @@ export function outlineToSections(items: readonly OutlineItem[], pages: number):
     if (seen.has(key)) continue;
     seen.add(key);
     lastPage = page;
-    kept.push({ level: item.level <= 1 ? 1 : 2, title, page });
+    const level: 1 | 2 | 3 = item.level <= 1 ? 1 : item.level === 2 ? 2 : 3;
+    kept.push({ level, title, page });
   }
   if (kept.length <= 1) return [];
-  const chosen = kept.length > MATERIAL_SECTION_LIMIT ? kept.filter((item) => item.level === 1) : kept;
+  const chosen = trimToLimit(kept);
   if (chosen.length <= 1) return [];
   return chosen.map((item, index) => {
     let to = pages;
@@ -133,7 +166,8 @@ export function materialText(title: string, sections: readonly MaterialSection[]
   const overflow = sections.length > maxSections;
   const visibleCount = overflow ? maxSections - 1 : sections.length;
   for (const section of sections.slice(0, visibleCount)) {
-    lines.push(`${section.level === 2 ? "  " : ""}- ${section.title}`);
+    const indent = section.level === 3 ? "    " : section.level === 2 ? "  " : "";
+    lines.push(`${indent}- ${section.title}`);
   }
   if (overflow) lines.push(`…还有 ${sections.length - visibleCount} 节`);
   return lines.join("\n");
@@ -152,8 +186,8 @@ export function buildMaterialNode(input: {
   return {
     id: input.id,
     type: "text",
-    x: input.x,
-    y: input.y,
+    x: Math.round(input.x),
+    y: Math.round(input.y),
     width: MATERIAL_WIDTH,
     height: materialHeight(input.xuegen.sections.length),
     text: materialText(input.xuegen.title, input.xuegen.sections),

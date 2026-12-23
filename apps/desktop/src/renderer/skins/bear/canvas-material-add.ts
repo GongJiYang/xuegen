@@ -10,6 +10,7 @@ import {
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { MaterialSource } from "@shared/material.js";
 import * as client from "../../core/client.js";
+import { placeMaterialPoints, type PlacementRect } from "../../core/canvas/material-placement.js";
 import { placeholderTitleOf } from "../../core/canvas/material-view.js";
 import { toWorld, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { MaterialPick } from "./material-dialogs.js";
@@ -61,11 +62,13 @@ export function useCanvasMaterialAdd({
   viewportRef,
   getView,
   reload,
+  obstacles,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
   reload: () => void;
+  obstacles: readonly PlacementRect[];
 }): MaterialAddController {
   const [placeholders, setPlaceholders] = useState<MaterialPlaceholder[]>([]);
   const [dialog, setDialog] = useState<MaterialDialogKind>("none");
@@ -135,11 +138,13 @@ export function useCanvasMaterialAdd({
 
   const placeItems = useCallback(
     (items: readonly { source: MaterialSource; title: string }[], start: CanvasPoint): void => {
+      const points = placeMaterialPoints(start, items.length, obstacles);
       items.forEach((item, index) => {
-        void placeOne(item.source, item.title, { x: start.x, y: start.y + index * 40 });
+        const point = points[index] ?? start;
+        void placeOne(item.source, item.title, point);
       });
     },
-    [placeOne],
+    [obstacles, placeOne],
   );
 
   const placeFiles = useCallback(

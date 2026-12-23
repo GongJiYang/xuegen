@@ -116,6 +116,80 @@ describe("canvas.addMaterial and material.choices", () => {
     expect((await readDoc(id)).nodes).toHaveLength(1);
   });
 
+  it("uses the original file name as title when a Chinese name is stored as material-hash", async () => {
+    const id = await createCanvas("");
+    const outside = join(base, "中文资料.md");
+    writeFileSync(outside, "正文第一行\n正文第二行", "utf8");
+    const result = await handleDataRequest({
+      kind: "canvas.addMaterial",
+      id,
+      source: { path: outside },
+      x: 10,
+      y: 20,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const doc = await readDoc(id);
+    expect(doc.nodes[0]?.xuegen).toMatchObject({ kind: "material", title: "中文资料" });
+    expect(doc.xuegen.title).toBe("中文资料");
+  });
+
+  it("uses this intake's original name when an existing material- file has the same content", async () => {
+    const id = await createCanvas("");
+    const existing = touch("raw/articles/material-deadbeef.md", "# Old Heading\n\nsame body");
+    const outside = join(base, "新来的名字.md");
+    writeFileSync(outside, readFileSync(existing, "utf8"), "utf8");
+    const result = await handleDataRequest({
+      kind: "canvas.addMaterial",
+      id,
+      source: { path: outside },
+      x: 0,
+      y: 0,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const doc = await readDoc(id);
+    expect(doc.nodes[0]?.xuegen).toMatchObject({ title: "新来的名字", file: "raw/articles/material-deadbeef.md" });
+  });
+
+  it("rounds coordinates before writing the canvas file", async () => {
+    const id = await createCanvas("");
+    const file = touch("raw/articles/round.md", "# Round\nbody");
+    const result = await handleDataRequest({
+      kind: "canvas.addMaterial",
+      id,
+      source: { file: "raw/articles/round.md" },
+      x: 12.7,
+      y: -3.2,
+    });
+    expect(result.ok).toBe(true);
+    const doc = await readDoc(id);
+    expect(doc.nodes[0]).toMatchObject({ x: 13, y: -3 });
+    expect(readFileSync(file, "utf8")).toBe("# Round\nbody");
+  });
+
+  it("uses the whole title up to 80 characters with a word-boundary ellipsis", async () => {
+    const id = await createCanvas("");
+    const title =
+      "Understanding Distributed Systems and Consensus Protocols in Modern Computer Networks with Fault Tolerance";
+    const file = touch("raw/articles/long-title.md", `# ${title}\nbody`);
+    const result = await handleDataRequest({
+      kind: "canvas.addMaterial",
+      id,
+      source: { file: "raw/articles/long-title.md" },
+      x: 0,
+      y: 0,
+    });
+    expect(result.ok).toBe(true);
+    const doc = await readDoc(id);
+    const canvasTitle = doc.xuegen.title;
+    expect(Array.from(canvasTitle).length).toBeLessThanOrEqual(80);
+    expect(canvasTitle.endsWith("…")).toBe(true);
+    expect(title.startsWith(canvasTitle.slice(0, -1))).toBe(true);
+    expect(title.charAt(canvasTitle.length - 1)).toBe(" ");
+    expect(readFileSync(file, "utf8")).toBe(`# ${title}\nbody`);
+  });
+
   it("keeps a non-empty canvas title", async () => {
     const id = await createCanvas("Keep Me");
     const file = touch("raw/articles/a.md", "# Other Title\nbody");
@@ -185,6 +259,7 @@ describe("canvas.addMaterial and material.choices", () => {
     touch("raw/books/a.pdf", "pdf");
     touch("raw/papers/p.pdf", "pdf");
     touch("raw/articles/unreg.md", "# Unreg\n");
+    touch("wiki/subjects/math.md", "# 数学\n\n## Materials\n");
     touch(
       "wiki/shelf/book-a.md",
       [
@@ -218,9 +293,9 @@ describe("canvas.addMaterial and material.choices", () => {
     if (!result.ok) return;
     const choices = result.data as MaterialChoice[];
     const book = choices.find((item) => item.kind === "book" && "shelf" in item.source && item.source.shelf === "book-a");
-    expect(book).toMatchObject({ kind: "book", title: "Book A", source: { shelf: "book-a" } });
-    expect(book?.subtitle).toContain("math");
-    expect(book?.subtitle).toContain("有文件");
+    expect(book).toMatchObject({ kind: "book", title: "Book A", source: { shelf: "book-a" }, subtitle: "数学" });
+    expect(book?.subtitle).not.toContain("有文件");
+    expect(book?.subtitle).not.toContain("未分科目");
     expect(book?.missing).toBeUndefined();
     const missing = choices.find((item) => item.kind === "book" && "shelf" in item.source && item.source.shelf === "book-missing");
     expect(missing).toMatchObject({ kind: "book", title: "Missing Book", missing: true, source: { shelf: "book-missing" } });
@@ -228,6 +303,20 @@ describe("canvas.addMaterial and material.choices", () => {
     expect(paper).toMatchObject({ kind: "paper", title: "Paper One", source: { file: "raw/papers/p.pdf" } });
     const files = choices.filter((item) => item.kind === "file");
     expect(files.map((item) => item.source)).toEqual([{ file: "raw/articles/unreg.md" }]);
+  });
+
+  it("omits the subject subtitle when a book has no subject", async () => {
+    touch("raw/books/none.pdf", "pdf");
+    touch(
+      "wiki/shelf/no-subject.md",
+      ["---", "kind: book", 'title: "No Subject"', "file: raw/books/none.pdf", "---"].join("\n"),
+    );
+    const result = await handleDataRequest({ kind: "material.choices" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const book = (result.data as MaterialChoice[]).find((item) => item.kind === "book" && "shelf" in item.source && item.source.shelf === "no-subject");
+    expect(book?.subtitle).toBe("");
+    expect(book?.subtitle).not.toContain("未分科目");
   });
 
   it("caps unregistered raw files at 200, newest first", async () => {

@@ -89,11 +89,12 @@ describe("intakeFile copying and dedupe", () => {
     expect(second.file).toBe("raw/articles/paper-2.md");
   });
 
-  it("uses material-<sha8> when the name has no English letters or digits", async () => {
+  it("uses material-<sha8> when the name has no English letters or digits and carries the original title", async () => {
     const content = "中文内容";
     const result = await intakeFile(vault, source("数学笔记.md", content));
     const hash = createHash("sha256").update(content).digest("hex").slice(0, 8);
     expect(result.file).toBe(`raw/articles/material-${hash}.md`);
+    expect(result.originalTitle).toBe("数学笔记");
   });
 
   it("uses files already inside raw/ or clippings/ without copying", async () => {

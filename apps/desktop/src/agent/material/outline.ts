@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { outlineToSections, type MaterialFormat, type MaterialSection, type MaterialStatus, type OutlineItem } from "../../shared/material.js";
+import { cleanMaterialTitle, outlineToSections, type MaterialFormat, type MaterialSection, type MaterialStatus, type OutlineItem } from "../../shared/material.js";
 import type { RunExecFile } from "../tools/run-script.js";
 import { extractEpubOutline } from "./epub-outline.js";
 import { commandFailure, runPoppler } from "./exec.js";
@@ -25,7 +25,6 @@ export interface MaterialOutline {
 
 const OUTLINE_TOKEN = /<outline\b[^>]*>|<\/outline>|<item\b([^>]*)>([\s\S]*?)<\/item>/gi;
 const EXT_RE = /\.(pdf|epub|md|markdown|txt)$/i;
-const TITLE_LIMIT = 120;
 
 export function parsePdfOutline(xml: string): OutlineItem[] {
   const items: OutlineItem[] = [];
@@ -124,7 +123,7 @@ async function extractPdfOutline(filePath: string, exec: RunExecFile): Promise<M
 }
 
 function cleanMarkdownTitle(value: string): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, TITLE_LIMIT);
+  return cleanMaterialTitle(value);
 }
 
 export function parseMarkdownOutline(
@@ -135,14 +134,15 @@ export function parseMarkdownOutline(
   const lines = normalized.split("\n");
   if (normalized.endsWith("\n")) lines.pop();
   const total = Math.max(1, lines.length);
-  const headings: { level: 1 | 2; title: string; line: number }[] = [];
+  const headings: { level: 1 | 2 | 3; title: string; line: number }[] = [];
   let firstTitle: string | null = null;
   lines.forEach((line, index) => {
-    const match = /^(#{1,2})[ \t]+(.+?)\s*$/.exec(line);
+    const match = /^(#{1,3})[ \t]+(.+?)\s*$/.exec(line);
     if (match === null) return;
     const title = cleanMarkdownTitle(match[2] ?? "");
     if (title === "") return;
-    const level = (match[1]?.length ?? 1) === 1 ? 1 : 2;
+    const depth = match[1]?.length ?? 1;
+    const level: 1 | 2 | 3 = depth === 1 ? 1 : depth === 2 ? 2 : 3;
     if (level === 1 && firstTitle === null) firstTitle = title;
     headings.push({ level, title, line: index + 1 });
   });

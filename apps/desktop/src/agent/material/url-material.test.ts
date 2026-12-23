@@ -56,6 +56,7 @@ describe("canvas.addMaterial with a URL", () => {
     expect(file).toMatch(/^raw\/articles\/.+\.md$/);
     const content = readFileSync(join(vault, file), "utf8");
     expect(content.startsWith("# Example Article")).toBe(true);
+    expect(content.match(/^# Example Article$/gm)).toHaveLength(1);
     expect(content).toContain("原网址：https://example.com/post");
     expect(content).toContain("抓取日期：2026-12-22");
     expect(content).toContain("enough readable body text");

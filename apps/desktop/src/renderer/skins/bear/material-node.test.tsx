@@ -45,7 +45,7 @@ function renderNode(node: CanvasDocNode, over: Partial<Parameters<typeof Materia
 describe("MaterialNode", () => {
   it("shows kind, title, meta and page ranges, and keeps second level collapsed", async () => {
     const { container } = renderNode(materialNode());
-    expect(container.textContent).toContain("资料 · 书");
+    expect(container.textContent).toContain("资料 · 论文");
     expect(screen.getByText("CTM 第 4 章")).toBeTruthy();
     expect(screen.getByText("3 节 · 共 40 页")).toBeTruthy();
     expect(screen.getByText("Ch1")).toBeTruthy();
@@ -77,8 +77,14 @@ describe("MaterialNode", () => {
     expect(parentWheel).not.toHaveBeenCalled();
   });
 
-  it("labels paper, web and article kinds", () => {
-    const paper = renderNode(materialNode({ file: "raw/papers/p.pdf" }));
+  it("labels web md, epub, long pdf, short pdf and article kinds", () => {
+    const book = renderNode(materialNode({ file: "raw/books/b.pdf", pages: 61 }));
+    expect(book.container.textContent).toContain("资料 · 书");
+    book.unmount();
+    const epub = renderNode(materialNode({ file: "raw/books/b.epub", format: "epub", pages: undefined }));
+    expect(epub.container.textContent).toContain("资料 · 书");
+    epub.unmount();
+    const paper = renderNode(materialNode({ file: "raw/books/p.pdf", pages: 40 }));
     expect(paper.container.textContent).toContain("资料 · 论文");
     paper.unmount();
     const web = renderNode(materialNode({ file: "raw/articles/a.md", format: "md", url: "https://example.com/a" }));
@@ -110,9 +116,11 @@ describe("MaterialNode", () => {
     expect((screen.getByRole("button", { name: canvasStrings.materialSplit }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("no-text shows the scan message without a split button", () => {
-    renderNode(materialNode({ status: "no-text" }));
+  it("no-text shows only the page count and scan message without a split button", () => {
+    const { container } = renderNode(materialNode({ status: "no-text", pages: 316 }));
     expect(screen.getByText(canvasStrings.materialNoText)).toBeTruthy();
+    expect(screen.getByText("共 316 页")).toBeTruthy();
+    expect(container.textContent).not.toContain("1 节");
     expect(screen.queryByRole("button", { name: canvasStrings.materialSplit })).toBeNull();
   });
 
@@ -142,13 +150,27 @@ describe("MaterialNode", () => {
     ).toBe(false);
   });
 
-  it("renders sections with level two indented under expanded first level", () => {
+  it("renders three levels, lets second level expand, and aligns rows without a triangle", () => {
     const sections: MaterialSection[] = [
-      { id: "s1", level: 1, title: "Ch1", from: 1, to: 9 },
-      { id: "s2", level: 2, title: "Sec 1", from: 2, to: 4 },
+      { id: "s1", level: 1, title: "Part 1", from: 1, to: 20 },
+      { id: "s2", level: 2, title: "Ch1", from: 1, to: 10 },
+      { id: "s3", level: 3, title: "Sec 1.1", from: 2, to: 4 },
+      { id: "s4", level: 2, title: "Ch2", from: 11, to: 20 },
+      { id: "s5", level: 1, title: "Part 2", from: 21, to: 40 },
     ];
     const { container } = renderNode(materialNode({ sections }));
-    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") }));
-    expect(container.querySelectorAll(".bear-mat-sec[data-level=\"2\"]").length).toBe(1);
+    const partRows = container.querySelectorAll<HTMLElement>('.bear-mat-sec[data-level="1"]');
+    expect(partRows[0]?.querySelector(".bear-mat-tri")).not.toBeNull();
+    expect(partRows[1]?.querySelector(".bear-mat-tri-gap")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.expandSection("Part 1") }));
+    expect(container.querySelectorAll('.bear-mat-sec[data-level="2"]').length).toBe(2);
+    const secondTriangle = screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") });
+    expect(secondTriangle).toBeTruthy();
+    expect(container.querySelector('.bear-mat-sec[data-level="2"] .bear-mat-tri-gap')).not.toBeNull();
+    fireEvent.click(secondTriangle);
+    const sub = container.querySelector('.bear-mat-sec[data-level="3"]');
+    expect(sub?.textContent).toContain("Sec 1.1");
+    expect(sub?.querySelector(".bear-mat-tri-gap")).not.toBeNull();
+    expect(container.querySelectorAll(".bear-mat-sec .bear-mat-tri-gap").length).toBeGreaterThan(0);
   });
 });

@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   buildMaterialNode,
+  materialCanvasTitle,
   outlineToSections,
   type MaterialAddRequest,
   type MaterialAddResult,
@@ -15,6 +16,7 @@ import type { CanvasDoc, CanvasPatch } from "../../shared/canvas-doc.js";
 import type { RunExecFile } from "../tools/run-script.js";
 import { patchCanvas, readCanvas } from "../canvas-store.js";
 import { extractOutline } from "./outline.js";
+import { fileNameTitle } from "./file-title.js";
 import { intakeFile, type IntakeResult } from "./intake.js";
 import { readShelfPage, shelfTocItems, SLUG_RE } from "./wiki.js";
 import { prepareUrlMaterial, type UrlMaterialOptions } from "./url-material.js";
@@ -127,6 +129,16 @@ function xuegenOf(
   return xuegen;
 }
 
+function titleOf(vault: string, intake: IntakeResult, outlineTitle: string): string {
+  if (intake.title !== undefined) return intake.title;
+  if (intake.originalTitle === undefined) return outlineTitle;
+  const storedTitle = fileNameTitle(join(vault, intake.file));
+  if (outlineTitle === storedTitle || basename(intake.file).startsWith("material-")) {
+    return intake.originalTitle;
+  }
+  return outlineTitle;
+}
+
 export async function addMaterial(
   vault: string,
   request: MaterialAddRequest,
@@ -154,7 +166,7 @@ export async function addMaterial(
       }
     }
   }
-  const title = intake.title ?? outline.title;
+  const title = titleOf(vault, intake, outline.title);
   const nodeId = nextNodeId(doc);
   const node = buildMaterialNode({
     id: nodeId,
@@ -164,7 +176,7 @@ export async function addMaterial(
   });
   const patch: CanvasPatch = { addNodes: [node] };
   if (doc.xuegen.title.trim() === "") {
-    const canvasTitle = Array.from(title).slice(0, 40).join("");
+    const canvasTitle = materialCanvasTitle(title);
     if (canvasTitle !== "") patch.title = canvasTitle;
   }
   patchCanvas(vault, request.id, patch, options.now ?? new Date().toISOString());

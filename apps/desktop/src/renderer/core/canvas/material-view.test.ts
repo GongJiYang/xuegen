@@ -37,12 +37,14 @@ describe("material-view", () => {
     expect(materialOf(node({ text: "legacy" }))).toBeNull();
   });
 
-  it("labels kind by path then url then article", () => {
-    expect(materialKindOf(materialOf(node({ file: "raw/books/a.pdf", format: "pdf", title: "a" }))!)).toBe("book");
-    expect(materialKindOf(materialOf(node({ file: "raw/papers/a.pdf", format: "pdf", title: "a" }))!)).toBe("paper");
+  it("labels web md, epub, long PDF, short PDF and everything else", () => {
     expect(
       materialKindOf(materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a", url: "https://x" }))!),
     ).toBe("web");
+    expect(materialKindOf(materialOf(node({ file: "raw/books/a.epub", format: "epub", title: "a" }))!)).toBe("book");
+    expect(materialKindOf(materialOf(node({ file: "raw/books/a.pdf", format: "pdf", title: "a", pages: 61 }))!)).toBe("book");
+    expect(materialKindOf(materialOf(node({ file: "raw/books/a.pdf", format: "pdf", title: "a", pages: 60 }))!)).toBe("paper");
+    expect(materialKindOf(materialOf(node({ file: "raw/books/a.pdf", format: "pdf", title: "a" }))!)).toBe("paper");
     expect(materialKindOf(materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a" }))!)).toBe("article");
   });
 
@@ -51,17 +53,21 @@ describe("material-view", () => {
     expect(materialMeta(withPages)).toBe("2 节 · 共 20 页");
     const noPages = materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a", sections: [{ id: "s1", level: 1, title: "A" }] }))!;
     expect(materialMeta(noPages)).toBe("1 节");
+    const noText = materialOf(node({ file: "raw/books/scan.pdf", format: "pdf", title: "Scan", pages: 316, status: "no-text", sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 316 }] }))!;
+    expect(materialMeta(noText)).toBe("共 316 页");
   });
 
-  it("groups sections into first level with second-level children", () => {
+  it("groups three levels, attaching third-level sections to their second-level parent", () => {
     const groups = sectionGroups([
       { id: "s1", level: 1, title: "Ch1", from: 1, to: 9 },
       { id: "s2", level: 2, title: "Sec 1", from: 2, to: 4 },
-      { id: "s3", level: 2, title: "Sec 2", from: 5, to: 9 },
-      { id: "s4", level: 1, title: "Ch2", from: 10, to: 20 },
+      { id: "s3", level: 3, title: "Sub 1", from: 3, to: 4 },
+      { id: "s4", level: 2, title: "Sec 2", from: 5, to: 9 },
+      { id: "s5", level: 1, title: "Ch2", from: 10, to: 20 },
     ]);
     expect(groups).toHaveLength(2);
     expect(groups[0]?.children.map((item) => item.title)).toEqual(["Sec 1", "Sec 2"]);
+    expect(groups[0]?.subchildren.s2?.map((item) => item.title)).toEqual(["Sub 1"]);
     expect(groups[1]?.children).toEqual([]);
   });
 

@@ -26,10 +26,33 @@ describe("canvas page visual rules", () => {
     expect(decl('[data-skin="bear"] .bear-canvas-title-btn[data-empty]', "color")).toBe("var(--soft)");
   });
 
-  it("uncolored page notes drop the left bar and use a faint dot", () => {
+  it("uncolored page notes and materials drop the left bar and use a faint dot", () => {
     const note = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"]:not([data-color])';
     expect(decl(`${note}::before`, "display")).toBe("none");
     expect(decl(`${note} .bear-node-dot`, "background")).toBe("var(--faint)");
+    const material = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="material"]:not([data-color]) .bear-node-dot';
+    expect(decl(material, "background")).toBe("var(--faint)");
+  });
+
+  it("material list rows align, indent three levels and leave room under 打开原文", () => {
+    expect(decl('[data-skin="bear"] .bear-mat-tri-gap', "width")).toBe("16px");
+    expect(decl('[data-skin="bear"] .bear-mat-sec[data-level="3"]', "padding-left")).toBe("40px");
+    expect(ruleBody('[data-skin="bear"] .bear-mat-foot')).toContain("var(--sp-3)");
+  });
+
+  it("shelf dialog rows are compact single-line rows with separators and a fixed footer", () => {
+    const dlg = '[data-skin="bear"] .bear-dlg.bear-mat-dlg';
+    expect(ruleBody(dlg)).toContain("display:flex");
+    expect(ruleBody(dlg)).toContain("overflow:hidden");
+    const groups = '[data-skin="bear"] .bear-mat-groups';
+    expect(decl(groups, "overflow-y")).toBe("auto");
+    expect(ruleBody(groups)).toContain("min-height:0");
+    expect(decl('[data-skin="bear"] .bear-mat-choice-text b', "font-size")).toBe("var(--fs-2)");
+    expect(decl('[data-skin="bear"] .bear-mat-choice-text b', "text-overflow")).toBe("ellipsis");
+    expect(decl('[data-skin="bear"] .bear-mat-choice-text small', "text-overflow")).toBe("ellipsis");
+    expect(decl('[data-skin="bear"] .bear-mat-choice .bear-cc-box', "flex")).toBe("none");
+    expect(decl('[data-skin="bear"] .bear-mat-dlg-foot', "flex")).toBe("none");
+    expect(ruleBody('[data-skin="bear"] .bear-mat-choice')).toContain("border-bottom");
   });
 
   it("uncolored page links use the flow gray, thicker than flow", () => {

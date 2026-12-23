@@ -6,6 +6,7 @@ export type MaterialKind = "book" | "paper" | "web" | "article";
 export interface MaterialSectionGroup {
   top: MaterialSection;
   children: MaterialSection[];
+  subchildren: Record<string, MaterialSection[]>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,7 +29,7 @@ function isStatus(value: unknown): value is MaterialStatus {
 
 function sectionOf(value: unknown, index: number): MaterialSection | null {
   if (!isRecord(value)) return null;
-  if (value.level !== 1 && value.level !== 2) return null;
+  if (value.level !== 1 && value.level !== 2 && value.level !== 3) return null;
   if (typeof value.title !== "string" || value.title === "") return null;
   const id = typeof value.id === "string" && value.id !== "" ? value.id : `s${index + 1}`;
   const section: MaterialSection = { id, level: value.level, title: value.title };
@@ -61,13 +62,16 @@ export function materialOf(node: CanvasDocNode): MaterialXuegen | null {
 }
 
 export function materialKindOf(material: MaterialXuegen): MaterialKind {
-  if (material.file.startsWith("raw/books/")) return "book";
-  if (material.file.startsWith("raw/papers/")) return "paper";
-  if (material.url !== undefined && material.url !== "") return "web";
+  if (material.format === "md" && material.url !== undefined && material.url !== "") return "web";
+  if (material.format === "epub") return "book";
+  if (material.format === "pdf") {
+    return material.pages !== undefined && material.pages > 60 ? "book" : "paper";
+  }
   return "article";
 }
 
 export function materialMeta(material: MaterialXuegen): string {
+  if (material.status === "no-text" && material.pages !== undefined) return `共 ${material.pages} 页`;
   if (material.pages === undefined) return `${material.sections.length} 节`;
   return `${material.sections.length} 节 · 共 ${material.pages} 页`;
 }
@@ -75,12 +79,24 @@ export function materialMeta(material: MaterialXuegen): string {
 export function sectionGroups(sections: readonly MaterialSection[]): MaterialSectionGroup[] {
   const groups: MaterialSectionGroup[] = [];
   for (const section of sections) {
+    if (section.level === 1) {
+      groups.push({ top: section, children: [], subchildren: {} });
+      continue;
+    }
     const last = groups[groups.length - 1];
-    if (section.level === 2 && last !== undefined) {
+    if (last === undefined) {
+      groups.push({ top: section, children: [], subchildren: {} });
+      continue;
+    }
+    if (section.level === 2) {
       last.children.push(section);
       continue;
     }
-    groups.push({ top: section, children: [] });
+    const parent = last.children[last.children.length - 1];
+    const parentId = parent?.id ?? last.top.id;
+    const list = last.subchildren[parentId] ?? [];
+    list.push(section);
+    last.subchildren[parentId] = list;
   }
   return groups;
 }

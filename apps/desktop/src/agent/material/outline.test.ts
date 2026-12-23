@@ -137,7 +137,8 @@ describe("extractOutline pdf", () => {
       { id: "s1", level: 1, title: "Chapter One", from: 1, to: 2 },
       { id: "s2", level: 2, title: "Section A", from: 1, to: 1 },
       { id: "s3", level: 2, title: "Section B", from: 2, to: 2 },
-      { id: "s4", level: 1, title: "Chapter Two", from: 3, to: 3 },
+      { id: "s4", level: 3, title: "Sub", from: 2, to: 2 },
+      { id: "s5", level: 1, title: "Chapter Two", from: 3, to: 3 },
     ]);
   });
 

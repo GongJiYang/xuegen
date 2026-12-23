@@ -12,6 +12,7 @@ import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { VIEW_SETTLE_MS } from "../../core/lesson-canvas/use-live-view.js";
 import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { isCanvasOwnEvent, isInteractiveTarget } from "./canvas-events.js";
 import { capturePointer, dragWorldPoint, releasePointer } from "./canvas-view-parts.js";
 
 function slotRect(
@@ -118,7 +119,8 @@ export function useCanvasPointer({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isCanvasOwnEvent(event.currentTarget, target)) return;
+    if (isInteractiveTarget(target)) return;
     if (
       target.closest(
         ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-page-title, .bear-canvas-toast, .bear-canvas-handle, .bear-canvas-edge-hit",
@@ -200,6 +202,7 @@ export function useCanvasPointer({
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (!isCanvasOwnEvent(event.currentTarget, event.target)) return;
     if (event.key !== "Escape") return;
     if (stack.panes.length > 0) {
       event.preventDefault();

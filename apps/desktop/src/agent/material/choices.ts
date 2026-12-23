@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { compareText } from "../../shared/text-order.js";
 import type { MaterialChoice } from "../../shared/material.js";
 import { fileNameTitle } from "./file-title.js";
-import { paperPages, shelfPages, vaultFileExists } from "./wiki.js";
+import { paperPages, shelfPages, subjectTitles, vaultFileExists } from "./wiki.js";
 
 const MAX_RAW_FILES = 200;
 const RAW_EXTENSIONS = new Set([".pdf", ".epub", ".md", ".markdown", ".txt"]);
@@ -37,6 +37,7 @@ function rawFiles(dir: string): string[] {
 export function materialChoices(vault: string): MaterialChoice[] {
   const books = shelfPages(vault);
   const papers = paperPages(vault);
+  const subjects = subjectTitles(vault);
   const registered = new Set<string>();
   for (const page of books) {
     if (page.file !== "") registered.add(page.file);
@@ -46,11 +47,11 @@ export function materialChoices(vault: string): MaterialChoice[] {
   }
   const bookChoices: MaterialChoice[] = books.map((page) => {
     const hasFile = vaultFileExists(vault, page.file);
-    const subject = page.subject === "" ? "未分科目" : page.subject;
+    const subject = page.subject === "" ? "" : (subjects[page.subject] ?? page.subject);
     return {
       kind: "book",
       title: page.title,
-      subtitle: `${subject} · ${hasFile ? "有文件" : "文件不在"}`,
+      subtitle: subject,
       source: { shelf: page.slug },
       ...(hasFile ? {} : { missing: true as const }),
     };
