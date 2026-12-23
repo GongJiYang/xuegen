@@ -2,19 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type Mouse
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
-import { canvasStrings } from "../../core/canvas/strings.js";
 import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { fitAll, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import { CanvasEdges } from "./canvas-edges.js";
-import { NoteNode } from "./canvas-nodes.js";
 import { useCanvasDoubleClick } from "./canvas-double-click.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
+import { CanvasPageNodeList } from "./canvas-page-node-list.js";
+import { useCanvasPageMaterial } from "./canvas-page-material.js";
 import { useCanvasPageActions } from "./canvas-page-actions.js";
-import { ReadOnlyNode } from "./canvas-page-nodes.js";
+import { CanvasMaterialEmpty, CanvasMaterialMenu } from "./canvas-material-parts.js";
+import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
 import {
-  CanvasPageEmptyHint,
   CanvasPageError,
   CanvasPageTitle,
   CanvasPageToast,
@@ -25,7 +25,7 @@ import { CanvasPageTools } from "./canvas-page-tools.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
-import { NodeSlot, viewportSize } from "./canvas-view-parts.js";
+import { viewportSize } from "./canvas-view-parts.js";
 
 const EMPTY_STACK = { panes: [] as readonly unknown[], close: (_index: number): void => undefined };
 
@@ -80,6 +80,32 @@ export function CanvasPageCanvas({
     });
     setView(fitAll(rects, viewport));
   }, [nodes, positions, sizes, setView, viewportRef]);
+
+  const reload = store.reload;
+  const {
+    placeholders,
+    dismissPlaceholder,
+    dialog,
+    openDialog,
+    closeDialog,
+    setFileInput,
+    openFilePicker,
+    onFileInputChange,
+    dragActive,
+    onDragOver,
+    onDragLeave,
+    onDrop,
+    placePicks,
+    placeUrl,
+    openMaterial,
+    splitMaterial,
+  } = useCanvasPageMaterial({
+    canvasId,
+    viewportRef,
+    getView: live.get,
+    reload,
+    showToast,
+  });
 
   const { title, dispatch, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
@@ -178,10 +204,14 @@ export function CanvasPageCanvas({
       ref={attachViewport}
       tabIndex={-1}
       data-panning={pointer.panning ? "" : undefined}
+      data-drop={dragActive ? "" : undefined}
       onPointerDown={pointer.onPointerDown}
       onPointerMove={pointer.onPointerMove}
       onPointerUp={pointer.onPointerUp}
       onKeyDown={pointer.onKeyDown}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
     >
       <div className="bear-canvas-world" ref={attachWorld}>
         <CanvasEdges
@@ -191,37 +221,20 @@ export function CanvasPageCanvas({
           paragraphTops={paragraphTops}
           selectedLink={selectedLink}
         />
-        {nodes.map((entry) => {
-          const point = positions.get(entry.id);
-          if (point === undefined) return null;
-          const size = sizes.get(entry.id);
-          return (
-            <NodeSlot
-              key={entry.id}
-              id={entry.id}
-              left={point.x}
-              top={point.y}
-              width={entry.doc.width}
-              hidden={size === undefined}
-              selected={selected === entry.id}
-              onMeasure={measure}
-              onClick={onSlotClick}
-            >
-              {entry.note === null ? (
-                <ReadOnlyNode node={entry.doc} color={entry.color} selected={selected === entry.id} />
-              ) : (
-                <NoteNode
-                  note={entry.note}
-                  selected={selected === entry.id}
-                  color={entry.color}
-                  label={canvasStrings.note}
-                  onText={(text) => dispatch({ type: "edit-note", id: entry.id, text })}
-                  onRemove={() => removeNode(entry.id)}
-                />
-              )}
-            </NodeSlot>
-          );
-        })}
+        <CanvasPageNodeList
+          nodes={nodes}
+          positions={positions}
+          sizes={sizes}
+          selected={selected}
+          measure={measure}
+          onSlotClick={onSlotClick}
+          dispatch={dispatch}
+          removeNode={removeNode}
+          openMaterial={openMaterial}
+          splitMaterial={splitMaterial}
+          placeholders={placeholders}
+          dismissPlaceholder={dismissPlaceholder}
+        />
       </div>
       <CanvasPageTitle
         title={title}
@@ -235,8 +248,29 @@ export function CanvasPageCanvas({
         onZoomIn={() => zoomBy(1.2)}
         onReset={resetZoom}
         onFitAll={fitAllNodes}
+        leading={
+          <CanvasMaterialMenu
+            onFromComputer={openFilePicker}
+            onFromShelf={() => openDialog("shelf")}
+            onPasteUrl={() => openDialog("url")}
+          />
+        }
       />
-      {nodes.length === 0 && <CanvasPageEmptyHint />}
+      {nodes.length === 0 && placeholders.length === 0 && (
+        <CanvasMaterialEmpty
+          onFromComputer={openFilePicker}
+          onFromShelf={() => openDialog("shelf")}
+          onPasteUrl={() => openDialog("url")}
+        />
+      )}
+      <input
+        ref={setFileInput}
+        type="file"
+        multiple
+        accept=".pdf,.epub,.md,.markdown,.txt"
+        hidden
+        onChange={onFileInputChange}
+      />
       <CanvasPageTools
         doc={doc}
         viewportRef={viewportRef}
@@ -251,8 +285,25 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
       />
+      {dialog === "shelf" && (
+        <ShelfPickerDialog
+          open
+          onClose={closeDialog}
+          onPlace={placePicks}
+        />
+      )}
+      {dialog === "url" && (
+        <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />
+      )}
       {store.error !== null && <CanvasPageError message={store.error} onRetry={store.retry} />}
-      {toast !== null && <CanvasPageToast message={toast.message} onUndo={toast.undo} onClose={clearToast} />}
+      {toast !== null && (
+        <CanvasPageToast
+          message={toast.message}
+          onUndo={toast.undo}
+          undoLabel={toast.undoLabel}
+          onClose={clearToast}
+        />
+      )}
     </div>
   );
 }

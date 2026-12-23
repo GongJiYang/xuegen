@@ -58,7 +58,12 @@ export interface MaterialChoicesRequest {
   kind: "material.choices";
 }
 
-export type MaterialRequest = MaterialAddRequest | MaterialChoicesRequest;
+export interface MaterialOpenRequest {
+  kind: "material.open";
+  file: string;
+}
+
+export type MaterialRequest = MaterialAddRequest | MaterialChoicesRequest | MaterialOpenRequest;
 
 export interface MaterialAddResult {
   nodeId: string;
@@ -69,6 +74,7 @@ export interface MaterialAddResult {
 export interface MaterialResults {
   "canvas.addMaterial": MaterialAddResult;
   "material.choices": MaterialChoice[];
+  "material.open": { file: string };
 }
 
 export const MATERIAL_WIDTH = 320;
@@ -173,7 +179,7 @@ function isAbsolutePath(value: string): boolean {
   return value.startsWith("/") || value.startsWith("\\\\") || /^[A-Za-z]:[\\/]/.test(value);
 }
 
-function isVaultFile(value: unknown): value is string {
+export function isVaultFilePath(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0 || value.length > 4096) return false;
   if (!value.startsWith("raw/") && !value.startsWith("clippings/")) return false;
   if (value.includes("\\") || value.includes("\0")) return false;
@@ -188,7 +194,7 @@ function isSource(value: unknown): value is MaterialSource {
   if (keys[0] === "shelf") {
     return typeof value.shelf === "string" && value.shelf.length <= 200 && /^[a-z0-9][a-z0-9-]*$/.test(value.shelf);
   }
-  if (keys[0] === "file") return isVaultFile(value.file);
+  if (keys[0] === "file") return isVaultFilePath(value.file);
   if (keys[0] === "url") {
     return (
       typeof value.url === "string" &&
@@ -203,6 +209,9 @@ function isSource(value: unknown): value is MaterialSource {
 export function isMaterialRequest(value: unknown): boolean {
   if (!isRecord(value)) return false;
   if (value.kind === "material.choices") return Object.keys(value).length === 1;
+  if (value.kind === "material.open") {
+    return hasOnlyKeys(value, ["kind", "file"]) && isVaultFilePath(value.file);
+  }
   if (value.kind !== "canvas.addMaterial") return false;
   if (!hasOnlyKeys(value, ["kind", "id", "source", "x", "y"])) return false;
   if (typeof value.id !== "string" || !isCanvasId(value.id)) return false;

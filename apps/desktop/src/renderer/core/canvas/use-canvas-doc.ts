@@ -22,6 +22,7 @@ export interface CanvasDocStore {
   apply(patch: CanvasPatch): void;
   retry(): void;
   flush(): void;
+  reload(): void;
 }
 
 interface Session {
@@ -80,7 +81,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const sessionRef = useRef<Session | null>(null);
   const ticketRef = useRef(0);
 
-  const reloadDoc = useCallback((session: Session): void => {
+  const reloadDoc = useCallback((session: Session, force = false): void => {
     const ticket = session.ticket;
     void client
       .data({ kind: "canvas.read", id: session.id })
@@ -100,7 +101,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
           return;
         }
         const current = docRef.current;
-        if (current !== null && result.data.xuegen.updated === current.xuegen.updated) return;
+        if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return;
         docRef.current = result.data;
         setDoc(result.data);
         setStatus("ready");
@@ -213,6 +214,16 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     flushSession(session);
   }, [flushSession]);
 
+  const reload = useCallback((): void => {
+    const session = sessionRef.current;
+    if (session === null) return;
+    if (session.inFlight !== null || session.waiting.length > 0) {
+      session.reloadPending = true;
+      return;
+    }
+    reloadDoc(session, true);
+  }, [reloadDoc]);
+
   useEffect(() => {
     const previous = sessionRef.current;
     if (previous !== null) {
@@ -292,5 +303,5 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     return () => window.removeEventListener("pagehide", onPageHide);
   }, [flushSession]);
 
-  return { status, doc, error, apply, retry, flush };
+  return { status, doc, error, apply, retry, flush, reload };
 }

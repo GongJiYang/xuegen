@@ -34,7 +34,7 @@ export function useCanvasPageActions({
   sizes: ReadonlyMap<string, CanvasSize>;
   setSelected: (id: string | null) => void;
   setFocusTextarea: (id: string | null) => void;
-  showToast: (message: string, undo?: (() => void) | undefined) => void;
+  showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   rename: (id: string, title: string) => Promise<boolean>;
 }): {
@@ -67,12 +67,18 @@ export function useCanvasPageActions({
   const removeNode = useCallback(
     (id: string): void => {
       const patch = restorePatch(doc, id);
-      const isNote = doc.nodes.find((item) => item.id === id)?.xuegen.kind === "note";
+      const kind = doc.nodes.find((item) => item.id === id)?.xuegen.kind;
+      const isNote = kind === "note";
+      const isMaterial = kind === "material";
       dispatch({ type: "remove", id });
-      showToast(isNote ? canvasStrings.deletedNote : canvasStrings.deletedNode, () => {
-        apply(patch);
-        clearToast();
-      });
+      showToast(
+        isMaterial ? canvasStrings.materialRemoved : isNote ? canvasStrings.deletedNote : canvasStrings.deletedNode,
+        () => {
+          apply(patch);
+          clearToast();
+        },
+        isMaterial ? canvasStrings.materialUndoLabel : undefined,
+      );
     },
     [doc, dispatch, showToast, clearToast, apply],
   );

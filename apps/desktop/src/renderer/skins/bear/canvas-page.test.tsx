@@ -12,15 +12,60 @@ import {
   type CanvasPatch,
   type CanvasTrashEntry,
 } from "@shared/canvas-doc.js";
+import type { MaterialChoice } from "@shared/material.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+
+if (typeof Element.prototype.animate !== "function") {
+  Element.prototype.getAnimations = vi.fn(() => []) as unknown as Element["getAnimations"];
+  Element.prototype.animate = vi.fn(() => ({
+    cancel: vi.fn(),
+    finish: vi.fn(),
+    play: vi.fn(),
+    pause: vi.fn(),
+    commitStyles: vi.fn(),
+    persist: vi.fn(),
+    reverse: vi.fn(),
+    updatePlaybackRate: vi.fn(),
+    ready: Promise.resolve(),
+    finished: Promise.resolve(),
+    currentTime: 0,
+    playState: "running",
+    replaceState: "active",
+    startTime: 0,
+    timeline: null,
+    effect: null,
+    id: "",
+    pending: false,
+    playbackRate: 1,
+    autoScroll: false,
+    oncancel: null,
+    onfinish: null,
+    onremove: null,
+    dispatchEvent: vi.fn(),
+  })) as unknown as Element["animate"];
+}
+
 
 const NOW = "2026-12-22T09:00:00.000Z";
 
-const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
+const clientMock = vi.hoisted(() => ({
+  data: vi.fn(),
+  pathForFile: vi.fn(),
+  send: vi.fn(),
+  listeners: [] as ((event: unknown) => void)[],
+}));
 
 vi.mock("../../core/client.js", () => ({
   data: clientMock.data,
-  subscribe: () => () => undefined,
+  pathForFile: clientMock.pathForFile,
+  send: clientMock.send,
+  subscribe: (listener: (event: unknown) => void) => {
+    clientMock.listeners.push(listener);
+    return () => {
+      const index = clientMock.listeners.indexOf(listener);
+      if (index >= 0) clientMock.listeners.splice(index, 1);
+    };
+  },
 }));
 
 import { CanvasPage, type CanvasPageProps } from "./canvas-page.js";
@@ -31,6 +76,10 @@ let trashItems: CanvasTrashEntry[];
 let readErrors: Map<string, string>;
 let patchCalls: Array<{ id: string; patch: CanvasPatch }>;
 let nextCreate: number;
+let materialChoices: MaterialChoice[];
+let addMaterialImpl: (request: Record<string, unknown>) => Promise<unknown>;
+let openCalls: string[];
+let nextMaterial: number;
 
 function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
   return {
@@ -49,6 +98,54 @@ function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
 function makeDoc(title = "画布", nodes: CanvasDocNode[] = [], edges: CanvasDoc["edges"] = []): CanvasDoc {
   const doc = emptyCanvasDoc({ title, subject: null, now: NOW });
   return { ...doc, nodes, edges, rest: emptyRest() };
+}
+
+function materialNode(id: string, over: Record<string, unknown> = {}): CanvasDocNode {
+  return {
+    id,
+    type: "text",
+    x: 0,
+    y: 0,
+    width: 320,
+    height: 240,
+    text: "# CTM",
+    xuegen: {
+      kind: "material",
+      format: "pdf",
+      title: "CTM 第 4 章",
+      file: "raw/books/ctm.pdf",
+      pages: 40,
+      status: "ready",
+      sections: [
+        { id: "s1", level: 1, title: "Ch1", from: 1, to: 19 },
+        { id: "s2", level: 2, title: "Sec 1.1", from: 3, to: 8 },
+      ],
+      ...over,
+    },
+  };
+}
+
+function defaultAddMaterial(request: Record<string, unknown>): Promise<unknown> {
+  const id = request.id as string;
+  const doc = docs.get(id);
+  if (doc === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+  const source = request.source as Record<string, string>;
+  const file = source.path !== undefined ? `raw/articles/${source.path.split("/").pop() ?? "file"}` : (source.file ?? "raw/articles/web.md");
+  const title = source.path !== undefined ? (source.path.split("/").pop() ?? "file") : (source.shelf ?? source.url ?? file);
+  const nodeId = `mat-${nextMaterial++}`;
+  const added = materialNode(nodeId, {
+    title,
+    file,
+    format: file.endsWith(".pdf") ? "pdf" : "md",
+    status: "ready",
+    sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 1 }],
+    ...(source.shelf === undefined ? {} : { shelf: source.shelf }),
+    ...(source.url === undefined ? {} : { url: source.url }),
+  });
+  added.x = request.x as number;
+  added.y = request.y as number;
+  docs.set(id, { ...doc, nodes: [...doc.nodes, added] });
+  return Promise.resolve({ ok: true, data: { nodeId, status: "ready", reused: false } });
 }
 
 function listItem(id: string, title: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
@@ -70,6 +167,14 @@ beforeEach(() => {
   readErrors = new Map();
   patchCalls = [];
   nextCreate = 1;
+  materialChoices = [];
+  openCalls = [];
+  nextMaterial = 1;
+  addMaterialImpl = defaultAddMaterial;
+  clientMock.pathForFile.mockReset();
+  clientMock.pathForFile.mockReturnValue("/tmp/CTM.pdf");
+  clientMock.send.mockReset();
+  clientMock.listeners.length = 0;
   window.localStorage.clear();
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
@@ -125,6 +230,12 @@ beforeEach(() => {
       docs.set(id, doc);
       listItems = [entry, ...listItems];
       return Promise.resolve({ ok: true, data: { id, file: "" } });
+    }
+    if (kind === "material.choices") return Promise.resolve({ ok: true, data: materialChoices });
+    if (kind === "canvas.addMaterial") return addMaterialImpl(request);
+    if (kind === "material.open") {
+      openCalls.push(request.file as string);
+      return Promise.resolve({ ok: true, data: { file: request.file } });
     }
     return Promise.resolve({ ok: false, code: "unknown", error: `no handler ${kind}` });
   });
@@ -202,15 +313,24 @@ describe("CanvasPage 基本", () => {
     });
   });
 
-  it("空画布显示淡字提示，有节点后消失", async () => {
+  it("空画布中间显示想学什么放进来和三个按钮，有节点后消失", async () => {
     docs.set("a", makeDoc("", []));
-    renderPage("a");
-    expect(await screen.findByText(canvasStrings.emptyHint)).toBeTruthy();
+    const first = renderPage("a");
+    expect(await screen.findByText(canvasStrings.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(canvasStrings.emptyLine)).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.fromComputer })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.fromShelf })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.pasteUrl })).toBeTruthy();
+    expect(screen.getByText(canvasStrings.emptyDoubleClick)).toBeTruthy();
+    const input = first.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.multiple).toBe(true);
+    expect(input.accept).toBe(".pdf,.epub,.md,.markdown,.txt");
+    expect(input.hidden).toBe(true);
+    first.unmount();
     docs.set("a", makeDoc("", [node("n1")]));
-    cleanup();
     renderPage("a");
     await screen.findByDisplayValue("n1");
-    expect(screen.queryByText(canvasStrings.emptyHint)).toBeNull();
+    expect(screen.queryByText(canvasStrings.emptyTitle)).toBeNull();
   });
 
   it("双击空白新建笔记并进入输入", async () => {
@@ -265,7 +385,7 @@ describe("CanvasPage 基本", () => {
 
   it("其它 kind 渲染为只读节点：text 用 Markdown，file / url 显示文件名和网址", async () => {
     docs.set("a", makeDoc("", [
-      node("m1", { type: "text", text: "**重点**", xuegen: { kind: "material" } }),
+      node("m1", { type: "text", text: "**重点**", xuegen: { kind: "card" } }),
       node("m2", { type: "file", file: "/tmp/CTM.pdf", xuegen: { kind: "material" } }),
       node("m3", { type: "link", url: "https://example.com/a", xuegen: { kind: "card" } }),
     ]));
@@ -307,7 +427,7 @@ describe("CanvasPage 基本", () => {
     expect(await screen.findByText("这张画布打不开：画布文件损坏：缺少 nodes 数组。")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByPlaceholderText(canvasStrings.titlePlaceholder)).toBeNull();
-    expect(screen.queryByTitle(canvasStrings.emptyHint)).toBeNull();
+    expect(screen.queryByText(canvasStrings.emptyTitle)).toBeNull();
   });
 
   it("missing 显示这张画布不在了", async () => {
@@ -404,14 +524,29 @@ describe("CanvasPage 节点操作", () => {
   });
 
   it("删非笔记提示「删掉了」，不带「笔记」", async () => {
-    docs.set("a", makeDoc("", [node("m1", { text: "资料", xuegen: { kind: "material" } })]));
+    docs.set("a", makeDoc("", [node("c1", { text: "卡片", xuegen: { kind: "card" } })]));
     const { container } = renderPage("a");
-    await screen.findByText("资料");
-    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="m1"] .bear-node-head')!);
+    await screen.findByText("卡片");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Delete" });
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain("删掉了");
     expect(toast.textContent).not.toContain("笔记");
+  });
+
+  it("删资料节点只从画布拿掉，提示文件还在库里，撤销放回", async () => {
+    docs.set("a", makeDoc("", [materialNode("m1")]));
+    const { container } = renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="m1"] .bear-node-head')!);
+    fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Delete" });
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain(canvasStrings.materialRemoved);
+    const undo = screen.getByRole("button", { name: canvasStrings.materialUndoLabel });
+    expect(undo).toBeTruthy();
+    expect(clientMock.data.mock.calls.some((call) => (call[0] as { kind: string }).kind === "material.delete")).toBe(false);
+    fireEvent.click(undo);
+    await waitFor(() => expect(docs.get("a")?.nodes.some((entry) => entry.id === "m1")).toBe(true));
   });
 
   it("节点工具条：非笔记只给颜色和删除，笔记给形状不给放回自动排", async () => {
@@ -516,5 +651,240 @@ describe("CanvasPage 换画布与视野", () => {
     await userEvent.click(screen.getByRole("button", { name: canvasStrings.fitAll }));
     const fitted = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { scale: number };
     expect(fitted.scale).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("CanvasPage 放资料", () => {
+  it("不空的画布右上角浮条最前面有 ＋ 资料，菜单有三项，Esc 和点外面关", async () => {
+    docs.set("a", makeDoc("", [node("n1", { text: "甲" })]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const float = container.querySelector<HTMLElement>(".bear-canvas-tools .bear-float")!;
+    const first = float.querySelector<HTMLButtonElement>("button")!;
+    expect(first.textContent).toBe(canvasStrings.addMaterialMenu);
+    await userEvent.click(first);
+    expect(await screen.findByRole("menuitem", { name: canvasStrings.fromComputer })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: canvasStrings.fromShelf })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: canvasStrings.pasteUrl })).toBeTruthy();
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowUp}");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: canvasStrings.fromComputer })).toBeNull());
+    await userEvent.click(first);
+    await screen.findByRole("menuitem", { name: canvasStrings.fromComputer });
+    await userEvent.click(document.body);
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: canvasStrings.fromComputer })).toBeNull());
+  });
+
+  it("从电脑选点按钮触发隐藏文件框，选文件后先出占位卡，好了换成资料卡", async () => {
+    docs.set("a", makeDoc("", []));
+    const pending: Array<{ request: Record<string, unknown>; resolve: (value: unknown) => void }> = [];
+    addMaterialImpl = vi.fn(
+      (request: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          pending.push({ request, resolve });
+        }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText(canvasStrings.emptyTitle);
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => undefined);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.fromComputer }));
+    expect(clickSpy).toHaveBeenCalled();
+    clickSpy.mockRestore();
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    clientMock.pathForFile.mockReturnValue("/tmp/Notes.md");
+    fireEvent.change(input, { target: { files: [new File(["x"], "Notes.md")] } });
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(pending[0]?.request).toMatchObject({
+      kind: "canvas.addMaterial",
+      id: "a",
+      source: { path: "/tmp/Notes.md" },
+    });
+    expect(screen.getByText("Notes.md")).toBeTruthy();
+    expect(screen.getByText(canvasStrings.materialLoading)).toBeTruthy();
+    expect(container.querySelector(".bear-mat-placeholder .bear-spin")).toBeTruthy();
+    expect(screen.queryByText(canvasStrings.emptyTitle)).toBeNull();
+    docs.set("a", makeDoc("", [materialNode("m1", { title: "Notes.md", file: "raw/articles/Notes.md", format: "md", pages: undefined })]));
+    act(() => {
+      pending[0]?.resolve({ ok: true, data: { nodeId: "m1", status: "ready", reused: false } });
+    });
+    await screen.findByText("Notes.md");
+    await waitFor(() => expect(container.querySelector(".bear-mat-placeholder")).toBeNull());
+  });
+
+  it("拖文件进来画一圈边，松手位置换算成画布坐标，多个依次往下错开 40px", async () => {
+    docs.set("a", makeDoc("", []));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 10, y: 20, scale: 2 }));
+    const pending: Array<{ request: Record<string, unknown>; resolve: (value: unknown) => void }> = [];
+    addMaterialImpl = vi.fn(
+      (request: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          pending.push({ request, resolve });
+        }),
+    );
+    clientMock.pathForFile.mockImplementation((file: File) => `/tmp/${file.name}`);
+    const { container } = renderPage("a");
+    const canvas = await waitFor(() => {
+      const element = container.querySelector<HTMLElement>(".bear-canvas");
+      if (element === null) throw new Error("no canvas");
+      return element;
+    });
+    fireEvent.dragOver(canvas, { dataTransfer: { types: ["Files"], files: [] } });
+    expect(canvas.dataset.drop).toBeDefined();
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 210, clientY: 120 });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: { types: ["Files"], files: [new File(["a"], "A.pdf"), new File(["b"], "B.pdf")] },
+    });
+    canvas.dispatchEvent(drop);
+    await waitFor(() => expect(canvas.dataset.drop).toBeUndefined());
+    await waitFor(() => expect(pending).toHaveLength(2));
+    expect(pending[0]?.request).toMatchObject({
+      kind: "canvas.addMaterial",
+      source: { path: "/tmp/A.pdf" },
+      x: 100,
+      y: 50,
+    });
+    expect(pending[1]?.request).toMatchObject({
+      source: { path: "/tmp/B.pdf" },
+      x: 100,
+      y: 90,
+    });
+    expect(container.querySelectorAll(".bear-mat-placeholder")).toHaveLength(2);
+    docs.set("a", makeDoc("", [
+      materialNode("m1", { title: "A.pdf", file: "raw/papers/A.pdf", format: "pdf" }),
+      materialNode("m2", { title: "B.pdf", file: "raw/papers/B.pdf", format: "pdf" }),
+    ]));
+    act(() => {
+      pending[0]?.resolve({ ok: true, data: { nodeId: "m1", status: "ready", reused: false } });
+      pending[1]?.resolve({ ok: true, data: { nodeId: "m2", status: "ready", reused: false } });
+    });
+    await waitFor(() => expect(container.querySelectorAll(".bear-mat-placeholder")).toHaveLength(0));
+    expect(screen.getByText("A.pdf")).toBeTruthy();
+    expect(screen.getByText("B.pdf")).toBeTruthy();
+  });
+
+  it("拖的不是文件不响应；窗口别处松手阻止默认跳转", async () => {
+    docs.set("a", makeDoc("", []));
+    const { container } = renderPage("a");
+    const canvas = await waitFor(() => {
+      const element = container.querySelector<HTMLElement>(".bear-canvas");
+      if (element === null) throw new Error("no canvas");
+      return element;
+    });
+    fireEvent.dragOver(canvas, { dataTransfer: { types: ["text/plain"], files: [] } });
+    expect(canvas.dataset.drop).toBeUndefined();
+    fireEvent.drop(canvas, { dataTransfer: { types: ["text/plain"], files: [] } });
+    expect(clientMock.data.mock.calls.some((call) => (call[0] as { kind: string }).kind === "canvas.addMaterial")).toBe(false);
+    const event = new Event("drop", { cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [] } });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("失败占位卡变成原因和知道了，点了消失，不写进画布文件", async () => {
+    docs.set("a", makeDoc("", []));
+    addMaterialImpl = vi.fn(async () => ({
+      ok: false,
+      code: "invalid-request",
+      error: "现在只收 PDF、epub、Markdown",
+    }));
+    const { container } = renderPage("a");
+    await screen.findByText(canvasStrings.emptyTitle);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    clientMock.pathForFile.mockReturnValue("/tmp/pic.png");
+    fireEvent.change(input, { target: { files: [new File(["x"], "pic.png")] } });
+    expect(await screen.findByText("现在只收 PDF、epub、Markdown")).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.materialDismiss })).toBeTruthy();
+    expect(docs.get("a")?.nodes).toHaveLength(0);
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.materialDismiss }));
+    expect(container.querySelector(".bear-mat-placeholder")).toBeNull();
+  });
+
+  it("从学房选弹框勾多份后放到画布上", async () => {
+    docs.set("a", makeDoc("", []));
+    materialChoices = [
+      { kind: "book", title: "Book A", subtitle: "math · 有文件", source: { shelf: "book-a" } },
+      { kind: "paper", title: "Paper A", subtitle: "Someone · 2024", source: { file: "raw/papers/a.pdf" } },
+      { kind: "file", title: "Missing", subtitle: "raw/x.pdf", source: { file: "raw/x.pdf" }, missing: true },
+    ];
+    renderPage("a");
+    await screen.findByText(canvasStrings.emptyTitle);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.fromShelf }));
+    await screen.findByText("Book A");
+    expect(screen.getByText(/找不到文件/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Book A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Paper A" }));
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.shelfSubmit(2) }));
+    await waitFor(() => {
+      const calls = clientMock.data.mock.calls
+        .map((call) => call[0] as Record<string, unknown>)
+        .filter((request) => request.kind === "canvas.addMaterial");
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toMatchObject({ source: { shelf: "book-a" } });
+      expect(calls[1]).toMatchObject({ source: { file: "raw/papers/a.pdf" } });
+    });
+    await waitFor(() => expect(screen.queryByText("Book A")).toBeNull());
+  });
+
+  it("贴网址失败原因写在输入框下面且不关弹框，成功才关", async () => {
+    docs.set("a", makeDoc("", []));
+    addMaterialImpl = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, code: "invalid-request", error: "这个网址不能放" })
+      .mockImplementation(defaultAddMaterial);
+    renderPage("a");
+    await screen.findByText(canvasStrings.emptyTitle);
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.pasteUrl }));
+    const input = await screen.findByPlaceholderText(canvasStrings.urlPlaceholder);
+    await userEvent.type(input, "http://localhost/a{Enter}");
+    expect(await screen.findByText("这个网址不能放")).toBeTruthy();
+    expect(screen.getByPlaceholderText(canvasStrings.urlPlaceholder)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.urlSubmit }));
+    await waitFor(() => expect(screen.queryByPlaceholderText(canvasStrings.urlPlaceholder)).toBeNull());
+  });
+
+  it("资料卡打开原文走 material.open", async () => {
+    docs.set("a", makeDoc("", [materialNode("m1")]));
+    renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.materialOpenOriginal }));
+    await waitFor(() => expect(openCalls).toEqual(["raw/books/ctm.pdf"]));
+  });
+
+  it("让学根拆发 material-split 请求，成功后重读节点", async () => {
+    docs.set("a", makeDoc("", [
+      materialNode("m1", {
+        status: "needs-model",
+        sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }],
+      }),
+    ]));
+    renderPage("a");
+    await screen.findByText(canvasStrings.materialNoOutline);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.materialSplit }));
+    await waitFor(() => expect(clientMock.send).toHaveBeenCalled());
+    const request = clientMock.send.mock.calls[0]?.[0] as {
+      type: string;
+      requestId: string;
+      canvasId: string;
+      nodeId: string;
+    };
+    expect(request).toMatchObject({ type: "material-split", canvasId: "a", nodeId: "m1" });
+    docs.set("a", makeDoc("", [
+      materialNode("m1", {
+        status: "ready",
+        sections: [
+          { id: "s1", level: 1, title: "Ch1", from: 1, to: 20 },
+          { id: "s2", level: 1, title: "Ch2", from: 21, to: 40 },
+        ],
+      }),
+    ]));
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "material-split-reply", requestId: request.requestId, ok: true });
+      }
+    });
+    await screen.findByText("Ch1");
   });
 });

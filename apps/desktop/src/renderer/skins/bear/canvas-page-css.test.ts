@@ -34,7 +34,7 @@ describe("canvas page visual rules", () => {
 
   it("uncolored page links use the flow gray, thicker than flow", () => {
     const link = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge[data-kind="link"]';
-    expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-7))");
+    expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-8))");
     expect(decl(link, "stroke-width")).toBe("2.5");
   });
 });

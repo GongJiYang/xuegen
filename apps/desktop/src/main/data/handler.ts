@@ -75,7 +75,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return keysRunHosted(resolveHome(), request);
     case "skills.list": case "skills.setEnabled": case "skills.fetch": case "skills.review": case "skills.discard": return skillsRequest(request);
     case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": return canvasesRun(request);
-    case "canvas.addMaterial": case "material.choices": return materialsRun(request);
+    case "canvas.addMaterial": case "material.choices": case "material.open": return materialsRun(request);
     case "shelf.pageText": {
       const vault = requireVault();
       if ("failure" in vault) return vault.failure;
@@ -101,7 +101,7 @@ type HandlerOnlyKind =
   | "skills.review"
   | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily"
   | "update.check" | "update.download" | "update.install"
-  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.addMaterial" | "material.choices";
+  | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.addMaterial" | "material.choices" | "material.open";
 
 /** Requests that call a skill script and need a configured vault. */
 type ScriptRequest = Exclude<DataRequest, { kind: HandlerOnlyKind }>;

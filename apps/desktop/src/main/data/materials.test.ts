@@ -247,5 +247,6 @@ describe("canvas.addMaterial and material.choices", () => {
   it("marks canvas.addMaterial as a vault write and material.choices as a read", () => {
     expect(writesVault("canvas.addMaterial")).toBe(true);
     expect(writesVault("material.choices")).toBe(false);
+    expect(writesVault("material.open")).toBe(false);
   });
 });
