@@ -7,10 +7,20 @@ import type {
   TeachState,
 } from "../../shared/canvas-teach.js";
 import { buildTeachCardNode } from "../../shared/canvas-teach.js";
-import { placeTeachCard } from "../../shared/canvas-teach-placement.js";
+import { placeTeachCard, type TeachCardRect } from "../../shared/canvas-teach-placement.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { isRecord, rectOf, uniqueId, type CanvasTeachDeps } from "./deps.js";
 import type { LinkedCardText, PriorCardSummary } from "./prompt.js";
+
+function sectionCardRects(doc: CanvasDoc, state: TeachSectionState): TeachCardRect[] {
+  const out: TeachCardRect[] = [];
+  for (const id of state.cards) {
+    const node = doc.nodes.find((item) => item.id === id && item.xuegen.kind === "card");
+    if (node === undefined) continue;
+    out.push({ ...rectOf(node), moved: node.xuegen.moved === true });
+  }
+  return out;
+}
 
 function materialCardRects(doc: CanvasDoc, materialId: string, teach: TeachState): PlacementRect[] {
   const ids = new Set<string>();
@@ -128,6 +138,7 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
     sectionHasCards: state.cards.length > 0,
     materialCards: materialCardRects(doc, materialNode.id, teach),
     obstacles: doc.nodes.map(rectOf),
+    sectionCards: sectionCardRects(doc, state),
     card: input.card,
   });
   const nodeId = uniqueId(deps, doc, "c");

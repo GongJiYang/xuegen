@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CANVAS_PAGE_SCALE_MIN,
   SCALE_MAX,
   SCALE_MIN,
   boundsOf,
@@ -75,6 +76,14 @@ describe("viewport", () => {
     const rects = [{ x: 0, y: 0, w: 4000, h: 4000 }];
     const view = fitAll(rects, { w: 1000, h: 800 });
     expect(view).toEqual({ x: -100, y: 40, scale: 0.3 });
+  });
+
+  it("allows the canvas page minimum of 0.1 when asked, while the lesson canvas stays at 0.3", () => {
+    const rects = [{ x: 0, y: 0, w: 40000, h: 40000 }];
+    expect(CANVAS_PAGE_SCALE_MIN).toBe(0.1);
+    expect(zoomAt({ x: 0, y: 0, scale: 1 }, 0.01, { x: 0, y: 0 }, CANVAS_PAGE_SCALE_MIN).scale).toBe(0.1);
+    expect(fitAllIn(rects, { w: 1000, h: 800 }, { top: 0, right: 0, bottom: 0, left: 0 }, CANVAS_PAGE_SCALE_MIN).scale).toBe(0.1);
+    expect(fitAllIn(rects, { w: 1000, h: 800 }, { top: 0, right: 0, bottom: 0, left: 0 }).scale).toBe(0.3);
   });
 
   it("fitAllIn uses four insets, centers both axes and caps scale at 1", () => {

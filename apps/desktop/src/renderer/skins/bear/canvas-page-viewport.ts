@@ -3,7 +3,13 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
-import { CANVAS_PAGE_FIT_INSETS, fitAllIn, zoomAt, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import {
+  CANVAS_PAGE_FIT_INSETS,
+  CANVAS_PAGE_SCALE_MIN,
+  fitAllIn,
+  zoomAt,
+  type CanvasView,
+} from "../../core/lesson-canvas/viewport.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
 export function useCanvasPageViewport({
@@ -46,20 +52,20 @@ export function useCanvasPageViewport({
       if (point === undefined || size === undefined) return [];
       return [{ x: point.x, y: point.y, w: size.w, h: size.h }];
     });
-    setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS));
+    setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS, CANVAS_PAGE_SCALE_MIN));
   }, [nodes, positions, sizes, setView, viewportRef]);
 
   const zoomBy = useCallback(
     (factor: number): void => {
       const viewport = viewportSize(viewportRef.current);
-      setView(zoomAt(live.get(), factor, { x: viewport.w / 2, y: viewport.h / 2 }));
+      setView(zoomAt(live.get(), factor, { x: viewport.w / 2, y: viewport.h / 2 }, CANVAS_PAGE_SCALE_MIN));
     },
     [live, setView, viewportRef],
   );
   const resetZoom = useCallback((): void => {
     const viewport = viewportSize(viewportRef.current);
     const current = live.get();
-    setView(zoomAt(current, 1 / current.scale, { x: viewport.w / 2, y: viewport.h / 2 }));
+    setView(zoomAt(current, 1 / current.scale, { x: viewport.w / 2, y: viewport.h / 2 }, CANVAS_PAGE_SCALE_MIN));
   }, [live, setView, viewportRef]);
   const fitAllNodes = useCallback((): void => {
     const viewport = viewportSize(viewportRef.current);
@@ -73,7 +79,7 @@ export function useCanvasPageViewport({
       setView({ x: viewport.w / 2, y: viewport.h / 2, scale: 1 });
       return;
     }
-    setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS));
+    setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS, CANVAS_PAGE_SCALE_MIN));
   }, [nodes, positions, sizes, setView, viewportRef]);
 
   return { zoomBy, resetZoom, fitAllNodes };

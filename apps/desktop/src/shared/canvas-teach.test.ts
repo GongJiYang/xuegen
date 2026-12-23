@@ -83,6 +83,77 @@ describe("placeTeachCard", () => {
     expect(placed.y).toBe(200);
   });
 
+  it("keeps at most three cards in a column and starts the fourth to the right aligned with the first", () => {
+    const first = { x: 516, y: 200, w: 480, h: 200 };
+    const second = { x: 516, y: 448, w: 480, h: 200 };
+    const third = { x: 516, y: 696, w: 480, h: 200 };
+    const placed4 = placeTeachCard({
+      material,
+      previous: third,
+      sectionHasCards: true,
+      materialCards: [first, second, third],
+      obstacles: [first, second, third],
+      sectionCards: [first, second, third],
+      card: { ...card, n: 4 },
+    });
+    expect(placed4).toEqual({ x: 516 + 480 + 96, y: 200, height: estimateTeachCardHeight(card) });
+    const fourth = { x: 1092, y: 200, w: 480, h: 200 };
+    const placed5 = placeTeachCard({
+      material,
+      previous: fourth,
+      sectionHasCards: true,
+      materialCards: [first, second, third, fourth],
+      obstacles: [first, second, third, fourth],
+      sectionCards: [first, second, third, fourth],
+      card: { ...card, n: 5 },
+    });
+    expect(placed5).toEqual({ x: 1092, y: 448, height: estimateTeachCardHeight(card) });
+  });
+
+  it("keeps the rule column when the previous card was dragged, and follows the first card's new spot", () => {
+    const first = { x: 516, y: 200, w: 480, h: 200 };
+    const second = { x: 2000, y: 1000, w: 480, h: 200, moved: true };
+    const placed3 = placeTeachCard({
+      material,
+      previous: second,
+      sectionHasCards: true,
+      materialCards: [first, second],
+      obstacles: [first, second],
+      sectionCards: [first, second],
+      card: { ...card, n: 3 },
+    });
+    expect(placed3.x).toBe(516);
+    expect(placed3.y).toBe(696);
+
+    const movedFirst = { x: 1000, y: 700, w: 480, h: 200, moved: true };
+    const placed2 = placeTeachCard({
+      material,
+      previous: movedFirst,
+      sectionHasCards: true,
+      materialCards: [movedFirst],
+      obstacles: [movedFirst],
+      sectionCards: [movedFirst],
+      card: { ...card, n: 2 },
+    });
+    expect(placed2.x).toBe(1000);
+    expect(placed2.y).toBe(948);
+  });
+
+  it("starts a new section to the right of every existing column of this material", () => {
+    const first = { x: 516, y: 200, w: 480, h: 200 };
+    const fourth = { x: 1092, y: 200, w: 480, h: 200 };
+    const placed = placeTeachCard({
+      material,
+      previous: null,
+      sectionHasCards: false,
+      materialCards: [first, fourth],
+      obstacles: [first, fourth],
+      card,
+    });
+    expect(placed.x).toBe(1092 + 480 + 96);
+    expect(placed.y).toBe(200);
+  });
+
   it("moves right then down when the computed spot overlaps another card", () => {
     const blocking = { x: 516, y: 200, w: 480, h: 200 };
     const placed = placeTeachCard({

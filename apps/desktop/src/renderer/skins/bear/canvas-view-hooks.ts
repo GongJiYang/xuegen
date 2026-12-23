@@ -14,7 +14,7 @@ import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
-import { focusOn, panBy, zoomAt } from "../../core/lesson-canvas/viewport.js";
+import { focusOn, panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { isInteractiveTarget } from "./canvas-events.js";
 import { nextFrame, viewportSize } from "./canvas-view-parts.js";
@@ -69,6 +69,7 @@ export function useCanvasSizing(): CanvasSizing {
 export function useCanvasWheel(
   viewportRef: RefObject<HTMLDivElement | null>,
   live: LiveView,
+  minScale = SCALE_MIN,
 ): void {
   const { get, set } = live;
   useEffect(() => {
@@ -81,14 +82,14 @@ export function useCanvasWheel(
       if (event.ctrlKey || event.metaKey) {
         const rect = element.getBoundingClientRect();
         const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-        set(zoomAt(get(), Math.exp(-event.deltaY * 0.01), point));
+        set(zoomAt(get(), Math.exp(-event.deltaY * 0.01), point, minScale));
         return;
       }
       set(panBy(get(), -event.deltaX, -event.deltaY));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [viewportRef, get, set]);
+  }, [viewportRef, get, set, minScale]);
 }
 
 export interface CanvasFocusOptions {

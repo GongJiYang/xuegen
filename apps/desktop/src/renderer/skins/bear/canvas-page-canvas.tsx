@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
+import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
 import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
@@ -141,7 +142,7 @@ export function CanvasPageCanvas({
     stackActions,
   });
   useCanvasWarm(viewportRef, true);
-  useCanvasWheel(viewportRef, live);
+  useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN);
   useCanvasLinkDrag({
     viewportRef,
     live,
@@ -181,10 +182,14 @@ export function CanvasPageCanvas({
     [edges, stackActions.movingIds],
   );
 
+  const far = displayView.scale <= 0.4;
+
   return (
     <div
       className="bear-canvas"
       data-canvas-mode="page"
+      data-far={far ? "" : undefined}
+      style={far ? ({ "--far-inv": `${1 / displayView.scale}` } as CSSProperties) : undefined}
       ref={attachViewport}
       tabIndex={-1}
       data-drop={dragActive ? "" : undefined}
@@ -284,13 +289,7 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
       />
-      {dialog === "shelf" && (
-        <ShelfPickerDialog
-          open
-          onClose={closeDialog}
-          onPlace={placePicks}
-        />
-      )}
+      {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && (
         <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />
       )}

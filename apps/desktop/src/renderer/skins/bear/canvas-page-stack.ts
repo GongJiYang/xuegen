@@ -10,7 +10,7 @@ import {
 } from "../../core/canvas/stack.js";
 import { hasOverlap, tidyCards } from "../../core/canvas/tidy.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import { fitAll, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { CANVAS_PAGE_SCALE_MIN, fitAll, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { viewportSize } from "./canvas-view-parts.js";
@@ -168,7 +168,7 @@ export function useCanvasPageStackActions({
             bottom <= viewport.h - VIEW_PAD
           );
         });
-        if (!visible) setView(fitAll(layout.rects, viewport, VIEW_PAD));
+        if (!visible) setView(fitAll(layout.rects, viewport, VIEW_PAD, CANVAS_PAGE_SCALE_MIN));
       }
       applyMoves(layout.moves, canvasStrings.expandDone(stack.members.length));
     },

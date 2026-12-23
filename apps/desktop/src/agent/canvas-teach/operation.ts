@@ -10,7 +10,7 @@ import type {
 import { teachStateFrom } from "../../shared/canvas-teach.js";
 import { learningValue, normalizeLearning } from "../../shared/learning-flow/settings.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
-import { cardLengthProblem } from "./card-text.js";
+import { cardLengthProblem, cardVisibleLength } from "./card-text.js";
 import { cardRange, linkedCardsFrom, otherCardsFrom, priorCardsFrom, releaseCard } from "./cards.js";
 import {
   findMaterialNode,
@@ -56,6 +56,10 @@ function withLengthCheck<T extends { ok: true; card: TeachCard; lengthProblem?: 
   if (!parsed.ok) return parsed;
   const problem = parsed.lengthProblem ?? cardLengthProblem(parsed.card.paragraphs);
   return problem === null ? { ok: true, value: parsed } : { ok: "retry", reason: problem, value: parsed };
+}
+
+function shorterTeach<T extends { ok: true; card: TeachCard }>(first: T, second: T): T {
+  return cardVisibleLength(second.card.paragraphs) < cardVisibleLength(first.card.paragraphs) ? second : first;
 }
 
 function readLatest(
@@ -112,8 +116,12 @@ async function runFirst(
     format: material.format,
     settings,
   });
-  const result = await completeValidated(deps, prompt.systemPrompt, prompt.user, (raw) =>
-    withLengthCheck(parseFirstTeach(raw, think)),
+  const result = await completeValidated(
+    deps,
+    prompt.systemPrompt,
+    prompt.user,
+    (raw) => withLengthCheck(parseFirstTeach(raw, think)),
+    shorterTeach,
   );
   if (!result.ok) return failReply(request, `没写出来：${result.reason}`);
   const latest = readLatest(request, deps, section.id);
@@ -150,8 +158,12 @@ async function runNextCard(
     cardRange(context.material, context.section, planItem),
   );
   const prompt = nextTeachPrompt(nextPromptInput(context, sectionText, index, settings));
-  const result = await completeValidated(deps, prompt.systemPrompt, prompt.user, (raw) =>
-    withLengthCheck(parseNextTeach(raw, index, state.plan.length, think)),
+  const result = await completeValidated(
+    deps,
+    prompt.systemPrompt,
+    prompt.user,
+    (raw) => withLengthCheck(parseNextTeach(raw, index, state.plan.length, think)),
+    shorterTeach,
   );
   if (!result.ok) return failReply(request, `没写出来：${result.reason}`);
   const latest = readLatest(request, deps, context.section.id);
@@ -231,8 +243,12 @@ async function runPrepare(
     cardRange(material, section, planItem),
   );
   const prompt = nextTeachPrompt(nextPromptInput(context, sectionText, index, settings));
-  const result = await completeValidated(deps, prompt.systemPrompt, prompt.user, (raw) =>
-    withLengthCheck(parseNextTeach(raw, index, state.plan.length, think)),
+  const result = await completeValidated(
+    deps,
+    prompt.systemPrompt,
+    prompt.user,
+    (raw) => withLengthCheck(parseNextTeach(raw, index, state.plan.length, think)),
+    shorterTeach,
   );
   if (!result.ok) return failReply(request, `没写出来：${result.reason}`);
   const latest = readLatest(request, deps, section.id);

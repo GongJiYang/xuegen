@@ -741,6 +741,31 @@ describe("CanvasPage 换画布与视野", () => {
     });
   });
 
+  it("看全部最小缩到 10%，缩小按钮和百分比显示都到 10% 为止", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, width: 40000, height: 40000, text: "甲" })]));
+    offsetWidthSpy.mockReturnValue(40000);
+    offsetHeightSpy.mockReturnValue(40000);
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.5 }));
+    const { unmount } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.fitAll }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { scale: number };
+      expect(saved.scale).toBe(0.1);
+    });
+    expect(screen.getByRole("button", { name: "10%" })).toBeTruthy();
+    unmount();
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.12 }));
+    const second = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.zoomOut }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as { scale: number };
+      expect(saved.scale).toBe(0.1);
+    });
+    expect(second.container.querySelector(".bear-canvas")).toBeTruthy();
+  });
+
   it("看全部、缩小、百分比回 100% 都更新视野", async () => {
     docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.5 }));
@@ -1852,6 +1877,25 @@ describe("CanvasPage 画布讲课", () => {
     expect(screen.getByText(canvasStrings.teachSectionDone)).toBeTruthy();
   });
 
+  it("缩放不超过 40% 时画布根带 data-far，超过就去掉", async () => {
+    docs.set("a", makeDoc("", [
+      teachMaterial({ teach: { s3: { status: "done", plan: [{ title: "A" }], cards: ["c1"] } } }),
+      lessonNode("c1", 1, { total: 1 }),
+      node("n1", { x: 0, y: 400, text: "笔记" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.4 }));
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-far")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "40%" }));
+    await waitFor(() => expect(canvas.hasAttribute("data-far")).toBe(false));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 0.41 }));
+    const second = renderPage("a");
+    await screen.findByText("卡1");
+    expect(second.container.querySelector<HTMLElement>(".bear-canvas")?.hasAttribute("data-far")).toBe(false);
+  });
+
   it("writes back a card's measured height once and pushes an unmoved next card down in the same patch", async () => {
     offsetHeightSpy.mockReturnValue(200);
     docs.set("a", makeDoc("", [
@@ -1881,6 +1925,29 @@ describe("CanvasPage 画布讲课", () => {
     expect(container.textContent).not.toContain(canvasStrings.undo);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(patchCalls).toHaveLength(1);
+  });
+
+  it("does not push the first card of the next column when a card grows", async () => {
+    offsetHeightSpy.mockReturnValue(200);
+    docs.set("a", makeDoc("", [
+      teachMaterial({
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }, { title: "D" }],
+            cards: ["c1", "c2", "c3", "c4"],
+          },
+        },
+      }),
+      lessonNode("c1", 1, { x: 480, y: 0, height: 200, total: 4 }),
+      lessonNode("c2", 2, { x: 480, y: 248, height: 200, total: 4 }),
+      lessonNode("c3", 3, { x: 480, y: 496, height: 100, total: 4 }),
+      lessonNode("c4", 4, { x: 480, y: 650, height: 200, total: 4 }),
+    ]));
+    renderPage("a");
+    await screen.findByText("卡4");
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]?.patch.setNodes).toEqual([{ id: "c3", height: 200 }]);
   });
 
   it("does not push a next card marked moved and marks user-dragged cards moved", async () => {

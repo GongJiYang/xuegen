@@ -49,6 +49,35 @@ describe("repairLatexJson", () => {
       e: 'quote " ok',
     });
   });
+
+  it("only keeps backslash-letter sequences that are known LaTeX commands", () => {
+    const cases: [string, string][] = [
+      [String.raw`{"x":"\nfun {Generate N}"}`, "\nfun {Generate N}"],
+      [String.raw`{"x":"\nend"}`, "\nend"],
+      [String.raw`{"x":"\nthen"}`, "\nthen"],
+      [String.raw`{"x":"\neq"}`, String.raw`\neq`],
+      [String.raw`{"x":"\nabla f"}`, String.raw`\nabla f`],
+      [String.raw`{"x":"\to"}`, String.raw`\to`],
+      [String.raw`{"x":"\theta"}`, String.raw`\theta`],
+      [String.raw`{"x":"\nu=1"}`, String.raw`\nu=1`],
+      [String.raw`{"x":"\total"}`, "\total"],
+      [String.raw`{"x":"\nnot x"}`, "\nnot x"],
+      [String.raw`{"x":"\textbf{a} \textit{b}"}`, String.raw`\textbf{a} \textit{b}`],
+    ];
+    for (const [raw, expected] of cases) {
+      const parsed = JSON.parse(repairLatexJson(raw)) as { x: string };
+      expect(parsed.x, raw).toBe(expected);
+    }
+  });
+
+  it("treats escapes inside backticks and fenced code blocks as normal newlines", () => {
+    const inline = '{"x":"`\\nfun`"}';
+    expect((JSON.parse(repairLatexJson(inline)) as { x: string }).x).toBe("`\nfun`");
+    const fence = '{"x":"```\\nfun {Generate N}\\n```"}';
+    expect((JSON.parse(repairLatexJson(fence)) as { x: string }).x).toBe("```\nfun {Generate N}\n```");
+    const commandInCode = '{"x":"`\\neq`"}';
+    expect((JSON.parse(repairLatexJson(commandInCode)) as { x: string }).x).toBe("`\neq`");
+  });
 });
 
 describe("parseTeachJson", () => {
@@ -151,6 +180,22 @@ describe("parseNextTeach", () => {
     if (parsed.ok) {
       expect(parsed.card.paragraphs).toEqual(["`fun lazy {F1 X} end`"]);
       expect(parsed.card.check).toBe("这里为什么成立？");
+    }
+  });
+
+  it("replaces leftover literal backslash-n in paragraphs unless it is a known command", () => {
+    const raw = JSON.stringify({
+      card: card({
+        n: 2,
+        total: 2,
+        paragraphs: [String.raw`\nfun {Generate N}`, String.raw`\neq`, String.raw`\nend`],
+      }),
+      summary: "下一张。",
+    });
+    const parsed = parseNextTeach(raw, 2, 2, true);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.card.paragraphs).toEqual(["\nfun {Generate N}", String.raw`\neq`, "\nend"]);
     }
   });
 

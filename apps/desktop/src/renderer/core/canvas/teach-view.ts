@@ -206,6 +206,7 @@ export function teachPlacementForSection(
     sectionHasCards: cards.length > 0,
     materialCards,
     obstacles: doc.nodes.map(rectOf),
+    sectionCards: cards.map((node) => ({ ...rectOf(node), moved: node.xuegen.moved === true })),
     card,
   });
 }

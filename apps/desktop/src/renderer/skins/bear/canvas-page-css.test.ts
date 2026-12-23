@@ -94,6 +94,30 @@ describe("canvas page visual rules", () => {
   });
 });
 
+describe("canvas page far zoom rules", () => {
+  it("shows only titles on lesson and material cards when far, keeping notes unchanged", () => {
+    const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+    for (const selector of [
+      `${prefix} .bear-node[data-kind="card"] .bear-node-head`,
+      `${prefix} .bear-node[data-kind="card"] .bear-lesson-p`,
+      `${prefix} .bear-node[data-kind="card"] .bear-lesson-check`,
+      `${prefix} .bear-node[data-kind="card"] .bear-lesson-foot`,
+      `${prefix} .bear-node[data-kind="material"] .bear-node-head`,
+      `${prefix} .bear-node[data-kind="material"] .bear-mat-meta`,
+      `${prefix} .bear-node[data-kind="material"] .bear-mat-list`,
+      `${prefix} .bear-node[data-kind="material"] .bear-mat-foot`,
+    ]) {
+      expect(decl(selector, "visibility")).toBe("hidden");
+    }
+    const title = `${prefix} .bear-node[data-kind="card"] .bear-node-title`;
+    expect(decl(title, "font-size")).toContain("var(--fs-6)");
+    expect(decl(title, "line-height")).toContain("var(--lh-6)");
+    expect(decl(title, "-webkit-line-clamp")).toBe("3");
+    expect(decl(title, "overflow")).toBe("hidden");
+    expect(CSS).not.toContain(`${prefix} .bear-node[data-kind="note"]`);
+  });
+});
+
 describe("canvas page stack and tidy visual rules", () => {
   it("only programmatic moves transition with dur-3 and ease-em; capsule stays above the card corner", () => {
     const moving = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot.is-moving';

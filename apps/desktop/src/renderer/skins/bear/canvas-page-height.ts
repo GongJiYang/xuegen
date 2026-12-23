@@ -54,6 +54,9 @@ export function useCanvasPageCardHeight({
       });
       if (nextNode === undefined) continue;
       if (nextNode.xuegen.moved === true) continue;
+      const nextData = lessonCardOf(nextNode);
+      if (nextData === null) continue;
+      if (Math.floor((data.card.n - 1) / 3) !== Math.floor((nextData.card.n - 1) / 3)) continue;
       const cardRect = { x: node.x, y: node.y, w: node.width, h: height };
       const nextRect = { x: nextNode.x, y: nextNode.y, w: nextNode.width, h: nextNode.height };
       if (!rectsOverlap(cardRect, nextRect)) continue;

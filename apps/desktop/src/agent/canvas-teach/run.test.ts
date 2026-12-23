@@ -222,25 +222,69 @@ describe("runCanvasTeach next", () => {
 
   it("retries once with a length reason when a card is too long", async () => {
     const f = fixture();
-    const long = firstResponse({ card: { paragraphs: ["字".repeat(351), "字".repeat(350)] } });
+    const long = firstResponse({ card: { paragraphs: ["字".repeat(351), "字".repeat(210)] } });
     const complete = vi.fn().mockResolvedValueOnce(long).mockResolvedValueOnce(firstResponse());
     const reply = await runCanvasTeach(request({ canvasId: f.canvasId }), makeDeps(f, { complete }));
     expect(reply).toMatchObject({ ok: true, done: false });
     expect(complete).toHaveBeenCalledTimes(2);
-    expect(complete.mock.calls[1]?.[1]).toContain("太长了（701 字）");
-    expect(complete.mock.calls[1]?.[1]).toContain("一张卡只讲一件事，压到 450 字以内，多出来的留给后面的卡");
+    expect(complete.mock.calls[1]?.[1]).toContain("现在 561 字，压到 450 字以内；一张卡只讲一件事");
   });
 
-  it("accepts a still-too-long card on the second try without failing", async () => {
+  it("keeps the shorter of the two cards after a length retry", async () => {
     const f = fixture();
-    const long = firstResponse({ card: { paragraphs: ["字".repeat(351), "字".repeat(350)] } });
-    const complete = vi.fn().mockResolvedValue(long);
+    const long = firstResponse({ card: { paragraphs: ["字".repeat(561)] } });
+    const shorter = firstResponse({ card: { paragraphs: ["字".repeat(450)] } });
+    const complete = vi.fn().mockResolvedValueOnce(long).mockResolvedValueOnce(shorter);
     const reply = await runCanvasTeach(request({ canvasId: f.canvasId }), makeDeps(f, { complete }));
     expect(reply).toMatchObject({ ok: true, done: false });
     expect(complete).toHaveBeenCalledTimes(2);
     if (!reply.ok || reply.nodeId === undefined) throw new Error("expected ok");
     const card = readCanvas(f.vault, f.canvasId).nodes.find((node) => node.id === reply.nodeId);
     const paragraphs = (card?.xuegen.card as { paragraphs: string[] }).paragraphs;
-    expect(paragraphs.join("").length).toBe(701);
+    expect(paragraphs.join("")).toHaveLength(450);
+
+    const f2 = fixture();
+    const longerSecond = firstResponse({ card: { paragraphs: ["字".repeat(700)] } });
+    const shorterFirst = firstResponse({ card: { paragraphs: ["字".repeat(561)] } });
+    const complete2 = vi.fn().mockResolvedValueOnce(shorterFirst).mockResolvedValueOnce(longerSecond);
+    const reply2 = await runCanvasTeach(request({ canvasId: f2.canvasId }), makeDeps(f2, { complete: complete2 }));
+    expect(reply2).toMatchObject({ ok: true, done: false });
+    if (!reply2.ok || reply2.nodeId === undefined) throw new Error("expected ok");
+    const card2 = readCanvas(f2.vault, f2.canvasId).nodes.find((node) => node.id === reply2.nodeId);
+    const paragraphs2 = (card2?.xuegen.card as { paragraphs: string[] }).paragraphs;
+    expect(paragraphs2.join("")).toHaveLength(561);
+  });
+
+  it("also keeps the shorter card for prepare and accepts a still-too-long second try", async () => {
+    const f = fixture();
+    const long = nextResponse({ card: { paragraphs: ["字".repeat(561)] } });
+    const shorter = nextResponse({ card: { paragraphs: ["字".repeat(450)] } });
+    const complete = vi
+      .fn()
+      .mockResolvedValueOnce(firstResponse())
+      .mockResolvedValueOnce(long)
+      .mockResolvedValueOnce(shorter);
+    const deps = makeDeps(f, { complete });
+    await runCanvasTeach(request({ canvasId: f.canvasId }), deps);
+    const prepared = await runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "p1", action: "prepare" }),
+      deps,
+    );
+    expect(prepared).toEqual({ type: "canvas-teach-reply", requestId: "p1", ok: true, done: false });
+    expect(complete).toHaveBeenCalledTimes(3);
+    expect(complete.mock.calls[2]?.[1]).toContain("现在 561 字");
+    const before = readCanvas(f.vault, f.canvasId);
+    const material = before.nodes.find((node) => node.id === "m1");
+    const ready = (material?.xuegen.teach as { s1: { ready: { card: { paragraphs: string[] } } } }).s1.ready;
+    expect(ready.card.paragraphs.join("")).toHaveLength(450);
+
+    const f2 = fixture();
+    const complete2 = vi.fn().mockResolvedValue(firstResponse({ card: { paragraphs: ["字".repeat(561)] } }));
+    const reply = await runCanvasTeach(request({ canvasId: f2.canvasId }), makeDeps(f2, { complete: complete2 }));
+    expect(reply).toMatchObject({ ok: true, done: false });
+    expect(complete2).toHaveBeenCalledTimes(2);
+    if (!reply.ok || reply.nodeId === undefined) throw new Error("expected ok");
+    const card = readCanvas(f2.vault, f2.canvasId).nodes.find((node) => node.id === reply.nodeId);
+    expect(((card?.xuegen.card as { paragraphs: string[] }).paragraphs).join("")).toHaveLength(561);
   });
 });

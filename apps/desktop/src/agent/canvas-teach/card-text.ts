@@ -133,14 +133,14 @@ function visibleChars(text: string): number {
   return [...withoutBlocks.replace(/\s/g, "")].length;
 }
 
-export function cardLengthProblem(paragraphs: readonly string[]): string | null {
+export function cardVisibleLength(paragraphs: readonly string[]): number {
   let total = 0;
-  let longest = 0;
-  for (const paragraph of paragraphs) {
-    const length = visibleChars(paragraph);
-    total += length;
-    if (length > longest) longest = length;
-  }
-  if (total <= 700 && longest <= 260) return null;
-  return `太长了（${total} 字），一张卡只讲一件事，压到 450 字以内，多出来的留给后面的卡`;
+  for (const paragraph of paragraphs) total += visibleChars(paragraph);
+  return total;
+}
+
+export function cardLengthProblem(paragraphs: readonly string[]): string | null {
+  const total = cardVisibleLength(paragraphs);
+  if (total <= 560) return null;
+  return `现在 ${total} 字，压到 450 字以内；一张卡只讲一件事`;
 }

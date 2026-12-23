@@ -11,19 +11,66 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const LATEX_ESCAPE_COMMANDS = new Set([
+  "neq", "nabla", "nu", "not", "ne", "ni", "neg", "newline", "notin",
+  "times", "theta", "to", "top", "text", "textbf", "textit", "texttt", "tau", "tan", "tilde", "triangle",
+  "beta", "bar", "big", "binom", "bmod", "boldsymbol", "bullet",
+  "frac", "forall", "flat",
+  "rho", "rightarrow", "right", "rangle", "rceil", "rfloor",
+]);
+
+interface CodeState {
+  fence: boolean;
+  inline: boolean;
+}
+
+function readWord(text: string, start: number): string {
+  let end = start;
+  while (end < text.length && /[A-Za-z]/.test(text[end] ?? "")) end += 1;
+  return text.slice(start, end);
+}
+
+function toggleCode(state: CodeState, run: number): void {
+  if (run >= 3) {
+    if (!state.inline) state.fence = !state.fence;
+    return;
+  }
+  if (!state.fence) state.inline = !state.inline;
+}
+
+function backtickRun(text: string, start: number): number {
+  let run = 0;
+  while (text[start + run] === "`") run += 1;
+  return run;
+}
+
 export function repairLatexJson(text: string): string {
   let out = "";
   let inString = false;
+  const code: CodeState = { fence: false, inline: false };
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index] ?? "";
     if (!inString) {
       out += char;
-      if (char === '"') inString = true;
+      if (char === '"') {
+        inString = true;
+        code.fence = false;
+        code.inline = false;
+      }
       continue;
     }
     if (char === '"') {
       out += char;
       inString = false;
+      code.fence = false;
+      code.inline = false;
+      continue;
+    }
+    if (char === "`") {
+      const run = backtickRun(text, index);
+      out += text.slice(index, index + run);
+      toggleCode(code, run);
+      index += run - 1;
       continue;
     }
     if (char !== "\\") {
@@ -41,12 +88,9 @@ export function repairLatexJson(text: string): string {
       continue;
     }
     if (next === "b" || next === "f" || next === "n" || next === "r" || next === "t") {
-      const after = text[index + 2];
-      if (after !== undefined && /[A-Za-z]/.test(after)) {
-        out += `\\\\${next}`;
-      } else {
-        out += `\\${next}`;
-      }
+      const word = readWord(text, index + 1);
+      const isLatex = !(code.fence || code.inline) && LATEX_ESCAPE_COMMANDS.has(word);
+      out += isLatex ? `\\\\${next}` : `\\${next}`;
       index += 1;
       continue;
     }
@@ -58,6 +102,36 @@ export function repairLatexJson(text: string): string {
       continue;
     }
     out += `\\\\${next}`;
+    index += 1;
+  }
+  return out;
+}
+
+export function fixLiteralNewlines(text: string): string {
+  let out = "";
+  let index = 0;
+  const code: CodeState = { fence: false, inline: false };
+  while (index < text.length) {
+    const char = text[index] ?? "";
+    if (char === "`") {
+      const run = backtickRun(text, index);
+      out += text.slice(index, index + run);
+      toggleCode(code, run);
+      index += run;
+      continue;
+    }
+    if (char === "\\" && text[index + 1] === "n") {
+      const after = text[index + 2];
+      if (after !== undefined && /[A-Za-z]/.test(after)) {
+        const word = readWord(text, index + 1);
+        if (code.fence || code.inline || !LATEX_ESCAPE_COMMANDS.has(word)) {
+          out += "\n";
+          index += 2;
+          continue;
+        }
+      }
+    }
+    out += char;
     index += 1;
   }
   return out;
@@ -115,7 +189,7 @@ function parseSummary(value: unknown): { ok: true; summary: string } | { ok: fal
 function rawParagraphs(value: unknown): string[] {
   if (!isRecord(value) || !Array.isArray(value.paragraphs)) return [];
   return value.paragraphs.flatMap((item) =>
-    typeof item === "string" ? [fixTextttCode(item)] : [],
+    typeof item === "string" ? [fixLiteralNewlines(fixTextttCode(item))] : [],
   );
 }
 
@@ -133,7 +207,7 @@ function parseCard(
     total,
     title: view.title,
     covers: view.covers,
-    paragraphs: view.paragraphs.map(fixTextttCode),
+    paragraphs: view.paragraphs.map((paragraph) => fixLiteralNewlines(fixTextttCode(paragraph))),
     ...(think && view.check !== undefined ? { check: trimCheckAnswer(view.check) } : {}),
     terms: view.terms,
     ...(view.pages !== undefined ? { pages: view.pages } : {}),

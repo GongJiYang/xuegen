@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardLengthProblem, fixTextttCode, trimCheckAnswer } from "./card-text.js";
+import { cardLengthProblem, cardVisibleLength, fixTextttCode, trimCheckAnswer } from "./card-text.js";
 
 describe("fixTextttCode", () => {
   it("turns math-wrapped texttt into inline code and removes escapes", () => {
@@ -38,23 +38,23 @@ describe("trimCheckAnswer", () => {
 });
 
 describe("cardLengthProblem", () => {
-  it("flags a card whose paragraphs total over 700 characters or one paragraph over 260", () => {
-    expect(cardLengthProblem(["字".repeat(701)])).toContain("太长了（701 字）");
-    expect(cardLengthProblem(["字".repeat(260), "字".repeat(1)])).toBeNull();
-    expect(cardLengthProblem(["字".repeat(261)])).toContain("太长了（261 字）");
-    expect(cardLengthProblem(["字".repeat(260), "字".repeat(260), "字".repeat(181)])).toContain(
-      "太长了（701 字）",
-    );
+  it("flags a card whose paragraphs total over 560 characters, ignoring a single long paragraph", () => {
+    expect(cardLengthProblem(["字".repeat(560)])).toBeNull();
+    expect(cardLengthProblem(["字".repeat(561)])).toContain("现在 561 字");
+    expect(cardLengthProblem(["字".repeat(300)])).toBeNull();
+    expect(cardLengthProblem(["字".repeat(300), "字".repeat(261)])).toContain("现在 561 字");
   });
 
   it("does not count fenced code blocks", () => {
     const code = "```\n" + "x".repeat(900) + "\n```";
-    expect(cardLengthProblem([code, "短正文"])).toBeNull();
+    expect(cardLengthProblem([code, "字".repeat(560)])).toBeNull();
+    expect(cardLengthProblem([code, "字".repeat(561)])).toContain("现在 561 字");
+    expect(cardVisibleLength([code, "短正文"])).toBe(3);
   });
 
   it("uses the required retry wording", () => {
-    expect(cardLengthProblem(["字".repeat(701)])).toBe(
-      "太长了（701 字），一张卡只讲一件事，压到 450 字以内，多出来的留给后面的卡",
+    expect(cardLengthProblem(["字".repeat(561)])).toBe(
+      "现在 561 字，压到 450 字以内；一张卡只讲一件事",
     );
   });
 });

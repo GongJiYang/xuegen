@@ -15,6 +15,10 @@ export interface TeachMaterialRect {
   height: number;
 }
 
+export interface TeachCardRect extends PlacementRect {
+  moved?: boolean;
+}
+
 export interface TeachCardPlacementInput {
   material: TeachMaterialRect;
   previous: PlacementRect | null;
@@ -22,6 +26,7 @@ export interface TeachCardPlacementInput {
   materialCards: readonly PlacementRect[];
   obstacles: readonly PlacementRect[];
   card: TeachCard;
+  sectionCards?: readonly TeachCardRect[];
 }
 
 export interface TeachCardPlacement {
@@ -52,15 +57,47 @@ function firstColumnPoint(input: TeachCardPlacementInput): { x: number; y: numbe
   return { x: right + CARD_GAP_X, y: input.material.y };
 }
 
+const CARDS_PER_COLUMN = 3;
+const COLUMN_STEP = TEACH_CARD_WIDTH + CARD_GAP_X;
+
+function fallbackAnchor(input: TeachCardPlacementInput, previous: PlacementRect): PlacementRect {
+  const candidates = input.materialCards.filter((rect) => rect.y <= previous.y);
+  if (candidates.length === 0) return previous;
+  let best = candidates[0] ?? previous;
+  for (const rect of candidates) {
+    if (rect.y < best.y || (rect.y === best.y && rect.x < best.x)) best = rect;
+  }
+  return best;
+}
+
+function rulePoint(input: TeachCardPlacementInput): { x: number; y: number } {
+  const n = input.card.n;
+  const sectionCards = input.sectionCards;
+  if (sectionCards !== undefined && sectionCards.length > 0) {
+    const anchor = sectionCards[0];
+    if (anchor === undefined) return firstColumnPoint(input);
+    const column = Math.floor((n - 1) / CARDS_PER_COLUMN);
+    const row = (n - 1) % CARDS_PER_COLUMN;
+    const x = anchor.x + column * COLUMN_STEP;
+    if (row === 0) return { x, y: anchor.y };
+    const previousInColumn = sectionCards.slice(column * CARDS_PER_COLUMN, n - 1);
+    let y = anchor.y;
+    for (const rect of previousInColumn) y += rect.h + CARD_GAP_Y;
+    return { x, y };
+  }
+  if (input.previous === null) return firstColumnPoint(input);
+  const column = Math.floor((n - 1) / CARDS_PER_COLUMN);
+  const row = (n - 1) % CARDS_PER_COLUMN;
+  if (row === 0 && column > 0) {
+    const anchor = fallbackAnchor(input, input.previous);
+    return { x: anchor.x + column * COLUMN_STEP, y: anchor.y };
+  }
+  return { x: input.previous.x, y: input.previous.y + input.previous.h + CARD_GAP_Y };
+}
+
 export function placeTeachCard(input: TeachCardPlacementInput): TeachCardPlacement {
   const height = estimateTeachCardHeight(input.card);
-  const computed =
-    input.previous !== null
-      ? {
-          x: input.previous.x,
-          y: input.previous.y + input.previous.h + CARD_GAP_Y,
-        }
-      : firstColumnPoint(input);
+  const computed = rulePoint(input);
   const rect: PlacementRect = {
     x: Math.round(computed.x),
     y: Math.round(computed.y),

@@ -6525,4 +6525,23 @@
 [data-skin="bear"] .bear-lesson-done { color:var(--soft); font-size:var(--fs-1); line-height:var(--lh-1); }
 [data-skin="bear"] .bear-lesson-skeleton .bear-mat-error { margin:0 40px 12px; }
 [data-skin="bear"] .bear-lesson-skeleton-actions { display:flex; gap:8px; margin:0 40px 16px; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-node-head { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-lesson-p { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-lesson-check { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-lesson-foot { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-node-head { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-meta { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-note { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-model { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-list { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="material"] .bear-mat-foot { visibility:hidden; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-node[data-kind="card"] .bear-node-title {
+  font-size: calc(var(--fs-6) * var(--far-inv, 1));
+  line-height: calc(var(--lh-6) * var(--far-inv, 1));
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 [data-skin="bear"] .bear-canvas-next-ready { z-index:9; }
