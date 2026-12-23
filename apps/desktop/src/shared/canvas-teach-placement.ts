@@ -27,6 +27,8 @@ export interface TeachCardPlacementInput {
   obstacles: readonly PlacementRect[];
   card: TeachCard;
   sectionCards?: readonly TeachCardRect[];
+  answerCards?: readonly PlacementRect[];
+  materialAnswerCards?: readonly PlacementRect[];
 }
 
 export interface TeachCardPlacement {
@@ -45,16 +47,21 @@ export function estimateTeachCardHeight(card: TeachCard): number {
   return HEAD_TAIL + lines * LINE_HEIGHT + gapCount * PARAGRAPH_GAP;
 }
 
+function rightOf(rects: readonly PlacementRect[]): number {
+  let right = -Infinity;
+  for (const rect of rects) right = Math.max(right, rect.x + rect.w);
+  return right;
+}
+
 function firstColumnPoint(input: TeachCardPlacementInput): { x: number; y: number } {
+  const all = [...input.materialCards, ...(input.materialAnswerCards ?? input.answerCards ?? [])];
   if (input.materialCards.length === 0) {
     return {
       x: input.material.x + input.material.width + CARD_GAP_X,
       y: input.material.y,
     };
   }
-  let right = -Infinity;
-  for (const rect of input.materialCards) right = Math.max(right, rect.x + rect.w);
-  return { x: right + CARD_GAP_X, y: input.material.y };
+  return { x: rightOf(all) + CARD_GAP_X, y: input.material.y };
 }
 
 const CARDS_PER_COLUMN = 3;
@@ -78,7 +85,9 @@ function rulePoint(input: TeachCardPlacementInput): { x: number; y: number } {
     if (anchor === undefined) return firstColumnPoint(input);
     const column = Math.floor((n - 1) / CARDS_PER_COLUMN);
     const row = (n - 1) % CARDS_PER_COLUMN;
-    const x = anchor.x + column * COLUMN_STEP;
+    const allRight = rightOf([...sectionCards, ...(input.answerCards ?? [])]);
+    const columnStart = sectionCards[column * CARDS_PER_COLUMN];
+    const x = column === 0 ? anchor.x : row === 0 ? allRight + CARD_GAP_X : (columnStart?.x ?? allRight + CARD_GAP_X);
     if (row === 0) return { x, y: anchor.y };
     const previousInColumn = sectionCards.slice(column * CARDS_PER_COLUMN, n - 1);
     let y = anchor.y;
@@ -90,7 +99,9 @@ function rulePoint(input: TeachCardPlacementInput): { x: number; y: number } {
   const row = (n - 1) % CARDS_PER_COLUMN;
   if (row === 0 && column > 0) {
     const anchor = fallbackAnchor(input, input.previous);
-    return { x: anchor.x + column * COLUMN_STEP, y: anchor.y };
+    const allRight = rightOf([...input.materialCards, ...(input.materialAnswerCards ?? input.answerCards ?? [])]);
+    const x = Number.isFinite(allRight) ? allRight + CARD_GAP_X : anchor.x + column * COLUMN_STEP;
+    return { x, y: anchor.y };
   }
   return { x: input.previous.x, y: input.previous.y + input.previous.h + CARD_GAP_Y };
 }

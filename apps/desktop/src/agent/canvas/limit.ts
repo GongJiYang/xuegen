@@ -1,4 +1,6 @@
-import type { CanvasTeachDeps } from "./deps.js";
+export interface CompleteDeps {
+  complete(systemPrompt: string, user: string): Promise<string>;
+}
 
 let activeModelCalls = 0;
 const modelWaiters: Array<() => void> = [];
@@ -23,7 +25,7 @@ export type ValidationResult<T> =
   | { ok: "retry"; reason: string; value: T };
 
 export async function completeValidated<T>(
-  deps: CanvasTeachDeps,
+  deps: CompleteDeps,
   systemPrompt: string,
   user: string,
   validate: (raw: string) => ValidationResult<T>,

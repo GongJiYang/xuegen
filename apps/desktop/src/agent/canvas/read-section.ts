@@ -183,3 +183,24 @@ export async function readSectionText(
   if (material.format === "epub") return readEpubSection(vault, material, section, exec);
   throw new Error("这份资料的格式读不了");
 }
+
+export function cardPageRange(
+  material: MaterialXuegen,
+  section: MaterialSection,
+  pages: { from?: number; to?: number },
+): TeachPageRange | undefined {
+  if (material.format !== "pdf" && material.format !== "md") return undefined;
+  if (pages.from === undefined && pages.to === undefined) return undefined;
+  const boundsFrom = section.from ?? 1;
+  const boundsTo = section.to ?? Math.max(boundsFrom, pages.to ?? pages.from ?? boundsFrom);
+  const baseFrom = pages.from ?? boundsFrom;
+  const baseTo = pages.to ?? baseFrom;
+  const range: TeachPageRange = {};
+  const from = Math.max(boundsFrom, baseFrom - 1);
+  const to = Math.min(boundsTo, baseTo + 1);
+  if (from <= to) {
+    range.from = from;
+    range.to = to;
+  }
+  return range;
+}

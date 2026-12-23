@@ -11,14 +11,14 @@ import { teachStateFrom } from "../../shared/canvas-teach.js";
 import { sectionReleaseTone } from "../../shared/canvas-tone.js";
 import { learningValue, normalizeLearning } from "../../shared/learning-flow/settings.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
-import { cardLengthProblem, cardVisibleLength } from "./card-text.js";
+import { cardLengthProblem, cardVisibleLength } from "../canvas/text.js";
 import { cardRange, linkedCardsFrom, otherCardsFrom, priorCardsFrom, releaseCard } from "./cards.js";
 import {
   findMaterialNode,
   materialOf,
   type CanvasTeachDeps,
 } from "./deps.js";
-import { completeValidated, type ValidationResult } from "./limit.js";
+import { completeValidated, type ValidationResult } from "../canvas/limit.js";
 import { parseFirstTeach, parseNextTeach } from "./parse.js";
 import { firstTeachPrompt, nextTeachPrompt } from "./prompt.js";
 

@@ -295,3 +295,6 @@ export async function lessonCall(request: LessonCallRequest, ctx: SideCallContex
   });
   ctx.post(reply);
 }
+
+export { canvasAskCall } from "./canvas-ask/call.js";
+export { canvasGradeCall } from "./canvas-grade/call.js";

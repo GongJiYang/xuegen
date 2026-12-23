@@ -1,4 +1,5 @@
 import { CANVAS_COLORS } from "./lesson-canvas.js";
+import { isAnswerXuegen } from "./canvas-ask.js";
 import {
   CANVAS_EDGE_LIMIT,
   CANVAS_NODE_LIMIT,
@@ -45,6 +46,7 @@ function isJsonValue(value: unknown, depth = 0): boolean {
 function isNodeXuegen(value: unknown): boolean {
   if (!isRecord(value)) return false;
   if (typeof value.kind !== "string" || !NODE_KINDS.includes(value.kind)) return false;
+  if (value.kind === "answer" && !isAnswerXuegen(value)) return false;
   return Object.entries(value).every(([key, item]) => key === "kind" || isJsonValue(item));
 }
 
@@ -60,6 +62,7 @@ function isNodeXuegenPatch(value: unknown): boolean {
   if (value.kind !== undefined && (typeof value.kind !== "string" || !NODE_KINDS.includes(value.kind))) {
     return false;
   }
+  if (value.kind === "answer" && !isAnswerXuegen(value)) return false;
   return Object.entries(value).every(([key, item]) => key === "kind" || isJsonValue(item));
 }
 

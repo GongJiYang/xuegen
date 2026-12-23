@@ -6,6 +6,7 @@ import {
   type TeachSectionState,
 } from "@shared/canvas-teach.js";
 import { placeTeachCard } from "@shared/canvas-teach-placement.js";
+import { answerRectsFor } from "@shared/canvas-ask.js";
 import { cardFromArgs } from "@shared/lesson-card.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
 import { sectionToneMap, type SectionTone } from "@shared/canvas-tone.js";
@@ -227,6 +228,8 @@ export function teachPlacementForSection(
     materialCards,
     obstacles: doc.nodes.map(rectOf),
     sectionCards: cards.map((node) => ({ ...rectOf(node), moved: node.xuegen.moved === true })),
+    answerCards: answerRectsFor(doc, materialNode.id, sectionId),
+    materialAnswerCards: answerRectsFor(doc, materialNode.id),
     card,
   });
 }
