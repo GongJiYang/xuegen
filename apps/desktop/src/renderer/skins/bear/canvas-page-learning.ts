@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import { reveal, type CanvasView } from "../../core/lesson-canvas/viewport.js";
-import { cardTitleForAsk, rectOutsideViewport, truncateBackTitle } from "../../core/canvas/ask-view.js";
+import { reveal, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { cardTitleForAsk, rectIntersectsArea, truncateBackTitle } from "../../core/canvas/ask-view.js";
 import { readLearningCardId, writeLearningCardId } from "../../core/canvas/learning-store.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
@@ -20,6 +20,7 @@ export function useCanvasPageLearning({
   far,
   setView,
   setSelected,
+  visibleInsets,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -29,6 +30,7 @@ export function useCanvasPageLearning({
   far: boolean;
   setView: (view: CanvasView) => void;
   setSelected: (id: string | null) => void;
+  visibleInsets: CanvasInsets;
 }): {
   learningId: string | null;
   recordLearned: (id: string) => void;
@@ -71,7 +73,10 @@ export function useCanvasPageLearning({
     };
   }, [learningNode, size]);
   const outside =
-    rect !== null && viewport.w > 0 && viewport.h > 0 && rectOutsideViewport(rect, displayView, viewport);
+    rect !== null &&
+    viewport.w > 0 &&
+    viewport.h > 0 &&
+    !rectIntersectsArea(rect, displayView, viewport, visibleInsets);
   if (learningNode !== undefined && !outside && dismissed === learningId) setDismissed(null);
   const back = useMemo<CanvasPageBack | null>(() => {
     if (learningNode === undefined || rect === null || !outside || far || dismissed === learningId) {
@@ -82,9 +87,9 @@ export function useCanvasPageLearning({
 
   const onBack = useCallback((): void => {
     if (back === null || rect === null) return;
-    if (viewport.w > 0 && viewport.h > 0) setView(reveal(displayView, rect, viewport));
+    if (viewport.w > 0 && viewport.h > 0) setView(reveal(displayView, rect, viewport, visibleInsets));
     setSelected(back.nodeId);
-  }, [back, rect, viewport, setView, displayView, setSelected]);
+  }, [back, rect, viewport, setView, displayView, setSelected, visibleInsets]);
 
   const onDismissBack = useCallback((): void => {
     setDismissed(learningId);

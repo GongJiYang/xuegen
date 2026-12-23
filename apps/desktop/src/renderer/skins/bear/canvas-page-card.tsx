@@ -48,6 +48,7 @@ export interface CanvasPageCardProps {
   onTeachSection: (materialId: string, sectionId: string) => void;
   onShowSection: (materialId: string, sectionId: string) => void;
   onNextCard: (materialId: string, sectionId: string) => void;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
 }
 
@@ -95,6 +96,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onTeachSection,
   onShowSection,
   onNextCard,
+  onRevealBlock,
   listStore,
 }: CanvasPageCardProps): JSX.Element {
   const note = pageNoteOf(node);
@@ -149,6 +151,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             farSummaryLines={farBodyLines}
             onOpen={onOpenMaterial}
             onNext={onNextCard}
+            onRevealBlock={onRevealBlock}
           />
         ) : answer !== null ? (
           <AnswerNode
@@ -217,5 +220,6 @@ function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: CanvasPageCa
   if (left.onExpandStack !== right.onExpandStack) return false;
   if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;
   if (left.onNextCard !== right.onNextCard) return false;
+  if (left.onRevealBlock !== right.onRevealBlock) return false;
   return true;
 }

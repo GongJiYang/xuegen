@@ -36,6 +36,7 @@ export function CanvasPageWorld({
   canvasId,
   teach,
   ask,
+  onRevealBlock,
 }: {
   worldRef: Ref<HTMLDivElement>;
   edges: readonly CanvasEdgeView[];
@@ -61,6 +62,7 @@ export function CanvasPageWorld({
   canvasId: string;
   teach: CanvasPageTeach;
   ask: CanvasPageAsk;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const visibleEdges = useMemo(
     () =>
@@ -104,6 +106,7 @@ export function CanvasPageWorld({
         onShowSection={teach.onShowSection}
         onNextCard={teach.onNextCard}
         onRetryTeach={teach.onRetryTeach}
+        onRevealBlock={onRevealBlock}
         onDismissTeach={teach.onDismissTeach}
         answerSkeletons={ask.answerSkeletons}
         onRetryAnswer={ask.onRetryAnswer}

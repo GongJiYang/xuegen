@@ -2,29 +2,36 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
-import { reveal } from "../../core/lesson-canvas/viewport.js";
+import { reveal, type CanvasInsets } from "../../core/lesson-canvas/viewport.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import {
   askTargetTitle,
   learningCardIdForAsk,
-  rectInsideViewport,
+  rectInsideArea,
 } from "../../core/canvas/ask-view.js";
 import {
   ackAskArrival,
   dismissAsk,
   getAskArrivals,
   getAskEntries,
+  getAskEntry,
   retryAsk,
   startAsk,
   useAskVersion,
 } from "../../core/canvas/ask-store.js";
 import type { AnswerSkeletonView } from "./canvas-answer-node.js";
 import type { AskContextView } from "./canvas-ask-box.js";
+import { sameView } from "./canvas-page-teach-helpers.js";
+import { useReadyHintDismiss } from "./canvas-page-ready-hint.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
 interface QuoteState {
   text: string;
   nodeId: string;
+}
+
+interface AskRecord {
+  view: CanvasView;
 }
 
 export interface CanvasPageAsk {
@@ -53,6 +60,8 @@ export function useCanvasPageAsk({
   learningId,
   recordLearned,
   markMoving,
+  displayView,
+  visibleInsets,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -66,6 +75,8 @@ export function useCanvasPageAsk({
   learningId: string | null;
   recordLearned: (id: string) => void;
   markMoving: (ids: readonly string[]) => void;
+  displayView: CanvasView;
+  visibleInsets: CanvasInsets;
 }): CanvasPageAsk {
   const version = useAskVersion();
   const [quote, setQuote] = useState<QuoteState | null>(null);
@@ -73,6 +84,7 @@ export function useCanvasPageAsk({
   const [focusRequest, setFocusRequest] = useState(0);
   const [answerReadyNodeId, setAnswerReadyNodeId] = useState<string | null>(null);
   const reloadedRef = useRef(new Set<string>());
+  const recordsRef = useRef(new Map<string, AskRecord>());
   const [lastSelected, setLastSelected] = useState<string | null>(selected);
   if (lastSelected !== selected) {
     setLastSelected(selected);
@@ -84,6 +96,20 @@ export function useCanvasPageAsk({
     return getAskEntries()
       .filter((entry) => entry.canvasId === canvasId)
       .map((entry) => ({ key: entry.key, x: entry.x, y: entry.y, width: entry.width, error: entry.error }));
+  }, [version, canvasId]);
+
+  useEffect(() => {
+    void version;
+    const liveKeys = new Set<string>();
+    for (const entry of getAskEntries()) {
+      if (entry.canvasId === canvasId) liveKeys.add(entry.key);
+    }
+    for (const entry of getAskArrivals()) {
+      if (entry.canvasId === canvasId) liveKeys.add(entry.key);
+    }
+    for (const key of [...recordsRef.current.keys()]) {
+      if (!liveKeys.has(key)) recordsRef.current.delete(key);
+    }
   }, [version, canvasId]);
 
   useEffect(() => {
@@ -102,16 +128,40 @@ export function useCanvasPageAsk({
       if (arrival.moves.length > 0) markMoving(arrival.moves.map((move) => move.id));
       const size = sizes.get(node.id);
       const viewport = viewportSize(viewportRef.current);
+      if (viewport.w <= 0 || viewport.h <= 0) {
+        ackAskArrival(arrival.key);
+        continue;
+      }
       const rect = {
         x: node.x,
         y: node.y,
         w: size?.w ?? node.width,
         h: size?.h ?? node.height,
       };
-      if (!rectInsideViewport(rect, live.get(), viewport)) setAnswerReadyNodeId(node.id);
+      const record = recordsRef.current.get(arrival.key);
+      recordsRef.current.delete(arrival.key);
+      const current = live.get();
+      const moved = record !== undefined && !sameView(current, record.view);
+      if (moved) {
+        setAnswerReadyNodeId(rectInsideArea(rect, current, viewport, visibleInsets) ? null : node.id);
+      } else {
+        setAnswerReadyNodeId(null);
+        const next = reveal(current, rect, viewport, visibleInsets);
+        if (next !== current) setView(next);
+      }
       ackAskArrival(arrival.key);
     }
-  }, [version, doc, canvasId, sizes, live, viewportRef, reload, markMoving]);
+  }, [version, doc, canvasId, sizes, live, viewportRef, reload, markMoving, visibleInsets, setView]);
+
+  useReadyHintDismiss({
+    nodeId: answerReadyNodeId,
+    clear: setAnswerReadyNodeId,
+    doc,
+    sizes,
+    displayView,
+    viewportRef,
+    visibleInsets,
+  });
 
   const target = useMemo(() => askTargetTitle(doc, selected, learningId), [doc, selected, learningId]);
 
@@ -138,18 +188,35 @@ export function useCanvasPageAsk({
         const candidate = target.nodeId;
         if (candidate !== null && doc.nodes.some((node) => node.id === candidate)) nodeId = candidate;
       }
-      startAsk({
+      const key = startAsk({
         canvasId,
         doc,
         nodeId,
         question,
         ...(quoteText === null ? {} : { quote: quoteText }),
       });
+      if (key !== null) {
+        const entry = getAskEntry(key);
+        const viewport = viewportSize(viewportRef.current);
+        if (entry !== undefined && viewport.w > 0 && viewport.h > 0) {
+          const current = live.get();
+          const next = reveal(
+            current,
+            { x: entry.x, y: entry.y, w: entry.width, h: entry.height },
+            viewport,
+            visibleInsets,
+          );
+          if (next !== current) setView(next);
+          recordsRef.current.set(key, { view: next });
+        } else {
+          recordsRef.current.set(key, { view: live.get() });
+        }
+      }
       const lessonId = learningCardIdForAsk(doc, nodeId);
       if (lessonId !== null) recordLearned(lessonId);
       setQuote(null);
     },
-    [askAll, canvasId, doc, quote, recordLearned, target.nodeId],
+    [askAll, canvasId, doc, live, quote, recordLearned, setView, target.nodeId, viewportRef, visibleInsets],
   );
 
   const onAskQuote = useCallback(
@@ -177,8 +244,8 @@ export function useCanvasPageAsk({
       w: size?.w ?? node.width,
       h: size?.h ?? node.height,
     };
-    setView(reveal(live.get(), rect, viewport));
-  }, [answerReadyNodeId, doc, sizes, viewportRef, setView, live]);
+    setView(reveal(live.get(), rect, viewport, visibleInsets));
+  }, [answerReadyNodeId, doc, sizes, viewportRef, setView, live, visibleInsets]);
 
   return {
     context,

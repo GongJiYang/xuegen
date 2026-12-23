@@ -108,6 +108,7 @@ export function CanvasPageNodeList({
   onNextCard,
   onRetryTeach,
   onDismissTeach,
+  onRevealBlock,
   answerSkeletons,
   onRetryAnswer,
   onDismissAnswer,
@@ -138,6 +139,7 @@ export function CanvasPageNodeList({
   onNextCard: (materialId: string, sectionId: string) => void;
   onRetryTeach: (materialId: string, sectionId: string) => void;
   onDismissTeach: (materialId: string, sectionId: string) => void;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
   answerSkeletons: readonly AnswerSkeletonView[];
   onRetryAnswer: (key: string) => void;
   onDismissAnswer: (key: string) => void;
@@ -249,6 +251,7 @@ export function CanvasPageNodeList({
             onTeachSection={onTeachSection}
             onShowSection={onShowSection}
             onNextCard={onNextCard}
+            onRevealBlock={onRevealBlock}
             listStore={listStore}
           />
         );

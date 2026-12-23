@@ -1,6 +1,6 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import { answerXuegenFrom } from "@shared/canvas-ask.js";
-import type { CanvasView } from "../lesson-canvas/viewport.js";
+import type { CanvasInsets, CanvasView } from "../lesson-canvas/viewport.js";
 import { fileNameOf } from "./page-model.js";
 import { materialOf } from "./material-view.js";
 import { canvasStrings } from "./strings.js";
@@ -90,6 +90,38 @@ export function rectOutsideViewport(
   const screen = screenRect(rect, view);
   return (
     screen.right <= 0 || screen.left >= viewport.w || screen.bottom <= 0 || screen.top >= viewport.h
+  );
+}
+
+export function rectInsideArea(
+  rect: { x: number; y: number; w: number; h: number },
+  view: CanvasView,
+  viewport: { w: number; h: number },
+  insets: CanvasInsets,
+): boolean {
+  if (viewport.w <= 0 || viewport.h <= 0) return false;
+  const screen = screenRect(rect, view);
+  return (
+    screen.left >= insets.left &&
+    screen.top >= insets.top &&
+    screen.right <= viewport.w - insets.right &&
+    screen.bottom <= viewport.h - insets.bottom
+  );
+}
+
+export function rectIntersectsArea(
+  rect: { x: number; y: number; w: number; h: number },
+  view: CanvasView,
+  viewport: { w: number; h: number },
+  insets: CanvasInsets,
+): boolean {
+  if (viewport.w <= 0 || viewport.h <= 0) return false;
+  const screen = screenRect(rect, view);
+  return (
+    screen.right > insets.left &&
+    screen.left < viewport.w - insets.right &&
+    screen.bottom > insets.top &&
+    screen.top < viewport.h - insets.bottom
   );
 }
 

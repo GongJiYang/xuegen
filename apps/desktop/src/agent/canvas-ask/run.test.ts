@@ -258,12 +258,14 @@ describe("runCanvasAsk", () => {
       request(f, { nodeId: "a1", question: "追问" }),
       makeAskDeps(f, { complete }),
     );
-    expect(reply.ok).toBe(true);
+    if (!reply.ok) throw new Error("expected ok");
     const user = complete.mock.calls[0]?.[1] as string;
     expect(user).toContain("CARD_FULL");
     expect(user).toContain("第一问");
     expect(user).toContain("A1_BODY");
     expect(user).toContain("这一串问答");
+    const node = readCanvas(f.vault, f.canvasId).nodes.find((item) => item.id === reply.nodeId);
+    expect(node).toMatchObject({ x: 1044, y: 50 + 200 + 32 });
   });
 
   it("moves the right column in the same patch when the answer column is inserted", async () => {

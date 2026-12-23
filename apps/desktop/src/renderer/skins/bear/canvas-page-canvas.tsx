@@ -1,6 +1,6 @@
 import { useMemo, useState, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
-import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
+import { CANVAS_PAGE_SCALE_MIN, canvasPageVisibleInsets } from "../../core/lesson-canvas/viewport.js";
 import { randomEdgeId } from "../../core/canvas/doc-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useLearning } from "../../core/settings/learning-context.js";
@@ -13,7 +13,6 @@ import { useCanvasPageMaterial } from "./canvas-page-material.js";
 import { useCanvasPageActions } from "./canvas-page-actions.js";
 import { useCanvasPageToast } from "./canvas-page-parts.js";
 import { useCanvasPageStackActions } from "./canvas-page-stack.js";
-import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
@@ -21,12 +20,12 @@ import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
 import { useCanvasPageFocusTextarea } from "./canvas-page-focus.js";
 import { useCanvasPageGradeReload } from "./canvas-page-grade.js";
 import { CanvasPageHud } from "./canvas-page-hud.js";
-import { useCanvasPageQuoteNote } from "./canvas-page-quote-note.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
 import { useCanvasPageLearning } from "./canvas-page-learning.js";
-import { useCanvasPageAsk } from "./canvas-page-ask.js";
+import { useCanvasPageAskWiring } from "./canvas-page-ask-wiring.js";
+import { useCanvasPageAnswerBlock } from "./canvas-page-answer-block.js";
 
-import { pageLayoutSizes, useCanvasPageCardHeight } from "./canvas-page-height.js";
+import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
 export function CanvasPageCanvas({
@@ -58,10 +57,13 @@ export function CanvasPageCanvas({
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
+  const [askBoxHeight, setAskBoxHeight] = useState(0);
+  const visibleInsets = useMemo(() => canvasPageVisibleInsets(askBoxHeight), [askBoxHeight]);
   const learningSettings = useLearning();
   const ahead = learningValue(normalizeLearning(learningSettings), "ahead");
 
-  const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(doc);
+  const layoutDoc = useCanvasPageLayoutDoc(doc, measuredSizes, far);
+  const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(layoutDoc);
 
   const { zoomBy, resetZoom, fitAllNodes } = useCanvasPageViewport({
     nodes,
@@ -76,24 +78,7 @@ export function CanvasPageCanvas({
 
   const reload = store.reload;
   useCanvasPageGradeReload(reload);
-  const {
-    placeholders,
-    dismissPlaceholder,
-    dialog,
-    openDialog,
-    closeDialog,
-    setFileInput,
-    openFilePicker,
-    onFileInputChange,
-    dragActive,
-    onDragOver,
-    onDragLeave,
-    onDrop,
-    placePicks,
-    placeUrl,
-    openMaterial,
-    splitMaterial,
-  } = useCanvasPageMaterial({
+  const material = useCanvasPageMaterial({
     canvasId,
     viewportRef,
     getView: live.get,
@@ -101,6 +86,7 @@ export function CanvasPageCanvas({
     reload,
     showToast,
     obstacles,
+    visibleInsets,
   });
 
   const learning = useCanvasPageLearning({
@@ -112,6 +98,7 @@ export function CanvasPageCanvas({
     far,
     setView,
     setSelected,
+    visibleInsets,
   });
   const teach = useCanvasPageTeach({
     canvasId,
@@ -124,6 +111,8 @@ export function CanvasPageCanvas({
     ahead,
     showToast,
     recordLearned: learning.recordLearned,
+    displayView,
+    visibleInsets,
   });
   useCanvasPageCardHeight({ doc, sizes, apply: applyPatch, far });
 
@@ -149,37 +138,28 @@ export function CanvasPageCanvas({
     viewportRef,
   });
 
-  const ask = useCanvasPageAsk({
-    canvasId,
-    doc,
-    sizes,
-    live,
-    viewportRef,
-    setView,
-    reload,
-    selected,
-    setSelected,
-    learningId: learning.learningId,
-    recordLearned: learning.recordLearned,
-    markMoving: stackActions.markMoving,
-  });
-  const createNoteFromQuote = useCanvasPageQuoteNote({
-    doc,
-    apply: applyPatch,
-    markMoving: stackActions.markMoving,
-    setSelected,
-    setFocusTextarea,
-  });
-  const { pointer, onSlotClick, onFocus, onEditNote, expandStackTop } = useCanvasPageInteraction({
-    live,
-    positions,
-    dispatch,
-    selected,
-    setSelected,
-    applyPatch,
-    moveNode,
-    stackActions,
-  });
+  const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop } =
+    useCanvasPageAskWiring({
+      canvasId,
+      doc,
+      sizes,
+      live,
+      viewportRef,
+      setView,
+      reload,
+      selected,
+      setSelected,
+      learningId: learning.learningId,
+      recordLearned: learning.recordLearned,
+      displayView,
+      visibleInsets,
+      applyPatch,
+      setFocusTextarea,
+      positions,
+      dispatch,
+      moveNode,
+      stackActions,
+    });
   useCanvasWarm(viewportRef, true);
   useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN);
   useCanvasLinkDrag({
@@ -206,6 +186,15 @@ export function CanvasPageCanvas({
 
   useCanvasPageFocusTextarea({ focusTextarea, setFocusTextarea, doc, sizes, viewportRef });
 
+  const revealAnswerBlock = useCanvasPageAnswerBlock({
+    doc,
+    sizes,
+    far,
+    live,
+    viewportRef,
+    visibleInsets,
+  });
+
   return (
     <div
       className="bear-canvas"
@@ -214,15 +203,15 @@ export function CanvasPageCanvas({
       data-far-tiny={far && farTiny ? "" : undefined}
       ref={attachViewport}
       tabIndex={-1}
-      data-drop={dragActive ? "" : undefined}
+      data-drop={material.dragActive ? "" : undefined}
       onPointerDown={pointer.onPointerDown}
       onPointerMove={pointer.onPointerMove}
       onPointerUp={pointer.onPointerUp}
       onKeyDown={pointer.onKeyDown}
       onFocus={onFocus}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
+      onDragOver={material.onDragOver}
+      onDragLeave={material.onDragLeave}
+      onDrop={material.onDrop}
     >
       <CanvasPageWorld
         worldRef={attachWorld}
@@ -238,10 +227,10 @@ export function CanvasPageCanvas({
         onSlotClick={onSlotClick}
         onEditNote={onEditNote}
         onRemoveNode={removeNode}
-        openMaterial={openMaterial}
-        splitMaterial={splitMaterial}
-        placeholders={placeholders}
-        dismissPlaceholder={dismissPlaceholder}
+        openMaterial={material.openMaterial}
+        splitMaterial={material.splitMaterial}
+        placeholders={material.placeholders}
+        dismissPlaceholder={material.dismissPlaceholder}
         stackActions={stackActions}
         viewScale={displayView.scale}
         far={far}
@@ -249,6 +238,7 @@ export function CanvasPageCanvas({
         canvasId={canvasId}
         teach={teach}
         ask={ask}
+        onRevealBlock={revealAnswerBlock}
       />
       <CanvasPageHud
         title={title}
@@ -262,12 +252,12 @@ export function CanvasPageCanvas({
         onFitAll={fitAllNodes}
         onTidy={stackActions.tidy}
         tidyDisabled={stackActions.tidyDisabled}
-        onFromComputer={openFilePicker}
-        onFromShelf={() => openDialog("shelf")}
-        onPasteUrl={() => openDialog("url")}
-        showEmpty={nodes.length === 0 && placeholders.length === 0}
-        setFileInput={setFileInput}
-        onFileInputChange={onFileInputChange}
+        onFromComputer={material.openFilePicker}
+        onFromShelf={() => material.openDialog("shelf")}
+        onPasteUrl={() => material.openDialog("url")}
+        showEmpty={nodes.length === 0 && material.placeholders.length === 0}
+        setFileInput={material.setFileInput}
+        onFileInputChange={material.onFileInputChange}
       />
       <CanvasPageLayers
         doc={doc}
@@ -283,10 +273,10 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
         onFocusCard={focusCard}
-        dialog={dialog}
-        closeDialog={closeDialog}
-        placePicks={placePicks}
-        placeUrl={placeUrl}
+        dialog={material.dialog}
+        closeDialog={material.closeDialog}
+        placePicks={material.placePicks}
+        placeUrl={material.placeUrl}
         error={store.error}
         onRetryError={store.retry}
         toast={toast}
@@ -302,6 +292,7 @@ export function CanvasPageCanvas({
         canvasId={canvasId}
         ask={ask}
         createNoteFromQuote={createNoteFromQuote}
+        onAskBoxHeight={far ? undefined : setAskBoxHeight}
       />
     </div>
   );

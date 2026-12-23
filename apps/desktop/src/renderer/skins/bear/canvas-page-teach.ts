@@ -3,7 +3,7 @@ import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
-import { reveal, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { reveal, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import {
@@ -25,13 +25,13 @@ import {
 } from "../../core/canvas/teach-store.js";
 import { viewportSize } from "./canvas-view-parts.js";
 import { buildTeachSkeletons, type TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
-import { isTypingTarget, materialNodeById, sameView } from "./canvas-page-teach-helpers.js";
-
-interface NextInteraction {
-  view: CanvasView;
-  typed: boolean;
-  cleanup: () => void;
-}
+import {
+  materialNodeById,
+  sameView,
+  trackTypingRecord,
+  type NextInteraction,
+} from "./canvas-page-teach-helpers.js";
+import { useReadyHintDismiss } from "./canvas-page-ready-hint.js";
 
 export interface CanvasPageTeach {
   teachVersion: number;
@@ -58,6 +58,8 @@ export function useCanvasPageTeach({
   ahead,
   showToast,
   recordLearned,
+  displayView,
+  visibleInsets,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -69,6 +71,8 @@ export function useCanvasPageTeach({
   ahead: boolean;
   showToast: (message: string) => void;
   recordLearned: (nodeId: string) => void;
+  displayView: CanvasView;
+  visibleInsets: CanvasInsets;
 }): CanvasPageTeach {
   const teachVersion = useTeachRequestsVersion();
   const docRef = useRef(doc);
@@ -118,11 +122,11 @@ export function useCanvasPageTeach({
       const viewport = viewportSize(viewportRefLatest.current.current);
       if (viewport.w <= 0 || viewport.h <= 0) return false;
       const current = liveRef.current.get();
-      const next = reveal(current, rect, viewport);
+      const next = reveal(current, rect, viewport, visibleInsets);
       if (!sameView(next, current)) setView(next);
       return true;
     },
-    [setView],
+    [setView, visibleInsets],
   );
 
   const panToNode = useCallback(
@@ -199,6 +203,16 @@ export function useCanvasPageTeach({
     waitingPanRef.current = remaining;
   }, [doc, sizes, panToNode]);
 
+  useReadyHintDismiss({
+    nodeId: nextReadyNodeId,
+    clear: setNextReadyNodeId,
+    doc,
+    sizes,
+    displayView,
+    viewportRef,
+    visibleInsets,
+  });
+
   useEffect(
     () => () => {
       for (const record of recordsRef.current.values()) record.cleanup();
@@ -209,29 +223,10 @@ export function useCanvasPageTeach({
 
   const skeletons: readonly TeachSkeletonView[] = buildTeachSkeletons(doc, canvasId);
 
-  const trackTyping = useCallback((key: string): (() => void) => {
-    const record: NextInteraction = {
-      view: liveRef.current.get(),
-      typed: false,
-      cleanup: () => undefined,
-    };
-    const onInput = (event: Event): void => {
-      if (isTypingTarget(event.target)) record.typed = true;
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (isTypingTarget(event.target)) record.typed = true;
-    };
-    document.addEventListener("input", onInput, true);
-    document.addEventListener("change", onInput, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    record.cleanup = () => {
-      document.removeEventListener("input", onInput, true);
-      document.removeEventListener("change", onInput, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-    recordsRef.current.set(key, record);
-    return record.cleanup;
-  }, []);
+  const trackTyping = useCallback(
+    (key: string): (() => void) => trackTypingRecord(recordsRef.current, key, liveRef.current.get()),
+    [],
+  );
 
   const onTeachSection = useCallback(
     (materialId: string, sectionId: string): void => {

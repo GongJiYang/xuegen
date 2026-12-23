@@ -15,3 +15,37 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 export function materialNodeById(doc: CanvasDoc, id: string): CanvasDocNode | undefined {
   return doc.nodes.find((node) => node.id === id && materialOf(node) !== null);
 }
+
+export interface NextInteraction {
+  view: CanvasView;
+  typed: boolean;
+  cleanup: () => void;
+}
+
+export function trackTypingRecord(
+  records: Map<string, NextInteraction>,
+  key: string,
+  view: CanvasView,
+): () => void {
+  const record: NextInteraction = {
+    view,
+    typed: false,
+    cleanup: () => undefined,
+  };
+  const onInput = (event: Event): void => {
+    if (isTypingTarget(event.target)) record.typed = true;
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (isTypingTarget(event.target)) record.typed = true;
+  };
+  document.addEventListener("input", onInput, true);
+  document.addEventListener("change", onInput, true);
+  document.addEventListener("keydown", onKeyDown, true);
+  record.cleanup = () => {
+    document.removeEventListener("input", onInput, true);
+    document.removeEventListener("change", onInput, true);
+    document.removeEventListener("keydown", onKeyDown, true);
+  };
+  records.set(key, record);
+  return record.cleanup;
+}

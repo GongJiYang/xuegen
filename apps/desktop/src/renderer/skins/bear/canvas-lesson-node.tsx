@@ -24,6 +24,7 @@ export interface LessonNodeProps {
   farSummaryLines?: number | undefined;
   onOpen: (file: string) => void;
   onNext: (materialId: string, sectionId: string) => void;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
 }
 
 function LessonNodeView({
@@ -40,6 +41,7 @@ function LessonNodeView({
   farSummaryLines,
   onOpen,
   onNext,
+  onRevealBlock,
 }: LessonNodeProps): JSX.Element {
   const card = data.card;
   const total = meta.total;
@@ -84,7 +86,7 @@ function LessonNodeView({
             <div className="bear-lesson-check-q">
               <Markdown markdown={card.check} />
             </div>
-            <CanvasThinkAnswer canvasId={canvasId} node={node} />
+            <CanvasThinkAnswer canvasId={canvasId} node={node} onRevealBlock={onRevealBlock} />
           </div>
         )}
         <div className="bear-lesson-foot">
@@ -141,6 +143,7 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
     return false;
   }
   if (left.onOpen !== right.onOpen || left.onNext !== right.onNext) return false;
+  if (left.onRevealBlock !== right.onRevealBlock) return false;
   return (
     left.meta.isNewest === right.meta.isNewest &&
     left.meta.tone === right.meta.tone &&

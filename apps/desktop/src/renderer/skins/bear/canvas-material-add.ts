@@ -12,7 +12,7 @@ import { MATERIAL_HEIGHT_MAX, MATERIAL_WIDTH, type MaterialSource } from "@share
 import * as client from "../../core/client.js";
 import { placeMaterialPoints, type PlacementRect } from "../../core/canvas/material-placement.js";
 import { placeholderTitleOf } from "../../core/canvas/material-view.js";
-import { reveal, toWorld, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { reveal, toWorld, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { MaterialPick } from "./material-dialogs.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
@@ -65,6 +65,7 @@ export function useCanvasMaterialAdd({
   setView,
   reload,
   obstacles,
+  visibleInsets,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -72,6 +73,7 @@ export function useCanvasMaterialAdd({
   setView: (view: CanvasView) => void;
   reload: () => void;
   obstacles: readonly PlacementRect[];
+  visibleInsets: CanvasInsets;
 }): MaterialAddController {
   const [placeholders, setPlaceholders] = useState<MaterialPlaceholder[]>([]);
   const [dialog, setDialog] = useState<MaterialDialogKind>("none");
@@ -100,10 +102,10 @@ export function useCanvasMaterialAdd({
       if (viewport.w <= 0 || viewport.h <= 0) return;
       const rect = { x: point.x, y: point.y, w: MATERIAL_WIDTH, h: MATERIAL_HEIGHT_MAX };
       const current = getView();
-      const next = reveal(current, rect, viewport);
+      const next = reveal(current, rect, viewport, visibleInsets);
       if (next !== current) setView(next);
     },
-    [getView, setView, viewportRef],
+    [getView, setView, viewportRef, visibleInsets],
   );
 
   const updatePlaceholder = useCallback((key: string, patch: Partial<MaterialPlaceholder>): void => {

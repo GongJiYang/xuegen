@@ -4,6 +4,8 @@ import {
   askTargetTitle,
   cardTitleForAsk,
   learningCardIdForAsk,
+  rectInsideArea,
+  rectIntersectsArea,
   rectOutsideViewport,
   truncateBackTitle,
 } from "./ask-view.js";
@@ -108,6 +110,16 @@ describe("ask view", () => {
     expect(rectOutsideViewport({ x: 900, y: 0, w: 100, h: 100 }, view, { w: 800, h: 600 })).toBe(true);
     expect(rectOutsideViewport({ x: 700, y: 0, w: 100, h: 100 }, view, { w: 800, h: 600 })).toBe(false);
     expect(rectOutsideViewport({ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 0, scale: 0 }, { w: 0, h: 0 })).toBe(false);
+  });
+
+  it("checks rectangles against the visible area with insets", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const viewport = { w: 800, h: 600 };
+    const insets = { top: 56, right: 24, bottom: 96, left: 24 };
+    expect(rectInsideArea({ x: 100, y: 100, w: 200, h: 100 }, view, viewport, insets)).toBe(true);
+    expect(rectInsideArea({ x: 100, y: 450, w: 200, h: 100 }, view, viewport, insets)).toBe(false);
+    expect(rectIntersectsArea({ x: 100, y: 450, w: 200, h: 100 }, view, viewport, insets)).toBe(true);
+    expect(rectIntersectsArea({ x: 100, y: 600, w: 200, h: 100 }, view, viewport, insets)).toBe(false);
   });
 
   it("stores the learning card per canvas with try/catch fallback", () => {

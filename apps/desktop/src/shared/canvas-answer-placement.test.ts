@@ -69,11 +69,19 @@ describe("placeAnswerCard", () => {
     expect(result.doc.nodes.find((item) => item.id === "c2")?.x).toBe(1432);
   });
 
-  it("places a new answer to the right of an asked answer card", () => {
+  it("places a new answer below an asked answer card with a 32 gap", () => {
     const c1 = node("c1", 516, 200, 480, 200, { kind: "card" });
     const a1 = answer("a1", 1044, 200, "c1");
     const placed = placeAnswerCard({ nodes: [c1, a1], askedId: "a1", height: 200 });
-    expect(placed).toMatchObject({ x: 1044 + 340 + 48, y: 200, moves: [] });
+    expect(placed).toMatchObject({ x: 1044, y: 200 + 200 + 32, moves: [] });
+  });
+
+  it("stacks a follow-up below the last answer under an asked answer card", () => {
+    const c1 = node("c1", 516, 200, 480, 200, { kind: "card" });
+    const a1 = answer("a1", 1044, 200, "c1");
+    const a2 = answer("a2", 1044, 432, "a1");
+    const placed = placeAnswerCard({ nodes: [c1, a1, a2], askedId: "a1", height: 200 });
+    expect(placed).toMatchObject({ x: 1044, y: 432 + 200 + 32, moves: [] });
   });
 
   it("puts a canvas-wide answer below all nodes, left aligned", () => {

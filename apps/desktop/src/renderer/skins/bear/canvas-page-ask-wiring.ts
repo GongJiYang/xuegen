@@ -1,0 +1,99 @@
+import type { RefObject } from "react";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
+import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { useCanvasPageAsk, type CanvasPageAsk } from "./canvas-page-ask.js";
+import { useCanvasPageQuoteNote } from "./canvas-page-quote-note.js";
+import { useCanvasPageInteraction, type CanvasPageInteraction } from "./canvas-page-interaction.js";
+import type { CanvasPageStackActions } from "./canvas-page-stack.js";
+
+export interface CanvasPageAskWiring {
+  ask: CanvasPageAsk;
+  createNoteFromQuote: (text: string, nodeId: string) => void;
+  pointer: CanvasPageInteraction["pointer"];
+  onSlotClick: CanvasPageInteraction["onSlotClick"];
+  onFocus: CanvasPageInteraction["onFocus"];
+  onEditNote: CanvasPageInteraction["onEditNote"];
+  expandStackTop: CanvasPageInteraction["expandStackTop"];
+}
+
+export function useCanvasPageAskWiring({
+  canvasId,
+  doc,
+  sizes,
+  live,
+  viewportRef,
+  setView,
+  reload,
+  selected,
+  setSelected,
+  learningId,
+  recordLearned,
+  displayView,
+  visibleInsets,
+  applyPatch,
+  setFocusTextarea,
+  positions,
+  dispatch,
+  moveNode,
+  stackActions,
+}: {
+  canvasId: string;
+  doc: CanvasDoc;
+  sizes: ReadonlyMap<string, CanvasSize>;
+  live: LiveView;
+  viewportRef: RefObject<HTMLDivElement | null>;
+  setView: (view: CanvasView) => void;
+  reload: () => void;
+  selected: string | null;
+  setSelected: (id: string | null) => void;
+  learningId: string | null;
+  recordLearned: (id: string) => void;
+  displayView: CanvasView;
+  visibleInsets: CanvasInsets;
+  applyPatch: CanvasDocStore["apply"];
+  setFocusTextarea: (id: string | null) => void;
+  positions: ReadonlyMap<string, CanvasPoint>;
+  dispatch: (action: CanvasAction) => void;
+  moveNode: (id: string, to: CanvasPoint) => void;
+  stackActions: CanvasPageStackActions;
+}): CanvasPageAskWiring {
+  const ask = useCanvasPageAsk({
+    canvasId,
+    doc,
+    sizes,
+    live,
+    viewportRef,
+    setView,
+    reload,
+    selected,
+    setSelected,
+    learningId,
+    recordLearned,
+    markMoving: stackActions.markMoving,
+    displayView,
+    visibleInsets,
+  });
+  const createNoteFromQuote = useCanvasPageQuoteNote({
+    doc,
+    apply: applyPatch,
+    markMoving: stackActions.markMoving,
+    setSelected,
+    setFocusTextarea,
+  });
+  const { pointer, onSlotClick, onFocus, onEditNote, expandStackTop } = useCanvasPageInteraction({
+    live,
+    positions,
+    dispatch,
+    selected,
+    setSelected,
+    applyPatch,
+    moveNode,
+    stackActions,
+  });
+  return { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop };
+}

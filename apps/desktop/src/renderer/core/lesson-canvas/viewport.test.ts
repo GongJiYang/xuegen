@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CANVAS_PAGE_SCALE_MIN,
   SCALE_MAX,
+  canvasPageVisibleInsets,
   SCALE_MIN,
   boundsOf,
   fitAll,
@@ -10,6 +11,7 @@ import {
   focusOn,
   panBy,
   reveal,
+  revealVertical,
   toWorld,
   zoomAt,
 } from "./viewport.js";
@@ -144,6 +146,22 @@ describe("reveal", () => {
     const view = { x: 0, y: 0, scale: 1 };
     const rect = { x: 900, y: 100, w: 200, h: 100 };
     expect(reveal(view, rect, { w: 1000, h: 800 })).toEqual({ x: -124, y: 0, scale: 1 });
+  });
+
+  it("画布页可见区扣掉顶部 56 和底部输入框实际高度 + 16", () => {
+    expect(canvasPageVisibleInsets(80)).toEqual({ top: 56, right: 24, bottom: 96, left: 24 });
+    expect(canvasPageVisibleInsets(0)).toEqual({ top: 56, right: 24, bottom: 16, left: 24 });
+  });
+
+  it("revealVertical 只上下移动，放不下时对齐顶边", () => {
+    const view = { x: 10, y: 0, scale: 1 };
+    const insets = canvasPageVisibleInsets(80);
+    const below = revealVertical(view, { x: 200, y: 500, w: 200, h: 100 }, { w: 1000, h: 600 }, insets);
+    expect(below).toEqual({ x: 10, y: -96, scale: 1 });
+    const above = revealVertical(view, { x: 200, y: 10, w: 200, h: 100 }, { w: 1000, h: 600 }, insets);
+    expect(above).toEqual({ x: 10, y: 46, scale: 1 });
+    const tall = revealVertical(view, { x: 200, y: 200, w: 200, h: 800 }, { w: 1000, h: 600 }, insets);
+    expect(tall).toEqual({ x: 10, y: -144, scale: 1 });
   });
 
   it("比可用区还大时贴左上边", () => {

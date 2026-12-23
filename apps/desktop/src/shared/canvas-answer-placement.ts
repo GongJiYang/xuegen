@@ -150,6 +150,9 @@ export function placeAnswerCard(input: AnswerPlacementInput): AnswerPlacement {
   if (asked === undefined) return bottomPlacement(input.nodes, height);
   const answers = existingAnswers(input.nodes, asked.id);
   const last = answers[answers.length - 1];
+  if (asked.xuegen.kind === "answer") {
+    return placementBelowLast(input.nodes, asked, last ?? asked, height);
+  }
   if (last !== undefined) return placementBelowLast(input.nodes, asked, last, height);
   return insertionPlacement(input.nodes, asked, height);
 }

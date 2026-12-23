@@ -14,9 +14,11 @@ function autoGrow(area: HTMLTextAreaElement | null): void {
 export function CanvasThinkAnswer({
   canvasId,
   node,
+  onRevealBlock,
 }: {
   canvasId: string;
   node: CanvasDocNode;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const state = useGradeState(canvasId, node.id);
   const tries = parseCardTries(node.xuegen.tries);
@@ -28,6 +30,21 @@ export function CanvasThinkAnswer({
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
   const right = result?.verdict === "right";
   const showInput = right ? rightOpen : expanded;
+  const previousShowInputRef = useRef(showInput);
+  const resultKey = result === null ? "" : `${result.verdict}\u0000${result.text}`;
+  const previousResultRef = useRef(resultKey);
+
+  useEffect(() => {
+    if (previousShowInputRef.current === showInput) return;
+    previousShowInputRef.current = showInput;
+    if (showInput) onRevealBlock?.(node.id);
+  }, [showInput, node.id, onRevealBlock]);
+
+  useEffect(() => {
+    if (previousResultRef.current === resultKey) return;
+    previousResultRef.current = resultKey;
+    onRevealBlock?.(node.id);
+  }, [resultKey, node.id, onRevealBlock]);
 
   useEffect(() => {
     if (!showInput) return;

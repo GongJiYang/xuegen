@@ -2,7 +2,7 @@ import { useCallback, type RefObject } from "react";
 import * as client from "../../core/client.js";
 import type { PlacementRect } from "../../core/canvas/material-placement.js";
 import { requestMaterialSplit } from "../../core/canvas/material-split-request.js";
-import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { useCanvasMaterialAdd, type MaterialAddController } from "./canvas-material-add.js";
 
 export interface CanvasPageMaterialController extends MaterialAddController {
@@ -18,6 +18,7 @@ export function useCanvasPageMaterial({
   reload,
   showToast,
   obstacles,
+  visibleInsets,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -26,8 +27,17 @@ export function useCanvasPageMaterial({
   reload: () => void;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   obstacles: readonly PlacementRect[];
+  visibleInsets: CanvasInsets;
 }): CanvasPageMaterialController {
-  const controller = useCanvasMaterialAdd({ canvasId, viewportRef, getView, setView, reload, obstacles });
+  const controller = useCanvasMaterialAdd({
+    canvasId,
+    viewportRef,
+    getView,
+    setView,
+    reload,
+    obstacles,
+    visibleInsets,
+  });
 
   const openMaterial = useCallback(
     (file: string): void => {

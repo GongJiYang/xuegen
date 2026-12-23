@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -32,15 +33,38 @@ export function CanvasAskBox({
   onClearContext,
   onSend,
   focusRequest,
+  onHeight,
 }: {
   canvasId: string;
   context: AskContextView;
   onClearContext: () => void;
   onSend: (question: string, quote: string | null) => void;
   focusRequest: number;
+  onHeight?: ((height: number) => void) | undefined;
 }): JSX.Element {
   const [value, setValue] = useState(() => readAskDraft(canvasId));
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const reportHeight = useCallback((): void => {
+    const element = boxRef.current;
+    if (element === null || onHeight === undefined) return;
+    const height = element.offsetHeight || element.getBoundingClientRect().height;
+    onHeight(height);
+  }, [onHeight]);
+
+  useLayoutEffect(() => {
+    reportHeight();
+    const element = boxRef.current;
+    if (element === null || onHeight === undefined || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reportHeight);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onHeight, reportHeight]);
+
+  useLayoutEffect(() => {
+    reportHeight();
+  }, [reportHeight, value]);
+
 
   useEffect(() => {
     writeAskDraft(canvasId, value);
@@ -82,7 +106,7 @@ export function CanvasAskBox({
         : canvasStrings.askAll;
 
   return (
-    <div className="bear-card bear-canvas-ask">
+    <div className="bear-card bear-canvas-ask" ref={boxRef}>
       <div className="bear-canvas-ask-ctx">
         <span className="bear-canvas-ask-ctx-text" title={label}>
           {label}

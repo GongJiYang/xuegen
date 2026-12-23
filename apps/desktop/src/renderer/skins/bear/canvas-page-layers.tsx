@@ -61,6 +61,7 @@ export function CanvasPageLayers({
   canvasId,
   ask,
   createNoteFromQuote,
+  onAskBoxHeight,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -94,6 +95,7 @@ export function CanvasPageLayers({
   canvasId: string;
   ask: CanvasPageAsk;
   createNoteFromQuote: (text: string, nodeId: string) => void;
+  onAskBoxHeight?: ((height: number) => void) | undefined;
 }): JSX.Element {
   return (
     <>
@@ -139,6 +141,7 @@ export function CanvasPageLayers({
           onClearContext={ask.onClearContext}
           onSend={ask.onSend}
           focusRequest={ask.focusRequest}
+          onHeight={onAskBoxHeight}
         />
       )}
       <CanvasSelectionBar viewportRef={viewportRef} onAsk={ask.onAskQuote} onNote={createNoteFromQuote} />
