@@ -52,7 +52,9 @@ describe("MaterialNode", () => {
     expect(screen.getByText("Ch2")).toBeTruthy();
     expect(screen.queryByText("Sec 1.1")).toBeNull();
     expect(container.textContent).toContain("p.1–19");
-    expect(container.textContent).not.toContain("讲这节");
+    const rows = container.querySelectorAll<HTMLElement>(".bear-mat-sec");
+    expect(rows[0]?.textContent).not.toContain("讲这节");
+    expect(rows[1]?.textContent).toContain("讲这节");
     expect(container.querySelectorAll(".bear-mat-sec[data-level=\"1\"]").length).toBe(2);
     const triangle = screen.getByRole("button", { name: canvasStrings.expandSection("Ch1") });
     fireEvent.click(triangle);

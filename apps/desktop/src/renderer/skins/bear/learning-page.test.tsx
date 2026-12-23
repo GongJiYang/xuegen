@@ -216,7 +216,7 @@ describe("流程与设定页 · 整个流程", () => {
     const weekly = screen.getByRole("button", { name: /周核实/ });
     expect(weekly.hasAttribute("data-off")).toBe(true);
     expect(weekly.textContent).toContain("已关");
-    const teach = screen.getByRole("button", { name: /讲课/ });
+    const teach = screen.getByRole("button", { name: /^讲课/ });
     expect(teach.querySelector('[title="你改过"]')).not.toBeNull();
     const cards = screen.getByRole("button", { name: /做卡/ });
     expect(cards.textContent).toContain("可调");

@@ -14,6 +14,7 @@ export interface FlowStep {
   writes: string;
   doc?: string;
   minor?: boolean;
+  options?: string[];
 }
 
 export interface LearningFlow {
@@ -128,6 +129,9 @@ function parseStep(value: unknown, index: number, lanes: Set<string>): FlowStep 
       throw new Error(`${label}的 minor 应为是或否。`);
     }
     step.minor = value.minor;
+  }
+  if (value.options !== undefined) {
+    step.options = readStringList(value, "options", label);
   }
   return step;
 }

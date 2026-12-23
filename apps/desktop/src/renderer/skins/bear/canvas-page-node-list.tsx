@@ -1,12 +1,17 @@
-import { useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
+/* eslint-disable react-hooks/refs */
+import { useRef, useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import type { MaterialSplitOutcome } from "./material-node.js";
 import { MATERIAL_WIDTH } from "@shared/material.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasStack } from "../../core/canvas/stack.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
+import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
+import type { LessonCardMeta, SectionProgress } from "../../core/canvas/teach-view.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import { MaterialPlaceholderCard } from "./canvas-material-parts.js";
+import { CanvasTeachSkeleton } from "./canvas-lesson-node.js";
 import { CanvasPageCard } from "./canvas-page-card.js";
+import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 
 interface ZState {
   map: Map<string, number>;
@@ -17,7 +22,7 @@ interface ZState {
 function advanceZ(prev: ZState, orderedIds: readonly string[]): ZState {
   const present = new Set(orderedIds);
   const sameOrder =
-    prev.order.length === orderedIds.length && orderedIds.every((id, index) => prev.order[index] === id);
+    prev.order.length === orderedIds.length && orderedIds.every((id, index) => id === prev.order[index]);
   let map = prev.map;
   let max = prev.max;
   let changed = !sameOrder;
@@ -51,6 +56,26 @@ function advanceZ(prev: ZState, orderedIds: readonly string[]): ZState {
   return { map, order: [...orderedIds], max };
 }
 
+function sameProgress(
+  left: Readonly<Record<string, SectionProgress>>,
+  right: Readonly<Record<string, SectionProgress>>,
+): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
+  return (
+    left.isNewest === right.isNewest &&
+    left.sectionDone === right.sectionDone &&
+    left.sectionTitle === right.sectionTitle &&
+    left.total === right.total &&
+    left.materialFile === right.materialFile &&
+    left.materialId === right.materialId &&
+    left.sectionId === right.sectionId &&
+    left.pagesLabel === right.pagesLabel
+  );
+}
+
 export function CanvasPageNodeList({
   nodes,
   sizes,
@@ -67,6 +92,16 @@ export function CanvasPageNodeList({
   movingIds,
   viewScale,
   onExpandStack,
+  canvasId,
+  teachVersion,
+  sectionProgressByMaterial,
+  lessonMeta,
+  skeletons,
+  onTeachSection,
+  onShowSection,
+  onNextCard,
+  onRetryTeach,
+  onDismissTeach,
 }: {
   nodes: readonly CanvasPageNode[];
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -83,9 +118,21 @@ export function CanvasPageNodeList({
   movingIds: ReadonlySet<string>;
   viewScale: number;
   onExpandStack: (topId: string) => void;
+  canvasId: string;
+  teachVersion: number;
+  sectionProgressByMaterial: ReadonlyMap<string, Record<string, SectionProgress>>;
+  lessonMeta: ReadonlyMap<string, LessonCardMeta>;
+  skeletons: readonly TeachSkeletonView[];
+  onTeachSection: (materialId: string, sectionId: string) => void;
+  onShowSection: (materialId: string, sectionId: string) => void;
+  onNextCard: (materialId: string, sectionId: string) => void;
+  onRetryTeach: (materialId: string, sectionId: string) => void;
+  onDismissTeach: (materialId: string, sectionId: string) => void;
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
   const [domOrder, setDomOrder] = useState<string[]>(() => ids);
+  const progressCache = useRef(new Map<string, Readonly<Record<string, SectionProgress>>>());
+  const metaCache = useRef(new Map<string, LessonCardMeta>());
   const present = new Set(ids);
   const kept = domOrder.filter((id) => present.has(id));
   const keptSet = new Set(kept);
@@ -110,6 +157,24 @@ export function CanvasPageNodeList({
       {orderedNodes.map((entry) => {
         const stack = stackByTop.get(entry.id);
         const below = stack === undefined ? 0 : stack.members.length - 1;
+        const nextProgress = sectionProgressByMaterial.get(entry.id);
+        let progress = nextProgress;
+        if (nextProgress !== undefined) {
+          const cached = progressCache.current.get(entry.id);
+          if (cached !== undefined && sameProgress(cached, nextProgress)) progress = cached;
+          else progressCache.current.set(entry.id, nextProgress);
+        }
+        const nextMeta = lessonMeta.get(entry.id);
+        let meta = nextMeta;
+        if (nextMeta !== undefined) {
+          const cached = metaCache.current.get(entry.id);
+          if (cached !== undefined && sameMeta(cached, nextMeta)) meta = cached;
+          else metaCache.current.set(entry.id, nextMeta);
+        }
+        const pendingNext =
+          meta === undefined
+            ? false
+            : getTeachRequest(teachKey(canvasId, meta.materialId, meta.sectionId)).pendingNext;
         return (
           <CanvasPageCard
             key={entry.id}
@@ -121,6 +186,11 @@ export function CanvasPageNodeList({
             hidden={!sizes.has(entry.id)}
             stackBelow={below}
             viewScale={viewScale}
+            canvasId={canvasId}
+            teachVersion={teachVersion}
+            sectionProgress={progress}
+            lessonMeta={meta}
+            pendingNext={pendingNext}
             onMeasure={measure}
             onClick={onSlotClick}
             onEditNote={onEditNote}
@@ -128,9 +198,20 @@ export function CanvasPageNodeList({
             onOpenMaterial={openMaterial}
             onSplitMaterial={splitMaterial}
             onExpandStack={onExpandStack}
+            onTeachSection={onTeachSection}
+            onShowSection={onShowSection}
+            onNextCard={onNextCard}
           />
         );
       })}
+      {skeletons.map((skeleton) => (
+        <CanvasTeachSkeleton
+          key={skeleton.key}
+          skeleton={skeleton}
+          onRetry={() => onRetryTeach(skeleton.materialId, skeleton.sectionId)}
+          onDismiss={() => onDismissTeach(skeleton.materialId, skeleton.sectionId)}
+        />
+      ))}
       {placeholders.map((placeholder) => (
         <div
           key={placeholder.key}

@@ -4,6 +4,8 @@ import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import { docToState, randomEdgeId, randomNoteId } from "../../core/canvas/doc-view.js";
 import { pageEdges, pageLinks, pageNodes } from "../../core/canvas/page-model.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasDoubleClick } from "./canvas-double-click.js";
@@ -15,6 +17,7 @@ import { CanvasMaterialEmpty, CanvasMaterialMenu } from "./canvas-material-parts
 import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
 import {
   CanvasPageError,
+  CanvasPageNextReady,
   CanvasPageTitle,
   CanvasPageToast,
   CanvasPageZoom,
@@ -25,6 +28,8 @@ import { useCanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
+import { useCanvasPageTeach } from "./canvas-page-teach.js";
+import { useCanvasPageCardHeight } from "./canvas-page-height.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
 export function CanvasPageCanvas({
@@ -48,6 +53,8 @@ export function CanvasPageCanvas({
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
+  const learning = useLearning();
+  const ahead = learningValue(normalizeLearning(learning), "ahead");
 
   const nodes = useMemo(() => pageNodes(doc), [doc]);
   const edges = useMemo(() => pageEdges(doc), [doc]);
@@ -97,6 +104,9 @@ export function CanvasPageCanvas({
     showToast,
     obstacles,
   });
+
+  const teach = useCanvasPageTeach({ canvasId, doc, sizes, live, viewportRef, setView, reload, ahead, showToast });
+  useCanvasPageCardHeight({ doc, sizes, apply: applyPatch });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
@@ -211,6 +221,16 @@ export function CanvasPageCanvas({
           movingIds={stackActions.movingIds}
           viewScale={displayView.scale}
           onExpandStack={expandStackTop}
+          canvasId={canvasId}
+          teachVersion={teach.teachVersion}
+          sectionProgressByMaterial={teach.sectionProgressByMaterial}
+          lessonMeta={teach.lessonMeta}
+          skeletons={teach.skeletons}
+          onTeachSection={teach.onTeachSection}
+          onShowSection={teach.onShowSection}
+          onNextCard={teach.onNextCard}
+          onRetryTeach={teach.onRetryTeach}
+          onDismissTeach={teach.onDismissTeach}
         />
       </div>
       <CanvasPageTitle
@@ -283,6 +303,7 @@ export function CanvasPageCanvas({
           onClose={clearToast}
         />
       )}
+      {teach.nextReadyNodeId !== null && <CanvasPageNextReady onClick={teach.onGoNextReady} />}
     </div>
   );
 }

@@ -68,6 +68,19 @@ describe("canvas page visual rules", () => {
     expect(ruleBody('[data-skin="bear"] .bear-mat-choice')).toContain("border-bottom");
   });
 
+  it("material row actions show on hover or focus, page range yields without shifting, and status colors are fixed", () => {
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-end { display:grid;');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-end > * { grid-area:1 / 1; }');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-act--hover { opacity:0; pointer-events:none; }');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-sec:hover .bear-mat-act--hover');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-sec:focus-within .bear-mat-act--hover');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-sec:hover .bear-mat-end .bear-mat-range');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-act--status[data-status="teaching"] { color:var(--accent-11); }');
+    expect(CSS).toContain('[data-skin="bear"] .bear-mat-act--status[data-status="done"] { color:var(--soft); }');
+    expect(CSS).toContain('[data-skin="bear"] .bear-lesson-check {');
+    expect(CSS).toContain("border-top:1px solid var(--rule)");
+  });
+
   it("uncolored page links use the flow gray, thicker than flow", () => {
     const link = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge[data-kind="link"]';
     expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-8))");
