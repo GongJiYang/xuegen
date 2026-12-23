@@ -217,6 +217,7 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
       return state;
     case "exercise-reply":
     case "route-read-reply":
+    case "material-split-reply":
     case "lesson-call-reply":
       // The answer panel consumes these in a later batch; they never enter chat.
       return state;

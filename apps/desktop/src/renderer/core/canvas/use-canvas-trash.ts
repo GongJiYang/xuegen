@@ -17,6 +17,7 @@ export function useCanvasTrash(): CanvasTrashView {
   const resource = useBoardResource(
     () => client.data({ kind: "canvas.trashList" }),
     [],
+    "canvas",
   );
   const [restoring, setRestoring] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});

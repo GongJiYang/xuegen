@@ -12,7 +12,19 @@ import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { VIEW_SETTLE_MS } from "../../core/lesson-canvas/use-live-view.js";
 import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { isCanvasOwnEvent, isInteractiveTarget } from "./canvas-events.js";
 import { capturePointer, dragWorldPoint, releasePointer } from "./canvas-view-parts.js";
+import { applyFastDrag, captureFastDrag, finishFastDrag, type FastDrag } from "./canvas-fast-drag.js";
+
+function requestFrame(callback: FrameRequestCallback): number {
+  if (typeof requestAnimationFrame === "function") return requestAnimationFrame(callback);
+  return setTimeout(() => callback(performance.now()), 0) as unknown as number;
+}
+
+function cancelFrame(id: number): void {
+  if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+  else clearTimeout(id);
+}
 
 function slotRect(
   root: HTMLElement,
@@ -65,6 +77,7 @@ export type DragState =
       slot: HTMLElement | null;
       moved: boolean;
       point: CanvasPoint | null;
+      fast: FastDrag | null;
     };
 
 interface PointerOptions {
@@ -74,6 +87,11 @@ interface PointerOptions {
   stack: { panes: readonly unknown[]; close(index: number): void };
   selected: string | null;
   setSelected: (id: string | null) => void;
+  onNodeDown?: ((id: string) => void) | undefined;
+  onNodeClick?: ((id: string) => void) | undefined;
+  onNodeDrop?: ((id: string, to: CanvasPoint) => void) | undefined;
+  directPanning?: boolean | undefined;
+  fastDrag?: boolean | undefined;
 }
 
 export interface CanvasPointer {
@@ -92,16 +110,23 @@ export function useCanvasPointer({
   stack,
   selected,
   setSelected,
+  onNodeDown,
+  onNodeClick,
+  onNodeDrop,
+  directPanning = false,
+  fastDrag = false,
 }: PointerOptions): CanvasPointer {
   const { get, set } = live;
   const [panning, setPanning] = useState(false);
   const dragRef = useRef<DragState | null>(null);
+  const fastFrameRef = useRef<number | null>(null);
   const movingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointOf = useCallback((id: string): CanvasPoint | undefined => positions.get(id), [positions]);
 
   useEffect(
     () => () => {
       if (movingTimerRef.current !== null) clearTimeout(movingTimerRef.current);
+      if (fastFrameRef.current !== null) cancelFrame(fastFrameRef.current);
     },
     [],
   );
@@ -118,7 +143,8 @@ export function useCanvasPointer({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isCanvasOwnEvent(event.currentTarget, target)) return;
+    if (isInteractiveTarget(target)) return;
     if (
       target.closest(
         ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-page-title, .bear-canvas-toast, .bear-canvas-handle, .bear-canvas-edge-hit",
@@ -133,8 +159,10 @@ export function useCanvasPointer({
       const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
       const id = slot?.dataset.nodeSlot ?? nodeElement.dataset.node ?? null;
       if (id === null) return;
+      onNodeDown?.(id);
       const start = pointOf(id);
       if (start === undefined) return;
+      const fast = fastDrag ? captureFastDrag(event.currentTarget, id, pointOf, slot) : null;
       dragRef.current = {
         kind: "node",
         pointerId: event.pointerId,
@@ -145,6 +173,7 @@ export function useCanvasPointer({
         slot,
         moved: false,
         point: null,
+        fast,
       };
       capturePointer(event);
       return;
@@ -157,7 +186,8 @@ export function useCanvasPointer({
       from: get(),
       moved: false,
     };
-    setPanning(true);
+    if (directPanning) event.currentTarget.dataset.panning = "";
+    else setPanning(true);
     capturePointer(event);
   };
 
@@ -174,6 +204,19 @@ export function useCanvasPointer({
     }
     const point = dragWorldPoint(drag.from, dx, dy, get().scale);
     drag.point = point;
+    if (fastDrag && drag.fast !== null) {
+      if (fastFrameRef.current === null) {
+        const pendingDrag = drag;
+        fastFrameRef.current = requestFrame(() => {
+          fastFrameRef.current = null;
+          if (dragRef.current !== pendingDrag) return;
+          if (pendingDrag.point === null || pendingDrag.fast === null) return;
+          applyFastDrag(pendingDrag.slot, pendingDrag.fast, pendingDrag.point, pendingDrag.from);
+        });
+      }
+      markMoving(event.currentTarget);
+      return;
+    }
     if (drag.slot !== null) {
       drag.slot.style.left = `${point.x}px`;
       drag.slot.style.top = `${point.y}px`;
@@ -186,20 +229,29 @@ export function useCanvasPointer({
     const drag = dragRef.current;
     if (drag === null || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
+    if (fastFrameRef.current !== null) {
+      cancelFrame(fastFrameRef.current);
+      fastFrameRef.current = null;
+    }
     releasePointer(event);
-    setPanning(false);
+    if (directPanning) delete event.currentTarget.dataset.panning;
+    else setPanning(false);
     if (drag.kind === "pan") {
       if (!drag.moved) setSelected(null);
       return;
     }
     if (drag.moved && drag.point !== null) {
-      dispatch({ type: "move", id: drag.id, to: drag.point });
+      if (drag.fast !== null) finishFastDrag(drag.slot, drag.fast, drag.point);
+      if (onNodeDrop !== undefined) onNodeDrop(drag.id, drag.point);
+      else dispatch({ type: "move", id: drag.id, to: drag.point });
     } else if (!drag.moved) {
-      setSelected(drag.id);
+      if (onNodeClick !== undefined) onNodeClick(drag.id);
+      else setSelected(drag.id);
     }
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (!isCanvasOwnEvent(event.currentTarget, event.target)) return;
     if (event.key !== "Escape") return;
     if (stack.panes.length > 0) {
       event.preventDefault();

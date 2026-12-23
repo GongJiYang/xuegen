@@ -11,6 +11,7 @@ import { isRoutineRequest } from "./routine.js";
 import { isSessionTrashRequest } from "./session-trash.js";
 import { isKeysRequest } from "./model-sources.js";
 import { isCanvasRequest } from "./canvas-guard.js";
+import { isMaterialRequest } from "./material.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null; }
 
@@ -322,6 +323,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return true;
     case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore":
       return isCanvasRequest(value);
+    case "canvas.addMaterial": case "material.choices": case "material.open":
+      return isMaterialRequest(value);
     default:
       return false;
   }

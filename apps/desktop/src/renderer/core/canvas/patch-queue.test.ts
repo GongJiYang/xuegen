@@ -46,6 +46,8 @@ describe("classifyPatch", () => {
     expect(classifyPatch({ setNodes: [{ id: "a", x: 1, text: "甲" }] })).toBe("other");
     expect(classifyPatch({ setNodes: [{ id: "a", text: "甲", width: 340, height: 96 }] })).toBe("text");
     expect(classifyPatch({ removeNodes: ["a"] })).toBe("other");
+    expect(classifyPatch({ raiseNodes: ["a"] })).toBe("other");
+    expect(classifyPatch({ setNodes: [{ id: "a", x: 1 }], raiseNodes: ["a"] })).toBe("other");
     expect(classifyPatch({ title: "新" })).toBe("other");
   });
 });
@@ -93,5 +95,20 @@ describe("prependPatch / replayPatches", () => {
     expect(next).not.toBe(server);
     expect(replayPatches(server, [], NOW)).toBe(server);
     expect(TEXT_PATCH_DELAY_MS).toBe(500);
+  });
+
+  it("重放 raiseNodes 补丁时顺序跟上", () => {
+    const server = baseDoc([node("a"), node("b"), node("c")]);
+    const next = replayPatches(server, [{ raiseNodes: ["a"] }, move("a", 30, 40)], NOW);
+    expect(next.nodes.map((item) => item.id)).toEqual(["b", "c", "a"]);
+    expect(next.nodes.find((item) => item.id === "a")).toMatchObject({ x: 30, y: 40 });
+  });
+
+  it("raiseNodes 不跟别的补丁合并", () => {
+    let queue: QueuedPatch[] = [];
+    queue = enqueuePatch(queue, move("a", 1));
+    queue = enqueuePatch(queue, { raiseNodes: ["a"] });
+    queue = enqueuePatch(queue, move("a", 2));
+    expect(queue.map((entry) => entry.patch)).toEqual([move("a", 1), { raiseNodes: ["a"] }, move("a", 2)]);
   });
 });

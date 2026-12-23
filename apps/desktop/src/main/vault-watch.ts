@@ -26,31 +26,45 @@ export interface VaultChangeGate {
   stop(): void;
 }
 
+function isCanvasPath(relative: string): boolean {
+  return normalizePath(relative).startsWith("wiki/canvases/");
+}
+
 export function createVaultChangeGate(
-  onChange: () => void,
+  onChange: (scope?: "canvas") => void,
   debounceMs = DEFAULT_DEBOUNCE_MS,
   isDirectory: (relative: string) => boolean = () => false,
 ): VaultChangeGate {
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let allCanvas = true;
 
   return {
     handle: (relative: string | null): void => {
       if (isIgnoredVaultPath(relative)) return;
       if (relative !== null && isDirectory(normalizePath(relative))) return;
+      if (relative === null || !isCanvasPath(relative)) allCanvas = false;
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
-        onChange();
+        const scope = allCanvas;
+        allCanvas = true;
+        if (scope) onChange("canvas");
+        else onChange();
       }, debounceMs);
     },
     stop: (): void => {
       if (timer !== null) clearTimeout(timer);
       timer = null;
+      allCanvas = true;
     },
   };
 }
 
-export function startVaultWatch(root: string, onChange: () => void, debounceMs = DEFAULT_DEBOUNCE_MS): () => void {
+export function startVaultWatch(
+  root: string,
+  onChange: (scope?: "canvas") => void,
+  debounceMs = DEFAULT_DEBOUNCE_MS,
+): () => void {
   let watcher: FSWatcher | null = null;
 
   const isDirectory = (relative: string): boolean => {
@@ -92,7 +106,7 @@ export function startVaultWatch(root: string, onChange: () => void, debounceMs =
   return stop;
 }
 
-export function watchVault(onChange: () => void, debounceMs = DEFAULT_DEBOUNCE_MS): () => void {
+export function watchVault(onChange: (scope?: "canvas") => void, debounceMs = DEFAULT_DEBOUNCE_MS): () => void {
   let root: string | null = null;
   let stop: () => void = () => undefined;
 

@@ -25,6 +25,41 @@ function emit(event: AgentToHostMessage): void {
   });
 }
 
+function ScopeHarness({ normal, canvas }: { normal: () => void; canvas: () => void }): null {
+  useVaultReloadTriggers(false);
+  useVaultReload(normal);
+  useVaultReload(canvas, "canvas");
+  return null;
+}
+
+describe("useVaultReloadTriggers 画布范围", () => {
+  it("scope canvas 只触发画布范围，普通范围不重载", () => {
+    const normal = vi.fn();
+    const canvas = vi.fn();
+    render(
+      <VaultReloadProvider>
+        <ScopeHarness normal={normal} canvas={canvas} />
+      </VaultReloadProvider>,
+    );
+    emit({ type: "vault-changed", scope: "canvas" });
+    expect(canvas).toHaveBeenCalledTimes(1);
+    expect(normal).not.toHaveBeenCalled();
+  });
+
+  it("没有 scope 的库变化触发全部范围", () => {
+    const normal = vi.fn();
+    const canvas = vi.fn();
+    render(
+      <VaultReloadProvider>
+        <ScopeHarness normal={normal} canvas={canvas} />
+      </VaultReloadProvider>,
+    );
+    emit({ type: "vault-changed" });
+    expect(normal).toHaveBeenCalledTimes(1);
+    expect(canvas).toHaveBeenCalledTimes(1);
+  });
+});
+
 function setVisibility(state: "visible" | "hidden"): void {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
 }

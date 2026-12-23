@@ -78,6 +78,7 @@ export interface CanvasPatch {
   addNodes?: CanvasDocNode[];
   setNodes?: CanvasNodePatch[];
   removeNodes?: string[];
+  raiseNodes?: string[];
   addEdges?: CanvasDocEdge[];
   setEdges?: CanvasEdgePatch[];
   removeEdges?: string[];
@@ -128,7 +129,7 @@ export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];
 export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated"];
 export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
 export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
-export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "addEdges", "setEdges", "removeEdges", "title", "subject"];
+export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

@@ -6,5 +6,10 @@
 |---|---|
 | `patch-queue.ts` | 纯函数队列：补丁分类、连续移动合并、文字补丁合并、失败补丁回队首、未发补丁重放。 |
 | `use-canvases.ts` | 画布列表：加载、新建、移入回收站、恢复、改名；库变化时重读，失败保留旧列表并给 `error`。 |
-| `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush、旧回应按 ticket 丢弃。 |
+| `use-canvas-doc.ts` | 单张画布：加载状态（idle / loading / ready / missing / error）、本地立即应用补丁、一次一个按顺序发送、文字补丁 500ms 防抖、失败停在队首可重试、换 id / 卸载 / pagehide 立刻 flush、旧回应按 ticket 丢弃；`reload()` 强制重读（放资料 / 拆目录成功后用）。 |
 | `doc-view.ts` | 翻译层纯函数：`docToState` 把文档转成 `CanvasState`；`actionToPatch` 把 `CanvasAction` 转成 `CanvasPatch`（含测量尺寸写回）；`restorePatch` 算出删除后撤销用的补丁；随机 `note:` / `edge:` id。 |
+| `material-view.ts` | 资料卡纯函数：从节点读资料字段、按格式 / 页数 / 网址判断「书 / 论文 / 网页 / 文章」、节数与页数小字（单节 / `needs-model` / `no-text` 不写节数，网页写「网页」，PDF 只写页数）、三层小节分组、PDF 页码小字、占位卡标题。 |
+| `material-placement.ts` | 资料落点排布纯函数：从目标点起先往右找空位，一行最多 4 份，放不下换行往下 560，最多找 40 个位置；所有放资料的路共用。 |
+| `material-split-request.ts` | 渲染进程发 `material-split` 请求并等 `material-split-reply`（带超时）。 |
+| `stack.ts` | 叠放纯函数：重叠 ≥ 较小卡 30% 连成一摞、顶卡、摊开排布（向右 24px、一行最多 4 张、避开别的卡整块下移）、小胶囊缩放补偿。 |
+| `tidy.ts` | 整理纯函数：只推开有重叠的卡，没叠的不动，被推的卡之间和与没动的卡之间留 16px，确定且一定结束。 |

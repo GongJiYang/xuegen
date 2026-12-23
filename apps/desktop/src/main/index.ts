@@ -43,6 +43,7 @@ import { isBusySessionsEvent } from "../shared/busy-sessions.js";
 import { findRepoRoot, resolveHome } from "../agent/environment.js";
 import { readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
 import { runDataRequest } from "./data/vault-notify.js";
+import { materialsRun } from "./data/materials.js";
 import { isVaultWriteTool, watchVault } from "./vault-watch.js";
 import { purgeTrash } from "./data/session-trash.js";
 import { createUpdater, type Updater } from "./update.js";
@@ -336,7 +337,7 @@ app.whenReady().then(() => {
   });
   startAgentProcess();
   purgeExpiredTrash();
-  const resyncVaultWatch = watchVault(() => sendToRenderer({ type: "vault-changed" }));
+  const resyncVaultWatch = watchVault((scope) => sendToRenderer(scope === "canvas" ? { type: "vault-changed", scope: "canvas" } : { type: "vault-changed" }));
   installApplicationMenu();
   createWindow();
   // Packaged builds look for a newer release once, quietly, after start-up.
@@ -380,7 +381,8 @@ app.whenReady().then(() => {
       if (request.kind === "update.check" && updater) return { ok: true, data: await updater.check(true) };
       if (request.kind === "update.download" && updater) return { ok: true, data: await updater.download() };
       if (request.kind === "update.install" && updater) return { ok: true, data: await updater.install() };
-      return await runDataRequest(request, () => sendToRenderer({ type: "vault-changed" }));
+      if (request.kind === "material.open") return await materialsRun(request, undefined, (path) => shell.openPath(path));
+      return await runDataRequest(request, (scope) => sendToRenderer(scope === "canvas" ? { type: "vault-changed", scope: "canvas" } : { type: "vault-changed" }));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       console.error("[main] 数据请求失败:", detail);

@@ -18,23 +18,80 @@ function decl(selector: string, property: string): string | null {
 describe("canvas page visual rules", () => {
   it("title is stronger and lines up with the top bar text", () => {
     expect(decl('[data-skin="bear"] .bear-canvas-page-title', "left")).toBe("1.4em");
+    expect(decl('[data-skin="bear"] .bear-canvas-page-title', "max-width")).toContain("calc(100% - 380px)");
     const title = '[data-skin="bear"] .bear-canvas-title-btn';
+    expect(decl(title, "justify-content")).toBe("flex-start");
     expect(decl(title, "font-size")).toBe("var(--fs-2)");
     expect(decl(title, "font-weight")).toBe("600");
     expect(decl(title, "color")).toBe("var(--ink)");
     expect(ruleBody(`${title}:hover`)).toContain("background");
     expect(decl('[data-skin="bear"] .bear-canvas-title-btn[data-empty]', "color")).toBe("var(--soft)");
+    const titleText = '[data-skin="bear"] .bear-canvas-title-text';
+    expect(decl(titleText, "overflow")).toBe("hidden");
+    expect(decl(titleText, "text-overflow")).toBe("ellipsis");
+    expect(decl(titleText, "min-width")).toBe("0");
   });
 
-  it("uncolored page notes drop the left bar and use a faint dot", () => {
+  it("uncolored page notes and materials drop the left bar and use a faint dot", () => {
     const note = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="note"]:not([data-color])';
     expect(decl(`${note}::before`, "display")).toBe("none");
     expect(decl(`${note} .bear-node-dot`, "background")).toBe("var(--faint)");
+    const material = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="material"]:not([data-color]) .bear-node-dot';
+    expect(decl(material, "background")).toBe("var(--faint)");
+  });
+
+  it("material list rows share a 28px single-line height, indent three levels and leave room under 打开原文", () => {
+    const row = ruleBody('[data-skin="bear"] .bear-mat-sec');
+    expect(row).toContain("align-items:center");
+    expect(row).toContain("min-height:28px");
+    expect(row).toContain("padding:0 8px");
+    expect(row).not.toContain("margin");
+    expect(decl('[data-skin="bear"] .bear-mat-tri', "height")).toBe("28px");
+    expect(decl('[data-skin="bear"] .bear-mat-tri-gap', "width")).toBe("16px");
+    expect(decl('[data-skin="bear"] .bear-mat-tri-gap', "height")).toBe("28px");
+    expect(decl('[data-skin="bear"] .bear-mat-sec[data-level="3"]', "padding-left")).toBe("40px");
+    expect(ruleBody('[data-skin="bear"] .bear-mat-foot')).toContain("var(--sp-3)");
+  });
+
+  it("shelf dialog rows are compact single-line rows with separators and a fixed footer", () => {
+    const dlg = '[data-skin="bear"] .bear-dlg.bear-mat-dlg';
+    expect(ruleBody(dlg)).toContain("display:flex");
+    expect(ruleBody(dlg)).toContain("overflow:hidden");
+    const groups = '[data-skin="bear"] .bear-mat-groups';
+    expect(decl(groups, "overflow-y")).toBe("auto");
+    expect(ruleBody(groups)).toContain("min-height:0");
+    expect(decl('[data-skin="bear"] .bear-mat-choice-text b', "font-size")).toBe("var(--fs-2)");
+    expect(decl('[data-skin="bear"] .bear-mat-choice-text b', "text-overflow")).toBe("ellipsis");
+    expect(decl('[data-skin="bear"] .bear-mat-choice-text small', "text-overflow")).toBe("ellipsis");
+    expect(decl('[data-skin="bear"] .bear-mat-choice .bear-cc-box', "flex")).toBe("none");
+    expect(decl('[data-skin="bear"] .bear-mat-dlg-foot', "flex")).toBe("none");
+    expect(ruleBody('[data-skin="bear"] .bear-mat-choice')).toContain("border-bottom");
   });
 
   it("uncolored page links use the flow gray, thicker than flow", () => {
     const link = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge[data-kind="link"]';
-    expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-7))");
+    expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-8))");
     expect(decl(link, "stroke-width")).toBe("2.5");
+  });
+});
+
+describe("canvas page stack and tidy visual rules", () => {
+  it("only programmatic moves transition with dur-3 and ease-em; capsule stays above the card corner", () => {
+    const moving = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot.is-moving';
+    const body = ruleBody(moving);
+    expect(body).toContain("transition");
+    expect(body).toContain("var(--dur-3)");
+    expect(body).toContain("var(--ease-em)");
+    expect(ruleBody('[data-skin="bear"] .bear-canvas-slot')).not.toContain("transition");
+    const cap = '[data-skin="bear"] .bear-canvas-stack-cap';
+    expect(decl(cap, "position")).toBe("absolute");
+    expect(decl(cap, "top")).toBe("-28px");
+    expect(decl(cap, "right")).toBe("0");
+    expect(decl(cap, "background")).toBe("var(--card)");
+    expect(decl(cap, "border-color")).toBe("var(--rule)");
+    expect(decl(cap, "color")).toBe("var(--ink)");
+    expect(decl(cap, "font-size")).toBe("var(--fs-1)");
+    expect(decl(cap, "font-weight")).toBe("600");
+    expect(ruleBody('[data-skin="bear"] button.bear-canvas-stack-cap:not(:disabled):hover')).toContain("var(--accent");
   });
 });

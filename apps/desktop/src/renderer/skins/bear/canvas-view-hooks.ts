@@ -16,6 +16,7 @@ import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { focusOn, panBy, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
+import { isInteractiveTarget } from "./canvas-events.js";
 import { nextFrame, viewportSize } from "./canvas-view-parts.js";
 
 export interface CanvasSizing {
@@ -74,7 +75,8 @@ export function useCanvasWheel(
     const element = viewportRef.current;
     if (element === null) return;
     const onWheel = (event: WheelEvent): void => {
-      if (event.target instanceof Element && event.target.closest("textarea, input")) return;
+      if (!(event.target instanceof Element) || !element.contains(event.target)) return;
+      if (isInteractiveTarget(event.target)) return;
       event.preventDefault();
       if (event.ctrlKey || event.metaKey) {
         const rect = element.getBoundingClientRect();

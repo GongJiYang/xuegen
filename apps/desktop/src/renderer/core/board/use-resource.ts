@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DataErrorCode } from "@shared/data-protocol.js";
 import type { AsyncState } from "./state.js";
 import { errorState } from "./state.js";
-import { useVaultReload } from "./reload-registry.js";
+import { useVaultReload, type VaultReloadScope } from "./reload-registry.js";
 
 /** The result shape a loader returns: the data-channel result narrowed by kind. */
 export type LoadResult<T> = { ok: true; data: T } | { ok: false; code: DataErrorCode; error: string };
@@ -48,7 +48,11 @@ export interface BoardResource<T> {
  * `loader` is captured in a ref so an inline arrow (a new identity each render)
  * does not re-trigger the load; the effect keys on `deps` only.
  */
-export function useBoardResource<T>(loader: Loader<T>, deps: readonly unknown[]): BoardResource<T> {
+export function useBoardResource<T>(
+  loader: Loader<T>,
+  deps: readonly unknown[],
+  scope: VaultReloadScope = "all",
+): BoardResource<T> {
   const [state, setState] = useState<AsyncState<T>>({ status: "loading" });
   const loaderRef = useRef(loader);
   const runIdRef = useRef(0);
@@ -75,7 +79,7 @@ export function useBoardResource<T>(loader: Loader<T>, deps: readonly unknown[])
     begin();
   }, [begin]);
 
-  useVaultReload(load);
+  useVaultReload(load, scope);
 
   useEffect(() => {
     begin();

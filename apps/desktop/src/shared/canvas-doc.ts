@@ -53,6 +53,7 @@ export {
   CANVAS_TITLE_LIMIT,
 } from "./canvas-doc-types.js";
 export { applyCanvasPatch } from "./canvas-doc-patch.js";
+export { reuseNodes } from "./canvas-doc-reuse.js";
 export { emptyRest } from "./canvas-doc-types.js";
 
 export function emptyCanvasDoc(input: { title: string; subject: string | null; now: string }): CanvasDoc {

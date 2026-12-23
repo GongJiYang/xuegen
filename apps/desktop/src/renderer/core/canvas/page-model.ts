@@ -29,7 +29,7 @@ function quoteOf(node: CanvasDocNode): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function noteOf(node: CanvasDocNode): CanvasNote | null {
+export function pageNoteOf(node: CanvasDocNode): CanvasNote | null {
   if (node.xuegen.kind !== "note") return null;
   return {
     id: node.id,
@@ -45,7 +45,7 @@ export function pageNodes(doc: CanvasDoc): CanvasPageNode[] {
   return doc.nodes.map((node) => ({
     id: node.id,
     doc: node,
-    note: noteOf(node),
+    note: pageNoteOf(node),
     color: node.color ?? null,
   }));
 }

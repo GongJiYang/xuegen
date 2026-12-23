@@ -69,6 +69,8 @@ export const NodeSlot = memo(function NodeSlot({
   hidden,
   flash,
   selected,
+  moving,
+  zIndex,
   onMeasure,
   onClick,
   children,
@@ -80,6 +82,8 @@ export const NodeSlot = memo(function NodeSlot({
   hidden: boolean;
   flash?: boolean | undefined;
   selected: boolean;
+  moving?: boolean | undefined;
+  zIndex?: number | undefined;
   onMeasure: (id: string, element: HTMLElement) => void;
   onClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -96,12 +100,19 @@ export const NodeSlot = memo(function NodeSlot({
   }, [id, onMeasure]);
   return (
     <div
-      className="bear-canvas-slot"
+      className={moving ? "bear-canvas-slot is-moving" : "bear-canvas-slot"}
       ref={ref}
-      style={{ left, top, width, visibility: hidden ? "hidden" : undefined }}
+      style={{
+        left,
+        top,
+        width,
+        visibility: hidden ? "hidden" : undefined,
+        ...(zIndex === undefined ? {} : { zIndex }),
+      }}
       data-node-slot={id}
       data-flash={flash ? "" : undefined}
       data-selected={selected ? "" : undefined}
+      data-move={moving ? "" : undefined}
       onClick={onClick}
     >
       {children}

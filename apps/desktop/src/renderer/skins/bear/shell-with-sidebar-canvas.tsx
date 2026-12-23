@@ -34,11 +34,11 @@ export function ShellCanvasToast({
   toast,
   onClose,
 }: {
-  toast: { message: string; undo?: (() => void) | undefined } | null;
+  toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
   onClose: () => void;
 }): JSX.Element | null {
   if (toast === null) return null;
-  return <CanvasPageToast message={toast.message} onUndo={toast.undo} onClose={onClose} />;
+  return <CanvasPageToast message={toast.message} onUndo={toast.undo} undoLabel={toast.undoLabel} onClose={onClose} />;
 }
 
 export function useShellCanvas(
@@ -50,7 +50,7 @@ export function useShellCanvas(
   page: CanvasPageProps;
   trash: CanvasTrashView;
   trashCount: number;
-  toast: { message: string; undo?: (() => void) | undefined } | null;
+  toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
   clearToast: () => void;
 } {
   const trash = useCanvasTrash();

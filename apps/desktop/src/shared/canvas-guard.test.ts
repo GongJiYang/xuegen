@@ -25,6 +25,8 @@ describe("isDataRequest — canvas.*", () => {
       { setNodes: [{ id: "a", x: 1.5, y: -2, text: "改", xuegen: { extra: { ok: true } } }] },
       { setNodes: [{ id: "a", color: null }] },
       { removeNodes: ["a"] },
+      { raiseNodes: ["a", "b"] },
+      { raiseNodes: [] },
       { addEdges: [{ id: "e", fromNode: "a", toNode: "b", label: "边", xuegen: { by: "flow", why: "原因" } }] },
       { setEdges: [{ id: "e", label: "改", xuegen: { by: "user" } }] },
       { setEdges: [{ id: "e", color: null }] },
@@ -78,6 +80,14 @@ describe("isDataRequest — canvas.*", () => {
       { kind: "canvas.patch", id: "ok", patch: { setNodes: [{ id: "a", bad: 1 }] } },
       { kind: "canvas.patch", id: "ok", patch: { setNodes: [{ x: 1 }] } },
       { kind: "canvas.patch", id: "ok", patch: { removeNodes: [1] } },
+      { kind: "canvas.patch", id: "ok", patch: { raiseNodes: "no" } },
+      { kind: "canvas.patch", id: "ok", patch: { raiseNodes: [1] } },
+      { kind: "canvas.patch", id: "ok", patch: { raiseNodes: [""] } },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: { raiseNodes: Array.from({ length: CANVAS_NODE_LIMIT + 1 }, (_, i) => `n${i}`) },
+      },
       {
         kind: "canvas.patch",
         id: "ok",

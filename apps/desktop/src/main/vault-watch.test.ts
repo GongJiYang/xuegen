@@ -127,6 +127,29 @@ describe("createVaultChangeGate", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("一批变化全是画布文件时回调 canvas 范围，混了别的照旧回调全部", () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const gate = createVaultChangeGate(onChange, 500);
+    gate.handle("wiki/canvases/a.canvas");
+    gate.handle("wiki/canvases/b.canvas");
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenLastCalledWith("canvas");
+    gate.handle("wiki/canvases/a.canvas");
+    gate.handle("wiki/index.md");
+    vi.advanceTimersByTime(500);
+    expect(onChange.mock.calls.at(-1)).toEqual([]);
+    gate.handle("wiki/canvases/a.canvas");
+    gate.handle("wiki/canvases/notes.txt");
+    vi.advanceTimersByTime(500);
+    expect(onChange).toHaveBeenLastCalledWith("canvas");
+    gate.handle("wiki/canvases/a.canvas");
+    gate.handle(null);
+    vi.advanceTimersByTime(500);
+    expect(onChange.mock.calls.at(-1)).toEqual([]);
+    gate.stop();
+  });
+
   it(".jj、wiki/_generated、临时文件与目录事件都不回调", () => {
     vi.useFakeTimers();
     const onChange = vi.fn();

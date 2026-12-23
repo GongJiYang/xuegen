@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { canvasStrings } from "../../core/canvas/strings.js";
 
 export function CanvasPageTitle({
@@ -25,6 +25,15 @@ export function CanvasPageTitle({
     input.select();
     onFocusHandled();
   }, [autoFocus, onFocusHandled]);
+
+  useEffect(() => {
+    if (!editing || autoFocus) return;
+    const input = inputRef.current;
+    if (input === null) return;
+    input.focus();
+    input.setSelectionRange(0, 0);
+    input.scrollLeft = 0;
+  }, [editing, autoFocus]);
 
   const start = (): void => {
     doneRef.current = false;
@@ -77,7 +86,7 @@ export function CanvasPageTitle({
           title={shown}
           onClick={start}
         >
-          {shown}
+          <span className="bear-canvas-title-text">{shown}</span>
         </button>
       )}
     </div>
@@ -90,16 +99,23 @@ export function CanvasPageZoom({
   onZoomIn,
   onReset,
   onFitAll,
+  onTidy,
+  tidyDisabled = false,
+  leading,
 }: {
   scale: number;
   onZoomOut: () => void;
   onZoomIn: () => void;
   onReset: () => void;
   onFitAll: () => void;
+  onTidy?: (() => void) | undefined;
+  tidyDisabled?: boolean | undefined;
+  leading?: ReactNode;
 }): JSX.Element {
   return (
     <div className="bear-canvas-tools">
       <div className="bear-float">
+        {leading}
         <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomOut} onClick={onZoomOut}>
           −
         </button>
@@ -109,16 +125,23 @@ export function CanvasPageZoom({
         <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={onZoomIn}>
           ＋
         </button>
+        {onTidy !== undefined && (
+          <button
+            type="button"
+            className="bear-float-btn"
+            disabled={tidyDisabled}
+            title={tidyDisabled ? canvasStrings.tidyNone : undefined}
+            onClick={onTidy}
+          >
+            {canvasStrings.tidy}
+          </button>
+        )}
         <button type="button" className="bear-float-btn" onClick={onFitAll}>
           {canvasStrings.fitAll}
         </button>
       </div>
     </div>
   );
-}
-
-export function CanvasPageEmptyHint(): JSX.Element {
-  return <p className="bear-canvas-empty">{canvasStrings.emptyHint}</p>;
 }
 
 export function CanvasPageError({
@@ -143,10 +166,12 @@ export function CanvasPageError({
 export function CanvasPageToast({
   message,
   onUndo,
+  undoLabel,
   onClose,
 }: {
   message: string;
   onUndo?: (() => void) | undefined;
+  undoLabel?: string | undefined;
   onClose: () => void;
 }): JSX.Element {
   useEffect(() => {
@@ -160,7 +185,7 @@ export function CanvasPageToast({
         <>
           <span className="bear-float-sep" />
           <button type="button" className="bear-float-btn" onClick={onUndo}>
-            {canvasStrings.undo}
+            {undoLabel ?? canvasStrings.undo}
           </button>
         </>
       )}
@@ -191,14 +216,25 @@ export function CanvasPageNoCanvas({
 }
 
 export function useCanvasPageToast(): {
-  toast: { message: string; undo?: (() => void) | undefined } | null;
-  showToast: (message: string, undo?: (() => void) | undefined) => void;
+  toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
+  showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
 } {
-  const [toast, setToast] = useState<{ message: string; undo?: (() => void) | undefined } | null>(null);
-  const showToast = useCallback((message: string, undo?: (() => void) | undefined) => {
-    setToast(undo === undefined ? { message } : { message, undo });
-  }, []);
+  const [toast, setToast] = useState<{
+    message: string;
+    undo?: (() => void) | undefined;
+    undoLabel?: string | undefined;
+  } | null>(null);
+  const showToast = useCallback(
+    (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => {
+      if (undo === undefined) {
+        setToast({ message });
+        return;
+      }
+      setToast(undoLabel === undefined ? { message, undo } : { message, undo, undoLabel });
+    },
+    [],
+  );
   const clearToast = useCallback(() => setToast(null), []);
   return { toast, showToast, clearToast };
 }

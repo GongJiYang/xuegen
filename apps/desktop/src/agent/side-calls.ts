@@ -11,6 +11,7 @@ import { canvasStateFrom } from "../shared/lesson-canvas.js";
 import { cardFromArgs, type LessonCardView } from "../shared/lesson-card.js";
 import type { AgentToHostEvent, SessionRole } from "../shared/protocol.js";
 import type { RouteReadRequest } from "../shared/route-read.js";
+import type { MaterialSplitRequest } from "../shared/material-split.js";
 import { bookText as readBookText, type BookTextResult } from "./book-text.js";
 import { runExercise } from "./exercise.js";
 import { modelComplete, sessionComplete } from "./exercise-complete.js";
@@ -20,6 +21,10 @@ import { runLessonReview } from "./lesson-review.js";
 import { pickReviewModel, readReviewModel } from "./lesson-review-model.js";
 import { runRouteRead } from "./route-read.js";
 import { routeReadDeps } from "./route-read-io.js";
+import { runMaterialSplit } from "./material/split.js";
+import { materialSplitDeps } from "./material/split-io.js";
+import { appendRunRecord } from "./run-log-file.js";
+import { roleId } from "./guard/roles.js";
 import { findModel, listAvailableModels } from "./session.js";
 
 export interface SideCallContext {
@@ -88,6 +93,50 @@ export async function routeReadCall(request: RouteReadRequest, ctx: SideCallCont
     return;
   }
   ctx.post(await runRouteRead(request, routeReadDeps(session, vault)));
+}
+
+export async function materialSplitCall(request: MaterialSplitRequest, ctx: SideCallContext): Promise<void> {
+  const fail = (error: string): void => {
+    ctx.post({ type: "material-split-reply", requestId: request.requestId, ok: false, error });
+  };
+  const session = ctx.session;
+  if (!session) {
+    fail("会话尚未就绪");
+    return;
+  }
+  const vault = readVaultRoot(ctx.home);
+  if (vault === null) {
+    fail("还没有设置学习库");
+    return;
+  }
+  const started = Date.now();
+  let calls = 0;
+  const complete = sessionComplete(session);
+  const reply = await runMaterialSplit(
+    request,
+    materialSplitDeps(session, vault, {
+      complete: async (systemPrompt: string, user: string) => {
+        calls += 1;
+        return complete(systemPrompt, user);
+      },
+    }),
+  );
+  appendRunRecord(ctx.home, {
+    start: new Date(started).toISOString(),
+    durationMs: Date.now() - started,
+    session: session.sessionId ?? "",
+    role: roleId(ctx.role),
+    model: session.model ? `${session.model.provider}/${session.model.id}` : "",
+    llmCalls: calls,
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    tools: {},
+    toolErrors: 0,
+    skills: [],
+    retries: Math.max(0, calls - 1),
+    outcome: reply.ok ? "ok" : "error",
+    ...(reply.ok ? {} : { error: reply.error.slice(0, 200) }),
+  });
+  ctx.post(reply);
 }
 
 export async function lessonCall(request: LessonCallRequest, ctx: SideCallContext): Promise<void> {

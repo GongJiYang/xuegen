@@ -83,7 +83,8 @@ export function CanvasPageTools({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]") !== null) {
+      if (!(target instanceof Element) || !element.contains(target)) return;
+      if (target.closest("input, textarea, select, [contenteditable], [role='dialog']") !== null) {
         return;
       }
       event.preventDefault();
@@ -104,7 +105,8 @@ export function CanvasPageTools({
       }
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]") !== null) {
+      if (!(target instanceof Element) || !element.contains(target)) return;
+      if (target.closest("input, textarea, select, [contenteditable], [role='dialog']") !== null) {
         return;
       }
       event.preventDefault();

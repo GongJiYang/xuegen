@@ -3,6 +3,7 @@ import { handleDataRequest } from "./handler.js";
 
 const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
   "calendar.write",
+  "canvas.addMaterial",
   "canvas.create",
   "canvas.patch",
   "canvas.restore",
@@ -40,12 +41,30 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "shelf.mode",
 ]);
 
+const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
+  "canvas.create",
+  "canvas.patch",
+  "canvas.restore",
+  "canvas.trash",
+]);
+
 export function writesVault(kind: DataRequest["kind"]): boolean {
   return VAULT_WRITE_KINDS.has(kind);
 }
 
-export async function runDataRequest(request: DataRequest, notify: () => void): Promise<DataResponse> {
+export function writeScope(kind: DataRequest["kind"]): "canvas" | "all" | null {
+  if (!writesVault(kind)) return null;
+  return CANVAS_WRITE_KINDS.has(kind) ? "canvas" : "all";
+}
+
+export async function runDataRequest(
+  request: DataRequest,
+  notify: (scope?: "canvas") => void,
+): Promise<DataResponse> {
   const response = await handleDataRequest(request);
-  if (response.ok && writesVault(request.kind)) notify();
+  if (!response.ok) return response;
+  const scope = writeScope(request.kind);
+  if (scope === "canvas") notify("canvas");
+  else if (scope === "all") notify();
   return response;
 }
