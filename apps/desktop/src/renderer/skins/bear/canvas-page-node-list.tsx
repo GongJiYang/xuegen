@@ -1,28 +1,64 @@
 import { useState, type JSX, type MouseEvent as ReactMouseEvent } from "react";
-import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { MaterialSplitOutcome } from "./material-node.js";
 import { MATERIAL_WIDTH } from "@shared/material.js";
-import { materialOf } from "../../core/canvas/material-view.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
-import { stackCapsuleScale, type CanvasStack } from "../../core/canvas/stack.js";
-import { canvasStrings } from "../../core/canvas/strings.js";
+import type { CanvasStack } from "../../core/canvas/stack.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import { MaterialPlaceholderCard } from "./canvas-material-parts.js";
-import { NoteNode } from "./canvas-nodes.js";
-import { ReadOnlyNode } from "./canvas-page-nodes.js";
-import { MaterialNode } from "./material-node.js";
-import { NodeSlot } from "./canvas-view-parts.js";
+import { CanvasPageCard } from "./canvas-page-card.js";
+
+interface ZState {
+  map: Map<string, number>;
+  order: string[];
+  max: number;
+}
+
+function advanceZ(prev: ZState, orderedIds: readonly string[]): ZState {
+  const present = new Set(orderedIds);
+  const sameOrder =
+    prev.order.length === orderedIds.length && orderedIds.every((id, index) => prev.order[index] === id);
+  let map = prev.map;
+  let max = prev.max;
+  let changed = !sameOrder;
+  const copyMap = (): void => {
+    if (map === prev.map) map = new Map(prev.map);
+  };
+  for (const id of prev.map.keys()) {
+    if (present.has(id)) continue;
+    copyMap();
+    map.delete(id);
+    changed = true;
+  }
+  const prevIndex = new Map(prev.order.map((id, index) => [id, index]));
+  for (const id of orderedIds) {
+    if (!map.has(id)) {
+      copyMap();
+      max += 1;
+      map.set(id, max);
+      changed = true;
+    }
+  }
+  orderedIds.forEach((id, index) => {
+    const previous = prevIndex.get(id);
+    if (previous === undefined || index <= previous) return;
+    copyMap();
+    max += 1;
+    map.set(id, max);
+    changed = true;
+  });
+  if (!changed) return prev;
+  return { map, order: [...orderedIds], max };
+}
 
 export function CanvasPageNodeList({
   nodes,
-  positions,
   sizes,
   selected,
   measure,
   onSlotClick,
-  dispatch,
-  removeNode,
+  onEditNote,
+  onRemoveNode,
   openMaterial,
   splitMaterial,
   placeholders,
@@ -33,21 +69,20 @@ export function CanvasPageNodeList({
   onExpandStack,
 }: {
   nodes: readonly CanvasPageNode[];
-  positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
   selected: string | null;
   measure: (id: string, element: HTMLElement) => void;
   onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
-  dispatch: (action: CanvasAction) => void;
-  removeNode: (id: string) => void;
+  onEditNote: (id: string, text: string) => void;
+  onRemoveNode: (id: string) => void;
   openMaterial: (file: string) => void;
-  splitMaterial: (nodeId: string) => Promise<{ ok: boolean; error?: string }>;
+  splitMaterial: (nodeId: string) => Promise<MaterialSplitOutcome>;
   placeholders: readonly MaterialPlaceholder[];
   dismissPlaceholder: (key: string) => void;
   stacks: readonly CanvasStack[];
   movingIds: ReadonlySet<string>;
   viewScale: number;
-  onExpandStack: (stack: CanvasStack) => void;
+  onExpandStack: (topId: string) => void;
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
   const [domOrder, setDomOrder] = useState<string[]>(() => ids);
@@ -64,68 +99,36 @@ export function CanvasPageNodeList({
     const entry = nodeById.get(id);
     return entry === undefined ? [] : [entry];
   });
-  const zIndexById = new Map(nodes.map((entry, index) => [entry.id, index + 1]));
-  const selectedZ = nodes.length + 1;
+  const [storedZ, setStoredZ] = useState<ZState>(() => ({ map: new Map(), order: [], max: 0 }));
+  const orderedIds = orderedNodes.map((entry) => entry.id);
+  const zState = advanceZ(storedZ, orderedIds);
+  if (zState !== storedZ) setStoredZ(zState);
+  const selectedZ = zState.max + 1;
   const stackByTop = new Map(stacks.map((stack) => [stack.top, stack]));
   return (
     <>
       {orderedNodes.map((entry) => {
-        const point = positions.get(entry.id);
-        if (point === undefined) return null;
-        const size = sizes.get(entry.id);
         const stack = stackByTop.get(entry.id);
         const below = stack === undefined ? 0 : stack.members.length - 1;
         return (
-          <NodeSlot
+          <CanvasPageCard
             key={entry.id}
-            id={entry.id}
-            left={point.x}
-            top={point.y}
-            width={entry.doc.width}
-            hidden={size === undefined}
+            node={entry.doc}
             selected={selected === entry.id}
+            color={entry.color}
+            zIndex={selected === entry.id ? selectedZ : (zState.map.get(entry.id) ?? 1)}
             moving={movingIds.has(entry.id)}
-            zIndex={selected === entry.id ? selectedZ : (zIndexById.get(entry.id) ?? 1)}
+            hidden={!sizes.has(entry.id)}
+            stackBelow={below}
+            viewScale={viewScale}
             onMeasure={measure}
             onClick={onSlotClick}
-          >
-            {entry.note === null ? (
-              materialOf(entry.doc) !== null ? (
-                <MaterialNode
-                  node={entry.doc}
-                  selected={selected === entry.id}
-                  color={entry.color}
-                  onOpen={openMaterial}
-                  onSplit={splitMaterial}
-                />
-              ) : (
-                <ReadOnlyNode node={entry.doc} color={entry.color} selected={selected === entry.id} />
-              )
-            ) : (
-              <NoteNode
-                note={entry.note}
-                selected={selected === entry.id}
-                color={entry.color}
-                label={canvasStrings.note}
-                onText={(text) => dispatch({ type: "edit-note", id: entry.id, text })}
-                onRemove={() => removeNode(entry.id)}
-              />
-            )}
-            {stack !== undefined && below > 0 && (
-              <button
-                type="button"
-                className="bear-chip bear-canvas-stack-cap"
-                aria-label={canvasStrings.stackCap(below)}
-                style={{ transform: `scale(${stackCapsuleScale(viewScale)})` }}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onExpandStack(stack);
-                }}
-              >
-                {`+${below}`}
-              </button>
-            )}
-          </NodeSlot>
+            onEditNote={onEditNote}
+            onRemove={onRemoveNode}
+            onOpenMaterial={openMaterial}
+            onSplitMaterial={splitMaterial}
+            onExpandStack={onExpandStack}
+          />
         );
       })}
       {placeholders.map((placeholder) => (

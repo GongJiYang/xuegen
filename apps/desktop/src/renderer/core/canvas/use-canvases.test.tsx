@@ -157,6 +157,18 @@ describe("useCanvases", () => {
     expect(calls("canvas.list")).toBe(4);
   });
 
+
+  it("scope canvas 的库变化也触发列表重读", async () => {
+    mount();
+    await settle();
+    expect(calls("canvas.list")).toBe(1);
+    await act(async () => {
+      for (const listener of [...clientMock.listeners]) listener({ type: "vault-changed", scope: "canvas" });
+    });
+    await settle();
+    expect(calls("canvas.list")).toBe(2);
+  });
+
   it("库变化触发列表重读", async () => {
     mount();
     await settle();

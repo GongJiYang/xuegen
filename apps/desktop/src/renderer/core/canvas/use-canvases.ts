@@ -60,7 +60,7 @@ export function useCanvases(): CanvasesResource {
     };
   }, [begin]);
 
-  useVaultReload(reload);
+  useVaultReload(reload, "canvas");
 
   const fail = useCallback((message: string): void => {
     setError(message);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { applyCanvasPatch, type CanvasDoc, type CanvasPatch } from "@shared/canvas-doc.js";
+import { applyCanvasPatch, reuseNodes, type CanvasDoc, type CanvasPatch } from "@shared/canvas-doc.js";
 import type { DataResultFor } from "@shared/data-protocol.js";
 import * as client from "../client.js";
 import { useVaultReload } from "../board/reload-registry.js";
@@ -35,6 +35,7 @@ interface Session {
   forceHead: boolean;
   failed: boolean;
   reloadPending: boolean;
+  skipOwnReload: boolean;
   lastChangeAt: number;
 }
 
@@ -102,8 +103,9 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         }
         const current = docRef.current;
         if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return;
-        docRef.current = result.data;
-        setDoc(result.data);
+        const nextDoc = current === null ? result.data : reuseNodes(current, result.data);
+        docRef.current = nextDoc;
+        setDoc(nextDoc);
         setStatus("ready");
         setError(null);
       })
@@ -136,7 +138,9 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         }
         session.failed = false;
         const remaining = session.waiting.map((entry) => entry.patch);
-        const nextDoc = replayPatches(result.data.doc, remaining, realNowIso());
+        const currentDoc = docRef.current;
+        const serverDoc = currentDoc === null ? result.data.doc : reuseNodes(currentDoc, result.data.doc);
+        const nextDoc = remaining.length === 0 ? serverDoc : replayPatches(serverDoc, remaining, realNowIso());
         if (current) {
           docRef.current = nextDoc;
           setDoc(nextDoc);
@@ -145,8 +149,10 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         if (session.waiting.length === 0) {
           session.forceAll = false;
           session.forceHead = false;
+          if (result.data.changed) session.skipOwnReload = true;
           if (current && session.reloadPending) {
             session.reloadPending = false;
+            session.skipOwnReload = false;
             reloadDoc(session);
           }
           return;
@@ -217,6 +223,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const reload = useCallback((): void => {
     const session = sessionRef.current;
     if (session === null) return;
+    session.skipOwnReload = false;
     if (session.inFlight !== null || session.waiting.length > 0) {
       session.reloadPending = true;
       return;
@@ -250,6 +257,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       forceHead: false,
       failed: false,
       reloadPending: false,
+      skipOwnReload: false,
       lastChangeAt: 0,
     };
     sessionRef.current = session;
@@ -282,17 +290,21 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     };
   }, [id, attempt, flushSession]);
 
-  const onVaultReload = useCallback((): void => {
+  const onVaultReload = useCallback((scope?: "canvas"): void => {
     const session = sessionRef.current;
     if (session === null) return;
     if (session.inFlight !== null || session.waiting.length > 0) {
-      session.reloadPending = true;
+      if (scope !== "canvas") session.reloadPending = true;
+      return;
+    }
+    if (scope === "canvas" && session.skipOwnReload) {
+      session.skipOwnReload = false;
       return;
     }
     reloadDoc(session);
   }, [reloadDoc]);
 
-  useVaultReload(onVaultReload);
+  useVaultReload(onVaultReload, "canvas");
 
   useEffect(() => {
     const onPageHide = (): void => {

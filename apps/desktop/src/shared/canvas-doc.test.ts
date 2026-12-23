@@ -9,6 +9,7 @@ import {
   emptyCanvasDoc,
   isCanvasId,
   parseCanvasDoc,
+  reuseNodes,
   serializeCanvasDoc,
   type CanvasDoc,
   type CanvasDocEdge,
@@ -461,6 +462,30 @@ describe("applyCanvasPatch", () => {
     expect(original.xuegen.title).toBe("画布");
   });
 
+
+  it("applyCanvasPatch 只换动过的节点与数组，没动的沿用原对象", () => {
+    const original = docWith([node("a"), node("b")], [edge("e1", "a", "b")]);
+    const moved = applyCanvasPatch(original, { setNodes: [{ id: "a", x: 9 }] }, "2026-12-22T10:00:00.000Z");
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(moved.doc.nodes[0]).not.toBe(original.nodes[0]);
+    expect(moved.doc.nodes[1]).toBe(original.nodes[1]);
+    expect(moved.doc.edges[0]).toBe(original.edges[0]);
+    expect(moved.doc.edges).toBe(original.edges);
+    const titled = applyCanvasPatch(moved.doc, { title: "新题" }, "2026-12-22T10:00:00.000Z");
+    expect(titled.ok).toBe(true);
+    if (!titled.ok) return;
+    expect(titled.doc.nodes).toBe(moved.doc.nodes);
+    expect(titled.doc.edges).toBe(moved.doc.edges);
+    expect(titled.doc.nodes[1]).toBe(original.nodes[1]);
+    const added = applyCanvasPatch(moved.doc, { addNodes: [node("c")] }, "2026-12-22T10:00:00.000Z");
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    expect(added.doc.nodes[0]).toBe(moved.doc.nodes[0]);
+    expect(added.doc.nodes[1]).toBe(original.nodes[1]);
+    expect(added.doc.edges[0]).toBe(original.edges[0]);
+  });
+
   it("补丁不改原对象，序列化往返仍相等", () => {
     const original = docWith([node("a")], []);
     const result = applyCanvasPatch(
@@ -548,6 +573,47 @@ describe("raiseNodes", () => {
     const againOut = serializeCanvasDoc(again.doc);
     expect(parseCanvasDoc(againOut)).toEqual({ ok: true, doc: again.doc });
     expect(again.doc.nodes.map((item) => item.id)).toEqual(["b", "a", "c"]);
+  });
+});
+
+
+describe("reuseNodes", () => {
+  it("内容一样的节点和边沿用旧对象，变了的用新对象", () => {
+    const prev = docWith([node("a"), node("b")], [edge("e1", "a", "b")]);
+    const next = JSON.parse(JSON.stringify(prev)) as CanvasDoc;
+    next.nodes[1]!.x = 50;
+    next.xuegen.updated = "2026-12-22T11:00:00.000Z";
+    const merged = reuseNodes(prev, next);
+    expect(merged.nodes[0]).toBe(prev.nodes[0]);
+    expect(merged.nodes[1]).not.toBe(prev.nodes[1]);
+    expect(merged.nodes[1]?.x).toBe(50);
+    expect(merged.edges[0]).toBe(prev.edges[0]);
+    expect(merged.xuegen.updated).toBe("2026-12-22T11:00:00.000Z");
+  });
+
+  it("全部一样时节点和边数组也沿用旧数组；键顺序不同但内容一样仍算一样", () => {
+    const prev = docWith([node("a")], [edge("e1", "a", "b")]);
+    const same = JSON.parse(JSON.stringify(prev)) as CanvasDoc;
+    const merged = reuseNodes(prev, same);
+    expect(merged.nodes).toBe(prev.nodes);
+    expect(merged.edges).toBe(prev.edges);
+    const reordered = {
+      ...same,
+      nodes: [
+        {
+          xuegen: { kind: "note" },
+          text: "a",
+          height: 60,
+          width: 120,
+          y: 0,
+          x: 0,
+          type: "text",
+          id: "a",
+        },
+      ],
+    } as CanvasDoc;
+    const merged2 = reuseNodes(prev, reordered);
+    expect(merged2.nodes[0]).toBe(prev.nodes[0]);
   });
 });
 

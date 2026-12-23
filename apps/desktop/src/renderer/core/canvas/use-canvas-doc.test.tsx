@@ -81,9 +81,11 @@ function calls(kind: string): Record<string, unknown>[] {
     .filter((request): request is Record<string, unknown> => request?.kind === kind);
 }
 
-function emitVaultChanged(): void {
+function emitVaultChanged(scope?: "canvas"): void {
   act(() => {
-    for (const listener of [...clientMock.listeners]) listener({ type: "vault-changed" });
+    for (const listener of [...clientMock.listeners]) {
+      listener(scope === undefined ? { type: "vault-changed" } : { type: "vault-changed", scope });
+    }
   });
 }
 
@@ -289,6 +291,56 @@ describe("useCanvasDoc 补丁队列", () => {
     expect(result.current.error).toContain("80");
     expect(calls("canvas.patch")).toHaveLength(0);
     expect(result.current.doc?.xuegen.title).toBe("画布");
+  });
+});
+
+
+describe("useCanvasDoc 画布范围变化", () => {
+  it("scope canvas 的外部变化仍会重读并刷新", async () => {
+    const { result } = renderDoc("a");
+    await settle();
+    const next = makeDoc([node("a", { text: "外部改的" })], "u2");
+    readDoc = next;
+    emitVaultChanged("canvas");
+    await settle();
+    expect(calls("canvas.read")).toHaveLength(2);
+    expect(result.current.doc).toEqual(next);
+  });
+
+  it("自己刚写完返回最新 doc，不再为自己这次写重读", async () => {
+    const { result } = renderDoc("a");
+    await settle();
+    const pending = deferred();
+    patchHandler = () => pending.promise;
+    act(() => result.current.apply({ setNodes: [{ id: "a", x: 50 }] }));
+    emitVaultChanged("canvas");
+    const server = makeDoc([node("a", { x: 50 })], "u2");
+    await act(async () => {
+      pending.resolve({ ok: true, data: { doc: server, changed: true } });
+      await Promise.resolve();
+    });
+    await settle();
+    expect(calls("canvas.read")).toHaveLength(1);
+    emitVaultChanged("canvas");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1050));
+    });
+    await settle();
+    expect(calls("canvas.read")).toHaveLength(1);
+  });
+
+  it("重读主进程 doc 时内容一样的节点沿用旧对象", async () => {
+    const initial = makeDoc([node("a"), node("b")], "u1");
+    readDoc = initial;
+    const { result } = renderDoc("a");
+    await settle();
+    const oldA = result.current.doc?.nodes[0];
+    const next = makeDoc([node("a"), node("b", { x: 30 })], "u2");
+    readDoc = next;
+    emitVaultChanged("canvas");
+    await settle();
+    expect(result.current.doc?.nodes[0]).toBe(oldA);
+    expect(result.current.doc?.nodes[1]?.x).toBe(30);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,6 +68,20 @@ vi.mock("../../core/client.js", () => ({
   },
 }));
 
+const cardRenders = vi.hoisted(() => ({ byId: {} as Record<string, number> }));
+
+vi.mock("./canvas-page-card.js", async (importOriginal) => {
+  const actual = await importOriginal<{ CanvasPageCard: ComponentType<CanvasPageCardProps> }>();
+  const React = await import("react");
+  const Actual = actual.CanvasPageCard;
+  const Tracked = function Tracked(props: CanvasPageCardProps) {
+    cardRenders.byId[props.node.id] = (cardRenders.byId[props.node.id] ?? 0) + 1;
+    return React.createElement(Actual, props);
+  };
+  return { ...actual, CanvasPageCard: React.memo(Tracked) };
+});
+
+import type { CanvasPageCardProps } from "./canvas-page-card.js";
 import { CanvasPage, type CanvasPageProps } from "./canvas-page.js";
 
 let docs: Map<string, CanvasDoc>;
@@ -80,6 +94,8 @@ let materialChoices: MaterialChoice[];
 let addMaterialImpl: (request: Record<string, unknown>) => Promise<unknown>;
 let openCalls: string[];
 let nextMaterial: number;
+let offsetWidthSpy: ReturnType<typeof vi.spyOn>;
+let offsetHeightSpy: ReturnType<typeof vi.spyOn>;
 
 function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
   return {
@@ -240,8 +256,8 @@ beforeEach(() => {
     return Promise.resolve({ ok: false, code: "unknown", error: `no handler ${kind}` });
   });
   vi.stubGlobal("PointerEvent", TestPointerEvent);
-  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(340);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(80);
+  offsetWidthSpy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(340);
+  offsetHeightSpy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(80);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
 });
@@ -461,7 +477,70 @@ describe("CanvasPage 节点操作", () => {
     fireEvent.pointerMove(head, { pointerId: 1, clientX: 50, clientY: 30 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 50, clientY: 30 });
     await waitFor(() => expect(patchCalls).toHaveLength(1));
-    expect(patchCalls[0]?.patch).toEqual({ setNodes: [{ id: "n1", x: 50, y: 40 }] });
+    expect(patchCalls[0]?.patch).toEqual({
+      setNodes: [{ id: "n1", x: 50, y: 40 }],
+      raiseNodes: ["n1"],
+    });
+  });
+
+  it("拖一次：没被拖的卡不重画，移动中不查 DOM，松手只发一个带位置和 raise 的补丁", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, text: "甲" }),
+      node("b", { x: 400, y: 0, text: "乙" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    cardRenders.byId = {};
+    const slotA = container.querySelector<HTMLElement>('[data-node-slot="a"]')!;
+    const headA = slotA.querySelector<HTMLElement>(".bear-node-head")!;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(headA, { button: 0, pointerId: 31, clientX: 10, clientY: 10 });
+    expect(Number(slotA.style.zIndex)).toBeGreaterThan(
+      Number(container.querySelector<HTMLElement>('[data-node-slot="b"]')!.style.zIndex),
+    );
+    expect(patchCalls).toHaveLength(0);
+    offsetWidthSpy.mockClear();
+    offsetHeightSpy.mockClear();
+    const querySpy = vi.spyOn(Element.prototype, "querySelectorAll");
+    for (let index = 1; index <= 50; index += 1) {
+      fireEvent.pointerMove(headA, { pointerId: 31, clientX: 10 + index, clientY: 10 + index / 2 });
+    }
+    expect(offsetWidthSpy).not.toHaveBeenCalled();
+    expect(offsetHeightSpy).not.toHaveBeenCalled();
+    expect(querySpy).not.toHaveBeenCalled();
+    fireEvent.pointerUp(canvas, { pointerId: 31, clientX: 60, clientY: 35 });
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]?.patch).toEqual({
+      setNodes: [{ id: "a", x: 50, y: 25 }],
+      raiseNodes: ["a"],
+    });
+    expect(cardRenders.byId["b"] ?? 0).toBe(0);
+    expect(slotA.style.left).toBe("50px");
+    expect(slotA.style.top).toBe("25px");
+    expect(slotA.style.transform).toBe("");
+  });
+
+  it("平移 50 下：所有卡渲染 0 次，data-panning 直接写画布元素", async () => {
+    docs.set("a", makeDoc("", [
+      node("a", { x: 0, y: 0, text: "甲" }),
+      node("b", { x: 400, y: 0, text: "乙" }),
+    ]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    cardRenders.byId = {};
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 32, clientX: 100, clientY: 100 });
+    expect(canvas.hasAttribute("data-panning")).toBe(true);
+    for (let index = 1; index <= 50; index += 1) {
+      fireEvent.pointerMove(canvas, { pointerId: 32, clientX: 100 + index, clientY: 100 + index });
+    }
+    expect(canvas.hasAttribute("data-panning")).toBe(true);
+    fireEvent.pointerUp(canvas, { pointerId: 32, clientX: 150, clientY: 150 });
+    expect(canvas.hasAttribute("data-panning")).toBe(false);
+    expect(cardRenders.byId["a"] ?? 0).toBe(0);
+    expect(cardRenders.byId["b"] ?? 0).toBe(0);
   });
 
   it("从节点手柄拖到另一节点生成 user 连线", async () => {

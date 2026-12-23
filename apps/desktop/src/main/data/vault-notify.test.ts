@@ -54,6 +54,32 @@ describe("runDataRequest", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+
+  it("画布类请求发 canvas 范围，canvas.addMaterial 和其他写库发全部", async () => {
+    handler.mockResolvedValue({ ok: true, data: {} as never });
+    const notify = vi.fn();
+    for (const request of [
+      { kind: "canvas.create", title: "", subject: null },
+      { kind: "canvas.patch", id: "a", patch: {} },
+      { kind: "canvas.trash", id: "a" },
+      { kind: "canvas.restore", id: "a" },
+    ] as const) {
+      notify.mockClear();
+      await runDataRequest(request, notify);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenLastCalledWith("canvas");
+    }
+    for (const request of [
+      { kind: "canvas.addMaterial", id: "a", source: { file: "raw/a.md" }, x: 0, y: 0 },
+      { kind: "routine.edit", op: "check", name: "背单词", date: "2026-12-15" },
+    ] as const) {
+      notify.mockClear();
+      await runDataRequest(request, notify);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls.at(-1)).toEqual([]);
+    }
+  });
+
   it("读库不通知", async () => {
     const notify = vi.fn();
     handler.mockResolvedValueOnce({ ok: true, data: [] });

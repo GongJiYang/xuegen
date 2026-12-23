@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { CanvasDoc, CanvasPatch } from "@shared/canvas-doc.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import {
@@ -17,6 +17,28 @@ import { viewportSize } from "./canvas-view-parts.js";
 
 const MOVE_TRANSITION_MS = 220;
 const VIEW_PAD = 40;
+
+interface Layout {
+  key: string;
+  cards: CardRect[];
+  stacks: CanvasStack[];
+  overlap: boolean;
+}
+
+function buildLayout(doc: CanvasDoc, sizes: ReadonlyMap<string, CanvasSize>, key: string): Layout {
+  const cards = doc.nodes.map((node) => {
+    const size = sizes.get(node.id);
+    return {
+      id: node.id,
+      x: node.x,
+      y: node.y,
+      w: size?.w ?? node.width,
+      h: size?.h ?? node.height,
+    };
+  });
+  const order = doc.nodes.map((node) => node.id);
+  return { key, cards, stacks: findStacks(cards, order), overlap: hasOverlap(cards) };
+}
 
 export interface CanvasPageStackActions {
   stacks: CanvasStack[];
@@ -49,23 +71,25 @@ export function useCanvasPageStackActions({
   useEffect(() => {
     docRef.current = doc;
   }, [doc]);
-  const cards = useMemo<CardRect[]>(
-    () =>
-      doc.nodes.map((node) => {
-        const size = sizes.get(node.id);
-        return {
-          id: node.id,
-          x: node.x,
-          y: node.y,
-          w: size?.w ?? node.width,
-          h: size?.h ?? node.height,
-        };
-      }),
-    [doc.nodes, sizes],
-  );
-  const order = useMemo(() => doc.nodes.map((node) => node.id), [doc.nodes]);
-  const stacks = useMemo(() => findStacks(cards, order), [cards, order]);
-  const overlap = useMemo(() => hasOverlap(cards), [cards]);
+  const layoutKey = doc.nodes
+    .map((node) => {
+      const size = sizes.get(node.id);
+      return `${node.id}:${node.x}:${node.y}:${size?.w ?? node.width}:${size?.h ?? node.height}`;
+    })
+    .join("|");
+  const [cachedLayout, setCachedLayout] = useState<Layout | null>(null);
+  const layout =
+    cachedLayout !== null && cachedLayout.key === layoutKey
+      ? cachedLayout
+      : buildLayout(doc, sizes, layoutKey);
+  if (layout !== cachedLayout) setCachedLayout(layout);
+  const cards = layout.cards;
+  const stacks = layout.stacks;
+  const overlap = layout.overlap;
+  const cardsRef = useRef(cards);
+  useEffect(() => {
+    cardsRef.current = cards;
+  }, [cards]);
   const [movingIds, setMovingIds] = useState<ReadonlySet<string>>(() => new Set());
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -128,7 +152,7 @@ export function useCanvasPageStackActions({
 
   const expandStack = useCallback(
     (stack: CanvasStack): void => {
-      const layout = expandStackLayout(stack, cards);
+      const layout = expandStackLayout(stack, cardsRef.current);
       const viewport = viewportSize(viewportRef.current);
       if (viewport.w > 0 && viewport.h > 0 && layout.rects.length > 0) {
         const view = getView();
@@ -148,7 +172,7 @@ export function useCanvasPageStackActions({
       }
       applyMoves(layout.moves, canvasStrings.expandDone(stack.members.length));
     },
-    [applyMoves, cards, getView, setView, viewportRef],
+    [applyMoves, getView, setView, viewportRef],
   );
 
   const tidy = useCallback((): void => {

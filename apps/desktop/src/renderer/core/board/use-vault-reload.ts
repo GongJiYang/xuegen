@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { AgentToHostMessage } from "@shared/protocol.js";
 import * as client from "../client.js";
-import { useVaultReloadAll } from "./reload-registry.js";
+import { useVaultReloadAll, useVaultReloadCanvas } from "./reload-registry.js";
 import { useReloadOnAnswer, useReloadOnFocusAndDay } from "./use-reload-on-answer.js";
 
 const VAULT_EVENT_INTERVAL_MS = 1000;
@@ -45,30 +45,46 @@ function isHidden(): boolean {
 
 export function useVaultReloadTriggers(streaming: boolean): void {
   const reloadAll = useVaultReloadAll();
-  const latest = useRef(reloadAll);
+  const reloadCanvas = useVaultReloadCanvas();
+  const latestAll = useRef(reloadAll);
+  const latestCanvas = useRef(reloadCanvas);
   useEffect(() => {
-    latest.current = reloadAll;
+    latestAll.current = reloadAll;
   }, [reloadAll]);
+  useEffect(() => {
+    latestCanvas.current = reloadCanvas;
+  }, [reloadCanvas]);
   useReloadOnAnswer(streaming, reloadAll);
   useReloadOnFocusAndDay(reloadAll);
 
   useEffect(() => {
-    const scheduler = createReloadScheduler(() => latest.current(), VAULT_EVENT_INTERVAL_MS);
-    let pending = false;
+    const schedulerAll = createReloadScheduler(() => latestAll.current(), VAULT_EVENT_INTERVAL_MS);
+    const schedulerCanvas = createReloadScheduler(() => latestCanvas.current(), VAULT_EVENT_INTERVAL_MS);
+    let pendingAll = false;
+    let pendingCanvas = false;
 
     const onEvent = (event: AgentToHostMessage): void => {
       if (event.type !== "vault-changed") return;
+      const canvasOnly = event.scope === "canvas";
       if (isHidden()) {
-        pending = true;
+        if (canvasOnly) pendingCanvas = true;
+        else pendingAll = true;
         return;
       }
-      scheduler.request();
+      if (canvasOnly) schedulerCanvas.request();
+      else schedulerAll.request();
     };
 
     const onVisibilityChange = (): void => {
-      if (!pending || isHidden()) return;
-      pending = false;
-      scheduler.request();
+      if (isHidden()) return;
+      if (pendingAll) {
+        pendingAll = false;
+        schedulerAll.request();
+      }
+      if (pendingCanvas) {
+        pendingCanvas = false;
+        schedulerCanvas.request();
+      }
     };
 
     const unsubscribe = client.subscribe(onEvent);
@@ -76,7 +92,8 @@ export function useVaultReloadTriggers(streaming: boolean): void {
     return () => {
       unsubscribe();
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      scheduler.dispose();
+      schedulerAll.dispose();
+      schedulerCanvas.dispose();
     };
   }, []);
 }

@@ -21,14 +21,11 @@ import {
   useCanvasPageToast,
 } from "./canvas-page-parts.js";
 import { CanvasPageTools } from "./canvas-page-tools.js";
-import { useCanvasPageSelection } from "./canvas-page-selection.js";
 import { useCanvasPageStackActions } from "./canvas-page-stack.js";
+import { useCanvasPageInteraction } from "./canvas-page-interaction.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
-import { useCanvasPointer } from "./canvas-view-drag.js";
 import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
-
-const EMPTY_STACK = { panes: [] as readonly unknown[], close: (_index: number): void => undefined };
 
 export function CanvasPageCanvas({
   canvasId,
@@ -101,7 +98,7 @@ export function CanvasPageCanvas({
     obstacles,
   });
 
-  const { title, dispatch, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
+  const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
     doc,
     apply: applyPatch,
@@ -123,19 +120,15 @@ export function CanvasPageCanvas({
     viewportRef,
   });
 
-  useEffect(() => {
-    if (selected === null) return;
-    applyPatch({ raiseNodes: [selected] });
-  }, [selected, applyPatch]);
-
-  const pointer = useCanvasPointer({
+  const { pointer, onSlotClick, onFocus, onEditNote, expandStackTop } = useCanvasPageInteraction({
     live,
     positions,
     dispatch,
-    stack: EMPTY_STACK,
     selected,
     setSelected,
-    onNodeDown: setSelected,
+    applyPatch,
+    moveNode,
+    stackActions,
   });
   useCanvasWarm(viewportRef, true);
   useCanvasWheel(viewportRef, live);
@@ -168,8 +161,6 @@ export function CanvasPageCanvas({
     if (document.activeElement === area) setFocusTextarea(null);
   }, [focusTextarea, doc, sizes, viewportRef]);
 
-  const { onSlotClick, onFocus } = useCanvasPageSelection(setSelected);
-
   const visibleEdges = useMemo(
     () =>
       stackActions.movingIds.size === 0
@@ -186,7 +177,6 @@ export function CanvasPageCanvas({
       data-canvas-mode="page"
       ref={attachViewport}
       tabIndex={-1}
-      data-panning={pointer.panning ? "" : undefined}
       data-drop={dragActive ? "" : undefined}
       onPointerDown={pointer.onPointerDown}
       onPointerMove={pointer.onPointerMove}
@@ -207,13 +197,12 @@ export function CanvasPageCanvas({
         />
         <CanvasPageNodeList
           nodes={nodes}
-          positions={positions}
           sizes={sizes}
           selected={selected}
           measure={measure}
           onSlotClick={onSlotClick}
-          dispatch={dispatch}
-          removeNode={removeNode}
+          onEditNote={onEditNote}
+          onRemoveNode={removeNode}
           openMaterial={openMaterial}
           splitMaterial={splitMaterial}
           placeholders={placeholders}
@@ -221,7 +210,7 @@ export function CanvasPageCanvas({
           stacks={stackActions.stacks}
           movingIds={stackActions.movingIds}
           viewScale={displayView.scale}
-          onExpandStack={stackActions.expandStack}
+          onExpandStack={expandStackTop}
         />
       </div>
       <CanvasPageTitle
