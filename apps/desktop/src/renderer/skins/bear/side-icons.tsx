@@ -95,6 +95,17 @@ export function IconPlus({ size = 16 }: IconProps): ReactElement {
   );
 }
 
+export function IconCanvas({ size = 16 }: IconProps): ReactElement {
+  return icon(
+    size,
+    <>
+      <rect x="3" y="5" width="7" height="6" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="14" y="13" width="7" height="6" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <line x1="10" y1="8" x2="14" y2="16" stroke="currentColor" strokeWidth="1.6" />
+    </>,
+  );
+}
+
 export function IconChevron({ size = 16 }: IconProps): ReactElement {
   return icon(
     size,

@@ -456,3 +456,36 @@ test("经符号链接调用 --help 有输出（主模块判定比真实路径）
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("lintTree / lintCanvasFiles：wiki/canvases 只许合规 .canvas 文件，锁与临时文件不报，别的目录 .canvas 不管", async () => {
+  const vault = await makeVault();
+  try {
+    await writeFileAt(vault, "wiki/canvases/2026-12-22-01.canvas", '{"nodes":[],"edges":[]}\n');
+    await writeFileAt(vault, "wiki/canvases/my-notes.canvas", '{"nodes":[],"edges":[]}\n');
+    await writeFileAt(vault, "wiki/canvases/BadName.canvas", '{"nodes":[],"edges":[]}\n');
+    await writeFileAt(vault, "wiki/canvases/notes.md", "不是画布\n");
+    await writeFileAt(vault, "wiki/canvases/broken.canvas", "{ not json");
+    await writeFileAt(vault, "wiki/canvases/.2026-12-22-01.lock", "123");
+    await writeFileAt(vault, "wiki/canvases/2026-12-22-01.canvas.tmp", "{");
+    await writeFileAt(vault, "wiki/canvases/foo.tmp", "{");
+    await writeFileAt(vault, "wiki/other/bad.canvas", "{ not json");
+    await writeFileAt(vault, "wiki/index.md", "# 索引\n");
+
+    const entries = await collectEntries(vault);
+    const treeProblems = lintTree(entries);
+    const canvasNamePaths = treeProblems
+      .filter((item) => item.kind === "name" && item.path.startsWith("wiki/canvases/"))
+      .map((item) => item.path)
+      .sort();
+    assert.deepEqual(canvasNamePaths, ["wiki/canvases/BadName.canvas", "wiki/canvases/notes.md"]);
+
+    const jsonResult = await lint([vault, "--json"]);
+    const jsonProblems = JSON.parse(jsonResult.stdout).problems;
+    const badJson = jsonProblems.filter((item) => item.path === "wiki/canvases/broken.canvas");
+    assert.equal(badJson.length, 1, JSON.stringify(jsonProblems));
+    assert.equal(jsonProblems.filter((item) => item.path === "wiki/other/bad.canvas").length, 0);
+    assert.equal(jsonProblems.filter((item) => item.path.includes(".lock") || item.path.endsWith(".tmp")).length, 0);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

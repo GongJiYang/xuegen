@@ -16,6 +16,7 @@
 - `plan-undo.ts`：`plan-undo.mjs list / undo` 的 JSON 输出 → `PlanCommit[]` / `PlanUndoResult`（「开周期」提交也在列）。
 - `history.ts`：`history.mjs list / undo` 的 JSON 输出 → `HistoryEntry[]` / `HistoryUndoResult`（「改动记录」的后端）。
 - `studied.ts`：`sessions.studied` —— 从 `<home>/sessions/`（含直接子目录）的会话文件里读出当天每门课的上课时段（开课/核实标记定课程，`studiedInTranscript` / `mergeStudied` 为纯函数，`listStudied` 是薄外壳）。
+- `canvases.ts`：`canvas.list` / `canvas.read` / `canvas.create` / `canvas.patch` / `canvas.trash` / `canvas.trashList` / `canvas.restore` —— 转发到 `agent/canvas-store.ts`（`wiki/canvases/<id>.canvas` 的读写、补丁合并、回收站；日期取 `todayOverride()` 同一规则）。
 - `session-trash.ts`：`sessions.trash` / `sessions.trashList` / `sessions.restore` —— 会话回收站：会话文件移进 `<会话目录>/.trash/`，旁边写一份 `{ trashedAt, from }` 记录；可列出、可恢复（同名时加 `-restored`），`purgeTrash` 删 30 天前的（`main/index.ts` 启动时跑一次）。`listSessions` / `listOtherSessions` 不列回收站。
 
 不负责：模型调用、界面渲染、课程与阅读状态的解析逻辑（那些在 skill 脚本里）。
@@ -34,6 +35,8 @@
 - history.list → skills/course/history.mjs list（只读）：`--days` 1–90，返回库内 jj 改动条目（verb/slug/added/可否撤销）
 - history.undo → skills/course/history.mjs undo（写）：`--ids` 撤一批条目；`--workspace` 同 plan.undo；脚本输出经 `history.ts` 转成协议类型
 - wiki.read → wiki-page.ts（只读，限 wiki/ 内的 .md）
+- canvas.list / canvas.read / canvas.trashList → canvases.ts（只读：画布列表、单张画布、回收站列表）
+- canvas.create / canvas.patch / canvas.trash / canvas.restore → canvases.ts（写：新建、补丁合并、移进回收站、恢复）
 - shelf.pageText → book-page.ts（只读：课程页链的书页按页取 PDF 文字，最多 10 页）
 - shelf.today / shelf.list → skills/reading/bookshelf.mjs（today / list，只读）
 - shelf.overview → skills/reading/shelf-overview.mjs overview（只读）：一本书的整本进度表（分段 × 主课课次 / 课后读 / 自读块 / 不读去向）（书房界面 12-06 已删，数据留给科目页）

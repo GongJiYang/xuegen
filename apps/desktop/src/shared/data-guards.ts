@@ -10,10 +10,9 @@ import { isShelfReadingRequest } from "./shelf-reading.js";
 import { isRoutineRequest } from "./routine.js";
 import { isSessionTrashRequest } from "./session-trash.js";
 import { isKeysRequest } from "./model-sources.js";
+import { isCanvasRequest } from "./canvas-guard.js";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
+function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null; }
 
 /** True for a real `YYYY-MM-DD` date (shape and calendar validity). */
 function isIsoDate(text: string): boolean {
@@ -23,11 +22,7 @@ function isIsoDate(text: string): boolean {
 }
 
 /** True for a `YYYY-MM` month with month 01-12. */
-function isIsoMonth(text: string): boolean {
-  if (!/^\d{4}-\d{2}$/.test(text)) return false;
-  const month = Number(text.slice(5));
-  return month >= 1 && month <= 12;
-}
+function isIsoMonth(text: string): boolean { return /^\d{4}-\d{2}$/.test(text) && Number(text.slice(5)) >= 1 && Number(text.slice(5)) <= 12; }
 
 const ROUTE_PRACTICES = ["book", "list", "tutor"];
 
@@ -325,6 +320,8 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "update.download":
     case "update.install":
       return true;
+    case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore":
+      return isCanvasRequest(value);
     default:
       return false;
   }

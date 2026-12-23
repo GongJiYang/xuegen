@@ -4,7 +4,7 @@ import type { AgentToHostMessage } from "../shared/protocol.js";
 import { readVaultRoot } from "./data/vault.js";
 
 const IGNORED_DIRS = [".jj", ".git", ".obsidian", "node_modules", "wiki/_generated"];
-const IGNORED_SUFFIXES = ["~", ".swp", ".tmp"];
+const IGNORED_SUFFIXES = ["~", ".swp", ".tmp", ".lock"];
 const VAULT_WRITE_TOOLS = new Set(["course_close", "course_plan", "calendar_write", "cycle_open", "anki_push"]);
 const DEFAULT_DEBOUNCE_MS = 500;
 const ROOT_CHECK_MS = 30_000;

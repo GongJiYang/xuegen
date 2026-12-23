@@ -1,5 +1,5 @@
 import type { CSSProperties, JSX } from "react";
-import { CANVAS_COLORS, type CanvasColor, type NoteShape } from "@shared/lesson-canvas.js";
+import { CANVAS_COLORS, type CanvasColor, type CanvasNote, type NoteShape } from "@shared/lesson-canvas.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 
@@ -8,10 +8,13 @@ export interface CanvasNodeToolAnchor {
   top: number;
 }
 
+export type CanvasNodeToolNode = CanvasNodeView | { id: string; kind: string; note?: CanvasNote | null };
+
 export function CanvasNodeTool({
   node,
   color,
   pinned,
+  mode = "lesson",
   onColor,
   onShape,
   onRemove,
@@ -19,17 +22,19 @@ export function CanvasNodeTool({
   onUnpin,
   anchor,
 }: {
-  node: CanvasNodeView;
+  node: CanvasNodeToolNode;
   color: CanvasColor | null;
   pinned: boolean;
+  mode?: "lesson" | "page";
   onColor: (color: CanvasColor | null) => void;
-  onShape: (shape: NoteShape) => void;
-  onRemove: () => void;
-  onAddChild: () => void;
-  onUnpin: () => void;
+  onShape?: (shape: NoteShape) => void;
+  onRemove?: () => void;
+  onAddChild?: () => void;
+  onUnpin?: () => void;
   anchor: CanvasNodeToolAnchor;
 }): JSX.Element | null {
   if (node.kind === "root") return null;
+  const page = mode === "page";
   const groups: JSX.Element[][] = [];
   const swatches: JSX.Element[] = CANVAS_COLORS.map((entry) => (
     <button
@@ -54,8 +59,12 @@ export function CanvasNodeTool({
     />,
   );
   groups.push(swatches);
-  if (node.kind === "note") {
-    const shape = node.note.shape;
+  const note =
+    node.kind === "note" && "note" in node && node.note !== null && typeof node.note === "object" && "shape" in node.note
+      ? (node.note as CanvasNote)
+      : null;
+  if (note !== null) {
+    const shape = note.shape;
     const shapes: { value: NoteShape; label: string }[] = [
       { value: "box", label: canvasStrings.shapeBox },
       { value: "pill", label: canvasStrings.shapePill },
@@ -68,28 +77,28 @@ export function CanvasNodeTool({
           type="button"
           className="bear-float-btn"
           aria-pressed={shape === entry.value}
-          onClick={() => onShape(entry.value)}
+          onClick={() => onShape?.(entry.value)}
         >
           {entry.label}
         </button>
       )),
     );
   }
-  if (node.kind === "card") {
+  if (!page && node.kind === "card" && onAddChild !== undefined) {
     groups.push([
       <button key="add-child" type="button" className="bear-float-btn" onClick={onAddChild}>
         {canvasStrings.addChild}
       </button>,
     ]);
   }
-  if (pinned) {
+  if (!page && pinned && onUnpin !== undefined) {
     groups.push([
       <button key="unpin" type="button" className="bear-float-btn" onClick={onUnpin}>
         {canvasStrings.unpin}
       </button>,
     ]);
   }
-  if (node.kind !== "card") {
+  if ((page || node.kind !== "card") && onRemove !== undefined) {
     groups.push([
       <button key="remove" type="button" className="bear-float-btn" onClick={onRemove}>
         {canvasStrings.remove}

@@ -37,6 +37,7 @@ vault/
     ├── shelf/<book>.md  index.md       ← 书房（原 书房/）
     ├── reading/<slug>.md               ← 文章、论文队列
     ├── calendar/
+    ├── canvases/<id>.canvas  ← 画布（JSON Canvas，学根写，Obsidian 能打开）
     ├── knowledge/                      ← 知识（原 知识/）
     │   ├── concepts/<subject>/[<topic>/]<nnn>-<name>.md
     │   ├── flashcards/<subject>/[<topic>/]<nnn>-<name>.md   ← 与对应概念页同路径同名

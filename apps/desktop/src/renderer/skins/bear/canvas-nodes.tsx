@@ -24,7 +24,7 @@ export function NodeFrame({
   nodeRef,
 }: {
   id: string;
-  kind: "card" | "ask" | "question" | "note";
+  kind: "card" | "ask" | "question" | "note" | "material" | "answer";
   color: CanvasColor | null;
   shape?: NoteShape;
   selected: boolean;
@@ -201,12 +201,14 @@ export function NoteNode({
   onText,
   onRemove,
   color = null,
+  label,
 }: {
   note: CanvasNote;
   selected: boolean;
   onText: (text: string) => void;
   onRemove: () => void;
   color?: CanvasColor | null;
+  label?: string;
 }): JSX.Element {
   return (
     <NodeFrame
@@ -218,7 +220,7 @@ export function NoteNode({
       head={
         <>
           <span className="bear-node-dot" aria-hidden="true" />
-          <span>{note.parent !== null ? canvasStrings.note : canvasStrings.node}</span>
+          <span>{label ?? (note.parent !== null ? canvasStrings.note : canvasStrings.node)}</span>
           <button
             type="button"
             className="bear-node-x"

@@ -278,6 +278,17 @@ describe("NoteNode", () => {
     expect(onText).toHaveBeenCalledWith("记一笔");
   });
 
+  it("传了 label 时小标题用 label（画布页写「笔记」），不传仍按上课画布规则", () => {
+    const note = canvasNote({ parent: null });
+    const { container, rerender } = render(
+      <NoteNode note={note} selected={false} label="笔记" onText={vi.fn()} onRemove={vi.fn()} />,
+    );
+    expect(container.querySelector(".bear-node-head")?.textContent).toContain("笔记");
+    expect(container.querySelector(".bear-node-head")?.textContent).not.toContain("节点");
+    rerender(<NoteNode note={note} selected={false} onText={vi.fn()} onRemove={vi.fn()} />);
+    expect(container.querySelector(".bear-node-head")?.textContent).toContain("节点");
+  });
+
   it("有父节点显示「笔记」，× 调 onRemove，有 quote 显示引用，带颜色和形状", () => {
     const note = canvasNote({ quote: "原书一句话", text: "笔记", shape: "pill" });
     const onRemove = vi.fn();

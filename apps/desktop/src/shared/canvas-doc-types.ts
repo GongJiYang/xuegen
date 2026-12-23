@@ -1,0 +1,170 @@
+import type { CanvasColor } from "./lesson-canvas.js";
+
+export type CanvasNodeKind = "material" | "card" | "answer" | "note";
+export type CanvasNodeType = "text" | "file" | "link";
+export type CanvasEdgeBy = "flow" | "ai" | "user";
+
+export interface CanvasNodeXuegen {
+  kind: CanvasNodeKind;
+  [key: string]: unknown;
+}
+
+export interface CanvasEdgeXuegen {
+  by: CanvasEdgeBy;
+  why?: string;
+  [key: string]: unknown;
+}
+
+export interface CanvasDocNode {
+  id: string;
+  type: CanvasNodeType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: CanvasColor;
+  text?: string;
+  file?: string;
+  url?: string;
+  xuegen: CanvasNodeXuegen;
+}
+
+export interface CanvasDocEdge {
+  id: string;
+  fromNode: string;
+  toNode: string;
+  label?: string;
+  color?: CanvasColor;
+  xuegen: CanvasEdgeXuegen;
+}
+
+export interface CanvasDocXuegen {
+  version: 1;
+  title: string;
+  subject: string | null;
+  created: string;
+  updated: string;
+}
+
+export type CanvasOrderEntry = { kind: "node"; id: string } | { kind: "raw"; raw: Record<string, unknown> };
+
+export interface CanvasDocRest {
+  top: Record<string, unknown>;
+  xuegen: Record<string, unknown>;
+  nodeFields: Record<string, Record<string, unknown>>;
+  edgeFields: Record<string, Record<string, unknown>>;
+  rawEdges: Record<string, unknown>[];
+  order: CanvasOrderEntry[];
+}
+
+export interface CanvasDoc {
+  nodes: CanvasDocNode[];
+  edges: CanvasDocEdge[];
+  xuegen: CanvasDocXuegen;
+  rest: CanvasDocRest;
+}
+
+export interface CanvasNodePatch {
+  id: string;
+  [key: string]: unknown;
+}
+
+export interface CanvasEdgePatch {
+  id: string;
+  [key: string]: unknown;
+}
+
+export interface CanvasPatch {
+  addNodes?: CanvasDocNode[];
+  setNodes?: CanvasNodePatch[];
+  removeNodes?: string[];
+  addEdges?: CanvasDocEdge[];
+  setEdges?: CanvasEdgePatch[];
+  removeEdges?: string[];
+  title?: string;
+  subject?: string | null;
+}
+
+export interface CanvasListItem {
+  id: string;
+  title: string;
+  subject: string | null;
+  updated: string;
+  nodes: number;
+  broken?: true;
+}
+
+export type CanvasTrashEntry = CanvasListItem;
+
+export type CanvasRequest =
+  | { kind: "canvas.list" }
+  | { kind: "canvas.read"; id: string }
+  | { kind: "canvas.create"; title: string; subject: string | null }
+  | { kind: "canvas.patch"; id: string; patch: CanvasPatch }
+  | { kind: "canvas.trash"; id: string }
+  | { kind: "canvas.trashList" }
+  | { kind: "canvas.restore"; id: string };
+
+export interface CanvasResults {
+  "canvas.list": CanvasListItem[];
+  "canvas.read": CanvasDoc;
+  "canvas.create": { id: string; doc: CanvasDoc };
+  "canvas.patch": { doc: CanvasDoc; changed: boolean };
+  "canvas.trash": { id: string; file: string };
+  "canvas.trashList": CanvasTrashEntry[];
+  "canvas.restore": { id: string; file: string };
+}
+
+export const CANVAS_NODE_LIMIT = 2000;
+export const CANVAS_EDGE_LIMIT = 4000;
+export const CANVAS_TEXT_LIMIT = 20000;
+export const CANVAS_TITLE_LIMIT = 80;
+
+export const CANVAS_COLORS_LIST: readonly string[] = ["1", "2", "3", "4", "5", "6"];
+export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer", "note"];
+export const CANVAS_EDGE_BYS: readonly string[] = ["flow", "ai", "user"];
+export const CANVAS_NODE_TYPES: readonly string[] = ["text", "file", "link"];
+export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];
+export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated"];
+export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
+export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
+export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "addEdges", "setEdges", "removeEdges", "title", "subject"];
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isCanvasColor(value: unknown): value is CanvasColor {
+  return typeof value === "string" && CANVAS_COLORS_LIST.includes(value);
+}
+
+export function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+export function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+export function emptyRest(): CanvasDocRest {
+  return { top: {}, xuegen: {}, nodeFields: {}, edgeFields: {}, rawEdges: [], order: [] };
+}
+
+export function cloneValue<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function orderedXuegen(source: Record<string, unknown>, first: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of first) {
+    if (source[key] !== undefined) out[key] = source[key];
+  }
+  for (const [key, value] of Object.entries(source)) {
+    if (!first.includes(key)) out[key] = value;
+  }
+  return out;
+}

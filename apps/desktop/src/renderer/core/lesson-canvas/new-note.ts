@@ -20,9 +20,12 @@ export function makeCanvasNote(input: {
   quote: string | null;
   text?: string;
   shape?: NoteShape;
+  id?: string;
+  nextId?: () => string;
+  makeId?: () => string;
 }): CanvasNote {
   return {
-    id: nextNoteId(input.notes),
+    id: input.id ?? input.nextId?.() ?? input.makeId?.() ?? nextNoteId(input.notes),
     parent: input.parent,
     paragraph: input.paragraph,
     quote: input.quote === null ? null : clip(input.quote, CANVAS_QUOTE_MAX),
@@ -31,7 +34,8 @@ export function makeCanvasNote(input: {
   };
 }
 
-export function newLinkId(links: readonly CanvasLink[] = []): string {
+export function newLinkId(links: readonly CanvasLink[] = [], nextId?: () => string): string {
+  if (nextId !== undefined) return nextId();
   const taken = new Set(links.map((link) => link.id));
   let index = links.length + 1;
   while (taken.has(`link:n${index}`)) index += 1;

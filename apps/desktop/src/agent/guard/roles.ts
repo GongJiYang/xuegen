@@ -146,6 +146,9 @@ export function decide(
     PATH_ARG_TOOLS.has(tool) && typeof input.path === "string" && input.path !== ""
       ? input.path
       : null;
+  if (WRITE_TOOLS.has(tool) && path !== null && withinAny(canon(path), rulePaths(roots, canon).canvases)) {
+    return deny("画布只由学根自己写，请别手写文件。");
+  }
   if (tool === "anki_push") return decideAnkiPush(role);
   if (tool === "lesson_card") return decideLessonCard(role);
   // 领域会话只读（docs/desktop/mockups/domain.html ③）：写工具、专用工具与清单外

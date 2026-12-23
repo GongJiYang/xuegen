@@ -1,18 +1,32 @@
 import type { ReactElement } from "react";
 import type { TrashView } from "../../core/nav/use-trash.js";
+import type { CanvasTrashView } from "../../core/canvas/use-canvas-trash.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
 import { strings } from "../../core/strings.js";
 
 export function TrashPage(props: {
   trash: TrashView;
+  canvases?: CanvasTrashView;
   onRestored?: (() => void) | undefined;
+  onOpenCanvas?: ((id: string) => void) | undefined;
 }): ReactElement {
-  const { trash, onRestored } = props;
+  const { trash, canvases, onRestored, onOpenCanvas } = props;
   const restore = (file: string): void => {
     void trash.restore(file).then((ok) => {
       if (ok) onRestored?.();
     });
   };
+  const restoreCanvas = (id: string): void => {
+    void canvases?.restore(id).then((restored) => {
+      if (restored === null) return;
+      onRestored?.();
+      onOpenCanvas?.(restored);
+    });
+  };
+  const hasSessions = trash.entries.length > 0;
+  const hasCanvases = canvases !== undefined && canvases.entries.length > 0;
+  const both = hasSessions && hasCanvases;
   return (
     <div className="bear-sp bear-trash">
       <div className="bear-sp-inner">
@@ -24,28 +38,66 @@ export function TrashPage(props: {
           <p className="bear-sp-sub">{trashStrings.loadFailed(trash.error ?? "")}</p>
         ) : trash.status === "loading" ? (
           <p className="bear-sp-sub">{strings.panel.blockLoading}</p>
-        ) : trash.entries.length === 0 ? (
-          <p className="bear-sp-sub">{trashStrings.empty}</p>
         ) : (
-          <ul className="bear-sp-sessions">
-            {trash.entries.map((entry) => (
-              <li key={entry.file} className="bear-sp-session">
-                <span className="bear-sp-session-time">{trashStrings.daysLeft(entry.daysLeft)}</span>
-                <span className="bear-sp-session-title">{entry.title}</span>
-                {trash.errors[entry.file] !== undefined && (
-                  <span className="bear-sp-trash-error">{trash.errors[entry.file]}</span>
+          <>
+            {hasSessions && (
+              <section className="bear-trash-group">
+                {both && (
+                  <header className="bear-sp-head bear-trash-group-head">
+                    <b>{trashStrings.sessionsGroup}</b>
+                  </header>
                 )}
-                <button
-                  type="button"
-                  className="bear-sp-trash-restore bear-btn bear-btn-secondary"
-                  disabled={trash.restoring === entry.file}
-                  onClick={() => restore(entry.file)}
-                >
-                  {trashStrings.restore}
-                </button>
-              </li>
-            ))}
-          </ul>
+                <ul className="bear-sp-sessions">
+                  {trash.entries.map((entry) => (
+                    <li key={entry.file} className="bear-sp-session">
+                      <span className="bear-sp-session-time">{trashStrings.daysLeft(entry.daysLeft)}</span>
+                      <span className="bear-sp-session-title">{entry.title}</span>
+                      {trash.errors[entry.file] !== undefined && (
+                        <span className="bear-sp-trash-error">{trash.errors[entry.file]}</span>
+                      )}
+                      <button
+                        type="button"
+                        className="bear-sp-trash-restore bear-btn bear-btn-secondary"
+                        disabled={trash.restoring === entry.file}
+                        onClick={() => restore(entry.file)}
+                      >
+                        {trashStrings.restore}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {!hasSessions && !hasCanvases && <p className="bear-sp-sub">{trashStrings.empty}</p>}
+          </>
+        )}
+        {hasCanvases && (
+          <section className="bear-trash-group">
+            <header className="bear-sp-head bear-trash-group-head">
+              <b>{canvasStrings.trashTitle}</b>
+              <span className="bear-sp-sub">{canvasStrings.trashNote}</span>
+            </header>
+            <ul className="bear-sp-sessions">
+              {canvases.entries.map((entry) => (
+                <li key={entry.id} className="bear-sp-session">
+                  <span className="bear-sp-session-title">
+                    {entry.title === "" ? canvasStrings.untitled : entry.title}
+                  </span>
+                  {canvases.errors[entry.id] !== undefined && (
+                    <span className="bear-sp-trash-error">{canvases.errors[entry.id]}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="bear-sp-trash-restore bear-btn bear-btn-secondary"
+                    disabled={canvases.restoring === entry.id}
+                    onClick={() => restoreCanvas(entry.id)}
+                  >
+                    {canvasStrings.trashRestore}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
     </div>

@@ -124,4 +124,11 @@ describe("TrashPage 左缘对齐 (#175 r1)", () => {
     expect(decl(cssRule("[data-skin=\"bear\"] .bear-sp-head"), "padding")).toBe("0 12px 12px");
     expect(decl(cssRule("[data-skin=\"bear\"] .bear-sp-sessions"), "padding")).toBe("0");
   });
+
+  it("回收站两组之间留出 --sp-6，组标题比页标题小一级", () => {
+    const group = '[data-skin="bear"] .bear-trash-group + .bear-trash-group';
+    expect(decl(cssRule(group), "margin-top")).toBe("var(--sp-6)");
+    const head = '[data-skin="bear"] .bear-trash .bear-trash-group-head';
+    expect(decl(cssRule(`${head} b`), "font-size")).toBe("var(--fs-3)");
+  });
 });

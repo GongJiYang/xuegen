@@ -1,10 +1,10 @@
 import { useCallback, useState } from "react";
 
-export type NavPage = "session" | "planbook" | "map" | "shelf" | "routine" | "subject" | "trash" | "learning";
+export type NavPage = "session" | "planbook" | "map" | "shelf" | "routine" | "subject" | "trash" | "learning" | "canvas";
 
 export const NAV_PAGE_KEY = "xuegen.nav.page";
 
-const PAGES: readonly NavPage[] = ["session", "planbook", "map", "shelf", "routine", "subject", "trash", "learning"];
+const PAGES: readonly NavPage[] = ["session", "planbook", "map", "shelf", "routine", "subject", "trash", "learning", "canvas"];
 
 /** Old archives stored the page as "cards"; the cards page is now 每日必做. */
 export function normalizeNavPage(value: unknown): NavPage {

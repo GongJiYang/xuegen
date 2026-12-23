@@ -9,6 +9,9 @@ const BLOCKED = [
   ".bear-canvas-float",
   ".bear-canvas-outline",
   ".bear-canvas-tools",
+  ".bear-canvas-page-title",
+  ".bear-canvas-toast",
+  ".bear-canvas-error",
   ".bear-article-stack",
   "input",
   "textarea",
@@ -22,12 +25,16 @@ export function useCanvasDoubleClick({
   notes,
   dispatch,
   onNewNote,
+  nextNoteId,
+  makeNoteId,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
   notes: readonly CanvasNote[];
   dispatch: (action: CanvasAction) => void;
   onNewNote: (id: string) => void;
+  nextNoteId?: () => string;
+  makeNoteId?: () => string;
 }): void {
   useEffect(() => {
     const element = viewportRef.current;
@@ -47,11 +54,13 @@ export function useCanvasDoubleClick({
         paragraph: null,
         quote: null,
         shape: "box",
+        ...(nextNoteId !== undefined ? { nextId: nextNoteId } : {}),
+        ...(makeNoteId !== undefined ? { makeId: makeNoteId } : {}),
       });
       dispatch({ type: "add-note", note, at: { x: point.x - 100, y: point.y - 20 } });
       onNewNote(note.id);
     };
     element.addEventListener("dblclick", onDoubleClick);
     return () => element.removeEventListener("dblclick", onDoubleClick);
-  }, [viewportRef, getView, notes, dispatch, onNewNote]);
+  }, [viewportRef, getView, notes, dispatch, onNewNote, nextNoteId, makeNoteId]);
 }

@@ -53,6 +53,7 @@ const emptyRules: RulePaths = {
   raw: [],
   rawIntake: [],
   calendar: [],
+  canvases: [],
   vaultRules: [],
   version: [],
   tmp: [],

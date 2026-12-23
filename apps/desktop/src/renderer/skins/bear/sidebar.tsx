@@ -8,13 +8,17 @@ import { Item } from "./sidebar-item.js";
 import { SubjectTiles } from "./sidebar-tiles.js";
 import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
 import type { PanelTile } from "../../core/board/panel.js";
+import type { CanvasListItem } from "@shared/canvas-doc.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
+import { filterCanvases, SidebarCanvases } from "./sidebar-canvases.js";
+import { SidebarSearch } from "./sidebar-search.js";
 import { trashStrings } from "../../core/nav/trash-strings.js";
 import { sidebarBadge } from "./sidebar-badge.js";
 import { useSidebarMore } from "./sidebar-more.js";
 import logo from "./assets/xuegen-head.png";
-import { IconBook, IconCalendar, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
+import { IconBook, IconCalendar, IconCanvas, IconGear, IconHome, IconMap, IconPlus, IconRoutine } from "./side-icons.js";
 
 export function BearSidebar(props: {
   view: SidebarView;
@@ -30,13 +34,21 @@ export function BearSidebar(props: {
   onOpenSubject?: (id: string) => void;
   subjectId?: string | null;
   trashCount?: number;
+  canvases?: readonly CanvasListItem[];
+  canvasId?: string | null;
+  onOpenCanvas?: (id: string) => void;
+  onCreateCanvas?: () => void;
+  onRenameCanvas?: (id: string, title: string) => void;
+  onTrashCanvas?: (id: string) => void;
 }): ReactElement {
   const { view, page, onPage, collapsed, onToggle, onOpenTool, tiles, folders, customApi, onPickSession, trashCount = 0 } = props;
+  const canvases = props.canvases ?? [];
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
   const search = useSidebarSearch(collapsed, onToggle);
   const filtering = search.query.trim() !== "";
   const shown = filtering ? filterFolders(folders, search.query) : folders;
+  const canvasList = filtering ? filterCanvases(canvases, search.query) : canvases;
   const minor = shown.filter((folder) => folder.key === "past-control" || folder.key === "other");
   const primary = shown.filter((folder) => folder.key !== "past-control" && folder.key !== "other");
   const subjectTiles = shown.filter(
@@ -66,60 +78,7 @@ export function BearSidebar(props: {
         <img className="bear-side-logo" src={logo} alt="" />
         {!collapsed && <b className="bear-side-name">{navStrings.brand}</b>}
       </div>
-      {!collapsed && !search.open && (
-        <button type="button" className="bear-side-searchrow" aria-label={navStrings.search} onClick={search.toggle}>
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </svg>
-          <span className="bear-side-searchrow-text">{navStrings.searchRow}</span>
-          <kbd className="bear-side-searchrow-key">⌘K</kbd>
-        </button>
-      )}
-      {!collapsed && search.open && (
-        <input
-          className="bear-side-search"
-          placeholder={navStrings.searchPlaceholder}
-          value={search.query}
-          autoFocus
-          onChange={(event) => search.setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") search.close();
-          }}
-        />
-      )}
-      {collapsed && (
-        <button
-          type="button"
-          className="bear-side-item bear-side-searchicon bear-btn bear-btn-icon"
-          title={navStrings.search}
-          aria-label={navStrings.search}
-          onClick={search.toggle}
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </svg>
-        </button>
-      )}
+      <SidebarSearch collapsed={collapsed} search={search} />
       <div className="bear-side-main" ref={mainRef} data-more={more ? "true" : undefined}>
         <Item
           label={navStrings.today}
@@ -165,6 +124,25 @@ export function BearSidebar(props: {
           badge={sidebarBadge(tiles, "routine")}
           onClick={() => onPage("routine")}
         />
+        {!collapsed && (
+          <SidebarCanvases
+            canvases={canvasList}
+            canvasId={props.canvasId ?? null}
+            active={page === "canvas"}
+            onOpen={(id) => props.onOpenCanvas?.(id)}
+            onCreate={() => props.onCreateCanvas?.()}
+            onRename={(id, title) => props.onRenameCanvas?.(id, title)}
+            onTrash={(id) => props.onTrashCanvas?.(id)}
+          />
+        )}
+        {collapsed && (
+          <Item
+            label={canvasStrings.groupTitle}
+            icon={<IconCanvas />}
+            collapsed={collapsed}
+            onClick={onToggle}
+          />
+        )}
         {collapsed && subjectTiles.length > 0 && (
           <SubjectTiles folders={subjectTiles} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />
         )}
@@ -182,7 +160,7 @@ export function BearSidebar(props: {
             </button>
           </div>
         )}
-        {!collapsed && filtering && shown.length === 0 && (
+        {!collapsed && filtering && shown.length === 0 && canvasList.length === 0 && (
           <p className="bear-side-empty">{navStrings.noMatch}</p>
         )}
         {!collapsed && creating && (

@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { isDataRequest } from "./data-protocol.js";
+import { CANVAS_EDGE_LIMIT, CANVAS_NODE_LIMIT, CANVAS_TEXT_LIMIT, CANVAS_TITLE_LIMIT, type CanvasDocNode, type CanvasPatch } from "./canvas-doc.js";
+
+function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
+  return {
+    id,
+    type: "text",
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 50,
+    text: id,
+    xuegen: { kind: "note" },
+    ...over,
+  };
+}
+
+describe("isDataRequest — canvas.*", () => {
+  it("接受合法的画布请求", () => {
+    const patches: CanvasPatch[] = [
+      {},
+      { title: "新标题", subject: null },
+      { addNodes: [node("a", { color: "1", xuegen: { kind: "card", cardId: "c1" } })] },
+      { setNodes: [{ id: "a", x: 1.5, y: -2, text: "改", xuegen: { extra: { ok: true } } }] },
+      { setNodes: [{ id: "a", color: null }] },
+      { removeNodes: ["a"] },
+      { addEdges: [{ id: "e", fromNode: "a", toNode: "b", label: "边", xuegen: { by: "flow", why: "原因" } }] },
+      { setEdges: [{ id: "e", label: "改", xuegen: { by: "user" } }] },
+      { setEdges: [{ id: "e", color: null }] },
+      { removeEdges: ["e"] },
+    ];
+    const valid: unknown[] = [
+      { kind: "canvas.list" },
+      { kind: "canvas.trashList" },
+      { kind: "canvas.read", id: "2026-12-22-01" },
+      { kind: "canvas.trash", id: "my-notes" },
+      { kind: "canvas.restore", id: "2026-12-22-01" },
+      { kind: "canvas.create", title: "第一章", subject: null },
+      { kind: "canvas.create", title: "第一章", subject: "discrete-math" },
+      ...patches.map((patch) => ({ kind: "canvas.patch", id: "2026-12-22-01", patch })),
+    ];
+    for (const request of valid) {
+      expect(isDataRequest(request), JSON.stringify(request)).toBe(true);
+    }
+  });
+
+  it("拒绝缺字段、非法 id、未知键、非法坐标、非有限数、超限数组、超长文字与标题", () => {
+    const invalid: unknown[] = [
+      { kind: "canvas.read" },
+      { kind: "canvas.read", id: "../x" },
+      { kind: "canvas.read", id: "a/b" },
+      { kind: "canvas.read", id: "" },
+      { kind: "canvas.read", id: "ok", extra: 1 },
+      { kind: "canvas.list", extra: 1 },
+      { kind: "canvas.trashList", extra: 1 },
+      { kind: "canvas.trash", id: "ok", extra: 1 },
+      { kind: "canvas.restore", id: "ok", extra: 1 },
+      { kind: "canvas.create", title: "x" },
+      { kind: "canvas.create", title: "x", subject: 1 },
+      { kind: "canvas.create", title: "x", subject: null, extra: 1 },
+      { kind: "canvas.create", title: "x".repeat(CANVAS_TITLE_LIMIT + 1), subject: null },
+      { kind: "canvas.patch", id: "ok" },
+      { kind: "canvas.patch", id: "ok", patch: {}, extra: 1 },
+      { kind: "canvas.patch", id: "ok", patch: { unknown: true } },
+      { kind: "canvas.patch", id: "ok", patch: { title: "x".repeat(CANVAS_TITLE_LIMIT + 1) } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: "no" } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { x: Number.NaN })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { y: Number.POSITIVE_INFINITY })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { width: "100" as unknown as number })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { text: "x".repeat(CANVAS_TEXT_LIMIT + 1) })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { extraField: 1 } as unknown as CanvasDocNode)] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { color: "9" as unknown as "1" })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { type: "group" as unknown as "text" })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { xuegen: { kind: "bad" as unknown as "note" } })] } },
+      { kind: "canvas.patch", id: "ok", patch: { addNodes: [node("a", { xuegen: null as unknown as { kind: "note" } })] } },
+      { kind: "canvas.patch", id: "ok", patch: { setNodes: [{ id: "a", x: Number.NaN }] } },
+      { kind: "canvas.patch", id: "ok", patch: { setNodes: [{ id: "a", bad: 1 }] } },
+      { kind: "canvas.patch", id: "ok", patch: { setNodes: [{ x: 1 }] } },
+      { kind: "canvas.patch", id: "ok", patch: { removeNodes: [1] } },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: { addNodes: Array.from({ length: CANVAS_NODE_LIMIT + 1 }, (_, i) => node(`n${i}`)) },
+      },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: {
+          addEdges: Array.from({ length: CANVAS_EDGE_LIMIT + 1 }, (_, i) => ({
+            id: `e${i}`,
+            fromNode: "a",
+            toNode: "b",
+            xuegen: { by: "flow" as const },
+          })),
+        },
+      },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: { addEdges: [{ id: "e", fromNode: "a", toNode: "b", extra: 1 }] },
+      },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: { addEdges: [{ id: "e", fromNode: "a", toNode: "b", xuegen: { by: "bad" } }] },
+      },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: { setEdges: [{ id: "e", xuegen: { by: "ai" }, unknown: 1 }] },
+      },
+    ];
+    for (const request of invalid) {
+      expect(isDataRequest(request), JSON.stringify(request)).toBe(false);
+    }
+  });
+});

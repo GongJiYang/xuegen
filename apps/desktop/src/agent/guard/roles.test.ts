@@ -95,6 +95,9 @@ const rows: Row[] = [
   { what: "书房书页（加书、分段、不读）", tool: "write", path: "wiki/shelf/epp.md", expected: ["allow", "allow", "allow"] },
   { what: "旧阅读队列页（已撤）", tool: "edit", path: "wiki/reading/epp-ch2.md", expected: ["deny", "deny", "deny"] },
   { what: "日历笔记（只由 calendar.mjs 写，write 直接写被拒）", tool: "write", path: "wiki/calendar/2026-11-09.md", expected: ["deny", "deny", "deny"] },
+  { what: "画布（只由学根自己写，write 直接写被拒）", tool: "write", path: "wiki/canvases/2026-12-22-01.canvas", expected: all("deny") },
+  { what: "画布（edit 也拒）", tool: "edit", path: "wiki/canvases/2026-12-22-01.canvas", expected: all("deny") },
+  { what: "读画布不受限", tool: "read", path: "wiki/canvases/2026-12-22-01.canvas", expected: all("allow") },
   { what: "改库规则与提示词 wiki/prompts/**（模型不改自己的规则）", tool: "edit", path: "wiki/prompts/wiki/flashcard-rules.md", expected: all("deny") },
   { what: "改库根 AGENTS.md（模型不改自己的规则）", tool: "edit", path: "AGENTS.md", expected: all("deny") },
   // ---- 日志与索引 ----
@@ -1027,5 +1030,26 @@ describe("decide — 书的会话（book）", () => {
 
   it("labels the role with the book slug", () => {
     expect(roleLabel(book)).toBe("书的会话（epp）");
+  });
+});
+
+describe("decide — 画布：所有角色 write/edit 都拒，读不受限", () => {
+  it("理由是一句固定的话，含领域与书的会话", () => {
+    const everyRole: SessionRole[] = [
+      { kind: "control" },
+      { kind: "course", slug: "discrete-math-epp" },
+      { kind: "free" },
+      { kind: "domain", subject: "programming-paradigms" },
+      { kind: "book", slug: "epp" },
+    ];
+    for (const role of everyRole) {
+      for (const tool of ["write", "edit"]) {
+        const decision = decide(role, tool, { path: "wiki/canvases/2026-12-22-01.canvas" }, roots, canon, nothing);
+        expect(decision.allow, `${roleLabelOf(role)} ${tool}`).toBe(false);
+        expect(decision.reason, `${roleLabelOf(role)} ${tool}`).toBe("画布只由学根自己写，请别手写文件。");
+      }
+      const read = decide(role, "read", { path: "wiki/canvases/2026-12-22-01.canvas" }, roots, canon, nothing);
+      expect(read.allow, roleLabelOf(role)).toBe(true);
+    }
   });
 });
