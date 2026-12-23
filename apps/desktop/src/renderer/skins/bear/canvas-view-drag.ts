@@ -7,7 +7,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
-import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { edgeMidpoint, edgePath } from "../../core/lesson-canvas/edges.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
@@ -72,7 +71,7 @@ interface PointerOptions {
   live: LiveView;
   positions: ReadonlyMap<string, CanvasPoint>;
   dispatch: (action: CanvasAction) => void;
-  stack: ArticleState["stack"];
+  stack: { panes: readonly unknown[]; close(index: number): void };
   selected: string | null;
   setSelected: (id: string | null) => void;
 }
@@ -122,7 +121,7 @@ export function useCanvasPointer({
     if (!(target instanceof Element)) return;
     if (
       target.closest(
-        ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-handle, .bear-canvas-edge-hit",
+        ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-page-title, .bear-canvas-toast, .bear-canvas-handle, .bear-canvas-edge-hit",
       ) !== null
     ) {
       return;

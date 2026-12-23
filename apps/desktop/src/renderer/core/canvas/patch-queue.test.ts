@@ -44,6 +44,7 @@ describe("classifyPatch", () => {
     expect(classifyPatch(text("a", "甲"))).toBe("text");
     expect(classifyPatch({ setNodes: [{ id: "a", color: "2" }] })).toBe("other");
     expect(classifyPatch({ setNodes: [{ id: "a", x: 1, text: "甲" }] })).toBe("other");
+    expect(classifyPatch({ setNodes: [{ id: "a", text: "甲", width: 340, height: 96 }] })).toBe("text");
     expect(classifyPatch({ removeNodes: ["a"] })).toBe("other");
     expect(classifyPatch({ title: "新" })).toBe("other");
   });

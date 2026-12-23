@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyRest, type CanvasDoc, type CanvasDocEdge, type CanvasDocNode } from "@shared/canvas-doc.js";
+import { applyCanvasPatch, emptyRest, CANVAS_TEXT_LIMIT, type CanvasDoc, type CanvasDocEdge, type CanvasDocNode } from "@shared/canvas-doc.js";
 import { actionToPatch, docToState, randomEdgeId, randomNoteId, restorePatch } from "./doc-view.js";
 import { makeCanvasNote, newLinkId } from "../lesson-canvas/new-note.js";
 
@@ -62,6 +62,39 @@ describe("docToState", () => {
       { id: "edge:1", from: "card:1", to: "note:a", color: "4", label: "看" },
       { id: "edge:2", from: "card:1", to: "note:a", color: null, label: "" },
     ]);
+  });
+});
+
+
+describe("长笔记不截断", () => {
+  it("3000 字的笔记改颜色、改一个字后都还是全的", () => {
+    const long = "甲".repeat(3000);
+    const d = doc([node("note:a", { text: long })]);
+    const state = docToState(d);
+    expect(state.notes[0]?.text).toBe(long);
+    const colored = actionToPatch(d, { type: "color", id: "note:a", color: "3" }, {});
+    const afterColor = applyCanvasPatch(d, colored ?? {}, "now");
+    expect(afterColor.ok).toBe(true);
+    if (afterColor.ok) expect(docToState(afterColor.doc).notes[0]?.text).toBe(long);
+    const editedText = `乙${long.slice(1)}`;
+    const edit = actionToPatch(d, { type: "edit-note", id: "note:a", text: editedText }, {});
+    const afterEdit = applyCanvasPatch(d, edit ?? {}, "now");
+    expect(afterEdit.ok).toBe(true);
+    if (afterEdit.ok) expect(docToState(afterEdit.doc).notes[0]?.text).toBe(editedText);
+    const added = actionToPatch(
+      d,
+      { type: "add-note", note: { id: "note:b", parent: null, paragraph: null, quote: null, text: long, shape: "box" }, at: null },
+      {},
+    );
+    expect(added?.addNodes?.[0]?.text).toBe(long);
+  });
+
+  it("超过 CANVAS_TEXT_LIMIT 由 applyCanvasPatch 报错", () => {
+    const long = "甲".repeat(CANVAS_TEXT_LIMIT + 1);
+    const d = doc([node("note:a", { text: "短" })]);
+    const patch = actionToPatch(d, { type: "edit-note", id: "note:a", text: long }, {});
+    const result = applyCanvasPatch(d, patch ?? {}, "now");
+    expect(result.ok).toBe(false);
   });
 });
 

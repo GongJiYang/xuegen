@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import { canvasStrings } from "../../core/canvas/strings.js";
+
+export function CanvasPageTitle({
+  title,
+  autoFocus,
+  onFocusHandled,
+  onSave,
+}: {
+  title: string;
+  autoFocus: boolean;
+  onFocusHandled: () => void;
+  onSave: (title: string) => void;
+}): JSX.Element {
+  const [editing, setEditing] = useState(autoFocus);
+  const [draft, setDraft] = useState(title);
+  const doneRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const input = inputRef.current;
+    if (input === null) return;
+    input.focus();
+    input.select();
+    onFocusHandled();
+  }, [autoFocus, onFocusHandled]);
+
+  const start = (): void => {
+    doneRef.current = false;
+    setDraft(title);
+    setEditing(true);
+  };
+
+  const commit = (): void => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setEditing(false);
+    onSave(draft.trim());
+  };
+
+  const cancel = (): void => {
+    doneRef.current = true;
+    setEditing(false);
+    setDraft(title);
+  };
+
+  const shown = title === "" ? canvasStrings.titlePlaceholder : title;
+
+  return (
+    <div className="bear-canvas-page-title">
+      {editing ? (
+        <input
+          ref={inputRef}
+          className="bear-input bear-input--sm"
+          placeholder={canvasStrings.titlePlaceholder}
+          value={draft}
+          autoFocus={autoFocus}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancel();
+              return;
+            }
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            commit();
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="bear-btn bear-btn-ghost bear-canvas-title-btn"
+          title={shown}
+          onClick={start}
+        >
+          {shown}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function CanvasPageZoom({
+  scale,
+  onZoomOut,
+  onZoomIn,
+  onReset,
+  onFitAll,
+}: {
+  scale: number;
+  onZoomOut: () => void;
+  onZoomIn: () => void;
+  onReset: () => void;
+  onFitAll: () => void;
+}): JSX.Element {
+  return (
+    <div className="bear-canvas-tools">
+      <div className="bear-float">
+        <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomOut} onClick={onZoomOut}>
+          −
+        </button>
+        <button type="button" className="bear-float-btn" onClick={onReset}>
+          {Math.round(scale * 100)}%
+        </button>
+        <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={onZoomIn}>
+          ＋
+        </button>
+        <button type="button" className="bear-float-btn" onClick={onFitAll}>
+          {canvasStrings.fitAll}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function CanvasPageEmptyHint(): JSX.Element {
+  return <p className="bear-canvas-empty">{canvasStrings.emptyHint}</p>;
+}
+
+export function CanvasPageError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: (() => void) | undefined;
+}): JSX.Element {
+  return (
+    <div className="bear-canvas-error bear-card bear-card--sm" role="status">
+      <span>{message}</span>
+      {onRetry !== undefined && (
+        <button type="button" className="bear-btn bear-btn-ghost" onClick={onRetry}>
+          {canvasStrings.retry}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function CanvasPageToast({
+  message,
+  onUndo,
+  onClose,
+}: {
+  message: string;
+  onUndo?: (() => void) | undefined;
+  onClose: () => void;
+}): JSX.Element {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 6000);
+    return () => clearTimeout(timer);
+  }, [message, onClose]);
+  return (
+    <div className="bear-canvas-toast bear-float" role="status">
+      <span>{message}</span>
+      {onUndo !== undefined && (
+        <>
+          <span className="bear-float-sep" />
+          <button type="button" className="bear-float-btn" onClick={onUndo}>
+            {canvasStrings.undo}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function CanvasPageNoCanvas({
+  creating,
+  onCreate,
+}: {
+  creating: boolean;
+  onCreate: () => void;
+}): JSX.Element {
+  return (
+    <div className="bear-canvas-page-empty">
+      <p>{canvasStrings.noCanvas}</p>
+      <button
+        type="button"
+        className="bear-btn bear-btn-primary"
+        disabled={creating}
+        onClick={onCreate}
+      >
+        {canvasStrings.newCanvas}
+      </button>
+    </div>
+  );
+}
+
+export function useCanvasPageToast(): {
+  toast: { message: string; undo?: (() => void) | undefined } | null;
+  showToast: (message: string, undo?: (() => void) | undefined) => void;
+  clearToast: () => void;
+} {
+  const [toast, setToast] = useState<{ message: string; undo?: (() => void) | undefined } | null>(null);
+  const showToast = useCallback((message: string, undo?: (() => void) | undefined) => {
+    setToast(undo === undefined ? { message } : { message, undo });
+  }, []);
+  const clearToast = useCallback(() => setToast(null), []);
+  return { toast, showToast, clearToast };
+}

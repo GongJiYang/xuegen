@@ -1,5 +1,5 @@
 import { clip } from "@shared/clip.js";
-import { CANVAS_NOTE_MAX, type CanvasLink, type CanvasNote, type CanvasState, type NoteShape } from "@shared/lesson-canvas.js";
+import type { CanvasLink, CanvasNote, CanvasState, NoteShape } from "@shared/lesson-canvas.js";
 import type {
   CanvasDoc,
   CanvasDocEdge,
@@ -61,7 +61,7 @@ export function docToState(doc: CanvasDoc): CanvasState {
       parent: parentOf(node),
       paragraph: paragraphOf(node),
       quote: quoteOf(node),
-      text: clip(node.text ?? "", CANVAS_NOTE_MAX),
+      text: node.text ?? "",
       shape: shapeOf(node.xuegen.shape),
     });
   }
@@ -117,7 +117,7 @@ function noteNode(note: CanvasNote, at: CanvasState["positions"][string] | null)
     y: at === null ? 0 : Math.round(at.y),
     width: note.shape === "pill" ? 220 : 340,
     height: 80,
-    text: clip(note.text, CANVAS_NOTE_MAX),
+    text: note.text,
     xuegen,
   };
 }
@@ -155,7 +155,7 @@ export function actionToPatch(doc: CanvasDoc, action: CanvasAction, extra: Actio
     case "edit-note":
       return {
         setNodes: [
-          withMeasuredSize(doc, action.id, { id: action.id, text: clip(action.text, CANVAS_NOTE_MAX) }, extra),
+          withMeasuredSize(doc, action.id, { id: action.id, text: action.text }, extra),
         ],
       };
     case "shape":

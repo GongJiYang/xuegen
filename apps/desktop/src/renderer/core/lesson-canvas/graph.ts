@@ -14,7 +14,7 @@ export interface CanvasEdgeView {
   id: string;
   from: string;
   to: string;
-  kind: "seq" | "root" | "ask" | "note" | "link";
+  kind: "seq" | "root" | "ask" | "note" | "link" | "flow";
   paragraph: number | null;
   color: CanvasColor | null;
   label: string;

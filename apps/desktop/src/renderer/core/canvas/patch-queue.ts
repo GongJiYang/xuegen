@@ -27,7 +27,7 @@ export function classifyPatch(patch: CanvasPatch): PatchKind {
   const fields = nodes.flatMap(fieldsOf);
   if (fields.length === 0) return "other";
   if (fields.every((key) => key === "x" || key === "y" || key === "width" || key === "height")) return "position";
-  if (fields.every((key) => key === "text")) return "text";
+  if (fields.every((key) => key === "text" || key === "width" || key === "height")) return "text";
   return "other";
 }
 
