@@ -210,7 +210,7 @@ function MaterialNodeView({ node, selected, color, onOpen, onSplit }: MaterialNo
             )}
           </div>
         )}
-        {material.status === "ready" && (
+        {material.status === "ready" && material.sections.length > 1 && (
           <MaterialSections sections={material.sections} format={material.format} />
         )}
         <div className="bear-mat-foot">

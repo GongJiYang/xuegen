@@ -36,14 +36,24 @@ describe("placeMaterialPoints", () => {
     ]);
   });
 
-  it("stops searching after 40 shifts", () => {
-    const obstacles = Array.from({ length: 50 }, (_, index) => ({
+  it("wraps to the next row down when the row is occupied", () => {
+    const obstacles = Array.from({ length: 4 }, (_, index) => ({
       x: index * 344,
       y: 0,
       w: 320,
       h: 480,
     }));
+    expect(placeMaterialPoints({ x: 0, y: 0 }, 1, obstacles)).toEqual([{ x: 0, y: 560 }]);
+  });
+
+  it("stops after 40 candidate positions", () => {
+    const obstacles = Array.from({ length: 40 }, (_, index) => ({
+      x: (index % 4) * 344,
+      y: Math.floor(index / 4) * 560,
+      w: 320,
+      h: 480,
+    }));
     const points = placeMaterialPoints({ x: 0, y: 0 }, 1, obstacles);
-    expect(points[0]?.x).toBe(40 * 344);
+    expect(points).toEqual([{ x: 0, y: 10 * 560 }]);
   });
 });

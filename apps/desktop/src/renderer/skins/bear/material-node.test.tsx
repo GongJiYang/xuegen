@@ -116,6 +116,37 @@ describe("MaterialNode", () => {
     expect((screen.getByRole("button", { name: canvasStrings.materialSplit }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("hides the section list and omits 1 节 for single-section web and PDF materials", () => {
+    const web = renderNode(
+      materialNode({
+        file: "raw/articles/a.md",
+        format: "md",
+        url: "https://example.com/a",
+        pages: undefined,
+        sections: [{ id: "s1", level: 1, title: "A", from: 1, to: 5 }],
+      }),
+    );
+    expect(web.container.textContent).toContain("网页");
+    expect(web.container.textContent).not.toContain("1 节");
+    expect(web.container.querySelector(".bear-mat-list")).toBeNull();
+    web.unmount();
+    const pdf = renderNode(
+      materialNode({
+        pages: 40,
+        sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }],
+      }),
+    );
+    expect(pdf.container.textContent).toContain("共 40 页");
+    expect(pdf.container.textContent).not.toContain("1 节");
+    expect(pdf.container.querySelector(".bear-mat-list")).toBeNull();
+  });
+
+  it("needs-model does not write 1 节", () => {
+    const { container } = renderNode(materialNode({ status: "needs-model", pages: 40, sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }] }));
+    expect(container.textContent).toContain("共 40 页");
+    expect(container.textContent).not.toContain("1 节");
+  });
+
   it("no-text shows only the page count and scan message without a split button", () => {
     const { container } = renderNode(materialNode({ status: "no-text", pages: 316 }));
     expect(screen.getByText(canvasStrings.materialNoText)).toBeTruthy();

@@ -637,6 +637,28 @@ describe("CanvasPage 换画布与视野", () => {
     expect(props.onOpen).not.toHaveBeenCalled();
   });
 
+  it("第一次打开有节点时按上 72、下 48、左右 32 留白并居中", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, width: 340, height: 80, text: "甲" })]));
+    renderPage("a");
+    await screen.findByDisplayValue("甲");
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as unknown;
+      expect(saved).toEqual({ x: 230, y: 272, scale: 1 });
+    });
+  });
+
+  it("看全部按上 72、下 48、左右 32 留白居中，缩放不超过 100%", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 100, y: 50, width: 340, height: 80, text: "甲" })]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.5 }));
+    renderPage("a");
+    await screen.findByDisplayValue("甲");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.fitAll }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as unknown;
+      expect(saved).toEqual({ x: 130, y: 222, scale: 1 });
+    });
+  });
+
   it("看全部、缩小、百分比回 100% 都更新视野", async () => {
     docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
     window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1.5 }));
@@ -863,6 +885,47 @@ describe("CanvasPage 放资料", () => {
     canvas.dispatchEvent(drop);
     await waitFor(() => expect(pending).toHaveLength(1));
     expect(pending[0]?.request).toMatchObject({ x: 150 + 344, y: 80 });
+  });
+
+  it("贴网址先往右找空位，放好后不在视野里就平移到看得见且不改缩放", async () => {
+    docs.set("a", makeDoc("", [materialNode("m1", { x: 240, y: 200 })]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const calls: Record<string, unknown>[] = [];
+    addMaterialImpl = vi.fn(async (request: Record<string, unknown>) => {
+      calls.push(request);
+      return defaultAddMaterial(request);
+    });
+    renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.addMaterialMenu }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.pasteUrl }));
+    const input = await screen.findByPlaceholderText(canvasStrings.urlPlaceholder);
+    await userEvent.type(input, "https://example.com/a{Enter}");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ kind: "canvas.addMaterial", x: 584, y: 200 });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("xuegen.canvas.view.a") ?? "null") as unknown;
+      expect(saved).toEqual({ x: -128, y: -136, scale: 1 });
+    });
+  });
+
+  it("从学房选也先往右找空位，不盖住已有卡", async () => {
+    docs.set("a", makeDoc("", [materialNode("m1", { x: 240, y: 200 })]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    materialChoices = [{ kind: "book", title: "Book A", subtitle: "math", source: { shelf: "book-a" } }];
+    const calls: Record<string, unknown>[] = [];
+    addMaterialImpl = vi.fn(async (request: Record<string, unknown>) => {
+      calls.push(request);
+      return defaultAddMaterial(request);
+    });
+    renderPage("a");
+    await screen.findByText("CTM 第 4 章");
+    await userEvent.click(screen.getByRole("button", { name: canvasStrings.addMaterialMenu }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: canvasStrings.fromShelf }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Book A" }));
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.shelfSubmit(1) }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ kind: "canvas.addMaterial", source: { shelf: "book-a" }, x: 584, y: 200 });
   });
 
   it("从学房选弹框勾多份后放到画布上", async () => {

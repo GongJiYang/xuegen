@@ -14,6 +14,7 @@ export function useCanvasPageMaterial({
   canvasId,
   viewportRef,
   getView,
+  setView,
   reload,
   showToast,
   obstacles,
@@ -21,11 +22,12 @@ export function useCanvasPageMaterial({
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
+  setView: (view: CanvasView) => void;
   reload: () => void;
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   obstacles: readonly PlacementRect[];
 }): CanvasPageMaterialController {
-  const controller = useCanvasMaterialAdd({ canvasId, viewportRef, getView, reload, obstacles });
+  const controller = useCanvasMaterialAdd({ canvasId, viewportRef, getView, setView, reload, obstacles });
 
   const openMaterial = useCallback(
     (file: string): void => {

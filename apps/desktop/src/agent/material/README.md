@@ -6,7 +6,7 @@
 - `outline.ts`：`extractOutline` —— 按扩展名拆目录；PDF 用 `pdfinfo` / `pdftohtml` / `pdftotext`，Markdown 按 `#` / `##` 切。
 - `epub-outline.ts`：`unzip -p` 读 container → opf → nav/ncx，取三层标题和 href。
 - `intake.ts`：`intakeFile` —— 校验、去重（大小 + sha256）、复制到 `raw/papers|books|articles/`、带上原名、匹配书页/论文页。
-- `add.ts`：`addMaterial` —— 收进库 → 拆目录 → 一次补丁加节点；同画布同 `file` 复用节点；空标题顺带命名（≤ 80 字，词边界断开加「…」）。
+- `add.ts`：`addMaterial` —— 收进库 → 拆目录 → 一次补丁加节点；同画布同 `file` 复用节点；空标题顺带命名（≤ 80 字，词边界断开加「…」）；md / txt 有第一个 `#` 标题就用它，没有才用文件名。
 - `choices.ts`：`materialChoices` —— 书房的书（含缺失文件，科目取中文名）、有 `file` 的论文、`raw/` 下未登记文件（最多 200）。
 - `wiki.ts`：frontmatter、书页 `## 目录`、书页/论文页查找。
 - `split.ts` / `split-io.ts`：`material-split` 单独一次模型调用，取前 40 页 PDF 或全文，按外来资料包起来拆目录，校验重试一次后补丁只改节点的 sections/text/status/splitBy。

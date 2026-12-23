@@ -48,11 +48,19 @@ describe("material-view", () => {
     expect(materialKindOf(materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a" }))!)).toBe("article");
   });
 
-  it("formats meta with and without pages", () => {
+  it("formats meta for outlines, single sections, web pages, PDFs and needs-model", () => {
     const withPages = materialOf(node({ file: "raw/books/a.pdf", format: "pdf", title: "a", pages: 20, sections: [{ id: "s1", level: 1, title: "A" }, { id: "s2", level: 1, title: "B" }] }))!;
     expect(materialMeta(withPages)).toBe("2 节 · 共 20 页");
-    const noPages = materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a", sections: [{ id: "s1", level: 1, title: "A" }] }))!;
-    expect(materialMeta(noPages)).toBe("1 节");
+    const multiNoPages = materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a", sections: [{ id: "s1", level: 1, title: "A" }, { id: "s2", level: 1, title: "B" }] }))!;
+    expect(materialMeta(multiNoPages)).toBe("2 节");
+    const article = materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a", sections: [{ id: "s1", level: 1, title: "A" }] }))!;
+    expect(materialMeta(article)).toBe("文章");
+    const web = materialOf(node({ file: "raw/articles/a.md", format: "md", title: "a", url: "https://example.com/a", sections: [{ id: "s1", level: 1, title: "A" }] }))!;
+    expect(materialMeta(web)).toBe("网页");
+    const onePdf = materialOf(node({ file: "raw/papers/a.pdf", format: "pdf", title: "a", pages: 20, sections: [{ id: "s1", level: 1, title: "A", from: 1, to: 20 }] }))!;
+    expect(materialMeta(onePdf)).toBe("共 20 页");
+    const needsModel = materialOf(node({ file: "raw/papers/a.pdf", format: "pdf", title: "a", pages: 40, status: "needs-model", sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 40 }] }))!;
+    expect(materialMeta(needsModel)).toBe("共 40 页");
     const noText = materialOf(node({ file: "raw/books/scan.pdf", format: "pdf", title: "Scan", pages: 316, status: "no-text", sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 316 }] }))!;
     expect(materialMeta(noText)).toBe("共 316 页");
   });

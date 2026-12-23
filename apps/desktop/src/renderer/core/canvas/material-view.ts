@@ -1,5 +1,6 @@
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { MaterialFormat, MaterialSection, MaterialSource, MaterialStatus, MaterialXuegen } from "@shared/material.js";
+import { canvasStrings } from "./strings.js";
 
 export type MaterialKind = "book" | "paper" | "web" | "article";
 
@@ -71,9 +72,13 @@ export function materialKindOf(material: MaterialXuegen): MaterialKind {
 }
 
 export function materialMeta(material: MaterialXuegen): string {
-  if (material.status === "no-text" && material.pages !== undefined) return `共 ${material.pages} 页`;
-  if (material.pages === undefined) return `${material.sections.length} 节`;
-  return `${material.sections.length} 节 · 共 ${material.pages} 页`;
+  const hasOutline = material.status === "ready" && material.sections.length > 1;
+  if (hasOutline) {
+    if (material.pages === undefined) return `${material.sections.length} 节`;
+    return `${material.sections.length} 节 · 共 ${material.pages} 页`;
+  }
+  if (material.pages !== undefined) return `共 ${material.pages} 页`;
+  return canvasStrings.materialKinds[materialKindOf(material)];
 }
 
 export function sectionGroups(sections: readonly MaterialSection[]): MaterialSectionGroup[] {

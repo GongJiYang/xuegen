@@ -129,14 +129,23 @@ function xuegenOf(
   return xuegen;
 }
 
-function titleOf(vault: string, intake: IntakeResult, outlineTitle: string): string {
+function titleOf(
+  vault: string,
+  intake: IntakeResult,
+  outline: Awaited<ReturnType<typeof extractOutline>>,
+): string {
   if (intake.title !== undefined) return intake.title;
-  if (intake.originalTitle === undefined) return outlineTitle;
+  if (outline.format === "md") {
+    const storedTitle = fileNameTitle(join(vault, intake.file));
+    if (outline.title !== storedTitle) return outline.title;
+    return intake.originalTitle ?? outline.title;
+  }
+  if (intake.originalTitle === undefined) return outline.title;
   const storedTitle = fileNameTitle(join(vault, intake.file));
-  if (outlineTitle === storedTitle || basename(intake.file).startsWith("material-")) {
+  if (outline.title === storedTitle || basename(intake.file).startsWith("material-")) {
     return intake.originalTitle;
   }
-  return outlineTitle;
+  return outline.title;
 }
 
 export async function addMaterial(
@@ -166,7 +175,7 @@ export async function addMaterial(
       }
     }
   }
-  const title = titleOf(vault, intake, outline.title);
+  const title = titleOf(vault, intake, outline);
   const nodeId = nextNodeId(doc);
   const node = buildMaterialNode({
     id: nodeId,

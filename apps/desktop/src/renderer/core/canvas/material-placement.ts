@@ -22,6 +22,27 @@ function overlaps(left: PlacementRect, right: PlacementRect): boolean {
   );
 }
 
+function candidateAt(start: CanvasPoint, attempt: number): PlacementRect {
+  const row = Math.floor(attempt / PER_ROW);
+  const column = attempt % PER_ROW;
+  return {
+    x: Math.round(start.x + column * STEP),
+    y: Math.round(start.y + row * ROW_STEP),
+    w: MATERIAL_WIDTH,
+    h: MATERIAL_HEIGHT_MAX,
+  };
+}
+
+export function findMaterialPoint(start: CanvasPoint, obstacles: readonly PlacementRect[]): CanvasPoint {
+  let last = { x: Math.round(start.x), y: Math.round(start.y) };
+  for (let attempt = 0; attempt <= MAX_TRIES; attempt += 1) {
+    const candidate = candidateAt(start, attempt);
+    last = { x: candidate.x, y: candidate.y };
+    if (!obstacles.some((rect) => overlaps(candidate, rect))) return last;
+  }
+  return last;
+}
+
 export function placeMaterialPoints(
   start: CanvasPoint,
   count: number,
@@ -30,19 +51,8 @@ export function placeMaterialPoints(
   const occupied: PlacementRect[] = [...obstacles];
   const points: CanvasPoint[] = [];
   for (let index = 0; index < count; index += 1) {
-    const row = Math.floor(index / PER_ROW);
-    const column = index % PER_ROW;
-    let x = start.x + column * STEP;
-    const y = start.y + row * ROW_STEP;
-    for (let attempt = 0; attempt <= MAX_TRIES; attempt += 1) {
-      const candidate: PlacementRect = { x, y, w: MATERIAL_WIDTH, h: MATERIAL_HEIGHT_MAX };
-      if (!occupied.some((rect) => overlaps(candidate, rect))) break;
-      if (attempt === MAX_TRIES) break;
-      x += STEP;
-    }
-    const point = { x: Math.round(x), y: Math.round(y) };
-    const rect: PlacementRect = { x: point.x, y: point.y, w: MATERIAL_WIDTH, h: MATERIAL_HEIGHT_MAX };
-    occupied.push(rect);
+    const point = findMaterialPoint(start, occupied);
+    occupied.push({ x: point.x, y: point.y, w: MATERIAL_WIDTH, h: MATERIAL_HEIGHT_MAX });
     points.push(point);
   }
   return points;

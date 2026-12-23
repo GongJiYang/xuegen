@@ -4,6 +4,7 @@ import {
   SCALE_MIN,
   boundsOf,
   fitAll,
+  fitAllIn,
   fitWidth,
   focusOn,
   panBy,
@@ -74,6 +75,17 @@ describe("viewport", () => {
     const rects = [{ x: 0, y: 0, w: 4000, h: 4000 }];
     const view = fitAll(rects, { w: 1000, h: 800 });
     expect(view).toEqual({ x: -100, y: 40, scale: 0.3 });
+  });
+
+  it("fitAllIn uses four insets, centers both axes and caps scale at 1", () => {
+    const rects = [{ x: 100, y: 50, w: 200, h: 100 }];
+    expect(fitAllIn(rects, { w: 800, h: 600 }, { top: 72, right: 32, bottom: 48, left: 32 })).toEqual({
+      x: 32 + (800 - 32 - 32 - 200) / 2 - 100,
+      y: 72 + (600 - 72 - 48 - 100) / 2 - 50,
+      scale: 1,
+    });
+    const small = fitAllIn([{ x: 0, y: 0, w: 50, h: 50 }], { w: 800, h: 600 }, { top: 72, right: 32, bottom: 48, left: 32 });
+    expect(small.scale).toBe(1);
   });
 
   it("fitWidth 让内容从 left 起左右留 pad，scale 不超过 1", () => {

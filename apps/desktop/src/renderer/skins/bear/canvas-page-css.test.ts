@@ -34,8 +34,15 @@ describe("canvas page visual rules", () => {
     expect(decl(material, "background")).toBe("var(--faint)");
   });
 
-  it("material list rows align, indent three levels and leave room under 打开原文", () => {
+  it("material list rows share a 28px single-line height, indent three levels and leave room under 打开原文", () => {
+    const row = ruleBody('[data-skin="bear"] .bear-mat-sec');
+    expect(row).toContain("align-items:center");
+    expect(row).toContain("min-height:28px");
+    expect(row).toContain("padding:0 8px");
+    expect(row).not.toContain("margin");
+    expect(decl('[data-skin="bear"] .bear-mat-tri', "height")).toBe("28px");
     expect(decl('[data-skin="bear"] .bear-mat-tri-gap', "width")).toBe("16px");
+    expect(decl('[data-skin="bear"] .bear-mat-tri-gap', "height")).toBe("28px");
     expect(decl('[data-skin="bear"] .bear-mat-sec[data-level="3"]', "padding-left")).toBe("40px");
     expect(ruleBody('[data-skin="bear"] .bear-mat-foot')).toContain("var(--sp-3)");
   });
@@ -72,6 +79,13 @@ describe("canvas page stack and tidy visual rules", () => {
     expect(ruleBody('[data-skin="bear"] .bear-canvas-slot')).not.toContain("transition");
     const cap = '[data-skin="bear"] .bear-canvas-stack-cap';
     expect(decl(cap, "position")).toBe("absolute");
-    expect(ruleBody(cap)).not.toContain("background");
+    expect(decl(cap, "top")).toBe("-28px");
+    expect(decl(cap, "right")).toBe("0");
+    expect(decl(cap, "background")).toBe("var(--card)");
+    expect(decl(cap, "border-color")).toBe("var(--rule)");
+    expect(decl(cap, "color")).toBe("var(--ink)");
+    expect(decl(cap, "font-size")).toBe("var(--fs-1)");
+    expect(decl(cap, "font-weight")).toBe("600");
+    expect(ruleBody('[data-skin="bear"] button.bear-canvas-stack-cap:not(:disabled):hover')).toContain("var(--accent");
   });
 });

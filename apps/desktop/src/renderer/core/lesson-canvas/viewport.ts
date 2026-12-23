@@ -26,6 +26,7 @@ export interface CanvasInsets {
 }
 
 export const REVEAL_INSETS: CanvasInsets = { top: 64, right: 24, bottom: 140, left: 24 };
+export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom: 48, left: 32 };
 
 export const SCALE_MIN = 0.3;
 export const SCALE_MAX = 1.6;
@@ -117,6 +118,21 @@ export function fitAll(rects: readonly CanvasRect[], viewport: CanvasSize, pad =
   return {
     x: (viewport.w - bounds.w * scale) / 2 - bounds.x * scale,
     y: pad - bounds.y * scale,
+    scale,
+  };
+}
+
+export function fitAllIn(rects: readonly CanvasRect[], viewport: CanvasSize, insets: CanvasInsets): CanvasView {
+  const bounds = boundsOf(rects);
+  if (bounds === null) return { x: 0, y: 0, scale: 1 };
+  const availableW = viewport.w - insets.left - insets.right;
+  const availableH = viewport.h - insets.top - insets.bottom;
+  const widthRatio = bounds.w > 0 ? availableW / bounds.w : Infinity;
+  const heightRatio = bounds.h > 0 ? availableH / bounds.h : Infinity;
+  const scale = Math.min(1, Math.max(SCALE_MIN, Math.min(widthRatio, heightRatio)));
+  return {
+    x: insets.left + (availableW - bounds.w * scale) / 2 - bounds.x * scale,
+    y: insets.top + (availableH - bounds.h * scale) / 2 - bounds.y * scale,
     scale,
   };
 }

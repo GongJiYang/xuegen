@@ -8,12 +8,13 @@ import {
   type RefObject,
 } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
-import type { MaterialSource } from "@shared/material.js";
+import { MATERIAL_HEIGHT_MAX, MATERIAL_WIDTH, type MaterialSource } from "@shared/material.js";
 import * as client from "../../core/client.js";
 import { placeMaterialPoints, type PlacementRect } from "../../core/canvas/material-placement.js";
 import { placeholderTitleOf } from "../../core/canvas/material-view.js";
-import { toWorld, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { reveal, toWorld, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { MaterialPick } from "./material-dialogs.js";
+import { viewportSize } from "./canvas-view-parts.js";
 
 export interface MaterialPlaceholder {
   key: string;
@@ -61,12 +62,14 @@ export function useCanvasMaterialAdd({
   canvasId,
   viewportRef,
   getView,
+  setView,
   reload,
   obstacles,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
   getView: () => CanvasView;
+  setView: (view: CanvasView) => void;
   reload: () => void;
   obstacles: readonly PlacementRect[];
 }): MaterialAddController {
@@ -90,6 +93,18 @@ export function useCanvasMaterialAdd({
     const height = element?.clientHeight ?? 0;
     return toWorld(getView(), { x: width / 2 - 160, y: height / 2 - 100 });
   }, [getView, viewportRef]);
+
+  const revealPoint = useCallback(
+    (point: CanvasPoint): void => {
+      const viewport = viewportSize(viewportRef.current);
+      if (viewport.w <= 0 || viewport.h <= 0) return;
+      const rect = { x: point.x, y: point.y, w: MATERIAL_WIDTH, h: MATERIAL_HEIGHT_MAX };
+      const current = getView();
+      const next = reveal(current, rect, viewport);
+      if (next !== current) setView(next);
+    },
+    [getView, setView, viewportRef],
+  );
 
   const updatePlaceholder = useCallback((key: string, patch: Partial<MaterialPlaceholder>): void => {
     if (!aliveRef.current) return;
@@ -122,6 +137,7 @@ export function useCanvasMaterialAdd({
           }
           if (aliveRef.current) {
             setPlaceholders((current) => current.filter((entry) => entry.key !== key));
+            revealPoint(point);
             reload();
           }
           return { ok: true as const };
@@ -133,7 +149,7 @@ export function useCanvasMaterialAdd({
           return { ok: false as const, error };
         });
     },
-    [canvasId, reload, updatePlaceholder],
+    [canvasId, reload, revealPoint, updatePlaceholder],
   );
 
   const placeItems = useCallback(
@@ -198,9 +214,10 @@ export function useCanvasMaterialAdd({
 
   const placeUrl = useCallback(
     (source: { url: string }): Promise<MaterialPlaceOutcome> => {
-      return placeOne(source, placeholderTitleOf(source), centerPoint(), false);
+      const point = placeMaterialPoints(centerPoint(), 1, obstacles)[0] ?? centerPoint();
+      return placeOne(source, placeholderTitleOf(source), point, false);
     },
-    [centerPoint, placeOne],
+    [centerPoint, obstacles, placeOne],
   );
 
   const onDragOver = useCallback((event: ReactDragEvent<HTMLDivElement>): void => {

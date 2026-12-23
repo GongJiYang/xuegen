@@ -114,7 +114,7 @@ export function CanvasPageNodeList({
             {stack !== undefined && below > 0 && (
               <button
                 type="button"
-                className="bear-chip bear-chip--quiet bear-canvas-stack-cap"
+                className="bear-chip bear-canvas-stack-cap"
                 aria-label={canvasStrings.stackCap(below)}
                 style={{ transform: `scale(${stackCapsuleScale(viewScale)})` }}
                 onClick={(event) => {

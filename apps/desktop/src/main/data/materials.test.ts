@@ -134,7 +134,7 @@ describe("canvas.addMaterial and material.choices", () => {
     expect(doc.xuegen.title).toBe("中文资料");
   });
 
-  it("uses this intake's original name when an existing material- file has the same content", async () => {
+  it("uses the first # heading over the original name when an existing material- file has the same content", async () => {
     const id = await createCanvas("");
     const existing = touch("raw/articles/material-deadbeef.md", "# Old Heading\n\nsame body");
     const outside = join(base, "新来的名字.md");
@@ -149,7 +149,25 @@ describe("canvas.addMaterial and material.choices", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const doc = await readDoc(id);
-    expect(doc.nodes[0]?.xuegen).toMatchObject({ title: "新来的名字", file: "raw/articles/material-deadbeef.md" });
+    expect(doc.nodes[0]?.xuegen).toMatchObject({ title: "Old Heading", file: "raw/articles/material-deadbeef.md" });
+  });
+
+  it("uses the first # heading in a markdown file instead of its Chinese file name", async () => {
+    const id = await createCanvas("");
+    const outside = join(base, "惰性.md");
+    writeFileSync(outside, "# 惰性求值笔记\n\n正文", "utf8");
+    const result = await handleDataRequest({
+      kind: "canvas.addMaterial",
+      id,
+      source: { path: outside },
+      x: 0,
+      y: 0,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const doc = await readDoc(id);
+    expect(doc.nodes[0]?.xuegen).toMatchObject({ title: "惰性求值笔记" });
+    expect(doc.xuegen.title).toBe("惰性求值笔记");
   });
 
   it("rounds coordinates before writing the canvas file", async () => {

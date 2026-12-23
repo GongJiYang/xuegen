@@ -95,6 +95,7 @@ export function CanvasPageCanvas({
     canvasId,
     viewportRef,
     getView: live.get,
+    setView,
     reload,
     showToast,
     obstacles,

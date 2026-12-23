@@ -3,7 +3,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
-import { fitAll, zoomAt, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { CANVAS_PAGE_FIT_INSETS, fitAllIn, zoomAt, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
 export function useCanvasPageViewport({
@@ -46,7 +46,7 @@ export function useCanvasPageViewport({
       if (point === undefined || size === undefined) return [];
       return [{ x: point.x, y: point.y, w: size.w, h: size.h }];
     });
-    setView(fitAll(rects, viewport));
+    setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS));
   }, [nodes, positions, sizes, setView, viewportRef]);
 
   const zoomBy = useCallback(
@@ -73,7 +73,7 @@ export function useCanvasPageViewport({
       setView({ x: viewport.w / 2, y: viewport.h / 2, scale: 1 });
       return;
     }
-    setView(fitAll(rects, viewport));
+    setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS));
   }, [nodes, positions, sizes, setView, viewportRef]);
 
   return { zoomBy, resetZoom, fitAllNodes };
