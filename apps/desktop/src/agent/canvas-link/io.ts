@@ -15,7 +15,7 @@ export function canvasLinkDeps(
   home: string,
   options: CanvasLinkIoOptions = {},
 ): CanvasLinkDeps {
-  const complete = options.complete ?? sessionComplete(session);
+  const complete = options.complete ?? sessionComplete(session, { reasoning: "low", maxTokens: 8192 });
   return {
     readDoc: (canvasId) => readCanvas(vault, canvasId),
     patchDoc: (canvasId, patch, now) => {

@@ -86,6 +86,8 @@ export const canvasStrings = {
   linkRelated: (title: string): string => `和《${title}》有关`,
   linkMore: (count: number): string => `等 ${count} 条`,
   linkWhyTitle: "为什么连这条线",
+  linkGoPrefix: "去看《",
+  linkGoSuffix: "》",
   linkGo: (title: string): string => `去看《${title}》`,
   linkWhyRemove: "删掉这条线",
   linkRemoved: "线删掉了",

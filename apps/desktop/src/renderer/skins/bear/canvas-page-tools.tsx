@@ -6,7 +6,7 @@ import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { pageLinks, pageNodes } from "../../core/canvas/page-model.js";
-import { aiLinkOther } from "../../core/canvas/link-view.js";
+import { aiLinkOther, whyBadgeRect, type WhyAnchorTarget, type WhyBadgeRect } from "../../core/canvas/link-view.js";
 import { CanvasLinkTool, type CanvasLinkToolAnchor } from "./canvas-link-tool.js";
 import { CanvasLinkWhy } from "./canvas-link-why.js";
 import { CanvasNodeTool, type CanvasNodeToolAnchor, type CanvasNodeToolNode } from "./canvas-node-tool.js";
@@ -67,6 +67,7 @@ export function CanvasPageTools({
   onRemoveNode,
   onFocusCard,
   linkOrigin,
+  linkBadge,
   onRemoveLink,
   onRevealLinkNode,
   visibleInsets,
@@ -85,6 +86,7 @@ export function CanvasPageTools({
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
   linkOrigin: string | null;
+  linkBadge: WhyBadgeRect | null;
   onRemoveLink: (id: string) => void;
   onRevealLinkNode: (id: string) => void;
   visibleInsets: CanvasInsets;
@@ -189,6 +191,13 @@ export function CanvasPageTools({
   const link = selectedLink === null ? undefined : pageLinks(doc).find((entry) => entry.id === selectedLink);
   const aiEdge = selectedLink === null ? undefined : doc.edges.find((entry) => entry.id === selectedLink && entry.xuegen.by === "ai");
   const linkAnchor = link === undefined ? null : linkAnchorOf(link, positions, sizes, view);
+  const originPoint = linkOrigin === null ? undefined : positions.get(linkOrigin);
+  const badgeTarget: WhyAnchorTarget | null =
+    linkOrigin !== null && linkBadge !== null && originPoint !== undefined
+      ? { badge: whyBadgeRect({ origin: originPoint, offset: linkBadge, view }) }
+      : null;
+  const whyTarget: WhyAnchorTarget | null =
+    badgeTarget ?? (linkAnchor === null ? null : { mid: { x: linkAnchor.left, y: linkAnchor.top } });
   const whyInsets: CanvasInsets = { top: visibleInsets.top, right: 16, bottom: visibleInsets.bottom, left: 16 };
   const far = view.scale <= 0.4;
 
@@ -219,13 +228,13 @@ export function CanvasPageTools({
           }}
         />
       )}
-      {aiEdge !== undefined && linkAnchor !== null && (
+      {aiEdge !== undefined && whyTarget !== null && (
         <CanvasLinkWhy
           key={aiEdge.id}
           edge={aiEdge}
           originNodeId={linkOrigin}
           otherNode={doc.nodes.find((entry) => entry.id === aiLinkOther(aiEdge, linkOrigin))}
-          mid={{ x: linkAnchor.left, y: linkAnchor.top }}
+          anchor={whyTarget}
           viewport={{ w: viewportWidth, h: viewportHeight }}
           insets={whyInsets}
           onGo={onRevealLinkNode}

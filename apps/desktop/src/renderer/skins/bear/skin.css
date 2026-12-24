@@ -6955,15 +6955,41 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
 }
 [data-skin="bear"] .bear-canvas-why-actions .bear-btn-secondary {
   margin-right: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-canvas-why-actions .bear-canvas-why-go {
+  gap: 0;
+}
+[data-skin="bear"] .bear-canvas-why-go-prefix {
+  flex: none;
+}
+[data-skin="bear"] .bear-canvas-why-go-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-canvas-why-go-suffix {
+  flex: none;
+}
+[data-skin="bear"] .bear-canvas-why-actions .bear-btn-ghost {
+  flex: none;
+  white-space: nowrap;
 }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-canvas-ai-tag {
   font-size: calc(var(--fs-1) * var(--far-k));
   line-height: calc(var(--lh-1) * var(--far-k));
   padding: calc(2px * var(--far-k)) calc(10px * var(--far-k));
   border-width: calc(1px * var(--far-k));
+  z-index: 2147483647;
 }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far][data-far-tiny] .bear-canvas-ai-tag {
   display: none;

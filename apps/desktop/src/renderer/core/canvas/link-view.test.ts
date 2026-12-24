@@ -121,4 +121,37 @@ describe("link view", () => {
     expect(anchor.left - 160).toBe(464);
     expect(anchor.top - 8 - 200).toBe(280);
   });
+
+  it("anchors the why card 8px below a card badge aligned to its right edge when it fits", () => {
+    const anchor = whyAnchor({
+      badge: { left: 400, right: 500, top: 60, bottom: 80 },
+      size: { w: 320, h: 200 },
+      viewport: { w: 800, h: 600 },
+      insets: { top: 56, right: 16, bottom: 120, left: 16 },
+    });
+    expect(anchor.left - 160).toBe(180);
+    expect(anchor.top - 8 - 200).toBe(88);
+  });
+
+  it("flips the why card above the badge when it does not fit below", () => {
+    const anchor = whyAnchor({
+      badge: { left: 400, right: 500, top: 430, bottom: 450 },
+      size: { w: 320, h: 200 },
+      viewport: { w: 800, h: 600 },
+      insets: { top: 56, right: 16, bottom: 120, left: 16 },
+    });
+    expect(anchor.left - 160).toBe(180);
+    expect(anchor.top - 8 - 200).toBe(222);
+  });
+
+  it("clamps the why card to the right inset when the badge touches the right edge", () => {
+    const anchor = whyAnchor({
+      badge: { left: 700, right: 790, top: 100, bottom: 120 },
+      size: { w: 320, h: 200 },
+      viewport: { w: 800, h: 600 },
+      insets: { top: 56, right: 16, bottom: 120, left: 16 },
+    });
+    expect(anchor.left - 160).toBe(464);
+    expect(anchor.top - 8 - 200).toBe(128);
+  });
 });

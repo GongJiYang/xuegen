@@ -42,7 +42,7 @@ function renderWhy(other: CanvasDocNode | undefined, originNodeId: string | null
       edge={edge}
       originNodeId={originNodeId}
       otherNode={other}
-      mid={{ x: 400, y: 300 }}
+      anchor={{ mid: { x: 400, y: 300 } }}
       viewport={{ w: 800, h: 600 }}
       insets={{ top: 56, right: 16, bottom: 120, left: 16 }}
       onGo={onGo}
@@ -79,5 +79,33 @@ describe("CanvasLinkWhy", () => {
     renderWhy(node("old", long));
     const button = screen.getByRole("button", { name: canvasStrings.linkGo("一二三四五六七八九十十…") });
     expect(button.getAttribute("title")).toBe(long);
+  });
+
+  it("keeps the book-title brackets outside the shrinkable title span", () => {
+    renderWhy(node("old", "旧卡标题"));
+    const button = screen.getByRole("button", { name: "去看《旧卡标题》" });
+    expect(button.querySelector(".bear-canvas-why-go-prefix")?.textContent).toBe("去看《");
+    expect(button.querySelector(".bear-canvas-why-go-title")?.textContent).toBe("旧卡标题");
+    expect(button.querySelector(".bear-canvas-why-go-suffix")?.textContent).toBe("》");
+  });
+
+  it("places the why card below and right-aligned to a badge anchor", () => {
+    const heightSpy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+    const { container } = render(
+      <CanvasLinkWhy
+        edge={edge}
+        originNodeId="old"
+        otherNode={node("old", "旧卡标题")}
+        anchor={{ badge: { left: 400, right: 500, top: 60, bottom: 80 } }}
+        viewport={{ w: 800, h: 600 }}
+        insets={{ top: 56, right: 16, bottom: 120, left: 16 }}
+        onGo={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    const dialog = container.querySelector<HTMLElement>(".bear-canvas-why")!;
+    expect(dialog.style.left).toBe("340px");
+    expect(dialog.style.top).toBe("296px");
+    heightSpy.mockRestore();
   });
 });

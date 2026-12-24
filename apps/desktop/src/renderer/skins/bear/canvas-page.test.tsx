@@ -3891,6 +3891,42 @@ describe("CanvasPage 学根自己连线", () => {
     expect(await screen.findByRole("button", { name: "去看《旧卡》" })).toBeTruthy();
   });
 
+  it("小标点开的理由小卡贴着小标走，平移缩放时不重新量布局", async () => {
+    docs.set("a", makeDoc("", [card("c1", "旧卡", { x: 200, y: 200 }), card("c2", "新卡", { x: 1000, y: 200 })], [
+      aiEdge("e1", "c1", "c2"),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    const badge = slot.querySelector<HTMLElement>(".bear-card-link")!;
+    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+        width,
+        height,
+        x: left,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const slotSpy = vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(rect(200, 200, 480, 200));
+    const badgeSpy = vi
+      .spyOn(badge, "getBoundingClientRect")
+      .mockReturnValue(rect(450, 210, 60, 20));
+    fireEvent.click(badge);
+    const dialog = await screen.findByRole("dialog", { name: "为什么连这条线" });
+    expect(dialog.style.left).toBe("350px");
+    expect(dialog.style.top).toBe("326px");
+    const measured = slotSpy.mock.calls.length + badgeSpy.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.zoomIn }));
+    await waitFor(() => expect(dialog.style.left).toBe("372px"));
+    expect(dialog.style.top).toBe("312px");
+    expect(slotSpy.mock.calls.length + badgeSpy.mock.calls.length).toBe(measured);
+  });
+
   it("去看把另一张挪进视野并选中，不改正在学，回到按钮还能带回来", async () => {
     docs.set("a", makeDoc("", [
       card("c1", "旧卡", { x: 0, y: 0 }),

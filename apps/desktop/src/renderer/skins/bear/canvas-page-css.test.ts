@@ -329,6 +329,12 @@ describe("canvas page ai link visual rules", () => {
     expect(decl(`${tiny} .bear-canvas-ai-tag`, "display")).toBe("none");
   });
 
+  it("puts ai labels above all cards only in far view", () => {
+    const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+    expect(Number(decl(`${prefix} .bear-canvas-ai-tag`, "z-index"))).toBeGreaterThan(2000);
+    expect(decl('[data-skin="bear"] .bear-canvas-ai-tag', "z-index")).toBeNull();
+  });
+
   it("styles the card link badge on the right with a purple star and ellipsis", () => {
     const badge = '[data-skin="bear"] .bear-card-link';
     expect(decl(badge, "margin-left")).toBe("auto");
@@ -350,6 +356,27 @@ describe("canvas page ai link visual rules", () => {
     const body = '[data-skin="bear"] .bear-canvas-why-body';
     expect(decl(body, "font-size")).toBe("var(--fs-2)");
     expect(ruleBody('[data-skin="bear"] .bear-canvas-why-actions')).toContain("display: flex");
+  });
+
+  it("lets the go button shrink with ellipsis inside intact brackets and keeps remove fixed", () => {
+    const go = '[data-skin="bear"] .bear-canvas-why-actions .bear-btn-secondary';
+    expect(decl(go, "min-width")).toBe("0");
+    expect(decl(go, "overflow")).toBe("hidden");
+    expect(decl(go, "text-overflow")).toBe("ellipsis");
+    const title = '[data-skin="bear"] .bear-canvas-why-go-title';
+    expect(decl(title, "min-width")).toBe("0");
+    expect(decl(title, "overflow")).toBe("hidden");
+    expect(decl(title, "text-overflow")).toBe("ellipsis");
+    expect(decl(title, "white-space")).toBe("nowrap");
+    for (const part of [
+      '[data-skin="bear"] .bear-canvas-why-go-prefix',
+      '[data-skin="bear"] .bear-canvas-why-go-suffix',
+    ]) {
+      expect(decl(part, "flex")).toBe("none");
+    }
+    const remove = '[data-skin="bear"] .bear-canvas-why-actions .bear-btn-ghost';
+    expect(decl(remove, "flex")).toBe("none");
+    expect(decl(remove, "white-space")).toBe("nowrap");
   });
 
   it("fades a fresh ai line, label and card badge once with dur-3", () => {

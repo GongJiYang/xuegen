@@ -19,6 +19,7 @@ import { CanvasAskBox } from "./canvas-ask-box.js";
 import { CanvasSelectionBar } from "./canvas-selection-bar.js";
 import { useCanvasBackDrop } from "./canvas-page-back-overlap.js";
 import type { CanvasPageAsk } from "./canvas-page-ask.js";
+import type { WhyBadgeRect } from "../../core/canvas/link-view.js";
 import type { CanvasPageBack } from "./canvas-page-learning.js";
 import type { MaterialDialogKind, MaterialPlaceOutcome } from "./canvas-material-add.js";
 import type { MaterialPick } from "./material-dialogs.js";
@@ -44,6 +45,7 @@ export function CanvasPageLayers({
   onRemoveNode,
   onFocusCard,
   linkOrigin,
+  linkBadge,
   onRemoveLink,
   onRevealLinkNode,
   visibleInsets,
@@ -82,6 +84,7 @@ export function CanvasPageLayers({
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
   linkOrigin: string | null;
+  linkBadge: WhyBadgeRect | null;
   onRemoveLink: (id: string) => void;
   onRevealLinkNode: (id: string) => void;
   visibleInsets: CanvasInsets;
@@ -132,6 +135,7 @@ export function CanvasPageLayers({
         onRemoveNode={onRemoveNode}
         onFocusCard={onFocusCard}
         linkOrigin={linkOrigin}
+        linkBadge={linkBadge}
         onRemoveLink={onRemoveLink}
         onRevealLinkNode={onRevealLinkNode}
         visibleInsets={visibleInsets}

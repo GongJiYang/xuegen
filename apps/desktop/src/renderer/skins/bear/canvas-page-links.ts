@@ -7,7 +7,7 @@ import { reveal } from "../../core/lesson-canvas/viewport.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
-import { aiLinksByNode, type AiLinkInfo } from "../../core/canvas/link-view.js";
+import { aiLinksByNode, type AiLinkInfo, type WhyBadgeRect } from "../../core/canvas/link-view.js";
 import { getLinkArrivals, subscribeLink } from "../../core/canvas/link-store.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
@@ -52,6 +52,7 @@ export interface CanvasPageLinks {
   aiLinks: ReadonlyMap<string, AiLinkInfo>;
   freshEdges: ReadonlySet<string>;
   linkOrigin: string | null;
+  linkBadge: WhyBadgeRect | null;
   selectLink: (id: string | null, originNodeId?: string | null) => void;
   removeLink: (id: string) => void;
   revealLinkNode: (id: string) => void;
@@ -91,12 +92,34 @@ export function useCanvasPageLinks({
   const freshEdges = useCanvasPageLinkReload(canvasId, reload);
   const aiLinks = useMemo(() => aiLinksByNode(doc), [doc]);
   const [linkOrigin, setLinkOrigin] = useState<string | null>(null);
+  const [linkBadge, setLinkBadge] = useState<WhyBadgeRect | null>(null);
   const selectLink = useCallback(
     (id: string | null, originNodeId: string | null = null): void => {
       setSelectedLink(id);
       setLinkOrigin(originNodeId);
+      if (id === null || originNodeId === null) {
+        setLinkBadge(null);
+        return;
+      }
+      const slot = viewportRef.current?.querySelector<HTMLElement>(
+        `[data-node-slot="${originNodeId}"]`,
+      );
+      const badge = slot?.querySelector<HTMLElement>(".bear-card-link");
+      const scale = live.get().scale;
+      if (slot === null || slot === undefined || badge === null || badge === undefined || scale <= 0) {
+        setLinkBadge(null);
+        return;
+      }
+      const slotRect = slot.getBoundingClientRect();
+      const badgeRect = badge.getBoundingClientRect();
+      setLinkBadge({
+        left: (badgeRect.left - slotRect.left) / scale,
+        top: (badgeRect.top - slotRect.top) / scale,
+        right: (badgeRect.right - slotRect.left) / scale,
+        bottom: (badgeRect.bottom - slotRect.top) / scale,
+      });
     },
-    [setSelectedLink],
+    [setSelectedLink, viewportRef, live],
   );
   const docRef = useRef(doc);
   const sizesRef = useRef(sizes);
@@ -140,5 +163,5 @@ export function useCanvasPageLinks({
     },
     [viewportRef, live, setView, setSelected],
   );
-  return { aiLinks, freshEdges, linkOrigin, selectLink, removeLink, revealLinkNode };
+  return { aiLinks, freshEdges, linkOrigin, linkBadge, selectLink, removeLink, revealLinkNode };
 }

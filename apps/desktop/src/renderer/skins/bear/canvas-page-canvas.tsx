@@ -281,6 +281,7 @@ export function CanvasPageCanvas({
         onRemoveNode={removeNode}
         onFocusCard={focusCard}
         linkOrigin={linkView.linkOrigin}
+        linkBadge={linkView.linkBadge}
         onRemoveLink={linkView.removeLink}
         onRevealLinkNode={linkView.revealLinkNode}
         visibleInsets={visibleInsets}

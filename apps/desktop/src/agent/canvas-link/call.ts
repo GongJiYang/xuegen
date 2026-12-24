@@ -22,7 +22,7 @@ export async function canvasLinkCall(request: CanvasLinkRequest, ctx: SideCallCo
   }
   const started = Date.now();
   let calls = 0;
-  const complete = sessionComplete(session);
+  const complete = sessionComplete(session, { reasoning: "low", maxTokens: 8192 });
   const reply = await runCanvasLink(
     request,
     canvasLinkDeps(session, vault, ctx.home, {

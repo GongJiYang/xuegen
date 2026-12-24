@@ -31,8 +31,8 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-function fakeSession(): AgentSession {
-  const model = { provider: "p", id: "chat-model", name: "Chat" };
+function fakeSession(reasoning = true): AgentSession {
+  const model = { provider: "p", id: "chat-model", name: "Chat", reasoning };
   return {
     sessionId: "s1",
     model,
@@ -119,6 +119,8 @@ describe("canvasLinkCall", () => {
       context(fakeSession(), posted),
     );
     expect(posted[0]).toMatchObject({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: expect.any(String) });
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).toMatchObject({ reasoning: "low", maxTokens: 8192 });
     const doc = readCanvas(vault, canvasId);
     expect(doc.edges).toHaveLength(1);
     expect(doc.edges[0]).toMatchObject({
@@ -134,6 +136,19 @@ describe("canvasLinkCall", () => {
       .split("\n")
       .map((line) => JSON.parse(line) as Record<string, unknown>);
     expect(records[0]).toMatchObject({ llmCalls: 1, outcome: "ok", retries: 0 });
+  });
+
+  it("does not pass reasoning when the model does not support thinking", async () => {
+    const canvasId = setupCanvas();
+    completeSimple.mockResolvedValue({ content: [{ type: "text", text: JSON.stringify({ to: null }) }] });
+    const posted: AgentToHostEvent[] = [];
+    await canvasLinkCall(
+      { type: "canvas-link", requestId: "r1", canvasId, nodeId: "new" },
+      context(fakeSession(false), posted),
+    );
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).not.toHaveProperty("reasoning");
+    expect(requestOptions).toMatchObject({ maxTokens: 8192 });
   });
 
   it("replies with an error when no session or vault is ready", async () => {

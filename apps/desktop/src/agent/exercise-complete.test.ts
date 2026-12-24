@@ -63,6 +63,41 @@ describe("sessionComplete", () => {
     await expect(sessionComplete(session)("系统提示", "学生的话")).rejects.toThrow("没有可用模型");
     expect(completeSimple).not.toHaveBeenCalled();
   });
+
+  it("passes reasoning and maxTokens when asked on a reasoning model", async () => {
+    const session = fakeSession({
+      model: { provider: "p", id: "m", api: "openai-completions", reasoning: true },
+    });
+
+    await sessionComplete(session, { reasoning: "low", maxTokens: 8192 })("系统提示", "学生的话");
+
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).toMatchObject({ reasoning: "low", maxTokens: 8192 });
+  });
+
+  it("does not pass reasoning when the model does not support thinking", async () => {
+    const session = fakeSession({
+      model: { provider: "p", id: "m", api: "openai-completions", reasoning: false },
+    });
+
+    await sessionComplete(session, { reasoning: "low", maxTokens: 8192 })("系统提示", "学生的话");
+
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).not.toHaveProperty("reasoning");
+    expect(requestOptions).toMatchObject({ maxTokens: 8192 });
+  });
+
+  it("keeps maxTokens 4096 and no reasoning when options are omitted", async () => {
+    const session = fakeSession({
+      model: { provider: "p", id: "m", api: "openai-completions", reasoning: true },
+    });
+
+    await sessionComplete(session)("系统提示", "学生的话");
+
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).not.toHaveProperty("reasoning");
+    expect(requestOptions).toMatchObject({ maxTokens: 4096 });
+  });
 });
 
 describe("modelComplete", () => {
@@ -80,5 +115,20 @@ describe("modelComplete", () => {
     expect(text).toBe("批改结果");
     const [model] = completeSimple.mock.calls[0] ?? [];
     expect(model).toMatchObject({ provider: "p2", id: "review", baseUrl: "https://r.example" });
+  });
+
+  it("passes options through for the explicitly passed model", async () => {
+    const session = fakeSession();
+    const reviewer = {
+      provider: "p2",
+      id: "review",
+      api: "openai-completions",
+      reasoning: true,
+    } as unknown as NonNullable<AgentSession["model"]>;
+
+    await modelComplete(session, reviewer, { reasoning: "low", maxTokens: 8192 })("系统提示", "原书");
+
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).toMatchObject({ reasoning: "low", maxTokens: 8192 });
   });
 });
