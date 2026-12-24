@@ -6,6 +6,7 @@ import {
   findCardMaxHeight,
   findExcludeOf,
   findItemPlacement,
+  findKeyOf,
   findMaterialNodeId,
   findMetaLine,
   findMetaParts,
@@ -75,6 +76,12 @@ describe("find-view", () => {
     );
   });
 
+
+  it("keys small cards by canvas and original card only", () => {
+    expect(findKeyOf("a", "c1")).toBe(findKeyOf("a", "c1"));
+    expect(findKeyOf("a", "c1")).not.toBe(findKeyOf("a", "c2"));
+    expect(findKeyOf("a", null)).not.toBe(findKeyOf("b", null));
+  });
 
   it("meta parts keep each item whole and can be joined", () => {
     const sample = item({ site: "某站", byline: "作者", year: 2024, minutes: 15 });

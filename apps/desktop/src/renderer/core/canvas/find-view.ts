@@ -15,8 +15,8 @@ export const FIND_CARD_MAX_HEIGHT = 560;
 export const FIND_ITEMS_TOTAL_MAX = 9;
 const FIND_DOWN_TRIES = 40;
 
-export function findKeyOf(canvasId: string, nodeId: string | null, text: string): string {
-  return `${canvasId}\u0000${nodeId ?? ""}\u0000${text.trim()}`;
+export function findKeyOf(canvasId: string, nodeId: string | null): string {
+  return `${canvasId}\u0000${nodeId ?? ""}`;
 }
 
 export function findMetaParts(item: FindItem): string[] {

@@ -117,7 +117,7 @@ export function placeholderTitleOf(source: MaterialSource, givenTitle?: string):
   if ("path" in source) return fileNameOf(source.path);
   if ("file" in source) return fileNameOf(source.file);
   if ("shelf" in source) return givenTitle ?? source.shelf;
-  return givenTitle ?? source.url;
+  return givenTitle ?? source.title ?? source.url;
 }
 
 export function sameMaterialXuegen(left: MaterialXuegen, right: MaterialXuegen): boolean {

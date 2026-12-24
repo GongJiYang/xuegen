@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { FindItem } from "@shared/canvas-find.js";
-import type { MaterialSource } from "@shared/material.js";
+import { cleanMaterialTitle, type MaterialSource } from "@shared/material.js";
 import {
   beginFindAdd,
   failFindAdd,
@@ -14,7 +14,10 @@ import { findAddedNodeId, findMetaParts, findSourceKey } from "../../core/canvas
 import type { MaterialPlaceOutcome } from "./canvas-material-add.js";
 
 function sourceOf(item: FindItem): MaterialSource | null {
-  if (item.url !== undefined && item.url !== "") return { url: item.url };
+  if (item.url !== undefined && item.url !== "") {
+    const title = cleanMaterialTitle(item.title);
+    return title === "" ? { url: item.url } : { url: item.url, title };
+  }
   if (item.file !== undefined && item.file !== "") return { file: item.file };
   return null;
 }

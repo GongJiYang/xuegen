@@ -4324,6 +4324,110 @@ describe("CanvasPage 学根找资料", () => {
     expect(findSlot(container)).toBeNull();
   });
 
+  it("从小卡放进来带上查到的标题，占位卡也用这个标题", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const pending: Array<{ request: Record<string, unknown>; resolve: (value: unknown) => void }> = [];
+    addMaterialImpl = vi.fn(
+      (request: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          pending.push({ request, resolve });
+        }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(container));
+    const title = "Attention Is All You Need";
+    replyOk(findCalls()[0]!.requestId as string, [
+      item("p1", { kind: "paper", title, url: "https://arxiv.org/pdf/1706.03762" }),
+    ]);
+    await screen.findByText(title, { selector: "a.bear-find-item-title" });
+    fireEvent.click(screen.getByRole("button", { name: findStrings.add }));
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(pending[0]?.request).toMatchObject({
+      kind: "canvas.addMaterial",
+      source: { url: "https://arxiv.org/pdf/1706.03762", title },
+    });
+    const placeholder = container.querySelector<HTMLElement>(".bear-mat-placeholder")!;
+    expect(placeholder.textContent).toContain(title);
+    expect(placeholder.textContent).not.toContain("https://arxiv.org");
+    docs.set("a", makeDoc("", [
+      lessonCard("c1", "闭包"),
+      materialNode("m1", { title, url: "https://arxiv.org/pdf/1706.03762" }),
+    ]));
+    act(() => {
+      pending[0]?.resolve({ ok: true, data: { nodeId: "m1", status: "ready", reused: false } });
+    });
+    await waitFor(() => expect(container.querySelector(".bear-mat-placeholder")).toBeNull());
+  });
+
+  it("同一张卡先用输入框找过，再点工具条找资料也只移进可见区，不重找也不换副标题", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
+    fireEvent.change(area, { target: { value: "好懂的" } });
+    fireEvent.click(askFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    await screen.findByText("文章 a1");
+    expect(findSlot(container)?.textContent).toContain(findStrings.forText("好懂的"));
+    fireEvent.click(toolbarFind(container));
+    expect(findCalls()).toHaveLength(1);
+    expect(container.querySelectorAll("[data-find-card]")).toHaveLength(1);
+    expect(findSlot(container)?.textContent).toContain(findStrings.forText("好懂的"));
+  });
+
+  it("输入框同一句话有结果只移进可见区，换一句原位换结果，正在找时旧请求作废", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
+    fireEvent.change(area, { target: { value: "好懂的" } });
+    fireEvent.click(askFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [item("a1", { title: "第一篇" })]);
+    await screen.findByText("第一篇");
+    const slot = findSlot(container)!;
+    const key = slot.dataset.findCard!;
+    const head = slot.querySelector<HTMLElement>(".bear-find-head")!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 51, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(head, { pointerId: 51, clientX: 50, clientY: 30 });
+    fireEvent.pointerUp(head, { pointerId: 51, clientX: 50, clientY: 30 });
+    const movedLeft = slot.style.left;
+    const movedTop = slot.style.top;
+    fireEvent.change(area, { target: { value: "好懂的" } });
+    fireEvent.click(askFind(container));
+    expect(findCalls()).toHaveLength(1);
+    expect(findSlot(container)?.dataset.findCard).toBe(key);
+    expect(findSlot(container)?.textContent).toContain(findStrings.forText("好懂的"));
+    fireEvent.change(area, { target: { value: "换成论文" } });
+    fireEvent.click(askFind(container));
+    expect(findCalls()).toHaveLength(2);
+    expect(findCalls()[1]).toMatchObject({ text: "换成论文" });
+    const replaced = findSlot(container)!;
+    expect(replaced.dataset.findCard).toBe(key);
+    expect(replaced.style.left).toBe(movedLeft);
+    expect(replaced.style.top).toBe(movedTop);
+    expect(replaced.textContent).toContain(findStrings.forText("换成论文"));
+    expect(replaced.textContent).toContain(findStrings.searching);
+    fireEvent.change(area, { target: { value: "第三句" } });
+    fireEvent.click(askFind(container));
+    expect(findCalls()).toHaveLength(3);
+    replyOk(findCalls()[1]!.requestId as string, [item("old", { title: "旧结果" })]);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(findSlot(container)?.textContent).toContain(findStrings.searching);
+    expect(findSlot(container)?.textContent).not.toContain("旧结果");
+    replyOk(findCalls()[2]!.requestId as string, [item("new", { title: "新结果" })]);
+    await screen.findByText("新结果");
+    expect(findSlot(container)?.textContent).toContain(findStrings.forText("第三句"));
+  });
+
   it("放进来走 canvas.addMaterial，成功后灰字已放进来和去看，连一条 flow 线且不改正在学", async () => {
     docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
     window.localStorage.setItem(learningCardKey("a"), "c1");

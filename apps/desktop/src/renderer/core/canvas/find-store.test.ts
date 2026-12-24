@@ -139,6 +139,85 @@ describe("find-store", () => {
     expect(getFindEntries()).toHaveLength(1);
   });
 
+  it("uses one small card per canvas and card, replaces in place and keeps add records", () => {
+    const first = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "好懂的", prefer: "auto" })!;
+    replyOk(requests()[0]!.requestId, [item("a1")]);
+    expect(beginFindAdd(first, A1)).toBe(true);
+    finishFindAdd(first, A1, "m1");
+    moveFind(first, 120, 40);
+    const same = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "好懂的", prefer: "auto" });
+    expect(same).toBe(first);
+    expect(requests()).toHaveLength(1);
+    expect(getFindEntry(first)).toMatchObject({
+      status: "ok",
+      items: [expect.objectContaining({ id: "a1" })],
+      x: 120,
+      y: 40,
+    });
+    const changed = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "换成论文", prefer: "auto" });
+    expect(changed).toBe(first);
+    expect(requests()).toHaveLength(2);
+    expect(getFindEntry(first)).toMatchObject({
+      text: "换成论文",
+      status: "pending",
+      x: 120,
+      y: 40,
+      addStates: { [A1]: { status: "added", nodeId: "m1" } },
+    });
+    expect(getFindEntry(first)?.items).toEqual([]);
+    replyOk(requests()[1]!.requestId, [item("p1", { kind: "paper", url: P1 })], { direction: "paper" });
+    expect(getFindEntry(first)).toMatchObject({
+      text: "换成论文",
+      direction: "paper",
+      items: [expect.objectContaining({ id: "p1" })],
+      addStates: { [A1]: { status: "added", nodeId: "m1" } },
+    });
+    expect(getFindEntries()).toHaveLength(1);
+  });
+
+  it("toolbar find on a card with an existing small card only reveals it and keeps its search", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "好懂的", prefer: "auto" })!;
+    replyOk(requests()[0]!.requestId, [item("a1")]);
+    const again = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" });
+    expect(again).toBe(key);
+    expect(requests()).toHaveLength(1);
+    expect(getFindEntry(key)).toMatchObject({
+      text: "好懂的",
+      status: "ok",
+      items: [expect.objectContaining({ id: "a1" })],
+    });
+  });
+
+  it("shares one small card for the whole canvas when there is no card", () => {
+    const first = startFind({ canvasId: "a", doc: docOf(), nodeId: null, text: "第一句", prefer: "auto" })!;
+    const second = startFind({ canvasId: "a", doc: docOf(), nodeId: null, text: "第二句", prefer: "auto" })!;
+    expect(second).toBe(first);
+    expect(requests()).toHaveLength(2);
+    expect(getFindEntry(first)?.text).toBe("第二句");
+    const otherCanvas = startFind({ canvasId: "b", doc: docOf(), nodeId: null, text: "第一句", prefer: "auto" })!;
+    expect(otherCanvas).not.toBe(first);
+  });
+
+  it("drops the old reply when the sentence changes while searching", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "第一句", prefer: "auto" })!;
+    const oldId = requests()[0]!.requestId;
+    const samePending = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "第一句", prefer: "auto" });
+    expect(samePending).toBe(key);
+    expect(requests()).toHaveLength(1);
+    startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "第二句", prefer: "auto" });
+    expect(requests()).toHaveLength(2);
+    const newId = requests()[1]!.requestId;
+    replyOk(oldId, [item("old")]);
+    expect(getFindEntry(key)).toMatchObject({ text: "第二句", status: "pending" });
+    expect(getFindEntry(key)?.items).toEqual([]);
+    replyOk(newId, [item("new")]);
+    expect(getFindEntry(key)).toMatchObject({
+      text: "第二句",
+      status: "ok",
+      items: [expect.objectContaining({ id: "new" })],
+    });
+  });
+
   it("stores results and clears pending; stop removes the card and late replies are dropped", () => {
     const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" })!;
     const requestId = requests()[0]!.requestId;

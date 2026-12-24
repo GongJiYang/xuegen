@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { basename, join } from "node:path";
 import {
   buildMaterialNode,
+  cleanMaterialTitle,
   materialCanvasTitle,
   outlineToSections,
   type MaterialAddRequest,
@@ -32,6 +33,13 @@ function isStatus(value: unknown): value is MaterialStatus {
   return value === "ready" || value === "needs-model" || value === "no-text";
 }
 
+function applySourceTitle(intake: IntakeResult, source: MaterialSource): IntakeResult {
+  if ("url" in source && source.title !== undefined) {
+    intake.title = cleanMaterialTitle(source.title);
+  }
+  return intake;
+}
+
 async function resolveSource(
   vault: string,
   source: MaterialSource,
@@ -47,7 +55,7 @@ async function resolveSource(
       try {
         const intake = await intakeFile(vault, prepared.path, { exec });
         intake.url = prepared.url;
-        return intake;
+        return applySourceTitle(intake, source);
       } finally {
         await prepared.cleanup();
       }
@@ -55,7 +63,7 @@ async function resolveSource(
     const intake = await intakeFile(vault, join(vault, prepared.file), { exec });
     intake.url = prepared.url;
     if (intake.title === undefined) intake.title = prepared.title;
-    return intake;
+    return applySourceTitle(intake, source);
   }
   if ("file" in source) {
     if (!source.file.startsWith("raw/") && !source.file.startsWith("clippings/")) {

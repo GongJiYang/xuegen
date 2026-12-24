@@ -150,19 +150,35 @@ export function startFind(input: {
 }): string | null {
   const text = input.text.trim();
   if (input.nodeId === null && text === "") return null;
-  const key = findKeyOf(input.canvasId, input.nodeId, text);
-  if (states.has(key)) return key;
-  const point = findPlacement({
-    doc: input.doc,
-    nodeId: input.nodeId,
-    view: input.view,
-    viewport: input.viewport,
-  });
+  const key = findKeyOf(input.canvasId, input.nodeId);
+  const sourceTitle = findSourceTitle(input.doc, input.nodeId);
+  const existing = states.get(key);
+  if (existing !== undefined) {
+    if (text === "") return key;
+    if (existing.text === text && (existing.status === "pending" || (existing.status === "ok" && existing.items.length > 0))) return key;
+    const replaced: FindEntryState = {
+      ...existing,
+      sourceTitle,
+      text,
+      prefer: input.prefer ?? "auto",
+      mode: "new",
+      exclude: [],
+      direction: null,
+      note: "",
+      items: [],
+      error: null,
+      requestView: input.view ?? null,
+      settleSeq: existing.settleSeq + 1,
+    };
+    sendForEntry(replaced, input.view);
+    return key;
+  }
+  const point = findPlacement(input);
   const entry: FindEntryState = {
     key,
     canvasId: input.canvasId,
     nodeId: input.nodeId,
-    sourceTitle: findSourceTitle(input.doc, input.nodeId),
+    sourceTitle,
     text,
     prefer: input.prefer ?? "auto",
     mode: "new",

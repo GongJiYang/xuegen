@@ -483,7 +483,7 @@ describe("canvas page find rules", () => {
     expect(decl(list, "min-height")).toBe("0");
     expect(ruleBody('[data-skin="bear"] .bear-find-head')).toContain("flex:none");
     expect(ruleBody('[data-skin="bear"] .bear-find-actions')).toContain("flex:none");
-    expect(decl('[data-skin="bear"] .bear-find-meta-part', "white-space")).toBe("nowrap");
+    expect(decl('[data-skin="bear"] .bear-find-meta-part', "white-space")).toBe("pre");
   });
 
   it("shows only the far count with --far-k in far view", () => {

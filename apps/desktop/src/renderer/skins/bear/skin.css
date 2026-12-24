@@ -7169,7 +7169,7 @@
   font-size:var(--fs-1);
   line-height:var(--lh-1);
 }
-[data-skin="bear"] .bear-find-meta-part { display:inline-block; white-space:nowrap; }
+[data-skin="bear"] .bear-find-meta-part { display:inline-block; white-space:pre; }
 [data-skin="bear"] .bear-find-item-why {
   margin:2px 0 0;
   color:var(--soft);
