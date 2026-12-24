@@ -6,6 +6,7 @@ import { presetOf, removePrompt, rowParts } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysForm } from "./keys-form.js";
 import { KeysWebRow } from "./keys-web-row.js";
+import { KeysFocusContext } from "./tiles-context.js";
 
 export function KeysSection(): ReactElement {
   const { overview, error, testingId, migrated, testRow, save, remove, migrate, setTavily, setExa } =
@@ -14,6 +15,7 @@ export function KeysSection(): ReactElement {
   const [formFor, setFormFor] = useState<"new" | string | null>(null);
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
   const [migrateHidden, setMigrateHidden] = useState(false);
+  const keysFocus = useContext(KeysFocusContext);
 
   const onSave = async (draft: SourceDraft, probe: ProbeResult | null): Promise<boolean> => {
     const test = probe !== null && probe.state !== "untested" ? probe : undefined;
@@ -192,6 +194,8 @@ export function KeysSection(): ReactElement {
               fill={keysStrings.exaFill}
               onSave={(value) => setExa(value)}
               onRemove={() => setExa(null)}
+              focusRequest={keysFocus}
+              dataKeys="exa"
             />
             <li className="bear-keys-row">
               <div className="bear-keys-name">{keysStrings.freeName}</div>

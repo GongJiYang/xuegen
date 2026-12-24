@@ -18,7 +18,6 @@ import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
 import { useCanvasPageFocusTextarea } from "./canvas-page-focus.js";
-import { useCanvasPageGradeReload } from "./canvas-page-grade.js";
 import { CanvasPageHud } from "./canvas-page-hud.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
 import { useCanvasPageLearning } from "./canvas-page-learning.js";
@@ -73,10 +72,7 @@ export function CanvasPageCanvas({
     setView,
     live,
   });
-  const applyPatch = store.apply;
-
   const reload = store.reload;
-  useCanvasPageGradeReload(reload);
   const material = useCanvasPageMaterial({
     canvasId,
     viewportRef,
@@ -113,12 +109,12 @@ export function CanvasPageCanvas({
     displayView,
     visibleInsets,
   });
-  useCanvasPageCardHeight({ doc, sizes, apply: applyPatch, far });
+  useCanvasPageCardHeight({ doc, sizes, apply: store.apply, far });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
     doc,
-    apply: applyPatch,
+    apply: store.apply,
     sizes,
     setSelected,
     setFocusTextarea,
@@ -128,7 +124,7 @@ export function CanvasPageCanvas({
   });
   const stackActions = useCanvasPageStackActions({
     doc,
-    apply: applyPatch,
+    apply: store.apply,
     sizes,
     showToast,
     clearToast,
@@ -137,7 +133,7 @@ export function CanvasPageCanvas({
     viewportRef,
   });
 
-  const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView } =
+  const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView, find } =
     useCanvasPageAskWiring({
       canvasId,
       doc,
@@ -153,7 +149,7 @@ export function CanvasPageCanvas({
       recordLearned: learning.recordLearned,
       displayView,
       visibleInsets,
-      applyPatch,
+      applyPatch: store.apply,
       showToast,
       clearToast,
       setFocusTextarea,
@@ -161,6 +157,7 @@ export function CanvasPageCanvas({
       dispatch,
       moveNode,
       stackActions,
+      material,
     });
   useCanvasWarm(viewportRef, true);
   useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN);
@@ -230,6 +227,7 @@ export function CanvasPageCanvas({
         onSlotClick={onSlotClick}
         onEditNote={onEditNote}
         onRemoveNode={removeNode}
+        find={find}
         openMaterial={material.openMaterial}
         splitMaterial={material.splitMaterial}
         placeholders={material.placeholders}
@@ -280,6 +278,7 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
         onFocusCard={focusCard}
+        onFindNode={find.startForNode}
         linkOrigin={linkView.linkOrigin}
         linkBadge={linkView.linkBadge}
         onRemoveLink={linkView.removeLink}

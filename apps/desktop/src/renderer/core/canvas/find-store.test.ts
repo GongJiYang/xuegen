@@ -1,0 +1,229 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyCanvasDoc, emptyRest, type CanvasDoc, type CanvasDocNode } from "@shared/canvas-doc.js";
+import type { CanvasFindRequest } from "@shared/canvas-find.js";
+
+const clientMock = vi.hoisted(() => ({
+  send: vi.fn(),
+  listeners: [] as ((event: unknown) => void)[],
+}));
+
+vi.mock("../client.js", () => ({
+  send: clientMock.send,
+  subscribe: (listener: (event: unknown) => void) => {
+    clientMock.listeners.push(listener);
+    return () => {
+      const index = clientMock.listeners.indexOf(listener);
+      if (index >= 0) clientMock.listeners.splice(index, 1);
+    };
+  },
+}));
+
+import {
+  beginFindAdd,
+  dismissFind,
+  failFindAdd,
+  finishFindAdd,
+  getFindEntries,
+  getFindEntry,
+  moreFind,
+  moveFind,
+  resetFindStore,
+  retryFind,
+  startFind,
+  stopFind,
+  switchFind,
+} from "./find-store.js";
+
+const NOW = "2026-12-22T09:00:00.000Z";
+
+function node(id: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
+  return {
+    id,
+    type: "text",
+    x: 0,
+    y: 0,
+    width: 480,
+    height: 200,
+    text: `## ${id}`,
+    xuegen: {
+      kind: "card",
+      card: { n: 1, total: 1, title: `标题 ${id}`, paragraphs: ["正文"], terms: [] },
+      summary: "小结",
+      source: { material: "m1", section: "s1", title: "第一节" },
+      at: NOW,
+    },
+    ...over,
+  };
+}
+
+function docOf(nodes: CanvasDocNode[] = [node("c1")]): CanvasDoc {
+  const doc = emptyCanvasDoc({ title: "画布", subject: null, now: NOW });
+  return { ...doc, nodes, edges: [], rest: emptyRest() };
+}
+
+function requests(): CanvasFindRequest[] {
+  return clientMock.send.mock.calls
+    .map((call) => call[0] as CanvasFindRequest)
+    .filter((message) => message?.type === "canvas-find");
+}
+
+function reply(requestId: string, payload: Record<string, unknown>): void {
+  for (const listener of [...clientMock.listeners]) {
+    listener({ type: "canvas-find-reply", requestId, ...payload });
+  }
+}
+
+function replyOk(requestId: string, items: unknown[] = [], over: Record<string, unknown> = {}): void {
+  reply(requestId, {
+    ok: true,
+    direction: "article",
+    note: "先看这几篇",
+    items,
+    ...over,
+  });
+}
+
+function item(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    kind: "article",
+    title: `文章 ${id}`,
+    why: "讲得清楚",
+    url: `https://example.com/${id}`,
+    canAdd: true,
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  resetFindStore();
+  clientMock.send.mockReset();
+  clientMock.listeners.length = 0;
+});
+
+describe("find-store", () => {
+  it("starts a find to the right of the card, sends the request, and stores it only in the store", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" });
+    expect(key).toBeTruthy();
+    expect(requests()).toHaveLength(1);
+    expect(requests()[0]).toMatchObject({
+      type: "canvas-find",
+      canvasId: "a",
+      nodeId: "c1",
+      text: "",
+      prefer: "auto",
+      exclude: [],
+    });
+    const entry = getFindEntry(key!);
+    expect(entry).toMatchObject({
+      canvasId: "a",
+      nodeId: "c1",
+      sourceTitle: "标题 c1",
+      status: "pending",
+      x: 504,
+      y: 0,
+      width: 360,
+    });
+  });
+
+  it("keeps the same small card for the same card and does not search again", () => {
+    const first = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" });
+    const second = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" });
+    expect(second).toBe(first);
+    expect(requests()).toHaveLength(1);
+    expect(getFindEntries()).toHaveLength(1);
+  });
+
+  it("stores results and clears pending; stop removes the card and late replies are dropped", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" })!;
+    const requestId = requests()[0]!.requestId;
+    replyOk(requestId, [item("a1")], { direction: "paper", note: "论文也行" });
+    expect(getFindEntry(key)).toMatchObject({
+      status: "ok",
+      direction: "paper",
+      note: "论文也行",
+      items: [expect.objectContaining({ id: "a1" })],
+    });
+
+    const second = startFind({ canvasId: "a", doc: docOf(), nodeId: "c2", text: "", prefer: "auto" })!;
+    const secondRequest = requests()[1]!.requestId;
+    stopFind(second);
+    expect(getFindEntry(second)).toBeUndefined();
+    replyOk(secondRequest, [item("late")]);
+    expect(getFindEntry(second)).toBeUndefined();
+    expect(getFindEntries()).toHaveLength(1);
+  });
+
+  it("moreFind sends the exclude list, appends results, and stops at 9", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" })!;
+    replyOk(requests()[0]!.requestId, [
+      item("a1"),
+      item("a2", { url: "https://example.com/a2", canAdd: false }),
+      item("a3", { url: "https://example.com/a3" }),
+    ]);
+    moreFind(key);
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1]).toMatchObject({
+      text: "",
+      prefer: "article",
+      exclude: ["a1", "https://example.com/a1", "a2", "https://example.com/a2", "a3", "https://example.com/a3"],
+    });
+    replyOk(requests()[1]!.requestId, [item("a4"), item("a5"), item("a6")]);
+    expect(getFindEntry(key)?.items.map((entry) => entry.id)).toEqual(["a1", "a2", "a3", "a4", "a5", "a6"]);
+    moreFind(key);
+    replyOk(requests()[2]!.requestId, [item("a7"), item("a8"), item("a9"), item("a10")]);
+    expect(getFindEntry(key)?.items).toHaveLength(9);
+    moreFind(key);
+    expect(requests()).toHaveLength(3);
+  });
+
+  it("switchFind asks for the other direction and replaces old results", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" })!;
+    replyOk(requests()[0]!.requestId, [item("a1")], { direction: "article" });
+    switchFind(key);
+    expect(requests()[1]).toMatchObject({ prefer: "paper", exclude: [] });
+    replyOk(requests()[1]!.requestId, [item("p1", { kind: "paper", url: "https://example.com/p1" })], {
+      direction: "paper",
+    });
+    expect(getFindEntry(key)).toMatchObject({
+      direction: "paper",
+      items: [expect.objectContaining({ id: "p1" })],
+    });
+    switchFind(key);
+    expect(requests()[2]).toMatchObject({ prefer: "article", exclude: [] });
+  });
+
+  it("records no-key, not-ready and failed, and retries the same request", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" })!;
+    reply(requests()[0]!.requestId, { ok: false, code: "no-key", error: "没有密钥" });
+    expect(getFindEntry(key)).toMatchObject({ status: "no-key" });
+    const second = startFind({ canvasId: "a", doc: docOf(), nodeId: "c2", text: "", prefer: "auto" })!;
+    reply(requests()[1]!.requestId, { ok: false, code: "not-ready", error: "还没接上" });
+    expect(getFindEntry(second)).toMatchObject({ status: "not-ready" });
+    const third = startFind({ canvasId: "a", doc: docOf(), nodeId: "c3", text: "", prefer: "auto" })!;
+    reply(requests()[2]!.requestId, { ok: false, code: "failed", error: "搜索坏了" });
+    expect(getFindEntry(third)).toMatchObject({ status: "failed", error: "搜索坏了" });
+    retryFind(third);
+    expect(requests()).toHaveLength(4);
+    expect(requests()[3]).toMatchObject({ canvasId: "a", nodeId: "c3", text: "", prefer: "auto", exclude: [] });
+  });
+
+  it("moves only in the store and tracks add outcomes", () => {
+    const key = startFind({ canvasId: "a", doc: docOf(), nodeId: "c1", text: "", prefer: "auto" })!;
+    replyOk(requests()[0]!.requestId, [item("a1")]);
+    moveFind(key, 120, 40);
+    expect(getFindEntry(key)).toMatchObject({ x: 120, y: 40 });
+    expect(requests()).toHaveLength(1);
+    expect(beginFindAdd(key, "a1")).toBe(true);
+    expect(beginFindAdd(key, "a1")).toBe(false);
+    expect(getFindEntry(key)?.addStates["a1"]).toEqual({ status: "adding" });
+    failFindAdd(key, "a1", "要付费");
+    expect(getFindEntry(key)?.addStates["a1"]).toEqual({ status: "failed", error: "要付费" });
+    expect(beginFindAdd(key, "a1")).toBe(true);
+    finishFindAdd(key, "a1", "m2");
+    expect(getFindEntry(key)?.addStates["a1"]).toEqual({ status: "added", nodeId: "m2" });
+    expect(beginFindAdd(key, "a1")).toBe(false);
+    dismissFind(key);
+    expect(getFindEntry(key)).toBeUndefined();
+  });
+});

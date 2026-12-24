@@ -25,7 +25,9 @@ export interface MaterialPlaceholder {
   error?: string;
 }
 
-export type MaterialPlaceOutcome = { ok: true } | { ok: false; error: string };
+export type MaterialPlaceOutcome =
+  | { ok: true; nodeId: string }
+  | { ok: false; error: string };
 
 export type MaterialDialogKind = "none" | "shelf" | "url";
 
@@ -44,6 +46,11 @@ export interface MaterialAddController {
   onDrop: (event: ReactDragEvent<HTMLDivElement>) => void;
   placePicks: (picks: MaterialPick[]) => void;
   placeUrl: (source: { url: string }) => Promise<MaterialPlaceOutcome>;
+  placeSourceAt: (
+    source: MaterialSource,
+    title: string,
+    start: CanvasPoint,
+  ) => Promise<MaterialPlaceOutcome>;
 }
 
 function reasonOf(reason: unknown): string {
@@ -142,7 +149,7 @@ export function useCanvasMaterialAdd({
             revealPoint(point);
             reload();
           }
-          return { ok: true as const };
+          return { ok: true as const, nodeId: result.data.nodeId };
         })
         .catch((reason: unknown) => {
           const error = reasonOf(reason);
@@ -222,6 +229,14 @@ export function useCanvasMaterialAdd({
     [centerPoint, obstacles, placeOne],
   );
 
+  const placeSourceAt = useCallback(
+    (source: MaterialSource, title: string, start: CanvasPoint): Promise<MaterialPlaceOutcome> => {
+      const point = placeMaterialPoints(start, 1, obstacles)[0] ?? start;
+      return placeOne(source, title, point, false);
+    },
+    [obstacles, placeOne],
+  );
+
   const onDragOver = useCallback((event: ReactDragEvent<HTMLDivElement>): void => {
     if (!hasFiles(event)) return;
     event.preventDefault();
@@ -285,5 +300,6 @@ export function useCanvasMaterialAdd({
     onDrop,
     placePicks,
     placeUrl,
+    placeSourceAt,
   };
 }

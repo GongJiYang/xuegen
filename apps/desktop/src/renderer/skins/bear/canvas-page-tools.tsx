@@ -93,6 +93,7 @@ export function CanvasPageTools({
   dispatch,
   onRemoveNode,
   onFocusCard,
+  onFindNode,
   linkOrigin,
   linkBadge,
   onRemoveLink,
@@ -112,6 +113,7 @@ export function CanvasPageTools({
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
+  onFindNode?: ((id: string) => void) | undefined;
   linkOrigin: string | null;
   linkBadge: WhyBadgeRect | null;
   onRemoveLink: (id: string) => void;
@@ -135,7 +137,7 @@ export function CanvasPageTools({
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
       if (!(target instanceof Element) || !element.contains(target)) return;
-      if (target.closest("input, textarea, select, [contenteditable], [role='dialog']") !== null) {
+      if (target.closest("input, textarea, select, [contenteditable], [role='dialog'], [data-find-card]") !== null) {
         return;
       }
       event.preventDefault();
@@ -157,7 +159,7 @@ export function CanvasPageTools({
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
       if (!(target instanceof Element) || !element.contains(target)) return;
-      if (target.closest("input, textarea, select, [contenteditable], [role='dialog']") !== null) {
+      if (target.closest("input, textarea, select, [contenteditable], [role='dialog'], [data-find-card]") !== null) {
         return;
       }
       const edge = doc.edges.find((entry) => entry.id === selectedLink);
@@ -247,6 +249,7 @@ export function CanvasPageTools({
           onColor={handleColor}
           onShape={handleShape}
           onRemove={handleRemove}
+          onFind={onFindNode === undefined ? undefined : () => onFindNode(selected)}
           anchor={nodeAnchor}
         />
       )}

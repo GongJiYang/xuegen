@@ -44,6 +44,7 @@ export function CanvasPageLayers({
   dispatch,
   onRemoveNode,
   onFocusCard,
+  onFindNode,
   linkOrigin,
   linkBadge,
   onRemoveLink,
@@ -83,6 +84,7 @@ export function CanvasPageLayers({
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
+  onFindNode: (id: string) => void;
   linkOrigin: string | null;
   linkBadge: WhyBadgeRect | null;
   onRemoveLink: (id: string) => void;
@@ -134,6 +136,7 @@ export function CanvasPageLayers({
         dispatch={dispatch}
         onRemoveNode={onRemoveNode}
         onFocusCard={onFocusCard}
+        onFindNode={onFindNode}
         linkOrigin={linkOrigin}
         linkBadge={linkBadge}
         onRemoveLink={onRemoveLink}
@@ -167,6 +170,7 @@ export function CanvasPageLayers({
           context={ask.context}
           onClearContext={ask.onClearContext}
           onSend={ask.onSend}
+          onFind={ask.onFind}
           focusRequest={ask.focusRequest}
           onHeight={onAskBoxHeight}
         />

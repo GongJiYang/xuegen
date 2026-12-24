@@ -2,6 +2,7 @@ import type { CSSProperties, JSX } from "react";
 import { CANVAS_COLORS, type CanvasColor, type CanvasNote, type NoteShape } from "@shared/lesson-canvas.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import { findStrings } from "../../core/canvas/find-strings.js";
 
 export interface CanvasNodeToolAnchor {
   left: number;
@@ -20,6 +21,7 @@ export function CanvasNodeTool({
   onRemove,
   onAddChild,
   onUnpin,
+  onFind,
   anchor,
 }: {
   node: CanvasNodeToolNode;
@@ -31,6 +33,7 @@ export function CanvasNodeTool({
   onRemove?: () => void;
   onAddChild?: () => void;
   onUnpin?: () => void;
+  onFind?: (() => void) | undefined;
   anchor: CanvasNodeToolAnchor;
 }): JSX.Element | null {
   if (node.kind === "root") return null;
@@ -99,11 +102,22 @@ export function CanvasNodeTool({
     ]);
   }
   if ((page || node.kind !== "card") && onRemove !== undefined) {
-    groups.push([
+    const actions: JSX.Element[] = [];
+    const findable =
+      node.kind === "card" || node.kind === "answer" || node.kind === "note" || node.kind === "material";
+    if (page && onFind !== undefined && findable) {
+      actions.push(
+        <button key="find" type="button" className="bear-float-btn" onClick={onFind}>
+          {findStrings.action}
+        </button>,
+      );
+    }
+    actions.push(
       <button key="remove" type="button" className="bear-float-btn" onClick={onRemove}>
         {canvasStrings.remove}
       </button>,
-    ]);
+    );
+    groups.push(actions);
   }
   const content: JSX.Element[] = [];
   groups.forEach((group, index) => {
