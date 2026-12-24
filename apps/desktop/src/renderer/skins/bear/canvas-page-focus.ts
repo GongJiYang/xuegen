@@ -51,6 +51,14 @@ export function useCanvasPageFocusCard({
       const node = docRef.current.nodes.find((entry) => entry.id === id);
       if (node === undefined) return false;
       if (!farRef.current && node.xuegen.kind === "note") return false;
+      if (
+        node.xuegen.kind === "concept" ||
+        node.xuegen.kind === "card" ||
+        node.xuegen.kind === "answer" ||
+        node.xuegen.kind === "material"
+      ) {
+        window.getSelection()?.removeAllRanges();
+      }
       focusCard(id);
       return true;
     },

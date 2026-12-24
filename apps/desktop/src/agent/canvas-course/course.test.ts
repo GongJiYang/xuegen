@@ -244,7 +244,7 @@ describe("layoutCourseCards", () => {
     });
     const headings = layout.nodes.filter((node) => node.xuegen.kind === "note");
     const conceptNodes = layout.nodes.filter((node) => node.xuegen.kind === "concept");
-    expect(headings[0]).toMatchObject({ text: "总览", xuegen: { kind: "note", shape: "pill" } });
+    expect(headings[0]).toMatchObject({ text: "总览", width: 480, xuegen: { kind: "note", shape: "pill" } });
     expect(headings[0]?.x).toBe(320 + 160);
     expect(conceptNodes.every((node) => node.width === 480 && node.height === 260)).toBe(true);
     const ch3 = headings.find((node) => node.text === "Ch3 · Light");

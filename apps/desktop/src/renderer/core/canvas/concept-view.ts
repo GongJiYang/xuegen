@@ -70,8 +70,38 @@ export function conceptDefinitionFromMarkdown(markdown: string): string {
   return block.join("\n").trim();
 }
 
+const QUOTE_LINE_RE = /^\s*>/;
+const QUOTE_MARK_RE = /^\s*>\s?/;
+
+const WIKILINK_ANY_RE = /\[\[([^\]|\n]+?)(?:\|[^\]\n]+?)?\]\]/g;
+
+function isCourseSourceQuote(lines: readonly string[]): boolean {
+  const body = lines.map((line) => line.replace(QUOTE_MARK_RE, "")).join("\n");
+  const links = [...body.matchAll(WIKILINK_ANY_RE)];
+  if (links.length === 0) return false;
+  const courseLinks = links.filter((match) => {
+    const target = (match[1] ?? "").trim().replace(/^\/+/, "");
+    return target.startsWith("courses/") || target.startsWith("wiki/courses/");
+  });
+  if (courseLinks.length !== links.length) return false;
+  const leftover = body.replace(WIKILINK_ANY_RE, "").replace(/\s+/g, "");
+  return leftover.length <= 16;
+}
+
 export function conceptBody(markdown: string): string {
-  return conceptBodyFromMarkdown(markdown);
+  const text = conceptBodyFromMarkdown(markdown);
+  const lines = text.split("\n");
+  let removeThrough = 0;
+  let index = 0;
+  while (index < lines.length) {
+    while (index < lines.length && (lines[index] ?? "").trim() === "") index += 1;
+    if (index >= lines.length || !QUOTE_LINE_RE.test(lines[index] ?? "")) break;
+    const start = index;
+    while (index < lines.length && QUOTE_LINE_RE.test(lines[index] ?? "")) index += 1;
+    if (!isCourseSourceQuote(lines.slice(start, index))) break;
+    removeThrough = index;
+  }
+  return lines.slice(removeThrough).join("\n").trim();
 }
 
 export function normalizeConceptTarget(target: string): string {
@@ -205,17 +235,25 @@ export function conceptSessionFile(
 ): string | null {
   const concept = conceptOf(node);
   if (concept === null) return null;
-  const hasLesson = concept.lesson !== null && concept.lesson.trim() !== "";
-  const hasDate = concept.lessonDate !== null && concept.lessonDate.trim() !== "";
-  if (!hasLesson && !hasDate) return null;
+  const lesson = concept.lesson?.trim() ?? "";
+  const date = concept.lessonDate?.trim() ?? "";
+  if (date !== "") {
+    let latest: string | null = null;
+    for (const group of groups) {
+      if (group.date !== date) continue;
+      for (const row of group.rows) {
+        if (row.kind !== "course" || row.slug !== concept.course) continue;
+        latest ??= row.file;
+        if (lesson !== "" && lessonOfSessionRow(row.title) === lesson) return row.file;
+      }
+    }
+    return latest;
+  }
+  if (lesson === "") return null;
   for (const group of groups) {
     for (const row of group.rows) {
       if (row.kind !== "course" || row.slug !== concept.course) continue;
-      if (hasLesson) {
-        if (lessonOfSessionRow(row.title) !== concept.lesson?.trim()) continue;
-      } else if (group.date !== concept.lessonDate?.trim()) {
-        continue;
-      }
+      if (lessonOfSessionRow(row.title) !== lesson) continue;
       return row.file;
     }
   }

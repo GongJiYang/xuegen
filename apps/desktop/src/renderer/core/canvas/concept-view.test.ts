@@ -111,6 +111,50 @@ describe("concept metadata and page text", () => {
     expect(conceptBody(md)).toBe("## Definition\n定义。");
   });
 
+  it("drops leading source quote blocks with course links but keeps ordinary quotes", () => {
+    const course = [
+      "# 甲",
+      "",
+      "> 课程：[[courses/discrete-math-epp]] D1",
+      "",
+      "## Definition",
+      "",
+      "定义。",
+    ].join("\n");
+    expect(conceptBody(course)).toBe("## Definition\n\n定义。");
+    const source = [
+      "# 甲",
+      "",
+      "> 来源课程：[[courses/discrete-math-epp|离散数学]] D1",
+      "",
+      "## Definition",
+      "",
+      "定义。",
+    ].join("\n");
+    expect(conceptBody(source)).toBe("## Definition\n\n定义。");
+    const ordinary = [
+      "# 甲",
+      "",
+      "> 注意：这一段是重点。",
+      "",
+      "## Definition",
+      "",
+      "定义。",
+    ].join("\n");
+    expect(conceptBody(ordinary)).toBe("> 注意：这一段是重点。\n\n## Definition\n\n定义。");
+    const mixed = [
+      "# 甲",
+      "",
+      "> 课程：[[courses/discrete-math-epp]] D1",
+      "> 这一整段还讲了很多别的内容，不只是来源。",
+      "",
+      "## Definition",
+      "",
+      "定义。",
+    ].join("\n");
+    expect(conceptBody(mixed)).toContain("> 课程：[[courses/discrete-math-epp]] D1");
+  });
+
   it("recognizes concept nodes only when valid", () => {
     const valid = concept("k", "wiki/knowledge/concepts/d/010.md");
     expect(conceptOf(valid)?.title).toBe("k");
@@ -203,27 +247,46 @@ describe("concept tones and material catalog", () => {
 describe("concept session lookup", () => {
   const groups: SessionGroup[] = [
     {
-      date: "2026-12-02",
-      label: "12-02",
+      date: "2026-11-14",
+      label: "11-14",
       rows: [
-        { file: "newer.md", time: "10:00", kind: "course", slug: "demo", tag: "演示", title: "D5 新的", question: null, count: 1, current: false },
-        { file: "other.md", time: "09:00", kind: "course", slug: "other", tag: "别的", title: "D5 别的", question: null, count: 1, current: false },
+        { file: "11-14-d2.md", time: "10:00", kind: "course", slug: "demo", tag: "演示", title: "D2 集合", question: null, count: 1, current: false },
+        { file: "11-14-d3.md", time: "09:00", kind: "course", slug: "demo", tag: "演示", title: "D3 函数", question: null, count: 1, current: false },
+        { file: "11-14-other.md", time: "08:00", kind: "course", slug: "other", tag: "别的", title: "D2 别的", question: null, count: 1, current: false },
       ],
     },
     {
-      date: "2026-12-01",
-      label: "12-01",
+      date: "2026-11-13",
+      label: "11-13",
       rows: [
-        { file: "older.md", time: "10:00", kind: "course", slug: "demo", tag: "演示", title: "D5 旧的", question: null, count: 1, current: false },
-        { file: "d4.md", time: "09:00", kind: "course", slug: "demo", tag: "演示", title: "D4", question: null, count: 1, current: false },
+        { file: "11-13-d1.md", time: "10:00", kind: "course", slug: "demo", tag: "演示", title: "D1 逻辑", question: null, count: 1, current: false },
+        { file: "11-13-d2-old.md", time: "09:00", kind: "course", slug: "demo", tag: "演示", title: "D2 旧的", question: null, count: 1, current: false },
       ],
     },
   ];
 
-  it("finds the latest session by course + lesson, else by course + date", () => {
-    expect(conceptSessionFile(concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", lesson: "D5", lessonDate: "2026-12-01" }), groups)).toBe("newer.md");
-    expect(conceptSessionFile(concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", lesson: "D4", lessonDate: "2026-12-02" }), groups)).toBe("d4.md");
-    expect(conceptSessionFile(concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", lesson: null, lessonDate: "2026-12-01" }), groups)).toBe("older.md");
-    expect(conceptSessionFile(concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", lesson: "D9", lessonDate: "2026-12-01" }), groups)).toBeNull();
+  it("matches by date first, uses lesson on the same day, and never falls back to lesson across dates", () => {
+    const on = (over: Partial<ConceptXuegen>) =>
+      concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", ...over });
+    expect(conceptSessionFile(on({ lesson: "D1", lessonDate: "2026-11-12" }), groups)).toBeNull();
+    expect(conceptSessionFile(on({ lesson: "D2", lessonDate: "2026-11-14" }), groups)).toBe("11-14-d2.md");
+    expect(conceptSessionFile(on({ lesson: "D3", lessonDate: "2026-11-14" }), groups)).toBe("11-14-d3.md");
+    expect(conceptSessionFile(on({ lesson: "D1", lessonDate: "2026-11-13" }), groups)).toBe("11-13-d1.md");
+  });
+
+  it("falls back to the latest session that day when the lesson is still ambiguous", () => {
+    const on = (over: Partial<ConceptXuegen>) =>
+      concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", ...over });
+    expect(conceptSessionFile(on({ lesson: "D9", lessonDate: "2026-11-14" }), groups)).toBe("11-14-d2.md");
+    expect(conceptSessionFile(on({ lesson: null, lessonDate: "2026-11-14" }), groups)).toBe("11-14-d2.md");
+  });
+
+  it("only matches by lesson when lessonDate is empty", () => {
+    const on = (over: Partial<ConceptXuegen>) =>
+      concept("k", "wiki/knowledge/concepts/d/010.md", { course: "demo", ...over });
+    expect(conceptSessionFile(on({ lesson: "D2", lessonDate: null }), groups)).toBe("11-14-d2.md");
+    expect(conceptSessionFile(on({ lesson: "D2", lessonDate: " " }), groups)).toBe("11-14-d2.md");
+    expect(conceptSessionFile(on({ lesson: "D9", lessonDate: null }), groups)).toBeNull();
+    expect(conceptSessionFile(on({ lesson: null, lessonDate: null }), groups)).toBeNull();
   });
 });

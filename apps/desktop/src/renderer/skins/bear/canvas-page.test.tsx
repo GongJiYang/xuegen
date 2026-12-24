@@ -413,6 +413,17 @@ describe("CanvasPage 基本", () => {
     expect(head?.textContent).not.toContain("节点");
   });
 
+  it("组标题胶囊笔记和概念卡一样宽 480，旧文件里存的 220 也按 480 显示", async () => {
+    docs.set("a", makeDoc("", [
+      node("h1", { text: "Ch1 · 集合", width: 220, xuegen: { kind: "note", shape: "pill" } }),
+    ]));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("Ch1 · 集合");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="h1"]')!;
+    expect(slot.style.width).toBe("480px");
+    expect(slot.querySelector<HTMLElement>(".bear-node-head")?.textContent).toBe("×");
+  });
+
   it("其它 kind 渲染为只读节点：text 用 Markdown，file / url 显示文件名和网址", async () => {
     docs.set("a", makeDoc("", [
       node("m1", { type: "text", text: "**重点**", xuegen: { kind: "card" } }),

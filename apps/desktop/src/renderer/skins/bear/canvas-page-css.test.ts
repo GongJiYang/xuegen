@@ -101,6 +101,16 @@ describe("canvas page visual rules", () => {
     expect(decl(def, "-webkit-line-clamp")).toBe("4");
     expect(decl(def, "overflow")).toBe("hidden");
   });
+
+  it("lets pill notes fill their slot and keeps their near text left aligned on one line", () => {
+    const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]';
+    expect(ruleBody(pill)).not.toContain("width:");
+    const head = `${pill} .bear-node-head`;
+    expect(decl(head, "justify-content")).toBe("flex-end");
+    const text = `${pill} .bear-node-text`;
+    expect(decl(text, "text-align")).toBe("left");
+    expect(decl(text, "white-space")).toBe("nowrap");
+  });
 });
 
 describe("canvas page far zoom rules", () => {

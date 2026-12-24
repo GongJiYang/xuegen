@@ -138,7 +138,7 @@ function ConceptNodeView({
           </div>
         ) : (
           <>
-            {!far && definition !== "" && (
+            {!far && !open && definition !== "" && (
               <div className="bear-lesson-p bear-concept-def">
                 <Markdown markdown={definition} />
               </div>

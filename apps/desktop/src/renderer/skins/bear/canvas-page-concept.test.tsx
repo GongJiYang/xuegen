@@ -368,4 +368,128 @@ describe("CanvasPage concept cards", () => {
       expect(container.querySelector(".bear-canvas")).toBeTruthy();
     });
   });
+
+  it("finds the lesson conversation by date and hides the link when that date has no session", async () => {
+    const realGroups: SessionGroup[] = [
+      {
+        date: "2026-11-14",
+        label: "11-14",
+        rows: [
+          { file: "2026-11-14-01.jsonl", time: "10:00", kind: "course", slug: "demo", tag: "演示", title: "D2 集合", question: null, count: 1, current: false },
+        ],
+      },
+    ];
+    wiki.set(P1, ["# D1 概念", "", "## Definition", "", "D1 定义。"].join("\n"));
+    wiki.set(P2, ["# D2 概念", "", "## Definition", "", "D2 定义。"].join("\n"));
+    docs.set("c1", makeDoc([
+      concept("d1", P1, "D1 概念", { lesson: "D1", lessonDate: "2026-11-12" }),
+      concept("d2", P2, "D2 概念", { lesson: "D2", lessonDate: "2026-11-14" }),
+    ]));
+    const { container, onOpenSession } = renderPage({ sessionGroups: realGroups });
+    await screen.findByText("D1 概念");
+    await screen.findByText("D2 概念");
+    const d1 = container.querySelector<HTMLElement>('[data-node-slot="d1"]')!;
+    const d2 = container.querySelector<HTMLElement>('[data-node-slot="d2"]')!;
+    expect(within(d1).queryByRole("button", { name: conceptStrings.openLessonSession })).toBeNull();
+    fireEvent.click(within(d2).getByRole("button", { name: conceptStrings.openLessonSession }));
+    expect(onOpenSession).toHaveBeenCalledWith("2026-11-14-01.jsonl");
+  });
+
+  it("Esc closes the related menu without deselecting the card; a second Esc deselects", async () => {
+    const { container } = renderPage();
+    await screen.findByText("甲概念");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node-head')!);
+    const trigger = await screen.findByRole("button", { name: conceptStrings.related(1) });
+    fireEvent.click(trigger);
+    const menu = container.querySelector<HTMLElement>(".bear-menu")!;
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(container.querySelector(".bear-menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(container.querySelector('.bear-node[data-node="a"]')?.hasAttribute("data-selected")).toBe(true);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(container.querySelector('.bear-node[data-node="a"]')?.hasAttribute("data-selected")).toBe(false);
+  });
+
+  it("clears the double-click selection when zooming concept, lesson, answer and material cards", async () => {
+    const lesson: CanvasDocNode = {
+      id: "c1",
+      type: "text",
+      x: 480,
+      y: 300,
+      width: 480,
+      height: 200,
+      text: "## 讲解卡",
+      xuegen: {
+        kind: "card",
+        card: { n: 1, total: 1, title: "讲解卡", paragraphs: ["讲解正文。"], terms: [] },
+        summary: "讲解小结",
+        source: { material: "m1", section: "s1", title: "§1.1" },
+        at: NOW,
+      },
+    };
+    const answer: CanvasDocNode = {
+      id: "ans",
+      type: "text",
+      x: 1000,
+      y: 300,
+      width: 340,
+      height: 200,
+      text: "## 回答卡",
+      xuegen: {
+        kind: "answer",
+        answer: { question: "为什么？", title: "回答卡", paragraphs: ["回答正文。"] },
+        summary: "回答小结",
+        source: { node: "c1" },
+        at: NOW,
+      },
+    };
+    docs.set("c1", makeDoc([material(), concept("a", P1, "甲概念"), lesson, answer]));
+    const { container } = renderPage();
+    await screen.findByText("甲概念");
+    const selectWithin = (root: Element): void => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const textNode = walker.nextNode() as Text;
+      const range = document.createRange();
+      range.setStart(textNode, 0);
+      range.setEnd(textNode, Math.min(2, textNode.textContent?.length ?? 0));
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    for (const id of ["m1", "a", "c1", "ans"]) {
+      const node = container.querySelector<HTMLElement>(`[data-node-slot="${id}"] .bear-node`)!;
+      selectWithin(node);
+      expect(window.getSelection()?.toString()).not.toBe("");
+      fireEvent.doubleClick(node, { clientX: 100, clientY: 100 });
+      expect(window.getSelection()?.toString()).toBe("");
+    }
+  });
+
+  it("keeps drag and triple-click selections on a card", async () => {
+    docs.set("c1", makeDoc([concept("a", P1, "甲概念")]));
+    const { container } = renderPage();
+    await screen.findByText("甲定义。");
+    const node = container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node')!;
+    const selectWithin = (): void => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const textNode = walker.nextNode() as Text;
+      const range = document.createRange();
+      range.setStart(textNode, 0);
+      range.setEnd(textNode, Math.min(2, textNode.textContent?.length ?? 0));
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    selectWithin();
+    fireEvent.pointerDown(node, { button: 0, pointerId: 11, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(node, { pointerId: 11, clientX: 60, clientY: 10 });
+    fireEvent.pointerUp(node, { pointerId: 11, clientX: 60, clientY: 10 });
+    expect(window.getSelection()?.toString()).not.toBe("");
+    fireEvent.doubleClick(node, { clientX: 10, clientY: 10 });
+    expect(window.getSelection()?.toString()).toBe("");
+    selectWithin();
+    fireEvent.click(node, { detail: 3 });
+    fireEvent.mouseUp(node, { detail: 3 });
+    expect(window.getSelection()?.toString()).not.toBe("");
+  });
 });

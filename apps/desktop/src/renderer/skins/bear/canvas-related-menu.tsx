@@ -101,6 +101,7 @@ export function CanvasRelatedMenu({
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       close();
       return;
     }
@@ -143,6 +144,12 @@ export function CanvasRelatedMenu({
           setOpen((value) => !value);
         }}
         onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+            return;
+          }
           if (event.key !== "ArrowDown") return;
           event.preventDefault();
           setActive(0);

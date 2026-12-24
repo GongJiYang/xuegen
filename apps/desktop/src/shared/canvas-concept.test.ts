@@ -228,6 +228,21 @@ describe("concept helpers", () => {
     expect(conceptBodyFromMarkdown("# 标题\n\n" + "字".repeat(7000))).toHaveLength(6000);
   });
 
+  it("keeps the course source quote for asking text", () => {
+    const text = [
+      "# 标题",
+      "",
+      "> 课程：[[courses/discrete-math-epp]] D1",
+      "",
+      "## Definition",
+      "",
+      "定义正文。",
+    ].join("\n");
+    expect(conceptBodyFromMarkdown(text)).toBe(
+      "> 课程：[[courses/discrete-math-epp]] D1\n\n## Definition\n\n定义正文。",
+    );
+  });
+
   it("parses page labels with multiple ranges", () => {
     expect(parsePagesLabel("pp.10–12、386、410")).toEqual([
       { from: 10, to: 12 },

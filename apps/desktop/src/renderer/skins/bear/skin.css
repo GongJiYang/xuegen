@@ -6086,7 +6086,6 @@
 }
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"] {
   border-radius: var(--r-pill);
-  width: 220px;
 }
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]::before,
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="sticky"]::before {
@@ -6096,12 +6095,14 @@
   display: none;
 }
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-head {
-  padding: 8px 18px 0;
+  padding: 8px 14px 0;
+  justify-content: flex-end;
 }
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"] .bear-node-text {
   width: calc(100% - 40px);
   margin: 0 20px 10px;
-  text-align: center;
+  text-align: left;
+  white-space: nowrap;
   font-weight: 600;
 }
 [data-skin="bear"] .bear-node[data-kind="note"][data-shape="sticky"] {

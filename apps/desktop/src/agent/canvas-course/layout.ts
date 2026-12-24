@@ -10,7 +10,7 @@ export const COURSE_CARD_GAP = 48;
 export const COURSE_COLUMN_GAP = 96;
 export const COURSE_GROUP_GAP = 160;
 export const COURSE_COLUMNS_PER_GROUP = 4;
-export const COURSE_HEADING_WIDTH = 220;
+export const COURSE_HEADING_WIDTH = CONCEPT_WIDTH;
 export const COURSE_HEADING_HEIGHT = 80;
 
 export interface MaterialRect {

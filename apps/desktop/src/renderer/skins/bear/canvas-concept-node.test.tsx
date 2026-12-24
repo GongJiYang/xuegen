@@ -101,7 +101,38 @@ describe("ConceptNode", () => {
     expect(await screen.findByText(/正文里的/)).toBeTruthy();
     expect(expanded.container.querySelector("a.xg-wikilink")?.textContent).toBe("乙概念");
     expect(expanded.container.querySelector(".bear-concept-body")?.textContent).toContain("How It Works");
+    expect(expanded.container.querySelector(".bear-concept-def")).toBeNull();
+    expect(expanded.container.querySelector(".bear-concept-body")?.textContent).toContain("新定义。");
     fireEvent.click(screen.getByRole("button", { name: conceptStrings.collapse }));
+  });
+
+  it("hides the leading course source quote in the expanded body while keeping the definition once", async () => {
+    clientMock.data.mockResolvedValue(
+      page(
+        [
+          "# 新标题",
+          "",
+          "> 来源课程：[[courses/discrete-math-epp|离散数学]] D1",
+          "",
+          "## Definition",
+          "",
+          "新定义。",
+          "",
+          "## How It Works",
+          "",
+          "正文。",
+        ].join("\n"),
+      ),
+    );
+    const { container } = renderNode({
+      node: { ...node(), xuegen: { ...node().xuegen, open: true } },
+    });
+    expect(await screen.findByText("正文。")).toBeTruthy();
+    expect(container.querySelector(".bear-concept-def")).toBeNull();
+    const body = container.querySelector(".bear-concept-body")?.textContent ?? "";
+    expect(body).toContain("新定义。");
+    expect(body).not.toContain("来源课程");
+    expect(body).not.toContain("courses/");
   });
 
   it("missing page shows the message and remove button, without crashing", async () => {
@@ -179,14 +210,16 @@ describe("ConceptNode", () => {
       </VaultReloadProvider>,
     );
     expect(await screen.findByText("标题1")).toBeTruthy();
-    expect(container.querySelector(".bear-concept-def")?.textContent).toContain("定义1。");
+    expect(container.querySelector(".bear-concept-def")).toBeNull();
+    expect(container.querySelector(".bear-concept-body")?.textContent).toContain("定义1。");
     expect(container.querySelector(".bear-concept-body")?.textContent).toContain("正文1");
     await act(async () => {
       container.querySelector<HTMLButtonElement>(".reload-vault")?.click();
       await Promise.resolve();
     });
     expect(await screen.findByText("标题2")).toBeTruthy();
-    expect(container.querySelector(".bear-concept-def")?.textContent).toContain("定义2。");
+    expect(container.querySelector(".bear-concept-def")).toBeNull();
+    expect(container.querySelector(".bear-concept-body")?.textContent).toContain("定义2。");
     expect(container.querySelector(".bear-concept-body")?.textContent).toContain("正文2");
   });
 });

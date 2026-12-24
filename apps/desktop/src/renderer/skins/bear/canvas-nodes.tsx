@@ -222,6 +222,16 @@ export function NoteNode({
   label?: string;
   far?: boolean;
 }): JSX.Element {
+  const removeButton = (
+    <button
+      type="button"
+      className="bear-node-x"
+      aria-label={canvasStrings.remove}
+      onClick={onRemove}
+    >
+      ×
+    </button>
+  );
   return (
     <NodeFrame
       id={note.id}
@@ -231,18 +241,15 @@ export function NoteNode({
       selected={selected}
       title={far ? canvasStrings.zoomCardTitle : undefined}
       head={
-        <>
-          <span className="bear-node-dot" aria-hidden="true" />
-          <span>{label ?? (note.parent !== null ? canvasStrings.note : canvasStrings.node)}</span>
-          <button
-            type="button"
-            className="bear-node-x"
-            aria-label={canvasStrings.remove}
-            onClick={onRemove}
-          >
-            ×
-          </button>
-        </>
+        note.shape === "pill" ? (
+          removeButton
+        ) : (
+          <>
+            <span className="bear-node-dot" aria-hidden="true" />
+            <span>{label ?? (note.parent !== null ? canvasStrings.note : canvasStrings.node)}</span>
+            {removeButton}
+          </>
+        )
       }
     >
       {note.quote !== null && note.quote !== "" && (
@@ -257,6 +264,7 @@ export function NoteNode({
         className="bear-node-text"
         placeholder={canvasStrings.notePlaceholder}
         rows={1}
+        wrap={note.shape === "pill" ? "off" : undefined}
         value={note.text}
         onChange={(event) => onText(event.target.value)}
         onInput={(event) => {

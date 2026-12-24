@@ -1,6 +1,7 @@
 import { memo, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import { answerXuegenFrom } from "@shared/canvas-ask.js";
+import { CONCEPT_WIDTH } from "@shared/canvas-concept.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import type { MaterialKind } from "../../core/canvas/material-view.js";
@@ -140,7 +141,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
       id={node.id}
       left={node.x}
       top={node.y}
-      width={node.width}
+      width={note?.shape === "pill" ? CONCEPT_WIDTH : node.width}
       hidden={hidden}
       selected={selected}
       moving={moving}
