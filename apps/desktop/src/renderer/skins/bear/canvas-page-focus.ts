@@ -59,3 +59,30 @@ export function useCanvasPageFocusCard({
 
   return { focusCard, onCardDoubleClick };
 }
+
+export function useCanvasPageFocusTextarea({
+  focusTextarea,
+  setFocusTextarea,
+  doc,
+  sizes,
+  viewportRef,
+}: {
+  focusTextarea: string | null;
+  setFocusTextarea: (id: string | null) => void;
+  doc: CanvasDoc;
+  sizes: ReadonlyMap<string, CanvasSize>;
+  viewportRef: RefObject<HTMLDivElement | null>;
+}): void {
+  useEffect(() => {
+    if (focusTextarea === null) return;
+    const slot = viewportRef.current?.querySelector(`[data-node-slot="${focusTextarea}"]`);
+    const area = slot?.querySelector("textarea");
+    if (!(area instanceof HTMLTextAreaElement)) return;
+    area.focus({ preventScroll: true });
+    if (document.activeElement === area) {
+      const end = area.value.length;
+      area.setSelectionRange(end, end);
+      setFocusTextarea(null);
+    }
+  }, [focusTextarea, doc, sizes, viewportRef, setFocusTextarea]);
+}

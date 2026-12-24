@@ -147,7 +147,7 @@ export function useCanvasPointer({
     if (isInteractiveTarget(target)) return;
     if (
       target.closest(
-        ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-page-title, .bear-canvas-toast, .bear-canvas-handle, .bear-canvas-edge-hit",
+        ".bear-canvas-tools, .bear-canvas-outline, .bear-article-stack, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-ending, .bear-canvas-float, .bear-canvas-page-title, .bear-canvas-toast, .bear-canvas-handle, .bear-canvas-edge-hit, .bear-canvas-ask, .bear-canvas-back, .bear-canvas-sel-float, .bear-answer-skeleton",
       ) !== null
     ) {
       return;

@@ -22,6 +22,8 @@
 - `sandbox/`：bash 命令的系统沙盒（阶段 4a，见 `sandbox/README.md`）。`session.ts` 在 macOS 上创建 runner 传给 guard；`XUEGEN_SANDBOX=off` 时整个不建。
 - `tools/`：专用工具。`run-script.ts` 是共用的「在应用自己的 Node 里跑 `skills/` 脚本」子进程封装。`course-close-tool.ts` 的 `course_close`（阶段 3c）在 agent 进程里用 `ELECTRON_RUN_AS_NODE=1` 子进程调 `skills/course/course-close.mjs`，不经 bash；谁可用、收哪门课由 guard 判（`guard/README.md`「专用工具」）。`course-plan-tool.ts` 的 `course_plan`（阶段 4a）照同一模式调 `course-state.mjs` / `course-schedule.mjs` / `render-board.mjs`，只有总控会话能用。`calendar-write-tool.ts` 的 `calendar_write`（阶段 4a）调 `skills/calendar/calendar.mjs write`，任何会话都能记日历笔记（正文为空即删除）。
 - `canvas-teach/`：画布讲课（见 `canvas-teach/README.md`）。`canvas-teach` 请求每张卡单独一次模型调用，程序把卡、连线和小节进度写进画布文件；同小节请求合并、全局最多 2 次模型调用。
+- `canvas/`：画布共用件（读原文、JSON/LaTeX 修复、文字规整、并发上限、连线卡、节点小工具）。
+- `canvas-ask/`：画布提问（见 `canvas-ask/README.md`）；`canvas-grade/`：画布答「想一想」（见 `canvas-grade/README.md`）。
 - `smoke.ts`：集成冒烟，不发模型请求。
 
 会话编号（`sessionId`）：agent 发出的每条消息都带它（`SessionStatePayload` 里也有），main 原样转发给 renderer。`prompt` / `abort` / `compact` / `retract` 四条「作用于当前会话」的请求可带目标 `sessionId`，与 agent 当前会话对不上即在 `turn.ts` 里丢弃并回 `error`（不碰会话），防止切换会话间隙的旧请求落到新会话上；不带编号照常执行。renderer 在收到 `ready` / `state` 时立即更新自己记的编号（不只靠 effect），所以切换会话后的第一条请求带的是新编号；收到的消息暂不按 `sessionId` 过滤，路由留给路线阶段 4 的多进程。

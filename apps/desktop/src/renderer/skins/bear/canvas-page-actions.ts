@@ -75,7 +75,9 @@ export function useCanvasPageActions({
     if (patch === null) return;
     const node = docRef.current.nodes.find((entry) => entry.id === id);
     const marked =
-      node !== undefined && node.xuegen.kind === "card" && node.xuegen.moved !== true
+      node !== undefined &&
+      (node.xuegen.kind === "card" || node.xuegen.kind === "answer") &&
+      node.xuegen.moved !== true
         ? {
             ...patch,
             setNodes: (patch.setNodes ?? []).map((fields, index) =>

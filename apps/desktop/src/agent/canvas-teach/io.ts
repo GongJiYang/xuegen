@@ -5,7 +5,7 @@ import { patchCanvas, readCanvas } from "../canvas-store.js";
 import { sessionComplete } from "../exercise-complete.js";
 import { readLearningSettings } from "../session.js";
 import type { RunExecFile } from "../tools/run-script.js";
-import { readSectionText } from "./read-section.js";
+import { readSectionText } from "../canvas/read-section.js";
 import type { CanvasTeachDeps } from "./run.js";
 
 export interface CanvasTeachIoOptions {

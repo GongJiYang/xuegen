@@ -26,7 +26,11 @@ export interface CanvasInsets {
 }
 
 export const REVEAL_INSETS: CanvasInsets = { top: 64, right: 24, bottom: 140, left: 24 };
-export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom: 48, left: 32 };
+export const CANVAS_PAGE_FIT_INSETS: CanvasInsets = { top: 72, right: 32, bottom: 120, left: 32 };
+export const CANVAS_PAGE_TOP_INSET = 56;
+export const CANVAS_PAGE_SIDE_INSET = 24;
+export const CANVAS_PAGE_ASK_GAP = 16;
+export const CANVAS_PAGE_ASK_BOTTOM = 16;
 
 export const SCALE_MIN = 0.3;
 export const CANVAS_PAGE_SCALE_MIN = 0.1;
@@ -106,6 +110,27 @@ export function reveal(
   const dy = revealAxis(top, rect.h * view.scale, viewport.h, insets.top, insets.bottom);
   if (dx === 0 && dy === 0) return view;
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
+}
+
+export function canvasPageVisibleInsets(askBoxHeight: number): CanvasInsets {
+  return {
+    top: CANVAS_PAGE_TOP_INSET,
+    right: CANVAS_PAGE_SIDE_INSET,
+    bottom: Math.max(0, askBoxHeight) + CANVAS_PAGE_ASK_BOTTOM + CANVAS_PAGE_ASK_GAP,
+    left: CANVAS_PAGE_SIDE_INSET,
+  };
+}
+
+export function revealVertical(
+  view: CanvasView,
+  rect: CanvasRect,
+  viewport: CanvasSize,
+  insets: CanvasInsets,
+): CanvasView {
+  const top = rect.y * view.scale + view.y;
+  const dy = revealAxis(top, rect.h * view.scale, viewport.h, insets.top, insets.bottom);
+  if (dy === 0) return view;
+  return { x: view.x, y: view.y + dy, scale: view.scale };
 }
 
 export function boundsOf(rects: readonly CanvasRect[]): CanvasRect | null {

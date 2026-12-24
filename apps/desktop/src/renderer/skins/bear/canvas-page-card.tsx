@@ -1,5 +1,6 @@
 import { memo, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
+import { answerXuegenFrom } from "@shared/canvas-ask.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import { pageNoteOf } from "../../core/canvas/page-model.js";
@@ -13,6 +14,7 @@ import {
 import { MaterialNode, type MaterialSplitOutcome } from "./material-node.js";
 import type { MaterialListStore } from "./material-sections.js";
 import { LessonNode } from "./canvas-lesson-node.js";
+import { AnswerNode } from "./canvas-answer-node.js";
 import { NoteNode } from "./canvas-nodes.js";
 import { ReadOnlyNode } from "./canvas-page-nodes.js";
 import { NodeSlot } from "./canvas-view-parts.js";
@@ -46,6 +48,8 @@ export interface CanvasPageCardProps {
   onTeachSection: (materialId: string, sectionId: string) => void;
   onShowSection: (materialId: string, sectionId: string) => void;
   onNextCard: (materialId: string, sectionId: string) => void;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
+  onLearn?: ((nodeId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
 }
 
@@ -93,10 +97,13 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onTeachSection,
   onShowSection,
   onNextCard,
+  onRevealBlock,
+  onLearn,
   listStore,
 }: CanvasPageCardProps): JSX.Element {
   const note = pageNoteOf(node);
   const lesson = lessonCardOf(node);
+  const answer = answerXuegenFrom(node.xuegen);
   return (
     <NodeSlot
       id={node.id}
@@ -133,6 +140,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
           />
         ) : lesson !== null ? (
           <LessonNode
+            canvasId={canvasId}
             node={node}
             data={lesson}
             meta={lessonMeta ?? fallbackMeta(node, lesson)}
@@ -145,6 +153,19 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             farSummaryLines={farBodyLines}
             onOpen={onOpenMaterial}
             onNext={onNextCard}
+            onRevealBlock={onRevealBlock}
+            onLearn={onLearn}
+          />
+        ) : answer !== null ? (
+          <AnswerNode
+            node={node}
+            data={answer}
+            selected={selected}
+            color={color}
+            far={far}
+            farTitleLines={farTitleLines}
+            farTitleSmall={farTitleSmall}
+            farSummaryLines={farBodyLines}
           />
         ) : (
           <ReadOnlyNode node={node} color={color} selected={selected} far={far} />
@@ -202,5 +223,7 @@ function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: CanvasPageCa
   if (left.onExpandStack !== right.onExpandStack) return false;
   if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;
   if (left.onNextCard !== right.onNextCard) return false;
+  if (left.onRevealBlock !== right.onRevealBlock) return false;
+  if (left.onLearn !== right.onLearn) return false;
   return true;
 }

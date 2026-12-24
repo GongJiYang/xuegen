@@ -235,3 +235,63 @@ describe("canvas page stack and tidy visual rules", () => {
     expect(ruleBody('[data-skin="bear"] button.bear-canvas-stack-cap:not(:disabled):hover')).toContain("var(--accent");
   });
 });
+
+describe("canvas page ask, answer, grade and back rules", () => {
+  it("puts the ask box centered at the bottom and keeps the toast above it", () => {
+    const ask = '[data-skin="bear"] .bear-canvas-ask';
+    expect(decl(ask, "left")).toBe("50%");
+    expect(decl(ask, "bottom")).toBe("var(--sp-4)");
+    expect(decl(ask, "width")).toBe("min(620px, calc(100% - 32px))");
+    expect(decl('[data-skin="bear"] .bear-canvas-toast', "bottom")).toBe(
+      "calc(var(--sp-7) * 2 + var(--sp-5))",
+    );
+    expect(decl('[data-skin="bear"] .bear-canvas-ask-input', "max-height")).toBe(
+      "calc(var(--lh-2r) * 5)",
+    );
+  });
+
+  it("colors grade verdicts with done, warn-text and soft, never red", () => {
+    expect(
+      decl('[data-skin="bear"] .bear-grade-result[data-verdict="right"] .bear-grade-verdict', "color"),
+    ).toBe("var(--done)");
+    expect(
+      decl('[data-skin="bear"] .bear-grade-result[data-verdict="partial"] .bear-grade-verdict', "color"),
+    ).toBe("var(--warn-text)");
+    expect(
+      decl('[data-skin="bear"] .bear-grade-result[data-verdict="wrong"] .bear-grade-verdict', "color"),
+    ).toBe("var(--soft)");
+    expect(CSS).not.toContain("bear-grade-verdict { color:var(--danger)");
+  });
+
+  it("clamps answer question to two lines and quote to one line", () => {
+    const quote = ruleBody('[data-skin="bear"] .bear-answer-quote');
+    expect(quote).toContain("white-space: nowrap");
+    expect(quote).toContain("text-overflow: ellipsis");
+    const question = ruleBody('[data-skin="bear"] .bear-answer-question');
+    expect(question).toContain("-webkit-line-clamp: 2");
+    expect(question).toContain("overflow: hidden");
+  });
+
+  it("positions the back button top center and drops it below the top bar on narrow windows", () => {
+    const back = '[data-skin="bear"] .bear-canvas-back';
+    expect(decl(back, "left")).toBe("50%");
+    expect(decl(back, "top")).toBe("var(--sp-3)");
+    expect(CSS).toContain("@media (max-width: 820px)");
+    expect(CSS).toContain("[data-skin=\"bear\"] .bear-canvas-back { top: 52px; }");
+    expect(CSS).not.toContain(".bear-canvas-back[data-drop]");
+  });
+
+  it("shows the answer far mark and hides near answer content in far", () => {
+    const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+    expect(decl(`${prefix} .bear-answer-far-mark`, "font-size")).toBe("calc(var(--fs-1) * var(--far-k))");
+    for (const selector of [
+      `${prefix} .bear-node[data-kind="answer"] .bear-node-head`,
+      `${prefix} .bear-node[data-kind="answer"] .bear-answer-question`,
+      `${prefix} .bear-node[data-kind="answer"] .bear-answer-title`,
+      `${prefix} .bear-node[data-kind="answer"] .bear-answer-paras`,
+    ]) {
+      expect(CSS).toContain(selector);
+    }
+    expect(CSS).toContain(".bear-answer-paras {\n  visibility: hidden;\n}");
+  });
+});

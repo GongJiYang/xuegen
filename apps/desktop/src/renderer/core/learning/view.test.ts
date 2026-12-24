@@ -82,6 +82,23 @@ describe("flowLanes", () => {
     });
   });
 
+  it("画布提问和画布答题也靠另问一次；think 关时答题算关掉", () => {
+    const cells = flowLanes({}).flatMap((lane) => lane.cells);
+    expect(cells.find((cell) => cell.id === "canvas-ask")).toMatchObject({
+      name: "画布提问",
+      byName: "另问一次",
+      optionKeys: ["depth"],
+    });
+    expect(cells.find((cell) => cell.id === "canvas-grade")).toMatchObject({
+      name: "画布答题",
+      byName: "另问一次",
+      optionKeys: ["think"],
+      off: false,
+    });
+    const off = flowLanes(normalizeLearning({ think: false })).flatMap((lane) => lane.cells);
+    expect(off.find((cell) => cell.id === "canvas-grade")?.off).toBe(true);
+  });
+
   it("只关回忆题不算开课关掉；周核实关掉算 off", () => {
     const settings = normalizeLearning({ recall: false, weekly: false, weeklyCount: "few" });
     const cells = flowLanes(settings).flatMap((lane) => lane.cells);

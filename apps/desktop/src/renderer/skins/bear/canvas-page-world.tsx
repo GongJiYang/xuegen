@@ -1,0 +1,120 @@
+import { useMemo, type JSX, type MouseEvent as ReactMouseEvent, type Ref } from "react";
+import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { CanvasPageNode } from "../../core/canvas/page-model.js";
+import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
+import type { CanvasEdgeView } from "../../core/lesson-canvas/graph.js";
+import { CanvasEdges } from "./canvas-edges.js";
+import { CanvasPageNodeList } from "./canvas-page-node-list.js";
+import type { CanvasPageStackActions } from "./canvas-page-stack.js";
+import type { CanvasPageTeach } from "./canvas-page-teach.js";
+import type { CanvasPageAsk } from "./canvas-page-ask.js";
+import type { MaterialPlaceholder } from "./canvas-material-add.js";
+import type { MaterialSplitOutcome } from "./material-node.js";
+
+export function CanvasPageWorld({
+  worldRef,
+  edges,
+  pointOf,
+  sizes,
+  paragraphTops,
+  selectedLink,
+  movingIds,
+  nodes,
+  selected,
+  measure,
+  onSlotClick,
+  onEditNote,
+  onRemoveNode,
+  openMaterial,
+  splitMaterial,
+  placeholders,
+  dismissPlaceholder,
+  stackActions,
+  viewScale,
+  far,
+  onExpandStack,
+  canvasId,
+  teach,
+  ask,
+  onRevealBlock,
+  onLearn,
+}: {
+  worldRef: Ref<HTMLDivElement>;
+  edges: readonly CanvasEdgeView[];
+  pointOf: (id: string) => CanvasPoint | undefined;
+  sizes: ReadonlyMap<string, CanvasSize>;
+  paragraphTops: ReadonlyMap<string, readonly number[]>;
+  selectedLink: string | null;
+  movingIds: ReadonlySet<string>;
+  nodes: readonly CanvasPageNode[];
+  selected: string | null;
+  measure: (id: string, element: HTMLElement) => void;
+  onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
+  onEditNote: (id: string, text: string) => void;
+  onRemoveNode: (id: string) => void;
+  openMaterial: (file: string) => void;
+  splitMaterial: (nodeId: string) => Promise<MaterialSplitOutcome>;
+  placeholders: readonly MaterialPlaceholder[];
+  dismissPlaceholder: (key: string) => void;
+  stackActions: CanvasPageStackActions;
+  viewScale: number;
+  far: boolean;
+  onExpandStack: (topId: string) => void;
+  canvasId: string;
+  teach: CanvasPageTeach;
+  ask: CanvasPageAsk;
+  onRevealBlock?: ((nodeId: string) => void) | undefined;
+  onLearn?: ((nodeId: string) => void) | undefined;
+}): JSX.Element {
+  const visibleEdges = useMemo(
+    () =>
+      movingIds.size === 0
+        ? edges
+        : edges.filter((edge) => !movingIds.has(edge.from) && !movingIds.has(edge.to)),
+    [edges, movingIds],
+  );
+  return (
+    <div className="bear-canvas-world" ref={worldRef}>
+      <CanvasEdges
+        edges={visibleEdges}
+        pointOf={pointOf}
+        sizes={sizes}
+        paragraphTops={paragraphTops}
+        selectedLink={selectedLink}
+      />
+      <CanvasPageNodeList
+        nodes={nodes}
+        sizes={sizes}
+        selected={selected}
+        measure={measure}
+        onSlotClick={onSlotClick}
+        onEditNote={onEditNote}
+        onRemoveNode={onRemoveNode}
+        openMaterial={openMaterial}
+        splitMaterial={splitMaterial}
+        placeholders={placeholders}
+        dismissPlaceholder={dismissPlaceholder}
+        stacks={stackActions.stacks}
+        movingIds={stackActions.movingIds}
+        viewScale={viewScale}
+        far={far}
+        onExpandStack={onExpandStack}
+        canvasId={canvasId}
+        teachVersion={teach.teachVersion}
+        sectionProgressByMaterial={teach.sectionProgressByMaterial}
+        lessonMeta={teach.lessonMeta}
+        skeletons={teach.skeletons}
+        onTeachSection={teach.onTeachSection}
+        onShowSection={teach.onShowSection}
+        onNextCard={teach.onNextCard}
+        onRetryTeach={teach.onRetryTeach}
+        onRevealBlock={onRevealBlock}
+        onLearn={onLearn}
+        onDismissTeach={teach.onDismissTeach}
+        answerSkeletons={ask.answerSkeletons}
+        onRetryAnswer={ask.onRetryAnswer}
+        onDismissAnswer={ask.onDismissAnswer}
+      />
+    </div>
+  );
+}

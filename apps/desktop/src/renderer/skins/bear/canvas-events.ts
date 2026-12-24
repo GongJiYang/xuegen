@@ -8,3 +8,6 @@ export function isCanvasOwnEvent(currentTarget: EventTarget | null, target: Even
 export function isInteractiveTarget(target: Element): boolean {
   return target.closest(CANVAS_INTERACTIVE_SELECTOR) !== null;
 }
+
+export const CANVAS_UI_SELECTOR =
+  ".bear-canvas-ask, .bear-canvas-back, .bear-canvas-sel-float, .bear-answer-skeleton";

@@ -6,7 +6,7 @@ import {
   fixTextttCode,
   normalizeMathParagraphs,
   trimCheckAnswer,
-} from "./card-text.js";
+} from "../canvas/text.js";
 
 describe("fixTextttCode", () => {
   it("turns math-wrapped texttt into inline code and removes escapes", () => {

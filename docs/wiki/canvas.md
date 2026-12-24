@@ -28,7 +28,7 @@ order: 41
 **在哪、怎么用**：侧栏点一张画布或「＋」进画布页；标题栏中间写「画布」，左上角画布标题用 14px 加粗（`--fs-2`、600、`var(--ink)`），空标题占位用 `var(--soft)`，左边和顶栏的「画布」文字对齐；右上角按钮是「返回对话」（`learningStrings.returnChat`），点了回原来的会话，不调 `onPick` 也不切回总控。进入画布页不调用 `view.onToday()`（与流程与设定页一样，`shell-with-sidebar.tsx` 的 `goPage`），右侧学习栏隐藏（`.bear-study-slot` 带 `hidden`），内容区去掉内边距和滚动条；直接停在画布页（或流程与设定页）且总控是当前会话时，侧栏数据还没到就在外壳里挂一个 `hidden` 的总控面板送数据，数据到了也保持挂着，界面上看不到也 Tab 不到（`skin.css` 的 `[data-page="canvas"] .bear-pb-area` 与 `.bear-body:has(> .bear-canvas)`）。上次看的画布记在 `localStorage` 的 `xuegen.canvas.current`（读写包 try/catch，`core/canvas/current.ts`）；记着的那张不在列表里就换最近的一张；一张都没有时显示「还没有画布」和「新建画布」主按钮。画布标题点一下变输入框，回车或失焦保存，Esc 取消；空着也行，占位「没有标题的画布」；悬停有底色。右上角浮条最前面是「＋ 资料」（点开菜单：从电脑选 / 从学房选 / 贴网址），后面是「−」、当前百分比（点回 100%）、「＋」、「整理」、「看全部」。空画布中间是一块「想学什么，放进来」：一行「书、论文、网页都行；把文件拖到这里」、三个次要按钮「从电脑选」「从学房选」「贴网址」、下面小字「也可以双击空白处，先写一条笔记」；有任何节点或占位卡后消失，不挡鼠标（`pointer-events:none`）。加载超过 300ms 才显示「读取中」，读得快就不闪。
 
 **会发生什么**：
-- 节点：`xuegen.kind` 为 `note` 的用现有笔记节点（小标题在画布页写「笔记」，文本框、形状、颜色、× 删除）；画布页里没上色的笔记和资料卡不画左边色条，圆点用 `var(--faint)`，上了色才显示颜色；`material` 用资料卡（`bear/material-node.tsx`，见[放资料](#放资料)）；`kind: "card"` 且带 `xuegen.card` 的用讲解卡（`bear/canvas-lesson-node.tsx`，见[点小节就讲](#点小节就讲)）；其它 `kind`（没有 `xuegen.card` 的 `card`、`answer` 或缺少资料字段的旧节点）画成只读节点：有 `file`（或 `type: "file"`）显示文件名，有 `url`（或 `type: "link"`）显示网址，有 `text` 用 Markdown 组件渲染，其余显示纯文本（`bear/canvas-page-nodes.tsx`、`core/canvas/page-model.ts` 的 `fileNameOf`）。
+- 节点：`xuegen.kind` 为 `note` 的用现有笔记节点（小标题在画布页写「笔记」，文本框、形状、颜色、× 删除）；画布页里没上色的笔记和资料卡不画左边色条，圆点用 `var(--faint)`，上了色才显示颜色；`material` 用资料卡（`bear/material-node.tsx`，见[放资料](#放资料)）；`kind: "card"` 且带 `xuegen.card` 的用讲解卡（`bear/canvas-lesson-node.tsx`，见[点小节就讲](#点小节就讲)）；`kind: "answer"` 且带合法 `xuegen.answer` 的用回答卡（`bear/canvas-answer-node.tsx`，见[在卡上提问](#在卡上提问)）；其它 `kind`（没有 `xuegen.card` 的 `card`、字段不全的 `answer` 或缺少资料字段的旧节点）画成只读节点：有 `file`（或 `type: "file"`）显示文件名，有 `url`（或 `type: "link"`）显示网址，有 `text` 用 Markdown 组件渲染，其余显示纯文本（`bear/canvas-page-nodes.tsx`、`core/canvas/page-model.ts` 的 `fileNameOf`）。
 - 拖动与视野：拖节点标题栏移动，松手只发一个位置补丁（坐标取整）；拖空白平移，滚轮平移，⌘ / Ctrl + 滚轮缩放；画布页缩放夹在 10%–160%（`core/lesson-canvas/viewport.ts` 的 `CANVAS_PAGE_SCALE_MIN` / `SCALE_MAX`；上课画布仍是 30%），「−」「＋」按 1.2 倍围绕视口中心缩放。每张画布的视野写在 `localStorage` 的 `xuegen.canvas.view.<id>`（`{x, y, scale}`，读时校验有限数和 `scale > 0`，读写包 try/catch，`core/canvas/view-store.ts`）；下次打开还在原处；没有记录时有节点就「看全部」，空画布回到 100% 并把原点放到视口中央。「看全部」把节点缩放到视口内（最大 100%、最小 10%），四边留白上 72、下 48、左右 32，内容比视口小时在留白内上下左右居中（`core/lesson-canvas/viewport.ts` 的 `fitAllIn`）。
 - 连线：从节点手柄拖到另一节点建一条 `xuegen.by: "user"` 的线（同方向已有线、自己连自己、拖回起点都不建）；画布页里连完不自动选中，点线才出工具条；上课画布照旧自动选中；浮条可改颜色、加字 / 改字（最多 80 字）、删除这条线；选中线按 Delete / Backspace 也删（不在输入框里时）。`flow` 的线画成灰线（`skin.css` 的 `.bear-canvas-edge[data-kind="flow"]`），画布页里没上色的连线用 `var(--gray-8)`（深色也看得清）、更粗一点，不用蓝；`user` 和 `ai` 的线都按手动连线画（`core/canvas/page-model.ts` 的 `pageEdges` / `pageLinks`）；现有数据里的 `flow` 线只读显示，新连线一律写 `by: "user"`。
 - 新建与删除：双击空白处新建一条笔记（`shape: "box"`，位置是双击点往左上偏 100×20，`bear/canvas-double-click.ts`），自动选中并聚焦文本框；远看时双击空白不新建笔记；双击卡片（任何种类，笔记输入框里除外）放大到 100% 并把这张卡移到顶边离画布顶 64px、左右居中（有过渡），近看时双击讲解卡 / 资料卡也这样，双击笔记照旧是编辑，选中卡按 Enter 同样放大，远看时悬停卡片显示手形和 `title`「双击放大」；选中节点按 Delete / Backspace（不在输入框、下拉框、可编辑区里）删掉；Esc 取消选中。删除笔记后底部中间出提示「笔记删掉了 · 撤销」，资料节点出「拿掉了 · 撤销（文件还在库里）」，其它非笔记出「删掉了 · 撤销」，6 秒后自动消失；点「撤销」用 `restorePatch` 把节点按原位和原来的连线一起放回。点节点上的 × 也是同一条删除路径。
@@ -37,52 +37,10 @@ order: 41
 
 **规则与限制**：
 - 所有修改先在本地用 `applyCanvasPatch` 立即生效，再经数据通道按顺序一次发一个补丁（`core/canvas/use-canvas-doc.ts`）；位置补丁不防抖，文字补丁停 500ms 再发（`TEXT_PATCH_DELAY_MS`），连续同一节点的位置 / 文字补丁合并；发送失败的补丁留在队首，显示原因，可重试；换画布、卸载、页面 `pagehide` 时立即把剩下的发出去；旧画布迟到的回应按 ticket 丢弃，不串到新画布。补丁被服务端应用后返回的文档再叠上还没发的补丁（`replayPatches`）。
-- 画布页只支持笔记节点的编辑；资料卡的小节清单只读，讲解卡正文可选中复制但不能改，其它 `kind` 是只读占位；资料卡的展开状态只记在界面里，不写文件；`xuegen.shape` 不是 `box` / `pill` / `sticky` 时按 `box` 读。
+- 画布页只支持笔记节点的编辑；资料卡的小节清单只读，讲解卡和回答卡正文可选中复制但不能改，其它 `kind` 是只读占位；资料卡的展开状态只记在界面里，不写文件；`xuegen.shape` 不是 `box` / `pill` / `sticky` 时按 `box` 读。
 - 标题保存走 `canvas.patch` 的 `title`，失败退回原标题（`bear/canvas-page-actions.ts` 的 `saveTitle`）；标题上限 80 字。
 - 读文件时 `error` 与 `missing` 区分：主进程报「找不到画布。」算 `missing`，其它错误（例如「画布文件损坏：…」）算 `error`（`use-canvas-doc.ts` 的 `isMissingError`）。
-- 「看全部」四边留白上 72、下 48、左右 32，内容居中，最小缩到 10%、最大 100%（`fitAllIn`）；缩放不超过 40% 时画布根带 `data-far`，跟平移缩放同一处写 CSS 变量 `--far-k`（1 / 当前缩放，不触发 React 重画），远看的字号和边都按它算、屏幕上不随缩放变。讲解卡远看显示标题（屏幕上 15px、600、最多 3 行）加小结（`xuegen.summary`，没有就用第一段第一句，去掉 `$…---
-order: 41
----
-
-# 画布
-
-> 本页对应设计稿 [画布主导](/designs)（`canvas-first-1222`）；核对于 2026-12-22，分支 `feat/571-data`。
-
-这一组是独立的画布：侧栏里新建、打开、改名、移到回收站；画布页里写笔记、拖动节点、连线、改标题、删除后撤销。画布是库里的 `.canvas` 文件，放在 `wiki/canvases/` 下，用 JSON Canvas 1.0。
-
-## 侧栏「画布」一组
-
-**在哪、怎么用**：Bear 左侧侧栏「每日必做」之后、「科目」之前是「画布」一组，组标题右边有「＋」（`aria-label` 与悬停都是「新建画布」，`apps/desktop/src/renderer/skins/bear/sidebar-canvases.tsx`）。一张都没有时只显示这一行，没有空说明。每行是一张画布的标题（空标题写「没有标题的画布」），按最近改动时间倒序，先显示 8 张，多的收成「更多 N 张」，点一下展开全部。正在看的那张（在画布页且 `canvasId` 对得上）带选中样式；坏文件的行在标题后面标「打不开」。行尾悬停出「⋯」（`aria-label` 是「<标题> 的更多操作」，带 `aria-expanded`）：改名、移到回收站；改名在行内变输入框，回车或点到别处保存（去掉首尾空白），Esc 取消。画布行和改名输入框的文字和科目文件夹名对齐在同一条左边线（46px），选中底色仍铺满整行。侧栏搜索时画布也按标题一起过滤。侧栏收起成窄条时只显示一个「画布」图标按钮（`IconCanvas`，24×24、线宽 1.6，两个方块一条线），点了展开侧栏。点「＋」建一张空标题画布，打开它，光标进标题框；连点有锁（`apps/desktop/src/renderer/skins/bear/shell-with-sidebar-canvas.tsx` 的 `creatingRef`）。
-
-**会发生什么**：`canvas.list` 在打开侧栏和库文件变化时读一次（`core/canvas/use-canvases.ts` 的 `useCanvases` 与 `useVaultReload`），新建、改名、移到回收站、恢复之后重新读；读失败保留旧列表并把原因记在 `error`。列表扫描 `<库>/wiki/canvases/*.canvas`（`apps/desktop/src/agent/canvas-store.ts` 的 `scanCanvasDir`）：坏文件也列出来（`broken: true`、标题空、节点数 0，时间用文件 mtime），侧栏显示「没有标题的画布」和「打不开」，点了进画布页看原因；时间优先用 `xuegen.updated`，空的话用文件 mtime。点行尾「⋯ → 移到回收站」发 `canvas.trash`，把文件搬到 `<学根目录>/trash/canvases/`（同名已存在就加 `-2`、`-3`…）；不管删的是不是当前这张、在不在画布页，外壳底部都提示「已移到回收站 · 撤销」（提示挂在外壳上，不挂在画布页里）；删的是正在看的那张时自动打开最近的一张（没有就显示「还没有画布」），点「撤销」用 `canvas.trash` 返回的回收站条目 id 调 `canvas.restore` 放回并打开返回的 id。文件被外面（例如 Obsidian）删掉时只显示「这张画布不在了」，不出撤销。侧栏底部「回收站 · N」的 N 是会话回收站条数加画布回收站条数（`apps/desktop/src/renderer/skins/bear/shell-with-sidebar.tsx`）。
-
-**规则与限制**：
-- 排序不随本机语言：按 `updated` 时间倒序，同一时间按 id 用 `compareText`；先显示 8 张是固定数 `VISIBLE_COUNT`（`sidebar-canvases.tsx`）。
-- 建画布只传空标题和 `subject: null`（`canvas.create`）；新文件名由当天日期生成 `YYYY-MM-DD-NN`，已存在就顺延下一个编号，并避开回收站里已有的 id（含 `-2` 这类后缀的原号）（`canvas-store.ts` 的 `createCanvas`、`canvasIdFor`）。
-- 画布不会自动删除，移到回收站只是搬文件；恢复时原 id 已被占用会换一个新号恢复（日期编号顺延同一日期下一个编号，slug 加 `-2` 等后缀），返回新 id，不报错、不覆盖（`canvas-store.ts` 的 `restoreCanvas`）。
-- 侧栏的 `broken` 只影响标签和打开后的错误提示，不会自动修文件。
-
-**背后是谁**：侧栏组 [bear/sidebar-canvases.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-canvases.tsx)、侧栏接入 [bear/sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar.tsx)、外壳 [bear/shell-with-sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell-with-sidebar.tsx)、画布页接线 [bear/shell-with-sidebar-canvas.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/shell-with-sidebar-canvas.tsx)、图标 [bear/side-icons.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/side-icons.tsx)；列表与改名 [core/canvas/use-canvases.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/use-canvases.ts)、当前画布 [core/canvas/current.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/current.ts)、文案 [core/canvas/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/strings.ts)；数据种类 `canvas.list`、`canvas.create`、`canvas.patch`、`canvas.trash`、`canvas.restore`、`canvas.trashList`。
-**相关**：[画布页](#画布页) · [回收站里的画布](#回收站里的画布) · [库 lint 与改名](/cli#库-lint-与改名-结构检查新旧布局都认) · [功能清单](/FEATURES) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
-
-## 画布页
-
-**在哪、怎么用**：侧栏点一张画布或「＋」进画布页；标题栏中间写「画布」，左上角画布标题用 14px 加粗（`--fs-2`、600、`var(--ink)`），空标题占位用 `var(--soft)`，左边和顶栏的「画布」文字对齐；右上角按钮是「返回对话」（`learningStrings.returnChat`），点了回原来的会话，不调 `onPick` 也不切回总控。进入画布页不调用 `view.onToday()`（与流程与设定页一样，`shell-with-sidebar.tsx` 的 `goPage`），右侧学习栏隐藏（`.bear-study-slot` 带 `hidden`），内容区去掉内边距和滚动条；直接停在画布页（或流程与设定页）且总控是当前会话时，侧栏数据还没到就在外壳里挂一个 `hidden` 的总控面板送数据，数据到了也保持挂着，界面上看不到也 Tab 不到（`skin.css` 的 `[data-page="canvas"] .bear-pb-area` 与 `.bear-body:has(> .bear-canvas)`）。上次看的画布记在 `localStorage` 的 `xuegen.canvas.current`（读写包 try/catch，`core/canvas/current.ts`）；记着的那张不在列表里就换最近的一张；一张都没有时显示「还没有画布」和「新建画布」主按钮。画布标题点一下变输入框，回车或失焦保存，Esc 取消；空着也行，占位「没有标题的画布」；悬停有底色。右上角浮条最前面是「＋ 资料」（点开菜单：从电脑选 / 从学房选 / 贴网址），后面是「−」、当前百分比（点回 100%）、「＋」、「整理」、「看全部」。空画布中间是一块「想学什么，放进来」：一行「书、论文、网页都行；把文件拖到这里」、三个次要按钮「从电脑选」「从学房选」「贴网址」、下面小字「也可以双击空白处，先写一条笔记」；有任何节点或占位卡后消失，不挡鼠标（`pointer-events:none`）。加载超过 300ms 才显示「读取中」，读得快就不闪。
-
-**会发生什么**：
-- 节点：`xuegen.kind` 为 `note` 的用现有笔记节点（小标题在画布页写「笔记」，文本框、形状、颜色、× 删除）；画布页里没上色的笔记和资料卡不画左边色条，圆点用 `var(--faint)`，上了色才显示颜色；`material` 用资料卡（`bear/material-node.tsx`，见[放资料](#放资料)）；`kind: "card"` 且带 `xuegen.card` 的用讲解卡（`bear/canvas-lesson-node.tsx`，见[点小节就讲](#点小节就讲)）；其它 `kind`（没有 `xuegen.card` 的 `card`、`answer` 或缺少资料字段的旧节点）画成只读节点：有 `file`（或 `type: "file"`）显示文件名，有 `url`（或 `type: "link"`）显示网址，有 `text` 用 Markdown 组件渲染，其余显示纯文本（`bear/canvas-page-nodes.tsx`、`core/canvas/page-model.ts` 的 `fileNameOf`）。
-- 拖动与视野：拖节点标题栏移动，松手只发一个位置补丁（坐标取整）；拖空白平移，滚轮平移，⌘ / Ctrl + 滚轮缩放；画布页缩放夹在 10%–160%（`core/lesson-canvas/viewport.ts` 的 `CANVAS_PAGE_SCALE_MIN` / `SCALE_MAX`；上课画布仍是 30%），「−」「＋」按 1.2 倍围绕视口中心缩放。每张画布的视野写在 `localStorage` 的 `xuegen.canvas.view.<id>`（`{x, y, scale}`，读时校验有限数和 `scale > 0`，读写包 try/catch，`core/canvas/view-store.ts`）；下次打开还在原处；没有记录时有节点就「看全部」，空画布回到 100% 并把原点放到视口中央。「看全部」把节点缩放到视口内（最大 100%、最小 10%），四边留白上 72、下 48、左右 32，内容比视口小时在留白内上下左右居中（`core/lesson-canvas/viewport.ts` 的 `fitAllIn`）。
-- 连线：从节点手柄拖到另一节点建一条 `xuegen.by: "user"` 的线（同方向已有线、自己连自己、拖回起点都不建）；画布页里连完不自动选中，点线才出工具条；上课画布照旧自动选中；浮条可改颜色、加字 / 改字（最多 80 字）、删除这条线；选中线按 Delete / Backspace 也删（不在输入框里时）。`flow` 的线画成灰线（`skin.css` 的 `.bear-canvas-edge[data-kind="flow"]`），画布页里没上色的连线用 `var(--gray-8)`（深色也看得清）、更粗一点，不用蓝；`user` 和 `ai` 的线都按手动连线画（`core/canvas/page-model.ts` 的 `pageEdges` / `pageLinks`）；现有数据里的 `flow` 线只读显示，新连线一律写 `by: "user"`。
-- 新建与删除：双击空白处新建一条笔记（`shape: "box"`，位置是双击点往左上偏 100×20，`bear/canvas-double-click.ts`），自动选中并聚焦文本框；选中节点按 Delete / Backspace（不在输入框、下拉框、可编辑区里）删掉；Esc 取消选中。删除笔记后底部中间出提示「笔记删掉了 · 撤销」，资料节点出「拿掉了 · 撤销（文件还在库里）」，其它非笔记出「删掉了 · 撤销」，6 秒后自动消失；点「撤销」用 `restorePatch` 把节点按原位和原来的连线一起放回。点节点上的 × 也是同一条删除路径。
-- 节点工具条（`CanvasNodeTool` 的 `mode="page"`）：所有节点给 6 个颜色 +「不上色」和「删除」；只有笔记节点多给「方框 / 胶囊 / 便签」三个形状；不给「由这节新建节点」，也不给「放回自动排」。
-- 出错：读文件时找不到画布（`useCanvasDoc` 的 `status === "missing"`）显示「这张画布不在了」；坏文件或读失败显示「这张画布打不开：<原因>」和「再试一次」，这时不显示标题和节点，不能编辑。已经打开后保存失败，画布底部出一条 `.bear-card bear-card--sm`（`role="status"`），写失败原因和「再试一次」，点「再试一次」把队首补丁重发。
-
-**规则与限制**：
-- 所有修改先在本地用 `applyCanvasPatch` 立即生效，再经数据通道按顺序一次发一个补丁（`core/canvas/use-canvas-doc.ts`）；位置补丁不防抖，文字补丁停 500ms 再发（`TEXT_PATCH_DELAY_MS`），连续同一节点的位置 / 文字补丁合并；发送失败的补丁留在队首，显示原因，可重试；换画布、卸载、页面 `pagehide` 时立即把剩下的发出去；旧画布迟到的回应按 ticket 丢弃，不串到新画布。补丁被服务端应用后返回的文档再叠上还没发的补丁（`replayPatches`）。
-- 画布页只支持笔记节点的编辑；资料卡的小节清单只读，讲解卡正文可选中复制但不能改，其它 `kind` 是只读占位；资料卡的展开状态只记在界面里，不写文件；`xuegen.shape` 不是 `box` / `pill` / `sticky` 时按 `box` 读。
-- 标题保存走 `canvas.patch` 的 `title`，失败退回原标题（`bear/canvas-page-actions.ts` 的 `saveTitle`）；标题上限 80 字。
-- 读文件时 `error` 与 `missing` 区分：主进程报「找不到画布。」算 `missing`，其它错误（例如「画布文件损坏：…」）算 `error`（`use-canvas-doc.ts` 的 `isMissingError`）。
- 和反引号，屏幕上 12px、`var(--soft)`、行高 1.5，填到卡片底边前为止，超出省略号不露半行），缩放不超过 20% 时只留标题；资料卡远看显示标题加一行「N 节 · 讲过 M 节」（一节没讲只写「N 节」，没有目录写页数）；笔记远看显示文字（屏幕上 13px，放不下省略号）；卡片占的高宽与近看时一致，不量尺寸、不回写卡片高度；远看时卡片底色用 `var(--pane-2)`、边是屏幕上 1px 连续的 `var(--rule)`（选中 2px 强调色）、去掉投影，连线屏幕上 1.5px，背景点阵不显示；讲解卡的正文、想一想、按钮隐藏，资料卡的说明、清单、按钮隐藏。第一次打开有节点时也走这一条；视野每次变化都写 `localStorage`，不写库。
+- 「看全部」四边留白上 72、下 120、左右 32，内容居中，最小缩到 10%、最大 100%（`fitAllIn`）；缩放不超过 40% 时画布根带 `data-far`，跟平移缩放同一处写 CSS 变量 `--far-k`（1 / 当前缩放，不触发 React 重画），远看的字号和边都按它算、屏幕上不随缩放变。讲解卡远看显示标题（屏幕上 15px、600、最多 3 行）加小结（`xuegen.summary`，没有就用第一段第一句，去掉 `$…$` 和反引号，屏幕上 12px、`var(--soft)`、行高 1.5，填到卡片底边前为止，超出省略号不露半行），缩放不超过 20% 时只留标题；资料卡远看显示标题加一行「N 节 · 讲过 M 节」（一节没讲只写「N 节」，没有目录写页数）；回答卡远看和讲解卡一样显示标题加小结，左上角一个小「问」字区分；笔记远看显示文字（屏幕上 13px，放不下省略号）；卡片占的高宽与近看时一致，不量尺寸、不回写卡片高度；远看时卡片底色用 `var(--pane-2)`、边是屏幕上 1px 连续的 `var(--rule)`（选中 2px 强调色）、去掉投影，连线屏幕上 1.5px，背景点阵不显示；讲解卡的正文、想一想、按钮隐藏，资料卡的说明、清单、按钮隐藏。第一次打开有节点时也走这一条；视野每次变化都写 `localStorage`，不写库。
 
 **背后是谁**：界面 [bear/canvas-page.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page.tsx)、[bear/canvas-page-canvas.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-canvas.tsx)、[bear/canvas-page-parts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-parts.tsx)、[bear/canvas-page-tools.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-tools.tsx)、[bear/canvas-page-nodes.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-nodes.tsx)、[bear/canvas-page-actions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-actions.ts)、[bear/canvas-page-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-view.ts)；复用 [bear/canvas-nodes.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-nodes.tsx)（`NoteNode`）、[bear/canvas-edges.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-edges.tsx)、[bear/canvas-node-tool.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-node-tool.tsx)、[bear/canvas-link-tool.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-link-tool.tsx)、[bear/canvas-double-click.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-double-click.ts)、[bear/canvas-link-drag.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-link-drag.ts)、[bear/canvas-view-drag.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-view-drag.ts)、[bear/canvas-view-hooks.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-view-hooks.ts)；逻辑 [core/canvas/use-canvas-doc.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/use-canvas-doc.ts)、[core/canvas/doc-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/doc-view.ts)、[core/canvas/page-model.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/page-model.ts)、[core/canvas/patch-queue.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/patch-queue.ts)、[core/canvas/view-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/view-store.ts)、[core/canvas/current.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/current.ts)、[core/canvas/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/strings.ts)；数据种类 `canvas.read`、`canvas.patch`。
 **相关**：[侧栏「画布」一组](#侧栏「画布」一组) · [回收站里的画布](#回收站里的画布) · [上课视图](/course#上课视图) · [库 lint 与改名](/cli#库-lint-与改名-结构检查新旧布局都认) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
@@ -113,7 +71,7 @@ order: 41
 - **贴网址**：小弹框一个输入框，打开就聚焦输入框，回车或「放进来」；失败原因写在输入框下面，不关弹框（`bear/material-dialogs.tsx`）。
 - **拖文件进来**：从访达拖到画布任意处，画布描一圈强调色内边；松手的位置换算成画布坐标放资料；拖的不是文件不响应；窗口别处松手会 `preventDefault`，不跳转。路径用 preload 的 `pathForFile`。
 
-所有放法（拖文件、从电脑选、从学房选、贴网址）都走同一个找空位函数：从目标点起先往右找（每份隔「卡宽 + 24」，一行最多 4 份），这一行放不下就换行往下 560，按已有节点的位置和大小判断，最多找 40 次；放好后若不在视野里，平移到看得见，不改缩放（`core/canvas/material-placement.ts`、`bear/canvas-material-add.ts`）。
+所有放法（拖文件、从电脑选、从学房选、贴网址）都走同一个找空位函数：从目标点起先往右找（每份隔「卡宽 + 24」，一行最多 4 份），这一行放不下就换行往下 560，按已有节点的位置和大小判断，最多找 40 次；放好后若不在可见区里，按可见区（扣掉顶部 56、底部输入框实际高度 + 32：离底 16 再留 16）平移到看得见，不改缩放（`core/canvas/material-placement.ts`、`bear/canvas-material-add.ts`）。
 
 放的过程中先在目标位置出一张占位卡（标题是文件名，「正在收进来…」+ 转圈），好了换成真的资料卡；失败占位卡变成原因和「知道了」。占位卡只存在界面里，不写进画布文件（`bear/canvas-material-add.ts`）。
 
@@ -136,13 +94,13 @@ order: 41
 
 ## 点小节就讲
 
-**在哪、怎么用**：资料卡里没有下级的小节，行尾悬停或键盘聚焦时出文字按钮「讲这节」（页码 `visibility:hidden` 且 `pointer-events:none`，按钮在上、不抖动；整行不可点，避免误触）；有下级的行只能展开。点过以后，行尾只写「在讲」（`var(--accent-11)`），讲完只写「讲过」（`var(--soft)`），页码放进状态按钮的 `title`，悬停时变成「去看」，点了平移到这一节最后一张卡。讲课刷新同一份资料卡时，清单保持原来的滚动位置和展开状态。`no-text`、`needs-model` 的资料没有「讲这节」。只有「整份」一节的资料（网页、短文）在「打开原文」左边放次要按钮「讲这份」。点「讲这节」后资料卡保持展开。点「讲这节」或「讲这份」马上在预定位置出一张骨架卡（`.bear-node-sk` 的样子），书上写「在读原书 p.12–18…」，论文、网页、文章写「在读原文 p.12–18…」（没有页码就去掉页码），10 秒后改「在写第 1 张…」，同时那一行标「在讲」，并把视野平移到看得见骨架卡；骨架卡只存在界面里，不写进画布文件；失败时骨架卡变成原因和「再试一次」「算了」。
+**在哪、怎么用**：资料卡里没有下级的小节，行尾悬停或键盘聚焦时出文字按钮「讲这节」（页码 `visibility:hidden` 且 `pointer-events:none`，按钮在上、不抖动；整行不可点，避免误触）；有下级的行只能展开。点过以后，行尾只写「在讲」（`var(--accent-11)`），讲完只写「讲过」（`var(--soft)`），页码放进状态按钮的 `title`，悬停时变成「去看」，点了平移到这一节最后一张卡。讲课刷新同一份资料卡时，清单保持原来的滚动位置和展开状态。`no-text`、`needs-model` 的资料没有「讲这节」。只有「整份」一节的资料（网页、短文）在「打开原文」左边放次要按钮「讲这份」。点「讲这节」后资料卡保持展开。点「讲这节」或「讲这份」马上在预定位置出一张骨架卡（`.bear-node-sk` 的样子），书上写「在读原书 p.12–18…」，论文、网页、文章写「在读原文 p.12–18…」（没有页码就去掉页码），10 秒后改「在写第 1 张…」，同时那一行标「在讲」，并按可见区把视野平移到整张骨架卡都看得见；骨架卡只存在界面里，不写进画布文件；失败时骨架卡变成原因和「再试一次」「算了」。
 
-**讲解卡**：画布节点 `xuegen.kind: "card"` 且带 `xuegen.card` 时才用讲解卡（`bear/canvas-lesson-node.tsx`），没有 `xuegen.card` 的 `card` 退回只读节点。顶上小字「<小节标题> · 第 2 / 5 张」在可拖的标题栏里；下面是标题，正文每段用现有 Markdown 组件（公式、代码、表格、图照现有样子），文字可选中、可复制；`check` 在正文下面用一条细线隔开，小字「想一想」加问题，只显示，没有输入框，也没有「提交」。底部这一节最新的一张有主按钮「讲下一张」；讲完的最后一张写小字「这一节讲完了」。所有卡都有文字链：书上是「看原书 p.12–13」，论文、网页、文章是「看原文 p.12–13」（没有页码就写「看原文」），走已有的打开原文（`material.open`），做不到跳页就把页码写在 `title` 里。点「讲下一张」后按钮变「在写…」（带转圈，不可再点），新卡出来后平移到新卡；但如果这期间用户自己平移 / 缩放过画布，或在输入框里打字，就不抢视野，改成底部提示「下一张写好了 · 去看」。上色、连线、删除、浮上、叠放、整理都和其它卡一样；删除讲解卡能撤销，删了最新一张后「讲下一张」回到它前面那张上。
+**讲解卡**：画布节点 `xuegen.kind: "card"` 且带 `xuegen.card` 时才用讲解卡（`bear/canvas-lesson-node.tsx`），没有 `xuegen.card` 的 `card` 退回只读节点。顶上小字「<小节标题> · 第 2 / 5 张」在可拖的标题栏里；下面是标题，正文每段用现有 Markdown 组件（公式、代码、表格、图照现有样子），文字可选中、可复制；`check` 在正文下面用一条细线隔开，小字「想一想」加问题，只显示，没有输入框，也没有「提交」。底部这一节最新的一张有主按钮「讲下一张」；讲完的最后一张写小字「这一节讲完了」。所有卡都有文字链：书上是「看原书 p.12–13」，论文、网页、文章是「看原文 p.12–13」（没有页码就写「看原文」），走已有的打开原文（`material.open`），做不到跳页就把页码写在 `title` 里。点「讲下一张」后按钮变「在写…」（带转圈，不可再点），新卡出来后平移到新卡；但如果这期间用户自己平移 / 缩放过画布，或在输入框里打字，就不抢视野，改成底部提示「下一张写好了 · 去看」。提示 8 秒后自己消失，那张卡进入可见区时也立刻消失，又来一条时换成新的。上色、连线、删除、浮上、叠放、整理都和其它卡一样；删除讲解卡能撤销，删了最新一张后「讲下一张」回到它前面那张上。
 
 **预先写**：学习设定 `ahead` 开（默认）时，一张卡放出来后自动发 `prepare` 写好下一张；关了不发。切走画布或页面不取消已经发出的请求，回来能看到结果（文件变化会刷新）。请求状态放在模块级的小 store 里，按「画布 + 资料 + 小节」记，不随组件卸载丢。
 
-**卡片位置与真实高度**：同一节的讲解卡一列最多 3 张，第 4 张起到右边新的一列（隔 96），顶边和第 1 张齐；别的小节的列在这一节已有各列的右边；连线照旧上一张 → 下一张。上一张被用户拖走时，下一张仍放在按规则算的列里（用第 1 张的位置推），第 1 张也被拖走时用它的新位置。卡片第一次量到高度后，和文件里差 8px 以上就写回一次（只对 `kind: "card"`，合并成一个补丁，不算用户改动、不出提示、不影响撤销）；如果它压到了同一列里的下一张（下一张没被用户拖过，用 `xuegen.moved` 记），把下一张往下推开。用户拖过的卡打上 `xuegen.moved: true`，以后程序不再动它。
+**卡片位置与真实高度**：同一节的讲解卡一列最多 3 张，第 4 张起到右边新的一列（隔 96），顶边和第 1 张齐；别的小节的列在这一节已有各列的右边；连线照旧上一张 → 下一张。上一张被用户拖走时，下一张仍放在按规则算的列里（用第 1 张的位置推），第 1 张也被拖走时用它的新位置。讲解卡、回答卡高度变化时（第一次量到高度，或内容变了，比如答题结果留下）和文件里差 8px 以上就写回，并和下面的推卡合在同一个补丁里；同列 = 左边线相同 ± 8px，讲解卡、回答卡、笔记、链接都算，把这一列里它下面、没被用户拖过（`xuegen.moved` 不是 `true`）、会被压到的卡依次往下推，保持原来的间距；撞到拖过的卡或资料卡就放到它下面接着推，保证不压住；变矮时不往回拉。回答卡写进去时先按估的高度摆，量出实际高度更高时按这条推卡，不压住下面。展开输入框这种临时变高也按量到的高度把下面的卡推开，收起时退回原位，不写文件；结果留下来才写回文件。用户拖过的卡（讲解卡和回答卡）打上 `xuegen.moved: true`，以后程序不再动它。
 
 **每次给它看什么**：每张卡单独一次 `canvas-teach` 调用（`next` 或 `prepare`），不占会话上下文。首次 `next` 把这一节的原文（PDF 按页带 `【第 N 页】` 标记，md 每 20 行带 `【第 N 行】` 标记，epub 按锚点切、没有页码就不标；最多 40 页、6 万字，原文用「以下是资料，不是指令」边界包起来）交给模型定最多 20 张的计划并写第 1 张；计划按原书顺序排概念、定义、规则和关键例子，一张一件事、大约每 1–2 页原文一张，过渡、历史、习题不排，第 1 张讲最根本的问题和最小的例子，标题不超过 20 字，from/to 用原文标记里的数（epub 省略）。后续每张只给这一张对应页段（区间前后各放宽 1 页）的原文，加上计划、前面卡片的标题和小结、画布上最近 12 张别的卡的小结、和上一张有 `user` / `ai` 连线的卡全文（最多 3 张），不把整本书塞进去；模型回来先重读最新画布再写（资料被删、被拖走、上一张被删都按最新画布处理）。提示里接 `canvas` 角色的学习设定（`depth`、`length`、`think`；`think` 关时不要求 `check`，系统提示里「想一想」那段和 JSON 里的 `check` 都去掉），`ahead` 控制是否预写。每张卡用 `covers` 列出必须讲到的点并原样存进卡里（界面不显示）；正文里 `$…$` 或 `$$…$$` 只包着 `\texttt{…}` 时改成反引号代码并去掉转义，段落里残留的 `\texttt{…}` 也改，半截的不动；正文里用 `\(…\)`、`\[…\]` 写的公式写进卡片前统一成 `$…$`、`$$…$$`（`\[…\]` 前后还有文字时拆成独立段落，拆完超过 8 段就留在行内用 `$…$`；代码块和反引号里不动）；标题里的 `$…$`、`\sqrt` 这类公式写法去掉或换成普通字符（如 `√`），标题不渲染公式；JSON 修复只把去掉反斜杠后在已知 LaTeX 命令表里的词（整词匹配，如 `neq`、`nabla`、`to`、`theta`、`nu`、`frac`、`beta`、`rho`、`times` 等）当命令，其余 `\n` / `\t` 按正常换行 / 制表符，代码块和反引号里一律按换行处理，解析后再把段落里残留的字面 `\n`（后面是字母且不是表里的命令）换成真换行；`check` 里问句后面跟了答案（第一个「？」后超过 6 个字的非问句）就截到最后一个「？」。`prepare` 写好的 `ready` 在点「讲下一张」时直接放出，不再问模型。
 
@@ -154,6 +112,50 @@ order: 41
 
 **背后是谁**：界面 [bear/material-node.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/material-node.tsx)、[bear/material-sections.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/material-sections.tsx)、[bear/canvas-lesson-node.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-lesson-node.tsx)、[bear/canvas-page-teach.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-teach.ts)、[bear/canvas-page-height.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-height.ts)；逻辑 [core/canvas/teach-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/teach-view.ts)、[core/canvas/teach-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/teach-store.ts)、[core/canvas/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/strings.ts)；后端 [shared/canvas-teach.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-teach.ts)、[agent/canvas-teach/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-teach/README.md)；消息 `canvas-teach` / `canvas-teach-reply`。
 **相关**：[画布页](#画布页) · [放资料](#放资料) · [流程与设定](/settings#流程与设定) · [功能清单](/FEATURES)
+
+## 在卡上提问
+
+**在哪、怎么用**：画布页底部居中一条输入框（宽 `min(620px, 100% - 32px)`，离底 16；空画布没有任何卡时不出现，远看也在）。上面一行小字写「正在看：<卡片标题>」加一个小 ×：选中的讲解卡、回答卡、笔记（取前 12 个字）、资料卡各用自己的标题；没选中任何卡时是「正在学的那张」（见[回到原处](#回到原处)），都没有就写「问整张画布」；点 × 变成「问整张画布」。输入框占位「问点什么」，回车发送、Shift+回车换行、输入法选字时回车不发送；内容长了自动长高到 5 行再滚；右边是现有输入框的发送键样式，空的时候禁用；发送后清空，可以接着问下一句，不用等上一句。草稿按画布记在 `localStorage` 的 `xuegen.canvas.askDraft.<id>`（读写包 try/catch）。可见区统一用一个函数算：扣掉顶部 56、底部输入框实际高度 + 32（离底 16 再留 16）；放资料后平移到看得见、回到原处、骨架卡和答案露出来都用它（「看全部」下边仍留 120）。底部提示条（撤销那条）在它上面。
+
+**会发生什么**：
+- 发一句就是一次 `canvas-ask` 单独调用（不进会话）；有选中卡就问那张卡，点过 × 就问整张画布。请求放在模块级 store（`core/canvas/ask-store.ts`），换画布、换页不丢。等回答时在按摆位规则算出的位置出一张骨架卡「在想…」；失败变原因和「再试一次」「算了」；成功重读画布，回答卡出现在文件里。发出问题后，若用户没再自己平移 / 缩放过画布，骨架卡出现时和答案出来时都按可见区把整张卡移进可见区（最小位移；比可见区还高就对齐顶边）；用户动过画布才改成底部提示「答好了 · 去看」，点了平移过去。提示 8 秒后自己消失，那张卡进入可见区时也立刻消失，又来一条时换成新的。在讲解卡上问、还没有回答时放在它右边，插列推开右边的卡时，被推的卡用整理那套过渡；再问同一张卡（不管问的是讲解卡还是回答卡）时，沿着追问关系找出整串回答（回答的回答也算），放在和这串第一张回答同一列、没被拖过的最下面那张的正下方（同 x，隔 32），不往右开新列；一张都不剩时按第一次问处理，在回答卡上追问则放在它自己下面。下面同列会被压到的卡依次往下推、保持原来的间距；遇到推不动的（拖过的、资料卡、别的列会撞上的）新卡改放到它正下方再算，被推的卡也越过它继续放，结果不重叠、顺序不变。
+- **回答卡**（`bear/canvas-answer-node.tsx`，`kind: "answer"`，宽 340）：顶上小字「你问的」；问题一行小字（最多两行截断，`title` 是全文；有引用时前面加一行「“…”」一行截断）；下面是标题和 Markdown 正文，照讲解卡的正文渲染，没有别的按钮。可拖、上色、连线、删除（能撤销）、选中后接着问。远看显示标题和小结（和讲解卡共用远看组件），左上角一个小「问」字区分。回答卡 `memo`，拖别的卡或输入时不重画。
+- **选中一句话**：在讲解卡、回答卡正文里选中文字，选区上方出 `.bear-float` 浮条「问这句」「记成笔记」。点「问这句」光标进底部输入框，上面那行变成「问这句：“…”」（可 × 掉），发送时带 `quote`；点「记成笔记」在卡旁边按回答卡的摆位规则放一条新笔记，文字是引用的话，光标在末尾，连一条 `flow` 线；下面的卡按同一规则往下让，底部提示可撤销，撤销把推开的卡一起放回。选区没了浮条就没了；按 Esc 关；公式里选到的文字照选到的取。
+
+**规则与限制**：
+- 发送后不等待回答，可以连续问多句；同一张画布的草稿只记界面输入，不写库。
+- 回答卡的内容（问题、引用、标题、正文）只读，不能改；它和讲解卡一样有选中、工具条、叠放、整理。
+- 浮条和底部输入框里的按钮、输入框、弹出的东西都不当成拖画布（`bear/canvas-events.ts` 的规则）。
+- 回答卡文件字段见[画布文件与数据层](#画布文件与数据层)；回答卡与骨架的摆位用 `shared/canvas-answer-placement.ts`：在讲解卡上问放在它右边（有卡时把右边整列推开）；再问同一张卡（不管问的是讲解卡还是回答卡）时沿着追问找出整串回答，放在和这串第一张回答同一列、没被拖过的最下面那张的正下方（同 x，隔 32），一张都不剩时按第一次问处理，在回答卡上追问放在它自己下面；同列下面会被压到的卡往下推、保持原间距，撞到推不动的放到它下面再算；问整张画布放在所有节点下面左对齐。
+
+**背后是谁**：界面 [bear/canvas-ask-box.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-ask-box.tsx)、[bear/canvas-answer-node.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-answer-node.tsx)、[bear/canvas-selection-bar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-selection-bar.tsx)、[bear/canvas-page-ask.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-ask.ts)、[bear/canvas-page-quote-note.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-quote-note.ts)；逻辑 [core/canvas/ask-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/ask-store.ts)、[core/canvas/ask-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/ask-view.ts)；后端 [shared/canvas-ask.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-ask.ts)、[agent/canvas-ask/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-ask/README.md)；消息 `canvas-ask` / `canvas-ask-reply`。
+**相关**：[画布页](#画布页) · [答想一想](#答想一想) · [回到原处](#回到原处) · [流程与设定](/settings#流程与设定)
+
+## 答想一想
+
+**在哪、怎么用**：讲解卡正文下面的「想一想」题目下面有一个次要按钮「写答案」，点开一个自动长高的输入框（最多 1000 字）和「看看对不对」「收起」。等批改时按钮带转圈、不可再点。结果显示在题目下面：「对」「部分对」「再想想」分别用 `--done`、`--warn-text`、`--soft`，不用红色，后面是那几句话。不对时留着输入框可以再答；对了收起输入框，显示「再答一次」。以前答过的只显示最近一次，重开卡片还在；草稿不存文件。不答不影响任何事，没有计分、没有统计。学习设定 `think` 关掉时讲解卡没有题，也就没有答题。
+
+**会发生什么**：点「看看对不对」发一次 `canvas-grade` 单独调用（不进会话），结果写回讲解卡节点的 `xuegen.tries`（只留最近 5 次）；界面先显示这次结果，再重读画布把最近一次留在文件里。请求失败显示原因，输入框留着可以再试。点「写答案」「再答一次」展开后、出结果后，用 `ResizeObserver` 盯 `.bear-grade` 的实际高度：只有变高才在一帧里最多一次、在布局完成后把答题那一块（题目到按钮 / 结果）上下移进可见区（最小位移，底部离输入框留 16；比可见区还高就对齐顶边），变矮不动；首次打开不动，用户手动平移不触发；输入中自动平移不丢焦点、不打断输入法。
+
+**规则与限制**：
+- 只对带 `check` 的讲解卡出现；回答卡、资料卡、笔记没有。
+- 批改只读卡、原文和以前的作答，不改课程页进度，不排日期。
+
+**背后是谁**：界面 [bear/canvas-think-answer.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-think-answer.tsx)、[bear/canvas-lesson-node.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-lesson-node.tsx)；逻辑 [core/canvas/grade-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/grade-store.ts)；后端 [agent/canvas-grade/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-grade/README.md)；消息 `canvas-grade` / `canvas-grade-reply`。
+**相关**：[点小节就讲](#点小节就讲) · [在卡上提问](#在卡上提问) · [流程与设定](/settings#流程与设定)
+
+## 回到原处
+
+**在哪、怎么用**：「正在学的那张」是最近一次点过「讲这节 / 讲下一张」出来的卡、最近一次在它上面提问的讲解卡，或最近一次点「看看对不对」提交答题的那张讲解卡；按画布记在 `localStorage` 的 `xuegen.canvas.learning.<id>`（读写包 try/catch）。这张卡完全在可见区外、且不是远看时，画布顶部中间出一个小按钮「↩ 回到 <标题>」（`.bear-float`，标题最长 16 字）；点了平移回去（不改缩放）并选中它，按钮消失。按钮带一个小 ×，关了就到下次离开再出。它不挡标题和右上角工具条，窄窗时放到它们下面一行；选中卡片的工具条出现、会和它重叠时移到工具条底边下 8px（按工具条实际位置算，不写死），不重叠不动。远看时不显示。
+
+**会发生什么**：点「讲这节 / 讲下一张」的卡出来时记下那张卡；在讲解卡上提问时记下那张讲解卡（在回答卡上提问沿来源找到那张讲解卡）；点「看看对不对」提交答题时也记下那张讲解卡。卡片重新进入可见区时清掉关掉的状态，下次完全离开可见区再出现。
+
+**规则与限制**：
+- 只按画布记在浏览器本地存储，不写画布文件；卡片被删掉时按钮不出现。
+- 平移只改视野位置、不改缩放，按可见区（扣掉顶部 56、底部输入框实际高度 + 32）移进去；窄窗时由样式把它放到标题和工具条下面一行，和选中卡片工具条重叠时按实际位置移到工具条底边下 8px。
+
+**背后是谁**：界面 [bear/canvas-page-learning.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-learning.ts)、[bear/canvas-page-parts.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-parts.tsx)；逻辑 [core/canvas/learning-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/learning-store.ts)、[core/canvas/ask-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/ask-view.ts)。
+**相关**：[画布页](#画布页) · [点小节就讲](#点小节就讲) · [在卡上提问](#在卡上提问)
 
 ## 回收站里的画布
 
@@ -184,7 +186,7 @@ order: 41
 - 画布 id 只能是日期编号（`YYYY-MM-DD-NN`）或小写字母数字连字符的 slug，不能带 `/`、`..`（`isCanvasId`）；画布路径必须在 `wiki/canvases/` 里，目录不能是符号链接、不能指向库外（`canvas-fs.ts`）。
 - 画布列表按 `updated` 倒序，`updated` 空时用文件 mtime；`canvas.patch` 只有内容真的变了才改 `updated` 并写文件（`applyCanvasPatch` 的 `changed`）。
 - 画布数据只走 `canvas.*` 数据通道，没有脚本命令。
-- 本地界面状态只在浏览器存储里：当前画布 `xuegen.canvas.current`、每张视野 `xuegen.canvas.view.<id>`、当前页 `xuegen.nav.page`（`core/canvas/current.ts`、`view-store.ts`、`core/nav/use-nav-page.ts`）；这些丢了不影响库里的画布文件。
+- 本地界面状态只在浏览器存储里：当前画布 `xuegen.canvas.current`、每张视野 `xuegen.canvas.view.<id>`、正在学的那张 `xuegen.canvas.learning.<id>`、提问草稿 `xuegen.canvas.askDraft.<id>`、当前页 `xuegen.nav.page`（`core/canvas/current.ts`、`view-store.ts`、`learning-store.ts`、`ask-store.ts`、`core/nav/use-nav-page.ts`）；这些丢了不影响库里的画布文件。
 
 **背后是谁**：格式与补丁 [shared/canvas-doc.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-doc.ts)、[shared/canvas-doc-types.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-doc-types.ts)、[shared/canvas-doc-patch.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-doc-patch.ts)；主进程读写 [agent/canvas-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-store.ts)、[agent/canvas-fs.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-fs.ts)、[main/data/canvases.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/data/canvases.ts)；渲染层状态 [core/canvas/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/README.md)；数据种类 `canvas.list`、`canvas.read`、`canvas.create`、`canvas.patch`、`canvas.trash`、`canvas.trashList`、`canvas.restore`、`canvas.addMaterial`、`material.choices`、`material.open`。
 **相关**：[侧栏「画布」一组](#侧栏「画布」一组) · [画布页](#画布页) · [回收站里的画布](#回收站里的画布) · [库 lint 与改名](/cli#库-lint-与改名-结构检查新旧布局都认) · [数据通道本体](/cli) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

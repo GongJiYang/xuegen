@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import type { RunExecFile } from "../tools/run-script.js";
-import { readSectionText } from "./read-section.js";
+import { readSectionText } from "../canvas/read-section.js";
 
 let base: string | null = null;
 

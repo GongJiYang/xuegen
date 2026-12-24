@@ -203,6 +203,44 @@ export function CanvasPageNextReady({ onClick }: { onClick: () => void }): JSX.E
   );
 }
 
+export function CanvasPageBackButton({
+  label,
+  top,
+  onBack,
+  onClose,
+}: {
+  label: string;
+  top: number | null;
+  onBack: () => void;
+  onClose: () => void;
+}): JSX.Element {
+  return (
+    <div className="bear-float bear-canvas-back" role="group" style={{ top: top ?? undefined }}>
+      <button type="button" className="bear-float-btn" onClick={onBack}>
+        {label}
+      </button>
+      <button
+        type="button"
+        className="bear-float-btn"
+        aria-label={canvasStrings.backClose}
+        onClick={onClose}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
+export function CanvasPageAnswerReady({ onClick }: { onClick: () => void }): JSX.Element {
+  return (
+    <div className="bear-canvas-toast bear-canvas-next-ready bear-float" role="status">
+      <button type="button" className="bear-float-btn" onClick={onClick}>
+        {canvasStrings.askReady}
+      </button>
+    </div>
+  );
+}
+
 export function CanvasPageNoCanvas({
   creating,
   onCreate,

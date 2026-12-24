@@ -201,3 +201,43 @@ describe("teachCardMarkdown", () => {
     expect(text).toContain("pp.12–14");
   });
 });
+
+describe("placeTeachCard with answer cards", () => {
+  const material = { x: 100, y: 200, width: 320, height: 300 };
+  const card: TeachCard = { n: 1, total: 2, title: "定义", covers: [], paragraphs: ["短段"], terms: [] };
+
+  it("starts a new section after the rightmost answer card", () => {
+    const first = { x: 516, y: 200, w: 480, h: 200 };
+    const answer = { x: 1044, y: 200, w: 340, h: 200 };
+    const placed = placeTeachCard({
+      material,
+      previous: null,
+      sectionHasCards: false,
+      materialCards: [first],
+      obstacles: [first, answer],
+      card,
+      answerCards: [answer],
+    });
+    expect(placed.x).toBe(1044 + 340 + 96);
+    expect(placed.y).toBe(200);
+  });
+
+  it("starts a new column inside a section after its answer cards", () => {
+    const first = { x: 516, y: 200, w: 480, h: 200 };
+    const second = { x: 516, y: 448, w: 480, h: 200 };
+    const third = { x: 516, y: 696, w: 480, h: 200 };
+    const answer = { x: 1044, y: 200, w: 340, h: 200 };
+    const placed = placeTeachCard({
+      material,
+      previous: third,
+      sectionHasCards: true,
+      materialCards: [first, second, third],
+      obstacles: [first, second, third, answer],
+      sectionCards: [first, second, third],
+      answerCards: [answer],
+      card: { ...card, n: 4 },
+    });
+    expect(placed.x).toBe(1044 + 340 + 96);
+    expect(placed.y).toBe(200);
+  });
+});

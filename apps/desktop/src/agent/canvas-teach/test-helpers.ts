@@ -6,7 +6,7 @@ import { normalizeLearning } from "../../shared/learning-flow/settings.js";
 import type { MaterialSection } from "../../shared/material.js";
 import type { RunExecFile } from "../tools/run-script.js";
 import { createCanvas, patchCanvas, readCanvas } from "../canvas-store.js";
-import { readSectionText } from "./read-section.js";
+import { readSectionText } from "../canvas/read-section.js";
 import type { CanvasTeachDeps } from "./run.js";
 
 export const NOW = "2026-12-22T10:00:00.000Z";

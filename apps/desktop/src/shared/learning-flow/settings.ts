@@ -91,6 +91,14 @@ export function learningPrompt(
   return promptOf(settings, (option) => option.roles.includes(roleKind));
 }
 
+export function learningPromptKeys(
+  settings: LearningSettings,
+  keys: readonly LearningKey[],
+): string | null {
+  const wanted = new Set(keys);
+  return promptOf(settings, (option) => wanted.has(option.key));
+}
+
 export function learningPreview(settings: LearningSettings): string | null {
   return promptOf(settings, () => true);
 }

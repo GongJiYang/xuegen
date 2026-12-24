@@ -14,6 +14,8 @@
 - `busy-sessions.ts`：`busy-sessions` 事件（会话池里正在回答的会话文件列表，`{ sessionFiles }`）的类型与 `isBusySessionsEvent()` 守卫（#178）。
 - `session-trash.ts`：会话回收站的请求与返回类型（`sessions.trash` / `trashList` / `restore`）与 `isSessionTrashRequest()` 守卫（#175）。
 - `canvas-teach.ts` / `canvas-teach-placement.ts` / `canvas-placement.ts`：画布讲课的请求/回复类型与守卫、卡片节点与小节进度类型、卡片摆位与找空位纯函数（#571）。
+- `canvas-ask.ts` / `canvas-answer-placement.ts` / `canvas-answer-chain.ts`：画布提问与答题的请求/回复类型与守卫、回答卡节点与字段校验、回答卡摆位与追问整串取最下面一张的纯函数（#571）。
+- `canvas-card-push.ts`：卡片变高与回答卡摆位共用的推列纯函数：同列（左边线 ± 8px）里会被压到的讲解卡 / 回答卡 / 笔记 / 链接依次往下推并保持原间距，拖过和资料卡不动。
 - `learning-flow/flow.ts`：学习流程数据（`flow.json`）的类型、`parseFlow()` 校验与 `LEARNING_FLOW`（#570）；文档站的技能地图和学习框架页读同一份数据。
 
 `data-protocol.ts`：数据通道（`DATA_CHANNEL`）的请求/响应类型；`isDataRequest()` 守卫拆在 `data-guards.ts`（文件行数上限），由这里 re-export。请求按 `kind` 判别（`courses.list`、`reading.*`、`cards.*`、`anki.status`、`calendar.*`、`skills.*`、`check.*`、`prefs.*`、`course.stop/resume`），响应是 `{ok:true,data} | {ok:false,error,code}`。含学习周期的 cycle.day / cycle.month（CycleDay、CycleMonth）。

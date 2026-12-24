@@ -1,22 +1,48 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { CanvasDoc, CanvasDocNode, CanvasNodePatch } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
-import { lessonCardOf, sectionCards } from "../../core/canvas/teach-view.js";
+import { pushMovesForHeightChanges, temporaryCardMoves } from "../../core/canvas/card-push.js";
 
 const HEIGHT_TOLERANCE = 8;
-const CARD_GAP_Y = 48;
 
-function rectsOverlap(
-  left: { x: number; y: number; w: number; h: number },
-  right: { x: number; y: number; w: number; h: number },
-): boolean {
-  return (
-    left.x < right.x + right.w &&
-    left.x + left.w > right.x &&
-    left.y < right.y + right.h &&
-    left.y + left.h > right.y
+interface SeenCard {
+  signature: string;
+  nodeHeight: number;
+  measuredHeight: number | null;
+  pending: boolean;
+}
+
+function heightSignature(node: CanvasDocNode): string {
+  return JSON.stringify([
+    node.text ?? "",
+    node.xuegen.card ?? null,
+    node.xuegen.answer ?? null,
+    node.xuegen.summary ?? null,
+    node.xuegen.tries ?? null,
+    node.xuegen.source ?? null,
+  ]);
+}
+
+export function useCanvasPageLayoutDoc(
+  doc: CanvasDoc,
+  measuredSizes: ReadonlyMap<string, CanvasSize>,
+  far: boolean,
+): CanvasDoc {
+  const tempMoves = useMemo(
+    () => (far ? new Map<string, number>() : temporaryCardMoves(doc.nodes, measuredSizes)),
+    [far, doc.nodes, measuredSizes],
   );
+  return useMemo(() => {
+    if (tempMoves.size === 0) return doc;
+    return {
+      ...doc,
+      nodes: doc.nodes.map((node) => {
+        const y = tempMoves.get(node.id);
+        return y === undefined || y === node.y ? node : { ...node, y };
+      }),
+    };
+  }, [doc, tempMoves]);
 }
 
 export function pageLayoutSizes(
@@ -43,42 +69,90 @@ export function useCanvasPageCardHeight({
   apply: CanvasDocStore["apply"];
   far: boolean;
 }): void {
-  const adjustedRef = useRef(new Set<string>());
+  const seenRef = useRef(new Map<string, SeenCard>());
+  const materialRef = useRef(new Set<string>());
+  const sentAnswerHeightsRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     if (far) return;
     const patches = new Map<string, CanvasNodePatch>();
+    const heightChanges = new Map<string, number>();
+    const seen = seenRef.current;
+    const sentAnswerHeights = sentAnswerHeightsRef.current;
+    const present = new Set<string>();
     for (const node of doc.nodes) {
-      if (node.xuegen.kind !== "card") continue;
-      if (adjustedRef.current.has(node.id)) continue;
+      if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer" && node.xuegen.kind !== "material") {
+        continue;
+      }
       const size = sizes.get(node.id);
       if (size === undefined) continue;
-      adjustedRef.current.add(node.id);
+      present.add(node.id);
       const height = Math.round(size.h);
-      if (Math.abs(height - node.height) < HEIGHT_TOLERANCE) continue;
-      patches.set(node.id, { id: node.id, height });
+      if (node.xuegen.kind === "material") {
+        if (materialRef.current.has(node.id)) continue;
+        materialRef.current.add(node.id);
+        if (Math.abs(height - node.height) < HEIGHT_TOLERANCE) continue;
+        patches.set(node.id, { id: node.id, height });
+        continue;
+      }
+      if (node.xuegen.kind === "answer") {
+        if (Math.abs(height - node.height) >= HEIGHT_TOLERANCE) {
+          if (sentAnswerHeights.get(node.id) !== height) {
+            sentAnswerHeights.set(node.id, height);
+            patches.set(node.id, { id: node.id, height });
+            heightChanges.set(node.id, height);
+          }
+        } else {
+          sentAnswerHeights.delete(node.id);
+        }
+        continue;
+      }
+      const signature = heightSignature(node);
+      const previous = seen.get(node.id);
+      if (previous === undefined) {
+        seen.set(node.id, { signature, nodeHeight: node.height, measuredHeight: height, pending: false });
+        if (Math.abs(height - node.height) >= HEIGHT_TOLERANCE) {
+          patches.set(node.id, { id: node.id, height });
+          heightChanges.set(node.id, height);
+        }
+        continue;
+      }
+      let state = previous;
+      if (state.signature !== signature) {
+        state = { ...state, signature, nodeHeight: node.height, pending: true };
+        seen.set(node.id, state);
+      }
+      if (state.pending) {
+        if (Math.abs(height - node.height) >= HEIGHT_TOLERANCE) {
+          patches.set(node.id, { id: node.id, height });
+          heightChanges.set(node.id, height);
+          seen.set(node.id, { ...state, nodeHeight: node.height, measuredHeight: height, pending: false });
+        } else if (state.measuredHeight !== null && height !== state.measuredHeight) {
+          seen.set(node.id, { ...state, nodeHeight: node.height, measuredHeight: height, pending: false });
+        } else if (state.nodeHeight !== node.height) {
+          seen.set(node.id, { ...state, nodeHeight: node.height });
+        }
+        continue;
+      }
+      if (state.nodeHeight !== node.height || state.measuredHeight !== height) {
+        seen.set(node.id, { ...state, nodeHeight: node.height, measuredHeight: height });
+      }
     }
-    for (const node of doc.nodes) {
-      const current = patches.get(node.id);
-      if (current === undefined) continue;
-      const data = lessonCardOf(node);
-      if (data === null) continue;
-      const height = typeof current.height === "number" ? current.height : node.height;
-      const nextNode = sectionCards(doc, data.source.material, data.source.section).find((entry) => {
-        const other = lessonCardOf(entry);
-        return other !== null && other.card.n > data.card.n;
-      });
-      if (nextNode === undefined) continue;
-      if (nextNode.xuegen.moved === true) continue;
-      const nextData = lessonCardOf(nextNode);
-      if (nextData === null) continue;
-      if (Math.floor((data.card.n - 1) / 3) !== Math.floor((nextData.card.n - 1) / 3)) continue;
-      const cardRect = { x: node.x, y: node.y, w: node.width, h: height };
-      const nextRect = { x: nextNode.x, y: nextNode.y, w: nextNode.width, h: nextNode.height };
-      if (!rectsOverlap(cardRect, nextRect)) continue;
-      const nextY = Math.round(node.y + height + CARD_GAP_Y);
-      const existing = patches.get(nextNode.id);
-      patches.set(nextNode.id, { ...(existing ?? { id: nextNode.id }), y: nextY });
+    for (const id of [...seen.keys()]) {
+      if (!present.has(id)) seen.delete(id);
+    }
+    for (const id of [...materialRef.current]) {
+      if (!present.has(id)) materialRef.current.delete(id);
+    }
+    for (const id of [...sentAnswerHeights.keys()]) {
+      if (!present.has(id)) sentAnswerHeights.delete(id);
+    }
+    if (heightChanges.size > 0) {
+      const moves = pushMovesForHeightChanges(doc.nodes, heightChanges);
+      for (const [id, y] of moves) {
+        const existing = patches.get(id);
+        patches.set(id, { ...(existing ?? { id }), y });
+      }
     }
     if (patches.size === 0) return;
     apply({ setNodes: [...patches.values()] });

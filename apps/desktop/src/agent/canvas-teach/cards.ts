@@ -10,8 +10,11 @@ import { buildTeachCardNode } from "../../shared/canvas-teach.js";
 import { sectionReleaseTone } from "../../shared/canvas-tone.js";
 import { placeTeachCard, type TeachCardRect } from "../../shared/canvas-teach-placement.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
-import { isRecord, rectOf, uniqueId, type CanvasTeachDeps } from "./deps.js";
-import type { LinkedCardText, PriorCardSummary } from "./prompt.js";
+import { answerRectsFor, isRecord, rectOf, uniqueId } from "../canvas/nodes.js";
+import type { CanvasTeachDeps } from "./deps.js";
+import { cardPageRange } from "../canvas/read-section.js";
+import { linkedCardsFor, type LinkedCardText } from "../canvas/linked.js";
+import type { PriorCardSummary } from "./prompt.js";
 
 function sectionCardRects(doc: CanvasDoc, state: TeachSectionState): TeachCardRect[] {
   const out: TeachCardRect[] = [];
@@ -71,21 +74,7 @@ export function otherCardsFrom(doc: CanvasDoc, state: TeachSectionState): PriorC
 export function linkedCardsFrom(doc: CanvasDoc, state: TeachSectionState): LinkedCardText[] {
   const previousId = state.cards[state.cards.length - 1];
   if (previousId === undefined) return [];
-  const seen = new Set<string>();
-  const out: LinkedCardText[] = [];
-  for (const edge of doc.edges) {
-    if (edge.xuegen.by !== "user" && edge.xuegen.by !== "ai") continue;
-    if (edge.fromNode !== previousId && edge.toNode !== previousId) continue;
-    const otherId = edge.fromNode === previousId ? edge.toNode : edge.fromNode;
-    if (seen.has(otherId)) continue;
-    seen.add(otherId);
-    const node = doc.nodes.find((item) => item.id === otherId && item.xuegen.kind === "card");
-    if (node === undefined) continue;
-    const info = cardInfoOf(node);
-    out.push({ title: info?.title ?? "卡片", text: node.text ?? "" });
-    if (out.length >= 3) break;
-  }
-  return out;
+  return linkedCardsFor(doc, previousId, { limit: 3 });
 }
 
 export function cardRange(
@@ -93,20 +82,7 @@ export function cardRange(
   section: MaterialSection,
   item: TeachPlanItem,
 ): { from?: number; to?: number } | undefined {
-  if (material.format !== "pdf" && material.format !== "md") return undefined;
-  if (item.from === undefined && item.to === undefined) return undefined;
-  const boundsFrom = section.from ?? 1;
-  const boundsTo = section.to ?? Math.max(boundsFrom, item.to ?? item.from ?? boundsFrom);
-  const baseFrom = item.from ?? boundsFrom;
-  const baseTo = item.to ?? baseFrom;
-  const range: { from?: number; to?: number } = {};
-  const from = Math.max(boundsFrom, baseFrom - 1);
-  const to = Math.min(boundsTo, baseTo + 1);
-  if (from <= to) {
-    range.from = from;
-    range.to = to;
-  }
-  return range;
+  return cardPageRange(material, section, item);
 }
 
 export interface ReleaseInput {
@@ -140,6 +116,8 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
     materialCards: materialCardRects(doc, materialNode.id, teach),
     obstacles: doc.nodes.map(rectOf),
     sectionCards: sectionCardRects(doc, state),
+    answerCards: answerRectsFor(doc, materialNode.id, section.id),
+    materialAnswerCards: answerRectsFor(doc, materialNode.id),
     card: input.card,
   });
   const nodeId = uniqueId(deps, doc, "c");

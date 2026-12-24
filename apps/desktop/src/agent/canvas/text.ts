@@ -128,7 +128,7 @@ export function trimCheckAnswer(check: string): string {
   return check.slice(0, last + 1).trim();
 }
 
-function visibleChars(text: string): number {
+export function visibleChars(text: string): number {
   const withoutBlocks = text.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, "");
   return [...withoutBlocks.replace(/\s/g, "")].length;
 }

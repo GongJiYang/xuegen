@@ -44,6 +44,7 @@ export interface CanvasPageStackActions {
   stacks: CanvasStack[];
   tidyDisabled: boolean;
   movingIds: ReadonlySet<string>;
+  markMoving: (ids: readonly string[]) => void;
   expandStack: (stack: CanvasStack) => void;
   tidy: () => void;
 }
@@ -180,5 +181,5 @@ export function useCanvasPageStackActions({
     applyMoves(result.moves, canvasStrings.tidyDone(result.moves.length));
   }, [applyMoves, cards]);
 
-  return { stacks, tidyDisabled: !overlap, movingIds, expandStack, tidy };
+  return { stacks, tidyDisabled: !overlap, movingIds, markMoving, expandStack, tidy };
 }
