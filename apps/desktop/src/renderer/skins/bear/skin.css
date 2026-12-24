@@ -6321,6 +6321,71 @@
 [data-skin="bear"] .bear-canvas-edge[data-selected] { stroke-width: 2.5; }
 [data-skin="bear"] .bear-canvas-edge[data-kind="preview"] { stroke-dasharray: 4 4; }
 [data-skin="bear"] .bear-canvas-edge-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot { transition: opacity var(--dur-2) var(--ease-out); }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge { transition: opacity var(--dur-2) var(--ease-out); }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge-tag { pointer-events: auto; transition: opacity var(--dur-2) var(--ease-out); }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-edge-focus] .bear-canvas-slot:not([data-edge-end]) { opacity: 0.25; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-edge-focus] .bear-canvas-edge:not([data-kind="preview"]) { opacity: 0.25; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-edge-focus] .bear-canvas-edge-tag:not([data-edge-on]) { opacity: 0.25; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge-tag[data-edge-on] { z-index: 2147483647; }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-line {
+  fill: none;
+  stroke: var(--nc, var(--accent-9));
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-dot {
+  fill: none;
+  stroke: var(--nc, var(--accent-9));
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 0 200;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-canvas-spot-line { stroke-width: calc(3px * var(--far-k)); }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-canvas-spot-dot { stroke-width: calc(9px * var(--far-k)); }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-canvas-edge-hit { stroke-width: calc(12px * var(--far-k)); }
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot[data-edge-end="to"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-2);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--nc, var(--accent-9)) 35%, transparent);
+  pointer-events: none;
+  opacity: 0;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-canvas-slot[data-edge-end="to"]::after {
+  box-shadow: 0 0 0 calc(5px * var(--far-k)) color-mix(in srgb, var(--nc, var(--accent-9)) 35%, transparent);
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot[data-edge-end] > .bear-node:not([data-color]) { --nc: initial; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-line {
+    stroke-dasharray: 100 200;
+    --dash-from: 100;
+    --dash-to: 0;
+    animation: bear-dash 500ms var(--ease-out) both;
+  }
+  [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-dot {
+    --dash-from: 0;
+    --dash-to: -100;
+    animation: bear-dash 2.4s linear 500ms infinite both;
+  }
+  [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot[data-edge-end="to"]::after {
+    animation: bear-fade 900ms var(--ease-out) 450ms reverse forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-dot { display: none; }
+}
 [data-skin="bear"] .bear-canvas-edge-label { fill: var(--nc, var(--gray-11)); color: var(--nc, var(--gray-11)); font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-canvas-edge-tag { position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: var(--r-1); border: 1px solid var(--rule); background: var(--pane); color: var(--nc, var(--gray-11)); white-space: nowrap; pointer-events: none; font-family: var(--font-ui); font-size: var(--fs-1); line-height: var(--lh-1); }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge[data-ai] { stroke-width: 2; }

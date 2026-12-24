@@ -12,6 +12,7 @@ const TIME_RE = /(?:\d+|\d*\.\d+)(?:ms|s)\b/;
 
 const KEYFRAMES = [
   "bear-breathe",
+  "bear-dash",
   "bear-fade",
   "bear-flash",
   "bear-grow",
@@ -25,6 +26,9 @@ const KEYFRAMES = [
 const HARDCODED_TIMES = [
   `${PREFIX}.bear-activity-steps li[data-state="cur"] | animation | bear-shimmer 1.2s linear infinite`,
   `${PREFIX}.bear-canvas-slot[data-flash]::after | animation | bear-fade 900ms var(--ease-out) reverse both`,
+  `${PREFIX}.bear-canvas[data-canvas-mode="page"] .bear-canvas-slot[data-edge-end="to"]::after | animation | bear-fade 900ms var(--ease-out) 450ms reverse forwards`,
+  `${PREFIX}.bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-line | animation | bear-dash 500ms var(--ease-out) both`,
+  `${PREFIX}.bear-canvas[data-canvas-mode="page"] .bear-canvas-spot-dot | animation | bear-dash 2.4s linear 500ms infinite both`,
   `${PREFIX}.bear-cc-box.is-on | animation | bear-pop 240ms cubic-bezier(0.3, 0.7, 0.4, 1.4)`,
   `${PREFIX}.bear-cp-bar i | animation | bear-grow var(--dur-4) 200ms var(--ease-em) both`,
   `${PREFIX}.bear-cp-block + .bear-cp-block | animation-delay | 180ms`,
@@ -98,7 +102,7 @@ function reducedMotionBlocks(css: string): string[] {
 }
 
 describe("bear motion CSS", () => {
-  it("keeps exactly the nine keyframes in base.css", () => {
+  it("keeps exactly the ten keyframes in base.css", () => {
     expect(keyframeNames(BASE).sort()).toEqual(KEYFRAMES);
     expect(keyframeNames(SKIN)).toEqual([]);
   });

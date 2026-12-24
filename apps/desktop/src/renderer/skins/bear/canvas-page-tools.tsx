@@ -6,7 +6,14 @@ import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { pageLinks, pageNodes } from "../../core/canvas/page-model.js";
-import { aiLinkOther, whyBadgeRect, type WhyAnchorTarget, type WhyBadgeRect } from "../../core/canvas/link-view.js";
+import {
+  aiLinkOther,
+  whyBadgeRect,
+  whyLineAvoid,
+  type WhyAnchorTarget,
+  type WhyAvoid,
+  type WhyBadgeRect,
+} from "../../core/canvas/link-view.js";
 import { CanvasLinkTool, type CanvasLinkToolAnchor } from "./canvas-link-tool.js";
 import { CanvasLinkWhy } from "./canvas-link-why.js";
 import { CanvasNodeTool, type CanvasNodeToolAnchor, type CanvasNodeToolNode } from "./canvas-node-tool.js";
@@ -46,6 +53,26 @@ function linkAnchorOf(
     { x: toPoint.x, y: toPoint.y, w: toSize.w, h: toSize.h },
   );
   return { left: mid.x * view.scale + view.x, top: mid.y * view.scale + view.y };
+}
+
+function lineAvoidOf(
+  link: CanvasLink,
+  positions: ReadonlyMap<string, CanvasPoint>,
+  sizes: ReadonlyMap<string, CanvasSize>,
+  view: CanvasView,
+): WhyAvoid | undefined {
+  const fromPoint = positions.get(link.from);
+  const toPoint = positions.get(link.to);
+  const fromSize = sizes.get(link.from);
+  const toSize = sizes.get(link.to);
+  if (fromPoint === undefined || toPoint === undefined) return undefined;
+  if (fromSize === undefined || toSize === undefined) return undefined;
+  return whyLineAvoid({
+    from: { x: fromPoint.x, y: fromPoint.y, w: fromSize.w, h: fromSize.h },
+    to: { x: toPoint.x, y: toPoint.y, w: toSize.w, h: toSize.h },
+    label: link.label,
+    view,
+  });
 }
 
 function toolNodeOf(id: string, kind: string, note: CanvasNote | null): CanvasNodeToolNode {
@@ -133,8 +160,9 @@ export function CanvasPageTools({
       if (target.closest("input, textarea, select, [contenteditable], [role='dialog']") !== null) {
         return;
       }
-      event.preventDefault();
       const edge = doc.edges.find((entry) => entry.id === selectedLink);
+      if (edge?.xuegen.by === "flow") return;
+      event.preventDefault();
       if (edge?.xuegen.by === "ai") {
         onRemoveLink(selectedLink);
         return;
@@ -196,8 +224,15 @@ export function CanvasPageTools({
     linkOrigin !== null && linkBadge !== null && originPoint !== undefined
       ? { badge: whyBadgeRect({ origin: originPoint, offset: linkBadge, view }) }
       : null;
+  const avoid =
+    badgeTarget !== null || link === undefined || aiEdge === undefined
+      ? undefined
+      : lineAvoidOf(link, positions, sizes, view);
   const whyTarget: WhyAnchorTarget | null =
-    badgeTarget ?? (linkAnchor === null ? null : { mid: { x: linkAnchor.left, y: linkAnchor.top } });
+    badgeTarget ??
+    (linkAnchor === null
+      ? null
+      : { mid: { x: linkAnchor.left, y: linkAnchor.top }, ...(avoid === undefined ? {} : { avoid }) });
   const whyInsets: CanvasInsets = { top: visibleInsets.top, right: 16, bottom: visibleInsets.bottom, left: 16 };
   const far = view.scale <= 0.4;
 

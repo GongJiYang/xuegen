@@ -107,9 +107,9 @@ export interface MotionPreset {
 上课有两种视图：对话式（对话里插 `ArticleBlock`）和画布。注册表在 `core/lesson-views/registry.ts`：`LessonViewId` 只有 `chat` / `canvas`；画布布局 `scroll` 可用，`board`、`mindmap` 标 `ready: false`。
 
 - 偏好存在 Bear 的 `skinOptions`：`lessonView`（选的视图）、`lessonLayout`（画布布局）、`lessonViewsOff`（关掉的视图，逗号分隔）。`activeLessonView` 选法：没有学习卡就回 `chat`，否则用偏好里的视图；选中的视图在 `off` 里也回 `chat`。
-- 画布 core 在 `core/lesson-canvas/`：`state.ts` 管动作；`graph.ts` 由学习卡、段落提问、输入框提问、笔记和连线派生节点与边；`layout-scroll.ts` 排卷轴布局；`viewport.ts` 算平移缩放；`use-live-view.ts` 拖动平移只改 DOM、按帧合批；`edges.ts` 算连线路径。状态存进会话自定义条目 `xuegen.lesson-canvas`，经 lesson-call 的 `canvas-load` / `canvas-save` 读写，请求带会话 id。
+- 画布 core 在 `core/lesson-canvas/`：`state.ts` 管动作；`graph.ts` 由学习卡、段落提问、输入框提问、笔记和连线派生节点与边；`layout-scroll.ts` 排卷轴布局；`viewport.ts` 算平移缩放；`use-live-view.ts` 拖动平移只改 DOM、按帧合批；`edges.ts` 算连线路径（`edgePath` / `edgeSpotPath`）。状态存进会话自定义条目 `xuegen.lesson-canvas`，经 lesson-call 的 `canvas-load` / `canvas-save` 读写，请求带会话 id。
 - Bear 画布在 `skins/bear/canvas-*.tsx`：本体 `canvas-view`、节点 `canvas-nodes` / `canvas-think`、工具层 `canvas-tools-layer`、节点工具条 `canvas-node-tool`、选字浮条 `canvas-selection-tool`、连线拖动 `canvas-link-drag`、线工具条 `canvas-link-tool`。
-- 画布页（#571）与学根自己连线：`skins/bear/canvas-page*.ts(x)` 负责画布页组装；`canvas-edges.tsx` / `canvas-card-link.tsx` / `canvas-link-why.tsx` / `canvas-page-links.ts` / `canvas-page-node-cache.ts` 负责线、标签、卡片小标、理由小卡与缓存；`core/canvas/link-store.ts` / `link-view.ts` 负责连线请求与纯函数。
+- 画布页（#571）与学根自己连线：`skins/bear/canvas-page*.ts(x)` 负责画布页组装；`canvas-edges.tsx` / `canvas-card-link.tsx` / `canvas-link-why.tsx` / `canvas-page-links.ts` / `canvas-page-node-cache.ts` 负责线、标签、卡片小标、理由小卡与缓存；`canvas-edge-spotlight.tsx` / `core/canvas/edge-focus.ts` 负责看某条线时其余变淡、连线浮到上面和指路动画的悬停 / 固定计时与 DOM 标记；`core/canvas/link-store.ts` / `link-view.ts` 负责连线请求与纯函数。
 - 性能约定（4r1–4r4a）：拖动、平移、连线预览只改 DOM，不改 React state；节点内容 `memo`，按卡收窄 props（`canvas-node-scope.ts`）；Markdown 走 `markdown-cache.ts` 缓存；布局读取放 rAF。
 - 以后：一科一张画布（#571）会把「一次课的画布」变成科目画布上的一个区域。
 

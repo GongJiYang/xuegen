@@ -1,5 +1,4 @@
 import type { CanvasDoc, CanvasDocEdge } from "@shared/canvas-doc.js";
-import type { CanvasInsets } from "../lesson-canvas/viewport.js";
 import { cardTitleForAsk } from "./ask-view.js";
 
 export interface AiLinkInfo {
@@ -67,65 +66,16 @@ export function truncateLinkTitle(title: string, max = 12): string {
   return `${chars.slice(0, max - 1).join("")}…`;
 }
 
-export interface WhyBadgeRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-export type WhyAnchorTarget =
-  | { mid: { x: number; y: number } }
-  | { badge: WhyBadgeRect };
-
-export type WhyAnchorInput =
-  | {
-      mid: { x: number; y: number };
-      size: { w: number; h: number };
-      viewport: { w: number; h: number };
-      insets: CanvasInsets;
-    }
-  | {
-      badge: WhyBadgeRect;
-      size: { w: number; h: number };
-      viewport: { w: number; h: number };
-      insets: CanvasInsets;
-    };
-
-export function whyBadgeRect(input: {
-  origin: { x: number; y: number };
-  offset: WhyBadgeRect;
-  view: { x: number; y: number; scale: number };
-}): WhyBadgeRect {
-  const { origin, offset, view } = input;
-  return {
-    left: (origin.x + offset.left) * view.scale + view.x,
-    right: (origin.x + offset.right) * view.scale + view.x,
-    top: (origin.y + offset.top) * view.scale + view.y,
-    bottom: (origin.y + offset.bottom) * view.scale + view.y,
-  };
-}
-
-export function whyAnchor(input: WhyAnchorInput): { left: number; top: number } {
-  const { size, viewport, insets } = input;
-  const gap = 8;
-  const minLeft = insets.left;
-  const maxLeft = Math.max(minLeft, viewport.w - insets.right - size.w);
-  const minTop = insets.top;
-  const maxTop = Math.max(minTop, viewport.h - insets.bottom - size.h);
-  let cardLeft: number;
-  let cardTop: number;
-  if ("badge" in input) {
-    const { badge } = input;
-    cardLeft = Math.min(Math.max(badge.right - size.w, minLeft), maxLeft);
-    const below = badge.bottom + gap;
-    const above = badge.top - gap - size.h;
-    cardTop = below + size.h > viewport.h - insets.bottom ? above : below;
-    cardTop = Math.min(Math.max(cardTop, minTop), maxTop);
-  } else {
-    const { mid } = input;
-    cardLeft = Math.min(Math.max(mid.x - size.w / 2, minLeft), maxLeft);
-    cardTop = Math.min(Math.max(mid.y - gap - size.h, minTop), maxTop);
-  }
-  return { left: cardLeft + size.w / 2, top: cardTop + size.h + gap };
-}
+export {
+  whyAnchor,
+  whyBadgeRect,
+  whyLineAvoid,
+  whyMidPlace,
+  type WhyAnchorInput,
+  type WhyAnchorTarget,
+  type WhyAvoid,
+  type WhyBadgeRect,
+  type WhyMidPlaceInput,
+  type WhyMidPlacement,
+  type WhyPoint,
+} from "./why-place.js";

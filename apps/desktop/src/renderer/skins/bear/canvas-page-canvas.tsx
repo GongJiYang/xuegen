@@ -46,7 +46,6 @@ export function CanvasPageCanvas({
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
     useCanvasPageLive(canvasId);
   const far = displayView.scale <= 0.4;
-  const farTiny = displayView.scale <= 0.2;
   const [everFar, setEverFar] = useState(far);
   if (far && !everFar) setEverFar(true);
   const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
@@ -203,7 +202,7 @@ export function CanvasPageCanvas({
       className="bear-canvas"
       data-canvas-mode="page"
       data-far={far ? "" : undefined}
-      data-far-tiny={far && farTiny ? "" : undefined}
+      data-far-tiny={far && displayView.scale <= 0.2 ? "" : undefined}
       ref={attachViewport}
       tabIndex={-1}
       data-drop={material.dragActive ? "" : undefined}
@@ -218,6 +217,7 @@ export function CanvasPageCanvas({
     >
       <CanvasPageWorld
         worldRef={attachWorld}
+        viewportRef={viewportRef}
         edges={edges}
         pointOf={pointer.pointOf}
         sizes={sizes}
