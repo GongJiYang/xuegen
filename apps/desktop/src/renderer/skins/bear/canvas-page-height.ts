@@ -71,12 +71,14 @@ export function useCanvasPageCardHeight({
 }): void {
   const seenRef = useRef(new Map<string, SeenCard>());
   const materialRef = useRef(new Set<string>());
+  const sentAnswerHeightsRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     if (far) return;
     const patches = new Map<string, CanvasNodePatch>();
     const heightChanges = new Map<string, number>();
     const seen = seenRef.current;
+    const sentAnswerHeights = sentAnswerHeightsRef.current;
     const present = new Set<string>();
     for (const node of doc.nodes) {
       if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer" && node.xuegen.kind !== "material") {
@@ -91,6 +93,18 @@ export function useCanvasPageCardHeight({
         materialRef.current.add(node.id);
         if (Math.abs(height - node.height) < HEIGHT_TOLERANCE) continue;
         patches.set(node.id, { id: node.id, height });
+        continue;
+      }
+      if (node.xuegen.kind === "answer") {
+        if (Math.abs(height - node.height) >= HEIGHT_TOLERANCE) {
+          if (sentAnswerHeights.get(node.id) !== height) {
+            sentAnswerHeights.set(node.id, height);
+            patches.set(node.id, { id: node.id, height });
+            heightChanges.set(node.id, height);
+          }
+        } else {
+          sentAnswerHeights.delete(node.id);
+        }
         continue;
       }
       const signature = heightSignature(node);
@@ -129,6 +143,9 @@ export function useCanvasPageCardHeight({
     }
     for (const id of [...materialRef.current]) {
       if (!present.has(id)) materialRef.current.delete(id);
+    }
+    for (const id of [...sentAnswerHeights.keys()]) {
+      if (!present.has(id)) sentAnswerHeights.delete(id);
     }
     if (heightChanges.size > 0) {
       const moves = pushMovesForHeightChanges(doc.nodes, heightChanges);

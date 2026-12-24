@@ -3117,6 +3117,62 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     expect(container.querySelector<HTMLElement>('[data-node-slot="a2"]')?.style.top).toBe("250px");
   });
 
+  it("远看拿到估高后近看先量到估高再量到实际高度，回答卡写回实际高度并推开下面的卡，写回后不再发", async () => {
+    class ManualResizeObserver {
+      static instances: ManualResizeObserver[] = [];
+      private readonly targets = new Set<Element>();
+      constructor(private readonly callback: ResizeObserverCallback) {
+        ManualResizeObserver.instances.push(this);
+      }
+      observe(target: Element): void {
+        this.targets.add(target);
+      }
+      unobserve(target: Element): void {
+        this.targets.delete(target);
+      }
+      disconnect(): void {
+        this.targets.clear();
+      }
+      takeRecords(): ResizeObserverEntry[] {
+        return [];
+      }
+      trigger(target: Element): void {
+        if (!this.targets.has(target)) return;
+        this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ManualResizeObserver);
+    offsetWidthSpy.mockReturnValue(340);
+    offsetHeightSpy.mockReturnValue(444);
+    docs.set("a", makeDoc("", [
+      lessonCard("c1", "讲解", { x: 480, y: 0, height: 444 }),
+      answerCard("a1", { x: 1008, y: 0, height: 444 }),
+      answerCard("a2", { x: 1008, y: 476, height: 444 }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    const { container } = renderPage("a");
+    await waitFor(() => expect(container.querySelectorAll("[data-node-slot]").length).toBe(3));
+    expect(patchCalls).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "30%" }));
+    await waitFor(() => expect(container.querySelector(".bear-canvas")?.hasAttribute("data-far")).toBe(false));
+    const a1Slot = container.querySelector<HTMLElement>('[data-node-slot="a1"]')!;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    offsetHeightSpy.mockReturnValue(483);
+    act(() => {
+      for (const observer of ManualResizeObserver.instances) observer.trigger(a1Slot);
+    });
+    await waitFor(() => expect(patchCalls).toHaveLength(1));
+    expect(patchCalls[0]?.patch.setNodes).toEqual(
+      expect.arrayContaining([
+        { id: "a1", height: 483 },
+        { id: "a2", y: 515 },
+      ]),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(1);
+  });
+
   it("展开输入框临时变高会推开下面的卡，收起退回且不写文件", async () => {
     class ManualResizeObserver {
       static instances: ManualResizeObserver[] = [];
