@@ -16,25 +16,8 @@ import {
 } from "../../core/canvas/link-view.js";
 import { CanvasLinkTool, type CanvasLinkToolAnchor } from "./canvas-link-tool.js";
 import { CanvasLinkWhy } from "./canvas-link-why.js";
-import { CanvasNodeTool, type CanvasNodeToolAnchor, type CanvasNodeToolNode } from "./canvas-node-tool.js";
-
-function nodeAnchorOf(
-  id: string,
-  point: CanvasPoint,
-  size: CanvasSize | undefined,
-  width: number | undefined,
-  viewportWidth: number,
-  view: CanvasView,
-): CanvasNodeToolAnchor {
-  const scale = view.scale;
-  const nodeWidth = (size?.w ?? width ?? 340) * scale;
-  const center = point.x * scale + view.x + nodeWidth / 2;
-  const maxLeft = Math.max(160, viewportWidth - 160);
-  return {
-    left: Math.min(Math.max(center, 160), maxLeft),
-    top: Math.max(point.y * scale + view.y, 52),
-  };
-}
+import { CanvasNodeTool, type CanvasNodeToolNode } from "./canvas-node-tool.js";
+import { useCanvasPageToolPlace } from "./canvas-page-tool-place.js";
 
 function linkAnchorOf(
   link: CanvasLink,
@@ -99,6 +82,8 @@ export function CanvasPageTools({
   onRemoveLink,
   onRevealLinkNode,
   visibleInsets,
+  settledView,
+  onPlacementChange,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -119,6 +104,8 @@ export function CanvasPageTools({
   onRemoveLink: (id: string) => void;
   onRevealLinkNode: (id: string) => void;
   visibleInsets: CanvasInsets;
+  settledView: CanvasView;
+  onPlacementChange?: (() => void) | undefined;
 }): JSX.Element {
   useEffect(() => {
     const element = viewportRef.current;
@@ -187,21 +174,45 @@ export function CanvasPageTools({
       setViewportHeight(element.clientHeight);
     };
     update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    window.addEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+    };
   }, [viewportRef]);
 
   const selectedEntry = selected === null ? undefined : pageNodes(doc).find((entry) => entry.id === selected);
   const selectedNode = selectedEntry?.doc;
   const selectedNote = selectedEntry?.note ?? null;
+  const selectedNoteShape = selectedNote?.shape ?? null;
   const selectedPoint = selected === null ? undefined : positions.get(selected);
   const selectedSize = selected === null ? undefined : sizes.get(selected);
-  const nodeAnchor =
-    selectedNode === undefined || selectedPoint === undefined || selected === null
-      ? null
-      : nodeAnchorOf(selected, selectedPoint, selectedSize, selectedNode.width, viewportWidth, view);
+  const far = view.scale <= 0.4;
+  const toolPlace = useCanvasPageToolPlace({
+    viewportRef,
+    canvasWidth: viewportWidth,
+    canvasHeight: viewportHeight,
+    view: settledView,
+    visibleInsets,
+    title: doc.xuegen.title,
+    far,
+    selected,
+    selectedNode,
+    selectedNoteShape,
+    selectedPoint,
+    selectedSize,
+    selectedLink,
+    edges: doc.edges,
+    positions,
+    sizes,
+    onPlacementChange,
+  });
+  const nodePending = toolPlace.node.pending;
+  const nodeAnchor = nodePending ? { left: 0, top: 0 } : toolPlace.node.placement;
+  const linkPending = toolPlace.link.pending;
+  const linkToolAnchor = linkPending ? { left: 0, top: 0 } : toolPlace.link.placement;
   const color: CanvasColor | null = selected === null ? null : (state.colors[selected] ?? selectedEntry?.color ?? null);
 
   const handleColor = (next: CanvasColor | null): void => {
@@ -236,7 +247,6 @@ export function CanvasPageTools({
       ? null
       : { mid: { x: linkAnchor.left, y: linkAnchor.top }, ...(avoid === undefined ? {} : { avoid }) });
   const whyInsets: CanvasInsets = { top: visibleInsets.top, right: 16, bottom: visibleInsets.bottom, left: 16 };
-  const far = view.scale <= 0.4;
 
   return (
     <>
@@ -251,13 +261,17 @@ export function CanvasPageTools({
           onRemove={handleRemove}
           onFind={onFindNode === undefined ? undefined : () => onFindNode(selected)}
           anchor={nodeAnchor}
+          boxed
+          hidden={nodePending}
         />
       )}
-      {link !== undefined && linkAnchor !== null && aiEdge === undefined && (
+      {link !== undefined && linkToolAnchor !== null && aiEdge === undefined && (
         <CanvasLinkTool
           key={link.id}
           link={link}
-          anchor={linkAnchor}
+          anchor={linkToolAnchor}
+          boxed
+          hidden={linkPending}
           onColor={(next) => dispatch({ type: "link-color", id: link.id, color: next })}
           onLabel={(label) => dispatch({ type: "link-label", id: link.id, label })}
           onRemove={() => {

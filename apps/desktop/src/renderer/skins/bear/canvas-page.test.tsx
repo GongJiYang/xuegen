@@ -3467,10 +3467,11 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     expect(docs.get("a")?.nodes.find((entry) => entry.id === "n1")?.y).toBe(250);
   });
 
-  it("回到按钮与选中卡片的工具条重叠时下移一行，不重叠不动", async () => {
+  it("回到按钮与选中卡片的工具条重叠时下移一行，工具条不显示时回到原位", async () => {
     docs.set("a", makeDoc("", [
       lessonCard("c1", "在学卡", { x: 2000, y: 0 }),
       lessonCard("c2", "选中卡", { x: 300, y: 0 }),
+      lessonCard("c3", "另一张", { x: 50, y: 100 }),
     ]));
     window.localStorage.setItem(learningCardKey("a"), "c1");
     setView("a", { x: 0, y: 0, scale: 1 });
@@ -3504,12 +3505,17 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     );
     expect(container.querySelector(".bear-canvas-back")?.hasAttribute("data-drop")).toBe(false);
     toolRect = makeRect(320, 22, 200, 34);
-    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(container.querySelector('[data-node-slot="c3"] .bear-node-head')!);
     await waitFor(() =>
       expect(container.querySelector<HTMLElement>(".bear-canvas-back")?.style.top).toBe("64px"),
     );
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    await waitFor(() => {
+      expect(container.querySelector(".bear-canvas-node-tool")).toBeNull();
+      expect(container.querySelector<HTMLElement>(".bear-canvas-back")?.style.top).toBe("");
+    });
     toolRect = makeRect(10, 500, 200, 40);
-    fireEvent.click(container.querySelector('[data-node-slot="c2"] .bear-node-head')!);
+    fireEvent.click(container.querySelector('[data-node-slot="c3"] .bear-node-head')!);
     await waitFor(() =>
       expect(container.querySelector<HTMLElement>(".bear-canvas-back")?.style.top).toBe(""),
     );
@@ -4273,7 +4279,7 @@ describe("CanvasPage 学根找资料", () => {
   });
 
   it("没找到、没密钥、没接上、失败各有对应文字和按钮", async () => {
-    docs.set("a", makeDoc("", [lessonCard("c1", "闭包"), lessonCard("c2", "第二张", { x: 1000 })]));
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包"), lessonCard("c2", "第二张", { x: 100 })]));
     setView("a", { x: 0, y: 0, scale: 1 });
     const openKeys = vi.fn();
     const { container } = render(
@@ -4543,7 +4549,7 @@ describe("CanvasPage 学根找资料", () => {
   });
 
   it("小卡状态变化不让别的卡片重画", async () => {
-    docs.set("a", makeDoc("", [lessonCard("c1", "闭包"), lessonCard("c2", "第二张", { x: 1000 })]));
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包"), lessonCard("c2", "第二张", { x: 100 })]));
     setView("a", { x: 0, y: 0, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("闭包");
@@ -4559,7 +4565,7 @@ describe("CanvasPage 学根找资料", () => {
   });
   it("放进来先放在小卡正下方、一份接一份往下排，且不移动画面", async () => {
     docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
-    setView("a", { x: -900, y: 100, scale: 1 });
+    setView("a", { x: 0, y: 100, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
@@ -4591,7 +4597,7 @@ describe("CanvasPage 学根找资料", () => {
 
   it("小卡最高不超过可见区并封顶 560，列表里滚轮不缩放也不移动画布", async () => {
     docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
-    setView("a", { x: -900, y: 100, scale: 1 });
+    setView("a", { x: 0, y: 100, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
@@ -4614,23 +4620,23 @@ describe("CanvasPage 学根找资料", () => {
       if (!this.classList.contains("bear-find")) return 80;
       return this.querySelector(".bear-find-item") === null ? 80 : 700;
     });
-    docs.set("a", makeDoc("", [lessonCard("c1", "闭包", { y: 500 })]));
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包", { y: 400 })]));
     setView("a", { x: 0, y: 0, scale: 1 });
     const first = renderPage("a");
     await screen.findByText("闭包");
     fireEvent.click(first.container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     fireEvent.click(toolbarFind(first.container));
-    expect(savedView("a").y).toBe(-252);
+    expect(savedView("a").y).toBe(-152);
     replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
     await screen.findByText("文章 a1");
-    await waitFor(() => expect(savedView("a").y).toBe(-444));
+    await waitFor(() => expect(savedView("a").y).toBe(-344));
     expect(findSlot(first.container)?.querySelector<HTMLElement>(".bear-find")?.style.maxHeight).toBe("432px");
     first.unmount();
 
     resetFindStore();
     clientMock.send.mockReset();
     clientMock.listeners.length = 0;
-    docs.set("a", makeDoc("", [lessonCard("c1", "闭包", { y: 500 })]));
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包", { y: 400 })]));
     setView("a", { x: 0, y: 0, scale: 1 });
     const second = renderPage("a");
     await screen.findByText("闭包");
@@ -4653,7 +4659,7 @@ describe("CanvasPage 学根找资料", () => {
   it("画布上已有这个网址的资料就直接显示已放进来，删掉后变回放进来", async () => {
     const existing = materialNode("m1", { x: 100, y: 100, url: "https://example.com/a1", title: "早就有" });
     docs.set("a", makeDoc("", [lessonCard("c1", "闭包"), existing]));
-    setView("a", { x: -900, y: 100, scale: 1 });
+    setView("a", { x: 0, y: 100, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("闭包");
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
@@ -4675,7 +4681,7 @@ describe("CanvasPage 学根找资料", () => {
 
   it("正在放时换方向，放成功后照样连 flow 线；换回来仍显示已放进来", async () => {
     docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
-    setView("a", { x: -900, y: 100, scale: 1 });
+    setView("a", { x: 0, y: 100, scale: 1 });
     const release: { run: (() => void) | null } = { run: null };
     addMaterialImpl = (request) => {
       const done = defaultAddMaterial(request);
@@ -4706,7 +4712,7 @@ describe("CanvasPage 学根找资料", () => {
 
   it("结果刚到就点放进来会显示正在放，书才写看介绍、讨论写打开看", async () => {
     docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
-    setView("a", { x: -900, y: 100, scale: 1 });
+    setView("a", { x: 0, y: 100, scale: 1 });
     const release: { run: (() => void) | null } = { run: null };
     addMaterialImpl = (request) => {
       const done = defaultAddMaterial(request);
@@ -4735,4 +4741,193 @@ describe("CanvasPage 学根找资料", () => {
     expect(await screen.findByText(findStrings.added)).toBeTruthy();
   });
 
+});
+
+describe("CanvasPage 工具条跟着卡走", () => {
+  function setView(id: string, view: { x: number; y: number; scale: number }): void {
+    window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(view));
+  }
+
+  function makeRect(left: number, top: number, width: number, height: number): DOMRect {
+    return {
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      width,
+      height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect;
+  }
+
+  function rectOf(element: HTMLElement, width: number, height: number): DOMRect {
+    const left = Number.parseFloat(element.style.left || "0");
+    const top = Number.parseFloat(element.style.top || "0");
+    return makeRect(left, top, width, height);
+  }
+
+  let titleRect = makeRect(20, 12, 280, 28);
+  let toolsRect = makeRect(620, 12, 164, 32);
+  let nodeToolSize = { w: 260, h: 40 };
+  let linkToolSize = { w: 200, h: 36 };
+
+  function installRects(canvasWidth: number, canvasHeight: number): void {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ): DOMRect {
+      if (this.classList.contains("bear-canvas-page-title")) return titleRect;
+      if (this.classList.contains("bear-canvas-tools")) return toolsRect;
+      if (this.classList.contains("bear-canvas-node-tool")) {
+        return rectOf(this, nodeToolSize.w, nodeToolSize.h);
+      }
+      if (this.classList.contains("bear-canvas-link-tool")) {
+        return rectOf(this, linkToolSize.w, linkToolSize.h);
+      }
+      if (this.classList.contains("bear-canvas")) return makeRect(0, 0, canvasWidth, canvasHeight);
+      return original.call(this);
+    });
+  }
+
+  function pan(canvas: HTMLElement, pointerId: number, dx: number, dy = 0): void {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId, clientX: 100, clientY: 300 });
+    fireEvent.pointerMove(canvas, { pointerId, clientX: 100 + dx, clientY: 300 + dy });
+    fireEvent.pointerUp(canvas, { pointerId, clientX: 100 + dx, clientY: 300 + dy });
+  }
+
+  beforeEach(() => {
+    titleRect = makeRect(20, 12, 280, 28);
+    toolsRect = makeRect(620, 12, 164, 32);
+    nodeToolSize = { w: 260, h: 40 };
+    linkToolSize = { w: 200, h: 36 };
+  });
+
+  it("卡完全移出画面就收起工具条，移回来再出现，选中不变", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 100, y: 100, width: 340, height: 300, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(800, 600);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull());
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    pan(canvas, 71, -900);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).toBeNull(), { timeout: 1500 });
+    expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull();
+    pan(canvas, 72, 900);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull(), { timeout: 1500 });
+  });
+
+  it("只露一条边时不显示", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: -250, y: 100, width: 340, height: 300, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(800, 600);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).toBeNull());
+  });
+
+  it("上方被标题挡住就放到卡下面", async () => {
+    titleRect = makeRect(0, 12, 800, 32);
+    toolsRect = makeRect(700, 12, 100, 32);
+    docs.set("a", makeDoc("", [node("n1", { x: 200, y: 80, width: 340, height: 80, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(800, 600);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
+    await waitFor(() => {
+      const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool");
+      expect(tool?.style.top).toBe("168px");
+      expect(tool?.style.left).toBe("240px");
+    });
+  });
+
+  it("上下边都看不见时贴在顶部那一行下面", async () => {
+    titleRect = makeRect(0, 12, 800, 32);
+    toolsRect = makeRect(700, 12, 100, 32);
+    offsetHeightSpy.mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-node") ? 900 : 80;
+    });
+    docs.set("a", makeDoc("", [node("n1", { x: 230, y: -100, width: 340, height: 900, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(800, 600);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
+    await waitFor(() => {
+      const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool");
+      expect(tool?.style.top).toBe("52px");
+      expect(tool?.style.left).toBe("270px");
+    });
+  });
+
+  it("窄窗 640 时整条夹在画布里", async () => {
+    titleRect = makeRect(0, 12, 300, 32);
+    toolsRect = makeRect(500, 12, 132, 32);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+    docs.set("a", makeDoc("", [node("n1", { x: 500, y: 100, width: 340, height: 80, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(640, 600);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
+    await waitFor(() => {
+      const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool");
+      expect(tool?.style.left).toBe("372px");
+      expect(tool?.style.top).toBe("52px");
+    });
+  });
+
+  it("窗口 1440 且卡顶边离画布顶 64 时仍在卡上方居中", async () => {
+    titleRect = makeRect(20, 12, 280, 28);
+    toolsRect = makeRect(1280, 12, 144, 32);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
+    docs.set("a", makeDoc("", [node("n1", { x: 550, y: 64, width: 340, height: 80, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(1440, 900);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector('[data-node-slot="n1"] .bear-node-head')!);
+    await waitFor(() => {
+      const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool");
+      expect(tool?.style.left).toBe("590px");
+      expect(tool?.style.top).toBe("16px");
+    });
+  });
+
+  it("线的工具条中点不在可见区就收起，移回来再出现，显示时避开标题", async () => {
+    titleRect = makeRect(0, 12, 800, 32);
+    toolsRect = makeRect(700, 12, 100, 32);
+    docs.set(
+      "a",
+      makeDoc(
+        "",
+        [
+          node("a1", { x: 100, y: 40, width: 340, height: 80, text: "甲" }),
+          node("b1", { x: 500, y: 40, width: 340, height: 80, text: "乙" }),
+        ],
+        [{ id: "e1", fromNode: "a1", toNode: "b1", xuegen: { by: "user" } }],
+      ),
+    );
+    setView("a", { x: 0, y: 0, scale: 1 });
+    installRects(800, 600);
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    fireEvent.click(container.querySelector<SVGPathElement>(".bear-canvas-edge-hit")!);
+    await waitFor(() => {
+      const tool = container.querySelector<HTMLElement>(".bear-canvas-link-tool");
+      expect(tool?.style.top).toBe("77px");
+      expect(tool?.style.left).toBe("370px");
+    });
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    pan(canvas, 81, -900);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-link-tool")).toBeNull(), { timeout: 1500 });
+    pan(canvas, 82, 900);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-link-tool")).not.toBeNull(), { timeout: 1500 });
+  });
 });

@@ -23,6 +23,8 @@ export function CanvasNodeTool({
   onUnpin,
   onFind,
   anchor,
+  boxed = false,
+  hidden = false,
 }: {
   node: CanvasNodeToolNode;
   color: CanvasColor | null;
@@ -35,6 +37,8 @@ export function CanvasNodeTool({
   onUnpin?: () => void;
   onFind?: (() => void) | undefined;
   anchor: CanvasNodeToolAnchor;
+  boxed?: boolean | undefined;
+  hidden?: boolean | undefined;
 }): JSX.Element | null {
   if (node.kind === "root") return null;
   const page = mode === "page";
@@ -127,7 +131,12 @@ export function CanvasNodeTool({
   return (
     <div
       className="bear-float bear-canvas-float bear-canvas-node-tool"
-      style={{ left: anchor.left, top: anchor.top }}
+      style={{
+        left: anchor.left,
+        top: anchor.top,
+        ...(boxed ? { transform: "none" } : {}),
+        ...(hidden ? { visibility: "hidden", pointerEvents: "none" } : {}),
+      }}
     >
       {content}
     </div>

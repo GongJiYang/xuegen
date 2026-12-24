@@ -273,7 +273,7 @@ export function CanvasPageCanvas({
         setSelectedLink={linkView.selectLink}
         positions={positions}
         sizes={sizes}
-        view={displayView}
+        view={displayView} settledView={live.committed}
         state={state}
         dispatch={dispatch}
         onRemoveNode={removeNode}
