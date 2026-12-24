@@ -2,7 +2,7 @@
 import { readFileSync, rmSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasTeachRequest } from "../../shared/canvas-teach.js";
-import { readCanvas } from "../canvas-store.js";
+import { patchCanvas, readCanvas } from "../canvas-store.js";
 import { runCanvasTeach } from "./run.js";
 import { firstResponse, makeDeps, nextResponse, setupFixture, type Fixture } from "./test-helpers.js";
 
@@ -139,6 +139,73 @@ describe("runCanvasTeach next", () => {
     );
     expect(again).toEqual({ type: "canvas-teach-reply", requestId: "r3", ok: true, done: true });
     expect(complete).toHaveBeenCalledTimes(2);
+  });
+
+  it("teach 关着时 prepare 成功返回、不调模型、不改画布、不带 nodeId", async () => {
+    const f = fixture();
+    const complete = vi.fn().mockResolvedValue(firstResponse());
+    const deps = makeDeps(f, { complete });
+    await runCanvasTeach(request({ canvasId: f.canvasId }), deps);
+    patchCanvas(f.vault, f.canvasId, { plugins: { teach: false } }, "2026-12-22T10:00:00.000Z");
+    const canvasPath = `${f.vault}/wiki/canvases/${f.canvasId}.canvas`;
+    const before = readFileSync(canvasPath, "utf8");
+    const prepared = await runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "p1", action: "prepare" }),
+      deps,
+    );
+    expect(prepared).toEqual({ type: "canvas-teach-reply", requestId: "p1", ok: true, done: false });
+    expect(prepared).not.toHaveProperty("nodeId");
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(readFileSync(canvasPath, "utf8")).toBe(before);
+  });
+
+  it("teach 关着时不清掉已存的 ready", async () => {
+    const f = fixture();
+    const complete = vi
+      .fn()
+      .mockResolvedValueOnce(firstResponse())
+      .mockResolvedValueOnce(nextResponse());
+    const deps = makeDeps(f, { complete });
+    await runCanvasTeach(request({ canvasId: f.canvasId }), deps);
+    await runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "p1", action: "prepare" }),
+      deps,
+    );
+    patchCanvas(f.vault, f.canvasId, { plugins: { teach: false } }, "2026-12-22T10:00:00.000Z");
+    const canvasPath = `${f.vault}/wiki/canvases/${f.canvasId}.canvas`;
+    const before = readFileSync(canvasPath, "utf8");
+    const again = await runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "p2", action: "prepare" }),
+      deps,
+    );
+    expect(again).toEqual({ type: "canvas-teach-reply", requestId: "p2", ok: true, done: false });
+    expect(again).not.toHaveProperty("nodeId");
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(readFileSync(canvasPath, "utf8")).toBe(before);
+    const material = readCanvas(f.vault, f.canvasId).nodes.find((node) => node.id === "m1");
+    expect(material?.xuegen.teach).toMatchObject({
+      s1: { ready: { card: { n: 2, title: "例子卡" } } },
+    });
+  });
+
+  it("teach 关着时 next 照常讲完", async () => {
+    const f = fixture();
+    const complete = vi
+      .fn()
+      .mockResolvedValueOnce(firstResponse())
+      .mockResolvedValueOnce(nextResponse());
+    const deps = makeDeps(f, { complete });
+    await runCanvasTeach(request({ canvasId: f.canvasId }), deps);
+    patchCanvas(f.vault, f.canvasId, { plugins: { teach: false } }, "2026-12-22T10:00:00.000Z");
+    const released = await runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "r2", action: "next" }),
+      deps,
+    );
+    expect(released).toMatchObject({ type: "canvas-teach-reply", requestId: "r2", ok: true, done: true });
+    if (!released.ok) throw new Error("expected ok");
+    expect(released.nodeId).toBeTruthy();
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(readCanvas(f.vault, f.canvasId).nodes.filter((node) => node.xuegen.kind === "card")).toHaveLength(2);
   });
 
   it("prepare and next arriving together ask the model only once", async () => {

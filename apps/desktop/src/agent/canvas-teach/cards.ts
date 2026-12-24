@@ -80,7 +80,7 @@ export function otherCardsFrom(doc: CanvasDoc, state: TeachSectionState): PriorC
 export function linkedCardsFrom(doc: CanvasDoc, state: TeachSectionState): LinkedCardText[] {
   const previousId = state.cards[state.cards.length - 1];
   if (previousId === undefined) return [];
-  return linkedCardsFor(doc, previousId, { limit: 3 });
+  return linkedCardsFor(doc, previousId, { includeNotes: true, limit: 3 });
 }
 
 export function cardRange(

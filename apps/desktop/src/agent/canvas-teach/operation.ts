@@ -10,6 +10,7 @@ import type {
 import { teachStateFrom } from "../../shared/canvas-teach.js";
 import { sectionReleaseTone } from "../../shared/canvas-tone.js";
 import { learningValue, normalizeLearning } from "../../shared/learning-flow/settings.js";
+import { canvasPluginOn } from "../../shared/plugins.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { cardLengthProblem, cardVisibleLength } from "../canvas/text.js";
 import { cardRange, linkedCardsFrom, otherCardsFrom, priorCardsFrom, releaseCard } from "./cards.js";
@@ -232,6 +233,7 @@ async function runPrepare(
   deps: CanvasTeachDeps,
   context: OperationContext,
 ): Promise<CanvasTeachReply> {
+  if (!canvasPluginOn(context.doc.xuegen.plugins, "teach")) return okReply(request, false);
   const { material, section, state } = context;
   if (state === undefined || state.plan.length === 0 || state.cards.length === 0) {
     return okReply(request, false);

@@ -140,6 +140,20 @@ export function applyCanvasPatch(
       w.changed = true;
     }
   }
+  if (patch.plugins !== undefined) {
+    const current = w.xuegen.plugins;
+    const merged: Record<string, boolean> = { ...(current ?? {}) };
+    for (const [key, value] of Object.entries(patch.plugins)) {
+      if (value === null) delete merged[key];
+      else merged[key] = value;
+    }
+    const next = Object.keys(merged).length > 0 ? merged : undefined;
+    if (!sameValue(current, next)) {
+      if (next === undefined) delete editXuegen(w).plugins;
+      else editXuegen(w).plugins = next;
+      w.changed = true;
+    }
+  }
   const rawCount = w.order.filter((entry) => entry.kind === "raw").length;
   if (w.nodes.length + rawCount > CANVAS_NODE_LIMIT) {
     return { ok: false, reason: `画布节点超过上限 ${CANVAS_NODE_LIMIT} 个。` };

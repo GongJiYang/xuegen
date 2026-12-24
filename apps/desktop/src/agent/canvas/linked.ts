@@ -34,7 +34,7 @@ export function nodeSummary(node: CanvasDocNode): string {
 export function linkedCardsFor(
   doc: CanvasDoc,
   nodeId: string,
-  options: { includeFlow?: boolean; limit?: number } = {},
+  options: { includeFlow?: boolean; includeNotes?: boolean; limit?: number } = {},
 ): LinkedCardText[] {
   const limit = options.limit ?? 3;
   const seen = new Set<string>();
@@ -47,7 +47,12 @@ export function linkedCardsFor(
     seen.add(otherId);
     const node = doc.nodes.find((item) => item.id === otherId);
     if (node === undefined) continue;
-    if (!isCardNode(node)) continue;
+    if (node.xuegen.kind === "note") {
+      if (options.includeNotes !== true) continue;
+      if ((node.text ?? "").trim() === "") continue;
+    } else if (!isCardNode(node)) {
+      continue;
+    }
     out.push({ title: nodeTitle(node), text: node.text ?? "" });
     if (out.length >= limit) break;
   }
