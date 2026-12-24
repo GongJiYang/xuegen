@@ -152,7 +152,7 @@ export function nextTeachPrompt(input: NextTeachPromptInput): { systemPrompt: st
   }
   if (input.linkedCards.length > 0) {
     parts.push(
-      `和上一张卡有连线的卡（全文）：\n${input.linkedCards
+      `和讲解卡有连线的卡片和笔记（全文）：\n${input.linkedCards
         .map((item) => `《${item.title}》\n${item.text}`)
         .join("\n\n")}`,
     );

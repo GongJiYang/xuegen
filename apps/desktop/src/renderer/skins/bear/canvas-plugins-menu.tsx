@@ -35,19 +35,10 @@ function PluginRow({
     onToggle(plugin.id, !checked);
   };
   return (
-    <button
-      type="button"
-      role="switch"
+    <div
       className="bear-plugins-row"
-      aria-checked={checked}
-      aria-label={plugin.name}
-      disabled={locked}
+      aria-disabled={locked ? true : undefined}
       onClick={toggle}
-      onKeyDown={(event) => {
-        if (event.key !== " " && event.key !== "Enter") return;
-        event.preventDefault();
-        toggle();
-      }}
     >
       <span className="bear-plugins-row-text">
         <span className="bear-plugins-row-name">{plugin.name}</span>
@@ -55,8 +46,19 @@ function PluginRow({
           {locked ? pluginsStrings.autoLinkLocked : plugin.description}
         </span>
       </span>
-      <span className="bear-switch" aria-hidden="true" />
-    </button>
+      <button
+        type="button"
+        className="bear-switch"
+        role="switch"
+        aria-checked={checked}
+        aria-label={plugin.name}
+        disabled={locked}
+        onClick={(event) => {
+          event.stopPropagation();
+          toggle();
+        }}
+      />
+    </div>
   );
 }
 
@@ -109,7 +111,7 @@ export function CanvasPluginsMenu({
             <PluginRow
               key={plugin.id}
               plugin={plugin}
-              checked={state[plugin.id]}
+              checked={plugin.id === "link" && !autoLinkOn ? false : state[plugin.id]}
               locked={plugin.id === "link" && !autoLinkOn}
               onToggle={toggle}
             />

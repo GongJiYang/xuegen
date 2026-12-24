@@ -7407,10 +7407,10 @@
   text-align: left;
   cursor: pointer;
 }
-[data-skin="bear"] .bear-plugins-row:not(:disabled):hover {
+[data-skin="bear"] .bear-plugins-row:not([aria-disabled="true"]):hover {
   background: var(--gray-3);
 }
-[data-skin="bear"] .bear-plugins-row:disabled {
+[data-skin="bear"] .bear-plugins-row[aria-disabled="true"] {
   cursor: not-allowed;
 }
 [data-skin="bear"] .bear-plugins-row:focus-visible {

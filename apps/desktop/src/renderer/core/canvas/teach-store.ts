@@ -186,7 +186,7 @@ function handleNextReply(key: string, reply: CanvasTeachReply, skeleton: boolean
       replySeq: current.replySeq + 1,
     });
     emit();
-    if (!reply.done && current.ahead && current.canLink()) {
+    if (!reply.done && current.ahead) {
       startTeachPrepare({
         canvasId: current.canvasId,
         materialId: current.materialId,

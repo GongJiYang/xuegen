@@ -55,13 +55,15 @@ describe("CanvasPluginsMenu", () => {
       "自动连线",
       "找资料",
     ]);
-    for (const item of switches) expect(item.getAttribute("aria-checked")).toBe("true");
+    const knobs = [...document.querySelectorAll<HTMLElement>(".bear-switch")];
+    expect(knobs).toHaveLength(4);
+    for (const item of knobs) expect(item.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("button", { name: pluginsStrings.onlyCanvas })).toBeTruthy();
     const restore = screen.getByRole("button", { name: pluginsStrings.restoreDefault }) as HTMLButtonElement;
     expect(restore.disabled).toBe(true);
   });
 
-  it("拨开关只发 plugins 补丁，面板不关也不弹提示", async () => {
+  it("拨开关只发 plugins 补丁，面板不关也不弹提示，只变那一个", async () => {
     const onApply = vi.fn();
     render(<Harness onApply={onApply} />);
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
@@ -69,8 +71,23 @@ describe("CanvasPluginsMenu", () => {
     expect(onApply).toHaveBeenCalledWith({ plugins: { teach: false } });
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("switch", { name: "讲课" }).getAttribute("aria-checked")).toBe("false");
+    expect(
+      [...document.querySelectorAll(".bear-switch")].map((item) => item.getAttribute("aria-checked")),
+    ).toEqual(["false", "true", "true", "true"]);
     expect(screen.getByText(pluginsStrings.title)).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("点行文字也能切，点开关只算一次", async () => {
+    const onApply = vi.fn();
+    render(<Harness onApply={onApply} />);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    await userEvent.click(screen.getByText("讲课"));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenLastCalledWith({ plugins: { teach: false } });
+    await userEvent.click(screen.getByRole("switch", { name: "提问" }));
+    expect(onApply).toHaveBeenCalledTimes(2);
+    expect(onApply).toHaveBeenLastCalledWith({ plugins: { ask: false } });
   });
 
   it("空格和回车都能切换开关", async () => {
@@ -78,10 +95,12 @@ describe("CanvasPluginsMenu", () => {
     render(<Harness onApply={onApply} />);
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
     const ask = screen.getByRole("switch", { name: "提问" });
-    fireEvent.keyDown(ask, { key: " " });
+    ask.focus();
+    await userEvent.keyboard(" ");
     expect(onApply).toHaveBeenLastCalledWith({ plugins: { ask: false } });
     const link = screen.getByRole("switch", { name: "自动连线" });
-    fireEvent.keyDown(link, { key: "Enter" });
+    link.focus();
+    await userEvent.keyboard("{Enter}");
     expect(onApply).toHaveBeenLastCalledWith({ plugins: { link: false } });
     onApply.mockClear();
     ask.focus();
@@ -111,13 +130,18 @@ describe("CanvasPluginsMenu", () => {
     });
   });
 
-  it("流程与设定里 autoLink 关着时自动连线禁用并改写说明", async () => {
-    render(<Harness autoLink={false} />);
+  it("流程与设定里 autoLink 关着时自动连线显示成关、禁用并改写说明", async () => {
+    const onApply = vi.fn();
+    render(<Harness autoLink={false} onApply={onApply} />);
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
     const link = screen.getByRole("switch", { name: "自动连线" }) as HTMLButtonElement;
     expect(link.disabled).toBe(true);
-    expect(within(link).getByText(pluginsStrings.autoLinkLocked)).toBeTruthy();
+    expect(link.getAttribute("aria-checked")).toBe("false");
+    const row = link.closest<HTMLElement>(".bear-plugins-row")!;
+    expect(within(row).getByText(pluginsStrings.autoLinkLocked)).toBeTruthy();
     expect(pluginsStrings.autoLinkLocked).toBe("在「流程与设定」里关着");
+    await userEvent.click(row);
+    expect(onApply).not.toHaveBeenCalled();
   });
 
   it("Esc 关面板、焦点回按钮", async () => {

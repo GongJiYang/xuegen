@@ -5120,7 +5120,8 @@ describe("CanvasPage 画布插件", () => {
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
     const link = screen.getByRole("switch", { name: "自动连线" }) as HTMLButtonElement;
     expect(link.disabled).toBe(true);
-    expect(within(link).getByText(pluginsStrings.autoLinkLocked)).toBeTruthy();
+    expect(link.getAttribute("aria-checked")).toBe("false");
+    expect(within(link.closest<HTMLElement>(".bear-plugins-row")!).getByText(pluginsStrings.autoLinkLocked)).toBeTruthy();
   });
 
   it("讲课关：资料和讲解卡没有讲课按钮，讲过/学过/看原书照旧，想一想不出现作答入口", async () => {
@@ -5239,6 +5240,15 @@ describe("CanvasPage 画布插件", () => {
         listener({ type: "canvas-teach-reply", requestId: teachRequest.requestId, ok: true, nodeId: "c3", done: false });
       }
     });
+    await waitFor(() =>
+      expect(
+        clientMock.send.mock.calls.some(
+          (call) =>
+            (call[0] as Record<string, unknown>).type === "canvas-teach" &&
+            (call[0] as Record<string, unknown>).action === "prepare",
+        ),
+      ).toBe(true),
+    );
     const linkCalls = clientMock.send.mock.calls
       .map((call) => call[0] as Record<string, unknown>)
       .filter((message) => message?.type === "canvas-link");

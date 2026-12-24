@@ -159,6 +159,44 @@ describe("runCanvasTeach next", () => {
     expect(readFileSync(canvasPath, "utf8")).toBe(before);
   });
 
+  it("预备途中关掉讲课，模型回来后照样存进 ready，再打开直接能用", async () => {
+    const f = fixture();
+    let releaseSecond!: (value: string) => void;
+    const complete = vi
+      .fn()
+      .mockResolvedValueOnce(firstResponse())
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolvePromise) => {
+            releaseSecond = resolvePromise;
+          }),
+      );
+    const deps = makeDeps(f, { complete });
+    await runCanvasTeach(request({ canvasId: f.canvasId }), deps);
+    const preparePromise = runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "p1", action: "prepare" }),
+      deps,
+    );
+    await vi.waitFor(() => expect(releaseSecond).toBeTypeOf("function"));
+    patchCanvas(f.vault, f.canvasId, { plugins: { teach: false } }, "2026-12-22T10:00:00.000Z");
+    releaseSecond(nextResponse());
+    const prepared = await preparePromise;
+    expect(prepared).toEqual({ type: "canvas-teach-reply", requestId: "p1", ok: true, done: false });
+    expect(complete).toHaveBeenCalledTimes(2);
+    const material = readCanvas(f.vault, f.canvasId).nodes.find((node) => node.id === "m1");
+    expect(material?.xuegen.teach).toMatchObject({
+      s1: { ready: { card: { n: 2, title: "例子卡" }, summary: "讲清例子。" } },
+    });
+    patchCanvas(f.vault, f.canvasId, { plugins: { teach: true } }, "2026-12-22T10:00:00.000Z");
+    const released = await runCanvasTeach(
+      request({ canvasId: f.canvasId, requestId: "r2", action: "next" }),
+      deps,
+    );
+    expect(released).toMatchObject({ type: "canvas-teach-reply", requestId: "r2", ok: true, done: true });
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(readCanvas(f.vault, f.canvasId).nodes.filter((node) => node.xuegen.kind === "card")).toHaveLength(2);
+  });
+
   it("teach 关着时不清掉已存的 ready", async () => {
     const f = fixture();
     const complete = vi

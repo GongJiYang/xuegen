@@ -15,7 +15,7 @@
 | `teach-view.ts` | 画布讲课纯函数：读讲解卡、按资料 + 小节找已有卡片与进度、卡片元数据（是否最新、是否讲完、页码）、骨架卡摆位。 |
 | `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen.plugins` 用 `canvasPluginOn` 算四个结果并 `useMemo`，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时返回 `true`。 |
 | `plugins-strings.ts` | 画布插件面板的全部文案：按钮、标题、说明、只用画布、恢复默认、自动连线被流程与设定关着的说明。 |
-| `teach-store.ts` | 画布讲课请求的模块级小 store：按画布 + 资料 + 小节记 pending / 骨架阶段 / 错误 / 最近回复，卸载不丢；回复到达后按 `ahead` 自动发 `prepare`；`setTeachAhead` 可同步当前画布的 `ahead`，`canLink` 回调决定回复后要不要发连线。 |
+| `teach-store.ts` | 画布讲课请求的模块级小 store：按画布 + 资料 + 小节记 pending / 骨架阶段 / 错误 / 最近回复，卸载不丢；回复到达后按 `ahead` 自动发 `prepare`（不看 `canLink`）；`setTeachAhead` 可同步当前画布的 `ahead`，`canLink` 回调决定回复后要不要发连线。 |
 | `tidy.ts` | 整理纯函数：只推开有重叠的卡，没叠的不动，被推的卡之间和与没动的卡之间留 16px，确定且一定结束。 |
 | `card-push.ts` | 转出 `shared/canvas-card-push.ts` 的推卡纯函数：同列（左边线 ± 8px）里下面、没被拖过、会被压到的讲解卡 / 回答卡 / 笔记 / 链接依次往下推并保持原间距；临时高度变化只算界面位移。 |
 | `ask-view.ts` | 画布提问与回到原处的纯函数：按卡片种类取标题、笔记取前 12 字、沿回答卡来源找讲解卡、回到按钮标题截 16 字、判断矩形是否完全在视野外、回到按钮与工具条重叠时下移到的位置。 |
