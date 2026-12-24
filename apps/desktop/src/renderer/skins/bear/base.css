@@ -215,6 +215,7 @@
 
 /* 动画 */
 @keyframes bear-fade    { from { opacity:0; } to { opacity:1; } }
+@keyframes bear-dash    { from { stroke-dashoffset:var(--dash-from); } to { stroke-dashoffset:var(--dash-to); } }
 @keyframes bear-rise    { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
 @keyframes bear-slide   { from { opacity:0; transform:translateX(32px); } to { opacity:1; transform:none; } }
 @keyframes bear-pop     { 0% { transform:scale(0.8); } 60% { transform:scale(1.12); } 100% { transform:scale(1); } }

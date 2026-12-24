@@ -1,10 +1,11 @@
-import { useMemo, type JSX, type MouseEvent as ReactMouseEvent, type Ref } from "react";
+import { useMemo, type JSX, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasEdgeView } from "../../core/lesson-canvas/graph.js";
 import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { CanvasEdges } from "./canvas-edges.js";
+import { CanvasEdgeSpotlight } from "./canvas-edge-spotlight.js";
 import { CanvasPageNodeList } from "./canvas-page-node-list.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
 import type { CanvasPageTeach } from "./canvas-page-teach.js";
@@ -14,6 +15,7 @@ import type { MaterialSplitOutcome } from "./material-node.js";
 
 export function CanvasPageWorld({
   worldRef,
+  viewportRef,
   edges,
   pointOf,
   sizes,
@@ -44,6 +46,7 @@ export function CanvasPageWorld({
   onSelectLink,
 }: {
   worldRef: Ref<HTMLDivElement>;
+  viewportRef: RefObject<HTMLDivElement | null>;
   edges: readonly CanvasEdgeView[];
   pointOf: (id: string) => CanvasPoint | undefined;
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -71,7 +74,7 @@ export function CanvasPageWorld({
   onLearn?: ((nodeId: string) => void) | undefined;
   aiLinks: ReadonlyMap<string, AiLinkInfo>;
   freshEdges: ReadonlySet<string>;
-  onSelectLink: (linkId: string, originNodeId?: string | null) => void;
+  onSelectLink: (linkId: string | null, originNodeId?: string | null) => void;
 }): JSX.Element {
   const visibleEdges = useMemo(
     () =>
@@ -90,6 +93,7 @@ export function CanvasPageWorld({
         selectedLink={selectedLink}
         onSelectLink={(linkId) => onSelectLink(linkId)}
         freshEdges={freshEdges}
+        flowHits
       />
       <CanvasPageNodeList
         nodes={nodes}
@@ -126,6 +130,14 @@ export function CanvasPageWorld({
         aiLinks={aiLinks}
         freshEdges={freshEdges}
         onSelectLink={onSelectLink}
+      />
+      <CanvasEdgeSpotlight
+        viewportRef={viewportRef}
+        edges={visibleEdges}
+        pointOf={pointOf}
+        sizes={sizes}
+        selectedLink={selectedLink}
+        onClearPin={() => onSelectLink(null)}
       />
     </div>
   );

@@ -140,6 +140,7 @@ export function drawEdges(
   paragraphTops: ReadonlyMap<string, readonly number[]>,
   selectedLink: string | null = null,
   freshEdges: ReadonlySet<string> = new Set(),
+  flowHits = false,
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
   for (const edge of edges) {
@@ -163,6 +164,7 @@ export function drawEdges(
         : ({ "--nc": `var(--canvas-${edge.color})` } as CSSProperties);
     const d = edgePath(from, to, fromY);
     const linkId = edge.id.startsWith("link:") ? edge.id.slice("link:".length) : null;
+    const hitId = linkId ?? (flowHits && edge.kind === "flow" ? edge.id : null);
     out.push(
       <path
         key={edge.id}
@@ -172,15 +174,15 @@ export function drawEdges(
         data-edge-from={edge.from}
         data-edge-to={edge.to}
         data-from-offset={fromOffset}
-        data-link-id={linkId ?? undefined}
+        data-link-id={hitId ?? undefined}
         data-ai={edge.ai ? "" : undefined}
-        data-selected={linkId !== null && selectedLink === linkId ? "" : undefined}
+        data-selected={hitId !== null && selectedLink === hitId ? "" : undefined}
         data-fresh={linkId !== null && freshEdges.has(linkId) ? "" : undefined}
         d={d}
         style={style}
       />,
     );
-    if (linkId !== null) {
+    if (hitId !== null) {
       out.push(
         <path
           key={`${edge.id}:hit`}
@@ -189,7 +191,7 @@ export function drawEdges(
           data-edge-from={edge.from}
           data-edge-to={edge.to}
           data-from-offset={fromOffset}
-          data-link-id={linkId}
+          data-link-id={hitId}
           d={d}
         />,
       );

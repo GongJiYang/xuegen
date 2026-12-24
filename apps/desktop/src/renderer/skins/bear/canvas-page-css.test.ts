@@ -384,3 +384,69 @@ describe("canvas page ai link visual rules", () => {
     expect(CSS).toContain('[data-fresh]');
   });
 });
+
+describe("canvas page edge spotlight rules", () => {
+  const page = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"]';
+  const far = `${page}[data-far]`;
+
+  it("fades slots, edges and tags on focus while keeping endpoints and the focused tag clear", () => {
+    for (const target of [
+      `${page} .bear-canvas-slot`,
+      `${page} .bear-canvas-edge`,
+      `${page} .bear-canvas-edge-tag`,
+    ]) {
+      expect(decl(target, "transition")).toBe("opacity var(--dur-2) var(--ease-out)");
+    }
+    expect(decl(`${page}[data-edge-focus] .bear-canvas-slot:not([data-edge-end])`, "opacity")).toBe("0.25");
+    expect(decl(`${page}[data-edge-focus] .bear-canvas-edge:not([data-kind="preview"])`, "opacity")).toBe("0.25");
+    expect(decl(`${page}[data-edge-focus] .bear-canvas-edge-tag:not([data-edge-on])`, "opacity")).toBe("0.25");
+    expect(decl(`${page} .bear-canvas-edge-tag`, "pointer-events")).toBe("auto");
+  });
+
+  it("puts the spotlight above cards, lets the tag float above it, and scales line, dot and hit", () => {
+    const spot = `${page} .bear-canvas-spot`;
+    expect(decl(spot, "position")).toBe("absolute");
+    expect(decl(spot, "left")).toBe("0");
+    expect(decl(spot, "top")).toBe("0");
+    expect(decl(spot, "z-index")).toBe("2147483646");
+    expect(decl(spot, "pointer-events")).toBe("none");
+    expect(decl(`${page} .bear-canvas-edge-tag[data-edge-on]`, "z-index")).toBe("2147483647");
+    const line = `${page} .bear-canvas-spot-line`;
+    expect(decl(line, "fill")).toBe("none");
+    expect(decl(line, "stroke")).toBe("var(--nc, var(--accent-9))");
+    expect(decl(line, "stroke-width")).toBe("3");
+    expect(decl(line, "stroke-linecap")).toBe("round");
+    const dot = `${page} .bear-canvas-spot-dot`;
+    expect(decl(dot, "stroke")).toBe("var(--nc, var(--accent-9))");
+    expect(decl(dot, "stroke-width")).toBe("9");
+    expect(decl(dot, "stroke-linecap")).toBe("round");
+    expect(decl(dot, "stroke-dasharray")).toBe("0 200");
+    expect(decl(`${far} .bear-canvas-spot-line`, "stroke-width")).toBe("calc(3px * var(--far-k))");
+    expect(decl(`${far} .bear-canvas-spot-dot`, "stroke-width")).toBe("calc(9px * var(--far-k))");
+    expect(decl(`${far} .bear-canvas-edge-hit`, "stroke-width")).toBe("calc(12px * var(--far-k))");
+  });
+
+  it("animates the line, dot and destination ring only without reduced motion and hides the dot in reduce", () => {
+    expect(CSS).toContain("@keyframes bear-dash");
+    const line = `${page} .bear-canvas-spot-line`;
+    const dot = `${page} .bear-canvas-spot-dot`;
+    const ring = `${page} .bear-canvas-slot[data-edge-end="to"]::after`;
+    expect(decl(ring, "opacity")).toBe("0");
+    expect(decl(ring, "box-shadow")).toContain("var(--nc, var(--accent-9))");
+    expect(decl(ring, "box-shadow")).toContain("35%");
+    expect(decl(ring, "box-shadow")).toContain("5px");
+    expect(decl(`${far} .bear-canvas-slot[data-edge-end="to"]::after`, "box-shadow")).toContain(
+      "calc(5px * var(--far-k))",
+    );
+    expect(CSS).toContain("stroke-dasharray: 100 200");
+    expect(CSS).toContain("--dash-from: 100");
+    expect(CSS).toContain("--dash-to: 0");
+    expect(CSS).toContain("animation: bear-dash 500ms var(--ease-out) both");
+    expect(CSS).toContain("--dash-from: 0");
+    expect(CSS).toContain("--dash-to: -100");
+    expect(CSS).toContain("animation: bear-dash 2.4s linear 500ms infinite both");
+    expect(CSS).toContain("animation: bear-fade 900ms var(--ease-out) 450ms reverse forwards");
+    expect(ruleBody(line)).not.toContain("stroke-dasharray");
+    expect(CSS).toContain(`${dot} { display: none; }`);
+  });
+});

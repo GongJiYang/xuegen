@@ -16,6 +16,7 @@ export interface CanvasEdgesProps {
   selectedLink: string | null;
   onSelectLink?: ((id: string) => void) | undefined;
   freshEdges?: ReadonlySet<string> | undefined;
+  flowHits?: boolean | undefined;
 }
 
 function linkIdOf(edgeId: string): string {
@@ -28,6 +29,7 @@ function linkTags(
   sizes: ReadonlyMap<string, CanvasSize>,
   onSelectLink: ((id: string) => void) | undefined,
   freshEdges: ReadonlySet<string>,
+  flowHits: boolean,
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
   for (const edge of edges) {
@@ -69,12 +71,22 @@ function linkTags(
       );
       continue;
     }
+    const linkId = linkIdOf(edge.id);
     out.push(
       <span
         key={`${edge.id}:label`}
         className="bear-canvas-edge-tag bear-canvas-edge-label"
         data-edge-id={edge.id}
         style={style}
+        tabIndex={flowHits ? 0 : undefined}
+        onClick={
+          flowHits
+            ? (event) => {
+                event.stopPropagation();
+                onSelectLink?.(linkId);
+              }
+            : undefined
+        }
       >
         {edge.label}
       </span>,
@@ -91,14 +103,15 @@ export function CanvasEdges({
   selectedLink,
   onSelectLink,
   freshEdges = EMPTY_FRESH,
+  flowHits = false,
 }: CanvasEdgesProps): JSX.Element {
   const paths = useMemo(
-    () => drawEdges(edges, pointOf, sizes, paragraphTops, selectedLink, freshEdges),
-    [edges, pointOf, sizes, paragraphTops, selectedLink, freshEdges],
+    () => drawEdges(edges, pointOf, sizes, paragraphTops, selectedLink, freshEdges, flowHits),
+    [edges, pointOf, sizes, paragraphTops, selectedLink, freshEdges, flowHits],
   );
   const tags = useMemo(
-    () => linkTags(edges, pointOf, sizes, onSelectLink, freshEdges),
-    [edges, pointOf, sizes, onSelectLink, freshEdges],
+    () => linkTags(edges, pointOf, sizes, onSelectLink, freshEdges, flowHits),
+    [edges, pointOf, sizes, onSelectLink, freshEdges, flowHits],
   );
   return (
     <>

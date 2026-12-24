@@ -133,8 +133,9 @@ export function CanvasPageTools({
       if (target.closest("input, textarea, select, [contenteditable], [role='dialog']") !== null) {
         return;
       }
-      event.preventDefault();
       const edge = doc.edges.find((entry) => entry.id === selectedLink);
+      if (edge?.xuegen.by === "flow") return;
+      event.preventDefault();
       if (edge?.xuegen.by === "ai") {
         onRemoveLink(selectedLink);
         return;
