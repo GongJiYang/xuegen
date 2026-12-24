@@ -1,6 +1,6 @@
 import type { JSX } from "react";
+import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { FindItem } from "@shared/canvas-find.js";
-import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { MaterialSource } from "@shared/material.js";
 import {
   beginFindAdd,
@@ -10,7 +10,7 @@ import {
   type FindEntryState,
 } from "../../core/canvas/find-store.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
-import { FIND_CARD_GAP, FIND_CARD_WIDTH, findMetaLine } from "../../core/canvas/find-view.js";
+import { findAddedNodeId, findMetaParts, findSourceKey } from "../../core/canvas/find-view.js";
 import type { MaterialPlaceOutcome } from "./canvas-material-add.js";
 
 function sourceOf(item: FindItem): MaterialSource | null {
@@ -22,29 +22,37 @@ function sourceOf(item: FindItem): MaterialSource | null {
 export function FindItemRow({
   entry,
   item,
+  docNodes,
   onGoToNode,
   onPlaceItem,
   onConnectFlow,
 }: {
   entry: FindEntryState;
   item: FindItem;
+  docNodes: readonly CanvasDocNode[];
   onGoToNode: (nodeId: string) => void;
-  onPlaceItem: (source: MaterialSource, title: string, start: CanvasPoint) => Promise<MaterialPlaceOutcome>;
+  onPlaceItem: (
+    entryKey: string,
+    source: MaterialSource,
+    title: string,
+  ) => Promise<MaterialPlaceOutcome>;
   onConnectFlow: (sourceId: string | null, targetId: string) => void;
 }): JSX.Element {
-  const addState: FindAddState | undefined = entry.addStates[item.id];
+  const addKey = findSourceKey(item);
+  const addState: FindAddState | undefined = entry.addStates[addKey];
+  const addedNodeId = findAddedNodeId(docNodes, item, entry.addStates);
   const startAdd = (): void => {
     const source = sourceOf(item);
     if (source === null) return;
-    if (!beginFindAdd(entry.key, item.id)) return;
-    const start = { x: entry.x + FIND_CARD_WIDTH + FIND_CARD_GAP, y: entry.y };
-    void onPlaceItem(source, item.title, start).then((result) => {
+    const replaceAdded = addState?.status === "added";
+    if (!beginFindAdd(entry.key, addKey, replaceAdded)) return;
+    void onPlaceItem(entry.key, source, item.title).then((result) => {
       if (result.ok) {
-        finishFindAdd(entry.key, item.id, result.nodeId);
+        finishFindAdd(entry.key, addKey, result.nodeId);
         onConnectFlow(entry.nodeId, result.nodeId);
         return;
       }
-      failFindAdd(entry.key, item.id, result.error);
+      failFindAdd(entry.key, addKey, result.error);
     });
   };
   const title =
@@ -56,11 +64,11 @@ export function FindItemRow({
       <span className="bear-find-item-title">{item.title}</span>
     );
   let action: JSX.Element | null = null;
-  if (addState?.status === "added") {
+  if (addedNodeId !== null) {
     action = (
       <div className="bear-find-item-act">
         <span className="bear-find-added">{findStrings.added}</span>
-        <button type="button" className="bear-link" onClick={() => onGoToNode(addState.nodeId)}>
+        <button type="button" className="bear-link" onClick={() => onGoToNode(addedNodeId)}>
           {findStrings.goSee}
         </button>
       </div>
@@ -88,10 +96,11 @@ export function FindItemRow({
       </div>
     );
   } else if (!item.canAdd && item.url !== undefined) {
+    const label = item.kind === "book" ? findStrings.lookIntro : findStrings.openLook;
     action = (
       <div className="bear-find-item-act">
         <a className="bear-btn bear-btn-secondary" href={item.url} target="_blank" rel="noreferrer">
-          {findStrings.lookIntro}
+          {label}
         </a>
       </div>
     );
@@ -100,9 +109,15 @@ export function FindItemRow({
     <div className="bear-find-item" data-find-item={item.id}>
       <div className="bear-find-item-main">
         {title}
-        <small className="bear-find-item-meta">{findMetaLine(item)}</small>
+        <small className="bear-find-item-meta">
+          {findMetaParts(item).map((part, index) => (
+            <span key={`${index}:${part}`} className="bear-find-meta-part">
+              {index === 0 ? part : `${findStrings.metaJoin}${part}`}
+            </span>
+          ))}
+        </small>
         {item.why !== "" && <p className="bear-find-item-why">{item.why}</p>}
-        {addState?.status === "failed" && (
+        {addedNodeId === null && addState?.status === "failed" && (
           <div className="bear-find-item-fail">
             <span role="alert">{addState.error}</span>
             {item.url !== undefined && item.url !== "" && (

@@ -1,7 +1,8 @@
 import { useContext, type JSX } from "react";
+import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { FindItem } from "@shared/canvas-find.js";
-import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { MaterialSource } from "@shared/material.js";
+import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
 import {
   dismissFind,
   moreFind,
@@ -22,14 +23,22 @@ function switchLabelOf(entry: FindEntryState): string {
 
 export function FindBody({
   entry,
+  docNodes,
+  view,
   onGoToNode,
   onPlaceItem,
   onConnectFlow,
   onOpenPasteUrl,
 }: {
   entry: FindEntryState;
+  docNodes: readonly CanvasDocNode[];
+  view: CanvasView;
   onGoToNode: (nodeId: string) => void;
-  onPlaceItem: (source: MaterialSource, title: string, start: CanvasPoint) => Promise<MaterialPlaceOutcome>;
+  onPlaceItem: (
+    entryKey: string,
+    source: MaterialSource,
+    title: string,
+  ) => Promise<MaterialPlaceOutcome>;
   onConnectFlow: (sourceId: string | null, targetId: string) => void;
   onOpenPasteUrl: () => void;
 }): JSX.Element {
@@ -85,7 +94,7 @@ export function FindBody({
           {entry.error ?? ""}
         </p>
         <div className="bear-find-actions">
-          <button type="button" className="bear-link" onClick={() => retryFind(entry.key)}>
+          <button type="button" className="bear-link" onClick={() => retryFind(entry.key, view)}>
             {findStrings.retry}
           </button>
           <button type="button" className="bear-link bear-link--soft" onClick={() => dismissFind(entry.key)}>
@@ -100,7 +109,7 @@ export function FindBody({
       <div className="bear-find-body">
         <p className="bear-find-msg">{findStrings.empty}</p>
         <div className="bear-find-actions">
-          <button type="button" className="bear-link" onClick={() => switchFind(entry.key)}>
+          <button type="button" className="bear-link" onClick={() => switchFind(entry.key, view)}>
             {switchLabelOf(entry)}
           </button>
           <button type="button" className="bear-link" onClick={onOpenPasteUrl}>
@@ -122,6 +131,7 @@ export function FindBody({
             key={item.id}
             entry={entry}
             item={item}
+            docNodes={docNodes}
             onGoToNode={onGoToNode}
             onPlaceItem={onPlaceItem}
             onConnectFlow={onConnectFlow}
@@ -130,11 +140,11 @@ export function FindBody({
       </div>
       <div className="bear-find-actions">
         {entry.items.length < FIND_ITEMS_TOTAL_MAX && (
-          <button type="button" className="bear-link" onClick={() => moreFind(entry.key)}>
+          <button type="button" className="bear-link" onClick={() => moreFind(entry.key, view)}>
             {findStrings.more}
           </button>
         )}
-        <button type="button" className="bear-link" onClick={() => switchFind(entry.key)}>
+        <button type="button" className="bear-link" onClick={() => switchFind(entry.key, view)}>
           {switchLabelOf(entry)}
         </button>
         <button type="button" className="bear-link bear-link--soft" onClick={() => dismissFind(entry.key)}>

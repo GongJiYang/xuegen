@@ -1,5 +1,6 @@
 import { useMemo, type JSX, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasEdgeView } from "../../core/lesson-canvas/graph.js";
@@ -36,7 +37,7 @@ export function CanvasPageWorld({
   placeholders,
   dismissPlaceholder,
   stackActions,
-  viewScale,
+  findView,
   far,
   onExpandStack,
   canvasId,
@@ -68,7 +69,7 @@ export function CanvasPageWorld({
   placeholders: readonly MaterialPlaceholder[];
   dismissPlaceholder: (key: string) => void;
   stackActions: CanvasPageStackActions;
-  viewScale: number;
+  findView: { view: CanvasView; visibleInsets: CanvasInsets };
   far: boolean;
   onExpandStack: (topId: string) => void;
   canvasId: string;
@@ -80,6 +81,8 @@ export function CanvasPageWorld({
   freshEdges: ReadonlySet<string>;
   onSelectLink: (linkId: string | null, originNodeId?: string | null) => void;
 }): JSX.Element {
+  const viewScale = findView.view.scale;
+  const docNodes = nodes.map((entry) => entry.doc);
   const visibleEdges = useMemo(
     () =>
       movingIds.size === 0
@@ -137,11 +140,16 @@ export function CanvasPageWorld({
       />
       <CanvasFindCards
         canvasId={canvasId}
+        docNodes={docNodes}
+        view={findView.view}
         far={far}
         viewScale={viewScale}
+        viewportRef={viewportRef}
+        visibleInsets={findView.visibleInsets}
         onGoToNode={find.goToNode}
         onPlaceItem={find.placeSourceAt}
         onConnectFlow={find.connectFlow}
+        onReveal={find.revealSettled}
         onOpenPasteUrl={find.openPasteUrl}
       />
       <CanvasEdgeSpotlight

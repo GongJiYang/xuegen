@@ -8,7 +8,6 @@ import type {
   FindPrefer,
 } from "@shared/canvas-find.js";
 import type { CanvasView } from "../lesson-canvas/viewport.js";
-import * as client from "../client.js";
 import {
   FIND_CARD_WIDTH,
   FIND_ITEMS_TOTAL_MAX,
@@ -16,7 +15,9 @@ import {
   findKeyOf,
   findPlacement,
   findSourceTitle,
+  mergeFindItems,
 } from "./find-view.js";
+import { cancelFindRequest, resetFindRequests, sendFindRequest } from "./find-transport.js";
 
 export type FindStatus = "pending" | "ok" | "no-key" | "not-ready" | "failed";
 export type FindAddState =
@@ -36,6 +37,7 @@ export interface FindEntryState {
   x: number;
   y: number;
   width: number;
+  height: number;
   status: FindStatus;
   requestId: string | null;
   direction: FindDirection | null;
@@ -43,10 +45,12 @@ export interface FindEntryState {
   items: FindItem[];
   error: string | null;
   addStates: Record<string, FindAddState>;
+  requestView: CanvasView | null;
+  settleSeq: number;
+  ackedSeq: number;
 }
 
 const states = new Map<string, FindEntryState>();
-const unsubs = new Map<string, () => void>();
 const listeners = new Set<() => void>();
 let version = 0;
 let counter = 0;
@@ -77,58 +81,12 @@ export function getFindEntry(key: string): FindEntryState | undefined {
   return states.get(key);
 }
 
-function cleanupFor(key: string): void {
-  const unsubscribe = unsubs.get(key);
-  if (unsubscribe === undefined) return;
-  unsubs.delete(key);
-  unsubscribe();
-}
-
-function sendRequest(
-  key: string,
-  request: CanvasFindRequest,
-  onReply: (reply: CanvasFindReply) => void,
-): void {
-  cleanupFor(key);
-  let unsubscribe = (): void => undefined;
-  const cleanup = (): void => {
-    unsubscribe();
-    if (unsubs.get(key) === cleanup) unsubs.delete(key);
-  };
-  unsubscribe = client.subscribe((event) => {
-    if (event.type !== "canvas-find-reply" || event.requestId !== request.requestId) return;
-    cleanup();
-    onReply(event);
-  });
-  unsubs.set(key, cleanup);
-  client.send(request);
-}
-
-function identifiersOf(item: FindItem): string[] {
-  return [item.id, item.url, item.file, item.nodeId].filter(
-    (value): value is string => value !== undefined && value !== "",
-  );
-}
-
-function mergeItems(base: readonly FindItem[], added: readonly FindItem[]): FindItem[] {
-  const out = [...base];
-  const seen = new Set(base.flatMap(identifiersOf));
-  for (const item of added) {
-    if (out.length >= FIND_ITEMS_TOTAL_MAX) break;
-    const keys = identifiersOf(item);
-    if (keys.some((key) => seen.has(key))) continue;
-    for (const key of keys) seen.add(key);
-    out.push(item);
-  }
-  return out;
-}
-
 function handleReply(key: string, reply: CanvasFindReply): void {
   const current = states.get(key);
   if (current === undefined || current.requestId !== reply.requestId) return;
   if (reply.ok) {
     const base = current.mode === "more" ? current.items : [];
-    const items = mergeItems(base, reply.items);
+    const items = mergeFindItems(base, reply.items);
     states.set(key, {
       ...current,
       status: "ok",
@@ -138,7 +96,7 @@ function handleReply(key: string, reply: CanvasFindReply): void {
       items,
       error: null,
       exclude: [],
-      addStates: current.mode === "more" ? current.addStates : {},
+      settleSeq: current.settleSeq + 1,
     });
     emit();
     return;
@@ -157,9 +115,15 @@ function nextRequestId(): string {
   return `cf-${Date.now()}-${counter}`;
 }
 
-function sendForEntry(entry: FindEntryState): FindEntryState {
+function sendForEntry(entry: FindEntryState, view?: CanvasView | undefined): FindEntryState {
   const requestId = nextRequestId();
-  const next: FindEntryState = { ...entry, requestId, status: "pending", error: null };
+  const next: FindEntryState = {
+    ...entry,
+    requestId,
+    status: "pending",
+    error: null,
+    requestView: view ?? entry.requestView,
+  };
   states.set(entry.key, next);
   emit();
   const request: CanvasFindRequest = {
@@ -171,7 +135,7 @@ function sendForEntry(entry: FindEntryState): FindEntryState {
     prefer: next.prefer,
     exclude: next.exclude,
   };
-  sendRequest(next.key, request, (reply) => handleReply(next.key, reply));
+  sendFindRequest(next.key, request, (reply) => handleReply(next.key, reply));
   return next;
 }
 
@@ -206,6 +170,7 @@ export function startFind(input: {
     x: point.x,
     y: point.y,
     width: FIND_CARD_WIDTH,
+    height: 0,
     status: "pending",
     requestId: null,
     direction: null,
@@ -213,14 +178,17 @@ export function startFind(input: {
     items: [],
     error: null,
     addStates: {},
+    requestView: input.view ?? null,
+    settleSeq: 1,
+    ackedSeq: 0,
   };
   states.set(key, entry);
-  sendForEntry(entry);
+  sendForEntry(entry, input.view);
   return key;
 }
 
 export function stopFind(key: string): void {
-  cleanupFor(key);
+  cancelFindRequest(key);
   if (!states.delete(key)) return;
   emit();
 }
@@ -229,35 +197,41 @@ export function dismissFind(key: string): void {
   stopFind(key);
 }
 
-export function retryFind(key: string): void {
+export function retryFind(key: string, view?: CanvasView | undefined): void {
   const current = states.get(key);
   if (current === undefined) return;
-  sendForEntry(current);
+  sendForEntry(current, view);
 }
 
-export function moreFind(key: string): void {
+export function moreFind(key: string, view?: CanvasView | undefined): void {
   const current = states.get(key);
   if (current === undefined || current.status === "pending") return;
   if (current.items.length >= FIND_ITEMS_TOTAL_MAX) return;
   const exclude = findExcludeOf(current.items);
-  sendForEntry({
-    ...current,
-    mode: "more",
-    prefer: current.direction ?? current.prefer,
-    exclude,
-  });
+  sendForEntry(
+    {
+      ...current,
+      mode: "more",
+      prefer: current.direction ?? current.prefer,
+      exclude,
+    },
+    view,
+  );
 }
 
-export function switchFind(key: string): void {
+export function switchFind(key: string, view?: CanvasView | undefined): void {
   const current = states.get(key);
   if (current === undefined || current.status === "pending") return;
   const target: FindDirection = current.direction === "paper" ? "article" : "paper";
-  sendForEntry({
-    ...current,
-    mode: "new",
-    prefer: target,
-    exclude: [],
-  });
+  sendForEntry(
+    {
+      ...current,
+      mode: "new",
+      prefer: target,
+      exclude: [],
+    },
+    view,
+  );
 }
 
 export function moveFind(key: string, x: number, y: number): void {
@@ -270,42 +244,63 @@ export function moveFind(key: string, x: number, y: number): void {
   emit();
 }
 
-export function beginFindAdd(key: string, itemId: string): boolean {
+export function setFindHeight(key: string, height: number): void {
+  const current = states.get(key);
+  if (current === undefined) return;
+  const next = Math.max(0, Math.round(height));
+  if (current.height === next) return;
+  states.set(key, { ...current, height: next });
+  emit();
+}
+
+export function ackFindSettle(key: string, seq: number): void {
+  const current = states.get(key);
+  if (current === undefined || current.ackedSeq >= seq) return;
+  states.set(key, { ...current, ackedSeq: seq });
+}
+
+export function setFindRequestView(key: string, view: CanvasView): void {
+  const current = states.get(key);
+  if (current === undefined) return;
+  states.set(key, { ...current, requestView: view });
+}
+
+export function beginFindAdd(key: string, addKey: string, replaceAdded = false): boolean {
   const current = states.get(key);
   if (current === undefined) return false;
-  const existing = current.addStates[itemId];
-  if (existing?.status === "adding" || existing?.status === "added") return false;
+  const existing = current.addStates[addKey];
+  if (existing?.status === "adding") return false;
+  if (existing?.status === "added" && !replaceAdded) return false;
   states.set(key, {
     ...current,
-    addStates: { ...current.addStates, [itemId]: { status: "adding" } },
+    addStates: { ...current.addStates, [addKey]: { status: "adding" } },
   });
   emit();
   return true;
 }
 
-export function finishFindAdd(key: string, itemId: string, nodeId: string): void {
+export function finishFindAdd(key: string, addKey: string, nodeId: string): void {
   const current = states.get(key);
   if (current === undefined) return;
   states.set(key, {
     ...current,
-    addStates: { ...current.addStates, [itemId]: { status: "added", nodeId } },
+    addStates: { ...current.addStates, [addKey]: { status: "added", nodeId } },
   });
   emit();
 }
 
-export function failFindAdd(key: string, itemId: string, error: string): void {
+export function failFindAdd(key: string, addKey: string, error: string): void {
   const current = states.get(key);
   if (current === undefined) return;
   states.set(key, {
     ...current,
-    addStates: { ...current.addStates, [itemId]: { status: "failed", error } },
+    addStates: { ...current.addStates, [addKey]: { status: "failed", error } },
   });
   emit();
 }
 
 export function resetFindStore(): void {
-  for (const unsubscribe of [...unsubs.values()]) unsubscribe();
-  unsubs.clear();
+  resetFindRequests();
   states.clear();
   version += 1;
   for (const listener of [...listeners]) listener();

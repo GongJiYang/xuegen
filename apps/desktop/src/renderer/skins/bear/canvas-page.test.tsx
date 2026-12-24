@@ -4202,8 +4202,12 @@ describe("CanvasPage 学根找资料", () => {
     expect(titleLink.target).toBe("_blank");
     expect(titleLink.rel).toContain("noreferrer");
     expect(within(slot).getByRole("button", { name: findStrings.add })).toBeTruthy();
-    expect(within(slot).getByRole("link", { name: findStrings.lookIntro })).toBeTruthy();
+    expect(within(slot).getByRole("link", { name: findStrings.openLook })).toBeTruthy();
     expect(within(slot).getByRole("button", { name: findStrings.goSee })).toBeTruthy();
+    expect(slot.querySelector(".bear-find-title .bear-find-star")?.textContent).toBe("✦");
+    expect(slot.querySelector(".bear-find-title")?.textContent).toBe(findStrings.header);
+    const metaParts = [...slot.querySelectorAll(".bear-find-meta-part")].map((node) => node.textContent);
+    expect(metaParts.slice(0, 5)).toEqual(["文章", " · 某站", " · 作者", " · 2024", " · 约 12 分钟"]);
     fireEvent.click(within(slot).getByRole("button", { name: findStrings.more }));
     expect(findCalls()).toHaveLength(2);
     expect(findCalls()[1]).toMatchObject({
@@ -4344,8 +4348,8 @@ describe("CanvasPage 学根找资料", () => {
     const addRequest = clientMock.data.mock.calls
       .map((call) => call[0] as Record<string, unknown>)
       .find((request) => request.kind === "canvas.addMaterial")!;
-    expect(addRequest.x).toBe(984 + 360 + 24);
-    expect(addRequest.y).toBe(0);
+    expect(addRequest.x).toBe(984);
+    expect(addRequest.y).toBe(104);
     const added = await screen.findByText(findStrings.added);
     expect(added).toBeTruthy();
     await waitFor(() => expect(docs.get("a")?.edges.some((edge) => edge.xuegen.by === "flow")).toBe(true));
@@ -4430,6 +4434,7 @@ describe("CanvasPage 学根找资料", () => {
     const second = renderPage("a");
     await screen.findByText("闭包");
     expect(second.container.textContent).toContain(findStrings.far(2));
+    expect(second.container.querySelector(".bear-find-far .bear-find-star")?.textContent).toBe("✦");
     expect(second.container.textContent).not.toContain(findStrings.header);
   });
 
@@ -4448,4 +4453,182 @@ describe("CanvasPage 学根找资料", () => {
     expect(cardRenders.byId["c1"] ?? 0).toBe(0);
     expect(cardRenders.byId["c2"] ?? 0).toBe(0);
   });
+  it("放进来先放在小卡正下方、一份接一份往下排，且不移动画面", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: -900, y: 100, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [item("a1"), item("a2"), item("a3")]);
+    await screen.findByText("文章 a1");
+    const slot = findSlot(container)!;
+    const viewBefore = savedView("a");
+    const rowA1 = slot.querySelector<HTMLElement>('[data-find-item="a1"]')!;
+    fireEvent.click(within(rowA1).getByRole("button", { name: findStrings.add }));
+    await waitFor(() => expect(docs.get("a")?.nodes).toHaveLength(2));
+    const firstAdd = clientMock.data.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .find((request) => request.kind === "canvas.addMaterial")!;
+    expect(firstAdd.x).toBe(984);
+    expect(firstAdd.y).toBe(80 + 24);
+    expect(savedView("a")).toEqual(viewBefore);
+    const rowA2 = slot.querySelector<HTMLElement>('[data-find-item="a2"]')!;
+    fireEvent.click(within(rowA2).getByRole("button", { name: findStrings.add }));
+    await waitFor(() => expect(docs.get("a")?.nodes).toHaveLength(3));
+    const addCalls = clientMock.data.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .filter((request) => request.kind === "canvas.addMaterial");
+    expect(addCalls).toHaveLength(2);
+    expect(addCalls[1]?.x).toBe(984);
+    expect(addCalls[1]?.y).toBe(104 + 240 + 24);
+    expect(savedView("a")).toEqual(viewBefore);
+  });
+
+  it("小卡最高不超过可见区并封顶 560，列表里滚轮不缩放也不移动画布", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: -900, y: 100, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [item("a1"), item("a2"), item("a3"), item("a4")]);
+    await screen.findByText("文章 a1");
+    const slot = findSlot(container)!;
+    const card = slot.querySelector<HTMLElement>(".bear-find")!;
+    expect(card.style.maxHeight).toBe("432px");
+    const list = slot.querySelector<HTMLElement>(".bear-find-list")!;
+    const before = savedView("a");
+    fireEvent.wheel(list, { deltaY: 120 });
+    expect(savedView("a")).toEqual(before);
+    fireEvent.wheel(list, { deltaY: 120, ctrlKey: true });
+    expect(savedView("a")).toEqual(before);
+  });
+
+  it("结果出来底部在可见区外就移进来，用户期间动过画布就不移", async () => {
+    offsetHeightSpy.mockImplementation(function (this: HTMLElement) {
+      if (!this.classList.contains("bear-find")) return 80;
+      return this.querySelector(".bear-find-item") === null ? 80 : 700;
+    });
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包", { y: 500 })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const first = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(first.container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(first.container));
+    expect(savedView("a").y).toBe(-252);
+    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    await screen.findByText("文章 a1");
+    await waitFor(() => expect(savedView("a").y).toBe(-444));
+    expect(findSlot(first.container)?.querySelector<HTMLElement>(".bear-find")?.style.maxHeight).toBe("432px");
+    first.unmount();
+
+    resetFindStore();
+    clientMock.send.mockReset();
+    clientMock.listeners.length = 0;
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包", { y: 500 })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const second = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(second.container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(second.container));
+    const canvas = second.container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 99, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 99, clientX: 100, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 99, clientX: 100, clientY: 50 });
+    const panned = savedView("a");
+    expect(panned).not.toEqual({ x: 0, y: 0, scale: 1 });
+    replyOk(findCalls()[0]!.requestId as string, [item("a1")]);
+    await screen.findByText("文章 a1");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(savedView("a")).toEqual(panned);
+  });
+
+  it("画布上已有这个网址的资料就直接显示已放进来，删掉后变回放进来", async () => {
+    const existing = materialNode("m1", { x: 100, y: 100, url: "https://example.com/a1", title: "早就有" });
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包"), existing]));
+    setView("a", { x: -900, y: 100, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [item("a1", { title: "早就有" })]);
+    await screen.findByText("早就有", { selector: "a.bear-find-item-title" });
+    const slot = findSlot(container)!;
+    expect(within(slot).getByText(findStrings.added)).toBeTruthy();
+    expect(within(slot).queryByRole("button", { name: findStrings.add })).toBeNull();
+    fireEvent.click(within(slot).getByRole("button", { name: findStrings.goSee }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-node-slot="m1"] .bear-node[data-selected]')).not.toBeNull(),
+    );
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    await waitFor(() => expect(docs.get("a")?.nodes.some((entry) => entry.id === "m1")).toBe(false));
+    await waitFor(() => expect(within(slot).getByRole("button", { name: findStrings.add })).toBeTruthy());
+  });
+
+  it("正在放时换方向，放成功后照样连 flow 线；换回来仍显示已放进来", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: -900, y: 100, scale: 1 });
+    const release: { run: (() => void) | null } = { run: null };
+    addMaterialImpl = (request) => {
+      const done = defaultAddMaterial(request);
+      return new Promise((resolve) => {
+        release.run = () => {
+          void done.then(resolve);
+        };
+      });
+    };
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [item("a1")], { direction: "article" });
+    await screen.findByText("文章 a1");
+    fireEvent.click(screen.getByRole("button", { name: findStrings.add }));
+    expect(screen.getByRole("button", { name: findStrings.adding })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: findStrings.toPaper }));
+    replyOk(findCalls()[1]!.requestId as string, [item("p1", { kind: "paper" })], { direction: "paper" });
+    await screen.findByText("文章 p1");
+    release.run?.();
+    await waitFor(() => expect(docs.get("a")?.edges.some((edge) => edge.xuegen.by === "flow")).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: findStrings.toArticle }));
+    replyOk(findCalls()[2]!.requestId as string, [item("a1")], { direction: "article" });
+    await screen.findByText("文章 a1");
+    expect(await screen.findByText(findStrings.added)).toBeTruthy();
+  });
+
+  it("结果刚到就点放进来会显示正在放，书才写看介绍、讨论写打开看", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "闭包")]));
+    setView("a", { x: -900, y: 100, scale: 1 });
+    const release: { run: (() => void) | null } = { run: null };
+    addMaterialImpl = (request) => {
+      const done = defaultAddMaterial(request);
+      return new Promise((resolve) => {
+        release.run = () => {
+          void done.then(resolve);
+        };
+      });
+    };
+    const { container } = renderPage("a");
+    await screen.findByText("闭包");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    fireEvent.click(toolbarFind(container));
+    replyOk(findCalls()[0]!.requestId as string, [
+      item("a1", { title: "能放的" }),
+      item("d1", { kind: "discussion", title: "讨论", canAdd: false, url: "https://example.com/d1" }),
+      item("b1", { kind: "book", title: "一本书", canAdd: false, url: "https://example.com/b1" }),
+    ]);
+    await screen.findByText("能放的");
+    const slot = findSlot(container)!;
+    expect(within(slot).getByRole("link", { name: findStrings.openLook })).toBeTruthy();
+    expect(within(slot).getByRole("link", { name: findStrings.lookIntro })).toBeTruthy();
+    fireEvent.click(within(slot).getByRole("button", { name: findStrings.add }));
+    expect(await screen.findByRole("button", { name: findStrings.adding })).toBeTruthy();
+    release.run?.();
+    expect(await screen.findByText(findStrings.added)).toBeTruthy();
+  });
+
 });

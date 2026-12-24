@@ -125,6 +125,49 @@ describe("keysRun", () => {
     expect(row?.keyTail).toBe("1234");
   });
 
+  it("save 新建叫 exa 或 tavily 的来源不会覆盖同名的搜索密钥", async () => {
+    const home = tempHome();
+    writeKeys(home, xorCipher, { exa: "exa-secret-1111", tavily: "tv-secret-2222" });
+    const { deps: d } = deps();
+    const exaResult = await keysRun(
+      home,
+      {
+        kind: "keys.save",
+        draft: {
+          name: "Exa",
+          kind: "openai",
+          baseUrl: "https://example.com/v1",
+          apiKey: "sk-source-exa-3333",
+          models: [{ id: "m1" }],
+        },
+      },
+      d,
+    );
+    overviewOf(exaResult);
+    const tavilyResult = await keysRun(
+      home,
+      {
+        kind: "keys.save",
+        draft: {
+          name: "Tavily",
+          kind: "openai",
+          baseUrl: "https://example.com/v1",
+          apiKey: "sk-source-tavily-4444",
+          models: [{ id: "m1" }],
+        },
+      },
+      d,
+    );
+    overviewOf(tavilyResult);
+    const keys = readKeys(home, xorCipher);
+    expect(keys.exa).toBe("exa-secret-1111");
+    expect(keys.tavily).toBe("tv-secret-2222");
+    expect(keys["exa-2"]).toBe("sk-source-exa-3333");
+    expect(keys["tavily-2"]).toBe("sk-source-tavily-4444");
+    expect(readModelsJson(home).providers?.["exa-2"]?.apiKey).toBe(keyMarker("exa-2"));
+    expect(readModelsJson(home).providers?.["tavily-2"]?.apiKey).toBe(keyMarker("tavily-2"));
+  });
+
   it("save 改已有来源：把 models 里的明文搬进钥匙串，并记录测试结果", async () => {
     const home = tempHome();
     writeModelsJson(home, {

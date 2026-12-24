@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
-import type { CanvasPoint } from "@shared/lesson-canvas.js";
-import type { MaterialSource } from "@shared/material.js";
+import { MATERIAL_HEIGHT_MAX, MATERIAL_WIDTH, type MaterialSource } from "@shared/material.js";
+import type { PlacementRect } from "@shared/canvas-placement.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { randomEdgeId } from "../../core/canvas/doc-view.js";
-import { getFindEntry, startFind } from "../../core/canvas/find-store.js";
-import { FIND_CARD_HEIGHT, FIND_CARD_WIDTH } from "../../core/canvas/find-view.js";
+import {
+  getFindEntries,
+  getFindEntry,
+  setFindRequestView,
+  startFind,
+} from "../../core/canvas/find-store.js";
+import {
+  FIND_CARD_HEIGHT,
+  findItemPlacement,
+} from "../../core/canvas/find-view.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { reveal, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { MaterialPlaceOutcome } from "./canvas-material-add.js";
+import { sameView } from "./canvas-page-teach-helpers.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
 interface PendingFlow {
@@ -23,10 +32,11 @@ export interface CanvasPageFind {
   goToNode: (nodeId: string) => void;
   connectFlow: (sourceId: string | null, targetId: string) => void;
   placeSourceAt: (
+    entryKey: string,
     source: MaterialSource,
     title: string,
-    start: CanvasPoint,
   ) => Promise<MaterialPlaceOutcome>;
+  revealSettled: (entryKey: string, height: number) => void;
   openPasteUrl: () => void;
 }
 
@@ -55,7 +65,7 @@ export function useCanvasPageFind({
   placeSourceAt: (
     source: MaterialSource,
     title: string,
-    start: CanvasPoint,
+    start: { x: number; y: number },
   ) => Promise<MaterialPlaceOutcome>;
   openDialog: (kind: "url") => void;
 }): CanvasPageFind {
@@ -64,6 +74,7 @@ export function useCanvasPageFind({
   const insetsRef = useRef(visibleInsets);
   const applyRef = useRef(apply);
   const pendingRef = useRef<PendingFlow[]>([]);
+  const pendingPlacementsRef = useRef<PlacementRect[]>([]);
 
   const flushPending = useCallback((): void => {
     const current = docRef.current;
@@ -104,22 +115,86 @@ export function useCanvasPageFind({
     flushPending();
   }, [doc, sizes, visibleInsets, apply, flushPending]);
 
+  useEffect(() => {
+    pendingPlacementsRef.current = [];
+  }, [doc]);
+
   const revealEntry = useCallback(
-    (key: string): void => {
+    (key: string, force: boolean, height?: number): void => {
       const entry = getFindEntry(key);
       if (entry === undefined) return;
       const viewport = viewportSize(viewportRef.current);
       if (viewport.w <= 0 || viewport.h <= 0) return;
       const current = live.get();
+      if (!force && entry.requestView !== null && !sameView(current, entry.requestView)) return;
+      const cardHeight = height ?? (entry.height > 0 ? entry.height : FIND_CARD_HEIGHT);
       const next = reveal(
         current,
-        { x: entry.x, y: entry.y, w: FIND_CARD_WIDTH, h: FIND_CARD_HEIGHT },
+        { x: entry.x, y: entry.y, w: entry.width, h: cardHeight },
         viewport,
         insetsRef.current,
       );
-      if (next !== current) setView(next);
+      if (next !== current) {
+        setView(next);
+        setFindRequestView(key, next);
+      }
     },
     [live, setView, viewportRef],
+  );
+
+  const revealSettled = useCallback(
+    (entryKey: string, height: number): void => {
+      revealEntry(entryKey, false, height);
+    },
+    [revealEntry],
+  );
+
+  const placeFindSourceAt = useCallback(
+    (entryKey: string, source: MaterialSource, title: string): Promise<MaterialPlaceOutcome> => {
+      const entry = getFindEntry(entryKey);
+      if (entry === undefined) return Promise.resolve({ ok: false, error: "找不到这张小卡" });
+      const cardHeight = entry.height > 0 ? entry.height : FIND_CARD_HEIGHT;
+      const docObstacles: PlacementRect[] = docRef.current.nodes.map((node) => ({
+        x: node.x,
+        y: node.y,
+        w: node.width,
+        h: node.height,
+      }));
+      const otherCards: PlacementRect[] = getFindEntries()
+        .filter((other) => other.canvasId === canvasId && other.key !== entryKey)
+        .map((other) => ({
+          x: other.x,
+          y: other.y,
+          w: other.width,
+          h: other.height > 0 ? other.height : FIND_CARD_HEIGHT,
+        }));
+      const card: PlacementRect = {
+        x: entry.x,
+        y: entry.y,
+        w: entry.width,
+        h: cardHeight,
+      };
+      const point = findItemPlacement({
+        card,
+        obstacles: [...docObstacles, ...otherCards, ...pendingPlacementsRef.current],
+      });
+      const reserved: PlacementRect = {
+        x: point.x,
+        y: point.y,
+        w: MATERIAL_WIDTH,
+        h: MATERIAL_HEIGHT_MAX,
+      };
+      pendingPlacementsRef.current.push(reserved);
+      return placeSourceAt(source, title, point).then((result) => {
+        if (!result.ok) {
+          pendingPlacementsRef.current = pendingPlacementsRef.current.filter(
+            (rect) => rect !== reserved,
+          );
+        }
+        return result;
+      });
+    },
+    [canvasId, placeSourceAt],
   );
 
   const startForNode = useCallback(
@@ -134,7 +209,7 @@ export function useCanvasPageFind({
         view: live.get(),
         viewport,
       });
-      if (key !== null) revealEntry(key);
+      if (key !== null) revealEntry(key, true);
     },
     [canvasId, live, revealEntry, viewportRef],
   );
@@ -152,7 +227,7 @@ export function useCanvasPageFind({
         view: live.get(),
         viewport,
       });
-      if (key !== null) revealEntry(key);
+      if (key !== null) revealEntry(key, true);
     },
     [canvasId, live, revealEntry, viewportRef],
   );
@@ -185,5 +260,13 @@ export function useCanvasPageFind({
   );
 
   const openPasteUrl = useCallback((): void => openDialog("url"), [openDialog]);
-  return { startForNode, startForText, goToNode, connectFlow, placeSourceAt, openPasteUrl };
+  return {
+    startForNode,
+    startForText,
+    goToNode,
+    connectFlow,
+    placeSourceAt: placeFindSourceAt,
+    revealSettled,
+    openPasteUrl,
+  };
 }

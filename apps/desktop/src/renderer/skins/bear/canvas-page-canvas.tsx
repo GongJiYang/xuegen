@@ -233,7 +233,7 @@ export function CanvasPageCanvas({
         placeholders={material.placeholders}
         dismissPlaceholder={material.dismissPlaceholder}
         stackActions={stackActions}
-        viewScale={displayView.scale}
+        findView={{ view: displayView, visibleInsets }}
         far={far}
         onExpandStack={expandStackTop}
         canvasId={canvasId}

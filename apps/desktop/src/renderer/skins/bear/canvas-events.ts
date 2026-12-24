@@ -10,4 +10,4 @@ export function isInteractiveTarget(target: Element): boolean {
 }
 
 export const CANVAS_UI_SELECTOR =
-  ".bear-canvas-ask, .bear-canvas-back, .bear-canvas-sel-float, .bear-answer-skeleton";
+  ".bear-canvas-ask, .bear-canvas-back, .bear-canvas-sel-float, .bear-answer-skeleton, .bear-find-list";

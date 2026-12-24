@@ -1,38 +1,58 @@
 import {
+  useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
   type JSX,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from "react";
-import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { MaterialSource } from "@shared/material.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import {
+  ackFindSettle,
   dismissFind,
   getFindEntries,
   moveFind,
+  setFindHeight,
   useFindVersion,
   type FindEntryState,
 } from "../../core/canvas/find-store.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
-import { FIND_CARD_WIDTH, findSubtitleOf } from "../../core/canvas/find-view.js";
+import { FIND_CARD_WIDTH, findCardMaxHeight, findSubtitleOf } from "../../core/canvas/find-view.js";
 import type { MaterialPlaceOutcome } from "./canvas-material-add.js";
 import { FindBody } from "./canvas-find-body.js";
 
 function FindCard({
   entry,
+  docNodes,
+  view,
+  maxHeight,
   viewScale,
   onGoToNode,
   onPlaceItem,
   onConnectFlow,
   onOpenPasteUrl,
+  onReveal,
 }: {
   entry: FindEntryState;
+  docNodes: readonly CanvasDocNode[];
+  view: CanvasView;
+  maxHeight: number;
   viewScale: number;
   onGoToNode: (nodeId: string) => void;
-  onPlaceItem: (source: MaterialSource, title: string, start: CanvasPoint) => Promise<MaterialPlaceOutcome>;
+  onPlaceItem: (
+    entryKey: string,
+    source: MaterialSource,
+    title: string,
+  ) => Promise<MaterialPlaceOutcome>;
   onConnectFlow: (sourceId: string | null, targetId: string) => void;
   onOpenPasteUrl: () => void;
+  onReveal: (entryKey: string, height: number) => void;
 }): JSX.Element {
+  const cardRef = useRef<HTMLElement | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -40,6 +60,28 @@ function FindCard({
     originX: number;
     originY: number;
   } | null>(null);
+  useLayoutEffect(() => {
+    const element = cardRef.current;
+    if (element === null) return;
+    const raw = element.offsetHeight || element.getBoundingClientRect().height;
+    if (raw <= 0) return;
+    const height = Math.min(raw, maxHeight);
+    setFindHeight(entry.key, height);
+    if (entry.settleSeq > entry.ackedSeq) {
+      onReveal(entry.key, height);
+      ackFindSettle(entry.key, entry.settleSeq);
+    }
+  });
+  useEffect(() => {
+    const element = cardRef.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const raw = element.offsetHeight || element.getBoundingClientRect().height;
+      if (raw > 0) setFindHeight(entry.key, Math.min(raw, maxHeight));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [entry.key, maxHeight]);
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
     event.stopPropagation();
@@ -81,6 +123,8 @@ function FindCard({
   return (
     <section
       className="bear-find"
+      ref={cardRef}
+      style={{ maxHeight }}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => event.stopPropagation()}
@@ -93,13 +137,20 @@ function FindCard({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
       >
-        <div className="bear-find-title">{findStrings.header}</div>
+        <div className="bear-find-title">
+          <span className="bear-find-star" aria-hidden="true">
+            {findStrings.star}
+          </span>{" "}
+          {findStrings.headerText}
+        </div>
         <div className="bear-find-sub" title={subtitle}>
           {subtitle}
         </div>
       </header>
       <FindBody
         entry={entry}
+        docNodes={docNodes}
+        view={view}
         onGoToNode={onGoToNode}
         onPlaceItem={onPlaceItem}
         onConnectFlow={onConnectFlow}
@@ -111,23 +162,56 @@ function FindCard({
 
 export function CanvasFindCards({
   canvasId,
+  docNodes,
+  view,
   far,
   viewScale,
+  viewportRef,
+  visibleInsets,
   onGoToNode,
   onPlaceItem,
   onConnectFlow,
+  onReveal,
   onOpenPasteUrl,
 }: {
   canvasId: string;
+  docNodes: readonly CanvasDocNode[];
+  view: CanvasView;
   far: boolean;
   viewScale: number;
+  viewportRef: RefObject<HTMLDivElement | null>;
+  visibleInsets: CanvasInsets;
   onGoToNode: (nodeId: string) => void;
-  onPlaceItem: (source: MaterialSource, title: string, start: CanvasPoint) => Promise<MaterialPlaceOutcome>;
+  onPlaceItem: (
+    entryKey: string,
+    source: MaterialSource,
+    title: string,
+  ) => Promise<MaterialPlaceOutcome>;
   onConnectFlow: (sourceId: string | null, targetId: string) => void;
+  onReveal: (entryKey: string, height: number) => void;
   onOpenPasteUrl: () => void;
 }): JSX.Element {
   const version = useFindVersion();
   void version;
+  const [viewportHeight, setViewportHeight] = useState(0);
+  useEffect(() => {
+    const element = viewportRef.current;
+    if (element === null) return;
+    const update = (): void => setViewportHeight(element.clientHeight);
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [viewportRef]);
+  const maxHeight = findCardMaxHeight({
+    viewportHeight,
+    insets: visibleInsets,
+    scale: viewScale,
+  });
   const entries = getFindEntries().filter((entry) => entry.canvasId === canvasId);
   return (
     <>
@@ -140,15 +224,24 @@ export function CanvasFindCards({
           style={{ left: entry.x, top: entry.y, width: FIND_CARD_WIDTH }}
         >
           {far ? (
-            <div className="bear-find-far">{findStrings.far(entry.items.length)}</div>
+            <div className="bear-find-far">
+              <span className="bear-find-star" aria-hidden="true">
+                {findStrings.star}
+              </span>{" "}
+              {findStrings.farText(entry.items.length)}
+            </div>
           ) : (
             <FindCard
               entry={entry}
+              docNodes={docNodes}
+              view={view}
+              maxHeight={maxHeight}
               viewScale={viewScale}
               onGoToNode={onGoToNode}
               onPlaceItem={onPlaceItem}
               onConnectFlow={onConnectFlow}
               onOpenPasteUrl={onOpenPasteUrl}
+              onReveal={onReveal}
             />
           )}
         </div>

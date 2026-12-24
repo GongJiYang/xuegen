@@ -2,6 +2,8 @@ export const findStrings = {
   action: "找资料",
   actionHint: "按你写的去找文章、论文",
   header: "✦ 学根找的 · 要哪份放哪份",
+  headerText: "学根找的 · 要哪份放哪份",
+  star: "✦",
   forCard: (title: string): string => `给《${title}》找的`,
   forText: (text: string): string => `按“${text}”找的`,
   searching: "在找好懂的文章、论文和书…",
@@ -20,6 +22,7 @@ export const findStrings = {
   added: "已放进来",
   goSee: "去看",
   lookIntro: "看介绍",
+  openLook: "打开看",
   more: "再找几份",
   toPaper: "换成论文和书",
   toArticle: "换成好懂的文章",
@@ -33,4 +36,5 @@ export const findStrings = {
   retry: "重试",
   openInBrowser: "在浏览器里打开",
   far: (count: number): string => `✦ 学根找的 ${count} 份`,
+  farText: (count: number): string => `学根找的 ${count} 份`,
 } as const;

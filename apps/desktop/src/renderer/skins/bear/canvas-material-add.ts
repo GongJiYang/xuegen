@@ -126,6 +126,7 @@ export function useCanvasMaterialAdd({
       title: string,
       point: CanvasPoint,
       keepErrorPlaceholder = true,
+      revealOnSuccess = true,
     ): Promise<MaterialPlaceOutcome> => {
       const key = `ph-${counterRef.current++}`;
       const placeholder: MaterialPlaceholder = {
@@ -146,7 +147,7 @@ export function useCanvasMaterialAdd({
           }
           if (aliveRef.current) {
             setPlaceholders((current) => current.filter((entry) => entry.key !== key));
-            revealPoint(point);
+            if (revealOnSuccess) revealPoint(point);
             reload();
           }
           return { ok: true as const, nodeId: result.data.nodeId };
@@ -232,7 +233,7 @@ export function useCanvasMaterialAdd({
   const placeSourceAt = useCallback(
     (source: MaterialSource, title: string, start: CanvasPoint): Promise<MaterialPlaceOutcome> => {
       const point = placeMaterialPoints(start, 1, obstacles)[0] ?? start;
-      return placeOne(source, title, point, false);
+      return placeOne(source, title, point, false, false);
     },
     [obstacles, placeOne],
   );
