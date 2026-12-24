@@ -137,7 +137,22 @@ describe("linkCandidates", () => {
     expect(linkCandidates(doc, nodes[0] as CanvasDocNode).map((node) => node.id)).toEqual(["oldY", "oldZ"]);
   });
 
-  it("returns empty when the new card group already has two ai edges", () => {
+  it("returns empty when two ai edges point into the new card group", () => {
+    const nodes = [
+      card("new", "m1", "s1"),
+      card("same", "m1", "s1"),
+      card("oldX", "m2", "s2"),
+      card("oldY", "m3", "s3"),
+      card("oldZ", "m4", "s4"),
+    ];
+    const doc = docOf(nodes, [
+      edge("e1", "oldX", "same", "ai"),
+      edge("e2", "oldY", "new", "ai"),
+    ]);
+    expect(linkCandidates(doc, nodes[0] as CanvasDocNode)).toEqual([]);
+  });
+
+  it("does not count ai edges going out of the new card group to other sections", () => {
     const nodes = [
       card("new", "m1", "s1"),
       card("same", "m1", "s1"),
@@ -147,12 +162,28 @@ describe("linkCandidates", () => {
     ];
     const doc = docOf(nodes, [
       edge("e1", "same", "oldX", "ai"),
-      edge("e2", "oldY", "new", "ai"),
+      edge("e2", "new", "oldY", "ai"),
     ]);
-    expect(linkCandidates(doc, nodes[0] as CanvasDocNode)).toEqual([]);
+    expect(linkCandidates(doc, nodes[0] as CanvasDocNode).map((node) => node.id)).toEqual(["oldZ"]);
   });
 
-  it("counts ai edges under the same answer top for an answer group", () => {
+  it("counts ai edges pointing into the answer group under the same answer top", () => {
+    const nodes = [
+      card("top", "m1", "s1"),
+      answer("aNew", "top"),
+      answer("aSibling", "top"),
+      card("oldX", "m2", "s2"),
+      card("oldY", "m3", "s3"),
+      card("oldZ", "m4", "s4"),
+    ];
+    const doc = docOf(nodes, [
+      edge("e1", "oldX", "aSibling", "ai"),
+      edge("e2", "oldY", "aNew", "ai"),
+    ]);
+    expect(linkCandidates(doc, nodes[1] as CanvasDocNode)).toEqual([]);
+  });
+
+  it("does not count ai edges going out of the answer group", () => {
     const nodes = [
       card("top", "m1", "s1"),
       answer("aNew", "top"),
@@ -165,6 +196,6 @@ describe("linkCandidates", () => {
       edge("e1", "aSibling", "oldX", "ai"),
       edge("e2", "aNew", "oldY", "ai"),
     ]);
-    expect(linkCandidates(doc, nodes[1] as CanvasDocNode)).toEqual([]);
+    expect(linkCandidates(doc, nodes[1] as CanvasDocNode).map((node) => node.id)).toEqual(["oldZ"]);
   });
 });

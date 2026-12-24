@@ -46,12 +46,13 @@ async function runOnce(
     const candidates = linkCandidates(doc, node);
     if (candidates.length === 0) return okReply(request, null);
     const prompt = linkPrompt({ doc, node, candidates });
+    if (prompt.order.length === 0) return okReply(request, null);
     const result = await completeValidated(deps, prompt.systemPrompt, prompt.user, (raw) =>
-      parseLinkResult(raw, candidates.length),
+      parseLinkResult(raw, prompt.order.length),
     );
     if (!result.ok) return failReply(request, `没连出来：${result.reason}`);
     if (result.value.to === null) return okReply(request, null);
-    const chosen = candidates[result.value.to - 1];
+    const chosen = prompt.order[result.value.to - 1];
     if (chosen === undefined) return okReply(request, null);
     const latest = deps.readDoc(request.canvasId);
     const latestNew = latest.nodes.find((item) => item.id === request.nodeId);

@@ -90,7 +90,11 @@ function fitBlocks(doc: CanvasDoc, candidates: readonly CanvasDocNode[]): Candid
   return blocks;
 }
 
-export function linkPrompt(input: LinkPromptInput): { systemPrompt: string; user: string } {
+export function linkPrompt(input: LinkPromptInput): {
+  systemPrompt: string;
+  user: string;
+  order: CanvasDocNode[];
+} {
   const blocks = fitBlocks(input.doc, input.candidates);
   const list = blocks
     .map((block, index) => `[${index + 1}] ${labelOf(input.doc, block.node)}\n${block.text}`)
@@ -107,5 +111,9 @@ export function linkPrompt(input: LinkPromptInput): { systemPrompt: string; user
     "",
     "只输出一个 JSON 对象，不要代码块，不要别的字。",
   ].join("\n");
-  return { systemPrompt: CANVAS_LINK_SYSTEM_PROMPT, user };
+  return {
+    systemPrompt: CANVAS_LINK_SYSTEM_PROMPT,
+    user,
+    order: blocks.map((block) => block.node),
+  };
 }

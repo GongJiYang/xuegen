@@ -75,9 +75,7 @@ function answerGroupIds(doc: CanvasDoc, node: CanvasDocNode): Set<string> {
 
 function groupAiEdgeCount(doc: CanvasDoc, groupIds: Set<string>): number {
   return doc.edges.filter(
-    (edge) =>
-      edge.xuegen.by === "ai" &&
-      (groupIds.has(edge.fromNode) || groupIds.has(edge.toNode)),
+    (edge) => edge.xuegen.by === "ai" && groupIds.has(edge.toNode),
   ).length;
 }
 

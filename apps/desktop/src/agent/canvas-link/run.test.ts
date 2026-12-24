@@ -155,6 +155,50 @@ describe("runCanvasLink", () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
+  it("does nothing without calling the model when the prompt has no cards left", async () => {
+    const first = cardNode("old1", "m2", "s2", "2026-12-20T10:00:00.000Z");
+    const second = cardNode("old2", "m3", "s3", "2026-12-21T10:00:00.000Z");
+    const f = setup([
+      { ...first, text: "甲".repeat(20000), xuegen: { ...first.xuegen, summary: "旧".repeat(30000) } },
+      { ...second, text: "乙".repeat(20000), xuegen: { ...second.xuegen, summary: "新".repeat(30000) } },
+      cardNode("new", "m1", "s1", NOW),
+    ]);
+    const complete = vi.fn();
+    const reply = await runCanvasLink(request(f), makeDeps(f, complete));
+    expect(reply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: null });
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("links to the earliest card numbered 1 when file order is reversed", async () => {
+    const f = setup([
+      cardNode("late", "m2", "s2", "2026-12-21T10:00:00.000Z"),
+      cardNode("early", "m3", "s3", "2026-12-20T10:00:00.000Z"),
+      cardNode("new", "m1", "s1", NOW),
+    ]);
+    const complete = vi.fn().mockResolvedValue(linkResponse({ to: 1 }));
+    const reply = await runCanvasLink(request(f), makeDeps(f, complete));
+    expect(reply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: "e1" });
+    const doc = readCanvas(f.vault, f.canvasId);
+    expect(doc.edges[0]?.fromNode).toBe("early");
+    expect(doc.edges[0]?.toNode).toBe("new");
+  });
+
+  it("links to the first remaining card numbered 1 after the oldest is dropped", async () => {
+    const dropped = cardNode("old", "m2", "s2", "2026-12-20T10:00:00.000Z");
+    const mid = cardNode("mid", "m3", "s3", "2026-12-21T10:00:00.000Z");
+    const f = setup([
+      { ...dropped, text: "甲".repeat(20000), xuegen: { ...dropped.xuegen, summary: "旧".repeat(30000) } },
+      { ...mid, text: "乙".repeat(5000) },
+      cardNode("new", "m1", "s1", NOW),
+    ]);
+    const complete = vi.fn().mockResolvedValue(linkResponse({ to: 1 }));
+    const reply = await runCanvasLink(request(f), makeDeps(f, complete));
+    expect(reply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: "e1" });
+    const doc = readCanvas(f.vault, f.canvasId);
+    expect(doc.edges[0]?.fromNode).toBe("mid");
+    expect(doc.edges[0]?.toNode).toBe("new");
+  });
+
   it("returns edgeId null without writing when the model says no link", async () => {
     const f = setup();
     const complete = vi.fn().mockResolvedValue(JSON.stringify({ to: null }));

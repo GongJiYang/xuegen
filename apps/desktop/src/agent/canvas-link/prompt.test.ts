@@ -64,6 +64,7 @@ describe("linkPrompt", () => {
       candidates: [nodes[1] as CanvasDocNode, nodes[2] as CanvasDocNode, nodes[3] as CanvasDocNode, nodes[4] as CanvasDocNode],
     });
     expect(prompt.systemPrompt).toBe(CANVAS_LINK_SYSTEM_PROMPT);
+    expect(prompt.order.map((item) => item.id)).toEqual(["noAt1", "noAt2", "old", "a1"]);
     expect(prompt.user).toContain(
       [
         "画布上前面的卡：",
@@ -88,6 +89,22 @@ describe("linkPrompt", () => {
         "只输出一个 JSON 对象，不要代码块，不要别的字。",
       ].join("\n"),
     );
+  });
+
+  it("returns order matching the numbered prompt even when file order is reversed", () => {
+    const nodes = [
+      card("new", "新卡", "新节", "NEW_TEXT", "2026-12-22T10:00:00.000Z"),
+      card("late", "晚卡", "晚节", "LATE_TEXT", "2026-12-21T10:00:00.000Z"),
+      card("early", "早卡", "早节", "EARLY_TEXT", "2026-12-20T10:00:00.000Z"),
+    ];
+    const doc = docOf(nodes);
+    const prompt = linkPrompt({
+      doc,
+      node: nodes[0] as CanvasDocNode,
+      candidates: [nodes[1] as CanvasDocNode, nodes[2] as CanvasDocNode],
+    });
+    expect(prompt.order.map((item) => item.id)).toEqual(["early", "late"]);
+    expect(prompt.user.indexOf("EARLY_TEXT")).toBeLessThan(prompt.user.indexOf("LATE_TEXT"));
   });
 
   it("replaces the oldest full text with title and summary until it fits", () => {
@@ -125,6 +142,7 @@ describe("linkPrompt", () => {
     expect(prompt.user).not.toContain("《旧卡》");
     expect(prompt.user).toContain("《中卡》：");
     expect(prompt.user).toContain("NEW_TEXT");
+    expect(prompt.order.map((item) => item.id)).toEqual(["mid"]);
   });
 
   it("has the exact system prompt", () => {
