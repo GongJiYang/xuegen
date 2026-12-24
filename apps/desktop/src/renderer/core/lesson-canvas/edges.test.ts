@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeMidpoint, edgePath, edgeSpotPath } from "./edges.js";
+import { edgeMidpoint, edgePath, edgeSamples, edgeSpotPath } from "./edges.js";
 
 describe("edgePath", () => {
   it("目标在右边时从源右边连到目标左边上方 18 的水平贝塞尔", () => {
@@ -84,5 +84,28 @@ describe("edgeSpotPath", () => {
     const to = { x: 50, y: 50, w: 100, h: 100 };
     expect(edgeSpotPath(from, to)).toBe(edgePath(from, to));
     expect(edgeSpotPath(from, to)).toBe("M200,150 L100,100");
+  });
+});
+
+describe("edgeSamples", () => {
+  it("水平贝塞尔按数量取样，含两端和中点", () => {
+    const from = { x: 0, y: 0, w: 200, h: 100 };
+    const to = { x: 300, y: 50, w: 100, h: 80 };
+    const samples = edgeSamples(from, to, 25);
+    expect(samples).toHaveLength(25);
+    expect(samples[0]).toEqual({ x: 200, y: 40 });
+    expect(samples[24]).toEqual({ x: 300, y: 68 });
+    expect(samples[12]).toEqual(edgeMidpoint(from, to));
+  });
+
+  it("直线按数量取样，含两端", () => {
+    const from = { x: 100, y: 100, w: 200, h: 100 };
+    const to = { x: 50, y: 50, w: 100, h: 100 };
+    const samples = edgeSamples(from, to, 3);
+    expect(samples).toEqual([
+      { x: 200, y: 150 },
+      { x: 150, y: 125 },
+      { x: 100, y: 100 },
+    ]);
   });
 });

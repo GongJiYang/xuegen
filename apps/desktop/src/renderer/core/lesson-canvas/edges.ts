@@ -69,8 +69,42 @@ function borderHit(rect: CanvasRect, center: CanvasPoint, dx: number, dy: number
   return Number.isFinite(t) ? t : null;
 }
 
+function pointOnCurve(curve: EdgeCurve, t: number): CanvasPoint {
+  if (curve.kind === "line") {
+    return {
+      x: round1(curve.p0.x + (curve.p3.x - curve.p0.x) * t),
+      y: round1(curve.p0.y + (curve.p3.y - curve.p0.y) * t),
+    };
+  }
+  const inverse = 1 - t;
+  const a = inverse * inverse * inverse;
+  const b = 3 * inverse * inverse * t;
+  const c = 3 * inverse * t * t;
+  const d = t * t * t;
+  return {
+    x: round1(a * curve.p0.x + b * curve.p1.x + c * curve.p2.x + d * curve.p3.x),
+    y: round1(a * curve.p0.y + b * curve.p1.y + c * curve.p2.y + d * curve.p3.y),
+  };
+}
+
 export function edgePath(from: CanvasRect, to: CanvasRect, fromY?: number): string {
   return curvePath(edgeCurve(from, to, fromY));
+}
+
+export function edgeSamples(
+  from: CanvasRect,
+  to: CanvasRect,
+  count: number,
+  fromY?: number,
+): CanvasPoint[] {
+  if (count <= 0) return [];
+  const curve = edgeCurve(from, to, fromY);
+  if (count === 1) return [pointOnCurve(curve, 0)];
+  const samples: CanvasPoint[] = [];
+  for (let index = 0; index < count; index += 1) {
+    samples.push(pointOnCurve(curve, index / (count - 1)));
+  }
+  return samples;
 }
 
 export function edgeSpotPath(from: CanvasRect, to: CanvasRect): string {
