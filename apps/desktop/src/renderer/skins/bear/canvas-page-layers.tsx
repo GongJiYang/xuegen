@@ -155,6 +155,8 @@ export function CanvasPageLayers({
         onRevealLinkNode={onRevealLinkNode}
         visibleInsets={visibleInsets}
         settledView={settledView}
+        related={related}
+        onGoRelated={onGoRelated}
         onPlacementChange={onToolPlacementChange}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
@@ -187,8 +189,6 @@ export function CanvasPageLayers({
           onFind={ask.onFind}
           focusRequest={ask.focusRequest}
           onHeight={onAskBoxHeight}
-          related={related}
-          onGoRelated={onGoRelated}
         />
       )}
       <CanvasSelectionBar viewportRef={viewportRef} onAsk={ask.onAskQuote} onNote={createNoteFromQuote} />

@@ -3,6 +3,7 @@ import type { CanvasDocEdge, CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { RelatedConcept } from "../../core/canvas/concept-view.js";
 import { edgeMidpoint } from "../../core/lesson-canvas/edges.js";
 import {
   placeLinkTool,
@@ -102,6 +103,7 @@ export function useCanvasPageToolPlace({
   edges,
   positions,
   sizes,
+  related,
   onPlacementChange,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -120,6 +122,7 @@ export function useCanvasPageToolPlace({
   edges: readonly CanvasDocEdge[];
   positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
+  related?: readonly RelatedConcept[] | undefined;
   onPlacementChange?: (() => void) | undefined;
 }): { node: CanvasToolPlaceState; link: CanvasToolPlaceState } {
   const [nodeState, setNodeState] = useState<MeasuredTool | null>(null);
@@ -138,10 +141,11 @@ export function useCanvasPageToolPlace({
     const top = selectedPoint.y * scale + view.y;
     nodeRect = { left, top, right: left + width, bottom: top + height };
   }
+  const relatedKey = (related ?? []).map((item) => `${item.id}:${item.title}`).join(",");
   const nodeContentKey =
     nodeRect === null || selected === null || selectedNode === undefined
       ? null
-      : `${selected}:${selectedNode.xuegen.kind}:${selectedNode.xuegen.kind === "note" ? (selectedNoteShape ?? "box") : ""}`;
+      : `${selected}:${selectedNode.xuegen.kind}:${selectedNode.xuegen.kind === "note" ? (selectedNoteShape ?? "box") : ""}:${relatedKey}`;
   const nodeKey =
     nodeRect === null || nodeContentKey === null
       ? null

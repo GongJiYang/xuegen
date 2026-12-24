@@ -92,6 +92,15 @@ describe("canvas page visual rules", () => {
     expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-8))");
     expect(decl(link, "stroke-width")).toBe("2.5");
   });
+
+  it("keeps a collapsed concept card at 260px and clamps its definition to four lines", () => {
+    const card = '[data-skin="bear"] .bear-node[data-kind="concept"]:not([data-open])';
+    expect(decl(card, "height")).toBe("260px");
+    const def = `${card} .bear-concept-def`;
+    expect(decl(def, "display")).toBe("-webkit-box");
+    expect(decl(def, "-webkit-line-clamp")).toBe("4");
+    expect(decl(def, "overflow")).toBe("hidden");
+  });
 });
 
 describe("canvas page far zoom rules", () => {

@@ -6,7 +6,7 @@ export const conceptStrings = {
   placing: "正在放…",
   placedToast: (count: number): string => `放好了 ${count} 张 · 课程页和知识点都没动`,
   supplementedToast: (count: number): string => `补上了 ${count} 张`,
-  lessonLearned: (lesson: string): string => `第 ${lesson} 课学的`,
+  lessonLearned: (lesson: string): string => `${lesson} 学的`,
   expand: "展开全文",
   collapse: "收起",
   openOriginal: (range: string, kind?: "book" | "paper" | "web" | "article" | null): string => {
@@ -15,7 +15,6 @@ export const conceptStrings = {
   },
   openOriginalTitle: (range: string): string => `打开原文（${range}，不跳页）`,
   openLessonSession: "看那节课的对话",
-  openInObsidian: "在 Obsidian 打开",
   pageMissing: "这一页找不到了",
   removeCard: "拿掉这张卡",
   removedToast: "拿掉了 · 知识点还在库里",

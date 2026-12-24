@@ -25,6 +25,7 @@ export function NodeFrame({
   nodeRef,
   tone,
   title,
+  open,
 }: {
   id: string;
   kind: "card" | "ask" | "question" | "note" | "material" | "answer" | "concept";
@@ -36,6 +37,7 @@ export function NodeFrame({
   nodeRef?: Ref<HTMLElement>;
   tone?: SectionTone | undefined;
   title?: string | undefined;
+  open?: boolean | undefined;
 }): JSX.Element {
   return (
     <section
@@ -46,6 +48,7 @@ export function NodeFrame({
       data-shape={shape}
       data-selected={selected ? "" : undefined}
       data-node={id}
+      data-open={open === true ? "" : undefined}
       title={title}
       ref={nodeRef}
     >
@@ -245,7 +248,11 @@ export function NoteNode({
       {note.quote !== null && note.quote !== "" && (
         <blockquote className="bear-node-quote">{note.quote}</blockquote>
       )}
-      {far && <div className="bear-note-far">{note.text}</div>}
+      {far && (
+        <div className="bear-note-far">
+          <span className="bear-note-far-text">{note.text}</span>
+        </div>
+      )}
       <textarea
         className="bear-node-text"
         placeholder={canvasStrings.notePlaceholder}

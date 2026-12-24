@@ -102,6 +102,7 @@ function fitTitle(
   cardHeight: number,
   scale: number,
   baseSize: number,
+  minLines = 0,
 ): FarTitleFit {
   const widthPx = Math.max(0, cardWidth * scale - 2 * FAR_PAD_SIDE);
   const allowedAt = (size: number): number =>
@@ -109,12 +110,12 @@ function fitTitle(
   const baseLines = estimateTitleLines(title, widthPx, baseSize);
   const baseAllowed = allowedAt(baseSize);
   if (baseLines <= baseAllowed) {
-    return { titleLines: baseLines, titleSmall: false };
+    return { titleLines: Math.max(minLines, baseLines), titleSmall: false };
   }
   const smallLines = estimateTitleLines(title, widthPx, FAR_SMALL_TITLE_SIZE);
   const smallAllowed = allowedAt(FAR_SMALL_TITLE_SIZE);
   return {
-    titleLines: Math.min(FAR_TITLE_MAX, smallAllowed, smallLines),
+    titleLines: Math.max(minLines, Math.min(FAR_TITLE_MAX, smallAllowed, smallLines)),
     titleSmall: true,
   };
 }
@@ -125,6 +126,7 @@ export function farLessonFit(input: {
   scale: number;
   title: string;
   summary: string;
+  minTitleLines?: number;
 }): FarLessonFit {
   const title = fitTitle(
     input.title,
@@ -132,6 +134,7 @@ export function farLessonFit(input: {
     input.cardHeight,
     input.scale,
     FAR_LESSON_TITLE_SIZE,
+    input.minTitleLines ?? 0,
   );
   const size = title.titleSmall ? FAR_SMALL_TITLE_SIZE : FAR_LESSON_TITLE_SIZE;
   const used =

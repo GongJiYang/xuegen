@@ -135,24 +135,58 @@ describe("useCanvasPageCardHeight", () => {
     expect(apply).toHaveBeenCalledTimes(1);
   });
 
-  it("pushes cards below a growing concept and pulls them back when it collapses", () => {
-    const doc = makeDoc([concept("k1", 0, 0, 200), concept("k2", 0, 248, 200)]);
+  it("does not push or write while a concept is collapsed", () => {
+    const doc = makeDoc([concept("k1", 0, 0, 260), concept("k2", 0, 308, 260)]);
     const apply = vi.fn<(patch: CanvasPatch) => void>();
     const { rerender } = renderHook(
       ({ current, sizes }: { current: CanvasDoc; sizes: ReadonlyMap<string, CanvasSize> }) =>
         useCanvasPageCardHeight({ doc: current, sizes, apply, far: false }),
-      { initialProps: { current: doc, sizes: new Map([["k1", size(200)], ["k2", size(200)]]) } },
+      { initialProps: { current: doc, sizes: new Map([["k1", size(260)], ["k2", size(260)]]) } },
     );
-    rerender({ current: doc, sizes: new Map([["k1", size(600)], ["k2", size(200)]]) });
-    expect(apply).toHaveBeenCalledTimes(1);
-    const grown = apply.mock.calls[0]?.[0] as CanvasPatch;
-    expect(grown.setNodes).toEqual(expect.arrayContaining([{ id: "k1", height: 600 }, { id: "k2", y: 648 }]));
-    const grownDoc = makeDoc([concept("k1", 0, 0, 600, true), concept("k2", 0, 648, 200)]);
-    rerender({ current: grownDoc, sizes: new Map([["k1", size(600)], ["k2", size(200)]]) });
-    rerender({ current: grownDoc, sizes: new Map([["k1", size(200)], ["k2", size(200)]]) });
-    expect(apply).toHaveBeenCalledTimes(2);
-    const collapsed = apply.mock.calls[1]?.[0] as CanvasPatch;
-    expect(collapsed.setNodes).toEqual(expect.arrayContaining([{ id: "k1", height: 200 }, { id: "k2", y: 248 }]));
+    rerender({ current: doc, sizes: new Map([["k1", size(600)], ["k2", size(260)]]) });
+    expect(apply).not.toHaveBeenCalled();
+    rerender({ current: doc, sizes: new Map([["k1", size(260)], ["k2", size(260)]]) });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("pushes and writes only on open, ignores page changes, and restores after 5 toggles", () => {
+    const collapsed = makeDoc([concept("k1", 0, 0, 260), concept("k2", 0, 308, 260)]);
+    const openDoc = makeDoc([concept("k1", 0, 0, 260, true), concept("k2", 0, 308, 260)]);
+    const grownDoc = makeDoc([concept("k1", 0, 0, 600, true), concept("k2", 0, 648, 260)]);
+    const collapseDoc = makeDoc([concept("k1", 0, 0, 600, false), concept("k2", 0, 648, 260)]);
+    const apply = vi.fn<(patch: CanvasPatch) => void>();
+    const { rerender } = renderHook(
+      ({ current, sizes }: { current: CanvasDoc; sizes: ReadonlyMap<string, CanvasSize> }) =>
+        useCanvasPageCardHeight({ doc: current, sizes, apply, far: false }),
+      { initialProps: { current: collapsed, sizes: new Map([["k1", size(260)], ["k2", size(260)]]) } },
+    );
+    expect(apply).not.toHaveBeenCalled();
+    for (let toggle = 0; toggle < 5; toggle += 1) {
+      rerender({ current: openDoc, sizes: new Map([["k1", size(260)], ["k2", size(260)]]) });
+      expect(apply).toHaveBeenCalledTimes(toggle * 2);
+      rerender({ current: openDoc, sizes: new Map([["k1", size(600)], ["k2", size(260)]]) });
+      expect(apply).toHaveBeenCalledTimes(toggle * 2 + 1);
+      const grown = apply.mock.calls[toggle * 2]?.[0] as CanvasPatch;
+      expect(grown.setNodes).toEqual(
+        expect.arrayContaining([{ id: "k1", height: 600 }, { id: "k2", y: 648 }]),
+      );
+      rerender({ current: grownDoc, sizes: new Map([["k1", size(600)], ["k2", size(260)]]) });
+      expect(apply).toHaveBeenCalledTimes(toggle * 2 + 1);
+      rerender({ current: grownDoc, sizes: new Map([["k1", size(640)], ["k2", size(260)]]) });
+      expect(apply).toHaveBeenCalledTimes(toggle * 2 + 1);
+      rerender({ current: collapseDoc, sizes: new Map([["k1", size(640)], ["k2", size(260)]]) });
+      expect(apply).toHaveBeenCalledTimes(toggle * 2 + 2);
+      const collapsedPatch = apply.mock.calls[toggle * 2 + 1]?.[0] as CanvasPatch;
+      expect(collapsedPatch.setNodes).toEqual(
+        expect.arrayContaining([{ id: "k1", height: 260 }, { id: "k2", y: 308 }]),
+      );
+      rerender({ current: collapsed, sizes: new Map([["k1", size(260)], ["k2", size(260)]]) });
+      expect(apply).toHaveBeenCalledTimes(toggle * 2 + 2);
+    }
+    const firstGrown = JSON.stringify(apply.mock.calls[0]?.[0]);
+    for (let index = 2; index < apply.mock.calls.length; index += 2) {
+      expect(JSON.stringify(apply.mock.calls[index]?.[0])).toBe(firstGrown);
+    }
   });
 
   it("does not write a lesson card height change without a content change", () => {

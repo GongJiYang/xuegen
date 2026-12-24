@@ -84,6 +84,7 @@ export function temporaryCardMoves(
   const changes = new Map<string, number>();
   for (const node of nodes) {
     if (!isCardKind(node.xuegen.kind)) continue;
+    if (node.xuegen.kind === "concept") continue;
     const size = sizes.get(node.id);
     if (size === undefined) continue;
     const height = Math.round(size.h);

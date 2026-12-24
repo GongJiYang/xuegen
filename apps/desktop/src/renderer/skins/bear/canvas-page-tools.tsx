@@ -17,6 +17,7 @@ import {
 import { CanvasLinkTool, type CanvasLinkToolAnchor } from "./canvas-link-tool.js";
 import { CanvasLinkWhy } from "./canvas-link-why.js";
 import { CanvasNodeTool, type CanvasNodeToolNode } from "./canvas-node-tool.js";
+import type { RelatedConcept } from "../../core/canvas/concept-view.js";
 import { useCanvasPageToolPlace } from "./canvas-page-tool-place.js";
 
 function linkAnchorOf(
@@ -83,6 +84,8 @@ export function CanvasPageTools({
   onRevealLinkNode,
   visibleInsets,
   settledView,
+  related,
+  onGoRelated,
   onPlacementChange,
 }: {
   doc: CanvasDoc;
@@ -105,6 +108,8 @@ export function CanvasPageTools({
   onRevealLinkNode: (id: string) => void;
   visibleInsets: CanvasInsets;
   settledView: CanvasView;
+  related?: readonly RelatedConcept[] | undefined;
+  onGoRelated?: ((nodeId: string) => void) | undefined;
   onPlacementChange?: (() => void) | undefined;
 }): JSX.Element {
   useEffect(() => {
@@ -207,6 +212,7 @@ export function CanvasPageTools({
     edges: doc.edges,
     positions,
     sizes,
+    related,
     onPlacementChange,
   });
   const nodePending = toolPlace.node.pending;
@@ -260,6 +266,8 @@ export function CanvasPageTools({
           onShape={handleShape}
           onRemove={handleRemove}
           onFind={onFindNode === undefined ? undefined : () => onFindNode(selected)}
+          related={related}
+          onGoRelated={onGoRelated}
           anchor={nodeAnchor}
           boxed
           hidden={nodePending}

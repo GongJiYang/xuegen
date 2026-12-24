@@ -65,6 +65,7 @@ export function farOverlayForNode(input: {
       scale: input.scale,
       title: concept.title,
       summary: lessonFarSummary(concept.summary, []),
+      minTitleLines: 1,
     });
     return {
       farTitleLines: fit.titleLines,

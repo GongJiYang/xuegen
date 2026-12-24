@@ -23,15 +23,32 @@ export function normalizeConceptPages(pages: string | null): string | null {
   return text;
 }
 
-export function conceptMetaText(concept: ConceptXuegen): string {
+const LESSON_META_MAX = 12;
+
+function lessonMetaDisplay(lesson: string): string {
+  const chars = [...lesson];
+  if (chars.length <= LESSON_META_MAX) return lesson;
+  return `${chars.slice(0, LESSON_META_MAX - 1).join("")}…`;
+}
+
+function conceptMetaParts(concept: ConceptXuegen, lesson: string | null): string[] {
   const parts: string[] = [];
   if (concept.section !== null && concept.section.trim() !== "") parts.push(concept.section.trim());
-  if (concept.lesson !== null && concept.lesson.trim() !== "") {
-    parts.push(conceptStrings.lessonLearned(concept.lesson.trim()));
+  if (lesson !== null && lesson.trim() !== "") {
+    parts.push(conceptStrings.lessonLearned(lesson.trim()));
   }
   const pages = normalizeConceptPages(concept.pages);
   if (pages !== null) parts.push(pages);
-  return parts.join(" · ");
+  return parts;
+}
+
+export function conceptMetaText(concept: ConceptXuegen): string {
+  const lesson = concept.lesson === null ? null : lessonMetaDisplay(concept.lesson.trim());
+  return conceptMetaParts(concept, lesson).join(" · ");
+}
+
+export function conceptMetaTitle(concept: ConceptXuegen): string {
+  return conceptMetaParts(concept, concept.lesson).join(" · ");
 }
 
 export function conceptDefinitionFromMarkdown(markdown: string): string {

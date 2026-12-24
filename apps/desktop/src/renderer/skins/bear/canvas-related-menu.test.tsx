@@ -1,49 +1,50 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
-import { CanvasAskBox } from "./canvas-ask-box.js";
+import { CanvasNodeTool } from "./canvas-node-tool.js";
 
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
 });
 
-function renderBox(overrides: Partial<Parameters<typeof CanvasAskBox>[0]> = {}) {
+function renderTool(related = [{ id: "b", title: "乙概念" }, { id: "c", title: "丙概念" }]) {
   const onGoRelated = vi.fn();
   const onFind = vi.fn();
   const rendered = render(
-    <CanvasAskBox
-      canvasId="c1"
-      context={{ kind: "node", title: "甲" }}
-      onClearContext={vi.fn()}
-      onSend={vi.fn()}
+    <CanvasNodeTool
+      mode="page"
+      node={{ id: "a", kind: "concept" }}
+      color={null}
+      pinned={false}
+      anchor={{ left: 200, top: 100 }}
+      onColor={vi.fn()}
+      onRemove={vi.fn()}
       onFind={onFind}
-      focusRequest={0}
-      related={[
-        { id: "b", title: "乙概念" },
-        { id: "c", title: "丙概念" },
-      ]}
+      related={related}
       onGoRelated={onGoRelated}
-      {...overrides}
     />,
   );
   return { ...rendered, onGoRelated, onFind };
 }
 
-describe("CanvasAskBox related menu", () => {
-  it("shows 相关 N before 找资料 and opens a .bear-menu", async () => {
-    const { container } = renderBox();
+describe("CanvasNodeTool related menu", () => {
+  it("shows 相关 N before 找资料 inside the node toolbar and opens a .bear-menu", () => {
+    const { container } = renderTool();
+    const tool = container.querySelector(".bear-canvas-node-tool")!;
     const related = screen.getByRole("button", { name: conceptStrings.related(2) });
     const find = screen.getByRole("button", { name: "找资料" });
+    expect(tool.contains(related)).toBe(true);
     expect(related.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(related);
     const menu = container.querySelector(".bear-menu");
     expect(menu).not.toBeNull();
+    expect(tool.contains(menu)).toBe(true);
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["乙概念", "丙概念"]);
   });
 
   it("clicking a row moves and selects it; keyboard up/down and Esc work", () => {
-    const { onGoRelated } = renderBox();
+    const { onGoRelated } = renderTool();
     const trigger = screen.getByRole("button", { name: conceptStrings.related(2) });
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole("menuitem", { name: "乙概念" }));
@@ -66,7 +67,7 @@ describe("CanvasAskBox related menu", () => {
   });
 
   it("hides the trigger when there are no related cards", () => {
-    renderBox({ related: [] });
+    renderTool([]);
     expect(screen.queryByRole("button", { name: /相关/ })).toBeNull();
   });
 });

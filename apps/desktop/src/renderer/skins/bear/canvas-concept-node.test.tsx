@@ -77,7 +77,7 @@ describe("ConceptNode", () => {
   it("shows meta, current page title/definition, and reads the page", async () => {
     const { container } = renderNode();
     expect(await screen.findByText("新标题")).toBeTruthy();
-    expect(container.querySelector(".bear-concept-meta")?.textContent).toBe("§4.1 · 第 D5 课学的 · p.235–236");
+    expect(container.querySelector(".bear-concept-meta")?.textContent).toBe("§4.1 · D5 学的 · p.235–236");
     expect(container.querySelector(".bear-concept-def")?.textContent).toContain("新定义。");
     expect(clientMock.data).toHaveBeenCalledWith({ kind: "wiki.read", path: PATH });
   });
@@ -113,7 +113,7 @@ describe("ConceptNode", () => {
     expect(onRemove).toHaveBeenCalledWith("k1");
   });
 
-  it("offers original book, lesson conversation and Obsidian links", async () => {
+  it("offers original book and lesson conversation, without an Obsidian link", async () => {
     const onOpenMaterial = vi.fn();
     const onOpenSession = vi.fn();
     const { container } = renderNode({
@@ -128,9 +128,18 @@ describe("ConceptNode", () => {
     expect(onOpenMaterial).toHaveBeenCalledWith("raw/books/book.pdf");
     fireEvent.click(screen.getByRole("button", { name: conceptStrings.openLessonSession }));
     expect(onOpenSession).toHaveBeenCalledWith("sess.md");
-    const link = container.querySelector<HTMLAnchorElement>(".bear-concept-obsidian");
-    expect(link?.textContent).toBe(conceptStrings.openInObsidian);
-    expect(link?.getAttribute("href")).toContain(encodeURIComponent(PATH));
+    expect(container.querySelector(".bear-concept-obsidian")).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
+  });
+
+  it("clips a long lesson in the meta and keeps the full text in title", async () => {
+    const { container } = renderNode({
+      node: node({ section: "§1.6", lesson: "D5 排期日、实讲 D6、补 D7", pages: null }),
+    });
+    await screen.findByText("新标题");
+    const meta = container.querySelector(".bear-concept-meta");
+    expect(meta?.textContent).toBe("§1.6 · D5 排期日、实讲 D… 学的");
+    expect(meta?.getAttribute("title")).toBe("§1.6 · D5 排期日、实讲 D6、补 D7 学的");
   });
 
   it("far view shows title and definition and hides near controls", async () => {

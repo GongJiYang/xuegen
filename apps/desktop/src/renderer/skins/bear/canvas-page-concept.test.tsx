@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildConceptNode } from "@shared/canvas-concept.js";
@@ -11,7 +11,9 @@ import {
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
+import { VaultReloadProvider, useVaultReloadAll } from "../../core/board/reload-registry.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { resetAskStore } from "../../core/canvas/ask-store.js";
 import { resetFindStore } from "../../core/canvas/find-store.js";
 import { resetGradeStore } from "../../core/canvas/grade-store.js";
@@ -152,7 +154,13 @@ beforeEach(() => {
     return Promise.resolve({ ok: false, code: "unknown", error: `no handler ${kind}` });
   });
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(480);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    const node = this.matches(".bear-node") ? this : this.querySelector<HTMLElement>(".bear-node");
+    const kind = node?.getAttribute("data-kind");
+    if (kind === "concept") return node?.hasAttribute("data-open") ? 600 : 260;
+    if (kind === "material") return 240;
+    return 200;
+  });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
 });
@@ -192,15 +200,120 @@ describe("CanvasPage concept cards", () => {
     );
   });
 
-  it("shows related concepts on the selected concept and moves to one", async () => {
+  it("shows related concepts in the selected card toolbar before 找资料 and moves to one", async () => {
     const { container } = renderPage();
     await screen.findByText("甲概念");
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a"] .bear-node-head')!);
     const related = await screen.findByRole("button", { name: conceptStrings.related(1) });
+    const tool = container.querySelector(".bear-canvas-node-tool")!;
+    expect(tool.contains(related)).toBe(true);
+    expect(container.querySelector(".bear-canvas-ask")?.contains(related)).toBe(false);
+    const find = within(tool as HTMLElement).getByRole("button", { name: "找资料" });
+    expect(related.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(related);
+    const menu = container.querySelector(".bear-menu");
+    expect(menu).not.toBeNull();
+    expect(tool.contains(menu)).toBe(true);
     fireEvent.click(await screen.findByRole("menuitem", { name: "乙概念" }));
     await waitFor(() =>
       expect(container.querySelector('.bear-node[data-node="b"]')?.hasAttribute("data-selected")).toBe(true),
+    );
+  });
+
+  it("keeps the canvas file unchanged after opening, far/near, and a vault page change", async () => {
+    const before = JSON.stringify(docs.get("c1"));
+    function Reloader() {
+      const reload = useVaultReloadAll();
+      return (
+        <button type="button" className="reload-vault" onClick={() => reload()}>
+          reload
+        </button>
+      );
+    }
+    const { container } = render(
+      <VaultReloadProvider>
+        <CanvasPage
+          canvasId="c1"
+          items={[]}
+          create={vi.fn(async () => null)}
+          rename={vi.fn(async () => true)}
+          onOpen={vi.fn()}
+          sessionGroups={groups}
+          onOpenSession={vi.fn()}
+        />
+        <Reloader />
+      </VaultReloadProvider>,
+    );
+    await screen.findByText("甲概念");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    for (let index = 0; index < 6; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: canvasStrings.zoomOut }));
+    }
+    await waitFor(() => expect(container.querySelector(".bear-canvas")?.hasAttribute("data-far")).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    wiki.set(
+      P1,
+      ["# 甲概念", "", "## Definition", "", "甲定义改了。", "", "## Body", "", "正文改了"].join("\n"),
+    );
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(".reload-vault")?.click();
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("甲定义改了。")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(patchCalls).toHaveLength(0);
+    expect(JSON.stringify(docs.get("c1"))).toBe(before);
+  });
+
+  it("expand and collapse five times restores every card position", async () => {
+    class ManualResizeObserver {
+      static instances: ManualResizeObserver[] = [];
+      private readonly targets = new Set<Element>();
+      constructor(private readonly callback: ResizeObserverCallback) {
+        ManualResizeObserver.instances.push(this);
+      }
+      observe(target: Element): void {
+        this.targets.add(target);
+      }
+      unobserve(target: Element): void {
+        this.targets.delete(target);
+      }
+      disconnect(): void {
+        this.targets.clear();
+      }
+      takeRecords(): ResizeObserverEntry[] {
+        return [];
+      }
+      trigger(target: Element): void {
+        if (!this.targets.has(target)) return;
+        this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", ManualResizeObserver);
+    docs.set("c1", makeDoc([concept("a", P1, "甲概念"), concept("b", P2, "乙概念", { x: 480, y: 308 })]));
+    const before = JSON.stringify(docs.get("c1"));
+    const { container } = renderPage();
+    await screen.findByText("甲概念");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="a"]')!;
+    const slotB = container.querySelector<HTMLElement>('[data-node-slot="b"]')!;
+    expect(slotB.style.top).toBe("308px");
+    for (let toggle = 0; toggle < 5; toggle += 1) {
+      const button = slot.querySelector<HTMLButtonElement>(".bear-concept-foot button")!;
+      fireEvent.click(button);
+      await waitFor(() => expect(slot.querySelector(".bear-node")?.hasAttribute("data-open")).toBe(true));
+      act(() => {
+        for (const observer of ManualResizeObserver.instances) observer.trigger(slot);
+      });
+      await waitFor(() => expect(slotB.style.top).toBe("648px"));
+      fireEvent.click(slot.querySelector<HTMLButtonElement>(".bear-concept-foot button")!);
+      await waitFor(() => expect(slotB.style.top).toBe("308px"));
+    }
+    const finalDoc = docs.get("c1")!;
+    const initialDoc = JSON.parse(before) as CanvasDoc;
+    expect(finalDoc.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, height: node.height }))).toEqual(
+      initialDoc.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, height: node.height })),
     );
   });
 

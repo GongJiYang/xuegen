@@ -3,11 +3,21 @@ import { describe, expect, it } from "vitest";
 import type { SubjectStructure } from "../../shared/subject-structure.js";
 import type { CanvasDoc, CanvasPatch } from "../../shared/canvas-doc.js";
 import { applyCanvasPatch, emptyCanvasDoc } from "../../shared/canvas-doc.js";
-import { layoutCourseCards } from "./layout.js";
+import {
+  COURSE_GROUP_GAP,
+  groupHeight,
+  groupWidth,
+  layoutCourseCards,
+} from "./layout.js";
 import { attachMaterialSections } from "./material.js";
 import { planSupplementCanvas } from "./plan.js";
 import { fromCourse, fromCoursePreview, type CourseCanvasDeps } from "./run.js";
-import { groupCourseCards, selectCourseCards } from "./select.js";
+import {
+  groupCourseCards,
+  selectCourseCards,
+  type CourseCard,
+  type CourseGroup,
+} from "./select.js";
 
 const VAULT = "/vault";
 const NOW = "2026-12-22T10:00:00.000Z";
@@ -177,6 +187,41 @@ describe("attachMaterialSections", () => {
     expect(attached.find((card) => card.title === "轨道")).toMatchObject({ material: "m1", sections: ["s2"] });
     expect(attached.find((card) => card.title === "光线")).toMatchObject({ material: "m1", sections: ["s3"] });
   });
+
+  it("matches §1.6 in a real-shape 169-section catalog", () => {
+    const catalog = Array.from({ length: 169 }, (_, index) => {
+      const n = index + 1;
+      const title =
+        n === 6
+          ? "1 Introduction to Programming Concepts"
+          : n === 12
+            ? "1.6 Correctness"
+            : n === 13
+              ? "1.7 Complexity"
+              : `Section ${n}`;
+      return {
+        id: `s${n}`,
+        level: (n === 6 ? 1 : n >= 7 && n <= 24 ? 2 : 1) as 1 | 2 | 3,
+        title,
+        from: n,
+        to: n,
+      };
+    });
+    const card: CourseCard = {
+      path: "wiki/knowledge/concepts/programming-paradigms/060.md",
+      title: "CTM：语义、规格与程序正确性",
+      summary: "定义",
+      course: "ctm",
+      chapter: "Ch1",
+      section: "§1.6",
+      pages: "pp.9–10",
+      lesson: "D1",
+      lessonDate: "2026-11-12",
+      sectionLabels: ["§1.6", "§1.7"],
+    };
+    const attached = attachMaterialSections([card], "m1", catalog);
+    expect(attached[0]).toMatchObject({ material: "m1", sections: ["s12", "s13"] });
+  });
 });
 
 describe("layoutCourseCards", () => {
@@ -201,14 +246,14 @@ describe("layoutCourseCards", () => {
     const conceptNodes = layout.nodes.filter((node) => node.xuegen.kind === "concept");
     expect(headings[0]).toMatchObject({ text: "总览", xuegen: { kind: "note", shape: "pill" } });
     expect(headings[0]?.x).toBe(320 + 160);
-    expect(conceptNodes.every((node) => node.width === 480 && node.height === 200)).toBe(true);
+    expect(conceptNodes.every((node) => node.width === 480 && node.height === 260)).toBe(true);
     const ch3 = headings.find((node) => node.text === "Ch3 · Light");
     const ch3Cards = conceptNodes
       .filter((node) => node.xuegen.chapter === "Ch3")
       .sort((a, b) => a.x - b.x || a.y - b.y);
     expect(ch3Cards).toHaveLength(6);
     expect(ch3Cards[0]?.x).toBe(ch3?.x);
-    expect(ch3Cards[1]?.y).toBe((ch3Cards[0]?.y ?? 0) + 248);
+    expect(ch3Cards[1]?.y).toBe((ch3Cards[0]?.y ?? 0) + 308);
     expect(ch3Cards[4]?.x).toBe((ch3Cards[0]?.x ?? 0) + 480 + 96);
     expect(ch3Cards[4]?.y).toBe(ch3Cards[0]?.y);
     const ch2 = headings.find((node) => node.text === "Ch2 · 引力");
@@ -229,6 +274,120 @@ describe("layoutCourseCards", () => {
     const ch2Id = conceptNodes.find((node) => node.xuegen.chapter === "Ch2")?.id;
     const ch3Id = conceptNodes.find((node) => node.xuegen.chapter === "Ch3")?.id;
     expect(flow.some((edge) => edge.fromNode === ch2Id && edge.toNode === ch3Id)).toBe(false);
+  });
+
+  function makeGroups(counts: readonly number[]): CourseGroup[] {
+    let counter = 0;
+    return counts.map((count, groupIndex) => {
+      const chapter = `Ch${groupIndex + 1}`;
+      const cards: CourseCard[] = Array.from({ length: count }, () => {
+        counter += 1;
+        return {
+          path: `wiki/knowledge/concepts/astronomy/${String(counter).padStart(3, "0")}.md`,
+          title: `卡${counter}`,
+          summary: "定义",
+          course: "orbits",
+          chapter,
+          section: "§1.1",
+          pages: null,
+          lesson: null,
+          lessonDate: null,
+          sectionLabels: [],
+        };
+      });
+      return { key: `g${groupIndex}`, heading: `组 ${groupIndex + 1}`, chapter, cards };
+    });
+  }
+
+  function aspectOf(
+    nodes: readonly { x: number; y: number; width: number; height: number }[],
+    material: { x?: number; y?: number; width: number; height: number } | null,
+  ): number {
+    const rects = [
+      ...nodes.map((node) => ({ x: node.x, y: node.y, w: node.width, h: node.height })),
+      ...(material === null
+        ? []
+        : [{ x: material.x ?? 0, y: material.y ?? 0, w: material.width, h: material.height }]),
+    ];
+    const minX = Math.min(...rects.map((rect) => rect.x));
+    const minY = Math.min(...rects.map((rect) => rect.y));
+    const maxX = Math.max(...rects.map((rect) => rect.x + rect.w));
+    const maxY = Math.max(...rects.map((rect) => rect.y + rect.h));
+    return (maxX - minX) / (maxY - minY);
+  }
+
+  function oldAspect(groups: readonly CourseGroup[], material: { width: number; height: number } | null): number {
+    const left = material === null ? 0 : material.width + COURSE_GROUP_GAP;
+    const width =
+      left +
+      groups.reduce((sum, group) => sum + groupWidth(group.cards.length), 0) +
+      Math.max(0, groups.length - 1) * COURSE_GROUP_GAP;
+    const height = Math.max(
+      material?.height ?? 0,
+      ...groups.map((group) => groupHeight(group.cards.length)),
+    );
+    return width / height;
+  }
+
+  function layoutOf(groups: readonly CourseGroup[], material: { x: number; y: number; width: number; height: number } | null) {
+    let counter = 0;
+    return layoutCourseCards({
+      groups,
+      material,
+      newId: (prefix) => `${prefix}${++counter}`,
+    });
+  }
+
+  it.each([
+    { name: "19 张 6 组", counts: [3, 3, 3, 3, 3, 4], strict: true },
+    { name: "16 张 5 组", counts: [3, 3, 3, 3, 4], strict: true },
+    { name: "1 组", counts: [5], strict: false },
+    { name: "60 组", counts: Array.from({ length: 60 }, () => 1), strict: true },
+  ])("wraps $name with no overlap and an aspect closer to 1.6", ({ counts, strict }) => {
+    const groups = makeGroups(counts);
+    const material = { x: 0, y: 0, width: 320, height: 200 };
+    const layout = layoutOf(groups, material);
+    const rects = [
+      ...layout.nodes.map((node) => ({ x: node.x, y: node.y, width: node.width, height: node.height })),
+      material,
+    ];
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        const a = rects[i]!;
+        const b = rects[j]!;
+        const overlap =
+          a.x < b.x + b.width &&
+          a.x + a.width > b.x &&
+          a.y < b.y + b.height &&
+          a.y + a.height > b.y;
+        expect(overlap, `${i} vs ${j}`).toBe(false);
+      }
+    }
+    const ratio = aspectOf(layout.nodes, material);
+    const oldRatio = oldAspect(groups, material);
+    const newDiff = Math.abs(ratio - 1.6);
+    const oldDiff = Math.abs(oldRatio - 1.6);
+    if (strict) expect(newDiff).toBeLessThan(oldDiff);
+    else expect(newDiff).toBeLessThanOrEqual(oldDiff + 1e-9);
+    const headings = layout.nodes.filter((node) => node.xuegen.kind === "note");
+    const rowTops = [...new Set(headings.map((node) => node.y))].sort((a, b) => a - b);
+    const rowGroups = rowTops.map((top) => headings.filter((node) => node.y === top));
+    for (let index = 0; index < rowGroups.length - 1; index += 1) {
+      const row = rowGroups[index]!;
+      let rowBottom = 0;
+      for (const heading of row) {
+        const groupIndex = Number(heading.text?.replace("组 ", "")) - 1;
+        const chapter = `Ch${groupIndex + 1}`;
+        const bottom = Math.max(
+          heading.y + heading.height,
+          ...layout.nodes
+            .filter((node) => node.xuegen.kind === "concept" && node.xuegen.chapter === chapter)
+            .map((node) => node.y + node.height),
+        );
+        rowBottom = Math.max(rowBottom, bottom);
+      }
+      expect(rowTops[index + 1]).toBe(rowBottom + COURSE_GROUP_GAP);
+    }
   });
 });
 

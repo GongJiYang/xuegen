@@ -3,7 +3,7 @@ import type { CanvasDocNode, CanvasNodeXuegen } from "./canvas-doc-types.js";
 export const CONCEPT_KIND = "concept";
 export const CONCEPT_PATH_PREFIX = "wiki/knowledge/concepts/";
 export const CONCEPT_WIDTH = 480;
-export const CONCEPT_HEIGHT = 200;
+export const CONCEPT_HEIGHT = 260;
 export const CONCEPT_SUMMARY_MAX = 200;
 export const CONCEPT_TEXT_MAX = 6000;
 

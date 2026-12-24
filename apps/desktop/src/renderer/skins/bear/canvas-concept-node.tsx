@@ -9,6 +9,7 @@ import {
   conceptDefinitionFromMarkdown,
   conceptLinksFromMarkdown,
   conceptMetaText,
+  conceptMetaTitle,
   conceptOf,
   normalizeConceptPages,
 } from "../../core/canvas/concept-view.js";
@@ -16,7 +17,6 @@ import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { lessonFarSummary } from "../../core/canvas/far-view.js";
 import { useWikiPage } from "../../core/lesson-article/use-wiki-page.js";
-import { obsidianUrl } from "../../core/board/terms.js";
 import { CardLinkBadge } from "./canvas-card-link.js";
 import { CanvasFarCard } from "./canvas-far-card.js";
 import { NodeFrame } from "./canvas-nodes.js";
@@ -105,9 +105,12 @@ function ConceptNodeView({
       tone={tone}
       selected={selected}
       title={far ? canvasStrings.zoomCardTitle : undefined}
+      open={open}
       head={
         <>
-          <span className="bear-concept-meta">{conceptMetaText(concept)}</span>
+          <span className="bear-concept-meta" title={conceptMetaTitle(concept)}>
+            {conceptMetaText(concept)}
+          </span>
           {link !== undefined && (
             <CardLinkBadge
               link={link}
@@ -118,7 +121,7 @@ function ConceptNodeView({
         </>
       }
     >
-      <div className="bear-concept" data-open={open ? "" : undefined}>
+      <div className="bear-concept">
         <h3 className="bear-node-title bear-concept-title" data-title={title}>
           {title}
         </h3>
@@ -176,12 +179,6 @@ function ConceptNodeView({
                     {conceptStrings.openLessonSession}
                   </button>
                 )}
-                <a
-                  className="bear-link bear-link--soft bear-concept-obsidian"
-                  href={obsidianUrl(concept.path)}
-                >
-                  {conceptStrings.openInObsidian}
-                </a>
               </div>
             )}
           </>

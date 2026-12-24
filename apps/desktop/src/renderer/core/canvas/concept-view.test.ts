@@ -8,6 +8,7 @@ import {
   conceptMaterialInfo,
   conceptMaterialMap,
   conceptMetaText,
+  conceptMetaTitle,
   conceptOf,
   conceptSessionFile,
   conceptToneMap,
@@ -46,7 +47,7 @@ function doc(nodes: CanvasDocNode[]): CanvasDoc {
 describe("concept metadata and page text", () => {
   it("builds meta from whatever exists: section · lesson · pages", () => {
     expect(conceptMetaText(conceptOf(concept("k", "wiki/knowledge/concepts/d/010.md"))!)).toBe(
-      "§1.1 · 第 D1 课学的 · p.1–2",
+      "§1.1 · D1 学的 · p.1–2",
     );
     const bare = concept("k", "wiki/knowledge/concepts/d/010.md", {
       section: null,
@@ -59,7 +60,14 @@ describe("concept metadata and page text", () => {
       pages: null,
       lesson: "D5",
     });
-    expect(conceptMetaText(conceptOf(lessonOnly)!)).toBe("第 D5 课学的");
+    expect(conceptMetaText(conceptOf(lessonOnly)!)).toBe("D5 学的");
+    const longLesson = concept("k", "wiki/knowledge/concepts/d/010.md", {
+      section: null,
+      pages: null,
+      lesson: "D5 排期日、实讲 D6、补 D7",
+    });
+    expect(conceptMetaText(conceptOf(longLesson)!)).toBe("D5 排期日、实讲 D… 学的");
+    expect(conceptMetaTitle(conceptOf(longLesson)!)).toBe("D5 排期日、实讲 D6、补 D7 学的");
   });
 
   it("normalizes page labels", () => {

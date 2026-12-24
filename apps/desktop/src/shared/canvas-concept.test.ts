@@ -95,7 +95,7 @@ describe("concept path and xuegen guard", () => {
     expect(isCardNode({ ...conceptNode(), type: "text" })).toBe(false);
   });
 
-  it("builds a file node with width 480 and collapsed height 200", () => {
+  it("builds a file node with width 480 and collapsed height 260", () => {
     const node = buildConceptNode({
       id: "k1",
       x: 12.6,
@@ -117,7 +117,7 @@ describe("concept path and xuegen guard", () => {
       x: 13,
       y: -3,
       width: 480,
-      height: 200,
+      height: 260,
     });
     expect(node.xuegen).toMatchObject({ kind: "concept" });
     expect("open" in node.xuegen).toBe(false);
