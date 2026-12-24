@@ -1,4 +1,5 @@
 import { placementOverlaps, type PlacementRect } from "./canvas-placement.js";
+import { chainBottomAnswer } from "./canvas-answer-chain.js";
 import {
   SAME_COLUMN_TOLERANCE,
   compareNodeOrder,
@@ -33,17 +34,6 @@ export interface AnswerPlacement {
   moves: AnswerPlacementMove[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function sourceNodeOf(node: CanvasDocNode): string | null {
-  if (node.xuegen.kind !== "answer") return null;
-  const source = node.xuegen.source;
-  if (!isRecord(source) || typeof source.node !== "string") return null;
-  return source.node;
-}
-
 function rectOf(node: CanvasDocNode): PlacementRect {
   return { x: node.x, y: node.y, w: node.width, h: node.height };
 }
@@ -54,17 +44,6 @@ function answerRect(x: number, y: number, height: number): PlacementRect {
 
 function collides(rect: PlacementRect, obstacles: readonly PlacementRect[]): boolean {
   return obstacles.some((obstacle) => placementOverlaps(rect, obstacle));
-}
-
-function existingAnswers(nodes: readonly CanvasDocNode[], askedId: string): CanvasDocNode[] {
-  return nodes
-    .filter((node) => node.xuegen.kind === "answer" && sourceNodeOf(node) === askedId)
-    .sort((left, right) => {
-      const bottomDiff = left.y + left.height - (right.y + right.height);
-      if (bottomDiff !== 0) return bottomDiff;
-      if (left.y !== right.y) return left.y - right.y;
-      return left.x - right.x;
-    });
 }
 
 function bottomPlacement(nodes: readonly CanvasDocNode[], height: number): AnswerPlacement {
@@ -146,12 +125,16 @@ function computeBelowColumn(
     const overlaps = placementOverlaps(nodeRect, cursorRect);
     if (isPushableNode(node)) {
       laterPushable.delete(node.id);
-      if (overlaps && !ignoreOriginal) {
-        const startY = Math.round(cursorRect.y + cursorRect.h + gap);
+      const cursorBottom = cursorRect.y + cursorRect.h;
+      const push = cursorIsNew
+        ? overlaps && !ignoreOriginal
+        : node.y < cursorBottom && !ignoreOriginal;
+      if (push) {
+        const startY = Math.round(cursorBottom + gap);
         const y = resolvePushedY(node, startY, others, laterPushable);
         moves.set(node.id, y);
         const effective: PlacementRect = { x: node.x, y, w: node.width, h: node.height };
-        if (effective.y + effective.h >= cursorRect.y + cursorRect.h) {
+        if (effective.y + effective.h >= cursorBottom) {
           cursorRect = effective;
           cursorId = node.id;
           cursorMoved = true;
@@ -159,7 +142,7 @@ function computeBelowColumn(
         }
       } else {
         const bottom = node.y + node.height;
-        if (bottom > cursorRect.y + cursorRect.h) {
+        if (bottom > cursorBottom) {
           cursorRect = nodeRect;
           cursorId = node.id;
           cursorMoved = false;
@@ -308,11 +291,10 @@ export function placeAnswerCard(input: AnswerPlacementInput): AnswerPlacement {
   if (input.askedId === null) return bottomPlacement(input.nodes, height);
   const asked = input.nodes.find((node) => node.id === input.askedId);
   if (asked === undefined) return bottomPlacement(input.nodes, height);
-  const answers = existingAnswers(input.nodes, asked.id);
-  const last = answers[answers.length - 1];
+  const last = chainBottomAnswer(input.nodes, asked);
   if (asked.xuegen.kind === "answer") {
     return placementBelowLast(input.nodes, asked, last ?? asked, height);
   }
-  if (last !== undefined) return placementBelowLast(input.nodes, asked, last, height);
+  if (last !== null) return placementBelowLast(input.nodes, asked, last, height);
   return insertionPlacement(input.nodes, asked, height);
 }

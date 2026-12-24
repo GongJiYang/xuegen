@@ -78,6 +78,11 @@ export function rectsOverlap(left: ScreenRect, right: ScreenRect): boolean {
   );
 }
 
+export function backTopForOverlap(back: ScreenRect, tool: ScreenRect, gap: number): number | null {
+  if (!rectsOverlap(back, tool)) return null;
+  return tool.bottom + gap;
+}
+
 export function truncateBackTitle(title: string, max = 16): string {
   const chars = [...title];
   if (chars.length <= max) return title;

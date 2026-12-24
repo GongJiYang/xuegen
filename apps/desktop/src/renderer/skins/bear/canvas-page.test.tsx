@@ -3438,12 +3438,18 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     await screen.findByText("在学卡");
     fireEvent.click(container.querySelector('[data-node-slot="c2"] .bear-node-head')!);
     await waitFor(() =>
-      expect(container.querySelector(".bear-canvas-back")?.hasAttribute("data-drop")).toBe(true),
+      expect(container.querySelector<HTMLElement>(".bear-canvas-back")?.style.top).toBe("58px"),
     );
-    toolRect = makeRect(10, 500, 200, 40);
+    expect(container.querySelector(".bear-canvas-back")?.hasAttribute("data-drop")).toBe(false);
+    toolRect = makeRect(320, 22, 200, 34);
     fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
     await waitFor(() =>
-      expect(container.querySelector(".bear-canvas-back")?.hasAttribute("data-drop")).toBe(false),
+      expect(container.querySelector<HTMLElement>(".bear-canvas-back")?.style.top).toBe("64px"),
+    );
+    toolRect = makeRect(10, 500, 200, 40);
+    fireEvent.click(container.querySelector('[data-node-slot="c2"] .bear-node-head')!);
+    await waitFor(() =>
+      expect(container.querySelector<HTMLElement>(".bear-canvas-back")?.style.top).toBe(""),
     );
   });
 

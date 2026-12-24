@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyRest, type CanvasDoc, type CanvasDocNode } from "@shared/canvas-doc.js";
 import {
   askTargetTitle,
+  backTopForOverlap,
   cardTitleForAsk,
   learningCardIdForAsk,
   rectInsideArea,
@@ -101,6 +102,13 @@ describe("ask view", () => {
     expect(learningCardIdForAsk(d, "a1")).toBe("c1");
     expect(learningCardIdForAsk(d, "c1")).toBe("c1");
     expect(learningCardIdForAsk(d, "missing")).toBeNull();
+  });
+
+  it("moves the back button below an overlapping toolbar, else leaves it alone", () => {
+    const back = { left: 300, top: 12, right: 500, bottom: 44 };
+    expect(backTopForOverlap(back, { left: 0, top: 500, right: 200, bottom: 540 }, 8)).toBeNull();
+    expect(backTopForOverlap(back, { left: 320, top: 10, right: 520, bottom: 50 }, 8)).toBe(58);
+    expect(backTopForOverlap(back, { left: 320, top: 30, right: 520, bottom: 120 }, 8)).toBe(128);
   });
 
   it("checks whether two screen rectangles overlap", () => {

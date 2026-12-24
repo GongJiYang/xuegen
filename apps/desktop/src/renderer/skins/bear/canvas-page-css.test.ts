@@ -278,6 +278,7 @@ describe("canvas page ask, answer, grade and back rules", () => {
     expect(decl(back, "top")).toBe("var(--sp-3)");
     expect(CSS).toContain("@media (max-width: 820px)");
     expect(CSS).toContain("[data-skin=\"bear\"] .bear-canvas-back { top: 52px; }");
+    expect(CSS).not.toContain(".bear-canvas-back[data-drop]");
   });
 
   it("shows the answer far mark and hides near answer content in far", () => {

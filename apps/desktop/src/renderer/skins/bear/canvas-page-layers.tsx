@@ -98,7 +98,7 @@ export function CanvasPageLayers({
   createNoteFromQuote: (text: string, nodeId: string) => void;
   onAskBoxHeight?: ((height: number) => void) | undefined;
 }): JSX.Element {
-  const backDropped = useCanvasBackDrop({
+  const backTop = useCanvasBackDrop({
     viewportRef,
     back,
     selected,
@@ -140,7 +140,7 @@ export function CanvasPageLayers({
       {back !== null && (
         <CanvasPageBackButton
           label={canvasStrings.backTo(back.title)}
-          dropped={backDropped}
+          top={backTop}
           onBack={onBack}
           onClose={onDismissBack}
         />
