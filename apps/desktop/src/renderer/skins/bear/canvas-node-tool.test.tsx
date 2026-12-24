@@ -198,3 +198,36 @@ describe("CanvasNodeTool", () => {
     expect(container.querySelector(".bear-float.bear-canvas-float")).not.toBeNull();
   });
 });
+
+describe("CanvasNodeTool 画布页找资料", () => {
+  it("画布页选中讲解卡、回答卡、笔记、资料卡时在删除前面有找资料", () => {
+    for (const kind of ["card", "answer", "note", "material"]) {
+      const onFind = vi.fn();
+      const { unmount } = render(
+        <CanvasNodeTool
+          mode="page"
+          node={{ id: `n-${kind}`, kind }}
+          color={null}
+          pinned={false}
+          anchor={{ left: 200, top: 100 }}
+          onColor={vi.fn()}
+          onRemove={vi.fn()}
+          onFind={onFind}
+        />,
+      );
+      const buttons = [...document.querySelectorAll(".bear-canvas-node-tool button")].map(
+        (button) => button.textContent ?? "",
+      );
+      expect(buttons.indexOf("找资料")).toBeGreaterThan(-1);
+      expect(buttons.indexOf("删除")).toBeGreaterThan(buttons.indexOf("找资料"));
+      fireEvent.click(screen.getByRole("button", { name: "找资料" }));
+      expect(onFind).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+
+  it("非画布页不显示找资料", () => {
+    renderTool({ node: cardNode(), handlers: {} });
+    expect(screen.queryByRole("button", { name: "找资料" })).toBeNull();
+  });
+});

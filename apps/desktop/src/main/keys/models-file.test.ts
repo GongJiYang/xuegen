@@ -107,6 +107,9 @@ describe("models-file", () => {
     expect(slugId("WorkBuddy 网关", ["workbuddy"])).toBe("workbuddy-2");
     expect(slugId("中转", [])).toBe("source");
     expect(slugId("中转", ["source", "source-2"])).toBe("source-3");
+    expect(slugId("Exa", [])).toBe("exa-2");
+    expect(slugId("Tavily", [])).toBe("tavily-2");
+    expect(slugId("exa", ["exa-2"])).toBe("exa-3");
   });
 
   it("inferKind 按 api 和主机名判断类型", () => {

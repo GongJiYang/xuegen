@@ -89,5 +89,7 @@ describe("material-view", () => {
     expect(placeholderTitleOf({ file: "raw/books/ctm.pdf" })).toBe("ctm.pdf");
     expect(placeholderTitleOf({ shelf: "ctm" }, "CTM 第 4 章")).toBe("CTM 第 4 章");
     expect(placeholderTitleOf({ url: "https://example.com/a" })).toBe("https://example.com/a");
+    expect(placeholderTitleOf({ url: "https://example.com/a", title: "论文标题" })).toBe("论文标题");
+    expect(placeholderTitleOf({ url: "https://example.com/a", title: "论文标题" }, "给定的")).toBe("给定的");
   });
 });

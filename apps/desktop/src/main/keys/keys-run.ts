@@ -211,6 +211,26 @@ function setTavily(
   return { ok: true, data: buildOverview(home, deps.cipher) };
 }
 
+function setExa(
+  home: string,
+  request: Extract<KeysRequest, { kind: "keys.exa" }>,
+  deps: KeysDeps,
+): DataResponse {
+  if (request.apiKey !== null) {
+    if (!deps.cipher.available()) return fail("这台电脑的钥匙串不能用，密钥没有保存");
+    const keys = readKeys(home, deps.cipher);
+    keys.exa = request.apiKey;
+    writeKeys(home, deps.cipher, keys);
+    deps.notify(keyEnv(readKeys(home, deps.cipher)));
+    return { ok: true, data: buildOverview(home, deps.cipher) };
+  }
+  const keys = readKeys(home, deps.cipher);
+  delete keys.exa;
+  if (deps.cipher.available()) writeKeys(home, deps.cipher, keys);
+  deps.notify(keyEnv(readKeys(home, deps.cipher)));
+  return { ok: true, data: buildOverview(home, deps.cipher) };
+}
+
 export async function keysRun(
   home: string,
   request: KeysRequest,
@@ -230,5 +250,7 @@ export async function keysRun(
       return migrateKeys(home, deps, clock);
     case "keys.tavily":
       return setTavily(home, request, deps, clock);
+    case "keys.exa":
+      return setExa(home, request, deps);
   }
 }

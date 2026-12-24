@@ -13,12 +13,16 @@ export function CanvasLinkTool({
   onColor,
   onLabel,
   onRemove,
+  boxed = false,
+  hidden = false,
 }: {
   link: CanvasLink;
   anchor: CanvasLinkToolAnchor;
   onColor: (color: CanvasColor | null) => void;
   onLabel: (label: string) => void;
   onRemove: () => void;
+  boxed?: boolean | undefined;
+  hidden?: boolean | undefined;
 }): JSX.Element {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(link.label);
@@ -66,7 +70,15 @@ export function CanvasLinkTool({
   );
 
   return (
-    <div className="bear-float bear-canvas-float bear-canvas-link-tool" style={{ left: anchor.left, top: anchor.top }}>
+    <div
+      className="bear-float bear-canvas-float bear-canvas-link-tool"
+      style={{
+        left: anchor.left,
+        top: anchor.top,
+        ...(boxed ? { transform: "none" } : {}),
+        ...(hidden ? { visibility: "hidden", pointerEvents: "none" } : {}),
+      }}
+    >
       {swatches}
       <span className="bear-float-sep" />
       {editing ? (

@@ -11,11 +11,14 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。Mermaid 图外面是 `bear-dgm` 卡片（类型、放大、存进概念页）；渲染与放大弹框在 `diagram-canvas.tsx` / `diagram-dialog.tsx`。
 - `canvas-page*.ts(x)` / `material-node.tsx` / `material-sections.tsx` / `material-dialogs.tsx` / `canvas-material-*.ts(x)` / `canvas-lesson-node.tsx` / `canvas-answer-node.tsx` / `canvas-ask-box.tsx` / `canvas-selection-bar.tsx` / `canvas-think-answer.tsx`：画布页（笔记、资料卡与小节行、讲解卡与回答卡、答想一想、底部提问、选区浮条、回到原处、放资料菜单 / 拖放 / 弹框 / 占位卡、选中浮上 / 摊开一摞 / 整理与撤销过渡、画布讲课请求与卡片高度写回）。
 - `canvas-card-link.tsx` / `canvas-link-why.tsx` / `canvas-page-links.ts` / `canvas-page-node-cache.ts`：学根自己连线的界面：卡片标题栏小标、理由小卡与去看 / 删除撤销、连线到达重读与淡入、连线选择来源、卡片 props 复用缓存。
+- `canvas-find-card.tsx` / `canvas-find-body.tsx` / `canvas-find-row.tsx` / `canvas-page-find.ts`：学根找资料的临时小卡（在找 / 结果 / 没找到 / 没密钥 / 没接上 / 失败、实测高度与列表滚动、拖动标题栏、放到小卡下面且不移动画面、放进来带上查到的标题并与 `flow` 连线、按 url / file 认已放进来、远看只显示份数）。
 - `canvas-edge-spotlight.tsx`：看某条线时其余卡片和线变淡、这条线临时浮到卡片上面、固定后沿线的光点和终点卡的光圈（悬停 / 固定计时在 `core/canvas/edge-focus.ts`）。
+- `canvas-page-tool-place.ts`：画布页选中卡和连线工具条的实测与摆位：量工具条、标题、右上角浮条和浮层矩形，卡不在可见区就收起，平移缩放停下后按 `core/canvas/node-tool-place.ts` 算一次。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `menu.tsx`：标题栏、「⋯」菜单与右侧抽屉。抽屉只显示当前工具，不再有页签；技能与设置一律弹框。
 - `sidebar.tsx` / `sidebar-folders.tsx` / `shell-with-sidebar.tsx`：总控改版的左侧栏（学根头像 + 今天 / 计划本 / 书房 / 卡片 + 科目文件夹 + ⌘K 搜索 + 收起）与页面化外壳，在外层包住 `shell.tsx`。
 - `nav-section.ts`：`NavSectionContext` / `showBlock`，决定总控面板某一页只画哪几块。
 - `today-context.ts` / `tiles-context.ts`：侧栏页面共享的今日卡片与统计角标上下文。
+- `shell-providers.tsx` / `use-keys-focus.ts`：外壳上下文提供与「去填密钥」打开的滚动请求。
 - `composer.tsx` / `slash-menu.tsx` / `tool-dock.tsx`：输入区、`/` 菜单、工具条。工具条仅用于契约测试，抽屉已不再渲染标签条。
 - `today-panel.tsx` 等 `*-panel.tsx` 与 `day-editor.tsx`：BE-2 完善前的最小可用版。
 - `book-panel.tsx`：书的会话右栏（分段 | 要点），与 `study-panel.tsx` 共用外壳插槽与页签样式；`SideStudy` 在书与非书会话之间切换。

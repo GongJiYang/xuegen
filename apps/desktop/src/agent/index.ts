@@ -31,6 +31,7 @@ import { canvasTeachCall, exerciseCall, lessonCall, materialSplitCall, routeRead
 import { canvasAskCall } from "./canvas-ask/call.js";
 import { canvasGradeCall } from "./canvas-grade/call.js";
 import { canvasLinkCall } from "./canvas-link/call.js";
+import { canvasFindCall } from "./canvas-find/call.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
 
@@ -242,6 +243,9 @@ class AgentHost {
         return;
       case "canvas-link":
         void canvasLinkCall(message, this.sideCallContext());
+        return;
+      case "canvas-find":
+        void canvasFindCall(message, this.sideCallContext());
         return;
       case "lesson-call":
         void lessonCall(message, this.sideCallContext());

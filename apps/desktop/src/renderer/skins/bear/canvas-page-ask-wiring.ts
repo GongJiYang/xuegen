@@ -11,6 +11,9 @@ import { useCanvasPageQuoteNote } from "./canvas-page-quote-note.js";
 import { useCanvasPageInteraction, type CanvasPageInteraction } from "./canvas-page-interaction.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageLinks, type CanvasPageLinks } from "./canvas-page-links.js";
+import { useCanvasPageFind, type CanvasPageFind } from "./canvas-page-find.js";
+import { useCanvasPageGradeReload } from "./canvas-page-grade.js";
+import type { MaterialAddController } from "./canvas-material-add.js";
 
 export interface CanvasPageAskWiring {
   ask: CanvasPageAsk;
@@ -21,6 +24,7 @@ export interface CanvasPageAskWiring {
   onEditNote: CanvasPageInteraction["onEditNote"];
   expandStackTop: CanvasPageInteraction["expandStackTop"];
   linkView: CanvasPageLinks;
+  find: CanvasPageFind;
 }
 
 export function useCanvasPageAskWiring({
@@ -46,6 +50,7 @@ export function useCanvasPageAskWiring({
   dispatch,
   moveNode,
   stackActions,
+  material,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -69,7 +74,22 @@ export function useCanvasPageAskWiring({
   dispatch: (action: CanvasAction) => void;
   moveNode: (id: string, to: CanvasPoint) => void;
   stackActions: CanvasPageStackActions;
+  material: MaterialAddController;
 }): CanvasPageAskWiring {
+  const find = useCanvasPageFind({
+    canvasId,
+    doc,
+    sizes,
+    live,
+    viewportRef,
+    setView,
+    setSelected,
+    visibleInsets,
+    apply: applyPatch,
+    placeSourceAt: material.placeSourceAt,
+    openDialog: material.openDialog,
+  });
+  useCanvasPageGradeReload(reload);
   const ask = useCanvasPageAsk({
     canvasId,
     doc,
@@ -85,6 +105,7 @@ export function useCanvasPageAskWiring({
     markMoving: stackActions.markMoving,
     displayView,
     visibleInsets,
+    onFind: find.startForText,
   });
   const createNoteFromQuote = useCanvasPageQuoteNote({
     doc,
@@ -121,5 +142,5 @@ export function useCanvasPageAskWiring({
     clearToast,
     reload,
   });
-  return { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView };
+  return { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView, find };
 }

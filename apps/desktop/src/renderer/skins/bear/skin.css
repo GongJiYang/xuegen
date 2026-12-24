@@ -7064,3 +7064,154 @@
 [data-skin="bear"] .bear-card-link[data-fresh] {
   animation: bear-fade var(--dur-3) var(--ease-out) both;
 }
+
+[data-skin="bear"] .bear-canvas-ask-find { flex:none; align-self:center; }
+[data-skin="bear"] .bear-find-slot { z-index:2147483000; }
+[data-skin="bear"] .bear-find {
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  width:100%;
+  overflow:hidden;
+  padding:10px 14px 12px;
+  border:1px dashed;
+  border-color:var(--canvas-6);
+  border-radius:var(--r-2);
+  background:color-mix(in srgb, var(--canvas-6) 5%, var(--card));
+  box-shadow:var(--shadow-3);
+  font-family:var(--font-ui);
+}
+[data-skin="bear"] .bear-find-head {
+  flex:none;
+  cursor: grab;
+  -webkit-user-select:none;
+  user-select:none;
+}
+[data-skin="bear"] .bear-find-head:active { cursor:grabbing; }
+[data-skin="bear"] .bear-find-title {
+  color:var(--ink);
+  font-size:var(--fs-1b);
+  line-height:var(--lh-1b);
+  font-weight:600;
+}
+[data-skin="bear"] .bear-find-star { color:var(--canvas-6); }
+[data-skin="bear"] .bear-find-sub {
+  margin-top:2px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--soft);
+  font-size:var(--fs-1);
+  line-height:var(--lh-1);
+}
+[data-skin="bear"] .bear-find-body {
+  display:flex;
+  flex:0 1 auto;
+  flex-direction:column;
+  gap:8px;
+  min-height:0;
+  margin-top:10px;
+}
+[data-skin="bear"] .bear-find-sk-lines { flex:none; display:flex; flex-direction:column; gap:8px; }
+[data-skin="bear"] .bear-find-sk { margin:0; }
+[data-skin="bear"] .bear-find-sk:nth-child(2) { width:82%; }
+[data-skin="bear"] .bear-find-sk:nth-child(3) { width:64%; }
+[data-skin="bear"] .bear-find-row {
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+[data-skin="bear"] .bear-find-msg {
+  flex:none;
+  margin:0;
+  color:var(--soft);
+  font-size:var(--fs-2);
+  line-height:var(--lh-2);
+}
+[data-skin="bear"] .bear-find-note {
+  flex:none;
+  margin:0;
+  color:var(--soft);
+  font-size:var(--fs-1b);
+  line-height:var(--lh-1b);
+}
+[data-skin="bear"] .bear-find-list { flex:0 1 auto; min-height:0; display:flex; flex-direction:column; overflow-y:auto; overscroll-behavior:contain; }
+[data-skin="bear"] .bear-find-item {
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  padding:8px 0;
+  border-top:1px solid var(--rule);
+}
+[data-skin="bear"] .bear-find .bear-btn { text-decoration:none; }
+[data-skin="bear"] .bear-find-item-main { flex:1; min-width:0; }
+[data-skin="bear"] .bear-find-item-title {
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  color:var(--ink);
+  font-size:var(--fs-1b);
+  line-height:var(--lh-1b);
+  font-weight:600;
+  text-decoration:none;
+}
+[data-skin="bear"] a.bear-find-item-title:hover {
+  color:var(--accent-11);
+  text-decoration:underline;
+}
+[data-skin="bear"] .bear-find-item-meta {
+  display:block;
+  margin-top:2px;
+  color:var(--soft);
+  font-size:var(--fs-1);
+  line-height:var(--lh-1);
+}
+[data-skin="bear"] .bear-find-meta-part { display:inline-block; white-space:pre; }
+[data-skin="bear"] .bear-find-item-why {
+  margin:2px 0 0;
+  color:var(--soft);
+  font-size:var(--fs-1);
+  line-height:var(--lh-1);
+}
+[data-skin="bear"] .bear-find-item-act {
+  flex:none;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:4px;
+}
+[data-skin="bear"] .bear-find-added {
+  color:var(--soft);
+  font-size:var(--fs-1);
+  line-height:var(--lh-1);
+  white-space:nowrap;
+}
+[data-skin="bear"] .bear-find-item-fail {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:4px;
+  color:var(--danger);
+  font-size:var(--fs-1);
+  line-height:var(--lh-1);
+}
+[data-skin="bear"] .bear-find-actions {
+  flex:none;
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-top:4px;
+}
+[data-skin="bear"] .bear-find-far {
+  color:var(--ink);
+  font-family:var(--font-ui);
+  font-weight:600;
+  white-space:nowrap;
+}
+[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] .bear-find-far {
+  font-size:calc(var(--fs-1b) * var(--far-k));
+  line-height:calc(var(--lh-1b) * var(--far-k));
+}

@@ -7,6 +7,7 @@ import { keysStrings } from "../../core/keys/strings.js";
 import { rowMeta } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysSection } from "./keys-section.js";
+import { KeysFocusContext } from "./tiles-context.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../../core/client.js", () => ({ data: clientMock.data }));
@@ -48,6 +49,7 @@ const OVERVIEW: KeysOverview = {
   available: true,
   sources: [DEEPSEEK, GATEWAY, PLAIN],
   tavilyTail: "",
+  exaTail: "",
   plainCount: 0,
 };
 
@@ -208,7 +210,9 @@ describe("KeysSection", () => {
     });
     renderSection();
     expect(await screen.findByText(keysStrings.tavilyNone)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: keysStrings.tavilyFill }));
+    const row = screen.getByText(keysStrings.tavilyName).closest("li");
+    if (!(row instanceof HTMLElement)) throw new Error("no tavily row");
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.tavilyFill }));
     await userEvent.type(
       screen.getByPlaceholderText(keysStrings.keyPlaceholderNew),
       "tv",
@@ -216,6 +220,56 @@ describe("KeysSection", () => {
     await userEvent.click(screen.getByRole("button", { name: keysStrings.save }));
     await waitFor(() =>
       expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.tavily", apiKey: "tv" }),
+    );
+  });
+
+  it("Exa 没填时显示提示，点填密钥保存会发 keys.exa", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") return ok(OVERVIEW);
+      if (request.kind === "keys.exa") return ok({ ...OVERVIEW, exaTail: "1234" });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    renderSection();
+    expect(await screen.findByText(keysStrings.exaNone)).toBeTruthy();
+    const row = screen.getByText(keysStrings.exaName).closest("li");
+    if (!(row instanceof HTMLElement)) throw new Error("no exa row");
+    expect(within(row).getByText(keysStrings.exaTag)).toBeTruthy();
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.exaFill }));
+    await userEvent.type(screen.getByPlaceholderText(keysStrings.keyPlaceholderNew), "exa-1234");
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.save }));
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.exa", apiKey: "exa-1234" }),
+    );
+  });
+
+  it("Exa 填了显示尾号，改和删掉都发 keys.exa", async () => {
+    const filled: KeysOverview = { ...OVERVIEW, exaTail: "1234" };
+    let changed = false;
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") return ok(filled);
+      if (request.kind === "keys.exa" && request.apiKey !== null) {
+        changed = true;
+        return ok({ ...OVERVIEW, exaTail: "5678" });
+      }
+      if (request.kind === "keys.exa") return ok({ ...OVERVIEW, exaTail: "" });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    renderSection();
+    expect(await screen.findByText(keysStrings.exaSet("1234"))).toBeTruthy();
+    const row = screen.getByText(keysStrings.exaName).closest("li");
+    if (!(row instanceof HTMLElement)) throw new Error("no exa row");
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.edit }));
+    await userEvent.type(screen.getByPlaceholderText(keysStrings.keyPlaceholderNew), "exa-5678");
+    await userEvent.click(screen.getByRole("button", { name: keysStrings.save }));
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.exa", apiKey: "exa-5678" }),
+    );
+    expect(changed).toBe(true);
+    const latest = screen.getByText(keysStrings.exaName).closest("li");
+    if (!(latest instanceof HTMLElement)) throw new Error("no exa row after edit");
+    await userEvent.click(within(latest).getByRole("button", { name: keysStrings.remove }));
+    await waitFor(() =>
+      expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.exa", apiKey: null }),
     );
   });
 
@@ -232,4 +286,25 @@ describe("KeysSection", () => {
     expect(screen.queryByLabelText(keysStrings.formName)).toBeNull();
     expect(document.querySelector(`.bear-keys-row[data-test="ok"]`)).not.toBeNull();
   });
+
+  it("从找资料小卡点去填密钥时滚到 Exa 一行", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scroll,
+    });
+    const { container } = render(
+      <KeysFocusContext.Provider value={1}>
+        <KeysSection />
+      </KeysFocusContext.Provider>,
+    );
+    await waitFor(() => expect(container.querySelector('[data-keys-row="exa"]')).not.toBeNull());
+    const exaRow = container.querySelector<HTMLElement>('[data-keys-row="exa"]')!;
+    expect(exaRow.textContent).toContain(keysStrings.exaName);
+    expect(scroll).toHaveBeenCalled();
+  });
 });
+

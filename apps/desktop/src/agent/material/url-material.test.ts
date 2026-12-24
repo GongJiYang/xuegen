@@ -121,6 +121,75 @@ describe("canvas.addMaterial with a URL", () => {
     expect(readFileSync(join(vault, String(node?.xuegen.file)), "utf8")).toBe("%PDF-1.4 fake pdf");
   });
 
+
+  it("uses the found title from the source for the node while keeping file naming from the page", async () => {
+    const id = await newCanvas();
+    const fetchMock = vi.fn(async () =>
+      new Response(longHtml("Example Article"), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }),
+    );
+    await addMaterial(
+      vault,
+      {
+        kind: "canvas.addMaterial",
+        id,
+        source: { url: "https://example.com/post", title: "  Found   Title 1 . Introduction  " },
+        x: 1,
+        y: 2,
+      },
+      { url: { fetch: fetchMock as unknown as typeof fetch, lookup: publicLookup }, now: "2026-12-22T10:00:00.000Z" },
+    );
+    const node = readCanvas(vault, id).nodes[0];
+    expect(node?.xuegen).toMatchObject({
+      kind: "material",
+      format: "md",
+      url: "https://example.com/post",
+      title: "Found Title 1. Introduction",
+      file: "raw/articles/example-article.md",
+    });
+    const content = readFileSync(join(vault, String(node?.xuegen.file)), "utf8");
+    expect(content.startsWith("# Example Article")).toBe(true);
+  });
+
+  it("uses the found title for a PDF from a URL instead of guessing from its pages", async () => {
+    const id = await newCanvas();
+    const fetchMock = vi.fn(async () =>
+      new Response(Buffer.from("%PDF-1.4 fake pdf"), {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      }),
+    );
+    const exec: RunExecFile = (command, _args, _options, callback) => {
+      if (command === "pdfinfo") {
+        callback(null, "Pages: 2\nTitle: Guessed Bad Title\nAuthor: Ann\n", "");
+        return;
+      }
+      if (command === "pdftohtml") {
+        callback(null, "<pdf2xml></pdf2xml>", "");
+        return;
+      }
+      callback(null, "This PDF page has enough readable text to need a model split. ".repeat(10), "");
+    };
+    await addMaterial(
+      vault,
+      {
+        kind: "canvas.addMaterial",
+        id,
+        source: { url: "https://example.com/paper.pdf", title: "Attention Is All You Need" },
+        x: 5,
+        y: 6,
+      },
+      { exec, url: { fetch: fetchMock as unknown as typeof fetch, lookup: publicLookup }, now: "2026-12-22T10:00:00.000Z" },
+    );
+    const node = readCanvas(vault, id).nodes[0];
+    expect(node?.xuegen).toMatchObject({
+      kind: "material",
+      format: "pdf",
+      url: "https://example.com/paper.pdf",
+      title: "Attention Is All You Need",
+      file: "raw/papers/paper.pdf",
+    });
+  });
+
   it("rejects private hosts before calling fetch", async () => {
     const id = await newCanvas();
     const fetchMock = vi.fn();

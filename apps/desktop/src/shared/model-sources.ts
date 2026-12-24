@@ -80,6 +80,7 @@ export interface KeysOverview {
   available: boolean;
   sources: SourceRow[];
   tavilyTail: string;
+  exaTail: string;
   plainCount: number;
 }
 
@@ -89,7 +90,8 @@ export type KeysRequest =
   | { kind: "keys.save"; draft: SourceDraft; test?: ProbeResult }
   | { kind: "keys.remove"; id: string }
   | { kind: "keys.migrate" }
-  | { kind: "keys.tavily"; apiKey: string | null };
+  | { kind: "keys.tavily"; apiKey: string | null }
+  | { kind: "keys.exa"; apiKey: string | null };
 
 export interface KeysResponseMap {
   "keys.overview": KeysOverview;
@@ -98,6 +100,7 @@ export interface KeysResponseMap {
   "keys.remove": KeysOverview;
   "keys.migrate": { moved: string[]; overview: KeysOverview };
   "keys.tavily": KeysOverview;
+  "keys.exa": KeysOverview;
 }
 
 export interface SetKeysMessage {
@@ -190,6 +193,7 @@ export function isKeysRequest(value: Record<string, unknown>): boolean {
     case "keys.remove":
       return isSourceId(value.id);
     case "keys.tavily":
+    case "keys.exa":
       return value.apiKey === null || isStringLength(value.apiKey, 1, 512);
     default:
       return false;

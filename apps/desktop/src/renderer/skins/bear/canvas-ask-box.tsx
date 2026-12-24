@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { findStrings } from "../../core/canvas/find-strings.js";
 import { readAskDraft, writeAskDraft } from "../../core/canvas/ask-store.js";
 import { SendIcon } from "./composer.js";
 
@@ -32,6 +33,7 @@ export function CanvasAskBox({
   context,
   onClearContext,
   onSend,
+  onFind,
   focusRequest,
   onHeight,
 }: {
@@ -39,6 +41,7 @@ export function CanvasAskBox({
   context: AskContextView;
   onClearContext: () => void;
   onSend: (question: string, quote: string | null) => void;
+  onFind: (text: string) => void;
   focusRequest: number;
   onHeight?: ((height: number) => void) | undefined;
 }): JSX.Element {
@@ -91,6 +94,14 @@ export function CanvasAskBox({
     writeAskDraft(canvasId, "");
   };
 
+  const submitFind = (): void => {
+    const text = value.trim();
+    if (text === "") return;
+    onFind(text);
+    setValue("");
+    writeAskDraft(canvasId, "");
+  };
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key !== "Enter" || event.shiftKey) return;
@@ -132,6 +143,15 @@ export function CanvasAskBox({
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        <button
+          type="button"
+          className="bear-link bear-canvas-ask-find"
+          title={findStrings.actionHint}
+          disabled={value.trim() === ""}
+          onClick={submitFind}
+        >
+          {findStrings.action}
+        </button>
         <button
           type="button"
           className="bear-csend bear-btn bear-btn-icon bear-btn-primary bear-btn--md"

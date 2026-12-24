@@ -41,6 +41,7 @@ const OVERVIEW: KeysOverview = {
   available: true,
   sources: [GATEWAY],
   tavilyTail: "",
+  exaTail: "",
   plainCount: 0,
 };
 

@@ -1,5 +1,6 @@
 import { useMemo, type JSX, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasEdgeView } from "../../core/lesson-canvas/graph.js";
@@ -7,6 +8,8 @@ import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { CanvasEdgeSpotlight } from "./canvas-edge-spotlight.js";
 import { CanvasPageNodeList } from "./canvas-page-node-list.js";
+import { CanvasFindCards } from "./canvas-find-card.js";
+import type { CanvasPageFind } from "./canvas-page-find.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
 import type { CanvasPageTeach } from "./canvas-page-teach.js";
 import type { CanvasPageAsk } from "./canvas-page-ask.js";
@@ -28,12 +31,13 @@ export function CanvasPageWorld({
   onSlotClick,
   onEditNote,
   onRemoveNode,
+  find,
   openMaterial,
   splitMaterial,
   placeholders,
   dismissPlaceholder,
   stackActions,
-  viewScale,
+  findView,
   far,
   onExpandStack,
   canvasId,
@@ -59,12 +63,13 @@ export function CanvasPageWorld({
   onSlotClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditNote: (id: string, text: string) => void;
   onRemoveNode: (id: string) => void;
+  find: CanvasPageFind;
   openMaterial: (file: string) => void;
   splitMaterial: (nodeId: string) => Promise<MaterialSplitOutcome>;
   placeholders: readonly MaterialPlaceholder[];
   dismissPlaceholder: (key: string) => void;
   stackActions: CanvasPageStackActions;
-  viewScale: number;
+  findView: { view: CanvasView; visibleInsets: CanvasInsets };
   far: boolean;
   onExpandStack: (topId: string) => void;
   canvasId: string;
@@ -76,6 +81,8 @@ export function CanvasPageWorld({
   freshEdges: ReadonlySet<string>;
   onSelectLink: (linkId: string | null, originNodeId?: string | null) => void;
 }): JSX.Element {
+  const viewScale = findView.view.scale;
+  const docNodes = nodes.map((entry) => entry.doc);
   const visibleEdges = useMemo(
     () =>
       movingIds.size === 0
@@ -130,6 +137,20 @@ export function CanvasPageWorld({
         aiLinks={aiLinks}
         freshEdges={freshEdges}
         onSelectLink={onSelectLink}
+      />
+      <CanvasFindCards
+        canvasId={canvasId}
+        docNodes={docNodes}
+        view={findView.view}
+        far={far}
+        viewScale={viewScale}
+        viewportRef={viewportRef}
+        visibleInsets={findView.visibleInsets}
+        onGoToNode={find.goToNode}
+        onPlaceItem={find.placeSourceAt}
+        onConnectFlow={find.connectFlow}
+        onReveal={find.revealSettled}
+        onOpenPasteUrl={find.openPasteUrl}
       />
       <CanvasEdgeSpotlight
         viewportRef={viewportRef}

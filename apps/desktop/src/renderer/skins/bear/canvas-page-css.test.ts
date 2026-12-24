@@ -450,3 +450,50 @@ describe("canvas page edge spotlight rules", () => {
     expect(CSS).toContain(`${dot} { display: none; }`);
   });
 });
+
+describe("canvas page find rules", () => {
+  it("styles the find card with a dashed canvas-6 border and compact layout", () => {
+    const card = '[data-skin="bear"] .bear-find';
+    expect(decl(card, "border")).toContain("dashed");
+    expect(decl(card, "border-color")).toBe("var(--canvas-6)");
+    const head = '[data-skin="bear"] .bear-find-head';
+    expect(ruleBody(head)).toContain("cursor: grab");
+    const title = '[data-skin="bear"] .bear-find-title';
+    expect(decl(title, "font-size")).toBe("var(--fs-1b)");
+    expect(decl(title, "line-height")).toBe("var(--lh-1b)");
+    expect(decl(title, "color")).toBe("var(--ink)");
+    expect(decl('[data-skin="bear"] .bear-find-star', "color")).toBe("var(--canvas-6)");
+    expect(decl('[data-skin="bear"] a.bear-find-item-title:hover', "color")).toBe("var(--accent-11)");
+    const sub = '[data-skin="bear"] .bear-find-sub';
+    expect(decl(sub, "overflow")).toBe("hidden");
+    expect(decl(sub, "text-overflow")).toBe("ellipsis");
+    expect(decl(sub, "white-space")).toBe("nowrap");
+  });
+
+  it("keeps the find list scrollable inside the card and above cards but below spotlight", () => {
+    const slot = '[data-skin="bear"] .bear-find-slot';
+    expect(Number(decl(slot, "z-index"))).toBeGreaterThan(2000);
+    expect(Number(decl(slot, "z-index"))).toBeLessThan(2147483646);
+    const card = '[data-skin="bear"] .bear-find';
+    expect(decl(card, "overflow")).toBe("hidden");
+    const body = '[data-skin="bear"] .bear-find-body';
+    expect(decl(body, "min-height")).toBe("0");
+    const list = '[data-skin="bear"] .bear-find-list';
+    expect(decl(list, "overflow-y")).toBe("auto");
+    expect(decl(list, "min-height")).toBe("0");
+    expect(ruleBody('[data-skin="bear"] .bear-find-head')).toContain("flex:none");
+    expect(ruleBody('[data-skin="bear"] .bear-find-actions')).toContain("flex:none");
+    expect(decl('[data-skin="bear"] .bear-find-meta-part', "white-space")).toBe("pre");
+  });
+
+  it("shows only the far count with --far-k in far view", () => {
+    const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+    const far = `${prefix} .bear-find-far`;
+    expect(decl(far, "font-size")).toBe("calc(var(--fs-1b) * var(--far-k))");
+    expect(decl(far, "line-height")).toBe("calc(var(--lh-1b) * var(--far-k))");
+    expect(decl('[data-skin="bear"] .bear-find-far', "color")).toBe("var(--ink)");
+    const sk = '[data-skin="bear"] .bear-find-sk';
+    expect(ruleBody(sk)).toContain("margin:0");
+    expect(ruleBody('[data-skin="bear"] .bear-node-sk')).toContain("bear-shimmer");
+  });
+});

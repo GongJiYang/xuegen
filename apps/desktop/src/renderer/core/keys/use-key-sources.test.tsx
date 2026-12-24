@@ -26,6 +26,7 @@ const OVERVIEW: KeysOverview = {
   available: true,
   sources: [SOURCE],
   tavilyTail: "",
+  exaTail: "",
   plainCount: 0,
 };
 
@@ -246,6 +247,24 @@ describe("useKeySources", () => {
     });
     expect(saved).toBe(true);
     expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.tavily", apiKey: null });
+    expect(result.current.overview).toEqual(next);
+  });
+
+  it("setExa(null) 发 null，成功替换总览", async () => {
+    const next: KeysOverview = { ...OVERVIEW, exaTail: "" };
+    clientMock.data.mockImplementation((request: { kind: string }) => {
+      if (request.kind === "keys.overview") return ok(OVERVIEW);
+      if (request.kind === "keys.exa") return ok(next);
+      return fail("unexpected");
+    });
+    const { result } = renderHook(() => useKeySources());
+    await waitFor(() => expect(result.current.overview).toEqual(OVERVIEW));
+    let saved = false;
+    await act(async () => {
+      saved = await result.current.setExa(null);
+    });
+    expect(saved).toBe(true);
+    expect(clientMock.data).toHaveBeenCalledWith({ kind: "keys.exa", apiKey: null });
     expect(result.current.overview).toEqual(next);
   });
 

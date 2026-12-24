@@ -31,6 +31,8 @@ describe("isKeysRequest", () => {
       { kind: "keys.remove", id: "my-id" },
       { kind: "keys.tavily", apiKey: null },
       { kind: "keys.tavily", apiKey: "tv-secret-1234" },
+      { kind: "keys.exa", apiKey: null },
+      { kind: "keys.exa", apiKey: "exa-secret-1234" },
     ];
     for (const request of valid) expect(isKeysRequest(request)).toBe(true);
   });
@@ -47,6 +49,8 @@ describe("isKeysRequest", () => {
       { kind: "keys.test", id: "BadId", source: { kind: "deepseek", baseUrl: "" } },
       { kind: "keys.tavily", apiKey: "" },
       { kind: "keys.tavily", apiKey: "k".repeat(600) },
+      { kind: "keys.exa", apiKey: "" },
+      { kind: "keys.exa", apiKey: "k".repeat(600) },
     ];
     for (const request of invalid) expect(isKeysRequest(request as Record<string, unknown>)).toBe(false);
   });

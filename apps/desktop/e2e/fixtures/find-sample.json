@@ -1,0 +1,156 @@
+{
+  "auto": "article",
+  "article": {
+    "direction": "article",
+    "note": "这个概念不难，找了几篇讲得清楚的文章",
+    "items": [
+      {
+        "id": "sample-article-1",
+        "kind": "article",
+        "title": "样例：用生活例子讲闭包",
+        "site": "示例站",
+        "byline": "样例作者",
+        "year": 2024,
+        "minutes": 8,
+        "why": "从计数器例子讲起，不先摆定义",
+        "url": "https://example.com/find/article-1",
+        "canAdd": true
+      },
+      {
+        "id": "sample-article-2",
+        "kind": "article",
+        "title": "样例：闭包的三个常见误解",
+        "site": "示例站",
+        "byline": "样例作者",
+        "year": 2023,
+        "minutes": 6,
+        "why": "把容易混淆的地方逐条分开",
+        "url": "https://example.com/find/article-2",
+        "canAdd": true
+      },
+      {
+        "id": "sample-article-3",
+        "kind": "article",
+        "title": "样例：从函数返回值看作用域",
+        "site": "示例周刊",
+        "byline": "样例作者",
+        "year": 2022,
+        "minutes": 10,
+        "why": "先讲作用域，再看闭包怎么留住变量",
+        "url": "https://example.com/find/article-3",
+        "canAdd": true
+      },
+      {
+        "id": "sample-discussion-1",
+        "kind": "discussion",
+        "title": "样例：为什么闭包在回调里总出事",
+        "site": "示例论坛",
+        "byline": "样例网友",
+        "year": 2021,
+        "minutes": 4,
+        "why": "一段问答把循环里的闭包说透了",
+        "url": "https://example.com/find/discussion-1",
+        "canAdd": false
+      },
+      {
+        "id": "sample-own-1",
+        "kind": "own",
+        "title": "样例：你画布上已有的笔记",
+        "site": "你的画布",
+        "why": "你已经记过一条相关的笔记，可以先回去看",
+        "nodeId": "sample-own-node",
+        "canAdd": false
+      },
+      {
+        "id": "sample-article-4",
+        "kind": "article",
+        "title": "样例：画图理解闭包环境",
+        "site": "示例站",
+        "byline": "样例作者",
+        "year": 2020,
+        "minutes": 5,
+        "why": "用几张示意图说明变量保存在哪里",
+        "url": "https://example.com/find/article-4",
+        "canAdd": true
+      }
+    ]
+  },
+  "paper": {
+    "direction": "paper",
+    "note": "想再往深一点，可以看这几份论文和书",
+    "items": [
+      {
+        "id": "sample-paper-1",
+        "kind": "paper",
+        "title": "样例：词法作用域与闭包的实现",
+        "site": "示例论文库",
+        "byline": "样例作者",
+        "year": 2019,
+        "minutes": 25,
+        "why": "把编译器的环境记录讲清楚",
+        "url": "https://example.com/find/paper-1",
+        "canAdd": true
+      },
+      {
+        "id": "sample-paper-2",
+        "kind": "paper",
+        "title": "样例：函数式语言中的一等函数",
+        "site": "示例论文库",
+        "byline": "样例作者",
+        "year": 2018,
+        "minutes": 30,
+        "why": "从历史脉络理解闭包为什么出现",
+        "url": "https://example.com/find/paper-2",
+        "canAdd": true
+      },
+      {
+        "id": "sample-paper-3",
+        "kind": "paper",
+        "title": "样例：垃圾回收与闭包捕获",
+        "site": "示例论文库",
+        "byline": "样例作者",
+        "year": 2017,
+        "minutes": 20,
+        "why": "解释被闭包留住的变量什么时候释放",
+        "url": "https://example.com/find/paper-3",
+        "canAdd": true
+      },
+      {
+        "id": "sample-book-1",
+        "kind": "book",
+        "title": "样例：程序设计语言的结构与解释",
+        "site": "示例出版社",
+        "byline": "样例作者",
+        "year": 1996,
+        "minutes": 45,
+        "why": "环境模型那一章讲得很完整，可以先看介绍",
+        "url": "https://example.com/find/book-1",
+        "canAdd": false
+      },
+      {
+        "id": "sample-paper-4",
+        "kind": "paper",
+        "title": "样例：闭包的类型系统",
+        "site": "示例论文库",
+        "byline": "样例作者",
+        "year": 2016,
+        "minutes": 22,
+        "why": "偏类型论，适合学完基础再看",
+        "url": "https://example.com/find/paper-4",
+        "canAdd": true
+      },
+      {
+        "id": "sample-paper-5",
+        "kind": "paper",
+        "title": "样例：从 lambda 演算到实际语言",
+        "site": "示例论文库",
+        "byline": "样例作者",
+        "year": 2015,
+        "minutes": 28,
+        "why": "把理论和日常代码连起来",
+        "url": "https://example.com/find/paper-5",
+        "canAdd": true
+      }
+    ]
+  }
+}

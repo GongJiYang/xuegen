@@ -125,6 +125,49 @@ describe("keysRun", () => {
     expect(row?.keyTail).toBe("1234");
   });
 
+  it("save 新建叫 exa 或 tavily 的来源不会覆盖同名的搜索密钥", async () => {
+    const home = tempHome();
+    writeKeys(home, xorCipher, { exa: "exa-secret-1111", tavily: "tv-secret-2222" });
+    const { deps: d } = deps();
+    const exaResult = await keysRun(
+      home,
+      {
+        kind: "keys.save",
+        draft: {
+          name: "Exa",
+          kind: "openai",
+          baseUrl: "https://example.com/v1",
+          apiKey: "sk-source-exa-3333",
+          models: [{ id: "m1" }],
+        },
+      },
+      d,
+    );
+    overviewOf(exaResult);
+    const tavilyResult = await keysRun(
+      home,
+      {
+        kind: "keys.save",
+        draft: {
+          name: "Tavily",
+          kind: "openai",
+          baseUrl: "https://example.com/v1",
+          apiKey: "sk-source-tavily-4444",
+          models: [{ id: "m1" }],
+        },
+      },
+      d,
+    );
+    overviewOf(tavilyResult);
+    const keys = readKeys(home, xorCipher);
+    expect(keys.exa).toBe("exa-secret-1111");
+    expect(keys.tavily).toBe("tv-secret-2222");
+    expect(keys["exa-2"]).toBe("sk-source-exa-3333");
+    expect(keys["tavily-2"]).toBe("sk-source-tavily-4444");
+    expect(readModelsJson(home).providers?.["exa-2"]?.apiKey).toBe(keyMarker("exa-2"));
+    expect(readModelsJson(home).providers?.["tavily-2"]?.apiKey).toBe(keyMarker("tavily-2"));
+  });
+
   it("save 改已有来源：把 models 里的明文搬进钥匙串，并记录测试结果", async () => {
     const home = tempHome();
     writeModelsJson(home, {
@@ -404,10 +447,35 @@ describe("keysRun", () => {
     expect(clearOverview.tavilyTail).toBe("");
   });
 
+  it("exa 存取改走钥匙串、马上通知，不写 mcp.json、不进来源列表和明文计数", async () => {
+    const home = tempHome();
+    const { deps: d, notify } = deps();
+    const setResult = await keysRun(home, { kind: "keys.exa", apiKey: "exa-secret-1234" }, d);
+    const setOverview = overviewOf(setResult);
+    expect(readKeys(home, xorCipher).exa).toBe("exa-secret-1234");
+    expect(setOverview.exaTail).toBe("1234");
+    expect(setOverview.sources).toEqual([]);
+    expect(setOverview.plainCount).toBe(0);
+    expect(readdirSync(home).sort()).toEqual(["keys.enc"]);
+    expect(notify).toHaveBeenLastCalledWith({ XUEGEN_KEY_EXA_API_KEY: "exa-secret-1234" });
+
+    const changed = await keysRun(home, { kind: "keys.exa", apiKey: "exa-changed-9876" }, d);
+    expect(overviewOf(changed).exaTail).toBe("9876");
+    expect(readKeys(home, xorCipher).exa).toBe("exa-changed-9876");
+    expect(notify).toHaveBeenLastCalledWith({ XUEGEN_KEY_EXA_API_KEY: "exa-changed-9876" });
+
+    const clearResult = await keysRun(home, { kind: "keys.exa", apiKey: null }, d);
+    expect(overviewOf(clearResult).exaTail).toBe("");
+    expect(readKeys(home, xorCipher).exa).toBeUndefined();
+    expect(notify).toHaveBeenLastCalledWith({});
+    expect(readdirSync(home).sort()).toEqual(["keys.enc"]);
+  });
+
   it("返回值里不出现任何完整密钥", async () => {
     const home = tempHome();
     const secret = "sk-very-secret-XYZ9876";
     const tvSecret = "tv-very-secret-ABCD4321";
+    const exaSecret = "exa-very-secret-WXYZ1234";
     const { deps: d } = deps();
     const results: DataResponse[] = [];
     results.push(
@@ -435,6 +503,7 @@ describe("keysRun", () => {
       ),
     );
     results.push(await keysRun(home, { kind: "keys.tavily", apiKey: tvSecret }, d));
+    results.push(await keysRun(home, { kind: "keys.exa", apiKey: exaSecret }, d));
     results.push(await keysRun(home, { kind: "keys.overview" }, d));
     results.push(await keysRun(home, { kind: "keys.migrate" }, d));
     results.push(await keysRun(home, { kind: "keys.remove", id: "secret" }, d));
@@ -442,6 +511,7 @@ describe("keysRun", () => {
       const text = JSON.stringify(result);
       expect(text).not.toContain(secret);
       expect(text).not.toContain(tvSecret);
+      expect(text).not.toContain(exaSecret);
     }
   });
 
@@ -463,6 +533,12 @@ describe("keysRun", () => {
     });
     const tavily = await keysRun(home, { kind: "keys.tavily", apiKey: "tv-locked-0000" }, d);
     expect(tavily).toEqual({
+      ok: false,
+      code: "unknown",
+      error: "这台电脑的钥匙串不能用，密钥没有保存",
+    });
+    const exa = await keysRun(home, { kind: "keys.exa", apiKey: "exa-locked-0000" }, d);
+    expect(exa).toEqual({
       ok: false,
       code: "unknown",
       error: "这台电脑的钥匙串不能用，密钥没有保存",

@@ -1,4 +1,4 @@
-import type { JSX, RefObject } from "react";
+import { useCallback, useState, type JSX, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasState } from "@shared/lesson-canvas.js";
@@ -40,10 +40,12 @@ export function CanvasPageLayers({
   positions,
   sizes,
   view,
+  settledView,
   state,
   dispatch,
   onRemoveNode,
   onFocusCard,
+  onFindNode,
   linkOrigin,
   linkBadge,
   onRemoveLink,
@@ -79,10 +81,12 @@ export function CanvasPageLayers({
   positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
   view: CanvasView;
+  settledView: CanvasView;
   state: CanvasState;
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
+  onFindNode: (id: string) => void;
   linkOrigin: string | null;
   linkBadge: WhyBadgeRect | null;
   onRemoveLink: (id: string) => void;
@@ -109,6 +113,10 @@ export function CanvasPageLayers({
   createNoteFromQuote: (text: string, nodeId: string) => void;
   onAskBoxHeight?: ((height: number) => void) | undefined;
 }): JSX.Element {
+  const [toolLayoutVersion, setToolLayoutVersion] = useState(0);
+  const onToolPlacementChange = useCallback((): void => {
+    setToolLayoutVersion((version) => version + 1);
+  }, []);
   const backTop = useCanvasBackDrop({
     viewportRef,
     back,
@@ -116,7 +124,8 @@ export function CanvasPageLayers({
     doc,
     positions,
     sizes,
-    view,
+    view: settledView,
+    toolVersion: toolLayoutVersion,
   });
   return (
     <>
@@ -134,11 +143,14 @@ export function CanvasPageLayers({
         dispatch={dispatch}
         onRemoveNode={onRemoveNode}
         onFocusCard={onFocusCard}
+        onFindNode={onFindNode}
         linkOrigin={linkOrigin}
         linkBadge={linkBadge}
         onRemoveLink={onRemoveLink}
         onRevealLinkNode={onRevealLinkNode}
         visibleInsets={visibleInsets}
+        settledView={settledView}
+        onPlacementChange={onToolPlacementChange}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />}
@@ -167,6 +179,7 @@ export function CanvasPageLayers({
           context={ask.context}
           onClearContext={ask.onClearContext}
           onSend={ask.onSend}
+          onFind={ask.onFind}
           focusRequest={ask.focusRequest}
           onHeight={onAskBoxHeight}
         />

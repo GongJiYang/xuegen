@@ -280,7 +280,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return typeof value.date === "string" && isIsoDate(value.date);
     case "sessions.trash": case "sessions.trashList": case "sessions.restore":
       return isSessionTrashRequest(value);
-    case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily":
+    case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily": case "keys.exa":
       return isKeysRequest(value);
     case "check.run": case "check.last": case "prefs.list":
       return true;

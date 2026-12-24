@@ -96,6 +96,8 @@ export function isKeyMarker(id: string, apiKey: string | undefined): boolean {
   return apiKey === keyMarker(id);
 }
 
+const RESERVED_SOURCE_IDS = ["exa", "tavily"];
+
 export function slugId(name: string, taken: readonly string[]): string {
   const cleaned = name
     .toLowerCase()
@@ -104,9 +106,10 @@ export function slugId(name: string, taken: readonly string[]): string {
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "");
   const base = cleaned || "source";
+  const used = new Set([...taken, ...RESERVED_SOURCE_IDS]);
   let candidate = base;
   let suffix = 2;
-  while (taken.includes(candidate)) {
+  while (used.has(candidate)) {
     candidate = `${base}-${suffix}`;
     suffix += 1;
   }

@@ -22,6 +22,7 @@ export function useCanvasBackDrop({
   positions,
   sizes,
   view,
+  toolVersion = 0,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
   back: CanvasPageBack | null;
@@ -30,6 +31,7 @@ export function useCanvasBackDrop({
   positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
   view: CanvasView;
+  toolVersion?: number | undefined;
 }): number | null {
   const [top, setTop] = useState<number | null>(null);
   const topRef = useRef<number | null>(null);
@@ -67,6 +69,6 @@ export function useCanvasBackDrop({
     };
     const tool = relativeRect(toolEl.getBoundingClientRect(), canvasRect);
     update(backTopForOverlap(baseBack, tool, BACK_GAP));
-  }, [viewportRef, back, selected, doc, positions, sizes, view]);
+  }, [viewportRef, back, selected, doc, positions, sizes, view, toolVersion]);
   return top;
 }

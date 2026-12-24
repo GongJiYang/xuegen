@@ -20,7 +20,8 @@ import { NavSectionContext } from "./nav-section.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
 import { CourseSubjectContext, DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
-import { ComposerModelContext } from "./composer-model.js";
+import { useKeysFocus } from "./use-keys-focus.js";
+import { ShellProviders } from "./shell-providers.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
 import { MapPage } from "./map-page.js";
 import { Markdown } from "./content.js";
@@ -30,7 +31,7 @@ import { CanvasPage } from "./canvas-page.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { useCanvases } from "../../core/canvas/use-canvases.js";
 import { ShellCanvasToast, useShellCanvas, useSidebarDataKeeper } from "./shell-with-sidebar-canvas.js";
-import { StudySlotContext, StudyTabSwitchContext, type StudyTabRequest, type StudyTabSwitch } from "./study-slot.js";
+import type { StudyTabRequest, StudyTabSwitch } from "./study-slot.js";
 
 function courseSlugOf(key: string): string | null {
   const prefix = key.startsWith("course:") ? "course:" : key.startsWith("open:") ? "open:" : null;
@@ -61,6 +62,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
+  const { keysFocus, openKeys } = useKeysFocus(props.onOpenTool);
   const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
   const trash = useTrash(props.sessions.current ?? null);
@@ -129,6 +131,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
       },
       openChat: () => goPage("session"),
       openLearning: () => goPage("learning"),
+      openKeys,
       askControl: (text: string) => {
         goPage("session");
         props.onPrompt(text);
@@ -142,7 +145,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             },
           }),
     }),
-    [goPage, props.onOpenBook, props.onPrompt],
+    [goPage, openKeys, props.onOpenBook, props.onPrompt],
   );
   const studySwitch = useMemo<StudyTabSwitch>(
     () => ({
@@ -152,11 +155,9 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     [studyRequest],
   );
   const wrap = (node: ReactElement): ReactElement => (
-    <ComposerModelContext.Provider value={model}>
-      <StudySlotContext.Provider value={studySlot}>
-        <StudyTabSwitchContext.Provider value={studySwitch}>{node}</StudyTabSwitchContext.Provider>
-      </StudySlotContext.Provider>
-    </ComposerModelContext.Provider>
+    <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus}>
+      {node}
+    </ShellProviders>
   );
   if (props.focusMode) {
     return wrap(

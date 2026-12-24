@@ -41,6 +41,7 @@ export interface CanvasPageAsk {
   answerReadyNodeId: string | null;
   onClearContext: () => void;
   onSend: (question: string, quote: string | null) => void;
+  onFind: (text: string) => void;
   onAskQuote: (text: string, nodeId: string) => void;
   onRetryAnswer: (key: string) => void;
   onDismissAnswer: (key: string) => void;
@@ -62,6 +63,7 @@ export function useCanvasPageAsk({
   markMoving,
   displayView,
   visibleInsets,
+  onFind,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -77,6 +79,7 @@ export function useCanvasPageAsk({
   markMoving: (ids: readonly string[]) => void;
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
+  onFind: (text: string, nodeId: string | null) => void;
 }): CanvasPageAsk {
   const version = useAskVersion();
   const [quote, setQuote] = useState<QuoteState | null>(null);
@@ -219,6 +222,20 @@ export function useCanvasPageAsk({
     [askAll, canvasId, doc, live, quote, recordLearned, setView, target.nodeId, viewportRef, visibleInsets],
   );
 
+  const onFindText = useCallback(
+    (text: string): void => {
+      let nodeId: string | null = null;
+      if (quote !== null) {
+        nodeId = quote.nodeId;
+      } else if (!askAll) {
+        const candidate = target.nodeId;
+        if (candidate !== null && doc.nodes.some((node) => node.id === candidate)) nodeId = candidate;
+      }
+      onFind(text, nodeId);
+    },
+    [askAll, doc, onFind, quote, target.nodeId],
+  );
+
   const onAskQuote = useCallback(
     (text: string, nodeId: string): void => {
       const clipped = [...text].slice(0, 600).join("");
@@ -254,6 +271,7 @@ export function useCanvasPageAsk({
     answerReadyNodeId,
     onClearContext,
     onSend,
+    onFind: onFindText,
     onAskQuote,
     onRetryAnswer: retryAsk,
     onDismissAnswer: dismissAsk,
