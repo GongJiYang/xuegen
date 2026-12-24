@@ -96,13 +96,20 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     }),
     [props.models, props.currentModel, props.onSelectModel, openTool],
   );
+  const pickSession = props.sessions.onPick;
+  const tabsOnPick = props.tabs?.onPick;
   const goPage = useCallback(
     (next: NavPage): void => {
-      if (next !== "session" && next !== "learning" && next !== "canvas" && !view.todayActive) view.onToday?.();
+      if (next !== "session" && next !== "learning" && next !== "canvas" && !view.todayActive)
+        tabsOnPick?.("control");
       setPage(next);
     },
-    [view, setPage],
+    [view.todayActive, tabsOnPick, setPage],
   );
+  const openSession = useCallback((file: string): void => {
+    goPage("session");
+    pickSession(file);
+  }, [goPage, pickSession]);
   const canvases = useCanvases();
   const canvas = useShellCanvas(canvases, page, goPage);
   const nav = useMemo<ShellNav>(
@@ -232,10 +239,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                       }
                     }}
                     askSessions={askSessions}
-                    onPickSession={(file) => {
-                      goPage("session");
-                      props.sessions.onPick(file);
-                    }}
+                    onPickSession={openSession}
                     onContinue={(slug) => {
                       if (props.sessions.onOpenCourse === undefined) return;
                       props.sessions.onOpenCourse(slug);
@@ -276,11 +280,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                 ) : page === "learning" ? (
                   <LearningPage />
                 ) : page === "canvas" ? (
-                  <CanvasPage
-                    {...canvas.page}
-                    sessionGroups={props.sessions.groups}
-                    onOpenSession={props.sessions.onPick}
-                  />
+                  <CanvasPage {...canvas.page} sessionGroups={props.sessions.groups} onOpenSession={openSession} />
                 ) : view.todayActive ? (
                   props.planbook
                 ) : (

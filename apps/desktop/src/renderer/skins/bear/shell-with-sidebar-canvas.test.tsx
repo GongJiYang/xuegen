@@ -11,6 +11,9 @@ import {
   type CanvasPatch,
   type CanvasTrashEntry,
 } from "@shared/canvas-doc.js";
+import { buildConceptNode } from "@shared/canvas-concept.js";
+import type { SessionGroup } from "../../core/board/session-list.js";
+import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
@@ -52,6 +55,45 @@ function makeDoc(title = "画布", text = ""): CanvasDoc {
   };
 }
 
+function makeConceptDoc(): CanvasDoc {
+  const doc = emptyCanvasDoc({ title: "画布", subject: null, now: NOW });
+  const node = buildConceptNode({
+    id: "a",
+    x: 0,
+    y: 0,
+    path: "wiki/knowledge/concepts/demo/010-alpha.md",
+    title: "甲概念",
+    summary: "甲定义。",
+    course: "demo",
+    chapter: "Ch1",
+    section: "§1.1",
+    pages: "pp.1–2",
+    lesson: "D5",
+    lessonDate: "2026-12-01",
+  });
+  return { ...doc, nodes: [node], rest: emptyRest() };
+}
+
+const LESSON_GROUPS: SessionGroup[] = [
+  {
+    date: "2026-12-01",
+    label: "12-01",
+    rows: [
+      {
+        file: "d5.md",
+        time: "10:00",
+        kind: "course",
+        slug: "demo",
+        tag: "演示",
+        title: "D5 课",
+        question: null,
+        count: 1,
+        current: false,
+      },
+    ],
+  },
+];
+
 beforeEach(() => {
   docs = new Map();
   listItems = [];
@@ -73,6 +115,13 @@ beforeEach(() => {
       const doc = docs.get(id);
       if (doc === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
       return Promise.resolve({ ok: true, data: doc });
+    }
+    if (kind === "wiki.read") {
+      const path = request.path as string;
+      return Promise.resolve({
+        ok: true,
+        data: { path, title: "甲概念", markdown: "# 甲概念\n\n## Definition\n\n甲定义。" },
+      });
     }
     if (kind === "canvas.create") {
       const id = `new-${nextCreate}`;
@@ -343,6 +392,64 @@ describe("ShellWithSidebar 画布页", () => {
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("a-2");
     await screen.findByDisplayValue("甲");
+  });
+
+  it("画布概念卡点「看那节课的对话」跳到会话页并把文件交给 onPick", async () => {
+    docs.set("c", makeConceptDoc());
+    listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
+    const onPick = vi.fn();
+    const onOpenCourse = vi.fn();
+    const onStudyAhead = vi.fn();
+    const onCourseRequest = vi.fn();
+    const courseFiles = { demo: "d5.md" };
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({
+          sessions: {
+            ...props().sessions,
+            groups: LESSON_GROUPS,
+            current: "other.md",
+            courseFiles,
+            onPick,
+            onOpenCourse,
+            onStudyAhead,
+            onCourseRequest,
+          },
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByTitle("画布"));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    await userEvent.click(await screen.findByRole("button", { name: conceptStrings.openLessonSession }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull());
+    expect(onPick).toHaveBeenCalledWith("d5.md");
+    expect(onOpenCourse).not.toHaveBeenCalled();
+    expect(onStudyAhead).not.toHaveBeenCalled();
+    expect(onCourseRequest).not.toHaveBeenCalled();
+    expect(courseFiles).toEqual({ demo: "d5.md" });
+  });
+
+  it("画布概念卡的目标就是当前会话时也离开画布", async () => {
+    docs.set("c", makeConceptDoc());
+    listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
+    const onPick = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({
+          sessions: {
+            ...props().sessions,
+            groups: LESSON_GROUPS,
+            current: "d5.md",
+            onPick,
+          },
+        })}
+      />,
+    );
+    await userEvent.click(await screen.findByTitle("画布"));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    await userEvent.click(await screen.findByRole("button", { name: conceptStrings.openLessonSession }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull());
+    expect(onPick).toHaveBeenCalledWith("d5.md");
   });
 
   it.each(["canvas", "learning"] as const)("停在 %s 页时挂隐藏的总控面板送侧栏数据，到了也不卸", async (page) => {
