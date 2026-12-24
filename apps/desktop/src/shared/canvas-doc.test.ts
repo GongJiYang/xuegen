@@ -159,6 +159,27 @@ describe("parseCanvasDoc", () => {
     expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: result.doc });
   });
 
+  it("ai 连线的 why 和 at 原样往返", () => {
+    const doc = docWith(
+      [node("a"), node("b")],
+      [
+        {
+          id: "e-ai",
+          fromNode: "a",
+          toNode: "b",
+          label: "反过来的流",
+          color: "6",
+          xuegen: { by: "ai", why: "前面讲 A，现在讲 B。", at: "2026-12-22T10:00:00.000Z" },
+        },
+      ],
+    );
+    const text = serializeCanvasDoc(doc);
+    expect(text).toContain('"why": "前面讲 A，现在讲 B。"');
+    expect(text).toContain('"at": "2026-12-22T10:00:00.000Z"');
+    const parsed = parseCanvasDoc(text);
+    expect(parsed).toEqual({ ok: true, doc });
+  });
+
   it("不认识的十六进制颜色原样保留；补丁设 1–6 以补丁为准，设 null 两处都清掉", () => {
     const text = JSON.stringify({
       nodes: [

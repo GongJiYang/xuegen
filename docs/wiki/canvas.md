@@ -144,6 +144,20 @@ order: 41
 **背后是谁**：界面 [bear/canvas-think-answer.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-think-answer.tsx)、[bear/canvas-lesson-node.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-lesson-node.tsx)；逻辑 [core/canvas/grade-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/grade-store.ts)；后端 [agent/canvas-grade/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-grade/README.md)；消息 `canvas-grade` / `canvas-grade-reply`。
 **相关**：[点小节就讲](#点小节就讲) · [在卡上提问](#在卡上提问) · [流程与设定](/settings#流程与设定)
 
+## 学根自己连线
+
+**在哪、怎么用**：画布上长出一张讲解卡或回答卡后，学根单独问一次模型：它和画布上前面哪张卡有值得点破的关系。有就在画布文件里加一条 `by: "ai"` 的线，带短标签和理由；没有就什么也不做。学习设定「学根自己连线」（`autoLink`，默认开）在「流程与设定」里关；关了就不再发起连线请求，已经连的线留着。界面怎么展示、怎么点，留给界面部分补。
+
+**会发生什么**：讲解卡只和前面别的卡比，同一份资料、同一小节的讲解卡之间不连；回答卡不和它往上追到的那张卡、中间各张、以及同一张最上面的卡下面的别的回答卡连。已经和新卡有线的卡、已经和新卡这一组（讲解卡看同资料同小节，回答卡看同一张最上面的卡下面的所有回答卡）有 `ai` 线的卡都不在候选里。新卡这一组已经有 2 条 `ai` 线时就不再连。候选里只放全文，总长超过 24000 字时从最旧的开始改成「《标题》：小结」，还放不下就丢掉最旧的。模型回来的 `strength` 不到 5 或 `to` 为空就不连；`to` 不是候选编号、标签不到 2 字、理由为空会带原因重试一次；标签去掉首尾引号和句末标点后超过 12 字会重试；理由里提「新卡」「这张卡」或编号会带原因重试一次，重试还这样就收下。理由会规整公式和代码，超过 160 字裁到整句。写之前重读画布，两张卡都还在、旧卡重新算仍在候选里才写。同一时刻只跑一个连线请求。
+
+**规则与限制**：
+- 只在画布文件里加一条 `by: "ai"` 的线（`color: "6"`，`xuegen.why` 是理由，`xuegen.at` 是时间）；不写库外文件，不改课程页。
+- 删掉这条线后不会再自动连（同一张卡只在新卡出来时问一次）。
+- 关掉「学根自己连线」后，已经连的线留着，新卡不再连。
+
+**背后是谁**：后端 [agent/canvas-link/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-link/README.md)、[shared/canvas-link.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-link.ts)、[shared/learning-flow/learning-options.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/learning-flow/learning-options.ts)；消息 `canvas-link` / `canvas-link-reply`。
+**相关**：[点小节就讲](#点小节就讲) · [在卡上提问](#在卡上提问) · [流程与设定](/settings#流程与设定)
+
 ## 回到原处
 
 **在哪、怎么用**：「正在学的那张」是最近一次点过「讲这节 / 讲下一张」出来的卡、最近一次在它上面提问的讲解卡，或最近一次点「看看对不对」提交答题的那张讲解卡；按画布记在 `localStorage` 的 `xuegen.canvas.learning.<id>`（读写包 try/catch）。这张卡完全在可见区外、且不是远看时，画布顶部中间出一个小按钮「↩ 回到 <标题>」（`.bear-float`，标题最长 16 字）；点了平移回去（不改缩放）并选中它，按钮消失。按钮带一个小 ×，关了就到下次离开再出。它不挡标题和右上角工具条，窄窗时放到它们下面一行；选中卡片的工具条出现、会和它重叠时移到工具条底边下 8px（按工具条实际位置算，不写死），不重叠不动。远看时不显示。

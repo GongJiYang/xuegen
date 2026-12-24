@@ -18,6 +18,7 @@ const ORDER: LearningKey[] = [
   "think",
   "review",
   "ahead",
+  "autoLink",
   "afterRead",
   "offerCards",
   "cardCount",
@@ -29,7 +30,7 @@ const ORDER: LearningKey[] = [
 ];
 
 describe("LEARNING_OPTIONS", () => {
-  it("按表顺序定义全部十五项", () => {
+  it("按表顺序定义全部十六项", () => {
     expect(LEARNING_OPTIONS.map((option) => option.key)).toEqual(ORDER);
   });
 
@@ -127,6 +128,7 @@ describe("normalizeLearning", () => {
         think: true,
         review: true,
         ahead: true,
+        autoLink: true,
         afterRead: false,
         offerCards: true,
         cardCount: "standard",
@@ -149,6 +151,7 @@ describe("normalizeLearning", () => {
         think: false,
         review: false,
         ahead: false,
+        autoLink: false,
         afterRead: true,
         offerCards: false,
         cardCount: "few",
@@ -166,6 +169,7 @@ describe("normalizeLearning", () => {
       think: false,
       review: false,
       ahead: false,
+      autoLink: false,
       afterRead: true,
       offerCards: false,
       cardCount: "few",

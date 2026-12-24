@@ -6,6 +6,7 @@ export interface LearningValueMap {
   think: boolean;
   review: boolean;
   ahead: boolean;
+  autoLink: boolean;
   afterRead: boolean;
   offerCards: boolean;
   cardCount: "few" | "standard" | "many";
@@ -68,6 +69,7 @@ export const DEFAULTS: LearningValueMap = {
   think: true,
   review: true,
   ahead: true,
+  autoLink: true,
   afterRead: false,
   offerCards: true,
   cardCount: "standard",
@@ -164,6 +166,16 @@ export const LEARNING_OPTIONS: readonly LearningOptionDef[] = [
     note: "你还在看这节时先写下一节；关了就点「生成下一节」才写",
     kind: "toggle",
     default: DEFAULTS.ahead,
+    roles: [],
+  },
+  {
+    key: "autoLink",
+    step: "canvas-link",
+    group: "讲课",
+    title: "学根自己连线",
+    note: "画布上长出新卡时，看它和前面哪张有关，有就连一条线；关了就不再连，已经连的留着",
+    kind: "toggle",
+    default: DEFAULTS.autoLink,
     roles: [],
   },
   {

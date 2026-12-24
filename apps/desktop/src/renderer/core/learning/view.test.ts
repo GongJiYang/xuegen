@@ -14,6 +14,7 @@ describe("learningGroups", () => {
       "think",
       "review",
       "ahead",
+      "autoLink",
     ]);
     const depth = groups[0]?.rows[0];
     expect(depth).toMatchObject({
@@ -97,6 +98,18 @@ describe("flowLanes", () => {
     });
     const off = flowLanes(normalizeLearning({ think: false })).flatMap((lane) => lane.cells);
     expect(off.find((cell) => cell.id === "canvas-grade")?.off).toBe(true);
+  });
+
+  it("画布连线也靠另问一次，autoLink 关时算关掉", () => {
+    const cells = flowLanes({}).flatMap((lane) => lane.cells);
+    expect(cells.find((cell) => cell.id === "canvas-link")).toMatchObject({
+      name: "画布连线",
+      byName: "另问一次",
+      optionKeys: ["autoLink"],
+      off: false,
+    });
+    const off = flowLanes(normalizeLearning({ autoLink: false })).flatMap((lane) => lane.cells);
+    expect(off.find((cell) => cell.id === "canvas-link")?.off).toBe(true);
   });
 
   it("只关回忆题不算开课关掉；周核实关掉算 off", () => {
