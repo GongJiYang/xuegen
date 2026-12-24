@@ -57,10 +57,10 @@ describe("canvas page model", () => {
       edge("e3", "b", "a", "ai"),
     ]);
     const edges = pageEdges(d);
-    expect(edges.map((entry) => [entry.id, entry.kind, entry.color, entry.label])).toEqual([
-      ["e1", "flow", "2", "flow"],
-      ["link:e2", "link", "2", "user"],
-      ["link:e3", "link", "2", "ai"],
+    expect(edges.map((entry) => [entry.id, entry.kind, entry.color, entry.label, entry.ai])).toEqual([
+      ["e1", "flow", "2", "flow", false],
+      ["link:e2", "link", "2", "user", false],
+      ["link:e3", "link", "2", "ai", true],
     ]);
     expect(pageLinks(d).map((link) => [link.id, link.from, link.to])).toEqual([
       ["e2", "a", "b"],

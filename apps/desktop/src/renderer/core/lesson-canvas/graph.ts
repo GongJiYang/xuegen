@@ -18,6 +18,7 @@ export interface CanvasEdgeView {
   paragraph: number | null;
   color: CanvasColor | null;
   label: string;
+  ai: boolean;
 }
 
 export interface CanvasOpenParagraph {
@@ -166,6 +167,7 @@ function buildEdges(
       paragraph: null,
       color: color(to),
       label: "",
+      ai: false,
     });
   }
   if (input.root !== null) {
@@ -179,6 +181,7 @@ function buildEdges(
         paragraph: null,
         color: color(to),
         label: "",
+        ai: false,
       });
     }
   }
@@ -196,6 +199,7 @@ function buildEdges(
         paragraph,
         color: color(to),
         label: "",
+        ai: false,
       });
     }
     for (const question of input.questions) {
@@ -209,6 +213,7 @@ function buildEdges(
         paragraph: null,
         color: color(to),
         label: "",
+        ai: false,
       });
     }
   }
@@ -225,6 +230,7 @@ function buildEdges(
       paragraph: node.note.paragraph,
       color: color(node.id),
       label: "",
+      ai: false,
     });
   }
   for (const link of input.state.links) {
@@ -237,6 +243,7 @@ function buildEdges(
       paragraph: null,
       color: link.color,
       label: link.label,
+      ai: false,
     });
   }
   return edges;

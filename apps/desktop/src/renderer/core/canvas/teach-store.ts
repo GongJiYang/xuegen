@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { CanvasTeachAction, CanvasTeachReply, CanvasTeachRequest } from "@shared/canvas-teach.js";
 import * as client from "../client.js";
+import { startLink } from "./link-store.js";
 
 export const TEACH_SKELETON_WRITE_DELAY_MS = 10000;
 
@@ -187,6 +188,9 @@ function handleNextReply(key: string, reply: CanvasTeachReply, skeleton: boolean
         materialId: current.materialId,
         sectionId: current.sectionId,
       });
+    }
+    if (reply.nodeId !== undefined) {
+      startLink({ canvasId: current.canvasId, nodeId: reply.nodeId });
     }
     return;
   }

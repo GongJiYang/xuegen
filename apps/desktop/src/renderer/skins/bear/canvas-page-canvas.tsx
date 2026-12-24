@@ -138,7 +138,7 @@ export function CanvasPageCanvas({
     viewportRef,
   });
 
-  const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop } =
+  const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView } =
     useCanvasPageAskWiring({
       canvasId,
       doc,
@@ -149,6 +149,7 @@ export function CanvasPageCanvas({
       reload,
       selected,
       setSelected,
+      setSelectedLink,
       learningId: learning.learningId,
       recordLearned: learning.recordLearned,
       displayView,
@@ -171,7 +172,7 @@ export function CanvasPageCanvas({
     sizes,
     links,
     dispatch,
-    setSelectedLink,
+    setSelectedLink: linkView.selectLink,
     nextLinkId: randomEdgeId,
     autoSelectLink: false,
   });
@@ -242,6 +243,9 @@ export function CanvasPageCanvas({
         ask={ask}
         onRevealBlock={revealAnswerBlock}
         onLearn={learning.recordLearned}
+        aiLinks={linkView.aiLinks}
+        freshEdges={linkView.freshEdges}
+        onSelectLink={linkView.selectLink}
       />
       <CanvasPageHud
         title={title}
@@ -268,7 +272,7 @@ export function CanvasPageCanvas({
         selected={selected}
         setSelected={setSelected}
         selectedLink={selectedLink}
-        setSelectedLink={setSelectedLink}
+        setSelectedLink={linkView.selectLink}
         positions={positions}
         sizes={sizes}
         view={displayView}
@@ -276,6 +280,10 @@ export function CanvasPageCanvas({
         dispatch={dispatch}
         onRemoveNode={removeNode}
         onFocusCard={focusCard}
+        linkOrigin={linkView.linkOrigin}
+        onRemoveLink={linkView.removeLink}
+        onRevealLinkNode={linkView.revealLinkNode}
+        visibleInsets={visibleInsets}
         dialog={material.dialog}
         closeDialog={material.closeDialog}
         placePicks={material.placePicks}

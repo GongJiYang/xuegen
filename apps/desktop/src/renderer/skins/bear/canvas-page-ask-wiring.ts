@@ -10,6 +10,7 @@ import { useCanvasPageAsk, type CanvasPageAsk } from "./canvas-page-ask.js";
 import { useCanvasPageQuoteNote } from "./canvas-page-quote-note.js";
 import { useCanvasPageInteraction, type CanvasPageInteraction } from "./canvas-page-interaction.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
+import { useCanvasPageLinks, type CanvasPageLinks } from "./canvas-page-links.js";
 
 export interface CanvasPageAskWiring {
   ask: CanvasPageAsk;
@@ -19,6 +20,7 @@ export interface CanvasPageAskWiring {
   onFocus: CanvasPageInteraction["onFocus"];
   onEditNote: CanvasPageInteraction["onEditNote"];
   expandStackTop: CanvasPageInteraction["expandStackTop"];
+  linkView: CanvasPageLinks;
 }
 
 export function useCanvasPageAskWiring({
@@ -31,6 +33,7 @@ export function useCanvasPageAskWiring({
   reload,
   selected,
   setSelected,
+  setSelectedLink,
   learningId,
   recordLearned,
   displayView,
@@ -53,6 +56,7 @@ export function useCanvasPageAskWiring({
   reload: () => void;
   selected: string | null;
   setSelected: (id: string | null) => void;
+  setSelectedLink: (id: string | null) => void;
   learningId: string | null;
   recordLearned: (id: string) => void;
   displayView: CanvasView;
@@ -101,5 +105,21 @@ export function useCanvasPageAskWiring({
     moveNode,
     stackActions,
   });
-  return { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop };
+  const linkView = useCanvasPageLinks({
+    canvasId,
+    doc,
+    sizes,
+    viewportRef,
+    live,
+    setView,
+    visibleInsets,
+    setSelected,
+    setSelectedLink,
+    apply: applyPatch,
+    dispatch,
+    showToast,
+    clearToast,
+    reload,
+  });
+  return { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView };
 }

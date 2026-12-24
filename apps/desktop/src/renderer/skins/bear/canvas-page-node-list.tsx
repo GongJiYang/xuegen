@@ -8,6 +8,8 @@ import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { farOverlayForNode } from "../../core/canvas/page-far.js";
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { LessonCardMeta, SectionProgress } from "../../core/canvas/teach-view.js";
+import type { AiLinkInfo } from "../../core/canvas/link-view.js";
+import { sameMeta, sameProgress, stableLink } from "./canvas-page-node-cache.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import { MaterialPlaceholderCard } from "./canvas-material-parts.js";
 import type { MaterialListStore, MaterialListUiState } from "./material-sections.js";
@@ -59,28 +61,6 @@ function advanceZ(prev: ZState, orderedIds: readonly string[]): ZState {
   return { map, order: [...orderedIds], max };
 }
 
-function sameProgress(
-  left: Readonly<Record<string, SectionProgress>>,
-  right: Readonly<Record<string, SectionProgress>>,
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
-  return (
-    left.isNewest === right.isNewest &&
-    left.sectionDone === right.sectionDone &&
-    left.sectionTitle === right.sectionTitle &&
-    left.total === right.total &&
-    left.materialFile === right.materialFile &&
-    left.materialId === right.materialId &&
-    left.sectionId === right.sectionId &&
-    left.pagesLabel === right.pagesLabel &&
-    left.materialKind === right.materialKind &&
-    left.tone === right.tone
-  );
-}
-
 export function CanvasPageNodeList({
   nodes,
   sizes,
@@ -113,6 +93,9 @@ export function CanvasPageNodeList({
   answerSkeletons,
   onRetryAnswer,
   onDismissAnswer,
+  aiLinks,
+  freshEdges,
+  onSelectLink,
 }: {
   nodes: readonly CanvasPageNode[];
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -145,6 +128,9 @@ export function CanvasPageNodeList({
   answerSkeletons: readonly AnswerSkeletonView[];
   onRetryAnswer: (key: string) => void;
   onDismissAnswer: (key: string) => void;
+  aiLinks: ReadonlyMap<string, AiLinkInfo>;
+  freshEdges: ReadonlySet<string>;
+  onSelectLink: (linkId: string, nodeId: string) => void;
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
   const [domOrder, setDomOrder] = useState<string[]>(() => ids);
@@ -160,6 +146,7 @@ export function CanvasPageNodeList({
   );
   const progressCache = useRef(new Map<string, Readonly<Record<string, SectionProgress>>>());
   const metaCache = useRef(new Map<string, LessonCardMeta>());
+  const linkCache = useRef(new Map<string, AiLinkInfo>());
   const present = new Set(ids);
   const kept = domOrder.filter((id) => present.has(id));
   const keptSet = new Set(kept);
@@ -198,6 +185,7 @@ export function CanvasPageNodeList({
           if (cached !== undefined && sameMeta(cached, nextMeta)) meta = cached;
           else metaCache.current.set(entry.id, nextMeta);
         }
+        const link = stableLink(linkCache.current, entry.id, aiLinks.get(entry.id));
         const pendingNext =
           meta === undefined
             ? false
@@ -256,6 +244,9 @@ export function CanvasPageNodeList({
             onRevealBlock={onRevealBlock}
             onLearn={onLearn}
             listStore={listStore}
+            link={link}
+            linkFresh={link !== undefined && freshEdges.has(link.edgeId)}
+            onSelectLink={onSelectLink}
           />
         );
       })}

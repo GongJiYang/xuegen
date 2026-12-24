@@ -1,9 +1,12 @@
 import { useMemo, type CSSProperties, type JSX } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { edgeMidpoint } from "../../core/lesson-canvas/edges.js";
 import type { CanvasEdgeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { drawEdges } from "./canvas-view-parts.js";
+
+const EMPTY_FRESH: ReadonlySet<string> = new Set();
 
 export interface CanvasEdgesProps {
   edges: readonly CanvasEdgeView[];
@@ -11,12 +14,20 @@ export interface CanvasEdgesProps {
   sizes: ReadonlyMap<string, CanvasSize>;
   paragraphTops: ReadonlyMap<string, readonly number[]>;
   selectedLink: string | null;
+  onSelectLink?: ((id: string) => void) | undefined;
+  freshEdges?: ReadonlySet<string> | undefined;
+}
+
+function linkIdOf(edgeId: string): string {
+  return edgeId.startsWith("link:") ? edgeId.slice("link:".length) : edgeId;
 }
 
 function linkTags(
   edges: readonly CanvasEdgeView[],
   pointOf: (id: string) => CanvasPoint | undefined,
   sizes: ReadonlyMap<string, CanvasSize>,
+  onSelectLink: ((id: string) => void) | undefined,
+  freshEdges: ReadonlySet<string>,
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
   for (const edge of edges) {
@@ -35,6 +46,29 @@ function linkTags(
       edge.color === null
         ? { left: mid.x, top: mid.y }
         : ({ left: mid.x, top: mid.y, "--nc": `var(--canvas-${edge.color})` } as CSSProperties);
+    if (edge.ai) {
+      const linkId = linkIdOf(edge.id);
+      out.push(
+        <button
+          key={`${edge.id}:label`}
+          type="button"
+          className="bear-canvas-edge-tag bear-canvas-ai-tag"
+          data-edge-id={edge.id}
+          data-link-id={linkId}
+          data-fresh={freshEdges.has(linkId) ? "" : undefined}
+          aria-label={canvasStrings.linkTagLabel(edge.label)}
+          style={style}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectLink?.(linkId);
+          }}
+        >
+          <span className="bear-canvas-ai-star" aria-hidden="true">✦</span>
+          {edge.label}
+        </button>,
+      );
+      continue;
+    }
     out.push(
       <span
         key={`${edge.id}:label`}
@@ -55,12 +89,17 @@ export function CanvasEdges({
   sizes,
   paragraphTops,
   selectedLink,
+  onSelectLink,
+  freshEdges = EMPTY_FRESH,
 }: CanvasEdgesProps): JSX.Element {
   const paths = useMemo(
-    () => drawEdges(edges, pointOf, sizes, paragraphTops, selectedLink),
-    [edges, pointOf, sizes, paragraphTops, selectedLink],
+    () => drawEdges(edges, pointOf, sizes, paragraphTops, selectedLink, freshEdges),
+    [edges, pointOf, sizes, paragraphTops, selectedLink, freshEdges],
   );
-  const tags = useMemo(() => linkTags(edges, pointOf, sizes), [edges, pointOf, sizes]);
+  const tags = useMemo(
+    () => linkTags(edges, pointOf, sizes, onSelectLink, freshEdges),
+    [edges, pointOf, sizes, onSelectLink, freshEdges],
+  );
   return (
     <>
       <svg className="bear-canvas-edges" aria-hidden="true">

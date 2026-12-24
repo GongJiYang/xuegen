@@ -146,16 +146,20 @@ order: 41
 
 ## 学根自己连线
 
-**在哪、怎么用**：画布上长出一张讲解卡或回答卡后，学根单独问一次模型：它和画布上前面哪张卡有值得点破的关系。有就在画布文件里加一条 `by: "ai"` 的线，带短标签和理由；没有就什么也不做。学习设定「学根自己连线」（`autoLink`，默认开）在「流程与设定」里关；关了就不再发起连线请求，已经连的线留着。界面怎么展示、怎么点，留给界面部分补。
+**在哪、怎么用**：画布上长出一张讲解卡或回答卡后，学根单独问一次模型：它和画布上前面哪张卡有值得点破的关系。有就在画布文件里加一条 `by: "ai"` 的线，带短标签和理由；没有就什么也不做。讲解卡讲出来、回答卡答出来以后都会发一次 `canvas-link`（讲课先发 `prepare` 再发连线），同一张画布上的同一张卡只发一次，失败也不提示、不重发。学习设定「学根自己连线」（`autoLink`，默认开）在「流程与设定」里关；关了就不再发起连线请求，已经连的线留着。
+
+**画布上怎么看**：学根连的线是紫色（文件里 `color: "6"`，线宽 2px），线上是带「✦」的圆角标签（`aria-label` 是「学根连的线：<标签>」），自己连的线样式不变。点标签或点线选中这条线，不显示改颜色 / 改字的工具条，改在线的中点上方显示理由小卡（宽 320px）：标题行是「✦ <标签>」，下面是 Markdown 写的理由，底下左边是「去看《另一张的标题》」，右边是「删掉这条线」。理由小卡整张夹在可见区里（顶部让开标题和工具条，底部让开输入框，左右留 16），跟着平移缩放走；按 Esc 或点空白关掉，打开时不抢输入框的焦点。另一张：从卡片小标点进来时是那张卡的对面，从线上的标签或线点进来时是旧的那张（`fromNode`）；标题超过 12 字截断加「…」，全名放在按钮的 `title` 里。点「去看」按可见区把那张卡挪进视野并选中它，小卡关掉；「正在学的那张」不变，所以「↩ 回到 …」照旧能带回来。点「删掉这条线」或选中后按 Delete / Backspace 删线，底部提示「线删掉了 · 撤销」，撤销把原来那条线原样加回来（id、标签、理由、颜色都在）。讲解卡和回答卡的标题栏右侧有卡片小标「✦ <标签>」，有 `ai` 线时两端都显示，多条时显示最新一条（按 `xuegen.at`）后面加「等 n 条」，`title` 是「和《另一张的标题》有关」；点小标选中那条线，不拖动卡片、不触发双击放大，标题栏高度不变。新线刚收到时线和标签、卡片小标用 `var(--dur-3)` 淡入一次，不挪画布、不弹提示、不改选中；重开画布不再播，系统设了「减少动态效果」时直接出现。远看时 `ai` 标签的字号、行高、内边距和边框乘 `var(--far-k)`，屏幕上还是 12px，点它照样能看理由；缩到很小（`data-far-tiny`）只留线、标签隐藏，卡片小标跟着标题栏一起隐藏。
 
 **会发生什么**：讲解卡只和前面别的卡比，同一份资料、同一小节的讲解卡之间不连；回答卡不和它往上追到的那张卡、中间各张、以及同一张最上面的卡下面的别的回答卡连。已经和新卡有线的卡、已经和新卡这一组（讲解卡看同资料同小节，回答卡看同一张最上面的卡下面的所有回答卡）有 `ai` 线的卡都不在候选里。新卡这一组已经有 2 条终点在这一组里（`toNode` 是这一组的卡）的 `ai` 线时就不再连，别的小节连出去、终点在外面的不算。候选里只放全文，总长超过 24000 字时从最旧的开始改成「《标题》：小结」，还放不下就丢掉最旧的。模型回来的 `strength` 不到 5 或 `to` 为空就不连；`to` 不是候选编号、标签不到 2 字、理由为空会带原因重试一次；标签去掉首尾引号和句末标点后超过 12 字会重试；理由里提「新卡」「这张卡」或编号会带原因重试一次，重试还这样就收下。理由会规整公式和代码，超过 160 字裁到整句。写之前重读画布，两张卡都还在、旧卡重新算仍在候选里才写。同一时刻只跑一个连线请求。
 
 **规则与限制**：
 - 只在画布文件里加一条 `by: "ai"` 的线（`color: "6"`，`xuegen.why` 是理由，`xuegen.at` 是时间）；不写库外文件，不改课程页。
+- 同一张画布上的同一张卡只发一次 `canvas-link`，成功、没有连、失败都算发过；界面没有等待状态，失败不提示。
 - 删掉这条线后不会再自动连（同一张卡只在新卡出来时问一次）。
 - 关掉「学根自己连线」后，已经连的线留着，新卡不再连。
+- 连线回复带回 `edgeId` 时只让当前这张画布重读，别的画布不动。
 
-**背后是谁**：后端 [agent/canvas-link/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-link/README.md)、[shared/canvas-link.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-link.ts)、[shared/learning-flow/learning-options.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/learning-flow/learning-options.ts)；消息 `canvas-link` / `canvas-link-reply`。
+**背后是谁**：界面 [bear/canvas-edges.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-edges.tsx)、[bear/canvas-card-link.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-card-link.tsx)、[bear/canvas-link-why.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-link-why.tsx)、[bear/canvas-page-links.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-links.ts)、[bear/canvas-page-tools.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/canvas-page-tools.tsx)；逻辑 [core/canvas/link-store.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/link-store.ts)、[core/canvas/link-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/canvas/link-view.ts)；后端 [agent/canvas-link/](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/canvas-link/README.md)、[shared/canvas-link.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/canvas-link.ts)、[shared/learning-flow/learning-options.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/learning-flow/learning-options.ts)；消息 `canvas-link` / `canvas-link-reply`。
 **相关**：[点小节就讲](#点小节就讲) · [在卡上提问](#在卡上提问) · [流程与设定](/settings#流程与设定)
 
 ## 回到原处

@@ -295,3 +295,65 @@ describe("canvas page ask, answer, grade and back rules", () => {
     expect(CSS).toContain(".bear-answer-paras {\n  visibility: hidden;\n}");
   });
 });
+
+describe("canvas page ai link visual rules", () => {
+  it("draws ai edges at 2px with their nc color and keeps user labels unchanged", () => {
+    const ai = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-edge[data-ai]';
+    expect(decl(ai, "stroke-width")).toBe("2");
+    expect(CSS).toContain("bear-canvas-edge[data-ai]");
+    expect(CSS).not.toContain(".bear-canvas-edge-label[data-ai]");
+  });
+
+  it("styles ai labels as clickable pills with nc border, tinted background and hover", () => {
+    const tag = '[data-skin="bear"] .bear-canvas-ai-tag';
+    expect(decl(tag, "pointer-events")).toBe("auto");
+    expect(decl(tag, "border-radius")).toBe("var(--r-pill)");
+    expect(decl(tag, "border")).toBe("1px solid var(--nc)");
+    expect(decl(tag, "background")).toBe("color-mix(in srgb, var(--nc) 14%, var(--pane))");
+    expect(decl(tag, "color")).toBe("var(--ink)");
+    expect(decl(tag, "padding")).toBe("2px 10px");
+    const hover = '[data-skin="bear"] button.bear-canvas-ai-tag:not(:disabled):hover';
+    expect(decl(hover, "background")).toBe("color-mix(in srgb, var(--nc) 24%, var(--pane))");
+    expect(decl(tag, "font-size")).toBe("var(--fs-1)");
+    expect(decl(tag, "line-height")).toBe("var(--lh-1)");
+  });
+
+  it("scales ai labels with far-k and hides them at tiny far scales", () => {
+    const prefix = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far]';
+    const tag = `${prefix} .bear-canvas-ai-tag`;
+    expect(decl(tag, "font-size")).toBe("calc(var(--fs-1) * var(--far-k))");
+    expect(decl(tag, "line-height")).toBe("calc(var(--lh-1) * var(--far-k))");
+    expect(decl(tag, "padding")).toBe("calc(2px * var(--far-k)) calc(10px * var(--far-k))");
+    expect(decl(tag, "border-width")).toBe("calc(1px * var(--far-k))");
+    const tiny = '[data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far][data-far-tiny]';
+    expect(decl(`${tiny} .bear-canvas-ai-tag`, "display")).toBe("none");
+  });
+
+  it("styles the card link badge on the right with a purple star and ellipsis", () => {
+    const badge = '[data-skin="bear"] .bear-card-link';
+    expect(decl(badge, "margin-left")).toBe("auto");
+    expect(decl(badge, "max-width")).toBe("60%");
+    expect(decl(badge, "font-size")).toBe("var(--fs-1)");
+    expect(decl(badge, "line-height")).toBe("var(--lh-1)");
+    expect(decl(badge, "color")).toBe("var(--ink)");
+    expect(decl('[data-skin="bear"] .bear-card-link-star', "color")).toBe("var(--canvas-6)");
+    expect(decl('[data-skin="bear"] .bear-card-link-text', "text-overflow")).toBe("ellipsis");
+    expect(decl('[data-skin="bear"] .bear-card-link-text', "overflow")).toBe("hidden");
+  });
+
+  it("styles the why card 320px wide with a 600 14px title and 14px markdown body", () => {
+    const card = '[data-skin="bear"] .bear-canvas-why';
+    expect(decl(card, "width")).toBe("320px");
+    const head = '[data-skin="bear"] .bear-canvas-why-head';
+    expect(decl(head, "font-size")).toBe("var(--fs-2)");
+    expect(decl(head, "font-weight")).toBe("600");
+    const body = '[data-skin="bear"] .bear-canvas-why-body';
+    expect(decl(body, "font-size")).toBe("var(--fs-2)");
+    expect(ruleBody('[data-skin="bear"] .bear-canvas-why-actions')).toContain("display: flex");
+  });
+
+  it("fades a fresh ai line, label and card badge once with dur-3", () => {
+    expect(CSS).toContain("animation: bear-fade var(--dur-3) var(--ease-out) both");
+    expect(CSS).toContain('[data-fresh]');
+  });
+});

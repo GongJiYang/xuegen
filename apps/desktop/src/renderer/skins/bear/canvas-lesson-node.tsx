@@ -3,11 +3,13 @@ import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { lessonFarSummary } from "../../core/canvas/far-view.js";
+import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import type { LessonCardData, LessonCardMeta } from "../../core/canvas/teach-view.js";
 import type { TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 import { CanvasFarCard } from "./canvas-far-card.js";
 import { CanvasThinkAnswer } from "./canvas-think-answer.js";
 import { NodeFrame } from "./canvas-nodes.js";
+import { CardLinkBadge } from "./canvas-card-link.js";
 import { Markdown } from "./content.js";
 
 export interface LessonNodeProps {
@@ -26,6 +28,9 @@ export interface LessonNodeProps {
   onNext: (materialId: string, sectionId: string) => void;
   onRevealBlock?: ((nodeId: string) => void) | undefined;
   onLearn?: ((nodeId: string) => void) | undefined;
+  link?: AiLinkInfo | undefined;
+  linkFresh?: boolean | undefined;
+  onSelectLink?: ((linkId: string, nodeId: string) => void) | undefined;
 }
 
 function LessonNodeView({
@@ -44,6 +49,9 @@ function LessonNodeView({
   onNext,
   onRevealBlock,
   onLearn,
+  link,
+  linkFresh,
+  onSelectLink,
 }: LessonNodeProps): JSX.Element {
   const card = data.card;
   const total = meta.total;
@@ -59,9 +67,18 @@ function LessonNodeView({
       selected={selected}
       title={far ? canvasStrings.zoomCardTitle : undefined}
       head={
-        <span className="bear-lesson-label">
-          {canvasStrings.teachCardHead(meta.sectionTitle, card.n, total)}
-        </span>
+        <>
+          <span className="bear-lesson-label">
+            {canvasStrings.teachCardHead(meta.sectionTitle, card.n, total)}
+          </span>
+          {link !== undefined && (
+            <CardLinkBadge
+              link={link}
+              fresh={linkFresh}
+              onSelect={() => onSelectLink?.(link.edgeId, node.id)}
+            />
+          )}
+        </>
       }
     >
       <div className="bear-lesson">
@@ -152,6 +169,8 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
   if (left.onOpen !== right.onOpen || left.onNext !== right.onNext) return false;
   if (left.onRevealBlock !== right.onRevealBlock) return false;
   if (left.onLearn !== right.onLearn) return false;
+  if (left.link !== right.link || left.linkFresh !== right.linkFresh) return false;
+  if (left.onSelectLink !== right.onSelectLink) return false;
   return (
     left.meta.isNewest === right.meta.isNewest &&
     left.meta.tone === right.meta.tone &&

@@ -4,6 +4,7 @@ import { answerXuegenFrom } from "@shared/canvas-ask.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import { pageNoteOf } from "../../core/canvas/page-model.js";
+import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { stackCapsuleScale } from "../../core/canvas/stack.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import {
@@ -51,6 +52,9 @@ export interface CanvasPageCardProps {
   onRevealBlock?: ((nodeId: string) => void) | undefined;
   onLearn?: ((nodeId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
+  link?: AiLinkInfo | undefined;
+  linkFresh?: boolean | undefined;
+  onSelectLink?: ((linkId: string, nodeId: string) => void) | undefined;
 }
 
 function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
@@ -100,6 +104,9 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   onRevealBlock,
   onLearn,
   listStore,
+  link,
+  linkFresh,
+  onSelectLink,
 }: CanvasPageCardProps): JSX.Element {
   const note = pageNoteOf(node);
   const lesson = lessonCardOf(node);
@@ -155,6 +162,9 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onNext={onNextCard}
             onRevealBlock={onRevealBlock}
             onLearn={onLearn}
+            link={link}
+            linkFresh={linkFresh}
+            onSelectLink={onSelectLink}
           />
         ) : answer !== null ? (
           <AnswerNode
@@ -166,6 +176,9 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             farTitleLines={farTitleLines}
             farTitleSmall={farTitleSmall}
             farSummaryLines={farBodyLines}
+            link={link}
+            linkFresh={linkFresh}
+            onSelectLink={onSelectLink}
           />
         ) : (
           <ReadOnlyNode node={node} color={color} selected={selected} far={far} />
@@ -225,5 +238,7 @@ function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: CanvasPageCa
   if (left.onNextCard !== right.onNextCard) return false;
   if (left.onRevealBlock !== right.onRevealBlock) return false;
   if (left.onLearn !== right.onLearn) return false;
+  if (left.link !== right.link || left.linkFresh !== right.linkFresh) return false;
+  if (left.onSelectLink !== right.onSelectLink) return false;
   return true;
 }

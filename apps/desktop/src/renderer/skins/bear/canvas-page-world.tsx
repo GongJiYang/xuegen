@@ -3,6 +3,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasEdgeView } from "../../core/lesson-canvas/graph.js";
+import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { CanvasPageNodeList } from "./canvas-page-node-list.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
@@ -38,6 +39,9 @@ export function CanvasPageWorld({
   ask,
   onRevealBlock,
   onLearn,
+  aiLinks,
+  freshEdges,
+  onSelectLink,
 }: {
   worldRef: Ref<HTMLDivElement>;
   edges: readonly CanvasEdgeView[];
@@ -65,6 +69,9 @@ export function CanvasPageWorld({
   ask: CanvasPageAsk;
   onRevealBlock?: ((nodeId: string) => void) | undefined;
   onLearn?: ((nodeId: string) => void) | undefined;
+  aiLinks: ReadonlyMap<string, AiLinkInfo>;
+  freshEdges: ReadonlySet<string>;
+  onSelectLink: (linkId: string, originNodeId?: string | null) => void;
 }): JSX.Element {
   const visibleEdges = useMemo(
     () =>
@@ -81,6 +88,8 @@ export function CanvasPageWorld({
         sizes={sizes}
         paragraphTops={paragraphTops}
         selectedLink={selectedLink}
+        onSelectLink={(linkId) => onSelectLink(linkId)}
+        freshEdges={freshEdges}
       />
       <CanvasPageNodeList
         nodes={nodes}
@@ -114,6 +123,9 @@ export function CanvasPageWorld({
         answerSkeletons={ask.answerSkeletons}
         onRetryAnswer={ask.onRetryAnswer}
         onDismissAnswer={ask.onDismissAnswer}
+        aiLinks={aiLinks}
+        freshEdges={freshEdges}
+        onSelectLink={onSelectLink}
       />
     </div>
   );

@@ -4,7 +4,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasState } from "@shared/lesson-canvas.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { CanvasPageTools } from "./canvas-page-tools.js";
 import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
@@ -43,6 +43,10 @@ export function CanvasPageLayers({
   dispatch,
   onRemoveNode,
   onFocusCard,
+  linkOrigin,
+  onRemoveLink,
+  onRevealLinkNode,
+  visibleInsets,
   dialog,
   closeDialog,
   placePicks,
@@ -77,6 +81,10 @@ export function CanvasPageLayers({
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
+  linkOrigin: string | null;
+  onRemoveLink: (id: string) => void;
+  onRevealLinkNode: (id: string) => void;
+  visibleInsets: CanvasInsets;
   dialog: MaterialDialogKind;
   closeDialog: () => void;
   placePicks: (picks: MaterialPick[]) => void;
@@ -123,6 +131,10 @@ export function CanvasPageLayers({
         dispatch={dispatch}
         onRemoveNode={onRemoveNode}
         onFocusCard={onFocusCard}
+        linkOrigin={linkOrigin}
+        onRemoveLink={onRemoveLink}
+        onRevealLinkNode={onRevealLinkNode}
+        visibleInsets={visibleInsets}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />}
