@@ -19,6 +19,7 @@ export function cardTitleForAsk(node: CanvasDocNode): string | null {
   if (lesson !== null) return lesson.card.title;
   const answer = answerNodeOf(node);
   if (answer !== null) return answer.answer.title;
+  if (node.xuegen.kind === "concept" && typeof node.xuegen.title === "string") return node.xuegen.title;
   const material = materialOf(node);
   if (material !== null) return material.title;
   if (node.xuegen.kind === "note") {

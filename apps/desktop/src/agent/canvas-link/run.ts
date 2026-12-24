@@ -4,6 +4,7 @@ import { AI_LINK_COLOR } from "../../shared/canvas-link.js";
 import { learningValue } from "../../shared/learning-flow/settings.js";
 import { completeValidated } from "../canvas/limit.js";
 import { uniqueId } from "../canvas/nodes.js";
+import { isCardKind } from "../../shared/canvas-concept.js";
 import { linkCandidates } from "./candidates.js";
 import type { CanvasLinkDeps } from "./deps.js";
 import { parseLinkResult } from "./parse.js";
@@ -40,7 +41,7 @@ async function runOnce(
     const doc = deps.readDoc(request.canvasId);
     const node = doc.nodes.find((item) => item.id === request.nodeId);
     if (node === undefined) return okReply(request, null);
-    if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer") {
+    if (!isCardKind(node.xuegen.kind)) {
       return okReply(request, null);
     }
     const candidates = linkCandidates(doc, node);
@@ -58,7 +59,7 @@ async function runOnce(
     const latestNew = latest.nodes.find((item) => item.id === request.nodeId);
     const latestOld = latest.nodes.find((item) => item.id === chosen.id);
     if (latestNew === undefined || latestOld === undefined) return okReply(request, null);
-    if (latestNew.xuegen.kind !== "card" && latestNew.xuegen.kind !== "answer") {
+    if (!isCardKind(latestNew.xuegen.kind)) {
       return okReply(request, null);
     }
     const latestCandidates = linkCandidates(latest, latestNew);

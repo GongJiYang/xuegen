@@ -5,6 +5,7 @@ import {
   CANVAS_TITLE_LIMIT,
   cloneValue,
   emptyRest,
+  sameValue,
   type CanvasDoc,
   type CanvasPatch,
 } from "./canvas-doc-types.js";
@@ -127,6 +128,17 @@ export function applyCanvasPatch(
   if (patch.subject !== undefined && patch.subject !== w.xuegen.subject) {
     editXuegen(w).subject = patch.subject;
     w.changed = true;
+  }
+  if (patch.placed !== undefined) {
+    const current = Array.isArray(w.xuegen.placed) ? w.xuegen.placed : [];
+    const merged = [...current];
+    for (const path of patch.placed) {
+      if (!merged.includes(path)) merged.push(path);
+    }
+    if (!Array.isArray(w.xuegen.placed) || !sameValue(current, merged)) {
+      editXuegen(w).placed = merged;
+      w.changed = true;
+    }
   }
   const rawCount = w.order.filter((entry) => entry.kind === "raw").length;
   if (w.nodes.length + rawCount > CANVAS_NODE_LIMIT) {

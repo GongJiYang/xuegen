@@ -95,6 +95,34 @@ describe("card push", () => {
     ]);
   });
 
+  it("never moves cards for concept height changes", () => {
+    const collapsed: CanvasDocNode = {
+      id: "k1",
+      type: "file",
+      file: "wiki/knowledge/concepts/demo/k1.md",
+      x: 0,
+      y: 0,
+      width: 480,
+      height: 260,
+      xuegen: {
+        kind: "concept",
+        path: "wiki/knowledge/concepts/demo/k1.md",
+        title: "k1",
+        summary: "",
+        course: "demo",
+        chapter: null,
+        section: null,
+        pages: null,
+        lesson: null,
+        lessonDate: null,
+      },
+    };
+    const nodes = [collapsed, card("c2", 0, 308, 260)];
+    expect(temporaryCardMoves(nodes, new Map([["k1", { w: 480, h: 600 }]])).size).toBe(0);
+    const openNodes = [{ ...collapsed, xuegen: { ...collapsed.xuegen, open: true } }, card("c2", 0, 308, 260)];
+    expect(temporaryCardMoves(openNodes, new Map([["k1", { w: 480, h: 600 }]])).size).toBe(0);
+  });
+
   it("temporary moves follow measured heights without writing anything", () => {
     const nodes = [
       card("c1", 480, 0, 100),

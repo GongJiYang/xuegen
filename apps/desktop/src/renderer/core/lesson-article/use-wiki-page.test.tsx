@@ -1,4 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { VaultReloadProvider } from "../board/reload-registry.js";
+import { useVaultReloadAll } from "../board/reload-registry.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ data: vi.fn() }));
@@ -56,6 +58,45 @@ describe("useWikiPage", () => {
       resolvers[0]?.({ ok: true, data: { path: "/a.md", title: "甲", markdown: "# 甲\n\n旧的" } });
     });
     expect(result.current).toEqual({ status: "ready", value: { title: "乙", markdown: "新的" } });
+  });
+
+  it("库变化后重读当前页", async () => {
+    let revision = 0;
+    h.data.mockImplementation(() => {
+      revision += 1;
+      return Promise.resolve({
+        ok: true,
+        data: {
+          path: "/wiki/concepts/甲.md",
+          title: revision === 1 ? "甲" : "甲新",
+          markdown: revision === 1 ? "# 甲\n\n旧" : "# 甲新\n\n新",
+        },
+      });
+    });
+    function Harness() {
+      const reload = useVaultReloadAll();
+      return (
+        <button type="button" className="reload" onClick={() => reload()}>
+          reload
+        </button>
+      );
+    }
+    const { result } = renderHook(() => useWikiPage("/wiki/concepts/甲.md"), {
+      wrapper: ({ children }) => (
+        <VaultReloadProvider>
+          {children}
+          <Harness />
+        </VaultReloadProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current?.status).toBe("ready"));
+    expect(result.current).toEqual({ status: "ready", value: { title: "甲", markdown: "旧" } });
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>(".reload")?.click();
+    });
+    await waitFor(() =>
+      expect(result.current).toEqual({ status: "ready", value: { title: "甲新", markdown: "新" } }),
+    );
   });
 
   it("失败转成 error 状态", async () => {

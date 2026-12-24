@@ -321,7 +321,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "update.download":
     case "update.install":
       return true;
-    case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore":
+    case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": case "canvas.fromCourse": case "canvas.fromCoursePreview":
       return isCanvasRequest(value);
     case "canvas.addMaterial": case "material.choices": case "material.open":
       return isMaterialRequest(value);

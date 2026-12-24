@@ -1,5 +1,6 @@
 import type { CanvasDoc, CanvasDocNode } from "../../shared/canvas-doc.js";
 import { LINK_PER_SECTION_MAX } from "../../shared/canvas-link.js";
+import { isCardKind, isCardNode } from "../../shared/canvas-concept.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -30,6 +31,33 @@ function sameCardSection(left: CardSourceKey | null, right: CardSourceKey | null
     left.material === right.material &&
     left.section === right.section
   );
+}
+
+interface ConceptGroupKey {
+  course: string;
+  chapter: string | null;
+}
+
+function conceptGroupOf(node: CanvasDocNode): ConceptGroupKey | null {
+  if (node.xuegen.kind !== "concept") return null;
+  if (typeof node.xuegen.course !== "string" || node.xuegen.course === "") return null;
+  const chapter = typeof node.xuegen.chapter === "string" ? node.xuegen.chapter : null;
+  return { course: node.xuegen.course, chapter };
+}
+
+function sameConceptGroup(left: ConceptGroupKey | null, right: ConceptGroupKey | null): boolean {
+  return left !== null && right !== null && left.course === right.course && left.chapter === right.chapter;
+}
+
+function conceptGroupIds(doc: CanvasDoc, node: CanvasDocNode): Set<string> {
+  const ids = new Set<string>([node.id]);
+  const own = conceptGroupOf(node);
+  if (own === null) return ids;
+  for (const other of doc.nodes) {
+    if (other.xuegen.kind !== "concept") continue;
+    if (sameConceptGroup(own, conceptGroupOf(other))) ids.add(other.id);
+  }
+  return ids;
 }
 
 function cardGroupIds(doc: CanvasDoc, node: CanvasDocNode): Set<string> {
@@ -102,22 +130,34 @@ function hasAiEdgeToGroup(
 }
 
 export function linkCandidates(doc: CanvasDoc, node: CanvasDocNode): CanvasDocNode[] {
-  if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer") return [];
+  if (!isCardKind(node.xuegen.kind)) return [];
   const groupIds =
-    node.xuegen.kind === "card" ? cardGroupIds(doc, node) : answerGroupIds(doc, node);
+    node.xuegen.kind === "card"
+      ? cardGroupIds(doc, node)
+      : node.xuegen.kind === "concept"
+        ? conceptGroupIds(doc, node)
+        : answerGroupIds(doc, node);
   if (groupAiEdgeCount(doc, groupIds) >= LINK_PER_SECTION_MAX) return [];
   const connected = connectedTo(doc, node.id);
   const ownCardSource = node.xuegen.kind === "card" ? cardSourceOf(node) : null;
+  const ownConceptGroup = node.xuegen.kind === "concept" ? conceptGroupOf(node) : null;
   const answerTop = node.xuegen.kind === "answer" ? answerTopId(doc, node) : null;
   const out: CanvasDocNode[] = [];
   for (const candidate of doc.nodes) {
-    if (candidate.xuegen.kind !== "card" && candidate.xuegen.kind !== "answer") continue;
+    if (!isCardNode(candidate)) continue;
     if (candidate.id === node.id) continue;
     if (connected.has(candidate.id)) continue;
     if (node.xuegen.kind === "card") {
       if (
         candidate.xuegen.kind === "card" &&
         sameCardSection(ownCardSource, cardSourceOf(candidate))
+      ) {
+        continue;
+      }
+    } else if (node.xuegen.kind === "concept") {
+      if (
+        candidate.xuegen.kind === "concept" &&
+        sameConceptGroup(ownConceptGroup, conceptGroupOf(candidate))
       ) {
         continue;
       }

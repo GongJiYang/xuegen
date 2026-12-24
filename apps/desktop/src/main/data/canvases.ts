@@ -1,5 +1,6 @@
 import type { DataResponse } from "../../shared/data-protocol.js";
 import type { CanvasRequest } from "../../shared/canvas-doc.js";
+import type { CanvasCourseRequest } from "../../shared/canvas-course.js";
 import { resolveHome } from "../../agent/environment.js";
 import {
   createCanvas,
@@ -12,6 +13,7 @@ import {
 } from "../../agent/canvas-store.js";
 import { readVaultRoot } from "./vault.js";
 import { todayOverride } from "../today.js";
+import { courseCanvasRun } from "./course-canvas.js";
 
 function localDate(now: Date): string {
   const pad = (value: number): string => String(value).padStart(2, "0");
@@ -22,7 +24,18 @@ function todayOf(): string {
   return todayOverride() ?? localDate(new Date());
 }
 
-export function canvasesRun(request: CanvasRequest): DataResponse {
+export function canvasesRun(request: CanvasRequest | CanvasCourseRequest): DataResponse | Promise<DataResponse> {
+  if (request.kind === "canvas.fromCourse" || request.kind === "canvas.fromCoursePreview") {
+    const vault = readVaultRoot();
+    if (!vault) {
+      return {
+        ok: false,
+        code: "vault-missing",
+        error: "未配置知识库：请在终端运行 xuegen 并完成初始化。",
+      };
+    }
+    return courseCanvasRun(request, vault, resolveHome());
+  }
   const vault = readVaultRoot();
   if (!vault) {
     return {
@@ -61,6 +74,8 @@ export function canvasesRun(request: CanvasRequest): DataResponse {
         return { ok: true, data: listTrashedCanvases(home) };
       case "canvas.restore":
         return { ok: true, data: restoreCanvas(vault, home, request.id) };
+      default:
+        return { ok: false, code: "invalid-request", error: "未知的画布请求。" };
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

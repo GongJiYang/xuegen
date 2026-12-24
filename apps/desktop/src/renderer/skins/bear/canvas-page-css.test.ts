@@ -92,6 +92,25 @@ describe("canvas page visual rules", () => {
     expect(decl(link, "stroke")).toBe("var(--nc, var(--gray-8))");
     expect(decl(link, "stroke-width")).toBe("2.5");
   });
+
+  it("keeps a collapsed concept card at 260px and clamps its definition to four lines", () => {
+    const card = '[data-skin="bear"] .bear-node[data-kind="concept"]:not([data-open])';
+    expect(decl(card, "height")).toBe("260px");
+    const def = `${card} .bear-concept-def`;
+    expect(decl(def, "display")).toBe("-webkit-box");
+    expect(decl(def, "-webkit-line-clamp")).toBe("4");
+    expect(decl(def, "overflow")).toBe("hidden");
+  });
+
+  it("lets pill notes fill their slot and keeps their near text left aligned on one line", () => {
+    const pill = '[data-skin="bear"] .bear-node[data-kind="note"][data-shape="pill"]';
+    expect(ruleBody(pill)).not.toContain("width:");
+    const head = `${pill} .bear-node-head`;
+    expect(decl(head, "justify-content")).toBe("flex-end");
+    const text = `${pill} .bear-node-text`;
+    expect(decl(text, "text-align")).toBe("left");
+    expect(decl(text, "white-space")).toBe("nowrap");
+  });
 });
 
 describe("canvas page far zoom rules", () => {

@@ -25,9 +25,10 @@ export function NodeFrame({
   nodeRef,
   tone,
   title,
+  open,
 }: {
   id: string;
-  kind: "card" | "ask" | "question" | "note" | "material" | "answer";
+  kind: "card" | "ask" | "question" | "note" | "material" | "answer" | "concept";
   color: CanvasColor | null;
   shape?: NoteShape;
   selected: boolean;
@@ -36,6 +37,7 @@ export function NodeFrame({
   nodeRef?: Ref<HTMLElement>;
   tone?: SectionTone | undefined;
   title?: string | undefined;
+  open?: boolean | undefined;
 }): JSX.Element {
   return (
     <section
@@ -46,6 +48,7 @@ export function NodeFrame({
       data-shape={shape}
       data-selected={selected ? "" : undefined}
       data-node={id}
+      data-open={open === true ? "" : undefined}
       title={title}
       ref={nodeRef}
     >
@@ -219,6 +222,16 @@ export function NoteNode({
   label?: string;
   far?: boolean;
 }): JSX.Element {
+  const removeButton = (
+    <button
+      type="button"
+      className="bear-node-x"
+      aria-label={canvasStrings.remove}
+      onClick={onRemove}
+    >
+      ×
+    </button>
+  );
   return (
     <NodeFrame
       id={note.id}
@@ -228,28 +241,30 @@ export function NoteNode({
       selected={selected}
       title={far ? canvasStrings.zoomCardTitle : undefined}
       head={
-        <>
-          <span className="bear-node-dot" aria-hidden="true" />
-          <span>{label ?? (note.parent !== null ? canvasStrings.note : canvasStrings.node)}</span>
-          <button
-            type="button"
-            className="bear-node-x"
-            aria-label={canvasStrings.remove}
-            onClick={onRemove}
-          >
-            ×
-          </button>
-        </>
+        note.shape === "pill" ? (
+          removeButton
+        ) : (
+          <>
+            <span className="bear-node-dot" aria-hidden="true" />
+            <span>{label ?? (note.parent !== null ? canvasStrings.note : canvasStrings.node)}</span>
+            {removeButton}
+          </>
+        )
       }
     >
       {note.quote !== null && note.quote !== "" && (
         <blockquote className="bear-node-quote">{note.quote}</blockquote>
       )}
-      {far && <div className="bear-note-far">{note.text}</div>}
+      {far && (
+        <div className="bear-note-far">
+          <span className="bear-note-far-text">{note.text}</span>
+        </div>
+      )}
       <textarea
         className="bear-node-text"
         placeholder={canvasStrings.notePlaceholder}
         rows={1}
+        wrap={note.shape === "pill" ? "off" : undefined}
         value={note.text}
         onChange={(event) => onText(event.target.value)}
         onInput={(event) => {

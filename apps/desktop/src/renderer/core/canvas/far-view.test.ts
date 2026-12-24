@@ -90,6 +90,16 @@ describe("far text fit", () => {
     expect(
       farLessonFit({ cardHeight: 80, cardWidth: 480, scale: 0.3, title: "短标题", summary: "小结" }),
     ).toEqual({ titleLines: 0, titleSmall: true, summaryLines: 0 });
+    expect(
+      farLessonFit({
+        cardHeight: 80,
+        cardWidth: 480,
+        scale: 0.3,
+        title: "短标题",
+        summary: "小结",
+        minTitleLines: 1,
+      }),
+    ).toEqual({ titleLines: 1, titleSmall: true, summaryLines: 0 });
   });
 
   it("drops the title to 13px when it would not fit at the normal far size", () => {

@@ -23,6 +23,7 @@ import type { WhyBadgeRect } from "../../core/canvas/link-view.js";
 import type { CanvasPageBack } from "./canvas-page-learning.js";
 import type { MaterialDialogKind, MaterialPlaceOutcome } from "./canvas-material-add.js";
 import type { MaterialPick } from "./material-dialogs.js";
+import type { RelatedConcept } from "../../core/canvas/concept-view.js";
 
 interface ToastState {
   message: string;
@@ -71,6 +72,8 @@ export function CanvasPageLayers({
   ask,
   createNoteFromQuote,
   onAskBoxHeight,
+  related,
+  onGoRelated,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -112,6 +115,8 @@ export function CanvasPageLayers({
   ask: CanvasPageAsk;
   createNoteFromQuote: (text: string, nodeId: string) => void;
   onAskBoxHeight?: ((height: number) => void) | undefined;
+  related?: readonly RelatedConcept[] | undefined;
+  onGoRelated?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const [toolLayoutVersion, setToolLayoutVersion] = useState(0);
   const onToolPlacementChange = useCallback((): void => {
@@ -150,6 +155,8 @@ export function CanvasPageLayers({
         onRevealLinkNode={onRevealLinkNode}
         visibleInsets={visibleInsets}
         settledView={settledView}
+        related={related}
+        onGoRelated={onGoRelated}
         onPlacementChange={onToolPlacementChange}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}

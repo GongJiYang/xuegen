@@ -18,6 +18,8 @@ import { SubjectChapters } from "./subject-chapters.js";
 import { SubjectConcepts } from "./subject-concepts.js";
 import { SubjectStructureTab } from "./subject-structure-tab.js";
 import { LecturesTab } from "./subject-lectures.js";
+import { SubjectCanvasAction } from "./subject-canvas-action.js";
+import type { CanvasFromCourseResult } from "@shared/canvas-course.js";
 
 type Tab = "chapters" | "concepts" | "structure" | "lectures" | "ask" | "materials";
 
@@ -36,6 +38,8 @@ export interface SubjectPageProps {
   /** 打开时先停在哪个页签（问答会话「知识点表 →」用）。 */
   startTab?: "chapters" | "concepts" | "structure" | "lectures" | "ask" | "materials";
   renderMarkdown(markdown: string): ReactNode;
+  onOpenCanvas?: ((id: string) => void) | undefined;
+  onCanvasPlaced?: ((result: CanvasFromCourseResult) => void) | undefined;
 }
 
 function loadingLine(state: "loading" | "error"): ReactElement {
@@ -242,6 +246,11 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
               {`${subjectStrings.continue} ${course.next.id} →`}
             </button>
           )}
+          <SubjectCanvasAction
+            subjectId={props.subjectId}
+            onOpenCanvas={props.onOpenCanvas}
+            onCanvasPlaced={props.onCanvasPlaced}
+          />
         </header>
         <nav className="bear-tabs bear-sp-tabs" aria-label={props.title}>
           {tabs.map((item) => (

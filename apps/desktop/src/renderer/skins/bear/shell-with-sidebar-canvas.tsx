@@ -11,7 +11,7 @@ import { CanvasPageToast, useCanvasPageToast } from "./canvas-page-parts.js";
 export interface ShellCanvasSidebar {
   canvases: readonly CanvasListItem[];
   canvasId: string | null;
-  onOpenCanvas: (id: string) => void;
+  onOpenCanvas: (id: string, fitAll?: boolean) => void;
   onCreateCanvas: () => void;
   onRenameCanvas: (id: string, title: string) => void;
   onTrashCanvas: (id: string) => void;
@@ -52,19 +52,28 @@ export function useShellCanvas(
   trashCount: number;
   toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
   clearToast: () => void;
+  showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
 } {
   const trash = useCanvasTrash();
   const [canvasId, setCanvasId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [fitRequest, setFitRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const fitNonceRef = useRef(0);
   const creatingRef = useRef(false);
   const { toast, showToast, clearToast } = useCanvasPageToast();
   const { create, trash: trashCanvas, restore, rename, items, status } = canvases;
   const activeId = canvasId ?? (page === "canvas" ? resolveCurrentCanvasId(items) : null);
 
   const openCanvas = useCallback(
-    (id: string): void => {
+    (id: string, fitAll = false): void => {
       writeCurrentCanvasId(id);
       setCanvasId(id);
+      if (fitAll) {
+        fitNonceRef.current += 1;
+        setFitRequest({ id, nonce: fitNonceRef.current });
+      } else {
+        setFitRequest(null);
+      }
       goPage("canvas");
     },
     [goPage],
@@ -141,10 +150,12 @@ export function useShellCanvas(
       itemsLoading: status === "loading",
       autoFocusTitle: focusId !== null && focusId === canvasId,
       onAutoFocusHandled,
+      fitAllRequest: fitRequest,
     },
     trash,
     trashCount: trash.entries.length,
     toast,
     clearToast,
+    showToast,
   };
 }

@@ -457,6 +457,46 @@ test("经符号链接调用 --help 有输出（主模块判定比真实路径）
   }
 });
 
+test("lintTree / lintCanvasFiles：接受带 concept 节点和 xuegen.placed 的画布", async () => {
+  const vault = await makeVault();
+  try {
+    const canvas = {
+      nodes: [
+        {
+          id: "k1",
+          type: "file",
+          file: "wiki/knowledge/concepts/demo/010-alpha.md",
+          x: 0,
+          y: 0,
+          width: 480,
+          height: 200,
+          xuegen: {
+            kind: "concept",
+            path: "wiki/knowledge/concepts/demo/010-alpha.md",
+            title: "甲概念",
+            summary: "定义。",
+            course: "demo-course",
+            chapter: "Ch1",
+            section: "§1.1",
+            pages: "pp.1–2",
+            lesson: "D1",
+            lessonDate: "2026-12-01",
+          },
+        },
+      ],
+      edges: [],
+      xuegen: { version: 1, title: "T", subject: "demo", created: "c", updated: "u", placed: ["wiki/knowledge/concepts/demo/010-alpha.md"] },
+    };
+    await writeFileAt(vault, "wiki/canvases/2026-12-22-01.canvas", `${JSON.stringify(canvas)}\n`);
+    await writeFileAt(vault, "wiki/knowledge/concepts/demo/010-alpha.md", "---\nsources: []\n---\n\n# 甲概念\n\n## Definition\n\n定义。\n");
+    const result = await lint([vault, "--json"]);
+    const problems = JSON.parse(result.stdout).problems;
+    assert.equal(problems.filter((item) => item.path === "wiki/canvases/2026-12-22-01.canvas").length, 0);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
 test("lintTree / lintCanvasFiles：wiki/canvases 只许合规 .canvas 文件，锁与临时文件不报，别的目录 .canvas 不管", async () => {
   const vault = await makeVault();
   try {

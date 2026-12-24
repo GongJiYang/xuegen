@@ -3,6 +3,8 @@ import { CANVAS_COLORS, type CanvasColor, type CanvasNote, type NoteShape } from
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
+import type { RelatedConcept } from "../../core/canvas/concept-view.js";
+import { CanvasRelatedMenu } from "./canvas-related-menu.js";
 
 export interface CanvasNodeToolAnchor {
   left: number;
@@ -22,6 +24,8 @@ export function CanvasNodeTool({
   onAddChild,
   onUnpin,
   onFind,
+  related,
+  onGoRelated,
   anchor,
   boxed = false,
   hidden = false,
@@ -36,6 +40,8 @@ export function CanvasNodeTool({
   onAddChild?: () => void;
   onUnpin?: () => void;
   onFind?: (() => void) | undefined;
+  related?: readonly RelatedConcept[] | undefined;
+  onGoRelated?: ((nodeId: string) => void) | undefined;
   anchor: CanvasNodeToolAnchor;
   boxed?: boolean | undefined;
   hidden?: boolean | undefined;
@@ -108,7 +114,14 @@ export function CanvasNodeTool({
   if ((page || node.kind !== "card") && onRemove !== undefined) {
     const actions: JSX.Element[] = [];
     const findable =
-      node.kind === "card" || node.kind === "answer" || node.kind === "note" || node.kind === "material";
+      node.kind === "card" ||
+      node.kind === "answer" ||
+      node.kind === "concept" ||
+      node.kind === "note" ||
+      node.kind === "material";
+    if (page && related !== undefined && related.length > 0 && onGoRelated !== undefined) {
+      actions.push(<CanvasRelatedMenu key="related" items={related} onGo={onGoRelated} />);
+    }
     if (page && onFind !== undefined && findable) {
       actions.push(
         <button key="find" type="button" className="bear-float-btn" onClick={onFind}>

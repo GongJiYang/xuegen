@@ -40,7 +40,13 @@ function materialCardRects(doc: CanvasDoc, materialId: string, teach: TeachState
 }
 
 function cardInfoOf(node: CanvasDocNode | undefined): { title: string; summary: string } | null {
-  if (node === undefined || node.xuegen.kind !== "card") return null;
+  if (node === undefined) return null;
+  if (node.xuegen.kind === "concept") {
+    if (typeof node.xuegen.title !== "string") return null;
+    const summary = typeof node.xuegen.summary === "string" ? node.xuegen.summary : "";
+    return { title: node.xuegen.title, summary };
+  }
+  if (node.xuegen.kind !== "card") return null;
   const card = node.xuegen.card;
   if (!isRecord(card) || typeof card.title !== "string") return null;
   const summary = typeof node.xuegen.summary === "string" ? node.xuegen.summary : "";
@@ -59,7 +65,7 @@ export function priorCardsFrom(doc: CanvasDoc, state: TeachSectionState): PriorC
 export function otherCardsFrom(doc: CanvasDoc, state: TeachSectionState): PriorCardSummary[] {
   const own = new Set(state.cards);
   return doc.nodes
-    .filter((node) => node.xuegen.kind === "card" && !own.has(node.id))
+    .filter((node) => (node.xuegen.kind === "card" || node.xuegen.kind === "concept") && !own.has(node.id))
     .map((node) => {
       const info = cardInfoOf(node);
       const at = typeof node.xuegen.at === "string" ? node.xuegen.at : "";

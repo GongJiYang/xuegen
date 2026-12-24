@@ -1,5 +1,6 @@
 import type { CanvasDoc, CanvasDocNode } from "../../shared/canvas-doc.js";
 import { answerXuegenFrom } from "../../shared/canvas-ask.js";
+import { isCardNode } from "../../shared/canvas-concept.js";
 
 export interface LinkedCardText {
   title: string;
@@ -19,6 +20,7 @@ export function nodeTitle(node: CanvasDocNode): string {
     const answer = answerXuegenFrom(node.xuegen);
     if (answer !== null) return answer.answer.title;
   }
+  if (node.xuegen.kind === "concept" && typeof node.xuegen.title === "string") return node.xuegen.title;
   if (node.xuegen.kind === "material" && typeof node.xuegen.title === "string") return node.xuegen.title;
   const firstLine = (node.text ?? "").split("\n").find((line) => line.trim() !== "");
   return firstLine?.trim() ?? "卡片";
@@ -45,7 +47,7 @@ export function linkedCardsFor(
     seen.add(otherId);
     const node = doc.nodes.find((item) => item.id === otherId);
     if (node === undefined) continue;
-    if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer") continue;
+    if (!isCardNode(node)) continue;
     out.push({ title: nodeTitle(node), text: node.text ?? "" });
     if (out.length >= limit) break;
   }

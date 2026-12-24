@@ -33,6 +33,7 @@ import type { LecturesRequest, LecturesResponseMap } from "./lectures.js";
 import type { UpdateStatus } from "./update.js";
 import type { CanvasRequest, CanvasResults } from "./canvas-doc.js";
 import type { MaterialRequest, MaterialResults } from "./material.js";
+import type { CanvasCourseRequest, CanvasCourseResults } from "./canvas-course.js";
 
 /** Reading priority of a queue item. */
 export type ReadingPriority = "high" | "medium" | "low";
@@ -715,10 +716,10 @@ export type DataRequest =
   | { kind: "skills.discard"; name: string }
   | { kind: "update.check" }
   | { kind: "update.download" }
-  | { kind: "update.install" } | CanvasRequest | MaterialRequest;
+  | { kind: "update.install" } | CanvasRequest | MaterialRequest | CanvasCourseRequest;
 
 /** The typed payload each request kind resolves to. */
-export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap, CanvasResults, MaterialResults {
+export interface DataResponseMap extends ShelfPacingResponseMap, ShelfReadingResponseMap, RoutineResponseMap, CourseCompactResponseMap, CourseEndResponseMap, CourseTodayResponseMap, PlanDraftResponseMap, LearningMapResponseMap, LecturesResponseMap, RouteDraftResponseMap, SubjectStructureResponseMap, SessionTrashResponseMap, KeysResponseMap, CanvasResults, CanvasCourseResults, MaterialResults {
   "courses.list": CourseSummary[];
   "terms.list": TermGroup[];
   "domain.subjects": DomainSubject[];

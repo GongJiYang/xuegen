@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { SessionGroup } from "../../core/board/session-list.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { useCanvasDoc } from "../../core/canvas/use-canvas-doc.js";
@@ -15,6 +16,9 @@ export interface CanvasPageProps {
   itemsLoading?: boolean;
   autoFocusTitle?: boolean;
   onAutoFocusHandled?: () => void;
+  fitAllRequest?: { id: string; nonce: number } | null | undefined;
+  sessionGroups?: readonly SessionGroup[] | undefined;
+  onOpenSession?: ((file: string) => void) | undefined;
 }
 
 function CanvasPageBody({
@@ -22,11 +26,17 @@ function CanvasPageBody({
   autoFocusTitle,
   onTitleFocusHandled,
   rename,
+  fitAllRequest,
+  sessionGroups,
+  onOpenSession,
 }: {
   canvasId: string;
   autoFocusTitle: boolean;
   onTitleFocusHandled: () => void;
   rename: (id: string, title: string) => Promise<boolean>;
+  fitAllRequest?: { id: string; nonce: number } | null | undefined;
+  sessionGroups?: readonly SessionGroup[] | undefined;
+  onOpenSession?: ((file: string) => void) | undefined;
 }): JSX.Element {
   const store = useCanvasDoc(canvasId);
   const [showLoading, setShowLoading] = useState(false);
@@ -46,6 +56,9 @@ function CanvasPageBody({
         autoFocusTitle={autoFocusTitle}
         onTitleFocusHandled={onTitleFocusHandled}
         rename={rename}
+        fitAllRequest={fitAllRequest}
+        sessionGroups={sessionGroups}
+        onOpenSession={onOpenSession}
       />
     );
   }
@@ -79,6 +92,9 @@ export function CanvasPage({
   itemsLoading = false,
   autoFocusTitle = false,
   onAutoFocusHandled,
+  fitAllRequest,
+  sessionGroups,
+  onOpenSession,
 }: CanvasPageProps): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
@@ -127,6 +143,9 @@ export function CanvasPage({
           autoFocusTitle={focusTitleId === effectiveId || autoFocusTitle}
           onTitleFocusHandled={handleTitleFocus}
           rename={rename}
+          fitAllRequest={fitAllRequest}
+          sessionGroups={sessionGroups}
+          onOpenSession={onOpenSession}
         />
       )}
     </div>

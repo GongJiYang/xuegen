@@ -299,9 +299,13 @@ describe("NoteNode", () => {
     expect(node?.dataset.shape).toBe("pill");
     expect(node?.dataset.color).toBe("4");
     expect(node?.dataset.selected).toBe("");
-    expect(container.querySelector(".bear-node-head")?.textContent).toContain(canvasStrings.note);
+    expect(container.querySelector(".bear-node-head")?.textContent).toBe("×");
+    expect(container.querySelector(".bear-node-head")?.textContent).not.toContain(canvasStrings.note);
+    expect(container.querySelector(".bear-node-dot")).toBeNull();
     expect(container.querySelector(".bear-node-quote")?.textContent).toBe("原书一句话");
-    expect(container.querySelector<HTMLTextAreaElement>(".bear-node-text")?.value).toBe("笔记");
+    const textarea = container.querySelector<HTMLTextAreaElement>(".bear-node-text")!;
+    expect(textarea.value).toBe("笔记");
+    expect(textarea.getAttribute("wrap")).toBe("off");
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.remove }));
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
