@@ -3,6 +3,7 @@ import type { CanvasAskReply, CanvasAskRequest } from "@shared/canvas-ask.js";
 import { placeAnswerCard, type AnswerPlacementMove } from "@shared/canvas-answer-placement.js";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import * as client from "../client.js";
+import { startLink } from "./link-store.js";
 
 export const ASK_SKELETON_HEIGHT = 160;
 
@@ -109,6 +110,7 @@ function handleReply(key: string, reply: CanvasAskReply): void {
       moves: current.moves,
     });
     emit();
+    startLink({ canvasId: current.canvasId, nodeId: reply.nodeId });
     return;
   }
   states.set(key, { ...current, status: "error", error: reply.error });

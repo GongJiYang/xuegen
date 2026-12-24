@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 function fakeSession(): AgentSession {
-  const model = { provider: "p", id: "chat-model", name: "Chat" };
+  const model = { provider: "p", id: "chat-model", name: "Chat", reasoning: true };
   return {
     sessionId: "s1",
     model,
@@ -109,6 +109,9 @@ describe("canvasAskCall / canvasGradeCall", () => {
       context(fakeSession(), posted),
     );
     expect(posted[0]).toMatchObject({ type: "canvas-ask-reply", requestId: "r1", ok: true });
+    const [, , askOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(askOptions).not.toHaveProperty("reasoning");
+    expect(askOptions).toMatchObject({ maxTokens: 4096 });
     const files = readdirSync(join(home, "runs"));
     const records = readFileSync(join(home, "runs", files[0] as string), "utf8")
       .trim()
@@ -136,6 +139,9 @@ describe("canvasAskCall / canvasGradeCall", () => {
     });
     const node = readCanvas(vault, canvasId).nodes.find((item) => item.id === "c1");
     expect(node?.xuegen.tries).toHaveLength(1);
+    const [, , gradeOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(gradeOptions).not.toHaveProperty("reasoning");
+    expect(gradeOptions).toMatchObject({ maxTokens: 4096 });
     const files = readdirSync(join(home, "runs"));
     const records = readFileSync(join(home, "runs", files[0] as string), "utf8")
       .trim()

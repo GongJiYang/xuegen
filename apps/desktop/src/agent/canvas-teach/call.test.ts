@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 function fakeSession(): AgentSession {
-  const model = { provider: "p", id: "chat-model", name: "Chat" };
+  const model = { provider: "p", id: "chat-model", name: "Chat", reasoning: true };
   return {
     sessionId: "s1",
     model,
@@ -110,6 +110,9 @@ describe("canvasTeachCall", () => {
       },
       context(fakeSession(), posted),
     );
+    const [, , requestOptions] = completeSimple.mock.calls[0] ?? [];
+    expect(requestOptions).not.toHaveProperty("reasoning");
+    expect(requestOptions).toMatchObject({ maxTokens: 4096 });
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({ type: "canvas-teach-reply", requestId: "r1", ok: true, done: true });
     const reply = posted[0] as Extract<AgentToHostEvent, { type: "canvas-teach-reply" }>;

@@ -154,6 +154,43 @@ describe("runCanvasTeach prompts", () => {
     expect(prompt).not.toContain("WHOLE_BOOK_SECRET");
   });
 
+  it("includes ai-linked card full text in the teach material", async () => {
+    const f = fixture({ lines: ["line1", "line2", "line3", "line4"] });
+    const complete = vi.fn().mockResolvedValueOnce(firstResponse()).mockResolvedValueOnce(nextResponse());
+    const deps = makeDeps(f, { complete });
+    const first = await runCanvasTeach(request({ canvasId: f.canvasId }), deps);
+    if (!first.ok || first.nodeId === undefined) throw new Error("expected ok");
+    patchCanvas(
+      f.vault,
+      f.canvasId,
+      {
+        addNodes: [
+          {
+            id: "linked-ai",
+            type: "text",
+            x: 2000,
+            y: 0,
+            width: 480,
+            height: 200,
+            text: "AI 连线卡全文 AI_TEACH_LINKED_FULL",
+            xuegen: {
+              kind: "card",
+              card: { n: 1, title: "AI 连线卡", paragraphs: ["AI_TEACH_LINKED_FULL"], terms: [] },
+              summary: "AI 连线小结。",
+              source: { material: "other", section: "s1", title: "别处" },
+              at: "2026-12-21T10:00:00.000Z",
+            },
+          },
+        ],
+        addEdges: [{ id: "e-ai", fromNode: first.nodeId, toNode: "linked-ai", xuegen: { by: "ai", why: "因为。", at: NOW } }],
+      },
+      NOW,
+    );
+    await runCanvasTeach(request({ canvasId: f.canvasId, requestId: "r2" }), deps);
+    const prompt = complete.mock.calls[1]?.[1] as string;
+    expect(prompt).toContain("AI_TEACH_LINKED_FULL");
+  });
+
   it("applies the three canvas learning settings and strips check when think is off", async () => {
     const f = fixture();
     const complete = vi.fn().mockResolvedValue(firstResponse());

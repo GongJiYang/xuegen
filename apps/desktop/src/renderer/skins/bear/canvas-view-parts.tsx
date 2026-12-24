@@ -139,6 +139,7 @@ export function drawEdges(
   sizes: ReadonlyMap<string, CanvasSize>,
   paragraphTops: ReadonlyMap<string, readonly number[]>,
   selectedLink: string | null = null,
+  freshEdges: ReadonlySet<string> = new Set(),
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
   for (const edge of edges) {
@@ -172,7 +173,9 @@ export function drawEdges(
         data-edge-to={edge.to}
         data-from-offset={fromOffset}
         data-link-id={linkId ?? undefined}
+        data-ai={edge.ai ? "" : undefined}
         data-selected={linkId !== null && selectedLink === linkId ? "" : undefined}
+        data-fresh={linkId !== null && freshEdges.has(linkId) ? "" : undefined}
         d={d}
         style={style}
       />,

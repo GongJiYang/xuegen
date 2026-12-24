@@ -4,9 +4,11 @@ import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { edgeMidpoint } from "../../core/lesson-canvas/edges.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
-import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { pageLinks, pageNodes } from "../../core/canvas/page-model.js";
+import { aiLinkOther, whyBadgeRect, type WhyAnchorTarget, type WhyBadgeRect } from "../../core/canvas/link-view.js";
 import { CanvasLinkTool, type CanvasLinkToolAnchor } from "./canvas-link-tool.js";
+import { CanvasLinkWhy } from "./canvas-link-why.js";
 import { CanvasNodeTool, type CanvasNodeToolAnchor, type CanvasNodeToolNode } from "./canvas-node-tool.js";
 
 function nodeAnchorOf(
@@ -64,6 +66,11 @@ export function CanvasPageTools({
   dispatch,
   onRemoveNode,
   onFocusCard,
+  linkOrigin,
+  linkBadge,
+  onRemoveLink,
+  onRevealLinkNode,
+  visibleInsets,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -78,6 +85,11 @@ export function CanvasPageTools({
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
+  linkOrigin: string | null;
+  linkBadge: WhyBadgeRect | null;
+  onRemoveLink: (id: string) => void;
+  onRevealLinkNode: (id: string) => void;
+  visibleInsets: CanvasInsets;
 }): JSX.Element {
   useEffect(() => {
     const element = viewportRef.current;
@@ -122,19 +134,28 @@ export function CanvasPageTools({
         return;
       }
       event.preventDefault();
+      const edge = doc.edges.find((entry) => entry.id === selectedLink);
+      if (edge?.xuegen.by === "ai") {
+        onRemoveLink(selectedLink);
+        return;
+      }
       dispatch({ type: "unlink", id: selectedLink });
       setSelectedLink(null);
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, selectedLink, dispatch, setSelectedLink]);
+  }, [viewportRef, selectedLink, doc, dispatch, setSelectedLink, onRemoveLink]);
 
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
 
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null) return;
-    const update = (): void => setViewportWidth(element.clientWidth);
+    const update = (): void => {
+      setViewportWidth(element.clientWidth);
+      setViewportHeight(element.clientHeight);
+    };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
@@ -168,7 +189,16 @@ export function CanvasPageTools({
   };
 
   const link = selectedLink === null ? undefined : pageLinks(doc).find((entry) => entry.id === selectedLink);
+  const aiEdge = selectedLink === null ? undefined : doc.edges.find((entry) => entry.id === selectedLink && entry.xuegen.by === "ai");
   const linkAnchor = link === undefined ? null : linkAnchorOf(link, positions, sizes, view);
+  const originPoint = linkOrigin === null ? undefined : positions.get(linkOrigin);
+  const badgeTarget: WhyAnchorTarget | null =
+    linkOrigin !== null && linkBadge !== null && originPoint !== undefined
+      ? { badge: whyBadgeRect({ origin: originPoint, offset: linkBadge, view }) }
+      : null;
+  const whyTarget: WhyAnchorTarget | null =
+    badgeTarget ?? (linkAnchor === null ? null : { mid: { x: linkAnchor.left, y: linkAnchor.top } });
+  const whyInsets: CanvasInsets = { top: visibleInsets.top, right: 16, bottom: visibleInsets.bottom, left: 16 };
   const far = view.scale <= 0.4;
 
   return (
@@ -185,7 +215,7 @@ export function CanvasPageTools({
           anchor={nodeAnchor}
         />
       )}
-      {link !== undefined && linkAnchor !== null && (
+      {link !== undefined && linkAnchor !== null && aiEdge === undefined && (
         <CanvasLinkTool
           key={link.id}
           link={link}
@@ -196,6 +226,19 @@ export function CanvasPageTools({
             dispatch({ type: "unlink", id: link.id });
             setSelectedLink(null);
           }}
+        />
+      )}
+      {aiEdge !== undefined && whyTarget !== null && (
+        <CanvasLinkWhy
+          key={aiEdge.id}
+          edge={aiEdge}
+          originNodeId={linkOrigin}
+          otherNode={doc.nodes.find((entry) => entry.id === aiLinkOther(aiEdge, linkOrigin))}
+          anchor={whyTarget}
+          viewport={{ w: viewportWidth, h: viewportHeight }}
+          insets={whyInsets}
+          onGo={onRevealLinkNode}
+          onRemove={onRemoveLink}
         />
       )}
     </>

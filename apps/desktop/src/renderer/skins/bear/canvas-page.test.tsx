@@ -17,6 +17,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { askDraftKey, resetAskStore } from "../../core/canvas/ask-store.js";
 import { resetGradeStore } from "../../core/canvas/grade-store.js";
+import { resetLinkStore, startLink } from "../../core/canvas/link-store.js";
 import { learningCardKey } from "../../core/canvas/learning-store.js";
 import { LearningProvider } from "../../core/settings/learning-context.js";
 
@@ -185,6 +186,7 @@ beforeEach(() => {
   resetTeachStore();
   resetAskStore();
   resetGradeStore();
+  resetLinkStore();
   docs = new Map();
   listItems = [];
   trashItems = [];
@@ -3565,5 +3567,439 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     expect(await screen.findByRole("button", { name: canvasStrings.askReady })).toBeTruthy();
     fireEvent.wheel(secondCanvas, { deltaX: 100, deltaY: 0 });
     await waitFor(() => expect(screen.queryByRole("button", { name: canvasStrings.askReady })).toBeNull());
+  });
+});
+
+describe("CanvasPage 学根自己连线", () => {
+  function card(id: string, title: string, over: Partial<CanvasDocNode> = {}, n = 1): CanvasDocNode {
+    return node(id, {
+      x: over.x ?? 0,
+      y: over.y ?? 0,
+      width: over.width ?? 480,
+      height: over.height ?? 200,
+      text: `## ${title}`,
+      xuegen: {
+        kind: "card",
+        card: { n, total: n, title, covers: [], paragraphs: ["正文"], terms: [] },
+        summary: "小结",
+        source: { material: "m1", section: "s3", title: "Ch2" },
+        at: NOW,
+      },
+      ...over,
+    });
+  }
+
+  function answerCard(id: string, title: string, over: Partial<CanvasDocNode> = {}): CanvasDocNode {
+    return node(id, {
+      x: over.x ?? 600,
+      y: over.y ?? 0,
+      width: over.width ?? 340,
+      height: over.height ?? 200,
+      text: `## ${title}`,
+      xuegen: {
+        kind: "answer",
+        answer: { question: "为什么？", title, paragraphs: ["回答正文。"] },
+        summary: "小结",
+        source: { node: "c1" },
+        at: NOW,
+      },
+      ...over,
+    });
+  }
+
+  function aiEdge(
+    id: string,
+    fromNode: string,
+    toNode: string,
+    over: Partial<CanvasDoc["edges"][number]> = {},
+  ): CanvasDoc["edges"][number] {
+    return {
+      id,
+      fromNode,
+      toNode,
+      label: "新线",
+      color: "6",
+      xuegen: { by: "ai", why: "**两边** 都在讲生成与使用分开。", at: "2026-12-22T10:00:00.000Z" },
+      ...over,
+    };
+  }
+
+  function linkCalls(): Array<Record<string, unknown>> {
+    return clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .filter((message) => message?.type === "canvas-link");
+  }
+
+  function replyLink(
+    requestId: string,
+    reply: { ok: true; edgeId: string | null } | { ok: false; error: string },
+  ): void {
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "canvas-link-reply", requestId, ...reply });
+      }
+    });
+  }
+
+  function replyAsk(
+    requestId: string,
+    reply: { ok: true; nodeId: string } | { ok: false; error: string },
+  ): void {
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "canvas-ask-reply", requestId, ...reply });
+      }
+    });
+  }
+
+  function replyTeach(
+    requestId: string,
+    reply: { ok: true; nodeId?: string; done: boolean } | { ok: false; error: string },
+  ): void {
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "canvas-teach-reply", requestId, ...reply });
+      }
+    });
+  }
+
+  function setView(id: string, view: { x: number; y: number; scale: number }): void {
+    window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(view));
+  }
+
+  function savedView(id: string): { x: number; y: number; scale: number } {
+    return JSON.parse(window.localStorage.getItem(`xuegen.canvas.view.${id}`) ?? "null") as {
+      x: number;
+      y: number;
+      scale: number;
+    };
+  }
+
+  function teachMaterial(): CanvasDocNode {
+    return materialNode("m1", {
+      sections: [{ id: "s3", level: 1, title: "Ch2", from: 20, to: 40 }],
+      teach: {
+        s3: {
+          status: "teaching",
+          plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+          cards: ["c1"],
+        },
+      },
+    });
+  }
+
+  it("讲课成功后先 prepare 再 link", async () => {
+    docs.set("a", makeDoc("", [teachMaterial(), card("c1", "卡1")]));
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const next = clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .find((message) => message?.type === "canvas-teach" && message.action === "next");
+    docs.set("a", makeDoc("", [
+      materialNode("m1", {
+        sections: [{ id: "s3", level: 1, title: "Ch2", from: 20, to: 40 }],
+        teach: {
+          s3: {
+            status: "teaching",
+            plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+            cards: ["c1", "c2"],
+          },
+        },
+      }),
+      card("c1", "卡1"),
+      card("c2", "卡2", { y: 400 }),
+    ]));
+    replyTeach(String(next?.requestId), { ok: true, nodeId: "c2", done: false });
+    await screen.findByText("卡2");
+    await waitFor(() => expect(linkCalls()).toHaveLength(1));
+    const types = clientMock.send.mock.calls
+      .map((call) => (call[0] as Record<string, unknown>).type as string)
+      .filter((type) => type === "canvas-teach" || type === "canvas-link");
+    const prepareIndex = clientMock.send.mock.calls.findIndex(
+      (call) => (call[0] as Record<string, unknown>).type === "canvas-teach" && (call[0] as Record<string, unknown>).action === "prepare",
+    );
+    const linkIndex = clientMock.send.mock.calls.findIndex(
+      (call) => (call[0] as Record<string, unknown>).type === "canvas-link",
+    );
+    expect(prepareIndex).toBeGreaterThan(-1);
+    expect(linkIndex).toBeGreaterThan(prepareIndex);
+    expect(linkCalls()[0]).toMatchObject({ canvasId: "a", nodeId: "c2" });
+    expect(types.length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelector('[data-node-slot="c2"]')).not.toBeNull();
+  });
+
+  it("提问成功后 link", async () => {
+    docs.set("a", makeDoc("", [card("c1", "卡1")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡1");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder);
+    fireEvent.change(area, { target: { value: "问一句" } });
+    fireEvent.keyDown(area, { key: "Enter" });
+    const ask = clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .find((message) => message?.type === "canvas-ask");
+    docs.set("a", makeDoc("", [card("c1", "卡1"), answerCard("a1", "回答")]));
+    replyAsk(String(ask?.requestId), { ok: true, nodeId: "a1" });
+    await waitFor(() => expect(linkCalls()).toHaveLength(1));
+    expect(linkCalls()[0]).toMatchObject({ canvasId: "a", nodeId: "a1" });
+  });
+
+  it("回复 null 不重读画布", async () => {
+    docs.set("a", makeDoc("", [card("c1", "卡1"), card("c2", "卡2")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    renderPage("a");
+    await screen.findByText("卡1");
+    const reads = (): number =>
+      clientMock.data.mock.calls.filter((call) => (call[0] as Record<string, unknown>).kind === "canvas.read").length;
+    const before = reads();
+    startLink({ canvasId: "a", nodeId: "c1" });
+    const request = linkCalls()[0]!;
+    replyLink(String(request.requestId), { ok: true, edgeId: null });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(reads()).toBe(before);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("新线出现时线和标签和卡片小标淡入一次，不挪视野不弹提示不改选中，重开不再播", async () => {
+    docs.set("a", makeDoc("", [card("c1", "旧卡"), answerCard("a1", "新卡")]));
+    setView("a", { x: 10, y: 20, scale: 1 });
+    const first = renderPage("a");
+    await screen.findByText("旧卡");
+    const beforeView = savedView("a");
+    startLink({ canvasId: "a", nodeId: "a1" });
+    const request = linkCalls()[0]!;
+    docs.set("a", makeDoc("", [
+      card("c1", "旧卡"),
+      answerCard("a1", "新卡"),
+    ], [aiEdge("e1", "c1", "a1", { label: "新线" })]));
+    replyLink(String(request.requestId), { ok: true, edgeId: "e1" });
+    await waitFor(() => expect(first.container.querySelector(".bear-canvas-edge[data-ai]")).not.toBeNull());
+    expect(first.container.querySelector(".bear-canvas-edge[data-ai]")?.hasAttribute("data-fresh")).toBe(true);
+    const tag = first.container.querySelector<HTMLElement>(".bear-canvas-ai-tag")!;
+    expect(tag.hasAttribute("data-fresh")).toBe(true);
+    const badges = first.container.querySelectorAll<HTMLElement>(".bear-card-link");
+    expect(badges.length).toBe(2);
+    expect(Array.from(badges).every((badge) => badge.hasAttribute("data-fresh"))).toBe(true);
+    expect(savedView("a")).toEqual(beforeView);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(first.container.querySelector(".bear-node[data-selected]")).toBeNull();
+    expect(first.container.querySelector(".bear-canvas-why")).toBeNull();
+    first.unmount();
+
+    const second = renderPage("a");
+    await screen.findByText("旧卡");
+    await waitFor(() => expect(second.container.querySelector(".bear-canvas-edge[data-ai]")).not.toBeNull());
+    expect(second.container.querySelector(".bear-canvas-edge[data-ai]")?.hasAttribute("data-fresh")).toBe(false);
+    expect(second.container.querySelector(".bear-canvas-ai-tag")?.hasAttribute("data-fresh")).toBe(false);
+    expect(second.container.querySelector(".bear-card-link")?.hasAttribute("data-fresh")).toBe(false);
+  });
+
+  it("ai 标签能点开理由小卡，用户标签还是普通文字", async () => {
+    docs.set("a", makeDoc("", [
+      card("c1", "旧卡"),
+      card("c2", "新卡", { x: 600 }),
+    ], [
+      { id: "u1", fromNode: "c1", toNode: "c2", label: "我的线", xuegen: { by: "user" } },
+      aiEdge("e1", "c1", "c2", { label: "反过来的流" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    const userTag = container.querySelector<HTMLElement>(".bear-canvas-edge-label");
+    expect(userTag?.tagName).toBe("SPAN");
+    expect(userTag?.textContent).toBe("我的线");
+    const aiTag = screen.getByRole("button", { name: "学根连的线：反过来的流" });
+    expect(aiTag.tagName).toBe("BUTTON");
+    expect(aiTag.classList.contains("bear-canvas-ai-tag")).toBe(true);
+    expect(aiTag.textContent).toContain("✦");
+    expect(aiTag.querySelector("[aria-hidden='true']")?.textContent).toBe("✦");
+    fireEvent.click(aiTag);
+    const dialog = await screen.findByRole("dialog", { name: "为什么连这条线" });
+    expect(dialog.classList.contains("bear-pop")).toBe(true);
+    expect(dialog.classList.contains("bear-canvas-float")).toBe(true);
+    expect(dialog.classList.contains("bear-canvas-why")).toBe(true);
+    expect(dialog.querySelector("strong")?.textContent).toBe("两边");
+    expect(screen.getByRole("button", { name: "去看《旧卡》" })).toBeTruthy();
+    expect(container.querySelector(".bear-canvas-link-tool")).toBeNull();
+  });
+
+  it("卡片小标显示最新一条和等 n 条，两头都有", async () => {
+    docs.set("a", makeDoc("", [
+      card("old1", "旧一"),
+      card("old2", "旧二", { x: 600 }),
+      card("new", "新卡", { x: 1200 }),
+    ], [
+      aiEdge("e1", "old1", "new", {
+        label: "旧线",
+        xuegen: { by: "ai", why: "旧理由", at: "2026-12-22T09:00:00.000Z" },
+      }),
+      aiEdge("e2", "old2", "new", {
+        label: "新线",
+        xuegen: { by: "ai", why: "新理由", at: "2026-12-22T11:00:00.000Z" },
+      }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("新卡");
+    const newBadge = container.querySelector<HTMLElement>('[data-node-slot="new"] .bear-card-link')!;
+    expect(newBadge.textContent).toContain("✦");
+    expect(newBadge.textContent).toContain("新线");
+    expect(newBadge.textContent).toContain("等 2 条");
+    expect(newBadge.getAttribute("title")).toBe("和《旧二》有关");
+    const old1Badge = container.querySelector<HTMLElement>('[data-node-slot="old1"] .bear-card-link')!;
+    expect(old1Badge.textContent).toContain("旧线");
+    expect(old1Badge.getAttribute("title")).toBe("和《新卡》有关");
+    const old2Badge = container.querySelector<HTMLElement>('[data-node-slot="old2"] .bear-card-link')!;
+    expect(old2Badge.textContent).toContain("新线");
+    expect(old2Badge.getAttribute("title")).toBe("和《新卡》有关");
+  });
+
+  it("点小标从卡片对面看另一张，点标签从旧的那张看，按小标不拖卡不放大", async () => {
+    docs.set("a", makeDoc("", [card("c1", "旧卡"), card("c2", "新卡", { x: 600 })], [
+      aiEdge("e1", "c1", "c2"),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    const badgeOld = container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-card-link')!;
+    const viewBefore = savedView("a");
+    patchCalls.length = 0;
+    fireEvent.pointerDown(badgeOld, { button: 0, pointerId: 71, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(badgeOld, { pointerId: 71, clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(badgeOld, { pointerId: 71, clientX: 60, clientY: 60 });
+    fireEvent.doubleClick(badgeOld);
+    expect(patchCalls.filter((call) => (call.patch.setNodes ?? []).some((entry) => entry.id === "c1"))).toHaveLength(0);
+    expect(savedView("a")).toEqual(viewBefore);
+    fireEvent.click(badgeOld);
+    expect(await screen.findByRole("button", { name: "去看《新卡》" })).toBeTruthy();
+    fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Escape" });
+    expect(container.querySelector(".bear-canvas-why")).toBeNull();
+
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="c2"] .bear-card-link')!);
+    expect(await screen.findByRole("button", { name: "去看《旧卡》" })).toBeTruthy();
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 72, clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 72, clientX: 20, clientY: 20 });
+    expect(container.querySelector(".bear-canvas-why")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "学根连的线：新线" }));
+    expect(await screen.findByRole("button", { name: "去看《旧卡》" })).toBeTruthy();
+  });
+
+  it("小标点开的理由小卡贴着小标走，平移缩放时不重新量布局", async () => {
+    docs.set("a", makeDoc("", [card("c1", "旧卡", { x: 200, y: 200 }), card("c2", "新卡", { x: 1000, y: 200 })], [
+      aiEdge("e1", "c1", "c2"),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    const badge = slot.querySelector<HTMLElement>(".bear-card-link")!;
+    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+        width,
+        height,
+        x: left,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const slotSpy = vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(rect(200, 200, 480, 200));
+    const badgeSpy = vi
+      .spyOn(badge, "getBoundingClientRect")
+      .mockReturnValue(rect(450, 210, 60, 20));
+    fireEvent.click(badge);
+    const dialog = await screen.findByRole("dialog", { name: "为什么连这条线" });
+    expect(dialog.style.left).toBe("350px");
+    expect(dialog.style.top).toBe("326px");
+    const measured = slotSpy.mock.calls.length + badgeSpy.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.zoomIn }));
+    await waitFor(() => expect(dialog.style.left).toBe("372px"));
+    expect(dialog.style.top).toBe("312px");
+    expect(slotSpy.mock.calls.length + badgeSpy.mock.calls.length).toBe(measured);
+  });
+
+  it("去看把另一张挪进视野并选中，不改正在学，回到按钮还能带回来", async () => {
+    docs.set("a", makeDoc("", [
+      card("c1", "旧卡", { x: 0, y: 0 }),
+      card("c2", "新卡", { x: 2000, y: 2000 }),
+    ], [aiEdge("e1", "c1", "c2")]));
+    window.localStorage.setItem(learningCardKey("a"), "c1");
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-card-link')!);
+    fireEvent.click(await screen.findByRole("button", { name: "去看《新卡》" }));
+    await waitFor(() => expect(savedView("a")).not.toEqual({ x: 0, y: 0, scale: 1 }));
+    expect(window.localStorage.getItem(learningCardKey("a"))).toBe("c1");
+    expect(container.querySelector(".bear-canvas-why")).toBeNull();
+    expect(container.querySelector('[data-node-slot="c2"] .bear-node[data-selected]')).not.toBeNull();
+    const back = await screen.findByRole("button", { name: canvasStrings.backTo("旧卡") });
+    fireEvent.click(back);
+    await waitFor(() => expect(container.querySelector('[data-node-slot="c1"] .bear-node[data-selected]')).not.toBeNull());
+    expect(window.localStorage.getItem(learningCardKey("a"))).toBe("c1");
+  });
+
+  it("删掉这条线并撤销原样恢复，Delete 和 Backspace 走同一条路", async () => {
+    const original = aiEdge("e1", "c1", "c2", {
+      label: "新线",
+      color: "6",
+      xuegen: { by: "ai", why: "理由", at: "2026-12-22T10:00:00.000Z" },
+    });
+    docs.set("a", makeDoc("", [card("c1", "旧卡"), card("c2", "新卡", { x: 600 })], [original]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    fireEvent.click(screen.getByRole("button", { name: "学根连的线：新线" }));
+    fireEvent.click(await screen.findByRole("button", { name: "删掉这条线" }));
+    await waitFor(() => expect(docs.get("a")?.edges).toHaveLength(0));
+    expect(container.querySelector(".bear-canvas-why")).toBeNull();
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain("线删掉了");
+    expect(toast.textContent).toContain(canvasStrings.undo);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(docs.get("a")?.edges).toEqual([original]));
+
+    fireEvent.click(await screen.findByRole("button", { name: "学根连的线：新线" }));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    await waitFor(() => expect(docs.get("a")?.edges).toHaveLength(0));
+    expect((await screen.findByRole("status")).textContent).toContain("线删掉了");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(docs.get("a")?.edges).toEqual([original]));
+    fireEvent.click(await screen.findByRole("button", { name: "学根连的线：新线" }));
+    fireEvent.keyDown(canvas, { key: "Backspace" });
+    await waitFor(() => expect(docs.get("a")?.edges).toHaveLength(0));
+    expect((await screen.findByRole("status")).textContent).toContain("线删掉了");
+  });
+
+  it("没有 ai 线变化的卡不重渲染", async () => {
+    docs.set("a", makeDoc("", [
+      card("c1", "旧卡", {}, 1),
+      card("c2", "新卡", { x: 600 }, 2),
+      card("c3", "第三卡", { x: 1200 }, 3),
+    ], [aiEdge("e1", "c1", "c2")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    cardRenders.byId = {};
+    const head = container.querySelector<HTMLElement>('[data-node-slot="c2"] .bear-node-head')!;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 81, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(head, { pointerId: 81, clientX: 30, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 81, clientX: 30, clientY: 20 });
+    await waitFor(() =>
+      expect(patchCalls.some((call) => (call.patch.setNodes ?? []).some((entry) => entry.id === "c2"))).toBe(true),
+    );
+    expect(cardRenders.byId["c1"] ?? 0).toBe(0);
+    expect(cardRenders.byId["c3"] ?? 0).toBe(0);
   });
 });

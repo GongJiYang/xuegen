@@ -23,6 +23,7 @@ export function useCanvasPageSelection(setSelected: (id: string | null) => void)
     (event: ReactFocusEvent<HTMLDivElement>): void => {
       const target = event.target;
       if (!(target instanceof Element)) return;
+      if (target.closest(".bear-card-link") !== null) return;
       const slot = target.closest<HTMLElement>("[data-node-slot]");
       const id = slot?.dataset.nodeSlot;
       if (id !== undefined) setSelected(id);

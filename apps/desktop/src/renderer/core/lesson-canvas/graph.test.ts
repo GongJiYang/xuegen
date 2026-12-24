@@ -76,6 +76,7 @@ describe("canvasGraph", () => {
         paragraph: null,
         color: "2",
         label: "",
+        ai: false,
       },
       {
         id: "ask:ask:1:1",
@@ -85,6 +86,7 @@ describe("canvasGraph", () => {
         paragraph: 1,
         color: "3",
         label: "",
+        ai: false,
       },
       {
         id: "ask:q:u1",
@@ -94,6 +96,7 @@ describe("canvasGraph", () => {
         paragraph: null,
         color: "1",
         label: "",
+        ai: false,
       },
       {
         id: "note:note:n1",
@@ -103,6 +106,7 @@ describe("canvasGraph", () => {
         paragraph: 1,
         color: "5",
         label: "",
+        ai: false,
       },
       {
         id: "link:l1",
@@ -112,6 +116,7 @@ describe("canvasGraph", () => {
         paragraph: null,
         color: "4",
         label: "追问",
+        ai: false,
       },
     ]);
   });
@@ -141,6 +146,7 @@ describe("canvasGraph", () => {
         paragraph: null,
         color: null,
         label: "",
+        ai: false,
       },
     ]);
   });
@@ -228,6 +234,7 @@ describe("canvasGraph open", () => {
         paragraph: 2,
         color: null,
         label: "",
+        ai: false,
       },
     ]);
   });

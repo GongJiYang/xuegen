@@ -4,8 +4,10 @@ import type { AnswerXuegen } from "@shared/canvas-ask.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { lessonFarSummary } from "../../core/canvas/far-view.js";
+import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import { CanvasFarCard } from "./canvas-far-card.js";
 import { NodeFrame } from "./canvas-nodes.js";
+import { CardLinkBadge } from "./canvas-card-link.js";
 import { Markdown } from "./content.js";
 
 export interface AnswerNodeProps {
@@ -17,6 +19,9 @@ export interface AnswerNodeProps {
   farTitleLines?: number | undefined;
   farTitleSmall?: boolean | undefined;
   farSummaryLines?: number | undefined;
+  link?: AiLinkInfo | undefined;
+  linkFresh?: boolean | undefined;
+  onSelectLink?: ((linkId: string, nodeId: string) => void) | undefined;
 }
 
 function AnswerNodeView({
@@ -28,6 +33,9 @@ function AnswerNodeView({
   farTitleLines,
   farTitleSmall,
   farSummaryLines,
+  link,
+  linkFresh,
+  onSelectLink,
 }: AnswerNodeProps): JSX.Element {
   const titleLines = farTitleLines ?? 3;
   const summaryLines = farSummaryLines ?? 3;
@@ -43,6 +51,13 @@ function AnswerNodeView({
         <>
           <span className="bear-node-dot" aria-hidden="true" />
           <span>{canvasStrings.answerHead}</span>
+          {link !== undefined && (
+            <CardLinkBadge
+              link={link}
+              fresh={linkFresh}
+              onSelect={() => onSelectLink?.(link.edgeId, node.id)}
+            />
+          )}
         </>
       }
     >
@@ -81,6 +96,8 @@ export function answerNodePropsEqual(left: AnswerNodeProps, right: AnswerNodePro
   if (left.node !== right.node) return false;
   if (left.selected !== right.selected || left.color !== right.color) return false;
   if (left.far !== right.far) return false;
+  if (left.link !== right.link || left.linkFresh !== right.linkFresh) return false;
+  if (left.onSelectLink !== right.onSelectLink) return false;
   return (
     left.farTitleLines === right.farTitleLines &&
     left.farTitleSmall === right.farTitleSmall &&

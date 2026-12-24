@@ -60,6 +60,7 @@ function edgeOf(edge: CanvasDocEdge): CanvasEdgeView {
     paragraph: null,
     color: edge.color ?? null,
     label: edge.label ?? "",
+    ai: edge.xuegen.by === "ai",
   };
 }
 

@@ -30,6 +30,7 @@ import { createTurnDeps } from "./turn-deps.js";
 import { canvasTeachCall, exerciseCall, lessonCall, materialSplitCall, routeReadCall, type SideCallContext } from "./side-calls.js";
 import { canvasAskCall } from "./canvas-ask/call.js";
 import { canvasGradeCall } from "./canvas-grade/call.js";
+import { canvasLinkCall } from "./canvas-link/call.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
 
@@ -238,6 +239,9 @@ class AgentHost {
         return;
       case "canvas-grade":
         void canvasGradeCall(message, this.sideCallContext());
+        return;
+      case "canvas-link":
+        void canvasLinkCall(message, this.sideCallContext());
         return;
       case "lesson-call":
         void lessonCall(message, this.sideCallContext());

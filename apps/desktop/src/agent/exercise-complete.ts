@@ -7,9 +7,15 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { completeSimple } from "@earendil-works/pi-ai/compat";
 
+export interface CompleteOptions {
+  reasoning?: "low";
+  maxTokens?: number;
+}
+
 export function modelComplete(
   session: AgentSession,
   model: NonNullable<AgentSession["model"]> | undefined,
+  options?: CompleteOptions,
 ): (systemPrompt: string, user: string) => Promise<string> {
   return async (systemPrompt, user) => {
     if (!model) throw new Error("没有可用模型");
@@ -27,7 +33,10 @@ export function modelComplete(
         messages: [{ role: "user", content: [{ type: "text", text: user }], timestamp: Date.now() }],
       },
       {
-        maxTokens: 4096,
+        maxTokens: options?.maxTokens ?? 4096,
+        ...(options?.reasoning !== undefined && model.reasoning === true
+          ? { reasoning: options.reasoning }
+          : {}),
         ...(auth?.auth.apiKey !== undefined ? { apiKey: auth.auth.apiKey } : {}),
         ...(headers !== undefined ? { headers } : {}),
       },
@@ -40,6 +49,9 @@ export function modelComplete(
 }
 
 /** Answer-panel completion on the session's model, outside the conversation. */
-export function sessionComplete(session: AgentSession): (systemPrompt: string, user: string) => Promise<string> {
-  return modelComplete(session, session.model);
+export function sessionComplete(
+  session: AgentSession,
+  options?: CompleteOptions,
+): (systemPrompt: string, user: string) => Promise<string> {
+  return modelComplete(session, session.model, options);
 }

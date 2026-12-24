@@ -113,6 +113,34 @@ describe("runCanvasAsk", () => {
     expect(user).toContain("为什么？");
   });
 
+  it("includes ai-linked card full text in the ask material", async () => {
+    const f = fixture({
+      extraNodes: [
+        {
+          id: "linked-ai",
+          type: "text" as const,
+          x: 3000,
+          y: 0,
+          width: 480,
+          height: 200,
+          text: "AI 连线卡全文 AI_LINKED_FULL",
+          xuegen: {
+            kind: "card",
+            card: { n: 1, title: "AI 连线卡", paragraphs: ["AI_LINKED_FULL"], covers: [], terms: [] },
+            summary: "AI 连线小结。",
+            source: { material: "other", section: "s9", title: "别处" },
+            at: NOW,
+          },
+        },
+      ],
+      edges: [{ id: "e-ai", fromNode: "c1", toNode: "linked-ai", xuegen: { by: "ai", why: "因为。", at: NOW } }],
+    });
+    const complete = vi.fn().mockResolvedValue(answerResponse());
+    await runCanvasAsk(request(f), makeAskDeps(f, { complete }));
+    const user = complete.mock.calls[0]?.[1] as string;
+    expect(user).toContain("AI_LINKED_FULL");
+  });
+
   it("writes an answer node with tone, summary, source and a flow edge", async () => {
     const f = fixture();
     const complete = vi.fn().mockResolvedValue(answerResponse());

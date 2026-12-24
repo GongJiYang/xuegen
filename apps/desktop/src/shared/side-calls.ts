@@ -4,6 +4,7 @@ import { isRouteReadRequest } from "./route-read.js";
 import { isMaterialSplitRequest } from "./material-split.js";
 import { isCanvasTeachRequest } from "./canvas-teach.js";
 import { isCanvasAskRequest, isCanvasGradeRequest } from "./canvas-ask.js";
+import { isCanvasLinkRequest } from "./canvas-link.js";
 
 export function isSideCallRequest(value: Record<string, unknown>): boolean {
   switch (value.type) {
@@ -19,6 +20,8 @@ export function isSideCallRequest(value: Record<string, unknown>): boolean {
       return isCanvasAskRequest(value);
     case "canvas-grade":
       return isCanvasGradeRequest(value);
+    case "canvas-link":
+      return isCanvasLinkRequest(value);
     case "lesson-call":
       return isLessonCallRequest(value);
     default:

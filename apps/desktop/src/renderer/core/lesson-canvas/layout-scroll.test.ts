@@ -44,7 +44,7 @@ function edge(
   kind: CanvasEdgeView["kind"],
   paragraph: number | null = null,
 ): CanvasEdgeView {
-  return { id: `${kind}:${to}`, from, to, kind, paragraph, color: null, label: "" };
+  return { id: `${kind}:${to}`, from, to, kind, paragraph, color: null, label: "", ai: false };
 }
 
 function sizeMap(entries: Record<string, CanvasSize>): Map<string, CanvasSize> {

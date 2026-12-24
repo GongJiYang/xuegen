@@ -4,7 +4,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasState } from "@shared/lesson-canvas.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { CanvasPageTools } from "./canvas-page-tools.js";
 import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
@@ -19,6 +19,7 @@ import { CanvasAskBox } from "./canvas-ask-box.js";
 import { CanvasSelectionBar } from "./canvas-selection-bar.js";
 import { useCanvasBackDrop } from "./canvas-page-back-overlap.js";
 import type { CanvasPageAsk } from "./canvas-page-ask.js";
+import type { WhyBadgeRect } from "../../core/canvas/link-view.js";
 import type { CanvasPageBack } from "./canvas-page-learning.js";
 import type { MaterialDialogKind, MaterialPlaceOutcome } from "./canvas-material-add.js";
 import type { MaterialPick } from "./material-dialogs.js";
@@ -43,6 +44,11 @@ export function CanvasPageLayers({
   dispatch,
   onRemoveNode,
   onFocusCard,
+  linkOrigin,
+  linkBadge,
+  onRemoveLink,
+  onRevealLinkNode,
+  visibleInsets,
   dialog,
   closeDialog,
   placePicks,
@@ -77,6 +83,11 @@ export function CanvasPageLayers({
   dispatch: (action: CanvasAction) => void;
   onRemoveNode: (id: string) => void;
   onFocusCard: (id: string) => void;
+  linkOrigin: string | null;
+  linkBadge: WhyBadgeRect | null;
+  onRemoveLink: (id: string) => void;
+  onRevealLinkNode: (id: string) => void;
+  visibleInsets: CanvasInsets;
   dialog: MaterialDialogKind;
   closeDialog: () => void;
   placePicks: (picks: MaterialPick[]) => void;
@@ -123,6 +134,11 @@ export function CanvasPageLayers({
         dispatch={dispatch}
         onRemoveNode={onRemoveNode}
         onFocusCard={onFocusCard}
+        linkOrigin={linkOrigin}
+        linkBadge={linkBadge}
+        onRemoveLink={onRemoveLink}
+        onRevealLinkNode={onRevealLinkNode}
+        visibleInsets={visibleInsets}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />}
