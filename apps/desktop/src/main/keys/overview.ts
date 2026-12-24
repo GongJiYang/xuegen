@@ -80,6 +80,7 @@ export function buildOverview(home: string, cipher: KeyCipher): KeysOverview {
     available,
     sources,
     tavilyTail: keyTail(keys.tavily),
+    exaTail: keyTail(keys.exa),
     plainCount: plainIds.size,
   };
 }

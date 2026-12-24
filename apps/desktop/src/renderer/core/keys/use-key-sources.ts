@@ -17,6 +17,7 @@ export interface KeySourcesState {
   remove(id: string): Promise<boolean>;
   migrate(): Promise<void>;
   setTavily(apiKey: string | null): Promise<boolean>;
+  setExa(apiKey: string | null): Promise<boolean>;
 }
 
 export function useKeySources(): KeySourcesState {
@@ -120,6 +121,18 @@ export function useKeySources(): KeySourcesState {
     return false;
   }, []);
 
+  const setExa = useCallback(async (apiKey: string | null) => {
+    const result = await data({ kind: "keys.exa", apiKey });
+    if (!alive.current) return false;
+    if (result.ok) {
+      setOverview(result.data);
+      setError(null);
+      return true;
+    }
+    setError(result.error);
+    return false;
+  }, []);
+
   return {
     overview,
     error,
@@ -131,5 +144,6 @@ export function useKeySources(): KeySourcesState {
     remove,
     migrate,
     setTavily,
+    setExa,
   };
 }

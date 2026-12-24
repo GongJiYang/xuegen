@@ -27,7 +27,7 @@ function row(patch: Partial<SourceRow> = {}): SourceRow {
 }
 
 function overview(sources: SourceRow[]): KeysOverview {
-  return { available: true, sources, tavilyTail: "", plainCount: 0 };
+  return { available: true, sources, tavilyTail: "", exaTail: "", plainCount: 0 };
 }
 
 describe("hostOf", () => {

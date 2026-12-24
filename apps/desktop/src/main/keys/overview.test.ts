@@ -35,7 +35,7 @@ const unavailableCipher: KeyCipher = {
 
 function seedHome(): string {
   const home = tempHome();
-  writeKeys(home, xorCipher, { kb: "sk-kb-secret-8888", tavily: "tv-secret-4321" });
+  writeKeys(home, xorCipher, { kb: "sk-kb-secret-8888", tavily: "tv-secret-4321", exa: "exa-secret-8765" });
   writeFileSync(
     join(home, MODELS_FILE),
     JSON.stringify({
@@ -79,11 +79,26 @@ afterEach(() => {
 });
 
 describe("overview", () => {
+  it("Exa 密钥只给尾号，不出现在来源列表也不计入明文搬迁", () => {
+    const home = tempHome();
+    writeKeys(home, xorCipher, { exa: "exa-only-2468" });
+    const overview = buildOverview(home, xorCipher);
+    expect(overview.exaTail).toBe("2468");
+    expect(overview.sources).toEqual([]);
+    expect(overview.plainCount).toBe(0);
+  });
+
+  it("没有 Exa 密钥时尾号为空", () => {
+    const home = tempHome();
+    expect(buildOverview(home, xorCipher).exaTail).toBe("");
+  });
+
   it("按 models 键顺序出各来源行，再补 auth 独有的项，逐字段正确", () => {
     const home = seedHome();
     const overview = buildOverview(home, xorCipher);
     expect(overview.available).toBe(true);
     expect(overview.tavilyTail).toBe("4321");
+    expect(overview.exaTail).toBe("8765");
     expect(overview.plainCount).toBe(3);
     expect(overview.sources).toEqual([
       {

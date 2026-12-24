@@ -5,15 +5,14 @@ import { useKeySources } from "../../core/keys/use-key-sources.js";
 import { presetOf, removePrompt, rowParts } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysForm } from "./keys-form.js";
+import { KeysWebRow } from "./keys-web-row.js";
 
 export function KeysSection(): ReactElement {
-  const { overview, error, testingId, migrated, testRow, save, remove, migrate, setTavily } =
+  const { overview, error, testingId, migrated, testRow, save, remove, migrate, setTavily, setExa } =
     useKeySources();
   const model = useContext(ComposerModelContext);
   const [formFor, setFormFor] = useState<"new" | string | null>(null);
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
-  const [tavilyOpen, setTavilyOpen] = useState(false);
-  const [tavilyKey, setTavilyKey] = useState("");
   const [migrateHidden, setMigrateHidden] = useState(false);
 
   const onSave = async (draft: SourceDraft, probe: ProbeResult | null): Promise<boolean> => {
@@ -31,20 +30,6 @@ export function KeysSection(): ReactElement {
     await remove(row.id);
     setConfirmFor(null);
   };
-
-  const closeTavily = (): void => {
-    setTavilyOpen(false);
-    setTavilyKey("");
-  };
-
-  const submitTavily = async (): Promise<void> => {
-    const value = tavilyKey.trim();
-    if (value === "") return;
-    const ok = await setTavily(value);
-    if (ok) closeTavily();
-  };
-
-  const tavilyTail = overview?.tavilyTail ?? "";
 
   return (
     <section className="bear-keys" data-slot="keys" aria-label={keysStrings.title}>
@@ -188,75 +173,26 @@ export function KeysSection(): ReactElement {
             <em>{keysStrings.webSub}</em>
           </div>
           <ul className="bear-keys-list">
-            <li className="bear-keys-row">
-              <div className="bear-keys-name">
-                {keysStrings.tavilyName}
-                <i className="bear-keys-tag">{keysStrings.tavilyTag}</i>
-              </div>
-              <div className="bear-keys-meta">
-                {tavilyTail !== "" ? (
-                  keysStrings.tavilySet(tavilyTail)
-                ) : (
-                  <span data-tone="bad">{keysStrings.tavilyNone}</span>
-                )}
-              </div>
-              <div className="bear-keys-acts">
-                {tavilyTail === "" ? (
-                  <button
-                    type="button"
-                    className="bear-link"
-                    onClick={() => setTavilyOpen(true)}
-                  >
-                    {keysStrings.tavilyFill}
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="bear-link"
-                      onClick={() => setTavilyOpen(true)}
-                    >
-                      {keysStrings.edit}
-                    </button>
-                    <button
-                      type="button"
-                      className="bear-link bear-link--soft"
-                      onClick={() => void setTavily(null)}
-                    >
-                      {keysStrings.remove}
-                    </button>
-                  </>
-                )}
-              </div>
-              {tavilyOpen && (
-                <div className="bear-keys-inline">
-                  <input
-                    className="bear-input bear-keys-input"
-                    type="password"
-                    autoComplete="off"
-                    autoFocus
-                    placeholder={keysStrings.keyPlaceholderNew}
-                    value={tavilyKey}
-                    onChange={(event) => setTavilyKey(event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="bear-btn bear-btn-primary bear-btn--md bear-keys-btn"
-                    disabled={tavilyKey.trim() === ""}
-                    onClick={() => void submitTavily()}
-                  >
-                    {keysStrings.save}
-                  </button>
-                  <button
-                    type="button"
-                    className="bear-btn bear-btn-secondary bear-btn--md bear-keys-btn"
-                    onClick={closeTavily}
-                  >
-                    {keysStrings.cancel}
-                  </button>
-                </div>
-              )}
-            </li>
+            <KeysWebRow
+              name={keysStrings.tavilyName}
+              tag={keysStrings.tavilyTag}
+              tail={overview.tavilyTail}
+              none={keysStrings.tavilyNone}
+              setLine={keysStrings.tavilySet}
+              fill={keysStrings.tavilyFill}
+              onSave={(value) => setTavily(value)}
+              onRemove={() => setTavily(null)}
+            />
+            <KeysWebRow
+              name={keysStrings.exaName}
+              tag={keysStrings.exaTag}
+              tail={overview.exaTail}
+              none={keysStrings.exaNone}
+              setLine={keysStrings.exaSet}
+              fill={keysStrings.exaFill}
+              onSave={(value) => setExa(value)}
+              onRemove={() => setExa(null)}
+            />
             <li className="bear-keys-row">
               <div className="bear-keys-name">{keysStrings.freeName}</div>
               <div className="bear-keys-meta">

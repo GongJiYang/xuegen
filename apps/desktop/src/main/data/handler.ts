@@ -71,7 +71,7 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
       return { ok: true, data: listStudied(resolveHome(), request.date) };
     case "sessions.trash": case "sessions.trashList": case "sessions.restore":
       return sessionTrashRun(resolveHome(), request);
-    case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily":
+    case "keys.overview": case "keys.test": case "keys.save": case "keys.remove": case "keys.migrate": case "keys.tavily": case "keys.exa":
       return keysRunHosted(resolveHome(), request);
     case "skills.list": case "skills.setEnabled": case "skills.fetch": case "skills.review": case "skills.discard": return skillsRequest(request);
     case "canvas.list": case "canvas.read": case "canvas.create": case "canvas.patch": case "canvas.trash": case "canvas.trashList": case "canvas.restore": return canvasesRun(request);
@@ -99,7 +99,7 @@ type HandlerOnlyKind =
   | "skills.setEnabled"
   | "skills.fetch"
   | "skills.review"
-  | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily"
+  | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily" | "keys.exa"
   | "update.check" | "update.download" | "update.install"
   | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.addMaterial" | "material.choices" | "material.open";
 

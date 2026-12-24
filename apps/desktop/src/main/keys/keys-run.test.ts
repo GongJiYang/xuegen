@@ -404,10 +404,35 @@ describe("keysRun", () => {
     expect(clearOverview.tavilyTail).toBe("");
   });
 
+  it("exa 存取改走钥匙串、马上通知，不写 mcp.json、不进来源列表和明文计数", async () => {
+    const home = tempHome();
+    const { deps: d, notify } = deps();
+    const setResult = await keysRun(home, { kind: "keys.exa", apiKey: "exa-secret-1234" }, d);
+    const setOverview = overviewOf(setResult);
+    expect(readKeys(home, xorCipher).exa).toBe("exa-secret-1234");
+    expect(setOverview.exaTail).toBe("1234");
+    expect(setOverview.sources).toEqual([]);
+    expect(setOverview.plainCount).toBe(0);
+    expect(readdirSync(home).sort()).toEqual(["keys.enc"]);
+    expect(notify).toHaveBeenLastCalledWith({ XUEGEN_KEY_EXA_API_KEY: "exa-secret-1234" });
+
+    const changed = await keysRun(home, { kind: "keys.exa", apiKey: "exa-changed-9876" }, d);
+    expect(overviewOf(changed).exaTail).toBe("9876");
+    expect(readKeys(home, xorCipher).exa).toBe("exa-changed-9876");
+    expect(notify).toHaveBeenLastCalledWith({ XUEGEN_KEY_EXA_API_KEY: "exa-changed-9876" });
+
+    const clearResult = await keysRun(home, { kind: "keys.exa", apiKey: null }, d);
+    expect(overviewOf(clearResult).exaTail).toBe("");
+    expect(readKeys(home, xorCipher).exa).toBeUndefined();
+    expect(notify).toHaveBeenLastCalledWith({});
+    expect(readdirSync(home).sort()).toEqual(["keys.enc"]);
+  });
+
   it("返回值里不出现任何完整密钥", async () => {
     const home = tempHome();
     const secret = "sk-very-secret-XYZ9876";
     const tvSecret = "tv-very-secret-ABCD4321";
+    const exaSecret = "exa-very-secret-WXYZ1234";
     const { deps: d } = deps();
     const results: DataResponse[] = [];
     results.push(
@@ -435,6 +460,7 @@ describe("keysRun", () => {
       ),
     );
     results.push(await keysRun(home, { kind: "keys.tavily", apiKey: tvSecret }, d));
+    results.push(await keysRun(home, { kind: "keys.exa", apiKey: exaSecret }, d));
     results.push(await keysRun(home, { kind: "keys.overview" }, d));
     results.push(await keysRun(home, { kind: "keys.migrate" }, d));
     results.push(await keysRun(home, { kind: "keys.remove", id: "secret" }, d));
@@ -442,6 +468,7 @@ describe("keysRun", () => {
       const text = JSON.stringify(result);
       expect(text).not.toContain(secret);
       expect(text).not.toContain(tvSecret);
+      expect(text).not.toContain(exaSecret);
     }
   });
 
@@ -463,6 +490,12 @@ describe("keysRun", () => {
     });
     const tavily = await keysRun(home, { kind: "keys.tavily", apiKey: "tv-locked-0000" }, d);
     expect(tavily).toEqual({
+      ok: false,
+      code: "unknown",
+      error: "这台电脑的钥匙串不能用，密钥没有保存",
+    });
+    const exa = await keysRun(home, { kind: "keys.exa", apiKey: "exa-locked-0000" }, d);
+    expect(exa).toEqual({
       ok: false,
       code: "unknown",
       error: "这台电脑的钥匙串不能用，密钥没有保存",
