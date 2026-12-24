@@ -304,7 +304,7 @@ describe("KeysSection", () => {
     await waitFor(() => expect(container.querySelector('[data-keys-row="exa"]')).not.toBeNull());
     const exaRow = container.querySelector<HTMLElement>('[data-keys-row="exa"]')!;
     expect(exaRow.textContent).toContain(keysStrings.exaName);
-    expect(scroll).toHaveBeenCalled();
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
   });
 });
 

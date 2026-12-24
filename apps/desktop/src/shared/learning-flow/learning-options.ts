@@ -210,7 +210,7 @@ export const LEARNING_OPTIONS: readonly LearningOptionDef[] = [
     default: DEFAULTS.cardCount,
     options: [
       { value: "few", label: "3–6 张", say: "一节课做 3–6 张卡。" },
-      { value: "standard", label: "6–12 张", say: "" },
+      { value: "standard", label: "按内容，不限", say: "" },
       { value: "many", label: "10–20 张", say: "一节课做 10–20 张卡。" },
     ],
     roles: ["course", "free"],
