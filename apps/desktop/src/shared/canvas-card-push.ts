@@ -1,4 +1,5 @@
 import type { CanvasDocNode } from "./canvas-doc.js";
+import { isCardKind } from "./canvas-concept.js";
 
 export const SAME_COLUMN_TOLERANCE = 8;
 
@@ -82,7 +83,7 @@ export function temporaryCardMoves(
 ): Map<string, number> {
   const changes = new Map<string, number>();
   for (const node of nodes) {
-    if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer") continue;
+    if (!isCardKind(node.xuegen.kind)) continue;
     const size = sizes.get(node.id);
     if (size === undefined) continue;
     const height = Math.round(size.h);

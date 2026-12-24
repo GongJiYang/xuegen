@@ -50,6 +50,7 @@ function sortedCandidates(candidates: readonly CanvasDocNode[]): CanvasDocNode[]
 
 function sectionTitleOf(doc: CanvasDoc, node: CanvasDocNode): string {
   if (node.xuegen.kind === "answer") return "回答读者的提问";
+  if (node.xuegen.kind === "concept") return typeof node.xuegen.title === "string" ? node.xuegen.title : "";
   const source = isRecord(node.xuegen.source) ? node.xuegen.source : {};
   if (typeof source.title === "string" && source.title.trim() !== "") return source.title.trim();
   if (typeof source.material === "string" && typeof source.section === "string") {
@@ -63,6 +64,7 @@ function sectionTitleOf(doc: CanvasDoc, node: CanvasDocNode): string {
 
 function labelOf(doc: CanvasDoc, node: CanvasDocNode): string {
   if (node.xuegen.kind === "answer") return "回答读者的提问";
+  if (node.xuegen.kind === "concept") return "概念页";
   const title = sectionTitleOf(doc, node);
   return title === "" ? "小节" : `小节「${title}」`;
 }

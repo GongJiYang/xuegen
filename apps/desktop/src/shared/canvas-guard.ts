@@ -1,5 +1,7 @@
 import { CANVAS_COLORS } from "./lesson-canvas.js";
 import { isAnswerXuegen } from "./canvas-ask.js";
+import { isConceptPath, isConceptXuegen } from "./canvas-concept.js";
+import { isCanvasCourseRequest } from "./canvas-course.js";
 import {
   CANVAS_EDGE_LIMIT,
   CANVAS_NODE_LIMIT,
@@ -9,7 +11,7 @@ import {
   isCanvasId,
 } from "./canvas-doc.js";
 
-const NODE_KINDS = ["material", "card", "answer", "note"];
+const NODE_KINDS = ["material", "card", "answer", "note", "concept"];
 const EDGE_BYS = ["flow", "ai", "user"];
 const NODE_TYPES = ["text", "file", "link"];
 const NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
@@ -47,6 +49,7 @@ function isNodeXuegen(value: unknown): boolean {
   if (!isRecord(value)) return false;
   if (typeof value.kind !== "string" || !NODE_KINDS.includes(value.kind)) return false;
   if (value.kind === "answer" && !isAnswerXuegen(value)) return false;
+  if (value.kind === "concept" && !isConceptXuegen(value)) return false;
   return Object.entries(value).every(([key, item]) => key === "kind" || isJsonValue(item));
 }
 
@@ -63,6 +66,8 @@ function isNodeXuegenPatch(value: unknown): boolean {
     return false;
   }
   if (value.kind === "answer" && !isAnswerXuegen(value)) return false;
+  if (value.kind === "concept" && !isConceptXuegen(value)) return false;
+  if (value.open !== undefined && typeof value.open !== "boolean") return false;
   return Object.entries(value).every(([key, item]) => key === "kind" || isJsonValue(item));
 }
 
@@ -79,6 +84,11 @@ function isNodeId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 200;
 }
 
+function isConceptNodeXuegen(xuegen: unknown, file: unknown): boolean {
+  if (!isRecord(xuegen) || !isConceptXuegen(xuegen)) return false;
+  return typeof file === "string" && file === xuegen.path;
+}
+
 function isDocNode(value: unknown): boolean {
   if (!isRecord(value) || !hasOnlyKeys(value, NODE_KEYS)) return false;
   if (!isNodeId(value.id) || typeof value.type !== "string" || !NODE_TYPES.includes(value.type)) return false;
@@ -91,7 +101,12 @@ function isDocNode(value: unknown): boolean {
   }
   if (value.file !== undefined && typeof value.file !== "string") return false;
   if (value.url !== undefined && typeof value.url !== "string") return false;
-  return isNodeXuegen(value.xuegen);
+  const xuegen = value.xuegen;
+  if (isRecord(xuegen) && xuegen.kind === "concept") {
+    if (value.type !== "file" || !isConceptPath(value.file)) return false;
+    if (!isConceptNodeXuegen(xuegen, value.file)) return false;
+  }
+  return isNodeXuegen(xuegen);
 }
 
 function isNodeSet(value: unknown): boolean {
@@ -161,6 +176,10 @@ function isCanvasPatch(value: unknown): boolean {
     if (typeof value.title !== "string" || value.title.length > CANVAS_TITLE_LIMIT) return false;
   }
   if (value.subject !== undefined && value.subject !== null && typeof value.subject !== "string") return false;
+  if (value.placed !== undefined) {
+    if (!Array.isArray(value.placed) || value.placed.length > CANVAS_NODE_LIMIT) return false;
+    if (!value.placed.every((item) => isConceptPath(item))) return false;
+  }
   return true;
 }
 
@@ -187,6 +206,9 @@ export function isCanvasRequest(value: Record<string, unknown>): boolean {
         isCanvasId(value.id) &&
         isCanvasPatch(value.patch)
       );
+    case "canvas.fromCourse":
+    case "canvas.fromCoursePreview":
+      return isCanvasCourseRequest(value);
     default:
       return false;
   }

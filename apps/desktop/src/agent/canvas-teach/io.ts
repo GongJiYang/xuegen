@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { patchCanvas, readCanvas } from "../canvas-store.js";
+import { hydrateConcepts } from "../canvas/hydrate.js";
 import { sessionComplete } from "../exercise-complete.js";
 import { readLearningSettings } from "../session.js";
 import type { RunExecFile } from "../tools/run-script.js";
@@ -22,7 +23,7 @@ export function canvasTeachDeps(
   const exec = options.exec ?? execFile;
   const complete = options.complete ?? sessionComplete(session);
   return {
-    readDoc: (canvasId) => readCanvas(vault, canvasId),
+    readDoc: (canvasId) => hydrateConcepts(vault, readCanvas(vault, canvasId)),
     patchDoc: (canvasId, patch, now) => {
       patchCanvas(vault, canvasId, patch, now);
     },

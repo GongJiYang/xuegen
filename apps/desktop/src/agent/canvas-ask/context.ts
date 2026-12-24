@@ -12,6 +12,8 @@ import { isRecord, findMaterialNode, materialOf } from "../canvas/nodes.js";
 import { linkedCardsFor, nodeSummary, nodeTitle } from "../canvas/linked.js";
 import { wrappedMaterialText } from "../canvas/prompt-text.js";
 import { cardPageRange } from "../canvas/read-section.js";
+import { isCardNode } from "../../shared/canvas-concept.js";
+import { conceptParts, conceptSourceOf } from "./concept.js";
 
 export type ReadSection = (
   material: MaterialXuegen,
@@ -55,7 +57,7 @@ function cardSummaryOf(node: CanvasDocNode): string {
 
 function rootCardOf(doc: CanvasDoc, node: CanvasDocNode | null): CanvasDocNode | null {
   if (node === null) return null;
-  if (node.xuegen.kind === "card") return node;
+  if (node.xuegen.kind === "card" || node.xuegen.kind === "concept") return node;
   const seen = new Set<string>();
   let current: CanvasDocNode | undefined = node;
   while (current !== undefined && !seen.has(current.id)) {
@@ -65,7 +67,9 @@ function rootCardOf(doc: CanvasDoc, node: CanvasDocNode | null): CanvasDocNode |
     const nextId = answer.source.node;
     if (nextId === null) return null;
     current = doc.nodes.find((item) => item.id === nextId);
-    if (current !== undefined && current.xuegen.kind === "card") return current;
+    if (current !== undefined && (current.xuegen.kind === "card" || current.xuegen.kind === "concept")) {
+      return current;
+    }
   }
   return null;
 }
@@ -73,6 +77,14 @@ function rootCardOf(doc: CanvasDoc, node: CanvasDocNode | null): CanvasDocNode |
 export function answerSourceFor(doc: CanvasDoc, node: CanvasDocNode | null): AnswerSource {
   if (node === null) return { node: null };
   const root = rootCardOf(doc, node);
+  if (root !== null && root.xuegen.kind === "concept") {
+    const source = conceptSourceOf(root);
+    return {
+      node: node.id,
+      ...(source.material === undefined ? {} : { material: source.material }),
+      ...(source.section === undefined ? {} : { section: source.section }),
+    };
+  }
   const source = root === null ? null : cardSourceOf(root);
   if (source === null) return { node: node.id };
   return { node: node.id, material: source.material, section: source.section };
@@ -80,8 +92,12 @@ export function answerSourceFor(doc: CanvasDoc, node: CanvasDocNode | null): Ans
 
 export function answerToneFor(doc: CanvasDoc, node: CanvasDocNode | null): SectionTone | undefined {
   const root = rootCardOf(doc, node);
-  const source = root === null ? null : cardSourceOf(root);
-  if (source === null) return undefined;
+  if (root === null) return undefined;
+  const source =
+    root.xuegen.kind === "concept"
+      ? conceptSourceOf(root)
+      : cardSourceOf(root);
+  if (source === null || source.material === undefined || source.section === undefined) return undefined;
   const materialNode = findMaterialNode(doc, source.material);
   if (materialNode === null) return undefined;
   const teach = teachStateFrom(materialNode.xuegen.teach);
@@ -242,7 +258,7 @@ function materialParts(doc: CanvasDoc, node: CanvasDocNode): string[] {
 function canvasParts(doc: CanvasDoc): string[] {
   const parts = [`画布「${doc.xuegen.title === "" ? "未命名画布" : doc.xuegen.title}」。`];
   const cards = doc.nodes
-    .filter((node) => node.xuegen.kind === "card" || node.xuegen.kind === "answer")
+    .filter((node) => isCardNode(node))
     .map((node) => {
       const at = typeof node.xuegen.at === "string" ? node.xuegen.at : "";
       return { title: nodeTitle(node), summary: nodeSummary(node), at };
@@ -264,10 +280,19 @@ export async function buildAskContext(input: AskContextInput): Promise<string> {
   const { doc, node } = input;
   if (node === null) return canvasParts(doc).join("\n\n");
   if (node.xuegen.kind === "card") return (await lessonCardParts(doc, node, input.readSection)).join("\n\n");
+  if (node.xuegen.kind === "concept") {
+    return (await conceptParts(doc, node, input.readSection)).join("\n\n");
+  }
   if (node.xuegen.kind === "answer") {
     const parts: string[] = [];
     const root = rootCardOf(doc, node);
-    if (root !== null) parts.push(...(await lessonCardParts(doc, root, input.readSection)));
+    if (root !== null) {
+      const rootParts =
+        root.xuegen.kind === "concept"
+          ? await conceptParts(doc, root, input.readSection)
+          : await lessonCardParts(doc, root, input.readSection);
+      parts.push(...rootParts);
+    }
     const chain = answerThread(doc, node);
     if (chain.length > 0) parts.push(`这一串问答：\n${threadText(chain)}`);
     if (root === null) parts.push("这次没有原文");

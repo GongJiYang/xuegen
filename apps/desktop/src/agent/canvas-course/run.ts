@@ -1,0 +1,264 @@
+import type { CanvasDoc, CanvasPatch } from "../../shared/canvas-doc.js";
+import type {
+  CanvasFromCoursePreviewResult,
+  CanvasFromCourseResult,
+} from "../../shared/canvas-course.js";
+import type { SubjectStructure } from "../../shared/subject-structure.js";
+import { isConceptNode } from "../../shared/canvas-concept.js";
+import { materialOf } from "../canvas/nodes.js";
+import { attachMaterialSections } from "./material.js";
+import { planNewCanvas, planSupplementCanvas, placedPathsOf } from "./plan.js";
+import {
+  groupCourseCards,
+  selectCourseCards,
+  vaultRelativePath,
+  type CourseCard,
+  type CourseGroup,
+  type CourseInfo,
+} from "./select.js";
+
+export interface CourseCanvasDeps {
+  now(): string;
+  listCanvasIds(): string[];
+  readCanvas(id: string): CanvasDoc;
+  createCanvas(input: {
+    title: string;
+    subject: string | null;
+    today: string;
+    now: string;
+  }): { id: string; doc: CanvasDoc };
+  patchCanvas(id: string, patch: CanvasPatch, now: string): void;
+  addMaterial(input: {
+    id: string;
+    source: { shelf: string };
+    x: number;
+    y: number;
+  }): Promise<{ nodeId: string; status: string; reused: boolean }>;
+  backupCanvas(id: string): void;
+  removeCanvas(id: string): void;
+  readConceptPage(path: string): string;
+  findShelfFile(shelf: string): string | null;
+  newId(prefix: string): string;
+}
+
+export interface CourseRunInput {
+  structure: SubjectStructure;
+  subject: string;
+  today: string;
+  vault: string;
+  storedPaths?: ReadonlySet<string>;
+  fallbackCourse?: CourseInfo | null;
+}
+
+function readPageTexts(input: CourseRunInput, deps: CourseCanvasDeps): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const rawPath of Object.keys(input.structure.concepts)) {
+    const rel = vaultRelativePath(input.vault, rawPath);
+    try {
+      out.set(rel, deps.readConceptPage(rel));
+    } catch {
+      out.set(rel, "");
+    }
+  }
+  return out;
+}
+
+function courseCardsOf(
+  input: CourseRunInput,
+  deps: CourseCanvasDeps,
+): { course: CourseInfo | null; cards: CourseCard[]; groups: CourseGroup[] } {
+  const selected = selectCourseCards({
+    structure: input.structure,
+    vault: input.vault,
+    pageTexts: readPageTexts(input, deps),
+    ...(input.storedPaths === undefined ? {} : { storedPaths: input.storedPaths }),
+    ...(input.fallbackCourse === undefined ? {} : { fallbackCourse: input.fallbackCourse }),
+  });
+  return {
+    course: selected.course,
+    cards: selected.cards,
+    groups: groupCourseCards(selected.cards, input.structure, input.vault),
+  };
+}
+
+function existingCanvasOf(
+  deps: CourseCanvasDeps,
+  course: string,
+): { id: string; doc: CanvasDoc; count: number } | null {
+  let best: { id: string; doc: CanvasDoc; count: number } | null = null;
+  for (const id of deps.listCanvasIds()) {
+    let doc: CanvasDoc;
+    try {
+      doc = deps.readCanvas(id);
+    } catch {
+      continue;
+    }
+    const count = doc.nodes.filter(
+      (node) => isConceptNode(node) && node.xuegen.course === course,
+    ).length;
+    if (count === 0) continue;
+    if (
+      best === null ||
+      count > best.count ||
+      (count === best.count && doc.xuegen.updated > best.doc.xuegen.updated)
+    ) {
+      best = { id, doc, count };
+    }
+  }
+  return best;
+}
+
+function materialNodeOf(
+  doc: CanvasDoc,
+  book: string | null,
+  deps: CourseCanvasDeps,
+): { id: string; x: number; y: number; width: number; height: number; sections: ReturnType<typeof materialOf> } | null {
+  if (book === null) return null;
+  const shelfFile = deps.findShelfFile(book);
+  for (const node of doc.nodes) {
+    if (node.xuegen.kind !== "material") continue;
+    const shelf = typeof node.xuegen.shelf === "string" ? node.xuegen.shelf : null;
+    const file = typeof node.xuegen.file === "string" ? node.xuegen.file : null;
+    if (shelf !== book && (shelfFile === null || file !== shelfFile)) continue;
+    return {
+      id: node.id,
+      x: node.x,
+      y: node.y,
+      width: node.width,
+      height: node.height,
+      sections: materialOf(node),
+    };
+  }
+  return null;
+}
+
+function patchOf(result: ReturnType<typeof planNewCanvas>): CanvasPatch {
+  return {
+    ...(result.addNodes.length === 0 ? {} : { addNodes: result.addNodes }),
+    ...(result.addEdges.length === 0 ? {} : { addEdges: result.addEdges }),
+    ...(result.placed.length === 0 ? {} : { placed: result.placed }),
+  };
+}
+
+export async function fromCoursePreview(
+  input: CourseRunInput,
+  deps: CourseCanvasDeps,
+): Promise<CanvasFromCoursePreviewResult> {
+  const { course, cards } = courseCardsOf(input, deps);
+  if (course === null) return { course: null, canvasId: null, total: 0, missing: 0 };
+  const existing = existingCanvasOf(deps, course.slug);
+  if (existing === null) {
+    return { course: course.slug, canvasId: null, total: cards.length, missing: cards.length };
+  }
+  const placed = placedPathsOf(existing.doc, course.slug);
+  const missing = cards.filter((card) => !placed.has(card.path)).length;
+  return { course: course.slug, canvasId: existing.id, total: cards.length, missing };
+}
+
+async function createCourseCanvas(
+  input: CourseRunInput,
+  deps: CourseCanvasDeps,
+  course: CourseInfo,
+  cards: CourseCard[],
+  structureGroups: CourseGroup[],
+): Promise<CanvasFromCourseResult> {
+  const now = deps.now();
+  const created = deps.createCanvas({
+    title: course.title,
+    subject: input.subject,
+    today: input.today,
+    now,
+  });
+  try {
+    let materialId: string | null = null;
+    let materialRect: { x: number; y: number; width: number; height: number } | null = null;
+    if (course.book !== null) {
+      try {
+        const added = await deps.addMaterial({
+          id: created.id,
+          source: { shelf: course.book },
+          x: 0,
+          y: 0,
+        });
+        const doc = deps.readCanvas(created.id);
+        const node = doc.nodes.find((item) => item.id === added.nodeId);
+        if (node !== undefined) {
+          materialId = node.id;
+          materialRect = { x: node.x, y: node.y, width: node.width, height: node.height };
+        }
+      } catch {
+        materialId = null;
+        materialRect = null;
+      }
+    }
+    const material = materialId === null ? null : materialNodeOf(deps.readCanvas(created.id), course.book, deps);
+    const sections = material?.sections?.sections ?? [];
+    const attached = attachMaterialSections(cards, materialId, sections);
+    const groups = attached === cards
+      ? structureGroups
+      : groupCourseCards(attached, input.structure, input.vault);
+    const plan = planNewCanvas({
+      groups,
+      material: materialRect,
+      newId: (prefix) => deps.newId(prefix),
+    });
+    const patch = patchOf(plan);
+    if (Object.keys(patch).length > 0) deps.patchCanvas(created.id, patch, now);
+    return {
+      canvasId: created.id,
+      title: course.title,
+      created: true,
+      added: plan.added,
+      total: cards.length,
+    };
+  } catch (error) {
+    try {
+      deps.removeCanvas(created.id);
+    } catch {
+      void 0;
+    }
+    throw error;
+  }
+}
+
+export async function fromCourse(
+  input: CourseRunInput,
+  deps: CourseCanvasDeps,
+): Promise<CanvasFromCourseResult> {
+  const { course, cards, groups } = courseCardsOf(input, deps);
+  if (course === null) throw new Error("这门科目还没有链接课程");
+  const existing = existingCanvasOf(deps, course.slug);
+  if (existing === null) {
+    return createCourseCanvas(input, deps, course, cards, groups);
+  }
+  const material = materialNodeOf(existing.doc, course.book, deps);
+  const sections = material?.sections?.sections ?? [];
+  const attached = attachMaterialSections(cards, material?.id ?? null, sections);
+  const attachedGroups =
+    attached === cards ? groups : groupCourseCards(attached, input.structure, input.vault);
+  const plan = planSupplementCanvas({
+    doc: existing.doc,
+    groups: attachedGroups,
+    course: course.slug,
+    newId: (prefix) => deps.newId(prefix),
+  });
+  if (plan.added === 0) {
+    return {
+      canvasId: existing.id,
+      title: existing.doc.xuegen.title,
+      created: false,
+      added: 0,
+      total: cards.length,
+    };
+  }
+  const now = deps.now();
+  deps.backupCanvas(existing.id);
+  deps.patchCanvas(existing.id, patchOf(plan), now);
+  return {
+    canvasId: existing.id,
+    title: existing.doc.xuegen.title,
+    created: false,
+    added: plan.added,
+    total: cards.length,
+  };
+}

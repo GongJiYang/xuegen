@@ -27,7 +27,7 @@ export function NodeFrame({
   title,
 }: {
   id: string;
-  kind: "card" | "ask" | "question" | "note" | "material" | "answer";
+  kind: "card" | "ask" | "question" | "note" | "material" | "answer" | "concept";
   color: CanvasColor | null;
   shape?: NoteShape;
   selected: boolean;

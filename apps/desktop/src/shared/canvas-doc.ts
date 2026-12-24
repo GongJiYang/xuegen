@@ -93,8 +93,15 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
     created: typeof rawXuegen.created === "string" ? rawXuegen.created : "",
     updated: typeof rawXuegen.updated === "string" ? rawXuegen.updated : "",
   };
+  if (
+    Array.isArray(rawXuegen.placed) &&
+    rawXuegen.placed.every((item) => typeof item === "string" && item.length > 0)
+  ) {
+    xuegen.placed = rawXuegen.placed as string[];
+  }
   for (const [key, value] of Object.entries(rawXuegen)) {
     if (!CANVAS_XUEGEN_KEYS.includes(key)) rest.xuegen[key] = value;
+    else if (key === "placed" && xuegen.placed === undefined) rest.xuegen[key] = value;
   }
   const nodes: CanvasDocNode[] = [];
   for (const item of raw.nodes) {
@@ -248,6 +255,7 @@ export function serializeCanvasDoc(doc: CanvasDoc): string {
     created: doc.xuegen.created,
     updated: doc.xuegen.updated,
   };
+  if (doc.xuegen.placed !== undefined) xuegen.placed = doc.xuegen.placed;
   for (const [key, value] of Object.entries(rest.xuegen ?? {})) {
     if (!(key in xuegen)) xuegen[key] = value;
   }

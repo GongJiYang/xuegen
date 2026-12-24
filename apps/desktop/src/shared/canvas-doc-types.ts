@@ -1,6 +1,6 @@
 import type { CanvasColor } from "./lesson-canvas.js";
 
-export type CanvasNodeKind = "material" | "card" | "answer" | "note";
+export type CanvasNodeKind = "material" | "card" | "answer" | "note" | "concept";
 export type CanvasNodeType = "text" | "file" | "link";
 export type CanvasEdgeBy = "flow" | "ai" | "user";
 
@@ -44,6 +44,7 @@ export interface CanvasDocXuegen {
   subject: string | null;
   created: string;
   updated: string;
+  placed?: string[];
 }
 
 export type CanvasOrderEntry = { kind: "node"; id: string } | { kind: "raw"; raw: Record<string, unknown> };
@@ -84,6 +85,7 @@ export interface CanvasPatch {
   removeEdges?: string[];
   title?: string;
   subject?: string | null;
+  placed?: string[];
 }
 
 export interface CanvasListItem {
@@ -122,14 +124,14 @@ export const CANVAS_TEXT_LIMIT = 20000;
 export const CANVAS_TITLE_LIMIT = 80;
 
 export const CANVAS_COLORS_LIST: readonly string[] = ["1", "2", "3", "4", "5", "6"];
-export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer", "note"];
+export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer", "note", "concept"];
 export const CANVAS_EDGE_BYS: readonly string[] = ["flow", "ai", "user"];
 export const CANVAS_NODE_TYPES: readonly string[] = ["text", "file", "link"];
 export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];
-export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated"];
+export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "placed"];
 export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
 export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
-export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject"];
+export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
