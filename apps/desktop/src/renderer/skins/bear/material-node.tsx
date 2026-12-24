@@ -31,6 +31,8 @@ export interface MaterialNodeProps {
   sectionProgress?: Readonly<Record<string, SectionProgress>> | undefined;
   onTeachSection?: ((materialId: string, sectionId: string) => void) | undefined;
   onShowSection?: ((materialId: string, sectionId: string) => void) | undefined;
+  sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
+  onShowConcept?: ((nodeId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
   far?: boolean | undefined;
   farTitleLines?: number | undefined;
@@ -49,6 +51,8 @@ function MaterialNodeView({
   sectionProgress = {},
   onTeachSection,
   onShowSection,
+  sectionConcepts,
+  onShowConcept,
   listStore,
   far = false,
   farTitleLines,
@@ -152,6 +156,8 @@ function MaterialNodeView({
             onShow={onShowSection === undefined ? undefined : (sectionId) => onShowSection(node.id, sectionId)}
             listStore={listStore}
             tones={tones}
+            concepts={sectionConcepts}
+            onShowConcept={onShowConcept}
           />
         )}
         <div className="bear-mat-foot">
@@ -174,6 +180,18 @@ function MaterialNodeView({
   );
 }
 
+function sameConceptMap(
+  left: ReadonlyMap<string, CanvasDocNode> | undefined,
+  right: ReadonlyMap<string, CanvasDocNode> | undefined,
+): boolean {
+  if (left === right) return true;
+  if (left === undefined || right === undefined || left.size !== right.size) return false;
+  for (const [key, value] of left) {
+    if (right.get(key) !== value) return false;
+  }
+  return true;
+}
+
 export function materialNodePropsEqual(left: MaterialNodeProps, right: MaterialNodeProps): boolean {
   if (left === right) return true;
   if (left.node.id !== right.node.id) return false;
@@ -190,6 +208,8 @@ export function materialNodePropsEqual(left: MaterialNodeProps, right: MaterialN
   if (left.onOpen !== right.onOpen || left.onSplit !== right.onSplit) return false;
   if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
   if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;
+  if (left.onShowConcept !== right.onShowConcept) return false;
+  if (!sameConceptMap(left.sectionConcepts, right.sectionConcepts)) return false;
   if (left.listStore !== right.listStore) return false;
   if (JSON.stringify(left.sectionProgress ?? {}) !== JSON.stringify(right.sectionProgress ?? {})) return false;
   const leftMaterial = materialOf(left.node);

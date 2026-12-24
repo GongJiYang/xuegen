@@ -6,6 +6,11 @@ import { pushMovesForHeightChanges, temporaryCardMoves } from "../../core/canvas
 
 const HEIGHT_TOLERANCE = 8;
 
+interface ConceptPush {
+  originalY: number;
+  pushedY: number;
+}
+
 interface SeenCard {
   signature: string;
   nodeHeight: number;
@@ -72,6 +77,8 @@ export function useCanvasPageCardHeight({
   const seenRef = useRef(new Map<string, SeenCard>());
   const materialRef = useRef(new Set<string>());
   const sentAnswerHeightsRef = useRef(new Map<string, number>());
+  const conceptPushesRef = useRef(new Map<string, Map<string, ConceptPush>>());
+  const conceptHeightsRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     if (far) return;
@@ -81,13 +88,49 @@ export function useCanvasPageCardHeight({
     const sentAnswerHeights = sentAnswerHeightsRef.current;
     const present = new Set<string>();
     for (const node of doc.nodes) {
-      if (node.xuegen.kind !== "card" && node.xuegen.kind !== "answer" && node.xuegen.kind !== "material") {
+      if (
+        node.xuegen.kind !== "card" &&
+        node.xuegen.kind !== "answer" &&
+        node.xuegen.kind !== "material" &&
+        node.xuegen.kind !== "concept"
+      ) {
         continue;
       }
       const size = sizes.get(node.id);
       if (size === undefined) continue;
       present.add(node.id);
       const height = Math.round(size.h);
+      if (node.xuegen.kind === "concept") {
+        const previousHeight = conceptHeightsRef.current.get(node.id);
+        if (previousHeight === height) continue;
+        conceptHeightsRef.current.set(node.id, height);
+        if (Math.abs(height - node.height) < HEIGHT_TOLERANCE) continue;
+        patches.set(node.id, { ...(patches.get(node.id) ?? { id: node.id }), height });
+        if (height > node.height) {
+          heightChanges.set(node.id, height);
+          continue;
+        }
+        const delta = node.height - height;
+        const tracked = conceptPushesRef.current.get(node.id);
+        if (tracked !== undefined) {
+          const nextTracked = new Map<string, ConceptPush>();
+          for (const [otherId, entry] of tracked) {
+            const other = doc.nodes.find((item) => item.id === otherId);
+            if (other === undefined) continue;
+            if (Math.abs(other.y - entry.pushedY) > 1) continue;
+            const nextY = Math.max(entry.originalY, Math.round(other.y - delta));
+            if (nextY !== other.y) {
+              patches.set(otherId, { ...(patches.get(otherId) ?? { id: otherId }), y: nextY });
+            }
+            if (nextY > entry.originalY) {
+              nextTracked.set(otherId, { originalY: entry.originalY, pushedY: nextY });
+            }
+          }
+          if (nextTracked.size === 0) conceptPushesRef.current.delete(node.id);
+          else conceptPushesRef.current.set(node.id, nextTracked);
+        }
+        continue;
+      }
       if (node.xuegen.kind === "material") {
         if (materialRef.current.has(node.id)) continue;
         materialRef.current.add(node.id);
@@ -147,11 +190,44 @@ export function useCanvasPageCardHeight({
     for (const id of [...sentAnswerHeights.keys()]) {
       if (!present.has(id)) sentAnswerHeights.delete(id);
     }
+    for (const id of [...conceptHeightsRef.current.keys()]) {
+      if (!present.has(id)) conceptHeightsRef.current.delete(id);
+    }
+    for (const [conceptId, tracked] of [...conceptPushesRef.current]) {
+      if (!present.has(conceptId)) {
+        conceptPushesRef.current.delete(conceptId);
+        continue;
+      }
+      for (const otherId of [...tracked.keys()]) {
+        if (!present.has(otherId)) tracked.delete(otherId);
+      }
+      if (tracked.size === 0) conceptPushesRef.current.delete(conceptId);
+    }
     if (heightChanges.size > 0) {
       const moves = pushMovesForHeightChanges(doc.nodes, heightChanges);
       for (const [id, y] of moves) {
         const existing = patches.get(id);
         patches.set(id, { ...(existing ?? { id }), y });
+      }
+      for (const conceptId of heightChanges.keys()) {
+        if (!doc.nodes.some((node) => node.id === conceptId && node.xuegen.kind === "concept")) {
+          continue;
+        }
+        const height = heightChanges.get(conceptId);
+        if (height === undefined) continue;
+        const perConcept = pushMovesForHeightChanges(doc.nodes, new Map([[conceptId, height]]));
+        const tracked = conceptPushesRef.current.get(conceptId) ?? new Map<string, ConceptPush>();
+        for (const otherId of perConcept.keys()) {
+          const other = doc.nodes.find((node) => node.id === otherId);
+          if (other === undefined) continue;
+          const existing = tracked.get(otherId);
+          const pushedY = moves.get(otherId) ?? perConcept.get(otherId) ?? other.y;
+          tracked.set(otherId, {
+            originalY: existing?.originalY ?? other.y,
+            pushedY,
+          });
+        }
+        if (tracked.size > 0) conceptPushesRef.current.set(conceptId, tracked);
       }
     }
     if (patches.size === 0) return;

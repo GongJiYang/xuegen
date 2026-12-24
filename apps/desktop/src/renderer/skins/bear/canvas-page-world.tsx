@@ -15,6 +15,7 @@ import type { CanvasPageTeach } from "./canvas-page-teach.js";
 import type { CanvasPageAsk } from "./canvas-page-ask.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import type { MaterialSplitOutcome } from "./material-node.js";
+import type { CanvasPageConcepts } from "./canvas-page-concepts.js";
 
 export function CanvasPageWorld({
   worldRef,
@@ -48,6 +49,8 @@ export function CanvasPageWorld({
   aiLinks,
   freshEdges,
   onSelectLink,
+  concepts,
+  onShowConcept,
 }: {
   worldRef: Ref<HTMLDivElement>;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -80,6 +83,8 @@ export function CanvasPageWorld({
   aiLinks: ReadonlyMap<string, AiLinkInfo>;
   freshEdges: ReadonlySet<string>;
   onSelectLink: (linkId: string | null, originNodeId?: string | null) => void;
+  concepts: CanvasPageConcepts;
+  onShowConcept: (nodeId: string) => void;
 }): JSX.Element {
   const viewScale = findView.view.scale;
   const docNodes = nodes.map((entry) => entry.doc);
@@ -137,6 +142,8 @@ export function CanvasPageWorld({
         aiLinks={aiLinks}
         freshEdges={freshEdges}
         onSelectLink={onSelectLink}
+        concepts={concepts}
+        onShowConcept={onShowConcept}
       />
       <CanvasFindCards
         canvasId={canvasId}

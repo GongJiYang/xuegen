@@ -2,6 +2,9 @@ import { memo, type JSX, type MouseEvent as ReactMouseEvent } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import { answerXuegenFrom } from "@shared/canvas-ask.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
+import type { SectionTone } from "@shared/canvas-tone.js";
+import type { MaterialKind } from "../../core/canvas/material-view.js";
+import { conceptOf } from "../../core/canvas/concept-view.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import { pageNoteOf } from "../../core/canvas/page-model.js";
 import type { AiLinkInfo } from "../../core/canvas/link-view.js";
@@ -14,11 +17,13 @@ import {
 } from "../../core/canvas/teach-view.js";
 import { MaterialNode, type MaterialSplitOutcome } from "./material-node.js";
 import type { MaterialListStore } from "./material-sections.js";
+import { ConceptNode } from "./canvas-concept-node.js";
 import { LessonNode } from "./canvas-lesson-node.js";
 import { AnswerNode } from "./canvas-answer-node.js";
 import { NoteNode } from "./canvas-nodes.js";
 import { ReadOnlyNode } from "./canvas-page-nodes.js";
 import { NodeSlot } from "./canvas-view-parts.js";
+import { canvasPageCardPropsEqual } from "./canvas-page-card-equal.js";
 
 export interface CanvasPageCardProps {
   node: CanvasDocNode;
@@ -55,6 +60,15 @@ export interface CanvasPageCardProps {
   link?: AiLinkInfo | undefined;
   linkFresh?: boolean | undefined;
   onSelectLink?: ((linkId: string, nodeId: string) => void) | undefined;
+  conceptTone?: SectionTone | undefined;
+  conceptMaterialFile?: string | null | undefined;
+  conceptMaterialKind?: MaterialKind | null | undefined;
+  conceptSessionFile?: string | null | undefined;
+  sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
+  onShowConcept?: ((nodeId: string) => void) | undefined;
+  onSetConceptOpen?: ((id: string, open: boolean) => void) | undefined;
+  onOpenSession?: ((file: string) => void) | undefined;
+  onRelated?: ((id: string, links: readonly string[]) => void) | undefined;
 }
 
 function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof lessonCardOf>>): LessonCardMeta {
@@ -107,10 +121,20 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   link,
   linkFresh,
   onSelectLink,
+  conceptTone,
+  conceptMaterialFile,
+  conceptMaterialKind,
+  conceptSessionFile,
+  sectionConcepts,
+  onShowConcept,
+  onSetConceptOpen,
+  onOpenSession,
+  onRelated,
 }: CanvasPageCardProps): JSX.Element {
   const note = pageNoteOf(node);
   const lesson = lessonCardOf(node);
   const answer = answerXuegenFrom(node.xuegen);
+  const concept = conceptOf(node);
   return (
     <NodeSlot
       id={node.id}
@@ -138,6 +162,8 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             onSplit={onSplitMaterial}
             onTeachSection={onTeachSection}
             onShowSection={onShowSection}
+            sectionConcepts={sectionConcepts}
+            onShowConcept={onShowConcept}
             listStore={listStore}
             far={far}
             farTitleLines={farTitleLines}
@@ -180,6 +206,28 @@ export const CanvasPageCard = memo(function CanvasPageCard({
             linkFresh={linkFresh}
             onSelectLink={onSelectLink}
           />
+        ) : concept !== null ? (
+          <ConceptNode
+            node={node}
+            selected={selected}
+            color={color}
+            tone={conceptTone ?? 1}
+            far={far}
+            farTitleLines={farTitleLines}
+            farTitleSmall={farTitleSmall}
+            farSummaryLines={farBodyLines}
+            materialFile={conceptMaterialFile ?? null}
+            materialKind={conceptMaterialKind ?? null}
+            sessionFile={conceptSessionFile ?? null}
+            link={link}
+            linkFresh={linkFresh}
+            onSelectLink={onSelectLink}
+            onOpenMaterial={onOpenMaterial}
+            onOpenSession={onOpenSession}
+            onSetOpen={onSetConceptOpen}
+            onRemove={onRemove}
+            onRelated={onRelated}
+          />
         ) : (
           <ReadOnlyNode node={node} color={color} selected={selected} far={far} />
         )
@@ -211,34 +259,3 @@ export const CanvasPageCard = memo(function CanvasPageCard({
     </NodeSlot>
   );
 }, canvasPageCardPropsEqual);
-
-function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: CanvasPageCardProps): boolean {
-  if (left === right) return true;
-  if (left.node !== right.node) return false;
-  if (left.selected !== right.selected || left.color !== right.color) return false;
-  if (left.zIndex !== right.zIndex || left.moving !== right.moving || left.hidden !== right.hidden) return false;
-  if (left.stackBelow !== right.stackBelow || left.far !== right.far) return false;
-  if (
-    left.farTitleLines !== right.farTitleLines ||
-    left.farTitleSmall !== right.farTitleSmall ||
-    left.farBodyLines !== right.farBodyLines ||
-    left.farMetaText !== right.farMetaText
-  ) {
-    return false;
-  }
-  if (left.stackBelow > 0 && left.viewScale !== right.viewScale) return false;
-  if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
-  if (left.sectionProgress !== right.sectionProgress || left.lessonMeta !== right.lessonMeta) return false;
-  if (left.pendingNext !== right.pendingNext || left.listStore !== right.listStore) return false;
-  if (left.onMeasure !== right.onMeasure || left.onClick !== right.onClick) return false;
-  if (left.onEditNote !== right.onEditNote || left.onRemove !== right.onRemove) return false;
-  if (left.onOpenMaterial !== right.onOpenMaterial || left.onSplitMaterial !== right.onSplitMaterial) return false;
-  if (left.onExpandStack !== right.onExpandStack) return false;
-  if (left.onTeachSection !== right.onTeachSection || left.onShowSection !== right.onShowSection) return false;
-  if (left.onNextCard !== right.onNextCard) return false;
-  if (left.onRevealBlock !== right.onRevealBlock) return false;
-  if (left.onLearn !== right.onLearn) return false;
-  if (left.link !== right.link || left.linkFresh !== right.linkFresh) return false;
-  if (left.onSelectLink !== right.onSelectLink) return false;
-  return true;
-}

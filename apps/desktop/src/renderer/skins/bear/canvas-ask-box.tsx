@@ -10,6 +10,8 @@ import {
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
 import { readAskDraft, writeAskDraft } from "../../core/canvas/ask-store.js";
+import type { RelatedConcept } from "../../core/canvas/concept-view.js";
+import { CanvasRelatedMenu } from "./canvas-related-menu.js";
 import { SendIcon } from "./composer.js";
 
 export type AskContextView =
@@ -36,6 +38,8 @@ export function CanvasAskBox({
   onFind,
   focusRequest,
   onHeight,
+  related = [],
+  onGoRelated,
 }: {
   canvasId: string;
   context: AskContextView;
@@ -44,6 +48,8 @@ export function CanvasAskBox({
   onFind: (text: string) => void;
   focusRequest: number;
   onHeight?: ((height: number) => void) | undefined;
+  related?: readonly RelatedConcept[] | undefined;
+  onGoRelated?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const [value, setValue] = useState(() => readAskDraft(canvasId));
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -143,6 +149,9 @@ export function CanvasAskBox({
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        {related.length > 0 && onGoRelated !== undefined && (
+          <CanvasRelatedMenu items={related} onGo={onGoRelated} />
+        )}
         <button
           type="button"
           className="bear-link bear-canvas-ask-find"

@@ -56,6 +56,31 @@ function lesson(id: string, x: number, y: number, height: number, tries?: unknow
   };
 }
 
+function concept(id: string, x: number, y: number, height: number, open = false): CanvasDocNode {
+  return {
+    id,
+    type: "file",
+    file: `wiki/knowledge/concepts/demo/${id}.md`,
+    x,
+    y,
+    width: 480,
+    height,
+    xuegen: {
+      kind: "concept",
+      path: `wiki/knowledge/concepts/demo/${id}.md`,
+      title: id,
+      summary: "定义",
+      course: "demo",
+      chapter: "Ch1",
+      section: "§1.1",
+      pages: null,
+      lesson: null,
+      lessonDate: null,
+      open,
+    },
+  };
+}
+
 function size(height: number): CanvasSize {
   return { w: 340, h: height };
 }
@@ -108,6 +133,26 @@ describe("useCanvasPageCardHeight", () => {
       far: false,
     });
     expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("pushes cards below a growing concept and pulls them back when it collapses", () => {
+    const doc = makeDoc([concept("k1", 0, 0, 200), concept("k2", 0, 248, 200)]);
+    const apply = vi.fn<(patch: CanvasPatch) => void>();
+    const { rerender } = renderHook(
+      ({ current, sizes }: { current: CanvasDoc; sizes: ReadonlyMap<string, CanvasSize> }) =>
+        useCanvasPageCardHeight({ doc: current, sizes, apply, far: false }),
+      { initialProps: { current: doc, sizes: new Map([["k1", size(200)], ["k2", size(200)]]) } },
+    );
+    rerender({ current: doc, sizes: new Map([["k1", size(600)], ["k2", size(200)]]) });
+    expect(apply).toHaveBeenCalledTimes(1);
+    const grown = apply.mock.calls[0]?.[0] as CanvasPatch;
+    expect(grown.setNodes).toEqual(expect.arrayContaining([{ id: "k1", height: 600 }, { id: "k2", y: 648 }]));
+    const grownDoc = makeDoc([concept("k1", 0, 0, 600, true), concept("k2", 0, 648, 200)]);
+    rerender({ current: grownDoc, sizes: new Map([["k1", size(600)], ["k2", size(200)]]) });
+    rerender({ current: grownDoc, sizes: new Map([["k1", size(200)], ["k2", size(200)]]) });
+    expect(apply).toHaveBeenCalledTimes(2);
+    const collapsed = apply.mock.calls[1]?.[0] as CanvasPatch;
+    expect(collapsed.setNodes).toEqual(expect.arrayContaining([{ id: "k1", height: 200 }, { id: "k2", y: 248 }]));
   });
 
   it("does not write a lesson card height change without a content change", () => {

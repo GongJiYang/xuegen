@@ -20,6 +20,7 @@ export function useCanvasPageViewport({
   storedView,
   setView,
   live,
+  fitRequest,
 }: {
   nodes: readonly CanvasPageNode[];
   positions: ReadonlyMap<string, CanvasPoint>;
@@ -28,6 +29,7 @@ export function useCanvasPageViewport({
   storedView: CanvasView | null;
   setView: (view: CanvasView) => void;
   live: LiveView;
+  fitRequest?: number | null | undefined;
 }): {
   zoomBy: (factor: number) => void;
   resetZoom: () => void;
@@ -81,6 +83,15 @@ export function useCanvasPageViewport({
     }
     setView(fitAllIn(rects, viewport, CANVAS_PAGE_FIT_INSETS, CANVAS_PAGE_SCALE_MIN));
   }, [nodes, positions, sizes, setView, viewportRef]);
+
+  const handledFitRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (fitRequest === null || fitRequest === undefined) return;
+    if (handledFitRef.current === fitRequest) return;
+    if (nodes.length > 0 && !nodes.every((node) => sizes.has(node.id))) return;
+    handledFitRef.current = fitRequest;
+    fitAllNodes();
+  }, [fitRequest, nodes, sizes, fitAllNodes]);
 
   return { zoomBy, resetZoom, fitAllNodes };
 }

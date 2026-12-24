@@ -28,27 +28,11 @@ import { Markdown } from "./content.js";
 import { TrashPage } from "./trash-page.js";
 import { LearningPage } from "./learning-page.js";
 import { CanvasPage } from "./canvas-page.js";
-import { canvasStrings } from "../../core/canvas/strings.js";
+import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { useCanvases } from "../../core/canvas/use-canvases.js";
 import { ShellCanvasToast, useShellCanvas, useSidebarDataKeeper } from "./shell-with-sidebar-canvas.js";
 import type { StudyTabRequest, StudyTabSwitch } from "./study-slot.js";
-
-function courseSlugOf(key: string): string | null {
-  const prefix = key.startsWith("course:") ? "course:" : key.startsWith("open:") ? "open:" : null;
-  return prefix === null ? null : key.slice(prefix.length);
-}
-
-/** 页面化后侧栏这些页在标题栏上的名字（session 不算一页标题）。 */
-const PAGE_TITLES: Record<Exclude<NavPage, "session">, string> = {
-  planbook: navStrings.planbook,
-  map: navStrings.map,
-  shelf: navStrings.shelf,
-  routine: navStrings.routine,
-  subject: "",
-  trash: "回收站",
-  learning: learningStrings.title,
-  canvas: canvasStrings.groupTitle,
-};
+import { courseSlugOf, PAGE_TITLES } from "./shell-page-titles.js";
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
 export function ShellWithSidebar(props: ShellProps): ReactElement {
@@ -268,6 +252,16 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                     }}
                     onOpenShelf={() => goPage("shelf")}
                     renderMarkdown={(markdown) => <Markdown markdown={markdown} />}
+                    onOpenCanvas={(id) => canvas.sidebar.onOpenCanvas(id)}
+                    onCanvasPlaced={(result) => {
+                      canvases.reload();
+                      canvas.sidebar.onOpenCanvas(result.canvasId, true);
+                      canvas.showToast(
+                        result.created
+                          ? conceptStrings.placedToast(result.added)
+                          : conceptStrings.supplementedToast(result.added),
+                      );
+                    }}
                   />
                 ) : page === "trash" ? (
                   <TrashPage
@@ -282,7 +276,11 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                 ) : page === "learning" ? (
                   <LearningPage />
                 ) : page === "canvas" ? (
-                  <CanvasPage {...canvas.page} />
+                  <CanvasPage
+                    {...canvas.page}
+                    sessionGroups={props.sessions.groups}
+                    onOpenSession={props.sessions.onPick}
+                  />
                 ) : view.todayActive ? (
                   props.planbook
                 ) : (

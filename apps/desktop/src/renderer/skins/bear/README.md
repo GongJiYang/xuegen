@@ -14,6 +14,7 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `canvas-find-card.tsx` / `canvas-find-body.tsx` / `canvas-find-row.tsx` / `canvas-page-find.ts`：学根找资料的临时小卡（在找 / 结果 / 没找到 / 没密钥 / 没接上 / 失败、实测高度与列表滚动、拖动标题栏、放到小卡下面且不移动画面、放进来带上查到的标题并与 `flow` 连线、按 url / file 认已放进来、远看只显示份数）。
 - `canvas-edge-spotlight.tsx`：看某条线时其余卡片和线变淡、这条线临时浮到卡片上面、固定后沿线的光点和终点卡的光圈（悬停 / 固定计时在 `core/canvas/edge-focus.ts`）。
 - `canvas-page-tool-place.ts`：画布页选中卡和连线工具条的实测与摆位：量工具条、标题、右上角浮条和浮层矩形，卡不在可见区就收起，平移缩放停下后按 `core/canvas/node-tool-place.ts` 算一次。
+- `canvas-concept-node.tsx` / `canvas-related-menu.tsx` / `canvas-page-concepts.ts` / `canvas-page-overlays.tsx` / `canvas-page-card-equal.ts` / `subject-canvas-action.tsx`：概念卡（现读概念页、展开写回 `open`、按章色条、看原书 / 那节课对话 / Obsidian、缺页提示和拿掉、远看标题加定义）、相关知识点菜单、资料小节「学过」与卡片高度推开 / 收回，以及科目页「把学过的放到画布 / 打开画布 / 补上新学的 N 页」按钮。
 - `slots.tsx`：消息级插槽。`shell.tsx` / `menu.tsx`：标题栏、「⋯」菜单与右侧抽屉。抽屉只显示当前工具，不再有页签；技能与设置一律弹框。
 - `sidebar.tsx` / `sidebar-folders.tsx` / `shell-with-sidebar.tsx`：总控改版的左侧栏（学根头像 + 今天 / 计划本 / 书房 / 卡片 + 科目文件夹 + ⌘K 搜索 + 收起）与页面化外壳，在外层包住 `shell.tsx`。
 - `nav-section.ts`：`NavSectionContext` / `showBlock`，决定总控面板某一页只画哪几块。

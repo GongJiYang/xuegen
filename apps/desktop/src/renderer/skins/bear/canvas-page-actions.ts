@@ -5,6 +5,7 @@ import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { actionToPatch, restorePatch } from "../../core/canvas/doc-view.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { lessonCardOf } from "../../core/canvas/teach-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { teachStateFrom, type TeachSectionState, type TeachState } from "@shared/canvas-teach.js";
@@ -76,7 +77,7 @@ export function useCanvasPageActions({
     const node = docRef.current.nodes.find((entry) => entry.id === id);
     const marked =
       node !== undefined &&
-      (node.xuegen.kind === "card" || node.xuegen.kind === "answer") &&
+      (node.xuegen.kind === "card" || node.xuegen.kind === "answer" || node.xuegen.kind === "concept") &&
       node.xuegen.moved !== true
         ? {
             ...patch,
@@ -138,6 +139,14 @@ export function useCanvasPageActions({
       }
       const patch = restorePatch(current, id);
       const kind = node?.xuegen.kind;
+      if (kind === "concept") {
+        dispatch({ type: "remove", id });
+        showToast(conceptStrings.removedToast, () => {
+          applyRef.current(patch);
+          clearToast();
+        });
+        return;
+      }
       const isNote = kind === "note";
       const isMaterial = kind === "material";
       dispatch({ type: "remove", id });

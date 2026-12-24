@@ -3,12 +3,14 @@ import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { CANVAS_PAGE_SCALE_MIN, canvasPageVisibleInsets } from "../../core/lesson-canvas/viewport.js";
 import { randomEdgeId } from "../../core/canvas/doc-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import type { SessionGroup } from "../../core/board/session-list.js";
+import { useCanvasPageConcepts } from "./canvas-page-concepts.js";
 import { useLearning } from "../../core/settings/learning-context.js";
 import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasPageWorld } from "./canvas-page-world.js";
-import { CanvasPageLayers } from "./canvas-page-layers.js";
+import { CanvasPageOverlays } from "./canvas-page-overlays.js";
 import { useCanvasPageMaterial } from "./canvas-page-material.js";
 import { useCanvasPageActions } from "./canvas-page-actions.js";
 import { useCanvasPageToast } from "./canvas-page-parts.js";
@@ -18,7 +20,6 @@ import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
 import { useCanvasPageFocusTextarea } from "./canvas-page-focus.js";
-import { CanvasPageHud } from "./canvas-page-hud.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
 import { useCanvasPageLearning } from "./canvas-page-learning.js";
 import { useCanvasPageAskWiring } from "./canvas-page-ask-wiring.js";
@@ -34,6 +35,9 @@ export function CanvasPageCanvas({
   autoFocusTitle,
   onTitleFocusHandled,
   rename,
+  fitAllRequest,
+  sessionGroups,
+  onOpenSession,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -41,6 +45,9 @@ export function CanvasPageCanvas({
   autoFocusTitle: boolean;
   onTitleFocusHandled: () => void;
   rename: (id: string, title: string) => Promise<boolean>;
+  fitAllRequest?: { id: string; nonce: number } | null | undefined;
+  sessionGroups?: readonly SessionGroup[] | undefined;
+  onOpenSession?: ((file: string) => void) | undefined;
 }): JSX.Element {
   const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
     useCanvasPageLive(canvasId);
@@ -71,6 +78,7 @@ export function CanvasPageCanvas({
     storedView,
     setView,
     live,
+    fitRequest: fitAllRequest?.id === canvasId ? fitAllRequest.nonce : null,
   });
   const reload = store.reload;
   const material = useCanvasPageMaterial({
@@ -159,6 +167,9 @@ export function CanvasPageCanvas({
       stackActions,
       material,
     });
+  const concepts = useCanvasPageConcepts({
+    doc, apply: store.apply, selected, sessionGroups, onOpenSession,
+  });
   useCanvasWarm(viewportRef, true);
   useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN);
   useCanvasLinkDrag({
@@ -244,27 +255,11 @@ export function CanvasPageCanvas({
         aiLinks={linkView.aiLinks}
         freshEdges={linkView.freshEdges}
         onSelectLink={linkView.selectLink}
+        concepts={concepts}
+        onShowConcept={find.goToNode}
       />
-      <CanvasPageHud
-        title={title}
-        autoFocusTitle={autoFocusTitle}
-        onTitleFocusHandled={onTitleFocusHandled}
-        onSaveTitle={saveTitle}
-        scale={displayView.scale}
-        onZoomOut={() => zoomBy(1 / 1.2)}
-        onZoomIn={() => zoomBy(1.2)}
-        onReset={resetZoom}
-        onFitAll={fitAllNodes}
-        onTidy={stackActions.tidy}
-        tidyDisabled={stackActions.tidyDisabled}
-        onFromComputer={material.openFilePicker}
-        onFromShelf={() => material.openDialog("shelf")}
-        onPasteUrl={() => material.openDialog("url")}
-        showEmpty={nodes.length === 0 && material.placeholders.length === 0}
-        setFileInput={material.setFileInput}
-        onFileInputChange={material.onFileInputChange}
-      />
-      <CanvasPageLayers
+      <CanvasPageOverlays
+        canvasId={canvasId}
         doc={doc}
         viewportRef={viewportRef}
         selected={selected}
@@ -273,37 +268,42 @@ export function CanvasPageCanvas({
         setSelectedLink={linkView.selectLink}
         positions={positions}
         sizes={sizes}
-        view={displayView} settledView={live.committed}
+        view={displayView}
+        settledView={live.committed}
         state={state}
         dispatch={dispatch}
         onRemoveNode={removeNode}
         onFocusCard={focusCard}
-        onFindNode={find.startForNode}
         linkOrigin={linkView.linkOrigin}
         linkBadge={linkView.linkBadge}
         onRemoveLink={linkView.removeLink}
         onRevealLinkNode={linkView.revealLinkNode}
         visibleInsets={visibleInsets}
-        dialog={material.dialog}
-        closeDialog={material.closeDialog}
-        placePicks={material.placePicks}
-        placeUrl={material.placeUrl}
-        error={store.error}
-        onRetryError={store.retry}
+        store={store}
         toast={toast}
-        onClearToast={clearToast}
-        nextReadyNodeId={teach.nextReadyNodeId}
-        onGoNextReady={teach.onGoNextReady}
-        answerReadyNodeId={ask.answerReadyNodeId}
-        onGoAnswerReady={ask.onGoAnswerReady}
+        clearToast={clearToast}
+        teach={teach}
+        ask={ask}
         back={learning.back}
         onBack={learning.onBack}
         onDismissBack={learning.onDismissBack}
         showAsk={nodes.length > 0}
-        canvasId={canvasId}
-        ask={ask}
         createNoteFromQuote={createNoteFromQuote}
-        onAskBoxHeight={far ? undefined : setAskBoxHeight}
+        setAskBoxHeight={setAskBoxHeight}
+        related={concepts.related}
+        onGoRelated={find.goToNode}
+        material={material}
+        stackActions={stackActions}
+        find={find}
+        title={title}
+        autoFocusTitle={autoFocusTitle}
+        onTitleFocusHandled={onTitleFocusHandled}
+        saveTitle={saveTitle}
+        zoomBy={zoomBy}
+        resetZoom={resetZoom}
+        fitAllNodes={fitAllNodes}
+        empty={nodes.length === 0 && material.placeholders.length === 0}
+        far={far}
       />
     </div>
   );

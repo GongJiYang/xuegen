@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type JSX } from "react";
 import type { MaterialSection } from "@shared/material.js";
+import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
+import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { sectionGroups, sectionRange } from "../../core/canvas/material-view.js";
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
@@ -28,6 +30,8 @@ function SectionRow({
   tone,
   onTeach,
   onShow,
+  concept,
+  onShowConcept,
 }: {
   section: MaterialSection;
   hasChildren: boolean;
@@ -40,6 +44,8 @@ function SectionRow({
   tone: SectionTone | undefined;
   onTeach: ((sectionId: string) => void) | undefined;
   onShow: ((sectionId: string) => void) | undefined;
+  concept?: CanvasDocNode | undefined;
+  onShowConcept?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const range = sectionRange(section, format);
   const state = progress ?? { status: "none" as const, lastCardId: null, done: false, total: 0 };
@@ -67,18 +73,7 @@ function SectionRow({
         <span className="bear-mat-tri-gap" aria-hidden="true" />
       )}
       <span className="bear-mat-sec-title">{section.title}</span>
-      {canTeach && status === "none" ? (
-        <span className="bear-mat-end">
-          {range !== null && <span className="bear-mat-range">{range}</span>}
-          <button
-            type="button"
-            className="bear-mat-act bear-mat-act--hover"
-            onClick={() => onTeach?.(section.id)}
-          >
-            {canvasStrings.teachSection}
-          </button>
-        </span>
-      ) : canTeach && status !== "none" ? (
+      {canTeach && status !== "none" ? (
         <span className="bear-mat-end">
           <button
             type="button"
@@ -93,6 +88,38 @@ function SectionRow({
               {status === "teaching" ? canvasStrings.teachTeaching : canvasStrings.teachDone}
             </span>
             <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
+          </button>
+        </span>
+      ) : canTeach && concept !== undefined ? (
+        <span className="bear-mat-end bear-mat-end--multi">
+          {range !== null && <span className="bear-mat-range">{range}</span>}
+          <button
+            type="button"
+            className="bear-mat-act bear-mat-act--status"
+            data-status="done"
+            title={range ?? undefined}
+            onClick={() => onShowConcept?.(concept.id)}
+          >
+            <span className="bear-mat-sec-dot" data-tone={tone} aria-hidden="true" />
+            {conceptStrings.learned}
+          </button>
+          <button
+            type="button"
+            className="bear-mat-act bear-mat-act--hover"
+            onClick={() => onTeach?.(section.id)}
+          >
+            {canvasStrings.teachSection}
+          </button>
+        </span>
+      ) : canTeach && status === "none" ? (
+        <span className="bear-mat-end">
+          {range !== null && <span className="bear-mat-range">{range}</span>}
+          <button
+            type="button"
+            className="bear-mat-act bear-mat-act--hover"
+            onClick={() => onTeach?.(section.id)}
+          >
+            {canvasStrings.teachSection}
           </button>
         </span>
       ) : (
@@ -112,6 +139,8 @@ export function MaterialSections({
   onShow,
   listStore,
   tones,
+  concepts,
+  onShowConcept,
 }: {
   sections: readonly MaterialSection[];
   format: "pdf" | "epub" | "md";
@@ -122,6 +151,8 @@ export function MaterialSections({
   onShow: ((sectionId: string) => void) | undefined;
   listStore?: MaterialListStore | undefined;
   tones?: ReadonlyMap<string, SectionTone> | undefined;
+  concepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
+  onShowConcept?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(listStore?.get(materialId)?.expanded ?? []),
@@ -187,6 +218,8 @@ export function MaterialSections({
               tone={tones?.get(group.top.id) ?? 1}
               onTeach={onTeach}
               onShow={onShow}
+              concept={concepts?.get(group.top.id)}
+              onShowConcept={onShowConcept}
             />
             {open && (
               <>
@@ -207,6 +240,8 @@ export function MaterialSections({
                         tone={tones?.get(child.id) ?? 1}
                         onTeach={onTeach}
                         onShow={onShow}
+                        concept={concepts?.get(child.id)}
+                        onShowConcept={onShowConcept}
                       />
                       {childOpen &&
                         sub.map((grand) => (
@@ -223,6 +258,8 @@ export function MaterialSections({
                             tone={tones?.get(grand.id) ?? 1}
                             onTeach={onTeach}
                             onShow={onShow}
+                            concept={concepts?.get(grand.id)}
+                            onShowConcept={onShowConcept}
                           />
                         ))}
                     </Fragment>
@@ -242,6 +279,8 @@ export function MaterialSections({
                     tone={tones?.get(grand.id) ?? 1}
                     onTeach={onTeach}
                     onShow={onShow}
+                    concept={concepts?.get(grand.id)}
+                    onShowConcept={onShowConcept}
                   />
                 ))}
               </>

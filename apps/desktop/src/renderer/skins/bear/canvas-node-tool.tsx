@@ -108,7 +108,11 @@ export function CanvasNodeTool({
   if ((page || node.kind !== "card") && onRemove !== undefined) {
     const actions: JSX.Element[] = [];
     const findable =
-      node.kind === "card" || node.kind === "answer" || node.kind === "note" || node.kind === "material";
+      node.kind === "card" ||
+      node.kind === "answer" ||
+      node.kind === "concept" ||
+      node.kind === "note" ||
+      node.kind === "material";
     if (page && onFind !== undefined && findable) {
       actions.push(
         <button key="find" type="button" className="bear-float-btn" onClick={onFind}>

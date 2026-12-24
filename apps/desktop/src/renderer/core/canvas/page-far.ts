@@ -10,6 +10,7 @@ import {
   materialFarMetaShort,
 } from "./far-view.js";
 import { materialOf } from "./material-view.js";
+import { conceptOf } from "./concept-view.js";
 import { lessonCardOf, type SectionProgress } from "./teach-view.js";
 
 export interface FarOverlay {
@@ -49,6 +50,21 @@ export function farOverlayForNode(input: {
       scale: input.scale,
       title: answer.answer.title,
       summary: lessonFarSummary(answer.summary, answer.answer.paragraphs),
+    });
+    return {
+      farTitleLines: fit.titleLines,
+      farTitleSmall: fit.titleSmall,
+      farBodyLines: fit.summaryLines,
+    };
+  }
+  const concept = conceptOf(input.node);
+  if (concept !== null) {
+    const fit = farLessonFit({
+      cardHeight: input.cardHeight,
+      cardWidth: input.cardWidth,
+      scale: input.scale,
+      title: concept.title,
+      summary: lessonFarSummary(concept.summary, []),
     });
     return {
       farTitleLines: fit.titleLines,

@@ -56,7 +56,7 @@ export function CanvasSelectionBar({
       return;
     }
     const kind = nodeElement.getAttribute("data-kind");
-    if (kind !== "card" && kind !== "answer") {
+    if (kind !== "card" && kind !== "answer" && kind !== "concept") {
       setBar(null);
       return;
     }
