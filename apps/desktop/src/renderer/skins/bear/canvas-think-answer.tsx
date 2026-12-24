@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import { parseCardTries } from "@shared/canvas-ask.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { sendGrade, useGradeState } from "../../core/canvas/grade-store.js";
 import { Markdown } from "./content.js";
 
@@ -22,6 +23,7 @@ export function CanvasThinkAnswer({
   onRevealBlock?: ((nodeId: string) => void) | undefined;
   onLearn?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
+  const teachOn = useCanvasPlugin("teach");
   const state = useGradeState(canvasId, node.id);
   const tries = parseCardTries(node.xuegen.tries);
   const latestTry = tries[tries.length - 1] ?? null;
@@ -113,7 +115,7 @@ export function CanvasThinkAnswer({
           </div>
         </div>
       )}
-      {showInput ? (
+      {teachOn && (showInput ? (
         <>
           <textarea
             ref={areaRef}
@@ -158,7 +160,7 @@ export function CanvasThinkAnswer({
             {right ? canvasStrings.thinkAnswerAgain : canvasStrings.thinkWriteAnswer}
           </button>
         </div>
-      )}
+      ))}
       {state.error !== null && (
         <p className="bear-grade-error" role="status">
           {state.error}

@@ -16,6 +16,7 @@ import type { CanvasPageAsk } from "./canvas-page-ask.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import type { MaterialSplitOutcome } from "./material-node.js";
 import type { CanvasPageConcepts } from "./canvas-page-concepts.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 
 export function CanvasPageWorld({
   worldRef,
@@ -86,6 +87,7 @@ export function CanvasPageWorld({
   concepts: CanvasPageConcepts;
   onShowConcept: (nodeId: string) => void;
 }): JSX.Element {
+  const findOn = useCanvasPlugin("find");
   const viewScale = findView.view.scale;
   const docNodes = nodes.map((entry) => entry.doc);
   const visibleEdges = useMemo(
@@ -145,20 +147,22 @@ export function CanvasPageWorld({
         concepts={concepts}
         onShowConcept={onShowConcept}
       />
-      <CanvasFindCards
-        canvasId={canvasId}
-        docNodes={docNodes}
-        view={findView.view}
-        far={far}
-        viewScale={viewScale}
-        viewportRef={viewportRef}
-        visibleInsets={findView.visibleInsets}
-        onGoToNode={find.goToNode}
-        onPlaceItem={find.placeSourceAt}
-        onConnectFlow={find.connectFlow}
-        onReveal={find.revealSettled}
-        onOpenPasteUrl={find.openPasteUrl}
-      />
+      {findOn && (
+        <CanvasFindCards
+          canvasId={canvasId}
+          docNodes={docNodes}
+          view={findView.view}
+          far={far}
+          viewScale={viewScale}
+          viewportRef={viewportRef}
+          visibleInsets={findView.visibleInsets}
+          onGoToNode={find.goToNode}
+          onPlaceItem={find.placeSourceAt}
+          onConnectFlow={find.connectFlow}
+          onReveal={find.revealSettled}
+          onOpenPasteUrl={find.openPasteUrl}
+        />
+      )}
       <CanvasEdgeSpotlight
         viewportRef={viewportRef}
         edges={visibleEdges}

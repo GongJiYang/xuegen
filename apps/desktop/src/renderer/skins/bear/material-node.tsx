@@ -2,6 +2,7 @@ import { memo, useState, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { materialFarMeta } from "../../core/canvas/far-view.js";
 import { sectionToneMap } from "@shared/canvas-tone.js";
 import {
@@ -61,6 +62,7 @@ function MaterialNodeView({
   farMetaText,
 }: MaterialNodeProps): JSX.Element | null {
   const material = materialOf(node);
+  const teachOn = useCanvasPlugin("teach");
   const [splitting, setSplitting] = useState(false);
   const [splitError, setSplitError] = useState<string | null>(null);
 
@@ -161,7 +163,7 @@ function MaterialNodeView({
           />
         )}
         <div className="bear-mat-foot">
-          {material.status === "ready" && wholeSection !== undefined && (
+          {teachOn && material.status === "ready" && wholeSection !== undefined && (
             <button
               type="button"
               className="bear-btn bear-btn-secondary"

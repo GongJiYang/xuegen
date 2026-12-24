@@ -4,6 +4,7 @@ import type { SessionGroup } from "../../core/board/session-list.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { useCanvasDoc } from "../../core/canvas/use-canvas-doc.js";
+import { CanvasPluginsProvider } from "../../core/canvas/plugins-context.js";
 import { CanvasPageCanvas } from "./canvas-page-canvas.js";
 import { CanvasPageError, CanvasPageNoCanvas } from "./canvas-page-parts.js";
 
@@ -49,17 +50,19 @@ function CanvasPageBody({
 
   if (store.status === "ready" && store.doc !== null) {
     return (
-      <CanvasPageCanvas
-        canvasId={canvasId}
-        doc={store.doc}
-        store={store}
-        autoFocusTitle={autoFocusTitle}
-        onTitleFocusHandled={onTitleFocusHandled}
-        rename={rename}
-        fitAllRequest={fitAllRequest}
-        sessionGroups={sessionGroups}
-        onOpenSession={onOpenSession}
-      />
+      <CanvasPluginsProvider plugins={store.doc.xuegen.plugins}>
+        <CanvasPageCanvas
+          canvasId={canvasId}
+          doc={store.doc}
+          store={store}
+          autoFocusTitle={autoFocusTitle}
+          onTitleFocusHandled={onTitleFocusHandled}
+          rename={rename}
+          fitAllRequest={fitAllRequest}
+          sessionGroups={sessionGroups}
+          onOpenSession={onOpenSession}
+        />
+      </CanvasPluginsProvider>
     );
   }
   if (store.status === "missing") {

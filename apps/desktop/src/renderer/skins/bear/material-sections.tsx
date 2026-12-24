@@ -4,6 +4,7 @@ import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { sectionGroups, sectionRange } from "../../core/canvas/material-view.js";
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { SectionProgress } from "../../core/canvas/teach-view.js";
@@ -47,6 +48,7 @@ function SectionRow({
   concept?: CanvasDocNode | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
+  const teachOn = useCanvasPlugin("teach");
   const range = sectionRange(section, format);
   const state = progress ?? { status: "none" as const, lastCardId: null, done: false, total: 0 };
   const request = canvasId === "" ? undefined : getTeachRequest(teachKey(canvasId, materialId, section.id));
@@ -91,7 +93,7 @@ function SectionRow({
           </button>
         </span>
       ) : canTeach && concept !== undefined ? (
-        <span className="bear-mat-end bear-mat-end--multi">
+        <span className="bear-mat-end bear-mat-end--multi" data-teach-off={teachOn ? undefined : ""}>
           {range !== null && <span className="bear-mat-range">{range}</span>}
           <button
             type="button"
@@ -103,24 +105,28 @@ function SectionRow({
             <span className="bear-mat-sec-dot" data-tone={tone} aria-hidden="true" />
             {conceptStrings.learned}
           </button>
-          <button
-            type="button"
-            className="bear-mat-act bear-mat-act--hover"
-            onClick={() => onTeach?.(section.id)}
-          >
-            {canvasStrings.teachSection}
-          </button>
+          {teachOn && (
+            <button
+              type="button"
+              className="bear-mat-act bear-mat-act--hover"
+              onClick={() => onTeach?.(section.id)}
+            >
+              {canvasStrings.teachSection}
+            </button>
+          )}
         </span>
       ) : canTeach && status === "none" ? (
-        <span className="bear-mat-end">
+        <span className="bear-mat-end" data-teach-off={teachOn ? undefined : ""}>
           {range !== null && <span className="bear-mat-range">{range}</span>}
-          <button
-            type="button"
-            className="bear-mat-act bear-mat-act--hover"
-            onClick={() => onTeach?.(section.id)}
-          >
-            {canvasStrings.teachSection}
-          </button>
+          {teachOn && (
+            <button
+              type="button"
+              className="bear-mat-act bear-mat-act--hover"
+              onClick={() => onTeach?.(section.id)}
+            >
+              {canvasStrings.teachSection}
+            </button>
+          )}
         </span>
       ) : (
         range !== null && <span className="bear-mat-range">{range}</span>

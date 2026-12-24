@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX, type RefObject } from "react";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 
 interface SelectionBarState {
   text: string;
@@ -29,6 +30,7 @@ export function CanvasSelectionBar({
   onAsk: (text: string, nodeId: string) => void;
   onNote: (text: string, nodeId: string) => void;
 }): JSX.Element | null {
+  const askOn = useCanvasPlugin("ask");
   const [bar, setBar] = useState<SelectionBarState | null>(null);
 
   const update = useCallback((): void => {
@@ -118,9 +120,11 @@ export function CanvasSelectionBar({
       style={{ left: bar.left, top: bar.top }}
       onMouseDown={(event) => event.preventDefault()}
     >
-      <button type="button" className="bear-float-btn" onClick={() => act(onAsk)}>
-        {canvasStrings.selectionAsk}
-      </button>
+      {askOn && (
+        <button type="button" className="bear-float-btn" onClick={() => act(onAsk)}>
+          {canvasStrings.selectionAsk}
+        </button>
+      )}
       <button type="button" className="bear-float-btn" onClick={() => act(onNote)}>
         {canvasStrings.selectionNote}
       </button>

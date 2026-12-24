@@ -28,7 +28,10 @@ export interface AskEntryState {
   moves: readonly AnswerPlacementMove[];
   status: "pending" | "error";
   error: string | null;
+  canLink: () => boolean;
 }
+
+const ALWAYS_LINK = (): boolean => true;
 
 const states = new Map<string, AskEntryState>();
 const arrivals = new Map<string, AskArrival>();
@@ -110,7 +113,7 @@ function handleReply(key: string, reply: CanvasAskReply): void {
       moves: current.moves,
     });
     emit();
-    startLink({ canvasId: current.canvasId, nodeId: reply.nodeId });
+    if (current.canLink()) startLink({ canvasId: current.canvasId, nodeId: reply.nodeId });
     return;
   }
   states.set(key, { ...current, status: "error", error: reply.error });
@@ -123,6 +126,7 @@ export function startAsk(input: {
   nodeId: string | null;
   question: string;
   quote?: string | undefined;
+  canLink?: (() => boolean) | undefined;
 }): string | null {
   const question = input.question.trim();
   if (question === "") return null;
@@ -144,6 +148,7 @@ export function startAsk(input: {
     moves: placement.moves,
     status: "pending",
     error: null,
+    canLink: input.canLink ?? ALWAYS_LINK,
   };
   states.set(requestId, entry);
   emit();

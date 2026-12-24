@@ -261,6 +261,7 @@ async function runPrepare(
   if (!result.ok) return failReply(request, `没写出来：${result.reason}`);
   const latest = readLatest(request, deps, section.id);
   if (typeof latest === "string") return failReply(request, latest);
+  if (!canvasPluginOn(latest.doc.xuegen.plugins, "teach")) return okReply(request, false);
   const latestState = latest.state;
   if (latestState === undefined) return failReply(request, "找不到这一节");
   if (latestState.status === "done" || latestState.cards.length >= latestState.plan.length) {

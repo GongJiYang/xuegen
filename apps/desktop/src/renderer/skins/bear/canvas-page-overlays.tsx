@@ -1,10 +1,11 @@
-import type { JSX, RefObject } from "react";
+import { useEffect, type JSX, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasPoint, CanvasState } from "@shared/lesson-canvas.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import type { CanvasPageMaterialController } from "./canvas-page-material.js";
 import type { CanvasPageStackActions } from "./canvas-page-stack.js";
 import type { CanvasPageTeach } from "./canvas-page-teach.js";
@@ -108,6 +109,10 @@ export function CanvasPageOverlays({
   empty: boolean;
   far: boolean;
 }): JSX.Element {
+  const askOn = useCanvasPlugin("ask");
+  useEffect(() => {
+    if (!askOn) setAskBoxHeight(0);
+  }, [askOn, setAskBoxHeight]);
   return (
     <>
       <CanvasPageHud
@@ -128,6 +133,8 @@ export function CanvasPageOverlays({
         showEmpty={empty}
         setFileInput={material.setFileInput}
         onFileInputChange={material.onFileInputChange}
+        plugins={doc.xuegen.plugins}
+        apply={store.apply}
       />
       <CanvasPageLayers
         doc={doc}
@@ -165,11 +172,11 @@ export function CanvasPageOverlays({
         back={back}
         onBack={onBack}
         onDismissBack={onDismissBack}
-        showAsk={showAsk}
+        showAsk={showAsk && askOn}
         canvasId={canvasId}
         ask={ask}
         createNoteFromQuote={createNoteFromQuote}
-        onAskBoxHeight={far ? undefined : setAskBoxHeight}
+        onAskBoxHeight={far || !askOn ? undefined : setAskBoxHeight}
         related={related}
         onGoRelated={onGoRelated}
       />

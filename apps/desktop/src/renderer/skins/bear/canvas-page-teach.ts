@@ -32,6 +32,7 @@ import {
   type NextInteraction,
 } from "./canvas-page-teach-helpers.js";
 import { useReadyHintDismiss } from "./canvas-page-ready-hint.js";
+import { useCanvasPageTeachPlugins } from "./canvas-page-teach-plugins.js";
 
 export interface CanvasPageTeach {
   teachVersion: number;
@@ -74,11 +75,11 @@ export function useCanvasPageTeach({
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
 }): CanvasPageTeach {
+  const { aheadRef, canLink } = useCanvasPageTeachPlugins(canvasId, ahead);
   const teachVersion = useTeachRequestsVersion();
   const docRef = useRef(doc);
   const sizesRef = useRef(sizes);
   const liveRef = useRef(live);
-  const aheadRef = useRef(ahead);
   const viewportRefLatest = useRef(viewportRef);
   useEffect(() => {
     docRef.current = doc;
@@ -89,9 +90,6 @@ export function useCanvasPageTeach({
   useEffect(() => {
     liveRef.current = live;
   }, [live]);
-  useEffect(() => {
-    aheadRef.current = ahead;
-  }, [ahead]);
   useEffect(() => {
     viewportRefLatest.current = viewportRef;
   }, [viewportRef]);
@@ -238,13 +236,13 @@ export function useCanvasPageTeach({
       if (cards.length > 0) {
         if (getTeachRequest(key).pendingNext) return;
         trackTyping(key);
-        startTeachNext({ canvasId, materialId, sectionId, skeleton: false, ahead: aheadRef.current });
+        startTeachNext({ canvasId, materialId, sectionId, skeleton: false, ahead: aheadRef.current, canLink });
         return;
       }
-      startTeachNext({ canvasId, materialId, sectionId, skeleton: true, ahead: aheadRef.current });
+      startTeachNext({ canvasId, materialId, sectionId, skeleton: true, ahead: aheadRef.current, canLink });
       panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
     },
-    [canvasId, panRect, trackTyping],
+    [canvasId, panRect, trackTyping, aheadRef, canLink],
   );
 
   const onNextCard = useCallback(
@@ -252,9 +250,9 @@ export function useCanvasPageTeach({
       const key = teachKey(canvasId, materialId, sectionId);
       if (getTeachRequest(key).pendingNext) return;
       trackTyping(key);
-      startTeachNext({ canvasId, materialId, sectionId, skeleton: false, ahead: aheadRef.current });
+      startTeachNext({ canvasId, materialId, sectionId, skeleton: false, ahead: aheadRef.current, canLink });
     },
-    [canvasId, trackTyping],
+    [canvasId, trackTyping, aheadRef, canLink],
   );
 
   const onShowSection = useCallback(
@@ -275,9 +273,9 @@ export function useCanvasPageTeach({
 
   const onRetryTeach = useCallback(
     (materialId: string, sectionId: string): void => {
-      retryTeachNext({ canvasId, materialId, sectionId, ahead: aheadRef.current });
+      retryTeachNext({ canvasId, materialId, sectionId, ahead: aheadRef.current, canLink });
     },
-    [canvasId],
+    [canvasId, aheadRef, canLink],
   );
 
   const onDismissTeach = useCallback(

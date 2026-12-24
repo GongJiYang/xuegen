@@ -6,6 +6,7 @@ import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasInsets, CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { CanvasPageTools } from "./canvas-page-tools.js";
 import { ShelfPickerDialog, UrlDialog } from "./material-dialogs.js";
 import {
@@ -118,6 +119,7 @@ export function CanvasPageLayers({
   related?: readonly RelatedConcept[] | undefined;
   onGoRelated?: ((nodeId: string) => void) | undefined;
 }): JSX.Element {
+  const findOn = useCanvasPlugin("find");
   const [toolLayoutVersion, setToolLayoutVersion] = useState(0);
   const onToolPlacementChange = useCallback((): void => {
     setToolLayoutVersion((version) => version + 1);
@@ -148,7 +150,7 @@ export function CanvasPageLayers({
         dispatch={dispatch}
         onRemoveNode={onRemoveNode}
         onFocusCard={onFocusCard}
-        onFindNode={onFindNode}
+        onFindNode={findOn ? onFindNode : undefined}
         linkOrigin={linkOrigin}
         linkBadge={linkBadge}
         onRemoveLink={onRemoveLink}
