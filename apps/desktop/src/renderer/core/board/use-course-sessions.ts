@@ -30,7 +30,7 @@ import { introStrings } from "./intro-strings.js";
 import { newCoursePrompt, type NewCourseRequest } from "./course-prompts.js";
 import { startedTodayMap } from "./opening-action.js";
 import { planCourseOpening, type CourseOpenLesson } from "./course-opening.js";
-import { alreadyAsked, resolveActiveCourse } from "./course-session-match.js";
+import { alreadyAsked, resolveActiveCourse, shouldRestageOpening } from "./course-session-match.js";
 import { startsFresh } from "./session-freshness.js";
 import { todayKey, type ResumePoint } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
@@ -277,7 +277,11 @@ export function useCourseSessions(
             update((current) => ({ courseSessions: { ...current.courseSessions, [slug]: known } }));
           }
           if (retryText === null) return;
-          if (!answeredRef.current) {
+          const liveHistory = controller.openedHistory();
+          const liveMessages = controller.sessionFile === opened && liveHistory.length === 0;
+          const history = liveMessages ? controller.messages : liveHistory;
+          const streaming = history.some((message) => message.streaming) || (liveMessages && controller.streaming === true);
+          if (shouldRestageOpening(history, retryText, answeredRef.current, streaming)) {
             controller.setPreface(retryText, opened);
             if (card) setIntro({ card, beforeIndex: messagesLength.current });
           }

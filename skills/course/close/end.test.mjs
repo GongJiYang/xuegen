@@ -87,15 +87,38 @@ test("endStaged：当天已有 -01 → 新标题 -02；暂存 records 里的当�
   }
 });
 
-test("endStaged：今天没有课次 → 取 nextLesson，日期留在原排日，下一节只认原排晚于今天", async () => {
+test("endStaged：今天没有课次 → 取 nextLesson，下课后 next 是重新算的默认那节", async () => {
   const fixture = await makeStaging();
   try {
     const out = endStaged(fixture.staging, "2026-11-20", "22:00");
     assert.deepEqual(out.lesson, { id: "D2", content: "第 2 课" });
-    assert.equal(out.next, null);
+    assert.deepEqual(out.next, { id: "D3", date: "2026-11-12" });
     assert.match(await readFile(fixture.file, "utf8"), /### 2026-11-20-01（下课：D2 · 小结待写）/);
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("endStaged：跳学 D9、D8 没学 → next 是下课后默认那节 D8；只剩刚下课这节 → null", async () => {
+  const rows = [
+    { id: "D8", date: "2026-12-14", content: "第 8 课" },
+    { id: "D9", date: "2026-12-15", content: "第 9 课" },
+  ];
+  const fixture = await makeStaging({ text: page({ rows, record: "" }) });
+  try {
+    const out = endStaged(fixture.staging, "2026-12-15", "21:30", "D9");
+    assert.deepEqual(out.lesson, { id: "D9", content: "第 9 课" });
+    assert.deepEqual(out.next, { id: "D8", date: "2026-12-14" });
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+  const only = await makeStaging({ text: page({ rows: [rows[1]], record: "" }) });
+  try {
+    const out = endStaged(only.staging, "2026-12-15", "21:30", "D9");
+    assert.deepEqual(out.lesson, { id: "D9", content: "第 9 课" });
+    assert.equal(out.next, null);
+  } finally {
+    await rm(only.root, { recursive: true, force: true });
   }
 });
 

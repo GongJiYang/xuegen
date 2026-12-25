@@ -1487,7 +1487,7 @@ describe("useCourseSessions — 同一天点另一节", () => {
     });
     expect(controller.openSession).toHaveBeenCalledTimes(1);
     expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
-    expect(controller.setPreface).toHaveBeenLastCalledWith(studyPrompt(course, D8), d8);
+    expect(controller.setPreface).toHaveBeenLastCalledWith(studyPrompt(course, D8, null), d8);
     expect(latest.settings.courseLessonSessions).toEqual({
       ctm: { day: today, lessons: { D6: d6, D8: d8 } },
     });
@@ -1957,5 +1957,213 @@ describe("useCourseSessions — 周核实不再写设置", () => {
 
     expect(controller.send).not.toHaveBeenCalled();
     expect(patchesOf(update)).toEqual([]);
+  });
+});
+
+
+describe("useCourseSessions — 开场要补的事只跟下一节走", () => {
+  const today = "2026-12-15";
+  const D6: CourseTodayLesson = {
+    id: "D6",
+    date: "2026-12-10",
+    plannedDate: "2026-12-10",
+    kind: "new",
+    content: "第 6 课",
+    material: "书",
+    doneWhen: "能复述",
+    done: false,
+  };
+  const D7: CourseTodayLesson = { ...D6, id: "D7", date: "2026-12-12", plannedDate: "2026-12-12", content: "第 7 课" };
+  const D8: CourseTodayLesson = { ...D6, id: "D8", date: today, plannedDate: today, content: "第 8 课" };
+  const nextSession = "先补 D6 的练习，再讲新内容";
+  const course = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 0, total: 0, tasks: [] },
+    overall: { done: 0, total: 0 },
+    lastRecord: null,
+    nextSession,
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as CourseSummary;
+  const map = (nextLesson: CourseTodayLesson, defaultLesson: CourseTodayLesson, hasSchedule = true) => ({
+    ctm: {
+      slug: "ctm",
+      title: "CTM 7 周",
+      hasSchedule,
+      archived: false,
+      todayLesson: D8,
+      nextLesson: hasSchedule ? nextLesson : null,
+      defaultLesson: hasSchedule ? defaultLesson : null,
+      upcoming: null,
+      plannedToday: [D8],
+      overdue: [],
+    },
+  });
+
+  async function open(lessonId?: string, courseToday: Record<string, CourseToday> | null = map(D6, D8)) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const controller = fakeController("/home/sessions/new.jsonl");
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        courseToday={courseToday}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course, lessonId);
+      await Promise.resolve();
+    });
+    return controller;
+  }
+
+  it("D6 没学、开 D8 不带，开 D6 开课消息和开场卡都带", async () => {
+    const d8Controller = await open("D8");
+    const d8Prompt = d8Controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(d8Prompt).toContain("D8");
+    expect(d8Prompt).not.toContain(nextSession);
+    expect(JSON.stringify(actions?.intro?.card)).not.toContain(nextSession);
+
+    const d6Controller = await open("D6");
+    const d6Prompt = d6Controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(d6Prompt).toContain(nextSession);
+    expect(actions?.intro?.card.next).toContain(nextSession);
+  });
+
+  it("今天排的是 D8、D6 没学，不点名直接开默认 D8 时也不带", async () => {
+    const controller = await open(undefined, map(D6, D8));
+    const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(prompt).toContain("D8");
+    expect(prompt).not.toContain(nextSession);
+    expect(JSON.stringify(actions?.intro?.card)).not.toContain(nextSession);
+  });
+
+  it("D7 讲了一半，开 D7 时带", async () => {
+    const controller = await open(undefined, map(D7, D7));
+    const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(prompt).toContain("D7");
+    expect(prompt).toContain(nextSession);
+    expect(actions?.intro?.card.next).toContain(nextSession);
+  });
+
+  it("没有排期表的课照旧带", async () => {
+    const controller = await open("D8", map(D6, D8, false));
+    const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(prompt).toContain(nextSession);
+    expect(actions?.intro?.card.next).toContain(nextSession);
+  });
+
+  it("编号 L2、第3讲 也照同一条规则", async () => {
+    for (const id of ["L2", "第3讲"]) {
+      const named = { ...D6, id };
+      const other = { ...D6, id: id === "L2" ? "第3讲" : "L2" };
+      const yes = await open(id, map(named, named));
+      expect((yes.setPreface.mock.calls.at(-1)?.[0] as string)).toContain(nextSession);
+      const no = await open(id, map(other, named));
+      expect((no.setPreface.mock.calls.at(-1)?.[0] as string)).not.toContain(nextSession);
+    }
+  });
+});
+
+describe("useCourseSessions — 切回正在回答或已有开课请求的会话", () => {
+  const today = "2026-12-15";
+  const nextSession = "补上次的练习";
+  const course = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 0, total: 0, tasks: [] },
+    overall: { done: 0, total: 0 },
+    lastRecord: null,
+    nextSession,
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as CourseSummary;
+  const known = "/home/sessions/ctm.jsonl";
+  const opening = withActionMarker(studyPrompt(course), "open", course);
+
+  function settings(): DesktopSettings {
+    return { ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: known }, courseStartedOn: { ctm: today } };
+  }
+
+  function user(markdown: string): ChatMessage {
+    return { id: "u1", role: "user", markdown, streaming: false, toolCalls: [] };
+  }
+  function assistant(partial: Partial<ChatMessage>): ChatMessage {
+    return { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], ...partial };
+  }
+
+  it("切回正在回答、还没出字的会话：不出「开始上课」，也不暂存开课消息", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const history = [user(opening), assistant({ streaming: true })];
+    const controller = fakeController(known, history, history);
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        settings={settings()}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(known, { kind: "course", slug: "ctm" });
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(actions?.intro).toBeNull();
+  });
+
+  it("切回的会话已经有这条开课请求：不暂存开课消息", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const history = [user(opening)];
+    const controller = fakeController(known, history, history);
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        settings={settings()}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(actions?.intro).toBeNull();
+  });
+
+  it("开课失败、没有在回答的会话仍能重发（带标记的请求也一样）", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const history = [user(opening), assistant({ errorMessage: "连接中断：模型返回错误。" })];
+    const controller = fakeController(known, history, history);
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        settings={settings()}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course), known);
+    expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 });

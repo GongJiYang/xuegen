@@ -37,7 +37,15 @@ export function lessonAndNext(text, today, cycleStart = null, recordsDir = undef
   const archived = isArchived(text);
   if (schedule === null) {
     if (lessonId !== null) throw new Error(`排期表里没有课次 ${lessonId}；还没学的课次：无`);
-    return { lesson: null, next: null, plannedToday: [], week: null, reason: archived ? "已停用" : null };
+    return {
+      lesson: null,
+      next: null,
+      plannedToday: [],
+      week: null,
+      reason: archived ? "已停用" : null,
+      hasSchedule: false,
+      nextLessonId: null,
+    };
   }
   const view = lessonToday(schedule, completedIds(text, { recordsDir }), today, {
     partial: partialLessonIds(text, { recordsDir }),
@@ -74,6 +82,8 @@ export function lessonAndNext(text, today, cycleStart = null, recordsDir = undef
     plannedToday: view.plannedToday.map((item) => ({ id: item.id, date: item.date, content: item.content, done: item.done })),
     week: view.week,
     reason: archived ? "已停用" : null,
+    hasSchedule: true,
+    nextLessonId: view.nextLesson?.id ?? null,
   };
 }
 
@@ -201,13 +211,14 @@ export async function closeBrief(staging, manifest, today, options = {}) {
 export async function openBrief(vault, slug, today, options = {}) {
   const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next, plannedToday, reason } = lessonAndNext(
+  const { lesson, next, plannedToday, reason, hasSchedule, nextLessonId } = lessonAndNext(
     text,
     today,
     null,
     join(vault, "wiki", "courses", slug, "records"),
     options.lesson ?? null,
   );
+  const rawNextSession = sectionLines(text, "Next Session", 15).join("\n");
   const cycle = findCycle(await loadElasticCycles(vault), today);
   const courses = cycle ? await loadCourses(vault, cycle) : new Map();
   const subject = subjectOf(text);
@@ -221,7 +232,7 @@ export async function openBrief(vault, slug, today, options = {}) {
     role: courses.get(slug)?.role ?? null,
     cycleWeek: cycle ? weekOf(cycle, today) : null,
     keyFacts: sectionLines(text, "Key Facts", 15),
-    nextSession: sectionLines(text, "Next Session", 15).join("\n"),
+    nextSession: !hasSchedule || (lesson !== null && nextLessonId === lesson.id) ? rawNextSession : "",
     lastRecord: lastRecordText(text),
     preferences: {
       profile: fileLines(join(vault, "wiki", "profile.md"), 40),

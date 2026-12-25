@@ -165,24 +165,32 @@ function withOpenMode(prompt: string, fileHint: string): string {
 }
 
 /** The prompt the "继续学习" button sends for a resume point. */
-export function resumePrompt(resume: ResumePoint, next: CourseTodayLesson | null = null): string {
+export function resumePrompt(
+  resume: ResumePoint,
+  next: CourseTodayLesson | null = null,
+  nextSession: string | null = resume.nextSession,
+): string {
   const title = resume.course.title;
   const lesson = lessonPart(next, null);
   const prompt = lesson === ""
-    ? resume.nextSession
-      ? `继续 ${title}，从下次起点开始：${resume.nextSession}`
+    ? nextSession
+      ? `继续 ${title}，从下次起点开始：${nextSession}`
       : `继续 ${title}，从下次起点开始`
-    : `继续 ${title}，从 ${lesson} 开始${resume.nextSession ? `。开场要补的事：${resume.nextSession}` : ""}`;
+    : `继续 ${title}，从 ${lesson} 开始${nextSession ? `。开场要补的事：${nextSession}` : ""}`;
   return withActionMarker(withOpenMode(prompt, courseFileHint(resume.course)), "resume", resume.course);
 }
 
 /** The prompt that opens a course's session from the progress panel. */
-export function studyPrompt(course: CourseSummary, next: CourseTodayLesson | null = null): string {
+export function studyPrompt(
+  course: CourseSummary,
+  next: CourseTodayLesson | null = null,
+  nextSession: string | null = course.nextSession,
+): string {
   const lesson = lessonPart(next, null);
   const prompt = lesson === ""
-    ? course.nextSession
-      ? `开始今天的 ${course.title}，下次起点：${course.nextSession}`
+    ? nextSession
+      ? `开始今天的 ${course.title}，下次起点：${nextSession}`
       : `开始今天的 ${course.title}`
-    : `开始今天的 ${course.title}，今天这节：${lesson}${course.nextSession ? `。开场要补的事：${course.nextSession}` : ""}`;
+    : `开始今天的 ${course.title}，今天这节：${lesson}${nextSession ? `。开场要补的事：${nextSession}` : ""}`;
   return withActionMarker(withOpenMode(prompt, courseFileHint(course)), "open", course);
 }

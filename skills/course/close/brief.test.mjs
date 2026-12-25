@@ -437,3 +437,54 @@ test("openBrief --lesson：点名那节作为 lesson，讲课清单与课后读�
     (error) => /D99/.test(error.message) && /D2/.test(error.message) && /D3/.test(error.message) && /D4/.test(error.message),
   );
 });
+
+
+test("openBrief：nextSession 只给 lessonToday 的 nextLesson，点名别的节或没有排期表的课照旧/清空", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const rows = (entries) =>
+    [
+      "<!-- xuegen:schedule:start rest=sun -->",
+      "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+      "|---|---|---|---|---|",
+      ...entries.map(([id, date], index) => `| ${id} | ${date}（周二） | 第 ${index + 1} 课 | — | — |`),
+      "<!-- xuegen:schedule:end -->",
+    ].join("\n");
+  const write = async (page) => writeFile(join(f.vault, "wiki", "courses", "epp.md"), page);
+
+  await write(OPEN_PAGE().replace(SCHEDULE, rows([["D6", "2026-12-10"], ["D8", "2026-12-15"]])));
+  const namedD8 = await openBrief(f.vault, "epp", "2026-12-15", { lesson: "D8" });
+  assert.equal(namedD8.lesson.id, "D8");
+  assert.equal(namedD8.nextSession, "", "D6 先没学，写给 D6 的起点字不给 D8");
+  const openedD6 = await openBrief(f.vault, "epp", "2026-12-15", { lesson: "D6" });
+  assert.equal(openedD6.lesson.id, "D6");
+  assert.equal(openedD6.nextSession, "[[reading/epp|Epp]] §1.2。");
+  const defaultD8 = await openBrief(f.vault, "epp", "2026-12-15");
+  assert.equal(defaultD8.lesson.id, "D8");
+  assert.equal(defaultD8.nextSession, "");
+
+  await write(
+    OPEN_PAGE(
+      "### 2026-12-14-01\n\n- 讲了 D7 的前半。\n\n",
+    ).replace(SCHEDULE, rows([["D6", "2026-12-10"], ["D7", "2026-12-12"], ["D8", "2026-12-15"]])),
+  );
+  const partial = await openBrief(f.vault, "epp", "2026-12-15");
+  assert.equal(partial.lesson.id, "D7");
+  assert.equal(partial.nextSession, "[[reading/epp|Epp]] §1.2。", "讲了一半的 D7 是 nextLesson");
+
+  await write(OPEN_PAGE().replace(`## 计划表\n\n${SCHEDULE}\n\n`, ""));
+  const noSchedule = await openBrief(f.vault, "epp", "2026-12-15");
+  assert.equal(noSchedule.lesson, null);
+  assert.equal(noSchedule.nextSession, "[[reading/epp|Epp]] §1.2。", "没有排期表的课照旧附");
+
+  for (const [ids, nextId, otherId] of [
+    [[["L2", "2026-12-10"], ["L3", "2026-12-15"]], "L2", "L3"],
+    [[["第3讲", "2026-12-10"], ["第4讲", "2026-12-15"]], "第3讲", "第4讲"],
+  ]) {
+    await write(OPEN_PAGE().replace(SCHEDULE, rows(ids)));
+    const yes = await openBrief(f.vault, "epp", "2026-12-15", { lesson: nextId });
+    assert.equal(yes.nextSession, "[[reading/epp|Epp]] §1.2。");
+    const no = await openBrief(f.vault, "epp", "2026-12-15", { lesson: otherId });
+    assert.equal(no.nextSession, "");
+  }
+});

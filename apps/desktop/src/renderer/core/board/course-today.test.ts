@@ -12,6 +12,7 @@ import {
   courseTodayBySlug,
   doneTodayOf,
   lessonLineOf,
+  nextSessionForLesson,
   openLessonOf,
   shortTopic,
   todayLessonOf,
@@ -181,6 +182,67 @@ describe("course-today 读取", () => {
   it("主题取冒号后的短语；没有冒号时去掉 ChN §x 前缀", () => {
     expect(shortTopic("Ch4 §4.1–4.3：dataflow 变量、线程、流")).toBe("dataflow 变量、线程、流");
     expect(shortTopic("Ch5 §5.1 多重量词")).toBe("多重量词");
+  });
+});
+
+describe("#562 开场要补的事只给下一节", () => {
+  const lesson = (id: string, date: string): CourseTodayLesson => ({
+    id,
+    date,
+    plannedDate: date,
+    kind: "new",
+    content: `第 ${id} 课`,
+    material: "书",
+    doneWhen: "能复述",
+    done: false,
+  });
+  const withNext = (id: string, extra: Partial<CourseToday> = {}) =>
+    courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        hasSchedule: true,
+        todayLesson: lesson("D8", TODAY),
+        nextLesson: lesson(id, "2026-12-10"),
+        defaultLesson: lesson(id, "2026-12-10"),
+        ...extra,
+      }),
+    ]);
+
+  it("只在开的这一节就是 nextLesson 时附上 Next Session 文字", () => {
+    const map = withNext("D6");
+    expect(nextSessionForLesson(map, "ctm", "D8", "先补 D6 的练习")).toBeNull();
+    expect(nextSessionForLesson(map, "ctm", "D6", "先补 D6 的练习")).toBe("先补 D6 的练习");
+    expect(nextSessionForLesson(map, "ctm", null, "先补 D6 的练习")).toBeNull();
+  });
+
+  it("讲了一半的节是 nextLesson，开它才附", () => {
+    const map = courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        todayLesson: lesson("D8", TODAY),
+        nextLesson: lesson("D7", "2026-12-12"),
+        defaultLesson: lesson("D7", "2026-12-12"),
+      }),
+    ]);
+    expect(nextSessionForLesson(map, "ctm", "D7", "接着讲 D7")).toBe("接着讲 D7");
+  });
+
+  it("没有排期数据或没有排期表的课照旧附", () => {
+    expect(nextSessionForLesson(null, "ctm", "D8", "照旧")).toBe("照旧");
+    expect(nextSessionForLesson({}, "ctm", "D8", "照旧")).toBe("照旧");
+    const noSchedule = courseTodayBySlug([course({ slug: "ctm", title: "编程范式", hasSchedule: false })]);
+    expect(nextSessionForLesson(noSchedule, "ctm", "D8", "照旧")).toBe("照旧");
+  });
+
+  it("编号 L2、第3讲 也按同一条规则", () => {
+    const map = withNext("L2");
+    expect(nextSessionForLesson(map, "ctm", "L2", "补 L2")).toBe("补 L2");
+    expect(nextSessionForLesson(map, "ctm", "第3讲", "补 L2")).toBeNull();
+    const map2 = withNext("第3讲");
+    expect(nextSessionForLesson(map2, "ctm", "第3讲", "补第3讲")).toBe("补第3讲");
+    expect(nextSessionForLesson(map2, "ctm", "L2", "补第3讲")).toBeNull();
   });
 });
 

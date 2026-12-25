@@ -69,9 +69,18 @@ export function endStaged(staging, today, time, lessonId = null) {
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;
   writeFileSync(file, insertRecord(text, heading, body));
+  const remaining = new Set(done);
+  remaining.add(lesson.id);
+  const after = lessonToday(
+    { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
+    remaining,
+    today,
+    { partial: partialLessonIds(text, { recordsDir }) },
+  );
+  const nextLesson = after.defaultLesson?.id === lesson.id ? null : after.defaultLesson;
   return {
     heading,
     lesson: { id: lesson.id, content: lesson.content },
-    next: view.upcoming === null ? null : { id: view.upcoming.id, date: view.upcoming.date },
+    next: nextLesson === null ? null : { id: nextLesson.id, date: nextLesson.date },
   };
 }

@@ -79,6 +79,19 @@ export function lessonByIdOf(
   return rows.find((lesson) => lesson !== null && lesson.id === id) ?? null;
 }
 
+export function nextSessionForLesson(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+  lessonId: string | null,
+  nextSession: string | null,
+): string | null {
+  if (nextSession === null) return null;
+  const course = map?.[slug];
+  if (course === undefined || !course.hasSchedule) return nextSession;
+  if (lessonId === null) return null;
+  return course.nextLesson?.id === lessonId ? nextSession : null;
+}
+
 /** 今天排过、已经写进「完成：」的最后一节（「今天上完 Dn」用）。 */
 export function doneTodayOf(
   map: CourseTodayMap | null | undefined,

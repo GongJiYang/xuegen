@@ -54,7 +54,7 @@ description: 课程的状态与流程：创建或选择课程、绑定教材、�
 每节课开头按这个顺序做，细节见上下文各条；任何一步报错就停下如实说，不跳过：
 
 1. **确认会话**：确认这是这一节自己的会话（「每节课一个会话」）。
-2. **取开课信息**：调 `course_close`：`action: "brief"`、`slug`，开课消息点了课次就带 `lesson: "<课次>"`，不填 `today`（工具用本机日期，不从课程页推）；只读，不改排期。它返回的 `brief` 已经有今天这节（或点名的那节）、下一节、主项还是辅助（`role`）、`Key Facts`、`Next Session`、最新一条学习记录、讲解偏好（`preferences.profile` 是 `wiki/profile.md`，`preferences.subject` 是本科目页「## 讲解偏好」）、课后读候选（`afterRead.sections`）、链着的书——**直接用，不再整页读课程页、不读 profile 和科目页、不跑 `cycle_info`（`action: "day"`）**。`brief` 为 null（`briefError`）或这门课没有排期标记时，才自己整页读课程页、读偏好、用 `cycle_info`（`action: "day"`）查角色。
+2. **取开课信息**：调 `course_close`：`action: "brief"`、`slug`，开课消息点了课次就带 `lesson: "<课次>"`，不填 `today`（工具用本机日期，不从课程页推）；只读，不改排期。它返回的 `brief` 已经有今天这节（或点名的那节）、下一节、主项还是辅助（`role`）、`Key Facts`、`Next Session`（`nextSession` 为空就不提上次留的事）、最新一条学习记录、讲解偏好（`preferences.profile` 是 `wiki/profile.md`，`preferences.subject` 是本科目页「## 讲解偏好」）、课后读候选（`afterRead.sections`）、链着的书——**直接用，不再整页读课程页、不读 profile 和科目页、不跑 `cycle_info`（`action: "day"`）**。`brief` 为 null（`briefError`）或这门课没有排期标记时，才自己整页读课程页、读偏好、用 `cycle_info`（`action: "day"`）查角色。
 3. **停用的课不上**：`brief.keyFacts` 里有「状态：停用」就不开课（「开课先看这门课是不是停用了」）。
 4. **主项还是辅助**：看 `brief.role`（`main` / `aux`），按「开课先看这门课在周期里的角色」上；`role` 为 null 时才用 `cycle_info`（`action: "day"`）查。
 5. **回忆**：上过课的，**只出一个**回忆上次关键关系的提取题（开场一共只有这一道题；上次欠下的补写、验收题不在开场出，讲到相关内容之后再出）；它代替 `teach` 的开场诊断，不再另做一轮诊断。不问课后读、不在开课时打勾（课后读由用户在总控里勾「读完」记下，记在课程页 `## 课后读`）。第一次上的课才按 `teach` 诊断。开课消息里的「下次起点」列了几道补缺口的题时也一样：开场只出这一道，其余讲到相关内容再出。

@@ -122,7 +122,7 @@ test("四处同口径：默认开哪节只有一处规则，今天排的 D6 优�
     assert.deepEqual(brief.plannedToday.map((item) => item.id), ["D6"]);
 
     assert.equal(ended.lesson.id, "D6");
-    assert.equal(ended.next, null);
+    assert.deepEqual(ended.next, { id: "D5", date: "2026-11-23" }, "下课后重新算的默认那节是还没学的 D5");
 
     assert.deepEqual(
       day.lessons.map((item) => [item.course, item.id, item.done]),

@@ -10,7 +10,7 @@ import type { CourseSummary } from "@shared/data-protocol.js";
 import type { ResumePoint } from "../today.js";
 import { resumePrompt, studyPrompt } from "../today.js";
 import { courseIntro } from "./course-intro.js";
-import { lessonByIdOf, openLessonOf, type CourseTodayMap } from "./course-today.js";
+import { lessonByIdOf, nextSessionForLesson, openLessonOf, type CourseTodayMap } from "./course-today.js";
 import type { CoursesResource } from "./use-courses.js";
 import type { CourseOpenLesson } from "./course-opening.js";
 
@@ -46,7 +46,8 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
               doneWhen: "",
               done: false,
             });
-      openCourse(course.slug, studyPrompt(course, next), courseIntro(course, next), {
+      const nextSession = nextSessionForLesson(courseToday, course.slug, next?.id ?? null, course.nextSession);
+      openCourse(course.slug, studyPrompt(course, next, nextSession), courseIntro(course, next, nextSession), {
         named: lessonId ?? null,
         record: lessonId ?? next?.id ?? null,
       });
@@ -57,7 +58,8 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
   const handleResume = useCallback(() => {
     if (resume === null) return;
     const next = openLessonOf(courseToday, resume.course.slug);
-    openCourse(resume.course.slug, resumePrompt(resume, next), courseIntro(resume.course, next), {
+    const nextSession = nextSessionForLesson(courseToday, resume.course.slug, next?.id ?? null, resume.nextSession);
+    openCourse(resume.course.slug, resumePrompt(resume, next, nextSession), courseIntro(resume.course, next, nextSession), {
       named: null,
       record: next?.id ?? null,
     });
@@ -72,7 +74,8 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
         return;
       }
       const next = openLessonOf(courseToday, slug);
-      openCourse(slug, studyPrompt(course, next), courseIntro(course, next), {
+      const nextSession = nextSessionForLesson(courseToday, slug, next?.id ?? null, course.nextSession);
+      openCourse(slug, studyPrompt(course, next, nextSession), courseIntro(course, next, nextSession), {
         named: null,
         record: next?.id ?? null,
       });
