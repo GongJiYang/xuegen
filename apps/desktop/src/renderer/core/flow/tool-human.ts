@@ -5,6 +5,7 @@ export type ToolKind =
   | "course-page"
   | "prefs"
   | "shift"
+  | "brief"
   | "cycle-day"
   | "book"
   | "close"
@@ -40,6 +41,9 @@ function closeStep(action: string): number {
 function describeClose(action: string): ToolHuman {
   if (action === "shift") {
     return { text: flowStrings.shift, kind: "shift", step: { open: 2 } };
+  }
+  if (action === "brief") {
+    return { text: flowStrings.brief, kind: "brief", step: { open: 2 } };
   }
   return {
     text: flowStrings.close[action] ?? flowStrings.closeOther,

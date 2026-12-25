@@ -36,6 +36,7 @@ test("基本：今天排期日那一节是「今天这节」，它之后是「�
   assert.equal(out.nextLesson.id, "D5");
   assert.equal(out.nextLesson.date, "2026-11-23");
   assert.equal(out.todayLesson.id, "D5");
+  assert.equal(out.defaultLesson.id, "D5");
   assert.equal(out.upcoming.id, "D6");
   assert.deepEqual(ids(out.plannedToday), ["D5"]);
   assert.deepEqual(out.plannedToday.map((item) => item.done), [false]);
@@ -59,6 +60,7 @@ test("没学的留在原日：逾期课次不改日期，今天这节只认原�
   assert.equal(out.nextLesson.id, "D5");
   assert.equal(out.nextLesson.date, "2026-11-23");
   assert.equal(out.todayLesson.id, "D6");
+  assert.equal(out.defaultLesson.id, "D6");
   assert.equal(out.todayLesson.date, "2026-11-25");
   assert.equal(out.upcoming, null);
   assert.equal(out.rows.find((item) => item.id === "D5").plannedDate, "2026-11-23");
@@ -92,6 +94,7 @@ test("讲了一半的课次优先，哪怕它排得更晚；已完成的 partial
 
   const partial = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11", { partial: new Set(["第3讲"]) });
   assert.equal(partial.nextLesson.id, "第3讲");
+  assert.equal(partial.defaultLesson.id, "第3讲", "讲了一半的那节最优先");
   assert.equal(partial.todayLesson.id, "L2", "原排今天的课次仍是今天这节");
   assert.equal(partial.upcoming.id, "第3讲", "原排晚于今天的第一节没学的");
 
@@ -139,12 +142,28 @@ test("没有排期表：全部为空并带 hasSchedule:false", () => {
     rows: [],
     nextLesson: null,
     todayLesson: null,
+    defaultLesson: null,
     plannedToday: [],
     overdue: [],
     upcoming: null,
     week: null,
     hasSchedule: false,
   });
+});
+
+test("defaultLesson：讲了一半的 → 今天排的第一节没学的 → 第一节没学的 → null", () => {
+  const rows = [row("L1", "2026-11-09"), row("L2", "2026-11-11"), row("第3讲", "2026-11-16")];
+  const partial = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11", { partial: new Set(["第3讲"]) });
+  assert.equal(partial.defaultLesson.id, "第3讲");
+  const today = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11");
+  assert.equal(today.defaultLesson.id, "L2");
+  const rest = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-15");
+  assert.equal(rest.todayLesson, null);
+  assert.equal(rest.defaultLesson.id, "L2");
+  const none = lessonToday(schedule(rows), new Set(["L1", "L2", "第3讲"]), "2026-11-16");
+  assert.equal(none.defaultLesson, null);
+  const archived = lessonToday(schedule(ROWS), firstFour, "2026-11-23", { archived: true });
+  assert.equal(archived.defaultLesson, null);
 });
 
 test("停用的课不给出课次，排期行照旧返回", () => {
@@ -208,6 +227,7 @@ test("CLI：输出今天这节 / 下一节 / plannedToday；没有排期标记�
     const out = JSON.parse(stdout);
     assert.equal(out.todayLesson.id, "D5");
     assert.equal(out.nextLesson.id, "D5");
+    assert.equal(out.defaultLesson.id, "D5");
     assert.equal(out.upcoming.id, "D6");
     assert.deepEqual(out.plannedToday.map((item) => item.id), ["D5"]);
     assert.equal(out.rows.find((item) => item.id === "D2").done, true);
@@ -217,6 +237,7 @@ test("CLI：输出今天这节 / 下一节 / plannedToday；没有排期标记�
     const empty = JSON.parse((await exec(process.execPath, [SCRIPT, bare, "--today", "2026-11-23", "--json"])).stdout);
     assert.equal(empty.hasSchedule, false);
     assert.equal(empty.todayLesson, null);
+    assert.equal(empty.defaultLesson, null);
 
     const plain = await exec(process.execPath, [SCRIPT, file, "--today", "2026-11-23"]);
     assert.match(plain.stdout, /D5/);
@@ -254,16 +275,19 @@ test("CLI --vault：整库逐门给 slug / 标题 / 今天这节 / 下一节 / �
     assert.equal(ctm.archived, false);
     assert.equal(ctm.todayLesson, null);
     assert.equal(ctm.nextLesson.id, "D6");
+    assert.equal(ctm.defaultLesson.id, "D6");
     assert.deepEqual(ctm.plannedToday.map((item) => [item.id, item.done]), [["D5", true]]);
 
     const archived = out.find((item) => item.slug === "archived");
     assert.equal(archived.archived, true);
     assert.equal(archived.nextLesson, null);
     assert.equal(archived.todayLesson, null);
+    assert.equal(archived.defaultLesson, null);
 
     const none = out.find((item) => item.slug === "noschedule");
     assert.equal(none.hasSchedule, false);
     assert.equal(none.nextLesson, null);
+    assert.equal(none.defaultLesson, null);
     assert.deepEqual(none.plannedToday, []);
   } finally {
     await rm(root, { recursive: true, force: true });

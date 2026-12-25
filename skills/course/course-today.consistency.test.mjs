@@ -104,7 +104,7 @@ async function makeFixture() {
   return { root, vault, staging };
 }
 
-test("四处同口径：逾期没学的留在原日，开课取 nextLesson D5，今天排过的是 D6", async () => {
+test("四处同口径：默认开哪节只有一处规则，今天排的 D6 优先于逾期没学的 D5", async () => {
   const f = await makeFixture();
   try {
     const brief = await openBrief(f.vault, "epp", TODAY);
@@ -116,12 +116,12 @@ test("四处同口径：逾期没学的留在原日，开课取 nextLesson D5，
       (await exec(process.execPath, [DOMAIN_SCRIPT, "structure", f.vault, "x", "--today", TODAY, "--json"])).stdout,
     );
 
-    assert.equal(brief.lesson.id, "D5");
-    assert.equal(brief.lesson.date, "2026-11-23");
+    assert.equal(brief.lesson.id, "D6");
+    assert.equal(brief.lesson.date, "2026-11-25");
     assert.equal(brief.next, null);
     assert.deepEqual(brief.plannedToday.map((item) => item.id), ["D6"]);
 
-    assert.equal(ended.lesson.id, "D5");
+    assert.equal(ended.lesson.id, "D6");
     assert.equal(ended.next, null);
 
     assert.deepEqual(
@@ -134,9 +134,9 @@ test("四处同口径：逾期没学的留在原日，开课取 nextLesson D5，
     );
     assert.equal([...day.lessons, ...day.overdue].find((item) => item.id === "D5").date, "2026-11-23");
 
-    assert.equal(structure.today.lesson, "D5");
-    assert.equal(structure.today.date, "2026-11-23");
-    assert.equal(structure.today.content, "Ch5 惰性求值");
+    assert.equal(structure.today.lesson, "D6");
+    assert.equal(structure.today.date, "2026-11-25");
+    assert.equal(structure.today.content, "Ch6 声明式并发");
     assert.equal(structure.today.done, false);
   } finally {
     await rm(f.root, { recursive: true, force: true });

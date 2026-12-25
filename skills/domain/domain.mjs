@@ -872,7 +872,7 @@ async function structure(root, id, today) {
       partial: partialLessonIds(text, { recordsDir }),
     });
   }
-  const current = view === null ? null : view.nextLesson;
+  const current = view === null ? null : view.defaultLesson;
   return {
     subject: base.subject,
     course: course === null ? null : { slug: course.slug, title: course.title, book: course.book },

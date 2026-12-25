@@ -107,12 +107,12 @@ async function stage(f, text, records = {}) {
   return { kind: "close", vault: f.vault, slug: "epp", subject: "x", base: {} };
 }
 
-test("lesson/next：逾期没学的留在原日、lesson 取 nextLesson；全完成或无排期 → null；plannedToday 另给", async (t) => {
+test("lesson/next：逾期没学的留在原日、lesson 取 defaultLesson；全完成或无排期 → null；plannedToday 另给", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const done1 = PAGE("### 2026-11-09-01\n\n- 完成：D1\n");
   const b = await closeBrief(f.staging, await stage(f, done1), "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D2", date: "2026-11-10", content: "第 2 课", material: "—", doneWhen: "—" });
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述", done: false });
   assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
   assert.deepEqual(b.plannedToday.map((item) => [item.id, item.done]), [["D3", false]]);
   assert.equal(b.reason, null);
@@ -130,7 +130,7 @@ test("lesson/next：逾期没学的留在原日、lesson 取 nextLesson；全完
   const overdue = await closeBrief(f.staging, await stage(f, done1), "2026-11-11");
   assert.deepEqual([overdue.lesson.id, overdue.next.id], ["D2", "D3"]);
   const again = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3\n")), "2026-11-16");
-  assert.deepEqual(again.lesson, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词", material: "—", doneWhen: "—" }, "今天那节已完成：lesson 给该学的下一节 D4");
+  assert.deepEqual(again.lesson, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词", material: "—", doneWhen: "—", done: false }, "今天那节已完成：lesson 给该学的下一节 D4");
   assert.deepEqual(again.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" }, "原排晚于今天的第一节没学的");
   assert.deepEqual(again.plannedToday.map((item) => [item.id, item.done]), [["D3", true]], "今天排过且已完成的进 plannedToday");
   const done = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-09-01\n\n- 完成：D1、D2、D3、D4\n")), "2026-11-16");
@@ -305,7 +305,7 @@ test("openBrief：今天这节、下一节、角色、Key Facts、Next Session�
   await writeFile(join(f.vault, "wiki", "profile.md"), `${profile}\n`);
   const b = await openBrief(f.vault, "epp", "2026-11-16");
   assert.equal(b.today, "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述" });
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述", done: false });
   assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
   assert.equal(b.role, "main");
   assert.equal(b.cycleWeek, 2);
@@ -407,4 +407,33 @@ test("openBrief / closeBrief：outline 注入 pdftohtml 抽清单，抛错时返
     },
   });
   assert.deepEqual(failed.outline, { items: [], counts: null, reason: "抽取失败：炸了" });
+});
+
+test("openBrief --lesson：点名那节作为 lesson，讲课清单与课后读候选按它取；已学过 done:true；不存在列出还没学的", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  await writeFile(join(f.vault, "wiki", "shelf", "epp-book.md"), BOOK_WITH_PDF);
+  const calls = [];
+  const runPdftohtml = async (...args) => {
+    calls.push(args);
+    return OUTLINE_XML;
+  };
+  const named = await openBrief(f.vault, "epp", "2026-11-16", { lesson: "D4", runPdftohtml });
+  assert.equal(named.lesson.id, "D4");
+  assert.equal(named.lesson.done, false);
+  assert.deepEqual(named.afterRead.sections, [{ label: "§3.4", pages: "123–136" }]);
+  assert.equal(calls[0][1], 146, "讲课清单取 D4 那节的页（123 + 23）");
+  assert.equal(calls[0][2], 159);
+
+  await writeFile(
+    join(f.vault, "wiki", "courses", "epp.md"),
+    OPEN_PAGE("### 2026-11-09-01\n\n- 完成：D1\n\n"),
+  );
+  const learned = await openBrief(f.vault, "epp", "2026-11-16", { lesson: "D1" });
+  assert.equal(learned.lesson.id, "D1");
+  assert.equal(learned.lesson.done, true);
+  await assert.rejects(
+    () => openBrief(f.vault, "epp", "2026-11-16", { lesson: "D99" }),
+    (error) => /D99/.test(error.message) && /D2/.test(error.message) && /D3/.test(error.message) && /D4/.test(error.message),
+  );
 });

@@ -17,6 +17,7 @@ export const flowStrings = {
   coursePage: (name: string): string => `读课程页 ${name}`,
   prefs: "读讲解偏好",
   shift: "顺延排期",
+  brief: "取开课信息",
   cycleDay: "查今天的周期",
   book: (from: string, to: string): string => `读原书 pp.${from}–${to}`,
   bookPlain: "读原书",

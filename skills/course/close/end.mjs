@@ -40,7 +40,7 @@ export function insertRecord(text, heading, body) {
   return [...lines.slice(0, at), ...block, ...lines.slice(at)].join("\n");
 }
 
-export function endStaged(staging, today, time) {
+export function endStaged(staging, today, time, lessonId = null) {
   const manifest = loadManifest(staging);
   const file = join(staging, "wiki", "courses", `${manifest.slug}.md`);
   const text = readFileSync(file, "utf8");
@@ -54,7 +54,17 @@ export function endStaged(staging, today, time) {
     today,
     { partial: partialLessonIds(text, { recordsDir }) },
   );
-  const lesson = view.nextLesson;
+  let lesson = view.defaultLesson;
+  if (lessonId !== null) {
+    const named = view.rows.find((item) => item.kind === "new" && item.id === lessonId) ?? null;
+    if (named === null) {
+      const unlearned = view.rows.filter((item) => item.kind === "new" && !item.done).map((item) => item.id);
+      throw new Error(
+        `排期表里没有课次 ${lessonId}；还没学的课次：${unlearned.length === 0 ? "无" : unlearned.join("、")}`,
+      );
+    }
+    lesson = named;
+  }
   if (lesson === null) throw new Error("这门课没有可下课的课次");
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;

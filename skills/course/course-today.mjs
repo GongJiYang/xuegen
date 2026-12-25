@@ -11,6 +11,7 @@ const EMPTY = {
   rows: [],
   nextLesson: null,
   todayLesson: null,
+  defaultLesson: null,
   plannedToday: [],
   overdue: [],
   upcoming: null,
@@ -80,17 +81,20 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
   const rows = project(schedule, completed);
   const week = weekOf(rows, date, { cycleStart });
   if (archived) {
-    return { rows, nextLesson: null, todayLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true };
+    return { rows, nextLesson: null, todayLesson: null, defaultLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true };
   }
   const open = chronological(rows.filter((row) => row.kind === "new" && !row.done));
+  const partialLesson = open.find((row) => partial.has(row.id)) ?? null;
   const ordered = [...open.filter((row) => partial.has(row.id)), ...open.filter((row) => !partial.has(row.id))];
   const nextLesson = ordered[0] ?? null;
   const todayLesson = date === null ? null : (open.find((row) => row.date === date) ?? null);
+  const defaultLesson = partialLesson ?? todayLesson ?? nextLesson;
   const upcoming = date === null ? null : (open.find((row) => row.date > date) ?? null);
   return {
     rows,
     nextLesson,
     todayLesson,
+    defaultLesson,
     plannedToday: chronological(rows.filter((row) => row.kind === "new" && date !== null && row.date === date)),
     overdue: byPlannedDate(
       rows.filter((row) => row.kind === "new" && !row.done && date !== null && row.date < date),
@@ -178,6 +182,7 @@ async function vaultToday(vault, today, cycleStart = null) {
       archived: result.archived,
       todayLesson: result.todayLesson,
       nextLesson: result.nextLesson,
+      defaultLesson: result.defaultLesson,
       upcoming: result.upcoming,
       plannedToday: result.plannedToday,
       overdue: result.overdue,

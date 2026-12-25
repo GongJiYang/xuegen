@@ -48,9 +48,11 @@ test("SKILL.md 仍含常驻规则与指向 plan.md 的引用", async () => {
   for (const keep of [
     "## 开课顺序",
     "## 收课：打勾与抵消",
-    "- **开始今天的学习时**",
+    "- **排期只是建议**",
     "- 收课时在本次 Learning Record 里写一行",
     "references/plan.md",
+    "action: \"brief\"",
+    "排期只是建议",
   ]) {
     assert.equal(skill.includes(keep), true, `SKILL.md 缺少「${keep}」`);
   }
@@ -81,4 +83,12 @@ test("plan.md 含挪走的标题与关键内容", async () => {
     true,
     "plan.md 缺少「改上课星期之前先对周期页」",
   );
+});
+
+test("SKILL.md 开课不再自动顺延，按点名的课次讲", async () => {
+  const skill = await readFile(SKILL, "utf8");
+  assert.equal(skill.includes("顺延的结果照单接受"), false);
+  assert.equal(skill.includes("action: \"shift\""), false, "开课第 2 步不再调 shift");
+  assert.equal(skill.includes("lesson: \"<课次>\""), true);
+  assert.equal(skill.includes("顺手补一两句"), true);
 });

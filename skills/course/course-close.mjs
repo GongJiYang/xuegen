@@ -11,6 +11,7 @@
 //   node course-close.mjs abort   <暂存目录>
 //   node course-close.mjs after-read <暂存目录> --label <标签> --pages <页码> --date YYYY-MM-DD [--json]
 //   node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews --elastic] [--json]
+//   node course-close.mjs brief   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--lesson <id>] [--json]
 //   node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]
 //   node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]
 //   node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]
@@ -35,6 +36,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail } from "./close/fail.mjs";
+import { completedIds, readSchedule } from "./course-schedule.mjs";
 import { archiveRecords } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
@@ -549,6 +551,25 @@ function cmdRecover(vaultArg, workspaceArg, json) {
   else if (!recovered) process.stdout.write("没有中断的收课\n");
 }
 
+async function cmdBrief(vaultArg, slug, workspaceArg, flags, json) {
+  const vault = resolve(vaultArg ?? fail("brief 需要 <vault>"));
+  resolve(workspaceArg ?? fail("brief 需要 --workspace <工作区>"));
+  if (!slug) fail("brief 需要 <slug>");
+  if (flags.today && !/^\d{4}-\d{2}-\d{2}$/.test(flags.today)) fail("--today 要写成 YYYY-MM-DD");
+  const today = flags.today ?? localDate();
+  const courseRel = `wiki/courses/${slug}.md`;
+  if (!existsSync(join(vault, courseRel))) fail(`没有这门课：${courseRel}`);
+  try {
+    const brief = await openBrief(vault, slug, today, { lesson: flags.lesson ?? null });
+    if (json) process.stdout.write(`${JSON.stringify({ brief })}\n`);
+    else process.stdout.write(brief.lesson === null ? "没有要上的课\n" : `${brief.lesson.id}  ${brief.lesson.content}\n`);
+  } catch (error) {
+    const briefError = error instanceof Error ? error.message : String(error);
+    if (json) process.stdout.write(`${JSON.stringify({ brief: null, briefError })}\n`);
+    fail(briefError);
+  }
+}
+
 /** 开课 brief：算不出来也不影响顺延结果，照 stage 的写法带 briefError。 */
 async function shiftBrief(vault, slug, today) {
   try {
@@ -661,10 +682,27 @@ function cmdEnd(vaultArg, slug, workspaceArg, flags, json) {
   if (flags.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(flags.time)) fail("--time 要写成 HH:MM");
   const today = flags.today ?? localDate();
   const time = flags.time ?? localTime();
+  if (flags.lesson !== undefined) {
+    const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
+    if (existsSync(courseAbs)) {
+      const text = readFileSync(courseAbs, "utf8");
+      const schedule = readSchedule(text);
+      const found = schedule?.rows.find((item) => item.kind === "new" && item.id === flags.lesson) ?? null;
+      if (found === null) {
+        const done = completedIds(text, { recordsDir: join(vault, "wiki", "courses", slug, "records") });
+        const unlearned = (schedule?.rows ?? [])
+          .filter((item) => item.kind === "new" && !done.has(item.id))
+          .map((item) => item.id);
+        fail(
+          `排期表里没有课次 ${flags.lesson}；还没学的课次：${unlearned.length === 0 ? "无" : unlearned.join("、")}`,
+        );
+      }
+    }
+  }
   const staging = stageInternal(vault, slug, workspace);
   let ended;
   try {
-    ended = endStaged(staging, today, time);
+    ended = endStaged(staging, today, time, flags.lesson ?? null);
   } catch (error) {
     rmSync(staging, { recursive: true, force: true });
     throw error;
@@ -721,9 +759,10 @@ function usage() {
     "  node course-close.mjs abort   <暂存目录>",
     "  node course-close.mjs after-read <暂存目录> --label <标签> --pages <页码> --date YYYY-MM-DD [--json]",
     "  node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews --elastic] [--json]",
+    "  node course-close.mjs brief   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--lesson <id>] [--json]",
     "  node course-close.mjs shift   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]",
     "  node course-close.mjs compact <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--keep-dates] [--json]",
-    "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--json]",
+    "  node course-close.mjs end     <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]",
     "  node course-close.mjs undo    <vault> <slug> --workspace <工作区> [--json]",
     "  node course-close.mjs recover <vault> --workspace <工作区> [--json]",
     "  node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]",
@@ -755,6 +794,7 @@ async function main() {
   else if (command === "abort") cmdAbort(rest[0]);
   else if (command === "after-read") cmdAfterRead(rest[0], flags, json);
   else if (command === "schedule") cmdSchedule(rest[0], flags, json);
+  else if (command === "brief") await cmdBrief(rest[0], rest[1], flags.workspace, flags, json);
   else if (command === "shift") await cmdShift(rest[0], rest[1], flags.workspace, flags.today, flags.end, json);
   else if (command === "compact") cmdCompact(rest[0], rest[1], flags.workspace, flags.today, flags["keep-dates"] === true, json);
   else if (command === "end") cmdEnd(rest[0], rest[1], flags.workspace, flags, json);

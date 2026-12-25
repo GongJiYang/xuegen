@@ -155,3 +155,49 @@ test("localTime：补零成 HH:MM", () => {
   assert.match(localTime(new Date(2026, 11, 14, 9, 5)), /^09:05$/);
   assert.match(localTime(new Date(2026, 11, 14, 21, 30)), /^21:30$/);
 });
+
+test("endStaged：默认取 defaultLesson，今天排的那节优先于逾期没学的", async () => {
+  const rows = [
+    { id: "D1", date: "2026-11-09", content: "第 1 课" },
+    { id: "D2", date: "2026-11-10", content: "第 2 课" },
+    { id: "D3", date: "2026-11-12", content: "第 3 课" },
+  ];
+  const fixture = await makeStaging({ text: page({ rows, record: "### 2026-11-09-01\n\n- 完成：D1\n\n" }) });
+  try {
+    const out = endStaged(fixture.staging, "2026-11-12", "21:30");
+    assert.deepEqual(out.lesson, { id: "D3", content: "第 3 课" });
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("endStaged --lesson：点名哪节就写哪节，已学过的也允许；编号不存在报错且不改文件", async () => {
+  const fixture = await makeStaging();
+  try {
+    const before = await readFile(fixture.file, "utf8");
+    const out = endStaged(fixture.staging, "2026-11-10", "21:30", "D3");
+    assert.deepEqual(out.lesson, { id: "D3", content: "第 3 课" });
+    assert.equal(out.heading, "### 2026-11-10-01（下课：D3 · 小结待写）");
+    assert.match(await readFile(fixture.file, "utf8"), /课次：D3（第 3 课）/);
+
+    const review = await makeStaging();
+    try {
+      const learned = endStaged(review.staging, "2026-11-10", "21:30", "D1");
+      assert.deepEqual(learned.lesson, { id: "D1", content: "第 1 课" });
+    } finally {
+      await rm(review.root, { recursive: true, force: true });
+    }
+
+    const missing = await makeStaging();
+    try {
+      const original = await readFile(missing.file, "utf8");
+      assert.throws(() => endStaged(missing.staging, "2026-11-10", "21:30", "D99"), /D99/);
+      assert.equal(await readFile(missing.file, "utf8"), original);
+    } finally {
+      await rm(missing.root, { recursive: true, force: true });
+    }
+    assert.notEqual(before, "");
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});

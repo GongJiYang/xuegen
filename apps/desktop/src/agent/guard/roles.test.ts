@@ -526,10 +526,18 @@ describe("decide — course_close：只有课程会话、只收本课（阶段 3
   });
 
   it("refuses another course's slug", () => {
-    for (const action of ["stage", "undo"]) {
+    for (const action of ["stage", "undo", "brief"]) {
       const decision = close(course, { action, slug: "ctm" });
       expect(decision.allow, action).toBe(false);
       expect(decision.reason).toContain("只能收自己这门课");
+    }
+  });
+
+  it("lets the course session call brief on its own course (same permission as shift)", () => {
+    expect(close(course, { action: "brief", slug: "discrete-math-epp" }).allow).toBe(true);
+    expect(close(course, { action: "brief", slug: "discrete-math-epp", lesson: "D3" }).allow).toBe(true);
+    for (const role of [control, freeRole]) {
+      expect(close(role, { action: "brief", slug: "discrete-math-epp" }).allow).toBe(false);
     }
   });
 

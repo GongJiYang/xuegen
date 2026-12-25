@@ -152,7 +152,7 @@ describe("groupCalls", () => {
     ];
     expect(shape(groupCalls("course.open", calls, names))).toEqual([
       {
-        title: "2 · 顺延排期并取开课信息",
+        title: "2 · 取开课信息",
         internal: false,
         lines: [
           { text: "读课程页 CTM", count: 1, calls: 1 },

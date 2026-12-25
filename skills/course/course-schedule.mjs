@@ -814,12 +814,15 @@ async function main() {
       { partial: partialLessonIds(text, { recordsDir }) },
     );
     if (flags.json) {
-      process.stdout.write(`${JSON.stringify({ date, todayLesson: view.todayLesson, nextLesson: view.nextLesson, upcoming: view.upcoming })}\n`);
+      process.stdout.write(
+        `${JSON.stringify({ date, todayLesson: view.todayLesson, nextLesson: view.nextLesson, defaultLesson: view.defaultLesson, upcoming: view.upcoming })}\n`,
+      );
       return;
     }
-    if (view.todayLesson) process.stdout.write(`${view.todayLesson.id}  ${view.todayLesson.content}\n`);
-    else if (view.nextLesson) process.stdout.write(`${view.nextLesson.id}  ${view.nextLesson.date}  ${view.nextLesson.content}\n`);
-    else process.stdout.write("没有未学的新课次\n");
+    const chosen = view.defaultLesson;
+    if (chosen === null) process.stdout.write("没有未学的新课次\n");
+    else if (view.todayLesson?.id === chosen.id) process.stdout.write(`${chosen.id}  ${chosen.content}\n`);
+    else process.stdout.write(`${chosen.id}  ${chosen.date}  ${chosen.content}\n`);
     return;
   }
 
