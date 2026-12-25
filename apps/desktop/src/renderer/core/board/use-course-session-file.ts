@@ -42,8 +42,13 @@ export function useCourseSessionFile(
       lessonIdFromMessages(controller.messages) ??
       (controller.messages.length === 0 ? lessonIdFromPreface(controller.preface) : null);
     const fileChanged = file !== settings.courseSessions[activeCourse];
-    const lessonStale =
-      lesson !== null && lessonSessionOf(settings.courseLessonSessions, activeCourse, day, lesson) !== file;
+    const landed = (sessions: DesktopSettings["courseLessonSessions"]): boolean => {
+      const entry = sessions[activeCourse];
+      if (entry?.day === day && Object.values(entry.lessons).includes(file)) return false;
+      const known = lessonSessionOf(sessions, activeCourse, day, lesson);
+      return known === null || known === previous.file;
+    };
+    const lessonStale = lesson !== null && landed(settings.courseLessonSessions);
     if (!fileChanged && !lessonStale) {
       watched.current = { slug: activeCourse, file };
       return;
@@ -55,7 +60,7 @@ export function useCourseSessionFile(
         if (current.courseSessions[activeCourse] !== file) {
           patch.courseSessions = { ...current.courseSessions, [activeCourse]: file };
         }
-        if (lesson !== null && lessonSessionOf(current.courseLessonSessions, activeCourse, day, lesson) !== file) {
+        if (lesson !== null && landed(current.courseLessonSessions)) {
           patch.courseLessonSessions = withLessonSession(
             current.courseLessonSessions,
             activeCourse,

@@ -220,6 +220,27 @@ describe("useCourseSessionFile", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it.each(["d7", "d8"])("keeps D7's own session when switching from %s back to the D6 session that went ahead to D7", async (from) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const lessons = { D6: "/home/sessions/d6.jsonl", D7: "/home/sessions/d7.jsonl", D8: "/home/sessions/d8.jsonl" };
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { ctm: lessons.D6 },
+      courseLessonSessions: { ctm: { day: "2026-12-15", lessons } },
+    };
+    const update = vi.fn<(patch: SettingsPatch) => void>();
+    const chat = controller(`/home/sessions/${from}.jsonl`, [assistant("a0")]);
+    const { rerender } = renderHook(() => useCourseSessionFile(chat, settings, update, "ctm"));
+    chat.sessionFile = lessons.D6;
+    chat.messages = [user(openedD6), assistant("a1"), user(aheadD7), assistant("a2")];
+    rerender();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("leaves today's records alone when an earlier day's session opens", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 9));
