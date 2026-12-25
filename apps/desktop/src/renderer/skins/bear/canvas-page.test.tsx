@@ -4012,6 +4012,13 @@ describe("CanvasPage 学根自己连线", () => {
     setView("a", { x: 0, y: 0, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("旧卡");
+    let settled = -1;
+    await waitFor(() => {
+      const total = Object.values(cardRenders.byId).reduce((sum, count) => sum + count, 0);
+      const stable = total === settled;
+      settled = total;
+      expect(stable).toBe(true);
+    });
     cardRenders.byId = {};
     const head = container.querySelector<HTMLElement>('[data-node-slot="c2"] .bear-node-head')!;
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
