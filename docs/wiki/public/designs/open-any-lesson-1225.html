@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>想上哪节点哪节设计稿</title>
+<style>
+:root{--bg:#fbfbfa;--g3:#efefee;--line:#e6e6e4;--rule:#bcbcb8;--soft:#63635f;--ink:#1f2124;--accent:#0a65a0;--done:#2f7a50;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--g3:#232322;--line:#2e2e2c;--rule:#62625f;--soft:#a9a9a3;--ink:#ededeb;--accent:#6cc3ff;--done:#6cc092;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:24px 16px 48px;background:var(--bg);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:20px;line-height:28px;margin:0 0 8px}h2{font-size:16px;line-height:24px;margin:32px 0 4px}
+p{margin:0 0 12px;max-width:42em}.soft,.legend{color:var(--soft)}.legend{font-size:12px;line-height:16px;margin-top:8px;max-width:none}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media(max-width:640px){.two{grid-template-columns:1fr}}
+.two>div>p{margin-bottom:8px}button{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}li{display:grid;grid-template-columns:16px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+li i{font-style:normal}small{display:block;font-size:12px;line-height:16px;color:var(--soft)}
+.sec{display:grid;grid-template-columns:minmax(0,1fr) 88px 200px;gap:8px;padding:8px;border-bottom:1px solid var(--line)}.done{color:var(--done)}
+.les{color:var(--soft);text-align:left}.les.on{color:var(--ink)}.les b{font-weight:400;color:var(--accent);margin-left:8px}
+.side{max-width:320px;background:var(--g3);border-radius:8px;padding:8px}.side b{font-weight:600}.side div{display:flex;gap:8px;padding:4px 8px;border-radius:4px}.side .on{background:var(--line)}
+.side .tx{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--soft)}.go{color:var(--accent)}
+@media(max-width:640px){.sec{grid-template-columns:1fr}}
+</style></head><body>
+<h1>想上哪节点哪节</h1>
+<p>例子：CTM 的 D6、D7、D8 都没学。现在只能开 D6，D7 和 D8 没有地方点。</p>
+<h2>1　今日卡：之前没上的，一节一行</h2>
+<div class="two"><div><p class="soft">现在：合成一行，只能开最早那节</p><ul><li><i>○</i><div>CTM D6 起 3 节<small>原排 12-17 起</small></div><button>开课 →</button></li></ul></div>
+<div><p class="soft">改成：展开后每节一行</p><ul><li><i>○</i><div>CTM D6 · 合一、声明式并发模型<small>原排 12-17</small></div><button>开课 →</button></li><li><i>○</i><div>CTM D7 · 惰性求值<small>原排 12-22</small></div><button>开课 →</button></li><li><i>○</i><div>CTM D8 · 软实时编程与 Haskell<small>原排 12-24</small></div><button>开课 →</button></li></ul></div></div>
+<h2>2　科目页：点课次就上那一节</h2>
+<p class="soft">鼠标移到没学的课次上，出现「上这节 →」。后面还没到日子的也能点。键盘选中时一样。</p>
+<div class="sec"><span>§4.4 Using the declarative concurrent model</span><span class="soft">p.257</span><button class="les">○ D6 · 12-17</button></div><div class="sec"><span>§4.5 Lazy execution</span><span class="soft">p.278</span><button class="les">○ D7 · 12-22</button></div><div class="sec"><span>§4.6 Soft real-time programming</span><span class="soft">p.304</span><button class="les on">○ D8 · 12-24<b>上这节 →</b></button></div><div class="sec"><span>§5.1 The message-passing concurrent model</span><span class="soft">p.345</span><button class="les">○ D12 · 01-07</button></div>
+<h2>3　侧栏：今天开过的每一节都留着</h2>
+<div class="two"><div><p class="soft">现在：今天开了 D6 和 D8，只看得到 D6</p><div class="side"><b>编程语言与编程范式</b><div class="on"><span>D6</span><span class="tx">合一、声明式并发模型</span><span class="go">接着上课</span></div><div class=""><span>D5</span><span class="tx">dataflow 变量、线程、流</span></div></div></div>
+<div><p class="soft">改成：正在上的在最上面，另一节排在下面</p><div class="side"><b>编程语言与编程范式</b><div class="on"><span>D8</span><span class="tx">软实时编程与 Haskell</span><span class="go">接着上课</span></div><div class=""><span>D6</span><span class="tx">今天 · 合一、声明式并发模型</span></div><div class=""><span>D5</span><span class="tx">dataflow 变量、线程、流</span></div></div></div></div>
+</body></html>
