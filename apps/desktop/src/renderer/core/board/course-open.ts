@@ -12,9 +12,10 @@ import { resumePrompt, studyPrompt } from "../today.js";
 import { courseIntro } from "./course-intro.js";
 import { lessonByIdOf, openLessonOf, type CourseTodayMap } from "./course-today.js";
 import type { CoursesResource } from "./use-courses.js";
+import type { CourseOpenLesson } from "./course-opening.js";
 
 export interface CourseOpenerInput {
-  openCourse(slug: string, fallbackText: string, card: ReturnType<typeof courseIntro>): void;
+  openCourse(slug: string, fallbackText: string, card: ReturnType<typeof courseIntro>, lesson: CourseOpenLesson): void;
   switchOnly(slug: string, retryText: string | null, card: ReturnType<typeof courseIntro> | null): void;
   courses: CoursesResource;
   resume: ResumePoint | null;
@@ -45,7 +46,10 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
               doneWhen: "",
               done: false,
             });
-      openCourse(course.slug, studyPrompt(course, next), courseIntro(course, next));
+      openCourse(course.slug, studyPrompt(course, next), courseIntro(course, next), {
+        named: lessonId ?? null,
+        record: lessonId ?? next?.id ?? null,
+      });
     },
     [openCourse, courseToday],
   );
@@ -53,7 +57,10 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
   const handleResume = useCallback(() => {
     if (resume === null) return;
     const next = openLessonOf(courseToday, resume.course.slug);
-    openCourse(resume.course.slug, resumePrompt(resume, next), courseIntro(resume.course, next));
+    openCourse(resume.course.slug, resumePrompt(resume, next), courseIntro(resume.course, next), {
+      named: null,
+      record: next?.id ?? null,
+    });
   }, [openCourse, resume, courseToday]);
 
   const openCourseTab = useCallback(
@@ -65,7 +72,10 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
         return;
       }
       const next = openLessonOf(courseToday, slug);
-      openCourse(slug, studyPrompt(course, next), courseIntro(course, next));
+      openCourse(slug, studyPrompt(course, next), courseIntro(course, next), {
+        named: null,
+        record: next?.id ?? null,
+      });
     },
     [courses.state, openCourse, switchOnly, courseToday],
   );

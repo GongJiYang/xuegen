@@ -32,6 +32,7 @@ import type { DesktopSettings } from "./desktop-settings.js";
 
 export {
   normalizeBookShorts,
+  normalizeCourseLessonSessions,
   normalizeCourseSessions,
   normalizeCourseStartedOn,
   normalizeDisabledSkills,
@@ -47,6 +48,7 @@ export {
   isDesktopSettings,
   normalizeDesktopSettings,
   type BodyFont,
+  type CourseLessonSessions,
   type DesktopSettings,
 } from "./desktop-settings.js";
 

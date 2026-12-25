@@ -12,13 +12,13 @@ order: 40
 
 **在哪、怎么用**：入口多处：今天页焦点块的「开课 →」（`strings.cycle.start`）或「接着上次」块的「开课 →」（`strings.today.resume`）；总控今日卡的「开课 →」（`strings.control.card.study`）；计划本页总进度课行的「开课 →」（`strings.progress.study`）；标题栏会话名 ▾ 里的「开一门课」（`strings.sessions.openCourse`）。这门课今天已经点开过、或这节课已经收进课程页时，对应位置改显示「回到这节课 →」（`strings.today.backToCourse`、`control.card.backToLesson`、`progress.backToCourse`）。也可以直接对学根说要上哪门课。
 
-**会发生什么**：第一次点开，切到这门课自己的会话（今天的第一次课开新会话）。点开课只会**暂存**一条开场提示词（`studyPrompt` / `resumePrompt`，课次与日期取 `course.today` 的默认那节——只由排期表 + 完成记录算，课程页 `Next Session` 的文字只作为「开场要补的事」附在后面；还带课程文件位置；点某一行开课时就开那一行点名的那一节）：界面上先出本地开场卡（上次学完、下次起点、本周进度），卡下面一个「开始上课」或「接着上次」按钮（`introStrings.start` / `introStrings.resume`）；点了按钮才把提示词发给学根，不点就不发。用户直接打字时不另发提示词，而是把它折在第一句话前面一起发。已经开过课再点「接着上课」时，若记着的会话文件打不开，同样在新会话里出开场卡、暂存开场提示词，不把对应表换成空白会话；真正发出开课请求后才记下新文件。学根收到后按开课顺序调 `course_close` 的 `brief` 取开课信息（只读，不改文件）、出「今日要点」，然后讲课。开课本身不写概念页；只有用户明确说要把没学的往后推时，学根才调 `course_close` 的 `shift`，这一步会改课程页的排期表并提交，没有要顺延的就什么都不写。开课取信息那一步会把默认那节（或点名的那节）、上次记录、讲解偏好一次取回来，学根不再逐个翻文件。
+**会发生什么**：第一次点开，切到这门课自己的会话（今天的第一次课开新会话）。同一天想上另一节，点那一节就给这一节开一个新会话，之前那节的会话留在侧栏；再点回那一节就切回它的会话，不重发开课消息；点已经开着的那一节只聚焦输入框。没点名课次（侧栏科目行、「接着上课」、会话标签页）仍回到这门课当前的会话。每次开课都会把今天默认或点名的那一节的编号和对应会话文件记下来（按课程 slug、按日期存）；没有排期表或没有课次的课不记，仍是一天一个会话。会话真正落盘后如果文件名变了，课程和这一节的记录一起改到新文件；同一会话里点「接着学下一节」或科目页「多学这节」后，也会把那一节记到这个会话（那一节今天已有自己的会话就不覆盖）。点开课只会**暂存**一条开场提示词（`studyPrompt` / `resumePrompt`，课次与日期取 `course.today` 的默认那节——只由排期表 + 完成记录算，课程页 `Next Session` 的文字只作为「开场要补的事」附在后面；还带课程文件位置；点某一行开课时就开那一行点名的那一节）：界面上先出本地开场卡（上次学完、下次起点、本周进度），卡下面一个「开始上课」或「接着上次」按钮（`introStrings.start` / `introStrings.resume`）；点了按钮才把提示词发给学根，不点就不发。用户直接打字时不另发提示词，而是把它折在第一句话前面一起发。已经开过课再点「接着上课」或点回某节时，若记着的会话文件打不开，同样在新会话里出开场卡、暂存开场提示词，并把新文件记到这一节名下，不把对应表换成空白会话；真正发出开课请求后才记下新文件。学根收到后按开课顺序调 `course_close` 的 `brief` 取开课信息（只读，不改文件）、出「今日要点」，然后讲课。开课本身不写概念页；只有用户明确说要把没学的往后推时，学根才调 `course_close` 的 `shift`，这一步会改课程页的排期表并提交，没有要顺延的就什么都不写。开课取信息那一步会把默认那节（或点名的那节）、上次记录、讲解偏好一次取回来，学根不再逐个翻文件。
 
 **规则与限制**：
-- 一门课一天一个会话；会话里已经是别的课或更早日期，就停下请用户回「今天」重新开课（`skills/course/SKILL.md:48`）。
+- 每个会话只上一门课、一天的一节；同一天点另一节会开另一个会话，点回这一节就切回它的会话。会话里已经是别的课或更早日期，就停下请用户回「今天」重新开课（`skills/course/SKILL.md:48`）。
 - `Key Facts` 标了「状态：停用」的课不开、不收（`skills/course/SKILL.md:43`）。
 - 课程页是只读状态文件（0444），只有 `course_close` / `course_plan` 事务能写（`skills/course/SKILL.md:16,18`）。
-- 同一次点击只开一个会话：还没开完时再点不发第二条（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:170`）；已经开过的那节课切回去不重发同一条请求（同文件 `alreadyAsked`，`:44-58`）。
+- 同一次点击只开一个会话：还没开完时再点不发第二条（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:300`）；已经开过的那节课切回去不重发同一条请求（`apps/desktop/src/renderer/core/board/course-session-match.ts` 的 `alreadyAsked`）。
 - 排期只是建议：用户想学哪节就讲哪节，不问今天有没有课，不解释排期，不提跳过了几节；开课只取信息不改排期，只有用户明确说要把没学的往后推才用 `shift`（`skills/course/SKILL.md:56,64`）。
 - 默认开哪节只有一处规则（`skills/course/course-today.mjs` 的 `lessonToday` 返回 `defaultLesson`）：讲了一半的那节 → 没有就今天排的第一节没学的（`todayLesson`）→ 没有就第一节没学的（`nextLesson`）→ null。今天排过但已学完的那节只进 `plannedToday`，不再算「今天这节」。开课 brief、下课、周期视图、科目页「这节课」共用同一份结果。
 - 「本周」也由同一份派生结果算：按课程所属周期的周（周期页 frontmatter 的 `start` 是第 1 周第一天），没有周期就退回自然周（周一到周日）；有排期表的课，当前周与本周进度一律用 `第 N 周 · MM-DD ~ MM-DD · 课次范围`（本周没课写「本周无课」），不读 `Key Facts` 手写的「当前周」，看板、dashboard、`course-state list` 与桌面都是这一个值；没有排期表的课照旧读手写。
@@ -70,7 +70,7 @@ order: 40
 
 **规则与限制**：
 - 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
-- 下课骨架记哪一节、`next` 报哪一节，与开课 brief 同口径：都用 `lessonToday` 的 `defaultLesson`（讲了一半的 → 今天排的第一节没学的 → 第一节没学的 → null；`skills/course/course-today.mjs`）；`end --lesson <id>` 可以点名写哪节。
+- 下课骨架记哪一节：界面先从会话里带「开课 / 接着上次 / 接着学下一节」标记的消息（含折在用户第一句话前的开课消息）中取**最后一条**认得出课次的，文字分别来自 `studyPrompt` / `resumePrompt` / `aheadPrompt`；都没有才看会话标题（先去掉课程名再认，避免把「CS 61」这类课名里的数字当课次），还取不到就不传 `lesson`，由脚本用默认那节。用户自己打的「从 X 开始」不算课次。默认那节与开课 brief 同口径：都用 `lessonToday` 的 `defaultLesson`（讲了一半的 → 今天排的第一节没学的 → 第一节没学的 → null；`skills/course/course-today.mjs`）；`end --lesson <id>` 可以点名写哪节。
 - `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
 - `wiki/index.md` 不能删条目和标题，条目后面的说明可以改（日期、课次数写错了就改对）（`skills/course/close/rules.mjs`）。
 - 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。

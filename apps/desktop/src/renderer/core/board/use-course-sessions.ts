@@ -20,15 +20,17 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CourseSummary } from "@shared/data-protocol.js";
-import type { ChatMessage, DesktopSettings } from "@shared/protocol.js";
+import type { DesktopSettings } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
-import { splitActionMarker, splitPreface } from "../chat/action-marker.js";
+import { splitActionMarker } from "../chat/action-marker.js";
 import { hasAnswer } from "../chat/has-answer.js";
 import { findNewCourseSlug } from "./course-claim.js";
 import type { CourseIntro, CourseIntroState } from "./course-intro.js";
 import { introStrings } from "./intro-strings.js";
 import { newCoursePrompt, type NewCourseRequest } from "./course-prompts.js";
-import { openingAction, startedTodayMap } from "./opening-action.js";
+import { startedTodayMap } from "./opening-action.js";
+import { planCourseOpening, type CourseOpenLesson } from "./course-opening.js";
+import { alreadyAsked, resolveActiveCourse } from "./course-session-match.js";
 import { startsFresh } from "./session-freshness.js";
 import { todayKey, type ResumePoint } from "../today.js";
 import type { CoursesResource } from "./use-courses.js";
@@ -38,33 +40,6 @@ import { startSessionPatch } from "./course-session-patch.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import type { CourseTodayMap } from "./course-today.js";
 import { useCourseOpeners } from "./course-open.js";
-
-/**
- * True when `history` already holds a user message carrying the same action
- * marker (kind + slug) as `text`.
- *
- * Returning to a course that was opened earlier today reopens the *same*
- * transcript; the request that opened it (or a 核实 / 改计划 already sent there)
- * must not be sent a second time, or 学根 redoes the work from scratch.
- */
-export function alreadyAsked(history: ChatMessage[], text: string): boolean {
-  const asked = splitActionMarker(text);
-  if (asked.action === null) return false;
-  return history.some((message) => {
-    if (message.role !== "user") return false;
-    const sent = splitActionMarker(splitPreface(message.markdown).preface ?? message.markdown);
-    return sent.action === asked.action && sent.slug === asked.slug;
-  });
-}
-
-/** The course whose session is running, or null for a free chat. */
-export function resolveActiveCourse(
-  chosen: string | null,
-  courseSessions: Record<string, string>,
-  openSessionFile: string | null,
-): string | null {
-  return chosen ?? Object.entries(courseSessions).find(([, file]) => file === openSessionFile)?.[0] ?? null;
-}
 
 /** State `App` keeps across skin switches: the chosen course and the open file. */
 export interface ActiveCourseState {
@@ -177,7 +152,9 @@ export function useCourseSessions(
       startedOn: string | null,
       command = false,
       fresh = false,
+      lessonId: string | null = null,
     ) => {
+      const lessonDay = startedOn ?? todayKey();
       // A click while this course's session is still opening starts no second
       // session: nothing is sent and no card is shown for the dropped click.
       if (opening.current.has(slug)) return;
@@ -228,7 +205,7 @@ export function useCourseSessions(
             // catches up on the next render, so here it still holds the cleared
             // transcript of the session we just left (batch-no-resend-2).
             const alreadyInSession = known !== null && alreadyAsked(controller.openedHistory(), text);
-            const write = { slug, opened, known, startedOn };
+            const write = { slug, opened, known, startedOn, lessonId, day: lessonDay };
             if ((opened !== null && opened !== known) || startedOn) {
               update((current) => startSessionPatch(current, write) ?? {});
             }
@@ -267,8 +244,15 @@ export function useCourseSessions(
    * out.
    */
   const switchOnly = useCallback(
-    (slug: string, retryText: string | null, card: CourseIntro | null, fallbackText: string | null = retryText) => {
-      const known = settings.courseSessions[slug] ?? null;
+    (
+      slug: string,
+      retryText: string | null,
+      card: CourseIntro | null,
+      fallbackText: string | null = retryText,
+      options?: { file?: string | null; lesson?: { id: string; day: string } | null },
+    ) => {
+      const known = options?.file ?? settings.courseSessions[slug] ?? null;
+      const lesson = options?.lesson ?? null;
       // No remembered file: nothing switches, the open session just becomes
       // this course's — no guard needed.
       if (!known) {
@@ -286,8 +270,11 @@ export function useCourseSessions(
             if (text === null) return;
             controller.setPreface(text, opened);
             if (card) setIntro({ card, beforeIndex: messagesLength.current });
-            stagePendingCourse(slug, opened, messagesLength.current);
+            stagePendingCourse(slug, opened, messagesLength.current, lesson ?? undefined);
             return;
+          }
+          if (settings.courseSessions[slug] !== known) {
+            update((current) => ({ courseSessions: { ...current.courseSessions, [slug]: known } }));
           }
           if (retryText === null) return;
           if (!answeredRef.current) {
@@ -297,34 +284,31 @@ export function useCourseSessions(
         });
       });
     },
-    [controller, settings.courseSessions, stagePendingCourse, setActiveCourse],
+    [controller, settings.courseSessions, stagePendingCourse, setActiveCourse, update],
   );
 
-  /**
-   * Start today's lesson or switch back, depending on whether this course was
-   * already opened today. `fallbackText`/`card` are only used when opening.
-   */
   const openCourse = useCallback(
-    (slug: string, fallbackText: string, card: CourseIntro) => {
+    (slug: string, fallbackText: string, card: CourseIntro, lesson: CourseOpenLesson) => {
       const today = todayKey();
-      const action = openingAction(slug, today, settings.courseStartedOn, activeCourse);
-      if (action === "focus-only") {
+      const plan = planCourseOpening(settings, slug, today, activeCourse, controller.sessionFile, lesson);
+      if (plan.action === "focus-only") {
         requestFocus();
         return;
       }
-      // Still opening from an earlier click: treat this click like one on the
-      // already-open course instead of starting a duplicate session.
-      if (action === "send-opening" && opening.current.has(slug)) {
+      if (plan.action === "send-opening" && opening.current.has(slug)) {
         requestFocus();
         return;
       }
-      if (action === "switch-only" && settings.courseSessions[slug]) {
-        switchOnly(slug, fallbackText, card, fallbackText);
+      if (plan.action === "switch-only" && plan.targetFile !== null) {
+        switchOnly(slug, fallbackText, card, fallbackText, {
+          file: plan.targetFile,
+          lesson: plan.namedLesson === null ? null : { id: plan.namedLesson, day: today },
+        });
         return;
       }
-      startSession(slug, fallbackText, card, today, false, true);
+      startSession(slug, fallbackText, card, today, false, true, lesson.record);
     },
-    [activeCourse, requestFocus, settings.courseSessions, settings.courseStartedOn, startSession, switchOnly],
+    [activeCourse, controller, requestFocus, settings, startSession, switchOnly],
   );
 
   const handleStartSession = useCallback((slug: string, text: string) => startSession(slug, text, null, null), [startSession]);

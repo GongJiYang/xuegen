@@ -90,3 +90,22 @@ export function normalizeBookShorts(value: unknown): Record<string, string> {
   }
   return result;
 }
+
+export function normalizeCourseLessonSessions(
+  value: unknown,
+): Record<string, { day: string; lessons: Record<string, string> }> {
+  if (!isRecord(value)) return {};
+  const result: Record<string, { day: string; lessons: Record<string, string> }> = {};
+  for (const [slug, entry] of Object.entries(value)) {
+    if (slug.trim() === "" || !isRecord(entry)) continue;
+    if (typeof entry.day !== "string" || !isIsoDate(entry.day) || !isRecord(entry.lessons)) continue;
+    const lessons: Record<string, string> = {};
+    for (const [lessonId, file] of Object.entries(entry.lessons)) {
+      if (lessonId.trim() !== "" && typeof file === "string" && file.endsWith(".jsonl")) {
+        lessons[lessonId] = file;
+      }
+    }
+    if (Object.keys(lessons).length > 0) result[slug] = { day: entry.day, lessons };
+  }
+  return result;
+}

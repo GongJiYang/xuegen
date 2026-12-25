@@ -3,6 +3,8 @@ import type { DesktopSettings } from "@shared/protocol.js";
 import type { ChatController } from "../chat/useChat.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import { todayKey } from "../today.js";
+import { lessonSessionOf, withLessonSession } from "./lesson-sessions.js";
+import { aheadLessonIds, lessonIdFromMessages, lessonIdFromPreface } from "./session-lesson.js";
 import { isOldSession } from "./session-freshness.js";
 
 export function useCourseSessionFile(
@@ -26,34 +28,83 @@ export function useCourseSessionFile(
       watched.current = { slug: activeCourse, file };
       return;
     }
-    if (file === settings.courseSessions[activeCourse]) {
-      watched.current = { slug: activeCourse, file };
-      return;
-    }
     if (isPending(activeCourse, file)) {
       watched.current = { slug: activeCourse, file };
       return;
     }
-    if (isOldSession(file, todayKey(), new Date().getTimezoneOffset())) {
+    const day = todayKey();
+    if (isOldSession(file, day, new Date().getTimezoneOffset())) {
       watched.current = { slug: activeCourse, file };
       return;
     }
     if (!ready) return;
+    const lesson =
+      lessonIdFromMessages(controller.messages) ??
+      (controller.messages.length === 0 ? lessonIdFromPreface(controller.preface) : null);
+    const fileChanged = file !== settings.courseSessions[activeCourse];
+    const lessonStale =
+      lesson !== null && lessonSessionOf(settings.courseLessonSessions, activeCourse, day, lesson) !== file;
+    if (!fileChanged && !lessonStale) {
+      watched.current = { slug: activeCourse, file };
+      return;
+    }
     watched.current = { slug: activeCourse, file };
     void Promise.resolve().then(() => {
-      update((current) => ({
-        courseSessions: { ...current.courseSessions, [activeCourse]: file },
-      }));
+      update((current) => {
+        const patch: Partial<DesktopSettings> = {};
+        if (current.courseSessions[activeCourse] !== file) {
+          patch.courseSessions = { ...current.courseSessions, [activeCourse]: file };
+        }
+        if (lesson !== null && lessonSessionOf(current.courseLessonSessions, activeCourse, day, lesson) !== file) {
+          patch.courseLessonSessions = withLessonSession(
+            current.courseLessonSessions,
+            activeCourse,
+            day,
+            lesson,
+            file,
+          );
+        }
+        return patch;
+      });
     });
   }, [
     activeCourse,
-    controller.sessionFile,
-    controller.messages.length,
+    controller.messages,
     controller.preface,
+    controller.sessionFile,
     controller.streaming,
+    settings.courseLessonSessions,
     settings.courseSessions,
     update,
     isPending,
     ready,
+  ]);
+  useEffect(() => {
+    const file = controller.sessionFile;
+    if (activeCourse === null || file === null) return;
+    const day = todayKey();
+    if (isOldSession(file, day, new Date().getTimezoneOffset())) return;
+    const ids = aheadLessonIds(controller.messages);
+    if (ids.length === 0) return;
+    const missing = ids.some((id) => lessonSessionOf(settings.courseLessonSessions, activeCourse, day, id) === null);
+    if (!missing) return;
+    void Promise.resolve().then(() => {
+      update((current) => {
+        let sessions = current.courseLessonSessions;
+        let changed = false;
+        for (const id of ids) {
+          if (lessonSessionOf(sessions, activeCourse, day, id) !== null) continue;
+          sessions = withLessonSession(sessions, activeCourse, day, id, file);
+          changed = true;
+        }
+        return changed ? { courseLessonSessions: sessions } : {};
+      });
+    });
+  }, [
+    activeCourse,
+    controller.messages,
+    controller.sessionFile,
+    settings.courseLessonSessions,
+    update,
   ]);
 }

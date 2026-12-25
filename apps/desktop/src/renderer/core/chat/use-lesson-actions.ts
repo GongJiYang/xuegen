@@ -34,7 +34,7 @@ export function useLessonActions(
       if (activeCourse === null || ending.current) return;
       ending.current = true;
       setError(null);
-      const lesson = sessionLessonId(controller.messages, compact.sessionTitle ?? compact.title ?? null);
+      const lesson = sessionLessonId(controller.messages, compact.sessionTitle ?? null, compact.title ?? null);
       void client
         .data({ kind: "course.end", slug: activeCourse, today: todayKey(), ...(lesson === null ? {} : { lesson }) })
         .then((result) => {
