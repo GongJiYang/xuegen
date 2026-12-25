@@ -5297,7 +5297,7 @@
 [data-skin="bear"] .bear-sp-mark.is-planned { color:var(--soft); }
 [data-skin="bear"] .bear-sp-lesson { display:inline-flex; align-items:baseline; gap:var(--sp-2); padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; white-space:nowrap; cursor:pointer; }
 [data-skin="bear"] .bear-sp-lesson:disabled { cursor:not-allowed; }
-[data-skin="bear"] .bear-sp-lesson:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:2px; }
+[data-skin="bear"] .bear-sp-lesson:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:var(--r-1); }
 [data-skin="bear"] .bear-sp-go { visibility:hidden; color:var(--accent-11); font-weight:500; }
 [data-skin="bear"] .bear-sp-lesson:not(:disabled):hover .bear-sp-go,
 [data-skin="bear"] .bear-sp-lesson:not(:disabled):focus-visible .bear-sp-go { visibility:visible; }
