@@ -22,25 +22,24 @@ function alignedFor(
   map: CourseTodayMap,
   slug: string,
   lesson: string | null,
-  today: string,
 ): SubjectStructure {
   const entry = map[slug];
   if (entry === undefined) {
     if (lesson === null) return data;
     const fromStructure = structureLessonTarget(data, lesson);
-    return fromStructure === null ? { ...data, today: null } : alignToday(data, fromStructure, today);
+    return fromStructure === null ? { ...data, today: null } : alignToday(data, fromStructure);
   }
   if (lesson !== null) {
     const fromCourse = lessonByIdOf(map, slug, lesson);
-    if (fromCourse !== null) return alignToday(data, fromCourse, today);
+    if (fromCourse !== null) return alignToday(data, fromCourse);
     const fromStructure = structureLessonTarget(data, lesson);
-    if (fromStructure !== null) return alignToday(data, fromStructure, today);
+    if (fromStructure !== null) return alignToday(data, fromStructure);
     return { ...data, today: null };
   }
   const open = openLessonOf(map, slug);
-  if (open !== null) return alignToday(data, open, today);
+  if (open !== null) return alignToday(data, open);
   const done = entry.archived ? null : doneTodayOf(map, slug);
-  return done === null ? data : alignToday(data, done, today);
+  return done === null ? data : alignToday(data, done);
 }
 
 export function useStructure(subject: string | null, lesson?: string | null): StructureResource {
@@ -57,7 +56,7 @@ export function useStructure(subject: string | null, lesson?: string | null): St
   const course = loaded.value.course;
   const named = typeof lesson === "string" && lesson !== "" ? lesson : null;
   const aligned =
-    course === null ? loaded.value : alignedFor(loaded.value, map, course.slug, named, today);
+    course === null ? loaded.value : alignedFor(loaded.value, map, course.slug, named);
   const state: AsyncState<SubjectStructure> = { status: "ready", value: aligned };
   return { state };
 }

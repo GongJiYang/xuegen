@@ -175,7 +175,6 @@ function summaryLabels(data: SubjectStructure, sections: TodaySection[]): string
 export function alignToday(
   data: SubjectStructure,
   target: LessonTarget | null | undefined,
-  _today: string,
 ): SubjectStructure {
   if (target === undefined || target === null) return data;
   if (data.today !== null && data.today.lesson === target.id) {

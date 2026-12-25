@@ -68,14 +68,17 @@ export function endStaged(staging, today, time, lessonId = null) {
   if (lesson === null) throw new Error("这门课没有可下课的课次");
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;
-  writeFileSync(file, insertRecord(text, heading, body));
+  const nextText = insertRecord(text, heading, body);
+  writeFileSync(file, nextText);
   const remaining = new Set(done);
   remaining.add(lesson.id);
+  const partialAfter = partialLessonIds(nextText, { recordsDir });
+  partialAfter.delete(lesson.id);
   const after = lessonToday(
     { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
     remaining,
     today,
-    { partial: partialLessonIds(text, { recordsDir }) },
+    { partial: partialAfter },
   );
   const nextLesson = after.defaultLesson?.id === lesson.id ? null : after.defaultLesson;
   return {

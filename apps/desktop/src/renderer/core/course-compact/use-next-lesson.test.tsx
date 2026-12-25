@@ -33,7 +33,7 @@ const COURSES: CourseToday[] = [
   },
 ];
 
-let latest: string | null = "unset";
+let latest: { id: string; date: string } | null | "unset" = "unset";
 
 function Harness({ slug, closed }: { slug: string | null; closed: number }) {
   const next = useNextLesson(slug, closed);
@@ -58,7 +58,7 @@ describe("useNextLesson", () => {
 
   it("asks course.today after a close and returns that course's next id", async () => {
     render(<Harness slug="discrete-math" closed={1} />);
-    await waitFor(() => expect(latest).toBe("D6"));
+    await waitFor(() => expect(latest).toEqual({ id: "D6", date: "2026-11-19" }));
     expect(clientMock.data).toHaveBeenCalledWith({
       kind: "course.today",
       today: expect.any(String),
@@ -71,7 +71,7 @@ describe("useNextLesson", () => {
       data: [{ ...COURSES[0]!, nextLesson: lesson("D9", "2026-12-01"), defaultLesson: lesson("D5", "2026-11-18") }],
     });
     render(<Harness slug="discrete-math" closed={1} />);
-    await waitFor(() => expect(latest).toBe("D5"));
+    await waitFor(() => expect(latest).toEqual({ id: "D5", date: "2026-11-18" }));
   });
 
   it("returns null when the course is not in the answer or has no default lesson", async () => {

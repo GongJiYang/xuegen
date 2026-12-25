@@ -24,6 +24,7 @@ import { buildTermIndex, type TermIndex } from "./term-index.js";
 import { useSessionGlossaries } from "./use-session-terms.js";
 import { AskContext, type AskScopeValue } from "../chat/ask-context.js";
 import { CourseSlugContext } from "../lesson-article/course-context.js";
+import { NextLessonContext, type NextLesson } from "../course-compact/next-lesson-context.js";
 
 export interface TermWiring {
   /** The one index of a course / book / 领域 session; null in the 总控. */
@@ -39,10 +40,12 @@ export interface TermWiring {
 export function TermScope({
   value,
   ask,
+  nextLesson,
   children,
 }: {
   value: TermWiring;
   ask?: AskScopeValue | undefined;
+  nextLesson?: NextLesson | null | undefined;
   children: ReactNode;
 }): ReactNode {
   return (
@@ -50,7 +53,9 @@ export function TermScope({
       <TermScopeContext.Provider value={value.termScope}>
         <TermActionsContext.Provider value={value.actions}>
           <CourseSlugContext.Provider value={value.course ?? null}>
-            <AskContext.Provider value={ask ?? null}>{children}</AskContext.Provider>
+            <NextLessonContext.Provider value={nextLesson}>
+              <AskContext.Provider value={ask ?? null}>{children}</AskContext.Provider>
+            </NextLessonContext.Provider>
           </CourseSlugContext.Provider>
         </TermActionsContext.Provider>
       </TermScopeContext.Provider>

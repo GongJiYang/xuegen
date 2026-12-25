@@ -84,8 +84,12 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
     return { rows, nextLesson: null, todayLesson: null, defaultLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true };
   }
   const open = chronological(rows.filter((row) => row.kind === "new" && !row.done));
-  const partialLesson = open.find((row) => partial.has(row.id)) ?? null;
-  const ordered = [...open.filter((row) => partial.has(row.id)), ...open.filter((row) => !partial.has(row.id))];
+  const partialOpen = [...partial]
+    .map((id) => open.find((row) => row.id === id))
+    .filter((row) => row !== undefined);
+  const partialIds = new Set(partialOpen.map((row) => row.id));
+  const ordered = [...partialOpen, ...open.filter((row) => !partialIds.has(row.id))];
+  const partialLesson = partialOpen[0] ?? null;
   const nextLesson = ordered[0] ?? null;
   const todayLesson = date === null ? null : (open.find((row) => row.date === date) ?? null);
   const defaultLesson = partialLesson ?? todayLesson ?? nextLesson;

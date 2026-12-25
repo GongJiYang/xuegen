@@ -208,7 +208,7 @@ export function App() {
   const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
   const sessionLesson = activeCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[activeCourse] ?? activeCourse);
-  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
@@ -295,7 +295,7 @@ export function App() {
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (
-      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send, sessionId: controller.sessionId }}>
+      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send, sessionId: controller.sessionId }} nextLesson={nextLesson}>
         <UpdateBar {...updateBar} />
         {domainSession.current && domain && <AskSlot skin={skin} domainSession={domainSession} domain={domain} messages={controller.messages} />}
         <Thread

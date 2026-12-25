@@ -6,6 +6,7 @@
  * （client）。其余 hooks 都跑真的，所以这测的是 App 拼 props 的那一处。
  */
 
+import { useContext } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { ChatMessage } from "@shared/protocol.js";
@@ -17,6 +18,8 @@ import { askStrings } from "./core/domain/ask-strings.js";
 import { domainAskMessage } from "./core/board/domain.js";
 import { useCourseSlug } from "./core/lesson-article/course-context.js";
 import { endStrings } from "./core/chat/end-strings.js";
+import { NextLessonContext, type NextLesson } from "./core/course-compact/next-lesson-context.js";
+import { compactStrings } from "./core/course-compact/strings.js";
 import { withActionMarker } from "./core/chat/action-marker.js";
 import { DEFAULT_DESKTOP_SETTINGS } from "@shared/protocol.js";
 import { useLearning } from "./core/settings/learning-context.js";
@@ -58,6 +61,7 @@ const skinMock = vi.hoisted(() => ({
   composer: null as ComposerProps | null,
   courseSlug: null as string | null,
   learning: null as Record<string, boolean> | null,
+  nextLesson: undefined as NextLesson | null | undefined,
 }));
 vi.mock("./skins/use-skin.js", () => ({
   useSkin: () => ({ module: fakeSkin(), loadedId: "bear", notice: null }),
@@ -69,6 +73,7 @@ function fakeSkin(): SkinModule {
   const Thread = (): null => {
     skinMock.courseSlug = useCourseSlug();
     skinMock.learning = useLearning() as Record<string, boolean>;
+    skinMock.nextLesson = useContext(NextLessonContext);
     return null;
   };
   const Composer = (props: ComposerProps): null => {
@@ -160,6 +165,7 @@ beforeEach(() => {
   skinMock.composer = null;
   skinMock.courseSlug = null;
   skinMock.learning = null;
+  skinMock.nextLesson = undefined;
   chatMock.controller = fakeController([domainMessage()]);
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: { kind: string; path?: string }) => {
@@ -251,6 +257,60 @@ describe("App 接线：课程会话的课次", () => {
       render(<App />);
     });
     await waitFor(() => expect(skinMock.props?.sessionLesson).toBe("D9"));
+  });
+});
+
+describe("App 接线：收完课，下课卡和「接着学」按钮用同一份下一节", () => {
+  it("App 把 useNextLesson 的下一节同时给 Composer 和下课卡上下文", async () => {
+    const client = await import("./core/client.js");
+    vi.mocked(client.getSettings).mockResolvedValue({
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { ctm: "/sessions/domain.jsonl" },
+    });
+    const close = withActionMarker("今天学到这里", "close-finish");
+    chatMock.controller = fakeController([
+      { id: "u1", role: "user", markdown: close, streaming: false, toolCalls: [] },
+      { id: "a1", role: "assistant", markdown: "补完了", streaming: false, toolCalls: [] },
+    ]);
+    const lesson = {
+      id: "D9",
+      date: "2026-12-25",
+      plannedDate: "2026-12-25",
+      kind: "new" as const,
+      content: "第 9 课",
+      material: "书",
+      doneWhen: "复述",
+      done: false,
+    };
+    clientMock.data.mockImplementation((request: { kind: string }) => {
+      if (request.kind === "course.today") {
+        return Promise.resolve({
+          ok: true,
+          data: [
+            {
+              slug: "ctm",
+              title: "CTM",
+              hasSchedule: true,
+              archived: false,
+              todayLesson: null,
+              nextLesson: lesson,
+              defaultLesson: lesson,
+              upcoming: null,
+              plannedToday: [],
+              overdue: [],
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ ok: false, code: "unknown", error: "测试里没有这项数据" });
+    });
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    await waitFor(() => expect(skinMock.nextLesson).toEqual({ id: "D9", date: "2026-12-25" }));
+    const labels = (skinMock.composer?.lessonActions ?? []).map((action) => action.label);
+    expect(labels).toContain(compactStrings.ahead("D9"));
   });
 });
 

@@ -122,6 +122,24 @@ test("endStaged：跳学 D9、D8 没学 → next 是下课后默认那节 D8；�
   }
 });
 
+test("endStaged：D7 正文提到 D8、D9 下课 → next 不是刚下课的 D9", async () => {
+  const rows = [
+    { id: "D7", date: "2026-12-10", content: "第 7 课" },
+    { id: "D8", date: "2026-12-14", content: "第 8 课" },
+    { id: "D9", date: "2026-12-25", content: "第 9 课" },
+  ];
+  const record = "### 2026-12-10-01（收课：D7）\n\n- 讲完了。\n- 完成：D7\n- 下一次：D8。\n\n";
+  const fixture = await makeStaging({ text: page({ rows, record }) });
+  try {
+    const out = endStaged(fixture.staging, "2026-12-25", "21:30");
+    assert.deepEqual(out.lesson, { id: "D9", content: "第 9 课" });
+    assert.deepEqual(out.next, { id: "D8", date: "2026-12-14" });
+    assert.match(await readFile(fixture.file, "utf8"), /### 2026-12-25-01（下课：D9 · 小结待写）/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
 test("endStaged：最后一节下课 → next 为 null", async () => {
   const fixture = await makeStaging({
     text: page({ record: "### 2026-11-09-01\n\n- 完成：D1、D2、D3\n\n" }),

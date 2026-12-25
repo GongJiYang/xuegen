@@ -102,7 +102,7 @@ test("讲了一半的课次优先，哪怕它排得更晚；已完成的 partial
   assert.equal(bothDone.nextLesson.id, "L2");
 });
 
-test("partial 从 Learning Record 派生：点了名没写「完成」算，写了「完成」不算，勾选不影响", () => {
+test("partial 从 Learning Record 派生：收课标题写了自己那节、没写「完成」算，写了「完成」不算，勾选不影响", () => {
   const rows = [row("L1", "2026-11-09"), row("L2", "2026-11-11"), row("第3讲", "2026-11-16")];
   const table = renderTable(rows, SUN, MW, "anki");
   const open = page(table, "### 2026-11-16-01（收课：第3讲 · 开头）\n\n- 讲了前半，还差练习。\n");
@@ -118,6 +118,54 @@ test("partial 从 Learning Record 派生：点了名没写「完成」算，写�
     "## This Week\n\n- [x] 第3讲\n\n## Learning Record",
   );
   assert.deepEqual([...partialLessonIds(checked)], [], "勾选不再影响 partial");
+});
+
+test("partial：D7 收课写「下一次：D8」、D9 没打勾 → 只有 D9，默认那节和 nextLesson 都是 D9", () => {
+  const rows = [row("D7", "2026-12-10"), row("D8", "2026-12-14"), row("D9", "2026-12-25")];
+  const table = renderTable(rows, SUN, MW, "anki");
+  const text = page(
+    table,
+    [
+      "### 2026-12-10-01（收课：D7）",
+      "",
+      "- 讲完了。",
+      "- 完成：D7",
+      "- 下一次：D8。",
+      "",
+      "### 2026-12-25-01（收课：D9）",
+      "",
+      "- 讲了 4/11 张卡，下一次先补 D8。",
+      "",
+    ].join("\n"),
+  );
+  const partial = partialLessonIds(text);
+  assert.deepEqual([...partial], ["D9"]);
+  const view = lessonToday(schedule(rows), new Set(["D7"]), "2026-12-14", { partial });
+  assert.equal(view.defaultLesson.id, "D9");
+  assert.equal(view.nextLesson.id, "D9");
+});
+
+test("partial：有好几节讲了一半时，最近讲的那节优先，文件顺序对调不变；同一天按 NN", () => {
+  const rows = [row("D6", "2026-12-10"), row("D8", "2026-12-14"), row("D9", "2026-12-25")];
+  const table = renderTable(rows, SUN, MW, "anki");
+  const older = "### 2026-12-10-01（收课：D6）\n\n- 讲了一半。\n";
+  const newer = "### 2026-12-25-01（收课：D9）\n\n- 讲了一半。\n";
+  for (const records of [older + newer, newer + older]) {
+    const partial = partialLessonIds(page(table, records));
+    assert.deepEqual([...partial], ["D9", "D6"]);
+    const view = lessonToday(schedule(rows), new Set(), "2026-12-14", { partial });
+    assert.equal(view.defaultLesson.id, "D9");
+    assert.equal(view.nextLesson.id, "D9");
+  }
+  const sameDay = page(
+    table,
+    ["### 2026-12-25-01（收课：D6）", "", "- 讲了一半。", "### 2026-12-25-02（收课：D9）", "", "- 讲了一半。"].join("\n"),
+  );
+  const partial = partialLessonIds(sameDay);
+  assert.deepEqual([...partial], ["D9", "D6"]);
+  const view = lessonToday(schedule(rows), new Set(), "2026-12-14", { partial });
+  assert.equal(view.defaultLesson.id, "D9");
+  assert.equal(view.nextLesson.id, "D9");
 });
 
 test("复习行 R1-L1 与机动行不算课次，任意编号原样透传", () => {

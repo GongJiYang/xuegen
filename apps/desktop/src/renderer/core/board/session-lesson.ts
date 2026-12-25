@@ -95,12 +95,3 @@ export function currentSessionLessonId(
 ): string | null {
   return lessonIdFromMessages(messages) ?? lessonIdFromPreface(preface) ?? lessonIdFromTitle(title, courseTitle);
 }
-
-export function sessionLessonId(
-  messages: readonly ChatMessage[],
-  title: string | null | undefined = null,
-  courseTitle: string | null | undefined = null,
-  preface: string | null | undefined = null,
-): string | null {
-  return currentSessionLessonId(messages, preface, title, courseTitle);
-}

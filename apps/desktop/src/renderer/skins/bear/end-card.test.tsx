@@ -14,6 +14,7 @@ import { AskContext } from "../../core/chat/ask-context.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { endStrings } from "../../core/chat/end-strings.js";
 import { forgetEnds, rememberEnd } from "../../core/chat/end-results.js";
+import { NextLessonContext, type NextLesson } from "../../core/course-compact/next-lesson-context.js";
 import { strings } from "../../core/strings.js";
 import { EndCard } from "./end-card.js";
 
@@ -38,10 +39,12 @@ function answer(): ChatMessage {
 
 const CARD = user(withActionMarker(BODY, "close-finish", { slug: "ctm", title: "离散" }));
 
-function draw(messages: ChatMessage[], send = vi.fn()) {
+function draw(messages: ChatMessage[], send = vi.fn(), nextLesson?: NextLesson | null) {
   return render(
     <AskContext.Provider value={{ messages, answer: vi.fn(), send }}>
-      <EndCard message={CARD} body={BODY} />
+      <NextLessonContext.Provider value={nextLesson}>
+        <EndCard message={CARD} body={BODY} />
+      </NextLessonContext.Provider>
     </AskContext.Provider>,
   );
 }
@@ -169,6 +172,27 @@ describe("EndCard", () => {
     const rows = [...container.querySelectorAll(".bear-end-row")];
     expect(rows).toHaveLength(1);
     expect(rows[0]?.textContent).toBe(`◌ ${endStrings.working}`);
+  });
+
+  it("学根补完后，卡上的下一节改用 useNextLesson 那一份（没打勾是 D9）", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const { container } = draw([CARD, answer()], vi.fn(), { id: "D9", date: "2026-12-25" });
+    const rows = [...container.querySelectorAll(".bear-end-row")];
+    expect(rows[1]?.textContent).toBe(`✓ ${endStrings.next("D9", "2026-12-25")}`);
+  });
+
+  it("学根补完打了勾，卡上的下一节也是 useNextLesson 那一份（下一节 D8）", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const { container } = draw([CARD, answer()], vi.fn(), { id: "D8", date: "2026-12-14" });
+    const rows = [...container.querySelectorAll(".bear-end-row")];
+    expect(rows[1]?.textContent).toBe(`✓ ${endStrings.next("D8", "2026-12-14")}`);
+  });
+
+  it("学根还没补完时照下课时算的 next，不换成补完后的那节", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const { container } = draw([CARD], vi.fn(), { id: "D9", date: "2026-12-25" });
+    const rows = [...container.querySelectorAll(".bear-end-row")];
+    expect(rows[1]?.textContent).toBe(`✓ ${endStrings.next("D6", "2026-12-16")}`);
   });
 
   it("leaves out the next-lesson row when the course has no next lesson", () => {

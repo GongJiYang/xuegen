@@ -147,33 +147,33 @@ describe("alignToday：structure 的「今天这节」与 course.today 不同时
   });
 
   it("course.today 说今天这节是 L3 时，structure 的 D7 让位", () => {
-    const data = alignToday(structureFixture(), todayLesson("L3"), "2026-12-14");
+    const data = alignToday(structureFixture(), todayLesson("L3"));
     expect(data.today).toMatchObject({ lesson: "L3", date: "2026-12-14", content: "Ch5：L3", done: false });
     expect(lessonView(data)?.summary).not.toContain("今天上完");
   });
 
   it("没有目标课次（null）时不把 structure 的今天那节标成已上完", () => {
-    const data = alignToday(structureFixture(), null, "2026-12-14");
+    const data = alignToday(structureFixture(), null);
     expect(data.today?.done).toBe(false);
     expect(lessonView(data)?.summary.startsWith("今天上完：")).toBe(false);
   });
 
   it("今天排的那节确实学完时，按它自己的完成状态标成上完", () => {
     const done = { ...todayLesson("D7", true), date: "2026-12-14" };
-    const data = alignToday(structureFixture(), done, "2026-12-14");
+    const data = alignToday(structureFixture(), done);
     expect(data.today?.done).toBe(true);
     expect(lessonView(data)?.summary.startsWith("今天上完：")).toBe(true);
   });
 
   it("没有 course.today 数据（undefined）时原样返回", () => {
     const fixture = structureFixture();
-    expect(alignToday(fixture, undefined, "2026-12-14")).toBe(fixture);
+    expect(alignToday(fixture, undefined)).toBe(fixture);
   });
 
   it("今天这节还没到（structure 给的是未来的节）时不标成上完", () => {
     const data = structureFixture();
     data.today!.date = "2026-12-20";
-    const aligned = alignToday(data, null, "2026-12-14");
+    const aligned = alignToday(data, null);
     expect(aligned.today?.done).toBe(false);
   });
 });

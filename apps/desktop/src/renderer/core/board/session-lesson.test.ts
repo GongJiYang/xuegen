@@ -5,7 +5,7 @@ import type { CourseTodayLesson } from "@shared/course-today.js";
 import { withActionMarker, withPreface } from "../chat/action-marker.js";
 import { compactStrings } from "../course-compact/strings.js";
 import { resumePrompt, studyPrompt } from "../today.js";
-import { currentSessionLessonId, lessonIdFromMessages, lessonIdFromTitle, sessionLessonId } from "./session-lesson.js";
+import { currentSessionLessonId, lessonIdFromMessages, lessonIdFromTitle } from "./session-lesson.js";
 
 function user(markdown: string): ChatMessage {
   return { id: "u1", role: "user", markdown, streaming: false, toolCalls: [] };
@@ -53,7 +53,7 @@ function ahead(id: string): ChatMessage {
   return user(withActionMarker(compactStrings.aheadPrompt(id), "ahead"));
 }
 
-describe("sessionLessonId", () => {
+describe("currentSessionLessonId", () => {
   it("reads the lesson from marked study, resume, and ahead messages", () => {
     expect(lessonIdFromMessages([opened("D8")])).toBe("D8");
     expect(lessonIdFromMessages([resumed("D6")])).toBe("D6");
@@ -107,9 +107,9 @@ describe("sessionLessonId", () => {
   });
 
   it("prefers the last marked message over the session title", () => {
-    expect(sessionLessonId([opened("D8")], "离散 D6")).toBe("D8");
-    expect(sessionLessonId([user("开始今天的课")], "离散 D6")).toBe("D6");
-    expect(sessionLessonId([user("开始今天的课")], "离散数学")).toBeNull();
+    expect(currentSessionLessonId([opened("D8")], null, "离散 D6")).toBe("D8");
+    expect(currentSessionLessonId([user("开始今天的课")], null, "离散 D6")).toBe("D6");
+    expect(currentSessionLessonId([user("开始今天的课")], null, "离散数学")).toBeNull();
   });
 
   it("认得开场消息里写明日期的两种写法", () => {

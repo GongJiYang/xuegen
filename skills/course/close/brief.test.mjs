@@ -465,12 +465,35 @@ test("openBrief：nextSession 只给 lessonToday 的 nextLesson，点名别的�
 
   await write(
     OPEN_PAGE(
-      "### 2026-12-14-01\n\n- 讲了 D7 的前半。\n\n",
+      "### 2026-12-14-01（收课：D7 · 前半）\n\n- 讲了 D7 的前半。\n\n",
     ).replace(SCHEDULE, rows([["D6", "2026-12-10"], ["D7", "2026-12-12"], ["D8", "2026-12-15"]])),
   );
   const partial = await openBrief(f.vault, "epp", "2026-12-15");
   assert.equal(partial.lesson.id, "D7");
   assert.equal(partial.nextSession, "[[reading/epp|Epp]] §1.2。", "讲了一半的 D7 是 nextLesson");
+
+  await write(
+    OPEN_PAGE(
+      [
+        "### 2026-12-10-01（收课：D7）",
+        "",
+        "- 讲完了。",
+        "- 完成：D7",
+        "- 下一次：D8。",
+        "",
+        "### 2026-12-25-01（收课：D9）",
+        "",
+        "- 讲了 4/11 张卡，下一次先补 D8。",
+        "",
+      ].join("\n"),
+    ).replace(SCHEDULE, rows([["D7", "2026-12-10"], ["D8", "2026-12-15"], ["D9", "2026-12-25"]])),
+  );
+  const d9 = await openBrief(f.vault, "epp", "2026-12-25");
+  assert.equal(d9.lesson.id, "D9");
+  assert.equal(d9.nextSession, "[[reading/epp|Epp]] §1.2。", "讲了一半的 D9 是 nextLesson，开场要补的事给 D9");
+  const d8Named = await openBrief(f.vault, "epp", "2026-12-25", { lesson: "D8" });
+  assert.equal(d8Named.lesson.id, "D8");
+  assert.equal(d8Named.nextSession, "", "开 D8 时不带写给 D9 的补事");
 
   await write(OPEN_PAGE().replace(`## 计划表\n\n${SCHEDULE}\n\n`, ""));
   const noSchedule = await openBrief(f.vault, "epp", "2026-12-15");
