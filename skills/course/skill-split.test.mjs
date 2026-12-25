@@ -92,3 +92,13 @@ test("SKILL.md 开课不再自动顺延，按点名的课次讲", async () => {
   assert.equal(skill.includes("lesson: \"<课次>\""), true);
   assert.equal(skill.includes("顺手补一两句"), true);
 });
+
+
+test("SKILL.md 每节课一个会话，接着学才在同一个会话里接着讲", async () => {
+  const skill = await readFile(SKILL, "utf8");
+  assert.equal(skill.includes("一门课一天一个会话"), false);
+  assert.equal(skill.includes("每节课一个会话"), true);
+  assert.equal(skill.includes("⟦xuegen:ahead⟧"), true);
+  assert.equal(skill.includes("今天的另一节"), true);
+  assert.equal(skill.includes("照用户说的讲"), true);
+});

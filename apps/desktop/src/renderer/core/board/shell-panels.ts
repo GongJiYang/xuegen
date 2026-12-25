@@ -8,7 +8,7 @@
 
 import type { ReadingDue, ReadingPriority, ReadingStats } from "@shared/data-protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
-import type { CourseToday } from "@shared/course-today.js";
+import type { CourseTodayMap } from "./course-today.js";
 import type { SubjectsOverview } from "@shared/data-protocol.js";
 import type { SessionsView, ShellPanels, SkillsPanelProps, ToolFocus } from "../../skins/contract.js";
 import type { NewCourseRequest } from "./course-prompts.js";
@@ -43,7 +43,7 @@ export interface ShellPanelsInput {
   cycle: CycleResource;
   subjects: BoardResource<SubjectsOverview>;
   /** `course.today`：今天这节 / 下一节（#492）。 */
-  courseToday?: Readonly<Record<string, CourseToday>> | null | undefined;
+  courseToday?: CourseTodayMap | null | undefined;
   /** `YYYY-MM-DD` of today, for the 总进度 marks. */
   today: string;
   skillsPanel: Omit<SkillsPanelProps, "tool">;
@@ -64,7 +64,7 @@ export interface ShellPanelsInput {
   /** Send a card-drafting prompt; without one the cards panel's default prompt is used. */
   onDraftCards(prompt?: string): void;
   onEditDay(date: string): void;
-  onStudyCourse(slug: string): void;
+  onStudyCourse(slug: string, lesson?: string): void;
   onVerifyCourse(slug: string): void;
   onOpenControl: (() => void) | null;
   /** The session list's groups + pick action, for the calendar's 「这天的会话」. */
@@ -89,6 +89,7 @@ export function shellPanels(input: ShellPanelsInput): ShellPanels {
       cycleTomorrow: input.cycle.tomorrow.state,
       courses: courses.state,
       anki: anki.state,
+      courseToday: input.courseToday ?? null,
       onStudyCourse: input.onStudyCourse,
       onVerifyCourse: input.onVerifyCourse,
       onOpenControl: input.onOpenControl,

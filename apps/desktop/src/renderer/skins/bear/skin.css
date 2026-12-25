@@ -1607,6 +1607,9 @@
 [data-skin="bear"] .bear-cy-list li.is-plan .bear-cy-mark {
   color: var(--soft);
 }
+[data-skin="bear"] .bear-cy-list li.is-missed {
+  color: var(--soft);
+}
 [data-skin="bear"] .bear-cy-next {
   margin: 0.9em 0 0;
   font-size: var(--fs-1);

@@ -23,14 +23,12 @@ import type {
   CalendarMonth,
   CardsStats,
   CourseSummary,
-  CycleDay,
   CycleMonth,
   CycleOverview,
   ReadingDue,
   ReadingItem,
   ReadingPriority,
   ReadingSource,
-  ReadingStats,
   SkillInfo,
   SkillReview,
 } from "@shared/data-protocol.js";
@@ -55,9 +53,10 @@ import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
 import type { SlashCommand, SlashGroup } from "../core/commands/commands.js";
-import type { ResumePoint, TodayPlanItem } from "../core/today.js";
-import type { CourseToday } from "@shared/course-today.js";
+import type { CourseTodayMap } from "../core/board/course-today.js";
 import type { UpdateBarState } from "../core/update/use-update.js";
+import type { TodayPanelProps } from "./contract-today.js";
+export type { TodayPanelProps };
 import type { CourseStopProps } from "../core/course-stop/view.js";
 import type { HistoryProps } from "../core/history/view.js";
 import type { AboutView } from "../core/update/about.js";
@@ -512,43 +511,6 @@ export interface ToolPanelProps {
   tool: ToolId;
 }
 
-/** The 今天 window: rolling counts plus the 接着上次 card. */
-export interface TodayPanelProps {
-  /** Today's concrete plans and records, listed under 「今天计划」. */
-  todayPlan: TodayPlanItem[];
-  /** Tomorrow's plans (course schedule rows, reading due), listed under 「明天」. */
-  tomorrowPlan: TodayPlanItem[];
-  /** Reading due from stats. */
-  readingDue: AsyncState<ReadingStats>;
-  cards: AsyncState<CardsStats>;
-  /** The course to resume, or null when there is no record yet. */
-  resume: ResumePoint | null;
-  /** Courses already opened today, so 继续学习 can read 「回到这门课」 instead. */
-  startedToday: Record<string, boolean>;
-  /** Today's and tomorrow's place in the study cycle; `cycle` is null outside every cycle. */
-  cycleToday: AsyncState<CycleDay>;
-  cycleTomorrow: AsyncState<CycleDay>;
-  /** The course list, for the 整合 day's 本周 counts. */
-  courses: AsyncState<CourseSummary[]>;
-  /** Anki status, for the 「Anki」 row's due count. */
-  anki: AsyncState<AnkiStatus>;
-  /** Start a cycle lesson in its course's session (same as 总进度's 开始学习). */
-  onStudyCourse(slug: string): void;
-  /** Open a course's session and ask for this week's 周核实. */
-  onVerifyCourse(slug: string): void;
-  /** Open the 总控 session, or null outside a study cycle. */
-  onOpenControl: (() => void) | null;
-  /** Resume the chosen course, or switch back to it when it was opened today. */
-  onResume(): void;
-  /**
-   * Whether the agent can accept a prompt yet.
-   *
-   * False while the agent/model list is still starting: 继续学习 then shows
-   * 「准备中…」 and is disabled, so the click is never silently dropped.
-   */
-  agentReady: boolean;
-}
-
 export interface ProgressPanelProps extends ToolPanelProps {
   courses: AsyncState<CourseSummary[]>;
   /** Courses already opened today, so a row's button can read 「回到这门课」. */
@@ -565,7 +527,7 @@ export interface ProgressPanelProps extends ToolPanelProps {
   groups: ProgressGroups | null;
   /** The two-year route, the current cycle and its courses' lesson counts (cycle.mjs overview). */
   overview: AsyncState<CycleOverview>; /** 今天这节 / 下一节（`course.today`），#492。 */
-  courseToday?: Readonly<Record<string, CourseToday>> | null;
+  courseToday?: CourseTodayMap | null;
 }
 
 /** What adding a reading source produced, for the panel's confirmation line. */
