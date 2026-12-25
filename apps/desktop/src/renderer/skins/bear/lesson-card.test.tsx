@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { structureFixture } from "../../core/structure/structure-fixture.js";
 import { structureStrings } from "../../core/structure/strings.js";
-import { CourseSubjectContext } from "./tiles-context.js";
+import { CourseLessonContext, CourseSubjectContext } from "./tiles-context.js";
 import { StudyTabSwitchContext, type StudyTab } from "./study-slot.js";
 import { LessonCard, LessonSlot } from "./lesson-card.js";
 
@@ -24,6 +24,14 @@ function renderCard(open = vi.fn()): ReturnType<typeof render> & { open: typeof 
     </StudyTabSwitchContext.Provider>,
   );
   return { ...rendered, open };
+}
+
+function renderCardWithLesson(lesson: string | null): ReturnType<typeof render> {
+  return render(
+    <CourseLessonContext.Provider value={lesson}>
+      <LessonCard subject={SUBJECT} />
+    </CourseLessonContext.Provider>,
+  );
 }
 
 beforeEach(() => {
@@ -54,6 +62,12 @@ describe("LessonCard", () => {
     const { open } = renderCard();
     await userEvent.click(screen.getByRole("button", { name: structureStrings.expand }));
     expect(open).toHaveBeenCalledWith<[StudyTab]>("lesson");
+  });
+
+  it("把这个会话的课次交给 useStructure", () => {
+    wire();
+    renderCardWithLesson("D9");
+    expect(structureMock.useStructure).toHaveBeenCalledWith("discrete-math", "D9");
   });
 
   it("今天没这门课（没有这节课）时不出", () => {

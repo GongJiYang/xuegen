@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useContext, useState, type ReactElement } from "react";
 import type { SubjectStructure } from "@shared/subject-structure.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { conceptDetail } from "../../core/structure/detail.js";
@@ -7,6 +7,7 @@ import { mindMapView, type MapCard } from "../../core/structure/mind-map.js";
 import { structureStrings } from "../../core/structure/strings.js";
 import { useStructure } from "../../core/structure/use-structure.js";
 import { StructureDetail } from "./structure-detail.js";
+import { CourseLessonContext } from "./tiles-context.js";
 
 function Card(props: { card: MapCard; sub: string | null }): ReactElement {
   const { card } = props;
@@ -59,7 +60,8 @@ export function StructureLesson({
 }: {
   subject: { id: string; title: string };
 }): ReactElement | null {
-  const resource = useStructure(subject.id);
+  const lesson = useContext(CourseLessonContext);
+  const resource = useStructure(subject.id, lesson);
   const [open, setOpen] = useState<string | null>(null);
   if (resource.state.status === "loading") return null;
   if (resource.state.status === "error") {

@@ -17,6 +17,7 @@ import { askStrings } from "./core/domain/ask-strings.js";
 import { domainAskMessage } from "./core/board/domain.js";
 import { useCourseSlug } from "./core/lesson-article/course-context.js";
 import { endStrings } from "./core/chat/end-strings.js";
+import { withActionMarker } from "./core/chat/action-marker.js";
 import { DEFAULT_DESKTOP_SETTINGS } from "@shared/protocol.js";
 import { useLearning } from "./core/settings/learning-context.js";
 
@@ -228,6 +229,28 @@ describe("App 接线：问答会话的左边", () => {
     expect(skinMock.courseSlug).toBe("old-course");
     const labels = (skinMock.composer?.lessonActions ?? []).map((action) => action.label);
     expect(labels).not.toContain(endStrings.end);
+  });
+});
+
+describe("App 接线：课程会话的课次", () => {
+  it("还没点开始上课时，开场卡写 D9 就把 D9 交给 Shell", async () => {
+    const client = await import("./core/client.js");
+    vi.mocked(client.getSettings).mockResolvedValue({
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseSessions: { ctm: "/sessions/domain.jsonl" },
+    });
+    chatMock.controller = {
+      ...fakeController([domainMessage()]),
+      preface: withActionMarker("开始今天的 CTM，今天这节：D9（排在 2026-12-23）。", "open", {
+        slug: "ctm",
+        title: "CTM",
+      }),
+    };
+    const { App } = await import("./App.js");
+    await act(async () => {
+      render(<App />);
+    });
+    await waitFor(() => expect(skinMock.props?.sessionLesson).toBe("D9"));
   });
 });
 

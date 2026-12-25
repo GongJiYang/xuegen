@@ -264,7 +264,7 @@ describe("StudyPanel 这节课 tab", () => {
     expect(tab.getAttribute("aria-selected")).toBe("true");
     expect(container.querySelector(".bear-sl-now .bear-mm-card")).not.toBeNull();
     expect(screen.getByText(structureStrings.prereqTitle)).toBeTruthy();
-    expect(structureMock.useStructure).toHaveBeenCalledWith("discrete-math");
+    expect(structureMock.useStructure).toHaveBeenCalledWith("discrete-math", null);
   });
 
   it("没有科目时不出「这节课」页签", () => {

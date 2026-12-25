@@ -3,14 +3,15 @@ import { lessonView } from "../../core/structure/lesson.js";
 import { structureStrings } from "../../core/structure/strings.js";
 import { useStructure } from "../../core/structure/use-structure.js";
 import { StudyTabSwitchContext } from "./study-slot.js";
-import { CourseSubjectContext } from "./tiles-context.js";
+import { CourseLessonContext, CourseSubjectContext } from "./tiles-context.js";
 
 export function LessonCard({
   subject,
 }: {
   subject: { id: string; title: string };
 }): ReactElement | null {
-  const resource = useStructure(subject.id);
+  const lesson = useContext(CourseLessonContext);
+  const resource = useStructure(subject.id, lesson);
   const study = useContext(StudyTabSwitchContext);
   if (resource.state.status !== "ready") return null;
   const view = lessonView(resource.state.value);

@@ -31,7 +31,7 @@ order: 60
 **规则与限制**：
 - 数据只经 `subject.structure`（[shared/subject-structure.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/subject-structure.ts)）读；视图、详情、文案都在 `core/structure/`（`mindMapView`、`conceptDetail`、`structureStrings`），皮肤里不写中文。
 - 卡片 key：根 `root`、章 `ch-<章 label>`、合成章 `rest`、节 `sec-<章 label>-<节 label>`、知识点 `c-<概念 path>`；连线与依赖都用这些 key，视图里找不到的那一头不画。
-- 点章会把节清空，列 3 给整章的知识点；点了节才收窄到那一节。「今天」筛法下列 3 换成这节课要用到的旧知识。
+- 点章会把节清空，列 3 给整章的知识点；点了节才收窄到那一节。「今天」筛法下列 3 换成这节课要用到的旧知识；科目页的「今天」取默认那节（讲了一半的 → 今天排的 → 第一节没学的）。
 - 加载中不画图；取数失败一行提示；没有链书或目录时写「这一科还没有能画的结构（没有链书或目录）」。
 - 连线在挂载和尺寸变化时按卡片的 `getBoundingClientRect` 现算：父子之间是贝塞尔曲线，从父卡右边中点到子卡左边中点；依赖从卡上沿绕过去。量不到尺寸时不画。
 

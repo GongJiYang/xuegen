@@ -12,7 +12,7 @@ import { strings } from "../../core/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
-import { CourseSubjectContext, DomainsSinkContext } from "./tiles-context.js";
+import { CourseLessonContext, CourseSubjectContext, DomainsSinkContext } from "./tiles-context.js";
 import * as client from "../../core/client.js";
 import type { AgentToHostMessage } from "@shared/protocol.js";
 
@@ -418,6 +418,11 @@ const COURSE_TABS = {
   onPick: vi.fn(),
 };
 
+function LessonProbe(): ReactElement {
+  const lesson = useContext(CourseLessonContext);
+  return <span className="lesson-probe">{lesson ?? ""}</span>;
+}
+
 describe("ShellWithSidebar 课程科目", () => {
   it("课程会话里把这一科的科目交给开课卡", () => {
     const { container } = render(
@@ -433,5 +438,14 @@ describe("ShellWithSidebar 课程科目", () => {
       <ShellWithSidebar {...baseProps({ control: { mood: "idle" }, children: <CourseProbe /> })} />,
     );
     expect(container.querySelector(".course-probe")?.textContent).toBe("");
+  });
+
+  it("课程会话里把这个会话的课次交给「这节课」", () => {
+    const { container } = render(
+      <ShellWithSidebar
+        {...baseProps({ tabs: COURSE_TABS, sessionLesson: "D9", children: <LessonProbe /> })}
+      />,
+    );
+    expect(container.querySelector(".lesson-probe")?.textContent).toBe("D9");
   });
 });

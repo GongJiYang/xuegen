@@ -45,9 +45,11 @@ function mount(
   onWrapUp = vi.fn(),
   title: string | null = "离散数学",
   sessionTitle: string | null = null,
+  lesson?: string | null,
 ) {
   const chat = controller(messages);
-  const hook = renderHook(() => useLessonActions("ctm", chat, { next, onWrapUp, title, sessionTitle }));
+  const compact = { next, onWrapUp, title, sessionTitle, ...(lesson === undefined ? {} : { lesson }) };
+  const hook = renderHook(() => useLessonActions("ctm", chat, compact));
   return { chat, hook };
 }
 
@@ -99,6 +101,21 @@ describe("useLessonActions 下课", () => {
       body: endStrings.prompt("D5", RESULT.heading),
     });
     expect(endResultFor(RESULT.heading)).toEqual({ result: RESULT, time: "09:05" });
+  });
+
+  it("下课记的课次用调用方算好的那节，和界面摘要同一个值", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: RESULT });
+    const { hook } = mount([answer()], null, vi.fn(), "离散数学", null, "D9");
+
+    act(() => hook.result.current.actions[0]?.run());
+    await waitFor(() => expect(clientMock.data).toHaveBeenCalledTimes(1));
+
+    expect(clientMock.data).toHaveBeenCalledWith({
+      kind: "course.end",
+      slug: "ctm",
+      today: "2026-12-14",
+      lesson: "D9",
+    });
   });
 
   it("sends nothing when the record could not be written, and shows the reason", async () => {

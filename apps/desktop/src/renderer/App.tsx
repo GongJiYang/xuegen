@@ -33,6 +33,7 @@ import { useControlPlanbook } from "./core/board/use-control-planbook.js";
 import { useHandoff } from "./core/board/use-handoff.js";
 import { useChatColumn } from "./core/board/use-chat-column.js";
 import { useSessionList } from "./core/board/use-session-list.js";
+import { currentSessionLessonId } from "./core/board/session-lesson.js";
 import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
 import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
@@ -206,7 +207,8 @@ export function App() {
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
   const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
-  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), sessionTitle: sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null });
+  const sessionLesson = activeCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[activeCourse] ?? activeCourse);
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
@@ -289,6 +291,7 @@ export function App() {
           // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
           strings.control.title(control.cycle) + strings.planbook.titleSuffix
         : kind.title,
+    sessionLesson,
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (

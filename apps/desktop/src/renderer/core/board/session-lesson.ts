@@ -87,10 +87,20 @@ export function aheadLessonIds(messages: readonly ChatMessage[]): string[] {
   return ids;
 }
 
+export function currentSessionLessonId(
+  messages: readonly ChatMessage[],
+  preface: string | null | undefined,
+  title: string | null | undefined,
+  courseTitle: string | null | undefined = null,
+): string | null {
+  return lessonIdFromMessages(messages) ?? lessonIdFromPreface(preface) ?? lessonIdFromTitle(title, courseTitle);
+}
+
 export function sessionLessonId(
   messages: readonly ChatMessage[],
   title: string | null | undefined = null,
   courseTitle: string | null | undefined = null,
+  preface: string | null | undefined = null,
 ): string | null {
-  return lessonIdFromMessages(messages) ?? lessonIdFromTitle(title, courseTitle);
+  return currentSessionLessonId(messages, preface, title, courseTitle);
 }

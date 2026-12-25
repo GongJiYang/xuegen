@@ -104,13 +104,13 @@ describe("prompts", () => {
       done: false,
     };
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "12-17 第 3 讲" }), next)).body).toBe(
-      "开始今天的 CTM，今天这节：L3（2026-11-17）。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "开始今天的 CTM，今天这节：L3（排在 2026-11-17）。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
     const resume = resumePoint([
       course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "12-17 第 3 讲" }),
     ]);
     expect(resume && marked(resumePrompt(resume, next)).body).toBe(
-      "继续 CTM，从 L3（2026-11-17） 开始。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "继续 CTM，从 L3（排在 2026-11-17） 开始。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
   });
 
@@ -126,13 +126,13 @@ describe("prompts", () => {
       done: false,
     };
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "先补上一节" }), next, null)).body).toBe(
-      "开始今天的 CTM，今天这节：L3（2026-11-17）。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "开始今天的 CTM，今天这节：L3（排在 2026-11-17）。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
     const resume = resumePoint([
       course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "先补上一节" }),
     ]);
     expect(resume && marked(resumePrompt(resume, next, null)).body).toBe(
-      "继续 CTM，从 L3（2026-11-17） 开始。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "继续 CTM，从 L3（排在 2026-11-17） 开始。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
   });
 

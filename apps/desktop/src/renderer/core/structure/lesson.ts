@@ -7,7 +7,6 @@ import type {
 import { formatLearned } from "./detail.js";
 import type { MapCard } from "./mind-map.js";
 import { structureStrings } from "./strings.js";
-import type { CourseTodayLesson } from "@shared/course-today.js";
 
 export interface LessonPrereq {
   path: string;
@@ -21,6 +20,13 @@ export interface LessonView {
   prereq: LessonPrereq[];
 }
 
+export interface LessonTarget {
+  id: string;
+  date: string;
+  content?: string;
+  done: boolean;
+}
+
 interface TodaySection {
   chapter: SubjectStructureChapter;
   section: SubjectStructureSection;
@@ -28,24 +34,45 @@ interface TodaySection {
 
 const MAX_PREREQ = 6;
 
-function todaySections(data: SubjectStructure): TodaySection[] {
-  const date = data.today === null ? null : data.today.date;
-  const onDate: TodaySection[] = [];
-  if (date !== null) {
-    for (const chapter of data.chapters) {
-      for (const section of chapter.sections) {
-        if (section.lessons.some((item) => item.date === date)) onDate.push({ chapter, section });
-      }
-    }
-  }
-  if (onDate.length > 0) return onDate;
+function sectionsWhere(
+  data: SubjectStructure,
+  match: (section: SubjectStructureSection) => boolean,
+): TodaySection[] {
   const out: TodaySection[] = [];
   for (const chapter of data.chapters) {
     for (const section of chapter.sections) {
-      if (section.state === "now") out.push({ chapter, section });
+      if (match(section)) out.push({ chapter, section });
     }
   }
   return out;
+}
+
+function todaySections(data: SubjectStructure): TodaySection[] {
+  const lessonId = data.today === null ? null : data.today.lesson;
+  if (lessonId !== null) {
+    const byLesson = sectionsWhere(data, (section) => section.lessons.some((item) => item.id === lessonId));
+    if (byLesson.length > 0) return byLesson;
+  }
+  const date = data.today === null ? null : data.today.date;
+  if (date !== null) {
+    const byDate = sectionsWhere(data, (section) => section.lessons.some((item) => item.date === date));
+    if (byDate.length > 0) return byDate;
+  }
+  return sectionsWhere(data, (section) => section.state === "now");
+}
+
+export function structureLessonTarget(data: SubjectStructure, id: string): LessonTarget | null {
+  const marks: { date: string; done: boolean }[] = [];
+  for (const chapter of data.chapters) {
+    for (const section of chapter.sections) {
+      for (const item of section.lessons) {
+        if (item.id === id) marks.push({ date: item.date, done: item.done });
+      }
+    }
+  }
+  const first = marks[0];
+  if (first === undefined) return null;
+  return { id, date: first.date, done: marks.every((mark) => mark.done) };
 }
 
 function matches(a: string, b: string): boolean {
@@ -145,32 +172,31 @@ function summaryLabels(data: SubjectStructure, sections: TodaySection[]): string
   return range === "" ? chapter.label : `${chapter.label} ${range}`;
 }
 
-/**
- * 让 `subject.structure` 的「这节课」跟 `course.today` 对齐（#492）：两者不同时以
- * `course.today` 为准——今天还有这节就是这节（未完成），没有了就是「今天上完」。
- * `todayLesson === undefined` 表示还没有这份数据，原样返回。
- */
 export function alignToday(
   data: SubjectStructure,
-  todayLesson: CourseTodayLesson | null | undefined,
-  today: string,
+  target: LessonTarget | null | undefined,
+  _today: string,
 ): SubjectStructure {
-  if (todayLesson === undefined) return data;
-  if (todayLesson === null) {
-    if (data.today === null || data.today.done || data.today.date > today) return data;
-    return { ...data, today: { ...data.today, done: true } };
-  }
-  if (data.today !== null && data.today.lesson === todayLesson.id) {
-    return { ...data, today: { ...data.today, done: todayLesson.done } };
+  if (target === undefined || target === null) return data;
+  if (data.today !== null && data.today.lesson === target.id) {
+    return {
+      ...data,
+      today: {
+        ...data.today,
+        date: target.date,
+        content: target.content ?? data.today.content,
+        done: target.done,
+      },
+    };
   }
   return {
     ...data,
     today: {
-      lesson: todayLesson.id,
-      date: todayLesson.date,
-      content: todayLesson.content,
+      lesson: target.id,
+      date: target.date,
+      content: target.content ?? "",
       plan: [],
-      done: todayLesson.done,
+      done: target.done,
     },
   };
 }
@@ -182,9 +208,10 @@ export function lessonView(data: SubjectStructure): LessonView | null {
   const allPlanned = sections.every(({ section }) => section.plan.length === 0);
   let cards: MapCard[] = [];
   if (sections.length > 0) {
-    cards = allPlanned
-      ? [plannedCard(data.today.plan, data.today.done)]
-      : sections.map(({ chapter, section }) => sectionCard(chapter, section));
+    cards =
+      allPlanned && data.today.plan.length > 0
+        ? [plannedCard(data.today.plan, data.today.done)]
+        : sections.map(({ chapter, section }) => sectionCard(chapter, section));
   }
   const labels = summaryLabels(data, sections);
   return {

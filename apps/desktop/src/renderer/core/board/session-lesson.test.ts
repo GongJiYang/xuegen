@@ -5,7 +5,7 @@ import type { CourseTodayLesson } from "@shared/course-today.js";
 import { withActionMarker, withPreface } from "../chat/action-marker.js";
 import { compactStrings } from "../course-compact/strings.js";
 import { resumePrompt, studyPrompt } from "../today.js";
-import { lessonIdFromMessages, lessonIdFromTitle, sessionLessonId } from "./session-lesson.js";
+import { currentSessionLessonId, lessonIdFromMessages, lessonIdFromTitle, sessionLessonId } from "./session-lesson.js";
 
 function user(markdown: string): ChatMessage {
   return { id: "u1", role: "user", markdown, streaming: false, toolCalls: [] };
@@ -110,5 +110,28 @@ describe("sessionLessonId", () => {
     expect(sessionLessonId([opened("D8")], "离散 D6")).toBe("D8");
     expect(sessionLessonId([user("开始今天的课")], "离散 D6")).toBe("D6");
     expect(sessionLessonId([user("开始今天的课")], "离散数学")).toBeNull();
+  });
+
+  it("认得开场消息里写明日期的两种写法", () => {
+    const oldOpen = user(withActionMarker("开始今天的 CTM，今天这节：D9（2026-12-23）。", "open"));
+    const newOpen = user(withActionMarker("开始今天的 CTM，今天这节：D9（排在 2026-12-23）。", "open"));
+    const oldResume = user(withActionMarker("继续 CTM，从 D9（2026-12-23） 开始。", "resume"));
+    const newResume = user(withActionMarker("继续 CTM，从 D9（排在 2026-12-23） 开始。", "resume"));
+    expect(lessonIdFromMessages([oldOpen])).toBe("D9");
+    expect(lessonIdFromMessages([newOpen])).toBe("D9");
+    expect(lessonIdFromMessages([oldResume])).toBe("D9");
+    expect(lessonIdFromMessages([newResume])).toBe("D9");
+  });
+
+  it("还没发开场时从暂存的开场卡取课次，排在标题前面", () => {
+    const preface = withActionMarker(studyPrompt(course, lesson("D9")), "open", course);
+    expect(currentSessionLessonId([], preface, "离散 D8", "离散")).toBe("D9");
+    expect(currentSessionLessonId([opened("D8")], preface, "离散 D9", "离散")).toBe("D8");
+    expect(currentSessionLessonId([], null, "离散 D8", "离散")).toBe("D8");
+  });
+
+  it("接着学下一节后跟着变成后面那节", () => {
+    const messages = [opened("D9"), assistant("讲完了"), ahead("D10"), assistant("D10 讲完了")];
+    expect(currentSessionLessonId(messages, null, "离散 D9", "离散")).toBe("D10");
   });
 });

@@ -155,7 +155,7 @@ export function courseFileHint(course: Pick<CourseSummary, "slug" | "file">): st
  * `Next Session` 的文字降级成「开场要补的事」，不再当课次来源。
  */
 function lessonPart(next: CourseTodayLesson | null, fallback: string | null): string {
-  if (next !== null) return next.date === "" ? next.id : `${next.id}（${next.date}）`;
+  if (next !== null) return next.date === "" ? next.id : `${next.id}（排在 ${next.date}）`;
   return fallback ?? "";
 }
 

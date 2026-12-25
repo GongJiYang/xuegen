@@ -171,6 +171,8 @@ export interface ShellProps {
    * course (each course has its own session), otherwise null for a free chat.
    */
   sessionTitle: string | null;
+  /** The lesson this course session is about, or null when none is named. */
+  sessionLesson?: string | null;
   /** The 总控 avatar while the 总控 session is open; null in any other session. */
   control: ControlView | null;
   /** Every registered skin, for the mandatory "appearance" entry. */

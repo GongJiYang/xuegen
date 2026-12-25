@@ -359,6 +359,31 @@ describe("sessionGroups — opening prompt lesson id", () => {
     ]);
   });
 
+  it("认得开场消息的新旧两种日期写法", () => {
+    const file = `${DIR}/2026-12-23T10-00-00-000Z_ctm.jsonl`;
+    const lessonCtx = ctx({
+      courseSessions: { ctm: file },
+      lessons: {
+        "2026-12-23": [{ course: "ctm", id: "D9", content: "Ch5 §5.2–5.3：数列与归纳" }],
+      },
+    });
+    const rowFor = (firstUser: string) =>
+      sessionGroups(
+        [meta("2026-12-23T10-00-00-000Z_ctm.jsonl", Date.UTC(2026, 11, 23, 10), firstUser, "CTM D8", 2)],
+        lessonCtx,
+      )[0]?.rows[0];
+    expect(rowFor(withActionMarker("开始今天的 CTM，今天这节：D9（2026-12-23）。", "open", { slug: "ctm", title: "CTM" }))?.title).toBe(
+      "D9 Ch5 §5.2–5.3：数列与归纳",
+    );
+    expect(
+      rowFor(withActionMarker("开始今天的 CTM，今天这节：D9（排在 2026-12-23）。", "open", { slug: "ctm", title: "CTM" }))
+        ?.title,
+    ).toBe("D9 Ch5 §5.2–5.3：数列与归纳");
+    expect(
+      rowFor(withActionMarker("继续 CTM，从 D9（排在 2026-12-23） 开始。", "resume", { slug: "ctm", title: "CTM" }))?.title,
+    ).toBe("D9 Ch5 §5.2–5.3：数列与归纳");
+  });
+
   it("prefers the lesson named after 下次起点 over a stale pin", () => {
     const file = `${DIR}/2026-12-15T01-45-54-855Z_ctm.jsonl`;
     const row = sessionGroups(

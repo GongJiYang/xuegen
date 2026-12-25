@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { structureFixture } from "../../core/structure/structure-fixture.js";
 import { structureStrings } from "../../core/structure/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
+import { CourseLessonContext } from "./tiles-context.js";
 import { StructureLesson } from "./structure-lesson.js";
 
 const structureMock = vi.hoisted(() => ({ useStructure: vi.fn() }));
@@ -43,6 +44,16 @@ describe("StructureLesson", () => {
     structureMock.useStructure.mockReturnValue({ state: { status: "loading" } });
     const { container } = render(<StructureLesson subject={SUBJECT} />);
     expect(container.querySelector(".bear-study-body")).toBeNull();
+  });
+
+  it("把会话课次交给 useStructure", () => {
+    wire();
+    render(
+      <CourseLessonContext.Provider value="D9">
+        <StructureLesson subject={SUBJECT} />
+      </CourseLessonContext.Provider>,
+    );
+    expect(structureMock.useStructure).toHaveBeenCalledWith("discrete-math", "D9");
   });
 
   it("今天这几节一节一张卡，卡下小字「今天要讲」，chips 是这节的要点", () => {
