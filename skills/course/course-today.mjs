@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, completedIds, isValidDate, parseDays, partialLessonIds, readSchedule, shiftSchedule, weekday } from "./course-schedule.mjs";
+import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, weekday } from "./course-schedule.mjs";
 import { isArchived, listCourses } from "./course-parse.mjs";
 import { cycleStartOf } from "./course-cycle.mjs";
 
@@ -65,24 +65,19 @@ function doneSet(done) {
   return new Set(done ?? []);
 }
 
-function project(schedule, done, today) {
-  const base = schedule.rows;
-  if (today === null) return base.map((row) => ({ ...row }));
-  const rest = schedule.rest ?? new Set();
-  const days = schedule.days ?? parseDays("", rest);
-  return shiftSchedule(base, done, today, rest, days, schedule.end ?? null).rows;
+function project(schedule, done) {
+  return schedule.rows.map((row) => ({
+    ...row,
+    plannedDate: row.date,
+    done: done.has(row.id),
+  }));
 }
 
 export function lessonToday(schedule, done, today = null, { partial = new Set(), archived = false, cycleStart = null } = {}) {
   if (!schedule || !Array.isArray(schedule.rows)) return { ...EMPTY };
   const completed = doneSet(done);
   const date = today ?? null;
-  const plannedById = new Map(schedule.rows.map((row) => [row.id, row.date]));
-  const rows = project(schedule, completed, date).map((row) => ({
-    ...row,
-    plannedDate: plannedById.get(row.id) ?? row.date,
-    done: completed.has(row.id),
-  }));
+  const rows = project(schedule, completed);
   const week = weekOf(rows, date, { cycleStart });
   if (archived) {
     return { rows, nextLesson: null, todayLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true };
@@ -90,16 +85,17 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
   const open = chronological(rows.filter((row) => row.kind === "new" && !row.done));
   const ordered = [...open.filter((row) => partial.has(row.id)), ...open.filter((row) => !partial.has(row.id))];
   const nextLesson = ordered[0] ?? null;
-  const todayLesson = nextLesson !== null && date !== null && nextLesson.date <= date ? nextLesson : null;
+  const todayLesson = date === null ? null : (open.find((row) => row.date === date) ?? null);
+  const upcoming = date === null ? null : (open.find((row) => row.date > date) ?? null);
   return {
     rows,
     nextLesson,
     todayLesson,
     plannedToday: chronological(rows.filter((row) => row.kind === "new" && date !== null && row.date === date)),
     overdue: byPlannedDate(
-      rows.filter((row) => row.kind === "new" && !row.done && date !== null && row.plannedDate < date),
+      rows.filter((row) => row.kind === "new" && !row.done && date !== null && row.date < date),
     ),
-    upcoming: ordered[1] ?? null,
+    upcoming,
     week,
     hasSchedule: true,
   };
@@ -229,9 +225,13 @@ async function main() {
   }
   const lines = [];
   if (out.todayLesson) lines.push(`今天这节：${out.todayLesson.id}  ${out.todayLesson.content}`);
-  else if (out.nextLesson) lines.push(`下一节：${out.nextLesson.id}  ${out.nextLesson.date}  ${out.nextLesson.content}`);
-  else lines.push("没有未学的新课次");
-  if (out.upcoming) lines.push(`下一节：${out.upcoming.id}  ${out.upcoming.date}  ${out.upcoming.content}`);
+  if (out.nextLesson && out.nextLesson.id !== out.todayLesson?.id) {
+    lines.push(`下一节：${out.nextLesson.id}  ${out.nextLesson.date}  ${out.nextLesson.content}`);
+  }
+  if (out.upcoming && out.upcoming.id !== out.todayLesson?.id && out.upcoming.id !== out.nextLesson?.id) {
+    lines.push(`下一节：${out.upcoming.id}  ${out.upcoming.date}  ${out.upcoming.content}`);
+  }
+  if (lines.length === 0) lines.push("没有未学的新课次");
   if (out.week) lines.push(`本周 ${out.week.doneCount}/${out.week.plannedCount}（${out.week.label}）`);
   process.stdout.write(`${lines.join("\n")}\n`);
 }

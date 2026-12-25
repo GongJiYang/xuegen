@@ -43,7 +43,7 @@ export function lessonAndNext(text, today, cycleStart = null, recordsDir = undef
     archived,
     cycleStart,
   });
-  const row = view.todayLesson ?? view.nextLesson;
+  const row = view.nextLesson;
   return {
     lesson:
       row === null

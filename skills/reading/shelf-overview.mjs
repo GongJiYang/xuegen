@@ -4,8 +4,6 @@
 // 无第三方依赖。
 //   node shelf-overview.mjs overview <vault> <slug> [--today YYYY-MM-DD] [--json]
 // <vault> 为 Wiki 库根目录；书页在 <vault>/wiki/shelf/<slug>.md。
-// 课次来自 wiki/courses/*.md 里链着 [[shelf/<slug>]] 的课程页排期表，日期按
-// 「今天开课」用 shiftSchedule 投影；plannedDate 是课程页排期表上的原排日。
 // 不带 --json 时输出人读文字：每节一行（标题 · 页码 · 课次 · 自读块数）。
 import { readdir, readFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
@@ -35,13 +33,7 @@ import { parsePageList } from "./shelf-after.mjs";
 import { bookAfterReads } from "./course-after-reads.mjs";
 import { parseToc } from "./book-toc.mjs";
 import { isArchived } from "../course/course-parse.mjs";
-import {
-  addDays,
-  completedIds,
-  isValidDate,
-  readSchedule,
-  shiftSchedule,
-} from "../course/course-schedule.mjs";
+import { addDays, completedIds, isValidDate, readSchedule } from "../course/course-schedule.mjs";
 
 function fail(message) {
   process.stderr.write(`shelf-overview: ${message}\n`);
@@ -125,10 +117,7 @@ function escapeRe(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// 一门课程页的 kind:"new" 排期行：date 是「今天开课」的投影日（shiftSchedule），
-// plannedDate 是课程页上的原排日，content 是排期表「内容」列。没有排期标记或标记
-// 不完整返回 null（调用方跳过这门课）。
-export function lessonsOfCourse(text, today, { recordsDir } = {}) {
+export function lessonsOfCourse(text, _today, { recordsDir } = {}) {
   let schedule;
   try {
     schedule = readSchedule(text);
@@ -137,23 +126,14 @@ export function lessonsOfCourse(text, today, { recordsDir } = {}) {
   }
   if (schedule === null) return null;
   const done = completedIds(text, { recordsDir });
-  const projected = shiftSchedule(
-    schedule.rows,
-    done,
-    today,
-    schedule.rest,
-    schedule.days,
-    schedule.end ?? null,
-  ).rows;
-  const plannedById = new Map(schedule.rows.map((row) => [row.id, row.date]));
   const lessons = [];
-  for (const row of projected) {
+  for (const row of schedule.rows) {
     if (row.kind !== "new") continue;
     const material = (row.material === "—" ? row.content : row.material) ?? "";
     lessons.push({
       id: row.id,
       date: row.date,
-      plannedDate: plannedById.get(row.id) ?? row.date,
+      plannedDate: row.date,
       done: done.has(row.id),
       content: row.content ?? "",
       material,

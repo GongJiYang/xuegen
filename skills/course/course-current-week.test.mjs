@@ -196,5 +196,5 @@ test("weekOf：有周期时标签带「第 N 周」，没有周期不带", () =>
   assert.equal(natural.cycleWeek, null);
   const cycle = lessonToday(schedule(rows), new Set(), TODAY, { cycleStart: "2026-11-04" }).week;
   assert.equal(cycle.cycleWeek, 2);
-  assert.equal(cycle.label, "第 2 周 · 11-11 ~ 11-17 · L1–L2");
+  assert.equal(cycle.label, "第 2 周 · 11-11 ~ 11-17 · L2");
 });

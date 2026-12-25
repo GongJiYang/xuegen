@@ -16,7 +16,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, shiftSchedule, weekday } from "../course/course-schedule.mjs";
+import { addDays, completedIds, isValidDate, partialLessonIds, readSchedule, weekday } from "../course/course-schedule.mjs";
 import { jjCommit } from "../course/close/jj.mjs";
 import { lessonToday } from "../course/course-today.mjs";
 import { parseCycleWindow } from "./cycle-window.mjs";
@@ -153,7 +153,6 @@ function courseView(info, today) {
  * guidedBooks：loadGuidedBooks 的结果 Map<subject, { slug, short, status }>（可选）。
  * lessons：这天的计划行（新课与机动，不含复习；每项带 done：已写进该课「完成：」的新课次）；overdue：这天之前、没写进「完成：」的新课次。
  * auxBook：这天辅助科目对应的导读书 slug（没有为 null）；names 里同时放它的短名。
- * today：给了就用顺延后的行显示 today 之后的日子，today 及以前照课程页原计划。
  */
 export function dayInfo(cycle, courses, date, guidedBooks = new Map(), today = null) {
   const base = { date, weekday: WEEKDAY_ZH[weekday(date)] };
@@ -164,7 +163,7 @@ export function dayInfo(cycle, courses, date, guidedBooks = new Map(), today = n
   const lessons = [];
   const overdue = [];
   for (const [slug, info] of courses) {
-    for (const row of today !== null && date > today ? info.rows : (info.plannedRows ?? info.rows)) {
+    for (const row of info.plannedRows ?? info.rows) {
       if (row.kind === "review") continue;
       if (row.date === date) lessons.push({ course: slug, id: row.id, content: row.content, done: info.done.has(row.id) });
       else if (row.kind === "new" && row.date < date && !info.done.has(row.id)) {
@@ -222,7 +221,6 @@ export function weekInfo(cycle, courses, date, guidedBooks = new Map(), today = 
  *   names: { slug: 短名 }, subjects: { 科目 slug: 短名 }, roles: { 课程 slug: "main" | "aux" }, cycles: [{ cycle, start, end }], recovery: ['YYYY-MM-DD'] }。
  * days 只含落在周期内的日子；lessons 是这些日子的计划行（新课与机动，不含复习；每项带 done：已写进该课「完成：」）；recovery 是路线页里恢复周落在本月的日子。
  * extra.courses：Map<周期名, loadCourses 的结果>；extra.route：parseRoute 的结果或 null。
- * extra.today：给了就用顺延后的行显示 today 之后的日子，today 及以前照课程页原计划。
  */
 export function monthInfo(cycles, month, { courses = new Map(), route = null, guidedBooks = new Map(), today = null } = {}) {
   const days = {};
@@ -244,7 +242,7 @@ export function monthInfo(cycles, month, { courses = new Map(), route = null, gu
     const slot = cycle.template[weekday(date)];
     const rows = [];
     for (const [slug, info] of cycleCourseMap) {
-      for (const row of today !== null && date > today ? info.rows : (info.plannedRows ?? info.rows)) {
+      for (const row of info.plannedRows ?? info.rows) {
         if (row.kind !== "review" && row.date === date) {
           rows.push({ course: slug, id: row.id, content: row.content, done: info.done.has(row.id) });
         }
@@ -317,7 +315,6 @@ export function parseRoute(text, name = "cycles/route.md") {
  * cycle（不在周期内时为 null）：{ cycle, title, start, end, plannedEnd, delayDays, week, weeks, daysLeft, next: { cycle, start } | null, subjects, auxSubjects, subjectDays }。
  *   start / end 是按主项课顺延推算的实际日期；plannedEnd 是周期页上的计划结束日，delayDays 是实际结束比计划晚的天数。
  * courses：本周期的每门课（loadCourses 的顺序）{ slug, subject, role, name, total, done, end, next: { id, date, content } | null, lessons: [{ id, date, content, done }] }，只算新课次。
- * next 与 dayInfo / brief 同口径：取 lessonToday 的 nextLesson（今天该学的在内）；today 决定顺延投影。
  */
 export function planInfo(route, cycle, courses, date, today = null) {
   const routeInfo = route
@@ -620,13 +617,8 @@ export async function loadRoute(vault) {
   return parseRoute(text);
 }
 
-/**
- * 「今天开课会顺延成什么样」：today 为 null 时原样返回；否则对排期行跑一次 shiftSchedule（与 course_close shift 同参数：
- * rest、days、标记里的 end），只在内存里，不写课程页。用户 2026-11-27 定：没开课前，周表 / 月表 / 总进度也按顺延后的日期显示。
- */
-export function projectRows(schedule, done, today) {
-  if (today === null) return schedule.rows;
-  return shiftSchedule(schedule.rows, done, today, schedule.rest, schedule.days, schedule.end ?? null).rows;
+export function projectRows(schedule) {
+  return schedule.rows;
 }
 
 /**
@@ -836,8 +828,8 @@ function usage() {
     "  node cycle.mjs accept <vault> <cN> [--json]",
     "  node cycle.mjs preview <vault> --from <cN> --start <YYYY-MM-DD> --main <slugA[,slugB]> [--json]",
     "",
-    "  周期页与 route.md 的日期是计划日期；day / week / month / overview 输出的是按主课顺延推算的实际日期。",
-    "  --today：按今天开课会做的顺延，在内存里推算今天之后的日期（不写文件）；不给就照课程页原样。",
+    "  周期页与 route.md 的日期是计划日期；day / week / month / overview 输出的是按主课排期推算的实际日期。",
+    "  --today：保留参数；排期日期照课程页原排显示，不再顺延投影。",
   ].join("\n");
 }
 

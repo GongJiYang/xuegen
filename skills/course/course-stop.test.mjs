@@ -290,7 +290,7 @@ test("stop：--reason 空串按没给处理，停用行写默认原因", async (
 
 // ══ 恢复 ══
 
-jjTest("jj：resume 去掉停用行、jj 记「恢复 epp <日期>」、没上的课次顺延到 today 起", async () => {
+jjTest("jj：resume 去掉停用行、jj 记「恢复 epp <日期>」、没上的课次留在原排日并报数量与日期", async () => {
   const fixture = await makeVault();
   try {
     const { env, jj } = await initJj(fixture.vault, fixture.root);
@@ -300,20 +300,21 @@ jjTest("jj：resume 去掉停用行、jj 记「恢复 epp <日期>」、没上�
     assert.equal(out.action, "resume");
     assert.equal(out.date, today);
     assert.equal(out.jj, "ok");
+    assert.equal(out.pendingCount, 2);
+    assert.deepEqual(out.plannedDates, ["2026-11-10", "2026-11-11"]);
+    assert.equal(out.firstLesson, "2026-11-10");
 
     const text = await readFile(fixture.page, "utf8");
     assert.ok(!hasStopLine(text), "停用行应被删掉");
     assert.equal(await mode(fixture.page), 0o444, "课程页重新上锁 0444");
     assert.equal(jj(["log", "-r", "@-", "--no-graph", "-T", "description.first_line()"]), `恢复 epp ${localDate()}`);
 
-    // 顺延：过去没上的课次（D2、D3）都挪到 today 起；已完成的 D1 不动。
-    assert.ok(out.firstLesson !== null && out.firstLesson >= today, `第一节没上的课次应在 ${today} 或之后：${out.firstLesson}`);
     const rows = [...text.matchAll(/^\| (D\d+) \| (\d{4}-\d{2}-\d{2})/gm)].map((m) => ({ id: m[1], date: m[2] }));
-    const d1 = rows.find((row) => row.id === "D1");
-    assert.equal(d1.date, "2026-11-09", "已完成的 D1 日期不动");
-    for (const row of rows.filter((item) => item.id !== "D1")) {
-      assert.ok(row.date >= today, `${row.id} 应在 ${today} 或之后：${row.date}`);
-    }
+    assert.deepEqual(rows, [
+      { id: "D1", date: "2026-11-09" },
+      { id: "D2", date: "2026-11-10" },
+      { id: "D3", date: "2026-11-11" },
+    ], "没学的留在原排日，已完成的也不动");
 
     // 没停用的课不能恢复。
     const active = await makeVault();
@@ -349,12 +350,11 @@ test("cycle.mjs day --json 对停用课不再列课次；恢复后回到当天�
     );
     assert.equal(stopped.course, null, "停用后深度日不指这门课");
 
-    // 恢复后：D2 顺延到 2026-11-16 起的上课日（rest=sun，2026-11-16 是周一）。
     await cliJson(["resume", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-16"]);
-    const resumed = await cycleDay(fixture.vault, "2026-11-16");
+    const resumed = await cycleDay(fixture.vault, "2026-11-10");
     assert.ok(
-      resumed.lessons.some((lesson) => lesson.course === "epp"),
-      `恢复后 lessons 里应再有 epp：${JSON.stringify(resumed.lessons)}`,
+      resumed.lessons.some((lesson) => lesson.course === "epp" && lesson.id === "D2"),
+      `恢复后 11-10 lessons 里应再有 epp D2：${JSON.stringify(resumed.lessons)}`,
     );
   } finally {
     await cleanup(fixture);

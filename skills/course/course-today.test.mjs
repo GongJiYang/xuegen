@@ -49,32 +49,38 @@ test("今天那节已学完：todayLesson 为 null，plannedToday 带 done，下
   assert.equal(out.nextLesson.id, "D6");
   assert.equal(out.todayLesson, null);
   assert.deepEqual(out.plannedToday.map((item) => [item.id, item.done]), [["D5", true]]);
-  assert.equal(out.upcoming, null);
+  assert.equal(out.upcoming.id, "D6");
   assert.deepEqual(out.overdue, []);
 });
 
-test("顺延：逾期没学的那节顺延到今天，就是「今天这节」，不是它后面那节", () => {
+test("没学的留在原日：逾期课次不改日期，今天这节只认原排今天，下一节仍是最早没学的", () => {
   const out = lessonToday(schedule(ROWS), firstFour, "2026-11-25");
   assert.deepEqual(ids(out.rows.filter((item) => item.kind === "new")), ["D1", "D2", "D3", "D4", "D5", "D6"]);
   assert.equal(out.nextLesson.id, "D5");
-  assert.equal(out.nextLesson.date, "2026-11-25");
-  assert.equal(out.todayLesson.id, "D5");
-  assert.equal(out.upcoming.id, "D6");
-  assert.equal(out.upcoming.date, "2026-11-30");
+  assert.equal(out.nextLesson.date, "2026-11-23");
+  assert.equal(out.todayLesson.id, "D6");
+  assert.equal(out.todayLesson.date, "2026-11-25");
+  assert.equal(out.upcoming, null);
   assert.equal(out.rows.find((item) => item.id === "D5").plannedDate, "2026-11-23");
-  assert.deepEqual(out.overdue.map((item) => [item.id, item.plannedDate, item.date]), [["D5", "2026-11-23", "2026-11-25"]]);
+  assert.equal(out.rows.find((item) => item.id === "D5").date, "2026-11-23");
+  assert.deepEqual(out.overdue.map((item) => [item.id, item.plannedDate, item.date]), [["D5", "2026-11-23", "2026-11-23"]]);
 });
 
-test("今天之前的未学新课进 overdue，按原排日升序，带原排日和投影日", () => {
+test("今天之前的未学新课进 overdue，按原排日升序，日期都是原排日", () => {
   const out = lessonToday(schedule(ROWS), new Set(["D1"]), "2026-11-23");
-  assert.equal(out.todayLesson.id, "D2");
+  assert.equal(out.todayLesson.id, "D5");
+  assert.equal(out.nextLesson.id, "D2");
+  assert.equal(out.nextLesson.date, "2026-11-11");
+  assert.equal(out.upcoming.id, "D6");
+  assert.equal(out.upcoming.date, "2026-11-25");
   assert.deepEqual(out.overdue.map((item) => [item.id, item.plannedDate, item.date]), [
-    ["D2", "2026-11-11", "2026-11-23"],
-    ["D3", "2026-11-16", "2026-11-25"],
-    ["D4", "2026-11-18", "2026-11-30"],
+    ["D2", "2026-11-11", "2026-11-11"],
+    ["D3", "2026-11-16", "2026-11-16"],
+    ["D4", "2026-11-18", "2026-11-18"],
   ]);
   const clean = lessonToday(schedule(ROWS), firstFour, "2026-11-23");
   assert.deepEqual(clean.overdue, []);
+  assert.equal(clean.todayLesson.id, "D5");
 });
 
 test("讲了一半的课次优先，哪怕它排得更晚；已完成的 partial 不算", () => {
@@ -86,8 +92,8 @@ test("讲了一半的课次优先，哪怕它排得更晚；已完成的 partial
 
   const partial = lessonToday(schedule(rows), new Set(["L1"]), "2026-11-11", { partial: new Set(["第3讲"]) });
   assert.equal(partial.nextLesson.id, "第3讲");
-  assert.equal(partial.todayLesson, null, "排在今天之后，今天不学");
-  assert.equal(partial.upcoming.id, "L2");
+  assert.equal(partial.todayLesson.id, "L2", "原排今天的课次仍是今天这节");
+  assert.equal(partial.upcoming.id, "第3讲", "原排晚于今天的第一节没学的");
 
   const bothDone = lessonToday(schedule(rows), new Set(["L1", "第3讲"]), "2026-11-11", { partial: new Set(["第3讲"]) });
   assert.equal(bothDone.nextLesson.id, "L2");
@@ -179,7 +185,7 @@ test("刚建还没上过：下一节是第一节，今天没排就 todayLesson �
   const out = lessonToday(schedule(rows), new Set(), "2026-12-01");
   assert.equal(out.nextLesson.id, "D1");
   assert.equal(out.todayLesson, null);
-  assert.equal(out.upcoming.id, "D2");
+  assert.equal(out.upcoming.id, "D1");
   assert.deepEqual(out.overdue, []);
 });
 
@@ -272,7 +278,9 @@ test("courseTodayOf 读 recordsDir：只记在月度归档里的完成也算，�
     await writeFile(join(recordsDir, "2026-11.md"), ["# 记录", "", "### 2026-11-09-01", "", "- 完成：D1", ""].join("\n"));
     const table = renderTable([row("D1", "2026-11-09"), row("D2", "2026-11-11")], SUN, MW, "anki");
     const text = page(table);
-    assert.equal(courseTodayOf(text, "2026-11-11", { cycleStart: null }).todayLesson?.id, "D1");
+    const withoutRecords = courseTodayOf(text, "2026-11-11", { cycleStart: null });
+    assert.equal(withoutRecords.todayLesson?.id, "D2", "今天这节只认原排今天");
+    assert.equal(withoutRecords.nextLesson?.id, "D1", "下一节仍是最早没学的");
     assert.equal(courseTodayOf(text, "2026-11-11", { cycleStart: null, recordsDir }).todayLesson?.id, "D2");
   } finally {
     await rm(dir, { recursive: true, force: true });

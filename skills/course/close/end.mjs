@@ -54,7 +54,7 @@ export function endStaged(staging, today, time) {
     today,
     { partial: partialLessonIds(text, { recordsDir }) },
   );
-  const lesson = view.todayLesson ?? view.nextLesson;
+  const lesson = view.nextLesson;
   if (lesson === null) throw new Error("这门课没有可下课的课次");
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;

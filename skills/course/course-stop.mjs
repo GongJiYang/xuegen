@@ -3,7 +3,6 @@
 //   node course-stop.mjs stop   <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--reason <原因>] [--json]
 //   node course-stop.mjs resume <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--json]
 // 停用 = 课程页 ## Key Facts 加一行「- 状态：停用（日期，原因）」，jj 记「停用 <slug> <日期>」；
-// 恢复 = 去掉那行、没上的课次顺延到 <today> 起（同开课顺延），jj 记「恢复 <slug> <日期>」。
 // 无第三方依赖；暂存、校验、原子提交、上锁、看板、jj 全复用 close/staging.mjs。
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -11,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { isArchived } from "./course-parse.mjs";
 import { completedIds, readSchedule } from "./course-schedule.mjs";
 import { localDate } from "./close/durable.mjs";
-import { commitInternal, gatherCheck, shiftStaged, stageInternal } from "./close/staging.mjs";
+import { commitInternal, gatherCheck, stageInternal } from "./close/staging.mjs";
 
 // 与 course-parse.mjs 的 ARCHIVED_RE 相同（它没导出，就近复制，注释写来源）。
 const ARCHIVED_LINE_RE = /^-\s*状态：停用（\d{4}-\d{2}-\d{2}/;
@@ -79,13 +78,11 @@ function removeStopLines(text) {
     .join("\n");
 }
 
-/** 顺延后的第一节没上的新课次日期；没有排期或没有没上的课次返回 null。 */
-function firstUndoneLessonDate(text) {
+function pendingLessons(text) {
   const schedule = readSchedule(text);
-  if (schedule === null) return null;
+  if (schedule === null) return [];
   const done = completedIds(text);
-  const row = schedule.rows.find((item) => item.kind === "new" && !done.has(item.id));
-  return row ? row.date : null;
+  return schedule.rows.filter((item) => item.kind === "new" && !done.has(item.id));
 }
 
 /** 提交前自查：校验不过就删掉暂存再报错（不留未提交暂存挡住下次停用/恢复）。 */
@@ -126,16 +123,16 @@ function cmdResume(vault, slug, workspace, today, json) {
   const rel = `wiki/courses/${slug}.md`;
   const file = join(staging, rel);
   writeFileSync(file, removeStopLines(readFileSync(file, "utf8")));
-  // 恢复后从今天起继续上课：没上的课次顺延到 today 起（同收课的 shift）。
-  shiftStaged(staging, today, null);
-  const firstLesson = firstUndoneLessonDate(readFileSync(file, "utf8"));
+  const pending = pendingLessons(readFileSync(file, "utf8"));
+  const plannedDates = pending.map((item) => item.date);
+  const firstLesson = plannedDates[0] ?? null;
   checkOrDrop(staging);
   const out = commitInternal(staging, "恢复");
   pendingStaging = null;
   emit(
     json,
-    { slug, action: "resume", date: today, jj: out.jj, firstLesson },
-    `已恢复 ${slug}（${today}，已提交，jj: ${out.jj}）${firstLesson === null ? "" : `，下一节 ${firstLesson}`}`,
+    { slug, action: "resume", date: today, jj: out.jj, firstLesson, pendingCount: pending.length, plannedDates },
+    `已恢复 ${slug}（${today}，已提交，jj: ${out.jj}）${pending.length === 0 ? "" : `，没学 ${pending.length} 节（原排 ${plannedDates.join("、")}）`}`,
   );
   if (!json && out.board !== "ok") process.stdout.write(`看板未刷新：${out.board}\n`);
 }
@@ -170,7 +167,7 @@ function usage() {
     "  node course-stop.mjs resume <vault> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--json]",
     "",
     "stop：课程页 ## Key Facts 加一行「- 状态：停用（<日期>，<原因>）」。",
-    "resume：去掉那行，没上的课次顺延到 <日期> 起。",
+    "resume：去掉那行，没上的课次留在原排日。",
   ].join("\n");
 }
 

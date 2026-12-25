@@ -107,14 +107,14 @@ async function stage(f, text, records = {}) {
   return { kind: "close", vault: f.vault, slug: "epp", subject: "x", base: {} };
 }
 
-test("lesson/next：逾期没学的那节顺延到今天；全完成或无排期 → null；plannedToday 另给", async (t) => {
+test("lesson/next：逾期没学的留在原日、lesson 取 nextLesson；全完成或无排期 → null；plannedToday 另给", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const done1 = PAGE("### 2026-11-09-01\n\n- 完成：D1\n");
   const b = await closeBrief(f.staging, await stage(f, done1), "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D2", date: "2026-11-16", content: "第 2 课", material: "—", doneWhen: "—" });
-  assert.deepEqual(b.next, { id: "D3", date: "2026-11-21", content: "Ch3 §3.3–3.4：多重量词" });
-  assert.deepEqual(b.plannedToday.map((item) => [item.id, item.done]), [["D2", false]]);
+  assert.deepEqual(b.lesson, { id: "D2", date: "2026-11-10", content: "第 2 课", material: "—", doneWhen: "—" });
+  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
+  assert.deepEqual(b.plannedToday.map((item) => [item.id, item.done]), [["D3", false]]);
   assert.equal(b.reason, null);
   assert.equal(b.today, "2026-11-16");
   assert.equal(b.recordId, "2026-11-16-01");
@@ -131,7 +131,7 @@ test("lesson/next：逾期没学的那节顺延到今天；全完成或无排期
   assert.deepEqual([overdue.lesson.id, overdue.next.id], ["D2", "D3"]);
   const again = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3\n")), "2026-11-16");
   assert.deepEqual(again.lesson, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词", material: "—", doneWhen: "—" }, "今天那节已完成：lesson 给该学的下一节 D4");
-  assert.equal(again.next, null);
+  assert.deepEqual(again.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" }, "原排晚于今天的第一节没学的");
   assert.deepEqual(again.plannedToday.map((item) => [item.id, item.done]), [["D3", true]], "今天排过且已完成的进 plannedToday");
   const done = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-09-01\n\n- 完成：D1、D2、D3、D4\n")), "2026-11-16");
   assert.deepEqual([done.lesson, done.next], [null, null]);
@@ -253,7 +253,7 @@ test("week 与 concepts：有排期表用派生周，没有排期表才退回手
   const m = await stage(f, PAGE("", weeks));
   const derived = await closeBrief(f.staging, m, "2026-11-16");
   assert.deepEqual([derived.week.from, derived.week.to], ["2026-11-16", "2026-11-22"], "不用手写标题的日期");
-  assert.equal(derived.week.label, "11-16 ~ 11-22 · D1–D2");
+  assert.equal(derived.week.label, "11-16 ~ 11-22 · D3–D4");
   const handwritten = await stage(f, PAGE("", weeks, ""));
   assert.deepEqual((await closeBrief(f.staging, handwritten, "2026-11-16")).week, { label: "W2 — 量词（Ch3）", from: "2026-11-13", to: "2026-11-19" });
   assert.equal((await closeBrief(f.staging, handwritten, "2026-11-20")).week, null);
