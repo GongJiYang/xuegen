@@ -44,7 +44,7 @@ describe("courseIntro", () => {
     });
   });
 
-  it("#562：开下一节时开场卡带起点文字，写给别的节的不带", () => {
+  it("#562：开场卡有课次就只写课次和日期，不铺开起点文字", () => {
     const next = {
       id: "D6",
       date: "2026-12-10",
@@ -55,9 +55,7 @@ describe("courseIntro", () => {
       doneWhen: "能复述",
       done: false,
     };
-    expect(courseIntro(course({ nextSession: "先补 D6 的练习" }), next, "先补 D6 的练习").next).toBe(
-      "D6 · 12-10 · 先补 D6 的练习",
-    );
+    expect(courseIntro(course({ nextSession: "先补 D6 的练习" }), next, "先补 D6 的练习").next).toBe("D6 · 12-10");
     expect(courseIntro(course({ nextSession: "先补 D6 的练习" }), next, null).next).toBe("D6 · 12-10");
   });
 

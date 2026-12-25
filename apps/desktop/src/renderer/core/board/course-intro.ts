@@ -69,12 +69,11 @@ export function courseIntro(
   for (const task of course.week.tasks) {
     if (task.done) lastDone = task.label;
   }
-  const lesson = next === null ? null : `${next.id} · ${next.date.slice(5)}`;
   return {
     title: course.title,
     lastDate: course.lastRecord?.date ?? null,
     lastDone,
-    next: lesson === null ? nextSession : nextSession ? `${lesson} · ${nextSession}` : lesson,
+    next: next === null ? nextSession : `${next.id} · ${next.date.slice(5)}`,
     week: { done: course.week.done, total: course.week.total },
   };
 }

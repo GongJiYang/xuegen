@@ -2033,7 +2033,7 @@ describe("useCourseSessions — 开场要补的事只跟下一节走", () => {
     const d6Controller = await open("D6");
     const d6Prompt = d6Controller.setPreface.mock.calls.at(-1)?.[0] as string;
     expect(d6Prompt).toContain(nextSession);
-    expect(actions?.intro?.card.next).toContain(nextSession);
+    expect(actions?.intro?.card.next).not.toContain(nextSession);
   });
 
   it("今天排的是 D8、D6 没学，不点名直接开默认 D8 时也不带", async () => {
@@ -2049,14 +2049,14 @@ describe("useCourseSessions — 开场要补的事只跟下一节走", () => {
     const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
     expect(prompt).toContain("D7");
     expect(prompt).toContain(nextSession);
-    expect(actions?.intro?.card.next).toContain(nextSession);
+    expect(actions?.intro?.card.next).not.toContain(nextSession);
   });
 
   it("没有排期表的课照旧带", async () => {
     const controller = await open("D8", map(D6, D8, false));
     const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
     expect(prompt).toContain(nextSession);
-    expect(actions?.intro?.card.next).toContain(nextSession);
+    expect(actions?.intro?.card.next).not.toContain(nextSession);
   });
 
   it("编号 L2、第3讲 也照同一条规则", async () => {
