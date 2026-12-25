@@ -14,6 +14,21 @@ describe("courseEndArgs", () => {
       "2026-12-14",
     ]);
   });
+
+  it("passes the named lesson through --lesson", () => {
+    expect(courseEndArgs("/vault", "epp", "2026-12-14", "/ws", "D8")).toEqual([
+      "end",
+      "/vault",
+      "epp",
+      "--workspace",
+      "/ws",
+      "--lesson",
+      "D8",
+      "--json",
+      "--today",
+      "2026-12-14",
+    ]);
+  });
 });
 
 describe("courseEndOf", () => {

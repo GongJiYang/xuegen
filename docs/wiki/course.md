@@ -12,7 +12,7 @@ order: 40
 
 **在哪、怎么用**：入口多处：今天页焦点块的「开课 →」（`strings.cycle.start`）或「接着上次」块的「开课 →」（`strings.today.resume`）；总控今日卡的「开课 →」（`strings.control.card.study`）；计划本页总进度课行的「开课 →」（`strings.progress.study`）；标题栏会话名 ▾ 里的「开一门课」（`strings.sessions.openCourse`）。这门课今天已经点开过、或这节课已经收进课程页时，对应位置改显示「回到这节课 →」（`strings.today.backToCourse`、`control.card.backToLesson`、`progress.backToCourse`）。也可以直接对学根说要上哪门课。
 
-**会发生什么**：第一次点开，切到这门课自己的会话（今天的第一次课开新会话）。点开课只会**暂存**一条开场提示词（`studyPrompt` / `resumePrompt`，课次与日期取 `course.today` 的今天这节 / 下一节——只由排期表 + 完成记录算，课程页 `Next Session` 的文字只作为「开场要补的事」附在后面；还带课程文件位置）：界面上先出本地开场卡（上次学完、下次起点、本周进度），卡下面一个「开始上课」或「接着上次」按钮（`introStrings.start` / `introStrings.resume`）；点了按钮才把提示词发给学根，不点就不发。用户直接打字时不另发提示词，而是把它折在第一句话前面一起发。已经开过课再点「接着上课」时，若记着的会话文件打不开，同样在新会话里出开场卡、暂存开场提示词，不把对应表换成空白会话；真正发出开课请求后才记下新文件。学根收到后按开课顺序调 `course_close` 的 `brief` 取开课信息（只读，不改文件）、出「今日要点」，然后讲课。开课本身不写概念页；只有用户明确说要把没学的往后推时，学根才调 `course_close` 的 `shift`，这一步会改课程页的排期表并提交，没有要顺延的就什么都不写。开课取信息那一步会把今天这节（或点名的那节）、上次记录、讲解偏好一次取回来，学根不再逐个翻文件。
+**会发生什么**：第一次点开，切到这门课自己的会话（今天的第一次课开新会话）。点开课只会**暂存**一条开场提示词（`studyPrompt` / `resumePrompt`，课次与日期取 `course.today` 的默认那节——只由排期表 + 完成记录算，课程页 `Next Session` 的文字只作为「开场要补的事」附在后面；还带课程文件位置；点某一行开课时就开那一行点名的那一节）：界面上先出本地开场卡（上次学完、下次起点、本周进度），卡下面一个「开始上课」或「接着上次」按钮（`introStrings.start` / `introStrings.resume`）；点了按钮才把提示词发给学根，不点就不发。用户直接打字时不另发提示词，而是把它折在第一句话前面一起发。已经开过课再点「接着上课」时，若记着的会话文件打不开，同样在新会话里出开场卡、暂存开场提示词，不把对应表换成空白会话；真正发出开课请求后才记下新文件。学根收到后按开课顺序调 `course_close` 的 `brief` 取开课信息（只读，不改文件）、出「今日要点」，然后讲课。开课本身不写概念页；只有用户明确说要把没学的往后推时，学根才调 `course_close` 的 `shift`，这一步会改课程页的排期表并提交，没有要顺延的就什么都不写。开课取信息那一步会把默认那节（或点名的那节）、上次记录、讲解偏好一次取回来，学根不再逐个翻文件。
 
 **规则与限制**：
 - 一门课一天一个会话；会话里已经是别的课或更早日期，就停下请用户回「今天」重新开课（`skills/course/SKILL.md:48`）。
@@ -149,12 +149,12 @@ order: 40
 
 **在哪、怎么用**：计划本页的「总进度」块里，每门主课行右侧「⋯」（`courseStopStrings.more`）→「停用这门课…」（`stop`）→ 确认框「停用 {name}？」（`dialogTitle`）里的「取消」/「停用」（`cancel`/`confirm`）。停用后这门课收进块底「已停用 n 门 · …」折叠（`summary`），每门一个「恢复」（`resume`）。
 
-**会发生什么**：停用把课程页 `Key Facts` 加一行「- 状态：停用（日期，原因）」，jj 记「停用 slug 日期」；恢复去掉这行，没上的课次顺延到从今天起，jj 记「恢复 slug 日期」。两种操作都走计划暂存同一套事务：暂存、校验、原子提交、上锁、刷看板。停用的课不再排课，也不出现在今天、周表格和总进度主表里；学习记录、概念页、卡片都保留。
+**会发生什么**：停用把课程页 `Key Facts` 加一行「- 状态：停用（日期，原因）」，jj 记「停用 slug 日期」；恢复去掉这行，排期表日期不动，没上的课次留在原来那天，jj 记「恢复 slug 日期」。两种操作都走计划暂存同一套事务：暂存、校验、原子提交、上锁、刷看板。停用的课不再排课，也不出现在今天、周表格和总进度主表里；学习记录、概念页、卡片都保留。
 
 **规则与限制**：
-- 停用行格式与恢复的顺延由脚本统一处理，原因默认「用户在总进度里停用」（`skills/course/course-stop.mjs:3-6,20`）。
+- 停用行格式由脚本统一处理，恢复只去掉停用行、不改日期；原因默认「用户在总进度里停用」（`skills/course/course-stop.mjs`）。
 - 停用课不进周期、不进看板主表（`skills/course/references/plan.md:123`）；停用课也不开课、不收课（`skills/course/SKILL.md:43`）。
-- 恢复只补回上课日，不从停用日往前追（`skills/course/course-stop.mjs:5-6`）。
+- 恢复不动排期表日期，没学的课留在原来那天（`skills/course/course-stop.mjs`）。
 - 数据通道 `course.stop` / `course.resume` 在 main 端分派到脚本（`apps/desktop/src/main/data/handler.ts:267-268`），界面不直接写课程页。
 
 **背后是谁**：界面 [bear/course-stop.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/course-stop.tsx)、[bear/control-panel-blocks.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx)；文案 [core/course-stop/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/course-stop/strings.ts)；视图 [core/course-stop/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/course-stop/view.ts)；脚本 [skills/course/course-stop.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-stop.mjs)。

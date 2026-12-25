@@ -51,12 +51,32 @@ export function todayLessonOf(
   return course === undefined || course.archived ? null : course.todayLesson;
 }
 
-export function nextLessonOf(
+/** 默认开哪节：讲了一半的 → 今天这节 → 下一节 → null；停用课为 null。 */
+export function openLessonOf(
   map: CourseTodayMap | null | undefined,
   slug: string,
 ): CourseTodayLesson | null {
   const course = map?.[slug];
-  return course === undefined || course.archived ? null : course.nextLesson;
+  return course === undefined || course.archived ? null : course.defaultLesson;
+}
+
+/** Find one named lesson among the rows `course.today` carries. */
+export function lessonByIdOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+  id: string,
+): CourseTodayLesson | null {
+  const course = map?.[slug];
+  if (course === undefined || course.archived) return null;
+  const rows = [
+    course.defaultLesson,
+    course.todayLesson,
+    course.nextLesson,
+    course.upcoming,
+    ...course.plannedToday,
+    ...course.overdue,
+  ];
+  return rows.find((lesson) => lesson !== null && lesson.id === id) ?? null;
 }
 
 /** 今天排过、已经写进「完成：」的最后一节（「今天上完 Dn」用）。 */
@@ -70,7 +90,7 @@ export function doneTodayOf(
   return done.length === 0 ? null : done[done.length - 1]!;
 }
 
-/** 侧栏 / ＋ 列表的课程行：课次与主题来自同一条 todayLesson ?? nextLesson。 */
+/** 侧栏 / ＋ 列表的课程行：课次与主题来自同一条默认开的那节。 */
 export function lessonLineOf(
   map: CourseTodayMap | null | undefined,
   slug: string,
@@ -81,13 +101,10 @@ export function lessonLineOf(
   if (!course.hasSchedule) {
     return { when: "none", date: null, label: courseTodayStrings.noSchedule, topic: "" };
   }
-  const today = course.todayLesson;
-  if (today !== null) {
-    return { when: "today", date: today.date, label: today.id, topic: shortTopic(today.content) };
-  }
   const done = doneTodayOf(map, slug);
   const next = course.nextLesson;
-  if (done !== null) {
+  const open = openLessonOf(map, slug);
+  if (done !== null && (open === null || (open.id === next?.id && open.date > done.date))) {
     return {
       when: "none",
       date: null,
@@ -95,12 +112,13 @@ export function lessonLineOf(
       topic: next === null ? courseTodayStrings.allDone : courseTodayStrings.next(next.id, next.date),
     };
   }
-  if (next === null) return { when: "none", date: null, label: courseTodayStrings.allDone, topic: "" };
+  if (open === null) return { when: "none", date: null, label: courseTodayStrings.allDone, topic: "" };
+  const today = course.todayLesson !== null && course.todayLesson.id === open.id;
   return {
-    when: next.date === tomorrow ? "tomorrow" : "date",
-    date: next.date,
-    label: next.id,
-    topic: shortTopic(next.content),
+    when: today ? "today" : open.date === tomorrow ? "tomorrow" : "date",
+    date: open.date,
+    label: open.id,
+    topic: shortTopic(open.content),
   };
 }
 

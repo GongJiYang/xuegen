@@ -36,8 +36,8 @@ export { addDays, mondayIndex, planWeekRange, weekdayOf, type PlanWeekRange } fr
 
 /** The four rows of a planbook day: main lessons, 讲后读, 导读, self-reading. */
 export type PlanLane = "main" | "after" | "guide" | "self";
-/** ✓ done / ● today / ○ planned / ! missed. */
-export type PlanMark = "done" | "now" | "plan" | "warn";
+/** ✓ done / ● today / ○ planned / ○ 没学 / ↷ moved. */
+export type PlanMark = "done" | "now" | "plan" | "missed" | "warn";
 
 export interface PlanItem {
   lane: PlanLane;

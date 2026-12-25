@@ -9,7 +9,7 @@ import type { PlanMark } from "../../core/board/planbook.js";
 import type { PlanView } from "../../core/board/planbook-nav.js";
 import { strings } from "../../core/strings.js";
 
-const MARK: Record<PlanMark, string> = { done: "✓", now: "●", plan: "○", warn: "!" };
+const MARK: Record<PlanMark, string> = { done: "✓", now: "●", plan: "○", missed: "○", warn: "↷" };
 const VIEWS: PlanView[] = ["day", "week", "month"];
 
 export function Planbook(props: PlanbookProps) {

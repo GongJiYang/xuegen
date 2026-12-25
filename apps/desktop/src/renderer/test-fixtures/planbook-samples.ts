@@ -42,7 +42,7 @@ const SAMPLE_PLAN_WEEK: PlanWeek = {
       item("self", "Epp §1.1–1.4 没读，顺到明天", "warn"),
     ]),
     day("2026-11-10", "深度", [
-      item("main", "CTM D1 顺延到 11-12", "warn", "CTM D1"),
+      item("main", "CTM D1 · Ch1 没学", "missed", "CTM D1 没学"),
       item("self", "Epp §1.1–1.4 没读，顺到明天", "warn"),
     ]),
     day(

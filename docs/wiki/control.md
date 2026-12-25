@@ -117,7 +117,7 @@ order: 20
 ## 「之前没上的 N 节」折叠
 
 **在哪、怎么用**：「上课」组底部的一行「▸ 之前没上的 n 节」（`strings.control.card.missedFold`），后面跟最多 3 个课次名字，末尾是「展开 / 收起」（`missedOpen`/`missedClose`）。点这一行展开或收起那些没在当天上的课。
-**会发生什么**：展开后每节一行，文字是课次和内容，副行「原排 MM-DD」（`missedSub`），右边「开课 →」。同一门课有多节没上时合成一行「X D1 起 n 节」并写「原排 … 起 · 开课后后面的课次跟着挪」（`missedMany`/`missedManySub`，界面旧文案；开课不再自动改排期）。这些行同样有「⋯」菜单。
+**会发生什么**：展开后每节一行，文字是课次和内容，副行「原排 MM-DD」（`missedSub`），右边「开课 →」，点它就开这一节。同一门课有多节没上时合成一行「X D1 起 n 节」并写「原排 … 起」（`missedMany`/`missedManySub`），点「开课 →」开最早那节。这些行同样有「⋯」菜单。
 **规则与限制**：
 - 折叠计数 = 被折起来的课次数（一行多节就按节数累加）；名字只列前 3 个，多的用「…」（`apps/desktop/src/renderer/skins/bear/control-card.tsx:21-35,230-265`）。
 - 默认只在今天没有其它上课组事项时自动展开，否则先折起来；之后的展开状态由这次点击决定（`apps/desktop/src/renderer/skins/bear/control-card.tsx:233`）。

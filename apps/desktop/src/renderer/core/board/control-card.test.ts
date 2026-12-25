@@ -176,7 +176,7 @@ describe("controlCard", () => {
         mark: "done",
         text: "离散 D3 · Ch2 §2.3：有效论证",
         button: strings.control.card.backToLesson,
-        action: { kind: "study", slug: "discrete-math-epp" },
+        action: { kind: "study", slug: "discrete-math-epp", lesson: "D3" },
         hint: strings.control.card.studyHint,
       },
     ]);
@@ -191,7 +191,7 @@ describe("controlCard", () => {
       text: strings.control.card.missedRow("CTM", "D1", "Ch1"),
       sub: strings.control.card.missedSub("2026-11-10"),
       button: strings.control.card.study,
-      action: { kind: "study", slug: "ctm" },
+      action: { kind: "study", slug: "ctm", lesson: "D1" },
       hint: strings.control.card.studyHint,
     });
   });
@@ -626,12 +626,12 @@ describe("controlCard", () => {
         text: strings.control.card.missedMany("CTM", "D1", 3),
         sub: strings.control.card.missedManySub("2026-11-09"),
         button: strings.control.card.study,
-        action: { kind: "study", slug: "ctm" },
+        action: { kind: "study", slug: "ctm", lesson: "D1" },
         hint: strings.control.card.studyHint,
       },
     ]);
     expect(view?.rows[0]?.text).toBe("CTM D1 起 3 节");
-    expect(view?.rows[0]?.sub).toBe("原排 11-09 起 · 开课后后面的课次跟着挪");
+    expect(view?.rows[0]?.sub).toBe("原排 11-09 起");
 
     // 只有一节时仍是那一节本来的文字（带内容），下面只多一行「原排 …」。
     const one = controlCard({
@@ -666,8 +666,8 @@ describe("controlCard", () => {
     ]);
     expect(view?.rows.slice(0, 2).map((row) => row.mark)).toEqual(["plan", "plan"]);
     expect(view?.rows.slice(0, 2).map((row) => row.action)).toEqual([
-      { kind: "study", slug: "discrete-math-epp" },
-      { kind: "study", slug: "ctm" },
+      { kind: "study", slug: "discrete-math-epp", lesson: "D0" },
+      { kind: "study", slug: "ctm", lesson: "D1" },
     ]);
   });
 });
@@ -1499,6 +1499,7 @@ describe("lessonRows 取 course.today 的今天这节（#492）", () => {
           archived: false,
           todayLesson: lesson("第2讲", TODAY),
           nextLesson: lesson("第2讲", TODAY),
+          defaultLesson: lesson("第2讲", TODAY),
           upcoming: null,
           plannedToday: [lesson("第2讲", TODAY)],
           overdue: [],
@@ -1526,6 +1527,7 @@ describe("lessonRows 取 course.today 的今天这节（#492）", () => {
           archived: false,
           todayLesson: lesson("D5", TODAY, { plannedDate: "2026-11-09" }),
           nextLesson: lesson("D5", TODAY, { plannedDate: "2026-11-09" }),
+          defaultLesson: lesson("D5", TODAY, { plannedDate: "2026-11-09" }),
           upcoming: lesson("D6", TODAY),
           plannedToday: [],
           overdue: [lesson("D5", TODAY, { plannedDate: "2026-11-09" })],
@@ -1536,6 +1538,44 @@ describe("lessonRows 取 course.today 的今天这节（#492）", () => {
     expect(rows.some((row) => row.missed !== true)).toBe(false);
     expect(rows.map((row) => row.missed)).toEqual([true]);
     expect(rows[0]?.lessons?.map((item) => item.id)).toEqual(["D5"]);
+  });
+
+  it("D6 没学、今天排 D8：两行各自带上自己那一节的编号", () => {
+    const D6 = lesson("D6", "2026-11-09");
+    const D8 = lesson("D8", TODAY);
+    const card = controlCard({
+      today: TODAY,
+      day: day({
+        lessons: [{ course: "ctm", id: "D8", content: "今天这节" }],
+        overdue: [{ course: "ctm", id: "D6", content: "之前没学", date: "2026-11-09" }],
+      }),
+      calendar: null,
+      courseToday: {
+        ctm: {
+          slug: "ctm",
+          title: "编程范式",
+          hasSchedule: true,
+          archived: false,
+          todayLesson: D8,
+          nextLesson: D6,
+          defaultLesson: D8,
+          upcoming: null,
+          plannedToday: [D8],
+          overdue: [D6],
+        },
+      },
+    });
+    const rows = card?.rows.filter((item) => item.group === "lesson") ?? [];
+    expect(rows.find((row) => row.missed !== true)?.action).toEqual({
+      kind: "study",
+      slug: "ctm",
+      lesson: "D8",
+    });
+    expect(rows.find((row) => row.missed === true)?.action).toEqual({
+      kind: "study",
+      slug: "ctm",
+      lesson: "D6",
+    });
   });
 
   it("停用的课不出今日卡的上课行", () => {
@@ -1551,6 +1591,7 @@ describe("lessonRows 取 course.today 的今天这节（#492）", () => {
           archived: true,
           todayLesson: null,
           nextLesson: null,
+          defaultLesson: null,
           upcoming: null,
           plannedToday: [],
           overdue: [],

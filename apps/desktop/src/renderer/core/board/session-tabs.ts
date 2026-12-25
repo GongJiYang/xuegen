@@ -13,7 +13,7 @@ import type { SessionRow } from "./session-list.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
 import { sessionDay } from "./session-freshness.js";
-import { nextLessonOf, todayLessonOf, type CourseTodayMap } from "./course-today.js";
+import { openLessonOf, type CourseTodayMap } from "./course-today.js";
 
 export type SessionTabKind = "control" | "course" | "other";
 
@@ -94,7 +94,7 @@ function lessonId(
   day: CycleDay | null,
   courseToday: CourseTodayMap | null,
 ): string | null {
-  const today = todayLessonOf(courseToday, slug) ?? nextLessonOf(courseToday, slug);
+  const today = openLessonOf(courseToday, slug);
   if (today !== null) return today.id;
   const pinned = row ? LESSON_ID.exec(row.title)?.[0] : undefined;
   if (pinned) return pinned;

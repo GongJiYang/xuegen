@@ -39,7 +39,7 @@ import { compareText } from "../../../shared/text-order.js";
 export type ControlCardMark = "now" | "warn" | "plan" | "faint" | "done";
 
 export type ControlCardAction =
-  | { kind: "study"; slug: string }
+  | { kind: "study"; slug: string; lesson?: string }
   | { kind: "verify"; slug: string }
   | { kind: "routineCheck"; name: string }
   | { kind: "routineUncheck"; name: string }
@@ -141,7 +141,7 @@ function lessonRow(
     mark: done ? "done" : mark,
     text,
     button: done ? card.backToLesson : card.study,
-    action: { kind: "study", slug: lesson.course },
+    action: { kind: "study", slug: lesson.course, lesson: lesson.id },
     hint: card.studyHint,
   };
 }
@@ -229,7 +229,7 @@ function missedRows(day: CycleDay): ControlCardRow[] {
           : card.missedMany(missed.name, first.id, missed.count),
       sub: missed.count === 1 ? card.missedSub(first.date) : card.missedManySub(first.date),
       button: card.study,
-      action: { kind: "study", slug: missed.course },
+      action: { kind: "study", slug: missed.course, lesson: first.id },
       hint: card.studyHint,
     });
   }

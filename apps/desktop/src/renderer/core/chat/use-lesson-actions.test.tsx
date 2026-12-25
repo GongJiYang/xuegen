@@ -39,9 +39,15 @@ function controller(messages: ChatMessage[]): ChatController {
   return { messages, send: vi.fn() } as unknown as ChatController;
 }
 
-function mount(messages: ChatMessage[], next: string | null, onWrapUp = vi.fn(), title: string | null = "离散数学") {
+function mount(
+  messages: ChatMessage[],
+  next: string | null,
+  onWrapUp = vi.fn(),
+  title: string | null = "离散数学",
+  sessionTitle: string | null = null,
+) {
   const chat = controller(messages);
-  const hook = renderHook(() => useLessonActions("ctm", chat, { next, onWrapUp, title }));
+  const hook = renderHook(() => useLessonActions("ctm", chat, { next, onWrapUp, title, sessionTitle }));
   return { chat, hook };
 }
 
@@ -103,6 +109,53 @@ describe("useLessonActions 下课", () => {
     await waitFor(() => expect(hook.result.current.error).toBe(endStrings.failed("不是 jj 仓库")));
     expect(chat.send).not.toHaveBeenCalled();
     expect(endResultFor(RESULT.heading)).toBeNull();
+  });
+
+  it("sends the lesson named in the opening message (今天这节)", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: RESULT });
+    const opening = user("开始今天的 CTM，今天这节：D8（2026-12-15）。开场要补的事：x");
+    const { hook } = mount([opening, answer()], null);
+
+    act(() => hook.result.current.actions[0]?.run());
+    await waitFor(() => expect(clientMock.data).toHaveBeenCalledTimes(1));
+
+    expect(clientMock.data).toHaveBeenCalledWith({
+      kind: "course.end",
+      slug: "ctm",
+      today: "2026-12-14",
+      lesson: "D8",
+    });
+  });
+
+  it("sends the lesson named in a resume opening message (从 D6 开始)", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: RESULT });
+    const opening = user("继续 CTM，从 D6（2026-12-10） 开始。开场要补的事：x");
+    const { hook } = mount([opening, answer()], null);
+
+    act(() => hook.result.current.actions[0]?.run());
+    await waitFor(() => expect(clientMock.data).toHaveBeenCalledTimes(1));
+
+    expect(clientMock.data).toHaveBeenCalledWith({
+      kind: "course.end",
+      slug: "ctm",
+      today: "2026-12-14",
+      lesson: "D6",
+    });
+  });
+
+  it("falls back to the session title when the opening message has no lesson", async () => {
+    clientMock.data.mockResolvedValue({ ok: true, data: RESULT });
+    const { hook } = mount([user("开始今天的 CTM，下次起点：2.1"), answer()], null, vi.fn(), "CTM", "离散 D6");
+
+    act(() => hook.result.current.actions[0]?.run());
+    await waitFor(() => expect(clientMock.data).toHaveBeenCalledTimes(1));
+
+    expect(clientMock.data).toHaveBeenCalledWith({
+      kind: "course.end",
+      slug: "ctm",
+      today: "2026-12-14",
+      lesson: "D6",
+    });
   });
 
   it("ignores a second click while the record is being written", async () => {

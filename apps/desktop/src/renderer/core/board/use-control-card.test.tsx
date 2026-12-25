@@ -117,6 +117,33 @@ describe("useControlCard", () => {
     vi.useRealTimers();
   });
 
+  it("点上课行把那一节的编号交给 onStudy", async () => {
+    const onStudy = vi.fn();
+    const base = input({ onStudy });
+    render(
+      <Harness
+        props={{
+          ...base,
+          today: resource(
+            {
+              ...day(),
+              names: { ctm: "CTM" },
+              roles: { ctm: "main" },
+              lessons: [{ course: "ctm", id: "D8", content: "今天这节" }],
+              overdue: [{ course: "ctm", id: "D6", content: "之前没学", date: "2026-11-09" }],
+            },
+          ),
+        }}
+      />,
+    );
+    await act(async () => {});
+    const rows = captured?.view.rows.filter((entry) => entry.action?.kind === "study") ?? [];
+    act(() => captured?.onAction(rows[0]!));
+    act(() => captured?.onAction(rows[1]!));
+    expect(onStudy).toHaveBeenNthCalledWith(1, "ctm", "D8");
+    expect(onStudy).toHaveBeenNthCalledWith(2, "ctm", "D6");
+  });
+
   it("点每日必做的一行调用 routine.edit(check, name)", async () => {
     const edit = vi.fn();
     const base = input();

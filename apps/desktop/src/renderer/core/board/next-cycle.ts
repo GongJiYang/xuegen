@@ -38,7 +38,7 @@ export function nextCycleBanner(overview: CycleOverview | null): NextCycleBanner
   if (daysBetween(overview.date, cycle.plannedEnd) > 6) return null;
   const text =
     cycle.delayDays > 0
-      ? strings.nextCycle.bannerLate(cycle.cycle, cycle.next.cycle, cycle.delayDays)
+      ? strings.nextCycle.bannerLate(cycle.cycle, cycle.next.cycle, cycle.end)
       : strings.nextCycle.banner(cycle.cycle, cycle.next.cycle);
   return { text, cycle: cycle.cycle, next: cycle.next.cycle };
 }

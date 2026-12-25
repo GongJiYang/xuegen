@@ -3260,6 +3260,9 @@
 [data-skin="bear"] .bear-pb-it.is-rest {
   color: var(--gray-11);
 }
+[data-skin="bear"] .bear-pb-it.is-missed {
+  color: var(--gray-11);
+}
 /* 今天 Anki 格的「打开 →」：与今日卡 Anki 行同一个动作（设计稿 `.p2-link`）。 */
 [data-skin="bear"] .bear-pb-link {
   margin-left: auto;
@@ -3276,6 +3279,9 @@
   color: var(--accent-11);
 }
 [data-skin="bear"] .bear-pb-mark.is-moved {
+  color: var(--gray-11);
+}
+[data-skin="bear"] .bear-pb-mark.is-missed {
   color: var(--gray-11);
 }
 [data-skin="bear"] .bear-pb-mark.is-plain {
@@ -3301,6 +3307,9 @@
   font-weight: 500;
   font-size: var(--fs-3);
   line-height: var(--lh-3);
+}
+[data-skin="bear"] .bear-pb-rows li.is-missed {
+  color: var(--gray-11);
 }
 
 /* 月视图 */
@@ -3343,6 +3352,7 @@
   text-overflow: ellipsis;
 }
 [data-skin="bear"] .bear-pb-mc em.is-guide,
+[data-skin="bear"] .bear-pb-mc em.is-missed,
 [data-skin="bear"] .bear-pb-mc em.is-type {
   color: var(--gray-11);
 }

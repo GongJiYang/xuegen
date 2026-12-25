@@ -26,8 +26,8 @@ export interface ControlPlanbookInput {
   calendar: ReturnType<typeof useCalendar>;
   cards: CardsResource;
   subjects: BoardResource<SubjectsOverview>;
-  /** Start today's lesson of the named course. */
-  studyCourse(slug: string): void;
+  /** Start today's lesson (or the named lesson) of the named course. */
+  studyCourse(slug: string, lesson?: string): void;
   /** `handleStartSession`: send `text` in the course's own session. */
   startSession(slug: string, text: string): void;
   openTool(tool: ToolId): void;

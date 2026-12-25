@@ -148,7 +148,7 @@ export function App() {
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
     () => setFocusRequest((value) => value + 1), agentReady, cycle.today.state.status === "loading", handoff.handoff);
-  const studyCourse = (slug: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course); };
+  const studyCourse = (slug: string, lesson?: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course, lesson); };
   const [focusMode, setFocusMode] = useState(false);
   const stopFocus = useCallback(() => setFocusMode(false), []);
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
@@ -208,7 +208,7 @@ export function App() {
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
   const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
-  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse) });
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), sessionTitle: sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the

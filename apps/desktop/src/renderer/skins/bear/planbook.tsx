@@ -18,14 +18,14 @@ import type { PlanMarks } from "../../core/board/plan-diff.js";
 import { strings } from "../../core/strings.js";
 
 // `warn` is a block or lesson moved past its day: a quiet ↷, not a warning (panel v2).
-const MARK: Record<PlanMark, string> = { done: "✓", now: "●", plan: "○", warn: "↷" };
+const MARK: Record<PlanMark, string> = { done: "✓", now: "●", plan: "○", missed: "○", warn: "↷" };
 /** 阅读 lanes are ticked, so their not-yet-done items show an empty box. */
 const READ_LANES: PlanLane[] = ["after", "guide", "self"];
 const LANES: PlanLane[] = ["main", "after", "guide", "self"];
 const VIEWS: PlanView[] = ["day", "week", "month"];
 
 function Mark({ mark, lane }: { mark: PlanMark; lane?: PlanLane }) {
-  const tone = mark === "done" ? "done" : mark === "now" ? "now" : mark === "warn" ? "moved" : "plain";
+  const tone = mark === "done" ? "done" : mark === "now" ? "now" : mark === "missed" ? "missed" : mark === "warn" ? "moved" : "plain";
   const glyph = mark === "plan" && lane !== undefined && READ_LANES.includes(lane) ? "☐" : MARK[mark];
   return <span className={`bear-pb-mark is-${tone}`}>{glyph}</span>;
 }
@@ -69,7 +69,7 @@ function WeekView({
       </div>
       {week.overdue.map((row) => (
         <p key={row.course} className="bear-pb-overdue">
-          <Mark mark="warn" />
+          <Mark mark="missed" />
           {strings.planbook.overdueRow(row.name, row.count)}
         </p>
       ))}
@@ -113,7 +113,7 @@ function WeekView({
                     return (
                       <span
                         key={index}
-                        className={`bear-pb-it is-${item.mark === "now" ? "now" : item.mark === "done" ? "done" : "plain"}${note !== undefined ? " is-changed" : item.from !== undefined ? " is-from" : ""}`}
+                        className={`bear-pb-it is-${item.mark === "now" ? "now" : item.mark === "done" ? "done" : item.mark === "missed" ? "missed" : "plain"}${note !== undefined ? " is-changed" : item.from !== undefined ? " is-from" : ""}`}
                         title={item.text}
                       >
                         <Mark mark={item.mark} lane={item.lane} />
@@ -208,7 +208,7 @@ function DayView({
           <>
             <ul className="bear-pb-rows">
               {day.items.map((item, index) => (
-                <li key={index} className={item.mark === "now" ? "is-now" : undefined}>
+                <li key={index} className={item.mark === "now" ? "is-now" : item.mark === "missed" ? "is-missed" : undefined}>
                   <Mark mark={item.mark} lane={item.lane} />
                   <span>
                     {strings.planbook.lanePrefix(item.lane)}
@@ -264,7 +264,7 @@ function MonthView({
               {main !== undefined && (
                 <em
                   className={
-                    marks?.at[`${day.date}|${main.slug ?? ""}|${main.id ?? ""}`] ? "is-changed" : undefined
+                    marks?.at[`${day.date}|${main.slug ?? ""}|${main.id ?? ""}`] ? "is-changed" : main.mark === "missed" ? "is-missed" : undefined
                   }
                 >
                   {main.short}

@@ -57,7 +57,7 @@ export function courseIntroLines(card: CourseIntro): CourseIntroLines {
 /**
  * Summarise a course for the opening card.
  *
- * `next` 取 `course.today` 的今天这节 / 下一节（#492）；没有这份数据时才用课程页
+ * `next` 取 `course.today` 的默认那节（#562）；没有这份数据时才用课程页
  * `Next Session` 的文字。
  */
 export function courseIntro(course: CourseSummary, next: CourseTodayLesson | null = null): CourseIntro {

@@ -98,7 +98,7 @@ export interface CourseSessionActions {
   /** The local card shown while the agent reads the course file, or null. */
   intro: CourseIntroState | null;
   /** 「开始学习」/「回到这门课」: the day's first click starts today's lesson in a fresh session; later clicks switch back. */
-  handleStudy(course: CourseSummary): void;
+  handleStudy(course: CourseSummary, lessonId?: string): void;
   /** 「继续学习」/「回到这门课」: resume the most recent course the same way. */
   handleResume(): void;
   openCourseTab(slug: string): void;

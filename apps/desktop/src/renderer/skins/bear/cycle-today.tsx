@@ -151,7 +151,7 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
             <li key={`${row.name}-${row.id}`} className="is-warn">
               <span className="bear-cy-mark">!</span>
               <span className="bear-cy-text">{strings.cycle.missed(row.name, row.id)}</span>
-              <span className="bear-cy-meta">{strings.cycle.missedNote}</span>
+              <span className="bear-cy-meta">{strings.cycle.missedNote(row.first)}</span>
             </li>
           ))}
         </ul>

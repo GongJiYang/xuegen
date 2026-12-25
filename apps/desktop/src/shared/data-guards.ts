@@ -292,7 +292,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
         typeof value.slug === "string" &&
         /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
         typeof value.today === "string" &&
-        isIsoDate(value.today)
+        isIsoDate(value.today) && (value.lesson === undefined || (typeof value.lesson === "string" && value.lesson.trim().length > 0 && value.lesson.length <= 100 && !/[\r\n]/.test(value.lesson)))
       );
     case "course.compactPreview":
     case "course.compactApply":

@@ -192,7 +192,7 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
     case "course.resume":
       return courseStopRun(vault.vault, own.kind === "course.stop" ? "stop" : "resume", own.slug, today);
     case "course.end":
-      return courseEndRun(vault.vault, own.slug, own.today);
+      return courseEndRun(vault.vault, own.slug, own.today, own.lesson);
     case "prefs.remove":
       return prefsRemoveRun(vault.vault, own.subject, own.text);
     case "wiki.read":

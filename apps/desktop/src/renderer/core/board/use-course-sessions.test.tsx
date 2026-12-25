@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
 import { DEFAULT_DESKTOP_SETTINGS, type ChatMessage, type DesktopSettings } from "@shared/protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
+import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 import type { ChatController } from "../chat/useChat.js";
 import { studyPrompt, type ResumePoint } from "../today.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
@@ -93,6 +94,7 @@ function Harness({
   resume = null,
   activeCourse = null,
   requestFocus = () => undefined,
+  courseToday = null,
 }: {
   controller: ChatController;
   courses: CoursesResource;
@@ -102,6 +104,7 @@ function Harness({
   resume?: ResumePoint | null;
   activeCourse?: string | null;
   requestFocus?: () => void;
+  courseToday?: Readonly<Record<string, CourseToday>> | null;
 }) {
   const current = useCourseSessions(
     controller,
@@ -112,6 +115,7 @@ function Harness({
     activeCourse,
     setActiveCourse,
     requestFocus,
+    courseToday ?? null,
   );
   useEffect(() => {
     actions = current;
@@ -316,6 +320,70 @@ describe("useCourseSessions — opening card", () => {
     expect(controller.sendCommand).not.toHaveBeenCalled();
     expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(studyCourse), "/home/sessions/new.jsonl");
     expect(actions?.intro?.start?.label).toBe("开始上课");
+  });
+
+  it("opens the lesson named by the row and falls back to defaultLesson otherwise", async () => {
+    const D6: CourseTodayLesson = {
+      id: "D6",
+      date: "2026-12-10",
+      plannedDate: "2026-12-10",
+      kind: "new",
+      content: "第 6 课",
+      material: "书",
+      doneWhen: "能复述",
+      done: false,
+    };
+    const D8: CourseTodayLesson = { ...D6, id: "D8", date: "2026-12-15", plannedDate: "2026-12-15", content: "第 8 课" };
+    const D5: CourseTodayLesson = { ...D6, id: "D5", date: "2026-12-09", plannedDate: "2026-12-09", content: "第 5 课" };
+    const map = {
+      ctm: {
+        slug: "ctm",
+        title: "CTM 7 周",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: D8,
+        nextLesson: D6,
+        defaultLesson: D8,
+        upcoming: null,
+        plannedToday: [D8],
+        overdue: [D6],
+      },
+    };
+    const controller = fakeController("/home/sessions/new.jsonl");
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([studyCourse])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        courseToday={map}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(studyCourse, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.setPreface).toHaveBeenLastCalledWith(studyPrompt(studyCourse, D6), "/home/sessions/new.jsonl");
+
+    const partialController = fakeController("/home/sessions/partial.jsonl");
+    render(
+      <Harness
+        controller={partialController}
+        courses={readyCourses([studyCourse])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        courseToday={{ ctm: { ...map.ctm, nextLesson: D5, defaultLesson: D5, overdue: [D5, D6] } }}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(studyCourse);
+      await Promise.resolve();
+    });
+    expect(partialController.setPreface).toHaveBeenLastCalledWith(
+      studyPrompt(studyCourse, D5),
+      "/home/sessions/partial.jsonl",
+    );
   });
 
   it("clears the card when no course is active any more", async () => {

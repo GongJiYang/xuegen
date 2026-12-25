@@ -3,8 +3,9 @@ import type { CourseEndResult } from "../../shared/course-end.js";
 import { resolveWorkspace } from "../../agent/environment.js";
 import { runScript, withToday } from "./scripts.js";
 
-export function courseEndArgs(vault: string, slug: string, today: string, workspace: string): string[] {
-  return withToday(["end", vault, slug, "--workspace", workspace, "--json"], today);
+export function courseEndArgs(vault: string, slug: string, today: string, workspace: string, lesson?: string): string[] {
+  const args = ["end", vault, slug, "--workspace", workspace, ...(lesson === undefined ? [] : ["--lesson", lesson]), "--json"];
+  return withToday(args, today);
 }
 
 export function courseEndOf(data: unknown, slug: string): CourseEndResult {
@@ -25,10 +26,10 @@ export function courseEndOf(data: unknown, slug: string): CourseEndResult {
   };
 }
 
-export async function courseEndRun(vault: string, slug: string, today: string): Promise<DataResponse> {
+export async function courseEndRun(vault: string, slug: string, today: string, lesson?: string): Promise<DataResponse> {
   const result = await runScript(
     "course/course-close.mjs",
-    courseEndArgs(vault, slug, today, resolveWorkspace()),
+    courseEndArgs(vault, slug, today, resolveWorkspace(), lesson),
   );
   return result.ok ? { ok: true, data: courseEndOf(result.data, slug) } : result;
 }

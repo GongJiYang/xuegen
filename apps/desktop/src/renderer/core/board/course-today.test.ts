@@ -12,7 +12,7 @@ import {
   courseTodayBySlug,
   doneTodayOf,
   lessonLineOf,
-  nextLessonOf,
+  openLessonOf,
   shortTopic,
   todayLessonOf,
 } from "./course-today.js";
@@ -44,6 +44,7 @@ const course = (overrides: Partial<CourseToday> & { slug: string; title: string 
   archived: false,
   todayLesson: null,
   nextLesson: null,
+  defaultLesson: overrides.todayLesson ?? overrides.nextLesson ?? null,
   upcoming: null,
   plannedToday: [],
   overdue: [],
@@ -86,16 +87,34 @@ function day(overrides: Partial<CycleDay> = {}): CycleDay {
 }
 
 describe("course-today 读取", () => {
-  it("按 slug 取今天这节 / 下一节；停用课一律不给课次", () => {
+  it("按 slug 取今天这节；停用课一律不给课次", () => {
     const map = courseTodayBySlug([
       course({ slug: "ctm", title: "编程范式", todayLesson: lesson("L3", TODAY), nextLesson: lesson("L3", TODAY) }),
       course({ slug: "old", title: "停用课", archived: true, nextLesson: lesson("D1", TODAY) }),
     ]);
     expect(todayLessonOf(map, "ctm")?.id).toBe("L3");
-    expect(nextLessonOf(map, "ctm")?.id).toBe("L3");
+    expect(openLessonOf(map, "ctm")?.id).toBe("L3");
     expect(todayLessonOf(map, "old")).toBeNull();
-    expect(nextLessonOf(map, "old")).toBeNull();
-    expect(nextLessonOf(map, "missing")).toBeNull();
+    expect(openLessonOf(map, "old")).toBeNull();
+    expect(openLessonOf(map, "missing")).toBeNull();
+  });
+
+  it("默认开哪节取 defaultLesson：讲了一半的那节优先于今天排的那节", () => {
+    const partial = lesson("D5", "2026-12-10");
+    const map = courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        todayLesson: lesson("D8", TODAY),
+        nextLesson: partial,
+        defaultLesson: partial,
+      }),
+      course({ slug: "old", title: "停用课", archived: true, defaultLesson: lesson("D1", TODAY) }),
+    ]);
+    expect(openLessonOf(map, "ctm")?.id).toBe("D5");
+    expect(todayLessonOf(map, "ctm")?.id).toBe("D8");
+    expect(openLessonOf(map, "old")).toBeNull();
+    expect(openLessonOf(null, "ctm")).toBeNull();
   });
 
   it("今天排的已学完：doneTodayOf 给那一节", () => {
@@ -253,7 +272,7 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     const subjectNext = view.courses[0]?.next?.id ?? null;
     const ahead = aheadLesson(view.courses[0]!, TODAY);
 
-    const prompt = studyPrompt(courses[0]!, nextLessonOf(open, "ctm"));
+    const prompt = studyPrompt(courses[0]!, openLessonOf(open, "ctm"));
     expect(prompt).toContain("L3");
 
     expect(sidebarId).toBe("L3");
@@ -282,7 +301,7 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     } as unknown as CycleOverview;
     expect(rows[0]?.line?.topic).toBe("下一节 D6 12-17");
     expect(courseCards(overview, TODAY, map)[0]?.next?.text.startsWith("D6")).toBe(true);
-    expect(studyPrompt(courses[0]!, nextLessonOf(map, "ctm"))).toContain("D6");
+    expect(studyPrompt(courses[0]!, openLessonOf(map, "ctm"))).toContain("D6");
   });
 
   it("科目页：今天这节就是下一节时不出「多学这节」", () => {

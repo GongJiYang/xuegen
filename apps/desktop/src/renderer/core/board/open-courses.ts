@@ -11,7 +11,7 @@
 import type { CourseSummary, CycleDay } from "@shared/data-protocol.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
-import { lessonLineOf, type CourseLessonLine, type CourseTodayMap } from "./course-today.js";
+import { lessonLineOf, openLessonOf, type CourseLessonLine, type CourseTodayMap } from "./course-today.js";
 
 /** One 「开一门课」 row: the course, its label, and the lesson line under it. */
 export interface OpenCourseRow {
@@ -72,7 +72,7 @@ export function openCourses(
 
   function rowOf(slug: string, label: string, group: OpenCourseRow["group"], sub: string | null, topic: string | null): OpenCourseRow {
     const line = courseToday === null ? null : lessonLineOf(courseToday, slug, tomorrowDate);
-    const next = courseToday?.[slug]?.nextLesson ?? null;
+    const next = openLessonOf(courseToday, slug);
     const tomorrowRow =
       line === null
         ? topic === null

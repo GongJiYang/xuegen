@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as client from "../client.js";
 import { todayKey } from "../today.js";
+import { courseTodayBySlug, openLessonOf } from "../board/course-today.js";
 
 interface NextLessonState {
   slug: string;
@@ -19,8 +20,8 @@ export function useNextLesson(slug: string | null, closed: number): string | nul
       .data({ kind: "course.today", today: todayKey() })
       .then((result) => {
         if (!live) return;
-        const course = result.ok ? result.data.find((item) => item.slug === slug) : undefined;
-        setState({ slug, closed, next: course?.nextLesson?.id ?? null });
+        const map = courseTodayBySlug(result.ok ? result.data : null);
+        setState({ slug, closed, next: openLessonOf(map, slug)?.id ?? null });
       });
     return () => {
       live = false;

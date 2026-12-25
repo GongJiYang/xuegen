@@ -661,7 +661,32 @@ describe("buildWeek", () => {
     });
     const week = buildWeek(missed);
     expect(week.overdue).toEqual([{ course: "discrete-math", name: "离散", count: 2 }]);
-    expect(laneItems(dayOf(week, "2026-11-09"), "main")[0]?.mark).toBe("warn");
+    const item = laneItems(dayOf(week, "2026-11-09"), "main")[0];
+    expect(item?.mark).toBe("missed");
+    expect(item?.text).toContain("没学");
+    expect(item?.short).toContain("没学");
+  });
+
+  it("换课次编号 L2、第3讲：过去没学的同样标 missed 并写没学", () => {
+    const missed = input({
+      cycleMonths: [
+        {
+          ...NOV,
+          lessons: {
+            ...NOV.lessons,
+            "2026-11-09": [{ course: "discrete-math", id: "L2", content: "第二讲" }],
+            "2026-11-10": [{ course: "ctm", id: "第3讲", content: "第三讲" }],
+          },
+        },
+      ],
+    });
+    const week = buildWeek(missed);
+    const l2 = laneItems(dayOf(week, "2026-11-09"), "main")[0];
+    const third = laneItems(dayOf(week, "2026-11-10"), "main")[0];
+    expect(l2).toMatchObject({ mark: "missed", short: "离散 L2 没学" });
+    expect(l2?.text).toContain("没学");
+    expect(third).toMatchObject({ mark: "missed", short: "CTM 第3讲 没学" });
+    expect(third?.text).toContain("没学");
   });
 
   it("基准夹具没有没学的课 → overdue 为空", () => {

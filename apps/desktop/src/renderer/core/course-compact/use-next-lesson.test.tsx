@@ -26,6 +26,7 @@ const COURSES: CourseToday[] = [
     archived: false,
     todayLesson: null,
     nextLesson: lesson("D6", "2026-11-19"),
+    defaultLesson: lesson("D6", "2026-11-19"),
     upcoming: lesson("D7", "2026-11-24"),
     plannedToday: [],
     overdue: [],
@@ -64,10 +65,19 @@ describe("useNextLesson", () => {
     });
   });
 
-  it("returns null when the course is not in the answer or has no next lesson", async () => {
+  it("uses the default lesson even when nextLesson differs", async () => {
     clientMock.data.mockResolvedValue({
       ok: true,
-      data: [{ ...COURSES[0]!, nextLesson: null }],
+      data: [{ ...COURSES[0]!, nextLesson: lesson("D9", "2026-12-01"), defaultLesson: lesson("D5", "2026-11-18") }],
+    });
+    render(<Harness slug="discrete-math" closed={1} />);
+    await waitFor(() => expect(latest).toBe("D5"));
+  });
+
+  it("returns null when the course is not in the answer or has no default lesson", async () => {
+    clientMock.data.mockResolvedValue({
+      ok: true,
+      data: [{ ...COURSES[0]!, nextLesson: null, defaultLesson: null }],
     });
     render(<Harness slug="discrete-math" closed={1} />);
     await waitFor(() => expect(latest).toBeNull());

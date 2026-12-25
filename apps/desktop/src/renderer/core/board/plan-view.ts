@@ -10,7 +10,7 @@
 import type { CourseRole, CycleMonth, CycleOverview } from "@shared/data-protocol.js";
 import type { CyclePlacement } from "./course-prompts.js";
 import { strings } from "../strings.js";
-import type { CourseTodayMap } from "./course-today.js";
+import { openLessonOf, type CourseTodayMap } from "./course-today.js";
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -162,14 +162,15 @@ export function courseCards(
   courseToday: CourseTodayMap | null = null,
 ): CourseCard[] {
   return overview.courses.map((course) => {
-    // 下一节与侧栏同一份（`course.today` 的 nextLesson）；没有这门课的数据时照总进度自己的。
+    // 下一节与侧栏同一份（`course.today` 的默认那节）；没有这门课的数据时照总进度自己的。
     const passed = courseToday?.[course.slug];
+    const open = passed === undefined ? null : openLessonOf(courseToday, course.slug);
     const next =
       passed === undefined
         ? course.next
-        : passed.nextLesson === null
+        : open === null
           ? null
-          : { id: passed.nextLesson.id, date: passed.nextLesson.date, content: passed.nextLesson.content };
+          : { id: open.id, date: open.date, content: open.content };
     const mark: CourseCard["mark"] =
       course.total > 0 && course.done === course.total ? "done" : next && next.date < today ? "warn" : "now";
     const when = !next

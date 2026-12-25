@@ -39,7 +39,7 @@ import {
   UserMessage,
 } from "./messages.js";
 
-const PLANBOOK_MARK: Record<PlanMark, string> = { done: "✓", now: "●", plan: "○", warn: "!" };
+const PLANBOOK_MARK: Record<PlanMark, string> = { done: "✓", now: "●", plan: "○", missed: "○", warn: "↷" };
 const PLANBOOK_VIEWS: PlanView[] = ["day", "week", "month"];
 
 /** The 总控 面板 as plain sections: each block is a list, no layout (bare only compiles). */

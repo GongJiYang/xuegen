@@ -1,11 +1,11 @@
-/** 今天这节 / 下一节：`course-today.mjs --vault` 的协议类型。 */
+/** 今天这节 / 下一节 / 默认那节：`course-today.mjs --vault` 的协议类型。 */
 
-/** One schedule row as `lessonToday` reports it: projected `date`, original `plannedDate`. */
+/** One schedule row as `lessonToday` reports it: the schedule `date`, original `plannedDate`. */
 export interface CourseTodayLesson {
   id: string;
-  /** 顺延后的日期（今天及以前不挪，逾期没学的往后挪）。 */
+  /** 排期表上的日期（没学的留在原来那天）。 */
   date: string;
-  /** 课程页排期表上的原排日。 */
+  /** 原排日（与 `date` 相同，保留旧字段名）。 */
   plannedDate: string;
   kind: "new" | "review" | "flex";
   content: string;
@@ -24,7 +24,7 @@ export interface CourseTodayWeek {
   cycleWeek: number | null;
 }
 
-/** One course's 今天这节 / 下一节, from `course-today.mjs --vault --json`. */
+/** One course's 今天这节 / 下一节 / 默认那节, from `course-today.mjs --vault --json`. */
 export interface CourseToday {
   slug: string;
   title: string;
@@ -32,10 +32,12 @@ export interface CourseToday {
   hasSchedule: boolean;
   /** Key Facts 写了「状态：停用」；停用课不给课次，界面也不列它。 */
   archived: boolean;
-  /** 今天这节：下一节已到期（`date <= today`）才是它，否则 null。 */
+  /** 今天这节：原排今天且没学的新课，否则 null。 */
   todayLesson: CourseTodayLesson | null;
-  /** 下一节：最早一节没学的新课（今天该学的在内）；全学完为 null。 */
+  /** 下一节：最早一节没学的新课（讲了一半的优先；今天该学的在内）；全学完为 null。 */
   nextLesson: CourseTodayLesson | null;
+  /** 默认开哪节：讲了一半的 → 今天这节 → 下一节 → null。 */
+  defaultLesson: CourseTodayLesson | null;
   /** 下一节之后那节，冒烟用（下课卡「下一节」取 nextLesson，不用它）。 */
   upcoming: CourseTodayLesson | null;
   /** 原排落在今天的课次（含已完成，`done` 区分）。 */

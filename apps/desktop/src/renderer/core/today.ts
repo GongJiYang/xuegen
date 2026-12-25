@@ -151,11 +151,11 @@ export function courseFileHint(course: Pick<CourseSummary, "slug" | "file">): st
 }
 
 /**
- * 课次与日期只由 `course.today` 给（`todayLesson ?? nextLesson`，#492）；课程页
+ * 课次与日期只由 `course.today` 给（默认那节用 `openLessonOf`，#562）；课程页
  * `Next Session` 的文字降级成「开场要补的事」，不再当课次来源。
  */
 function lessonPart(next: CourseTodayLesson | null, fallback: string | null): string {
-  if (next !== null) return `${next.id}（${next.date}）`;
+  if (next !== null) return next.date === "" ? next.id : `${next.id}（${next.date}）`;
   return fallback ?? "";
 }
 

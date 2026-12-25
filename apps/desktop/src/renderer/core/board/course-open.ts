@@ -10,7 +10,7 @@ import type { CourseSummary } from "@shared/data-protocol.js";
 import type { ResumePoint } from "../today.js";
 import { resumePrompt, studyPrompt } from "../today.js";
 import { courseIntro } from "./course-intro.js";
-import { nextLessonOf, todayLessonOf, type CourseTodayMap } from "./course-today.js";
+import { lessonByIdOf, openLessonOf, type CourseTodayMap } from "./course-today.js";
 import type { CoursesResource } from "./use-courses.js";
 
 export interface CourseOpenerInput {
@@ -22,7 +22,7 @@ export interface CourseOpenerInput {
 }
 
 export interface CourseOpeners {
-  handleStudy(course: CourseSummary): void;
+  handleStudy(course: CourseSummary, lessonId?: string): void;
   handleResume(): void;
   openCourseTab(slug: string): void;
 }
@@ -31,8 +31,20 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
   const { openCourse, switchOnly, courses, resume, courseToday } = input;
 
   const handleStudy = useCallback(
-    (course: CourseSummary) => {
-      const next = todayLessonOf(courseToday, course.slug) ?? nextLessonOf(courseToday, course.slug);
+    (course: CourseSummary, lessonId?: string) => {
+      const next =
+        lessonId === undefined
+          ? openLessonOf(courseToday, course.slug)
+          : (lessonByIdOf(courseToday, course.slug, lessonId) ?? {
+              id: lessonId,
+              date: "",
+              plannedDate: "",
+              kind: "new" as const,
+              content: "",
+              material: "",
+              doneWhen: "",
+              done: false,
+            });
       openCourse(course.slug, studyPrompt(course, next), courseIntro(course, next));
     },
     [openCourse, courseToday],
@@ -40,7 +52,7 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
 
   const handleResume = useCallback(() => {
     if (resume === null) return;
-    const next = todayLessonOf(courseToday, resume.course.slug) ?? nextLessonOf(courseToday, resume.course.slug);
+    const next = openLessonOf(courseToday, resume.course.slug);
     openCourse(resume.course.slug, resumePrompt(resume, next), courseIntro(resume.course, next));
   }, [openCourse, resume, courseToday]);
 
@@ -52,7 +64,7 @@ export function useCourseOpeners(input: CourseOpenerInput): CourseOpeners {
         switchOnly(slug, null, null);
         return;
       }
-      const next = todayLessonOf(courseToday, slug) ?? nextLessonOf(courseToday, slug);
+      const next = openLessonOf(courseToday, slug);
       openCourse(slug, studyPrompt(course, next), courseIntro(course, next));
     },
     [courses.state, openCourse, switchOnly, courseToday],
