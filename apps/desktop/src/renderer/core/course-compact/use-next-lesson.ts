@@ -11,7 +11,7 @@ interface NextLessonState {
 }
 
 /** 收课后「接着学 Dn →」要的下一节：只在这门课收过课以后去问 `course.today`（#492，与侧栏同一份）。 */
-export function useNextLesson(slug: string | null, closed: number): NextLesson | null {
+export function useNextLesson(slug: string | null, closed: number): NextLesson | null | undefined {
   const [state, setState] = useState<NextLessonState | null>(null);
 
   useEffect(() => {
@@ -34,6 +34,6 @@ export function useNextLesson(slug: string | null, closed: number): NextLesson |
     };
   }, [slug, closed]);
 
-  if (slug === null || closed === 0) return null;
-  return state !== null && state.slug === slug && state.closed === closed ? state.next : null;
+  if (slug === null || closed === 0) return undefined;
+  return state !== null && state.slug === slug && state.closed === closed ? state.next : undefined;
 }

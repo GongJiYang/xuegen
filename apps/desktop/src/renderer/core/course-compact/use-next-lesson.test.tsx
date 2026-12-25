@@ -33,7 +33,7 @@ const COURSES: CourseToday[] = [
   },
 ];
 
-let latest: { id: string; date: string } | null | "unset" = "unset";
+let latest: { id: string; date: string } | null | undefined | "unset" = "unset";
 
 function Harness({ slug, closed }: { slug: string | null; closed: number }) {
   const next = useNextLesson(slug, closed);
@@ -52,7 +52,7 @@ beforeEach(() => {
 describe("useNextLesson", () => {
   it("does not ask before the course has been closed", () => {
     render(<Harness slug="discrete-math" closed={0} />);
-    expect(latest).toBeNull();
+    expect(latest).toBeUndefined();
     expect(clientMock.data).not.toHaveBeenCalled();
   });
 
@@ -81,6 +81,13 @@ describe("useNextLesson", () => {
     });
     render(<Harness slug="discrete-math" closed={1} />);
     await waitFor(() => expect(latest).toBeNull());
+  });
+
+  it("还没问到结果时给 undefined，和「没有下一节」的 null 分开", async () => {
+    clientMock.data.mockReturnValue(new Promise(() => {}));
+    render(<Harness slug="discrete-math" closed={1} />);
+    await waitFor(() => expect(clientMock.data).toHaveBeenCalled());
+    expect(latest).toBeUndefined();
   });
 
   it("asks again when another close happens", async () => {
