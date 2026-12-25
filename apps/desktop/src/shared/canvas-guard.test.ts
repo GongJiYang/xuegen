@@ -31,6 +31,7 @@ describe("isDataRequest — canvas.*", () => {
       { setEdges: [{ id: "e", label: "改", xuegen: { by: "user" } }] },
       { setEdges: [{ id: "e", color: null }] },
       { removeEdges: ["e"] },
+      { plugins: { teach: false, ask: null } },
     ];
     const valid: unknown[] = [
       { kind: "canvas.list" },
@@ -119,6 +120,21 @@ describe("isDataRequest — canvas.*", () => {
         kind: "canvas.patch",
         id: "ok",
         patch: { setEdges: [{ id: "e", xuegen: { by: "ai" }, unknown: 1 }] },
+      },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: "no" } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: null } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: { Teach: false } } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: { bad_key: false } } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: { "": false } } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: { ["a".repeat(41)]: false } } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: { teach: "no" } } },
+      { kind: "canvas.patch", id: "ok", patch: { plugins: { teach: 1 } } },
+      {
+        kind: "canvas.patch",
+        id: "ok",
+        patch: {
+          plugins: Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`p${i}`, true])),
+        },
       },
     ];
     for (const request of invalid) {

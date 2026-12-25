@@ -10,6 +10,8 @@ iA Writer / Bear 方向：只有一栏正文，侧栏收进右侧抽屉。设计
 - `body-scale.ts`：字号档位 `[0.875, 1, 1.125, 1.25, 1.5]`（基准 16px）与最近档吸附。
 - `content.tsx` / `hast-react.ts`：内容节点渲染（HAST → React）。Mermaid 图外面是 `bear-dgm` 卡片（类型、放大、存进概念页）；渲染与放大弹框在 `diagram-canvas.tsx` / `diagram-dialog.tsx`。
 - `canvas-page*.ts(x)` / `material-node.tsx` / `material-sections.tsx` / `material-dialogs.tsx` / `canvas-material-*.ts(x)` / `canvas-lesson-node.tsx` / `canvas-answer-node.tsx` / `canvas-ask-box.tsx` / `canvas-selection-bar.tsx` / `canvas-think-answer.tsx`：画布页（笔记、资料卡与小节行、讲解卡与回答卡、答想一想、底部提问、选区浮条、回到原处、放资料菜单 / 拖放 / 弹框 / 占位卡、选中浮上 / 摊开一摞 / 整理与撤销过渡、画布讲课请求与卡片高度写回）。
+- `canvas-page-teach-plugins.ts`：把 `useCanvasPlugin` 的讲课 / 连线开关接到画布讲课 hook（关着时 `ahead` 传 false、`setTeachAhead` 同步已有请求、回复后 `prepare` 只看 `ahead`、按 `canLink` 决定发不发连线）。
+- `canvas-plugins-menu.tsx`：右上角「插件」按钮与弹出卡（四个插件开关、只用画布、恢复默认、流程与设定关着 autoLink 时自动连线显示成关并禁用、Esc 关面板焦点回按钮），行是普通可点行、开关是带 `aria-checked` 的 `.bear-switch` 按钮，开关只写画布的 `xuegen.plugins`；各功能用 `core/canvas/plugins-context.ts` 的 `useCanvasPlugin` 听开关。
 - `canvas-card-link.tsx` / `canvas-link-why.tsx` / `canvas-page-links.ts` / `canvas-page-node-cache.ts`：学根自己连线的界面：卡片标题栏小标、理由小卡与去看 / 删除撤销、连线到达重读与淡入、连线选择来源、卡片 props 复用缓存。
 - `canvas-find-card.tsx` / `canvas-find-body.tsx` / `canvas-find-row.tsx` / `canvas-page-find.ts`：学根找资料的临时小卡（在找 / 结果 / 没找到 / 没密钥 / 没接上 / 失败、实测高度与列表滚动、拖动标题栏、放到小卡下面且不移动画面、放进来带上查到的标题并与 `flow` 连线、按 url / file 认已放进来、远看只显示份数）。
 - `canvas-edge-spotlight.tsx`：看某条线时其余卡片和线变淡、这条线临时浮到卡片上面、固定后沿线的光点和终点卡的光圈（悬停 / 固定计时在 `core/canvas/edge-focus.ts`）。

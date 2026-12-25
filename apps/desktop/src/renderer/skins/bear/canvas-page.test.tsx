@@ -20,6 +20,7 @@ import { resetGradeStore } from "../../core/canvas/grade-store.js";
 import { resetLinkStore, startLink } from "../../core/canvas/link-store.js";
 import { resetFindStore } from "../../core/canvas/find-store.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
+import { pluginsStrings } from "../../core/canvas/plugins-strings.js";
 import { ShellNavContext } from "./tiles-context.js";
 import { learningCardKey } from "../../core/canvas/learning-store.js";
 import { LearningProvider } from "../../core/settings/learning-context.js";
@@ -4011,6 +4012,13 @@ describe("CanvasPage 学根自己连线", () => {
     setView("a", { x: 0, y: 0, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("旧卡");
+    let settled = -1;
+    await waitFor(() => {
+      const total = Object.values(cardRenders.byId).reduce((sum, count) => sum + count, 0);
+      const stable = total === settled;
+      settled = total;
+      expect(stable).toBe(true);
+    });
     cardRenders.byId = {};
     const head = container.querySelector<HTMLElement>('[data-node-slot="c2"] .bear-node-head')!;
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
@@ -4940,5 +4948,392 @@ describe("CanvasPage 工具条跟着卡走", () => {
     await waitFor(() => expect(container.querySelector(".bear-canvas-link-tool")).toBeNull(), { timeout: 1500 });
     pan(canvas, 82, 900);
     await waitFor(() => expect(container.querySelector(".bear-canvas-link-tool")).not.toBeNull(), { timeout: 1500 });
+  });
+});
+
+describe("CanvasPage 画布插件", () => {
+  function withPlugins(doc: CanvasDoc, plugins: Record<string, boolean>): CanvasDoc {
+    return { ...doc, xuegen: { ...doc.xuegen, plugins } };
+  }
+
+  function lessonCard(
+    id: string,
+    title: string,
+    over: { x?: number; y?: number; height?: number; check?: string; tries?: unknown[] } = {},
+  ): CanvasDocNode {
+    return node(id, {
+      x: over.x ?? 480,
+      y: over.y ?? 0,
+      width: 480,
+      height: over.height ?? 120,
+      text: `## ${title}`,
+      xuegen: {
+        kind: "card",
+        card: {
+          n: 1,
+          total: 2,
+          title,
+          paragraphs: ["正文第一句。"],
+          ...(over.check === undefined ? {} : { check: over.check }),
+          terms: [],
+        },
+        summary: "小结",
+        source: { material: "m1", section: "s1", title: "Ch1" },
+        at: NOW,
+        ...(over.tries === undefined ? {} : { tries: over.tries }),
+      },
+    });
+  }
+
+  function teachMaterial(): CanvasDocNode {
+    return materialNode("m1", {
+      sections: [
+        { id: "s1", level: 1, title: "Ch1", from: 1, to: 19 },
+        { id: "s2", level: 1, title: "Ch2", from: 20, to: 40 },
+      ],
+    });
+  }
+
+  function view(id: string): { x: number; y: number; scale: number } {
+    return JSON.parse(window.localStorage.getItem(`xuegen.canvas.view.${id}`) ?? "null") as {
+      x: number;
+      y: number;
+      scale: number;
+    };
+  }
+
+  function setView(id: string, next: { x: number; y: number; scale: number }): void {
+    window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(next));
+  }
+
+  it("右上角浮条在 ＋ 资料 后面、缩小前面有插件按钮，空画布和远看都在", async () => {
+    docs.set("a", makeDoc("", []));
+    const first = renderPage("a");
+    await screen.findByText(canvasStrings.emptyTitle);
+    const float = first.container.querySelector<HTMLElement>(".bear-canvas-tools .bear-float")!;
+    const labels = [...float.querySelectorAll("button")].map((button) => button.textContent ?? "");
+    expect(labels.indexOf(pluginsStrings.button)).toBe(labels.indexOf(canvasStrings.addMaterialMenu) + 1);
+    expect(labels.indexOf(pluginsStrings.button)).toBe(labels.indexOf("−") - 1);
+    expect(screen.getByRole("button", { name: pluginsStrings.button }).classList.contains("bear-float-btn")).toBe(true);
+    first.unmount();
+
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    docs.set("a", makeDoc("", [lessonCard("c1", "远看卡")]));
+    renderPage("a");
+    await screen.findByText("远看卡");
+    expect(screen.getByRole("button", { name: pluginsStrings.button })).toBeTruthy();
+  });
+
+  it("面板：标题说明、四行开关、底部两个链接；打开不改画布状态", async () => {
+    docs.set("a", withPlugins(makeDoc("", [teachMaterial(), lessonCard("c1", "卡一")]), { teach: false }));
+    setView("a", { x: 10, y: 20, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull());
+    const beforeView = view("a");
+    const beforeDoc = JSON.stringify(docs.get("a"));
+    const patchesBefore = patchCalls.length;
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    expect(screen.getByText(pluginsStrings.title)).toBeTruthy();
+    expect(screen.getByText(pluginsStrings.subtitle)).toBeTruthy();
+    expect(screen.getAllByRole("switch").map((item) => item.getAttribute("aria-label"))).toEqual([
+      "讲课",
+      "提问",
+      "自动连线",
+      "找资料",
+    ]);
+    expect(screen.getByRole("switch", { name: "讲课" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: pluginsStrings.onlyCanvas })).toBeTruthy();
+    expect(screen.getByRole("button", { name: pluginsStrings.restoreDefault })).toBeTruthy();
+    expect(view("a")).toEqual(beforeView);
+    expect(JSON.stringify(docs.get("a"))).toBe(beforeDoc);
+    expect(patchCalls).toHaveLength(patchesBefore);
+    expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull();
+  });
+
+  it("拨开关只写 plugins，面板不关，位置高度缩放选中都不变", async () => {
+    docs.set("a", makeDoc("", [teachMaterial(), lessonCard("c1", "卡一", { y: 80 })]));
+    setView("a", { x: 5, y: 6, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    const start = patchCalls.length;
+    const beforeView = view("a");
+    const beforeNodes = docs.get("a")!.nodes.map((item) => ({ id: item.id, x: item.x, y: item.y, height: item.height }));
+    await userEvent.click(screen.getByRole("switch", { name: "讲课" }));
+    await waitFor(() =>
+      expect(patchCalls.slice(start).some((call) => call.patch.plugins?.teach === false)).toBe(true),
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "提问" }));
+    await waitFor(() =>
+      expect(patchCalls.slice(start).some((call) => call.patch.plugins?.ask === false)).toBe(true),
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "自动连线" }));
+    await waitFor(() =>
+      expect(patchCalls.slice(start).some((call) => call.patch.plugins?.link === false)).toBe(true),
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "找资料" }));
+    await waitFor(() =>
+      expect(patchCalls.slice(start).some((call) => call.patch.plugins?.find === false)).toBe(true),
+    );
+    for (const call of patchCalls.slice(start)) {
+      expect(Object.keys(call.patch)).toEqual(["plugins"]);
+    }
+    expect(screen.getByText(pluginsStrings.title)).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(view("a")).toEqual(beforeView);
+    expect(docs.get("a")!.nodes.map((item) => ({ id: item.id, x: item.x, y: item.y, height: item.height }))).toEqual(
+      beforeNodes,
+    );
+    expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull();
+  });
+
+  it("只用画布四个全关；恢复默认清掉自己的选择；Esc 关面板焦点回按钮不影响选中", async () => {
+    docs.set("a", withPlugins(makeDoc("", [lessonCard("c1", "卡一")]), { teach: false }));
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull());
+    const trigger = screen.getByRole("button", { name: pluginsStrings.button });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.onlyCanvas }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins).toEqual({
+      teach: false,
+      ask: false,
+      link: false,
+      find: false,
+    }));
+    expect((screen.getByRole("button", { name: pluginsStrings.onlyCanvas }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.restoreDefault }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins).toBeUndefined());
+    expect((screen.getByRole("button", { name: pluginsStrings.restoreDefault }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(pluginsStrings.title)).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+    expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull();
+  });
+
+  it("流程与设定里 autoLink 关着时自动连线禁用并改写说明", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "卡一")]));
+    render(
+      <LearningProvider settings={{ autoLink: false }} update={() => undefined}>
+        <CanvasPage {...canvasProps("a")} />
+      </LearningProvider>,
+    );
+    await screen.findByText("卡一");
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    const link = screen.getByRole("switch", { name: "自动连线" }) as HTMLButtonElement;
+    expect(link.disabled).toBe(true);
+    expect(link.getAttribute("aria-checked")).toBe("false");
+    expect(within(link.closest<HTMLElement>(".bear-plugins-row")!).getByText(pluginsStrings.autoLinkLocked)).toBeTruthy();
+  });
+
+  it("讲课关：资料和讲解卡没有讲课按钮，讲过/学过/看原书照旧，想一想不出现作答入口", async () => {
+    docs.set("a", withPlugins(
+      makeDoc("", [teachMaterial(), lessonCard("c1", "卡一", { check: "为什么？" })]),
+      { teach: false },
+    ));
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    expect(screen.queryByRole("button", { name: canvasStrings.teachSection })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.teachWhole })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.teachNext })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.thinkWriteAnswer })).toBeNull();
+    expect(container.querySelector('[data-node-slot="c1"] .bear-lesson-foot .bear-link')?.textContent).toContain("看");
+    expect(container.textContent).toContain("为什么？");
+    expect(container.querySelectorAll(".bear-mat-range").length).toBeGreaterThan(0);
+  });
+
+  it("讲课关时想一想草稿关了又开还在，已有批改照旧显示", async () => {
+    docs.set("a", withPlugins(
+      makeDoc("", [lessonCard("c1", "卡一", {
+        check: "为什么？",
+        tries: [{ answer: "旧答案", verdict: "partial", text: "旧的批语", at: NOW }],
+      })]),
+      { teach: true },
+    ));
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    expect(container.querySelector(".bear-grade-verdict")?.textContent).toBe("部分对");
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.thinkWriteAnswer }));
+    const area = screen.getByPlaceholderText(canvasStrings.thinkAnswerPlaceholder) as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: "没提交的草稿" } });
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    await userEvent.click(screen.getByRole("switch", { name: "讲课" }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins?.teach).toBe(false));
+    expect(screen.queryByPlaceholderText(canvasStrings.thinkAnswerPlaceholder)).toBeNull();
+    expect(container.querySelector(".bear-grade-verdict")?.textContent).toBe("部分对");
+    await userEvent.click(screen.getByRole("switch", { name: "讲课" }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins?.teach).toBe(true));
+    const again = screen.getByPlaceholderText(canvasStrings.thinkAnswerPlaceholder) as HTMLTextAreaElement;
+    expect(again.value).toBe("没提交的草稿");
+  });
+
+  it("提问关：输入框不渲染、选区浮条只留记成笔记、草稿还在、回答照常出来", async () => {
+    docs.set("a", withPlugins(makeDoc("", [lessonCard("c1", "卡一")]), { ask: true }));
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    const area = screen.getByPlaceholderText(canvasStrings.askPlaceholder) as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: "草稿还在" } });
+    fireEvent.keyDown(area, { key: "Enter" });
+    const askRequest = clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .find((message) => message?.type === "canvas-ask")!;
+    fireEvent.change(area, { target: { value: "草稿还在" } });
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    await userEvent.click(screen.getByRole("switch", { name: "提问" }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins?.ask).toBe(false));
+    expect(container.querySelector(".bear-canvas-ask")).toBeNull();
+    expect(container.querySelector(".bear-answer-skeleton, .bear-node[data-kind=\"answer\"]")).not.toBeNull();
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ left: 120, top: 80, right: 180, bottom: 100, width: 60, height: 20, x: 120, y: 80, toJSON: () => ({}) }),
+    });
+    const paragraph = container.querySelector('[data-node-slot="c1"] .bear-lesson-p')!;
+    const textNode = paragraph.querySelector("p")?.firstChild ?? paragraph.firstChild!;
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, 2);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    act(() => {
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    fireEvent.mouseUp(container.querySelector(".bear-canvas")!);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-sel-float")).not.toBeNull());
+    expect(within(container.querySelector<HTMLElement>(".bear-canvas-sel-float")!).queryByRole("button", { name: canvasStrings.selectionAsk })).toBeNull();
+    expect(within(container.querySelector<HTMLElement>(".bear-canvas-sel-float")!).getByRole("button", { name: canvasStrings.selectionNote })).toBeTruthy();
+    expect(window.localStorage.getItem(askDraftKey("a"))).toBe("草稿还在");
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "canvas-ask-reply", requestId: askRequest.requestId, ok: true, nodeId: "c1" });
+      }
+    });
+    await userEvent.click(screen.getByRole("switch", { name: "提问" }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins?.ask).toBe(true));
+    expect((screen.getByPlaceholderText(canvasStrings.askPlaceholder) as HTMLTextAreaElement).value).toBe("草稿还在");
+  });
+
+  it("自动连线关：界面不再发 canvas-link，已有的线和标签照旧", async () => {
+    docs.set("a", withPlugins(
+      makeDoc(
+        "",
+        [lessonCard("c1", "卡一"), lessonCard("c2", "卡二", { y: 240 })],
+        [{
+          id: "e1",
+          fromNode: "c1",
+          toNode: "c2",
+          color: "6",
+          label: "有关",
+          xuegen: { by: "ai", why: "理由", at: NOW },
+        }],
+      ),
+      { link: false },
+    ));
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    expect(container.querySelector(".bear-canvas-ai-tag")).not.toBeNull();
+    expect(container.querySelector(".bear-card-link")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.teachNext }));
+    const teachRequest = clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .find((message) => message?.type === "canvas-teach")!;
+    act(() => {
+      for (const listener of [...clientMock.listeners]) {
+        listener({ type: "canvas-teach-reply", requestId: teachRequest.requestId, ok: true, nodeId: "c3", done: false });
+      }
+    });
+    await waitFor(() =>
+      expect(
+        clientMock.send.mock.calls.some(
+          (call) =>
+            (call[0] as Record<string, unknown>).type === "canvas-teach" &&
+            (call[0] as Record<string, unknown>).action === "prepare",
+        ),
+      ).toBe(true),
+    );
+    const linkCalls = clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .filter((message) => message?.type === "canvas-link");
+    expect(linkCalls).toHaveLength(0);
+  });
+
+  it("找资料关：工具条和输入框旁没有找资料，小卡收起再开还在原处，资料照旧", async () => {
+    docs.set("a", withPlugins(
+      makeDoc("", [teachMaterial(), lessonCard("c1", "卡一")]),
+      { find: true },
+    ));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull());
+    const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
+    fireEvent.click(within(tool).getByRole("button", { name: findStrings.action }));
+    const slot = container.querySelector<HTMLElement>("[data-find-card]")!;
+    const left = slot.style.left;
+    const top = slot.style.top;
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    await userEvent.click(screen.getByRole("switch", { name: "找资料" }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins?.find).toBe(false));
+    expect(container.querySelector("[data-find-card]")).toBeNull();
+    expect(within(container.querySelector<HTMLElement>(".bear-canvas-node-tool")!).queryByRole("button", { name: findStrings.action })).toBeNull();
+    expect(within(container.querySelector<HTMLElement>(".bear-canvas-ask")!).queryByRole("button", { name: findStrings.action })).toBeNull();
+    await userEvent.click(screen.getByRole("switch", { name: "找资料" }));
+    await waitFor(() => expect(docs.get("a")?.xuegen.plugins?.find).toBe(true));
+    const again = container.querySelector<HTMLElement>("[data-find-card]")!;
+    expect(again.style.left).toBe(left);
+    expect(again.style.top).toBe(top);
+  });
+
+  it("四个全关：空画布和有内容的画布没有学根按钮，写笔记/放资料/整理/看全部/撤销照旧", async () => {
+    const off = { teach: false, ask: false, link: false, find: false };
+    docs.set("empty", withPlugins(makeDoc("", []), off));
+    const empty = renderPage("empty");
+    await screen.findByText(canvasStrings.emptyTitle);
+    expect(empty.container.querySelector(".bear-canvas-ask")).toBeNull();
+    expect(screen.getByRole("button", { name: pluginsStrings.button })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.addMaterialMenu })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.fromComputer })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.fromShelf })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.pasteUrl })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.tidy })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.fitAll })).toBeTruthy();
+    empty.unmount();
+
+    docs.set("a", withPlugins(
+      makeDoc("", [teachMaterial(), lessonCard("c1", "卡一", { check: "为什么？" })]),
+      off,
+    ));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    expect(container.querySelector(".bear-canvas-ask")).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.teachSection })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.teachWhole })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.teachNext })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.thinkWriteAnswer })).toBeNull();
+    fireEvent.click(container.querySelector('[data-node-slot="c1"] .bear-node-head')!);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull());
+    const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
+    expect(within(tool).queryByRole("button", { name: findStrings.action })).toBeNull();
+    expect(within(tool).getByRole("button", { name: canvasStrings.remove })).toBeTruthy();
+    expect(within(tool).getByRole("button", { name: canvasStrings.colorNames["1"] })).toBeTruthy();
+    expect(within(tool).getByRole("button", { name: canvasStrings.noColor })).toBeTruthy();
+
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.doubleClick(canvas, { clientX: 300, clientY: 200 });
+    await waitFor(() => expect(patchCalls.some((call) => (call.patch.addNodes ?? []).length === 1)).toBe(true));
+    expect(await screen.findByPlaceholderText(canvasStrings.notePlaceholder)).toBeTruthy();
+    const noteTool = container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
+    fireEvent.click(within(noteTool).getByRole("button", { name: canvasStrings.remove }));
+    expect(await screen.findByRole("button", { name: canvasStrings.undo })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(patchCalls.some((call) => (call.patch.removeNodes ?? []).length > 0)).toBe(true));
+    expect(screen.getByRole("button", { name: canvasStrings.fitAll })).toBeTruthy();
   });
 });

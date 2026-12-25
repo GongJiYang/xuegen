@@ -1,5 +1,8 @@
 import type { ChangeEvent, JSX } from "react";
+import type { CanvasPatch } from "@shared/canvas-doc.js";
+import type { CanvasPluginChoices } from "@shared/plugins.js";
 import { CanvasMaterialEmpty, CanvasMaterialMenu } from "./canvas-material-parts.js";
+import { CanvasPluginsMenu } from "./canvas-plugins-menu.js";
 import { CanvasPageTitle, CanvasPageZoom } from "./canvas-page-parts.js";
 
 export function CanvasPageHud({
@@ -20,6 +23,8 @@ export function CanvasPageHud({
   showEmpty,
   setFileInput,
   onFileInputChange,
+  plugins,
+  apply,
 }: {
   title: string;
   autoFocusTitle: boolean;
@@ -38,6 +43,8 @@ export function CanvasPageHud({
   showEmpty: boolean;
   setFileInput: (element: HTMLInputElement | null) => void;
   onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  plugins?: CanvasPluginChoices | undefined;
+  apply: (patch: CanvasPatch) => void;
 }): JSX.Element {
   return (
     <>
@@ -56,11 +63,14 @@ export function CanvasPageHud({
         onTidy={onTidy}
         tidyDisabled={tidyDisabled}
         leading={
-          <CanvasMaterialMenu
-            onFromComputer={onFromComputer}
-            onFromShelf={onFromShelf}
-            onPasteUrl={onPasteUrl}
-          />
+          <>
+            <CanvasMaterialMenu
+              onFromComputer={onFromComputer}
+              onFromShelf={onFromShelf}
+              onPasteUrl={onPasteUrl}
+            />
+            <CanvasPluginsMenu choices={plugins} apply={apply} />
+          </>
         }
       />
       {showEmpty && (

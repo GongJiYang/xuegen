@@ -516,3 +516,36 @@ describe("canvas page find rules", () => {
     expect(ruleBody('[data-skin="bear"] .bear-node-sk')).toContain("bear-shimmer");
   });
 });
+
+describe("canvas page plugin menu rules", () => {
+  it("panel is 340 wide, bounded by available height and scrolls inside", () => {
+    const panel = '[data-skin="bear"] .bear-plugins';
+    expect(decl(panel, "width")).toBe("340px");
+    expect(decl(panel, "max-height")).toContain("--radix-popover-content-available-height");
+    expect(decl(panel, "overflow-y")).toBe("auto");
+  });
+
+  it("uses scale variables, 44px rows and hairline separators", () => {
+    const title = '[data-skin="bear"] .bear-plugins-title';
+    expect(decl(title, "font-size")).toBe("var(--fs-2)");
+    expect(decl(title, "line-height")).toBe("var(--lh-2)");
+    expect(decl(title, "font-weight")).toBe("600");
+    const sub = '[data-skin="bear"] .bear-plugins-sub';
+    expect(decl(sub, "font-size")).toBe("var(--fs-1)");
+    expect(decl(sub, "line-height")).toBe("var(--lh-1)");
+    expect(decl(sub, "color")).toBe("var(--soft)");
+    const row = '[data-skin="bear"] .bear-plugins-row';
+    expect(decl(row, "min-height")).toBe("44px");
+    expect(decl(row, "border-top")).toBe("1px solid var(--hairline)");
+    const name = '[data-skin="bear"] .bear-plugins-row-name';
+    expect(decl(name, "font-size")).toBe("var(--fs-1b)");
+    expect(decl(name, "line-height")).toBe("var(--lh-1b)");
+    expect(decl(name, "font-weight")).toBe("600");
+    const desc = '[data-skin="bear"] .bear-plugins-row-desc';
+    expect(decl(desc, "font-size")).toBe("var(--fs-1)");
+    expect(decl(desc, "line-height")).toBe("var(--lh-1)");
+    expect(decl(desc, "color")).toBe("var(--soft)");
+    const foot = '[data-skin="bear"] .bear-plugins-foot';
+    expect(decl(foot, "border-top")).toBe("1px solid var(--hairline)");
+  });
+});

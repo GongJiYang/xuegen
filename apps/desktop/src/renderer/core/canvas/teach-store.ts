@@ -40,7 +40,10 @@ interface InternalState extends TeachRequestState {
   materialId: string;
   sectionId: string;
   ahead: boolean;
+  canLink: () => boolean;
 }
+
+const ALWAYS_LINK = (): boolean => true;
 
 const states = new Map<string, InternalState>();
 const listeners = new Set<() => void>();
@@ -115,6 +118,7 @@ function ensureState(
     materialId,
     sectionId,
     ahead,
+    canLink: ALWAYS_LINK,
   };
   states.set(key, created);
   return created;
@@ -189,7 +193,7 @@ function handleNextReply(key: string, reply: CanvasTeachReply, skeleton: boolean
         sectionId: current.sectionId,
       });
     }
-    if (reply.nodeId !== undefined) {
+    if (reply.nodeId !== undefined && current.canLink()) {
       startLink({ canvasId: current.canvasId, nodeId: reply.nodeId });
     }
     return;
@@ -212,9 +216,11 @@ export function startTeachNext(input: {
   sectionId: string;
   skeleton: boolean;
   ahead: boolean;
+  canLink?: (() => boolean) | undefined;
 }): void {
   const key = teachKey(input.canvasId, input.materialId, input.sectionId);
   const state = ensureState(input.canvasId, input.materialId, input.sectionId, input.ahead);
+  if (input.canLink !== undefined) state.canLink = input.canLink;
   if (state.pendingNext) return;
   const next: InternalState = {
     ...state,
@@ -276,6 +282,7 @@ export function retryTeachNext(input: {
   materialId: string;
   sectionId: string;
   ahead: boolean;
+  canLink?: (() => boolean) | undefined;
 }): void {
   const key = teachKey(input.canvasId, input.materialId, input.sectionId);
   const current = states.get(key);
@@ -283,6 +290,13 @@ export function retryTeachNext(input: {
     updateState(key, { error: null, skeleton: true });
   }
   startTeachNext({ ...input, skeleton: true });
+}
+
+export function setTeachAhead(canvasId: string, ahead: boolean): void {
+  for (const [key, state] of states) {
+    if (state.canvasId !== canvasId || state.ahead === ahead) continue;
+    states.set(key, { ...state, ahead });
+  }
 }
 
 export function dismissTeachSkeleton(canvasId: string, materialId: string, sectionId: string): void {

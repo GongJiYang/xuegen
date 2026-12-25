@@ -123,6 +123,28 @@ describe("runCanvasLink", () => {
     });
   });
 
+  it("does nothing without calling the model when the link plugin is off", async () => {
+    const f = setup();
+    patchCanvas(f.vault, f.canvasId, { plugins: { link: false } }, NOW);
+    const complete = vi.fn();
+    const reply = await runCanvasLink(request(f), makeDeps(f, complete));
+    expect(reply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: null });
+    expect(complete).not.toHaveBeenCalled();
+    expect(readCanvas(f.vault, f.canvasId).edges).toEqual([]);
+  });
+
+  it("does not write when the link plugin is turned off during the model call", async () => {
+    const f = setup();
+    const complete = vi.fn(async () => {
+      patchCanvas(f.vault, f.canvasId, { plugins: { link: false } }, NOW);
+      return linkResponse();
+    });
+    const reply = await runCanvasLink(request(f), makeDeps(f, complete));
+    expect(reply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: null });
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(readCanvas(f.vault, f.canvasId).edges).toEqual([]);
+  });
+
   it("does nothing without calling the model when autoLink is off", async () => {
     const f = setup();
     const complete = vi.fn();

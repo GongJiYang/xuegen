@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画布插件设计稿</title>
+<style>
+:root{
+  --shell:#ebebe8;--pane:#fff;--pane2:#f3f3f1;--canvas:#fbfbfa;--card:#fff;--hi:#e8e8e7;--ink:#1f2124;--soft:#63635f;--faint:#8a8a85;
+  --rule:#d9d9d6;--line:#e6e6e4;--edge:#bcbcb8;--grid:rgba(0,0,0,.09);
+  --a3:#e9f4fe;--a9:#1aa3ff;--a11:#0a65a0;--on:#06283f;--ai:#6250d6;--ai3:#efedfb;--warm:#fbf3e2;--warm-l:#ecd9ad;--done:#2f7a50;
+  --sh1:0 1px 2px rgb(0 0 0/.06);--sh2:0 8px 24px rgb(0 0 0/.12);
+  --ui:-apple-system,"PingFang SC",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --shell:#131314;--pane:#1e1f20;--pane2:#282a2c;--canvas:#1a1a1a;--card:#232322;--hi:#2a2b2d;--ink:#ededeb;--soft:#a9a9a3;--faint:#8a8a84;
+  --rule:#3e3e3b;--line:#2e2e2c;--edge:#62625f;--grid:rgba(255,255,255,.07);
+  --a3:#0f2a3d;--a9:#1aa3ff;--a11:#6cc3ff;--on:#06283f;--ai:#a59cf2;--ai3:#27243d;--warm:#2e2818;--warm-l:#5a4a22;--done:#6cc092;
+  --sh1:0 1px 2px rgb(0 0 0/.3);--sh2:0 8px 24px rgb(0 0 0/.45);color-scheme:dark}}
+:root[data-theme=dark]{
+  --shell:#131314;--pane:#1e1f20;--pane2:#282a2c;--canvas:#1a1a1a;--card:#232322;--hi:#2a2b2d;--ink:#ededeb;--soft:#a9a9a3;--faint:#8a8a84;
+  --rule:#3e3e3b;--line:#2e2e2c;--edge:#62625f;--grid:rgba(255,255,255,.07);
+  --a3:#0f2a3d;--a9:#1aa3ff;--a11:#6cc3ff;--on:#06283f;--ai:#a59cf2;--ai3:#27243d;--warm:#2e2818;--warm-l:#5a4a22;--done:#6cc092;
+  --sh1:0 1px 2px rgb(0 0 0/.3);--sh2:0 8px 24px rgb(0 0 0/.45);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--shell);color:var(--ink);font:14px/20px var(--ui)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--a9);outline-offset:2px}
+header.doc{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:12px 16px}
+header.doc h1{font-size:16px;line-height:24px;margin:0}
+.steps{display:flex;gap:2px;flex-wrap:wrap}
+.steps button{height:32px;padding:0 12px;border-radius:8px;color:var(--soft);font-size:13px}
+.steps button:hover{background:var(--hi)}
+.steps button[aria-selected=true]{background:var(--a3);color:var(--a11);font-weight:600}
+.btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--rule);font-size:13px;background:var(--card);white-space:nowrap}
+.btn:hover{background:var(--hi)}
+.btn.main{background:var(--a9);border-color:var(--a9);color:var(--on);font-weight:600}
+.link{color:var(--a11);font-size:13px}
+.link:hover{text-decoration:underline}
+.grow{flex:1}
+.say{margin:0;padding:0 16px 12px;color:var(--soft);font-size:13px;min-height:32px;max-width:980px}
+.say b{color:var(--ink);font-weight:600}
+.app{margin:0 16px;height:min(760px,calc(100vh - 132px));min-height:540px;display:grid;grid-template-columns:228px minmax(0,1fr);gap:12px}
+.sb{padding:8px 0;display:flex;flex-direction:column;gap:2px;min-width:0;overflow:auto}
+.sb .row{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:8px;width:100%;text-align:left;white-space:nowrap}
+.sb .row span{overflow:hidden;text-overflow:ellipsis}
+.sb .row small{margin-left:auto;color:var(--faint);font-size:12px}
+.sb .row:hover{background:var(--hi)}
+.sb .row.on{background:var(--hi);font-weight:600}
+.sb .sub{padding-left:26px;color:var(--soft)}
+.sb .sub.on{color:var(--ink)}
+.sb h2{margin:12px 0 2px;padding:0 10px;font-size:12px;line-height:20px;font-weight:400;color:var(--soft);display:flex;justify-content:space-between}
+.sb h3{margin:6px 0 0;padding:0 10px;font-size:13px;line-height:26px;font-weight:600}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+.view{position:absolute;inset:0;cursor:grab;touch-action:none;background-image:radial-gradient(var(--grid) 1px,transparent 1.2px);background-size:24px 24px}
+.view.pan{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.world.glide{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.world svg{position:absolute;left:0;top:0;overflow:visible;width:1px;height:1px;pointer-events:none}
+path{fill:none;stroke:var(--edge);stroke-width:1.5}
+path.ai{stroke:var(--ai);stroke-width:2}
+path.side{stroke-dasharray:5 5}
+path.grow{animation:draw .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.node{position:absolute;background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--sh1);padding:12px 16px;cursor:default}
+.node.new{animation:pop .22s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+.node.sel{border-color:var(--a9);box-shadow:0 0 0 1px var(--a9),var(--sh2)}
+.grab{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--soft);cursor:move;margin:-12px -16px 0;padding:12px 16px 6px;touch-action:none}
+.node h4{margin:0 0 4px;font-size:16px;line-height:24px}
+.node p{margin:0 0 8px;line-height:22px}
+.node p:last-child{margin:0}
+.node .acts{display:flex;gap:16px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.node mark{background:var(--a3);color:var(--a11);border-radius:4px;padding:0 2px}
+.cite{font-size:12px;color:var(--a11)}
+.mat{padding:12px 8px 8px}
+.mat .grab{margin:-12px -8px 0;padding:12px 16px 4px}
+.mat h4,.mat .meta{padding:0 8px}
+.mat .meta{font-size:12px;line-height:18px;color:var(--soft);margin:0 0 6px}
+.sec{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 8px;border-radius:8px;width:100%;text-align:left;font-size:13px;line-height:18px}
+.sec:hover{background:var(--hi)}
+.sec .do{margin-left:auto;color:var(--a11);white-space:nowrap;opacity:0}
+.sec:hover .do,.sec:focus-visible .do,.sec.hint .do{opacity:1}
+.sec .st{width:14px;flex:none;color:var(--done);font-size:12px}
+.sec.now{background:var(--a3)}
+.note{background:var(--warm);border-color:var(--warm-l)}
+.rec{border-style:dashed;border-color:var(--ai);background:var(--ai3)}
+.star{color:var(--ai)}
+.recrow{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.recrow div{flex:1;min-width:0}
+.recrow b{display:block;font-size:13px;line-height:18px}
+.recrow small{font-size:12px;line-height:16px;color:var(--soft)}
+.lab{position:absolute;transform:translate(-50%,-50%);background:var(--ai3);color:var(--ink);border:1px solid var(--ai);border-radius:999px;font-size:12px;line-height:18px;padding:2px 10px;white-space:nowrap}
+.lab[aria-expanded=true]{border-radius:12px;white-space:normal;width:270px;padding:10px 12px;text-align:left;z-index:4;box-shadow:var(--sh2)}
+.lab .more{display:none}
+.lab[aria-expanded=true] .more{display:block;margin-top:4px}
+.lab .more button{color:var(--a11);margin-right:14px}
+.hud{position:absolute;z-index:6}
+.tl{left:16px;top:12px;font-size:13px;display:flex;gap:8px;align-items:center}
+.tl b{font-size:14px}
+.tr{right:12px;top:10px;display:flex;gap:4px;align-items:center;background:var(--pane);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tr button{min-width:28px;height:28px;border-radius:8px;font-size:13px;padding:0 8px;color:var(--soft)}
+.tr button:hover{background:var(--hi);color:var(--ink)}
+.back{left:50%;top:12px;transform:translateX(-50%);display:none;height:32px;padding:0 16px;border-radius:999px;background:var(--a9);color:var(--on);font-weight:600;font-size:13px;box-shadow:var(--sh2);white-space:nowrap}
+.back.on{display:block}
+.ask{left:50%;bottom:16px;transform:translateX(-50%);width:min(620px,calc(100% - 32px));background:var(--pane);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--sh2);padding:10px 12px}
+.ask .ctx{display:inline-flex;gap:6px;align-items:center;background:var(--pane2);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--soft);margin-bottom:6px}
+.ask .in{display:flex;align-items:center;gap:10px;color:var(--faint);height:28px;white-space:nowrap;overflow:hidden}
+.ask .in span{overflow:hidden;text-overflow:ellipsis}
+.ask .send{margin-left:auto;width:28px;height:28px;border-radius:8px;background:var(--hi);color:var(--soft);flex:none}
+.empty{position:absolute;inset:0;display:none;place-items:center;padding:0 24px 90px;pointer-events:none}
+.empty.on{display:grid}
+.empty>div{pointer-events:auto;width:min(480px,100%);text-align:center}
+.empty h3{font-size:18px;line-height:26px;margin:0 0 6px}
+.empty p{margin:0 0 18px;color:var(--soft)}
+.file{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--rule);border-radius:12px;background:var(--card);padding:10px 14px;width:100%;cursor:grab;touch-action:none;box-shadow:var(--sh1)}
+.file i{width:30px;height:38px;border-radius:4px;background:var(--a3);color:var(--a11);display:grid;place-items:center;font:600 12px var(--ui)}
+.file small{display:block;font-size:12px;color:var(--soft)}
+.file.fly{position:fixed;z-index:50;width:320px;pointer-events:none;box-shadow:var(--sh2)}
+.or{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.stage.drop .view{box-shadow:inset 0 0 0 2px var(--a9)}
+.toast{left:50%;bottom:118px;transform:translateX(-50%);background:var(--ink);color:var(--canvas);border-radius:10px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .16s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.decide{margin:20px 16px 40px;max-width:900px}
+.decide h2{font-size:16px;margin:0 0 8px}
+.decide li{margin:0 0 10px;color:var(--soft);line-height:22px}
+.decide li b{color:var(--ink)}
+@media (max-width:820px){.app{grid-template-columns:1fr}.sb{display:none}.tl span{display:none}.back{top:52px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+button.tgl{border:1px solid transparent}
+.tr button[aria-expanded=true]{background:var(--a3);color:var(--a11)}
+.panel{right:12px;top:54px;width:340px;max-width:calc(100% - 24px);max-height:calc(100% - 70px);overflow:auto;background:var(--pane);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--sh2);padding:12px;display:none;z-index:9}
+.panel.on{display:block}
+.panel h3{margin:0 4px;font-size:14px;line-height:22px}
+.panel>p{margin:0 4px 8px;font-size:12px;line-height:18px;color:var(--soft)}
+.pl{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:8px 4px;border-top:1px solid var(--line)}
+.pl:hover{background:var(--hi)}
+.pl span{flex:1;min-width:0}.pl b{display:block;font-size:13px;line-height:20px;font-weight:600}.pl small{display:block;font-size:12px;line-height:18px;color:var(--soft)}
+.sw{width:34px;height:20px;border-radius:999px;background:var(--rule);flex:none;position:relative}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .16s}
+.pl[aria-checked=true] .sw{background:var(--a9)}.pl[aria-checked=true] .sw::after{transform:translateX(14px)}
+.pfoot{display:flex;gap:16px;border-top:1px solid var(--line);padding:10px 4px 0}
+.plus{position:absolute;right:-13px;top:50%;margin-top:-13px;width:26px;height:26px;border-radius:50%;background:var(--card);border:1px solid var(--rule);color:var(--soft);font-size:16px;line-height:22px;text-align:center;z-index:3}
+.plus:hover,.plus[aria-expanded=true]{background:var(--a9);border-color:var(--a9);color:var(--on)}
+.menu{position:absolute;width:300px;background:var(--pane);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--sh2);padding:6px;z-index:8}
+.menu button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:8px}
+.menu button:hover,.menu button:focus-visible{background:var(--hi)}
+.menu b{display:block;font-size:13px;line-height:20px;font-weight:600}.menu small{display:block;font-size:12px;line-height:18px;color:var(--soft)}
+.menu h5{margin:6px 10px 2px;font-size:12px;line-height:18px;font-weight:400;color:var(--soft)}
+.node.own textarea,.node.own input{display:block;width:100%;border:0;background:none;color:var(--ink);font:inherit;padding:0;outline:none;resize:none}
+.node.own{padding:14px 16px}
+.node.own input{font-weight:600;font-size:15px;line-height:22px;margin-bottom:4px}
+.node.own textarea{line-height:22px;min-height:44px;field-sizing:content}
+.node.own ::placeholder{color:var(--faint)}
+.node.own .grab{margin:-14px -16px 0;padding:10px 16px 4px;min-height:24px}
+.hint{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--ai3);font-size:13px;line-height:20px}
+.hint .acts{margin-top:4px;gap:14px}
+.sec .do2{color:var(--soft);font-size:12px;white-space:nowrap;margin-left:auto}
+.sec .do2+.do{margin-left:0}
+.sec .cal{margin-left:auto;color:var(--soft);white-space:nowrap;font-size:12px;padding:2px 6px;border-radius:6px}.sec .cal:hover{background:var(--pane2);color:var(--ink)}.sec .cal+.do{margin-left:0}
+.seg{display:inline-flex;gap:2px;background:var(--pane2);border-radius:8px;padding:2px;margin:4px 0 6px}.seg button{padding:3px 12px;border-radius:6px;font-size:13px;color:var(--soft)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--sh1)}
+.days{display:flex;gap:4px;padding:4px 6px 6px}.menu .days button{flex:1;width:auto;text-align:center;padding:4px 0;font-size:12px;line-height:18px}
+.decide li{max-width:760px}
+</style>
+</head>
+<body>
+<header class="doc"><h1>画布插件 · 12-25</h1><div class="steps" role="tablist" aria-label="演示步骤"></div><span class="grow"></span><button class="btn" id="theme">深 / 浅</button></header>
+<p class="say" id="say" aria-live="polite"></p>
+<div class="app">
+<nav class="sb" aria-label="侧栏"><button class="row"><span>搜索</span><small>⌘K</small></button><button class="row"><span>日志</span></button><h2><span>画布</span><span class="link">＋</span></h2><button class="row on"><span id="side"></span></button><button class="row"><span id="side2"></span></button><button class="row"><span>数列与归纳法</span></button><span class="grow"></span><button class="row"><span>技能与设置</span></button></nav>
+<main class="stage" id="stage">
+<div class="view" id="view"><div class="world" id="world"><svg id="lines" aria-hidden="true"></svg></div></div>
+<div class="hud tl"><b id="ttl"></b></div>
+<div class="hud tr"><button id="plug" aria-expanded="false" aria-controls="panel">插件</button><button id="zo" aria-label="缩小">−</button><button id="zv">100%</button><button id="zi" aria-label="放大">＋</button><button id="fit">看全部</button></div>
+<section class="hud panel" id="panel" aria-label="这张画布的插件"></section>
+<div class="hud toast" id="toast" role="status"></div>
+<div class="hud ask" id="ask"><div class="ctx" id="ctx">正在看：惰性求值</div><div class="in"><span>哪里没懂？</span><button class="send" aria-label="发送">↑</button></div></div>
+</main></div>
+<section class="decide"><h2>要你定的</h2><ol>
+<li><b>新画布默认开哪些？</b>建议和现在一样：讲课、提问、自动连线、找资料开着；新加的两个（写卡帮手、排到日志）默认关。想要纯画布，点一下「只用画布」全关。</li>
+<li><b>开关跟着每张画布走</b>（建议）。这张拿来画导图，那张拿来上课，互不影响。</li>
+<li><b>点「＋」给几条？</b>建议最多 5 条：先列你库里和这张画布上有关的，马上就出；学根另外想到的放在后面，最多 2 条。</li>
+<li><b>新卡只带标题，内容空着</b>（建议）。学根不替你写；「给点建议」只问一个问题，不直接说答案；「优化一下」只改表达，不添新知识。<button class="link" id="alt">看看带一句提示的空卡</button></li>
+</ol><h2>不管开没开插件</h2><p class="say" style="padding:0">写笔记、拖动、连线、上色、放资料、撤销都在。关掉一个插件，它的按钮和后台动作一起停，已经有的卡片和线都留着。</p></section>
+<script>
+const $=s=>document.querySelector(s);
+const P=[["teach","讲课","点资料里的小节就讲，附「想一想」"],["ask","提问","底部输入框，选中一句话也能问"],["link","自动连线","讲完一张，看看和前面哪张有关"],["find","找资料","给一张卡找文章、论文和书"],["help","写卡帮手","自己写时，给关联的知识点和提示"],["plan","排到日志","给小节选个日子，在日志里看得到"]];
+const DEF={teach:1,ask:1,link:1,find:1,help:0,plan:0},NONE={teach:0,ask:0,link:0,find:0,help:0,plan:0};
+let on={...DEF};
+const own=(id,x,y,t,b,w=250)=>({id,x,y,w,own:1,t,b});
+const base=()=>[own("lazy",0,0,"惰性求值","先不算，只记下怎么算。\n有人要这个值，才算。",270),own("a",420,-150,"好处","能写没有尽头的列表"),own("b",420,60,"代价","不知道什么时候才真的算")];
+const mat={id:"mat",x:-420,y:-60,w:320,c:"mat"};
+const SEC=[["4.3","流"],["4.4","直接用声明式并发"],["4.5","惰性求值"],["4.6","软实时编程"]];
+let when={},done={};
+const secs=()=>`<div class="grab">资料 · 书</div><h4>CTM 第 4 章</h4><p class="meta">声明式并发 · 4 节</p>`+SEC.map(([n,t])=>`<div class="sec"><span class="st">${done[n]?"✓":""}</span><span>§${n} ${t}</span>${on.plan?`<button class="cal" data-cal="${n}">${done[n]?"学完了":when[n]||"排到…"}</button>`:""}${on.teach?`<button class="do" data-toast="会在旁边长出讲解卡">讲这节</button>`:""}</div>`).join("");
+const REL=[["这张画布和你的库里",[["流","§4.3 学过 · 也是要一个、给一个"],["dataflow 变量","§4.2 学过 · 也会等到有值才往下走"],["递归与迭代","§3.2 学过 · 没有尽头的列表靠递归写"]]],["✦ 学根想到的",[["记忆化","算过一次就存下来，下次直接拿"],["及早求值","正好相反：不管用不用，先算完"]]]];
+let N=[],L=[],els={},v={x:0,y:0,z:1},sel="lazy",menu=null,withHint=false,uid=0;
+const stage=$("#stage"),view=$("#view"),world=$("#world"),svg=$("#lines");
+const SC=[
+{n:"只用画布",t:"惰性求值 · 我的导图",say:"<b>插件全关，就是一张干净的画布。</b>没有输入框，没有讲课，没有日期。点卡片右边的「＋」，直接长出一张空白卡，自己写。",on:NONE,n0:()=>base()},
+{n:"插件开关",t:"惰性求值 · 我的导图",say:"<b>右上角「插件」，每张画布各开各的。</b>拨一下试试：输入框、「讲这节」、「排到…」会跟着出现或消失，卡片不动。",on:DEF,n0:()=>[mat,...base()],panel:1},
+{n:"点 ＋ 接着写",t:"惰性求值 · 我的导图",say:"<b>开了「写卡帮手」，「＋」会列几个有关的知识点。</b>第一项永远是空白卡。选一个，长出一张只有标题的卡，线连好，内容你来写。",on:{...NONE,help:1},n0:()=>base(),menu:1},
+{n:"写的时候要帮忙",t:"惰性求值 · 我的导图",say:"<b>打字的时候什么都不会跳出来。</b>选中卡片，下面才有两个小按钮：「给点建议」问你一个还没写到的问题；「优化一下」（⌘J）把话改顺，意思不动，你点了才换。",on:{...NONE,help:1},n0:()=>base(),hint:1},
+{n:"排到日志",t:"CTM 第 4 章",say:"<b>想要日期的人，才开「排到日志」。</b>小节右边多出「排到…」，选个日子就进月历；学完由你自己点。没开的画布上，一个字都看不到。",on:{...DEF,plan:1},n0:()=>[mat,...base()],cal:1}];
+SC.forEach((s,i)=>{const b=document.createElement("button");b.role="tab";b.textContent=`${i+1} ${s.n}`;b.onclick=()=>go(i);$(".steps").append(b)});
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+function put(g){world.classList.toggle("glide",!!g);world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;view.style.backgroundPosition=`${v.x}px ${v.y}px`;$("#zv").textContent=Math.round(v.z*100)+"%"}
+function fit(g,extra=0){const r=Object.values(els).map(e=>[e.offsetLeft,e.offsetTop,e.offsetLeft+e.offsetWidth,e.offsetTop+e.offsetHeight]);const x0=Math.min(...r.map(a=>a[0])),y0=Math.min(...r.map(a=>a[1])),x1=Math.max(...r.map(a=>a[2])),y1=Math.max(...r.map(a=>a[3]));const pr=extra,W=stage.clientWidth-64-pr,H=stage.clientHeight-(on.ask?190:100);v.z=Math.max(.3,Math.min(1,W/(x1-x0),H/(y1-y0)));v.x=32+(W-(x1-x0)*v.z)/2-x0*v.z;v.y=60+(H-(y1-y0)*v.z)/2-y0*v.z;put(g)}
+function draw(fresh){for(const id in els)if(!N.some(n=>n.id===id)){els[id].remove();delete els[id]}
+for(const n of N){let e=els[n.id],neu=!e;if(neu){e=document.createElement("section");e.dataset.id=n.id;world.append(e);els[n.id]=e}
+e.className="node "+(n.own?"own ":"")+(n.c||"")+(sel===n.id?" sel":"")+(neu&&fresh?" new":"");e.style.cssText=`left:${n.x}px;top:${n.y}px;width:${n.w}px`;
+if(n.id==="mat")e.innerHTML=secs();
+else e.innerHTML=`<div class="grab"></div><input aria-label="标题" placeholder="标题" value="${esc(n.t)}"><textarea aria-label="内容" rows="2" placeholder="${esc(n.ph||"写下你的理解……")}">${esc(n.b)}</textarea>`+(on.help&&sel===n.id?(n.hint?`<div class="hint"><span class="star">✦</span> 你写了「有人要才算」。那同一个值被要第二次，还会再算一遍吗？<div class="acts"><button class="link" data-h="next">换一个</button><button class="link" data-h="off">收起</button></div></div>`:n.fix?`<div class="hint">改顺一点，意思没动：<p style="margin:4px 0">先不算，只把算法记下来；等有人要这个值，才真的去算。</p><div class="acts"><button class="btn main" data-h="use">用这版</button><button class="link" data-h="off">不用</button></div></div>`:`<div class="acts"><button class="link" data-h="on">给点建议</button><button class="link" data-h="fix" title="⌘J">优化一下</button></div>`):"")+(sel===n.id?`<button class="plus" aria-label="接着写一张" aria-expanded="${menu===n.id}">＋</button>`:"")}
+lines()}
+const box=id=>{const e=els[id];return{x:e.offsetLeft,y:e.offsetTop,w:e.offsetWidth,h:e.offsetHeight}};
+function lines(){svg.innerHTML="";for(const [a,b] of L){if(!els[a]||!els[b])continue;const p=box(a),q=box(b),x1=p.x+p.w,y1=p.y+p.h/2,x2=q.x,y2=q.y+q.h/2,k=Math.max(40,Math.abs(x2-x1)/2),e=document.createElementNS("http://www.w3.org/2000/svg","path");e.setAttribute("d",`M${x1},${y1}C${x1+k},${y1} ${x2-k},${y2} ${x2},${y2}`);svg.append(e)}}
+function closeMenu(){menu=null;document.querySelector(".menu")?.remove();document.querySelector(".plus")?.setAttribute("aria-expanded","false")}
+function openMenu(id){closeMenu();menu=id;const b=box(id),m=document.createElement("div");m.className="menu";m.style.left=b.x+b.w+24+"px";m.style.top=b.y-130+"px";m.setAttribute("aria-label","接着写哪张");
+m.innerHTML=`<button data-new=""><b>空白卡</b></button>`+REL.map(([h,r])=>`<h5>${h}</h5>`+r.map(([t,s])=>`<button data-new="${t}"><b>${t}</b><small>${s}</small></button>`).join("")).join("");world.append(m);els[id].querySelector(".plus").setAttribute("aria-expanded","true")}
+function add(from,t){closeMenu();const b=box(from),kids=L.filter(l=>l[0]===from).map(l=>els[l[1]]).filter(Boolean);const y=kids.length?Math.max(...kids.map(e=>e.offsetTop+e.offsetHeight))+40:b.y,id="n"+(++uid);N.push({...own(id,b.x+b.w+150,y,t,""),ph:t&&withHint?`它和「${N.find(n=>n.id===from).t||"上一张"}」哪里一样，哪里不同？`:""});L.push([from,id]);sel=id;draw(true);fit(true);setTimeout(()=>els[id]?.querySelector(t?"textarea":"input").focus({preventScroll:true}),60)}
+function panel(){$("#panel").innerHTML=`<h3>这张画布的插件</h3><p>只管这一张。关掉以后，已有的卡片都留着。</p>`+P.map(([k,n,d])=>`<button class="pl" role="switch" aria-checked="${!!on[k]}" data-p="${k}"><span><b>${n}</b><small>${d}</small></span><i class="sw"></i></button>`).join("")+`<div class="pfoot"><button class="link" data-all="none">只用画布</button><button class="link" data-all="def">恢复默认</button></div>`}
+function sync(){$("#ask").style.display=on.ask?"":"none";panel();draw()}
+function showPanel(o){$("#panel").classList.toggle("on",o);$("#plug").setAttribute("aria-expanded",o)}
+let cur=0;function go(i){cur=i;const s=SC[i];closeMenu();$(".calm")?.remove();on={...s.on};when=s.cal?{"4.5":"12-28 周一"}:{};done=s.cal?{"4.3":1}:{};sel=s.cal?null:"lazy";for(const k in els){els[k].remove()}els={};N=s.n0().map(n=>({...n}));L=[["lazy","a"],["lazy","b"]];if(s.hint)N.find(n=>n.id==="lazy").hint=1;
+document.querySelectorAll(".steps button").forEach((b,j)=>b.setAttribute("aria-selected",j===i));$("#say").innerHTML=s.say;$("#ttl").textContent=$("#side").textContent=s.t;$("#side2").textContent=s.cal?"惰性求值 · 我的导图":"CTM 第 4 章";sync();showPanel(!!s.panel);fit(false,s.panel?350:0);if(s.menu)openMenu("lazy");if(s.menu){v.z=Math.min(v.z,(stage.clientHeight-90)/480);const m=$(".menu"),h=m.offsetHeight*v.z;v.y=stage.clientHeight/2-(m.offsetTop*v.z+h/2)+12;put()}history.replaceState(null,"","#"+(i+1))}
+let tt;function toast(t){const e=$("#toast");e.textContent=t;e.style.bottom=on.ask?"118px":"24px";e.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("on"),2400)}
+function save(){for(const n of N)if(n.own&&els[n.id]){n.t=els[n.id].querySelector("input").value;n.b=els[n.id].querySelector("textarea").value}}
+const DAYS=["12-26 周六","12-28 周一","12-29 周二","12-30 周三"];
+document.addEventListener("click",e=>{const t=e.target;let b;if(t.closest(".steps,#alt"))return;
+if(b=t.closest("[data-p]")){save();closeMenu();const k=b.dataset.p;on[k]=!on[k];sync();$(`[data-p="${k}"]`).focus();return}
+if(b=t.closest("[data-all]")){save();closeMenu();on={...(b.dataset.all==="none"?NONE:DEF)};sync();return}
+if(t.closest("#plug"))return showPanel(!$("#panel").classList.contains("on"));
+if(b=t.closest(".plus")){save();const id=b.closest(".node").dataset.id;return on.help?(menu===id?closeMenu():openMenu(id)):add(id,"")}
+if(b=t.closest("[data-new]")){save();return add(menu,b.dataset.new)}
+if(b=t.closest("[data-h]")){save();const n=N.find(n=>n.id===b.closest(".node").dataset.id);if(b.dataset.h==="next")return toast("会换一个角度再问");const h=b.dataset.h;if(h==="use"){n.b="先不算，只把算法记下来；\n等有人要这个值，才真的去算。";toast("换好了 · ⌘Z 换回原来的")}n.hint=h==="on";n.fix=h==="fix";return draw()}
+if(b=t.closest("[data-cal]")){$(".calm")?.remove();const n=b.dataset.cal,e=els.mat,m=document.createElement("div");m.className="menu calm";m.style.width="240px";m.style.left=e.offsetLeft+e.offsetWidth-40+"px";m.style.top=e.offsetTop+b.offsetTop+28+"px";m.innerHTML=DAYS.map(d=>`<button data-day="${d}" data-n="${n}">${d}</button>`).join("")+`<button data-fin="${n}">${done[n]?"还没学完":"学完了"}</button>`+(when[n]?`<button data-day="" data-n="${n}">不排了</button>`:"");world.append(m);return}
+if(b=t.closest("[data-day]")){if(b.dataset.day){when[b.dataset.n]=b.dataset.day;toast(`§${b.dataset.n} 排到了 ${b.dataset.day} · 日志里能看到`)}else delete when[b.dataset.n];save();$(".calm").remove();return draw()}
+if(b=t.closest("[data-fin]")){done[b.dataset.fin]=!done[b.dataset.fin];save();$(".calm").remove();return draw()}
+if(b=t.closest("[data-toast]"))return toast(b.dataset.toast);
+if(!t.closest(".menu")){closeMenu();$(".calm")?.remove()}
+const n=t.closest(".node");if(n&&n.dataset.id!==sel&&n.dataset.id!=="mat"){save();sel=n.dataset.id;const f=t.tagName;draw();if(f==="INPUT"||f==="TEXTAREA")els[sel].querySelector(f).focus({preventScroll:true})}});
+document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key==="j"&&on.help){const n=N.find(n=>n.id===sel);if(n?.own){e.preventDefault();save();n.hint=0;n.fix=1;draw()}return}if(e.key==="Escape"){closeMenu();$(".calm")?.remove();showPanel(false)}});
+view.addEventListener("pointerdown",e=>{const g=e.target.closest(".grab"),n=e.target.closest(".node");if(n&&!g||e.target.closest(".menu")||e.target.closest(".plus"))return;const x=e.clientX,y=e.clientY,id=g&&n.dataset.id,o=id?box(id):{...v};view.setPointerCapture(e.pointerId);const mv=m=>{const dx=m.clientX-x,dy=m.clientY-y;if(id){const q=N.find(k=>k.id===id);q.x=o.x+dx/v.z;q.y=o.y+dy/v.z;els[id].style.left=q.x+"px";els[id].style.top=q.y+"px";lines()}else{v.x=o.x+dx;v.y=o.y+dy;put()}};const up=()=>view.removeEventListener("pointermove",mv);view.addEventListener("pointermove",mv);view.addEventListener("pointerup",up,{once:true});view.addEventListener("pointercancel",up,{once:true})});
+function zoom(k,cx=stage.clientWidth/2,cy=stage.clientHeight/2,g){const z=Math.max(.25,Math.min(1.6,v.z*k));v.x=cx-(cx-v.x)*z/v.z;v.y=cy-(cy-v.y)*z/v.z;v.z=z;put(g)}
+view.addEventListener("wheel",e=>{e.preventDefault();if(e.ctrlKey||e.metaKey){const r=stage.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top)}else{v.x-=e.deltaX;v.y-=e.deltaY;put()}},{passive:false});
+$("#zi").onclick=()=>zoom(1.2,undefined,undefined,true);$("#zo").onclick=()=>zoom(1/1.2,undefined,undefined,true);$("#zv").onclick=()=>zoom(1/v.z,undefined,undefined,true);$("#fit").onclick=()=>fit(true);
+$("#alt").onclick=()=>{withHint=!withHint;$("#alt").textContent=withHint?"换回空着的卡":"看看带一句提示的空卡";go(2);add("lazy","dataflow 变量");scrollTo({top:0,behavior:"smooth"})};
+$("#theme").onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
+addEventListener("resize",()=>go(cur));go(Math.min(4,Math.max(0,+(location.hash.slice(1)||1)-1)));
+</script></body></html>

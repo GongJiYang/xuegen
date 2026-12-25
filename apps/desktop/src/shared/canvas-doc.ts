@@ -99,9 +99,16 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
   ) {
     xuegen.placed = rawXuegen.placed as string[];
   }
+  if (
+    isRecord(rawXuegen.plugins) &&
+    Object.values(rawXuegen.plugins).every((item) => typeof item === "boolean")
+  ) {
+    xuegen.plugins = rawXuegen.plugins as Record<string, boolean>;
+  }
   for (const [key, value] of Object.entries(rawXuegen)) {
     if (!CANVAS_XUEGEN_KEYS.includes(key)) rest.xuegen[key] = value;
     else if (key === "placed" && xuegen.placed === undefined) rest.xuegen[key] = value;
+    else if (key === "plugins" && xuegen.plugins === undefined) rest.xuegen[key] = value;
   }
   const nodes: CanvasDocNode[] = [];
   for (const item of raw.nodes) {
@@ -256,6 +263,9 @@ export function serializeCanvasDoc(doc: CanvasDoc): string {
     updated: doc.xuegen.updated,
   };
   if (doc.xuegen.placed !== undefined) xuegen.placed = doc.xuegen.placed;
+  if (doc.xuegen.plugins !== undefined && Object.keys(doc.xuegen.plugins).length > 0) {
+    xuegen.plugins = doc.xuegen.plugins;
+  }
   for (const [key, value] of Object.entries(rest.xuegen ?? {})) {
     if (!(key in xuegen)) xuegen[key] = value;
   }

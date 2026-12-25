@@ -2,6 +2,7 @@ import { memo, type JSX } from "react";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { lessonFarSummary } from "../../core/canvas/far-view.js";
 import type { AiLinkInfo } from "../../core/canvas/link-view.js";
 import type { LessonCardData, LessonCardMeta } from "../../core/canvas/teach-view.js";
@@ -53,6 +54,7 @@ function LessonNodeView({
   linkFresh,
   onSelectLink,
 }: LessonNodeProps): JSX.Element {
+  const teachOn = useCanvasPlugin("teach");
   const card = data.card;
   const total = meta.total;
   const summary = lessonFarSummary(data.summary, card.paragraphs);
@@ -126,7 +128,7 @@ function LessonNodeView({
             {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
           </button>
           <span className="bear-lesson-foot-gap" />
-          {meta.isNewest && !meta.sectionDone && (
+          {teachOn && meta.isNewest && !meta.sectionDone && (
             <button
               type="button"
               className="bear-btn bear-btn-primary"

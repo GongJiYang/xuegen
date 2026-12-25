@@ -2,6 +2,7 @@ import type { CanvasDocEdge } from "../../shared/canvas-doc.js";
 import type { CanvasLinkReply, CanvasLinkRequest } from "../../shared/canvas-link.js";
 import { AI_LINK_COLOR } from "../../shared/canvas-link.js";
 import { learningValue } from "../../shared/learning-flow/settings.js";
+import { canvasPluginOn } from "../../shared/plugins.js";
 import { completeValidated } from "../canvas/limit.js";
 import { uniqueId } from "../canvas/nodes.js";
 import { isCardKind } from "../../shared/canvas-concept.js";
@@ -39,6 +40,7 @@ async function runOnce(
   try {
     if (learningValue(deps.settings(), "autoLink") !== true) return okReply(request, null);
     const doc = deps.readDoc(request.canvasId);
+    if (!canvasPluginOn(doc.xuegen.plugins, "link")) return okReply(request, null);
     const node = doc.nodes.find((item) => item.id === request.nodeId);
     if (node === undefined) return okReply(request, null);
     if (!isCardKind(node.xuegen.kind)) {
@@ -56,6 +58,7 @@ async function runOnce(
     const chosen = prompt.order[result.value.to - 1];
     if (chosen === undefined) return okReply(request, null);
     const latest = deps.readDoc(request.canvasId);
+    if (!canvasPluginOn(latest.xuegen.plugins, "link")) return okReply(request, null);
     const latestNew = latest.nodes.find((item) => item.id === request.nodeId);
     const latestOld = latest.nodes.find((item) => item.id === chosen.id);
     if (latestNew === undefined || latestOld === undefined) return okReply(request, null);

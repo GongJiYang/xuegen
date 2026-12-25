@@ -657,3 +657,96 @@ describe("canvasIdFor / isCanvasId", () => {
     }
   });
 });
+
+describe("xuegen.plugins", () => {
+  it("往返不丢，不认识的 id 也保留", () => {
+    const text = JSON.stringify({
+      nodes: [],
+      edges: [],
+      xuegen: {
+        version: 1,
+        title: "T",
+        subject: null,
+        created: "c",
+        updated: "u",
+        plugins: { teach: false, ask: true, future: false },
+      },
+    });
+    const parsed = parseCanvasDoc(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.xuegen.plugins).toEqual({ teach: false, ask: true, future: false });
+    const out = serializeCanvasDoc(parsed.doc);
+    expect(out).toContain('"plugins"');
+    expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: parsed.doc });
+  });
+
+  it("plugins 不是对象或有非布尔值时不收，原样留在 rest.xuegen", () => {
+    for (const bad of [{ teach: "no" }, { teach: true, ask: 1 }, ["teach"], "x", null]) {
+      const text = JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: { version: 1, title: "T", subject: null, created: "c", updated: "u", plugins: bad },
+      });
+      const parsed = parseCanvasDoc(text);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.doc.xuegen.plugins).toBeUndefined();
+      expect(parsed.doc.rest.xuegen.plugins).toEqual(bad);
+      const out = serializeCanvasDoc(parsed.doc);
+      expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: parsed.doc });
+    }
+  });
+
+  it("空 plugins 对象不写进文件", () => {
+    const doc = docWith();
+    doc.xuegen.plugins = {};
+    const out = serializeCanvasDoc(doc);
+    expect(out).not.toContain('"plugins"');
+  });
+
+  it("补丁按 key 合并、null 删除、没变化不算 changed、全删光去掉字段", () => {
+    const base = docWith();
+    base.xuegen.plugins = { teach: false, ask: true };
+
+    const same = applyCanvasPatch(base, { plugins: { teach: false } }, "2026-12-22T10:00:00.000Z");
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(same.changed).toBe(false);
+    expect(same.doc).toBe(base);
+
+    const emptyOnMissing = applyCanvasPatch(docWith(), { plugins: {} }, "2026-12-22T10:00:00.000Z");
+    expect(emptyOnMissing.ok && emptyOnMissing.changed).toBe(false);
+    const deleteOnMissing = applyCanvasPatch(docWith(), { plugins: { teach: null } }, "2026-12-22T10:00:00.000Z");
+    expect(deleteOnMissing.ok && deleteOnMissing.changed).toBe(false);
+
+    const merged = applyCanvasPatch(
+      base,
+      { plugins: { ask: false, find: true } },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    expect(merged.changed).toBe(true);
+    expect(merged.doc.xuegen.plugins).toEqual({ teach: false, ask: false, find: true });
+    expect(base.xuegen.plugins).toEqual({ teach: false, ask: true });
+
+    const noMissingDelete = applyCanvasPatch(
+      merged.doc,
+      { plugins: { unknown: null } },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(noMissingDelete.ok && noMissingDelete.changed).toBe(false);
+
+    const cleared = applyCanvasPatch(
+      merged.doc,
+      { plugins: { teach: null, ask: null, find: null } },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.changed).toBe(true);
+    expect(cleared.doc.xuegen.plugins).toBeUndefined();
+    expect(serializeCanvasDoc(cleared.doc)).not.toContain('"plugins"');
+  });
+});

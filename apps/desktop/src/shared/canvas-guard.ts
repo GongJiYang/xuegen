@@ -151,6 +151,18 @@ function isStringArray(value: unknown, limit: number): boolean {
   return Array.isArray(value) && value.length <= limit && value.every((item) => typeof item === "string" && item.length > 0);
 }
 
+const PLUGIN_KEY_RE = /^[a-z][a-z0-9-]{0,39}$/;
+const PLUGIN_LIMIT = 50;
+
+function isPluginsPatch(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const entries = Object.entries(value);
+  if (entries.length > PLUGIN_LIMIT) return false;
+  return entries.every(
+    ([key, item]) => PLUGIN_KEY_RE.test(key) && (typeof item === "boolean" || item === null),
+  );
+}
+
 function isCanvasPatch(value: unknown): boolean {
   if (!isRecord(value) || !hasOnlyKeys(value, CANVAS_PATCH_KEYS)) return false;
   if (value.addNodes !== undefined) {
@@ -180,6 +192,7 @@ function isCanvasPatch(value: unknown): boolean {
     if (!Array.isArray(value.placed) || value.placed.length > CANVAS_NODE_LIMIT) return false;
     if (!value.placed.every((item) => isConceptPath(item))) return false;
   }
+  if (value.plugins !== undefined && !isPluginsPatch(value.plugins)) return false;
   return true;
 }
 

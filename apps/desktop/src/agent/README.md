@@ -21,9 +21,9 @@
 - `guard/`：工具层权限拦截（路线阶段 2，见 `guard/README.md`）。`session.ts` 把它注册为第一个 extension；角色由 `new-session`/`open-session` 消息带来，缺省或恢复的会话从转录文件开头的开课标记与 `desktop.json` 映射推断，推不出按 `free`。阶段 4a 起，被放行的 `bash` 调用还把命令改写成沙盒包装形式（`sandbox/`），被沙盒拦下的 stderr 经 `tool_result` 补回原因。
 - `sandbox/`：bash 命令的系统沙盒（阶段 4a，见 `sandbox/README.md`）。`session.ts` 在 macOS 上创建 runner 传给 guard；`XUEGEN_SANDBOX=off` 时整个不建。
 - `tools/`：专用工具。`run-script.ts` 是共用的「在应用自己的 Node 里跑 `skills/` 脚本」子进程封装。`course-close-tool.ts` 的 `course_close`（阶段 3c）在 agent 进程里用 `ELECTRON_RUN_AS_NODE=1` 子进程调 `skills/course/course-close.mjs`，不经 bash；谁可用、收哪门课由 guard 判（`guard/README.md`「专用工具」）。`course-plan-tool.ts` 的 `course_plan`（阶段 4a）照同一模式调 `course-state.mjs` / `course-schedule.mjs` / `render-board.mjs`，只有总控会话能用。`calendar-write-tool.ts` 的 `calendar_write`（阶段 4a）调 `skills/calendar/calendar.mjs write`，任何会话都能记日历笔记（正文为空即删除）。
-- `canvas-teach/`：画布讲课（见 `canvas-teach/README.md`）。`canvas-teach` 请求每张卡单独一次模型调用，程序把卡、连线和小节进度写进画布文件；同小节请求合并、全局最多 2 次模型调用。
+- `canvas-teach/`：画布讲课（见 `canvas-teach/README.md`）。`canvas-teach` 请求每张卡单独一次模型调用，程序把卡、连线和小节进度写进画布文件；同小节请求合并、全局最多 2 次模型调用。画布关了 `teach` 插件时 `prepare` 直接成功返回、不调模型、不改画布；`next` 不拦。
 - `canvas/`：画布共用件（读原文、JSON/LaTeX 修复、文字规整、并发上限、连线卡、节点小工具）。
-- `canvas-ask/`：画布提问（见 `canvas-ask/README.md`）；`canvas-grade/`：画布答「想一想」（见 `canvas-grade/README.md`）；`canvas-link/`：学根自己连线（见 `canvas-link/README.md`），新卡出来时单独问一次模型要不要连一条 `ai` 线，模块级排队一次只跑一个；`canvas-find/`：画布「找资料」（见 `canvas-find/README.md`），接口与示例提供者（开发版读 `XUEGEN_FIND_SAMPLE`），不写画布、不开会话、不调模型；接 Exa 时新加 `exa.ts` 并在 `pickProvider` 按密钥选它。
+- `canvas-ask/`：画布提问（见 `canvas-ask/README.md`）；`canvas-grade/`：画布答「想一想」（见 `canvas-grade/README.md`）；`canvas-link/`：学根自己连线（见 `canvas-link/README.md`），新卡出来时单独问一次模型要不要连一条 `ai` 线，模块级排队一次只跑一个；画布关了 `link` 插件时不调模型、不写线；`canvas-find/`：画布「找资料」（见 `canvas-find/README.md`），接口与示例提供者（开发版读 `XUEGEN_FIND_SAMPLE`），不写画布、不开会话、不调模型；接 Exa 时新加 `exa.ts` 并在 `pickProvider` 按密钥选它。
 - `canvas-course/`：把学过的概念页放到画布（见 `canvas-course/README.md`）；纯函数挑页、分组、摆位、补页，真实接线写画布文件、调 `addMaterial({ shelf })`、备份并记 `xuegen.placed`；不调模型。
 - `canvas/hydrate.ts`：`hydrateConcepts(vault, doc)` 读画布后把 concept 节点的 `text` 填成概念页正文（去 frontmatter、H1、`## Sources`、`## Related Concepts`，最多 6000 字），只在内存里，不写回文件。
 - `smoke.ts`：集成冒烟，不发模型请求。

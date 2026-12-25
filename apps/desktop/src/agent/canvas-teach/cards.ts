@@ -13,7 +13,7 @@ import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { answerRectsFor, isRecord, rectOf, uniqueId } from "../canvas/nodes.js";
 import type { CanvasTeachDeps } from "./deps.js";
 import { cardPageRange } from "../canvas/read-section.js";
-import { linkedCardsFor, type LinkedCardText } from "../canvas/linked.js";
+import { linkedCardsFor, linkedNotesFor, type LinkedCardText } from "../canvas/linked.js";
 import type { PriorCardSummary } from "./prompt.js";
 
 function sectionCardRects(doc: CanvasDoc, state: TeachSectionState): TeachCardRect[] {
@@ -79,8 +79,8 @@ export function otherCardsFrom(doc: CanvasDoc, state: TeachSectionState): PriorC
 
 export function linkedCardsFrom(doc: CanvasDoc, state: TeachSectionState): LinkedCardText[] {
   const previousId = state.cards[state.cards.length - 1];
-  if (previousId === undefined) return [];
-  return linkedCardsFor(doc, previousId, { limit: 3 });
+  const linkedCards = previousId === undefined ? [] : linkedCardsFor(doc, previousId, { limit: 3 });
+  return [...linkedCards, ...linkedNotesFor(doc, state.cards, 3)];
 }
 
 export function cardRange(

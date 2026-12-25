@@ -3,6 +3,7 @@ import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { reveal, type CanvasInsets } from "../../core/lesson-canvas/viewport.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import {
   askTargetTitle,
@@ -81,6 +82,11 @@ export function useCanvasPageAsk({
   visibleInsets: CanvasInsets;
   onFind: (text: string, nodeId: string | null) => void;
 }): CanvasPageAsk {
+  const linkOn = useCanvasPlugin("link");
+  const linkRef = useRef(linkOn);
+  useEffect(() => {
+    linkRef.current = linkOn;
+  }, [linkOn]);
   const version = useAskVersion();
   const [quote, setQuote] = useState<QuoteState | null>(null);
   const [askAll, setAskAll] = useState(false);
@@ -197,6 +203,7 @@ export function useCanvasPageAsk({
         nodeId,
         question,
         ...(quoteText === null ? {} : { quote: quoteText }),
+        canLink: () => linkRef.current,
       });
       if (key !== null) {
         const entry = getAskEntry(key);
