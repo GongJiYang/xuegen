@@ -490,7 +490,6 @@ describe("同一份数据进四处视图", () => {
     expect(new Map(week.overdue.map((row) => [row.course, row.count]))).toEqual(expected);
 
     // 今日卡：不想再数「没学」了（panel v2），改用灰字小行「原排 …」去数同一组课：
-    // 每节一行，按原排日期排。
     const card = controlCard({
       today: TODAY,
       day: missedDay,

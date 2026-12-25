@@ -60,7 +60,6 @@ export function openLessonOf(
   return course === undefined || course.archived ? null : course.defaultLesson;
 }
 
-/** Find one named lesson among the rows `course.today` carries. */
 export function lessonByIdOf(
   map: CourseTodayMap | null | undefined,
   slug: string,

@@ -36,7 +36,6 @@ export interface CourseToday {
   todayLesson: CourseTodayLesson | null;
   /** 下一节：最早一节没学的新课（讲了一半的优先；今天该学的在内）；全学完为 null。 */
   nextLesson: CourseTodayLesson | null;
-  /** 默认开哪节：讲了一半的 → 今天这节 → 下一节 → null。 */
   defaultLesson: CourseTodayLesson | null;
   /** 下一节之后那节，冒烟用（下课卡「下一节」取 nextLesson，不用它）。 */
   upcoming: CourseTodayLesson | null;
