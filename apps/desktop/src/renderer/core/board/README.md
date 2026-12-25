@@ -9,7 +9,7 @@
 | `use-courses.ts` | `courses.list`（只读进度）。 |
 | `course-intro.ts` | 开课卡片：`courseIntro` 从 `CourseSummary` 取上次任务/日期/下次起点/本周进度，`courseIntroLines` 生成三行文案。 |
 | `opening-action.ts` | `openingAction` 纯函数：今天没开过课 → 发开课消息；点名了课次且今天这一节有会话 → 切到它（已开着只聚焦），没有就发开课消息；没点名课次时沿用按课程判断。`startedTodayMap` 供按钮文案使用。 |
-| `lesson-sessions.ts` | 纯函数：`lessonSessionOf` 取某门课今天某一节的会话文件（日期不是今天当没有）；`withLessonSession` 记下某一节的会话文件，写新的一天时整条换掉。 |
+| `lesson-sessions.ts` | 纯函数：`lessonSessionOf` 取某门课今天某一节的会话文件（日期不是今天当没有）；`lessonIdOfSession` 从会话文件反查最后在讲的那一节；`withLessonSession` 记下某一节的会话文件，写新的一天时整条换掉。 |
 | `course-opening.ts` | `planCourseOpening` 纯函数：把开课动作、要切的会话文件与点名课次一次算清，给 `useCourseSessions` 用。 |
 | `course-session-match.ts` | 纯函数：`alreadyAsked`（切回会话不重发同一条请求）与 `resolveActiveCourse`（由打开的文件反查课程）。 |
 | `use-course-sessions.ts` | `useActiveCourse` / `useCourseSessions`：分课会话、同一天每节各自的会话（`courseLessonSessions`）、开始学习/回到这门课/继续学习（含本地开课卡片与 `courseStartedOn`）、新建与改计划、认领新课程。每个会话打开时带出它的 `SessionRole`（开课 / 回到这门课 = `course`，新建课程 = `control`，见 `useChat.openSession`），交给 agent 的工具层权限拦截。今天已开课但会话里学根还没答过内容时，「开课」会重新发开课指令（开课失败不再锁死当天）。 |
@@ -34,7 +34,7 @@
 | `use-cycle.ts` | 读今天、明天的 cycle.day 和日历当月的 cycle.month。 |
 | `progress-groups.ts` | 把科目骨架（subjects.list）和课程列表组合成总进度的主项 / 路线外 / 已学专题，并给课程打记号（纯函数）。 |
 | `use-subjects.ts` | 读当天的 subjects.list。 |
-| `control-card.ts` | `controlCard` 纯函数：周期日 + 日历讲后读 + 书房行 → 总控今日卡的行（本地数据，不调模型）；「没学」用 `mergeOverdue` 一门课一行。按三组抽成 `lessonGroup` / `readGroup` / `reviewRows`，只负责拼行；`afterReadTitle` 与 `control-card-pending.ts` 的名字在此再导出。 |
+| `control-card.ts` | `controlCard` 纯函数：周期日 + 日历讲后读 + 书房行 → 总控今日卡的行（本地数据，不调模型）；「没学」一节一行，按原排日期排。按三组抽成 `lessonGroup` / `readGroup` / `reviewRows`，只负责拼行；`afterReadTitle` 与 `control-card-pending.ts` 的名字在此再导出。 |
 | `control-card-rows.ts` | 今日卡的阅读行：讲后读标题解析与「课后读」行（`afterReadEntry`、`afterReadTitle`）、书房行（`bookRow`、`shelfRows`）。 |
 | `control-card-pending.ts` | 今日卡的行后处理：「读完了」/「读完这段」的十秒撤销窗口（`withPendingRead`、`withPendingShelf`）、`withExtractCount` 摘句计数、`parsePageInput` 页码解析。 |
 | `consistency-fixture.ts` / `consistency.test.ts` | 跨处一致性夹具与测试：同一天的数据（`CycleDay` / `CycleMonth` / `CycleOverview` / `AnkiStatus` / `ShelfToday` / 日历月）同时喂给今日卡、右侧今天面板、总进度、日历当天详情的视图函数，断言完成状态、Anki 张数、讲后读文字、带读叫法四处一致（`CHECK-PROCESS-1111.md` 第 2 项）。 |

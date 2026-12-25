@@ -107,7 +107,7 @@ order: 20
 **会发生什么**：点「学过了」开「勾掉学过的课」对话框：列出这门课自己这行和其它行里同科目的课次（去重、按日期排），每节前面一个勾选框、下面写「排在 MM-DD」；底部说明「勾掉以后，总控会问后面的课要不要往前排。」（`selfReport.later`）。勾好点「交给总控 · 勾 n 节」（没勾时显示「先选要勾的课」并禁用）就关框，把这句话发给总控（`selfReportPrompt`）。「挪到别的日子…」「这节讲什么」也是把对应提示词发给总控，回答出现在右栏。
 **规则与限制**：
 - 只在有未完成课次的上课行出现；已收课的行、周核实行没有「⋯」（`apps/desktop/src/renderer/core/board/control-card.ts:151-158`、`apps/desktop/src/renderer/skins/bear/control-card.tsx:163-165`）。
-- 对话框里的课次 = 本行的 `lessons` + 同日卡片上同科目其它行的 `lessons`，按 `id` 去重后按日期排（`apps/desktop/src/renderer/skins/bear/lesson-menu.tsx:149-165`）。
+- 对话框里的课次 = 本行的 `lessons`（现在每行一节），按 `id` 去重（`apps/desktop/src/renderer/skins/bear/lesson-menu.tsx`）。
 - 三个动作都只是发消息，界面不写文件（`apps/desktop/src/renderer/skins/bear/lesson-menu.tsx:1-7`）。
 - 「学过了」记成「你自报学过」，不出验收题（`strings.control.card.menu.doneSub`、`selfReport.note`）。
 
@@ -117,11 +117,11 @@ order: 20
 ## 「之前没上的 N 节」折叠
 
 **在哪、怎么用**：「上课」组底部的一行「▸ 之前没上的 n 节」（`strings.control.card.missedFold`），后面跟最多 3 个课次名字，末尾是「展开 / 收起」（`missedOpen`/`missedClose`）。点这一行展开或收起那些没在当天上的课。
-**会发生什么**：展开后每节一行，文字是课次和内容，副行「原排 MM-DD」（`missedSub`），右边「开课 →」，点它就开这一节。同一门课有多节没上时合成一行「X D1 起 n 节」并写「原排 … 起」（`missedMany`/`missedManySub`），点「开课 →」开最早那节。这些行同样有「⋯」菜单。
+**会发生什么**：展开后每节一行，按原排日期排，文字是课次和内容（`missedRow`），副行「原排 MM-DD」（`missedSub`），右边「开课 →」开这一节，「⋯」菜单也只管这一节。
 **规则与限制**：
-- 折叠计数 = 被折起来的课次数（一行多节就按节数累加）；名字只列前 3 个，多的用「…」（`apps/desktop/src/renderer/skins/bear/control-card.tsx:21-35,230-265`）。
+- 折叠计数 = 被折起来的课次数（每节一行）；名字只列前 3 个，多的用「…」（`apps/desktop/src/renderer/skins/bear/control-card.tsx:21-35,230-265`）。
 - 默认只在今天没有其它上课组事项时自动展开，否则先折起来；之后的展开状态由这次点击决定（`apps/desktop/src/renderer/skins/bear/control-card.tsx:233`）。
-- 数据来自 `cycle.day` 的 `overdue`，按课程合并（`apps/desktop/src/renderer/core/board/control-card.ts:191-220`）。
+- 数据来自 `cycle.day` 的 `overdue`，一节一行，按原排日期排（`apps/desktop/src/renderer/core/board/control-card.ts:191-220`）。
 - 这里不是 `control-fold.ts` 那个「更早的对话」折叠；那个在下一页。
 
 **背后是谁**：界面 [bear/control-card.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-card.tsx)；行 [core/board/control-card.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-card.ts)；数据种类 `cycle.day`。

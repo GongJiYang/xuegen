@@ -65,6 +65,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     pending,
     busyFiles,
     ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
+    courseLessonSessions: props.sessions.courseLessonSessions,
+    courseToday: props.panels.today.courseToday ?? null,
     ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
   });
   const subjectTitle =
@@ -245,11 +247,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                       props.sessions.onOpenCourse(slug);
                       setPage("session");
                     }}
-                    onStudyAhead={(slug, id) => {
-                      if (props.sessions.onStudyAhead === undefined) return;
-                      props.sessions.onStudyAhead(slug, id);
-                      setPage("session");
-                    }}
+                    onStudyLesson={(slug, id) => { props.panels.today.onStudyCourse(slug, id); setPage("session"); }}
+                    agentReady={props.panels.today.agentReady}
                     onLectureNotes={(slug, text) => {
                       props.sessions.onCourseRequest?.(slug, text);
                       setPage("session");

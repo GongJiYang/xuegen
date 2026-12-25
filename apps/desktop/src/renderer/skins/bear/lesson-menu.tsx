@@ -17,7 +17,6 @@ import { Dialog as RadixDialog } from "radix-ui";
 import type { ControlCardRow, LessonRef } from "../../core/board/control-card.js";
 import { strings } from "../../core/strings.js";
 import type { ControlLessonMenu } from "../contract.js";
-import { compareText } from "../../../shared/text-order.js";
 
 export interface SelfReportDialogProps {
   open: boolean;
@@ -114,14 +113,13 @@ export function SelfReportDialog({ open, lessons, checked, menu, onClose }: Self
 
 export interface LessonMenuButtonProps {
   row: ControlCardRow;
-  /** Every row of today's card: other rows of the same course feed the dialog's list. */
-  rows: ControlCardRow[];
+  rows?: ControlCardRow[];
   menu: ControlLessonMenu;
   busy?: boolean;
 }
 
 /** The 「⋯」 on a not-done 上课 row: 学过了 / 挪到别的日子 / 这节讲什么. */
-export function LessonMenuButton({ row, rows, menu, busy }: LessonMenuButtonProps) {
+export function LessonMenuButton({ row, menu, busy }: LessonMenuButtonProps) {
   const m = strings.control.card.menu;
   const [dialog, setDialog] = useState(false);
 
@@ -129,16 +127,9 @@ export function LessonMenuButton({ row, rows, menu, busy }: LessonMenuButtonProp
   const first = own[0];
   if (first === undefined) return null;
 
-  const others = rows
-    .filter((other) => other !== row)
-    .flatMap((other) => other.lessons ?? [])
-    .filter((lesson) => lesson.slug === first.slug);
-
-  const listed: LessonRef[] = [];
-  for (const lesson of [...own, ...others]) {
-    if (!listed.some((each) => each.id === lesson.id)) listed.push(lesson);
-  }
-  listed.sort((a, b) => compareText(a.date, b.date));
+  const listed: LessonRef[] = own.filter(
+    (lesson, index) => own.findIndex((each) => each.id === lesson.id) === index,
+  );
 
   return (
     <>

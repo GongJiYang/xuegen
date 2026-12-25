@@ -79,6 +79,48 @@ export function lessonByIdOf(
   return rows.find((lesson) => lesson !== null && lesson.id === id) ?? null;
 }
 
+function courseLessonsOf(course: CourseToday | undefined): CourseTodayLesson[] {
+  if (course === undefined) return [];
+  const rows = [
+    course.defaultLesson,
+    course.todayLesson,
+    course.nextLesson,
+    course.upcoming,
+    ...course.plannedToday,
+    ...course.overdue,
+  ].filter((lesson): lesson is CourseTodayLesson => lesson !== null);
+  const week = course.week?.lessons ?? [];
+  const weekRows = week.map((lesson) => ({
+    id: lesson.id,
+    date: "",
+    plannedDate: "",
+    kind: "new" as const,
+    content: lesson.content,
+    material: "",
+    doneWhen: "",
+    done: lesson.done,
+  }));
+  return [...rows, ...weekRows];
+}
+
+export function lessonDoneOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+  id: string,
+): boolean | null {
+  const lesson = courseLessonsOf(map?.[slug]).find((row) => row.id === id);
+  return lesson === undefined ? null : lesson.done;
+}
+
+export function lessonContentOf(
+  map: CourseTodayMap | null | undefined,
+  slug: string,
+  id: string,
+): string | null {
+  const lesson = courseLessonsOf(map?.[slug]).find((row) => row.id === id);
+  return lesson === undefined ? null : lesson.content;
+}
+
 export function nextSessionForLesson(
   map: CourseTodayMap | null | undefined,
   slug: string,

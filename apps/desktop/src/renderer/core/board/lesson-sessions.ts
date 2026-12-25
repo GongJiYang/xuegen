@@ -12,6 +12,22 @@ export function lessonSessionOf(
   return entry.lessons[lessonId] ?? null;
 }
 
+export function lessonIdOfSession(
+  sessions: Record<string, CourseLessonSessions> | undefined,
+  slug: string,
+  file: string | null | undefined,
+  day?: string | null,
+): string | null {
+  if (sessions === undefined || file === null || file === undefined) return null;
+  const entry = sessions[slug];
+  if (entry === undefined || (day !== undefined && day !== null && entry.day !== day)) return null;
+  let found: string | null = null;
+  for (const [lessonId, sessionFile] of Object.entries(entry.lessons)) {
+    if (sessionFile === file) found = lessonId;
+  }
+  return found;
+}
+
 export function withLessonSession(
   sessions: Record<string, CourseLessonSessions>,
   slug: string,

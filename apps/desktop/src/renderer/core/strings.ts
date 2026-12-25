@@ -375,10 +375,6 @@ export const strings = {
       missedSub: (date: string): string => `原排 ${date.slice(5)}`,
       /** Several 课后读 of one course merged into one row: the earliest 原排 and the count. */
       afterReadManySub: (first: string, count: number): string => `原排 ${first.slice(5)} 起 · ${count} 段`,
-      /** Several such lessons of one course, merged into one row. */
-      missedMany: (name: string, firstId: string, count: number): string =>
-        `${name} ${firstId} 起 ${count} 节`,
-      missedManySub: (first: string): string => `原排 ${first.slice(5)} 起`,
       afterReadFailed: "没能记进课程页，稍后再点一次，或在对话里说一声。",
       studied: "今天学过",
       studiedVerify: (short: string): string => `${short} 周核实`,

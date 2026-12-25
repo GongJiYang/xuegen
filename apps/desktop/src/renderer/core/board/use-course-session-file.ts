@@ -19,11 +19,11 @@ export function useCourseSessionFile(
   useEffect(() => {
     const file = controller.sessionFile;
     const previous = watched.current;
-    if (previous.slug !== activeCourse) {
+    if (previous.slug !== activeCourse && (activeCourse === null || file === null)) {
       watched.current = { slug: activeCourse, file };
       return;
     }
-    if (file === previous.file) return;
+    if (file === previous.file && previous.slug === activeCourse) return;
     if (activeCourse === null || file === null) {
       watched.current = { slug: activeCourse, file };
       return;

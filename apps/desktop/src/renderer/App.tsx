@@ -66,8 +66,6 @@ import { useSkin } from "./skins/use-skin.js";
 import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
-import { withActionMarker } from "./core/chat/action-marker.js";
-import { compactStrings } from "./core/course-compact/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
 import { readingCourse, sessionKind } from "./core/board/session-kind.js";
 import { canTrashAfterArticle } from "./core/content/article-saved.js";
@@ -154,7 +152,7 @@ export function App() {
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
   const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse, courseTodayMap);
-  const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")), onCourseRequest: handleContinueFresh }), [sessionList.view, handleStartSession, handleContinueFresh]);
+  const sessionsView = useMemo(() => ({ ...sessionList.view, onCourseRequest: handleContinueFresh }), [sessionList.view, handleContinueFresh]);
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
   const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true });

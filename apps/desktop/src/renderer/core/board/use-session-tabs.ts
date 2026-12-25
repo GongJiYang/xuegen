@@ -63,6 +63,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
         tzOffsetMinutes: new Date().getTimezoneOffset(),
         courseSessions: settings.courseSessions,
         courseStartedOn: settings.courseStartedOn,
+        courseLessonSessions: settings.courseLessonSessions,
         rows: groups.flatMap((group) => group.rows),
         names: { ...courseTitles, ...(month?.names ?? {}), ...(day?.names ?? {}) },
         day,
@@ -77,6 +78,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
       controller.streaming,
       settings.courseSessions,
       settings.courseStartedOn,
+      settings.courseLessonSessions,
       groups,
       courseTitles,
       courseToday,
@@ -101,9 +103,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
       const { file, slug } = picked;
       if (file === null) return;
       const activeSlug =
-        slug !== null &&
-        file === settings.courseSessions[slug] &&
-        !isOldSession(file, todayKey(), new Date().getTimezoneOffset())
+        slug !== null && !isOldSession(file, todayKey(), new Date().getTimezoneOffset())
           ? slug
           : null;
       controller.guardSwitch(() => {
@@ -111,7 +111,7 @@ export function useSessionTabs(deps: SessionTabsDeps): SessionTabsView | null {
         void controller.openSession(file, slug === null ? { kind: "free" } : { kind: "course", slug });
       });
     },
-    [tabs, control, controller, setActiveCourse, openCourseTab, settings.courseSessions],
+    [tabs, control, controller, setActiveCourse, openCourseTab],
   );
 
   return useMemo(

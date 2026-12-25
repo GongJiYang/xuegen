@@ -399,7 +399,6 @@ describe("ShellWithSidebar 画布页", () => {
     listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const onOpenCourse = vi.fn();
-    const onStudyAhead = vi.fn();
     const onCourseRequest = vi.fn();
     const courseFiles = { demo: "d5.md" };
     const { container } = render(
@@ -412,7 +411,6 @@ describe("ShellWithSidebar 画布页", () => {
             courseFiles,
             onPick,
             onOpenCourse,
-            onStudyAhead,
             onCourseRequest,
           },
         })}
@@ -424,7 +422,6 @@ describe("ShellWithSidebar 画布页", () => {
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull());
     expect(onPick).toHaveBeenCalledWith("d5.md");
     expect(onOpenCourse).not.toHaveBeenCalled();
-    expect(onStudyAhead).not.toHaveBeenCalled();
     expect(onCourseRequest).not.toHaveBeenCalled();
     expect(courseFiles).toEqual({ demo: "d5.md" });
   });

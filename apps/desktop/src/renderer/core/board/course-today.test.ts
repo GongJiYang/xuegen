@@ -21,7 +21,6 @@ import { openCourses } from "./open-courses.js";
 import { controlCard } from "./control-card.js";
 import { courseCards } from "./plan-view.js";
 import { subjectOutlineView } from "../subject/outline-view.js";
-import { aheadLesson } from "../subject/outline-view.js";
 import { studyPrompt } from "../today.js";
 import type { SubjectOutline } from "@shared/subject-outline.js";
 
@@ -332,7 +331,6 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     };
     const view = subjectOutlineView(outline, TODAY, open);
     const subjectNext = view.courses[0]?.next?.id ?? null;
-    const ahead = aheadLesson(view.courses[0]!, TODAY);
 
     const prompt = studyPrompt(courses[0]!, openLessonOf(open, "ctm"));
     expect(prompt).toContain("L3");
@@ -341,7 +339,6 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     expect(cardId).toBe("L3");
     expect(progressId).toBe("L3");
     expect(subjectNext).toBe("L3");
-    expect(ahead).toBeNull();
   });
 
   it("同口径：今天上完以后，侧栏、总进度、开课提示词都指向下一节 D6", () => {
@@ -366,27 +363,6 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     expect(studyPrompt(courses[0]!, openLessonOf(map, "ctm"))).toContain("D6");
   });
 
-  it("科目页：今天这节就是下一节时不出「多学这节」", () => {
-    const withToday = courseTodayBySlug([
-      course({ slug: "ctm", title: "编程范式", todayLesson: lesson("D6", TODAY), nextLesson: lesson("D6", TODAY) }),
-    ]);
-    const outline: SubjectOutline = {
-      subject: { id: "ctm", title: "编程范式" },
-      courses: [
-        {
-          slug: "ctm",
-          title: "编程范式",
-          skips: [],
-          book: null,
-          overview: null,
-          lessons: [{ id: "D6", date: TODAY, plannedDate: TODAY, content: "Ch5", done: false, partial: false }],
-        },
-      ],
-      concepts: [],
-    };
-    const view = subjectOutlineView(outline, TODAY, withToday);
-    expect(aheadLesson(view.courses[0]!, TODAY)).toBeNull();
-  });
 });
 
 describe("同科目两门课", () => {

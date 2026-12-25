@@ -5285,7 +5285,7 @@
 [data-skin="bear"] .bear-sp-status.is-partial { color:var(--accent-11); font-weight:600; }
 [data-skin="bear"] .bear-sp-status.is-unplanned { color:var(--faint); }
 [data-skin="bear"] .bear-sp-secs { border-top:1px solid var(--hairline); padding:2px 12px 8px 56px; }
-[data-skin="bear"] .bear-sp-sec { display:grid; grid-template-columns:minmax(200px, 1.4fr) 78px 120px 1fr; gap:var(--sp-2); padding:7px 0; border-top:1px solid var(--hairline); font-size:var(--fs-1b); line-height:var(--lh-1br); }
+[data-skin="bear"] .bear-sp-sec { display:grid; grid-template-columns:minmax(200px, 1.4fr) 78px 190px 1fr; gap:var(--sp-2); padding:7px 0; border-top:1px solid var(--hairline); font-size:var(--fs-1b); line-height:var(--lh-1br); }
 [data-skin="bear"] .bear-sp-secs > .bear-sp-sec:first-child { border-top:none; }
 [data-skin="bear"] .bear-sp-sec-title { min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 [data-skin="bear"] .bear-sp-sec-label { margin-right:6px; font-variant-numeric:tabular-nums; }
@@ -5295,7 +5295,12 @@
 [data-skin="bear"] .bear-sp-mark.is-done { color:var(--done); }
 [data-skin="bear"] .bear-sp-mark.is-partial { color:var(--accent-11); }
 [data-skin="bear"] .bear-sp-mark.is-planned { color:var(--soft); }
-[data-skin="bear"] .bear-sp-ahead { margin-left: var(--sp-2); }
+[data-skin="bear"] .bear-sp-lesson { display:inline-flex; align-items:baseline; gap:var(--sp-2); padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; white-space:nowrap; cursor:pointer; }
+[data-skin="bear"] .bear-sp-lesson:disabled { cursor:not-allowed; }
+[data-skin="bear"] .bear-sp-lesson:focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; border-radius:2px; }
+[data-skin="bear"] .bear-sp-go { visibility:hidden; color:var(--accent-11); font-weight:500; }
+[data-skin="bear"] .bear-sp-lesson:not(:disabled):hover .bear-sp-go,
+[data-skin="bear"] .bear-sp-lesson:not(:disabled):focus-visible .bear-sp-go { visibility:visible; }
 [data-skin="bear"] .bear-sp-sec-right { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 6px; min-width:0; }
 [data-skin="bear"] .bear-sp-kp em { font-style:normal; color:var(--accent-11); font-variant-numeric:tabular-nums; }
 [data-skin="bear"] .bear-sp-read { margin:0; width:100%; font-size:var(--fs-1); line-height:var(--lh-1); color:var(--soft); }

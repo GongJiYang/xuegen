@@ -5,7 +5,7 @@ export interface SidebarCourse {
   label: string;
   active: boolean;
   busy: boolean;
-  open: () => void;
+  open: (lesson?: string) => void;
 }
 
 export interface SidebarView {
@@ -53,7 +53,13 @@ export function sidebarView(
       label: tab.label,
       active: tab.active,
       busy: tab.busy,
-      open: () => tabs?.onPick(key),
+      open: (lesson) => {
+        if (lesson !== undefined && key.startsWith("course:")) {
+          sessions.onOpenCourse?.(key.slice("course:".length), lesson);
+          return;
+        }
+        tabs?.onPick(key);
+      },
     });
   }
 
@@ -68,7 +74,10 @@ export function sidebarView(
         label: row.label,
         active: false,
         busy: false,
-        open: () => sessions.onOpenCourse?.(slug),
+        open: (lesson) => {
+          if (lesson === undefined) sessions.onOpenCourse?.(slug);
+          else sessions.onOpenCourse?.(slug, lesson);
+        },
       });
     }
   }

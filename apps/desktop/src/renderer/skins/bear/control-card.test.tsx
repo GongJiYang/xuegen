@@ -133,6 +133,25 @@ describe("Bear 今日卡 · 之前没上的 N 节", () => {
     expect(foldButton()).toBeNull();
   });
 
+  it("CTM 三节没学各占一行时，折叠行仍写 3 节，展开后有 D6、D7、D8 三行", () => {
+    const missed = ["D6", "D7", "D8"].map((id, index): ControlCardRow => ({
+      group: "lesson",
+      mark: "plan",
+      missed: true,
+      text: card.missedRow("CTM", id, `第 ${id} 课`),
+      sub: card.missedSub(`2026-11-1${index}`),
+      button: card.study,
+      action: { kind: "study", slug: "ctm", lesson: id },
+      hint: null,
+      lessons: [{ slug: "ctm", name: "CTM", id, content: `第 ${id} 课`, date: `2026-11-1${index}` }],
+    }));
+    render(<ControlCard {...props([today, ...missed])} />);
+    expect(foldButton()!.textContent).toContain(card.missedFold(3));
+    fireEvent.click(foldButton()!);
+    expect(screen.getByText(card.missedRow("CTM", "D8", "第 D8 课"))).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: card.study })).toHaveLength(4);
+  });
+
   it("names at most three lessons in the fold line", () => {
     render(<ControlCard {...props([today, missedC, missedCtm])} />);
     expect(foldButton()!.textContent).toContain("C 语言 D1、CTM D3、CTM D4");

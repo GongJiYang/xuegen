@@ -31,7 +31,8 @@ export interface SubjectPageProps {
   askSessions: { file: string; title: string; time: string; date: string }[];
   onPickSession(file: string): void;
   onContinue(slug: string): void;
-  onStudyAhead?(slug: string, lessonId: string): void;
+  onStudyLesson?(slug: string, lessonId: string): void;
+  agentReady?: boolean | undefined;
   /** 勾选原文后「整理成讲义」：把这句提示词发进这门课的会话。 */
   onLectureNotes(slug: string, text: string): void;
   onOpenShelf(): void;
@@ -191,8 +192,8 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
       <SubjectChapters
         courses={view.courses}
         onOpenConcept={openConcept}
-        onStudyAhead={props.onStudyAhead}
-        today={todayKey()}
+        onStudyLesson={props.onStudyLesson}
+        agentReady={props.agentReady}
       />
     );
   } else if (tab === "concepts") {

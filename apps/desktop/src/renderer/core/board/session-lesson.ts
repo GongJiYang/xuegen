@@ -30,6 +30,23 @@ export function lessonIdFromTitle(
   return null;
 }
 
+export function splitLessonTitle(
+  title: string | null | undefined,
+  courseTitle: string | null | undefined = null,
+): { id: string; content: string } | null {
+  let text = (title ?? "").trim();
+  if (text === "") return null;
+  const course = (courseTitle ?? "").trim();
+  if (course !== "") text = text.split(course).join(" ").trim();
+  if (text === "") return null;
+  const id = lessonIdFromTitle(text);
+  if (id === null) return null;
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const at = tokens.indexOf(id);
+  if (at >= 0) tokens.splice(at, 1);
+  return { id, content: tokens.join(" ").trim() };
+}
+
 function lessonFromAction(action: ActionKind | null, body: string): string | null {
   if (action === "open") return validLesson(TODAY_LESSON.exec(body)?.[1]);
   if (action === "resume") return validLesson(FROM_LESSON.exec(body)?.[1]);

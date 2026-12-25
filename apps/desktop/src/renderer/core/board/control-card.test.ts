@@ -601,49 +601,57 @@ describe("controlCard", () => {
     expect(view?.rows.some((row) => row.action?.kind === "afterRead")).toBe(false);
   });
 
-  it("merges a course's missed lessons into one row: 1 节一行原样，3 节合并", () => {
+  it("CTM 的 D6、D7、D8 没学：一节一行，按原排日期排，点哪行开哪节", () => {
     const view = controlCard({
       today: TODAY,
       day: day({
         overdue: [
-          { course: "ctm", id: "D1", content: "Ch1", date: "2026-11-09" },
-          { course: "ctm", id: "D2", content: "Ch2", date: "2026-11-10" },
-          { course: "ctm", id: "D3", content: "Ch3", date: "2026-11-11" },
+          { course: "ctm", id: "D8", content: "软实时编程", date: "2026-11-11" },
+          { course: "ctm", id: "D6", content: "合一", date: "2026-11-09" },
+          { course: "ctm", id: "D7", content: "惰性求值", date: "2026-11-10" },
         ],
       }),
       calendar: EMPTY_MONTH,
     });
-    expect(view?.rows.slice(0, 1)).toEqual([
+    expect(view?.rows.slice(0, 3)).toEqual([
       {
         group: "lesson",
         missed: true,
-        lessons: [
-          { slug: "ctm", name: "CTM", id: "D1", content: "Ch1", date: "2026-11-09" },
-          { slug: "ctm", name: "CTM", id: "D2", content: "Ch2", date: "2026-11-10" },
-          { slug: "ctm", name: "CTM", id: "D3", content: "Ch3", date: "2026-11-11" },
-        ],
+        lessons: [{ slug: "ctm", name: "CTM", id: "D6", content: "合一", date: "2026-11-09" }],
         mark: "plan",
-        text: strings.control.card.missedMany("CTM", "D1", 3),
-        sub: strings.control.card.missedManySub("2026-11-09"),
+        text: strings.control.card.missedRow("CTM", "D6", "合一"),
+        sub: strings.control.card.missedSub("2026-11-09"),
         button: strings.control.card.study,
-        action: { kind: "study", slug: "ctm", lesson: "D1" },
+        action: { kind: "study", slug: "ctm", lesson: "D6" },
+        hint: strings.control.card.studyHint,
+      },
+      {
+        group: "lesson",
+        missed: true,
+        lessons: [{ slug: "ctm", name: "CTM", id: "D7", content: "惰性求值", date: "2026-11-10" }],
+        mark: "plan",
+        text: strings.control.card.missedRow("CTM", "D7", "惰性求值"),
+        sub: strings.control.card.missedSub("2026-11-10"),
+        button: strings.control.card.study,
+        action: { kind: "study", slug: "ctm", lesson: "D7" },
+        hint: strings.control.card.studyHint,
+      },
+      {
+        group: "lesson",
+        missed: true,
+        lessons: [{ slug: "ctm", name: "CTM", id: "D8", content: "软实时编程", date: "2026-11-11" }],
+        mark: "plan",
+        text: strings.control.card.missedRow("CTM", "D8", "软实时编程"),
+        sub: strings.control.card.missedSub("2026-11-11"),
+        button: strings.control.card.study,
+        action: { kind: "study", slug: "ctm", lesson: "D8" },
         hint: strings.control.card.studyHint,
       },
     ]);
-    expect(view?.rows[0]?.text).toBe("CTM D1 起 3 节");
-    expect(view?.rows[0]?.sub).toBe("原排 11-09 起");
-
-    // 只有一节时仍是那一节本来的文字（带内容），下面只多一行「原排 …」。
-    const one = controlCard({
-      today: TODAY,
-      day: day({ overdue: [{ course: "ctm", id: "D1", content: "Ch1", date: "2026-11-10" }] }),
-      calendar: EMPTY_MONTH,
-    });
-    expect(one?.rows[0]?.text).toBe(strings.control.card.missedRow("CTM", "D1", "Ch1"));
-    expect(one?.rows[0]?.sub).toBe("原排 11-10");
+    expect(view?.rows[2]?.action).toEqual({ kind: "study", slug: "ctm", lesson: "D8" });
   });
 
-  it("two courses' missed lessons: one merged row each, earliest date first", () => {
+  it("两门课没学的混在一起按日期排，各有各的行", () => {
     const view = controlCard({
       today: TODAY,
       day: day({
@@ -656,21 +664,25 @@ describe("controlCard", () => {
       }),
       calendar: EMPTY_MONTH,
     });
-    expect(view?.rows.slice(0, 2).map((row) => row.text)).toEqual([
-      strings.control.card.missedMany("离散", "D0", 2),
-      strings.control.card.missedMany("CTM", "D1", 2),
+    expect(view?.rows.slice(0, 4).map((row) => row.text)).toEqual([
+      strings.control.card.missedRow("离散", "D0", "导言"),
+      strings.control.card.missedRow("CTM", "D1", "Ch1"),
+      strings.control.card.missedRow("离散", "D1", "Ch1"),
+      strings.control.card.missedRow("CTM", "D2", "Ch2"),
     ]);
-    expect(view?.rows.slice(0, 2).map((row) => row.sub)).toEqual([
-      strings.control.card.missedManySub("2026-11-08"),
-      strings.control.card.missedManySub("2026-11-09"),
+    expect(view?.rows.slice(0, 4).map((row) => row.sub)).toEqual([
+      strings.control.card.missedSub("2026-11-08"),
+      strings.control.card.missedSub("2026-11-09"),
+      strings.control.card.missedSub("2026-11-09"),
+      strings.control.card.missedSub("2026-11-10"),
     ]);
-    expect(view?.rows.slice(0, 2).map((row) => row.mark)).toEqual(["plan", "plan"]);
-    expect(view?.rows.slice(0, 2).map((row) => row.action)).toEqual([
+    expect(view?.rows.slice(0, 4).map((row) => row.action)).toEqual([
       { kind: "study", slug: "discrete-math-epp", lesson: "D0" },
       { kind: "study", slug: "ctm", lesson: "D1" },
+      { kind: "study", slug: "discrete-math-epp", lesson: "D1" },
+      { kind: "study", slug: "ctm", lesson: "D2" },
     ]);
-  });
-});
+  });});
 
 describe("withPendingRead", () => {
   const calendar = month({
@@ -1234,7 +1246,7 @@ describe("lesson refs (总控 v3)", () => {
     expect(row?.lessons).toBeUndefined();
   });
 
-  it("a course's missed lessons fold into one 原排 row, oldest first, each with its own date", () => {
+  it("a course's missed lessons become one 原排 row each, oldest first, each with its own date", () => {
     const view = controlCard({
       today: CARD,
       day: day({
@@ -1246,11 +1258,9 @@ describe("lesson refs (总控 v3)", () => {
       }),
       calendar: EMPTY_MONTH,
     });
-    const row = view?.rows.find((entry) => entry.missed === true);
-    expect(row?.missed).toBe(true);
-    expect(row?.lessons?.map((lesson) => lesson.id)).toEqual(["D1", "D2"]);
-    expect(row?.lessons?.[0]?.date).toBe("2026-11-10");
-    expect(row?.lessons?.[1]?.date).toBe("2026-11-12");
+    const rows = (view?.rows ?? []).filter((entry) => entry.missed === true);
+    expect(rows.map((row) => row.lessons?.map((lesson) => lesson.id))).toEqual([["D1"], ["D2"]]);
+    expect(rows.map((row) => row.lessons?.[0]?.date)).toEqual(["2026-11-10", "2026-11-12"]);
   });
 
   it("an aux lesson today produces no row at all (导读课改书房导读)", () => {

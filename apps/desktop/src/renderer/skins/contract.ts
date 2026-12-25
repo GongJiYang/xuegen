@@ -15,6 +15,7 @@ import type {
   AgentStatus,
   BodyFont,
   ChatMessage,
+  CourseLessonSessions,
   ModelInfo,
   ToolCallView,
 } from "@shared/protocol.js";
@@ -125,12 +126,12 @@ export interface SessionsView {
   status: "loading" | "ready" | "error";
   groups: SessionGroup[];
   /** 总控会话文件（`settings.controlSessions` 的值，#196）：会话列表可能还没拉到新会话，侧栏照这份名单查待答。 */
-  controlFiles?: string[]; courseFiles?: Record<string, string>;
+  controlFiles?: string[]; courseFiles?: Record<string, string>; courseLessonSessions?: Record<string, CourseLessonSessions>;
   onPick(file: string): void; onNew(): void;
   /** 「＋」 popover's 开一门课 rows (Bear); absent = not shown. */
   courses?: OpenCourseRow[];
   /** Open a course's today session — the same as 「开课 →」 on the 总控 card. */
-  onOpenCourse?: (slug: string) => void; onStudyAhead?: (slug: string, lessonId: string) => void; onCourseRequest?: (slug: string, text: string) => void;
+  onOpenCourse?: (slug: string, lesson?: string) => void; onCourseRequest?: (slug: string, text: string) => void;
   /** 科目页「多学这节 →」：开这门课的会话并直接讲 lessonId（subject-page-1206 ⑥）。 */
   /** 「＋」 popover's 其他位置的会话 (Bear); absent = not shown. */
   others?: OtherSessionsView; current?: string | null; onReload?(): void;

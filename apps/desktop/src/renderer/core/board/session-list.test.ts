@@ -334,6 +334,31 @@ describe("sessionGroups: pins whose course short name contains a space", () => {
 });
 
 describe("sessionGroups — opening prompt lesson id", () => {
+  it("D6、D8 两个会话各写自己的课次，不都写默认那节", () => {
+    const d6 = `${DIR}/2026-12-15T09-00-00-000Z_ctm.jsonl`;
+    const d8 = `${DIR}/2026-12-15T11-00-00-000Z_ctm.jsonl`;
+    const rows = sessionGroups(
+      [
+        meta("2026-12-15T09-00-00-000Z_ctm.jsonl", Date.UTC(2026, 11, 15, 9), "开始今天的 CTM", "CTM D6", 3),
+        meta("2026-12-15T11-00-00-000Z_ctm.jsonl", Date.UTC(2026, 11, 15, 11), "开始今天的 CTM", "CTM D6", 4),
+      ],
+      ctx({
+        courseSessions: { ctm: d8 },
+        courseLessonSessions: { ctm: { day: "2026-12-15", lessons: { D6: d6, D8: d8 } } },
+        lessons: {
+          "2026-12-15": [
+            { course: "ctm", id: "D6", content: "Ch4 §4.4：合一" },
+            { course: "ctm", id: "D8", content: "Ch4 §4.6：软实时编程" },
+          ],
+        },
+      }),
+    )[0]!.rows;
+    expect(rows.map((row) => row.title)).toEqual([
+      "D8 Ch4 §4.6：软实时编程",
+      "D6 Ch4 §4.4：合一",
+    ]);
+  });
+
   it("prefers the lesson named after 下次起点 over a stale pin", () => {
     const file = `${DIR}/2026-12-15T01-45-54-855Z_ctm.jsonl`;
     const row = sessionGroups(

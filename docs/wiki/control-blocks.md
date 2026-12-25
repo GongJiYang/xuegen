@@ -47,8 +47,8 @@ order: 21
 
 ## 多学：接着学与往前排
 
-**在哪、怎么用**：一门课收课后，会话按钮里先出「接着学 Dn →」（`compactStrings.ahead`，`apps/desktop/src/renderer/core/chat/lesson-actions.ts:60-77`）；在这个会话里直接讲下一节，讲完照常收课。同一个会话收过两次课后，最前面多出「今天到这里」（`compactStrings.wrapUp`，`apps/desktop/src/renderer/core/chat/use-lesson-actions.ts:25-27`）。科目页「章节」页签里，下一节也带「多学这节 →」（`compactStrings.studyAhead`，`apps/desktop/src/renderer/skins/bear/subject-chapters.tsx:88`）。
-**会发生什么**：「接着学 Dn →」里的 `Dn` 取 `course.today` 的下一节（与侧栏同一份；排紧预览只做预览，不再提供课次）。点它只是在这个会话里继续，不另开课。点「今天到这里」或「多学这节 →」会读一次预览，算出后面的课要往前挪多少；弹框标题「多学了：后面的课往前排？」，可选「往前排（默认）」或「日期不动，空出那天」，底栏「取消 / 确认」。确认后才改课程页，结课时写明「结课 … → …；周期不动。」（`apps/desktop/src/renderer/core/course-compact/strings.ts`）。
+**在哪、怎么用**：一门课收课后，会话按钮里先出「接着学 Dn →」（`compactStrings.ahead`，`apps/desktop/src/renderer/core/chat/lesson-actions.ts:60-77`）；在这个会话里直接讲下一节，讲完照常收课。同一个会话收过两次课后，最前面多出「今天到这里」（`compactStrings.wrapUp`，`apps/desktop/src/renderer/core/chat/use-lesson-actions.ts:25-27`）。科目页「章节」页签里，没学的每一节都带「上这节 →」（`subjectStrings.studyLesson`，`apps/desktop/src/renderer/skins/bear/subject-chapters.tsx`）。
+**会发生什么**：「接着学 Dn →」里的 `Dn` 取 `course.today` 的下一节（与侧栏同一份；排紧预览只做预览，不再提供课次）。点它只是在这个会话里继续，不另开课。点「今天到这里」会读一次预览，算出后面的课要往前挪多少；弹框标题「多学了：后面的课往前排？」，可选「往前排（默认）」或「日期不动，空出那天」，底栏「取消 / 确认」。确认后才改课程页，结课时写明「结课 … → …；周期不动。」（`apps/desktop/src/renderer/core/course-compact/strings.ts`）。
 **规则与限制**：
 - 「今天到这里」只在同一会话收过两次课之后出现（`closeCount(...) >= 2`，`apps/desktop/src/renderer/core/chat/use-lesson-actions.ts:25`）。
 - 预览读 `course.compactPreview`，确认后走 `course.compactApply`（`apps/desktop/src/renderer/core/course-compact/use-compact-preview.ts:39,95`；`apps/desktop/src/main/data/handler.ts:268`）。
