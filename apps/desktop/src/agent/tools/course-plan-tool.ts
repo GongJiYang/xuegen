@@ -250,7 +250,7 @@ export function createCoursePlanExtension(options: CoursePlanToolOptions): Exten
         elastic: Type.Optional(
           Type.Boolean({
             description:
-              "schedule 用：主项课传 true——照 end 铺课，但不把 end 记进排期标记（以后没学就整体顺延，不砍课）；辅助课不传",
+              "schedule 用：主项课传 true——照 end 铺课，但不把 end 记进排期标记（没学的留在原来那天，不砍课）；辅助课不传",
           }),
         ),
         today: Type.Optional(

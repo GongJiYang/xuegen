@@ -57,10 +57,14 @@ export function courseIntroLines(card: CourseIntro): CourseIntroLines {
 /**
  * Summarise a course for the opening card.
  *
- * `next` 取 `course.today` 的今天这节 / 下一节（#492）；没有这份数据时才用课程页
+ * `next` 取 `course.today` 的默认那节（#562）；没有这份数据时才用课程页
  * `Next Session` 的文字。
  */
-export function courseIntro(course: CourseSummary, next: CourseTodayLesson | null = null): CourseIntro {
+export function courseIntro(
+  course: CourseSummary,
+  next: CourseTodayLesson | null = null,
+  nextSession: string | null = course.nextSession,
+): CourseIntro {
   let lastDone: string | null = null;
   for (const task of course.week.tasks) {
     if (task.done) lastDone = task.label;
@@ -69,7 +73,7 @@ export function courseIntro(course: CourseSummary, next: CourseTodayLesson | nul
     title: course.title,
     lastDate: course.lastRecord?.date ?? null,
     lastDone,
-    next: next === null ? course.nextSession : `${next.id} · ${next.date.slice(5)}`,
+    next: next === null ? nextSession : `${next.id} · ${next.date.slice(5)}`,
     week: { done: course.week.done, total: course.week.total },
   };
 }

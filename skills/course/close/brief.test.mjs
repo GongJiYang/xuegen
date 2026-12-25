@@ -107,14 +107,14 @@ async function stage(f, text, records = {}) {
   return { kind: "close", vault: f.vault, slug: "epp", subject: "x", base: {} };
 }
 
-test("lesson/next：逾期没学的那节顺延到今天；全完成或无排期 → null；plannedToday 另给", async (t) => {
+test("lesson/next：逾期没学的留在原日、lesson 取 defaultLesson；全完成或无排期 → null；plannedToday 另给", async (t) => {
   const f = await makeVault();
   t.after(() => rm(f.root, { recursive: true, force: true }));
   const done1 = PAGE("### 2026-11-09-01\n\n- 完成：D1\n");
   const b = await closeBrief(f.staging, await stage(f, done1), "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D2", date: "2026-11-16", content: "第 2 课", material: "—", doneWhen: "—" });
-  assert.deepEqual(b.next, { id: "D3", date: "2026-11-21", content: "Ch3 §3.3–3.4：多重量词" });
-  assert.deepEqual(b.plannedToday.map((item) => [item.id, item.done]), [["D2", false]]);
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述", done: false });
+  assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
+  assert.deepEqual(b.plannedToday.map((item) => [item.id, item.done]), [["D3", false]]);
   assert.equal(b.reason, null);
   assert.equal(b.today, "2026-11-16");
   assert.equal(b.recordId, "2026-11-16-01");
@@ -130,8 +130,8 @@ test("lesson/next：逾期没学的那节顺延到今天；全完成或无排期
   const overdue = await closeBrief(f.staging, await stage(f, done1), "2026-11-11");
   assert.deepEqual([overdue.lesson.id, overdue.next.id], ["D2", "D3"]);
   const again = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-16-01\n\n- 完成：D1、D2、D3\n")), "2026-11-16");
-  assert.deepEqual(again.lesson, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词", material: "—", doneWhen: "—" }, "今天那节已完成：lesson 给该学的下一节 D4");
-  assert.equal(again.next, null);
+  assert.deepEqual(again.lesson, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词", material: "—", doneWhen: "—", done: false }, "今天那节已完成：lesson 给该学的下一节 D4");
+  assert.deepEqual(again.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" }, "原排晚于今天的第一节没学的");
   assert.deepEqual(again.plannedToday.map((item) => [item.id, item.done]), [["D3", true]], "今天排过且已完成的进 plannedToday");
   const done = await closeBrief(f.staging, await stage(f, PAGE("### 2026-11-09-01\n\n- 完成：D1、D2、D3、D4\n")), "2026-11-16");
   assert.deepEqual([done.lesson, done.next], [null, null]);
@@ -253,7 +253,7 @@ test("week 与 concepts：有排期表用派生周，没有排期表才退回手
   const m = await stage(f, PAGE("", weeks));
   const derived = await closeBrief(f.staging, m, "2026-11-16");
   assert.deepEqual([derived.week.from, derived.week.to], ["2026-11-16", "2026-11-22"], "不用手写标题的日期");
-  assert.equal(derived.week.label, "11-16 ~ 11-22 · D1–D2");
+  assert.equal(derived.week.label, "11-16 ~ 11-22 · D3–D4");
   const handwritten = await stage(f, PAGE("", weeks, ""));
   assert.deepEqual((await closeBrief(f.staging, handwritten, "2026-11-16")).week, { label: "W2 — 量词（Ch3）", from: "2026-11-13", to: "2026-11-19" });
   assert.equal((await closeBrief(f.staging, handwritten, "2026-11-20")).week, null);
@@ -305,7 +305,7 @@ test("openBrief：今天这节、下一节、角色、Key Facts、Next Session�
   await writeFile(join(f.vault, "wiki", "profile.md"), `${profile}\n`);
   const b = await openBrief(f.vault, "epp", "2026-11-16");
   assert.equal(b.today, "2026-11-16");
-  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述" });
+  assert.deepEqual(b.lesson, { id: "D3", date: "2026-11-16", content: "Ch3 §3.3–3.4：多重量词", material: "书 §3", doneWhen: "复述", done: false });
   assert.deepEqual(b.next, { id: "D4", date: "2026-11-18", content: "Ch3 §3.4：嵌套量词" });
   assert.equal(b.role, "main");
   assert.equal(b.cycleWeek, 2);
@@ -407,4 +407,107 @@ test("openBrief / closeBrief：outline 注入 pdftohtml 抽清单，抛错时返
     },
   });
   assert.deepEqual(failed.outline, { items: [], counts: null, reason: "抽取失败：炸了" });
+});
+
+test("openBrief --lesson：点名那节作为 lesson，讲课清单与课后读候选按它取；已学过 done:true；不存在列出还没学的", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  await writeFile(join(f.vault, "wiki", "shelf", "epp-book.md"), BOOK_WITH_PDF);
+  const calls = [];
+  const runPdftohtml = async (...args) => {
+    calls.push(args);
+    return OUTLINE_XML;
+  };
+  const named = await openBrief(f.vault, "epp", "2026-11-16", { lesson: "D4", runPdftohtml });
+  assert.equal(named.lesson.id, "D4");
+  assert.equal(named.lesson.done, false);
+  assert.deepEqual(named.afterRead.sections, [{ label: "§3.4", pages: "123–136" }]);
+  assert.equal(calls[0][1], 146, "讲课清单取 D4 那节的页（123 + 23）");
+  assert.equal(calls[0][2], 159);
+
+  await writeFile(
+    join(f.vault, "wiki", "courses", "epp.md"),
+    OPEN_PAGE("### 2026-11-09-01\n\n- 完成：D1\n\n"),
+  );
+  const learned = await openBrief(f.vault, "epp", "2026-11-16", { lesson: "D1" });
+  assert.equal(learned.lesson.id, "D1");
+  assert.equal(learned.lesson.done, true);
+  await assert.rejects(
+    () => openBrief(f.vault, "epp", "2026-11-16", { lesson: "D99" }),
+    (error) => /D99/.test(error.message) && /D2/.test(error.message) && /D3/.test(error.message) && /D4/.test(error.message),
+  );
+});
+
+
+test("openBrief：nextSession 只给 lessonToday 的 nextLesson，点名别的节或没有排期表的课照旧/清空", async (t) => {
+  const f = await makeOpenVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const rows = (entries) =>
+    [
+      "<!-- xuegen:schedule:start rest=sun -->",
+      "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+      "|---|---|---|---|---|",
+      ...entries.map(([id, date], index) => `| ${id} | ${date}（周二） | 第 ${index + 1} 课 | — | — |`),
+      "<!-- xuegen:schedule:end -->",
+    ].join("\n");
+  const write = async (page) => writeFile(join(f.vault, "wiki", "courses", "epp.md"), page);
+
+  await write(OPEN_PAGE().replace(SCHEDULE, rows([["D6", "2026-12-10"], ["D8", "2026-12-15"]])));
+  const namedD8 = await openBrief(f.vault, "epp", "2026-12-15", { lesson: "D8" });
+  assert.equal(namedD8.lesson.id, "D8");
+  assert.equal(namedD8.nextSession, "", "D6 先没学，写给 D6 的起点字不给 D8");
+  const openedD6 = await openBrief(f.vault, "epp", "2026-12-15", { lesson: "D6" });
+  assert.equal(openedD6.lesson.id, "D6");
+  assert.equal(openedD6.nextSession, "[[reading/epp|Epp]] §1.2。");
+  const defaultD8 = await openBrief(f.vault, "epp", "2026-12-15");
+  assert.equal(defaultD8.lesson.id, "D8");
+  assert.equal(defaultD8.nextSession, "");
+
+  await write(
+    OPEN_PAGE(
+      "### 2026-12-14-01（收课：D7 · 前半）\n\n- 讲了 D7 的前半。\n\n",
+    ).replace(SCHEDULE, rows([["D6", "2026-12-10"], ["D7", "2026-12-12"], ["D8", "2026-12-15"]])),
+  );
+  const partial = await openBrief(f.vault, "epp", "2026-12-15");
+  assert.equal(partial.lesson.id, "D7");
+  assert.equal(partial.nextSession, "[[reading/epp|Epp]] §1.2。", "讲了一半的 D7 是 nextLesson");
+
+  await write(
+    OPEN_PAGE(
+      [
+        "### 2026-12-10-01（收课：D7）",
+        "",
+        "- 讲完了。",
+        "- 完成：D7",
+        "- 下一次：D8。",
+        "",
+        "### 2026-12-25-01（收课：D9）",
+        "",
+        "- 讲了 4/11 张卡，下一次先补 D8。",
+        "",
+      ].join("\n"),
+    ).replace(SCHEDULE, rows([["D7", "2026-12-10"], ["D8", "2026-12-15"], ["D9", "2026-12-25"]])),
+  );
+  const d9 = await openBrief(f.vault, "epp", "2026-12-25");
+  assert.equal(d9.lesson.id, "D9");
+  assert.equal(d9.nextSession, "[[reading/epp|Epp]] §1.2。", "讲了一半的 D9 是 nextLesson，开场要补的事给 D9");
+  const d8Named = await openBrief(f.vault, "epp", "2026-12-25", { lesson: "D8" });
+  assert.equal(d8Named.lesson.id, "D8");
+  assert.equal(d8Named.nextSession, "", "开 D8 时不带写给 D9 的补事");
+
+  await write(OPEN_PAGE().replace(`## 计划表\n\n${SCHEDULE}\n\n`, ""));
+  const noSchedule = await openBrief(f.vault, "epp", "2026-12-15");
+  assert.equal(noSchedule.lesson, null);
+  assert.equal(noSchedule.nextSession, "[[reading/epp|Epp]] §1.2。", "没有排期表的课照旧附");
+
+  for (const [ids, nextId, otherId] of [
+    [[["L2", "2026-12-10"], ["L3", "2026-12-15"]], "L2", "L3"],
+    [[["第3讲", "2026-12-10"], ["第4讲", "2026-12-15"]], "第3讲", "第4讲"],
+  ]) {
+    await write(OPEN_PAGE().replace(SCHEDULE, rows(ids)));
+    const yes = await openBrief(f.vault, "epp", "2026-12-15", { lesson: nextId });
+    assert.equal(yes.nextSession, "[[reading/epp|Epp]] §1.2。");
+    const no = await openBrief(f.vault, "epp", "2026-12-15", { lesson: otherId });
+    assert.equal(no.nextSession, "");
+  }
 });

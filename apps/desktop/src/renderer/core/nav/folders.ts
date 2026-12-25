@@ -6,12 +6,24 @@
  * tabs, the course list and the subject sink from the 总控 panel.
  */
 
+import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SessionsView } from "../../skins/contract.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import { compareText } from "../../../shared/text-order.js";
 import { navStrings } from "./strings.js";
-import { shortTopic } from "../board/course-today.js";
-import { todayRowsByFolder, type CourseRowInput, type FolderToday } from "./folder-today.js";
+import {
+  lessonContentOf,
+  shortTopic,
+  type CourseTodayMap,
+} from "../board/course-today.js";
+import { lessonIdOfSession } from "../board/lesson-sessions.js";
+import { splitLessonTitle } from "../board/session-lesson.js";
+import {
+  todayRowsByFolder,
+  type CourseRowInput,
+  type FolderToday,
+  type SessionDetail,
+} from "./folder-today.js";
 
 /** Structurally the DomainsSink the 总控 panel sends; core names it without a skin import. */
 export interface DomainSource {
@@ -73,6 +85,8 @@ export interface BuildFoldersInput {
   pending?: Record<string, string>;
   busyFiles?: readonly string[];
   courseFiles?: Readonly<Record<string, string>>;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
+  courseToday?: CourseTodayMap | null | undefined;
 }
 
 /** The lesson part of a course label: after its last space, or the whole label. */
@@ -129,6 +143,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   const rowMeta = new Map<string, RowMeta>();
   const todayDate = input.today ?? input.groups[0]?.date ?? "";
   const courseLabels = new Map(input.courseRows.map((row) => [row.slug, row.label]));
+  const sessionDetails = new Map<string, SessionDetail>();
 
   function draft(key: string, name: string, customFolder: boolean, subjectId: string | null): FolderDraft {
     const found = drafts.get(key);
@@ -195,6 +210,20 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         continue;
       }
       rowMeta.set(row.file, { date: group.date, kind: row.kind, slug: row.slug });
+      const isCourseRow = row.kind === "course" && row.slug !== null;
+      const parsedTitle = isCourseRow ? splitLessonTitle(row.title, row.tag) : null;
+      const mappedLesson = isCourseRow
+        ? lessonIdOfSession(input.courseLessonSessions, row.slug ?? "", row.file, group.date)
+        : null;
+      const lessonForFile = mappedLesson ?? parsedTitle?.id ?? null;
+      const mappedContent =
+        isCourseRow && row.slug !== null && lessonForFile !== null
+          ? lessonContentOf(input.courseToday, row.slug, lessonForFile)
+          : null;
+      const topicForFile = shortTopic(mappedContent ?? parsedTitle?.content ?? "");
+      if (isCourseRow && lessonForFile !== null) {
+        sessionDetails.set(row.file, { lesson: lessonForFile, topic: topicForFile });
+      }
       const customId = claimedBy.get(row.file);
       if (customId !== undefined) {
         draft(
@@ -206,16 +235,14 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
         continue;
       }
       if (row.kind === "course" && row.slug !== null) {
-        const match = /^((?:R\d+-)?D\d+)(?:\s+(.*))?$/.exec(row.title);
-        if (match === null) {
+        if (lessonForFile === null) {
           draft("other", navStrings.other, false, null).rows.push(folderRow);
           continue;
         }
-        const lesson = match[1] ?? row.title;
         const parsed: FolderRow = {
           ...folderRow,
-          lesson,
-          topic: shortTopic(match[2] ?? ""),
+          lesson: lessonForFile,
+          topic: topicForFile,
         };
         draft(targetForCourse(row.slug, row.tag), "", false, null).rows.push(parsed);
         continue;
@@ -239,6 +266,9 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     rowMeta,
     courseFiles: input.courseFiles,
     busyFiles,
+    courseLessonSessions: input.courseLessonSessions,
+    courseToday: input.courseToday,
+    sessionDetails,
     todayDate,
     targetForCourse,
   });
@@ -247,30 +277,30 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     const ownRows = todayByKey.get(found.key) ?? [];
     const today = ownRows[0]?.row ?? null;
     const todaySlugs = ownRows.map((item) => item.slug);
-    // The course tab already proves it: the session list only covers the open
-    // session's workspace and misses a brand-new transcript until it is written,
-    // so counting rows alone would flip 「接着上课」 back to 「开课」. Still count
-    // today's rows too, for a course opened without a tab (outside a cycle).
-    const startedToday = found.rows.filter((row: FolderRow) => {
-      const meta = rowMeta.get(row.file);
-      if (meta === undefined) return false;
-      return meta.date === todayDate && meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
-    });
-    const arrived = (row: FolderToday, slug: string): FolderToday => ({
-      ...row,
-      started: row.started || startedToday.some((item) => rowMeta.get(item.file)?.slug === slug),
-    });
-    const resolved = ownRows.map((item) => arrived(item.row, item.slug));
+    const topFiles = new Map<string, string>();
+    for (const item of ownRows) {
+      if (item.topFile !== null) topFiles.set(item.slug, item.topFile);
+    }
+    const resolved = ownRows.map((item) => item.row);
     const rows =
       today === null
         ? found.rows
-        : found.rows.filter((row: FolderRow) => {
-            const meta = rowMeta.get(row.file);
-            if (meta === undefined) return true;
-            const isToday = meta.date === todayDate;
-            const sameCourse = meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
-            return !(isToday && sameCourse);
-          });
+        : found.rows
+            .filter((row: FolderRow) => {
+              const meta = rowMeta.get(row.file);
+              if (meta === undefined) return true;
+              const isToday = meta.date === todayDate;
+              const sameCourse = meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
+              if (!isToday || !sameCourse) return true;
+              return topFiles.get(meta.slug ?? "") !== row.file;
+            })
+            .map((row: FolderRow) => {
+              const meta = rowMeta.get(row.file);
+              if (meta === undefined) return row;
+              const isToday = meta.date === todayDate;
+              const sameCourse = meta.kind === "course" && todaySlugs.includes(meta.slug ?? "");
+              return isToday && sameCourse ? { ...row, date: navStrings.todayRow } : row;
+            });
     return {
       key: found.key,
       name: found.name,

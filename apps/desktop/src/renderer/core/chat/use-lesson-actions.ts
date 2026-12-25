@@ -23,7 +23,12 @@ export interface LessonActionsView {
 export function useLessonActions(
   activeCourse: string | null,
   controller: ChatController,
-  compact: { next: string | null; onWrapUp(): void; title?: string | null },
+  compact: {
+    next: string | null;
+    onWrapUp(): void;
+    title?: string | null;
+    lesson: string | null;
+  },
 ): LessonActionsView {
   const [error, setError] = useState<string | null>(null);
   const ending = useRef(false);
@@ -33,8 +38,9 @@ export function useLessonActions(
       if (activeCourse === null || ending.current) return;
       ending.current = true;
       setError(null);
+      const lesson = compact.lesson;
       void client
-        .data({ kind: "course.end", slug: activeCourse, today: todayKey() })
+        .data({ kind: "course.end", slug: activeCourse, today: todayKey(), ...(lesson === null ? {} : { lesson }) })
         .then((result) => {
           if (!result.ok) {
             setError(endStrings.failed(result.error));
@@ -63,7 +69,7 @@ export function useLessonActions(
       list.unshift({ label: compactStrings.wrapUp, hint: compactStrings.wrapUpHint, run: compact.onWrapUp, options: [] });
     }
     return list;
-  }, [activeCourse, controller, compact.next, compact.onWrapUp, compact.title]);
+  }, [activeCourse, controller, compact.next, compact.onWrapUp, compact.title, compact.lesson]);
 
   return { actions, error };
 }

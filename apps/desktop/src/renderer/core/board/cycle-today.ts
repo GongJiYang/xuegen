@@ -8,12 +8,14 @@
  */
 
 import type { AnkiStatus, CourseSummary, CycleDay, CycleLesson } from "@shared/data-protocol.js";
+import type { CourseTodayLesson } from "@shared/course-today.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
+import { openLessonOf, type CourseTodayMap } from "./course-today.js";
 
 /** What the 今天 window leads with on a cycle day. */
 export type CycleFocus =
-  | { kind: "lesson"; lesson: CycleLesson; name: string; carriedFrom: string | null }
+  | { kind: "lesson"; lesson: CycleLesson; name: string; plannedOn: string | null }
   | { kind: "verify" }
   | { kind: "integration" }
   | { kind: "light" }
@@ -118,37 +120,97 @@ export function bookShorts(
   return out;
 }
 
+function cycleLessonOf(lesson: CycleLesson): CycleLesson {
+  return {
+    course: lesson.course,
+    id: lesson.id,
+    content: lesson.content,
+    ...(lesson.done === true ? { done: true } : {}),
+  };
+}
+
+function earliestOverdue(
+  overdue: CycleDay["overdue"],
+  course: string,
+): CycleDay["overdue"][number] | null {
+  let earliest: CycleDay["overdue"][number] | null = null;
+  for (const row of overdue) {
+    if (row.course !== course) continue;
+    if (earliest === null || row.date < earliest.date) earliest = row;
+  }
+  return earliest;
+}
+
+function focusFromCourseToday(
+  day: CycleDay,
+  course: string,
+  lesson: CourseTodayLesson,
+): { lesson: CycleLesson; plannedOn: string | null } {
+  const originalDate = lesson.plannedDate ?? lesson.date;
+  const plannedOn = originalDate < day.date ? originalDate : null;
+  return {
+    lesson: {
+      course,
+      id: lesson.id,
+      content: lesson.content,
+      ...(lesson.done ? { done: true } : {}),
+    },
+    plannedOn,
+  };
+}
+
+function focusLessonOf(
+  day: CycleDay,
+  focusCourse: string | null,
+  todayLessons: CycleLesson[],
+  courseToday: CourseTodayMap | null,
+): { lesson: CycleLesson; plannedOn: string | null } | null {
+  if (focusCourse === null) return null;
+  const firstToday = todayLessons[0];
+  if (firstToday !== undefined && todayLessons.every((item) => item.done === true)) {
+    return { lesson: { ...cycleLessonOf(firstToday), done: true }, plannedOn: null };
+  }
+  if (courseToday !== null && courseToday[focusCourse] !== undefined) {
+    const open = openLessonOf(courseToday, focusCourse);
+    return open === null ? null : focusFromCourseToday(day, focusCourse, open);
+  }
+  const today = todayLessons.find((item) => item.done !== true);
+  if (today !== undefined) return { lesson: cycleLessonOf(today), plannedOn: null };
+  const overdue = earliestOverdue(day.overdue, focusCourse);
+  if (overdue === null) return null;
+  return {
+    lesson: cycleLessonOf(overdue),
+    plannedOn: overdue.date < day.date ? overdue.date : null,
+  };
+}
+
 /**
  * The view for a cycle day, or null outside every cycle.
  *
- * A missed lesson of the course being studied today is carried: the course
- * skill shifts it to today when the course is opened, so it (not today's
- * planned lesson) is the one to start.
+ * The focus lesson follows the same default rule as opening a course
+ * (`openLessonOf`), except that a lesson already finished today stays in focus
+ * with ✓. Missed lessons other than the focus one are listed below.
  */
 export function cycleTodayView(
   day: CycleDay,
   tomorrow: CycleDay | null,
   weekly = true,
+  courseToday: CourseTodayMap | null = null,
 ): CycleTodayView | null {
   const headline = cycleHeadline(day);
   if (headline === null) return null;
   const isAux = (slug: string): boolean => day.roles[slug] === "aux";
   const mainLessons = day.lessons.filter((item) => !isAux(item.course));
   const focusCourse = mainLessons[0]?.course ?? day.course;
-  const carried = day.overdue.find((row) => row.course === focusCourse) ?? null;
-  const lesson = carried ?? mainLessons[0] ?? null;
-  const focus: CycleFocus = lesson
+  const todayLessons =
+    focusCourse === null ? [] : mainLessons.filter((item) => item.course === focusCourse);
+  const picked = focusLessonOf(day, focusCourse, todayLessons, courseToday);
+  const focus: CycleFocus = picked
     ? {
         kind: "lesson",
-        // `done` rides along so the window can show ✓ + 「回到这节课 →」.
-        lesson: {
-          course: lesson.course,
-          id: lesson.id,
-          content: lesson.content,
-          ...(lesson.done === true ? { done: true } : {}),
-        },
-        name: cycleName(day, lesson.course),
-        carriedFrom: carried ? carried.date : null,
+        lesson: picked.lesson,
+        name: cycleName(day, picked.lesson.course),
+        plannedOn: picked.plannedOn,
       }
     : day.type === "整合"
       ? weekly
@@ -157,7 +219,11 @@ export function cycleTodayView(
       : day.type === "休息"
         ? { kind: "rest" }
         : { kind: "light" };
-  const rest = day.overdue.filter((row) => row !== carried && !isAux(row.course));
+  const rest = day.overdue.filter(
+    (row) =>
+      !isAux(row.course) &&
+      !(picked !== null && row.course === picked.lesson.course && row.id === picked.lesson.id),
+  );
   const missed = mergeOverdue(rest, day.names).map((entry) => {
     const single = entry.count === 1 ? rest.find((row) => row.course === entry.course) : undefined;
     return {

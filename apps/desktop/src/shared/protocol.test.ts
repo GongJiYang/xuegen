@@ -9,6 +9,7 @@ import {
   isHostToAgentMessage,
   isSessionRole,
   sessionRoleOrFree,
+  normalizeCourseLessonSessions,
   normalizeCourseStartedOn,
   normalizeDesktopSettings,
   normalizeDisabledSkills,
@@ -254,6 +255,7 @@ describe("normalizeDesktopSettings", () => {
     const normalized = normalizeDesktopSettings({ skin: "bare", bodyScale: 1 });
     expect(normalized.disabledSkills).toEqual([]);
     expect(normalized.courseStartedOn).toEqual({});
+    expect(normalized.courseLessonSessions).toEqual({});
   });
 
   it("drops the legacy verifiedOn key (old desktop.json still loads)", () => {
@@ -341,6 +343,38 @@ describe("normalizeCourseStartedOn", () => {
 
   it("accepts a leap day", () => {
     expect(normalizeCourseStartedOn({ ctm: "2024-02-29" })).toEqual({ ctm: "2024-02-29" });
+  });
+});
+
+describe("normalizeCourseLessonSessions", () => {
+  it("returns empty for non-objects and keeps only valid course days and lesson files", () => {
+    expect(normalizeCourseLessonSessions(null)).toEqual({});
+    expect(normalizeCourseLessonSessions({ ctm: "2026-12-15" })).toEqual({});
+    expect(
+      normalizeCourseLessonSessions({
+        ctm: {
+          day: "2026-12-15",
+          lessons: { D6: "/sessions/d6.jsonl", D8: "/sessions/d8.jsonl", bad: "not-jsonl", "": "/sessions/x.jsonl" },
+        },
+        badDay: { day: "2026-13-40", lessons: { D6: "/sessions/d6.jsonl" } },
+        badLessons: { day: "2026-12-15", lessons: [] },
+        emptyLessons: { day: "2026-12-15", lessons: { bad: "x" } },
+        "": { day: "2026-12-15", lessons: { D6: "/sessions/d6.jsonl" } },
+      }),
+    ).toEqual({
+      ctm: { day: "2026-12-15", lessons: { D6: "/sessions/d6.jsonl", D8: "/sessions/d8.jsonl" } },
+    });
+  });
+
+  it("normalizes old and malformed settings without failing", () => {
+    const old = normalizeDesktopSettings({ skin: "bare", bodyScale: 1 });
+    expect(old.courseLessonSessions).toEqual({});
+    const bad = normalizeDesktopSettings({
+      skin: "bare",
+      bodyScale: 1,
+      courseLessonSessions: { ctm: { day: "today", lessons: { D6: 7 } } },
+    });
+    expect(bad.courseLessonSessions).toEqual({});
   });
 });
 

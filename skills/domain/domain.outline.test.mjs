@@ -233,7 +233,7 @@ test("outline：书页 `## 不读` 不进 skips（只认课程页「明确缺口
     assert.equal("skips" in result.courses[0].overview, false);
   }));
 
-test("outline：讲了一半的课次带 partial（只看 Learning Record 点名的课次，勾选不算）", () =>
+test("outline：讲了一半的课次带 partial（只看学习记录标题里写的那节，勾选不算）", () =>
   withVault(async (vault) => {
     const text = COURSE.replace(
       "## Learning Record",
@@ -266,6 +266,39 @@ test("outline：讲了一半的课次带 partial（只看 Learning Record 点名
     assert.deepEqual(
       after.courses[0].lessons.map((lesson) => lesson.partial),
       [false, false, false],
+    );
+  }));
+
+test("outline：D8 没讲过是普通课次，D9 讲了一半、正文提到 D8 不算 D8", () =>
+  withVault(async (vault) => {
+    const schedule = [
+      "<!-- xuegen:schedule:start rest=sun days=mon,wed reviews=anki end=2026-12-31 -->",
+      "| 天 | 日期 | 内容 | 材料 | 完成条件 |",
+      "| --- | --- | --- | --- | --- |",
+      "| D8 | 2026-12-14 | 第八课 | Ch3 §3.1 | 完成 |",
+      "| D9 | 2026-12-16 | 第九课 | Ch3 §3.2 | 完成 |",
+      "<!-- xuegen:schedule:end -->",
+    ].join("\n");
+    const text = COURSE
+      .replace(/<!-- xuegen:schedule:start[\s\S]*?<!-- xuegen:schedule:end -->/, schedule)
+      .replace(
+        "## Learning Record",
+        [
+          "## Learning Record",
+          "### 2026-12-16-01（收课：D9）",
+          "",
+          "- 讲了 4/11 张卡，下一次先补 D8。",
+          "",
+        ].join("\n"),
+      );
+    await writeFile(join(vault, "wiki/courses/discrete-math-epp.md"), text, "utf8");
+    const result = await run(["outline", vault, "discrete-math", "--today", "2026-12-16", "--json"]);
+    assert.deepEqual(
+      result.courses[0].lessons.map((lesson) => [lesson.id, lesson.partial]),
+      [
+        ["D8", false],
+        ["D9", true],
+      ],
     );
   }));
 

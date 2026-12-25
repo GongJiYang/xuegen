@@ -33,3 +33,5 @@ export const ShellNavContext = createContext<ShellNav | null>(null);
 export const KeysFocusContext = createContext(0);
 
 export const CourseSubjectContext = createContext<{ id: string; title: string } | null>(null);
+
+export const CourseLessonContext = createContext<string | null>(null);

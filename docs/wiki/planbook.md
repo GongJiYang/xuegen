@@ -10,12 +10,12 @@ order: 30
 
 ## 今天面板
 
-**在哪、怎么用**：非总控会话里点标题栏「课程与计划」（`strings.topBar.coursesAndPlans`）打开右侧抽屉，第一个页签「今天」（`strings.today.title`）。周期日显示周期视图：标题行（`strings.cycle.headline`，如「第 1 周 · 周五 · 整合日」）+ 右上「总控 →」（`strings.control.open`）；焦点块「今天主攻」（`cycle.minutes`）列当节课与「开课 →」（`cycle.start`）/「回到这节课 →」（`today.backToCourse`）；整合日焦点块换成「周核实」各课「{课}：本周 n/m」+「核实 →」（`cycle.verify`，`cycle.verifyTitle`）；低强度日写「不上新课」（`cycle.light`），休息日写「休息」（`cycle.rest`）。再往下是导读行（`cycle.auxTag`）、没上的课（`cycle.missed`/`missedNote`「下次顺延」）、Anki 行（`cycle.anki`/`ankiDue`/`ankiOff`）、明天一行（`cycle.tomorrow`）。
+**在哪、怎么用**：非总控会话里点标题栏「课程与计划」（`strings.topBar.coursesAndPlans`）打开右侧抽屉，第一个页签「今天」（`strings.today.title`）。周期日显示周期视图：标题行（`strings.cycle.headline`，如「第 1 周 · 周五 · 整合日」）+ 右上「总控 →」（`strings.control.open`）；焦点块「今天主攻」（`cycle.minutes`）列当节课与「开课 →」（`cycle.start`）/「回到这节课 →」（`today.backToCourse`）；整合日焦点块换成「周核实」各课「{课}：本周 n/m」+「核实 →」（`cycle.verify`，`cycle.verifyTitle`）；低强度日写「不上新课」（`cycle.light`），休息日写「休息」（`cycle.rest`）。再往下是导读行（`cycle.auxTag`）、没上的课（`cycle.missed`/`missedNote`「原排 MM-DD」，行首 ○、普通灰字）、Anki 行（`cycle.anki`/`ankiDue`/`ankiOff`）、明天一行（`cycle.tomorrow`）。
 **会发生什么**：点「开课 →」「核实 →」进对应课程会话发提示词，点「总控 →」切到总控会话。非周期日显示「接着上次」（`today.resumeTitle`）块 + 开课钮、「今天计划 / 明天」（`today.todayPlan`/`tomorrowPlan`）两列，下面只有一个数字「待同步卡片」（`today.cardsPending`）。「到期阅读」（`today.readingDue`）那一格已经不再画：`reading.stats` 换成固定空的占位（`apps/desktop/src/renderer/core/board/shell-panels.ts:29-36,81`），Bear 今天面板只渲染 `cardsPending`（`apps/desktop/src/renderer/skins/bear/today-panel.tsx:118-122`）。面板本身不写库、不调模型。
 **规则与限制**：
 - 当天 `cycle.day` 就绪且落在周期内才走周期视图，否则走非周期视图（`apps/desktop/src/renderer/skins/bear/today-panel.tsx:76-95`、`apps/desktop/src/renderer/core/board/cycle-today.ts:127-129`）。
-- 焦点优先显示本课被顺延到今天的那一节，它的「原定…顺延到今天」小字来自 `carriedFrom`（`apps/desktop/src/renderer/core/board/cycle-today.ts:131-147`）。
-- 缺课按课程合并，最早的排前（`apps/desktop/src/renderer/core/board/cycle-today.ts:153-160,65-84`）；周核实行只列非辅助课（`apps/desktop/src/renderer/core/board/cycle-today.ts:189-198`）。
+- 焦点课按和开课同一条默认规则取（`apps/desktop/src/renderer/core/board/cycle-today.ts`）：今天排的这门课全学完就留今天这节（✓ +「回到这节课 →」）；否则取 `openLessonOf`（讲了一半的 → 今天排的 → 第一节没学的）；`courseToday` 没加载或没这门课时，取今天排的第一节没学的，没有就取这门课最早一节没学的。焦点那节的原排日期早于今天才写「原排 MM-DD」（`plannedOn`）。
+- 缺课按课程合并，最早的排前；焦点那节不在列表里重复，同一门课别的没学旧课照样进列表（`apps/desktop/src/renderer/core/board/cycle-today.ts`）；周核实行只列非辅助课。
 - 休息日不显示 Anki 行（`apps/desktop/src/renderer/core/board/cycle-today.ts:183`）；Anki 未开时写「未打开」（`apps/desktop/src/renderer/skins/bear/cycle-today.tsx:97-98`）。
 - 学根没准备好时开课 / 核实钮禁用，开课钮写「准备中…」（`strings.today.preparing`，`apps/desktop/src/renderer/skins/bear/today-panel.tsx:98-102`）。
 - 数据来自 `cycle.day`、`cards.stats`、`anki.status`；界面只读（`apps/desktop/src/renderer/core/board/shell-panels.ts:69-86`）。不再读 `reading.stats` / `reading.today`——那两个 kind 已删。
@@ -26,7 +26,7 @@ order: 30
 ## 计划本（日 / 周 / 月三视图）
 
 **在哪、怎么用**：Bear 主界面没有独立的计划本页；日视图是总控面板里的「今天」块（`PlanbookBody` 的 day），周 / 月视图是同一面板的「本周 / 本月」块（`strings.panel.blockWeek`/`blockMonth`）。周 / 月的块头只有「周 / 月」两个切换（`strings.planbook.views`，`apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx:113-129`），配「{范围}」标题和「‹ 上一周 · 本周 · 下一周 ›」翻页（`planbook.paging`）。日视图块头有「回到今天」（`strings.panel.backToToday`）和「打印」（`strings.panel.todayPrint`）。见别的日子时点一格，或点块里的格子 / 事项看那天（`apps/desktop/src/renderer/skins/bear/control-panel.tsx:158-169`）。
-**会发生什么**：周视图画成「主课 / 课后读 / 按星期读 / 自己读」四行道（`strings.planbook.lanes`），下面单列一行 Anki；月视图每天写主课、按星期读各一行短名，没课就写类型（整合 / 低强度）。还没开课时，周表 / 月表已经按顺延后的日期显示今天之后的课次。**代读的书不排进格子**：`mode: "proxy"` 的书在「自己读」行和「按星期读」行里都被跳过（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。点某天格子把「今天」块切到那天：非当天清单只读，底下写「这天只能看；要开课或勾读完，点「回到今天」。」（`planbook.otherDayNote`）。「回到今天」切回今天；「打印」调浏览器打印（`window.print()`），打印样式只留下计划本，隐藏标题栏、右栏聊天和抽屉（`apps/desktop/src/renderer/core/board/planbook-props.ts:47`、`apps/desktop/src/renderer/skins/bear/skin.css:3975-4000`）。只切视图和读数据，不改库。
+**会发生什么**：周视图画成「主课 / 课后读 / 按星期读 / 自己读」四行道（`strings.planbook.lanes`），下面单列一行 Anki；月视图每天写主课、按星期读各一行短名，没课就写类型（整合 / 低强度）。周表 / 月表按课程页原排日期显示课次，不自动顺延；过去没学的主课留在原来那天，标「没学」。**代读的书不排进格子**：`mode: "proxy"` 的书在「自己读」行和「按星期读」行里都被跳过（`apps/desktop/src/renderer/core/board/planbook-items.ts:138,167`）。点某天格子把「今天」块切到那天：非当天清单只读，底下写「这天只能看；要开课或勾读完，点「回到今天」。」（`planbook.otherDayNote`）。「回到今天」切回今天；「打印」调浏览器打印（`window.print()`），打印样式只留下计划本，隐藏标题栏、右栏聊天和抽屉（`apps/desktop/src/renderer/core/board/planbook-props.ts:47`、`apps/desktop/src/renderer/skins/bear/skin.css:3975-4000`）。只切视图和读数据，不改库。
 **规则与限制**：
 - 翻页按视图走：日 ±1 天、周 ±7 天、月跳到上 / 下个月 1 号（`apps/desktop/src/renderer/core/board/planbook-nav.ts:21-26`）。
 - 「今天 / 本周 / 本月」在当前范围里时按钮禁用（`apps/desktop/src/renderer/core/board/planbook-nav.ts:58-62`）。

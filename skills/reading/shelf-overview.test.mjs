@@ -190,7 +190,6 @@ test("overview：横轴、章节、自读块、课次、课后读", async () => 
       today: null,
     });
 
-    // D2 没学，今天 11-23（周一，上课日）开课顺延一个上课日：D2 → 11-23、D3 → 11-25。
     assert.deepEqual(result.sections[0].lessons, [
       {
         course: "c",
@@ -205,7 +204,7 @@ test("overview：横轴、章节、自读块、课次、课后读", async () => 
       {
         course: "c",
         id: "D2",
-        date: "2026-11-23",
+        date: "2026-11-18",
         plannedDate: "2026-11-18",
         done: false,
         skim: false,
@@ -215,7 +214,7 @@ test("overview：横轴、章节、自读块、课次、课后读", async () => 
       {
         course: "c",
         id: "D2",
-        date: "2026-11-23",
+        date: "2026-11-18",
         plannedDate: "2026-11-18",
         done: false,
         skim: true,
@@ -223,7 +222,7 @@ test("overview：横轴、章节、自读块、课次、课后读", async () => 
       {
         course: "c",
         id: "D3",
-        date: "2026-11-25",
+        date: "2026-11-23",
         plannedDate: "2026-11-23",
         done: false,
         skim: false,

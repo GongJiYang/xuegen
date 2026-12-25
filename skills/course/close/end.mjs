@@ -40,7 +40,7 @@ export function insertRecord(text, heading, body) {
   return [...lines.slice(0, at), ...block, ...lines.slice(at)].join("\n");
 }
 
-export function endStaged(staging, today, time) {
+export function endStaged(staging, today, time, lessonId = null) {
   const manifest = loadManifest(staging);
   const file = join(staging, "wiki", "courses", `${manifest.slug}.md`);
   const text = readFileSync(file, "utf8");
@@ -54,14 +54,36 @@ export function endStaged(staging, today, time) {
     today,
     { partial: partialLessonIds(text, { recordsDir }) },
   );
-  const lesson = view.todayLesson ?? view.nextLesson;
+  let lesson = view.defaultLesson;
+  if (lessonId !== null) {
+    const named = view.rows.find((item) => item.kind === "new" && item.id === lessonId) ?? null;
+    if (named === null) {
+      const unlearned = view.rows.filter((item) => item.kind === "new" && !item.done).map((item) => item.id);
+      throw new Error(
+        `排期表里没有课次 ${lessonId}；还没学的课次：${unlearned.length === 0 ? "无" : unlearned.join("、")}`,
+      );
+    }
+    lesson = named;
+  }
   if (lesson === null) throw new Error("这门课没有可下课的课次");
   const heading = `### ${nextRecordId(staging, manifest.slug, today, text)}（下课：${lesson.id} · 小结待写）`;
   const body = `- 课次：${lesson.id}（${lesson.content}）。${time} 下课；完成判断、小结、仍待验证由学根补写。`;
-  writeFileSync(file, insertRecord(text, heading, body));
+  const nextText = insertRecord(text, heading, body);
+  writeFileSync(file, nextText);
+  const remaining = new Set(done);
+  remaining.add(lesson.id);
+  const partialAfter = partialLessonIds(nextText, { recordsDir });
+  partialAfter.delete(lesson.id);
+  const after = lessonToday(
+    { rows: schedule.rows, rest: schedule.rest, days: schedule.days, end: schedule.end },
+    remaining,
+    today,
+    { partial: partialAfter },
+  );
+  const nextLesson = after.defaultLesson?.id === lesson.id ? null : after.defaultLesson;
   return {
     heading,
     lesson: { id: lesson.id, content: lesson.content },
-    next: view.upcoming === null ? null : { id: view.upcoming.id, date: view.upcoming.date },
+    next: nextLesson === null ? null : { id: nextLesson.id, date: nextLesson.date },
   };
 }

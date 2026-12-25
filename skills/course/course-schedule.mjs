@@ -478,6 +478,46 @@ function nextLessonDay(date, days) {
   return day;
 }
 
+const RECORD_HEADING_RE = /^###\s+(.+?)\s*$/;
+const RECORD_TAG_RE = /[（(]\s*(?:收课|下课)\s*[：:]([^）)]*)[）)]/u;
+const RECORD_DATE_SEQ_RE = /(\d{4}-\d{2}-\d{2})-(\d+)/;
+const LESSON_LINE_RE = /^\s*-\s*课次\s*[：:]\s*(.*)$/u;
+
+function firstKnownId(text, matchers) {
+  let best = null;
+  for (const [id, matcher] of matchers) {
+    const match = matcher.exec(text);
+    if (match === null) continue;
+    if (best === null || match.index < best.index) best = { id, index: match.index };
+  }
+  return best === null ? null : best.id;
+}
+
+function learningRecordBlocks(lines, start) {
+  const blocks = [];
+  let current = null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^##\s/.test(line)) break;
+    const heading = RECORD_HEADING_RE.exec(line);
+    if (heading !== null) {
+      if (current !== null) blocks.push(current);
+      current = { heading: heading[1], lines: [] };
+      continue;
+    }
+    if (current !== null) current.lines.push(line);
+  }
+  if (current !== null) blocks.push(current);
+  return blocks.map((block, index) => {
+    const dateTime = RECORD_DATE_SEQ_RE.exec(block.heading);
+    return {
+      ...block,
+      index,
+      date: dateTime === null ? "" : dateTime[1],
+      seq: dateTime === null ? -1 : Number(dateTime[2]),
+    };
+  });
+}
+
 export function partialLessonIds(text, { recordsDir } = {}) {
   let schedule;
   try {
@@ -488,30 +528,29 @@ export function partialLessonIds(text, { recordsDir } = {}) {
   if (schedule === null) return new Set();
   const done = completedIds(text, { recordsDir });
   const known = schedule.rows.filter((row) => row.kind === "new").map((row) => row.id);
-  const matchers = known.map((id) => [id, new RegExp(`(?<![A-Za-z0-9-])${escapeRe(id)}(?![A-Za-z0-9])`)]);
+  const matchers = known.map((id) => [id, new RegExp(`(?<![A-Za-z0-9-])${escapeRe(id)}(?![A-Za-z0-9-])`)]);
   const partial = new Set();
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
   if (start === -1) return partial;
-  let block = null;
-  const flush = () => {
-    if (block === null) return;
-    const finished = doneIdsInLines(block.split("\n"), knownIdsOf(schedule.rows));
-    for (const [id, matcher] of matchers) {
-      if (done.has(id) || finished.has(id)) continue;
-      if (matcher.test(block)) partial.add(id);
+  const blocks = learningRecordBlocks(lines, start).sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    if (a.seq !== b.seq) return b.seq - a.seq;
+    return a.index - b.index;
+  });
+  for (const block of blocks) {
+    const tag = RECORD_TAG_RE.exec(block.heading);
+    if (tag === null) continue;
+    let id = firstKnownId(tag[1], matchers);
+    if (id === null) {
+      const lessonLine = block.lines.map((line) => LESSON_LINE_RE.exec(line)).find((match) => match !== null);
+      if (lessonLine !== undefined) id = firstKnownId(lessonLine[1], matchers);
     }
-  };
-  for (const line of lines.slice(start + 1)) {
-    if (/^##\s/.test(line)) break;
-    if (/^###\s/.test(line)) {
-      flush();
-      block = line;
-      continue;
-    }
-    if (block !== null) block += `\n${line}`;
+    if (id === null || done.has(id)) continue;
+    const finished = doneIdsInLines([`### ${block.heading}`, ...block.lines], knownIdsOf(schedule.rows));
+    if (finished.has(id)) continue;
+    partial.add(id);
   }
-  flush();
   return partial;
 }
 
@@ -814,12 +853,15 @@ async function main() {
       { partial: partialLessonIds(text, { recordsDir }) },
     );
     if (flags.json) {
-      process.stdout.write(`${JSON.stringify({ date, todayLesson: view.todayLesson, nextLesson: view.nextLesson, upcoming: view.upcoming })}\n`);
+      process.stdout.write(
+        `${JSON.stringify({ date, todayLesson: view.todayLesson, nextLesson: view.nextLesson, defaultLesson: view.defaultLesson, upcoming: view.upcoming })}\n`,
+      );
       return;
     }
-    if (view.todayLesson) process.stdout.write(`${view.todayLesson.id}  ${view.todayLesson.content}\n`);
-    else if (view.nextLesson) process.stdout.write(`${view.nextLesson.id}  ${view.nextLesson.date}  ${view.nextLesson.content}\n`);
-    else process.stdout.write("没有未学的新课次\n");
+    const chosen = view.defaultLesson;
+    if (chosen === null) process.stdout.write("没有未学的新课次\n");
+    else if (view.todayLesson?.id === chosen.id) process.stdout.write(`${chosen.id}  ${chosen.content}\n`);
+    else process.stdout.write(`${chosen.id}  ${chosen.date}  ${chosen.content}\n`);
     return;
   }
 

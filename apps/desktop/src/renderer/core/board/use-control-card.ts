@@ -42,7 +42,7 @@ export interface ControlCardInput {
   /** `controller.streaming`: an answer disables every button. */
   streaming: boolean;
   /** The 今天 window's own handlers. */
-  onStudy(slug: string): void;
+  onStudy(slug: string, lesson?: string): void;
   onVerify(slug: string): void;
   onOpenTool(tool: ToolId): void;
   /** 「让总控说说」. */
@@ -175,7 +175,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
     if (action === null) return;
     switch (action.kind) {
       case "study":
-        return input.onStudy(action.slug);
+        return input.onStudy(action.slug, action.lesson);
       case "verify":
         return input.onVerify(action.slug);
       case "routineCheck":

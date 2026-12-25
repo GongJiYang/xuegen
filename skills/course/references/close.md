@@ -12,7 +12,9 @@ node course-close.mjs check   <暂存目录> [--json]
 node course-close.mjs commit  <暂存目录> [--label 收课|存档点|偏好] [--json]
 node course-close.mjs abort   <暂存目录>
 node course-close.mjs schedule <暂存目录> --lessons <课次清单> [--start --end --rest --days --extra --reviews] [--json]
+node course-close.mjs brief   <库> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--lesson <id>] [--json]
 node course-close.mjs shift   <库> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--end YYYY-MM-DD] [--json]
+node course-close.mjs end     <库> <slug> --workspace <工作区> [--today YYYY-MM-DD] [--time HH:MM] [--lesson <id>] [--json]
 node course-close.mjs undo    <库> <slug> --workspace <工作区> [--json]
 node course-close.mjs recover <库> --workspace <工作区> [--json]
 node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路径> [--json]
@@ -26,7 +28,9 @@ node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路
 - `schedule`：只允许 `kind: plan` 的暂存。在暂存里的课程页副本上跑 `course-schedule.mjs plan … --write`（沙盒外 Node 子进程），`--lessons` 给相对路径时按暂存目录解析。脚本报错（如课次多于上课日，给出建议截止日期）原样返回，暂存不动。排期完照常 `check` / `commit`。
 - `undo`：jj 把最近一次「收课 <slug>」提交改过的文件恢复到提交前，再提交「撤销收课」；那次新建的页面（卡片页、概念页）保留不删，在输出里列出，问用户后再删。
 - `archive`：收课暂存里 Learning Record 超过 2 条（`--keep`）时，把更早的整条原样挪进 `wiki/courses/<slug>/records/YYYY-MM.md`（按记录日期的月份；暂存里没有就从库里复制进来或新建），并在节首写好「- 归档：…· 完成：…」行（完成 id 由脚本从归档全文汇总、去重）。记录里的「完成：」行只写在行首、单独一行。不要手写脚本搬记录、不要手改归档行。
-- `shift`：开课时的顺延。stage 课程页 → 在暂存副本上跑顺延（算法同 `course-schedule.mjs shift`，`--end` 不给就用排期标记里的 `end=`）→ 校验 → 提交，jj 记「顺延 <slug> <日期>」。没有要顺延的就删掉暂存、什么都不提交。校验不过也删掉暂存再报错。
+- `brief`：开课取信息，只读（不建暂存、不提交、不改任何文件）。`--json` 返回 `{ brief, briefError? }`，与 `shift` 返回的 brief 同形；`--lesson <id>` 点名那节作为 `brief.lesson`，讲课清单与课后读候选按它取；编号不存在报错并列出还没学的编号，已学过的也允许（`brief.lesson.done: true`）。
+- `shift`：只在用户明确说要把没学的往后推时用。stage 课程页 → 在暂存副本上跑顺延（算法同 `course-schedule.mjs shift`，`--end` 不给就用排期标记里的 `end=`）→ 校验 → 提交，jj 记「顺延 <slug> <日期>」。没有要顺延的就删掉暂存、什么都不提交。校验不过也删掉暂存再报错。
+- `end`：写一条下课记录骨架，课次取 `defaultLesson`；`--lesson <id>` 点名写哪节，编号不存在报错、什么都不写。
 - `snapshot`：收课第 7 步截图。报告 JSON（`render-snapshot` 的输入）先写进暂存目录，文件名用点开头（如 `.snapshot.json`，点开头文件不进收课清单）；`<PNG相对路径>` 必须是 `wiki/courses/<slug>/snapshots/*.png`。在沙盒外跑 `render-snapshot.mjs`（bash 沙盒里起不了 Chrome），成功输出 `{ snapshot: <PNG相对路径> }`；失败退出非 0、中文报原因，暂存里不留半张图。截图之后照常 `check` / `commit`，PNG 作为新文件随提交进库。
 - `recover`：发现残留提交日志就补完；每个命令开头都自动跑一次，可重复跑（已 rename 的跳过）。
 

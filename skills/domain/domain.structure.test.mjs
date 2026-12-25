@@ -249,17 +249,17 @@ test("structure：科目 → 章 → 节 → 课次，今天这节 now", () =>
     assert.deepEqual(ch5.sections[1].concepts, [join(vault, "wiki/knowledge/concepts/discrete-math/030-induction.md")]);
   }));
 
-test("structure：今天这节收课后 today 仍在，done 为 true", () =>
+test("structure：今天这节收课后 today 改取 nextLesson D2", () =>
   withVault(
     async (vault) => {
       const result = await run(["structure", vault, "discrete-math", "--today", "2026-11-16", "--json"]);
 
       assert.deepEqual(result.today, {
-        lesson: "D1",
-        date: "2026-11-16",
-        content: "Ch4 §4.5–4.6：分情况证明、反证与逆否",
-        plan: ["分情况证明", "反证与逆否"],
-        done: true,
+        lesson: "D2",
+        date: "2026-11-18",
+        content: "Ch5 §5.1–5.2：数列、归纳法、递归",
+        plan: ["数列", "归纳法", "递归"],
+        done: false,
       });
 
       assert.deepEqual(
@@ -362,7 +362,8 @@ test("structure：--today 换天后 now 跟着变", () =>
       sectionsOf(before).map((section) => section.state),
       ["done", "done", "todo", "todo"],
     );
-    assert.equal(before.today?.done, true);
+    assert.equal(before.today?.lesson, "D2");
+    assert.equal(before.today?.done, false);
 
     const after = await run(["structure", vault, "discrete-math", "--today", "2026-11-18", "--json"]);
     assert.deepEqual(

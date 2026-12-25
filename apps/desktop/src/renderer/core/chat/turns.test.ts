@@ -91,7 +91,7 @@ describe("assistantTurns 的折叠行与分组", () => {
     const turns = assistantTurns(OPEN_TURN);
     for (const index of [1, 2, 3]) {
       expect(turns[index]?.label).toBe("开课 · 7 步走完 · 4 个操作");
-      expect(turns[index]?.groups[0]?.title).toBe("2 · 顺延排期并取开课信息");
+      expect(turns[index]?.groups[0]?.title).toBe("2 · 取开课信息");
     }
   });
 

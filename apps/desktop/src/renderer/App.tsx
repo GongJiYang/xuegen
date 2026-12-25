@@ -33,6 +33,7 @@ import { useControlPlanbook } from "./core/board/use-control-planbook.js";
 import { useHandoff } from "./core/board/use-handoff.js";
 import { useChatColumn } from "./core/board/use-chat-column.js";
 import { useSessionList } from "./core/board/use-session-list.js";
+import { currentSessionLessonId } from "./core/board/session-lesson.js";
 import { useActiveTool } from "./core/board/use-active-tool.js";
 import { useSessionTabs } from "./core/board/use-session-tabs.js";
 import { useDomainSession, domainTabTitle } from "./core/board/use-domain-session.js";
@@ -66,8 +67,6 @@ import { useSkin } from "./skins/use-skin.js";
 import type { ShellProps } from "./skins/contract.js";
 import { toolDescriptors } from "./skins/chicago/icons.js";
 import { strings } from "./core/strings.js";
-import { withActionMarker } from "./core/chat/action-marker.js";
-import { compactStrings } from "./core/course-compact/strings.js";
 import { useBookSession } from "./core/shelf-book/use-book-session.js";
 import { readingCourse, sessionKind } from "./core/board/session-kind.js";
 import { canTrashAfterArticle } from "./core/content/article-saved.js";
@@ -148,13 +147,13 @@ export function App() {
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
     () => setFocusRequest((value) => value + 1), agentReady, cycle.today.state.status === "loading", handoff.handoff);
-  const studyCourse = (slug: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course); };
+  const studyCourse = (slug: string, lesson?: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course, lesson); };
   const [focusMode, setFocusMode] = useState(false);
   const stopFocus = useCallback(() => setFocusMode(false), []);
   // Every open request bumps `toolRequest`: Bear reopens a dialog just closed.
   const { activeTool, toolRequest, setActiveTool, openTool } = useActiveTool("progress", stopFocus);
   const sessionList = useSessionList(controller, settings, setActiveCourse, cycle, courses, handleNewSession, studyCourse, courseTodayMap);
-  const sessionsView = useMemo(() => ({ ...sessionList.view, onStudyAhead: (slug: string, id: string) => handleStartSession(slug, withActionMarker(compactStrings.aheadPrompt(id), "ahead")), onCourseRequest: handleContinueFresh }), [sessionList.view, handleStartSession, handleContinueFresh]);
+  const sessionsView = useMemo(() => ({ ...sessionList.view, onCourseRequest: handleContinueFresh }), [sessionList.view, handleContinueFresh]);
   // `enabled` is `true`: `domainSession.current` does not exist yet here, and
   // `domain.subjects` is one read-only request (see the report).
   const domainSession = useDomainSession({ controller, sessionGroups: sessionList.view.groups, setActiveCourse, enabled: true });
@@ -208,7 +207,8 @@ export function App() {
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
   const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
-  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse) });
+  const sessionLesson = activeCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[activeCourse] ?? activeCourse);
+  const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
 
   const [editingDay, setEditingDay] = useState<{ date: string; text: string } | null>(null);
   // A field inside a tool window to focus once that window is open (e.g. the
@@ -291,10 +291,11 @@ export function App() {
           // 「总控 · C1 · 计划本」 (design `plan2.jsx`).
           strings.control.title(control.cycle) + strings.planbook.titleSuffix
         : kind.title,
+    sessionLesson,
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (
-      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send, sessionId: controller.sessionId }}>
+      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send, sessionId: controller.sessionId }} nextLesson={nextLesson}>
         <UpdateBar {...updateBar} />
         {domainSession.current && domain && <AskSlot skin={skin} domainSession={domainSession} domain={domain} messages={controller.messages} />}
         <Thread

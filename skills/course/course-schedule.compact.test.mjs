@@ -207,7 +207,7 @@ test("partial：Today 的勾选与「日期：」行不再算讲了一半", () =
   assert.deepEqual([...partialLessonIds(text)], []);
 });
 
-test("partial：记录块点名了课次、没写「完成」算讲了一半，写了完成不算；任意编号与复习行都对", () => {
+test("partial：收课标题写了自己那节、没写「完成」才算；任意编号与复习行都对", () => {
   const custom = [
     { id: "L1", content: "第一讲：起点" },
     { id: "L2", content: "第二讲：推进" },
@@ -231,10 +231,156 @@ test("partial：记录块点名了课次、没写「完成」算讲了一半，�
   assert.deepEqual([...partialLessonIds(closed)], []);
 
   const body = page(table, { record: ["### 2026-11-18-01", "", "- A-1 又讲了一半。"] });
-  assert.deepEqual([...partialLessonIds(body)], ["A-1"]);
+  assert.deepEqual([...partialLessonIds(body)], [], "正文提到的课次不算");
+
+  const heading = page(table, { record: ["### 2026-11-18-01（收课：A-1 · 回顾）", "", "- 讲了一半。"] });
+  assert.deepEqual([...partialLessonIds(heading)], ["A-1"]);
 
   const reviewOnly = page(table, { record: ["### 2026-11-10-01", "", "- 完成：R1-L1"] });
   assert.deepEqual([...partialLessonIds(reviewOnly)], [], "复习行点名不等于讲了一半");
+
+  const reviewDone = page(table, { record: ["### 2026-11-10-01（收课：L1）", "", "- 完成：L1、R1-L1"] });
+  assert.deepEqual([...partialLessonIds(reviewDone)], []);
+});
+
+test("partial：正文写「下一次：D8」不把 D8 算讲了一半", () => {
+  const rows = planSchedule(lessons(9), {
+    start: "2026-11-09",
+    end: "2026-12-31",
+    rest: SUN,
+    days: MW,
+    reviews: "anki",
+  });
+  const text = page(renderTable(rows, SUN, MW, "anki"), {
+    record: [
+      "### 2026-12-10-01（收课：D7）",
+      "",
+      "- 讲完了。",
+      "- 完成：D7",
+      "- 下一次：先把 D8 的后半补上。",
+      "",
+    ],
+  });
+  assert.deepEqual([...partialLessonIds(text)], []);
+});
+
+test("partial：D9 收课没写完成只算 D9，正文提到 D8 不算", () => {
+  const rows = planSchedule(lessons(9), {
+    start: "2026-11-09",
+    end: "2026-12-31",
+    rest: SUN,
+    days: MW,
+    reviews: "anki",
+  });
+  const text = page(renderTable(rows, SUN, MW, "anki"), {
+    record: [
+      "### 2026-12-25-01（收课：D9 · 讲了 4/11 张卡）",
+      "",
+      "- 讲了前半，下一次先补 D8。",
+      "",
+    ],
+  });
+  assert.deepEqual([...partialLessonIds(text)], ["D9"]);
+});
+
+test("partial：最近讲的在前，按标题日期-NN；文件里前后对调不变，同一天按 NN", () => {
+  const rows = planSchedule(lessons(9), {
+    start: "2026-11-09",
+    end: "2026-12-31",
+    rest: SUN,
+    days: MW,
+    reviews: "anki",
+  });
+  const table = renderTable(rows, SUN, MW, "anki");
+  const older = "### 2026-12-10-01（收课：D6）\n\n- 讲了一半。";
+  const newer = "### 2026-12-25-01（收课：D9）\n\n- 讲了一半。";
+  assert.deepEqual([...partialLessonIds(page(table, { record: [older, newer] }))], ["D9", "D6"]);
+  assert.deepEqual([...partialLessonIds(page(table, { record: [newer, older] }))], ["D9", "D6"]);
+
+  const sameDay = page(table, {
+    record: [
+      "### 2026-12-25-01（收课：D6）\n\n- 讲了一半。",
+      "### 2026-12-25-02（收课：D9）\n\n- 讲了一半。",
+    ],
+  });
+  assert.deepEqual([...partialLessonIds(sameDay)], ["D9", "D6"]);
+});
+
+test("partial：标题没写课次时只认「- 课次：」行开头的第一个课次", () => {
+  const custom = [
+    { id: "L1", content: "第一讲：起点" },
+    { id: "L2", content: "第二讲：推进" },
+  ];
+  const rows = planSchedule(custom, {
+    start: "2026-11-09",
+    end: "2026-11-11",
+    rest: SUN,
+    days: MW,
+    reviews: "anki",
+  });
+  const table = renderTable(rows, SUN, MW, "anki");
+  const one = page(table, {
+    record: ["### 2026-11-11-01（收课：开头）", "", "- 课次：L2。讲了前半。", "- 下一次：L1。"],
+  });
+  assert.deepEqual([...partialLessonIds(one)], ["L2"]);
+
+  const two = page(table, {
+    record: ["### 2026-11-11-01（收课：开头）", "", "- 课次：L2。下次开头补 L1。", ""],
+  });
+  assert.deepEqual([...partialLessonIds(two)], ["L2"]);
+});
+
+test("partial：下课标题算，用户自报、课程创建、重排计划、收课补充都不算", () => {
+  const rows = planSchedule(lessons(9), {
+    start: "2026-11-09",
+    end: "2026-12-31",
+    rest: SUN,
+    days: MW,
+    reviews: "anki",
+  });
+  const table = renderTable(rows, SUN, MW, "anki");
+  const ended = page(table, {
+    record: ["### 2026-12-25-01（下课：D9 · 小结待写）", "", "- 课次：D9（第 9 课）。21:30 下课。"],
+  });
+  assert.deepEqual([...partialLessonIds(ended)], ["D9"]);
+  const ignored = page(table, {
+    record: [
+      "### 2026-12-20-01（用户自报：D6 已学）",
+      "",
+      "- 课次：D6。",
+      "### 2026-12-20-02（课程创建：D6）",
+      "",
+      "- 课次：D6。",
+      "### 2026-12-20-03（重排计划：D6 挪到下周）",
+      "",
+      "- 课次：D6。",
+      "### 2026-12-20-04（收课补充：D6）",
+      "",
+      "- 课次：D6。",
+    ],
+  });
+  assert.deepEqual([...partialLessonIds(ignored)], []);
+});
+
+test("partial：编号边界和以前一样，D1 不匹配 D10，也不匹配 D1-2", () => {
+  const rows = planSchedule(
+    [
+      { id: "D1", content: "第一课" },
+      { id: "D10", content: "第十课" },
+    ],
+    {
+      start: "2026-11-09",
+      end: "2026-11-11",
+      rest: SUN,
+      days: MW,
+      reviews: "anki",
+    },
+  );
+  const table = renderTable(rows, SUN, MW, "anki");
+  const tenth = page(table, { record: ["### 2026-11-11-01（收课：D10）", "", "- 讲了一半。"] });
+  assert.deepEqual([...partialLessonIds(tenth)], ["D10"]);
+  const dashed = page(table, { record: ["### 2026-11-11-01（收课：D1-2）", "", "- 讲了一半。"] });
+  assert.deepEqual([...partialLessonIds(dashed)], []);
 });
 
 test("partial：Learning Record 真实标题里的 Dn 按标题算，不按（顺延后的）日期对排期", () => {

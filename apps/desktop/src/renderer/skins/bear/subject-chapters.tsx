@@ -1,8 +1,6 @@
 /** 科目页「章节」页签：一章一行，点开是节、课次、知识点与课后读。 */
 
 import { Fragment, useState, type ReactElement } from "react";
-import { compactStrings } from "../../core/course-compact/strings.js";
-import { aheadLesson } from "../../core/subject/outline-view.js";
 import { chapterSkip } from "../../core/subject/chapter-skip.js";
 import { pageLabel } from "../../core/subject/page-ranges.js";
 import { subjectStrings } from "../../core/subject/strings.js";
@@ -47,14 +45,37 @@ function Bar({ chapter }: { chapter: OutlineChapter }): ReactElement {
   );
 }
 
+function LessonMarkView(props: {
+  mark: LessonMark;
+  course: CourseOutline;
+  agentReady: boolean;
+  onStudyLesson?: ((slug: string, lessonId: string) => void) | undefined;
+}): ReactElement {
+  const { mark, course, agentReady, onStudyLesson } = props;
+  if (mark.state === "done" || course.archived === true) {
+    return <span className={`bear-sp-mark is-${mark.state}`}>{markText(mark)}</span>;
+  }
+  return (
+    <button
+      type="button"
+      className={`bear-sp-lesson is-${mark.state}`}
+      disabled={!agentReady || onStudyLesson === undefined}
+      onClick={() => onStudyLesson?.(course.slug, mark.id)}
+    >
+      <span className={`bear-sp-mark is-${mark.state}`}>{markText(mark)}</span>
+      <span className="bear-sp-go">{subjectStrings.studyLesson}</span>
+    </button>
+  );
+}
+
 function SectionRow(props: {
   section: OutlineSection;
   course: CourseOutline;
-  ahead: string | null;
-  onStudyAhead?: ((slug: string, lessonId: string) => void) | undefined;
+  agentReady: boolean;
+  onStudyLesson?: ((slug: string, lessonId: string) => void) | undefined;
   onOpenConcept(path: string): void;
 }): ReactElement {
-  const { section, course, ahead, onStudyAhead, onOpenConcept } = props;
+  const { section, course, agentReady, onStudyLesson, onOpenConcept } = props;
   return (
     <div className="bear-sp-sec">
       <span
@@ -70,16 +91,12 @@ function SectionRow(props: {
       <span className="bear-sp-sec-lessons">
         {section.lessons.map((mark) => (
           <Fragment key={mark.id}>
-            <span className={`bear-sp-mark is-${mark.state}`}>{markText(mark)}</span>
-            {mark.id === ahead && onStudyAhead !== undefined && (
-              <button
-                type="button"
-                className="bear-link bear-sp-ahead"
-                onClick={() => onStudyAhead(course.slug, mark.id)}
-              >
-                {compactStrings.studyAhead}
-              </button>
-            )}
+            <LessonMarkView
+              mark={mark}
+              course={course}
+              agentReady={agentReady}
+              onStudyLesson={onStudyLesson}
+            />
           </Fragment>
         ))}
       </span>
@@ -109,13 +126,13 @@ function SectionRow(props: {
 function ChapterCard(props: {
   course: CourseOutline;
   chapter: OutlineChapter;
-  ahead: string | null;
   open: boolean;
   onToggle(): void;
-  onStudyAhead?: ((slug: string, lessonId: string) => void) | undefined;
+  agentReady: boolean;
+  onStudyLesson?: ((slug: string, lessonId: string) => void) | undefined;
   onOpenConcept(path: string): void;
 }): ReactElement {
-  const { course, chapter, ahead, open, onToggle, onStudyAhead, onOpenConcept } = props;
+  const { course, chapter, open, onToggle, agentReady, onStudyLesson, onOpenConcept } = props;
   const mark = chapterSkip(course, chapter);
   const head = (
     <>
@@ -155,8 +172,8 @@ function ChapterCard(props: {
               key={section.label}
               section={section}
               course={course}
-              ahead={ahead}
-              onStudyAhead={onStudyAhead}
+              agentReady={agentReady}
+              onStudyLesson={onStudyLesson}
               onOpenConcept={onOpenConcept}
             />
           ))}
@@ -168,11 +185,11 @@ function ChapterCard(props: {
 
 export function SubjectChapters(props: {
   courses: CourseOutline[];
-  today: string;
-  onStudyAhead?: ((slug: string, lessonId: string) => void) | undefined;
+  agentReady?: boolean | undefined;
+  onStudyLesson?: ((slug: string, lessonId: string) => void) | undefined;
   onOpenConcept(path: string): void;
 }): ReactElement {
-  const { courses, today, onStudyAhead, onOpenConcept } = props;
+  const { courses, agentReady = true, onStudyLesson, onOpenConcept } = props;
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const byDefault = defaultOpen(courses);
   const openKey = picked === undefined ? byDefault : picked;
@@ -182,24 +199,21 @@ export function SubjectChapters(props: {
         <section key={course.slug} className="bear-sp-course">
           {courses.length > 1 && <h4 className="bear-sp-ch-course">{course.title}</h4>}
           <p className="bear-sp-summary">{course.summary}</p>
-          {(() => {
-            const ahead = aheadLesson(course, today);
-            return course.chapters.map((chapter) => {
-              const key = chapterKey(course, chapter);
-              return (
-                <ChapterCard
-                  key={key}
-                  course={course}
-                  chapter={chapter}
-                  ahead={ahead}
-                  open={openKey === key}
-                  onToggle={() => setPicked(openKey === key ? "" : key)}
-                  onStudyAhead={onStudyAhead}
-                  onOpenConcept={onOpenConcept}
-                />
-              );
-            });
-          })()}
+          {course.chapters.map((chapter) => {
+            const key = chapterKey(course, chapter);
+            return (
+              <ChapterCard
+                key={key}
+                course={course}
+                chapter={chapter}
+                open={openKey === key}
+                onToggle={() => setPicked(openKey === key ? "" : key)}
+                agentReady={agentReady}
+                onStudyLesson={onStudyLesson}
+                onOpenConcept={onOpenConcept}
+              />
+            );
+          })}
         </section>
       ))}
     </div>

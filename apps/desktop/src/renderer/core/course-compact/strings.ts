@@ -6,8 +6,6 @@ export const compactStrings = {
   aheadPrompt: (id: string) => `接着学下一节 ${id}：照 course 技能「接着学下一节」做，这节讲完照常收课。`,
   wrapUp: "今天到这里",
   wrapUpHint: "看看后面的课要不要往前排；点确认才改课程页",
-  /** 科目页章节表。 */
-  studyAhead: "多学这节 →",
   /** 预览弹框。 */
   title: "多学了：后面的课往前排？",
   colLesson: "课次",

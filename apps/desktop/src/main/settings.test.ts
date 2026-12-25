@@ -52,6 +52,21 @@ describe("settings", () => {
     expect(settings.todayOverride).toBe("2026-11-12");
   });
 
+  it("opens an old settings file without the new lesson-session field or with bad data", () => {
+    writeFileSync(
+      join(home, "desktop.json"),
+      JSON.stringify({ skin: "bare", bodyScale: 1, courseStartedOn: { ctm: "2026-12-15" } }),
+      "utf8",
+    );
+    expect(readSettingsForRenderer().courseLessonSessions).toEqual({});
+    writeFileSync(
+      join(home, "desktop.json"),
+      JSON.stringify({ skin: "bare", bodyScale: 1, courseLessonSessions: { ctm: "bad" } }),
+      "utf8",
+    );
+    expect(readSettingsForRenderer().courseLessonSessions).toEqual({});
+  });
+
   it("a set carrying todayOverride never reaches the file", () => {
     const stored = writeSettings({ todayOverride: "2030-01-01" });
     expect(stored.todayOverride).toBeUndefined();

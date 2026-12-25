@@ -489,8 +489,7 @@ describe("同一份数据进四处视图", () => {
     });
     expect(new Map(week.overdue.map((row) => [row.course, row.count]))).toEqual(expected);
 
-    // 今日卡：不想再数「没学」了（panel v2），改用两个新信号——灰字小行「原排 …」
-    // 和合并行的「起 N 节」——去数同一组课：一门课一行，节数写在行文字里。
+    // 今日卡：不想再数「没学」了（panel v2），改用灰字小行「原排 …」去数同一组课：
     const card = controlCard({
       today: TODAY,
       day: missedDay,
@@ -500,17 +499,16 @@ describe("同一份数据进四处视图", () => {
     const missedRows = (card?.rows ?? []).filter(
       (row) => row.action?.kind === "study" && (row.sub ?? "").startsWith("原排"),
     );
-    const cardCounts = new Map(
-      missedRows.map((row) => {
-        const slug = row.action?.kind === "study" ? row.action.slug : "";
-        const count = Number(row.text.match(/(\d+) 节$/)?.[1] ?? 1);
-        return [slug, count];
-      }),
-    );
+    const cardCounts = new Map<string, number>();
+    for (const row of missedRows) {
+      const slug = row.action?.kind === "study" ? row.action.slug : "";
+      cardCounts.set(slug, (cardCounts.get(slug) ?? 0) + 1);
+    }
     expect(cardCounts).toEqual(expected);
     // 顺带：文字与排序（最早的那节排前面），并且都是普通 ○，不是黄色警示。
     expect(missedRows.map((row) => row.text)).toEqual([
-      strings.control.card.missedMany("离散", "D2", 2),
+      strings.control.card.missedRow("离散", "D2", "Ch1 §1.3 集合运算"),
+      strings.control.card.missedRow("离散", "D3", "Ch2 §2.2 条件语句"),
       strings.control.card.missedRow("概统", "P1", "样本空间"),
     ]);
   });

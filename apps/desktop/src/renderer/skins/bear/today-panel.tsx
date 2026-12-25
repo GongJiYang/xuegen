@@ -63,6 +63,7 @@ export function TodayPanel({
   cycleTomorrow,
   courses,
   anki,
+  courseToday,
   onStudyCourse,
   onVerifyCourse,
   onOpenControl,
@@ -77,7 +78,12 @@ export function TodayPanel({
   }
   const cycleDay = cycleToday.status === "ready" ? cycleToday.value : null;
   const view = cycleDay
-    ? cycleTodayView(cycleDay, cycleTomorrow.status === "ready" ? cycleTomorrow.value : null, weekly)
+    ? cycleTodayView(
+        cycleDay,
+        cycleTomorrow.status === "ready" ? cycleTomorrow.value : null,
+        weekly,
+        courseToday ?? null,
+      )
     : null;
   if (cycleDay && view) {
     return (

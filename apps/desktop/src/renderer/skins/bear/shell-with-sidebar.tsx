@@ -19,7 +19,7 @@ import { Shell } from "./shell.js";
 import { NavSectionContext } from "./nav-section.js";
 import type { PanelTile } from "../../core/board/panel.js";
 import { TodayCardContext } from "./today-context.js";
-import { CourseSubjectContext, DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
+import { CourseLessonContext, CourseSubjectContext, DomainsSinkContext, ShellNavContext, TilesSinkContext, type DomainsSink, type ShellNav } from "./tiles-context.js";
 import { useKeysFocus } from "./use-keys-focus.js";
 import { ShellProviders } from "./shell-providers.js";
 import { SubjectPage, type SubjectPageProps } from "./subject-page.js";
@@ -65,6 +65,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     pending,
     busyFiles,
     ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
+    courseLessonSessions: props.sessions.courseLessonSessions,
+    courseToday: props.panels.today.courseToday ?? null,
     ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
   });
   const subjectTitle =
@@ -167,7 +169,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
       activeCourse === null || courseSlug === null ? null : subjectFor(courseSlug, activeCourse.label, domains);
     return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
-      <CourseSubjectContext.Provider value={subject}>
+      <CourseSubjectContext.Provider value={subject}><CourseLessonContext.Provider value={props.sessionLesson ?? null}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
         <BearSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length + canvas.trashCount} {...canvas.sidebar} />
         <TilesSinkContext.Provider value={setTiles}>
@@ -188,6 +190,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
         <div className="bear-study-slot" ref={setStudySlot} />
         <ShellCanvasToast key={page} toast={canvas.toast} onClose={canvas.clearToast} />
       </div>
+      </CourseLessonContext.Provider>
       </CourseSubjectContext.Provider>
       </DomainsSinkContext.Provider>,
     );
@@ -245,11 +248,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                       props.sessions.onOpenCourse(slug);
                       setPage("session");
                     }}
-                    onStudyAhead={(slug, id) => {
-                      if (props.sessions.onStudyAhead === undefined) return;
-                      props.sessions.onStudyAhead(slug, id);
-                      setPage("session");
-                    }}
+                    onStudyLesson={(slug, id) => { props.panels.today.onStudyCourse(slug, id); setPage("session"); }}
+                    agentReady={props.panels.today.agentReady}
                     onLectureNotes={(slug, text) => {
                       props.sessions.onCourseRequest?.(slug, text);
                       setPage("session");

@@ -11,6 +11,7 @@ import type { TodayPanelProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { LearningContext } from "../../core/settings/learning-context.js";
 import { SAMPLE_COURSES, SAMPLE_CYCLE_DAY, SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
+import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 
 afterEach(cleanup);
 
@@ -29,6 +30,36 @@ if (typeof Element.prototype.animate !== "function") {
 
 function baseProps(overrides: Partial<TodayPanelProps> = {}): TodayPanelProps {
   return { ...SAMPLE_PANELS.today, ...overrides };
+}
+
+function ctLesson(id: string, date: string, overrides: Partial<CourseTodayLesson> = {}): CourseTodayLesson {
+  return {
+    id,
+    date,
+    plannedDate: date,
+    kind: "new",
+    content: `${id} 的内容`,
+    material: "教材",
+    doneWhen: "能复述",
+    done: false,
+    ...overrides,
+  };
+}
+
+function ctCourse(slug: string, overrides: Partial<CourseToday> = {}): CourseToday {
+  return {
+    slug,
+    title: slug,
+    hasSchedule: true,
+    archived: false,
+    todayLesson: null,
+    nextLesson: null,
+    defaultLesson: null,
+    upcoming: null,
+    plannedToday: [],
+    overdue: [],
+    ...overrides,
+  };
 }
 
 describe("Bear 今天 panel", () => {
@@ -77,21 +108,85 @@ describe("Bear 今天 panel", () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
-  it("leads a cycle day with the carried lesson, the missed lesson and the Anki row", async () => {
+  it("leads a cycle day with today's lesson, lists missed lessons and opens the focus lesson", async () => {
     const onStudyCourse = vi.fn();
-    render(
+    const { container } = render(
       <TodayPanel
         {...baseProps({ cycleToday: { status: "ready", value: SAMPLE_CYCLE_DAY }, onStudyCourse })}
       />,
     );
     expect(screen.getByText("第 1 周 · 周三 · 主攻日")).toBeTruthy();
-    expect(screen.getByText("离散 D2")).toBeTruthy();
-    expect(screen.getByText(strings.cycle.carried("2026-11-09"))).toBeTruthy();
+    expect(screen.getByText("离散 D3")).toBeTruthy();
+    expect(container.querySelector(".bear-cy-carried")).toBeNull();
+    expect(screen.getByText(strings.cycle.missed("离散", "D2"))).toBeTruthy();
     expect(screen.getByText(strings.cycle.missed("CTM", "D1"))).toBeTruthy();
     expect(screen.getByText(strings.cycle.anki)).toBeTruthy();
     expect(screen.queryByText(strings.today.todayPlan)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: strings.cycle.start }));
-    expect(onStudyCourse).toHaveBeenCalledWith("discrete-math-epp");
+    expect(onStudyCourse).toHaveBeenCalledWith("discrete-math-epp", "D3");
+  });
+
+  it("shows the partial lesson as focus with its original date, and opens that lesson", async () => {
+    const onStudyCourse = vi.fn();
+    const day = {
+      ...SAMPLE_CYCLE_DAY,
+      date: "2026-12-25",
+      weekday: "周五",
+      week: 6,
+      lessons: [{ course: "discrete-math-epp", id: "D8", content: "Ch3 §3.3" }],
+      overdue: [
+        { course: "discrete-math-epp", id: "D7", date: "2026-12-24", content: "Ch3 §3.2" },
+      ],
+    };
+    const courseToday = {
+      "discrete-math-epp": ctCourse("discrete-math-epp", {
+        todayLesson: ctLesson("D8", "2026-12-25"),
+        nextLesson: ctLesson("D7", "2026-12-24"),
+        defaultLesson: ctLesson("D7", "2026-12-24"),
+        overdue: [ctLesson("D7", "2026-12-24")],
+      }),
+    };
+    render(
+      <TodayPanel
+        {...baseProps({
+          cycleToday: { status: "ready", value: day },
+          courseToday,
+          onStudyCourse,
+        })}
+      />,
+    );
+    expect(screen.getByText("离散 D7")).toBeTruthy();
+    expect(screen.getByText(strings.cycle.carried("2026-12-24"))).toBeTruthy();
+    expect(screen.queryByText(strings.cycle.missed("离散", "D7"))).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: strings.cycle.start }));
+    expect(onStudyCourse).toHaveBeenCalledWith("discrete-math-epp", "D7");
+  });
+
+  it.each(["L2", "第3讲"])("passes the focus lesson id %s when its button is clicked", async (id) => {
+    const onStudyCourse = vi.fn();
+    const day = {
+      ...SAMPLE_CYCLE_DAY,
+      lessons: [{ course: "discrete-math-epp", id, content: "Ch3" }],
+      overdue: [],
+    };
+    render(
+      <TodayPanel
+        {...baseProps({ cycleToday: { status: "ready", value: day }, onStudyCourse })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: strings.cycle.start }));
+    expect(onStudyCourse).toHaveBeenCalledWith("discrete-math-epp", id);
+  });
+
+  it("marks missed rows as ordinary ○ rows without ! or is-warn", () => {
+    const { container } = render(
+      <TodayPanel {...baseProps({ cycleToday: { status: "ready", value: SAMPLE_CYCLE_DAY } })} />,
+    );
+    expect(screen.queryByText("!")).toBeNull();
+    expect(container.querySelector(".is-warn")).toBeNull();
+    const row = container.querySelector(".bear-cy-list li.is-missed");
+    expect(row?.querySelector(".bear-cy-mark")?.textContent).toBe("○");
+    expect(row?.textContent).toContain("离散 D2 没学");
   });
 
   it("lists each cycle course's 本周 count on a 整合 day and opens its 周核实", async () => {
@@ -143,7 +238,7 @@ describe("Bear 今天 panel", () => {
     expect(screen.getByText("✓")).toBeTruthy();
     expect(screen.queryByText(strings.cycle.start)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: strings.progress.backToCourse }));
-    expect(onStudyCourse).toHaveBeenCalledWith("discrete-math-epp");
+    expect(onStudyCourse).toHaveBeenCalledWith("discrete-math-epp", "D3");
   });
 
   it("turns today's 带读 lesson into ✓ + 回到这节课 → once its 完成： line exists", async () => {

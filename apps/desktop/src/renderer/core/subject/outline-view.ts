@@ -85,6 +85,7 @@ export interface CourseOutline {
   next: LessonMark | null;
   chapters: OutlineChapter[];
   skips: SubjectOutlineSkip[];
+  archived?: boolean;
 }
 
 export interface SubjectOutlineView {
@@ -304,6 +305,7 @@ function courseOutline(
     next: nextOf(course, courseToday, markOf),
     chapters,
     skips: course.skips ?? [],
+    archived: course.archived === true || courseToday?.[course.slug]?.archived === true,
   };
 }
 
@@ -319,11 +321,4 @@ export function subjectOutlineView(
     courses,
     concepts: conceptRows(outline, courses),
   };
-}
-
-/** 科目页「多学这节 →」：下一节排在今天以后（今天的课已经上完或今天没课）才出。 */
-export function aheadLesson(course: CourseOutline, today: string): string | null {
-  return course.next !== null && course.next.state === "planned" && course.next.date > today
-    ? course.next.id
-    : null;
 }

@@ -9,18 +9,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
 import { DEFAULT_DESKTOP_SETTINGS, type ChatMessage, type DesktopSettings } from "@shared/protocol.js";
 import type { CourseSummary } from "@shared/data-protocol.js";
+import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 import type { ChatController } from "../chat/useChat.js";
 import { studyPrompt, type ResumePoint } from "../today.js";
+import { withActionMarker } from "../chat/action-marker.js";
+import { compactStrings } from "../course-compact/strings.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import type { CoursesResource } from "./use-courses.js";
 import { dateKey } from "./use-calendar.js";
 import { verifyMessage } from "./use-shell-panels.js";
-import {
-  alreadyAsked,
-  resolveActiveCourse,
-  useCourseSessions,
-  type CourseSessionActions,
-} from "./use-course-sessions.js";
+import { alreadyAsked, resolveActiveCourse } from "./course-session-match.js";
+import { useCourseSessions, type CourseSessionActions } from "./use-course-sessions.js";
 
 describe("resolveActiveCourse", () => {
   it("prefers the course the user just chose", () => {
@@ -93,6 +92,7 @@ function Harness({
   resume = null,
   activeCourse = null,
   requestFocus = () => undefined,
+  courseToday = null,
 }: {
   controller: ChatController;
   courses: CoursesResource;
@@ -102,6 +102,7 @@ function Harness({
   resume?: ResumePoint | null;
   activeCourse?: string | null;
   requestFocus?: () => void;
+  courseToday?: Readonly<Record<string, CourseToday>> | null;
 }) {
   const current = useCourseSessions(
     controller,
@@ -112,6 +113,7 @@ function Harness({
     activeCourse,
     setActiveCourse,
     requestFocus,
+    courseToday ?? null,
   );
   useEffect(() => {
     actions = current;
@@ -316,6 +318,70 @@ describe("useCourseSessions — opening card", () => {
     expect(controller.sendCommand).not.toHaveBeenCalled();
     expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(studyCourse), "/home/sessions/new.jsonl");
     expect(actions?.intro?.start?.label).toBe("开始上课");
+  });
+
+  it("opens the lesson named by the row and falls back to defaultLesson otherwise", async () => {
+    const D6: CourseTodayLesson = {
+      id: "D6",
+      date: "2026-12-10",
+      plannedDate: "2026-12-10",
+      kind: "new",
+      content: "第 6 课",
+      material: "书",
+      doneWhen: "能复述",
+      done: false,
+    };
+    const D8: CourseTodayLesson = { ...D6, id: "D8", date: "2026-12-15", plannedDate: "2026-12-15", content: "第 8 课" };
+    const D5: CourseTodayLesson = { ...D6, id: "D5", date: "2026-12-09", plannedDate: "2026-12-09", content: "第 5 课" };
+    const map = {
+      ctm: {
+        slug: "ctm",
+        title: "CTM 7 周",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: D8,
+        nextLesson: D6,
+        defaultLesson: D8,
+        upcoming: null,
+        plannedToday: [D8],
+        overdue: [D6],
+      },
+    };
+    const controller = fakeController("/home/sessions/new.jsonl");
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([studyCourse])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        courseToday={map}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(studyCourse, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.setPreface).toHaveBeenLastCalledWith(studyPrompt(studyCourse, D6), "/home/sessions/new.jsonl");
+
+    const partialController = fakeController("/home/sessions/partial.jsonl");
+    render(
+      <Harness
+        controller={partialController}
+        courses={readyCourses([studyCourse])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        courseToday={{ ctm: { ...map.ctm, nextLesson: D5, defaultLesson: D5, overdue: [D5, D6] } }}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(studyCourse);
+      await Promise.resolve();
+    });
+    expect(partialController.setPreface).toHaveBeenLastCalledWith(
+      studyPrompt(studyCourse, D5),
+      "/home/sessions/partial.jsonl",
+    );
   });
 
   it("clears the card when no course is active any more", async () => {
@@ -1296,6 +1362,524 @@ describe("useCourseSessions — switch-only fallback", () => {
   });
 });
 
+
+describe("useCourseSessions — 同一天点另一节", () => {
+  const today = "2026-12-15";
+  const D6: CourseTodayLesson = {
+    id: "D6",
+    date: "2026-12-10",
+    plannedDate: "2026-12-10",
+    kind: "new",
+    content: "第 6 课",
+    material: "书",
+    doneWhen: "能复述",
+    done: false,
+  };
+  const D8: CourseTodayLesson = { ...D6, id: "D8", date: today, plannedDate: today, content: "第 8 课" };
+  const course = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 0, total: 0, tasks: [] },
+    overall: { done: 0, total: 0 },
+    lastRecord: null,
+    nextSession: "2.1",
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as CourseSummary;
+  const courseToday: Record<string, CourseToday> = {
+    ctm: {
+      slug: "ctm",
+      title: "CTM 7 周",
+      hasSchedule: true,
+      archived: false,
+      todayLesson: D8,
+      nextLesson: D6,
+      defaultLesson: D6,
+      upcoming: null,
+      plannedToday: [D8],
+      overdue: [D6],
+    },
+  };
+
+  function answer(id: string, markdown = "讲完了"): ChatMessage {
+    return { id, role: "assistant", markdown, streaming: false, toolCalls: [] };
+  }
+
+  function user(markdown: string): ChatMessage {
+    return { id: `u-${markdown}`, role: "user", markdown, streaming: false, toolCalls: [] };
+  }
+
+  function Stateful({
+    controller,
+    onState,
+    todayMap = courseToday,
+    initialSettings = DEFAULT_DESKTOP_SETTINGS,
+    initialActiveCourse = null,
+    requestFocus = () => undefined,
+  }: {
+    controller: ChatController;
+    onState: (state: { settings: DesktopSettings; activeCourse: string | null }) => void;
+    todayMap?: Record<string, CourseToday>;
+    initialSettings?: DesktopSettings;
+    initialActiveCourse?: string | null;
+    requestFocus?: () => void;
+  }) {
+    const [settings, setSettings] = useState<DesktopSettings>(initialSettings);
+    const [activeCourse, setActiveCourse] = useState<string | null>(initialActiveCourse);
+    const update = (input: SettingsPatch) => setSettings((current) => applyPatch(current, input));
+    const current = useCourseSessions(
+      controller,
+      settings,
+      update,
+      readyCourses([course]),
+      null,
+      activeCourse,
+      setActiveCourse,
+      requestFocus,
+      todayMap,
+    );
+    useEffect(() => {
+      actions = current;
+    });
+    useEffect(() => {
+      onState({ settings, activeCourse });
+    });
+    return null;
+  }
+
+  it("opens D8 in a new session the same day, then switches back to D6 and D8", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const d6 = "/home/sessions/d6.jsonl";
+    const d8 = "/home/sessions/d8.jsonl";
+    const history: Record<string, ChatMessage[]> = {
+      [d6]: [answer("a1", "D6 讲完了")],
+      [d8]: [answer("a2", "D8 讲完了")],
+    };
+    const controller = fakeController(d6, history[d6] ?? []);
+    let created = 0;
+    controller.openSession.mockImplementation(async (known: string | null) => {
+      const file = known ?? (created++ === 0 ? d6 : d8);
+      controller.sessionFile = file;
+      controller.messages = history[file] ?? [];
+      return file;
+    });
+    let latest = { settings: DEFAULT_DESKTOP_SETTINGS, activeCourse: null as string | null };
+    render(<Stateful controller={controller} onState={(state) => { latest = state; }} />);
+
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
+    expect(controller.setPreface).toHaveBeenLastCalledWith(studyPrompt(course, D6), d6);
+    expect(latest.settings.courseLessonSessions).toEqual({ ctm: { day: today, lessons: { D6: d6 } } });
+    expect(latest.settings.courseSessions).toEqual({ ctm: d6 });
+
+    controller.openSession.mockClear();
+    controller.setPreface.mockClear();
+    controller.send.mockClear();
+    await act(async () => {
+      actions?.handleStudy(course, "D8");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledTimes(1);
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
+    expect(controller.setPreface).toHaveBeenLastCalledWith(studyPrompt(course, D8, null), d8);
+    expect(latest.settings.courseLessonSessions).toEqual({
+      ctm: { day: today, lessons: { D6: d6, D8: d8 } },
+    });
+    expect(latest.settings.courseSessions).toEqual({ ctm: d8 });
+
+    controller.openSession.mockClear();
+    controller.setPreface.mockClear();
+    controller.send.mockClear();
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(d6, { kind: "course", slug: "ctm" });
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(latest.settings.courseSessions).toEqual({ ctm: d6 });
+
+    controller.openSession.mockClear();
+    controller.setPreface.mockClear();
+    controller.send.mockClear();
+    await act(async () => {
+      actions?.handleStudy(course, "D8");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(d8, { kind: "course", slug: "ctm" });
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(latest.settings.courseSessions).toEqual({ ctm: d8 });
+  });
+
+  it("focuses when the named lesson is already open, and unnamed returns to the current session", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const d6 = "/home/sessions/d6.jsonl";
+    const d8 = "/home/sessions/d8.jsonl";
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseStartedOn: { ctm: today },
+      courseSessions: { ctm: d8 },
+      courseLessonSessions: { ctm: { day: today, lessons: { D6: d6, D8: d8 } } },
+    };
+    const controller = fakeController(d8, [answer("a1")]);
+    const requestFocus = vi.fn();
+    const setActiveCourse = vi.fn();
+    const view = render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={setActiveCourse}
+        settings={settings}
+        activeCourse="ctm"
+        requestFocus={requestFocus}
+        courseToday={courseToday}
+      />,
+    );
+
+    act(() => {
+      actions?.handleStudy(course, "D8");
+    });
+    expect(requestFocus).toHaveBeenCalledTimes(1);
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.setPreface).not.toHaveBeenCalled();
+
+    act(() => {
+      actions?.handleStudy(course);
+    });
+    expect(requestFocus).toHaveBeenCalledTimes(2);
+    expect(controller.openSession).not.toHaveBeenCalled();
+
+    view.rerender(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={setActiveCourse}
+        settings={settings}
+        activeCourse={null}
+        requestFocus={requestFocus}
+        courseToday={courseToday}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(d8, { kind: "course", slug: "ctm" });
+    expect(setActiveCourse).toHaveBeenCalledWith("ctm");
+    expect(controller.setPreface).not.toHaveBeenCalled();
+  });
+
+  it("opens a fresh session the next day without yesterday's lesson sessions", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const oldD6 = "/home/sessions/old-d6.jsonl";
+    const oldD8 = "/home/sessions/old-d8.jsonl";
+    const fresh = "/home/sessions/fresh.jsonl";
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseStartedOn: { ctm: "2026-12-14" },
+      courseSessions: { ctm: oldD6 },
+      courseLessonSessions: { ctm: { day: "2026-12-14", lessons: { D6: oldD6, D8: oldD8 } } },
+    };
+    const controller = fakeController(fresh, [answer("a1")]);
+    const update = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={update}
+        setActiveCourse={vi.fn()}
+        settings={settings}
+        courseToday={courseToday}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "course", slug: "ctm" });
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course, D6), fresh);
+    expect(patchesOf(update, settings).find((patch) => patch.courseLessonSessions !== undefined)?.courseLessonSessions).toEqual({
+      ctm: { day: today, lessons: { D6: fresh } },
+    });
+  });
+
+  it("opens only one session when a course without a schedule is clicked twice the same day", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const noSchedule: Record<string, CourseToday> = {
+      ctm: {
+        slug: "ctm",
+        title: "CTM 7 周",
+        hasSchedule: false,
+        archived: false,
+        todayLesson: null,
+        nextLesson: null,
+        defaultLesson: null,
+        upcoming: null,
+        plannedToday: [],
+        overdue: [],
+      },
+    };
+    const file = "/home/sessions/nos.jsonl";
+    const controller = fakeController(file, [answer("a1")]);
+    controller.openSession.mockResolvedValue(file);
+    let latest = { settings: DEFAULT_DESKTOP_SETTINGS, activeCourse: null as string | null };
+    render(
+      <Stateful
+        controller={controller}
+        todayMap={noSchedule}
+        onState={(state) => {
+          latest = state;
+        }}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledTimes(1);
+    expect(latest.settings.courseLessonSessions).toEqual({});
+  });
+
+  it("opens only one session when D8 is clicked twice in a row", () => {
+    const controller = fakeController();
+    controller.openSession.mockReturnValue(new Promise(() => undefined));
+    const requestFocus = vi.fn();
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        requestFocus={requestFocus}
+        courseToday={courseToday}
+      />,
+    );
+
+    act(() => {
+      actions?.handleStudy(course, "D8");
+      actions?.handleStudy(course, "D8");
+    });
+    expect(controller.openSession).toHaveBeenCalledTimes(1);
+    expect(requestFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the landed file for the lesson after openSession's file changes, then switches back to it", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const aFile = "/home/sessions/a.jsonl";
+    const bFile = "/home/sessions/b.jsonl";
+    const d8 = "/home/sessions/d8.jsonl";
+    const controller = fakeController(aFile, []);
+    let created = 0;
+    controller.openSession.mockImplementation(async (known: string | null) => {
+      const file = known ?? (created++ === 0 ? aFile : d8);
+      controller.sessionFile = file;
+      return file;
+    });
+    let latest = { settings: DEFAULT_DESKTOP_SETTINGS, activeCourse: null as string | null };
+    const onState = (state: { settings: DesktopSettings; activeCourse: string | null }) => {
+      latest = state;
+    };
+    const view = render(<Stateful controller={controller} onState={onState} />);
+
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(latest.settings.courseLessonSessions.ctm?.lessons.D6).toBe(aFile);
+
+    controller.sessionFile = bFile;
+    view.rerender(<Stateful controller={controller} onState={onState} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(latest.settings.courseSessions.ctm).toBe(bFile);
+    expect(latest.settings.courseLessonSessions.ctm?.lessons.D6).toBe(bFile);
+
+    await act(async () => {
+      actions?.handleStudy(course, "D8");
+      await Promise.resolve();
+    });
+    controller.openSession.mockClear();
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledTimes(1);
+    expect(controller.openSession).toHaveBeenCalledWith(bFile, { kind: "course", slug: "ctm" });
+  });
+
+  it("records D6 when openSession returns null and the file is reported later", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const bFile = "/home/sessions/b.jsonl";
+    const controller = fakeController(null, []);
+    controller.openSession.mockResolvedValue(null);
+    let latest = { settings: DEFAULT_DESKTOP_SETTINGS, activeCourse: null as string | null };
+    const onState = (state: { settings: DesktopSettings; activeCourse: string | null }) => {
+      latest = state;
+    };
+    const view = render(<Stateful controller={controller} onState={onState} />);
+
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(latest.settings.courseLessonSessions).toEqual({});
+
+    controller.sessionFile = bFile;
+    view.rerender(<Stateful controller={controller} onState={onState} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(latest.settings.courseSessions).toEqual({ ctm: bFile });
+    expect(latest.settings.courseLessonSessions).toEqual({
+      ctm: { day: today, lessons: { D6: bFile } },
+    });
+  });
+
+  it("records ahead D7 in the D6 session, focuses on D7, and switches back from another course", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const d6 = "/home/sessions/d6.jsonl";
+    const other = "/home/sessions/other.jsonl";
+    const opened = withActionMarker(studyPrompt(course, D6), "open", course);
+    const ahead = withActionMarker(compactStrings.aheadPrompt("D7"), "ahead");
+    const controller = fakeController(d6, [user(opened), answer("a1"), user(ahead), answer("a2")]);
+    const requestFocus = vi.fn();
+    const initial: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseStartedOn: { ctm: today },
+      courseSessions: { ctm: d6 },
+      courseLessonSessions: { ctm: { day: today, lessons: { D6: d6 } } },
+    };
+    let latest = { settings: initial, activeCourse: "ctm" as string | null };
+    const onState = (state: { settings: DesktopSettings; activeCourse: string | null }) => {
+      latest = state;
+    };
+    const view = render(
+      <Stateful
+        controller={controller}
+        onState={onState}
+        initialSettings={initial}
+        initialActiveCourse="ctm"
+        requestFocus={requestFocus}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(latest.settings.courseLessonSessions.ctm?.lessons.D7).toBe(d6);
+
+    act(() => {
+      actions?.handleStudy(course, "D7");
+    });
+    expect(requestFocus).toHaveBeenCalledTimes(1);
+    expect(controller.openSession).not.toHaveBeenCalled();
+
+    act(() => {
+      actions?.handleNewSession();
+    });
+    controller.sessionFile = other;
+    view.rerender(
+      <Stateful
+        controller={controller}
+        onState={onState}
+        initialSettings={initial}
+        initialActiveCourse="ctm"
+        requestFocus={requestFocus}
+      />,
+    );
+    controller.openSession.mockClear();
+    await act(async () => {
+      actions?.handleStudy(course, "D7");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(d6, { kind: "course", slug: "ctm" });
+    expect(requestFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the opening card in a new session and records it under that lesson when the lesson file cannot open", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const d8 = "/home/sessions/d8.jsonl";
+    const missing = "/home/sessions/missing-d6.jsonl";
+    const fallback = "/home/sessions/fallback-d6.jsonl";
+    const controller = fakeController(d8, []);
+    controller.openSession.mockImplementation(async (known: string | null) => {
+      const opened = known === missing ? fallback : (known ?? fallback);
+      controller.sessionFile = opened;
+      return opened;
+    });
+    const initial: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      courseStartedOn: { ctm: today },
+      courseSessions: { ctm: missing },
+      courseLessonSessions: { ctm: { day: today, lessons: { D6: missing, D8: d8 } } },
+    };
+    function InitialState({ onState }: { onState: (settings: DesktopSettings) => void }) {
+      const [settings, setSettings] = useState<DesktopSettings>(initial);
+      const [activeCourse, setActiveCourse] = useState<string | null>(null);
+      const update = (input: SettingsPatch) => setSettings((current) => applyPatch(current, input));
+      const current = useCourseSessions(
+        controller,
+        settings,
+        update,
+        readyCourses([course]),
+        null,
+        activeCourse,
+        setActiveCourse,
+        () => undefined,
+        courseToday,
+      );
+      useEffect(() => {
+        actions = current;
+      });
+      useEffect(() => {
+        onState(settings);
+      });
+      return null;
+    }
+    let latest = initial;
+    render(<InitialState onState={(settings) => { latest = settings; }} />);
+
+    await act(async () => {
+      actions?.handleStudy(course, "D6");
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(missing, { kind: "course", slug: "ctm" });
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course, D6), fallback);
+    expect(actions?.intro).not.toBeNull();
+    expect(latest.courseLessonSessions.ctm?.lessons.D6).toBe(missing);
+
+    act(() => {
+      actions?.intro?.start?.run();
+    });
+    expect(latest.courseSessions).toEqual({ ctm: fallback });
+    expect(latest.courseLessonSessions).toEqual({
+      ctm: { day: today, lessons: { D6: fallback, D8: d8 } },
+    });
+  });
+});
+
 describe("useCourseSessions — 周核实不再写设置", () => {
   const course = {
     slug: "ctm",
@@ -1373,5 +1957,213 @@ describe("useCourseSessions — 周核实不再写设置", () => {
 
     expect(controller.send).not.toHaveBeenCalled();
     expect(patchesOf(update)).toEqual([]);
+  });
+});
+
+
+describe("useCourseSessions — 开场要补的事只跟下一节走", () => {
+  const today = "2026-12-15";
+  const D6: CourseTodayLesson = {
+    id: "D6",
+    date: "2026-12-10",
+    plannedDate: "2026-12-10",
+    kind: "new",
+    content: "第 6 课",
+    material: "书",
+    doneWhen: "能复述",
+    done: false,
+  };
+  const D7: CourseTodayLesson = { ...D6, id: "D7", date: "2026-12-12", plannedDate: "2026-12-12", content: "第 7 课" };
+  const D8: CourseTodayLesson = { ...D6, id: "D8", date: today, plannedDate: today, content: "第 8 课" };
+  const nextSession = "先补 D6 的练习，再讲新内容";
+  const course = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 0, total: 0, tasks: [] },
+    overall: { done: 0, total: 0 },
+    lastRecord: null,
+    nextSession,
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as CourseSummary;
+  const map = (nextLesson: CourseTodayLesson, defaultLesson: CourseTodayLesson, hasSchedule = true) => ({
+    ctm: {
+      slug: "ctm",
+      title: "CTM 7 周",
+      hasSchedule,
+      archived: false,
+      todayLesson: D8,
+      nextLesson: hasSchedule ? nextLesson : null,
+      defaultLesson: hasSchedule ? defaultLesson : null,
+      upcoming: null,
+      plannedToday: [D8],
+      overdue: [],
+    },
+  });
+
+  async function open(lessonId?: string, courseToday: Record<string, CourseToday> | null = map(D6, D8)) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const controller = fakeController("/home/sessions/new.jsonl");
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        courseToday={courseToday}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course, lessonId);
+      await Promise.resolve();
+    });
+    return controller;
+  }
+
+  it("D6 没学、开 D8 不带，开 D6 开课消息和开场卡都带", async () => {
+    const d8Controller = await open("D8");
+    const d8Prompt = d8Controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(d8Prompt).toContain("D8");
+    expect(d8Prompt).not.toContain(nextSession);
+    expect(JSON.stringify(actions?.intro?.card)).not.toContain(nextSession);
+
+    const d6Controller = await open("D6");
+    const d6Prompt = d6Controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(d6Prompt).toContain(nextSession);
+    expect(actions?.intro?.card.next).not.toContain(nextSession);
+  });
+
+  it("今天排的是 D8、D6 没学，不点名直接开默认 D8 时也不带", async () => {
+    const controller = await open(undefined, map(D6, D8));
+    const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(prompt).toContain("D8");
+    expect(prompt).not.toContain(nextSession);
+    expect(JSON.stringify(actions?.intro?.card)).not.toContain(nextSession);
+  });
+
+  it("D7 讲了一半，开 D7 时带", async () => {
+    const controller = await open(undefined, map(D7, D7));
+    const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(prompt).toContain("D7");
+    expect(prompt).toContain(nextSession);
+    expect(actions?.intro?.card.next).not.toContain(nextSession);
+  });
+
+  it("没有排期表的课照旧带", async () => {
+    const controller = await open("D8", map(D6, D8, false));
+    const prompt = controller.setPreface.mock.calls.at(-1)?.[0] as string;
+    expect(prompt).toContain(nextSession);
+    expect(actions?.intro?.card.next).not.toContain(nextSession);
+  });
+
+  it("编号 L2、第3讲 也照同一条规则", async () => {
+    for (const id of ["L2", "第3讲"]) {
+      const named = { ...D6, id };
+      const other = { ...D6, id: id === "L2" ? "第3讲" : "L2" };
+      const yes = await open(id, map(named, named));
+      expect((yes.setPreface.mock.calls.at(-1)?.[0] as string)).toContain(nextSession);
+      const no = await open(id, map(other, named));
+      expect((no.setPreface.mock.calls.at(-1)?.[0] as string)).not.toContain(nextSession);
+    }
+  });
+});
+
+describe("useCourseSessions — 切回正在回答或已有开课请求的会话", () => {
+  const today = "2026-12-15";
+  const nextSession = "补上次的练习";
+  const course = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 0, total: 0, tasks: [] },
+    overall: { done: 0, total: 0 },
+    lastRecord: null,
+    nextSession,
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as CourseSummary;
+  const known = "/home/sessions/ctm.jsonl";
+  const opening = withActionMarker(studyPrompt(course), "open", course);
+
+  function settings(): DesktopSettings {
+    return { ...DEFAULT_DESKTOP_SETTINGS, courseSessions: { ctm: known }, courseStartedOn: { ctm: today } };
+  }
+
+  function user(markdown: string): ChatMessage {
+    return { id: "u1", role: "user", markdown, streaming: false, toolCalls: [] };
+  }
+  function assistant(partial: Partial<ChatMessage>): ChatMessage {
+    return { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], ...partial };
+  }
+
+  it("切回正在回答、还没出字的会话：不出「开始上课」，也不暂存开课消息", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const history = [user(opening), assistant({ streaming: true })];
+    const controller = fakeController(known, history, history);
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        settings={settings()}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.openSession).toHaveBeenCalledWith(known, { kind: "course", slug: "ctm" });
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(actions?.intro).toBeNull();
+  });
+
+  it("切回的会话已经有这条开课请求：不暂存开课消息", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const history = [user(opening)];
+    const controller = fakeController(known, history, history);
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        settings={settings()}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(actions?.intro).toBeNull();
+  });
+
+  it("开课失败、没有在回答的会话仍能重发（带标记的请求也一样）", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9));
+    const history = [user(opening), assistant({ errorMessage: "连接中断：模型返回错误。" })];
+    const controller = fakeController(known, history, history);
+    render(
+      <Harness
+        controller={controller}
+        courses={readyCourses([course])}
+        update={vi.fn()}
+        setActiveCourse={vi.fn()}
+        settings={settings()}
+      />,
+    );
+    await act(async () => {
+      actions?.handleStudy(course);
+      await Promise.resolve();
+    });
+    expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course), known);
+    expect(actions?.intro?.start?.label).toBe("开始上课");
   });
 });

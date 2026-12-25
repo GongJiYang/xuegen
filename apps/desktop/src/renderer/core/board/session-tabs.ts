@@ -9,11 +9,14 @@
  */
 
 import type { CycleDay } from "@shared/data-protocol.js";
+import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SessionRow } from "./session-list.js";
 import { strings } from "../strings.js";
 import { compareText } from "../../../shared/text-order.js";
 import { sessionDay } from "./session-freshness.js";
-import { nextLessonOf, todayLessonOf, type CourseTodayMap } from "./course-today.js";
+import { openLessonOf, type CourseTodayMap } from "./course-today.js";
+import { lessonIdOfSession } from "./lesson-sessions.js";
+import { lessonIdFromTitle } from "./session-lesson.js";
 
 export type SessionTabKind = "control" | "course" | "other";
 
@@ -39,6 +42,7 @@ export interface SessionTabsInput {
   tzOffsetMinutes: number;
   courseSessions: Record<string, string>;
   courseStartedOn: Record<string, string>;
+  courseLessonSessions?: Record<string, CourseLessonSessions> | undefined;
   /** Every row of the session list (any day); matched by file. */
   rows: SessionRow[];
   /** Course slug → short name (「离散」). */
@@ -51,8 +55,6 @@ export interface SessionTabsInput {
   currentTitle: string | null;
   streaming: boolean;
 }
-
-const LESSON_ID = /^(?:R\d+-)?D\d+\b/;
 
 const baseName = (file: string): string => file.slice(file.lastIndexOf("/") + 1);
 
@@ -90,14 +92,19 @@ const ACTION_TITLES = new Set<string>([
  */
 function lessonId(
   slug: string,
+  file: string,
   row: SessionRow | undefined,
   day: CycleDay | null,
   courseToday: CourseTodayMap | null,
+  today: string,
+  courseLessonSessions: Record<string, CourseLessonSessions> | undefined,
 ): string | null {
-  const today = todayLessonOf(courseToday, slug) ?? nextLessonOf(courseToday, slug);
-  if (today !== null) return today.id;
-  const pinned = row ? LESSON_ID.exec(row.title)?.[0] : undefined;
-  if (pinned) return pinned;
+  const mapped = lessonIdOfSession(courseLessonSessions, slug, file, today);
+  if (mapped !== null) return mapped;
+  const todayLesson = openLessonOf(courseToday, slug);
+  if (todayLesson !== null) return todayLesson.id;
+  const pinned = row ? lessonIdFromTitle(row.title) : null;
+  if (pinned !== null) return pinned;
   if (row && ACTION_TITLES.has(row.title)) return row.title;
   const lessons =
     day === null ? [] : [...day.lessons, ...day.overdue].filter((lesson) => lesson.course === slug);
@@ -132,7 +139,15 @@ export function sessionTabs(input: SessionTabsInput): SessionTab[] {
     .sort((a, b) => compareText(baseName(a.file), baseName(b.file)));
   for (const { slug, file } of courses) {
     const name = input.names[slug] ?? byFile.get(file)?.tag ?? slug;
-    const id = lessonId(slug, byFile.get(file), input.day, input.courseToday ?? null);
+    const id = lessonId(
+      slug,
+      file,
+      byFile.get(file),
+      input.day,
+      input.courseToday ?? null,
+      input.today,
+      input.courseLessonSessions,
+    );
     tabs.push(
       tab(
         { key: `course:${slug}`, kind: "course", label: id ? `${name} ${id}` : name, file, slug },
@@ -146,7 +161,7 @@ export function sessionTabs(input: SessionTabsInput): SessionTab[] {
     const row = byFile.get(file);
     const label = row
       ? row.kind === "course"
-        ? `${row.tag} ${LESSON_ID.exec(row.title)?.[0] ?? row.title}`
+        ? `${row.tag} ${lessonIdFromTitle(row.title) ?? row.title}`
         : row.title
       : input.currentTitle;
     tabs.push(

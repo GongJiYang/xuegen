@@ -8,6 +8,7 @@ import { AskContext } from "../../core/chat/ask-context.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { endStrings } from "../../core/chat/end-strings.js";
 import { endCardOf } from "../../core/chat/end-results.js";
+import { NextLessonContext } from "../../core/course-compact/next-lesson-context.js";
 import { strings } from "../../core/strings.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
 
@@ -56,12 +57,14 @@ function Seg({
 export function EndCard({ message, body }: { message: ChatMessage; body: string }): ReactElement {
   const scope = useContext(AskContext);
   const article = useContext(ArticleContext);
+  const nextLesson = useContext(NextLessonContext);
   const [amount, setAmount] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const reduceMotion = useReducedMotion() === true;
   const messages = scope?.messages ?? [];
   const found = messages.findIndex((entry) => entry.id === message.id);
   const view = endCardOf(body, messages, found === -1 ? messages.length : found);
+  const next = view.done && nextLesson !== undefined ? nextLesson : view.next;
   const summary = article === null ? null : articleEndSummary(article);
   const checksText =
     summary === null ? "" : endArticle.checks(summary.checks, summary.asks);
@@ -93,9 +96,9 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
           ✓ {endStrings.recorded(view.time)}
         </p>
       )}
-      {view.next !== null && (
+      {next !== null && (
         <p className="bear-end-row" data-ok="">
-          ✓ {endStrings.next(view.next.id, view.next.date)}
+          ✓ {endStrings.next(next.id, next.date)}
         </p>
       )}
       <p

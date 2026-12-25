@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没学的课设计稿</title>
+<style>
+:root{--bg:#fbfbfa;--g3:#efefee;--line:#e6e6e4;--rule:#bcbcb8;--soft:#63635f;--ink:#1f2124;--accent:#0a65a0;--done:#2f7a50;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--g3:#232322;--line:#2e2e2c;--rule:#62625f;--soft:#a9a9a3;--ink:#ededeb;--accent:#6cc3ff;--done:#6cc092;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:24px 16px 48px;background:var(--bg);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:20px;line-height:28px;margin:0 0 8px}h2{font-size:16px;line-height:24px;margin:32px 0 4px}
+p{margin:0 0 12px;max-width:42em}.soft,.legend{color:var(--soft)}.legend{font-size:12px;line-height:16px;margin-top:8px;max-width:none}
+.scroll{overflow-x:auto}.week{display:grid;grid-template-columns:repeat(7,minmax(104px,1fr));border-right:1px solid var(--line);border-top:1px solid var(--line);min-width:728px}
+.dh,.cell{padding:8px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}.dh{font-weight:500}.cell{min-height:56px}.today{background:var(--g3)}
+.it{display:flex;gap:4px;font-size:12px;line-height:16px;color:var(--soft)}.it i{font-style:normal;width:1em;text-align:center;flex:none}
+.it.now{color:var(--ink);font-weight:500}.it.now i{color:var(--accent)}.it.done i{color:var(--done)}
+em{font-style:normal;font-size:12px;line-height:14px;border:1px solid var(--rule);border-radius:4px;padding:0 4px;white-space:nowrap}
+.month{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:12px;max-width:560px}.month div{border:1px solid var(--line);border-radius:4px;padding:8px;min-height:72px;overflow:hidden}.month b{display:block;font-weight:500}.month span{font-size:12px;line-height:16px;white-space:nowrap}
+</style></head><body>
+<h1>计划本：没学的课怎么显示</h1>
+<p>例子：今天是 12-25，D6 原来排在 12-22，还没学；D7 学完了，今天排的是 D8。D6 留在 12-22，后面的日期都不动。</p>
+<h2>现在</h2><p class="soft">「↷」的意思是挪到了后面，和「留在原来那天」对不上。</p><div class="scroll"><div class="week"><div class="dh">一 12-21</div><div class="dh">二 12-22</div><div class="dh">三 12-23</div><div class="dh">四 12-24</div><div class="dh today">五 12-25</div><div class="dh">六 12-26</div><div class="dh">日 12-27</div><div class="cell"></div><div class="cell"><span class="it"><i>↷</i>离散 D6</span></div><div class="cell"></div><div class="cell"><span class="it done"><i>✓</i>离散 D7</span></div><div class="cell today"><span class="it now"><i>●</i>离散 D8</span></div><div class="cell"><span class="it plan"><i>○</i>离散 D9</span></div><div class="cell"></div></div></div>
+<h2>A　只加「没学」两个字（推荐）</h2><p class="soft">颜色和没到日子的课一样，不催。</p><div class="scroll"><div class="week"><div class="dh">一 12-21</div><div class="dh">二 12-22</div><div class="dh">三 12-23</div><div class="dh">四 12-24</div><div class="dh today">五 12-25</div><div class="dh">六 12-26</div><div class="dh">日 12-27</div><div class="cell"></div><div class="cell"><span class="it"><i>○</i>离散 D6 没学</span></div><div class="cell"></div><div class="cell"><span class="it done"><i>✓</i>离散 D7</span></div><div class="cell today"><span class="it now"><i>●</i>离散 D8</span></div><div class="cell"><span class="it plan"><i>○</i>离散 D9</span></div><div class="cell"></div></div></div><div class="month"><div><b>22</b><span class="soft">离散 D6 没学</span></div><div><b>23</b></div><div><b>24</b><span>离散 D7</span></div><div class="today"><b>25</b><span>离散 D8</span></div></div><p class="legend">✓ 做完　● 今天　○ 之后（过了没上的写「没学」）　☐ 读完勾选　↷ 挪到了后面　·　点一格看那天</p>
+<h2>B　「没学」加一个细框</h2><p class="soft">扫一眼更容易找到，但没学的多了，格子里会有很多小框。</p><div class="scroll"><div class="week"><div class="dh">一 12-21</div><div class="dh">二 12-22</div><div class="dh">三 12-23</div><div class="dh">四 12-24</div><div class="dh today">五 12-25</div><div class="dh">六 12-26</div><div class="dh">日 12-27</div><div class="cell"></div><div class="cell"><span class="it"><i>○</i>离散 D6<em>没学</em></span></div><div class="cell"></div><div class="cell"><span class="it done"><i>✓</i>离散 D7</span></div><div class="cell today"><span class="it now"><i>●</i>离散 D8</span></div><div class="cell"><span class="it plan"><i>○</i>离散 D9</span></div><div class="cell"></div></div></div><div class="month"><div><b>22</b><span class="soft">离散 D6 <em>没学</em></span></div><div><b>23</b></div><div><b>24</b><span>离散 D7</span></div><div class="today"><b>25</b><span>离散 D8</span></div></div><p class="legend">✓ 做完　● 今天　○ 之后（过了没上的写「没学」）　☐ 读完勾选　↷ 挪到了后面　·　点一格看那天</p>
+</body></html>

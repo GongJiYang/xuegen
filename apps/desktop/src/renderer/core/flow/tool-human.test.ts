@@ -55,6 +55,13 @@ const rows: Row[] = [
     step: { open: 2 },
   },
   {
+    toolName: "course_close",
+    argsSummary: '{"action":"brief","slug":"ctm","lesson":"D3"}',
+    text: "取开课信息",
+    kind: "brief",
+    step: { open: 2 },
+  },
+  {
     toolName: "bash",
     argsSummary:
       '{"command":"cd /v && node /a/skills/cycle-plan/cycle.mjs day /v --date 2026-11-17 --json"}',

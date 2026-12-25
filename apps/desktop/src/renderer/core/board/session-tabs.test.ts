@@ -89,6 +89,16 @@ describe("sessionTabs", () => {
               doneWhen: "能复述",
               done: false,
             },
+            defaultLesson: {
+              id: "L3",
+              date: "2026-11-13",
+              plannedDate: "2026-11-13",
+              kind: "new",
+              content: "Ch4",
+              material: "书",
+              doneWhen: "能复述",
+              done: false,
+            },
             upcoming: null,
             plannedToday: [],
             overdue: [],
@@ -97,6 +107,42 @@ describe("sessionTabs", () => {
       }),
     );
     expect(tabs[2]?.label).toBe("CTM L3");
+  });
+
+  it("今天这一节记在 D8 的会话上：标签写 D8，不写默认那节", () => {
+    const tabs = sessionTabs(
+      input({
+        courseSessions: { ctm: F_CTM },
+        courseStartedOn: { ctm: "2026-11-13" },
+        courseLessonSessions: { ctm: { day: "2026-11-13", lessons: { D6: F_EPP, D8: F_CTM } } },
+        rows: [row(F_CTM, { slug: "ctm", tag: "CTM", title: "D8 软实时" })],
+        names: { ctm: "CTM" },
+        courseToday: {
+          ctm: {
+            slug: "ctm",
+            title: "编程范式",
+            hasSchedule: true,
+            archived: false,
+            todayLesson: null,
+            nextLesson: null,
+            defaultLesson: {
+              id: "D6",
+              date: "2026-11-13",
+              plannedDate: "2026-11-13",
+              kind: "new",
+              content: "合一",
+              material: "书",
+              doneWhen: "能复述",
+              done: false,
+            },
+            upcoming: null,
+            plannedToday: [],
+            overdue: [],
+          },
+        },
+      }),
+    );
+    expect(tabs.find((tab) => tab.key === "course:ctm")?.label).toBe("CTM D8");
   });
 
   it("总控 first, then today's course sessions in opening order; earlier days' courses stay out", () => {

@@ -37,7 +37,7 @@ const WEEK: PlanWeek = {
     day("2026-11-07", "低强度", [item("main", "离散 D1", "done", "离散 D1")]),
     day("2026-11-08", "休息"),
     day("2026-11-09", "深度", [item("main", "离散 D2", "done", "离散 D2")]),
-    day("2026-11-10", "深度", [item("main", "CTM D1 顺延", "warn", "CTM D1")]),
+    day("2026-11-10", "深度", [item("main", "CTM D1 · Ch1 没学", "missed", "CTM D1 没学")]),
     day(
       "2026-11-11",
       "深度",
@@ -134,7 +134,55 @@ describe("Bear Planbook", () => {
     expect(container.querySelector(".bear-pb-grid")?.textContent).not.toContain("深度");
   });
 
-  it("overdue 行：每门课一条 warn 文本", () => {
+  it("周视图：过去没学的主课标 is-missed、写没学，没有 ! 和 ↷；Anki 格仍是 is-faint", () => {
+    const { container } = render(<Planbook {...props({})} />);
+    const cell = screen.getByTitle("CTM D1 · Ch1 没学");
+    expect(cell.className).toContain("is-missed");
+    expect(cell.className).not.toContain("is-faint");
+    expect(cell.textContent).toContain("没学");
+    expect(cell.textContent).not.toContain("!");
+    expect(cell.textContent).not.toContain("↷");
+    expect(cell.querySelector(".bear-pb-mark.is-missed")?.textContent).toBe("○");
+    const anki = [...container.querySelectorAll(".bear-pb-it.is-faint")];
+    expect(anki.length).toBeGreaterThan(0);
+    expect(anki.every((node) => node.textContent === strings.planbook.lanes.anki.label)).toBe(true);
+    expect(container.querySelector(".bear-pb-it.is-missed")?.textContent).toContain("没学");
+  });
+
+  it("日视图、月视图：同一节没学的主课也标 is-missed", () => {
+    const missedDay = day("2026-11-10", "深度", [item("main", "CTM D1 · Ch1 没学", "missed", "CTM D1 没学")]);
+    const dayView = render(<Planbook {...props({ view: "day", week: null, day: missedDay })} />);
+    const row = dayView.container.querySelector(".bear-pb-rows li.is-missed");
+    expect(row?.textContent).toContain("没学");
+    expect(row?.querySelector(".bear-pb-mark.is-missed")?.textContent).toBe("○");
+    expect(row?.className).not.toContain("is-faint");
+    cleanup();
+    const month = render(
+      <Planbook {...props({ view: "month", week: null, month: [missedDay] })} />,
+    );
+    const em = month.container.querySelector(".bear-pb-mc em");
+    expect(em?.textContent).toContain("没学");
+    expect(em?.className).toContain("is-missed");
+  });
+
+  it("自己读的书挪到后面：仍是 ↷，不变成没学", () => {
+    const week: PlanWeek = {
+      ...WEEK,
+      days: WEEK.days.map((entry) =>
+        entry.date === "2026-11-10"
+          ? { ...entry, items: [item("self", "Epp §1.1–1.4 pp.1–9", "warn", "Epp pp.1–9")] }
+          : entry,
+      ),
+    };
+    render(<Planbook {...props({ week })} />);
+    const cell = screen.getByTitle("Epp §1.1–1.4 pp.1–9");
+    expect(cell.textContent).toContain("↷");
+    expect(cell.textContent).not.toContain("没学");
+    expect(cell.className).not.toContain("is-missed");
+    expect(cell.querySelector(".bear-pb-mark.is-moved")?.textContent).toBe("↷");
+  });
+
+  it("overdue 行：每门课一条没学文本", () => {
     render(<Planbook {...props({})} />);
     expect(screen.getByText(strings.planbook.overdueRow("CTM", 2))).toBeTruthy();
   });

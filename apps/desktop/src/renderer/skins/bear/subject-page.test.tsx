@@ -16,7 +16,6 @@ import type { DomainSection } from "../../core/board/domain.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
 import { readingStrings } from "../../core/content/reading-strings.js";
-import { compactStrings } from "../../core/course-compact/strings.js";
 import { CONCEPTS, structureFixture } from "../../core/structure/structure-fixture.js";
 import { structureStrings } from "../../core/structure/strings.js";
 import { setTodayOverride } from "../../core/today.js";
@@ -166,7 +165,8 @@ function renderPage(overrides: {
   onAsk?: (question?: string) => void;
   onContinue?: () => void;
   onOpenShelf?: () => void;
-  onStudyAhead?: (slug: string, lessonId: string) => void;
+  onStudyLesson?: (slug: string, lessonId: string) => void;
+  agentReady?: boolean;
   onLectureNotes?: (slug: string, text: string) => void;
   askSessions?: SubjectPageProps["askSessions"];
   startTab?: SubjectPageProps["startTab"];
@@ -174,7 +174,7 @@ function renderPage(overrides: {
   const onAsk = overrides.onAsk ?? vi.fn();
   const onContinue = overrides.onContinue ?? vi.fn();
   const onOpenShelf = overrides.onOpenShelf ?? vi.fn();
-  const onStudyAhead = overrides.onStudyAhead ?? vi.fn();
+  const onStudyLesson = overrides.onStudyLesson ?? vi.fn();
   const onLectureNotes = overrides.onLectureNotes ?? vi.fn();
   const askSessions = overrides.askSessions ?? [
     { file: "d1.md", title: "全称例示是什么？", time: "10:12", date: "2026-11-17" },
@@ -189,13 +189,14 @@ function renderPage(overrides: {
       onPickSession={vi.fn()}
       onContinue={onContinue}
       onOpenShelf={onOpenShelf}
-      onStudyAhead={onStudyAhead}
+      onStudyLesson={onStudyLesson}
+      agentReady={overrides.agentReady ?? true}
       onLectureNotes={onLectureNotes}
       {...(overrides.startTab === undefined ? {} : { startTab: overrides.startTab })}
       renderMarkdown={(markdown) => <div data-testid="md">{markdown}</div>}
     />,
   );
-  return { ...rendered, onAsk, onContinue, onOpenShelf, onStudyAhead, onLectureNotes };
+  return { ...rendered, onAsk, onContinue, onOpenShelf, onStudyLesson, onLectureNotes };
 }
 
 beforeEach(() => {
@@ -460,11 +461,13 @@ function base() {
   };
 }
 
-function aheadView(nextDate: string): SubjectOutlineView {
+function lessonView(
+  lessons: { id: string; date: string; state: "done" | "partial" | "planned" }[],
+  overrides: Partial<CourseOutline> = {},
+): SubjectOutlineView {
   return view({
     courses: [
       course({
-        next: { id: "D6", date: nextDate, dateLabel: nextDate.slice(5), state: "planned" },
         chapters: [
           {
             label: "Ch3",
@@ -479,79 +482,101 @@ function aheadView(nextDate: string): SubjectOutlineView {
                 label: "§3.1",
                 title: "谓词与量词",
                 from: 108,
-                to: 121,
-                lessons: [{ id: "D5", date: "2026-11-15", dateLabel: "11-15", state: "done" }],
-                afterReads: [],
-                concepts: [],
-              },
-              {
-                label: "§3.2",
-                title: "量化命题的否定",
-                from: 122,
-                to: 130,
-                lessons: [
-                  { id: "D6", date: nextDate, dateLabel: nextDate.slice(5), state: "planned" },
-                ],
-                afterReads: [],
-                concepts: [],
-              },
-              {
-                label: "§3.3",
-                title: "多重量词",
-                from: 131,
-                to: 145,
-                lessons: [
-                  { id: "D7", date: "2026-11-20", dateLabel: "11-20", state: "planned" },
-                ],
+                to: 159,
+                lessons: lessons.map((lesson) => ({
+                  id: lesson.id,
+                  date: lesson.date,
+                  dateLabel: lesson.date.slice(5),
+                  state: lesson.state,
+                })),
                 afterReads: [],
                 concepts: [],
               },
             ],
           },
         ],
+        ...overrides,
       }),
     ],
   });
 }
 
-describe("科目页 多学这节", () => {
-  it("下一节排在 today 之后：展开的那章里 D6 旁有「多学这节 →」，点了带上 slug 与课次", async () => {
+const STUDY_LESSONS = [
+  { id: "D1", date: "2026-11-10", state: "done" as const },
+  { id: "D8", date: "2026-11-16", state: "planned" as const },
+  { id: "D12", date: "2026-12-04", state: "planned" as const },
+  { id: "L2", date: "2026-12-08", state: "planned" as const },
+  { id: "第3讲", date: "2026-12-15", state: "partial" as const },
+];
+
+describe("科目页 上这节", () => {
+  it("没学的课次都是按钮，点了带上 slug 与那一节的编号", async () => {
     outlineMock.useSubjectOutline.mockReturnValue({
-      state: { status: "ready", value: aheadView("2026-11-18") },
+      state: { status: "ready", value: lessonView(STUDY_LESSONS) },
       reload: vi.fn(),
       mutate: vi.fn(),
     });
-    const onStudyAhead = vi.fn();
-    const { container } = renderPage({ onStudyAhead });
-    const buttons = [...container.querySelectorAll<HTMLElement>(".bear-sp-ahead")];
-    expect(buttons.map((button) => button.textContent)).toEqual([compactStrings.studyAhead]);
-    const mark = buttons[0]!.previousElementSibling;
-    expect(mark?.textContent).toContain("D6");
+    const onStudyLesson = vi.fn();
+    const { container } = renderPage({ onStudyLesson });
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>(".bear-sp-lesson")];
+    expect(buttons).toHaveLength(4);
+    expect(buttons.map((button) => button.querySelector(".bear-sp-go")?.textContent)).toEqual([
+      subjectStrings.studyLesson,
+      subjectStrings.studyLesson,
+      subjectStrings.studyLesson,
+      subjectStrings.studyLesson,
+    ]);
+    await userEvent.click(buttons.find((button) => button.textContent?.includes("D8"))!);
+    expect(onStudyLesson).toHaveBeenLastCalledWith("discrete-math-epp", "D8");
+    await userEvent.click(buttons.find((button) => button.textContent?.includes("D12"))!);
+    expect(onStudyLesson).toHaveBeenLastCalledWith("discrete-math-epp", "D12");
+    await userEvent.click(buttons.find((button) => button.textContent?.includes("L2"))!);
+    expect(onStudyLesson).toHaveBeenLastCalledWith("discrete-math-epp", "L2");
+    await userEvent.click(buttons.find((button) => button.textContent?.includes("第3讲"))!);
+    expect(onStudyLesson).toHaveBeenLastCalledWith("discrete-math-epp", "第3讲");
+  });
+
+  it("学完的课次是纯文字，没有按钮", () => {
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "ready", value: lessonView(STUDY_LESSONS) },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const { container } = renderPage();
+    const done = [...container.querySelectorAll(".bear-sp-mark.is-done")];
+    expect(done.map((mark) => mark.textContent)).toEqual(["✓ D1 · 11-10"]);
+    expect(done[0]?.closest("button")).toBeNull();
+    expect(
+      [...container.querySelectorAll(".bear-sp-lesson")].some((button) =>
+        button.querySelector(".bear-sp-mark.is-done") !== null,
+      ),
+    ).toBe(false);
+  });
+
+  it("停用的课不出按钮", () => {
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "ready", value: lessonView(STUDY_LESSONS, { archived: true }) },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const { container } = renderPage();
+    expect(container.querySelectorAll(".bear-sp-lesson")).toHaveLength(0);
+    expect(container.querySelectorAll(".bear-sp-mark.is-planned")).toHaveLength(3);
+  });
+
+  it("智能体没准备好时按钮不可点", async () => {
+    outlineMock.useSubjectOutline.mockReturnValue({
+      state: { status: "ready", value: lessonView(STUDY_LESSONS) },
+      reload: vi.fn(),
+      mutate: vi.fn(),
+    });
+    const onStudyLesson = vi.fn();
+    const { container } = renderPage({ onStudyLesson, agentReady: false });
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>(".bear-sp-lesson")];
+    expect(buttons).toHaveLength(4);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
     await userEvent.click(buttons[0]!);
-    expect(onStudyAhead).toHaveBeenCalledWith("discrete-math-epp", "D6");
-  });
-
-  it("下一节排在今天：没有「多学这节 →」", () => {
-    outlineMock.useSubjectOutline.mockReturnValue({
-      state: { status: "ready", value: aheadView("2026-11-17") },
-      reload: vi.fn(),
-      mutate: vi.fn(),
-    });
-    const { container } = renderPage();
-    expect(container.querySelectorAll(".bear-sp-ahead")).toHaveLength(0);
-  });
-
-  it("只有下一节有按钮，后面的 D7 没有", () => {
-    outlineMock.useSubjectOutline.mockReturnValue({
-      state: { status: "ready", value: aheadView("2026-11-18") },
-      reload: vi.fn(),
-      mutate: vi.fn(),
-    });
-    const { container } = renderPage();
-    const buttons = [...container.querySelectorAll<HTMLElement>(".bear-sp-ahead")];
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0]!.previousElementSibling?.textContent).toContain("D6");
-    expect(container.querySelector(".bear-sp-ahead")?.closest(".bear-sp-sec")?.textContent).not.toContain("D7");
+    expect(onStudyLesson).not.toHaveBeenCalled();
   });
 });
 

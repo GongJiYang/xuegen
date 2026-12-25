@@ -22,7 +22,7 @@ import type {
 } from "@shared/data-protocol.js";
 import type { RoutineState } from "@shared/routine.js";
 import { strings } from "../strings.js";
-import { cycleHeadline, cycleName, mergeOverdue, tomorrowLine } from "./cycle-today.js";
+import { cycleHeadline, cycleName, tomorrowLine } from "./cycle-today.js";
 import { todayLessonOf, type CourseTodayMap } from "./course-today.js";
 import { afterReadEntry, afterReadTitle, bookAfterReadItem, guidedRows, proxyRows, shelfRows } from "./control-card-rows.js";
 import { verifyDone } from "./planbook-items.js";
@@ -39,7 +39,7 @@ import { compareText } from "../../../shared/text-order.js";
 export type ControlCardMark = "now" | "warn" | "plan" | "faint" | "done";
 
 export type ControlCardAction =
-  | { kind: "study"; slug: string }
+  | { kind: "study"; slug: string; lesson?: string }
   | { kind: "verify"; slug: string }
   | { kind: "routineCheck"; name: string }
   | { kind: "routineUncheck"; name: string }
@@ -141,7 +141,7 @@ function lessonRow(
     mark: done ? "done" : mark,
     text,
     button: done ? card.backToLesson : card.study,
-    action: { kind: "study", slug: lesson.course },
+    action: { kind: "study", slug: lesson.course, lesson: lesson.id },
     hint: card.studyHint,
   };
 }
@@ -202,38 +202,34 @@ function verifyRows(input: ControlCardInput, day: CycleDay): ControlCardRow[] {
 }
 
 /**
- * One 没学 row per course (the same merge the 今天 panel and planbook use):
- * a single missed lesson keeps its 「原定 …」 date; several collapse into one
- * 「N 节没学（最早 …）」 row instead of one line each.
+ * One 没学 row per lesson, sorted by the day it was originally planned for.
+ * Neutral (panel v2): no 「没学」, no warning mark — just the lesson and a grey
+ * 「原排 …」.
  */
 function missedRows(day: CycleDay): ControlCardRow[] {
   const card = strings.control.card;
-  const rows: ControlCardRow[] = [];
-  for (const missed of mergeOverdue(day.overdue, day.names)) {
-    // 导读课改书房导读后 aux 课次不出行 — old overdue rows produce no row either.
-    if (day.roles[missed.course] === "aux") continue;
-    // Neutral (panel v2): a lesson not taken on its day is just the next one, with
-    // a grey 「原排 …」 — no 「没学」, no warning mark.
-    const lessons = day.overdue.filter((lesson) => lesson.course === missed.course);
-    const first = lessons.reduce((a, b) => (b.date < a.date ? b : a), lessons[0]!);
-    rows.push({
-      group: "lesson",
-      missed: true,
-      lessons: [...lessons]
-        .sort((a, b) => compareText(a.date, b.date))
-        .map((lesson) => lessonRef(day, lesson, lesson.date)),
-      mark: "plan",
-      text:
-        missed.count === 1
-          ? card.missedRow(missed.name, first.id, first.content)
-          : card.missedMany(missed.name, first.id, missed.count),
-      sub: missed.count === 1 ? card.missedSub(first.date) : card.missedManySub(first.date),
-      button: card.study,
-      action: { kind: "study", slug: missed.course },
-      hint: card.studyHint,
+  return day.overdue
+    .filter((lesson) => day.roles[lesson.course] !== "aux")
+    .sort(
+      (a, b) =>
+        compareText(a.date, b.date) ||
+        compareText(a.course, b.course) ||
+        compareText(a.id, b.id),
+    )
+    .map((lesson) => {
+      const ref = lessonRef(day, lesson, lesson.date);
+      return {
+        group: "lesson",
+        missed: true,
+        lessons: [ref],
+        mark: "plan",
+        text: card.missedRow(cycleName(day, lesson.course), lesson.id, lesson.content),
+        sub: card.missedSub(lesson.date),
+        button: card.study,
+        action: { kind: "study", slug: lesson.course, lesson: lesson.id },
+        hint: card.studyHint,
+      };
     });
-  }
-  return rows;
 }
 
 /** The 上课 group: lessons, 周核实, then the lessons not taken on their day. */

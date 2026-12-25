@@ -1,34 +1,27 @@
-/**
- * What a course button does when clicked, given what happened today.
- *
- * A course gets a fresh session for each day's first lesson, so a click can mean two different
- * things: start today's lesson (send an opening message) or merely switch back
- * to a course already opened today (no message). This pure decision keeps the
- * hooks and skins from re-deriving the rule. The caller passes `today` in; the
- * function never reads the clock or the settings file.
- */
+import type { CourseLessonSessions } from "@shared/protocol.js";
+import { lessonSessionOf } from "./lesson-sessions.js";
 
-/** The three outcomes a course-opening click can have. */
 export type OpeningAction = "send-opening" | "switch-only" | "focus-only";
 
-/**
- * Decide what clicking a course (or 继续学习) should do.
- *
- * - Not opened today → `send-opening`.
- * - Opened today but another course is active → `switch-only`.
- * - Opened today and already the active course → `focus-only`.
- */
-export function openingAction(
-  slug: string,
-  today: string,
-  courseStartedOn: Record<string, string>,
-  activeCourse: string | null,
-): OpeningAction {
-  if (courseStartedOn[slug] !== today) return "send-opening";
-  return activeCourse === slug ? "focus-only" : "switch-only";
+export interface OpeningInput {
+  slug: string;
+  today: string;
+  courseStartedOn: Record<string, string>;
+  lessonSessions: Record<string, CourseLessonSessions>;
+  lessonId: string | null;
+  activeCourse: string | null;
+  openSessionFile: string | null;
 }
 
-/** The courses opened on `today`, as `{ slug: true }`, for the button labels. */
+export function openingAction(input: OpeningInput): OpeningAction {
+  const { slug, today, courseStartedOn, lessonSessions, lessonId, activeCourse, openSessionFile } = input;
+  if (courseStartedOn[slug] !== today) return "send-opening";
+  if (lessonId === null) return activeCourse === slug ? "focus-only" : "switch-only";
+  const target = lessonSessionOf(lessonSessions, slug, today, lessonId);
+  if (target === null) return "send-opening";
+  return openSessionFile === target ? "focus-only" : "switch-only";
+}
+
 export function startedTodayMap(
   courseStartedOn: Record<string, string>,
   today: string,

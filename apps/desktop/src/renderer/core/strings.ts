@@ -235,9 +235,9 @@ export const strings = {
       `第 ${week} 周 · ${weekday} · ${CYCLE_DAY_TYPE[type]}${extra ? "（加课）" : ""}`,
     minutes: "今天主攻",
     start: "开课 →",
-    carried: (date: string): string => `! 原定 ${date.slice(5)}，顺延到今天`,
+    carried: (date: string): string => `原排 ${date.slice(5)}`,
     missed: (name: string, id: string): string => `${name} ${id} 没学`,
-    missedNote: "下次顺延",
+    missedNote: (date: string): string => `原排 ${date.slice(5)}`,
     /** A merged missed row's `id` slot: 「3 节（最早 11-09）」 where a lesson id would be. */
     missedCount: (count: number, first: string): string => `${count} 节（最早 ${first.slice(5)}）`,
     verifyTitle: "周核实",
@@ -375,10 +375,6 @@ export const strings = {
       missedSub: (date: string): string => `原排 ${date.slice(5)}`,
       /** Several 课后读 of one course merged into one row: the earliest 原排 and the count. */
       afterReadManySub: (first: string, count: number): string => `原排 ${first.slice(5)} 起 · ${count} 段`,
-      /** Several such lessons of one course, merged into one row. */
-      missedMany: (name: string, firstId: string, count: number): string =>
-        `${name} ${firstId} 起 ${count} 节`,
-      missedManySub: (first: string): string => `原排 ${first.slice(5)} 起 · 开课后后面的课次跟着挪`,
       afterReadFailed: "没能记进课程页，稍后再点一次，或在对话里说一声。",
       studied: "今天学过",
       studiedVerify: (short: string): string => `${short} 周核实`,
@@ -554,11 +550,11 @@ export const strings = {
       self: { label: "自己读", sub: "勾选完成" },
       anki: { label: "Anki", sub: "只提醒" },
     },
-    legend: "✓ 做完　● 今天　○ 之后　☐ 读完勾选　↷ 挪到了后面　·　点一格看那天",
+    legend: "✓ 做完　● 今天　○ 之后（过了没上的写「没学」）　☐ 读完勾选　↷ 挪到了后面　·　点一格看那天",
     monthFoot: "上行主课，下行按星期读的书。自己读的书每天都有，不在月视图里逐格列。",
     goalsCaption: "本周目标 · 来自两门主课的周核实",
     reviewCaption: "本周复盘 · 周五整合日填写",
-    overdueRow: (name: string, count: number): string => `${name} 有 ${count} 节挪到了后面，开课时接着上`,
+    overdueRow: (name: string, count: number): string => `${name} 有 ${count} 节没学`,
     /** A past self-reading day whose block moved on (the ↷ mark says so; the block also shows on its new day). */
     selfMissed: "",
     /** The day view's range title: 「11-11 周三」. */
@@ -655,7 +651,7 @@ export const strings = {
         : `${days.join(" · ")}\u3000排到 ${end.slice(5)}（${cycle} 结束）`,
     placementHint: (role: "main" | "aux"): string =>
       role === "aux"
-        ? "导读只做了解，不出检查题；不设完结，没上的课往后顺延。"
+        ? "导读只做了解，不出检查题；不设完结，没学的留在原来那天。"
         : "按教材章节切课次；周期长度跟主课排期走，日期跟实际走。",
     placementSubmit: "交给学根排课",
     create: "建课",
@@ -1043,8 +1039,8 @@ export const strings = {
   nextCycle: {
     banner: (cycle: string, next: string): string =>
       `${cycle} 最后一周 · 整合日做完周期验收后，就可以排 ${next}`,
-    bannerLate: (cycle: string, next: string, days: number): string =>
-      `${cycle} 按原计划这周结束，主课顺延了 ${days} 天 · 可以先验收，再决定补齐还是开 ${next}`,
+    bannerLate: (cycle: string, next: string, end: string): string =>
+      `${cycle} 按原计划这周结束，主课排到 ${end.slice(5)} · 可以先验收，再决定补齐还是开 ${next}`,
     open: "开下一周期 →",
     title: (next: string): string => `开下一周期 · ${next}`,
     meta: (cycle: string, start: string, end: string): string =>

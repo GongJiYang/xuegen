@@ -104,13 +104,35 @@ describe("prompts", () => {
       done: false,
     };
     expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "12-17 第 3 讲" }), next)).body).toBe(
-      "开始今天的 CTM，今天这节：L3（2026-11-17）。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "开始今天的 CTM，今天这节：L3（排在 2026-11-17）。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
     const resume = resumePoint([
       course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "12-17 第 3 讲" }),
     ]);
     expect(resume && marked(resumePrompt(resume, next)).body).toBe(
-      "继续 CTM，从 L3（2026-11-17） 开始。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+      "继续 CTM，从 L3（排在 2026-11-17） 开始。开场要补的事：12-17 第 3 讲。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+    );
+  });
+
+  it("#562：开了别的节时，传空的 nextSession 就不附「开场要补的事」", () => {
+    const next = {
+      id: "L3",
+      date: "2026-11-17",
+      plannedDate: "2026-11-17",
+      kind: "new" as const,
+      content: "Ch4 §4.1：关系式编程",
+      material: "书",
+      doneWhen: "能复述",
+      done: false,
+    };
+    expect(marked(studyPrompt(course({ slug: "a", title: "CTM", nextSession: "先补上一节" }), next, null)).body).toBe(
+      "开始今天的 CTM，今天这节：L3（排在 2026-11-17）。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
+    );
+    const resume = resumePoint([
+      course({ slug: "a", title: "CTM", lastRecord: { date: "2026-11-03", seq: "01" }, nextSession: "先补上一节" }),
+    ]);
+    expect(resume && marked(resumePrompt(resume, next, null)).body).toBe(
+      "继续 CTM，从 L3（排在 2026-11-17） 开始。讲课方式：文章式（课程文件：wiki/courses/a.md，下次起点以此为准，不必先列目录或读看板）",
     );
   });
 

@@ -44,6 +44,21 @@ describe("courseIntro", () => {
     });
   });
 
+  it("#562：开场卡有课次就只写课次和日期，不铺开起点文字", () => {
+    const next = {
+      id: "D6",
+      date: "2026-12-10",
+      plannedDate: "2026-12-10",
+      kind: "new" as const,
+      content: "第 6 课",
+      material: "书",
+      doneWhen: "能复述",
+      done: false,
+    };
+    expect(courseIntro(course({ nextSession: "先补 D6 的练习" }), next, "先补 D6 的练习").next).toBe("D6 · 12-10");
+    expect(courseIntro(course({ nextSession: "先补 D6 的练习" }), next, null).next).toBe("D6 · 12-10");
+  });
+
   it("has no last date or done task before the first record", () => {
     const intro = courseIntro(
       course({

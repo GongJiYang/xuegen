@@ -7,7 +7,7 @@
  */
 
 import type { CycleLesson, SessionMeta } from "@shared/data-protocol.js";
-import type { SessionRole } from "@shared/protocol.js";
+import type { CourseLessonSessions, SessionRole } from "@shared/protocol.js";
 import { strings } from "../strings.js";
 import { isoDate } from "../format.js";
 import { isCourseSessionAction } from "@shared/session-actions.js";
@@ -16,6 +16,8 @@ import { splitStyleTag } from "../chat/style-prefix.js";
 import { bookStrings } from "../shelf-book/strings.js";
 import { domainQuestion } from "./domain.js";
 import { localDayOf } from "./session-freshness.js";
+import { lessonIdOfSession } from "./lesson-sessions.js";
+import { lessonIdFromTitle } from "./session-lesson.js";
 
 /** One session row as the list shows it. */
 export interface SessionRow {
@@ -50,6 +52,7 @@ export interface SessionListContext {
   controlFiles: string[];
   /** `settings.courseSessions` (slug → file). */
   courseSessions: Record<string, string>;
+  courseLessonSessions?: Record<string, CourseLessonSessions> | undefined;
   /** `settings.bookSessions` (书页 slug → file). */
   bookSessions: Record<string, string>;
   /** `settings.bookShorts` (书页 slug → 书短名；书页没了时的兜底). */
@@ -95,6 +98,10 @@ function slugOf(meta: SessionMeta, markerSlug: string | null, ctx: SessionListCo
   const remembered = Object.entries(ctx.courseSessions).find(([, file]) => file === meta.file)?.[0];
   // Sessions opened before the action marker existed still name their course file.
   if (remembered) return remembered;
+  const mapped = Object.entries(ctx.courseLessonSessions ?? {}).find(([, entry]) =>
+    Object.values(entry.lessons).includes(meta.file),
+  )?.[0];
+  if (mapped !== undefined) return mapped;
   // Only an opening (开始今天的… / 继续 …) names its own course file; other prompts may mention others.
   const body = splitStyleTag(meta.firstUser).body;
   if (!body.startsWith("开始今天的") && !body.startsWith("继续 ")) return null;
@@ -109,11 +116,9 @@ function slugOf(meta: SessionMeta, markerSlug: string | null, ctx: SessionListCo
  * A pin with no id at the end falls back to the first word as the short name.
  */
 function pinParts(pin: string): { head: string; id: string } {
-  // The id is the pin's tail: a lesson 「D1」 or a review 「R1-D2」.
-  const tail = /(?:^|\s)((?:R\d+-)?D\d+)\s*$/.exec(pin);
-  if (tail) {
-    const id = tail[1] ?? pin;
-    return { head: pin.slice(0, tail.index).trim() || id, id };
+  const lesson = lessonIdFromTitle(pin);
+  if (lesson !== null && pin.endsWith(lesson)) {
+    return { head: pin.slice(0, pin.length - lesson.length).trim() || lesson, id: lesson };
   }
   const [first = ""] = pin.split(/\s/, 1);
   return { head: first, id: pin.slice(first.length).trim() || pin };
@@ -125,10 +130,16 @@ function pinHead(pin: string): string {
 }
 
 function promptLessonId(body: string): string | null {
+  const today = /今天这节[：:]\s*([^\s（(。，,]+)/u.exec(body)?.[1] ?? null;
+  if (today !== null) return lessonIdFromTitle(today);
   const at = body.indexOf("下次起点");
-  if (at < 0) return null;
-  const tail = body.slice(at);
-  return /(?:^|[：:（(\s])((?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/.exec(tail)?.[1] ?? null;
+  if (at >= 0) {
+    const tail = body.slice(at);
+    const found = /(?:^|[：:（(\s])((?:R\d+-)?D\d+)(?=\s|[（(：:·、，,]|$)/.exec(tail)?.[1] ?? null;
+    if (found !== null) return found;
+  }
+  const from = /从\s+([^\s（(。，,]+)(?:（[^）]*）|\([^)]*\))?\s*开始/u.exec(body)?.[1];
+  return lessonIdFromTitle(from);
 }
 
 /** A lesson by course + id, first on its own day and then across every loaded date. */
@@ -210,6 +221,13 @@ function rowTitle(
     const prefix = prefixes.find((candidate) => courseTitle.startsWith(candidate));
     const title = prefix === undefined ? courseTitle : courseTitle.slice(prefix.length);
     return strings.domain.tabTitle(title);
+  }
+  if (kind === "course" && slug !== null) {
+    const mapped = lessonIdOfSession(ctx.courseLessonSessions, slug, meta.file, date);
+    if (mapped !== null) {
+      const lesson = findLesson(ctx, slug, mapped, date);
+      return lesson ? `${mapped} ${lesson.content}` : mapped;
+    }
   }
   if (kind === "course" && meta.pin !== null) {
     const id = promptLessonId(body) ?? pinParts(meta.pin).id;

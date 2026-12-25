@@ -49,7 +49,7 @@ export function useSessionList(
   courses: CoursesResource,
   onNew: () => void,
   /** Open a course's today session — the same as 「开课 →」 on the 总控 card. */
-  onOpenCourse: (slug: string) => void,
+  onOpenCourse: (slug: string, lesson?: string) => void,
   /** `course.today`：今天这节 / 下一节（#492）；null 时照旧看周期日。 */
   courseToday: CourseTodayMap | null = null,
 ): SessionListController {
@@ -143,6 +143,7 @@ export function useSessionList(
       tzOffsetMinutes: new Date().getTimezoneOffset(),
       controlFiles: Object.values(settings.controlSessions),
       courseSessions: settings.courseSessions,
+      courseLessonSessions: settings.courseLessonSessions,
       bookSessions: settings.bookSessions,
       bookShorts: settings.bookShorts,
       liveBookShorts,
@@ -156,6 +157,7 @@ export function useSessionList(
     courses.state,
     settings.controlSessions,
     settings.courseSessions,
+    settings.courseLessonSessions,
     settings.bookSessions,
     settings.bookShorts,
     liveBookShorts,
@@ -183,7 +185,6 @@ export function useSessionList(
       const activeSlug =
         row?.kind === "course" &&
         row.slug !== null &&
-        row.file === settings.courseSessions[row.slug] &&
         !isOldSession(row.file, todayKey(), new Date().getTimezoneOffset())
           ? row.slug
           : null;
@@ -193,7 +194,7 @@ export function useSessionList(
       });
       setOpen(false);
     },
-    [groups, otherView, controller, setActiveCourse, settings.courseSessions],
+    [groups, otherView, controller, setActiveCourse],
   );
 
   const courseRows = useMemo(
@@ -221,17 +222,19 @@ export function useSessionList(
       onPick,
       controlFiles: ctx.controlFiles,
       courseFiles: ctx.courseSessions,
+      courseLessonSessions: settings.courseLessonSessions,
       onNew: () => {
         onNew();
         setOpen(false);
       },
       courses: courseRows,
-      onOpenCourse: (slug) => {
+      onOpenCourse: (slug, lesson) => {
         setOpen(false);
-        onOpenCourse(slug);
+        if (lesson === undefined) onOpenCourse(slug);
+        else onOpenCourse(slug, lesson);
       },
     }),
-    [open, metas.status, groups, otherView, onPick, ctx, onNew, courseRows, onOpenCourse, file, reload],
+    [open, metas.status, groups, otherView, onPick, ctx, onNew, courseRows, onOpenCourse, file, reload, settings.courseLessonSessions],
   );
 
   const requestOpen = useCallback(() => setOpen(true), []);

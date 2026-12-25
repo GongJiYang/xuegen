@@ -12,15 +12,15 @@ order: 40
 
 **在哪、怎么用**：入口多处：今天页焦点块的「开课 →」（`strings.cycle.start`）或「接着上次」块的「开课 →」（`strings.today.resume`）；总控今日卡的「开课 →」（`strings.control.card.study`）；计划本页总进度课行的「开课 →」（`strings.progress.study`）；标题栏会话名 ▾ 里的「开一门课」（`strings.sessions.openCourse`）。这门课今天已经点开过、或这节课已经收进课程页时，对应位置改显示「回到这节课 →」（`strings.today.backToCourse`、`control.card.backToLesson`、`progress.backToCourse`）。也可以直接对学根说要上哪门课。
 
-**会发生什么**：第一次点开，切到这门课自己的会话（今天的第一次课开新会话）。点开课只会**暂存**一条开场提示词（`studyPrompt` / `resumePrompt`，课次与日期取 `course.today` 的今天这节 / 下一节——只由排期表 + 完成记录算，课程页 `Next Session` 的文字只作为「开场要补的事」附在后面；还带课程文件位置）：界面上先出本地开场卡（上次学完、下次起点、本周进度），卡下面一个「开始上课」或「接着上次」按钮（`introStrings.start` / `introStrings.resume`）；点了按钮才把提示词发给学根，不点就不发。用户直接打字时不另发提示词，而是把它折在第一句话前面一起发。已经开过课再点「接着上课」时，若记着的会话文件打不开，同样在新会话里出开场卡、暂存开场提示词，不把对应表换成空白会话；真正发出开课请求后才记下新文件。学根收到后按开课顺序读课程页、做顺延、出「今日要点」，然后讲课。开课本身不写概念页；只有排期需要顺延时，学根调 `course_close` 的 `shift`，这一步会改课程页的排期表并提交，没有要顺延的就什么都不写。开课时顺延排期那一步会把今天这节、上次记录、讲解偏好一次取回来，学根不再逐个翻文件。
+**会发生什么**：第一次点开，切到这门课自己的会话（今天的第一次课开新会话）。同一天想上另一节，点那一节就给这一节开一个新会话，之前那节的会话留在侧栏；再点回那一节就切回它的会话，不重发开课消息；点已经开着的那一节只聚焦输入框。没点名课次（侧栏科目行、「接着上课」、会话标签页）仍回到这门课当前的会话。每次开课都会把今天默认或点名的那一节的编号和对应会话文件记下来（按课程 slug、按日期存）；没有排期表或没有课次的课不记，仍是一天一个会话。会话真正落盘后如果文件名变了，课程和这一节的记录一起改到新文件；同一会话里点「接着学下一节」后，也会把那一节记到这个会话（那一节今天已有自己的会话就不覆盖）。点开课只会**暂存**一条开场提示词（`studyPrompt` / `resumePrompt`，课次与日期取 `course.today` 的默认那节——只由排期表 + 完成记录算，课程页 `Next Session` 的文字只作为「开场要补的事」附在后面——只在开的这一节就是 `course.today` 的 `nextLesson`（讲了一半的，否则第一节没学的）时才附；点别的节、或今天排的但前面还有没学的那节都不附，没有排期表的课照旧附；还带课程文件位置；点某一行开课时就开那一行点名的那一节）：界面上先出本地开场卡（上次学完、下次起点、本周进度，这次开的课次和日期；没有排期表的课才显示起点文字），卡下面一个「开始上课」或「接着上次」按钮（`introStrings.start` / `introStrings.resume`）；点了按钮才把提示词发给学根，不点就不发。用户直接打字时不另发提示词，而是把它折在第一句话前面一起发。已经开过课再点「接着上课」或点回某节时，若记着的会话文件打不开，同样在新会话里出开场卡、暂存开场提示词，并把新文件记到这一节名下，不把对应表换成空白会话；真正发出开课请求后才记下新文件。学根收到后按开课顺序调 `course_close` 的 `brief` 取开课信息（只读，不改文件）、出「今日要点」，然后讲课。开课本身不写概念页；只有用户明确说要把没学的往后推时，学根才调 `course_close` 的 `shift`，这一步会改课程页的排期表并提交，没有要顺延的就什么都不写。开课取信息那一步会把默认那节（或点名的那节）、上次记录、讲解偏好一次取回来，学根不再逐个翻文件。
 
 **规则与限制**：
-- 一门课一天一个会话；会话里已经是别的课或更早日期，就停下请用户回「今天」重新开课（`skills/course/SKILL.md:48`）。
+- 每节课一个会话：同一天点另一节会开另一个会话，点回这一节就切回它的会话。会话里已经是别的课、更早日期的课或今天的另一节，就停下请用户从「今天」点那一节开新会话；例外只有消息末尾带 `⟦xuegen:ahead⟧`（接着学下一节）在同一个会话里接着讲，用户在会话里直接打字说想学另一节也照用户说的讲（`skills/course/SKILL.md:49`）。
 - `Key Facts` 标了「状态：停用」的课不开、不收（`skills/course/SKILL.md:43`）。
 - 课程页是只读状态文件（0444），只有 `course_close` / `course_plan` 事务能写（`skills/course/SKILL.md:16,18`）。
-- 同一次点击只开一个会话：还没开完时再点不发第二条（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:170`）；已经开过的那节课切回去不重发同一条请求（同文件 `alreadyAsked`，`:44-58`）。
-- 开课先顺延、再开讲；顺延结果照单接受，课程会话里不手改日期（`skills/course/SKILL.md:56,64`）。
-- 「今天这节」只由排期表 + 完成 id 算一次（`skills/course/course-today.mjs` 的 `lessonToday`）：取排期日不晚于今天的下一节未完成新课，逾期优先；今天排过但已学完的那节只进 `plannedToday`，不再算「今天这节」。开课 brief、下课、周期视图、科目页「这节课」共用同一份结果。
+- 同一次点击只开一个会话：还没开完时再点不发第二条（`apps/desktop/src/renderer/core/board/use-course-sessions.ts:300`）；已经开过的那节课切回去不重发同一条请求（`apps/desktop/src/renderer/core/board/course-session-match.ts` 的 `alreadyAsked`）。
+- 排期只是建议：用户想学哪节就讲哪节，不问今天有没有课，不解释排期，不提跳过了几节；开课只取信息不改排期，只有用户明确说要把没学的往后推才用 `shift`（`skills/course/SKILL.md:56,64`）。
+- 默认开哪节只有一处规则（`skills/course/course-today.mjs` 的 `lessonToday` 返回 `defaultLesson`）：讲了一半的那节 → 没有就今天排的第一节没学的（`todayLesson`）→ 没有就第一节没学的（`nextLesson`）→ null。讲了一半只认每条学习记录自己讲的那节——标题括号里写 `（收课：Dn · …）` 或 `（下课：Dn · …）`，标题没写课次才看该条 `- 课次：` 行开头的第一个课次，正文别处提到的不算；这条记录已经写了这节的「完成：」就不算；多节讲了一半时最近讲的在前（按标题的日期-NN，`skills/course/course-schedule.mjs` 的 `partialLessonIds`）。今天排过但已学完的那节只进 `plannedToday`，不再算「今天这节」。开课 brief、周期视图、科目页「知识结构」的今天共用同一份结果；学习栏「这节课」按这个会话讲的那一节显示（见「讲课」）。
 - 「本周」也由同一份派生结果算：按课程所属周期的周（周期页 frontmatter 的 `start` 是第 1 周第一天），没有周期就退回自然周（周一到周日）；有排期表的课，当前周与本周进度一律用 `第 N 周 · MM-DD ~ MM-DD · 课次范围`（本周没课写「本周无课」），不读 `Key Facts` 手写的「当前周」，看板、dashboard、`course-state list` 与桌面都是这一个值；没有排期表的课照旧读手写。
 
 **背后是谁**：开课判定 [core/board/opening-action.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/opening-action.ts)；会话与点击 [core/board/use-course-sessions.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-course-sessions.ts)；提示词 [core/today.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/today.ts)（`studyPrompt` / `resumePrompt`）；开场卡 [core/board/course-intro.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/course-intro.ts)、[bear/slots.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/slots.tsx)；按钮文字 [core/board/intro-strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/intro-strings.ts)、[core/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/strings.ts)；工具 [agent/tools/course-close-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-close-tool.ts)；技能 [skills/course/SKILL.md](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/SKILL.md)。
@@ -30,7 +30,7 @@ order: 40
 
 **在哪、怎么用**：没有独立的「讲课」按钮，就是课程会话里的对话。学根按 teach 技能「诊断 → 计划 → 推导 → 检验」走；每轮讲完会出一个「检查理解」框（`> [!question]`），界面上变成一张题卡，卡上只有一个「去回答」按钮（答过是「看批改」，`exerciseStrings.goAnswer` / `viewGrading`）；点它到右侧学习栏逐题作答。讲不下去时可以让学根画字符图（`skills/diagram`），复杂图改用 mermaid。
 
-**会发生什么**：开课后的第一条讲解回复以「今日要点」框（`> [!abstract]`）开头，列出这节最核心的术语。对话右侧有一条学习栏，四个页签：「今日要点」放这节的术语，「检查理解」放最近一轮的题目，「术语」放这节课的新词和答题用到的旧术语，「这节课」放今天要讲的几节和要点、要用到的旧知识（点开看详情），整节课都能看见；今天这节收课后，「这节课」仍只列今天这几节（显示为已学），开场卡下的摘要换成「今天上完：… · n 节 · 用到 n 个旧知识点」（`structureStrings.lessonDoneSummary`），「要用到的旧知识」只列今天以前学的；今天本来没排这门课时才显示整章（兜底）（`core/structure/lesson.ts`、`skills/domain/domain.mjs` 的 `today.done`）。整科全图在科目页「知识结构」。点题卡「去回答」或在「检查理解」页签里点某题，答题栏打开，一次答一题：写答案后自己调模型批改（打出「对 / 部分对 / 没对」并给评语），卡住可以要提示（最多 3 次）或跳过，也能追问这题。答题过程不进主对话；关栏（「回到课上 · 交给学根」）时才把这一轮的结果发成一条消息，学根据此补讲、接着上课，不再重批。讲课过程不写库：概念页要等收课才写。
+**会发生什么**：开课后的第一条讲解回复以「今日要点」框（`> [!abstract]`）开头，列出这节最核心的术语。对话右侧有一条学习栏，四个页签：「今日要点」放这节的术语，「检查理解」放最近一轮的题目，「术语」放这节课的新词和答题用到的旧术语，「这节课」按这个会话讲的那一节的几节和要点、要用到的旧知识（点开看详情），整节课都能看见；会话里点「接着学下一节」后跟着变成后面那节。这节收课后，「这节课」仍只列这节（显示为已学），开场卡下的摘要换成「今天上完：… · n 节 · 用到 n 个旧知识点」（`structureStrings.lessonDoneSummary`），只有这节确实学完才写「今天上完」，今天没排课不再当成上完；「要用到的旧知识」只列这节以前学的；这个会话的课次在 `course.today` 和 `subject.structure` 两边都找不到时才显示整章（兜底），科目页「知识结构」的「今天」用默认那节（讲了一半的 → 今天排的 → 第一节没学的）（`core/structure/lesson.ts`、`core/structure/use-structure.ts`、`skills/domain/domain.mjs` 的 `today.done`）。整科全图在科目页「知识结构」。点题卡「去回答」或在「检查理解」页签里点某题，答题栏打开，一次答一题：写答案后自己调模型批改（打出「对 / 部分对 / 没对」并给评语），卡住可以要提示（最多 3 次）或跳过，也能追问这题。答题过程不进主对话；关栏（「回到课上 · 交给学根」）时才把这一轮的结果发成一条消息，学根据此补讲、接着上课，不再重批。讲课过程不写库：概念页要等收课才写。
 
 **规则与限制**：
 - 「今日要点」标题写「今日要点 · 课程短名 课次」，4–8 条，每条一行术语加定义；同一节课只出一个框（`skills/teach/SKILL.md:94-103`）。
@@ -70,11 +70,11 @@ order: 40
 
 **规则与限制**：
 - 只收本会话里真的讲过的课；一句没讲就回「这节课还没讲，没有可收的」，不写文件（`skills/course/SKILL.md:75` 第 0 步）。
-- 下课骨架记哪一节、`next` 报哪一节，与开课 brief 同口径：`lessonToday` 的「今天这节」，今天没排就取该学的下一节（`skills/course/course-today.mjs`），不按排期表顺序取第一条没学的。
+- 下课骨架记哪一节：界面先从会话里带「开课 / 接着上次 / 接着学下一节」标记的消息（含折在用户第一句话前的开课消息）中取**最后一条**认得出课次的，文字分别来自 `studyPrompt` / `resumePrompt` / `aheadPrompt`；都没有才看会话标题（先去掉课程名再认，避免把「CS 61」这类课名里的数字当课次），还取不到就不传 `lesson`，由脚本用默认那节。用户自己打的「从 X 开始」不算课次。默认那节与开课 brief 同口径：都用 `lessonToday` 的 `defaultLesson`（讲了一半的 → 今天排的第一节没学的 → 第一节没学的 → null；`skills/course/course-today.mjs`）；`end --lesson <id>` 可以点名写哪节。`end` 返回的 `next` 是下课后把刚下课这节先放一边、重新算出的 `defaultLesson`（不能是刚下课这一节；只剩这节时为 null）；学根补完后，下课卡的「下一节」和「接着学 Dn →」按钮都用补完后的默认那节（`useNextLesson`）。
 - `commit` 前不碰正式库，不 unlock/lock、不直接写课程页；`check` 不过或报 `conflict` 就停下，不硬改（`skills/course/SKILL.md:75`、`skills/course/references/close.md:21-29`）。
 - `wiki/index.md` 不能删条目和标题，条目后面的说明可以改（日期、课次数写错了就改对）（`skills/course/close/rules.mjs`）。
 - 一次收课只开一个暂存、只提交一次；漏项在本次暂存里补（`skills/course/SKILL.md:85`）。
-- 哪几节学完了，只认学习记录里**行首单独一行**的「完成：…」（含归档记录 `records/YYYY-MM.md` 里的同样行）；行首可以有列表符或加粗，冒号全角半角都认；「未完成：D6」、句子中间的「完成：」不算；括号里的备注不算（「完成：D7（收课）」取 D7）。课次 id 以排期表为准：表里写 `L3`、`第3讲`、`W2-1` 就按这些认，表里没有的名字不算（`周核实W6` 这类周核实 id 例外）；没有排期表的老课程按写出来的名字算。开课顺延、科目页 ✓、排紧都用这一份（`skills/course/course-schedule.mjs` `completedIds`、`skills/course/done-ids.mjs`，#523）。
+- 哪几节学完了，只认学习记录里**行首单独一行**的「完成：…」（含归档记录 `records/YYYY-MM.md` 里的同样行）；行首可以有列表符或加粗，冒号全角半角都认；「未完成：D6」、句子中间的「完成：」不算；括号里的备注不算（「完成：D7（收课）」取 D7）。课次 id 以排期表为准：表里写 `L3`、`第3讲`、`W2-1` 就按这些认，表里没有的名字不算（`周核实W6` 这类周核实 id 例外）；没有排期表的老课程按写出来的名字算。开课取信息、下课、科目页 ✓、排紧都用这一份（`skills/course/course-schedule.mjs` `completedIds`、`skills/course/done-ids.mjs`，#523）。
 - 有讲课清单的课，收课时先核对：逐条看讲了 / 略讲了 / 没讲，写进学习记录的「清单：」一行（没有这一行 `check` 不让提交）。完成条件用到的条目没讲到，这节不打勾，没讲的写进下次起点。今日要点和课上给的定义、定理、公式会回原书那一页对一次，对不上的写「更正：」一行，概念页按原书写，收课回复里会告诉你；这里的核对是收课步骤，不受「自动对照原书」开关影响（`skills/course/SKILL.md`「核对讲课清单与原书」、`close/rules.mjs` `checkOutlineLine`）。
 - 收课时会把这节课的对话原文存进库里 `wiki/courses/<课>/lectures/raw/`（不调模型，Obsidian 里能看）。原文在科目页「讲义」页签里按课次列出。
 - 写完这次记录后 `Learning Record` 超过 2 条就 `archive`，多出的整条挪进按月归档（`skills/course/close/archive.mjs`、`skills/course/references/close.md:28`）。
@@ -102,9 +102,9 @@ order: 40
 
 ## 多学 / 补课
 
-**在哪、怎么用**：三处入口。收课后输入框里出现「接着学 D5 →」（`compactStrings.ahead`），点它就在这个会话直接讲下一节。同一门课收过两次课后，输入框里多一个「今天到这里」（`compactStrings.wrapUp`），点开是重排预览框「多学了：后面的课往前排？」（`compactStrings.title`）。科目页章节表的课次旁有「多学这节 →」（`compactStrings.studyAhead`）。
+**在哪、怎么用**：两处入口。收课后输入框里出现「接着学 D5 →」（`compactStrings.ahead`），点它就在这个会话直接讲下一节。同一门课收过两次课后，输入框里多一个「今天到这里」（`compactStrings.wrapUp`），点开是重排预览框「多学了：后面的课往前排？」（`compactStrings.title`）。科目页没学的课次点「上这节 →」开那一节（和今日卡同一条路）。
 
-**会发生什么**：「接着学 D5 →」发一条「接着学下一节 D5」的提示词，学根按 course 技能讲下一节，讲完照常收课。「今天到这里」先跑一次只读预览，弹框按课次列出「课次 / 原来 / 改后」三列日期，下面可选「往前排（默认）」或「日期不动，空出那天」；点「确认」才按所选方案改课程页排期，jj 记一笔「排紧」。「多学这节 →」同理，在本会话直接讲点的那一节。预览和确认都不动别的库文件。
+**会发生什么**：「接着学 D5 →」发一条「接着学下一节 D5」的提示词，学根按 course 技能讲下一节，讲完照常收课。「今天到这里」先跑一次只读预览，弹框按课次列出「课次 / 原来 / 改后」三列日期，下面可选「往前排（默认）」或「日期不动，空出那天」；点「确认」才按所选方案改课程页排期，jj 记一笔「排紧」。预览和确认都不动别的库文件。
 
 **规则与限制**：
 - 「接着学」只在收课回答完之后出现，没讲下一节时不给这个按钮（`core/chat/lesson-actions.ts:60-79`）。
@@ -132,29 +132,29 @@ order: 40
 
 ## 改计划 / 顺延
 
-**在哪、怎么用**：两处界面入口。上课行右侧「⋯」→「挪到别的日子…」（`strings.control.card.menu.move`，副行「交给总控改排期」），它把请求交给总控、先问挪到哪天；计划本页「总进度」课行「改计划」（`strings.progress.editPlan`）就地开输入框（占位 `editPlanPlaceholder`）加「提交」（`progress.submit`）。也可以直接对总控说。课程会话里的自动顺延不用点：开课时学根自己跑。
+**在哪、怎么用**：两处界面入口。上课行右侧「⋯」→「挪到别的日子…」（`strings.control.card.menu.move`，副行「交给总控改排期」），它把请求交给总控、先问挪到哪天；计划本页「总进度」课行「改计划」（`strings.progress.editPlan`）就地开输入框（占位 `editPlanPlaceholder`）加「提交」（`progress.submit`）。也可以直接对总控说。课程会话里开课不再自动改排期；只有用户明确说要往后推时，学根才调 `course_close` 的 `shift`。
 
-**会发生什么**：改计划只在总控会话里做，学根用 `course_plan` 的 `stage` 开计划暂存，改课次内容、需要时在同一暂存里跑 `schedule` 重排日期，写一条 `wiki/log.md`，`check` 通过后 `commit`（jj 记「计划」），并自动重画看板。开课时的顺延由 `course_close` 的 `shift` 一步完成：stage → 顺延没学的课次 → 校验 → 提交（jj 记「顺延」）；没有要顺延的就删暂存、不提交。要换的上课日和周期周模板冲突时，学根会先说明撞在哪、给几种改法让你选。
+**会发生什么**：改计划只在总控会话里做，学根用 `course_plan` 的 `stage` 开计划暂存，改课次内容、需要时在同一暂存里跑 `schedule` 重排日期，写一条 `wiki/log.md`，`check` 通过后 `commit`（jj 记「计划」），并自动重画看板。用户明确说要把没学的往后推时，由 `course_close` 的 `shift` 一步完成：stage → 顺延没学的课次 → 校验 → 提交（jj 记「顺延」）；没有要顺延的就删暂存、不提交。开课时只调 `course_close` 的 `brief` 取信息（只读，不改文件）。要换的上课日和周期周模板冲突时，学根会先说明撞在哪、给几种改法让你选。
 
 **规则与限制**：
 - 改计划只在总控；课程会话里提出时，学根请用户回总控（`skills/course/references/plan.md:127-134`）。
 - 日期只由脚本算，模型只列课次（`skills/course/references/plan.md:104-125`）；`course-schedule.mjs` 的 `--write` 在沙盒里会被拦，写入只经 `course_plan` / `course_close`。
-- 主课不固定日期、不设完结，没学就整体往后顺延，不砍课不压缩，周期长度跟主课排期走（`skills/course/references/plan.md:122`）。存盘的周期页与路线页日期要跟上时跑 `cycle.mjs sync`：先 `--dry-run` 给你看后移几天，同意后再写（脚本自己记一笔 jj，`skills/cycle-plan/SKILL.md` 的「脚本」一节）。
+- 主课不固定日期、不设完结，没学的留在原来那天，不砍课不压缩，周期长度跟主课排期走，周期结束日按排期表最后一节算（`skills/course/references/plan.md:121`）。存盘的周期页与路线页日期要跟上时跑 `cycle.mjs sync`：先 `--dry-run` 给你看后移几天，同意后再写（脚本自己记一笔 jj，`skills/cycle-plan/SKILL.md` 的「脚本」一节）。
 - 计划暂存只写课程页（含 `wiki/courses/<slug>/`）、本科目页、`index.md`、`log.md`；不写概念页和卡片（`skills/course/references/plan.md:17`）。
 
-**背后是谁**：菜单 [bear/lesson-menu.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/lesson-menu.tsx)；挪课提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)（`moveLessonPrompt`）；总进度表单 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs)（`shift`、`schedule`）与 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。
+**背后是谁**：菜单 [bear/lesson-menu.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/lesson-menu.tsx)；挪课提示词 [core/board/control-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-prompts.ts)（`moveLessonPrompt`）；总进度表单 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-close.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-close.mjs)（`brief`、`shift`、`schedule`）与 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。
 **相关**：[开课](#开课) · [排课](#排课) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 
 ## 停用 / 恢复课程
 
 **在哪、怎么用**：计划本页的「总进度」块里，每门主课行右侧「⋯」（`courseStopStrings.more`）→「停用这门课…」（`stop`）→ 确认框「停用 {name}？」（`dialogTitle`）里的「取消」/「停用」（`cancel`/`confirm`）。停用后这门课收进块底「已停用 n 门 · …」折叠（`summary`），每门一个「恢复」（`resume`）。
 
-**会发生什么**：停用把课程页 `Key Facts` 加一行「- 状态：停用（日期，原因）」，jj 记「停用 slug 日期」；恢复去掉这行，没上的课次顺延到从今天起，jj 记「恢复 slug 日期」。两种操作都走计划暂存同一套事务：暂存、校验、原子提交、上锁、刷看板。停用的课不再排课，也不出现在今天、周表格和总进度主表里；学习记录、概念页、卡片都保留。
+**会发生什么**：停用把课程页 `Key Facts` 加一行「- 状态：停用（日期，原因）」，jj 记「停用 slug 日期」；恢复去掉这行，排期表日期不动，没上的课次留在原来那天，jj 记「恢复 slug 日期」。两种操作都走计划暂存同一套事务：暂存、校验、原子提交、上锁、刷看板。停用的课不再排课，也不出现在今天、周表格和总进度主表里；学习记录、概念页、卡片都保留。
 
 **规则与限制**：
-- 停用行格式与恢复的顺延由脚本统一处理，原因默认「用户在总进度里停用」（`skills/course/course-stop.mjs:3-6,20`）。
+- 停用行格式由脚本统一处理，恢复只去掉停用行、不改日期；原因默认「用户在总进度里停用」（`skills/course/course-stop.mjs`）。
 - 停用课不进周期、不进看板主表（`skills/course/references/plan.md:123`）；停用课也不开课、不收课（`skills/course/SKILL.md:43`）。
-- 恢复只补回上课日，不从停用日往前追（`skills/course/course-stop.mjs:5-6`）。
+- 恢复不动排期表日期，没学的课留在原来那天（`skills/course/course-stop.mjs`）。
 - 数据通道 `course.stop` / `course.resume` 在 main 端分派到脚本（`apps/desktop/src/main/data/handler.ts:267-268`），界面不直接写课程页。
 
 **背后是谁**：界面 [bear/course-stop.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/course-stop.tsx)、[bear/control-panel-blocks.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/control-panel-blocks.tsx)；文案 [core/course-stop/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/course-stop/strings.ts)；视图 [core/course-stop/view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/course-stop/view.ts)；脚本 [skills/course/course-stop.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-stop.mjs)。
@@ -202,7 +202,7 @@ order: 40
 - 排课是给「已登记没排期」的资料用的；周期课的日期一律服从周期模板，不按表单的开始/截止/休息日（`skills/course/references/plan.md:91-102`）。
 - 主课按周期主项日排，加 `elastic`；辅助课（`placement.role === "aux"`）的提示词写「只铺课、加 elastic，不设完结」（`apps/desktop/src/renderer/core/board/course-prompts.ts:105-131`，`elastic` 在 `:118-119`）；辅助科目不建课，导读在书房里按星期读（`skills/course/references/plan.md:98`）。
 - 日期仍只由 `course-schedule.mjs` 算；`course-schedule plan` 只替换课程页计划表标记之间的表格（`skills/course/course-schedule.mjs:1-18`）。
-- 排不下时脚本报错并给「建议截止日期」：按资料排课、不为日期删减或略读，只把周期顺延（`cycle.mjs sync`），模型不擅自压缩（`skills/course/references/plan.md:99`）。
+- 排不下时脚本报错并给「建议截止日期」：按资料排课、不为日期删减或略读，周期结束日按排期表最后一节算（`cycle.mjs sync`），模型不擅自压缩（`skills/course/references/plan.md:98`）。
 - 界面按钮只发提示词，不直接写课程页（`apps/desktop/src/renderer/skins/bear/progress-panel.tsx:150-158`）。
 
 **背后是谁**：界面 [bear/progress-panel.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-panel.tsx)、[bear/plan-progress.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/plan-progress.tsx)、[bear/progress-groups.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/progress-groups.tsx)；周期位次 [core/board/plan-view.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/plan-view.ts)（`cyclePlacement`）；提示词 [core/board/course-prompts.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/course-prompts.ts)；工具 [agent/tools/course-plan-tool.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/agent/tools/course-plan-tool.ts)；脚本 [skills/course/course-schedule.mjs](https://github.com/GongJiYang/xuegen/blob/desktop/skills/course/course-schedule.mjs)。

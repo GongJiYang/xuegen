@@ -12,7 +12,8 @@ import {
   courseTodayBySlug,
   doneTodayOf,
   lessonLineOf,
-  nextLessonOf,
+  nextSessionForLesson,
+  openLessonOf,
   shortTopic,
   todayLessonOf,
 } from "./course-today.js";
@@ -20,7 +21,6 @@ import { openCourses } from "./open-courses.js";
 import { controlCard } from "./control-card.js";
 import { courseCards } from "./plan-view.js";
 import { subjectOutlineView } from "../subject/outline-view.js";
-import { aheadLesson } from "../subject/outline-view.js";
 import { studyPrompt } from "../today.js";
 import type { SubjectOutline } from "@shared/subject-outline.js";
 
@@ -44,6 +44,7 @@ const course = (overrides: Partial<CourseToday> & { slug: string; title: string 
   archived: false,
   todayLesson: null,
   nextLesson: null,
+  defaultLesson: overrides.todayLesson ?? overrides.nextLesson ?? null,
   upcoming: null,
   plannedToday: [],
   overdue: [],
@@ -86,16 +87,34 @@ function day(overrides: Partial<CycleDay> = {}): CycleDay {
 }
 
 describe("course-today 读取", () => {
-  it("按 slug 取今天这节 / 下一节；停用课一律不给课次", () => {
+  it("按 slug 取今天这节；停用课一律不给课次", () => {
     const map = courseTodayBySlug([
       course({ slug: "ctm", title: "编程范式", todayLesson: lesson("L3", TODAY), nextLesson: lesson("L3", TODAY) }),
       course({ slug: "old", title: "停用课", archived: true, nextLesson: lesson("D1", TODAY) }),
     ]);
     expect(todayLessonOf(map, "ctm")?.id).toBe("L3");
-    expect(nextLessonOf(map, "ctm")?.id).toBe("L3");
+    expect(openLessonOf(map, "ctm")?.id).toBe("L3");
     expect(todayLessonOf(map, "old")).toBeNull();
-    expect(nextLessonOf(map, "old")).toBeNull();
-    expect(nextLessonOf(map, "missing")).toBeNull();
+    expect(openLessonOf(map, "old")).toBeNull();
+    expect(openLessonOf(map, "missing")).toBeNull();
+  });
+
+  it("默认开哪节取 defaultLesson：讲了一半的那节优先于今天排的那节", () => {
+    const partial = lesson("D5", "2026-12-10");
+    const map = courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        todayLesson: lesson("D8", TODAY),
+        nextLesson: partial,
+        defaultLesson: partial,
+      }),
+      course({ slug: "old", title: "停用课", archived: true, defaultLesson: lesson("D1", TODAY) }),
+    ]);
+    expect(openLessonOf(map, "ctm")?.id).toBe("D5");
+    expect(todayLessonOf(map, "ctm")?.id).toBe("D8");
+    expect(openLessonOf(map, "old")).toBeNull();
+    expect(openLessonOf(null, "ctm")).toBeNull();
   });
 
   it("今天排的已学完：doneTodayOf 给那一节", () => {
@@ -162,6 +181,67 @@ describe("course-today 读取", () => {
   it("主题取冒号后的短语；没有冒号时去掉 ChN §x 前缀", () => {
     expect(shortTopic("Ch4 §4.1–4.3：dataflow 变量、线程、流")).toBe("dataflow 变量、线程、流");
     expect(shortTopic("Ch5 §5.1 多重量词")).toBe("多重量词");
+  });
+});
+
+describe("#562 开场要补的事只给下一节", () => {
+  const lesson = (id: string, date: string): CourseTodayLesson => ({
+    id,
+    date,
+    plannedDate: date,
+    kind: "new",
+    content: `第 ${id} 课`,
+    material: "书",
+    doneWhen: "能复述",
+    done: false,
+  });
+  const withNext = (id: string, extra: Partial<CourseToday> = {}) =>
+    courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        hasSchedule: true,
+        todayLesson: lesson("D8", TODAY),
+        nextLesson: lesson(id, "2026-12-10"),
+        defaultLesson: lesson(id, "2026-12-10"),
+        ...extra,
+      }),
+    ]);
+
+  it("只在开的这一节就是 nextLesson 时附上 Next Session 文字", () => {
+    const map = withNext("D6");
+    expect(nextSessionForLesson(map, "ctm", "D8", "先补 D6 的练习")).toBeNull();
+    expect(nextSessionForLesson(map, "ctm", "D6", "先补 D6 的练习")).toBe("先补 D6 的练习");
+    expect(nextSessionForLesson(map, "ctm", null, "先补 D6 的练习")).toBeNull();
+  });
+
+  it("讲了一半的节是 nextLesson，开它才附", () => {
+    const map = courseTodayBySlug([
+      course({
+        slug: "ctm",
+        title: "编程范式",
+        todayLesson: lesson("D8", TODAY),
+        nextLesson: lesson("D7", "2026-12-12"),
+        defaultLesson: lesson("D7", "2026-12-12"),
+      }),
+    ]);
+    expect(nextSessionForLesson(map, "ctm", "D7", "接着讲 D7")).toBe("接着讲 D7");
+  });
+
+  it("没有排期数据或没有排期表的课照旧附", () => {
+    expect(nextSessionForLesson(null, "ctm", "D8", "照旧")).toBe("照旧");
+    expect(nextSessionForLesson({}, "ctm", "D8", "照旧")).toBe("照旧");
+    const noSchedule = courseTodayBySlug([course({ slug: "ctm", title: "编程范式", hasSchedule: false })]);
+    expect(nextSessionForLesson(noSchedule, "ctm", "D8", "照旧")).toBe("照旧");
+  });
+
+  it("编号 L2、第3讲 也按同一条规则", () => {
+    const map = withNext("L2");
+    expect(nextSessionForLesson(map, "ctm", "L2", "补 L2")).toBe("补 L2");
+    expect(nextSessionForLesson(map, "ctm", "第3讲", "补 L2")).toBeNull();
+    const map2 = withNext("第3讲");
+    expect(nextSessionForLesson(map2, "ctm", "第3讲", "补第3讲")).toBe("补第3讲");
+    expect(nextSessionForLesson(map2, "ctm", "L2", "补第3讲")).toBeNull();
   });
 });
 
@@ -251,16 +331,14 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     };
     const view = subjectOutlineView(outline, TODAY, open);
     const subjectNext = view.courses[0]?.next?.id ?? null;
-    const ahead = aheadLesson(view.courses[0]!, TODAY);
 
-    const prompt = studyPrompt(courses[0]!, nextLessonOf(open, "ctm"));
+    const prompt = studyPrompt(courses[0]!, openLessonOf(open, "ctm"));
     expect(prompt).toContain("L3");
 
     expect(sidebarId).toBe("L3");
     expect(cardId).toBe("L3");
     expect(progressId).toBe("L3");
     expect(subjectNext).toBe("L3");
-    expect(ahead).toBeNull();
   });
 
   it("同口径：今天上完以后，侧栏、总进度、开课提示词都指向下一节 D6", () => {
@@ -282,30 +360,9 @@ describe("#492 复现：今天排的 D5 已完成、下一节 D6", () => {
     } as unknown as CycleOverview;
     expect(rows[0]?.line?.topic).toBe("下一节 D6 12-17");
     expect(courseCards(overview, TODAY, map)[0]?.next?.text.startsWith("D6")).toBe(true);
-    expect(studyPrompt(courses[0]!, nextLessonOf(map, "ctm"))).toContain("D6");
+    expect(studyPrompt(courses[0]!, openLessonOf(map, "ctm"))).toContain("D6");
   });
 
-  it("科目页：今天这节就是下一节时不出「多学这节」", () => {
-    const withToday = courseTodayBySlug([
-      course({ slug: "ctm", title: "编程范式", todayLesson: lesson("D6", TODAY), nextLesson: lesson("D6", TODAY) }),
-    ]);
-    const outline: SubjectOutline = {
-      subject: { id: "ctm", title: "编程范式" },
-      courses: [
-        {
-          slug: "ctm",
-          title: "编程范式",
-          skips: [],
-          book: null,
-          overview: null,
-          lessons: [{ id: "D6", date: TODAY, plannedDate: TODAY, content: "Ch5", done: false, partial: false }],
-        },
-      ],
-      concepts: [],
-    };
-    const view = subjectOutlineView(outline, TODAY, withToday);
-    expect(aheadLesson(view.courses[0]!, TODAY)).toBeNull();
-  });
 });
 
 describe("同科目两门课", () => {

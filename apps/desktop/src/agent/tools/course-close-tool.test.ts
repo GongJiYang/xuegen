@@ -41,6 +41,7 @@ const COMPLETE: Record<CloseAction, Params> = {
   commit: { action: "commit", staging: "/home/learning/.close/discrete-math-epp-1" },
   abort: { action: "abort", staging: "/home/learning/.close/discrete-math-epp-1" },
   shift: { action: "shift", slug: "discrete-math-epp" },
+  brief: { action: "brief", slug: "discrete-math-epp" },
   undo: { action: "undo", slug: "discrete-math-epp" },
   snapshot: {
     action: "snapshot",
@@ -243,6 +244,38 @@ describe("courseCloseArgs — 一个动作一条 argv", () => {
     ]);
   });
 
+  it("brief passes only the slug when no lesson is given", () => {
+    expect(courseCloseArgs({ action: "brief", slug: "discrete-math-epp" }, VAULT, CWD)).toEqual([
+      "brief",
+      VAULT,
+      "discrete-math-epp",
+      "--workspace",
+      CWD,
+      "--json",
+    ]);
+  });
+
+  it("brief passes --today and --lesson before --json", () => {
+    expect(
+      courseCloseArgs(
+        { action: "brief", slug: "discrete-math-epp", today: "2026-11-10", lesson: "D3" },
+        VAULT,
+        CWD,
+      ),
+    ).toEqual([
+      "brief",
+      VAULT,
+      "discrete-math-epp",
+      "--workspace",
+      CWD,
+      "--today",
+      "2026-11-10",
+      "--lesson",
+      "D3",
+      "--json",
+    ]);
+  });
+
   it("after-read passes the staging plus --label --pages --date, with --json", () => {
     expect(courseCloseArgs(COMPLETE["after-read"], VAULT, CWD)).toEqual([
       "after-read",
@@ -274,6 +307,7 @@ describe("courseCloseArgs — 一个动作一条 argv", () => {
       [{ action: "commit" }, /commit 缺少 staging/],
       [{ action: "abort" }, /abort 缺少 staging/],
       [{ action: "shift" }, /shift 缺少 slug/],
+      [{ action: "brief" }, /brief 缺少 slug/],
       [{ action: "snapshot" }, /snapshot 缺少 staging/],
       [{ action: "snapshot", staging: "/s" }, /snapshot 缺少 report/],
       [{ action: "snapshot", staging: "/s", report: ".snapshot.json" }, /snapshot 缺少 out/],
@@ -366,11 +400,14 @@ describe("course_close — 工具 schema", () => {
       expect(properties.pages?.description).toContain("after-read");
       expect(properties.date?.description).toContain("after-read");
       expect(properties.today?.description).toBe(
-        "shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天",
+        "brief / shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天",
       );
+      expect(properties.lesson?.description).toContain("brief");
       expect(registered.description).toContain(
         "学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read",
       );
+      expect(registered.description).toContain("开课取信息，只读");
+      expect(registered.description).toContain("只在用户明确说要把没学的往后推时用");
       expect(properties.action?.description).toContain(
         "学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read",
       );
@@ -522,7 +559,7 @@ describe("checkToday — shift / stage 的 today 只能是本机今天", () => {
   });
 });
 
-describe("course_close — shift / stage 拒绝不是本机今天的 today", () => {
+describe("course_close — brief / shift / stage 拒绝不是本机今天的 today", () => {
   const NOW = () => new Date(2026, 11, 16, 12, 0, 0);
 
   it("shift 猜错 today 时不跑脚本，直接报工具错误", async () => {
@@ -532,6 +569,22 @@ describe("course_close — shift / stage 拒绝不是本机今天的 today", () 
       const registered = await tool(exec, home, "/repo", undefined, NOW);
       await expect(
         registered.execute("1", { action: "shift", slug: "discrete-math-epp", today: "2026-11-17" }),
+      ).rejects.toThrow(
+        "today 写成了 2026-11-17，本机今天是 2026-12-16。不要填 today，工具会用本机日期。",
+      );
+      expect(exec.calls).toHaveLength(0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("brief 猜错 today 时不跑脚本，直接报工具错误", async () => {
+    const home = homeWithVault(VAULT);
+    try {
+      const exec = fakeExec({ stdout: "{}" });
+      const registered = await tool(exec, home, "/repo", undefined, NOW);
+      await expect(
+        registered.execute("1b", { action: "brief", slug: "discrete-math-epp", today: "2026-11-17" }),
       ).rejects.toThrow(
         "today 写成了 2026-11-17，本机今天是 2026-12-16。不要填 today，工具会用本机日期。",
       );

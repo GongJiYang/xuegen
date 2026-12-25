@@ -11,6 +11,7 @@ import { strings } from "../strings.js";
 import { afterReadEntry } from "./control-card-rows.js";
 import { mergeOverdue } from "./cycle-today.js";
 import { slotOf } from "./planbook-range.js";
+import { boardStrings } from "./strings.js";
 import type { PlanItem, PlanLane, PlanMark, PlanbookInput, PlanWeek } from "./planbook.js";
 
 /**
@@ -23,7 +24,7 @@ import type { PlanItem, PlanLane, PlanMark, PlanbookInput, PlanWeek } from "./pl
  */
 export function markOf(date: string, today: string, done: boolean, lane: PlanLane): PlanMark {
   if (done) return "done";
-  if (date < today) return "warn";
+  if (date < today) return lane === "main" ? "missed" : "warn";
   if (date !== today) return "plan";
   return lane === "main" ? "now" : "plan";
 }
@@ -37,11 +38,14 @@ export function lessonItems(input: PlanbookInput, date: string): PlanItem[] {
   for (const month of input.cycleMonths) {
     for (const lesson of month.lessons[date] ?? []) {
       if (month.roles[lesson.course] === "aux") continue;
+      const mark = markOf(date, input.today, lesson.done === true, "main");
+      const name = month.names[lesson.course] ?? lesson.course;
+      const missed = mark === "missed" ? ` ${boardStrings.planbook.missed}` : "";
       items.push({
         lane: "main",
-        text: `${month.names[lesson.course] ?? lesson.course} ${lesson.id} · ${lesson.content}`,
-        short: `${month.names[lesson.course] ?? lesson.course} ${lesson.id}`,
-        mark: markOf(date, input.today, lesson.done === true, "main"),
+        text: `${name} ${lesson.id} · ${lesson.content}${missed}`,
+        short: `${name} ${lesson.id}${missed}`,
+        mark,
         slug: lesson.course,
         id: lesson.id,
       });

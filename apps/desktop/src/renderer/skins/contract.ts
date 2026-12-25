@@ -15,6 +15,7 @@ import type {
   AgentStatus,
   BodyFont,
   ChatMessage,
+  CourseLessonSessions,
   ModelInfo,
   ToolCallView,
 } from "@shared/protocol.js";
@@ -23,14 +24,12 @@ import type {
   CalendarMonth,
   CardsStats,
   CourseSummary,
-  CycleDay,
   CycleMonth,
   CycleOverview,
   ReadingDue,
   ReadingItem,
   ReadingPriority,
   ReadingSource,
-  ReadingStats,
   SkillInfo,
   SkillReview,
 } from "@shared/data-protocol.js";
@@ -55,9 +54,10 @@ import type { SessionGroup, SessionRow } from "../core/board/session-list.js";
 import type { OpenCourseRow } from "../core/board/open-courses.js";
 import type { OtherSessionsView } from "../core/other-sessions/view.js";
 import type { SlashCommand, SlashGroup } from "../core/commands/commands.js";
-import type { ResumePoint, TodayPlanItem } from "../core/today.js";
-import type { CourseToday } from "@shared/course-today.js";
+import type { CourseTodayMap } from "../core/board/course-today.js";
 import type { UpdateBarState } from "../core/update/use-update.js";
+import type { TodayPanelProps } from "./contract-today.js";
+export type { TodayPanelProps };
 import type { CourseStopProps } from "../core/course-stop/view.js";
 import type { HistoryProps } from "../core/history/view.js";
 import type { AboutView } from "../core/update/about.js";
@@ -126,12 +126,12 @@ export interface SessionsView {
   status: "loading" | "ready" | "error";
   groups: SessionGroup[];
   /** 总控会话文件（`settings.controlSessions` 的值，#196）：会话列表可能还没拉到新会话，侧栏照这份名单查待答。 */
-  controlFiles?: string[]; courseFiles?: Record<string, string>;
+  controlFiles?: string[]; courseFiles?: Record<string, string>; courseLessonSessions?: Record<string, CourseLessonSessions>;
   onPick(file: string): void; onNew(): void;
   /** 「＋」 popover's 开一门课 rows (Bear); absent = not shown. */
   courses?: OpenCourseRow[];
   /** Open a course's today session — the same as 「开课 →」 on the 总控 card. */
-  onOpenCourse?: (slug: string) => void; onStudyAhead?: (slug: string, lessonId: string) => void; onCourseRequest?: (slug: string, text: string) => void;
+  onOpenCourse?: (slug: string, lesson?: string) => void; onCourseRequest?: (slug: string, text: string) => void;
   /** 科目页「多学这节 →」：开这门课的会话并直接讲 lessonId（subject-page-1206 ⑥）。 */
   /** 「＋」 popover's 其他位置的会话 (Bear); absent = not shown. */
   others?: OtherSessionsView; current?: string | null; onReload?(): void;
@@ -171,6 +171,7 @@ export interface ShellProps {
    * course (each course has its own session), otherwise null for a free chat.
    */
   sessionTitle: string | null;
+  sessionLesson?: string | null;
   /** The 总控 avatar while the 总控 session is open; null in any other session. */
   control: ControlView | null;
   /** Every registered skin, for the mandatory "appearance" entry. */
@@ -512,43 +513,6 @@ export interface ToolPanelProps {
   tool: ToolId;
 }
 
-/** The 今天 window: rolling counts plus the 接着上次 card. */
-export interface TodayPanelProps {
-  /** Today's concrete plans and records, listed under 「今天计划」. */
-  todayPlan: TodayPlanItem[];
-  /** Tomorrow's plans (course schedule rows, reading due), listed under 「明天」. */
-  tomorrowPlan: TodayPlanItem[];
-  /** Reading due from stats. */
-  readingDue: AsyncState<ReadingStats>;
-  cards: AsyncState<CardsStats>;
-  /** The course to resume, or null when there is no record yet. */
-  resume: ResumePoint | null;
-  /** Courses already opened today, so 继续学习 can read 「回到这门课」 instead. */
-  startedToday: Record<string, boolean>;
-  /** Today's and tomorrow's place in the study cycle; `cycle` is null outside every cycle. */
-  cycleToday: AsyncState<CycleDay>;
-  cycleTomorrow: AsyncState<CycleDay>;
-  /** The course list, for the 整合 day's 本周 counts. */
-  courses: AsyncState<CourseSummary[]>;
-  /** Anki status, for the 「Anki」 row's due count. */
-  anki: AsyncState<AnkiStatus>;
-  /** Start a cycle lesson in its course's session (same as 总进度's 开始学习). */
-  onStudyCourse(slug: string): void;
-  /** Open a course's session and ask for this week's 周核实. */
-  onVerifyCourse(slug: string): void;
-  /** Open the 总控 session, or null outside a study cycle. */
-  onOpenControl: (() => void) | null;
-  /** Resume the chosen course, or switch back to it when it was opened today. */
-  onResume(): void;
-  /**
-   * Whether the agent can accept a prompt yet.
-   *
-   * False while the agent/model list is still starting: 继续学习 then shows
-   * 「准备中…」 and is disabled, so the click is never silently dropped.
-   */
-  agentReady: boolean;
-}
-
 export interface ProgressPanelProps extends ToolPanelProps {
   courses: AsyncState<CourseSummary[]>;
   /** Courses already opened today, so a row's button can read 「回到这门课」. */
@@ -565,7 +529,7 @@ export interface ProgressPanelProps extends ToolPanelProps {
   groups: ProgressGroups | null;
   /** The two-year route, the current cycle and its courses' lesson counts (cycle.mjs overview). */
   overview: AsyncState<CycleOverview>; /** 今天这节 / 下一节（`course.today`），#492。 */
-  courseToday?: Readonly<Record<string, CourseToday>> | null;
+  courseToday?: CourseTodayMap | null;
 }
 
 /** What adding a reading source produced, for the panel's confirmation line. */

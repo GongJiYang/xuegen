@@ -64,6 +64,7 @@ export type CloseAction =
   | "abort"
   | "after-read"
   | "shift"
+  | "brief"
   | "undo"
   | "snapshot";
 
@@ -137,6 +138,7 @@ export function courseCloseArgs(
     out?: string | undefined;
     pages?: string | undefined;
     date?: string | undefined;
+    lesson?: string | undefined;
   },
   vault: string,
   cwd: string,
@@ -194,6 +196,18 @@ export function courseCloseArgs(
         params.date,
         "--json",
       ];
+    case "brief":
+      if (params.slug === undefined) throw new Error("course_close brief 缺少 slug：要开哪门课。");
+      return [
+        "brief",
+        vault,
+        params.slug,
+        "--workspace",
+        cwd,
+        ...(params.today ? ["--today", params.today] : []),
+        ...(params.lesson ? ["--lesson", params.lesson] : []),
+        "--json",
+      ];
     case "shift":
       if (params.slug === undefined) throw new Error("course_close shift 缺少 slug：要顺延哪门课。");
       return [
@@ -248,7 +262,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
       label: "收课",
       description:
         "收课事务：stage 开始暂存 → 在暂存目录里改文件 → check 校验 → commit 一次提交；check 输出里的 warnings 要先处理再 commit。" +
-        "add 把已有页复制进暂存；abort 放弃；undo 撤销最近一次收课。shift 开课时顺延排期（一步完成暂存、校验、提交），并返回开课要用的 brief：今天这节、下一节、主项/辅助、Key Facts、Next Session、最新一条记录、讲解偏好（profile 与科目页）、课后读候选（brief.afterRead.sections：这节各小节页码；学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read）、书。snapshot 在暂存里生成收课截图（沙盒外跑，bash 起不了 Chrome）。after-read 把课后读写进课程页的「## 课后读」一节（课后读只存这一处）。课程页和概念页只能经这个工具写；本科目页用 add 复制进来后只许改它的「讲解偏好」一节（commit 带 label 偏好）。" +
+        "add 把已有页复制进暂存；abort 放弃；undo 撤销最近一次收课。brief 开课取信息，只读（不改任何文件），返回开课要用的 brief：今天这节或 lesson 点名的那节、下一节、主项/辅助、Key Facts、Next Session、最新一条记录、讲解偏好（profile 与科目页）、课后读候选（brief.afterRead.sections：这节各小节页码；学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read）、书。shift 只在用户明确说要把没学的往后推时用（一步完成暂存、校验、提交）。snapshot 在暂存里生成收课截图（沙盒外跑，bash 起不了 Chrome）。after-read 把课后读写进课程页的「## 课后读」一节（课后读只存这一处）。课程页和概念页只能经这个工具写；本科目页用 add 复制进来后只许改它的「讲解偏好」一节（commit 带 label 偏好）。" +
         "stage 返回的 brief 里有今天这节、记录编号、课后读候选（brief.afterRead.sections：这节各小节页码；学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read）、要不要归档、概念目录，直接用，不用再翻文件。archive 把超出 2 条的旧学习记录挪进按月归档并写好归档行。commit（收课）时会把这节课的对话原文一并存进 `wiki/courses/<课>/lectures/raw/`。",
       parameters: Type.Object({
         action: Type.Union(
@@ -261,20 +275,22 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
             Type.Literal("abort"),
             Type.Literal("after-read"),
             Type.Literal("shift"),
+            Type.Literal("brief"),
             Type.Literal("undo"),
             Type.Literal("snapshot"),
           ],
           {
             description:
-              "stage 开始暂存；add 把已有页复制进暂存（改已有页之前必须先 add）；archive 把超出 2 条的旧学习记录挪进按月归档；check 校验；commit 校验并一次提交；abort 放弃暂存；undo 撤销最近一次收课。after-read 把一条课后读写进暂存课程页的「## 课后读」，随这次收课一笔提交。shift 开课时顺延排期（一步完成暂存、校验、提交），并返回开课要用的 brief：今天这节、下一节、主项/辅助、Key Facts、Next Session、最新一条记录、讲解偏好（profile 与科目页）、课后读候选（brief.afterRead.sections：这节各小节页码；学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read）、书。snapshot 在暂存里生成收课截图（沙盒外跑，bash 起不了 Chrome）。",
+              "stage 开始暂存；add 把已有页复制进暂存（改已有页之前必须先 add）；archive 把超出 2 条的旧学习记录挪进按月归档；check 校验；commit 校验并一次提交；abort 放弃暂存；undo 撤销最近一次收课。after-read 把一条课后读写进暂存课程页的「## 课后读」，随这次收课一笔提交。brief 开课取信息，只读（不改任何文件），返回开课要用的 brief：今天这节或 lesson 点名的那节、下一节、主项/辅助、Key Facts、Next Session、最新一条记录、讲解偏好（profile 与科目页）、课后读候选（brief.afterRead.sections：这节各小节页码；学习设定开了课后读时，收课时只写今天实际讲到的页，日期今天，调一次 after-read）、书。shift 只在用户明确说要把没学的往后推时用（一步完成暂存、校验、提交）。snapshot 在暂存里生成收课截图（沙盒外跑，bash 起不了 Chrome）。",
           },
         ),
-        slug: Type.Optional(Type.String({ description: "课程 slug（stage、shift、undo 必填）" })),
+        slug: Type.Optional(Type.String({ description: "课程 slug（stage、brief、shift、undo 必填）" })),
         staging: Type.Optional(
           Type.String({ description: "暂存目录（add、archive、check、commit、abort、after-read、snapshot 必填；stage 输出它）" }),
         ),
         path: Type.Optional(Type.String({ description: "库内相对路径（add 必填）" })),
-        today: Type.Optional(Type.String({ description: "shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天" })),
+        today: Type.Optional(Type.String({ description: "brief / shift / stage 用：一般不填，工具用本机日期；填了必须是本机今天" })),
+        lesson: Type.Optional(Type.String({ description: "brief 用：点名的课次 id（不填用默认那节）" })),
         end: Type.Optional(
           Type.String({ description: "shift 用：只给排期标记里已有 end= 的旧课；新排的主项课与带读（辅助）课都不设完结，不填" }),
         ),
@@ -309,6 +325,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
           out?: string | undefined;
           pages?: string | undefined;
           date?: string | undefined;
+          lesson?: string | undefined;
         },
         _signal?: AbortSignal,
         _onUpdate?: unknown,
@@ -318,7 +335,7 @@ export function createCourseCloseExtension(options: CourseCloseToolOptions): Ext
         if (vault === null) {
           throw new Error("读不到库的位置（wiki.json 缺失或没有 root）；先选好库再收课。");
         }
-        if (params.action === "stage" || params.action === "shift") {
+        if (params.action === "stage" || params.action === "shift" || params.action === "brief") {
           const wrongToday = checkToday(params.today, localDate(clock()));
           if (wrongToday !== null) throw new Error(wrongToday);
         }

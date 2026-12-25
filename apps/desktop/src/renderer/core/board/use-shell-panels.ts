@@ -84,8 +84,8 @@ export interface ShellPanelsArgs {
   handleStudy(course: CourseSummary): void;
   handleNewCourse(request: NewCourseRequest): void;
   handleStartSession(slug: string, text: string): void;
-  /** `studyCourse`: start today's lesson of the named course. */
-  studyCourse(slug: string): void;
+  /** `studyCourse`: start the named lesson (or the default one) of the named course. */
+  studyCourse(slug: string, lesson?: string): void;
   /** `setEditingDay`: open the day editor for the given date. */
   setEditingDay: Dispatch<SetStateAction<{ date: string; text: string } | null>>;
   handleReadingAdd(source: string, priority: ReadingPriority, due: ReadingDue): Promise<AddedReading | null>;

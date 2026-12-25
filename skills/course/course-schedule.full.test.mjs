@@ -333,19 +333,20 @@ test("next：今天该学的那节；今天没课就报下一节与日期；全�
 
     const lessonDay = await next("2026-11-11");
     assert.equal(lessonDay.date, "2026-11-11");
-    assert.equal(lessonDay.todayLesson.id, "D1", "没学的 D1 顺延到今天");
-    assert.equal(lessonDay.nextLesson.id, "D1");
-    assert.equal(lessonDay.upcoming.id, "D2");
+    assert.equal(lessonDay.todayLesson.id, "D2", "今天这节只认原排今天");
+    assert.equal(lessonDay.nextLesson.id, "D1", "没学的 D1 留在原日，仍是最早没学的");
+    assert.equal(lessonDay.nextLesson.date, "2026-11-09");
+    assert.equal(lessonDay.upcoming.id, "D3");
 
     const restDay = await next("2026-11-15");
     assert.equal(restDay.todayLesson, null, "休息日没有今天这节");
     assert.equal(restDay.nextLesson.id, "D1");
-    assert.equal(restDay.nextLesson.date, "2026-11-16");
-    assert.equal(restDay.upcoming.id, "D2");
+    assert.equal(restDay.nextLesson.date, "2026-11-09");
+    assert.equal(restDay.upcoming.id, "D3");
 
     const late = await next("2026-11-18");
-    assert.equal(late.todayLesson.id, "D1");
-    assert.equal(late.upcoming, null, "越出周期结束日的课次不留");
+    assert.equal(late.todayLesson.id, "D4");
+    assert.equal(late.upcoming, null, "原排晚于今天的课次没有");
 
     const text = (await readFile(planned.file, "utf8")).replace("完成：无", "完成：D1、D2、D3、D4");
     await writeFile(planned.file, text);

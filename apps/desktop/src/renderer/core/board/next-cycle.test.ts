@@ -73,8 +73,11 @@ describe("nextCycleBanner", () => {
     );
   });
 
-  it("names the slip and keeps showing past the planned end", () => {
-    expect(nextCycleBanner(overview("2026-12-28", "2026-12-24", 9))?.text).toContain("顺延了 9 天");
+  it("names where the main course now ends and keeps showing past the planned end", () => {
+    const value = overview("2026-12-28", "2026-12-24", 9);
+    if (value.cycle) value.cycle.end = "2027-01-02";
+    expect(nextCycleBanner(value)?.text).toContain("主课排到 01-02");
+    expect(nextCycleBanner(value)?.text).not.toContain("顺延");
   });
 
   it("stays away without a next cycle", () => {

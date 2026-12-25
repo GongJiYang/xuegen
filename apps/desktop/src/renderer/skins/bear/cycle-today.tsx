@@ -16,7 +16,7 @@ interface FocusProps {
   day: CycleDay;
   courses: AsyncState<CourseSummary[]>;
   agentReady: boolean;
-  onStudyCourse(slug: string): void;
+  onStudyCourse(slug: string, lesson?: string): void;
   onVerifyCourse(slug: string): void;
 }
 
@@ -35,12 +35,12 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
           <p className="bear-muted">
             <Rich text={focus.lesson.content} />
           </p>
-          {focus.carriedFrom && <p className="bear-cy-carried">{strings.cycle.carried(focus.carriedFrom)}</p>}
+          {focus.plannedOn && <p className="bear-cy-carried">{strings.cycle.carried(focus.plannedOn)}</p>}
           <button
             type="button"
             className="bear-link"
             disabled={!agentReady}
-            onClick={() => onStudyCourse(focus.lesson.course)}
+            onClick={() => onStudyCourse(focus.lesson.course, focus.lesson.id)}
           >
             {done ? strings.today.backToCourse : strings.cycle.start}
           </button>
@@ -148,10 +148,10 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
       {view.missed.length > 0 && (
         <ul className="bear-cy-list">
           {view.missed.map((row) => (
-            <li key={`${row.name}-${row.id}`} className="is-warn">
-              <span className="bear-cy-mark">!</span>
+            <li key={`${row.name}-${row.id}`} className="is-missed">
+              <span className="bear-cy-mark">○</span>
               <span className="bear-cy-text">{strings.cycle.missed(row.name, row.id)}</span>
-              <span className="bear-cy-meta">{strings.cycle.missedNote}</span>
+              <span className="bear-cy-meta">{strings.cycle.missedNote(row.first)}</span>
             </li>
           ))}
         </ul>

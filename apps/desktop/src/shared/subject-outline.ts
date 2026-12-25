@@ -21,6 +21,7 @@ export interface SubjectOutlineCourse {
   /** `shelf-overview.mjs overview` output; null without a readable book. */
   overview: ShelfOverview | null;
   skips: SubjectOutlineSkip[];
+  archived?: boolean;
 }
 
 export interface SubjectOutlineSkip {

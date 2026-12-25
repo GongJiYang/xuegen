@@ -3130,3 +3130,133 @@ jjTest("jj：计划暂存也带书页（manifest.book），after-read 写进暂�
     await cleanup(fixture);
   }
 });
+
+async function treeSnapshot(dir) {
+  const out = {};
+  const walk = async (current, rel) => {
+    let entries;
+    try {
+      entries = await readdir(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const nextRel = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      const abs = join(current, entry.name);
+      if (entry.isDirectory()) {
+        out[`${nextRel}/`] = (await stat(abs)).mode & 0o777;
+        await walk(abs, nextRel);
+      } else if (entry.isFile()) {
+        out[nextRel] = { mode: (await stat(abs)).mode & 0o777, data: (await readFile(abs)).toString("base64") };
+      }
+    }
+  };
+  await walk(dir, "");
+  return out;
+}
+
+test("brief：只读返回 { brief }，默认课次用 defaultLesson，不建暂存、不改库", async () => {
+  const fixture = await makeShiftVault();
+  try {
+    const before = await treeSnapshot(fixture.vault);
+    const result = await cliJson([
+      "brief",
+      fixture.vault,
+      "epp",
+      "--workspace",
+      fixture.ws,
+      "--today",
+      "2026-11-10",
+    ]);
+    assert.equal(result.brief.today, "2026-11-10");
+    assert.equal(result.brief.lesson.id, "D1");
+    assert.equal(result.brief.lesson.done, false);
+    assert.equal(result.briefError, undefined);
+    assert.deepEqual(await treeSnapshot(fixture.vault), before, "库逐字节不变");
+    assert.deepEqual(await closeEntries(fixture.ws), [], "不建暂存");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("brief --lesson：点名未学那节；学过 done:true；编号不存在报错并列出还没学的编号", async () => {
+  const fixture = await makeShiftVault();
+  try {
+    const withRecord = shiftPage().replace(
+      "## Learning Record\n\n",
+      "## Learning Record\n\n### 2026-11-04-01\n\n- 完成：D1\n\n",
+    );
+    await chmod(fixture.page, 0o644);
+    await writeFile(fixture.page, withRecord);
+    await chmod(fixture.page, 0o444);
+    const before = await treeSnapshot(fixture.vault);
+
+    const named = await cliJson([
+      "brief",
+      fixture.vault,
+      "epp",
+      "--workspace",
+      fixture.ws,
+      "--today",
+      "2026-11-10",
+      "--lesson",
+      "D4",
+    ]);
+    assert.equal(named.brief.lesson.id, "D4");
+    assert.equal(named.brief.lesson.done, false);
+
+    const learned = await cliJson([
+      "brief",
+      fixture.vault,
+      "epp",
+      "--workspace",
+      fixture.ws,
+      "--today",
+      "2026-11-10",
+      "--lesson",
+      "D1",
+    ]);
+    assert.equal(learned.brief.lesson.id, "D1");
+    assert.equal(learned.brief.lesson.done, true);
+
+    const failed = await cli(
+      ["brief", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10", "--lesson", "D99", "--json"],
+      { expectFail: true },
+    );
+    assert.equal(failed.code, 1);
+    assert.match(failed.stderr, /D99/);
+    assert.match(failed.stderr, /D2/);
+    assert.match(failed.stderr, /D3/);
+    assert.equal(JSON.parse(failed.stdout).brief, null);
+    assert.match(JSON.parse(failed.stdout).briefError, /D99/);
+    assert.deepEqual(await treeSnapshot(fixture.vault), before, "库逐字节不变");
+    assert.deepEqual(await closeEntries(fixture.ws), [], "不建暂存");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：end --lesson 点名课次写骨架；编号不存在报错、什么都不写", async () => {
+  const fixture = await makeEndVault();
+  try {
+    const { env, jj } = await initJj(fixture.vault, fixture.root);
+    const named = await cliJson(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-20", "--time", "21:30", "--lesson", "D3"],
+      { env },
+    );
+    assert.deepEqual(named.lesson, { id: "D3", content: "第 3 课" });
+    assert.match(await readFile(fixture.page, "utf8"), /（下课：D3 · 小结待写）/);
+    const logBefore = jj(["log", "--no-graph", "-T", "commit_id"]);
+    const pageBefore = await readFile(fixture.page, "utf8");
+    const failed = await cli(
+      ["end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-20", "--lesson", "D99"],
+      { expectFail: true, env },
+    );
+    assert.equal(failed.code, 1);
+    assert.match(failed.stderr, /D99/);
+    assert.equal(await readFile(fixture.page, "utf8"), pageBefore, "课程页没动");
+    assert.equal(jj(["log", "--no-graph", "-T", "commit_id"]), logBefore, "jj 没有新提交");
+  } finally {
+    await cleanup(fixture);
+  }
+});

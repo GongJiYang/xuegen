@@ -2,6 +2,7 @@ import { normalizeLearning, type LearningSettings } from "./learning-flow/settin
 import {
   normalizeBackgroundColor,
   normalizeBookShorts,
+  normalizeCourseLessonSessions,
   normalizeCourseSessions,
   normalizeCourseStartedOn,
   normalizeDisabledSkills,
@@ -26,6 +27,11 @@ export const BODY_FONTS: BodyFont[] = ["pixel", "hei", "kai", "song"];
 /** Runtime guard for a persisted `bodyFont` value. */
 export function isBodyFont(value: unknown): value is BodyFont {
   return value === "pixel" || value === "hei" || value === "kai" || value === "song";
+}
+
+export interface CourseLessonSessions {
+  day: string;
+  lessons: Record<string, string>;
 }
 
 /**
@@ -74,6 +80,7 @@ export interface DesktopSettings {
    * opening message; one not yet opened today starts the day's lesson.
    */
   courseStartedOn: Record<string, string>;
+  courseLessonSessions: Record<string, CourseLessonSessions>;
   /**
    * The day each course last had its 周核实 started (slug → YYYY-MM-DD).
    *
@@ -119,6 +126,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   bookSessions: {},
   bookShorts: {},
   courseStartedOn: {},
+  courseLessonSessions: {},
   controlSessions: {},
   controlBriefOn: {},
   showStudied: true,
@@ -155,6 +163,7 @@ export function normalizeDesktopSettings(value: unknown): DesktopSettings {
     bookSessions: normalizeCourseSessions(record.bookSessions),
     bookShorts: normalizeBookShorts(record.bookShorts),
     courseStartedOn: normalizeCourseStartedOn(record.courseStartedOn),
+    courseLessonSessions: normalizeCourseLessonSessions(record.courseLessonSessions),
     controlSessions: normalizeCourseSessions(record.controlSessions),
     controlBriefOn: normalizeCourseStartedOn(record.controlBriefOn),
     showStudied: record.showStudied !== false,

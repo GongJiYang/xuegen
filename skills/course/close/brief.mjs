@@ -32,23 +32,49 @@ function weekOfPage(text, today) {
   return null;
 }
 
-export function lessonAndNext(text, today, cycleStart = null, recordsDir = undefined) {
+export function lessonAndNext(text, today, cycleStart = null, recordsDir = undefined, lessonId = null) {
   const schedule = readSchedule(text);
   const archived = isArchived(text);
   if (schedule === null) {
-    return { lesson: null, next: null, plannedToday: [], week: null, reason: archived ? "已停用" : null };
+    if (lessonId !== null) throw new Error(`排期表里没有课次 ${lessonId}；还没学的课次：无`);
+    return {
+      lesson: null,
+      next: null,
+      plannedToday: [],
+      week: null,
+      reason: archived ? "已停用" : null,
+      hasSchedule: false,
+      nextLessonId: null,
+    };
   }
   const view = lessonToday(schedule, completedIds(text, { recordsDir }), today, {
     partial: partialLessonIds(text, { recordsDir }),
     archived,
     cycleStart,
   });
-  const row = view.todayLesson ?? view.nextLesson;
+  let row = view.defaultLesson;
+  if (lessonId !== null) {
+    const named = view.rows.find((item) => item.kind === "new" && item.id === lessonId) ?? null;
+    if (named === null) {
+      const unlearned = view.rows.filter((item) => item.kind === "new" && !item.done).map((item) => item.id);
+      throw new Error(
+        `排期表里没有课次 ${lessonId}；还没学的课次：${unlearned.length === 0 ? "无" : unlearned.join("、")}`,
+      );
+    }
+    row = named;
+  }
   return {
     lesson:
       row === null
         ? null
-        : { id: row.id, date: row.date, content: row.content, material: row.material, doneWhen: row.doneWhen },
+        : {
+            id: row.id,
+            date: row.date,
+            content: row.content,
+            material: row.material,
+            doneWhen: row.doneWhen,
+            done: row.done === true,
+          },
     next:
       view.upcoming === null
         ? null
@@ -56,6 +82,8 @@ export function lessonAndNext(text, today, cycleStart = null, recordsDir = undef
     plannedToday: view.plannedToday.map((item) => ({ id: item.id, date: item.date, content: item.content, done: item.done })),
     week: view.week,
     reason: archived ? "已停用" : null,
+    hasSchedule: true,
+    nextLessonId: view.nextLesson?.id ?? null,
   };
 }
 
@@ -114,6 +142,7 @@ function afterReadOf(vault, cycle, courses, slug, today, lesson, courseText) {
 async function outlineOf(vault, slug, today, options) {
   try {
     const result = await lessonOutline(vault, slug, today, {
+      lesson: options.lesson ?? null,
       runPdftohtml: options.runPdftohtml,
     });
     return {
@@ -172,7 +201,7 @@ export async function closeBrief(staging, manifest, today, options = {}) {
     recordId: nextRecordId(staging, slug, today, text),
     records: { count, archiveAfterThis: count + 1 > 2 },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
-    outline: await outlineOf(manifest.vault, slug, today, options),
+    outline: await outlineOf(manifest.vault, slug, today, { ...options, lesson: lesson?.id ?? null }),
     concepts: concepts(manifest.vault, manifest.subject),
   };
 }
@@ -182,7 +211,14 @@ export async function closeBrief(staging, manifest, today, options = {}) {
 export async function openBrief(vault, slug, today, options = {}) {
   const courseAbs = join(vault, "wiki", "courses", `${slug}.md`);
   const text = existsSync(courseAbs) ? readFileSync(courseAbs, "utf8") : "";
-  const { lesson, next, plannedToday, reason } = lessonAndNext(text, today, null, join(vault, "wiki", "courses", slug, "records"));
+  const { lesson, next, plannedToday, reason, hasSchedule, nextLessonId } = lessonAndNext(
+    text,
+    today,
+    null,
+    join(vault, "wiki", "courses", slug, "records"),
+    options.lesson ?? null,
+  );
+  const rawNextSession = sectionLines(text, "Next Session", 15).join("\n");
   const cycle = findCycle(await loadElasticCycles(vault), today);
   const courses = cycle ? await loadCourses(vault, cycle) : new Map();
   const subject = subjectOf(text);
@@ -196,14 +232,14 @@ export async function openBrief(vault, slug, today, options = {}) {
     role: courses.get(slug)?.role ?? null,
     cycleWeek: cycle ? weekOf(cycle, today) : null,
     keyFacts: sectionLines(text, "Key Facts", 15),
-    nextSession: sectionLines(text, "Next Session", 15).join("\n"),
+    nextSession: !hasSchedule || (lesson !== null && nextLessonId === lesson.id) ? rawNextSession : "",
     lastRecord: lastRecordText(text),
     preferences: {
       profile: fileLines(join(vault, "wiki", "profile.md"), 40),
       subject: subjectPrefs.length === 0 ? null : subjectPrefs.join("\n"),
     },
     afterRead: afterReadOf(vault, cycle, courses, slug, today, lesson, text),
-    outline: await outlineOf(vault, slug, today, options),
+    outline: await outlineOf(vault, slug, today, { ...options, lesson: lesson?.id ?? null }),
     book: bookOf(text),
   };
 }

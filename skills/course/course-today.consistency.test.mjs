@@ -104,7 +104,7 @@ async function makeFixture() {
   return { root, vault, staging };
 }
 
-test("四处同口径：顺延后「今天这节」在 brief / 下课 / 周期日视图 / 科目结构里都是 D5", async () => {
+test("四处同口径：默认开哪节只有一处规则，今天排的 D6 优先于逾期没学的 D5", async () => {
   const f = await makeFixture();
   try {
     const brief = await openBrief(f.vault, "epp", TODAY);
@@ -116,13 +116,13 @@ test("四处同口径：顺延后「今天这节」在 brief / 下课 / 周期�
       (await exec(process.execPath, [DOMAIN_SCRIPT, "structure", f.vault, "x", "--today", TODAY, "--json"])).stdout,
     );
 
-    assert.equal(brief.lesson.id, "D5");
-    assert.equal(brief.lesson.date, TODAY);
-    assert.equal(brief.next.id, "D6");
-    assert.deepEqual(brief.plannedToday.map((item) => item.id), ["D5"]);
+    assert.equal(brief.lesson.id, "D6");
+    assert.equal(brief.lesson.date, "2026-11-25");
+    assert.equal(brief.next, null);
+    assert.deepEqual(brief.plannedToday.map((item) => item.id), ["D6"]);
 
-    assert.equal(ended.lesson.id, "D5");
-    assert.equal(ended.next.id, "D6");
+    assert.equal(ended.lesson.id, "D6");
+    assert.deepEqual(ended.next, { id: "D5", date: "2026-11-23" }, "下课后重新算的默认那节是还没学的 D5");
 
     assert.deepEqual(
       day.lessons.map((item) => [item.course, item.id, item.done]),
@@ -134,9 +134,9 @@ test("四处同口径：顺延后「今天这节」在 brief / 下课 / 周期�
     );
     assert.equal([...day.lessons, ...day.overdue].find((item) => item.id === "D5").date, "2026-11-23");
 
-    assert.equal(structure.today.lesson, "D5");
-    assert.equal(structure.today.date, TODAY);
-    assert.equal(structure.today.content, "Ch5 惰性求值");
+    assert.equal(structure.today.lesson, "D6");
+    assert.equal(structure.today.date, "2026-11-25");
+    assert.equal(structure.today.content, "Ch6 声明式并发");
     assert.equal(structure.today.done, false);
   } finally {
     await rm(f.root, { recursive: true, force: true });
@@ -160,10 +160,12 @@ test("四处同口径：当天这节收课后，四处都不再把它当「今�
     );
 
     assert.equal(brief.lesson.id, "D6", "今天的 D5 已学完，lesson 给下一节");
+    assert.equal(brief.lesson.date, "2026-11-25");
     assert.deepEqual(brief.plannedToday.map((item) => [item.id, item.done]), [["D5", true]]);
     assert.deepEqual(cycleDay.lessons.map((item) => [item.id, item.done]), [["D5", true]]);
-    assert.equal(structure.today.lesson, "D5", "「今天上完」文案仍要知道是 D5");
-    assert.equal(structure.today.done, true);
+    assert.equal(structure.today.lesson, "D6");
+    assert.equal(structure.today.date, "2026-11-25");
+    assert.equal(structure.today.done, false);
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }
