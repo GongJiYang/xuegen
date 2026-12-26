@@ -1,9 +1,10 @@
-import type { CSSProperties, JSX } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from "react";
 import { CANVAS_COLORS, type CanvasColor, type CanvasNote, type NoteShape } from "@shared/lesson-canvas.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
 import type { RelatedConcept } from "../../core/canvas/concept-view.js";
+import { dropBelowTopRow, type PlaceRect } from "../../core/canvas/node-tool-place.js";
 import { CanvasRelatedMenu } from "./canvas-related-menu.js";
 
 export interface CanvasNodeToolAnchor {
@@ -46,6 +47,32 @@ export function CanvasNodeTool({
   boxed?: boolean | undefined;
   hidden?: boolean | undefined;
 }): JSX.Element | null {
+  const toolRef = useRef<HTMLDivElement | null>(null);
+  const [dropTop, setDropTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = toolRef.current;
+    if (element === null || boxed || hidden || mode === "page" || node.kind === "root") {
+      setDropTop((previous) => (previous === null ? previous : null));
+      return;
+    }
+    const canvas = element.closest<HTMLElement>(".bear-canvas");
+    if (canvas === null) return;
+    const rect = element.getBoundingClientRect();
+    const width = rect.width > 0 ? rect.width : element.offsetWidth;
+    const height = rect.height > 0 ? rect.height : element.offsetHeight;
+    if (width <= 0 || height <= 0) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    const topRow: PlaceRect[] = [];
+    for (const found of canvas.querySelectorAll<HTMLElement>(".bear-canvas-tools, .bear-canvas-ol-btn")) {
+      const box = found.getBoundingClientRect();
+      if (box.width <= 0 && box.height <= 0) continue;
+      const left = box.left - canvasRect.left;
+      const top = box.top - canvasRect.top;
+      topRow.push({ left, top, right: left + box.width, bottom: top + box.height });
+    }
+    const next = dropBelowTopRow({ anchor, tool: { w: width, h: height }, topRow });
+    setDropTop((previous) => (previous === next ? previous : next));
+  }, [anchor, boxed, hidden, mode, node.kind]);
   if (node.kind === "root") return null;
   const page = mode === "page";
   const groups: JSX.Element[][] = [];
@@ -143,11 +170,16 @@ export function CanvasNodeTool({
   });
   return (
     <div
+      ref={toolRef}
       className="bear-float bear-canvas-float bear-canvas-node-tool"
       style={{
         left: anchor.left,
-        top: anchor.top,
-        ...(boxed ? { transform: "none" } : {}),
+        top: dropTop === null ? anchor.top : dropTop,
+        ...(dropTop !== null
+          ? { transform: "translateX(-50%)" }
+          : boxed
+            ? { transform: "none" }
+            : {}),
         ...(hidden ? { visibility: "hidden", pointerEvents: "none" } : {}),
       }}
     >

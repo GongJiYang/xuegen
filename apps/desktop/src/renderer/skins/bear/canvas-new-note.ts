@@ -12,6 +12,7 @@ export interface CanvasNewNoteOptions {
   viewportRef: RefObject<HTMLDivElement | null>;
   setSelected: (id: string | null) => void;
   setFocusTextarea: (id: string | null) => void;
+  inset?: number | undefined;
 }
 
 export function useCanvasNewNote({
@@ -21,6 +22,7 @@ export function useCanvasNewNote({
   viewportRef,
   setSelected,
   setFocusTextarea,
+  inset = 0,
 }: CanvasNewNoteOptions): (id: string) => void {
   const [pendingReveal, setPendingReveal] = useState<string | null>(null);
   const { get, animateTo } = live;
@@ -33,10 +35,10 @@ export function useCanvasNewNote({
     const viewport = viewportSize(viewportRef.current);
     if (viewport.w <= 0 || viewport.h <= 0) return;
     const rect = { x: point.x, y: point.y, w: size.w, h: size.h };
-    const next = reveal(get(), rect, viewport);
+    const next = reveal(get(), rect, viewport, undefined, inset);
     if (next !== get()) animateTo(next);
     setPendingReveal(null);
-  }, [pendingReveal, positions, sizes, get, animateTo, viewportRef]);
+  }, [pendingReveal, positions, sizes, get, animateTo, viewportRef, inset]);
 
   return useCallback(
     (id: string) => {

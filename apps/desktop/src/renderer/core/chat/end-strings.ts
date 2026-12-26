@@ -16,6 +16,10 @@ export const endStrings = {
   done: "学根补完了，见下面",
   doneHere: "学根补完了",
   failed: "学根中途停了，没补完",
+  barWorking: "学根在后台写小结，可以先去别处",
+  barWaiting: "等你点头：在下面答一句",
+  expand: "展开",
+  collapse: "收起",
   endFailed: (message: string) => `没下成课：${message}`,
   prompt: (lesson: string, heading: string) => `下课了：${lesson}。学习记录骨架已写（${heading}）。请照 course 技能「下课之后」在后台补完：按证据判断勾不勾、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」），最后两三句告诉我结果。`,
 } as const;
