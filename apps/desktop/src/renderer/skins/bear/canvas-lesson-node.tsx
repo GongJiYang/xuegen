@@ -12,6 +12,8 @@ import { CanvasThinkAnswer } from "./canvas-think-answer.js";
 import { NodeFrame } from "./canvas-nodes.js";
 import { CardLinkBadge } from "./canvas-card-link.js";
 import { Markdown } from "./content.js";
+import { InlineText } from "./inline-text.js";
+import { plainMath } from "@shared/math-text.js";
 
 export interface LessonNodeProps {
   canvasId: string;
@@ -84,7 +86,9 @@ function LessonNodeView({
       }
     >
       <div className="bear-lesson">
-        <h3 className="bear-node-title" data-title={card.title}>{card.title}</h3>
+        <h3 className="bear-node-title" data-title={plainMath(card.title)}>
+          <InlineText text={card.title} />
+        </h3>
         {far && (
           <CanvasFarCard
             title={card.title}

@@ -2132,7 +2132,7 @@ describe("CanvasPage 画布讲课", () => {
     const { container } = renderPage("a");
     await screen.findByText("公式");
     const summaries = container.querySelectorAll<HTMLElement>(".bear-lesson-far-summary");
-    expect(Array.from(summaries).map((entry) => entry.textContent)).toEqual(["看 x^2 和 code", "第一句。"]);
+    expect(Array.from(summaries).map((entry) => entry.textContent)).toEqual(["看 x² 和 code", "第一句。"]);
   });
 
   it("hides the far summary at tiny scales", async () => {

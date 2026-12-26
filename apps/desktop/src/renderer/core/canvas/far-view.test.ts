@@ -34,9 +34,10 @@ function progress(status: SectionProgress["status"]): SectionProgress {
 }
 
 describe("far-view", () => {
-  it("strips dollar math markers and backticks into plain text", () => {
-    expect(stripSummaryMarks("把 $x^2$ 和 `code` 讲清")).toBe("把 x^2 和 code 讲清");
+  it("strips dollar math markers and backticks into plain math text", () => {
+    expect(stripSummaryMarks("把 $x^2$ 和 `code` 讲清")).toBe("把 x² 和 code 讲清");
     expect(stripSummaryMarks("$$a+b$$ 与 `c`")).toBe("a+b 与 c");
+    expect(stripSummaryMarks(String.raw`把 $2^{2n}-1$ 讲清`)).toBe("把 2^(2n)-1 讲清");
   });
 
   it("uses summary or falls back to the first sentence of the first paragraph", () => {

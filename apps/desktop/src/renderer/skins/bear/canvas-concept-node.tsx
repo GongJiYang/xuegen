@@ -21,6 +21,8 @@ import { CardLinkBadge } from "./canvas-card-link.js";
 import { CanvasFarCard } from "./canvas-far-card.js";
 import { NodeFrame } from "./canvas-nodes.js";
 import { Markdown } from "./content.js";
+import { InlineText } from "./inline-text.js";
+import { plainMath } from "@shared/math-text.js";
 
 export interface ConceptNodeProps {
   node: CanvasDocNode;
@@ -122,8 +124,8 @@ function ConceptNodeView({
       }
     >
       <div className="bear-concept">
-        <h3 className="bear-node-title bear-concept-title" data-title={title}>
-          {title}
+        <h3 className="bear-node-title bear-concept-title" data-title={plainMath(title)}>
+          <InlineText text={title} />
         </h3>
         {failed ? (
           <div className="bear-concept-missing">

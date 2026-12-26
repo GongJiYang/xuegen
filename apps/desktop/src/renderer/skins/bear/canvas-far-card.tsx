@@ -1,4 +1,5 @@
 import type { JSX } from "react";
+import { plainMath } from "@shared/math-text.js";
 
 export function CanvasFarCard({
   title,
@@ -20,7 +21,7 @@ export function CanvasFarCard({
       {mark !== undefined && <span className="bear-answer-far-mark">{mark}</span>}
       <div
         className="bear-lesson-far-title"
-        data-title={title}
+        data-title={plainMath(title)}
         data-small={titleSmall === true ? "" : undefined}
         style={titleLines > 0 ? { WebkitLineClamp: titleLines } : { display: "none" }}
       />

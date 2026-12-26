@@ -21,7 +21,11 @@ function toHastNodes(segments: UserTextSegment[]): ElementContent[] {
   });
 }
 
-export function userTextHast(text: string): HastRoot {
-  const root: HastRoot = { type: "root", children: toHastNodes(userTextSegments(text)) };
+export function userTextHastFromSegments(segments: UserTextSegment[]): HastRoot {
+  const root: HastRoot = { type: "root", children: toHastNodes(segments) };
   return processor.runSync(root) as HastRoot;
+}
+
+export function userTextHast(text: string): HastRoot {
+  return userTextHastFromSegments(userTextSegments(text));
 }

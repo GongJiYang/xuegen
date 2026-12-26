@@ -105,6 +105,33 @@ describe("CanvasThink", () => {
     expect(container.querySelector(".bear-think-input")).toBeNull();
   });
 
+  it("收起时把问题里的公式排成行内公式", () => {
+    const check = checkOf();
+    const article = articleOf(check);
+    const { container } = render(
+      <CanvasThink article={article} card={cardWith("$P(n)$ 和 $2^{2n}-1$")} />,
+    );
+    const question = container.querySelector(".bear-think-q");
+    expect(question?.querySelectorAll(".katex")).toHaveLength(2);
+    const html = question?.querySelector(".katex-html")?.textContent ?? "";
+    expect(html.match(/P\(n\)/g)).toHaveLength(1);
+    expect(html).not.toContain("^{");
+    expect(question?.textContent).not.toContain("$");
+  });
+
+  it("展开后仍用 Markdown 排公式和强调", () => {
+    const check = checkOf();
+    const article = articleOf(check);
+    const { container } = render(
+      <CanvasThink article={article} card={cardWith("$P(n)$ 和 **0!**")} />,
+    );
+    fireEvent.click(container.querySelector(".bear-think-toggle")!);
+    const full = container.querySelector(".bear-think-full");
+    expect(full?.querySelector(".katex")).not.toBeNull();
+    expect(full?.querySelector("strong")?.textContent).toBe("0!");
+    expect(full?.textContent).not.toContain("**");
+  });
+
   it("点开后出现输入框并聚焦、显示提示", () => {
     const check = checkOf({ hints: ["先看定义"] });
     const article = articleOf(check);
