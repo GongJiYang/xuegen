@@ -162,6 +162,28 @@ describe("useSidebarCollapsed", () => {
       expect(result.current[0]).toBe(false);
     });
 
+    it("Esc 从 input 上按下来时不收，从 textarea 上按下照收", () => {
+      mockMatchMedia(true);
+      const { result } = renderHook(() => useSidebarCollapsed());
+      act(() => result.current[1]());
+      const input = document.createElement("input");
+      const removeInput = (): void => input.remove();
+      document.body.append(input);
+      document.addEventListener("keydown", removeInput);
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      document.removeEventListener("keydown", removeInput);
+      expect(result.current[2]).toBe(true);
+      const textarea = document.createElement("textarea");
+      document.body.append(textarea);
+      act(() => {
+        textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      textarea.remove();
+      expect(result.current[2]).toBe(false);
+    });
+
     it("浮着时窗口拉到 1400 以上就不再浮着", () => {
       const media = mockMatchMedia(true);
       const { result } = renderHook(() => useSidebarCollapsed());

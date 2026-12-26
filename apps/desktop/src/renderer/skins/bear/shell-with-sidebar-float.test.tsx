@@ -6,6 +6,7 @@ import type * as foldersModule from "../../core/nav/folders.js";
 import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { strings } from "../../core/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
@@ -32,9 +33,32 @@ const FOLDER: Folder = {
   ],
 };
 
+const CUSTOM_FOLDER: Folder = {
+  key: "custom:f1",
+  name: "考研",
+  custom: true,
+  today: null,
+  dot: "none",
+  waiting: false,
+  rows: [],
+};
+
+vi.mock("../../core/canvas/use-canvases.js", () => ({
+  useCanvases: () => ({
+    status: "ready",
+    items: [{ id: "c1", title: "画布一", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 0 }],
+    error: null,
+    create: vi.fn(),
+    trash: vi.fn(),
+    restore: vi.fn(),
+    rename: vi.fn(),
+    reload: vi.fn(),
+  }),
+}));
+
 vi.mock("../../core/nav/folders.js", async (importOriginal) => {
   const actual = await importOriginal<typeof foldersModule>();
-  return { ...actual, buildFolders: () => [FOLDER] };
+  return { ...actual, buildFolders: () => [FOLDER, CUSTOM_FOLDER] };
 });
 
 vi.mock("./subject-page.js", () => ({
@@ -195,6 +219,54 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     await userEvent.click(skills.container.querySelector<HTMLButtonElement>(`[title="${navStrings.skills}"]`)!);
     expect(onOpenTool).toHaveBeenCalledWith("skills");
     expect(skills.container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
+  });
+
+  it("新建文件夹输入框按 Esc 只取消输入，侧栏仍开着；再按一次收回", async () => {
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await expand(container);
+    await userEvent.click(container.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.newFolderLabel}"]`)!);
+    const input = container.querySelector<HTMLInputElement>(".bear-side-folder-input");
+    expect(input).not.toBeNull();
+    await userEvent.type(input!, "新科");
+    await userEvent.keyboard("{Escape}");
+    expect(container.querySelector(".bear-side-folder-input")).toBeNull();
+    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
+    await userEvent.keyboard("{Escape}");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
+  });
+
+  it("改文件夹名输入框按 Esc 只取消改名，侧栏仍开着；再按一次收回", async () => {
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await expand(container);
+    const folder = container.querySelector<HTMLElement>('.bear-side-folder[data-key="custom:f1"]')!;
+    await userEvent.click(folder.querySelector<HTMLButtonElement>(`[aria-label="${navStrings.rename}"]`)!);
+    await userEvent.click(folder.querySelector<HTMLButtonElement>(".bear-side-folder-menu button")!);
+    const input = folder.querySelector<HTMLInputElement>(".bear-side-folder-input");
+    expect(input?.value).toBe("考研");
+    await userEvent.keyboard("{Escape}");
+    expect(folder.querySelector(".bear-side-folder-input")).toBeNull();
+    expect(folder.querySelector<HTMLButtonElement>('[title="考研"]')).not.toBeNull();
+    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
+    await userEvent.keyboard("{Escape}");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
+  });
+
+  it("改画布名输入框按 Esc 只取消改名，侧栏仍开着；再按一次收回", async () => {
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await expand(container);
+    const canvas = container.querySelector<HTMLElement>('.bear-side-canvas[data-key="c1"]')!;
+    await userEvent.click(
+      canvas.querySelector<HTMLButtonElement>(`[aria-label="${canvasStrings.moreActions("画布一")}"]`)!,
+    );
+    await userEvent.click(canvas.querySelector<HTMLButtonElement>(".bear-side-folder-menu button")!);
+    const input = canvas.querySelector<HTMLInputElement>(".bear-side-canvas-input");
+    expect(input?.value).toBe("画布一");
+    await userEvent.keyboard("{Escape}");
+    expect(canvas.querySelector(".bear-side-canvas-input")).toBeNull();
+    expect(canvas.querySelector<HTMLButtonElement>('[title="画布一"]')).not.toBeNull();
+    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("open");
+    await userEvent.keyboard("{Escape}");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
   });
 });
 

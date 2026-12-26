@@ -31,6 +31,7 @@ const ESCAPE_BLOCKERS =
 function escapeTaken(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) return true;
   const target = event.target;
+  if (target instanceof HTMLInputElement) return true;
   if (target instanceof Element && target.closest(ESCAPE_BLOCKERS) !== null) return true;
   if (typeof document === "undefined") return false;
   return document.querySelector(ESCAPE_BLOCKERS) !== null;

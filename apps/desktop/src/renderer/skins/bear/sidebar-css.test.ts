@@ -198,28 +198,32 @@ function mediaRule(query: string, selector: string): string {
 }
 
 describe("bear sidebar narrow floating layout (#621)", () => {
-  it("floats the open sidebar at fixed width 248 below 1400", () => {
+  it("floats the open sidebar 260 wide with wide-layout content and edge insets below 1400", () => {
     const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side')
       .replace(/\s+/g, " ");
     expect(body).toContain("position:fixed");
+    expect(body).toContain("box-sizing:border-box");
     expect(body).toContain("left:0");
     expect(body).toContain("top:0");
     expect(body).toContain("bottom:0");
-    const width = /width:(\d+)px/.exec(body);
-    expect(width).not.toBeNull();
-    expect(Number(width?.[1] ?? 0)).toBeGreaterThanOrEqual(248);
+    expect(body).toContain("width:260px");
+    expect(body).toContain("padding-top:22px");
+    expect(body).toContain("padding-right:8px");
+    expect(body).toContain("padding-bottom:22px");
+    expect(body).toContain("padding-left:20px");
     expect(body).toContain("background:var(--shell-bg)");
     expect(body).toContain("box-shadow:var(--shadow-3)");
     expect(body).toContain("border-right:1px solid var(--rule)");
     expect(body).toContain("z-index:35");
   });
 
-  it("leaves 40px for the inset title bar and keeps the toggle where it is", () => {
+  it("leaves 50px top padding for the inset title bar and keeps the toggle inside the float", () => {
     const inset = mediaRule(
       "max-width:1399px",
       '[data-skin="bear"][data-titlebar="inset"] .bear-app[data-side="open"] > .bear-side',
     ).replace(/\s+/g, " ");
-    expect(inset).toContain("top:40px");
+    expect(inset).toContain("top:0");
+    expect(inset).toContain("padding-top:50px");
     const chrome = rule('[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome').replace(/\s+/g, " ");
     expect(chrome).toContain("top:6px");
     expect(chrome).toContain("left:224px");
@@ -237,17 +241,19 @@ describe("bear sidebar narrow floating layout (#621)", () => {
     expect(mediaBlock("max-width:1099px")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
   });
 
-  it("pins the conversation to column 2 and the study slot to column 3, inside the root layer", () => {
+  it("pins the conversation to column 2 and the study slot to column 3 without isolating the root", () => {
     const root = rule(`${PREFIX}.bear-app > .bear-root`).replace(/\s+/g, " ");
     expect(root).toContain("grid-column:2");
-    expect(root).toContain("isolation:isolate");
+    expect(root).not.toContain("isolation");
     const slot = rule(`${PREFIX}.bear-study-slot`).replace(/\s+/g, " ");
     expect(slot).toContain("grid-column:3");
+    const world = rule(`${PREFIX}.bear-canvas-world`).replace(/\s+/g, " ");
+    expect(world).toMatch(/isolation:\s*isolate/);
   });
 
   it("keeps the floating sidebar width fixed with no subjects or a very long name", () => {
     const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side');
-    expect(body).toContain("width:248px");
+    expect(body).toContain("width:260px");
     expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("text-overflow:ellipsis");
     expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("overflow:hidden");
   });

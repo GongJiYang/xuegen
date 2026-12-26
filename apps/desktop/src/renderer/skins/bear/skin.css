@@ -4981,7 +4981,7 @@
 /* 学习栏（pin / 答题栏）出现时把第三列放开：对话卡与学习栏各占一列，中间 12px 缝。 */
 [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }
 [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 420px; }
-[data-skin="bear"] .bear-app > .bear-root { min-width:0; min-height:0; grid-column:2; isolation:isolate; }
+[data-skin="bear"] .bear-app > .bear-root { min-width:0; min-height:0; grid-column:2; }
 [data-skin="bear"] .bear-study-slot { position:relative; display:flex; min-width:0; min-height:0; grid-column:3; }
 [data-skin="bear"] .bear-study-slot[hidden] { display: none; }
 [data-skin="bear"] .bear-study-slot > .bear-study { position:static; flex:1; width:auto; }
@@ -4990,8 +4990,8 @@
   [data-skin="bear"] .bear-app[data-side="collapsed"],
   [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),
   [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 0; }
-  [data-skin="bear"] .bear-app[data-side="open"] > .bear-side { position:fixed; left:0; top:0; bottom:0; width:248px; background:var(--shell-bg); box-shadow:var(--shadow-3); border-right:1px solid var(--rule); z-index:35; }
-  [data-skin="bear"][data-titlebar="inset"] .bear-app[data-side="open"] > .bear-side { top:40px; }
+  [data-skin="bear"] .bear-app[data-side="open"] > .bear-side { position:fixed; box-sizing:border-box; left:0; top:0; bottom:0; width:260px; padding-top:22px; padding-right:8px; padding-bottom:22px; padding-left:20px; background:var(--shell-bg); box-shadow:var(--shadow-3); border-right:1px solid var(--rule); z-index:35; }
+  [data-skin="bear"][data-titlebar="inset"] .bear-app[data-side="open"] > .bear-side { top:0; padding-top:50px; }
 }
 @media (min-width:1100px) and (max-width:1399px) {
   [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),
@@ -6341,7 +6341,7 @@
 [data-skin="bear"] .bear-mat-dlg-foot { flex:none; display:flex; justify-content:flex-end; margin-top:var(--sp-3); padding-top:var(--sp-3); border-top:1px solid var(--rule); }
 [data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column:has(.bear-canvas) { max-width: none; }
 [data-skin="bear"] .bear-col:not(.bear-col--plan) > .bear-column:has(.bear-canvas) > .bear-thread-wrap { max-width: none; }
-[data-skin="bear"] .bear-canvas-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+[data-skin="bear"] .bear-canvas-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; }
 [data-skin="bear"] .bear-canvas[data-warm] .bear-canvas-world,
 [data-skin="bear"] .bear-canvas[data-moving] .bear-canvas-world { will-change: transform; }
 [data-skin="bear"] .bear-canvas-edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
