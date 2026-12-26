@@ -1,4 +1,5 @@
-import { decodeEscapes, plainMath } from "../../shared/math-text.js";
+import { userTextSegments } from "../../shared/math-segments.js";
+import { TITLE_SYMBOLS, decodeEscapes, plainMath } from "../../shared/math-text.js";
 
 const TEXT_TTT_OPEN = "\\texttt{";
 const ESCAPED_CHARS = new Set(["{", "}", "$", "_"]);
@@ -264,10 +265,29 @@ export function normalizeMathParagraphs(paragraphs: readonly string[]): string[]
   return paragraphs.flatMap((paragraph) => convertMath(paragraph, true));
 }
 
+function cleanTitleText(text: string): string {
+  let out = text.replace(/\\\(|\\\)|\\\[|\\\]/g, "");
+  let previous = "";
+  while (previous !== out) {
+    previous = out;
+    out = out.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2");
+  }
+  out = out.replace(/\\([A-Za-z]+)/g, (_, name: string) => TITLE_SYMBOLS[name] ?? "");
+  out = out.replace(/\\[ ,;:!]/g, "");
+  out = out.replace(/[{}]/g, "");
+  return out;
+}
+
 export function cleanCardTitle(title: string): string {
   const decoded = decodeEscapes(title);
-  const cleaned = decoded.replace(/\$\$?/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
-  let out = cleaned === "" ? "" : plainMath(`$${cleaned}$`);
+  const segments = userTextSegments(decoded);
+  let out = segments
+    .map((segment) => {
+      if (segment.kind === "text") return cleanTitleText(segment.value);
+      const delimiter = segment.display ? "$$" : "$";
+      return plainMath(`${delimiter}${segment.value}${delimiter}`);
+    })
+    .join("");
   out = out.replace(/√\s+/g, "√");
   out = out.replace(/\s+/g, " ").trim();
   return out === "" ? title.trim() : out;
