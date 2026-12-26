@@ -4981,10 +4981,18 @@
 /* 学习栏（pin / 答题栏）出现时把第三列放开：对话卡与学习栏各占一列，中间 12px 缝。 */
 [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }
 [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 420px; }
-[data-skin="bear"] .bear-app > .bear-root { min-width:0; min-height:0; }
-[data-skin="bear"] .bear-study-slot { position:relative; display:flex; min-width:0; min-height:0; }
+[data-skin="bear"] .bear-app > .bear-root { min-width:0; min-height:0; grid-column:2; isolation:isolate; }
+[data-skin="bear"] .bear-study-slot { position:relative; display:flex; min-width:0; min-height:0; grid-column:3; }
 [data-skin="bear"] .bear-study-slot[hidden] { display: none; }
 [data-skin="bear"] .bear-study-slot > .bear-study { position:static; flex:1; width:auto; }
+@media (max-width:1399px) {
+  [data-skin="bear"] .bear-app,
+  [data-skin="bear"] .bear-app[data-side="collapsed"],
+  [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),
+  [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 0; }
+  [data-skin="bear"] .bear-app[data-side="open"] > .bear-side { position:fixed; left:0; top:0; bottom:0; width:248px; background:var(--shell-bg); box-shadow:var(--shadow-3); border-right:1px solid var(--rule); z-index:35; }
+  [data-skin="bear"][data-titlebar="inset"] .bear-app[data-side="open"] > .bear-side { top:40px; }
+}
 @media (min-width:1100px) and (max-width:1399px) {
   [data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),
   [data-skin="bear"] .bear-app[data-side="collapsed"]:has(.bear-study-slot > .bear-study) { grid-template-columns:52px minmax(0,1fr) 360px; }

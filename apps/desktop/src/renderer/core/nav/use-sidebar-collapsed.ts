@@ -25,8 +25,24 @@ function isNarrow(): boolean {
   return window.matchMedia(NARROW_QUERY).matches;
 }
 
+const ESCAPE_BLOCKERS =
+  "[role='dialog'], [role='menu'], [role='listbox'], dialog[open], .bear-menu, .bear-pop, .bear-side-folder-menu, input.bear-side-search";
+
+function escapeTaken(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) return true;
+  const target = event.target;
+  if (target instanceof Element && target.closest(ESCAPE_BLOCKERS) !== null) return true;
+  if (typeof document === "undefined") return false;
+  return document.querySelector(ESCAPE_BLOCKERS) !== null;
+}
+
 /** 侧栏的收起状态：本地记住，⌘B 切换；窄窗默认收起，点 ◧ / ⌘B 可临时展开，不记住。 */
-export function useSidebarCollapsed(): [collapsed: boolean, toggle: () => void] {
+export function useSidebarCollapsed(): [
+  collapsed: boolean,
+  toggle: () => void,
+  floating: boolean,
+  collapse: () => void,
+] {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [narrow, setNarrow] = useState(isNarrow);
   // Narrow windows are only collapsed by default, not locked; a temporary open
@@ -58,6 +74,10 @@ export function useSidebarCollapsed(): [collapsed: boolean, toggle: () => void] 
     });
   }, []);
 
+  const collapse = useCallback((): void => {
+    if (narrowRef.current) setNarrowOpen(false);
+  }, []);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (!event.metaKey && !event.ctrlKey) return;
@@ -70,5 +90,19 @@ export function useSidebarCollapsed(): [collapsed: boolean, toggle: () => void] 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggle]);
 
-  return [narrow ? !narrowOpen : collapsed, toggle];
+  const showing = narrow ? !narrowOpen : collapsed;
+  const floating = narrow && narrowOpen;
+
+  useEffect(() => {
+    if (!floating) return;
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key !== "Escape") return;
+      if (escapeTaken(event)) return;
+      collapse();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [floating, collapse]);
+
+  return [showing, toggle, floating, collapse];
 }

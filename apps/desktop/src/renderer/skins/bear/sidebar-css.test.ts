@@ -169,6 +169,90 @@ describe("bear sidebar layout in CSS", () => {
   });
 });
 
+
+function mediaBlock(query: string): string {
+  const head = `@media (${query}) {`;
+  const start = CSS.indexOf(head);
+  expect(start, `no media block ${head}`).toBeGreaterThan(-1);
+  let depth = 0;
+  for (let i = start + head.length - 1; i < CSS.length; i += 1) {
+    const ch = CSS[i];
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return CSS.slice(start, i + 1);
+    }
+  }
+  throw new Error(`unclosed media block ${head}`);
+}
+
+function mediaRule(query: string, selector: string): string {
+  const block = mediaBlock(query);
+  const head = `\n  ${selector} {`;
+  const start = block.indexOf(head);
+  expect(start, `no rule ${selector} in @media ${query}`).toBeGreaterThan(-1);
+  const bodyStart = start + head.length;
+  const end = block.indexOf("}", bodyStart);
+  expect(end, `rule ${selector} has no closing brace`).toBeGreaterThan(-1);
+  return block.slice(bodyStart, end);
+}
+
+describe("bear sidebar narrow floating layout (#621)", () => {
+  it("floats the open sidebar at fixed width 248 below 1400", () => {
+    const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side')
+      .replace(/\s+/g, " ");
+    expect(body).toContain("position:fixed");
+    expect(body).toContain("left:0");
+    expect(body).toContain("top:0");
+    expect(body).toContain("bottom:0");
+    const width = /width:(\d+)px/.exec(body);
+    expect(width).not.toBeNull();
+    expect(Number(width?.[1] ?? 0)).toBeGreaterThanOrEqual(248);
+    expect(body).toContain("background:var(--shell-bg)");
+    expect(body).toContain("box-shadow:var(--shadow-3)");
+    expect(body).toContain("border-right:1px solid var(--rule)");
+    expect(body).toContain("z-index:35");
+  });
+
+  it("leaves 40px for the inset title bar and keeps the toggle where it is", () => {
+    const inset = mediaRule(
+      "max-width:1399px",
+      '[data-skin="bear"][data-titlebar="inset"] .bear-app[data-side="open"] > .bear-side',
+    ).replace(/\s+/g, " ");
+    expect(inset).toContain("top:40px");
+    const chrome = rule('[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome').replace(/\s+/g, " ");
+    expect(chrome).toContain("top:6px");
+    expect(chrome).toContain("left:224px");
+  });
+
+  it("keeps 52px for the first column before 1400 and the study column as before", () => {
+    const narrow = mediaBlock("max-width:1399px");
+    expect(narrow).toContain(
+      '[data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),',
+    );
+    expect(narrow).toContain("grid-template-columns:52px minmax(0,1fr) 0");
+    expect(mediaBlock("min-width:1100px) and (max-width:1399px")).toContain(
+      "grid-template-columns:52px minmax(0,1fr) 360px",
+    );
+    expect(mediaBlock("max-width:1099px")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
+  });
+
+  it("pins the conversation to column 2 and the study slot to column 3, inside the root layer", () => {
+    const root = rule(`${PREFIX}.bear-app > .bear-root`).replace(/\s+/g, " ");
+    expect(root).toContain("grid-column:2");
+    expect(root).toContain("isolation:isolate");
+    const slot = rule(`${PREFIX}.bear-study-slot`).replace(/\s+/g, " ");
+    expect(slot).toContain("grid-column:3");
+  });
+
+  it("keeps the floating sidebar width fixed with no subjects or a very long name", () => {
+    const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side');
+    expect(body).toContain("width:248px");
+    expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("text-overflow:ellipsis");
+    expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("overflow:hidden");
+  });
+});
+
 /**
  * #196 返修：待答与「今天有课」是两种标记。原来的 `.bear-side-dot` 只给「今天
  * 有课」，返修时又加过一条同名规则（7px），两个点长得一样；现在待答用小标签，
