@@ -1,12 +1,11 @@
 import { useContext, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { useCourseSlug } from "../../core/lesson-article/course-context.js";
-import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
-import { layoutScroll, SCROLL } from "../../core/lesson-canvas/layout-scroll.js";
+import { layoutScroll } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { CanvasOutline } from "./canvas-outline.js";
 import { nodeArticleFor, useCardArticles, useStableNodes, visibleCards } from "./canvas-node-scope.js";
@@ -18,12 +17,14 @@ import { ArticleStack } from "./article-stack.js";
 import { CanvasAskDock } from "./canvas-ask-dock.js";
 import { CanvasComposerNote } from "./composer-note.js";
 import { useCanvasComposerBox } from "./canvas-composer-box.js";
-import { CanvasEndContext } from "./canvas-end-context.js";
+import { CanvasEndBarLayer, CanvasEndWideLayer } from "./canvas-end-layer.js";
 import { useCanvasAttach } from "./canvas-view-attach.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasToolsLayer } from "./canvas-tools-layer.js";
 import { useCanvasNewNote } from "./canvas-new-note.js";
+import { useCanvasEndBar } from "./canvas-end-bar.js";
+import { CanvasWritingSlot } from "./canvas-writing-slot.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
 import { useCanvasOutlineRoom, useFirstCardFit } from "./canvas-view-room.js";
@@ -35,13 +36,7 @@ import {
   useCanvasSizing,
   useCanvasWheel,
 } from "./canvas-view-hooks.js";
-import {
-  CARD_WIDTH,
-  CanvasNodeContent,
-  NodeSlot,
-  nodeWidth,
-  parseOpenKey,
-} from "./canvas-view-parts.js";
+import { CanvasNodeContent, NodeSlot, nodeWidth, parseOpenKey } from "./canvas-view-parts.js";
 
 export function CanvasView({
   article,
@@ -63,6 +58,10 @@ export function CanvasView({
   const hasCanvas = article.view !== null && article.view.current !== null;
   const { room, outlineOpen, toggleOutline, closeOutline } = useCanvasOutlineRoom(viewportRef, hasCanvas);
   const composerBox = useCanvasComposerBox(viewportRef, room.narrow, room.inset, room.tight);
+  const ending = article.layout.ending;
+  const narrowEnding = room.narrow && ending !== null;
+  const endBar = useCanvasEndBar(ending?.id ?? null, narrowEnding);
+  const [endOverlay, setEndOverlay] = useState<HTMLDivElement | null>(null);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
@@ -112,6 +111,7 @@ export function CanvasView({
     live, positions,
     dispatch: store.dispatch, stack: article.stack,
     selected, setSelected,
+    onBlankClick: narrowEnding ? endBar.close : undefined,
   });
   useCanvasLinkDrag({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
@@ -163,11 +163,22 @@ export function CanvasView({
 
   return (
     <ArticleContext.Provider value={article}>
+      {narrowEnding && ending !== null && (
+        <CanvasEndBarLayer
+          ending={ending}
+          renderMessage={renderMessage}
+          open={endBar.open}
+          setOpen={endBar.setOpen}
+          overlay={endOverlay}
+          composerTop={composerBox?.top ?? null}
+        />
+      )}
       <div
         className="bear-canvas"
         ref={attachViewport}
         tabIndex={-1}
         data-narrow={room.narrow ? "" : undefined}
+        data-end-bar={narrowEnding ? "" : undefined}
         data-outline-tight={room.tight ? "" : undefined}
         data-panning={pointer.panning ? "" : undefined}
         onPointerDown={pointer.onPointerDown}
@@ -213,25 +224,7 @@ export function CanvasView({
             );
           })}
           {article.writing && writingPoint !== undefined && (
-            <div
-              className="bear-canvas-slot"
-              style={{
-                left: writingPoint.x,
-                top: writingPoint.y + (writingSize?.h ?? 0) + SCROLL.gapY,
-                width: CARD_WIDTH,
-              }}
-            >
-              <section className="bear-node" data-kind="card" data-writing="">
-                <header className="bear-node-head">
-                  {articleStrings.cardLabel((lastCard?.card.n ?? 0) + 1)}
-                  <span className="bear-spin" aria-hidden="true" />
-                  {canvasStrings.writing}
-                </header>
-                <div className="bear-node-sk" />
-                <div className="bear-node-sk" />
-                <div className="bear-node-sk" data-short="" />
-              </section>
-            </div>
+            <CanvasWritingSlot point={writingPoint} size={writingSize?.h ?? 0} cardN={(lastCard?.card.n ?? 0) + 1} />
           )}
         </div>
         <CanvasOutline
@@ -249,8 +242,8 @@ export function CanvasView({
           narrow={room.narrow}
           onClose={closeOutline}
         />
-        <CanvasComposerNote streaming={ask?.streaming === true} waiting={waiting !== null} cardN={article.focusN ?? article.view.current.card.n} endCard={article.layout.ending !== null} />
-        <CanvasAskDock renderMessage={renderMessage} ending={article.layout.ending !== null} composer={composerBox} />
+        <CanvasComposerNote streaming={ask?.streaming === true} waiting={waiting !== null} cardN={article.focusN ?? article.view.current.card.n} endCard={ending !== null} />
+        <CanvasAskDock renderMessage={renderMessage} ending={ending !== null} endingOpen={endBar.open} composer={composerBox} />
         <div className="bear-canvas-tools">
           <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing || held} onClick={article.next}>
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
@@ -291,10 +284,13 @@ export function CanvasView({
         {article.layout.failure !== null && (
           <div className="bear-canvas-failure bear-card bear-card--sm">{renderMessage(article.layout.failure, false)}</div>
         )}
-        {article.layout.ending !== null && (
-          <CanvasEndContext.Provider value={renderMessage}>
-            <div className="bear-canvas-ending" style={composerBox === null ? undefined : { maxHeight: composerBox.top - 72 }}>{renderMessage(article.layout.ending, false)}</div>
-          </CanvasEndContext.Provider>
+        {narrowEnding && <div className="bear-canvas-end-host" ref={setEndOverlay} style={{ display: "contents" }} />}
+        {!narrowEnding && ending !== null && (
+          <CanvasEndWideLayer
+            ending={ending}
+            renderMessage={renderMessage}
+            composerTop={composerBox?.top ?? null}
+          />
         )}
         <ArticleStack article={article} course={course} />
       </div>

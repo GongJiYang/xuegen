@@ -1,61 +1,25 @@
-import { useContext, useRef, useState, type ReactElement } from "react";
-import { motion, useReducedMotion, type Transition } from "motion/react";
+import { useContext, useEffect, useRef, useState, type ReactElement } from "react";
+import { createPortal } from "react-dom";
 import type { ChatMessage } from "@shared/protocol.js";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
-import { articleEndSummary } from "../../core/lesson-article/end-summary.js";
 import { endArticle } from "../../core/lesson-article/strings.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { aheadText } from "../../core/chat/lesson-actions.js";
-import { textMessage } from "../../core/chat/text-message.js";
 import { endStrings } from "../../core/chat/end-strings.js";
 import { endCardOf } from "../../core/chat/end-results.js";
+import { hasSeenEnd, markEndSeen } from "../../core/chat/end-seen.js";
 import { NextLessonContext } from "../../core/course-compact/next-lesson-context.js";
 import { strings } from "../../core/strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
-import { CanvasEndContext } from "./canvas-end-context.js";
-import { DUR, EASE_EM } from "./motion-tokens.js";
+import { CanvasEndBarContext, CanvasEndContext } from "./canvas-end-context.js";
+import { EndCardContent } from "./end-card-content.js";
 
-const SEG_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
-const TIP_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
-
-function Seg({
-  name,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  name: string;
-  label: string;
-  options: readonly string[];
-  value: string | null;
-  onChange: (value: string) => void;
-}): ReactElement {
-  const reduceMotion = useReducedMotion() === true;
-  return (
-    <span className="bear-end-seg" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="radio"
-          aria-checked={value === option}
-          className="bear-end-seg-btn"
-          onClick={() => onChange(option)}
-        >
-          {value === option && (
-            <motion.span
-              className="bear-end-seg-pill"
-              layoutId={`bear-end-seg-${name}`}
-              transition={reduceMotion ? { duration: 0 } : SEG_TRANSITION}
-            />
-          )}
-          <span className="bear-end-seg-text">{option}</span>
-        </button>
-      ))}
-    </span>
-  );
+function statusText(phase: "working" | "waiting" | "failed" | "done"): string {
+  if (phase === "working") return `◌ ${endStrings.barWorking}`;
+  if (phase === "waiting") return endStrings.barWaiting;
+  if (phase === "failed") return endStrings.failed;
+  return `✓ ${endStrings.doneHere}`;
 }
 
 export function EndCard({ message, body }: { message: ChatMessage; body: string }): ReactElement {
@@ -63,27 +27,35 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const article = useContext(ArticleContext);
   const nextLesson = useContext(NextLessonContext);
   const canvasRender = useContext(CanvasEndContext);
+  const endBar = useContext(CanvasEndBarContext);
   const inCanvas = canvasRender !== null;
+  const inBar = endBar !== null;
   const [amount, setAmount] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const [aheadSent, setAheadSent] = useState(false);
   const aheadLock = useRef(false);
-  const reduceMotion = useReducedMotion() === true;
+  const handledDone = useRef<string | null>(null);
   const messages = scope?.messages ?? [];
   const found = messages.findIndex((entry) => entry.id === message.id);
   const view = endCardOf(body, messages, found === -1 ? messages.length : found, scope?.streaming === true);
   const next = view.phase === "done" && nextLesson !== undefined ? nextLesson : view.next;
   const aheadLesson = inCanvas && view.phase === "done" && nextLesson !== undefined && nextLesson !== null ? nextLesson : null;
   const report = inCanvas && view.phase === "done" && view.report !== null ? view.report : null;
+  const barSetOpen = endBar?.setOpen;
+  useEffect(() => {
+    if (!inBar || barSetOpen === undefined || view.phase !== "done") return;
+    if (handledDone.current === message.id) return;
+    handledDone.current = message.id;
+    if (hasSeenEnd(message.id)) return;
+    markEndSeen(message.id);
+    barSetOpen(true);
+  }, [inBar, barSetOpen, view.phase, message.id]);
   const goAhead = (): void => {
     if (aheadLock.current || aheadLesson === null || scope === null) return;
     aheadLock.current = true;
     setAheadSent(true);
     scope.send(aheadText(aheadLesson.id));
   };
-  const summary = article === null ? null : articleEndSummary(article);
-  const checksText =
-    summary === null ? "" : endArticle.checks(summary.checks, summary.asks);
   const undo = (): void => scope?.send(withActionMarker(strings.lesson.undoClosePrompt, "undo-close"));
   const sendFeedback = (nextAmount: string | null, nextLevel: string | null): void => {
     setAmount(nextAmount);
@@ -97,7 +69,75 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       }),
     );
   };
-
+  const content = (
+    <EndCardContent
+      view={view}
+      next={next}
+      report={report}
+      canvasRender={canvasRender}
+      article={article}
+      messages={messages}
+      amount={amount}
+      level={level}
+      onAmount={(value) => sendFeedback(value, level)}
+      onLevel={(value) => sendFeedback(amount, value)}
+      aheadLesson={aheadLesson}
+      aheadSent={aheadSent}
+      onAhead={goAhead}
+    />
+  );
+  if (endBar !== null) {
+    const open = endBar.open;
+    return (
+      <>
+        <section className="bear-end-card bear-end-bar" data-open={open ? "" : undefined}>
+          <b className="bear-end-bar-title">{endStrings.title(view.lesson)}</b>
+          <span
+            className="bear-end-bar-status"
+            data-run={view.phase === "working" ? "" : undefined}
+            data-wait={view.phase === "waiting" ? "" : undefined}
+            data-ok={view.phase === "done" ? "" : undefined}
+          >
+            {statusText(view.phase)}
+          </span>
+          <button type="button" className="bear-btn bear-btn-ghost" onClick={undo}>
+            {endStrings.undo}
+          </button>
+          {!open && aheadLesson !== null && (
+            <button
+              type="button"
+              className="bear-btn bear-btn-primary bear-btn--md bear-end-ahead"
+              disabled={aheadSent}
+              onClick={goAhead}
+            >
+              {compactStrings.ahead(aheadLesson.id)}
+            </button>
+          )}
+          <button
+            type="button"
+            className="bear-btn bear-btn-ghost bear-end-bar-toggle"
+            aria-expanded={open}
+            aria-label={open ? endStrings.collapse : endStrings.expand}
+            onClick={() => endBar.setOpen(!open)}
+          >
+            <span>{open ? endStrings.collapse : endStrings.expand}</span>
+            <span aria-hidden="true">{open ? "⌃" : "⌄"}</span>
+          </button>
+        </section>
+        {open &&
+          endBar.overlay !== null &&
+          createPortal(
+            <div
+              className="bear-canvas-ending"
+              style={endBar.composerTop === null ? undefined : { maxHeight: endBar.composerTop - 64 }}
+            >
+              <section className="bear-end-card bear-card">{content}</section>
+            </div>,
+            endBar.overlay,
+          )}
+      </>
+    );
+  }
   return (
     <section className="bear-end-card bear-card">
       <header>
@@ -107,87 +147,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
           {endStrings.undo}
         </button>
       </header>
-      {view.time !== null && (
-        <p className="bear-end-row" data-ok="">
-          ✓ {view.phase === "done" ? endStrings.recordedDone(view.time) : endStrings.recorded(view.time)}
-        </p>
-      )}
-      {next !== null && (
-        <p className="bear-end-row" data-ok="">
-          ✓ {endStrings.next(next.id, next.date)}
-        </p>
-      )}
-      <p
-        className="bear-end-row"
-        data-run={view.phase === "working" ? "" : undefined}
-        data-wait={view.phase === "waiting" ? "" : undefined}
-        data-ok={view.phase === "done" ? "" : undefined}
-      >
-        {view.phase === "working" && `◌ ${endStrings.working}`}
-        {view.phase === "waiting" && endStrings.waiting}
-        {view.phase === "failed" && endStrings.failed}
-        {view.phase === "done" && `✓ ${report !== null ? endStrings.doneHere : endStrings.done}`}
-      </p>
-      {report !== null && canvasRender !== null && (
-        <div className="bear-end-report">
-          <AskContext.Provider value={null}>
-            {canvasRender(textMessage("canvas-end-report", report, messages), false)}
-          </AskContext.Provider>
-        </div>
-      )}
-      {summary !== null && (
-        <>
-          <p className="bear-end-row">
-            {endArticle.cards(summary.cards, summary.reviewed, summary.doubts, summary.fixed)}
-          </p>
-          {checksText !== "" && <p className="bear-end-row">{checksText}</p>}
-          {view.phase === "done" && (
-            <>
-              <div className="bear-end-feedback">
-                <span>{endArticle.amount}</span>
-                <Seg
-                  name="amount"
-                  label={endArticle.amount}
-                  options={endArticle.amounts}
-                  value={amount}
-                  onChange={(next) => sendFeedback(next, level)}
-                />
-                <span>{endArticle.difficulty}</span>
-                <Seg
-                  name="level"
-                  label={endArticle.difficulty}
-                  options={endArticle.levels}
-                  value={level}
-                  onChange={(next) => sendFeedback(amount, next)}
-                />
-              </div>
-              {amount !== null && level !== null && (
-                <motion.p
-                  className="bear-end-tip"
-                  initial={reduceMotion ? false : { y: 8, opacity: 0 }}
-                  animate={{
-                    y: 0,
-                    opacity: 1,
-                    transition: reduceMotion ? { duration: 0 } : TIP_TRANSITION,
-                  }}
-                >
-                  {endArticle.tip}
-                </motion.p>
-              )}
-            </>
-          )}
-        </>
-      )}
-      {aheadLesson !== null && (
-        <button
-          type="button"
-          className="bear-btn bear-btn-primary bear-btn--md bear-end-ahead"
-          disabled={aheadSent}
-          onClick={goAhead}
-        >
-          {compactStrings.ahead(aheadLesson.id)}
-        </button>
-      )}
+      {content}
     </section>
   );
 }
