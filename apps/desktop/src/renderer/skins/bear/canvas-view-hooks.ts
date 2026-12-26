@@ -71,24 +71,28 @@ export function useCanvasWheel(
   viewportRef: RefObject<HTMLDivElement | null>,
   live: LiveView,
   minScale = SCALE_MIN,
-  withComposer = false,
+  withColumn = false,
 ): void {
   const { get, set } = live;
   const memory = useRef<WheelOwnerMemory>({ owner: null, time: null });
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null) return;
-    const composer = withComposer
-      ? element.closest<HTMLElement>(".bear-column")?.querySelector<HTMLElement>(".bear-composer") ?? null
-      : null;
+    const column = withColumn ? element.closest<HTMLElement>(".bear-column") : null;
+    const host = column ?? element;
     memory.current = { owner: null, time: null };
     const onWheel = (event: WheelEvent): void => {
-      const root = event.currentTarget;
-      if (!(root instanceof HTMLElement) || !(event.target instanceof Element)) return;
-      if (!root.contains(event.target)) return;
+      if (!(event.target instanceof Element)) return;
+      const target = event.target;
+      const region = column === null
+        ? element.contains(target) ? element : null
+        : target.closest<HTMLElement>(".bear-canvas, .bear-composer, .bear-term-pop");
+      if (region === null) return;
+      const root = region.classList.contains("bear-term-pop") ? region.parentElement : region;
+      if (root === null) return;
       const owner = wheelOwner(
         memory.current,
-        event.target,
+        target,
         root,
         event.deltaX,
         event.deltaY,
@@ -107,13 +111,9 @@ export function useCanvasWheel(
       }
       set(panBy(get(), -event.deltaX, -event.deltaY));
     };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    composer?.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      element.removeEventListener("wheel", onWheel);
-      composer?.removeEventListener("wheel", onWheel);
-    };
-  }, [viewportRef, get, set, minScale, withComposer]);
+    host.addEventListener("wheel", onWheel, { passive: false });
+    return () => host.removeEventListener("wheel", onWheel);
+  }, [viewportRef, get, set, minScale, withColumn]);
 }
 
 function nFromCardId(id: string): number | null {

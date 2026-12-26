@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createRef, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
@@ -21,6 +21,9 @@ import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { strings } from "../../core/strings.js";
 import { Composer } from "./composer.js";
+import { TermIndexContext } from "../../core/terms/context.js";
+import type { TermIndex } from "../../core/terms/term-index.js";
+import { TermPopover } from "./term-popover.js";
 import type { ComposerProps } from "../contract.js";
 
 const h = vi.hoisted(() => ({
@@ -250,6 +253,82 @@ async function flushPaint(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
+}
+
+const TERM_INDEX: TermIndex = {
+  byKey: new Map([
+    [
+      "全称例示",
+      {
+        key: "全称例示",
+        term: "全称例示",
+        en: null,
+        definition: "从全称命题推出一个实例。",
+        page: "全称例示",
+        path: "/wiki/discrete/全称例示.md",
+        subjectId: "discrete",
+        subjectTitle: "离散数学",
+        lesson: "D5",
+        date: "2026-11-17",
+      },
+    ],
+  ]),
+  keys: ["全称例示"],
+};
+
+function composerProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
+  return {
+    streaming: false,
+    disabled: false,
+    onSend: vi.fn(),
+    onStop: vi.fn(() => null),
+    onRetract: vi.fn(() => null),
+    restoreDraft: null,
+    onRestoreDraftTaken: vi.fn(),
+    commandsOpen: false,
+    commandGroups: [],
+    commands: [],
+    selectedCommand: 0,
+    onSelectCommand: vi.fn(),
+    onRunCommand: vi.fn(),
+    onCloseCommands: vi.fn(),
+    onInput: vi.fn(),
+    focusRequest: 0,
+    lessonActions: [],
+    ...overrides,
+  };
+}
+
+async function sleep(ms: number): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+function renderCanvasWithTerm(article: ArticleState) {
+  const pane = createRef<HTMLDivElement>();
+  return render(
+    <TermIndexContext.Provider value={TERM_INDEX}>
+      <div className="bear-column">
+        <div className="bear-pane" ref={pane}>
+          <CanvasView article={article} renderMessage={() => null} />
+          <TermPopover pane={pane} />
+        </div>
+        <Composer {...composerProps()} />
+      </div>
+    </TermIndexContext.Provider>,
+  );
+}
+
+function appendTerm(container: HTMLElement): HTMLElement {
+  const body = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-body')!;
+  const term = document.createElement("span");
+  term.className = "xg-term";
+  term.dataset.term = "全称例示";
+  term.tabIndex = 0;
+  term.textContent = "全称例示";
+  body.appendChild(term);
+  return term;
 }
 
 function failureMessage(): ChatMessage {
@@ -1706,6 +1785,31 @@ describe("CanvasView 滚轮归属", () => {
     expect(menuWorld.style.transform).toBe(menuBefore);
   });
 
+  it("上课画布：输入框整个换掉重建后再滚，画布仍动", async () => {
+    const article = articleOf([1], 1);
+    const view = render(
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+        <Composer key="first" {...composerProps()} />
+      </div>,
+    );
+    const world = view.container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const oldComposer = view.container.querySelector<HTMLElement>(".bear-composer")!;
+    view.rerender(
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+        <Composer key="second" {...composerProps()} />
+      </div>,
+    );
+    const newComposer = view.container.querySelector<HTMLElement>(".bear-composer")!;
+    expect(newComposer).not.toBe(oldComposer);
+    const before = world.style.transform;
+    const event = wheelOn(newComposer, { deltaY: 60 }, 1000);
+    await flushPaint();
+    expect(event.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+  });
+
   it("上课画布卸载后再滚不报错也不拦截", () => {
     const article = articleOf([1], 1);
     const props: ComposerProps = {
@@ -1740,6 +1844,71 @@ describe("CanvasView 滚轮归属", () => {
     const onComposer = wheelOn(composer, { deltaY: 60 });
     expect(onCanvas.defaultPrevented).toBe(false);
     expect(onComposer.defaultPrevented).toBe(false);
+  });
+});
+
+describe("CanvasView 术语小卡滚轮", () => {
+  it("鼠标落在 .bear-term-pop 里滚 → 画布动，小卡收起", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvasWithTerm(article);
+    const term = appendTerm(container);
+    fireEvent.mouseOver(term);
+    await sleep(310);
+    const pop = container.querySelector<HTMLElement>(".bear-term-pop")!;
+    expect(pop).not.toBeNull();
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    const event = wheelOn(pop, { deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+    await flushPaint();
+    expect(event.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    expect(container.querySelector(".bear-term-pop")).toBeNull();
+  });
+
+  it("小卡点开固定后，在画布正文上滚 → 小卡收起", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvasWithTerm(article);
+    const term = appendTerm(container);
+    fireEvent.click(term);
+    expect(container.querySelector(".bear-term-pop")).not.toBeNull();
+    const body = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-body')!;
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    const event = wheelOn(body, { deltaY: 60 }, 2000);
+    await flushPaint();
+    expect(event.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    expect(container.querySelector(".bear-term-pop")).toBeNull();
+  });
+
+  it("鼠标刚到术语上、还没弹出就滚 → 300ms 后也不弹", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvasWithTerm(article);
+    const term = appendTerm(container);
+    fireEvent.mouseOver(term);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const event = wheelOn(canvas, { deltaY: 60 }, 3000);
+    expect(event.defaultPrevented).toBe(true);
+    await sleep(350);
+    expect(container.querySelector(".bear-term-pop")).toBeNull();
+  });
+
+  it("小卡内容能滚 → 滚小卡，画布不动，小卡不收", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvasWithTerm(article);
+    const term = appendTerm(container);
+    fireEvent.click(term);
+    const pop = container.querySelector<HTMLElement>(".bear-term-pop")!;
+    pop.style.overflowY = "auto";
+    Object.defineProperty(pop, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(pop, "clientHeight", { value: 200, configurable: true });
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    const event = wheelOn(pop, { deltaY: 60 }, 4000);
+    await flushPaint();
+    expect(event.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(before);
+    expect(container.querySelector(".bear-term-pop")).not.toBeNull();
   });
 });
 

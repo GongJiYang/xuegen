@@ -20,8 +20,8 @@ export function scrollOwner(
     const overflow = horizontal ? style.overflowX : style.overflowY;
     if (scrolls(overflow) || scrolls(style.overflow)) {
       const overflows = horizontal
-        ? node.scrollWidth > node.clientWidth
-        : node.scrollHeight > node.clientHeight;
+        ? node.scrollWidth - node.clientWidth >= 2
+        : node.scrollHeight - node.clientHeight >= 2;
       if (overflows) return node;
     }
     node = node.parentElement;
