@@ -1,14 +1,16 @@
-import { useContext, useEffect, useRef, useState, type ReactElement } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { ChatMessage } from "@shared/protocol.js";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { endArticle } from "../../core/lesson-article/strings.js";
 import { AskContext } from "../../core/chat/ask-context.js";
+import { waitingAsk } from "../../core/chat/ask.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { aheadText } from "../../core/chat/lesson-actions.js";
-import { endStrings } from "../../core/chat/end-strings.js";
+import { endPromptFields, endStrings } from "../../core/chat/end-strings.js";
 import { endCardOf } from "../../core/chat/end-results.js";
-import { hasSeenEnd, markEndSeen } from "../../core/chat/end-seen.js";
+import { endingMaxHeight } from "../../core/lesson-canvas/ending-height.js";
+import { closeFinishOrdinal, endSeenKey, hasSeenEnd, markEndSeen } from "../../core/chat/end-seen.js";
 import { NextLessonContext } from "../../core/course-compact/next-lesson-context.js";
 import { strings } from "../../core/strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
@@ -42,14 +44,29 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const aheadLesson = inCanvas && view.phase === "done" && nextLesson !== undefined && nextLesson !== null ? nextLesson : null;
   const report = inCanvas && view.phase === "done" && view.report !== null ? view.report : null;
   const barSetOpen = endBar?.setOpen;
+  const asking = waitingAsk(messages) !== null;
+  const seenKey = endSeenKey(
+    scope?.sessionId,
+    endPromptFields(body)?.heading ?? null,
+    closeFinishOrdinal(messages, found),
+  );
+  const wasAsking = useRef(asking);
   useEffect(() => {
-    if (!inBar || barSetOpen === undefined || view.phase !== "done") return;
-    if (handledDone.current === message.id) return;
-    handledDone.current = message.id;
-    if (hasSeenEnd(message.id)) return;
-    markEndSeen(message.id);
+    if (!inBar || barSetOpen === undefined || view.phase !== "done" || seenKey === null) return;
+    if (handledDone.current === seenKey) return;
+    handledDone.current = seenKey;
+    if (hasSeenEnd(seenKey)) return;
+    markEndSeen(seenKey);
     barSetOpen(true);
-  }, [inBar, barSetOpen, view.phase, message.id]);
+  }, [inBar, barSetOpen, view.phase, seenKey]);
+  useLayoutEffect(() => {
+    if (!inBar || barSetOpen === undefined) {
+      wasAsking.current = asking;
+      return;
+    }
+    if (asking && !wasAsking.current) barSetOpen(false);
+    wasAsking.current = asking;
+  }, [inBar, barSetOpen, asking]);
   const goAhead = (): void => {
     if (aheadLock.current || aheadLesson === null || scope === null) return;
     aheadLock.current = true;
@@ -129,7 +146,11 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
           createPortal(
             <div
               className="bear-canvas-ending"
-              style={endBar.composerTop === null ? undefined : { maxHeight: endBar.composerTop - 64 }}
+              style={
+                endBar.composerTop === null
+                  ? undefined
+                  : { maxHeight: endingMaxHeight(endBar.composerTop, 48, asking) }
+              }
             >
               <section className="bear-end-card bear-card">{content}</section>
             </div>,

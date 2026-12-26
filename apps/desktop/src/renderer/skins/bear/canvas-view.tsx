@@ -289,6 +289,7 @@ export function CanvasView({
             ending={ending}
             renderMessage={renderMessage}
             composerTop={composerBox?.top ?? null}
+            waiting={waiting !== null}
           />
         )}
         <ArticleStack article={article} course={course} />

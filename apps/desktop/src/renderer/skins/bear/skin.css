@@ -6515,8 +6515,8 @@
 [data-skin="bear"] .bear-node-sk[data-short] { width: 45%; }
 [data-skin="bear"] .bear-canvas-error,
 [data-skin="bear"] .bear-canvas-failure { position: absolute; left: 16px; bottom: 16px; z-index: 6; max-width: min(420px, calc(100% - 32px)); color: var(--gray-11); font-size: var(--fs-2); line-height: var(--lh-2); }
-[data-skin="bear"] .bear-canvas-ending { position: absolute; top: 56px; max-height: calc(100% - 192px); left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 48px)); display: flex; flex-direction: column; min-height: 0; z-index: 6; border-radius: var(--r-2); box-shadow: var(--shadow-2); }
-[data-skin="bear"] .bear-canvas[data-end-bar] .bear-canvas-ending { top: 48px; }
+[data-skin="bear"] .bear-canvas-ending { position: absolute; top: 56px; max-height: calc(100% - 192px); left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 48px)); display: flex; flex-direction: column; min-height: 0; z-index: 6; }
+[data-skin="bear"] .bear-canvas[data-end-bar] .bear-canvas-ending { top: 48px; border-radius: var(--r-2); box-shadow: var(--shadow-2); }
 [data-skin="bear"] .bear-end-bar {
   position: relative;
   z-index: 6;
@@ -6560,7 +6560,7 @@
 @container bear-canvas (max-width: 719px) {
   [data-skin="bear"] .bear-app:has(.bear-study-show) .bear-canvas-ending { left: 24px; right: 40px; width: auto; transform: none; }
 }
-[data-skin="bear"] .bear-canvas-ending .bear-end-card { display: flex; flex-direction: column; min-height: 0; margin: 0; overflow: hidden; box-sizing: border-box; }
+[data-skin="bear"] .bear-canvas-ending .bear-end-card { display: flex; flex-direction: column; min-height: 0; margin: 0; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; }
 [data-skin="bear"] .bear-canvas-ending .bear-end-card > :not(.bear-end-report) { flex: none; }
 [data-skin="bear"] .bear-canvas-ending .bear-end-report { flex: 0 1 auto; min-height: 80px; max-height: 240px; overflow: auto; overscroll-behavior: contain; }
 [data-skin="bear"] .bear-canvas .bear-article-stack { position: absolute; top: 0; right: 0; bottom: 0; height: auto; z-index: 7; }
