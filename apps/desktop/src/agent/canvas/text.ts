@@ -1,3 +1,5 @@
+import { decodeEscapes, plainMath } from "../../shared/math-text.js";
+
 const TEXT_TTT_OPEN = "\\texttt{";
 const ESCAPED_CHARS = new Set(["{", "}", "$", "_"]);
 
@@ -262,58 +264,10 @@ export function normalizeMathParagraphs(paragraphs: readonly string[]): string[]
   return paragraphs.flatMap((paragraph) => convertMath(paragraph, true));
 }
 
-const TITLE_SYMBOLS: Record<string, string> = {
-  sqrt: "√",
-  cdot: "·",
-  times: "×",
-  div: "÷",
-  pm: "±",
-  mp: "∓",
-  le: "≤",
-  leq: "≤",
-  ge: "≥",
-  geq: "≥",
-  ne: "≠",
-  neq: "≠",
-  approx: "≈",
-  infty: "∞",
-  partial: "∂",
-  nabla: "∇",
-  sum: "Σ",
-  int: "∫",
-  to: "→",
-  rightarrow: "→",
-  leftarrow: "←",
-  alpha: "α",
-  beta: "β",
-  gamma: "γ",
-  delta: "δ",
-  epsilon: "ε",
-  theta: "θ",
-  lambda: "λ",
-  mu: "μ",
-  pi: "π",
-  rho: "ρ",
-  sigma: "σ",
-  tau: "τ",
-  phi: "φ",
-  omega: "ω",
-  Delta: "Δ",
-  Sigma: "Σ",
-  Omega: "Ω",
-};
-
 export function cleanCardTitle(title: string): string {
-  let out = title.replace(/\$\$?/g, "");
-  out = out.replace(/\\\(|\\\)|\\\[|\\\]/g, "");
-  let previous = "";
-  while (previous !== out) {
-    previous = out;
-    out = out.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2");
-  }
-  out = out.replace(/\\([A-Za-z]+)/g, (_, name: string) => TITLE_SYMBOLS[name] ?? "");
-  out = out.replace(/\\[ ,;:!]/g, "");
-  out = out.replace(/[{}]/g, "");
+  const decoded = decodeEscapes(title);
+  const cleaned = decoded.replace(/\$\$?/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
+  let out = cleaned === "" ? "" : plainMath(`$${cleaned}$`);
   out = out.replace(/√\s+/g, "√");
   out = out.replace(/\s+/g, " ").trim();
   return out === "" ? title.trim() : out;
