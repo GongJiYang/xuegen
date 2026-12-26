@@ -29,17 +29,14 @@ export function Bar({
   useLayoutEffect(() => {
     const element = barRef.current;
     if (element === null) return;
-    const measure = (width?: number): void => {
-      const next = typeof width === "number" && width > 0 ? width : element.clientWidth;
+    const measure = (): void => {
+      const next = element.clientWidth;
       if (next <= 0) return;
       setBarWidth((previous) => (previous === next ? previous : next));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect?.width;
-      measure(typeof width === "number" && width > 0 ? width : undefined);
-    });
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
