@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState, type JSX } from "react";
-import type { Root as HastRoot, RootContent } from "hast";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { CheckStatus } from "../../core/lesson-article/card-check.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
-import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import { Markdown } from "./content.js";
 import { useArticleMarks } from "./article-links.js";
-
-function textOf(node: RootContent | HastRoot): string {
-  if (node.type === "text") return node.value;
-  if ("children" in node) return node.children.map(textOf).join("");
-  return "";
-}
-
-function plainQuestion(markdown: string): string {
-  return textOf(markdownToHast(markdown)).replace(/\s+/g, " ").trim();
-}
+import { InlineMarkdown } from "./inline-text.js";
 
 function isVerdict(status: CheckStatus): status is "right" | "partial" | "wrong" {
   return status === "right" || status === "partial" || status === "wrong";
@@ -49,7 +38,9 @@ export function CanvasThink({
       {!open ? (
         <button type="button" className="bear-think-toggle" aria-expanded="false" onClick={() => setExpanded(true)}>
           <span className="bear-think-label">{canvasStrings.think}</span>
-          <span className="bear-think-q">{plainQuestion(question)}</span>
+          <span className="bear-think-q">
+            <InlineMarkdown markdown={question} />
+          </span>
           <span className="bear-think-chev" aria-hidden="true">›</span>
         </button>
       ) : (

@@ -3,6 +3,7 @@ import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { clip } from "@shared/clip.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import { InlineText } from "./inline-text.js";
 
 export function readOutlineOpen(): boolean {
   try {
@@ -198,7 +199,9 @@ export const CanvasOutline = memo(function CanvasOutline({
                   onClick={() => go(node.id)}
                 >
                   <span className="n">{node.card.card.n}</span>
-                  <span className="t">{node.card.card.title}</span>
+                  <span className="t">
+                    <InlineText text={node.card.card.title} />
+                  </span>
                   {color !== undefined && <span className="bear-node-dot" data-color={color} />}
                 </button>
               );
