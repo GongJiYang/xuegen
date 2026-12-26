@@ -156,7 +156,7 @@ function mapRootElements(tree: Root, mapElement: (element: Element) => Element):
 
 function replaceQuotes(tree: Root): Root {
   return mapRootElements(tree, (element) => {
-    if (isBlockElement(element)) return quoteBlock(element);
+    if (isBlockElement(element) || element.tagName === "span") return quoteBlock(element);
     return { ...element, children: walkNestedQuoteBlocks(element.children) };
   });
 }

@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { InlineText } from "./inline-text.js";
+import { InlineMarkdown, InlineText } from "./inline-text.js";
 
 afterEach(cleanup);
 
@@ -48,5 +48,12 @@ describe("InlineText", () => {
     const glue = container.querySelector(".bear-glue");
     expect(glue?.textContent).toContain("。");
     expect(glue?.querySelector(".katex")).not.toBeNull();
+  });
+
+  it("标题和收起的题干里直引号成对显示", () => {
+    const title = render(<InlineText text={'什么叫"成对"'} />);
+    expect(title.container.textContent).toBe("什么叫“成对”");
+    const question = render(<InlineMarkdown markdown={'为什么说"没有伴"？'} />);
+    expect(question.container.textContent).toBe("为什么说“没有伴”？");
   });
 });
