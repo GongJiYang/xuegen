@@ -94,7 +94,7 @@ function CanvasAskDockBody({
     style.width = `${composer.width}px`;
     style.transform = "none";
     style.bottom = `${composer.bottom}px`;
-    const reserved = endingBottom !== null ? endingBottom + 8 : ending ? 48 : 16;
+    const reserved = endingBottom !== null ? endingBottom + 8 : ending ? 8 : 16;
     const available = Math.floor(composer.top - 16 - reserved);
     style.maxHeight = `${Math.max(160, available)}px`;
   }

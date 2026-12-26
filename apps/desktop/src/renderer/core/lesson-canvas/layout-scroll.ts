@@ -14,7 +14,7 @@ export interface LayoutInput {
   pinned: Readonly<Record<string, CanvasPoint>>;
 }
 
-export const SCROLL = { left: 60, top: 60, gapY: 64, sideGap: 64, stackGap: 14 } as const;
+export const SCROLL = { left: 60, top: 24, gapY: 64, sideGap: 64, stackGap: 14 } as const;
 
 const DEFAULT_SIZE: CanvasSize = { w: 340, h: 120 };
 

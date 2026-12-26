@@ -1,4 +1,4 @@
-import { createRef, type ReactNode } from "react";
+import { createRef, useEffect, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
@@ -18,6 +18,7 @@ import { LessonViewContext, type LessonViewControl } from "../../core/lesson-vie
 import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
+import { useCanvasBar } from "../../core/lesson-canvas/canvas-bar.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { strings } from "../../core/strings.js";
 import { Composer } from "./composer.js";
@@ -231,17 +232,39 @@ function articleOf(
   };
 }
 
+function BarProbe(): ReactNode {
+  const bar = useCanvasBar();
+  if (bar === null) return null;
+  const count = bar.total === null ? `${bar.shown}` : `${bar.shown} / ${bar.total}`;
+  return (
+    <div className="test-bar">
+      <button type="button" aria-label={canvasStrings.showOutline} aria-expanded={bar.outlineOpen} onClick={bar.toggleOutline}>
+        {`${canvasStrings.outline} ${count}${bar.total === null ? "" : " ›"}`}
+      </button>
+      <button type="button" disabled={!bar.canGenerate} onClick={bar.next}>
+        {bar.writing ? canvasStrings.writing : canvasStrings.generate}
+      </button>
+      <button type="button" aria-label={canvasStrings.zoomOut} onClick={bar.zoomOut}>−</button>
+      <button type="button" aria-label={canvasStrings.zoomIn} onClick={bar.zoomIn}>＋</button>
+      <button type="button" onClick={bar.fitAll}>{canvasStrings.fitAll}</button>
+    </div>
+  );
+}
+
 function renderCanvas(
   article: ArticleState,
   renderMessage: (message: ChatMessage, streaming: boolean) => ReactNode = () => null,
 ) {
   return render(
-    <CanvasView article={article} renderMessage={renderMessage} />,
+    <>
+      <BarProbe />
+      <CanvasView article={article} renderMessage={renderMessage} />
+    </>,
   );
 }
 
-function openOutline(container: HTMLElement): void {
-  fireEvent.click(container.querySelector<HTMLButtonElement>(".bear-canvas-ol-btn")!);
+function openOutline(): void {
+  fireEvent.click(screen.getByRole("button", { name: canvasStrings.showOutline }));
 }
 
 function wheelOn(target: Element, init: WheelEventInit = {}, timeStamp?: number): WheelEvent {
@@ -428,7 +451,7 @@ describe("CanvasView", () => {
     fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(header, { pointerId: 1, clientX: 50, clientY: 30 });
     fireEvent.pointerUp(header, { pointerId: 1, clientX: 50, clientY: 30 });
-    expect(h.dispatch).toHaveBeenCalledWith({ type: "move", id: "card:1", to: { x: 100, y: 80 } });
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "move", id: "card:1", to: { x: 100, y: 44 } });
   });
 
   it("点节点正文选中，点空白取消选中", () => {
@@ -519,7 +542,7 @@ describe("CanvasView", () => {
     });
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
     const before = world.style.transform;
-    openOutline(container);
+    openOutline();
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
     expect(world.style.transform).not.toBe(before);
@@ -567,7 +590,7 @@ describe("CanvasView", () => {
     });
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:3"] .bear-node-title')!);
     h.nodeRendersById = {};
-    openOutline(container);
+    openOutline();
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(h.nodeRendersById["card:1"]).toBe(1);
     expect(h.nodeRendersById["card:3"]).toBe(1);
@@ -579,7 +602,12 @@ describe("CanvasView", () => {
     const messages = messagesOf(cardView(1), cardView(2), cardView(3));
     function LiveCanvas(): ReactNode {
       const article = useArticle(messages, { prefetch: false });
-      return <CanvasView article={article} renderMessage={() => null} />;
+      return (
+        <>
+          <BarProbe />
+          <CanvasView article={article} renderMessage={() => null} />
+        </>
+      );
     }
     const { container } = render(<LiveCanvas />);
     measure({
@@ -589,13 +617,13 @@ describe("CanvasView", () => {
     });
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:3"] .bear-node-title')!);
     h.nodeRendersById = {};
-    openOutline(container);
+    openOutline();
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(h.nodeRendersById["card:1"]).toBe(1);
     expect(h.nodeRendersById["card:3"]).toBe(1);
     expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
     h.nodeRendersById = {};
-    openOutline(container);
+    openOutline();
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[2]!);
     expect(h.nodeRendersById["card:3"]).toBe(1);
     expect(h.nodeRendersById["card:1"]).toBe(1);
@@ -604,10 +632,12 @@ describe("CanvasView", () => {
 
   it("一条提问到达时只有挂它的那张卡重画", () => {
     const messages = messagesOf(cardView(1), cardView(2), cardView(3));
-    let captured: ArticleState | null = null;
+    const captured: { article: ArticleState | null } = { article: null };
     function LiveCanvas(): ReactNode {
       const article = useArticle(messages, { prefetch: false });
-      captured = article;
+      useEffect(() => {
+        captured.article = article;
+      }, [article]);
       return <CanvasView article={article} renderMessage={() => null} />;
     }
     const { container } = render(<LiveCanvas />);
@@ -618,7 +648,7 @@ describe("CanvasView", () => {
     });
     expect(container.querySelector('[data-node-slot="card:1"]')).not.toBeNull();
     h.nodeRendersById = {};
-    const current = captured as ArticleState | null;
+    const current = captured.article;
     const entry = current?.view?.cards[0];
     if (current === null || entry === undefined) throw new Error("no card");
     act(() => current.asks.ask(entry, 0, "为什么"));
@@ -650,7 +680,7 @@ describe("CanvasView", () => {
     Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
     measure({ "card:1": { w: 640, h: 400 }, "card:2": { w: 640, h: 400 } });
     const slot = () => container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
-    openOutline(container);
+    openOutline();
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(canvas.hasAttribute("data-moving")).toBe(true);
     expect(slot().hasAttribute("data-flash")).toBe(false);
@@ -813,9 +843,9 @@ describe("CanvasView", () => {
     fireEvent.pointerMove(header, { pointerId: 1, clientX: 90, clientY: 50 });
     expect(h.nodeRenders).toBe(before);
     expect(slot.style.left).toBe("140px");
-    expect(slot.style.top).toBe("100px");
+    expect(slot.style.top).toBe("64px");
     fireEvent.pointerUp(header, { pointerId: 1, clientX: 90, clientY: 50 });
-    expect(h.dispatch).toHaveBeenCalledWith({ type: "move", id: "card:1", to: { x: 140, y: 100 } });
+    expect(h.dispatch).toHaveBeenCalledWith({ type: "move", id: "card:1", to: { x: 140, y: 64 } });
     expect(h.nodeRenders).toBe(before);
   });
 
@@ -1256,6 +1286,7 @@ describe("CanvasView", () => {
     article.view = articleView([cardEntry(1, { total: 5 }), cardEntry(2, { total: 5 })], 2);
     const { container } = render(
       <div className="bear-column">
+        <BarProbe />
         <CanvasView article={article} renderMessage={() => null} />
       </div>,
     );
@@ -1269,7 +1300,8 @@ describe("CanvasView", () => {
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
     expect(container.querySelector(".bear-canvas-outline")).toBeNull();
-    expect(container.querySelector(".bear-canvas-ol-btn")).not.toBeNull();
+    expect(container.querySelector(".bear-canvas-ol-btn")).toBeNull();
+    expect(screen.getByRole("button", { name: canvasStrings.showOutline })).toBeTruthy();
     expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("1");
   });
 
@@ -1279,6 +1311,7 @@ describe("CanvasView", () => {
     });
     const { container } = render(
       <div className="bear-column">
+        <BarProbe />
         <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
       </div>,
     );
@@ -1303,6 +1336,7 @@ describe("CanvasView", () => {
     const view = (sessionId: string, article: ArticleState) => (
       <div className="bear-column">
         <AskContext.Provider value={{ messages: [], answer: vi.fn(), send: vi.fn(), streaming: false, sessionId }}>
+          <BarProbe />
           <CanvasView article={article} renderMessage={() => null} />
         </AskContext.Provider>
       </div>
@@ -1346,6 +1380,7 @@ describe("CanvasView", () => {
     const view = { x: Number(match[1]), y: Number(match[2]), scale: Number(match[3]) };
     expect(view.scale).toBe(1);
     expect((60 + 320) * view.scale + view.x).toBeCloseTo(600);
+    expect(24 * view.scale + view.y).toBeCloseTo(24);
   });
 
   it("首次打开后中间变窄变宽，视野横着跟着整个画布中心挪，缩放和上下不变", async () => {
@@ -1564,7 +1599,7 @@ describe("CanvasView 正在看第几节跟着画面走 (#619)", () => {
 });
 
 describe("CanvasView 滚轮归属", () => {
-  it("上课画布：目录行、段落的问、生成下一节、链接和 label 上滚轮都移动画布", async () => {
+  it("上课画布：目录行、段落的问、链接和 label 上滚轮都移动画布", async () => {
     const article = articleOf([1], 1);
     article.view = articleView([cardEntry(1, { paragraphs: ["看 [链接](https://example.com)"] })], 1);
     const { container } = renderCanvas(article);
@@ -1575,11 +1610,10 @@ describe("CanvasView 滚轮归属", () => {
     const label = document.createElement("label");
     label.textContent = "标签";
     body.appendChild(label);
-    openOutline(container);
+    openOutline();
     const targets = [
       container.querySelector<HTMLElement>(".bear-canvas-ol-card")!,
       container.querySelector<HTMLElement>(".bear-node-p-ask")!,
-      screen.getByRole("button", { name: canvasStrings.generate }),
       link,
       label,
     ];
@@ -1596,7 +1630,7 @@ describe("CanvasView 滚轮归属", () => {
     const article = articleOf([1, 2], 2);
     const { container } = renderCanvas(article);
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
-    openOutline(container);
+    openOutline();
     const outline = container.querySelector<HTMLElement>(".bear-canvas-outline")!;
     const row = outline.querySelector<HTMLElement>(".bear-canvas-ol-card")!;
     outline.style.overflowY = "auto";
@@ -1699,13 +1733,13 @@ describe("CanvasView 滚轮归属", () => {
     const article = articleOf([1], 1);
     const { container } = renderCanvas(article);
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
-    const generate = screen.getByRole("button", { name: canvasStrings.generate });
+    const ask = container.querySelector<HTMLElement>(".bear-node-p-ask")!;
     const beforeZoom = world.style.transform;
-    const zoom = wheelOn(generate, { deltaY: 20, metaKey: true, clientX: 100, clientY: 100 }, 3000);
+    const zoom = wheelOn(ask, { deltaY: 20, metaKey: true, clientX: 100, clientY: 100 }, 3000);
     await flushPaint();
     expect(zoom.defaultPrevented).toBe(true);
     expect(world.style.transform).not.toBe(beforeZoom);
-    openOutline(container);
+    openOutline();
     const outline = container.querySelector<HTMLElement>(".bear-canvas-outline")!;
     const row = outline.querySelector<HTMLElement>(".bear-canvas-ol-card")!;
     outline.style.overflowY = "auto";

@@ -149,7 +149,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
               style={
                 endBar.composerTop === null
                   ? undefined
-                  : { maxHeight: endingMaxHeight(endBar.composerTop, 48, asking) }
+                  : { maxHeight: endingMaxHeight(endBar.composerTop, 8, asking) }
               }
             >
               <section className="bear-end-card bear-card">{content}</section>

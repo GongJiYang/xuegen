@@ -68,8 +68,6 @@ function renderOutline(overrides: Partial<Parameters<typeof CanvasOutline>[0]> =
     selected: null as string | null,
     focusN: null as number | null,
     onGo: vi.fn(),
-    onGenerate: vi.fn(),
-    writing: false,
     open: true,
     onToggle: vi.fn(),
     onClose: vi.fn(),
@@ -117,40 +115,26 @@ describe("CanvasOutline", () => {
     expect(card?.getAttribute("data-current")).toBe("");
   });
 
-  it("还有没显示的节时显示剩余节数和生成按钮", () => {
-    const { props } = renderOutline({ total: 5 });
+  it("还有没显示的节时只写剩余节数，没有生成按钮", () => {
+    renderOutline({ total: 5 });
     expect(screen.getByText(canvasStrings.left(4))).toBeTruthy();
-    const button = screen.getByRole<HTMLButtonElement>("button", { name: canvasStrings.generate });
-    expect(button.disabled).toBe(false);
-    fireEvent.click(button);
-    expect(props.onGenerate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: canvasStrings.generate })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.writing })).toBeNull();
   });
 
-  it("写作时生成按钮禁用并显示在写", () => {
-    renderOutline({ total: 5, writing: true });
-    const button = screen.getByRole<HTMLButtonElement>("button", { name: canvasStrings.writing });
-    expect(button.disabled).toBe(true);
-  });
-
-  it("total 为 null 或已写完时不显示剩余节数和生成按钮", () => {
+  it("total 为 null 或已写完时不显示剩余节数", () => {
     const first = renderOutline({ total: null });
     expect(screen.queryByText(/还有/)).toBeNull();
-    expect(screen.queryByRole("button", { name: canvasStrings.generate })).toBeNull();
     first.unmount();
     renderOutline({ total: 1 });
-    expect(screen.queryByRole("button", { name: canvasStrings.generate })).toBeNull();
+    expect(screen.queryByText(/还有/)).toBeNull();
   });
 
-  it("收起时只剩目录按钮，点它调 onToggle", () => {
-    const { container, props } = renderOutline({ open: false });
+  it("收起时不画目录按钮，由标题栏画", () => {
+    const { container } = renderOutline({ open: false });
     expect(container.querySelector(".bear-canvas-outline")).toBeNull();
-    expect(container.querySelector(".bear-canvas-ol-card")).toBeNull();
-    expect(container.querySelector(".bear-canvas-ol-kid")).toBeNull();
-    const toggle = screen.getByRole("button", { name: canvasStrings.showOutline });
-    expect(toggle.className).toContain("bear-canvas-ol-btn");
-    expect(toggle.textContent).toBe(`${canvasStrings.outline} 1`);
-    fireEvent.click(toggle);
-    expect(props.onToggle).toHaveBeenCalledTimes(1);
+    expect(container.querySelector(".bear-canvas-ol-btn")).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.showOutline })).toBeNull();
   });
 
   it("开着时按 Esc 收起", () => {
@@ -164,37 +148,6 @@ describe("CanvasOutline", () => {
     const toggle = screen.getByRole("button", { name: canvasStrings.hideOutline });
     expect(toggle.textContent).toBe("‹");
     expect(toggle.closest(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
-  });
-
-  it("默认是按钮，写目录、节数和总数，aria-label 用展开目录", () => {
-    const nodes = [1, 2, 3].map((n) => ({
-      id: `card:${n}`,
-      kind: "card" as const,
-      card: cardEntry(n, `第 ${n} 节`),
-    }));
-    renderOutline({ open: false, nodes, total: 7 });
-    const button = screen.getByRole("button", { name: canvasStrings.showOutline });
-    expect(button.textContent).toBe(`${canvasStrings.outline} 3 / 7 ›`);
-    expect(button.className).toContain("bear-canvas-ol-btn");
-    expect(button.closest(".bear-canvas-outline")).toBeNull();
-  });
-
-  it("没有 total 时按钮只写目录和节数", () => {
-    const nodes = [1, 2, 3].map((n) => ({
-      id: `card:${n}`,
-      kind: "card" as const,
-      card: cardEntry(n, `第 ${n} 节`),
-    }));
-    renderOutline({ open: false, nodes, total: null });
-    const button = screen.getByRole("button", { name: canvasStrings.showOutline });
-    expect(button.textContent).toBe(`${canvasStrings.outline} 3`);
-  });
-
-  it("只有一节、不知道一共几节时按钮写目录 1", () => {
-    const nodes = [{ id: "card:1", kind: "card" as const, card: cardEntry(1, "第 1 节") }];
-    renderOutline({ open: false, nodes, total: null });
-    const button = screen.getByRole("button", { name: canvasStrings.showOutline });
-    expect(button.textContent).toBe(`${canvasStrings.outline} 1`);
   });
 
   it("只有一节、标题很长时列表不撑破，点一条会调 onGo 和 onClose", () => {

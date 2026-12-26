@@ -20,12 +20,10 @@ import type { ShellProps, ToolId } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { LessonViewContext, useLessonViewControl } from "../../core/lesson-views/context.js";
 import { bearBodyScale } from "./body-scale.js";
-import { ContextButton } from "./context-button.js";
-import { MoreMenu } from "./menu.js";
+import { Bar } from "./bar.js";
 import { Notice } from "./slots.js";
 import { ToolPanel } from "./tool-panel.js";
 import { SkillsDialogContext } from "./skills-panel.js";
-import { SessionsButton } from "./sessions-popover.js";
 import { useTabShortcuts } from "./use-tab-shortcuts.js";
 import { useDark } from "./use-dark.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
@@ -42,7 +40,6 @@ export function Shell(props: ShellProps) {
     children,
     notices,
     onDismissNotice,
-    contextUsage,
     tools,
     activeTool,
     toolRequest,
@@ -156,46 +153,12 @@ export function Shell(props: ShellProps) {
       data-agent-status={props.agentStatus}
       data-focus={focusMode ? "true" : undefined}
     >
-      <header className="bear-bar">
-        {!focusMode && (
-          <SessionsButton sessions={props.sessions} control={props.control} title={props.sessionTitle} />
-        )}
-        <span className="bear-bar-gap" />
-        {!focusMode && (
-          <>
-            <ContextButton contextUsage={contextUsage} />
-            {props.planbook !== null && (
-              <button type="button" className="bear-btn bear-btn-ghost" onClick={props.onToggleChat}>
-                {props.chatLabel ?? (props.chatOpen ? strings.planbook.chatHide : strings.planbook.chatShow)}
-              </button>
-            )}
-            {hasDrawer && (
-              <button type="button" className="bear-btn bear-btn-ghost" onClick={() => onDrawerOpenChange(!open)}>
-                {strings.topBar.coursesAndPlans}
-              </button>
-            )}
-          </>
-        )}
-        <MoreMenu
-          skins={props.skins}
-          activeSkin={props.activeSkin}
-          onSelectSkin={props.onSelectSkin}
-          bodyFont={props.bodyFont}
-          onBodyFont={props.onBodyFont}
-          bodyScale={props.bodyScale}
-          onBodyScale={props.onBodyScale}
-          models={props.models}
-          currentModel={props.currentModel}
-          onSelectModel={props.onSelectModel}
-          thinkingLevel={props.thinkingLevel}
-          thinkingLevels={props.thinkingLevels}
-          onSelectThinking={props.onSelectThinking}
-          onNewSession={props.onNewSession}
-          onOpenSessions={props.onOpenSessions} history={props.history}
-          focusMode={focusMode}
-          onToggleFocus={props.onToggleFocus}
-        />
-      </header>
+      <Bar
+        props={props}
+        hasDrawer={hasDrawer}
+        drawerOpen={open}
+        onDrawerOpenChange={onDrawerOpenChange}
+      />
 
       <main className={props.planbook !== null ? "bear-col bear-col--plan" : "bear-col"}>
         {props.planbook !== null ? (

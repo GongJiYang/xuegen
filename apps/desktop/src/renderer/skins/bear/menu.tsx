@@ -23,9 +23,11 @@ import {
 } from "@animate-ui/react/primitives/radix-ui/dropdown-menu";
 import { BODY_FONTS, THINKING_LEVEL_LABELS, isBodyFont } from "@shared/protocol.js";
 import type { BodyFont, ModelInfo } from "@shared/protocol.js";
-import type { SkinChoice } from "../contract.js";
+import type { ContextUsageView, SkinChoice } from "../contract.js";
 import type { HistoryProps } from "../../core/history/view.js";
 import { strings } from "../../core/strings.js";
+import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import type { CanvasBar } from "../../core/lesson-canvas/canvas-bar.js";
 import { historyStrings } from "../../core/history/strings.js";
 import { BEAR_BODY_SCALE_STEPS, bearBodyPx, bearBodyScale } from "./body-scale.js";
 import { HistoryDialog } from "./history-dialog.js";
@@ -49,6 +51,9 @@ export interface MoreMenuProps {
   history?: HistoryProps | undefined;
   focusMode: boolean;
   onToggleFocus(): void;
+  canvas?: CanvasBar | null | undefined;
+  contextUsage?: ContextUsageView | undefined;
+  showContext?: boolean | undefined;
 }
 
 /** A check column: `●` for the selected radio, `✓` for a ticked checkbox. */
@@ -62,6 +67,10 @@ function Check({ on, mark = "●" }: { on: boolean; mark?: "●" | "✓" }) {
 
 export function MoreMenu(props: MoreMenuProps) {
   const scale = String(bearBodyScale(props.bodyScale));
+  const contextPercent =
+    props.contextUsage === undefined || props.contextUsage.percent === null
+      ? null
+      : Math.min(100, Math.max(0, props.contextUsage.percent));
   // Non-modal: the menu must not hide the rest of the window (the ⋯ trigger
   // itself included) or lock the reader while it is open.
   return (
@@ -70,6 +79,47 @@ export function MoreMenu(props: MoreMenuProps) {
         <DropdownMenuTrigger className="bear-more">⋯</DropdownMenuTrigger>
         <DropdownMenuPortal>
           <DropdownMenuContent className="bear-menu" align="end" sideOffset={6}>
+            {props.canvas != null && (
+              <>
+                <DropdownMenuItem onSelect={props.canvas.zoomIn}>
+                  <Check on={false} />
+                  {canvasStrings.zoomIn}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={props.canvas.zoomOut}>
+                  <Check on={false} />
+                  {canvasStrings.zoomOut}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={props.canvas.fitAll}>
+                  <Check on={false} />
+                  {`${canvasStrings.fitAllMenu} · ${Math.round(props.canvas.scale * 100)}%`}
+                </DropdownMenuItem>
+                {props.showContext !== false && props.contextUsage !== undefined && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="bear-subtrigger">
+                      <Check on={false} />
+                      {props.contextUsage.label}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent className="bear-menu bear-bar-ctx-menu" sideOffset={4}>
+                        <p className="bear-bar-ctx-detail">{props.contextUsage.detail}</p>
+                        <div className="bear-progress">
+                          <div className="bear-progress-fill" style={{ width: `${contextPercent ?? 0}%` }} />
+                        </div>
+                        <button
+                          type="button"
+                          className="bear-link bear-link--md"
+                          disabled={props.contextUsage.compacting}
+                          onClick={props.contextUsage.onCompact}
+                        >
+                          {strings.chat.compactNow}
+                        </button>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                )}
+                <DropdownMenuSeparator className="bear-menu-sep" />
+              </>
+            )}
             <DropdownMenuItem onSelect={props.onNewSession}>
               <Check on={false} />
               {strings.topBar.newSession}

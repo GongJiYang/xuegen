@@ -28,7 +28,7 @@ describe("lesson canvas room rules", () => {
     );
   });
 
-  it("目录按钮和浮层是上课画布的普通规则，不再有宽窄和紧的开关", () => {
+  it("目录浮层是上课画布的普通规则，不再有宽窄和紧的开关，旧目录按钮规则删掉", () => {
     const outline = ruleBody(`${PREFIX}.bear-canvas-outline`);
     expect(outline).toContain("background: var(--pane)");
     expect(outline).toContain("max-height: calc(100% - 24px)");
@@ -37,12 +37,7 @@ describe("lesson canvas room rules", () => {
     expect(outline).toContain("box-shadow: var(--shadow-2)");
     expect(outline).not.toContain("bottom: 12px");
     expect(CSS).not.toContain(".bear-canvas-outline:not([data-open])");
-    const button = ruleBody(
-      `${PREFIX}.bear-canvas:not([data-canvas-mode="page"]) .bear-canvas-ol-btn`,
-    );
-    expect(button).toContain("max-width: calc(100% - 32px)");
-    expect(button).toContain("overflow: hidden");
-    expect(button).toContain("text-overflow: ellipsis");
+    expect(CSS).not.toContain(".bear-canvas-ol-btn");
     expect(CSS).not.toContain("data-outline-tight");
     expect(CSS).not.toContain("data-narrow");
   });

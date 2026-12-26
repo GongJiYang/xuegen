@@ -439,23 +439,23 @@ describe("下课卡的一行（不分宽窄）", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     const dock = scene.container.querySelector<HTMLElement>(".bear-canvas-ask")!;
-    expect(dock.style.maxHeight).toBe("396px");
+    expect(dock.style.maxHeight).toBe("436px");
 
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     const ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending")!;
     expect(ending).not.toBeNull();
-    setBox(ending, { left: 80, top: 88, width: 640, height: 184 });
+    setBox(ending, { left: 80, top: 48, width: 640, height: 184 });
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
-    expect(dock.style.maxHeight).toBe("204px");
+    expect(dock.style.maxHeight).toBe("244px");
     const bottom = Number.parseFloat(dock.style.bottom);
     const height = Number.parseFloat(dock.style.maxHeight);
-    expect(600 - bottom - height).toBeGreaterThanOrEqual(232);
+    expect(600 - bottom - height).toBeGreaterThanOrEqual(8 + 184 + 8);
 
     fireEvent.click(screen.getByRole("button", { name: endStrings.collapse }));
     expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
-    expect(dock.style.maxHeight).toBe("396px");
+    expect(dock.style.maxHeight).toBe("436px");
   });
 
   it("同一次下课消息 id 换了不再展开；换会话标题一样会展开一次；撤销后重新下课标题一样也展开一次", () => {
@@ -552,8 +552,8 @@ describe("下课卡的一行（不分宽窄）", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     const ending = waiting.container.querySelector<HTMLElement>(".bear-canvas-ending")!;
-    expect(ending.style.maxHeight).toBe(`${endingMaxHeight(434, 48, true)}px`);
-    setBox(ending, { left: 80, top: 88, width: 640, height: 202 });
+    expect(ending.style.maxHeight).toBe(`${endingMaxHeight(434, 8, true)}px`);
+    setBox(ending, { left: 80, top: 48, width: 640, height: 202 });
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
@@ -561,8 +561,8 @@ describe("下课卡的一行（不分宽窄）", () => {
     const dockBottom = Number.parseFloat(dock.style.bottom);
     const dockHeight = Number.parseFloat(dock.style.maxHeight);
     const dockTop = 562 - dockBottom - dockHeight;
-    expect(dockTop - (48 + 202)).toBeGreaterThanOrEqual(8);
-    expect(dock.style.maxHeight).toBe("160px");
+    expect(dockTop - (8 + 202)).toBeGreaterThanOrEqual(8);
+    expect(dock.style.maxHeight).toBe("200px");
     waiting.unmount();
 
     const calm = renderScene({ ending: end.message, body: end.body, phase: "done", withComposer: true });
@@ -576,7 +576,7 @@ describe("下课卡的一行（不分宽窄）", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     expect(calm.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
-      `${endingMaxHeight(434, 48, false)}px`,
+      `${endingMaxHeight(434, 8, false)}px`,
     );
   });
 
@@ -650,7 +650,7 @@ describe("下课卡的一行（不分宽窄）", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     expect(waiting.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
-      `${endingMaxHeight(434, 48, true)}px`,
+      `${endingMaxHeight(434, 8, true)}px`,
     );
     waiting.unmount();
 
@@ -665,7 +665,7 @@ describe("下课卡的一行（不分宽窄）", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     expect(calm.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
-      `${endingMaxHeight(434, 48, false)}px`,
+      `${endingMaxHeight(434, 8, false)}px`,
     );
   });
 });

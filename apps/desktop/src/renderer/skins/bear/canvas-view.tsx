@@ -6,8 +6,9 @@ import { AskContext } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll } from "../../core/lesson-canvas/layout-scroll.js";
-import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
+import { NavSectionContext } from "./nav-section.js";
+import { useCanvasBarPublisher } from "./canvas-view-bar.js";
 import { nodeArticleFor, useCardArticles, useStableNodes, visibleCards } from "./canvas-node-scope.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
@@ -26,7 +27,6 @@ import { useCanvasNewNote } from "./canvas-new-note.js";
 import { useCanvasEndBar } from "./canvas-end-bar.js";
 import { CanvasWritingSlot } from "./canvas-writing-slot.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
-import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
 import { useFirstCardFit } from "./canvas-view-room.js";
 import { useCanvasFocus, useCanvasGo } from "./canvas-view-move.js";
 import {
@@ -161,10 +161,30 @@ export function CanvasView({
     setFocusTextarea,
   });
 
+  const section = useContext(NavSectionContext);
+  const shown = visible.length;
+  const total = visible[visible.length - 1]?.card.total ?? null;
+  const held =
+    article.view !== null &&
+    article.view.ahead === 0 &&
+    (waiting !== null || (ask?.streaming === true && article.layout.ending !== null));
+  useCanvasBarPublisher({
+    active: hasCanvas && section === "all",
+    article,
+    shown,
+    total,
+    outlineOpen,
+    toggleOutline,
+    live,
+    viewportRef,
+    nodes,
+    positions,
+    sizes,
+    held,
+  });
+
   if (article.view === null || article.view.current === null) return null;
 
-  const held =
-    article.view.ahead === 0 && (waiting !== null || (ask?.streaming === true && article.layout.ending !== null));
   const lastCard = visible[visible.length - 1];
   const lastId = lastCard === undefined ? null : cardNodeId(lastCard.card.n);
   const writingPoint = lastId === null ? undefined : pointer.pointOf(lastId);
@@ -236,13 +256,10 @@ export function CanvasView({
         </div>
         <CanvasOutline
           nodes={nodes}
-          total={visible[visible.length - 1]?.card.total ?? null}
+          total={total}
           selected={selected}
           focusN={article.focusN}
           onGo={goToNode}
-          onGenerate={article.next}
-          writing={article.writing}
-          held={held}
           open={outlineOpen}
           onToggle={toggleOutline}
           colors={store.state.colors}
@@ -250,23 +267,6 @@ export function CanvasView({
         />
         <CanvasComposerNote streaming={ask?.streaming === true} waiting={waiting !== null} cardN={article.focusN ?? article.view.current.card.n} endCard={ending !== null} />
         <CanvasAskDock renderMessage={renderMessage} ending={ending !== null} endingOpen={endBar.open} composer={composerBox} />
-        <div className="bear-canvas-tools">
-          <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing || held} onClick={article.next}>
-            {article.writing ? canvasStrings.writing : canvasStrings.generate}
-          </button>
-          <span className="bear-canvas-zoom">
-            <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomOut} onClick={() => zoomCanvas(live, viewportRef, 1 / 1.2)}>
-              −
-            </button>
-            <span>{Math.round(live.committed.scale * 100)}%</span>
-            <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={() => zoomCanvas(live, viewportRef, 1.2)}>
-              ＋
-            </button>
-            <button type="button" className="bear-float-btn" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes)}>
-              {canvasStrings.fitAll}
-            </button>
-          </span>
-        </div>
         <CanvasToolsLayer
           article={article}
           selected={selected}

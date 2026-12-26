@@ -4,7 +4,6 @@ import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
 import type { RelatedConcept } from "../../core/canvas/concept-view.js";
-import { dropBelowTopRow, type PlaceRect } from "../../core/canvas/node-tool-place.js";
 import { CanvasRelatedMenu } from "./canvas-related-menu.js";
 
 export interface CanvasNodeToolAnchor {
@@ -55,22 +54,12 @@ export function CanvasNodeTool({
       setDropTop((previous) => (previous === null ? previous : null));
       return;
     }
-    const canvas = element.closest<HTMLElement>(".bear-canvas");
-    if (canvas === null) return;
+    if (element.closest(".bear-canvas") === null) return;
     const rect = element.getBoundingClientRect();
-    const width = rect.width > 0 ? rect.width : element.offsetWidth;
     const height = rect.height > 0 ? rect.height : element.offsetHeight;
-    if (width <= 0 || height <= 0) return;
-    const canvasRect = canvas.getBoundingClientRect();
-    const topRow: PlaceRect[] = [];
-    for (const found of canvas.querySelectorAll<HTMLElement>(".bear-canvas-tools, .bear-canvas-ol-btn")) {
-      const box = found.getBoundingClientRect();
-      if (box.width <= 0 && box.height <= 0) continue;
-      const left = box.left - canvasRect.left;
-      const top = box.top - canvasRect.top;
-      topRow.push({ left, top, right: left + box.width, bottom: top + box.height });
-    }
-    const next = dropBelowTopRow({ anchor, tool: { w: width, h: height }, topRow });
+    if (height <= 0) return;
+    const naturalTop = anchor.top - height - 8;
+    const next = naturalTop < 8 ? 8 : null;
     setDropTop((previous) => (previous === next ? previous : next));
   }, [anchor, boxed, hidden, mode, node.kind]);
   if (node.kind === "root") return null;

@@ -198,7 +198,7 @@ describe("CanvasNodeTool", () => {
     expect(container.querySelector(".bear-float.bear-canvas-float")).not.toBeNull();
   });
 
-  it("选中的卡片工具碰到画布顶上按钮时挪到那排下面 8，不碰时不动", () => {
+  it("上课画布没有顶上一排按钮，工具靠近画布顶边时贴顶 8，不跑出去；离得远时不动", () => {
     const rectOf = (left: number, top: number, width: number, height: number) =>
       ({
         left,
@@ -213,53 +213,45 @@ describe("CanvasNodeTool", () => {
       }) as DOMRect;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains("bear-canvas")) return rectOf(0, 0, 900, 600);
-      if (this.classList.contains("bear-canvas-node-tool")) return rectOf(470, 12, 260, 40);
-      if (this.classList.contains("bear-canvas-tools")) return rectOf(580, 12, 304, 28);
-      if (this.classList.contains("bear-canvas-ol-btn")) return rectOf(16, 12, 80, 28);
+      if (this.classList.contains("bear-canvas-node-tool")) return rectOf(470, -4, 260, 40);
       return rectOf(0, 0, 0, 0);
     });
-    const { container } = render(
+    const near = render(
       <div className="bear-canvas">
-        <div className="bear-canvas-tools" />
-        <button type="button" className="bear-canvas-ol-btn">目录</button>
         <CanvasNodeTool
           node={cardNode()}
           color={null}
           pinned={false}
-          anchor={{ left: 600, top: 60 }}
+          anchor={{ left: 600, top: 52 }}
           onColor={vi.fn()}
           onAddChild={vi.fn()}
         />
       </div>,
     );
-    const tool = container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
-    expect(tool.style.top).toBe("48px");
-    expect(tool.style.transform).toBe("translateX(-50%)");
-    cleanup();
+    const nearTool = near.container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
+    expect(nearTool.style.top).toBe("8px");
+    expect(nearTool.style.transform).toBe("translateX(-50%)");
+    near.unmount();
     vi.restoreAllMocks();
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains("bear-canvas")) return rectOf(0, 0, 900, 600);
-      if (this.classList.contains("bear-canvas-node-tool")) return rectOf(270, 60, 260, 40);
-      if (this.classList.contains("bear-canvas-tools")) return rectOf(580, 12, 304, 28);
-      if (this.classList.contains("bear-canvas-ol-btn")) return rectOf(16, 12, 80, 28);
+      if (this.classList.contains("bear-canvas-node-tool")) return rectOf(270, 52, 260, 40);
       return rectOf(0, 0, 0, 0);
     });
     const clear = render(
       <div className="bear-canvas">
-        <div className="bear-canvas-tools" />
-        <button type="button" className="bear-canvas-ol-btn">目录</button>
         <CanvasNodeTool
           node={cardNode()}
           color={null}
           pinned={false}
-          anchor={{ left: 400, top: 200 }}
+          anchor={{ left: 400, top: 100 }}
           onColor={vi.fn()}
           onAddChild={vi.fn()}
         />
       </div>,
     );
     const clearTool = clear.container.querySelector<HTMLElement>(".bear-canvas-node-tool")!;
-    expect(clearTool.style.top).toBe("200px");
+    expect(clearTool.style.top).toBe("100px");
     expect(clearTool.style.transform).toBe("");
   });
 });

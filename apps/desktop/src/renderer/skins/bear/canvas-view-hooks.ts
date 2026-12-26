@@ -16,7 +16,7 @@ import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { focusCardN } from "../../core/lesson-canvas/focus-card.js";
-import { CANVAS_PAGE_TOP_INSET, panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
+import { panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { wheelOwner, type WheelOwnerMemory } from "../../core/lesson-canvas/wheel-owner.js";
 
@@ -226,7 +226,7 @@ export function useCanvasFocusCard({
       current,
       cards,
       view,
-      area: { left: 0, top: CANVAS_PAGE_TOP_INSET, right: frame.w, bottom },
+      area: { left: 0, top: 0, right: frame.w, bottom },
     });
     if (next !== null && next !== current) focus(next);
   }, [ready, get, view, selected, nodesById, positions, sizes, frame.w, frame.h, composerTop, current, focus]);
