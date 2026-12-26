@@ -17,6 +17,7 @@ import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-vi
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
 import { CanvasAskDock } from "./canvas-ask-dock.js";
+import { useCanvasComposerBox } from "./canvas-composer-box.js";
 import { CanvasEndContext } from "./canvas-end-context.js";
 import { useCanvasAttach } from "./canvas-view-attach.js";
 import { CanvasEdges } from "./canvas-edges.js";
@@ -61,6 +62,7 @@ export function CanvasView({
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
   const { set: setView } = live;
   const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
+  const composerBox = useCanvasComposerBox(viewportRef);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
@@ -251,7 +253,7 @@ export function CanvasView({
         {waiting === null && (
           <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
         )}
-        <CanvasAskDock renderMessage={renderMessage} ending={article.layout.ending !== null} />
+        <CanvasAskDock renderMessage={renderMessage} ending={article.layout.ending !== null} composer={composerBox} />
         <div className="bear-canvas-tools">
           <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing} onClick={article.next}>
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
@@ -294,7 +296,7 @@ export function CanvasView({
         )}
         {article.layout.ending !== null && (
           <CanvasEndContext.Provider value={renderMessage}>
-            <div className="bear-canvas-ending">{renderMessage(article.layout.ending, false)}</div>
+            <div className="bear-canvas-ending" style={composerBox === null ? undefined : { bottom: composerBox.bottom }}>{renderMessage(article.layout.ending, false)}</div>
           </CanvasEndContext.Provider>
         )}
         <ArticleStack article={article} course={course} />

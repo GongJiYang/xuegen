@@ -15,6 +15,7 @@ import { waitingAsk, type AskCard as AskCardData } from "../../core/chat/ask.js"
 import { textMessage } from "../../core/chat/text-message.js";
 import type { ThreadProps } from "../contract.js";
 import { AskCard } from "./ask-card.js";
+import type { CanvasComposerBox } from "./canvas-composer-box.js";
 
 type DockStyle = Record<string, string | number>;
 
@@ -33,74 +34,50 @@ function roundText(messages: readonly ChatMessage[]): string {
   return parts.join("\n\n");
 }
 
-function sameStyle(left: DockStyle, right: DockStyle): boolean {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((key) => left[key] === right[key]);
-}
-
-function composerOf(host: HTMLElement): HTMLElement | null {
-  const column = host.closest<HTMLElement>(".bear-column");
-  return column?.querySelector<HTMLElement>(".bear-composer") ?? null;
-}
-
 function CanvasAskDockBody({
   card,
   scope,
   renderMessage,
   ending,
+  composer,
 }: {
   card: AskCardData;
   scope: AskScopeValue;
   renderMessage: ThreadProps["renderMessage"];
   ending: boolean;
+  composer: CanvasComposerBox | null;
 }): JSX.Element {
   const [locked, setLocked] = useState(false);
   const lockedRef = useRef(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const [style, setStyle] = useState<DockStyle>({});
+  const [endingBottom, setEndingBottom] = useState<number | null>(null);
 
-  const measure = useCallback(() => {
+  const measureEnding = useCallback(() => {
     const host = hostRef.current;
     if (host === null) return;
     const canvas = host.closest<HTMLElement>(".bear-canvas");
-    const composer = composerOf(host);
-    if (canvas === null || composer === null) return;
-    const canvasRect = canvas.getBoundingClientRect();
-    const composerRect = composer.getBoundingClientRect();
-    const composerHeight = composer.offsetHeight || composerRect.height;
-    const canvasHeight = canvas.clientHeight || canvasRect.height;
-    const next: DockStyle = {};
-    if (composerHeight > 0) next["--bear-composer-h"] = `${composerHeight}px`;
-    if (canvasHeight > 0 && composerHeight > 0) {
-      const composerTop =
-        composerRect.height > 0 ? composerRect.top - canvasRect.top : canvasHeight - 20 - composerHeight;
-      const bottom = canvasHeight - composerTop + 16;
-      if (bottom > 0) next.bottom = bottom;
-      const endingElement = canvas.querySelector<HTMLElement>(".bear-canvas-ending");
-      const endingRect = endingElement?.getBoundingClientRect();
-      const reserved =
-        endingRect === undefined || endingRect.height === 0 ? 16 : endingRect.bottom - canvasRect.top + 8;
-      const maxHeight = Math.floor(composerTop - 16 - reserved);
-      if (maxHeight > 0) next.maxHeight = maxHeight;
+    if (canvas === null) return;
+    const endingElement = canvas.querySelector<HTMLElement>(".bear-canvas-ending");
+    if (endingElement === null) {
+      setEndingBottom(null);
+      return;
     }
-    setStyle((previous) => (sameStyle(previous, next) ? previous : next));
+    const endingRect = endingElement.getBoundingClientRect();
+    const next =
+      endingRect.height > 0 ? endingRect.bottom - canvas.getBoundingClientRect().top : null;
+    setEndingBottom((previous) => (previous === next ? previous : next));
   }, []);
 
   useLayoutEffect(() => {
-    measure();
+    measureEnding();
     const host = hostRef.current;
     if (host === null || typeof ResizeObserver === "undefined") return;
     const canvas = host.closest<HTMLElement>(".bear-canvas");
-    const composer = composerOf(host);
     const endingElement = canvas?.querySelector<HTMLElement>(".bear-canvas-ending") ?? null;
-    const observer = new ResizeObserver(measure);
-    if (composer !== null) observer.observe(composer);
-    if (canvas !== null) observer.observe(canvas);
+    const observer = new ResizeObserver(measureEnding);
     if (endingElement !== null) observer.observe(endingElement);
     return () => observer.disconnect();
-  }, [measure, ending]);
+  }, [measureEnding, ending, composer]);
 
   const pick = (option: AskOption): void => {
     if (lockedRef.current) return;
@@ -108,6 +85,17 @@ function CanvasAskDockBody({
     setLocked(true);
     scope.answer(option);
   };
+
+  const style: DockStyle = {};
+  if (composer !== null) {
+    style.left = `${composer.left}px`;
+    style.width = `${composer.width}px`;
+    style.transform = "none";
+    style.bottom = `${composer.bottom}px`;
+    const reserved = endingBottom === null ? 16 : endingBottom + 8;
+    const available = Math.floor(composer.top - 16 - reserved);
+    if (available > 0) style.maxHeight = `${Math.max(160, available)}px`;
+  }
 
   const round = roundText(scope.messages);
   const wrote =
@@ -138,9 +126,11 @@ function CanvasAskDockBody({
 export function CanvasAskDock({
   renderMessage,
   ending = false,
+  composer = null,
 }: {
   renderMessage: ThreadProps["renderMessage"];
   ending?: boolean;
+  composer?: CanvasComposerBox | null;
 }): JSX.Element | null {
   const scope = useContext(AskContext);
   const card = scope === null ? null : waitingAsk(scope.messages);
@@ -152,6 +142,7 @@ export function CanvasAskDock({
       scope={scope}
       renderMessage={renderMessage}
       ending={ending}
+      composer={composer}
     />
   );
 }

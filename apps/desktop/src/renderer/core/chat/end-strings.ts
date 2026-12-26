@@ -9,6 +9,7 @@ export const endStrings = {
   undo: "撤销下课",
   title: (lesson: string) => `下课了 · ${lesson}`,
   recorded: (time: string) => `学习记录已记下（${time}），还没打勾`,
+  recordedDone: (time: string) => `学习记录已记下（${time}）`,
   next: (id: string, date: string) => `下一节 ${id} · ${date}`,
   working: "学根在后台看完成条件、写小结和卡片草稿……可以先去别处",
   waiting: "等你点头：答一句，学根才接着写",

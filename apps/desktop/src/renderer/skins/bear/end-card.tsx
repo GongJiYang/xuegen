@@ -109,7 +109,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       </header>
       {view.time !== null && (
         <p className="bear-end-row" data-ok="">
-          ✓ {endStrings.recorded(view.time)}
+          ✓ {view.phase === "done" ? endStrings.recordedDone(view.time) : endStrings.recorded(view.time)}
         </p>
       )}
       {next !== null && (

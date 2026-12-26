@@ -3,6 +3,7 @@ import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleLayout } from "./layout.js";
 import { withActionMarker } from "../chat/action-marker.js";
+import { strings } from "../strings.js";
 
 function card(n: number): LessonCardView {
   return { n, title: `卡 ${n}`, covers: [], paragraphs: ["…"], terms: [] };
@@ -242,6 +243,18 @@ describe("articleLayout — 回答确认框", () => {
         streaming: false,
       },
     ]);
+  });
+
+  it("回答前面带系统加的说明时节点标题只剩「问题 → 选择的」", () => {
+    const messages = [
+      cardMessage("a1", 1),
+      askMessage("a2"),
+      user("u2", `${strings.chat.refreshNote} 我选：先补单次赋值`),
+      assistant("a3", "好，先用一个小例子讲单次赋值。"),
+    ];
+    const note = articleLayout(messages, "下一张").notes[0];
+    expect(note?.question).toBe("这一节先补单次赋值，还是直接往下讲？ → 先补单次赋值");
+    expect(note?.question).not.toContain(strings.chat.refreshNote);
   });
 
   it("上课中途回答确认框但学根还没回文字时不出节点", () => {

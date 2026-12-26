@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -24,8 +24,11 @@ import { CanvasView } from "./canvas-view.js";
 import { EndCard } from "./end-card.js";
 
 class FakeResizeObserver {
+  static instances: FakeResizeObserver[] = [];
   targets: Element[] = [];
-  constructor(private readonly callback: ResizeObserverCallback) {}
+  constructor(private readonly callback: ResizeObserverCallback) {
+    FakeResizeObserver.instances.push(this);
+  }
   observe(target: Element): void {
     this.targets.push(target);
   }
@@ -183,6 +186,7 @@ function renderCanvasWithAsk(
 
 beforeEach(() => {
   window.localStorage.clear();
+  FakeResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.stubGlobal("PointerEvent", MouseEvent);
 });
@@ -370,5 +374,75 @@ describe("CanvasView 画布上的确认框", () => {
     );
     expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了");
     expect(screen.getByRole("button", { name: compactStrings.ahead("第 8 讲") })).toBeTruthy();
+  });
+});
+
+
+function setBox(
+  element: HTMLElement,
+  box: { left: number; top: number; width: number; height: number },
+): void {
+  Object.defineProperty(element, "offsetWidth", { value: box.width, configurable: true });
+  Object.defineProperty(element, "offsetHeight", { value: box.height, configurable: true });
+  element.getBoundingClientRect = () =>
+    ({
+      left: box.left,
+      top: box.top,
+      right: box.left + box.width,
+      bottom: box.top + box.height,
+      width: box.width,
+      height: box.height,
+      x: box.left,
+      y: box.top,
+      toJSON: () => ({}),
+    }) as DOMRect;
+}
+
+describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", () => {
+  it("输入框高度、宽度变了，确认框左右宽度和下课卡底边都跟着变", () => {
+    const body = endStrings.prompt("D5", "2026-12-14-01（下课：D5 · 小结待写）");
+    const ending: ChatMessage = {
+      id: "u-close",
+      role: "user",
+      markdown: withActionMarker(body, "close-finish", { slug: "ctm", title: "离散" }),
+      streaming: false,
+      toolCalls: [],
+    };
+    const messages = [cardMessage(), ending, askWaitingMessage("t-end", "")];
+    const article = articleOf([1], 1, { layout: { opening: [], notes: [], failure: null, ending } });
+    const { container } = render(
+      <div className="bear-column">
+        <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn() }}>
+          <NextLessonContext.Provider value={undefined}>
+            <CanvasView article={article} renderMessage={(message) => <span>{message.id}</span>} />
+          </NextLessonContext.Provider>
+        </AskContext.Provider>
+        <div className="bear-composer" />
+      </div>,
+    );
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const composer = container.querySelector<HTMLElement>(".bear-composer")!;
+    const dock = container.querySelector<HTMLElement>(".bear-canvas-ask")!;
+    const endingBox = container.querySelector<HTMLElement>(".bear-canvas-ending")!;
+    setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
+    Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+    setBox(composer, { left: 150, top: 500, width: 500, height: 80 });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(dock.style.left).toBe("150px");
+    expect(dock.style.width).toBe("500px");
+    expect(dock.style.transform).toBe("none");
+    expect(dock.style.bottom).toBe("116px");
+    expect(endingBox.style.bottom).toBe("116px");
+    setBox(composer, { left: 170, top: 440, width: 460, height: 140 });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(dock.style.left).toBe("170px");
+    expect(dock.style.width).toBe("460px");
+    expect(dock.style.bottom).toBe("176px");
+    expect(endingBox.style.bottom).toBe("176px");
   });
 });

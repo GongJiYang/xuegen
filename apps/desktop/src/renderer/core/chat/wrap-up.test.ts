@@ -3,6 +3,7 @@ import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { AskView } from "../../../shared/ask.js";
 import { withActionMarker } from "./action-marker.js";
 import { wrapUpOf } from "./wrap-up.js";
+import { strings } from "../strings.js";
 
 const ASK: AskView = {
   question: "要收课写库吗？",
@@ -59,6 +60,17 @@ describe("wrapUpOf", () => {
     const replying = [...messages, user("u2", "我选：制卡")];
     expect(wrapUpOf(replying, 0, true).phase).toBe("working");
     const done = [...replying, assistant("a3", "写完了")];
+    expect(wrapUpOf(done, 0, false)).toMatchObject({ phase: "done", report: "写完了" });
+  });
+
+  it("回答前面带系统说明时仍算同一段", () => {
+    const messages = [
+      CLOSE,
+      assistant("a1", "", [askTool("t1")]),
+      user("u1", `${strings.chat.refreshNote} 我选：全部写入`),
+    ];
+    expect(wrapUpOf(messages, 0, true).phase).toBe("working");
+    const done = [...messages, assistant("a2", "写完了")];
     expect(wrapUpOf(done, 0, false)).toMatchObject({ phase: "done", report: "写完了" });
   });
 
