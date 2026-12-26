@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画布上的确认框设计稿</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-6:#e6e6e4;--gray-7:#d9d9d6;--gray-8:#bcbcb8;--gray-11:#63635f;--gray-12:#1f2124;--card:#fff;--pane:#fff;--pane-2:#f3f3f1;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--warn-11:#8a5a00;--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);--ink:var(--gray-12);--soft:var(--gray-11);--rule:var(--gray-7);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--gray-1:#161615;--gray-3:#232322;--gray-6:#2e2e2c;--gray-7:#3e3e3b;--gray-8:#62625f;--gray-11:#a9a9a3;--gray-12:#ededeb;--card:#1c1c1b;--pane:#1e1f20;--pane-2:#282a2c;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--warn-11:#e8b45a;--shadow-3:0 16px 40px -12px rgb(0 0 0/.7);color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1148px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:20px;line-height:28px;margin:0 0 8px}h2{font-size:16px;line-height:24px;margin:32px 0 8px}
+p{margin:0 0 12px}button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent-9);outline-offset:2px}
+.pick{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0 8px}.pick>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.pick span{color:var(--soft);margin-right:4px}
+.pick button{padding:4px 12px;border-radius:8px;border:1px solid var(--rule)}.pick button[aria-pressed=true]{background:var(--accent-3);border-color:var(--accent-9);color:var(--accent-11)}
+#say{min-height:40px;color:var(--soft);margin:0 0 8px;max-width:60em}
+.canvas{position:relative;height:720px;overflow:hidden;border:1px solid var(--rule);border-radius:8px;background-color:var(--pane);background-image:radial-gradient(color-mix(in srgb,var(--gray-12) 7%,transparent) 1.1px,transparent 1.3px);background-size:22px 22px}
+.outline{position:absolute;left:16px;top:56px;width:176px;font-size:13px;line-height:18px;color:var(--soft)}.outline p{margin:0;padding:4px 8px;border-radius:6px}.outline .on{background:var(--gray-3);color:var(--ink)}
+.node{position:absolute;left:228px;top:64px;width:600px;background:var(--card);border:1px solid var(--rule);border-radius:8px;box-shadow:var(--shadow-3);padding:24px 40px 28px;font-size:16px;line-height:28px}
+.node small{font-size:12px;line-height:16px;color:var(--soft)}.node b{display:block;font-size:24px;line-height:30px;margin:4px 0 14px}
+.tools{position:absolute;top:12px;right:16px;display:flex;gap:10px;font-size:12px;line-height:16px}.tools span{height:28px;padding:5px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--pane)}.tools .pri{background:var(--accent-11);color:var(--card);border:0}
+.card{padding:12px 16px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card)}
+.ask{font-size:14px}.ask .tag{color:var(--accent-11);font-weight:600;font-size:12px;line-height:16px;margin:0 0 6px}.ask .q{font-size:16px;font-weight:600;line-height:1.6;margin:0 0 4px}.ask .why{font-size:13px;color:var(--soft);margin:0 0 10px}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;margin:0 0 6px;padding:8px 12px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card)}.opt:hover{border-color:var(--gray-8);background:var(--gray-3)}
+.opt i{font-style:normal;flex:none;width:20px;height:20px;border-radius:4px;background:var(--gray-3);color:var(--soft);font-size:12px;display:grid;place-items:center;margin-top:1px}.opt.rec i{background:var(--accent-3);color:var(--accent-11)}.opt small{display:block;font-size:12px;line-height:16px;color:var(--soft)}
+.ask details{font-size:13px;line-height:20px;margin:0 0 10px}.ask summary{color:var(--accent-11);cursor:pointer}.ask details div{max-height:120px;overflow:auto;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--pane-2)}
+.foot{font-size:12px;line-height:16px;color:var(--soft);margin:8px 0 0}
+.dock{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);width:600px;max-width:calc(100% - 48px);z-index:8;box-shadow:var(--shadow-3)}
+.free{position:absolute;left:892px;top:150px;width:340px;box-shadow:var(--shadow-3)}
+.wire{position:absolute;left:828px;top:190px;width:64px;border-top:1.5px dashed var(--accent-9)}
+.end{position:absolute;top:56px;left:50%;transform:translateX(-50%);width:640px;max-width:calc(100% - 48px);z-index:6;font-size:13px;line-height:20px}
+.end header{display:flex;align-items:center;font-size:14px;margin-bottom:6px}.end header button{margin-left:auto;font-size:12px;color:var(--soft)}.end p{margin:3px 0}.end .run{color:var(--accent-11)}.end .hold{color:var(--warn-11);font-weight:600}
+.report{margin-top:8px!important;padding:8px 12px;border-radius:8px;background:var(--pane-2);font-size:14px}.seg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:14px}.seg span{color:var(--soft)}
+.end .ask{margin-top:12px;border-top:1px solid var(--gray-6);padding-top:12px}
+.go{margin-top:12px;padding:6px 14px;border-radius:8px;background:var(--accent-11);color:var(--card);font-size:13px}
+.comp{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:600px;max-width:calc(100% - 48px);z-index:8;padding:12px 10px 8px 16px;border:1px solid var(--rule);border-radius:20px;background:var(--pane);box-shadow:var(--shadow-3);font-size:15px;line-height:22px;color:var(--soft)}.comp div{display:flex;justify-content:space-between;margin-top:8px;height:30px;align-items:center;font-size:12px}.comp b{width:28px;height:28px;border-radius:50%;background:var(--gray-3);display:grid;place-items:center}
+.to{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);font-size:12px;line-height:16px;color:var(--soft);margin:0;white-space:nowrap}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--gray-6)}th{font-weight:600}
+</style></head><body>
+<h1>画布上的确认框放哪</h1>
+<p>学根要你点头时，对话式里有一张「问你一下」卡，画布上没有。下面用同一张卡试三个位置，选项可以点。</p>
+<div class="pick"><div id="pos"><span>位置</span></div><div id="when"><span>时刻</span></div></div>
+<p id="say"></p>
+<div class="canvas" id="cv"></div>
+<h2>三个位置比一比</h2>
+<table><tr><th></th><th>会不会看不到</th><th>上课中途和下课时</th><th>代价</th></tr>
+<tr><td>A 输入框上方（推荐）</td><td>不会，不跟着画布动</td><td>同一个位置</td><td>等回答时挡住画布下半截</td></tr>
+<tr><td>B 下课卡里</td><td>下课时不会；上课中途没有下课卡，要另找地方</td><td>两个位置</td><td>下课卡变得很高</td></tr>
+<tr><td>C 画布上的节点</td><td>会，拖走或缩小就看不到</td><td>同一种节点</td><td>答完还占着画布</td></tr></table>
+<script>
+const P={A:"A 输入框上方（推荐）",B:"B 下课卡里",C:"C 画布上的节点"},W={mid:"上课中途",wait:"下课，等你点头",work:"答完，在写",done:"补完了"};
+let p="A",w="wait";
+const S={
+mid:{A:"卡贴在输入框上方，拖动、缩放画布都不影响它。想自己说，直接在输入框里写。",B:"上课中途还没有下课卡，只能退回画布节点，所以会有两个位置。",C:"卡连在正在讲的那节右边。窗口不够宽时露不全，要自己拖过去。"},
+wait:{A:"下课卡写「等你点头」，不再写「补完了」。反馈那一行先收起，免得点了反馈被当成回答。",B:"问题接在下课卡下半截。",C:"下课卡在上面，问题在画布上，要两头看。"},
+work:"确认框消失，下课卡回到「在写」。你的回答不会变成画布上的提问节点。",
+done:"学根真正停下来才写「补完了」。它最后说的两三句直接放进卡里，现在画布上看不到这几句。"};
+const ask=(m,own)=>`<p class="tag">问你一下</p><p class="q">${m?"这一节先补单次赋值，还是直接往下讲？":"要收课写库吗？"}</p><p class="why">${m?"你刚才的回答里，单次赋值和普通赋值混在一起了。":"收课时翻了原书，写之前要你点头。"}</p>${m?"":`<details><summary>看学根刚写的</summary><div>D5 打勾。新建概念页 2 个：dataflow 变量、流。学习记录写 1 条，仍待验证 1 条：线程什么时候会一直等。</div></details>`}${(m?[["先补单次赋值","用一个小例子，讲完接着往下"],["直接往下讲","记进下次开头要回扣的"]]:[["全部写入","打勾、学习记录、概念页一起写"],["只写学习记录","不建概念页"],["这次不写","骨架留着，以后再补"]]).map((o,i)=>`<button class="opt${i?"":" rec"}" data-go><i>${i+1}</i><span>${o[0]}${i?"":"（推荐）"}<small>${o[1]}</small></span></button>`).join("")}<p class="foot">${own?"也可以在下面输入框里自己说。":""}答之前学根不会动你的库。</p>`;
+function end(){return `<section class="card end"><header><b>下课了 · D5</b><button>撤销下课</button></header><p>✓ 学习记录已记下（21:40）${w=="done"?"":"，还没打勾"}</p><p>✓ 下一节 D6 · 12-27</p>${w=="wait"?`<p class="hold">等你点头：${p=="A"?"在下面答一句":p=="B"?"答一句":"在画布上答一句"}，学根才接着写</p>${p=="B"?`<div class="ask">${ask(0,1)}</div>`:""}`:w=="work"?`<p class="run">◌ 学根在后台看完成条件、写小结和卡片草稿……可以先去别处</p>`:`<p>✓ 学根补完了</p><p class="report">D5 打了勾，新建概念页 2 个。仍待验证 1 条：线程什么时候会一直等。</p><div class="seg"><div><span>量</span>　少了　正好　多了</div><div><span>难度</span>　简单　合适　太难</div></div><button class="go">接着学 D6 →</button>`}</section>`}
+function draw(){
+ for(const [id,o,v] of [["pos",P,p],["when",W,w]]){const e=document.getElementById(id);e.querySelectorAll("button").forEach(b=>b.remove());for(const k in o){const b=document.createElement("button");b.textContent=o[k];b.setAttribute("aria-pressed",k==v);b.onclick=()=>{id=="pos"?p=k:w=k;draw()};e.append(b)}}
+ say.textContent=typeof S[w]=="string"?S[w]:S[w][p];
+ const q=w=="mid"||w=="wait",m=w=="mid",node=q&&(p=="C"||(p=="B"&&m)),dock=q&&p=="A";
+ cv.innerHTML=`<div class="outline"><p>1 声明式变量</p><p>2 部分值</p><p class="on">3 dataflow 变量</p></div><div class="node"><small>第 3 节</small><b>dataflow 变量</b>一个变量还没有值的时候，用到它的线程不会报错，而是停下来等。别的线程给它绑上值，等着的线程就接着往下走。<br><br>值只能绑一次。绑上以后，所有线程看到的都是同一个值，所以谁先跑、谁后跑，算出来的结果一样。<br><br>把线程和 dataflow 变量放在一起，就能写出流：一个线程往列表尾巴上接新元素，另一个线程读到尾巴时停下来等。</div><div class="tools"><span class="pri">生成下一节</span><span>−　100%　＋　全部</span></div>${m?"":end()}${node?`<div class="wire"></div><section class="card ask free">${ask(m,1)}</section>`:""}${dock?`<section class="card ask dock">${ask(m,1)}</section>`:""}${q?"":`<p class="to">输入框的问题会贴在第 3 节旁</p>`}<div class="comp">${q?"或者自己说怎么答…":"问这节课…"}<div><span>＋</span><b>↑</b></div></div>`;
+ cv.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{w=m?"mid":"work";if(m){cv.querySelectorAll(".dock,.free,.wire").forEach(e=>e.remove())}else draw()});
+}
+const h=new URLSearchParams(location.search);p=h.get("p")||p;w=h.get("w")||w;draw();
+</script></body></html>
