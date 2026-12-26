@@ -162,7 +162,8 @@ export function CanvasView({
 
   if (article.view === null || article.view.current === null) return null;
 
-  const held = waiting !== null && article.view.ahead === 0;
+  const held =
+    article.view.ahead === 0 && (waiting !== null || (ask?.streaming === true && article.layout.ending !== null));
   const lastCard = visible[visible.length - 1];
   const lastId = lastCard === undefined ? null : cardNodeId(lastCard.card.n);
   const writingPoint = lastId === null ? undefined : pointer.pointOf(lastId);

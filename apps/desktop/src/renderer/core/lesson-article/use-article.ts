@@ -135,11 +135,13 @@ export function useArticle(
     [messages, readAtMap],
   );
 
-  const asking = waitingAsk(messages) !== null;
+  const busy = ask?.streaming === true;
+  const asking = waitingAsk(messages) !== null || (busy && layout.ending !== null);
   const prefetch = options?.prefetch !== false;
   const canPrefetch =
     prefetch &&
     !asking &&
+    !busy &&
     layout.ending === null &&
     !switched &&
     view !== null &&

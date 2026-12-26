@@ -598,4 +598,35 @@ describe("useArticle — 等回答和下课以后不自动写下一张", () => {
     renderHook(() => useArticle([...closed, undo, { ...done, id: "a4" }]), { wrapper: makeWrapper(send) });
     expect(send).toHaveBeenCalledTimes(2);
   });
+
+  it("学根还在忙时不把下一张排进队，空下来且没在问才补发", () => {
+    const send = vi.fn();
+    let streaming = true;
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <AskContext.Provider value={{ messages: [], answer: vi.fn(), send, streaming }}>{children}</AskContext.Provider>;
+    }
+    const { rerender } = renderHook(({ messages }: { messages: ChatMessage[] }) => useArticle(messages), {
+      initialProps: { messages: messagesOf(1) },
+      wrapper: Wrapper,
+    });
+    expect(send).not.toHaveBeenCalled();
+    streaming = false;
+    rerender({ messages: [...messagesOf(1), asked] });
+    expect(send).not.toHaveBeenCalled();
+    const answered: ChatMessage = { id: "u9", role: "user", markdown: "我选：甲", streaming: false, toolCalls: [] };
+    rerender({ messages: [...messagesOf(1), asked, answered, { ...asked, id: "a9", toolCalls: [], markdown: "好" }] });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("下课还没写完时点下一张不发", () => {
+    const send = vi.fn();
+    const close: ChatMessage = { id: "u1", role: "user", markdown: withActionMarker("下课了", "close-finish"), streaming: false, toolCalls: [] };
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <AskContext.Provider value={{ messages: [], answer: vi.fn(), send, streaming: true }}>{children}</AskContext.Provider>;
+    }
+    const { result } = renderHook(() => useArticle([...messagesOf(1), close]), { wrapper: Wrapper });
+    act(() => result.current.next());
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.writing).toBe(false);
+  });
 });
