@@ -1,48 +1,17 @@
 import type { Element, ElementContent, Root, RootContent } from "hast";
 
-export interface TypesetOptions {
-  glue?: string;
-  number?: string;
-  num?: string;
-  glueClass?: string;
-  glueClassName?: string;
-  numberClass?: string;
-  numberClassName?: string;
-  numClass?: string;
-  numClassName?: string;
-}
-
-interface ClassNames {
-  glue: string;
-  number: string;
-}
-
 interface InlineQuoteState {
   open: boolean;
+  previous: string | null;
+  eligible: number;
 }
+
+type Edge = "first" | "last";
 
 const BLOCK_TAGS = new Set(["p", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6"]);
 const OPENING_PUNCTUATION = "（「『“‘([";
 const CLOSING_PUNCTUATION = "，。、；：！？）」』”’…,.;:!?)]";
 const NUMERIC_CODE = /^[0-9 ,，.…+\-−×÷*/=()]+$/;
-
-function resolveClasses(
-  options: TypesetOptions | string | undefined,
-  numberClass: string | undefined,
-): ClassNames {
-  if (typeof options === "string") return { glue: options, number: numberClass ?? "num" };
-  return {
-    glue: options?.glue ?? options?.glueClass ?? options?.glueClassName ?? "glue",
-    number:
-      options?.number ??
-      options?.num ??
-      options?.numberClass ??
-      options?.numberClassName ??
-      options?.numClass ??
-      options?.numClassName ??
-      "num",
-  };
-}
 
 function classNames(element: Element): string[] {
   const raw: unknown = element.properties?.className;
@@ -63,6 +32,10 @@ function isKatexFormula(element: Element): boolean {
   return classNames(element).includes("katex");
 }
 
+function isEmphasis(element: Element): boolean {
+  return element.tagName === "strong" || element.tagName === "em";
+}
+
 function isBlockElement(element: Element): boolean {
   return BLOCK_TAGS.has(element.tagName);
 }
@@ -71,45 +44,87 @@ function quotesSkipped(element: Element): boolean {
   return element.tagName === "pre" || element.tagName === "code" || isKatexSubtree(element);
 }
 
-function countInlineQuotes(children: readonly ElementContent[]): number {
-  let total = 0;
-  for (const child of children) {
-    if (child.type === "text") {
-      for (const character of child.value) {
-        if (character === '"') total += 1;
-      }
-    } else if (child.type === "element" && !isBlockElement(child) && !quotesSkipped(child)) {
-      total += countInlineQuotes(child.children);
-    }
-  }
-  return total;
+function isDigit(character: string | null): boolean {
+  return character !== null && character >= "0" && character <= "9";
 }
 
-function convertInlineQuotes(children: readonly ElementContent[], state: InlineQuoteState): ElementContent[] {
-  const out: ElementContent[] = [];
+function countQuotesIn(children: readonly ElementContent[], state: InlineQuoteState): void {
   for (const child of children) {
     if (child.type === "text") {
-      if (!child.value.includes('"')) {
-        out.push(child);
-        continue;
-      }
-      let value = "";
       for (const character of child.value) {
         if (character === '"') {
-          value += state.open ? "“" : "”";
-          state.open = !state.open;
+          if (!state.open && isDigit(state.previous)) {
+            state.previous = character;
+          } else {
+            state.eligible += 1;
+            state.open = !state.open;
+            state.previous = character;
+          }
         } else {
-          value += character;
+          state.previous = character;
         }
       }
-      out.push({ ...child, value });
       continue;
     }
     if (child.type === "element" && !isBlockElement(child) && !quotesSkipped(child)) {
-      out.push({ ...child, children: convertInlineQuotes(child.children, state) });
+      countQuotesIn(child.children, state);
+      continue;
+    }
+    state.previous = null;
+  }
+}
+
+function countInlineQuotes(children: readonly ElementContent[]): number {
+  const state: InlineQuoteState = { open: false, previous: null, eligible: 0 };
+  countQuotesIn(children, state);
+  return state.eligible;
+}
+
+function convertQuotesIn(
+  children: readonly ElementContent[],
+  state: InlineQuoteState,
+  total: number,
+): ElementContent[] {
+  const out: ElementContent[] = [];
+  for (const child of children) {
+    if (child.type === "text") {
+      let value = "";
+      for (const character of child.value) {
+        if (character !== '"') {
+          value += character;
+          state.previous = character;
+          continue;
+        }
+        if (!state.open && isDigit(state.previous)) {
+          value += character;
+          state.previous = character;
+          continue;
+        }
+        state.eligible += 1;
+        if (total % 2 === 1 && state.eligible === total) {
+          value += character;
+          state.previous = character;
+          continue;
+        }
+        if (state.open) {
+          value += "”";
+          state.previous = "”";
+          state.open = false;
+        } else {
+          value += "“";
+          state.previous = "“";
+          state.open = true;
+        }
+      }
+      out.push(value === child.value ? child : { ...child, value });
+      continue;
+    }
+    if (child.type === "element" && !isBlockElement(child) && !quotesSkipped(child)) {
+      out.push({ ...child, children: convertQuotesIn(child.children, state, total) });
       continue;
     }
     out.push(child);
+    state.previous = null;
   }
   return out;
 }
@@ -126,17 +141,17 @@ function walkNestedQuoteBlocks(children: readonly ElementContent[]): ElementCont
 function quoteBlock(element: Element): Element {
   const total = countInlineQuotes(element.children);
   const children =
-    total > 0 && total % 2 === 0 ? convertInlineQuotes(element.children, { open: true }) : element.children;
+    total === 0
+      ? element.children
+      : convertQuotesIn(element.children, { open: false, previous: null, eligible: 0 }, total);
   return { ...element, children: walkNestedQuoteBlocks(children) };
 }
 
 function mapRootElements(tree: Root, mapElement: (element: Element) => Element): Root {
-  return {
-    ...tree,
-    children: tree.children.map((child): RootContent =>
-      child.type === "element" ? mapElement(child) : child,
-    ),
-  };
+  const children = tree.children.map((child): RootContent =>
+    child.type === "element" ? mapElement(child) : child,
+  );
+  return { ...tree, children };
 }
 
 function replaceQuotes(tree: Root): Root {
@@ -163,12 +178,45 @@ function glueElement(glueClass: string, leading: string, formula: Element, trail
   if (leading !== "") children.push({ type: "text", value: leading });
   children.push(formula);
   if (trailing !== "") children.push({ type: "text", value: trailing });
-  return {
-    type: "element",
-    tagName: "span",
-    properties: { className: [glueClass] },
-    children,
-  };
+  return { type: "element", tagName: "span", properties: { className: [glueClass] }, children };
+}
+
+function boundaryFormula(element: Element, side: Edge, glueClass: string): boolean {
+  if (isKatexFormula(element) || hasClass(element, glueClass)) return true;
+  if (!isEmphasis(element)) return false;
+  const child = side === "first" ? element.children[0] : element.children[element.children.length - 1];
+  return child?.type === "element" && boundaryFormula(child, side, glueClass);
+}
+
+function addText(children: readonly ElementContent[], text: string, side: Edge): ElementContent[] {
+  const index = side === "first" ? 0 : children.length - 1;
+  const edge = children[index];
+  if (edge?.type === "text") {
+    const next = [...children];
+    next[index] = { ...edge, value: side === "first" ? text + edge.value : edge.value + text };
+    return next;
+  }
+  return side === "first"
+    ? [{ type: "text", value: text }, ...children]
+    : [...children, { type: "text", value: text }];
+}
+
+function attachPunctuation(element: Element, punctuation: string, glueClass: string, side: Edge): Element {
+  if (hasClass(element, glueClass)) {
+    return { ...element, children: addText(element.children, punctuation, side) };
+  }
+  if (isKatexFormula(element)) {
+    return side === "first"
+      ? glueElement(glueClass, punctuation, element, "")
+      : glueElement(glueClass, "", element, punctuation);
+  }
+  if (!isEmphasis(element)) return element;
+  const index = side === "first" ? 0 : element.children.length - 1;
+  const child = element.children[index];
+  if (child?.type !== "element") return element;
+  const children = [...element.children];
+  children[index] = attachPunctuation(child, punctuation, glueClass, side);
+  return { ...element, children };
 }
 
 function wrapGlueSiblings(children: ElementContent[], glueClass: string): ElementContent[] {
@@ -176,35 +224,51 @@ function wrapGlueSiblings(children: ElementContent[], glueClass: string): Elemen
   let index = 0;
   while (index < out.length) {
     const node = out[index];
-    if (node === undefined || node.type !== "element" || !isKatexFormula(node)) {
+    if (node === undefined || node.type !== "element" || (!isKatexFormula(node) && !isEmphasis(node))) {
       index += 1;
       continue;
     }
     const previous = index > 0 ? out[index - 1] : undefined;
     const following = index + 1 < out.length ? out[index + 1] : undefined;
-    const leading = previous?.type === "text" ? takeTrailingOpening(previous.value) : null;
-    const trailing = following?.type === "text" ? takeLeadingClosing(following.value) : null;
-    const leadingPunctuation = leading?.punctuation ?? "";
-    const trailingPunctuation = trailing?.punctuation ?? "";
+    const previousText = previous?.type === "text" ? previous : undefined;
+    const followingText = following?.type === "text" ? following : undefined;
+    const leading = previousText === undefined ? null : takeTrailingOpening(previousText.value);
+    const trailing = followingText === undefined ? null : takeLeadingClosing(followingText.value);
+    const leadingPunctuation =
+      leading !== null && boundaryFormula(node, "first", glueClass) ? leading.punctuation : "";
+    const trailingPunctuation =
+      trailing !== null && boundaryFormula(node, "last", glueClass) ? trailing.punctuation : "";
     if (leadingPunctuation === "" && trailingPunctuation === "") {
       index += 1;
       continue;
     }
-    const replacement: ElementContent[] = [];
-    if (leading !== null && leadingPunctuation !== "" && leading.prefix !== "" && previous?.type === "text") {
-      replacement.push({ ...previous, value: leading.prefix });
+    let updated = node;
+    if (leadingPunctuation !== "") {
+      updated = attachPunctuation(updated, leadingPunctuation, glueClass, "first");
     }
-    replacement.push(glueElement(glueClass, leadingPunctuation, node, trailingPunctuation));
+    if (trailingPunctuation !== "") {
+      updated = attachPunctuation(updated, trailingPunctuation, glueClass, "last");
+    }
+    const replacement: ElementContent[] = [];
+    if (
+      leading !== null &&
+      leadingPunctuation !== "" &&
+      leading.prefix !== "" &&
+      previousText !== undefined
+    ) {
+      replacement.push({ ...previousText, value: leading.prefix });
+    }
+    replacement.push(updated);
     if (
       trailing !== null &&
       trailingPunctuation !== "" &&
       trailing.suffix !== "" &&
-      following?.type === "text"
+      followingText !== undefined
     ) {
-      replacement.push({ ...following, value: trailing.suffix });
+      replacement.push({ ...followingText, value: trailing.suffix });
     }
-    const start = leading !== null && leadingPunctuation !== "" ? index - 1 : index;
-    const end = trailing !== null && trailingPunctuation !== "" ? index + 1 : index;
+    const start = leadingPunctuation !== "" ? index - 1 : index;
+    const end = trailingPunctuation !== "" ? index + 1 : index;
     out.splice(start, end - start + 1, ...replacement);
     index = start + replacement.length;
   }
@@ -261,8 +325,7 @@ function convertNumericCode(tree: Root, numberClass: string): Root {
   return mapRootElements(tree, (element) => convertNumericCodeElement(element, numberClass));
 }
 
-export function typesetHast(tree: Root, options?: TypesetOptions | string, numberClass?: string): Root {
-  const classes = resolveClasses(options, numberClass);
+export function typesetHast(tree: Root, classes: { glue: string; number: string }): Root {
   const quoted = replaceQuotes(tree);
   const glued = wrapGlue(quoted, classes.glue);
   return convertNumericCode(glued, classes.number);

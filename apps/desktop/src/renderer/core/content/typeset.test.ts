@@ -75,6 +75,10 @@ function typeset(markdown: string) {
   return typesetHast(markdownToHast(markdown), CLASSES);
 }
 
+function quoteStates(text: string): string[] {
+  return [...text].filter((character) => character === '"' || character === "“" || character === "”");
+}
+
 describe("typesetHast — straight quotes", () => {
   it("pairs quotes across emphasis, links and inline math", () => {
     const tree = typeset('他说"第 $k$ 个"和"**最后**一个"');
@@ -82,10 +86,34 @@ describe("typesetHast — straight quotes", () => {
     expect(byTag(tree, "strong")).toHaveLength(1);
   });
 
-  it("leaves every quote in a block alone when the count is odd", () => {
+  it("keeps only the final unmatched quote straight", () => {
     expect(visibleText(typeset('"a'))).toBe('"a');
+    expect(visibleText(typeset('他说"一"，又说"二'))).toBe('他说“一”，又说"二');
     const mixed = typeset('他说"第 $k$ 个"和"最后');
-    expect(visibleText(mixed)).toBe('他说"第  个"和"最后');
+    expect(visibleText(mixed)).toBe('他说“第  个”和"最后');
+  });
+
+  it("treats a quote after a digit as inches until another quote opens", () => {
+    expect(visibleText(typeset('14" 的屏幕叫"大屏"'))).toBe('14" 的屏幕叫“大屏”');
+    expect(visibleText(typeset('他说"有 14"'))).toBe('他说“有 14”');
+  });
+
+  it("never turns paired quotes back to straight while the text grows", () => {
+    const sample = '他说"第 $k$ 个"和"**最后**一个"，还有"第三对"结束';
+    let previous = quoteStates(visibleText(typeset("")));
+    for (let end = 1; end <= sample.length; end += 1) {
+      const current = quoteStates(visibleText(typeset(sample.slice(0, end))));
+      expect(current.filter((character) => character === "“")).toHaveLength(
+        current.filter((character) => character === "”").length,
+      );
+      expect(current.length).toBeGreaterThanOrEqual(previous.length);
+      previous.forEach((state, index) => {
+        if (state === "“" || state === "”") expect(current[index]).toBe(state);
+      });
+      previous = current;
+    }
+    expect(previous).toHaveLength(6);
+    expect(previous).not.toContain('"');
   });
 
   it("does not touch quotes inside inline code or fenced code", () => {
@@ -123,6 +151,41 @@ describe("typesetHast — formula glue", () => {
   it("does not wrap a formula without adjacent punctuation", () => {
     const tree = typeset("第 $k$ 个");
     expect(byClass(tree, "bear-glue")).toHaveLength(0);
+  });
+
+  it("moves trailing punctuation into strong around the last formula", () => {
+    const tree = typeset("**第 $k$ 个是 $2^k$**。");
+    const strong = byTag(tree, "strong")[0] as Element;
+    const glues = byClass(strong, "bear-glue");
+    expect(glues).toHaveLength(1);
+    expect(visibleText(glues[0] as Element)).toBe("。");
+    expect(visibleText(tree)).toBe("第  个是 。");
+  });
+
+  it("moves opening and closing punctuation into strong around a formula", () => {
+    const tree = typeset("（**$k$**）");
+    const strong = byTag(tree, "strong")[0] as Element;
+    const glues = byClass(strong, "bear-glue");
+    expect(glues).toHaveLength(1);
+    expect(visibleText(glues[0] as Element)).toBe("（）");
+    expect(visibleText(tree)).toBe("（）");
+  });
+
+  it("moves punctuation through nested emphasis to the formula", () => {
+    const tree = typeset("**第 *$2^k$***。");
+    const strong = byTag(tree, "strong")[0] as Element;
+    const em = byTag(strong, "em")[0] as Element;
+    const glues = byClass(em, "bear-glue");
+    expect(glues).toHaveLength(1);
+    expect(visibleText(glues[0] as Element)).toBe("。");
+  });
+
+  it("does not move punctuation into a link", () => {
+    const tree = typeset("[$k$](https://a.b)。");
+    const link = byTag(tree, "a")[0] as Element;
+    expect(byClass(link, "bear-glue")).toHaveLength(0);
+    expect(visibleText(link)).not.toContain("。");
+    expect(visibleText(tree)).toContain("。");
   });
 });
 
