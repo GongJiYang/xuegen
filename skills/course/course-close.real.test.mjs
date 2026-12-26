@@ -509,7 +509,6 @@ test("真实库副本：课程页行数表；超过 200 行的页面 stage → c
 
   const fixture = await cloneVault();
   try {
-    // 真有超过上限的页面：原样 stage → check，应仍通过并带行数提醒。
     const accepted = [];
     for (const row of over) {
       const { staging } = await cliJson(fixture, ["stage", fixture.vault, row.slug, "--workspace", fixture.ws]);
@@ -524,7 +523,6 @@ test("真实库副本：课程页行数表；超过 200 行的页面 stage → c
       `超过 200 行的真实课程页应仍通过 check 并带行数提醒：${JSON.stringify(accepted)}`,
     );
 
-    // 眼下没有超限的页面：把最长的一页在暂存里加行顶到 201 行，确认只提醒不拦。
     if (over.length === 0) {
       const longest = [...rows].sort((a, b) => b.lines - a.lines)[0];
       const { staging } = await cliJson(fixture, ["stage", fixture.vault, longest.slug, "--workspace", fixture.ws]);

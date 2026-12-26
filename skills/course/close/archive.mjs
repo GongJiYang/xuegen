@@ -102,26 +102,41 @@ export function archiveRecords(staging, manifest, { keep = KEEP_RECORDS, addToSt
 
   // 归档行：挪进过的月份 + 节首已有归档行的月份，每行收该月 records 全文的完成 id。
   // slug 只有小写字母/数字/连字符（stageInternal 校验），进正则安全。
-  const lineRe = new RegExp(`^- 归档：.*\\[\\[courses/${slug}/records/(\\d{4}-\\d{2})\\]\\]`);
+  const linkSource = `\\[\\[courses/${slug}/records/(\\d{4}-\\d{2})\\]\\]`;
+  const linkedMonths = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("- 归档：")) return [];
+    return [...trimmed.matchAll(new RegExp(linkSource, "g"))].map((match) => match[1]);
+  };
   const months = new Set(groups.keys());
-  const oldLines = new Map();
+  const oldLines = [];
   for (const line of chunks[0].lines) {
-    const match = lineRe.exec(line.trim());
-    if (match) {
-      months.add(match[1]);
-      oldLines.set(match[1], line.trim());
+    const linked = linkedMonths(line);
+    if (linked.length === 0) continue;
+    for (const month of linked) months.add(month);
+    oldLines.push({ line: line.trim(), months: linked });
+  }
+  const monthIds = new Map();
+  for (const month of [...months].sort()) {
+    const rel = `wiki/courses/${slug}/records/${month}.md`;
+    monthIds.set(month, doneIds(recordsText(staging, manifest.vault, rel), knownIds));
+  }
+  const idsInFiles = new Set([...monthIds.values()].flat());
+  for (const old of oldLines) {
+    const done = /^\s*-\s*归档：.*·\s*完成[:：]\s*(.+)$/.exec(old.line);
+    if (!done) continue;
+    const target = monthIds.get(old.months[old.months.length - 1]);
+    for (const id of parseDoneIds(done[1], knownIds)) {
+      if (idsInFiles.has(id) || target.includes(id)) continue;
+      target.push(id);
     }
   }
   const archiveLines = [...months].sort().map((month) => {
-    const rel = `wiki/courses/${slug}/records/${month}.md`;
-    const ids = doneIds(recordsText(staging, manifest.vault, rel), knownIds);
-    // 旧归档行里已有的 id 兜底保留：records 文件丢了也不把「完成」信息写丢。
-    const old = /^\s*-\s*归档：.*·\s*完成[:：]\s*(.+)$/.exec(oldLines.get(month) ?? "");
-    if (old) for (const id of parseDoneIds(old[1], knownIds)) if (!ids.includes(id)) ids.push(id);
+    const ids = monthIds.get(month);
     const [year, monthNum] = month.split("-");
     return `- 归档：${year} 年 ${Number(monthNum)} 月的收课记录见 [[courses/${slug}/records/${month}]] · 完成：${ids.join("、")}`;
   });
-  const others = chunks[0].lines.filter((line) => !lineRe.test(line.trim()));
+  const others = chunks[0].lines.filter((line) => linkedMonths(line).length === 0);
   let start = 0;
   while (start < others.length && others[start].trim() === "") start += 1;
   let end = others.length;
