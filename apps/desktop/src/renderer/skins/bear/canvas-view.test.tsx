@@ -1197,6 +1197,39 @@ describe("CanvasView", () => {
     expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
   });
 
+  it("首次摆放时中间刚变窄、判断还没跟上，等跟上再摆，正文仍是 100%", async () => {
+    stubReducedMotion(true);
+    const width = { value: 1200 };
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? width.value : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-canvas") ? 600 : 0;
+    });
+    const { container } = render(
+      <div className="bear-column">
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+      </div>,
+    );
+    width.value = 852;
+    const all = FakeResizeObserver.instances;
+    const isPane = (observer: FakeResizeObserver) =>
+      observer.targets.some((target) => target.classList.contains("bear-column"));
+    expect(all.some(isPane)).toBe(true);
+    FakeResizeObserver.instances = all.filter((observer) => !isPane(observer));
+    measure({ "card:1": { w: 640, h: 300 } });
+    FakeResizeObserver.instances = all;
+    act(() => {
+      for (const observer of all.filter(isPane)) observer.fire();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(container.querySelector(".bear-canvas")?.hasAttribute("data-narrow")).toBe(true);
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    expect(world.style.transform).toContain("translate(46px, 0px) scale(1)");
+  });
+
   it("首次打开后中间变窄变宽，视野横着跟着可用区中心挪，缩放和上下不变", async () => {
     stubReducedMotion(true);
     const width = { value: 1200 };

@@ -116,7 +116,7 @@ export function CanvasView({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
   });
 
-  useFirstCardFit({ nodes, sizes, live, viewportRef, inset: room.inset });
+  useFirstCardFit({ nodes, sizes, live, viewportRef, room });
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
