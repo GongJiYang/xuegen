@@ -18,7 +18,7 @@ import { prefersReducedMotion } from "../../core/motion/index.js";
 import { focusCardN } from "../../core/lesson-canvas/focus-card.js";
 import { CANVAS_PAGE_TOP_INSET, panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import { CANVAS_UI_SELECTOR, isInteractiveTarget } from "./canvas-events.js";
+import { wheelOwner, type WheelOwnerMemory } from "../../core/lesson-canvas/wheel-owner.js";
 
 export interface CanvasSizing {
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -71,15 +71,33 @@ export function useCanvasWheel(
   viewportRef: RefObject<HTMLDivElement | null>,
   live: LiveView,
   minScale = SCALE_MIN,
+  withComposer = false,
 ): void {
   const { get, set } = live;
+  const memory = useRef<WheelOwnerMemory>({ owner: null, time: null });
   useEffect(() => {
     const element = viewportRef.current;
     if (element === null) return;
+    const composer = withComposer
+      ? element.closest<HTMLElement>(".bear-column")?.querySelector<HTMLElement>(".bear-composer") ?? null
+      : null;
+    memory.current = { owner: null, time: null };
     const onWheel = (event: WheelEvent): void => {
-      if (!(event.target instanceof Element) || !element.contains(event.target)) return;
-      if (isInteractiveTarget(event.target)) return;
-      if (event.target.closest(CANVAS_UI_SELECTOR) !== null) return;
+      const root = event.currentTarget;
+      if (!(root instanceof HTMLElement) || !(event.target instanceof Element)) return;
+      if (!root.contains(event.target)) return;
+      const owner = wheelOwner(
+        memory.current,
+        event.target,
+        root,
+        event.deltaX,
+        event.deltaY,
+        event.timeStamp,
+      );
+      if (owner !== null) {
+        if (event.ctrlKey || event.metaKey) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       if (event.ctrlKey || event.metaKey) {
         const rect = element.getBoundingClientRect();
@@ -90,8 +108,12 @@ export function useCanvasWheel(
       set(panBy(get(), -event.deltaX, -event.deltaY));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [viewportRef, get, set, minScale]);
+    composer?.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+      composer?.removeEventListener("wheel", onWheel);
+    };
+  }, [viewportRef, get, set, minScale, withComposer]);
 }
 
 function nFromCardId(id: string): number | null {

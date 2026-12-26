@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import type { MaterialSection } from "@shared/material.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { scrollOwner } from "../../core/lesson-canvas/wheel-owner.js";
 import { MaterialNode, materialNodePropsEqual } from "./material-node.js";
 
 afterEach(cleanup);
@@ -69,14 +70,16 @@ describe("MaterialNode", () => {
     expect(screen.queryByRole("button", { name: canvasStrings.expandSection("Ch2") })).toBeNull();
   });
 
-  it("stops wheel events inside the section list", () => {
+  it("长列表归列表、短列表归画布", () => {
     const { container } = renderNode(materialNode());
-    const parentWheel = vi.fn();
-    const parent = container.querySelector(".bear-mat-list")?.parentElement?.parentElement;
-    parent?.addEventListener("wheel", parentWheel);
     const list = container.querySelector<HTMLElement>(".bear-mat-list")!;
-    fireEvent.wheel(list, { deltaY: 120 });
-    expect(parentWheel).not.toHaveBeenCalled();
+    const row = list.querySelector<HTMLElement>(".bear-mat-sec")!;
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 300, configurable: true });
+    expect(scrollOwner(row, container, 0, 120)).toBe(list);
+    Object.defineProperty(list, "scrollHeight", { value: 100, configurable: true });
+    expect(scrollOwner(row, container, 0, 120)).toBeNull();
   });
 
   it("labels web md, epub, long pdf, short pdf and article kinds", () => {

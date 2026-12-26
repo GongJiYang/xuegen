@@ -126,7 +126,7 @@ export function CanvasView({
   }, [maxCardN]);
 
   useCanvasWarm(viewportRef, hasCanvas);
-  useCanvasWheel(viewportRef, live);
+  useCanvasWheel(viewportRef, live, undefined, true);
   useCanvasFocus({
     live, pendingFocus, setPendingFocus, focusTextarea, setFocusTextarea,
     positions, sizes, viewportRef, inset: room.inset,

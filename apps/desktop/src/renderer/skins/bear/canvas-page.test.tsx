@@ -301,6 +301,15 @@ function renderPage(id: string | null, extra: Partial<CanvasPageProps> = {}) {
   return render(<CanvasPage {...canvasProps(id, extra)} />);
 }
 
+function wheelOn(target: Element, init: WheelEventInit = {}, timeStamp?: number): WheelEvent {
+  const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+  if (timeStamp !== undefined) Object.defineProperty(event, "timeStamp", { value: timeStamp });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
 describe("CanvasPage 基本", () => {
   it("没有画布时显示还没有画布和新建画布主按钮", async () => {
     const create = vi.fn().mockResolvedValue("new-1");
@@ -362,6 +371,23 @@ describe("CanvasPage 基本", () => {
     renderPage("a");
     await screen.findByDisplayValue("n1");
     expect(screen.queryByText(canvasStrings.emptyTitle)).toBeNull();
+  });
+
+  it("在按钮和提问框上滚轮也移动画布", async () => {
+    docs.set("a", makeDoc("", [node("n1", { text: "甲" })]));
+    window.localStorage.setItem("xuegen.canvas.view.a", JSON.stringify({ x: 0, y: 0, scale: 1 }));
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const targets = [
+      screen.getByRole("button", { name: canvasStrings.zoomOut }),
+      container.querySelector<HTMLElement>(".bear-canvas-ask")!,
+    ];
+    for (const target of targets) {
+      const before = window.localStorage.getItem("xuegen.canvas.view.a");
+      const event = wheelOn(target, { deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+      expect(event.defaultPrevented).toBe(true);
+      expect(window.localStorage.getItem("xuegen.canvas.view.a")).not.toBe(before);
+    }
   });
 
   it("双击空白新建笔记并进入输入", async () => {
@@ -3038,6 +3064,20 @@ describe("CanvasPage 提问、回答卡、答想一想、回到原处", () => {
     expect(screen.queryByRole("button", { name: canvasStrings.backTo("远看卡") })).toBeNull();
   });
 
+  it("回到原处条上滚轮移动画布", async () => {
+    const longTitle = "一二三四五六七八九十十一十二十三十四十五";
+    docs.set("a", makeDoc("", [lessonCard("c1", longTitle, { x: 2000, y: 0 })]));
+    window.localStorage.setItem(learningCardKey("a"), "c1");
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText(longTitle);
+    const back = container.querySelector<HTMLElement>(".bear-canvas-back")!;
+    const before = savedView("a");
+    const event = wheelOn(back, { deltaY: 60, clientX: 300, clientY: 20 }, 1000);
+    expect(event.defaultPrevented).toBe(true);
+    expect(savedView("a")).not.toEqual(before);
+  });
+
   it("回到原处：讲这节出来和在这张讲解卡上提问都会记成正在学的那张", async () => {
     docs.set("a", makeDoc("", [
       materialNode("m1", { sections: [{ id: "s1", level: 1, title: "整份", from: 1, to: 1 }] }),
@@ -4627,6 +4667,9 @@ describe("CanvasPage 学根找资料", () => {
     const card = slot.querySelector<HTMLElement>(".bear-find")!;
     expect(card.style.maxHeight).toBe("432px");
     const list = slot.querySelector<HTMLElement>(".bear-find-list")!;
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 300, configurable: true });
     const before = savedView("a");
     fireEvent.wheel(list, { deltaY: 120 });
     expect(savedView("a")).toEqual(before);

@@ -237,6 +237,21 @@ function renderCanvas(
   );
 }
 
+function wheelOn(target: Element, init: WheelEventInit = {}, timeStamp?: number): WheelEvent {
+  const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+  if (timeStamp !== undefined) Object.defineProperty(event, "timeStamp", { value: timeStamp });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
+async function flushPaint(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+
 function failureMessage(): ChatMessage {
   return {
     id: "a9",
@@ -1459,6 +1474,272 @@ describe("CanvasView 正在看第几节跟着画面走 (#619)", () => {
     expect(article.focus).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.fitAll }));
     expect(article.focus).not.toHaveBeenCalled();
+  });
+});
+
+describe("CanvasView 滚轮归属", () => {
+  it("上课画布：目录行、段落的问、生成下一节、链接和 label 上滚轮都移动画布", async () => {
+    const article = articleOf([1], 1);
+    article.view = articleView([cardEntry(1, { paragraphs: ["看 [链接](https://example.com)"] })], 1);
+    const { container } = renderCanvas(article);
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const body = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-body')!;
+    const link = body.querySelector<HTMLAnchorElement>("a")!;
+    expect(link).not.toBeNull();
+    const label = document.createElement("label");
+    label.textContent = "标签";
+    body.appendChild(label);
+    const targets = [
+      container.querySelector<HTMLElement>(".bear-canvas-ol-card")!,
+      container.querySelector<HTMLElement>(".bear-node-p-ask")!,
+      screen.getByRole("button", { name: canvasStrings.generate }),
+      link,
+      label,
+    ];
+    for (const target of targets) {
+      const before = world.style.transform;
+      const event = wheelOn(target, { deltaX: 0, deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+      await flushPaint();
+      expect(event.defaultPrevented).toBe(true);
+      expect(world.style.transform).not.toBe(before);
+    }
+  });
+
+  it("上课画布：长目录归目录，滚到头再滚也不动画布；短目录归画布", async () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = renderCanvas(article);
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const outline = container.querySelector<HTMLElement>(".bear-canvas-outline")!;
+    const row = outline.querySelector<HTMLElement>(".bear-canvas-ol-card")!;
+    outline.style.overflowY = "auto";
+    Object.defineProperty(outline, "scrollHeight", { value: 800, configurable: true });
+    Object.defineProperty(outline, "clientHeight", { value: 300, configurable: true });
+    const before = world.style.transform;
+    const first = wheelOn(row, { deltaX: 0, deltaY: 120 }, 2000);
+    await flushPaint();
+    expect(first.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(before);
+    outline.scrollTop = 500;
+    const atEnd = wheelOn(row, { deltaX: 0, deltaY: 120 }, 2500);
+    await flushPaint();
+    expect(atEnd.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(before);
+    Object.defineProperty(outline, "scrollHeight", { value: 200, configurable: true });
+    const short = wheelOn(row, { deltaX: 0, deltaY: 120 }, 3000);
+    await flushPaint();
+    expect(short.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+  });
+
+  it("上课画布：纵向列表横滑归画布，横向代码块横滑归代码块、竖滑归画布", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const body = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-body')!;
+    const vertical = document.createElement("div");
+    vertical.style.overflowY = "auto";
+    Object.defineProperty(vertical, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(vertical, "clientHeight", { value: 200, configurable: true });
+    body.appendChild(vertical);
+    const before = world.style.transform;
+    const horizontalOnVertical = wheelOn(vertical, { deltaX: 80, deltaY: 0 }, 4000);
+    await flushPaint();
+    expect(horizontalOnVertical.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    const beforeCode = world.style.transform;
+    const code = document.createElement("pre");
+    code.style.overflowX = "auto";
+    Object.defineProperty(code, "scrollWidth", { value: 900, configurable: true });
+    Object.defineProperty(code, "clientWidth", { value: 300, configurable: true });
+    body.appendChild(code);
+    const horizontalOnCode = wheelOn(code, { deltaX: 80, deltaY: 0 }, 4500);
+    await flushPaint();
+    expect(horizontalOnCode.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(beforeCode);
+    const verticalOnCode = wheelOn(code, { deltaX: 0, deltaY: 80 }, 5000);
+    await flushPaint();
+    expect(verticalOnCode.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(beforeCode);
+  });
+
+  it("上课画布：一次滑动归谁不变，停 160ms 以上重新找，记着的列表被移除后重新找", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const body = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-body')!;
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 200, configurable: true });
+    body.appendChild(list);
+    let before = world.style.transform;
+    const fromCanvas = wheelOn(canvas, { deltaY: 60 }, 1000);
+    await flushPaint();
+    expect(fromCanvas.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    before = world.style.transform;
+    const onListInWindow = wheelOn(list, { deltaY: 60 }, 1100);
+    await flushPaint();
+    expect(onListInWindow.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    before = world.style.transform;
+    const onListAfterPause = wheelOn(list, { deltaY: 60 }, 1300);
+    await flushPaint();
+    expect(onListAfterPause.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(before);
+    const fromList = wheelOn(list, { deltaY: 60 }, 2000);
+    await flushPaint();
+    expect(fromList.defaultPrevented).toBe(false);
+    before = world.style.transform;
+    const toCanvas = wheelOn(canvas, { deltaY: 60 }, 2100);
+    await flushPaint();
+    expect(toCanvas.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(before);
+    const onListAgain = wheelOn(list, { deltaY: 60 }, 2200);
+    await flushPaint();
+    expect(onListAgain.defaultPrevented).toBe(false);
+    list.remove();
+    before = world.style.transform;
+    const afterRemove = wheelOn(canvas, { deltaY: 60 }, 2300);
+    await flushPaint();
+    expect(afterRemove.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+  });
+
+  it("上课画布：按钮上 ⌘ + 滚轮缩放，能滚的列表上 ⌘ + 滚轮不缩放", async () => {
+    const article = articleOf([1], 1);
+    const { container } = renderCanvas(article);
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const generate = screen.getByRole("button", { name: canvasStrings.generate });
+    const beforeZoom = world.style.transform;
+    const zoom = wheelOn(generate, { deltaY: 20, metaKey: true, clientX: 100, clientY: 100 }, 3000);
+    await flushPaint();
+    expect(zoom.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(beforeZoom);
+    const outline = container.querySelector<HTMLElement>(".bear-canvas-outline")!;
+    const row = outline.querySelector<HTMLElement>(".bear-canvas-ol-card")!;
+    outline.style.overflowY = "auto";
+    Object.defineProperty(outline, "scrollHeight", { value: 800, configurable: true });
+    Object.defineProperty(outline, "clientHeight", { value: 300, configurable: true });
+    const beforeListZoom = world.style.transform;
+    const listZoom = wheelOn(row, { deltaY: 20, metaKey: true, clientX: 100, clientY: 100 }, 3500);
+    await flushPaint();
+    expect(listZoom.defaultPrevented).toBe(true);
+    expect(world.style.transform).toBe(beforeListZoom);
+  });
+
+  it("上课画布：输入框的按钮和空白处滚动画布，字多时输入框自己滚，/ 菜单能滚时滚菜单", async () => {
+    const article = articleOf([1], 1);
+    const props: ComposerProps = {
+      streaming: false,
+      disabled: false,
+      onSend: vi.fn(),
+      onStop: vi.fn(() => null),
+      onRetract: vi.fn(() => null),
+      restoreDraft: null,
+      onRestoreDraftTaken: vi.fn(),
+      commandsOpen: false,
+      commandGroups: [],
+      commands: [],
+      selectedCommand: 0,
+      onSelectCommand: vi.fn(),
+      onRunCommand: vi.fn(),
+      onCloseCommands: vi.fn(),
+      onInput: vi.fn(),
+      focusRequest: 0,
+      lessonActions: [],
+    };
+    const view = render(
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+        <Composer {...props} />
+      </div>,
+    );
+    const { container } = view;
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const composer = container.querySelector<HTMLElement>(".bear-composer")!;
+    const plus = container.querySelector<HTMLElement>(".bear-cplus")!;
+    const field = container.querySelector<HTMLTextAreaElement>(".bear-cinput")!;
+    let before = world.style.transform;
+    const onButton = wheelOn(plus, { deltaY: 60 }, 1000);
+    await flushPaint();
+    expect(onButton.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    before = world.style.transform;
+    const onBlank = wheelOn(composer, { deltaY: 60 }, 1200);
+    await flushPaint();
+    expect(onBlank.defaultPrevented).toBe(true);
+    expect(world.style.transform).not.toBe(before);
+    field.style.overflowY = "auto";
+    Object.defineProperty(field, "scrollHeight", { value: 400, configurable: true });
+    Object.defineProperty(field, "clientHeight", { value: 120, configurable: true });
+    before = world.style.transform;
+    const inField = wheelOn(field, { deltaY: 60 }, 1400);
+    await flushPaint();
+    expect(inField.defaultPrevented).toBe(false);
+    expect(world.style.transform).toBe(before);
+    view.unmount();
+
+    const command = { command: "/制卡", group: "上课" as const, description: "起草卡片" };
+    const withMenu = render(
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+        <Composer
+          {...props}
+          commandsOpen
+          commands={[command]}
+          commandGroups={[{ group: "上课", commands: [command] }]}
+        />
+      </div>,
+    );
+    const menuWorld = withMenu.container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const menu = withMenu.container.querySelector<HTMLElement>(".bear-slash")!;
+    menu.style.overflowY = "auto";
+    Object.defineProperty(menu, "scrollHeight", { value: 500, configurable: true });
+    Object.defineProperty(menu, "clientHeight", { value: 200, configurable: true });
+    const row = menu.querySelector<HTMLElement>('[role="option"]')!;
+    const menuBefore = menuWorld.style.transform;
+    const menuWheel = wheelOn(row, { deltaY: 60 }, 2000);
+    await flushPaint();
+    expect(menuWheel.defaultPrevented).toBe(false);
+    expect(menuWorld.style.transform).toBe(menuBefore);
+  });
+
+  it("上课画布卸载后再滚不报错也不拦截", () => {
+    const article = articleOf([1], 1);
+    const props: ComposerProps = {
+      streaming: false,
+      disabled: false,
+      onSend: vi.fn(),
+      onStop: vi.fn(() => null),
+      onRetract: vi.fn(() => null),
+      restoreDraft: null,
+      onRestoreDraftTaken: vi.fn(),
+      commandsOpen: false,
+      commandGroups: [],
+      commands: [],
+      selectedCommand: 0,
+      onSelectCommand: vi.fn(),
+      onRunCommand: vi.fn(),
+      onCloseCommands: vi.fn(),
+      onInput: vi.fn(),
+      focusRequest: 0,
+      lessonActions: [],
+    };
+    const view = render(
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+        <Composer {...props} />
+      </div>,
+    );
+    const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
+    const composer = view.container.querySelector<HTMLElement>(".bear-composer")!;
+    view.unmount();
+    const onCanvas = wheelOn(canvas, { deltaY: 60 });
+    const onComposer = wheelOn(composer, { deltaY: 60 });
+    expect(onCanvas.defaultPrevented).toBe(false);
+    expect(onComposer.defaultPrevented).toBe(false);
   });
 });
 
