@@ -11,11 +11,15 @@ import type { PinBoard } from "../../core/chat/pin-board.js";
 import { strings } from "../../core/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { markdownToHast } from "../../core/content/markdown-to-hast.js";
+import { typesetHast } from "../../core/content/typeset.js";
 import { hastToReact } from "../../core/content/hast-react.js";
 
 /** Inline Markdown with KaTeX, through the same pipeline as the transcript. */
 function Inline({ text }: { text: string }) {
-  const tree = useMemo(() => markdownToHast(text), [text]);
+  const tree = useMemo(
+    () => typesetHast(markdownToHast(text), { glue: "bear-glue", number: "bear-num" }),
+    [text],
+  );
   return <span className="bear-pin-md">{hastToReact(tree)}</span>;
 }
 

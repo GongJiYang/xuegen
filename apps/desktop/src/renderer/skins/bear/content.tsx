@@ -11,6 +11,7 @@ import { withActionMarker } from "../../core/chat/action-marker.js";
 import { ContentActionsContext } from "../../core/content/actions.js";
 import { useTermIndex, useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
+import { typesetHast } from "../../core/content/typeset.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
 import { MermaidCanvas } from "./diagram-canvas.js";
 import { DiagramDialog } from "./diagram-dialog.js";
@@ -37,7 +38,8 @@ export const Markdown = memo(function Markdown({
 }) {
   const tree = useMemo(() => {
     const parsed = markdownToHastCached(markdown);
-    return terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms, index ?? null);
+    const marked = terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms, index ?? null);
+    return typesetHast(marked, { glue: "bear-glue", number: "bear-num" });
   }, [markdown, terms, index]);
   const output = useMemo(() => hastToReact(tree), [tree]);
   return <>{output}</>;

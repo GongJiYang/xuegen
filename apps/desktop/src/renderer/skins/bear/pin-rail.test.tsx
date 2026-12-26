@@ -91,4 +91,27 @@ describe("Bear pin rail", () => {
     expect(view.container.querySelector(".bear-pin-rail")).toBeNull();
     expect(screen.queryByRole("button", { name: navStrings.pinCollapse })).toBeNull();
   });
+
+  it("typesets straight quotes and formulas in pinned definitions", async () => {
+    mockMargin(320);
+    const pin: PinBoard = {
+      ...PIN,
+      defs: {
+        title: PIN.defs?.title ?? "",
+        messageId: "a1",
+        items: [{ term: "量词顺序", body: '他说"第 $k$ 个"，见 $x$。' }],
+      },
+    };
+    const view = render(
+      <div data-skin="bear" className="bear-col">
+        <div className="bear-thread-wrap">
+          <PinRail pin={pin} pane={createRef()} />
+        </div>
+      </div>,
+    );
+    await waitFor(() => expect(view.container.querySelector(".bear-pin-rail")).not.toBeNull());
+    expect(view.container.textContent).toContain("“第");
+    expect(view.container.textContent).not.toContain('"');
+    expect(view.container.querySelector(".bear-glue")).not.toBeNull();
+  });
 });

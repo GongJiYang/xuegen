@@ -15,6 +15,47 @@ function collect(tree: unknown, tagName: string): Element[] {
   return found;
 }
 
+function treeText(tree: unknown): string {
+  let value = "";
+  const visit = (node: unknown): void => {
+    if (typeof node !== "object" || node === null) return;
+    const record = node as { type?: string; value?: unknown; children?: unknown[] };
+    if (record.type === "text" && typeof record.value === "string") value += record.value;
+    if (Array.isArray(record.children)) record.children.forEach(visit);
+  };
+  visit(tree);
+  return value;
+}
+
+describe("markdownToHast — CJK emphasis", () => {
+  it("recognises bold immediately followed by a Han character", () => {
+    const tree = markdownToHast("**偶数就是两倍的数。**比如 14");
+    expect(collect(tree, "strong")).toHaveLength(1);
+    expect(treeText(tree)).not.toContain("**");
+  });
+});
+
+describe("markdownToHast — single-line display math", () => {
+  it("typesets a paragraph that is only one single-line $$…$$ as display math", () => {
+    const tree = markdownToHast("$$T(n)=c$$");
+    const display = collect(tree, "span").filter((element) => {
+      const className = element.properties?.className;
+      return Array.isArray(className) && className.includes("katex-display");
+    });
+    expect(display).toHaveLength(1);
+  });
+
+  it("keeps $$…$$ inside a sentence inline", () => {
+    const tree = markdownToHast("把 $$x$$ 代进去");
+    const classes = collect(tree, "span").flatMap((element) => {
+      const className = element.properties?.className;
+      return Array.isArray(className) ? className : [];
+    });
+    expect(classes).not.toContain("katex-display");
+    expect(classes).toContain("katex");
+  });
+});
+
 describe("markdownToHast — inline math", () => {
   it("typesets inline $…$ with KaTeX (a `.katex` span survives sanitizing)", () => {
     const tree = markdownToHast("质能方程 $E=mc^2$ 很简洁。");
