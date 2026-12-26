@@ -175,11 +175,11 @@ describe("bear sidebar layout in CSS", () => {
     expect(body).toContain("line-height:var(--lh-2)");
   });
 
-  it("keeps body heading type and margins out of the today card", () => {
+  it("keeps body heading margins out of the today card", () => {
     const flat = CSS.replace(/\s+/g, " ");
     expect(flat).not.toContain(`${PREFIX}.bear-body .bear-today-card h2::before`);
     expect(flat).toContain(`${PREFIX}.bear-body .bear-today-card h2,`);
-    expect(flat).toMatch(/\.bear-body \.bear-today-card h4 \{ margin:0; font-family:inherit; font-size:inherit; line-height:inherit; \}/);
+    expect(flat).toMatch(/\.bear-body \.bear-today-card h4 \{ margin:0; \}/);
   });
 });
 

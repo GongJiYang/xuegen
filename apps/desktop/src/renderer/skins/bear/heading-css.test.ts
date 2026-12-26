@@ -7,6 +7,7 @@ const BASE = readBearBaseCss();
 const PLAIN = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 const BASE_PLAIN = BASE.replace(/\/\*[\s\S]*?\*\//g, "");
 const PREFIX = '[data-skin="bear"] ';
+const PROSE = ":is(.bear-answer > div, .bear-node-p, .bear-article-p, .bear-callout, .bear-think-full, .bear-think-fb)";
 const RULE = /([^{}]+)\{([^{}]*)\}/g;
 
 function splitSelectors(group: string): string[] {
@@ -110,67 +111,139 @@ describe("Bear 正文标题和正文样式", () => {
     expect(PLAIN).not.toMatch(/\.bear-article-title::before/);
   });
 
-  it("正文行高 1.8、段距 0.9em、列表项之间 0.4em", () => {
+  it("正文行高 1.8、段距 0.9em，列表项之间 0.4em 只写给正文直接子元素", () => {
     expect(flat(bodyFor(`${PREFIX}.bear-body`))).toContain("line-height:1.8");
     expect(flat(bodyFor(`${PREFIX}.bear-body p`))).toContain("margin:0 0 0.9em");
-    expect(flat(bodyFor(`${PREFIX}.bear-body li + li`))).toContain("margin-top:0.4em");
+    expect(RULES.some((rule) => rule.selector === `${PREFIX}.bear-body li + li`)).toBe(false);
+    const list = flat(bodyFor(`${PREFIX}${PROSE} > :is(ul, ol) > li + li`));
+    expect(list).toContain("margin-top:0.4em");
   });
 
-  it("h1/h2 1.3em、h3 1.17em、h4 1em，用黑体 600，行高 1.4", () => {
-    const cases = [
-      ["h1", "1.3em"],
-      ["h2", "1.3em"],
-      ["h3", "1.17em"],
-      ["h4", "1em"],
-    ] as const;
-    for (const [tag, size] of cases) {
+  it("普通标题回到 1em、600、1.3em 0 0.6em，不放回 # 前缀", () => {
+    for (const tag of ["h1", "h2", "h3", "h4"]) {
       const body = flat(bodyFor(`${PREFIX}.bear-body ${tag}`));
-      expect(body, tag).toContain("font-family:var(--font-head)");
+      expect(body, tag).toContain("font-size:1em");
       expect(body, tag).toContain("font-weight:600");
-      expect(body, tag).toContain(`font-size:${size}`);
-      expect(body, tag).toContain("line-height:1.4");
-      expect(body, tag).toContain("margin:1.5em 0 0.5em");
+      expect(body, tag).toContain("margin:1.3em 0 0.6em");
+      expect(body, tag).not.toContain("font-family");
+      expect(body, tag).not.toContain("line-height");
     }
-    const first = RULES.find(
-      (entry) =>
-        entry.selector.startsWith(`${PREFIX}.bear-body`) &&
-        entry.selector.includes(":first-child") &&
-        flat(entry.body).includes("margin-top:0.4em"),
+  });
+
+  it("正文的直接子元素标题用黑体分层次，行高 1.4，上下 1.5em/0.5em", () => {
+    const base = flat(bodyFor(`${PREFIX}${PROSE} > :is(h1, h2, h3, h4)`));
+    expect(base).toContain("font-family:var(--font-head)");
+    expect(base).toContain("font-weight:600");
+    expect(base).toContain("line-height:1.4");
+    expect(base).toContain("margin:1.5em 0 0.5em");
+    expect(flat(bodyFor(`${PREFIX}${PROSE} > :is(h1, h2)`))).toContain("font-size:1.3em");
+    expect(flat(bodyFor(`${PREFIX}${PROSE} > h3`))).toContain("font-size:1.17em");
+    expect(flat(bodyFor(`${PREFIX}${PROSE} > h4`))).toContain("font-size:1em");
+  });
+
+  it("只有整张卡或整条回答开头的标题上边是 0.4em", () => {
+    const selector = `${PREFIX}:is(.bear-node-paras > .bear-node-p:first-child, .bear-answer > div:first-child) > :is(h1, h2, h3, h4):first-child`;
+    expect(flat(bodyFor(selector))).toContain("margin-top:0.4em");
+    expect(PLAIN).not.toMatch(/\.bear-body\s+(?::where\([^)]*\)|:is\(h1[^)]*\)):first-child/);
+  });
+
+  it("正文新规则都用直接子元素，工具步骤不会被碰到", () => {
+    const proseRules = RULES.filter((entry) => entry.selector.includes(PROSE));
+    expect(proseRules.length).toBeGreaterThanOrEqual(6);
+    for (const entry of proseRules) {
+      expect(entry.selector, entry.selector).toMatch(/\)\s*>/);
+    }
+    const first = RULES.find((entry) =>
+      entry.selector.includes(":is(.bear-node-paras > .bear-node-p:first-child, .bear-answer > div:first-child)"),
     );
-    expect(first).toBeDefined();
+    expect(first, "no first-child prose rule").toBeDefined();
+    expect(first?.selector).toMatch(/\)\s*>/);
   });
 
   it("公式大小、粘住标点、单独成行的公式居中且过宽时自己横向滚动", () => {
-    expect(flat(bodyFor(`${PREFIX}.bear-body .katex`))).toContain("font-size:1.08em");
+    for (const selector of [
+      `${PREFIX}.bear-body .katex`,
+      `${PREFIX}.bear-lesson-p .katex`,
+      `${PREFIX}.bear-lx-reader .katex`,
+      `${PREFIX}.bear-reader-body.is-page .katex`,
+    ]) {
+      expect(flat(bodyFor(selector)), selector).toContain("font-size:1.08em");
+    }
     expect(flat(bodyFor(`${PREFIX}.bear-body .katex .base`))).toContain("padding-block:0.14em");
-    expect(flat(bodyFor(`${PREFIX}.bear-body .bear-glue`))).toContain("white-space:nowrap");
-    const display = flat(bodyFor(`${PREFIX}.bear-body .katex-display`));
-    expect(display).toContain("text-align:center");
-    expect(display).toContain("overflow-x:auto");
+    expect(flat(bodyFor(`${PREFIX}.bear-lesson-p .katex .base`))).toContain("padding-block:0");
+    expect(flat(bodyFor(`${PREFIX}.bear-glue`))).toContain("white-space:nowrap");
+    expect(RULES.some((rule) => rule.selector === `${PREFIX}.bear-body .bear-glue`)).toBe(false);
+    for (const selector of [
+      `${PREFIX}.bear-body .katex-display`,
+      `${PREFIX}.bear-lesson-p .katex-display`,
+      `${PREFIX}.bear-lx-reader .katex-display`,
+      `${PREFIX}.bear-reader-body.is-page .katex-display`,
+    ]) {
+      const display = flat(bodyFor(selector));
+      expect(display, selector).toContain("text-align:center");
+      expect(display, selector).toContain("overflow-x:auto");
+    }
   });
 
-  it("行内 code 用 --code-bg、4px 圆角、0.1em 0.3em 内边距，pre 里的不加", () => {
-    const code = flat(bodyFor(`${PREFIX}.bear-body :not(pre) > code`));
-    expect(code).toContain("background:var(--code-bg)");
-    expect(code).toContain("border-radius:var(--r-1)");
-    expect(code).toContain("padding:0.1em 0.3em");
+  it("行内 code 的浅灰底只给正文、表格和三处阅读区，pre 里的不加", () => {
+    const selectors = [
+      `${PREFIX}${PROSE} > :is(p, ul, ol, blockquote, h1, h2, h3, h4) :not(pre) > code`,
+      `${PREFIX}.bear-table :not(pre) > code`,
+      `${PREFIX}.bear-lesson-p :not(pre) > code`,
+      `${PREFIX}.bear-lx-reader :not(pre) > code`,
+      `${PREFIX}.bear-reader-body.is-page :not(pre) > code`,
+    ];
+    for (const selector of selectors) {
+      const body = flat(bodyFor(selector));
+      expect(body, selector).toContain("background:var(--code-bg)");
+      expect(body, selector).toContain("border-radius:var(--r-1)");
+      expect(body, selector).toContain("padding:0.1em 0.3em");
+    }
+    expect(flat(bodyFor(`${PREFIX}.bear-body code`))).toContain("font-family:var(--font-mono)");
+    expect(flat(bodyFor(`${PREFIX}.bear-body code`))).toContain("font-size:0.86em");
     expect(bodyFor(`${PREFIX}.bear-body code`)).not.toContain("background");
+    expect(RULES.some((rule) => rule.selector === `${PREFIX}.bear-body :not(pre) > code`)).toBe(false);
   });
 
-  it("今日卡、确认框、下课卡复位成界面字体，正文样式不漏进去", () => {
+  it("今日卡、确认框、下课卡的行高和段距复位仍然保留", () => {
     const today = flat(bodyFor(`${PREFIX}.bear-body .bear-today-card`));
     expect(today).toContain("font-family:var(--font-ui)");
     expect(today).toContain("font-size:var(--fs-2)");
     expect(today).toContain("line-height:var(--lh-2)");
     expect(flat(bodyFor(`${PREFIX}.bear-body .bear-today-card p`))).toContain("margin:0 0 0.7em");
-    expect(flat(bodyFor(`${PREFIX}.bear-body .bear-today-card h3`))).toContain("font-size:inherit");
-
+    expect(flat(bodyFor(`${PREFIX}.bear-body .bear-today-card h3`))).toContain("margin:0");
     expect(flat(bodyFor(`${PREFIX}.bear-body .bear-ask:not(.bear-canvas-ask-dock)`))).toContain("line-height:1.75");
     expect(flat(bodyFor(`${PREFIX}.bear-body .bear-ask p`))).toContain("margin:0 0 0.7em");
-
     const end = `${PREFIX}.bear-body .bear-end-card:not(.bear-end-bar)`;
     expect(flat(bodyFor(end))).toContain("line-height:1.75");
     expect(flat(bodyFor(`${end} p`))).toContain("margin:0 0 0.7em");
+  });
+
+  it("对话里的 .bear-answer 不设字体、字号和左右 padding，画布回答节点保持原样", () => {
+    const canvas = `${PREFIX}.bear-node[data-kind="answer"] .bear-answer`;
+    const canvasBody = flat(bodyFor(canvas));
+    expect(canvasBody).toContain("padding:0 var(--sp-4) var(--sp-3)");
+    expect(canvasBody).toContain("font-family:var(--font-ui)");
+    expect(canvasBody).toContain("font-size:var(--fs-2)");
+    expect(canvasBody).toContain("line-height:var(--lh-2)");
+    for (const entry of RULES) {
+      const last = entry.selector.split(/\s+/).pop() ?? "";
+      if (!/^\.bear-answer(?:\[[^\]]*\]|:[A-Za-z0-9_-]+)*$/.test(last)) continue;
+      if (entry.selector.includes('.bear-node[data-kind="answer"]')) continue;
+      const body = flat(entry.body);
+      expect(body, entry.selector).not.toContain("font-family");
+      expect(body, entry.selector).not.toContain("font-size");
+      expect(body, entry.selector).not.toMatch(/\bpadding(?:-(?:left|right))?:/);
+    }
+  });
+
+  it(".bear-node-p 段距是 0.9em，最后一段和「想一想」不贴上", () => {
+    const block = flat(bodyFor(`${PREFIX}.bear-node-p`));
+    expect(block).toContain("margin:0 -8px calc(0.9em - 4px)");
+    expect(flat(bodyFor(`${PREFIX}.bear-node-p > :last-child`))).toContain("margin-bottom:0");
+    expect(flat(bodyFor(`${PREFIX}.bear-node-p:has(> .bear-node-p-ask) > :nth-last-child(2)`))).toContain("margin-bottom:0");
+    expect(flat(bodyFor(`${PREFIX}.bear-node-p:last-child`))).toContain("margin-bottom:calc(0.9em + 12px)");
+    expect(flat(bodyFor(`${PREFIX}.bear-node-p:hover`))).toContain("background:color-mix");
   });
 });
 
@@ -214,21 +287,22 @@ describe("BearTextNum 数字字体", () => {
   });
 });
 
-describe("画布卡片标题优先级", () => {
-  it(".bear-node-title 的规则优先级高于 .bear-body h3，且不用 !important", () => {
+describe("画布卡片标题", () => {
+  it("原 .bear-node-title 和 .bear-body 里的覆盖规则都在", () => {
+    const original = flat(bodyFor(`${PREFIX}.bear-node-title`));
+    expect(original).toContain("margin:4px 40px 14px");
+    expect(original).toContain("font-size:var(--fs-6)");
+    expect(original).toContain("line-height:var(--lh-6)");
+    const override = flat(bodyFor(`${PREFIX}.bear-body h3.bear-node-title`));
+    expect(override).toContain("margin:4px 40px 14px");
+    expect(override).toContain("font-size:max(var(--fs-6), 1.4em)");
+    expect(override).toContain("line-height:1.3");
+    expect(override).not.toContain("!important");
+  });
+
+  it("覆盖规则优先级高于 .bear-body h3", () => {
     const heading = specificity(`${PREFIX}.bear-body h3`);
-    const node = RULES.filter(
-      (entry) =>
-        entry.selector.endsWith(".bear-node-title") &&
-        flat(entry.body).includes("max(var(--fs-6), 1.4em)"),
-    );
-    expect(node.length).toBeGreaterThan(0);
-    for (const entry of node) {
-      const body = flat(entry.body);
-      expect(body).toContain("margin:4px 40px 14px");
-      expect(body).toContain("line-height:1.3");
-      expect(body).not.toContain("!important");
-      expect(greater(specificity(entry.selector), heading), entry.selector).toBe(true);
-    }
+    const override = `${PREFIX}.bear-body h3.bear-node-title`;
+    expect(greater(specificity(override), heading)).toBe(true);
   });
 });
