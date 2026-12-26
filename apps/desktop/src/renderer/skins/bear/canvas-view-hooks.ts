@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -8,12 +9,14 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
+import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
-import { panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
+import { focusCardN } from "../../core/lesson-canvas/focus-card.js";
+import { CANVAS_PAGE_TOP_INSET, panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { CANVAS_UI_SELECTOR, isInteractiveTarget } from "./canvas-events.js";
 
@@ -139,18 +142,74 @@ export function useCanvasFlash(): { flash: string | null; flashNode: (id: string
   return { flash, flashNode };
 }
 
-export function useCanvasFocusCard(
-  selected: string | null,
-  nodesById: ReadonlyMap<string, CanvasNodeView>,
-  focus: (n: number) => void,
-): void {
+export function useCanvasFocusCard({
+  selected,
+  nodesById,
+  positions,
+  sizes,
+  live,
+  viewportRef,
+  inset,
+  composerTop,
+  current,
+  ready,
+  focus,
+}: {
+  selected: string | null;
+  nodesById: ReadonlyMap<string, CanvasNodeView>;
+  positions: ReadonlyMap<string, CanvasPoint>;
+  sizes: ReadonlyMap<string, CanvasSize>;
+  live: LiveView;
+  viewportRef: RefObject<HTMLDivElement | null>;
+  inset: number;
+  composerTop: number | null;
+  current: number | null;
+  ready: boolean;
+  focus: (n: number) => void;
+}): void {
+  const [frame, setFrame] = useState<CanvasSize>({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const element = viewportRef.current;
+    if (element === null) return;
+    const update = (): void => {
+      const next = { w: element.clientWidth, h: element.clientHeight };
+      setFrame((previous) =>
+        previous.w === next.w && previous.h === next.h ? previous : next,
+      );
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [viewportRef, ready]);
+  const get = live.get;
+  const view = live.committed;
   useEffect(() => {
-    if (selected === null) return;
-    const node = nodesById.get(selected);
-    if (node === undefined) return;
-    const n = cardNOfNode(node, nodesById);
-    if (n !== null) focus(n);
-  }, [selected, nodesById, focus]);
+    if (!ready) return;
+    const liveView = get();
+    if (liveView.x !== view.x || liveView.y !== view.y || liveView.scale !== view.scale) return;
+    const cards = [];
+    for (const node of nodesById.values()) {
+      if (node.kind !== "card") continue;
+      const point = positions.get(node.id);
+      const size = sizes.get(node.id);
+      if (point === undefined || size === undefined) return;
+      cards.push({ n: node.card.card.n, rect: { x: point.x, y: point.y, w: size.w, h: size.h } });
+    }
+    if (cards.length === 0) return;
+    const selectedNode = selected === null ? undefined : nodesById.get(selected);
+    const selectedN = selectedNode === undefined ? null : cardNOfNode(selectedNode, nodesById);
+    const bottom = composerTop === null ? frame.h : Math.min(frame.h, composerTop);
+    const next = focusCardN({
+      selected: selectedN,
+      current,
+      cards,
+      view,
+      area: { left: inset, top: CANVAS_PAGE_TOP_INSET, right: frame.w, bottom },
+    });
+    if (next !== null && next !== current) focus(next);
+  }, [ready, get, view, selected, nodesById, positions, sizes, frame.w, frame.h, inset, composerTop, current, focus]);
 }
 
 export interface CanvasActions {

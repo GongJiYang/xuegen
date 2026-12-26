@@ -146,7 +146,22 @@ describe("bear sidebar layout in CSS", () => {
   it("collapses the study column to 0 when the panel is folded", () => {
     const flat = CSS.replace(/\s+/g, " ");
     expect(flat).not.toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study-show) {`);
-    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }`);
+    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot:not([hidden]) > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }`);
+  });
+
+  it("every study-width grid rule excludes a hidden study slot", () => {
+    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    let checked = 0;
+    for (const [, selector = "", body = ""] of rules) {
+      if (!body.includes("grid-template-columns") || !selector.includes(":has(.bear-study-slot")) continue;
+      checked += 1;
+      expect(selector).toContain(":has(.bear-study-slot:not([hidden]) > .bear-study)");
+      expect(selector).not.toMatch(/:has\(\.bear-study-slot > \.bear-study\)/);
+    }
+    expect(checked).toBeGreaterThanOrEqual(5);
+    const visibleSelector = ":has(.bear-study-slot:not([hidden]) > .bear-study)";
+    expect(CSS.split(visibleSelector)).toHaveLength(9);
+    expect(CSS).not.toContain(":has(.bear-study-slot > .bear-study)");
   });
 
   it("hides the session-list caret on full pages", () => {
@@ -232,7 +247,7 @@ describe("bear sidebar narrow floating layout (#621)", () => {
   it("keeps 52px for the first column before 1400 and the study column as before", () => {
     const narrow = mediaBlock("max-width:1399px");
     expect(narrow).toContain(
-      '[data-skin="bear"] .bear-app:has(.bear-study-slot > .bear-study),',
+      '[data-skin="bear"] .bear-app:has(.bear-study-slot:not([hidden]) > .bear-study),',
     );
     expect(narrow).toContain("grid-template-columns:52px minmax(0,1fr) 0");
     expect(mediaBlock("min-width:1100px) and (max-width:1399px")).toContain(

@@ -105,7 +105,6 @@ export function CanvasView({
     () => layoutScroll({ nodes, edges: graph.edges, sizes, paragraphTops, pinned: store.state.positions }),
     [nodes, graph.edges, sizes, paragraphTops, store.state.positions],
   );
-  useCanvasFocusCard(selected, nodesById, article.focus);
   const pointer = useCanvasPointer({
     live, positions,
     dispatch: store.dispatch, stack: article.stack,
@@ -116,7 +115,7 @@ export function CanvasView({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
   });
 
-  useFirstCardFit({ nodes, sizes, live, viewportRef, room });
+  const fitted = useFirstCardFit({ nodes, sizes, live, viewportRef, room });
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
@@ -131,6 +130,11 @@ export function CanvasView({
   useCanvasFocus({
     live, pendingFocus, setPendingFocus, focusTextarea, setFocusTextarea,
     positions, sizes, viewportRef, inset: room.inset,
+  });
+  useCanvasFocusCard({
+    selected, nodesById, positions, sizes, live, viewportRef,
+    inset: room.inset, composerTop: composerBox?.top ?? null,
+    current: article.focusN, ready: fitted && hasCanvas, focus: article.focus,
   });
 
   const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode, inset: room.inset });

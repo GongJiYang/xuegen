@@ -573,13 +573,29 @@ describe("CanvasView", () => {
     expect(slot().hasAttribute("data-flash")).toBe(false);
   });
 
-  it("选中 ask 节点调 article.focus(卡号)", () => {
+  it("选中 ask 节点调 article.focus(卡号)", async () => {
     const ask: ParagraphAsk = { paragraph: 0, question: "为什么", answer: "因为", error: null, at: "t" };
-    const article = articleOf([1, 2], 2, { asks: asksOf([ask]) });
+    const focus = vi.fn();
+    const article = articleOf([1, 2], 2, { asks: asksOf([ask]), focus });
     const { container } = renderCanvas(article);
-    measure({ "card:1": { w: 640, h: 400 }, "ask:1:0": { w: 340, h: 200 } });
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    measure({
+      "card:1": { w: 640, h: 400 },
+      "card:2": { w: 640, h: 400 },
+      "ask:1:0": { w: 340, h: 200 },
+      "ask:2:0": { w: 340, h: 200 },
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+    });
+    focus.mockClear();
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="ask:1:0"] .bear-node')!);
-    expect(article.focus).toHaveBeenCalledWith(1);
+    expect(focus).toHaveBeenCalledWith(1);
   });
 
   it("画布有下课卡时把下课卡标志一起发布，卸载后清掉", () => {
@@ -1283,6 +1299,166 @@ describe("CanvasView", () => {
     expect(back.x).toBeCloseTo(before.x);
     expect(back.y).toBeCloseTo(before.y);
     expect(back.scale).toBeCloseTo(before.scale);
+  });
+});
+
+describe("CanvasView 正在看第几节跟着画面走 (#619)", () => {
+  function Hint(): ReactNode {
+    const note = useComposerNote();
+    return <span data-hint={note?.hint ?? ""} />;
+  }
+
+  function setCanvasSize(container: HTMLElement, width: number, height: number): void {
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: width, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: height, configurable: true });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+  }
+
+  function makeLive(send: ReturnType<typeof vi.fn>, onArticle: (article: ArticleState) => void) {
+    function Inner({ messages }: { messages: ChatMessage[] }): ReactNode {
+      const article = useArticle(messages, { prefetch: false });
+      onArticle(article);
+      return (
+        <>
+          <CanvasView article={article} renderMessage={() => null} />
+          <Hint />
+        </>
+      );
+    }
+    return function Live({ messages }: { messages: ChatMessage[] }): ReactNode {
+      return (
+        <AskContext.Provider value={{ messages, answer: vi.fn(), send, streaming: false }}>
+          <Inner messages={messages} />
+        </AskContext.Provider>
+      );
+    };
+  }
+
+  it("打开讲了三节的课，输入框贴在第 1 节，这时发问贴到第 1 节", async () => {
+    const messages = messagesOf(cardView(1), cardView(2), cardView(3));
+    let latest: ArticleState | null = null;
+    const Live = makeLive(vi.fn(), (article) => {
+      latest = article;
+    });
+    const { container, rerender } = render(<Live messages={messages} />);
+    setCanvasSize(container, 1200, 600);
+    measure({
+      "card:1": { w: 640, h: 400 },
+      "card:2": { w: 640, h: 400 },
+      "card:3": { w: 640, h: 400 },
+    });
+    await waitFor(() => expect(latest?.focusN).toBe(1));
+    expect(container.querySelector("[data-hint]")?.getAttribute("data-hint")).toBe(canvasStrings.notePin(1));
+    const asked: ChatMessage[] = [
+      ...messages,
+      { id: "u1", role: "user", markdown: "这里没懂", streaming: false, toolCalls: [] },
+    ];
+    rerender(<Live messages={asked} />);
+    expect((latest as ArticleState | null)?.layout.notes[0]?.cardN).toBe(1);
+    expect(container.querySelector('[data-node-slot="q:u1"]')).not.toBeNull();
+  });
+
+  it("新的一节写好、画面自动过去后贴在第 4 节", async () => {
+    stubReducedMotion(true);
+    const messages = messagesOf(cardView(1), cardView(2), cardView(3));
+    let latest: ArticleState | null = null;
+    const Live = makeLive(vi.fn(), (article) => {
+      latest = article;
+    });
+    const { container, rerender } = render(<Live messages={messages} />);
+    setCanvasSize(container, 1200, 600);
+    measure({
+      "card:1": { w: 640, h: 400 },
+      "card:2": { w: 640, h: 400 },
+      "card:3": { w: 640, h: 400 },
+    });
+    await waitFor(() => expect(latest?.focusN).toBe(1));
+    act(() => latest?.next());
+    rerender(<Live messages={messagesOf(cardView(1), cardView(2), cardView(3), cardView(4))} />);
+    measure({ "card:4": { w: 640, h: 400 } });
+    await waitFor(() => expect(latest?.focusN).toBe(4));
+    expect(container.querySelector("[data-hint]")?.getAttribute("data-hint")).toBe(canvasStrings.notePin(4));
+  });
+
+  it("只有一节、节号不是从 1 开始也对", async () => {
+    const messages = messagesOf(cardView(5));
+    let latest: ArticleState | null = null;
+    const Live = makeLive(vi.fn(), (article) => {
+      latest = article;
+    });
+    const { container, rerender } = render(<Live messages={messages} />);
+    setCanvasSize(container, 1200, 600);
+    measure({ "card:5": { w: 640, h: 400 } });
+    await waitFor(() => expect(latest?.focusN).toBe(5));
+    expect(container.querySelector("[data-hint]")?.getAttribute("data-hint")).toBe(canvasStrings.notePin(5));
+    const asked: ChatMessage[] = [
+      ...messages,
+      { id: "u1", role: "user", markdown: "这里没懂", streaming: false, toolCalls: [] },
+    ];
+    rerender(<Live messages={asked} />);
+    expect((latest as ArticleState | null)?.layout.notes[0]?.cardN).toBe(5);
+    expect(container.querySelector('[data-node-slot="q:u1"]')).not.toBeNull();
+  });
+
+  it("移动途中不算，停下来才换到正在看的那节；移到空白处不变", async () => {
+    const article = articleOf([1, 2, 3], 3, { focusN: 1 });
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    measure({
+      "card:1": { w: 640, h: 400 },
+      "card:2": { w: 640, h: 400 },
+      "card:3": { w: 640, h: 400 },
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+    });
+    expect(article.focus).not.toHaveBeenCalled();
+    fireEvent.wheel(canvas, { deltaX: 0, deltaY: 900, clientX: 100, clientY: 100 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(article.focus).not.toHaveBeenCalled();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(article.focus).toHaveBeenCalledWith(3);
+    (article.focus as ReturnType<typeof vi.fn>).mockClear();
+    fireEvent.wheel(canvas, { deltaX: 0, deltaY: 3000, clientX: 100, clientY: 100 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+    });
+    expect(article.focus).not.toHaveBeenCalled();
+  });
+
+  it("点全部缩小后几节都完整露着，保持原来那节", async () => {
+    stubReducedMotion(true);
+    const article = articleOf([1, 2, 3], 3, { focusN: 2 });
+    const { container } = renderCanvas(article);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    Object.defineProperty(canvas, "clientWidth", { value: 1200, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    measure({
+      "card:1": { w: 640, h: 300 },
+      "card:2": { w: 640, h: 300 },
+      "card:3": { w: 640, h: 300 },
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+    });
+    expect(article.focus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.fitAll }));
+    expect(article.focus).not.toHaveBeenCalled();
   });
 });
 

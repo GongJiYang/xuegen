@@ -75,9 +75,10 @@ export function useFirstCardFit({
   live: LiveView;
   viewportRef: RefObject<HTMLElement | null>;
   room: CanvasRoom;
-}): void {
+}): boolean {
   const { inset, narrow } = room;
   const { get, set } = live;
+  const [fitted, setFitted] = useState(false);
   const fittedRef = useRef(false);
   const geometryRef = useRef<CanvasGeometry | null>(null);
   useEffect(() => {
@@ -90,6 +91,7 @@ export function useFirstCardFit({
     fittedRef.current = true;
     geometryRef.current = { width: viewport.w, inset };
     set(fitCard(CARD_WIDTH, SCROLL.left, inset, viewport));
+    setFitted(true);
   }, [nodes, sizes, set, inset, narrow, viewportRef]);
   useLayoutEffect(() => {
     const element = viewportRef.current;
@@ -112,4 +114,5 @@ export function useFirstCardFit({
     observer.observe(element);
     return () => observer.disconnect();
   }, [viewportRef, inset, get, set]);
+  return fitted;
 }
