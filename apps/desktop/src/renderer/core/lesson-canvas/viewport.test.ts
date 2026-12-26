@@ -27,12 +27,10 @@ describe("viewport", () => {
     expect(panBy({ x: 10, y: 20, scale: 1.2 }, -5, 7)).toEqual({ x: 5, y: 27, scale: 1.2 });
   });
 
-  it("centerShift 按去掉 inset 后的可用区中心差值算", () => {
-    expect(centerShift(1200, 0, 852, 0)).toBe(-174);
-    expect(centerShift(852, 0, 1200, 0)).toBe(174);
-    expect(centerShift(1200, 264, 1200, 0)).toBe(-132);
-    expect(centerShift(1200, 0, 1200, 264)).toBe(132);
-    expect(centerShift(1200, 264, 852, 0)).toBe(-306);
+  it("centerShift 按整个画布中心差值算", () => {
+    expect(centerShift(1200, 852)).toBe(-174);
+    expect(centerShift(852, 1200)).toBe(174);
+    expect(centerShift(1200, 1200)).toBe(0);
   });
 
   it("zoomAt 夹在 0.3–1.6，鼠标下的点不动", () => {
@@ -109,7 +107,7 @@ describe("viewport", () => {
   });
 
   it("fitCard 画布 852 时缩放 1，卡片左右留白相等", () => {
-    const view = fitCard(640, 60, 0, { w: 852, h: 800 });
+    const view = fitCard(640, 60, { w: 852, h: 800 });
     expect(view.scale).toBe(1);
     expect(view.y).toBe(0);
     const left = 60 + view.x;
@@ -118,7 +116,7 @@ describe("viewport", () => {
   });
 
   it("fitCard 画布 634 时缩放约 0.92，左右各留 24", () => {
-    const view = fitCard(640, 60, 0, { w: 634, h: 800 });
+    const view = fitCard(640, 60, { w: 634, h: 800 });
     expect(view.scale).toBeCloseTo(586 / 640);
     expect(view.scale).toBeCloseTo(0.92, 2);
     const left = 60 * view.scale + view.x;
@@ -126,34 +124,39 @@ describe("viewport", () => {
     expect(634 - (left + 640 * view.scale)).toBeCloseTo(24);
   });
 
-  it("fitCard 画布 954、inset 264 时卡片在目录右边，左边不小于 264", () => {
-    const view = fitCard(640, 60, 264, { w: 954, h: 800 });
+  it("fitCard 画布 954 时卡片在整个画布里左右居中", () => {
+    const view = fitCard(640, 60, { w: 954, h: 800 });
     expect(view.scale).toBe(1);
-    expect(60 * view.scale + view.x).toBeGreaterThanOrEqual(264);
-    expect(60 * view.scale + view.x).toBeCloseTo(289);
+    const left = 60 * view.scale + view.x;
+    expect(left).toBeCloseTo((954 - 640) / 2);
+    expect(954 - (left + 640 * view.scale)).toBeCloseTo(left);
   });
 
-  it("fitCard 任何宽度下卡片都不进 inset", () => {
+  it("fitCard 任何宽度下卡片都在画布里左右居中", () => {
     for (const width of [200, 300, 500, 634, 852, 954, 1200, 1600]) {
-      const view = fitCard(640, 60, 264, { w: width, h: 800 });
-      expect(60 * view.scale + view.x).toBeGreaterThanOrEqual(264);
+      const view = fitCard(640, 60, { w: width, h: 800 });
+      const left = 60 * view.scale + view.x;
+      const right = width - (left + 640 * view.scale);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeGreaterThanOrEqual(0);
+      expect(left).toBeCloseTo(right);
       expect(view.y).toBe(0);
     }
   });
 
-  it("focusOn、reveal、fitAll 传 inset 时让开左边，不传时结果不变", () => {
+  it("focusOn、reveal、fitAll 按整个画布算，没有目录留边", () => {
     const rect = { x: 60, y: 60, w: 640, h: 300 };
     const viewport = { w: 1200, h: 800 };
-    expect(focusOn({ x: 0, y: 0, scale: 1 }, rect, viewport, 60, 264)).toEqual({
-      x: 264 + (1200 - 264) / 2 - 380,
+    expect(focusOn({ x: 0, y: 0, scale: 1 }, rect, viewport, 60)).toEqual({
+      x: 600 - 380,
       y: 400 - 210,
       scale: 1,
     });
-    expect(reveal({ x: -400, y: 0, scale: 1 }, rect, viewport, undefined, 264).x).toBe(228);
-    const inset = fitAll([rect], viewport, 40, SCALE_MIN, 264);
-    expect(inset.x).toBe(264 + 40 + (1200 - 264 - 80 - 640) / 2 - 60);
-    expect(inset.y).toBe(-20);
-    expect(inset.scale).toBe(1);
+    expect(reveal({ x: -400, y: 0, scale: 1 }, rect, viewport).x).toBe(-36);
+    const fitted = fitAll([rect], viewport, 40, SCALE_MIN);
+    expect(fitted.x).toBe(40 + (1200 - 80 - 640) / 2 - 60);
+    expect(fitted.y).toBe(-20);
+    expect(fitted.scale).toBe(1);
   });
 
   it("boundsOf 求所有矩形的外接框，空数组返回 null", () => {

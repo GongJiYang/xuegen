@@ -7,7 +7,7 @@ import { waitingAsk } from "../../core/chat/ask.js";
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
-import { CanvasOutline } from "./canvas-outline.js";
+import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
 import { nodeArticleFor, useCardArticles, useStableNodes, visibleCards } from "./canvas-node-scope.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
@@ -17,7 +17,7 @@ import { ArticleStack } from "./article-stack.js";
 import { CanvasAskDock } from "./canvas-ask-dock.js";
 import { CanvasComposerNote } from "./composer-note.js";
 import { useCanvasComposerBox } from "./canvas-composer-box.js";
-import { CanvasEndBarLayer, CanvasEndWideLayer } from "./canvas-end-layer.js";
+import { CanvasEndBarLayer } from "./canvas-end-layer.js";
 import { useCanvasAttach } from "./canvas-view-attach.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
@@ -27,7 +27,7 @@ import { useCanvasEndBar } from "./canvas-end-bar.js";
 import { CanvasWritingSlot } from "./canvas-writing-slot.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
-import { useCanvasOutlineRoom, useFirstCardFit } from "./canvas-view-room.js";
+import { useFirstCardFit } from "./canvas-view-room.js";
 import { useCanvasFocus, useCanvasGo } from "./canvas-view-move.js";
 import {
   useCanvasActions,
@@ -55,11 +55,18 @@ export function CanvasView({
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
   const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
   const hasCanvas = article.view !== null && article.view.current !== null;
-  const { room, outlineOpen, toggleOutline, closeOutline } = useCanvasOutlineRoom(viewportRef, hasCanvas);
-  const composerBox = useCanvasComposerBox(viewportRef, room.narrow, room.inset, room.tight);
+  const { open: outlineOpen, toggle: toggleOutline, close: closeOutline } = useOutlineOpen();
+  const firstCard = article.view?.cards[0];
+  const lessonKey =
+    sessionId ??
+    sessionKey ??
+    (firstCard === undefined ? null : `${firstCard.messageId}:${firstCard.toolCallId}`);
+  useEffect(() => {
+    closeOutline();
+  }, [lessonKey, closeOutline]);
+  const composerBox = useCanvasComposerBox(viewportRef);
   const ending = article.layout.ending;
-  const narrowEnding = room.narrow && ending !== null;
-  const endBar = useCanvasEndBar(ending?.id ?? null, narrowEnding);
+  const endBar = useCanvasEndBar(ending?.id ?? null, ending !== null);
   const [endOverlay, setEndOverlay] = useState<HTMLDivElement | null>(null);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
@@ -109,13 +116,13 @@ export function CanvasView({
     live, positions,
     dispatch: store.dispatch, stack: article.stack,
     selected, setSelected,
-    onBlankClick: narrowEnding ? endBar.close : undefined,
+    onBlankClick: ending !== null ? endBar.close : undefined,
   });
   useCanvasLinkDrag({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
   });
 
-  const fitted = useFirstCardFit({ nodes, sizes, live, viewportRef, room });
+  const fitted = useFirstCardFit({ nodes, sizes, live, viewportRef });
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
@@ -129,15 +136,15 @@ export function CanvasView({
   useCanvasWheel(viewportRef, live, undefined, true);
   useCanvasFocus({
     live, pendingFocus, setPendingFocus, focusTextarea, setFocusTextarea,
-    positions, sizes, viewportRef, inset: room.inset,
+    positions, sizes, viewportRef,
   });
   useCanvasFocusCard({
     selected, nodesById, positions, sizes, live, viewportRef,
-    inset: room.inset, composerTop: composerBox?.top ?? null,
+    composerTop: composerBox?.top ?? null,
     current: article.focusN, ready: fitted && hasCanvas, focus: article.focus,
   });
 
-  const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode, inset: room.inset });
+  const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode });
   const actions = useCanvasActions({
     dispatch: store.dispatch,
     setOpen,
@@ -152,7 +159,6 @@ export function CanvasView({
     viewportRef,
     setSelected,
     setFocusTextarea,
-    inset: room.inset,
   });
 
   if (article.view === null || article.view.current === null) return null;
@@ -166,7 +172,7 @@ export function CanvasView({
 
   return (
     <ArticleContext.Provider value={article}>
-      {narrowEnding && ending !== null && (
+      {ending !== null && (
         <CanvasEndBarLayer
           ending={ending}
           renderMessage={renderMessage}
@@ -180,9 +186,7 @@ export function CanvasView({
         className="bear-canvas"
         ref={attachViewport}
         tabIndex={-1}
-        data-narrow={room.narrow ? "" : undefined}
-        data-end-bar={narrowEnding ? "" : undefined}
-        data-outline-tight={room.tight ? "" : undefined}
+        data-end-bar={ending !== null ? "" : undefined}
         data-panning={pointer.panning ? "" : undefined}
         onPointerDown={pointer.onPointerDown}
         onPointerMove={pointer.onPointerMove}
@@ -242,7 +246,6 @@ export function CanvasView({
           open={outlineOpen}
           onToggle={toggleOutline}
           colors={store.state.colors}
-          narrow={room.narrow}
           onClose={closeOutline}
         />
         <CanvasComposerNote streaming={ask?.streaming === true} waiting={waiting !== null} cardN={article.focusN ?? article.view.current.card.n} endCard={ending !== null} />
@@ -259,7 +262,7 @@ export function CanvasView({
             <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={() => zoomCanvas(live, viewportRef, 1.2)}>
               ＋
             </button>
-            <button type="button" className="bear-float-btn" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes, room.inset)}>
+            <button type="button" className="bear-float-btn" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes)}>
               {canvasStrings.fitAll}
             </button>
           </span>
@@ -287,15 +290,7 @@ export function CanvasView({
         {article.layout.failure !== null && (
           <div className="bear-canvas-failure bear-card bear-card--sm">{renderMessage(article.layout.failure, false)}</div>
         )}
-        {narrowEnding && <div className="bear-canvas-end-host" ref={setEndOverlay} style={{ display: "contents" }} />}
-        {!narrowEnding && ending !== null && (
-          <CanvasEndWideLayer
-            ending={ending}
-            renderMessage={renderMessage}
-            composerTop={composerBox?.top ?? null}
-            waiting={waiting !== null}
-          />
-        )}
+        {ending !== null && <div className="bear-canvas-end-host" ref={setEndOverlay} style={{ display: "contents" }} />}
         <ArticleStack article={article} course={course} />
       </div>
     </ArticleContext.Provider>

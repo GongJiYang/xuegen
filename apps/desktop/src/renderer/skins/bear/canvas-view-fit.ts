@@ -21,7 +21,6 @@ export function fitCanvas(
   nodes: readonly CanvasNodeView[],
   positions: ReadonlyMap<string, CanvasPoint>,
   sizes: ReadonlyMap<string, CanvasSize>,
-  inset = 0,
 ): void {
   const viewport = viewportSize(viewportRef.current);
   const rects: CanvasRect[] = [];
@@ -31,5 +30,5 @@ export function fitCanvas(
     if (point === undefined || size === undefined) continue;
     rects.push({ x: point.x, y: point.y, w: size.w, h: size.h });
   }
-  live.animateTo(fitAll(rects, viewport, 40, SCALE_MIN, inset));
+  live.animateTo(fitAll(rects, viewport, 40, SCALE_MIN));
 }

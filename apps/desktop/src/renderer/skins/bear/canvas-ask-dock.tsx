@@ -52,30 +52,22 @@ function CanvasAskDockBody({
   const [locked, setLocked] = useState(false);
   const lockedRef = useRef(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const [endingBox, setEndingBox] = useState<{ bottom: number | null; narrow: boolean }>({
-    bottom: null,
-    narrow: false,
-  });
+  const [endingBottom, setEndingBottom] = useState<number | null>(null);
 
   const measureEnding = useCallback(() => {
     const host = hostRef.current;
     if (host === null) return;
     const canvas = host.closest<HTMLElement>(".bear-canvas");
     if (canvas === null) return;
-    const narrow = canvas.hasAttribute("data-end-bar");
     const endingElement = canvas.querySelector<HTMLElement>(".bear-canvas-ending");
     if (endingElement === null) {
-      setEndingBox((previous) =>
-        previous.bottom === null && previous.narrow === narrow ? previous : { bottom: null, narrow },
-      );
+      setEndingBottom((previous) => (previous === null ? previous : null));
       return;
     }
     const endingRect = endingElement.getBoundingClientRect();
     const next =
       endingRect.height > 0 ? endingRect.bottom - canvas.getBoundingClientRect().top : null;
-    setEndingBox((previous) =>
-      previous.bottom === next && previous.narrow === narrow ? previous : { bottom: next, narrow },
-    );
+    setEndingBottom((previous) => (previous === next ? previous : next));
   }, []);
 
   useLayoutEffect(() => {
@@ -102,12 +94,7 @@ function CanvasAskDockBody({
     style.width = `${composer.width}px`;
     style.transform = "none";
     style.bottom = `${composer.bottom}px`;
-    const reserved =
-      endingBox.bottom !== null
-        ? endingBox.bottom + 8
-        : ending && endingBox.narrow
-          ? 48
-          : 16;
+    const reserved = endingBottom !== null ? endingBottom + 8 : ending ? 48 : 16;
     const available = Math.floor(composer.top - 16 - reserved);
     style.maxHeight = `${Math.max(160, available)}px`;
   }

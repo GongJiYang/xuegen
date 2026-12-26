@@ -23,9 +23,6 @@ function sameBox(previous: CanvasComposerBox | null, next: CanvasComposerBox): b
 
 export function useCanvasComposerBox(
   viewportRef: RefObject<HTMLElement | null>,
-  narrow = false,
-  inset = 0,
-  tight = false,
 ): CanvasComposerBox | null {
   const [box, setBox] = useState<CanvasComposerBox | null>(null);
   const measure = useCallback(() => {
@@ -70,7 +67,7 @@ export function useCanvasComposerBox(
     observer.observe(canvas);
     if (composer !== null) observer.observe(composer);
     return () => observer.disconnect();
-  }, [measure, viewportRef, narrow, inset, tight]);
+  }, [measure, viewportRef]);
 
   return box;
 }

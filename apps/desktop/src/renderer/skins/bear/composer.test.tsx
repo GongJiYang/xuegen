@@ -659,7 +659,6 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
             writing={false}
             open={open}
             onToggle={vi.fn()}
-            narrow
             onClose={() => setOpen(false)}
           />
         </>

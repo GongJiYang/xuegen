@@ -4,45 +4,19 @@ import { clip } from "@shared/clip.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 
-export function readOutlineOpen(): boolean {
-  try {
-    return window.localStorage.getItem("xuegen.canvas.outline") !== "0";
-  } catch {
-    return true;
-  }
-}
-
-export function writeOutlineOpen(open: boolean): void {
-  try {
-    window.localStorage.setItem("xuegen.canvas.outline", open ? "1" : "0");
-  } catch {
-    return;
-  }
-}
-
 export function useOutlineOpen(): {
-  persistedOpen: boolean;
-  narrowOpen: boolean;
-  togglePersisted(): void;
-  toggleNarrow(): void;
-  closeNarrow(): void;
+  open: boolean;
+  toggle(): void;
+  close(): void;
 } {
-  const [persistedOpen, setPersistedOpen] = useState(readOutlineOpen);
-  const [narrowOpen, setNarrowOpen] = useState(false);
-  const togglePersisted = useCallback(() => {
-    setPersistedOpen((previous) => {
-      const next = !previous;
-      writeOutlineOpen(next);
-      return next;
-    });
+  const [open, setOpen] = useState(false);
+  const toggle = useCallback(() => {
+    setOpen((previous) => !previous);
   }, []);
-  const toggleNarrow = useCallback(() => {
-    setNarrowOpen((previous) => !previous);
+  const close = useCallback(() => {
+    setOpen(false);
   }, []);
-  const closeNarrow = useCallback(() => {
-    setNarrowOpen(false);
-  }, []);
-  return { persistedOpen, narrowOpen, togglePersisted, toggleNarrow, closeNarrow };
+  return { open, toggle, close };
 }
 
 function short(value: string): string {
@@ -86,7 +60,6 @@ export const CanvasOutline = memo(function CanvasOutline({
   open,
   onToggle,
   colors,
-  narrow = false,
   onClose,
 }: {
   nodes: readonly CanvasNodeView[];
@@ -100,13 +73,12 @@ export const CanvasOutline = memo(function CanvasOutline({
   open: boolean;
   onToggle(): void;
   colors?: Readonly<Record<string, CanvasColor>> | undefined;
-  narrow?: boolean | undefined;
-  onClose?: (() => void) | undefined;
+  onClose(): void;
 }): JSX.Element {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const shown = nodes.filter((node) => node.kind === "card").length;
   useEffect(() => {
-    if (!narrow || !open || onClose === undefined) return;
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
@@ -129,8 +101,8 @@ export const CanvasOutline = memo(function CanvasOutline({
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [narrow, open, onClose]);
-  if (narrow && !open) {
+  }, [open, onClose]);
+  if (!open) {
     const count = total === null ? `${shown}` : `${shown} / ${total}`;
     return (
       <button
@@ -145,7 +117,7 @@ export const CanvasOutline = memo(function CanvasOutline({
   }
   const go = (id: string): void => {
     onGo(id);
-    if (narrow) onClose?.();
+    onClose();
   };
   const orphanIds = new Set(
     nodes

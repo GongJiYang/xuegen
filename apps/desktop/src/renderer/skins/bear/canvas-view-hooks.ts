@@ -171,7 +171,6 @@ export function useCanvasFocusCard({
   sizes,
   live,
   viewportRef,
-  inset,
   composerTop,
   current,
   ready,
@@ -183,7 +182,6 @@ export function useCanvasFocusCard({
   sizes: ReadonlyMap<string, CanvasSize>;
   live: LiveView;
   viewportRef: RefObject<HTMLDivElement | null>;
-  inset: number;
   composerTop: number | null;
   current: number | null;
   ready: boolean;
@@ -228,10 +226,10 @@ export function useCanvasFocusCard({
       current,
       cards,
       view,
-      area: { left: inset, top: CANVAS_PAGE_TOP_INSET, right: frame.w, bottom },
+      area: { left: 0, top: CANVAS_PAGE_TOP_INSET, right: frame.w, bottom },
     });
     if (next !== null && next !== current) focus(next);
-  }, [ready, get, view, selected, nodesById, positions, sizes, frame.w, frame.h, inset, composerTop, current, focus]);
+  }, [ready, get, view, selected, nodesById, positions, sizes, frame.w, frame.h, composerTop, current, focus]);
 }
 
 export interface CanvasActions {

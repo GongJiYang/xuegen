@@ -240,6 +240,10 @@ function renderCanvas(
   );
 }
 
+function openOutline(container: HTMLElement): void {
+  fireEvent.click(container.querySelector<HTMLButtonElement>(".bear-canvas-ol-btn")!);
+}
+
 function wheelOn(target: Element, init: WheelEventInit = {}, timeStamp?: number): WheelEvent {
   const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
   if (timeStamp !== undefined) Object.defineProperty(event, "timeStamp", { value: timeStamp });
@@ -485,7 +489,7 @@ describe("CanvasView", () => {
     expect(renderMessage).toHaveBeenCalledWith(failure, false);
     expect(renderMessage).toHaveBeenCalledWith(ending, false);
     expect(container.querySelector(".bear-canvas-failure")?.textContent).toBe("a9");
-    expect(container.querySelector(".bear-canvas-ending")?.textContent).toBe("u9");
+    expect(container.textContent).toContain("u9");
   });
 
   it("ask 连线有 data-kind=ask，卷轴布局不画 seq", () => {
@@ -515,6 +519,7 @@ describe("CanvasView", () => {
     });
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
     const before = world.style.transform;
+    openOutline(container);
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
     expect(world.style.transform).not.toBe(before);
@@ -562,6 +567,7 @@ describe("CanvasView", () => {
     });
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:3"] .bear-node-title')!);
     h.nodeRendersById = {};
+    openOutline(container);
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(h.nodeRendersById["card:1"]).toBe(1);
     expect(h.nodeRendersById["card:3"]).toBe(1);
@@ -583,11 +589,13 @@ describe("CanvasView", () => {
     });
     fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:3"] .bear-node-title')!);
     h.nodeRendersById = {};
+    openOutline(container);
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(h.nodeRendersById["card:1"]).toBe(1);
     expect(h.nodeRendersById["card:3"]).toBe(1);
     expect(h.nodeRendersById["card:2"] ?? 0).toBe(0);
     h.nodeRendersById = {};
+    openOutline(container);
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[2]!);
     expect(h.nodeRendersById["card:3"]).toBe(1);
     expect(h.nodeRendersById["card:1"]).toBe(1);
@@ -642,6 +650,7 @@ describe("CanvasView", () => {
     Object.defineProperty(canvas, "clientHeight", { value: 800, configurable: true });
     measure({ "card:1": { w: 640, h: 400 }, "card:2": { w: 640, h: 400 } });
     const slot = () => container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    openOutline(container);
     fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
     expect(canvas.hasAttribute("data-moving")).toBe(true);
     expect(slot().hasAttribute("data-flash")).toBe(false);
@@ -1234,14 +1243,15 @@ describe("CanvasView", () => {
     expect(world.style.transform).toBe(before);
   });
 
-  it("窄窗口目录收成按钮，点开点一条后收回并跳过去，不改 localStorage", () => {
+  it("1200 宽打开一节课目录是按钮，点开选一条跳过去并收起，旧 localStorage 不读写", () => {
     stubReducedMotion(true);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 800 : 0;
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 1200 : 0;
     });
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
       return this.classList.contains("bear-canvas") ? 600 : 0;
     });
+    window.localStorage.setItem("xuegen.canvas.outline", "1");
     const article = articleOf([1, 2], 2);
     article.view = articleView([cardEntry(1, { total: 5 }), cardEntry(2, { total: 5 })], 2);
     const { container } = render(
@@ -1249,12 +1259,10 @@ describe("CanvasView", () => {
         <CanvasView article={article} renderMessage={() => null} />
       </div>,
     );
-    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
-    expect(canvas.hasAttribute("data-narrow")).toBe(true);
     expect(container.querySelector(".bear-canvas-outline")).toBeNull();
     const button = screen.getByRole("button", { name: canvasStrings.showOutline });
     expect(button.textContent).toBe(`${canvasStrings.outline} 2 / 5 ›`);
-    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("1");
     fireEvent.click(button);
     expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
     expect(container.querySelectorAll(".bear-canvas-ol-card")).toHaveLength(2);
@@ -1262,12 +1270,12 @@ describe("CanvasView", () => {
     expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
     expect(container.querySelector(".bear-canvas-outline")).toBeNull();
     expect(container.querySelector(".bear-canvas-ol-btn")).not.toBeNull();
-    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("1");
   });
 
-  it("窄窗口目录临时展开后按 Esc 或点画布空白都收回", () => {
+  it("目录临时展开后按 Esc 或点画布空白都收回", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 800 : 0;
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 1200 : 0;
     });
     const { container } = render(
       <div className="bear-column">
@@ -1285,29 +1293,36 @@ describe("CanvasView", () => {
     open();
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
     expect(container.querySelector(".bear-canvas-outline")).toBeNull();
-    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBeNull();
   });
 
-  it("宽窗口目录照旧记住用户的选择", () => {
+  it("换一节课再回来目录仍是按钮，不写 localStorage", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
       return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 1200 : 0;
     });
-    const { container } = render(
+    window.localStorage.setItem("xuegen.canvas.outline", "1");
+    const view = (sessionId: string, article: ArticleState) => (
       <div className="bear-column">
-        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
-      </div>,
+        <AskContext.Provider value={{ messages: [], answer: vi.fn(), send: vi.fn(), streaming: false, sessionId }}>
+          <CanvasView article={article} renderMessage={() => null} />
+        </AskContext.Provider>
+      </div>
     );
-    expect(container.querySelector(".bear-canvas")?.hasAttribute("data-narrow")).toBe(false);
-    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: canvasStrings.hideOutline }));
-    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("0");
-    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(false);
+    const { container, rerender } = render(view("s1", articleOf([1], 1)));
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: canvasStrings.showOutline }));
-    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("1");
     expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
+    rerender(view("s2", articleOf([2], 2)));
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    expect(screen.getByRole("button", { name: canvasStrings.showOutline })).toBeTruthy();
+    rerender(view("s1", articleOf([1], 1)));
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.showOutline }));
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.hideOutline }));
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("1");
   });
 
-  it("首次摆放时中间刚变窄、判断还没跟上，等跟上再摆，正文仍是 100%", async () => {
+  it("1200 宽首次打开第 1 张卡在整个画布里左右居中，正文 100%", async () => {
     stubReducedMotion(true);
     const width = { value: 1200 };
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
@@ -1321,26 +1336,19 @@ describe("CanvasView", () => {
         <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
       </div>,
     );
-    width.value = 852;
-    const all = FakeResizeObserver.instances;
-    const isPane = (observer: FakeResizeObserver) =>
-      observer.targets.some((target) => target.classList.contains("bear-column"));
-    expect(all.some(isPane)).toBe(true);
-    FakeResizeObserver.instances = all.filter((observer) => !isPane(observer));
     measure({ "card:1": { w: 640, h: 300 } });
-    FakeResizeObserver.instances = all;
-    act(() => {
-      for (const observer of all.filter(isPane)) observer.fire();
-    });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
-    expect(container.querySelector(".bear-canvas")?.hasAttribute("data-narrow")).toBe(true);
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
-    expect(world.style.transform).toContain("translate(46px, 0px) scale(1)");
+    const match = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/.exec(world.style.transform);
+    if (match === null) throw new Error(`bad transform: ${world.style.transform}`);
+    const view = { x: Number(match[1]), y: Number(match[2]), scale: Number(match[3]) };
+    expect(view.scale).toBe(1);
+    expect((60 + 320) * view.scale + view.x).toBeCloseTo(600);
   });
 
-  it("首次打开后中间变窄变宽，视野横着跟着可用区中心挪，缩放和上下不变", async () => {
+  it("首次打开后中间变窄变宽，视野横着跟着整个画布中心挪，缩放和上下不变", async () => {
     stubReducedMotion(true);
     const width = { value: 1200 };
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
@@ -1369,7 +1377,7 @@ describe("CanvasView", () => {
     const before = parse();
     const cardCenter = (view: { x: number; scale: number }) =>
       (60 + 320) * view.scale + view.x;
-    expect(cardCenter(before)).toBeCloseTo(264 + (1200 - 264) / 2);
+    expect(cardCenter(before)).toBeCloseTo(1200 / 2);
     width.value = 852;
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
@@ -1377,7 +1385,6 @@ describe("CanvasView", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
-    expect(canvas.hasAttribute("data-narrow")).toBe(true);
     const narrow = parse();
     expect(narrow.scale).toBe(before.scale);
     expect(narrow.y).toBe(before.y);
@@ -1568,6 +1575,7 @@ describe("CanvasView 滚轮归属", () => {
     const label = document.createElement("label");
     label.textContent = "标签";
     body.appendChild(label);
+    openOutline(container);
     const targets = [
       container.querySelector<HTMLElement>(".bear-canvas-ol-card")!,
       container.querySelector<HTMLElement>(".bear-node-p-ask")!,
@@ -1588,6 +1596,7 @@ describe("CanvasView 滚轮归属", () => {
     const article = articleOf([1, 2], 2);
     const { container } = renderCanvas(article);
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    openOutline(container);
     const outline = container.querySelector<HTMLElement>(".bear-canvas-outline")!;
     const row = outline.querySelector<HTMLElement>(".bear-canvas-ol-card")!;
     outline.style.overflowY = "auto";
@@ -1696,6 +1705,7 @@ describe("CanvasView 滚轮归属", () => {
     await flushPaint();
     expect(zoom.defaultPrevented).toBe(true);
     expect(world.style.transform).not.toBe(beforeZoom);
+    openOutline(container);
     const outline = container.querySelector<HTMLElement>(".bear-canvas-outline")!;
     const row = outline.querySelector<HTMLElement>(".bear-canvas-ol-card")!;
     outline.style.overflowY = "auto";
