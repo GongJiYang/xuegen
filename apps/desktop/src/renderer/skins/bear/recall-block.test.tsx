@@ -46,6 +46,21 @@ describe("Bear RecallBlock", () => {
     expect(second.getAttribute("title")).toBe("语言抽象与函数");
   });
 
+  it("typesets formulas in page titles and keeps plain titles in title", () => {
+    const title = String.raw`$\sqrt2$ 无理与素数无穷`;
+    const group: RecallGroup = {
+      ...CTM,
+      terms: [{ key: "a", title, path: "/v/wiki/a.md", hint: null, missing: false }],
+    };
+    const { container } = render(
+      <RecallBlock groups={[group]} onOpenTerm={vi.fn()} onOpenDomain={vi.fn()} />,
+    );
+    const button = container.querySelector(".bear-cp-recall-term");
+    expect(button?.querySelector(".katex")).not.toBeNull();
+    expect(button?.textContent).not.toContain("$");
+    expect(button?.getAttribute("title")).toBe("√2 无理与素数无穷");
+  });
+
   it("opens a page in the reader", () => {
     const onOpenTerm = vi.fn();
     render(<RecallBlock groups={[CTM]} onOpenTerm={onOpenTerm} onOpenDomain={vi.fn()} />);

@@ -32,4 +32,27 @@ describe("Bear CourseIntroCard start button", () => {
     render(<CourseIntroCard card={CARD} start={null} />);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("typesets formulas in the last and next lines", () => {
+    const card: CourseIntro = {
+      ...CARD,
+      lastDate: null,
+      lastDone: String.raw`$\sqrt2$ 无理与素数无穷`,
+      next: String.raw`$\sqrt2$ 的证明`,
+    };
+    const { container } = render(<CourseIntroCard card={card} start={null} />);
+    const lines = container.querySelectorAll("p");
+    expect(lines[0]?.querySelector(".katex")).not.toBeNull();
+    expect(lines[1]?.querySelector(".katex")).not.toBeNull();
+    expect(container.textContent).not.toContain("$");
+  });
+
+  it("keeps plain titles unchanged", () => {
+    const { container } = render(<CourseIntroCard card={CARD} start={null} />);
+    expect(container.querySelector(".bear-intro-title")?.textContent).toBe(CARD.title);
+    expect(container.querySelectorAll("p")[0]?.textContent).toBe(
+      "上次学到这里：读 1.1（2026-11-03）",
+    );
+    expect(container.querySelector(".katex")).toBeNull();
+  });
 });

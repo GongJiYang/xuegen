@@ -119,6 +119,20 @@ describe("CanvasThink", () => {
     expect(question?.textContent).not.toContain("$");
   });
 
+  it("收起的题干里多写的反斜杠也排成真公式", () => {
+    const check = checkOf();
+    const article = articleOf(check);
+    const stem = String.raw`$1+\\left(\\frac12\\right)^m$`;
+    const { container } = render(<CanvasThink article={article} card={cardWith(stem)} />);
+    const question = container.querySelector(".bear-think-q");
+    expect(question?.querySelector(".katex")).not.toBeNull();
+    const html = question?.querySelector(".katex-html")?.textContent ?? "";
+    expect(html).not.toContain("left");
+    expect(html).not.toContain("frac");
+    expect(container.querySelector(".newline")).toBeNull();
+    expect(question?.textContent).not.toContain("$");
+  });
+
   it("展开后仍用 Markdown 排公式和强调", () => {
     const check = checkOf();
     const article = articleOf(check);

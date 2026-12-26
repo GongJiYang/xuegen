@@ -8,12 +8,15 @@ import { structureStrings } from "../../core/structure/strings.js";
 import { useStructure } from "../../core/structure/use-structure.js";
 import { StructureDetail } from "./structure-detail.js";
 import { CourseLessonContext } from "./tiles-context.js";
+import { InlineText } from "./inline-text.js";
 
 function Card(props: { card: MapCard; sub: string | null }): ReactElement {
   const { card } = props;
   return (
     <div className="bear-mm-card" data-state={card.state}>
-      <b>{card.label}</b>
+      <b>
+        <InlineText text={card.label} />
+      </b>
       {props.sub !== null && <small>{props.sub}</small>}
       {card.chips.length > 0 && (
         <span className="bear-mm-chips">
@@ -94,7 +97,9 @@ export function StructureLesson({
                       aria-expanded={open === item.path}
                       onClick={() => toggle(item.path)}
                     >
-                      <span className="bear-sl-title">{item.title}</span>
+                      <span className="bear-sl-title">
+                        <InlineText text={item.title} />
+                      </span>
                       <span className="bear-sl-learned">{item.learned}</span>
                     </button>
                     {open === item.path && detail !== null && (

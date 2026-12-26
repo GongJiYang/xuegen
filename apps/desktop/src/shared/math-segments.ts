@@ -2,6 +2,26 @@ export type UserTextSegment =
   | { kind: "text"; value: string }
   | { kind: "math"; value: string; display: boolean };
 
+export function fixDoubledSlashes(math: string): string {
+  if (math.includes("\\begin{")) return math;
+  let out = "";
+  let index = 0;
+  while (index < math.length) {
+    if (math[index] === "\\" && math[index + 1] === "\\") {
+      const next = math[index + 2];
+      const collapses =
+        next !== undefined &&
+        (/[A-Za-z]/.test(next) || next === " " || ",;!{}".includes(next));
+      out += collapses ? "\\" : "\\\\";
+      index += 2;
+      continue;
+    }
+    out += math[index];
+    index += 1;
+  }
+  return out;
+}
+
 function isSpace(char: string | undefined): boolean {
   return char === undefined || /\s/u.test(char);
 }

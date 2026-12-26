@@ -6,6 +6,7 @@ import { subjectStrings } from "../../core/subject/strings.js";
 import { readingStrings } from "../../core/content/reading-strings.js";
 import type { ConceptRow } from "../../core/subject/concept-rows.js";
 import { DomainReader } from "./domain-reader.js";
+import { InlineText } from "./inline-text.js";
 
 export function SubjectConcepts(props: {
   rows: ConceptRow[];
@@ -56,7 +57,9 @@ export function SubjectConcepts(props: {
                 }
               }}
             >
-              <span className="bear-sp-ktitle">{row.title}</span>
+              <span className="bear-sp-ktitle">
+                <InlineText text={row.title} />
+              </span>
               <span className={`bear-sp-cite${row.noPages ? " is-warn" : ""}`}>
                 {row.noPages ? subjectStrings.noPages : row.cites}
               </span>

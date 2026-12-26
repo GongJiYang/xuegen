@@ -13,6 +13,7 @@ import { navStrings } from "../../core/nav/strings.js";
 import { markdownToHast } from "../../core/content/markdown-to-hast.js";
 import { typesetHast } from "../../core/content/typeset.js";
 import { hastToReact } from "../../core/content/hast-react.js";
+import { InlineText } from "./inline-text.js";
 
 /** Inline Markdown with KaTeX, through the same pipeline as the transcript. */
 function Inline({ text }: { text: string }) {
@@ -66,7 +67,11 @@ export function PinDefs({
       <ol className="bear-pin-defs">
         {defs.items.map((item, index) => (
           <li key={index}>
-            {item.term && <b>{item.term}</b>}
+            {item.term && (
+              <b>
+                <InlineText text={item.term} />
+              </b>
+            )}
             <span>
               <Inline text={item.body} />
             </span>

@@ -19,6 +19,11 @@ describe("plainMath", () => {
     ).toBe("对每个整数 n ≥ 1，∑(k=1…n) k = n(n+1)/2。");
   });
 
+  it("collapses doubled backslashes in math", () => {
+    expect(plainMath(String.raw`$m\\ge0$`)).toBe("m ≥ 0");
+    expect(plainMath(String.raw`$1+\\left(\\frac12\\right)^m$`)).toBe("1+(1/2)^m");
+  });
+
   it("turns fractions and powers into linear text", () => {
     expect(plainMath(String.raw`$\frac{a+b}{2}$`)).toBe("(a+b)/2");
     expect(plainMath(String.raw`$\frac{1}{n(n+1)}$`)).toBe("1/(n(n+1))");

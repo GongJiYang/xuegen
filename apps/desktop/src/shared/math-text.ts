@@ -1,5 +1,5 @@
 import { convertExpression } from "./math-convert.js";
-import { userTextSegments } from "./math-segments.js";
+import { fixDoubledSlashes, userTextSegments } from "./math-segments.js";
 
 export { TITLE_SYMBOLS } from "./math-symbols.js";
 
@@ -15,7 +15,7 @@ export function plainMath(text: string): string {
     .map((segment) =>
       segment.kind === "text"
         ? segment.value
-        : convertExpression(segment.value.trim(), true).trim(),
+        : convertExpression(fixDoubledSlashes(segment.value.trim()), true).trim(),
     )
     .join("");
 }

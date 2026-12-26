@@ -258,6 +258,21 @@ describe("正文排版", () => {
   });
 });
 
+describe("MathBlock", () => {
+  it("collapses doubled backslashes before KaTeX", () => {
+    const node: ContentNode = {
+      kind: "math-block",
+      latex: String.raw`1+\\left(\\frac12\\right)^m`,
+    };
+    const { container } = render(<BearContentNode node={node} />);
+    const html = container.querySelector(".katex-html")?.textContent ?? "";
+    expect(html).not.toBe("");
+    expect(html).not.toContain("left");
+    expect(html).not.toContain("frac");
+    expect(container.querySelector(".newline")).toBeNull();
+  });
+});
+
 describe("Markdown 缓存渲染", () => {
   it("父组件重渲染而 props 不变时不再转换 HAST", () => {
     h.toReact = 0;

@@ -92,6 +92,38 @@ describe("Bear pin rail", () => {
     expect(screen.queryByRole("button", { name: navStrings.pinCollapse })).toBeNull();
   });
 
+  it("typesets formulas in the pinned terms and leaves plain terms alone", async () => {
+    mockMargin(320);
+    const pin: PinBoard = {
+      ...PIN,
+      defs: {
+        title: PIN.defs?.title ?? "",
+        messageId: "a1",
+        items: [
+          { term: String.raw`求和记号 $\Sigma$`, body: "累加。" },
+          { term: String.raw`阶乘与 $n$ 选 $r$`, body: "组合。" },
+          { term: "量词顺序", body: "写在前面的先定。" },
+        ],
+      },
+    };
+    const view = render(
+      <div data-skin="bear" className="bear-col">
+        <div className="bear-thread-wrap">
+          <PinRail pin={pin} pane={createRef()} />
+        </div>
+      </div>,
+    );
+    await waitFor(() => expect(view.container.querySelector(".bear-pin-rail")).not.toBeNull());
+    const terms = [...view.container.querySelectorAll(".bear-pin-defs b")];
+    expect(terms).toHaveLength(3);
+    expect(terms[0]?.querySelector(".katex")).not.toBeNull();
+    expect(terms[1]?.querySelector(".katex")).not.toBeNull();
+    expect(terms[0]?.textContent).not.toContain("$");
+    expect(terms[1]?.textContent).not.toContain("$");
+    expect(terms[2]?.querySelector(".katex")).toBeNull();
+    expect(terms[2]?.textContent).toBe("量词顺序");
+  });
+
   it("typesets straight quotes and formulas in pinned definitions", async () => {
     mockMargin(320);
     const pin: PinBoard = {

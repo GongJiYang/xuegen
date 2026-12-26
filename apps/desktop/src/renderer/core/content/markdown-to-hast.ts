@@ -35,6 +35,7 @@ import type { Schema } from "hast-util-sanitize";
 import type { Root as HastRoot } from "hast";
 import type { Root as MdastRoot } from "mdast";
 import type { VFile } from "vfile";
+import { fixDoubledSlashes } from "../../../shared/math-segments.js";
 import { remarkWikilink, WIKILINK_CLASS } from "./wikilink.js";
 
 /**
@@ -144,6 +145,30 @@ function remarkSingleLineDisplayMath() {
   };
 }
 
+function fixMathHChildren(children: unknown[], fixed: string): void {
+  for (const child of children) {
+    if (!isRecord(child)) continue;
+    if (child.type === "text") child.value = fixed;
+    if (Array.isArray(child.children)) fixMathHChildren(child.children, fixed);
+  }
+}
+
+function fixMathNodes(node: unknown): void {
+  if (!isRecord(node)) return;
+  if ((node.type === "inlineMath" || node.type === "math") && typeof node.value === "string") {
+    const fixed = fixDoubledSlashes(node.value);
+    node.value = fixed;
+    if (isRecord(node.data) && Array.isArray(node.data.hChildren)) {
+      fixMathHChildren(node.data.hChildren, fixed);
+    }
+  }
+  if (Array.isArray(node.children)) for (const child of node.children) fixMathNodes(child);
+}
+
+function remarkFixDoubledSlashes() {
+  return (tree: MdastRoot): void => fixMathNodes(tree);
+}
+
 /**
  * The shared processor.
  *
@@ -155,6 +180,7 @@ const processor = unified()
   .use(remarkGfm)
   .use(remarkCjkFriendly)
   .use(remarkMath)
+  .use(remarkFixDoubledSlashes)
   .use(remarkSingleLineDisplayMath)
   .use(remarkWikilink)
   .use(remarkRehype, { allowDangerousHtml: false })

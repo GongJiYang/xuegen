@@ -297,6 +297,18 @@ describe("BearTextNum 数字字体", () => {
     expect(all).toContain("KaTeX_Main-Bold.woff2");
   });
 
+  it("范围含 § 与 –，不含 —", () => {
+    const faces = [...BASE_PLAIN.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((match) => match[1] ?? "");
+    const num = faces.filter((body) => /font-family:\s*["']?BearTextNum["']?/.test(body));
+    expect(num).toHaveLength(2);
+    for (const body of num) {
+      const range = /unicode-range:\s*([^;]+)/.exec(body)?.[1] ?? "";
+      expect(range).toMatch(/U\+A7/);
+      expect(range).toMatch(/U\+2013/);
+      expect(range).not.toMatch(/U\+2014/);
+    }
+  });
+
   it("苹方那档不带 BearTextNum，宋体和楷体最前面加 BearTextNum，并定义 --font-head", () => {
     const root = /\[data-skin="bear"\]\s*\{([^}]*)\}/.exec(BASE_PLAIN)?.[1] ?? "";
     const fontBody = /--font-body:\s*([^;]+);/.exec(root)?.[1] ?? "";

@@ -16,6 +16,7 @@ import type { TermIndex } from "../../core/terms/term-index.js";
 import { MermaidCanvas } from "./diagram-canvas.js";
 import { DiagramDialog } from "./diagram-dialog.js";
 import { ArticleCard } from "./article-card.js";
+import { fixDoubledSlashes } from "@shared/math-segments.js";
 
 export { mermaidTheme } from "./diagram-canvas.js";
 export { ContentActionsContext } from "../../core/content/actions.js";
@@ -96,7 +97,7 @@ function Diagram({ code }: { code: string }) {
 function MathBlock({ latex }: { latex: string }) {
   const html = useMemo(() => {
     try {
-      return katex.renderToString(latex, { displayMode: true, throwOnError: false, output: "html" });
+      return katex.renderToString(fixDoubledSlashes(latex), { displayMode: true, throwOnError: false, output: "html" });
     } catch (cause) {
       return `<pre>${cause instanceof Error ? cause.message : String(cause)}</pre>`;
     }

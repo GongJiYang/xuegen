@@ -17,6 +17,7 @@ import { exerciseStrings } from "../../core/exercise/strings.js";
 import { strings } from "../../core/strings.js";
 import { AnswerPanel } from "./answer-panel.js";
 import { PinDefs, jumpTo, readHidden, writeHidden } from "./pin-rail.js";
+import { InlineText } from "./inline-text.js";
 import { StructureLesson } from "./structure-lesson.js";
 import { StudySlotContext, StudyTabSwitchContext, type StudyTab, type StudyTabRequest } from "./study-slot.js";
 import { CourseSubjectContext } from "./tiles-context.js";
@@ -61,7 +62,9 @@ function openTerm(pane: RefObject<HTMLElement | null>, key: string): void {
 function FreshRow({ entry }: { entry: FreshTerm }): ReactElement {
   return (
     <li>
-      <b>{entry.term}</b>
+      <b>
+        <InlineText text={entry.term} />
+      </b>
       {entry.en !== null && <span className="bear-term-en">{entry.en}</span>}
       <span className="bear-term-def">{entry.definition}</span>
     </li>
@@ -103,7 +106,9 @@ function TermsBody({ view, pane }: { view: ReturnType<typeof termsTabView>; pane
                         openTerm(pane, info.key);
                       }}
                     >
-                      <b>{info.term}</b>
+                      <b>
+                        <InlineText text={info.term} />
+                      </b>
                       {info.en !== null && <span className="bear-term-en">{info.en}</span>}
                       <span className="bear-term-def">
                         {info.definition ?? termStrings.noDefinition}

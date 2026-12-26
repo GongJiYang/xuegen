@@ -97,6 +97,17 @@ describe("StructureDetail", () => {
     expect(buttons[1]?.classList.contains("is-quiet")).toBe(false);
   });
 
+  it("名字里的公式排成真公式", () => {
+    const detail: ConceptDetail = {
+      ...detailOf(CONCEPTS.predicates),
+      title: String.raw`$\sqrt2$ 无理与素数无穷`,
+    };
+    const { container } = render(<StructureDetail detail={detail} />);
+    const heading = container.querySelector("h4");
+    expect(heading?.querySelector(".katex")).not.toBeNull();
+    expect(heading?.textContent).not.toContain("$");
+  });
+
   it("右上角的 × 关掉详情", async () => {
     const { onClose } = renderDetail(CONCEPTS.predicates);
     await userEvent.click(screen.getByRole("button", { name: structureStrings.close }));

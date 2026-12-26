@@ -96,6 +96,17 @@ describe("StructureMap", () => {
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ key: "root" }), 0);
   });
 
+  it("卡片名字里的公式排成真公式，title 用普通字符", () => {
+    const data = view();
+    const label = String.raw`$\sqrt2$ 无理与素数无穷`;
+    data.root.label = label;
+    const { container } = render(<StructureMap view={data} onPick={vi.fn()} />);
+    const root = container.querySelector<HTMLElement>('.bear-mm-col[data-col="root"] .bear-mm-card');
+    expect(root?.querySelector("b .katex")).not.toBeNull();
+    expect(root?.querySelector("b")?.textContent).not.toContain("$");
+    expect(root?.getAttribute("title")).toBe("√2 无理与素数无穷");
+  });
+
   it("量不到尺寸时不画线，只留一层盖在下面的空 svg", () => {
     const { container } = render(<StructureMap view={view()} onPick={vi.fn()} />);
     const lines = container.querySelector(".bear-mm-lines");
