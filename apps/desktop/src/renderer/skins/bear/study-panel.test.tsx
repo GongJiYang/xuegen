@@ -24,6 +24,7 @@ vi.mock("../../core/structure/use-structure.js", () => ({ useStructure: structur
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 const PIN: PinBoard = {
@@ -122,6 +123,136 @@ describe("StudyPanel", () => {
     expect(show.textContent).toBe("学习栏");
     await userEvent.click(show!);
     expect(document.querySelector(".bear-study")).not.toBeNull();
+  });
+});
+
+type MediaListener = (event: MediaQueryListEvent) => void;
+
+function stubMedia(narrow: boolean): (next: boolean) => void {
+  let matches = narrow;
+  const listeners = new Set<MediaListener>();
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches,
+    media: query,
+    onchange: null,
+    addEventListener: (_type: string, listener: MediaListener) => {
+      listeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: MediaListener) => {
+      listeners.delete(listener);
+    },
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  return (next: boolean) => {
+    matches = next;
+    act(() => {
+      for (const listener of listeners) listener({ matches: next } as MediaQueryListEvent);
+    });
+  };
+}
+
+function canvasMessages(): ChatMessage[] {
+  return [
+    {
+      id: "a-canvas",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [
+        {
+          toolCallId: "t1",
+          toolName: "lesson_card",
+          argsSummary: "",
+          status: "success",
+          card: { n: 1, title: "卡 1", covers: [], paragraphs: ["…"], terms: [] },
+        },
+      ],
+    },
+  ];
+}
+
+function renderForCanvas(messages: ChatMessage[], answerPanel: AnswerPanelView | null = null) {
+  return render(
+    <StudyPanel pin={PIN} messages={messages} answerPanel={answerPanel} pane={createRef()} />,
+  );
+}
+
+describe("StudyPanel 窄窗口上课画布", () => {
+  it("窗口 1099 宽、画布默认收成竖条；点开不写 localStorage，收起也不写", async () => {
+    stubMedia(true);
+    renderForCanvas(canvasMessages());
+    expect(document.querySelector(".bear-study")).toBeNull();
+    const show = document.querySelector(".bear-study-show") as HTMLButtonElement;
+    expect(show).not.toBeNull();
+    expect(show.textContent).toBe("学习栏");
+    await userEvent.click(show);
+    const panel = document.querySelector(".bear-study");
+    expect(panel).not.toBeNull();
+    expect(panel?.hasAttribute("data-canvas-narrow")).toBe(true);
+    expect(window.localStorage.getItem(PIN_HIDDEN_KEY)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "收起" }));
+    expect(document.querySelector(".bear-study")).toBeNull();
+    expect(window.localStorage.getItem(PIN_HIDDEN_KEY)).toBeNull();
+  });
+
+  it("窗口 1100 宽按用户记住的状态显示", () => {
+    stubMedia(false);
+    const first = renderForCanvas(canvasMessages());
+    expect(first.container.querySelector(".bear-study")).not.toBeNull();
+    cleanup();
+    window.localStorage.setItem(PIN_HIDDEN_KEY, "1");
+    renderForCanvas(canvasMessages());
+    expect(document.querySelector(".bear-study")).toBeNull();
+    expect(document.querySelector(".bear-study-show")).not.toBeNull();
+  });
+
+  it("窗口 1099 宽、对话式不强制收起", () => {
+    stubMedia(true);
+    const chatMessages: ChatMessage[] = [
+      { id: "a-chat", role: "assistant", markdown: "讲解", streaming: false, toolCalls: [] },
+    ];
+    renderForCanvas(chatMessages);
+    expect(document.querySelector(".bear-study")).not.toBeNull();
+    expect(document.querySelector(".bear-study-show")).toBeNull();
+  });
+
+  it("窄画布收起时收到切到「检查理解」的请求，照样打开并切到该页签", () => {
+    stubMedia(true);
+    const { container } = render(
+      <StudyTabSwitchContext.Provider value={{ request: { tab: "questions", nonce: 1 }, open: vi.fn() }}>
+        <StudyPanel pin={PIN} messages={canvasMessages()} answerPanel={null} pane={createRef()} />
+      </StudyTabSwitchContext.Provider>,
+    );
+    expect(container.querySelector(".bear-study")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: /检查理解/ }).getAttribute("aria-selected")).toBe("true");
+    expect(window.localStorage.getItem(PIN_HIDDEN_KEY)).toBeNull();
+  });
+
+  it("窄画布收起时「去回答」打开答题栏也把学习栏打开并切到「检查理解」", () => {
+    stubMedia(true);
+    const view = renderForCanvas(canvasMessages());
+    expect(view.container.querySelector(".bear-study")).toBeNull();
+    view.rerender(
+      <StudyPanel pin={PIN} messages={canvasMessages()} answerPanel={makeView()} pane={createRef()} />,
+    );
+    expect(view.container.querySelector(".bear-study")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: /检查理解/ }).getAttribute("aria-selected")).toBe("true");
+    expect(window.localStorage.getItem(PIN_HIDDEN_KEY)).toBeNull();
+  });
+
+  it("窗口拉宽后恢复用户记住的展开状态", async () => {
+    const resize = stubMedia(true);
+    window.localStorage.setItem(PIN_HIDDEN_KEY, "0");
+    renderForCanvas(canvasMessages());
+    expect(document.querySelector(".bear-study")).toBeNull();
+    await userEvent.click(document.querySelector(".bear-study-show") as HTMLButtonElement);
+    expect(document.querySelector(".bear-study")).not.toBeNull();
+    expect(window.localStorage.getItem(PIN_HIDDEN_KEY)).toBe("0");
+    resize(false);
+    expect(document.querySelector(".bear-study")).not.toBeNull();
+    expect(window.localStorage.getItem(PIN_HIDDEN_KEY)).toBe("0");
   });
 });
 

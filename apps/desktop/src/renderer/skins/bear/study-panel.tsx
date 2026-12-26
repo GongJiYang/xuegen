@@ -4,7 +4,7 @@
  * time, instead of squeezing a third column beside the transcript.
  */
 
-import { useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 import { TermIndexContext, TermScopeContext } from "../../core/terms/context.js";
 import { termStrings } from "../../core/terms/strings.js";
@@ -21,6 +21,28 @@ import { StructureLesson } from "./structure-lesson.js";
 import { StudySlotContext, StudyTabSwitchContext, type StudyTab, type StudyTabRequest } from "./study-slot.js";
 import { CourseSubjectContext } from "./tiles-context.js";
 import { structureStrings } from "../../core/structure/strings.js";
+import { useLessonView } from "../../core/lesson-views/context.js";
+import { activeLessonView } from "../../core/lesson-views/registry.js";
+import { articleCards } from "../../core/lesson-article/cards.js";
+
+const NARROW_QUERY = "(max-width: 1099px)";
+
+function useNarrowWindow(): boolean {
+  const [narrow, setNarrow] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(NARROW_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(NARROW_QUERY);
+    const onChange = (event: MediaQueryListEvent): void => setNarrow(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
+}
 
 function firstLine(text: string): string {
   return text.split("\n")[0]?.trim() ?? "";
@@ -114,10 +136,20 @@ export function StudyPanel({
   onHiddenChange?: ((hidden: boolean) => void) | undefined;
   pane: RefObject<HTMLElement | null>;
 }): ReactElement {
-  const [hidden, setHidden] = useState(readHidden);
+  const [persistedHidden, setPersistedHidden] = useState(readHidden);
   const [tab, setTab] = useState<StudyTab>(() => (answerPanel !== null ? "questions" : "defs"));
   const slot = useContext(StudySlotContext);
   const subject = useContext(CourseSubjectContext);
+  const lessonView = useLessonView();
+  const narrow = useNarrowWindow();
+  const canvas = activeLessonView(lessonView.prefs, articleCards(messages).length > 0) === "canvas";
+  const narrowCanvas = canvas && narrow;
+  const [narrowState, setNarrowState] = useState({ active: narrowCanvas, open: answerPanel !== null });
+  if (narrowState.active !== narrowCanvas) {
+    setNarrowState({ active: narrowCanvas, open: false });
+  }
+  const narrowOpen = narrowState.active === narrowCanvas ? narrowState.open : false;
+  const hidden = narrowCanvas ? !narrowOpen : persistedHidden;
   const request = useContext(StudyTabSwitchContext)?.request ?? null;
   const termIndex = useContext(TermIndexContext);
   const termScope = useContext(TermScopeContext);
@@ -126,22 +158,30 @@ export function StudyPanel({
   // column; without one (focus mode, bare, chicago) it stays inside the thread.
   const place = (node: ReactElement): ReactElement =>
     slot === null ? node : createPortal(node, slot);
-  const wasOpen = useRef(answerPanel !== null);
-
-  useEffect(() => {
-    if (answerPanel !== null && !wasOpen.current) setTab("questions");
-    wasOpen.current = answerPanel !== null;
-  }, [answerPanel]);
+  const [answerWasOpen, setAnswerWasOpen] = useState(answerPanel !== null);
+  if (answerPanel !== null && !answerWasOpen) {
+    setAnswerWasOpen(true);
+    setTab("questions");
+    if (narrowCanvas) setNarrowState({ active: true, open: true });
+  }
+  if (answerPanel === null && answerWasOpen) setAnswerWasOpen(false);
+  const open = useCallback((): void => {
+    if (narrowCanvas) {
+      setNarrowState({ active: true, open: true });
+      return;
+    }
+    setPersistedHidden(false);
+    writeHidden(false);
+  }, [narrowCanvas]);
 
   const seenRequest = useRef<StudyTabRequest | null>(null);
 
   useEffect(() => {
     if (request === null || seenRequest.current === request) return;
     seenRequest.current = request;
-    writeHidden(false);
-    setHidden(false);
+    open();
     setTab(request.tab);
-  }, [request]);
+  }, [request, open]);
 
   useEffect(() => {
     onHiddenChange?.(hidden);
@@ -149,14 +189,7 @@ export function StudyPanel({
 
   if (hidden) {
     return place(
-      <button
-        type="button"
-        className="bear-study-show"
-        onClick={() => {
-          setHidden(false);
-          writeHidden(false);
-        }}
-      >
+      <button type="button" className="bear-study-show" onClick={open}>
         {exerciseStrings.studyShow}
       </button>,
     );
@@ -168,12 +201,16 @@ export function StudyPanel({
   const total = answerPanel?.questions.length ?? questions?.items.length ?? 0;
 
   const hide = (): void => {
-    setHidden(true);
+    if (narrowCanvas) {
+      setNarrowState({ active: true, open: false });
+      return;
+    }
+    setPersistedHidden(true);
     writeHidden(true);
   };
 
   return place(
-    <aside className="bear-study" aria-label={exerciseStrings.studyShow}>
+    <aside className="bear-study" aria-label={exerciseStrings.studyShow} data-canvas-narrow={narrowCanvas ? "" : undefined}>
       <div className="bear-tabs bear-study-tabs" role="tablist">
         <button
           type="button"

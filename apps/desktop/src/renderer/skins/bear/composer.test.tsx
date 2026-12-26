@@ -10,7 +10,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@shared/protocol.js";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Composer } from "./composer.js";
 import { ComposerModelContext } from "./composer-model.js";
@@ -27,8 +27,25 @@ import { AskContext } from "../../core/chat/ask-context.js";
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
 import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
+import { clearComposerNote, publishComposerNote, type ComposerNote } from "../../core/lesson-canvas/composer-note.js";
+import { CanvasOutline } from "./canvas-outline.js";
+import { useState } from "react";
 
-afterEach(cleanup);
+let activeNote: ComposerNote | null = null;
+
+function publishNote(hint: string, endCard: boolean): void {
+  activeNote = publishComposerNote(hint, endCard);
+}
+
+afterEach(() => {
+  cleanup();
+  if (activeNote !== null) {
+    act(() => {
+      clearComposerNote(activeNote!);
+    });
+    activeNote = null;
+  }
+});
 
 // jsdom has no Web Animations API; the dropdown's staggered rows call
 // `element.animate` when the menu opens, so give it a cancellable stub.
@@ -543,6 +560,121 @@ describe("Bear composer", () => {
   });
 });
 
+
+describe("Bear composer 画布提示和下课卡按钮", () => {
+  it("画布提示画在文字框上面，有画布时不显示下面的 queueHint", () => {
+    publishNote("贴在第 3 节旁", false);
+    const { container } = render(<Composer {...baseProps({ streaming: true })} />);
+    const note = container.querySelector(".bear-cnote");
+    const field = container.querySelector("textarea");
+    if (note === null || field === null) throw new Error("missing note or field");
+    expect(note.textContent).toBe("贴在第 3 节旁");
+    expect(note.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".bear-cstatus")).toBeNull();
+  });
+
+  it("没有画布时 queueHint 照旧显示在输入框下面", () => {
+    const { container } = render(<Composer {...baseProps({ streaming: true })} />);
+    expect(container.querySelector(".bear-cnote")).toBeNull();
+    expect(container.querySelector(".bear-cstatus")?.textContent).toBe(strings.input.queueHint);
+  });
+
+  it("画布上有下课卡时，输入框里不画带 onEndCard 的撤销和接着学，制卡照常", () => {
+    publishNote("贴在第 3 节旁", true);
+    const run = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            { label: compactStrings.ahead("D6"), hint: compactStrings.aheadHint, run, options: [], onEndCard: true },
+            { label: endStrings.undo, hint: strings.lesson.undoCloseHint, run, options: [], onEndCard: true },
+            { label: strings.lesson.cards, hint: strings.lesson.cardsHint, run, options: [] },
+          ],
+        })}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: compactStrings.ahead("D6") })).toBeNull();
+    expect(screen.queryByRole("button", { name: endStrings.undo })).toBeNull();
+    expect(screen.getByRole("button", { name: strings.lesson.cards })).toBeTruthy();
+  });
+
+  it("画布上没有下课卡时，手动收课的撤销和接着学留在输入框里", () => {
+    publishNote("贴在第 3 节旁", false);
+    const run = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            { label: compactStrings.ahead("D6"), hint: compactStrings.aheadHint, run, options: [], onEndCard: true },
+            { label: strings.lesson.undoClose, hint: strings.lesson.undoCloseHint, run, options: [], onEndCard: true },
+            { label: strings.lesson.cards, hint: strings.lesson.cardsHint, run, options: [] },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByRole("button", { name: compactStrings.ahead("D6") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: strings.lesson.undoClose })).toBeTruthy();
+  });
+
+  it("对话式没有画布提示时，带 onEndCard 的按钮照旧都在输入框里", () => {
+    const run = vi.fn();
+    render(
+      <Composer
+        {...baseProps({
+          lessonActions: [
+            { label: compactStrings.ahead("D6"), hint: compactStrings.aheadHint, run, options: [], onEndCard: true },
+            { label: endStrings.undo, hint: strings.lesson.undoCloseHint, run, options: [], onEndCard: true },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByRole("button", { name: compactStrings.ahead("D6") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: endStrings.undo })).toBeTruthy();
+  });
+
+  it("学根在回答时在输入框里按 Esc 停止回答，点开的目录还在；再按一次目录收回", async () => {
+    const onRetract = vi.fn(() => null);
+    function Scenario() {
+      const [streaming, setStreaming] = useState(true);
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <Composer
+            {...baseProps({
+              streaming,
+              onRetract: () => {
+                const result = onRetract();
+                setStreaming(false);
+                return result;
+              },
+            })}
+          />
+          <CanvasOutline
+            nodes={[]}
+            total={null}
+            selected={null}
+            focusN={null}
+            onGo={vi.fn()}
+            onGenerate={vi.fn()}
+            writing={false}
+            open={open}
+            onToggle={vi.fn()}
+            narrow
+            onClose={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    const { container } = render(<Scenario />);
+    expect(container.querySelector(".bear-canvas-outline")).not.toBeNull();
+    screen.getByRole("textbox").focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    expect(container.querySelector(".bear-canvas-outline")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+  });
+});
 
 function lessonControl(options: Record<string, string>): LessonViewControl {
   return {

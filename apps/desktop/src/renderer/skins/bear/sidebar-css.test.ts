@@ -146,7 +146,22 @@ describe("bear sidebar layout in CSS", () => {
   it("collapses the study column to 0 when the panel is folded", () => {
     const flat = CSS.replace(/\s+/g, " ");
     expect(flat).not.toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study-show) {`);
-    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }`);
+    expect(flat).toContain(`${PREFIX}.bear-app:has(.bear-study-slot:not([hidden]) > .bear-study) { grid-template-columns:248px minmax(0,1fr) 420px; }`);
+  });
+
+  it("every study-width grid rule excludes a hidden study slot", () => {
+    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    let checked = 0;
+    for (const [, selector = "", body = ""] of rules) {
+      if (!body.includes("grid-template-columns") || !selector.includes(":has(.bear-study-slot")) continue;
+      checked += 1;
+      expect(selector).toContain(":has(.bear-study-slot:not([hidden]) > .bear-study)");
+      expect(selector).not.toMatch(/:has\(\.bear-study-slot > \.bear-study\)/);
+    }
+    expect(checked).toBeGreaterThanOrEqual(5);
+    const visibleSelector = ":has(.bear-study-slot:not([hidden]) > .bear-study)";
+    expect(CSS.split(visibleSelector)).toHaveLength(9);
+    expect(CSS).not.toContain(":has(.bear-study-slot > .bear-study)");
   });
 
   it("hides the session-list caret on full pages", () => {
@@ -166,6 +181,96 @@ describe("bear sidebar layout in CSS", () => {
     expect(flat).toMatch(/\.bear-body \.bear-today-card h4::before \{ content:none; \}/);
     expect(flat).toContain(`${PREFIX}.bear-body .bear-today-card h2,`);
     expect(flat).toMatch(/\.bear-body \.bear-today-card h4 \{ margin:0; \}/);
+  });
+});
+
+
+function mediaBlock(query: string): string {
+  const head = `@media (${query}) {`;
+  const start = CSS.indexOf(head);
+  expect(start, `no media block ${head}`).toBeGreaterThan(-1);
+  let depth = 0;
+  for (let i = start + head.length - 1; i < CSS.length; i += 1) {
+    const ch = CSS[i];
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return CSS.slice(start, i + 1);
+    }
+  }
+  throw new Error(`unclosed media block ${head}`);
+}
+
+function mediaRule(query: string, selector: string): string {
+  const block = mediaBlock(query);
+  const head = `\n  ${selector} {`;
+  const start = block.indexOf(head);
+  expect(start, `no rule ${selector} in @media ${query}`).toBeGreaterThan(-1);
+  const bodyStart = start + head.length;
+  const end = block.indexOf("}", bodyStart);
+  expect(end, `rule ${selector} has no closing brace`).toBeGreaterThan(-1);
+  return block.slice(bodyStart, end);
+}
+
+describe("bear sidebar narrow floating layout (#621)", () => {
+  it("floats the open sidebar 260 wide with wide-layout content and edge insets below 1400", () => {
+    const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side')
+      .replace(/\s+/g, " ");
+    expect(body).toContain("position:fixed");
+    expect(body).toContain("box-sizing:border-box");
+    expect(body).toContain("left:0");
+    expect(body).toContain("top:0");
+    expect(body).toContain("bottom:0");
+    expect(body).toContain("width:260px");
+    expect(body).toContain("padding-top:22px");
+    expect(body).toContain("padding-right:8px");
+    expect(body).toContain("padding-bottom:22px");
+    expect(body).toContain("padding-left:20px");
+    expect(body).toContain("background:var(--shell-bg)");
+    expect(body).toContain("box-shadow:var(--shadow-3)");
+    expect(body).toContain("border-right:1px solid var(--rule)");
+    expect(body).toContain("z-index:35");
+  });
+
+  it("leaves 50px top padding for the inset title bar and keeps the toggle inside the float", () => {
+    const inset = mediaRule(
+      "max-width:1399px",
+      '[data-skin="bear"][data-titlebar="inset"] .bear-app[data-side="open"] > .bear-side',
+    ).replace(/\s+/g, " ");
+    expect(inset).toContain("top:0");
+    expect(inset).toContain("padding-top:50px");
+    const chrome = rule('[data-skin="bear"][data-titlebar="inset"] .bear-side-chrome').replace(/\s+/g, " ");
+    expect(chrome).toContain("top:6px");
+    expect(chrome).toContain("left:224px");
+  });
+
+  it("keeps 52px for the first column before 1400 and the study column as before", () => {
+    const narrow = mediaBlock("max-width:1399px");
+    expect(narrow).toContain(
+      '[data-skin="bear"] .bear-app:has(.bear-study-slot:not([hidden]) > .bear-study),',
+    );
+    expect(narrow).toContain("grid-template-columns:52px minmax(0,1fr) 0");
+    expect(mediaBlock("min-width:1100px) and (max-width:1399px")).toContain(
+      "grid-template-columns:52px minmax(0,1fr) 360px",
+    );
+    expect(mediaBlock("max-width:1099px")).toContain("grid-template-columns:52px minmax(0,1fr) 0");
+  });
+
+  it("pins the conversation to column 2 and the study slot to column 3 without isolating the root", () => {
+    const root = rule(`${PREFIX}.bear-app > .bear-root`).replace(/\s+/g, " ");
+    expect(root).toContain("grid-column:2");
+    expect(root).not.toContain("isolation");
+    const slot = rule(`${PREFIX}.bear-study-slot`).replace(/\s+/g, " ");
+    expect(slot).toContain("grid-column:3");
+    const world = rule(`${PREFIX}.bear-canvas-world`).replace(/\s+/g, " ");
+    expect(world).toMatch(/isolation:\s*isolate/);
+  });
+
+  it("keeps the floating sidebar width fixed with no subjects or a very long name", () => {
+    const body = mediaRule("max-width:1399px", '[data-skin="bear"] .bear-app[data-side="open"] > .bear-side');
+    expect(body).toContain("width:260px");
+    expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("text-overflow:ellipsis");
+    expect(rule(`${PREFIX}.bear-side-text`).replace(/\s+/g, " ")).toContain("overflow:hidden");
   });
 });
 

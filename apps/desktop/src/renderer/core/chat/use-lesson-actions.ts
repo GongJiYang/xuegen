@@ -64,6 +64,7 @@ export function useLessonActions(
       hint: action.hint,
       run: action.end === true ? end : () => controller.send(action.text),
       options: action.options.map((option) => ({ label: option.label, run: () => controller.send(option.text) })),
+      ...(action.onEndCard === true ? { onEndCard: true as const } : {}),
     }));
     if (closeCount(controller.messages, controller.streaming) >= 2) {
       list.unshift({ label: compactStrings.wrapUp, hint: compactStrings.wrapUpHint, run: compact.onWrapUp, options: [] });
