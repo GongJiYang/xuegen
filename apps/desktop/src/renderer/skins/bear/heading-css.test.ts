@@ -1,4 +1,4 @@
-// @vitest-environment node
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { readBearBaseCss, readBearCss } from "./read-bear-css.js";
 
@@ -187,7 +187,7 @@ describe("Bear 正文标题和正文样式", () => {
 
   it("行内 code 的浅灰底只给正文、表格和三处阅读区，pre 里的不加", () => {
     const selectors = [
-      `${PREFIX}${PROSE} > :is(p, ul, ol, blockquote, h1, h2, h3, h4) :not(pre) > code`,
+      `${PREFIX}${PROSE} > :is(p, ul, ol, blockquote, h1, h2, h3, h4) code:not(pre > code)`,
       `${PREFIX}.bear-table :not(pre) > code`,
       `${PREFIX}.bear-lesson-p :not(pre) > code`,
       `${PREFIX}.bear-lx-reader :not(pre) > code`,
@@ -203,6 +203,31 @@ describe("Bear 正文标题和正文样式", () => {
     expect(flat(bodyFor(`${PREFIX}.bear-body code`))).toContain("font-size:0.86em");
     expect(bodyFor(`${PREFIX}.bear-body code`)).not.toContain("background");
     expect(RULES.some((rule) => rule.selector === `${PREFIX}.bear-body :not(pre) > code`)).toBe(false);
+  });
+
+  it("段落里直接写的行内 code 选得中，代码块里的选不中", () => {
+    const selector = `${PREFIX}${PROSE} > :is(p, ul, ol, blockquote, h1, h2, h3, h4) code:not(pre > code)`;
+    const host = document.createElement("div");
+    host.innerHTML =
+      '<div data-skin="bear"><div class="bear-node-p"><p><code id="a"></code></p><ul><li><pre><code id="b"></code></pre></li></ul></div></div>';
+    expect(host.querySelector("#a")?.matches(selector)).toBe(true);
+    expect(host.querySelector("#b")?.matches(selector)).toBe(false);
+  });
+
+  it("下课卡和确认框里学根写的话保持 14px 界面字体", () => {
+    for (const parent of [".bear-end-report", ".bear-ask-wrote-body"]) {
+      const body = flat(bodyFor(`${PREFIX}${parent} .bear-answer`));
+      expect(body, parent).toContain("font-family:var(--font-ui)");
+      expect(body, parent).toContain("font-size:var(--fs-2)");
+      expect(body, parent).toContain("line-height:var(--lh-2)");
+    }
+  });
+
+  it("上课画布的卡片标题用黑体，卡片中间的小标题上边是 0.7em 加段距", () => {
+    expect(flat(bodyFor(`${PREFIX}.bear-body h3.bear-node-title`))).toContain("font-family:var(--font-head)");
+    expect(flat(bodyFor(`${PREFIX}.bear-node-p + .bear-node-p > :is(h1, h2, h3, h4):first-child`))).toContain(
+      "margin-top:0.7em",
+    );
   });
 
   it("今日卡、确认框、下课卡的行高和段距复位仍然保留", () => {
@@ -230,6 +255,7 @@ describe("Bear 正文标题和正文样式", () => {
       const last = entry.selector.split(/\s+/).pop() ?? "";
       if (!/^\.bear-answer(?:\[[^\]]*\]|:[A-Za-z0-9_-]+)*$/.test(last)) continue;
       if (entry.selector.includes('.bear-node[data-kind="answer"]')) continue;
+      if (/\.bear-(end-report|ask-wrote-body) \.bear-answer$/.test(entry.selector)) continue;
       const body = flat(entry.body);
       expect(body, entry.selector).not.toContain("font-family");
       expect(body, entry.selector).not.toContain("font-size");
