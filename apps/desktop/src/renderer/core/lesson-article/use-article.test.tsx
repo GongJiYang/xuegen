@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
+import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
 import { useArticle } from "./use-article.js";
 
@@ -552,5 +553,80 @@ describe("useArticle — 学习设定 review 与 ahead", () => {
     rerender({ messages: messagesOf(1), prefetch: false });
     rerender({ messages: messagesOf(1, 2), prefetch: false });
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useArticle — 等回答和下课以后不自动写下一张", () => {
+  const ASK: ToolCallView = {
+    toolCallId: "ask-1",
+    toolName: "ask_user",
+    argsSummary: "",
+    status: "success",
+    ask: { question: "先走哪条？", options: [{ label: "甲" }, { label: "乙" }] },
+  };
+  const asked: ChatMessage = { id: "a2", role: "assistant", markdown: "", streaming: false, toolCalls: [ASK] };
+
+  it("学根在等回答时不预发，点下一张也不发，免得被当成回答", () => {
+    const send = vi.fn();
+    const { result } = renderHook(() => useArticle([...messagesOf(1), asked]), { wrapper: makeWrapper(send) });
+    act(() => result.current.next());
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.writing).toBe(false);
+  });
+
+  it("等回答时已经写好的下一张照样能翻", () => {
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      { initialProps: { messages: messagesOf(1) }, wrapper: makeWrapper(vi.fn()) },
+    );
+    rerender({ messages: [...messagesOf(1, 2), asked] });
+    act(() => result.current.next());
+    expect(result.current.view?.current?.card.n).toBe(2);
+  });
+
+  it("下课以后重新打开不预发；撤销下课后恢复；自己点下一张仍会发", () => {
+    const send = vi.fn();
+    const close: ChatMessage = { id: "u1", role: "user", markdown: withActionMarker("下课了", "close-finish"), streaming: false, toolCalls: [] };
+    const done: ChatMessage = { id: "a3", role: "assistant", markdown: "写完了", streaming: false, toolCalls: [] };
+    const undo: ChatMessage = { id: "u2", role: "user", markdown: withActionMarker("撤销", "undo-close"), streaming: false, toolCalls: [] };
+    const closed = [...messagesOf(1), close, done];
+    const first = renderHook(() => useArticle(closed), { wrapper: makeWrapper(send) });
+    expect(send).not.toHaveBeenCalled();
+    act(() => first.result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    first.unmount();
+    renderHook(() => useArticle([...closed, undo, { ...done, id: "a4" }]), { wrapper: makeWrapper(send) });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("学根还在忙时不把下一张排进队，空下来且没在问才补发", () => {
+    const send = vi.fn();
+    let streaming = true;
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <AskContext.Provider value={{ messages: [], answer: vi.fn(), send, streaming }}>{children}</AskContext.Provider>;
+    }
+    const { rerender } = renderHook(({ messages }: { messages: ChatMessage[] }) => useArticle(messages), {
+      initialProps: { messages: messagesOf(1) },
+      wrapper: Wrapper,
+    });
+    expect(send).not.toHaveBeenCalled();
+    streaming = false;
+    rerender({ messages: [...messagesOf(1), asked] });
+    expect(send).not.toHaveBeenCalled();
+    const answered: ChatMessage = { id: "u9", role: "user", markdown: "我选：甲", streaming: false, toolCalls: [] };
+    rerender({ messages: [...messagesOf(1), asked, answered, { ...asked, id: "a9", toolCalls: [], markdown: "好" }] });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("下课还没写完时点下一张不发", () => {
+    const send = vi.fn();
+    const close: ChatMessage = { id: "u1", role: "user", markdown: withActionMarker("下课了", "close-finish"), streaming: false, toolCalls: [] };
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <AskContext.Provider value={{ messages: [], answer: vi.fn(), send, streaming: true }}>{children}</AskContext.Provider>;
+    }
+    const { result } = renderHook(() => useArticle([...messagesOf(1), close]), { wrapper: Wrapper });
+    act(() => result.current.next());
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.writing).toBe(false);
   });
 });

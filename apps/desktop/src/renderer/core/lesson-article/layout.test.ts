@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleLayout } from "./layout.js";
+import { withActionMarker } from "../chat/action-marker.js";
+import { strings } from "../strings.js";
 
 function card(n: number): LessonCardView {
   return { n, title: `卡 ${n}`, covers: [], paragraphs: ["…"], terms: [] };
@@ -188,5 +190,97 @@ describe("articleLayout — 消息分拣", () => {
   it("只有第一张卡之前的 close-finish 不算 ending", () => {
     const messages = [user("u0", "下课\n⟦xuegen:close-finish⟧"), cardMessage("a1", 1)];
     expect(articleLayout(messages, "下一张").ending).toBeNull();
+  });
+});
+
+
+describe("articleLayout — 回答确认框", () => {
+  const ASK = {
+    question: "这一节先补单次赋值，还是直接往下讲？",
+    why: "你刚才的回答里两种赋值混在一起了。",
+    options: [{ label: "先补单次赋值" }, { label: "直接往下讲" }],
+  };
+
+  function askMessage(id: string): ChatMessage {
+    return assistant(id, "", {
+      toolCalls: [
+        {
+          toolCallId: `t-${id}`,
+          toolName: "ask_user",
+          argsSummary: "",
+          status: "success",
+          ask: ASK,
+        },
+      ],
+    });
+  }
+
+  it("收课那一段里回答确认框的用户消息不变成提问节点", () => {
+    const close = user("u0", withActionMarker("下课了：D5", "close-finish", { slug: "ctm", title: "离散" }));
+    const messages = [
+      cardMessage("a1", 1),
+      close,
+      askMessage("a2"),
+      user("u2", "我选：全部写入"),
+      assistant("a3", "补完了"),
+    ];
+    expect(articleLayout(messages, "下一张").notes).toEqual([]);
+  });
+
+  it("上课中途回答确认框，学根回了文字才出节点，问题写成「问题 → 选择」并去掉「我选：」", () => {
+    const messages = [
+      cardMessage("a1", 1),
+      askMessage("a2"),
+      user("u2", "我选：先补单次赋值"),
+      assistant("a3", "好，先用一个小例子讲单次赋值。"),
+    ];
+    expect(articleLayout(messages, "下一张").notes).toEqual([
+      {
+        key: "u2",
+        cardN: 1,
+        question: "这一节先补单次赋值，还是直接往下讲？ → 先补单次赋值",
+        answer: "好，先用一个小例子讲单次赋值。",
+        streaming: false,
+      },
+    ]);
+  });
+
+  it("回答前面带系统加的说明时节点标题只剩「问题 → 选择的」", () => {
+    const messages = [
+      cardMessage("a1", 1),
+      askMessage("a2"),
+      user("u2", `${strings.chat.refreshNote} 我选：先补单次赋值`),
+      assistant("a3", "好，先用一个小例子讲单次赋值。"),
+    ];
+    const note = articleLayout(messages, "下一张").notes[0];
+    expect(note?.question).toBe("这一节先补单次赋值，还是直接往下讲？ → 先补单次赋值");
+    expect(note?.question).not.toContain(strings.chat.refreshNote);
+  });
+
+  it("上课中途回答确认框但学根还没回文字时不出节点", () => {
+    const messages = [cardMessage("a1", 1), askMessage("a2"), user("u2", "我选：直接往下讲")];
+    expect(articleLayout(messages, "下一张").notes).toEqual([]);
+    const askedAgain = [...messages, askMessage("a3")];
+    expect(articleLayout(askedAgain, "下一张").notes).toEqual([]);
+  });
+
+  it("普通提问照旧出节点", () => {
+    const messages = [cardMessage("a1", 1), user("u1", "为什么？"), assistant("a2", "因为这样。")];
+    expect(articleLayout(messages, "下一张").notes).toEqual([
+      { key: "u1", cardN: 1, question: "为什么？", answer: "因为这样。", streaming: false },
+    ]);
+  });
+
+  it("空会话和别的课次编号都不报错", () => {
+    expect(articleLayout([], "下一张").notes).toEqual([]);
+    const close = user("u0", withActionMarker("下课了：第 7 讲", "close-finish", { slug: "ctm", title: "离散" }));
+    const messages = [
+      cardMessage("a1", 1),
+      close,
+      askMessage("a2"),
+      user("u2", "我选：全部写入"),
+      assistant("a3", "第 7 讲补完了"),
+    ];
+    expect(articleLayout(messages, "下一张").notes).toEqual([]);
   });
 });

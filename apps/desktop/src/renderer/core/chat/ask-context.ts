@@ -17,6 +17,7 @@ export interface AskScopeValue {
   answer(option: AskOption): void;
   send(text: string): void;
   sessionId?: string | null;
+  streaming?: boolean;
 }
 
 /** What the AssistantMessage slot receives to draw a question card (#196). */

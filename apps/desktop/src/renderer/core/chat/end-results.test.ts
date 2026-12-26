@@ -49,15 +49,15 @@ describe("end-results", () => {
 });
 
 describe("endCardOf", () => {
-  it("shows 回答中 while 学根 has not answered yet", () => {
+  it("shows working while 学根 has not answered yet", () => {
     const card = user(withActionMarker(BODY, "close-finish", { slug: "ctm", title: "离散" }));
     const view = endCardOf(BODY, [card], 0);
     expect(view).toEqual({
       lesson: "D5",
       time: null,
       next: null,
-      answering: true,
-      done: false,
+      phase: "working",
+      report: null,
     });
   });
 
@@ -69,15 +69,52 @@ describe("endCardOf", () => {
       lesson: "D5",
       time: "09:05",
       next: { id: "D6", date: "2026-12-16" },
-      answering: false,
-      done: true,
+      phase: "done",
+      report: "补完了",
     });
   });
 
-  it("stays 回答中 while the answer is still streaming", () => {
+  it("stays working while the answer is still streaming", () => {
     const card = user(withActionMarker(BODY, "close-finish", { slug: "ctm", title: "离散" }));
     const view = endCardOf(BODY, [card, answer(true)], 0);
-    expect(view.answering).toBe(true);
-    expect(view.done).toBe(false);
+    expect(view.phase).toBe("working");
+    expect(view.report).toBeNull();
+  });
+
+  it("is working while busy even after the answer text arrived", () => {
+    const card = user(withActionMarker(BODY, "close-finish", { slug: "ctm", title: "离散" }));
+    const view = endCardOf(BODY, [card, answer()], 0, true);
+    expect(view.phase).toBe("working");
+  });
+
+  it("waits when the last answer asks a question", () => {
+    const card = user(withActionMarker(BODY, "close-finish", { slug: "ctm", title: "离散" }));
+    const asked: ChatMessage = {
+      id: "a1",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [
+        {
+          toolCallId: "t1",
+          toolName: "ask_user",
+          argsSummary: "",
+          status: "success",
+          ask: { question: "要收课写库吗？", options: [{ label: "全部写入" }, { label: "这次不写" }] },
+        },
+      ],
+    };
+    const view = endCardOf(BODY, [card, asked], 0);
+    expect(view.phase).toBe("waiting");
+    expect(view.report).toBeNull();
+  });
+
+  it("works the same for another lesson id", () => {
+    const body = endStrings.prompt("第 7 讲", "别的标题");
+    const card = user(withActionMarker(body, "close-finish", { slug: "ctm", title: "离散" }));
+    const view = endCardOf(body, [card, answer()], 0);
+    expect(view.lesson).toBe("第 7 讲");
+    expect(view.phase).toBe("done");
+    expect(view.report).toBe("补完了");
   });
 });

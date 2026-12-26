@@ -43,7 +43,7 @@ export function useLessonActions(
         .data({ kind: "course.end", slug: activeCourse, today: todayKey(), ...(lesson === null ? {} : { lesson }) })
         .then((result) => {
           if (!result.ok) {
-            setError(endStrings.failed(result.error));
+            setError(endStrings.endFailed(result.error));
             return;
           }
           rememberEnd(result.data.heading, result.data, clockTime(now()));
@@ -59,13 +59,13 @@ export function useLessonActions(
         });
     };
 
-    const list = lessonActions(activeCourse, controller.messages, compact.next).map((action) => ({
+    const list = lessonActions(activeCourse, controller.messages, compact.next, controller.streaming).map((action) => ({
       label: action.label,
       hint: action.hint,
       run: action.end === true ? end : () => controller.send(action.text),
       options: action.options.map((option) => ({ label: option.label, run: () => controller.send(option.text) })),
     }));
-    if (closeCount(controller.messages) >= 2) {
+    if (closeCount(controller.messages, controller.streaming) >= 2) {
       list.unshift({ label: compactStrings.wrapUp, hint: compactStrings.wrapUpHint, run: compact.onWrapUp, options: [] });
     }
     return list;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { AskView } from "../../../shared/ask.js";
 import { askAnswerText, askCardOf, waitingAsk } from "./ask.js";
+import { strings } from "../strings.js";
 
 const view: AskView = {
   question: "这门课还继续吗？",
@@ -49,6 +50,17 @@ describe("askCardOf", () => {
       user("u1", "我选：继续\n⟦xuegen:ask⟧"),
     ];
     expect(askCardOf(messages, 0)).toMatchObject({ state: "answered", answer: "我选：继续" });
+  });
+
+  it("回答前面带系统加的说明时先去掉，answer 只剩用户选的", () => {
+    const messages = [
+      assistant("a1", [askTool("t1", view)]),
+      user("u1", `${strings.chat.refreshNote} 我选：继续`),
+    ];
+    expect(askCardOf(messages, 0)).toMatchObject({
+      state: "answered",
+      answer: "我选：继续",
+    });
   });
 
   it("一条消息多个 ask_user 取最后一个", () => {

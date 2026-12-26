@@ -5,11 +5,23 @@
  * Answered: one folded line naming the question and the learner's answer.
  */
 
-import { useState, type FormEvent, type ReactElement } from "react";
+import { useState, type CSSProperties, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import type { AskCardSlot } from "../../core/chat/ask-context.js";
 
-export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
+export function AskCard({
+  slot,
+  dock = false,
+  locked = false,
+  wrote,
+  style,
+}: {
+  slot: AskCardSlot;
+  dock?: boolean;
+  locked?: boolean;
+  wrote?: ReactNode;
+  style?: CSSProperties;
+}): ReactElement {
   const [own, setOwn] = useState("");
   const { card, onPick, onSend } = slot;
 
@@ -41,18 +53,25 @@ export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
   };
 
   return (
-    <section className="bear-ask bear-card" role="group" aria-label={askStrings.tag}>
+    <section
+      className={dock ? "bear-ask bear-card bear-canvas-ask bear-canvas-ask-dock" : "bear-ask bear-card"}
+      style={style}
+      role="group"
+      aria-label={askStrings.tag}
+    >
       <div className="bear-ask-h">
         <span className="bear-ask-tag">{askStrings.tag}</span>
       </div>
       <p className="bear-ask-q">{card.view.question}</p>
       {card.view.why !== undefined && <p className="bear-ask-why">{card.view.why}</p>}
+      {wrote}
       {card.view.options.map((option, index) => (
         <button
           key={`${index}-${option.label}`}
           type="button"
           className="bear-ask-opt bear-card bear-card--sm bear-card--pick"
           data-rec={option.recommended === true ? "" : undefined}
+          disabled={locked}
           onClick={() => onPick(option)}
         >
           <span className="bear-ask-k">{index + 1}</span>
@@ -63,14 +82,16 @@ export function AskCard({ slot }: { slot: AskCardSlot }): ReactElement {
           </span>
         </button>
       ))}
-      <form className="bear-ask-own" onSubmit={submit}>
-        <input
-          value={own}
-          placeholder={askStrings.ownPlaceholder}
-          onChange={(event) => setOwn(event.target.value)}
-        />
-      </form>
-      <p className="bear-ask-foot">{askStrings.foot}</p>
+      {!dock && (
+        <form className="bear-ask-own" onSubmit={submit}>
+          <input
+            value={own}
+            placeholder={askStrings.ownPlaceholder}
+            onChange={(event) => setOwn(event.target.value)}
+          />
+        </form>
+      )}
+      <p className="bear-ask-foot">{dock ? askStrings.dockFoot : askStrings.foot}</p>
     </section>
   );
 }

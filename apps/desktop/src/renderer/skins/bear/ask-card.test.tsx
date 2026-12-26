@@ -61,6 +61,16 @@ describe("AskCard waiting", () => {
     expect(onSend).toHaveBeenCalledWith("换个时间");
   });
 
+  it("dock 时不画卡里自带的输入框，脚注换成 dockFoot", () => {
+    const { container } = render(
+      <AskCard slot={slot({ toolCallId: "t1", view, state: "waiting", answer: null })} dock />,
+    );
+    expect(container.querySelector(".bear-ask-own")).toBeNull();
+    expect(screen.queryByPlaceholderText(askStrings.ownPlaceholder)).toBeNull();
+    expect(container.querySelector(".bear-ask-foot")?.textContent).toBe(askStrings.dockFoot);
+    expect(container.querySelectorAll(".bear-ask-opt")).toHaveLength(3);
+  });
+
   it("输入框只有空白时回车不调 onSend", async () => {
     const onSend = vi.fn();
     render(<AskCard slot={slot({ toolCallId: "t1", view, state: "waiting", answer: null }, { onSend })} />);
