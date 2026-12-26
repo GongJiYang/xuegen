@@ -94,7 +94,7 @@ function CanvasAskDockBody({
     style.bottom = `${composer.bottom}px`;
     const reserved = endingBottom === null ? 16 : endingBottom + 8;
     const available = Math.floor(composer.top - 16 - reserved);
-    if (available > 0) style.maxHeight = `${Math.max(160, available)}px`;
+    style.maxHeight = `${Math.max(160, available)}px`;
   }
 
   const round = roundText(scope.messages);

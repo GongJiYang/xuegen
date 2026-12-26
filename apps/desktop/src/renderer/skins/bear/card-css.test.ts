@@ -452,12 +452,13 @@ describe("bear large cards and dialogs in CSS", () => {
 describe("画布下课卡和确认框的布局规则", () => {
   it("下课卡底边停在输入框上方 16px，汇报块自己滚动且按钮在外面", () => {
     const ending = flat(rule(SKIN, `${PREFIX}.bear-canvas-ending`));
-    expect(ending).toContain("bottom:calc(20px + var(--bear-composer-h, 0px) + 16px)");
+    expect(ending).toContain("max-height:calc(100% - 192px)");
+    expect(ending).not.toContain("bottom:");
     expect(ending).not.toContain("overflow:auto");
     const card = flat(rule(SKIN, `${PREFIX}.bear-canvas-ending .bear-end-card`));
     expect(card).toContain("display:flex");
     expect(card).toContain("flex-direction:column");
-    expect(card).toContain("max-height:100%");
+    expect(card).toContain("min-height:0");
     const report = flat(rule(SKIN, `${PREFIX}.bear-canvas-ending .bear-end-report`));
     expect(report).toContain("overflow:auto");
     expect(report).toContain("overscroll-behavior:contain");

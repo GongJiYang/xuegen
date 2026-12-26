@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import type { ChatMessage } from "@shared/protocol.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
+import { waitingAsk } from "../chat/ask.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
 import { articleLayout, type ArticleLayout } from "./layout.js";
 import { articleStrings } from "./strings.js";
@@ -128,9 +129,18 @@ export function useArticle(
     }
   }
 
+  const readAtMap = readAt.current;
+  const layout = useMemo(
+    () => articleLayout(messages, articleStrings.nextPrompt, readAtMap),
+    [messages, readAtMap],
+  );
+
+  const asking = waitingAsk(messages) !== null;
   const prefetch = options?.prefetch !== false;
   const canPrefetch =
     prefetch &&
+    !asking &&
+    layout.ending === null &&
     !switched &&
     view !== null &&
     ask !== null &&
@@ -165,7 +175,7 @@ export function useArticle(
       setWantNext(false);
       return;
     }
-    if (ask === null) return;
+    if (ask === null || asking) return;
     if (pending) {
       setWantNext(true);
       return;
@@ -175,7 +185,7 @@ export function useArticle(
     setSentAt(messages.length);
     setAutoSendN(null);
     ask.send(nextMessage(checks));
-  }, [ask, checks, messages.length, pending, view]);
+  }, [ask, asking, checks, messages.length, pending, view]);
 
   const show = useCallback(
     (n: number): void => {
@@ -191,12 +201,6 @@ export function useArticle(
       setFocusN(n);
     },
     [cards],
-  );
-
-  const readAtMap = readAt.current;
-  const layout = useMemo(
-    () => articleLayout(messages, articleStrings.nextPrompt, readAtMap),
-    [messages, readAtMap],
   );
 
   return {

@@ -162,6 +162,7 @@ export function CanvasView({
 
   if (article.view === null || article.view.current === null) return null;
 
+  const held = waiting !== null && article.view.ahead === 0;
   const lastCard = visible[visible.length - 1];
   const lastId = lastCard === undefined ? null : cardNodeId(lastCard.card.n);
   const writingPoint = lastId === null ? undefined : pointer.pointOf(lastId);
@@ -246,6 +247,7 @@ export function CanvasView({
           onGo={goToNode}
           onGenerate={article.next}
           writing={article.writing}
+          held={held}
           open={outlineOpen}
           onToggle={toggleOutline}
           colors={store.state.colors}
@@ -255,7 +257,7 @@ export function CanvasView({
         )}
         <CanvasAskDock renderMessage={renderMessage} ending={article.layout.ending !== null} composer={composerBox} />
         <div className="bear-canvas-tools">
-          <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing} onClick={article.next}>
+          <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing || held} onClick={article.next}>
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
           </button>
           <span className="bear-canvas-zoom">
@@ -296,7 +298,7 @@ export function CanvasView({
         )}
         {article.layout.ending !== null && (
           <CanvasEndContext.Provider value={renderMessage}>
-            <div className="bear-canvas-ending" style={composerBox === null ? undefined : { bottom: composerBox.bottom }}>{renderMessage(article.layout.ending, false)}</div>
+            <div className="bear-canvas-ending" style={composerBox === null ? undefined : { maxHeight: composerBox.top - 72 }}>{renderMessage(article.layout.ending, false)}</div>
           </CanvasEndContext.Provider>
         )}
         <ArticleStack article={article} course={course} />

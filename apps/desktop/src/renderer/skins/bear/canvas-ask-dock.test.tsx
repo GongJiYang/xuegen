@@ -427,6 +427,7 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
     Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
     Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+    setBox(endingBox, { left: 80, top: 56, width: 640, height: 184 });
     setBox(composer, { left: 150, top: 500, width: 500, height: 80 });
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
@@ -435,7 +436,8 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     expect(dock.style.width).toBe("500px");
     expect(dock.style.transform).toBe("none");
     expect(dock.style.bottom).toBe("116px");
-    expect(endingBox.style.bottom).toBe("116px");
+    expect(endingBox.style.maxHeight).toBe("428px");
+    expect(dock.style.maxHeight).toBe("236px");
     setBox(composer, { left: 170, top: 440, width: 460, height: 140 });
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
@@ -443,6 +445,12 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     expect(dock.style.left).toBe("170px");
     expect(dock.style.width).toBe("460px");
     expect(dock.style.bottom).toBe("176px");
-    expect(endingBox.style.bottom).toBe("176px");
+    expect(endingBox.style.maxHeight).toBe("368px");
+    expect(dock.style.maxHeight).toBe("176px");
+    setBox(composer, { left: 170, top: 300, width: 460, height: 140 });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(dock.style.maxHeight).toBe("160px");
   });
 });
