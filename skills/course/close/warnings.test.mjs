@@ -70,6 +70,16 @@ const withAfter = (text) =>
 
 const rec = (id, done) => `### ${id}\n\n- 记一笔。\n- 完成：${done}\n\n`;
 const BASE_REC = rec("2026-11-09-01", "D1");
+const LINE_WARNING = "课程页 204 行，超过 200 行：旧记录归档过就不用再处理，照常提交；不要为了凑行数删内容";
+
+function padToLines(text, target) {
+  const lines = text.split("\n");
+  const need = target - lines.length;
+  assert.ok(need >= 0, `课程页已经 ${lines.length} 行，超过目标 ${target}`);
+  const at = lines.indexOf("## Relationships");
+  lines.splice(at, 0, ...Array.from({ length: need }, (_, i) => `<!-- 填充 ${i + 1} -->`));
+  return lines.join("\n");
+}
 const CLOSE_REC = `${rec("2026-11-10-01", "D2")}${rec("2026-11-16-01", "D3")}`;
 
 async function makeHome(desktop) {
@@ -207,6 +217,47 @@ test("gatherCloseWarnings：没设定、关了、坏文件都不发课后读提�
     await gatherCloseWarnings(staging, manifest, "2026-11-16", { XUEGEN_HOME: on }),
     [AFTER_READ],
   );
+});
+
+test("行数提醒：超过 200 行提醒，正好 200 行与 courseText 为 null 不提醒", () => {
+  const none = { isMain: false, book: null, baseCourseText: null };
+  assert.deepEqual(closeWarnings({ ...none, courseText: padToLines(page(BASE_REC), 200) }), []);
+  assert.deepEqual(closeWarnings({ ...none, courseText: padToLines(page(BASE_REC), 204) }), [LINE_WARNING]);
+  assert.deepEqual(closeWarnings({ ...none, courseText: null }), []);
+});
+
+test("check 端到端：收课暂存超过 200 行 ok 为 true、退出码 0 并带行数提醒；正好 200 与只因课后读超过没有", async (t) => {
+  const f = await makeVault();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const home = await makeHome();
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const runClose = (args) =>
+    run(process.execPath, [CLOSE, ...args], { env: { ...process.env, XUEGEN_HOME: home } });
+  const staged = JSON.parse(
+    (await runClose(["stage", f.vault, "epp", "--workspace", f.ws, "--json"])).stdout,
+  ).staging;
+  const check = async (text) => {
+    await writeFile(join(staged, "wiki", "courses", "epp.md"), text);
+    return JSON.parse((await runClose(["check", staged, "--json"])).stdout);
+  };
+  const base = page(BASE_REC);
+  let out = await check(padToLines(base, 204));
+  assert.equal(out.ok, true, JSON.stringify(out.problems));
+  assert.deepEqual(out.warnings, [LINE_WARNING]);
+  const plain = await runClose(["check", staged]);
+  assert.match(plain.stdout, /^提醒：课程页 204 行，超过 200 行/m);
+  out = await check(padToLines(base, 200));
+  assert.equal(out.ok, true, JSON.stringify(out.problems));
+  assert.deepEqual(out.warnings, []);
+  const afterRows = Array.from({ length: 20 }, (_, i) => `- [ ] §3 · pp.${i + 1}–${i + 2} · epp · 2026-11-17`);
+  const withAfter = padToLines(base, 190).replace(
+    "## Relationships",
+    `## 课后读\n\n${afterRows.join("\n")}\n\n## Relationships`,
+  );
+  assert.ok(withAfter.split("\n").length > 200);
+  out = await check(withAfter);
+  assert.equal(out.ok, true, JSON.stringify(out.problems));
+  assert.deepEqual(out.warnings, []);
 });
 
 test("check 端到端：两条提醒各一条；after-read / archive 后各自消失；ok 不受影响", async (t) => {
