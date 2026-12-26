@@ -10,7 +10,7 @@ import { completedIds, readSchedule, VERIFY_ID_RE } from "../course-schedule.mjs
 import { doneIdsInLines } from "../done-ids.mjs";
 import { AFTER_HEADING, parseAfterReads } from "../../reading/shelf-after.mjs";
 
-const COURSE_PAGE_MAX_LINES = 200;
+export const COURSE_PAGE_MAX_LINES = 200;
 const PREF_HEADING_RE = /^##\s+讲解偏好\s*$/;
 const PREF_MAX_LINES = 15;
 const SUMMARY_HEADING_RE = /^##\s+领域小结\s*$/;
@@ -148,10 +148,6 @@ export function checkCoursePage(text, slug) {
   const course = parseCourse(text, slug);
   if (!course.marked) problems.push("缺少 xuegen:course-state 标记，不是有效课程页");
   const lines = text.split("\n");
-  const counted = linesOutsideAfter(text).length;
-  if (counted > COURSE_PAGE_MAX_LINES) {
-    problems.push(`课程页 ${counted} 行，超过 ${COURSE_PAGE_MAX_LINES} 行上限`);
-  }
   const recordSections = lines.filter((line) => RECORD_SECTION_RE.test(line.trim())).length;
   if (recordSections > 1) problems.push("课程页只能有一节 ## Learning Record");
   let schedule = null;
@@ -287,6 +283,10 @@ function linesOutsideAfter(text) {
   const lines = text.split("\n");
   if (section === null) return lines;
   return [...lines.slice(0, section.start), ...lines.slice(section.end)];
+}
+
+export function coursePageLineCount(text) {
+  return linesOutsideAfter(text).length;
 }
 
 /** 「## 课后读」一节里的非空行（不含标题）。节不存在返回 []。 */

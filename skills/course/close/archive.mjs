@@ -7,6 +7,8 @@ import { blockText, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
 import { doneValue, parseDoneIds } from "../done-ids.mjs";
 import { scheduledLessonIds } from "../course-schedule.mjs";
 
+export const KEEP_RECORDS = 2;
+
 const SECTION_RE = /^##\s+Learning Record\s*$/;
 const HEADING_KEY_RE = /^###\s+(\d{4}-\d{2}-\d{2}-\d{2})/;
 
@@ -36,7 +38,7 @@ function recordsText(staging, vault, rel) {
  * 把早于最新 keep 条的记录块挪进按月归档并写好归档行。返回 { moved, months }：
  * moved 是挪走的块标题（去掉 ### ），months 是挪进过的 YYYY-MM（升序）。
  */
-export function archiveRecords(staging, manifest, { keep = 2, addToStaging } = {}) {
+export function archiveRecords(staging, manifest, { keep = KEEP_RECORDS, addToStaging } = {}) {
   const slug = manifest.slug;
   const courseRel = `wiki/courses/${slug}.md`;
   const courseAbs = join(staging, courseRel);

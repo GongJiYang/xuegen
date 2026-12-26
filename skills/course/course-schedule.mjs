@@ -518,6 +518,17 @@ function learningRecordBlocks(lines, start) {
   });
 }
 
+function archivedRecordBlocks(recordsDir) {
+  if (!recordsDir || !existsSync(recordsDir)) return [];
+  const blocks = [];
+  for (const name of readdirSync(recordsDir).sort()) {
+    if (!/^\d{4}-\d{2}\.md$/.test(name)) continue;
+    const lines = readFileSync(join(recordsDir, name), "utf8").split("\n");
+    blocks.push(...learningRecordBlocks(lines, -1));
+  }
+  return blocks;
+}
+
 export function partialLessonIds(text, { recordsDir } = {}) {
   let schedule;
   try {
@@ -532,12 +543,14 @@ export function partialLessonIds(text, { recordsDir } = {}) {
   const partial = new Set();
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
-  if (start === -1) return partial;
-  const blocks = learningRecordBlocks(lines, start).sort((a, b) => {
-    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-    if (a.seq !== b.seq) return b.seq - a.seq;
-    return a.index - b.index;
-  });
+  const pageBlocks = start === -1 ? [] : learningRecordBlocks(lines, start);
+  const blocks = [...pageBlocks, ...archivedRecordBlocks(recordsDir)]
+    .map((block, index) => ({ ...block, index }))
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (a.seq !== b.seq) return b.seq - a.seq;
+      return a.index - b.index;
+    });
   for (const block of blocks) {
     const tag = RECORD_TAG_RE.exec(block.heading);
     if (tag === null) continue;

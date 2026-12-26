@@ -37,7 +37,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail } from "./close/fail.mjs";
 import { completedIds, readSchedule } from "./course-schedule.mjs";
-import { archiveRecords } from "./close/archive.mjs";
+import { archiveRecords, KEEP_RECORDS } from "./close/archive.mjs";
 import { closeBrief, openBrief } from "./close/brief.mjs";
 import { gatherCloseWarnings } from "./close/warnings.mjs";
 import { endStaged, localTime } from "./close/end.mjs";
@@ -156,18 +156,23 @@ function cmdAdd(stagingArg, rel, json) {
  * 挪进 records/YYYY-MM.md 并写好归档行。库里已有的归档文件经 add 同一套校验复制进
  * 暂存、记 manifest.base——不直接动正式库，随后照常 check/commit。
  */
-function cmdArchive(stagingArg, flags, json) {
-  const staging = resolve(stagingArg ?? fail("archive 需要 <暂存目录>"));
-  recoverInternal(workspaceOf(staging));
+function archiveStaging(staging, keep) {
   const manifest = loadManifest(staging);
   if ((manifest.kind ?? "close") !== "close") fail("archive 只用于收课暂存");
-  const keep = Number(flags.keep ?? 2);
-  if (!Number.isInteger(keep) || keep < 0) fail("--keep 要是非负整数");
   const out = archiveRecords(staging, manifest, {
     keep,
     addToStaging: (rel) => addInternal(staging, manifest, rel),
   });
   saveManifest(staging, manifest);
+  return out;
+}
+
+function cmdArchive(stagingArg, flags, json) {
+  const staging = resolve(stagingArg ?? fail("archive 需要 <暂存目录>"));
+  recoverInternal(workspaceOf(staging));
+  const keep = Number(flags.keep ?? KEEP_RECORDS);
+  if (!Number.isInteger(keep) || keep < 0) fail("--keep 要是非负整数");
+  const out = archiveStaging(staging, keep);
   if (json) {
     process.stdout.write(`${JSON.stringify(out)}\n`);
   } else if (out.moved.length === 0) {
@@ -339,11 +344,16 @@ function cmdUndo(vaultArg, slug, workspaceArg, json) {
   const contentEntries = entries
     .map((entry) => ({ status: entry.status, paths: entry.paths.filter((path) => !BOARD_RELS.has(path)) }))
     .filter((entry) => entry.paths.length > 0);
-  const keptNew = [
+  const addedPaths = [
     ...new Set(contentEntries.filter((entry) => entry.status === "A").flatMap((entry) => entry.paths)),
   ];
+  const isNewArchive = (path) => path.startsWith(`wiki/courses/${slug}/records/`) && path.endsWith(".md");
+  const keptNew = addedPaths.filter((path) => !isNewArchive(path));
   const restoreFiles = [
-    ...new Set(contentEntries.filter((entry) => entry.status !== "A").flatMap((entry) => entry.paths)),
+    ...new Set([
+      ...contentEntries.filter((entry) => entry.status !== "A").flatMap((entry) => entry.paths),
+      ...addedPaths.filter(isNewArchive),
+    ]),
   ];
   const newCards = keptNew.filter((path) => path.split("/").includes("flashcards"));
   // 收课之后同一批文件又被改过（提交或工作副本）就不能直接撤回，否则会盖掉那次改动。
@@ -703,6 +713,7 @@ function cmdEnd(vaultArg, slug, workspaceArg, flags, json) {
   let ended;
   try {
     ended = endStaged(staging, today, time, flags.lesson ?? null);
+    archiveStaging(staging, KEEP_RECORDS);
   } catch (error) {
     rmSync(staging, { recursive: true, force: true });
     throw error;
