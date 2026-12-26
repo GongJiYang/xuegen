@@ -1,0 +1,83 @@
+import { useEffect, type ReactElement } from "react";
+import type { ToolId } from "../contract.js";
+import type { SidebarView } from "../../core/nav/sidebar-view.js";
+import type { Folder } from "../../core/nav/folders.js";
+import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { PanelTile } from "../../core/board/panel.js";
+import type { NavPage } from "../../core/nav/use-nav-page.js";
+import { BearSidebar } from "./sidebar.js";
+import type { ShellCanvasSidebar } from "./shell-with-sidebar-canvas.js";
+
+export function ShellSidebar(props: {
+  view: SidebarView;
+  page: NavPage;
+  collapsed: boolean;
+  floating: boolean;
+  onToggle(): void;
+  collapse(): void;
+  onPage(page: NavPage): void;
+  onOpenTool(tool: ToolId): void;
+  tiles: PanelTile[];
+  folders: Folder[];
+  customApi: CustomFoldersApi;
+  onPickSession(file: string): void;
+  onOpenSubject(id: string): void;
+  subjectId: string | null;
+  trashCount: number;
+  canvas: ShellCanvasSidebar;
+}): ReactElement {
+  const { floating, collapse } = props;
+  const dismiss = (): void => {
+    if (floating) collapse();
+  };
+  const onPage = (page: NavPage): void => {
+    props.onPage(page);
+    dismiss();
+  };
+  const onPickSession = (file: string): void => {
+    props.onPickSession(file);
+    dismiss();
+  };
+  const onOpenSubject = (id: string): void => {
+    props.onOpenSubject(id);
+    dismiss();
+  };
+  const onOpenTool = (tool: ToolId): void => {
+    props.onOpenTool(tool);
+    dismiss();
+  };
+  const onOpenCanvas = (id: string): void => {
+    props.canvas.onOpenCanvas(id);
+    dismiss();
+  };
+  useEffect(() => {
+    if (!floating) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".bear-side") !== null) return;
+      collapse();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [floating, collapse]);
+  return (
+    <BearSidebar
+      view={props.view}
+      page={props.page}
+      onPage={onPage}
+      collapsed={props.collapsed}
+      onToggle={props.onToggle}
+      onOpenTool={onOpenTool}
+      tiles={props.tiles}
+      folders={props.folders}
+      customApi={props.customApi}
+      onPickSession={onPickSession}
+      onOpenSubject={onOpenSubject}
+      subjectId={props.subjectId}
+      trashCount={props.trashCount}
+      {...props.canvas}
+      onOpenCanvas={onOpenCanvas}
+    />
+  );
+}

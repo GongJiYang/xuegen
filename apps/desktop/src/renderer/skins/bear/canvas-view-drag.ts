@@ -90,6 +90,7 @@ interface PointerOptions {
   onNodeDown?: ((id: string) => void) | undefined;
   onNodeClick?: ((id: string) => void) | undefined;
   onNodeDrop?: ((id: string, to: CanvasPoint) => void) | undefined;
+  onBlankClick?: (() => void) | undefined;
   directPanning?: boolean | undefined;
   fastDrag?: boolean | undefined;
 }
@@ -113,6 +114,7 @@ export function useCanvasPointer({
   onNodeDown,
   onNodeClick,
   onNodeDrop,
+  onBlankClick,
   directPanning = false,
   fastDrag = false,
 }: PointerOptions): CanvasPointer {
@@ -237,7 +239,10 @@ export function useCanvasPointer({
     if (directPanning) delete event.currentTarget.dataset.panning;
     else setPanning(false);
     if (drag.kind === "pan") {
-      if (!drag.moved) setSelected(null);
+      if (!drag.moved) {
+        setSelected(null);
+        onBlankClick?.();
+      }
       return;
     }
     if (drag.moved && drag.point !== null) {

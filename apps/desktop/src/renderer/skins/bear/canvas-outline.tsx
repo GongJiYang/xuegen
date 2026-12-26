@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useState, type JSX } from "react";
+import { Fragment, memo, useCallback, useEffect, useState, type JSX } from "react";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
 import { clip } from "@shared/clip.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
@@ -20,16 +20,29 @@ export function writeOutlineOpen(open: boolean): void {
   }
 }
 
-export function useOutlineOpen(): { open: boolean; toggle(): void } {
-  const [open, setOpen] = useState(readOutlineOpen);
-  const toggle = useCallback(() => {
-    setOpen((previous) => {
+export function useOutlineOpen(): {
+  persistedOpen: boolean;
+  narrowOpen: boolean;
+  togglePersisted(): void;
+  toggleNarrow(): void;
+  closeNarrow(): void;
+} {
+  const [persistedOpen, setPersistedOpen] = useState(readOutlineOpen);
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  const togglePersisted = useCallback(() => {
+    setPersistedOpen((previous) => {
       const next = !previous;
       writeOutlineOpen(next);
       return next;
     });
   }, []);
-  return { open, toggle };
+  const toggleNarrow = useCallback(() => {
+    setNarrowOpen((previous) => !previous);
+  }, []);
+  const closeNarrow = useCallback(() => {
+    setNarrowOpen(false);
+  }, []);
+  return { persistedOpen, narrowOpen, togglePersisted, toggleNarrow, closeNarrow };
 }
 
 function short(value: string): string {
@@ -73,6 +86,8 @@ export const CanvasOutline = memo(function CanvasOutline({
   open,
   onToggle,
   colors,
+  narrow = false,
+  onClose,
 }: {
   nodes: readonly CanvasNodeView[];
   total: number | null;
@@ -85,9 +100,53 @@ export const CanvasOutline = memo(function CanvasOutline({
   open: boolean;
   onToggle(): void;
   colors?: Readonly<Record<string, CanvasColor>> | undefined;
+  narrow?: boolean | undefined;
+  onClose?: (() => void) | undefined;
 }): JSX.Element {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const shown = nodes.filter((node) => node.kind === "card").length;
+  useEffect(() => {
+    if (!narrow || !open || onClose === undefined) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".bear-canvas") === null) return;
+      if (
+        target.closest(
+          ".bear-canvas-outline, .bear-canvas-ending, .bear-canvas-ask, button, a, input, textarea, select",
+        ) !== null
+      ) {
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [narrow, open, onClose]);
+  if (narrow && !open) {
+    const count = total === null ? `${shown}` : `${shown} / ${total}`;
+    return (
+      <button
+        type="button"
+        className="bear-canvas-ol-btn"
+        aria-label={canvasStrings.showOutline}
+        onClick={onToggle}
+      >
+        {canvasStrings.outline} {count}{total === null ? "" : " ›"}
+      </button>
+    );
+  }
+  const go = (id: string): void => {
+    onGo(id);
+    if (narrow) onClose?.();
+  };
   const orphanIds = new Set(
     nodes
       .filter((node) => node.kind === "note" && cardOfNote(node, byId) === null)
@@ -102,7 +161,7 @@ export const CanvasOutline = memo(function CanvasOutline({
         key={node.id}
         className="bear-canvas-ol-kid"
         data-selected={selected === node.id ? "" : undefined}
-        onClick={() => onGo(node.id)}
+        onClick={() => go(node.id)}
       >
         <span className="bear-node-dot" data-color={color ?? undefined} />
         <span>{kidLabel(node)}</span>
@@ -136,7 +195,7 @@ export const CanvasOutline = memo(function CanvasOutline({
                   className="bear-canvas-ol-card"
                   data-current={focusN === node.card.card.n ? "" : undefined}
                   data-selected={selected === node.id ? "" : undefined}
-                  onClick={() => onGo(node.id)}
+                  onClick={() => go(node.id)}
                 >
                   <span className="n">{node.card.card.n}</span>
                   <span className="t">{node.card.card.title}</span>

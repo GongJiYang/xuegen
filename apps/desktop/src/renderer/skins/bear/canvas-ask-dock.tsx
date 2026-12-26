@@ -39,33 +39,43 @@ function CanvasAskDockBody({
   scope,
   renderMessage,
   ending,
+  endingOpen,
   composer,
 }: {
   card: AskCardData;
   scope: AskScopeValue;
   renderMessage: ThreadProps["renderMessage"];
   ending: boolean;
+  endingOpen: boolean;
   composer: CanvasComposerBox | null;
 }): JSX.Element {
   const [locked, setLocked] = useState(false);
   const lockedRef = useRef(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const [endingBottom, setEndingBottom] = useState<number | null>(null);
+  const [endingBox, setEndingBox] = useState<{ bottom: number | null; narrow: boolean }>({
+    bottom: null,
+    narrow: false,
+  });
 
   const measureEnding = useCallback(() => {
     const host = hostRef.current;
     if (host === null) return;
     const canvas = host.closest<HTMLElement>(".bear-canvas");
     if (canvas === null) return;
+    const narrow = canvas.hasAttribute("data-end-bar");
     const endingElement = canvas.querySelector<HTMLElement>(".bear-canvas-ending");
     if (endingElement === null) {
-      setEndingBottom(null);
+      setEndingBox((previous) =>
+        previous.bottom === null && previous.narrow === narrow ? previous : { bottom: null, narrow },
+      );
       return;
     }
     const endingRect = endingElement.getBoundingClientRect();
     const next =
       endingRect.height > 0 ? endingRect.bottom - canvas.getBoundingClientRect().top : null;
-    setEndingBottom((previous) => (previous === next ? previous : next));
+    setEndingBox((previous) =>
+      previous.bottom === next && previous.narrow === narrow ? previous : { bottom: next, narrow },
+    );
   }, []);
 
   useLayoutEffect(() => {
@@ -77,7 +87,7 @@ function CanvasAskDockBody({
     const observer = new ResizeObserver(measureEnding);
     if (endingElement !== null) observer.observe(endingElement);
     return () => observer.disconnect();
-  }, [measureEnding, ending, composer]);
+  }, [measureEnding, ending, endingOpen, composer]);
 
   const pick = (option: AskOption): void => {
     if (lockedRef.current) return;
@@ -92,7 +102,12 @@ function CanvasAskDockBody({
     style.width = `${composer.width}px`;
     style.transform = "none";
     style.bottom = `${composer.bottom}px`;
-    const reserved = endingBottom === null ? 16 : endingBottom + 8;
+    const reserved =
+      endingBox.bottom !== null
+        ? endingBox.bottom + 8
+        : ending && endingBox.narrow
+          ? 48
+          : 16;
     const available = Math.floor(composer.top - 16 - reserved);
     style.maxHeight = `${Math.max(160, available)}px`;
   }
@@ -126,10 +141,12 @@ function CanvasAskDockBody({
 export function CanvasAskDock({
   renderMessage,
   ending = false,
+  endingOpen = false,
   composer = null,
 }: {
   renderMessage: ThreadProps["renderMessage"];
   ending?: boolean;
+  endingOpen?: boolean;
   composer?: CanvasComposerBox | null;
 }): JSX.Element | null {
   const scope = useContext(AskContext);
@@ -142,6 +159,7 @@ export function CanvasAskDock({
       scope={scope}
       renderMessage={renderMessage}
       ending={ending}
+      endingOpen={endingOpen}
       composer={composer}
     />
   );

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { CourseEndResult } from "@shared/course-end.js";
@@ -20,8 +20,21 @@ import { strings } from "../../core/strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndContext } from "./canvas-end-context.js";
 import { EndCard } from "./end-card.js";
+import { Composer } from "./composer.js";
+import type { ComposerProps } from "../contract.js";
+import { clearComposerNote, publishComposerNote, type ComposerNote } from "../../core/lesson-canvas/composer-note.js";
 
-afterEach(cleanup);
+let activeNote: ComposerNote | null = null;
+
+afterEach(() => {
+  cleanup();
+  if (activeNote !== null) {
+    act(() => {
+      clearComposerNote(activeNote!);
+    });
+    activeNote = null;
+  }
+});
 
 const RESULT: CourseEndResult = {
   slug: "ctm",
@@ -409,5 +422,82 @@ describe("EndCard 画布里长汇报", () => {
     const rows = [...container.querySelectorAll(".bear-end-row")];
     expect(rows[0]?.textContent).toBe(`✓ ${endStrings.recordedDone("09:05")}`);
     expect(rows[0]?.textContent).not.toContain("还没打勾");
+  });
+});
+
+function composerActions(messages: ChatMessage[], next: string | null): ComposerProps["lessonActions"] {
+  return lessonActions("ctm", messages, next, false).map((action) => ({
+    label: action.label,
+    hint: action.hint,
+    run: vi.fn(),
+    options: action.options.map((option) => ({ label: option.label, run: vi.fn() })),
+    ...(action.onEndCard === true ? { onEndCard: true as const } : {}),
+  }));
+}
+
+function composerProps(actions: ComposerProps["lessonActions"]): ComposerProps {
+  return {
+    streaming: false,
+    disabled: false,
+    onSend: vi.fn(),
+    onStop: vi.fn(),
+    onRetract: vi.fn(() => null),
+    restoreDraft: null,
+    onRestoreDraftTaken: vi.fn(),
+    commandsOpen: false,
+    commandGroups: [],
+    commands: [],
+    selectedCommand: 0,
+    onSelectCommand: vi.fn(),
+    onRunCommand: vi.fn(),
+    onCloseCommands: vi.fn(),
+    onInput: vi.fn(),
+    focusRequest: 0,
+    lessonActions: actions,
+  };
+}
+
+describe("EndCard 和输入框只留一个撤销和接着学", () => {
+  it("用下课收课后整个界面只有一个撤销下课，卡上点的发的话和以前一样", async () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const messages = [CARD, answer()];
+    const actions = composerActions(messages, null);
+    const expected = lessonActions("ctm", messages, null, false).find((action) => action.label === endStrings.undo)?.text;
+    activeNote = publishComposerNote("贴在第 1 节旁", true);
+    const send = vi.fn();
+    render(
+      <CanvasEndContext.Provider value={() => null}>
+        <AskContext.Provider value={{ messages, answer: vi.fn(), send, streaming: false }}>
+          <EndCard message={CARD} body={BODY} />
+          <Composer {...composerProps(actions)} />
+        </AskContext.Provider>
+      </CanvasEndContext.Provider>,
+    );
+    const undos = screen.getAllByRole("button", { name: endStrings.undo });
+    expect(undos).toHaveLength(1);
+    expect(undos[0]?.closest(".bear-end-card")).not.toBeNull();
+    await userEvent.click(undos[0]!);
+    expect(send).toHaveBeenCalledWith(expected);
+  });
+
+  it("补完且有下一节时整个界面只有一个接着学，在下课卡上", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const messages = [CARD, answer()];
+    const actions = composerActions(messages, "D6");
+    activeNote = publishComposerNote("贴在第 1 节旁", true);
+    render(
+      <CanvasEndContext.Provider value={() => null}>
+        <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), streaming: false }}>
+          <NextLessonContext.Provider value={{ id: "D6", date: "2026-12-16" }}>
+            <EndCard message={CARD} body={BODY} />
+            <Composer {...composerProps(actions)} />
+          </NextLessonContext.Provider>
+        </AskContext.Provider>
+      </CanvasEndContext.Provider>,
+    );
+    const ahead = screen.getAllByRole("button", { name: compactStrings.ahead("D6") });
+    expect(ahead).toHaveLength(1);
+    expect(ahead[0]?.closest(".bear-end-card")).not.toBeNull();
+    expect(screen.getAllByRole("button", { name: endStrings.undo })).toHaveLength(1);
   });
 });

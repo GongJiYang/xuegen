@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dropBelowTopRow,
   placeLinkTool,
   placeNodeTool,
   type NodeToolPlaceInput,
@@ -121,5 +122,26 @@ describe("placeLinkTool", () => {
       mid: { x: 400, y: 80 },
     });
     expect(placed).toEqual({ left: 300, top: 88, where: "below" });
+  });
+});
+
+describe("dropBelowTopRow", () => {
+  const topRow: PlaceRect[] = [
+    { left: 20, top: 12, right: 120, bottom: 40 },
+    { left: 560, top: 12, right: 884, bottom: 40 },
+  ];
+
+  it("工具不碰到顶上按钮时位置不变", () => {
+    expect(dropBelowTopRow({ anchor: { left: 300, top: 120 }, tool: { w: 260, h: 40 }, topRow })).toBeNull();
+  });
+
+  it("碰到顶上那排按钮或目录按钮时挪到那排下面 8，压在卡片头上也可以", () => {
+    expect(dropBelowTopRow({ anchor: { left: 600, top: 60 }, tool: { w: 260, h: 40 }, topRow })).toBe(48);
+    expect(dropBelowTopRow({ anchor: { left: 60, top: 60 }, tool: { w: 260, h: 40 }, topRow })).toBe(48);
+  });
+
+  it("只横向重叠但上下不碰时不动", () => {
+    const anchor = { left: 600, top: 120 };
+    expect(dropBelowTopRow({ anchor, tool: { w: 260, h: 40 }, topRow })).toBeNull();
   });
 });

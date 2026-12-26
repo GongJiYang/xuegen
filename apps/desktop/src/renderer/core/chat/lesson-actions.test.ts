@@ -78,7 +78,7 @@ describe("lessonActions", () => {
     });
   });
 
-  it("offers 撤销下课 · 制卡 right after a 下课 answer", () => {
+  it("offers 撤销下课 · 制卡 right after a 下课 answer, with 撤销 marked for the end card", () => {
     const messages: ChatMessage[] = [user(END), ...answered];
     const actions = lessonActions("ctm", messages);
     expect(actions.map((action) => action.label)).toEqual([endStrings.undo, strings.lesson.cards]);
@@ -87,6 +87,8 @@ describe("lessonActions", () => {
       body: strings.lesson.undoClosePrompt,
     });
     expect(actions[0]?.hint).toBe(strings.lesson.undoCloseHint);
+    expect(actions[0]?.onEndCard).toBe(true);
+    expect(actions[1]?.onEndCard).toBeUndefined();
   });
 
   it("keeps 撤销这次收课 after a manual 收课 answer", () => {
@@ -97,6 +99,7 @@ describe("lessonActions", () => {
       action: "undo-close",
       body: strings.lesson.undoClosePrompt,
     });
+    expect(actions[0]?.onEndCard).toBe(true);
   });
 
   it("sends 撤销 through course_close undo, not the old 「抵消」 step", () => {
@@ -126,6 +129,16 @@ describe("lessonActions", () => {
     ]);
   });
 
+  it("returns to the 下课 button after 撤销下课", () => {
+    const messages: ChatMessage[] = [
+      user(END),
+      ...answered,
+      user(withActionMarker(strings.lesson.undoClosePrompt, "undo-close")),
+      { id: "a3", role: "assistant", markdown: "撤销好了", streaming: false, toolCalls: [] },
+    ];
+    expect(lessonActions("ctm", messages, "D6").map((action) => action.label)).toEqual([endStrings.end]);
+  });
+
   it("stays on the 下课 button when the last user message was not a close", () => {
     const messages: ChatMessage[] = [
       user(END),
@@ -152,6 +165,8 @@ describe("lessonActions 下课后接着学", () => {
       action: "ahead",
       body: compactStrings.aheadPrompt("D6"),
     });
+    expect(actions[0]?.onEndCard).toBe(true);
+    expect(actions[1]?.onEndCard).toBe(true);
   });
 
 

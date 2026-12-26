@@ -66,6 +66,17 @@ export function panBy(view: CanvasView, dx: number, dy: number): CanvasView {
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
 }
 
+export function centerShift(
+  previousWidth: number,
+  previousInset: number,
+  nextWidth: number,
+  nextInset: number,
+): number {
+  const previousCenter = previousInset + (previousWidth - previousInset) / 2;
+  const nextCenter = nextInset + (nextWidth - nextInset) / 2;
+  return nextCenter - previousCenter;
+}
+
 export function focusCardAt100(rect: CanvasRect, viewport: CanvasSize, top = 64): CanvasView {
   return {
     x: viewport.w / 2 - (rect.x + rect.w / 2),
@@ -74,9 +85,15 @@ export function focusCardAt100(rect: CanvasRect, viewport: CanvasSize, top = 64)
   };
 }
 
-export function focusOn(view: CanvasView, rect: CanvasRect, viewport: CanvasSize, topPad = 60): CanvasView {
+export function focusOn(
+  view: CanvasView,
+  rect: CanvasRect,
+  viewport: CanvasSize,
+  topPad = 60,
+  inset = 0,
+): CanvasView {
   const scale = view.scale < 0.7 ? 0.9 : view.scale;
-  const x = viewport.w / 2 - (rect.x + rect.w / 2) * scale;
+  const x = inset + (viewport.w - inset) / 2 - (rect.x + rect.w / 2) * scale;
   const y =
     rect.h * scale > viewport.h - 140
       ? topPad - rect.y * scale
@@ -103,10 +120,11 @@ export function reveal(
   rect: CanvasRect,
   viewport: CanvasSize,
   insets: CanvasInsets = REVEAL_INSETS,
+  inset = 0,
 ): CanvasView {
   const left = rect.x * view.scale + view.x;
   const top = rect.y * view.scale + view.y;
-  const dx = revealAxis(left, rect.w * view.scale, viewport.w, insets.left, insets.right);
+  const dx = revealAxis(left, rect.w * view.scale, viewport.w, insets.left + inset, insets.right);
   const dy = revealAxis(top, rect.h * view.scale, viewport.h, insets.top, insets.bottom);
   if (dx === 0 && dy === 0) return view;
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
@@ -153,14 +171,16 @@ export function fitAll(
   viewport: CanvasSize,
   pad = 40,
   minScale = SCALE_MIN,
+  inset = 0,
 ): CanvasView {
   const bounds = boundsOf(rects);
   if (bounds === null) return { x: 0, y: 0, scale: 1 };
-  const widthRatio = bounds.w > 0 ? (viewport.w - pad * 2) / bounds.w : Infinity;
+  const availableW = viewport.w - inset - pad * 2;
+  const widthRatio = bounds.w > 0 ? availableW / bounds.w : Infinity;
   const heightRatio = bounds.h > 0 ? (viewport.h - pad * 2) / bounds.h : Infinity;
   const scale = Math.min(1, Math.max(minScale, Math.min(widthRatio, heightRatio)));
   return {
-    x: (viewport.w - bounds.w * scale) / 2 - bounds.x * scale,
+    x: inset + pad + (availableW - bounds.w * scale) / 2 - bounds.x * scale,
     y: pad - bounds.y * scale,
     scale,
   };
@@ -186,7 +206,14 @@ export function fitAllIn(
   };
 }
 
-export function fitWidth(width: number, left: number, viewport: CanvasSize, pad = 20): CanvasView {
-  const scale = width > 0 ? Math.min(1, Math.max(0, (viewport.w - pad * 2) / width)) : 1;
-  return { x: pad - left * scale, y: 0, scale };
+export function fitCard(
+  cardWidth: number,
+  cardLeft: number,
+  inset: number,
+  viewport: CanvasSize,
+): CanvasView {
+  const scale = cardWidth > 0 ? Math.min(1, Math.max(0, (viewport.w - inset - 48) / cardWidth)) : 1;
+  const free = Math.max(0, viewport.w - inset - cardWidth * scale);
+  const x = inset + free / 2 - cardLeft * scale;
+  return { x, y: 0, scale };
 }

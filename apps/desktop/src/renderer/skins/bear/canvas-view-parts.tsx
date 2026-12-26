@@ -21,7 +21,6 @@ import { AskNode, CardNode, NoteNode, QuestionNode } from "./canvas-nodes.js";
 export const CARD_WIDTH = 640;
 export const NODE_WIDTH = 340;
 export const PILL_WIDTH = 220;
-export const FIT_WIDTH = CARD_WIDTH + 64 + NODE_WIDTH;
 const HANDLE_SIDES = ["top", "right", "bottom", "left"] as const;
 
 export function viewportSize(element: HTMLElement | null): CanvasSize {
