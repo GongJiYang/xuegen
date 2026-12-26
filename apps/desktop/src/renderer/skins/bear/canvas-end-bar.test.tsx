@@ -19,6 +19,8 @@ import { NextLessonContext, type NextLesson } from "../../core/course-compact/ne
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { EndCard } from "./end-card.js";
 import { CanvasView } from "./canvas-view.js";
+import { Composer } from "./composer.js";
+import { clearComposerNote, publishComposerNote } from "../../core/lesson-canvas/composer-note.js";
 
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
@@ -667,5 +669,81 @@ describe("下课卡的一行（不分宽窄）", () => {
     expect(calm.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
       `${endingMaxHeight(434, 8, false)}px`,
     );
+  });
+});
+
+describe("消息框收起时下课卡的高度", () => {
+  it("收起时下课卡能用到画布底，展开消息框后又让开", () => {
+    const end = endingOf();
+    rememberEnd(end.heading, end.result, "09:05");
+    const note = publishComposerNote("贴在第 3 节旁", false);
+    const article = articleOf(end.message);
+    const messages = messagesOf(end.message, "done");
+    const renderMessage = (message: ChatMessage): ReactNode =>
+      message.id === end.message.id ? <EndCard message={message} body={end.body} /> : <div>{message.markdown}</div>;
+    const composerProps = {
+      streaming: false,
+      disabled: false,
+      onSend: vi.fn(),
+      onStop: vi.fn(() => null),
+      onRetract: vi.fn(() => null),
+      restoreDraft: null,
+      onRestoreDraftTaken: vi.fn(),
+      commandsOpen: false,
+      commandGroups: [],
+      commands: [],
+      selectedCommand: 0,
+      onSelectCommand: vi.fn(),
+      onRunCommand: vi.fn(),
+      onCloseCommands: vi.fn(),
+      onInput: vi.fn(),
+      focusRequest: 0,
+      lessonActions: [],
+    };
+    const scene = render(
+      <div className="bear-column">
+        <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), sessionId: "s1" }}>
+          <NextLessonContext.Provider value={null}>
+            <CanvasView article={article} renderMessage={renderMessage} />
+          </NextLessonContext.Provider>
+        </AskContext.Provider>
+        <Composer {...composerProps} />
+      </div>,
+    );
+    try {
+      const canvas = scene.container.querySelector<HTMLElement>(".bear-canvas")!;
+      const composer = scene.container.querySelector<HTMLElement>(".bear-composer")!;
+      expect(composer.hasAttribute("data-folded")).toBe(true);
+      setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
+      Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
+      Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+      setBox(composer, { left: 150, top: 520, width: 500, height: 80 });
+      act(() => {
+        for (const observer of FakeResizeObserver.instances) observer.fire();
+      });
+      let ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending");
+      if (ending === null) {
+        fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
+        ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending");
+      }
+      if (ending === null) throw new Error("no ending card");
+      setBox(ending, { left: 80, top: 8, width: 640, height: 184 });
+      act(() => {
+        for (const observer of FakeResizeObserver.instances) observer.fire();
+      });
+      expect(ending.style.maxHeight).toBe(`${endingMaxHeight(600, 8, false)}px`);
+
+      fireEvent.click(screen.getByRole("button", { name: "问学根" }));
+      expect(composer.hasAttribute("data-folded")).toBe(false);
+      setBox(composer, { left: 150, top: 500, width: 500, height: 80 });
+      act(() => {
+        for (const observer of FakeResizeObserver.instances) observer.fire();
+      });
+      expect(ending.style.maxHeight).toBe(`${endingMaxHeight(500, 8, false)}px`);
+    } finally {
+      act(() => {
+        clearComposerNote(note);
+      });
+    }
   });
 });

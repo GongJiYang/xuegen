@@ -8,20 +8,20 @@
  * typed. Answering a 「检查理解」 question shows a strip at the top of the card.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
-import { composerStrings } from "../../core/chat/composer-strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
+import { AskContext } from "../../core/chat/ask-context.js";
+import { waitingAsk } from "../../core/chat/ask.js";
 import { SlashMenu } from "./slash-menu.js";
-import { LessonChips } from "./composer-lessons.js";
-import { ModelChip } from "./composer-model.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
-import { SendIcon, StopIcon } from "./composer-icons.js";
+import { ComposerBar } from "./composer-bar.js";
+import { ComposerFold, ComposerNoteRow, useComposerFold } from "./composer-fold.js";
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
-import { ComposerNoteLine, visibleLessonActions } from "./composer-note.js";
+import { visibleLessonActions } from "./composer-note.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
@@ -50,18 +50,32 @@ export function Composer({
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
   const backToLatest = useBackToLatest();
   const composerNote = useComposerNote();
+  const askScope = useContext(AskContext);
   // Set when the user submits a `/xxx` the menu does not know: nothing is sent,
   // and the card shows 「没有这个命令」.
   const [unknownCommand, setUnknownCommand] = useState(false);
   // Timestamp of the last send; a click within the debounce window is ignored.
   const lastSendAt = useRef(0);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const foldEnabled = composerNote !== null;
+  const waiting = askScope !== null && waitingAsk(askScope.messages) !== null;
+  const forced = waiting || commandsOpen || Boolean(lessonError) || unknownCommand;
+  const resetKey = askScope?.sessionId ?? askScope?.messages[0]?.id ?? null;
+  const hasText = value.trim().length > 0;
+  const { rootRef, expanded, expand, fold, rememberSelection, clearSelection } = useComposerFold({
+    enabled: foldEnabled,
+    resetKey,
+    hasText,
+    forced,
+    waiting,
+    fieldRef,
+  });
 
   // Focus the field whenever core asks (「我来回答」 on an 「检查理解」 box). The
   // counter changes on every request, so a repeat request still focuses.
   useEffect(() => {
-    if (focusRequest > 0) fieldRef.current?.focus();
-  }, [focusRequest]);
+    if (focusRequest > 0) expand();
+  }, [focusRequest, expand]);
 
   // Grow with the content, up to MAX_LINES; beyond that the field scrolls. The
   // card keeps the flag for anything that wants to know the field wrapped; the
@@ -74,9 +88,8 @@ export function Composer({
     const lines = Math.max(1, Math.round(field.scrollHeight / line));
     field.style.height = `${Math.min(field.scrollHeight, line * MAX_LINES)}px`;
     field.closest(".bear-ccard")?.toggleAttribute("data-multiline", lines > 1);
-  }, [value]);
+  }, [value, expanded]);
 
-  const hasText = value.trim().length > 0;
   const shownActions = visibleLessonActions(lessonActions, composerNote?.endCard === true);
 
   const write = useCallback((next: string): void => {
@@ -98,7 +111,9 @@ export function Composer({
     lastSendAt.current = now;
     onSend(text);
     write("");
-  }, [onSend, value, write, commands]);
+    clearSelection();
+    fold(true);
+  }, [onSend, value, write, commands, fold, clearSelection]);
 
   // A leading `/` is what opens the command menu; an existing draft is kept.
   const openCommands = (): void => {
@@ -125,6 +140,8 @@ export function Composer({
   const restore = useCallback(
     (back: string): void => {
       const next = hasText ? `${back}\n${value}` : back;
+      if (!expanded) expand();
+      clearSelection();
       write(next);
       requestAnimationFrame(() => {
         const field = fieldRef.current;
@@ -133,7 +150,7 @@ export function Composer({
         field.setSelectionRange(back.length, back.length);
       });
     },
-    [hasText, value, write],
+    [clearSelection, expanded, expand, hasText, value, write],
   );
 
   /** Stop (■) or take back (Esc) the answer; put withdrawn queued messages back into the field. */
@@ -184,6 +201,7 @@ export function Composer({
     if (event.key === "Escape" && streaming) {
       event.preventDefault();
       stopAndRestore(onRetract);
+      if (foldEnabled && !hasText) fold();
       return;
     }
     if (event.key === "Enter" && !event.shiftKey) {
@@ -193,35 +211,39 @@ export function Composer({
     }
   }
 
-  // The button is 停止 only when there is nothing to send; typing turns it back
-  // into 发送, which queues the text as a follow-up while the answer streams.
-  const showStop = streaming && !hasText;
-  const sendDisabled = disabled || !hasText;
   const placeholder = useComposerPlaceholder(hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort));
 
+  const folded = foldEnabled && !expanded;
+
   return (
-    <div className="bear-composer">
-      {backToLatest !== null && !backToLatest.atBottom && (
-        <button type="button" className="bear-back" onClick={backToLatest.scrollToBottom}>
-          {strings.chat.backToLatest}
-        </button>
-      )}
-      {commandsOpen && (
-        <SlashMenu
-          groups={commandGroups}
-          commands={commands}
-          selected={selectedCommand}
-          onSelect={onSelectCommand}
-          onRun={runCommand}
-        />
-      )}
-      {(unknownCommand || lessonError) && (
-        <div className="bear-cslash-hint" role="alert">
-          {unknownCommand ? strings.commands.unknown : lessonError}
-        </div>
-      )}
-      <div className="bear-ccard">
-        <ComposerNoteLine note={composerNote} />
+    <div className="bear-composer" data-folded={folded ? "" : undefined} ref={rootRef}>
+      {folded ? (
+        <ComposerFold streaming={streaming} onExpand={expand} onStop={() => stopAndRestore()} />
+      ) : (
+        <>
+          {backToLatest !== null && !backToLatest.atBottom && (
+            <button type="button" className="bear-back" onClick={backToLatest.scrollToBottom}>
+              {strings.chat.backToLatest}
+            </button>
+          )}
+          {commandsOpen && (
+            <SlashMenu
+              groups={commandGroups}
+              commands={commands}
+              selected={selectedCommand}
+              onSelect={onSelectCommand}
+              onRun={runCommand}
+            />
+          )}
+          {(unknownCommand || lessonError) && (
+            <div className="bear-cslash-hint" role="alert">
+              {unknownCommand ? strings.commands.unknown : lessonError}
+            </div>
+          )}
+          <div className="bear-ccard">
+        {composerNote !== null && (
+          <ComposerNoteRow note={composerNote} waiting={waiting} hasText={hasText} onFold={() => fold()} />
+        )}
         <textarea
           ref={fieldRef}
           className="bear-cinput"
@@ -233,41 +255,26 @@ export function Composer({
             write(event.target.value);
           }}
           onKeyDown={onKeyDown}
+          onSelect={rememberSelection}
+          onKeyUp={rememberSelection}
+          onClick={rememberSelection}
           placeholder={placeholder}
           aria-label={strings.input.placeholder}
         />
-        <div className="bear-cbar">
-          <button
-            type="button"
-            className="bear-cplus bear-btn bear-btn-icon bear-btn--md"
-            aria-label={composerStrings.commands}
-            title="/"
-            disabled={disabled}
-            onClick={openCommands}
-          >
-            ＋
-          </button>
-          {shownActions.length > 0 && <LessonChips actions={shownActions} streaming={streaming} />}
-          <span className="bear-cbar-sp" aria-hidden="true" />
-          <ModelChip />
-          {showStop ? (
-            <button type="button" className="bear-csend is-stop bear-btn bear-btn-icon bear-btn-primary bear-btn--md" aria-label={strings.input.stop} title={strings.input.stopTitle} onClick={() => stopAndRestore()}>
-              <StopIcon />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="bear-csend bear-btn bear-btn-icon bear-btn-primary bear-btn--md"
-              aria-label={strings.input.send}
-              disabled={sendDisabled}
-              onClick={submit}
-            >
-              <SendIcon />
-            </button>
-          )}
-        </div>
-      </div>
-      {streaming && composerNote === null && <p className="bear-cstatus">{strings.input.queueHint}</p>}{compactDialog != null && <CompactDialog view={compactDialog} />}
+        <ComposerBar
+          disabled={disabled}
+          streaming={streaming}
+          hasText={hasText}
+          shownActions={shownActions}
+          onOpenCommands={openCommands}
+          onSend={submit}
+          onStop={() => stopAndRestore()}
+        />
+          </div>
+          {streaming && composerNote === null && <p className="bear-cstatus">{strings.input.queueHint}</p>}
+        </>
+      )}
+      {compactDialog != null && <CompactDialog view={compactDialog} />}
     </div>
   );
 }

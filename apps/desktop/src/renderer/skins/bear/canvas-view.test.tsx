@@ -796,6 +796,7 @@ describe("CanvasView", () => {
       </AskContext.Provider>
     );
     const { container, rerender } = render(view(article, cardMessages, false, true));
+    fireEvent.click(container.querySelector<HTMLButtonElement>(".bear-fold-btn")!);
     expect(container.querySelector(".bear-cnote")?.textContent).toBe(canvasStrings.notePin(3));
     rerender(view({ ...article, focusN: 1 }, cardMessages, false, true));
     expect(container.querySelector(".bear-cnote")?.textContent).toBe(canvasStrings.notePin(1));
@@ -1780,6 +1781,7 @@ describe("CanvasView 滚轮归属", () => {
       </div>,
     );
     const { container } = view;
+    fireEvent.click(container.querySelector<HTMLButtonElement>(".bear-fold-btn")!);
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
     const composer = container.querySelector<HTMLElement>(".bear-composer")!;
     const plus = container.querySelector<HTMLElement>(".bear-cplus")!;

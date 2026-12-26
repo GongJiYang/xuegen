@@ -35,11 +35,24 @@ export function useCanvasComposerBox(
     if (composer === null) return;
     const canvasRect = canvas.getBoundingClientRect();
     const composerRect = composer.getBoundingClientRect();
-    const height = composer.offsetHeight || composerRect.height;
-    const width = composer.offsetWidth || composerRect.width;
     const canvasHeight = canvas.clientHeight || canvasRect.height;
     const canvasWidth = canvas.clientWidth || canvasRect.width;
-    if (height <= 0 || width <= 0 || canvasHeight <= 0) return;
+    if (canvasHeight <= 0) return;
+    if (composer.hasAttribute("data-folded")) {
+      const next: CanvasComposerBox = {
+        left: 0,
+        width: canvasWidth,
+        top: canvasHeight,
+        height: 0,
+        bottom: 16,
+        canvasHeight,
+      };
+      setBox((previous) => (sameBox(previous, next) ? previous : next));
+      return;
+    }
+    const height = composer.offsetHeight || composerRect.height;
+    const width = composer.offsetWidth || composerRect.width;
+    if (height <= 0 || width <= 0) return;
     const top =
       composerRect.height > 0 ? composerRect.top - canvasRect.top : canvasHeight - 20 - height;
     const left =

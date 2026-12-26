@@ -61,6 +61,8 @@ function Probe() {
       <div className="bear-canvas" ref={canvasRef} />
       <div className="bear-composer" />
       <span data-left={box === null ? "" : String(box.left)} />
+      <span data-top={box === null ? "" : String(box.top)} />
+      <span data-height={box === null ? "" : String(box.height)} />
     </div>
   );
 }
@@ -93,5 +95,27 @@ describe("useCanvasComposerBox", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     expect(container.querySelector("[data-left]")?.getAttribute("data-left")).toBe("264");
+  });
+
+  it("收起时小按钮不算挡住画布，top 用画布高度；展开后照旧", () => {
+    const { container } = render(<Probe />);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const composer = container.querySelector<HTMLElement>(".bear-composer")!;
+    setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
+    Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+    composer.setAttribute("data-folded", "");
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(container.querySelector("[data-top]")?.getAttribute("data-top")).toBe("600");
+    expect(container.querySelector("[data-height]")?.getAttribute("data-height")).toBe("0");
+    composer.removeAttribute("data-folded");
+    setBox(composer, { left: 100, top: 500, width: 500, height: 80 });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(container.querySelector("[data-top]")?.getAttribute("data-top")).toBe("500");
+    expect(container.querySelector("[data-height]")?.getAttribute("data-height")).toBe("80");
   });
 });
