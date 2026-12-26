@@ -135,33 +135,32 @@
 [data-skin="bear"] .bear-body {
   font-family: var(--font-body);
   font-size: var(--bear-body-size);
-  line-height: 1.75;
+  line-height: 1.8;
 }
 [data-skin="bear"] .bear-body p {
-  margin: 0 0 0.7em;
+  margin: 0 0 0.9em;
 }
 [data-skin="bear"] .bear-body h1,
 [data-skin="bear"] .bear-body h2,
 [data-skin="bear"] .bear-body h3,
 [data-skin="bear"] .bear-body h4 {
-  font-size: 1em;
+  font-family: var(--font-head);
   font-weight: 600;
-  margin: 1.3em 0 0.6em;
+  line-height: 1.4;
+  margin: 1.5em 0 0.5em;
 }
-[data-skin="bear"] .bear-body h2::before {
-  content: "## ";
-  color: var(--rule);
-  font-weight: 400;
+[data-skin="bear"] .bear-body h1,
+[data-skin="bear"] .bear-body h2 {
+  font-size: 1.3em;
 }
-[data-skin="bear"] .bear-body h3::before {
-  content: "### ";
-  color: var(--rule);
-  font-weight: 400;
+[data-skin="bear"] .bear-body h3 {
+  font-size: 1.17em;
 }
-[data-skin="bear"] .bear-body h4::before {
-  content: "#### ";
-  color: var(--rule);
-  font-weight: 400;
+[data-skin="bear"] .bear-body h4 {
+  font-size: 1em;
+}
+[data-skin="bear"] .bear-body :where(h1, h2, h3, h4):first-child {
+  margin-top: 0.4em;
 }
 [data-skin="bear"] .bear-body strong {
   font-weight: 600;
@@ -170,13 +169,21 @@
   font-family: var(--font-mono);
   font-size: 0.86em;
 }
+[data-skin="bear"] .bear-body :not(pre) > code {
+  background: var(--code-bg);
+  border-radius: var(--r-1);
+  padding: 0.1em 0.3em;
+}
 [data-skin="bear"] .bear-body ul,
 [data-skin="bear"] .bear-body ol {
-  margin: 0 0 0.7em;
+  margin: 0 0 0.9em;
   padding-left: 1.4em;
 }
+[data-skin="bear"] .bear-body li + li {
+  margin-top: 0.4em;
+}
 [data-skin="bear"] .bear-body blockquote {
-  margin: 0 0 0.7em;
+  margin: 0 0 0.9em;
   padding-left: 0.9em;
   border-left: 2px solid var(--rule);
   color: var(--soft);
@@ -191,7 +198,23 @@
   margin: 1.4em 0;
 }
 [data-skin="bear"] .bear-body .katex {
-  font-size: 1em;
+  font-size: 1.08em;
+}
+[data-skin="bear"] .bear-body .katex .base {
+  padding-block: 0.14em;
+}
+[data-skin="bear"] .bear-body .bear-glue {
+  white-space: nowrap;
+}
+[data-skin="bear"] .bear-body .katex-display {
+  display: block;
+  margin: 0.2em 0 0.9em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+[data-skin="bear"] .bear-body .bear-math {
+  margin: 0;
 }
 
 /* The empty thread. */
@@ -5078,14 +5101,14 @@
 [data-skin="bear"] .bear-today-card { margin:var(--sp-4) 0; }
 /* 今日卡在 .bear-body 里：复位成计划本面板原样（正文的字号 / 字体 / 标题前缀不要漏进来）。 */
 [data-skin="bear"] .bear-body .bear-today-card { font-family:var(--font-ui); font-size:var(--fs-2); line-height:var(--lh-2); }
-[data-skin="bear"] .bear-body .bear-today-card h1::before,
-[data-skin="bear"] .bear-body .bear-today-card h2::before,
-[data-skin="bear"] .bear-body .bear-today-card h3::before,
-[data-skin="bear"] .bear-body .bear-today-card h4::before { content:none; }
+[data-skin="bear"] .bear-body .bear-today-card p { margin:0 0 0.7em; }
+[data-skin="bear"] .bear-body .bear-today-card ul,
+[data-skin="bear"] .bear-body .bear-today-card ol { margin:0 0 0.7em; }
+[data-skin="bear"] .bear-body .bear-today-card li + li { margin-top:0; }
 [data-skin="bear"] .bear-body .bear-today-card h1,
 [data-skin="bear"] .bear-body .bear-today-card h2,
 [data-skin="bear"] .bear-body .bear-today-card h3,
-[data-skin="bear"] .bear-body .bear-today-card h4 { margin:0; }
+[data-skin="bear"] .bear-body .bear-today-card h4 { margin:0; font-family:inherit; font-size:inherit; line-height:inherit; }
 
 /* 今日条（plan-map-1208 ①）：占 0 高（负边距），不推开内容 */
 [data-skin="bear"] .bear-today-strip { position:sticky; top:var(--sp-2); z-index:3; display:flex; align-items:center; gap:var(--sp-3); width:100%; height:40px; margin:0 0 -40px; padding:0 var(--sp-4); border:1px solid var(--rule); border-radius:var(--r-2); background:var(--card); box-shadow:0 calc(-1 * var(--sp-2)) 0 0 var(--pane), var(--shadow-1); font-family:var(--font-ui); font-size:var(--fs-2); color:var(--ink); text-align:left; cursor:pointer; }
@@ -5813,6 +5836,10 @@
 [data-skin="bear"] .bear-ask-wrote-body .bear-answer { margin: 0; padding: 0; }
 [data-skin="bear"] .bear-ask-done { color: var(--soft); font-size: var(--fs-1b); }
 [data-skin="bear"] .bear-ask-done b { color: var(--ink); font-weight: 600; }
+[data-skin="bear"] .bear-body .bear-ask:not(.bear-canvas-ask-dock) { line-height: 1.75; }
+[data-skin="bear"] .bear-body .bear-ask p { margin: 0 0 0.7em; }
+[data-skin="bear"] .bear-body .bear-ask-empty { line-height: 1.75; }
+[data-skin="bear"] .bear-body .bear-ask-empty p { margin: 0 0 0.7em; }
 [data-skin="bear"] .bear-side-ask { margin-left: auto; flex: none; font-size: var(--fs-1); line-height: var(--lh-1); padding: 0 6px; border-radius: var(--r-pill); color: var(--accent-11); background: var(--accent-3); }
 
 /* 科目页「讲义」页签（#414 4/4，设计稿 lecture-1208）。 */
@@ -5845,6 +5872,21 @@
 [data-skin="bear"] .bear-lx-meta { font-family: var(--font-ui); font-size: var(--fs-1); color: var(--soft); margin: 0 0 14px; }
 [data-skin="bear"] .bear-lx-empty { color: var(--soft); font-family: var(--font-ui); font-size: var(--fs-1b); padding: 40px 0; text-align: center; }
 [data-skin="bear"] .bear-end-card { margin:10px 0; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) { line-height: 1.75; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) p { margin: 0 0 0.7em; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) ul,
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) ol { margin: 0 0 0.7em; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) li + li { margin-top: 0; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) blockquote { margin: 0 0 0.7em; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) h1,
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) h2,
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) h3,
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) h4 { font-family:inherit; font-size:1em; line-height:inherit; margin:1.3em 0 0.6em; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) .bear-math { margin: 0.7em 0; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) .katex { font-size: 1em; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) .katex .base { padding-block: 0; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) .katex-display { margin: 1em 0; }
+[data-skin="bear"] .bear-body .bear-end-card:not(.bear-end-bar) :not(pre) > code { background: none; border-radius: 0; padding: 0; }
 [data-skin="bear"] .bear-end-card > header { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:var(--fs-2); }
 [data-skin="bear"] .bear-end-row { margin:3px 0; font-size:var(--fs-1b); line-height:var(--lh-1br); color:var(--soft); }
 [data-skin="bear"] .bear-end-row[data-ok] { color:var(--ink); }
@@ -5921,7 +5963,6 @@
 [data-skin="bear"] .bear-article-doubt { margin: var(--sp-3) 0; font-size: var(--fs-2); line-height: var(--lh-2); overflow: hidden; }
 [data-skin="bear"] .bear-article-doubt-item + .bear-article-doubt-item { margin-top: 8px; }
 [data-skin="bear"] .bear-article-doubt-actions { display: flex; gap: 12px; justify-content: flex-end; align-items: center; margin-top: 8px; }
-[data-skin="bear"] .bear-body .bear-article-title::before { content: none; }
 [data-skin="bear"] .bear-article-p { position: relative; border-radius: var(--r-2); transition: background-color var(--dur-1) var(--ease-out); }
 [data-skin="bear"] .bear-article-p:hover, [data-skin="bear"] .bear-article-p:focus-visible { background: color-mix(in srgb, var(--accent-9) 6%, transparent); }
 [data-skin="bear"] .bear-article-p:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; }
@@ -6059,10 +6100,10 @@
 [data-skin="bear"] .bear-node[data-kind="card"] .bear-node-head {
   padding: 24px 40px 4px;
 }
-[data-skin="bear"] .bear-node-title {
+[data-skin="bear"] .bear-body h3.bear-node-title {
   margin: 4px 40px 14px;
-  font-size: var(--fs-6);
-  line-height: var(--lh-6);
+  font-size: max(var(--fs-6), 1.4em);
+  line-height: 1.3;
 }
 [data-skin="bear"] .bear-node[data-kind="card"] .bear-article-doubt {
   margin: 0 40px 14px;
