@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -9,6 +9,7 @@ import type { CardChecks } from "../../core/lesson-article/use-card-checks.js";
 import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import { endStrings } from "../../core/chat/end-strings.js";
@@ -219,10 +220,12 @@ describe("CanvasView 画布上的确认框", () => {
     expect(answer).toHaveBeenCalledWith(messages[1]?.toolCalls[0]?.ask?.options[0]);
   });
 
-  it("回答以后确认框没了，askto 那行回来", () => {
+  it("回答以后确认框没了，输入框的提示换回贴在第几节旁", () => {
     const messages = [cardMessage(), askWaitingMessage()];
+    const note = renderHook(() => useComposerNote());
     const { container, rerender } = renderCanvasWithAsk(articleOf([1], 1), messages);
     expect(container.querySelector(".bear-canvas-askto")).toBeNull();
+    expect(note.result.current?.hint).toBe(canvasStrings.noteAsk);
     const answered: ChatMessage[] = [
       ...messages,
       { id: "u-reply", role: "user", markdown: "我选：全部写入", streaming: false, toolCalls: [] },
@@ -235,7 +238,8 @@ describe("CanvasView 画布上的确认框", () => {
       </AskContext.Provider>,
     );
     expect(container.querySelector(".bear-canvas-ask")).toBeNull();
-    expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(1));
+    expect(container.querySelector(".bear-canvas-askto")).toBeNull();
+    expect(note.result.current?.hint).toBe(canvasStrings.notePin(1));
   });
 
   it("上课中途和下课后确认框都在同一个容器里", () => {

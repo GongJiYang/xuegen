@@ -108,7 +108,7 @@ export const CanvasOutline = memo(function CanvasOutline({
   useEffect(() => {
     if (!narrow || !open || onClose === undefined) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;

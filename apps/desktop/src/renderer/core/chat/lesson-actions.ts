@@ -27,6 +27,7 @@ export interface LessonAction {
   /** The ▾ menu entries; empty means the button runs its own text directly. */
   options: { label: string; text: string }[];
   end?: true;
+  onEndCard?: true;
 }
 
 /** Count the user 收课 turns that 学根 has answered (the closes a session actually saw). */
@@ -51,6 +52,7 @@ export function aheadAction(id: string): LessonAction {
     hint: compactStrings.aheadHint,
     text: aheadText(id),
     options: [],
+    onEndCard: true,
   };
 }
 
@@ -89,6 +91,7 @@ export function lessonActions(
         hint: strings.lesson.undoCloseHint,
         text: withActionMarker(strings.lesson.undoClosePrompt, "undo-close"),
         options: [],
+        onEndCard: true,
       },
       ...(wrap.phase === "waiting" ? [] : [cards]),
     ];

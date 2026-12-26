@@ -43,6 +43,17 @@ describe("lesson canvas room rules", () => {
     expect(CSS).not.toContain("background: color-mix(in srgb, var(--pane) 96%, transparent)");
   });
 
+  it("窄窗口画布学习栏浮层宽 360，竖条在时画布右上按钮往左让 24", () => {
+    expect(CSS).toContain("@media (max-width:1099px)");
+    expect(CSS).toMatch(
+      /@media \(max-width:1099px\) \{[\s\S]*?\[data-skin="bear"\] \.bear-study\[data-canvas-narrow\] \{[^}]*width: 360px;/,
+    );
+    const tools = ruleBody(
+      `${PREFIX}.bear-app:has(.bear-study-show) .bear-canvas-tools, ${PREFIX}.bear-column:has(.bear-study-show) .bear-canvas-tools`,
+    );
+    expect(tools).toContain("right: 40px");
+  });
+
   it("窄窗口目录按钮和浮层不撑破", () => {
     const button = ruleBody(`${PREFIX}.bear-canvas[data-narrow] .bear-canvas-ol-btn`);
     expect(button).toContain("max-width: calc(100% - 32px)");

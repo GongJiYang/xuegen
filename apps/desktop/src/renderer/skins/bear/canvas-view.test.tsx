@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -17,6 +17,11 @@ import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
 import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
+import { AskContext } from "../../core/chat/ask-context.js";
+import { strings } from "../../core/strings.js";
+import { Composer } from "./composer.js";
+import type { ComposerProps } from "../contract.js";
 
 const h = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -577,12 +582,82 @@ describe("CanvasView", () => {
     expect(article.focus).toHaveBeenCalledWith(1);
   });
 
-  it("浮条上方的 askTo 跟着 focusN 变", () => {
-    const article = articleOf([1, 2], 2);
-    const { container, rerender } = renderCanvas(article);
-    expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(2));
-    rerender(<CanvasView article={{ ...article, focusN: 1 }} renderMessage={() => null} />);
-    expect(container.querySelector(".bear-canvas-askto")?.textContent).toBe(canvasStrings.askTo(1));
+  it("画布有下课卡时把下课卡标志一起发布，卸载后清掉", () => {
+    const ending: ChatMessage = {
+      id: "u9",
+      role: "user",
+      markdown: "下课了",
+      streaming: false,
+      toolCalls: [],
+    };
+    const article = articleOf([1], 1, {
+      layout: { opening: [], notes: [], failure: null, ending },
+    });
+    const note = renderHook(() => useComposerNote());
+    const view = renderCanvas(article);
+    expect(note.result.current).toEqual({ hint: canvasStrings.notePin(1), endCard: true });
+    view.unmount();
+    expect(note.result.current).toBeNull();
+  });
+
+  it("画布把提示发布给输入框：平时写第几节，回答中换一句，等确认时写答学根的问题，卸载后 queueHint 回来", () => {
+    const article = articleOf([1, 2, 3], 3);
+    const cardMessages: ChatMessage[] = [messagesOf(cardView(1))[0]!];
+    const askMessages: ChatMessage[] = [
+      ...cardMessages,
+      {
+        id: "a2",
+        role: "assistant",
+        markdown: "",
+        streaming: false,
+        toolCalls: [
+          {
+            toolCallId: "t-ask",
+            toolName: "ask_user",
+            argsSummary: "",
+            status: "success",
+            ask: { question: "要写库吗？", options: [{ label: "写" }] },
+          },
+        ],
+      },
+    ];
+    const props = (streaming: boolean): ComposerProps => ({
+      streaming,
+      disabled: false,
+      onSend: vi.fn(),
+      onStop: vi.fn(),
+      onRetract: vi.fn(() => null),
+      restoreDraft: null,
+      onRestoreDraftTaken: vi.fn(),
+      commandsOpen: false,
+      commandGroups: [],
+      commands: [],
+      selectedCommand: 0,
+      onSelectCommand: vi.fn(),
+      onRunCommand: vi.fn(),
+      onCloseCommands: vi.fn(),
+      onInput: vi.fn(),
+      focusRequest: 0,
+      lessonActions: [],
+    });
+    const view = (articleValue: ArticleState, messages: ChatMessage[], streaming: boolean, showCanvas: boolean) => (
+      <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), streaming }}>
+        {showCanvas && <CanvasView article={articleValue} renderMessage={() => null} />}
+        <Composer {...props(streaming)} />
+      </AskContext.Provider>
+    );
+    const { container, rerender } = render(view(article, cardMessages, false, true));
+    expect(container.querySelector(".bear-cnote")?.textContent).toBe(canvasStrings.notePin(3));
+    rerender(view({ ...article, focusN: 1 }, cardMessages, false, true));
+    expect(container.querySelector(".bear-cnote")?.textContent).toBe(canvasStrings.notePin(1));
+    rerender(view(article, cardMessages, true, true));
+    expect(container.querySelector(".bear-cnote")?.textContent).toBe(canvasStrings.noteAnswering);
+    expect(container.querySelector(".bear-cstatus")).toBeNull();
+    rerender(view(article, askMessages, false, true));
+    expect(container.querySelector(".bear-cnote")?.textContent).toBe(canvasStrings.noteAsk);
+    rerender(view(article, cardMessages, true, false));
+    expect(container.querySelector(".bear-cnote")).toBeNull();
+    expect(container.querySelector(".bear-cstatus")?.textContent).toBe(strings.input.queueHint);
   });
 
   it("连续滚轮与平移拖动不增加节点内容渲染次数", async () => {

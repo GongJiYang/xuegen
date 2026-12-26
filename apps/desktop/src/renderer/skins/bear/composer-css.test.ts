@@ -51,6 +51,15 @@ describe("bear composer CSS", () => {
     expect(body).not.toContain("margin-bottom");
   });
 
+  it("keeps the canvas button row on one line and shrinks the model chip before the send button", () => {
+    const bar = rule(`${PREFIX}.bear-column:has(.bear-canvas) > .bear-composer .bear-cbar`);
+    expect(bar).toContain("flex-wrap: nowrap");
+    const model = rule(`${PREFIX}.bear-column:has(.bear-canvas) > .bear-composer .bear-cbar .bear-cmodel`);
+    expect(model).toContain("min-width: 0");
+    expect(model).toContain("flex-shrink: 1");
+    expect(rule(`${PREFIX}.bear-csend`)).toContain("flex: none");
+  });
+
   it("gives the disabled send button the shared primary disabled colors", () => {
     const body = rule(`${PREFIX}.bear-btn-primary:disabled`);
     expect(body).toContain("background:var(--gray-4)");

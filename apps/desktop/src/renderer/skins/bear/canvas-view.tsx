@@ -16,6 +16,7 @@ import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-vi
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
 import { CanvasAskDock } from "./canvas-ask-dock.js";
+import { CanvasComposerNote } from "./composer-note.js";
 import { useCanvasComposerBox } from "./canvas-composer-box.js";
 import { CanvasEndContext } from "./canvas-end-context.js";
 import { useCanvasAttach } from "./canvas-view-attach.js";
@@ -248,9 +249,7 @@ export function CanvasView({
           narrow={room.narrow}
           onClose={closeOutline}
         />
-        {waiting === null && (
-          <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
-        )}
+        <CanvasComposerNote streaming={ask?.streaming === true} waiting={waiting !== null} cardN={article.focusN ?? article.view.current.card.n} endCard={article.layout.ending !== null} />
         <CanvasAskDock renderMessage={renderMessage} ending={article.layout.ending !== null} composer={composerBox} />
         <div className="bear-canvas-tools">
           <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing || held} onClick={article.next}>

@@ -20,6 +20,8 @@ import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 import { SendIcon, StopIcon } from "./composer-icons.js";
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
+import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
+import { ComposerNoteLine, visibleLessonActions } from "./composer-note.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
@@ -47,6 +49,7 @@ export function Composer({
   const [value, setValue] = useState("");
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
   const backToLatest = useBackToLatest();
+  const composerNote = useComposerNote();
   // Set when the user submits a `/xxx` the menu does not know: nothing is sent,
   // and the card shows 「没有这个命令」.
   const [unknownCommand, setUnknownCommand] = useState(false);
@@ -74,6 +77,7 @@ export function Composer({
   }, [value]);
 
   const hasText = value.trim().length > 0;
+  const shownActions = visibleLessonActions(lessonActions, composerNote?.endCard === true);
 
   const write = useCallback((next: string): void => {
     setValue(next);
@@ -217,6 +221,7 @@ export function Composer({
         </div>
       )}
       <div className="bear-ccard">
+        <ComposerNoteLine note={composerNote} />
         <textarea
           ref={fieldRef}
           className="bear-cinput"
@@ -242,7 +247,7 @@ export function Composer({
           >
             ＋
           </button>
-          {lessonActions.length > 0 && <LessonChips actions={lessonActions} streaming={streaming} />}
+          {shownActions.length > 0 && <LessonChips actions={shownActions} streaming={streaming} />}
           <span className="bear-cbar-sp" aria-hidden="true" />
           <ModelChip />
           {showStop ? (
@@ -262,7 +267,7 @@ export function Composer({
           )}
         </div>
       </div>
-      {streaming && <p className="bear-cstatus">{strings.input.queueHint}</p>}{compactDialog != null && <CompactDialog view={compactDialog} />}
+      {streaming && composerNote === null && <p className="bear-cstatus">{strings.input.queueHint}</p>}{compactDialog != null && <CompactDialog view={compactDialog} />}
     </div>
   );
 }
