@@ -11,8 +11,10 @@ export const endStrings = {
   recorded: (time: string) => `学习记录已记下（${time}），还没打勾`,
   next: (id: string, date: string) => `下一节 ${id} · ${date}`,
   working: "学根在后台看完成条件、写小结和卡片草稿……可以先去别处",
+  waiting: "等你点头：答一句，学根才接着写",
   done: "学根补完了，见下面",
-  failed: (message: string) => `没下成课：${message}`,
+  failed: "学根中途停了，没补完",
+  endFailed: (message: string) => `没下成课：${message}`,
   prompt: (lesson: string, heading: string) => `下课了：${lesson}。学习记录骨架已写（${heading}）。请照 course 技能「下课之后」在后台补完：按证据判断勾不勾、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」），最后两三句告诉我结果。`,
 } as const;
 

@@ -63,8 +63,8 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const reduceMotion = useReducedMotion() === true;
   const messages = scope?.messages ?? [];
   const found = messages.findIndex((entry) => entry.id === message.id);
-  const view = endCardOf(body, messages, found === -1 ? messages.length : found);
-  const next = view.done && nextLesson !== undefined ? nextLesson : view.next;
+  const view = endCardOf(body, messages, found === -1 ? messages.length : found, scope?.streaming === true);
+  const next = view.phase === "done" && nextLesson !== undefined ? nextLesson : view.next;
   const summary = article === null ? null : articleEndSummary(article);
   const checksText =
     summary === null ? "" : endArticle.checks(summary.checks, summary.asks);
@@ -103,10 +103,14 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       )}
       <p
         className="bear-end-row"
-        data-run={view.answering ? "" : undefined}
-        data-ok={view.done ? "" : undefined}
+        data-run={view.phase === "working" ? "" : undefined}
+        data-wait={view.phase === "waiting" ? "" : undefined}
+        data-ok={view.phase === "done" ? "" : undefined}
       >
-        {view.answering ? `◌ ${endStrings.working}` : `✓ ${endStrings.done}`}
+        {view.phase === "working" && `◌ ${endStrings.working}`}
+        {view.phase === "waiting" && endStrings.waiting}
+        {view.phase === "failed" && endStrings.failed}
+        {view.phase === "done" && `✓ ${endStrings.done}`}
       </p>
       {summary !== null && (
         <>
@@ -114,36 +118,40 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
             {endArticle.cards(summary.cards, summary.reviewed, summary.doubts, summary.fixed)}
           </p>
           {checksText !== "" && <p className="bear-end-row">{checksText}</p>}
-          <div className="bear-end-feedback">
-            <span>{endArticle.amount}</span>
-            <Seg
-              name="amount"
-              label={endArticle.amount}
-              options={endArticle.amounts}
-              value={amount}
-              onChange={(next) => sendFeedback(next, level)}
-            />
-            <span>{endArticle.difficulty}</span>
-            <Seg
-              name="level"
-              label={endArticle.difficulty}
-              options={endArticle.levels}
-              value={level}
-              onChange={(next) => sendFeedback(amount, next)}
-            />
-          </div>
-          {amount !== null && level !== null && (
-            <motion.p
-              className="bear-end-tip"
-              initial={reduceMotion ? false : { y: 8, opacity: 0 }}
-              animate={{
-                y: 0,
-                opacity: 1,
-                transition: reduceMotion ? { duration: 0 } : TIP_TRANSITION,
-              }}
-            >
-              {endArticle.tip}
-            </motion.p>
+          {view.phase === "done" && (
+            <>
+              <div className="bear-end-feedback">
+                <span>{endArticle.amount}</span>
+                <Seg
+                  name="amount"
+                  label={endArticle.amount}
+                  options={endArticle.amounts}
+                  value={amount}
+                  onChange={(next) => sendFeedback(next, level)}
+                />
+                <span>{endArticle.difficulty}</span>
+                <Seg
+                  name="level"
+                  label={endArticle.difficulty}
+                  options={endArticle.levels}
+                  value={level}
+                  onChange={(next) => sendFeedback(amount, next)}
+                />
+              </div>
+              {amount !== null && level !== null && (
+                <motion.p
+                  className="bear-end-tip"
+                  initial={reduceMotion ? false : { y: 8, opacity: 0 }}
+                  animate={{
+                    y: 0,
+                    opacity: 1,
+                    transition: reduceMotion ? { duration: 0 } : TIP_TRANSITION,
+                  }}
+                >
+                  {endArticle.tip}
+                </motion.p>
+              )}
+            </>
           )}
         </>
       )}

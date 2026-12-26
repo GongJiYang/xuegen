@@ -12,6 +12,24 @@ function user(text: string): ChatMessage {
   return { id: "u1", role: "user", markdown: text, streaming: false, toolCalls: [] };
 }
 
+function askAssistant(): ChatMessage {
+  return {
+    id: "a2",
+    role: "assistant",
+    markdown: "",
+    streaming: false,
+    toolCalls: [
+      {
+        toolCallId: "t1",
+        toolName: "ask_user",
+        argsSummary: "",
+        status: "success",
+        ask: { question: "要收课写库吗？", options: [{ label: "全部写入" }, { label: "这次不写" }] },
+      },
+    ],
+  };
+}
+
 const END_BODY = endStrings.prompt("D5", "2026-12-14-01（下课：D5 · 小结待写）");
 const END = withActionMarker(END_BODY, "close-finish", { slug: "ctm", title: "离散数学" });
 
@@ -136,6 +154,45 @@ describe("lessonActions 下课后接着学", () => {
     });
   });
 
+
+  it("回答过确认之后仍给出接着学 D6 →", () => {
+    const messages: ChatMessage[] = [
+      user(END),
+      askAssistant(),
+      user("我选：全部写入"),
+      { id: "a3", role: "assistant", markdown: "补完了", streaming: false, toolCalls: [] },
+    ];
+    expect(lessonActions("ctm", messages, "D6", false).map((action) => action.label)).toEqual([
+      compactStrings.ahead("D6"),
+      endStrings.undo,
+      strings.lesson.cards,
+    ]);
+  });
+
+  it("等你回答时不给接着学，也不出下课", () => {
+    const messages: ChatMessage[] = [...answered, user(END), askAssistant()];
+    const labels = lessonActions("ctm", messages, "D6", false).map((action) => action.label);
+    expect(labels).toEqual([endStrings.undo, strings.lesson.cards]);
+    expect(labels).not.toContain(endStrings.end);
+    expect(labels.some((label) => label.startsWith("接着学"))).toBe(false);
+  });
+
+  it("换成别的课次编号结果一样", () => {
+    const body = endStrings.prompt("第 7 讲", "2026-12-14-01（下课：第 7 讲 · 小结待写）");
+    const close = withActionMarker(body, "close-finish", { slug: "ctm", title: "离散数学" });
+    const messages: ChatMessage[] = [
+      user(close),
+      askAssistant(),
+      user("我选：全部写入"),
+      { id: "a3", role: "assistant", markdown: "第 7 讲补完了", streaming: false, toolCalls: [] },
+    ];
+    expect(lessonActions("ctm", messages, "第 8 讲", false).map((action) => action.label)).toEqual([
+      compactStrings.ahead("第 8 讲"),
+      endStrings.undo,
+      strings.lesson.cards,
+    ]);
+  });
+
   it("stays with 撤销下课 · 制卡 when there is no next lesson", () => {
     expect(lessonActions("ctm", closed, null).map((action) => action.label)).toEqual([
       endStrings.undo,
@@ -161,6 +218,22 @@ describe("closeCount", () => {
     ];
     expect(closeCount(twice)).toBe(2);
     expect(closeCount([...twice, user(withActionMarker("今天学到这里", "close"))])).toBe(2);
+  });
+
+
+  it("waiting、working 时不加一，done 才加一", () => {
+    const close = user(withActionMarker("今天学到这里", "close"));
+    expect(closeCount([close, askAssistant()], false)).toBe(0);
+    const working: ChatMessage[] = [close, ...answered];
+    expect(closeCount(working, true)).toBe(0);
+    expect(closeCount(working, false)).toBe(1);
+    const answeredAsk: ChatMessage[] = [
+      close,
+      askAssistant(),
+      user("我选：全部写入"),
+      { id: "a3", role: "assistant", markdown: "补完了", streaming: false, toolCalls: [] },
+    ];
+    expect(closeCount(answeredAsk, false)).toBe(1);
   });
 
   it("counts 下课 as a close", () => {

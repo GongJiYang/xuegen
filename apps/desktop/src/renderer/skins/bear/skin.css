@@ -5826,6 +5826,7 @@
 [data-skin="bear"] .bear-end-row { margin:3px 0; font-size:var(--fs-1b); line-height:var(--lh-1br); color:var(--soft); }
 [data-skin="bear"] .bear-end-row[data-ok] { color:var(--ink); }
 [data-skin="bear"] .bear-end-row[data-run] { color:var(--accent-11); }
+[data-skin="bear"] .bear-end-row[data-wait] { color:var(--warn-text); font-weight:600; }
 [data-skin="bear"] .bear-end-feedback { display:flex; flex-wrap:wrap; align-items:center; gap: 8px 12px; margin-top: var(--sp-3); font-size: var(--fs-2); line-height: var(--lh-2); }
 [data-skin="bear"] .bear-end-seg { display:inline-flex; position:relative; padding:2px; border-radius:var(--r-pill); background: var(--pane-2); }
 [data-skin="bear"] .bear-end-seg-btn { position:relative; z-index:1; border:0; background:transparent; padding: 4px 12px; border-radius:var(--r-pill); color: inherit; font: inherit; cursor:pointer; }

@@ -18,6 +18,7 @@ import { compactStrings } from "../course-compact/strings.js";
 import { splitActionMarker, withActionMarker } from "./action-marker.js";
 import { endStrings } from "./end-strings.js";
 import { hasAnswer } from "./has-answer.js";
+import { wrapUpOf } from "./wrap-up.js";
 
 export interface LessonAction {
   label: string;
@@ -29,13 +30,13 @@ export interface LessonAction {
 }
 
 /** Count the user 收课 turns that 学根 has answered (the closes a session actually saw). */
-export function closeCount(messages: readonly ChatMessage[]): number {
+export function closeCount(messages: readonly ChatMessage[], busy = false): number {
   let count = 0;
   for (const [index, message] of messages.entries()) {
     if (message.role !== "user") continue;
     const action = splitActionMarker(message.markdown).action;
     if (action !== "close" && action !== "close-finish") continue;
-    if (hasAnswer(messages.slice(index + 1))) count += 1;
+    if (wrapUpOf(messages, index, busy).phase === "done") count += 1;
   }
   return count;
 }
@@ -45,6 +46,7 @@ export function lessonActions(
   activeCourse: string | null,
   messages: readonly ChatMessage[],
   next: string | null = null,
+  busy = false,
 ): LessonAction[] {
   if (!activeCourse) return [];
   if (!hasAnswer(messages)) return [];
@@ -56,16 +58,18 @@ export function lessonActions(
     options: [],
   };
 
-  // Just closed: the last thing the learner asked was 收课 and 学根 answered.
-  const lastUserIndex = messages.findLastIndex((message) => message.role === "user");
-  const lastAction = splitActionMarker(messages[lastUserIndex]?.markdown ?? "").action;
-  const closed =
-    lastUserIndex !== -1 &&
-    (lastAction === "close" || lastAction === "close-finish") &&
-    hasAnswer(messages.slice(lastUserIndex + 1));
-  if (closed) {
+  const closeIndex = messages.findLastIndex((message) => {
+    if (message.role !== "user") return false;
+    const action = splitActionMarker(message.markdown).action;
+    return action === "close" || action === "close-finish";
+  });
+  const closeAction =
+    closeIndex === -1 ? null : splitActionMarker(messages[closeIndex]?.markdown ?? "").action;
+  const wrap = closeIndex === -1 ? null : wrapUpOf(messages, closeIndex, busy);
+  const closed = wrap !== null && wrap.end === messages.length - 1;
+  if (closed && wrap !== null && closeAction !== null) {
     const ahead: LessonAction[] =
-      next === null
+      next === null || wrap.phase !== "done"
         ? []
         : [
             {
@@ -78,7 +82,7 @@ export function lessonActions(
     return [
       ...ahead,
       {
-        label: lastAction === "close-finish" ? endStrings.undo : strings.lesson.undoClose,
+        label: closeAction === "close-finish" ? endStrings.undo : strings.lesson.undoClose,
         hint: strings.lesson.undoCloseHint,
         text: withActionMarker(strings.lesson.undoClosePrompt, "undo-close"),
         options: [],

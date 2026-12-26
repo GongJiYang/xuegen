@@ -39,9 +39,9 @@ function answer(): ChatMessage {
 
 const CARD = user(withActionMarker(BODY, "close-finish", { slug: "ctm", title: "离散" }));
 
-function draw(messages: ChatMessage[], send = vi.fn(), nextLesson?: NextLesson | null) {
+function draw(messages: ChatMessage[], send = vi.fn(), nextLesson?: NextLesson | null, streaming = false) {
   return render(
-    <AskContext.Provider value={{ messages, answer: vi.fn(), send }}>
+    <AskContext.Provider value={{ messages, answer: vi.fn(), send, streaming }}>
       <NextLessonContext.Provider value={nextLesson}>
         <EndCard message={CARD} body={BODY} />
       </NextLessonContext.Provider>
@@ -122,9 +122,9 @@ function articleStateOf(statuses: Record<number, CheckStatus>, takeReport = vi.f
   };
 }
 
-function drawInArticle(article: ArticleState, send = vi.fn()) {
+function drawInArticle(article: ArticleState, send = vi.fn(), messages: ChatMessage[] = [CARD, answer()], streaming = false) {
   return render(
-    <AskContext.Provider value={{ messages: [CARD, answer()], answer: vi.fn(), send }}>
+    <AskContext.Provider value={{ messages, answer: vi.fn(), send, streaming }}>
       <ArticleContext.Provider value={article}>
         <EndCard message={CARD} body={BODY} />
       </ArticleContext.Provider>
@@ -155,6 +155,59 @@ describe("EndCard", () => {
     expect(row?.textContent).toBe(`◌ ${endStrings.working}`);
     expect(row?.hasAttribute("data-run")).toBe(true);
     expect(row?.hasAttribute("data-ok")).toBe(false);
+  });
+
+
+  it("等回答时写「等你点头」，不显示补完了和量 / 难度反馈", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const asked: ChatMessage = {
+      id: "a2",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [
+        {
+          toolCallId: "t1",
+          toolName: "ask_user",
+          argsSummary: "",
+          status: "success",
+          ask: { question: "要收课写库吗？", options: [{ label: "全部写入" }, { label: "这次不写" }] },
+        },
+      ],
+    };
+    const article = articleStateOf({ 1: "right" }, vi.fn(() => null));
+    const { container } = drawInArticle(article, vi.fn(), [CARD, asked]);
+    const row = container.querySelector(".bear-end-row[data-wait]");
+    expect(row?.textContent).toBe(endStrings.waiting);
+    expect(row?.hasAttribute("data-ok")).toBe(false);
+    expect(container.textContent).not.toContain(endStrings.done);
+    expect(container.querySelector(".bear-end-feedback")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("补完了才显示量 / 难度反馈", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const article = articleStateOf({ 1: "right" }, vi.fn(() => null));
+    const { container } = drawInArticle(article);
+    const rows = [...container.querySelectorAll(".bear-end-row")];
+    expect(rows[2]?.textContent).toBe(`✓ ${endStrings.done}`);
+    expect(container.querySelector(".bear-end-feedback")).not.toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(6);
+  });
+
+  it("学根出错停下时写「学根中途停了，没补完」", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const failed: ChatMessage = { id: "a2", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "连接断了" };
+    const { container } = draw([CARD, failed]);
+    const row = container.querySelector(".bear-end-row:last-of-type");
+    expect(row?.textContent).toBe(endStrings.failed);
+  });
+
+  it("busy 时即使回答文字到了仍写「在写」", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const { container } = draw([CARD, answer()], vi.fn(), undefined, true);
+    const row = container.querySelector(".bear-end-row:last-of-type");
+    expect(row?.textContent).toBe(`◌ ${endStrings.working}`);
   });
 
   it("sends 撤销下课 with the undo-close marker", async () => {
