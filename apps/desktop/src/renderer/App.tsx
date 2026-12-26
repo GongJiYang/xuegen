@@ -205,7 +205,7 @@ export function App() {
   const chat = useChatColumn();
   const activity = useTurnActivity(controller.messages, controller.streaming, controller.thinking);
   const compact = useCompactPreview(() => { courses.reload(); cycle.reload(); });
-  const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages));
+  const nextLesson = useNextLesson(activeCourse, closeCount(controller.messages, controller.streaming));
   const onWrapUp = useCallback(() => { if (activeCourse) compact.open([{ slug: activeCourse, title: courseTitles[activeCourse] ?? activeCourse }]); }, [activeCourse, courseTitles, compact]);
   const sessionLesson = activeCourse === null ? null : currentSessionLessonId(controller.messages, controller.preface, sessionList.view.groups.flatMap((group) => group.rows).find((row) => row.file === controller.sessionFile)?.title ?? tabs?.items.find((item) => item.active)?.label ?? null, courseTitles[activeCourse] ?? activeCourse);
   const { actions: lessonButtons, error: lessonError } = useLessonActions(activeCourse, controller, { next: nextLesson?.id ?? null, onWrapUp, title: activeCourse === null ? null : (courseTitles[activeCourse] ?? activeCourse), lesson: sessionLesson });
@@ -295,7 +295,7 @@ export function App() {
     control: controlView(control.isControl, controller.streaming, controller.messages, cycle.today.state),
     contextUsage: contextUsageView(controller.contextUsage, controller.compacting, controller.compact),
     children: (
-      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send, sessionId: controller.sessionId }} nextLesson={nextLesson}>
+      <TermScope value={terms} ask={{ messages: controller.messages, answer: controller.answerAsk, send: controller.send, sessionId: controller.sessionId, streaming: controller.streaming }} nextLesson={nextLesson}>
         <UpdateBar {...updateBar} />
         {domainSession.current && domain && <AskSlot skin={skin} domainSession={domainSession} domain={domain} messages={controller.messages} />}
         <Thread

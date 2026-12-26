@@ -68,6 +68,7 @@ export const CanvasOutline = memo(function CanvasOutline({
   focusN,
   onGo,
   onGenerate,
+  held = false,
   writing,
   open,
   onToggle,
@@ -79,6 +80,7 @@ export const CanvasOutline = memo(function CanvasOutline({
   focusN: number | null;
   onGo(id: string): void;
   onGenerate(): void;
+  held?: boolean;
   writing: boolean;
   open: boolean;
   onToggle(): void;
@@ -157,7 +159,7 @@ export const CanvasOutline = memo(function CanvasOutline({
           {total !== null && shown < total && (
             <>
               <p className="bear-canvas-ol-left">{canvasStrings.left(total - shown)}</p>
-              <button type="button" className="bear-btn bear-btn-ghost" disabled={writing} onClick={onGenerate}>
+              <button type="button" className="bear-btn bear-btn-ghost" disabled={writing || held} onClick={onGenerate}>
                 {writing ? canvasStrings.writing : canvasStrings.generate}
               </button>
             </>

@@ -122,7 +122,7 @@ describe("useLessonActions 下课", () => {
     const { chat, hook } = mount([answer()], null);
 
     act(() => hook.result.current.actions[0]?.run());
-    await waitFor(() => expect(hook.result.current.error).toBe(endStrings.failed("不是 jj 仓库")));
+    await waitFor(() => expect(hook.result.current.error).toBe(endStrings.endFailed("不是 jj 仓库")));
     expect(chat.send).not.toHaveBeenCalled();
     expect(endResultFor(RESULT.heading)).toBeNull();
   });

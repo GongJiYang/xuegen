@@ -18,34 +18,13 @@ import { LessonChips } from "./composer-lessons.js";
 import { ModelChip } from "./composer-model.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
+import { SendIcon, StopIcon } from "./composer-icons.js";
+import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
 /** The field grows with its content up to this many lines, then scrolls. */
 const MAX_LINES = 8;
-
-export function SendIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function StopIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-      <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function Composer({
   streaming,
@@ -214,7 +193,7 @@ export function Composer({
   // into 发送, which queues the text as a follow-up while the answer streams.
   const showStop = streaming && !hasText;
   const sendDisabled = disabled || !hasText;
-  const placeholder = hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort);
+  const placeholder = useComposerPlaceholder(hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort));
 
   return (
     <div className="bear-composer">

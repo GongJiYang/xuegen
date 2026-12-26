@@ -2,6 +2,8 @@
 export const askStrings = {
   tag: "问你一下",
   ownPlaceholder: "或者自己说怎么答…",
+  dockFoot: "也可以在下面输入框里自己说。答之前学根不会动你的库。",
+  wrote: "看学根刚写的",
   answered: "问你一下",
   notifyTitle: "学根问你一下",
   answerPrefix: "我选：",

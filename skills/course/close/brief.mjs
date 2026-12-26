@@ -15,6 +15,7 @@ import { formatPageList } from "../../reading/shelf-after.mjs";
 import { lastRecordOf } from "../course-parse.mjs";
 import { bookOf, recordBlocks, RECORD_HEADING_RE, subjectOf } from "./rules.mjs";
 import { nextRecordId } from "./record-id.mjs";
+import { KEEP_RECORDS } from "./archive.mjs";
 
 export { bookOf };
 
@@ -199,7 +200,7 @@ export async function closeBrief(staging, manifest, today, options = {}) {
     week,
     cycleWeek: week?.cycleWeek ?? (cycle ? weekOf(cycle, today) : null),
     recordId: nextRecordId(staging, slug, today, text),
-    records: { count, archiveAfterThis: count + 1 > 2 },
+    records: { count, archiveAfterThis: count + 1 > KEEP_RECORDS },
     afterRead: afterReadOf(manifest.vault, cycle, courses, slug, today, lesson, text),
     outline: await outlineOf(manifest.vault, slug, today, { ...options, lesson: lesson?.id ?? null }),
     concepts: concepts(manifest.vault, manifest.subject),

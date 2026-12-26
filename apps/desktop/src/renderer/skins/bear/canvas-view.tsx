@@ -1,9 +1,10 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { AskContext } from "../../core/chat/ask-context.js";
+import { waitingAsk } from "../../core/chat/ask.js";
 import { fitWidth } from "../../core/lesson-canvas/viewport.js";
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll, SCROLL } from "../../core/lesson-canvas/layout-scroll.js";
@@ -15,6 +16,10 @@ import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-ter
 import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-view.js";
 import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
+import { CanvasAskDock } from "./canvas-ask-dock.js";
+import { useCanvasComposerBox } from "./canvas-composer-box.js";
+import { CanvasEndContext } from "./canvas-end-context.js";
+import { useCanvasAttach } from "./canvas-view-attach.js";
 import { CanvasEdges } from "./canvas-edges.js";
 import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasToolsLayer } from "./canvas-tools-layer.js";
@@ -55,23 +60,10 @@ export function CanvasView({
   const sessionId = ask?.sessionId ?? null;
   const store = useCanvasState(sessionKey, true, sessionId);
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
-  const { attach, set: setView } = live;
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const worldRef = useRef<HTMLDivElement | null>(null);
-  const attachViewport = useCallback(
-    (element: HTMLDivElement | null) => {
-      viewportRef.current = element;
-      attach(worldRef.current, element);
-    },
-    [attach],
-  );
-  const attachWorld = useCallback(
-    (element: HTMLDivElement | null) => {
-      worldRef.current = element;
-      attach(element, viewportRef.current);
-    },
-    [attach],
-  );
+  const { set: setView } = live;
+  const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
+  const composerBox = useCanvasComposerBox(viewportRef);
+  const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -134,7 +126,7 @@ export function CanvasView({
     if (viewport.w === 0 || viewport.h === 0) return;
     fittedRef.current = true;
     setView(fitWidth(FIT_WIDTH, outlineOpen ? 260 : 60, viewport));
-  }, [nodes, sizes, setView, outlineOpen]);
+  }, [nodes, sizes, setView, outlineOpen, viewportRef]);
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
@@ -170,6 +162,8 @@ export function CanvasView({
 
   if (article.view === null || article.view.current === null) return null;
 
+  const held =
+    article.view.ahead === 0 && (waiting !== null || (ask?.streaming === true && article.layout.ending !== null));
   const lastCard = visible[visible.length - 1];
   const lastId = lastCard === undefined ? null : cardNodeId(lastCard.card.n);
   const writingPoint = lastId === null ? undefined : pointer.pointOf(lastId);
@@ -254,13 +248,17 @@ export function CanvasView({
           onGo={goToNode}
           onGenerate={article.next}
           writing={article.writing}
+          held={held}
           open={outlineOpen}
           onToggle={toggleOutline}
           colors={store.state.colors}
         />
-        <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
+        {waiting === null && (
+          <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
+        )}
+        <CanvasAskDock renderMessage={renderMessage} ending={article.layout.ending !== null} composer={composerBox} />
         <div className="bear-canvas-tools">
-          <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing} onClick={article.next}>
+          <button type="button" className="bear-btn bear-btn-primary" disabled={article.writing || held} onClick={article.next}>
             {article.writing ? canvasStrings.writing : canvasStrings.generate}
           </button>
           <span className="bear-canvas-zoom">
@@ -300,7 +298,9 @@ export function CanvasView({
           <div className="bear-canvas-failure bear-card bear-card--sm">{renderMessage(article.layout.failure, false)}</div>
         )}
         {article.layout.ending !== null && (
-          <div className="bear-canvas-ending">{renderMessage(article.layout.ending, false)}</div>
+          <CanvasEndContext.Provider value={renderMessage}>
+            <div className="bear-canvas-ending" style={composerBox === null ? undefined : { maxHeight: composerBox.top - 72 }}>{renderMessage(article.layout.ending, false)}</div>
+          </CanvasEndContext.Provider>
         )}
         <ArticleStack article={article} course={course} />
       </div>

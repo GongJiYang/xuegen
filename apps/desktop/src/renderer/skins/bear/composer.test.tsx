@@ -9,6 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "@shared/protocol.js";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Composer } from "./composer.js";
@@ -21,6 +22,10 @@ import { composerStrings } from "../../core/chat/composer-strings.js";
 import type { SlashCommand } from "../../core/commands/commands.js";
 import { clearBackToLatest, publishBackToLatest } from "./back-to-latest.js";
 import { endStrings } from "../../core/chat/end-strings.js";
+import { askStrings } from "../../core/chat/ask-strings.js";
+import { AskContext } from "../../core/chat/ask-context.js";
+import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
+import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 
 afterEach(cleanup);
@@ -535,5 +540,81 @@ describe("Bear composer", () => {
 
     rerender(<Composer {...baseProps({ compactDialog: view })} />);
     expect(screen.getByText(compactStrings.nothing)).toBeTruthy();
+  });
+});
+
+
+function lessonControl(options: Record<string, string>): LessonViewControl {
+  return {
+    prefs: readLessonViewPrefs(options),
+    setView: vi.fn(),
+    setLayout: vi.fn(),
+    setEnabled: vi.fn(),
+  };
+}
+
+function askThreadMessages(withAsk: boolean): ChatMessage[] {
+  const card = {
+    n: 1,
+    title: "卡 1",
+    covers: [],
+    paragraphs: ["…"],
+    terms: [],
+  };
+  const lesson: ChatMessage = {
+    id: "a1",
+    role: "assistant",
+    markdown: "讲解",
+    streaming: false,
+    toolCalls: [{ toolCallId: "t1", toolName: "lesson_card", argsSummary: "", status: "success", card }],
+  };
+  if (!withAsk) return [lesson];
+  const ask: ChatMessage = {
+    id: "a2",
+    role: "assistant",
+    markdown: "",
+    streaming: false,
+    toolCalls: [
+      {
+        toolCallId: "t2",
+        toolName: "ask_user",
+        argsSummary: "",
+        status: "success",
+        ask: { question: "要收课写库吗？", options: [{ label: "全部写入" }, { label: "这次不写" }] },
+      },
+    ],
+  };
+  return [lesson, ask];
+}
+
+function renderWithMode(mode: Record<string, string>, messages: ChatMessage[], hint?: string) {
+  return render(
+    <LessonViewContext.Provider value={lessonControl(mode)}>
+      <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn() }}>
+        <Composer {...baseProps(hint === undefined ? {} : { placeholder: hint })} />
+      </AskContext.Provider>
+    </LessonViewContext.Provider>,
+  );
+}
+
+describe("Composer placeholder 画布确认框", () => {
+  it("画布模式并且有等回答的问题时用 askStrings.ownPlaceholder", () => {
+    renderWithMode({}, askThreadMessages(true));
+    expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe(askStrings.ownPlaceholder);
+  });
+
+  it("对话式时不换占位字", () => {
+    renderWithMode({ lessonView: "chat" }, askThreadMessages(true));
+    expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe(strings.input.placeholderShort);
+  });
+
+  it("画布模式但没有等回答的问题时不换占位字", () => {
+    renderWithMode({}, askThreadMessages(false));
+    expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe(strings.input.placeholderShort);
+  });
+
+  it("原来传进来的占位字在没有等回答时保持原样", () => {
+    renderWithMode({ lessonView: "chat" }, askThreadMessages(true), "问《小王子》…");
+    expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe("问《小王子》…");
   });
 });

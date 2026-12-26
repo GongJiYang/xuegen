@@ -447,3 +447,34 @@ describe("bear large cards and dialogs in CSS", () => {
     );
   });
 });
+
+
+describe("画布下课卡和确认框的布局规则", () => {
+  it("下课卡底边停在输入框上方 16px，汇报块自己滚动且按钮在外面", () => {
+    const ending = flat(rule(SKIN, `${PREFIX}.bear-canvas-ending`));
+    expect(ending).toContain("max-height:calc(100% - 192px)");
+    expect(ending).not.toContain("bottom:");
+    expect(ending).not.toContain("overflow:auto");
+    const card = flat(rule(SKIN, `${PREFIX}.bear-canvas-ending .bear-end-card`));
+    expect(card).toContain("display:flex");
+    expect(card).toContain("flex-direction:column");
+    expect(card).toContain("min-height:0");
+    const report = flat(rule(SKIN, `${PREFIX}.bear-canvas-ending .bear-end-report`));
+    expect(report).toContain("overflow:auto");
+    expect(report).toContain("overscroll-behavior:contain");
+    expect(report).toContain("max-height:240px");
+    expect(report).toContain("min-height:80px");
+    expect(report).toContain("flex:0 1 auto");
+  });
+
+  it("确认框按输入框量到的位置对齐，脚注用 soft 色，最矮 160px", () => {
+    const dock = flat(rule(SKIN, `${PREFIX}.bear-canvas-ask.bear-canvas-ask-dock`));
+    expect(dock).toContain("overflow:auto");
+    expect(dock).toContain("min-height:160px");
+    expect(dock).toContain("box-shadow:var(--shadow-3)");
+    expect(dock).not.toContain("width:min(600px");
+    const foot = flat(rule(SKIN, `${PREFIX}.bear-canvas-ask-dock .bear-ask-foot`));
+    expect(foot).toContain("color:var(--soft)");
+    expect(flat(rule(SKIN, `${PREFIX}.bear-ask-foot`))).toContain("color:var(--faint)");
+  });
+});

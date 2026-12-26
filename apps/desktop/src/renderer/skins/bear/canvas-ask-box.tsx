@@ -11,7 +11,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
 import { readAskDraft, writeAskDraft } from "../../core/canvas/ask-store.js";
-import { SendIcon } from "./composer.js";
+import { SendIcon } from "./composer-icons.js";
 
 export type AskContextView =
   | { kind: "node"; title: string }
