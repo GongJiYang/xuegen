@@ -1197,7 +1197,7 @@ describe("CanvasView", () => {
     expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
   });
 
-  it("首次打开后再改宽度，画布视野不动", async () => {
+  it("首次打开后中间变窄变宽，视野横着跟着可用区中心挪，缩放和上下不变", async () => {
     stubReducedMotion(true);
     const width = { value: 1200 };
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
@@ -1218,9 +1218,16 @@ describe("CanvasView", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
-    const before = world.style.transform;
-    expect(before).not.toBe("");
-    width.value = 800;
+    const parse = () => {
+      const match = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/.exec(world.style.transform);
+      if (match === null) throw new Error(`bad transform: ${world.style.transform}`);
+      return { x: Number(match[1]), y: Number(match[2]), scale: Number(match[3]) };
+    };
+    const before = parse();
+    const cardCenter = (view: { x: number; scale: number }) =>
+      (60 + 320) * view.scale + view.x;
+    expect(cardCenter(before)).toBeCloseTo(264 + (1200 - 264) / 2);
+    width.value = 852;
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
@@ -1228,7 +1235,21 @@ describe("CanvasView", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
     expect(canvas.hasAttribute("data-narrow")).toBe(true);
-    expect(world.style.transform).toBe(before);
+    const narrow = parse();
+    expect(narrow.scale).toBe(before.scale);
+    expect(narrow.y).toBe(before.y);
+    expect(cardCenter(narrow)).toBeCloseTo(852 / 2);
+    width.value = 1200;
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    const back = parse();
+    expect(back.x).toBeCloseTo(before.x);
+    expect(back.y).toBeCloseTo(before.y);
+    expect(back.scale).toBeCloseTo(before.scale);
   });
 });
 

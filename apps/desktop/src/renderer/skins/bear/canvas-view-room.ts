@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { fitCard, type CanvasView as CanvasViewState } from "../../core/lesson-canvas/viewport.js";
+import { centerShift, fitCard } from "../../core/lesson-canvas/viewport.js";
+import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { SCROLL, type CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasRoom, type CanvasRoom } from "../../core/lesson-canvas/room.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
@@ -57,26 +58,55 @@ export function useCanvasOutlineRoom(
   };
 }
 
+interface CanvasGeometry {
+  width: number;
+  inset: number;
+}
+
 export function useFirstCardFit({
   nodes,
   sizes,
-  setView,
+  live,
   viewportRef,
   inset,
 }: {
   nodes: readonly CanvasNodeView[];
   sizes: ReadonlyMap<string, CanvasSize>;
-  setView: (view: CanvasViewState) => void;
+  live: LiveView;
   viewportRef: RefObject<HTMLElement | null>;
   inset: number;
 }): void {
+  const { get, set } = live;
   const fittedRef = useRef(false);
+  const geometryRef = useRef<CanvasGeometry | null>(null);
   useEffect(() => {
     if (fittedRef.current || nodes.length === 0) return;
     if (!nodes.every((node) => sizes.has(node.id))) return;
     const viewport = viewportSize(viewportRef.current);
     if (viewport.w === 0 || viewport.h === 0) return;
     fittedRef.current = true;
-    setView(fitCard(CARD_WIDTH, SCROLL.left, inset, viewport));
-  }, [nodes, sizes, setView, inset, viewportRef]);
+    geometryRef.current = { width: viewport.w, inset };
+    set(fitCard(CARD_WIDTH, SCROLL.left, inset, viewport));
+  }, [nodes, sizes, set, inset, viewportRef]);
+  useLayoutEffect(() => {
+    const element = viewportRef.current;
+    if (element === null) return;
+    const update = (): void => {
+      const width = element.clientWidth;
+      if (width <= 0) return;
+      const previous = geometryRef.current;
+      if (previous === null) return;
+      if (previous.width === width && previous.inset === inset) return;
+      geometryRef.current = { width, inset };
+      const dx = centerShift(previous.width, previous.inset, width, inset);
+      if (dx === 0) return;
+      const current = get();
+      set({ ...current, x: current.x + dx });
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [viewportRef, inset, get, set]);
 }

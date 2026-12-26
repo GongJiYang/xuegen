@@ -106,7 +106,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
           {!open && aheadLesson !== null && (
             <button
               type="button"
-              className="bear-btn bear-btn-primary bear-btn--md bear-end-ahead"
+              className="bear-btn bear-btn-primary bear-end-ahead"
               disabled={aheadSent}
               onClick={goAhead}
             >

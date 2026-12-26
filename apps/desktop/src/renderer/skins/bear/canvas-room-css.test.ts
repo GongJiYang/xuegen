@@ -54,6 +54,18 @@ describe("lesson canvas room rules", () => {
     expect(tools).toContain("right: 40px");
   });
 
+  it("下课卡一行与学习栏竖条、按钮居中和命名容器", () => {
+    const studyShow = ruleBody(`${PREFIX}.bear-study-show`);
+    expect(Number(/z-index:(\d+)/.exec(studyShow)?.[1] ?? "0")).toBeGreaterThan(6);
+    const barAhead = ruleBody(`${PREFIX}.bear-end-bar .bear-end-ahead`);
+    expect(barAhead).toContain("align-self: center");
+    expect(barAhead).toContain("margin-top: 0");
+    const canvas = ruleBody(`${PREFIX}.bear-canvas`);
+    expect(canvas).toContain("container-type: inline-size");
+    expect(canvas).toContain("container-name: bear-canvas");
+    expect(CSS).toContain("@container bear-canvas (max-width: 719px)");
+  });
+
   it("窄窗口目录按钮和浮层不撑破", () => {
     const button = ruleBody(`${PREFIX}.bear-canvas[data-narrow] .bear-canvas-ol-btn`);
     expect(button).toContain("max-width: calc(100% - 32px)");

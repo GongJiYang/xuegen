@@ -53,7 +53,6 @@ export function CanvasView({
   const sessionId = ask?.sessionId ?? null;
   const store = useCanvasState(sessionKey, true, sessionId);
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
-  const { set: setView } = live;
   const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
   const hasCanvas = article.view !== null && article.view.current !== null;
   const { room, outlineOpen, toggleOutline, closeOutline } = useCanvasOutlineRoom(viewportRef, hasCanvas);
@@ -117,7 +116,7 @@ export function CanvasView({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
   });
 
-  useFirstCardFit({ nodes, sizes, setView, viewportRef, inset: room.inset });
+  useFirstCardFit({ nodes, sizes, live, viewportRef, inset: room.inset });
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {

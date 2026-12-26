@@ -5,6 +5,7 @@ import {
   canvasPageVisibleInsets,
   SCALE_MIN,
   boundsOf,
+  centerShift,
   fitAll,
   fitAllIn,
   fitCard,
@@ -24,6 +25,14 @@ describe("viewport", () => {
 
   it("panBy 只移动平移量", () => {
     expect(panBy({ x: 10, y: 20, scale: 1.2 }, -5, 7)).toEqual({ x: 5, y: 27, scale: 1.2 });
+  });
+
+  it("centerShift 按去掉 inset 后的可用区中心差值算", () => {
+    expect(centerShift(1200, 0, 852, 0)).toBe(-174);
+    expect(centerShift(852, 0, 1200, 0)).toBe(174);
+    expect(centerShift(1200, 264, 1200, 0)).toBe(-132);
+    expect(centerShift(1200, 0, 1200, 264)).toBe(132);
+    expect(centerShift(1200, 264, 852, 0)).toBe(-306);
   });
 
   it("zoomAt 夹在 0.3–1.6，鼠标下的点不动", () => {

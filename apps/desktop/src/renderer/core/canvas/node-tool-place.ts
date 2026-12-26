@@ -158,5 +158,32 @@ export function placeLinkTool(input: LinkToolPlaceInput): NodeToolPlacement | nu
   });
 }
 
+export interface TopRowDropInput {
+  anchor: { left: number; top: number };
+  tool: PlaceSize;
+  topRow: readonly PlaceRect[];
+}
+
+export function dropBelowTopRow(input: TopRowDropInput): number | null {
+  const { anchor, tool, topRow } = input;
+  if (topRow.length === 0 || tool.w <= 0 || tool.h <= 0) return null;
+  const left = anchor.left - tool.w / 2;
+  const right = anchor.left + tool.w / 2;
+  const bottom = anchor.top - GAP;
+  const top = bottom - tool.h;
+  let rowBottom: number | null = null;
+  for (const obstacle of topRow) {
+    if (
+      left < obstacle.right &&
+      right > obstacle.left &&
+      top < obstacle.bottom &&
+      bottom > obstacle.top
+    ) {
+      rowBottom = rowBottom === null ? obstacle.bottom : Math.max(rowBottom, obstacle.bottom);
+    }
+  }
+  return rowBottom === null ? null : rowBottom + GAP;
+}
+
 export const nodeToolPlace = placeNodeTool;
 export const linkToolPlace = placeLinkTool;

@@ -66,6 +66,17 @@ export function panBy(view: CanvasView, dx: number, dy: number): CanvasView {
   return { x: view.x + dx, y: view.y + dy, scale: view.scale };
 }
 
+export function centerShift(
+  previousWidth: number,
+  previousInset: number,
+  nextWidth: number,
+  nextInset: number,
+): number {
+  const previousCenter = previousInset + (previousWidth - previousInset) / 2;
+  const nextCenter = nextInset + (nextWidth - nextInset) / 2;
+  return nextCenter - previousCenter;
+}
+
 export function focusCardAt100(rect: CanvasRect, viewport: CanvasSize, top = 64): CanvasView {
   return {
     x: viewport.w / 2 - (rect.x + rect.w / 2),

@@ -397,6 +397,20 @@ describe("窄窗口下课卡的一行", () => {
     expect(expanded()).not.toBeNull();
   });
 
+  it("输入框里按 Esc 已经 preventDefault 时，不让展开的下课卡跟着收起", () => {
+    const end = endingOf();
+    const scene = renderScene({ ending: end.message, body: end.body, phase: "done" });
+    expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+    const stopped = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    stopped.preventDefault();
+    act(() => {
+      window.dispatchEvent(stopped);
+    });
+    expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
+  });
+
   it("等你点头时展开、收起，确认框的最大高度跟着变，两张卡不重叠", () => {
     const end = endingOf();
     rememberEnd(end.heading, end.result, "09:05");

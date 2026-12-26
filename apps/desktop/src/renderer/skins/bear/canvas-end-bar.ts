@@ -30,7 +30,7 @@ export function useCanvasEndBar(
   useEffect(() => {
     if (!active || endingId === null) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape" && !event.defaultPrevented) close();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
