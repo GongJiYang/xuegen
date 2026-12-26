@@ -22,15 +22,15 @@ node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路
 
 - `stage`：收课暂存（`--json`）另返回 `brief`：今天这节 `lesson`、下一节 `next`、本周 `week`、周期第几周 `cycleWeek`、新记录标题 `recordId`、`records.archiveAfterThis`（这次收完要不要归档）、课后读候选 `afterRead.sections`（主课才有；这节各小节页码范围，收课只写今天讲到的页、日期今天）、概念目录 `concepts`（已有哪些页）。收课直接用它，不再自己翻课程页、周期页或别的课去推算；`brief` 为 null（`briefError`）时才自己读。可选 `--today`。建暂存目录，按库内相对路径写时复制课程页、`wiki/index.md`、`wiki/log.md`、当月 records（存在才复制）；写 `manifest.json` 记基线 sha256。同一门课有未提交暂存时拒绝（slug 前缀相同的别门课不算）。`--kind plan` 开计划暂存：复制范围同上，外加科目页 `wiki/subjects/<科目>.md`（存在才复制）。`--new`（只能和 `--kind plan` 一起用）开新建课程暂存：课程页必须不存在（存在报「这门课已存在」），暂存里不放课程页，只复制 `index.md`、`log.md` 与科目页；`--subject` 必填（小写字母/数字/连字符）。
 - `add`：把库里已存在的页（如要补的概念页）复制进暂存并记基线。改已有页之前必须先 add。
-- `check`：只校验不写库；`--json` 输出 `{ ok, problems, changes }`，未通过 exit 1。
+- `check`：只校验不写库；`--json` 输出 `{ ok, problems, changes, warnings }`，未通过 exit 1。提醒不是校验（收课暂存才有）：课程页超过 200 行（`## 课后读` 不算）只提醒、不拦，照常提交；旧记录归档过就不用再处理，不要为了凑行数删内容。
 - `commit`：再校验 → 写提交日志 → 逐文件「临时文件 → fsync → rename」→ 上锁 → `jj commit`（库在 jj 下时，只提交本次写入的文件）。提交前自动重画课程看板（Markdown + 网页）并一起提交；看板失败只报告，不影响收课。存档点用 `--label 存档点`，jj 记「存档点 <slug> <日期>」，`undo` 不会撤它；只记讲解偏好用 `--label 偏好`（收课暂存可 `add` 本科目页，但只许改 `## 讲解偏好` 一节、不超过 15 行），jj 记「偏好 <slug> <日期>」，`undo` 也不撤它；不填 `--label` 就是「收课」。计划暂存的 commit 一律记「计划 <slug> <日期>」，不接受 `--label`。
 - `abort`：删整个暂存目录，库不动；已提交的暂存不能 abort。
 - `schedule`：只允许 `kind: plan` 的暂存。在暂存里的课程页副本上跑 `course-schedule.mjs plan … --write`（沙盒外 Node 子进程），`--lessons` 给相对路径时按暂存目录解析。脚本报错（如课次多于上课日，给出建议截止日期）原样返回，暂存不动。排期完照常 `check` / `commit`。
-- `undo`：jj 把最近一次「收课 <slug>」提交改过的文件恢复到提交前，再提交「撤销收课」；那次新建的页面（卡片页、概念页）保留不删，在输出里列出，问用户后再删。
+- `undo`：jj 把最近一次「收课 <slug>」提交改过的文件恢复到提交前，再提交「撤销收课」；那次新建的归档文件 `records/YYYY-MM.md` 会一起撤掉（记录已回到课程页，不留重复）；那次新建的页面（卡片页、概念页）保留不删，在输出里列出，问用户后再删。
 - `archive`：收课暂存里 Learning Record 超过 2 条（`--keep`）时，把更早的整条原样挪进 `wiki/courses/<slug>/records/YYYY-MM.md`（按记录日期的月份；暂存里没有就从库里复制进来或新建），并在节首写好「- 归档：…· 完成：…」行（完成 id 由脚本从归档全文汇总、去重）。记录里的「完成：」行只写在行首、单独一行。不要手写脚本搬记录、不要手改归档行。
 - `brief`：开课取信息，只读（不建暂存、不提交、不改任何文件）。`--json` 返回 `{ brief, briefError? }`，与 `shift` 返回的 brief 同形；`--lesson <id>` 点名那节作为 `brief.lesson`，讲课清单与课后读候选按它取；编号不存在报错并列出还没学的编号，已学过的也允许（`brief.lesson.done: true`）。
 - `shift`：只在用户明确说要把没学的往后推时用。stage 课程页 → 在暂存副本上跑顺延（算法同 `course-schedule.mjs shift`，`--end` 不给就用排期标记里的 `end=`）→ 校验 → 提交，jj 记「顺延 <slug> <日期>」。没有要顺延的就删掉暂存、什么都不提交。校验不过也删掉暂存再报错。
-- `end`：写一条下课记录骨架，课次取 `defaultLesson`；`--lesson <id>` 点名写哪节，编号不存在报错、什么都不写。
+- `end`：写一条下课记录骨架，课次取 `defaultLesson`；写骨架后按收课归档规则把 `Learning Record` 只留最近 2 条（更早的整条原样挪进 `records/YYYY-MM.md` 并写归档行），再照常校验提交；`--lesson <id>` 点名写哪节，编号不存在报错、什么都不写。
 - `snapshot`：收课第 7 步截图。报告 JSON（`render-snapshot` 的输入）先写进暂存目录，文件名用点开头（如 `.snapshot.json`，点开头文件不进收课清单）；`<PNG相对路径>` 必须是 `wiki/courses/<slug>/snapshots/*.png`。在沙盒外跑 `render-snapshot.mjs`（bash 沙盒里起不了 Chrome），成功输出 `{ snapshot: <PNG相对路径> }`；失败退出非 0、中文报原因，暂存里不留半张图。截图之后照常 `check` / `commit`，PNG 作为新文件随提交进库。
 - `recover`：发现残留提交日志就补完；每个命令开头都自动跑一次，可重复跑（已 rename 的跳过）。
 
@@ -48,7 +48,7 @@ node course-close.mjs snapshot <暂存目录> <报告相对路径> <PNG相对路
 ## 校验规则（check 与 commit 都跑）
 
 1. 归属：路径须是 `wiki/courses/<slug>.md`、`wiki/courses/<slug>/**`、`wiki/index.md`、`wiki/log.md`，或本科目概念/卡片目录（`wiki/knowledge/{concepts,flashcards}/<科目>/`）。计划暂存（`kind: plan`）的归属只有 `wiki/courses/<slug>.md`、`wiki/courses/<slug>/`、`wiki/index.md`、`wiki/log.md`、`wiki/subjects/<科目>.md`——总控不写知识页。带 `..`、绝对路径、大小写变体的写法一律不算本课。
-2. 课程页：`course-parse` 能解析且有标记；「完成：」课次都在排期表；≤ 200 行（`## 课后读` 不算）。
+2. 课程页：`course-parse` 能解析且有标记；「完成：」课次都在排期表。
 3. 只追加：`log.md` 以基线全文开头；`index.md` 不能删条目和标题，条目后面的说明可以改（日期、课次数写错了就改对）。
 4. 冲突：基线文件在库里的 sha256 未变；新文件在库里仍不存在。
 5. 概念页：新增的 `concepts/` 下 .md 有 frontmatter 且含 `sources:`。

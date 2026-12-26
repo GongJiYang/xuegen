@@ -18,6 +18,7 @@ import {
   checkOutlineLine,
   checkSelfReport,
   checkSubjectPreference,
+  coursePageLineCount,
   isOwned,
   isSafeRelPath,
   ownedPrefixes,
@@ -231,11 +232,12 @@ test("checkNoDeletedLines：带别名或锚点的链接按 target 比", () => {
   assert.equal(checkNoDeletedLines("- [[courses/ctm#x]]\n", "- [[courses/ctm|CTM]]\n"), null);
 });
 
-test("checkCoursePage：合法通过；缺标记、超 200 行、完成 id 不在排期、排期表坏掉都报", () => {
+test("checkCoursePage：合法通过；缺标记、超过 200 行不拦、完成 id 不在排期、排期表坏掉都报", () => {
   assert.deepEqual(checkCoursePage(coursePage(), "epp"), []);
   assert.match(checkCoursePage(coursePage().replace("<!-- xuegen:course-state -->", "---\n---"), "epp").join("\n"), /标记/);
   const tooLong = `${coursePage()}\n${"## 附注\n\n".repeat(120)}`;
-  assert.match(checkCoursePage(tooLong, "epp").join("\n"), /超过 200 行上限/);
+  assert.deepEqual(checkCoursePage(tooLong, "epp"), []);
+  assert.ok(coursePageLineCount(tooLong) > 200);
   assert.match(checkCoursePage(withCloseRecord(coursePage(), "D9"), "epp").join("\n"), /不在排期表：D9/);
   const brokenSchedule = coursePage().replace("<!-- xuegen:schedule:end -->", "");
   assert.match(checkCoursePage(brokenSchedule, "epp").join("\n"), /排期表无法解析/);
@@ -254,8 +256,10 @@ test("checkCoursePage：`## 课后读` 一节不算行数上限", () => {
   const after = ["## 课后读", "", ...Array.from({ length: 7 }, (_, i) => `- [ ] §${i + 1} · pp.${i + 1} · epp · 2026-11-10`), ""];
   const withAfter = grow(base, 199).replace("## Relationships", `${after.join("\n")}\n## Relationships`);
   assert.equal(withAfter.split("\n").length, 209, "199 行正文 + 10 行「课后读」");
+  assert.equal(coursePageLineCount(withAfter), 199);
   assert.deepEqual(checkCoursePage(withAfter, "epp"), [], "课后读不算行数：199 行正文通过");
-  assert.match(checkCoursePage(grow(base, 201), "epp").join("\n"), /超过 200 行上限/);
+  assert.equal(coursePageLineCount(grow(base, 201)), 201);
+  assert.deepEqual(checkCoursePage(grow(base, 201), "epp"), [], "超过 200 行不再拦");
 });
 
 test("checkCoursePage：`完成：` 里的周核实Wn 不是课次，不算「不在排期表」", () => {

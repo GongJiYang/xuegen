@@ -4,7 +4,8 @@ import { findCycle, loadCourses, loadElasticCycles } from "../../cycle-plan/cycl
 import { VERIFY_ID_RE } from "../course-schedule.mjs";
 import { readLearning } from "../../reading/learning.mjs";
 import { localDate } from "./durable.mjs";
-import { addedCompletedIds, afterSectionRows, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
+import { addedCompletedIds, afterSectionRows, COURSE_PAGE_MAX_LINES, coursePageLineCount, recordBlocks, RECORD_HEADING_RE } from "./rules.mjs";
+import { KEEP_RECORDS } from "./archive.mjs";
 
 export const AFTER_READ_WARNING = "主课收课还没写课后读：用 course_close after-read 写进课程页";
 export const ARCHIVE_WARNING = "学习记录超过 2 条：先用 course_close archive 归档";
@@ -37,7 +38,15 @@ export function closeWarnings({ isMain, book, baseCourseText, courseText, learni
     courseText === null
       ? 0
       : recordBlocks(courseText).filter((block) => RECORD_HEADING_RE.test(block.heading)).length;
-  if (records > 2) warnings.push(ARCHIVE_WARNING);
+  if (records > KEEP_RECORDS) warnings.push(ARCHIVE_WARNING);
+  if (courseText !== null) {
+    const counted = coursePageLineCount(courseText);
+    if (counted > COURSE_PAGE_MAX_LINES) {
+      warnings.push(
+        `课程页 ${counted} 行，超过 ${COURSE_PAGE_MAX_LINES} 行：旧记录归档过就不用再处理，照常提交；不要为了凑行数删内容`,
+      );
+    }
+  }
   return warnings;
 }
 

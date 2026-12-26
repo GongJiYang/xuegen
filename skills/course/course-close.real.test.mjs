@@ -493,7 +493,7 @@ function countedLines(text) {
   return lines.length - (end - start);
 }
 
-test("真实库副本：课程页行数表；超过 200 行的页面 stage → check 会被拒", { skip: SKIP }, async (t) => {
+test("真实库副本：课程页行数表；超过 200 行的页面 stage → check 仍通过并带行数提醒", { skip: SKIP }, async (t) => {
   const LIMIT = 200; // 与 close/rules.mjs 的 COURSE_PAGE_MAX_LINES 一致
   const rows = courseFiles().map((name) => {
     const text = readFileSync(join(SRC_COURSES, name), "utf8");
@@ -509,22 +509,20 @@ test("真实库副本：课程页行数表；超过 200 行的页面 stage → c
 
   const fixture = await cloneVault();
   try {
-    // 真有超过上限的页面：原样 stage → check，看它会不会被拒。
-    const rejected = [];
+    const accepted = [];
     for (const row of over) {
       const { staging } = await cliJson(fixture, ["stage", fixture.vault, row.slug, "--workspace", fixture.ws]);
       const result = await cliJsonAny(fixture, ["check", staging]);
-      const hit = (result.problems ?? []).some((problem) => /超过 200 行上限/.test(problem.detail));
-      rejected.push({ slug: row.slug, lines: row.lines, ok: result.ok === true, hit });
+      const warned = (result.warnings ?? []).some((warning) => /超过 200 行/.test(warning));
+      accepted.push({ slug: row.slug, lines: row.lines, ok: result.ok === true, warned });
       await cli(fixture, ["abort", staging]);
     }
     assert.deepEqual(
-      rejected.filter((entry) => entry.ok || !entry.hit),
+      accepted.filter((entry) => !entry.ok || !entry.warned),
       [],
-      `超过 200 行的真实课程页没有被 200 行规则挡住（说明规则或量法不一致）：${JSON.stringify(rejected)}`,
+      `超过 200 行的真实课程页应仍通过 check 并带行数提醒：${JSON.stringify(accepted)}`,
     );
 
-    // 眼下没有超限的页面：把最长的一页在暂存里加行顶到 201 行，确认规则确实拦收课。
     if (over.length === 0) {
       const longest = [...rows].sort((a, b) => b.lines - a.lines)[0];
       const { staging } = await cliJson(fixture, ["stage", fixture.vault, longest.slug, "--workspace", fixture.ws]);
@@ -535,13 +533,13 @@ test("真实库副本：课程页行数表；超过 200 行的页面 stage → c
       const grown = countedLines(await readFile(stagedPage, "utf8"));
       assert.ok(grown > LIMIT, `加行后应超过 ${LIMIT} 行（实际 ${grown}）`);
       const checked = await cliJsonAny(fixture, ["check", staging]);
-      assert.equal(checked.ok, false, "超过 200 行的暂存课程页应被 check 拒绝");
+      assert.equal(checked.ok, true, `超过 200 行的暂存课程页应仍通过 check：${JSON.stringify(checked.problems)}`);
       assert.ok(
-        checked.problems.some((problem) => /超过 200 行上限/.test(problem.detail)),
-        `应报「超过 200 行上限」：${JSON.stringify(checked.problems)}`,
+        (checked.warnings ?? []).some((warning) => /超过 200 行/.test(warning)),
+        `应带行数提醒：${JSON.stringify(checked.warnings)}`,
       );
       t.diagnostic(
-        `${longest.slug} 从 ${longest.lines} 行加到 ${grown} 行即被拒：再写 ${LIMIT - longest.lines + 1} 行记录就收不了课`,
+        `${longest.slug} 从 ${longest.lines} 行加到 ${grown} 行只提醒不拦：提醒 ${checked.warnings.join("；")}`,
       );
       await cli(fixture, ["abort", staging]);
     }

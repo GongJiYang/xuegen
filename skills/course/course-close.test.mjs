@@ -12,6 +12,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { parseDiffEntries, withWritable } from "./course-close.mjs";
+import { addDays, completedIds, partialLessonIds } from "./course-schedule.mjs";
+import { insertRecord } from "./close/end.mjs";
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -401,7 +403,7 @@ test("冲突：暂存里新加的文件库里已经有了 → 提示先 add", as
   }
 });
 
-test("课程页：完成 id 不在排期、超过 200 行、新增概念页缺 sources 分别被拒", async () => {
+test("课程页：完成 id 不在排期、新增概念页缺 sources 被拒；超过 200 行只提醒不拦", async () => {
   const fixture = await makeVault();
   try {
     const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
@@ -411,8 +413,9 @@ test("课程页：完成 id 不在排期、超过 200 行、新增概念页缺 s
     assert.match(badId.problems[0].detail, /不在排期表：D9/);
 
     await writeFile(join(staging, "wiki", "courses", "epp.md"), `${coursePage()}\n${"## 附注\n\n".repeat(120)}`);
-    const tooLong = JSON.parse((await cli(["check", staging, "--json"], { expectFail: true })).stdout);
-    assert.match(tooLong.problems.map((p) => p.detail).join("\n"), /超过 200 行上限/);
+    const tooLong = await cliJson(["check", staging]);
+    assert.equal(tooLong.ok, true, JSON.stringify(tooLong.problems));
+    assert.ok(tooLong.warnings.some((warning) => /超过 200 行/.test(warning)), JSON.stringify(tooLong.warnings));
 
     await writeFile(join(staging, "wiki", "courses", "epp.md"), withCloseRecord(coursePage()));
     const rel = "wiki/knowledge/concepts/discrete-math/no-sources.md";
@@ -421,6 +424,24 @@ test("课程页：完成 id 不在排期、超过 200 行、新增概念页缺 s
     const noSources = JSON.parse((await cli(["check", staging, "--json"], { expectFail: true })).stdout);
     assert.deepEqual(noSources.problems.map((p) => [p.path, p.kind]), [[rel, "concept-page"]]);
     assert.match(noSources.problems[0].detail, /sources/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("超过 200 行同时「完成：」写了排期外的课次 → 照样被拒，只报课次这一条", async () => {
+  const fixture = await makeVault();
+  try {
+    const { staging } = await cliJson(["stage", fixture.vault, "epp", "--workspace", fixture.ws]);
+    const longPage = `${withCloseRecord(coursePage(), "D9")}\n${"## 附注\n\n".repeat(120)}`;
+    await writeFile(join(staging, "wiki", "courses", "epp.md"), longPage);
+    const failed = await cli(["check", staging, "--json"], { expectFail: true });
+    assert.equal(failed.code, 1);
+    const parsed = JSON.parse(failed.stdout);
+    assert.equal(parsed.ok, false);
+    assert.equal(parsed.problems.length, 1, JSON.stringify(parsed.problems));
+    assert.match(parsed.problems[0].detail, /不在排期表：D9/);
+    assert.ok(parsed.warnings.some((warning) => /超过 200 行/.test(warning)));
   } finally {
     await cleanup(fixture);
   }
@@ -1739,6 +1760,41 @@ jjTest("jj：compact --keep-dates → {compacted:false}（日期不动不写）�
   }
 });
 
+test("compact：课程页超过 200 行也能排紧并提交", async () => {
+  const fixture = await makeCompactVault();
+  try {
+    await chmod(fixture.page, 0o644);
+    await writeFile(fixture.page, `${compactPage()}\n${"<!-- 填充 -->\n".repeat(180)}`);
+    await chmod(fixture.page, 0o444);
+    const result = await cliJson(
+      ["compact", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-10"],
+    );
+    assert.equal(result.compacted, true);
+    assert.equal(result.committed, true);
+    assert.ok((await readFile(fixture.page, "utf8")).split("\n").length > 200);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("计划暂存：课程页超过 200 行也能通过 check 并提交", async () => {
+  const fixture = await makeVault();
+  try {
+    const { staging } = await cliJson(["stage", fixture.vault, "epp", "--kind", "plan", "--workspace", fixture.ws]);
+    await writeFile(
+      join(staging, "wiki", "courses", "epp.md"),
+      `${coursePage()}\n${"## 附注\n\n".repeat(120)}`,
+    );
+    const checked = await cliJson(["check", staging]);
+    assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+    assert.deepEqual(checked.warnings, []);
+    const committed = await cliJson(["commit", staging]);
+    assert.equal(committed.committed, true);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
 test("shift：--today / --end 不是 YYYY-MM-DD → 非 0 退出、中文报错、不建暂存", async () => {
   const fixture = await makeShiftVault();
   try {
@@ -1891,6 +1947,225 @@ async function makeEndVault(options) {
   await chmod(fixture.page, 0o444);
   return fixture;
 }
+
+const END_L_ROWS = [
+  { id: "L1", date: "2026-11-09", content: "第 1 课" },
+  { id: "L2", date: "2026-11-10", content: "第 2 课" },
+  { id: "L3", date: "2026-11-11", content: "第 3 课" },
+  { id: "L4", date: "2026-11-12", content: "第 4 课" },
+];
+const END_OLDEST = "### 2026-11-09-01\n\n- 讲了 §1.1。\n- 完成：L1";
+const END_NEWER = "### 2026-11-10-01\n\n- 讲了 §1.2。\n- 完成：L2";
+const END_TWO_RECORDS = `${END_OLDEST}\n\n${END_NEWER}\n\n`;
+const END_BODY = "- 课次：L3（第 3 课）。21:30 下课；完成判断、小结、仍待验证由学根补写。";
+
+function padCourseLines(text, target) {
+  const lines = text.split("\n");
+  const need = target - lines.length;
+  assert.ok(need >= 0, `课程页已经 ${lines.length} 行，超过目标 ${target}`);
+  const at = lines.indexOf("## Relationships");
+  lines.splice(at, 0, ...Array.from({ length: need }, (_, i) => `<!-- 填充 ${i + 1} -->`));
+  return lines.join("\n");
+}
+
+async function setEndPage(fixture, text) {
+  await chmod(fixture.page, 0o644);
+  await writeFile(fixture.page, text);
+  await chmod(fixture.page, 0o444);
+}
+
+test("end 归档：已有 2 条记录、页面正好 200 行 → 下课成功，最旧记录原样进 records，页面剩骨架和较新那条", async () => {
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record: END_TWO_RECORDS });
+  try {
+    await setEndPage(fixture, padCourseLines(endPage({ rows: END_L_ROWS, record: END_TWO_RECORDS }), 200));
+    const result = await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+    ]);
+    assert.equal(result.ok, true);
+    const after = await readFile(fixture.page, "utf8");
+    assert.ok(after.includes(result.heading));
+    assert.ok(after.includes(END_NEWER), "较新的旧记录还在课程页");
+    assert.ok(!after.includes("### 2026-11-09-01"), "最旧那条已挪走");
+    const nov = await readFile(join(fixture.vault, "wiki", "courses", "epp", "records", "2026-11.md"), "utf8");
+    assert.ok(nov.includes(`${END_OLDEST}\n\n`), "最旧那条原文一字不差进 records");
+    assert.match(after, /- 归档：2026 年 11 月的收课记录见 \[\[courses\/epp\/records\/2026-11\]\] · 完成：L1/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end 归档：被归档记录的「完成：」不丢，completedIds 前后完全相同", async () => {
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record: END_TWO_RECORDS });
+  try {
+    const recordsDir = join(fixture.vault, "wiki", "courses", "epp", "records");
+    const before = [...completedIds(await readFile(fixture.page, "utf8"), { recordsDir })].sort();
+    await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+    ]);
+    const after = [...completedIds(await readFile(fixture.page, "utf8"), { recordsDir })].sort();
+    assert.deepEqual(after, before);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end 归档：被归档的是「讲了一半」的记录 → 下课前后 partialLessonIds 仍认得这一节（刚下课那节除外）", async () => {
+  const partialOldest = "### 2026-11-09-01（收课：L1 · 讲了一半）\n\n- 讲了开头，没写完。";
+  const newer = "### 2026-11-10-01（收课：L2）\n\n- 完成：L2";
+  const record = `${partialOldest}\n\n${newer}\n\n`;
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record });
+  try {
+    const recordsDir = join(fixture.vault, "wiki", "courses", "epp", "records");
+    const before = [...partialLessonIds(await readFile(fixture.page, "utf8"), { recordsDir })].sort();
+    assert.deepEqual(before, ["L1"]);
+    const result = await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+    ]);
+    assert.deepEqual(result.lesson, { id: "L3", content: "第 3 课" });
+    const after = [...partialLessonIds(await readFile(fixture.page, "utf8"), { recordsDir })]
+      .filter((id) => id !== result.lesson.id)
+      .sort();
+    assert.deepEqual(after, before);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end 归档：库里已有当月 records 文件和归档行 → 接在后面，原内容不丢", async () => {
+  const today = localDate();
+  const month = today.slice(0, 7);
+  const [year, monthNum] = month.split("-");
+  const oldArchived = `### ${month}-01-01\n\n- 旧记录一。\n- 完成：L1`;
+  const oldKept = `### ${month}-02-01\n\n- 旧记录二。\n- 完成：L2`;
+  const existing = `# 离散数学（Epp）学习计划 · ${year} 年 ${Number(monthNum)} 月收课记录\n\n> 由课程页 [[courses/epp]] 归档，原文不改。\n\n### ${month}-01-00\n\n- 原有归档内容。\n`;
+  const preamble = `- 归档：${year} 年 ${Number(monthNum)} 月的收课记录见 [[courses/epp/records/${month}]] · 完成：L1\n\n`;
+  const page = endPage({ rows: END_L_ROWS, record: `${oldArchived}\n\n${oldKept}\n\n` }).replace(
+    "## Learning Record\n\n",
+    `## Learning Record\n\n${preamble}`,
+  );
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record: `${oldArchived}\n\n${oldKept}\n\n` });
+  try {
+    const recordsDir = join(fixture.vault, "wiki", "courses", "epp", "records");
+    await writeFile(join(recordsDir, `${month}.md`), existing);
+    await setEndPage(fixture, page);
+    await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", today, "--time", "21:30", "--lesson", "L3",
+    ]);
+    const records = await readFile(join(recordsDir, `${month}.md`), "utf8");
+    assert.ok(records.startsWith(existing), "原有内容不丢");
+    assert.ok(records.endsWith(`${oldArchived}\n\n`), "新归档接在后面");
+    const after = await readFile(fixture.page, "utf8");
+    assert.equal((after.match(/- 归档：/g) ?? []).length, 1, "归档行仍只有一行");
+    assert.match(after, /- 归档：.*· 完成：L1/);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end 归档：旧记录在更早月份、那个月 records 文件库里已有 → 接上不报冲突", async () => {
+  const oldArchived = "### 2026-10-20-01\n\n- 旧记录。\n- 完成：L1";
+  const oldKept = "### 2026-11-10-01\n\n- 较新记录。\n- 完成：L2";
+  const existing = "# 离散数学（Epp）学习计划 · 2026 年 10 月收课记录\n\n> 由课程页 [[courses/epp]] 归档，原文不改。\n\n### 2026-10-19-01\n\n- 原有十月归档。\n";
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record: `${oldArchived}\n\n${oldKept}\n\n` });
+  try {
+    const recordsDir = join(fixture.vault, "wiki", "courses", "epp", "records");
+    await writeFile(join(recordsDir, "2026-10.md"), existing);
+    const result = await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+    ]);
+    assert.equal(result.ok, true);
+    const oct = await readFile(join(recordsDir, "2026-10.md"), "utf8");
+    assert.ok(oct.startsWith(existing), "原有十月内容不丢");
+    assert.ok(oct.endsWith(`${oldArchived}\n\n`), "新归档接在后面");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end：排期表很长，归档后仍超过 200 行 → 仍成功并已提交", async () => {
+  const rows = Array.from({ length: 180 }, (_, i) => ({
+    id: `L${i + 1}`,
+    date: addDays("2026-11-01", i),
+    content: `第 ${i + 1} 课`,
+  }));
+  const record = "### 2026-11-01-01\n\n- 讲了 §1.1。\n- 完成：L1\n\n### 2026-11-02-01\n\n- 讲了 §1.2。\n- 完成：L2\n\n";
+  const fixture = await makeEndVault({ rows, record });
+  try {
+    const result = await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-03", "--time", "21:30", "--lesson", "L3",
+    ]);
+    assert.equal(result.ok, true);
+    const after = await readFile(fixture.page, "utf8");
+    assert.ok(after.includes(result.heading));
+    assert.ok(!after.includes("### 2026-11-01-01"), "旧记录已归档");
+    assert.ok(after.split("\n").length > 200, `归档后仍应超过 200 行（实际 ${after.split("\n").length}）`);
+    const entries = await closeEntries(fixture.ws);
+    assert.equal(entries.length, 1);
+    assert.ok(existsSync(join(fixture.ws, ".close", entries[0], "committed")), "已提交");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("end：只有 0 条或 1 条旧记录 → 不产生 records 文件，课程页结果和现在一样", async () => {
+  for (const record of ["", `${END_OLDEST}\n\n`]) {
+    const fixture = await makeEndVault({ rows: END_L_ROWS, record });
+    try {
+      const before = await readFile(fixture.page, "utf8");
+      const result = await cliJson([
+        "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+      ]);
+      assert.equal(result.ok, true);
+      const after = await readFile(fixture.page, "utf8");
+      assert.equal(after, insertRecord(before, result.heading, END_BODY), "课程页只有插入的骨架，没有归档改动");
+      assert.ok(!after.includes("- 归档："));
+      assert.deepEqual(await readdir(join(fixture.vault, "wiki", "courses", "epp", "records")), []);
+    } finally {
+      await cleanup(fixture);
+    }
+  }
+});
+
+jjTest("jj：归档过的下课再 undo → 课程页和 records 都回到下课前，原来没有 records 文件撤销后也没有", async () => {
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record: END_TWO_RECORDS });
+  try {
+    const { env } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    const recordRel = "wiki/courses/epp/records/2026-11.md";
+    await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+    ], { env });
+    assert.ok(existsSync(join(fixture.vault, recordRel)));
+    const undone = await cliJson(["undo", fixture.vault, "epp", "--workspace", fixture.ws], { env });
+    assert.equal(await readFile(fixture.page, "utf8"), before);
+    assert.equal(existsSync(join(fixture.vault, recordRel)), false, "原来没有的 records 文件撤销后也没有");
+    assert.ok(undone.restoreFiles.includes(recordRel));
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+jjTest("jj：归档过的下课再 undo → 库里已有的 records 文件也回到下课前", async () => {
+  const oldArchived = "### 2026-10-20-01\n\n- 旧记录。\n- 完成：L1";
+  const oldKept = "### 2026-11-10-01\n\n- 较新记录。\n- 完成：L2";
+  const existing = "# 离散数学（Epp）学习计划 · 2026 年 10 月收课记录\n\n> 由课程页 [[courses/epp]] 归档，原文不改。\n\n### 2026-10-19-01\n\n- 原有十月归档。\n";
+  const fixture = await makeEndVault({ rows: END_L_ROWS, record: `${oldArchived}\n\n${oldKept}\n\n` });
+  try {
+    const recordsDir = join(fixture.vault, "wiki", "courses", "epp", "records");
+    await writeFile(join(recordsDir, "2026-10.md"), existing);
+    const { env } = await initJj(fixture.vault, fixture.root);
+    const before = await readFile(fixture.page, "utf8");
+    await cliJson([
+      "end", fixture.vault, "epp", "--workspace", fixture.ws, "--today", "2026-11-11", "--time", "21:30", "--lesson", "L3",
+    ], { env });
+    assert.notEqual(await readFile(join(recordsDir, "2026-10.md"), "utf8"), existing);
+    await cliJson(["undo", fixture.vault, "epp", "--workspace", fixture.ws], { env });
+    assert.equal(await readFile(fixture.page, "utf8"), before);
+    assert.equal(await readFile(join(recordsDir, "2026-10.md"), "utf8"), existing);
+  } finally {
+    await cleanup(fixture);
+  }
+});
 
 jjTest("jj：end 今天有课次 → 骨架插在第一条记录前、jj 记「下课」、勾与排期一个都没动", async () => {
   const fixture = await makeEndVault();

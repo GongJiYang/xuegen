@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { archiveRecords } from "./archive.mjs";
+import { completedIds } from "../course-schedule.mjs";
 
 const run = promisify(execFile);
 const CLOSE = join(dirname(fileURLToPath(import.meta.url)), "..", "course-close.mjs");
@@ -56,6 +57,14 @@ async function put(fixture, text) {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, text);
   return file;
+}
+
+async function stageRecords(fixture, recordFiles) {
+  for (const [name, body] of Object.entries(recordFiles)) {
+    const file = join(fixture.staging, "wiki", "courses", "epp", "records", name);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, body);
+  }
 }
 
 function runArchive(fixture, keep = 2) {
@@ -197,6 +206,118 @@ const L_SCHEDULE = `<!-- xuegen:schedule:start rest=sun -->
 | L5 | 2026-11-14 | 第 5 课 | — | — |
 | 机动 | 2026-11-17 | 机动：补进度 | — | — |
 <!-- xuegen:schedule:end -->`;
+
+test("归档行两个月合写一行 → 拆成两行、链接都在、id 各归各月，completedIds 前后相同", async () => {
+  const f = await makeVault();
+  try {
+    const recordFiles = {
+      "2026-11.md": "# 11 月\n\n### 2026-11-01-01\n\n- 完成：L1\n",
+      "2026-12.md": "# 12 月\n\n### 2026-12-01-00\n\n- 完成：L3\n",
+    };
+    await stageRecords(f, recordFiles);
+    const preamble = "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 2026 年 12 月见 [[courses/epp/records/2026-12]]（L4 已移入）· 完成：L1、L3\n\n";
+    const records = [
+      block("2026-12-02-01", "L4"),
+      block("2026-12-10-01", "L5"),
+      block("2026-12-15-01", "L1"),
+    ];
+    const beforePage = coursePage({ preamble, records, schedule: L_SCHEDULE });
+    await put(f, beforePage);
+    const recordsDir = join(f.staging, "wiki", "courses", "epp", "records");
+    const before = [...completedIds(beforePage, { recordsDir })].sort();
+    runArchive(f);
+    const page = await staged(f, "wiki/courses/epp.md");
+    const archiveLines = page.split("\n").filter((line) => line.startsWith("- 归档："));
+    assert.deepEqual(archiveLines, [
+      "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 完成：L1",
+      "- 归档：2026 年 12 月的收课记录见 [[courses/epp/records/2026-12]] · 完成：L3、L4",
+    ]);
+    assert.ok(!page.includes("2026 年 12 月见"), "旧的合并行已拆开");
+    const after = [...completedIds(page, { recordsDir })].sort();
+    assert.deepEqual(after, before);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("归档行里某个 id 所有 records 文件里都没有 → 兜底保留在这行最后一个月", async () => {
+  const f = await makeVault();
+  try {
+    await stageRecords(f, {
+      "2026-11.md": "# 11 月\n\n### 2026-11-01-01\n\n- 完成：L1\n",
+      "2026-12.md": "# 12 月\n\n### 2026-12-01-00\n\n- 完成：L4\n",
+    });
+    const preamble = "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 2026 年 12 月见 [[courses/epp/records/2026-12]] · 完成：L1、L4、L3\n\n";
+    const records = [
+      block("2026-11-02-01", "L2"),
+      block("2026-12-10-01", "L5"),
+      block("2026-12-15-01", "L1"),
+    ];
+    await put(f, coursePage({ preamble, records, schedule: L_SCHEDULE }));
+    runArchive(f);
+    const page = await staged(f, "wiki/courses/epp.md");
+    const archiveLines = page.split("\n").filter((line) => line.startsWith("- 归档："));
+    assert.deepEqual(archiveLines, [
+      "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 完成：L1、L2",
+      "- 归档：2026 年 12 月的收课记录见 [[courses/epp/records/2026-12]] · 完成：L4、L3",
+    ]);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("归档行链着的某个月 records 文件不存在 → 链接和 id 都保留", async () => {
+  const f = await makeVault();
+  try {
+    await stageRecords(f, {
+      "2026-12.md": "# 12 月\n\n### 2026-12-01-00\n\n- 完成：L3\n",
+    });
+    const preamble = "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 2026 年 12 月见 [[courses/epp/records/2026-12]] · 完成：L1、L3\n\n";
+    const records = [
+      block("2026-12-02-01", "L4"),
+      block("2026-12-10-01", "L5"),
+      block("2026-12-15-01", "L1"),
+    ];
+    await put(f, coursePage({ preamble, records, schedule: L_SCHEDULE }));
+    runArchive(f);
+    const page = await staged(f, "wiki/courses/epp.md");
+    const archiveLines = page.split("\n").filter((line) => line.startsWith("- 归档："));
+    assert.deepEqual(archiveLines, [
+      "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 完成：",
+      "- 归档：2026 年 12 月的收课记录见 [[courses/epp/records/2026-12]] · 完成：L3、L4、L1",
+    ]);
+  } finally {
+    await cleanup(f);
+  }
+});
+
+test("归档行重写前后 completedIds 完全相同", async () => {
+  const f = await makeVault();
+  try {
+    await stageRecords(f, {
+      "2026-11.md": "# 11 月\n\n### 2026-11-01-01\n\n- 完成：L1\n",
+      "2026-12.md": "# 12 月\n\n### 2026-12-01-00\n\n- 完成：L3\n",
+    });
+    const preamble = "- 归档：2026 年 11 月的收课记录见 [[courses/epp/records/2026-11]] · 2026 年 12 月见 [[courses/epp/records/2026-12]] · 完成：L1、L3、L5\n\n";
+    const records = [
+      block("2026-12-02-01", "L4"),
+      block("2026-12-10-01", "L2"),
+      block("2026-12-15-01", "L1"),
+    ];
+    const beforePage = coursePage({ preamble, records, schedule: L_SCHEDULE });
+    await put(f, beforePage);
+    const recordsDir = join(f.staging, "wiki", "courses", "epp", "records");
+    const before = [...completedIds(beforePage, { recordsDir })].sort();
+    runArchive(f);
+    const page = await staged(f, "wiki/courses/epp.md");
+    const after = [...completedIds(page, { recordsDir })].sort();
+    assert.deepEqual(after, before);
+    assert.ok(page.includes("· 完成：L1\n- 归档："), "11 月的完成 id 留在 11 月那行");
+    assert.match(page, /2026 年 12 月的收课记录见 \[\[courses\/epp\/records\/2026-12\]\] · 完成：L3、L4、L5/);
+  } finally {
+    await cleanup(f);
+  }
+});
 
 test("doneIds 以排期表的 id 为准：L 编号、带括号或加粗的完成行、表外的名字都不写进归档行", async () => {
   const f = await makeVault();
