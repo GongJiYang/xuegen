@@ -64,7 +64,7 @@ order: 40
 
 **在哪、怎么用**：课程会话输入框第二排、`＋` 右边的主按钮「下课」（`endStrings.end`，悬停 `endHint`）；点它旁边的 ▾ 只有「只总结（不下课）」（`endStrings.onlySummary`）、「只制卡」（`onlyCards`）和手动收课三项（「收课」`strings.lesson.closePlain`、「收课，不写概念页」`closeNoWiki`、「不记录，直接结束」`closeNoRecord`）。也可以对学根说「今天学到这里」（`strings.topBar.todayDone`，⌘E 同效，快捷键在 `bear/shell.tsx:158-161`）。学根随后调 `course_close` 工具。
 
-**点「下课」会怎样**：界面先用脚本写好一条学习记录骨架（`### <日期>-NN（下课：D5 · 小结待写）`）并让 jj 记一笔「下课」，马上把带 `⟦xuegen:close-finish⟧` 的一句发给学根。学根在后台照 course 技能「下课之后」补完：按证据决定勾不勾（完成条件没满足就不勾，记录里写清还差什么）、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」规则，只列不写）。补完在后台做，可以直接切去别的会话，切会话不打断。对话里留一张「下课了 · D5」卡（`bear/end-card.tsx`、`core/chat/end-results.ts`）：已记下的时间、下一节，以及学根补完没有；等你回答时卡上写「等你点头」，真写完才写「补完了」。
+**点「下课」会怎样**：界面先用脚本写好一条学习记录骨架（`### <日期>-NN（下课：D5 · 小结待写）`）并让 jj 记一笔「下课」，马上把带 `⟦xuegen:close-finish⟧` 的一句发给学根。学根在后台照 course 技能「下课之后」补完：按证据决定勾不勾（完成条件没满足就不勾，记录里写清还差什么）、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」规则，只列不写）。补完在后台做，可以直接切去别的会话，切会话不打断。对话里留一张「下课了 · D5」卡（`bear/end-card.tsx`、`core/chat/end-results.ts`）：已记下的时间、下一节，以及学根补完没有；等你回答时卡上写「等你点头」，真写完才写「补完了」。在画布里上课时，学根补完的汇报和「接着学 D6 →」按钮都在这张卡上。
 
 **会发生什么**：学根先 `stage` 开暂存（正式库一个字不动），在暂存里改这次要改的全部内容，再 `check`，通过后 `commit` 一次提交并上锁。可能改到的库内文件：课程页 `wiki/courses/<slug>.md`（`Learning Record` 的 `完成：` 行与记录正文、非课次任务的勾、`Next Session`）；旧记录归档 `wiki/courses/<slug>/records/YYYY-MM.md`；概念页 `wiki/knowledge/concepts/<科目>/`；索引 `wiki/index.md`；日志 `wiki/log.md`；收课截图 `wiki/courses/<slug>/snapshots/`；主课的课后读写进课程页 `wiki/courses/<slug>.md` 的「## 课后读」；科目页 `wiki/subjects/<科目>.md` 的「## 领域小结」；提交时自动重画 `wiki/_generated/courses.md` / `.html` 看板，库里有书房时同时重画书房索引 `wiki/shelf/index.md`。这一串会调模型；正常一次收课会写库（重复收课没有新内容时除外）。
 

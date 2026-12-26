@@ -41,6 +41,19 @@ export function closeCount(messages: readonly ChatMessage[], busy = false): numb
   return count;
 }
 
+export function aheadText(id: string): string {
+  return withActionMarker(compactStrings.aheadPrompt(id), "ahead");
+}
+
+export function aheadAction(id: string): LessonAction {
+  return {
+    label: compactStrings.ahead(id),
+    hint: compactStrings.aheadHint,
+    text: aheadText(id),
+    options: [],
+  };
+}
+
 /** The buttons a course session shows beside the composer (none outside a course). */
 export function lessonActions(
   activeCourse: string | null,
@@ -68,17 +81,7 @@ export function lessonActions(
   const wrap = closeIndex === -1 ? null : wrapUpOf(messages, closeIndex, busy);
   const closed = wrap !== null && wrap.end === messages.length - 1;
   if (closed && wrap !== null && closeAction !== null) {
-    const ahead: LessonAction[] =
-      next === null || wrap.phase !== "done"
-        ? []
-        : [
-            {
-              label: compactStrings.ahead(next),
-              hint: compactStrings.aheadHint,
-              text: withActionMarker(compactStrings.aheadPrompt(next), "ahead"),
-              options: [],
-            },
-          ];
+    const ahead: LessonAction[] = next === null || wrap.phase !== "done" ? [] : [aheadAction(next)];
     return [
       ...ahead,
       {

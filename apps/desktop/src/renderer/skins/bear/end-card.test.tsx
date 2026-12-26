@@ -12,10 +12,13 @@ import { endArticle } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
+import { lessonActions } from "../../core/chat/lesson-actions.js";
 import { endStrings } from "../../core/chat/end-strings.js";
 import { forgetEnds, rememberEnd } from "../../core/chat/end-results.js";
 import { NextLessonContext, type NextLesson } from "../../core/course-compact/next-lesson-context.js";
 import { strings } from "../../core/strings.js";
+import { compactStrings } from "../../core/course-compact/strings.js";
+import { CanvasEndContext } from "./canvas-end-context.js";
 import { EndCard } from "./end-card.js";
 
 afterEach(cleanup);
@@ -286,5 +289,94 @@ describe("EndCard", () => {
     expect(send).toHaveBeenCalledTimes(2);
     const second = send.mock.calls[1]?.[0] as string;
     expect(second).toContain("量 刚好 · 难度 吃力");
+  });
+});
+
+
+function drawCanvas(
+  messages: ChatMessage[],
+  send = vi.fn(),
+  nextLesson?: NextLesson | null,
+  renderMessage: (message: ChatMessage, thinking: boolean) => React.ReactNode = (message) => (
+    <div data-report>{message.markdown}</div>
+  ),
+) {
+  return render(
+    <CanvasEndContext.Provider value={renderMessage}>
+      <AskContext.Provider value={{ messages, answer: vi.fn(), send, streaming: false }}>
+        <NextLessonContext.Provider value={nextLesson}>
+          <EndCard message={CARD} body={BODY} />
+        </NextLessonContext.Provider>
+      </AskContext.Provider>
+    </CanvasEndContext.Provider>,
+  );
+}
+
+describe("EndCard 在画布里", () => {
+  it("done 时写「学根补完了」，下面画汇报原文，最下面是接着学主按钮", async () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const report: ChatMessage = {
+      id: "a1",
+      role: "assistant",
+      markdown: "D5 打了勾，新建概念页 2 个。",
+      streaming: false,
+      toolCalls: [],
+    };
+    const messages = [CARD, report];
+    const send = vi.fn();
+    const seen: ChatMessage[] = [];
+    const { container } = drawCanvas(messages, send, { id: "D6", date: "2026-12-16" }, (message) => {
+      seen.push(message);
+      return <div data-report>{message.markdown}</div>;
+    });
+    const rows = [...container.querySelectorAll(".bear-end-row")];
+    expect(rows[2]?.textContent).toBe(`✓ ${endStrings.doneHere}`);
+    expect(container.textContent).not.toContain(endStrings.done);
+    expect(container.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾，新建概念页 2 个。");
+    const rendered = seen.find((message) => message.id.startsWith("canvas-end-report"));
+    expect(rendered).toMatchObject({ role: "assistant", toolCalls: [], markdown: "D5 打了勾，新建概念页 2 个。" });
+    expect(messages.some((message) => message.id === rendered?.id)).toBe(false);
+    const ahead = screen.getByRole("button", { name: compactStrings.ahead("D6") });
+    await userEvent.click(ahead);
+    await userEvent.click(ahead);
+    expect(send).toHaveBeenCalledTimes(1);
+    const expected = lessonActions("ctm", messages, "D6", false).find((action) => action.label === compactStrings.ahead("D6"));
+    expect(send).toHaveBeenCalledWith(expected?.text);
+    expect((ahead as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("没有下一节时画布里没有接着学按钮", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const { container } = drawCanvas([CARD, answer()], vi.fn(), null);
+    expect(container.querySelector(".bear-end-ahead")).toBeNull();
+    expect(screen.queryByRole("button", { name: compactStrings.ahead("D6") })).toBeNull();
+    expect(container.querySelector(".bear-end-report")?.textContent).toContain("补完了");
+  });
+
+  it("对话式里不写「学根补完了」、不画汇报、没有接着学按钮", () => {
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const { container } = draw([CARD, answer()], vi.fn(), { id: "D6", date: "2026-12-16" });
+    const rows = [...container.querySelectorAll(".bear-end-row")];
+    expect(rows[2]?.textContent).toBe(`✓ ${endStrings.done}`);
+    expect(container.querySelector(".bear-end-report")).toBeNull();
+    expect(container.querySelector(".bear-end-ahead")).toBeNull();
+    expect(screen.queryByRole("button", { name: compactStrings.ahead("D6") })).toBeNull();
+  });
+
+  it("换成别的课次编号一样能画汇报和按钮", () => {
+    const body = endStrings.prompt("第 7 讲", "2026-12-14-01（下课：第 7 讲 · 小结待写）");
+    const card = user(withActionMarker(body, "close-finish", { slug: "ctm", title: "离散" }));
+    const report: ChatMessage = { id: "a1", role: "assistant", markdown: "第 7 讲补完了", streaming: false, toolCalls: [] };
+    const { container } = render(
+      <CanvasEndContext.Provider value={(message) => <div data-report>{message.markdown}</div>}>
+        <AskContext.Provider value={{ messages: [card, report], answer: vi.fn(), send: vi.fn(), streaming: false }}>
+          <NextLessonContext.Provider value={{ id: "第 8 讲", date: "2026-12-16" }}>
+            <EndCard message={card} body={body} />
+          </NextLessonContext.Provider>
+        </AskContext.Provider>
+      </CanvasEndContext.Provider>,
+    );
+    expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了");
+    expect(screen.getByRole("button", { name: compactStrings.ahead("第 8 讲") })).toBeTruthy();
   });
 });

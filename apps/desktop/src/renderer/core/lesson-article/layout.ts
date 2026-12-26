@@ -1,5 +1,8 @@
 import type { ChatMessage } from "@shared/protocol.js";
 import { splitActionMarker } from "../chat/action-marker.js";
+import { askCardOf } from "../chat/ask.js";
+import { askStrings } from "../chat/ask-strings.js";
+import { wrapUpOf } from "../chat/wrap-up.js";
 
 export interface ArticleNote {
   key: string;
@@ -97,6 +100,24 @@ function readNote(
   };
 }
 
+function inWrapUp(messages: readonly ChatMessage[], index: number): boolean {
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    const message = messages[cursor];
+    if (message?.role !== "user") continue;
+    const action = splitActionMarker(message.markdown).action;
+    if (action !== "close" && action !== "close-finish") continue;
+    return wrapUpOf(messages, cursor).end >= index;
+  }
+  return false;
+}
+
+function askQuestionText(question: string, answer: string): string {
+  const shown = answer.startsWith(askStrings.answerPrefix)
+    ? answer.slice(askStrings.answerPrefix.length)
+    : answer;
+  return shown === "" ? question : `${question} → ${shown}`;
+}
+
 function readEnding(messages: readonly ChatMessage[], firstCard: number): ChatMessage | null {
   let ending: ChatMessage | null = null;
   for (let index = firstCard + 1; index < messages.length; index += 1) {
@@ -122,6 +143,15 @@ export function articleLayout(
     const message = messages[index];
     if (message?.role !== "user") continue;
     if (splitActionMarker(message.markdown).action !== null) continue;
+    const previous = index > 0 ? messages[index - 1] : undefined;
+    const answeredAsk = previous?.role === "assistant" ? askCardOf(messages, index - 1) : null;
+    if (answeredAsk !== null) {
+      if (inWrapUp(messages, index)) continue;
+      const question = askQuestionText(answeredAsk.view.question, answeredAsk.answer ?? "");
+      const note = readNote(messages, index, question, readAt);
+      if (note.answer.trim() !== "") notes.push(note);
+      continue;
+    }
     const question = message.markdown.trim();
     if (question === nextPrompt) continue;
     notes.push(readNote(messages, index, question, readAt));
