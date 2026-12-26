@@ -157,4 +157,46 @@ describe("CanvasOutline", () => {
     expect(toggle.textContent).toBe("‹");
     expect(toggle.closest(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
   });
+
+  it("窄时默认是按钮，写目录、节数和总数，aria-label 用展开目录", () => {
+    const nodes = [1, 2, 3].map((n) => ({
+      id: `card:${n}`,
+      kind: "card" as const,
+      card: cardEntry(n, `第 ${n} 节`),
+    }));
+    renderOutline({ narrow: true, open: false, nodes, total: 7 });
+    const button = screen.getByRole("button", { name: canvasStrings.showOutline });
+    expect(button.textContent).toBe(`${canvasStrings.outline} 3 / 7 ›`);
+    expect(button.className).toContain("bear-canvas-ol-btn");
+    expect(button.closest(".bear-canvas-outline")).toBeNull();
+  });
+
+  it("没有 total 时按钮只写目录和节数", () => {
+    const nodes = [1, 2, 3].map((n) => ({
+      id: `card:${n}`,
+      kind: "card" as const,
+      card: cardEntry(n, `第 ${n} 节`),
+    }));
+    renderOutline({ narrow: true, open: false, nodes, total: null });
+    const button = screen.getByRole("button", { name: canvasStrings.showOutline });
+    expect(button.textContent).toBe(`${canvasStrings.outline} 3`);
+  });
+
+  it("只有一节、标题很长时列表不撑破，点一条会调 onGo 和 onClose", () => {
+    const longTitle = "这一节的标题非常非常非常长一直写下去也不能把目录撑破";
+    const nodes = [{ id: "card:1", kind: "card" as const, card: cardEntry(1, longTitle) }];
+    const onClose = vi.fn();
+    const { container, props } = renderOutline({
+      narrow: true,
+      open: true,
+      nodes,
+      total: null,
+      onClose,
+    });
+    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
+    expect(container.querySelector(".bear-canvas-ol-card .t")?.textContent).toBe(longTitle);
+    fireEvent.click(container.querySelector(".bear-canvas-ol-card")!);
+    expect(props.onGo).toHaveBeenCalledWith("card:1");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

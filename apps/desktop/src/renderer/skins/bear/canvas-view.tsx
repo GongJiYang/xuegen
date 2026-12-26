@@ -5,11 +5,10 @@ import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
-import { fitWidth } from "../../core/lesson-canvas/viewport.js";
 import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { layoutScroll, SCROLL } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
-import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
+import { CanvasOutline } from "./canvas-outline.js";
 import { nodeArticleFor, useCardArticles, useStableNodes, visibleCards } from "./canvas-node-scope.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
@@ -26,23 +25,21 @@ import { CanvasToolsLayer } from "./canvas-tools-layer.js";
 import { useCanvasNewNote } from "./canvas-new-note.js";
 import { useCanvasPointer } from "./canvas-view-drag.js";
 import { fitCanvas, zoomCanvas } from "./canvas-view-fit.js";
+import { useCanvasOutlineRoom, useFirstCardFit } from "./canvas-view-room.js";
+import { useCanvasFocus, useCanvasGo } from "./canvas-view-move.js";
 import {
   useCanvasActions,
   useCanvasFlash,
-  useCanvasFocus,
   useCanvasFocusCard,
-  useCanvasGo,
   useCanvasSizing,
   useCanvasWheel,
 } from "./canvas-view-hooks.js";
 import {
   CARD_WIDTH,
   CanvasNodeContent,
-  FIT_WIDTH,
   NodeSlot,
   nodeWidth,
   parseOpenKey,
-  viewportSize,
 } from "./canvas-view-parts.js";
 
 export function CanvasView({
@@ -62,17 +59,17 @@ export function CanvasView({
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
   const { set: setView } = live;
   const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
-  const composerBox = useCanvasComposerBox(viewportRef);
+  const hasCanvas = article.view !== null && article.view.current !== null;
+  const { room, outlineOpen, toggleOutline, closeOutline } = useCanvasOutlineRoom(viewportRef, hasCanvas);
+  const composerBox = useCanvasComposerBox(viewportRef, room.narrow, room.inset, room.tight);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
-  const { open: outlineOpen, toggle: toggleOutline } = useOutlineOpen();
   const { flash, flashNode } = useCanvasFlash();
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
-  const fittedRef = useRef(false);
   const previousMaxCard = useRef<number | null>(null);
 
   const visible = useMemo(() => visibleCards(article.view), [article.view]);
@@ -119,14 +116,7 @@ export function CanvasView({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
   });
 
-  useEffect(() => {
-    if (fittedRef.current || nodes.length === 0) return;
-    if (!nodes.every((node) => sizes.has(node.id))) return;
-    const viewport = viewportSize(viewportRef.current);
-    if (viewport.w === 0 || viewport.h === 0) return;
-    fittedRef.current = true;
-    setView(fitWidth(FIT_WIDTH, outlineOpen ? 260 : 60, viewport));
-  }, [nodes, sizes, setView, outlineOpen, viewportRef]);
+  useFirstCardFit({ nodes, sizes, setView, viewportRef, inset: room.inset });
 
   const maxCardN = visible[visible.length - 1]?.card.n ?? null;
   useEffect(() => {
@@ -136,21 +126,14 @@ export function CanvasView({
     setPendingFocus(cardNodeId(maxCardN));
   }, [maxCardN]);
 
-  const hasCanvas = article.view !== null && article.view.current !== null;
   useCanvasWarm(viewportRef, hasCanvas);
   useCanvasWheel(viewportRef, live);
   useCanvasFocus({
-    live,
-    pendingFocus,
-    setPendingFocus,
-    focusTextarea,
-    setFocusTextarea,
-    positions,
-    sizes,
-    viewportRef,
+    live, pendingFocus, setPendingFocus, focusTextarea, setFocusTextarea,
+    positions, sizes, viewportRef, inset: room.inset,
   });
 
-  const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode });
+  const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode, inset: room.inset });
   const actions = useCanvasActions({
     dispatch: store.dispatch,
     setOpen,
@@ -158,7 +141,15 @@ export function CanvasView({
     setPendingFocus,
     setFocusTextarea,
   });
-  const onNewNote = useCanvasNewNote({ live, positions, sizes, viewportRef, setSelected, setFocusTextarea });
+  const onNewNote = useCanvasNewNote({
+    live,
+    positions,
+    sizes,
+    viewportRef,
+    setSelected,
+    setFocusTextarea,
+    inset: room.inset,
+  });
 
   if (article.view === null || article.view.current === null) return null;
 
@@ -175,6 +166,8 @@ export function CanvasView({
         className="bear-canvas"
         ref={attachViewport}
         tabIndex={-1}
+        data-narrow={room.narrow ? "" : undefined}
+        data-outline-tight={room.tight ? "" : undefined}
         data-panning={pointer.panning ? "" : undefined}
         onPointerDown={pointer.onPointerDown}
         onPointerMove={pointer.onPointerMove}
@@ -252,6 +245,8 @@ export function CanvasView({
           open={outlineOpen}
           onToggle={toggleOutline}
           colors={store.state.colors}
+          narrow={room.narrow}
+          onClose={closeOutline}
         />
         {waiting === null && (
           <p className="bear-canvas-askto">{canvasStrings.askTo(article.focusN ?? article.view.current.card.n)}</p>
@@ -269,7 +264,7 @@ export function CanvasView({
             <button type="button" className="bear-float-btn" aria-label={canvasStrings.zoomIn} onClick={() => zoomCanvas(live, viewportRef, 1.2)}>
               ＋
             </button>
-            <button type="button" className="bear-float-btn" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes)}>
+            <button type="button" className="bear-float-btn" onClick={() => fitCanvas(live, viewportRef, nodes, positions, sizes, room.inset)}>
               {canvasStrings.fitAll}
             </button>
           </span>

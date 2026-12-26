@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
-import { fitAll, zoomAt, type CanvasRect } from "../../core/lesson-canvas/viewport.js";
+import { fitAll, SCALE_MIN, zoomAt, type CanvasRect } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { viewportSize } from "./canvas-view-parts.js";
 
@@ -21,6 +21,7 @@ export function fitCanvas(
   nodes: readonly CanvasNodeView[],
   positions: ReadonlyMap<string, CanvasPoint>,
   sizes: ReadonlyMap<string, CanvasSize>,
+  inset = 0,
 ): void {
   const viewport = viewportSize(viewportRef.current);
   const rects: CanvasRect[] = [];
@@ -30,5 +31,5 @@ export function fitCanvas(
     if (point === undefined || size === undefined) continue;
     rects.push({ x: point.x, y: point.y, w: size.w, h: size.h });
   }
-  live.animateTo(fitAll(rects, viewport));
+  live.animateTo(fitAll(rects, viewport, 40, SCALE_MIN, inset));
 }

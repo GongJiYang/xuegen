@@ -1048,6 +1048,113 @@ describe("CanvasView", () => {
     measure({ "note:n1": { w: 340, h: 120 } });
     expect(world.style.transform).toBe(before);
   });
+
+  it("窄窗口目录收成按钮，点开点一条后收回并跳过去，不改 localStorage", () => {
+    stubReducedMotion(true);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 800 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-canvas") ? 600 : 0;
+    });
+    const article = articleOf([1, 2], 2);
+    article.view = articleView([cardEntry(1, { total: 5 }), cardEntry(2, { total: 5 })], 2);
+    const { container } = render(
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+      </div>,
+    );
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-narrow")).toBe(true);
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    const button = screen.getByRole("button", { name: canvasStrings.showOutline });
+    expect(button.textContent).toBe(`${canvasStrings.outline} 2 / 5 ›`);
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBeNull();
+    fireEvent.click(button);
+    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
+    expect(container.querySelectorAll(".bear-canvas-ol-card")).toHaveLength(2);
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".bear-canvas-ol-card")[0]!);
+    expect(container.querySelector('[data-node-slot="card:1"] .bear-node')?.hasAttribute("data-selected")).toBe(true);
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    expect(container.querySelector(".bear-canvas-ol-btn")).not.toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBeNull();
+  });
+
+  it("窄窗口目录临时展开后按 Esc 或点画布空白都收回", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 800 : 0;
+    });
+    const { container } = render(
+      <div className="bear-column">
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+      </div>,
+    );
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const open = () => {
+      fireEvent.click(screen.getByRole("button", { name: canvasStrings.showOutline }));
+      expect(container.querySelector(".bear-canvas-outline")).not.toBeNull();
+    };
+    open();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    open();
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBeNull();
+  });
+
+  it("宽窗口目录照旧记住用户的选择", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? 1200 : 0;
+    });
+    const { container } = render(
+      <div className="bear-column">
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+      </div>,
+    );
+    expect(container.querySelector(".bear-canvas")?.hasAttribute("data-narrow")).toBe(false);
+    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.hideOutline }));
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("0");
+    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: canvasStrings.showOutline }));
+    expect(window.localStorage.getItem("xuegen.canvas.outline")).toBe("1");
+    expect(container.querySelector(".bear-canvas-outline")?.hasAttribute("data-open")).toBe(true);
+  });
+
+  it("首次打开后再改宽度，画布视野不动", async () => {
+    stubReducedMotion(true);
+    const width = { value: 1200 };
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? width.value : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("bear-canvas") ? 600 : 0;
+    });
+    const { container } = render(
+      <div className="bear-column">
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+      </div>,
+    );
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-narrow")).toBe(false);
+    measure({ "card:1": { w: 640, h: 300 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const before = world.style.transform;
+    expect(before).not.toBe("");
+    width.value = 800;
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(canvas.hasAttribute("data-narrow")).toBe(true);
+    expect(world.style.transform).toBe(before);
+  });
 });
 
 function messagesOf(...entries: LessonCardView[]): ChatMessage[] {
