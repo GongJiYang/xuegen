@@ -90,7 +90,7 @@ export function lessonActions(
         text: withActionMarker(strings.lesson.undoClosePrompt, "undo-close"),
         options: [],
       },
-      cards,
+      ...(wrap.phase === "waiting" ? [] : [cards]),
     ];
   }
 

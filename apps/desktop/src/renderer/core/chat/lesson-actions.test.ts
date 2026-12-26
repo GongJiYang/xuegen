@@ -169,10 +169,10 @@ describe("lessonActions 下课后接着学", () => {
     ]);
   });
 
-  it("等你回答时不给接着学，也不出下课", () => {
+  it("等你回答时只留撤销，不给接着学、下课和制卡", () => {
     const messages: ChatMessage[] = [...answered, user(END), askAssistant()];
     const labels = lessonActions("ctm", messages, "D6", false).map((action) => action.label);
-    expect(labels).toEqual([endStrings.undo, strings.lesson.cards]);
+    expect(labels).toEqual([endStrings.undo]);
     expect(labels).not.toContain(endStrings.end);
     expect(labels.some((label) => label.startsWith("接着学"))).toBe(false);
   });
