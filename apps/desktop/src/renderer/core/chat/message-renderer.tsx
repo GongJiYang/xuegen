@@ -14,9 +14,8 @@ import { parseContent } from "../content/parse-content.js";
 import { activityOf } from "./activity.js";
 import { askCardOf } from "./ask.js";
 import { AskContext } from "./ask-context.js";
-import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "./action-marker.js";
-import { splitStyleTag } from "./style-prefix.js";
-import { stripLeadingNote } from "./strip-note.js";
+import { actionLabel, legacyCommandLabel } from "./action-marker.js";
+import { readUserMessage, type UserMessage } from "./user-message.js";
 import { useSmoothText } from "./use-smooth-text.js";
 import { domainQuestion } from "../board/domain.js";
 import { bookQuestion } from "../shelf-book/book.js";
@@ -173,33 +172,31 @@ export function MessageRenderer({
   };
 
   if (message.role === "user") {
-    const { body: styled, styleTag } = splitStyleTag(message.markdown);
-    // The 「先重读课程页 / 先重读技能」 note is an instruction to 学根, not something the user wrote.
-    const afterNote = stripLeadingNote(styled);
-    // One bubble for one piece of text: a marked preface folds to its label, the
-    // learner's own words stay in the clear.
-    const userBubble = (text: string, tag: string | null): ReactNode => {
-      const marked = splitActionMarker(text);
-      // A 领域 question keeps the user's words in the clear: the wrapper only exists
-      // on the wire, while old 打开领域 messages still fold to their label.
-      // 书的会话的第一句同理. （领域、书两处都是同一个形状：包装 + 原话。）
+    const parsed = readUserMessage(message.markdown);
+    const userBubble = (parts: UserMessage, tag: string | null): ReactNode => {
       const asked =
-        marked.action === "domain"
-          ? domainQuestion(marked.body, marked.slug, marked.courseTitle)
-          : marked.action === "book"
-            ? bookQuestion(marked.body, marked.slug, marked.courseTitle)
+        parts.action === "domain"
+          ? domainQuestion(parts.body, parts.slug, parts.courseTitle)
+          : parts.action === "book"
+            ? bookQuestion(parts.body, parts.slug, parts.courseTitle)
             : null;
       const label =
         asked !== null
           ? null
-          : marked.action
-            ? actionLabel(marked.action, marked.courseTitle)
-            : legacyCommandLabel(marked.body);
-      return <slots.UserMessage message={message} body={asked ?? marked.body} styleTag={tag} actionLabel={label} />;
+          : parts.action
+            ? actionLabel(parts.action, parts.courseTitle)
+            : legacyCommandLabel(parts.body);
+      return <slots.UserMessage message={message} body={asked ?? parts.body} styleTag={tag} actionLabel={label} />;
     };
-    const { preface, rest } = splitPreface(afterNote);
-    if (preface !== null) return <>{userBubble(preface, null)}{userBubble(rest, styleTag)}</>;
-    return userBubble(afterNote, styleTag);
+    if (parsed.preface !== null) {
+      return (
+        <>
+          {userBubble(readUserMessage(parsed.preface), null)}
+          {userBubble(parsed, parsed.styleTag)}
+        </>
+      );
+    }
+    return userBubble(parsed, parsed.styleTag);
   }
 
   return (

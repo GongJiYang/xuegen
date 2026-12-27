@@ -6,9 +6,8 @@
  */
 
 import type { ChatMessage } from "@shared/protocol.js";
-import { actionLabel, legacyCommandLabel, splitActionMarker, splitPreface } from "../chat/action-marker.js";
-import { splitStyleTag } from "../chat/style-prefix.js";
-import { stripLeadingNote } from "../chat/strip-note.js";
+import { actionLabel, legacyCommandLabel } from "../chat/action-marker.js";
+import { readUserMessage } from "../chat/user-message.js";
 import { activityOf } from "../chat/activity.js";
 import { changeLine, type PlanChange } from "./plan-diff.js";
 
@@ -50,15 +49,11 @@ function clip(text: string, max: number): string {
 }
 
 function askLine(markdown: string): string {
-  const { body: styled } = splitStyleTag(markdown);
-  const afterNote = stripLeadingNote(styled);
-  // A staged preface is not what the learner said: show the words after it.
-  const { preface, rest } = splitPreface(afterNote);
-  const marked = splitActionMarker(preface !== null ? rest : afterNote);
-  if (marked.action !== null) return actionLabel(marked.action, marked.courseTitle);
-  const legacy = legacyCommandLabel(marked.body);
+  const { action, courseTitle, body } = readUserMessage(markdown);
+  if (action !== null) return actionLabel(action, courseTitle);
+  const legacy = legacyCommandLabel(body);
   if (legacy !== null) return legacy;
-  const line = marked.body.split("\n").find((part) => part.trim() !== "") ?? "";
+  const line = body.split("\n").find((part) => part.trim() !== "") ?? "";
   return clip(line.trim(), ASK_MAX);
 }
 
