@@ -2121,6 +2121,12 @@ describe("CanvasView 查看模式", () => {
     expect(horizontal.defaultPrevented).toBe(true);
     expect(viewOfWorld(container)).toEqual(after);
 
+    wheelOn(world, { deltaX: 60, deltaY: 50, clientX: 200, clientY: 200 }, 2500);
+    await flushPaint();
+    const slanted = viewOfWorld(container);
+    expect(slanted.x).toBe(after.x);
+    expect(slanted.y).toBeCloseTo(after.y - 50);
+
     const beforeZoom = viewOfWorld(container);
     const pinch = wheelOn(world, { deltaX: 0, deltaY: 20, metaKey: true, clientX: 200, clientY: 200 }, 3000);
     await flushPaint();

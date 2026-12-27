@@ -35,7 +35,7 @@ export function useCanvasWheel(
       const zoomKey = event.ctrlKey || event.metaKey;
       const world = target.closest<HTMLElement>(".bear-canvas-world");
       const inWorld = world !== null && element.contains(world);
-      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 2;
       const ownerX = viewOnly ? (horizontal ? event.deltaX : 0) : event.deltaX;
       const ownerY = viewOnly ? (horizontal ? 0 : event.deltaY) : event.deltaY;
       const findOwner: OwnerFinder = viewOnly
