@@ -61,9 +61,9 @@ export function useAskPan({
     prevKeyRef.current = targetKey;
     const modeKey = overlay ? "overlay" : "side";
     const handleKey = `${targetKey}|${modeKey}`;
-    if (expanded.mode !== "user" || overlay) {
+    if (overlay) {
       handledRef.current = handleKey;
-      if (overlay) restoreRef.current = null;
+      restoreRef.current = null;
       return;
     }
     if (handledRef.current === handleKey) return;
@@ -103,13 +103,15 @@ export function useAskPan({
     if (unionWidth > viewportW - margin * 2) dx = margin - left;
     else if (right > viewportW - margin) dx = viewportW - margin - right;
     else if (left < margin) dx = margin - left;
-    const top = askTop * scale + view.y;
-    const bottom = askBottom * scale + view.y;
-    const askHeight = (askBottom - askTop) * scale;
     let dy = 0;
-    if (askHeight > viewportH - margin * 2) dy = margin - top;
-    else if (bottom > viewportH - margin) dy = viewportH - margin - bottom;
-    else if (top < margin) dy = margin - top;
+    if (expanded.mode === "user") {
+      const top = askTop * scale + view.y;
+      const bottom = askBottom * scale + view.y;
+      const askHeight = (askBottom - askTop) * scale;
+      if (askHeight > viewportH - margin * 2) dy = margin - top;
+      else if (bottom > viewportH - margin) dy = viewportH - margin - bottom;
+      else if (top < margin) dy = margin - top;
+    }
     const next = { x: view.x + dx, y: view.y + dy, scale };
     const restore = restoreRef.current;
     if (restore === null || movedRef.current || !sameView(view, restore.expected)) {

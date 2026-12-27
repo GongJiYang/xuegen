@@ -2729,11 +2729,117 @@ describe("CanvasView 提问收成小标记 (#636)", () => {
     expect(qSlot.style.top).toBe("74px");
   });
 
-  it("新发出提问自动展开那一处且画布不动，重新打开是收着的", async () => {
+  it("新发出提问自动展开那一处，重新打开是收着的", async () => {
     stubReducedMotion(true);
     const article = articleOf([1], 1);
     const view = renderCanvas(article);
     setCanvasViewport(view.container, 1200, 600);
+    measure({ "card:1": { w: 640, h: 300 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    const next: ArticleState = {
+      ...article,
+      layout: {
+        opening: [],
+        notes: [question("u1", 1, "这里没懂", "")],
+        failure: null,
+        ending: null,
+      },
+    };
+    view.rerender(
+      <>
+        <BarProbe />
+        <CanvasView article={next} renderMessage={() => null} />
+      </>,
+    );
+    expect(view.container.querySelector('[data-node-slot="q:u1"]')).not.toBeNull();
+    view.unmount();
+    const reopened = renderCanvas(next);
+    expect(reopened.container.querySelector('[data-node-slot="q:u1"]')).toBeNull();
+    expect(reopened.container.querySelector(".bear-node-h-mark")?.textContent).toBe(
+      canvasStrings.asked(1),
+    );
+  });
+
+  it("自动展开后按 Esc 收起，回答写好仍收着，同一段再问一句一样的又展开", () => {
+    const article = articleOf([1], 1);
+    const view = renderCanvas(article);
+    const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
+    const rerender = (next: ArticleState): void => {
+      view.rerender(
+        <>
+          <BarProbe />
+          <CanvasView article={next} renderMessage={() => null} />
+        </>,
+      );
+    };
+    const withAsks = (asks: ParagraphAsk[]): ArticleState => ({
+      ...article,
+      asks: asksByCard({ 1: asks }),
+    });
+    rerender(withAsks([{ paragraph: 0, question: "为什么", answer: null, error: null, at: "t1" }]));
+    expect(view.container.querySelector('[data-node-slot="ask:1:0"]')).not.toBeNull();
+    expect(view.container.querySelector(".bear-node-p-mark")?.textContent).toBe(
+      canvasStrings.asked(1),
+    );
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(view.container.querySelector('[data-node-slot="ask:1:0"]')).toBeNull();
+    rerender(withAsks([{ paragraph: 0, question: "为什么", answer: "因为", error: null, at: "t2" }]));
+    expect(view.container.querySelector('[data-node-slot="ask:1:0"]')).toBeNull();
+    expect(view.container.querySelector(".bear-node-p-mark")?.textContent).toBe(
+      canvasStrings.asked(1),
+    );
+    rerender(
+      withAsks([
+        { paragraph: 0, question: "为什么", answer: "因为", error: null, at: "t2" },
+        { paragraph: 0, question: "为什么", answer: null, error: null, at: "t3" },
+      ]),
+    );
+    expect(view.container.querySelector('[data-node-slot="ask:1:0"]')).not.toBeNull();
+    expect(view.container.querySelector(".bear-node-p-mark")?.textContent).toBe(
+      canvasStrings.asked(2),
+    );
+  });
+
+  it("贴这一节的提问回答写好也不弹开，再来一条才自动展开", () => {
+    const article = articleOf([1], 1);
+    const view = renderCanvas(article);
+    const canvas = view.container.querySelector<HTMLElement>(".bear-canvas")!;
+    const rerender = (notes: ArticleState["layout"]["notes"]): void => {
+      const next: ArticleState = {
+        ...article,
+        layout: { opening: [], notes, failure: null, ending: null },
+      };
+      view.rerender(
+        <>
+          <BarProbe />
+          <CanvasView article={next} renderMessage={() => null} />
+        </>,
+      );
+    };
+    rerender([question("u1", 1, "这里没懂", "")]);
+    expect(view.container.querySelector('[data-node-slot="q:u1"]')).not.toBeNull();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(view.container.querySelector('[data-node-slot="q:u1"]')).toBeNull();
+    rerender([question("u1", 1, "这里没懂", "答了")]);
+    expect(view.container.querySelector('[data-node-slot="q:u1"]')).toBeNull();
+    expect(view.container.querySelector(".bear-node-h-mark")?.textContent).toBe(
+      canvasStrings.asked(1),
+    );
+    rerender([question("u1", 1, "这里没懂", "答了"), question("u2", 1, "再问一条", "")]);
+    expect(view.container.querySelector('[data-node-slot="q:u1"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-node-slot="q:u2"]')).not.toBeNull();
+    expect(view.container.querySelector(".bear-node-h-mark")?.textContent).toBe(
+      canvasStrings.asked(2),
+    );
+  });
+
+  it("画布宽 1212 自动展开左右挪到都看得全、上下不变，Esc 后还原；852 不动", async () => {
+    stubReducedMotion(true);
+    const article = articleOf([1], 1);
+    const view = renderCanvas(article);
+    setCanvasViewport(view.container, 1212, 600);
     measure({ "card:1": { w: 640, h: 300 } });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
@@ -2755,13 +2861,61 @@ describe("CanvasView 提问收成小标记 (#636)", () => {
       </>,
     );
     expect(view.container.querySelector('[data-node-slot="q:u1"]')).not.toBeNull();
-    expect(worldView(view.container)).toEqual(before);
+    measure({ "q:u1": { w: 340, h: 200 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    const expanded = worldView(view.container);
+    expect(expanded.x).toBeLessThan(before.x);
+    expect(expanded.y).toBeCloseTo(before.y, 1);
+    const askSlot = view.container.querySelector<HTMLElement>('[data-node-slot="q:u1"]')!;
+    const askLeft = Number.parseFloat(askSlot.style.left);
+    const cardLeft = 60 * expanded.scale + expanded.x;
+    const askRight = (askLeft + 340) * expanded.scale + expanded.x;
+    expect(cardLeft).toBeGreaterThanOrEqual(24 - 0.5);
+    expect(askRight).toBeLessThanOrEqual(1212 - 24 + 0.5);
+    fireEvent.keyDown(view.container.querySelector<HTMLElement>(".bear-canvas")!, {
+      key: "Escape",
+    });
+    expect(worldView(view.container).x).toBeCloseTo(before.x, 1);
+    expect(worldView(view.container).y).toBeCloseTo(before.y, 1);
     view.unmount();
-    const reopened = renderCanvas(next);
-    expect(reopened.container.querySelector('[data-node-slot="q:u1"]')).toBeNull();
-    expect(reopened.container.querySelector(".bear-node-h-mark")?.textContent).toBe(
-      canvasStrings.asked(1),
+
+    const narrowArticle = articleOf([1], 1);
+    const narrow = renderCanvas(narrowArticle);
+    setCanvasViewport(narrow.container, 852, 600);
+    measure(
+      { "card:1": { w: 640, h: 300 } },
+      { "card:1": [10] },
+      { "card:1": [20] },
     );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    const narrowBefore = worldView(narrow.container);
+    const narrowNext: ArticleState = {
+      ...narrowArticle,
+      layout: {
+        opening: [],
+        notes: [question("u1", 1, "这里没懂", "")],
+        failure: null,
+        ending: null,
+      },
+    };
+    narrow.rerender(
+      <>
+        <BarProbe />
+        <CanvasView article={narrowNext} renderMessage={() => null} />
+      </>,
+    );
+    measure({ "q:u1": { w: 340, h: 200 } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(
+      narrow.container.querySelector<HTMLElement>('[data-node-slot="q:u1"]')?.hasAttribute("data-overlay"),
+    ).toBe(true);
+    expect(worldView(narrow.container)).toEqual(narrowBefore);
   });
 
   it("目录里点收着的提问先展开再过去", async () => {

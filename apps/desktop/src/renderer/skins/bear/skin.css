@@ -6300,13 +6300,30 @@
 }
 [data-skin="bear"] .bear-node-p-acts {
   position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% - 6px);
   right: -32px;
-  top: 2px;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
+}
+[data-skin="bear"] .bear-node-p-acts::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 8px;
+}
+[data-skin="bear"] .bear-node-p-mark {
+  flex: none;
+  padding: 0 6px;
 }
 [data-skin="bear"] .bear-node-p-ask {
+  position: absolute;
+  right: -8px;
+  top: 0;
+  transform: translateX(100%);
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease-out);
 }

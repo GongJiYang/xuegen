@@ -15,27 +15,32 @@ import {
 } from "../../core/lesson-canvas/asks-fold.js";
 import type { CanvasEdgeView, CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 
-interface AskEntry {
-  cardN: number;
-  paragraph: number;
-}
-
-interface QuestionEntry {
-  cardN: number;
-}
-
-function asksSnapshotOf(
+function askCountsOf(
   asks: LessonAsks,
   cards: readonly ArticleCard[],
-): Map<string, AskEntry> {
-  const snapshot = new Map<string, AskEntry>();
+): Map<string, number> {
+  const counts = new Map<string, number>();
   for (const card of cards) {
     for (const ask of asks.notesOf(card)) {
-      const key = `${card.card.n}|${ask.paragraph}|${ask.at}|${ask.question}`;
-      snapshot.set(key, { cardN: card.card.n, paragraph: ask.paragraph });
+      const key = `${card.card.n}|${ask.paragraph}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
-  return snapshot;
+  return counts;
+}
+
+function questionCountsOf(questions: readonly ArticleNote[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const note of questions) counts.set(note.cardN, (counts.get(note.cardN) ?? 0) + 1);
+  return counts;
+}
+
+function parseAskKey(key: string): { cardN: number; paragraph: number } | null {
+  const [cardText, paragraphText] = key.split("|");
+  const cardN = Number(cardText);
+  const paragraph = Number(paragraphText);
+  if (!Number.isFinite(cardN) || !Number.isFinite(paragraph)) return null;
+  return { cardN, paragraph };
 }
 
 function useViewportWidth(viewportRef: RefObject<HTMLElement | null>): number {
@@ -141,41 +146,41 @@ export function useCanvasAsks({
     setPreviousLessonKey(lessonKey);
     applyExpanded(null);
   }
-  const askSnapshot = useMemo(() => asksSnapshotOf(asks, visible), [asks, visible]);
-  const questionSnapshot = useMemo(() => {
-    const snapshot = new Map<string, QuestionEntry>();
-    for (const note of questions) snapshot.set(note.key, { cardN: note.cardN });
-    return snapshot;
-  }, [questions]);
+  const askCounts = useMemo(() => askCountsOf(asks, visible), [asks, visible]);
+  const questionCounts = useMemo(() => questionCountsOf(questions), [questions]);
   const baselineRef = useRef<{
     lessonKey: string | null;
-    asks: Set<string>;
-    questions: Set<string>;
+    asks: Map<string, number>;
+    questions: Map<number, number>;
   } | null>(null);
   useEffect(() => {
-    const askKeys = new Set(askSnapshot.keys());
-    const questionKeys = new Set(questionSnapshot.keys());
     const previous = baselineRef.current;
-    baselineRef.current = { lessonKey, asks: askKeys, questions: questionKeys };
+    baselineRef.current = {
+      lessonKey,
+      asks: new Map(askCounts),
+      questions: new Map(questionCounts),
+    };
     if (previous === null || previous.lessonKey !== lessonKey) return;
     if (viewOnly) return;
-    let newQuestion: QuestionEntry | null = null;
-    for (const [key, entry] of questionSnapshot) {
-      if (!previous.questions.has(key)) newQuestion = entry;
+    let newQuestionCardN: number | null = null;
+    for (const [cardN, count] of questionCounts) {
+      if (count > (previous.questions.get(cardN) ?? 0)) newQuestionCardN = cardN;
     }
-    let newAsk: AskEntry | null = null;
-    for (const [key, entry] of askSnapshot) {
-      if (!previous.asks.has(key)) newAsk = entry;
+    let newAsk: { cardN: number; paragraph: number } | null = null;
+    for (const [key, count] of askCounts) {
+      if (count <= (previous.asks.get(key) ?? 0)) continue;
+      const parsed = parseAskKey(key);
+      if (parsed !== null) newAsk = parsed;
     }
-    if (newQuestion !== null) {
-      requestExpanded({ target: { kind: "section", cardN: newQuestion.cardN }, mode: "auto" });
+    if (newQuestionCardN !== null) {
+      requestExpanded({ target: { kind: "section", cardN: newQuestionCardN }, mode: "auto" });
     } else if (newAsk !== null) {
       requestExpanded({
         target: { kind: "ask", cardN: newAsk.cardN, paragraph: newAsk.paragraph },
         mode: "auto",
       });
     }
-  }, [askSnapshot, questionSnapshot, lessonKey, viewOnly, applyExpanded, requestExpanded]);
+  }, [askCounts, questionCounts, lessonKey, viewOnly, requestExpanded]);
 
   const [previousViewOnly, setPreviousViewOnly] = useState(viewOnly);
   if (previousViewOnly !== viewOnly) {

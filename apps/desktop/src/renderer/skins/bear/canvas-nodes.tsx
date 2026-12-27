@@ -99,16 +99,6 @@ export function CardNode({
                   index={marks?.index ?? null}
                 />
                 <div className="bear-node-p-acts">
-                  <button
-                    type="button"
-                    className="bear-chip bear-chip--accent bear-node-p-ask"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onAsk?.(index);
-                    }}
-                  >
-                    {articleStrings.askHint}
-                  </button>
                   {markerCount > 0 && (
                     <button
                       type="button"
@@ -123,6 +113,16 @@ export function CardNode({
                       {canvasStrings.asked(markerCount)}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="bear-chip bear-chip--accent bear-node-p-ask"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onAsk?.(index);
+                    }}
+                  >
+                    {articleStrings.askHint}
+                  </button>
                 </div>
               </div>
             );

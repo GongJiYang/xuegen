@@ -207,8 +207,10 @@ describe("CardNode", () => {
     const acts = paragraphs[1]?.querySelector<HTMLElement>(".bear-node-p-acts");
     expect(acts).not.toBeNull();
     expect(paragraphs[1]?.lastElementChild).toBe(acts);
-    expect(acts?.querySelector(".bear-node-p-ask")?.textContent).toBe(articleStrings.askHint);
     const marker = acts?.querySelector<HTMLButtonElement>(".bear-node-p-mark");
+    expect(acts?.firstElementChild).toBe(marker);
+    expect(acts?.lastElementChild?.classList.contains("bear-node-p-ask")).toBe(true);
+    expect(acts?.querySelector(".bear-node-p-ask")?.textContent).toBe(articleStrings.askHint);
     expect(marker?.textContent).toBe(canvasStrings.asked(1));
     expect(marker?.getAttribute("aria-expanded")).toBe("true");
     expect(marker?.getAttribute("aria-label")).toBe(canvasStrings.askParaCount(1, 1));
@@ -218,6 +220,21 @@ describe("CardNode", () => {
     expect(paragraphs[0]?.querySelector(".bear-node-p-mark")).toBeNull();
     fireEvent.click(acts!.querySelector<HTMLButtonElement>(".bear-node-p-ask")!);
     expect(onAsk).toHaveBeenCalledWith(1);
+  });
+
+  it("问过 12 次也先小标记后「问」", () => {
+    const { container } = render(
+      <CardNode
+        article={articleOf()}
+        card={cardOf(1)}
+        selected={false}
+        paragraphAsks={new Map([[0, 12]])}
+      />,
+    );
+    const acts = container.querySelector<HTMLElement>(".bear-node-p-acts")!;
+    expect(acts.firstElementChild?.textContent).toBe(canvasStrings.asked(12));
+    expect(acts.firstElementChild?.classList.contains("bear-node-p-mark")).toBe(true);
+    expect(acts.lastElementChild?.classList.contains("bear-node-p-ask")).toBe(true);
   });
 
   it("贴这一节的提问小标记在卡头原书页码后面，点它调 onToggleSection", () => {
