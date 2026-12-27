@@ -2,6 +2,7 @@ import type { ChatMessage } from "@shared/protocol.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 import { askCardOf } from "../chat/ask.js";
 import { askStrings } from "../chat/ask-strings.js";
+import { learnerWords, readUserMessage } from "../chat/user-message.js";
 import { wrapUpOf } from "../chat/wrap-up.js";
 
 export interface ArticleNote {
@@ -142,7 +143,7 @@ export function articleLayout(
   for (let index = firstCard + 1; index < messages.length; index += 1) {
     const message = messages[index];
     if (message?.role !== "user") continue;
-    if (splitActionMarker(message.markdown).action !== null) continue;
+    if (readUserMessage(message.markdown).action !== null) continue;
     const previous = index > 0 ? messages[index - 1] : undefined;
     const answeredAsk = previous?.role === "assistant" ? askCardOf(messages, index - 1) : null;
     if (answeredAsk !== null) {
@@ -152,8 +153,8 @@ export function articleLayout(
       if (note.answer.trim() !== "") notes.push(note);
       continue;
     }
-    const question = message.markdown.trim();
-    if (question === nextPrompt) continue;
+    const question = learnerWords(message.markdown);
+    if (question === "" || question === nextPrompt) continue;
     notes.push(readNote(messages, index, question, readAt));
   }
   const last = messages[messages.length - 1];

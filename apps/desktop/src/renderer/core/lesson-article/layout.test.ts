@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { articleLayout } from "./layout.js";
+import { askAnswerText } from "../chat/ask.js";
 import { withActionMarker } from "../chat/action-marker.js";
+import { composeOutgoing } from "../chat/compose-outgoing.js";
 import { strings } from "../strings.js";
+import { articleStrings } from "./strings.js";
 
 function card(n: number): LessonCardView {
   return { n, title: `卡 ${n}`, covers: [], paragraphs: ["…"], terms: [] };
@@ -282,5 +285,176 @@ describe("articleLayout — 回答确认框", () => {
       assistant("a3", "第 7 讲补完了"),
     ];
     expect(articleLayout(messages, "下一张").notes).toEqual([]);
+  });
+
+  it("确认框后面的回答带开课提示词时标题仍只有问题和选择", () => {
+    const opening = openingPrompt("open");
+    const messages = [
+      cardMessage("a1", 1),
+      askMessage("a2"),
+      user("u2", composeOutgoing(askAnswerText({ label: "先补单次赋值" }), null, opening)),
+      assistant("a3", "好，先用一个小例子讲单次赋值。"),
+    ];
+    const note = articleLayout(messages, articleStrings.nextPrompt).notes[0];
+    expect(note?.question).toBe("这一节先补单次赋值，还是直接往下讲？ → 先补单次赋值");
+    expect(note?.question).not.toContain("离散数学（Epp）");
+    expect(note?.question).not.toContain(strings.actions.open);
+  });
+});
+
+function openingPrompt(action: "open" | "resume", title = "离散数学（Epp）", lesson = "D5"): string {
+  const body =
+    action === "open" ? `开始今天的 ${title}，今天这节：${lesson}` : `继续 ${title}，从 ${lesson} 开始`;
+  return withActionMarker(body, action, { slug: "epp", title });
+}
+
+function skillBlock(name: string, rest: string): string {
+  const block = `<skill name="${name}" location="/skills/${name}/SKILL.md">\n技能正文\n</skill>`;
+  return rest === "" ? block : `${block}\n\n${rest}`;
+}
+
+describe("articleLayout — 只显示用户自己说的话", () => {
+  for (const note of [strings.chat.refreshNote, strings.chat.controlRefreshNote, strings.chat.undoneNote]) {
+    it(`带提示的下一张不出节点（${note.slice(1, 7)}）`, () => {
+      const messages = [
+        cardMessage("a1", 1),
+        user("u1", composeOutgoing(articleStrings.nextPrompt, note, null)),
+        assistant("a2", "好"),
+      ];
+      expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([]);
+    });
+
+    it(`带提示的为什么只把提问写进节点（${note.slice(1, 7)}）`, () => {
+      const messages = [
+        cardMessage("a1", 1),
+        user("u1", composeOutgoing("为什么？", note, null)),
+        assistant("a2", "因为这样。"),
+      ];
+      expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([
+        { key: "u1", cardN: 1, question: "为什么？", answer: "因为这样。", streaming: false },
+      ]);
+    });
+  }
+
+  for (const action of ["open", "resume"] as const) {
+    it(`开课提示词 + 下一张不出节点（${action}）`, () => {
+      const opening = openingPrompt(action);
+      const messages = [
+        cardMessage("a1", 1),
+        user("u1", composeOutgoing(articleStrings.nextPrompt, null, opening)),
+        assistant("a2", "好"),
+      ];
+      expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([]);
+    });
+
+    it(`开课提示词 + 为什么只出为什么（${action}）`, () => {
+      const opening = openingPrompt(action);
+      const messages = [
+        cardMessage("a1", 1),
+        user("u1", composeOutgoing("为什么？", null, opening)),
+        assistant("a2", "因为这样。"),
+      ];
+      expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([
+        { key: "u1", cardN: 1, question: "为什么？", answer: "因为这样。", streaming: false },
+      ]);
+    });
+
+    it(`开课提示词前再加提示结果一样（${action}）`, () => {
+      const opening = openingPrompt(action);
+      const asked = articleLayout(
+        [
+          cardMessage("a1", 1),
+          user("u1", composeOutgoing("为什么？", strings.chat.refreshNote, opening)),
+          assistant("a2", "因为这样。"),
+        ],
+        articleStrings.nextPrompt,
+      );
+      expect(asked.notes).toEqual([
+        { key: "u1", cardN: 1, question: "为什么？", answer: "因为这样。", streaming: false },
+      ]);
+      const next = articleLayout(
+        [
+          cardMessage("a1", 1),
+          user("u1", composeOutgoing(articleStrings.nextPrompt, strings.chat.refreshNote, opening)),
+          assistant("a2", "好"),
+        ],
+        articleStrings.nextPrompt,
+      );
+      expect(next.notes).toEqual([]);
+    });
+  }
+
+  it("技能展开整块加提问时只出提问", () => {
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", skillBlock("reading", "为什么？")),
+      assistant("a2", "因为这样。"),
+    ];
+    expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([
+      { key: "u1", cardN: 1, question: "为什么？", answer: "因为这样。", streaming: false },
+    ]);
+  });
+
+  it("技能展开整块后面什么都没有时不出节点", () => {
+    const messages = [cardMessage("a1", 1), user("u1", skillBlock("reading", "")), assistant("a2", "好")];
+    expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([]);
+  });
+
+  it("技能展开整块加开课提示词和提问时只出提问", () => {
+    const rest = composeOutgoing("为什么？", null, openingPrompt("open"));
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", skillBlock("course", rest)),
+      assistant("a2", "因为这样。"),
+    ];
+    expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([
+      { key: "u1", cardN: 1, question: "为什么？", answer: "因为这样。", streaming: false },
+    ]);
+  });
+
+  it("开课提示词加带 answers 标记的小题结果不出节点", () => {
+    const answers = withActionMarker("检查理解 · 第 1 轮的结果", "answers", { slug: null, title: "第 1 轮" });
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", composeOutgoing(answers, null, openingPrompt("open"))),
+      assistant("a2", "好"),
+    ];
+    expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([]);
+  });
+
+  it("提问里提到下一张或多行时照原话出节点", () => {
+    const multi = "第一行\n第二行";
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", "下一张讲什么？"),
+      assistant("a2", "下一张讲后面的内容。"),
+      user("u2", multi),
+      assistant("a3", "分行答。"),
+    ];
+    expect(articleLayout(messages, articleStrings.nextPrompt).notes.map((note) => note.question)).toEqual([
+      "下一张讲什么？",
+      multi,
+    ]);
+  });
+
+  it("换课名和课次编号结果一样，空字符串不报错不出节点", () => {
+    const opening = openingPrompt("resume", "算法导论", "第 7 讲");
+    const messages = [
+      cardMessage("a1", 1),
+      user("u1", composeOutgoing("为什么？", null, opening)),
+      assistant("a2", "因为。"),
+      user("u2", ""),
+      assistant("a3", "空。"),
+    ];
+    expect(articleLayout(messages, articleStrings.nextPrompt).notes).toEqual([
+      { key: "u1", cardN: 1, question: "为什么？", answer: "因为。", streaming: false },
+    ]);
+    const next = [
+      cardMessage("a1", 1),
+      user("u1", composeOutgoing(articleStrings.nextPrompt, null, opening)),
+      assistant("a2", "好"),
+    ];
+    expect(articleLayout(next, articleStrings.nextPrompt).notes).toEqual([]);
+    expect(articleLayout([cardMessage("a1", 1), user("u1", "")], articleStrings.nextPrompt).notes).toEqual([]);
   });
 });
