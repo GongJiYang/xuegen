@@ -1,30 +1,15 @@
-import type { Element, ElementContent, Root, RootContent } from "hast";
-
-interface InlineQuoteState {
-  open: boolean;
-  previous: string | null;
-  eligible: number;
-}
+import type { Element, ElementContent, Root } from "hast";
+import { replaceQuotes } from "./typeset-quotes.js";
+import { classNames, isKatexSubtree, mapRootElements } from "./typeset-tree.js";
 
 type Edge = "first" | "last";
 
-const BLOCK_TAGS = new Set(["p", "li", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6"]);
 const OPENING_PUNCTUATION = "（「『“‘([";
 const CLOSING_PUNCTUATION = "，。、；：！？）」』”’…,.;:!?)]";
 const NUMERIC_CODE = /^[0-9 ,，.…+\-−×÷*/=()]+$/;
 
-function classNames(element: Element): string[] {
-  const raw: unknown = element.properties?.className;
-  if (Array.isArray(raw)) return raw.map(String);
-  return typeof raw === "string" ? raw.split(/\s+/).filter(Boolean) : [];
-}
-
 function hasClass(element: Element, name: string): boolean {
   return classNames(element).includes(name);
-}
-
-function isKatexSubtree(element: Element): boolean {
-  return classNames(element).some((name) => name.includes("katex"));
 }
 
 function isKatexFormula(element: Element): boolean {
@@ -33,111 +18,6 @@ function isKatexFormula(element: Element): boolean {
 
 function isEmphasis(element: Element): boolean {
   return element.tagName === "strong" || element.tagName === "em";
-}
-
-function isBlockElement(element: Element): boolean {
-  return BLOCK_TAGS.has(element.tagName);
-}
-
-function quotesSkipped(element: Element): boolean {
-  return element.tagName === "pre" || element.tagName === "code" || isKatexSubtree(element);
-}
-
-function isDigit(character: string | null): boolean {
-  return character !== null && character >= "0" && character <= "9";
-}
-
-function countQuotesIn(children: readonly ElementContent[], state: InlineQuoteState): void {
-  for (const child of children) {
-    if (child.type === "text") {
-      for (const character of child.value) {
-        if (character !== '"' || (!state.open && isDigit(state.previous))) state.previous = character;
-        else {
-          state.eligible += 1;
-          state.open = !state.open;
-          state.previous = character;
-        }
-      }
-      continue;
-    }
-    if (child.type === "element" && !isBlockElement(child) && !quotesSkipped(child)) {
-      countQuotesIn(child.children, state);
-      continue;
-    }
-    state.previous = null;
-  }
-}
-
-function convertQuotesIn(
-  children: readonly ElementContent[],
-  state: InlineQuoteState,
-  total: number,
-): ElementContent[] {
-  const out: ElementContent[] = [];
-  for (const child of children) {
-    if (child.type === "text") {
-      let value = "";
-      for (const character of child.value) {
-        if (character !== '"' || (!state.open && isDigit(state.previous))) {
-          value += character;
-          state.previous = character;
-          continue;
-        }
-        state.eligible += 1;
-        if (total % 2 === 1 && state.eligible === total) {
-          value += character;
-          state.previous = character;
-          continue;
-        }
-        const quote = state.open ? "”" : "“";
-        value += quote;
-        state.previous = quote;
-        state.open = !state.open;
-      }
-      out.push(value === child.value ? child : { ...child, value });
-      continue;
-    }
-    if (child.type === "element" && !isBlockElement(child) && !quotesSkipped(child)) {
-      out.push({ ...child, children: convertQuotesIn(child.children, state, total) });
-      continue;
-    }
-    out.push(child);
-    state.previous = null;
-  }
-  return out;
-}
-
-function walkNestedQuoteBlocks(children: readonly ElementContent[]): ElementContent[] {
-  return children.map((child) => {
-    if (child.type !== "element") return child;
-    if (quotesSkipped(child)) return child;
-    if (isBlockElement(child)) return quoteBlock(child);
-    return { ...child, children: walkNestedQuoteBlocks(child.children) };
-  });
-}
-
-function quoteBlock(element: Element): Element {
-  const state: InlineQuoteState = { open: false, previous: null, eligible: 0 };
-  countQuotesIn(element.children, state);
-  const children =
-    state.eligible === 0
-      ? element.children
-      : convertQuotesIn(element.children, { open: false, previous: null, eligible: 0 }, state.eligible);
-  return { ...element, children: walkNestedQuoteBlocks(children) };
-}
-
-function mapRootElements(tree: Root, mapElement: (element: Element) => Element): Root {
-  const children = tree.children.map((child): RootContent =>
-    child.type === "element" ? mapElement(child) : child,
-  );
-  return { ...tree, children };
-}
-
-function replaceQuotes(tree: Root): Root {
-  return mapRootElements(tree, (element) => {
-    if (isBlockElement(element) || element.tagName === "span") return quoteBlock(element);
-    return { ...element, children: walkNestedQuoteBlocks(element.children) };
-  });
 }
 
 function takeTrailingOpening(value: string): { prefix: string; punctuation: string } {
@@ -299,7 +179,9 @@ function codeText(element: Element): string | null {
   return value;
 }
 
-function isNumericCode(value: string): boolean { return /[0-9]/.test(value) && NUMERIC_CODE.test(value); }
+function isNumericCode(value: string): boolean {
+  return /[0-9]/.test(value) && NUMERIC_CODE.test(value);
+}
 
 function convertNumericCodeElement(element: Element, numberClass: string): Element {
   if (element.tagName === "pre" || isKatexSubtree(element)) return element;
