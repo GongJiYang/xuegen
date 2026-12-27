@@ -73,6 +73,7 @@ export function useCanvasMaterialAdd({
   reload,
   obstacles,
   visibleInsets,
+  viewOnly = false,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -81,6 +82,7 @@ export function useCanvasMaterialAdd({
   reload: () => void;
   obstacles: readonly PlacementRect[];
   visibleInsets: CanvasInsets;
+  viewOnly?: boolean | undefined;
 }): MaterialAddController {
   const [placeholders, setPlaceholders] = useState<MaterialPlaceholder[]>([]);
   const [dialog, setDialog] = useState<MaterialDialogKind>("none");
@@ -193,11 +195,12 @@ export function useCanvasMaterialAdd({
 
   const onFileInputChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>): void => {
+      if (viewOnly) return;
       const files = Array.from(event.currentTarget.files ?? []);
       event.currentTarget.value = "";
       placeFiles(files, centerPoint());
     },
-    [centerPoint, placeFiles],
+    [centerPoint, placeFiles, viewOnly],
   );
 
   const dismissPlaceholder = useCallback((key: string): void => {
@@ -238,12 +241,15 @@ export function useCanvasMaterialAdd({
     [obstacles, placeOne],
   );
 
-  const onDragOver = useCallback((event: ReactDragEvent<HTMLDivElement>): void => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    setDragActive(true);
-  }, []);
+  const onDragOver = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>): void => {
+      if (viewOnly || !hasFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      setDragActive(true);
+    },
+    [viewOnly],
+  );
 
   const onDragLeave = useCallback((event: ReactDragEvent<HTMLDivElement>): void => {
     if (!hasFiles(event)) return;
@@ -254,7 +260,7 @@ export function useCanvasMaterialAdd({
 
   const onDrop = useCallback(
     (event: ReactDragEvent<HTMLDivElement>): void => {
-      if (!hasFiles(event)) return;
+      if (viewOnly || !hasFiles(event)) return;
       event.preventDefault();
       event.stopPropagation();
       setDragActive(false);
@@ -266,7 +272,7 @@ export function useCanvasMaterialAdd({
       });
       placeFiles(Array.from(event.dataTransfer.files), point);
     },
-    [getView, placeFiles, viewportRef],
+    [getView, placeFiles, viewportRef, viewOnly],
   );
 
   useEffect(() => {

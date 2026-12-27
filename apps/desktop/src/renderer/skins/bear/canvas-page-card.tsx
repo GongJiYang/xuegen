@@ -65,6 +65,7 @@ export interface CanvasPageCardProps {
   conceptMaterialFile?: string | null | undefined;
   conceptMaterialKind?: MaterialKind | null | undefined;
   conceptSessionFile?: string | null | undefined;
+  viewOnly?: boolean | undefined;
   sectionConcepts?: ReadonlyMap<string, CanvasDocNode> | undefined;
   onShowConcept?: ((nodeId: string) => void) | undefined;
   onSetConceptOpen?: ((id: string, open: boolean) => void) | undefined;
@@ -126,6 +127,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
   conceptMaterialFile,
   conceptMaterialKind,
   conceptSessionFile,
+  viewOnly = false,
   sectionConcepts,
   onShowConcept,
   onSetConceptOpen,
@@ -239,6 +241,7 @@ export const CanvasPageCard = memo(function CanvasPageCard({
           color={color}
           label={canvasStrings.note}
           far={far}
+          viewOnly={viewOnly}
           onText={(text) => onEditNote(node.id, text)}
           onRemove={() => onRemove(node.id)}
         />

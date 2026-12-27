@@ -20,6 +20,8 @@ export function useCanvasBarPublisher({
   positions,
   sizes,
   held,
+  viewOnly,
+  toggleView,
 }: {
   active: boolean;
   article: ArticleState;
@@ -33,6 +35,8 @@ export function useCanvasBarPublisher({
   positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
   held: boolean;
+  viewOnly: boolean;
+  toggleView(): void;
 }): void {
   const liveRef = useRef(live);
   const fitDataRef = useRef({ nodes, positions, sizes });
@@ -64,7 +68,9 @@ export function useCanvasBarPublisher({
       scale,
       writing: article.writing,
       canGenerate,
+      viewOnly,
       toggleOutline,
+      toggleView,
       next: barNext,
       zoomIn: barZoomIn,
       zoomOut: barZoomOut,
@@ -79,7 +85,9 @@ export function useCanvasBarPublisher({
     scale,
     article.writing,
     canGenerate,
+    viewOnly,
     toggleOutline,
+    toggleView,
     barNext,
     barZoomIn,
     barZoomOut,

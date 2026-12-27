@@ -52,6 +52,7 @@ export function CanvasPageWorld({
   onSelectLink,
   concepts,
   onShowConcept,
+  viewOnly = false,
 }: {
   worldRef: Ref<HTMLDivElement>;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -86,6 +87,7 @@ export function CanvasPageWorld({
   onSelectLink: (linkId: string | null, originNodeId?: string | null) => void;
   concepts: CanvasPageConcepts;
   onShowConcept: (nodeId: string) => void;
+  viewOnly?: boolean | undefined;
 }): JSX.Element {
   const findOn = useCanvasPlugin("find");
   const viewScale = findView.view.scale;
@@ -105,7 +107,7 @@ export function CanvasPageWorld({
         sizes={sizes}
         paragraphTops={paragraphTops}
         selectedLink={selectedLink}
-        onSelectLink={(linkId) => onSelectLink(linkId)}
+        onSelectLink={viewOnly ? undefined : (linkId) => onSelectLink(linkId)}
         freshEdges={freshEdges}
         flowHits
       />
@@ -143,9 +145,10 @@ export function CanvasPageWorld({
         onDismissAnswer={ask.onDismissAnswer}
         aiLinks={aiLinks}
         freshEdges={freshEdges}
-        onSelectLink={onSelectLink}
+        onSelectLink={viewOnly ? undefined : onSelectLink}
         concepts={concepts}
         onShowConcept={onShowConcept}
+        viewOnly={viewOnly}
       />
       {findOn && (
         <CanvasFindCards
@@ -169,7 +172,7 @@ export function CanvasPageWorld({
         pointOf={pointOf}
         sizes={sizes}
         selectedLink={selectedLink}
-        onClearPin={() => onSelectLink(null)}
+        onClearPin={viewOnly ? () => undefined : () => onSelectLink(null)}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { useCanvasBar } from "../../core/lesson-canvas/canvas-bar.js";
 import { ContextButton } from "./context-button.js";
 import { MoreMenu } from "./menu.js";
 import { SessionsButton } from "./sessions-popover.js";
+import { ViewModeButton } from "./view-mode-button.js";
 
 function outlineText(shown: number, total: number | null): string {
   return total === null
@@ -46,7 +47,7 @@ export function Bar({
   const compact = canvasBar !== null && narrow;
   return (
     <header className="bear-bar" ref={barRef} data-canvas-bar={canvasBar !== null ? "" : undefined}>
-      {canvasBar !== null && (
+      {canvasBar !== null && !canvasBar.viewOnly && (
         <button
           type="button"
           className="bear-btn bear-btn-ghost bear-bar-outline"
@@ -95,6 +96,13 @@ export function Bar({
               </button>
             </span>
           )}
+          <ViewModeButton
+            className="bear-btn bear-btn-ghost bear-view-btn"
+            pressed={canvasBar.viewOnly}
+            onToggle={canvasBar.toggleView}
+            label={canvasStrings.view}
+            title={canvasStrings.viewTitle}
+          />
         </>
       )}
       {!focusMode && (

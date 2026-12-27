@@ -16,9 +16,7 @@ import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { focusCardN } from "../../core/lesson-canvas/focus-card.js";
-import { panBy, SCALE_MIN, zoomAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
-import { wheelOwner, type WheelOwnerMemory } from "../../core/lesson-canvas/wheel-owner.js";
 
 export interface CanvasSizing {
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -67,54 +65,7 @@ export function useCanvasSizing(): CanvasSizing {
   return { sizes, paragraphTops, measure };
 }
 
-export function useCanvasWheel(
-  viewportRef: RefObject<HTMLDivElement | null>,
-  live: LiveView,
-  minScale = SCALE_MIN,
-  withColumn = false,
-): void {
-  const { get, set } = live;
-  const memory = useRef<WheelOwnerMemory>({ owner: null, time: null });
-  useEffect(() => {
-    const element = viewportRef.current;
-    if (element === null) return;
-    const column = withColumn ? element.closest<HTMLElement>(".bear-column") : null;
-    const host = column ?? element;
-    memory.current = { owner: null, time: null };
-    const onWheel = (event: WheelEvent): void => {
-      if (!(event.target instanceof Element)) return;
-      const target = event.target;
-      const region = column === null
-        ? element.contains(target) ? element : null
-        : target.closest<HTMLElement>(".bear-canvas, .bear-composer, .bear-term-pop");
-      if (region === null) return;
-      const root = region.classList.contains("bear-term-pop") ? region.parentElement : region;
-      if (root === null) return;
-      const owner = wheelOwner(
-        memory.current,
-        target,
-        root,
-        event.deltaX,
-        event.deltaY,
-        event.timeStamp,
-      );
-      if (owner !== null) {
-        if (event.ctrlKey || event.metaKey) event.preventDefault();
-        return;
-      }
-      event.preventDefault();
-      if (event.ctrlKey || event.metaKey) {
-        const rect = element.getBoundingClientRect();
-        const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-        set(zoomAt(get(), Math.exp(-event.deltaY * 0.01), point, minScale));
-        return;
-      }
-      set(panBy(get(), -event.deltaX, -event.deltaY));
-    };
-    host.addEventListener("wheel", onWheel, { passive: false });
-    return () => host.removeEventListener("wheel", onWheel);
-  }, [viewportRef, get, set, minScale, withColumn]);
-}
+export { useCanvasWheel } from "./canvas-wheel.js";
 
 function nFromCardId(id: string): number | null {
   if (!id.startsWith("card:")) return null;
@@ -246,12 +197,14 @@ export function useCanvasActions({
   setSelected,
   setPendingFocus,
   setFocusTextarea,
+  viewOnly = false,
 }: {
   dispatch: (action: CanvasAction) => void;
   setOpen: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setSelected: Dispatch<SetStateAction<string | null>>;
   setPendingFocus: Dispatch<SetStateAction<string | null>>;
   setFocusTextarea: Dispatch<SetStateAction<string | null>>;
+  viewOnly?: boolean | undefined;
 }): CanvasActions {
   const openAsk = useCallback(
     (card: ArticleCard, paragraph: number): void => {
@@ -285,21 +238,28 @@ export function useCanvasActions({
   );
   const onSlotClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): void => {
+      if (viewOnly) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (target.closest("button, a, input, textarea, select") !== null) return;
       const slot = target.closest<HTMLElement>("[data-node-slot]");
       if (slot?.dataset.nodeSlot !== undefined) setSelected(slot.dataset.nodeSlot);
     },
-    [setSelected],
+    [setSelected, viewOnly],
   );
   const onEditNote = useCallback(
-    (id: string, text: string): void => dispatch({ type: "edit-note", id, text }),
-    [dispatch],
+    (id: string, text: string): void => {
+      if (viewOnly) return;
+      dispatch({ type: "edit-note", id, text });
+    },
+    [dispatch, viewOnly],
   );
   const onRemove = useCallback(
-    (id: string): void => dispatch({ type: "remove", id }),
-    [dispatch],
+    (id: string): void => {
+      if (viewOnly) return;
+      dispatch({ type: "remove", id });
+    },
+    [dispatch, viewOnly],
   );
   return { openAsk, closeAsk, onSlotClick, onEditNote, onRemove };
 }

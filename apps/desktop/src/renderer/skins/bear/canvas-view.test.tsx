@@ -19,8 +19,9 @@ import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { useCanvasBar } from "../../core/lesson-canvas/canvas-bar.js";
-import { AskContext } from "../../core/chat/ask-context.js";
+import { AskContext, type AskScopeValue } from "../../core/chat/ask-context.js";
 import { strings } from "../../core/strings.js";
+import { composerStrings } from "../../core/chat/composer-strings.js";
 import { Composer } from "./composer.js";
 import { TermIndexContext } from "../../core/terms/context.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
@@ -1995,6 +1996,299 @@ function renderThread(prefs: Record<string, string>): ReturnType<typeof render> 
     </LessonViewContext.Provider>,
   );
 }
+
+
+describe("CanvasView 查看模式", () => {
+  function viewOfWorld(container: HTMLElement): { x: number; y: number; scale: number } {
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const match = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/.exec(world.style.transform);
+    if (match === null) throw new Error(`bad transform: ${world.style.transform}`);
+    return { x: Number(match[1]), y: Number(match[2]), scale: Number(match[3]) };
+  }
+
+  function toggleView(): void {
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+  }
+
+  function askWaiting(): AskScopeValue {
+    const message: ChatMessage = {
+      id: "a-ask",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [
+        {
+          toolCallId: "t-ask",
+          toolName: "ask_user",
+          argsSummary: "",
+          status: "success",
+          ask: { question: "先补单点还是往下讲？", options: [{ label: "先补单点" }, { label: "往下讲" }] },
+        },
+      ],
+    };
+    return { messages: [message], answer: vi.fn(), send: vi.fn(), streaming: false, sessionId: "s1" };
+  }
+
+  it("⌘L 开关查看，写入 lesson 键，不影响画布页；换一节课仍开着", () => {
+    const article = articleOf([1], 1);
+    const first = renderCanvas(article);
+    const canvas = () => first.container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas().hasAttribute("data-view-only")).toBe(false);
+    toggleView();
+    expect(canvas().hasAttribute("data-view-only")).toBe(true);
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.lesson")).toBe("1");
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.page")).toBeNull();
+    act(() => {
+      first.rerender(
+        <>
+          <BarProbe />
+          <CanvasView article={articleOf([2], 2)} renderMessage={() => null} />
+        </>,
+      );
+    });
+    expect(first.container.querySelector<HTMLElement>(".bear-canvas")!.hasAttribute("data-view-only")).toBe(true);
+    toggleView();
+    expect(first.container.querySelector<HTMLElement>(".bear-canvas")!.hasAttribute("data-view-only")).toBe(false);
+  });
+
+  it("上课画布开着不影响画布页；localStorage 读写抛错也能开关", () => {
+    window.localStorage.setItem("xuegen.canvas.viewMode.page", "1");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    const { container } = renderCanvas(articleOf([1], 1));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-view-only")).toBe(false);
+    toggleView();
+    expect(canvas.hasAttribute("data-view-only")).toBe(true);
+    toggleView();
+    expect(canvas.hasAttribute("data-view-only")).toBe(false);
+  });
+
+  it("开着时滚轮只上下走，丢掉左右；捏合不缩放但要 preventDefault", async () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    toggleView();
+    const before = viewOfWorld(container);
+    const diagonal = wheelOn(world, { deltaX: 80, deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+    await flushPaint();
+    expect(diagonal.defaultPrevented).toBe(true);
+    const after = viewOfWorld(container);
+    expect(after.x).toBe(before.x);
+    expect(after.y).toBeCloseTo(before.y - 60);
+    expect(after.scale).toBe(before.scale);
+
+    const horizontal = wheelOn(world, { deltaX: 80, deltaY: 5, clientX: 200, clientY: 200 }, 2000);
+    await flushPaint();
+    expect(horizontal.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container).x).toBe(after.x);
+
+    const beforeZoom = viewOfWorld(container);
+    const pinch = wheelOn(world, { deltaX: 0, deltaY: 20, metaKey: true, clientX: 200, clientY: 200 }, 3000);
+    await flushPaint();
+    expect(pinch.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container)).toEqual(beforeZoom);
+  });
+
+  it("开着时世界里的竖滚列表和输入框不抢，横滚代码块自己滚，空白横滑什么都不动", async () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const body = container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-body')!;
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 200, configurable: true });
+    body.appendChild(list);
+    const field = document.createElement("textarea");
+    body.appendChild(field);
+    const code = document.createElement("pre");
+    code.style.overflowX = "auto";
+    Object.defineProperty(code, "scrollWidth", { value: 900, configurable: true });
+    Object.defineProperty(code, "clientWidth", { value: 300, configurable: true });
+    body.appendChild(code);
+    toggleView();
+
+    const before = viewOfWorld(container);
+    const onList = wheelOn(list, { deltaX: 0, deltaY: 60 }, 1000);
+    await flushPaint();
+    expect(onList.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container).y).toBeCloseTo(before.y - 60);
+
+    const beforeField = viewOfWorld(container);
+    const onField = wheelOn(field, { deltaX: 0, deltaY: 60 }, 2000);
+    await flushPaint();
+    expect(onField.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container).y).toBeCloseTo(beforeField.y - 60);
+
+    const beforeCode = viewOfWorld(container);
+    const onCode = wheelOn(code, { deltaX: 80, deltaY: 0 }, 3000);
+    await flushPaint();
+    expect(onCode.defaultPrevented).toBe(false);
+    expect(viewOfWorld(container)).toEqual(beforeCode);
+
+    const onBlank = wheelOn(world, { deltaX: 80, deltaY: 0 }, 4000);
+    await flushPaint();
+    expect(onBlank.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container)).toEqual(beforeCode);
+  });
+
+  it("开着时长目录浮层照旧滚自己，滚到头也不带动画布", async () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const outline = document.createElement("div");
+    outline.className = "bear-canvas-outline";
+    outline.style.overflowY = "auto";
+    Object.defineProperty(outline, "scrollHeight", { value: 800, configurable: true });
+    Object.defineProperty(outline, "clientHeight", { value: 300, configurable: true });
+    const row = document.createElement("button");
+    outline.appendChild(row);
+    canvas.appendChild(outline);
+    toggleView();
+    const before = viewOfWorld(container);
+    const first = wheelOn(row, { deltaX: 0, deltaY: 120 }, 1000);
+    await flushPaint();
+    expect(first.defaultPrevented).toBe(false);
+    expect(viewOfWorld(container)).toEqual(before);
+    outline.scrollTop = 500;
+    const atEnd = wheelOn(row, { deltaX: 0, deltaY: 120 }, 2000);
+    await flushPaint();
+    expect(atEnd.defaultPrevented).toBe(false);
+    expect(viewOfWorld(container)).toEqual(before);
+  });
+
+  it("开着时不能拖卡、拉线、双击新建、Delete 删除；空白处仍能四面移动", async () => {
+    h.state = {
+      ...emptyCanvasState(),
+      notes: [{ id: "note:n1", parent: "card:1", paragraph: null, quote: null, text: "甲", shape: "box" }],
+    };
+    const { container } = renderCanvas(articleOf([1, 2], 2));
+    measure({
+      "card:1": { w: 640, h: 300 },
+      "card:2": { w: 640, h: 300 },
+      "note:n1": { w: 340, h: 80 },
+    });
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+    const head = slot.querySelector<HTMLElement>(".bear-node-head")!;
+    const before = viewOfWorld(container);
+    toggleView();
+    h.dispatch.mockClear();
+
+    const left = slot.style.left;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(head, { pointerId: 1, clientX: 80, clientY: 60 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 80, clientY: 60 });
+    expect(slot.style.left).toBe(left);
+    expect(h.dispatch).not.toHaveBeenCalled();
+
+    const handle = slot.querySelector<HTMLElement>(".bear-canvas-handle")!;
+    const target = container.querySelector<HTMLElement>('[data-node-slot="card:2"] .bear-node')!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 700, clientY: 20 });
+    fireEvent.pointerUp(target, { pointerId: 2, clientX: 700, clientY: 20 });
+    expect(h.dispatch).not.toHaveBeenCalled();
+
+    fireEvent.doubleClick(canvas, { clientX: 500, clientY: 300 });
+    expect(h.dispatch).not.toHaveBeenCalled();
+
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="note:n1"] .bear-node')!);
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    expect(h.dispatch).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 3, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 3, clientX: 160, clientY: 140 });
+    fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 160, clientY: 140 });
+    await flushPaint();
+    const after = viewOfWorld(container);
+    expect(after.x).toBeCloseTo(before.x + 60);
+    expect(after.y).toBeCloseTo(before.y + 40);
+    expect(after.scale).toBe(before.scale);
+  });
+
+  it("开着时笔记只读、× 不显示、选中文字不弹浮条", async () => {
+    h.state = {
+      ...emptyCanvasState(),
+      notes: [{ id: "note:n1", parent: "card:1", paragraph: null, quote: null, text: "甲", shape: "box" }],
+    };
+    const { container } = renderCanvas(articleOf([1], 1));
+    measure({ "card:1": { w: 640, h: 300 }, "note:n1": { w: 340, h: 80 } });
+    toggleView();
+    const area = container.querySelector<HTMLTextAreaElement>('[data-node-slot="note:n1"] textarea')!;
+    expect(area.readOnly).toBe(true);
+    expect(container.querySelector('[data-node-slot="note:n1"] .bear-node-x')).toBeNull();
+    const para = container.querySelector<HTMLElement>('[data-node-slot="card:1"] [data-para="0"]')!;
+    const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
+    const textNode = walker.nextNode();
+    if (!(textNode instanceof Text)) throw new Error("no text");
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, 2);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    fireEvent.mouseUp(container.querySelector<HTMLElement>(".bear-canvas")!);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(container.querySelector(".bear-canvas-sel-tool")).toBeNull();
+    selection.removeAllRanges();
+  });
+
+  it("选中一张卡后打开查看：工具条消失，视野不变", () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    measure({ "card:1": { w: 640, h: 300 } });
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="card:1"] .bear-node-title')!);
+    expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull();
+    const before = viewOfWorld(container);
+    toggleView();
+    expect(container.querySelector(".bear-canvas-node-tool")).toBeNull();
+    expect(viewOfWorld(container)).toEqual(before);
+  });
+
+  it("开着时没有目录按钮、下课一行和问学根；回答中有回答中，⌘J 叫出输入框，发送后又不显示", async () => {
+    const ending: ChatMessage = { id: "u9", role: "user", markdown: "下课了", streaming: false, toolCalls: [] };
+    const article = articleOf([1], 1, {
+      layout: { opening: [], notes: [], failure: null, ending },
+    });
+    const view = renderCanvasWithTerm(article);
+    toggleView();
+    expect(screen.queryByRole("button", { name: canvasStrings.showOutline })).toBeNull();
+    expect(view.container.querySelector(".bear-canvas-outline")).toBeNull();
+    expect(screen.queryByRole("button", { name: composerStrings.ask })).toBeNull();
+    expect(view.container.querySelector(".bear-end-bar")).toBeNull();
+    expect(view.container.querySelector(".bear-cinput")).toBeNull();
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    expect(view.container.querySelector<HTMLTextAreaElement>(".bear-cinput")).not.toBeNull();
+    fireEvent.change(view.container.querySelector<HTMLTextAreaElement>(".bear-cinput")!, { target: { value: "问一下" } });
+    fireEvent.keyDown(view.container.querySelector<HTMLTextAreaElement>(".bear-cinput")!, { key: "Enter" });
+    expect(view.container.querySelector(".bear-cinput")).toBeNull();
+  });
+
+  it("开着时学根在回答显示回答中，学根问话时确认框和输入框都在", () => {
+    const ask = askWaiting();
+    const streaming = render(
+      <>
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+        <Composer {...composerProps({ streaming: true })} />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    expect(screen.getByRole("button", { name: composerStrings.answering })).toBeTruthy();
+    streaming.unmount();
+    const waiting = render(
+      <AskContext.Provider value={ask}>
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+        <Composer {...composerProps()} />
+      </AskContext.Provider>,
+    );
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    expect(waiting.container.querySelector(".bear-cinput")).not.toBeNull();
+    expect(waiting.container.querySelector(".bear-canvas-ask")).not.toBeNull();
+  });
+});
 
 describe("Thread 画布模式", () => {
   it("画布模式渲染 .bear-canvas，不渲染对话流", () => {

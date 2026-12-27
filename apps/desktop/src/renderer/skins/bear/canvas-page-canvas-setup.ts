@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useState } from "react";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
+import { canvasPageVisibleInsets } from "../../core/lesson-canvas/viewport.js";
+import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
+import { useLearning } from "../../core/settings/learning-context.js";
+import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
+import { useCanvasSelection } from "./canvas-link-drag.js";
+import { useCanvasPageMaterial } from "./canvas-page-material.js";
+import { useCanvasPageActions } from "./canvas-page-actions.js";
+import { useCanvasPageToast } from "./canvas-page-parts.js";
+import { useCanvasPageStackActions } from "./canvas-page-stack.js";
+import { useCanvasPageLive } from "./canvas-page-view.js";
+import { useCanvasPageViewport } from "./canvas-page-viewport.js";
+import { useCanvasPageTeach } from "./canvas-page-teach.js";
+import { useCanvasPageModel } from "./canvas-page-model.js";
+import { useCanvasPageLearning } from "./canvas-page-learning.js";
+import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
+import { useCanvasSizing } from "./canvas-view-hooks.js";
+
+export function useCanvasPageCanvasSetup({
+  canvasId,
+  doc,
+  store,
+  rename,
+  fitAllRequest,
+  viewOnly,
+}: {
+  canvasId: string;
+  doc: CanvasDoc;
+  store: CanvasDocStore;
+  rename: (id: string, title: string) => Promise<boolean>;
+  fitAllRequest?: { id: string; nonce: number } | null | undefined;
+  viewOnly: boolean;
+}) {
+  const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
+    useCanvasPageLive(canvasId);
+  const far = displayView.scale <= 0.4;
+  const [everFar, setEverFar] = useState(far);
+  if (far && !everFar) setEverFar(true);
+  const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
+  const sizes = useMemo(
+    () => pageLayoutSizes(far || everFar, measuredSizes, doc.nodes),
+    [far, everFar, measuredSizes, doc.nodes],
+  );
+  const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
+  useEffect(() => {
+    if (!viewOnly) return;
+    setSelected(null);
+    setSelectedLink(null);
+  }, [viewOnly, setSelected, setSelectedLink]);
+  const { toast, showToast, clearToast } = useCanvasPageToast();
+  const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
+  const [askBoxHeight, setAskBoxHeight] = useState(0);
+  const visibleInsets = useMemo(() => canvasPageVisibleInsets(askBoxHeight), [askBoxHeight]);
+  const learningSettings = useLearning();
+  const ahead = learningValue(normalizeLearning(learningSettings), "ahead");
+
+  const layoutDoc = useCanvasPageLayoutDoc(doc, measuredSizes, far);
+  const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(layoutDoc);
+
+  const { zoomBy, resetZoom, fitAllNodes } = useCanvasPageViewport({
+    nodes,
+    positions,
+    sizes,
+    viewportRef,
+    storedView,
+    setView,
+    live,
+    fitRequest: fitAllRequest?.id === canvasId ? fitAllRequest.nonce : null,
+  });
+  const reload = store.reload;
+  const material = useCanvasPageMaterial({
+    canvasId,
+    viewportRef,
+    getView: live.get,
+    setView,
+    reload,
+    showToast,
+    obstacles,
+    visibleInsets,
+    viewOnly,
+  });
+
+  const learning = useCanvasPageLearning({
+    canvasId,
+    doc,
+    sizes,
+    displayView,
+    viewportRef,
+    far,
+    setView,
+    setSelected,
+    visibleInsets,
+  });
+  const teach = useCanvasPageTeach({
+    canvasId,
+    doc,
+    sizes,
+    live,
+    viewportRef,
+    setView,
+    reload,
+    ahead,
+    showToast,
+    recordLearned: learning.recordLearned,
+    displayView,
+    visibleInsets,
+  });
+  useCanvasPageCardHeight({ doc, sizes, apply: store.apply, far });
+
+  const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
+    canvasId,
+    doc,
+    apply: store.apply,
+    sizes,
+    setSelected,
+    setFocusTextarea,
+    showToast,
+    clearToast,
+    rename,
+  });
+  const stackActions = useCanvasPageStackActions({
+    doc,
+    apply: store.apply,
+    sizes,
+    showToast,
+    clearToast,
+    getView: live.get,
+    setView,
+    viewportRef,
+  });
+
+  return {
+    live, displayView, viewportRef, attachViewport, attachWorld, setView,
+    far, sizes, paragraphTops, measure,
+    selected, setSelected, selectedLink, setSelectedLink,
+    toast, showToast, clearToast,
+    focusTextarea, setFocusTextarea, setAskBoxHeight,
+    visibleInsets, nodes, edges, links, state, positions, reload,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach,
+    title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+  };
+}

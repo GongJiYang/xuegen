@@ -87,6 +87,7 @@ export function CanvasPageTools({
   related,
   onGoRelated,
   onPlacementChange,
+  viewOnly = false,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -111,10 +112,11 @@ export function CanvasPageTools({
   related?: readonly RelatedConcept[] | undefined;
   onGoRelated?: ((nodeId: string) => void) | undefined;
   onPlacementChange?: (() => void) | undefined;
+  viewOnly?: boolean | undefined;
 }): JSX.Element {
   useEffect(() => {
     const element = viewportRef.current;
-    if (element === null || selected === null) return;
+    if (element === null || selected === null || viewOnly) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Enter") {
         const target = event.target;
@@ -138,11 +140,11 @@ export function CanvasPageTools({
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, selected, onRemoveNode, setSelected, onFocusCard]);
+  }, [viewportRef, selected, onRemoveNode, setSelected, onFocusCard, viewOnly]);
 
   useEffect(() => {
     const element = viewportRef.current;
-    if (element === null || selectedLink === null) return;
+    if (element === null || selectedLink === null || viewOnly) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape") {
         setSelectedLink(null);
@@ -166,7 +168,7 @@ export function CanvasPageTools({
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, selectedLink, doc, dispatch, setSelectedLink, onRemoveLink]);
+  }, [viewportRef, selectedLink, doc, dispatch, setSelectedLink, onRemoveLink, viewOnly]);
 
   const [viewportWidth, setViewportWidth] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -256,7 +258,7 @@ export function CanvasPageTools({
 
   return (
     <>
-      {!far && selectedNode !== undefined && selected !== null && nodeAnchor !== null && (
+      {!viewOnly && !far && selectedNode !== undefined && selected !== null && nodeAnchor !== null && (
         <CanvasNodeTool
           mode="page"
           node={toolNodeOf(selected, selectedNode.xuegen.kind, selectedNode.xuegen.kind === "note" ? selectedNote : null)}
@@ -273,7 +275,7 @@ export function CanvasPageTools({
           hidden={nodePending}
         />
       )}
-      {link !== undefined && linkToolAnchor !== null && aiEdge === undefined && (
+      {!viewOnly && link !== undefined && linkToolAnchor !== null && aiEdge === undefined && (
         <CanvasLinkTool
           key={link.id}
           link={link}
@@ -288,7 +290,7 @@ export function CanvasPageTools({
           }}
         />
       )}
-      {aiEdge !== undefined && whyTarget !== null && (
+      {!viewOnly && aiEdge !== undefined && whyTarget !== null && (
         <CanvasLinkWhy
           key={aiEdge.id}
           edge={aiEdge}

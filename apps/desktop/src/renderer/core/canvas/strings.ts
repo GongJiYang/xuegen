@@ -60,6 +60,8 @@ export const canvasStrings = {
   zoomOut: "缩小",
   zoomCardTitle: "双击放大",
   fitAll: "看全部",
+  view: "查看",
+  viewTitle: "只看不改 ⌘L",
   tidy: "整理",
   tidyNone: "没有叠在一起的卡",
   tidyDone: (count: number): string => `整理好了，挪了 ${count} 张`,

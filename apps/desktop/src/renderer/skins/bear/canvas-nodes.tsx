@@ -213,6 +213,7 @@ export function NoteNode({
   color = null,
   label,
   far = false,
+  viewOnly = false,
 }: {
   note: CanvasNote;
   selected: boolean;
@@ -221,8 +222,9 @@ export function NoteNode({
   color?: CanvasColor | null;
   label?: string;
   far?: boolean;
+  viewOnly?: boolean | undefined;
 }): JSX.Element {
-  const removeButton = (
+  const removeButton = viewOnly ? null : (
     <button
       type="button"
       className="bear-node-x"
@@ -266,6 +268,7 @@ export function NoteNode({
         rows={1}
         wrap={note.shape === "pill" ? "off" : undefined}
         value={note.text}
+        readOnly={viewOnly}
         onChange={(event) => onText(event.target.value)}
         onInput={(event) => {
           event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;

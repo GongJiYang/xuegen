@@ -29,6 +29,7 @@ export interface CanvasLinkDragOptions {
   nextLinkId?: () => string;
   makeLinkId?: () => string;
   autoSelectLink?: boolean;
+  viewOnly?: boolean | undefined;
 }
 
 function round1(value: number): number {
@@ -90,6 +91,7 @@ export function useCanvasLinkDrag({
   nextLinkId,
   makeLinkId,
   autoSelectLink = true,
+  viewOnly = false,
 }: CanvasLinkDragOptions): void {
   const get = live.get;
   useEffect(() => {
@@ -174,7 +176,7 @@ export function useCanvasLinkDrag({
     }
 
     function onDown(event: PointerEvent): void {
-      if (event.button !== 0 || active !== null) return;
+      if (viewOnly || event.button !== 0 || active !== null) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       const handle = target.closest<HTMLElement>(".bear-canvas-handle");
@@ -205,6 +207,7 @@ export function useCanvasLinkDrag({
     }
 
     const onClick = (event: MouseEvent): void => {
+      if (viewOnly) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       const hit = target.closest<Element>(".bear-canvas-edge-hit");
@@ -223,7 +226,7 @@ export function useCanvasLinkDrag({
       if (active !== null) clearPreview(active);
       detach();
     };
-  }, [viewportRef, get, live, positions, sizes, links, dispatch, setSelectedLink, nextLinkId, makeLinkId, autoSelectLink]);
+  }, [viewportRef, get, live, positions, sizes, links, dispatch, setSelectedLink, nextLinkId, makeLinkId, autoSelectLink, viewOnly]);
 }
 
 type Selection = { kind: "node"; id: string } | { kind: "link"; id: string } | null;

@@ -99,6 +99,7 @@ export function CanvasPageNodeList({
   onSelectLink,
   concepts,
   onShowConcept,
+  viewOnly = false,
 }: {
   nodes: readonly CanvasPageNode[];
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -133,9 +134,10 @@ export function CanvasPageNodeList({
   onDismissAnswer: (key: string) => void;
   aiLinks: ReadonlyMap<string, AiLinkInfo>;
   freshEdges: ReadonlySet<string>;
-  onSelectLink: (linkId: string, nodeId: string) => void;
+  onSelectLink?: ((linkId: string, nodeId: string) => void) | undefined;
   concepts: CanvasPageConcepts;
   onShowConcept: (nodeId: string) => void;
+  viewOnly?: boolean | undefined;
 }): JSX.Element {
   const ids = nodes.map((entry) => entry.id);
   const [domOrder, setDomOrder] = useState<string[]>(() => ids);
@@ -251,11 +253,12 @@ export function CanvasPageNodeList({
             listStore={listStore}
             link={link}
             linkFresh={link !== undefined && freshEdges.has(link.edgeId)}
-            onSelectLink={onSelectLink}
+            onSelectLink={viewOnly ? undefined : onSelectLink}
             conceptTone={concepts.tones.get(entry.id)}
             conceptMaterialFile={concepts.materials.get(entry.id)?.file ?? null}
             conceptMaterialKind={concepts.materials.get(entry.id)?.kind ?? null}
             conceptSessionFile={concepts.sessions.get(entry.id) ?? null}
+            viewOnly={viewOnly}
             sectionConcepts={concepts.sectionConcepts.get(entry.id)}
             onShowConcept={onShowConcept}
             onSetConceptOpen={concepts.onSetOpen}

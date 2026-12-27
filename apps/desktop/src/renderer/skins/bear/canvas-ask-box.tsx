@@ -39,6 +39,7 @@ export function CanvasAskBox({
   onFind,
   focusRequest,
   onHeight,
+  viewOnly = false,
 }: {
   canvasId: string;
   context: AskContextView;
@@ -47,7 +48,8 @@ export function CanvasAskBox({
   onFind: (text: string) => void;
   focusRequest: number;
   onHeight?: ((height: number) => void) | undefined;
-}): JSX.Element {
+  viewOnly?: boolean | undefined;
+}): JSX.Element | null {
   const findOn = useCanvasPlugin("find");
   const [value, setValue] = useState(() => readAskDraft(canvasId));
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -160,6 +162,8 @@ export function CanvasAskBox({
     event.preventDefault();
     submit();
   };
+
+  if (viewOnly && !expanded) return null;
 
   const label =
     context.kind === "quote"

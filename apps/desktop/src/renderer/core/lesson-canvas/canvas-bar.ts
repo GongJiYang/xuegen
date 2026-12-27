@@ -7,7 +7,9 @@ export interface CanvasBar {
   scale: number;
   writing: boolean;
   canGenerate: boolean;
+  viewOnly: boolean;
   toggleOutline(): void;
+  toggleView(): void;
   next(): void;
   zoomIn(): void;
   zoomOut(): void;
@@ -40,7 +42,9 @@ function sameCanvasBar(left: CanvasBar, right: CanvasBar): boolean {
     left.scale === right.scale &&
     left.writing === right.writing &&
     left.canGenerate === right.canGenerate &&
+    left.viewOnly === right.viewOnly &&
     left.toggleOutline === right.toggleOutline &&
+    left.toggleView === right.toggleView &&
     left.next === right.next &&
     left.zoomIn === right.zoomIn &&
     left.zoomOut === right.zoomOut &&

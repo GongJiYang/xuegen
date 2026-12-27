@@ -5454,3 +5454,268 @@ describe("CanvasPage 画布插件", () => {
     expect(screen.getByRole("button", { name: canvasStrings.fitAll })).toBeTruthy();
   });
 });
+
+describe("CanvasPage 查看模式", () => {
+  function setView(id: string, view: { x: number; y: number; scale: number }): void {
+    window.localStorage.setItem(`xuegen.canvas.view.${id}`, JSON.stringify(view));
+  }
+
+  function savedView(id: string): { x: number; y: number; scale: number } {
+    return JSON.parse(window.localStorage.getItem(`xuegen.canvas.view.${id}`) ?? "null") as {
+      x: number;
+      y: number;
+      scale: number;
+    };
+  }
+
+  function lessonCard(id: string, title: string, over: { x?: number; y?: number; paragraphs?: string[] } = {}): CanvasDocNode {
+    return node(id, {
+      x: over.x ?? 100,
+      y: over.y ?? 100,
+      width: 480,
+      height: 200,
+      text: `## ${title}`,
+      xuegen: {
+        kind: "card",
+        card: {
+          n: 1,
+          total: 1,
+          title,
+          paragraphs: over.paragraphs ?? ["正文第一句。"],
+          terms: [],
+        },
+        summary: "小结内容",
+        source: { material: "m1", section: "s1", title: "Ch1" },
+        at: NOW,
+      },
+    });
+  }
+
+  function askCalls(): Array<Record<string, unknown>> {
+    return clientMock.send.mock.calls
+      .map((call) => call[0] as Record<string, unknown>)
+      .filter((message) => message?.type === "canvas-ask");
+  }
+
+  function firstTextNode(root: Node): Text | null {
+    if (root.nodeType === Node.TEXT_NODE && (root.textContent ?? "").trim() !== "") return root as Text;
+    for (const child of Array.from(root.childNodes)) {
+      const found = firstTextNode(child);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+
+  function selectText(root: Element, start = 0, end = 2): void {
+    const textNode = firstTextNode(root);
+    if (textNode === null) throw new Error("no text node");
+    const length = textNode.textContent?.length ?? 0;
+    const range = document.createRange();
+    range.setStart(textNode, Math.min(start, length));
+    range.setEnd(textNode, Math.min(end, length));
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function toggleView(): void {
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+  }
+
+  it("点查看、按 ⌘L 开关，分键存储；开着时只剩标题、缩放、看全部和查看", async () => {
+    docs.set("a", makeDoc("画布标题", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const canvas = () => container.querySelector<HTMLElement>(".bear-canvas")!;
+    const button = () => screen.getByRole("button", { name: canvasStrings.view });
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    expect(button().getAttribute("title")).toBe(canvasStrings.viewTitle);
+    fireEvent.click(button());
+    expect(canvas().hasAttribute("data-view-only")).toBe(true);
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.page")).toBe("1");
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.lesson")).toBeNull();
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: canvasStrings.zoomOut })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.zoomIn })).toBeTruthy();
+    expect(screen.getByRole("button", { name: canvasStrings.fitAll })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "画布标题" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: canvasStrings.addMaterialMenu })).toBeNull();
+    expect(screen.queryByRole("button", { name: pluginsStrings.button })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.tidy })).toBeNull();
+    expect(screen.queryByRole("button", { name: canvasStrings.askXuegen })).toBeNull();
+    fireEvent.click(button());
+    expect(canvas().hasAttribute("data-view-only")).toBe(false);
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.page")).toBe("0");
+    toggleView();
+    expect(canvas().hasAttribute("data-view-only")).toBe(true);
+    toggleView();
+    expect(canvas().hasAttribute("data-view-only")).toBe(false);
+  });
+
+  it("开着时滚轮只上下走，左右丢掉；捏合不缩放但拦截；列表和输入框不抢，代码块横滑自己滚", async () => {
+    docs.set("a", makeDoc("", [
+      lessonCard("c1", "卡一", { paragraphs: ["第一句正文，带一点文字。"] }),
+      node("n1", { x: 700, y: 0, text: "笔记文字" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const body = container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node-paras')!;
+    const list = document.createElement("div");
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 600, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 200, configurable: true });
+    body.appendChild(list);
+    const field = container.querySelector<HTMLTextAreaElement>('[data-node-slot="n1"] textarea')!;
+    const code = document.createElement("pre");
+    code.style.overflowX = "auto";
+    Object.defineProperty(code, "scrollWidth", { value: 900, configurable: true });
+    Object.defineProperty(code, "clientWidth", { value: 300, configurable: true });
+    body.appendChild(code);
+    toggleView();
+    const before = savedView("a");
+    const diagonal = wheelOn(world, { deltaX: 80, deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+    expect(diagonal.defaultPrevented).toBe(true);
+    expect(savedView("a").x).toBe(before.x);
+    expect(savedView("a").y).toBeCloseTo(before.y - 60);
+
+    const horizontal = wheelOn(world, { deltaX: 80, deltaY: 5, clientX: 200, clientY: 200 }, 2000);
+    expect(horizontal.defaultPrevented).toBe(true);
+    expect(savedView("a").x).toBe(before.x);
+
+    const beforePinch = savedView("a");
+    const pinch = wheelOn(world, { deltaY: 20, ctrlKey: true, clientX: 200, clientY: 200 }, 3000);
+    expect(pinch.defaultPrevented).toBe(true);
+    expect(savedView("a")).toEqual(beforePinch);
+
+    const beforeList = savedView("a");
+    const onList = wheelOn(list, { deltaY: 60 }, 4000);
+    expect(onList.defaultPrevented).toBe(true);
+    expect(savedView("a").y).toBeCloseTo(beforeList.y - 60);
+
+    const beforeField = savedView("a");
+    const onField = wheelOn(field, { deltaY: 60 }, 5000);
+    expect(onField.defaultPrevented).toBe(true);
+    expect(savedView("a").y).toBeCloseTo(beforeField.y - 60);
+
+    const beforeCode = savedView("a");
+    const onCode = wheelOn(code, { deltaX: 80, deltaY: 0 }, 6000);
+    expect(onCode.defaultPrevented).toBe(false);
+    expect(savedView("a")).toEqual(beforeCode);
+    const onBlank = wheelOn(world, { deltaX: 80, deltaY: 0 }, 7000);
+    expect(onBlank.defaultPrevented).toBe(true);
+    expect(savedView("a")).toEqual(beforeCode);
+  });
+
+  it("开着时不能拖卡、拉线、双击新建、Delete 删除，点卡片和线不选中；空白处仍能四面移动", async () => {
+    docs.set("a", makeDoc("", [
+      node("a1", { x: 0, y: 0, text: "甲" }),
+      node("b1", { x: 500, y: 0, text: "乙" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="a1"]')!;
+    const head = slot.querySelector<HTMLElement>(".bear-node-head")!;
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a1"] .bear-node')!);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull());
+    const before = savedView("a");
+    toggleView();
+    expect(container.querySelector(".bear-canvas-node-tool")).toBeNull();
+    expect(savedView("a")).toEqual(before);
+    patchCalls.length = 0;
+
+    const left = slot.style.left;
+    fireEvent.pointerDown(head, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(head, { pointerId: 1, clientX: 70, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 70, clientY: 50 });
+    expect(slot.style.left).toBe(left);
+    expect(patchCalls).toHaveLength(0);
+
+    const handle = container.querySelector<HTMLElement>('[data-node-slot="a1"] .bear-canvas-handle')!;
+    const target = container.querySelector<HTMLElement>('[data-node-slot="b1"] .bear-node')!;
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 600, clientY: 20 });
+    fireEvent.pointerUp(target, { pointerId: 2, clientX: 600, clientY: 20 });
+    expect(patchCalls).toHaveLength(0);
+
+    fireEvent.doubleClick(canvas, { clientX: 300, clientY: 200 });
+    expect(patchCalls).toHaveLength(0);
+
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="a1"] .bear-node')!);
+    fireEvent.keyDown(canvas, { key: "Delete" });
+    expect(patchCalls).toHaveLength(0);
+    expect(container.querySelector('[data-selected]')).toBeNull();
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 3, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 3, clientX: 160, clientY: 140 });
+    fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 160, clientY: 140 });
+    const after = savedView("a");
+    expect(after.x).toBeCloseTo(before.x + 60);
+    expect(after.y).toBeCloseTo(before.y + 40);
+    expect(after.scale).toBe(before.scale);
+  });
+
+  it("开着时笔记只读、× 不显示、选中文字不弹浮条，往画布页拖文件不放", async () => {
+    docs.set("a", makeDoc("", [
+      lessonCard("c1", "卡一", { paragraphs: ["第一句正文。"] }),
+      node("n1", { x: 700, y: 0, text: "笔记文字" }),
+    ]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    toggleView();
+    const area = container.querySelector<HTMLTextAreaElement>('[data-node-slot="n1"] textarea')!;
+    expect(area.readOnly).toBe(true);
+    expect(container.querySelector('[data-node-slot="n1"] .bear-node-x')).toBeNull();
+    const paragraph = container.querySelector('[data-node-slot="c1"] .bear-lesson-p')!;
+    selectText(paragraph, 0, 4);
+    act(() => {
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(container.querySelector(".bear-canvas-sel-float")).toBeNull();
+    window.getSelection()?.removeAllRanges();
+
+    patchCalls.length = 0;
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    fireEvent.dragOver(canvas, { dataTransfer: { types: ["Files"], files: [] } });
+    fireEvent.drop(canvas, {
+      clientX: 200,
+      clientY: 200,
+      dataTransfer: { types: ["Files"], files: [new File(["x"], "a.pdf", { type: "application/pdf" })] },
+    });
+    expect(patchCalls).toHaveLength(0);
+    expect(container.querySelector(".bear-mat-placeholder")).toBeNull();
+  });
+
+  it("开着时问学根收起不显示，⌘J 叫出输入框，发送后又不显示", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    toggleView();
+    expect(container.querySelector(".bear-canvas-ask")).toBeNull();
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    const area = container.querySelector<HTMLTextAreaElement>(".bear-canvas-ask-input")!;
+    expect(area).not.toBeNull();
+    fireEvent.change(area, { target: { value: "问一下" } });
+    fireEvent.keyDown(area, { key: "Enter" });
+    expect(askCalls()).toHaveLength(1);
+    expect(container.querySelector(".bear-canvas-ask")).toBeNull();
+  });
+
+  it("开着时双击卡片仍能放大，点原书页码照常", async () => {
+    docs.set("a", makeDoc("", [lessonCard("c1", "卡一")]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡一");
+    toggleView();
+    const card = container.querySelector<HTMLElement>('[data-node-slot="c1"] .bear-node')!;
+    fireEvent.doubleClick(card);
+    await waitFor(() => expect(savedView("a").scale).toBe(1));
+    expect(container.querySelector(".bear-canvas-node-tool")).toBeNull();
+  });
+});

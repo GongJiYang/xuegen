@@ -32,6 +32,7 @@ export function useCanvasPageInteraction({
   applyPatch,
   moveNode,
   stackActions,
+  viewOnly = false,
 }: {
   live: LiveView;
   positions: ReadonlyMap<string, CanvasPoint>;
@@ -41,16 +42,21 @@ export function useCanvasPageInteraction({
   applyPatch: CanvasDocStore["apply"];
   moveNode: (id: string, to: CanvasPoint) => void;
   stackActions: CanvasPageStackActions;
+  viewOnly?: boolean | undefined;
 }): CanvasPageInteraction {
   const stackActionsRef = useRef(stackActions);
   useEffect(() => {
     stackActionsRef.current = stackActions;
   }, [stackActions]);
-  const expandStackTop = useCallback((topId: string): void => {
-    const current = stackActionsRef.current;
-    const stack = current.stacks.find((entry) => entry.top === topId);
-    if (stack !== undefined) current.expandStack(stack);
-  }, []);
+  const expandStackTop = useCallback(
+    (topId: string): void => {
+      if (viewOnly) return;
+      const current = stackActionsRef.current;
+      const stack = current.stacks.find((entry) => entry.top === topId);
+      if (stack !== undefined) current.expandStack(stack);
+    },
+    [viewOnly],
+  );
   const raiseNode = useCallback(
     (id: string): void => {
       applyPatch({ raiseNodes: [id] });
@@ -59,22 +65,25 @@ export function useCanvasPageInteraction({
   );
   const selectNode = useCallback(
     (id: string | null): void => {
+      if (viewOnly && id !== null) return;
       setSelected(id);
       if (id !== null) raiseNode(id);
     },
-    [setSelected, raiseNode],
+    [setSelected, raiseNode, viewOnly],
   );
   const onEditNote = useCallback(
     (id: string, text: string): void => {
+      if (viewOnly) return;
       dispatch({ type: "edit-note", id, text });
     },
-    [dispatch],
+    [dispatch, viewOnly],
   );
   const handleNodeDown = useCallback(
     (id: string): void => {
+      if (viewOnly) return;
       setSelected(id);
     },
-    [setSelected],
+    [setSelected, viewOnly],
   );
   const handleNodeClick = useCallback(
     (id: string): void => {
@@ -98,9 +107,9 @@ export function useCanvasPageInteraction({
     onNodeDown: handleNodeDown,
     onNodeClick: handleNodeClick,
     onNodeDrop: handleNodeDrop,
-    directPanning: true,
     fastDrag: true,
+    viewOnly,
   });
-  const { onSlotClick, onFocus } = useCanvasPageSelection(selectNode);
+  const { onSlotClick, onFocus } = useCanvasPageSelection(selectNode, viewOnly);
   return { pointer, onSlotClick, onFocus, onEditNote, expandStackTop };
 }

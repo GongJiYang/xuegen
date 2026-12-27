@@ -73,6 +73,7 @@ export function useCanvasPageLinks({
   showToast,
   clearToast,
   reload,
+  viewOnly = false,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -88,6 +89,7 @@ export function useCanvasPageLinks({
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   clearToast: () => void;
   reload: () => void;
+  viewOnly?: boolean | undefined;
 }): CanvasPageLinks {
   const freshEdges = useCanvasPageLinkReload(canvasId, reload);
   const aiLinks = useMemo(() => aiLinksByNode(doc), [doc]);
@@ -95,6 +97,7 @@ export function useCanvasPageLinks({
   const [linkBadge, setLinkBadge] = useState<WhyBadgeRect | null>(null);
   const selectLink = useCallback(
     (id: string | null, originNodeId: string | null = null): void => {
+      if (viewOnly && id !== null) return;
       setSelectedLink(id);
       setLinkOrigin(originNodeId);
       if (id === null || originNodeId === null) {
@@ -119,7 +122,7 @@ export function useCanvasPageLinks({
         bottom: (badgeRect.bottom - slotRect.top) / scale,
       });
     },
-    [setSelectedLink, viewportRef, live],
+    [setSelectedLink, viewportRef, live, viewOnly],
   );
   const docRef = useRef(doc);
   const sizesRef = useRef(sizes);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { ViewModeButton } from "./view-mode-button.js";
 
 export function CanvasPageTitle({
   title,
@@ -102,6 +103,8 @@ export function CanvasPageZoom({
   onTidy,
   tidyDisabled = false,
   leading,
+  viewOnly = false,
+  onToggleView,
 }: {
   scale: number;
   onZoomOut: () => void;
@@ -111,6 +114,8 @@ export function CanvasPageZoom({
   onTidy?: (() => void) | undefined;
   tidyDisabled?: boolean | undefined;
   leading?: ReactNode;
+  viewOnly?: boolean | undefined;
+  onToggleView?: (() => void) | undefined;
 }): JSX.Element {
   return (
     <div className="bear-canvas-tools">
@@ -139,6 +144,15 @@ export function CanvasPageZoom({
         <button type="button" className="bear-float-btn" onClick={onFitAll}>
           {canvasStrings.fitAll}
         </button>
+        {onToggleView !== undefined && (
+          <ViewModeButton
+            className="bear-float-btn bear-view-btn"
+            pressed={viewOnly}
+            onToggle={onToggleView}
+            label={canvasStrings.view}
+            title={canvasStrings.viewTitle}
+          />
+        )}
       </div>
     </div>
   );

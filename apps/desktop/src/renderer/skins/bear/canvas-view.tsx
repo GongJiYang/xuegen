@@ -36,7 +36,8 @@ import {
   useCanvasSizing,
   useCanvasWheel,
 } from "./canvas-view-hooks.js";
-import { CanvasNodeContent, NodeSlot, nodeWidth, parseOpenKey } from "./canvas-view-parts.js";
+import { CanvasNodeContent, NodeSlot, nodeWidth, openEntries } from "./canvas-view-parts.js";
+import { useLessonViewMode } from "./canvas-view-mode.js";
 
 export function CanvasView({
   article,
@@ -56,6 +57,14 @@ export function CanvasView({
   const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
   const hasCanvas = article.view !== null && article.view.current !== null;
   const { open: outlineOpen, toggle: toggleOutline, close: closeOutline } = useOutlineOpen();
+  const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
+  const { viewOnly, toggleView } = useLessonViewMode({
+    hasCanvas,
+    setSelected,
+    setSelectedLink,
+    closeOutline,
+    elementRef: viewportRef,
+  });
   const firstCard = article.view?.cards[0];
   const lessonKey =
     sessionId ??
@@ -66,13 +75,12 @@ export function CanvasView({
   }, [lessonKey, closeOutline]);
   const composerBox = useCanvasComposerBox(viewportRef);
   const ending = article.layout.ending;
-  const endBar = useCanvasEndBar(ending?.id ?? null, ending !== null);
+  const endBar = useCanvasEndBar(ending?.id ?? null, ending !== null && !viewOnly);
   const [endOverlay, setEndOverlay] = useState<HTMLDivElement | null>(null);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
   const { sizes, paragraphTops, measure } = useCanvasSizing();
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { flash, flashNode } = useCanvasFlash();
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
@@ -85,14 +93,7 @@ export function CanvasView({
     () => article.layout.notes.filter((note) => visibleN.has(note.cardN)),
     [article.layout.notes, visibleN],
   );
-  const openList = useMemo(() => {
-    const out: { n: number; paragraph: number }[] = [];
-    for (const key of open) {
-      const entry = parseOpenKey(key);
-      if (entry !== null) out.push(entry);
-    }
-    return out;
-  }, [open]);
+  const openList = useMemo(() => openEntries(open), [open]);
   const graph = useMemo(
     () =>
       canvasGraph({
@@ -117,9 +118,11 @@ export function CanvasView({
     dispatch: store.dispatch, stack: article.stack,
     selected, setSelected,
     onBlankClick: ending !== null ? endBar.close : undefined,
+    viewOnly,
   });
   useCanvasLinkDrag({
     viewportRef, live, positions, sizes, links: store.state.links, dispatch: store.dispatch, setSelectedLink,
+    viewOnly,
   });
 
   const fitted = useFirstCardFit({ nodes, sizes, live, viewportRef });
@@ -133,7 +136,7 @@ export function CanvasView({
   }, [maxCardN]);
 
   useCanvasWarm(viewportRef, hasCanvas);
-  useCanvasWheel(viewportRef, live, undefined, true);
+  useCanvasWheel(viewportRef, live, undefined, true, viewOnly);
   useCanvasFocus({
     live, pendingFocus, setPendingFocus, focusTextarea, setFocusTextarea,
     positions, sizes, viewportRef,
@@ -151,6 +154,7 @@ export function CanvasView({
     setSelected,
     setPendingFocus,
     setFocusTextarea,
+    viewOnly,
   });
   const onNewNote = useCanvasNewNote({
     live,
@@ -181,6 +185,8 @@ export function CanvasView({
     positions,
     sizes,
     held,
+    viewOnly,
+    toggleView,
   });
 
   if (article.view === null || article.view.current === null) return null;
@@ -192,7 +198,7 @@ export function CanvasView({
 
   return (
     <ArticleContext.Provider value={article}>
-      {ending !== null && (
+      {ending !== null && !viewOnly && (
         <CanvasEndBarLayer
           ending={ending}
           renderMessage={renderMessage}
@@ -206,8 +212,8 @@ export function CanvasView({
         className="bear-canvas"
         ref={attachViewport}
         tabIndex={-1}
+        data-view-only={viewOnly ? "" : undefined}
         data-end-bar={ending !== null ? "" : undefined}
-        data-panning={pointer.panning ? "" : undefined}
         onPointerDown={pointer.onPointerDown}
         onPointerMove={pointer.onPointerMove}
         onPointerUp={pointer.onPointerUp}
@@ -246,6 +252,7 @@ export function CanvasView({
                   onClose={actions.closeAsk}
                   onEditNote={actions.onEditNote}
                   onRemove={actions.onRemove}
+                  viewOnly={viewOnly}
                 />
               </NodeSlot>
             );
@@ -260,7 +267,7 @@ export function CanvasView({
           selected={selected}
           focusN={article.focusN}
           onGo={goToNode}
-          open={outlineOpen}
+          open={outlineOpen && !viewOnly}
           onToggle={toggleOutline}
           colors={store.state.colors}
           onClose={closeOutline}
@@ -281,6 +288,7 @@ export function CanvasView({
           dispatch={store.dispatch}
           live={live}
           viewportRef={viewportRef}
+          viewOnly={viewOnly}
         />
         {store.error !== null && (
           <p className="bear-canvas-error bear-card bear-card--sm" role="status">

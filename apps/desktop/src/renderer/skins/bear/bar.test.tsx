@@ -576,3 +576,54 @@ describe("标题栏重画", () => {
     expect(onBarRender).not.toHaveBeenCalled();
   });
 });
+
+describe("上课画布查看模式", () => {
+  it("标题栏缩放右边有查看，点一下开着，目录按钮收起；再点关掉", async () => {
+    const article = articleOf([1, 2], 2);
+    const { container } = render(<Scene article={article} />);
+    const bar = barOf(container);
+    const view = within(bar).getByRole("button", { name: canvasStrings.view });
+    expect(view.getAttribute("aria-pressed")).toBe("false");
+    expect(view.getAttribute("title")).toBe(canvasStrings.viewTitle);
+    expect(within(bar).getByRole("button", { name: canvasStrings.showOutline })).toBeTruthy();
+    await userEvent.click(within(bar).getByRole("button", { name: canvasStrings.showOutline }));
+    expect(container.querySelector(".bear-canvas-outline")).not.toBeNull();
+    await userEvent.click(view);
+    expect(view.getAttribute("aria-pressed")).toBe("true");
+    expect(within(bar).queryByRole("button", { name: canvasStrings.showOutline })).toBeNull();
+    expect(container.querySelector(".bear-canvas-outline")).toBeNull();
+    expect(container.querySelector(".bear-canvas")?.hasAttribute("data-view-only")).toBe(true);
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.lesson")).toBe("1");
+    await userEvent.click(view);
+    expect(view.getAttribute("aria-pressed")).toBe("false");
+    expect(within(bar).getByRole("button", { name: canvasStrings.showOutline })).toBeTruthy();
+  });
+
+  it("标题栏宽 852、780 时查看都在栏上，窄时缩放进菜单、查看不换行不溢出", async () => {
+    for (const width of [852, 780]) {
+      widthState.bar = width;
+      const { container } = render(<Scene article={articleOf([1], 1)} />);
+      await settle();
+      const bar = barOf(container);
+      const view = within(bar).getByRole("button", { name: canvasStrings.view });
+      expect(view).toBeTruthy();
+      expect(view.className).toContain("bear-view-btn");
+      if (width === 780) {
+        expect(within(bar).queryByRole("button", { name: canvasStrings.zoomIn })).toBeNull();
+      }
+      expect(within(bar).getByRole("button", { name: canvasStrings.generate })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("对话式、总控按 ⌘L 不拦截、没反应", () => {
+    const before = window.localStorage.getItem("xuegen.canvas.viewMode.lesson");
+    render(<Scene article={articleOf([1], 1)} showCanvas={false} />);
+    const event = new KeyboardEvent("keydown", { key: "l", metaKey: true, bubbles: true, cancelable: true });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(window.localStorage.getItem("xuegen.canvas.viewMode.lesson")).toBe(before);
+  });
+});

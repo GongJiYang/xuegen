@@ -15,6 +15,7 @@ export function useCanvasEndBar(
 } {
   const [state, setState] = useState<EndBarState>({ id: endingId, open: false });
   if (state.id !== endingId) setState({ id: endingId, open: false });
+  else if (!active && state.open) setState({ id: endingId, open: false });
   const open = active && state.id === endingId && state.open;
   const setOpen = useCallback(
     (next: boolean): void => {

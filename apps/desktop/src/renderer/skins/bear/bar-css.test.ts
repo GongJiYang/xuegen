@@ -34,3 +34,24 @@ describe("bear title bar styles", () => {
     expect(CSS).toContain(`${PREFIX}.bear-canvas-tools {`);
   });
 });
+
+describe("bear view mode button styles", () => {
+  it("查看按钮眼睛 14px，开着时用强调底色、边和字", () => {
+    expect(ruleBody(`${PREFIX}.bear-view-btn`)).toContain("white-space: nowrap");
+    expect(ruleBody(`${PREFIX}.bear-view-btn svg`)).toContain("width: 14px");
+    expect(ruleBody(`${PREFIX}.bear-view-btn svg`)).toContain("height: 14px");
+    const active = CSS.slice(
+      CSS.indexOf(`${PREFIX}.bear-bar .bear-view-btn[aria-pressed="true"]`),
+      CSS.indexOf("}", CSS.indexOf(`${PREFIX}.bear-bar .bear-view-btn[aria-pressed="true"]`)),
+    );
+    expect(active).toContain("background: var(--accent-3)");
+    expect(active).toContain("border-color: var(--accent-9)");
+    expect(active).toContain("color: var(--accent-11)");
+  });
+
+  it("查看模式用样式藏起问和连线圆点", () => {
+    expect(CSS).toContain('[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-p-ask');
+    expect(CSS).toContain('[data-skin="bear"] .bear-canvas[data-view-only] .bear-canvas-handle');
+    expect(CSS).toContain("display: none;");
+  });
+});

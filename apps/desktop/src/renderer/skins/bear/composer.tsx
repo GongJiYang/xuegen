@@ -22,6 +22,7 @@ import { ComposerFold, ComposerNoteRow, useComposerFold } from "./composer-fold.
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { visibleLessonActions } from "./composer-note.js";
+import { useViewMode } from "../../core/canvas/view-mode.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
@@ -50,6 +51,7 @@ export function Composer({
   // 「回到最新」 hangs on this composer's top edge; the Thread owns its state.
   const backToLatest = useBackToLatest();
   const composerNote = useComposerNote();
+  const viewOnly = useViewMode("lesson");
   const askScope = useContext(AskContext);
   // Set when the user submits a `/xxx` the menu does not know: nothing is sent,
   // and the card shows 「没有这个命令」.
@@ -214,6 +216,9 @@ export function Composer({
   const placeholder = useComposerPlaceholder(hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort));
 
   const folded = foldEnabled && !expanded;
+  if (folded && viewOnly && !streaming) {
+    return compactDialog != null ? <CompactDialog view={compactDialog} /> : null;
+  }
 
   return (
     <div className="bear-composer" data-folded={folded ? "" : undefined} ref={rootRef}>

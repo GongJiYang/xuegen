@@ -35,6 +35,15 @@ export function parseOpenKey(key: string): { n: number; paragraph: number } | nu
   return { n, paragraph };
 }
 
+export function openEntries(open: ReadonlySet<string>): { n: number; paragraph: number }[] {
+  const out: { n: number; paragraph: number }[] = [];
+  for (const key of open) {
+    const entry = parseOpenKey(key);
+    if (entry !== null) out.push(entry);
+  }
+  return out;
+}
+
 export function nodeWidth(node: CanvasNodeView): number {
   if (node.kind === "card") return CARD_WIDTH;
   if (node.kind === "note" && node.note.shape === "pill") return PILL_WIDTH;
@@ -210,6 +219,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
   onClose,
   onEditNote,
   onRemove,
+  viewOnly = false,
 }: {
   article: NodeArticle | undefined;
   node: CanvasNodeView;
@@ -220,6 +230,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
   onClose: (cardN: number, paragraph: number) => void;
   onEditNote: (id: string, text: string) => void;
   onRemove: (id: string) => void;
+  viewOnly?: boolean | undefined;
 }): JSX.Element | null {
   switch (node.kind) {
     case "card":
@@ -256,6 +267,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
           color={color}
           onText={(text) => onEditNote(node.id, text)}
           onRemove={() => onRemove(node.id)}
+          viewOnly={viewOnly}
         />
       );
     case "root":

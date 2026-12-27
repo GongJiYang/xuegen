@@ -51,6 +51,7 @@ export function useCanvasPageAskWiring({
   moveNode,
   stackActions,
   material,
+  viewOnly = false,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -75,6 +76,7 @@ export function useCanvasPageAskWiring({
   moveNode: (id: string, to: CanvasPoint) => void;
   stackActions: CanvasPageStackActions;
   material: MaterialAddController;
+  viewOnly?: boolean | undefined;
 }): CanvasPageAskWiring {
   const find = useCanvasPageFind({
     canvasId,
@@ -125,6 +127,7 @@ export function useCanvasPageAskWiring({
     applyPatch,
     moveNode,
     stackActions,
+    viewOnly,
   });
   const linkView = useCanvasPageLinks({
     canvasId,
@@ -141,6 +144,7 @@ export function useCanvasPageAskWiring({
     showToast,
     clearToast,
     reload,
+    viewOnly,
   });
   return { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView, find };
 }

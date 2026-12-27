@@ -747,3 +747,33 @@ describe("消息框收起时下课卡的高度", () => {
     }
   });
 });
+
+describe("下课卡与查看模式", () => {
+  it("开着查看时不画下课卡也不记看过了，关掉后自动展开一次", () => {
+    window.localStorage.setItem("xuegen.canvas.viewMode.lesson", "1");
+    const end = endingOf();
+    const scene = renderScene({ ending: end.message, body: end.body, phase: "done", remember: false });
+    expect(scene.container.querySelector(".bear-canvas")?.hasAttribute("data-view-only")).toBe(true);
+    expect(scene.container.querySelector(".bear-end-bar")).toBeNull();
+    expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.endSeen")).toBeNull();
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    expect(scene.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.endSeen")).toContain("2026-12-14-01");
+  });
+
+  it("开着查看时学根补完，关掉查看后自动展开", () => {
+    const end = endingOf();
+    const scene = renderScene({ ending: end.message, body: end.body, phase: "working", remember: false });
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    act(() => {
+      scene.rerender(scene.view(messagesOf(end.message, "done")));
+    });
+    expect(scene.container.querySelector(".bear-end-bar")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.endSeen")).toBeNull();
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    expect(scene.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+  });
+});

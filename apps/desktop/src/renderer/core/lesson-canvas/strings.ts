@@ -17,6 +17,8 @@ export const canvasStrings = {
   zoomCardTitle: "双击放大",
   fitAll: "全部",
   fitAllMenu: "看全部",
+  view: "查看",
+  viewTitle: "只看不改 ⌘L",
   outline: "目录",
   showOutline: "展开目录",
   hideOutline: "收起目录",

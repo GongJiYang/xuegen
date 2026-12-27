@@ -62,6 +62,8 @@ export function CanvasPageOverlays({
   fitAllNodes,
   empty,
   far,
+  viewOnly = false,
+  onToggleView,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -108,6 +110,8 @@ export function CanvasPageOverlays({
   fitAllNodes: () => void;
   empty: boolean;
   far: boolean;
+  viewOnly?: boolean | undefined;
+  onToggleView: () => void;
 }): JSX.Element {
   const askOn = useCanvasPlugin("ask");
   useEffect(() => {
@@ -135,6 +139,8 @@ export function CanvasPageOverlays({
         onFileInputChange={material.onFileInputChange}
         plugins={doc.xuegen.plugins}
         apply={store.apply}
+        viewOnly={viewOnly}
+        onToggleView={onToggleView}
       />
       <CanvasPageLayers
         doc={doc}
@@ -179,6 +185,7 @@ export function CanvasPageOverlays({
         onAskBoxHeight={far || !askOn ? undefined : setAskBoxHeight}
         related={related}
         onGoRelated={onGoRelated}
+        viewOnly={viewOnly}
       />
     </>
   );
