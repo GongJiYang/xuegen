@@ -183,62 +183,16 @@ describe("Bear composer folding in lesson canvas", () => {
     expect(screen.getByRole("textbox")).toBe(document.activeElement);
   });
 
-  it("direct typing expands synchronously and focuses without preventing the key; spaces, shortcuts, arrows and backspace do not expand", () => {
+  it("typing on the canvas does not open it", () => {
     vi.stubGlobal("PointerEvent", TestPointerEvent);
     publishNote();
-    const first = render(view({}));
-    const canvas = canvasOf(first.container);
+    const { container } = render(view({}));
+    const canvas = canvasOf(container);
     canvas.focus();
-    const event = new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true });
-    act(() => {
-      canvas.dispatchEvent(event);
-    });
-    expect(event.defaultPrevented).toBe(false);
-    const field = screen.getByRole("textbox");
-    expect(document.activeElement).toBe(field);
-    expect(first.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(false);
-    first.unmount();
-
-    for (const init of [
-      { key: " " },
-      { key: "c", metaKey: true },
-      { key: "ArrowLeft" },
-      { key: "Backspace" },
-    ]) {
-      const scene = render(view({}));
-      const target = canvasOf(scene.container);
-      target.focus();
-      fireEvent.keyDown(target, init);
-      expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
-      scene.unmount();
+    for (const init of [{ key: "a" }, { key: " " }, { key: "c", metaKey: true }, { key: "Backspace" }]) {
+      fireEvent.keyDown(canvas, init);
+      expect(container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
     }
-
-    const noteScene = render(view({ note: true }));
-    const note = screen.getByTestId("note");
-    note.focus();
-    fireEvent.keyDown(note, { key: "a" });
-    expect(noteScene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
-    noteScene.unmount();
-
-    const outlineScene = render(view({}));
-    const outlineButton = outlineScene.container.querySelector<HTMLButtonElement>(".bear-canvas-outline button")!;
-    outlineButton.focus();
-    fireEvent.keyDown(outlineButton, { key: "a" });
-    expect(outlineScene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
-    outlineScene.unmount();
-
-    const dialogScene = render(view({ extras: true }));
-    const dialogButton = screen.getByRole("button", { name: "弹框" });
-    dialogButton.focus();
-    fireEvent.keyDown(dialogButton, { key: "a" });
-    expect(dialogScene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
-    dialogScene.unmount();
-
-    const menuScene = render(view({ extras: true }));
-    const menuItem = screen.getByRole("menuitem", { name: "菜单" });
-    menuItem.focus();
-    fireEvent.keyDown(menuItem, { key: "a" });
-    expect(menuScene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
   });
 
   it("folds after send; while answering it says 回答中 and stops with the same action, restoring returned words", async () => {

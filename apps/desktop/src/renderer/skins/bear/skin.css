@@ -68,6 +68,7 @@
   color: var(--soft);
 }
 [data-skin="bear"] .bear-bar[data-canvas-bar] {
+  min-width: 0;
   align-items: center;
   gap: 8px;
   flex-wrap: nowrap;
@@ -5368,7 +5369,7 @@
 [data-skin="bear"] .bear-study { position:absolute; top:0; right:0; bottom:0; width:420px; display:flex; flex-direction:column; background:var(--pane); border-radius:var(--r-3); font-family:var(--font-ui); overflow:hidden; }
 [data-skin="bear"] .bear-study-tabs { align-items:center; margin:12px 16px 0; }
 [data-skin="bear"] .bear-study-hide { margin-left:auto; }
-[data-skin="bear"] .bear-study-show { position:absolute; top:12px; right:0; width:28px; min-height:76px; padding:6px 6px; border:1px solid var(--rule); border-right:none; border-radius:var(--r-3) 0 0 var(--r-3); background:var(--card); font-family:var(--font-ui); font-size:var(--fs-1b); writing-mode:vertical-rl; color:var(--soft); z-index:7; }
+[data-skin="bear"] .bear-study-show { position:absolute; top:12px; right:-12px; width:22px; min-height:76px; padding:6px 0; display:flex; align-items:center; justify-content:center; border:1px solid var(--rule); border-right:none; border-radius:var(--r-3) 0 0 var(--r-3); background:var(--card); font-family:var(--font-ui); font-size:var(--fs-1b); writing-mode:vertical-rl; color:var(--soft); z-index:7; }
 [data-skin="bear"] .bear-study-show:hover { color:var(--ink); }
 [data-skin="bear"] .bear-study-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior-y:none; padding:12px 20px; }
 /* 答题视图占满学习栏：题卡区自己滚，底栏「交完 n / m · 回到课上」固定在最下面。 */

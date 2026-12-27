@@ -12,7 +12,6 @@ import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { findStrings } from "../../core/canvas/find-strings.js";
 import { readAskDraft, writeAskDraft } from "../../core/canvas/ask-store.js";
 import { useFold } from "../../core/canvas/fold.js";
-import { useTypeToExpand } from "../../core/canvas/type-to-expand.js";
 import { SendIcon } from "./composer-icons.js";
 
 export type AskContextView =
@@ -68,7 +67,6 @@ export function CanvasAskBox({
     rootRef: boxRef,
     getCanvas,
   });
-  useTypeToExpand({ enabled: true, expand, fieldRef: areaRef, rootRef: boxRef });
   const reportHeight = useCallback((): void => {
     if (onHeight === undefined) return;
     if (!expanded) {

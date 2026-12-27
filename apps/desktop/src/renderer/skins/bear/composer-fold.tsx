@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, type ReactElement, type RefObject } fro
 import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
 import { useFold } from "../../core/canvas/fold.js";
-import { useTypeToExpand } from "../../core/canvas/type-to-expand.js";
 import { StopIcon } from "./composer-icons.js";
 import { ComposerNoteLine } from "./composer-note.js";
 import type { ComposerNote } from "../../core/lesson-canvas/composer-note.js";
@@ -47,7 +46,6 @@ export function useComposerFold({
     rootRef,
     getCanvas,
   });
-  useTypeToExpand({ enabled, expand, fieldRef, rootRef });
   useEffect(() => {
     if (!expanded || focusTick === 0) return;
     const field = fieldRef.current;

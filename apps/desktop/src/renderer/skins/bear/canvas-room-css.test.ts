@@ -64,6 +64,9 @@ describe("lesson canvas room rules", () => {
   it("下课卡一行与学习栏竖条、按钮居中和命名容器", () => {
     const studyShow = ruleBody(`${PREFIX}.bear-study-show`);
     expect(Number(/z-index:(\d+)/.exec(studyShow)?.[1] ?? "0")).toBeGreaterThan(6);
+    expect(studyShow).toContain("right:-12px");
+    expect(studyShow).toContain("width:22px");
+    expect(ruleBody(`${PREFIX}.bear-bar[data-canvas-bar]`)).toContain("min-width: 0");
     const barAhead = ruleBody(`${PREFIX}.bear-end-bar .bear-end-ahead`);
     expect(barAhead).toContain("align-self: center");
     expect(barAhead).toContain("margin-top: 0");

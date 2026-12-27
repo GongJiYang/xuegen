@@ -25,14 +25,6 @@ export function isFoldShortcut(
   );
 }
 
-export function isPrintableKey(
-  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey">,
-): boolean {
-  if (event.metaKey || event.ctrlKey || event.altKey) return false;
-  if (event.key === " ") return false;
-  return Array.from(event.key).length === 1;
-}
-
 export interface FoldOptions {
   enabled: boolean;
   resetKey: string | null;

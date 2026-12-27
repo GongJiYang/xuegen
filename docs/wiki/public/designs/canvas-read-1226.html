@@ -50,7 +50,7 @@ button,textarea{font:inherit;color:inherit}button{background:none;border:0;paddi
 @media (max-width:900px){.two{grid-template-columns:1fr}}@media (prefers-reduced-motion:reduce){.f *{transition:none!important}}
 </style></head><body>
 <h1>上课画布：查看模式、消息框、整体布局</h1>
-<p class="lead">下面这块画布是活的：可以滚、拖卡片、点按钮、直接打字。先点一下画布，再试 ⌘L（查看模式）和 ⌘J（消息框）。</p>
+<p class="lead">下面这块画布是活的：可以滚、拖卡片、点按钮。先点一下画布，再试 ⌘L（查看模式）和 ⌘J（消息框）。</p>
 <div class="pick" id="p1"></div><div class="pick" id="p2"></div><p id="say" aria-live="polite"></p>
 <div id="fit"><div id="cv" tabindex="0" aria-label="画布样张"></div></div>
 <h2>查看模式</h2>
@@ -64,7 +64,7 @@ button,textarea{font:inherit;color:inherit}button{background:none;border:0;paddi
 <h2>消息框</h2>
 <div class="scroll"><table>
 <tr><th>什么时候</th><th>消息框</th></tr>
-<tr><td>看书</td><td>收成「问学根」。点它、按 ⌘J 或直接打字就展开，打的第一个字也在里面</td></tr>
+<tr><td>看书</td><td>收成「问学根」。点它或按 ⌘J 就展开</td></tr>
 <tr><td>发完，或点一下画布</td><td>收回去；里面有没发的字就不收</td></tr>
 <tr><td>学根在回答</td><td>收着时写「回答中」，旁边就是停止</td></tr>
 <tr><td>学根问你一下</td><td>确认框照常出现，消息框自动展开，答完再收</td></tr>
@@ -82,12 +82,12 @@ button,textarea{font:inherit;color:inherit}button{background:none;border:0;paddi
 <tr><td>③ 旁边的提问</td><td>收成段落旁的「问 1」，点了展开；没指明段落的放在卡片顶上</td><td>回答要点开才看得到，所以新回答写好时自动展开一次。只改上课画布</td></tr>
 <tr><td>④ 右上角按钮</td><td>「生成下一节」、缩放、「查看」并进标题栏；目录里那个重复的去掉</td><td>中间窄到放不下时，缩放和「上下文」收进 ⋯</td></tr>
 <tr><td>⑤ 下课汇报</td><td>先给三句：学到哪、还差什么、下次从哪开始，其余进「详情」。没讲完就写「没讲完，下次接着讲」</td><td>不只是换样子，学根下课时写的内容也要跟着改</td></tr>
-<tr><td>⑥ 查看时只剩正文</td><td>打开「查看」后，下课那一行、目录按钮、「问」和「问学根」都不显示，只留标题栏</td><td>⌘J 或直接打字仍能叫出消息框；学根问你、正在回答时照样看得见</td></tr>
+<tr><td>⑥ 查看时只剩正文</td><td>打开「查看」后，下课那一行、目录按钮、「问」和「问学根」都不显示，只留标题栏</td><td>⌘J 仍能叫出消息框；学根问你、正在回答时照样看得见</td></tr>
 </table></div>
 <h2>已定（12-26）</h2>
 <ol>
 <li><b>收起后的样子</b>：右下角小按钮「问学根」。</li>
-<li><b>什么时候收</b>：打开画布就是收着的，用完自动收。</li>
+<li><b>什么时候收</b>：打开画布就是收着的，用完自动收。原来还有「直接打字就展开」，用户 12-27 看效果后去掉，只留按钮和 ⌘J。</li>
 <li><b>查看模式</b>：记住上次的选择，上课画布和自己建的画布分开记。</li>
 <li><b>自己建的画布</b>：底部的提问框也照这样收。</li>
 <li><b>整体布局</b>：① 到 ⑥ 都做，其中 ⑤ 在 #639 里做；没有这三句的旧课照现在的样子显示。</li>
@@ -111,10 +111,10 @@ const node=(n,i)=>n.t===undefined?`<section class="node small" data-n="${i}" sty
 function say(){const o=[];
  if(!isNew()){o.push("现在：鼠标停在「问」、目录和右上角的按钮上，滚轮就不动。消息框一直挡着底部。")}
  else{o.push(s.view?"查看模式开着：滚轮只上下走，卡片拖不动，也不冒出「问」。":"查看模式关着：鼠标停在按钮上也能滚，卡片可以拖。");
- o.push(s.sc=="wait"?"学根在问你，消息框自动展开。":s.text!=""?"有没发的字，点画布也不收。":boxOpen()?(s.q2=="A"?"点一下画布就收回。":"点「收起」才收。"):"消息框收着，直接打字就展开。")}
+ o.push(s.sc=="wait"?"学根在问你，消息框自动展开。":s.text!=""?"有没发的字，点画布也不收。":boxOpen()?(s.q2=="A"?"点一下画布就收回。":"点「收起」才收。"):"消息框收着，点它或按 ⌘J 就展开。")}
  return o.join("")}
 function comp(){const b=s.sc=="busy";
- if(!boxOpen())return`<div class="pill ${s.q1}${b?" busy":""}"><button class="o" data-a="open" title="⌘J">${b?"回答中":s.q1=="A"?"问学根":"问学根，或直接打字"}</button>${b?'<button class="stop" data-a="stop" aria-label="停止">■</button>':""}</div>`;
+ if(!boxOpen())return`<div class="pill ${s.q1}${b?" busy":""}"><button class="o" data-a="open" title="⌘J">${b?"回答中":s.q1=="A"?"问学根":"问学根"}</button>${b?'<button class="stop" data-a="stop" aria-label="停止">■</button>':""}</div>`;
  const own=s.kind=="own";
  return`<div class="comp"><p>${b?"学根正在回答，发出后排在这条之后":s.sc=="wait"?"答学根的问题":own?"问整张画布":"贴在第 3 节旁"}${isNew()&&s.sc!="wait"&&s.text==""?'<button data-a="close" title="⌘J">收起</button>':""}</p><textarea rows="1" aria-label="消息" placeholder="${s.sc=="wait"?"或者自己说怎么答…":"问学根，或输入 / 查看功能"}"></textarea><div class="bar">${own?"":'<span>＋</span><button class="chip">下课</button><button class="chip">制卡</button>'}<span class="m">${own?"":"DeepSeek V4.1 Flash"}</span><button class="send" data-a="${b?"stop":"send"}" aria-label="${b?"停止":"发送"}">${b?"■":"↑"}</button></div></div>`}
 function draw(){document.documentElement.toggleAttribute("data-dark",s.dark);picks("#p1",P1);picks("#p2",P2);$("#say").textContent=say();cv.style.width=s.w+"px";cv.className=viewing()?"view":"";
@@ -141,11 +141,11 @@ cv.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("button,text
 addEventListener("pointermove",e=>{if(!d)return;const x=e.clientX-d.sx,y=e.clientY-d.sy;if(!d.moved&&Math.abs(x)+Math.abs(y)<4)return;d.moved=true;
  if(d.n){d.n.x=d.fx+x/v.k;d.n.y=d.fy+y/v.k;d.el.style.left=d.n.x+"px";d.el.style.top=d.n.y+"px"}else if(d.pan){v.x=d.fx+x;v.y=d.fy+y;move()}});
 addEventListener("pointerup",()=>{const m=d&&!d.moved;d=null;if(m&&(s.ol||(isNew()&&s.q2=="A"&&s.open&&s.text==""))){s.ol=false;if(s.q2=="A")s.open=false;draw();cv.focus({preventScroll:true})}});
-addEventListener("keydown",e=>{const k=e.key.toLowerCase(),inBox=document.activeElement?.tagName=="TEXTAREA",mine=cv.contains(document.activeElement);
+addEventListener("keydown",e=>{const k=e.key.toLowerCase(),mine=cv.contains(document.activeElement);
  if(!mine||!isNew())return;
  if((e.metaKey||e.ctrlKey)&&k=="l"){e.preventDefault();act("view");return}
  if((e.metaKey||e.ctrlKey)&&k=="j"){e.preventDefault();if(boxOpen()){if(s.text==""&&s.sc!="wait")act("close")}else act("open");return}
- if(!inBox&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.key.length==1&&e.key!=" "){s.open=true;draw();focusBox()}});
+});
 home();draw();
 const L={a:true,b:true,c:true,d:true,e:true,g:true,view:false,ol:false,end:false,q:0,box:false,one:false};
 for(const k in L)if(u.has("L"+k))L[k]=k=="q"?+u.get("L"+k):u.get("L"+k)=="1";
@@ -165,7 +165,7 @@ function frame(now){const o=now?{a:0,b:0,c:0,d:0,e:0,g:0}:L,vw=!now&&L.view,clea
  const paper=`<div class="paper" style="left:${x}px"><small>第 3 节 · 首尾相接的环形队列 ${mk(1,2)}</small>${PT.map((t,i)=>`<p>${t}${i==1?mk(2,1):""}</p>`).join("")}</div>`;
  const notes=clean?"":o.c?(L.q?`<aside class="q${fits?"":" up"}" style="left:${fits?x+664:x+280}px;top:${L.q==1?(fits?18:56):(fits?160:240)}px"><b>${nt[L.q-1][0]}</b><p>${nt[L.q-1][1]}</p></aside>`:""):`<aside class="q big" style="left:${x+708}px;top:0"><b>${nt[0][0]}</b>${nt[0][1]}</aside><aside class="q big" style="left:${x+708}px;top:420px"><b>${nt[1][0]}</b>${nt[1][1]}</aside>`;
  const side=clean?"":!o.b||L.ol?`<nav class="side${o.b?" pop":""}" aria-label="目录"><small>目录　3 / 10</small>${OL.map((t,i)=>`<button data-b="go" class="${i==2?"on":""}">${i+1}　${t}</button>`).join("")}<small>还有 7 节，写好自动起标题</small>${o.d?"":"<button>生成下一节</button>"}</nav>`:"";
- const box=now||L.box?`<div class="comp" style="${ox?`left:${ox+(W-ox)/2}px`:""}"><p>贴在第 3 节旁${now?"":'<button data-b="box">收起</button>'}</p><div class="in">问学根，或输入 / 查看功能</div><div class="bar"><span>＋</span><span class="chip">今天到这里</span><span class="chip">制卡</span><span class="m">DeepSeek V4.1 Flash</span><button class="send" aria-label="发送">↑</button></div></div>`:clean?"":`<div class="pill ${s.q1}"><button class="o" data-b="box">${s.q1=="A"?"问学根":"问学根，或直接打字"}</button></div>`;
+ const box=now||L.box?`<div class="comp" style="${ox?`left:${ox+(W-ox)/2}px`:""}"><p>贴在第 3 节旁${now?"":'<button data-b="box">收起</button>'}</p><div class="in">问学根，或输入 / 查看功能</div><div class="bar"><span>＋</span><span class="chip">今天到这里</span><span class="chip">制卡</span><span class="m">DeepSeek V4.1 Flash</span><button class="send" aria-label="发送">↑</button></div></div>`:clean?"":`<div class="pill ${s.q1}"><button class="o" data-b="box">${s.q1=="A"?"问学根":"问学根"}</button></div>`;
  return`<div class="hd">${o.d?olb:""}<span class="t">数据结构 ⌄</span>${o.d?gen+z+vb:""}<span>上下文 10%</span><span>课程与计划</span><span>⋯</span></div>${row?`<div class="row"><b>下课了 · D3</b><p>${st}</p><button>撤销下课</button>${L.end?"":'<button class="pri">接着学 D3 →</button>'}<button data-b="end" aria-expanded="${L.end}">${L.end?"收起 ⌃":"展开 ⌄"}</button></div>`:""}<div class="c" data-c style="top:${row?88:48}px">${paper}${notes}${side}${o.d?"":`${olb}<div class="tools" style="right:40px">${gen}${z}${vb}</div>`}${clean||o.a&&!L.end?"":`<section class="endc${o.a?" drop":""}" style="left:${el}px">${o.a?"":"<header><b>下课了 · D3</b><button>撤销下课</button></header>"}${body}</section>`}${box}</div>${clean?"":'<span class="hand">学习栏</span>'}`}
 function fit2(){$("#two").classList.toggle("one",L.one);for(const e of document.querySelectorAll(".shot")){const w=e.clientWidth;if(!w)continue;const z=Math.min(1,w/1110);e.firstElementChild.style.transform=`scale(${z})`;e.style.height=820*z+"px"}}
 function draw2(){$("#p3").innerHTML=`<div role="group" aria-label="布局"><span>改后包含</span>${LN.map(([k,t])=>`<button data-l="${k}" aria-pressed="${L[k]}">${t}</button>`).join("")}</div><div role="group" aria-label="看法"><span>看</span><button data-l="view" aria-pressed="${L.view}">打开查看模式</button><button data-l="one" aria-pressed="${L.one}">只看改后，放大</button></div>`;

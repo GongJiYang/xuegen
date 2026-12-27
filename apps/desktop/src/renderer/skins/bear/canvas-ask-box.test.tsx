@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { CanvasAskBox } from "./canvas-ask-box.js";
 
@@ -93,35 +93,15 @@ describe("CanvasAskBox folding", () => {
     expect(container.querySelector(".bear-canvas-ask")?.hasAttribute("data-folded")).toBe(true);
   });
 
-  it("direct typing opens and focuses without preventing the key; space, shortcut, arrow and backspace do not", () => {
+  it("typing on the canvas does not open it", () => {
     vi.stubGlobal("PointerEvent", TestPointerEvent);
-    const first = render(view());
-    const canvas = canvasOf(first.container);
+    const { container } = render(view());
+    const canvas = canvasOf(container);
     canvas.focus();
-    const event = new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true });
-    act(() => {
-      canvas.dispatchEvent(event);
-    });
-    expect(event.defaultPrevented).toBe(false);
-    expect(screen.getByPlaceholderText(canvasStrings.askPlaceholder)).toBe(document.activeElement);
-    first.unmount();
-
-    for (const init of [{ key: " " }, { key: "c", metaKey: true }, { key: "ArrowLeft" }, { key: "Backspace" }]) {
-      const scene = render(view());
-      const target = canvasOf(scene.container);
-      target.focus();
-      fireEvent.keyDown(target, init);
-      expect(scene.container.querySelector(".bear-canvas-ask")?.hasAttribute("data-folded")).toBe(true);
-      scene.unmount();
+    for (const init of [{ key: "a" }, { key: " " }, { key: "c", metaKey: true }, { key: "Backspace" }]) {
+      fireEvent.keyDown(canvas, init);
+      expect(container.querySelector(".bear-canvas-ask")?.hasAttribute("data-folded")).toBe(true);
     }
-
-    const note = document.createElement("textarea");
-    document.body.append(note);
-    const noteScene = render(view());
-    note.focus();
-    fireEvent.keyDown(note, { key: "a" });
-    expect(noteScene.container.querySelector(".bear-canvas-ask")?.hasAttribute("data-folded")).toBe(true);
-    note.remove();
   });
 
   it("folds on a canvas click but not on a drag; selecting a card does not expand it", () => {
