@@ -7,9 +7,8 @@
 
 import type { ChatMessage } from "@shared/protocol.js";
 import type { AskOption, AskView } from "../../../shared/ask.js";
-import { splitActionMarker } from "./action-marker.js";
-import { stripLeadingNote } from "./strip-note.js";
 import { askStrings } from "./ask-strings.js";
+import { readUserMessage } from "./user-message.js";
 
 /** The question card under one assistant message (#196). */
 export interface AskCard {
@@ -47,7 +46,7 @@ export function askCardOf(messages: readonly ChatMessage[], index: number): AskC
     toolCallId: found.toolCallId,
     view: found.view,
     state: "answered",
-    answer: splitActionMarker(stripLeadingNote(reply.markdown)).body.trim(),
+    answer: readUserMessage(reply.markdown).body.trim(),
   };
 }
 
