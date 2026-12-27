@@ -55,6 +55,10 @@ function elementText(element: Element): string {
   return value;
 }
 
+function baseTexts(tree: unknown): string[] {
+  return byClass(tree, "base").map(elementText);
+}
+
 function visibleText(tree: unknown): string {
   let value = "";
   const visit = (node: unknown): void => {
@@ -136,8 +140,8 @@ describe("typesetHast — formula glue", () => {
     expect(visibleText(tree)).toBe("得到 。");
   });
 
-  it("wraps both opening and closing punctuation around a formula", () => {
-    const tree = typeset("（$k\\ge 1$）");
+  it("wraps both opening and closing punctuation around a single-base formula", () => {
+    const tree = typeset("（$k$）");
     const glue = byClass(tree, "bear-glue");
     expect(glue).toHaveLength(1);
     expect(visibleText(glue[0] as Element)).toBe("（）");
@@ -186,6 +190,86 @@ describe("typesetHast — formula glue", () => {
     expect(byClass(link, "bear-glue")).toHaveLength(0);
     expect(visibleText(link)).not.toContain("。");
     expect(visibleText(tree)).toContain("。");
+  });
+
+  it("splits a long formula so only the last base travels with a trailing period", () => {
+    const markdown = "得 $a=b=c$。";
+    const original = markdownToHast(markdown);
+    const tree = typeset(markdown);
+    const glue = byClass(tree, "bear-glue");
+    expect(glue).toHaveLength(1);
+    expect(baseTexts(glue[0])).toEqual(["c"]);
+    expect(visibleText(glue[0])).toBe("。");
+    const outside = baseTexts(tree).slice(0, -1);
+    expect(outside).toEqual(["a=", "b="]);
+    expect(baseTexts(tree)).toEqual(baseTexts(original));
+  });
+
+  it("splits a long formula into opening and closing segments", () => {
+    const markdown = "（$a=b=c$）";
+    const original = markdownToHast(markdown);
+    const tree = typeset(markdown);
+    const glue = byClass(tree, "bear-glue");
+    expect(glue).toHaveLength(2);
+    expect(baseTexts(glue[0])).toEqual(["a="]);
+    expect(baseTexts(glue[1])).toEqual(["c"]);
+    expect(visibleText(glue[0])).toBe("（");
+    expect(visibleText(glue[1])).toBe("）");
+    expect(baseTexts(tree)).toEqual(baseTexts(original));
+  });
+
+  it("omits the middle segment when a long formula has two bases", () => {
+    const tree = typeset("（$a=b$）");
+    const glue = byClass(tree, "bear-glue");
+    expect(glue).toHaveLength(2);
+    expect(baseTexts(glue[0])).toEqual(["a="]);
+    expect(baseTexts(glue[1])).toEqual(["b"]);
+    expect(visibleText(glue[0])).toBe("（");
+    expect(visibleText(glue[1])).toBe("）");
+    expect(byClass(tree, "katex")).toHaveLength(2);
+    expect(byClass(tree, "base")).toHaveLength(2);
+  });
+
+  it("keeps a single-base formula whole inside glue", () => {
+    const tree = typeset("$x$。");
+    const glue = byClass(tree, "bear-glue");
+    expect(glue).toHaveLength(1);
+    expect(byClass(tree, "katex")).toHaveLength(1);
+    expect(baseTexts(glue[0])).toEqual(["x"]);
+    expect(byClass(glue[0] as Element, "katex-mathml")).toHaveLength(1);
+    expect(visibleText(glue[0])).toBe("。");
+  });
+
+  it("splits a long formula inside strong and only glues the last segment", () => {
+    const markdown = "**得 $a=b=c$**。";
+    const original = markdownToHast(markdown);
+    const tree = typeset(markdown);
+    const strong = byTag(tree, "strong")[0] as Element;
+    const glue = byClass(strong, "bear-glue");
+    expect(glue).toHaveLength(1);
+    expect(baseTexts(glue[0])).toEqual(["c"]);
+    expect(visibleText(glue[0])).toBe("。");
+    expect(byClass(tree, "bear-glue")).toHaveLength(1);
+    expect(baseTexts(strong)).toEqual(["a=", "b=", "c"]);
+    expect(baseTexts(tree)).toEqual(baseTexts(original));
+  });
+
+  it("keeps one katex-mathml per formula after splitting", () => {
+    for (const markdown of ["得 $a=b=c$。", "（$a=b=c$）", "（$a=b$）", "**得 $a=b=c$**。"]) {
+      const before = byClass(markdownToHast(markdown), "katex-mathml");
+      const after = byClass(typeset(markdown), "katex-mathml");
+      expect(before).toHaveLength(1);
+      expect(after).toHaveLength(1);
+    }
+  });
+
+  it("splits identically on repeated renders without changing the input", () => {
+    const tree = markdownToHast("得 $a=b=c$。");
+    const before = JSON.stringify(tree);
+    const first = typesetHast(tree, CLASSES);
+    const second = typesetHast(tree, CLASSES);
+    expect(JSON.stringify(tree)).toBe(before);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 });
 
