@@ -188,6 +188,64 @@ describe("CardNode", () => {
     expect(onAsk).toHaveBeenCalledWith(1);
   });
 
+  it("问按钮和小标记放在段落最后一个容器里，小标记带计数和 aria 并调 onToggleAsk", () => {
+    const card = cardOf(1);
+    const onAsk = vi.fn();
+    const onToggleAsk = vi.fn();
+    const { container } = render(
+      <CardNode
+        article={articleOf()}
+        card={card}
+        selected={false}
+        onAsk={onAsk}
+        onToggleAsk={onToggleAsk}
+        paragraphAsks={new Map([[1, 1]])}
+        expandedParagraph={1}
+      />,
+    );
+    const paragraphs = container.querySelectorAll<HTMLElement>(".bear-node-p");
+    const acts = paragraphs[1]?.querySelector<HTMLElement>(".bear-node-p-acts");
+    expect(acts).not.toBeNull();
+    expect(paragraphs[1]?.lastElementChild).toBe(acts);
+    expect(acts?.querySelector(".bear-node-p-ask")?.textContent).toBe(articleStrings.askHint);
+    const marker = acts?.querySelector<HTMLButtonElement>(".bear-node-p-mark");
+    expect(marker?.textContent).toBe(canvasStrings.asked(1));
+    expect(marker?.getAttribute("aria-expanded")).toBe("true");
+    expect(marker?.getAttribute("aria-label")).toBe(canvasStrings.askParaCount(1, 1));
+    fireEvent.click(marker!);
+    expect(onToggleAsk).toHaveBeenCalledWith(1);
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(paragraphs[0]?.querySelector(".bear-node-p-mark")).toBeNull();
+    fireEvent.click(acts!.querySelector<HTMLButtonElement>(".bear-node-p-ask")!);
+    expect(onAsk).toHaveBeenCalledWith(1);
+  });
+
+  it("贴这一节的提问小标记在卡头原书页码后面，点它调 onToggleSection", () => {
+    const onToggleSection = vi.fn();
+    const card = cardOf(3, { pages: { from: 10, to: 12 } });
+    const { container } = render(
+      <CardNode
+        article={articleOf()}
+        card={card}
+        selected={false}
+        sectionAsks={2}
+        sectionExpanded
+        onToggleSection={onToggleSection}
+      />,
+    );
+    const head = container.querySelector<HTMLElement>(".bear-node-head")!;
+    const children = [...head.children];
+    const pagesIndex = children.findIndex((child) => child.classList.contains("bear-article-pages"));
+    const markIndex = children.findIndex((child) => child.classList.contains("bear-node-h-mark"));
+    expect(markIndex).toBe(pagesIndex + 1);
+    const marker = head.querySelector<HTMLButtonElement>(".bear-node-h-mark")!;
+    expect(marker.textContent).toBe(canvasStrings.asked(2));
+    expect(marker.getAttribute("aria-expanded")).toBe("true");
+    expect(marker.getAttribute("aria-label")).toBe(canvasStrings.askSectionCount(3, 2));
+    fireEvent.click(marker);
+    expect(onToggleSection).toHaveBeenCalledTimes(1);
+  });
+
   it("有历史提问的段落带 data-asked", () => {
     const notes: ParagraphAsk[] = [
       { paragraph: 0, question: "问", answer: "答", error: null, at: "2026-12-20T01:00:00.000Z" },

@@ -55,6 +55,7 @@ interface PointerOptions {
   onNodeClick?: ((id: string) => void) | undefined;
   onNodeDrop?: ((id: string, to: CanvasPoint) => void) | undefined;
   onBlankClick?: (() => void) | undefined;
+  onEscape?: (() => boolean) | undefined;
   fastDrag?: boolean | undefined;
   viewOnly?: boolean | undefined;
 }
@@ -78,6 +79,7 @@ export function useCanvasPointer({
   onNodeClick,
   onNodeDrop,
   onBlankClick,
+  onEscape,
   fastDrag = false,
   viewOnly = false,
 }: PointerOptions): CanvasPointer {
@@ -251,6 +253,10 @@ export function useCanvasPointer({
     if (stack.panes.length > 0) {
       event.preventDefault();
       stack.close(stack.panes.length - 1);
+      return;
+    }
+    if (onEscape?.() === true) {
+      event.preventDefault();
       return;
     }
     if (selected !== null) {

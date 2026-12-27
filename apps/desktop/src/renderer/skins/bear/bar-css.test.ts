@@ -50,7 +50,8 @@ describe("bear view mode button styles", () => {
   });
 
   it("查看模式用样式藏起问和连线圆点", () => {
-    expect(CSS).toContain('[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-p-ask');
+    expect(CSS).toContain('[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-p-acts');
+    expect(CSS).toContain('[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-h-mark');
     expect(CSS).toContain('[data-skin="bear"] .bear-canvas[data-view-only] .bear-canvas-handle');
     expect(CSS).toContain("display: none;");
   });

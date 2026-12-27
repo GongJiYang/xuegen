@@ -271,7 +271,7 @@ describe("Bear 正文标题和正文样式", () => {
     const block = flat(bodyFor(`${PREFIX}.bear-node-p`));
     expect(block).toContain("margin:0 -8px calc(0.9em - 4px)");
     expect(flat(bodyFor(`${PREFIX}.bear-node-p > :last-child`))).toContain("margin-bottom:0");
-    expect(flat(bodyFor(`${PREFIX}.bear-node-p:has(> .bear-node-p-ask) > :nth-last-child(2)`))).toContain("margin-bottom:0");
+    expect(flat(bodyFor(`${PREFIX}.bear-node-p:has(> .bear-node-p-acts) > :nth-last-child(2)`))).toContain("margin-bottom:0");
     expect(flat(bodyFor(`${PREFIX}.bear-node-p:last-child`))).toContain("margin-bottom:calc(0.9em + 12px)");
     expect(flat(bodyFor(`${PREFIX}.bear-node-p:hover`))).toContain("background:color-mix");
   });

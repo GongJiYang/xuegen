@@ -277,3 +277,102 @@ describe("layoutScroll", () => {
     expect(result.get("card:2")).toEqual({ x: 60, y: 24 + 100 + SCROLL.gapY });
   });
 });
+
+describe("layoutScroll overlay", () => {
+  it("放不下时段落提问浮在卡片右边内边距里，顶边在这一段下面，下一节不被推下去", () => {
+    const nodes = [cardNode(1), askNode(1, 1), cardNode(2)];
+    const sizes = sizeMap({
+      "card:1": { w: 640, h: 300 },
+      "ask:1:1": { w: 340, h: 100 },
+      "card:2": { w: 640, h: 300 },
+    });
+    const result = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:1", "ask", 1)],
+      sizes,
+      paragraphTops: new Map([["card:1", [10, 40, 80]]]),
+      paragraphBottoms: new Map([["card:1", [30, 120, 150]]]),
+      pinned: {},
+      overlayIds: ["ask:1:1"],
+    });
+    expect(result.get("ask:1:1")).toEqual({ x: 320, y: 148 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 388 });
+  });
+
+  it("贴这一节的浮层从第一段上面开始，后面几条依次往下", () => {
+    const nodes = [cardNode(1), questionNode(1, "u1"), questionNode(1, "u2"), cardNode(2)];
+    const sizes = sizeMap({
+      "card:1": { w: 640, h: 300 },
+      "q:u1": { w: 340, h: 80 },
+      "q:u2": { w: 340, h: 100 },
+      "card:2": { w: 640, h: 300 },
+    });
+    const result = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "q:u1", "ask"), edge("card:1", "q:u2", "ask")],
+      sizes,
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map([["card:1", [100]]]),
+      pinned: {},
+      overlayIds: ["q:u1", "q:u2"],
+    });
+    expect(result.get("q:u1")).toEqual({ x: 320, y: 74 });
+    expect(result.get("q:u2")).toEqual({ x: 320, y: 168 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 388 });
+  });
+
+  it("最后一段和只有一段的卡浮层位置也对", () => {
+    const nodes = [cardNode(1), askNode(1, 0), questionNode(1, "u1")];
+    const sizes = sizeMap({
+      "card:1": { w: 640, h: 200 },
+      "ask:1:0": { w: 340, h: 100 },
+      "q:u1": { w: 340, h: 80 },
+    });
+    const result = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:0", "ask", 0), edge("card:1", "q:u1", "ask")],
+      sizes,
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map([["card:1", [100]]]),
+      pinned: {},
+      overlayIds: ["ask:1:0", "q:u1"],
+    });
+    expect(result.get("ask:1:0")).toEqual({ x: 320, y: 128 });
+    expect(result.get("q:u1")).toEqual({ x: 320, y: 74 });
+  });
+
+  it("还没量到段落或卡片时不画浮层", () => {
+    const nodes = [cardNode(1), askNode(1, 0), questionNode(1, "u1")];
+    const sizes = sizeMap({ "card:1": { w: 640, h: 200 }, "ask:1:0": { w: 340, h: 100 } });
+    const noBottoms = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:0", "ask", 0)],
+      sizes,
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map(),
+      pinned: {},
+      overlayIds: ["ask:1:0"],
+    });
+    expect(noBottoms.has("ask:1:0")).toBe(false);
+    const noTops = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "q:u1", "ask")],
+      sizes,
+      paragraphTops: new Map(),
+      paragraphBottoms: new Map(),
+      pinned: {},
+      overlayIds: ["q:u1"],
+    });
+    expect(noTops.has("q:u1")).toBe(false);
+    const noCardSize = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:0", "ask", 0)],
+      sizes: sizeMap({ "ask:1:0": { w: 340, h: 100 } }),
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map([["card:1", [100]]]),
+      pinned: {},
+      overlayIds: ["ask:1:0"],
+    });
+    expect(noCardSize.has("ask:1:0")).toBe(false);
+  });
+});

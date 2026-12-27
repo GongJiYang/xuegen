@@ -13,6 +13,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
+import type { CanvasAskTarget, ExpandedAsk } from "../../core/lesson-canvas/asks-fold.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { prefersReducedMotion } from "../../core/motion/index.js";
 import { focusCardN } from "../../core/lesson-canvas/focus-card.js";
@@ -21,12 +22,35 @@ import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 export interface CanvasSizing {
   sizes: ReadonlyMap<string, CanvasSize>;
   paragraphTops: ReadonlyMap<string, readonly number[]>;
+  paragraphBottoms: ReadonlyMap<string, readonly number[]>;
   measure: (id: string, element: HTMLElement) => void;
+}
+
+function sameNumbers(left: readonly number[] | undefined, right: readonly number[]): boolean {
+  return (
+    left !== undefined &&
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+function updateParagraphMap(
+  previous: ReadonlyMap<string, readonly number[]>,
+  id: string,
+  values: readonly number[],
+): ReadonlyMap<string, readonly number[]> {
+  if (sameNumbers(previous.get(id), values)) return previous;
+  const next = new Map(previous);
+  next.set(id, values);
+  return next;
 }
 
 export function useCanvasSizing(): CanvasSizing {
   const [sizes, setSizes] = useState<ReadonlyMap<string, CanvasSize>>(() => new Map());
   const [paragraphTops, setParagraphTops] = useState<ReadonlyMap<string, readonly number[]>>(
+    () => new Map(),
+  );
+  const [paragraphBottoms, setParagraphBottoms] = useState<ReadonlyMap<string, readonly number[]>>(
     () => new Map(),
   );
   const sizesRef = useRef<Map<string, CanvasSize>>(new Map());
@@ -48,21 +72,11 @@ export function useCanvasSizing(): CanvasSizing {
     const paragraphs = Array.from(element.querySelectorAll<HTMLElement>("[data-para]"));
     if (paragraphs.length === 0) return;
     const tops = paragraphs.map((paragraph) => paragraph.offsetTop);
-    setParagraphTops((previous) => {
-      const previousTops = previous.get(id);
-      if (
-        previousTops !== undefined &&
-        previousTops.length === tops.length &&
-        previousTops.every((value, index) => value === tops[index])
-      ) {
-        return previous;
-      }
-      const next = new Map(previous);
-      next.set(id, tops);
-      return next;
-    });
+    const bottoms = paragraphs.map((paragraph) => paragraph.offsetTop + paragraph.offsetHeight);
+    setParagraphTops((previous) => updateParagraphMap(previous, id, tops));
+    setParagraphBottoms((previous) => updateParagraphMap(previous, id, bottoms));
   }, []);
-  return { sizes, paragraphTops, measure };
+  return { sizes, paragraphTops, paragraphBottoms, measure };
 }
 
 export { useCanvasWheel } from "./canvas-wheel.js";
@@ -193,48 +207,44 @@ export interface CanvasActions {
 
 export function useCanvasActions({
   dispatch,
-  setOpen,
+  expanded,
+  requestExpanded,
   setSelected,
-  setPendingFocus,
   setFocusTextarea,
   viewOnly = false,
 }: {
   dispatch: (action: CanvasAction) => void;
-  setOpen: Dispatch<SetStateAction<ReadonlySet<string>>>;
+  expanded: ExpandedAsk | null;
+  requestExpanded: (next: ExpandedAsk | null) => boolean;
   setSelected: Dispatch<SetStateAction<string | null>>;
-  setPendingFocus: Dispatch<SetStateAction<string | null>>;
   setFocusTextarea: Dispatch<SetStateAction<string | null>>;
   viewOnly?: boolean | undefined;
 }): CanvasActions {
   const openAsk = useCallback(
     (card: ArticleCard, paragraph: number): void => {
-      const key = `${card.card.n}:${paragraph}`;
-      setOpen((previous) => {
-        if (previous.has(key)) return previous;
-        const next = new Set(previous);
-        next.add(key);
-        return next;
-      });
+      const target: CanvasAskTarget = { kind: "ask", cardN: card.card.n, paragraph };
+      if (!requestExpanded({ target, mode: "user" })) return;
       const id = `ask:${card.card.n}:${paragraph}`;
       setSelected(id);
-      setPendingFocus(id);
       setFocusTextarea(id);
     },
-    [setOpen, setSelected, setPendingFocus, setFocusTextarea],
+    [requestExpanded, setSelected, setFocusTextarea],
   );
   const closeAsk = useCallback(
     (cardN: number, paragraph: number): void => {
-      const key = `${cardN}:${paragraph}`;
-      setOpen((previous) => {
-        if (!previous.has(key)) return previous;
-        const next = new Set(previous);
-        next.delete(key);
-        return next;
-      });
+      if (
+        expanded === null ||
+        expanded.target.kind !== "ask" ||
+        expanded.target.cardN !== cardN ||
+        expanded.target.paragraph !== paragraph
+      ) {
+        return;
+      }
+      if (!requestExpanded(null)) return;
       const id = `ask:${cardN}:${paragraph}`;
       setSelected((previous) => (previous === id ? null : previous));
     },
-    [setOpen, setSelected],
+    [expanded, requestExpanded, setSelected],
   );
   const onSlotClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): void => {

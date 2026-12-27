@@ -6283,7 +6283,7 @@
   transition: background-color var(--dur-1) var(--ease-out);
 }
 [data-skin="bear"] .bear-node-p > :last-child,
-[data-skin="bear"] .bear-node-p:has(> .bear-node-p-ask) > :nth-last-child(2) {
+[data-skin="bear"] .bear-node-p:has(> .bear-node-p-acts) > :nth-last-child(2) {
   margin-bottom: 0;
 }
 [data-skin="bear"] .bear-node-p:last-child {
@@ -6298,11 +6298,15 @@
 [data-skin="bear"] .bear-node-p[data-asked] {
   box-shadow: inset 2px 0 var(--accent-9);
 }
-[data-skin="bear"] .bear-node-p-ask {
+[data-skin="bear"] .bear-node-p-acts {
   position: absolute;
-  right: -8px;
-  top: 0;
-  transform: translateX(100%);
+  right: -32px;
+  top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+[data-skin="bear"] .bear-node-p-ask {
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease-out);
 }
@@ -6502,7 +6506,8 @@
 }
 
 [data-skin="bear"] .bear-body:has(> .bear-canvas) { overflow: hidden; padding: 0; position: relative; }
-[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-p-ask,
+[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-p-acts,
+[data-skin="bear"] .bear-canvas[data-view-only] .bear-node-h-mark,
 [data-skin="bear"] .bear-canvas[data-view-only] .bear-canvas-handle,
 [data-skin="bear"] .bear-canvas[data-view-only] .bear-node-x {
   display: none;
@@ -6679,6 +6684,8 @@
 }
 [data-skin="bear"] .bear-canvas-ai-star { color: var(--nc); margin-right: 4px; }
 [data-skin="bear"] .bear-canvas-slot { position: absolute; }
+[data-skin="bear"] .bear-canvas-slot[data-overlay] { z-index: 1; }
+[data-skin="bear"] .bear-canvas-slot[data-overlay] > .bear-node { box-shadow: var(--shadow-3); }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-canvas-slot.is-moving { transition: left var(--dur-3) var(--ease-em), top var(--dur-3) var(--ease-em); }
 [data-skin="bear"] .bear-canvas-stack-cap { position:absolute; top:-28px; right:0; z-index:3; transform-origin:top right; color:var(--ink); background:var(--card); border-color:var(--rule); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; }
 [data-skin="bear"] button.bear-canvas-stack-cap:not(:disabled):hover { background:var(--accent-3); border-color:var(--accent-9); color:var(--accent-11); }

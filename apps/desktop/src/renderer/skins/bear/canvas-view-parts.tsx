@@ -12,6 +12,7 @@ import type { CanvasPoint } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import { edgePath } from "../../core/lesson-canvas/edges.js";
+import type { CardAskCounts } from "../../core/lesson-canvas/asks-fold.js";
 import type { CanvasEdgeView, CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
@@ -80,6 +81,7 @@ export const NodeSlot = memo(function NodeSlot({
   moving,
   far,
   zIndex,
+  overlay,
   onMeasure,
   onClick,
   children,
@@ -94,6 +96,7 @@ export const NodeSlot = memo(function NodeSlot({
   moving?: boolean | undefined;
   far?: boolean | undefined;
   zIndex?: number | undefined;
+  overlay?: boolean | undefined;
   onMeasure: (id: string, element: HTMLElement) => void;
   onClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
   children: ReactNode;
@@ -125,6 +128,7 @@ export const NodeSlot = memo(function NodeSlot({
       data-flash={flash ? "" : undefined}
       data-selected={selected ? "" : undefined}
       data-move={moving ? "" : undefined}
+      data-overlay={overlay === true ? "" : undefined}
       onClick={onClick}
     >
       {children}
@@ -220,6 +224,11 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
   onEditNote,
   onRemove,
   viewOnly = false,
+  askCounts,
+  expandedAsk = null,
+  expandedSection = false,
+  onToggleAsk,
+  onToggleSection,
 }: {
   article: NodeArticle | undefined;
   node: CanvasNodeView;
@@ -227,10 +236,15 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
   selected: boolean;
   color: CanvasEdgeView["color"];
   onAsk: (card: ArticleCard, paragraph: number) => void;
-  onClose: (cardN: number, paragraph: number) => void;
+  onClose?: ((cardN: number, paragraph: number) => void) | undefined;
   onEditNote: (id: string, text: string) => void;
   onRemove: (id: string) => void;
   viewOnly?: boolean | undefined;
+  askCounts?: CardAskCounts | undefined;
+  expandedAsk?: number | null | undefined;
+  expandedSection?: boolean | undefined;
+  onToggleAsk?: ((card: ArticleCard, paragraph: number) => void) | undefined;
+  onToggleSection?: ((card: ArticleCard) => void) | undefined;
 }): JSX.Element | null {
   switch (node.kind) {
     case "card":
@@ -242,6 +256,18 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
           selected={selected}
           color={color}
           onAsk={(paragraph) => onAsk(node.card, paragraph)}
+          paragraphAsks={askCounts?.paragraphs}
+          sectionAsks={askCounts?.section}
+          expandedParagraph={expandedAsk}
+          sectionExpanded={expandedSection}
+          onToggleAsk={
+            onToggleAsk === undefined
+              ? undefined
+              : (paragraph) => onToggleAsk(node.card, paragraph)
+          }
+          onToggleSection={
+            onToggleSection === undefined ? undefined : () => onToggleSection(node.card)
+          }
         />
       );
     case "ask":
@@ -254,7 +280,7 @@ export const CanvasNodeContent = memo(function CanvasNodeContent({
           notes={node.asks}
           selected={selected}
           color={color}
-          onClose={() => onClose(card.card.n, node.paragraph)}
+          onClose={() => onClose?.(card.card.n, node.paragraph)}
         />
       );
     case "question":

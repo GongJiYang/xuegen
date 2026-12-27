@@ -178,6 +178,10 @@ describe("bear chips and tabs in CSS", () => {
     }
     expect(offenders).toEqual([]);
     expect(rule(`${PREFIX}.bear-article-p-ask`)).toContain("position: absolute");
-    expect(rule(`${PREFIX}.bear-node-p-ask`)).toContain("position: absolute");
+    const acts = rule(`${PREFIX}.bear-node-p-acts`);
+    expect(acts).toContain("position: absolute");
+    expect(acts).toContain("right:");
+    expect(acts).toContain("top:");
+    expect(rule(`${PREFIX}.bear-node-p-ask`)).not.toContain("position: absolute");
   });
 });

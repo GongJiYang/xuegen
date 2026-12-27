@@ -4,12 +4,11 @@ import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
-import { canvasGraph, cardNodeId } from "../../core/lesson-canvas/graph.js";
-import { layoutScroll } from "../../core/lesson-canvas/layout-scroll.js";
+import { cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
 import { NavSectionContext } from "./nav-section.js";
 import { useCanvasBarPublisher } from "./canvas-view-bar.js";
-import { nodeArticleFor, useCardArticles, useStableNodes, visibleCards } from "./canvas-node-scope.js";
+import { useCardArticles, visibleCards } from "./canvas-node-scope.js";
 import { useCanvasState } from "../../core/lesson-canvas/use-canvas-state.js";
 import { useTermToStack, type TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { useCanvasWarm, useLiveView } from "../../core/lesson-canvas/use-live-view.js";
@@ -36,8 +35,10 @@ import {
   useCanvasSizing,
   useCanvasWheel,
 } from "./canvas-view-hooks.js";
-import { CanvasNodeContent, NodeSlot, nodeWidth, openEntries } from "./canvas-view-parts.js";
 import { useLessonViewMode } from "./canvas-view-mode.js";
+import { useCanvasAskGo } from "./canvas-view-ask-pan.js";
+import { useCanvasAskModel } from "./canvas-view-ask-model.js";
+import { CanvasNodeLayer } from "./canvas-view-nodes.js";
 
 export function CanvasView({
   article,
@@ -81,8 +82,7 @@ export function CanvasView({
   const [endOverlay, setEndOverlay] = useState<HTMLDivElement | null>(null);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
   useTermToStack(article, termClickRef);
-  const { sizes, paragraphTops, measure } = useCanvasSizing();
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const { sizes, paragraphTops, paragraphBottoms, measure } = useCanvasSizing();
   const { flash, flashNode } = useCanvasFlash();
   const [pendingFocus, setPendingFocus] = useState<string | null>(null);
   const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
@@ -95,31 +95,34 @@ export function CanvasView({
     () => article.layout.notes.filter((note) => visibleN.has(note.cardN)),
     [article.layout.notes, visibleN],
   );
-  const openList = useMemo(() => openEntries(open), [open]);
-  const graph = useMemo(
-    () =>
-      canvasGraph({
-        cards: visible,
-        asksOf: (card) => article.asks.notesOf(card),
-        questions,
-        state: store.state,
-        root: null,
-        open: openList,
-      }),
-    [visible, questions, article.asks, store.state, openList],
-  );
-  const nodes = useStableNodes(graph.nodes);
+  const model = useCanvasAskModel({
+    lessonAsks: article.asks,
+    visible,
+    questions,
+    viewOnly,
+    lessonKey,
+    viewportRef,
+    scale: live.committed.scale,
+    state: store.state,
+    sizes,
+    paragraphTops,
+    paragraphBottoms,
+    live,
+  });
+  const { asks, allNodes, fold, nodes, positions, allNodesById, nodesById, drawnIds } = model;
   const cardById = useMemo(() => new Map(visible.map((card) => [cardNodeId(card.card.n), card])), [visible]);
-  const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
-  const positions = useMemo(
-    () => layoutScroll({ nodes, edges: graph.edges, sizes, paragraphTops, pinned: store.state.positions }),
-    [nodes, graph.edges, sizes, paragraphTops, store.state.positions],
-  );
   const pointer = useCanvasPointer({
     live, positions,
     dispatch: store.dispatch, stack: article.stack,
     selected, setSelected,
-    onBlankClick: ending !== null ? endBar.close : undefined,
+    onBlankClick: () => {
+      if (ending !== null) endBar.close();
+      asks.requestExpanded(null);
+    },
+    onEscape: asks.expanded === null ? undefined : () => {
+      asks.requestExpanded(null);
+      return true;
+    },
     viewOnly,
   });
   useCanvasLinkDrag({
@@ -150,11 +153,19 @@ export function CanvasView({
   });
 
   const goToNode = useCanvasGo({ live, positions, sizes, viewportRef, setSelected, flashNode });
+  const onGo = useCanvasAskGo({
+    nodesById: allNodesById,
+    drawnIds,
+    requestExpanded: asks.requestExpanded,
+    positions,
+    sizes,
+    goToNode,
+  });
   const actions = useCanvasActions({
     dispatch: store.dispatch,
-    setOpen,
+    expanded: asks.expanded,
+    requestExpanded: asks.requestExpanded,
     setSelected,
-    setPendingFocus,
     setFocusTextarea,
     viewOnly,
   });
@@ -223,52 +234,34 @@ export function CanvasView({
       >
         <div className="bear-canvas-world" ref={attachWorld}>
           <CanvasEdges
-            edges={graph.edges} pointOf={pointer.pointOf} sizes={sizes}
+            edges={fold.edges} pointOf={pointer.pointOf} sizes={sizes}
             paragraphTops={paragraphTops} selectedLink={selectedLink}
           />
-          {nodes.map((node) => {
-            const point = pointer.pointOf(node.id);
-            if (point === undefined) return null;
-            const size = sizes.get(node.id);
-            const scopedArticle = nodeArticleFor(node, nodeArticles);
-            return (
-              <NodeSlot
-                key={node.id}
-                id={node.id}
-                left={point.x}
-                top={point.y}
-                width={nodeWidth(node)}
-                hidden={size === undefined}
-                flash={flash === node.id}
-                selected={selected === node.id}
-                onMeasure={measure}
-                onClick={actions.onSlotClick}
-              >
-                <CanvasNodeContent
-                  article={scopedArticle}
-                  node={node}
-                  card={node.kind === "ask" ? cardById.get(node.cardId) : undefined}
-                  selected={selected === node.id}
-                  color={store.state.colors[node.id] ?? null}
-                  onAsk={actions.openAsk}
-                  onClose={actions.closeAsk}
-                  onEditNote={actions.onEditNote}
-                  onRemove={actions.onRemove}
-                  viewOnly={viewOnly}
-                />
-              </NodeSlot>
-            );
-          })}
+          <CanvasNodeLayer
+            nodes={nodes}
+            fold={fold}
+            asks={asks}
+            actions={actions}
+            pointer={pointer}
+            cardById={cardById}
+            nodeArticles={nodeArticles}
+            colors={store.state.colors}
+            sizes={sizes}
+            selected={selected}
+            flash={flash}
+            measure={measure}
+            viewOnly={viewOnly}
+          />
           {article.writing && writingPoint !== undefined && (
             <CanvasWritingSlot point={writingPoint} size={writingSize?.h ?? 0} cardN={(lastCard?.card.n ?? 0) + 1} />
           )}
         </div>
         <CanvasOutline
-          nodes={nodes}
+          nodes={allNodes}
           total={total}
           selected={selected}
           focusN={article.focusN}
-          onGo={goToNode}
+          onGo={onGo}
           open={outlineOpen && !viewOnly}
           onToggle={toggleOutline}
           colors={store.state.colors}

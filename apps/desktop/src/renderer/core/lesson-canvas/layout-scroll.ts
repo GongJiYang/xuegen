@@ -11,7 +11,9 @@ export interface LayoutInput {
   edges: readonly CanvasEdgeView[];
   sizes: ReadonlyMap<string, CanvasSize>;
   paragraphTops: ReadonlyMap<string, readonly number[]>;
+  paragraphBottoms?: ReadonlyMap<string, readonly number[]> | undefined;
   pinned: Readonly<Record<string, CanvasPoint>>;
+  overlayIds?: readonly string[] | undefined;
 }
 
 export const SCROLL = { left: 60, top: 24, gapY: 64, sideGap: 64, stackGap: 14 } as const;
@@ -24,7 +26,9 @@ interface LayoutContext {
   noteChildren: ReadonlyMap<string, CanvasNodeView[]>;
   sizes: ReadonlyMap<string, CanvasSize>;
   paragraphTops: ReadonlyMap<string, readonly number[]>;
+  paragraphBottoms: ReadonlyMap<string, readonly number[]> | undefined;
   pinned: Readonly<Record<string, CanvasPoint>>;
+  overlay: ReadonlySet<string>;
   positions: Map<string, CanvasPoint>;
 }
 
@@ -123,6 +127,7 @@ function placeCardChildren(
   let stackBottom: number | null = null;
   let maxBottom = cardPoint.y + cardSize.h;
   for (const child of children) {
+    if (ctx.overlay.has(child.id)) continue;
     const size = sizeOf(ctx, child.id);
     const fixed = pinnedOf(ctx, child.id);
     let point: CanvasPoint;
@@ -147,16 +152,55 @@ function isNoteParent(node: CanvasNodeView, nodeById: ReadonlyMap<string, Canvas
   return parent !== null && nodeById.get(parent)?.kind === "note";
 }
 
+const OVERLAY_RIGHT_PADDING = 40;
+const OVERLAY_GAP = 4;
+
+function placeOverlays(ctx: LayoutContext, overlayIds: readonly string[]): void {
+  const questionStacks = new Map<number, number | null>();
+  for (const id of overlayIds) {
+    const node = ctx.nodeById.get(id);
+    if (node === undefined || (node.kind !== "ask" && node.kind !== "question")) continue;
+    const cardId = node.cardId;
+    const cardPoint = ctx.positions.get(cardId);
+    const cardSize = ctx.sizes.get(cardId);
+    if (cardPoint === undefined || cardSize === undefined) continue;
+    const nodeSize = ctx.sizes.get(id);
+    const x = cardPoint.x + cardSize.w - OVERLAY_RIGHT_PADDING - (nodeSize?.w ?? DEFAULT_SIZE.w);
+    if (node.kind === "ask") {
+      const bottoms = ctx.paragraphBottoms?.get(cardId);
+      const tops = ctx.paragraphTops.get(cardId);
+      const bottom =
+        ctx.paragraphBottoms === undefined ? tops?.[node.paragraph] : bottoms?.[node.paragraph];
+      if (bottom === undefined || !Number.isFinite(bottom)) continue;
+      ctx.positions.set(id, { x, y: cardPoint.y + bottom + OVERLAY_GAP });
+      continue;
+    }
+    const cardN = Number(cardId.slice("card:".length));
+    if (!Number.isFinite(cardN)) continue;
+    const tops = ctx.paragraphTops.get(cardId);
+    const firstTop = tops?.[0];
+    if (firstTop === undefined || !Number.isFinite(firstTop)) continue;
+    const stacked = questionStacks.has(cardN) ? questionStacks.get(cardN) : undefined;
+    if (stacked === null) continue;
+    const y = stacked === undefined ? cardPoint.y + firstTop : stacked;
+    ctx.positions.set(id, { x, y });
+    questionStacks.set(cardN, nodeSize === undefined ? null : y + nodeSize.h + SCROLL.stackGap);
+  }
+}
+
 export function layoutScroll(input: LayoutInput): Map<string, CanvasPoint> {
   const nodeById = new Map(input.nodes.map((node) => [node.id, node]));
   const { cardChildren, noteChildren } = buildChildren(input.nodes, input.edges);
+  const overlayIds = input.overlayIds ?? [];
   const ctx: LayoutContext = {
     nodeById,
     cardChildren,
     noteChildren,
     sizes: input.sizes,
     paragraphTops: input.paragraphTops,
+    paragraphBottoms: input.paragraphBottoms,
     pinned: input.pinned,
+    overlay: new Set(overlayIds),
     positions: new Map(),
   };
   const cards = input.nodes
@@ -171,6 +215,7 @@ export function layoutScroll(input: LayoutInput): Map<string, CanvasPoint> {
     const maxBottom = placeCardChildren(ctx, card.id, point, size);
     if (fixed === null) flowY = maxBottom + SCROLL.gapY;
   }
+  placeOverlays(ctx, overlayIds);
   let rowX = SCROLL.left;
   for (const node of input.nodes) {
     if (node.kind !== "note" || ctx.positions.has(node.id)) continue;
