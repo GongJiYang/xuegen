@@ -104,7 +104,7 @@ order: 40
 
 **在哪、怎么用**：科目页「讲义」页签里勾一节或几节上课原文，点「整理成讲义」；也可以直接在课程会话里说「把 <日期> 那节整理成讲义」。学根按 `lecture-notes` 技能把选中的原文整理成一篇讲义。
 
-**会发生什么**：只读 `wiki/courses/<课>/lectures/raw/` 里选中的那几份原文，按讲的顺序分节、保留例子和推导、把来回问答收成「当时你问」小框、标原书页码、术语链到已有概念页，最后列「还没验收的」。写成 `wiki/courses/<课>/lectures/<日期>-<短名>.md`（frontmatter `kind: lecture-notes`、`title`、`date`、`sources`），经 `course_close` 一次小事务（`stage` → 写这一个文件 → `check` → `commit --label 讲义`）提交。原文一个字不动。
+**会发生什么**：只读 `wiki/courses/<课>/lectures/raw/` 里选中的那几份原文，按讲的顺序分节、保留例子和推导、把来回问答收成「当时你问」小框、标原书页码、术语链到已有概念页，最后列「还没验证的」。写成 `wiki/courses/<课>/lectures/<日期>-<短名>.md`（frontmatter `kind: lecture-notes`、`title`、`date`、`sources`），经 `course_close` 一次小事务（`stage` → 写这一个文件 → `check` → `commit --label 讲义`）提交。原文一个字不动。
 
 **规则与限制**：
 - 讲义提交只许新增或改 `wiki/courses/<课>/lectures/` 下的 `.md`；碰 `lectures/raw/` 原文或课程页会被拒（`skills/course/close/staging.mjs`）。
