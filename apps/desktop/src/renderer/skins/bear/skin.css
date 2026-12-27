@@ -5880,6 +5880,7 @@
 [data-skin="bear"] .bear-lx-note:hover, [data-skin="bear"] .bear-lx-note[aria-current="true"] { background: var(--gray-3); }
 [data-skin="bear"] .bear-lx-src { margin-left: auto; color: var(--soft); font-size: var(--fs-1); }
 [data-skin="bear"] .bear-lx-reader { font-family: var(--font-body); font-size: var(--fs-3); line-height: 1.85; max-width: 680px; min-width: 0; }
+[data-skin="bear"] .bear-lx-reader :is(h1, h2, h3, h4) { font-family: var(--font-head); font-weight: 600; }
 [data-skin="bear"] .bear-lx-rh { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-ui); margin-bottom: 4px; }
 [data-skin="bear"] .bear-lx-rh b { font-size: var(--fs-4); }
 [data-skin="bear"] .bear-lx-sw { margin-left: auto; display: flex; gap: 2px; background: var(--gray-2); border-radius: var(--r-2); padding: 2px; font-size: var(--fs-1); }

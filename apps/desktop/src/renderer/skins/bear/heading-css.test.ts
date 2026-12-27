@@ -214,6 +214,10 @@ describe("Bear 正文标题和正文样式", () => {
     expect(host.querySelector("#b")?.matches(selector)).toBe(false);
   });
 
+  it("讲义里的小标题和对话、画布一样用黑体", () => {
+    expect(flat(bodyFor(`${PREFIX}.bear-lx-reader :is(h1, h2, h3, h4)`))).toContain("font-family:var(--font-head)");
+  });
+
   it("下课卡和确认框里学根写的话保持 14px 界面字体", () => {
     for (const parent of [".bear-end-report", ".bear-ask-wrote-body"]) {
       const body = flat(bodyFor(`${PREFIX}${parent} .bear-answer`));
