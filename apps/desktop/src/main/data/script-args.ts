@@ -70,6 +70,7 @@ export type ScriptCallKind =
   | "cycle.month"
   | "cycle.overview"
   | "course.today"
+  | "course.record"
   | "subjects.list"
   | "prefs.list";
 
@@ -228,6 +229,11 @@ export function scriptCallFor(request: DataRequest, vault: string, today: string
       return {
         script: "course/course-today.mjs",
         args: ["--vault", vault, "--today", request.today, "--json"],
+      };
+    case "course.record":
+      return {
+        script: "course/record-summary.mjs",
+        args: ["--vault", vault, "--slug", request.slug, "--id", request.id, "--json"],
       };
     case "cycle.overview":
       return {
