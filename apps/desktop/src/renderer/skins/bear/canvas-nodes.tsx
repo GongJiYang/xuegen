@@ -13,6 +13,7 @@ import { AskThread, QuestionBody } from "./article-ask-thread.js";
 import { DoubtBox, ReviewBadge } from "./article-review.js";
 import { CanvasThink } from "./canvas-think.js";
 import { Markdown } from "./content.js";
+import { InlineText } from "./inline-text.js";
 
 export function NodeFrame({
   id,
@@ -94,7 +95,9 @@ export function CardNode({
       }
     >
       <div className="bear-node-body" onClick={(event) => articleCardClick(article, event)}>
-        <h3 className="bear-node-title">{content.title}</h3>
+        <h3 className="bear-node-title">
+          <InlineText text={content.title} />
+        </h3>
         <DoubtBox article={article} card={card} />
         <div className="bear-node-paras">
           {content.paragraphs.map((paragraph, index) => {

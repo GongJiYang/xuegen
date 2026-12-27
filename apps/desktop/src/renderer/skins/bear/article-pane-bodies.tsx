@@ -8,6 +8,7 @@ import { useWikiPage } from "../../core/lesson-article/use-wiki-page.js";
 import { TermIndexContext, useTermInfo } from "../../core/terms/context.js";
 import { planTerms } from "../../core/terms/mark-terms.js";
 import { Markdown } from "./content.js";
+import { InlineText } from "./inline-text.js";
 import { paneLinkKey } from "./article-links.js";
 
 const EMPTY_CARDS: ArticleCard[] = [];
@@ -65,7 +66,7 @@ export function PaneBacklinks({
               data-open={article.stack.activeLinks.has(key) ? "" : undefined}
               onClick={() => article.stack.open(next, index, key)}
             >
-              {articleStrings.cardLabel(entry.card.n)} · {entry.card.title}
+              {articleStrings.cardLabel(entry.card.n)} · <InlineText text={entry.card.title} />
             </button>
           );
         })
@@ -161,7 +162,9 @@ export function CardPaneBody({
   if (entry === undefined) return null;
   return (
     <>
-      <h3 className="bear-article-title">{entry.card.title}</h3>
+      <h3 className="bear-article-title">
+        <InlineText text={entry.card.title} />
+      </h3>
       {paragraphs.map((paragraph, position) => (
         <div className="bear-article-pane-p" key={position}>
           <Markdown markdown={paragraph} terms={sets?.[position] ?? null} index={termIndex} />

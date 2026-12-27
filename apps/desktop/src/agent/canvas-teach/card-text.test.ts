@@ -105,7 +105,14 @@ describe("normalizeMathParagraphs", () => {
 describe("cleanCardTitle", () => {
   it("removes dollar math and turns LaTeX commands into plain characters", () => {
     expect(cleanCardTitle(String.raw`为什么用 $\sqrt{d_k}$ 缩放`)).toBe("为什么用 √d_k 缩放");
-    expect(cleanCardTitle(String.raw`$x^2$ 的导数`)).toBe("x^2 的导数");
+    expect(cleanCardTitle(String.raw`$x^2$ 的导数`)).toBe("x² 的导数");
     expect(cleanCardTitle(String.raw`$\text{softmax}(QK^T)$`)).toBe("softmax(QK^T)");
+    expect(cleanCardTitle(String.raw`为什么用 \sqrt{d_k} 缩放`)).toBe("为什么用 √d_k 缩放");
+    expect(cleanCardTitle(String.raw`\alpha 和 \beta`)).toBe("α 和 β");
+  });
+
+  it("keeps non-formula title text unchanged", () => {
+    expect(cleanCardTitle("X=5 是什么")).toBe("X=5 是什么");
+    expect(cleanCardTitle("user_id 和 a^b")).toBe("user_id 和 a^b");
   });
 });

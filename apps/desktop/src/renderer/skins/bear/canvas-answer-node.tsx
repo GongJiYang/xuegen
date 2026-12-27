@@ -9,6 +9,8 @@ import { CanvasFarCard } from "./canvas-far-card.js";
 import { NodeFrame } from "./canvas-nodes.js";
 import { CardLinkBadge } from "./canvas-card-link.js";
 import { Markdown } from "./content.js";
+import { InlineText } from "./inline-text.js";
+import { plainMath } from "@shared/math-text.js";
 
 export interface AnswerNodeProps {
   node: CanvasDocNode;
@@ -73,12 +75,14 @@ function AnswerNodeView({
           />
         )}
         {data.answer.quote !== undefined && (
-          <p className="bear-answer-quote" title={data.answer.quote}>{`“${data.answer.quote}”`}</p>
+          <p className="bear-answer-quote" title={plainMath(data.answer.quote)}>{`“${data.answer.quote}”`}</p>
         )}
-        <p className="bear-answer-question" title={data.answer.question}>
-          {data.answer.question}
+        <p className="bear-answer-question" title={plainMath(data.answer.question)}>
+          <InlineText text={data.answer.question} />
         </p>
-        <h3 className="bear-answer-title">{data.answer.title}</h3>
+        <h3 className="bear-answer-title">
+          <InlineText text={data.answer.title} />
+        </h3>
         <div className="bear-answer-paras">
           {data.answer.paragraphs.map((paragraph, index) => (
             <div className="bear-lesson-p bear-answer-p" key={index}>

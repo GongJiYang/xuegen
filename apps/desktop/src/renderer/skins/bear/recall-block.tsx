@@ -5,9 +5,11 @@
  * records nothing. Hidden on a narrow panel by CSS (container query).
  */
 
+import { plainMath } from "@shared/math-text.js";
 import type { RecallGroup } from "../../core/board/recall.js";
 import { strings } from "../../core/strings.js";
 import type { ControlPanelProps } from "../contract.js";
+import { InlineText } from "./inline-text.js";
 
 export function RecallBlock({
   groups,
@@ -44,10 +46,10 @@ export function RecallBlock({
                     <button
                       type="button"
                       className="bear-cp-recall-term"
-                      title={term.hint ?? term.title}
+                      title={plainMath(term.hint ?? term.title)}
                       onClick={() => onOpenTerm(term.path, term.title)}
                     >
-                      {term.title}
+                      <InlineText text={term.title} />
                     </button>
                   </li>
                 ))}

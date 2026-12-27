@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import { plainMath } from "@shared/math-text.js";
 import type { MapCard, MindMapView } from "../../core/structure/mind-map.js";
+import { InlineText } from "./inline-text.js";
 
 interface Point {
   x: number;
@@ -90,10 +92,12 @@ function CardButton(props: { card: MapCard; onPick: () => void }): ReactElement 
       data-state={card.state}
       data-selected={card.selected ? "" : undefined}
       data-dim={card.dim ? "" : undefined}
-      title={card.label}
+      title={plainMath(card.label)}
       onClick={props.onPick}
     >
-      <b>{card.label}</b>
+      <b>
+        <InlineText text={card.label} />
+      </b>
       {card.sub !== null && <small>{card.sub}</small>}
       {card.chips.length > 0 && (
         <span className="bear-mm-chips">

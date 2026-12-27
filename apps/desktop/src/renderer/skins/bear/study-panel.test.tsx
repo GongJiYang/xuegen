@@ -95,6 +95,29 @@ describe("StudyPanel", () => {
     expect(screen.getByText("本节 2 个术语")).toBeTruthy();
   });
 
+  it("今日要点里的术语公式排成真公式", () => {
+    const pin: PinBoard = {
+      ...PIN,
+      defs: {
+        title: PIN.defs?.title ?? "",
+        messageId: "a1",
+        items: [
+          { term: String.raw`求和记号 $\Sigma$`, body: "累加。" },
+          { term: String.raw`阶乘与 $n$ 选 $r$`, body: "组合。" },
+        ],
+      },
+    };
+    const { container } = render(
+      <StudyPanel pin={pin} messages={[]} answerPanel={null} pane={createRef()} />,
+    );
+    const terms = [...container.querySelectorAll(".bear-pin-defs b")];
+    expect(terms).toHaveLength(2);
+    for (const term of terms) {
+      expect(term.querySelector(".katex")).not.toBeNull();
+      expect(term.textContent).not.toContain("$");
+    }
+  });
+
   it("switches to 检查理解 when the answer panel becomes open", () => {
     const view = renderPanel({});
     expect(screen.queryByRole("tab", { name: /检查理解/ })?.getAttribute("aria-selected")).toBe("false");

@@ -5,6 +5,7 @@ import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import { useMotion } from "../../core/motion/index.js";
 import { bearMotion } from "./motion.js";
 import { Markdown } from "./content.js";
+import { InlineText } from "./inline-text.js";
 import { ArticlePages, articleCardClick, useArticleMarks, useOpenTermLinks } from "./article-links.js";
 import { ArticleRowList } from "./article-rows.js";
 import { DoubtBox, ReviewBadge } from "./article-review.js";
@@ -49,7 +50,9 @@ export function ArticleBlock({
           {card.pages && <ArticlePages article={article} pages={card.pages} />}
           <ReviewBadge state={reviewState} />
         </header>
-        <h3 className="bear-article-title">{card.title}</h3>
+        <h3 className="bear-article-title">
+          <InlineText text={card.title} />
+        </h3>
         <DoubtBox article={article} card={current} />
         {card.paragraphs.map((p, i) => {
           const count = asks.filter((ask) => ask.paragraph === i).length;

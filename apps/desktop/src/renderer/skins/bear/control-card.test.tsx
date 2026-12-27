@@ -94,6 +94,19 @@ describe("Bear 今日卡 · 每日必做", () => {
   });
 });
 
+describe("Bear 今日卡 · 公式标题", () => {
+  it("今日卡条目里的公式排成真公式，看得见的文字里没有 $", () => {
+    const row: ControlCardRow = {
+      ...today,
+      text: String.raw`$\sqrt2$ 无理与素数无穷`,
+    };
+    const { container } = render(<ControlCard {...props([row])} />);
+    const text = container.querySelector(".bear-cc-text");
+    expect(text?.querySelector(".katex")).not.toBeNull();
+    expect(text?.textContent).not.toContain("$");
+  });
+});
+
 describe("Bear 今日卡 · 之前没上的 N 节", () => {
   it("keeps today's rows and folds the missed ones under one line", () => {
     render(<ControlCard {...props([today, missedC, missedCtm])} />);

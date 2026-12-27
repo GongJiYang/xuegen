@@ -147,6 +147,25 @@ describe("CardNode", () => {
     expect(container.querySelector(".bear-node-title")?.textContent).toBe("第 4 张的标题");
   });
 
+  it("标题里的公式排成真公式，Markdown 记号原样保留", () => {
+    const title = String.raw`求和公式：$1+2+\u22ef+n$ 的完整归纳证明`;
+    const { container, unmount } = render(
+      <CardNode article={articleOf()} card={cardOf(1, { title })} selected={false} />,
+    );
+    const heading = container.querySelector(".bear-node-title");
+    expect(heading?.querySelector(".katex")).not.toBeNull();
+    expect(heading?.textContent).not.toContain("$");
+    expect(heading?.textContent).not.toContain("\\u");
+    unmount();
+    for (const plain of ["1. 用 * 号", "# 开头", ""]) {
+      const rendered = render(
+        <CardNode article={articleOf()} card={cardOf(1, { title: plain })} selected={false} />,
+      );
+      expect(rendered.container.querySelector(".bear-node-title")?.textContent).toBe(plain);
+      rendered.unmount();
+    }
+  });
+
   it("传 color 和 selected 时带对应属性", () => {
     const { container } = render(
       <CardNode article={articleOf()} card={cardOf(1)} selected color="5" />,

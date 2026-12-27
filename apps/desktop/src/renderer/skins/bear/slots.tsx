@@ -56,6 +56,8 @@ import { activeLessonView } from "../../core/lesson-views/registry.js";
 import { ArticleBlock } from "./article-block.js";
 import type { TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { CanvasView } from "./canvas-view.js";
+import { InlineText } from "./inline-text.js";
+import { plainMath } from "@shared/math-text.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -229,10 +231,14 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
   const ref = useRef<HTMLElement | null>(null);
   useMotion(bearMotion, "appear", ref, [card.title]);
   return (
-    <section ref={ref} className="bear-intro" aria-label={card.title}>
+    <section ref={ref} className="bear-intro" aria-label={plainMath(card.title)}>
       <div className="bear-intro-title">{card.title}</div>
-      <p>{lines.last}</p>
-      <p>{lines.next}</p>
+      <p>
+        <InlineText text={lines.last} />
+      </p>
+      <p>
+        <InlineText text={lines.next} />
+      </p>
       <p>{lines.week}</p>
       {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" onClick={start.run}>{start.label}</button>}
     </section>

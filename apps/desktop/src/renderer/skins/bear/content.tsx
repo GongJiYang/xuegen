@@ -11,10 +11,12 @@ import { withActionMarker } from "../../core/chat/action-marker.js";
 import { ContentActionsContext } from "../../core/content/actions.js";
 import { useTermIndex, useTermMarks } from "../../core/terms/context.js";
 import { markTerms } from "../../core/terms/mark-terms.js";
+import { typesetHast } from "../../core/content/typeset.js";
 import type { TermIndex } from "../../core/terms/term-index.js";
 import { MermaidCanvas } from "./diagram-canvas.js";
 import { DiagramDialog } from "./diagram-dialog.js";
 import { ArticleCard } from "./article-card.js";
+import { fixDoubledSlashes } from "@shared/math-segments.js";
 
 export { mermaidTheme } from "./diagram-canvas.js";
 export { ContentActionsContext } from "../../core/content/actions.js";
@@ -37,7 +39,8 @@ export const Markdown = memo(function Markdown({
 }) {
   const tree = useMemo(() => {
     const parsed = markdownToHastCached(markdown);
-    return terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms, index ?? null);
+    const marked = terms === undefined || terms === null || terms.size === 0 ? parsed : markTerms(parsed, terms, index ?? null);
+    return typesetHast(marked, { glue: "bear-glue", number: "bear-num" });
   }, [markdown, terms, index]);
   const output = useMemo(() => hastToReact(tree), [tree]);
   return <>{output}</>;
@@ -94,7 +97,7 @@ function Diagram({ code }: { code: string }) {
 function MathBlock({ latex }: { latex: string }) {
   const html = useMemo(() => {
     try {
-      return katex.renderToString(latex, { displayMode: true, throwOnError: false, output: "html" });
+      return katex.renderToString(fixDoubledSlashes(latex), { displayMode: true, throwOnError: false, output: "html" });
     } catch (cause) {
       return `<pre>${cause instanceof Error ? cause.message : String(cause)}</pre>`;
     }

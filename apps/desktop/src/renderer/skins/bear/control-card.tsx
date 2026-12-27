@@ -14,6 +14,8 @@ import { strings } from "../../core/strings.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
 import { LessonMenuButton } from "./lesson-menu.js";
 import { publishTodayView, clearTodayView } from "./today-strip-store.js";
+import { InlineText } from "./inline-text.js";
+import { plainMath } from "@shared/math-text.js";
 
 const MARK: Record<ControlCardMark, string> = { now: "●", warn: "!", plan: "○", faint: "◌", done: "✓" };
 
@@ -144,7 +146,7 @@ function Row({
             type="button"
             role="checkbox"
             aria-checked={check === "on"}
-            aria-label={`${row.text} · ${
+            aria-label={`${plainMath(row.text)} · ${
               check === "on"
                 ? strings.control.card.checkedLabel
                 : row.group === "review"
@@ -160,7 +162,7 @@ function Row({
           </button>
         )}
         <span className="bear-cc-text">
-          {row.text}
+          <InlineText text={row.text} />
           {row.sub != null && row.sub !== "" && <span className="bear-cc-sub">{row.sub}</span>}
         </span>
         <span className="bear-cc-right">

@@ -26,12 +26,16 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkMath from "remark-math";
 import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Schema } from "hast-util-sanitize";
 import type { Root as HastRoot } from "hast";
+import type { Root as MdastRoot } from "mdast";
+import type { VFile } from "vfile";
+import { fixDoubledSlashes } from "../../../shared/math-segments.js";
 import { remarkWikilink, WIKILINK_CLASS } from "./wikilink.js";
 
 /**
@@ -72,6 +76,99 @@ const SANITIZE_SCHEMA: Schema = {
   },
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isParentNode(value: unknown): value is { type: string; children: unknown[] } {
+  return isRecord(value) && typeof value.type === "string" && Array.isArray(value.children);
+}
+
+function displayMathNode(value: string): Record<string, unknown> {
+  return {
+    type: "math",
+    meta: null,
+    value,
+    data: {
+      hName: "pre",
+      hChildren: [
+        {
+          type: "element",
+          tagName: "code",
+          properties: { className: ["language-math", "math-display"] },
+          children: [{ type: "text", value }],
+        },
+      ],
+    },
+  };
+}
+
+function singleLineMathValue(node: unknown, source: string): string | null {
+  if (!isRecord(node) || node.type !== "inlineMath" || typeof node.value !== "string") return null;
+  const position = node.position;
+  if (!isRecord(position)) return null;
+  const start = position.start;
+  const end = position.end;
+  if (!isRecord(start) || !isRecord(end)) return null;
+  if (typeof start.line !== "number" || typeof end.line !== "number" || start.line !== end.line) return null;
+  if (typeof start.offset !== "number" || typeof end.offset !== "number") return null;
+  const raw = source.slice(start.offset, end.offset);
+  if (raw.length < 4 || !raw.startsWith("$$") || !raw.endsWith("$$")) return null;
+  return node.value;
+}
+
+function rewriteSingleLineDisplayMath(parent: { children: unknown[] }, source: string): void {
+  const next: unknown[] = [];
+  for (const child of parent.children) {
+    if (
+      isRecord(child) &&
+      child.type === "paragraph" &&
+      Array.isArray(child.children) &&
+      child.children.length === 1
+    ) {
+      const value = singleLineMathValue(child.children[0], source);
+      if (value !== null) {
+        next.push(displayMathNode(value));
+        continue;
+      }
+    }
+    if (isParentNode(child)) rewriteSingleLineDisplayMath(child, source);
+    next.push(child);
+  }
+  parent.children = next;
+}
+
+function remarkSingleLineDisplayMath() {
+  return (tree: MdastRoot, file: VFile): void => {
+    const source = typeof file.value === "string" ? file.value : "";
+    if (source !== "") rewriteSingleLineDisplayMath(tree, source);
+  };
+}
+
+function fixMathHChildren(children: unknown[], fixed: string): void {
+  for (const child of children) {
+    if (!isRecord(child)) continue;
+    if (child.type === "text") child.value = fixed;
+    if (Array.isArray(child.children)) fixMathHChildren(child.children, fixed);
+  }
+}
+
+function fixMathNodes(node: unknown): void {
+  if (!isRecord(node)) return;
+  if ((node.type === "inlineMath" || node.type === "math") && typeof node.value === "string") {
+    const fixed = fixDoubledSlashes(node.value);
+    node.value = fixed;
+    if (isRecord(node.data) && Array.isArray(node.data.hChildren)) {
+      fixMathHChildren(node.data.hChildren, fixed);
+    }
+  }
+  if (Array.isArray(node.children)) for (const child of node.children) fixMathNodes(child);
+}
+
+function remarkFixDoubledSlashes() {
+  return (tree: MdastRoot): void => fixMathNodes(tree);
+}
+
 /**
  * The shared processor.
  *
@@ -81,7 +178,10 @@ const SANITIZE_SCHEMA: Schema = {
 const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
+  .use(remarkCjkFriendly)
   .use(remarkMath)
+  .use(remarkFixDoubledSlashes)
+  .use(remarkSingleLineDisplayMath)
   .use(remarkWikilink)
   .use(remarkRehype, { allowDangerousHtml: false })
   .use(rehypeSanitize, SANITIZE_SCHEMA)
@@ -90,5 +190,5 @@ const processor = unified()
 
 /** Parse a Markdown fragment to a HAST tree. Never throws on partial input. */
 export function markdownToHast(markdown: string): HastRoot {
-  return processor.runSync(processor.parse(markdown)) as HastRoot;
+  return processor.runSync(processor.parse(markdown), markdown) as HastRoot;
 }
