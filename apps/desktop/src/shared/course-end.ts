@@ -10,8 +10,19 @@ export interface CourseEndResult {
   next: { id: string; date: string } | null;
 }
 
-export type CourseEndRequest = { kind: "course.end"; slug: string; today: string; lesson?: string };
+export interface CourseRecordSummary {
+  lesson: string | null;
+  state: "done" | "partial" | "unverified";
+  reached: string;
+  left: string;
+  next: string;
+}
+
+export type CourseEndRequest =
+  | { kind: "course.end"; slug: string; today: string; lesson?: string }
+  | { kind: "course.record"; slug: string; id: string };
 
 export interface CourseEndResponseMap {
   "course.end": CourseEndResult;
+  "course.record": CourseRecordSummary | null;
 }

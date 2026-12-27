@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { CourseEndResult } from "@shared/course-end.js";
@@ -19,6 +19,7 @@ import { NextLessonContext, type NextLesson } from "../../core/course-compact/ne
 import { strings } from "../../core/strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndContext } from "./canvas-end-context.js";
+import * as client from "../../core/client.js";
 import { EndCard } from "./end-card.js";
 import { Composer } from "./composer.js";
 import type { ComposerProps } from "../contract.js";
@@ -28,6 +29,7 @@ let activeNote: ComposerNote | null = null;
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   if (activeNote !== null) {
     act(() => {
       clearComposerNote(activeNote!);
@@ -148,7 +150,10 @@ function drawInArticle(article: ArticleState, send = vi.fn(), messages: ChatMess
   );
 }
 
-beforeEach(forgetEnds);
+beforeEach(() => {
+  forgetEnds();
+  vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: null });
+});
 
 describe("EndCard", () => {
   it("draws the title and the three ✓ rows once the end result is known", () => {
@@ -289,6 +294,31 @@ describe("EndCard", () => {
     expect(rows[4]?.textContent).toBe("小题：对 1 · 跳过 1 · 提问 1 次");
   });
 
+  it("有三句时记录、学习卡和检查收进默认收起的详情，量 / 难度仍在外面", async () => {
+    const summary = {
+      lesson: "D5",
+      state: "done" as const,
+      reached: "两条定理都讲了",
+      left: "没有",
+      next: "先回扣定义",
+    };
+    vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: summary });
+    rememberEnd(RESULT.heading, RESULT, "09:05");
+    const article = articleStateOf({ 1: "right", 2: "skipped" });
+    const { container } = drawInArticle(article, vi.fn(), [CARD, answer()]);
+    await waitFor(() => expect(container.querySelector(".bear-end-summary")).not.toBeNull());
+    const details = container.querySelector("details");
+    expect(details?.hasAttribute("open")).toBe(false);
+    expect(details?.querySelector("summary")?.textContent).toBe(endStrings.details);
+    const rows = [...(details?.querySelectorAll(".bear-end-row") ?? [])];
+    expect(rows[0]?.textContent).toBe(endStrings.recordedDone("09:05"));
+    expect(rows[1]?.textContent).toContain("学习卡 2 张");
+    expect(rows[2]?.textContent).toBe("小题：对 1 · 跳过 1 · 提问 1 次");
+    expect(details?.querySelector(".bear-end-feedback")).toBeNull();
+    expect(container.querySelector(".bear-end-feedback")).not.toBeNull();
+    expect(container.querySelector(".bear-end-summary")?.querySelector(".bear-end-feedback")).toBeNull();
+  });
+
   it("两项都选后发一次反馈，改选再发一次", async () => {
     rememberEnd(RESULT.heading, RESULT, "09:05");
     const send = vi.fn();
@@ -353,7 +383,9 @@ describe("EndCard 在画布里", () => {
     expect(rows[0]?.textContent).not.toContain("还没打勾");
     expect(rows[2]?.textContent).toBe(`✓ ${endStrings.doneHere}`);
     expect(container.textContent).not.toContain(endStrings.done);
-    expect(container.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾，新建概念页 2 个。");
+    await waitFor(() =>
+      expect(container.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾，新建概念页 2 个。"),
+    );
     const rendered = seen.find((message) => message.id.startsWith("canvas-end-report"));
     expect(rendered).toMatchObject({ role: "assistant", toolCalls: [], markdown: "D5 打了勾，新建概念页 2 个。" });
     expect(messages.some((message) => message.id === rendered?.id)).toBe(false);
@@ -366,12 +398,12 @@ describe("EndCard 在画布里", () => {
     expect((ahead as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("没有下一节时画布里没有接着学按钮", () => {
+  it("没有下一节时画布里没有接着学按钮", async () => {
     rememberEnd(RESULT.heading, RESULT, "09:05");
     const { container } = drawCanvas([CARD, answer()], vi.fn(), null);
     expect(container.querySelector(".bear-end-ahead")).toBeNull();
     expect(screen.queryByRole("button", { name: compactStrings.ahead("D6") })).toBeNull();
-    expect(container.querySelector(".bear-end-report")?.textContent).toContain("补完了");
+    await waitFor(() => expect(container.querySelector(".bear-end-report")?.textContent).toContain("补完了"));
   });
 
   it("对话式里不写「学根补完了」、不画汇报、没有接着学按钮", () => {
@@ -384,7 +416,7 @@ describe("EndCard 在画布里", () => {
     expect(screen.queryByRole("button", { name: compactStrings.ahead("D6") })).toBeNull();
   });
 
-  it("换成别的课次编号一样能画汇报和按钮", () => {
+  it("换成别的课次编号一样能画汇报和按钮", async () => {
     const body = endStrings.prompt("第 7 讲", "2026-12-14-01（下课：第 7 讲 · 小结待写）");
     const card = user(withActionMarker(body, "close-finish", { slug: "ctm", title: "离散" }));
     const report: ChatMessage = { id: "a1", role: "assistant", markdown: "第 7 讲补完了", streaming: false, toolCalls: [] };
@@ -397,18 +429,21 @@ describe("EndCard 在画布里", () => {
         </AskContext.Provider>
       </CanvasEndContext.Provider>,
     );
-    expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了");
+    await waitFor(() => expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了"));
     expect(screen.getByRole("button", { name: compactStrings.ahead("第 8 讲") })).toBeTruthy();
   });
 });
 
 
 describe("EndCard 画布里长汇报", () => {
-  it("汇报块只装汇报，接着学按钮在滚动块外面", () => {
+  it("汇报块只装汇报，接着学按钮在滚动块外面", async () => {
     rememberEnd(RESULT.heading, RESULT, "09:05");
     const longReport = Array.from({ length: 24 }, (_, index) => `第 ${index + 1} 行汇报`).join("\n");
     const report: ChatMessage = { id: "a1", role: "assistant", markdown: longReport, streaming: false, toolCalls: [] };
     const { container } = drawCanvas([CARD, report], vi.fn(), { id: "D6", date: "2026-12-16" });
+    await waitFor(() =>
+      expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 24 行汇报"),
+    );
     const block = container.querySelector(".bear-end-report");
     expect(block?.textContent).toContain("第 24 行汇报");
     expect(block?.querySelector(".bear-end-ahead")).toBeNull();

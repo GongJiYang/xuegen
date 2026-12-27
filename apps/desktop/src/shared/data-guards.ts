@@ -84,8 +84,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
       return true;
     case "terms.list":
       return value.since === undefined || (typeof value.since === "string" && isIsoDate(value.since));
-    case "domain.subjects":
-      return true;
+    case "domain.subjects": return true;
     case "domain.glossary":
       return typeof value.subject === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.subject);
     case "subject.outline":
@@ -294,6 +293,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
         typeof value.today === "string" &&
         isIsoDate(value.today) && (value.lesson === undefined || (typeof value.lesson === "string" && value.lesson.trim().length > 0 && value.lesson.length <= 100 && !/[\r\n]/.test(value.lesson)))
       );
+    case "course.record": return typeof value.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(value.slug) && typeof value.id === "string" && /^\d{4}-\d{2}-\d{2}-\d{2}$/.test(value.id) && isIsoDate(value.id.slice(0, 10));
     case "course.compactPreview":
     case "course.compactApply":
       return (
