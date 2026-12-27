@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -17,6 +17,7 @@ import { endingMaxHeight } from "../../core/lesson-canvas/ending-height.js";
 import { forgetEnds, rememberEnd } from "../../core/chat/end-results.js";
 import { NextLessonContext, type NextLesson } from "../../core/course-compact/next-lesson-context.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
+import * as client from "../../core/client.js";
 import { EndCard } from "./end-card.js";
 import { CanvasView } from "./canvas-view.js";
 import { Composer } from "./composer.js";
@@ -249,6 +250,7 @@ function renderScene({
 
 beforeEach(() => {
   window.localStorage.clear();
+  vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: null });
   forgetEnds();
   FakeResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
@@ -281,7 +283,7 @@ describe("下课卡的一行（不分宽窄）", () => {
     expect(waiting.container.querySelector(".bear-end-feedback")).toBeNull();
   });
 
-  it("写着写着变成补完自动展开一次，收起后一行里还有接着学，卸载再打开是收起的", () => {
+  it("写着写着变成补完自动展开一次，收起后一行里还有接着学，卸载再打开是收起的", async () => {
     const end = endingOf();
     rememberEnd(end.heading, end.result, "09:05");
     const scene = renderScene({ ending: end.message, body: end.body, phase: "working", remember: false });
@@ -291,7 +293,7 @@ describe("下课卡的一行（不分宽窄）", () => {
     });
     const expanded = scene.container.querySelector(".bear-canvas-ending");
     expect(expanded?.closest(".bear-canvas")).not.toBeNull();
-    expect(expanded?.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾");
+    await waitFor(() => expect(expanded?.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾"));
     expect(expanded?.querySelector(".bear-end-feedback")).not.toBeNull();
     expect(screen.getByRole("button", { name: compactStrings.ahead("D6") })).toBeTruthy();
     const stored = JSON.parse(window.localStorage.getItem("xuegen.canvas.endSeen") ?? "[]") as string[];
@@ -308,14 +310,14 @@ describe("下课卡的一行（不分宽窄）", () => {
     expect(screen.getByRole("button", { name: endStrings.expand })).toBeTruthy();
   });
 
-  it("离开时在写，回来已经补完，展开一次", () => {
+  it("离开时在写，回来已经补完，展开一次", async () => {
     const end = endingOf();
     const first = renderScene({ ending: end.message, body: end.body, phase: "working" });
     expect(first.container.querySelector(".bear-canvas-ending")).toBeNull();
     first.unmount();
     const back = renderScene({ ending: end.message, body: end.body, phase: "done" });
     expect(back.container.querySelector(".bear-canvas-ending")).not.toBeNull();
-    expect(back.container.querySelector(".bear-end-report")).not.toBeNull();
+    await waitFor(() => expect(back.container.querySelector(".bear-end-report")).not.toBeNull());
   });
 
   it("localStorage 读写都报错时不崩，仍能手动开合", () => {
@@ -606,7 +608,7 @@ describe("下课卡的一行（不分宽窄）", () => {
     expect(waiting.container.querySelector(".bear-canvas-ending")).toBeNull();
   });
 
-  it("800、1200、1600 宽下课后都是标题下面一行，点展开看全部，点空白和 Esc 收回", () => {
+  it("800、1200、1600 宽下课后都是标题下面一行，点展开看全部，点空白和 Esc 收回", async () => {
     for (const width of [800, 1200, 1600]) {
       stubWidth(width);
       const end = endingOf(`D${width}`);
@@ -620,7 +622,7 @@ describe("下课卡的一行（不分宽窄）", () => {
       fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
       const ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending");
       expect(ending).not.toBeNull();
-      expect(ending?.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾");
+      await waitFor(() => expect(ending?.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾"));
       const canvas = scene.container.querySelector<HTMLElement>(".bear-canvas")!;
       fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
       fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 5, clientY: 5 });

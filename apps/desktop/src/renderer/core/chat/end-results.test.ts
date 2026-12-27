@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ChatMessage } from "@shared/protocol.js";
 import type { CourseEndResult } from "@shared/course-end.js";
 import { withActionMarker } from "./action-marker.js";
-import { endPromptFields, endStrings } from "./end-strings.js";
+import { endPromptFields, endStrings, recordIdOf } from "./end-strings.js";
 import { endCardOf, endResultFor, forgetEnds, rememberEnd } from "./end-results.js";
 
 const RESULT: CourseEndResult = {
@@ -31,6 +31,31 @@ describe("endPromptFields", () => {
 
   it("returns null for anything that is not a 下课 prompt", () => {
     expect(endPromptFields("今天学到这里")).toBeNull();
+  });
+
+  it("still recognizes the old 下课 sentence and the new one", () => {
+    const old = `下课了：D5。学习记录骨架已写（${RESULT.heading}）。请照 course 技能「下课之后」在后台补完：按证据判断勾不勾、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」），最后两三句告诉我结果。`;
+    expect(endPromptFields(old)).toEqual({ lesson: "D5", heading: RESULT.heading });
+    expect(endStrings.prompt("D5", RESULT.heading)).toContain(
+      "把学到哪、还差什么、下次从哪开始三句写进这条记录",
+    );
+    expect(endStrings.prompt("D5", RESULT.heading)).toContain(
+      "最后回复只说仍待验证几条、卡片草稿几张、改了哪些页面。",
+    );
+    expect(endPromptFields(endStrings.prompt("D5", RESULT.heading))).toEqual({
+      lesson: "D5",
+      heading: RESULT.heading,
+    });
+  });
+});
+
+describe("recordIdOf", () => {
+  it("reads YYYY-MM-DD-NN from a heading with or without ###", () => {
+    expect(recordIdOf("2026-12-14-01（下课：D5 · 小结待写）")).toBe("2026-12-14-01");
+    expect(recordIdOf("### 2026-12-14-01（下课：D5 · 小结待写）")).toBe("2026-12-14-01");
+    expect(recordIdOf("### 2026-12-14-012（多了一位）")).toBeNull();
+    expect(recordIdOf("没有编号")).toBeNull();
+    expect(recordIdOf(null)).toBeNull();
   });
 });
 

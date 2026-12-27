@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
+import type { CourseRecordSummary } from "@shared/course-end.js";
 import { motion, useReducedMotion, type Transition } from "motion/react";
 import { articleEndSummary } from "../../core/lesson-article/end-summary.js";
 import { endArticle } from "../../core/lesson-article/strings.js";
@@ -11,6 +12,7 @@ import { endStrings } from "../../core/chat/end-strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import type { NextLesson } from "../../core/course-compact/next-lesson-context.js";
 import type { CanvasRenderMessage } from "./canvas-end-context.js";
+import { EndCardSummary } from "./end-card-summary.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
 
 const SEG_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
@@ -57,6 +59,7 @@ function Seg({
 
 export function EndCardContent({
   view,
+  summary,
   next,
   report,
   canvasRender,
@@ -71,6 +74,7 @@ export function EndCardContent({
   onAhead,
 }: {
   view: EndCardView;
+  summary: CourseRecordSummary | null | undefined;
   next: { id: string; date: string } | null;
   report: string | null;
   canvasRender: CanvasRenderMessage | null;
@@ -85,78 +89,100 @@ export function EndCardContent({
   onAhead: () => void;
 }): ReactElement {
   const reduceMotion = useReducedMotion() === true;
-  const summary = article === null ? null : articleEndSummary(article);
-  const checksText = summary === null ? "" : endArticle.checks(summary.checks, summary.asks);
+  const articleSummary = article === null ? null : articleEndSummary(article);
+  const checksText = articleSummary === null ? "" : endArticle.checks(articleSummary.checks, articleSummary.asks);
+  const hasSummary = summary !== undefined && summary !== null;
   return (
     <>
-      {view.time !== null && (
-        <p className="bear-end-row" data-ok="">
-          ✓ {view.phase === "done" ? endStrings.recordedDone(view.time) : endStrings.recorded(view.time)}
-        </p>
-      )}
-      {next !== null && (
-        <p className="bear-end-row" data-ok="">
-          ✓ {endStrings.next(next.id, next.date)}
-        </p>
-      )}
-      <p
-        className="bear-end-row"
-        data-run={view.phase === "working" ? "" : undefined}
-        data-wait={view.phase === "waiting" ? "" : undefined}
-        data-ok={view.phase === "done" ? "" : undefined}
-      >
-        {view.phase === "working" && `◌ ${endStrings.working}`}
-        {view.phase === "waiting" && endStrings.waiting}
-        {view.phase === "failed" && endStrings.failed}
-        {view.phase === "done" && `✓ ${canvasRender !== null ? endStrings.doneHere : endStrings.done}`}
-      </p>
-      {report !== null && canvasRender !== null && (
-        <div className="bear-end-report">
-          <AskContext.Provider value={null}>
-            {canvasRender(textMessage("canvas-end-report", report, messages), false)}
-          </AskContext.Provider>
-        </div>
-      )}
-      {summary !== null && (
+      {hasSummary ? (
+        <EndCardSummary
+          summary={summary}
+          lesson={view.lesson}
+          next={next}
+          time={view.time}
+          report={report}
+          canvasRender={canvasRender}
+          articleSummary={articleSummary}
+          checksText={checksText}
+          messages={messages}
+        />
+      ) : (
         <>
-          <p className="bear-end-row">
-            {endArticle.cards(summary.cards, summary.reviewed, summary.doubts, summary.fixed)}
+          {view.time !== null && (
+            <p className="bear-end-row" data-ok="">
+              ✓ {view.phase === "done" ? endStrings.recordedDone(view.time) : endStrings.recorded(view.time)}
+            </p>
+          )}
+          {next !== null && (
+            <p className="bear-end-row" data-ok="">
+              ✓ {endStrings.next(next.id, next.date)}
+            </p>
+          )}
+          <p
+            className="bear-end-row"
+            data-run={view.phase === "working" ? "" : undefined}
+            data-wait={view.phase === "waiting" ? "" : undefined}
+            data-ok={view.phase === "done" ? "" : undefined}
+          >
+            {view.phase === "working" && `◌ ${endStrings.working}`}
+            {view.phase === "waiting" && endStrings.waiting}
+            {view.phase === "failed" && endStrings.failed}
+            {view.phase === "done" && `✓ ${canvasRender !== null ? endStrings.doneHere : endStrings.done}`}
           </p>
-          {checksText !== "" && <p className="bear-end-row">{checksText}</p>}
-          {view.phase === "done" && (
+          {report !== null && canvasRender !== null && summary === null && (
+            <div className="bear-end-report">
+              <AskContext.Provider value={null}>
+                {canvasRender(textMessage("canvas-end-report", report, messages), false)}
+              </AskContext.Provider>
+            </div>
+          )}
+          {articleSummary !== null && (
             <>
-              <div className="bear-end-feedback">
-                <span>{endArticle.amount}</span>
-                <Seg
-                  name="amount"
-                  label={endArticle.amount}
-                  options={endArticle.amounts}
-                  value={amount}
-                  onChange={onAmount}
-                />
-                <span>{endArticle.difficulty}</span>
-                <Seg
-                  name="level"
-                  label={endArticle.difficulty}
-                  options={endArticle.levels}
-                  value={level}
-                  onChange={onLevel}
-                />
-              </div>
-              {amount !== null && level !== null && (
-                <motion.p
-                  className="bear-end-tip"
-                  initial={reduceMotion ? false : { y: 8, opacity: 0 }}
-                  animate={{
-                    y: 0,
-                    opacity: 1,
-                    transition: reduceMotion ? { duration: 0 } : TIP_TRANSITION,
-                  }}
-                >
-                  {endArticle.tip}
-                </motion.p>
-              )}
+              <p className="bear-end-row">
+                {endArticle.cards(
+                  articleSummary.cards,
+                  articleSummary.reviewed,
+                  articleSummary.doubts,
+                  articleSummary.fixed,
+                )}
+              </p>
+              {checksText !== "" && <p className="bear-end-row">{checksText}</p>}
             </>
+          )}
+        </>
+      )}
+      {articleSummary !== null && view.phase === "done" && (
+        <>
+          <div className="bear-end-feedback">
+            <span>{endArticle.amount}</span>
+            <Seg
+              name="amount"
+              label={endArticle.amount}
+              options={endArticle.amounts}
+              value={amount}
+              onChange={onAmount}
+            />
+            <span>{endArticle.difficulty}</span>
+            <Seg
+              name="level"
+              label={endArticle.difficulty}
+              options={endArticle.levels}
+              value={level}
+              onChange={onLevel}
+            />
+          </div>
+          {amount !== null && level !== null && (
+            <motion.p
+              className="bear-end-tip"
+              initial={reduceMotion ? false : { y: 8, opacity: 0 }}
+              animate={{
+                y: 0,
+                opacity: 1,
+                transition: reduceMotion ? { duration: 0 } : TIP_TRANSITION,
+              }}
+            >
+              {endArticle.tip}
+            </motion.p>
           )}
         </>
       )}

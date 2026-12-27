@@ -1,14 +1,16 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { ChatMessage } from "@shared/protocol.js";
+import type { CourseRecordSummary } from "@shared/course-end.js";
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { endArticle } from "../../core/lesson-article/strings.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
-import { withActionMarker } from "../../core/chat/action-marker.js";
+import { splitActionMarker, withActionMarker } from "../../core/chat/action-marker.js";
 import { aheadText } from "../../core/chat/lesson-actions.js";
-import { endPromptFields, endStrings } from "../../core/chat/end-strings.js";
+import { endPromptFields, endStrings, recordIdOf } from "../../core/chat/end-strings.js";
 import { endCardOf } from "../../core/chat/end-results.js";
+import { useEndSummary } from "../../core/chat/use-end-summary.js";
 import { endingMaxHeight } from "../../core/lesson-canvas/ending-height.js";
 import { closeFinishOrdinal, endSeenKey, hasSeenEnd, markEndSeen } from "../../core/chat/end-seen.js";
 import { NextLessonContext } from "../../core/course-compact/next-lesson-context.js";
@@ -17,11 +19,36 @@ import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndBarContext, CanvasEndContext } from "./canvas-end-context.js";
 import { EndCardContent } from "./end-card-content.js";
 
-function statusText(phase: "working" | "waiting" | "failed" | "done"): string {
+function statusText(
+  phase: "working" | "waiting" | "failed" | "done",
+  summary: CourseRecordSummary | null | undefined,
+): string {
   if (phase === "working") return `◌ ${endStrings.barWorking}`;
   if (phase === "waiting") return endStrings.barWaiting;
   if (phase === "failed") return endStrings.failed;
+  if (summary !== undefined && summary !== null) return endStrings.state[summary.state];
   return `✓ ${endStrings.doneHere}`;
+}
+
+function completedAnswerRounds(messages: readonly ChatMessage[], index: number): number {
+  let count = 0;
+  let cursor = index + 1;
+  while (cursor < messages.length) {
+    if (messages[cursor]?.role !== "assistant") {
+      cursor += 1;
+      continue;
+    }
+    let complete = true;
+    while (cursor < messages.length && messages[cursor]?.role === "assistant") {
+      const current = messages[cursor];
+      if (current !== undefined && (current.streaming || current.toolCalls.some((call) => call.status === "running"))) {
+        complete = false;
+      }
+      cursor += 1;
+    }
+    if (complete) count += 1;
+  }
+  return count;
 }
 
 export function EndCard({ message, body }: { message: ChatMessage; body: string }): ReactElement {
@@ -43,6 +70,10 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const next = view.phase === "done" && nextLesson !== undefined ? nextLesson : view.next;
   const aheadLesson = inCanvas && view.phase === "done" && nextLesson !== undefined && nextLesson !== null ? nextLesson : null;
   const report = inCanvas && view.phase === "done" && view.report !== null ? view.report : null;
+  const slug = splitActionMarker(message.markdown).slug;
+  const recordId = recordIdOf(endPromptFields(body)?.heading ?? null);
+  const refresh = completedAnswerRounds(messages, found === -1 ? messages.length : found);
+  const summary = useEndSummary(slug, recordId, view.phase === "done", refresh);
   const barSetOpen = endBar?.setOpen;
   const asking = waitingAsk(messages) !== null;
   const seenKey = endSeenKey(
@@ -89,6 +120,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
   const content = (
     <EndCardContent
       view={view}
+      summary={summary}
       next={next}
       report={report}
       canvasRender={canvasRender}
@@ -115,7 +147,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
             data-wait={view.phase === "waiting" ? "" : undefined}
             data-ok={view.phase === "done" ? "" : undefined}
           >
-            {statusText(view.phase)}
+            {statusText(view.phase, summary)}
           </span>
           <button type="button" className="bear-btn bear-btn-ghost" onClick={undo}>
             {endStrings.undo}
