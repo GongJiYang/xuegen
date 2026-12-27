@@ -28,6 +28,7 @@ export function canvasPageCardPropsEqual(left: CanvasPageCardProps, right: Canva
     return false;
   }
   if (left.stackBelow > 0 && left.viewScale !== right.viewScale) return false;
+  if (left.viewOnly !== right.viewOnly) return false;
   if (left.canvasId !== right.canvasId || left.teachVersion !== right.teachVersion) return false;
   if (left.sectionProgress !== right.sectionProgress || left.lessonMeta !== right.lessonMeta) return false;
   if (left.pendingNext !== right.pendingNext || left.listStore !== right.listStore) return false;

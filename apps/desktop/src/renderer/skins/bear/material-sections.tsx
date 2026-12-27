@@ -179,13 +179,8 @@ export function MaterialSections({
     const save = (): void => {
       listStore?.set(materialId, { expanded: expandedRef.current, scrollTop: element.scrollTop });
     };
-    const onWheel = (event: WheelEvent): void => {
-      event.stopPropagation();
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
     element.addEventListener("scroll", save, { passive: true });
     return () => {
-      element.removeEventListener("wheel", onWheel);
       element.removeEventListener("scroll", save);
       save();
     };

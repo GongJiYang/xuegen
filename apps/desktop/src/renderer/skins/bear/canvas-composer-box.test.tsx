@@ -53,14 +53,16 @@ function setBox(
     }) as DOMRect;
 }
 
-function Probe({ narrow, inset, tight }: { narrow: boolean; inset: number; tight: boolean }) {
+function Probe() {
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const box = useCanvasComposerBox(canvasRef, narrow, inset, tight);
+  const box = useCanvasComposerBox(canvasRef);
   return (
     <div className="bear-column">
       <div className="bear-canvas" ref={canvasRef} />
       <div className="bear-composer" />
       <span data-left={box === null ? "" : String(box.left)} />
+      <span data-top={box === null ? "" : String(box.top)} />
+      <span data-height={box === null ? "" : String(box.height)} />
     </div>
   );
 }
@@ -76,8 +78,8 @@ afterEach(() => {
 });
 
 describe("useCanvasComposerBox", () => {
-  it("输入框大小没变、只是左边挪了，也给出新的 left", () => {
-    const { container, rerender } = render(<Probe narrow={false} inset={264} tight={false} />);
+  it("输入框左边挪了，重新量后给出新的 left", () => {
+    const { container } = render(<Probe />);
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     const composer = container.querySelector<HTMLElement>(".bear-composer")!;
     setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
@@ -89,7 +91,31 @@ describe("useCanvasComposerBox", () => {
     });
     expect(container.querySelector("[data-left]")?.getAttribute("data-left")).toBe("100");
     setBox(composer, { left: 264, top: 500, width: 500, height: 80 });
-    rerender(<Probe narrow={true} inset={0} tight={false} />);
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
     expect(container.querySelector("[data-left]")?.getAttribute("data-left")).toBe("264");
+  });
+
+  it("收起时小按钮不算挡住画布，top 用画布高度；展开后照旧", () => {
+    const { container } = render(<Probe />);
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const composer = container.querySelector<HTMLElement>(".bear-composer")!;
+    setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
+    Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
+    Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+    composer.setAttribute("data-folded", "");
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(container.querySelector("[data-top]")?.getAttribute("data-top")).toBe("600");
+    expect(container.querySelector("[data-height]")?.getAttribute("data-height")).toBe("0");
+    composer.removeAttribute("data-folded");
+    setBox(composer, { left: 100, top: 500, width: 500, height: 80 });
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.fire();
+    });
+    expect(container.querySelector("[data-top]")?.getAttribute("data-top")).toBe("500");
+    expect(container.querySelector("[data-height]")?.getAttribute("data-height")).toBe("80");
   });
 });

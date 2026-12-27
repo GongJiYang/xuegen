@@ -19,6 +19,7 @@ export function useCanvasPageMaterial({
   showToast,
   obstacles,
   visibleInsets,
+  viewOnly = false,
 }: {
   canvasId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -28,6 +29,7 @@ export function useCanvasPageMaterial({
   showToast: (message: string, undo?: (() => void) | undefined, undoLabel?: string | undefined) => void;
   obstacles: readonly PlacementRect[];
   visibleInsets: CanvasInsets;
+  viewOnly?: boolean | undefined;
 }): CanvasPageMaterialController {
   const controller = useCanvasMaterialAdd({
     canvasId,
@@ -37,6 +39,7 @@ export function useCanvasPageMaterial({
     reload,
     obstacles,
     visibleInsets,
+    viewOnly,
   });
 
   const openMaterial = useCallback(

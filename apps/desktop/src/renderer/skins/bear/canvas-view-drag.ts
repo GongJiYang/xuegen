@@ -2,12 +2,10 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { CanvasPoint } from "@shared/lesson-canvas.js";
-import { edgeMidpoint, edgePath } from "../../core/lesson-canvas/edges.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
 import { VIEW_SETTLE_MS } from "../../core/lesson-canvas/use-live-view.js";
@@ -15,58 +13,23 @@ import type { CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { isCanvasOwnEvent, isInteractiveTarget } from "./canvas-events.js";
 import { capturePointer, dragWorldPoint, releasePointer } from "./canvas-view-parts.js";
 import { applyFastDrag, captureFastDrag, finishFastDrag, type FastDrag } from "./canvas-fast-drag.js";
-
-function requestFrame(callback: FrameRequestCallback): number {
-  if (typeof requestAnimationFrame === "function") return requestAnimationFrame(callback);
-  return setTimeout(() => callback(performance.now()), 0) as unknown as number;
-}
-
-function cancelFrame(id: number): void {
-  if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
-  else clearTimeout(id);
-}
-
-function slotRect(
-  root: HTMLElement,
-  id: string,
-  point: CanvasPoint,
-): { x: number; y: number; w: number; h: number } | null {
-  const slot = root.querySelector<HTMLElement>(`[data-node-slot="${id}"]`);
-  if (slot === null) return null;
-  const node = slot.querySelector<HTMLElement>(".bear-node") ?? slot;
-  return { x: point.x, y: point.y, w: node.offsetWidth, h: node.offsetHeight };
-}
-
-function updateConnectedEdges(root: HTMLElement, id: string, point: CanvasPoint, pointOf: (id: string) => CanvasPoint | undefined): void {
-  const paths = root.querySelectorAll<SVGPathElement>(".bear-canvas-edge[data-edge-id], .bear-canvas-edge-hit[data-edge-id]");
-  const tags = root.querySelectorAll<HTMLElement>(".bear-canvas-edge-tag[data-edge-id]");
-  for (const path of paths) {
-    const from = path.dataset.edgeFrom;
-    const to = path.dataset.edgeTo;
-    if (from === undefined || to === undefined) continue;
-    if (from !== id && to !== id) continue;
-    const fromPoint = from === id ? point : pointOf(from);
-    const toPoint = to === id ? point : pointOf(to);
-    if (fromPoint === undefined || toPoint === undefined) continue;
-    const fromRect = slotRect(root, from, fromPoint);
-    const toRect = slotRect(root, to, toPoint);
-    if (fromRect === null || toRect === null) continue;
-    const offset = path.dataset.fromOffset;
-    const fromY = offset === undefined ? undefined : fromPoint.y + Number(offset);
-    const d = edgePath(fromRect, toRect, fromY);
-    path.setAttribute("d", d);
-    if (path.dataset.linkId === undefined) continue;
-    for (const tag of tags) {
-      if (tag.dataset.edgeId !== path.dataset.edgeId) continue;
-      const mid = edgeMidpoint(fromRect, toRect, fromY);
-      tag.style.left = `${mid.x}px`;
-      tag.style.top = `${mid.y}px`;
-    }
-  }
-}
+import {
+  cancelFrame,
+  releaseCapture,
+  requestFrame,
+  updateConnectedEdges,
+} from "./canvas-view-drag-edge.js";
 
 export type DragState =
-  | { kind: "pan"; pointerId: number; startX: number; startY: number; from: CanvasView; moved: boolean }
+  | {
+      kind: "pan";
+      pointerId: number;
+      startX: number;
+      startY: number;
+      from: CanvasView;
+      moved: boolean;
+      root: HTMLDivElement;
+    }
   | {
       kind: "node";
       pointerId: number;
@@ -78,6 +41,7 @@ export type DragState =
       moved: boolean;
       point: CanvasPoint | null;
       fast: FastDrag | null;
+      root: HTMLDivElement;
     };
 
 interface PointerOptions {
@@ -91,13 +55,13 @@ interface PointerOptions {
   onNodeClick?: ((id: string) => void) | undefined;
   onNodeDrop?: ((id: string, to: CanvasPoint) => void) | undefined;
   onBlankClick?: (() => void) | undefined;
-  directPanning?: boolean | undefined;
+  onEscape?: (() => boolean) | undefined;
   fastDrag?: boolean | undefined;
+  viewOnly?: boolean | undefined;
 }
 
 export interface CanvasPointer {
   pointOf: (id: string) => CanvasPoint | undefined;
-  panning: boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -115,11 +79,11 @@ export function useCanvasPointer({
   onNodeClick,
   onNodeDrop,
   onBlankClick,
-  directPanning = false,
+  onEscape,
   fastDrag = false,
+  viewOnly = false,
 }: PointerOptions): CanvasPointer {
   const { get, set } = live;
-  const [panning, setPanning] = useState(false);
   const dragRef = useRef<DragState | null>(null);
   const fastFrameRef = useRef<number | null>(null);
   const movingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,6 +96,33 @@ export function useCanvasPointer({
     },
     [],
   );
+
+  useEffect(() => {
+    if (!viewOnly) return;
+    const drag = dragRef.current;
+    if (drag === null) return;
+    dragRef.current = null;
+    if (fastFrameRef.current !== null) {
+      cancelFrame(fastFrameRef.current);
+      fastFrameRef.current = null;
+    }
+    if (movingTimerRef.current !== null) {
+      clearTimeout(movingTimerRef.current);
+      movingTimerRef.current = null;
+    }
+    releaseCapture(drag.root, drag.pointerId);
+    if (drag.kind === "pan") {
+      delete drag.root.dataset.panning;
+      return;
+    }
+    delete drag.root.dataset.moving;
+    if (drag.slot !== null) {
+      drag.slot.style.left = `${drag.from.x}px`;
+      drag.slot.style.top = `${drag.from.y}px`;
+      drag.slot.style.transform = "";
+    }
+    updateConnectedEdges(drag.root, drag.id, drag.from, pointOf);
+  }, [viewOnly, pointOf]);
 
   const markMoving = (element: HTMLElement): void => {
     element.dataset.moving = "";
@@ -156,6 +147,7 @@ export function useCanvasPointer({
     }
     const nodeElement = target.closest<HTMLElement>(".bear-node");
     if (nodeElement !== null) {
+      if (viewOnly) return;
       const handle = target.closest("[data-drag]");
       if (handle === null || target.closest("button") !== null) return;
       const slot = nodeElement.closest<HTMLElement>("[data-node-slot]");
@@ -176,6 +168,7 @@ export function useCanvasPointer({
         moved: false,
         point: null,
         fast,
+        root: event.currentTarget,
       };
       capturePointer(event);
       return;
@@ -187,9 +180,9 @@ export function useCanvasPointer({
       startY: event.clientY,
       from: get(),
       moved: false,
+      root: event.currentTarget,
     };
-    if (directPanning) event.currentTarget.dataset.panning = "";
-    else setPanning(true);
+    event.currentTarget.dataset.panning = "";
     capturePointer(event);
   };
 
@@ -236,8 +229,7 @@ export function useCanvasPointer({
       fastFrameRef.current = null;
     }
     releasePointer(event);
-    if (directPanning) delete event.currentTarget.dataset.panning;
-    else setPanning(false);
+    delete event.currentTarget.dataset.panning;
     if (drag.kind === "pan") {
       if (!drag.moved) {
         setSelected(null);
@@ -249,7 +241,7 @@ export function useCanvasPointer({
       if (drag.fast !== null) finishFastDrag(drag.slot, drag.fast, drag.point);
       if (onNodeDrop !== undefined) onNodeDrop(drag.id, drag.point);
       else dispatch({ type: "move", id: drag.id, to: drag.point });
-    } else if (!drag.moved) {
+    } else if (!drag.moved && !viewOnly) {
       if (onNodeClick !== undefined) onNodeClick(drag.id);
       else setSelected(drag.id);
     }
@@ -263,11 +255,15 @@ export function useCanvasPointer({
       stack.close(stack.panes.length - 1);
       return;
     }
+    if (onEscape?.() === true) {
+      event.preventDefault();
+      return;
+    }
     if (selected !== null) {
       event.preventDefault();
       setSelected(null);
     }
   };
 
-  return { pointOf, panning, onPointerDown, onPointerMove, onPointerUp, onKeyDown };
+  return { pointOf, onPointerDown, onPointerMove, onPointerUp, onKeyDown };
 }

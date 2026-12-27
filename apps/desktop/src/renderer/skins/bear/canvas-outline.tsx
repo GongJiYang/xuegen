@@ -5,45 +5,19 @@ import type { CanvasNodeView } from "../../core/lesson-canvas/graph.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { InlineText } from "./inline-text.js";
 
-export function readOutlineOpen(): boolean {
-  try {
-    return window.localStorage.getItem("xuegen.canvas.outline") !== "0";
-  } catch {
-    return true;
-  }
-}
-
-export function writeOutlineOpen(open: boolean): void {
-  try {
-    window.localStorage.setItem("xuegen.canvas.outline", open ? "1" : "0");
-  } catch {
-    return;
-  }
-}
-
 export function useOutlineOpen(): {
-  persistedOpen: boolean;
-  narrowOpen: boolean;
-  togglePersisted(): void;
-  toggleNarrow(): void;
-  closeNarrow(): void;
+  open: boolean;
+  toggle(): void;
+  close(): void;
 } {
-  const [persistedOpen, setPersistedOpen] = useState(readOutlineOpen);
-  const [narrowOpen, setNarrowOpen] = useState(false);
-  const togglePersisted = useCallback(() => {
-    setPersistedOpen((previous) => {
-      const next = !previous;
-      writeOutlineOpen(next);
-      return next;
-    });
+  const [open, setOpen] = useState(false);
+  const toggle = useCallback(() => {
+    setOpen((previous) => !previous);
   }, []);
-  const toggleNarrow = useCallback(() => {
-    setNarrowOpen((previous) => !previous);
+  const close = useCallback(() => {
+    setOpen(false);
   }, []);
-  const closeNarrow = useCallback(() => {
-    setNarrowOpen(false);
-  }, []);
-  return { persistedOpen, narrowOpen, togglePersisted, toggleNarrow, closeNarrow };
+  return { open, toggle, close };
 }
 
 function short(value: string): string {
@@ -81,13 +55,9 @@ export const CanvasOutline = memo(function CanvasOutline({
   selected,
   focusN,
   onGo,
-  onGenerate,
-  held = false,
-  writing,
   open,
   onToggle,
   colors,
-  narrow = false,
   onClose,
 }: {
   nodes: readonly CanvasNodeView[];
@@ -95,19 +65,15 @@ export const CanvasOutline = memo(function CanvasOutline({
   selected: string | null;
   focusN: number | null;
   onGo(id: string): void;
-  onGenerate(): void;
-  held?: boolean;
-  writing: boolean;
   open: boolean;
   onToggle(): void;
   colors?: Readonly<Record<string, CanvasColor>> | undefined;
-  narrow?: boolean | undefined;
-  onClose?: (() => void) | undefined;
-}): JSX.Element {
+  onClose(): void;
+}): JSX.Element | null {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const shown = nodes.filter((node) => node.kind === "card").length;
   useEffect(() => {
-    if (!narrow || !open || onClose === undefined) return;
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
@@ -117,7 +83,7 @@ export const CanvasOutline = memo(function CanvasOutline({
       if (target.closest(".bear-canvas") === null) return;
       if (
         target.closest(
-          ".bear-canvas-outline, .bear-canvas-ending, .bear-canvas-ask, button, a, input, textarea, select",
+          ".bear-canvas-outline, .bear-canvas-ending, .bear-canvas-ask, .bear-bar, button, a, input, textarea, select",
         ) !== null
       ) {
         return;
@@ -130,23 +96,11 @@ export const CanvasOutline = memo(function CanvasOutline({
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [narrow, open, onClose]);
-  if (narrow && !open) {
-    const count = total === null ? `${shown}` : `${shown} / ${total}`;
-    return (
-      <button
-        type="button"
-        className="bear-canvas-ol-btn"
-        aria-label={canvasStrings.showOutline}
-        onClick={onToggle}
-      >
-        {canvasStrings.outline} {count}{total === null ? "" : " ›"}
-      </button>
-    );
-  }
+  }, [open, onClose]);
+  if (!open) return null;
   const go = (id: string): void => {
     onGo(id);
-    if (narrow) onClose?.();
+    onClose();
   };
   const orphanIds = new Set(
     nodes
@@ -219,12 +173,7 @@ export const CanvasOutline = memo(function CanvasOutline({
             return renderKid(node);
           })}
           {total !== null && shown < total && (
-            <>
-              <p className="bear-canvas-ol-left">{canvasStrings.left(total - shown)}</p>
-              <button type="button" className="bear-btn bear-btn-ghost" disabled={writing || held} onClick={onGenerate}>
-                {writing ? canvasStrings.writing : canvasStrings.generate}
-              </button>
-            </>
+            <p className="bear-canvas-ol-left">{canvasStrings.left(total - shown)}</p>
           )}
         </>
       )}

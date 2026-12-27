@@ -345,6 +345,9 @@ describe("CanvasView 画布上的确认框", () => {
       renderMessage,
       nextLesson: { id: "D6", date: "2026-12-16" },
     });
+    expect(container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(container.querySelector(".bear-canvas-ending")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     expect(container.querySelector(".bear-end-card")?.textContent).toContain(endStrings.doneHere);
     expect(container.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾，新建概念页 2 个。");
     const ahead = screen.getByRole("button", { name: compactStrings.ahead("D6") });
@@ -376,6 +379,7 @@ describe("CanvasView 画布上的确认框", () => {
       [cardMessage(), ending, reply],
       { renderMessage, nextLesson: { id: "第 8 讲", date: "2026-12-16" } },
     );
+    fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了");
     expect(screen.getByRole("button", { name: compactStrings.ahead("第 8 讲") })).toBeTruthy();
   });
@@ -414,11 +418,13 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     };
     const messages = [cardMessage(), ending, askWaitingMessage("t-end", "")];
     const article = articleOf([1], 1, { layout: { opening: [], notes: [], failure: null, ending } });
+    const renderMessage = (message: ChatMessage): ReactNode =>
+      message.id === ending.id ? <EndCard message={message} body={body} /> : <span>{message.id}</span>;
     const { container } = render(
       <div className="bear-column">
         <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn() }}>
           <NextLessonContext.Provider value={undefined}>
-            <CanvasView article={article} renderMessage={(message) => <span>{message.id}</span>} />
+            <CanvasView article={article} renderMessage={renderMessage} />
           </NextLessonContext.Provider>
         </AskContext.Provider>
         <div className="bear-composer" />
@@ -427,6 +433,7 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
     const composer = container.querySelector<HTMLElement>(".bear-composer")!;
     const dock = container.querySelector<HTMLElement>(".bear-canvas-ask")!;
+    fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     const endingBox = container.querySelector<HTMLElement>(".bear-canvas-ending")!;
     setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
     Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
@@ -440,7 +447,7 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     expect(dock.style.width).toBe("500px");
     expect(dock.style.transform).toBe("none");
     expect(dock.style.bottom).toBe("116px");
-    expect(endingBox.style.maxHeight).toBe("260px");
+    expect(endingBox.style.maxHeight).toBe("308px");
     expect(dock.style.maxHeight).toBe("236px");
     setBox(composer, { left: 170, top: 440, width: 460, height: 140 });
     act(() => {
@@ -449,7 +456,7 @@ describe("CanvasView 确认框和下课卡跟着输入框量到的位置走", ()
     expect(dock.style.left).toBe("170px");
     expect(dock.style.width).toBe("460px");
     expect(dock.style.bottom).toBe("176px");
-    expect(endingBox.style.maxHeight).toBe("200px");
+    expect(endingBox.style.maxHeight).toBe("248px");
     expect(dock.style.maxHeight).toBe("176px");
     setBox(composer, { left: 170, top: 300, width: 460, height: 140 });
     act(() => {

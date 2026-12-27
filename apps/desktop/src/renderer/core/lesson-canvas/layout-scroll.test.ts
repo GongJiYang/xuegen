@@ -71,8 +71,8 @@ describe("layoutScroll", () => {
       pinned: {},
     });
     expect(result.get("card:1")).toEqual({ x: SCROLL.left, y: SCROLL.top });
-    expect(result.get("card:2")).toEqual({ x: 60, y: 60 + 100 + SCROLL.gapY });
-    expect(result.get("card:3")).toEqual({ x: 60, y: 224 + 200 + SCROLL.gapY });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 24 + 100 + SCROLL.gapY });
+    expect(result.get("card:3")).toEqual({ x: 60, y: 24 + 100 + SCROLL.gapY + 200 + SCROLL.gapY });
   });
 
   it("子节点按段落升序对齐段落顶、互相不重叠，最后一张卡按子节点底边往下接", () => {
@@ -103,10 +103,10 @@ describe("layoutScroll", () => {
       paragraphTops: new Map([["card:1", [10, 40]]]),
       pinned: {},
     });
-    expect(result.get("ask:1:0")).toEqual({ x: 524, y: 70 });
-    expect(result.get("ask:1:1")).toEqual({ x: 524, y: 134 });
-    expect(result.get("q:u1")).toEqual({ x: 524, y: 228 });
-    expect(result.get("card:2")).toEqual({ x: 60, y: 352 });
+    expect(result.get("ask:1:0")).toEqual({ x: 524, y: 34 });
+    expect(result.get("ask:1:1")).toEqual({ x: 524, y: 98 });
+    expect(result.get("q:u1")).toEqual({ x: 524, y: 192 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 316 });
   });
 
   it("段落顶取不到或段落为 null 时按卡顶算", () => {
@@ -119,7 +119,7 @@ describe("layoutScroll", () => {
       paragraphTops: new Map(),
       pinned: {},
     });
-    expect(result.get("ask:1:7")).toEqual({ x: 524, y: 60 });
+    expect(result.get("ask:1:7")).toEqual({ x: 524, y: 24 });
   });
 
   it("固定卡用固定坐标，且不占流，后面的卡接在上一张自动卡后面", () => {
@@ -137,9 +137,9 @@ describe("layoutScroll", () => {
       paragraphTops: new Map(),
       pinned: positions({ "card:2": { x: 500, y: 777 } }),
     });
-    expect(result.get("card:1")).toEqual({ x: 60, y: 60 });
+    expect(result.get("card:1")).toEqual({ x: 60, y: 24 });
     expect(result.get("card:2")).toEqual({ x: 500, y: 777 });
-    expect(result.get("card:3")).toEqual({ x: 60, y: 224 });
+    expect(result.get("card:3")).toEqual({ x: 60, y: 188 });
   });
 
   it("固定的子节点用固定坐标且不参与堆叠", () => {
@@ -159,8 +159,8 @@ describe("layoutScroll", () => {
       pinned: positions({ "ask:1:0": { x: 900, y: 900 } }),
     });
     expect(result.get("ask:1:0")).toEqual({ x: 900, y: 900 });
-    expect(result.get("ask:1:1")).toEqual({ x: 524, y: 70 });
-    expect(result.get("card:2")).toEqual({ x: 60, y: 224 });
+    expect(result.get("ask:1:1")).toEqual({ x: 524, y: 34 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 188 });
   });
 
   it("子笔记放在父笔记右边、与父笔记顶对齐，多个往下堆", () => {
@@ -188,9 +188,9 @@ describe("layoutScroll", () => {
       paragraphTops: new Map(),
       pinned: {},
     });
-    expect(result.get("note:p")).toEqual({ x: 524, y: 60 });
-    expect(result.get("note:c1")).toEqual({ x: 788, y: 60 });
-    expect(result.get("note:c2")).toEqual({ x: 788, y: 60 + 60 + SCROLL.stackGap });
+    expect(result.get("note:p")).toEqual({ x: 524, y: 24 });
+    expect(result.get("note:c1")).toEqual({ x: 788, y: 24 });
+    expect(result.get("note:c2")).toEqual({ x: 788, y: 24 + 60 + SCROLL.stackGap });
   });
 
   it("没有 parent 的笔记放在所有卡下面一行，固定的不占行", () => {
@@ -213,9 +213,9 @@ describe("layoutScroll", () => {
       paragraphTops: new Map(),
       pinned: positions({ "note:free2": { x: 800, y: 900 } }),
     });
-    expect(result.get("note:free1")).toEqual({ x: 60, y: 224 });
+    expect(result.get("note:free1")).toEqual({ x: 60, y: 188 });
     expect(result.get("note:free2")).toEqual({ x: 800, y: 900 });
-    expect(result.get("note:free3")).toEqual({ x: 60 + 200 + SCROLL.sideGap, y: 224 });
+    expect(result.get("note:free3")).toEqual({ x: 60 + 200 + SCROLL.sideGap, y: 188 });
   });
 
   it("缺尺寸的节点按 340 x 120 算，root 不布局", () => {
@@ -233,9 +233,9 @@ describe("layoutScroll", () => {
       pinned: {},
     });
     expect(result.has("root")).toBe(false);
-    expect(result.get("card:1")).toEqual({ x: 60, y: 60 });
-    expect(result.get("ask:1:0")).toEqual({ x: 60 + 340 + SCROLL.sideGap, y: 65 });
-    expect(result.get("card:2")).toEqual({ x: 60, y: 65 + 120 + SCROLL.gapY });
+    expect(result.get("card:1")).toEqual({ x: 60, y: 24 });
+    expect(result.get("ask:1:0")).toEqual({ x: 60 + 340 + SCROLL.sideGap, y: 29 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 29 + 120 + SCROLL.gapY });
   });
 
   it("从画布图直接派生时也能排出父子位置", () => {
@@ -273,7 +273,106 @@ describe("layoutScroll", () => {
       paragraphTops: new Map([["card:1", [20]]]),
       pinned: {},
     });
-    expect(result.get("note:a")).toEqual({ x: 524, y: 80 });
-    expect(result.get("card:2")).toEqual({ x: 60, y: 60 + 100 + SCROLL.gapY });
+    expect(result.get("note:a")).toEqual({ x: 524, y: 44 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 24 + 100 + SCROLL.gapY });
+  });
+});
+
+describe("layoutScroll overlay", () => {
+  it("放不下时段落提问浮在卡片右边内边距里，顶边在这一段下面，下一节不被推下去", () => {
+    const nodes = [cardNode(1), askNode(1, 1), cardNode(2)];
+    const sizes = sizeMap({
+      "card:1": { w: 640, h: 300 },
+      "ask:1:1": { w: 340, h: 100 },
+      "card:2": { w: 640, h: 300 },
+    });
+    const result = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:1", "ask", 1)],
+      sizes,
+      paragraphTops: new Map([["card:1", [10, 40, 80]]]),
+      paragraphBottoms: new Map([["card:1", [30, 120, 150]]]),
+      pinned: {},
+      overlayIds: ["ask:1:1"],
+    });
+    expect(result.get("ask:1:1")).toEqual({ x: 320, y: 148 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 388 });
+  });
+
+  it("贴这一节的浮层从第一段上面开始，后面几条依次往下", () => {
+    const nodes = [cardNode(1), questionNode(1, "u1"), questionNode(1, "u2"), cardNode(2)];
+    const sizes = sizeMap({
+      "card:1": { w: 640, h: 300 },
+      "q:u1": { w: 340, h: 80 },
+      "q:u2": { w: 340, h: 100 },
+      "card:2": { w: 640, h: 300 },
+    });
+    const result = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "q:u1", "ask"), edge("card:1", "q:u2", "ask")],
+      sizes,
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map([["card:1", [100]]]),
+      pinned: {},
+      overlayIds: ["q:u1", "q:u2"],
+    });
+    expect(result.get("q:u1")).toEqual({ x: 320, y: 74 });
+    expect(result.get("q:u2")).toEqual({ x: 320, y: 168 });
+    expect(result.get("card:2")).toEqual({ x: 60, y: 388 });
+  });
+
+  it("最后一段和只有一段的卡浮层位置也对", () => {
+    const nodes = [cardNode(1), askNode(1, 0), questionNode(1, "u1")];
+    const sizes = sizeMap({
+      "card:1": { w: 640, h: 200 },
+      "ask:1:0": { w: 340, h: 100 },
+      "q:u1": { w: 340, h: 80 },
+    });
+    const result = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:0", "ask", 0), edge("card:1", "q:u1", "ask")],
+      sizes,
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map([["card:1", [100]]]),
+      pinned: {},
+      overlayIds: ["ask:1:0", "q:u1"],
+    });
+    expect(result.get("ask:1:0")).toEqual({ x: 320, y: 128 });
+    expect(result.get("q:u1")).toEqual({ x: 320, y: 74 });
+  });
+
+  it("还没量到段落或卡片时不画浮层", () => {
+    const nodes = [cardNode(1), askNode(1, 0), questionNode(1, "u1")];
+    const sizes = sizeMap({ "card:1": { w: 640, h: 200 }, "ask:1:0": { w: 340, h: 100 } });
+    const noBottoms = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:0", "ask", 0)],
+      sizes,
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map(),
+      pinned: {},
+      overlayIds: ["ask:1:0"],
+    });
+    expect(noBottoms.has("ask:1:0")).toBe(false);
+    const noTops = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "q:u1", "ask")],
+      sizes,
+      paragraphTops: new Map(),
+      paragraphBottoms: new Map(),
+      pinned: {},
+      overlayIds: ["q:u1"],
+    });
+    expect(noTops.has("q:u1")).toBe(false);
+    const noCardSize = layoutScroll({
+      nodes,
+      edges: [edge("card:1", "ask:1:0", "ask", 0)],
+      sizes: sizeMap({ "ask:1:0": { w: 340, h: 100 } }),
+      paragraphTops: new Map([["card:1", [50]]]),
+      paragraphBottoms: new Map([["card:1", [100]]]),
+      pinned: {},
+      overlayIds: ["ask:1:0"],
+    });
+    expect(noCardSize.has("ask:1:0")).toBe(false);
   });
 });

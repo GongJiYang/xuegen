@@ -458,7 +458,7 @@ describe("画布下课卡和确认框的布局规则", () => {
     expect(ending).not.toContain("box-shadow");
     expect(ending).not.toContain("border-radius");
     const narrowEnding = flat(rule(SKIN, `${PREFIX}.bear-canvas[data-end-bar] .bear-canvas-ending`));
-    expect(narrowEnding).toContain("top:48px");
+    expect(narrowEnding).toContain("top:8px");
     expect(narrowEnding).toContain("border-radius:var(--r-2)");
     expect(narrowEnding).toContain("box-shadow:var(--shadow-2)");
     expect(flat(rule(SKIN, `${PREFIX}.bear-end-report`))).toContain("margin:8px 0");

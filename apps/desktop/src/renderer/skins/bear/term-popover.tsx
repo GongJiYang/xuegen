@@ -158,6 +158,11 @@ export function TermPopover({
       if (target instanceof Node && host.contains(target)) return;
       close();
     };
+    const onDocWheel = (event: WheelEvent): void => {
+      if (!event.defaultPrevented) return;
+      if (activeRef.current === null && showTimer.current === null) return;
+      close();
+    };
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Enter" && event.key !== " ") return;
       const target = termOf(event.target);
@@ -172,6 +177,7 @@ export function TermPopover({
     host.addEventListener("keydown", onKey);
     document.addEventListener("keydown", onDocKey);
     document.addEventListener("click", onDocClick);
+    document.addEventListener("wheel", onDocWheel, { passive: true });
     return () => {
       host.removeEventListener("mouseover", onOver);
       host.removeEventListener("mouseout", onOut);
@@ -179,6 +185,7 @@ export function TermPopover({
       host.removeEventListener("keydown", onKey);
       document.removeEventListener("keydown", onDocKey);
       document.removeEventListener("click", onDocClick);
+      document.removeEventListener("wheel", onDocWheel);
       clearShow();
       clearHide();
     };

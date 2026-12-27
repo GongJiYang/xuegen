@@ -75,6 +75,7 @@ export function CanvasPageLayers({
   onAskBoxHeight,
   related,
   onGoRelated,
+  viewOnly = false,
 }: {
   doc: CanvasDoc;
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -118,6 +119,7 @@ export function CanvasPageLayers({
   onAskBoxHeight?: ((height: number) => void) | undefined;
   related?: readonly RelatedConcept[] | undefined;
   onGoRelated?: ((nodeId: string) => void) | undefined;
+  viewOnly?: boolean | undefined;
 }): JSX.Element {
   const findOn = useCanvasPlugin("find");
   const [toolLayoutVersion, setToolLayoutVersion] = useState(0);
@@ -160,6 +162,7 @@ export function CanvasPageLayers({
         related={related}
         onGoRelated={onGoRelated}
         onPlacementChange={onToolPlacementChange}
+        viewOnly={viewOnly}
       />
       {dialog === "shelf" && <ShelfPickerDialog open onClose={closeDialog} onPlace={placePicks} />}
       {dialog === "url" && <UrlDialog open onClose={closeDialog} onPlace={placeUrl} />}
@@ -191,9 +194,12 @@ export function CanvasPageLayers({
           onFind={ask.onFind}
           focusRequest={ask.focusRequest}
           onHeight={onAskBoxHeight}
+          viewOnly={viewOnly}
         />
       )}
-      <CanvasSelectionBar viewportRef={viewportRef} onAsk={ask.onAskQuote} onNote={createNoteFromQuote} />
+      {!viewOnly && (
+        <CanvasSelectionBar viewportRef={viewportRef} onAsk={ask.onAskQuote} onNote={createNoteFromQuote} />
+      )}
     </>
   );
 }

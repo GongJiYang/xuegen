@@ -25,6 +25,8 @@ export function CanvasPageHud({
   onFileInputChange,
   plugins,
   apply,
+  viewOnly = false,
+  onToggleView,
 }: {
   title: string;
   autoFocusTitle: boolean;
@@ -45,6 +47,8 @@ export function CanvasPageHud({
   onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
   plugins?: CanvasPluginChoices | undefined;
   apply: (patch: CanvasPatch) => void;
+  viewOnly?: boolean | undefined;
+  onToggleView: () => void;
 }): JSX.Element {
   return (
     <>
@@ -60,20 +64,24 @@ export function CanvasPageHud({
         onZoomIn={onZoomIn}
         onReset={onReset}
         onFitAll={onFitAll}
-        onTidy={onTidy}
+        onTidy={viewOnly ? undefined : onTidy}
         tidyDisabled={tidyDisabled}
         leading={
-          <>
-            <CanvasMaterialMenu
-              onFromComputer={onFromComputer}
-              onFromShelf={onFromShelf}
-              onPasteUrl={onPasteUrl}
-            />
-            <CanvasPluginsMenu choices={plugins} apply={apply} />
-          </>
+          viewOnly ? undefined : (
+            <>
+              <CanvasMaterialMenu
+                onFromComputer={onFromComputer}
+                onFromShelf={onFromShelf}
+                onPasteUrl={onPasteUrl}
+              />
+              <CanvasPluginsMenu choices={plugins} apply={apply} />
+            </>
+          )
         }
+        viewOnly={viewOnly}
+        onToggleView={onToggleView}
       />
-      {showEmpty && (
+      {showEmpty && !viewOnly && (
         <CanvasMaterialEmpty
           onFromComputer={onFromComputer}
           onFromShelf={onFromShelf}

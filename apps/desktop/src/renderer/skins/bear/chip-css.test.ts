@@ -163,7 +163,7 @@ describe("bear chips and tabs in CSS", () => {
 
   it("leaves the paragraph ask chips with only positioning and visibility in skin.css", () => {
     const migrated = ["bear-article-p-ask", "bear-node-p-ask"];
-    const allowed = new Set(["position", "right", "top", "transform", "opacity", "transition"]);
+    const allowed = new Set(["position", "right", "top", "transform", "opacity", "transition", "display"]);
     const offenders: string[] = [];
     for (const match of SKIN.matchAll(RULE)) {
       const group = match[1] ?? "";
@@ -178,6 +178,20 @@ describe("bear chips and tabs in CSS", () => {
     }
     expect(offenders).toEqual([]);
     expect(rule(`${PREFIX}.bear-article-p-ask`)).toContain("position: absolute");
-    expect(rule(`${PREFIX}.bear-node-p-ask`)).toContain("position: absolute");
+    const acts = rule(`${PREFIX}.bear-node-p-acts`);
+    expect(acts).toContain("position: absolute");
+    expect(acts).toContain("left: calc(100% - 6px)");
+    expect(acts).toContain("right: -32px");
+    expect(acts).toContain("display: flex");
+    const ask = rule(`${PREFIX}.bear-node-p-ask`);
+    expect(ask).toContain("position: absolute");
+    expect(ask).toContain("right: -8px");
+    expect(ask).toContain("transform: translateX(100%)");
+    const mark = rule(`${PREFIX}.bear-node-p-mark`);
+    expect(mark).toContain("padding: 0 6px");
+    expect(mark).toContain("flex: none");
+    expect(mark).not.toContain("right:");
+    expect(mark).not.toContain("transform:");
+    expect(rule(`${PREFIX}.bear-node-p-acts::after`)).toContain("width: 8px");
   });
 });

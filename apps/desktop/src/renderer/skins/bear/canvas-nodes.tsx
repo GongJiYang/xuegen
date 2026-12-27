@@ -1,6 +1,5 @@
-import type { JSX, ReactNode, Ref } from "react";
-import type { CanvasColor, CanvasNote, NoteShape } from "@shared/lesson-canvas.js";
-import type { SectionTone } from "@shared/canvas-tone.js";
+import type { JSX } from "react";
+import type { CanvasColor, CanvasNote } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
 import type { ArticleNote } from "../../core/lesson-article/layout.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
@@ -14,52 +13,9 @@ import { DoubtBox, ReviewBadge } from "./article-review.js";
 import { CanvasThink } from "./canvas-think.js";
 import { Markdown } from "./content.js";
 import { InlineText } from "./inline-text.js";
+import { NodeFrame } from "./canvas-node-frame.js";
 
-export function NodeFrame({
-  id,
-  kind,
-  color,
-  shape,
-  selected,
-  head,
-  children,
-  nodeRef,
-  tone,
-  title,
-  open,
-}: {
-  id: string;
-  kind: "card" | "ask" | "question" | "note" | "material" | "answer" | "concept";
-  color: CanvasColor | null;
-  shape?: NoteShape;
-  selected: boolean;
-  head: ReactNode;
-  children: ReactNode;
-  nodeRef?: Ref<HTMLElement>;
-  tone?: SectionTone | undefined;
-  title?: string | undefined;
-  open?: boolean | undefined;
-}): JSX.Element {
-  return (
-    <section
-      className="bear-node"
-      data-kind={kind}
-      data-color={color ?? undefined}
-      data-tone={tone}
-      data-shape={shape}
-      data-selected={selected ? "" : undefined}
-      data-node={id}
-      data-open={open === true ? "" : undefined}
-      title={title}
-      ref={nodeRef}
-    >
-      <header className="bear-node-head" data-drag="">
-        {head}
-      </header>
-      {children}
-    </section>
-  );
-}
+export { NodeFrame };
 
 export function CardNode({
   article,
@@ -67,12 +23,24 @@ export function CardNode({
   selected,
   onAsk,
   color = null,
+  paragraphAsks,
+  sectionAsks = 0,
+  expandedParagraph = null,
+  sectionExpanded = false,
+  onToggleAsk,
+  onToggleSection,
 }: {
   article: NodeArticle;
   card: ArticleCard;
   selected: boolean;
   onAsk?: (paragraph: number) => void;
   color?: CanvasColor | null;
+  paragraphAsks?: ReadonlyMap<number, number> | undefined;
+  sectionAsks?: number | undefined;
+  expandedParagraph?: number | null | undefined;
+  sectionExpanded?: boolean | undefined;
+  onToggleAsk?: ((paragraph: number) => void) | undefined;
+  onToggleSection?: (() => void) | undefined;
 }): JSX.Element {
   const content = card.card;
   const marks = useArticleMarks(content, content.check ?? null, undefined);
@@ -90,6 +58,20 @@ export function CardNode({
             {content.section ? ` · ${content.section}` : ""}
           </span>
           {content.pages && <ArticlePages article={article} pages={content.pages} />}
+          {sectionAsks > 0 && (
+            <button
+              type="button"
+              className="bear-chip bear-chip--accent bear-node-h-mark"
+              aria-expanded={sectionExpanded}
+              aria-label={canvasStrings.askSectionCount(content.n, sectionAsks)}
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleSection?.();
+              }}
+            >
+              {canvasStrings.asked(sectionAsks)}
+            </button>
+          )}
           <ReviewBadge state={article.reviews.stateOf(card)} />
         </>
       }
@@ -102,6 +84,8 @@ export function CardNode({
         <div className="bear-node-paras">
           {content.paragraphs.map((paragraph, index) => {
             const count = asks.filter((ask) => ask.paragraph === index).length;
+            const markerCount =
+              paragraphAsks === undefined ? count : (paragraphAsks.get(index) ?? 0);
             return (
               <div
                 className="bear-node-p"
@@ -114,16 +98,32 @@ export function CardNode({
                   terms={marks?.sets[index] ?? null}
                   index={marks?.index ?? null}
                 />
-                <button
-                  type="button"
-                  className="bear-chip bear-chip--accent bear-node-p-ask"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onAsk?.(index);
-                  }}
-                >
-                  {articleStrings.askHint}
-                </button>
+                <div className="bear-node-p-acts">
+                  {markerCount > 0 && (
+                    <button
+                      type="button"
+                      className="bear-chip bear-chip--accent bear-node-p-mark"
+                      aria-expanded={expandedParagraph === index}
+                      aria-label={canvasStrings.askParaCount(index, markerCount)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleAsk?.(index);
+                      }}
+                    >
+                      {canvasStrings.asked(markerCount)}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="bear-chip bear-chip--accent bear-node-p-ask"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onAsk?.(index);
+                    }}
+                  >
+                    {articleStrings.askHint}
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -216,6 +216,7 @@ export function NoteNode({
   color = null,
   label,
   far = false,
+  viewOnly = false,
 }: {
   note: CanvasNote;
   selected: boolean;
@@ -224,8 +225,9 @@ export function NoteNode({
   color?: CanvasColor | null;
   label?: string;
   far?: boolean;
+  viewOnly?: boolean | undefined;
 }): JSX.Element {
-  const removeButton = (
+  const removeButton = viewOnly ? null : (
     <button
       type="button"
       className="bear-node-x"
@@ -269,6 +271,7 @@ export function NoteNode({
         rows={1}
         wrap={note.shape === "pill" ? "off" : undefined}
         value={note.text}
+        readOnly={viewOnly}
         onChange={(event) => onText(event.target.value)}
         onInput={(event) => {
           event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;

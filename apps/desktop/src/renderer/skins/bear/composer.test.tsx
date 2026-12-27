@@ -60,6 +60,13 @@ if (typeof Element.prototype.animate !== "function") {
   Element.prototype.getAnimations = vi.fn(() => []) as unknown as Element["getAnimations"];
 }
 
+
+function openComposer(container: HTMLElement): void {
+  const button = container.querySelector<HTMLButtonElement>(".bear-fold-btn");
+  if (button === null) throw new Error("no fold button");
+  fireEvent.click(button);
+}
+
 function baseProps(overrides: Partial<ComposerProps> = {}): ComposerProps {
   return {
     streaming: false,
@@ -565,6 +572,7 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
   it("画布提示画在文字框上面，有画布时不显示下面的 queueHint", () => {
     publishNote("贴在第 3 节旁", false);
     const { container } = render(<Composer {...baseProps({ streaming: true })} />);
+    openComposer(container);
     const note = container.querySelector(".bear-cnote");
     const field = container.querySelector("textarea");
     if (note === null || field === null) throw new Error("missing note or field");
@@ -582,7 +590,7 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
   it("画布上有下课卡时，输入框里不画带 onEndCard 的撤销和接着学，制卡照常", () => {
     publishNote("贴在第 3 节旁", true);
     const run = vi.fn();
-    render(
+    const { container } = render(
       <Composer
         {...baseProps({
           lessonActions: [
@@ -593,6 +601,7 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
         })}
       />,
     );
+    openComposer(container);
     expect(screen.queryByRole("button", { name: compactStrings.ahead("D6") })).toBeNull();
     expect(screen.queryByRole("button", { name: endStrings.undo })).toBeNull();
     expect(screen.getByRole("button", { name: strings.lesson.cards })).toBeTruthy();
@@ -601,7 +610,7 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
   it("画布上没有下课卡时，手动收课的撤销和接着学留在输入框里", () => {
     publishNote("贴在第 3 节旁", false);
     const run = vi.fn();
-    render(
+    const { container } = render(
       <Composer
         {...baseProps({
           lessonActions: [
@@ -612,6 +621,7 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
         })}
       />,
     );
+    openComposer(container);
     expect(screen.getByRole("button", { name: compactStrings.ahead("D6") })).toBeTruthy();
     expect(screen.getByRole("button", { name: strings.lesson.undoClose })).toBeTruthy();
   });
@@ -655,11 +665,8 @@ describe("Bear composer 画布提示和下课卡按钮", () => {
             selected={null}
             focusN={null}
             onGo={vi.fn()}
-            onGenerate={vi.fn()}
-            writing={false}
             open={open}
             onToggle={vi.fn()}
-            narrow
             onClose={() => setOpen(false)}
           />
         </>

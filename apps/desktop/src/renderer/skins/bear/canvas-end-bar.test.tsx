@@ -19,6 +19,8 @@ import { NextLessonContext, type NextLesson } from "../../core/course-compact/ne
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { EndCard } from "./end-card.js";
 import { CanvasView } from "./canvas-view.js";
+import { Composer } from "./composer.js";
+import { clearComposerNote, publishComposerNote } from "../../core/lesson-canvas/composer-note.js";
 
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
@@ -176,7 +178,8 @@ function messagesOf(ending: ChatMessage, phase: Phase, report = "D5 打了勾，
   return [...base, { id: "a-done", role: "assistant", markdown: report, streaming: false, toolCalls: [] }];
 }
 
-function stubNarrow(width = 800): void {
+function stubWidth(width: number): void {
+  vi.restoreAllMocks();
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.classList.contains("bear-column") || this.classList.contains("bear-canvas") ? width : 0;
   });
@@ -250,7 +253,7 @@ beforeEach(() => {
   FakeResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.stubGlobal("PointerEvent", TestPointerEvent);
-  stubNarrow(800);
+  stubWidth(1200);
 });
 
 afterEach(() => {
@@ -259,7 +262,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("窄窗口下课卡的一行", () => {
+describe("下课卡的一行（不分宽窄）", () => {
   it("在写时只有一行，没有量 / 难度；等你点头时一行写着等你点头", () => {
     const end = endingOf();
     rememberEnd(end.heading, end.result, "09:05");
@@ -438,23 +441,23 @@ describe("窄窗口下课卡的一行", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     const dock = scene.container.querySelector<HTMLElement>(".bear-canvas-ask")!;
-    expect(dock.style.maxHeight).toBe("396px");
+    expect(dock.style.maxHeight).toBe("436px");
 
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     const ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending")!;
     expect(ending).not.toBeNull();
-    setBox(ending, { left: 80, top: 88, width: 640, height: 184 });
+    setBox(ending, { left: 80, top: 48, width: 640, height: 184 });
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
-    expect(dock.style.maxHeight).toBe("204px");
+    expect(dock.style.maxHeight).toBe("244px");
     const bottom = Number.parseFloat(dock.style.bottom);
     const height = Number.parseFloat(dock.style.maxHeight);
-    expect(600 - bottom - height).toBeGreaterThanOrEqual(232);
+    expect(600 - bottom - height).toBeGreaterThanOrEqual(8 + 184 + 8);
 
     fireEvent.click(screen.getByRole("button", { name: endStrings.collapse }));
     expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
-    expect(dock.style.maxHeight).toBe("396px");
+    expect(dock.style.maxHeight).toBe("436px");
   });
 
   it("同一次下课消息 id 换了不再展开；换会话标题一样会展开一次；撤销后重新下课标题一样也展开一次", () => {
@@ -551,8 +554,8 @@ describe("窄窗口下课卡的一行", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     const ending = waiting.container.querySelector<HTMLElement>(".bear-canvas-ending")!;
-    expect(ending.style.maxHeight).toBe(`${endingMaxHeight(434, 48, true)}px`);
-    setBox(ending, { left: 80, top: 88, width: 640, height: 202 });
+    expect(ending.style.maxHeight).toBe(`${endingMaxHeight(434, 8, true)}px`);
+    setBox(ending, { left: 80, top: 48, width: 640, height: 202 });
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
@@ -560,8 +563,8 @@ describe("窄窗口下课卡的一行", () => {
     const dockBottom = Number.parseFloat(dock.style.bottom);
     const dockHeight = Number.parseFloat(dock.style.maxHeight);
     const dockTop = 562 - dockBottom - dockHeight;
-    expect(dockTop - (48 + 202)).toBeGreaterThanOrEqual(8);
-    expect(dock.style.maxHeight).toBe("160px");
+    expect(dockTop - (8 + 202)).toBeGreaterThanOrEqual(8);
+    expect(dock.style.maxHeight).toBe("200px");
     waiting.unmount();
 
     const calm = renderScene({ ending: end.message, body: end.body, phase: "done", withComposer: true });
@@ -575,12 +578,62 @@ describe("窄窗口下课卡的一行", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     expect(calm.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
-      `${endingMaxHeight(434, 48, false)}px`,
+      `${endingMaxHeight(434, 8, false)}px`,
     );
   });
 
-  it("够宽时等回答也按同样办法限高，不等时和现在一样", () => {
-    stubNarrow(1200);
+  it("1200 宽时学根补完自动展开一次，看过的再打开不自动展开，等你点头时不展开", () => {
+    const end = endingOf();
+    rememberEnd(end.heading, end.result, "09:05");
+    const working = renderScene({ ending: end.message, body: end.body, phase: "working", remember: false });
+    expect(working.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(working.container.querySelector(".bear-canvas-ending")).toBeNull();
+    act(() => {
+      working.rerender(working.view(messagesOf(end.message, "done")));
+    });
+    expect(working.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+    working.unmount();
+
+    const reopened = renderScene({ ending: end.message, body: end.body, phase: "done", remember: false });
+    expect(reopened.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(reopened.container.querySelector(".bear-canvas-ending")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
+    expect(reopened.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+    reopened.unmount();
+
+    const waiting = renderScene({ ending: end.message, body: end.body, phase: "waiting", remember: false });
+    expect(waiting.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(waiting.container.querySelector(".bear-canvas-ending")).toBeNull();
+  });
+
+  it("800、1200、1600 宽下课后都是标题下面一行，点展开看全部，点空白和 Esc 收回", () => {
+    for (const width of [800, 1200, 1600]) {
+      stubWidth(width);
+      const end = endingOf(`D${width}`);
+      rememberEnd(end.heading, end.result, "09:05");
+      const scene = renderScene({ ending: end.message, body: end.body, phase: "done", remember: false });
+      expect(scene.container.querySelector(".bear-end-bar")).not.toBeNull();
+      expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: endStrings.collapse }));
+      expect(scene.container.querySelector(".bear-end-bar")).not.toBeNull();
+      expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
+      const ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending");
+      expect(ending).not.toBeNull();
+      expect(ending?.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾");
+      const canvas = scene.container.querySelector<HTMLElement>(".bear-canvas")!;
+      fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+      fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 5, clientY: 5 });
+      expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
+      expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
+      scene.unmount();
+    }
+  });
+
+  it("1200 宽时等回答也按同样办法限高，不等时和现在一样", () => {
     const end = endingOf();
     const waiting = renderScene({
       ending: end.message,
@@ -597,8 +650,9 @@ describe("窄窗口下课卡的一行", () => {
     act(() => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
+    fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     expect(waiting.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
-      `${endingMaxHeight(434, 56, true)}px`,
+      `${endingMaxHeight(434, 8, true)}px`,
     );
     waiting.unmount();
 
@@ -613,19 +667,113 @@ describe("窄窗口下课卡的一行", () => {
       for (const observer of FakeResizeObserver.instances) observer.fire();
     });
     expect(calm.container.querySelector<HTMLElement>(".bear-canvas-ending")?.style.maxHeight).toBe(
-      `${endingMaxHeight(434, 56, false)}px`,
+      `${endingMaxHeight(434, 8, false)}px`,
     );
   });
+});
 
-  it("够宽时和现在一样，没有那一行", () => {
-    stubNarrow(1200);
+describe("消息框收起时下课卡的高度", () => {
+  it("收起时下课卡能用到画布底，展开消息框后又让开", () => {
     const end = endingOf();
-    const scene = renderScene({ ending: end.message, body: end.body, phase: "done" });
+    rememberEnd(end.heading, end.result, "09:05");
+    const note = publishComposerNote("贴在第 3 节旁", false);
+    const article = articleOf(end.message);
+    const messages = messagesOf(end.message, "done");
+    const renderMessage = (message: ChatMessage): ReactNode =>
+      message.id === end.message.id ? <EndCard message={message} body={end.body} /> : <div>{message.markdown}</div>;
+    const composerProps = {
+      streaming: false,
+      disabled: false,
+      onSend: vi.fn(),
+      onStop: vi.fn(() => null),
+      onRetract: vi.fn(() => null),
+      restoreDraft: null,
+      onRestoreDraftTaken: vi.fn(),
+      commandsOpen: false,
+      commandGroups: [],
+      commands: [],
+      selectedCommand: 0,
+      onSelectCommand: vi.fn(),
+      onRunCommand: vi.fn(),
+      onCloseCommands: vi.fn(),
+      onInput: vi.fn(),
+      focusRequest: 0,
+      lessonActions: [],
+    };
+    const scene = render(
+      <div className="bear-column">
+        <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), sessionId: "s1" }}>
+          <NextLessonContext.Provider value={null}>
+            <CanvasView article={article} renderMessage={renderMessage} />
+          </NextLessonContext.Provider>
+        </AskContext.Provider>
+        <Composer {...composerProps} />
+      </div>,
+    );
+    try {
+      const canvas = scene.container.querySelector<HTMLElement>(".bear-canvas")!;
+      const composer = scene.container.querySelector<HTMLElement>(".bear-composer")!;
+      expect(composer.hasAttribute("data-folded")).toBe(true);
+      setBox(canvas, { left: 0, top: 0, width: 800, height: 600 });
+      Object.defineProperty(canvas, "clientWidth", { value: 800, configurable: true });
+      Object.defineProperty(canvas, "clientHeight", { value: 600, configurable: true });
+      setBox(composer, { left: 150, top: 520, width: 500, height: 80 });
+      act(() => {
+        for (const observer of FakeResizeObserver.instances) observer.fire();
+      });
+      let ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending");
+      if (ending === null) {
+        fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
+        ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending");
+      }
+      if (ending === null) throw new Error("no ending card");
+      setBox(ending, { left: 80, top: 8, width: 640, height: 184 });
+      act(() => {
+        for (const observer of FakeResizeObserver.instances) observer.fire();
+      });
+      expect(ending.style.maxHeight).toBe(`${endingMaxHeight(600, 8, false)}px`);
+
+      fireEvent.click(screen.getByRole("button", { name: "问学根" }));
+      expect(composer.hasAttribute("data-folded")).toBe(false);
+      setBox(composer, { left: 150, top: 500, width: 500, height: 80 });
+      act(() => {
+        for (const observer of FakeResizeObserver.instances) observer.fire();
+      });
+      expect(ending.style.maxHeight).toBe(`${endingMaxHeight(500, 8, false)}px`);
+    } finally {
+      act(() => {
+        clearComposerNote(note);
+      });
+    }
+  });
+});
+
+describe("下课卡与查看模式", () => {
+  it("开着查看时不画下课卡也不记看过了，关掉后自动展开一次", () => {
+    window.localStorage.setItem("xuegen.canvas.viewMode.lesson", "1");
+    const end = endingOf();
+    const scene = renderScene({ ending: end.message, body: end.body, phase: "done", remember: false });
+    expect(scene.container.querySelector(".bear-canvas")?.hasAttribute("data-view-only")).toBe(true);
     expect(scene.container.querySelector(".bear-end-bar")).toBeNull();
-    expect(screen.queryByRole("button", { name: endStrings.expand })).toBeNull();
-    const ending = scene.container.querySelector<HTMLElement>(".bear-canvas-ending")!;
-    expect(ending.parentElement?.classList.contains("bear-canvas")).toBe(true);
-    expect(ending.querySelector(".bear-end-card > header")?.textContent).toContain(endStrings.title("D5"));
-    expect(screen.getAllByRole("button", { name: endStrings.undo })).toHaveLength(1);
+    expect(scene.container.querySelector(".bear-canvas-ending")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.endSeen")).toBeNull();
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    expect(scene.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.endSeen")).toContain("2026-12-14-01");
+  });
+
+  it("开着查看时学根补完，关掉查看后自动展开", () => {
+    const end = endingOf();
+    const scene = renderScene({ ending: end.message, body: end.body, phase: "working", remember: false });
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    act(() => {
+      scene.rerender(scene.view(messagesOf(end.message, "done")));
+    });
+    expect(scene.container.querySelector(".bear-end-bar")).toBeNull();
+    expect(window.localStorage.getItem("xuegen.canvas.endSeen")).toBeNull();
+    fireEvent.keyDown(window, { key: "l", metaKey: true });
+    expect(scene.container.querySelector(".bear-end-bar")).not.toBeNull();
+    expect(scene.container.querySelector(".bear-canvas-ending")).not.toBeNull();
   });
 });

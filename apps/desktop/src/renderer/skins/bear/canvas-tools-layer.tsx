@@ -63,6 +63,7 @@ export interface CanvasToolsLayerProps {
   dispatch: (action: CanvasAction) => void;
   live: LiveView;
   viewportRef: RefObject<HTMLDivElement | null>;
+  viewOnly?: boolean | undefined;
 }
 
 export function CanvasToolsLayer({
@@ -79,6 +80,7 @@ export function CanvasToolsLayer({
   dispatch,
   live,
   viewportRef,
+  viewOnly = false,
 }: CanvasToolsLayerProps): JSX.Element {
   useCanvasDoubleClick({
     viewportRef,
@@ -86,6 +88,7 @@ export function CanvasToolsLayer({
     notes: state.notes,
     dispatch,
     onNewNote,
+    skipBlank: viewOnly,
   });
 
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -106,7 +109,7 @@ export function CanvasToolsLayer({
 
   useEffect(() => {
     const element = viewportRef.current;
-    if (element === null || activeNode === undefined) return;
+    if (element === null || activeNode === undefined || viewOnly) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       if (activeNode.kind === "card") return;
@@ -120,11 +123,11 @@ export function CanvasToolsLayer({
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, activeNode, dispatch, setSelected]);
+  }, [viewportRef, activeNode, dispatch, setSelected, viewOnly]);
 
   useEffect(() => {
     const element = viewportRef.current;
-    if (element === null || selectedLink === null) return;
+    if (element === null || selectedLink === null || viewOnly) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
@@ -137,7 +140,7 @@ export function CanvasToolsLayer({
     };
     element.addEventListener("keydown", onKeyDown);
     return () => element.removeEventListener("keydown", onKeyDown);
-  }, [viewportRef, selectedLink, dispatch, setSelectedLink]);
+  }, [viewportRef, selectedLink, dispatch, setSelectedLink, viewOnly]);
 
   const point = selected === null ? undefined : positions.get(selected);
   const anchor =
@@ -206,7 +209,7 @@ export function CanvasToolsLayer({
 
   return (
     <>
-      {activeNode !== undefined && anchor !== null && (
+      {!viewOnly && activeNode !== undefined && anchor !== null && (
         <CanvasNodeTool
           node={activeNode}
           color={color}
@@ -219,7 +222,7 @@ export function CanvasToolsLayer({
           anchor={anchor}
         />
       )}
-      {selectedLinkEntry !== undefined && linkAnchor !== null && (
+      {!viewOnly && selectedLinkEntry !== undefined && linkAnchor !== null && (
         <CanvasLinkTool
           key={selectedLinkEntry.id}
           link={selectedLinkEntry}
@@ -229,13 +232,15 @@ export function CanvasToolsLayer({
           onRemove={handleLinkRemove}
         />
       )}
-      <CanvasSelectionTool
-        article={article}
-        notes={state.notes}
-        viewportRef={viewportRef}
-        dispatch={dispatch}
-        onNewNote={onNewNote}
-      />
+      {!viewOnly && (
+        <CanvasSelectionTool
+          article={article}
+          notes={state.notes}
+          viewportRef={viewportRef}
+          dispatch={dispatch}
+          onNewNote={onNewNote}
+        />
+      )}
     </>
   );
 }

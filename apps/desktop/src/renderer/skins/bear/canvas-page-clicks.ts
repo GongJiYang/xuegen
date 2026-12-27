@@ -17,6 +17,7 @@ export function useCanvasPageCardClicks({
   notes,
   dispatch,
   onNewNote,
+  viewOnly = false,
 }: {
   doc: CanvasDoc;
   sizes: ReadonlyMap<string, CanvasSize>;
@@ -26,6 +27,7 @@ export function useCanvasPageCardClicks({
   notes: readonly CanvasNote[];
   dispatch: (action: CanvasAction) => void;
   onNewNote: (id: string) => void;
+  viewOnly?: boolean | undefined;
 }): { focusCard: (id: string) => void } {
   const { focusCard, onCardDoubleClick } = useCanvasPageFocusCard({ doc, sizes, live, viewportRef, far });
   useCanvasDoubleClick({
@@ -36,6 +38,7 @@ export function useCanvasPageCardClicks({
     onNewNote,
     nextNoteId: randomNoteId,
     skipBlank: far,
+    viewOnly,
     onCardDoubleClick,
   });
   return { focusCard };

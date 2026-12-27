@@ -14,7 +14,6 @@ export interface CanvasFocusOptions {
   positions: ReadonlyMap<string, CanvasPoint>;
   sizes: ReadonlyMap<string, CanvasSize>;
   viewportRef: RefObject<HTMLDivElement | null>;
-  inset?: number | undefined;
 }
 
 export function useCanvasFocus({
@@ -26,7 +25,6 @@ export function useCanvasFocus({
   positions,
   sizes,
   viewportRef,
-  inset = 0,
 }: CanvasFocusOptions): void {
   const { get, animateTo } = live;
 
@@ -38,10 +36,10 @@ export function useCanvasFocus({
     const viewport = viewportSize(viewportRef.current);
     if (viewport.w > 0 && viewport.h > 0) {
       const rect = { x: point.x, y: point.y, w: size.w, h: size.h };
-      animateTo(focusOn(get(), rect, viewport, 60, inset));
+      animateTo(focusOn(get(), rect, viewport, 60));
     }
     setPendingFocus(null);
-  }, [pendingFocus, positions, sizes, get, animateTo, setPendingFocus, viewportRef, inset]);
+  }, [pendingFocus, positions, sizes, get, animateTo, setPendingFocus, viewportRef]);
 
   useEffect(() => {
     if (focusTextarea === null) return;
@@ -62,7 +60,6 @@ export function useCanvasGo({
   viewportRef,
   setSelected,
   flashNode,
-  inset = 0,
 }: {
   live: LiveView;
   positions: ReadonlyMap<string, CanvasPoint>;
@@ -70,7 +67,6 @@ export function useCanvasGo({
   viewportRef: RefObject<HTMLDivElement | null>;
   setSelected: (id: string | null) => void;
   flashNode: (id: string) => void;
-  inset?: number | undefined;
 }): (id: string) => void {
   const { get, animateTo } = live;
   return useCallback(
@@ -81,7 +77,7 @@ export function useCanvasGo({
       if (point !== undefined && size !== undefined) {
         const viewport = viewportSize(viewportRef.current);
         if (viewport.w > 0 && viewport.h > 0) {
-          animateTo(focusOn(get(), { x: point.x, y: point.y, w: size.w, h: size.h }, viewport, 60, inset), () =>
+          animateTo(focusOn(get(), { x: point.x, y: point.y, w: size.w, h: size.h }, viewport, 60), () =>
             flashNode(id),
           );
           animated = true;
@@ -90,6 +86,6 @@ export function useCanvasGo({
       setSelected(id);
       if (!animated) flashNode(id);
     },
-    [get, animateTo, positions, sizes, viewportRef, setSelected, flashNode, inset],
+    [get, animateTo, positions, sizes, viewportRef, setSelected, flashNode],
   );
 }

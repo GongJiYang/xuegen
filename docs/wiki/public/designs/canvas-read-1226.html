@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上课画布：查看模式、消息框、整体布局设计稿</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-6:#e6e6e4;--gray-7:#d9d9d6;--gray-8:#bcbcb8;--gray-11:#63635f;--ink:#1f2124;--card:#fff;--pane:#fff;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--shadow-2:0 8px 24px rgb(0 0 0/.12);--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);--soft:var(--gray-11);--rule:var(--gray-7);color-scheme:light}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-6:#2e2e2c;--gray-7:#3e3e3b;--gray-8:#62625f;--gray-11:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--pane:#1e1f20;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--shadow-2:0 8px 24px rgb(0 0 0/.45);--shadow-3:0 16px 40px -12px rgb(0 0 0/.7);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1472px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:32px 0 8px}p{margin:0 0 12px}.lead{max-width:64em}
+button,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}button:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}
+.pick{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 8px}.pick>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.pick span{color:var(--soft);margin-right:4px}
+.pick button{padding:4px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card)}.pick button:hover{background:var(--gray-3)}.pick button[aria-pressed=true]{background:var(--accent-3);border-color:var(--accent-9);color:var(--accent-11)}
+#say{min-height:40px;color:var(--soft);margin:8px 0;max-width:72em}
+#fit{overflow-x:auto}
+#cv{position:relative;height:640px;margin:0 auto;overflow:hidden;border:1px solid var(--rule);border-radius:16px;background-color:var(--pane);background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1.1px,transparent 1.3px);background-size:22px 22px;outline:0;overscroll-behavior:contain}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.node{position:absolute;background:var(--card);border:1px solid var(--rule);box-shadow:var(--shadow-3)}
+.node header{padding:16px 40px 0;font-size:12px;line-height:16px;color:var(--soft);cursor:grab;user-select:none}.node h3{font-size:24px;line-height:30px;margin:4px 40px 14px}
+.para{position:relative;margin:0;padding:0 40px 16px;font-size:16px;line-height:28px}.pg{color:var(--accent-11)}
+.askp{position:absolute;right:8px;top:2px;padding:2px 8px;border-radius:99px;background:var(--accent-3);color:var(--accent-11);font-size:12px;line-height:16px;opacity:0}.para:hover .askp{opacity:1}
+.h{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--accent-9);border:2px solid var(--card);opacity:0;cursor:crosshair}.h.r{right:-5px;top:50%}.h.l{left:-5px;top:50%}.h.b{bottom:-5px;left:50%}.node:hover .h{opacity:1}
+.view .askp,.view .h{display:none}.view .node header{cursor:default}
+.small header{padding:12px 16px 0}.small .para{padding:4px 16px 12px;font-size:14px;line-height:22px}
+.olb,.zoom,.vb{height:28px;border:1px solid var(--rule);border-radius:8px;background:var(--pane);font-size:12px;line-height:16px}
+.olb{position:absolute;z-index:5;left:16px;top:12px;padding:0 10px}.olb:hover,.vb:hover{background:var(--gray-3)}
+.tools{position:absolute;z-index:5;top:12px;right:16px;display:flex;gap:10px;font-size:12px}.zoom{display:flex;align-items:center;gap:12px;padding:0 10px}.vb{display:flex;align-items:center;gap:6px;padding:0 10px}.vb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4}
+.vb[aria-pressed=true]{background:var(--accent-3);border-color:var(--accent-9);color:var(--accent-11);font-weight:600}
+.pri{height:28px;padding:0 12px;border-radius:8px;background:var(--accent-11);color:var(--card);font-weight:600}
+.ol{position:absolute;z-index:10;left:12px;top:48px;width:240px;height:190px;overflow:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--rule);border-radius:16px;background:var(--pane);box-shadow:var(--shadow-2)}.ol button{display:block;width:100%;text-align:left;padding:7px 8px;border-radius:8px}.ol button:hover{background:var(--accent-3);color:var(--accent-11)}
+.comp{position:absolute;z-index:8;left:50%;bottom:20px;transform:translateX(-50%);width:600px;max-width:calc(100% - 48px);padding:12px 10px 8px 16px;border:1px solid var(--rule);border-radius:20px;background:var(--pane);box-shadow:var(--shadow-3)}
+.comp>p{display:flex;margin:0 0 4px;font-size:12px;line-height:16px;color:var(--soft)}.comp>p button{margin-left:auto;padding:0 6px;color:var(--soft)}.comp>p button:hover{color:var(--ink)}
+.comp textarea{display:block;width:100%;height:22px;border:0;outline:0;resize:none;background:none;padding:0;font-size:15px;line-height:22px}
+.bar{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--soft)}.chip{border:1px solid var(--rule);border-radius:99px;padding:1px 10px}.chip:hover{background:var(--gray-3)}.bar .m{margin-left:auto}.send{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--pane);font-size:11px}
+.pill{position:absolute;z-index:8;display:flex;align-items:center;background:var(--pane);border:1px solid var(--rule);box-shadow:var(--shadow-2);font-size:13px;line-height:20px;overflow:hidden}
+.pill button{height:34px;padding:0 12px}.pill button:hover{background:var(--gray-3)}.pill .stop{border-left:1px solid var(--rule);padding:0 10px;font-size:11px}.pill.busy .o{color:var(--accent-11)}
+.pill.A{right:16px;bottom:20px;border-radius:99px}.pill.B{left:50%;bottom:8px;transform:translateX(-50%);width:600px;max-width:calc(100% - 48px);border-radius:99px}.pill.B .o{flex:1;text-align:left;color:var(--soft)}.pill.B.busy .o{color:var(--accent-11)}
+.dock{position:absolute;z-index:8;left:50%;bottom:136px;transform:translateX(-50%);width:600px;max-width:calc(100% - 48px);padding:12px 16px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card);box-shadow:var(--shadow-3)}.dock .tag{color:var(--accent-11);font-weight:600;font-size:12px;line-height:16px;margin:0 0 4px}.dock .q{font-size:16px;line-height:24px;font-weight:600;margin:0 0 8px}.dock button{display:block;width:100%;text-align:left;margin:0 0 6px;padding:7px 12px;border:1px solid var(--gray-6);border-radius:8px}.dock button:hover{background:var(--gray-3)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:1100px}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}ol,ul{max-width:1100px;padding-left:20px}li{margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two.one{grid-template-columns:1fr}.two.one figure:first-child{display:none}.two figure{margin:0;min-width:0}.two figcaption{color:var(--soft);margin:0 0 4px}.shot{position:relative;overflow:hidden}
+.f{position:relative;width:1110px;height:820px;transform-origin:0 0;overflow:hidden;border:1px solid var(--rule);border-radius:16px;background:var(--pane);font-size:13px;line-height:20px}
+.f .hd{display:flex;align-items:center;gap:14px;height:48px;padding:0 52px 0 20px;white-space:nowrap}.f .hd .t{font-size:14px;margin-right:auto}.f .hd .olb{position:static}
+.f .row{display:flex;align-items:center;gap:12px;height:40px;padding:0 44px 0 20px;border-top:1px solid var(--gray-6);border-bottom:1px solid var(--gray-6);white-space:nowrap}.f .row p{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.f .row button:not(.pri),.f .endc header button{height:28px;padding:0 8px;border-radius:8px;color:var(--soft)}.f .row button:not(.pri):hover,.f .endc header button:hover{background:var(--gray-3)}
+.f .c{position:absolute;left:0;right:0;bottom:0;overflow:hidden;background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1.1px,transparent 1.3px);background-size:22px 22px}
+.f .paper{position:absolute;top:0;width:640px;height:900px;padding:18px 40px;background:var(--card);border:1px solid var(--rule);border-top:0;font:24px/42px "Songti SC",serif;transition:left .2s}.f .paper>p{position:relative;margin:0 0 30px}.f .paper small{display:flex;align-items:center;gap:8px;font:12px/20px -apple-system,"PingFang SC",sans-serif;color:var(--soft);margin-bottom:10px}
+.f .mk{padding:2px 8px;border-radius:99px;background:var(--accent-3);color:var(--accent-11);font:12px/16px -apple-system,"PingFang SC",sans-serif}.f .mk:hover,.f .mk[aria-expanded=true]{outline:1px solid var(--accent-9)}.f p .mk{position:absolute;right:-36px;top:12px}
+.f .q{position:absolute;width:340px;padding:12px 16px;background:var(--card);border:1px solid var(--rule);border-left:3px solid var(--accent-9);font-size:14px;line-height:22px;transition:left .2s}.f .q b{display:block;font-size:12px;color:var(--soft);font-weight:400}.f .q p{margin:4px 0 0}.f .q.up{z-index:4;box-shadow:var(--shadow-2)}.f .q.big{font:24px/42px "Songti SC",serif;color:var(--soft)}
+.f .side{position:absolute;left:12px;top:12px;bottom:12px;width:240px;padding:12px 8px;border:1px solid var(--rule);border-radius:16px;background:var(--pane);z-index:5}.f .side.pop{bottom:auto;z-index:10;box-shadow:var(--shadow-2)}.f .side>*{display:block;width:100%;padding:7px 8px;border-radius:8px;text-align:left;margin:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f .side .on{background:var(--accent-3);color:var(--accent-11)}.f .side small{font-size:12px;color:var(--soft)}.f .side button:hover{background:var(--gray-3)}
+.f .endc{position:absolute;z-index:6;top:56px;width:640px;padding:12px 16px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card);font-size:14px;line-height:22px}.f .endc.drop{top:8px;box-shadow:var(--shadow-2)}.f .endc header{display:flex;justify-content:space-between;align-items:center}.f .endc p{margin:4px 0}.f .rep{margin:8px 0;padding:8px 12px;border-radius:8px;background:var(--gray-3)}.f .endc dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0}.f .endc dt{color:var(--soft)}.f .endc dd{margin:0}.f .endc summary{color:var(--accent-11);cursor:pointer}.f .fb{display:flex;gap:8px 16px;margin:10px 0;color:var(--soft)}
+.f .comp{width:600px}.f .comp .in{font-size:15px;line-height:22px;color:var(--soft)}.f .hand{position:absolute;right:0;top:12px;z-index:11;width:28px;padding:8px 5px;border:1px solid var(--rule);border-right:0;border-radius:16px 0 0 16px;background:var(--card);writing-mode:vertical-rl;color:var(--soft);line-height:16px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}@media (prefers-reduced-motion:reduce){.f *{transition:none!important}}
+</style></head><body>
+<h1>上课画布：查看模式、消息框、整体布局</h1>
+<p class="lead">下面这块画布是活的：可以滚、拖卡片、点按钮。先点一下画布，再试 ⌘L（查看模式）和 ⌘J（消息框）。</p>
+<div class="pick" id="p1"></div><div class="pick" id="p2"></div><p id="say" aria-live="polite"></p>
+<div id="fit"><div id="cv" tabindex="0" aria-label="画布样张"></div></div>
+<h2>查看模式</h2>
+<ul>
+<li>开关在右上角缩放旁边，叫「查看」，亮着就是开着；快捷键 ⌘L。上课画布和自己建的画布都有。</li>
+<li>打开后滚轮只上下走，双指捏合不缩放。要放大缩小，点 − ＋；要左右走，按住空白处拖。</li>
+<li>不能拖卡片、拉连线、双击新建、按删除键删东西；鼠标经过不冒出「问」和连接点，选中文字也不弹工具条。</li>
+<li>照常能用：选中和复制文字、点原书页码、点目录跳转、「生成下一节」、回答「想一想」。</li>
+<li>目录、下课卡这些浮着的长列表，鼠标停在上面时滚它们自己，滚到头也不带动画布。</li>
+</ul>
+<h2>消息框</h2>
+<div class="scroll"><table>
+<tr><th>什么时候</th><th>消息框</th></tr>
+<tr><td>看书</td><td>收成「问学根」。点它或按 ⌘J 就展开</td></tr>
+<tr><td>发完，或点一下画布</td><td>收回去；里面有没发的字就不收</td></tr>
+<tr><td>学根在回答</td><td>收着时写「回答中」，旁边就是停止</td></tr>
+<tr><td>学根问你一下</td><td>确认框照常出现，消息框自动展开，答完再收</td></tr>
+<tr><td>要下课、制卡</td><td>先展开再点，按钮位置不变</td></tr>
+</table></div>
+<p class="lead" style="margin-top:12px">消息框浮在画布上面，展开、收起时正文不动。查看模式不改变它怎么收、怎么展开；下面布局第 ⑥ 条如果要做，查看时连小按钮也不显示。</p>
+<h2>整体布局</h2>
+<p class="lead">左边照你 1408 全屏的截图画：侧栏展开，中间约 1110 宽，正文 24px。右边每条可以单独开关，按钮、目录、「问」和下课那一行都能点。六条都已批准。</p>
+<div class="pick" id="p3"></div><p id="say2" class="lead" aria-live="polite" style="color:var(--soft)"></p>
+<div class="two" id="two"><figure><figcaption>现在</figcaption><div class="shot"><div class="f" id="f0"></div></div></figure><figure><figcaption>改后</figcaption><div class="shot"><div class="f" id="f1"></div></div></figure></div>
+<div class="scroll" style="margin-top:16px"><table>
+<tr><th>改哪里</th><th>改成什么样</th><th>要知道的</th></tr>
+<tr><td>① 下课卡</td><td>不分宽窄，都是标题下面一行，点「展开」看全部</td><td>会改掉 #619 刚批的宽窗口样子。学根写完时仍自动展开一次</td></tr>
+<tr><td>② 目录</td><td>平时是「目录 3 / 10」按钮，点开浮在上面，选完自动收</td><td>也会改掉 #619 刚批的宽窗口样子。换节要多点一下</td></tr>
+<tr><td>③ 旁边的提问</td><td>收成段落旁的「问 1」，点了展开；没指明段落的放在卡片顶上</td><td>回答要点开才看得到，所以新回答写好时自动展开一次。只改上课画布</td></tr>
+<tr><td>④ 右上角按钮</td><td>「生成下一节」、缩放、「查看」并进标题栏；目录里那个重复的去掉</td><td>中间窄到放不下时，缩放和「上下文」收进 ⋯</td></tr>
+<tr><td>⑤ 下课汇报</td><td>先给三句：学到哪、还差什么、下次从哪开始，其余进「详情」。没讲完就写「没讲完，下次接着讲」</td><td>不只是换样子，学根下课时写的内容也要跟着改</td></tr>
+<tr><td>⑥ 查看时只剩正文</td><td>打开「查看」后，下课那一行、目录按钮、「问」和「问学根」都不显示，只留标题栏</td><td>⌘J 仍能叫出消息框；学根问你、正在回答时照样看得见</td></tr>
+</table></div>
+<h2>已定（12-26）</h2>
+<ol>
+<li><b>收起后的样子</b>：右下角小按钮「问学根」。</li>
+<li><b>什么时候收</b>：打开画布就是收着的，用完自动收。原来还有「直接打字就展开」，用户 12-27 看效果后去掉，只留按钮和 ⌘J。</li>
+<li><b>查看模式</b>：记住上次的选择，上课画布和自己建的画布分开记。</li>
+<li><b>自己建的画布</b>：底部的提问框也照这样收。</li>
+<li><b>整体布局</b>：① 到 ⑥ 都做，其中 ⑤ 在 #639 里做；没有这三句的旧课照现在的样子显示。</li>
+</ol>
+<script>
+const $=(q,e=document)=>e.querySelector(q),cv=$("#cv");
+const s={ver:"new",kind:"lesson",sc:"read",w:852,q1:"A",q2:"A",view:false,open:false,ol:false,text:"",dark:matchMedia("(prefers-color-scheme:dark)").matches};
+const u=new URLSearchParams(location.search);for(const k in s)if(u.has(k)){const v=u.get(k);s[k]=typeof s[k]=="boolean"?v=="1":typeof s[k]=="number"?+v:v}
+const v={x:0,y:0,k:1},T=[["dataflow 变量",["一个变量还没有值的时候，用到它的线程不会报错，而是停下来等。别的线程给它绑上值，等着的线程就接着往下走。","值只能绑一次。绑上以后，所有线程看到的都是同一个值，所以谁先跑、谁后跑，算出来的结果一样。","把线程和 dataflow 变量放在一起，就能写出流：一个线程往列表尾巴上接新元素，另一个线程读到尾巴时停下来等。","等待不用你写。读一个没有值的变量，线程自己就停住；值一到，它自己就醒。所以程序里看不到加锁，也看不到通知。","代价是可能一直等。如果没有任何线程会给这个变量绑值，等它的线程就再也不会醒，程序也不会报错。"]],["流",["流是尾巴还没有值的列表。写的一方每次给尾巴绑上一个新元素和一条新尾巴，读的一方沿着尾巴往下走。","读得快就停下来等，写得快就先攒着。两边都不用知道对方走到哪了。","写得太快会占很多内存。让读的一方先要、写的一方再给，就能压住。"]]];
+const A={lesson:[{x:0,y:0,w:640,t:0},{x:700,y:150,w:300,s:"问 · 第 3 节",p:"值能不能改第二次？不能。再绑一个不同的值会报错。"},{x:0,y:760,w:640,t:1}],own:[{x:0,y:0,w:300,s:"笔记",p:"线程等值，不等锁。"},{x:340,y:60,w:300,s:"概念 · 单次赋值",p:"值只能绑一次，绑同一个值没有影响。"},{x:0,y:220,w:300,s:"资料 · 第 4 章",p:"声明式并发，原书 233–260 页。"},{x:340,y:320,w:300,s:"问",p:"流和普通列表差在哪？尾巴还没有值。"},{x:0,y:520,w:300,s:"笔记",p:"写得太快要压住，让读的一方先要。"}]};
+let N=structuredClone(A[s.kind]);
+const isNew=()=>s.ver=="new",viewing=()=>isNew()&&s.view,boxOpen=()=>!isNew()||s.sc=="wait"||s.open||s.text!="";
+const P1=[["ver","看",[["now","现在"],["new","改后"]]],["kind","画布",[["lesson","上课画布"],["own","自己建的"]]],["sc","时刻",[["read","看书"],["busy","学根在回答"],["wait","学根问你一下"]]],["w","画布宽",[[852,"852（1312 窗口）"],[800,"800（最窄窗口）"],[1200,"1200"]]],["dark","颜色",[[false,"浅色"],[true,"深色"]]]];
+const P2=[["q1","收起后",[["A","A 右下角小按钮"],["B","B 底部细条"]]],["q2","什么时候收",[["A","A 用完自动收"],["B","B 自己点才收"]]]];
+function picks(id,P){const e=$(id);e.innerHTML=P.map(([k,l,o])=>`<div role="group" aria-label="${l}"><span>${l}</span>${o.map(([x,t],i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${s[k]===x}">${t}</button>`).join("")}</div>`).join("");
+ e.onclick=ev=>{const b=ev.target.closest("button");if(!b)return;const k=b.dataset.k;s[k]=P.find(p=>p[0]==k)[2][b.dataset.i][0];if(k=="q1"){s.ver="new";s.open=false;s.text="";if(s.sc=="wait")s.sc="read"}if(k=="q2"){s.ver="new";s.open=s.q2=="B"}if(k=="kind")N=structuredClone(A[s.kind]);if(k=="kind"||k=="w")home();draw();$(`${id} [data-k=${k}][data-i="${b.dataset.i}"]`).focus()}}
+function home(){v.k=1;v.x=(s.w-640)/2;v.y=60}
+function move(){const w=$(".world",cv);if(w)w.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.k})`;const z=$("[data-z]",cv);if(z)z.textContent=Math.round(v.k*100)+"%"}
+const hs='<i class="h l"></i><i class="h r"></i><i class="h b"></i>';
+const node=(n,i)=>n.t===undefined?`<section class="node small" data-n="${i}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px"><header>${n.s}</header><p class="para">${n.p}</p>${hs}</section>`:`<section class="node" data-n="${i}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px"><header>第 ${n.t+3} 节 · <span class="pg">原书 ${n.t?"256":"237"} 页</span></header><h3>${T[n.t][0]}</h3>${T[n.t][1].map(p=>`<p class="para">${p}<button class="askp">问</button></p>`).join("")}${hs}</section>`;
+function say(){const o=[];
+ if(!isNew()){o.push("现在：鼠标停在「问」、目录和右上角的按钮上，滚轮就不动。消息框一直挡着底部。")}
+ else{o.push(s.view?"查看模式开着：滚轮只上下走，卡片拖不动，也不冒出「问」。":"查看模式关着：鼠标停在按钮上也能滚，卡片可以拖。");
+ o.push(s.sc=="wait"?"学根在问你，消息框自动展开。":s.text!=""?"有没发的字，点画布也不收。":boxOpen()?(s.q2=="A"?"点一下画布就收回。":"点「收起」才收。"):"消息框收着，点它或按 ⌘J 就展开。")}
+ return o.join("")}
+function comp(){const b=s.sc=="busy";
+ if(!boxOpen())return`<div class="pill ${s.q1}${b?" busy":""}"><button class="o" data-a="open" title="⌘J">${b?"回答中":s.q1=="A"?"问学根":"问学根"}</button>${b?'<button class="stop" data-a="stop" aria-label="停止">■</button>':""}</div>`;
+ const own=s.kind=="own";
+ return`<div class="comp"><p>${b?"学根正在回答，发出后排在这条之后":s.sc=="wait"?"答学根的问题":own?"问整张画布":"贴在第 3 节旁"}${isNew()&&s.sc!="wait"&&s.text==""?'<button data-a="close" title="⌘J">收起</button>':""}</p><textarea rows="1" aria-label="消息" placeholder="${s.sc=="wait"?"或者自己说怎么答…":"问学根，或输入 / 查看功能"}"></textarea><div class="bar">${own?"":'<span>＋</span><button class="chip">下课</button><button class="chip">制卡</button>'}<span class="m">${own?"":"DeepSeek V4.1 Flash"}</span><button class="send" data-a="${b?"stop":"send"}" aria-label="${b?"停止":"发送"}">${b?"■":"↑"}</button></div></div>`}
+function draw(){document.documentElement.toggleAttribute("data-dark",s.dark);picks("#p1",P1);picks("#p2",P2);$("#say").textContent=say();cv.style.width=s.w+"px";cv.className=viewing()?"view":"";
+ cv.innerHTML=`<div class="world">${N.map(node).join("")}</div><button class="olb" data-a="ol" aria-expanded="${s.ol}">目录 3 / 7 ›</button>${s.ol?`<nav class="ol" aria-label="目录">${["声明式变量","部分值","dataflow 变量","流","惰性执行","消息传递","状态"].map((t,i)=>`<button data-a="go">${i+1}　${t}</button>`).join("")}</nav>`:""}<div class="tools">${s.kind=="lesson"?'<button class="pri">生成下一节</button>':""}<span class="zoom"><button data-a="out" aria-label="缩小">−</button><span data-z></span><button data-a="in" aria-label="放大">＋</button><button data-a="fit">全部</button></span>${isNew()?`<button class="vb" data-a="view" aria-pressed="${s.view}" title="只看不改 ⌘L"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/></svg>查看</button>`:""}</div>${s.sc=="wait"?`<section class="dock"><p class="tag">问你一下</p><p class="q">这一节先补单次赋值，还是直接往下讲？</p><button data-a="ans">1　先补单次赋值（推荐）</button><button data-a="ans">2　直接往下讲</button></section>`:""}${comp()}`;
+ const t=$("textarea",cv);if(t){t.value=s.text;t.oninput=()=>{const was=s.text=="";s.text=t.value;if(was!=(s.text=="")){s.open=true;draw();focusBox()}};t.onkeydown=e=>{if(e.key=="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();act("send")}else if(e.key=="Escape"&&s.text==""&&isNew()&&s.sc!="wait"){s.open=false;draw();cv.focus()}}}
+ move()}
+function focusBox(){const t=$("textarea",cv);if(t){t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length)}}
+function zoom(f,px=s.w/2,py=320){const k=Math.min(1.6,Math.max(.3,v.k*f));v.x=px-(px-v.x)*k/v.k;v.y=py-(py-v.y)*k/v.k;v.k=k;move()}
+function act(a){
+ if(a=="view")s.view=!s.view;else if(a=="open"){s.open=true;draw();focusBox();return}else if(a=="close")s.open=false;else if(a=="ol")s.ol=!s.ol;else if(a=="go"){s.ol=false;home()}
+ else if(a=="stop")s.sc="read";else if(a=="ans"){s.sc="busy";if(s.q2=="A")s.open=false}
+ else if(a=="send"){if(s.text.trim()=="")return;s.text="";s.sc="busy";if(s.q2=="A")s.open=false}
+ else if(a=="in")return zoom(1.2);else if(a=="out")return zoom(1/1.2);else if(a=="fit")home();else return;
+ draw();cv.focus({preventScroll:true})}
+cv.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)act(b.dataset.a)});
+cv.addEventListener("wheel",e=>{e.preventDefault();const el=e.target,b=el.closest("button"),ol=el.closest(".ol");
+ if(!isNew()&&(b||el.closest("textarea")))return;
+ if(ol){ol.scrollTop+=e.deltaY;return}
+ if(e.ctrlKey||e.metaKey){if(viewing())return;const r=cv.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top);return}
+ if(!viewing())v.x-=e.deltaX;v.y-=e.deltaY;move()},{passive:false});
+let d=null;
+cv.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("button,textarea,.comp,.pill,.dock,.ol,.tools,.h"))return;const n=e.target.closest(".node"),hd=e.target.closest("header");
+ d={sx:e.clientX,sy:e.clientY,moved:false,n:n&&hd&&!viewing()?N[n.dataset.n]:null,el:n,pan:!n};d.fx=d.n?d.n.x:v.x;d.fy=d.n?d.n.y:v.y});
+addEventListener("pointermove",e=>{if(!d)return;const x=e.clientX-d.sx,y=e.clientY-d.sy;if(!d.moved&&Math.abs(x)+Math.abs(y)<4)return;d.moved=true;
+ if(d.n){d.n.x=d.fx+x/v.k;d.n.y=d.fy+y/v.k;d.el.style.left=d.n.x+"px";d.el.style.top=d.n.y+"px"}else if(d.pan){v.x=d.fx+x;v.y=d.fy+y;move()}});
+addEventListener("pointerup",()=>{const m=d&&!d.moved;d=null;if(m&&(s.ol||(isNew()&&s.q2=="A"&&s.open&&s.text==""))){s.ol=false;if(s.q2=="A")s.open=false;draw();cv.focus({preventScroll:true})}});
+addEventListener("keydown",e=>{const k=e.key.toLowerCase(),mine=cv.contains(document.activeElement);
+ if(!mine||!isNew())return;
+ if((e.metaKey||e.ctrlKey)&&k=="l"){e.preventDefault();act("view");return}
+ if((e.metaKey||e.ctrlKey)&&k=="j"){e.preventDefault();if(boxOpen()){if(s.text==""&&s.sc!="wait")act("close")}else act("open");return}
+});
+home();draw();
+const L={a:true,b:true,c:true,d:true,e:true,g:true,view:false,ol:false,end:false,q:0,box:false,one:false};
+for(const k in L)if(u.has("L"+k))L[k]=k=="q"?+u.get("L"+k):u.get("L"+k)=="1";
+const LN=[["a","① 下课卡一行"],["b","② 目录收成按钮"],["c","③ 提问收成小标记"],["d","④ 按钮进标题栏"],["e","⑤ 汇报先给三句"],["g","⑥ 查看时只剩正文"]];
+const PT=["队列像排队：先来的先走。放东西只在队尾，拿东西只在队头，中间的谁也不碰。","用数组做队列时，队头会一直往后挪。前面空出来的格子不用，就白白浪费了。","把数组的头和尾接起来，挪到末尾就绕回开头。这样空出来的格子还能接着用。","绕回来以后，队空和队满看起来一样。多记一个个数，或者空出一格，就能分清。"];
+const OL=["队列：先来的先走","用数组做队列","首尾相接的环形队列"];
+const long="这节只讲了前三段，练习还没做，所以没有打勾。环形队列讲到怎么绕回开头，还没讲队空和队满怎么分。记下两条要再看的：下标怎么取余、数组满了怎么扩。卡片列了三张草稿，还没写入。这段是编的例子，用来看长汇报排成什么样，字数和真的差不多，多出来的部分会在框里滚动。";
+function frame(now){const o=now?{a:0,b:0,c:0,d:0,e:0,g:0}:L,vw=!now&&L.view,clean=vw&&o.g,ox=o.b||clean?0:264,W=1110;
+ const showQ=o.c&&!clean&&L.q,fits=W-ox>=1030,x=o.c||clean?(showQ&&fits?ox+(W-ox-1004)/2:ox+(W-ox-640)/2):ox+8;
+ const vb=now?"":`<button class="vb" data-b="view" aria-pressed="${L.view}">查看</button>`,z='<span class="zoom"><span>−</span><span>100%</span><span>＋</span><span>全部</span></span>',gen='<button class="pri">生成下一节</button>';
+ const olb=o.b&&!clean?`<button class="olb" data-b="ol" aria-expanded="${L.ol}">目录 3 / 10 ›</button>`:"";
+ const st=o.e?"D3 没讲完，下次接着讲":"✓ 学根补完了";
+ const body=`${o.e?`<p><b>D3 没讲完，下次接着讲</b></p><dl><dt>学到哪</dt><dd>前三段，到「首尾相接的环形队列」</dd><dt>还差什么</dt><dd>队空和队满怎么分没讲，练习没做</dd><dt>下次从哪开始</dt><dd>先补下标怎么取余，再接着讲队空和队满</dd></dl><details><summary>详情</summary><div class="rep">${long}</div></details>`:`<p>✓ 下一节 D3 · 12-27</p><p>✓ 学根补完了</p><div class="rep">${long}</div>`}<p style="color:var(--soft)">学习卡 3 张 · 提问 3 次</p><div class="fb"><span>今天的量　偏少　刚好　偏多</span><span>难度　轻松　正好　吃力</span></div><button class="pri">接着学 D3 →</button>`;
+ const row=o.a&&!clean,el=Math.max(ox+8,(W-640)/2+(ox?ox/2:0));
+ const nt=[["问 · 第 3 节","为什么要绕回开头？前面的格子已经空了，绕回去才能接着用。"],["问 · 第 3 节 第 2 段","不绕回去会怎样？数组还有空位，却放不进新的东西。"]];
+ const mk=(i,n)=>o.c&&!clean?`<button class="mk" data-b="q${i}" aria-expanded="${L.q==i}">问 ${n}</button>`:"";
+ const paper=`<div class="paper" style="left:${x}px"><small>第 3 节 · 首尾相接的环形队列 ${mk(1,2)}</small>${PT.map((t,i)=>`<p>${t}${i==1?mk(2,1):""}</p>`).join("")}</div>`;
+ const notes=clean?"":o.c?(L.q?`<aside class="q${fits?"":" up"}" style="left:${fits?x+664:x+280}px;top:${L.q==1?(fits?18:56):(fits?160:240)}px"><b>${nt[L.q-1][0]}</b><p>${nt[L.q-1][1]}</p></aside>`:""):`<aside class="q big" style="left:${x+708}px;top:0"><b>${nt[0][0]}</b>${nt[0][1]}</aside><aside class="q big" style="left:${x+708}px;top:420px"><b>${nt[1][0]}</b>${nt[1][1]}</aside>`;
+ const side=clean?"":!o.b||L.ol?`<nav class="side${o.b?" pop":""}" aria-label="目录"><small>目录　3 / 10</small>${OL.map((t,i)=>`<button data-b="go" class="${i==2?"on":""}">${i+1}　${t}</button>`).join("")}<small>还有 7 节，写好自动起标题</small>${o.d?"":"<button>生成下一节</button>"}</nav>`:"";
+ const box=now||L.box?`<div class="comp" style="${ox?`left:${ox+(W-ox)/2}px`:""}"><p>贴在第 3 节旁${now?"":'<button data-b="box">收起</button>'}</p><div class="in">问学根，或输入 / 查看功能</div><div class="bar"><span>＋</span><span class="chip">今天到这里</span><span class="chip">制卡</span><span class="m">DeepSeek V4.1 Flash</span><button class="send" aria-label="发送">↑</button></div></div>`:clean?"":`<div class="pill ${s.q1}"><button class="o" data-b="box">${s.q1=="A"?"问学根":"问学根"}</button></div>`;
+ return`<div class="hd">${o.d?olb:""}<span class="t">数据结构 ⌄</span>${o.d?gen+z+vb:""}<span>上下文 10%</span><span>课程与计划</span><span>⋯</span></div>${row?`<div class="row"><b>下课了 · D3</b><p>${st}</p><button>撤销下课</button>${L.end?"":'<button class="pri">接着学 D3 →</button>'}<button data-b="end" aria-expanded="${L.end}">${L.end?"收起 ⌃":"展开 ⌄"}</button></div>`:""}<div class="c" data-c style="top:${row?88:48}px">${paper}${notes}${side}${o.d?"":`${olb}<div class="tools" style="right:40px">${gen}${z}${vb}</div>`}${clean||o.a&&!L.end?"":`<section class="endc${o.a?" drop":""}" style="left:${el}px">${o.a?"":"<header><b>下课了 · D3</b><button>撤销下课</button></header>"}${body}</section>`}${box}</div>${clean?"":'<span class="hand">学习栏</span>'}`}
+function fit2(){$("#two").classList.toggle("one",L.one);for(const e of document.querySelectorAll(".shot")){const w=e.clientWidth;if(!w)continue;const z=Math.min(1,w/1110);e.firstElementChild.style.transform=`scale(${z})`;e.style.height=820*z+"px"}}
+function draw2(){$("#p3").innerHTML=`<div role="group" aria-label="布局"><span>改后包含</span>${LN.map(([k,t])=>`<button data-l="${k}" aria-pressed="${L[k]}">${t}</button>`).join("")}</div><div role="group" aria-label="看法"><span>看</span><button data-l="view" aria-pressed="${L.view}">打开查看模式</button><button data-l="one" aria-pressed="${L.one}">只看改后，放大</button></div>`;
+ $("#f0").innerHTML=frame(true);$("#f1").innerHTML=frame(false);$("#say2").textContent=L.view?(L.g?"查看模式：只剩标题栏和正文。":"查看模式：不选 ⑥，按钮和下课卡都还在。"):"平时：每关掉一条，那一处就回到现在的样子。";fit2()}
+$("#p3").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.l;L[k]=!L[k];if(k=="c")L.q=0;if(k=="b")L.ol=false;if(k=="a")L.end=false;draw2();$(`#p3 [data-l=${k}]`).focus()};
+$("#f1").onclick=e=>{const b=e.target.closest("button"),a=b?.dataset.b;if(a=="view")L.view=!L.view;else if(a=="ol")L.ol=!L.ol;else if(a=="go")L.ol=false;else if(a=="end"){L.end=!L.end;L.q=0}else if(a=="box")L.box=!L.box;else if(a=="q1"||a=="q2"){L.q=L.q==+a[1]?0:+a[1];if(L.a)L.end=false}else if(!b&&e.target.closest("[data-c]")&&!e.target.closest(".endc,.side,.comp,.q")){L.ol=L.end=L.box=false;L.q=0}else return;draw2()};
+$("#p2").addEventListener("click",()=>draw2());addEventListener("resize",fit2);draw2();
+</script></body></html>

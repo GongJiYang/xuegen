@@ -1,32 +1,22 @@
-import { useMemo, useState, type JSX } from "react";
+import { useCallback, type JSX } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
-import { CANVAS_PAGE_SCALE_MIN, canvasPageVisibleInsets } from "../../core/lesson-canvas/viewport.js";
 import { randomEdgeId } from "../../core/canvas/doc-view.js";
+import { toggleViewMode, useViewMode, useViewModeShortcut } from "../../core/canvas/view-mode.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
 import { useCanvasPageConcepts } from "./canvas-page-concepts.js";
-import { useLearning } from "../../core/settings/learning-context.js";
-import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
 import { useCanvasWarm } from "../../core/lesson-canvas/use-live-view.js";
-import { useCanvasLinkDrag, useCanvasSelection } from "./canvas-link-drag.js";
 import { CanvasPageWorld } from "./canvas-page-world.js";
 import { CanvasPageOverlays } from "./canvas-page-overlays.js";
-import { useCanvasPageMaterial } from "./canvas-page-material.js";
-import { useCanvasPageActions } from "./canvas-page-actions.js";
-import { useCanvasPageToast } from "./canvas-page-parts.js";
-import { useCanvasPageStackActions } from "./canvas-page-stack.js";
-import { useCanvasPageLive } from "./canvas-page-view.js";
-import { useCanvasPageViewport } from "./canvas-page-viewport.js";
-import { useCanvasPageTeach } from "./canvas-page-teach.js";
 import { useCanvasPageCardClicks } from "./canvas-page-clicks.js";
 import { useCanvasPageFocusTextarea } from "./canvas-page-focus.js";
-import { useCanvasPageModel } from "./canvas-page-model.js";
-import { useCanvasPageLearning } from "./canvas-page-learning.js";
 import { useCanvasPageAskWiring } from "./canvas-page-ask-wiring.js";
 import { useCanvasPageAnswerBlock } from "./canvas-page-answer-block.js";
+import { useCanvasPageCanvasSetup } from "./canvas-page-canvas-setup.js";
+import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
+import { useCanvasLinkDrag } from "./canvas-link-drag.js";
+import { useCanvasWheel } from "./canvas-view-hooks.js";
 
-import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
-import { useCanvasSizing, useCanvasWheel } from "./canvas-view-hooks.js";
 
 export function CanvasPageCanvas({
   canvasId,
@@ -49,97 +39,27 @@ export function CanvasPageCanvas({
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
 }): JSX.Element {
-  const { live, displayView, storedView, viewportRef, attachViewport, attachWorld, setView } =
-    useCanvasPageLive(canvasId);
-  const far = displayView.scale <= 0.4;
-  const [everFar, setEverFar] = useState(far);
-  if (far && !everFar) setEverFar(true);
-  const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
-  const sizes = useMemo(
-    () => pageLayoutSizes(far || everFar, measuredSizes, doc.nodes),
-    [far, everFar, measuredSizes, doc.nodes],
-  );
-  const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
-  const { toast, showToast, clearToast } = useCanvasPageToast();
-  const [focusTextarea, setFocusTextarea] = useState<string | null>(null);
-  const [askBoxHeight, setAskBoxHeight] = useState(0);
-  const visibleInsets = useMemo(() => canvasPageVisibleInsets(askBoxHeight), [askBoxHeight]);
-  const learningSettings = useLearning();
-  const ahead = learningValue(normalizeLearning(learningSettings), "ahead");
-
-  const layoutDoc = useCanvasPageLayoutDoc(doc, measuredSizes, far);
-  const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(layoutDoc);
-
-  const { zoomBy, resetZoom, fitAllNodes } = useCanvasPageViewport({
-    nodes,
-    positions,
-    sizes,
-    viewportRef,
-    storedView,
-    setView,
-    live,
-    fitRequest: fitAllRequest?.id === canvasId ? fitAllRequest.nonce : null,
-  });
-  const reload = store.reload;
-  const material = useCanvasPageMaterial({
-    canvasId,
-    viewportRef,
-    getView: live.get,
-    setView,
-    reload,
-    showToast,
-    obstacles,
-    visibleInsets,
-  });
-
-  const learning = useCanvasPageLearning({
+  const viewOnly = useViewMode("page");
+  const toggleView = useCallback((): void => toggleViewMode("page"), []);
+  const setup = useCanvasPageCanvasSetup({
     canvasId,
     doc,
-    sizes,
-    displayView,
-    viewportRef,
-    far,
-    setView,
-    setSelected,
-    visibleInsets,
-  });
-  const teach = useCanvasPageTeach({
-    canvasId,
-    doc,
-    sizes,
-    live,
-    viewportRef,
-    setView,
-    reload,
-    ahead,
-    showToast,
-    recordLearned: learning.recordLearned,
-    displayView,
-    visibleInsets,
-  });
-  useCanvasPageCardHeight({ doc, sizes, apply: store.apply, far });
-
-  const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
-    canvasId,
-    doc,
-    apply: store.apply,
-    sizes,
-    setSelected,
-    setFocusTextarea,
-    showToast,
-    clearToast,
+    store,
     rename,
+    fitAllRequest,
+    viewOnly,
   });
-  const stackActions = useCanvasPageStackActions({
-    doc,
-    apply: store.apply,
-    sizes,
-    showToast,
-    clearToast,
-    getView: live.get,
-    setView,
-    viewportRef,
-  });
+  const {
+    live, displayView, viewportRef, attachViewport, attachWorld, setView,
+    far, sizes, paragraphTops, measure,
+    selected, setSelected, selectedLink, setSelectedLink,
+    toast, showToast, clearToast,
+    focusTextarea, setFocusTextarea, setAskBoxHeight,
+    visibleInsets, nodes, edges, links, state, positions, reload,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach,
+    title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+  } = setup;
+  useViewModeShortcut("page", true, viewportRef);
 
   const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView, find } =
     useCanvasPageAskWiring({
@@ -166,12 +86,13 @@ export function CanvasPageCanvas({
       moveNode,
       stackActions,
       material,
+      viewOnly,
     });
   const concepts = useCanvasPageConcepts({
     doc, apply: store.apply, selected, sessionGroups, onOpenSession,
   });
   useCanvasWarm(viewportRef, true);
-  useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN);
+  useCanvasWheel(viewportRef, live, CANVAS_PAGE_SCALE_MIN, false, viewOnly);
   useCanvasLinkDrag({
     viewportRef,
     live,
@@ -182,6 +103,7 @@ export function CanvasPageCanvas({
     setSelectedLink: linkView.selectLink,
     nextLinkId: randomEdgeId,
     autoSelectLink: false,
+    viewOnly,
   });
   const { focusCard } = useCanvasPageCardClicks({
     doc,
@@ -192,6 +114,7 @@ export function CanvasPageCanvas({
     notes: state.notes,
     dispatch,
     onNewNote,
+    viewOnly,
   });
 
   useCanvasPageFocusTextarea({ focusTextarea, setFocusTextarea, doc, sizes, viewportRef });
@@ -209,6 +132,7 @@ export function CanvasPageCanvas({
     <div
       className="bear-canvas"
       data-canvas-mode="page"
+      data-view-only={viewOnly ? "" : undefined}
       data-far={far ? "" : undefined}
       data-far-tiny={far && displayView.scale <= 0.2 ? "" : undefined}
       ref={attachViewport}
@@ -257,6 +181,7 @@ export function CanvasPageCanvas({
         onSelectLink={linkView.selectLink}
         concepts={concepts}
         onShowConcept={find.goToNode}
+        viewOnly={viewOnly}
       />
       <CanvasPageOverlays
         canvasId={canvasId}
@@ -304,6 +229,8 @@ export function CanvasPageCanvas({
         fitAllNodes={fitAllNodes}
         empty={nodes.length === 0 && material.placeholders.length === 0}
         far={far}
+        viewOnly={viewOnly}
+        onToggleView={toggleView}
       />
     </div>
   );

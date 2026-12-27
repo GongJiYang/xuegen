@@ -139,7 +139,7 @@ export function SessionsButton({
       ) : (
         <PopoverTrigger className="bear-title bear-title-btn">
           {control && <ControlBot mood={control.mood} />}
-          {title ?? strings.chat.freeSession}
+          <span className="bear-title-text">{title ?? strings.chat.freeSession}</span>
           <span className="bear-title-caret" aria-hidden="true">
             ▾
           </span>

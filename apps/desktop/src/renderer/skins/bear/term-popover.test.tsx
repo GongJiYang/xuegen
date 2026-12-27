@@ -159,6 +159,18 @@ describe("TermPopover", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("普通对话里滚轮不拦截，小卡照旧", () => {
+    render(<Harness actions={actions} />);
+    fireEvent.mouseOver(term());
+    act(() => vi.advanceTimersByTime(300));
+    const pane = screen.getByTestId("pane");
+    fireEvent.wheel(pane, { deltaY: 120 });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    fireEvent.click(term());
+    fireEvent.wheel(pane, { deltaY: 120 });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+
   it("onTermClick 返回 true 时点击不钉住", () => {
     const onTermClick = vi.fn(() => true);
     function ClickHarness() {
