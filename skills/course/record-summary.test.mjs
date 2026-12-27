@@ -200,3 +200,13 @@ test("CLI：坏 slug、坏 id、课程页不存在都中文报错且退出码非
     }
   });
 });
+
+test("summaryOf：冒号写在加粗里也认；开头不是两种之一就当没有三句", () => {
+  const block = (reached) => ({
+    heading: "### 2026-11-07-01（收课：第3讲 · 开头）",
+    lines: ["完成：第3讲（收课）", `- **学到哪：**${reached}`, "- 还差什么：没有", "- 下次从哪开始：下一讲"],
+  });
+  const ids = new Set(["第3讲"]);
+  assert.equal(summaryOf(block("讲完了 · 都讲了"), ids)?.state, "done");
+  assert.equal(summaryOf(block("前三段"), ids), null);
+});

@@ -12,7 +12,7 @@ import {
 } from "./course-schedule.mjs";
 
 export const SUMMARY_LABELS = ["学到哪", "还差什么", "下次从哪开始"];
-const SUMMARY_LINE_RE = /^(?:-\s+)?(?:\*\*)?(学到哪|还差什么|下次从哪开始)(?:\*\*)?\s*[:：]\s*(.*)$/;
+const SUMMARY_LINE_RE = /^(?:-\s+)?(?:\*\*)?(学到哪|还差什么|下次从哪开始)(?:\*\*)?\s*[:：](?:\*\*)?\s*(.*)$/;
 const CLOSE_TAG_RE = /[（(]\s*收课\s*[：:]([^）)]*)[）)]/u;
 const RECORD_ID_RE = /^###\s+(\d{4}-\d{2}-\d{2}-\d{2})(?!\d)/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -126,8 +126,8 @@ function lessonOfHeading(heading, knownIds) {
   return firstKnownLessonId(tag[1], ids);
 }
 
-function doneIdsOf(lines, lesson) {
-  const done = doneIdsInLines(lines, null);
+function doneIdsOf(lines, lesson, knownIds) {
+  const done = doneIdsInLines(lines, knownIds);
   if (lesson !== null) return done.has(lesson);
   for (const id of done) if (!VERIFY_ID_RE.test(id)) return true;
   return false;
@@ -140,8 +140,9 @@ export function summaryOf(block, knownIds = null) {
   const heading = blockHeading(block);
   const ids = normalizeKnownIds(knownIds);
   const lesson = lessonOfHeading(heading, ids);
-  const done = doneIdsOf(lines, lesson);
+  const done = doneIdsOf(lines, lesson, ids);
   const reached = parseReached(parsed["学到哪"]);
+  if (reached.prefix === null) return null;
   const state = done ? "done" : reached.prefix === "没讲完" ? "partial" : "unverified";
   return {
     lesson,
@@ -188,7 +189,7 @@ export function summaryProblems(block, knownIds = null) {
     if (tooLong !== null) problems.push(tooLong);
   }
   const reached = parseReached(parsed["学到哪"] ?? "");
-  if (reached.prefix === "没讲完" && doneIdsOf(lines, lesson)) {
+  if (reached.prefix === "没讲完" && doneIdsOf(lines, lesson, ids)) {
     const target = lesson ?? "这一节";
     problems.push(`记录 ${id} 写了「完成：${target}」又写「没讲完」：没讲完就不写「完成：」这一行${RECORD_SUFFIX}`);
   }
