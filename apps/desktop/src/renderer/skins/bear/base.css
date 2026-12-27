@@ -7,6 +7,20 @@
   src: url("./assets/bear-diagram-mono.woff2") format("woff2");
   font-display: block;
 }
+@font-face {
+  font-family: "BearTextNum";
+  font-weight: 400;
+  src: url("./assets/KaTeX_Main-Regular.woff2") format("woff2");
+  unicode-range: U+28-29,U+2B-39,U+3D,U+41-5A,U+61-7A,U+A7,U+2013,U+2212;
+  size-adjust: 108%;
+}
+@font-face {
+  font-family: "BearTextNum";
+  font-weight: 600 700;
+  src: url("./assets/KaTeX_Main-Bold.woff2") format("woff2");
+  unicode-range: U+28-29,U+2B-39,U+3D,U+41-5A,U+61-7A,U+A7,U+2013,U+2212;
+  size-adjust: 108%;
+}
 
 /* 变量 */
 [data-skin="bear"] {
@@ -46,6 +60,7 @@
   --danger: #b3261e;
   --font-ui: -apple-system, "PingFang SC", sans-serif;
   --font-body: "PingFang SC", -apple-system, sans-serif;
+  --font-head: "PingFang SC", -apple-system, sans-serif;
   --font-mono: "BearDiagramMono", "PingFang SC", monospace;
 }
 
@@ -69,10 +84,10 @@
 }
 
 [data-skin="bear"][data-body-font="kai"] {
-  --font-body: "Kaiti SC", "STKaiti", serif;
+  --font-body: "BearTextNum", "Kaiti SC", "STKaiti", serif;
 }
 [data-skin="bear"][data-body-font="song"] {
-  --font-body: "Songti SC", "STSong", serif;
+  --font-body: "BearTextNum", "Songti SC", "STSong", serif;
 }
 /* `pixel` falls through to the default 黑体 stack (bear.md §3). */
 

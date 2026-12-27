@@ -202,6 +202,14 @@ describe("ArticleBlock", () => {
     expect(container.querySelector(".bear-article-earlier")).toBeNull();
   });
 
+  it("当前卡标题里的公式排成真公式", () => {
+    const article = stateOf(messagesOf(card(1, { title: String.raw`$\sqrt2$ 无理与素数无穷` })), 1);
+    const { container } = render(<ArticleBlock article={article} />);
+    const title = container.querySelector(".bear-article-title");
+    expect(title?.querySelector(".katex")).not.toBeNull();
+    expect(title?.textContent).not.toContain("$");
+  });
+
   it("读过 5 张时显示「前 2 张」，只画最近 3 行", () => {
     const entries = [1, 2, 3, 4, 5, 6].map((n) => card(n));
     const article = stateOf(messagesOf(...entries), 6);

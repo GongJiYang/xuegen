@@ -204,6 +204,22 @@ describe("ArticleStack", () => {
     expect(article.stack.open).toHaveBeenCalledWith({ kind: "card", n: 2 }, 0, "0:card:2");
   });
 
+  it("卡片列和回链里的卡片标题公式排成真公式", () => {
+    const title = String.raw`$\sqrt2$ 无理与素数无穷`;
+    const article = stateOf(
+      [pane({ kind: "card", n: 1 })],
+      card(1, { title }),
+      card(2, { title, paragraphs: ["这一张接着第 1 张讲"] }),
+    );
+    const { container } = render(<ArticleStack article={article} course="discrete" />);
+    const heading = container.querySelector(".bear-article-title");
+    expect(heading?.querySelector(".katex")).not.toBeNull();
+    expect(heading?.textContent).not.toContain("$");
+    const backlink = container.querySelector(".bear-article-backlink");
+    expect(backlink?.querySelector(".katex")).not.toBeNull();
+    expect(backlink?.textContent).not.toContain("$");
+  });
+
   it("✕ 调 close(i)", () => {
     const article = stateOf([pane({ kind: "card", n: 1 }), pane({ kind: "card", n: 2 })], card(1), card(2));
     render(<ArticleStack article={article} course="discrete" />);

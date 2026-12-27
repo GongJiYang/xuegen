@@ -1,4 +1,5 @@
 import type { MaterialXuegen } from "@shared/material.js";
+import { plainMath } from "@shared/math-text.js";
 import { materialMeta } from "./material-view.js";
 import type { SectionProgress } from "./teach-view.js";
 
@@ -29,12 +30,7 @@ export interface FarMaterialFit extends FarTitleFit {
 }
 
 export function stripSummaryMarks(text: string): string {
-  return text
-    .replace(/\$+([^$]*)\$+/g, "$1")
-    .replace(/\$/g, "")
-    .replace(/`/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return plainMath(text).replace(/`/g, "").replace(/\s+/g, " ").trim();
 }
 
 export function firstSentence(text: string): string {

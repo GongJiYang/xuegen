@@ -3,6 +3,7 @@ import type { Element } from "hast";
 import { markdownToHast } from "./markdown-to-hast.js";
 import { MARKDOWN_CACHE_LIMIT, markdownToHastCached } from "./markdown-cache.js";
 import { markTerms } from "../terms/mark-terms.js";
+import { typesetHast } from "./typeset.js";
 
 function collectTerms(tree: unknown): Element[] {
   const found: Element[] = [];
@@ -47,5 +48,16 @@ describe("markdownToHastCached", () => {
     expect(JSON.stringify(cached)).toBe(before);
     expect(markdownToHastCached(markdown)).toBe(cached);
     expect(markdownToHast(markdown)).not.toBe(cached);
+  });
+
+  it("typesetHast 不修改缓存里的树", () => {
+    const markdown = '缓存隔离：他说"第 $k$ 个"，得到 `2, 4`。';
+    const cached = markdownToHastCached(markdown);
+    const before = JSON.stringify(cached);
+    const classes = { glue: "bear-glue", number: "bear-num" };
+    const first = typesetHast(cached, classes);
+    const second = typesetHast(markdownToHastCached(markdown), classes);
+    expect(JSON.stringify(cached)).toBe(before);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 });

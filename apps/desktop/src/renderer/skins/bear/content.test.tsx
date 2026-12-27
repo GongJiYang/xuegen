@@ -221,6 +221,56 @@ describe("term marks", () => {
     const { container } = render(<BearContentNode node={TERM_NODE} />);
     expect(container.querySelectorAll(".xg-term")).toHaveLength(0);
   });
+
+  it("keeps term marks in prose with straight quotes and a formula", () => {
+    const node: ContentNode = { kind: "markdown", markdown: '他说"全称例示"和 $k$。' };
+    const plan = new Map<ContentNode, TermMark>([[node, { keys: new Set(["全称例示"]), index: TERM_INDEX }]]);
+    const { container } = render(
+      <TermIndexContext.Provider value={TERM_INDEX}>
+        <TermPlanContext.Provider value={plan}>
+          <BearContentNode node={node} />
+        </TermPlanContext.Provider>
+      </TermIndexContext.Provider>,
+    );
+    expect(container.querySelectorAll('.xg-term[data-term="全称例示"]')).toHaveLength(1);
+    expect(container.textContent).toContain("“全称例示”");
+    expect(container.querySelector(".bear-glue")).not.toBeNull();
+  });
+});
+
+describe("正文排版", () => {
+  it("renders bold followed by Han and plain numeric code", () => {
+    const node: ContentNode = { kind: "markdown", markdown: "**偶数就是两倍的数。**比如 `2, 4, 8, 16`" };
+    const { container } = render(<BearContentNode node={node} />);
+    expect(container.querySelector("strong")?.textContent).toBe("偶数就是两倍的数。");
+    expect(container.querySelector("code")).toBeNull();
+    expect(container.querySelector(".bear-num")?.textContent).toBe("2, 4, 8, 16");
+    expect(container.textContent).not.toContain("**");
+  });
+
+  it("renders the same paragraph twice identically", () => {
+    const node: ContentNode = { kind: "markdown", markdown: '他说"第 $k$ 个"，得到 `2, 4`。' };
+    const first = render(<BearContentNode node={node} />);
+    const markup = first.container.innerHTML;
+    first.unmount();
+    const second = render(<BearContentNode node={node} />);
+    expect(second.container.innerHTML).toBe(markup);
+  });
+});
+
+describe("MathBlock", () => {
+  it("collapses doubled backslashes before KaTeX", () => {
+    const node: ContentNode = {
+      kind: "math-block",
+      latex: String.raw`1+\\left(\\frac12\\right)^m`,
+    };
+    const { container } = render(<BearContentNode node={node} />);
+    const html = container.querySelector(".katex-html")?.textContent ?? "";
+    expect(html).not.toBe("");
+    expect(html).not.toContain("left");
+    expect(html).not.toContain("frac");
+    expect(container.querySelector(".newline")).toBeNull();
+  });
 });
 
 describe("Markdown 缓存渲染", () => {

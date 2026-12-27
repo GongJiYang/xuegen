@@ -98,6 +98,16 @@ describe("CanvasOutline", () => {
     expect(container.textContent).toContain(canvasStrings.otherNodes);
   });
 
+  it("目录标题里的公式排成真公式", () => {
+    const title = String.raw`求和公式：$1+2+\u22ef+n$ 的完整归纳证明`;
+    const nodes = [{ id: "card:1", kind: "card" as const, card: cardEntry(1, title) }];
+    const { container } = renderOutline({ nodes });
+    const label = container.querySelector(".bear-canvas-ol-card .t");
+    expect(label?.querySelector(".katex")).not.toBeNull();
+    expect(label?.textContent).not.toContain("$");
+    expect(label?.textContent).not.toContain("\\u");
+  });
+
   it("点卡调 onGo(card:n)，点子节点调 onGo(子节点 id)", () => {
     const { container, props } = renderOutline();
     fireEvent.click(container.querySelector(".bear-canvas-ol-card")!);

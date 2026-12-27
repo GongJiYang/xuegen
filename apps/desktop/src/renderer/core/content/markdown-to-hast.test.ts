@@ -15,6 +15,68 @@ function collect(tree: unknown, tagName: string): Element[] {
   return found;
 }
 
+function treeText(tree: unknown): string {
+  let value = "";
+  const visit = (node: unknown): void => {
+    if (typeof node !== "object" || node === null) return;
+    const record = node as { type?: string; value?: unknown; children?: unknown[] };
+    if (record.type === "text" && typeof record.value === "string") value += record.value;
+    if (Array.isArray(record.children)) record.children.forEach(visit);
+  };
+  visit(tree);
+  return value;
+}
+
+function classText(tree: unknown, className: string): string | null {
+  const match = collect(tree, "span").find((element) => {
+    const classes = element.properties?.className;
+    return Array.isArray(classes) && classes.includes(className);
+  });
+  return match === undefined ? null : treeText(match);
+}
+
+function hasClass(tree: unknown, className: string): boolean {
+  let found = false;
+  const visit = (node: unknown): void => {
+    if (typeof node !== "object" || node === null) return;
+    const record = node as { properties?: { className?: unknown }; children?: unknown[] };
+    const classes = record.properties?.className;
+    if (Array.isArray(classes) && classes.includes(className)) found = true;
+    if (Array.isArray(record.children)) record.children.forEach(visit);
+  };
+  visit(tree);
+  return found;
+}
+
+describe("markdownToHast — CJK emphasis", () => {
+  it("recognises bold immediately followed by a Han character", () => {
+    const tree = markdownToHast("**偶数就是两倍的数。**比如 14");
+    expect(collect(tree, "strong")).toHaveLength(1);
+    expect(treeText(tree)).not.toContain("**");
+  });
+});
+
+describe("markdownToHast — single-line display math", () => {
+  it("typesets a paragraph that is only one single-line $$…$$ as display math", () => {
+    const tree = markdownToHast("$$T(n)=c$$");
+    const display = collect(tree, "span").filter((element) => {
+      const className = element.properties?.className;
+      return Array.isArray(className) && className.includes("katex-display");
+    });
+    expect(display).toHaveLength(1);
+  });
+
+  it("keeps $$…$$ inside a sentence inline", () => {
+    const tree = markdownToHast("把 $$x$$ 代进去");
+    const classes = collect(tree, "span").flatMap((element) => {
+      const className = element.properties?.className;
+      return Array.isArray(className) ? className : [];
+    });
+    expect(classes).not.toContain("katex-display");
+    expect(classes).toContain("katex");
+  });
+});
+
 describe("markdownToHast — inline math", () => {
   it("typesets inline $…$ with KaTeX (a `.katex` span survives sanitizing)", () => {
     const tree = markdownToHast("质能方程 $E=mc^2$ 很简洁。");
@@ -31,6 +93,38 @@ describe("markdownToHast — inline math", () => {
     const tree = markdownToHast("这里是坏公式 $\\frac{1}{$ 结束。");
     const html = JSON.stringify(tree);
     expect(html).toContain("katex");
+  });
+});
+
+describe("markdownToHast — doubled backslashes in math", () => {
+  it("typesets a doubled command the same as a single one, with no newline", () => {
+    const doubled = markdownToHast(String.raw`$1+\\left(\\frac12\\right)^m$`);
+    const single = markdownToHast(String.raw`$1+\left(\frac12\right)^m$`);
+    const html = classText(doubled, "katex-html") ?? "";
+    expect(html).not.toBe("");
+    expect(html).toBe(classText(single, "katex-html"));
+    expect(html).not.toContain("left");
+    expect(html).not.toContain("frac");
+    expect(hasClass(doubled, "newline")).toBe(false);
+  });
+
+  it("collapses doubled spaces and dots commands without leaking dots or a newline", () => {
+    const tree = markdownToHast(String.raw`$0,\\ 1,\\dots$`);
+    const html = classText(tree, "katex-html") ?? "";
+    expect(html).not.toBe("");
+    expect(html).not.toContain("dots");
+    expect(hasClass(tree, "newline")).toBe(false);
+  });
+
+  it("keeps the two rows of a cases block and leaves single backslashes alone", () => {
+    const cases = markdownToHast(String.raw`$$\begin{cases} a \\ b \end{cases}$$`);
+    const html = classText(cases, "katex-html") ?? "";
+    expect(html).not.toBe("");
+    expect(html).toContain("ab");
+    expect(JSON.stringify(cases)).not.toContain("katex-error");
+    const single = markdownToHast(String.raw`$a \ b$`);
+    expect(JSON.stringify(single)).toContain("katex");
+    expect(classText(single, "katex-html")).not.toBeNull();
   });
 });
 

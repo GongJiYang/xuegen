@@ -13,6 +13,7 @@ import {
 } from "../../core/canvas/material-view.js";
 import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { SectionProgress } from "../../core/canvas/teach-view.js";
+import { plainMath } from "@shared/math-text.js";
 import { NodeFrame } from "./canvas-nodes.js";
 import { MaterialSections, type MaterialListStore } from "./material-sections.js";
 
@@ -115,12 +116,12 @@ function MaterialNodeView({
       }
     >
       <div className="bear-mat">
-        <h3 className="bear-mat-title" data-title={material.title}>{material.title}</h3>
+        <h3 className="bear-mat-title" data-title={plainMath(material.title)}>{material.title}</h3>
         {far && (
           <div className="bear-mat-far">
             <div
               className="bear-mat-far-title"
-              data-title={material.title}
+              data-title={plainMath(material.title)}
               data-small={farTitleSmall === true ? "" : undefined}
               style={titleLines > 0 ? { WebkitLineClamp: titleLines } : { display: "none" }}
             />

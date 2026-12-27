@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import type { ConceptDetail } from "../../core/structure/detail.js";
 import { structureStrings } from "../../core/structure/strings.js";
+import { InlineText } from "./inline-text.js";
 
 function Row(props: { label: string; children: ReactNode }): ReactElement {
   return (
@@ -40,7 +41,9 @@ export function StructureDetail(props: {
           ×
         </button>
       )}
-      <h4>{detail.title}</h4>
+      <h4>
+        <InlineText text={detail.title} />
+      </h4>
       <div className="bear-mm-path">{detail.path}</div>
       {detail.definition !== "" && (
         <Row label={structureStrings.detailWhat}>{detail.definition}</Row>

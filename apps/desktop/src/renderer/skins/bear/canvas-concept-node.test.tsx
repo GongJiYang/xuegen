@@ -173,6 +173,24 @@ describe("ConceptNode", () => {
     expect(meta?.getAttribute("title")).toBe("§1.6 · D5 排期日、实讲 D6、补 D7 学的");
   });
 
+  it("renders math in the title and uses plain math for data-title and far view", async () => {
+    const title = String.raw`求和公式：$1+2+\u22ef+n$ 的完整归纳证明`;
+    clientMock.data.mockResolvedValue(page("# 标题\n\n## Definition\n\n新定义。", title));
+    const { container } = renderNode({ far: true });
+    const heading = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>(".bear-node-title");
+      if (found === null || found.querySelector(".katex") === null) {
+        throw new Error("title formula not rendered");
+      }
+      return found;
+    });
+    expect(heading.textContent).not.toContain("$");
+    expect(heading.textContent).not.toContain("\\u");
+    const plain = "求和公式：1+2+⋯+n 的完整归纳证明";
+    expect(heading.getAttribute("data-title")).toBe(plain);
+    expect(container.querySelector(".bear-lesson-far-title")?.getAttribute("data-title")).toBe(plain);
+  });
+
   it("far view shows title and definition and hides near controls", async () => {
     const { container } = renderNode({ far: true });
     await screen.findByText("新标题");
