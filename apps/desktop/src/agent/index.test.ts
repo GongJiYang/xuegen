@@ -117,6 +117,21 @@ describe("agent entry: only the active session reaches the window", () => {
     expect(check).toBeLessThan(handler.indexOf("this.post(message)"));
   });
 
+  it("feeds every session's events to its asked-card recorder before filtering to the active one", () => {
+    const body = classBody();
+    const handler = body.slice(body.indexOf("private handleEvent("), body.indexOf("private turnDeps("));
+    expect(handler).toContain("entry.asked.handleEvent(entry.session, event)");
+    expect(handler.indexOf("entry.asked.handleEvent(")).toBeLessThan(
+      handler.indexOf("entry === this.pool.active"),
+    );
+  });
+
+  it("gives the turn deps the active session's asked-card recorder", () => {
+    const body = classBody();
+    const turnDeps = body.slice(body.indexOf("private turnDeps("), body.indexOf("async handle("));
+    expect(turnDeps).toContain("asked: this.pool.active?.asked ?? null");
+  });
+
   it("settles the pool and reports the answering sessions after a turn", () => {
     const body = classBody();
     const handler = body.slice(body.indexOf("private handleEvent("), body.indexOf("private turnDeps("));

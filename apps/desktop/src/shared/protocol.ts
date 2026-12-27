@@ -111,6 +111,7 @@ export interface ChatMessage {
   retryCount?: number;
   /** ISO time the session file recorded it (restored history only; live messages leave it unset). */
   at?: string;
+  askedCardN?: number | undefined;
 }
 
 /**
@@ -215,7 +216,7 @@ export type AgentStatus = "starting" | "ready" | "restarting" | "crashed" | "sto
 export type HostToAgentMessage =
   | { type: "init" }
   /** `sessionId`, when given, must name the active session; a stale one is dropped with an error (see agent/index.ts). */
-  | { type: "prompt"; text: string; sessionId?: string | undefined }
+  | { type: "prompt"; text: string; sessionId?: string | undefined; cardN?: number | undefined }
   | { type: "abort"; sessionId?: string | undefined }
   /** Withdraw the last question: rewind the session tree and return its text. */
   | { type: "retract"; sessionId?: string | undefined }
@@ -398,7 +399,8 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
     case "prompt":
       return (
         typeof value.text === "string" &&
-        (value.sessionId === undefined || typeof value.sessionId === "string")
+        (value.sessionId === undefined || typeof value.sessionId === "string") &&
+        (value.cardN === undefined || isPositiveInteger(value.cardN))
       );
     case "set-model":
       return typeof value.provider === "string" && typeof value.id === "string";

@@ -15,13 +15,22 @@
  */
 
 import type { AgentToHostEvent, ChatMessage } from "../shared/protocol.js";
+import type { AskedCardRecorder } from "./asked-card.js";
 import { STALE_REQUEST_ERROR, isStaleRequest } from "./session-request.js";
+
+export type PromptDisposition = "handled" | "queued" | "started";
 
 /** The parts of a Pi session these requests use. */
 export interface TurnSession {
   readonly sessionId: string;
   readonly isStreaming: boolean;
-  prompt(text: string, options?: { streamingBehavior?: "followUp" }): Promise<void>;
+  prompt(
+    text: string,
+    options?: {
+      streamingBehavior?: "followUp";
+      preflightResult?: (disposition: PromptDisposition) => void;
+    },
+  ): Promise<void>;
   compact(): Promise<unknown>;
   abort(): Promise<void>;
   /** Drop steering and follow-up messages Pi has not started yet, and report them. */
@@ -44,11 +53,12 @@ export interface TurnDeps {
   emitState(): void;
   /** Rebuild the transcript cache after the session tree moved. */
   refreshHistory(): void;
+  asked: AskedCardRecorder | null;
 }
 
 /** The four requests that act on the active session. */
 export type SessionRequest =
-  | { type: "prompt"; text: string; sessionId?: string | undefined }
+  | { type: "prompt"; text: string; sessionId?: string | undefined; cardN?: number | undefined }
   | { type: "compact"; sessionId?: string | undefined }
   | { type: "abort"; sessionId?: string | undefined }
   | { type: "retract"; sessionId?: string | undefined };
@@ -59,24 +69,41 @@ export type SessionRequest =
  * The user's words are posted before Pi echoes anything back, so the transcript
  * shows them while the answer is still being produced.
  */
-async function runPromptTurn(deps: TurnDeps, text: string): Promise<void> {
+async function runPromptTurn(deps: TurnDeps, text: string, cardN?: number): Promise<void> {
   const session = deps.session;
   if (!session) throw new Error("会话尚未就绪");
+  const ticket = deps.asked?.enqueue(cardN) ?? null;
   const message: ChatMessage = {
     id: deps.nextId("user"),
     role: "user",
     markdown: text,
     streaming: false,
     toolCalls: [],
+    ...(cardN !== undefined ? { askedCardN: cardN } : {}),
   };
   deps.post({ type: "message-start", message });
   deps.post({ type: "message-end", message });
   deps.appendUserMessage(message);
 
-  if (session.isStreaming) {
-    await session.prompt(text, { streamingBehavior: "followUp" });
-  } else {
-    await session.prompt(text);
+  const streaming = session.isStreaming;
+  let disposition: PromptDisposition | undefined;
+  try {
+    if (streaming) {
+      await session.prompt(text, {
+        streamingBehavior: "followUp",
+        preflightResult: (result) => {
+          disposition = result;
+        },
+      });
+    } else {
+      await session.prompt(text);
+    }
+  } catch (error) {
+    if (ticket !== null) deps.asked?.drop(ticket);
+    throw error;
+  }
+  if (ticket !== null && (disposition === "handled" || !streaming)) {
+    deps.asked?.drop(ticket);
   }
   deps.emitState();
 }
@@ -89,6 +116,7 @@ function clearQueuedMessages(deps: TurnDeps, session: TurnSession): void {
   const cleared = session.clearQueue();
   const count = cleared.steering.length + cleared.followUp.length;
   if (count === 0) return;
+  deps.asked?.removeLast(count);
   const ids = deps.removeLastUserMessages(count);
   if (ids.length) deps.post({ type: "messages-removed", ids });
 }
@@ -146,7 +174,7 @@ export async function runSessionRequest(deps: TurnDeps, request: SessionRequest)
   try {
     switch (request.type) {
       case "prompt":
-        if (request.text.trim()) await runPromptTurn(deps, request.text);
+        if (request.text.trim()) await runPromptTurn(deps, request.text, request.cardN);
         return;
       case "compact":
         await deps.session?.compact();

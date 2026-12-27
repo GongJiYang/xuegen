@@ -72,12 +72,18 @@ function readOpening(messages: readonly ChatMessage[], firstCard: number): strin
   return opening;
 }
 
-function readNote(
-  messages: readonly ChatMessage[],
-  index: number,
-  question: string,
-  readAt?: ReadonlyMap<string, number>,
-): ArticleNote {
+function hasCardN(messages: readonly ChatMessage[], n: number): boolean {
+  for (const message of messages) {
+    if (message.role !== "assistant") continue;
+    for (const call of message.toolCalls) {
+      if (call.toolName !== "lesson_card" || call.status === "error") continue;
+      if (call.card?.n === n) return true;
+    }
+  }
+  return false;
+}
+
+function readNote(messages: readonly ChatMessage[], index: number, question: string): ArticleNote {
   const answers: string[] = [];
   let answered = false;
   let streaming = false;
@@ -91,10 +97,10 @@ function readNote(
     if (text !== "") answers.push(text);
   }
   const source = messages[index];
-  const read = source === undefined ? undefined : readAt?.get(source.id);
+  const asked = source?.role === "user" ? source.askedCardN : undefined;
   return {
     key: source?.id ?? "",
-    cardN: read ?? fallbackCardN(messages, index),
+    cardN: asked !== undefined && hasCardN(messages, asked) ? asked : fallbackCardN(messages, index),
     question,
     answer: answers.join("\n\n"),
     streaming: !answered || streaming,
@@ -131,11 +137,7 @@ function readEnding(messages: readonly ChatMessage[], firstCard: number): ChatMe
   return ending;
 }
 
-export function articleLayout(
-  messages: readonly ChatMessage[],
-  nextPrompt: string,
-  readAt?: ReadonlyMap<string, number>,
-): ArticleLayout {
+export function articleLayout(messages: readonly ChatMessage[], nextPrompt: string): ArticleLayout {
   const firstCard = firstCardIndex(messages);
   if (firstCard === -1) return { opening: [], notes: [], failure: null, ending: null };
   const opening = readOpening(messages, firstCard);
@@ -149,13 +151,13 @@ export function articleLayout(
     if (answeredAsk !== null) {
       if (inWrapUp(messages, index)) continue;
       const question = askQuestionText(answeredAsk.view.question, answeredAsk.answer ?? "");
-      const note = readNote(messages, index, question, readAt);
+      const note = readNote(messages, index, question);
       if (note.answer.trim() !== "") notes.push(note);
       continue;
     }
     const question = learnerWords(message.markdown);
     if (question === "" || question === nextPrompt) continue;
-    notes.push(readNote(messages, index, question, readAt));
+    notes.push(readNote(messages, index, question));
   }
   const last = messages[messages.length - 1];
   const failure =

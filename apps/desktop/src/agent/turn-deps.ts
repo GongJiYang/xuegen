@@ -8,6 +8,7 @@
  */
 
 import type { AgentToHostEvent, ChatMessage } from "../shared/protocol.js";
+import type { AskedCardRecorder } from "./asked-card.js";
 import type { TurnDeps, TurnSession } from "./turn.js";
 
 /** The host pieces a turn reads and updates. */
@@ -21,6 +22,7 @@ export interface TurnDepsHost {
   historyMessages(): ChatMessage[];
   /** Replace the transcript cache's messages, keeping its notes. */
   setHistoryMessages(messages: ChatMessage[]): void;
+  asked: AskedCardRecorder | null;
 }
 
 export function createTurnDeps(host: TurnDepsHost): TurnDeps {
@@ -46,5 +48,6 @@ export function createTurnDeps(host: TurnDepsHost): TurnDeps {
     },
     emitState: host.emitState,
     refreshHistory: host.refreshHistory,
+    asked: host.asked,
   };
 }

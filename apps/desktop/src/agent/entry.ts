@@ -1,5 +1,6 @@
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { SessionRole } from "../shared/protocol.js";
+import { createAskedCardRecorder, type AskedCardRecorder } from "./asked-card.js";
 import { createEventMapperState, type EventMapperState } from "./event-mapper.js";
 import { historyFromEntries, withQueued, withStreamingAssistant, type HistoryReplay } from "./history.js";
 
@@ -9,6 +10,7 @@ export interface Entry {
   mapperState: EventMapperState;
   history: HistoryReplay;
   role: SessionRole;
+  asked: AskedCardRecorder;
 }
 
 export function createEntry(
@@ -22,6 +24,7 @@ export function createEntry(
     mapperState: createEventMapperState(),
     history: { messages: [], notes: [] },
     role,
+    asked: createAskedCardRecorder(),
   };
   entry.unsubscribe = session.subscribe((event) => onEvent(entry, event));
   const dispose = session.dispose.bind(session);
@@ -38,5 +41,6 @@ export function refreshEntryHistory(entry: Entry, nextId: (prefix: string) => st
     withStreamingAssistant(rebuilt, entry.mapperState),
     entry.mapperState.queuedTexts,
     nextId,
+    entry.asked.queuedCardNs(),
   );
 }

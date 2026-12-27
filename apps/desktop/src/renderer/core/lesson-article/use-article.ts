@@ -3,6 +3,7 @@ import type { ChatMessage } from "@shared/protocol.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
 import { waitingAsk } from "../chat/ask.js";
+import { usePublishAskedCardN } from "./asked-card.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
 import { articleLayout, type ArticleLayout } from "./layout.js";
 import { articleStrings } from "./strings.js";
@@ -19,7 +20,6 @@ export interface ArticleState {
   asks: LessonAsks;
   reviews: Reviews;
   stack: StackState;
-  readAt: ReadonlyMap<string, number>;
   focusN: number | null;
   next(): void;
   show(n: number): void;
@@ -27,14 +27,6 @@ export interface ArticleState {
 }
 
 export type NodeArticle = Pick<ArticleState, "checks" | "asks" | "reviews" | "stack">;
-
-function firstCardIndex(messages: readonly ChatMessage[]): number {
-  return messages.findIndex(
-    (message) =>
-      message.role === "assistant" &&
-      message.toolCalls.some((call) => call.toolName === "lesson_card" && call.card !== undefined),
-  );
-}
 
 function nextMessage(checks: CardChecks): string {
   const report = checks.takeReport();
@@ -45,7 +37,6 @@ function nextMessage(checks: CardChecks): string {
   });
 }
 
-/* eslint-disable react-hooks/refs */
 export function useArticle(
   messages: readonly ChatMessage[],
   options?: { prefetch?: boolean; review?: boolean },
@@ -59,8 +50,6 @@ export function useArticle(
   const [prefetched, setPrefetched] = useState<number[]>([]);
   const [autoSendN, setAutoSendN] = useState<number | null>(null);
   const sentKey = useRef<string | null>(null);
-  const readAt = useRef(new Map<string, number>());
-  const skippedReadAt = useRef(new Set<string>());
   const ask = useContext(AskContext);
   const sessionKey = messages[0]?.id ?? null;
   const sessionId = ask?.sessionId ?? null;
@@ -76,14 +65,10 @@ export function useArticle(
     [cards, currentN],
   );
   const currentCardN = view?.current?.card.n ?? null;
+  usePublishAskedCardN(focusN ?? currentCardN);
   const lastMessage = messages[messages.length - 1];
 
   if (switched) {
-    readAt.current.clear();
-    skippedReadAt.current.clear();
-    for (const message of messages) {
-      if (message.role === "user") skippedReadAt.current.add(message.id);
-    }
     setLastSessionKey(sessionKey);
     setCurrentN(cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null);
     setFocusN(null);
@@ -96,16 +81,6 @@ export function useArticle(
 
   if (!switched && cards.length > 0 && currentN === null) {
     setCurrentN(cards[cards.length - 1]?.card.n ?? null);
-  }
-
-  const firstCard = firstCardIndex(messages);
-  if (!switched && currentCardN !== null && firstCard !== -1) {
-    for (let index = firstCard + 1; index < messages.length; index += 1) {
-      const message = messages[index];
-      if (message?.role !== "user") continue;
-      if (readAt.current.has(message.id) || skippedReadAt.current.has(message.id)) continue;
-      readAt.current.set(message.id, focusN ?? currentCardN);
-    }
   }
 
   if (!switched && pending && currentCardN !== null) {
@@ -129,11 +104,7 @@ export function useArticle(
     }
   }
 
-  const readAtMap = readAt.current;
-  const layout = useMemo(
-    () => articleLayout(messages, articleStrings.nextPrompt, readAtMap),
-    [messages, readAtMap],
-  );
+  const layout = useMemo(() => articleLayout(messages, articleStrings.nextPrompt), [messages]);
 
   const busy = ask?.streaming === true;
   const asking = waitingAsk(messages) !== null || (busy && layout.ending !== null);
@@ -213,11 +184,9 @@ export function useArticle(
     asks,
     reviews,
     stack,
-    readAt: readAt.current,
     focusN,
     next,
     show,
     focus,
   };
 }
-/* eslint-enable react-hooks/refs */

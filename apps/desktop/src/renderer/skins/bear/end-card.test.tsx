@@ -130,7 +130,6 @@ function articleStateOf(statuses: Record<number, CheckStatus>, takeReport = vi.f
       fixedCount: () => 1,
     },
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
-    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     focusN: null,

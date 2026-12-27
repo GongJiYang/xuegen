@@ -12,6 +12,12 @@ import { act, render, screen } from "@testing-library/react";
 import type { AgentToHostMessage, HostToAgentMessage } from "@shared/protocol.js";
 import { useChat } from "./useChat.js";
 import { strings } from "../strings.js";
+import {
+  clearAskedCardN,
+  publishAskedCardN,
+  readAskedCardN,
+} from "../lesson-article/asked-card.js";
+import { articleStrings } from "../lesson-article/strings.js";
 import { withActionMarker, withPreface } from "./action-marker.js";
 import * as client from "../client.js";
 
@@ -749,5 +755,86 @@ describe("useChat keeps /skill at the front of the wire text", () => {
     if (text?.type !== "prompt") throw new Error("no prompt sent");
     expect(text.text.startsWith("/skill:cycle-plan ")).toBe(true);
     expect(text.text).toContain(withPreface(handoff, "给出今天的简报\n⟦xuegen:brief⟧"));
+  });
+});
+
+describe("useChat sends the viewed lesson card", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    const current = readAskedCardN();
+    if (current !== null) clearAskedCardN(publishAskedCardN(current));
+  });
+
+  function sentPrompts(send: ReturnType<typeof vi.spyOn>): Array<Extract<HostToAgentMessage, { type: "prompt" }>> {
+    return send.mock.calls
+      .map(([message]) => message as HostToAgentMessage)
+      .filter((message): message is Extract<HostToAgentMessage, { type: "prompt" }> => message.type === "prompt");
+  }
+
+  function sentPrompt(send: ReturnType<typeof vi.spyOn>): Extract<HostToAgentMessage, { type: "prompt" }> {
+    const message = sentPrompts(send).at(-1);
+    if (!message) throw new Error("no prompt sent");
+    return message;
+  }
+
+  it("carries cardN while viewing section 1, and moving later leaves the sent one unchanged", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    const first = publishAskedCardN(1);
+    act(() => captured?.send("为什么？"));
+    expect(sentPrompt(send)).toEqual({ type: "prompt", text: "为什么？", cardN: 1 });
+    clearAskedCardN(first);
+    const second = publishAskedCardN(2);
+    act(() => captured?.send("然后呢？"));
+    expect(sentPrompts(send)[0]).toEqual({ type: "prompt", text: "为什么？", cardN: 1 });
+    expect(sentPrompt(send)).toEqual({ type: "prompt", text: "然后呢？", cardN: 2 });
+    clearAskedCardN(second);
+  });
+
+  it("does not carry cardN for 下一张, marked messages, or commands", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    const published = publishAskedCardN(1);
+    act(() => captured?.send(articleStrings.nextPrompt));
+    expect(sentPrompt(send)).not.toHaveProperty("cardN");
+    act(() => captured?.send(withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" })));
+    expect(sentPrompt(send)).not.toHaveProperty("cardN");
+    act(() => captured?.sendCommand("/skill:cycle-plan 给出今天的简报"));
+    expect(sentPrompt(send)).not.toHaveProperty("cardN");
+    clearAskedCardN(published);
+  });
+
+  it("does not carry cardN when no lesson card is being viewed", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    render(<ActionsHarness />);
+    act(() => captured?.send("为什么？"));
+    expect(sentPrompt(send)).not.toHaveProperty("cardN");
+  });
+
+  it("retry reuses the last user message's askedCardN, or omits it when there was none", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    send.mockClear();
+    act(() => {
+      bridge.emit({
+        type: "history",
+        messages: [
+          { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [], askedCardN: 1 },
+        ],
+      });
+    });
+    const published = publishAskedCardN(2);
+    act(() => captured?.retry());
+    expect(sentPrompt(send)).toMatchObject({ type: "prompt", text: "为什么？", cardN: 1 });
+    clearAskedCardN(published);
+    act(() => {
+      bridge.emit({
+        type: "history",
+        messages: [{ id: "u2", role: "user", markdown: "再问", streaming: false, toolCalls: [] }],
+      });
+    });
+    act(() => captured?.retry());
+    expect(sentPrompt(send)).not.toHaveProperty("cardN");
   });
 });

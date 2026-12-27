@@ -462,6 +462,52 @@ describe("historyFromEntries automatic retry", () => {
   });
 });
 
+describe("historyFromEntries lesson asked cards (#642)", () => {
+  it("restores askedCardN from the persisted lesson-asked line", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", id: "e1", message: { role: "user", content: "为什么？" } },
+        {
+          type: "custom",
+          customType: "xuegen.lesson-asked",
+          data: { entryId: "e1", cardN: 2 },
+        },
+        { type: "message", id: "e2", message: { role: "assistant", content: [{ type: "text", text: "因为" }] } },
+      ],
+      "s",
+    );
+    expect(messages[0]?.askedCardN).toBe(2);
+    expect(messages[1]).not.toHaveProperty("askedCardN");
+  });
+
+  it("ignores bad data and entry ids that do not match a message", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", id: "e1", message: { role: "user", content: "为什么？" } },
+        { type: "custom", customType: "xuegen.lesson-asked", data: null },
+        { type: "custom", customType: "xuegen.lesson-asked", data: { entryId: "e1", cardN: 0 } },
+        { type: "custom", customType: "xuegen.lesson-asked", data: { entryId: "missing", cardN: 2 } },
+        { type: "custom", customType: "other", data: { entryId: "e1", cardN: 2 } },
+        null,
+      ],
+      "s",
+    );
+    expect(messages[0]).not.toHaveProperty("askedCardN");
+  });
+
+  it("keeps the last line when one question has more than one lesson-asked line", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", id: "e1", message: { role: "user", content: "为什么？" } },
+        { type: "custom", customType: "xuegen.lesson-asked", data: { entryId: "e1", cardN: 1 } },
+        { type: "custom", customType: "xuegen.lesson-asked", data: { entryId: "e1", cardN: 3 } },
+      ],
+      "s",
+    );
+    expect(messages[0]?.askedCardN).toBe(3);
+  });
+});
+
 describe("withQueued", () => {
   /** Deterministic id factory, so the assertions never depend on time. */
   function idFactory(): (prefix: string) => string {
@@ -515,6 +561,13 @@ describe("withQueued", () => {
 
     expect(rebuilt.messages.map((message) => message.markdown)).toEqual(["甲", "答甲", "乙", "丙"]);
     expect(rebuilt.messages.slice(2).map((message) => message.id)).toEqual(["user-q1", "user-q2"]);
+  });
+
+  it("carries each queued prompt's askedCardN and omits it when absent", () => {
+    const rebuilt = withQueued(history, ["乙", "丙", "丁"], idFactory(), [1, undefined, 3]);
+
+    expect(rebuilt.messages.slice(2).map((message) => message.askedCardN)).toEqual([1, undefined, 3]);
+    expect(rebuilt.messages[3]).not.toHaveProperty("askedCardN");
   });
 });
 

@@ -14,6 +14,7 @@
  */
 
 import { lessonAskFrom, lessonReviewFrom } from "../shared/lesson-calls.js";
+import { lessonAskedFrom } from "../shared/lesson-asked.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
 import {
   resultTextOf,
@@ -62,8 +63,22 @@ function toolCallsFrom(content: unknown): ToolCallView[] {
   return calls;
 }
 
+function askedCardsByEntry(entries: readonly unknown[]): Map<string, number> {
+  const cards = new Map<string, number>();
+  for (const entry of entries) {
+    const asked = lessonAskedFrom(entry);
+    if (asked !== null) cards.set(asked.entryId, asked.cardN);
+  }
+  return cards;
+}
+
 /** Restore one Pi message value, or null when it is neither user nor assistant. */
-function messageFrom(value: unknown, id: string, at: string | undefined): RestoredEntry | null {
+function messageFrom(
+  value: unknown,
+  id: string,
+  at: string | undefined,
+  askedCardN?: number,
+): RestoredEntry | null {
   const message = value as { role?: unknown; content?: unknown; stopReason?: unknown; errorMessage?: unknown } | undefined;
   if (!message || (message.role !== "user" && message.role !== "assistant")) return null;
   return {
@@ -74,6 +89,7 @@ function messageFrom(value: unknown, id: string, at: string | undefined): Restor
       streaming: false,
       toolCalls: message.role === "assistant" ? toolCallsFrom(message.content) : [],
       ...(at !== undefined ? { at } : {}),
+      ...(message.role === "user" && askedCardN !== undefined ? { askedCardN } : {}),
     },
     errorMessage: errorOf(message),
   };
@@ -265,10 +281,11 @@ function buildTranscript(restored: readonly RestoredEntry[]): {
  */
 export function historyFromEntries(entries: readonly unknown[], idPrefix: string): HistoryReplay {
   const restored: RestoredEntry[] = [];
+  const askedCards = askedCardsByEntry(entries);
   /** Insertion point of each compaction note, as a restored-entry index. */
   const notePositions: number[] = [];
   entries.forEach((entry, index) => {
-    const record = entry as { type?: unknown; message?: unknown; timestamp?: unknown } | null | undefined;
+    const record = entry as { type?: unknown; id?: unknown; message?: unknown; timestamp?: unknown } | null | undefined;
     if (!record) return;
     if (record.type === "compaction") {
       notePositions.push(restored.length);
@@ -284,10 +301,12 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
       applyToolResult(restored, record.message);
       return;
     }
+    const entryId = typeof record.id === "string" ? record.id : "";
     const restoredEntry = messageFrom(
       record.message,
       `${idPrefix}-history-${index}`,
       typeof record.timestamp === "string" ? record.timestamp : undefined,
+      askedCards.get(entryId),
     );
     if (restoredEntry) restored.push(restoredEntry);
   });
@@ -330,15 +349,20 @@ export function withQueued(
   history: HistoryReplay,
   queued: readonly string[],
   nextId: (prefix: string) => string,
+  askedCardNs: readonly (number | undefined)[] = [],
 ): HistoryReplay {
   if (queued.length === 0) return history;
-  const appended: ChatMessage[] = queued.map((markdown) => ({
-    id: nextId("user"),
-    role: "user",
-    markdown,
-    streaming: false,
-    toolCalls: [],
-  }));
+  const appended: ChatMessage[] = queued.map((markdown, index) => {
+    const askedCardN = askedCardNs[index];
+    return {
+      id: nextId("user"),
+      role: "user",
+      markdown,
+      streaming: false,
+      toolCalls: [],
+      ...(askedCardN !== undefined ? { askedCardN } : {}),
+    };
+  });
   return { ...history, messages: [...history.messages, ...appended] };
 }
 

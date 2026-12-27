@@ -99,4 +99,15 @@ describe("refreshEntryHistory", () => {
       toolCalls: [],
     });
   });
+
+  it("carries each queued prompt's askedCardN into the rebuilt transcript", () => {
+    const { entry } = entryWith([{ type: "message", message: { role: "user", content: "问题" } }]);
+    entry.mapperState = { ...entry.mapperState, queuedTexts: ["排队一", "排队二"] };
+    entry.asked.enqueue(1);
+    entry.asked.enqueue(undefined);
+
+    refreshEntryHistory(entry, nextId);
+
+    expect(entry.history.messages.slice(1).map((message) => message.askedCardN)).toEqual([1, undefined]);
+  });
 });

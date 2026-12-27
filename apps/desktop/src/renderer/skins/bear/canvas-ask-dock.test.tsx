@@ -117,7 +117,6 @@ function articleOf(
     asks: asksOf(),
     reviews: reviewsOf(),
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set() },
-    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     focusN: null,

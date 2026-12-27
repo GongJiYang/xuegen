@@ -77,7 +77,6 @@ function articleOf(check: CardCheck): ArticleState {
     asks,
     reviews,
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
-    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     focusN: null,
