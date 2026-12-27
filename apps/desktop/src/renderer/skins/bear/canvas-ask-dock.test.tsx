@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
@@ -22,6 +22,7 @@ vi.mock("../../core/lesson-article/request.js", () => ({
 }));
 
 import { CanvasView } from "./canvas-view.js";
+import * as client from "../../core/client.js";
 import { EndCard } from "./end-card.js";
 
 class FakeResizeObserver {
@@ -186,6 +187,7 @@ function renderCanvasWithAsk(
 
 beforeEach(() => {
   window.localStorage.clear();
+  vi.spyOn(client, "data").mockResolvedValue({ ok: true, data: null });
   FakeResizeObserver.instances = [];
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.stubGlobal("PointerEvent", MouseEvent);
@@ -318,7 +320,7 @@ describe("CanvasView 画布上的确认框", () => {
     expect(answer).toHaveBeenCalledTimes(2);
   });
 
-  it("画布里 done 时下课卡有汇报原文和「接着学 D6 →」，点一次后不能再点；没有下一节没按钮", () => {
+  it("画布里 done 时下课卡有汇报原文和「接着学 D6 →」，点一次后不能再点；没有下一节没按钮", async () => {
     const body = endStrings.prompt("D5", "2026-12-14-01（下课：D5 · 小结待写）");
     const ending: ChatMessage = {
       id: "u-close",
@@ -348,7 +350,9 @@ describe("CanvasView 画布上的确认框", () => {
     expect(container.querySelector(".bear-canvas-ending")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
     expect(container.querySelector(".bear-end-card")?.textContent).toContain(endStrings.doneHere);
-    expect(container.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾，新建概念页 2 个。");
+    await waitFor(() =>
+      expect(container.querySelector(".bear-end-report")?.textContent).toContain("D5 打了勾，新建概念页 2 个。"),
+    );
     const ahead = screen.getByRole("button", { name: compactStrings.ahead("D6") });
     fireEvent.click(ahead);
     fireEvent.click(ahead);
@@ -360,7 +364,7 @@ describe("CanvasView 画布上的确认框", () => {
     expect(noNext.container.querySelector(".bear-end-ahead")).toBeNull();
   });
 
-  it("空会话和别的课次编号都不报错", () => {
+  it("空会话和别的课次编号都不报错", async () => {
     expect(() => renderCanvasWithAsk(articleOf([1], 1), [])).not.toThrow();
     const body = endStrings.prompt("第 7 讲", "2026-12-14-01（下课：第 7 讲 · 小结待写）");
     const ending: ChatMessage = {
@@ -379,7 +383,7 @@ describe("CanvasView 画布上的确认框", () => {
       { renderMessage, nextLesson: { id: "第 8 讲", date: "2026-12-16" } },
     );
     fireEvent.click(screen.getByRole("button", { name: endStrings.expand }));
-    expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了");
+    await waitFor(() => expect(container.querySelector(".bear-end-report")?.textContent).toContain("第 7 讲补完了"));
     expect(screen.getByRole("button", { name: compactStrings.ahead("第 8 讲") })).toBeTruthy();
   });
 });

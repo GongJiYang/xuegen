@@ -1,4 +1,5 @@
 const PROMPT = /^下课了：(.*?)。学习记录骨架已写（([\s\S]+)）。请照/;
+const RECORD_ID = /^(?:###\s+)?(\d{4}-\d{2}-\d{2}-\d{2})(?!\d)/;
 
 export const endStrings = {
   end: "下课",
@@ -21,7 +22,18 @@ export const endStrings = {
   expand: "展开",
   collapse: "收起",
   endFailed: (message: string) => `没下成课：${message}`,
-  prompt: (lesson: string, heading: string) => `下课了：${lesson}。学习记录骨架已写（${heading}）。请照 course 技能「下课之后」在后台补完：按证据判断勾不勾、写小结和仍待验证、起草卡片（按 wiki-save「课程卡」），最后两三句告诉我结果。`,
+  state: {
+    done: "学完了",
+    partial: "没讲完，下次接着讲",
+    unverified: "讲完了，还没验证",
+  },
+  summaryLabels: {
+    reached: "学到哪",
+    left: "还差什么",
+    next: "下次从哪开始",
+  },
+  details: "详情",
+  prompt: (lesson: string, heading: string) => `下课了：${lesson}。学习记录骨架已写（${heading}）。请照 course 技能「下课之后」在后台补完：按证据判断勾不勾，把学到哪、还差什么、下次从哪开始三句写进这条记录（格式见 course 技能 references/record.md），起草卡片（按 wiki-save「课程卡」）。最后回复只说仍待验证几条、卡片草稿几张、改了哪些页面。`,
 } as const;
 
 export function endPromptFields(body: string): { lesson: string; heading: string } | null {
@@ -31,4 +43,10 @@ export function endPromptFields(body: string): { lesson: string; heading: string
   return lesson !== undefined && lesson !== "" && heading !== undefined && heading !== ""
     ? { lesson, heading }
     : null;
+}
+
+export function recordIdOf(heading: string | null): string | null {
+  if (heading === null) return null;
+  const match = RECORD_ID.exec(heading.trim());
+  return match?.[1] ?? null;
 }

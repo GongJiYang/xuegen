@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下课汇报先写三句 设计稿</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-6:#e6e6e4;--rule:#d9d9d6;--soft:#63635f;--ink:#1f2124;--card:#fff;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--shadow-2:0 8px 24px rgb(0 0 0/.12);color-scheme:light}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-6:#2e2e2c;--rule:#3e3e3b;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--shadow-2:0 8px 24px rgb(0 0 0/.45);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1440px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/22px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:32px 0 8px}p{margin:0 0 12px}.lead{max-width:64em}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}
+.pick{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0}.pick>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.pick span{color:var(--soft);margin-right:4px}
+.pick button{padding:4px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card)}.pick button:hover{background:var(--gray-3)}.pick button[aria-pressed=true]{background:var(--accent-3);border-color:var(--accent-9);color:var(--accent-11)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two figure{margin:0;min-width:0}figcaption{color:var(--soft);margin-bottom:4px}
+.f{border:1px solid var(--rule);border-radius:16px;background:var(--card);overflow:hidden;min-height:540px}
+.row{display:flex;align-items:center;gap:12px;height:40px;padding:0 16px;border-bottom:1px solid var(--gray-6);white-space:nowrap}.row p{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.gh{height:28px;padding:0 8px;border-radius:8px;color:var(--soft);font-size:13px}.gh:hover{background:var(--gray-3);color:var(--ink)}
+.pri{height:28px;padding:0 12px;border-radius:8px;background:var(--accent-11);color:var(--card);font-weight:600;font-size:13px}
+.c{padding:8px 16px 24px;min-height:500px;background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1.1px,transparent 1.3px);background-size:22px 22px}
+.chat .c{background:none;padding-top:16px}
+.card{max-width:640px;margin:0 auto;padding:12px 16px 16px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card);box-shadow:var(--shadow-2)}.chat .card{box-shadow:none}
+.card header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.card p{margin:4px 0}.s{color:var(--soft);font-size:13px}
+.st{font-size:16px;line-height:24px;font-weight:600}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:12px 0}dt{color:var(--soft)}dd{margin:0}
+.rep{margin:8px 0;padding:8px 12px;border-radius:8px;background:var(--gray-3);max-height:240px;overflow:auto}
+summary{cursor:pointer;color:var(--soft);width:max-content}summary:hover{color:var(--ink)}
+.fb{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0}.seg{display:inline-flex;padding:2px;border-radius:99px;background:var(--gray-3)}.seg i{font-style:normal;padding:2px 12px}
+.msg{max-width:640px;margin:16px auto 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:1100px}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}
+pre{max-width:1100px;overflow:auto;padding:12px 16px;border-radius:8px;background:var(--gray-3);font:13px/22px ui-monospace,"PingFang SC",monospace}li{margin-bottom:8px}
+@media (max-width:900px){.two{grid-template-columns:1fr}.f{min-height:0}}
+</style></head><body>
+<h1>下课汇报先写三句</h1>
+<p class="lead">「下课了 · D3」旁边直接写这节课怎么样了，下面给三句：学到哪、还差什么、下次从哪开始。其余收进「详情」。例子是编的，按钮可以点。</p>
+<div class="pick" id="p"></div>
+<div class="two"><figure><figcaption>现在</figcaption><div class="f" id="f0"></div></figure><figure><figcaption>改后</figcaption><div class="f" id="f1"></div></figure></div>
+<h2>三种情况怎么写</h2>
+<div class="scroll"><table>
+<tr><th>情况</th><th>卡上写</th><th>怎么判断</th></tr>
+<tr><td>讲完，也验证了</td><td>学完了</td><td>课程页这条记录有「完成：D3」</td></tr>
+<tr><td>只讲了一半</td><td>没讲完，下次接着讲</td><td>没有「完成」，「学到哪」写的是「没讲完」</td></tr>
+<tr><td>讲完了，没答题或没答对</td><td>讲完了，还没验证</td><td>没有「完成」，「学到哪」写的是「讲完了」</td></tr>
+<tr><td>以前的课，没有这三句</td><td>和现在一样</td><td>记录里找不到这三行</td></tr>
+</table></div>
+<h2>三句写在哪</h2>
+<p class="lead">只写在课程页的学习记录里，下课卡直接读那一条，所以两边不会对不上。原来的「下一次」一行由第三句代替。</p>
+<pre>### 2026-12-27-01（收课：D3 · 环形队列）
+
+- 学到哪：没讲完 · 讲到首尾相接的环形队列
+- 还差什么：队空和队满怎么分没讲，练习没做
+- 下次从哪开始：先回扣下标怎么取余，再讲队空和队满</pre>
+<ul class="lead">
+<li>每句一行，不超过 40 个字。什么都不差时，第二句写「没有」。</li>
+<li>提交前自动检查：缺一句、太长，或写了「完成」又说「没讲完」，都要改好才能存。</li>
+<li>「下一节」和刚下课的是同一节时，不再另写一行。</li>
+</ul>
+<script>
+const $=q=>document.querySelector(q),s={k:"half",at:"canvas",open:true,dark:matchMedia("(prefers-color-scheme:dark)").matches};
+const u=new URLSearchParams(location.search);for(const k in s)if(u.has(k))s[k]=typeof s[k]=="boolean"?u.get(k)=="1":u.get(k);
+const P=[["k","情况",[["done","学完"],["half","只讲一半"],["noans","讲完没答题"],["old","以前的课"]]],["at","在哪",[["canvas","画布"],["chat","对话"]]],["dark","颜色",[[false,"浅色"],[true,"深色"]]]];
+const D={
+done:{st:"学完了",next:"D4",a:["讲完了，三道题都答对","没有","先回扣环形队列怎么判满，再开始讲栈"],r:"D3 打勾了。完成条件是三道题独立答对，都做到了。仍待验证 0 条。卡片草稿 3 张，还没写入：环形队列的定义、队空的条件、取余的作用。这次改了：课程页打勾并加一条学习记录，新建概念页「环形队列」，领域小结加了一条。"},
+half:{st:"没讲完，下次接着讲",next:"D3",a:["讲到首尾相接的环形队列","队空和队满怎么分没讲，练习没做","先回扣下标怎么取余，再讲队空和队满"],r:"D3 没有打勾：这节只讲了前三段，练习还没做。环形队列讲到怎么绕回开头，还没讲队空和队满怎么分。仍待验证 2 条：下标怎么取余、数组满了怎么扩。卡片草稿 3 张，还没写入。这次改了：课程页加一条学习记录，更新下次起点，新建概念页「环形队列」。"},
+noans:{st:"讲完了，还没验证",next:"D3",a:["四段都讲完了","三道题还没答，所以没打勾","先做这三道题，答对就打勾"],r:"D3 没有打勾：内容讲完了，完成条件里的三道题还没答。仍待验证 3 条。卡片草稿 4 张，还没写入。这次改了：课程页加一条学习记录，更新下次起点，新建概念页「环形队列」。"}};
+D.old=D.half;
+const fb='<div class="fb"><span>今天的量</span><span class="seg"><i>偏少</i><i>刚好</i><i>偏多</i></span><span>难度</span><span class="seg"><i>轻松</i><i>正好</i><i>吃力</i></span></div>',cnt='<p class="s">学习卡 3 张 · 提问 3 次</p>';
+function frame(now){const d=D[s.k],old=now||s.k=="old",cv=s.at=="canvas",go=`<button class="pri">接着学 ${d.next} →</button>`,date=d.next=="D4"?"12-28":"12-27",rec='学习记录已记下（21:40）';
+ const nl=`下一节 ${d.next} · ${date}`;
+ const body=old?`<p>✓ ${rec}</p><p>✓ ${nl}</p><p>✓ 学根补完了${cv?"":"，见下面"}</p>${cv?`<div class="rep">${d.r}</div>`:""}${cnt}${fb}${cv?go:""}`
+ :`${cv?"":`<p class="st">${d.st}</p>`}<dl><dt>学到哪</dt><dd>${d.a[0]}</dd><dt>还差什么</dt><dd>${d.a[1]}</dd><dt>下次从哪开始</dt><dd>${d.a[2]}</dd></dl>${d.next=="D3"?"":`<p class="s">${nl}</p>`}<details><summary>详情</summary>${cv?`<div class="rep">${d.r}</div>`:""}<p class="s">${rec}</p>${cnt}</details>${fb}${cv?go:""}`;
+ const undo='<button class="gh">撤销下课</button>';
+ if(!cv)return`<div class="c"><section class="card"><header><b>下课了 · D3</b>${undo}</header>${body}</section><p class="msg">${d.r}</p></div>`;
+ return`<div class="row"><b>下课了 · D3</b><p>${old?"✓ 学根补完了":d.st}</p>${undo}${s.open?"":go}<button class="gh" data-o aria-expanded="${s.open}">${s.open?"收起 ⌃":"展开 ⌄"}</button></div><div class="c">${s.open?`<section class="card">${body}</section>`:""}</div>`}
+function draw(){document.documentElement.toggleAttribute("data-dark",s.dark);
+ $("#p").innerHTML=P.map(([k,l,o])=>`<div role="group" aria-label="${l}"><span>${l}</span>${o.map(([x,t],i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${s[k]===x}">${t}</button>`).join("")}</div>`).join("");
+ for(const [i,n] of [[0,true],[1,false]]){const e=$("#f"+i);e.className="f"+(s.at=="chat"?" chat":"");e.innerHTML=frame(n)}}
+$("#p").onclick=e=>{const b=e.target.closest("button");if(!b)return;const {k,i}=b.dataset;s[k]=P.find(p=>p[0]==k)[2][i][0];draw();$(`#p [data-k=${k}][data-i="${i}"]`).focus()};
+for(const i of [0,1])$("#f"+i).onclick=e=>{if(e.target.closest("[data-o]")){s.open=!s.open;draw();$(`#f${i} [data-o]`).focus()}};
+draw();
+</script></body></html>

@@ -8,6 +8,7 @@ import { posix } from "node:path";
 import { parseCourse } from "../course-parse.mjs";
 import { completedIds, readSchedule, VERIFY_ID_RE } from "../course-schedule.mjs";
 import { doneIdsInLines } from "../done-ids.mjs";
+import { hasSummaryLine, isCloseHeading, knownLessonIdsOf, recordIdOf, summaryProblems } from "../record-summary.mjs";
 import { AFTER_HEADING, parseAfterReads } from "../../reading/shelf-after.mjs";
 
 export const COURSE_PAGE_MAX_LINES = 200;
@@ -466,6 +467,30 @@ export function checkOutlineLine(baseText, stagedText, outlineCount) {
   ];
 }
 
+export function checkSummaryLines(baseText, stagedText) {
+  const knownIds = knownLessonIdsOf(stagedText);
+  const baseBlocks = new Map();
+  for (const block of recordBlocks(baseText ?? "")) {
+    const id = recordIdOf(block.heading);
+    if (id !== null) baseBlocks.set(id, block);
+  }
+  const problems = [];
+  for (const block of recordBlocks(stagedText)) {
+    const id = recordIdOf(block.heading);
+    if (id === null || !isCloseHeading(block.heading)) continue;
+    const base = baseBlocks.get(id) ?? null;
+    const fresh = base === null || !isCloseHeading(base.heading);
+    if (fresh) {
+      problems.push(...summaryProblems(block, knownIds));
+      continue;
+    }
+    if (blockText(base) === blockText(block)) continue;
+    if (!hasSummaryLine(block.body)) continue;
+    problems.push(...summaryProblems(block, knownIds));
+  }
+  return problems;
+}
+
 /**
  * 自报提交的课程页校验，返回问题字符串数组（空 = 通过）：
  * ① added 为空 → 「自报提交没有新勾掉的课次（完成：行没变）」
@@ -657,6 +682,9 @@ export function planCheck(manifest, staged, current) {
         }
         if ((manifest.kind ?? "close") === "close") {
           for (const detail of checkOutlineLine(baseText, item.text, manifest.outlineCount)) {
+            problems.push({ path, kind: "course-page", detail });
+          }
+          for (const detail of checkSummaryLines(baseText, item.text)) {
             problems.push({ path, kind: "course-page", detail });
           }
         }

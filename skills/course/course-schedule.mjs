@@ -529,6 +529,16 @@ function archivedRecordBlocks(recordsDir) {
   return blocks;
 }
 
+export function newLessonIdsOf(schedule) {
+  return schedule.rows.filter((row) => row.kind === "new").map((row) => row.id);
+}
+
+export function firstKnownLessonId(text, knownIds) {
+  const ids = knownIds instanceof Set ? [...knownIds] : Array.isArray(knownIds) ? knownIds : [];
+  const matchers = ids.map((id) => [id, new RegExp(`(?<![A-Za-z0-9-])${escapeRe(id)}(?![A-Za-z0-9-])`)]);
+  return firstKnownId(text, matchers);
+}
+
 export function partialLessonIds(text, { recordsDir } = {}) {
   let schedule;
   try {
@@ -538,8 +548,7 @@ export function partialLessonIds(text, { recordsDir } = {}) {
   }
   if (schedule === null) return new Set();
   const done = completedIds(text, { recordsDir });
-  const known = schedule.rows.filter((row) => row.kind === "new").map((row) => row.id);
-  const matchers = known.map((id) => [id, new RegExp(`(?<![A-Za-z0-9-])${escapeRe(id)}(?![A-Za-z0-9-])`)]);
+  const known = newLessonIdsOf(schedule);
   const partial = new Set();
   const lines = text.split("\n");
   const start = lines.findIndex((line) => /^##\s+Learning Record\s*$/.test(line));
@@ -554,10 +563,10 @@ export function partialLessonIds(text, { recordsDir } = {}) {
   for (const block of blocks) {
     const tag = RECORD_TAG_RE.exec(block.heading);
     if (tag === null) continue;
-    let id = firstKnownId(tag[1], matchers);
+    let id = firstKnownLessonId(tag[1], known);
     if (id === null) {
       const lessonLine = block.lines.map((line) => LESSON_LINE_RE.exec(line)).find((match) => match !== null);
-      if (lessonLine !== undefined) id = firstKnownId(lessonLine[1], matchers);
+      if (lessonLine !== undefined) id = firstKnownLessonId(lessonLine[1], known);
     }
     if (id === null || done.has(id)) continue;
     const finished = doneIdsInLines([`### ${block.heading}`, ...block.lines], knownIdsOf(schedule.rows));
