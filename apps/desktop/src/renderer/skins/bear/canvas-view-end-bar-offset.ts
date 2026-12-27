@@ -12,18 +12,15 @@ export function useCanvasEndBarOffset({
   hasEndBar: boolean;
   live: LiveView;
 }): void {
-  const previousRef = useRef<{ hasEndBar: boolean; top: number } | null>(null);
+  const previousRef = useRef<boolean | null>(null);
   const { get, set } = live;
   useLayoutEffect(() => {
     const element = viewportRef.current;
     if (element === null) return;
-    const top = element.getBoundingClientRect().top;
     const previous = previousRef.current;
-    previousRef.current = { hasEndBar, top };
-    if (previous === null || previous.hasEndBar === hasEndBar) return;
-    const measured = top - previous.top;
-    const delta = measured !== 0 ? measured : hasEndBar ? END_BAR_OFFSET : -END_BAR_OFFSET;
-    if (delta === 0) return;
+    previousRef.current = hasEndBar;
+    if (previous === null || previous === hasEndBar) return;
+    const delta = hasEndBar ? END_BAR_OFFSET : -END_BAR_OFFSET;
     const current = get();
     const next = { ...current, y: current.y - delta };
     set(next);
