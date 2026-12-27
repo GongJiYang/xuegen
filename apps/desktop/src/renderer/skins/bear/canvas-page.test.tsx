@@ -5531,8 +5531,10 @@ describe("CanvasPage 查看模式", () => {
     const button = () => screen.getByRole("button", { name: canvasStrings.view });
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(button().getAttribute("title")).toBe(canvasStrings.viewTitle);
+    const viewBefore = savedView("a");
     fireEvent.click(button());
     expect(canvas().hasAttribute("data-view-only")).toBe(true);
+    expect(savedView("a")).toEqual(viewBefore);
     expect(window.localStorage.getItem("xuegen.canvas.viewMode.page")).toBe("1");
     expect(window.localStorage.getItem("xuegen.canvas.viewMode.lesson")).toBeNull();
     expect(button().getAttribute("aria-pressed")).toBe("true");
@@ -5546,6 +5548,7 @@ describe("CanvasPage 查看模式", () => {
     expect(screen.queryByRole("button", { name: canvasStrings.askXuegen })).toBeNull();
     fireEvent.click(button());
     expect(canvas().hasAttribute("data-view-only")).toBe(false);
+    expect(savedView("a")).toEqual(viewBefore);
     expect(window.localStorage.getItem("xuegen.canvas.viewMode.page")).toBe("0");
     toggleView();
     expect(canvas().hasAttribute("data-view-only")).toBe(true);
@@ -5576,14 +5579,15 @@ describe("CanvasPage 查看模式", () => {
     body.appendChild(code);
     toggleView();
     const before = savedView("a");
-    const diagonal = wheelOn(world, { deltaX: 80, deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+    const diagonal = wheelOn(world, { deltaX: 60, deltaY: 80, clientX: 200, clientY: 200 }, 1000);
     expect(diagonal.defaultPrevented).toBe(true);
-    expect(savedView("a").x).toBe(before.x);
-    expect(savedView("a").y).toBeCloseTo(before.y - 60);
+    const after = savedView("a");
+    expect(after.x).toBe(before.x);
+    expect(after.y).toBeCloseTo(before.y - 80);
 
     const horizontal = wheelOn(world, { deltaX: 80, deltaY: 5, clientX: 200, clientY: 200 }, 2000);
     expect(horizontal.defaultPrevented).toBe(true);
-    expect(savedView("a").x).toBe(before.x);
+    expect(savedView("a")).toEqual(after);
 
     const beforePinch = savedView("a");
     const pinch = wheelOn(world, { deltaY: 20, ctrlKey: true, clientX: 200, clientY: 200 }, 3000);
@@ -5601,12 +5605,53 @@ describe("CanvasPage 查看模式", () => {
     expect(savedView("a").y).toBeCloseTo(beforeField.y - 60);
 
     const beforeCode = savedView("a");
-    const onCode = wheelOn(code, { deltaX: 80, deltaY: 0 }, 6000);
+    const onCode = wheelOn(code, { deltaX: 80, deltaY: 5 }, 6000);
     expect(onCode.defaultPrevented).toBe(false);
     expect(savedView("a")).toEqual(beforeCode);
-    const onBlank = wheelOn(world, { deltaX: 80, deltaY: 0 }, 7000);
+    const onBlank = wheelOn(world, { deltaX: 80, deltaY: 5 }, 7000);
     expect(onBlank.defaultPrevented).toBe(true);
     expect(savedView("a")).toEqual(beforeCode);
+    const vertical = wheelOn(world, { deltaX: 60, deltaY: 80 }, 8000);
+    expect(vertical.defaultPrevented).toBe(true);
+    expect(savedView("a").x).toBe(beforeCode.x);
+    expect(savedView("a").y).toBeCloseTo(beforeCode.y - 80);
+  });
+
+  it("开着时滑动归属 160ms 内不换对象：正文到长列表仍归画布，列表到正文画布不动", async () => {
+    docs.set("a", makeDoc("", [node("n1", { x: 0, y: 0, text: "甲" })]));
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByDisplayValue("甲");
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const list = document.createElement("div");
+    list.className = "bear-canvas-outline";
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { value: 800, configurable: true });
+    Object.defineProperty(list, "clientHeight", { value: 300, configurable: true });
+    const row = document.createElement("button");
+    list.appendChild(row);
+    canvas.appendChild(list);
+    toggleView();
+
+    const start = savedView("a");
+    const fromWorld = wheelOn(world, { deltaY: 60 }, 1000);
+    expect(fromWorld.defaultPrevented).toBe(true);
+    const afterWorld = savedView("a");
+    expect(afterWorld.y).toBeCloseTo(start.y - 60);
+
+    const ontoList = wheelOn(row, { deltaY: 60 }, 1100);
+    expect(ontoList.defaultPrevented).toBe(true);
+    const afterList = savedView("a");
+    expect(afterList.y).toBeCloseTo(afterWorld.y - 60);
+
+    const listAgain = wheelOn(row, { deltaY: 60 }, 1300);
+    expect(listAgain.defaultPrevented).toBe(false);
+    expect(savedView("a")).toEqual(afterList);
+
+    const ontoWorld = wheelOn(world, { deltaY: 60 }, 1400);
+    expect(ontoWorld.defaultPrevented).toBe(false);
+    expect(savedView("a")).toEqual(afterList);
   });
 
   it("开着时不能拖卡、拉线、双击新建、Delete 删除，点卡片和线不选中；空白处仍能四面移动", async () => {

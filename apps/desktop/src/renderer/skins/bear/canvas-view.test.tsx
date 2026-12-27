@@ -2068,23 +2068,23 @@ describe("CanvasView 查看模式", () => {
     expect(canvas.hasAttribute("data-view-only")).toBe(false);
   });
 
-  it("开着时滚轮只上下走，丢掉左右；捏合不缩放但要 preventDefault", async () => {
+  it("开着时竖的大只上下走，横的大空白不动；捏合不缩放但要 preventDefault", async () => {
     const { container } = renderCanvas(articleOf([1], 1));
     const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
     toggleView();
     const before = viewOfWorld(container);
-    const diagonal = wheelOn(world, { deltaX: 80, deltaY: 60, clientX: 200, clientY: 200 }, 1000);
+    const diagonal = wheelOn(world, { deltaX: 60, deltaY: 80, clientX: 200, clientY: 200 }, 1000);
     await flushPaint();
     expect(diagonal.defaultPrevented).toBe(true);
     const after = viewOfWorld(container);
     expect(after.x).toBe(before.x);
-    expect(after.y).toBeCloseTo(before.y - 60);
+    expect(after.y).toBeCloseTo(before.y - 80);
     expect(after.scale).toBe(before.scale);
 
     const horizontal = wheelOn(world, { deltaX: 80, deltaY: 5, clientX: 200, clientY: 200 }, 2000);
     await flushPaint();
     expect(horizontal.defaultPrevented).toBe(true);
-    expect(viewOfWorld(container).x).toBe(after.x);
+    expect(viewOfWorld(container)).toEqual(after);
 
     const beforeZoom = viewOfWorld(container);
     const pinch = wheelOn(world, { deltaX: 0, deltaY: 20, metaKey: true, clientX: 200, clientY: 200 }, 3000);
@@ -2124,15 +2124,22 @@ describe("CanvasView 查看模式", () => {
     expect(viewOfWorld(container).y).toBeCloseTo(beforeField.y - 60);
 
     const beforeCode = viewOfWorld(container);
-    const onCode = wheelOn(code, { deltaX: 80, deltaY: 0 }, 3000);
+    const onCode = wheelOn(code, { deltaX: 80, deltaY: 5 }, 3000);
     await flushPaint();
     expect(onCode.defaultPrevented).toBe(false);
     expect(viewOfWorld(container)).toEqual(beforeCode);
 
-    const onBlank = wheelOn(world, { deltaX: 80, deltaY: 0 }, 4000);
+    const onBlank = wheelOn(world, { deltaX: 80, deltaY: 5 }, 4000);
     await flushPaint();
     expect(onBlank.defaultPrevented).toBe(true);
     expect(viewOfWorld(container)).toEqual(beforeCode);
+
+    const beforeVertical = viewOfWorld(container);
+    const vertical = wheelOn(world, { deltaX: 60, deltaY: 80 }, 5000);
+    await flushPaint();
+    expect(vertical.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container).x).toBe(beforeVertical.x);
+    expect(viewOfWorld(container).y).toBeCloseTo(beforeVertical.y - 80);
   });
 
   it("开着时长目录浮层照旧滚自己，滚到头也不带动画布", async () => {
@@ -2156,6 +2163,89 @@ describe("CanvasView 查看模式", () => {
     const atEnd = wheelOn(row, { deltaX: 0, deltaY: 120 }, 2000);
     await flushPaint();
     expect(atEnd.defaultPrevented).toBe(false);
+    expect(viewOfWorld(container)).toEqual(before);
+  });
+
+  it("开着时滑动归属 160ms 内不换对象：正文到长目录仍归画布，目录到正文画布不动", async () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    const outline = document.createElement("div");
+    outline.className = "bear-canvas-outline";
+    outline.style.overflowY = "auto";
+    Object.defineProperty(outline, "scrollHeight", { value: 800, configurable: true });
+    Object.defineProperty(outline, "clientHeight", { value: 300, configurable: true });
+    const row = document.createElement("button");
+    outline.appendChild(row);
+    canvas.appendChild(outline);
+    toggleView();
+
+    const start = viewOfWorld(container);
+    const fromWorld = wheelOn(world, { deltaY: 60 }, 1000);
+    await flushPaint();
+    expect(fromWorld.defaultPrevented).toBe(true);
+    const afterWorld = viewOfWorld(container);
+    expect(afterWorld.y).toBeCloseTo(start.y - 60);
+
+    const ontoList = wheelOn(row, { deltaY: 60 }, 1100);
+    await flushPaint();
+    expect(ontoList.defaultPrevented).toBe(true);
+    const afterList = viewOfWorld(container);
+    expect(afterList.y).toBeCloseTo(afterWorld.y - 60);
+
+    const listAgain = wheelOn(row, { deltaY: 60 }, 1300);
+    await flushPaint();
+    expect(listAgain.defaultPrevented).toBe(false);
+    expect(viewOfWorld(container)).toEqual(afterList);
+
+    const ontoWorld = wheelOn(world, { deltaY: 60 }, 1400);
+    await flushPaint();
+    expect(ontoWorld.defaultPrevented).toBe(false);
+    expect(viewOfWorld(container)).toEqual(afterList);
+
+    const worldAgain = wheelOn(world, { deltaY: 60 }, 1600);
+    await flushPaint();
+    expect(worldAgain.defaultPrevented).toBe(true);
+    expect(viewOfWorld(container).y).toBeCloseTo(afterList.y - 60);
+  });
+
+  it("已下课的课：开查看去掉 data-end-bar，第 1 张卡屏幕位置不变；关掉也不变", async () => {
+    const ending: ChatMessage = { id: "u9", role: "user", markdown: "下课了", streaming: false, toolCalls: [] };
+    const article = articleOf([1], 1, {
+      layout: { opening: [], notes: [], failure: null, ending },
+    });
+    const { container } = renderCanvas(article);
+    measure({ "card:1": { w: 640, h: 300 } });
+    await flushPaint();
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const cardTop = (): number => {
+      const view = viewOfWorld(container);
+      const slot = container.querySelector<HTMLElement>('[data-node-slot="card:1"]')!;
+      const top = canvas.hasAttribute("data-end-bar") ? 40 : 0;
+      return top + view.y + Number.parseFloat(slot.style.top) * view.scale;
+    };
+    expect(canvas.hasAttribute("data-end-bar")).toBe(true);
+    const before = cardTop();
+    toggleView();
+    await flushPaint();
+    expect(canvas.hasAttribute("data-end-bar")).toBe(false);
+    expect(cardTop()).toBeCloseTo(before);
+    toggleView();
+    await flushPaint();
+    expect(canvas.hasAttribute("data-end-bar")).toBe(true);
+    expect(cardTop()).toBeCloseTo(before);
+  });
+
+  it("没下课的课开关查看，视野数值不变", async () => {
+    const { container } = renderCanvas(articleOf([1], 1));
+    measure({ "card:1": { w: 640, h: 300 } });
+    await flushPaint();
+    const before = viewOfWorld(container);
+    toggleView();
+    await flushPaint();
+    expect(viewOfWorld(container)).toEqual(before);
+    toggleView();
+    await flushPaint();
     expect(viewOfWorld(container)).toEqual(before);
   });
 

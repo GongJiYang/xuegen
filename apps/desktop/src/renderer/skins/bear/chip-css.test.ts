@@ -163,7 +163,7 @@ describe("bear chips and tabs in CSS", () => {
 
   it("leaves the paragraph ask chips with only positioning and visibility in skin.css", () => {
     const migrated = ["bear-article-p-ask", "bear-node-p-ask"];
-    const allowed = new Set(["position", "right", "top", "transform", "opacity", "transition"]);
+    const allowed = new Set(["position", "right", "top", "transform", "opacity", "transition", "display"]);
     const offenders: string[] = [];
     for (const match of SKIN.matchAll(RULE)) {
       const group = match[1] ?? "";

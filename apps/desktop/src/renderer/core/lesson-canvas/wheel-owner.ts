@@ -29,6 +29,13 @@ export function scrollOwner(
   return null;
 }
 
+export type OwnerFinder = (
+  target: Element,
+  root: Element,
+  deltaX: number,
+  deltaY: number,
+) => Element | null;
+
 export function wheelOwner(
   memory: WheelOwnerMemory,
   target: Element,
@@ -36,6 +43,7 @@ export function wheelOwner(
   deltaX: number,
   deltaY: number,
   timeStamp: number,
+  findOwner: OwnerFinder = scrollOwner,
 ): Element | null {
   const same =
     memory.time !== null &&
@@ -43,6 +51,6 @@ export function wheelOwner(
     (memory.owner === null || memory.owner.isConnected);
   memory.time = timeStamp;
   if (same) return memory.owner;
-  memory.owner = scrollOwner(target, root, deltaX, deltaY);
+  memory.owner = findOwner(target, root, deltaX, deltaY);
   return memory.owner;
 }

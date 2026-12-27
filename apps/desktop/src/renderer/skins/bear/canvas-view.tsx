@@ -56,6 +56,7 @@ export function CanvasView({
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
   const { viewportRef, attachViewport, attachWorld } = useCanvasAttach(live);
   const hasCanvas = article.view !== null && article.view.current !== null;
+  const ending = article.layout.ending;
   const { open: outlineOpen, toggle: toggleOutline, close: closeOutline } = useOutlineOpen();
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   const { viewOnly, toggleView } = useLessonViewMode({
@@ -64,6 +65,8 @@ export function CanvasView({
     setSelectedLink,
     closeOutline,
     elementRef: viewportRef,
+    hasEnding: ending !== null,
+    live,
   });
   const firstCard = article.view?.cards[0];
   const lessonKey =
@@ -74,7 +77,6 @@ export function CanvasView({
     closeOutline();
   }, [lessonKey, closeOutline]);
   const composerBox = useCanvasComposerBox(viewportRef);
-  const ending = article.layout.ending;
   const endBar = useCanvasEndBar(ending?.id ?? null, ending !== null && !viewOnly);
   const [endOverlay, setEndOverlay] = useState<HTMLDivElement | null>(null);
   const waiting = ask === null ? null : waitingAsk(ask.messages);
@@ -213,7 +215,7 @@ export function CanvasView({
         ref={attachViewport}
         tabIndex={-1}
         data-view-only={viewOnly ? "" : undefined}
-        data-end-bar={ending !== null ? "" : undefined}
+        data-end-bar={ending !== null && !viewOnly ? "" : undefined}
         onPointerDown={pointer.onPointerDown}
         onPointerMove={pointer.onPointerMove}
         onPointerUp={pointer.onPointerUp}
