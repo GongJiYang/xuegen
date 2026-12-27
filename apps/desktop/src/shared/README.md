@@ -10,6 +10,7 @@
 - `isHostToAgentMessage()`：渲染进程 → 主进程请求的运行时类型守卫。
 - `DesktopSettings` / `DEFAULT_DESKTOP_SETTINGS` / `isDesktopSettings()` / `normalizeDesktopSettings()`：界面设置的类型、默认值与校验（主进程与渲染进程共用），含 `bodyFont`、`disabledSkills`、`courseStartedOn`。
 - `CommandInfo`：`/` 菜单的技能条目。
+- `lesson-asked.ts`：会话自定义条目 `xuegen.lesson-asked` 的类型名常量与读取函数 `lessonAskedFrom()`（数据为 `{ entryId, cardN }`，坏数据返回 `null`）。
 - `assertNever()`：联合类型穷尽检查。
 - `busy-sessions.ts`：`busy-sessions` 事件（会话池里正在回答的会话文件列表，`{ sessionFiles }`）的类型与 `isBusySessionsEvent()` 守卫（#178）。
 - `session-trash.ts`：会话回收站的请求与返回类型（`sessions.trash` / `trashList` / `restore`）与 `isSessionTrashRequest()` 守卫（#175）。

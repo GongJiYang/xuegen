@@ -36,7 +36,6 @@ function articleOf(open: ArticleState["stack"]["open"]): ArticleState {
       fixedCount: () => 0,
     },
     stack: { panes: [], open, close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set() },
-    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     focusN: null,

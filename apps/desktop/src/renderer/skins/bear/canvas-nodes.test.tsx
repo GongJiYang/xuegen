@@ -83,7 +83,6 @@ function articleOf(overrides: Partial<ArticleState> = {}): ArticleState {
     asks: asksOf(),
     reviews: reviewsOf(),
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set<string>() },
-    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     focusN: null,

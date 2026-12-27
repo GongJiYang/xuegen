@@ -18,6 +18,8 @@ import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
 import { askAnswerText } from "./ask.js";
+import { readAskedCardN } from "../lesson-article/asked-card.js";
+import { articleStrings } from "../lesson-article/strings.js";
 import { useTrackPendingAsk } from "./pending-asks.js";
 import { useAskNotify } from "./use-ask-notify.js";
 import type { AskOption } from "../../../shared/ask.js";
@@ -181,16 +183,20 @@ export function useChat(
     // The user's own words, not the wire text: `stop` hands this back to the
     // composer, which must not show the style prefix or a refresh note.
     // Text the UI sends for the user (开课 and other marked actions) is not theirs to edit.
-    const own = splitActionMarker(trimmed).action === null ? trimmed : null;
+    const action = splitActionMarker(trimmed).action;
+    const own = action === null ? trimmed : null;
     if (streamingRef.current) queuedSentRef.current = [...queuedSentRef.current, own];
     // A staged preface rides in front of this message, then belongs to no one.
     const pre = prefaceRef.current;
     if (pre !== null) setPreface(null);
     const body = composeOutgoing(trimmed, takeNote(), pre);
+    const cardN =
+      action === null && trimmed !== articleStrings.nextPrompt ? readAskedCardN() : null;
     client.send({
       type: "prompt",
       text: body,
       sessionId: sessionIdRef.current,
+      ...(cardN !== null ? { cardN } : {}),
     });
   }, [setPreface]);
 
@@ -278,6 +284,7 @@ export function useChat(
           type: "prompt",
           text: lastUser.markdown,
           sessionId: sessionIdRef.current,
+          ...(lastUser.askedCardN !== undefined ? { cardN: lastUser.askedCardN } : {}),
         });
     };
     return {

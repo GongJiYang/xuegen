@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { withActionMarker } from "../chat/action-marker.js";
 import { AskContext } from "../chat/ask-context.js";
+import { readAskedCardN } from "./asked-card.js";
 import { useArticle } from "./use-article.js";
 
 const h = vi.hoisted(() => ({ requestExercise: vi.fn(), requestLessonCall: vi.fn() }));
@@ -36,6 +37,10 @@ function makeWrapper(send: ReturnType<typeof vi.fn>) {
 beforeEach(() => {
   h.requestLessonCall.mockReset();
   h.requestLessonCall.mockReturnValue(new Promise(() => undefined));
+});
+
+afterEach(() => {
+  cleanup();
 });
 
 describe("useArticle — 当前卡、下一张与回看", () => {
@@ -287,46 +292,53 @@ describe("useArticle — 预先多写一张", () => {
 });
 
 describe("useArticle — 页边问答挂到提问时正在读的卡", () => {
-  const user = (id: string, markdown: string): ChatMessage => ({
+  const user = (id: string, markdown: string, askedCardN?: number): ChatMessage => ({
     id,
     role: "user",
     markdown,
     streaming: false,
     toolCalls: [],
+    ...(askedCardN !== undefined ? { askedCardN } : {}),
   });
 
   it("当前看 1 时来消息记 1，翻到 2 后再来记 2", () => {
     const send = vi.fn();
     const { result, rerender } = renderHook(
-      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { prefetch: false }),
       { initialProps: { messages: messagesOf(1, 2) }, wrapper: makeWrapper(send) },
     );
     act(() => result.current.show(1));
-    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？")] });
+    expect(readAskedCardN()).toBe(1);
+    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？", 1)] });
     expect(result.current.view?.current?.card.n).toBe(1);
-    expect(result.current.readAt.get("u1")).toBe(1);
+    expect(result.current.layout.notes.map((note) => note.cardN)).toEqual([1]);
     act(() => result.current.next());
     expect(result.current.view?.current?.card.n).toBe(2);
-    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？"), user("u2", "然后呢？")] });
-    expect(result.current.readAt.get("u2")).toBe(2);
+    expect(readAskedCardN()).toBe(2);
+    rerender({
+      messages: [...messagesOf(1, 2), user("u1", "为什么？", 1), user("u2", "然后呢？", 2)],
+    });
+    expect(result.current.layout.notes.map((note) => note.cardN)).toEqual([1, 2]);
   });
 
   it("focus(1) 后来一条用户消息记到 1（即使当前显示到 2），新卡显示后 focusN 回到 null", () => {
     const send = vi.fn();
     const { result, rerender } = renderHook(
-      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { prefetch: false }),
       { initialProps: { messages: messagesOf(1, 2) }, wrapper: makeWrapper(send) },
     );
     expect(result.current.view?.current?.card.n).toBe(2);
     act(() => result.current.focus(1));
     expect(result.current.focusN).toBe(1);
-    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？")] });
+    expect(readAskedCardN()).toBe(1);
+    rerender({ messages: [...messagesOf(1, 2), user("u1", "为什么？", 1)] });
     expect(result.current.view?.current?.card.n).toBe(2);
-    expect(result.current.readAt.get("u1")).toBe(1);
+    expect(result.current.layout.notes.map((note) => note.cardN)).toEqual([1]);
     act(() => result.current.next());
     rerender({ messages: messagesOf(1, 2, 3) });
     expect(result.current.view?.current?.card.n).toBe(3);
     expect(result.current.focusN).toBeNull();
+    expect(readAskedCardN()).toBe(3);
   });
 
   it("focus(n) 前后 view 是同一个引用", () => {
@@ -355,27 +367,62 @@ describe("useArticle — 页边问答挂到提问时正在读的卡", () => {
     expect(result.current.focusN).toBeNull();
   });
 
-  it("切会话后旧消息和切过来时已有的消息都不在 map 里", () => {
-    const sessionA: ChatMessage[] = [...messagesOf(1), user("u1", "为什么？")];
+  it("切会话后旧消息和切过来时已有的消息都不带旧位置", () => {
+    const sessionA: ChatMessage[] = [...messagesOf(1), user("u1", "为什么？", 1)];
     const sessionB: ChatMessage[] = [
       { id: "b1", role: "assistant", markdown: "", streaming: false, toolCalls: [call(1), call(2)] },
       user("b2", "旧问题"),
     ];
     const { result, rerender } = renderHook(
-      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages),
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { prefetch: false }),
       { initialProps: { messages: sessionA }, wrapper: makeWrapper(vi.fn()) },
     );
     act(() => result.current.show(1));
-    rerender({ messages: [...sessionA, user("u1b", "再问")] });
-    expect(result.current.readAt.get("u1b")).toBe(1);
+    rerender({ messages: [...sessionA, user("u1b", "再问", 1)] });
+    expect(result.current.layout.notes.find((note) => note.key === "u1b")?.cardN).toBe(1);
     rerender({ messages: sessionA });
-    expect(result.current.readAt.get("u1b")).toBe(1);
+    expect(result.current.layout.notes.find((note) => note.key === "u1")?.cardN).toBe(1);
     rerender({ messages: sessionB });
-    expect(result.current.readAt.has("u1b")).toBe(false);
-    expect(result.current.readAt.has("b2")).toBe(false);
-    rerender({ messages: [...sessionB, user("b3", "新问题")] });
-    expect(result.current.readAt.has("b2")).toBe(false);
-    expect(result.current.readAt.get("b3")).toBe(2);
+    expect(readAskedCardN()).toBe(2);
+    expect(result.current.layout.notes.map((note) => [note.key, note.cardN])).toEqual([["b2", 1]]);
+    rerender({ messages: [...sessionB, user("b3", "新问题", 2)] });
+    expect(result.current.layout.notes.map((note) => [note.key, note.cardN])).toEqual([
+      ["b2", 1],
+      ["b3", 2],
+    ]);
+  });
+
+  it("画布挂上时消息已经在、都没存过位置，4 节三条提问不全堆到第 4 节", () => {
+    const messages: ChatMessage[] = [
+      ...messagesOf(1, 2),
+      user("q1", "第一问"),
+      { id: "a2", role: "assistant", markdown: "", streaming: false, toolCalls: [call(3)] },
+      user("q2", "第二问"),
+      { id: "a3", role: "assistant", markdown: "", streaming: false, toolCalls: [call(4)] },
+      user("q3", "第三问"),
+    ];
+    const { result } = renderHook(
+      () => useArticle(messages, { prefetch: false }),
+      { wrapper: makeWrapper(vi.fn()) },
+    );
+    expect(result.current.view?.current?.card.n).toBe(4);
+    expect(result.current.layout.notes.map((note) => note.cardN)).toEqual([1, 2, 3]);
+  });
+
+  it("没有讲解卡时发布为空，有卡时发布正在看的节，卸载后清空", () => {
+    const empty = renderHook(() => useArticle([], { prefetch: false }), {
+      wrapper: makeWrapper(vi.fn()),
+    });
+    expect(readAskedCardN()).toBeNull();
+    empty.unmount();
+    const lesson = renderHook(() => useArticle(messagesOf(1, 2, 3), { prefetch: false }), {
+      wrapper: makeWrapper(vi.fn()),
+    });
+    expect(readAskedCardN()).toBe(3);
+    act(() => lesson.result.current.show(1));
+    expect(readAskedCardN()).toBe(1);
+    lesson.unmount();
+    expect(readAskedCardN()).toBeNull();
   });
 });
 

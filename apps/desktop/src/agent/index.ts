@@ -122,6 +122,7 @@ class AgentHost {
   }
 
   private handleEvent(entry: Entry, event: AgentSessionEvent): void {
+    entry.asked.handleEvent(entry.session, event);
     this.runLog.onEvent(event, runContextOf(entry.session, entry.role));
     const mapped = mapPiEvent(entry.mapperState, event, this.nextId);
     entry.mapperState = mapped.state;
@@ -150,6 +151,7 @@ class AgentHost {
         const entry = this.pool.active;
         if (entry) entry.history = { ...entry.history, messages };
       },
+      asked: this.pool.active?.asked ?? null,
     });
   }
 

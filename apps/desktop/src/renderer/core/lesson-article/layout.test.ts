@@ -24,8 +24,15 @@ function cardMessage(id: string, n: number, markdown = ""): ChatMessage {
   return assistant(id, markdown, { toolCalls: [call(n)] });
 }
 
-function user(id: string, markdown: string): ChatMessage {
-  return { id, role: "user", markdown, streaming: false, toolCalls: [] };
+function user(id: string, markdown: string, askedCardN?: number): ChatMessage {
+  return {
+    id,
+    role: "user",
+    markdown,
+    streaming: false,
+    toolCalls: [],
+    ...(askedCardN !== undefined ? { askedCardN } : {}),
+  };
 }
 
 describe("articleLayout — 消息分拣", () => {
@@ -61,7 +68,7 @@ describe("articleLayout — 消息分拣", () => {
     expect(articleLayout(messages, "下一张").notes).toEqual([]);
   });
 
-  it("一问一答成 note，没有 readAt 时兜底为最大卡减一", () => {
+  it("一问一答成 note，没有 askedCardN 时兜底为最大卡减一", () => {
     const messages = [
       cardMessage("a1", 1),
       assistant("a2", "", { toolCalls: [call(2)] }),
@@ -110,31 +117,42 @@ describe("articleLayout — 消息分拣", () => {
   it("两问两答各挂在当时读的卡上", () => {
     const messages = [
       cardMessage("a1", 1),
-      user("u1", "第一问"),
+      user("u1", "第一问", 1),
       assistant("a2", "第一答"),
       cardMessage("a3", 2),
-      user("u2", "第二问"),
+      user("u2", "第二问", 2),
       assistant("a4", "第二答"),
     ];
-    const readAt = new Map<string, number>([["u2", 2]]);
-    expect(articleLayout(messages, "下一张", readAt).notes).toEqual([
+    expect(articleLayout(messages, "下一张").notes).toEqual([
       { key: "u1", cardN: 1, question: "第一问", answer: "第一答", streaming: false },
       { key: "u2", cardN: 2, question: "第二问", answer: "第二答", streaming: false },
     ]);
   });
 
-  it("有 readAt 时按它，不用兜底", () => {
+  it("有 askedCardN 时按它，不用兜底", () => {
     const messages = [
       cardMessage("a1", 1),
       cardMessage("a2", 2),
-      user("u1", "为什么？"),
+      user("u1", "为什么？", 2),
       assistant("a3", "因为。"),
     ];
-    const layout = articleLayout(messages, "下一张", new Map([["u1", 2]]));
+    const layout = articleLayout(messages, "下一张");
     expect(layout.notes[0]?.cardN).toBe(2);
   });
 
-  it("没有 readAt 时兜底减一", () => {
+  it("askedCardN 这一节的卡不存在时用兜底，提问还在", () => {
+    const messages = [
+      cardMessage("a1", 1),
+      cardMessage("a2", 2),
+      user("u1", "为什么？", 9),
+      assistant("a3", "因为。"),
+    ];
+    expect(articleLayout(messages, "下一张").notes).toEqual([
+      { key: "u1", cardN: 1, question: "为什么？", answer: "因为。", streaming: false },
+    ]);
+  });
+
+  it("没有 askedCardN 时兜底减一", () => {
     const messages = [
       cardMessage("a1", 1),
       cardMessage("a2", 2),
@@ -193,6 +211,17 @@ describe("articleLayout — 消息分拣", () => {
   it("只有第一张卡之前的 close-finish 不算 ending", () => {
     const messages = [user("u0", "下课\n⟦xuegen:close-finish⟧"), cardMessage("a1", 1)];
     expect(articleLayout(messages, "下一张").ending).toBeNull();
+  });
+
+  it("换一张课、课次编号不连续或空会话时也能按 askedCardN 分节、不报错", () => {
+    const messages = [
+      cardMessage("a1", 4),
+      cardMessage("a2", 7),
+      user("u1", "为什么？", 4),
+      assistant("a3", "因为。"),
+    ];
+    expect(articleLayout(messages, "下一张").notes[0]?.cardN).toBe(4);
+    expect(articleLayout([], "下一张").notes).toEqual([]);
   });
 });
 

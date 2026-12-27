@@ -1,0 +1,86 @@
+import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { LESSON_ASKED_CUSTOM_TYPE } from "../shared/lesson-asked.js";
+
+export interface AskedCardTicket {
+  readonly id: number;
+  readonly cardN: number | undefined;
+}
+
+export interface AskedCardSession {
+  readonly sessionManager: {
+    getBranch(): readonly unknown[];
+    appendCustomEntry(customType: string, data?: unknown): string;
+  };
+}
+
+interface PendingAsked {
+  cardN: number | undefined;
+}
+
+function lastUserEntryId(entries: readonly unknown[]): string | null {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index] as
+      | { type?: unknown; id?: unknown; message?: { role?: unknown } | null }
+      | null
+      | undefined;
+    if (!entry || entry.type !== "message" || entry.message?.role !== "user") continue;
+    if (typeof entry.id === "string" && entry.id !== "") return entry.id;
+  }
+  return null;
+}
+
+export class AskedCardRecorder {
+  private nextTicketId = 0;
+  private queue: AskedCardTicket[] = [];
+  private pending: PendingAsked | null = null;
+
+  enqueue(cardN: number | undefined): AskedCardTicket {
+    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), cardN };
+    this.queue.push(ticket);
+    return ticket;
+  }
+
+  drop(ticket: AskedCardTicket): void {
+    const index = this.queue.findIndex((item) => item.id === ticket.id);
+    if (index !== -1) this.queue.splice(index, 1);
+  }
+
+  removeLast(count: number): void {
+    if (count <= 0) return;
+    this.queue.splice(Math.max(0, this.queue.length - count), count);
+  }
+
+  queuedCardNs(): Array<number | undefined> {
+    return this.queue.map((item) => item.cardN);
+  }
+
+  handleEvent(session: AskedCardSession, event: AgentSessionEvent): void {
+    this.writePending(session);
+    if (event.type !== "message_end" || event.message.role !== "user") return;
+    const ticket = this.queue.shift();
+    this.pending = ticket === undefined ? null : { cardN: ticket.cardN };
+  }
+
+  private writePending(session: AskedCardSession): void {
+    const pending = this.pending;
+    if (pending === null) return;
+    this.pending = null;
+    if (pending.cardN === undefined) return;
+    try {
+      const entryId = lastUserEntryId(session.sessionManager.getBranch());
+      if (entryId === null) return;
+      session.sessionManager.appendCustomEntry(LESSON_ASKED_CUSTOM_TYPE, {
+        entryId,
+        cardN: pending.cardN,
+      });
+    } catch (error) {
+      console.error(
+        `[lesson-asked] 提问位置写入失败：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+}
+
+export function createAskedCardRecorder(): AskedCardRecorder {
+  return new AskedCardRecorder();
+}

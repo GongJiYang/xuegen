@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { AgentToHostMessage, ChatMessage } from "../shared/protocol.js";
+import { AskedCardRecorder } from "./asked-card.js";
 import { STALE_REQUEST_ERROR, withSessionId } from "./session-request.js";
 import { runSessionRequest, type TurnDeps, type TurnSession } from "./turn.js";
 
@@ -23,6 +24,7 @@ interface Harness {
     getUserMessagesForForking: ReturnType<typeof vi.fn>;
   };
   removed: ReturnType<typeof vi.fn>;
+  asked: AskedCardRecorder;
   refreshed: () => number;
   emitted: () => number;
 }
@@ -47,6 +49,7 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
   const posted: AgentToHostMessage[] = [];
   const appended: ChatMessage[] = [];
   const removed = vi.fn((count: number) => queuedIds(count));
+  const asked = new AskedCardRecorder();
   let refreshes = 0;
   let emissions = 0;
   const deps: TurnDeps = {
@@ -57,6 +60,7 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     nextId: (prefix) => `${prefix}-1`,
     appendUserMessage: (message) => appended.push(message),
     removeLastUserMessages: removed,
+    asked,
     refreshHistory: () => {
       refreshes += 1;
     },
@@ -69,6 +73,7 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     posted,
     appended,
     removed,
+    asked,
     session,
     refreshed: () => refreshes,
     emitted: () => emissions,
@@ -151,7 +156,10 @@ describe("runSessionRequest: current or unaddressed requests", () => {
   it("sends a follow-up prompt while the session is busy", async () => {
     const h = harness({ isStreaming: true });
     await runSessionRequest(h.deps, { type: "prompt", text: "接着讲", sessionId: "S1" });
-    expect(h.session.prompt).toHaveBeenCalledWith("接着讲", { streamingBehavior: "followUp" });
+    expect(h.session.prompt).toHaveBeenCalledWith(
+      "接着讲",
+      expect.objectContaining({ streamingBehavior: "followUp", preflightResult: expect.any(Function) }),
+    );
   });
 
   it("ignores blank text instead of starting an empty turn", async () => {
@@ -253,6 +261,35 @@ describe("runSessionRequest: retract returns the last question", () => {
     expect(eventsOfType(h.posted, "retracted")).toEqual([
       expect.objectContaining({ text: "原文" }),
     ]);
+  });
+});
+
+describe("runSessionRequest: asked card wiring", () => {
+  it("posts and caches the user message with askedCardN, and omits it without cardN", async () => {
+    const h = harness();
+    await runSessionRequest(h.deps, { type: "prompt", text: "为什么？", cardN: 2 });
+    const ended = eventsOfType(h.posted, "message-end")[0]?.message;
+    expect(ended?.askedCardN).toBe(2);
+    expect(h.appended[0]?.askedCardN).toBe(2);
+    await runSessionRequest(h.deps, { type: "prompt", text: "再问" });
+    expect(h.appended[1]).not.toHaveProperty("askedCardN");
+  });
+
+  it("drops the queued slot when a prompt fails", async () => {
+    const h = harness();
+    h.session.prompt.mockRejectedValueOnce(new Error("模型不可用"));
+    await runSessionRequest(h.deps, { type: "prompt", text: "为什么？", cardN: 1 });
+    expect(h.asked.queuedCardNs()).toEqual([]);
+  });
+
+  it("removes the same number of queued slots from the tail when stopping clears the Pi queue", async () => {
+    const h = harness({ isStreaming: true });
+    h.asked.enqueue(1);
+    h.asked.enqueue(3);
+    h.asked.enqueue(2);
+    h.session.clearQueue.mockReturnValueOnce({ steering: [], followUp: ["B", "C"] });
+    await runSessionRequest(h.deps, { type: "abort" });
+    expect(h.asked.queuedCardNs()).toEqual([1]);
   });
 });
 

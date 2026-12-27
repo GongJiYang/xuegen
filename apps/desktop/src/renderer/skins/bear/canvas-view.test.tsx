@@ -255,7 +255,6 @@ function articleOf(
     asks: asksOf(),
     reviews: reviewsOf(),
     stack: { panes: [], open: vi.fn(), close: vi.fn(), closeAll: vi.fn(), activeLinks: new Set() },
-    readAt: new Map(),
     next: vi.fn(),
     show: vi.fn(),
     focusN: null,
@@ -1527,7 +1526,7 @@ describe("CanvasView 正在看第几节跟着画面走 (#619)", () => {
     expect(container.querySelector("[data-hint]")?.getAttribute("data-hint")).toBe(canvasStrings.notePin(1));
     const asked: ChatMessage[] = [
       ...messages,
-      { id: "u1", role: "user", markdown: "这里没懂", streaming: false, toolCalls: [] },
+      { id: "u1", role: "user", markdown: "这里没懂", streaming: false, toolCalls: [], askedCardN: 1 },
     ];
     rerender(<Live messages={asked} />);
     expect((latest as ArticleState | null)?.layout.notes[0]?.cardN).toBe(1);
