@@ -17,6 +17,7 @@
 
 import type { FilesystemPathEntry, SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import type { SessionRole } from "../../shared/protocol.js";
+import { ANKI_ENDPOINT } from "../../shared/anki-url.js";
 import { within } from "../guard/path.js";
 import {
   deniedReadPaths,
@@ -122,7 +123,7 @@ export function sandboxConfigFor(
   role: SessionRole,
   roots: Roots,
   canon: CanonFn,
-  options?: { readOnly?: boolean },
+  options?: { readOnly?: boolean; ankiEndpoint?: string },
 ): SandboxRuntimeConfig {
   const rules = rulePaths(roots, canon);
   const pick = (keys: readonly (keyof RulePaths)[]): string[] => keys.flatMap((key) => rules[key]);
@@ -133,9 +134,10 @@ export function sandboxConfigFor(
       ? [roots.workspace, ...rules.tmp]
       : [roots.workspace, ...rules.tmp, ...pick(ANY_SESSION_WRITE), ...pick(ROLE_WRITE[role.kind])]
   ).filter((root) => withoutVault(root, roots.vault));
+  const ankiHost = new URL(options?.ankiEndpoint ?? ANKI_ENDPOINT).host;
   return {
     network: {
-      allowedDomains: ["127.0.0.1:8765", "arxiv.org", "export.arxiv.org"],
+      allowedDomains: [ankiHost, "arxiv.org", "export.arxiv.org"],
       deniedDomains: [],
     },
     filesystem: {

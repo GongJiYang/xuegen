@@ -277,6 +277,31 @@ describe("sandboxConfigFor — 原料剪藏刻意不开（清单粒度做不到�
   });
 });
 
+describe("sandboxConfigFor — XUEGEN_ANKI_URL 指定的假 Anki", () => {
+  const ALL_ROLES: readonly { name: string; role: SessionRole }[] = [
+    ...ROLES,
+    { name: "domain", role: { kind: "domain", subject: "programming-paradigms" } },
+  ];
+
+  it("没给地址时清单和默认一样", () => {
+    for (const { name, role } of ALL_ROLES) {
+      const config = sandboxConfigFor(role, roots, canon);
+      expect(config.network.allowedDomains, name).toEqual(ALLOWED_DOMAINS);
+    }
+  });
+
+  for (const endpoint of ["http://127.0.0.1:19876", "http://localhost:19876"]) {
+    const host = new URL(endpoint).host;
+    it(`给了 ${endpoint} 时每个角色的清单都有 ${host}、没有 127.0.0.1:8765`, () => {
+      for (const { name, role } of ALL_ROLES) {
+        const config = sandboxConfigFor(role, roots, canon, { ankiEndpoint: endpoint });
+        expect(config.network.allowedDomains, name).toEqual([host, "arxiv.org", "export.arxiv.org"]);
+        expect(config.network.allowedDomains, name).not.toContain("127.0.0.1:8765");
+      }
+    });
+  }
+});
+
 describe("sandboxConfigFor — 路径里的 glob 字符", () => {
   it("库根是 /v[1]/库* 时条目仍是字面路径，[ 与 * 原样保留", () => {
     const globVault = "/v[1]/库*";

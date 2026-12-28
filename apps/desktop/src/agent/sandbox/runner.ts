@@ -13,6 +13,7 @@
 
 import { mkdirSync } from "node:fs";
 import type { SessionRole } from "../../shared/protocol.js";
+import { ankiEndpoint } from "../../shared/anki-url.js";
 import { rulePaths, type CanonFn, type Roots, type RulePaths } from "../guard/vault-paths.js";
 import { withoutSecrets, secretEnvNames } from "../secret-env.js";
 import { sandboxConfigFor } from "./config.js";
@@ -103,7 +104,10 @@ export async function createSandboxRunner(roots: Roots, canon: CanonFn): Promise
       // Xuegen ships on macOS only today; elsewhere the command runs as-is and
       // the guard's text-level bash checks are the whole protection.
       if (process.platform !== "darwin") return safe;
-      const config = sandboxConfigFor(role, roots, canon, options);
+      const config = sandboxConfigFor(role, roots, canon, {
+        ...(options ?? {}),
+        ankiEndpoint: ankiEndpoint(process.env),
+      });
       // Every wrap, not just the first: macOS clears /tmp, so a directory made
       // at start-up can vanish during a long session. mkdir -p is cheap when it exists.
       ensureSandboxTmpDir(process.env);
