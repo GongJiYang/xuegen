@@ -13,8 +13,10 @@
 | `material-split-request.ts` | 渲染进程发 `material-split` 请求并等 `material-split-reply`（带超时）。 |
 | `stack.ts` | 叠放纯函数：重叠 ≥ 较小卡 30% 连成一摞、顶卡、摊开排布（向右 24px、一行最多 4 张、避开别的卡整块下移）、小胶囊缩放补偿。 |
 | `teach-view.ts` | 画布讲课纯函数：读讲解卡、按资料 + 小节找已有卡片与进度、卡片元数据（是否最新、是否讲完、页码）、骨架卡摆位。 |
-| `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen.plugins` 用 `canvasPluginOn` 算四个结果并 `useMemo`，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时返回 `true`。 |
+| `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen.plugins` 和是不是科目画布（`home`）用 `canvasPluginOn` 算五个结果并 `useMemo`，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时课程进度为 `false`、其余四个为 `true`。 |
 | `plugins-strings.ts` | 画布插件面板的全部文案：按钮、标题、说明、只用画布、恢复默认、自动连线被流程与设定关着的说明。 |
+| `course-line.ts` | 课程进度那一行的纯函数：从 `subject.outline` 和 `course.today` 去掉停用 / 没有排期的课，选默认或用户选过的课程与课次，给出 `next` / `done` / `all-done`、日期说法（学了一半 / 今天 / 排在 MM-DD / 空）、主题与换一节的课程菜单（没学的 / 学过的分组，按日期再按 id，用 `compareText`）。 |
+| `use-course-line.ts` | 课程进度取数：按科目和插件开关取 `subject.outline` 与 `course.today`，关着或没科目不发请求，刷新时保留旧的一行，失败给错误状态和 `reload`，记住用户选的课程 / 课次并在那节学完或不在排期里时回到默认。 |
 | `teach-store.ts` | 画布讲课请求的模块级小 store：按画布 + 资料 + 小节记 pending / 骨架阶段 / 错误 / 最近回复，卸载不丢；回复到达后按 `ahead` 自动发 `prepare`（不看 `canLink`）；`setTeachAhead` 可同步当前画布的 `ahead`，`canLink` 回调决定回复后要不要发连线。 |
 | `tidy.ts` | 整理纯函数：只推开有重叠的卡，没叠的不动，被推的卡之间和与没动的卡之间留 16px，确定且一定结束。 |
 | `card-push.ts` | 转出 `shared/canvas-card-push.ts` 的推卡纯函数：同列（左边线 ± 8px）里下面、没被拖过、会被压到的讲解卡 / 回答卡 / 笔记 / 链接依次往下推并保持原间距；临时高度变化只算界面位移。 |

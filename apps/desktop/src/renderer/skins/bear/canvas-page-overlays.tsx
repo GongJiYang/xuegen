@@ -138,6 +138,7 @@ export function CanvasPageOverlays({
         setFileInput={material.setFileInput}
         onFileInputChange={material.onFileInputChange}
         plugins={doc.xuegen.plugins}
+        subject={doc.xuegen.subject}
         apply={store.apply}
         viewOnly={viewOnly}
         onToggleView={onToggleView}

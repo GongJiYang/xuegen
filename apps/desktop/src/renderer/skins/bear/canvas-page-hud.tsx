@@ -24,6 +24,7 @@ export function CanvasPageHud({
   setFileInput,
   onFileInputChange,
   plugins,
+  subject,
   apply,
   viewOnly = false,
   onToggleView,
@@ -46,6 +47,7 @@ export function CanvasPageHud({
   setFileInput: (element: HTMLInputElement | null) => void;
   onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
   plugins?: CanvasPluginChoices | undefined;
+  subject?: string | null | undefined;
   apply: (patch: CanvasPatch) => void;
   viewOnly?: boolean | undefined;
   onToggleView: () => void;
@@ -74,7 +76,7 @@ export function CanvasPageHud({
                 onFromShelf={onFromShelf}
                 onPasteUrl={onPasteUrl}
               />
-              <CanvasPluginsMenu choices={plugins} apply={apply} />
+              <CanvasPluginsMenu choices={plugins} subject={subject} apply={apply} />
             </>
           )
         }

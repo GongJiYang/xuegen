@@ -5206,7 +5206,22 @@ describe("CanvasPage 画布插件", () => {
     expect(container.querySelector(".bear-node[data-selected]")).not.toBeNull();
   });
 
-  it("只用画布四个全关；恢复默认清掉自己的选择；Esc 关面板焦点回按钮不影响选中", async () => {
+  it("画布页把科目和 home 传给插件：科目的科目画布有课程进度且默认开，自己建的没有", async () => {
+    const base = makeDoc("", []);
+    docs.set("a", { ...base, xuegen: { ...base.xuegen, subject: "discrete-math", home: true } });
+    const first = renderPage("a");
+    await screen.findByText(canvasStrings.emptyTitle);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    expect(screen.getByRole("switch", { name: "课程进度" }).getAttribute("aria-checked")).toBe("true");
+    first.unmount();
+    docs.set("b", makeDoc("自己建的", []));
+    renderPage("b");
+    await screen.findByText(canvasStrings.emptyTitle);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    expect(screen.queryByRole("switch", { name: "课程进度" })).toBeNull();
+  });
+
+  it("只用画布五个全关；恢复默认清掉自己的选择；Esc 关面板焦点回按钮不影响选中", async () => {
     docs.set("a", withPlugins(makeDoc("", [lessonCard("c1", "卡一")]), { teach: false }));
     const { container } = renderPage("a");
     await screen.findByText("卡一");
@@ -5216,6 +5231,7 @@ describe("CanvasPage 画布插件", () => {
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.onlyCanvas }));
     await waitFor(() => expect(docs.get("a")?.xuegen.plugins).toEqual({
+      course: false,
       teach: false,
       ask: false,
       link: false,

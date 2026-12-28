@@ -50,7 +50,7 @@ function CanvasPageBody({
 
   if (store.status === "ready" && store.doc !== null) {
     return (
-      <CanvasPluginsProvider plugins={store.doc.xuegen.plugins}>
+      <CanvasPluginsProvider plugins={store.doc.xuegen.plugins} home={store.doc.xuegen.home === true}>
         <CanvasPageCanvas
           canvasId={canvasId}
           doc={store.doc}
