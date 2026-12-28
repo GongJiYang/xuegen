@@ -9,7 +9,7 @@
  */
 
 import { realpathSync, statSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 
 /** True for an existing `.jsonl` file physically inside `<home>/sessions`. */
 export function isOwnSessionFile(home: string, file: string): boolean {
@@ -21,6 +21,47 @@ export function isOwnSessionFile(home: string, file: string): boolean {
     return statSync(full).isFile();
   } catch {
     // Missing root, missing file, or a broken link: never a valid transcript.
+    return false;
+  }
+}
+
+function canonicalPath(path: string): string {
+  const absolute = resolve(path);
+  try {
+    return realpathSync(absolute);
+  } catch {
+    return canonicalMissing(absolute);
+  }
+}
+
+function canonicalMissing(absolute: string): string {
+  let current = absolute;
+  const tail: string[] = [];
+  while (true) {
+    const parent = dirname(current);
+    if (parent === current) return absolute;
+    tail.unshift(basename(current));
+    current = parent;
+    try {
+      return join(realpathSync(current), ...tail);
+    } catch {
+      continue;
+    }
+  }
+}
+
+export function isOwnSessionPath(home: string, file: string): boolean {
+  if (!file.endsWith(".jsonl")) return false;
+  try {
+    const root = canonicalPath(resolve(home, "sessions"));
+    const full = canonicalPath(file);
+    if (!full.startsWith(`${root}${sep}`)) return false;
+    try {
+      return statSync(full).isFile();
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "ENOENT";
+    }
+  } catch {
     return false;
   }
 }

@@ -25,7 +25,7 @@ import { applyXuegenEnvironment, repoRoot, stableRoot } from "./environment.js";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { isOwnSessionFile } from "./session-file.js";
+import { isOwnSessionPath } from "./session-file.js";
 import { rolePrompt, roleSkillFilter } from "./role-skills.js";
 import { enabledSkillDirs, readDisabledSkills } from "./skill-paths.js";
 import { withTransientRetry } from "./transient-error.js";
@@ -170,7 +170,7 @@ export async function createXuegenSession(
   // `continueRecent` carry no explicit role, so the opening marker is read from
   // that file's head. A brand-new session has no file yet and is `free`.
   const sessionManager = options.sessionFile
-    ? isOwnSessionFile(home, options.sessionFile)
+    ? isOwnSessionPath(home, options.sessionFile)
       ? SessionManager.open(options.sessionFile)
       : SessionManager.create(cwd)
     : options.continueRecent === false

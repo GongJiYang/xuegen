@@ -13,6 +13,7 @@ import { isVaultWriteTool } from "./vault-watch.js";
 import { electronCipher } from "./keys/electron-cipher.js";
 import { keyEnv, readKeys } from "./keys/key-store.js";
 import { planAgentExit, planAgentRestart } from "./agent-restart.js";
+import { rememberResumeSession, resumeSessionEnv, type ResumeSession } from "./resume-session.js";
 
 export interface AgentProcessDeps {
   entry: string;
@@ -37,6 +38,7 @@ export function createAgentProcess(deps: AgentProcessDeps): AgentProcessHandle {
   let restartCount = 0;
   let broken = false;
   let quitting = false;
+  let resumeSession: ResumeSession | null = null;
 
   const start = (): void => {
     deps.send({ type: "agent-status", status: "starting" });
@@ -53,14 +55,19 @@ export function createAgentProcess(deps: AgentProcessDeps): AgentProcessHandle {
       return;
     }
 
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      ...keyEnv(readKeys(resolveHome(), electronCipher)),
+      XUEGEN_REPO_ROOT: repoRoot,
+    };
+    delete env.XUEGEN_RESUME_SESSION;
+    const resume = resumeSessionEnv(resumeSession);
+    if (resume !== undefined) env.XUEGEN_RESUME_SESSION = resume;
+
     const child = utilityProcess.fork(deps.entry, [], {
       serviceName: "xuegen-agent",
       stdio: "pipe",
-      env: {
-        ...process.env,
-        ...keyEnv(readKeys(resolveHome(), electronCipher)),
-        XUEGEN_REPO_ROOT: repoRoot,
-      },
+      env,
     });
     current = child;
     broken = false;
@@ -79,6 +86,7 @@ export function createAgentProcess(deps: AgentProcessDeps): AgentProcessHandle {
         console.error("[main] 收到非法会话忙碌列表，已丢弃:", message);
         return;
       }
+      resumeSession = rememberResumeSession(resumeSession, message);
       if (message.type === "fatal") broken = true;
       if (isVaultWriteTool(message)) deps.send({ type: "vault-changed" });
       if (message.type === "agent-status" && message.status === "ready") {

@@ -18,6 +18,7 @@ import type {
 import { assertNever, sessionRoleOrFree } from "../shared/protocol.js";
 import { isSetKeysMessage, type SetKeysMessage } from "../shared/model-sources.js";
 import { createXuegenSession, listCommands } from "./session.js";
+import { startAgentSession } from "./start-session.js";
 import { applyKeyEnv, reloadModelRuntimes } from "./keys-env.js";
 import {
   applyModel,
@@ -68,7 +69,7 @@ class AgentHost {
   }
 
   async start(): Promise<void> {
-    const { session, cwd, role, modelFallbackMessage } = await createXuegenSession({ continueRecent: true });
+    const { session, cwd, role, modelFallbackMessage } = await startAgentSession(process.env, resolveHome());
     this.cwd = cwd;
     this.attach(session, role);
 

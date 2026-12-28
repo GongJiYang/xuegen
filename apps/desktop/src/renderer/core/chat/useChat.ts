@@ -14,6 +14,7 @@ import type { AgentToHostMessage, ChatMessage, SessionRole } from "@shared/proto
 import { chatReducer, initialChatState, isThinking, reduceAgentEvent } from "./chat-reducer.js";
 import { splitActionMarker } from "./action-marker.js";
 import { composeOutgoing } from "./compose-outgoing.js";
+import { sessionFileChanged } from "./session-change.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
@@ -152,7 +153,15 @@ export function useChat(
         // targets the session it names (the agent drops a stale id).
         sessionIdRef.current = event.state.sessionId ?? undefined;
         if (event.type === "ready") switchingRef.current = false;
-        if (!switchingRef.current) openedFileRef.current = event.state.sessionFile;
+        if (!switchingRef.current) {
+          const previousFile = openedFileRef.current;
+          openedFileRef.current = event.state.sessionFile;
+          if (sessionFileChanged(previousFile, event.state.sessionFile)) {
+            prefaceRef.current = null;
+            setPrefaceState(null);
+            onceNoteRef.current = null;
+          }
+        }
       }
       if (event.type === "session-opened") {
         switchingRef.current = false;
