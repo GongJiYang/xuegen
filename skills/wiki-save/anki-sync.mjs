@@ -196,16 +196,27 @@ function blockParts(inner) {
   return { type, front, back };
 }
 
-/**
- * 卡片正反面 → Anki 字段 HTML（最小转换）：
- * `$$…$$` → `\[…\]`，`$…$` → `\(…\)`，`**x**` → `<b>x</b>`，换行 → `<br>`，其余原样。
- */
-export function toAnkiHtml(text) {
+function ankiMarkup(text) {
   return text
     .replace(/\$\$([\s\S]+?)\$\$/g, "\\[$1\\]")
     .replace(/\$([^$\n]+?)\$/g, "\\($1\\)")
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
     .replace(/\n/g, "<br>");
+}
+
+function escapeAnkiHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function toAnkiHtml(text) {
+  return ankiMarkup(escapeAnkiHtml(text));
+}
+
+function legacyFrontKey(text) {
+  return String(text)
+    .replace(/&nbsp;/gi, "")
+    .replace(/\s+/g, "")
+    .normalize("NFC");
 }
 
 /**
@@ -461,13 +472,26 @@ async function commandPush(vault, options) {
   }
   // 牌组 → 正面归一键 → [noteId]，每牌组至多查一次（重复卡才查，懒加载）。
   const deckIndex = new Map();
+  const deckIdCache = new Map();
+  let legacyIndexPromise = null;
+
+  async function deckNoteIds(deck) {
+    if (deckIdCache.has(deck)) return deckIdCache.get(deck);
+    const pending = invoke(url, "findNotes", { query: `deck:"${deck}"` }).then(
+      (found) =>
+        new Set(
+          (Array.isArray(found) ? found : []).map(Number).filter((id) => Number.isFinite(id)),
+        ),
+    );
+    deckIdCache.set(deck, pending);
+    return pending;
+  }
 
   async function existingNotes(deck) {
     if (deckIndex.has(deck)) return deckIndex.get(deck);
     const index = new Map();
     deckIndex.set(deck, index);
-    const found = await invoke(url, "findNotes", { query: `deck:"${deck}"` });
-    const noteIds = (Array.isArray(found) ? found : []).map(Number).filter((id) => Number.isFinite(id));
+    const noteIds = [...(await deckNoteIds(deck))];
     if (noteIds.length === 0) return index;
     const infos = await invoke(url, "notesInfo", { notes: noteIds });
     for (const info of Array.isArray(infos) ? infos : []) {
@@ -481,6 +505,49 @@ async function commandPush(vault, options) {
     return index;
   }
 
+  async function legacyNotes() {
+    if (legacyIndexPromise === null) {
+      legacyIndexPromise = (async () => {
+        const index = new Map();
+        const found = await invoke(url, "findNotes", { query: 'note:"Basic"' });
+        const noteIds = (Array.isArray(found) ? found : [])
+          .map(Number)
+          .filter((id) => Number.isFinite(id));
+        for (let start = 0; start < noteIds.length; start += 200) {
+          const infos = await invoke(url, "notesInfo", { notes: noteIds.slice(start, start + 200) });
+          for (const info of Array.isArray(infos) ? infos : []) {
+            const value = info?.fields?.[frontField]?.value;
+            if (typeof value !== "string") continue;
+            const key = legacyFrontKey(value);
+            const list = index.get(key) ?? [];
+            list.push(Number(info.noteId));
+            index.set(key, list);
+          }
+        }
+        return index;
+      })();
+    }
+    return legacyIndexPromise;
+  }
+
+  function linkOrDuplicate(item, inserted, candidates, deckIds) {
+    const available = candidates.filter((id) => !usedIds.has(String(id)));
+    const linkedId = available.length === 1 && deckIds.has(available[0]) ? available[0] : null;
+    if (linkedId === null) {
+      result.duplicates.push({ file: item.file, block: item.block, deck: item.deck, front: item.front });
+      return;
+    }
+    usedIds.add(String(linkedId));
+    inserted.push({ blockIndex: item.index, id: linkedId });
+    result.linked.push({
+      file: item.file,
+      block: item.block,
+      deck: item.deck,
+      front: item.front,
+      id: linkedId,
+    });
+  }
+
   for (const deck of decks) {
     await invoke(url, "createDeck", { deck });
   }
@@ -491,10 +558,28 @@ async function commandPush(vault, options) {
     const inserted = [];
     for (const item of page.pending) {
       const block = page.parsed.blocks[item.index];
+      const legacyHtml = ankiMarkup(block.front);
+      const frontHtml = toAnkiHtml(block.front);
+      if (legacyHtml !== frontHtml) {
+        try {
+          const index = await legacyNotes();
+          const candidates = index.get(legacyFrontKey(legacyHtml)) ?? [];
+          if (candidates.length > 0) {
+            const available = candidates.filter((id) => !usedIds.has(String(id)));
+            const deckIds = available.length === 1 ? await deckNoteIds(item.deck) : new Set();
+            linkOrDuplicate(item, inserted, candidates, deckIds);
+            continue;
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          failed.push({ file: item.file, block: item.block, deck: item.deck, front: item.front, error: message });
+          continue;
+        }
+      }
       const note = {
         deckName: item.deck,
         modelName: "Basic",
-        fields: { [frontField]: toAnkiHtml(block.front), [backField]: toAnkiHtml(block.back) },
+        fields: { [frontField]: frontHtml, [backField]: toAnkiHtml(block.back) },
         tags: ["xuegen", ...page.parsed.tags],
         options: { allowDuplicate: false },
       };
@@ -511,27 +596,14 @@ async function commandPush(vault, options) {
         }
         // duplicate：Anki 里已有这张卡（常见于早期 Obsidian_to_Anki 只送卡没回填 ID）。
         // 正面归一后唯一匹配、且该 ID 没被库里别的块用过，就回填它，不再当重复。
-        let linkedId = null;
         try {
           const index = await existingNotes(item.deck);
-          const key = normalizeFront(toAnkiHtml(block.front));
-          const candidates = (index.get(key) ?? []).filter((id) => !usedIds.has(String(id)));
-          if (candidates.length === 1) linkedId = candidates[0];
+          const key = normalizeFront(frontHtml);
+          const candidates = index.get(key) ?? [];
+          const deckIds = await deckNoteIds(item.deck);
+          linkOrDuplicate(item, inserted, candidates, deckIds);
         } catch {
-          linkedId = null; // 查不到就当没找到，照旧进 duplicates
-        }
-        if (linkedId === null) {
-          result.duplicates.push({ file: item.file, block: item.block, deck: item.deck, front: item.front });
-        } else {
-          usedIds.add(String(linkedId));
-          inserted.push({ blockIndex: item.index, id: linkedId });
-          result.linked.push({
-            file: item.file,
-            block: item.block,
-            deck: item.deck,
-            front: item.front,
-            id: linkedId,
-          });
+          linkOrDuplicate(item, inserted, [], new Set());
         }
       }
     }

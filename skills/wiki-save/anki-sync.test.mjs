@@ -183,6 +183,15 @@ test("toAnkiHtml：$…$、$$…$$、**、换行，其余原样", () => {
   assert.equal(toAnkiHtml("普通文字，没有标记。"), "普通文字，没有标记。");
 });
 
+test("toAnkiHtml：先转义 & < > 再转公式、加粗、换行", () => {
+  assert.equal(toAnkiHtml("$a<b$"), "\\(a&lt;b\\)");
+  assert.equal(toAnkiHtml("x < y"), "x &lt; y");
+  assert.equal(toAnkiHtml("A & B"), "A &amp; B");
+  assert.equal(toAnkiHtml("$$a<b$$"), "\\[a&lt;b\\]");
+  assert.equal(toAnkiHtml("**a<b**"), "<b>a&lt;b</b>");
+  assert.equal(toAnkiHtml("&lt;"), "&amp;lt;");
+});
+
 test("insertIds：同一页多块按块定位，不插错已同步块", () => {
   const synced = ["START", "Basic", "已同步", "Back: 答", "<!--ID: 42-->", "END"].join("\n");
   const text = ["", BLOCK("第一张", "答一"), synced, BLOCK("第三张", "答三"), ""].join("\n");
@@ -448,6 +457,343 @@ test("push：同一牌组多张 duplicate 只查一次 findNotes", async () => {
     assert.equal(result.duplicates.length, 2);
     assert.equal(actionParams(anki, "findNotes").length, 1, "同一牌组只查一次");
     assert.equal(await readFile(file, "utf8"), text);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：正反面里的 & < > 都转义后再发 addNote", async () => {
+  const vault = await makeVault();
+  const anki = await startAnki({
+    findNotes: (params) => ({ result: params.query === 'note:"Basic"' ? [] : [], error: null }),
+  });
+  try {
+    await writeCard(vault, "escape/a.md", `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "A & B > x")}\n`);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 1);
+    const note = actionParams(anki, "addNote")[0].note;
+    assert.equal(note.fields.Front, "\\(a&lt;b\\) 是什么");
+    assert.equal(note.fields.Back, "A &amp; B &gt; x");
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：Anki 里存着旧写法时按旧写法匹配、不新增，再 push 不重复新增", async () => {
+  const vault = await makeVault();
+  const oldNote = {
+    noteId: 111,
+    modelName: "Basic",
+    fields: { Front: { value: "\\(a<b\\) 是什么" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    findNotes: () => ({ result: [111], error: null }),
+    notesInfo: existingNotes(oldNote),
+  });
+  try {
+    const file = await writeCard(vault, "old/a.md", `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "答")}\n`);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 0);
+    assert.equal(result.linked.length, 1);
+    assert.equal(result.linked[0].id, 111);
+    assert.deepEqual(result.duplicates, []);
+    assert.deepEqual(actionParams(anki, "addNote"), []);
+    assert.match(await readFile(file, "utf8"), /Back: 答\n<!--ID: 111-->\nEND/);
+
+    const second = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(second.added, 0);
+    assert.deepEqual(second.linked, []);
+    assert.deepEqual(second.duplicates, []);
+    assert.deepEqual(actionParams(anki, "addNote"), []);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：正面像标签或含 & 的旧写法也认得出", async () => {
+  const vault = await makeVault();
+  const first = {
+    noteId: 201,
+    modelName: "Basic",
+    fields: { Front: { value: "a<b 且 c>d" }, Back: { value: "答" } },
+  };
+  const second = {
+    noteId: 202,
+    modelName: "Basic",
+    fields: { Front: { value: "A & B" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    findNotes: () => ({ result: [201, 202], error: null }),
+    notesInfo: existingNotes(first, second),
+  });
+  try {
+    const text = `TARGET DECK\nMME\n\n${BLOCK("a<b 且 c>d", "答")}\n\n${BLOCK("A & B", "答")}\n`;
+    const file = await writeCard(vault, "oldsym/a.md", text);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 0);
+    assert.deepEqual(result.linked.map((item) => item.id), [201, 202]);
+    assert.deepEqual(result.duplicates, []);
+    assert.deepEqual(actionParams(anki, "addNote"), []);
+    const after = await readFile(file, "utf8");
+    assert.match(after, /Back: 答\n<!--ID: 201-->\nEND/);
+    assert.match(after, /Back: 答\n<!--ID: 202-->\nEND/);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：List<int> 不会因归一撞上旧写法的 List<string>", async () => {
+  const vault = await makeVault();
+  const oldNote = {
+    noteId: 301,
+    modelName: "Basic",
+    fields: { Front: { value: "List<string> 是什么" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    findNotes: (params) => ({
+      result: params.query === 'note:"Basic"' ? [301] : [],
+      error: null,
+    }),
+    notesInfo: existingNotes(oldNote),
+  });
+  try {
+    const file = await writeCard(vault, "list/a.md", `TARGET DECK\nMME\n\n${BLOCK("List<int> 是什么", "答")}\n`);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 1);
+    assert.deepEqual(result.linked, []);
+    assert.equal(actionParams(anki, "addNote").length, 1);
+    assert.match(await readFile(file, "utf8"), /<!--ID: 1001-->/);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：旧写法匹配到两张时进 duplicates，不发 addNote、不写 ID", async () => {
+  const vault = await makeVault();
+  const one = {
+    noteId: 401,
+    modelName: "Basic",
+    fields: { Front: { value: "\\(a<b\\) 是什么" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    findNotes: () => ({ result: [401, 402], error: null }),
+    notesInfo: existingNotes(one, { ...one, noteId: 402 }),
+  });
+  try {
+    const text = `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "答")}\n`;
+    const file = await writeCard(vault, "two/a.md", text);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.deepEqual(result.linked, []);
+    assert.equal(result.duplicates.length, 1);
+    assert.deepEqual(actionParams(anki, "addNote"), []);
+    assert.equal(await readFile(file, "utf8"), text);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：旧写法匹配到的卡在别的牌组时进 duplicates，不写 ID", async () => {
+  const vault = await makeVault();
+  const note = {
+    noteId: 403,
+    modelName: "Basic",
+    fields: { Front: { value: "\\(a<b\\) 是什么" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    findNotes: (params) => ({
+      result: params.query === 'note:"Basic"' ? [403] : [],
+      error: null,
+    }),
+    notesInfo: existingNotes(note),
+  });
+  try {
+    const text = `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "答")}\n`;
+    const file = await writeCard(vault, "otherdeck/a.md", text);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.deepEqual(result.linked, []);
+    assert.equal(result.duplicates.length, 1);
+    assert.deepEqual(actionParams(anki, "addNote"), []);
+    assert.equal(await readFile(file, "utf8"), text);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：旧写法匹配到的 ID 已被别的块占用时进 duplicates，不写 ID", async () => {
+  const vault = await makeVault();
+  const note = {
+    noteId: 404,
+    modelName: "Basic",
+    fields: { Front: { value: "\\(a<b\\) 是什么" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    findNotes: () => ({ result: [404], error: null }),
+    notesInfo: existingNotes(note),
+  });
+  try {
+    const used = ["START", "Basic", "别的卡", "Back: 答", "<!--ID: 404-->", "END"].join("\n");
+    await writeCard(vault, "used/a.md", `TARGET DECK\nMME\n\n${used}\n`);
+    const text = `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "答")}\n`;
+    const file = await writeCard(vault, "usedlink/a.md", text);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.deepEqual(result.linked, []);
+    assert.equal(result.duplicates.length, 1);
+    assert.deepEqual(actionParams(anki, "addNote"), []);
+    assert.equal(await readFile(file, "utf8"), text);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：Anki 里存的是新写法、addNote 报 duplicate 时仍能关联", async () => {
+  const vault = await makeVault();
+  const newNote = {
+    noteId: 501,
+    modelName: "Basic",
+    fields: { Front: { value: "\\(a&lt;b\\) 新式" }, Back: { value: "答" } },
+  };
+  const anki = await startAnki({
+    addNote: DUPLICATE,
+    findNotes: () => ({ result: [501], error: null }),
+    notesInfo: existingNotes(newNote),
+  });
+  try {
+    const file = await writeCard(vault, "newstyle/a.md", `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 新式", "答")}\n`);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 0);
+    assert.equal(result.linked.length, 1);
+    assert.equal(result.linked[0].id, 501);
+    assert.deepEqual(result.duplicates, []);
+    assert.match(await readFile(file, "utf8"), /Back: 答\n<!--ID: 501-->\nEND/);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：查重时 findNotes 报错，这张进 failed 且不发 addNote，无符号的卡照常新增", async () => {
+  const vault = await makeVault();
+  const anki = await startAnki({
+    findNotes: (params) => {
+      if (params.query === 'note:"Basic"') return { result: null, error: "findNotes failed" };
+      return { result: [], error: null };
+    },
+  });
+  try {
+    const file = await writeCard(
+      vault,
+      "errfind/a.md",
+      `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "答")}\n\n${BLOCK("普通问题？", "普通答案")}\n`,
+    );
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 1);
+    assert.equal(result.failed.length, 1);
+    assert.match(result.failed[0].error, /findNotes failed/);
+    const addedNotes = actionParams(anki, "addNote").map((params) => params.note.fields.Front);
+    assert.deepEqual(addedNotes, ["普通问题？"]);
+    const after = await readFile(file, "utf8");
+    assert.match(after, /Back: 普通答案\n<!--ID: 1001-->\nEND/);
+    assert.doesNotMatch(after, /Back: 答\n<!--ID:/);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：查重时 notesInfo 报错，这张进 failed 且不发 addNote，无符号的卡照常新增", async () => {
+  const vault = await makeVault();
+  const anki = await startAnki({
+    findNotes: (params) => ({
+      result: params.query === 'note:"Basic"' ? [601] : [],
+      error: null,
+    }),
+    notesInfo: () => ({ result: null, error: "notesInfo failed" }),
+  });
+  try {
+    const file = await writeCard(
+      vault,
+      "errinfo/a.md",
+      `TARGET DECK\nMME\n\n${BLOCK("x < y", "答")}\n\n${BLOCK("普通问题？", "普通答案")}\n`,
+    );
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 1);
+    assert.equal(result.failed.length, 1);
+    assert.match(result.failed[0].error, /notesInfo failed/);
+    const addedNotes = actionParams(anki, "addNote").map((params) => params.note.fields.Front);
+    assert.deepEqual(addedNotes, ["普通问题？"]);
+    const after = await readFile(file, "utf8");
+    assert.match(after, /Back: 普通答案\n<!--ID: 1001-->\nEND/);
+    assert.doesNotMatch(after, /Back: 答\n<!--ID:/);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：正面不含 & < > 时不发 findNotes 和 notesInfo", async () => {
+  const vault = await makeVault();
+  const anki = await startAnki();
+  try {
+    await writeCard(vault, "plain/a.md", `TARGET DECK\nMME\n\n${BLOCK("普通问题？", "普通答案")}\n`);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 1);
+    assert.deepEqual(actionParams(anki, "findNotes"), []);
+    assert.deepEqual(actionParams(anki, "notesInfo"), []);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：多张含符号的卡只查一次 note:Basic", async () => {
+  const vault = await makeVault();
+  const anki = await startAnki({
+    findNotes: (params) => ({ result: params.query === 'note:"Basic"' ? [] : [], error: null }),
+  });
+  try {
+    await writeCard(
+      vault,
+      "manylegacy/a.md",
+      `TARGET DECK\nMME\n\n${BLOCK("x < y 一", "答一")}\n\n${BLOCK("x < y 二", "答二")}\n`,
+    );
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 2);
+    const queries = actionParams(anki, "findNotes").map((params) => params.query);
+    assert.deepEqual(queries, ['note:"Basic"']);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：查重时 notesInfo 每批最多 200 个 ID", async () => {
+  const vault = await makeVault();
+  const ids = Array.from({ length: 205 }, (_, index) => index + 1);
+  const anki = await startAnki({
+    findNotes: (params) => ({ result: params.query === 'note:"Basic"' ? ids : [], error: null }),
+    notesInfo: (params) => ({
+      result: params.notes.map((id) => ({
+        noteId: id,
+        modelName: "Basic",
+        fields: { Front: { value: `旧卡${id}` }, Back: { value: "答" } },
+      })),
+      error: null,
+    }),
+  });
+  try {
+    await writeCard(vault, "batch/a.md", `TARGET DECK\nMME\n\n${BLOCK("$x<y$ 新", "答")}\n`);
+    const result = await syncJson(["push", vault, "--url", anki.url]);
+    assert.equal(result.added, 1);
+    const batches = actionParams(anki, "notesInfo").map((params) => params.notes.length);
+    assert.deepEqual(batches, [200, 5]);
   } finally {
     await anki.close();
     await rm(vault, { recursive: true, force: true });
