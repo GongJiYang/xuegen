@@ -150,7 +150,7 @@ async function start() {
     return child.pid;
   };
   const anki = detach(process.execPath, [join(APP, "e2e", "fake-anki.mjs"), String(named.due ?? 42), String(ankiPort)]);
-  const app = detach("npx", ["electron-vite", "dev", "--remoteDebuggingPort", String(port)]);
+  const app = detach("npm", ["run", "dev", "--", "--remoteDebuggingPort", String(port)]);
   writeFileSync(join(root, `proof-${port}.pids`), JSON.stringify({ app, anki }));
   for (let waited = 0; waited < 120; waited += 1) {
     const ready = await fetch(`http://127.0.0.1:${port}/json/list`)
