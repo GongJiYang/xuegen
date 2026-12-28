@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SubjectOutlineCourse } from "./subject-outline.js";
 import type { ShelfOverview, ShelfOverviewSection } from "./shelf-overview.js";
-import { lessonSections, overlappingSources, sectionsForLesson } from "./lesson-sections.js";
+import { overlappingSources, sectionsForLesson } from "./lesson-sections.js";
 
 function overview(sources: ShelfOverviewSection[], toc: ShelfOverview["toc"]): ShelfOverview {
   return {
@@ -129,7 +129,7 @@ describe("sectionsForLesson", () => {
   });
 
   it("accepts L03 and 第 3 讲 as lesson ids", () => {
-    expect(lessonSections(course(), "L03")).toEqual([{ label: "§1.3", title: "Third" }]);
+    expect(sectionsForLesson(course(), "L03")).toEqual([{ label: "§1.3", title: "Third" }]);
     expect(sectionsForLesson(course(), "第 3 讲")).toEqual([{ label: "§1.3", title: "Third" }]);
   });
 

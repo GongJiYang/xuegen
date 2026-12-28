@@ -73,5 +73,3 @@ export function sectionsForLesson(
   }
   return out;
 }
-
-export const lessonSections = sectionsForLesson;
