@@ -19,7 +19,14 @@ import { assertNever, sessionRoleOrFree } from "../shared/protocol.js";
 import { isSetKeysMessage, type SetKeysMessage } from "../shared/model-sources.js";
 import { createXuegenSession, listCommands } from "./session.js";
 import { applyKeyEnv, reloadModelRuntimes } from "./keys-env.js";
-import { applyModel, applyThinkingLevel, modelsFor, withModelFallback } from "./model-control.js";
+import {
+  applyModel,
+  applyThinkingLevel,
+  defaultModelOf,
+  fillMissingModels,
+  modelsFor,
+  withModelFallback,
+} from "./model-control.js";
 import { mapPiEvent } from "./event-mapper.js";
 import { createEntry, refreshEntryHistory, type Entry } from "./entry.js";
 import { SessionPool } from "./pool.js";
@@ -27,11 +34,8 @@ import { activeSnapshot } from "./snapshot.js";
 import { withSessionId } from "./session-request.js";
 import { runSessionRequest, type TurnDeps } from "./turn.js";
 import { createTurnDeps } from "./turn-deps.js";
-import { canvasTeachCall, exerciseCall, lessonCall, materialSplitCall, routeReadCall, type SideCallContext } from "./side-calls.js";
-import { canvasAskCall } from "./canvas-ask/call.js";
-import { canvasGradeCall } from "./canvas-grade/call.js";
-import { canvasLinkCall } from "./canvas-link/call.js";
-import { canvasFindCall } from "./canvas-find/call.js";
+import type { SideCallContext } from "./side-calls.js";
+import { isSideCallMessage, runSideCall } from "./side-call-routing.js";
 import { RunLog, runContextOf } from "./run-log-file.js";
 import { resolveHome } from "./environment.js";
 
@@ -153,6 +157,10 @@ class AgentHost {
   }
 
   async handle(message: HostToAgentMessage): Promise<void> {
+    if (isSideCallMessage(message)) {
+      runSideCall(message, this.sideCallContext());
+      return;
+    }
     switch (message.type) {
       case "init": {
         // A renderer (re)load asks for the transcript: rebuild it from the
@@ -222,33 +230,6 @@ class AgentHost {
         this.post({ type: "commands", commands: listCommands(active.session, message.disabledSkills, active.role) });
         return;
       }
-      case "exercise":
-        void exerciseCall(message, this.sideCallContext());
-        return;
-      case "route-read":
-        void routeReadCall(message, this.sideCallContext());
-        return;
-      case "material-split":
-        void materialSplitCall(message, this.sideCallContext());
-        return;
-      case "canvas-teach":
-        void canvasTeachCall(message, this.sideCallContext());
-        return;
-      case "canvas-ask":
-        void canvasAskCall(message, this.sideCallContext());
-        return;
-      case "canvas-grade":
-        void canvasGradeCall(message, this.sideCallContext());
-        return;
-      case "canvas-link":
-        void canvasLinkCall(message, this.sideCallContext());
-        return;
-      case "canvas-find":
-        void canvasFindCall(message, this.sideCallContext());
-        return;
-      case "lesson-call":
-        void lessonCall(message, this.sideCallContext());
-        return;
       default:
         assertNever(message);
     }
@@ -286,6 +267,12 @@ class AgentHost {
     applyKeyEnv(env, process.env);
     await reloadModelRuntimes(this.pool.entries().map((entry) => entry.session.modelRuntime));
     await this.refreshModels();
+    await fillMissingModels(
+      this.pool.entries(),
+      this.models.models,
+      defaultModelOf(this.pool.active?.session ?? null),
+    );
+    this.emitState();
     this.post({ type: "models", models: this.models });
   }
 
@@ -335,12 +322,12 @@ const host = new AgentHost();
 process.parentPort.on("message", (event) => {
   if (isSetKeysMessage(event.data)) {
     void host.reloadKeys(event.data.env).catch((error) => {
-      post({ type: "fatal", error: error instanceof Error ? error.message : String(error) });
+      post({ type: "error", error: error instanceof Error ? error.message : String(error) });
     });
     return;
   }
   void host.handle(event.data).catch((error) => {
-    post({ type: "fatal", error: error instanceof Error ? error.message : String(error) });
+    post({ type: "error", error: error instanceof Error ? error.message : String(error) });
   });
 });
 
@@ -349,5 +336,5 @@ host.start().catch((error) => {
 });
 
 process.on("uncaughtException", (error) => {
-  post({ type: "fatal", error: error.message });
+  post({ type: "error", error: error.message });
 });

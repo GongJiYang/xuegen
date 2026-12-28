@@ -29,7 +29,7 @@ function restartBody(): string {
 }
 
 describe("agent entry: 密钥更新不重启就生效", () => {
-  it("reloadKeys 写环境变量、重读每个会话的模型、再发新的模型列表", () => {
+  it("reloadKeys 写环境变量、重读每个会话的模型、补上没有模型的会话、先发状态再发模型列表", () => {
     const body = classBody();
     const start = body.indexOf("async reloadKeys(");
     expect(start).toBeGreaterThan(-1);
@@ -39,7 +39,13 @@ describe("agent entry: 密钥更新不重启就生效", () => {
     expect(reload).toContain("this.pool.entries()");
     expect(reload).toContain("entry.session.modelRuntime");
     expect(reload).toContain("await this.refreshModels()");
+    expect(reload).toContain("fillMissingModels(");
+    expect(reload.indexOf("fillMissingModels(")).toBeGreaterThan(reload.indexOf("await this.refreshModels()"));
+    expect(reload).toContain("this.emitState()");
     expect(reload).toContain('this.post({ type: "models", models: this.models })');
+    expect(reload.indexOf("this.emitState()")).toBeLessThan(
+      reload.indexOf('this.post({ type: "models", models: this.models })'),
+    );
   });
 
   it("在交给 host.handle 之前先判 set-keys", () => {
@@ -47,6 +53,27 @@ describe("agent entry: 密钥更新不重启就生效", () => {
     expect(tail).toContain("isSetKeysMessage(event.data)");
     expect(tail).toContain("host.reloadKeys(event.data.env)");
     expect(tail.indexOf("isSetKeysMessage(")).toBeLessThan(tail.indexOf("host.handle("));
+  });
+
+  it("单个请求出错和 uncaughtException 发 error，只有 host.start 失败仍发 fatal", () => {
+    const tail = source.slice(source.indexOf('process.parentPort.on("message"'));
+    const reloadCatchStart = tail.indexOf("host.reloadKeys(event.data.env).catch(");
+    const handleStart = tail.indexOf("host.handle(event.data).catch(");
+    const startCatch = tail.indexOf("host.start().catch(");
+    const uncaught = tail.indexOf('process.on("uncaughtException"');
+    expect(reloadCatchStart).toBeGreaterThan(-1);
+    expect(handleStart).toBeGreaterThan(reloadCatchStart);
+    expect(startCatch).toBeGreaterThan(handleStart);
+    expect(uncaught).toBeGreaterThan(startCatch);
+    const reloadCatch = tail.slice(reloadCatchStart, handleStart);
+    const handleCatch = tail.slice(handleStart, startCatch);
+    const startBlock = tail.slice(startCatch, uncaught);
+    const uncaughtBlock = tail.slice(uncaught);
+    for (const block of [reloadCatch, handleCatch, uncaughtBlock]) {
+      expect(block).toContain('type: "error"');
+      expect(block).not.toContain('type: "fatal"');
+    }
+    expect(startBlock).toContain('type: "fatal"');
   });
 
   it("setModel 委托给 model-control 的 applyModel", () => {

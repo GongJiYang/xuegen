@@ -19,7 +19,7 @@ order: 100
 - **每天一个总控会话**：今天的总控不放进文件夹列表（它就是当前页）；第二天开新的，旧的按日期进「往日总控」（`folders.ts:193-196`，另见下方「每天一个总控会话」）。
 - **领域问答进「其他」**：「问这门课」的会话不单独建文件夹，统一进「其他」（`folders.ts:233-234`）。
 - **搜索**：只按会话标题过滤各文件夹里的行和课次行，不搜正文（`filterFolders`，`folders.ts:323`）。
-- **多会话同时回答**：学根能同时答几个会话，最多 4 个（`MAX_STREAMING`，`apps/desktop/src/agent/pool.ts:8`）；切走不打断、不弹框，正在答的会话在侧栏亮呼吸点（`apps/desktop/src/renderer/core/chat/use-busy-sessions.ts`）。开满 4 个还发，会提示「已有 4 个会话在回答，等一个答完再发。」（`apps/desktop/src/agent/index.ts:180-183`）。
+- **多会话同时回答**：学根能同时答几个会话，最多 4 个（`MAX_STREAMING`，`apps/desktop/src/agent/pool.ts:8`）；切走不打断、不弹框，正在答的会话在侧栏亮呼吸点（`apps/desktop/src/renderer/core/chat/use-busy-sessions.ts`）。开满 4 个还发，会提示「已有 4 个会话在回答，等一个答完再发。」（`apps/desktop/src/agent/index.ts:173-181`）。
 - **页签快捷键失效**：⌃Tab / ⌘0 还绑在旧的页签视图上，但侧栏模式收到的 `tabs` 恒为 `null`，按了不会有反应（`apps/desktop/src/renderer/skins/bear/shell.tsx:170`、`apps/desktop/src/renderer/skins/bear/use-tab-shortcuts.ts:12`）。⌘1–⌘5 仍是「课程与计划」抽屉里五个工具的快捷键（`shell.tsx:152-166`）。
 
 **背后是谁**：侧栏 [bear/sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar.tsx)、[bear/sidebar-folders.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx)、[bear/sidebar-tiles.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx)；分组与排序 [core/nav/folders.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/folders.ts)；文案 [core/nav/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/strings.ts)。

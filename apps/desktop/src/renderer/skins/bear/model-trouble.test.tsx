@@ -219,6 +219,24 @@ describe("Bear 窗口里问不了时的提示", () => {
     expect(trouble.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("单个请求出错显示这次没做成、能关，输入框还能发", async () => {
+    const onSend = vi.fn();
+    const onDismissNotice = vi.fn();
+    const state = chatState({ errors: ["请求格式不对"] });
+    const { container } = render(
+      <BearWindow state={state} onSend={onSend} onDismissNotice={onDismissNotice} />,
+    );
+    const inline = container.querySelector(".bear-composer-trouble");
+    if (inline === null) throw new Error("missing composer trouble");
+    expect(within(inline as HTMLElement).getByRole("alert").textContent).toContain("请求格式不对");
+    expect(isComposerDisabled(state)).toBe(false);
+    await userEvent.click(within(inline as HTMLElement).getByRole("button", { name: strings.chat.dismiss }));
+    expect(onDismissNotice).toHaveBeenCalledWith(0);
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+    await userEvent.type(field, "还能发{Enter}");
+    expect(onSend).toHaveBeenCalledWith("还能发");
+  });
+
   it("关掉输入框上方那条只关这一条，关顶部那条也只关那一条", async () => {
     const state = chatState({ errors: ["已有 4 个会话在回答，等一个答完再发。"] });
     const onDismissNotice = vi.fn();
