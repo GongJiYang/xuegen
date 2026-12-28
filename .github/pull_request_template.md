@@ -14,4 +14,4 @@ Closes #
 - [ ] 根目录 `npm test`、`npm run lint:skills`
 - [ ] `apps/desktop`：`npm run typecheck && npm run lint && npm test`
 - [ ] 真机 / 测试窗口：
-- [ ] 新写或改动的代码里没有注释（`git diff origin/desktop...HEAD -U0 -- '*.ts' '*.tsx' '*.mjs' | grep -E '^\+\s*(//|/\*|\*)'` 只剩工具指令）
+- [ ] 新写或改动的代码里没有注释（`apps/desktop` 下 `npm run lint` 已包含注释检查）

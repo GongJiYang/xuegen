@@ -11,7 +11,7 @@
     "start": "electron-vite preview",
     "dist": "electron-vite build && electron-builder --config electron-builder.json",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.evals.json",
-    "lint": "eslint .",
+    "lint": "eslint . && node ../../scripts/lint-comments.mjs",
     "format": "prettier --write .",
     "test": "LC_ALL=en_US.UTF-8 vitest run",
     "smoke": "tsx src/agent/smoke.ts",
