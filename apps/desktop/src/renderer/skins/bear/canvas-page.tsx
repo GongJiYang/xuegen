@@ -24,6 +24,7 @@ export interface CanvasPageProps {
   onOpenSession?: ((file: string) => void) | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  hideTitle?: boolean | undefined;
 }
 
 function CanvasPageReady({
@@ -38,6 +39,7 @@ function CanvasPageReady({
   onOpenSession,
   onStudyCourse,
   agentReady,
+  hideTitle = false,
 }: {
   canvasId: string;
   doc: NonNullable<ReturnType<typeof useCanvasDoc>["doc"]>;
@@ -50,6 +52,7 @@ function CanvasPageReady({
   onOpenSession?: ((file: string) => void) | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   const viewOnly = useViewMode("page");
   const courseOn = useCanvasPlugin("course");
@@ -74,6 +77,7 @@ function CanvasPageReady({
         sessionGroups={sessionGroups}
         onOpenSession={onOpenSession}
         hasCourseLine={hasCourseLine}
+        hideTitle={hideTitle}
       />
     </>
   );
@@ -89,6 +93,7 @@ function CanvasPageBody({
   onOpenSession,
   onStudyCourse,
   agentReady,
+  hideTitle = false,
 }: {
   canvasId: string;
   autoFocusTitle: boolean;
@@ -99,6 +104,7 @@ function CanvasPageBody({
   onOpenSession?: ((file: string) => void) | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   const store = useCanvasDoc(canvasId);
   const [showLoading, setShowLoading] = useState(false);
@@ -124,6 +130,7 @@ function CanvasPageBody({
           onOpenSession={onOpenSession}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
+          hideTitle={hideTitle}
         />
       </CanvasPluginsProvider>
     );
@@ -163,6 +170,7 @@ export function CanvasPage({
   onOpenSession,
   onStudyCourse,
   agentReady,
+  hideTitle = false,
 }: CanvasPageProps): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
@@ -216,6 +224,7 @@ export function CanvasPage({
           onOpenSession={onOpenSession}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
+          hideTitle={hideTitle}
         />
       )}
     </div>

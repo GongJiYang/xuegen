@@ -550,6 +550,7 @@ describe("ShellWithSidebar 画布页", () => {
       <ShellWithSidebar {...props({ planbook: <DomainsPlanbook domains={domains} /> })} />,
     );
     await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain("离散数学"));
+    expect(container.querySelector(".bear-canvas-page-title")).toBeNull();
     expect(screen.getByRole("button", { name: subjectStrings.materialsTop })).toBeTruthy();
     expect(screen.queryByRole("button", { name: learningStrings.returnChat })).toBeNull();
     expect(screen.queryByRole("button", { name: /上下文/ })).toBeNull();
@@ -561,6 +562,8 @@ describe("ShellWithSidebar 画布页", () => {
     window.localStorage.setItem("xuegen.canvas.current", "own-1");
     const own = render(<ShellWithSidebar {...props()} />);
     await waitFor(() => expect(own.container.querySelector(".bear-title")?.textContent).toContain(canvasStrings.groupTitle));
+    await waitFor(() => expect(own.container.querySelector(".bear-canvas-page-title")).not.toBeNull());
+    expect(own.container.querySelector(".bear-canvas-title-btn")?.textContent).toContain("自己的");
     expect(screen.getByRole("button", { name: learningStrings.returnChat })).toBeTruthy();
     expect(screen.queryByRole("button", { name: subjectStrings.materialsTop })).toBeNull();
     expect(screen.queryByRole("button", { name: /上下文/ })).toBeNull();

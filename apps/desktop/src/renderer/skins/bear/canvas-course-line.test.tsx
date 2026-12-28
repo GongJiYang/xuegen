@@ -281,7 +281,10 @@ describe("CanvasCourseLine 出现和消失", () => {
     expect(group.textContent).toContain("D10");
     expect(group.textContent).toContain("主题");
     expect(group.textContent).toContain(`· ${courseLineStrings.today}`);
-    expect(within(group).getByRole("button", { name: courseLineStrings.switchLesson })).toBeTruthy();
+    const switchButton = within(group).getByRole("button", { name: courseLineStrings.switchLesson });
+    expect(switchButton).toBeTruthy();
+    expect(switchButton.className).toContain("bear-btn-ghost");
+    expect(switchButton.className).not.toContain("bear-btn-secondary");
     expect(within(group).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
     const canvas = subject.container.querySelector<HTMLElement>(".bear-canvas")!;
     expect(canvas.hasAttribute("data-course-line")).toBe(true);
@@ -469,8 +472,10 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     renderPage();
     const failed = await screen.findByRole("group", { name: courseLineStrings.label });
     expect(failed.textContent).toContain(courseLineStrings.loadFailed);
+    const retryButton = within(failed).getByRole("button", { name: courseLineStrings.retry });
+    expect(retryButton.className).toContain("bear-btn-secondary");
     failRead = false;
-    await userEvent.click(within(failed).getByRole("button", { name: courseLineStrings.retry }));
+    await userEvent.click(retryButton);
     await waitFor(() => expect(lineGroup().textContent).toContain("D10"));
     expect(screen.queryByText(courseLineStrings.loadFailed)).toBeNull();
   });

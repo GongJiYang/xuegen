@@ -28,6 +28,7 @@ export function CanvasPageHud({
   apply,
   viewOnly = false,
   onToggleView,
+  hideTitle = false,
 }: {
   title: string;
   autoFocusTitle: boolean;
@@ -51,15 +52,18 @@ export function CanvasPageHud({
   apply: (patch: CanvasPatch) => void;
   viewOnly?: boolean | undefined;
   onToggleView: () => void;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   return (
     <>
-      <CanvasPageTitle
-        title={title}
-        autoFocus={autoFocusTitle}
-        onFocusHandled={onTitleFocusHandled}
-        onSave={onSaveTitle}
-      />
+      {!hideTitle && (
+        <CanvasPageTitle
+          title={title}
+          autoFocus={autoFocusTitle}
+          onFocusHandled={onTitleFocusHandled}
+          onSave={onSaveTitle}
+        />
+      )}
       <CanvasPageZoom
         scale={scale}
         onZoomOut={onZoomOut}

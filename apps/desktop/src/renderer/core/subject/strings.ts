@@ -33,8 +33,9 @@ export const subjectStrings = {
   askIntro: "按这一科的库内容回答；库外的会标明。",
   askSend: "问 →",
   askedBefore: "问过的",
-  askTop: "问这门课",
   materialsTop: "科目资料",
+  materialsTitle: (subject: string): string => (subject === "" ? "科目资料" : `${subject} · 科目资料`),
+  backToCanvas: "回到画布",
   askWhen: (today: boolean, date: string, time: string): string =>
     today ? `今天 ${time}` : `${date.slice(5)} ${time}`,
   shelf: "去书房 →",

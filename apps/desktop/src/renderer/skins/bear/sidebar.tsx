@@ -144,7 +144,7 @@ export function BearSidebar(props: {
           />
         )}
         {collapsed && subjectTiles.length > 0 && (
-          <SubjectTiles folders={subjectTiles} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />
+          <SubjectTiles folders={subjectTiles} subjectId={props.subjectId ?? null} onOpenSubject={props.onOpenSubject} onToggle={onToggle} />
         )}
         {!collapsed && (
           <div className="bear-side-group">

@@ -30,6 +30,7 @@ export function CanvasPageCanvas({
   sessionGroups,
   onOpenSession,
   hasCourseLine = false,
+  hideTitle = false,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -41,6 +42,7 @@ export function CanvasPageCanvas({
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
   hasCourseLine?: boolean | undefined;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   const viewOnly = useViewMode("page");
   const toggleView = useCallback((): void => toggleViewMode("page"), []);
@@ -236,6 +238,7 @@ export function CanvasPageCanvas({
         far={far}
         viewOnly={viewOnly}
         onToggleView={toggleView}
+        hideTitle={hideTitle}
       />
     </div>
   );

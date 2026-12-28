@@ -210,18 +210,21 @@ describe("ShellWithSidebar 科目页", () => {
     expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject");
     expect(container.querySelector(".fake-subject-page")?.getAttribute("data-id")).toBe("discrete-math");
     expect(container.querySelector(".fake-planbook")).toBeNull();
+    expect(container.querySelector(".bear-title")?.textContent).toContain("离散数学 · 科目资料");
+    expect(screen.queryByRole("button", { name: "问这门课" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /上下文/ })).toBeNull();
+    expect(screen.getByRole("button", { name: subjectStrings.backToCanvas })).toBeTruthy();
   });
 
-  it("科目页右上角是「问这门课」，点了打开这一科的问答会话", async () => {
-    const open = vi.fn();
+  it("科目资料页点「回到画布」打开这科已有画布，不走新建", async () => {
     const sink: DomainsSink = {
       domains: [{ id: "discrete-math", title: "离散数学" }],
-      open,
+      open: vi.fn(),
       bookSubjects: {},
     };
     openSubjectResult = (subject) => {
       listItems = [homeItem(subject, "home-1", "离散数学")];
-      return Promise.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });
+      return Promise.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: true } });
     };
     const { container } = render(
       <ShellWithSidebar {...props({ planbook: <SinkPlanbook sink={sink} /> })} />,
@@ -229,17 +232,63 @@ describe("ShellWithSidebar 科目页", () => {
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     await userEvent.click(screen.getByRole("button", { name: subjectStrings.materialsTop }));
-    const ask = screen.getByRole("button", { name: subjectStrings.askTop });
-    expect(screen.queryByRole("button", { name: strings.planbook.chatShow })).toBeNull();
-    await userEvent.click(ask);
-    expect(open).toHaveBeenCalledWith("discrete-math");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject");
+    expect(container.querySelector(".bear-title")?.textContent).toContain("离散数学 · 科目资料");
+    expect(screen.queryByRole("button", { name: /上下文/ })).toBeNull();
+    const before = clientMock.data.mock.calls.filter(
+      (call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject",
+    ).length;
+    await userEvent.click(screen.getByRole("button", { name: subjectStrings.backToCanvas }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("home-1");
+    expect(
+      clientMock.data.mock.calls.filter(
+        (call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject",
+      ).length,
+    ).toBe(before);
+  });
+
+  it("科目资料页点「回到画布」时还没有画布就新建并打开", async () => {
+    const sink: DomainsSink = {
+      domains: [{ id: "discrete-math", title: "离散数学" }],
+      open: vi.fn(),
+      bookSubjects: {},
+    };
+    openSubjectResult = (subject) => {
+      listItems = [homeItem(subject, "new-canvas", "离散数学")];
+      return Promise.resolve({ ok: true, data: { canvasId: "new-canvas", title: "离散数学", created: true } });
+    };
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({
+          planbook: <SinkPlanbook sink={sink} />,
+          children: (
+            <AskIntro
+              title="离散数学"
+              subjectId="discrete-math"
+              scope={null}
+              suggestions={[]}
+              empty={false}
+              onAsk={vi.fn()}
+            />
+          ),
+        })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: askStrings.concepts }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject"));
+    expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: subjectStrings.backToCanvas }));
+    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" }));
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("new-canvas");
   });
 
   it("计划本页右上角仍是「和总控聊」", async () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="计划本"]')!);
     expect(screen.getByRole("button", { name: strings.planbook.chatShow })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: subjectStrings.askTop })).toBeNull();
+    expect(screen.queryByRole("button", { name: subjectStrings.backToCanvas })).toBeNull();
   });
 
   it("会话页里「知识点表 →」跳到科目页的知识点页签", async () => {
@@ -304,6 +353,31 @@ describe("ShellWithSidebar 科目页", () => {
     expect(screen.getByTitle("离散数学").className).toContain("is-on");
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="计划本"]')!);
     expect(screen.getByTitle("离散数学").className).not.toContain("is-on");
+  });
+
+  it("侧栏收起时正在看的科目方块高亮，到科目资料页仍高亮", async () => {
+    window.localStorage.setItem("xuegen.sidebar.collapsed", "1");
+    listItems = [homeItem("discrete-math", "home-1", "离散数学")];
+    const sink: DomainsSink = {
+      domains: [{ id: "discrete-math", title: "离散数学" }],
+      open: vi.fn(),
+      bookSubjects: {},
+    };
+    const { container } = render(
+      <ShellWithSidebar {...props({ planbook: <SinkPlanbook sink={sink} /> })} />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const tile = (): HTMLElement => container.querySelector<HTMLElement>(".bear-side-subtile")!;
+    await userEvent.click(tile());
+    await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
+    await waitFor(() => expect(tile().classList.contains("is-on")).toBe(true));
+    expect(tile().getAttribute("aria-current")).toBe("page");
+    await userEvent.click(screen.getByRole("button", { name: subjectStrings.materialsTop }));
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject");
+    await waitFor(() => expect(tile().classList.contains("is-on")).toBe(true));
+    expect(tile().getAttribute("aria-current")).toBe("page");
   });
 
   it("会话页点甲科，结果没回来时点另一个会话，晚到的结果不把人拉走", async () => {
@@ -402,9 +476,13 @@ describe("ShellWithSidebar 科目页", () => {
     await userEvent.click(screen.getByTitle("离散数学"));
     await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("early"));
     expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject")).toBe(false);
+    await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain("离散数学"));
+    expect(container.querySelector(".bear-canvas-page-title")).toBeNull();
     await userEvent.click(screen.getByTitle("晚"));
     await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain(canvasStrings.groupTitle));
     expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("late");
+    await waitFor(() => expect(container.querySelector(".bear-canvas-page-title")).not.toBeNull());
+    expect(container.querySelector(".bear-canvas-title-btn")).not.toBeNull();
     expect(screen.getByRole("button", { name: learningStrings.returnChat })).toBeTruthy();
     expect(screen.queryByRole("button", { name: subjectStrings.materialsTop })).toBeNull();
     expect(screen.getByTitle("离散数学").className).not.toContain("is-on");

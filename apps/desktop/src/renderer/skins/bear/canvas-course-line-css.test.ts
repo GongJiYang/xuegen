@@ -16,13 +16,14 @@ function rule(selector: string): string {
 }
 
 describe("course line CSS", () => {
-  it("row is 40 high, has gray-6 top and bottom borders and 13px text", () => {
+  it("row is 40 high, aligns left with the top bar and has gray-6 borders", () => {
     const body = rule(`${PREFIX}.bear-course-line`);
     expect(body).toContain("height: 40px");
+    expect(body).toContain("padding: 0 16px 0 1.4em");
     expect(body).toContain("border-top: 1px solid var(--gray-6)");
     expect(body).toContain("border-bottom: 1px solid var(--gray-6)");
-    expect(body).toContain("font-size: var(--fs-1b)");
-    expect(body).toContain("line-height: var(--lh-1b)");
+    expect(rule(`${PREFIX}.bear-bar`)).toContain("1.4em");
+    expect(rule(`${PREFIX}.bear-canvas-page-title`)).toContain("left:1.4em");
     expect(rule(`${PREFIX}.bear-canvas[data-course-line]`)).toContain("top: 40px");
   });
 
@@ -46,7 +47,9 @@ describe("course line CSS", () => {
       if (Number(size[1]) < 12) offenders.push(selector.trim());
     }
     expect(offenders).toEqual([]);
-    expect(rule(`${PREFIX}.bear-course-line`)).toContain("font-size: var(--fs-1b)");
+    expect(rule(`${PREFIX}.bear-course-line-text`)).toContain("font-size: var(--fs-1b)");
+    expect(rule(`${PREFIX}.bear-course-line-text`)).toContain("line-height: var(--lh-1b)");
+    expect(rule(`${PREFIX}.bear-course-line-actions`)).toContain("font-size: var(--fs-1b)");
     expect(rule(`${PREFIX}.bear-course-menu-course`)).toContain("font-size: var(--fs-1b)");
     expect(rule(`${PREFIX}.bear-course-menu-group small`)).toContain("font-size: var(--fs-1)");
     expect(rule(`${PREFIX}.bear-course-menu-item`)).toContain("font-size: var(--fs-1b)");

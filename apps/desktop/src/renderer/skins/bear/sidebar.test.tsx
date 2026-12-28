@@ -855,6 +855,27 @@ describe("BearSidebar 改版 3/3", () => {
     expect(tiles[1]?.querySelector(".bear-side-subtile-dot")).toBeNull();
   });
 
+  it("收起时正在看的科目方块带 is-on 与 aria-current，其他科目不带", () => {
+    const { container } = renderSidebar({
+      collapsed: true,
+      subjectId: "discrete",
+      folders: [
+        subjectTileFolder({ key: "subject:discrete", name: "离散数学" }),
+        subjectTileFolder({ key: "subject:ctm", name: "编程范式" }),
+      ],
+    });
+    const tiles = [...container.querySelectorAll<HTMLButtonElement>(".bear-side-subtile")];
+    expect(tiles[0]?.classList.contains("is-on")).toBe(true);
+    expect(tiles[0]?.getAttribute("aria-current")).toBe("page");
+    expect(tiles[1]?.classList.contains("is-on")).toBe(false);
+    expect(tiles[1]?.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("高亮的科目方块用 1px --gray-8 描边", () => {
+    const body = cssRule('[data-skin="bear"] .bear-side-subtile.is-on');
+    expect(decl(body, "outline")).toBe("1px solid var(--gray-8)");
+  });
+
   it("点科目方块打开这科", async () => {
     const onOpenSubject = vi.fn();
     renderSidebar({

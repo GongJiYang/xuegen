@@ -197,8 +197,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             {...props}
             tabs={null}
             control={null}
-            sessionTitle={page === "subject" ? subjectTitle : page === "canvas" && canvasSubjectId !== null ? sidebar.subjectCanvasTitle : PAGE_TITLES[page]}
-            hideContext={page === "canvas"}
+            sessionTitle={page === "subject" ? subjectStrings.materialsTitle(subjectTitle) : page === "canvas" && canvasSubjectId !== null ? sidebar.subjectCanvasTitle : PAGE_TITLES[page]}
+            hideContext={page === "canvas" || page === "subject"}
             chatOpen={false}
             {...(page === "learning"
               ? { chatLabel: learningStrings.returnChat, onToggleChat: () => goPage("session") }
@@ -209,10 +209,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
               : onSubject === null
               ? { onToggleChat: () => goPage("session") }
               : {
-                  chatLabel: subjectStrings.askTop,
+                  chatLabel: subjectStrings.backToCanvas,
                   onToggleChat: () => {
-                    domains?.open(onSubject);
-                    setPage("session");
+                    sidebar.props.onOpenSubject(onSubject);
+                    collapse();
                   },
                 })}
             planbook={
@@ -278,7 +278,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                 ) : page === "canvas" ? (
                   <CanvasPage {...canvas.page}
                     sessionGroups={props.sessions.groups} onOpenSession={openSession}
-                    onStudyCourse={onStudyLesson} agentReady={props.panels.today.agentReady} />
+                    onStudyCourse={onStudyLesson} agentReady={props.panels.today.agentReady}
+                    hideTitle={canvasSubjectId !== null} />
                 ) : view.todayActive ? (
                   props.planbook
                 ) : (

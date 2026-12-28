@@ -21,6 +21,7 @@ describe("canvas page visual rules", () => {
     expect(decl('[data-skin="bear"] .bear-canvas-page-title', "max-width")).toContain("calc(100% - 380px)");
     const title = '[data-skin="bear"] .bear-canvas-title-btn';
     expect(decl(title, "justify-content")).toBe("flex-start");
+    expect(decl(title, "max-width")).toBe("min(320px, calc(100% + 4px))");
     expect(decl(title, "font-size")).toBe("var(--fs-2)");
     expect(decl(title, "font-weight")).toBe("600");
     expect(decl(title, "color")).toBe("var(--ink)");

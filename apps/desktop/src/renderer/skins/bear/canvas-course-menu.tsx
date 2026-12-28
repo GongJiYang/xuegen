@@ -119,7 +119,7 @@ export function CourseSwitchMenu({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={triggerRef}
-        className="bear-btn bear-btn-secondary bear-course-line-switch"
+        className="bear-btn bear-btn-ghost bear-course-line-switch"
         aria-haspopup="menu"
         aria-expanded={open}
       >
