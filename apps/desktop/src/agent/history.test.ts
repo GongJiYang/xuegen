@@ -463,21 +463,66 @@ describe("historyFromEntries automatic retry", () => {
 });
 
 describe("historyFromEntries lesson asked cards (#642)", () => {
-  it("restores askedCardN from the persisted lesson-asked line", () => {
+  it("restores askedCardN and askId from the persisted lesson-asked line", () => {
     const { messages } = historyFromEntries(
       [
         { type: "message", id: "e1", message: { role: "user", content: "为什么？" } },
         {
           type: "custom",
           customType: "xuegen.lesson-asked",
-          data: { entryId: "e1", cardN: 2 },
+          data: { entryId: "e1", askId: "user-9", cardN: 2 },
         },
         { type: "message", id: "e2", message: { role: "assistant", content: [{ type: "text", text: "因为" }] } },
       ],
       "s",
     );
     expect(messages[0]?.askedCardN).toBe(2);
+    expect(messages[0]?.askId).toBe("user-9");
     expect(messages[1]).not.toHaveProperty("askedCardN");
+    expect(messages[1]).not.toHaveProperty("askId");
+  });
+
+  it("falls back to the entry id for old lines and for questions with no line", () => {
+    const entries = [
+      { type: "message", id: "e1", message: { role: "user", content: "旧提问" } },
+      { type: "custom", customType: "xuegen.lesson-asked", data: { entryId: "e1", cardN: 1 } },
+      { type: "message", id: "e2", message: { role: "user", content: "没记录" } },
+    ];
+    const first = historyFromEntries(entries, "a").messages;
+    const second = historyFromEntries(entries, "b").messages;
+    expect(first.map((message) => message.askId)).toEqual(["e1", "e2"]);
+    expect(second.map((message) => message.askId)).toEqual(["e1", "e2"]);
+    expect(first[0]?.askedCardN).toBe(1);
+    expect(first[1]).not.toHaveProperty("askedCardN");
+  });
+
+  it("treats a blank or non-string askId as missing while keeping cardN", () => {
+    for (const askId of ["", "   ", 7, null]) {
+      const { messages } = historyFromEntries(
+        [
+          { type: "message", id: "e1", message: { role: "user", content: "为什么？" } },
+          {
+            type: "custom",
+            customType: "xuegen.lesson-asked",
+            data: { entryId: "e1", askId, cardN: 3 },
+          },
+        ],
+        "s",
+      );
+      expect(messages[0]?.askedCardN, JSON.stringify(askId)).toBe(3);
+      expect(messages[0]?.askId, JSON.stringify(askId)).toBe("e1");
+    }
+  });
+
+  it("omits askId when neither the line nor the entry has one", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "为什么？" } },
+        { type: "custom", customType: "xuegen.lesson-asked", data: { entryId: "missing", cardN: 1 } },
+      ],
+      "s",
+    );
+    expect(messages[0]).not.toHaveProperty("askId");
   });
 
   it("ignores bad data and entry ids that do not match a message", () => {
@@ -563,10 +608,25 @@ describe("withQueued", () => {
     expect(rebuilt.messages.slice(2).map((message) => message.id)).toEqual(["user-q1", "user-q2"]);
   });
 
-  it("carries each queued prompt's askedCardN and omits it when absent", () => {
-    const rebuilt = withQueued(history, ["乙", "丙", "丁"], idFactory(), [1, undefined, 3]);
+  it("uses each queued ticket's askId and falls back to nextId without a ticket", () => {
+    const rebuilt = withQueued(
+      history,
+      ["乙", "丙", "丁", "戊"],
+      idFactory(),
+      [
+        { askId: "user-a", cardN: 1 },
+        { askId: "user-b", cardN: undefined },
+        { askId: "user-c", cardN: 3 },
+      ],
+    );
 
-    expect(rebuilt.messages.slice(2).map((message) => message.askedCardN)).toEqual([1, undefined, 3]);
+    expect(rebuilt.messages.slice(2).map((message) => message.id)).toEqual([
+      "user-a",
+      "user-b",
+      "user-c",
+      "user-q1",
+    ]);
+    expect(rebuilt.messages.slice(2).map((message) => message.askedCardN)).toEqual([1, undefined, 3, undefined]);
     expect(rebuilt.messages[3]).not.toHaveProperty("askedCardN");
   });
 });

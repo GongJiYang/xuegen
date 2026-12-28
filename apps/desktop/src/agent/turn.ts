@@ -72,9 +72,10 @@ export type SessionRequest =
 async function runPromptTurn(deps: TurnDeps, text: string, cardN?: number): Promise<void> {
   const session = deps.session;
   if (!session) throw new Error("会话尚未就绪");
-  const ticket = deps.asked?.enqueue(cardN) ?? null;
+  const messageId = deps.nextId("user");
+  const ticket = deps.asked?.enqueue(cardN, messageId) ?? null;
   const message: ChatMessage = {
-    id: deps.nextId("user"),
+    id: messageId,
     role: "user",
     markdown: text,
     streaming: false,

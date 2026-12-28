@@ -34,13 +34,14 @@ describe("AskedCardRecorder", () => {
     const entries: unknown[] = [];
     const { session, appendCustomEntry } = branchSession(entries);
     const recorder = new AskedCardRecorder();
-    recorder.enqueue(1);
+    recorder.enqueue(1, "user-1");
     recorder.handleEvent(session, userEvent("message_end"));
     expect(appendCustomEntry).not.toHaveBeenCalled();
     entries.push({ type: "message", id: "entry-1", message: { role: "user" } });
     recorder.handleEvent(session, assistantStart());
     expect(appendCustomEntry).toHaveBeenCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "entry-1",
+      askId: "user-1",
       cardN: 1,
     });
   });
@@ -49,9 +50,9 @@ describe("AskedCardRecorder", () => {
     const entries: unknown[] = [];
     const { session, appendCustomEntry } = branchSession(entries);
     const recorder = new AskedCardRecorder();
-    recorder.enqueue(1);
-    recorder.enqueue(undefined);
-    recorder.enqueue(3);
+    recorder.enqueue(1, "user-1");
+    recorder.enqueue(undefined, "user-2");
+    recorder.enqueue(3, "user-3");
     for (const id of ["m1", "m2", "m3"]) {
       recorder.handleEvent(session, userEvent("message_end"));
       entries.push({ type: "message", id, message: { role: "user" } });
@@ -60,10 +61,12 @@ describe("AskedCardRecorder", () => {
     expect(appendCustomEntry).toHaveBeenCalledTimes(2);
     expect(appendCustomEntry).toHaveBeenNthCalledWith(1, LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "m1",
+      askId: "user-1",
       cardN: 1,
     });
     expect(appendCustomEntry).toHaveBeenNthCalledWith(2, LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "m3",
+      askId: "user-3",
       cardN: 3,
     });
   });
@@ -72,8 +75,8 @@ describe("AskedCardRecorder", () => {
     const entries: unknown[] = [];
     const { session, appendCustomEntry } = branchSession(entries);
     const recorder = new AskedCardRecorder();
-    recorder.enqueue(1);
-    recorder.enqueue(3);
+    recorder.enqueue(1, "user-first");
+    recorder.enqueue(3, "user-second");
     recorder.handleEvent(session, userEvent("message_end"));
     entries.push({ type: "message", id: "first", message: { role: "user" } });
     recorder.handleEvent(session, assistantStart());
@@ -81,8 +84,8 @@ describe("AskedCardRecorder", () => {
     entries.push({ type: "message", id: "second", message: { role: "user" } });
     recorder.handleEvent(session, assistantStart());
     expect(appendCustomEntry.mock.calls.map(([, data]) => data)).toEqual([
-      { entryId: "first", cardN: 1 },
-      { entryId: "second", cardN: 3 },
+      { entryId: "first", askId: "user-first", cardN: 1 },
+      { entryId: "second", askId: "user-second", cardN: 3 },
     ]);
   });
 
@@ -90,14 +93,15 @@ describe("AskedCardRecorder", () => {
     const entries: unknown[] = [];
     const { session, appendCustomEntry } = branchSession(entries);
     const recorder = new AskedCardRecorder();
-    const failed = recorder.enqueue(1);
+    const failed = recorder.enqueue(1, "user-failed");
     recorder.drop(failed);
-    recorder.enqueue(3);
+    recorder.enqueue(3, "user-2");
     recorder.handleEvent(session, userEvent("message_end"));
     entries.push({ type: "message", id: "m2", message: { role: "user" } });
     recorder.handleEvent(session, assistantStart());
     expect(appendCustomEntry).toHaveBeenCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "m2",
+      askId: "user-2",
       cardN: 3,
     });
   });
@@ -106,15 +110,16 @@ describe("AskedCardRecorder", () => {
     const entries: unknown[] = [];
     const { session, appendCustomEntry } = branchSession(entries);
     const recorder = new AskedCardRecorder();
-    recorder.enqueue(3);
-    recorder.enqueue(2);
+    recorder.enqueue(3, "user-3");
+    recorder.enqueue(2, "user-2");
     recorder.removeLast(2);
-    recorder.enqueue(1);
+    recorder.enqueue(1, "user-1");
     recorder.handleEvent(session, userEvent("message_end"));
     entries.push({ type: "message", id: "m3", message: { role: "user" } });
     recorder.handleEvent(session, assistantStart());
     expect(appendCustomEntry).toHaveBeenCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "m3",
+      askId: "user-1",
       cardN: 1,
     });
   });
@@ -126,8 +131,8 @@ describe("AskedCardRecorder", () => {
     const b = branchSession(entriesB);
     const recorderA = new AskedCardRecorder();
     const recorderB = new AskedCardRecorder();
-    recorderA.enqueue(1);
-    recorderB.enqueue(3);
+    recorderA.enqueue(1, "user-a");
+    recorderB.enqueue(3, "user-b");
     recorderA.handleEvent(a.session, userEvent("message_end"));
     entriesA.push({ type: "message", id: "a1", message: { role: "user" } });
     recorderA.handleEvent(a.session, assistantStart());
@@ -136,10 +141,12 @@ describe("AskedCardRecorder", () => {
     recorderB.handleEvent(b.session, assistantStart());
     expect(a.appendCustomEntry).toHaveBeenCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "a1",
+      askId: "user-a",
       cardN: 1,
     });
     expect(b.appendCustomEntry).toHaveBeenCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "b1",
+      askId: "user-b",
       cardN: 3,
     });
   });
@@ -152,19 +159,32 @@ describe("AskedCardRecorder", () => {
     appendCustomEntry.mockImplementationOnce(() => {
       throw new Error("disk full");
     });
-    recorder.enqueue(1);
+    recorder.enqueue(1, "user-1");
     recorder.handleEvent(session, userEvent("message_end"));
     entries.push({ type: "message", id: "m1", message: { role: "user" } });
     expect(() => recorder.handleEvent(session, assistantStart())).not.toThrow();
-    recorder.enqueue(2);
+    recorder.enqueue(2, "user-2");
     recorder.handleEvent(session, userEvent("message_end"));
     entries.push({ type: "message", id: "m2", message: { role: "user" } });
     recorder.handleEvent(session, assistantStart());
     expect(appendCustomEntry).toHaveBeenLastCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
       entryId: "m2",
+      askId: "user-2",
       cardN: 2,
     });
     error.mockRestore();
+  });
+
+  it("reports queued tickets as askId and cardN pairs in order", () => {
+    const recorder = new AskedCardRecorder();
+    const first = recorder.enqueue(1, "user-1");
+    recorder.enqueue(undefined, "user-2");
+    expect(recorder.queuedAsks()).toEqual([
+      { askId: "user-1", cardN: 1 },
+      { askId: "user-2", cardN: undefined },
+    ]);
+    recorder.drop(first);
+    expect(recorder.queuedAsks()).toEqual([{ askId: "user-2", cardN: undefined }]);
   });
 });
 
@@ -208,9 +228,10 @@ describe("AskedCardRecorder with a real SessionManager", () => {
     recorder: AskedCardRecorder,
     text: string,
     cardN: number | undefined,
+    askId = `user-${text}`,
   ): string {
     const session: AskedCardSession = { sessionManager: manager };
-    recorder.enqueue(cardN);
+    recorder.enqueue(cardN, askId);
     const message = { role: "user", content: [{ type: "text", text }] };
     recorder.handleEvent(session, { type: "message_start", message } as unknown as AgentSessionEvent);
     recorder.handleEvent(session, { type: "message_end", message } as unknown as AgentSessionEvent);
@@ -290,5 +311,6 @@ describe("AskedCardRecorder with a real SessionManager", () => {
       },
     ];
     expect(historyFromEntries(entries, "s").messages[0]?.askedCardN).toBe(7);
+    expect(historyFromEntries(entries, "s").messages[0]?.askId).toBe("u1");
   });
 });

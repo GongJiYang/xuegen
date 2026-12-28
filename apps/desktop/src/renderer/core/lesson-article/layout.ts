@@ -99,7 +99,7 @@ function readNote(messages: readonly ChatMessage[], index: number, question: str
   const source = messages[index];
   const asked = source?.role === "user" ? source.askedCardN : undefined;
   return {
-    key: source?.id ?? "",
+    key: source?.askId ?? source?.id ?? "",
     cardN: asked !== undefined && hasCardN(messages, asked) ? asked : fallbackCardN(messages, index),
     question,
     answer: answers.join("\n\n"),

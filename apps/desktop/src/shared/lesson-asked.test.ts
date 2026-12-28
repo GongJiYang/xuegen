@@ -13,6 +13,15 @@ describe("lessonAskedFrom", () => {
     expect(lessonAskedFrom(valid)).toEqual({ entryId: "entry-1", cardN: 2 });
   });
 
+  it("carries a non-blank askId and leaves the field off when missing or bad", () => {
+    const withAskId = { ...valid, data: { entryId: "entry-1", askId: "user-1", cardN: 2 } };
+    expect(lessonAskedFrom(withAskId)).toEqual({ entryId: "entry-1", askId: "user-1", cardN: 2 });
+    for (const askId of [undefined, "", "   ", 7, null]) {
+      const line = { ...valid, data: { entryId: "entry-1", ...(askId === undefined ? {} : { askId }), cardN: 2 } };
+      expect(lessonAskedFrom(line), JSON.stringify(askId)).toEqual({ entryId: "entry-1", cardN: 2 });
+    }
+  });
+
   it("returns null for malformed lines or bad data", () => {
     const invalid: unknown[] = [
       null,

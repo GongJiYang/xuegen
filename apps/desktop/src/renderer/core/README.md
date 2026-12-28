@@ -16,7 +16,7 @@ core 决定「是什么」：对话状态、设置、文案、内容解析、动
   - `message-renderer.tsx`：唯一知道「一条消息如何映射到插槽」的地方；内容分类一次后交给皮肤的 `ContentRenderers`，`question` callout 路由到 `Exercise` 插槽 → 答题栏（`core/exercise/`）；用户消息把 `[风格：X]` 前缀拆成 `styleTag` + `body`。
   - `style-prefix.ts`：`splitStyleTag`，把旧会话消息开头的 `[风格：X]` 拆成小标签。
 - `lesson-article/`
-  - `layout.ts`：把对话分成开场、卡旁提问和下课；提问的 `cardN` 取消息的 `askedCardN`，没有或这一节的卡不存在时用 `fallbackCardN` 猜。
+  - `layout.ts`：把对话分成开场、卡旁提问和下课；提问卡的编号 `key` 取消息的 `askId`，没有就用消息 `id`；`cardN` 取消息的 `askedCardN`，没有或这一节的卡不存在时用 `fallbackCardN` 猜。
   - `asked-card.ts`：发布「现在正在看第几节」（`focusN ?? 当前节`，没有卡或卸载时为空，只清自己发布的），`useChat` 发送时读它带上 `cardN`。
   - `use-article.ts`：当前卡、预写下一张、回看与页边提问的状态外壳。
 - `board/`：课程 / 阅读 / 卡片 / 日历 / 技能的视图模型与控制器，`AsyncState` 三态建模（见该目录 README）。

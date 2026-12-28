@@ -68,6 +68,12 @@ describe("articleLayout — 消息分拣", () => {
     expect(articleLayout(messages, "下一张").notes).toEqual([]);
   });
 
+  it("提问卡编号 key 取 askId，没有就用消息 id", () => {
+    const withAskId: ChatMessage = { ...user("u1", "为什么？", 1), askId: "user-ask-1" };
+    const messages = [cardMessage("a1", 1), withAskId, assistant("a2", "因为。")];
+    expect(articleLayout(messages, "下一张").notes[0]?.key).toBe("user-ask-1");
+  });
+
   it("一问一答成 note，没有 askedCardN 时兜底为最大卡减一", () => {
     const messages = [
       cardMessage("a1", 1),

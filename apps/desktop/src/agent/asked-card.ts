@@ -3,6 +3,7 @@ import { LESSON_ASKED_CUSTOM_TYPE } from "../shared/lesson-asked.js";
 
 export interface AskedCardTicket {
   readonly id: number;
+  readonly askId: string;
   readonly cardN: number | undefined;
 }
 
@@ -14,6 +15,7 @@ export interface AskedCardSession {
 }
 
 interface PendingAsked {
+  askId: string;
   cardN: number | undefined;
 }
 
@@ -34,8 +36,8 @@ export class AskedCardRecorder {
   private queue: AskedCardTicket[] = [];
   private pending: PendingAsked | null = null;
 
-  enqueue(cardN: number | undefined): AskedCardTicket {
-    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), cardN };
+  enqueue(cardN: number | undefined, askId: string): AskedCardTicket {
+    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), askId, cardN };
     this.queue.push(ticket);
     return ticket;
   }
@@ -50,15 +52,15 @@ export class AskedCardRecorder {
     this.queue.splice(Math.max(0, this.queue.length - count), count);
   }
 
-  queuedCardNs(): Array<number | undefined> {
-    return this.queue.map((item) => item.cardN);
+  queuedAsks(): Array<{ askId: string; cardN: number | undefined }> {
+    return this.queue.map((item) => ({ askId: item.askId, cardN: item.cardN }));
   }
 
   handleEvent(session: AskedCardSession, event: AgentSessionEvent): void {
     this.writePending(session);
     if (event.type !== "message_end" || event.message.role !== "user") return;
     const ticket = this.queue.shift();
-    this.pending = ticket === undefined ? null : { cardN: ticket.cardN };
+    this.pending = ticket === undefined ? null : { askId: ticket.askId, cardN: ticket.cardN };
   }
 
   private writePending(session: AskedCardSession): void {
@@ -71,6 +73,7 @@ export class AskedCardRecorder {
       if (entryId === null) return;
       session.sessionManager.appendCustomEntry(LESSON_ASKED_CUSTOM_TYPE, {
         entryId,
+        askId: pending.askId,
         cardN: pending.cardN,
       });
     } catch (error) {

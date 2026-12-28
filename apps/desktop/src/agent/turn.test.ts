@@ -271,25 +271,36 @@ describe("runSessionRequest: asked card wiring", () => {
     const ended = eventsOfType(h.posted, "message-end")[0]?.message;
     expect(ended?.askedCardN).toBe(2);
     expect(h.appended[0]?.askedCardN).toBe(2);
+    expect(h.appended[0]?.id).toBe("user-1");
     await runSessionRequest(h.deps, { type: "prompt", text: "再问" });
     expect(h.appended[1]).not.toHaveProperty("askedCardN");
+  });
+
+  it("queues the posted message id with the asked ticket", async () => {
+    const h = harness({ isStreaming: true });
+    h.session.prompt.mockImplementationOnce(async (_text, options) => {
+      options?.preflightResult?.("queued");
+    });
+    await runSessionRequest(h.deps, { type: "prompt", text: "为什么？", cardN: 2 });
+    expect(h.appended[0]?.id).toBe("user-1");
+    expect(h.asked.queuedAsks()).toEqual([{ askId: "user-1", cardN: 2 }]);
   });
 
   it("drops the queued slot when a prompt fails", async () => {
     const h = harness();
     h.session.prompt.mockRejectedValueOnce(new Error("模型不可用"));
     await runSessionRequest(h.deps, { type: "prompt", text: "为什么？", cardN: 1 });
-    expect(h.asked.queuedCardNs()).toEqual([]);
+    expect(h.asked.queuedAsks()).toEqual([]);
   });
 
   it("removes the same number of queued slots from the tail when stopping clears the Pi queue", async () => {
     const h = harness({ isStreaming: true });
-    h.asked.enqueue(1);
-    h.asked.enqueue(3);
-    h.asked.enqueue(2);
+    h.asked.enqueue(1, "user-1");
+    h.asked.enqueue(3, "user-2");
+    h.asked.enqueue(2, "user-3");
     h.session.clearQueue.mockReturnValueOnce({ steering: [], followUp: ["B", "C"] });
     await runSessionRequest(h.deps, { type: "abort" });
-    expect(h.asked.queuedCardNs()).toEqual([1]);
+    expect(h.asked.queuedAsks()).toEqual([{ askId: "user-1", cardN: 1 }]);
   });
 });
 
