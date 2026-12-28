@@ -369,6 +369,42 @@ describe("canvas.openSubject", () => {
     expect(statSync(file).mtimeMs).toBe(beforeMtime);
   });
 
+  it("returns the earliest created home canvas even when its updated is older", async () => {
+    writeCanvasFile("late-home", {
+      nodes: [],
+      edges: [],
+      xuegen: {
+        version: 1,
+        title: "晚",
+        subject: "two-homes",
+        created: "2026-02-01T00:00:00.000Z",
+        updated: "2026-03-01T00:00:00.000Z",
+        home: true,
+      },
+    });
+    writeCanvasFile("early-home", {
+      nodes: [],
+      edges: [],
+      xuegen: {
+        version: 1,
+        title: "早",
+        subject: "two-homes",
+        created: "2026-01-01T00:00:00.000Z",
+        updated: "2026-01-02T00:00:00.000Z",
+        home: true,
+      },
+    });
+    const opened = await handleDataRequest({
+      kind: "canvas.openSubject",
+      subject: "two-homes",
+      today: "2026-12-22",
+    });
+    expect(opened).toEqual({
+      ok: true,
+      data: { canvasId: "early-home", title: "早", created: false } satisfies CanvasOpenSubjectResult,
+    });
+  });
+
   it("creates a canvas with textbook and cards, reopens it, and keeps deleted cards deleted", async () => {
     const first = await handleDataRequest({
       kind: "canvas.openSubject",

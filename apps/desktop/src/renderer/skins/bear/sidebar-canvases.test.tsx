@@ -23,6 +23,7 @@ function item(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
     id,
     title: id,
     subject: null,
+    created: "2026-12-01T00:00:00.000Z",
     updated: "2026-12-22T09:00:00.000Z",
     nodes: 0,
     ...over,
@@ -223,5 +224,14 @@ describe("sidebarCanvasItems", () => {
       item("sub", { title: "科目", subject: "discrete", home: true }),
     ];
     expect(sidebarCanvasItems(items, null).map((one) => one.id)).toEqual(["own"]);
+  });
+
+  it("一科有两张 home 时只藏选中的那张，多出的和坏文件照常列出", () => {
+    const items = [
+      item("late", { title: "晚", subject: "discrete", home: true, created: "2026-02-01T00:00:00.000Z" }),
+      item("early", { title: "早", subject: "discrete", home: true, created: "2026-01-01T00:00:00.000Z" }),
+      item("broken", { title: "坏", subject: "discrete", home: true, broken: true, created: "2025-01-01T00:00:00.000Z" }),
+    ];
+    expect(sidebarCanvasItems(items, ["discrete"]).map((one) => one.id)).toEqual(["late", "broken"]);
   });
 });

@@ -175,7 +175,7 @@ function defaultAddMaterial(request: Record<string, unknown>): Promise<unknown> 
 }
 
 function listItem(id: string, title: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
-  return { id, title, subject: null, updated: NOW, nodes: 0, ...over };
+  return { id, title, subject: null, created: NOW, updated: NOW, nodes: 0, ...over };
 }
 
 class TestPointerEvent extends MouseEvent {

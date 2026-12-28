@@ -96,6 +96,7 @@ export interface CanvasListItem {
   id: string;
   title: string;
   subject: string | null;
+  created: string;
   updated: string;
   nodes: number;
   home?: true;

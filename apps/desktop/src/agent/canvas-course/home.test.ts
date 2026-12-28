@@ -207,6 +207,26 @@ describe("openSubject", () => {
     expect(fake.materialCalls()).toBe(0);
   });
 
+  it("picks the earliest created home even when its updated is older", async () => {
+    const early = subjectDoc("早", {
+      created: "2026-01-01T00:00:00.000Z",
+      updated: "2026-01-02T00:00:00.000Z",
+      subject: "astronomy",
+      home: true,
+    });
+    const late = subjectDoc("晚", {
+      created: "2026-02-01T00:00:00.000Z",
+      updated: "2026-03-01T00:00:00.000Z",
+      subject: "astronomy",
+      home: true,
+    });
+    const fake = fakeDeps([
+      ["late", late],
+      ["early", early],
+    ]);
+    expect(await openSubject(input(), fake.deps)).toEqual({ canvasId: "early", title: "早", created: false });
+  });
+
   it("adopts the legacy canvas with more concept cards, backs up first, and only adds home and subject", async () => {
     const three = subjectDoc("三张", { created: "2026-01-01T00:00:00.000Z" });
     three.nodes = ["a1", "a2", "a3"].map((id) => conceptNode(id, "orbits"));

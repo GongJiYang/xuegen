@@ -59,12 +59,12 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
     try {
       text = readFileSync(file, "utf8");
     } catch {
-      entries.push({ id, title: "", subject: null, updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, created: "", updated: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const parsed = parseCanvasDoc(text);
     if (!parsed.ok) {
-      entries.push({ id, title: "", subject: null, updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, created: "", updated: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const updated = parsed.doc.xuegen.updated === "" ? mtimeIso : parsed.doc.xuegen.updated;
@@ -72,6 +72,7 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
       id,
       title: parsed.doc.xuegen.title,
       subject: parsed.doc.xuegen.subject,
+      created: parsed.doc.xuegen.created,
       updated,
       nodes: parsed.doc.nodes.length,
       ...(parsed.doc.xuegen.home === true ? { home: true as const } : {}),

@@ -1,3 +1,4 @@
+import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import type { CanvasesResource } from "../../core/canvas/use-canvases.js";
 import { useSubjectCanvas } from "../../core/canvas/use-subject-canvas.js";
 import type { Folder } from "../../core/nav/folders.js";
@@ -44,7 +45,6 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
   const subjectOpen = useSubjectCanvas({
     canvases,
     page,
-    activeCanvasId: canvas.sidebar.canvasId,
     openCanvas: canvas.sidebar.onOpenCanvas,
     showToast: canvas.showToast,
   });
@@ -59,10 +59,19 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
       ? canvas.sidebar.canvases.find((item) => item.id === canvas.sidebar.canvasId)
       : undefined;
   const listedSubject =
-    activeCanvas?.home === true && activeCanvas.subject !== null ? activeCanvas.subject : null;
+    activeCanvas !== undefined &&
+    activeCanvas.broken !== true &&
+    activeCanvas.home === true &&
+    activeCanvas.subject !== null &&
+    pickSubjectHomeCanvas(canvas.sidebar.canvases, activeCanvas.subject)?.id === activeCanvas.id
+      ? activeCanvas.subject
+      : null;
   const subjectCanvasId =
-    listedSubject ??
-    (subjectOpen.opened?.canvasId === canvas.sidebar.canvasId ? subjectOpen.opened.subject : null);
+    activeCanvas !== undefined
+      ? listedSubject
+      : subjectOpen.opened?.canvasId === canvas.sidebar.canvasId
+        ? subjectOpen.opened.subject
+        : null;
   const subjectCanvasTitle =
     subjectCanvasId === null
       ? ""
@@ -78,18 +87,32 @@ export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSide
     floating: input.floating,
     onToggle: input.onToggle,
     collapse: input.collapse,
-    onPage: input.onPage,
+    onPage: (next) => {
+      subjectOpen.cancel();
+      input.onPage(next);
+    },
     onOpenTool: input.onOpenTool,
     tiles: input.tiles,
     folders: input.folders,
     customApi: input.customApi,
-    onPickSession: input.onPickSession,
+    onPickSession: (file) => {
+      subjectOpen.cancel();
+      input.onPickSession(file);
+    },
     onOpenSubject: subjectOpen.open,
     subjectId: highlight,
     trashCount: input.trashCount,
     canvas: {
       ...canvas.sidebar,
       canvases: sidebarCanvasItems(canvas.sidebar.canvases, subjectRows),
+      onOpenCanvas: (id, fitAll) => {
+        subjectOpen.cancel();
+        canvas.sidebar.onOpenCanvas(id, fitAll);
+      },
+      onCreateCanvas: () => {
+        subjectOpen.cancel();
+        canvas.sidebar.onCreateCanvas();
+      },
     },
   };
   return { props, subjectCanvasId, subjectCanvasTitle };

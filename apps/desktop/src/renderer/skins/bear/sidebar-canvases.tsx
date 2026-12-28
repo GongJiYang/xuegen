@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactElement } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import { compareText } from "@shared/text-order.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { IconPlus } from "./side-icons.js";
@@ -19,10 +20,16 @@ export function sidebarCanvasItems(
   items: readonly CanvasListItem[],
   subjectIds: readonly string[] | null,
 ): CanvasListItem[] {
+  const selected = new Set<string>();
+  for (const item of items) {
+    if (item.broken === true || item.home !== true || item.subject === null) continue;
+    const best = pickSubjectHomeCanvas(items, item.subject);
+    if (best !== null) selected.add(best.id);
+  }
   return items.filter((item) => {
-    if (item.home !== true || item.subject === null) return true;
+    if (!selected.has(item.id)) return true;
     if (subjectIds === null) return false;
-    return !subjectIds.includes(item.subject);
+    return item.subject === null || !subjectIds.includes(item.subject);
   });
 }
 

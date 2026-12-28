@@ -134,7 +134,7 @@ beforeEach(() => {
       nextCreate += 1;
       const doc = makeDoc("");
       docs.set(id, doc);
-      listItems = [{ id, title: "", subject: null, updated: NOW, nodes: 0 }, ...listItems];
+      listItems = [{ id, title: "", subject: null, created: NOW, updated: NOW, nodes: 0 }, ...listItems];
       return Promise.resolve({ ok: true, data: { id, doc } });
     }
     if (kind === "canvas.patch") {
@@ -153,7 +153,7 @@ beforeEach(() => {
       docs.delete(id);
       const entryId = `${id}${trashSuffix}`;
       trashedDocs.set(entryId, doc);
-      const entry = { ...(listItems.find((item) => item.id === id) ?? { id, title: doc.xuegen.title, subject: null, updated: NOW, nodes: 0 }), id: entryId };
+      const entry = { ...(listItems.find((item) => item.id === id) ?? { id, title: doc.xuegen.title, subject: null, created: NOW, updated: NOW, nodes: 0 }), id: entryId };
       listItems = listItems.filter((item) => item.id !== id);
       trashItems = [...trashItems, entry];
       return Promise.resolve({ ok: true, data: { id: entryId, file: "" } });
@@ -255,7 +255,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("课程会话里点画布不切回总控，右侧学习栏隐藏，返回对话回到会话", async () => {
     docs.set("a", makeDoc("画布甲", "甲"));
-    listItems = [{ id: "a", title: "画布甲", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "a", title: "画布甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const courseTabs = {
       items: [
@@ -280,8 +280,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
@@ -306,8 +306,8 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("回收站计数把画布算进去，回收站页有画布组", async () => {
     docs.set("a", makeDoc("甲"));
-    listItems = [{ id: "a", title: "甲", subject: null, updated: NOW, nodes: 0 }];
-    trashItems = [{ id: "t1", title: "旧画布", subject: null, updated: NOW, nodes: 0 }];
+    listItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 0 }];
+    trashItems = [{ id: "t1", title: "旧画布", subject: null, created: NOW, updated: NOW, nodes: 0 }];
     const { container } = render(<ShellWithSidebar {...props()} />);
     await waitFor(() => expect(screen.getByTitle("回收站").textContent).toBe("回收站 · 1"));
     await userEvent.click(screen.getByTitle("回收站"));
@@ -320,8 +320,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
@@ -343,8 +343,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     trashSuffix = "-2";
     restoreAs = "a-3";
@@ -373,7 +373,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("文件被外面删掉只显示这张画布不在了，不出撤销", async () => {
     docs.set("a", makeDoc("甲", "甲"));
-    listItems = [{ id: "a", title: "甲", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     function Reloader(): JSX.Element {
       const reload = useVaultReloadAll();
@@ -397,7 +397,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("回收站恢复画布后用返回的新号打开", async () => {
     docs.set("a", makeDoc("甲", "甲"));
-    trashItems = [{ id: "a", title: "甲", subject: null, updated: NOW, nodes: 1 }];
+    trashItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     restoreAs = "a-2";
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(screen.getByTitle("回收站"));
@@ -410,7 +410,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("画布概念卡点「看那节课的对话」跳到会话页并把文件交给 onPick", async () => {
     docs.set("c", makeConceptDoc());
-    listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const onOpenCourse = vi.fn();
     const onCourseRequest = vi.fn();
@@ -442,7 +442,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("画布概念卡的目标就是当前会话时也离开画布", async () => {
     docs.set("c", makeConceptDoc());
-    listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const { container } = render(
       <ShellWithSidebar
@@ -530,8 +530,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("home-1", { ...home, xuegen: { ...home.xuegen, subject: "discrete-math", home: true } });
     docs.set("own-1", makeDoc("自己的"));
     listItems = [
-      { id: "home-1", title: "画布", subject: "discrete-math", updated: NOW, nodes: 0, home: true },
-      { id: "own-1", title: "自己的", subject: null, updated: NOW, nodes: 0 },
+      { id: "home-1", title: "画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
     ];
     window.localStorage.setItem("xuegen.nav.page", "canvas");
     window.localStorage.setItem("xuegen.canvas.current", "home-1");
@@ -558,9 +558,9 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("侧栏「画布」一组去掉科目画布，科目已不在侧栏时仍列出；只有科目画布的科目在「科目」里有它", async () => {
     listItems = [
-      { id: "own-1", title: "自己的", subject: null, updated: NOW, nodes: 0 },
-      { id: "sub-1", title: "科目画布", subject: "discrete-math", updated: NOW, nodes: 0, home: true },
-      { id: "orphan-1", title: "孤儿画布", subject: "gone", updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
+      { id: "sub-1", title: "科目画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "orphan-1", title: "孤儿画布", subject: "gone", created: NOW, updated: NOW, nodes: 0, home: true },
     ];
     const domains = [{ id: "discrete-math", title: "离散数学" }];
     const { container } = render(
@@ -575,8 +575,8 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("科目清单还没读到时科目画布先不列", async () => {
     listItems = [
-      { id: "own-1", title: "自己的", subject: null, updated: NOW, nodes: 0 },
-      { id: "sub-1", title: "科目画布", subject: "discrete-math", updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
+      { id: "sub-1", title: "科目画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
     ];
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByTitle("自己的");

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
 import * as client from "../client.js";
 import type { NavPage } from "../nav/use-nav-page.js";
 import { todayKey } from "../today.js";
@@ -12,18 +13,18 @@ function reasonOf(reason: unknown): string {
 export interface SubjectCanvasOptions {
   canvases: Pick<CanvasesResource, "items" | "reload">;
   page: NavPage;
-  activeCanvasId: string | null;
   openCanvas(id: string, fitAll?: boolean): void;
   showToast(message: string): void;
 }
 
 export interface SubjectCanvasController {
   open(subjectId: string): void;
+  cancel(): void;
   opened: { canvasId: string; subject: string } | null;
 }
 
 export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasController {
-  const { canvases, openCanvas, page, activeCanvasId, showToast } = options;
+  const { canvases, openCanvas, page, showToast } = options;
   const { items, reload } = canvases;
   const tokenRef = useRef(0);
   const pendingRef = useRef<string | null>(null);
@@ -32,7 +33,7 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
   useEffect(() => {
     tokenRef.current += 1;
     pendingRef.current = null;
-  }, [page, activeCanvasId]);
+  }, [page]);
 
   useEffect(
     () => () => {
@@ -42,10 +43,15 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
     [],
   );
 
+  const cancel = useCallback((): void => {
+    tokenRef.current += 1;
+    pendingRef.current = null;
+  }, []);
+
   const open = useCallback(
     (subjectId: string): void => {
-      const home = items.find((item) => item.home === true && item.subject === subjectId);
-      if (home !== undefined) {
+      const home = pickSubjectHomeCanvas(items, subjectId);
+      if (home !== null) {
         tokenRef.current += 1;
         pendingRef.current = null;
         setOpened({ canvasId: home.id, subject: subjectId });
@@ -77,5 +83,5 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
     [items, openCanvas, reload, showToast],
   );
 
-  return { open, opened };
+  return { open, cancel, opened };
 }

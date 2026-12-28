@@ -47,8 +47,8 @@ vi.mock("../../core/canvas/use-canvases.js", () => ({
   useCanvases: () => ({
     status: "ready",
     items: [
-      { id: "c1", title: "画布一", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
-      { id: "home-discrete", title: "离散数学", subject: "discrete-math", home: true, updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
+      { id: "c1", title: "画布一", subject: null, created: "2026-12-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
+      { id: "home-discrete", title: "离散数学", subject: "discrete-math", home: true, created: "2026-12-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
     ],
     error: null,
     create: vi.fn(),

@@ -13,6 +13,7 @@ function item(id: string, over: Partial<CanvasListItem> = {}): CanvasListItem {
     id,
     title: id,
     subject: null,
+    created: "2026-12-01T00:00:00.000Z",
     updated: "2026-12-22T09:00:00.000Z",
     nodes: 0,
     ...over,
@@ -30,20 +31,15 @@ function deferred<T>(): {
   return { promise, resolve };
 }
 
-function harness(initial: {
-  items?: CanvasListItem[];
-  page?: NavPage;
-  activeCanvasId?: string | null;
-} = {}) {
+function harness(initial: { items?: CanvasListItem[]; page?: NavPage } = {}) {
   const reload = vi.fn();
   const openCanvas = vi.fn();
   const showToast = vi.fn();
   const hook = renderHook(
-    (props: { items: CanvasListItem[]; page: NavPage; activeCanvasId: string | null }) =>
+    (props: { items: CanvasListItem[]; page: NavPage }) =>
       useSubjectCanvas({
         canvases: { items: props.items, reload },
         page: props.page,
-        activeCanvasId: props.activeCanvasId,
         openCanvas,
         showToast,
       }),
@@ -51,7 +47,6 @@ function harness(initial: {
       initialProps: {
         items: initial.items ?? [],
         page: initial.page ?? "session",
-        activeCanvasId: initial.activeCanvasId ?? null,
       },
     },
   );
@@ -142,12 +137,12 @@ describe("useSubjectCanvas", () => {
     expect(openCanvas).toHaveBeenCalledWith("home-b", false);
   });
 
-  it("点了甲科再去别的页或别的画布，晚到的结果不打开", async () => {
+  it("点了甲科再去别的页或取消掉，晚到的结果不打开", async () => {
     const toPage = deferred<{ ok: true; data: { canvasId: string; title: string; created: boolean } }>();
     clientMock.data.mockReturnValueOnce(toPage.promise);
     const onPage = harness({ page: "session" });
     act(() => onPage.result.current.open("discrete-math"));
-    onPage.rerender({ items: [], page: "planbook", activeCanvasId: null });
+    onPage.rerender({ items: [], page: "planbook" });
     await act(async () => {
       toPage.resolve({ ok: true, data: { canvasId: "home-a", title: "离散数学", created: false } });
       await toPage.promise;
@@ -155,16 +150,27 @@ describe("useSubjectCanvas", () => {
     expect(onPage.openCanvas).not.toHaveBeenCalled();
     expect(onPage.reload).not.toHaveBeenCalled();
 
-    const toCanvas = deferred<{ ok: true; data: { canvasId: string; title: string; created: boolean } }>();
-    clientMock.data.mockReturnValueOnce(toCanvas.promise);
-    const onCanvas = harness({ page: "session" });
-    act(() => onCanvas.result.current.open("discrete-math"));
-    onCanvas.rerender({ items: [], page: "canvas", activeCanvasId: "other" });
+    const canceled = deferred<{ ok: true; data: { canvasId: string; title: string; created: boolean } }>();
+    clientMock.data.mockReturnValueOnce(canceled.promise);
+    const samePage = harness({ page: "session" });
+    act(() => samePage.result.current.open("discrete-math"));
+    act(() => samePage.result.current.cancel());
     await act(async () => {
-      toCanvas.resolve({ ok: true, data: { canvasId: "home-a", title: "离散数学", created: false } });
-      await toCanvas.promise;
+      canceled.resolve({ ok: true, data: { canvasId: "home-a", title: "离散数学", created: false } });
+      await canceled.promise;
     });
-    expect(onCanvas.openCanvas).not.toHaveBeenCalled();
+    expect(samePage.openCanvas).not.toHaveBeenCalled();
+  });
+
+  it("列表里有两张 home 时打开 created 最早的那张", () => {
+    const { result, openCanvas } = harness({
+      items: [
+        item("late", { subject: "discrete-math", home: true, created: "2026-02-01T00:00:00.000Z" }),
+        item("early", { subject: "discrete-math", home: true, created: "2026-01-01T00:00:00.000Z" }),
+      ],
+    });
+    act(() => result.current.open("discrete-math"));
+    expect(openCanvas).toHaveBeenCalledWith("early");
   });
 
   it("失败留在原来那页，提示里写原因；再点一次重新发", async () => {

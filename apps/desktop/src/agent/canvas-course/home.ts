@@ -1,6 +1,7 @@
 import { CANVAS_TITLE_LIMIT, type CanvasDoc } from "../../shared/canvas-doc.js";
 import { isConceptNode } from "../../shared/canvas-concept.js";
 import { compareText } from "../../shared/text-order.js";
+import { pickSubjectHomeCanvas, type HomeCanvasCandidate } from "../../shared/canvas-home.js";
 
 export interface CanvasReader {
   listCanvasIds(): string[];
@@ -25,19 +26,17 @@ export function loadCanvasDocs(deps: CanvasReader): CanvasEntry[] {
 }
 
 export function pickHomeCanvas(entries: readonly CanvasEntry[], subject: string): CanvasEntry | null {
-  let best: CanvasEntry | null = null;
-  for (const entry of entries) {
-    if (entry.doc.xuegen.home !== true || entry.doc.xuegen.subject !== subject) continue;
-    if (best === null) {
-      best = entry;
-      continue;
-    }
-    const created = entry.doc.xuegen.created;
-    const bestCreated = best.doc.xuegen.created;
-    if (created < bestCreated) best = entry;
-    else if (created === bestCreated && compareText(entry.id, best.id) < 0) best = entry;
-  }
-  return best;
+  const candidates: (HomeCanvasCandidate & { entry: CanvasEntry })[] = entries.map((entry) => {
+    const xuegen = entry.doc.xuegen;
+    return {
+      entry,
+      id: entry.id,
+      subject: xuegen.subject,
+      created: xuegen.created,
+      ...(xuegen.home === true ? { home: true as const } : {}),
+    };
+  });
+  return pickSubjectHomeCanvas(candidates, subject)?.entry ?? null;
 }
 
 export function findHomeCanvas(deps: CanvasReader, subject: string): CanvasEntry | null {

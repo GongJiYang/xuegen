@@ -22,6 +22,8 @@
 - `canvas-find.ts`：画布「找资料」的请求 / 回复类型与守卫（`canvas-find` / `canvas-find-reply`），条目上限、理由字数上限和 `cleanFindItems()` 清洗（丢掉没标题、网址不合法、不能加又没有链接的条目，去重，截到 3 份，`why` 截到 60 字；#571）。
 - `canvas-concept.ts`：概念卡节点类型与守卫（`kind: "concept"`、`type: "file"`、`file` / `xuegen.path` 只在 `wiki/knowledge/concepts/` 下的 `.md`，宽 480、收起高 260），`isCardKind()` / `isCardNode()` 统一认得 `card` / `answer` / `concept`，以及 `parsePagesLabel()`、`conceptBodyFromMarkdown()`（#571）。
 - `canvas-course.ts`：`canvas.fromCourse` / `canvas.fromCoursePreview` / `canvas.openSubject` 请求、结果类型与守卫（#571、#623）。
+- `canvas-home.ts`：`pickSubjectHomeCanvas()` 从画布列表（或 agent 的 `CanvasEntry`）里选一科的科目画布：只看 `home: true` 且 `subject` 对的，坏文件不参与，取 `created` 最早、再按 id；agent 的 `canvas.openSubject` 和界面共用这一处规则（#623）。
+- `canvas-home.ts`：`pickSubjectHomeCanvas()` 从画布列表（或 agent 的 `CanvasEntry`）里选一科的科目画布：只看 `home: true` 且 `subject` 对的，坏文件不参与，取 `created` 最早、再按 id；agent 的 `canvas.openSubject` 和界面共用这一处规则（#623）。
 - `learning-flow/flow.ts`：学习流程数据（`flow.json`）的类型、`parseFlow()` 校验与 `LEARNING_FLOW`（#570）；文档站的技能地图和学习框架页读同一份数据。
 
 `data-protocol.ts`：数据通道（`DATA_CHANNEL`）的请求/响应类型；`isDataRequest()` 守卫拆在 `data-guards.ts`（文件行数上限），由这里 re-export。请求按 `kind` 判别（`courses.list`、`reading.*`、`cards.*`、`anki.status`、`calendar.*`、`skills.*`、`check.*`、`prefs.*`、`course.stop/resume`），响应是 `{ok:true,data} | {ok:false,error,code}`。含学习周期的 cycle.day / cycle.month（CycleDay、CycleMonth）。

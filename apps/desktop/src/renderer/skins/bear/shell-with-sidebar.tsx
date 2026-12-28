@@ -60,7 +60,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   useFollowSession(view.todayActive, page, setPage);
   const showSidebarKeeper = useSidebarDataKeeper(page, view.todayActive, props.planbook, tiles.length === 0 || domains === null);
   const folders = buildFolders({
-    canvasSubjects: canvases.items.flatMap((item) => (item.home === true && item.subject !== null ? [item.subject] : [])),
+    canvasSubjects: canvases.items.flatMap((item) => (item.broken !== true && item.home === true && item.subject !== null ? [item.subject] : [])),
     groups: props.sessions.groups,
     courses: view.courses,
     courseRows: props.sessions.courses ?? [],

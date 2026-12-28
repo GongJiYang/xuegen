@@ -11,9 +11,11 @@ import type { Folder } from "../../core/nav/folders.js";
 import type * as foldersModule from "../../core/nav/folders.js";
 import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { askStrings } from "../../core/domain/ask-strings.js";
 import { learningStrings } from "../../core/learning/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
+import { navStrings } from "../../core/nav/strings.js";
 import { strings } from "../../core/strings.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
@@ -37,9 +39,30 @@ const SUBJECT: Folder = {
   waiting: false,
 };
 
+const SESSIONS: Folder = {
+  key: "other",
+  name: "其他",
+  custom: false,
+  rows: [
+    {
+      file: "other.md",
+      title: "另一个会话",
+      time: "09:00",
+      current: true,
+      lesson: null,
+      date: "12-22",
+      topic: "",
+      busy: false,
+    },
+  ],
+  today: null,
+  dot: "none",
+  waiting: false,
+};
+
 vi.mock("../../core/nav/folders.js", async (importOriginal) => {
   const actual = await importOriginal<typeof foldersModule>();
-  return { ...actual, buildFolders: () => [SUBJECT] };
+  return { ...actual, buildFolders: () => [SUBJECT, SESSIONS] };
 });
 
 vi.mock("./subject-page.js", () => ({
@@ -50,18 +73,42 @@ vi.mock("./subject-page.js", () => ({
 
 let listItems: CanvasListItem[];
 let openSubjectResult: (subject: string) => Promise<DataResultFor<"canvas.openSubject">>;
+let canvasListResult: () => Promise<DataResultFor<"canvas.list">>;
 
-function homeItem(subject: string, id: string, title: string): CanvasListItem {
-  return { id, title, subject, updated: "2026-12-22T09:00:00.000Z", nodes: 0, home: true };
+function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((next) => {
+    resolve = next;
+  });
+  return { promise, resolve };
+}
+
+function homeItem(
+  subject: string,
+  id: string,
+  title: string,
+  over: Partial<CanvasListItem> = {},
+): CanvasListItem {
+  return {
+    id,
+    title,
+    subject,
+    created: "2026-01-01T00:00:00.000Z",
+    updated: "2026-12-22T09:00:00.000Z",
+    nodes: 0,
+    home: true,
+    ...over,
+  };
 }
 
 beforeEach(() => {
   listItems = [];
   openSubjectResult = () => Promise.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });
+  canvasListResult = () => Promise.resolve({ ok: true, data: listItems });
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
     const kind = request.kind as string;
-    if (kind === "canvas.list") return Promise.resolve({ ok: true, data: listItems });
+    if (kind === "canvas.list") return canvasListResult();
     if (kind === "canvas.openSubject") return openSubjectResult(request.subject as string);
     if (kind === "canvas.read") {
       return Promise.resolve({
@@ -256,6 +303,110 @@ describe("ShellWithSidebar 科目页", () => {
     await waitFor(() => expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas"));
     expect(screen.getByTitle("离散数学").className).toContain("is-on");
     await userEvent.click(container.querySelector<HTMLButtonElement>('[title="计划本"]')!);
+    expect(screen.getByTitle("离散数学").className).not.toContain("is-on");
+  });
+
+  it("会话页点甲科，结果没回来时点另一个会话，晚到的结果不把人拉走", async () => {
+    const pending = deferred<DataResultFor<"canvas.openSubject">>();
+    openSubjectResult = () => pending.promise;
+    const onPick = vi.fn();
+    const { container } = render(
+      <ShellWithSidebar
+        {...props({ sessions: { ...props().sessions, groups: [], onPick } })}
+      />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
+    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" }));
+    await userEvent.click(screen.getByTitle("另一个会话"));
+    expect(onPick).toHaveBeenCalledWith("other.md");
+    await act(async () => {
+      pending.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });
+      await pending.promise;
+    });
+    expect(onPick).toHaveBeenCalledWith("other.md");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull();
+    expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.read")).toBe(false);
+  });
+
+  it("会话页点甲科，结果没回来时点总控，晚到的结果不把人拉走", async () => {
+    const pending = deferred<DataResultFor<"canvas.openSubject">>();
+    openSubjectResult = () => pending.promise;
+    const onPick = vi.fn();
+    const courseTabs = {
+      items: [
+        { key: "control", label: "总控", active: false, busy: false },
+        { key: "course:ctm", label: "CTM", active: true, busy: false },
+      ],
+      onPick,
+    };
+    const { container } = render(
+      <ShellWithSidebar {...props({ tabs: courseTabs, sessionTitle: "CTM" })} />,
+    );
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
+    await userEvent.click(screen.getByTitle(navStrings.today));
+    expect(onPick).toHaveBeenCalledWith("control");
+    await act(async () => {
+      pending.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });
+      await pending.promise;
+    });
+    expect(onPick).toHaveBeenCalledWith("control");
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBeNull();
+    expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.read")).toBe(false);
+  });
+
+  it("画布页列表还没读到时点甲科，列表先到、结果后到仍打开甲科画布", async () => {
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    const list = deferred<DataResultFor<"canvas.list">>();
+    canvasListResult = () => list.promise;
+    const open = deferred<DataResultFor<"canvas.openSubject">>();
+    openSubjectResult = () => open.promise;
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await userEvent.click(container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
+    expect(clientMock.data).toHaveBeenCalledWith(expect.objectContaining({ kind: "canvas.openSubject", subject: "discrete-math" }));
+    listItems = [{ id: "own-1", title: "自己的", subject: null, created: "2026-01-01T00:00:00.000Z", updated: "2026-12-22T09:00:00.000Z", nodes: 0 }];
+    await act(async () => {
+      list.resolve({ ok: true, data: listItems });
+      await list.promise;
+    });
+    await screen.findByTitle("自己的");
+    await act(async () => {
+      open.resolve({ ok: true, data: { canvasId: "home-1", title: "离散数学", created: false } });
+      await open.promise;
+    });
+    await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("home-1"));
+    expect(clientMock.data).toHaveBeenCalledWith({ kind: "canvas.read", id: "home-1" });
+  });
+
+  it("一科有两张 home 画布时点科目名打开 created 早的那张，多出的在「画布」组并按自己建的画布处理", async () => {
+    listItems = [
+      homeItem("discrete-math", "late", "晚", {
+        created: "2026-02-01T00:00:00.000Z",
+        updated: "2026-03-01T00:00:00.000Z",
+      }),
+      homeItem("discrete-math", "early", "早", {
+        created: "2026-01-01T00:00:00.000Z",
+        updated: "2026-01-02T00:00:00.000Z",
+      }),
+    ];
+    const sink: DomainsSink = {
+      domains: [{ id: "discrete-math", title: "离散数学" }],
+      open: vi.fn(),
+      bookSubjects: {},
+    };
+    const { container } = render(
+      <ShellWithSidebar {...props({ planbook: <SinkPlanbook sink={sink} /> })} />,
+    );
+    await screen.findByTitle("晚");
+    expect(container.querySelector('.bear-side-canvas[data-key="late"]')).not.toBeNull();
+    expect(container.querySelector('.bear-side-canvas[data-key="early"]')).toBeNull();
+    await userEvent.click(screen.getByTitle("离散数学"));
+    await waitFor(() => expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("early"));
+    expect(clientMock.data.mock.calls.some((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.openSubject")).toBe(false);
+    await userEvent.click(screen.getByTitle("晚"));
+    await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain(canvasStrings.groupTitle));
+    expect(window.localStorage.getItem("xuegen.canvas.current")).toBe("late");
+    expect(screen.getByRole("button", { name: learningStrings.returnChat })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: subjectStrings.materialsTop })).toBeNull();
     expect(screen.getByTitle("离散数学").className).not.toContain("is-on");
   });
 });
