@@ -1,25 +1,15 @@
 import type { ChatMessage } from "@shared/protocol.js";
-import { splitActionMarker, splitPreface } from "../chat/action-marker.js";
 import { hasAnswer } from "../chat/has-answer.js";
+import { sameAction } from "../chat/same-action.js";
 
 export function alreadyAsked(history: ChatMessage[], text: string): boolean {
-  const asked = splitActionMarker(text);
-  if (asked.action === null) return false;
-  return history.some((message) => {
-    if (message.role !== "user") return false;
-    const sent = splitActionMarker(splitPreface(message.markdown).preface ?? message.markdown);
-    return sent.action === asked.action && sent.slug === asked.slug;
-  });
+  return history.some((message) => message.role === "user" && sameAction(message.markdown, text));
 }
 
 function openingRequestIndex(history: ChatMessage[], text: string): number {
-  const asked = splitActionMarker(text);
-  if (asked.action === null) return -1;
   let last = -1;
   history.forEach((message, index) => {
-    if (message.role !== "user") return;
-    const sent = splitActionMarker(splitPreface(message.markdown).preface ?? message.markdown);
-    if (sent.action === asked.action && sent.slug === asked.slug) last = index;
+    if (message.role === "user" && sameAction(message.markdown, text)) last = index;
   });
   return last;
 }

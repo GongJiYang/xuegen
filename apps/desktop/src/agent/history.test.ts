@@ -380,15 +380,16 @@ describe("historyFromMessages automatic retry", () => {
     expect(history[1]?.retry).toBeUndefined();
   });
 
-  it("still shows nothing for a failure that no retry recovered from", () => {
+  it("keeps the last failure with its error when no retry recovered from it", () => {
     const history = historyFromMessages([{ role: "user", content: "q" }, failed], "pre");
 
-    // Same as before the retry fix: an unanswered failure leaves no block behind,
-    // and `hasAnswer()` keeps treating the course's opening as unanswered.
-    expect(history.map((entry) => entry.role)).toEqual(["user"]);
+    expect(history.map((entry) => entry.role)).toEqual(["user", "assistant"]);
+    expect(history[0]).not.toHaveProperty("unanswered");
+    expect(history[1]).toMatchObject({ markdown: "", errorMessage: "terminated" });
+    expect(history[1]?.retry).toBeUndefined();
   });
 
-  it("keeps a failed attempt that carried text, without an error marker", () => {
+  it("keeps a failed attempt that carried text, with its error", () => {
     const history = historyFromMessages(
       [
         { role: "user", content: "q" },
@@ -398,7 +399,7 @@ describe("historyFromMessages automatic retry", () => {
     );
 
     expect(history[1]?.markdown).toBe("部分");
-    expect(history[1]?.errorMessage).toBeUndefined();
+    expect(history[1]?.errorMessage).toBe("terminated");
     expect(history[1]?.retry).toBeUndefined();
   });
 });
@@ -459,6 +460,214 @@ describe("historyFromEntries automatic retry", () => {
     // new question is: three messages, no retry marker anywhere.
     expect(messages.map((message) => message.markdown)).toEqual(["q", "q again", "answer"]);
     expect(messages.map((message) => message.retry)).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe("historyFromEntries failed and unanswered (#654)", () => {
+  const failed = {
+    role: "assistant",
+    stopReason: "error",
+    errorMessage: "401 invalid api key",
+    provider: "deepseek",
+    content: [],
+  };
+  const failedWithText = {
+    role: "assistant",
+    stopReason: "error",
+    errorMessage: "connection reset",
+    content: [{ type: "text", text: "先看第 3 张这一步。" }],
+  };
+  const answered = { role: "assistant", stopReason: "stop", content: [{ type: "text", text: "因为要换元。" }] };
+
+  it("keeps the last failed answer with its error and provider, and does not mark the question", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 3 张这个等式怎么来的？" } },
+        { type: "message", message: failed },
+      ],
+      "s",
+    );
+
+    expect(messages).toHaveLength(2);
+    expect(messages[0]?.role).toBe("user");
+    expect(messages[0]).not.toHaveProperty("unanswered");
+    expect(messages[1]).toMatchObject({
+      role: "assistant",
+      markdown: "",
+      errorMessage: "401 invalid api key",
+      provider: "deepseek",
+    });
+    expect(messages[1]?.retry).toBeUndefined();
+  });
+
+  it("keeps both the partial text and the error of the last failed answer", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 7 张为什么要先配方？" } },
+        { type: "message", message: failedWithText },
+      ],
+      "s",
+    );
+
+    expect(messages[1]?.markdown).toBe("先看第 3 张这一步。");
+    expect(messages[1]?.errorMessage).toBe("connection reset");
+    expect(messages[1]?.provider).toBeUndefined();
+    expect(messages[0]).not.toHaveProperty("unanswered");
+  });
+
+  it("keeps only the last error when every attempt of a round failed", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 5 张的反例是什么？" } },
+        { type: "message", message: failed },
+        { type: "message", message: failedWithText },
+        { type: "message", message: { ...failed, errorMessage: "connection reset", provider: "gateway" } },
+      ],
+      "s",
+    );
+
+    expect(messages.map((message) => message.markdown)).toEqual(["第 5 张的反例是什么？", "先看第 3 张这一步。", ""]);
+    expect(messages[1]).not.toHaveProperty("errorMessage");
+    expect(messages[2]?.errorMessage).toBe("connection reset");
+    expect(messages[2]?.provider).toBe("gateway");
+    expect(messages[2]?.retry).toBeUndefined();
+  });
+
+  it("drops a failure followed by a new question and marks the earlier question unanswered", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 2 张的符号是什么意思？" } },
+        { type: "message", message: failed },
+        { type: "message", message: { role: "user", content: "那第 4 张呢？" } },
+        { type: "message", message: answered },
+      ],
+      "s",
+    );
+
+    expect(messages.map((message) => message.markdown)).toEqual([
+      "第 2 张的符号是什么意思？",
+      "那第 4 张呢？",
+      "因为要换元。",
+    ]);
+    expect(messages[0]?.unanswered).toBe(true);
+    expect(messages[1]).not.toHaveProperty("unanswered");
+    expect(messages[1]?.errorMessage).toBeUndefined();
+  });
+
+  it("shows no answer and marks the question unanswered after an empty stop", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 6 张的证明先证哪边？" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            stopReason: "aborted",
+            errorMessage: "Operation aborted",
+            content: [],
+          },
+        },
+      ],
+      "s",
+    );
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.role).toBe("user");
+    expect(messages[0]?.unanswered).toBe(true);
+  });
+
+  it("keeps a partial stop answer without an error and does not mark the question", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 8 张这一步为什么成立？" } },
+        {
+          type: "message",
+          message: {
+            role: "assistant",
+            stopReason: "aborted",
+            errorMessage: "Operation aborted",
+            content: [{ type: "text", text: "因为两边同时除以了非零数" }],
+          },
+        },
+      ],
+      "s",
+    );
+
+    expect(messages).toHaveLength(2);
+    expect(messages[1]?.markdown).toBe("因为两边同时除以了非零数");
+    expect(messages[1]).not.toHaveProperty("errorMessage");
+    expect(messages[0]).not.toHaveProperty("unanswered");
+  });
+
+  it("marks a lone question unanswered when there is no answer at all", () => {
+    const { messages } = historyFromEntries(
+      [{ type: "message", message: { role: "user", content: "第 9 张的图怎么画？" } }],
+      "s",
+    );
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.unanswered).toBe(true);
+  });
+
+  it("marks earlier missed questions but not the last one while the session is answering", () => {
+    const { messages } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 1 张为什么这样排序？" } },
+        { type: "message", message: failed },
+        { type: "message", message: { role: "user", content: "第 3 张现在讲到哪了？" } },
+      ],
+      "s",
+      true,
+    );
+
+    expect(messages).toHaveLength(2);
+    expect(messages[0]?.unanswered).toBe(true);
+    expect(messages[1]).not.toHaveProperty("unanswered");
+  });
+
+  it("keeps no error on the last failure while the session is answering", () => {
+    const empty = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 4 张正在重试吗？" } },
+        { type: "message", message: failed },
+      ],
+      "s",
+      true,
+    ).messages;
+    expect(empty).toHaveLength(1);
+    expect(empty[0]?.role).toBe("user");
+    expect(empty[0]).not.toHaveProperty("unanswered");
+
+    const partial = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 4 张正在重试吗？" } },
+        { type: "message", message: failedWithText },
+      ],
+      "s",
+      true,
+    ).messages;
+    expect(partial).toHaveLength(2);
+    expect(partial[1]?.markdown).toBe("先看第 3 张这一步。");
+    expect(partial[1]).not.toHaveProperty("errorMessage");
+  });
+
+  it("returns an empty transcript for no entries", () => {
+    expect(historyFromEntries([], "s")).toEqual({ messages: [], notes: [] });
+  });
+
+  it("keeps the compaction marker after a retained final failure", () => {
+    const { messages, notes } = historyFromEntries(
+      [
+        { type: "message", message: { role: "user", content: "第 5 张为什么停在半句？" } },
+        { type: "message", message: failedWithText },
+        { type: "compaction", summary: "…", firstKeptEntryId: "x" },
+      ],
+      "s",
+    );
+
+    expect(messages).toHaveLength(2);
+    expect(messages[1]?.errorMessage).toBe("connection reset");
+    expect(notes).toEqual([{ beforeIndex: 2, kind: "compaction" }]);
   });
 });
 

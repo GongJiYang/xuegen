@@ -104,7 +104,7 @@ function readNote(messages: readonly ChatMessage[], index: number, question: str
     cardN: asked !== undefined && hasCardN(messages, asked) ? asked : fallbackCardN(messages, index),
     question,
     answer: answers.join("\n\n"),
-    streaming: !answered || streaming,
+    streaming: answered ? streaming : source?.unanswered !== true,
   };
 }
 

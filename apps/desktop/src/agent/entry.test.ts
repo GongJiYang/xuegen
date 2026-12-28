@@ -8,13 +8,13 @@ interface FakeSession {
   emit(event: AgentSessionEvent): void;
 }
 
-function fakeSession(branch: readonly unknown[] = []): FakeSession {
+function fakeSession(branch: readonly unknown[] = [], isStreaming = false): FakeSession {
   const calls: string[] = [];
   let listener: ((event: AgentSessionEvent) => void) | null = null;
   const session = {
     sessionId: "s1",
     sessionFile: "/sessions/s1.jsonl",
-    isStreaming: false,
+    isStreaming,
     sessionManager: { getBranch: () => branch },
     subscribe: (next: (event: AgentSessionEvent) => void) => {
       listener = next;
@@ -34,8 +34,11 @@ function fakeSession(branch: readonly unknown[] = []): FakeSession {
   };
 }
 
-function entryWith(branch: readonly unknown[] = []): { fake: FakeSession; entry: Entry } {
-  const fake = fakeSession(branch);
+function entryWith(
+  branch: readonly unknown[] = [],
+  isStreaming = false,
+): { fake: FakeSession; entry: Entry } {
+  const fake = fakeSession(branch, isStreaming);
   return { fake, entry: createEntry(fake.session, { kind: "free" }, () => {}) };
 }
 
@@ -108,6 +111,41 @@ describe("refreshEntryHistory", () => {
       streaming: true,
       toolCalls: [],
     });
+  });
+
+  it("marks the last rebuilt question unanswered when the session is not answering", () => {
+    const { entry } = entryWith(
+      [{ type: "message", message: { role: "user", content: "第 4 张为什么这样？" } }],
+      false,
+    );
+
+    refreshEntryHistory(entry, nextId);
+
+    expect(entry.history.messages[0]?.unanswered).toBe(true);
+  });
+
+  it("leaves the last rebuilt question unmarked while the session is answering", () => {
+    const { entry } = entryWith(
+      [{ type: "message", message: { role: "user", content: "第 4 张为什么这样？" } }],
+      true,
+    );
+
+    refreshEntryHistory(entry, nextId);
+
+    expect(entry.history.messages[0]).not.toHaveProperty("unanswered");
+  });
+
+  it("does not mark queued prompts unanswered", () => {
+    const { entry } = entryWith(
+      [{ type: "message", message: { role: "user", content: "原来的问题" } }],
+      true,
+    );
+    entry.mapperState = { ...entry.mapperState, queuedTexts: ["排队的问题"] };
+
+    refreshEntryHistory(entry, nextId);
+
+    expect(entry.history.messages.at(-1)?.markdown).toBe("排队的问题");
+    expect(entry.history.messages.at(-1)).not.toHaveProperty("unanswered");
   });
 
   it("carries each queued prompt's askedCardN into the rebuilt transcript", () => {
