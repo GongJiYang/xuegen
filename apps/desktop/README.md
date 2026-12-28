@@ -8,6 +8,7 @@ Xuegen 的 Electron 桌面版。设计见 `docs/desktop/ARCHITECTURE.md`，分�
 
 ```sh
 npm ci          # 安装（含 devDependencies，见 .npmrc）
+npm run dev     # 开发启动；第一次会先下载 Electron 程序本体
 npm run typecheck
 npm run lint
 npm run format
@@ -15,3 +16,5 @@ npm test        # Vitest（jsdom）：纯函数模块 + core 内容/设置/聊�
 npm run build
 npm run smoke   # 集成冒烟：创建会话、校验 skills/系统提示/扩展，不发模型请求
 ```
+
+直接用 `npx electron-vite` 报 `Electron uninstall` 时，先跑 `npx --no install-electron`。桌面版需要 macOS 13 以上。
