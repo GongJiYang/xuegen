@@ -202,6 +202,33 @@ describe("canvasGraph", () => {
   it("cardNodeId 生成 card:<n>", () => {
     expect(cardNodeId(3)).toBe("card:3");
   });
+
+  it("存档里对不上的旧编号不报错，提问卡还在，旧编号上的笔记仍显示", () => {
+    const state: CanvasState = {
+      ...emptyCanvasState(),
+      positions: { "q:old-id": { x: 1, y: 2 } },
+      colors: { "q:old-id": "3" },
+      notes: [
+        { id: "note:n1", parent: "q:old-id", paragraph: null, quote: null, text: "旧笔记", shape: "box" },
+      ],
+      links: [
+        { id: "l1", from: "q:old-id", to: "card:1", color: "4", label: "旧线" },
+        { id: "l2", from: "q:new-id", to: "q:old-id", color: null, label: "半截" },
+      ],
+    };
+    const graph = canvasGraph({
+      cards: [card(1)],
+      asksOf: () => [],
+      questions: [question("new-id", 1)],
+      state,
+      root: null,
+    });
+    expect(graph.nodes.map((node) => node.id)).toEqual(["card:1", "q:new-id", "note:n1"]);
+    expect(graph.edges.map((edge) => edge.id)).not.toContain("link:l1");
+    expect(graph.edges.map((edge) => edge.id)).not.toContain("link:l2");
+    expect(graph.edges.some((edge) => edge.kind === "note")).toBe(false);
+    expect(graph.edges.find((edge) => edge.id === "ask:q:new-id")?.color).toBeNull();
+  });
 });
 
 describe("canvasGraph open", () => {

@@ -14,7 +14,7 @@
  */
 
 import { lessonAskFrom, lessonReviewFrom } from "../shared/lesson-calls.js";
-import { lessonAskedFrom } from "../shared/lesson-asked.js";
+import { lessonAskedFrom, type LessonAskedEntry } from "../shared/lesson-asked.js";
 import type { ChatMessage, SystemNote, ToolCallView } from "../shared/protocol.js";
 import {
   resultTextOf,
@@ -63,11 +63,11 @@ function toolCallsFrom(content: unknown): ToolCallView[] {
   return calls;
 }
 
-function askedCardsByEntry(entries: readonly unknown[]): Map<string, number> {
-  const cards = new Map<string, number>();
+function askedCardsByEntry(entries: readonly unknown[]): Map<string, LessonAskedEntry> {
+  const cards = new Map<string, LessonAskedEntry>();
   for (const entry of entries) {
     const asked = lessonAskedFrom(entry);
-    if (asked !== null) cards.set(asked.entryId, asked.cardN);
+    if (asked !== null) cards.set(asked.entryId, asked);
   }
   return cards;
 }
@@ -78,6 +78,7 @@ function messageFrom(
   id: string,
   at: string | undefined,
   askedCardN?: number,
+  askId?: string,
 ): RestoredEntry | null {
   const message = value as { role?: unknown; content?: unknown; stopReason?: unknown; errorMessage?: unknown } | undefined;
   if (!message || (message.role !== "user" && message.role !== "assistant")) return null;
@@ -90,6 +91,7 @@ function messageFrom(
       toolCalls: message.role === "assistant" ? toolCallsFrom(message.content) : [],
       ...(at !== undefined ? { at } : {}),
       ...(message.role === "user" && askedCardN !== undefined ? { askedCardN } : {}),
+      ...(message.role === "user" && askId !== undefined ? { askId } : {}),
     },
     errorMessage: errorOf(message),
   };
@@ -302,11 +304,14 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
       return;
     }
     const entryId = typeof record.id === "string" ? record.id : "";
+    const asked = askedCards.get(entryId);
+    const askId = asked?.askId ?? (entryId !== "" ? entryId : undefined);
     const restoredEntry = messageFrom(
       record.message,
       `${idPrefix}-history-${index}`,
       typeof record.timestamp === "string" ? record.timestamp : undefined,
-      askedCards.get(entryId),
+      asked?.cardN,
+      askId,
     );
     if (restoredEntry) restored.push(restoredEntry);
   });
@@ -349,13 +354,14 @@ export function withQueued(
   history: HistoryReplay,
   queued: readonly string[],
   nextId: (prefix: string) => string,
-  askedCardNs: readonly (number | undefined)[] = [],
+  queuedAsks: readonly { readonly askId: string; readonly cardN: number | undefined }[] = [],
 ): HistoryReplay {
   if (queued.length === 0) return history;
   const appended: ChatMessage[] = queued.map((markdown, index) => {
-    const askedCardN = askedCardNs[index];
+    const ask = queuedAsks[index];
+    const askedCardN = ask?.cardN;
     return {
-      id: nextId("user"),
+      id: ask?.askId ?? nextId("user"),
       role: "user",
       markdown,
       streaming: false,

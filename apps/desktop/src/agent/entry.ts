@@ -41,6 +41,6 @@ export function refreshEntryHistory(entry: Entry, nextId: (prefix: string) => st
     withStreamingAssistant(rebuilt, entry.mapperState),
     entry.mapperState.queuedTexts,
     nextId,
-    entry.asked.queuedCardNs(),
+    entry.asked.queuedAsks(),
   );
 }

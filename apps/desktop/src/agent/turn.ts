@@ -14,6 +14,8 @@
  * protects is what makes "a stale request never reaches the session" testable.
  */
 
+import { canvasStateFromEntries } from "../shared/lesson-calls.js";
+import { LESSON_CANVAS_CUSTOM_TYPE, type CanvasState } from "../shared/lesson-canvas.js";
 import type { AgentToHostEvent, ChatMessage } from "../shared/protocol.js";
 import type { AskedCardRecorder } from "./asked-card.js";
 import { STALE_REQUEST_ERROR, isStaleRequest } from "./session-request.js";
@@ -39,6 +41,10 @@ export interface TurnSession {
   navigateTree(targetId: string): Promise<{ editorText?: string; cancelled: boolean }>;
   /** The user messages still reachable for a fork, oldest first. */
   getUserMessagesForForking(): Array<{ entryId: string; text: string }>;
+  readonly sessionManager: {
+    getBranch(): readonly unknown[];
+    appendCustomEntry(customType: string, data?: unknown): string;
+  };
 }
 
 /** What the host lends to a turn: its session, transport, and transcript cache. */
@@ -72,9 +78,10 @@ export type SessionRequest =
 async function runPromptTurn(deps: TurnDeps, text: string, cardN?: number): Promise<void> {
   const session = deps.session;
   if (!session) throw new Error("会话尚未就绪");
-  const ticket = deps.asked?.enqueue(cardN) ?? null;
+  const messageId = deps.nextId("user");
+  const ticket = deps.asked?.enqueue(cardN, messageId) ?? null;
   const message: ChatMessage = {
-    id: deps.nextId("user"),
+    id: messageId,
     role: "user",
     markdown: text,
     streaming: false,
@@ -121,6 +128,18 @@ function clearQueuedMessages(deps: TurnDeps, session: TurnSession): void {
   if (ids.length) deps.post({ type: "messages-removed", ids });
 }
 
+function restoreCanvasOnNewBranch(session: TurnSession, before: CanvasState): void {
+  const after = canvasStateFromEntries(session.sessionManager.getBranch());
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  try {
+    session.sessionManager.appendCustomEntry(LESSON_CANVAS_CUSTOM_TYPE, { state: before });
+  } catch (error) {
+    console.error(
+      `[lesson-canvas] 画布摆放补写失败：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 /**
  * Withdraw the last question: stop the answer, rewind the session tree to just
  * before it, and return its text so the composer can put it back.
@@ -136,11 +155,13 @@ async function runRetractTurn(deps: TurnDeps): Promise<void> {
     deps.post({ type: "error", error: "没有可以撤回的提问" });
     return;
   }
+  const canvasBefore = canvasStateFromEntries(session.sessionManager.getBranch());
   const result = await session.navigateTree(last.entryId);
   if (result.cancelled) {
     deps.post({ type: "error", error: "撤回没成功" });
     return;
   }
+  restoreCanvasOnNewBranch(session, canvasBefore);
   deps.refreshHistory();
   deps.emitState();
   deps.post({ type: "retracted", text: result.editorText ?? last.text });

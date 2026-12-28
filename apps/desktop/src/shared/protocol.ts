@@ -112,6 +112,7 @@ export interface ChatMessage {
   /** ISO time the session file recorded it (restored history only; live messages leave it unset). */
   at?: string;
   askedCardN?: number | undefined;
+  askId?: string | undefined;
 }
 
 /**

@@ -7,7 +7,7 @@ import {
   lessonNotesFromEntries,
   type LessonCallRequest,
 } from "../shared/lesson-calls.js";
-import { canvasStateFrom } from "../shared/lesson-canvas.js";
+import { canvasStateFrom, LESSON_CANVAS_CUSTOM_TYPE } from "../shared/lesson-canvas.js";
 import { cardFromArgs, type LessonCardView } from "../shared/lesson-card.js";
 import type { AgentToHostEvent, SessionRole } from "../shared/protocol.js";
 import type { RouteReadRequest } from "../shared/route-read.js";
@@ -217,7 +217,7 @@ export async function lessonCall(request: LessonCallRequest, ctx: SideCallContex
     const previous = canvasStateFromEntries(session.sessionManager.getBranch());
     if (JSON.stringify(previous) !== JSON.stringify(state)) {
       try {
-        session.sessionManager.appendCustomEntry("xuegen.lesson-canvas", { state });
+        session.sessionManager.appendCustomEntry(LESSON_CANVAS_CUSTOM_TYPE, { state });
       } catch {
         fail("没存上");
         return;
