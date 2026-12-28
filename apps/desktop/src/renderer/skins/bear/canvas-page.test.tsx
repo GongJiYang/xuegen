@@ -4430,6 +4430,7 @@ describe("CanvasPage 学根找资料", () => {
     expect(noKey.textContent).toContain(findStrings.noKey);
     fireEvent.click(within(noKey).getByRole("button", { name: findStrings.goKeys }));
     expect(openKeys).toHaveBeenCalledTimes(1);
+    expect(openKeys).toHaveBeenCalledWith({ kind: "exa" });
     fireEvent.click(within(noKey).getByRole("button", { name: findStrings.collapse }));
     expect(findSlot(container)).toBeNull();
 

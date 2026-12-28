@@ -146,7 +146,7 @@ export function App() {
   const agentReady = controller.agentStatus === "ready" && !controller.disabled;
   const handoff = useHandoff();
   const control = useControlSession(controller, settings, update, cycleId, setActiveCourse,
-    () => setFocusRequest((value) => value + 1), agentReady, cycle.today.state.status === "loading", handoff.handoff);
+    () => setFocusRequest((value) => value + 1), controller.agentStatus === "ready", cycle.today.state.status === "loading", handoff.handoff);
   const studyCourse = (slug: string, lesson?: string): void => { const course = courses.state.status === "ready" ? courses.state.value.find((item) => item.slug === slug) : undefined; if (course) handleStudy(course, lesson); };
   const [focusMode, setFocusMode] = useState(false);
   const stopFocus = useCallback(() => setFocusMode(false), []);
@@ -316,7 +316,7 @@ export function App() {
         />
         <Composer
           streaming={controller.streaming} disabled={controller.disabled}
-          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop} onRetract={controller.retract}
+          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop} onRetract={controller.retract} onRetry={controller.retry}
           restoreDraft={bookSession.panel.draft ?? controller.retractedDraft}
           onRestoreDraftTaken={bookSession.takeDraft}
           commandsOpen={slash.open}
@@ -357,7 +357,7 @@ export function App() {
     notices,
     onDismissNotice: (index) => {
       const target = routeDismiss(index, notice ? 1 : 0, controller.notices.length, freshness.notice !== null);
-      if (target.kind === "chat") controller.dismissNotice(target.index);
+      if (target.kind === "chat") controller.dismissNotice();
       else if (target.kind === "freshness") freshness.dismiss();
     },
     tools: toolDescriptors(),

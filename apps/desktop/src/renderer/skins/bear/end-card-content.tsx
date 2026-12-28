@@ -14,6 +14,7 @@ import type { NextLesson } from "../../core/course-compact/next-lesson-context.j
 import type { CanvasRenderMessage } from "./canvas-end-context.js";
 import { EndCardSummary } from "./end-card-summary.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 const SEG_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 const TIP_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
@@ -32,6 +33,7 @@ function Seg({
   onChange: (value: string) => void;
 }): ReactElement {
   const reduceMotion = useReducedMotion() === true;
+  const disabled = useAskDisabled();
   return (
     <span className="bear-end-seg" role="radiogroup" aria-label={label}>
       {options.map((option) => (
@@ -41,6 +43,7 @@ function Seg({
           role="radio"
           aria-checked={value === option}
           className="bear-end-seg-btn"
+          disabled={disabled}
           onClick={() => onChange(option)}
         >
           {value === option && (
@@ -89,6 +92,7 @@ export function EndCardContent({
   onAhead: () => void;
 }): ReactElement {
   const reduceMotion = useReducedMotion() === true;
+  const disabled = useAskDisabled();
   const articleSummary = article === null ? null : articleEndSummary(article);
   const checksText = articleSummary === null ? "" : endArticle.checks(articleSummary.checks, articleSummary.asks);
   const hasSummary = summary !== undefined && summary !== null;
@@ -190,7 +194,7 @@ export function EndCardContent({
         <button
           type="button"
           className="bear-btn bear-btn-primary bear-btn--md bear-end-ahead"
-          disabled={aheadSent}
+          disabled={aheadSent || disabled}
           onClick={onAhead}
         >
           {compactStrings.ahead(aheadLesson.id)}

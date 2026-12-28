@@ -29,6 +29,10 @@ export interface ComposerModel {
   current: ModelInfo | null;
   onSelect(provider: string, id: string): void;
   onManage?: () => void;
+  menuRequest: number;
+  requestMenu(): void;
+  handledMenuRequest?: number;
+  onMenuRequestHandled?(request: number): void;
 }
 
 export const ComposerModelContext = createContext<ComposerModel | null>(null);
@@ -44,6 +48,22 @@ function Check({ on }: { on: boolean }) {
 
 export function ModelChip(): ReactElement | null {
   const model = useContext(ComposerModelContext);
+  const request = model?.menuRequest ?? 0;
+  const [openLocal, setOpenLocal] = useState(false);
+  const [handledLocal, setHandledLocal] = useState(0);
+  const handled = Math.max(model?.handledMenuRequest ?? 0, handledLocal);
+  const pending = request > handled;
+  const open = openLocal || pending;
+  const onOpenChange = (next: boolean): void => {
+    if (next) {
+      setOpenLocal(true);
+      return;
+    }
+    setOpenLocal(false);
+    if (!pending) return;
+    setHandledLocal((previous) => (request > previous ? request : previous));
+    model?.onMenuRequestHandled?.(request);
+  };
   const [sources, setSources] = useState<KeysOverview | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -52,21 +72,18 @@ export function ModelChip(): ReactElement | null {
       alive.current = false;
     };
   }, []);
+  useEffect(() => {
+    if (!open) return;
+    void data({ kind: "keys.overview" }).then((result) => {
+      if (result.ok && alive.current) setSources(result.data);
+    });
+  }, [open]);
   if (model === null) return null;
   const { models, current, onSelect, onManage } = model;
   const groups = groupModels(models, current, sourceLabels(sources), unreachableIds(sources));
   const showHeadings = groups.length > 1 || groups.some((group) => group.down);
   return (
-    <DropdownMenu
-      modal={false}
-      onOpenChange={(open) => {
-        if (open) {
-          void data({ kind: "keys.overview" }).then((result) => {
-            if (result.ok && alive.current) setSources(result.data);
-          });
-        }
-      }}
-    >
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         className="bear-cchip bear-cmodel"
         title={current?.name ?? strings.topBar.modelTitle}

@@ -68,6 +68,7 @@ function fakeController(
     setRefreshNote: vi.fn(),
     openSession: vi.fn().mockResolvedValue(sessionFile),
     newSession: vi.fn(),
+    disabled: false,
     continueSession: vi.fn(),
     // The guard passes the switch straight through unless a test replaces it.
     guardSwitch: vi.fn((run: () => void) => run()),
@@ -2165,5 +2166,62 @@ describe("useCourseSessions — 切回正在回答或已有开课请求的会话
     });
     expect(controller.setPreface).toHaveBeenCalledWith(studyPrompt(course), known);
     expect(actions?.intro?.start?.label).toBe("开始上课");
+  });
+});
+
+describe("useCourseSessions — disabled", () => {
+  const studyCourse = {
+    slug: "ctm",
+    title: "CTM 7 周",
+    weekLabel: "W3",
+    week: { done: 1, total: 3, tasks: [] },
+    done: 1,
+    total: 3,
+    nextSession: "2.1",
+    styleHint: null,
+    archived: false,
+    archivedOn: null,
+  } as unknown as CourseSummary;
+
+  it("does not switch or stage an opening while disabled", async () => {
+    const controller = fakeController();
+    controller.disabled = true;
+    render(<Harness controller={controller} courses={readyCourses([studyCourse])} update={vi.fn()} setActiveCourse={vi.fn()} />);
+    await act(async () => {
+      actions?.handleStudy(studyCourse);
+      await Promise.resolve();
+    });
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.setPreface).not.toHaveBeenCalled();
+    expect(controller.send).not.toHaveBeenCalled();
+    expect(actions?.intro).toBeNull();
+  });
+
+  it("does not switch or send when creating a course while disabled", async () => {
+    const controller = fakeController();
+    controller.disabled = true;
+    render(<Harness controller={controller} courses={readyCourses([])} update={vi.fn()} setActiveCourse={vi.fn()} />);
+    await act(async () => {
+      actions?.handleNewCourse({ title: "代数", material: "", reading: "guided", startDate: "2026-11-04", endDate: "2026-12-02", rest: "sun" });
+      await Promise.resolve();
+    });
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it("greys the staged start button while disabled and enables it again", async () => {
+    const controller = fakeController("/home/sessions/new.jsonl");
+    const view = render(<Harness controller={controller} courses={readyCourses([studyCourse])} update={vi.fn()} setActiveCourse={vi.fn()} />);
+    await act(async () => {
+      actions?.handleStudy(studyCourse);
+      await Promise.resolve();
+    });
+    expect(actions?.intro?.start?.disabled).toBe(false);
+    controller.disabled = true;
+    view.rerender(<Harness controller={controller} courses={readyCourses([studyCourse])} update={vi.fn()} setActiveCourse={vi.fn()} />);
+    expect(actions?.intro?.start?.disabled).toBe(true);
+    controller.disabled = false;
+    view.rerender(<Harness controller={controller} courses={readyCourses([studyCourse])} update={vi.fn()} setActiveCourse={vi.fn()} />);
+    expect(actions?.intro?.start?.disabled).toBe(false);
   });
 });

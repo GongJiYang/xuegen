@@ -16,6 +16,7 @@ import type { ThreadProps } from "../contract.js";
 import { ArticleStack } from "./article-stack.js";
 import { CanvasAskDock } from "./canvas-ask-dock.js";
 import { CanvasComposerNote } from "./composer-note.js";
+import { CanvasFailurePublisher } from "./composer-failure.js";
 import { useCanvasComposerBox } from "./canvas-composer-box.js";
 import { CanvasEndBarLayer } from "./canvas-end-layer.js";
 import { useCanvasAttach } from "./canvas-view-attach.js";
@@ -267,6 +268,7 @@ export function CanvasView({
           onClose={closeOutline}
         />
         <CanvasComposerNote streaming={ask?.streaming === true} waiting={waiting !== null} cardN={article.focusN ?? article.view.current.card.n} endCard={ending !== null} />
+        <CanvasFailurePublisher messages={ask?.messages ?? []} layout={article.layout} />
         <CanvasAskDock renderMessage={renderMessage} ending={ending !== null} endingOpen={endBar.open} composer={composerBox} />
         <CanvasToolsLayer
           article={article}
@@ -288,9 +290,6 @@ export function CanvasView({
           <p className="bear-canvas-error bear-card bear-card--sm" role="status">
             {store.error}
           </p>
-        )}
-        {article.layout.failure !== null && (
-          <div className="bear-canvas-failure bear-card bear-card--sm">{renderMessage(article.layout.failure, false)}</div>
         )}
         {ending !== null && <div className="bear-canvas-end-host" ref={setEndOverlay} style={{ display: "contents" }} />}
         <ArticleStack article={article} course={course} />

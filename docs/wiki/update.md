@@ -15,14 +15,14 @@ order: 110
 **会发生什么**：点「看看改了什么」就地展开更新说明，再点「收起」折回。「稍后」把这条收起，直到下一条更新状态到来。点「更新并重启」实际是开始下载，条上显示「正在下载 v{n}」+ 进度条 + 百分比（`strings.ts:423`；`update-bar.tsx:37-46`）；下载并解包完成后显示「v{n} 已就绪，学根将关闭并重新打开（对话和进度都会保留）」（`strings.ts:424`），点「立即重启」才退出并换上新版本。手动检查失败或下载失败时，条上显示错误原文（`update-bar.tsx:81-89`；主进程组出的文案见 `apps/desktop/src/main/update.ts:95,138`；自动检查失败会静默回到 idle）。只在本地换应用包，不写学习库。
 
 **规则与限制**：
-- 只有打包版会在启动 8 秒后自动查一次；代码里没有定时轮询（`apps/desktop/src/main/index.ts:311`）。开发模式不自动查，手动查也回「开发模式不检查更新」（`apps/desktop/src/main/update.ts:77`；`strings.ts:428`）。
+- 只有打包版会在启动 8 秒后自动查一次；代码里没有定时轮询（`apps/desktop/src/main/index.ts:241`）。开发模式不自动查，手动查也回「开发模式不检查更新」（`apps/desktop/src/main/update.ts:77`；`strings.ts:428`）。
 - 查的是 `GongJiYang/xuegen` 的 GitHub Releases：用 Electron 自带的 `net` 读 `releases/latest` 的跳转拿版本号，不走限流 API（`apps/desktop/src/main/update.ts:16,36-52,87,107`；`apps/desktop/src/shared/update.ts:25,48-73,86-95`）。只有版本比当前新才提示（`shared/update.ts:88`）。
 - 更新说明读同一 release 的 `notes.md`，取其中 `-`/`*` 开头的行，最多 8 条（`apps/desktop/src/main/update.ts:87-88`；`shared/update.ts:40-46,98-100`）；读不到说明不影响更新。
 - 只下载本仓库 release 的附件（`shared/update.ts:25,55-62`），文件名固定 `xuegen-<版本>-<架构>-mac.zip`（`:92`）。进度最多显示 99%，下载完才变「已就绪」（`main/update.ts:119,136`）。
 - 「稍后」只在本机隐藏，下一次状态变化会重新出现（`apps/desktop/src/renderer/core/update/use-update.ts:12,27,41`）。
 - 「立即重启」会直接 `app.quit()`，代码里不判断是否还在生成回答，所以正在生成的回答会被打断（`main/update.ts:142-153`）。换包脚本在退出后替换应用包，移动失败会把旧包放回（`main/update.ts:20-30`）。
 
-**背后是谁**：界面 [bear/update-bar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/update-bar.tsx)；状态 [core/update/use-update.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/update/use-update.ts)、[core/update/about.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/update/about.ts)；主进程下载与换包 [main/update.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/update.ts)；版本比较与 release 解析 [shared/update.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/update.ts)；数据通道 `update.check` / `update.download` / `update.install`（`main/index.ts:347-349`）。设置里「学根」一行的「检查更新」见技能与设置页。
+**背后是谁**：界面 [bear/update-bar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/update-bar.tsx)；状态 [core/update/use-update.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/update/use-update.ts)、[core/update/about.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/update/about.ts)；主进程下载与换包 [main/update.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/main/update.ts)；版本比较与 release 解析 [shared/update.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/shared/update.ts)；数据通道 `update.check` / `update.download` / `update.install`（`main/index.ts:279-281`）。设置里「学根」一行的「检查更新」见技能与设置页。
 
 **相关**：[功能清单的「更新与安装」一组](/FEATURES#更新与安装) · [对话区 · 通知条](/chat#通知条) · [架构图](https://gongjiyang.github.io/xuegen/graph/)
 

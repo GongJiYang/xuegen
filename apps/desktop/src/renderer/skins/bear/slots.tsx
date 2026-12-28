@@ -58,6 +58,7 @@ import type { TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { CanvasView } from "./canvas-view.js";
 import { InlineText } from "./inline-text.js";
 import { plainMath } from "@shared/math-text.js";
+import { AskDisabledContext } from "../../core/lesson-canvas/ask-availability.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -78,7 +79,6 @@ export function Thread({
   messages,
   thinking,
   noModels,
-  modelsReason,
   renderMessage,
   intro,
   systemNotes,
@@ -121,6 +121,7 @@ export function Thread({
   const article = useArticle(messages, {
     prefetch: mode === "canvas" && learningValue(learning, "ahead"),
     review: learningValue(learning, "review"),
+    canAsk: !noModels,
   });
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
@@ -142,10 +143,17 @@ export function Thread({
   const drafts = todayCard !== null ? feed?.drafts : undefined;
   const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
-  if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
+  if (feed && todayCard === null) {
+    return (
+      <AskDisabledContext.Provider value={noModels}>
+        <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />
+      </AskDisabledContext.Provider>
+    );
+  }
   const showStudy = todayCard === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
+    <AskDisabledContext.Provider value={noModels}>
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
@@ -160,7 +168,7 @@ export function Thread({
               </button>
             )}
             {messages.length === 0 ? (
-              card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
+              card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} />
             ) : (
               messages.map((message, index) => {
                 const turn = turns[index] ?? null;
@@ -223,6 +231,7 @@ export function Thread({
         />
       )}
     </div>
+    </AskDisabledContext.Provider>
   );
 }
 
@@ -240,7 +249,7 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
         <InlineText text={lines.next} />
       </p>
       <p>{lines.week}</p>
-      {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" onClick={start.run}>{start.label}</button>}
+      {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" disabled={start.disabled === true} onClick={start.run}>{start.label}</button>}
     </section>
   );
 }

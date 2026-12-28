@@ -5,6 +5,7 @@ import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import { Markdown } from "./content.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 export function AskThread({
   article,
@@ -18,10 +19,11 @@ export function AskThread({
   notes: ParagraphAsk[];
 }): JSX.Element {
   const [draft, setDraft] = useState("");
+  const disabled = useAskDisabled();
   const busy = article.asks.busy(card, paragraph);
   const send = (): void => {
     const question = draft.trim();
-    if (question === "" || busy) return;
+    if (question === "" || busy || disabled) return;
     setDraft("");
     article.asks.ask(card, paragraph, question);
   };
@@ -55,7 +57,7 @@ export function AskThread({
         }}
       />
       <div className="bear-article-ask-actions">
-        <button type="button" className="bear-btn bear-btn-primary" disabled={busy || draft.trim() === ""} onClick={send}>
+        <button type="button" className="bear-btn bear-btn-primary" disabled={busy || disabled || draft.trim() === ""} onClick={send}>
           {articleStrings.askSend}
         </button>
       </div>
@@ -71,7 +73,9 @@ export function QuestionBody({ note }: { note: ArticleNote }): JSX.Element {
       </div>
       <div className="bear-article-note-a">
         {note.answer === "" ? (
-          <span className="bear-article-note-wait">{articleStrings.answering}</span>
+          <span className="bear-article-note-wait">
+            {note.streaming ? articleStrings.answering : articleStrings.notAnswered}
+          </span>
         ) : (
           <Markdown markdown={note.answer} />
         )}

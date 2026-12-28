@@ -11,7 +11,7 @@ import { endStrings } from "../../core/chat/end-strings.js";
 
 const AHEAD_LABEL = compactStrings.ahead("").split(" ")[0] ?? "";
 
-export function LessonChips({ actions, streaming }: { actions: ComposerProps["lessonActions"]; streaming: boolean }) {
+export function LessonChips({ actions, streaming, disabled }: { actions: ComposerProps["lessonActions"]; streaming: boolean; disabled?: boolean }) {
   return (
     <span className="bear-clessons">
       {actions.map((action) => {
@@ -19,14 +19,14 @@ export function LessonChips({ actions, streaming }: { actions: ComposerProps["le
         const className = action.label.startsWith(AHEAD_LABEL) ? "bear-chip bear-chip--accent bear-clesson is-go" : "bear-chip bear-clesson";
         return action.options.length > 0 ? (
           <span key={action.label} className="bear-csplit bear-chip-group">
-            <button type="button" className={`${className} is-main`} disabled={streaming} onClick={action.run} {...hover}>
+            <button type="button" className={`${className} is-main`} disabled={streaming || disabled === true} onClick={() => { if (disabled !== true) action.run(); }} {...hover}>
               {action.label}
             </button>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger
                 className={`${className} is-more`}
                 aria-label={endStrings.more(action.label)}
-                disabled={streaming}
+                disabled={streaming || disabled === true}
                 {...hover}
               >
                 ▾
@@ -43,7 +43,7 @@ export function LessonChips({ actions, streaming }: { actions: ComposerProps["le
             </DropdownMenu>
           </span>
         ) : (
-          <button key={action.label} type="button" className={className} disabled={streaming} onClick={action.run} {...hover}>
+          <button key={action.label} type="button" className={className} disabled={streaming || disabled === true} onClick={() => { if (disabled !== true) action.run(); }} {...hover}>
             {action.label}
           </button>
         );

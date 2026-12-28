@@ -74,6 +74,7 @@ export function useDomainSession(input: DomainSessionInput): DomainSession {
 
   const open = useCallback(
     (subject: string, title: string, question?: string) => {
+      if (question !== undefined && question.trim() !== "" && controller.disabled) return;
       const role: SessionRole = { kind: "domain", subject };
       const file = todayRow(sessionGroups, subject);
       const turn = (opening.current += 1);

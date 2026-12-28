@@ -65,7 +65,7 @@ export function FindBody({
       <div className="bear-find-body">
         <p className="bear-find-msg">{findStrings.noKey}</p>
         <div className="bear-find-actions">
-          <button type="button" className="bear-link" onClick={() => nav?.openKeys?.()}>
+          <button type="button" className="bear-link" onClick={() => nav?.openKeys?.({ kind: "exa" })}>
             {findStrings.goKeys}
           </button>
           <button type="button" className="bear-link bear-link--soft" onClick={() => dismissFind(entry.key)}>

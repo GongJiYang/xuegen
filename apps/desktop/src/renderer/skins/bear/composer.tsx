@@ -18,6 +18,7 @@ import { SlashMenu } from "./slash-menu.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 import { ComposerBar } from "./composer-bar.js";
+import { ComposerFoldedNotice, useComposerNotice } from "./composer-notice.js";
 import { ComposerFold, ComposerNoteRow, useComposerAutoGrow, useComposerFold } from "./composer-fold.js";
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
@@ -33,7 +34,7 @@ export function Composer({
   streaming,
   disabled,
   onSend,
-  onStop, onRetract,
+  onStop, onRetract, onRetry,
   restoreDraft,
   onRestoreDraftTaken,
   commandsOpen,
@@ -72,6 +73,7 @@ export function Composer({
     waiting,
     fieldRef,
   });
+  const notice = useComposerNotice(foldEnabled, foldEnabled && !expanded, expand, onRetry, onRetract, disabled);
 
   // Focus the field whenever core asks (「我来回答」 on an 「检查理解」 box). The
   // counter changes on every request, so a repeat request still focuses.
@@ -91,6 +93,7 @@ export function Composer({
   const submit = useCallback(() => {
     const text = value.trim();
     if (!text) return;
+    if (disabled) return;
     // An unknown slash command is never sent to the model as ordinary prose.
     if (isUnknownCommand(text, commands)) {
       setUnknownCommand(true);
@@ -104,7 +107,7 @@ export function Composer({
     write("");
     clearSelection();
     fold(true);
-  }, [onSend, value, write, commands, fold, clearSelection]);
+  }, [disabled, onSend, value, write, commands, fold, clearSelection]);
 
   // A leading `/` is what opens the command menu; an existing draft is kept.
   const openCommands = (): void => {
@@ -113,6 +116,7 @@ export function Composer({
   };
 
   function runCommand(command: (typeof commands)[number]): void {
+    if (disabled) return;
     if (command.command.startsWith("/skill:")) {
       write(`${command.command} `);
       return;
@@ -208,15 +212,16 @@ export function Composer({
     }
   }
 
-  const placeholder = useComposerPlaceholder(hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort));
+  const placeholder = useComposerPlaceholder(hint ?? strings.input.placeholderShort);
 
   const folded = foldEnabled && !expanded;
   if (folded && viewOnly && !streaming) {
-    return compactDialog != null ? <CompactDialog view={compactDialog} /> : null;
+    return <ComposerFoldedNotice notice={notice} dialog={compactDialog} />;
   }
 
   return (
     <div className="bear-composer" data-folded={folded ? "" : undefined} ref={rootRef}>
+      {notice}
       {folded ? (
         <ComposerFold streaming={streaming} onExpand={expand} onStop={() => stopAndRestore()} />
       ) : (
@@ -249,7 +254,6 @@ export function Composer({
           className="bear-cinput"
           rows={1}
           value={value}
-          disabled={disabled}
           onChange={(event) => {
             setUnknownCommand(false);
             write(event.target.value);

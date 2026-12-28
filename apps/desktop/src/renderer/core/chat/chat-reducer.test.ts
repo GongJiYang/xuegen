@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { chatReducer, initialChatState, isThinking, type ChatState } from "./chat-reducer.js";
 import type { AgentToHostMessage, ChatMessage } from "@shared/protocol.js";
+import { troubleFor } from "./state-trouble.js";
+import { troubleStrings } from "./trouble-strings.js";
 
 function reduce(state: ChatState, event: AgentToHostMessage): ChatState {
   return chatReducer(state, { kind: "agent-event", event });
+}
+
+const MODEL = { provider: "anthropic", id: "claude", name: "Claude" };
+const READY: ChatState = { ...initialChatState, agentStatus: "ready", models: [MODEL] };
+
+function sessionState(model: typeof MODEL | null = MODEL) {
+  return {
+    cwd: "/x",
+    model,
+    sessionFile: null,
+    sessionId: null,
+    streaming: false,
+    queuedFollowUps: 0,
+    thinkingLevel: null,
+    thinkingLevels: [],
+    role: { kind: "free" as const },
+  };
 }
 
 const userMessage: ChatMessage = {
@@ -68,9 +87,9 @@ describe("chatReducer agent events", () => {
   it("records a model-list reason", () => {
     const state = reduce(initialChatState, {
       type: "models",
-      models: { models: [], reason: "未配置任何凭据或模型。" },
+      models: { models: [], reason: "还没有能用的模型。" },
     });
-    expect(state.modelsReason).toBe("未配置任何凭据或模型。");
+    expect(state.modelsReason).toBe("还没有能用的模型。");
   });
 
   it("replaces the transcript on history", () => {
@@ -131,10 +150,79 @@ describe("chatReducer agent events", () => {
     expect(restarting.agentStatus).toBe("restarting");
   });
 
-  it("collects error and fatal messages", () => {
-    const first = reduce(initialChatState, { type: "error", error: "boom" });
+  it("records fatal separately from errors and clears it on ready", () => {
+    const first = reduce(READY, { type: "error", error: "boom" });
     const second = reduce(first, { type: "fatal", error: "crash" });
-    expect(second.errors).toEqual(["boom", "crash"]);
+    expect(second.errors).toEqual(["boom"]);
+    expect(second.fatal).toEqual({ error: "crash", gaveUp: false });
+    const ready = reduce(second, { type: "ready", state: sessionState(), models: { models: [MODEL] } });
+    expect(ready.fatal).toBeNull();
+    expect(ready.agentStatus).toBe("ready");
+  });
+
+  it("fatal(gaveUp) shows repeated exits, starting clears it, ready removes the notice", () => {
+    const fatal = reduce(READY, {
+      type: "fatal",
+      error: "agent 进程反复退出，已停止自动重启。",
+      gaveUp: true,
+    });
+    expect(fatal.fatal).toEqual({ error: "agent 进程反复退出，已停止自动重启。", gaveUp: true });
+    expect(troubleFor(fatal)?.text).toBe(troubleStrings.stoppedRepeated);
+    const starting = reduce(fatal, { type: "agent-status", status: "starting" });
+    expect(starting.fatal).toBeNull();
+    expect(troubleFor(starting)).toMatchObject({ tone: "info", text: troubleStrings.starting, busy: true });
+    const ready = reduce(starting, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL] },
+    });
+    expect(ready.fatal).toBeNull();
+    expect(troubleFor(ready)).toBeNull();
+  });
+
+  it("crashed 后自动重启途中收到 starting 仍显示重启中，直到 ready", () => {
+    const crashed = reduce(READY, { type: "agent-status", status: "crashed" });
+    const restarting = reduce(crashed, { type: "agent-status", status: "restarting" });
+    const starting = reduce(restarting, { type: "agent-status", status: "starting" });
+    expect(starting.agentStatus).toBe("restarting");
+    expect(troubleFor(starting)).toMatchObject({ tone: "info", text: troubleStrings.restarting, busy: true });
+    const ready = reduce(starting, { type: "ready", state: sessionState(), models: { models: [MODEL] } });
+    expect(ready.agentStatus).toBe("ready");
+    expect(troubleFor(ready)).toBeNull();
+  });
+
+  it("重启途中收到 fatal 显示停了，重启中下一次 crashed 仍算重启中", () => {
+    const restarting = reduce(READY, { type: "agent-status", status: "restarting" });
+    const starting = reduce(restarting, { type: "agent-status", status: "starting" });
+    const fatal = reduce(starting, { type: "fatal", error: "boom" });
+    expect(troubleFor(fatal)?.text).toBe(troubleStrings.stopped);
+    const crashed = reduce(restarting, { type: "agent-status", status: "crashed" });
+    expect(troubleFor(crashed)?.text).toBe(troubleStrings.restarting);
+  });
+
+  it("刚打开和点重新启动后的 starting 都显示正在启动会话", () => {
+    const first = reduce(initialChatState, { type: "agent-status", status: "starting" });
+    expect(troubleFor(first)).toMatchObject({ tone: "info", text: troubleStrings.starting, busy: true });
+    const restarted = reduce(READY, { type: "fatal", error: "boom", gaveUp: true });
+    const starting = reduce(restarted, { type: "agent-status", status: "starting" });
+    expect(troubleFor(starting)).toMatchObject({ tone: "info", text: troubleStrings.starting, busy: true });
+  });
+
+  it("a fatal without gaveUp after starting shows stopped with a restart button", () => {
+    const starting = reduce(READY, { type: "agent-status", status: "starting" });
+    const failed = reduce(starting, { type: "fatal", error: "未找到 agent 进程入口：/x" });
+    expect(failed.fatal).toEqual({ error: "未找到 agent 进程入口：/x", gaveUp: false });
+    expect(troubleFor(failed)).toMatchObject({
+      tone: "error",
+      text: troubleStrings.stopped,
+      buttons: [{ kind: "restart", label: troubleStrings.restart, primary: true }],
+    });
+  });
+
+  it("drops errors that arrive while the model list is empty", () => {
+    const empty = reduce(initialChatState, { type: "models", models: { models: [], reason: "还没有能用的模型。" } });
+    const errored = reduce(empty, { type: "error", error: "401 invalid x-api-key" });
+    expect(errored.errors).toEqual([]);
   });
 
   it("shows a repeated error once, keeping the latest", () => {
@@ -142,7 +230,7 @@ describe("chatReducer agent events", () => {
       `429: {"message":"您已达到请求数限制：1分钟内最多请求1000次 (request id: ${id})"}`;
     const three = [limit("a"), limit("b"), limit("c")].reduce(
       (state, error) => reduce(state, { type: "error", error }),
-      initialChatState,
+      READY,
     );
     expect(three.errors).toEqual([limit("c")]);
     const mixed = reduce(reduce(three, { type: "error", error: "boom" }), { type: "error", error: "boom" });
@@ -178,13 +266,51 @@ describe("chatReducer: stopped queued messages", () => {
 });
 
 describe("chatReducer local actions", () => {
-  it("dismisses an error by index", () => {
-    const withErrors = reduce(reduce(initialChatState, { type: "error", error: "a" }), {
+  it("dismisses the error currently shown", () => {
+    const withErrors = reduce(reduce(READY, { type: "error", error: "a" }), {
       type: "error",
       error: "b",
     });
-    const dismissed = chatReducer(withErrors, { kind: "dismiss-error", index: 0 });
-    expect(dismissed.errors).toEqual(["b"]);
+    const dismissed = chatReducer(withErrors, { kind: "dismiss-notice" });
+    expect(dismissed.errors).toEqual(["a"]);
+  });
+
+  it("dismisses a swapped notice and ignores later snapshots carrying it", () => {
+    const swapped = reduce(initialChatState, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL], swapped: true },
+    });
+    expect(swapped.swapped).toBe(true);
+    const kept = reduce(swapped, { type: "models", models: { models: [MODEL] } });
+    expect(kept.swapped).toBe(true);
+    const dismissed = chatReducer(swapped, { kind: "dismiss-notice" });
+    expect(dismissed.swapped).toBe(false);
+    const again = reduce(dismissed, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL], swapped: true },
+    });
+    expect(again.swapped).toBe(false);
+  });
+
+  it("collapses the swapped notice when the current model changes", () => {
+    const swapped = reduce(initialChatState, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL], swapped: true },
+    });
+    const changed = reduce(swapped, {
+      type: "state",
+      state: sessionState({ provider: "deepseek", id: "deepseek-chat", name: "DeepSeek" }),
+    });
+    expect(changed.swapped).toBe(false);
+    const again = reduce(changed, {
+      type: "ready",
+      state: sessionState({ provider: "deepseek", id: "deepseek-chat", name: "DeepSeek" }),
+      models: { models: [MODEL], swapped: true },
+    });
+    expect(again.swapped).toBe(false);
   });
 
   it("clears messages", () => {
@@ -263,7 +389,7 @@ describe("chatReducer automatic retry updates", () => {
   it("removes a superseded failure instead of showing it", () => {
     const other: ChatMessage = { ...failed, id: "assistant-0" };
     delete other.errorMessage;
-    const started = reduce(initialChatState, { type: "message-start", message: other });
+    const started = reduce(READY, { type: "message-start", message: other });
     const streaming = reduce(started, {
       type: "message-start",
       message: { ...failed, streaming: true },
@@ -291,7 +417,7 @@ describe("chatReducer retry clears the error banner", () => {
   };
 
   it("drops the banner while the connection is being retried", () => {
-    const errored = reduce(initialChatState, { type: "error", error: "terminated" });
+    const errored = reduce(READY, { type: "error", error: "terminated" });
     const retrying = reduce(errored, {
       type: "message-end",
       message: { ...failed, retry: { attempt: 1, maxAttempts: 3 } },
@@ -302,7 +428,7 @@ describe("chatReducer retry clears the error banner", () => {
   });
 
   it("shows a given-up failure on the answer only, not in the banner", () => {
-    const errored = reduce(initialChatState, { type: "error", error: "terminated" });
+    const errored = reduce(READY, { type: "error", error: "terminated" });
     const retrying = reduce(errored, {
       type: "message-end",
       message: { ...failed, retry: { attempt: 1, maxAttempts: 2 } },
@@ -319,7 +445,7 @@ describe("chatReducer shows an answer's error once", () => {
   const errorMessage = "401 invalid_api_key";
 
   it("drops the banner when the answer ends with the same error", () => {
-    const errored = reduce(initialChatState, { type: "error", error: errorMessage });
+    const errored = reduce(READY, { type: "error", error: errorMessage });
     const ended = reduce(errored, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage },
@@ -329,7 +455,7 @@ describe("chatReducer shows an answer's error once", () => {
   });
 
   it("does not raise a banner for an error the last answer already shows", () => {
-    const ended = reduce(initialChatState, {
+    const ended = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage },
     });
@@ -339,10 +465,10 @@ describe("chatReducer shows an answer's error once", () => {
   });
 
   it("keeps the banner for an error no answer shows", () => {
-    const noAnswer = reduce(initialChatState, { type: "error", error: "boom" });
+    const noAnswer = reduce(READY, { type: "error", error: "boom" });
     expect(noAnswer.errors).toEqual(["boom"]);
 
-    const answered = reduce(initialChatState, {
+    const answered = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, markdown: "好的" },
     });
@@ -352,7 +478,7 @@ describe("chatReducer shows an answer's error once", () => {
   });
 
   it("keeps the banner for a different error than the answer's", () => {
-    const ended = reduce(initialChatState, {
+    const ended = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage: "terminated" },
     });
@@ -370,14 +496,15 @@ describe("chatReducer shows an answer's error once", () => {
     expect(state).toBe(initialChatState);
   });
 
-  it("fatal still raises the banner", () => {
-    const ended = reduce(initialChatState, {
+  it("fatal is kept in its own field, not in errors", () => {
+    const ended = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage: "boom" },
     });
     const fatal = reduce(ended, { type: "fatal", error: "boom" });
 
-    expect(fatal.errors).toEqual(["boom"]);
+    expect(fatal.errors).toEqual([]);
+    expect(fatal.fatal).toEqual({ error: "boom", gaveUp: false });
   });
 });
 

@@ -14,6 +14,8 @@ import type { Activity } from "../../core/chat/activity.js";
 import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import { withActionMarker } from "../../core/chat/action-marker.js";
 import { Thread } from "./slots.js";
+import { AskCard } from "./ask-card.js";
+import type { AskCard as AskCardData } from "../../core/chat/ask.js";
 import { SAMPLE_CONTROL_CARD } from "../../test-fixtures/panel-samples.js";
 import { strings } from "../../core/strings.js";
 import type { BookPanelView } from "../../core/shelf-book/book-view.js";
@@ -100,9 +102,10 @@ describe("Bear Thread 空列表", () => {
     expect(screen.queryByText(strings.chat.empty)).toBeNull();
   });
 
-  it("没有可用模型且没有今日卡时先提示登录", () => {
+  it("没有可用模型且没有今日卡时仍用平时的话", () => {
     renderThread(null, true);
-    expect(screen.getByText(strings.chat.loginHint)).toBeTruthy();
+    expect(screen.getByText(strings.chat.empty)).toBeTruthy();
+    expect(screen.queryByText(strings.chat.loginHint)).toBeNull();
   });
 });
 
@@ -224,5 +227,48 @@ describe("Bear Thread 开课的折叠行", () => {
     if (!button) throw new Error("no turn button");
     await userEvent.click(button);
     expect(container.querySelector(".bear-turn-steps")).not.toBeNull();
+  });
+});
+
+describe("Bear Thread 问不了时", () => {
+  const askCard: AskCardData = {
+    toolCallId: "ask-1",
+    view: { question: "先学哪一个？", options: [{ label: "甲" }, { label: "乙" }] },
+    state: "waiting",
+    answer: null,
+  };
+  const messages: ChatMessage[] = [
+    { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [] },
+  ];
+
+  function renderAsk(noModels: boolean): void {
+    render(
+      <Thread
+        termReader={null}
+        header={null}
+        older={null}
+        messages={messages}
+        thinking={false}
+        noModels={noModels}
+        modelsReason={null}
+        intro={null}
+        systemNotes={[]}
+        activity={null}
+        pin={null}
+        renderMessage={() => (
+          <AskCard slot={{ card: askCard, onPick: vi.fn(), onSend: vi.fn() }} />
+        )}
+      />,
+    );
+  }
+
+  it("自由提问和课程会话里的「问你一下」卡一起变灰，好了恢复", () => {
+    renderAsk(true);
+    const options = [...document.querySelectorAll<HTMLButtonElement>(".bear-ask-opt")];
+    expect(options.every((option) => option.disabled)).toBe(true);
+    cleanup();
+    renderAsk(false);
+    const ready = [...document.querySelectorAll<HTMLButtonElement>(".bear-ask-opt")];
+    expect(ready.every((option) => !option.disabled)).toBe(true);
   });
 });

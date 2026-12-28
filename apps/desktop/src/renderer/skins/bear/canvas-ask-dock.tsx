@@ -16,6 +16,7 @@ import { textMessage } from "../../core/chat/text-message.js";
 import type { ThreadProps } from "../contract.js";
 import { AskCard } from "./ask-card.js";
 import type { CanvasComposerBox } from "./canvas-composer-box.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 type DockStyle = Record<string, string | number>;
 
@@ -51,6 +52,7 @@ function CanvasAskDockBody({
 }): JSX.Element {
   const [locked, setLocked] = useState(false);
   const lockedRef = useRef(false);
+  const disabled = useAskDisabled();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [endingBottom, setEndingBottom] = useState<number | null>(null);
 
@@ -82,7 +84,7 @@ function CanvasAskDockBody({
   }, [measureEnding, ending, endingOpen, composer]);
 
   const pick = (option: AskOption): void => {
-    if (lockedRef.current) return;
+    if (disabled || lockedRef.current) return;
     lockedRef.current = true;
     setLocked(true);
     scope.answer(option);

@@ -8,14 +8,9 @@ import { strings } from "../../core/strings.js";
 export function ThreadEmpty({
   book,
   today,
-  noModels,
-  modelsReason,
 }: {
   book: BookPanelView | "loading" | "failed" | null | undefined;
-  /** 总控页，今日卡在上面。 */
   today: boolean;
-  noModels: boolean;
-  modelsReason: string | null;
 }): ReactElement {
   if (book === "loading" || (book !== null && book !== undefined && book !== "failed")) {
     const title =
@@ -27,13 +22,5 @@ export function ThreadEmpty({
       </div>
     );
   }
-  return (
-    <p className="bear-empty">
-      {today
-        ? strings.control.emptyToday
-        : noModels && modelsReason
-          ? strings.chat.loginHint
-          : strings.chat.empty}
-    </p>
-  );
+  return <p className="bear-empty">{today ? strings.control.emptyToday : strings.chat.empty}</p>;
 }

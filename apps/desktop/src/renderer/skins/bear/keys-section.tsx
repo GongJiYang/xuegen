@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactElement } from "react";
+import { useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import type { ProbeResult, SourceDraft, SourceRow } from "@shared/model-sources.js";
 import { keysStrings } from "../../core/keys/strings.js";
 import { useKeySources } from "../../core/keys/use-key-sources.js";
@@ -6,7 +6,12 @@ import { presetOf, removePrompt, rowParts } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysForm } from "./keys-form.js";
 import { KeysWebRow } from "./keys-web-row.js";
-import { KeysFocusContext } from "./tiles-context.js";
+import {
+  KeysFocusContext,
+  KeysFocusHandledContext,
+  KeysFocusMarkHandledContext,
+  KeysFocusTargetContext,
+} from "./tiles-context.js";
 
 export function KeysSection(): ReactElement {
   const { overview, error, testingId, migrated, testRow, save, remove, migrate, setTavily, setExa } =
@@ -16,6 +21,45 @@ export function KeysSection(): ReactElement {
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
   const [migrateHidden, setMigrateHidden] = useState(false);
   const keysFocus = useContext(KeysFocusContext);
+  const keysFocusTarget = useContext(KeysFocusTargetContext);
+  const keysFocusHandled = useContext(KeysFocusHandledContext);
+  const markKeysFocusHandled = useContext(KeysFocusMarkHandledContext);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const handledFocusRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (keysFocus <= 0 || keysFocusTarget === null || overview === null) return;
+    if (keysFocusHandled || handledFocusRef.current === keysFocus) return;
+    const section = sectionRef.current;
+    if (section === null) return;
+    const rows = [...section.querySelectorAll<HTMLElement>("[data-keys-row]")];
+    const scrollTo = (element: HTMLElement, block: ScrollLogicalPosition): void => {
+      if (typeof element.scrollIntoView === "function") element.scrollIntoView({ block });
+    };
+    const focusModels = (): void => {
+      scrollTo(section, "start");
+      const add = section.querySelector<HTMLButtonElement>("button.bear-keys-add");
+      if (add !== null && !add.disabled) add.focus();
+    };
+    if (keysFocusTarget.kind === "models") {
+      focusModels();
+    } else if (keysFocusTarget.kind === "exa") {
+      const row = rows.find((element) => element.getAttribute("data-keys-row") === "exa");
+      if (row === undefined) return;
+      scrollTo(row, "center");
+      const button = row.querySelector("button");
+      if (button instanceof HTMLElement) button.focus();
+    } else {
+      const row = rows.find((element) => element.getAttribute("data-keys-row") === keysFocusTarget.id);
+      if (row === undefined) {
+        focusModels();
+      } else {
+        scrollTo(row, "center");
+        row.querySelector<HTMLElement>('[data-keys-action="edit"]')?.focus();
+      }
+    }
+    handledFocusRef.current = keysFocus;
+    markKeysFocusHandled(keysFocus);
+  }, [keysFocus, keysFocusTarget, overview, keysFocusHandled, markKeysFocusHandled]);
 
   const onSave = async (draft: SourceDraft, probe: ProbeResult | null): Promise<boolean> => {
     const test = probe !== null && probe.state !== "untested" ? probe : undefined;
@@ -34,7 +78,7 @@ export function KeysSection(): ReactElement {
   };
 
   return (
-    <section className="bear-keys" data-slot="keys" aria-label={keysStrings.title}>
+    <section ref={sectionRef} className="bear-keys" data-slot="keys" aria-label={keysStrings.title}>
       <div className="bear-keys-head">
         <b>{keysStrings.title}</b>
         <em>{keysStrings.sub}</em>
@@ -98,7 +142,7 @@ export function KeysSection(): ReactElement {
                   ? removePrompt(row, model?.current ?? null, model?.models ?? [])
                   : null;
               return (
-                <li className="bear-keys-row" data-test={row.test} key={row.id}>
+                <li className="bear-keys-row" data-test={row.test} data-keys-row={row.id} key={row.id}>
                   <div className="bear-keys-name">
                     {row.name}
                     <i className="bear-keys-tag">{presetOf(row.kind).label}</i>
@@ -122,6 +166,7 @@ export function KeysSection(): ReactElement {
                     <button
                       type="button"
                       className="bear-link"
+                      data-keys-action="edit"
                       onClick={() => setFormFor(row.id)}
                     >
                       {keysStrings.edit}
@@ -194,7 +239,6 @@ export function KeysSection(): ReactElement {
               fill={keysStrings.exaFill}
               onSave={(value) => setExa(value)}
               onRemove={() => setExa(null)}
-              focusRequest={keysFocus}
               dataKeys="exa"
             />
             <li className="bear-keys-row">

@@ -94,6 +94,7 @@ export interface ChatMessage {
   streaming: boolean;
   /** Tool calls made by this assistant message, in emission order. */
   toolCalls: ToolCallView[];
+  provider?: string;
   /** Stop reason when the assistant message ended abnormally. */
   errorMessage?: string;
   /**
@@ -157,6 +158,7 @@ export interface ModelListPayload {
   models: ModelInfo[];
   /** Set when no credentials are configured, so the UI can prompt for /login. */
   reason?: string;
+  swapped?: true;
 }
 
 /**
@@ -277,7 +279,8 @@ export type AgentToHostEvent =
   | { type: "vault-changed"; scope?: "canvas" }
   /** Sent by the main process (not the agent): the in-app update's state changed. */
   | { type: "update-status"; status: UpdateStatus }
-  | { type: "fatal" | "error"; error: string }
+  | { type: "fatal"; error: string; gaveUp?: true }
+  | { type: "error"; error: string }
   | ExerciseReply
   | RouteReadReply
   | MaterialSplitReply

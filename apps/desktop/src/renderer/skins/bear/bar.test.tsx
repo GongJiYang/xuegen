@@ -409,6 +409,21 @@ describe("上课画布标题栏", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: canvasStrings.generate }).disabled).toBe(false);
   });
 
+  it("问不了时生成下一节点不了不发，恢复后能点", async () => {
+    const blocked = articleOf([1], 1, { overrides: { canAsk: false } });
+    const { container, rerender } = render(<Scene article={blocked} />);
+    const button = () => within(barOf(container)).getByRole<HTMLButtonElement>("button", { name: canvasStrings.generate });
+    expect(button().disabled).toBe(true);
+    await userEvent.click(button());
+    expect(blocked.next).not.toHaveBeenCalled();
+    const ready = articleOf([1], 1, { overrides: { canAsk: true } });
+    rerender(<Scene article={ready} />);
+    await settle();
+    expect(button().disabled).toBe(false);
+    await userEvent.click(button());
+    expect(ready.next).toHaveBeenCalledTimes(1);
+  });
+
   it("不知道一共几节时目录写目录 1", async () => {
     const article = articleOf([1], 1);
     const { container } = render(<Scene article={article} />);

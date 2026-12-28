@@ -1,6 +1,7 @@
 import type { ChatMessage } from "@shared/protocol.js";
 import { splitActionMarker } from "../chat/action-marker.js";
 import { askCardOf } from "../chat/ask.js";
+import { retryDisplayOf } from "../chat/retry-state.js";
 import { askStrings } from "../chat/ask-strings.js";
 import { learnerWords, readUserMessage } from "../chat/user-message.js";
 import { wrapUpOf } from "../chat/wrap-up.js";
@@ -92,7 +93,7 @@ function readNote(messages: readonly ChatMessage[], index: number, question: str
     if (message?.role === "user") break;
     if (message?.role !== "assistant") continue;
     answered = true;
-    if (message.streaming) streaming = true;
+    if (message.streaming || retryDisplayOf(message).kind === "retrying") streaming = true;
     const text = message.markdown.trim();
     if (text !== "") answers.push(text);
   }

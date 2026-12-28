@@ -170,7 +170,7 @@ export function ArticleBlock({
           <button
             type="button"
             className="bear-btn bear-btn-primary bear-article-next"
-            disabled={article.writing}
+            disabled={article.writing || article.canAsk === false}
             onClick={article.next}
           >
             {article.writing ? articleStrings.writing : articleStrings.next}

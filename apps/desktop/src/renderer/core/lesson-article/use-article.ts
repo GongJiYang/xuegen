@@ -22,6 +22,7 @@ export interface ArticleState {
   reviews: Reviews;
   stack: StackState;
   focusN: number | null;
+  canAsk?: boolean;
   next(): void;
   show(n: number): void;
   focus(n: number): void;
@@ -40,8 +41,9 @@ function nextMessage(checks: CardChecks): string {
 
 export function useArticle(
   messages: readonly ChatMessage[],
-  options?: { prefetch?: boolean; review?: boolean },
+  options?: { prefetch?: boolean; review?: boolean; canAsk?: boolean },
 ): ArticleState {
+  const canAsk = options?.canAsk !== false;
   const cards = useMemo(() => articleCards(messages), [messages]);
   const [currentN, setCurrentN] = useState<number | null>(null);
   const [focusN, setFocusN] = useState<number | null>(null);
@@ -57,8 +59,8 @@ export function useArticle(
   const sessionId = ask?.sessionId ?? null;
   const sessionKey = sessionKeyOf({ messages, sessionId });
   const checks = useCardChecks(sessionKey);
-  const asks = useLessonAsks(sessionKey, sessionId);
-  const reviews = useReviews(cards, sessionKey, sessionId, options?.review !== false);
+  const asks = useLessonAsks(sessionKey, sessionId, canAsk);
+  const reviews = useReviews(cards, sessionKey, sessionId, options?.review !== false, canAsk);
   const stack = useStack(sessionKey);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
   const [awaitingMessages, setAwaitingMessages] = useState(false);
@@ -129,6 +131,14 @@ export function useArticle(
     }
   }
 
+  if (!canAsk && (pending || wantNext || autoSendN !== null || sentAt !== null || sentSeen)) {
+    setPending(false);
+    setWantNext(false);
+    setSentAt(null);
+    setAutoSendN(null);
+    setSentSeen(false);
+  }
+
   const layout = useMemo(() => articleLayout(messages, articleStrings.nextPrompt), [messages]);
 
   const busy = ask?.streaming === true;
@@ -136,6 +146,7 @@ export function useArticle(
   const prefetch = options?.prefetch !== false;
   const canPrefetch =
     prefetch &&
+    canAsk &&
     !asking &&
     !busy &&
     layout.ending === null &&
@@ -162,14 +173,14 @@ export function useArticle(
 
   const requestKey = autoSendN === null ? null : `${sessionKey ?? ""}:${autoSendN}`;
   useEffect(() => {
-    if (requestKey === null || ask === null) return;
+    if (requestKey === null || ask === null || !canAsk) return;
     if (sentKey.current === requestKey) return;
     sentKey.current = requestKey;
     ask.send(nextMessage(checks));
-  }, [ask, checks, requestKey]);
+  }, [ask, canAsk, checks, requestKey]);
 
   const next = useCallback((): void => {
-    if (view === null) return;
+    if (view === null || !canAsk) return;
     const target = nextCardN(view);
     if (target !== null) {
       setCurrentN(target);
@@ -193,7 +204,7 @@ export function useArticle(
         : previous,
     );
     ask.send(nextMessage(checks));
-  }, [ask, asking, checks, currentCardN, messages.length, pending, view]);
+  }, [ask, asking, canAsk, checks, currentCardN, messages.length, pending, view]);
 
   const show = useCallback(
     (n: number): void => {
@@ -214,7 +225,8 @@ export function useArticle(
   return {
     view,
     layout,
-    writing: view !== null && wantNext,
+    writing: view !== null && wantNext && canAsk,
+    canAsk,
     checks,
     asks,
     reviews,

@@ -387,6 +387,8 @@
 /* Stop / error status at the end of an answer (retry-line mockup, user 11-16): UI type, never scales with the body. */
 [data-skin="bear"] .bear-answer-status {
   margin: 12px 0 4px;
+}
+[data-skin="bear"] .bear-answer-status[data-kind="stopped"] {
   font-family: var(--font-ui);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
@@ -398,8 +400,9 @@
 }
 [data-skin="bear"] .bear-answer-status-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px 12px;
   margin: 0;
 }
 [data-skin="bear"] .bear-answer-status-mark {
@@ -411,21 +414,75 @@
 [data-skin="bear"] .bear-answer-status-sep {
   color: var(--gray-8);
 }
-[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-mark,
-[data-skin="bear"] .bear-answer-status-msg {
+[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-link {
+  min-height: 24px;
+}
+[data-skin="bear"] .bear-trouble {
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--ink);
+}
+[data-skin="bear"] .bear-trouble-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+[data-skin="bear"] .bear-trouble-mark {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-trouble[data-tone="error"] .bear-trouble-mark {
   color: var(--danger);
 }
-[data-skin="bear"] .bear-answer-status-actions {
-  padding-left: 24px;
+[data-skin="bear"] .bear-trouble-msg {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink);
 }
-[data-skin="bear"] .bear-answer-status-detail {
-  margin: 4px 0 0 24px;
+[data-skin="bear"] .bear-trouble-why {
+  display: block;
+  color: var(--soft);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-skin="bear"] .bear-trouble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+[data-skin="bear"] .bear-trouble-link {
+  min-height: 24px;
+}
+[data-skin="bear"] .bear-trouble-detail {
+  margin: 8px 0 0 20px;
+  padding: 8px 12px;
+  border-radius: var(--r-2);
+  background: var(--pane-2);
+  color: var(--soft);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-skin="bear"] .bear-trouble-detail pre {
+  margin: 0 0 8px;
+  max-height: 96px;
+  overflow: auto;
   font-family: var(--font-mono);
   font-size: var(--fs-1);
   line-height: var(--lh-1);
-  color: var(--gray-11);
   white-space: pre-wrap;
   word-break: break-word;
+}
+[data-skin="bear"] .bear-composer-trouble {
+  margin: 0 0 8px;
 }
 [data-skin="bear"] .bear-error-detail summary {
   cursor: pointer;
@@ -6771,8 +6828,7 @@
 }
 [data-skin="bear"] .bear-node-sk { height: 12px; margin: 12px 40px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--pane-2), var(--rule), var(--pane-2)); background-size: 200% 100%; animation: bear-shimmer 1.2s linear infinite; }
 [data-skin="bear"] .bear-node-sk[data-short] { width: 45%; }
-[data-skin="bear"] .bear-canvas-error,
-[data-skin="bear"] .bear-canvas-failure { position: absolute; left: 16px; bottom: 16px; z-index: 6; max-width: min(420px, calc(100% - 32px)); color: var(--gray-11); font-size: var(--fs-2); line-height: var(--lh-2); }
+[data-skin="bear"] .bear-canvas-error { position: absolute; left: 16px; bottom: 16px; z-index: 6; max-width: min(420px, calc(100% - 32px)); color: var(--gray-11); font-size: var(--fs-2); line-height: var(--lh-2); }
 [data-skin="bear"] .bear-canvas-ending { position: absolute; top: 56px; max-height: calc(100% - 192px); left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 48px)); display: flex; flex-direction: column; min-height: 0; z-index: 6; }
 [data-skin="bear"] .bear-canvas[data-end-bar] .bear-canvas-ending { top: 8px; border-radius: var(--r-2); box-shadow: var(--shadow-2); }
 [data-skin="bear"] .bear-end-bar {
@@ -6887,9 +6943,14 @@
 [data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer .bear-cbar { flex-wrap: nowrap; }
 [data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer .bear-cbar .bear-cmodel { min-width: 0; flex-shrink: 1; }
 [data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer .bear-clessons { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
-[data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer[data-folded] { left: 0; right: 0; bottom: 0; width: auto; max-width: none; transform: none; display: flex; align-items: flex-end; justify-content: flex-end; box-sizing: border-box; padding: 0 16px 20px; pointer-events: none; }
-[data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer[data-folded] .bear-cpill { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
-[data-skin="bear"] .bear-column:has(.bear-article-stack) > .bear-composer[data-folded] { justify-content: flex-start; padding-left: 16px; padding-right: 0; }
+[data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer[data-folded] { left: 0; right: 0; bottom: 0; width: auto; max-width: none; transform: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; box-sizing: border-box; padding: 0 0 20px; pointer-events: none; }
+[data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer[data-folded] .bear-cpill { display: flex; align-items: center; gap: 8px; align-self: flex-end; margin-right: 16px; pointer-events: auto; }
+[data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer[data-folded] .bear-canvas-notice { width: min(620px, calc(100% - 32px)); margin: 0 auto 8px; pointer-events: auto; }
+[data-skin="bear"] .bear-column:has(.bear-article-stack) > .bear-composer[data-folded] { align-items: flex-start; padding-left: 16px; padding-right: 0; }
+[data-skin="bear"] .bear-column:has(.bear-article-stack) > .bear-composer[data-folded] .bear-cpill { margin-right: 0; }
+[data-skin="bear"] .bear-canvas-notice { box-shadow: var(--shadow-2); }
+[data-skin="bear"] .bear-canvas-notice .bear-answer-status,
+[data-skin="bear"] .bear-canvas-notice .bear-answer-status[data-has-text] { margin: 0; padding-top: 0; border-top: 0; }
 @media (prefers-reduced-motion: no-preference) {
   [data-skin="bear"] .bear-column:has(.bear-canvas) > .bear-composer:not([data-folded]) .bear-ccard { animation: bear-fade var(--dur-2) var(--ease-out) both; }
   [data-skin="bear"] .bear-canvas-ask:not([data-folded]):not(.bear-canvas-ask-dock) { animation: bear-fade var(--dur-2) var(--ease-out) both; }

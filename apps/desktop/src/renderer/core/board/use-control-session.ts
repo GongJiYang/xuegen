@@ -164,7 +164,7 @@ export function useControlSession(
 
   const sendInControl = useCallback(
     (text: string) => {
-      if (cycleId === null) return;
+      if (cycleId === null || controller.disabled) return;
       const send = (): void => controller.sendCommand(text);
       const remembered = settings.controlSessions[cycleId] ?? null;
       const stale = isStaleControl(remembered, Date.now(), new Date().getTimezoneOffset());

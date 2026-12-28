@@ -43,6 +43,12 @@ export const articleStrings = {
   retry: "再交一次",
   label: "学习文章",
   answering: "在回答…",
+  notAnswered: "还没有回答",
+  questionFailed: (question: string) => `「${question}」没答出来`,
+  questionFailedWith: (question: string, summary: string) =>
+    `「${question}」没答出来：${summary}`,
+  nextFailed: "下一张没写出来",
+  nextFailedWith: (summary: string) => `下一张没写出来：${summary}`,
   openMode: "讲课方式：文章式",
   askHint: "问 ⌘↵",
   askPlaceholder: "这一段哪里不懂？",

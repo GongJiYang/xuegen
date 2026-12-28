@@ -15,6 +15,7 @@ export function openAccompany(
   prompt: string,
   book: { slug: string; short: string } | null,
 ): void {
+  if (controller.disabled) return;
   if (book !== null) {
     bookSession.openWith(book.slug, book.short, withActionMarker(prompt, "accompany"));
     return;

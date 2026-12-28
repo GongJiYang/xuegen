@@ -39,12 +39,19 @@ export function useCanvasComposerBox(
     const canvasWidth = canvas.clientWidth || canvasRect.width;
     if (canvasHeight <= 0) return;
     if (composer.hasAttribute("data-folded")) {
+      const notice = composer.querySelector<HTMLElement>(".bear-canvas-notice");
+      const height = composer.offsetHeight || composerRect.height;
+      const noticeHeight = notice === null ? 0 : notice.offsetHeight || notice.getBoundingClientRect().height;
+      const measured = Math.max(height, noticeHeight);
+      const top = notice !== null && measured > 0
+        ? (composerRect.height > 0 ? composerRect.top - canvasRect.top : canvasHeight - measured)
+        : canvasHeight;
       const next: CanvasComposerBox = {
         left: 0,
         width: canvasWidth,
-        top: canvasHeight,
+        top,
         height: 0,
-        bottom: 16,
+        bottom: top === canvasHeight ? 16 : canvasHeight - top + 16,
         canvasHeight,
       };
       setBox((previous) => (sameBox(previous, next) ? previous : next));

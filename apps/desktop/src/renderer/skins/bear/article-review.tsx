@@ -6,6 +6,7 @@ import { articleStrings } from "../../core/lesson-article/strings.js";
 import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 const DOUBT_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 const OK_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
@@ -61,6 +62,7 @@ export function ReviewBadge({ state }: { state: ReviewState }): JSX.Element | nu
 
 export function DoubtBox({ article, card }: { article: NodeArticle; card: ArticleCard }): JSX.Element {
   const reduceMotion = useReducedMotion() === true;
+  const disabled = useAskDisabled();
   const [fixingId, setFixingId] = useState<string | null>(null);
   const reviewState = article.reviews.stateOf(card);
   const doubt =
@@ -104,8 +106,9 @@ export function DoubtBox({ article, card }: { article: NodeArticle; card: Articl
             <button
               type="button"
               className="bear-btn bear-btn-primary"
-              disabled={fixing}
+              disabled={fixing || disabled}
               onClick={() => {
+                if (disabled) return;
                 setFixingId(card.toolCallId);
                 article.reviews.fix(card);
               }}

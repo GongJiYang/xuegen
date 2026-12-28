@@ -7,7 +7,13 @@ import { keysStrings } from "../../core/keys/strings.js";
 import { rowMeta } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysSection } from "./keys-section.js";
-import { KeysFocusContext } from "./tiles-context.js";
+import {
+  KeysFocusContext,
+  KeysFocusHandledContext,
+  KeysFocusMarkHandledContext,
+  KeysFocusTargetContext,
+} from "./tiles-context.js";
+import { useKeysFocus, type KeysTarget } from "./use-keys-focus.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../../core/client.js", () => ({ data: clientMock.data }));
@@ -61,6 +67,31 @@ function requestsOf(kind: string): KeysRequest[] {
     .filter((request) => request.kind === kind);
 }
 
+function freshOverview(): KeysOverview {
+  return { ...OVERVIEW, sources: OVERVIEW.sources.map((row) => ({ ...row })) };
+}
+
+function FocusHarness({ show, target }: { show: boolean; target?: KeysTarget }) {
+  const { keysFocus, keysFocusTarget, keysFocusHandled, openKeys, markKeysFocusHandled } = useKeysFocus(vi.fn());
+  return (
+    <>
+      <button type="button" onClick={() => openKeys(target)}>
+        定位
+      </button>
+      <button type="button">外面</button>
+      <KeysFocusContext.Provider value={keysFocus}>
+        <KeysFocusTargetContext.Provider value={keysFocusTarget}>
+          <KeysFocusHandledContext.Provider value={keysFocusHandled}>
+            <KeysFocusMarkHandledContext.Provider value={markKeysFocusHandled}>
+              {show && <KeysSection />}
+            </KeysFocusMarkHandledContext.Provider>
+          </KeysFocusHandledContext.Provider>
+        </KeysFocusTargetContext.Provider>
+      </KeysFocusContext.Provider>
+    </>
+  );
+}
+
 function renderSection(model?: {
   models: ModelInfo[];
   current: ModelInfo | null;
@@ -71,7 +102,9 @@ function renderSection(model?: {
     model === undefined ? (
       content
     ) : (
-      <ComposerModelContext.Provider value={model}>{content}</ComposerModelContext.Provider>
+      <ComposerModelContext.Provider value={{ ...model, menuRequest: 0, requestMenu: vi.fn() }}>
+        {content}
+      </ComposerModelContext.Provider>
     ),
   );
 }
@@ -287,7 +320,7 @@ describe("KeysSection", () => {
     expect(document.querySelector(`.bear-keys-row[data-test="ok"]`)).not.toBeNull();
   });
 
-  it("从找资料小卡点去填密钥时滚到 Exa 一行", async () => {
+  it("给出 source id 时滚到那一行并把焦点放到它的改按钮", async () => {
     clientMock.data.mockImplementation((request: KeysRequest) =>
       request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
     );
@@ -298,13 +331,226 @@ describe("KeysSection", () => {
     });
     const { container } = render(
       <KeysFocusContext.Provider value={1}>
-        <KeysSection />
+        <KeysFocusTargetContext.Provider value={{ kind: "source", id: "gateway" }}>
+          <KeysSection />
+        </KeysFocusTargetContext.Provider>
+      </KeysFocusContext.Provider>,
+    );
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-keys-row="gateway"]');
+      if (found === null) throw new Error("no gateway row");
+      return found;
+    });
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    const edit = within(row).getByRole("button", { name: keysStrings.edit });
+    expect(document.activeElement).toBe(edit);
+  });
+
+  it("定位后总览换新对象，焦点不动", async () => {
+    let count = 0;
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") {
+        count += 1;
+        const overview = freshOverview();
+        overview.sources = overview.sources.map((row) =>
+          row.id === "gateway" ? { ...row, name: `${row.name} ${count}` } : row,
+        );
+        return ok(overview);
+      }
+      if (request.kind === "keys.test") return ok({ state: "ok", ms: 100, models: ["deepseek-chat"] });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    const { container } = render(
+      <KeysFocusContext.Provider value={1}>
+        <KeysFocusTargetContext.Provider value={{ kind: "source", id: "gateway" }}>
+          <KeysSection />
+        </KeysFocusTargetContext.Provider>
+      </KeysFocusContext.Provider>,
+    );
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-keys-row="gateway"]');
+      if (found === null) throw new Error("no gateway row");
+      return found;
+    });
+    const edit = within(row).getByRole("button", { name: keysStrings.edit });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+    const deepseekRow = container.querySelector<HTMLElement>('[data-keys-row="deepseek"]');
+    if (deepseekRow === null) throw new Error("no deepseek row");
+    const test = within(deepseekRow).getByRole("button", { name: keysStrings.test });
+    await userEvent.click(test);
+    await screen.findByText("WorkBuddy 网关 2");
+    expect(document.activeElement).not.toBe(edit);
+  });
+
+  it("请求处理过后重新挂载，焦点不动；再请求一次会重新定位", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(freshOverview()) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const { container, rerender } = render(<FocusHarness show target={{ kind: "source", id: "gateway" }} />);
+    const locate = screen.getByRole("button", { name: "定位" });
+    await userEvent.click(locate);
+    const gateway = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-keys-row="gateway"]');
+      if (found === null) throw new Error("no gateway row");
+      return found;
+    });
+    const edit = within(gateway).getByRole("button", { name: keysStrings.edit });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+    await userEvent.click(screen.getByRole("button", { name: "外面" }));
+    rerender(<FocusHarness show={false} target={{ kind: "source", id: "gateway" }} />);
+    rerender(<FocusHarness show target={{ kind: "source", id: "gateway" }} />);
+    await waitFor(() => expect(container.querySelector('[data-keys-row="gateway"]')).not.toBeNull());
+    await waitFor(() => expect(requestsOf("keys.overview")).toHaveLength(2));
+    expect(document.activeElement).not.toBe(edit);
+    await userEvent.click(screen.getByRole("button", { name: "外面" }));
+    await userEvent.click(screen.getByRole("button", { name: "定位" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(container.querySelector<HTMLElement>('[data-keys-row="gateway"]')!).getByRole("button", { name: keysStrings.edit })));
+  });
+
+  it("来源 id 里带引号也能定位", async () => {
+    const quoted: SourceRow = { ...DEEPSEEK, id: 'gateway"quoted', name: "带引号的来源" };
+    const overview: KeysOverview = { ...OVERVIEW, sources: [quoted] };
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(overview) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const { container } = render(
+      <KeysFocusContext.Provider value={1}>
+        <KeysFocusTargetContext.Provider value={{ kind: "source", id: quoted.id }}>
+          <KeysSection />
+        </KeysFocusTargetContext.Provider>
+      </KeysFocusContext.Provider>,
+    );
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>(".bear-keys-row[data-test]");
+      if (found === null) throw new Error("no quoted row");
+      return found;
+    });
+    const edit = within(row).getByRole("button", { name: keysStrings.edit });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
+  it("从找资料小卡点去填密钥时滚到 Exa 一行，焦点在它的按钮", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scroll,
+    });
+    const { container } = render(
+      <KeysFocusContext.Provider value={1}>
+        <KeysFocusTargetContext.Provider value={{ kind: "exa" }}>
+          <KeysSection />
+        </KeysFocusTargetContext.Provider>
       </KeysFocusContext.Provider>,
     );
     await waitFor(() => expect(container.querySelector('[data-keys-row="exa"]')).not.toBeNull());
     const exaRow = container.querySelector<HTMLElement>('[data-keys-row="exa"]')!;
     expect(exaRow.textContent).toContain(keysStrings.exaName);
     await waitFor(() => expect(scroll).toHaveBeenCalled());
+    await waitFor(() => expect(document.activeElement).toBe(within(exaRow).getByRole("button", { name: keysStrings.exaFill })));
+  });
+
+  it("去填密钥时滚到模型来源这一节，焦点放在「＋ 加一个来源」", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scroll,
+    });
+    render(<FocusHarness show target={{ kind: "models" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "定位" }));
+    const add = await screen.findByRole("button", { name: keysStrings.add });
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    await waitFor(() => expect(document.activeElement).toBe(add));
+  });
+
+  it("钥匙串不能用时去填密钥只滚动，不把焦点放到禁用按钮上", async () => {
+    const unavailable: KeysOverview = { ...OVERVIEW, available: false, sources: [] };
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(unavailable) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scroll,
+    });
+    render(<FocusHarness show target={{ kind: "models" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "定位" }));
+    const add = await screen.findByRole("button", { name: keysStrings.add });
+    expect(add.hasAttribute("disabled")).toBe(true);
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(document.activeElement).not.toBe(add);
+  });
+
+  it("来源找不到时也落到模型来源这一节，不落到 Exa", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    render(<FocusHarness show target={{ kind: "source", id: "missing" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "定位" }));
+    const add = await screen.findByRole("button", { name: keysStrings.add });
+    await waitFor(() => expect(document.activeElement).toBe(add));
+    const exaRow = document.querySelector<HTMLElement>('[data-keys-row="exa"]')!;
+    expect(document.activeElement).not.toBe(within(exaRow).getByRole("button", { name: keysStrings.exaFill }));
+  });
+
+  it("模型来源定位后总览变了焦点不动", async () => {
+    let count = 0;
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") {
+        count += 1;
+        const overview = freshOverview();
+        overview.sources = overview.sources.map((row) =>
+          row.id === "gateway" ? { ...row, name: `${row.name} ${count}` } : row,
+        );
+        return ok(overview);
+      }
+      if (request.kind === "keys.test") return ok({ state: "ok", ms: 100, models: ["deepseek-chat"] });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    render(<FocusHarness show target={{ kind: "models" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "定位" }));
+    const add = await screen.findByRole("button", { name: keysStrings.add });
+    await waitFor(() => expect(document.activeElement).toBe(add));
+    const row = document.querySelector<HTMLElement>('.bear-keys-row[data-test="ok"]');
+    if (row === null) throw new Error("no deepseek row");
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.test }));
+    await screen.findByText("WorkBuddy 网关 2");
+    expect(document.activeElement).not.toBe(add);
+  });
+
+  it("Exa 定位也只做一次，总览变了焦点不动", async () => {
+    let count = 0;
+    clientMock.data.mockImplementation((request: KeysRequest) => {
+      if (request.kind === "keys.overview") {
+        count += 1;
+        const overview = freshOverview();
+        overview.sources = overview.sources.map((row) =>
+          row.id === "gateway" ? { ...row, name: `${row.name} ${count}` } : row,
+        );
+        return ok(overview);
+      }
+      if (request.kind === "keys.test") return ok({ state: "ok", ms: 100, models: ["deepseek-chat"] });
+      return Promise.resolve({ ok: false, code: "x", error: "x" });
+    });
+    render(<FocusHarness show target={{ kind: "exa" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "定位" }));
+    const exaRow = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-keys-row="exa"]');
+      if (found === null) throw new Error("no exa row");
+      return found;
+    });
+    const exaButton = within(exaRow).getByRole("button", { name: keysStrings.exaFill });
+    await waitFor(() => expect(document.activeElement).toBe(exaButton));
+    const row = document.querySelector<HTMLElement>('.bear-keys-row[data-test="ok"]');
+    if (row === null) throw new Error("no deepseek row");
+    await userEvent.click(within(row).getByRole("button", { name: keysStrings.test }));
+    await screen.findByText("WorkBuddy 网关 2");
+    expect(document.activeElement).not.toBe(exaButton);
   });
 });
 

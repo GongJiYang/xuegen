@@ -70,6 +70,15 @@ function props(rows: ControlCardRow[]): ControlCardProps {
   };
 }
 
+const accompany: ControlCardRow = {
+  mark: "now",
+  text: "陪读一段",
+  button: null,
+  action: null,
+  hint: null,
+  side: { label: "陪读 →", action: { kind: "accompany", prompt: "陪我读", book: null } },
+};
+
 /** The fold line's button, by class: its text mixes the label, the names and 展开. */
 function foldButton(): HTMLButtonElement | null {
   return document.querySelector<HTMLButtonElement>(".bear-cc-fold-btn");
@@ -91,6 +100,30 @@ describe("Bear 今日卡 · 每日必做", () => {
     expect((box as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(box);
     expect(onAction).toHaveBeenCalledWith(row);
+  });
+});
+
+describe("Bear 今日卡 · 不能发时按钮变灰", () => {
+  it("greys 让总控说说今天 / 开课 / 陪读 while busy and enables them again", () => {
+    const onAction = vi.fn();
+    const onAskBrief = vi.fn();
+    const base = props([today, accompany]);
+    const view = render(<ControlCard {...base} onAction={onAction} onAskBrief={onAskBrief} busy />);
+    const ask = screen.getByRole("button", { name: card.askBrief }) as HTMLButtonElement;
+    const start = screen.getByRole("button", { name: card.study }) as HTMLButtonElement;
+    const side = screen.getByRole("button", { name: "陪读 →" }) as HTMLButtonElement;
+    expect(ask.disabled).toBe(true);
+    expect(start.disabled).toBe(true);
+    expect(side.disabled).toBe(true);
+    fireEvent.click(ask);
+    fireEvent.click(start);
+    fireEvent.click(side);
+    expect(onAskBrief).not.toHaveBeenCalled();
+    expect(onAction).not.toHaveBeenCalled();
+    view.rerender(<ControlCard {...base} onAction={onAction} onAskBrief={onAskBrief} busy={false} />);
+    expect(ask.disabled).toBe(false);
+    expect(start.disabled).toBe(false);
+    expect(side.disabled).toBe(false);
   });
 });
 

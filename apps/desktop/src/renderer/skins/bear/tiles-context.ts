@@ -1,6 +1,7 @@
 import { createContext } from "react";
 import type { PanelTile } from "../../core/board/panel.js";
 import type { SubjectPageProps } from "./subject-page.js";
+import type { KeysTarget } from "./use-keys-focus.js";
 
 /** 总控面板把统计数字发给侧栏（面板只在总控会话里挂着，侧栏记住最后一次）。 */
 export const TilesSinkContext = createContext<((tiles: PanelTile[]) => void) | null>(null);
@@ -25,12 +26,18 @@ export interface ShellNav {
   /** 书房「打开 →」：打开这本书一直用的会话（shelf-1206 ①）。 */
   openBook?(slug: string, short: string): void;
   openLearning?(): void;
-  openKeys?(): void;
+  openKeys?(target?: KeysTarget): void;
 }
 
 export const ShellNavContext = createContext<ShellNav | null>(null);
 
 export const KeysFocusContext = createContext(0);
+
+export const KeysFocusTargetContext = createContext<KeysTarget | null>(null);
+
+export const KeysFocusHandledContext = createContext(false);
+
+export const KeysFocusMarkHandledContext = createContext<(count: number) => void>(() => undefined);
 
 export const CourseSubjectContext = createContext<{ id: string; title: string } | null>(null);
 

@@ -371,7 +371,7 @@ export interface PlanChangesView {
   onUndo(): void;
 }
 
-export interface CourseIntroCardProps { card: CourseIntro; start?: { label: string; run: () => void } | null; }
+export interface CourseIntroCardProps { card: CourseIntro; start?: { label: string; run: () => void; disabled?: boolean } | null; }
 
 import type { AssistantMessageProps, UserMessageProps } from "./contract-messages.js";
 
@@ -406,6 +406,7 @@ export interface ComposerProps {
   streaming: boolean;
   disabled: boolean;
   onSend(text: string): void;
+  onRetry?: () => void;
   /**
    * Stop the running answer.
    *
@@ -460,6 +461,14 @@ export interface ModelPickerProps {
   disabled: boolean;
 }
 
+export type NoticeButtonKind = "keys" | "model" | "dismiss" | "restart";
+
+export interface NoticeButton {
+  kind: NoticeButtonKind;
+  label: string;
+  primary?: boolean;
+}
+
 /** One user-visible notice (error, login hint, skin fallback). */
 export interface NoticeItem {
   /** Severity drives the skin's own styling; the text is core's. */
@@ -473,6 +482,10 @@ export interface NoticeItem {
   detail?: string;
   /** An optional button on the notice (e.g. 「开今天的课 →」). */
   action?: { label: string; run(): void };
+  aboveInput?: boolean;
+  subtext?: string;
+  buttons?: NoticeButton[];
+  busy?: boolean;
 }
 
 export interface NoticeProps {

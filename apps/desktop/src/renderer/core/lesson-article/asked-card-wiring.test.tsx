@@ -29,6 +29,26 @@ const messagesOf = (ns: number[]): ChatMessage[] => [
   },
 ];
 
+const MODEL = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek V4" };
+
+function readyEvent(): AgentToHostMessage {
+  return {
+    type: "ready",
+    state: {
+      cwd: "/tmp",
+      model: MODEL,
+      sessionFile: null,
+      sessionId: null,
+      streaming: false,
+      queuedFollowUps: 0,
+      thinkingLevel: null,
+      thinkingLevels: [],
+      role: { kind: "free" },
+    },
+    models: { models: [MODEL] },
+  };
+}
+
 let article: ArticleState | null = null;
 let controller: ReturnType<typeof useChat> | null = null;
 
@@ -74,8 +94,17 @@ afterEach(() => {
 describe("useArticle publishes the viewed section for useChat", () => {
   it("sends cardN for questions on section 1, keeps sent ones, and moves to 2 after flipping", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    vi.spyOn(client, "subscribe").mockImplementation(() => () => undefined);
+    let listener: ((event: AgentToHostMessage) => void) | null = null;
+    vi.spyOn(client, "subscribe").mockImplementation((next) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    });
     render(<Harness messages={messagesOf([1, 2, 3])} />);
+    act(() => {
+      listener?.(readyEvent());
+    });
     if (!article || !controller) throw new Error("not captured");
     act(() => article?.show(1));
     expect(readAskedCardN()).toBe(1);
@@ -89,8 +118,17 @@ describe("useArticle publishes the viewed section for useChat", () => {
 
   it("omits cardN for 下一张, marked messages, commands, and a session without cards", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    vi.spyOn(client, "subscribe").mockImplementation(() => () => undefined);
+    let listener: ((event: AgentToHostMessage) => void) | null = null;
+    vi.spyOn(client, "subscribe").mockImplementation((next) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    });
     const { rerender } = render(<Harness messages={messagesOf([1, 2, 3])} />);
+    act(() => {
+      listener?.(readyEvent());
+    });
     if (!article || !controller) throw new Error("not captured");
     act(() => controller?.send(articleStrings.nextPrompt));
     act(() => controller?.send(withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" })));
@@ -147,10 +185,10 @@ describe("提问失败后重试又失败不自动预写下一张 (#647)", () => 
       });
     };
     emit({
-      type: "state",
+      type: "ready",
       state: {
         cwd: "/tmp",
-        model: null,
+        model: MODEL,
         sessionFile: null,
         sessionId: "S1",
         streaming: false,
@@ -159,6 +197,7 @@ describe("提问失败后重试又失败不自动预写下一张 (#647)", () => 
         thinkingLevels: [],
         role: { kind: "free" },
       },
+      models: { models: [MODEL] },
     });
     const failed = (prefix: string): ChatMessage[] => [
       { id: `${prefix}-a1`, role: "assistant", markdown: "", streaming: false, toolCalls: messagesOf([1])[0]!.toolCalls },

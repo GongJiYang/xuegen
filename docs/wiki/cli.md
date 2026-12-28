@@ -277,7 +277,7 @@ order: 120
 | `wiki.read` | `main/data/wiki-page.ts` 读取页面（`:279`） |
 **规则与限制**：
 - `reading.*` 现在只剩 `reading.sources`（列库内 `raw/`、`clippings/` 下的候选原文，`handler.ts:142`、`main/data/sources.ts:54`）；`reading.today` / `reading.stats` / `reading.queue` / `reading.add` / `reading.review` 都已删，`skills/reading/` 下也没有对应脚本了。
-- 全表看 `handler.ts` 的 `switch (request.kind)`；运行时校验在 `shared/data-guards.ts`，格式非法直接回 `invalid-request`，不碰库（`apps/desktop/src/main/index.ts:333-335`）。
+- 全表看 `handler.ts` 的 `switch (request.kind)`；运行时校验在 `shared/data-guards.ts`，格式非法直接回 `invalid-request`，不碰库（`apps/desktop/src/main/index.ts:273-275`）。
 - 脚本默认 15 秒超时，`cards.sync` 首次全量同步给 120 秒（`apps/desktop/src/main/data/scripts.ts:16,29`；`handler.ts:43,212`）。
 - 脚本报错、超时、输出非 JSON 都折成 `script-failed`（`scripts.ts:72-96`）；加一个 kind 要同时改 `DataRequest`、`DataResponseMap`、`data-guards.ts` 的 switch（`apps/desktop/src/shared/data-guards.ts:1-7`）。
 

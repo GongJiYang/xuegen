@@ -5,6 +5,8 @@ import type { AgentToHostMessage } from "@shared/protocol.js";
 import { useChat, type ChatController } from "./useChat.js";
 import * as client from "../client.js";
 
+const MODEL = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek V4" };
+
 let captured: ChatController | null = null;
 
 function Harness() {
@@ -76,7 +78,23 @@ describe("useChat guardSwitch", () => {
 
   it("does not stop the answer it is switching away from", () => {
     const bridge = setUp();
-    act(() => bridge.emit(sessionState(true)));
+    act(() =>
+      bridge.emit({
+        type: "ready",
+        state: {
+          cwd: "/tmp",
+          model: MODEL,
+          sessionFile: null,
+          sessionId: null,
+          streaming: true,
+          queuedFollowUps: 0,
+          thinkingLevel: null,
+          thinkingLevels: [],
+          role: { kind: "free" },
+        },
+        models: { models: [MODEL] },
+      }),
+    );
     act(() => bridge.controller().send("排队那句"));
     act(() => bridge.controller().guardSwitch(() => undefined));
     expect(bridge.sent).not.toHaveBeenCalledWith({ type: "abort" });

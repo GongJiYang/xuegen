@@ -40,6 +40,7 @@ import { startSessionPatch } from "./course-session-patch.js";
 import type { SettingsPatch } from "../settings/use-settings.js";
 import type { CourseTodayMap } from "./course-today.js";
 import { useCourseOpeners } from "./course-open.js";
+import { useCourseIntro } from "./use-course-intro.js";
 
 /** State `App` keeps across skin switches: the chosen course and the open file. */
 export interface ActiveCourseState {
@@ -108,21 +109,7 @@ export function useCourseSessions(
   // `activeCourse` only update after the promise resolves, which is exactly the
   // window in which a double click would start a duplicate session.
   const opening = useRef<Set<string>>(new Set());
-  const [intro, setIntro] = useState<CourseIntroState | null>(null);
-  // The opening card belongs to a course session: once no course is active
-  // (陪读, a 自由 session, 总控), it must not hang over the next transcript.
-  const previousActiveCourse = useRef(activeCourse);
-  useEffect(() => {
-    const previous = previousActiveCourse.current;
-    previousActiveCourse.current = activeCourse;
-    // Only a course ending clears the card; on the first render there is no
-    // card yet, and starting a course sets its own card.
-    // Through a microtask so this effect never sets state synchronously (the
-    // project lint rule).
-    if (previous !== null && activeCourse === null) {
-      void Promise.resolve().then(() => setIntro(null));
-    }
-  }, [activeCourse]);
+  const [intro, setIntro] = useCourseIntro(activeCourse, controller.sessionFile);
   const startedToday = startedTodayMap(settings.courseStartedOn, todayKey());
   // The latest transcript length, kept in a ref so the promise continuation
   // below reads the switched session's history instead of the stale closure.
@@ -155,6 +142,7 @@ export function useCourseSessions(
       lessonId: string | null = null,
     ) => {
       const lessonDay = startedOn ?? todayKey();
+      if (controller.disabled) return;
       // A click while this course's session is still opening starts no second
       // session: nothing is sent and no card is shown for the dropped click.
       if (opening.current.has(slug)) return;
@@ -176,7 +164,7 @@ export function useCourseSessions(
         startsFresh(slug, settings.courseSessions, todayKey(), new Date().getTimezoneOffset());
       const freshNow = fresh || stale;
       if (activeCourse === slug && !freshNow) {
-        if (card) setIntro({ card, beforeIndex: controller.messages.length });
+        if (card) setIntro({ card, beforeIndex: controller.messages.length, sessionFile: controller.sessionFile });
         // Clicked again while this course is already open: the request is in
         // this very transcript, so sending it again would redo the work.
         if (!alreadyAsked(controller.messages, text)) deliver(text);
@@ -192,7 +180,7 @@ export function useCourseSessions(
       // active course, the open lock) happens inside the guarded run, so
       // 「等它说完」 leaves all of it untouched.
       controller.guardSwitch(() => {
-        if (card) setIntro({ card, beforeIndex: controller.messages.length });
+        if (card) setIntro({ card, beforeIndex: controller.messages.length, sessionFile: null });
         setActiveCourse(slug);
         opening.current.add(slug);
         void controller
@@ -213,7 +201,7 @@ export function useCourseSessions(
               // The switched session's history is in place now; put the card after
               // it, still before the prompt that is about to be sent.
               setIntro((current) =>
-                current?.card === card ? { card, beforeIndex: messagesLength.current } : current,
+                current?.card === card ? { card, beforeIndex: messagesLength.current, sessionFile: opened } : current,
               );
             }
             if (alreadyInSession) return;
@@ -234,6 +222,7 @@ export function useCourseSessions(
       update,
       setActiveCourse,
       clearPendingCourse,
+      setIntro,
     ],
   );
 
@@ -251,6 +240,7 @@ export function useCourseSessions(
       fallbackText: string | null = retryText,
       options?: { file?: string | null; lesson?: { id: string; day: string } | null },
     ) => {
+      if (controller.disabled && (retryText !== null || fallbackText !== null)) return;
       const known = options?.file ?? settings.courseSessions[slug] ?? null;
       const lesson = options?.lesson ?? null;
       // No remembered file: nothing switches, the open session just becomes
@@ -269,7 +259,7 @@ export function useCourseSessions(
             const text = retryText ?? fallbackText;
             if (text === null) return;
             controller.setPreface(text, opened);
-            if (card) setIntro({ card, beforeIndex: messagesLength.current });
+            if (card) setIntro({ card, beforeIndex: messagesLength.current, sessionFile: opened });
             stagePendingCourse(slug, opened, messagesLength.current, lesson ?? undefined);
             return;
           }
@@ -283,12 +273,12 @@ export function useCourseSessions(
           const streaming = history.some((message) => message.streaming) || (liveMessages && controller.streaming === true);
           if (shouldRestageOpening(history, retryText, answeredRef.current, streaming)) {
             controller.setPreface(retryText, opened);
-            if (card) setIntro({ card, beforeIndex: messagesLength.current });
+            if (card) setIntro({ card, beforeIndex: messagesLength.current, sessionFile: opened });
           }
         });
       });
     },
-    [controller, settings.courseSessions, stagePendingCourse, setActiveCourse, update],
+    [controller, settings.courseSessions, stagePendingCourse, setActiveCourse, update, setIntro],
   );
 
   const openCourse = useCallback(
@@ -327,6 +317,7 @@ export function useCourseSessions(
 
   const handleNewCourse = useCallback(
     (request: NewCourseRequest) => {
+      if (controller.disabled) return;
       // Without a loaded list there is no "before" to compare with; claiming
       // would mistake an existing course for the new one, so skip the claim.
       const before =
@@ -345,7 +336,7 @@ export function useCourseSessions(
         });
       });
     },
-    [courses.state, controller, setActiveCourse],
+    [courses.state, controller, setActiveCourse, setIntro],
   );
 
   // Claim the course a 「新课程」 request created: the first slug that was not in
@@ -371,7 +362,7 @@ export function useCourseSessions(
       setActiveCourse(null);
       controller.newSession();
     });
-  }, [controller, setActiveCourse]);
+  }, [controller, setActiveCourse, setIntro]);
 
   // Only show 开始上课 while an opening is actually staged for this session; the
   // button sends exactly that staged preface.
@@ -380,7 +371,8 @@ export function useCourseSessions(
       intro === null
         ? null
         : {
-            ...intro,
+            card: intro.card,
+            beforeIndex: intro.beforeIndex,
             start:
               controller.preface === null
                 ? null
@@ -390,9 +382,10 @@ export function useCourseSessions(
                       controller.sendPreface();
                       rememberPendingCourse();
                     },
+                    disabled: controller.disabled,
                   },
           },
-    [intro, controller.preface, controller.sendPreface, rememberPendingCourse],
+    [intro, controller, rememberPendingCourse],
   );
 
   return {

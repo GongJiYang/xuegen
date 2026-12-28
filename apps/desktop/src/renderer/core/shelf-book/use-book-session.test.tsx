@@ -28,6 +28,7 @@ function fakeController(overrides: Partial<ChatController> = {}) {
     messages: [],
     sendCommand: vi.fn(),
     send: vi.fn(),
+    disabled: false,
     openSession: vi.fn((file: string | null) =>
       Promise.resolve(file === null ? "/sessions/new-book.jsonl" : file),
     ),
@@ -370,5 +371,15 @@ describe("useBookSession — 陪读 / 写要点直接发进书的会话", () => 
     (controller as unknown as { sessionFile: string | null }).sessionFile = "/sessions/epp.jsonl";
     view.rerender(<Harness controller={controller} settings={settingsWith({ epp: "/sessions/epp.jsonl" })} />);
     expect(captured?.current).toEqual({ slug: "epp", short: "Epp" });
+  });
+});
+
+describe("useBookSession — disabled", () => {
+  it("does not switch or send from openWith while disabled", () => {
+    const controller = fakeController({ disabled: true });
+    render(<Harness controller={controller} settings={settingsWith({})} />);
+    act(() => captured?.openWith("epp", "Epp", "陪我读这一段"));
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.sendCommand).not.toHaveBeenCalled();
   });
 });

@@ -96,6 +96,7 @@ export function textFromContent(content: unknown): string {
 export function toModelInfo(model: unknown): ModelInfo | null {
   const candidate = model as { provider?: string; id?: string; name?: string } | undefined;
   if (!candidate || typeof candidate.provider !== "string" || typeof candidate.id !== "string") return null;
+  if (candidate.provider === "unknown" && candidate.id === "unknown") return null;
   return { provider: candidate.provider, id: candidate.id, name: candidate.name ?? candidate.id };
 }
 
@@ -207,6 +208,9 @@ export function mapPiEvent(
         toolCalls: next.toolCalls,
       };
       if (errorMessage) finalMessage.errorMessage = errorMessage;
+      if (errorMessage && message.stopReason !== "aborted" && message.provider) {
+        finalMessage.provider = message.provider;
+      }
       // A failure that lands while a retry round is already running is another
       // attempt at the same answer: only the round's first failure shows a line,
       // so this one is marked `"superseded"` (the renderer drops it) and the

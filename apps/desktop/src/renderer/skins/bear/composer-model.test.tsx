@@ -1,6 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { KeysOverview, SourceRow } from "@shared/model-sources.js";
 import type { ModelInfo } from "@shared/protocol.js";
@@ -50,6 +50,8 @@ function baseModel(over: Partial<ComposerModel> = {}): ComposerModel {
     models: MODELS,
     current: MODELS[0] ?? null,
     onSelect: vi.fn(),
+    menuRequest: 0,
+    requestMenu: vi.fn(),
     ...over,
   };
 }
@@ -124,6 +126,41 @@ describe("ModelChip", () => {
     renderChip(baseModel());
     await openMenu();
     expect(screen.queryByRole("menuitem", { name: keysStrings.menuManage })).toBeNull();
+  });
+
+  it("opens when menuRequest increases from 0 to 1", async () => {
+    const { rerender } = renderChip(baseModel({ menuRequest: 0 }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    rerender(
+      <ComposerModelContext.Provider value={baseModel({ menuRequest: 1 })}>
+        <ModelChip />
+      </ComposerModelContext.Provider>,
+    );
+    expect(await screen.findByRole("menu")).toBeTruthy();
+  });
+
+  it("opens on mount for an unprocessed menuRequest, marks it handled on close, and does not reopen after remount", async () => {
+    function StatefulChip({ initialHandled }: { initialHandled: number }) {
+      const [handled, setHandled] = useState(initialHandled);
+      const model = baseModel({
+        menuRequest: 1,
+        handledMenuRequest: handled,
+        onMenuRequestHandled: (request) => setHandled((previous) => Math.max(previous, request)),
+      });
+      return (
+        <ComposerModelContext.Provider value={model}>
+          <ModelChip />
+        </ComposerModelContext.Provider>
+      );
+    }
+    const first = render(<StatefulChip initialHandled={0} />);
+    expect(await screen.findByRole("menu")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    first.unmount();
+    render(<StatefulChip initialHandled={1} />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("shows the manage entry even when there are no models", async () => {

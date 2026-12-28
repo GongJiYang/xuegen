@@ -13,9 +13,7 @@ import {
   Menu,
   screen,
   shell,
-  utilityProcess,
   type MenuItemConstructorOptions,
-  type UtilityProcess,
 } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -31,36 +29,22 @@ import {
   DATA_CHANNEL,
   IPC_CHANNEL,
   SETTINGS_CHANNEL,
-  isCompactionPayload,
-  isContextUsagePayload,
   isHostToAgentMessage,
-  withValidRetry,
 } from "../shared/protocol.js";
 import { isDataRequest, type DataResponse } from "../shared/data-protocol.js";
-import { isBusySessionsEvent } from "../shared/busy-sessions.js";
 // The agent-side module only computes a path from the filesystem; importing it
 // here keeps a single implementation of the repo-root walk.
-import { findRepoRoot, resolveHome } from "../agent/environment.js";
-import { readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
+import { resolveHome } from "../agent/environment.js";
+import { isSettingsRequest, readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
 import { runDataRequest } from "./data/vault-notify.js";
 import { materialsRun } from "./data/materials.js";
-import { isVaultWriteTool, watchVault } from "./vault-watch.js";
+import { watchVault } from "./vault-watch.js";
 import { purgeTrash } from "./data/session-trash.js";
 import { createUpdater, type Updater } from "./update.js";
 import { initialWindowSize } from "./window-size.js";
 import { electronCipher } from "./keys/electron-cipher.js";
-import { keyEnv, readKeys } from "./keys/key-store.js";
 import { setKeysHost } from "./keys/keys-run.js";
-
-/** A renderer settings request, validated at the boundary before it is applied. */
-type SettingsRequest = { action: "get" } | { action: "set"; patch: Partial<DesktopSettings> };
-
-function isSettingsRequest(value: unknown): value is SettingsRequest {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  if (record.action === "get") return true;
-  return record.action === "set" && typeof record.patch === "object" && record.patch !== null;
-}
+import { createAgentProcess } from "./agent-process.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -74,102 +58,16 @@ app.setName("学根");
 if (process.env.XUEGEN_MOCK_KEYCHAIN === "1") app.commandLine.appendSwitch("use-mock-keychain");
 
 let mainWindow: BrowserWindow | null = null;
-let agentProcess: UtilityProcess | null = null;
 let updater: Updater | null = null;
-let restartCount = 0;
-/** Set on before-quit so an agent exit during shutdown is not treated as a crash. */
-let quitting = false;
-
-/** The bundled agent entry, produced by electron-vite from `src/agent/index.ts`. */
-function agentEntry(): string {
-  return join(__dirname, "agent/index.js");
-}
 
 function sendToRenderer(event: AgentToHostMessage): void {
   mainWindow?.webContents.send(IPC_CHANNEL, event);
 }
 
-/** Drop a malformed automatic-retry marker: the hint is lost, never the answer. */
-function messageWithValidRetry(event: AgentToHostMessage): AgentToHostMessage {
-  if (event.type !== "message-start" && event.type !== "message-end") return event;
-  if (event.message.retry === undefined) return event;
-  return { ...event, message: withValidRetry(event.message) };
-}
-
-function startAgentProcess(): void {
-  const entry = agentEntry();
-  if (!existsSync(entry)) {
-    sendToRenderer({ type: "fatal", error: `未找到 agent 进程入口：${entry}` });
-    return;
-  }
-
-  sendToRenderer({ type: "agent-status", status: "starting" });
-
-  let repoRoot: string | null = null;
-  try {
-    repoRoot = findRepoRoot();
-  } catch (error) {
-    sendToRenderer({ type: "fatal", error: error instanceof Error ? error.message : String(error) });
-    return;
-  }
-
-  agentProcess = utilityProcess.fork(entry, [], {
-    serviceName: "xuegen-agent",
-    stdio: "pipe",
-    env: {
-      ...process.env,
-      ...keyEnv(readKeys(resolveHome(), electronCipher)),
-      XUEGEN_REPO_ROOT: repoRoot,
-    },
-  });
-
-  agentProcess.on("message", (message: AgentToHostMessage) => {
-    // The agent is trusted code, but the payload still crosses a process
-    // boundary: drop a malformed usage/compaction update rather than letting a
-    // bad number reach the UI.
-    if (message.type === "context-usage" && !isContextUsagePayload(message)) {
-      console.error("[main] 收到非法上下文用量，已丢弃:", message);
-      return;
-    }
-    if (message.type === "compaction" && !isCompactionPayload(message)) {
-      console.error("[main] 收到非法压缩事件，已丢弃:", message);
-      return;
-    }
-    if (message.type === "busy-sessions" && !isBusySessionsEvent(message)) {
-      console.error("[main] 收到非法会话忙碌列表，已丢弃:", message);
-      return;
-    }
-    if (isVaultWriteTool(message)) sendToRenderer({ type: "vault-changed" });
-    // Reset the restart budget once the agent reports a healthy start.
-    if (message.type === "agent-status" && message.status === "ready") restartCount = 0;
-    sendToRenderer(messageWithValidRetry(message));
-  });
-
-  agentProcess.stdout?.on("data", (chunk: Buffer) => process.stdout.write(`[agent] ${chunk}`));
-  agentProcess.stderr?.on("data", (chunk: Buffer) => process.stderr.write(`[agent] ${chunk}`));
-
-  agentProcess.on("exit", (code: number) => {
-    agentProcess = null;
-    if (quitting) {
-      sendToRenderer({ type: "agent-status", status: "stopped" });
-      return;
-    }
-    // A clean exit is not a crash; report the lifecycle state without a fatal error.
-    if (code === 0) {
-      sendToRenderer({ type: "agent-status", status: "stopped" });
-      return;
-    }
-
-    sendToRenderer({ type: "agent-status", status: "crashed" });
-    restartCount += 1;
-    if (restartCount <= 3) {
-      sendToRenderer({ type: "agent-status", status: "restarting" });
-      startAgentProcess();
-    } else {
-      sendToRenderer({ type: "fatal", error: "agent 进程反复退出，已停止自动重启。" });
-    }
-  });
-}
+const agent = createAgentProcess({
+  entry: join(__dirname, "agent/index.js"),
+  send: sendToRenderer,
+});
 
 /** The neutral window background used before any skin reports a colour. */
 const DEFAULT_WINDOW_BACKGROUND = "#ffffff";
@@ -314,8 +212,7 @@ function purgeExpiredTrash(): void {
 }
 
 app.on("before-quit", () => {
-  quitting = true;
-  agentProcess?.kill();
+  agent.quit();
 });
 
 app.whenReady().then(() => {
@@ -332,10 +229,10 @@ app.whenReady().then(() => {
     fetch: (url, init) => fetch(url, init),
     notify: (env) => {
       const message = { type: "set-keys", env } satisfies SetKeysMessage;
-      agentProcess?.postMessage(message as unknown as HostToAgentMessage);
+      agent.post(message);
     },
   });
-  startAgentProcess();
+  agent.start();
   purgeExpiredTrash();
   const resyncVaultWatch = watchVault((scope) => sendToRenderer(scope === "canvas" ? { type: "vault-changed", scope: "canvas" } : { type: "vault-changed" }));
   installApplicationMenu();
@@ -350,7 +247,7 @@ app.whenReady().then(() => {
       console.error("[main] 收到非法渲染进程消息，已丢弃:", payload);
       return;
     }
-    agentProcess?.postMessage(payload);
+    agent.post(payload);
   });
 
   ipcMain.handle(SETTINGS_CHANNEL, (_event, request: unknown): DesktopSettings => {
@@ -378,6 +275,7 @@ app.whenReady().then(() => {
       return { ok: false, code: "invalid-request", error: "请求格式非法。" };
     }
     try {
+      if (request.kind === "agent.restart") return { ok: true, data: agent.restart() };
       if (request.kind === "update.check" && updater) return { ok: true, data: await updater.check(true) };
       if (request.kind === "update.download" && updater) return { ok: true, data: await updater.download() };
       if (request.kind === "update.install" && updater) return { ok: true, data: await updater.install() };

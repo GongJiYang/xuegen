@@ -12,6 +12,7 @@ import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { AskNode, CardNode, NodeFrame, NoteNode, QuestionNode } from "./canvas-nodes.js";
+import { AskDisabledContext } from "../../core/lesson-canvas/ask-availability.js";
 
 afterEach(cleanup);
 
@@ -311,6 +312,24 @@ describe("AskNode", () => {
     expect(container.querySelector<HTMLTextAreaElement>(".bear-article-ask-input")?.placeholder).toBe(
       articleStrings.askPlaceholder,
     );
+  });
+
+  it("问不了时提问按钮变灰，点了不发", () => {
+    const card = cardOf(1);
+    const asks = asksOf();
+    const article = articleOf({ asks });
+    const { container } = render(
+      <AskDisabledContext.Provider value={true}>
+        <AskNode article={article} card={card} paragraph={0} notes={[]} selected={false} onClose={vi.fn()} />
+      </AskDisabledContext.Provider>,
+    );
+    const textarea = container.querySelector<HTMLTextAreaElement>(".bear-article-ask-input")!;
+    fireEvent.change(textarea, { target: { value: "问一下" } });
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: articleStrings.askSend });
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    fireEvent.keyDown(textarea, { key: "Enter", metaKey: true });
+    expect(asks.ask).not.toHaveBeenCalled();
   });
 
   it("有问答时不显示 ×，显示问答内容", () => {

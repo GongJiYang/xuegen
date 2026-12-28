@@ -19,7 +19,7 @@ order: 100
 - **每天一个总控会话**：今天的总控不放进文件夹列表（它就是当前页）；第二天开新的，旧的按日期进「往日总控」（`folders.ts:193-196`，另见下方「每天一个总控会话」）。
 - **领域问答进「其他」**：「问这门课」的会话不单独建文件夹，统一进「其他」（`folders.ts:233-234`）。
 - **搜索**：只按会话标题过滤各文件夹里的行和课次行，不搜正文（`filterFolders`，`folders.ts:323`）。
-- **多会话同时回答**：学根能同时答几个会话，最多 4 个（`MAX_STREAMING`，`apps/desktop/src/agent/pool.ts:8`）；切走不打断、不弹框，正在答的会话在侧栏亮呼吸点（`apps/desktop/src/renderer/core/chat/use-busy-sessions.ts`）。开满 4 个还发，会提示「已有 4 个会话在回答，等一个答完再发。」（`apps/desktop/src/agent/index.ts:180-183`）。
+- **多会话同时回答**：学根能同时答几个会话，最多 4 个（`MAX_STREAMING`，`apps/desktop/src/agent/pool.ts:8`）；切走不打断、不弹框，正在答的会话在侧栏亮呼吸点（`apps/desktop/src/renderer/core/chat/use-busy-sessions.ts`）。开满 4 个还发，会提示「已有 4 个会话在回答，等一个答完再发。」（`apps/desktop/src/agent/index.ts:173-181`）。
 - **页签快捷键失效**：⌃Tab / ⌘0 还绑在旧的页签视图上，但侧栏模式收到的 `tabs` 恒为 `null`，按了不会有反应（`apps/desktop/src/renderer/skins/bear/shell.tsx:170`、`apps/desktop/src/renderer/skins/bear/use-tab-shortcuts.ts:12`）。⌘1–⌘5 仍是「课程与计划」抽屉里五个工具的快捷键（`shell.tsx:152-166`）。
 
 **背后是谁**：侧栏 [bear/sidebar.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar.tsx)、[bear/sidebar-folders.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-folders.tsx)、[bear/sidebar-tiles.tsx](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/skins/bear/sidebar-tiles.tsx)；分组与排序 [core/nav/folders.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/folders.ts)；文案 [core/nav/strings.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/strings.ts)。
@@ -45,7 +45,7 @@ order: 100
 
 **在哪、怎么用**：侧栏最上面的「总控」，或会话列表里 tag 为「总控」的行。标题是「总控 · {周期}」（`strings.control.title`）。
 **会发生什么**：一天一个总控会话。第二天再进来时，昨天那个不再当今天的用，而是新开一个，并把脚本整理的「昨天的交接」（改了计划、还欠着的、你说过的偏好）作为第一段前言放进对话（`apps/desktop/src/renderer/core/board/use-control-session.ts:100-157`、`apps/desktop/src/renderer/core/board/use-handoff.ts`、`strings.control.handoffPrompt`）。旧的按日期归到「往日总控」，点进去还能翻。
-**规则与限制**：记着的今天总控文件打不开时（例如开了总控还没说话就重启，文件还没落盘），新开的会话就当今天的总控记下，不会落到「自由提问」、计划本 / 书房也不会一直「正在读…」（`use-control-session.ts:153,182` `rememberOpenedControl`；#500）。学习日从凌晨 4 点算，熬夜的会话仍算前一天（`apps/desktop/src/renderer/core/board/control-day.ts:9,16-19`）；交接稿只在超过 600 字时截断（`control-day.ts:50-63`）。
+**规则与限制**：第一次打开学根时接最近的会话；同一次打开期间后台自己断了或点「重新启动」回到刚才那个会话，没说过话、文件还没落盘也按原路径接着开（`main/agent-process.ts`、`agent/start-session.ts`）。记着的今天总控文件打不开时（例如开了总控还没说话就重启，文件还没落盘），新开的会话就当今天的总控记下，不会落到「自由提问」、计划本 / 书房也不会一直「正在读…」（`use-control-session.ts:153,182` `rememberOpenedControl`；#500）。学习日从凌晨 4 点算，熬夜的会话仍算前一天（`apps/desktop/src/renderer/core/board/control-day.ts:9,16-19`）；交接稿只在超过 600 字时截断（`control-day.ts:50-63`）。
 
 **背后是谁**：[core/board/use-control-session.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-control-session.ts)、[core/board/control-day.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/control-day.ts)、[core/board/use-handoff.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/board/use-handoff.ts)；分组见 [core/nav/folders.ts](https://github.com/GongJiYang/xuegen/blob/desktop/apps/desktop/src/renderer/core/nav/folders.ts:193-196)。
 **相关**：[侧栏找会话](#侧栏找会话) · [功能清单的「会话与标签页」一组](/FEATURES#会话与标签页) · [架构图](https://gongjiyang.github.io/xuegen/graph/)

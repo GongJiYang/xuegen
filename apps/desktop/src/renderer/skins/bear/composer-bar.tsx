@@ -32,12 +32,11 @@ export function ComposerBar({
         className="bear-cplus bear-btn bear-btn-icon bear-btn--md"
         aria-label={composerStrings.commands}
         title="/"
-        disabled={disabled}
         onClick={onOpenCommands}
       >
         ＋
       </button>
-      {shownActions.length > 0 && <LessonChips actions={shownActions} streaming={streaming} />}
+      {shownActions.length > 0 && <LessonChips actions={shownActions} streaming={streaming} disabled={disabled} />}
       <span className="bear-cbar-sp" aria-hidden="true" />
       <ModelChip />
       {showStop ? (

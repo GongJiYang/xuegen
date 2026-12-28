@@ -66,6 +66,14 @@ describe("sessionState", () => {
     expect(sessionState({ ...base, session: session({ model: undefined }) }).model).toBeNull();
   });
 
+  it("turns Pi's unknown placeholder model into null", () => {
+    const state = sessionState({
+      ...base,
+      session: session({ model: { provider: "unknown", id: "unknown", name: "unknown" } }),
+    });
+    expect(state.model).toBeNull();
+  });
+
   it("activeSnapshot reads the active entry or falls back to an empty state", () => {
     const active = { session: session(), role: { kind: "free" } as const, mapperState: { queuedFollowUps: 3 } };
     expect(activeSnapshot(active, "/work").sessionId).toBe("S1");

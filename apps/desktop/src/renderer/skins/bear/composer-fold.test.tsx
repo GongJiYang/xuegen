@@ -120,7 +120,7 @@ function view({
       </div>
       <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), sessionId }}>
         <ComposerModelContext.Provider
-          value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn() }}
+          value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn(), menuRequest: 0, requestMenu: vi.fn() }}
         >
           <Composer {...baseProps(props)} />
         </ComposerModelContext.Provider>
@@ -161,7 +161,7 @@ describe("Bear composer folding in lesson canvas", () => {
     const plain = render(
       <AskContext.Provider value={{ messages: [], answer: vi.fn(), send: vi.fn() }}>
         <ComposerModelContext.Provider
-          value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn() }}
+          value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn(), menuRequest: 0, requestMenu: vi.fn() }}
         >
           <Composer {...baseProps()} />
         </ComposerModelContext.Provider>

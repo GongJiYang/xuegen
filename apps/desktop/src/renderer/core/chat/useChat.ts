@@ -11,9 +11,10 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AgentToHostMessage, ChatMessage, SessionRole } from "@shared/protocol.js";
-import { chatReducer, initialChatState, isThinking } from "./chat-reducer.js";
+import { chatReducer, initialChatState, isThinking, reduceAgentEvent } from "./chat-reducer.js";
 import { splitActionMarker } from "./action-marker.js";
 import { composeOutgoing } from "./compose-outgoing.js";
+import { sessionFileChanged } from "./session-change.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
@@ -95,6 +96,8 @@ export function useChat(
   // still be holding a snapshot the agent has since replaced. A request whose
   // id no longer matches is dropped by the agent with an error.
   const sessionIdRef = useRef<string | undefined>(undefined);
+  const liveStateRef = useRef(initialChatState);
+  const disabledRef = useRef(isComposerDisabled(initialChatState));
 
   /**
    * Withdraw the messages still waiting in Pi's queue and give their words back.
@@ -131,6 +134,9 @@ export function useChat(
 
   useEffect(() => {
     const unsubscribe = client.subscribe((event: AgentToHostMessage) => {
+      const nextState = reduceAgentEvent(liveStateRef.current, event);
+      liveStateRef.current = nextState;
+      disabledRef.current = isComposerDisabled(nextState);
       dispatch({ kind: "agent-event", event });
       if (event.type === "retracted") {
         const { action, body } = readUserMessage(event.text);
@@ -147,7 +153,15 @@ export function useChat(
         // targets the session it names (the agent drops a stale id).
         sessionIdRef.current = event.state.sessionId ?? undefined;
         if (event.type === "ready") switchingRef.current = false;
-        if (!switchingRef.current) openedFileRef.current = event.state.sessionFile;
+        if (!switchingRef.current) {
+          const previousFile = openedFileRef.current;
+          openedFileRef.current = event.state.sessionFile;
+          if (sessionFileChanged(previousFile, event.state.sessionFile)) {
+            prefaceRef.current = null;
+            setPrefaceState(null);
+            onceNoteRef.current = null;
+          }
+        }
       }
       if (event.type === "session-opened") {
         switchingRef.current = false;
@@ -183,7 +197,7 @@ export function useChat(
 
   const send = useCallback((text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || disabledRef.current) return;
     // The user's own words, not the wire text: `stop` hands this back to the
     // composer, which must not show the style prefix or a refresh note.
     // Text the UI sends for the user (开课 and other marked actions) is not theirs to edit.
@@ -208,7 +222,7 @@ export function useChat(
   // puts it back.
   const sendCommand = useCallback((text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || disabledRef.current) return;
     if (streamingRef.current) queuedSentRef.current = [...queuedSentRef.current, null];
     const pre = prefaceRef.current;
     if (pre !== null) setPreface(null);
@@ -221,7 +235,7 @@ export function useChat(
 
   const sendPreface = useCallback(() => {
     const pre = prefaceRef.current;
-    if (pre === null) return;
+    if (pre === null || disabledRef.current) return;
     // Clear first so `send` does not prepend the preface a second time.
     setPreface(null);
     send(pre);
@@ -274,8 +288,8 @@ export function useChat(
       client.send({ type: "set-thinking-level", level });
     }
   }, []);
-  const dismissNotice = useCallback((index: number) => {
-    dispatch({ kind: "dismiss-error", index });
+  const dismissNotice = useCallback(() => {
+    dispatch({ kind: "dismiss-notice" });
   }, []);
 
   return useMemo(() => {
@@ -283,6 +297,7 @@ export function useChat(
     const lastMessage = state.messages.at(-1);
     const lastUser = [...state.messages].reverse().find((message) => message.role === "user");
     const retry = (): void => {
+      if (disabledRef.current) return;
       if (streamingRef.current) return;
       if (!lastUser) return;
       const failedLast =

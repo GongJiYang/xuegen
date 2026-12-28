@@ -57,6 +57,7 @@ export function useReviews(
   sessionKey: string | null,
   sessionId: string | null,
   review = true,
+  canAsk = true,
 ): Reviews {
   const [state, setState] = useState<ReviewsState>(() => emptyState(sessionKey));
   const sessionRef = useRef(sessionKey);
@@ -225,7 +226,7 @@ export function useReviews(
 
   const fix = useCallback(
     (card: ArticleCard): void => {
-      if (ask === null) return;
+      if (!canAsk || ask === null) return;
       if (fixedRef.current.has(card.toolCallId)) return;
       const review = card.card.review ?? doneReview(activeResults.get(card.toolCallId));
       if (review === null || review.verdict !== "doubt" || review.issues.length === 0) return;
@@ -237,7 +238,7 @@ export function useReviews(
         }),
       );
     },
-    [activeResults, ask],
+    [activeResults, ask, canAsk],
   );
 
   const fixedCount = useCallback((): number => fixedRef.current.size, []);

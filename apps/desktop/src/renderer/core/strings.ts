@@ -64,7 +64,7 @@ export const strings = {
     /** Chat window title when no course session is active. */
     freeSession: "自由提问",
     empty: "开始学习：描述你想理解的主题，或继续最近一次会话。",
-    loginHint: "请先在终端运行 xuegen 并执行 /login。",
+    loginHint: "还没有能用的模型。",
     dismiss: "关闭",
     copy: "复制 Markdown",
     copied: "已复制",
@@ -85,6 +85,9 @@ export const strings = {
     /** One line standing for all of an answer's tool steps (click to show them). */
     toolSteps: (n: number): string => `学根做了 ${n} 步操作`,
     errorDetail: "详情",
+    fixKeys: "去改密钥",
+    changeModel: "换个模型",
+    copyError: "复制",
     retry: "重试",
     retryTitle: "重发上一条提问",
     answerAgain: "重新回答",
@@ -122,7 +125,7 @@ export const strings = {
   },
   input: {
     placeholder: "发消息…（Enter 发送，Shift+Enter 换行）",
-    placeholderDisabled: "暂无可用模型，请先在终端运行 xuegen 并执行 /login",
+    placeholderDisabled: "还没有能用的模型，先到「技能与设置」里填密钥",
     send: "发送",
     stop: "停止",
     stopTitle: "停止（保留已回答的部分）· Esc 撤回这次提问",
@@ -868,9 +871,9 @@ export const strings = {
   },
   notice: {
     agentStarting: "正在启动会话…",
-    agentRestarting: "会话中断，正在重启…",
+    agentRestarting: "学根断了一下，正在重启…",
     agentCrashed: "会话已中断。",
-    agentStopped: "会话已停止。",
+    agentStopped: "学根停了",
     skinFallback: "皮肤加载失败，已回退到 Bare。",
     unknownSkin: "未知皮肤，已回退到 Bare。",
     staleSession: (day: string, title: string): string => `这是 ${day} 的「${title}」会话。`,

@@ -46,7 +46,7 @@ export interface FoldController {
 const FOLD_INTERACTIVE =
   "button, a, input, textarea, select, label, [contenteditable], [role='menuitem'], [role='menu'], [role='dialog'], [role='button'], .bear-menu, .bear-slash";
 const FOLD_IGNORE =
-  ".bear-canvas-outline, .bear-canvas-tools, .bear-canvas-ending, .bear-canvas-ask, .bear-article-stack, .bear-canvas-page-title, .bear-canvas-float, .bear-canvas-sel-float, .bear-canvas-sel-tool, .bear-canvas-back, .bear-canvas-error, .bear-canvas-failure, .bear-canvas-toast";
+  ".bear-canvas-outline, .bear-canvas-tools, .bear-canvas-ending, .bear-canvas-ask, .bear-article-stack, .bear-canvas-page-title, .bear-canvas-float, .bear-canvas-sel-float, .bear-canvas-sel-tool, .bear-canvas-back, .bear-canvas-error, .bear-canvas-toast";
 const FOREIGN_EDITABLE =
   "input, textarea, select, [contenteditable], [role='dialog'], [role='menu'], [role='listbox'], .bear-menu, .bear-dlg, .bear-drawer, .bear-canvas-outline";
 

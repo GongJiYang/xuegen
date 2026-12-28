@@ -21,8 +21,7 @@ import type {
 } from "@shared/protocol.js";
 import { assertNever, withValidRetry } from "@shared/protocol.js";
 import { strings } from "../strings.js";
-import { MODEL_ERROR_SUMMARIES, translateModelError } from "./model-error.js";
-import { retryDisplayOf } from "./retry-state.js";
+import { errorKey, lastAnswerShows, troubleFor, visibleError } from "./state-trouble.js";
 
 export interface ChatState {
   messages: ChatMessage[];
@@ -33,6 +32,9 @@ export interface ChatState {
   agentStatus: AgentStatus;
   /** Errors the user should see: model errors, agent crashes, missing login. */
   errors: string[];
+  fatal: { error: string; gaveUp: boolean } | null;
+  swapped: boolean;
+  swappedSettled: boolean;
   ready: boolean;
   /** Skills the agent offers as `/skill:<name>` commands (already enabled-only). */
   commands: CommandInfo[];
@@ -51,6 +53,9 @@ export const initialChatState: ChatState = {
   session: null,
   agentStatus: "starting",
   errors: [],
+  fatal: null,
+  swapped: false,
+  swappedSettled: false,
   ready: false,
   commands: [],
   contextUsage: null,
@@ -61,7 +66,7 @@ export const initialChatState: ChatState = {
 /** Events the reducer accepts: agent messages plus local-only actions. */
 export type ChatAction =
   | { kind: "agent-event"; event: AgentToHostMessage }
-  | { kind: "dismiss-error"; index: number }
+  | { kind: "dismiss-notice" }
   | { kind: "clear-messages" };
 
 function applyCompaction(state: ChatState, event: CompactionPayload): ChatState {
@@ -81,13 +86,20 @@ function applyCompaction(state: ChatState, event: CompactionPayload): ChatState 
 }
 
 function applyModels(state: ChatState, payload: ModelListPayload): ChatState {
-  return { ...state, models: payload.models, modelsReason: payload.reason ?? null };
+  const next = { ...state, models: payload.models, modelsReason: payload.reason ?? null };
+  if (payload.swapped === true && !state.swappedSettled) return { ...next, swapped: true };
+  return next;
 }
 
-/** Same kind of model error (rate limit, balance…), or the same raw text when unrecognised. */
-function errorKey(error: string): string {
-  const { summary } = translateModelError(error);
-  return summary === MODEL_ERROR_SUMMARIES.generic ? error.trim() : summary;
+function withSession(state: ChatState, session: SessionStatePayload): ChatState {
+  const before = state.session?.model ?? null;
+  const after = session.model;
+  const changed =
+    state.swapped &&
+    before !== null &&
+    (after === null || before.provider !== after.provider || before.id !== after.id);
+  if (!changed) return { ...state, session };
+  return { ...state, session, swapped: false, swappedSettled: true };
 }
 
 /** Add an error; a repeat of one already shown replaces it, so each shows once (with the latest detail). */
@@ -101,13 +113,6 @@ function withoutError(state: ChatState, error: string | undefined): ChatState {
   if (error === undefined) return state;
   const key = errorKey(error);
   return { ...state, errors: state.errors.filter((entry) => errorKey(entry) !== key) };
-}
-
-/** Whether the last assistant message already shows this error (same kind) in its status line. */
-function lastAnswerShows(state: ChatState, error: string): boolean {
-  const last = [...state.messages].reverse().find((message) => message.role === "assistant");
-  if (last?.errorMessage === undefined || retryDisplayOf(last).kind !== "error") return false;
-  return errorKey(last.errorMessage) === errorKey(error);
 }
 
 function upsertMessage(state: ChatState, message: ChatMessage): ChatState {
@@ -144,13 +149,15 @@ function applyToolCall(state: ChatState, messageId: string, call: ToolCallView):
 /** Fold one agent event into the chat state. */
 export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): ChatState {
   switch (event.type) {
-    case "ready":
-      return applyModels(
-        { ...state, session: event.state, ready: true, agentStatus: "ready" },
-        event.models,
+    case "ready": {
+      const next = withSession(
+        { ...state, ready: true, agentStatus: "ready", fatal: null },
+        event.state,
       );
+      return applyModels(next, event.models);
+    }
     case "state":
-      return { ...state, session: event.state };
+      return withSession(state, event.state);
     case "models":
       return applyModels(state, event.models);
     case "history":
@@ -197,13 +204,17 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "compaction":
       return applyCompaction(state, event);
     case "agent-status":
+      if (event.status === "starting") {
+        if (state.agentStatus === "restarting" && state.fatal === null) return state;
+        return { ...state, agentStatus: event.status, fatal: null };
+      }
       return { ...state, agentStatus: event.status };
     case "error":
-      // Already shown at the end of the last answer: no second copy in the banner.
+      if (state.models.length === 0) return state;
       if (lastAnswerShows(state, event.error)) return state;
       return appendError(state, event.error);
     case "fatal":
-      return appendError(state, event.error);
+      return { ...state, fatal: { error: event.error, gaveUp: event.gaveUp === true } };
     case "models-changed":
     case "session-opened":
       // The new session's transcript arrives as its own `history` event;
@@ -240,8 +251,21 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   switch (action.kind) {
     case "agent-event":
       return reduceAgentEvent(state, action.event);
-    case "dismiss-error":
-      return { ...state, errors: state.errors.filter((_, position) => position !== action.index) };
+    case "dismiss-notice": {
+      const trouble = troubleFor(state);
+      if (trouble?.buttons?.some((button) => button.kind === "dismiss") !== true) return state;
+      if (state.swapped) return { ...state, swapped: false, swappedSettled: true };
+      const error = visibleError(state);
+      if (error === null) return state;
+      let index = -1;
+      for (let position = state.errors.length - 1; position >= 0; position -= 1) {
+        if (state.errors[position] === error) {
+          index = position;
+          break;
+        }
+      }
+      return { ...state, errors: state.errors.filter((_, position) => position !== index) };
+    }
     case "clear-messages":
       return { ...state, messages: [], systemNotes: [] };
     default:

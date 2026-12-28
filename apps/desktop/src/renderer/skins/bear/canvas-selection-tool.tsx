@@ -6,6 +6,7 @@ import type { ArticleState } from "../../core/lesson-article/use-article.js";
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { makeCanvasNote } from "../../core/lesson-canvas/new-note.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 interface CardSelection {
   cardId: string;
@@ -69,6 +70,7 @@ export function CanvasSelectionTool({
   const [selection, setSelection] = useState<CardSelection | null>(null);
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState("");
+  const disabled = useAskDisabled();
 
   useEffect(() => {
     const element = viewportRef.current;
@@ -127,7 +129,7 @@ export function CanvasSelectionTool({
 
   const submitAsk = (): void => {
     const trimmed = question.trim();
-    if (trimmed === "") return;
+    if (disabled || trimmed === "") return;
     const text = `「${selection.quote}」${trimmed}`;
     close();
     article.asks.ask(selection.card, selection.paragraph, text);
@@ -162,7 +164,12 @@ export function CanvasSelectionTool({
           <button type="button" className="bear-float-btn" onClick={createNote}>
             {canvasStrings.selNote}
           </button>
-          <button type="button" className="bear-float-btn" onClick={() => setAsking(true)}>
+          <button
+            type="button"
+            className="bear-float-btn"
+            disabled={disabled}
+            onClick={() => setAsking(true)}
+          >
             {canvasStrings.selAsk}
           </button>
         </>

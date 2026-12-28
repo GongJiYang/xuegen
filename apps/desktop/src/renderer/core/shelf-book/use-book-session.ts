@@ -169,6 +169,7 @@ export function useBookSession(input: BookSessionInput): BookSession {
 
   const openWith = useCallback(
     (slug: string, short: string, message: string) => {
+      if (controller.disabled) return;
       rememberShort(slug, short);
       // `message` already carries its own marker (陪读 / 写要点); no `bookStrings.ask` wrapper.
       openBook(slug, short, () => controller.sendCommand(message));

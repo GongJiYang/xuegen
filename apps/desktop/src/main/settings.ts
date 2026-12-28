@@ -17,6 +17,15 @@ import {
 import { resolveHome } from "../agent/environment.js";
 import { todayOverride } from "./today.js";
 
+export type SettingsRequest = { action: "get" } | { action: "set"; patch: Partial<DesktopSettings> };
+
+export function isSettingsRequest(value: unknown): value is SettingsRequest {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (record.action === "get") return true;
+  return record.action === "set" && typeof record.patch === "object" && record.patch !== null;
+}
+
 /** Absolute path to the settings file inside the shared Xuegen home. */
 export function settingsPath(): string {
   return join(resolveHome(), "desktop.json");

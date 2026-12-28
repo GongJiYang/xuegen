@@ -58,6 +58,7 @@ function fakeController(overrides: Partial<ChatController> = {}) {
     messages: [],
     sendCommand: vi.fn(),
     send: vi.fn(),
+    disabled: false,
     openSession: vi.fn((file: string | null) =>
       Promise.resolve(file === null ? "/sessions/new-domain.jsonl" : file),
     ),
@@ -290,5 +291,24 @@ describe("useDomainSession — 打开领域会话", () => {
     (controller as unknown as { sessionFile: string }).sessionFile = "/sessions/discrete.jsonl";
     view.rerender(<Harness controller={controller} sessionGroups={groups} />);
     expect(captured?.current).toBeNull();
+  });
+});
+
+describe("useDomainSession — disabled", () => {
+  it("does not switch or send when opening with a question while disabled", () => {
+    const controller = fakeController({ disabled: true });
+    render(<Harness controller={controller} sessionGroups={[group(TODAY, [])]} />);
+    act(() => captured?.open("ctm", "计算思维", "闭包是什么"));
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.send).not.toHaveBeenCalled();
+  });
+
+  it("still opens a domain session without a question while disabled", async () => {
+    const controller = fakeController({ disabled: true });
+    render(<Harness controller={controller} sessionGroups={[group(TODAY, [])]} />);
+    act(() => captured?.open("ctm", "计算思维"));
+    await act(async () => {});
+    expect(controller.openSession).toHaveBeenCalledWith(null, { kind: "domain", subject: "ctm" });
+    expect(controller.send).not.toHaveBeenCalled();
   });
 });

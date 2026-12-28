@@ -73,4 +73,35 @@ describe("Bear Thread — 学习设定接到 useArticle", () => {
     expect(h.requestLessonCall).toHaveBeenCalledTimes(1);
     expect(h.requestLessonCall.mock.calls[0]?.[0]).toEqual({ kind: "review", toolCallId: "t1" });
   });
+
+  it("没有模型时不自动预写下一张，恢复后补发一次", () => {
+    const send = vi.fn();
+    function Scene({ noModels }: { noModels: boolean }) {
+      return (
+        <LearningContext.Provider value={{ settings: {}, set: vi.fn(), clear: vi.fn() }}>
+          <AskContext.Provider value={{ messages: [], answer: vi.fn(), send }}>
+            <Thread
+              termReader={null}
+              header={null}
+              older={null}
+              messages={messagesOf()}
+              thinking={false}
+              noModels={noModels}
+              modelsReason={null}
+              intro={null}
+              systemNotes={[]}
+              activity={null}
+              pin={null}
+              renderMessage={() => null}
+            />
+          </AskContext.Provider>
+        </LearningContext.Provider>
+      );
+    }
+    const { rerender } = render(<Scene noModels />);
+    expect(send).not.toHaveBeenCalled();
+    rerender(<Scene noModels={false} />);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+  });
 });

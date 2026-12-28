@@ -80,6 +80,39 @@ function ActionsHarness() {
   return null;
 }
 
+function readyEvent(): AgentToHostMessage {
+  const model = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek V4" };
+  return {
+    type: "ready",
+    state: {
+      cwd: "/tmp",
+      model,
+      sessionFile: null,
+      sessionId: null,
+      streaming: false,
+      queuedFollowUps: 0,
+      thinkingLevel: null,
+      thinkingLevels: [],
+      role: { kind: "free" },
+    },
+    models: { models: [model] },
+  };
+}
+
+function renderReady(): void {
+  let listener: ((event: AgentToHostMessage) => void) | null = null;
+  vi.spyOn(client, "subscribe").mockImplementation((next) => {
+    listener = next;
+    return () => {
+      listener = null;
+    };
+  });
+  render(<ActionsHarness />);
+  act(() => {
+    listener?.(readyEvent());
+  });
+}
+
 describe("useChat sends the user's words", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -87,7 +120,7 @@ describe("useChat sends the user's words", () => {
 
   it("sends an ordinary message exactly as typed, with no style prefix", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.send("继续");
     });
@@ -96,7 +129,7 @@ describe("useChat sends the user's words", () => {
 
   it("sends a command prompt with no style prefix", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.sendCommand("把这次学到的内容起草成卡片");
     });
@@ -105,7 +138,7 @@ describe("useChat sends the user's words", () => {
 
   it("prepends the refresh note until it is cleared", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setRefreshNote("[N]");
       captured?.send("hi");
@@ -121,7 +154,7 @@ describe("useChat sends the user's words", () => {
 
   it("a once note rides only the next prompt, instead of the refresh note, and survives the refresh note being reset", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setOnceNote("[撤销]");
       captured?.setRefreshNote(null);
@@ -138,7 +171,7 @@ describe("useChat sends the user's words", () => {
 
   it("drops a once note when the user switches to another session", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setOnceNote("[撤销]");
     });
@@ -153,7 +186,7 @@ describe("useChat sends the user's words", () => {
 
   it("drops a once note on a fresh or a continued session", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setOnceNote("[撤销]");
       captured?.newSession();
@@ -270,6 +303,9 @@ describe("useChat stop hands back only queued messages", () => {
       };
     });
     render(<ActionsHarness />);
+    act(() => {
+      listener?.(readyEvent());
+    });
     const capturedController = captured;
     if (!capturedController) throw new Error("controller not captured");
     return { controller: () => capturedController, emit: (event) => listener?.(event), sent };
@@ -462,6 +498,9 @@ describe("useChat retract", () => {
       };
     });
     render(<ActionsHarness />);
+    act(() => {
+      listener?.(readyEvent());
+    });
     return {
       controller: () => {
         if (!captured) throw new Error("controller not captured");
@@ -602,6 +641,9 @@ describe("useChat preface", () => {
       };
     });
     render(<ActionsHarness />);
+    act(() => {
+      listener?.(readyEvent());
+    });
     return {
       emit: (event) => {
         listener?.(event);
@@ -617,7 +659,7 @@ describe("useChat preface", () => {
 
   it("attaches a staged preface to the next send and clears it", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setPreface(preface);
     });
@@ -635,7 +677,7 @@ describe("useChat preface", () => {
 
   it("sendPreface sends only the staged preface", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setPreface(preface);
       captured?.sendPreface();
@@ -762,7 +804,7 @@ describe("useChat keeps /skill at the front of the wire text", () => {
 
   it("puts a once note after the command, not in front of it", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setOnceNote(strings.chat.undoneNote);
       captured?.sendCommand("/skill:cycle-plan 给出今天的简报");
@@ -777,7 +819,7 @@ describe("useChat keeps /skill at the front of the wire text", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
     const handoff = withActionMarker("（以下是脚本整理的昨天交接）", "handoff");
     const brief = withActionMarker("/skill:cycle-plan 给出今天的简报", "brief");
-    render(<ActionsHarness />);
+    renderReady();
     act(() => {
       captured?.setPreface(handoff);
       captured?.sendCommand(brief);
@@ -810,7 +852,7 @@ describe("useChat sends the viewed lesson card", () => {
 
   it("carries cardN while viewing section 1, and moving later leaves the sent one unchanged", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     const first = publishAskedCardN(1);
     act(() => captured?.send("为什么？"));
     expect(sentPrompt(send)).toEqual({ type: "prompt", text: "为什么？", cardN: 1 });
@@ -824,7 +866,7 @@ describe("useChat sends the viewed lesson card", () => {
 
   it("does not carry cardN for 下一张, marked messages, or commands", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     const published = publishAskedCardN(1);
     act(() => captured?.send(articleStrings.nextPrompt));
     expect(sentPrompt(send)).not.toHaveProperty("cardN");
@@ -837,7 +879,7 @@ describe("useChat sends the viewed lesson card", () => {
 
   it("does not carry cardN when no lesson card is being viewed", () => {
     const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
-    render(<ActionsHarness />);
+    renderReady();
     act(() => captured?.send("为什么？"));
     expect(sentPrompt(send)).not.toHaveProperty("cardN");
   });
@@ -846,6 +888,9 @@ describe("useChat sends the viewed lesson card", () => {
     const bridge = stubBridge();
     const send = vi.mocked(client.send);
     render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
     send.mockClear();
     act(() => {
       bridge.emit({
@@ -905,6 +950,9 @@ describe("useChat retry after a failed answer", () => {
     const bridge = stubBridge();
     const send = vi.mocked(client.send);
     render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
     send.mockClear();
     act(() => {
       bridge.emit({
@@ -928,6 +976,9 @@ describe("useChat retry after a failed answer", () => {
     const bridge = stubBridge();
     const send = vi.mocked(client.send);
     render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
     send.mockClear();
     act(() => {
       bridge.emit({
@@ -947,6 +998,9 @@ describe("useChat retry after a failed answer", () => {
     const bridge = stubBridge();
     const send = vi.mocked(client.send);
     render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
     send.mockClear();
     act(() => {
       bridge.emit({
@@ -969,6 +1023,7 @@ describe("useChat retry after a failed answer", () => {
     const send = vi.mocked(client.send);
     render(<ActionsHarness />);
     act(() => {
+      bridge.emit(readyEvent());
       bridge.emit(sessionState(true));
       bridge.emit({
         type: "history",
@@ -981,5 +1036,116 @@ describe("useChat retry after a failed answer", () => {
     send.mockClear();
     act(() => captured?.retry());
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("useChat cannot send while disabled", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function lastPrompt(send: ReturnType<typeof vi.spyOn>): Extract<HostToAgentMessage, { type: "prompt" }> {
+    const messages = send.mock.calls
+      .map(([message]) => message as HostToAgentMessage)
+      .filter((message): message is Extract<HostToAgentMessage, { type: "prompt" }> => message.type === "prompt");
+    const last = messages.at(-1);
+    if (!last) throw new Error("no prompt sent");
+    return last;
+  }
+
+  it("does not send or consume the preface and notes until ready with a model", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" });
+    act(() => {
+      captured?.setPreface(preface);
+      captured?.setOnceNote("[撤销]");
+      captured?.setRefreshNote("[N]");
+    });
+    send.mockClear();
+    act(() => {
+      captured?.send("你好");
+      captured?.sendCommand("命令");
+      captured?.sendPreface();
+      captured?.answerAsk({ label: "A", value: "A" } as never);
+      captured?.retry();
+    });
+    expect(send.mock.calls.filter(([message]) => message.type === "prompt")).toHaveLength(0);
+    expect(captured?.preface).toBe(preface);
+
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      captured?.send("你好");
+    });
+    const first = lastPrompt(send);
+    expect(first.text).toContain(preface);
+    expect(first.text).toContain("[撤销]");
+    expect(first.text).toContain("你好");
+    expect(captured?.preface).toBeNull();
+
+    act(() => {
+      captured?.send("再问");
+    });
+    const second = lastPrompt(send);
+    expect(second.text).toContain("[N] 再问");
+    expect(second.text).not.toContain("[撤销]");
+  });
+
+  it("blocks again while restarting or fatally stopped, and sends again after ready", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      bridge.emit({ type: "agent-status", status: "restarting" });
+      captured?.send("重启中");
+      bridge.emit({ type: "fatal", error: "boom" });
+      captured?.sendCommand("停了");
+    });
+    expect(send.mock.calls.filter(([message]) => message.type === "prompt")).toHaveLength(0);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      captured?.send("好了");
+    });
+    expect(lastPrompt(send).text).toBe("好了");
+  });
+
+  it("does not retry while disabled, and retries once ready with a model", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    act(() => {
+      bridge.emit({
+        type: "history",
+        messages: [
+          { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [] },
+          { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+        ],
+      });
+    });
+    send.mockClear();
+    act(() => {
+      captured?.retry();
+    });
+    expect(send.mock.calls.filter(([message]) => message.type === "prompt")).toHaveLength(0);
+
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      captured?.retry();
+    });
+    expect(lastPrompt(send).text).toBe("为什么？");
   });
 });
