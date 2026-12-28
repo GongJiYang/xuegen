@@ -32,10 +32,6 @@ export interface HistoryReplay {
 
 /**
  * One restored message, plus the failure text it ended with.
- *
- * The failure is kept beside the message rather than inside it: only a failure
- * that a later answer recovered from is shown, so an old session with an
- * unanswered failure reads exactly as it did before.
  */
 interface RestoredEntry {
   message: ChatMessage;
@@ -223,19 +219,6 @@ function restOfTurn(restored: readonly RestoredEntry[], index: number): readonly
   return userAt === -1 ? following : following.slice(0, userAt);
 }
 
-/**
- * The transcript to show, plus where each restored entry landed in it.
- *
- * A failed answer that a normal answer followed (same turn) was retried
- * automatically: the session file keeps the failed attempt, which Pi omits from
- * the model's context. Only the round's *first* failure stays, marked
- * `"recovered"` with the number of failed attempts, and it reads as one soft line
- * instead of an error block under the real answer; the later failures of the
- * same round are dropped. Everything else keeps its old behaviour: entries
- * without text or tool calls are dropped (a tool-only message stays, so its
- * steps still count), and a failure no retry recovered from still shows nothing
- * in history.
- */
 function buildTranscript(
   restored: readonly RestoredEntry[],
   answering = false,
