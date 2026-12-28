@@ -406,6 +406,7 @@ export interface ComposerProps {
   streaming: boolean;
   disabled: boolean;
   onSend(text: string): void;
+  onRetry?: () => void;
   /**
    * Stop the running answer.
    *

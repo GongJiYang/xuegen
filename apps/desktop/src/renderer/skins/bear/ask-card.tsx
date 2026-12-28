@@ -8,6 +8,7 @@
 import { useState, type CSSProperties, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { askStrings } from "../../core/chat/ask-strings.js";
 import type { AskCardSlot } from "../../core/chat/ask-context.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 export function AskCard({
   slot,
@@ -23,6 +24,7 @@ export function AskCard({
   style?: CSSProperties;
 }): ReactElement {
   const [own, setOwn] = useState("");
+  const disabled = useAskDisabled();
   const { card, onPick, onSend } = slot;
 
   if (card.state === "answered") {
@@ -47,7 +49,7 @@ export function AskCard({
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const text = own.trim();
-    if (text === "") return;
+    if (text === "" || disabled) return;
     setOwn("");
     onSend(text);
   };
@@ -71,7 +73,7 @@ export function AskCard({
           type="button"
           className="bear-ask-opt bear-card bear-card--sm bear-card--pick"
           data-rec={option.recommended === true ? "" : undefined}
-          disabled={locked}
+          disabled={locked || disabled}
           onClick={() => onPick(option)}
         >
           <span className="bear-ask-k">{index + 1}</span>

@@ -1,16 +1,5 @@
-import { useContext } from "react";
 import type { JSX } from "react";
-import {
-  modelErrorActions,
-  modelErrorKind,
-  translateModelError,
-  type ModelErrorAction,
-} from "../../core/chat/model-error.js";
-import { useSourceName } from "../../core/keys/use-source-name.js";
-import { strings } from "../../core/strings.js";
-import { ComposerModelContext } from "./composer-model.js";
-import { ShellNavContext } from "./tiles-context.js";
-import { TroubleLine } from "./trouble-line.js";
+import { ModelErrorStatus } from "./model-error-status.js";
 
 export interface AnswerStatusProps {
   raw: string;
@@ -27,98 +16,13 @@ export function AnswerStatus({
   onRetract,
   provider,
 }: AnswerStatusProps): JSX.Element {
-  const nav = useContext(ShellNavContext);
-  const model = useContext(ComposerModelContext);
-  const source = useSourceName(provider);
-  const kind = modelErrorKind(raw);
-  const { summary, detail } = translateModelError(raw, source);
-
-  if (kind === "aborted") {
-    return (
-      <div
-        className="bear-answer-status"
-        data-kind="stopped"
-        data-has-text={hasText ? "" : undefined}
-        role="status"
-      >
-        <p className="bear-answer-status-row">
-          <span className="bear-answer-status-mark" aria-hidden="true">
-            ■
-          </span>
-          <span>{summary}</span>
-          <span className="bear-answer-status-sep bear-answer-status-act" aria-hidden="true">
-            ·
-          </span>
-          <button
-            type="button"
-            className="bear-link bear-link--md bear-answer-status-link bear-answer-status-act"
-            title={strings.chat.retryTitle}
-            onClick={onRetry}
-          >
-            {strings.chat.answerAgain}
-          </button>
-          {onRetract && (
-            <>
-              <span className="bear-answer-status-sep bear-answer-status-act" aria-hidden="true">
-                ·
-              </span>
-              <button
-                type="button"
-                className="bear-link bear-link--md bear-answer-status-link bear-answer-status-act"
-                title={strings.chat.retractTitle}
-                onClick={onRetract}
-              >
-                {strings.chat.retract}
-              </button>
-            </>
-          )}
-          <span className="bear-answer-status-sep bear-answer-status-act" aria-hidden="true">
-            ·
-          </span>
-          <span className="bear-answer-status-act">{strings.chat.askOn}</span>
-        </p>
-      </div>
-    );
-  }
-
-  const actions = modelErrorActions(kind).filter((action) => {
-    if (action === "keys") return nav?.openKeys !== undefined;
-    if (action === "model") return model !== null;
-    return true;
-  });
-  const labelOf = (action: ModelErrorAction): string => {
-    if (action === "keys") return strings.chat.fixKeys;
-    if (action === "model") return strings.chat.changeModel;
-    return strings.chat.retry;
-  };
-  const run = (action: ModelErrorAction): void => {
-    if (action === "keys") nav?.openKeys?.(provider);
-    else if (action === "model") model?.requestMenu();
-    else onRetry();
-  };
-
   return (
-    <TroubleLine
-      tone="error"
-      mark="!"
-      text={summary}
-      detail={detail}
-      className="bear-answer-status"
-      dataKind="error"
-      dataHasText={hasText}
-      actionsClassName="bear-answer-status-actions bear-answer-status-act"
-      linkClassName="bear-answer-status-link"
-      actions={actions.map((action) => (
-        <button
-          key={action}
-          type="button"
-          className="bear-link bear-link--md bear-answer-status-link"
-          title={action === "retry" ? strings.chat.retryTitle : undefined}
-          onClick={() => run(action)}
-        >
-          {labelOf(action)}
-        </button>
-      ))}
+    <ModelErrorStatus
+      raw={raw}
+      hasText={hasText}
+      onRetry={onRetry}
+      onRetract={onRetract}
+      provider={provider}
     />
   );
 }

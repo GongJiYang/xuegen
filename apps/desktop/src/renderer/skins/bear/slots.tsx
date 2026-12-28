@@ -58,6 +58,7 @@ import type { TermClick } from "../../core/lesson-canvas/use-term-to-stack.js";
 import { CanvasView } from "./canvas-view.js";
 import { InlineText } from "./inline-text.js";
 import { plainMath } from "@shared/math-text.js";
+import { AskDisabledContext } from "../../core/lesson-canvas/ask-availability.js";
 
 /**
  * The expandable "详情" holding an error's raw text.
@@ -77,6 +78,7 @@ export function ErrorDetail({ raw }: { raw: string }) {
 export function Thread({
   messages,
   thinking,
+  noModels,
   renderMessage,
   intro,
   systemNotes,
@@ -119,6 +121,7 @@ export function Thread({
   const article = useArticle(messages, {
     prefetch: mode === "canvas" && learningValue(learning, "ahead"),
     review: learningValue(learning, "review"),
+    canAsk: !noModels,
   });
   const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(() => new Set());
   const [studyHidden, setStudyHidden] = useState(readHidden);
@@ -140,10 +143,17 @@ export function Thread({
   const drafts = todayCard !== null ? feed?.drafts : undefined;
   const planDrafts = todayCard !== null ? feed?.planDrafts : undefined;
 
-  if (feed && todayCard === null) return <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />;
+  if (feed && todayCard === null) {
+    return (
+      <AskDisabledContext.Provider value={noModels}>
+        <ControlFeed feed={feed} older={older} renderMessage={renderMessage} />
+      </AskDisabledContext.Provider>
+    );
+  }
   const showStudy = todayCard === null && (subject !== null || book != null || pin !== null || (answerPanel ?? null) !== null);
 
   return (
+    <AskDisabledContext.Provider value={noModels}>
     <div className={`bear-thread-wrap${showStudy && !studyHidden ? " has-study" : ""}`}>
       <div className="bear-pane bear-body" ref={paneRef} role="log">
         {header}
@@ -221,6 +231,7 @@ export function Thread({
         />
       )}
     </div>
+    </AskDisabledContext.Provider>
   );
 }
 

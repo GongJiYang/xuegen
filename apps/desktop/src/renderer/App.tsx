@@ -316,7 +316,7 @@ export function App() {
         />
         <Composer
           streaming={controller.streaming} disabled={controller.disabled}
-          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop} onRetract={controller.retract}
+          onSend={bookSession.current ? bookSession.send : domainSession.send} onStop={controller.stop} onRetract={controller.retract} onRetry={controller.retry}
           restoreDraft={bookSession.panel.draft ?? controller.retractedDraft}
           onRestoreDraftTaken={bookSession.takeDraft}
           commandsOpen={slash.open}

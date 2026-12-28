@@ -11,6 +11,7 @@ import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews
 import type { CanvasAction } from "../../core/lesson-canvas/state.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
 import { CanvasSelectionTool } from "./canvas-selection-tool.js";
+import { AskDisabledContext } from "../../core/lesson-canvas/ask-availability.js";
 
 afterEach(() => {
   cleanup();
@@ -91,27 +92,29 @@ function articleOf(): ArticleState {
   };
 }
 
-function setup(notes: readonly CanvasNote[] = [], article = articleOf()) {
+function setup(notes: readonly CanvasNote[] = [], article = articleOf(), disabled = false) {
   const dispatch = vi.fn();
   const onNewNote = vi.fn();
   function Harness() {
     const ref = useRef<HTMLDivElement | null>(null);
     return (
-      <div className="bear-canvas" ref={ref}>
-        <div className="bear-node" data-kind="card" data-node="card:1">
-          <header className="bear-node-head">卡头文字</header>
-          <div className="bear-node-p" data-para="1">
-            {article.view?.cards[0]?.card.paragraphs[1] ?? ""}
+      <AskDisabledContext.Provider value={disabled}>
+        <div className="bear-canvas" ref={ref}>
+          <div className="bear-node" data-kind="card" data-node="card:1">
+            <header className="bear-node-head">卡头文字</header>
+            <div className="bear-node-p" data-para="1">
+              {article.view?.cards[0]?.card.paragraphs[1] ?? ""}
+            </div>
           </div>
+          <CanvasSelectionTool
+            article={article}
+            notes={notes}
+            viewportRef={ref}
+            dispatch={dispatch}
+            onNewNote={onNewNote}
+          />
         </div>
-        <CanvasSelectionTool
-          article={article}
-          notes={notes}
-          viewportRef={ref}
-          dispatch={dispatch}
-          onNewNote={onNewNote}
-        />
-      </div>
+      </AskDisabledContext.Provider>
     );
   }
   const view = render(<Harness />);
@@ -231,6 +234,17 @@ describe("CanvasSelectionTool", () => {
     expect(article.asks.ask).not.toHaveBeenCalled();
     expect(screen.getByPlaceholderText(canvasStrings.selAskPlaceholder)).not.toBeNull();
     fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByPlaceholderText(canvasStrings.selAskPlaceholder)).toBeNull();
+  });
+
+  it("问不了时提问这句变灰，点了不出输入框", async () => {
+    const { canvas } = setup([], articleOf(), true);
+    const para = canvas.querySelector<HTMLElement>('[data-para="1"]')!;
+    selectText(textNodeOf(para), 0, 3);
+    await fireSelectionMouseUp(canvas);
+    const ask = screen.getByRole<HTMLButtonElement>("button", { name: canvasStrings.selAsk });
+    expect(ask.disabled).toBe(true);
+    fireEvent.click(ask);
     expect(screen.queryByPlaceholderText(canvasStrings.selAskPlaceholder)).toBeNull();
   });
 

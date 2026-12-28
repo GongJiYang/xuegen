@@ -6,6 +6,7 @@ export interface TroubleLineProps {
   tone: "error" | "info";
   mark: "!" | "·" | "spin";
   text: string;
+  title?: string | undefined;
   subtext?: string | undefined;
   detail?: string | null | undefined;
   actions?: ReactNode;
@@ -20,6 +21,7 @@ export function TroubleLine({
   tone,
   mark,
   text,
+  title,
   subtext,
   detail,
   actions,
@@ -53,7 +55,7 @@ export function TroubleLine({
           <span className="bear-trouble-mark" aria-hidden="true">
             {mark === "spin" ? <span className="bear-spin" /> : mark}
           </span>
-          <span>
+          <span title={title}>
             {text}
             {subtext !== undefined && <span className="bear-trouble-why">{subtext}</span>}
           </span>

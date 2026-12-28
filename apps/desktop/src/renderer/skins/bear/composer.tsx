@@ -18,7 +18,7 @@ import { SlashMenu } from "./slash-menu.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 import { ComposerBar } from "./composer-bar.js";
-import { ComposerTrouble } from "./composer-trouble.js";
+import { ComposerFoldedNotice, useComposerNotice } from "./composer-notice.js";
 import { ComposerFold, ComposerNoteRow, useComposerAutoGrow, useComposerFold } from "./composer-fold.js";
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
@@ -34,7 +34,7 @@ export function Composer({
   streaming,
   disabled,
   onSend,
-  onStop, onRetract,
+  onStop, onRetract, onRetry,
   restoreDraft,
   onRestoreDraftTaken,
   commandsOpen,
@@ -73,6 +73,7 @@ export function Composer({
     waiting,
     fieldRef,
   });
+  const notice = useComposerNotice(foldEnabled, foldEnabled && !expanded, expand, onRetry, onRetract);
 
   // Focus the field whenever core asks (「我来回答」 on an 「检查理解」 box). The
   // counter changes on every request, so a repeat request still focuses.
@@ -215,11 +216,12 @@ export function Composer({
 
   const folded = foldEnabled && !expanded;
   if (folded && viewOnly && !streaming) {
-    return compactDialog != null ? <CompactDialog view={compactDialog} /> : null;
+    return <ComposerFoldedNotice notice={notice} dialog={compactDialog} />;
   }
 
   return (
     <div className="bear-composer" data-folded={folded ? "" : undefined} ref={rootRef}>
+      {notice}
       {folded ? (
         <ComposerFold streaming={streaming} onExpand={expand} onStop={() => stopAndRestore()} />
       ) : (
@@ -243,7 +245,6 @@ export function Composer({
               {unknownCommand ? strings.commands.unknown : lessonError}
             </div>
           )}
-          <ComposerTrouble />
           <div className="bear-ccard">
         {composerNote !== null && (
           <ComposerNoteRow note={composerNote} waiting={waiting} hasText={hasText} onFold={() => fold()} />

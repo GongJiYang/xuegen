@@ -1030,3 +1030,37 @@ describe("useArticle — 历史重建、换课与撤回下一张 (#647)", () => 
     expect(send).toHaveBeenCalledWith("下一张");
   });
 });
+
+describe("useArticle — 问不了时不发下一张，好了恢复", () => {
+  it("canAsk 为 false 时自动预写不发，恢复后发一次", () => {
+    const send = vi.fn();
+    const { rerender } = renderHook(
+      ({ canAsk }: { canAsk: boolean }) =>
+        useArticle(messagesOf(1), { prefetch: true, review: false, canAsk }),
+      { initialProps: { canAsk: false }, wrapper: makeWrapper(send) },
+    );
+    expect(send).not.toHaveBeenCalled();
+    rerender({ canAsk: false });
+    expect(send).not.toHaveBeenCalled();
+    rerender({ canAsk: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+  });
+
+  it("canAsk 为 false 时 next 不发也不停在正在写，恢复后能点", () => {
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ canAsk }: { canAsk: boolean }) =>
+        useArticle(messagesOf(1), { prefetch: false, review: false, canAsk }),
+      { initialProps: { canAsk: false }, wrapper: makeWrapper(send) },
+    );
+    act(() => result.current.next());
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.writing).toBe(false);
+    rerender({ canAsk: true });
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+    expect(result.current.writing).toBe(true);
+  });
+});

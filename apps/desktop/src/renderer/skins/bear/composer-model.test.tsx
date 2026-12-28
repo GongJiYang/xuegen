@@ -1,6 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { KeysOverview, SourceRow } from "@shared/model-sources.js";
 import type { ModelInfo } from "@shared/protocol.js";
@@ -139,8 +139,27 @@ describe("ModelChip", () => {
     expect(await screen.findByRole("menu")).toBeTruthy();
   });
 
-  it("does not open on mount when menuRequest is already 1", () => {
-    renderChip(baseModel({ menuRequest: 1 }));
+  it("opens on mount for an unprocessed menuRequest, marks it handled on close, and does not reopen after remount", async () => {
+    function StatefulChip({ initialHandled }: { initialHandled: number }) {
+      const [handled, setHandled] = useState(initialHandled);
+      const model = baseModel({
+        menuRequest: 1,
+        handledMenuRequest: handled,
+        onMenuRequestHandled: (request) => setHandled((previous) => Math.max(previous, request)),
+      });
+      return (
+        <ComposerModelContext.Provider value={model}>
+          <ModelChip />
+        </ComposerModelContext.Provider>
+      );
+    }
+    const first = render(<StatefulChip initialHandled={0} />);
+    expect(await screen.findByRole("menu")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    first.unmount();
+    render(<StatefulChip initialHandled={1} />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByRole("menu")).toBeNull();
   });
 

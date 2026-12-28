@@ -57,7 +57,7 @@ export function useCanvasBarPublisher({
     const data = fitDataRef.current;
     fitCanvas(liveRef.current, viewportRef, data.nodes, data.positions, data.sizes);
   }, [viewportRef]);
-  const canGenerate = !article.writing && !held;
+  const canGenerate = !article.writing && !held && article.canAsk !== false;
   const scale = live.committed.scale;
   useEffect(() => {
     if (!active) return;

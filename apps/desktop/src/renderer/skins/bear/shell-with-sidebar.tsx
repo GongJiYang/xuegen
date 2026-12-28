@@ -33,6 +33,7 @@ import { useCanvases } from "../../core/canvas/use-canvases.js";
 import { ShellCanvasToast, useShellCanvas, useSidebarDataKeeper } from "./shell-with-sidebar-canvas.js";
 import type { StudyTabRequest, StudyTabSwitch } from "./study-slot.js";
 import { courseSlugOf, PAGE_TITLES } from "./shell-page-titles.js";
+import { useComposerMenuRequest } from "./use-composer-menu-request.js";
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
 export function ShellWithSidebar(props: ShellProps): ReactElement {
@@ -46,8 +47,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
-  const [menuRequest, setMenuRequest] = useState(0);
-  const requestMenu = useCallback(() => setMenuRequest((count) => count + 1), []);
+  const { menuRequest, requestMenu, handledMenuRequest, onMenuRequestHandled } = useComposerMenuRequest();
   const { keysFocus, keysFocusSource, keysFocusHandled, openKeys, markKeysFocusHandled } = useKeysFocus(props.onOpenTool);
   const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
@@ -93,8 +93,9 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const openTool = props.onOpenTool;
   const model = useMemo(() => ({
     models: props.models, current: props.currentModel, onSelect: props.onSelectModel,
-    onManage: () => openTool("skills"), menuRequest, requestMenu,
-  }), [props.models, props.currentModel, props.onSelectModel, openTool, menuRequest, requestMenu]);
+    onManage: () => openTool("skills"), menuRequest, requestMenu, handledMenuRequest,
+    onMenuRequestHandled,
+  }), [props.models, props.currentModel, props.onSelectModel, openTool, menuRequest, requestMenu, handledMenuRequest, onMenuRequestHandled]);
   const pickSession = props.sessions.onPick;
   const tabsOnPick = props.tabs?.onPick;
   const goPage = useCallback(

@@ -6,6 +6,7 @@ import type { AskCardSlot } from "../../core/chat/ask-context.js";
 import type { AskOption } from "../../../shared/ask.js";
 import type { AskCard as AskCardData } from "../../core/chat/ask.js";
 import { askStrings } from "../../core/chat/ask-strings.js";
+import { AskDisabledContext } from "../../core/lesson-canvas/ask-availability.js";
 
 afterEach(cleanup);
 
@@ -76,6 +77,23 @@ describe("AskCard waiting", () => {
     render(<AskCard slot={slot({ toolCallId: "t1", view, state: "waiting", answer: null }, { onSend })} />);
     const input = screen.getByPlaceholderText(askStrings.ownPlaceholder);
     await userEvent.type(input, "   {Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("问不了时选项和输入框都发不出去", async () => {
+    const onPick = vi.fn();
+    const onSend = vi.fn();
+    render(
+      <AskDisabledContext.Provider value={true}>
+        <AskCard slot={slot({ toolCallId: "t1", view, state: "waiting", answer: null }, { onPick, onSend })} />
+      </AskDisabledContext.Provider>,
+    );
+    const options = [...document.querySelectorAll<HTMLButtonElement>(".bear-ask-opt")];
+    expect(options.every((option) => option.disabled)).toBe(true);
+    await userEvent.click(options[0] as HTMLButtonElement);
+    expect(onPick).not.toHaveBeenCalled();
+    const input = screen.getByPlaceholderText(askStrings.ownPlaceholder);
+    await userEvent.type(input, "换个时间{Enter}");
     expect(onSend).not.toHaveBeenCalled();
   });
 });

@@ -18,6 +18,7 @@ import { strings } from "../../core/strings.js";
 import { compactStrings } from "../../core/course-compact/strings.js";
 import { CanvasEndBarContext, CanvasEndContext } from "./canvas-end-context.js";
 import { EndCardContent } from "./end-card-content.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 function statusText(
   phase: "working" | "waiting" | "failed" | "done",
@@ -54,6 +55,7 @@ function completedAnswerRounds(messages: readonly ChatMessage[], index: number):
 export function EndCard({ message, body }: { message: ChatMessage; body: string }): ReactElement {
   const scope = useContext(AskContext);
   const article = useContext(ArticleContext);
+  const disabled = useAskDisabled();
   const nextLesson = useContext(NextLessonContext);
   const canvasRender = useContext(CanvasEndContext);
   const endBar = useContext(CanvasEndBarContext);
@@ -99,13 +101,17 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
     wasAsking.current = asking;
   }, [inBar, barSetOpen, asking]);
   const goAhead = (): void => {
-    if (aheadLock.current || aheadLesson === null || scope === null) return;
+    if (disabled || aheadLock.current || aheadLesson === null || scope === null) return;
     aheadLock.current = true;
     setAheadSent(true);
     scope.send(aheadText(aheadLesson.id));
   };
-  const undo = (): void => scope?.send(withActionMarker(strings.lesson.undoClosePrompt, "undo-close"));
+  const undo = (): void => {
+    if (disabled) return;
+    scope?.send(withActionMarker(strings.lesson.undoClosePrompt, "undo-close"));
+  };
   const sendFeedback = (nextAmount: string | null, nextLevel: string | null): void => {
+    if (disabled) return;
     setAmount(nextAmount);
     setLevel(nextLevel);
     if (nextAmount === null || nextLevel === null || article === null || scope === null) return;
@@ -149,14 +155,14 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
           >
             {statusText(view.phase, summary)}
           </span>
-          <button type="button" className="bear-btn bear-btn-ghost" onClick={undo}>
+          <button type="button" className="bear-btn bear-btn-ghost" disabled={disabled} onClick={undo}>
             {endStrings.undo}
           </button>
           {!open && aheadLesson !== null && (
             <button
               type="button"
               className="bear-btn bear-btn-primary bear-end-ahead"
-              disabled={aheadSent}
+              disabled={aheadSent || disabled}
               onClick={goAhead}
             >
               {compactStrings.ahead(aheadLesson.id)}
@@ -196,7 +202,7 @@ export function EndCard({ message, body }: { message: ChatMessage; body: string 
       <header>
         <b>{endStrings.title(view.lesson)}</b>
         <span className="bear-ri-grow" />
-        <button type="button" className="bear-btn bear-btn-ghost" onClick={undo}>
+        <button type="button" className="bear-btn bear-btn-ghost" disabled={disabled} onClick={undo}>
           {endStrings.undo}
         </button>
       </header>

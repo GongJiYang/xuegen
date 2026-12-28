@@ -56,6 +56,7 @@ function stripLocal(ask: LocalAsk): ParagraphAsk {
 export function useLessonAsks(
   sessionKey: string | null,
   sessionId: string | null,
+  canAsk = true,
 ): LessonAsks {
   const [state, setState] = useState<AsksState>(() => ({ key: sessionKey, list: [] }));
   const inFlight = useRef(new Set<string>());
@@ -126,7 +127,7 @@ export function useLessonAsks(
   const ask = useCallback(
     (card: ArticleCard, paragraph: number, question: string) => {
       const text = question.trim();
-      if (text === "" || busy(card, paragraph)) return;
+      if (!canAsk || text === "" || busy(card, paragraph)) return;
       const key = `${sessionKey ?? ""}:${card.toolCallId}:${paragraph}`;
       if (inFlight.current.has(key)) return;
       inFlight.current.add(key);
@@ -176,7 +177,7 @@ export function useLessonAsks(
           inFlight.current.delete(key);
         });
     },
-    [busy, sessionId, sessionKey, updateIfActive, write],
+    [busy, canAsk, sessionId, sessionKey, updateIfActive, write],
   );
 
   return useMemo(() => ({ notesOf, ask, busy }), [ask, busy, notesOf]);

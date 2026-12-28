@@ -194,7 +194,7 @@ describe("chatReducer agent events", () => {
   it("重启途中收到 fatal 显示停了，重启中下一次 crashed 仍算重启中", () => {
     const restarting = reduce(READY, { type: "agent-status", status: "restarting" });
     const starting = reduce(restarting, { type: "agent-status", status: "starting" });
-    const fatal = reduce(starting, { type: "fatal", error: "boom", gaveUp: false });
+    const fatal = reduce(starting, { type: "fatal", error: "boom" });
     expect(troubleFor(fatal)?.text).toBe(troubleStrings.stopped);
     const crashed = reduce(restarting, { type: "agent-status", status: "crashed" });
     expect(troubleFor(crashed)?.text).toBe(troubleStrings.restarting);

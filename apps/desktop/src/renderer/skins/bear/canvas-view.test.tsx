@@ -5,7 +5,7 @@ import type { ChatMessage, ToolCallView } from "@shared/protocol.js";
 import type { LessonCardView } from "@shared/lesson-card.js";
 import { emptyCanvasState, type CanvasState } from "@shared/lesson-canvas.js";
 import { articleView, type ArticleCard } from "../../core/lesson-article/cards.js";
-import type { ArticleLayout } from "../../core/lesson-article/layout.js";
+import { articleLayout, type ArticleLayout } from "../../core/lesson-article/layout.js";
 import type { ParagraphAsk } from "../../core/lesson-article/use-lesson-asks.js";
 import type { LessonAsks } from "../../core/lesson-article/use-lesson-asks.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
@@ -17,6 +17,7 @@ import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
 import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
+import { articleStrings } from "../../core/lesson-article/strings.js";
 import { clearComposerNote, publishComposerNote, useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { useCanvasBar } from "../../core/lesson-canvas/canvas-bar.js";
 import { AskContext, type AskScopeValue } from "../../core/chat/ask-context.js";
@@ -530,7 +531,7 @@ describe("CanvasView", () => {
     expect(close).toHaveBeenCalledWith(1);
   });
 
-  it("有 failure 与 ending 时调用 renderMessage", () => {
+  it("有 failure 与 ending 时只在画布画下课，failure 交给输入框那条提示", () => {
     const failure = failureMessage();
     const ending: ChatMessage = {
       id: "u9",
@@ -542,9 +543,9 @@ describe("CanvasView", () => {
     const layout: ArticleLayout = { opening: [], notes: [], failure, ending };
     const renderMessage = vi.fn((message: ChatMessage) => <p>{message.id}</p>);
     const { container } = renderCanvas(articleOf([1], 1, { layout }), renderMessage);
-    expect(renderMessage).toHaveBeenCalledWith(failure, false);
     expect(renderMessage).toHaveBeenCalledWith(ending, false);
-    expect(container.querySelector(".bear-canvas-failure")?.textContent).toBe("a9");
+    expect(renderMessage).not.toHaveBeenCalledWith(failure, false);
+    expect(container.querySelector(".bear-canvas-failure")).toBeNull();
     expect(container.textContent).toContain("u9");
   });
 
@@ -3141,5 +3142,61 @@ describe("CanvasView 会话键先看会话编号 (#647)", () => {
     expect(storeKey()).toBe(first[0]?.id ?? null);
     rerender(askView(first.map((message) => ({ ...message, id: "a1-next" })), null));
     expect(storeKey()).toBe("a1-next");
+  });
+});
+
+describe("CanvasView 出错提示与提问卡 (#658)", () => {
+  function failureScene(
+    messages: ChatMessage[],
+    layout: ArticleLayout,
+    props: Partial<ComposerProps> = {},
+  ) {
+    const article = articleOf([1], 1, { layout });
+    return (
+      <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn() }}>
+        <div className="bear-column">
+          <CanvasView article={article} renderMessage={() => null} />
+          <Composer {...composerProps(props)} />
+        </div>
+      </AskContext.Provider>
+    );
+  }
+
+  function questionMessages(errorMessage: string, extra: Partial<ChatMessage> = {}) {
+    const failure: ChatMessage = {
+      id: "a9",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [],
+      errorMessage,
+      ...extra,
+    };
+    const messages: ChatMessage[] = [
+      ...messagesOf(cardView(1)),
+      { id: "u1", role: "user", markdown: "为什么要分层？", streaming: false, toolCalls: [] },
+      failure,
+    ];
+    return { messages, layout: articleLayout(messages, articleStrings.nextPrompt) };
+  }
+
+  it("提问失败：全画布只有一条提示，写「…」没答出来加摘要，提问卡写「还没有回答」，左下角没有旧的框", async () => {
+    const { messages, layout } = questionMessages("fetch failed");
+    const { container } = render(failureScene(messages, layout));
+    expect(await screen.findByText("「为什么要分层？」没答出来：和模型的连接断了")).toBeTruthy();
+    expect(container.querySelectorAll(".bear-canvas-notice")).toHaveLength(1);
+    expect(container.querySelector(".bear-canvas-failure")).toBeNull();
+    fireEvent.click(container.querySelector<HTMLButtonElement>(".bear-node-h-mark")!);
+    expect(container.querySelector(".bear-article-note-wait")?.textContent).toBe("还没有回答");
+  });
+
+  it("自动重试中：提问卡仍写「在回答…」", async () => {
+    const { messages, layout } = questionMessages("terminated", {
+      retry: { attempt: 1, maxAttempts: 3 },
+    });
+    const { container } = render(failureScene(messages, layout));
+    fireEvent.click(container.querySelector<HTMLButtonElement>(".bear-node-h-mark")!);
+    expect(container.querySelector(".bear-article-note-wait")?.textContent).toBe("在回答…");
+    expect(await screen.findByText(strings.chat.retrying(1, 3))).toBeTruthy();
   });
 });

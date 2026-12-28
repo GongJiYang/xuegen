@@ -1,25 +1,48 @@
 import { useContext, useRef, useState, type ReactElement } from "react";
 import type { NoticeButton } from "../contract.js";
 import * as client from "../../core/client.js";
-import { ComposerNoticeContext } from "./bear-notices.js";
+import { ComposerNoticeContext, type ComposerNotice } from "./bear-notices.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { ShellNavContext } from "./tiles-context.js";
 import { TroubleLine } from "./trouble-line.js";
 
+function noticeKeyOf(notice: ComposerNotice["notice"]): string {
+  return `${notice.text}-${notice.subtext ?? ""}-${notice.detail ?? ""}`;
+}
+
+export function ComposerNoticeCard({
+  item,
+  className,
+}: {
+  item: ComposerNotice;
+  className?: string | undefined;
+}): ReactElement | null {
+  return (
+    <ComposerTroubleNotice
+      key={noticeKeyOf(item.notice)}
+      item={item}
+      className={className}
+    />
+  );
+}
+
 export function ComposerTrouble(): ReactElement | null {
   const item = useContext(ComposerNoticeContext);
   if (item === null) return null;
-  const noticeKey = `${item.notice.text}-${item.notice.subtext ?? ""}-${item.notice.detail ?? ""}`;
-  return <ComposerTroubleNotice key={noticeKey} />;
+  return <ComposerNoticeCard item={item} />;
 }
 
-function ComposerTroubleNotice(): ReactElement | null {
-  const item = useContext(ComposerNoticeContext);
+function ComposerTroubleNotice({
+  item,
+  className,
+}: {
+  item: ComposerNotice;
+  className?: string | undefined;
+}): ReactElement | null {
   const nav = useContext(ShellNavContext);
   const model = useContext(ComposerModelContext);
   const [restarting, setRestarting] = useState(false);
   const restartLock = useRef(false);
-  if (item === null) return null;
   const { notice, index, onDismissNotice } = item;
   const restart = async (): Promise<void> => {
     if (restartLock.current) return;
@@ -66,9 +89,9 @@ function ComposerTroubleNotice(): ReactElement | null {
     ),
   );
   return (
-    <div className="bear-composer-trouble bear-card bear-card--sm">
+    <div className={`bear-composer-trouble bear-card bear-card--sm${className === undefined ? "" : ` ${className}`}`}>
       <TroubleLine
-        key={`${notice.text}-${notice.subtext ?? ""}-${notice.detail ?? ""}`}
+        key={noticeKeyOf(notice)}
         tone={notice.tone}
         mark={notice.busy === true ? "spin" : notice.tone === "error" ? "!" : "·"}
         text={notice.text}

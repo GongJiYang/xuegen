@@ -31,6 +31,8 @@ export interface ComposerModel {
   onManage?: () => void;
   menuRequest: number;
   requestMenu(): void;
+  handledMenuRequest?: number;
+  onMenuRequestHandled?(request: number): void;
 }
 
 export const ComposerModelContext = createContext<ComposerModel | null>(null);
@@ -47,12 +49,21 @@ function Check({ on }: { on: boolean }) {
 export function ModelChip(): ReactElement | null {
   const model = useContext(ComposerModelContext);
   const request = model?.menuRequest ?? 0;
-  const [open, setOpen] = useState(false);
-  const [seenRequest, setSeenRequest] = useState(request);
-  if (request !== seenRequest) {
-    setSeenRequest(request);
-    if (request > seenRequest) setOpen(true);
-  }
+  const [openLocal, setOpenLocal] = useState(false);
+  const [handledLocal, setHandledLocal] = useState(0);
+  const handled = Math.max(model?.handledMenuRequest ?? 0, handledLocal);
+  const pending = request > handled;
+  const open = openLocal || pending;
+  const onOpenChange = (next: boolean): void => {
+    if (next) {
+      setOpenLocal(true);
+      return;
+    }
+    setOpenLocal(false);
+    if (!pending) return;
+    setHandledLocal((previous) => (request > previous ? request : previous));
+    model?.onMenuRequestHandled?.(request);
+  };
   const [sources, setSources] = useState<KeysOverview | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -72,7 +83,7 @@ export function ModelChip(): ReactElement | null {
   const groups = groupModels(models, current, sourceLabels(sources), unreachableIds(sources));
   const showHeadings = groups.length > 1 || groups.some((group) => group.down);
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         className="bear-cchip bear-cmodel"
         title={current?.name ?? strings.topBar.modelTitle}
