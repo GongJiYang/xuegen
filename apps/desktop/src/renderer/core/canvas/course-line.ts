@@ -145,7 +145,11 @@ function activeCoursesOf(
 }
 
 function defaultCourseOf(courses: readonly ActiveCourse[]): ActiveCourse {
-  return courses.find((course) => course.today.todayLesson !== null) ?? courses[0]!;
+  return (
+    courses.find((course) => course.today.todayLesson !== null) ??
+    courses.find((course) => course.today.defaultLesson !== null) ??
+    courses[0]!
+  );
 }
 
 function chosenCourseOf(

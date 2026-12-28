@@ -317,3 +317,27 @@ describe("courseLineOf：过滤、菜单和其他编号", () => {
     expect(courseLineStrings.markTodo).toBe("○");
   });
 });
+
+describe("courseLineOf：第一门学完了", () => {
+  const first = outlineCourse("first", "第一门", [outlineLesson("D1", "2026-12-01", { done: true })]);
+  const second = outlineCourse("second", "第二门", [outlineLesson("L03", "2027-01-05")]);
+  const open = todayLesson("L03", "2027-01-05");
+  const finished = todayCourse("first", "第一门");
+
+  it("今天都没课时，默认显示还没学完的那门", () => {
+    const line = courseLineOf(
+      outlineOf([first, second]),
+      [finished, todayCourse("second", "第二门", { nextLesson: open, defaultLesson: open })],
+      TODAY,
+    );
+    expect(line?.course.slug).toBe("second");
+    expect(line?.status).toBe("next");
+    expect(line?.lesson?.id).toBe("L03");
+  });
+
+  it("两门都学完才写学完了", () => {
+    const line = courseLineOf(outlineOf([first, second]), [finished, todayCourse("second", "第二门")], TODAY);
+    expect(line?.course.slug).toBe("first");
+    expect(line?.status).toBe("all-done");
+  });
+});
