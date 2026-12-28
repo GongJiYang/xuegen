@@ -59,12 +59,12 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
     try {
       text = readFileSync(file, "utf8");
     } catch {
-      entries.push({ id, title: "", subject: null, updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, created: "", updated: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const parsed = parseCanvasDoc(text);
     if (!parsed.ok) {
-      entries.push({ id, title: "", subject: null, updated: mtimeIso, nodes: 0, broken: true });
+      entries.push({ id, title: "", subject: null, created: "", updated: mtimeIso, nodes: 0, broken: true });
       continue;
     }
     const updated = parsed.doc.xuegen.updated === "" ? mtimeIso : parsed.doc.xuegen.updated;
@@ -72,8 +72,10 @@ function scanCanvasDir(dir: string): CanvasListItem[] {
       id,
       title: parsed.doc.xuegen.title,
       subject: parsed.doc.xuegen.subject,
+      created: parsed.doc.xuegen.created,
       updated,
       nodes: parsed.doc.nodes.length,
+      ...(parsed.doc.xuegen.home === true ? { home: true as const } : {}),
     });
   }
   return entries.sort((a, b) => {
@@ -135,7 +137,7 @@ export function readCanvas(vault: string, id: string): CanvasDoc {
 
 export function createCanvas(
   vault: string,
-  input: { title: string; subject: string | null; today: string; now: string },
+  input: { title: string; subject: string | null; today: string; now: string; home?: true },
   home: string,
 ): { id: string; doc: CanvasDoc } {
   if (!isRealDay(input.today)) throw new Error("画布日期不合法。");
@@ -151,6 +153,7 @@ export function createCanvas(
       withLock(dir, id, () => {
         if (existsSync(target)) throw new Error("__exists");
         const doc = emptyCanvasDoc({ title: input.title, subject: input.subject, now: input.now });
+        if (input.home === true) doc.xuegen.home = true;
         writeAtomic(dir, target, serializeCanvasDoc(doc));
         created = doc;
       });

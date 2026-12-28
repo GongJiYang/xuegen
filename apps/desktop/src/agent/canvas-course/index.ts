@@ -1,4 +1,5 @@
-export { fromCourse, fromCoursePreview, type CourseCanvasDeps, type CourseRunInput } from "./run.js";
+export { fromCourse, fromCoursePreview, openSubject, type CourseCanvasDeps, type CourseRunInput, type OpenSubjectInput } from "./run.js";
+export { findHomeCanvas } from "./home.js";
 export { courseCanvasDeps, backupCanvasFile } from "./io.js";
 export { layoutCourseCards } from "./layout.js";
 export { groupCourseCards, selectCourseCards, vaultRelativePath } from "./select.js";

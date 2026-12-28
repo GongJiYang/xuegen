@@ -14,10 +14,14 @@ afterEach(cleanup);
 function Harness({
   initial = {},
   autoLink = true,
+  subject = null,
+  home = false,
   onApply,
 }: {
   initial?: CanvasPluginChoices;
   autoLink?: boolean;
+  subject?: string | null;
+  home?: boolean;
   onApply?: (patch: CanvasPatch) => void;
 }): React.ReactElement {
   const [plugins, setPlugins] = useState<CanvasPluginChoices>(initial);
@@ -35,10 +39,12 @@ function Harness({
   };
   const wrap = (children: ReactNode): ReactNode => (
     <LearningProvider settings={autoLink ? {} : { autoLink: false }} update={() => undefined}>
-      <CanvasPluginsProvider plugins={plugins}>{children}</CanvasPluginsProvider>
+      <CanvasPluginsProvider plugins={plugins} home={home}>
+        {children}
+      </CanvasPluginsProvider>
     </LearningProvider>
   );
-  return <>{wrap(<CanvasPluginsMenu choices={plugins} apply={apply} />)}</>;
+  return <>{wrap(<CanvasPluginsMenu choices={plugins} subject={subject} apply={apply} />)}</>;
 }
 
 describe("CanvasPluginsMenu", () => {
@@ -61,6 +67,40 @@ describe("CanvasPluginsMenu", () => {
     expect(screen.getByRole("button", { name: pluginsStrings.onlyCanvas })).toBeTruthy();
     const restore = screen.getByRole("button", { name: pluginsStrings.restoreDefault }) as HTMLButtonElement;
     expect(restore.disabled).toBe(true);
+  });
+
+  it("有科目的画布列出课程进度，没科目的不列", async () => {
+    const first = render(<Harness subject="discrete-math" home />);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    expect(screen.getAllByRole("switch").map((item) => item.getAttribute("aria-label"))).toEqual([
+      "课程进度",
+      "讲课",
+      "提问",
+      "自动连线",
+      "找资料",
+    ]);
+    expect(screen.getByRole("switch", { name: "课程进度" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("顶上一行：下一节是哪节，点了就学")).toBeTruthy();
+    first.unmount();
+    render(<Harness subject={null} home />);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    expect(screen.getAllByRole("switch").map((item) => item.getAttribute("aria-label"))).toEqual([
+      "讲课",
+      "提问",
+      "自动连线",
+      "找资料",
+    ]);
+    expect(screen.queryByRole("switch", { name: "课程进度" })).toBeNull();
+  });
+
+  it("科目画布恢复默认后课程进度又是开", async () => {
+    const onApply = vi.fn();
+    render(<Harness subject="discrete-math" home initial={{ course: false }} onApply={onApply} />);
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    expect(screen.getByRole("switch", { name: "课程进度" }).getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.restoreDefault }));
+    expect(onApply).toHaveBeenLastCalledWith({ plugins: { course: null } });
+    expect(screen.getByRole("switch", { name: "课程进度" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("拨开关只发 plugins 补丁，面板不关也不弹提示，只变那一个", async () => {
@@ -114,19 +154,19 @@ describe("CanvasPluginsMenu", () => {
     expect(onApply).toHaveBeenLastCalledWith({ plugins: { link: true } });
   });
 
-  it("只用画布四个全关；恢复默认清掉自己的选择；没得变时禁用", async () => {
+  it("只用画布五个全关；恢复默认清掉自己的选择；没得变时禁用", async () => {
     const onApply = vi.fn();
     render(<Harness initial={{ teach: false, find: false }} onApply={onApply} />);
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.onlyCanvas }));
     expect(onApply).toHaveBeenLastCalledWith({
-      plugins: { teach: false, ask: false, link: false, find: false },
+      plugins: { course: false, teach: false, ask: false, link: false, find: false },
     });
     const onlyCanvas = screen.getByRole("button", { name: pluginsStrings.onlyCanvas }) as HTMLButtonElement;
     expect(onlyCanvas.disabled).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: pluginsStrings.restoreDefault }));
     expect(onApply).toHaveBeenLastCalledWith({
-      plugins: { teach: null, ask: null, link: null, find: null },
+      plugins: { course: null, teach: null, ask: null, link: null, find: null },
     });
   });
 

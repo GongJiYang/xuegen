@@ -64,6 +64,7 @@ export function CanvasPageOverlays({
   far,
   viewOnly = false,
   onToggleView,
+  hideTitle = false,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -112,6 +113,7 @@ export function CanvasPageOverlays({
   far: boolean;
   viewOnly?: boolean | undefined;
   onToggleView: () => void;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   const askOn = useCanvasPlugin("ask");
   useEffect(() => {
@@ -138,9 +140,11 @@ export function CanvasPageOverlays({
         setFileInput={material.setFileInput}
         onFileInputChange={material.onFileInputChange}
         plugins={doc.xuegen.plugins}
+        subject={doc.xuegen.subject}
         apply={store.apply}
         viewOnly={viewOnly}
         onToggleView={onToggleView}
+        hideTitle={hideTitle}
       />
       <CanvasPageLayers
         doc={doc}

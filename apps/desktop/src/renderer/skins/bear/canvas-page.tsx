@@ -4,8 +4,10 @@ import type { SessionGroup } from "../../core/board/session-list.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { useCanvasDoc } from "../../core/canvas/use-canvas-doc.js";
-import { CanvasPluginsProvider } from "../../core/canvas/plugins-context.js";
+import { CanvasPluginsProvider, useCanvasPlugin } from "../../core/canvas/plugins-context.js";
+import { useViewMode } from "../../core/canvas/view-mode.js";
 import { CanvasPageCanvas } from "./canvas-page-canvas.js";
+import { CanvasCourseLine } from "./canvas-course-line.js";
 import { CanvasPageError, CanvasPageNoCanvas } from "./canvas-page-parts.js";
 
 export interface CanvasPageProps {
@@ -20,6 +22,65 @@ export interface CanvasPageProps {
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
+  agentReady?: boolean | undefined;
+  hideTitle?: boolean | undefined;
+}
+
+function CanvasPageReady({
+  canvasId,
+  doc,
+  store,
+  autoFocusTitle,
+  onTitleFocusHandled,
+  rename,
+  fitAllRequest,
+  sessionGroups,
+  onOpenSession,
+  onStudyCourse,
+  agentReady,
+  hideTitle = false,
+}: {
+  canvasId: string;
+  doc: NonNullable<ReturnType<typeof useCanvasDoc>["doc"]>;
+  store: ReturnType<typeof useCanvasDoc>;
+  autoFocusTitle: boolean;
+  onTitleFocusHandled: () => void;
+  rename: (id: string, title: string) => Promise<boolean>;
+  fitAllRequest?: { id: string; nonce: number } | null | undefined;
+  sessionGroups?: readonly SessionGroup[] | undefined;
+  onOpenSession?: ((file: string) => void) | undefined;
+  onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
+  agentReady?: boolean | undefined;
+  hideTitle?: boolean | undefined;
+}): JSX.Element {
+  const viewOnly = useViewMode("page");
+  const courseOn = useCanvasPlugin("course");
+  const lineEnabled = courseOn && doc.xuegen.subject !== null && !viewOnly;
+  const [hasCourseLine, setHasCourseLine] = useState(lineEnabled);
+  return (
+    <>
+      <CanvasCourseLine
+        subject={doc.xuegen.subject}
+        onStudyCourse={onStudyCourse}
+        agentReady={agentReady}
+        onPresentChange={setHasCourseLine}
+      />
+      <CanvasPageCanvas
+        canvasId={canvasId}
+        doc={doc}
+        store={store}
+        autoFocusTitle={autoFocusTitle}
+        onTitleFocusHandled={onTitleFocusHandled}
+        rename={rename}
+        fitAllRequest={fitAllRequest}
+        sessionGroups={sessionGroups}
+        onOpenSession={onOpenSession}
+        hasCourseLine={hasCourseLine}
+        hideTitle={hideTitle}
+      />
+    </>
+  );
 }
 
 function CanvasPageBody({
@@ -30,6 +91,9 @@ function CanvasPageBody({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  onStudyCourse,
+  agentReady,
+  hideTitle = false,
 }: {
   canvasId: string;
   autoFocusTitle: boolean;
@@ -38,6 +102,9 @@ function CanvasPageBody({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
+  agentReady?: boolean | undefined;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   const store = useCanvasDoc(canvasId);
   const [showLoading, setShowLoading] = useState(false);
@@ -50,8 +117,8 @@ function CanvasPageBody({
 
   if (store.status === "ready" && store.doc !== null) {
     return (
-      <CanvasPluginsProvider plugins={store.doc.xuegen.plugins}>
-        <CanvasPageCanvas
+      <CanvasPluginsProvider plugins={store.doc.xuegen.plugins} home={store.doc.xuegen.home === true}>
+        <CanvasPageReady
           canvasId={canvasId}
           doc={store.doc}
           store={store}
@@ -61,6 +128,9 @@ function CanvasPageBody({
           fitAllRequest={fitAllRequest}
           sessionGroups={sessionGroups}
           onOpenSession={onOpenSession}
+          onStudyCourse={onStudyCourse}
+          agentReady={agentReady}
+          hideTitle={hideTitle}
         />
       </CanvasPluginsProvider>
     );
@@ -98,6 +168,9 @@ export function CanvasPage({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  onStudyCourse,
+  agentReady,
+  hideTitle = false,
 }: CanvasPageProps): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
@@ -149,6 +222,9 @@ export function CanvasPage({
           fitAllRequest={fitAllRequest}
           sessionGroups={sessionGroups}
           onOpenSession={onOpenSession}
+          onStudyCourse={onStudyCourse}
+          agentReady={agentReady}
+          hideTitle={hideTitle}
         />
       )}
     </div>

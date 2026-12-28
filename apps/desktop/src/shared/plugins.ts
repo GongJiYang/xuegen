@@ -1,5 +1,5 @@
 export type PluginSurface = "canvas";
-export type CanvasPluginId = "teach" | "ask" | "link" | "find";
+export type CanvasPluginId = "course" | "teach" | "ask" | "link" | "find";
 export interface PluginInfo {
   id: CanvasPluginId;
   surface: PluginSurface;
@@ -8,6 +8,13 @@ export interface PluginInfo {
   defaultOn: boolean;
 }
 export const PLUGINS: readonly PluginInfo[] = [
+  {
+    id: "course",
+    surface: "canvas",
+    name: "课程进度",
+    description: "顶上一行：下一节是哪节，点了就学",
+    defaultOn: false,
+  },
   {
     id: "teach",
     surface: "canvas",
@@ -39,21 +46,26 @@ export const PLUGINS: readonly PluginInfo[] = [
 ];
 export type CanvasPluginChoices = Readonly<Record<string, boolean>>;
 
-function pluginDefault(id: CanvasPluginId): boolean {
+function pluginDefault(id: CanvasPluginId, home: boolean): boolean {
+  if (id === "course") return home;
   const info = PLUGINS.find((item) => item.id === id);
   return info?.defaultOn ?? true;
 }
 
-export function canvasPluginOn(choices: CanvasPluginChoices | undefined, id: CanvasPluginId): boolean {
+export function canvasPluginOn(
+  choices: CanvasPluginChoices | undefined,
+  id: CanvasPluginId,
+  home = false,
+): boolean {
   if (choices !== undefined && Object.hasOwn(choices, id)) {
     const value = choices[id];
     if (typeof value === "boolean") return value;
   }
-  return pluginDefault(id);
+  return pluginDefault(id, home);
 }
 
 export function allCanvasPluginsOff(): Record<CanvasPluginId, boolean> {
-  return { teach: false, ask: false, link: false, find: false };
+  return { course: false, teach: false, ask: false, link: false, find: false };
 }
 
 export function clearCanvasPlugins(

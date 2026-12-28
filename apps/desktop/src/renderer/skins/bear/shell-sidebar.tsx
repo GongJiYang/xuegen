@@ -8,7 +8,7 @@ import type { NavPage } from "../../core/nav/use-nav-page.js";
 import { BearSidebar } from "./sidebar.js";
 import type { ShellCanvasSidebar } from "./shell-with-sidebar-canvas.js";
 
-export function ShellSidebar(props: {
+export interface ShellSidebarProps {
   view: SidebarView;
   page: NavPage;
   collapsed: boolean;
@@ -25,7 +25,9 @@ export function ShellSidebar(props: {
   subjectId: string | null;
   trashCount: number;
   canvas: ShellCanvasSidebar;
-}): ReactElement {
+}
+
+export function ShellSidebar(props: ShellSidebarProps): ReactElement {
   const { floating, collapse } = props;
   const dismiss = (): void => {
     if (floating) collapse();

@@ -32,6 +32,7 @@ describe("isDataRequest — canvas.*", () => {
       { setEdges: [{ id: "e", color: null }] },
       { removeEdges: ["e"] },
       { plugins: { teach: false, ask: null } },
+      { home: true },
     ];
     const valid: unknown[] = [
       { kind: "canvas.list" },
@@ -41,6 +42,7 @@ describe("isDataRequest — canvas.*", () => {
       { kind: "canvas.restore", id: "2026-12-22-01" },
       { kind: "canvas.create", title: "第一章", subject: null },
       { kind: "canvas.create", title: "第一章", subject: "discrete-math" },
+      { kind: "canvas.openSubject", subject: "discrete-math", today: "2026-12-22" },
       ...patches.map((patch) => ({ kind: "canvas.patch", id: "2026-12-22-01", patch })),
     ];
     for (const request of valid) {
@@ -123,6 +125,15 @@ describe("isDataRequest — canvas.*", () => {
       },
       { kind: "canvas.patch", id: "ok", patch: { plugins: "no" } },
       { kind: "canvas.patch", id: "ok", patch: { plugins: null } },
+      { kind: "canvas.patch", id: "ok", patch: { home: false } },
+      { kind: "canvas.patch", id: "ok", patch: { home: "true" } },
+      { kind: "canvas.patch", id: "ok", patch: { home: null } },
+      { kind: "canvas.patch", id: "ok", patch: { home: 1 } },
+      { kind: "canvas.openSubject", subject: "discrete-math" },
+      { kind: "canvas.openSubject", today: "2026-12-22" },
+      { kind: "canvas.openSubject", subject: "Bad_Id", today: "2026-12-22" },
+      { kind: "canvas.openSubject", subject: "discrete-math", today: "2026-02-30" },
+      { kind: "canvas.openSubject", subject: "discrete-math", today: "2026-12-22", extra: 1 },
       { kind: "canvas.patch", id: "ok", patch: { plugins: { Teach: false } } },
       { kind: "canvas.patch", id: "ok", patch: { plugins: { bad_key: false } } },
       { kind: "canvas.patch", id: "ok", patch: { plugins: { "": false } } },

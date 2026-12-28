@@ -46,6 +46,7 @@ export interface CanvasDocXuegen {
   updated: string;
   placed?: string[];
   plugins?: Record<string, boolean>;
+  home?: true;
 }
 
 export type CanvasOrderEntry = { kind: "node"; id: string } | { kind: "raw"; raw: Record<string, unknown> };
@@ -88,14 +89,17 @@ export interface CanvasPatch {
   subject?: string | null;
   placed?: string[];
   plugins?: Record<string, boolean | null>;
+  home?: true;
 }
 
 export interface CanvasListItem {
   id: string;
   title: string;
   subject: string | null;
+  created: string;
   updated: string;
   nodes: number;
+  home?: true;
   broken?: true;
 }
 
@@ -130,10 +134,10 @@ export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer
 export const CANVAS_EDGE_BYS: readonly string[] = ["flow", "ai", "user"];
 export const CANVAS_NODE_TYPES: readonly string[] = ["text", "file", "link"];
 export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];
-export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "placed", "plugins"];
+export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "updated", "placed", "plugins", "home"];
 export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
 export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
-export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins"];
+export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins", "home"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

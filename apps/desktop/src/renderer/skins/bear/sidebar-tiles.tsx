@@ -13,6 +13,7 @@ function tileTitle(folder: Folder): string {
 /** 收起时窄栏里的科目首字方块（设计稿 12-06 ②「编」「离」）。 */
 export function SubjectTiles(props: {
   folders: Folder[];
+  subjectId?: string | null;
   onOpenSubject?: ((id: string) => void) | undefined;
   onToggle(): void;
 }): ReactElement {
@@ -26,19 +27,26 @@ export function SubjectTiles(props: {
   return (
     <>
       <div className="bear-side-rsep" aria-hidden="true" />
-      {props.folders.map((folder) => (
-        <button
-          key={folder.key}
-          type="button"
-          className="bear-side-subtile"
-          title={tileTitle(folder)}
-          aria-label={tileTitle(folder)}
-          onClick={() => open(folder)}
-        >
-          {Array.from(folder.name)[0]}
-          {folder.dot === "today" && <span className="bear-side-subtile-dot" aria-hidden="true" />}
-        </button>
-      ))}
+      {props.folders.map((folder) => {
+        const active =
+          props.subjectId !== null &&
+          props.subjectId !== undefined &&
+          folder.key === `subject:${props.subjectId}`;
+        return (
+          <button
+            key={folder.key}
+            type="button"
+            className={"bear-side-subtile" + (active ? " is-on" : "")}
+            aria-current={active ? "page" : undefined}
+            title={tileTitle(folder)}
+            aria-label={tileTitle(folder)}
+            onClick={() => open(folder)}
+          >
+            {Array.from(folder.name)[0]}
+            {folder.dot === "today" && <span className="bear-side-subtile-dot" aria-hidden="true" />}
+          </button>
+        );
+      })}
     </>
   );
 }

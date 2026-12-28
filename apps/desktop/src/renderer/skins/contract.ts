@@ -239,6 +239,7 @@ export interface ShellProps {
   onDismissNotice(index: number): void;
   /** Estimated context usage plus the manual compact action. */
   contextUsage: ContextUsageView;
+  hideContext?: boolean;
 
   /** The identified tool windows, in the order the dock shows them. */
   tools: ToolDescriptor[];

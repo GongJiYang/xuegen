@@ -12,6 +12,7 @@ export const canvasStrings = {
   loading: "读取中",
   missing: "这张画布不在了",
   openFailed: (reason: string): string => `这张画布打不开：${reason}`,
+  subjectOpenFailed: (reason: string): string => `这科的画布打不开：${reason}`,
   retry: "再试一次",
   emptyTitle: "想学什么，放进来",
   emptyLine: "书、论文、网页都行；把文件拖到这里",

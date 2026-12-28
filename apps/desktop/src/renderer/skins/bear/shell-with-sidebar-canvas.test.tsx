@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useContext, useEffect, type JSX } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,12 +17,18 @@ import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import type { ShellProps } from "../contract.js";
 import { contextUsageView } from "../../core/chat/context-usage.js";
 import { strings } from "../../core/strings.js";
+import { learningStrings } from "../../core/learning/strings.js";
+import { subjectStrings } from "../../core/subject/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { courseLineStrings } from "../../core/canvas/course-line.js";
+import type { CourseToday } from "@shared/course-today.js";
+import type { SubjectOutline } from "@shared/subject-outline.js";
+import { todayKey } from "../../core/today.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { useVaultReloadAll, VaultReloadProvider } from "../../core/board/reload-registry.js";
-import { DomainsSinkContext, TilesSinkContext } from "./tiles-context.js";
+import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-context.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
@@ -30,6 +36,10 @@ const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../../core/client.js", () => ({
   data: clientMock.data,
   subscribe: () => () => undefined,
+}));
+
+vi.mock("./subject-page.js", () => ({
+  SubjectPage: (props: { subjectId: string }) => <div className="fake-subject-page" data-id={props.subjectId} />,
 }));
 
 import { ShellWithSidebar } from "./shell-with-sidebar.js";
@@ -42,6 +52,8 @@ let trashSuffix: string;
 let restoreAs: string | null;
 let readErrors: Map<string, string>;
 let trashedDocs: Map<string, CanvasDoc>;
+let subjectOutline: SubjectOutline;
+let subjectToday: CourseToday[];
 
 function makeDoc(title = "画布", text = ""): CanvasDoc {
   const doc = emptyCanvasDoc({ title, subject: null, now: NOW });
@@ -103,11 +115,15 @@ beforeEach(() => {
   restoreAs = null;
   readErrors = new Map();
   trashedDocs = new Map();
+  subjectOutline = { subject: { id: "empty", title: "空" }, courses: [], concepts: [] };
+  subjectToday = [];
   window.localStorage.clear();
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
     const kind = request.kind as string;
     if (kind === "canvas.list") return Promise.resolve({ ok: true, data: listItems });
+    if (kind === "subject.outline") return Promise.resolve({ ok: true, data: subjectOutline });
+    if (kind === "course.today") return Promise.resolve({ ok: true, data: subjectToday });
     if (kind === "canvas.read") {
       const id = request.id as string;
       const error = readErrors.get(id);
@@ -128,7 +144,7 @@ beforeEach(() => {
       nextCreate += 1;
       const doc = makeDoc("");
       docs.set(id, doc);
-      listItems = [{ id, title: "", subject: null, updated: NOW, nodes: 0 }, ...listItems];
+      listItems = [{ id, title: "", subject: null, created: NOW, updated: NOW, nodes: 0 }, ...listItems];
       return Promise.resolve({ ok: true, data: { id, doc } });
     }
     if (kind === "canvas.patch") {
@@ -147,7 +163,7 @@ beforeEach(() => {
       docs.delete(id);
       const entryId = `${id}${trashSuffix}`;
       trashedDocs.set(entryId, doc);
-      const entry = { ...(listItems.find((item) => item.id === id) ?? { id, title: doc.xuegen.title, subject: null, updated: NOW, nodes: 0 }), id: entryId };
+      const entry = { ...(listItems.find((item) => item.id === id) ?? { id, title: doc.xuegen.title, subject: null, created: NOW, updated: NOW, nodes: 0 }), id: entryId };
       listItems = listItems.filter((item) => item.id !== id);
       trashItems = [...trashItems, entry];
       return Promise.resolve({ ok: true, data: { id: entryId, file: "" } });
@@ -176,6 +192,14 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.localStorage.clear();
 });
+
+function DomainsPlanbook({ domains }: { domains: DomainsSink["domains"] }): JSX.Element {
+  const setDomains = useContext(DomainsSinkContext);
+  useEffect(() => {
+    setDomains?.({ domains, open: vi.fn(), bookSubjects: {} });
+  }, [setDomains, domains]);
+  return <div className="fake-planbook" />;
+}
 
 function props(overrides: Partial<ShellProps> = {}): ShellProps {
   return {
@@ -241,7 +265,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("课程会话里点画布不切回总控，右侧学习栏隐藏，返回对话回到会话", async () => {
     docs.set("a", makeDoc("画布甲", "甲"));
-    listItems = [{ id: "a", title: "画布甲", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "a", title: "画布甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const courseTabs = {
       items: [
@@ -266,8 +290,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
@@ -292,8 +316,8 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("回收站计数把画布算进去，回收站页有画布组", async () => {
     docs.set("a", makeDoc("甲"));
-    listItems = [{ id: "a", title: "甲", subject: null, updated: NOW, nodes: 0 }];
-    trashItems = [{ id: "t1", title: "旧画布", subject: null, updated: NOW, nodes: 0 }];
+    listItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 0 }];
+    trashItems = [{ id: "t1", title: "旧画布", subject: null, created: NOW, updated: NOW, nodes: 0 }];
     const { container } = render(<ShellWithSidebar {...props()} />);
     await waitFor(() => expect(screen.getByTitle("回收站").textContent).toBe("回收站 · 1"));
     await userEvent.click(screen.getByTitle("回收站"));
@@ -306,8 +330,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     const { container } = render(<ShellWithSidebar {...props()} />);
@@ -329,8 +353,8 @@ describe("ShellWithSidebar 画布页", () => {
     docs.set("a", makeDoc("甲", "甲"));
     docs.set("b", makeDoc("乙", "乙"));
     listItems = [
-      { id: "a", title: "甲", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
-      { id: "b", title: "乙", subject: null, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
+      { id: "a", title: "甲", subject: null, created: NOW, updated: "2026-12-22T09:00:00.000Z", nodes: 1 },
+      { id: "b", title: "乙", subject: null, created: NOW, updated: "2026-12-21T09:00:00.000Z", nodes: 1 },
     ];
     trashSuffix = "-2";
     restoreAs = "a-3";
@@ -359,7 +383,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("文件被外面删掉只显示这张画布不在了，不出撤销", async () => {
     docs.set("a", makeDoc("甲", "甲"));
-    listItems = [{ id: "a", title: "甲", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     window.localStorage.setItem("xuegen.canvas.current", "a");
     function Reloader(): JSX.Element {
       const reload = useVaultReloadAll();
@@ -383,7 +407,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("回收站恢复画布后用返回的新号打开", async () => {
     docs.set("a", makeDoc("甲", "甲"));
-    trashItems = [{ id: "a", title: "甲", subject: null, updated: NOW, nodes: 1 }];
+    trashItems = [{ id: "a", title: "甲", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     restoreAs = "a-2";
     const { container } = render(<ShellWithSidebar {...props()} />);
     await userEvent.click(screen.getByTitle("回收站"));
@@ -396,7 +420,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("画布概念卡点「看那节课的对话」跳到会话页并把文件交给 onPick", async () => {
     docs.set("c", makeConceptDoc());
-    listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const onOpenCourse = vi.fn();
     const onCourseRequest = vi.fn();
@@ -428,7 +452,7 @@ describe("ShellWithSidebar 画布页", () => {
 
   it("画布概念卡的目标就是当前会话时也离开画布", async () => {
     docs.set("c", makeConceptDoc());
-    listItems = [{ id: "c", title: "画布", subject: null, updated: NOW, nodes: 1 }];
+    listItems = [{ id: "c", title: "画布", subject: null, created: NOW, updated: NOW, nodes: 1 }];
     const onPick = vi.fn();
     const { container } = render(
       <ShellWithSidebar
@@ -509,5 +533,130 @@ describe("ShellWithSidebar 画布页", () => {
     await waitFor(() => expect(screen.getByTitle(navStrings.today).textContent).toContain("2"));
     expect(container.querySelector(".fake-planbook")).toBe(planbook);
     expect(mounts).toBe(1);
+  });
+
+  it("科目画布页顶栏写科目名，右上角是「科目资料」进科目页，没有返回对话和上下文；自己建的画布照旧", async () => {
+    const home = makeDoc("画布");
+    docs.set("home-1", { ...home, xuegen: { ...home.xuegen, subject: "discrete-math", home: true } });
+    docs.set("own-1", makeDoc("自己的"));
+    listItems = [
+      { id: "home-1", title: "画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
+    ];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const domains = [{ id: "discrete-math", title: "离散数学" }];
+    const { container } = render(
+      <ShellWithSidebar {...props({ planbook: <DomainsPlanbook domains={domains} /> })} />,
+    );
+    await waitFor(() => expect(container.querySelector(".bear-title")?.textContent).toContain("离散数学"));
+    expect(container.querySelector(".bear-canvas-page-title")).toBeNull();
+    expect(screen.getByRole("button", { name: subjectStrings.materialsTop })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: learningStrings.returnChat })).toBeNull();
+    expect(screen.queryByRole("button", { name: /上下文/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: subjectStrings.materialsTop }));
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("subject");
+    expect(container.querySelector(".fake-subject-page")?.getAttribute("data-id")).toBe("discrete-math");
+    cleanup();
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "own-1");
+    const own = render(<ShellWithSidebar {...props()} />);
+    await waitFor(() => expect(own.container.querySelector(".bear-title")?.textContent).toContain(canvasStrings.groupTitle));
+    await waitFor(() => expect(own.container.querySelector(".bear-canvas-page-title")).not.toBeNull());
+    expect(own.container.querySelector(".bear-canvas-title-btn")?.textContent).toContain("自己的");
+    expect(screen.getByRole("button", { name: learningStrings.returnChat })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: subjectStrings.materialsTop })).toBeNull();
+    expect(screen.queryByRole("button", { name: /上下文/ })).toBeNull();
+  });
+
+  it("侧栏「画布」一组去掉科目画布，科目已不在侧栏时仍列出；只有科目画布的科目在「科目」里有它", async () => {
+    listItems = [
+      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
+      { id: "sub-1", title: "科目画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+      { id: "orphan-1", title: "孤儿画布", subject: "gone", created: NOW, updated: NOW, nodes: 0, home: true },
+    ];
+    const domains = [{ id: "discrete-math", title: "离散数学" }];
+    const { container } = render(
+      <ShellWithSidebar {...props({ planbook: <DomainsPlanbook domains={domains} /> })} />,
+    );
+    await screen.findByTitle("自己的");
+    expect(container.querySelector('.bear-side-canvas[data-key="own-1"]')).not.toBeNull();
+    expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
+    expect(container.querySelector('.bear-side-canvas[data-key="orphan-1"]')).not.toBeNull();
+    expect(container.querySelector('.bear-side-folder[data-key="subject:discrete-math"]')).not.toBeNull();
+  });
+
+  it("科目画布的下一节那一行接到 onStudyCourse，点了切到会话", async () => {
+    const today = todayKey();
+    subjectOutline = {
+      subject: { id: "discrete-math", title: "离散数学" },
+      courses: [
+        {
+          slug: "math",
+          title: "离散数学",
+          book: null,
+          lessons: [
+            { id: "D9", date: today, plannedDate: today, done: false, content: "Ch5 §5.4：强归纳与良序原理" },
+          ],
+          overview: null,
+          skips: [],
+        },
+      ],
+      concepts: [],
+    };
+    const current = {
+      id: "D9",
+      date: today,
+      plannedDate: today,
+      kind: "new" as const,
+      content: "Ch5 §5.4：强归纳与良序原理",
+      material: "书",
+      doneWhen: "能讲",
+      done: false,
+    };
+    subjectToday = [
+      {
+        slug: "math",
+        title: "离散数学",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: current,
+        nextLesson: current,
+        defaultLesson: current,
+        upcoming: null,
+        plannedToday: [],
+        overdue: [],
+      },
+    ];
+    const home = makeDoc("画布");
+    docs.set("home-1", { ...home, xuegen: { ...home.xuegen, subject: "discrete-math", home: true } });
+    listItems = [
+      { id: "home-1", title: "画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+    ];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const onStudyCourse = vi.fn();
+    const base = props();
+    const panels = {
+      ...base.panels,
+      today: { ...base.panels.today, onStudyCourse, agentReady: true },
+    };
+    const { container } = render(<ShellWithSidebar {...props({ panels })} />);
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain("D9");
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.studyLesson }));
+    expect(onStudyCourse).toHaveBeenCalledTimes(1);
+    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
+    await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
+  });
+
+  it("科目清单还没读到时科目画布先不列", async () => {
+    listItems = [
+      { id: "own-1", title: "自己的", subject: null, created: NOW, updated: NOW, nodes: 0 },
+      { id: "sub-1", title: "科目画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+    ];
+    const { container } = render(<ShellWithSidebar {...props()} />);
+    await screen.findByTitle("自己的");
+    expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
   });
 });

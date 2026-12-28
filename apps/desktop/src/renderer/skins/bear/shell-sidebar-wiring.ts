@@ -1,0 +1,141 @@
+import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
+import type { CanvasesResource } from "../../core/canvas/use-canvases.js";
+import { useSubjectCanvas } from "../../core/canvas/use-subject-canvas.js";
+import type { Folder } from "../../core/nav/folders.js";
+import type { SidebarView } from "../../core/nav/sidebar-view.js";
+import type { NavPage } from "../../core/nav/use-nav-page.js";
+import type { CustomFoldersApi } from "../../core/nav/use-custom-folders.js";
+import type { PanelTile } from "../../core/board/panel.js";
+import type { ToolId } from "../contract.js";
+import type { ShellSidebarProps } from "./shell-sidebar.js";
+import type { useShellCanvas } from "./shell-with-sidebar-canvas.js";
+import { sidebarCanvasItems } from "./sidebar-canvases.js";
+import type { SubjectPageProps } from "./subject-page.js";
+import type { DomainsSink } from "./tiles-context.js";
+import type { SessionsView } from "../contract.js";
+
+export interface ShellSidebarWiringInput {
+  view: SidebarView;
+  page: NavPage;
+  collapsed: boolean;
+  floating: boolean;
+  onToggle(): void;
+  collapse(): void;
+  onPage(page: NavPage): void;
+  onOpenTool(tool: ToolId): void;
+  tiles: PanelTile[];
+  folders: Folder[];
+  customApi: CustomFoldersApi;
+  onPickSession(file: string): void;
+  subjectId: string | null;
+  trashCount: number;
+  canvas: ReturnType<typeof useShellCanvas>;
+  canvases: CanvasesResource;
+  domains: DomainsSink | null;
+}
+
+export interface ShellSidebarWiringResult {
+  props: ShellSidebarProps;
+  subjectCanvasId: string | null;
+  subjectCanvasTitle: string;
+}
+
+export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSidebarWiringResult {
+  const { canvas, canvases, domains, folders, page } = input;
+  const subjectOpen = useSubjectCanvas({
+    canvases,
+    page,
+    openCanvas: canvas.sidebar.onOpenCanvas,
+    showToast: canvas.showToast,
+  });
+  const subjectRows =
+    domains === null
+      ? null
+      : folders
+          .filter((folder) => folder.key.startsWith("subject:"))
+          .map((folder) => folder.key.slice("subject:".length));
+  const activeCanvas =
+    page === "canvas"
+      ? canvas.sidebar.canvases.find((item) => item.id === canvas.sidebar.canvasId)
+      : undefined;
+  const listedSubject =
+    activeCanvas !== undefined &&
+    activeCanvas.broken !== true &&
+    activeCanvas.home === true &&
+    activeCanvas.subject !== null &&
+    pickSubjectHomeCanvas(canvas.sidebar.canvases, activeCanvas.subject)?.id === activeCanvas.id
+      ? activeCanvas.subject
+      : null;
+  const subjectCanvasId =
+    activeCanvas !== undefined
+      ? listedSubject
+      : subjectOpen.opened?.canvasId === canvas.sidebar.canvasId
+        ? subjectOpen.opened.subject
+        : null;
+  const subjectCanvasTitle =
+    subjectCanvasId === null
+      ? ""
+      : (domains?.domains.find((domain) => domain.id === subjectCanvasId)?.title ??
+        activeCanvas?.title ??
+        subjectCanvasId);
+  const highlight =
+    page === "subject" ? input.subjectId : page === "canvas" ? subjectCanvasId : null;
+  const props: ShellSidebarProps = {
+    view: input.view,
+    page,
+    collapsed: input.collapsed,
+    floating: input.floating,
+    onToggle: input.onToggle,
+    collapse: input.collapse,
+    onPage: (next) => {
+      subjectOpen.cancel();
+      input.onPage(next);
+    },
+    onOpenTool: input.onOpenTool,
+    tiles: input.tiles,
+    folders: input.folders,
+    customApi: input.customApi,
+    onPickSession: (file) => {
+      subjectOpen.cancel();
+      input.onPickSession(file);
+    },
+    onOpenSubject: subjectOpen.open,
+    subjectId: highlight,
+    trashCount: input.trashCount,
+    canvas: {
+      ...canvas.sidebar,
+      canvases: sidebarCanvasItems(canvas.sidebar.canvases, subjectRows),
+      onOpenCanvas: (id, fitAll) => {
+        subjectOpen.cancel();
+        canvas.sidebar.onOpenCanvas(id, fitAll);
+      },
+      onCreateCanvas: () => {
+        subjectOpen.cancel();
+        canvas.sidebar.onCreateCanvas();
+      },
+    },
+  };
+  return { props, subjectCanvasId, subjectCanvasTitle };
+}
+
+export function subjectTitleOf(domains: DomainsSink | null, subjectId: string | null): string {
+  if (subjectId === null) return "";
+  return domains?.domains.find((domain) => domain.id === subjectId)?.title ?? "";
+}
+
+export function subjectAskSessions(
+  groups: SessionsView["groups"],
+  subjectId: string | null,
+): SubjectPageProps["askSessions"] {
+  if (subjectId === null) return [];
+  return groups.flatMap((group) =>
+    group.rows
+      .filter((row) => row.kind === "domain" && row.slug === subjectId)
+      .map((row) => ({
+        file: row.file,
+        title: row.question ?? row.title,
+        time: row.time,
+        date: group.date,
+      })),
+  );
+}

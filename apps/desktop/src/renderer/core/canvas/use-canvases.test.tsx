@@ -26,6 +26,7 @@ const item = (id: string, over: Partial<CanvasListItem> = {}): CanvasListItem =>
   id,
   title: id,
   subject: null,
+  created: "2026-12-01T00:00:00.000Z",
   updated: "2026-12-22T09:00:00.000Z",
   nodes: 0,
   ...over,

@@ -289,6 +289,45 @@ describe("parseCanvasDoc", () => {
     expect(parseCanvasDoc(serializeCanvasDoc(reparsed.doc))).toEqual({ ok: true, doc: reparsed.doc });
   });
 
+  it("xuegen.home 只认 true，别的值当没有并留在 rest；老文件不多写字段", () => {
+    const withTrue = parseCanvasDoc(
+      JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: { version: 1, title: "T", subject: "math", created: "c", updated: "u", home: true },
+      }),
+    );
+    expect(withTrue.ok).toBe(true);
+    if (!withTrue.ok) return;
+    expect(withTrue.doc.xuegen.home).toBe(true);
+    expect(withTrue.doc.rest.xuegen).toEqual({});
+    const trueText = serializeCanvasDoc(withTrue.doc);
+    expect(JSON.parse(trueText).xuegen.home).toBe(true);
+    expect(parseCanvasDoc(trueText)).toEqual({ ok: true, doc: withTrue.doc });
+
+    for (const bad of [false, "true", 1, null]) {
+      const parsed = parseCanvasDoc(
+        JSON.stringify({
+          nodes: [],
+          edges: [],
+          xuegen: { version: 1, title: "T", subject: "math", created: "c", updated: "u", home: bad },
+        }),
+      );
+      expect(parsed.ok, String(bad)).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.doc.xuegen.home).toBeUndefined();
+      expect(parsed.doc.rest.xuegen).toEqual({ home: bad });
+      const out = serializeCanvasDoc(parsed.doc);
+      expect(JSON.parse(out).xuegen.home).toBe(bad);
+      expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: parsed.doc });
+    }
+
+    const old = docWith();
+    const oldText = serializeCanvasDoc(old);
+    expect(oldText).not.toContain('"home"');
+    expect(parseCanvasDoc(oldText)).toEqual({ ok: true, doc: old });
+  });
+
   it("parse → serialize → parse 相等", () => {
     const doc = docWith(
       [node("a", { x: 12.5, y: -3, width: 200, height: 80, color: "3", xuegen: { kind: "material", file: "raw/x.pdf" } })],
@@ -448,6 +487,24 @@ describe("applyCanvasPatch", () => {
     expect(cleared.ok).toBe(true);
     if (!cleared.ok) return;
     expect(cleared.doc.xuegen.subject).toBeNull();
+  });
+
+  it("home 补丁设为 true；已经是 true 不再算变化", () => {
+    const original = docWith();
+    const set = applyCanvasPatch(original, { home: true }, "2026-12-22T10:00:00.000Z");
+    expect(set.ok).toBe(true);
+    if (!set.ok) return;
+    expect(set.changed).toBe(true);
+    expect(set.doc.xuegen.home).toBe(true);
+    expect(set.doc.rest.xuegen).toEqual({});
+    const out = serializeCanvasDoc(set.doc);
+    expect(JSON.parse(out).xuegen.home).toBe(true);
+    expect(parseCanvasDoc(out)).toEqual({ ok: true, doc: set.doc });
+    const same = applyCanvasPatch(set.doc, { home: true }, "2026-12-22T11:00:00.000Z");
+    expect(same.ok).toBe(true);
+    if (!same.ok) return;
+    expect(same.changed).toBe(false);
+    expect(same.doc).toBe(set.doc);
   });
 
   it("上限：节点 2000、边 4000、文字 20000、标题 80，超了返回中文原因不截断", () => {

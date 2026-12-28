@@ -193,6 +193,7 @@ function isCanvasPatch(value: unknown): boolean {
     if (!value.placed.every((item) => isConceptPath(item))) return false;
   }
   if (value.plugins !== undefined && !isPluginsPatch(value.plugins)) return false;
+  if (value.home !== undefined && value.home !== true) return false;
   return true;
 }
 
@@ -221,6 +222,7 @@ export function isCanvasRequest(value: Record<string, unknown>): boolean {
       );
     case "canvas.fromCourse":
     case "canvas.fromCoursePreview":
+    case "canvas.openSubject":
       return isCanvasCourseRequest(value);
     default:
       return false;

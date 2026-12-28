@@ -13,8 +13,10 @@
 | `material-split-request.ts` | 渲染进程发 `material-split` 请求并等 `material-split-reply`（带超时）。 |
 | `stack.ts` | 叠放纯函数：重叠 ≥ 较小卡 30% 连成一摞、顶卡、摊开排布（向右 24px、一行最多 4 张、避开别的卡整块下移）、小胶囊缩放补偿。 |
 | `teach-view.ts` | 画布讲课纯函数：读讲解卡、按资料 + 小节找已有卡片与进度、卡片元数据（是否最新、是否讲完、页码）、骨架卡摆位。 |
-| `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen.plugins` 用 `canvasPluginOn` 算四个结果并 `useMemo`，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时返回 `true`。 |
+| `plugins-context.ts` | 画布插件开关的 React context：`CanvasPluginsProvider` 按 `doc.xuegen.plugins` 和是不是科目画布（`home`）用 `canvasPluginOn` 算五个结果并 `useMemo`，`useCanvasPlugin(id)` 读当前开关，没有 Provider 时课程进度为 `false`、其余四个为 `true`。 |
 | `plugins-strings.ts` | 画布插件面板的全部文案：按钮、标题、说明、只用画布、恢复默认、自动连线被流程与设定关着的说明。 |
+| `course-line.ts` | 课程进度那一行的纯函数：从 `subject.outline` 和 `course.today` 去掉停用 / 没有排期的课，选默认或用户选过的课程与课次，给出 `next` / `done` / `all-done`、日期说法（学了一半 / 今天 / 排在 MM-DD / 空）、主题与换一节的课程菜单（没学的 / 学过的分组，按日期再按 id，用 `compareText`）。 |
+| `use-course-line.ts` | 课程进度取数：按科目和插件开关取 `subject.outline` 与 `course.today`，关着或没科目不发请求，刷新时保留旧的一行，失败给错误状态和 `reload`，记住用户选的课程 / 课次并在那节学完或不在排期里时回到默认。 |
 | `teach-store.ts` | 画布讲课请求的模块级小 store：按画布 + 资料 + 小节记 pending / 骨架阶段 / 错误 / 最近回复，卸载不丢；回复到达后按 `ahead` 自动发 `prepare`（不看 `canLink`）；`setTeachAhead` 可同步当前画布的 `ahead`，`canLink` 回调决定回复后要不要发连线。 |
 | `tidy.ts` | 整理纯函数：只推开有重叠的卡，没叠的不动，被推的卡之间和与没动的卡之间留 16px，确定且一定结束。 |
 | `card-push.ts` | 转出 `shared/canvas-card-push.ts` 的推卡纯函数：同列（左边线 ± 8px）里下面、没被拖过、会被压到的讲解卡 / 回答卡 / 笔记 / 链接依次往下推并保持原间距；临时高度变化只算界面位移。 |
@@ -36,4 +38,5 @@
 | `concept-view.ts` | 概念卡纯函数：元信息（小节 · 课次 · 页码；课次最多显示 12 字，全文进 `title`）、当前页定义 / 正文（展开正文去掉开头只有来源说明的 `[[courses/…]]` 引用块，提问用的原文不变）/ `[[…]]` 链接解析、相关概念匹配（只列本画布上的卡）、按章分组轮流 `1..4` 色号、资料小节到概念卡的对应、资料卡信息、有日期时按同一天同一门课找会话（同一天多次用课次区分，分不出用最近一次，日期对不上不显示）、日期为空才按课程 + 课次找最近一次。 |
 | `concept-strings.ts` | 概念卡与科目页画布按钮的全部文案（元信息、展开 / 收起、看原书、看那节课的对话、缺页、相关 N、学过、放好了 / 补上了 / 正在放…）。 |
 | `related-menu-place.ts` | 相关知识点菜单摆位纯函数：贴着按钮打开，上下按余量选边，左右和上下都夹在画布里。 |
+| `use-subject-canvas.ts` | 按科目打开画布：列表里已有这科 `home: true` 的直接打开；没有就发 `canvas.openSubject`、成功后刷新列表再打开（`created: true` 看全部，其余不动视野）；等的时候同一科连点不重复发，点别的科目 / 画布 / 页后晚到结果丢弃；失败用外壳提示条写「这科的画布打不开：<原因>」，再点能重试。 |
 | `use-course-canvas.ts` | 科目页画布预览与生成：读 `canvas.fromCoursePreview`，`place()` 调 `canvas.fromCourse`（防连点、写失败原因），成功通知外壳打开画布、看全部、提示并刷新侧栏列表；库变化时重读预览。 |

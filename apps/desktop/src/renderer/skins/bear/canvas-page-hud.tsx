@@ -24,9 +24,11 @@ export function CanvasPageHud({
   setFileInput,
   onFileInputChange,
   plugins,
+  subject,
   apply,
   viewOnly = false,
   onToggleView,
+  hideTitle = false,
 }: {
   title: string;
   autoFocusTitle: boolean;
@@ -46,18 +48,22 @@ export function CanvasPageHud({
   setFileInput: (element: HTMLInputElement | null) => void;
   onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
   plugins?: CanvasPluginChoices | undefined;
+  subject?: string | null | undefined;
   apply: (patch: CanvasPatch) => void;
   viewOnly?: boolean | undefined;
   onToggleView: () => void;
+  hideTitle?: boolean | undefined;
 }): JSX.Element {
   return (
     <>
-      <CanvasPageTitle
-        title={title}
-        autoFocus={autoFocusTitle}
-        onFocusHandled={onTitleFocusHandled}
-        onSave={onSaveTitle}
-      />
+      {!hideTitle && (
+        <CanvasPageTitle
+          title={title}
+          autoFocus={autoFocusTitle}
+          onFocusHandled={onTitleFocusHandled}
+          onSave={onSaveTitle}
+        />
+      )}
       <CanvasPageZoom
         scale={scale}
         onZoomOut={onZoomOut}
@@ -74,7 +80,7 @@ export function CanvasPageHud({
                 onFromShelf={onFromShelf}
                 onPasteUrl={onPasteUrl}
               />
-              <CanvasPluginsMenu choices={plugins} apply={apply} />
+              <CanvasPluginsMenu choices={plugins} subject={subject} apply={apply} />
             </>
           )
         }

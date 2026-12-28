@@ -64,12 +64,16 @@ function PluginRow({
 
 export function CanvasPluginsMenu({
   choices,
+  subject,
   apply,
 }: {
   choices?: CanvasPluginChoices | undefined;
+  subject?: string | null | undefined;
   apply: (patch: CanvasPatch) => void;
 }): JSX.Element {
   const state = useContext(CanvasPluginsContext);
+  const hasSubject = typeof subject === "string" && subject.length > 0;
+  const plugins = hasSubject ? PLUGINS : PLUGINS.filter((plugin) => plugin.id !== "course");
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -107,7 +111,7 @@ export function CanvasPluginsMenu({
         >
           <h3 className="bear-plugins-title">{pluginsStrings.title}</h3>
           <p className="bear-plugins-sub">{pluginsStrings.subtitle}</p>
-          {PLUGINS.map((plugin) => (
+          {plugins.map((plugin) => (
             <PluginRow
               key={plugin.id}
               plugin={plugin}

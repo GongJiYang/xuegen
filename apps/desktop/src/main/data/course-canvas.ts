@@ -1,10 +1,13 @@
 import type { DataResponse } from "../../shared/data-protocol.js";
 import type { CanvasCourseRequest } from "../../shared/canvas-course.js";
+import type { SubjectOutline } from "../../shared/subject-outline.js";
 import type { SubjectStructure } from "../../shared/subject-structure.js";
 import {
   courseCanvasDeps,
+  findHomeCanvas,
   fromCourse,
   fromCoursePreview,
+  openSubject,
   type CourseInfo,
 } from "../../agent/canvas-course/index.js";
 import { runScript } from "./scripts.js";
@@ -37,11 +40,96 @@ function fallbackCourseOf(data: unknown): CourseInfo | null {
   return null;
 }
 
+function errorResponse(error: unknown): DataResponse {
+  return {
+    ok: false,
+    code: "invalid-request",
+    error: error instanceof Error ? error.message : String(error),
+  };
+}
+
+async function openSubjectNow(
+  request: Extract<CanvasCourseRequest, { kind: "canvas.openSubject" }>,
+  vault: string,
+  home: string,
+): Promise<DataResponse> {
+  try {
+    const deps = courseCanvasDeps(vault, home);
+    const existing = findHomeCanvas(deps, request.subject);
+    if (existing !== null) {
+      return {
+        ok: true,
+        data: { canvasId: existing.id, title: existing.doc.xuegen.title, created: false },
+      };
+    }
+    const outlineResult = await runScript("domain/domain.mjs", [
+      "outline",
+      vault,
+      request.subject,
+      "--today",
+      request.today,
+      "--json",
+    ]);
+    if (!outlineResult.ok) return outlineResult;
+    const outline = outlineResult.data as SubjectOutline;
+    const structureResult = await runScript("domain/domain.mjs", [
+      "structure",
+      vault,
+      request.subject,
+      "--today",
+      request.today,
+      "--json",
+    ]);
+    if (!structureResult.ok) return structureResult;
+    const structure = structureResult.data as SubjectStructure;
+    const fallbackCourse = fallbackCourseOf(outline);
+    const slug = structure.course?.slug ?? fallbackCourse?.slug ?? null;
+    let storedPaths: Set<string> | undefined;
+    if (slug !== null) {
+      const termsResult = await runScript("course/course-terms.mjs", ["list", vault, "--json"]);
+      if (termsResult.ok) storedPaths = storedPathsOf(termsResult.data, slug);
+    }
+    const data = await openSubject(
+      {
+        structure,
+        subject: request.subject,
+        today: request.today,
+        vault,
+        courseSlugs: outline.courses.map((course) => course.slug),
+        ...(storedPaths === undefined ? {} : { storedPaths }),
+        ...(fallbackCourse === null ? {} : { fallbackCourse }),
+      },
+      deps,
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+const openSubjectInFlight = new Map<string, Promise<DataResponse>>();
+
+function openSubjectRun(
+  request: Extract<CanvasCourseRequest, { kind: "canvas.openSubject" }>,
+  vault: string,
+  home: string,
+): Promise<DataResponse> {
+  const key = `${vault}\u0000${request.subject}`;
+  const pending = openSubjectInFlight.get(key);
+  if (pending !== undefined) return pending;
+  const promise = openSubjectNow(request, vault, home).finally(() => {
+    openSubjectInFlight.delete(key);
+  });
+  openSubjectInFlight.set(key, promise);
+  return promise;
+}
+
 export async function courseCanvasRun(
   request: CanvasCourseRequest,
   vault: string,
   home: string,
 ): Promise<DataResponse> {
+  if (request.kind === "canvas.openSubject") return openSubjectRun(request, vault, home);
   try {
     const structureResult = await runScript("domain/domain.mjs", [
       "structure",
@@ -86,10 +174,6 @@ export async function courseCanvasRun(
         : await fromCourse(input, deps);
     return { ok: true, data };
   } catch (error) {
-    return {
-      ok: false,
-      code: "invalid-request",
-      error: error instanceof Error ? error.message : String(error),
-    };
+    return errorResponse(error);
   }
 }
