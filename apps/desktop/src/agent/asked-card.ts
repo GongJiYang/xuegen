@@ -5,6 +5,7 @@ export interface AskedCardTicket {
   readonly id: number;
   readonly askId: string;
   readonly cardN: number | undefined;
+  readonly keepAskId: boolean;
 }
 
 export interface AskedCardSession {
@@ -36,25 +37,21 @@ export class AskedCardRecorder {
   private nextTicketId = 0;
   private queue: AskedCardTicket[] = [];
   private pending: PendingAsked | null = null;
-  private readonly keepAskIdByTicket = new Map<number, boolean>();
 
   enqueue(cardN: number | undefined, askId: string, keepAskId = false): AskedCardTicket {
-    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), askId, cardN };
+    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), askId, cardN, keepAskId };
     this.queue.push(ticket);
-    this.keepAskIdByTicket.set(ticket.id, keepAskId);
     return ticket;
   }
 
   drop(ticket: AskedCardTicket): void {
-    this.keepAskIdByTicket.delete(ticket.id);
     const index = this.queue.findIndex((item) => item.id === ticket.id);
     if (index !== -1) this.queue.splice(index, 1);
   }
 
   removeLast(count: number): void {
     if (count <= 0) return;
-    const removed = this.queue.splice(Math.max(0, this.queue.length - count), count);
-    for (const ticket of removed) this.keepAskIdByTicket.delete(ticket.id);
+    this.queue.splice(Math.max(0, this.queue.length - count), count);
   }
 
   queuedAsks(): Array<{ askId: string; cardN: number | undefined }> {
@@ -65,10 +62,8 @@ export class AskedCardRecorder {
     this.writePending(session);
     if (event.type !== "message_end" || event.message.role !== "user") return;
     const ticket = this.queue.shift();
-    const keepAskId = ticket === undefined ? false : (this.keepAskIdByTicket.get(ticket.id) ?? false);
-    if (ticket !== undefined) this.keepAskIdByTicket.delete(ticket.id);
     this.pending =
-      ticket === undefined ? null : { askId: ticket.askId, cardN: ticket.cardN, keepAskId };
+      ticket === undefined ? null : { askId: ticket.askId, cardN: ticket.cardN, keepAskId: ticket.keepAskId };
   }
 
   private writePending(session: AskedCardSession): void {
