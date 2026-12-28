@@ -8,7 +8,7 @@
  * typed. Answering a 「检查理解」 question shows a strip at the top of the card.
  */
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
@@ -18,16 +18,16 @@ import { SlashMenu } from "./slash-menu.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 import { ComposerBar } from "./composer-bar.js";
-import { ComposerFold, ComposerNoteRow, useComposerFold } from "./composer-fold.js";
+import { ComposerFold, ComposerNoteRow, useComposerAutoGrow, useComposerFold } from "./composer-fold.js";
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { visibleLessonActions } from "./composer-note.js";
 import { useViewMode } from "../../core/canvas/view-mode.js";
+import { useRetractEscape } from "../../core/chat/use-retract-escape.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
-/** The field grows with its content up to this many lines, then scrolls. */
-const MAX_LINES = 8;
+const CANVAS_ESCAPE_BLOCKERS = ".bear-canvas-sel-float, [data-floating], [data-asks-open='user']";
 
 export function Composer({
   streaming,
@@ -79,18 +79,7 @@ export function Composer({
     if (focusRequest > 0) expand();
   }, [focusRequest, expand]);
 
-  // Grow with the content, up to MAX_LINES; beyond that the field scrolls. The
-  // card keeps the flag for anything that wants to know the field wrapped; the
-  // buttons always sit on their own row below the text.
-  useLayoutEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    field.style.height = "auto";
-    const line = parseFloat(getComputedStyle(field).lineHeight) || 22;
-    const lines = Math.max(1, Math.round(field.scrollHeight / line));
-    field.style.height = `${Math.min(field.scrollHeight, line * MAX_LINES)}px`;
-    field.closest(".bear-ccard")?.toggleAttribute("data-multiline", lines > 1);
-  }, [value, expanded]);
+  useComposerAutoGrow(fieldRef, value, expanded);
 
   const shownActions = visibleLessonActions(lessonActions, composerNote?.endCard === true);
 
@@ -162,6 +151,13 @@ export function Composer({
     restore(back);
   }
 
+  function retractOnEscape(): void {
+    stopAndRestore(onRetract);
+    if (foldEnabled && !hasText) fold();
+  }
+
+  useRetractEscape({ enabled: foldEnabled && streaming, rootRef, fieldRef, onEscape: retractOnEscape, blockers: CANVAS_ESCAPE_BLOCKERS });
+
   const restoredRef = useRef<string | null>(null);
   useEffect(() => {
     if (restoreDraft === null) {
@@ -202,8 +198,7 @@ export function Composer({
     }
     if (event.key === "Escape" && streaming) {
       event.preventDefault();
-      stopAndRestore(onRetract);
-      if (foldEnabled && !hasText) fold();
+      retractOnEscape();
       return;
     }
     if (event.key === "Enter" && !event.shiftKey) {

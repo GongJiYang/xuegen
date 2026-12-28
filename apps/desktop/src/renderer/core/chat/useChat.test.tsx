@@ -19,6 +19,7 @@ import {
 } from "../lesson-article/asked-card.js";
 import { articleStrings } from "../lesson-article/strings.js";
 import { withActionMarker, withPreface } from "./action-marker.js";
+import { composeOutgoing } from "./compose-outgoing.js";
 import * as client from "../client.js";
 
 /** Capture the subscriber so the test can push agent events. */
@@ -528,6 +529,36 @@ describe("useChat retract", () => {
     expect(bridge.controller().retractedDraft).toBe("原话");
     act(() => {
       bridge.controller().takeRetractedDraft();
+    });
+    expect(bridge.controller().retractedDraft).toBeNull();
+  });
+
+  it("puts back only the user's own words, without style prefix, note, preface or marker", () => {
+    const bridge = setUp();
+    const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" });
+    const onWire = composeOutgoing("为什么？", strings.chat.refreshNote, preface);
+    act(() => {
+      bridge.emit({ type: "retracted", text: `[风格：细讲] ${onWire}` });
+    });
+    expect(bridge.controller().retractedDraft).toBe("为什么？");
+  });
+
+  it("keeps a /skill: command in the retracted draft", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit({ type: "retracted", text: "/skill:reading 陪读这一章" });
+    });
+    expect(bridge.controller().retractedDraft).toBe("/skill:reading 陪读这一章");
+  });
+
+  it("hands back nothing for marked messages sent for the learner", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit({ type: "retracted", text: withActionMarker("下一张", "answers") });
+    });
+    expect(bridge.controller().retractedDraft).toBeNull();
+    act(() => {
+      bridge.emit({ type: "retracted", text: withActionMarker("下课了", "close-finish") });
     });
     expect(bridge.controller().retractedDraft).toBeNull();
   });

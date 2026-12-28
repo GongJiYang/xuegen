@@ -19,6 +19,7 @@ import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
 import { askAnswerText } from "./ask.js";
 import { readAskedCardN } from "../lesson-article/asked-card.js";
+import { readUserMessage } from "./user-message.js";
 import { articleStrings } from "../lesson-article/strings.js";
 import { useTrackPendingAsk } from "./pending-asks.js";
 import { useAskNotify } from "./use-ask-notify.js";
@@ -131,7 +132,10 @@ export function useChat(
   useEffect(() => {
     const unsubscribe = client.subscribe((event: AgentToHostMessage) => {
       dispatch({ kind: "agent-event", event });
-      if (event.type === "retracted") setRetractedDraft(event.text);
+      if (event.type === "retracted") {
+        const { action, body } = readUserMessage(event.text);
+        setRetractedDraft(action === null ? body : null);
+      }
       if (event.type === "state" || event.type === "ready") {
         const streaming = event.state.streaming;
         // Pi takes queued messages in order, so the ones it has started are at the front.

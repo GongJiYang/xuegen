@@ -227,6 +227,7 @@ export function CanvasView({
         tabIndex={-1}
         data-view-only={viewOnly ? "" : undefined}
         data-end-bar={ending !== null && !viewOnly ? "" : undefined}
+        data-asks-open={asks.expanded?.mode}
         onPointerDown={pointer.onPointerDown}
         onPointerMove={pointer.onPointerMove}
         onPointerUp={pointer.onPointerUp}

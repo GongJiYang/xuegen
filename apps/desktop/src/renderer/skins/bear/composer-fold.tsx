@@ -1,10 +1,28 @@
-import { useCallback, useEffect, useRef, type ReactElement, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactElement, type RefObject } from "react";
 import { strings } from "../../core/strings.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
 import { useFold } from "../../core/canvas/fold.js";
 import { StopIcon } from "./composer-icons.js";
 import { ComposerNoteLine } from "./composer-note.js";
 import type { ComposerNote } from "../../core/lesson-canvas/composer-note.js";
+
+const MAX_LINES = 8;
+
+export function useComposerAutoGrow(
+  fieldRef: RefObject<HTMLTextAreaElement | null>,
+  value: string,
+  expanded: boolean,
+): void {
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    const line = parseFloat(getComputedStyle(field).lineHeight) || 22;
+    const lines = Math.max(1, Math.round(field.scrollHeight / line));
+    field.style.height = `${Math.min(field.scrollHeight, line * MAX_LINES)}px`;
+    field.closest(".bear-ccard")?.toggleAttribute("data-multiline", lines > 1);
+  }, [fieldRef, value, expanded]);
+}
 
 export function useComposerFold({
   enabled,
