@@ -175,6 +175,32 @@ describe("AskedCardRecorder", () => {
     error.mockRestore();
   });
 
+  it("keeps an askId without cardN when the ticket asks to preserve it", () => {
+    const entries: unknown[] = [];
+    const { session, appendCustomEntry } = branchSession(entries);
+    const recorder = new AskedCardRecorder();
+    const kept = recorder.enqueue(undefined, "user-kept", true);
+    expect(kept.cardN).toBeUndefined();
+    recorder.handleEvent(session, userEvent("message_end"));
+    entries.push({ type: "message", id: "m1", message: { role: "user" } });
+    recorder.handleEvent(session, assistantStart());
+    expect(appendCustomEntry).toHaveBeenCalledWith(LESSON_ASKED_CUSTOM_TYPE, {
+      entryId: "m1",
+      askId: "user-kept",
+    });
+  });
+
+  it("still skips an unkept askId without cardN", () => {
+    const entries: unknown[] = [];
+    const { session, appendCustomEntry } = branchSession(entries);
+    const recorder = new AskedCardRecorder();
+    recorder.enqueue(undefined, "user-plain", false);
+    recorder.handleEvent(session, userEvent("message_end"));
+    entries.push({ type: "message", id: "m1", message: { role: "user" } });
+    recorder.handleEvent(session, assistantStart());
+    expect(appendCustomEntry).not.toHaveBeenCalled();
+  });
+
   it("reports queued tickets as askId and cardN pairs in order", () => {
     const recorder = new AskedCardRecorder();
     const first = recorder.enqueue(1, "user-1");
@@ -292,6 +318,27 @@ describe("AskedCardRecorder with a real SessionManager", () => {
 
     const reopenedAgain = Manager.open(file);
     expect(askedOf(reopenedAgain)).toEqual([1, 2]);
+  });
+
+  it("keeps the askId of a card-less retry across reopening the session", async () => {
+    const Manager = await sessionManagerClass();
+    const manager = Manager.create(join(root, "plain-vault"), join(root, "plain-sessions"));
+    const recorder = new AskedCardRecorder();
+    const session: AskedCardSession = { sessionManager: manager };
+    recorder.enqueue(undefined, "user-ask-1", true);
+    const message = { role: "user", content: [{ type: "text", text: "旧问" }] };
+    recorder.handleEvent(session, { type: "message_end", message } as unknown as AgentSessionEvent);
+    const entryId = appendUser(manager, "旧问");
+    recorder.handleEvent(session, assistantStart());
+    appendAssistant(manager, "答");
+    const file = manager.getSessionFile();
+    if (!file) throw new Error("session file missing");
+    const reopened = Manager.open(file);
+    const messages = historyFromEntries(reopened.getBranch(), "s").messages;
+    expect(messages).toHaveLength(2);
+    expect(messages[0]?.id).not.toBe(entryId);
+    expect(messages[0]?.askId).toBe("user-ask-1");
+    expect(messages[0]?.askedCardN).toBeUndefined();
   });
 
   it("works the same for another course, another lesson number and an empty session", async () => {

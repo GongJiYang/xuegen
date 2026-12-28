@@ -279,13 +279,17 @@ export function useChat(
     const lastMessage = state.messages.at(-1);
     const lastUser = [...state.messages].reverse().find((message) => message.role === "user");
     const retry = (): void => {
-      if (lastUser)
-        client.send({
-          type: "prompt",
-          text: lastUser.markdown,
-          sessionId: sessionIdRef.current,
-          ...(lastUser.askedCardN !== undefined ? { cardN: lastUser.askedCardN } : {}),
-        });
+      if (streamingRef.current) return;
+      if (!lastUser) return;
+      const failedLast =
+        lastMessage !== undefined && lastMessage.role === "assistant" && lastMessage.errorMessage !== undefined;
+      client.send({
+        type: "prompt",
+        text: lastUser.markdown,
+        sessionId: sessionIdRef.current,
+        ...(lastUser.askedCardN !== undefined ? { cardN: lastUser.askedCardN } : {}),
+        ...(failedLast ? { retryAskId: lastUser.askId ?? lastUser.id } : {}),
+      });
     };
     return {
       messages: state.messages,

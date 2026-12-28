@@ -217,7 +217,7 @@ export type AgentStatus = "starting" | "ready" | "restarting" | "crashed" | "sto
 export type HostToAgentMessage =
   | { type: "init" }
   /** `sessionId`, when given, must name the active session; a stale one is dropped with an error (see agent/index.ts). */
-  | { type: "prompt"; text: string; sessionId?: string | undefined; cardN?: number | undefined }
+  | { type: "prompt"; text: string; sessionId?: string | undefined; cardN?: number | undefined; retryAskId?: string | undefined }
   | { type: "abort"; sessionId?: string | undefined }
   /** Withdraw the last question: rewind the session tree and return its text. */
   | { type: "retract"; sessionId?: string | undefined }
@@ -401,7 +401,7 @@ export function isHostToAgentMessage(value: unknown): value is HostToAgentMessag
       return (
         typeof value.text === "string" &&
         (value.sessionId === undefined || typeof value.sessionId === "string") &&
-        (value.cardN === undefined || isPositiveInteger(value.cardN))
+        (value.cardN === undefined || isPositiveInteger(value.cardN)) && (value.retryAskId === undefined || (typeof value.retryAskId === "string" && value.retryAskId.trim() !== ""))
       );
     case "set-model":
       return typeof value.provider === "string" && typeof value.id === "string";

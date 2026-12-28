@@ -14,10 +14,9 @@
  * protects is what makes "a stale request never reaches the session" testable.
  */
 
-import { canvasStateFromEntries } from "../shared/lesson-calls.js";
-import { LESSON_CANVAS_CUSTOM_TYPE, type CanvasState } from "../shared/lesson-canvas.js";
 import type { AgentToHostEvent, ChatMessage } from "../shared/protocol.js";
 import type { AskedCardRecorder } from "./asked-card.js";
+import { rewindLastAsk } from "./rewind.js";
 import { STALE_REQUEST_ERROR, isStaleRequest } from "./session-request.js";
 
 export type PromptDisposition = "handled" | "queued" | "started";
@@ -39,8 +38,6 @@ export interface TurnSession {
   clearQueue(): { steering: string[]; followUp: string[] };
   /** Rewind the session tree to before one user message; returns its text. */
   navigateTree(targetId: string): Promise<{ editorText?: string; cancelled: boolean }>;
-  /** The user messages still reachable for a fork, oldest first. */
-  getUserMessagesForForking(): Array<{ entryId: string; text: string }>;
   readonly sessionManager: {
     getBranch(): readonly unknown[];
     appendCustomEntry(customType: string, data?: unknown): string;
@@ -64,7 +61,7 @@ export interface TurnDeps {
 
 /** The four requests that act on the active session. */
 export type SessionRequest =
-  | { type: "prompt"; text: string; sessionId?: string | undefined; cardN?: number | undefined }
+  | { type: "prompt"; text: string; sessionId?: string | undefined; cardN?: number | undefined; retryAskId?: string | undefined }
   | { type: "compact"; sessionId?: string | undefined }
   | { type: "abort"; sessionId?: string | undefined }
   | { type: "retract"; sessionId?: string | undefined };
@@ -75,11 +72,16 @@ export type SessionRequest =
  * The user's words are posted before Pi echoes anything back, so the transcript
  * shows them while the answer is still being produced.
  */
-async function runPromptTurn(deps: TurnDeps, text: string, cardN?: number): Promise<void> {
+async function runPromptTurn(
+  deps: TurnDeps,
+  text: string,
+  cardN?: number,
+  options: { messageId?: string; keepAskId?: boolean } = {},
+): Promise<void> {
   const session = deps.session;
   if (!session) throw new Error("会话尚未就绪");
-  const messageId = deps.nextId("user");
-  const ticket = deps.asked?.enqueue(cardN, messageId) ?? null;
+  const messageId = options.messageId ?? deps.nextId("user");
+  const ticket = deps.asked?.enqueue(cardN, messageId, options.keepAskId === true) ?? null;
   const message: ChatMessage = {
     id: messageId,
     role: "user",
@@ -128,17 +130,38 @@ function clearQueuedMessages(deps: TurnDeps, session: TurnSession): void {
   if (ids.length) deps.post({ type: "messages-removed", ids });
 }
 
-function restoreCanvasOnNewBranch(session: TurnSession, before: CanvasState): void {
-  const after = canvasStateFromEntries(session.sessionManager.getBranch());
-  if (JSON.stringify(before) === JSON.stringify(after)) return;
-  try {
-    session.sessionManager.appendCustomEntry(LESSON_CANVAS_CUSTOM_TYPE, { state: before });
-  } catch (error) {
-    console.error(
-      `[lesson-canvas] 画布摆放补写失败：${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+function lastBranchMessage(branch: readonly unknown[]): Record<string, unknown> | null {
+  for (let index = branch.length - 1; index >= 0; index -= 1) {
+    const entry = branch[index];
+    if (!isRecord(entry) || entry.type !== "message") continue;
+    return isRecord(entry.message) ? entry.message : null;
+  }
+  return null;
+}
+
+function lastAnswerFailed(session: TurnSession): boolean {
+  const message = lastBranchMessage(session.sessionManager.getBranch());
+  return (
+    message !== null &&
+    message.role === "assistant" &&
+    (message.stopReason === "error" || message.stopReason === "aborted")
+  );
+}
+
+function questionWrittenSince(session: TurnSession, branchLength: number): boolean {
+  const fresh = session.sessionManager.getBranch().slice(branchLength);
+  return fresh.some((raw) => {
+    if (!isRecord(raw) || raw.type !== "message") return false;
+    return isRecord(raw.message) && raw.message.role === "user";
+  });
+}
+
+const RETRY_IN_PROGRESS = new WeakSet<TurnSession>();
+const RETRACT_IN_PROGRESS = new WeakSet<TurnSession>();
 
 /**
  * Withdraw the last question: stop the answer, rewind the session tree to just
@@ -149,22 +172,54 @@ async function runRetractTurn(deps: TurnDeps): Promise<void> {
   if (!session) throw new Error("会话尚未就绪");
   clearQueuedMessages(deps, session);
   if (session.isStreaming) await session.abort();
-  const users = session.getUserMessagesForForking();
-  const last = users[users.length - 1];
-  if (!last) {
+  const result = await rewindLastAsk(session);
+  if (result.status === "empty") {
     deps.post({ type: "error", error: "没有可以撤回的提问" });
     return;
   }
-  const canvasBefore = canvasStateFromEntries(session.sessionManager.getBranch());
-  const result = await session.navigateTree(last.entryId);
-  if (result.cancelled) {
+  if (result.status === "cancelled") {
     deps.post({ type: "error", error: "撤回没成功" });
     return;
   }
-  restoreCanvasOnNewBranch(session, canvasBefore);
   deps.refreshHistory();
   deps.emitState();
-  deps.post({ type: "retracted", text: result.editorText ?? last.text });
+  deps.post({ type: "retracted", text: result.text });
+}
+
+async function runRetryTurn(
+  deps: TurnDeps,
+  text: string,
+  cardN: number | undefined,
+  retryAskId: string,
+): Promise<void> {
+  const session = deps.session;
+  if (!session) throw new Error("会话尚未就绪");
+  if (session.isStreaming || RETRY_IN_PROGRESS.has(session)) return;
+  RETRY_IN_PROGRESS.add(session);
+  try {
+    if (!lastAnswerFailed(session)) {
+      await runPromptTurn(deps, text, cardN);
+      return;
+    }
+    const result = await rewindLastAsk(session);
+    if (result.status !== "ok") {
+      deps.post({ type: "error", error: "重试没成功" });
+      return;
+    }
+    deps.refreshHistory();
+    const branchLength = session.sessionManager.getBranch().length;
+    try {
+      await runPromptTurn(deps, text, cardN, { messageId: retryAskId, keepAskId: true });
+    } catch (error) {
+      if (!questionWrittenSince(session, branchLength)) {
+        deps.refreshHistory();
+        deps.post({ type: "retracted", text: result.text });
+      }
+      throw error;
+    }
+  } finally {
+    RETRY_IN_PROGRESS.delete(session);
+  }
 }
 
 /** The user-facing label for a failed request. */
@@ -195,7 +250,13 @@ export async function runSessionRequest(deps: TurnDeps, request: SessionRequest)
   try {
     switch (request.type) {
       case "prompt":
-        if (request.text.trim()) await runPromptTurn(deps, request.text, request.cardN);
+        if (request.text.trim()) {
+          if (request.retryAskId !== undefined) {
+            await runRetryTurn(deps, request.text, request.cardN, request.retryAskId);
+          } else {
+            await runPromptTurn(deps, request.text, request.cardN);
+          }
+        }
         return;
       case "compact":
         await deps.session?.compact();
@@ -207,9 +268,17 @@ export async function runSessionRequest(deps: TurnDeps, request: SessionRequest)
         deps.emitState();
         return;
       }
-      case "retract":
-        await runRetractTurn(deps);
+      case "retract": {
+        const session = deps.session;
+        if (session !== null && RETRACT_IN_PROGRESS.has(session)) return;
+        if (session !== null) RETRACT_IN_PROGRESS.add(session);
+        try {
+          await runRetractTurn(deps);
+        } finally {
+          if (session !== null) RETRACT_IN_PROGRESS.delete(session);
+        }
         return;
+      }
     }
   } catch (error) {
     deps.post({

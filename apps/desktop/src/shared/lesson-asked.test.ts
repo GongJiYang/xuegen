@@ -22,6 +22,15 @@ describe("lessonAskedFrom", () => {
     }
   });
 
+  it("accepts an entry without cardN when it carries a non-blank askId", () => {
+    const noCard = { ...valid, data: { entryId: "entry-1", askId: "user-1" } };
+    expect(lessonAskedFrom(noCard)).toEqual({ entryId: "entry-1", askId: "user-1" });
+    for (const askId of [undefined, "", "   ", 7, null]) {
+      const line = { ...valid, data: { entryId: "entry-1", ...(askId === undefined ? {} : { askId }) } };
+      expect(lessonAskedFrom(line), JSON.stringify(askId)).toBeNull();
+    }
+  });
+
   it("returns null for malformed lines or bad data", () => {
     const invalid: unknown[] = [
       null,
@@ -41,6 +50,10 @@ describe("lessonAskedFrom", () => {
       { ...valid, data: { entryId: "e", cardN: 1.5 } },
       { ...valid, data: { entryId: "e", cardN: "1" } },
       { ...valid, data: { entryId: "e" } },
+      { ...valid, data: { entryId: "e", askId: "user-1", cardN: 0 } },
+      { ...valid, data: { entryId: "e", askId: "user-1", cardN: 1.5 } },
+      { ...valid, data: { entryId: "e", askId: "user-1", cardN: "1" } },
+      { ...valid, data: { entryId: "e", askId: "user-1", cardN: null } },
     ];
     for (const value of invalid) expect(lessonAskedFrom(value), JSON.stringify(value)).toBeNull();
   });

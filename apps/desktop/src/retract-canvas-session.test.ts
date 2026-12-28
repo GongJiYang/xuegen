@@ -64,17 +64,6 @@ function appendCard(manager: SessionManager, n: number): string {
   } as unknown as Parameters<SessionManager["appendMessage"]>[0]);
 }
 
-function userMessages(manager: SessionManager): Array<{ entryId: string; text: string }> {
-  const messages: Array<{ entryId: string; text: string }> = [];
-  for (const raw of manager.getBranch()) {
-    const entry = raw as unknown as BranchEntry;
-    if (entry.type !== "message" || entry.message?.role !== "user") continue;
-    if (typeof entry.id !== "string" || entry.id === "") continue;
-    messages.push({ entryId: entry.id, text: textOf(entry.message.content) });
-  }
-  return messages;
-}
-
 function rewindBeforeUser(
   manager: SessionManager,
   targetId: string,
@@ -100,7 +89,6 @@ function turnSessionFor(manager: SessionManager): TurnSession {
     abort: async () => undefined,
     clearQueue: () => ({ steering: [], followUp: [] }),
     navigateTree: async (targetId) => rewindBeforeUser(manager, targetId),
-    getUserMessagesForForking: () => userMessages(manager),
     sessionManager: manager,
   };
 }
