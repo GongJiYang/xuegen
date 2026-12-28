@@ -2,12 +2,19 @@ import type { CanvasDoc, CanvasPatch } from "../../shared/canvas-doc.js";
 import type {
   CanvasFromCoursePreviewResult,
   CanvasFromCourseResult,
+  CanvasOpenSubjectResult,
 } from "../../shared/canvas-course.js";
 import type { SubjectStructure } from "../../shared/subject-structure.js";
-import { isConceptNode } from "../../shared/canvas-concept.js";
 import { materialOf } from "../canvas/nodes.js";
 import { attachMaterialSections } from "./material.js";
 import { planNewCanvas, planSupplementCanvas, placedPathsOf } from "./plan.js";
+import {
+  clipCanvasTitle,
+  existingCanvasOf,
+  loadCanvasDocs,
+  pickHomeCanvas,
+  pickLegacySubjectCanvas,
+} from "./home.js";
 import {
   groupCourseCards,
   selectCourseCards,
@@ -26,6 +33,7 @@ export interface CourseCanvasDeps {
     subject: string | null;
     today: string;
     now: string;
+    home?: true;
   }): { id: string; doc: CanvasDoc };
   patchCanvas(id: string, patch: CanvasPatch, now: string): void;
   addMaterial(input: {
@@ -48,6 +56,10 @@ export interface CourseRunInput {
   vault: string;
   storedPaths?: ReadonlySet<string>;
   fallbackCourse?: CourseInfo | null;
+}
+
+export interface OpenSubjectInput extends CourseRunInput {
+  courseSlugs: readonly string[];
 }
 
 function readPageTexts(input: CourseRunInput, deps: CourseCanvasDeps): Map<string, string> {
@@ -79,33 +91,6 @@ function courseCardsOf(
     cards: selected.cards,
     groups: groupCourseCards(selected.cards, input.structure, input.vault),
   };
-}
-
-function existingCanvasOf(
-  deps: CourseCanvasDeps,
-  course: string,
-): { id: string; doc: CanvasDoc; count: number } | null {
-  let best: { id: string; doc: CanvasDoc; count: number } | null = null;
-  for (const id of deps.listCanvasIds()) {
-    let doc: CanvasDoc;
-    try {
-      doc = deps.readCanvas(id);
-    } catch {
-      continue;
-    }
-    const count = doc.nodes.filter(
-      (node) => isConceptNode(node) && node.xuegen.course === course,
-    ).length;
-    if (count === 0) continue;
-    if (
-      best === null ||
-      count > best.count ||
-      (count === best.count && doc.xuegen.updated > best.doc.xuegen.updated)
-    ) {
-      best = { id, doc, count };
-    }
-  }
-  return best;
 }
 
 function materialNodeOf(
@@ -146,7 +131,7 @@ export async function fromCoursePreview(
 ): Promise<CanvasFromCoursePreviewResult> {
   const { course, cards } = courseCardsOf(input, deps);
   if (course === null) return { course: null, canvasId: null, total: 0, missing: 0 };
-  const existing = existingCanvasOf(deps, course.slug);
+  const existing = existingCanvasOf(deps, input.subject, course.slug);
   if (existing === null) {
     return { course: course.slug, canvasId: null, total: cards.length, missing: cards.length };
   }
@@ -161,13 +146,16 @@ async function createCourseCanvas(
   course: CourseInfo,
   cards: CourseCard[],
   structureGroups: CourseGroup[],
+  options: { title?: string; home?: true } = {},
 ): Promise<CanvasFromCourseResult> {
   const now = deps.now();
+  const title = options.title ?? course.title;
   const created = deps.createCanvas({
-    title: course.title,
+    title,
     subject: input.subject,
     today: input.today,
     now,
+    ...(options.home === true ? { home: true as const } : {}),
   });
   try {
     let materialId: string | null = null;
@@ -206,7 +194,7 @@ async function createCourseCanvas(
     if (Object.keys(patch).length > 0) deps.patchCanvas(created.id, patch, now);
     return {
       canvasId: created.id,
-      title: course.title,
+      title,
       created: true,
       added: plan.added,
       total: cards.length,
@@ -227,7 +215,7 @@ export async function fromCourse(
 ): Promise<CanvasFromCourseResult> {
   const { course, cards, groups } = courseCardsOf(input, deps);
   if (course === null) throw new Error("这门科目还没有链接课程");
-  const existing = existingCanvasOf(deps, course.slug);
+  const existing = existingCanvasOf(deps, input.subject, course.slug);
   if (existing === null) {
     return createCourseCanvas(input, deps, course, cards, groups);
   }
@@ -261,4 +249,36 @@ export async function fromCourse(
     added: plan.added,
     total: cards.length,
   };
+}
+
+export async function openSubject(
+  input: OpenSubjectInput,
+  deps: CourseCanvasDeps,
+): Promise<CanvasOpenSubjectResult> {
+  const entries = loadCanvasDocs(deps);
+  const home = pickHomeCanvas(entries, input.subject);
+  if (home !== null) {
+    return { canvasId: home.id, title: home.doc.xuegen.title, created: false };
+  }
+  const legacy = pickLegacySubjectCanvas(entries, input.subject, input.courseSlugs);
+  if (legacy !== null) {
+    deps.backupCanvas(legacy.id);
+    deps.patchCanvas(legacy.id, { subject: input.subject, home: true }, deps.now());
+    return { canvasId: legacy.id, title: legacy.doc.xuegen.title, created: false };
+  }
+  const title = clipCanvasTitle(input.structure.subject.title || input.subject);
+  const { course, cards, groups } = courseCardsOf(input, deps);
+  if (course === null) {
+    const now = deps.now();
+    const created = deps.createCanvas({
+      title,
+      subject: input.subject,
+      today: input.today,
+      now,
+      home: true,
+    });
+    return { canvasId: created.id, title, created: true };
+  }
+  const result = await createCourseCanvas(input, deps, course, cards, groups, { title, home: true });
+  return { canvasId: result.canvasId, title: result.title, created: true };
 }

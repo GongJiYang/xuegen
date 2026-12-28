@@ -6,6 +6,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "canvas.addMaterial",
   "canvas.create",
   "canvas.fromCourse",
+  "canvas.openSubject",
   "canvas.patch",
   "canvas.restore",
   "canvas.trash",
@@ -45,6 +46,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
 const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
   "canvas.create",
   "canvas.fromCourse",
+  "canvas.openSubject",
   "canvas.patch",
   "canvas.restore",
   "canvas.trash",

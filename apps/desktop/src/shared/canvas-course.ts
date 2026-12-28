@@ -10,7 +10,13 @@ export interface CanvasFromCoursePreviewRequest {
   today: string;
 }
 
-export type CanvasCourseRequest = CanvasFromCourseRequest | CanvasFromCoursePreviewRequest;
+export interface CanvasOpenSubjectRequest {
+  kind: "canvas.openSubject";
+  subject: string;
+  today: string;
+}
+
+export type CanvasCourseRequest = CanvasFromCourseRequest | CanvasFromCoursePreviewRequest | CanvasOpenSubjectRequest;
 
 export interface CanvasFromCourseResult {
   canvasId: string;
@@ -27,9 +33,16 @@ export interface CanvasFromCoursePreviewResult {
   missing: number;
 }
 
+export interface CanvasOpenSubjectResult {
+  canvasId: string;
+  title: string;
+  created: boolean;
+}
+
 export interface CanvasCourseResults {
   "canvas.fromCourse": CanvasFromCourseResult;
   "canvas.fromCoursePreview": CanvasFromCoursePreviewResult;
+  "canvas.openSubject": CanvasOpenSubjectResult;
 }
 
 export const SUBJECT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -43,7 +56,13 @@ function isIsoDay(text: string): boolean {
 export function isCanvasCourseRequest(value: unknown): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
-  if (record.kind !== "canvas.fromCourse" && record.kind !== "canvas.fromCoursePreview") return false;
+  if (
+    record.kind !== "canvas.fromCourse" &&
+    record.kind !== "canvas.fromCoursePreview" &&
+    record.kind !== "canvas.openSubject"
+  ) {
+    return false;
+  }
   if (!Object.keys(record).every((key) => key === "kind" || key === "subject" || key === "today")) {
     return false;
   }

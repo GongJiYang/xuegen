@@ -136,6 +136,19 @@ describe("canvas-store 生命周期", () => {
     expect(created.id).toBe("2026-12-22-02");
   });
 
+  it("列表带出 home: true，普通画布不带", () => {
+    const homeCanvas = createCanvas(
+      vault,
+      { title: "科目", subject: "discrete-math", today: TODAY, now: NOW, home: true },
+      home,
+    );
+    createCanvas(vault, { title: "普通", subject: null, today: TODAY, now: NOW }, home);
+    expect(readCanvas(vault, homeCanvas.id).xuegen.home).toBe(true);
+    const listed = listCanvases(vault);
+    expect(listed.find((item) => item.id === homeCanvas.id)).toMatchObject({ home: true });
+    expect(listed.find((item) => item.title === "普通")).not.toHaveProperty("home");
+  });
+
   it("列表按 updated 倒序，没有 updated 用文件修改时间", () => {
     mkdirSync(join(vault, "wiki", "canvases"), { recursive: true });
     const oldFile = join(vault, "wiki", "canvases", "old-canvas.canvas");

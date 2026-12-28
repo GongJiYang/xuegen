@@ -154,6 +154,10 @@ export function applyCanvasPatch(
       w.changed = true;
     }
   }
+  if (patch.home === true && w.xuegen.home !== true) {
+    editXuegen(w).home = true;
+    w.changed = true;
+  }
   const rawCount = w.order.filter((entry) => entry.kind === "raw").length;
   if (w.nodes.length + rawCount > CANVAS_NODE_LIMIT) {
     return { ok: false, reason: `画布节点超过上限 ${CANVAS_NODE_LIMIT} 个。` };
