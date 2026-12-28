@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>出错提示设计稿</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-4:#e8e8e7;--gray-6:#e6e6e4;--gray-7:#d9d9d6;--gray-8:#bcbcb8;--gray-11:#63635f;--ink:#1f2124;--card:#fff;--pane:#fff;--pane-2:#f3f3f1;--shell:#ebebe8;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--danger:#b3261e;--shadow-2:0 8px 24px rgb(0 0 0/.12);--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);--soft:var(--gray-11);--rule:var(--gray-7);color-scheme:light}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-4:#2a2a29;--gray-6:#2e2e2c;--gray-7:#3e3e3b;--gray-8:#62625f;--gray-11:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--pane:#1e1f20;--pane-2:#282a2c;--shell:#131314;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--danger:#f2766b;--shadow-2:0 8px 24px rgb(0 0 0/.45);--shadow-3:0 16px 40px -12px rgb(0 0 0/.7);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1112px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:32px 0 8px}p{margin:0 0 12px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}button:focus-visible{outline:2px solid var(--accent-9);outline-offset:2px;border-radius:4px}
+.lead{max-width:64em}
+.pick{display:grid;gap:8px;margin:16px 0 8px}.pick>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.pick span{color:var(--soft);width:72px;flex:none}
+.pick button{padding:4px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card)}.pick button:hover{background:var(--gray-3)}.pick button[aria-pressed=true]{background:var(--accent-3);border-color:var(--accent-9);color:var(--accent-11)}
+#say{min-height:40px;color:var(--soft);max-width:72em;margin:8px 0}
+#win{position:relative;display:flex;flex-direction:column;height:660px;max-width:100%;margin:0 auto;background:var(--pane);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.bar{flex:none;display:flex;gap:16px;padding:12px 20px 8px;color:var(--soft);white-space:nowrap}.bar span:last-child{margin-left:auto}
+.col{flex:1;min-height:0;width:100%;max-width:720px;margin:0 auto;padding:0 16px;display:flex;flex-direction:column}
+.flow{flex:1;min-height:0;overflow:auto;padding:8px 0 16px}
+.up{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0 4px;padding:8px 12px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card)}.up i{width:7px;height:7px;border-radius:50%;background:var(--accent-9)}.up .gap{flex:1}
+.link{color:var(--accent-11);font-size:13px;line-height:18px;font-weight:500;white-space:nowrap}.link:hover{text-decoration:underline;text-underline-offset:2px}.link.soft{color:var(--soft);font-weight:400}.link.soft:hover{color:var(--ink)}
+.btn{height:28px;padding:0 10px;border-radius:8px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;background:var(--accent-11);color:var(--card)}.btn:hover{background:var(--ink)}
+.me{width:fit-content;max-width:80%;margin:16px 0 16px auto;padding:8px 14px;border-radius:16px;background:var(--pane-2);font-size:16px;line-height:24px}
+.ans{font-size:16px;line-height:28px;margin:0 0 12px}
+.hello{color:var(--soft);font-size:16px;line-height:24px;margin:16px 0}
+.t{font-size:14px;line-height:20px;color:var(--ink)}
+.t .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.t .msg{flex:1 1 220px;display:flex;gap:8px;min-width:0}
+.t .mark{flex:none;width:12px;text-align:center;font-weight:600;color:var(--danger)}.t[data-soft] .mark{color:var(--soft)}
+.t .link{display:inline-flex;align-items:center;min-height:24px}
+.t .acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.t .why{display:block;color:var(--soft);font-size:13px;line-height:18px}
+.t.card{padding:8px 12px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card)}
+.t.tail{padding-top:8px;border-top:1px solid var(--gray-4)}.t.tail .msg{flex:0 1 auto}
+.raw{margin:8px 0 0 20px;padding:8px 12px;border-radius:8px;background:var(--pane-2);color:var(--soft);font-size:12px;line-height:16px}
+.raw pre{margin:0 0 8px;max-height:96px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:inherit;font-family:ui-monospace,Menlo,"PingFang SC",monospace}
+.spin{animation:sp 1.2s linear infinite;display:inline-block}@keyframes sp{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.comp{flex:none;padding:8px 0 16px}.comp .t.card{margin-bottom:8px}
+.box{padding:12px 10px 8px 16px;border:1px solid var(--rule);border-radius:20px;background:var(--pane-2)}
+.box input{width:100%;border:0;outline:0;background:none;color:var(--ink);font:15px/22px -apple-system,"PingFang SC",sans-serif}.box input::placeholder{color:var(--soft);opacity:1}
+.box:focus-within{border-color:var(--gray-8)}
+.box>div{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--soft)}.box .sp{flex:1}.box .model{font-size:12px;line-height:18px;padding:4px 8px;border-radius:99px}.box .model:hover{background:var(--gray-4);color:var(--ink)}
+.send{width:32px;height:32px;border-radius:50%;background:var(--accent-11);color:var(--card)}.send:disabled{background:var(--gray-4);color:var(--gray-8);cursor:not-allowed}
+.old{margin:0 0 8px;padding:8px 12px;border-radius:8px;background:var(--pane-2);display:flex;gap:12px;align-items:baseline}.old.red{color:var(--danger)}.old .link{margin-left:0}.old small{font-size:14px;color:inherit}
+.redrow{color:var(--danger)}
+.cv{position:relative;flex:1;min-height:0;overflow:hidden;background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1.1px,transparent 1.3px);background-size:22px 22px}
+.node{position:absolute;left:32px;top:24px;width:520px;padding:24px 32px;background:var(--card);border:1px solid var(--rule);box-shadow:var(--shadow-3);font-size:16px;line-height:28px}.node small,.q small{font-size:12px;line-height:16px;color:var(--soft)}.node b{display:block;font-size:24px;line-height:30px;margin:4px 0 12px}
+.q{position:absolute;left:600px;top:120px;width:300px;padding:12px 16px;background:var(--card);border:1px solid var(--rule)}.q b{display:block;color:var(--accent-11);font-weight:600;margin-bottom:4px}
+.dock{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;align-items:center}.dock .t{width:100%;max-width:620px;box-shadow:var(--shadow-2)}
+.pill{align-self:flex-end;height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--rule);background:var(--pane);box-shadow:var(--shadow-2);font-size:13px;line-height:18px}
+.oldfail{position:absolute;left:16px;bottom:16px;max-width:420px;padding:8px 12px;border:1px solid var(--gray-6);border-radius:8px;background:var(--card)}
+.tip{position:absolute;left:50%;top:48px;transform:translateX(-50%);z-index:9;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--pane);font-size:13px;line-height:18px;max-width:90%}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px}th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--gray-6)}th{font-weight:600}
+li{margin:0 0 6px}
+</style></head><body>
+<h1>出错提示重新设计（#658）</h1>
+<p class="lead">一个原因只说一次，说在你正要动手的地方，旁边就是能点的下一步。下面的按钮都能点；先看「没有模型」的「现在」和「新的」。</p>
+<div class="pick" id="pick"></div>
+<p id="say"></p>
+<div id="win"></div>
+
+<h2>规则只有两条</h2>
+<ol>
+<li><b>某一句没答出来</b>：写在那条回答的末尾，别处不再说。画布上卡片到处都是，改为写在底部中间，并带上是哪一句。</li>
+<li><b>现在问不了</b>（没有模型、学根在重启或停了）：只在输入框正上方写一条。问题解决了它自己消失，所以没有「关闭」。</li>
+</ol>
+<p class="lead">更新提示留在页面最上面，出错提示在下面，两个不再挤在一起。红色只留给「!」，文字用正常颜色。英文原文收在「详情」里，点开才有，可以复制。</p>
+
+<h2>每种情况怎么说</h2>
+<div class="wrap"><table id="tbl"><thead><tr><th>情况</th><th>现在</th><th>新的</th><th>能点什么</th></tr></thead><tbody></tbody></table></div>
+<p style="margin-top:12px">「DeepSeek 官方」是你在「模型与密钥」里给来源起的名字，换别家就写别家。自动重试时的「连接中途断开，正在自动重试…」照旧。</p>
+
+<script>
+const RAW={
+key:'401 {"error":{"message":"Authentication Fails, Your api key is invalid","type":"authentication_error"}}',
+balance:'402 {"error":{"message":"Insufficient Balance","type":"unknown_error"}}',
+busy:'429 {"error":{"message":"Rate limit reached, too many requests"}}',
+net:'TypeError: fetch failed · ECONNRESET',
+other:'400 {"error":{"message":"Invalid request: unsupported parameter"}}'}
+const S={
+none:{n:'没有模型',at:'state',old:'同一屏说五遍，叫你去终端登录',msg:'还没有能用的模型',acts:['*去填密钥']},
+key:{n:'密钥不对',at:'ask',old:'模型认证失败：请在终端运行 xuegen login 重新登录。',msg:'「DeepSeek 官方」没有接受这个密钥',acts:['去改密钥','重试','详情']},
+balance:{n:'余额不足',at:'ask',old:'DeepSeek 余额不足：请充值，或在「模型」菜单换一个模型。（不管用的是哪家都写 DeepSeek）',msg:'「DeepSeek 官方」的余额不够了',acts:['换个模型','重试','详情']},
+busy:{n:'太频繁',at:'ask',old:'请求太频繁，稍等再试。',msg:'「DeepSeek 官方」现在忙不过来，等一会儿再试',acts:['重试','换个模型','详情']},
+net:{n:'断线',at:'ask',old:'连接中途断开了。',msg:'和「DeepSeek 官方」的连接断了',acts:['重试','详情']},
+other:{n:'其他错误',at:'ask',old:'模型出错了。',msg:'这次没答出来',acts:['重试','换个模型','详情']},
+swap:{n:'换了模型',at:'state',soft:1,old:'模型出错了。（其实没出错，只是换了模型）',msg:'上次用的模型现在用不了，已经换成 DeepSeek V4',acts:['换个模型','知道了']},
+restart:{n:'学根在重启',at:'state',soft:1,spin:1,old:'会话中断，正在重启…',msg:'学根断了一下，正在重启…',acts:[]},
+stop:{n:'学根停了',at:'state',old:'会话已中断。＋ 模型出错了。',msg:'学根停了，自己重启了几次都没成功',why:'你的笔记和进度都在，不受影响。',acts:['*重新启动']}}
+const G=[['v','看哪个',{now:'现在',neu:'新的'}],['s','什么情况',Object.fromEntries(Object.entries(S).map(([k,x])=>[k,x.n]))],['p','哪个页面',{free:'自由提问',course:'课程会话',canvas:'上课画布'}],['w','提示放哪',{a:'A 输入框上方（推荐）',b:'B 页面最上面'}],['u','更新提示',{on:'同时有',off:'没有'}],['z','窗口',{wide:'宽',thin:'窄'}],['d','颜色',{light:'浅色',dark:'深色'}]]
+const st={v:'neu',s:'none',p:'free',w:'a',u:'on',z:'wide',d:'light'}
+for(const kv of location.hash.slice(1).split('&')){const [k,v]=kv.split('=');if(k in st&&G.find(g=>g[0]===k)[2][v])st[k]=v}
+let open=false,tip='',draft=''
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+const act=a=>a[0]==='*'?`<button class="btn" data-a="${a.slice(1)}">${a.slice(1)}</button>`:a==='详情'?`<button class="link soft" data-a="详情" aria-expanded="${open}">详情 ${open?'▾':'▸'}</button>`:`<button class="link${a==='知道了'?' soft':''}" data-a="${a}">${a}</button>`
+function trouble(x,cls,quote){return `<div class="t ${cls}" ${x.soft?'data-soft role="status"':'role="alert"'}><div class="row"><span class="msg"><span class="mark" aria-hidden="true">${x.spin?'<span class="spin">◌</span>':x.soft?'·':'!'}</span><span>${quote?'「为什么要分层？」':''}${quote&&st.s!=='other'?'没答出来：':''}${quote&&st.s==='other'?'没答出来':x.msg}${x.why?`<span class="why">${x.why}</span>`:''}</span></span>${x.acts.length?`<span class="acts">${x.acts.map(act).join('')}</span>`:''}</div>${open&&RAW[st.s]?`<div class="raw"><pre>${esc(RAW[st.s])}</pre><button class="link" data-a="复制">复制</button></div>`:''}</div>`}
+const oldLine=(t,red,more)=>`<div class="old${red?' red':''}"><span>${t}${more?'<br><small>▸ 详情</small>':''}</span><button class="link soft">关闭</button></div>`
+function oldTop(){if(st.s==='none')return oldLine('未配置任何凭据或模型。')+oldLine('模型认证失败：请在终端运行 xuegen login 重新登录。',1,1)+oldLine('模型出错了。',1,1);if(st.s==='swap')return oldLine('模型出错了。',1,1);if(st.s==='restart')return oldLine('会话中断，正在重启…',1);if(st.s==='stop')return oldLine('会话已中断。',1)+oldLine('模型出错了。',1,1);return ''}
+const oldAsk=x=>`<div class="t"><div class="msg redrow"><span class="mark">!</span><span>${x.old.replace(/（.*$/,'')}</span></div><div class="acts" style="padding-left:20px;margin-top:4px"><button class="link" data-a="重试">重试</button><button class="link">详情 ▸</button></div></div>`
+const update=()=>st.u==='on'?'<div class="up"><i></i><span>学根 v0.28.0 可以更新 · 6 项改进</span><button class="link soft">看看改了什么</button><span class="gap"></span><button class="link soft">稍后</button><button class="btn">更新并重启</button></div>':''
+function composer(top){const now=st.v==='now',none=st.s==='none',off=S[st.s].at==='state'&&st.s!=='swap';return `<div class="comp">${top}<div class="box"><input aria-label="问学根" ${now&&none?'disabled':''} value="${now?'':esc(draft).replace(/"/g,'&quot;')}" placeholder="${now&&none?'暂无可用模型，请先在终端运行 xuegen 并执行 /login':'问学根，或输入 / 查看功能'}"><div><span>＋</span><span class="sp"></span><button class="model" data-a="换个模型">${none?(now?'unknown':'选择模型…'):'DeepSeek V4'}</button><button class="send" aria-label="发送" ${off?'disabled':''}>↑</button></div></div></div>`}
+function draw(){
+document.documentElement.toggleAttribute('data-dark',st.d==='dark')
+pick.innerHTML=G.map(([k,l,o])=>`<div role="group" aria-label="${l}"><span>${l}</span>${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${st[k]===v}">${t}</button>`).join('')}</div>`).join('')
+const x=S[st.s],now=st.v==='now',state=x.at==='state',cv=st.p==='canvas'
+say.textContent=now?(st.s==='none'?'现在：上面三条、中间一句、输入框一句，说的都是没有模型；「unknown」是底层程序的占位名字漏了出来。':'现在：'+x.old):state?(st.w==='a'?'A：只有输入框上方这一条。'+(st.s==='swap'?'可以照常提问。':'可以先打字，发不出去，字会留着。'):'B：放在页面最上面、更新提示下面。离输入框远，两条又挨在一起。'):cv?'画布可能已经拖到别处，所以写在底部中间，带上是哪一句；提问卡不再写「在回答…」。':'写在那条回答末尾，页面上方不再重复一遍。「提示放哪」对这种情况没有影响。'
+const card=trouble(x,'card'),topB=!now&&state&&st.w==='b'?card:'',near=!now&&state&&st.w==='a'?card:''
+win.style.width=st.z==='thin'?'480px':'1080px'
+const title={free:'自由提问',course:'操作系统 · 第 3 节',canvas:'操作系统 · 第 3 节'}[st.p]
+let body
+if(cv){const fail=now?(state?'':`<div class="oldfail">${oldAsk(x)}</div>`):''
+const d=!now?(state?near:trouble(x,'card',1)):''
+body=`<div style="padding:0 16px">${now?oldTop():''}${update()}${topB}</div><div class="cv"><div class="node"><small>第 2 张</small><b>分层存储</b>寄存器快但小，磁盘大但慢。中间放几层缓存，常用的数据就近拿。</div>${st.z==='wide'||!state?`<div class="q" ${st.z==='thin'?'style="left:150px;top:230px"':''}><b>为什么要分层？</b><small>${state?'因为又快又大的存储太贵，分几层就能两头兼顾。':now?'在回答…':'还没有回答'}</small></div>`:''}${fail}<div class="dock">${d}<button class="pill">问学根</button></div></div>`}
+else{const talk=st.p==='course'||!state
+const flow=talk?`<div class="me">为什么要分层？</div>${state?'<p class="ans">因为又快又大的存储太贵。分成几层，常用的放近处，平均下来又快又便宜。</p>':now?oldAsk(x):(st.s==='net'?'<p class="ans">因为又快又大的存储太贵。分成几层，</p>':'')+trouble(x,st.s==='net'?'tail':'')}`:`<p class="hello">${now&&st.s==='none'?'请先在终端运行 xuegen 并执行 /login。':'开始学习：描述你想理解的主题，或继续最近一次会话。'}</p>`
+body=`<div class="col">${now?oldTop():''}${update()}${topB}<div class="flow">${flow}</div>${composer(near)}</div>`}
+win.innerHTML=`<div class="bar"><span>${title}</span><span>⋯</span></div>${body}${tip?`<div class="tip" role="status">${tip}</div>`:''}`
+history.replaceState(null,'','#'+Object.entries(st).map(e=>e.join('=')).join('&'))}
+const T={'去填密钥':'打开「技能与设置」，停在「模型与密钥」。填好后这条提示自己消失。','去改密钥':'打开「技能与设置」，停在「模型与密钥」里这个来源。','换个模型':'打开输入框右下角的模型菜单。','重试':'把这一句重新发一遍，这条提示换成「正在思考」。','知道了':'这条收起，不再出现。','重新启动':'重新启动学根的后台，窗口不关，打好的字还在。','复制':'原文已复制。'}
+let timer
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return
+if(b.dataset.k){st[b.dataset.k]=b.dataset.v;open=false;tip='';draw();document.querySelector(`[data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`).focus({preventScroll:true});return}
+const a=b.dataset.a;if(!a)return
+if(a==='详情')open=!open;else{tip=T[a]||'';clearTimeout(timer);timer=setTimeout(()=>{tip='';draw()},3500)}
+draw();const back=win.querySelector(`[data-a="${a}"]`);if(back)back.focus({preventScroll:true})})
+document.addEventListener('input',e=>{draft=e.target.value})
+tbl.tBodies[0].innerHTML=Object.values(S).map(x=>`<tr><td>${x.n}</td><td>${x.old}</td><td>${x.msg}${x.why?'。'+x.why:''}</td><td>${x.acts.map(a=>a.replace('*','')).join(' · ')||'不用点，自己会好'}</td></tr>`).join('')
+draw()
+</script></body></html>
