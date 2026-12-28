@@ -26,6 +26,7 @@ const ALLOW_PREFIXES = [
 ];
 const DIFF_FLAGS = [
   "-U0",
+  "--inter-hunk-context=0",
   "--no-color",
   "--no-ext-diff",
   "--no-textconv",

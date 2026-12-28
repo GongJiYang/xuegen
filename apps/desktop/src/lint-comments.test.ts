@@ -151,6 +151,21 @@ it(
 );
 
 it(
+  "两处改动夹着的旧注释不报，本机 git 设置不影响",
+  async () => {
+    await withRepo({ [FILE]: "export const a = 1;\n// 旧注释\nexport const b = 2;\n" }, async (root) => {
+      await git(root, ["config", "diff.interHunkContext", "10"]);
+      await git(root, ["config", "diff.context", "10"]);
+      await writeRepoFile(root, FILE, "export const a = 3;\n// 旧注释\nexport const b = 4;\n");
+      const result = await lint(root);
+      expect(result.stdout).toContain("lint-comments: 0 处");
+      expect(result.code).toBe(0);
+    });
+  },
+  TIMEOUT,
+);
+
+it(
   "改了带旧行尾注释的那一行要报",
   async () => {
     await withRepo({ [FILE]: "export const a = 1; // 旧行尾\n" }, async (root) => {
@@ -420,7 +435,7 @@ it(
 );
 
 it(
-  "before 全 0 或缺失时报错",
+  "before 全 0、缺失或不存在时报错",
   async () => {
     await withRepo({ [FILE]: "export const a = 1;\n" }, async (root) => {
       const eventPath = join(root, "event.json");
@@ -440,6 +455,14 @@ it(
       });
       expect(missing.code).toBe(1);
       expect(missing.stdout + missing.stderr).toContain("取不到比较起点");
+      await writeFile(eventPath, JSON.stringify({ before: "1".repeat(40) }), "utf8");
+      const unknown = await lint(root, {
+        GITHUB_EVENT_NAME: "push",
+        GITHUB_REF: "refs/heads/desktop",
+        GITHUB_EVENT_PATH: eventPath,
+      });
+      expect(unknown.code).toBe(1);
+      expect(unknown.stdout + unknown.stderr).toContain("取不到比较起点");
     });
   },
   TIMEOUT,
