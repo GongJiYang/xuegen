@@ -11,7 +11,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
-import { parseCardPage, toAnkiHtml, insertIds, normalizeFront } from "./anki-sync.mjs";
+import { parseCardPage, toAnkiHtml, insertIds, normalizeFront, resolveAnkiUrl } from "./anki-sync.mjs";
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -36,8 +36,10 @@ async function writeCard(vault, rel, text) {
 
 /** 跑脚本；expectFail 时返回 stderr，否则返回 stdout。 */
 async function sync(args, { expectFail = false } = {}) {
+  const childEnv = { ...process.env };
+  delete childEnv.XUEGEN_ANKI_URL;
   try {
-    const { stdout } = await run("node", [SCRIPT, ...args], { encoding: "utf8" });
+    const { stdout } = await run("node", [SCRIPT, ...args], { encoding: "utf8", env: childEnv });
     if (expectFail) assert.fail(`期望失败但成功：${args.join(" ")}\n${stdout}`);
     return stdout;
   } catch (error) {
@@ -215,6 +217,36 @@ test("normalizeFront：去标签、还原实体、去空白，两边同一正面
   assert.notEqual(normalizeFront("问一"), normalizeFront("问二"));
 });
 
+test("resolveAnkiUrl：没设或空串时用 --url，否则默认地址", () => {
+  assert.equal(resolveAnkiUrl(undefined, {}), "http://127.0.0.1:8765");
+  assert.equal(resolveAnkiUrl("http://127.0.0.1:19876", {}), "http://127.0.0.1:19876");
+  assert.equal(resolveAnkiUrl(undefined, { XUEGEN_ANKI_URL: "" }), "http://127.0.0.1:8765");
+  assert.equal(resolveAnkiUrl("http://127.0.0.1:19876", { XUEGEN_ANKI_URL: "" }), "http://127.0.0.1:19876");
+});
+
+test("resolveAnkiUrl：合法环境变量优先，--url 相同放行、不同报错", () => {
+  assert.equal(
+    resolveAnkiUrl(undefined, { XUEGEN_ANKI_URL: "http://127.0.0.1:19876" }),
+    "http://127.0.0.1:19876",
+  );
+  assert.equal(
+    resolveAnkiUrl("http://localhost:19876", { XUEGEN_ANKI_URL: "http://localhost:19876" }),
+    "http://localhost:19876",
+  );
+  assert.throws(
+    () => resolveAnkiUrl("http://127.0.0.1:19877", { XUEGEN_ANKI_URL: "http://127.0.0.1:19876" }),
+    { message: "已设 XUEGEN_ANKI_URL，--url 不能指向别的地址，没有同步" },
+  );
+});
+
+test("resolveAnkiUrl：环境变量不合法时报错，不退回默认地址", () => {
+  for (const value of ["8765", "http://example.com:8765"]) {
+    assert.throws(() => resolveAnkiUrl(undefined, { XUEGEN_ANKI_URL: value }), {
+      message: "XUEGEN_ANKI_URL 不是本机地址（要写成 http://127.0.0.1:<端口>），没有同步",
+    });
+  }
+});
+
 test("insertIds：已带 ID 的块再插一次不变，越界索引忽略", () => {
   const text = ["START", "Basic", "问", "Back: 答", "END"].join("\n");
   const once = insertIds(text, [{ blockIndex: 0, id: 7 }]);
@@ -327,6 +359,64 @@ test("push：duplicate 记进 duplicates 且不写 ID，其它错误记进 faile
     assert.equal(await readFile(file, "utf8"), text, "没有任何卡加成功时不应写文件");
   } finally {
     await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：XUEGEN_ANKI_URL 指向假 Anki 时不带 --url 也写进它并回填 ID", async () => {
+  const vault = await makeVault();
+  const anki = await startAnki();
+  try {
+    const file = await writeCard(vault, "env/a.md", `TARGET DECK\nMME\n\n${BLOCK("环境变量里的卡？", "是")}\n`);
+    const result = await syncJsonWithEnv(["push", vault], { XUEGEN_ANKI_URL: anki.url });
+    assert.equal(result.added, 1);
+    assert.ok(actions(anki).includes("addNote"));
+    assert.match(await readFile(file, "utf8"), /Back: 是\n<!--ID: 1001-->\nEND/);
+  } finally {
+    await anki.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：XUEGEN_ANKI_URL 与 --url 指向不同假 Anki 时退出非 0，两边没收到请求，卡片页不动", async () => {
+  const vault = await makeVault();
+  const first = await startAnki();
+  const second = await startAnki();
+  try {
+    const text = `TARGET DECK\nMME\n\n${BLOCK("冲突卡？", "答")}\n`;
+    const file = await writeCard(vault, "conflict/a.md", text);
+    const stderr = await syncWithEnv(
+      ["push", vault, "--url", second.url, "--json"],
+      { XUEGEN_ANKI_URL: first.url },
+      { expectFail: true },
+    );
+    assert.ok(stderr.includes("已设 XUEGEN_ANKI_URL，--url 不能指向别的地址，没有同步"), stderr);
+    assert.equal(first.requests.length, 0);
+    assert.equal(second.requests.length, 0);
+    assert.equal(await readFile(file, "utf8"), text);
+  } finally {
+    await first.close();
+    await second.close();
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+test("push：XUEGEN_ANKI_URL 不合法时退出非 0，卡片页不动", async () => {
+  const vault = await makeVault();
+  try {
+    const text = `TARGET DECK\nMME\n\n${BLOCK("非法地址卡？", "答")}\n`;
+    const file = await writeCard(vault, "bad/a.md", text);
+    const stderr = await syncWithEnv(
+      ["push", vault, "--json"],
+      { XUEGEN_ANKI_URL: "http://example.com:8765" },
+      { expectFail: true },
+    );
+    assert.ok(
+      stderr.includes("XUEGEN_ANKI_URL 不是本机地址（要写成 http://127.0.0.1:<端口>），没有同步"),
+      stderr,
+    );
+    assert.equal(await readFile(file, "utf8"), text);
+  } finally {
     await rm(vault, { recursive: true, force: true });
   }
 });
@@ -973,7 +1063,7 @@ const PROXY_VARS = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "A
 
 async function syncWithEnv(args, env, { expectFail = false } = {}) {
   const childEnv = { ...process.env };
-  for (const key of [...PROXY_VARS, "NO_PROXY", "no_proxy"]) delete childEnv[key];
+  for (const key of [...PROXY_VARS, "NO_PROXY", "no_proxy", "XUEGEN_ANKI_URL"]) delete childEnv[key];
   Object.assign(childEnv, env);
   try {
     const { stdout } = await run("node", [SCRIPT, ...args], { encoding: "utf8", env: childEnv });

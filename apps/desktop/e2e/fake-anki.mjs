@@ -11,13 +11,28 @@ const answers = {
   deckNames: ["默认"],
   getNumCardsReviewedToday: 0,
   findCards: Array.from({ length: due }, (_, i) => i + 1),
+  modelFieldNames: ["Front", "Back"],
+  findNotes: [],
+  notesInfo: [],
+  getDeckConfig: { id: 1 },
+  createDeck: 1,
+  setDeckConfigId: true,
 };
+let nextNoteId = 1000;
 
 createServer((req, res) => {
   let body = "";
   req.on("data", (chunk) => (body += chunk));
   req.on("end", () => {
-    const { action } = JSON.parse(body || "{}");
+    const { action, params } = JSON.parse(body || "{}");
+    if (action === "addNote") {
+      nextNoteId += 1;
+      console.log(`addNote ${params?.note?.deckName ?? ""} ${params?.note?.fields?.Front ?? ""}`);
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ result: nextNoteId, error: null }));
+      return;
+    }
+    console.log(action);
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ result: answers[action] ?? null, error: null }));
   });

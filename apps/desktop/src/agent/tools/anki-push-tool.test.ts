@@ -28,10 +28,10 @@ function fakeExec(outcome: {
   error?: Error | null;
   stdout?: string;
   stderr?: string;
-}): RunExecFile & { calls: { file: string; args: readonly string[] }[] } {
-  const calls: { file: string; args: readonly string[] }[] = [];
-  const run: RunExecFile = (file, args, _options, callback) => {
-    calls.push({ file, args });
+}): RunExecFile & { calls: { file: string; args: readonly string[]; env: NodeJS.ProcessEnv }[] } {
+  const calls: { file: string; args: readonly string[]; env: NodeJS.ProcessEnv }[] = [];
+  const run: RunExecFile = (file, args, options, callback) => {
+    calls.push({ file, args, env: options.env });
     callback(outcome.error ?? null, outcome.stdout ?? "", outcome.stderr ?? "");
   };
   return Object.assign(run, { calls });
@@ -132,6 +132,22 @@ describe("anki_push — execute 把脚本输出交回模型", () => {
       expect(result.isError).toBe(true);
       expect(result.content[0]).toEqual({ type: "text", text: "spawn 失败" });
     } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("把 XUEGEN_ANKI_URL 传进子进程环境", async () => {
+    const home = homeWithVault(VAULT);
+    const originalAnkiUrl = process.env.XUEGEN_ANKI_URL;
+    process.env.XUEGEN_ANKI_URL = "http://127.0.0.1:19876";
+    try {
+      const exec = fakeExec({ stdout: "{}\n" });
+      await (await tool(exec, home)).execute("env", {});
+      expect(exec.calls[0]?.env.XUEGEN_ANKI_URL).toBe("http://127.0.0.1:19876");
+      expect(exec.calls[0]?.args.slice(1)).toEqual(ankiPushArgs(VAULT, false));
+    } finally {
+      if (originalAnkiUrl === undefined) delete process.env.XUEGEN_ANKI_URL;
+      else process.env.XUEGEN_ANKI_URL = originalAnkiUrl;
       rmSync(home, { recursive: true, force: true });
     }
   });

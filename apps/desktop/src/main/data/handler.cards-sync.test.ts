@@ -24,13 +24,22 @@ function stubScript(stdout: string): void {
   );
 }
 
-/** The (executable, argv, timeout) of the last spawn: argv[0] is the script. */
-function lastSpawn(): { executable: string; script: string; args: string[]; timeout: number } {
+function lastSpawn(): {
+  executable: string;
+  script: string;
+  args: string[];
+  timeout: number;
+  env: NodeJS.ProcessEnv | undefined;
+} {
   const call = execFileMock.mock.calls.at(-1);
   expect(call).toBeDefined();
-  const [executable, argv, options] = call as unknown as [string, string[], { timeout: number }];
+  const [executable, argv, options] = call as unknown as [
+    string,
+    string[],
+    { timeout: number; env?: NodeJS.ProcessEnv },
+  ];
   const [script, ...args] = argv;
-  return { executable, script: script ?? "", args, timeout: options.timeout };
+  return { executable, script: script ?? "", args, timeout: options.timeout, env: options.env };
 }
 
 const SYNC_RESULT = {
@@ -76,12 +85,14 @@ describe("cards.sync", () => {
     expect(spawn.timeout).toBe(120_000);
   });
 
-  it("passes --url to anki-sync.mjs when XUEGEN_ANKI_URL is a valid loopback URL", async () => {
+  it("leaves --url out when XUEGEN_ANKI_URL is set and passes it in the child env", async () => {
     process.env.XUEGEN_ANKI_URL = "http://127.0.0.1:19876";
     stubScript(JSON.stringify(SYNC_RESULT));
     const result = await handleDataRequest({ kind: "cards.sync", dryRun: false });
     expect(result.ok).toBe(true);
-    expect(lastSpawn().args).toEqual(["push", vault, "--json", "--url", "http://127.0.0.1:19876"]);
+    const spawn = lastSpawn();
+    expect(spawn.args).toEqual(["push", vault, "--json"]);
+    expect(spawn.env?.XUEGEN_ANKI_URL).toBe("http://127.0.0.1:19876");
   });
 
   it("adds --dry-run for a dry run", async () => {

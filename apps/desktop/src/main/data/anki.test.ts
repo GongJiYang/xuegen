@@ -1,12 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  ALLOWED_ANKI_ACTIONS,
-  ANKI_ENDPOINT,
-  ankiEndpoint,
-  buildAnkiRequest,
-  dueQuery,
-  isAllowedAnkiAction,
-} from "./anki.js";
+import { ALLOWED_ANKI_ACTIONS, buildAnkiRequest, dueQuery, isAllowedAnkiAction } from "./anki.js";
+import { ANKI_ENDPOINT, ankiEndpoint } from "../../shared/anki-url.js";
 
 describe("AnkiConnect read-only whitelist", () => {
   it("allows the read-only actions the status probe uses", () => {

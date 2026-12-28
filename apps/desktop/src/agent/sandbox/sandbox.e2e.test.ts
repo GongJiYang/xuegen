@@ -411,6 +411,75 @@ describe.skipIf(!DARWIN)("沙盒里的 Anki：经沙盒代理连 127.0.0.1:8765"
   }, 120_000);
 });
 
+describe.skipIf(!DARWIN)("沙盒里的假 Anki：XUEGEN_ANKI_URL 指向随机端口", () => {
+  let kit: Bench;
+  let anki: Server | null = null;
+  const originalAnkiUrl = process.env.XUEGEN_ANKI_URL;
+
+  beforeAll(async () => {
+    kit = await bench();
+    anki = createServer((request, response) => {
+      let body = "";
+      request.on("data", (chunk) => {
+        body += chunk;
+      });
+      request.on("end", () => {
+        const { action } = JSON.parse(body) as { action: string };
+        let result: unknown = null;
+        if (action === "version") result = 6;
+        else if (action === "modelFieldNames") result = ["Front", "Back"];
+        else if (action === "createDeck") result = 1;
+        else if (action === "getDeckConfig") result = { id: 1 };
+        else if (action === "setDeckConfigId") result = true;
+        else if (action === "findNotes") result = [];
+        else if (action === "notesInfo") result = [];
+        else if (action === "addNote") result = 1700000002;
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ result, error: null }));
+      });
+    });
+    await new Promise<void>((done) => anki?.listen(0, "127.0.0.1", done));
+    const address = anki?.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    process.env.XUEGEN_ANKI_URL = `http://127.0.0.1:${port}`;
+  }, 120_000);
+
+  afterAll(async () => {
+    if (originalAnkiUrl === undefined) delete process.env.XUEGEN_ANKI_URL;
+    else process.env.XUEGEN_ANKI_URL = originalAnkiUrl;
+    await kit?.runner.reset();
+    if (anki !== null) await new Promise<void>((done) => anki?.close(() => done()));
+    if (kit !== undefined) rmSync(kit.base, { recursive: true, force: true });
+    if (DARWIN) rmSync(SANDBOX_TMP, { recursive: true, force: true });
+  }, 120_000);
+
+  it("不带 --url 跑 anki-sync push 会写进假 Anki 并回填 ID", async () => {
+    const cards = join(kit.vault, "wiki", "knowledge", "flashcards", "deck", "a.md");
+    mkdirSync(join(kit.vault, "wiki", "knowledge", "flashcards", "deck"), { recursive: true });
+    writeFileSync(
+      cards,
+      ["TARGET DECK", "MME", "", "START", "Basic", "假 Anki 里的卡？", "Back: 是", "END", ""].join("\n"),
+      "utf8",
+    );
+
+    const script = join(repoRoot, "skills", "wiki-save", "anki-sync.mjs");
+    const result = await kit.run("anki-push-env", `node ${script} push ${kit.vault} --json`);
+    expect(result.code, result.stderr).toBe(0);
+    const parsed = JSON.parse(result.stdout) as { added: number };
+    expect(parsed.added).toBe(1);
+    expect(readFileSync(cards, "utf8")).toContain("<!--ID: 1700000002-->");
+  }, 120_000);
+
+  it("unset XUEGEN_ANKI_URL 后经代理访问 127.0.0.1:8765 被代理拒绝（403）", async () => {
+    const result = await kit.run(
+      "anki-8765-blocked",
+      `unset XUEGEN_ANKI_URL; curl -sS -m 5 --noproxy '' --proxy "$HTTP_PROXY" -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{"action":"version","version":6}' http://127.0.0.1:8765`,
+    );
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe("403");
+  }, 120_000);
+});
+
 describe("沙盒配置与库的位置（不跑真沙盒）", () => {
   it("库在临时目录里时，工作区/临时目录的放行不能把整个库打开（库优先）", () => {
     // 生产里 `roots.temp` 就是 `os.tmpdir()`；库整个放在临时目录下时（测试库、备份），
