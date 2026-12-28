@@ -466,7 +466,7 @@ test("push：同一牌组多张 duplicate 只查一次 findNotes", async () => {
 test("push：正反面里的 & < > 都转义后再发 addNote", async () => {
   const vault = await makeVault();
   const anki = await startAnki({
-    findNotes: (params) => ({ result: params.query === 'note:"Basic"' ? [] : [], error: null }),
+    findNotes: () => ({ result: [], error: null }),
   });
   try {
     await writeCard(vault, "escape/a.md", `TARGET DECK\nMME\n\n${BLOCK("$a<b$ 是什么", "A & B > x")}\n`);
@@ -756,7 +756,7 @@ test("push：正面不含 & < > 时不发 findNotes 和 notesInfo", async () => 
 test("push：多张含符号的卡只查一次 note:Basic", async () => {
   const vault = await makeVault();
   const anki = await startAnki({
-    findNotes: (params) => ({ result: params.query === 'note:"Basic"' ? [] : [], error: null }),
+    findNotes: () => ({ result: [], error: null }),
   });
   try {
     await writeCard(

@@ -45,7 +45,7 @@ order: 70
 **规则与限制**：
 - 只同步 `Basic`；其它笔记类型记「跳过」（`skills/wiki-save/anki-sync.mjs:349-374`）。
 - 缺 `END` 的块记失败「缺少 END」；正面空、缺 `Back:` 行、背面空也记失败（`skills/wiki-save/anki-sync.mjs:349-387`）。
-- `addNote` 带 `allowDuplicate: false`（`skills/wiki-save/anki-sync.mjs:584`）；正面含这三个符号的，先按旧写法在整个 Anki 里找一遍，找到就关联或记重复，不新加。报 duplicate 时按正面归一（去 HTML 标签、空白）找唯一候选回填 ID，找不到或不止一张就进「重复」（`skills/wiki-save/anki-sync.mjs:586-608,227-233`）。
+- `addNote` 带 `allowDuplicate: false`（`skills/wiki-save/anki-sync.mjs:584`）；正面含 `&`、`<`、`>` 的，先按旧写法在整个 Anki 里找一遍，找到就关联或记重复，不新加。报 duplicate 时按正面归一（去 HTML 标签、空白）找唯一候选回填 ID，找不到或不止一张就进「重复」（`skills/wiki-save/anki-sync.mjs:586-608,227-233`）。
 - 牌组名以 `书房::` 开头时自动套「书房」牌组的预设；Anki 里没有「书房」牌组时报告 `presetMissing`（`skills/wiki-save/anki-sync.mjs:27-28,397-410`）。
 - 默认地址 `http://127.0.0.1:8765`，单次调用超时 10 秒；`--dry-run` 只列要同步的卡，不连 Anki、不写文件（`skills/wiki-save/anki-sync.mjs:24-25,679`）。
 - 写回 ID 的页合并记成一笔 jj「卡片 <日期>」（一次提交覆盖全部写回页）；库不是 jj 仓库或记账失败都不阻断，只在输出里补一句（`skills/wiki-save/anki-sync.mjs:616-618,644-650`）。
