@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只留一种画布 设计稿</title>
+<style>
+:root{--gray-1:#fbfbfa;--gray-3:#efefee;--gray-4:#e8e8e7;--gray-6:#e6e6e4;--rule:#d9d9d6;--gray-8:#bcbcb8;--soft:#63635f;--ink:#1f2124;--card:#fff;--pane:#fff;--shell:#ebebe8;--accent-3:#e9f4fe;--accent-9:#1aa3ff;--accent-11:#0a65a0;--done:#2f7a50;--danger:#b3261e;--s1:#2a78d6;--s2:#1baf7a;--s3:#eda100;--shadow-2:0 8px 24px rgb(0 0 0/.12);--shadow-3:0 16px 40px -12px rgb(0 0 0/.35);color-scheme:light}
+:root[data-dark]{--gray-1:#161615;--gray-3:#232322;--gray-4:#2a2a29;--gray-6:#2e2e2c;--rule:#3e3e3b;--gray-8:#62625f;--soft:#a9a9a3;--ink:#ededeb;--card:#1c1c1b;--pane:#1e1f20;--shell:#131314;--accent-3:#0f2a3d;--accent-11:#6cc3ff;--done:#6cc092;--danger:#f2766b;--s1:#3987e5;--s2:#199e70;--s3:#c98500;--shadow-2:0 8px 24px rgb(0 0 0/.45);--shadow-3:0 16px 40px -12px rgb(0 0 0/.7);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1472px;padding:24px 16px 48px;background:var(--gray-1);color:var(--ink);font:14px/20px -apple-system,"PingFang SC",system-ui,sans-serif}
+h1{font-size:24px;line-height:30px;margin:0 0 8px}h2{font-size:18px;line-height:26px;margin:32px 0 8px}p{margin:0 0 12px}.lead,li{max-width:64em}li{margin-bottom:8px}ul,ol{padding-left:20px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}button:focus-visible,#cv:focus-visible{outline:2px solid var(--accent-9);outline-offset:1px}button:disabled{cursor:default}
+.pick{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 8px}.pick>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.pick span{color:var(--soft);margin-right:4px}
+.pick button{padding:4px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card)}.pick button:hover{background:var(--gray-3)}.pick button[aria-pressed=true]{background:var(--accent-3);border-color:var(--accent-9);color:var(--accent-11)}
+#say{min-height:40px;color:var(--soft);margin:8px 0;max-width:72em}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:1160px}td,th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--gray-6)}
+#fit{overflow-x:auto}
+#app{position:relative;display:flex;height:780px;margin:0 auto;overflow:hidden;border:1px solid var(--rule);border-radius:16px;background:var(--shell)}
+.sb{flex:none;width:260px;padding:16px 8px;font-size:13px;overflow:hidden}.sb.nar{width:76px;padding:16px 18px}
+.sb small{display:flex;justify-content:space-between;padding:16px 8px 4px;font-size:13px;line-height:20px;color:var(--soft)}
+.sb button,.sb .r{display:flex;gap:8px;align-items:center;width:100%;height:32px;padding:0 8px;border-radius:8px;text-align:left;overflow:hidden}.sb button:hover{background:var(--gray-4)}.sb .on{background:var(--gray-4)}
+.sb .k{padding-left:32px;font-size:12px;height:28px}.sb .t{flex:1;overflow:hidden;text-overflow:ellipsis}.sb .d{color:var(--soft)}.sb .g{color:var(--accent-11);font-weight:500}.sb i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-9)}.sb.nar button{width:40px;justify-content:center;margin-bottom:8px;background:var(--gray-4);font-weight:600}.sb.nar .on{outline:1px solid var(--gray-8)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;margin:32px 16px 12px 0;border-radius:16px;background:var(--pane);overflow:hidden}
+.bar{flex:none;display:flex;align-items:center;gap:20px;height:44px;padding:0 20px;color:var(--soft);white-space:nowrap}.bar b{margin-right:auto;font-weight:400;overflow:hidden;text-overflow:ellipsis}.bar button:hover{color:var(--ink)}
+.row{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 20px;border-top:1px solid var(--gray-6);border-bottom:1px solid var(--gray-6);font-size:13px;white-space:nowrap}
+.row p{display:flex;gap:8px;flex:1;min-width:0;margin:0}.row p>span{overflow:hidden;text-overflow:ellipsis}.row p>.n{flex:none}.row .s,.row .fin{color:var(--soft)}.row .fin{flex:none;padding-right:12px;margin-right:4px;border-right:1px solid var(--rule)}.row .fin em{font-style:normal;color:var(--done)}.row .fin b{font-weight:400;color:var(--danger)}
+.gh,.pri,.sec{flex:none;height:28px;padding:0 10px;border-radius:8px;font-size:13px;line-height:20px}.gh{color:var(--soft)}.gh:hover,.sec:hover{background:var(--gray-3);color:var(--ink)}.sec{border:1px solid var(--rule);background:var(--card)}.pri{background:var(--accent-11);color:var(--card);font-weight:600}.pri:hover{filter:brightness(1.1)}.pri:disabled{background:var(--gray-3);color:var(--soft)}
+#cv{position:relative;flex:1;min-height:0;overflow:hidden;background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1.1px,transparent 1.3px);background-size:22px 22px;outline-offset:-2px!important}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}.world.mv{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.tools{position:absolute;z-index:5;right:16px;top:12px;display:flex;align-items:center;height:34px;padding:0 4px;border:1px solid var(--rule);border-radius:10px;background:var(--pane);box-shadow:var(--shadow-3);font-size:12px;line-height:16px;color:var(--soft)}.tools button{height:24px;padding:0 8px;border-radius:6px}.tools button:hover{background:var(--gray-3);color:var(--ink)}
+.askx{position:absolute;z-index:5;right:16px;bottom:20px;height:34px;padding:0 14px;border:1px solid var(--rule);border-radius:99px;background:var(--pane);box-shadow:var(--shadow-2);font-size:13px}.askx:hover{background:var(--gray-3)}
+.node{position:absolute;background:var(--card);border:1px solid var(--rule);border-radius:8px;box-shadow:var(--shadow-3)}.node[data-t]{border-top:3px solid var(--tc)}.node header{padding:10px 16px 6px;font-size:12px;line-height:16px;color:var(--soft);cursor:grab;user-select:none}
+.node h3{margin:0 16px 8px;font-size:18px;line-height:26px}.node p{margin:0 16px 10px;font:15px/25px "Songti SC",serif}.node sub{font-size:.75em;line-height:0}.node .ck{margin:0 16px;padding:10px 0;border-top:1px solid var(--gray-6)}.node .ck p{margin:2px 0 6px}.node .ck small{font-size:12px;line-height:16px;color:var(--soft)}
+.ft{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:4px 16px 12px;font-size:13px}.ft .gap{flex:1}.lk{color:var(--accent-11);font-size:13px;font-weight:500}.lk:hover{text-decoration:underline}.node .m{color:var(--soft);font-size:13px}
+.node p.st{margin:0 16px 4px;font:600 14px/20px -apple-system,"PingFang SC",sans-serif}.node p.u{margin:0 16px 8px;font:13px/20px -apple-system,"PingFang SC",sans-serif;color:var(--soft)}
+.node dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 16px 12px;font-size:14px;line-height:22px}.node dt{color:var(--soft)}.node dd{margin:0}
+.seg{display:inline-flex;padding:2px;border-radius:99px;background:var(--gray-3)}.seg button{padding:1px 10px;border-radius:99px;font-size:12px}.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.15)}
+.sl{display:flex;align-items:center;gap:8px;padding:0 16px 0 24px;height:28px;font-size:13px}.sl .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl.h{padding-left:16px;font-weight:600}.sl span:last-child,.sl button{font-size:12px;color:var(--soft)}.sl button{display:none;color:var(--accent-11)}.sl:hover button,.sl:focus-within button{display:block}.sl:hover .pp{display:none}.sl span.go{color:var(--accent-11)}
+.sk{height:14px;margin:0 16px 12px;border-radius:4px;background:var(--gray-3);animation:p 1.2s infinite alternate}@keyframes p{to{opacity:.5}}
+.pl{position:absolute;white-space:nowrap;padding:6px 16px;border:1px solid var(--rule);border-radius:99px;background:var(--card);font-size:14px}
+svg.ln{position:absolute;left:0;top:0;overflow:visible;fill:none;stroke:var(--gray-8);stroke-width:2;pointer-events:none}
+.menu{position:absolute;z-index:20;width:440px;max-height:420px;overflow:auto;padding:8px;border:1px solid var(--rule);border-radius:12px;background:var(--pane);box-shadow:var(--shadow-3);font-size:13px;line-height:20px}
+.menu>button{display:grid;grid-template-columns:16px 36px 1fr auto;gap:8px;width:100%;padding:6px 8px;border-radius:8px;text-align:left}.menu>button:hover,.menu>button[aria-current]{background:var(--gray-3)}.menu .t{overflow:hidden;text-overflow:ellipsis}.menu .d{color:var(--soft)}.menu small{display:block;padding:8px 8px 2px;font-size:12px;line-height:16px;color:var(--soft)}.menu .tabs{display:flex;gap:4px;padding:0 0 6px;border-bottom:1px solid var(--gray-6)}.menu .tabs button{padding:4px 10px;border-radius:8px;color:var(--soft)}.menu .tabs button[aria-pressed=true]{background:var(--gray-3);color:var(--ink)}.menu .ok{color:var(--done)}
+.sub{padding:20px 40px;overflow:auto}.sub h3{font-size:18px;line-height:26px;margin:0 0 12px}.sub .tabs{display:flex;gap:24px;border-bottom:1px solid var(--rule);margin-bottom:8px}.sub .tabs span{padding:0 4px 8px;color:var(--soft)}.sub .tabs .on{color:var(--ink);border-bottom:2px solid var(--ink)}.sub .r{display:grid;grid-template-columns:1fr 96px 140px;gap:16px;padding:8px 0;border-bottom:1px solid var(--gray-6)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;max-width:1160px}.two figure{margin:0}.two figcaption{color:var(--soft);margin-bottom:4px}.two .sb{width:260px;border-radius:16px;background:var(--shell);padding:8px}.tc{padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--card);max-width:480px}.tc div{display:flex;align-items:center;gap:12px;padding:6px 0}.tc span{flex:1}
+@media(prefers-reduced-motion:reduce){.world.mv{transition:none}.sk{animation:none}}
+</style></head><body>
+<h1>只留一种画布</h1>
+<p class="lead">点侧栏的科目，打开这科的画布。上课变成画布上的两个动作：「学这节」和「学完了」。下面的样张能点、能拖、能滚；时刻可以直接选，也可以从「还没开始」一路点下去。卡片文字是示意。</p>
+<div class="pick" id="p1"></div><div class="pick" id="p2"></div><p id="say" aria-live="polite"></p>
+<div id="fit"><div id="app"></div></div>
+
+<h2>入口：现在和改后</h2>
+<div class="two">
+<figure><figcaption>侧栏 · 现在</figcaption><div class="sb"><small>画布<span>＋</span></small><div class="r k">离散数学学习计划</div><small>科目<span>＋</span></small><div class="r"><span class="t">⌄ 离散数学</span><i></i></div><div class="r k"><span class="d">今天</span><span class="t">D10 强归纳与良序原理</span><span class="g">开课</span></div><div class="r k">D8 <span class="d">12-16</span><span class="t">显式通项、求和记号</span></div><div class="r k">D7 <span class="d">12-14</span><span class="t">分情况证明、反证与逆否</span></div><div class="r k d">更早 7 个</div></div></figure>
+<figure><figcaption>侧栏 · 改后</figcaption><div class="sb"><small>画布<span>＋</span></small><div class="r k">读论文随手记</div><small>科目<span>＋</span></small><div class="r on"><span class="t">⌄ 离散数学</span><i></i></div><div class="r k d">以前的上课对话 9</div></div><p style="margin-top:8px;max-width:28em">科目名就是入口。「画布」一组只列自己建的。以前的对话点开还能看，正上到一半的那节在里面照旧上完。</p></figure>
+<figure><figcaption>总控今日卡 · 现在</figcaption><div class="tc"><div><span><b>离散 D10</b> · 强归纳与良序原理</span><button class="sec">开课 →</button></div></div><figcaption style="margin-top:16px">总控今日卡 · 改后</figcaption><div class="tc"><div><span><b>离散 D10</b> · 强归纳与良序原理</span><button class="sec">学这节 →</button></div></div><p style="margin-top:8px;max-width:28em">点了打开离散数学的画布，直接开始讲 D10。计划本、科目资料里的「开课」「上这节」也都换成它，走同一条路。</p></figure>
+</div>
+
+<h2>顶上那一行，每个时刻写什么</h2>
+<div class="scroll"><table>
+<tr><th>时刻</th><th>写什么</th><th>能点什么</th></tr>
+<tr><td>还没开始</td><td>下一节 D10 强归纳与良序原理 · 今天</td><td>换一节、学这节</td></tr>
+<tr><td>在学</td><td>在学 D10 · 第 2 张</td><td>换一节、学完了</td></tr>
+<tr><td>刚点学完了</td><td>✓ D10 学完了 · 正在写学习记录 ｜ 下一节 D8 …</td><td>撤销、换一节、学这节</td></tr>
+<tr><td>写好了</td><td>✓ D10 学完了 ｜ 下一节 D8 …</td><td>撤销（开始学下一节后收走）</td></tr>
+<tr><td>没写成</td><td>✓ D10 学完了 · 学习记录没写成：原因</td><td>再试一次、撤销。勾一直都在</td></tr>
+<tr><td>讲的小节对不上课次</td><td>在学 §5.5 算法正确性 · 不在课次里</td><td>点「学完了」时问一次「算进哪一节」，也可以不算。那一节还有别的小节没讲，就先算学了一半</td></tr>
+<tr><td>全学完了</td><td>这门课学完了</td><td>换一节（回去看）</td></tr>
+<tr><td>科目还没有课程，或关了插件</td><td>整行不显示</td><td>画布照常用</td></tr>
+</table></div>
+<ul>
+<li>「下一节」沿用现在的规则：学了一半的先接着，然后是今天排的，再是最早没学的。日期只写排在哪天，不写晚了几天。</li>
+<li>「换一节」只换这一行，不开始讲，也不改排期。D9 学到一半去学 D10，两节都在同一张画布上，各自接着讲。</li>
+<li>打开「查看」时这一行不显示，和现在的「只剩正文」一致。</li>
+</ul>
+
+<h2>学完以后，这一节收成一张卡</h2>
+<ul>
+<li>收进去的是学根写的讲解卡和贴在上面的提问。你自己写的笔记、拖进来的资料不收，留在原处。</li>
+<li>点「展开」原样摊开，位置、颜色、连线都不变。</li>
+<li>卡上的「学到哪、还差什么、下次从哪开始」读课程页那条学习记录，画布不另存。没答过题就写「学完了，还没验证」。</li>
+<li>「今天的量、难度」和「制卡」也放在这张卡上；不点就不会写进 Anki。</li>
+</ul>
+
+<h2>旧的上课有、新画布要补上的</h2>
+<div class="scroll"><table>
+<tr><th>旧的上课</th><th>新画布</th><th>第几步</th></tr>
+<tr><td>按课次讲，一节课可以跨几个小节</td><td>点「学这节」，把课次里的小节按顺序讲完；卡头写「D9 · §5.2」</td><td>2</td></tr>
+<tr><td>没有书的课也能上</td><td>按课次的主题讲，卡上写「没有对上原书」</td><td>2</td></tr>
+<tr><td>对照原书审核、讲课清单</td><td>每张卡写好后照样核对，结果写在卡底</td><td>2</td></tr>
+<tr><td>学习栏：术语、这节课、检查理解</td><td>默认收起，内容从画布上的卡取</td><td>2</td></tr>
+<tr><td>下课写记录、知识点、日志，存讲课原文</td><td>点「学完了」后在后台做；原文用这一节的卡片和提问拼出来</td><td>3</td></tr>
+<tr><td>撤销下课</td><td>「撤销」一次退干净。现在一次只退最近一笔，而学完会先打勾、再写记录，共两笔，要改成一起退</td><td>3</td></tr>
+<tr><td>制卡、今天的量、难度</td><td>放在收起来的那张卡上</td><td>3</td></tr>
+</table></div>
+
+<h2>分五步做</h2>
+<div class="scroll"><table>
+<tr><th>步</th><th>做完你能看到</th><th>出问题怎么退</th></tr>
+<tr><td>1 入口</td><td>点科目就是画布，顶上有「下一节」那一行。「学这节」暂时还进旧的上课</td><td>关掉「课程进度」插件；科目资料页还在</td></tr>
+<tr><td>2 学</td><td>「学这节」在画布上讲</td><td>「学这节」改回进旧的上课</td></tr>
+<tr><td>3 学完了</td><td>打勾、后台写记录、收成一张、能撤销。先在数据副本上和旧的下课逐项比，清单以外没有不同才往下走</td><td>撤销；旧的「下课」还在</td></tr>
+<tr><td>4 切换</td><td>「开课」「下课」和上课画布的入口去掉，旧对话收进「以前的上课对话」</td><td>旧代码还在，入口可以放回来</td></tr>
+<tr><td>5 清理</td><td>用一段时间没问题，再删旧代码</td><td>—</td></tr>
+</table></div>
+
+<h2>其他细节</h2>
+<ul>
+<li>已经用「把学过的放到画布」建过的那张，直接当这科的画布，不另建。一科有几张时用知识点最多的那张，其余留在「画布」一组。</li>
+<li>一科有两门课时共用一张画布，在「换一节」顶上切换；另一门课已有的画布不合并。</li>
+<li>打开画布不花模型。只有点「学这节」「讲这节」「讲下一张」、提问、作答或「学完了」才花。</li>
+<li>第一次打开时自动放课本和学过的知识点；你删掉的不会再放回来。</li>
+<li>科目画布上的「返回对话」换成「科目资料」；画布上没有对话，「上下文 0%」也不显示。</li>
+</ul>
+
+<h2>已定（用户 12-28：「可以，全按推荐」）</h2>
+<ol>
+<li><b>那一行放哪</b>：标题下面一整行，和现在下课那一行同一个位置，不挡卡片。</li>
+<li><b>从总控点「学这节」</b>：打开画布就开始讲。</li>
+<li><b>制卡和「今天的量、难度」</b>：放在学完收起来的那张卡上。</li>
+</ol>
+<script>
+const $=(q,e=document)=>e.querySelector(q),app=$("#app"),root=document.documentElement;
+const s={at:"next",w:1440,kind:"sub",dark:matchMedia("(prefers-color-scheme:dark)").matches};
+const u=new URLSearchParams(location.search);for(const k in s)if(u.has(k)){const x=u.get(k);s[k]=typeof s[k]=="boolean"?x=="1":typeof s[k]=="number"?+x:x}
+const v={x:0,y:0,k:.8};let n=2,open=false,menu=null,page="canvas",cur="D10",amt={},timer=0,made=false;
+const L={D7:["分情况证明、反证与逆否","12-14","ok"],D8:["数列：显式通项、求和记号","12-21",""],D9:["数学归纳法 I / II","12-23",""],D10:["强归纳与良序原理","今天",""],D11:["算法正确性与递归定义数列","12-30",""],D12:["迭代解递推与二阶线性递推","01-04",""]};
+const AT=[["next","还没开始"],["write","刚点学这节"],["learn","在学"],["last","这节讲完了"],["done","刚点学完了"],["saved","记录写好了"],["fail","记录没写成"],["free","讲了课次外的小节"],["nobook","没有书的课"]];
+const P1=[["at","时刻",AT]],P2=[["kind","画布",[["sub","科目画布"],["off","关掉插件"],["own","自己建的"]]],["w","窗口宽",[[1440,"1440"],[1312,"1312"],[960,"960"]]],["dark","颜色",[[false,"浅色"],[true,"深色"]]]];
+const C=[["强归纳多给了什么",["普通归纳证 P(k+1) 时，手里只有 P(k)。强归纳可以用从起点一直到 P(k) 的每一个。","例：大于 1 的整数都能被某个素数整除。k+1 是合数时写成 a·b，a 比 k+1 小，但不一定是 k，所以只知道 P(k) 不够。"],"只假设 P(k) 成立，上面的证明会卡在哪一步？","301–303"],["基例要验几个",["归纳步往回用到第几项，基例就要先验到能接上为止。","例：a<sub>1</sub>=1，a<sub>2</sub>=3，a<sub>k</sub>=a<sub>k−2</sub>+2a<sub>k−1</sub>。证每一项都是奇数时要用到 a<sub>k−2</sub>，隔了两项，所以 a<sub>1</sub> 和 a<sub>2</sub> 都要先验。"],"只验 a<sub>1</sub>，哪些项没有被证到？","304–307"],["良序原理",["一个非空的整数集合，如果所有元素都不小于某个定数，它就有最小的元素。","常见用法是反证：假设有反例，取最小的那个，再推出一个更小的反例，矛盾。"],"正有理数的集合有没有最小元素？为什么？","308–313"]];
+const lesson=(i,x,y,o={})=>`<section class="node" data-t style="--tc:var(--s1);left:${x}px;top:${y}px;width:480px"><header>D10 · §5.4 强归纳 · 第 ${i+1} / 3 张</header><h3>${C[i][0]}</h3>${C[i][1].map(p=>`<p>${p}</p>`).join("")}<div class="ck"><small>想一想</small><p>${C[i][2]}</p><button class="lk">写答案</button></div><div class="ft"><button class="lk">看原书 p.${C[i][3]}</button><span class="m">对照过原书</span><span class="gap"></span>${o.next?'<button class="pri" data-a="more">讲下一张</button>':o.end?'<span class="m">这一节讲完了</span>':""}</div></section>`;
+const skel=(t,x,y)=>`<section class="node" style="left:${x}px;top:${y}px;width:480px"><header>${t}</header><div class="sk"></div><div class="sk" style="width:60%"></div><div class="sk"></div></section>`;
+const H=410,X=460;
+const st=()=>({next:["","","",""],write:["在讲","","",""],learn:["在讲","","",""],last:["讲过","","",""],done:["学过","","",""],saved:["学过","","",""],fail:["学过","","",""],free:["","在讲","",""],nobook:["","","",""]})[s.at];
+function material(){const q=st(),r=[["§5.1 数列","258–274",""],["§5.2 数学归纳法 I","275–288",""],["§5.3 数学归纳法 II","289–300",""],["§5.4 强归纳与良序原理","301–313",q[0]],["§5.5 算法正确性","314–327",q[1]],["§5.6 递归定义数列","328–339",""]];
+ return`<section class="node" style="left:0;top:0;width:400px;padding-bottom:12px"><header>资料 · 书</header><h3>Discrete Mathematics with Applications</h3><div class="sl h"><span class="t">⌄ 第 5 章 数列与归纳</span></div>${r.map((x,i)=>`<div class="sl"><span class="t">${x[0]}</span>${x[2]?`<span class="go">${x[2]}</span>`:`<span class="pp">p.${x[1]}</span><button data-a="${i==4?"free":i==3?"start":"noop"}">讲这节</button>`}</div>`).join("")}</section>`}
+const concept=(t,p,x,y)=>`<section class="node" data-t style="--tc:var(--s2);left:${x}px;top:${y}px;width:400px"><header>§4.7 · D7 学的</header><h3>${t}</h3><p>${p}</p><div class="ft"><button class="lk">展开全文</button><button class="lk">看原书</button></div></section>`;
+const note=(x,y)=>`<section class="node" style="left:${x}px;top:${y}px;width:300px"><header>笔记</header><p>强归纳不是更强的定理，只是假设写得更宽。</p></section>`;
+const qa=(x,y)=>`<section class="node" style="left:${x}px;top:${y}px;width:340px"><header>你问的</header><h3 style="font-size:15px;line-height:22px">什么时候必须用强归纳？</h3><p>归纳步要用到的不是紧挨着的前一项，而且事先说不准是哪一项的时候。</p></section>`;
+const seg=(k,o)=>`<span class="seg">${o.map(x=>`<button data-a="amt" data-k="${k}" data-v="${x}" aria-pressed="${amt[k]===x}">${x}</button>`).join("")}</span>`;
+function fold(){const wr=s.at=="done",bad=s.at=="fail";
+ return`<section class="node" data-t style="--tc:var(--s1);left:${X}px;top:0;width:480px"><header>D10 学的 · 12-28 · 3 张卡，问过 1 次</header><h3>强归纳与良序原理</h3><p class="st">学完了，还没验证</p>${wr?'<p class="u">学习记录写好后，这里会写学到哪、还差什么。</p>':bad?'<p class="u">学习记录没写成，在顶上那一行再试一次。</p>':"<dl><dt>学到哪</dt><dd>三张都讲完了</dd><dt>还差什么</dt><dd>三道「想一想」还没答</dd><dt>下次从哪开始</dt><dd>先答这三道，再用强归纳证一个命题</dd></dl>"}<div class="ft"><span class="m">今天的量</span>${seg("a",["偏少","刚好","偏多"])}<span class="m">难度</span>${seg("b",["轻松","正好","吃力"])}</div><div class="ft"><button class="lk" data-a="fold" aria-expanded="${open}">${open?"收起":"展开 3 张"}</button><button class="lk">看学习记录</button><span class="gap"></span>${wr||bad?"":`<button class="sec" data-a="cards" ${made?"disabled":""}>${made?"卡片草稿打开了":"制卡 4 张"}</button>`}</div></section>`}
+const ln=(...d)=>`<svg class="ln" width="1" height="1"><path d="${d.join("")}"/></svg>`;
+const cards=(x,m,o)=>Array.from({length:m},(_,i)=>lesson(i,x+(i>1?576:0),(i%2)*H,{next:o&&i==m-1&&m<3,end:o&&i==m-1&&m==3})).join("");
+function world(){
+ if(s.kind=="own")return`<section class="node" style="left:0;top:0;width:360px"><header>资料 · 论文</header><h3>怎么读一篇论文</h3><div class="sl"><span class="t">第一遍</span><span class="pp">p.1</span><button>讲这节</button></div><div class="sl"><span class="t">第二遍</span><span class="pp">p.2</span><button>讲这节</button></div></section>${note(440,20)}`;
+ const old=`<div class="pl" style="left:0;top:330px">Ch4 · 证明方法</div>${concept("反证与逆否","要证「若 p 则 q」，可以改证「若非 q 则非 p」；也可以假设结论不成立，推出矛盾。",0,380)}${concept("√2 是无理数","假设能写成最简分数，会推出分子分母都是偶数，矛盾。",0,620)}`;
+ const M=material(),line=ln(`M400 210 C430 210 430 60 ${X} 60`);
+ if(s.at=="nobook")return`<section class="node" data-t style="--tc:var(--s1);left:0;top:0;width:480px"><header>D2 · 环形队列 · 第 1 张 · 没有对上原书</header><h3>数组怎么首尾相接</h3><p>下标加一以后对数组长度取余，走到末尾就回到 0，前面空出来的格子又能用。</p><div class="ck"><small>想一想</small><p>长度是 5 的数组，下标 4 的下一个是几？</p><button class="lk">写答案</button></div><div class="ft"><span class="m">按这节的主题讲的，没有原书可以核对</span><span class="gap"></span><button class="pri">讲下一张</button></div></section>`;
+ if(s.at=="next")return M+old+note(1040,0);
+ if(s.at=="write")return M+old+line+skel("D10 · 在读原书 p.301–313…",X,0)+note(1040,0);
+ if(s.at=="free")return M+old+line+`<section class="node" data-t style="--tc:var(--s3);left:${X}px;top:0;width:480px"><header>§5.5 算法正确性 · 第 1 / 3 张</header><h3>循环不变式</h3><p>每次循环开始前都成立的一句话。证三件事：进循环前成立；转一圈后还成立；循环结束时，它能推出想要的结果。</p><div class="ft"><button class="lk">看原书 p.314–318</button><span class="gap"></span><button class="pri">讲下一张</button></div></section>`+note(1040,0);
+ if(["done","saved","fail"].includes(s.at)){const e=open?ln(`M940 120 C990 120 980 60 1040 60`)+cards(1040,3,false)+qa(1616,430):"";return M+old+line+fold()+e+note(X,330)}
+ const m=s.at=="last"?3:n;return M+old+line+ln(`M700 300 L700 ${H}`)+cards(X,m,true)+(m>2?note(1036,430):qa(1036,60)+note(1036,330))}
+const nx=()=>["done","saved","fail"].includes(s.at)?(cur=="D10"?"D8":cur):cur;
+function row(){if(s.kind!="sub")return"";const d=nx(),l=L[d];let p="",a="";
+ const next=`<p><span class="n s">下一节</span><span>${d} ${l[0]}</span><span class="n s">· ${l[1]=="今天"?"今天":"排在 "+l[1]}</span></p>`,sw='<button class="gh" data-a="menu" aria-haspopup="menu">换一节</button>',go='<button class="pri" data-a="start">学这节</button>';
+ if(s.at=="next"){p=next;a=sw+go}
+ else if(s.at=="write"){p='<p><span class="n s">在学</span><span>D10 强归纳与良序原理</span><span class="n s">· 在写第 1 张</span></p>';a=sw+'<button class="sec" data-a="stop">停下</button>'}
+ else if(s.at=="learn"||s.at=="last"){const m=s.at=="last"?3:n;p=`<p><span class="n s">在学</span><span>D10 强归纳与良序原理</span><span class="n s">· 第 ${m} 张</span></p>`;a=sw+`<button class="${m==3?"pri":"sec"}" data-a="finish">学完了</button>`}
+ else if(s.at=="free"){p='<p><span class="n s">在学</span><span>§5.5 算法正确性</span><span class="n s">· 不在课次里</span></p>';a=sw+'<button class="sec" data-a="which" aria-haspopup="menu">学完了</button>'}
+ else if(s.at=="nobook"){p='<p><span class="n s">在学</span><span>D2 环形队列</span><span class="n s">· 第 1 张</span></p>';a='<button class="gh">换一节</button><button class="sec">学完了</button>'}
+ else{const bad=s.at=="fail";p=`<span class="fin"><em>✓</em> D10 学完了${s.at=="done"?" · 正在写学习记录":bad?" · <b>学习记录没写成：连不上模型</b>":""}　${bad?'<button class="lk" data-a="again">再试一次</button>　':""}<button class="lk" data-a="undo">撤销</button></span>${next}`;a=sw+go}
+ return`<div class="row" role="group" aria-label="课程进度">${p}${a}</div>`}
+function menuHtml(){if(!menu)return"";const w=menu=="which";
+ const it=(k)=>`<button data-a="${w?"into":"pickl"}" data-v="${k}" ${!w&&k==nx()?"aria-current=true":""}><span class="${L[k][2]}">${L[k][2]=="ok"?"✓":k=="D10"&&["learn","last"].includes(s.at)?"◐":"○"}</span><span>${k}</span><span class="t">${L[k][0]}</span><span class="d">${L[k][1]}</span></button>`;
+ return`<div class="menu" style="right:20px;top:${menu.top||0}px">${w?`<small>§5.5 算进哪一节</small>${["D11","D12"].map(it).join("")}<button data-a="into" data-v=""><span></span><span></span><span class="t">不算进课次</span><span class="d">进度不变</span></button>`:`<div class="tabs"><button aria-pressed="true">Epp 离散数学</button><button aria-pressed="false">证明写作</button></div><small>没学的</small>${["D8","D9","D10","D11","D12"].map(it).join("")}<small>学过的</small>${it("D7")}`}</div>`}
+const TXT={next:"打开画布什么都不会发生。点「学这节」才开始讲。",write:"画布移到课本旁边，先出一张占位卡。这时可以停下，也可以继续拖、继续写笔记。",learn:"点「讲下一张」继续。随时能走，不用结束，回来还在原处。",last:"三张讲完了，「学完了」变成主按钮。不点也没关系，进度不会变。",done:"勾马上就打上了。学习记录在后台写，不用等，可以接着学下一节。",saved:"这一节收成一张卡。笔记是你写的，留在外面。点「展开 3 张」看原来的卡。",fail:"打勾和写记录是两件事：记录没写成，勾还在，可以再试一次。",free:"直接点课本里的小节也能讲。这一节和课次对不上，点「学完了」时才问算进哪一节。",nobook:"没有书的课按主题讲，卡上写明没有对上原书。"};
+function picks(id,P){const e=$(id);e.innerHTML=P.map(([k,l,o])=>`<div role="group" aria-label="${l}"><span>${l}</span>${o.map(([x,t],i)=>`<button data-k="${k}" data-i="${i}" aria-pressed="${s[k]===x}">${t}</button>`).join("")}</div>`).join("");
+ e.onclick=ev=>{const b=ev.target.closest("button");if(!b)return;const {k,i}=b.dataset;clearTimeout(timer);menu=null;page="canvas";s[k]=P.find(p=>p[0]==k)[2][i][0];if(k=="at"){s.kind="sub";open=false;n=2;cur="D10"}home();draw();$(`${id} [data-k="${k}"][data-i="${i}"]`).focus()}}
+function home(){v.k=s.w>1200?.8:.62;v.x=24;v.y=64}
+function move(){const w=$(".world",app);if(w)w.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.k})`;const z=$("[data-z]",app);if(z)z.textContent=Math.round(v.k*100)+"%"}
+function side(){const o=s.kind=="own",nar=s.w<1400,nm=s.at=="nobook"?"数据结构与算法":"离散数学";
+ if(nar)return`<nav class="sb nar" aria-label="侧栏"><button title="画布" data-a="own" class="${o?"on":""}">画</button><button title="编程语言与编程范式">编</button><button title="离散数学" data-a="subj" class="${!o&&nm[0]=="离"?"on":""}">离</button><button title="数据结构与算法" class="${!o&&nm[0]=="数"?"on":""}">数</button></nav>`;
+ return`<nav class="sb" aria-label="侧栏"><button>总控</button><button>计划本</button><button>书房</button><small>画布<span>＋</span></small><button class="k ${o?"on":""}" data-a="own">读论文随手记</button><small>科目<span>＋</span></small><button><span class="t">› 编程语言与编程范式</span></button><button data-a="subj" class="${!o&&nm[0]=="离"?"on":""}"><span class="t">⌄ 离散数学</span><i title="今天有课"></i></button><button class="k d">以前的上课对话 9</button><button class="${!o&&nm[0]=="数"?"on":""}"><span class="t">› 数据结构与算法</span></button></nav>`}
+function draw(){root.toggleAttribute("data-dark",s.dark);picks("#p1",P1);picks("#p2",P2);
+ $("#say").textContent=s.kind=="own"?"自己建的画布和科目画布是同一种东西，只是「课程进度」默认关着。放资料、讲这节、提问都一样。":s.kind=="off"?"关掉「课程进度」插件：那一行和所有课次、日期都不见了，卡片和进度都留着。在「插件」里再打开。":TXT[s.at];
+ app.style.width=s.w+"px";const o=s.kind=="own",nm=o?"读论文随手记":s.at=="nobook"?"数据结构与算法":"离散数学";
+ if(page=="sub"){app.innerHTML=side()+`<div class="main"><div class="bar"><b>${nm} · 科目资料</b><button data-a="back">回到画布</button><span>⋯</span></div><div class="sub"><h3>${nm}</h3><div class="tabs"><span class="on">章节</span><span>知识点</span><span>知识结构</span><span>讲义</span><span>问这门课</span><span>资料</span></div><div class="r"><span>§5.1 数列</span><span>p.258</span><span>○ D8 · 12-21</span></div><div class="r"><span>§5.2 数学归纳法 I</span><span>p.275</span><span>○ D9 · 12-23</span></div><div class="r"><span>§5.4 强归纳与良序原理</span><span>p.301</span><span>${["done","saved","fail"].includes(s.at)?"✓":"○"} D10 · 12-28</span></div><p style="margin-top:12px;color:var(--soft)">这一页先原样保留，以后怎么改由 #614 定。</p></div></div>`;return}
+ const r=row();
+ app.innerHTML=side()+`<div class="main"><div class="bar"><b>${nm}</b>${o?"":'<button data-a="mat">科目资料</button>'}<span>⋯</span></div>${r}<div id="cv" tabindex="0" aria-label="画布样张"><div class="world">${world()}</div><div class="tools"><button>＋ 资料</button><button data-a="plug">插件</button><button data-a="out" aria-label="缩小">−</button><span data-z></span><button data-a="in" aria-label="放大">＋</button><button>整理</button><button data-a="fit">看全部</button><button>查看</button></div><button class="askx">问学根</button></div></div>`;
+ if(menu){const h=document.createElement("div");h.innerHTML=menuHtml();const m=h.firstChild,b=$(`[data-a=${menu}]`,app).getBoundingClientRect(),a=app.getBoundingClientRect();m.style.right=Math.max(16,Math.min(a.right-b.right,a.width-456))+"px";m.style.top=b.bottom-a.top+6+"px";app.append(m)}
+ move()}
+function slide(){const w=$(".world",app);w?.classList.add("mv")}
+function act(a,b){
+ if(a=="menu"||a=="which"){menu=menu==a?null:a;draw();$(".menu button",app)?.focus();return}
+ if(a=="noop")return;menu=null;
+ if(a=="start"){if(nx()!="D10"||["done","saved","fail"].includes(s.at)){$("#say").textContent=`会开始讲 ${nx()}，做法和 D10 一样。样张只画了 D10。`;draw2();return}s.kind="sub";s.at="write";n=1;home();draw();slide();timer=setTimeout(()=>{if(s.at=="write"){s.at="learn";draw()}},1600);return}
+ if(a=="stop"){clearTimeout(timer);s.at="next"}else if(a=="more"){n++;if(n>=3){n=3;s.at="last"}draw();slide();v.y=n==2?64-H*v.k*.5:64;if(n==3)v.x=24-400*v.k;requestAnimationFrame(move);return}
+ else if(a=="finish"){s.at="done";open=false;home();draw();timer=setTimeout(()=>{if(s.at=="done"){s.at="saved";draw()}},2600);return}
+ else if(a=="again"){s.at="done";draw();timer=setTimeout(()=>{if(s.at=="done"){s.at="saved";draw()}},1800);return}
+ else if(a=="undo"){clearTimeout(timer);s.at="last";cur="D10";open=false}
+ else if(a=="free"){s.at="free"}else if(a=="into"){s.at="next";cur="D10";draw();$("#say").textContent=b.dataset.v?b.dataset.v=="D11"?"§5.5 的卡记到 D11 里。D11 还有 §5.6 没讲，先算学了一半，不打勾。":"§5.5 的卡记到 D12 里。D12 自己的小节还没讲，先算学了一半，不打勾。":"卡片留在画布上，课程进度不变。";return}
+ else if(a=="pickl"){cur=b.dataset.v;if(!["done","saved","fail"].includes(s.at))s.at=cur=="D10"&&n&&s.at!="next"?s.at:"next"}
+ else if(a=="fold")open=!open;else if(a=="cards")made=true;else if(a=="amt")amt[b.dataset.k]=b.dataset.v;
+ else if(a=="mat")page="sub";else if(a=="back")page="canvas";else if(a=="own")s.kind="own",page="canvas";else if(a=="subj"){s.kind="sub";page="canvas";if(s.at=="nobook")s.at="next"}
+ else if(a=="plug"){if(s.kind!="own")s.kind=s.kind=="off"?"sub":"off"}
+ else if(a=="in"||a=="out"){zoom(a=="in"?1.2:1/1.2);return}else if(a=="fit"){home();v.k=s.w>1200?.55:.45}else return;
+ draw()}
+function draw2(){const t=$("#say").textContent;draw();$("#say").textContent=t}
+function zoom(f,px=400,py=250){const k=Math.min(1.6,Math.max(.2,v.k*f));v.x=px-(px-v.x)*k/v.k;v.y=py-(py-v.y)*k/v.k;v.k=k;move()}
+app.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)act(b.dataset.a,b);else if(menu&&!e.target.closest(".menu")){menu=null;draw()}});
+app.addEventListener("keydown",e=>{if(e.key=="Escape"&&menu){const m=menu;menu=null;draw();$(`[data-a=${m}]`,app)?.focus()}});
+app.addEventListener("wheel",e=>{if(!e.target.closest("#cv"))return;e.preventDefault();const r=$("#cv").getBoundingClientRect();if(e.ctrlKey||e.metaKey)zoom(Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top);else{v.x-=e.deltaX;v.y-=e.deltaY;move()}},{passive:false});
+app.addEventListener("pointerdown",e=>{if(!e.target.closest("#cv")||e.target.closest("button,.menu,.row,.node p"))return;let x=e.clientX,y=e.clientY;const N=e.target.closest(".node"),h=N&&e.target.closest("header");if(N&&!h)return;const m=q=>{const dx=q.clientX-x,dy=q.clientY-y;x=q.clientX;y=q.clientY;if(h){N.style.left=parseFloat(N.style.left)+dx/v.k+"px";N.style.top=parseFloat(N.style.top)+dy/v.k+"px"}else{v.x+=dx;v.y+=dy;move()}};addEventListener("pointermove",m);addEventListener("pointerup",()=>removeEventListener("pointermove",m),{once:true})});
+home();draw();
+</script></body></html>
