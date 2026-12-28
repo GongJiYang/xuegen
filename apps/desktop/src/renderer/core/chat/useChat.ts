@@ -14,6 +14,7 @@ import type { AgentToHostMessage, ChatMessage, SessionRole } from "@shared/proto
 import { chatReducer, initialChatState, isThinking, reduceAgentEvent } from "./chat-reducer.js";
 import { splitActionMarker } from "./action-marker.js";
 import { composeOutgoing } from "./compose-outgoing.js";
+import { sameAction } from "./same-action.js";
 import { sessionFileChanged } from "./session-change.js";
 import { isComposerDisabled, noticesFor } from "./view-models.js";
 import { resetScrollMemory } from "./use-scroll-memory.js";
@@ -300,6 +301,9 @@ export function useChat(
       if (disabledRef.current) return;
       if (streamingRef.current) return;
       if (!lastUser) return;
+      if (prefaceRef.current !== null && sameAction(prefaceRef.current, lastUser.markdown)) {
+        setPreface(null);
+      }
       const failedLast =
         lastMessage !== undefined && lastMessage.role === "assistant" && lastMessage.errorMessage !== undefined;
       client.send({
