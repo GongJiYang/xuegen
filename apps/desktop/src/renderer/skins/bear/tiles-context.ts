@@ -34,6 +34,10 @@ export const KeysFocusContext = createContext(0);
 
 export const KeysFocusSourceContext = createContext<string | null>(null);
 
+export const KeysFocusHandledContext = createContext(false);
+
+export const KeysFocusMarkHandledContext = createContext<(count: number) => void>(() => undefined);
+
 export const CourseSubjectContext = createContext<{ id: string; title: string } | null>(null);
 
 export const CourseLessonContext = createContext<string | null>(null);

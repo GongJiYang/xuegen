@@ -48,7 +48,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
   const [menuRequest, setMenuRequest] = useState(0);
   const requestMenu = useCallback(() => setMenuRequest((count) => count + 1), []);
-  const { keysFocus, keysFocusSource, openKeys } = useKeysFocus(props.onOpenTool);
+  const { keysFocus, keysFocusSource, keysFocusHandled, openKeys, markKeysFocusHandled } = useKeysFocus(props.onOpenTool);
   const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
   const trash = useTrash(props.sessions.current ?? null);
@@ -145,7 +145,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     [studyRequest],
   );
   const wrap = (node: ReactElement): ReactElement => (
-    <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus} keysFocusSource={keysFocusSource}>
+    <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus} keysFocusSource={keysFocusSource} keysFocusHandled={keysFocusHandled} markKeysFocusHandled={markKeysFocusHandled}>
       {node}
     </ShellProviders>
   );

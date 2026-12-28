@@ -429,7 +429,7 @@
   align-items: center;
   gap: 4px 12px;
 }
-[data-skin="bear"] .bear-answer-status-link {
+[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-link {
   min-height: 24px;
 }
 [data-skin="bear"] .bear-answer-status-detail {

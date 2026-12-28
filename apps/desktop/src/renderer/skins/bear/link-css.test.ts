@@ -137,6 +137,12 @@ describe("bear links in CSS", () => {
     expect(flat(`${PREFIX}.bear-canvas-outline header .bear-link`)).toContain("min-height:24px");
   });
 
+  it("keeps the 24px answer-status hit height on error lines only", () => {
+    const flat = (selector: string): string => rule(selector).replace(/\s+/g, "");
+    expect(flat(`${PREFIX}.bear-answer-status[data-kind="error"] .bear-answer-status-link`)).toContain("min-height:24px");
+    expect(SKIN).not.toContain(`${PREFIX}.bear-answer-status-link {`);
+  });
+
   it("removes the old accent link modifier", () => {
     expect(CSS.replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain(".bear-link-accent");
   });

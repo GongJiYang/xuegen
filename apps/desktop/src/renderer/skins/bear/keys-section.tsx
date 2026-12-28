@@ -6,7 +6,12 @@ import { presetOf, removePrompt, rowParts } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysForm } from "./keys-form.js";
 import { KeysWebRow } from "./keys-web-row.js";
-import { KeysFocusContext, KeysFocusSourceContext } from "./tiles-context.js";
+import {
+  KeysFocusContext,
+  KeysFocusHandledContext,
+  KeysFocusMarkHandledContext,
+  KeysFocusSourceContext,
+} from "./tiles-context.js";
 
 export function KeysSection(): ReactElement {
   const { overview, error, testingId, migrated, testRow, save, remove, migrate, setTavily, setExa } =
@@ -17,16 +22,23 @@ export function KeysSection(): ReactElement {
   const [migrateHidden, setMigrateHidden] = useState(false);
   const keysFocus = useContext(KeysFocusContext);
   const keysFocusSource = useContext(KeysFocusSourceContext);
+  const keysFocusHandled = useContext(KeysFocusHandledContext);
+  const markKeysFocusHandled = useContext(KeysFocusMarkHandledContext);
   const sectionRef = useRef<HTMLElement | null>(null);
+  const handledFocusRef = useRef<number | null>(null);
   const sourceTargetFound =
     keysFocusSource !== null && overview?.sources.some((row) => row.id === keysFocusSource) === true;
   useEffect(() => {
     if (keysFocus <= 0 || keysFocusSource === null || overview === null) return;
-    const row = sectionRef.current?.querySelector<HTMLElement>(`[data-keys-row="${keysFocusSource}"]`);
+    if (keysFocusHandled || handledFocusRef.current === keysFocus) return;
+    const rows = sectionRef.current?.querySelectorAll<HTMLElement>("[data-keys-row]") ?? [];
+    const row = [...rows].find((element) => element.getAttribute("data-keys-row") === keysFocusSource);
     if (!row) return;
     if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
     row.querySelector<HTMLElement>('[data-keys-action="edit"]')?.focus();
-  }, [keysFocus, keysFocusSource, overview]);
+    handledFocusRef.current = keysFocus;
+    markKeysFocusHandled(keysFocus);
+  }, [keysFocus, keysFocusSource, overview, keysFocusHandled, markKeysFocusHandled]);
 
   const onSave = async (draft: SourceDraft, probe: ProbeResult | null): Promise<boolean> => {
     const test = probe !== null && probe.state !== "untested" ? probe : undefined;
