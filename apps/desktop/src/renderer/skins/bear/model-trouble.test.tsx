@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { XuegenBridge } from "@shared/protocol.js";
 import type { ShellProps, ToolDescriptor } from "../contract.js";
 import type { ChatState } from "../../core/chat/chat-reducer.js";
 import { initialChatState } from "../../core/chat/chat-reducer.js";
@@ -14,7 +15,14 @@ import { Composer } from "./composer.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { ShellNavContext } from "./tiles-context.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(window, "xuegen");
+});
+
+function stubData(data: ReturnType<typeof vi.fn>): void {
+  window.xuegen = { data } as unknown as XuegenBridge;
+}
 
 const MODEL = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek V4" };
 
@@ -289,5 +297,73 @@ describe("Bear 窗口里问不了时的提示", () => {
     second.rerender(<BearWindow state={chatState()} onSend={onSend} />);
     await userEvent.type(again, "{Enter}");
     expect(onSend).toHaveBeenLastCalledWith("重启时写的");
+  });
+
+  it("两种停了都有重新启动主按钮，详情还在", () => {
+    for (const fatal of [
+      { error: "agent 进程反复退出，已停止自动重启。", gaveUp: true },
+      { error: "未找到 agent 进程入口：/x", gaveUp: false },
+    ]) {
+      const { unmount } = render(<BearWindow state={chatState({ fatal, agentStatus: "crashed" })} />);
+      const restart = screen.getByRole("button", { name: "重新启动" });
+      expect(restart.className).toContain("bear-btn-primary");
+      expect(screen.getByRole("button", { name: strings.chat.errorDetail })).toBeTruthy();
+      unmount();
+    }
+    const stopped = render(<BearWindow state={chatState({ agentStatus: "stopped" })} />);
+    expect(screen.getByRole("button", { name: "重新启动" }).className).toContain("bear-btn-primary");
+    stopped.unmount();
+  });
+
+  it("没有模型、重启中、启动中都没有重新启动", () => {
+    const cases = [
+      chatState({ models: [], modelsReason: "No models available.", session: null }),
+      chatState({ agentStatus: "restarting" }),
+      chatState({ agentStatus: "starting" }),
+    ];
+    for (const state of cases) {
+      const { unmount } = render(<BearWindow state={state} />);
+      expect(screen.queryByRole("button", { name: "重新启动" })).toBeNull();
+      unmount();
+    }
+  });
+
+  it("连点两次只发一次 agent.restart，等回应时禁用，失败后恢复能点", async () => {
+    let resolve!: (value: unknown) => void;
+    const pending = new Promise((next) => {
+      resolve = next;
+    });
+    const data = vi.fn(() => pending);
+    stubData(data);
+    render(<BearWindow state={chatState({ fatal: { error: "boom", gaveUp: false } })} />);
+    const button = screen.getByRole("button", { name: "重新启动" }) as HTMLButtonElement;
+    await userEvent.click(button);
+    expect(data).toHaveBeenCalledTimes(1);
+    expect(data).toHaveBeenCalledWith({ kind: "agent.restart" });
+    expect(button.disabled).toBe(true);
+    await userEvent.click(button);
+    expect(data).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolve({ ok: false, code: "unknown", error: "失败" });
+    });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await userEvent.click(button);
+    expect(data).toHaveBeenCalledTimes(2);
+  });
+
+  it("已经打了字，走完停了 → 启动 → 好了，字还在，发得出去", async () => {
+    const onSend = vi.fn();
+    const stopped = chatState({ fatal: { error: "boom", gaveUp: false }, agentStatus: "crashed" });
+    const { rerender } = render(<BearWindow state={stopped} onSend={onSend} />);
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+    await userEvent.type(field, "留着的话{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(field.value).toBe("留着的话");
+    rerender(<BearWindow state={chatState({ agentStatus: "starting" })} onSend={onSend} />);
+    expect(field.value).toBe("留着的话");
+    rerender(<BearWindow state={chatState()} onSend={onSend} />);
+    expect(field.value).toBe("留着的话");
+    await userEvent.type(field, "{Enter}");
+    expect(onSend).toHaveBeenCalledWith("留着的话");
   });
 });

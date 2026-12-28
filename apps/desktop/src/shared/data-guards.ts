@@ -317,7 +317,7 @@ export function isDataRequest(value: unknown): value is DataRequest {
     case "skills.review":
     case "skills.discard":
       return typeof value.name === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value.name);
-    case "update.check":
+    case "update.check": case "agent.restart":
     case "update.download":
     case "update.install":
       return true;

@@ -150,6 +150,7 @@ describe("isDataRequest", () => {
       { kind: "update.check" },
       { kind: "update.download" },
       { kind: "update.install" },
+      { kind: "agent.restart" },
     ];
     for (const request of valid) {
       expect(isDataRequest(request)).toBe(true);

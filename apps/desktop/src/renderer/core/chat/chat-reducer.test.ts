@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { chatReducer, initialChatState, isThinking, type ChatState } from "./chat-reducer.js";
 import type { AgentToHostMessage, ChatMessage } from "@shared/protocol.js";
+import { troubleFor } from "./state-trouble.js";
+import { troubleStrings } from "./trouble-strings.js";
 
 function reduce(state: ChatState, event: AgentToHostMessage): ChatState {
   return chatReducer(state, { kind: "agent-event", event });
@@ -152,10 +154,41 @@ describe("chatReducer agent events", () => {
     const first = reduce(READY, { type: "error", error: "boom" });
     const second = reduce(first, { type: "fatal", error: "crash" });
     expect(second.errors).toEqual(["boom"]);
-    expect(second.fatal).toBe("crash");
+    expect(second.fatal).toEqual({ error: "crash", gaveUp: false });
     const ready = reduce(second, { type: "ready", state: sessionState(), models: { models: [MODEL] } });
     expect(ready.fatal).toBeNull();
     expect(ready.agentStatus).toBe("ready");
+  });
+
+  it("fatal(gaveUp) shows repeated exits, starting clears it, ready removes the notice", () => {
+    const fatal = reduce(READY, {
+      type: "fatal",
+      error: "agent 进程反复退出，已停止自动重启。",
+      gaveUp: true,
+    });
+    expect(fatal.fatal).toEqual({ error: "agent 进程反复退出，已停止自动重启。", gaveUp: true });
+    expect(troubleFor(fatal)?.text).toBe(troubleStrings.stoppedRepeated);
+    const starting = reduce(fatal, { type: "agent-status", status: "starting" });
+    expect(starting.fatal).toBeNull();
+    expect(troubleFor(starting)).toMatchObject({ tone: "info", text: troubleStrings.starting, busy: true });
+    const ready = reduce(starting, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL] },
+    });
+    expect(ready.fatal).toBeNull();
+    expect(troubleFor(ready)).toBeNull();
+  });
+
+  it("a fatal without gaveUp after starting shows stopped with a restart button", () => {
+    const starting = reduce(READY, { type: "agent-status", status: "starting" });
+    const failed = reduce(starting, { type: "fatal", error: "未找到 agent 进程入口：/x" });
+    expect(failed.fatal).toEqual({ error: "未找到 agent 进程入口：/x", gaveUp: false });
+    expect(troubleFor(failed)).toMatchObject({
+      tone: "error",
+      text: troubleStrings.stopped,
+      buttons: [{ kind: "restart", label: troubleStrings.restart, primary: true }],
+    });
   });
 
   it("drops errors that arrive while the model list is empty", () => {
@@ -443,7 +476,7 @@ describe("chatReducer shows an answer's error once", () => {
     const fatal = reduce(ended, { type: "fatal", error: "boom" });
 
     expect(fatal.errors).toEqual([]);
-    expect(fatal.fatal).toBe("boom");
+    expect(fatal.fatal).toEqual({ error: "boom", gaveUp: false });
   });
 });
 

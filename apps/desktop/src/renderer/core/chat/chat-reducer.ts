@@ -32,7 +32,7 @@ export interface ChatState {
   agentStatus: AgentStatus;
   /** Errors the user should see: model errors, agent crashes, missing login. */
   errors: string[];
-  fatal: string | null;
+  fatal: { error: string; gaveUp: boolean } | null;
   swapped: boolean;
   swappedSettled: boolean;
   ready: boolean;
@@ -204,13 +204,15 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "compaction":
       return applyCompaction(state, event);
     case "agent-status":
-      return { ...state, agentStatus: event.status };
+      return event.status === "starting"
+        ? { ...state, agentStatus: event.status, fatal: null }
+        : { ...state, agentStatus: event.status };
     case "error":
       if (state.models.length === 0) return state;
       if (lastAnswerShows(state, event.error)) return state;
       return appendError(state, event.error);
     case "fatal":
-      return { ...state, fatal: event.error };
+      return { ...state, fatal: { error: event.error, gaveUp: event.gaveUp === true } };
     case "models-changed":
     case "session-opened":
       // The new session's transcript arrives as its own `history` event;

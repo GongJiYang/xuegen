@@ -279,7 +279,8 @@ export type AgentToHostEvent =
   | { type: "vault-changed"; scope?: "canvas" }
   /** Sent by the main process (not the agent): the in-app update's state changed. */
   | { type: "update-status"; status: UpdateStatus }
-  | { type: "fatal" | "error"; error: string }
+  | { type: "fatal"; error: string; gaveUp?: true }
+  | { type: "error"; error: string }
   | ExerciseReply
   | RouteReadReply
   | MaterialSplitReply

@@ -27,26 +27,36 @@ function state(over: Partial<ChatState> = {}): ChatState {
 }
 
 describe("troubleFor", () => {
-  it("shows repeated exits as stopped with the note and detail", () => {
-    const trouble = troubleFor(state({ fatal: "agent 进程反复退出，已停止自动重启。" }));
+  it("shows repeated exits as stopped with the note, detail and restart button", () => {
+    const trouble = troubleFor(state({ fatal: { error: "agent 进程反复退出，已停止自动重启。", gaveUp: true } }));
     expect(trouble).toMatchObject({
       tone: "error",
       text: troubleStrings.stoppedRepeated,
       subtext: troubleStrings.stoppedNote,
       detail: "agent 进程反复退出，已停止自动重启。",
       aboveInput: true,
+      buttons: [{ kind: "restart", label: troubleStrings.restart, primary: true }],
     });
   });
 
-  it("shows another fatal or stopped agent as stopped", () => {
-    expect(troubleFor(state({ fatal: "boom" }))).toMatchObject({
+  it("uses the gaveUp marker instead of guessing from the error wording", () => {
+    expect(troubleFor(state({ fatal: { error: "boom", gaveUp: true } }))?.text).toBe(troubleStrings.stoppedRepeated);
+    expect(
+      troubleFor(state({ fatal: { error: "agent 进程反复退出，已停止自动重启。", gaveUp: false } }))?.text,
+    ).toBe(troubleStrings.stopped);
+  });
+
+  it("shows another fatal or stopped agent as stopped with a restart button", () => {
+    expect(troubleFor(state({ fatal: { error: "boom", gaveUp: false } }))).toMatchObject({
       text: troubleStrings.stopped,
       detail: "boom",
       subtext: troubleStrings.stoppedNote,
+      buttons: [{ kind: "restart", label: troubleStrings.restart, primary: true }],
     });
     expect(troubleFor(state({ agentStatus: "stopped" }))).toMatchObject({
       text: troubleStrings.stopped,
       subtext: troubleStrings.stoppedNote,
+      buttons: [{ kind: "restart", label: troubleStrings.restart, primary: true }],
     });
     expect(troubleFor(state({ agentStatus: "stopped" }))?.detail).toBeUndefined();
   });
@@ -157,7 +167,7 @@ describe("troubleFor", () => {
     const cases: { expected: string; apply: (value: ChatState) => ChatState }[] = [
       {
         expected: troubleStrings.stoppedRepeated,
-        apply: (value) => ({ ...value, fatal: "agent 进程反复退出，已停止自动重启。" }),
+        apply: (value) => ({ ...value, fatal: { error: "agent 进程反复退出，已停止自动重启。", gaveUp: true } }),
       },
       { expected: troubleStrings.restarting, apply: (value) => ({ ...value, agentStatus: "restarting" }) },
       {

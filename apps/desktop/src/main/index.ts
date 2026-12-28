@@ -41,7 +41,7 @@ import { isBusySessionsEvent } from "../shared/busy-sessions.js";
 // The agent-side module only computes a path from the filesystem; importing it
 // here keeps a single implementation of the repo-root walk.
 import { findRepoRoot, resolveHome } from "../agent/environment.js";
-import { readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
+import { isSettingsRequest, readSettings, readSettingsForRenderer, writeSettings } from "./settings.js";
 import { runDataRequest } from "./data/vault-notify.js";
 import { materialsRun } from "./data/materials.js";
 import { isVaultWriteTool, watchVault } from "./vault-watch.js";
@@ -51,16 +51,7 @@ import { initialWindowSize } from "./window-size.js";
 import { electronCipher } from "./keys/electron-cipher.js";
 import { keyEnv, readKeys } from "./keys/key-store.js";
 import { setKeysHost } from "./keys/keys-run.js";
-
-/** A renderer settings request, validated at the boundary before it is applied. */
-type SettingsRequest = { action: "get" } | { action: "set"; patch: Partial<DesktopSettings> };
-
-function isSettingsRequest(value: unknown): value is SettingsRequest {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  if (record.action === "get") return true;
-  return record.action === "set" && typeof record.patch === "object" && record.patch !== null;
-}
+import { planAgentRestart } from "./agent-restart.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -81,9 +72,7 @@ let restartCount = 0;
 let quitting = false;
 
 /** The bundled agent entry, produced by electron-vite from `src/agent/index.ts`. */
-function agentEntry(): string {
-  return join(__dirname, "agent/index.js");
-}
+const agentEntry = (): string => join(__dirname, "agent/index.js");
 
 function sendToRenderer(event: AgentToHostMessage): void {
   mainWindow?.webContents.send(IPC_CHANNEL, event);
@@ -97,13 +86,12 @@ function messageWithValidRetry(event: AgentToHostMessage): AgentToHostMessage {
 }
 
 function startAgentProcess(): void {
+  sendToRenderer({ type: "agent-status", status: "starting" });
   const entry = agentEntry();
   if (!existsSync(entry)) {
     sendToRenderer({ type: "fatal", error: `未找到 agent 进程入口：${entry}` });
     return;
   }
-
-  sendToRenderer({ type: "agent-status", status: "starting" });
 
   let repoRoot: string | null = null;
   try {
@@ -166,7 +154,7 @@ function startAgentProcess(): void {
       sendToRenderer({ type: "agent-status", status: "restarting" });
       startAgentProcess();
     } else {
-      sendToRenderer({ type: "fatal", error: "agent 进程反复退出，已停止自动重启。" });
+      sendToRenderer({ type: "fatal", error: "agent 进程反复退出，已停止自动重启。", gaveUp: true });
     }
   });
 }
@@ -378,6 +366,13 @@ app.whenReady().then(() => {
       return { ok: false, code: "invalid-request", error: "请求格式非法。" };
     }
     try {
+      if (request.kind === "agent.restart") {
+        const { start } = planAgentRestart({ running: agentProcess !== null, quitting });
+        if (!start) return { ok: true, data: { started: false } };
+        restartCount = 0;
+        startAgentProcess();
+        return { ok: true, data: { started: true } };
+      }
       if (request.kind === "update.check" && updater) return { ok: true, data: await updater.check(true) };
       if (request.kind === "update.download" && updater) return { ok: true, data: await updater.download() };
       if (request.kind === "update.install" && updater) return { ok: true, data: await updater.install() };

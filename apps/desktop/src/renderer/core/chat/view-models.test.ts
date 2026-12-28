@@ -36,7 +36,7 @@ describe("noticesFor", () => {
     const notices = noticesFor({
       ...initialChatState,
       agentStatus: "ready",
-      fatal: "boom",
+      fatal: { error: "boom", gaveUp: false },
       models: [],
       modelsReason: "x",
       swapped: true,
@@ -58,7 +58,7 @@ describe("isComposerDisabled", () => {
       expect(isComposerDisabled({ ...initialChatState, agentStatus, models: [MODEL] })).toBe(true);
     }
     expect(
-      isComposerDisabled({ ...initialChatState, agentStatus: "ready", models: [MODEL], fatal: "boom" }),
+      isComposerDisabled({ ...initialChatState, agentStatus: "ready", models: [MODEL], fatal: { error: "boom", gaveUp: false } }),
     ).toBe(true);
   });
 });

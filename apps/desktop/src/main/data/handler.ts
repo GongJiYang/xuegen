@@ -83,6 +83,8 @@ export async function handleDataRequest(request: DataRequest): Promise<DataRespo
     }
     case "update.check": case "update.download": case "update.install":
       return { ok: false, code: "unknown", error: "更新请求只能由主进程处理。" };
+    case "agent.restart":
+      return { ok: false, code: "unknown", error: "重新启动请求只能由主进程处理。" };
     default:
       return handleScriptRequest(request);
   }
@@ -100,7 +102,7 @@ type HandlerOnlyKind =
   | "skills.fetch"
   | "skills.review"
   | "skills.discard" | "keys.overview" | "keys.test" | "keys.save" | "keys.remove" | "keys.migrate" | "keys.tavily" | "keys.exa"
-  | "update.check" | "update.download" | "update.install"
+  | "update.check" | "update.download" | "update.install" | "agent.restart"
   | "shelf.pageText" | "canvas.list" | "canvas.read" | "canvas.create" | "canvas.patch" | "canvas.trash" | "canvas.trashList" | "canvas.restore" | "canvas.fromCourse" | "canvas.fromCoursePreview" | "canvas.addMaterial" | "material.choices" | "material.open";
 
 /** Requests that call a skill script and need a configured vault. */

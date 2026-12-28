@@ -6,7 +6,6 @@ import { retryDisplayOf } from "./retry-state.js";
 import { troubleStrings } from "./trouble-strings.js";
 
 const HAN = /[\u4e00-\u9fff]/;
-const REPEATED_EXIT = "反复退出";
 
 export function errorKey(error: string): string {
   const kind = modelErrorKind(error);
@@ -35,14 +34,15 @@ export function visibleError(state: ChatState): string | null {
   return null;
 }
 
-function stoppedTrouble(fatal: string | null): NoticeItem {
-  const repeated = fatal !== null && fatal.includes(REPEATED_EXIT);
+function stoppedTrouble(fatal: ChatState["fatal"]): NoticeItem {
+  const repeated = fatal?.gaveUp === true;
   return {
     tone: "error",
     text: repeated ? troubleStrings.stoppedRepeated : troubleStrings.stopped,
     subtext: troubleStrings.stoppedNote,
     aboveInput: true,
-    ...(fatal !== null && fatal.trim() !== "" ? { detail: fatal } : {}),
+    buttons: [{ kind: "restart", label: troubleStrings.restart, primary: true }],
+    ...(fatal !== null && fatal.error.trim() !== "" ? { detail: fatal.error } : {}),
   };
 }
 

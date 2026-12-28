@@ -9,4 +9,5 @@ export const troubleStrings = {
   starting: "正在启动会话…",
   restarting: "学根断了一下，正在重启…",
   stopped: "学根停了",
+  restart: "重新启动",
 };
