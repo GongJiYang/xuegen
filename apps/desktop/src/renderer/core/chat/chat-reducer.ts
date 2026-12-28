@@ -204,9 +204,11 @@ export function reduceAgentEvent(state: ChatState, event: AgentToHostMessage): C
     case "compaction":
       return applyCompaction(state, event);
     case "agent-status":
-      return event.status === "starting"
-        ? { ...state, agentStatus: event.status, fatal: null }
-        : { ...state, agentStatus: event.status };
+      if (event.status === "starting") {
+        if (state.agentStatus === "restarting" && state.fatal === null) return state;
+        return { ...state, agentStatus: event.status, fatal: null };
+      }
+      return { ...state, agentStatus: event.status };
     case "error":
       if (state.models.length === 0) return state;
       if (lastAnswerShows(state, event.error)) return state;

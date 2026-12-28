@@ -5,10 +5,8 @@ export interface AgentRestartState {
 
 export interface AgentRestartPlan {
   start: boolean;
-  resetRestartCount: boolean;
 }
 
 export function planAgentRestart(state: AgentRestartState): AgentRestartPlan {
-  const start = !state.running && !state.quitting;
-  return { start, resetRestartCount: start };
+  return { start: !state.running && !state.quitting };
 }

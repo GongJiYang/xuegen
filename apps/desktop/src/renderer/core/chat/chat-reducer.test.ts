@@ -180,6 +180,34 @@ describe("chatReducer agent events", () => {
     expect(troubleFor(ready)).toBeNull();
   });
 
+  it("crashed 后自动重启途中收到 starting 仍显示重启中，直到 ready", () => {
+    const crashed = reduce(READY, { type: "agent-status", status: "crashed" });
+    const restarting = reduce(crashed, { type: "agent-status", status: "restarting" });
+    const starting = reduce(restarting, { type: "agent-status", status: "starting" });
+    expect(starting.agentStatus).toBe("restarting");
+    expect(troubleFor(starting)).toMatchObject({ tone: "info", text: troubleStrings.restarting, busy: true });
+    const ready = reduce(starting, { type: "ready", state: sessionState(), models: { models: [MODEL] } });
+    expect(ready.agentStatus).toBe("ready");
+    expect(troubleFor(ready)).toBeNull();
+  });
+
+  it("重启途中收到 fatal 显示停了，重启中下一次 crashed 仍算重启中", () => {
+    const restarting = reduce(READY, { type: "agent-status", status: "restarting" });
+    const starting = reduce(restarting, { type: "agent-status", status: "starting" });
+    const fatal = reduce(starting, { type: "fatal", error: "boom", gaveUp: false });
+    expect(troubleFor(fatal)?.text).toBe(troubleStrings.stopped);
+    const crashed = reduce(restarting, { type: "agent-status", status: "crashed" });
+    expect(troubleFor(crashed)?.text).toBe(troubleStrings.restarting);
+  });
+
+  it("刚打开和点重新启动后的 starting 都显示正在启动会话", () => {
+    const first = reduce(initialChatState, { type: "agent-status", status: "starting" });
+    expect(troubleFor(first)).toMatchObject({ tone: "info", text: troubleStrings.starting, busy: true });
+    const restarted = reduce(READY, { type: "fatal", error: "boom", gaveUp: true });
+    const starting = reduce(restarted, { type: "agent-status", status: "starting" });
+    expect(troubleFor(starting)).toMatchObject({ tone: "info", text: troubleStrings.starting, busy: true });
+  });
+
   it("a fatal without gaveUp after starting shows stopped with a restart button", () => {
     const starting = reduce(READY, { type: "agent-status", status: "starting" });
     const failed = reduce(starting, { type: "fatal", error: "未找到 agent 进程入口：/x" });
