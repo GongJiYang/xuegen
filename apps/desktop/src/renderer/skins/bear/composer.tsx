@@ -27,7 +27,7 @@ import { useRetractEscape } from "../../core/chat/use-retract-escape.js";
 
 /** Ignore a second send click this soon after the first (double-click guard). */
 const SEND_DEBOUNCE_MS = 600;
-const CANVAS_ESCAPE_BLOCKERS = ".bear-canvas-sel-float, [data-floating], [data-asks-open='user']";
+const CANVAS_ESCAPE_BLOCKERS = ".bear-canvas-sel-tool, [data-floating], [data-asks-open='user']";
 
 export function Composer({
   streaming,

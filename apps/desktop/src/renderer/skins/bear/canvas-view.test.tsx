@@ -3065,6 +3065,23 @@ describe("CanvasView 回答时按 Esc 撤回 (#647)", () => {
     expect(onRetract).toHaveBeenCalledTimes(1);
   });
 
+  it("开着选中文字的浮条时第一下 Esc 先关浮条，第二下才撤回", async () => {
+    publishCanvasNote();
+    const onRetract = vi.fn(() => null);
+    const { container } = render(sceneView(articleOf([1], 1), { streaming: true, onRetract }));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const paragraph = container.querySelector<HTMLElement>('.bear-node[data-kind="card"] [data-para="0"]')!;
+    window.getSelection()!.selectAllChildren(paragraph);
+    fireEvent.mouseUp(paragraph);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-sel-tool")).not.toBeNull());
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(container.querySelector(".bear-canvas-sel-tool")).toBeNull();
+    expect(onRetract).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
   it("新发出的提问自动展开为 auto，第一下 Esc 就撤回", () => {
     publishCanvasNote();
     const onRetract = vi.fn(() => null);

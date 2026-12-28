@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX, type RefObject } from "react";
+import { useCallback, useEffect, useState, type JSX, type RefObject } from "react";
 import { clip } from "@shared/clip.js";
 import { CANVAS_QUOTE_MAX, type CanvasNote } from "@shared/lesson-canvas.js";
 import type { ArticleCard } from "../../core/lesson-article/cards.js";
@@ -93,14 +93,24 @@ export function CanvasSelectionTool({
     };
   }, [viewportRef, article]);
 
-  if (selection === null) return null;
-
-  const close = (): void => {
+  const close = useCallback((): void => {
     window.getSelection()?.removeAllRanges();
     setSelection(null);
     setAsking(false);
     setQuestion("");
-  };
+  }, []);
+
+  const open = selection !== null;
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && !event.isComposing) close();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, close]);
+
+  if (selection === null) return null;
 
   const createNote = (): void => {
     const note = makeCanvasNote({

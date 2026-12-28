@@ -111,7 +111,7 @@ describe("useRetractEscape", () => {
 
   it("leaves Escape to an open blocker, including selectors supplied by the skin", () => {
     const { onEscape, canvas } = setup({
-      blockers: ".bear-canvas-sel-float, [data-floating], [data-asks-open='user']",
+      blockers: ".bear-canvas-sel-tool, [data-floating], [data-asks-open='user']",
     });
     canvas.focus();
     const dialog = document.createElement("div");
@@ -119,7 +119,7 @@ describe("useRetractEscape", () => {
     const menu = document.createElement("div");
     menu.className = "bear-menu";
     const float = document.createElement("div");
-    float.className = "bear-canvas-sel-float";
+    float.className = "bear-canvas-sel-tool";
     const today = document.createElement("div");
     today.setAttribute("data-floating", "");
     const userAsk = document.createElement("div");

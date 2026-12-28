@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@shared/protocol.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -17,7 +17,6 @@ import type { CompactDialogView } from "../../core/course-compact/use-compact-pr
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { CanvasOutline } from "./canvas-outline.js";
 import { CanvasRelatedMenu } from "./canvas-related-menu.js";
-import { CanvasSelectionBar } from "./canvas-selection-bar.js";
 
 class TestPointerEvent extends MouseEvent {
   readonly pointerId: number;
@@ -436,66 +435,6 @@ describe("Bear composer folding in lesson canvas", () => {
     expect(onRetract).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onRetract).toHaveBeenCalledTimes(1);
-  });
-
-  it("开着选中文字浮条时第一下 Esc 先关浮条，第二下才撤回", () => {
-    publishNote();
-    const onRetract = vi.fn(() => null);
-    function SelectionScene() {
-      const viewportRef = useRef<HTMLDivElement | null>(null);
-      return (
-        <div className="bear-column">
-          <div className="bear-canvas" ref={viewportRef} tabIndex={-1}>
-            <div data-node-slot="card:1">
-              <div className="bear-node" data-kind="card">
-                <div className="bear-lesson-p">
-                  <p>第一句讲清楚。</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <Composer {...baseProps({ streaming: true, onRetract })} />
-          <CanvasSelectionBar viewportRef={viewportRef} onAsk={vi.fn()} onNote={vi.fn()} />
-        </div>
-      );
-    }
-    const original = Object.getOwnPropertyDescriptor(Range.prototype, "getBoundingClientRect");
-    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
-      configurable: true,
-      value: () => ({
-        left: 120,
-        top: 80,
-        right: 180,
-        bottom: 100,
-        width: 60,
-        height: 20,
-        x: 120,
-        y: 80,
-        toJSON: () => ({}),
-      }),
-    });
-    try {
-      const { container } = render(<SelectionScene />);
-      const paragraph = container.querySelector(".bear-lesson-p p")!;
-      const range = document.createRange();
-      range.setStart(paragraph.firstChild!, 0);
-      range.setEnd(paragraph.firstChild!, 2);
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      act(() => {
-        document.dispatchEvent(new Event("selectionchange"));
-      });
-      expect(container.querySelector(".bear-canvas-sel-float")).not.toBeNull();
-      fireEvent.keyDown(document, { key: "Escape" });
-      expect(container.querySelector(".bear-canvas-sel-float")).toBeNull();
-      expect(onRetract).not.toHaveBeenCalled();
-      fireEvent.keyDown(window, { key: "Escape" });
-      expect(onRetract).toHaveBeenCalledTimes(1);
-    } finally {
-      if (original === undefined) delete (Range.prototype as Partial<Range>).getBoundingClientRect;
-      else Object.defineProperty(Range.prototype, "getBoundingClientRect", original);
-    }
   });
 
   it("焦点在别的输入框、输入法组合中、keyCode 229 或按住不放时不撤回", () => {
