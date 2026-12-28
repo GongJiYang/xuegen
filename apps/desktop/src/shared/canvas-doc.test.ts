@@ -807,3 +807,158 @@ describe("xuegen.plugins", () => {
     expect(serializeCanvasDoc(cleared.doc)).not.toContain('"plugins"');
   });
 });
+
+function lessonEntry(over: Record<string, unknown> = {}) {
+  return {
+    course: "orbits",
+    lesson: "D9",
+    topic: "Ch5 §5.2：轨道",
+    sections: [{ material: "m1", section: "s2", label: "§5.2" }],
+    missing: ["§5.3"],
+    at: "2026-12-22T10:00:00.000Z",
+    ...over,
+  };
+}
+
+describe("lessons / learning", () => {
+  it("parses, serializes, and keeps an old file without them byte for byte", () => {
+    const oldText = `${JSON.stringify(
+      {
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "旧画布",
+          subject: "astronomy",
+          created: "2026-12-01T00:00:00.000Z",
+          updated: "2026-12-02T00:00:00.000Z",
+        },
+      },
+      null,
+      2,
+    )}\n`;
+    const old = parseCanvasDoc(oldText);
+    expect(old.ok).toBe(true);
+    if (!old.ok) return;
+    expect(old.doc.xuegen.lessons).toBeUndefined();
+    expect(old.doc.xuegen.learning).toBeUndefined();
+    expect(serializeCanvasDoc(old.doc)).toBe(oldText);
+
+    const doc = docWith();
+    doc.xuegen.lessons = { "orbits/D9": lessonEntry() };
+    doc.xuegen.learning = "orbits/D9";
+    const text = serializeCanvasDoc(doc);
+    expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
+  });
+
+  it("keeps malformed lessons and dangling learning in rest", () => {
+    const badLessons: unknown[] = [
+      "x",
+      [],
+      { "orbits/D9": lessonEntry({ extra: 1 }) },
+      { "orbits/D9": lessonEntry({ at: "not-a-date" }) },
+      { "orbits/D9": lessonEntry({ missing: [1] }) },
+      { "orbits/D9": lessonEntry({ sections: [{ material: "m1", section: "s2" }] }) },
+      { "orbits/D9": lessonEntry({ lesson: "D10" }) },
+      { "Orbits/D9": lessonEntry() },
+      { "orbits/": lessonEntry({ lesson: "" }) },
+    ];
+    for (const bad of badLessons) {
+      const text = JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: { version: 1, title: "T", subject: null, created: "c", updated: "u", lessons: bad },
+      });
+      const parsed = parseCanvasDoc(text);
+      expect(parsed.ok, JSON.stringify(bad)).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.doc.xuegen.lessons).toBeUndefined();
+      expect(parsed.doc.rest.xuegen.lessons).toEqual(bad);
+      expect(serializeCanvasDoc(parsed.doc)).toContain('"lessons"');
+    }
+
+    const dangling = parseCanvasDoc(
+      JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          lessons: { "orbits/D9": lessonEntry() },
+          learning: "orbits/D10",
+        },
+      }),
+    );
+    expect(dangling.ok).toBe(true);
+    if (dangling.ok) {
+      expect(dangling.doc.xuegen.learning).toBeUndefined();
+      expect(dangling.doc.rest.xuegen.learning).toBe("orbits/D10");
+    }
+  });
+
+  it("patches lessons by key, deletes with null, and clears learning with null", () => {
+    const base = docWith();
+    const now = "2026-12-22T10:00:00.000Z";
+    const added = applyCanvasPatch(
+      base,
+      { lessons: { "orbits/D9": lessonEntry() }, learning: "orbits/D9" },
+      now,
+    );
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    expect(added.changed).toBe(true);
+    expect(added.doc.xuegen.lessons?.["orbits/D9"]).toEqual(lessonEntry());
+    expect(added.doc.xuegen.learning).toBe("orbits/D9");
+
+    const same = applyCanvasPatch(added.doc, { lessons: { "orbits/D9": lessonEntry() } }, now);
+    expect(same.ok && same.changed).toBe(false);
+
+    const merged = applyCanvasPatch(
+      added.doc,
+      { lessons: { "orbits/D10": lessonEntry({ lesson: "D10", at: "2026-12-22T11:00:00.000Z" }) } },
+      now,
+    );
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    expect(Object.keys(merged.doc.xuegen.lessons ?? {}).sort()).toEqual(["orbits/D10", "orbits/D9"]);
+
+    const deleted = applyCanvasPatch(
+      merged.doc,
+      { lessons: { "orbits/D9": null }, learning: null },
+      now,
+    );
+    expect(deleted.ok).toBe(true);
+    if (!deleted.ok) return;
+    expect(Object.keys(deleted.doc.xuegen.lessons ?? {})).toEqual(["orbits/D10"]);
+    expect(deleted.doc.xuegen.learning).toBeUndefined();
+
+    const empty = applyCanvasPatch(
+      deleted.doc,
+      { lessons: { "orbits/D10": null } },
+      now,
+    );
+    expect(empty.ok).toBe(true);
+    if (!empty.ok) return;
+    expect(empty.doc.xuegen.lessons).toBeUndefined();
+    expect(serializeCanvasDoc(empty.doc)).not.toContain('"lessons"');
+  });
+
+  it("treats learning as none when its lesson key disappears", () => {
+    const base = docWith();
+    base.xuegen.lessons = { "orbits/D9": lessonEntry() };
+    base.xuegen.learning = "orbits/D9";
+    const now = "2026-12-22T10:00:00.000Z";
+    const deleted = applyCanvasPatch(base, { lessons: { "orbits/D9": null } }, now);
+    expect(deleted.ok).toBe(true);
+    if (!deleted.ok) return;
+    expect(deleted.doc.xuegen.learning).toBeUndefined();
+    const setDangling = applyCanvasPatch(docWith(), { learning: "orbits/D9" }, now);
+    expect(setDangling.ok).toBe(true);
+    if (!setDangling.ok) return;
+    expect(setDangling.doc.xuegen.learning).toBeUndefined();
+    expect(setDangling.changed).toBe(false);
+  });
+});

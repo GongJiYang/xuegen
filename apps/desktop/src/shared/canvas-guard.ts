@@ -4,12 +4,17 @@ import { isConceptPath, isConceptXuegen } from "./canvas-concept.js";
 import { isCanvasCourseRequest } from "./canvas-course.js";
 import {
   CANVAS_EDGE_LIMIT,
+  CANVAS_LESSON_LIMIT,
   CANVAS_NODE_LIMIT,
   CANVAS_PATCH_KEYS,
   CANVAS_TEXT_LIMIT,
   CANVAS_TITLE_LIMIT,
   isCanvasId,
 } from "./canvas-doc.js";
+import {
+  isCanvasLessonEntry,
+  isLessonKey,
+} from "./canvas-doc-types.js";
 
 const NODE_KINDS = ["material", "card", "answer", "note", "concept"];
 const EDGE_BYS = ["flow", "ai", "user"];
@@ -163,6 +168,23 @@ function isPluginsPatch(value: unknown): boolean {
   );
 }
 
+function isLessonsPatch(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const entries = Object.entries(value);
+  if (entries.length > CANVAS_LESSON_LIMIT) return false;
+  return entries.every(([key, item]) => {
+    if (!isLessonKey(key)) return false;
+    if (item === null) return true;
+    if (!isCanvasLessonEntry(item)) return false;
+    const at = key.indexOf("/");
+    return item.course === key.slice(0, at) && item.lesson === key.slice(at + 1);
+  });
+}
+
+function isLearningPatch(value: unknown): boolean {
+  return value === null || isLessonKey(value);
+}
+
 function isCanvasPatch(value: unknown): boolean {
   if (!isRecord(value) || !hasOnlyKeys(value, CANVAS_PATCH_KEYS)) return false;
   if (value.addNodes !== undefined) {
@@ -194,6 +216,8 @@ function isCanvasPatch(value: unknown): boolean {
   }
   if (value.plugins !== undefined && !isPluginsPatch(value.plugins)) return false;
   if (value.home !== undefined && value.home !== true) return false;
+  if (value.lessons !== undefined && !isLessonsPatch(value.lessons)) return false;
+  if (value.learning !== undefined && !isLearningPatch(value.learning)) return false;
   return true;
 }
 
@@ -223,6 +247,7 @@ export function isCanvasRequest(value: Record<string, unknown>): boolean {
     case "canvas.fromCourse":
     case "canvas.fromCoursePreview":
     case "canvas.openSubject":
+    case "canvas.startLesson":
       return isCanvasCourseRequest(value);
     default:
       return false;

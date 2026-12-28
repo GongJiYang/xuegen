@@ -19,10 +19,11 @@ import type {
   ShelfTocChapter,
 } from "@shared/shelf-overview.js";
 import { compareText } from "@shared/text-order.js";
+import { overlappingSources } from "@shared/lesson-sections.js";
 import { chapterState } from "./chapter-state.js";
 import { conceptsFor } from "./concept-chips.js";
 import { conceptRows } from "./concept-rows.js";
-import { contains, overlaps } from "./page-ranges.js";
+import { contains } from "./page-ranges.js";
 import { subjectStrings } from "./strings.js";
 import type { ConceptRow } from "./concept-rows.js";
 import type { CourseTodayMap } from "../board/course-today.js";
@@ -182,8 +183,7 @@ function lessonsFor(
 ): LessonMark[] {
   const seen = new Set<string>();
   const marks: LessonMark[] = [];
-  for (const source of sources) {
-    if (!overlaps(source, target)) continue;
+  for (const source of overlappingSources(sources, target)) {
     for (const lesson of source.lessons) {
       if (seen.has(lesson.id)) continue;
       seen.add(lesson.id);

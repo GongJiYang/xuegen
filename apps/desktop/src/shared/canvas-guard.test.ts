@@ -153,3 +153,70 @@ describe("isDataRequest — canvas.*", () => {
     }
   });
 });
+
+function lesson(over: Record<string, unknown> = {}) {
+  return {
+    course: "orbits",
+    lesson: "D9",
+    topic: "轨道",
+    sections: [{ material: "m1", section: "s2", label: "§5.2" }],
+    missing: ["§5.3"],
+    at: "2026-12-22T10:00:00.000Z",
+    ...over,
+  };
+}
+
+describe("isDataRequest — canvas.startLesson / lessons / learning", () => {
+  it("accepts a valid startLesson request and lessons/learning patches", () => {
+    const valid: unknown[] = [
+      { kind: "canvas.startLesson", id: "2026-12-22-01", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "stars-course", lesson: "L03", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "stars-course", lesson: "第 3 讲", today: "2026-12-22" },
+      {
+        kind: "canvas.patch",
+        id: "my-canvas",
+        patch: { lessons: { "orbits/D9": lesson(), "orbits/D10": null } },
+      },
+      { kind: "canvas.patch", id: "my-canvas", patch: { learning: "orbits/D9" } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { learning: null } },
+    ];
+    for (const request of valid) {
+      expect(isDataRequest(request), JSON.stringify(request)).toBe(true);
+    }
+  });
+
+  it("rejects extra keys, bad ids, bad dates, empty lessons, and malformed lesson entries", () => {
+    const invalid: unknown[] = [
+      { kind: "canvas.startLesson", id: "2026-12-22-01", course: "orbits", lesson: "D9" },
+      { kind: "canvas.startLesson", id: "2026-12-22-01", course: "orbits", lesson: "D9", today: "2026-12-22", extra: 1 },
+      { kind: "canvas.startLesson", id: "../x", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "a/b", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "Bad_Course", lesson: "D9", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "orbits", lesson: "", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "orbits", lesson: "   ", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "orbits", lesson: "a/b", today: "2026-12-22" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "orbits", lesson: "D9", today: "2026-02-30" },
+      { kind: "canvas.startLesson", id: "my-canvas", course: "orbits", lesson: "D9", today: "2026-12-22T00:00:00Z" },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: null } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: [] } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": "x" } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ extra: 1 }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ at: "nope" }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ topic: 1 }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ missing: [1] }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ sections: "x" }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ sections: [{ material: "m1", section: "s2", label: "§5.2", extra: 1 }] }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/D9": lesson({ lesson: "D10" }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "Bad/D9": lesson() } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { lessons: { "orbits/": lesson({ lesson: "D9" }) } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { learning: "x" } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { learning: "" } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { learning: 1 } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { learning: "orbits/D9", extra: 1 } },
+    ];
+    for (const request of invalid) {
+      expect(isDataRequest(request), JSON.stringify(request)).toBe(false);
+    }
+  });
+});

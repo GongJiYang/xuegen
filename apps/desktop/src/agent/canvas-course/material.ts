@@ -1,11 +1,7 @@
 import type { MaterialSection } from "../../shared/material.js";
 import { parsePagesLabel } from "../../shared/canvas-concept.js";
-import { extractSectionNumber, type CourseCard } from "./select.js";
-
-function labelNumber(label: string): string {
-  const match = label.trim().match(/^§?\s*(\d+(?:\.\d+)*)/);
-  return match?.[1] ?? label.trim();
-}
+import type { CourseCard } from "./select.js";
+import { extractSectionNumber, labelNumber } from "./section-number.js";
 
 function rangesOverlap(
   left: { from: number; to: number },

@@ -290,3 +290,31 @@ describe("canvas-store 坏文件与边界", () => {
     expect(readFileSync(join(vault, "wiki", "canvases", `${created.id}.canvas`), "utf8")).toContain('"nodes"');
   }, 25_000);
 });
+
+describe("canvas-store 列表带出正在学的一节", () => {
+  it("returns learning from the stored lessons and omits it when none", () => {
+    const created = createCanvas(vault, { title: "科目", subject: "orbits", today: TODAY, now: NOW }, home);
+    const entry = {
+      course: "orbits",
+      lesson: "D9",
+      topic: "轨道",
+      sections: [{ material: "m1", section: "s2", label: "§5.2" }],
+      missing: [],
+      at: NOW,
+    };
+    patchCanvas(
+      vault,
+      created.id,
+      { lessons: { "orbits/D9": entry }, learning: "orbits/D9" },
+      "2026-12-22T10:00:00.000Z",
+    );
+    expect(listCanvases(vault).find((item) => item.id === created.id)?.learning).toEqual({
+      course: "orbits",
+      lesson: "D9",
+    });
+    const plain = createCanvas(vault, { title: "普通", subject: null, today: TODAY, now: NOW }, home);
+    const listed = listCanvases(vault).find((item) => item.id === plain.id);
+    expect(listed).toBeDefined();
+    expect(listed).not.toHaveProperty("learning");
+  });
+});

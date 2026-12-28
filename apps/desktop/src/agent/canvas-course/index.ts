@@ -6,3 +6,4 @@ export { groupCourseCards, selectCourseCards, vaultRelativePath } from "./select
 export type { CourseCard, CourseGroup, CourseInfo } from "./select.js";
 export { attachMaterialSections } from "./material.js";
 export { planNewCanvas, planSupplementCanvas, placedPathsOf } from "./plan.js";
+export { startLesson, type LessonDeps, type StartLessonInput } from "./lesson.js";

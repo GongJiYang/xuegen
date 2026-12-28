@@ -8,7 +8,9 @@ import {
   fromCourse,
   fromCoursePreview,
   openSubject,
+  startLesson,
   type CourseInfo,
+  type LessonDeps,
 } from "../../agent/canvas-course/index.js";
 import { runScript } from "./scripts.js";
 
@@ -107,6 +109,64 @@ async function openSubjectNow(
   }
 }
 
+async function startLessonNow(
+  request: Extract<CanvasCourseRequest, { kind: "canvas.startLesson" }>,
+  vault: string,
+  home: string,
+): Promise<DataResponse> {
+  try {
+    const base = courseCanvasDeps(vault, home);
+    const deps: LessonDeps = {
+      ...base,
+      loadOutline: async (subject, today) => {
+        const result = await runScript("domain/domain.mjs", [
+          "outline",
+          vault,
+          subject,
+          "--today",
+          today,
+          "--json",
+        ]);
+        if (!result.ok) throw new Error(result.error);
+        return result.data as SubjectOutline;
+      },
+    };
+    const data = await startLesson(
+      {
+        id: request.id,
+        course: request.course,
+        lesson: request.lesson,
+        today: request.today,
+      },
+      deps,
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+const startLessonQueues = new Map<string, Promise<DataResponse>>();
+
+function startLessonRun(
+  request: Extract<CanvasCourseRequest, { kind: "canvas.startLesson" }>,
+  vault: string,
+  home: string,
+): Promise<DataResponse> {
+  const key = `${vault}\u0000${request.id}`;
+  const prior: Promise<unknown> = startLessonQueues.get(key) ?? Promise.resolve();
+  const next = prior.then(
+    () => startLessonNow(request, vault, home),
+    () => startLessonNow(request, vault, home),
+  );
+  startLessonQueues.set(key, next);
+  const done = (): void => {
+    if (startLessonQueues.get(key) === next) startLessonQueues.delete(key);
+  };
+  next.then(done, done);
+  return next;
+}
+
 const openSubjectInFlight = new Map<string, Promise<DataResponse>>();
 
 function openSubjectRun(
@@ -129,6 +189,7 @@ export async function courseCanvasRun(
   vault: string,
   home: string,
 ): Promise<DataResponse> {
+  if (request.kind === "canvas.startLesson") return startLessonRun(request, vault, home);
   if (request.kind === "canvas.openSubject") return openSubjectRun(request, vault, home);
   try {
     const structureResult = await runScript("domain/domain.mjs", [
