@@ -308,7 +308,7 @@ export async function listAvailableModels(
   const models = available
     .filter((model) => usable.has(model.provider))
     .map((model) => ({ provider: model.provider, id: model.id, name: model.name }));
-  return models.length === 0 ? { models, reason: "未配置任何凭据或模型。" } : { models };
+  return models.length === 0 ? { models, reason: "还没有能用的模型。" } : { models };
 }
 
 /**

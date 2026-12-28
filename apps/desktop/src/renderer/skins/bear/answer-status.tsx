@@ -1,6 +1,5 @@
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import type { JSX } from "react";
-import { copyText } from "../../core/chat/clipboard.js";
 import {
   modelErrorActions,
   modelErrorKind,
@@ -11,6 +10,7 @@ import { useSourceName } from "../../core/keys/use-source-name.js";
 import { strings } from "../../core/strings.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { ShellNavContext } from "./tiles-context.js";
+import { TroubleLine } from "./trouble-line.js";
 
 export interface AnswerStatusProps {
   raw: string;
@@ -32,8 +32,6 @@ export function AnswerStatus({
   const source = useSourceName(provider);
   const kind = modelErrorKind(raw);
   const { summary, detail } = translateModelError(raw, source);
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   if (kind === "aborted") {
     return (
@@ -98,64 +96,29 @@ export function AnswerStatus({
     else if (action === "model") model?.requestMenu();
     else onRetry();
   };
-  const onCopy = (): void => {
-    if (!detail) return;
-    void copyText(detail, () => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
-  };
 
   return (
-    <div
+    <TroubleLine
+      tone="error"
+      mark="!"
+      text={summary}
+      detail={detail}
       className="bear-answer-status"
-      data-kind="error"
-      data-has-text={hasText ? "" : undefined}
-      role="alert"
-    >
-      <p className="bear-answer-status-row">
-        <span className="bear-answer-status-msg">
-          <span className="bear-answer-status-mark" aria-hidden="true">
-            !
-          </span>
-          <span>{summary}</span>
-        </span>
-        <span className="bear-answer-status-actions bear-answer-status-act">
-          {actions.map((action) => (
-            <button
-              key={action}
-              type="button"
-              className="bear-link bear-link--md bear-answer-status-link"
-              title={action === "retry" ? strings.chat.retryTitle : undefined}
-              onClick={() => run(action)}
-            >
-              {labelOf(action)}
-            </button>
-          ))}
-          {detail && (
-            <button
-              type="button"
-              className="bear-link bear-link--md bear-link--soft bear-answer-status-link"
-              aria-expanded={open}
-              onClick={() => setOpen((value) => !value)}
-            >
-              {strings.chat.errorDetail} <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-            </button>
-          )}
-        </span>
-      </p>
-      {open && detail && (
-        <div className="bear-answer-status-detail">
-          <pre>{detail}</pre>
-          <button
-            type="button"
-            className="bear-link bear-link--md bear-answer-status-link"
-            onClick={onCopy}
-          >
-            {copied ? strings.chat.copied : strings.chat.copyError}
-          </button>
-        </div>
-      )}
-    </div>
+      dataKind="error"
+      dataHasText={hasText}
+      actionsClassName="bear-answer-status-actions bear-answer-status-act"
+      linkClassName="bear-answer-status-link"
+      actions={actions.map((action) => (
+        <button
+          key={action}
+          type="button"
+          className="bear-link bear-link--md bear-answer-status-link"
+          title={action === "retry" ? strings.chat.retryTitle : undefined}
+          onClick={() => run(action)}
+        >
+          {labelOf(action)}
+        </button>
+      ))}
+    />
   );
 }

@@ -387,6 +387,8 @@
 /* Stop / error status at the end of an answer (retry-line mockup, user 11-16): UI type, never scales with the body. */
 [data-skin="bear"] .bear-answer-status {
   margin: 12px 0 4px;
+}
+[data-skin="bear"] .bear-answer-status[data-kind="stopped"] {
   font-family: var(--font-ui);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
@@ -412,10 +414,32 @@
 [data-skin="bear"] .bear-answer-status-sep {
   color: var(--gray-8);
 }
-[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-mark {
+[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-link {
+  min-height: 24px;
+}
+[data-skin="bear"] .bear-trouble {
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--ink);
+}
+[data-skin="bear"] .bear-trouble-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+[data-skin="bear"] .bear-trouble-mark {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  color: var(--soft);
+}
+[data-skin="bear"] .bear-trouble[data-tone="error"] .bear-trouble-mark {
   color: var(--danger);
 }
-[data-skin="bear"] .bear-answer-status-msg {
+[data-skin="bear"] .bear-trouble-msg {
   flex: 1 1 220px;
   display: flex;
   align-items: baseline;
@@ -423,16 +447,22 @@
   min-width: 0;
   color: var(--ink);
 }
-[data-skin="bear"] .bear-answer-status-actions {
+[data-skin="bear"] .bear-trouble-why {
+  display: block;
+  color: var(--soft);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-skin="bear"] .bear-trouble-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
 }
-[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-link {
+[data-skin="bear"] .bear-trouble-link {
   min-height: 24px;
 }
-[data-skin="bear"] .bear-answer-status-detail {
+[data-skin="bear"] .bear-trouble-detail {
   margin: 8px 0 0 20px;
   padding: 8px 12px;
   border-radius: var(--r-2);
@@ -441,7 +471,7 @@
   font-size: var(--fs-1);
   line-height: var(--lh-1);
 }
-[data-skin="bear"] .bear-answer-status-detail pre {
+[data-skin="bear"] .bear-trouble-detail pre {
   margin: 0 0 8px;
   max-height: 96px;
   overflow: auto;
@@ -450,6 +480,9 @@
   line-height: var(--lh-1);
   white-space: pre-wrap;
   word-break: break-word;
+}
+[data-skin="bear"] .bear-composer-trouble {
+  margin: 0 0 8px;
 }
 [data-skin="bear"] .bear-error-detail summary {
   cursor: pointer;

@@ -100,9 +100,10 @@ describe("Bear Thread 空列表", () => {
     expect(screen.queryByText(strings.chat.empty)).toBeNull();
   });
 
-  it("没有可用模型且没有今日卡时先提示登录", () => {
+  it("没有可用模型且没有今日卡时仍用平时的话", () => {
     renderThread(null, true);
-    expect(screen.getByText(strings.chat.loginHint)).toBeTruthy();
+    expect(screen.getByText(strings.chat.empty)).toBeTruthy();
+    expect(screen.queryByText(strings.chat.loginHint)).toBeNull();
   });
 });
 

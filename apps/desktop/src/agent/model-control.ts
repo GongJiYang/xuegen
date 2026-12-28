@@ -1,5 +1,5 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import type { ModelInfo, ModelListPayload, ThinkingLevel } from "../shared/protocol.js";
+import type { ModelListPayload, ThinkingLevel } from "../shared/protocol.js";
 import { findModel, listAvailableModels } from "./session.js";
 
 export async function applyModel(
@@ -24,9 +24,7 @@ export function applyThinkingLevel(session: AgentSession | null, level: Thinking
   return true;
 }
 
-export function modelErrors(models: ModelInfo[], fallback: string | undefined): string[] {
-  const errors: string[] = [];
-  if (fallback) errors.push(`会话以不同模型恢复：${fallback}`);
-  if (models.length === 0) errors.push("未登录或无可用模型。请先在终端运行 xuegen 并执行 /login。");
-  return errors;
+export function withModelFallback(payload: ModelListPayload, fallback: string | undefined): ModelListPayload {
+  if (fallback === undefined || fallback === "" || payload.models.length === 0) return payload;
+  return { ...payload, swapped: true };
 }

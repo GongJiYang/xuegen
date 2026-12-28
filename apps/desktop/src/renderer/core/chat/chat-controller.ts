@@ -95,5 +95,5 @@ export interface ChatController {
   setModel(provider: string, id: string): void;
   /** Change the thinking level and persist it as the default (B4). */
   setThinkingLevel(level: string): void;
-  dismissNotice(index: number): void;
+  dismissNotice(): void;
 }

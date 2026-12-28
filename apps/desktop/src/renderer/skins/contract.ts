@@ -460,6 +460,14 @@ export interface ModelPickerProps {
   disabled: boolean;
 }
 
+export type NoticeButtonKind = "keys" | "model" | "dismiss" | "restart";
+
+export interface NoticeButton {
+  kind: NoticeButtonKind;
+  label: string;
+  primary?: boolean;
+}
+
 /** One user-visible notice (error, login hint, skin fallback). */
 export interface NoticeItem {
   /** Severity drives the skin's own styling; the text is core's. */
@@ -473,6 +481,10 @@ export interface NoticeItem {
   detail?: string;
   /** An optional button on the notice (e.g. 「开今天的课 →」). */
   action?: { label: string; run(): void };
+  aboveInput?: boolean;
+  subtext?: string;
+  buttons?: NoticeButton[];
+  busy?: boolean;
 }
 
 export interface NoticeProps {

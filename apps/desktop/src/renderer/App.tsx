@@ -357,7 +357,7 @@ export function App() {
     notices,
     onDismissNotice: (index) => {
       const target = routeDismiss(index, notice ? 1 : 0, controller.notices.length, freshness.notice !== null);
-      if (target.kind === "chat") controller.dismissNotice(target.index);
+      if (target.kind === "chat") controller.dismissNotice();
       else if (target.kind === "freshness") freshness.dismiss();
     },
     tools: toolDescriptors(),

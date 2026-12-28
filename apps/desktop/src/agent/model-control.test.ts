@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import { applyModel } from "./model-control.js";
+import { applyModel, withModelFallback } from "./model-control.js";
 
 function fakeSession(model: unknown): { session: AgentSession; setModel: ReturnType<typeof vi.fn> } {
   const setModel = vi.fn(async () => {});
@@ -26,5 +26,28 @@ describe("applyModel", () => {
     const { session, setModel } = fakeSession(undefined);
     expect(await applyModel(session, "p", "x")).toBe("找不到模型 p/x");
     expect(setModel).not.toHaveBeenCalled();
+  });
+});
+
+describe("withModelFallback", () => {
+  const model = { provider: "p", id: "m", name: "M" };
+
+  it("marks the list as swapped when there is a fallback message and models", () => {
+    expect(withModelFallback({ models: [model] }, "No models available")).toEqual({
+      models: [model],
+      swapped: true,
+    });
+  });
+
+  it("does not mark the list when there are no models", () => {
+    expect(withModelFallback({ models: [], reason: "x" }, "No models available")).toEqual({
+      models: [],
+      reason: "x",
+    });
+  });
+
+  it("does not mark the list without a fallback message", () => {
+    expect(withModelFallback({ models: [model] }, undefined)).toEqual({ models: [model] });
+    expect(withModelFallback({ models: [model] }, "")).toEqual({ models: [model] });
   });
 });

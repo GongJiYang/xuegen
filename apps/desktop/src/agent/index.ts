@@ -19,7 +19,7 @@ import { assertNever, sessionRoleOrFree } from "../shared/protocol.js";
 import { isSetKeysMessage, type SetKeysMessage } from "../shared/model-sources.js";
 import { createXuegenSession, listCommands } from "./session.js";
 import { applyKeyEnv, reloadModelRuntimes } from "./keys-env.js";
-import { applyModel, applyThinkingLevel, modelErrors, modelsFor } from "./model-control.js";
+import { applyModel, applyThinkingLevel, modelsFor, withModelFallback } from "./model-control.js";
 import { mapPiEvent } from "./event-mapper.js";
 import { createEntry, refreshEntryHistory, type Entry } from "./entry.js";
 import { SessionPool } from "./pool.js";
@@ -68,15 +68,12 @@ class AgentHost {
     this.cwd = cwd;
     this.attach(session, role);
 
-    const payload = await modelsFor(session);
-    this.models = payload;
+    this.models = withModelFallback(await modelsFor(session), modelFallbackMessage);
     this.refreshHistory();
 
     this.broadcast();
     this.emitContextUsage();
     this.post({ type: "agent-status", status: "ready" });
-
-    for (const error of modelErrors(payload.models, modelFallbackMessage)) this.post({ type: "error", error });
   }
 
   private attach(session: AgentSession, role: SessionRole): Entry {

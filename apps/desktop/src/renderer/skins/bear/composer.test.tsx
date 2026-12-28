@@ -134,6 +134,47 @@ describe("Bear composer", () => {
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
+  it("disabled 时能打字、Enter 和命令和上课按钮都不发，好了以后同一段字能发出去", async () => {
+    const onSend = vi.fn();
+    const onRunCommand = vi.fn();
+    const run = vi.fn();
+    const lessonActions = [{ label: "总结", hint: "总结这一节", run, options: [] }];
+    const { rerender } = render(
+      <Composer {...baseProps({ disabled: true, onSend, onRunCommand, lessonActions })} />,
+    );
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(field.hasAttribute("disabled")).toBe(false);
+    expect(field.getAttribute("placeholder")).toBe(strings.input.placeholderShort);
+    await userEvent.type(field, "先打字");
+    expect(field.value).toBe("先打字");
+    await userEvent.type(field, "{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(field.value).toBe("先打字");
+    expect((screen.getByRole("button", { name: strings.input.send }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "总结" }));
+    expect(run).not.toHaveBeenCalled();
+    rerender(
+      <Composer
+        {...baseProps({
+          disabled: true,
+          onSend,
+          onRunCommand,
+          lessonActions,
+          commandsOpen: true,
+          commands: [MAKE_CARDS],
+          commandGroups: [{ group: "上课", commands: [MAKE_CARDS] }],
+          selectedCommand: 0,
+        })}
+      />,
+    );
+    await userEvent.keyboard("{Enter}");
+    expect(onRunCommand).not.toHaveBeenCalled();
+    expect(field.value).toBe("先打字");
+    rerender(<Composer {...baseProps({ disabled: false, onSend, onRunCommand, lessonActions })} />);
+    await userEvent.type(field, "{Enter}");
+    expect(onSend).toHaveBeenCalledWith("先打字");
+  });
+
   it("does not send an Enter that only picks an IME candidate", async () => {
     const onSend = vi.fn();
     render(<Composer {...baseProps({ onSend })} />);

@@ -71,6 +71,7 @@ describe("AnswerStatus", () => {
     expect(root.className).toContain("bear-answer-status");
     expect(root.getAttribute("data-kind")).toBe("stopped");
     expect(root.hasAttribute("data-has-text")).toBe(true);
+    expect(container.querySelector(".bear-trouble")).toBeNull();
   });
 
   it("offers 撤回这句 after 重新回答 when a retract handler is given", () => {

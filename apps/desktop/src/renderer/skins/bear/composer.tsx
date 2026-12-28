@@ -18,6 +18,7 @@ import { SlashMenu } from "./slash-menu.js";
 import { CompactDialog } from "./compact-dialog.js";
 import { useBackToLatest } from "./back-to-latest.js";
 import { ComposerBar } from "./composer-bar.js";
+import { ComposerTrouble } from "./composer-trouble.js";
 import { ComposerFold, ComposerNoteRow, useComposerAutoGrow, useComposerFold } from "./composer-fold.js";
 import { useComposerPlaceholder } from "../../core/chat/use-composer-placeholder.js";
 import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
@@ -91,6 +92,7 @@ export function Composer({
   const submit = useCallback(() => {
     const text = value.trim();
     if (!text) return;
+    if (disabled) return;
     // An unknown slash command is never sent to the model as ordinary prose.
     if (isUnknownCommand(text, commands)) {
       setUnknownCommand(true);
@@ -104,7 +106,7 @@ export function Composer({
     write("");
     clearSelection();
     fold(true);
-  }, [onSend, value, write, commands, fold, clearSelection]);
+  }, [disabled, onSend, value, write, commands, fold, clearSelection]);
 
   // A leading `/` is what opens the command menu; an existing draft is kept.
   const openCommands = (): void => {
@@ -113,6 +115,7 @@ export function Composer({
   };
 
   function runCommand(command: (typeof commands)[number]): void {
+    if (disabled) return;
     if (command.command.startsWith("/skill:")) {
       write(`${command.command} `);
       return;
@@ -208,7 +211,7 @@ export function Composer({
     }
   }
 
-  const placeholder = useComposerPlaceholder(hint ?? (disabled ? strings.input.placeholderDisabled : strings.input.placeholderShort));
+  const placeholder = useComposerPlaceholder(hint ?? strings.input.placeholderShort);
 
   const folded = foldEnabled && !expanded;
   if (folded && viewOnly && !streaming) {
@@ -240,6 +243,7 @@ export function Composer({
               {unknownCommand ? strings.commands.unknown : lessonError}
             </div>
           )}
+          <ComposerTrouble />
           <div className="bear-ccard">
         {composerNote !== null && (
           <ComposerNoteRow note={composerNote} waiting={waiting} hasText={hasText} onFold={() => fold()} />
@@ -249,7 +253,6 @@ export function Composer({
           className="bear-cinput"
           rows={1}
           value={value}
-          disabled={disabled}
           onChange={(event) => {
             setUnknownCommand(false);
             write(event.target.value);

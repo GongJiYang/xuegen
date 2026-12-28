@@ -77,8 +77,6 @@ export function ErrorDetail({ raw }: { raw: string }) {
 export function Thread({
   messages,
   thinking,
-  noModels,
-  modelsReason,
   renderMessage,
   intro,
   systemNotes,
@@ -160,7 +158,7 @@ export function Thread({
               </button>
             )}
             {messages.length === 0 ? (
-              card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} noModels={noModels} modelsReason={modelsReason} />
+              card ?? <ThreadEmpty book={book} today={header !== null || todayCard !== null} />
             ) : (
               messages.map((message, index) => {
                 const turn = turns[index] ?? null;

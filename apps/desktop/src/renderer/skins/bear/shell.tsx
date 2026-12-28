@@ -21,7 +21,7 @@ import { strings } from "../../core/strings.js";
 import { LessonViewContext, useLessonViewControl } from "../../core/lesson-views/context.js";
 import { bearBodyScale } from "./body-scale.js";
 import { Bar } from "./bar.js";
-import { Notice } from "./slots.js";
+import { BearNotices } from "./bear-notices.js";
 import { ToolPanel } from "./tool-panel.js";
 import { SkillsDialogContext } from "./skills-panel.js";
 import { useTabShortcuts } from "./use-tab-shortcuts.js";
@@ -168,35 +168,17 @@ export function Shell(props: ShellProps) {
             <section className="bear-pb-area">{props.planbook}</section>
             <aside className="bear-pb-chat" hidden={!props.chatOpen}>
               <div className="bear-column">
-                {notices.length > 0 && (
-                  <div className="bear-notices">
-                    {notices.map((notice, index) => (
-                      <Notice
-                        key={`${index}-${notice.text}`}
-                        notice={notice}
-                        onDismiss={() => onDismissNotice(index)}
-                      />
-                    ))}
-                  </div>
-                )}
-                {children}
+                <BearNotices notices={notices} onDismissNotice={onDismissNotice}>
+                  {children}
+                </BearNotices>
               </div>
             </aside>
           </>
         ) : (
           <div className="bear-column">
-            {notices.length > 0 && (
-              <div className="bear-notices">
-                {notices.map((notice, index) => (
-                  <Notice
-                    key={`${index}-${notice.text}`}
-                    notice={notice}
-                    onDismiss={() => onDismissNotice(index)}
-                  />
-                ))}
-              </div>
-            )}
-            {children}
+            <BearNotices notices={notices} onDismissNotice={onDismissNotice}>
+              {children}
+            </BearNotices>
           </div>
         )}
       </main>

@@ -274,8 +274,8 @@ export function useChat(
       client.send({ type: "set-thinking-level", level });
     }
   }, []);
-  const dismissNotice = useCallback((index: number) => {
-    dispatch({ kind: "dismiss-error", index });
+  const dismissNotice = useCallback(() => {
+    dispatch({ kind: "dismiss-notice" });
   }, []);
 
   return useMemo(() => {

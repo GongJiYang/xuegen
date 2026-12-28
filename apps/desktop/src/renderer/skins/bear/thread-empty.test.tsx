@@ -22,27 +22,25 @@ const BOOK: BookPanelView = {
 
 describe("Bear ThreadEmpty", () => {
   it("总控页显示今天还没跟总控说话", () => {
-    render(<ThreadEmpty book={null} today noModels={false} modelsReason={null} />);
+    render(<ThreadEmpty book={null} today />);
     expect(screen.getByText(strings.control.emptyToday)).toBeTruthy();
     expect(screen.queryByText(strings.chat.empty)).toBeNull();
   });
 
   it("非总控且有模型时用通用空态文案", () => {
-    render(<ThreadEmpty book={null} today={false} noModels={false} modelsReason={null} />);
+    render(<ThreadEmpty book={null} today={false} />);
     expect(screen.getByText(strings.chat.empty)).toBeTruthy();
     expect(screen.queryByText(strings.control.emptyToday)).toBeNull();
   });
 
-  it("非总控且没有可用模型时先提示登录", () => {
-    render(
-      <ThreadEmpty book={null} today={false} noModels modelsReason={strings.chat.loginHint} />,
-    );
-    expect(screen.getByText(strings.chat.loginHint)).toBeTruthy();
-    expect(screen.queryByText(strings.chat.empty)).toBeNull();
+  it("非总控且没有可用模型时仍用平时的话", () => {
+    render(<ThreadEmpty book={null} today={false} />);
+    expect(screen.getByText(strings.chat.empty)).toBeTruthy();
+    expect(screen.queryByText(strings.chat.loginHint)).toBeNull();
   });
 
   it("书的会话仍显示书自己的两行", () => {
-    render(<ThreadEmpty book={BOOK} today={false} noModels={false} modelsReason={null} />);
+    render(<ThreadEmpty book={BOOK} today={false} />);
     expect(screen.getByText("问《Models》")).toBeTruthy();
     expect(screen.getByText("只按这本书回答，带书内页码。点右边一段，或直接问。")).toBeTruthy();
     expect(screen.queryByText(strings.chat.empty)).toBeNull();

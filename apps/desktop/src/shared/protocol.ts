@@ -158,6 +158,7 @@ export interface ModelListPayload {
   models: ModelInfo[];
   /** Set when no credentials are configured, so the UI can prompt for /login. */
   reason?: string;
+  swapped?: true;
 }
 
 /**

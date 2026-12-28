@@ -6,6 +6,23 @@ function reduce(state: ChatState, event: AgentToHostMessage): ChatState {
   return chatReducer(state, { kind: "agent-event", event });
 }
 
+const MODEL = { provider: "anthropic", id: "claude", name: "Claude" };
+const READY: ChatState = { ...initialChatState, agentStatus: "ready", models: [MODEL] };
+
+function sessionState(model: typeof MODEL | null = MODEL) {
+  return {
+    cwd: "/x",
+    model,
+    sessionFile: null,
+    sessionId: null,
+    streaming: false,
+    queuedFollowUps: 0,
+    thinkingLevel: null,
+    thinkingLevels: [],
+    role: { kind: "free" as const },
+  };
+}
+
 const userMessage: ChatMessage = {
   id: "user-1",
   role: "user",
@@ -68,9 +85,9 @@ describe("chatReducer agent events", () => {
   it("records a model-list reason", () => {
     const state = reduce(initialChatState, {
       type: "models",
-      models: { models: [], reason: "未配置任何凭据或模型。" },
+      models: { models: [], reason: "还没有能用的模型。" },
     });
-    expect(state.modelsReason).toBe("未配置任何凭据或模型。");
+    expect(state.modelsReason).toBe("还没有能用的模型。");
   });
 
   it("replaces the transcript on history", () => {
@@ -131,10 +148,20 @@ describe("chatReducer agent events", () => {
     expect(restarting.agentStatus).toBe("restarting");
   });
 
-  it("collects error and fatal messages", () => {
-    const first = reduce(initialChatState, { type: "error", error: "boom" });
+  it("records fatal separately from errors and clears it on ready", () => {
+    const first = reduce(READY, { type: "error", error: "boom" });
     const second = reduce(first, { type: "fatal", error: "crash" });
-    expect(second.errors).toEqual(["boom", "crash"]);
+    expect(second.errors).toEqual(["boom"]);
+    expect(second.fatal).toBe("crash");
+    const ready = reduce(second, { type: "ready", state: sessionState(), models: { models: [MODEL] } });
+    expect(ready.fatal).toBeNull();
+    expect(ready.agentStatus).toBe("ready");
+  });
+
+  it("drops errors that arrive while the model list is empty", () => {
+    const empty = reduce(initialChatState, { type: "models", models: { models: [], reason: "还没有能用的模型。" } });
+    const errored = reduce(empty, { type: "error", error: "401 invalid x-api-key" });
+    expect(errored.errors).toEqual([]);
   });
 
   it("shows a repeated error once, keeping the latest", () => {
@@ -142,7 +169,7 @@ describe("chatReducer agent events", () => {
       `429: {"message":"您已达到请求数限制：1分钟内最多请求1000次 (request id: ${id})"}`;
     const three = [limit("a"), limit("b"), limit("c")].reduce(
       (state, error) => reduce(state, { type: "error", error }),
-      initialChatState,
+      READY,
     );
     expect(three.errors).toEqual([limit("c")]);
     const mixed = reduce(reduce(three, { type: "error", error: "boom" }), { type: "error", error: "boom" });
@@ -178,13 +205,51 @@ describe("chatReducer: stopped queued messages", () => {
 });
 
 describe("chatReducer local actions", () => {
-  it("dismisses an error by index", () => {
-    const withErrors = reduce(reduce(initialChatState, { type: "error", error: "a" }), {
+  it("dismisses the error currently shown", () => {
+    const withErrors = reduce(reduce(READY, { type: "error", error: "a" }), {
       type: "error",
       error: "b",
     });
-    const dismissed = chatReducer(withErrors, { kind: "dismiss-error", index: 0 });
-    expect(dismissed.errors).toEqual(["b"]);
+    const dismissed = chatReducer(withErrors, { kind: "dismiss-notice" });
+    expect(dismissed.errors).toEqual(["a"]);
+  });
+
+  it("dismisses a swapped notice and ignores later snapshots carrying it", () => {
+    const swapped = reduce(initialChatState, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL], swapped: true },
+    });
+    expect(swapped.swapped).toBe(true);
+    const kept = reduce(swapped, { type: "models", models: { models: [MODEL] } });
+    expect(kept.swapped).toBe(true);
+    const dismissed = chatReducer(swapped, { kind: "dismiss-notice" });
+    expect(dismissed.swapped).toBe(false);
+    const again = reduce(dismissed, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL], swapped: true },
+    });
+    expect(again.swapped).toBe(false);
+  });
+
+  it("collapses the swapped notice when the current model changes", () => {
+    const swapped = reduce(initialChatState, {
+      type: "ready",
+      state: sessionState(),
+      models: { models: [MODEL], swapped: true },
+    });
+    const changed = reduce(swapped, {
+      type: "state",
+      state: sessionState({ provider: "deepseek", id: "deepseek-chat", name: "DeepSeek" }),
+    });
+    expect(changed.swapped).toBe(false);
+    const again = reduce(changed, {
+      type: "ready",
+      state: sessionState({ provider: "deepseek", id: "deepseek-chat", name: "DeepSeek" }),
+      models: { models: [MODEL], swapped: true },
+    });
+    expect(again.swapped).toBe(false);
   });
 
   it("clears messages", () => {
@@ -263,7 +328,7 @@ describe("chatReducer automatic retry updates", () => {
   it("removes a superseded failure instead of showing it", () => {
     const other: ChatMessage = { ...failed, id: "assistant-0" };
     delete other.errorMessage;
-    const started = reduce(initialChatState, { type: "message-start", message: other });
+    const started = reduce(READY, { type: "message-start", message: other });
     const streaming = reduce(started, {
       type: "message-start",
       message: { ...failed, streaming: true },
@@ -291,7 +356,7 @@ describe("chatReducer retry clears the error banner", () => {
   };
 
   it("drops the banner while the connection is being retried", () => {
-    const errored = reduce(initialChatState, { type: "error", error: "terminated" });
+    const errored = reduce(READY, { type: "error", error: "terminated" });
     const retrying = reduce(errored, {
       type: "message-end",
       message: { ...failed, retry: { attempt: 1, maxAttempts: 3 } },
@@ -302,7 +367,7 @@ describe("chatReducer retry clears the error banner", () => {
   });
 
   it("shows a given-up failure on the answer only, not in the banner", () => {
-    const errored = reduce(initialChatState, { type: "error", error: "terminated" });
+    const errored = reduce(READY, { type: "error", error: "terminated" });
     const retrying = reduce(errored, {
       type: "message-end",
       message: { ...failed, retry: { attempt: 1, maxAttempts: 2 } },
@@ -319,7 +384,7 @@ describe("chatReducer shows an answer's error once", () => {
   const errorMessage = "401 invalid_api_key";
 
   it("drops the banner when the answer ends with the same error", () => {
-    const errored = reduce(initialChatState, { type: "error", error: errorMessage });
+    const errored = reduce(READY, { type: "error", error: errorMessage });
     const ended = reduce(errored, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage },
@@ -329,7 +394,7 @@ describe("chatReducer shows an answer's error once", () => {
   });
 
   it("does not raise a banner for an error the last answer already shows", () => {
-    const ended = reduce(initialChatState, {
+    const ended = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage },
     });
@@ -339,10 +404,10 @@ describe("chatReducer shows an answer's error once", () => {
   });
 
   it("keeps the banner for an error no answer shows", () => {
-    const noAnswer = reduce(initialChatState, { type: "error", error: "boom" });
+    const noAnswer = reduce(READY, { type: "error", error: "boom" });
     expect(noAnswer.errors).toEqual(["boom"]);
 
-    const answered = reduce(initialChatState, {
+    const answered = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, markdown: "好的" },
     });
@@ -352,7 +417,7 @@ describe("chatReducer shows an answer's error once", () => {
   });
 
   it("keeps the banner for a different error than the answer's", () => {
-    const ended = reduce(initialChatState, {
+    const ended = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage: "terminated" },
     });
@@ -370,14 +435,15 @@ describe("chatReducer shows an answer's error once", () => {
     expect(state).toBe(initialChatState);
   });
 
-  it("fatal still raises the banner", () => {
-    const ended = reduce(initialChatState, {
+  it("fatal is kept in its own field, not in errors", () => {
+    const ended = reduce(READY, {
       type: "message-end",
       message: { ...assistantMessage, streaming: false, errorMessage: "boom" },
     });
     const fatal = reduce(ended, { type: "fatal", error: "boom" });
 
-    expect(fatal.errors).toEqual(["boom"]);
+    expect(fatal.errors).toEqual([]);
+    expect(fatal.fatal).toBe("boom");
   });
 });
 
