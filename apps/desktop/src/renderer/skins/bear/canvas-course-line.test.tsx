@@ -7,6 +7,7 @@ import {
   emptyRest,
   type CanvasDoc,
   type CanvasDocNode,
+  type CanvasLessonEntry,
   type CanvasListItem,
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
@@ -553,5 +554,137 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     const group = await screen.findByRole("group", { name: courseLineStrings.label });
     expect(group.querySelector(".katex")).not.toBeNull();
     expect(group.textContent).not.toContain("$");
+  });
+});
+
+describe("CanvasCourseLine 在学和旧的上课", () => {
+  function entry(course: string, lesson: string): CanvasLessonEntry {
+    return {
+      course,
+      lesson,
+      topic: `${lesson} 主题`,
+      sections: [],
+      missing: [],
+      at: NOW,
+    };
+  }
+
+  function docWith(
+    learning: string | undefined,
+    lessons: Record<string, CanvasLessonEntry>,
+  ): CanvasDoc {
+    const doc = makeDoc("subject-a", true);
+    return {
+      ...doc,
+      xuegen: {
+        ...doc.xuegen,
+        ...(learning === undefined ? {} : { learning }),
+        lessons,
+      },
+    };
+  }
+
+  it("画布文档里的 learning 写「在学」，右边只有换一节；菜单里在学和 lessons 里的课次是 ◐，日期照旧", async () => {
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9"), "math/D10": entry("math", "D10") }));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain(courseLineStrings.learning);
+    expect(group.textContent).toContain("D9");
+    expect(group.textContent).toContain("D9 主题");
+    expect(group.querySelector(".bear-course-line-date")).toBeNull();
+    expect(within(group).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
+    expect(within(group).getByRole("button", { name: courseLineStrings.switchLesson })).toBeTruthy();
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    const d9 = within(menu).getByRole("button", { name: /D9/ });
+    const d10 = within(menu).getByRole("button", { name: /D10/ });
+    expect(d9.querySelector(".bear-course-menu-mark")?.textContent).toBe("◐");
+    expect(d9.querySelector(".bear-course-menu-date")?.textContent).toBe("12-25");
+    expect(d10.querySelector(".bear-course-menu-mark")?.textContent).toBe("◐");
+    expect(d10.querySelector(".bear-course-menu-date")?.textContent).toBe(courseLineStrings.today);
+  });
+
+  it("换一节选别的写下一节和学这节，选回在学的那节写回在学", async () => {
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu).getByRole("button", { name: /D10/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    expect(lineGroup().textContent).toContain(courseLineStrings.next);
+    expect(lineGroup().textContent).toContain("D10");
+    expect(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const again = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(again).getByRole("button", { name: /D9/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    expect(lineGroup().textContent).toContain(courseLineStrings.learning);
+    expect(lineGroup().textContent).not.toContain(courseLineStrings.next);
+    expect(within(lineGroup()).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
+  });
+
+  it("在学的那节在课程页打了勾就不再写在学", async () => {
+    outline = {
+      subject: { id: "subject-a", title: "离散数学" },
+      courses: [
+        outlineCourse("math", "离散数学", [
+          outlineLesson("D9", "2026-12-25", { done: true }),
+          outlineLesson("D10", TODAY),
+        ]),
+      ],
+      concepts: [],
+    };
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).not.toContain(courseLineStrings.learning);
+    expect(group.textContent).toContain(courseLineStrings.next);
+    expect(group.textContent).toContain("D10");
+  });
+
+  it("今天开过的旧上课是 D9 时顶上默认 D9，learning 的课优先", async () => {
+    const outlineWithTwo = {
+      subject: { id: "subject-a", title: "离散数学" },
+      courses: [
+        outlineCourse("first", "第一门", [outlineLesson("A1", "2026-12-30")]),
+        outlineCourse("math", "离散数学", [
+          outlineLesson("D8", "2026-12-20"),
+          outlineLesson("D9", "2026-12-25"),
+        ]),
+      ],
+      concepts: [],
+    };
+    outline = outlineWithTwo;
+    todayData = [
+      todayCourse("first", "第一门", {
+        todayLesson: todayLesson("A1", "2026-12-30"),
+        nextLesson: todayLesson("A1", "2026-12-30"),
+        defaultLesson: todayLesson("A1", "2026-12-30"),
+      }),
+      todayCourse("math", "离散数学", {
+        nextLesson: todayLesson("D8", "2026-12-20"),
+        defaultLesson: todayLesson("D8", "2026-12-20"),
+      }),
+    ];
+    docs.set("a", docWith(undefined, {}));
+    const opened = renderPage({
+      courseFiles: { math: "today-d9" },
+      courseLessonSessions: { math: { day: TODAY, lessons: { D9: "today-d9" } } },
+    });
+    let group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("D9"));
+    expect(group.textContent).toContain("排在 12-25");
+    expect(group.textContent).toContain(courseLineStrings.studyLesson);
+    opened.unmount();
+
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
+    renderPage({
+      courseFiles: { math: "today-d10" },
+      courseLessonSessions: { math: { day: TODAY, lessons: { D10: "today-d10" } } },
+    });
+    group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain(courseLineStrings.learning);
+    expect(group.textContent).toContain("D9");
   });
 });

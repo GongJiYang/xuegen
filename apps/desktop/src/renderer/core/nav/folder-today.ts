@@ -6,6 +6,7 @@
  * 课程会话标签与明天的周期日。
  */
 
+import type { CanvasLearningRef } from "@shared/canvas-doc.js";
 import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SidebarCourse } from "./sidebar-view.js";
 import {
@@ -15,6 +16,7 @@ import {
   type CourseLessonLine,
   type CourseTodayMap,
 } from "../board/course-today.js";
+import { currentLessonOf } from "../board/current-lesson.js";
 import { lessonIdOfSession, lessonSessionOf } from "../board/lesson-sessions.js";
 import { lessonIdFromTitle } from "../board/session-lesson.js";
 
@@ -31,9 +33,10 @@ export interface FolderToday {
   /** 今天已有这门课的课程会话。 */
   started: boolean;
   /** 「今天」「明天」还是某一天（那就显示 `date`）；`none` 行首不加前缀。 */
-  when: "today" | "tomorrow" | "date" | "none";
+  when: "today" | "tomorrow" | "date" | "none" | "learning";
   /** `when === "date"` 时要显示的 `YYYY-MM-DD`。 */
   date?: string | null;
+  scheduledToday?: boolean;
   open: () => void;
 }
 
@@ -56,7 +59,12 @@ export interface SessionDetail {
   topic: string;
 }
 
-export interface TodayRowsInput {
+export interface CanvasHomeInput {
+  canvasLearning?: Readonly<Record<string, CanvasLearningRef | null>> | undefined;
+  openSubjectCanvas?: ((subjectId: string) => void) | undefined;
+}
+
+export interface TodayRowsInput extends CanvasHomeInput {
   courses: SidebarCourse[];
   courseRows: CourseRowInput[];
   rowMeta: ReadonlyMap<string, { date: string; kind: string; slug: string | null }>;
@@ -103,6 +111,19 @@ function activeTopic(
   return detail?.topic || fallback;
 }
 
+function lessonTopic(
+  input: TodayRowsInput,
+  slug: string,
+  lesson: string,
+  file: string | undefined,
+): string {
+  const detail = file === undefined ? undefined : input.sessionDetails?.get(file);
+  const content = lessonContentOf(input.courseToday, slug, lesson);
+  if (detail?.lesson === lesson && detail.topic !== "") return detail.topic;
+  if (content !== null && content !== "") return shortTopic(content);
+  return "";
+}
+
 /** 每门课一行（按 slug 去重，同科目两门课各一行）。 */
 export function todayRowsByFolder(input: TodayRowsInput): Map<string, TodayRowEntry[]> {
   const found = new Map<string, TodayRowEntry[]>();
@@ -129,23 +150,61 @@ export function todayRowsByFolder(input: TodayRowsInput): Map<string, TodayRowEn
       (meta) => meta.date === input.todayDate && meta.kind === "course" && meta.slug === slug,
     );
     const hasSchedule = input.courseToday?.[slug]?.hasSchedule !== false;
-    const activeLesson = hasSchedule
+    const openedLesson = hasSchedule
       ? lessonIdOfSession(input.courseLessonSessions, slug, courseFile, input.todayDate)
       : null;
-    const activeDone = activeLesson === null ? null : lessonDoneOf(input.courseToday, slug, activeLesson);
-    const doneByLine =
-      activeLesson !== null && line !== null && line.when === "none" && line.label.includes(activeLesson);
-    if (activeLesson !== null && activeDone !== true && !doneByLine && courseFile !== undefined) {
+    const subjectId = key.startsWith("subject:") ? key.slice("subject:".length) : null;
+    const canvasLearning = subjectId === null ? null : input.canvasLearning?.[subjectId] ?? null;
+    const doneOf = (id: string): boolean | null => {
+      const done = lessonDoneOf(input.courseToday, slug, id);
+      if (done === true) return true;
+      if (line !== null && line.when === "none" && line.label.includes(id)) return true;
+      return done;
+    };
+    const current = currentLessonOf({
+      slug,
+      learning: canvasLearning,
+      opened: openedLesson,
+      course: input.courseToday?.[slug],
+      doneOf,
+    });
+    if (current !== null && current.kind === "learning") {
+      const todayCourse = input.courseToday?.[slug];
+      const scheduledToday =
+        todayCourse !== undefined &&
+        !todayCourse.archived &&
+        todayCourse.hasSchedule &&
+        (todayCourse.todayLesson !== null || todayCourse.plannedToday.some((item) => !item.done));
       const row: FolderToday = {
-        label: activeLesson,
-        full: fullWithLesson(course.label, activeLesson),
-        topic: activeTopic(input, slug, activeLesson, courseFile, line?.topic ?? ""),
+        label: current.id,
+        full: fullWithLesson(course.label, current.id),
+        topic: lessonTopic(input, slug, current.id, courseFile),
+        busy,
+        active: course.active,
+        started: true,
+        when: "learning",
+        date: null,
+        ...(scheduledToday ? { scheduledToday: true } : {}),
+        open: () => {
+          if (subjectId !== null) input.openSubjectCanvas?.(subjectId);
+        },
+      };
+      const rows = found.get(key) ?? [];
+      rows.push({ row, slug, topFile: null });
+      found.set(key, rows);
+      continue;
+    }
+    if (current !== null && current.kind === "opened" && courseFile !== undefined) {
+      const row: FolderToday = {
+        label: current.id,
+        full: fullWithLesson(course.label, current.id),
+        topic: activeTopic(input, slug, current.id, courseFile, line?.topic ?? ""),
         busy,
         active: course.active,
         started: true,
         when: "today",
         date: null,
-        open: () => openCourse(course, activeLesson),
+        open: () => openCourse(course, current.id),
       };
       const rows = found.get(key) ?? [];
       rows.push({ row, slug, topFile: courseFile });
@@ -177,7 +236,7 @@ export function todayRowsByFolder(input: TodayRowsInput): Map<string, TodayRowEn
     } else if (explicitLesson !== null && useMapping) {
       started =
         lessonSessionOf(input.courseLessonSessions ?? {}, slug, input.todayDate, explicitLesson) !== null ||
-        (courseFile !== undefined && activeLesson === explicitLesson);
+        (courseFile !== undefined && openedLesson === explicitLesson);
     } else {
       started = prefix === "course:" || talkedToday;
     }

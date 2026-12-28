@@ -59,21 +59,6 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const canvases = useCanvases();
   useFollowSession(view.todayActive, page, setPage);
   const showSidebarKeeper = useSidebarDataKeeper(page, view.todayActive, props.planbook, tiles.length === 0 || domains === null);
-  const folders = buildFolders({
-    canvasSubjects: canvases.items.flatMap((item) => (item.broken !== true && item.home === true && item.subject !== null ? [item.subject] : [])),
-    groups: props.sessions.groups,
-    courses: view.courses,
-    courseRows: props.sessions.courses ?? [],
-    domains,
-    custom: customApi.folders,
-    today: todayKey(),
-    pending,
-    busyFiles,
-    ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
-    courseLessonSessions: props.sessions.courseLessonSessions,
-    courseToday: props.panels.today.courseToday ?? null,
-    ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
-  });
   const subjectTitle = subjectTitleOf(domains, subjectId);
   // The subject shown as a page (not just the one the sidebar last named).
   const onSubject = page === "subject" ? subjectId : null;
@@ -98,7 +83,22 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     goPage("session");
     pickSession(file);
   }, [goPage, pickSession]);
-  const canvas = useShellCanvas(canvases, page, goPage);
+  const canvas = useShellCanvas(canvases, page, goPage, props.sessions);
+  const folders = buildFolders({
+    ...canvas.foldersInput,
+    groups: props.sessions.groups,
+    courses: view.courses,
+    courseRows: props.sessions.courses ?? [],
+    domains,
+    custom: customApi.folders,
+    today: todayKey(),
+    pending,
+    busyFiles,
+    ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
+    courseLessonSessions: props.sessions.courseLessonSessions,
+    courseToday: props.panels.today.courseToday ?? null,
+    ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
+  });
   const onStudyLesson = (slug: string, id: string): void => {
     props.panels.today.onStudyCourse(slug, id);
     setPage("session");

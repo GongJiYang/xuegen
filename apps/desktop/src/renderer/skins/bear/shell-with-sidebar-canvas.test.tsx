@@ -7,6 +7,8 @@ import {
   emptyCanvasDoc,
   emptyRest,
   type CanvasDoc,
+  type CanvasLearningRef,
+  type CanvasLessonEntry,
   type CanvasListItem,
   type CanvasPatch,
   type CanvasTrashEntry,
@@ -22,9 +24,9 @@ import { subjectStrings } from "../../core/subject/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
-import type { CourseToday } from "@shared/course-today.js";
+import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 import type { SubjectOutline } from "@shared/subject-outline.js";
-import { todayKey } from "../../core/today.js";
+import { setTodayOverride, todayKey } from "../../core/today.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { useVaultReloadAll, VaultReloadProvider } from "../../core/board/reload-registry.js";
@@ -658,5 +660,267 @@ describe("ShellWithSidebar 画布页", () => {
     const { container } = render(<ShellWithSidebar {...props()} />);
     await screen.findByTitle("自己的");
     expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
+  });
+});
+
+describe("ShellWithSidebar 侧栏和画布顶上算同一节课", () => {
+  const TODAY = "2026-12-29";
+
+  function todayLesson(
+    id: string,
+    date: string,
+    over: Partial<CourseTodayLesson> = {},
+  ): CourseTodayLesson {
+    return {
+      id,
+      date,
+      plannedDate: date,
+      kind: "new",
+      content: `Ch5 §5.2：${id} 主题`,
+      material: "书",
+      doneWhen: "能讲",
+      done: false,
+      ...over,
+    };
+  }
+
+  function lessonEntry(course: string, lesson: string): CanvasLessonEntry {
+    return {
+      course,
+      lesson,
+      topic: `${lesson} 主题`,
+      sections: [],
+      missing: [],
+      at: NOW,
+    };
+  }
+
+  function setup(options: {
+    opened?: string | null;
+    learning?: { course: string; lesson: string } | null;
+    done?: string[];
+    openedExtra?: string | null;
+  }) {
+    const done = new Set(options.done ?? []);
+    const lessons = ["D8", "D9", "D10"];
+    const outlineLessons = lessons.map((id) => ({
+      id,
+      date: id === "D8" ? "2026-12-20" : id === "D9" ? "2026-12-23" : "2026-12-25",
+      plannedDate: id === "D8" ? "2026-12-20" : id === "D9" ? "2026-12-23" : "2026-12-25",
+      done: done.has(id),
+      content: `Ch5 §5.2：${id} 主题`,
+    }));
+    const d8 = todayLesson("D8", "2026-12-20", { done: done.has("D8") });
+    const d9 = todayLesson("D9", "2026-12-23", { done: done.has("D9") });
+    const mathToday: CourseToday = {
+      slug: "math",
+      title: "离散数学",
+      hasSchedule: true,
+      archived: false,
+      todayLesson: null,
+      nextLesson: d8,
+      defaultLesson: d8,
+      upcoming: null,
+      plannedToday: done.has("D9") ? [d9] : [],
+      overdue: [],
+    };
+    subjectOutline = {
+      subject: { id: "discrete-math", title: "离散数学" },
+      courses: [
+        {
+          slug: "math",
+          title: "离散数学",
+          book: null,
+          lessons: outlineLessons,
+          overview: null,
+          skips: [],
+        },
+      ],
+      concepts: [],
+    };
+    subjectToday = [mathToday];
+    const learning = options.learning ?? null;
+    const home = makeDoc("离散画布");
+    const lessonsMap: Record<string, CanvasLessonEntry> = {};
+    if (learning !== null) {
+      lessonsMap[`${learning.course}/${learning.lesson}`] = lessonEntry(learning.course, learning.lesson);
+    }
+    docs.set("home-1", {
+      ...home,
+      xuegen: {
+        ...home.xuegen,
+        subject: "discrete-math",
+        home: true,
+        ...(learning === null ? {} : { learning: `${learning.course}/${learning.lesson}`, lessons: lessonsMap }),
+      },
+    });
+    const learningRef: CanvasLearningRef | undefined =
+      learning === null ? undefined : { course: learning.course, lesson: learning.lesson };
+    listItems = [
+      {
+        id: "home-1",
+        title: "离散画布",
+        subject: "discrete-math",
+        created: NOW,
+        updated: NOW,
+        nodes: 0,
+        home: true,
+        ...(learningRef === undefined ? {} : { learning: learningRef }),
+      },
+    ];
+    const d9File = "today-d9";
+    const d10File = "today-d10";
+    const sessionLessons: Record<string, string> = {};
+    const files: Record<string, string> = {};
+    if (options.opened !== null && options.opened !== undefined) {
+      sessionLessons[options.opened] = options.opened === "D9" ? d9File : d10File;
+      files.math = options.opened === "D9" ? d9File : d10File;
+    }
+    if (options.openedExtra !== null && options.openedExtra !== undefined) {
+      sessionLessons[options.openedExtra] = d10File;
+      files.math = d10File;
+    }
+    const onOpenCourse = vi.fn();
+    const onPick = vi.fn();
+    const base = props();
+    const tabs = {
+      items: [
+        { key: "control", label: "总控", active: true, busy: false },
+        { key: "course:math", label: "离散数学 D8", active: false, busy: false },
+      ],
+      onPick,
+    };
+    const panels = {
+      ...base.panels,
+      today: { ...base.panels.today, courseToday: { math: mathToday }, onStudyCourse: vi.fn(), agentReady: true },
+    };
+    const sessions = {
+      ...base.sessions,
+      groups: [],
+      courses: [
+        {
+          slug: "math",
+          label: "离散数学（Epp）",
+          sub: null,
+          topic: null,
+          tomorrow: null,
+          group: "cycle" as const,
+          line: { when: "today" as const, date: TODAY, label: "D8", topic: "D8 主题" },
+        },
+      ],
+      onOpenCourse,
+      ...(Object.keys(files).length === 0 ? {} : { courseFiles: files }),
+      ...(Object.keys(sessionLessons).length === 0
+        ? {}
+        : { courseLessonSessions: { math: { day: TODAY, lessons: sessionLessons } } }),
+    };
+    const domains: DomainsSink["domains"] = [{ id: "discrete-math", title: "离散数学" }];
+    return {
+      onOpenCourse,
+      onPick,
+      shellProps: props({
+        tabs,
+        panels,
+        sessions,
+        planbook: <DomainsPlanbook domains={domains} />,
+      }),
+    };
+  }
+
+  function sidebarText(container: HTMLElement): string {
+    const row = container.querySelector(
+      '.bear-side-folder[data-key="subject:discrete-math"] .bear-side-today',
+    );
+    return row?.textContent ?? "";
+  }
+
+  function topText(): string {
+    return screen.getByRole("group", { name: courseLineStrings.label }).textContent ?? "";
+  }
+
+  function lessonId(text: string): string | null {
+    return text.match(/D\d+/)?.[0] ?? null;
+  }
+
+  beforeEach(() => {
+    setTodayOverride(TODAY);
+  });
+
+  afterEach(() => {
+    setTodayOverride(null);
+  });
+
+  it("排期最早 D8、今天开过 D9 没学完：侧栏今天 D9，顶上下一节 D9 排在 12-23；D9 学完都回 D8", async () => {
+    const first = setup({ opened: "D9", openedExtra: null, learning: null });
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const one = render(<ShellWithSidebar {...first.shellProps} />);
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(sidebarText(one.container)).toContain("D9"));
+    expect(sidebarText(one.container)).toContain(navStrings.todayRow);
+    expect(topText()).toContain(courseLineStrings.next);
+    expect(topText()).toContain("D9");
+    expect(topText()).toContain("排在 12-23");
+    expect(lessonId(sidebarText(one.container))).toBe(lessonId(topText()));
+    one.unmount();
+    cleanup();
+
+    const done = setup({ opened: "D9", openedExtra: null, learning: null, done: ["D9"] });
+    const two = render(<ShellWithSidebar {...done.shellProps} />);
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(sidebarText(two.container)).toContain("D8"));
+    expect(sidebarText(two.container)).not.toContain("D9");
+    expect(topText()).toContain("D8");
+    expect(topText()).not.toContain("D9");
+    expect(lessonId(sidebarText(two.container))).toBe(lessonId(topText()));
+  });
+
+  it("在学 D9：侧栏「在学 D9」、顶上「在学 D9」；点侧栏那行打开画布，onOpenCourse 没被调", async () => {
+    const wired = setup({ learning: { course: "math", lesson: "D9" } });
+    window.localStorage.removeItem("xuegen.nav.page");
+    window.localStorage.removeItem("xuegen.canvas.current");
+    const view = render(<ShellWithSidebar {...wired.shellProps} />);
+    await waitFor(() => expect(sidebarText(view.container)).toContain(navStrings.learningRow));
+    expect(sidebarText(view.container)).toContain("D9");
+    const row = view.container.querySelector(
+      '.bear-side-folder[data-key="subject:discrete-math"] .bear-side-today',
+    ) as HTMLElement;
+    await userEvent.click(row);
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(view.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
+    expect(sidebarText(view.container)).toContain(courseLineStrings.learning);
+    expect(sidebarText(view.container)).toContain("D9");
+    expect(topText()).toContain(courseLineStrings.learning);
+    expect(topText()).toContain("D9");
+    expect(lessonId(sidebarText(view.container))).toBe(lessonId(topText()));
+    expect(wired.onOpenCourse).not.toHaveBeenCalled();
+    expect(wired.onPick).not.toHaveBeenCalled();
+  });
+
+  it("在学 D9、今天又开过 D10 旧上课：两处都写「在学 D9」", async () => {
+    const wired = setup({ learning: { course: "math", lesson: "D9" }, opened: "D10" });
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const view = render(<ShellWithSidebar {...wired.shellProps} />);
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(sidebarText(view.container)).toContain(courseLineStrings.learning));
+    expect(sidebarText(view.container)).toContain("D9");
+    expect(sidebarText(view.container)).not.toContain("D10");
+    expect(topText()).toContain(courseLineStrings.learning);
+    expect(topText()).toContain("D9");
+    expect(topText()).not.toContain("D10");
+    expect(lessonId(sidebarText(view.container))).toBe(lessonId(topText()));
+  });
+
+  it("在学的那节在课程页打了勾：两处都不再写「在学」", async () => {
+    const wired = setup({ learning: { course: "math", lesson: "D9" }, done: ["D9"] });
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const view = render(<ShellWithSidebar {...wired.shellProps} />);
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(sidebarText(view.container)).toContain("D8"));
+    expect(sidebarText(view.container)).not.toContain(courseLineStrings.learning);
+    expect(topText()).not.toContain(courseLineStrings.learning);
+    expect(lessonId(sidebarText(view.container))).toBe(lessonId(topText()));
   });
 });

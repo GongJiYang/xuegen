@@ -20,6 +20,7 @@ import { lessonIdOfSession } from "../board/lesson-sessions.js";
 import { splitLessonTitle } from "../board/session-lesson.js";
 import {
   todayRowsByFolder,
+  type CanvasHomeInput,
   type CourseRowInput,
   type FolderToday,
   type SessionDetail,
@@ -71,7 +72,7 @@ export interface CustomFolder {
   files: string[];
 }
 
-export interface BuildFoldersInput {
+export interface BuildFoldersInput extends CanvasHomeInput {
   groups: SessionsView["groups"];
   courses: SidebarCourse[];
   courseRows: CourseRowInput[];
@@ -263,6 +264,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
   }
 
   const todayByKey = todayRowsByFolder({
+    ...input,
     courses: input.courses,
     courseRows: input.courseRows,
     rowMeta,
@@ -310,7 +312,7 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
       rows,
       today: resolved[0] ?? null,
       todayRows: resolved,
-      dot: resolved.some((row) => row.when === "today" && row.label !== "") ? "today" : "none",
+      dot: resolved.some((row) => row.when === "learning" ? row.scheduledToday === true : row.when === "today" && row.label !== "") ? "today" : "none",
       waiting: rows.some((row) => row.waiting === true),
     };
   });

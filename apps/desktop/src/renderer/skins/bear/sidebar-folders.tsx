@@ -12,6 +12,7 @@ const SESSION_MIME = "text/x-xuegen-session";
 function whenLabel(today: FolderToday): string {
   if (today.when === "today") return navStrings.todayRow;
   if (today.when === "tomorrow") return navStrings.tomorrowRow;
+  if (today.when === "learning") return navStrings.learningRow;
   return (today.date ?? "").slice(5);
 }
 
@@ -167,7 +168,7 @@ export function FolderView(props: {
               className={"bear-side-item bear-side-sub bear-side-today" + (today.active ? " is-on" : "")}
               title={today.full}
               onClick={() => {
-                onPage("session");
+                if (today.when !== "learning") onPage("session");
                 today.open();
               }}
             >
@@ -185,7 +186,7 @@ export function FolderView(props: {
                 <span className="bear-side-busy">{navStrings.busy}</span>
               ) : (
                 <span className={"bear-side-go" + (today.label === "" ? " bear-side-go-solo" : "")}>
-                  {today.started ? navStrings.continueLesson : navStrings.startLesson}
+                  {today.when === "learning" ? navStrings.continueLearning : today.started ? navStrings.continueLesson : navStrings.startLesson}
                 </span>
               )}
               {today.busy && <span className="bear-side-pulse" aria-label={navStrings.busy} />}

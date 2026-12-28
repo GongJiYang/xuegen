@@ -4,6 +4,8 @@ import {
   useState,
   type JSX,
 } from "react";
+import type { CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type { CourseLessonSessions } from "@shared/protocol.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { useViewMode } from "../../core/canvas/view-mode.js";
 import { useCourseLine } from "../../core/canvas/use-course-line.js";
@@ -18,6 +20,7 @@ function LessonLine({
 }): JSX.Element {
   const lesson = line.lesson;
   const done = line.status === "done";
+  const learning = line.status === "learning";
   if (line.status === "all-done" || lesson === null) {
     return (
       <p className="bear-course-line-text">
@@ -27,7 +30,9 @@ function LessonLine({
   }
   return (
     <p className="bear-course-line-text">
-      {done ? (
+      {learning ? (
+        <span className="bear-course-line-label">{courseLineStrings.learning}</span>
+      ) : done ? (
         <span className="bear-course-line-mark" data-mark={lesson.mark}>
           {lesson.symbol}
         </span>
@@ -55,12 +60,20 @@ function LessonLine({
 export function CanvasCourseLine({
   subject,
   enabled = true,
+  learning,
+  lessons,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady = false,
   onPresentChange,
 }: {
   subject: string | null;
   enabled?: boolean | undefined;
+  learning?: CanvasLearningRef | null | undefined;
+  lessons?: Readonly<Record<string, CanvasLessonEntry>> | null | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   onPresentChange?: ((present: boolean) => void) | undefined;
@@ -68,7 +81,12 @@ export function CanvasCourseLine({
   const courseOn = useCanvasPlugin("course");
   const viewOnly = useViewMode("page");
   const active = enabled && courseOn && subject !== null && !viewOnly;
-  const { state, line, reload, selectCourse, selectLesson } = useCourseLine(subject, active);
+  const { state, line, reload, selectCourse, selectLesson } = useCourseLine(subject, active, {
+    learning,
+    lessons,
+    courseFiles,
+    courseLessonSessions,
+  });
   const pending = active && state.status === "loading";
   const failed = active && state.status === "error";
   const shownLine = active && state.status === "ready" ? line : null;

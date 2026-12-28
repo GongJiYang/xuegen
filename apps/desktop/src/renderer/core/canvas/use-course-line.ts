@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js";
 import type { CourseToday } from "@shared/course-today.js";
+import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SubjectOutline } from "@shared/subject-outline.js";
 import * as client from "../client.js";
 import { useBoardResource, type LoadResult } from "../board/use-resource.js";
+import { lessonIdOfSession } from "../board/lesson-sessions.js";
 import type { AsyncState } from "../board/state.js";
 import { todayKey } from "../today.js";
 import { courseLineOf, type CourseLine, type CourseLineSelection } from "./course-line.js";
@@ -18,6 +21,13 @@ interface PickState {
   courseSlug: string | null;
   lessonId: string | null;
   lessonWasDone: boolean;
+}
+
+export interface CourseLineInput {
+  learning?: CanvasLearningRef | null | undefined;
+  lessons?: Readonly<Record<string, CanvasLessonEntry>> | null | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
 }
 
 export interface CourseLineResource {
@@ -57,8 +67,12 @@ function effectiveSelectionOf(
   return { courseSlug: pick.courseSlug, lessonId };
 }
 
-export function useCourseLine(subject: string | null, enabled = true): CourseLineResource {
+export function useCourseLine(subject: string | null, enabled = true, input?: CourseLineInput | undefined): CourseLineResource {
   const today = todayKey();
+  const learning = input?.learning ?? null;
+  const lessons = input?.lessons ?? null;
+  const courseFiles = input?.courseFiles;
+  const courseLessonSessions = input?.courseLessonSessions;
   const blocked = !enabled || subject === null;
   const resource = useBoardResource<CourseLineData | null>(() => {
     if (blocked || subject === null) return Promise.resolve({ ok: true as const, data: null });
@@ -98,10 +112,19 @@ export function useCourseLine(subject: string | null, enabled = true): CourseLin
     [currentData, activePick, subject],
   );
 
-  const line = useMemo(() => {
+  const lineContext = useMemo(() => {
     if (currentData === null) return null;
-    return courseLineOf(currentData.outline, currentData.courseToday, today, selection);
-  }, [currentData, today, selection]);
+    const opened: Record<string, string | null> = {};
+    for (const course of currentData.outline.courses) {
+      opened[course.slug] = lessonIdOfSession(courseLessonSessions, course.slug, courseFiles?.[course.slug], today);
+    }
+    return { learning, lessons, opened };
+  }, [currentData, today, learning, lessons, courseFiles, courseLessonSessions]);
+
+  const line = useMemo(() => {
+    if (currentData === null || lineContext === null) return null;
+    return courseLineOf(currentData.outline, currentData.courseToday, today, selection, lineContext);
+  }, [currentData, today, selection, lineContext]);
 
   const selectCourse = useCallback(
     (courseSlug: string): void => {

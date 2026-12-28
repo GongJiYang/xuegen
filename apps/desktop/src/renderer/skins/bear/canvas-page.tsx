@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
+import { learningRefOf } from "../../core/board/current-lesson.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { useCanvasDoc } from "../../core/canvas/use-canvas-doc.js";
@@ -22,6 +24,8 @@ export interface CanvasPageProps {
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
@@ -37,6 +41,8 @@ function CanvasPageReady({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady,
   hideTitle = false,
@@ -50,6 +56,8 @@ function CanvasPageReady({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
@@ -58,10 +66,15 @@ function CanvasPageReady({
   const courseOn = useCanvasPlugin("course");
   const lineEnabled = courseOn && doc.xuegen.subject !== null && !viewOnly;
   const [hasCourseLine, setHasCourseLine] = useState(lineEnabled);
+  const learning = learningRefOf(doc.xuegen.learning, doc.xuegen.lessons);
   return (
     <>
       <CanvasCourseLine
         subject={doc.xuegen.subject}
+        learning={learning}
+        lessons={doc.xuegen.lessons ?? null}
+        courseFiles={courseFiles}
+        courseLessonSessions={courseLessonSessions}
         onStudyCourse={onStudyCourse}
         agentReady={agentReady}
         onPresentChange={setHasCourseLine}
@@ -91,6 +104,8 @@ function CanvasPageBody({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady,
   hideTitle = false,
@@ -102,6 +117,8 @@ function CanvasPageBody({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
@@ -128,6 +145,8 @@ function CanvasPageBody({
           fitAllRequest={fitAllRequest}
           sessionGroups={sessionGroups}
           onOpenSession={onOpenSession}
+          courseFiles={courseFiles}
+          courseLessonSessions={courseLessonSessions}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
           hideTitle={hideTitle}
@@ -168,6 +187,8 @@ export function CanvasPage({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady,
   hideTitle = false,
@@ -222,6 +243,8 @@ export function CanvasPage({
           fitAllRequest={fitAllRequest}
           sessionGroups={sessionGroups}
           onOpenSession={onOpenSession}
+          courseFiles={courseFiles}
+          courseLessonSessions={courseLessonSessions}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
           hideTitle={hideTitle}
