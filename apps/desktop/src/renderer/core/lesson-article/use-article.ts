@@ -146,6 +146,7 @@ export function useArticle(
     ask !== null &&
     view.ahead === 0 &&
     !pending &&
+    lastMessage?.role !== "user" &&
     lastMessage?.streaming !== true &&
     currentCardN !== null &&
     !prefetched.includes(currentCardN);

@@ -105,9 +105,9 @@ class AgentHost {
     return `${prefix}-${Date.now()}-${this.idCounter}`;
   };
 
-  private refreshHistory(): void {
+  private refreshHistory(tail?: Parameters<TurnDeps["refreshHistory"]>[0]): void {
     const entry = this.pool.active;
-    if (entry) refreshEntryHistory(entry, this.nextId);
+    if (entry) refreshEntryHistory(entry, this.nextId, tail);
   }
 
   /** Report the session's current estimated context usage, when available. */
@@ -142,8 +142,8 @@ class AgentHost {
       post: (event) => this.post(event),
       nextId: this.nextId,
       emitState: () => this.emitState(),
-      refreshHistory: () => {
-        this.refreshHistory();
+      refreshHistory: (tail) => {
+        this.refreshHistory(tail);
         this.broadcast();
       },
       historyMessages: () => this.pool.active?.history.messages ?? [],

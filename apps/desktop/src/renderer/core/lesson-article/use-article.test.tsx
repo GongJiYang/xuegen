@@ -987,6 +987,32 @@ describe("useArticle — 历史重建、换课与撤回下一张 (#647)", () => 
     expect(send).toHaveBeenCalledWith("下一张");
   });
 
+  it("提问出错后翻到最后一张再重试：退回重发的空当里不自动预写，答好才预写", () => {
+    const send = vi.fn();
+    const question: ChatMessage = { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [] };
+    const answer = (extra: Partial<ChatMessage>): ChatMessage => ({
+      id: "a2",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [],
+      ...extra,
+    });
+    const { rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      {
+        initialProps: { messages: [...messagesOf(1, 2), question, answer({ errorMessage: "模型返回错误" })] },
+        wrapper: sessionWrapper(() => "S1", send),
+      },
+    );
+    rerender({ messages: [...messagesOf(1, 2), question] });
+    expect(send).not.toHaveBeenCalled();
+    rerender({ messages: [...messagesOf(1, 2), question, answer({ streaming: true })] });
+    expect(send).not.toHaveBeenCalled();
+    rerender({ messages: [...messagesOf(1, 2), question, answer({ markdown: "答好了" })] });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("最后一条出错时自己点生成下一节照发", () => {
     const send = vi.fn();
     const failed: ChatMessage[] = [

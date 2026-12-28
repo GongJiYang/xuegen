@@ -55,7 +55,7 @@ export interface TurnDeps {
   removeLastUserMessages(count: number): string[];
   emitState(): void;
   /** Rebuild the transcript cache after the session tree moved. */
-  refreshHistory(): void;
+  refreshHistory(tail?: readonly ChatMessage[]): void;
   asked: AskedCardRecorder | null;
 }
 
@@ -76,12 +76,12 @@ async function runPromptTurn(
   deps: TurnDeps,
   text: string,
   cardN?: number,
-  options: { messageId?: string; keepAskId?: boolean } = {},
+  retryAskId?: string,
 ): Promise<void> {
   const session = deps.session;
   if (!session) throw new Error("会话尚未就绪");
-  const messageId = options.messageId ?? deps.nextId("user");
-  const ticket = deps.asked?.enqueue(cardN, messageId, options.keepAskId === true) ?? null;
+  const messageId = retryAskId ?? deps.nextId("user");
+  const ticket = deps.asked?.enqueue(cardN, messageId, retryAskId !== undefined) ?? null;
   const message: ChatMessage = {
     id: messageId,
     role: "user",
@@ -90,9 +90,13 @@ async function runPromptTurn(
     toolCalls: [],
     ...(cardN !== undefined ? { askedCardN: cardN } : {}),
   };
-  deps.post({ type: "message-start", message });
-  deps.post({ type: "message-end", message });
-  deps.appendUserMessage(message);
+  if (retryAskId !== undefined) {
+    deps.refreshHistory([message]);
+  } else {
+    deps.post({ type: "message-start", message });
+    deps.post({ type: "message-end", message });
+    deps.appendUserMessage(message);
+  }
 
   const streaming = session.isStreaming;
   let disposition: PromptDisposition | undefined;
@@ -206,10 +210,9 @@ async function runRetryTurn(
       deps.post({ type: "error", error: "重试没成功" });
       return;
     }
-    deps.refreshHistory();
     const branchLength = session.sessionManager.getBranch().length;
     try {
-      await runPromptTurn(deps, text, cardN, { messageId: retryAskId, keepAskId: true });
+      await runPromptTurn(deps, text, cardN, retryAskId);
     } catch (error) {
       if (!questionWrittenSince(session, branchLength)) {
         deps.refreshHistory();

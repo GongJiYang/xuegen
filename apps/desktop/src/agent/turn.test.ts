@@ -31,6 +31,7 @@ interface Harness {
   nextId: ReturnType<typeof vi.fn>;
   asked: AskedCardRecorder;
   refreshed: () => number;
+  tails: ChatMessage[][];
   emitted: () => number;
 }
 
@@ -69,6 +70,7 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
   const nextId = vi.fn((prefix: string) => `${prefix}-1`);
   const asked = new AskedCardRecorder();
   let refreshes = 0;
+  const tails: ChatMessage[][] = [];
   let emissions = 0;
   const deps: TurnDeps = {
     session: sessionId === null ? null : session,
@@ -79,8 +81,9 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     appendUserMessage: (message) => appended.push(message),
     removeLastUserMessages: removed,
     asked,
-    refreshHistory: () => {
+    refreshHistory: (tail = []) => {
       refreshes += 1;
+      tails.push([...tail]);
     },
     emitState: () => {
       emissions += 1;
@@ -95,6 +98,7 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     asked,
     session,
     refreshed: () => refreshes,
+    tails,
     emitted: () => emissions,
   };
 }
@@ -345,7 +349,10 @@ describe("runSessionRequest: retry rewinds before resending", () => {
     expect(h.refreshed()).toBe(1);
     expect(h.nextId).not.toHaveBeenCalled();
     expect(enqueue).toHaveBeenCalledWith(undefined, "user-original", true);
-    expect(h.appended[0]).toMatchObject({ id: "user-original", role: "user", markdown: "原文" });
+    expect(h.tails).toHaveLength(1);
+    expect(h.tails[0]).toMatchObject([{ id: "user-original", role: "user", markdown: "原文" }]);
+    expect(h.appended).toEqual([]);
+    expect(eventsOfType(h.posted, "message-start")).toEqual([]);
     expect(h.session.prompt).toHaveBeenCalledWith("原文");
     expect(eventsOfType(h.posted, "retracted")).toEqual([]);
   });

@@ -75,6 +75,16 @@ describe("refreshEntryHistory", () => {
     expect(entry.history.messages.map((message) => message.markdown)).toEqual(["问题"]);
   });
 
+  it("puts the resent question at the end of the rebuilt transcript", () => {
+    const { entry } = entryWith([
+      { type: "message", id: "e1", message: { role: "user", content: [{ type: "text", text: "先前的" }] } },
+    ]);
+    const resent = { id: "ask-1", role: "user" as const, markdown: "重发的", streaming: false, toolCalls: [] };
+    refreshEntryHistory(entry, nextId, [resent]);
+    expect(entry.history.messages.map((message) => message.markdown)).toEqual(["先前的", "重发的"]);
+    expect(entry.history.messages.at(-1)).toEqual(resent);
+  });
+
   it("keeps the answer still streaming, before the queued prompts", () => {
     const { entry } = entryWith([{ type: "message", message: { role: "user", content: "问题" } }]);
     entry.mapperState = {
