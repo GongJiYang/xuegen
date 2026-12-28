@@ -47,11 +47,17 @@ function appendUser(manager: SessionManager, text: string): string {
   } as unknown as Parameters<SessionManager["appendMessage"]>[0]);
 }
 
-function appendAssistant(manager: SessionManager, text: string, stopReason = "stop"): string {
+function appendAssistant(
+  manager: SessionManager,
+  text: string,
+  stopReason = "stop",
+  extra: { errorMessage?: string; provider?: string } = {},
+): string {
   return manager.appendMessage({
     role: "assistant",
     content: [{ type: "text", text }],
     stopReason,
+    ...extra,
     timestamp: Date.now(),
   } as unknown as Parameters<SessionManager["appendMessage"]>[0]);
 }
@@ -384,6 +390,99 @@ describe("retry rewinds to before the question and resends once", () => {
     expect(customEntries(manager, "xuegen.lesson-canvas")).toEqual([]);
     expect(h.targets).toEqual([]);
     expect(h.nextId).toHaveBeenCalled();
+  });
+
+  it("rebuilds a failed question with a failure and retries it by the rebuilt askId on the canvas", async () => {
+    const Manager = await sessionManagerClass();
+    const manager = Manager.create(join(root, "vault-rebuilt-failure"), join(root, "sessions-rebuilt-failure"));
+    appendCard(manager, 3);
+    seedQuestion(manager, "第 3 张这个式子怎么来的？", "user-ask-3", 3);
+    appendAssistant(manager, "", "error", { errorMessage: "connection reset", provider: "deepseek" });
+    const questionNodeId = "q:user-ask-3";
+    const state: CanvasState = {
+      ...emptyCanvasState(),
+      positions: { [questionNodeId]: { x: 30, y: 40 } },
+      colors: { [questionNodeId]: "5" },
+      notes: [
+        {
+          id: "note:n2",
+          parent: questionNodeId,
+          paragraph: null,
+          quote: null,
+          text: "先把条件写出来",
+          shape: "box",
+        },
+      ],
+      links: [{ id: "l2", from: questionNodeId, to: "card:3", color: "2", label: "问" }],
+    };
+    manager.appendCustomEntry("xuegen.lesson-canvas", { state });
+    const rebuilt = historyFromEntries(manager.getBranch(), "s").messages;
+    const layoutBefore = articleLayout(rebuilt, "下一张");
+    expect(layoutBefore.failure).not.toBeNull();
+    expect(layoutBefore.failure?.errorMessage).toBe("connection reset");
+    expect(layoutBefore.failure?.provider).toBe("deepseek");
+    expect(layoutBefore.notes).toHaveLength(1);
+    expect(layoutBefore.notes[0]?.key).toBe("user-ask-3");
+    expect(layoutBefore.notes[0]?.streaming).toBe(false);
+    const rebuiltAsk = rebuilt.find((message) => message.role === "user")?.askId;
+    expect(rebuiltAsk).toBe("user-ask-3");
+    if (rebuiltAsk === undefined) throw new Error("rebuilt askId missing");
+    const asked = new AskedCardRecorder();
+    const h = harnessFor(manager, asked, promptFor(manager, asked));
+    await runSessionRequest(h.deps, {
+      type: "prompt",
+      text: "第 3 张这个式子怎么来的？",
+      cardN: 3,
+      retryAskId: rebuiltAsk,
+    });
+    const after = historyFromEntries(manager.getBranch(), "s").messages;
+    const layoutAfter = articleLayout(after, "下一张");
+    expect(after.filter((message) => message.role === "user")).toHaveLength(1);
+    expect(layoutAfter.failure).toBeNull();
+    expect(layoutAfter.notes).toHaveLength(1);
+    expect(layoutAfter.notes[0]?.key).toBe("user-ask-3");
+    const restored = canvasStateFromEntries(manager.getBranch());
+    expect(restored.positions[questionNodeId]).toEqual({ x: 30, y: 40 });
+    expect(restored.colors[questionNodeId]).toBe("5");
+    expect(restored.links).toEqual(state.links);
+    expect(restored.notes).toEqual(state.notes);
+    const graph = canvasGraph({
+      cards: articleCards(after),
+      asksOf: () => [],
+      questions: layoutAfter.notes,
+      state: restored,
+      root: null,
+    });
+    expect(graph.nodes.some((node) => node.id === questionNodeId)).toBe(true);
+    expect(graph.edges.some((edge) => edge.id === "link:l2")).toBe(true);
+  });
+
+  it("keeps the record id as the key of an old lesson question across a retry", async () => {
+    const Manager = await sessionManagerClass();
+    const manager = Manager.create(join(root, "vault-old-key"), join(root, "sessions-old-key"));
+    appendCard(manager, 7);
+    const recordId = appendUser(manager, "第 7 张这句话怎么理解？");
+    appendAssistant(manager, "", "error", { errorMessage: "模型返回错误" });
+    const rebuilt = historyFromEntries(manager.getBranch(), "s").messages;
+    const layoutBefore = articleLayout(rebuilt, "下一张");
+    expect(layoutBefore.failure).not.toBeNull();
+    expect(layoutBefore.notes[0]?.key).toBe(recordId);
+    const rebuiltAsk = rebuilt.find((message) => message.role === "user")?.askId;
+    expect(rebuiltAsk).toBe(recordId);
+    if (rebuiltAsk === undefined) throw new Error("rebuilt askId missing");
+    const asked = new AskedCardRecorder();
+    const h = harnessFor(manager, asked, promptFor(manager, asked));
+    await runSessionRequest(h.deps, {
+      type: "prompt",
+      text: "第 7 张这句话怎么理解？",
+      retryAskId: rebuiltAsk,
+    });
+    const after = historyFromEntries(manager.getBranch(), "s").messages;
+    const layoutAfter = articleLayout(after, "下一张");
+    expect(layoutAfter.failure).toBeNull();
+    expect(layoutAfter.notes).toHaveLength(1);
+    expect(layoutAfter.notes[0]?.key).toBe(recordId);
+    expect(after.filter((message) => message.role === "user")).toHaveLength(1);
   });
 
   it("writes no canvas record on a plain retry without a canvas", async () => {

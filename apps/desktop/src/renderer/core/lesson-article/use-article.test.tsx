@@ -987,6 +987,46 @@ describe("useArticle — 历史重建、换课与撤回下一张 (#647)", () => 
     expect(send).toHaveBeenCalledWith("下一张");
   });
 
+  it("重开后最后一条是失败时不自动预写下一张", () => {
+    const send = vi.fn();
+    const messages: ChatMessage[] = [
+      ...messagesOf(1, 2),
+      { id: "u9", role: "user", markdown: "第 2 张为什么这样？", streaming: false, toolCalls: [], askedCardN: 2 },
+      {
+        id: "a9",
+        role: "assistant",
+        markdown: "",
+        streaming: false,
+        toolCalls: [],
+        errorMessage: "模型返回错误",
+        provider: "deepseek",
+      },
+    ];
+    renderHook(() => useArticle(messages, { review: false }), { wrapper: makeWrapper(send) });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("重开后最后一条提问 unanswered 时不自动预写下一张", () => {
+    const send = vi.fn();
+    const messages: ChatMessage[] = [
+      ...messagesOf(1, 2),
+      {
+        id: "u8",
+        role: "user",
+        markdown: "第 2 张这句怎么理解？",
+        streaming: false,
+        toolCalls: [],
+        askedCardN: 2,
+        unanswered: true,
+      },
+    ];
+    const { result } = renderHook(() => useArticle(messages, { review: false }), {
+      wrapper: makeWrapper(send),
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.layout.notes[0]?.streaming).toBe(false);
+  });
+
   it("提问出错后翻到最后一张再重试：退回重发的空当里不自动预写，答好才预写", () => {
     const send = vi.fn();
     const question: ChatMessage = { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [] };

@@ -40,6 +40,7 @@ export interface HistoryReplay {
 interface RestoredEntry {
   message: ChatMessage;
   errorMessage: string | undefined;
+  provider: string | undefined;
 }
 
 /** The tool calls recorded in an assistant message's content, in order. */
@@ -80,7 +81,7 @@ function messageFrom(
   askedCardN?: number,
   askId?: string,
 ): RestoredEntry | null {
-  const message = value as { role?: unknown; content?: unknown; stopReason?: unknown; errorMessage?: unknown } | undefined;
+  const message = value as { role?: unknown; content?: unknown; stopReason?: unknown; errorMessage?: unknown; provider?: unknown } | undefined;
   if (!message || (message.role !== "user" && message.role !== "assistant")) return null;
   return {
     message: {
@@ -94,6 +95,7 @@ function messageFrom(
       ...(message.role === "user" && askId !== undefined ? { askId } : {}),
     },
     errorMessage: errorOf(message),
+    provider: typeof message.provider === "string" && message.provider !== "" ? message.provider : undefined,
   };
 }
 
@@ -234,7 +236,10 @@ function restOfTurn(restored: readonly RestoredEntry[], index: number): readonly
  * steps still count), and a failure no retry recovered from still shows nothing
  * in history.
  */
-function buildTranscript(restored: readonly RestoredEntry[]): {
+function buildTranscript(
+  restored: readonly RestoredEntry[],
+  answering = false,
+): {
   messages: ChatMessage[];
   /** Index in `messages` of each restored entry, or -1 when it is not shown. */
   shownAt: number[];
@@ -243,6 +248,9 @@ function buildTranscript(restored: readonly RestoredEntry[]): {
   const shownAt: number[] = [];
   /** True once the current turn's first recovered failure took a line. */
   let roundShown = false;
+  const lastIndex = restored.length - 1;
+  const lastEntry = restored[lastIndex];
+  const keepLastFailure = !answering && lastEntry !== undefined && isFailure(lastEntry);
   restored.forEach((entry, index) => {
     // A new prompt, or a normal answer, ends the round: a later drop in the same
     // turn is a round of its own.
@@ -265,6 +273,15 @@ function buildTranscript(restored: readonly RestoredEntry[]): {
       });
       return;
     }
+    if (keepLastFailure && index === lastIndex && entry.errorMessage !== undefined) {
+      shownAt.push(messages.length);
+      messages.push({
+        ...entry.message,
+        errorMessage: entry.errorMessage,
+        ...(entry.provider !== undefined ? { provider: entry.provider } : {}),
+      });
+      return;
+    }
     // Keep a tool-only assistant message: its calls are what the turn's
     // 「学根做了 N 步操作」line counts, even when the model wrote no text.
     if (entry.message.markdown.trim() === "" && entry.message.toolCalls.length === 0) {
@@ -274,6 +291,11 @@ function buildTranscript(restored: readonly RestoredEntry[]): {
     shownAt.push(messages.length);
     messages.push(entry.message);
   });
+  const lastUser = messages.findLastIndex((message) => message.role === "user");
+  messages.forEach((message, index) => {
+    if (message.role !== "user" || messages[index + 1]?.role === "assistant") return;
+    if (!answering || index !== lastUser) messages[index] = { ...message, unanswered: true };
+  });
   return { messages, shownAt };
 }
 
@@ -281,7 +303,7 @@ function buildTranscript(restored: readonly RestoredEntry[]): {
  * Replay raw session entries, inserting a local compaction marker where the
  * session file recorded one. Notes are renderer-only and never persisted.
  */
-export function historyFromEntries(entries: readonly unknown[], idPrefix: string): HistoryReplay {
+export function historyFromEntries(entries: readonly unknown[], idPrefix: string, answering = false): HistoryReplay {
   const restored: RestoredEntry[] = [];
   const askedCards = askedCardsByEntry(entries);
   /** Insertion point of each compaction note, as a restored-entry index. */
@@ -316,7 +338,7 @@ export function historyFromEntries(entries: readonly unknown[], idPrefix: string
     if (restoredEntry) restored.push(restoredEntry);
   });
 
-  const { messages, shownAt } = buildTranscript(restored);
+  const { messages, shownAt } = buildTranscript(restored, answering);
   return {
     messages,
     // A note sits before the first shown message at or after its entry.

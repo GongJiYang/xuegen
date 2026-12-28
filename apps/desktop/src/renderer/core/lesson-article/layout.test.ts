@@ -120,6 +120,24 @@ describe("articleLayout — 消息分拣", () => {
     ]);
   });
 
+  it("重建的历史里 unanswered 的提问 streaming 为 false", () => {
+    const asked: ChatMessage = { ...user("u1", "第 5 张这句话怎么理解？"), unanswered: true };
+    const messages = [cardMessage("a1", 5), asked];
+    expect(articleLayout(messages, "下一张").notes).toEqual([
+      { key: "u1", cardN: 5, question: "第 5 张这句话怎么理解？", answer: "", streaming: false },
+    ]);
+  });
+
+  it("重建的提问后面跟着失败的回答：failure 在，这条提问 streaming 为 false", () => {
+    const failed = assistant("a2", "", { errorMessage: "模型返回错误", provider: "deepseek" });
+    const messages = [cardMessage("a1", 4), user("u1", "第 4 张这一步呢？", 4), failed];
+    const layout = articleLayout(messages, "下一张");
+    expect(layout.failure).toBe(failed);
+    expect(layout.notes).toEqual([
+      { key: "u1", cardN: 4, question: "第 4 张这一步呢？", answer: "", streaming: false },
+    ]);
+  });
+
   it("两问两答各挂在当时读的卡上", () => {
     const messages = [
       cardMessage("a1", 1),
