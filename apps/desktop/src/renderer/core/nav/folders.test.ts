@@ -427,6 +427,19 @@ describe("buildFolders", () => {
     expect(folders.map((folder) => folder.key)).toEqual(["custom:empty"]);
   });
 
+  it("没有会话、没有课、只有科目画布的科目也出现", () => {
+    const folders = buildFolders({
+      groups: [],
+      courses: [],
+      courseRows: [],
+      domains: domains(),
+      custom: [],
+      canvasSubjects: ["ctm-subject"],
+    });
+    expect(folders.map((folder) => folder.key)).toEqual(["subject:ctm-subject"]);
+    expect(folders[0]?.name).toBe("编程范式");
+  });
+
   it("「其他」「往日总控」没有行时不出现", () => {
     const folders = buildFolders({ groups: [], courses: [], courseRows: [], domains: null, custom: [] });
     expect(folders).toEqual([]);

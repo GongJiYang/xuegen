@@ -236,6 +236,7 @@ function Scene({
   focusMode = false,
   ask = null,
   contextUsage,
+  hideContext = false,
 }: {
   article: ArticleState;
   showCanvas?: boolean;
@@ -243,9 +244,11 @@ function Scene({
   focusMode?: boolean;
   ask?: AskScopeValue | null;
   contextUsage?: ShellProps["contextUsage"];
+  hideContext?: boolean;
 }): ReactNode {
   const shellProps = baseProps({
     focusMode,
+    hideContext,
     ...(contextUsage === undefined ? {} : { contextUsage }),
     children: (
       <div className="bear-column">
@@ -498,6 +501,19 @@ describe("标题栏宽窄", () => {
     expect(await screen.findByText(contextUsage.detail)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: strings.chat.compactNow }));
     expect(onCompact).toHaveBeenCalledTimes(1);
+  });
+
+  it("隐藏上下文时栏里和菜单里都没有，别的按钮照旧", async () => {
+    widthState.bar = 800;
+    const contextUsage = contextUsageView({ tokens: 52_000, contextWindow: 128_000, percent: 40.6 }, false, vi.fn());
+    const { container } = render(
+      <Scene article={articleOf([1], 1)} contextUsage={contextUsage} hideContext />,
+    );
+    const bar = barOf(container);
+    expect(within(bar).queryByRole("button", { name: /上下文/ })).toBeNull();
+    await userEvent.click(within(bar).getByRole("button", { name: "⋯" }));
+    await screen.findByRole("menuitem", { name: canvasStrings.zoomIn });
+    expect(screen.queryByRole("menuitem", { name: /上下文/ })).toBeNull();
   });
 
   it("标题栏变窄再变宽，缩放和上下文跟着在栏里和菜单里换", async () => {

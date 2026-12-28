@@ -245,7 +245,7 @@ describe("BearSidebar 科目文件夹", () => {
     expect(screen.getByTitle("Epp").textContent).toContain("Epp");
   });
 
-  it("点科目名字打开科目页，不展开；当前科目名字带 is-on", async () => {
+  it("点科目名字打开这科，不展开；当前科目名字带 is-on", async () => {
     const onOpenSubject = vi.fn();
     const subject = folder({ rows: [lessonRow({ file: "e1", title: "D5 集合" })] });
     renderSidebar({ folders: [subject], onOpenSubject, subjectId: "discrete" });
@@ -254,6 +254,28 @@ describe("BearSidebar 科目文件夹", () => {
     await userEvent.click(name);
     expect(onOpenSubject).toHaveBeenCalledWith("discrete");
     expect(screen.queryByTitle("D5 集合")).toBeNull();
+  });
+
+  it("「其他」和没有科目的课程文件夹点名字仍是展开", async () => {
+    const other = folder({
+      key: "other",
+      name: navStrings.other,
+      rows: [lessonRow({ file: "o1", title: "随手一问" })],
+    });
+    const course = folder({
+      key: "course:ctm",
+      name: "CTM",
+      rows: [lessonRow({ file: "c1", title: "D1 范式" })],
+    });
+    renderSidebar({ folders: [other, course] });
+    await userEvent.click(screen.getByTitle(navStrings.other));
+    expect(screen.getByTitle("随手一问")).toBeTruthy();
+    await userEvent.click(screen.getByTitle("CTM"));
+    expect(screen.getByTitle("D1 范式")).toBeTruthy();
+    await userEvent.click(screen.getByTitle(navStrings.other));
+    expect(screen.queryByTitle("随手一问")).toBeNull();
+    await userEvent.click(screen.getByTitle("CTM"));
+    expect(screen.queryByTitle("D1 范式")).toBeNull();
   });
 
   it("自建文件夹点名字仍是展开", async () => {
@@ -833,7 +855,7 @@ describe("BearSidebar 改版 3/3", () => {
     expect(tiles[1]?.querySelector(".bear-side-subtile-dot")).toBeNull();
   });
 
-  it("点科目方块开科目页", async () => {
+  it("点科目方块打开这科", async () => {
     const onOpenSubject = vi.fn();
     renderSidebar({
       collapsed: true,

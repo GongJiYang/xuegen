@@ -46,7 +46,10 @@ const CUSTOM_FOLDER: Folder = {
 vi.mock("../../core/canvas/use-canvases.js", () => ({
   useCanvases: () => ({
     status: "ready",
-    items: [{ id: "c1", title: "画布一", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 0 }],
+    items: [
+      { id: "c1", title: "画布一", subject: null, updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
+      { id: "home-discrete", title: "离散数学", subject: "discrete-math", home: true, updated: "2026-12-22T09:00:00.000Z", nodes: 0 },
+    ],
     error: null,
     create: vi.fn(),
     trash: vi.fn(),
@@ -210,7 +213,7 @@ describe("ShellWithSidebar 窄窗浮着侧栏", () => {
     const subject = render(<ShellWithSidebar {...props()} />);
     await expand(subject.container);
     await userEvent.click(subject.container.querySelector<HTMLButtonElement>('[title="离散数学"]')!);
-    expect(subject.container.querySelector(".fake-subject-page")).not.toBeNull();
+    expect(subject.container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
     expect(subject.container.querySelector(".bear-app")?.getAttribute("data-side")).toBe("collapsed");
     cleanup();
     mockMatchMedia(true);

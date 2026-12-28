@@ -34,6 +34,7 @@ export const subjectStrings = {
   askSend: "问 →",
   askedBefore: "问过的",
   askTop: "问这门课",
+  materialsTop: "科目资料",
   askWhen: (today: boolean, date: string, time: string): string =>
     today ? `今天 ${time}` : `${date.slice(5)} ${time}`,
   shelf: "去书房 →",

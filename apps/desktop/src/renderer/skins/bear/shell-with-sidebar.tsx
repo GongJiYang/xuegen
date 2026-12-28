@@ -14,7 +14,6 @@ import { useFollowSession } from "../../core/nav/use-follow-session.js";
 import { strings } from "../../core/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { learningStrings } from "../../core/learning/strings.js";
-import { ShellSidebar } from "./shell-sidebar.js";
 import { Shell } from "./shell.js";
 import { NavSectionContext } from "./nav-section.js";
 import type { PanelTile } from "../../core/board/panel.js";
@@ -31,6 +30,8 @@ import { CanvasPage } from "./canvas-page.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { useCanvases } from "../../core/canvas/use-canvases.js";
 import { ShellCanvasToast, useShellCanvas, useSidebarDataKeeper } from "./shell-with-sidebar-canvas.js";
+import { ShellSidebar } from "./shell-sidebar.js";
+import { subjectAskSessions, subjectTitleOf, useShellSidebarWiring } from "./shell-sidebar-wiring.js";
 import type { StudyTabRequest, StudyTabSwitch } from "./study-slot.js";
 import { courseSlugOf, PAGE_TITLES } from "./shell-page-titles.js";
 import { useComposerMenuRequest } from "./use-composer-menu-request.js";
@@ -55,9 +56,11 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const pending = usePendingAsks();
   const busyFiles = useBusySessions();
   const view = sidebarView(props.tabs, props.sessions, pending);
+  const canvases = useCanvases();
   useFollowSession(view.todayActive, page, setPage);
   const showSidebarKeeper = useSidebarDataKeeper(page, view.todayActive, props.planbook, tiles.length === 0 || domains === null);
   const folders = buildFolders({
+    canvasSubjects: canvases.items.flatMap((item) => (item.home === true && item.subject !== null ? [item.subject] : [])),
     groups: props.sessions.groups,
     courses: view.courses,
     courseRows: props.sessions.courses ?? [],
@@ -71,25 +74,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     courseToday: props.panels.today.courseToday ?? null,
     ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
   });
-  const subjectTitle =
-    subjectId === null
-      ? ""
-      : (domains?.domains.find((domain) => domain.id === subjectId)?.title ?? "");
+  const subjectTitle = subjectTitleOf(domains, subjectId);
   // The subject shown as a page (not just the one the sidebar last named).
   const onSubject = page === "subject" ? subjectId : null;
-  const askSessions =
-    subjectId === null
-      ? []
-      : props.sessions.groups.flatMap((group) =>
-          group.rows
-            .filter((row) => row.kind === "domain" && row.slug === subjectId)
-            .map((row) => ({
-              file: row.file,
-              title: row.question ?? row.title,
-              time: row.time,
-              date: group.date,
-            })),
-        );
+  const askSessions = subjectAskSessions(props.sessions.groups, subjectId);
   const openTool = props.onOpenTool;
   const model = useMemo(() => ({
     models: props.models, current: props.currentModel, onSelect: props.onSelectModel,
@@ -110,7 +98,6 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     goPage("session");
     pickSession(file);
   }, [goPage, pickSession]);
-  const canvases = useCanvases();
   const canvas = useShellCanvas(canvases, page, goPage);
   const nav = useMemo<ShellNav>(
     () => ({
@@ -138,6 +125,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     }),
     [goPage, openKeys, props.onOpenBook, props.onPrompt],
   );
+  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvas.trashCount, canvas, canvases, domains });
+  const canvasSubjectId = sidebar.subjectCanvasId;
   const studySwitch = useMemo<StudyTabSwitch>(
     () => ({
       request: studyRequest,
@@ -169,7 +158,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
       <DomainsSinkContext.Provider value={setDomains}>
       <CourseSubjectContext.Provider value={subject}><CourseLessonContext.Provider value={props.sessionLesson ?? null}>
       <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-today={todayCard !== null ? "" : undefined}>
-        <ShellSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} floating={floating} collapse={collapse} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length + canvas.trashCount} canvas={canvas.sidebar} />
+        <ShellSidebar {...sidebar.props} />
         <TilesSinkContext.Provider value={setTiles}>
           <TodayCardContext.Provider value={todayCard}>
             <NavSectionContext.Provider value={view.todayActive ? "today" : "all"}>
@@ -196,7 +185,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   return wrap(
     <DomainsSinkContext.Provider value={setDomains}>
     <div className="bear-app" data-side={collapsed ? "collapsed" : "open"} data-page={page}>
-      <ShellSidebar view={view} page={page} onPage={goPage} collapsed={collapsed} onToggle={toggle} floating={floating} collapse={collapse} onOpenTool={props.onOpenTool} tiles={tiles} folders={folders} customApi={customApi} onPickSession={props.sessions.onPick} onOpenSubject={(id) => { setSubjectId(id); setSubjectTab(undefined); goPage("subject"); }} subjectId={subjectId} trashCount={trash.entries.length + canvas.trashCount} canvas={canvas.sidebar} />
+      <ShellSidebar {...sidebar.props} />
       <TilesSinkContext.Provider value={setTiles}>
         <NavSectionContext.Provider value={page}>
           <ShellNavContext.Provider value={nav}>
@@ -204,10 +193,15 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             {...props}
             tabs={null}
             control={null}
-            sessionTitle={page === "subject" ? subjectTitle : PAGE_TITLES[page]}
+            sessionTitle={page === "subject" ? subjectTitle : page === "canvas" && canvasSubjectId !== null ? sidebar.subjectCanvasTitle : PAGE_TITLES[page]}
+            hideContext={page === "canvas"}
             chatOpen={false}
-            {...(page === "learning" || page === "canvas"
+            {...(page === "learning"
               ? { chatLabel: learningStrings.returnChat, onToggleChat: () => goPage("session") }
+              : page === "canvas"
+              ? canvasSubjectId !== null
+                ? { chatLabel: subjectStrings.materialsTop, onToggleChat: () => nav.openSubject(canvasSubjectId) }
+                : { chatLabel: learningStrings.returnChat, onToggleChat: () => goPage("session") }
               : onSubject === null
               ? { onToggleChat: () => goPage("session") }
               : {

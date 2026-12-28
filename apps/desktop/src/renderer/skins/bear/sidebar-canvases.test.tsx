@@ -10,6 +10,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
 import { BearSidebar } from "./sidebar.js";
 import { IconCanvas } from "./side-icons.js";
+import { sidebarCanvasItems } from "./sidebar-canvases.js";
 import { readBearCss } from "./read-bear-css.js";
 
 afterEach(() => {
@@ -202,5 +203,25 @@ describe("SidebarCanvases", () => {
     for (const element of container.querySelectorAll("rect, line, path")) {
       expect(element.getAttribute("stroke-width")).toBe("1.6");
     }
+  });
+});
+
+
+describe("sidebarCanvasItems", () => {
+  it("自己建的画布全留，科目画布只在科目不在侧栏时留下", () => {
+    const items = [
+      item("own", { title: "自己" }),
+      item("sub", { title: "科目", subject: "discrete", home: true }),
+      item("orphan", { title: "孤儿", subject: "gone", home: true }),
+    ];
+    expect(sidebarCanvasItems(items, ["discrete"]).map((one) => one.id)).toEqual(["own", "orphan"]);
+  });
+
+  it("科目清单还没读到时科目画布先不列", () => {
+    const items = [
+      item("own", { title: "自己" }),
+      item("sub", { title: "科目", subject: "discrete", home: true }),
+    ];
+    expect(sidebarCanvasItems(items, null).map((one) => one.id)).toEqual(["own"]);
   });
 });

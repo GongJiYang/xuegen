@@ -45,6 +45,7 @@ export function Bar({
   const focusMode = props.focusMode;
   const narrow = barWidth !== null && barWidth < 840;
   const compact = canvasBar !== null && narrow;
+  const showContext = !focusMode && props.hideContext !== true;
   return (
     <header className="bear-bar" ref={barRef} data-canvas-bar={canvasBar !== null ? "" : undefined}>
       {canvasBar !== null && !canvasBar.viewOnly && (
@@ -107,7 +108,7 @@ export function Bar({
       )}
       {!focusMode && (
         <>
-          {!compact && <ContextButton contextUsage={props.contextUsage} />}
+          {!compact && showContext && <ContextButton contextUsage={props.contextUsage} />}
           {props.planbook !== null && (
             <button type="button" className="bear-btn bear-btn-ghost" onClick={props.onToggleChat}>
               {props.chatLabel ?? (props.chatOpen ? strings.planbook.chatHide : strings.planbook.chatShow)}
@@ -145,7 +146,7 @@ export function Bar({
         onToggleFocus={props.onToggleFocus}
         canvas={compact ? canvasBar : null}
         contextUsage={props.contextUsage}
-        showContext={!focusMode}
+        showContext={showContext}
       />
     </header>
   );

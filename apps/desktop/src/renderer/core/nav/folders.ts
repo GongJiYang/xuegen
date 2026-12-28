@@ -81,6 +81,7 @@ export interface BuildFoldersInput {
   today?: string;
   /** 书页 slug → 科目 id（shelf.list 的 subject；#309）；不知道或没有科目为 null。 */
   bookSubjects?: Record<string, string | null>;
+  canvasSubjects?: readonly string[] | null;
   /** 会话文件 → 待答的问题（#196），来自 `usePendingAsks()`。 */
   pending?: Record<string, string>;
   busyFiles?: readonly string[];
@@ -137,6 +138,7 @@ interface RowMeta {
 
 export function buildFolders(input: BuildFoldersInput): Folder[] {
   const { domains, custom } = input;
+  const canvasSubjects = new Set(input.canvasSubjects ?? []);
   const pending = input.pending ?? {};
   const busyFiles = input.busyFiles ?? [];
   const drafts = new Map<string, FolderDraft>();
@@ -313,9 +315,14 @@ export function buildFolders(input: BuildFoldersInput): Folder[] {
     };
   });
 
-  // A folder appears only when it has a session or today's lesson, except user
-  // folders, which stay even when empty.
-  const visible = folders.filter((folder) => folder.custom || folder.rows.length > 0 || folder.today !== null);
+  const visible = folders.filter(
+    (folder) =>
+      folder.custom ||
+      folder.rows.length > 0 ||
+      folder.today !== null ||
+      (folder.key.startsWith("subject:") &&
+        canvasSubjects.has(folder.key.slice("subject:".length))),
+  );
 
   return visible.sort((a, b) => {
     if (a.key === "other") return 1;

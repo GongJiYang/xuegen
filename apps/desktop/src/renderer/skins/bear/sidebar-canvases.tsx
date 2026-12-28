@@ -15,6 +15,17 @@ function timeOf(value: string): number {
   return Number.isNaN(time) ? 0 : time;
 }
 
+export function sidebarCanvasItems(
+  items: readonly CanvasListItem[],
+  subjectIds: readonly string[] | null,
+): CanvasListItem[] {
+  return items.filter((item) => {
+    if (item.home !== true || item.subject === null) return true;
+    if (subjectIds === null) return false;
+    return !subjectIds.includes(item.subject);
+  });
+}
+
 export function filterCanvases(items: readonly CanvasListItem[], query: string): CanvasListItem[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return [...items];
