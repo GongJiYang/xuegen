@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@shared/protocol.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ComposerProps } from "../contract.js";
 import { AskContext } from "../../core/chat/ask-context.js";
 import { composerStrings } from "../../core/chat/composer-strings.js";
@@ -12,6 +13,10 @@ import { Composer } from "./composer.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { Composer as BareComposer } from "../bare/messages.js";
 import { Composer as ChicagoComposer } from "../chicago/composer.js";
+import type { CompactDialogView } from "../../core/course-compact/use-compact-preview.js";
+import { conceptStrings } from "../../core/canvas/concept-strings.js";
+import { CanvasOutline } from "./canvas-outline.js";
+import { CanvasRelatedMenu } from "./canvas-related-menu.js";
 
 class TestPointerEvent extends MouseEvent {
   readonly pointerId: number;
@@ -331,5 +336,171 @@ describe("Bear composer folding in lesson canvas", () => {
     const chicago = render(<ChicagoComposer {...baseProps()} />);
     expect(screen.getByRole("textbox")).toBeTruthy();
     expect(chicago.container.querySelector("[data-folded]")).toBeNull();
+  });
+
+  it("收着输入框、焦点在 body 时按 Esc 撤回一次，原话回来后展开并显示原话", async () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: true, onRetract } }));
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    scene.rerender(view({ props: { streaming: true, onRetract, restoreDraft: "原话" } }));
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeTruthy());
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(false);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("原话");
+  });
+
+  it("收着输入框、焦点在画布上时按 Esc 撤回一次，原话回来后展开并显示原话", async () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: true, onRetract } }));
+    const canvas = canvasOf(scene.container);
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    scene.rerender(view({ props: { streaming: true, onRetract, restoreDraft: "原话" } }));
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeTruthy());
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(false);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("原话");
+  });
+
+  it("展开输入框、焦点在画布上时按 Esc 撤回而不是只收起，有草稿时原话放在前面", async () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: true, onRetract } }));
+    fireEvent.click(scene.container.querySelector(".bear-fold-btn")!);
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "草稿" } });
+    const canvas = canvasOf(scene.container);
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(false);
+    scene.rerender(view({ props: { streaming: true, onRetract, restoreDraft: "原话" } }));
+    await waitFor(() => expect(field.value).toBe("原话\n草稿"));
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("文字框里按 Esc 仍然只撤回一次", () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: true, onRetract } }));
+    fireEvent.click(scene.container.querySelector(".bear-fold-btn")!);
+    const field = screen.getByRole("textbox");
+    field.focus();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
+  });
+
+  it("开着对话框时第一下 Esc 先关对话框，第二下才撤回", async () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const onCancel = vi.fn();
+    const dialog: CompactDialogView = {
+      sections: [],
+      nothing: true,
+      pending: false,
+      error: null,
+      onKeepDates: vi.fn(),
+      onConfirm: vi.fn(),
+      onCancel,
+    };
+    const scene = render(view({ props: { streaming: true, onRetract, compactDialog: dialog } }));
+    await userEvent.keyboard("{Escape}");
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onRetract).not.toHaveBeenCalled();
+    scene.rerender(view({ props: { streaming: true, onRetract } }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("开着菜单时第一下 Esc 先关菜单，第二下才撤回", () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    render(
+      <>
+        {view({ props: { streaming: true, onRetract } })}
+        <CanvasRelatedMenu items={[{ id: "b", title: "乙概念" }]} onGo={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: conceptStrings.related(1) }));
+    const item = screen.getByRole("menuitem", { name: "乙概念" });
+    item.focus();
+    fireEvent.keyDown(item, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onRetract).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("焦点在别的输入框、输入法组合中、keyCode 229 或按住不放时不撤回", () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: true, onRetract }, note: true }));
+    const other = screen.getByTestId("note");
+    other.focus();
+    fireEvent.keyDown(other, { key: "Escape" });
+    const canvas = canvasOf(scene.container);
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape", isComposing: true });
+    fireEvent.keyDown(canvas, { key: "Escape", keyCode: 229 });
+    fireEvent.keyDown(canvas, { key: "Escape", repeat: true });
+    expect(onRetract).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("没在回答时按 Esc 不撤回，原来的收起照旧", () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: false, onRetract } }));
+    fireEvent.click(screen.getByRole("button", { name: composerStrings.ask }));
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(false);
+    const canvas = canvasOf(scene.container);
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).not.toHaveBeenCalled();
+    expect(scene.container.querySelector(".bear-composer")?.hasAttribute("data-folded")).toBe(true);
+  });
+
+  it("对话式里焦点不在输入框时按 Esc 不撤回", () => {
+    const onRetract = vi.fn(() => null);
+    const scene = render(view({ props: { streaming: true, onRetract } }));
+    const canvas = canvasOf(scene.container);
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).not.toHaveBeenCalled();
+  });
+
+  it("目录开着时按 Esc 撤回，目录还在", () => {
+    publishNote();
+    const onRetract = vi.fn(() => null);
+    const onClose = vi.fn();
+    const { container } = render(
+      <>
+        {view({ props: { streaming: true, onRetract } })}
+        <CanvasOutline
+          nodes={[]}
+          total={null}
+          selected={null}
+          focusN={null}
+          onGo={vi.fn()}
+          open
+          onToggle={vi.fn()}
+          onClose={onClose}
+        />
+      </>,
+    );
+    expect(container.querySelector(".bear-canvas-outline")).not.toBeNull();
+    const canvas = canvasOf(container);
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+    expect(container.querySelector(".bear-canvas-outline")).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

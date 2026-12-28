@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ESCAPE_BLOCKERS } from "./escape-blockers.js";
 
 export const SIDEBAR_KEY = "xuegen.sidebar.collapsed";
 
@@ -24,9 +25,6 @@ function isNarrow(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return window.matchMedia(NARROW_QUERY).matches;
 }
-
-const ESCAPE_BLOCKERS =
-  "[role='dialog'], [role='menu'], [role='listbox'], dialog[open], .bear-menu, .bear-pop, .bear-side-folder-menu, input.bear-side-search";
 
 function escapeTaken(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) return true;

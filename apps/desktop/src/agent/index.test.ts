@@ -160,7 +160,7 @@ describe("agent entry: session-scoped requests go through the stale check", () =
   it("rebuilds the transcript cache and resends history after a rewind", () => {
     const body = classBody();
     expect(body).toContain(
-      "refreshHistory: () => {\n        this.refreshHistory();\n        this.broadcast();\n      },",
+      "refreshHistory: (tail) => {\n        this.refreshHistory(tail);\n        this.broadcast();\n      },",
     );
   });
 });

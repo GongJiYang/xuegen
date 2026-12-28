@@ -3,7 +3,7 @@ export const LESSON_ASKED_CUSTOM_TYPE = "xuegen.lesson-asked";
 export interface LessonAskedEntry {
   entryId: string;
   askId?: string;
-  cardN: number;
+  cardN?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,12 +16,16 @@ export function lessonAskedFrom(value: unknown): LessonAskedEntry | null {
   const data = value.data;
   if (!isRecord(data)) return null;
   if (typeof data.entryId !== "string" || data.entryId.trim() === "") return null;
+  const askId = typeof data.askId === "string" && data.askId.trim() !== "" ? data.askId : undefined;
   const cardN = data.cardN;
+  if (cardN === undefined) {
+    if (askId === undefined) return null;
+    return { entryId: data.entryId, askId };
+  }
   if (typeof cardN !== "number" || !Number.isInteger(cardN) || cardN <= 0) return null;
-  const askId = data.askId;
   return {
     entryId: data.entryId,
-    ...(typeof askId === "string" && askId.trim() !== "" ? { askId } : {}),
+    ...(askId !== undefined ? { askId } : {}),
     cardN,
   };
 }

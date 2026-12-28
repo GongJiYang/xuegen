@@ -5,6 +5,7 @@ export interface AskedCardTicket {
   readonly id: number;
   readonly askId: string;
   readonly cardN: number | undefined;
+  readonly keepAskId: boolean;
 }
 
 export interface AskedCardSession {
@@ -17,6 +18,7 @@ export interface AskedCardSession {
 interface PendingAsked {
   askId: string;
   cardN: number | undefined;
+  keepAskId: boolean;
 }
 
 function lastUserEntryId(entries: readonly unknown[]): string | null {
@@ -36,8 +38,8 @@ export class AskedCardRecorder {
   private queue: AskedCardTicket[] = [];
   private pending: PendingAsked | null = null;
 
-  enqueue(cardN: number | undefined, askId: string): AskedCardTicket {
-    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), askId, cardN };
+  enqueue(cardN: number | undefined, askId: string, keepAskId = false): AskedCardTicket {
+    const ticket: AskedCardTicket = { id: (this.nextTicketId += 1), askId, cardN, keepAskId };
     this.queue.push(ticket);
     return ticket;
   }
@@ -60,21 +62,22 @@ export class AskedCardRecorder {
     this.writePending(session);
     if (event.type !== "message_end" || event.message.role !== "user") return;
     const ticket = this.queue.shift();
-    this.pending = ticket === undefined ? null : { askId: ticket.askId, cardN: ticket.cardN };
+    this.pending =
+      ticket === undefined ? null : { askId: ticket.askId, cardN: ticket.cardN, keepAskId: ticket.keepAskId };
   }
 
   private writePending(session: AskedCardSession): void {
     const pending = this.pending;
     if (pending === null) return;
     this.pending = null;
-    if (pending.cardN === undefined) return;
+    if (pending.cardN === undefined && !pending.keepAskId) return;
     try {
       const entryId = lastUserEntryId(session.sessionManager.getBranch());
       if (entryId === null) return;
       session.sessionManager.appendCustomEntry(LESSON_ASKED_CUSTOM_TYPE, {
         entryId,
         askId: pending.askId,
-        cardN: pending.cardN,
+        ...(pending.cardN !== undefined ? { cardN: pending.cardN } : {}),
       });
     } catch (error) {
       console.error(

@@ -19,6 +19,7 @@ import {
 } from "../lesson-article/asked-card.js";
 import { articleStrings } from "../lesson-article/strings.js";
 import { withActionMarker, withPreface } from "./action-marker.js";
+import { composeOutgoing } from "./compose-outgoing.js";
 import * as client from "../client.js";
 
 /** Capture the subscriber so the test can push agent events. */
@@ -532,6 +533,36 @@ describe("useChat retract", () => {
     expect(bridge.controller().retractedDraft).toBeNull();
   });
 
+  it("puts back only the user's own words, without style prefix, note, preface or marker", () => {
+    const bridge = setUp();
+    const preface = withActionMarker("开始今天的课", "open", { slug: "epp", title: "离散" });
+    const onWire = composeOutgoing("为什么？", strings.chat.refreshNote, preface);
+    act(() => {
+      bridge.emit({ type: "retracted", text: `[风格：细讲] ${onWire}` });
+    });
+    expect(bridge.controller().retractedDraft).toBe("为什么？");
+  });
+
+  it("keeps a /skill: command in the retracted draft", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit({ type: "retracted", text: "/skill:reading 陪读这一章" });
+    });
+    expect(bridge.controller().retractedDraft).toBe("/skill:reading 陪读这一章");
+  });
+
+  it("hands back nothing for marked messages sent for the learner", () => {
+    const bridge = setUp();
+    act(() => {
+      bridge.emit({ type: "retracted", text: withActionMarker("下一张", "answers") });
+    });
+    expect(bridge.controller().retractedDraft).toBeNull();
+    act(() => {
+      bridge.emit({ type: "retracted", text: withActionMarker("下课了", "close-finish") });
+    });
+    expect(bridge.controller().retractedDraft).toBeNull();
+  });
+
   it("names the last answer's id only when the last message is an answer", () => {
     const bridge = setUp();
     act(() => {
@@ -836,5 +867,119 @@ describe("useChat sends the viewed lesson card", () => {
     });
     act(() => captured?.retry());
     expect(sentPrompt(send)).not.toHaveProperty("cardN");
+  });
+});
+
+describe("useChat retry after a failed answer", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function sessionState(streaming: boolean): AgentToHostMessage {
+    return {
+      type: "state",
+      state: {
+        cwd: "/tmp",
+        model: null,
+        sessionFile: null,
+        sessionId: "S1",
+        streaming,
+        queuedFollowUps: 0,
+        thinkingLevel: null,
+        thinkingLevels: [],
+        role: { kind: "free" },
+      },
+    };
+  }
+
+  function lastPrompt(send: ReturnType<typeof vi.spyOn>): Extract<HostToAgentMessage, { type: "prompt" }> {
+    const messages = send.mock.calls
+      .map(([message]) => message as HostToAgentMessage)
+      .filter((message): message is Extract<HostToAgentMessage, { type: "prompt" }> => message.type === "prompt");
+    const last = messages.at(-1);
+    if (!last) throw new Error("no prompt sent");
+    return last;
+  }
+
+  it("sends retryAskId with the last user's askId when the last message failed", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    send.mockClear();
+    act(() => {
+      bridge.emit({
+        type: "history",
+        messages: [
+          { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [], askedCardN: 1 },
+          { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+        ],
+      });
+    });
+    act(() => captured?.retry());
+    expect(lastPrompt(send)).toMatchObject({
+      type: "prompt",
+      text: "为什么？",
+      cardN: 1,
+      retryAskId: "u1",
+    });
+  });
+
+  it("prefers askId over id for retryAskId", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    send.mockClear();
+    act(() => {
+      bridge.emit({
+        type: "history",
+        messages: [
+          { id: "m-history-1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [], askId: "ask-original" },
+          { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "已中止" },
+        ],
+      });
+    });
+    act(() => captured?.retry());
+    expect(lastPrompt(send)).toMatchObject({ retryAskId: "ask-original" });
+    expect(lastPrompt(send)).not.toHaveProperty("cardN");
+  });
+
+  it("does not send retryAskId when the last message is a good answer", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    send.mockClear();
+    act(() => {
+      bridge.emit({
+        type: "history",
+        messages: [
+          { id: "u1", role: "user", markdown: "先问", streaming: false, toolCalls: [] },
+          { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+          { id: "u2", role: "user", markdown: "后问", streaming: false, toolCalls: [] },
+          { id: "a2", role: "assistant", markdown: "答好了", streaming: false, toolCalls: [] },
+        ],
+      });
+    });
+    act(() => captured?.retry());
+    expect(lastPrompt(send)).toMatchObject({ type: "prompt", text: "后问" });
+    expect(lastPrompt(send)).not.toHaveProperty("retryAskId");
+  });
+
+  it("sends nothing while the session is answering", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(sessionState(true));
+      bridge.emit({
+        type: "history",
+        messages: [
+          { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [] },
+          { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+        ],
+      });
+    });
+    send.mockClear();
+    act(() => captured?.retry());
+    expect(send).not.toHaveBeenCalled();
   });
 });

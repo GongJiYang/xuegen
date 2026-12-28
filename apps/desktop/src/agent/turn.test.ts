@@ -22,15 +22,16 @@ interface Harness {
     abort: ReturnType<typeof vi.fn>;
     clearQueue: ReturnType<typeof vi.fn>;
     navigateTree: ReturnType<typeof vi.fn>;
-    getUserMessagesForForking: ReturnType<typeof vi.fn>;
     sessionManager: {
       getBranch: ReturnType<typeof vi.fn>;
       appendCustomEntry: ReturnType<typeof vi.fn>;
     };
   };
   removed: ReturnType<typeof vi.fn>;
+  nextId: ReturnType<typeof vi.fn>;
   asked: AskedCardRecorder;
   refreshed: () => number;
+  tails: ChatMessage[][];
   emitted: () => number;
 }
 
@@ -39,10 +40,18 @@ function queuedIds(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `queued-${index + 1}`);
 }
 
+function userEntry(id: string, text: string): unknown {
+  return { type: "message", id, message: { role: "user", content: [{ type: "text", text }] } };
+}
+
+function assistantEntry(id: string, stopReason: string, text = "答"): unknown {
+  return { type: "message", id, message: { role: "assistant", content: [{ type: "text", text }], stopReason } };
+}
+
 function harness(options: { sessionId?: string | null; isStreaming?: boolean } = {}): Harness {
   const sessionId = options.sessionId === undefined ? "S1" : options.sessionId;
   const sessionManager = {
-    getBranch: vi.fn(() => [] as unknown[]),
+    getBranch: vi.fn(() => [userEntry("entry-1", "原文")] as unknown[]),
     appendCustomEntry: vi.fn(),
   };
   const session = {
@@ -53,26 +62,28 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     abort: vi.fn(async () => undefined),
     clearQueue: vi.fn(() => ({ steering: [] as string[], followUp: [] as string[] })),
     navigateTree: vi.fn(async () => ({ editorText: "原文", cancelled: false })),
-    getUserMessagesForForking: vi.fn(() => [{ entryId: "entry-1", text: "原文" }]),
     sessionManager,
   };
   const posted: AgentToHostMessage[] = [];
   const appended: ChatMessage[] = [];
   const removed = vi.fn((count: number) => queuedIds(count));
+  const nextId = vi.fn((prefix: string) => `${prefix}-1`);
   const asked = new AskedCardRecorder();
   let refreshes = 0;
+  const tails: ChatMessage[][] = [];
   let emissions = 0;
   const deps: TurnDeps = {
     session: sessionId === null ? null : session,
     // The host stamps every event with the session it belongs to; mirror that
     // here so the messages this test inspects are shaped like the real ones.
     post: (event) => posted.push(withSessionId(event, sessionId)),
-    nextId: (prefix) => `${prefix}-1`,
+    nextId,
     appendUserMessage: (message) => appended.push(message),
     removeLastUserMessages: removed,
     asked,
-    refreshHistory: () => {
+    refreshHistory: (tail = []) => {
       refreshes += 1;
+      tails.push([...tail]);
     },
     emitState: () => {
       emissions += 1;
@@ -83,9 +94,11 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     posted,
     appended,
     removed,
+    nextId,
     asked,
     session,
     refreshed: () => refreshes,
+    tails,
     emitted: () => emissions,
   };
 }
@@ -112,6 +125,18 @@ describe("runSessionRequest: stale session ids", () => {
     await runSessionRequest(h.deps, { type: "prompt", text: "你好", sessionId: "S2" });
     expect(h.session.prompt).not.toHaveBeenCalled();
     expect(h.appended).toEqual([]);
+    expect(h.posted).toEqual([{ type: "error", error: STALE_REQUEST_ERROR, sessionId: "S1" }]);
+  });
+
+  it("drops a retry naming another session", async () => {
+    const h = harness({ isStreaming: false });
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", sessionId: "S2", retryAskId: "user-1" });
+    expect(h.session.navigateTree).not.toHaveBeenCalled();
+    expect(h.session.prompt).not.toHaveBeenCalled();
     expect(h.posted).toEqual([{ type: "error", error: STALE_REQUEST_ERROR, sessionId: "S1" }]);
   });
 
@@ -254,7 +279,7 @@ describe("runSessionRequest: retract returns the last question", () => {
 
   it("refuses to retract when there is no question to return", async () => {
     const h = harness();
-    h.session.getUserMessagesForForking.mockReturnValueOnce([]);
+    h.session.sessionManager.getBranch.mockReturnValueOnce([]);
     await runSessionRequest(h.deps, { type: "retract" });
     expect(h.session.navigateTree).not.toHaveBeenCalled();
     expect(h.posted.at(-1)).toMatchObject({ type: "error", error: "没有可以撤回的提问" });
@@ -281,7 +306,7 @@ describe("runSessionRequest: retract returns the last question", () => {
   it("does not write a canvas entry when navigation is cancelled", async () => {
     const h = harness();
     h.session.sessionManager.getBranch
-      .mockReturnValueOnce([canvasEntry("2")])
+      .mockReturnValueOnce([canvasEntry("2"), userEntry("entry-1", "原文")])
       .mockReturnValue([]);
     h.session.navigateTree.mockResolvedValueOnce({ editorText: "原文", cancelled: true });
     await runSessionRequest(h.deps, { type: "retract" });
@@ -292,7 +317,7 @@ describe("runSessionRequest: retract returns the last question", () => {
     const h = harness();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     h.session.sessionManager.getBranch
-      .mockReturnValueOnce([canvasEntry("2")])
+      .mockReturnValueOnce([canvasEntry("2"), userEntry("entry-1", "原文")])
       .mockReturnValue([]);
     h.session.sessionManager.appendCustomEntry.mockImplementationOnce(() => {
       throw new Error("disk full");
@@ -308,6 +333,167 @@ describe("runSessionRequest: retract returns the last question", () => {
     expect(eventsOfType(h.posted, "error")).toEqual([]);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe("runSessionRequest: retry rewinds before resending", () => {
+  it("rewinds to before the last question, refreshes history, and reuses its id", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    const enqueue = vi.spyOn(h.asked, "enqueue");
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(h.session.navigateTree).toHaveBeenCalledWith("entry-1");
+    expect(h.refreshed()).toBe(1);
+    expect(h.nextId).not.toHaveBeenCalled();
+    expect(enqueue).toHaveBeenCalledWith(undefined, "user-original", true);
+    expect(h.tails).toHaveLength(1);
+    expect(h.tails[0]).toMatchObject([{ id: "user-original", role: "user", markdown: "原文" }]);
+    expect(h.appended).toEqual([]);
+    expect(eventsOfType(h.posted, "message-start")).toEqual([]);
+    expect(h.session.prompt).toHaveBeenCalledWith("原文");
+    expect(eventsOfType(h.posted, "retracted")).toEqual([]);
+  });
+
+  it("treats an aborted last answer as retryable", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "aborted", "已停下"),
+    ]);
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(h.session.navigateTree).toHaveBeenCalledWith("entry-1");
+    expect(h.session.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not rewind when the branch's last message is a normal answer", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "stop", "答好了"),
+    ]);
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(h.session.navigateTree).not.toHaveBeenCalled();
+    expect(h.nextId).toHaveBeenCalled();
+    expect(h.appended[0]?.id).toBe("user-1");
+    expect(h.refreshed()).toBe(0);
+  });
+
+  it("ignores a retry while the session is streaming", async () => {
+    const h = harness({ isStreaming: true });
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(h.session.prompt).not.toHaveBeenCalled();
+    expect(h.session.navigateTree).not.toHaveBeenCalled();
+    expect(h.posted).toEqual([]);
+  });
+
+  it("runs a double-clicked retry only once", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    let release: (() => void) | undefined;
+    h.session.navigateTree.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ editorText: "原文", cancelled: false });
+        }),
+    );
+    const first = runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    const second = runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(release).toBeTypeOf("function");
+    release?.();
+    await Promise.all([first, second]);
+    expect(h.session.navigateTree).toHaveBeenCalledTimes(1);
+    expect(h.session.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports 重试没成功 and sends nothing when the rewind is cancelled", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    h.session.navigateTree.mockResolvedValueOnce({ editorText: "原文", cancelled: true });
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(h.posted.at(-1)).toMatchObject({ type: "error", error: "重试没成功" });
+    expect(h.session.prompt).not.toHaveBeenCalled();
+    expect(h.refreshed()).toBe(0);
+  });
+
+  it("hands the words back when prompting fails without writing to the branch", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    h.session.prompt.mockRejectedValueOnce(new Error("模型不可用"));
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(h.refreshed()).toBe(2);
+    expect(eventsOfType(h.posted, "retracted")).toEqual([
+      expect.objectContaining({ text: "原文" }),
+    ]);
+    expect(h.posted.at(-1)).toMatchObject({ type: "error", error: "发送失败：模型不可用" });
+  });
+
+  it("does not hand the words back when the failed prompt already wrote the question", async () => {
+    const h = harness();
+    const branch = [userEntry("entry-1", "原文"), assistantEntry("a1", "error", "")];
+    h.session.sessionManager.getBranch.mockReturnValue(branch);
+    h.session.prompt.mockImplementationOnce(async () => {
+      branch.push(userEntry("entry-2", "原文") as never);
+      throw new Error("模型不可用");
+    });
+    await runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    expect(eventsOfType(h.posted, "retracted")).toEqual([]);
+    expect(h.posted.at(-1)).toMatchObject({ type: "error", error: "发送失败：模型不可用" });
+  });
+
+  it("ignores a double-clicked retract while the first is still running", async () => {
+    const h = harness();
+    let release: (() => void) | undefined;
+    h.session.navigateTree.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ editorText: "原文", cancelled: false });
+        }),
+    );
+    const first = runSessionRequest(h.deps, { type: "retract" });
+    const second = runSessionRequest(h.deps, { type: "retract" });
+    expect(release).toBeTypeOf("function");
+    release?.();
+    await Promise.all([first, second]);
+    expect(h.session.navigateTree).toHaveBeenCalledTimes(1);
+    expect(eventsOfType(h.posted, "retracted")).toHaveLength(1);
+  });
+
+  it("still allows a retract while a retry is in progress", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch.mockReturnValue([
+      userEntry("entry-1", "原文"),
+      assistantEntry("a1", "error", ""),
+    ]);
+    let release: (() => void) | undefined;
+    h.session.navigateTree
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ editorText: "原文", cancelled: false });
+          }),
+      )
+      .mockResolvedValue({ editorText: "原文", cancelled: false });
+    const retry = runSessionRequest(h.deps, { type: "prompt", text: "原文", retryAskId: "user-original" });
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.session.navigateTree).toHaveBeenCalledTimes(2);
+    release?.();
+    await retry;
   });
 });
 

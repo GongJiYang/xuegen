@@ -27,4 +27,13 @@ export interface AskCardSlot {
   onSend(text: string): void;
 }
 
+export interface AskSessionScope {
+  messages: readonly ChatMessage[];
+  sessionId?: string | null | undefined;
+}
+
+export function sessionKeyOf(scope: AskSessionScope | null | undefined): string | null {
+  return scope?.sessionId ?? scope?.messages[0]?.id ?? null;
+}
+
 export const AskContext = createContext<AskScopeValue | null>(null);

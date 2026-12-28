@@ -677,3 +677,356 @@ describe("useArticle — 等回答和下课以后不自动写下一张", () => {
     expect(result.current.writing).toBe(false);
   });
 });
+
+function sessionWrapper(sessionId: () => string | null, send: ReturnType<typeof vi.fn>) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <AskContext.Provider value={{ messages: [], answer: vi.fn(), send, sessionId: sessionId() }}>
+        {children}
+      </AskContext.Provider>
+    );
+  };
+}
+
+describe("useArticle — 历史重建、换课与撤回下一张 (#647)", () => {
+  it("会话编号不变、历史重建换新消息编号：当前卡、作答、提示、批改、书和术语都还在，也不多发下一张", async () => {
+    h.requestExercise.mockReset();
+    h.requestExercise.mockImplementation((request: { kind: string }) =>
+      Promise.resolve(
+        request.kind === "hint"
+          ? { type: "exercise-reply", requestId: "x", ok: true, text: "提示一" }
+          : { type: "exercise-reply", requestId: "x", ok: true, verdict: "right", text: "很好" },
+      ),
+    );
+    const send = vi.fn();
+    const first = messagesOf(1, 2, 3);
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      { initialProps: { messages: first }, wrapper: sessionWrapper(() => "S1", send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => result.current.show(1));
+    const entry1 = result.current.view?.cards.find((entry) => entry.card.n === 1);
+    if (entry1 === undefined) throw new Error("missing card 1");
+    act(() => result.current.checks.setDraft(2, "第二题", "没交的草稿"));
+    act(() => result.current.checks.hint(1, "第一题"));
+    await waitFor(() => expect(result.current.checks.get(1, "第一题").hints).toEqual(["提示一"]));
+    act(() => result.current.checks.setDraft(1, "第一题", "我的答案"));
+    act(() => result.current.checks.submit(1, "第一题"));
+    await waitFor(() => expect(result.current.checks.get(1, "第一题").status).toBe("right"));
+    expect(result.current.checks.get(1, "第一题").feedback).toBe("很好");
+    act(() => result.current.stack.open({ kind: "term", term: "空积", subject: null }, -1, "p:1"));
+    act(() => result.current.stack.open({ kind: "card", n: 2 }, 0, "c:2"));
+    act(() => result.current.reviews.dismiss(entry1));
+    expect(result.current.reviews.dismissed(entry1)).toBe(true);
+    const rebuilt = first.map((message) => ({ ...message, id: `${message.id}-new` }));
+    rerender({ messages: rebuilt });
+    expect(result.current.view?.current?.card.n).toBe(1);
+    expect(result.current.checks.get(2, "第二题").draft).toBe("没交的草稿");
+    expect(result.current.checks.get(1, "第一题").hints).toEqual(["提示一"]);
+    expect(result.current.checks.get(1, "第一题").status).toBe("right");
+    expect(result.current.checks.get(1, "第一题").feedback).toBe("很好");
+    expect(result.current.stack.panes.map((pane) => pane.key)).toEqual(["term::空积", "card:2"]);
+    const rebuilt1 = result.current.view?.cards.find((entry) => entry.card.n === 1);
+    if (rebuilt1 === undefined) throw new Error("missing rebuilt card 1");
+    expect(result.current.reviews.dismissed(rebuilt1)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("段落小问答：等回答时重建编号也不丢，回答到了填上；历史也带着同一条时只显示一条", async () => {
+    h.requestLessonCall.mockReset();
+    let resolveAsk: (value: unknown) => void = () => undefined;
+    h.requestLessonCall.mockReturnValue(
+      new Promise((resolver) => {
+        resolveAsk = resolver;
+      }),
+    );
+    const send = vi.fn();
+    const first = messagesOf(1);
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) =>
+        useArticle(messages, { prefetch: false, review: false }),
+      { initialProps: { messages: first }, wrapper: sessionWrapper(() => "S1", send) },
+    );
+    const entry = result.current.view?.current;
+    if (entry === null || entry === undefined) throw new Error("missing card");
+    act(() => result.current.asks.ask(entry, 0, "为什么？"));
+    expect(result.current.asks.busy(entry, 0)).toBe(true);
+    const rebuilt = first.map((message) => ({ ...message, id: `${message.id}-rebuilt` }));
+    rerender({ messages: rebuilt });
+    const entryAfter = result.current.view?.current;
+    if (entryAfter === null || entryAfter === undefined) throw new Error("missing rebuilt card");
+    expect(result.current.asks.busy(entryAfter, 0)).toBe(true);
+    const note = {
+      paragraph: 0,
+      question: "为什么？",
+      answer: "因为",
+      at: "2026-12-20T03:00:00.000Z",
+    };
+    await act(async () => {
+      resolveAsk({
+        type: "lesson-call-reply",
+        requestId: "x",
+        toolCallId: entry.toolCallId,
+        ok: true,
+        kind: "ask",
+        note,
+      });
+    });
+    await waitFor(() => expect(result.current.asks.busy(entryAfter, 0)).toBe(false));
+    expect(result.current.asks.notesOf(entryAfter)).toEqual([{ ...note, error: null }]);
+    const withHistory = rebuilt.map((message) => ({
+      ...message,
+      id: `${message.id}-with-note`,
+      toolCalls: message.toolCalls.map((call) =>
+        call.card === undefined ? call : { ...call, card: { ...call.card, notes: [note] } },
+      ),
+    }));
+    rerender({ messages: withHistory });
+    const entryHistory = result.current.view?.current;
+    if (entryHistory === null || entryHistory === undefined) throw new Error("missing history card");
+    expect(result.current.asks.notesOf(entryHistory)).toHaveLength(1);
+    expect(result.current.asks.notesOf(entryHistory)[0]).toMatchObject({
+      question: "为什么？",
+      answer: "因为",
+    });
+  });
+
+  it("换到另一节课（会话编号变）清干净，当前卡是新课时最后一张", () => {
+    let sessionId: string | null = "S1";
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) =>
+        useArticle(messages, { prefetch: false, review: false }),
+      { initialProps: { messages: messagesOf(1, 2, 3) }, wrapper: sessionWrapper(() => sessionId, send) },
+    );
+    act(() => result.current.show(1));
+    act(() => result.current.checks.setDraft(1, "题干", "草稿"));
+    act(() => result.current.stack.open({ kind: "term", term: "空积", subject: null }, -1, "p:1"));
+    const newLesson: ChatMessage[] = [
+      { id: "b1", role: "assistant", markdown: "", streaming: false, toolCalls: [call(5), call(6)] },
+    ];
+    sessionId = "S2";
+    rerender({ messages: newLesson });
+    expect(result.current.view?.current?.card.n).toBe(6);
+    expect(result.current.checks.get(1, "题干").draft).toBe("");
+    expect(result.current.stack.panes).toEqual([]);
+  });
+
+  it("先换编号、后到消息：中间是旧消息时不清旧卡，也不自动预写", () => {
+    let sessionId: string | null = "S1";
+    const send = vi.fn();
+    const first = messagesOf(1, 2, 3);
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      { initialProps: { messages: first }, wrapper: sessionWrapper(() => sessionId, send) },
+    );
+    act(() => result.current.show(1));
+    act(() => result.current.checks.setDraft(1, "题干", "草稿"));
+    send.mockClear();
+    sessionId = "S2";
+    rerender({ messages: first });
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.checks.get(1, "题干").draft).toBe("");
+    expect(result.current.view?.current?.card.n).toBe(3);
+    const newLesson: ChatMessage[] = [
+      { id: "b1", role: "assistant", markdown: "", streaming: false, toolCalls: [call(5), call(6)] },
+    ];
+    rerender({ messages: newLesson });
+    expect(result.current.view?.current?.card.n).toBe(6);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+  });
+
+  it("先换编号、后到消息：中间是空消息时同样不预写，到了才是新课最后一张", () => {
+    let sessionId: string | null = "S1";
+    const send = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      { initialProps: { messages: messagesOf(1, 2, 3) }, wrapper: sessionWrapper(() => sessionId, send) },
+    );
+    send.mockClear();
+    sessionId = "S2";
+    rerender({ messages: [] });
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.view).toBeNull();
+    const newLesson: ChatMessage[] = [
+      { id: "b1", role: "assistant", markdown: "", streaming: false, toolCalls: [call(5), call(6)] },
+    ];
+    rerender({ messages: newLesson });
+    expect(result.current.view?.current?.card.n).toBe(6);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("没有会话编号时仍按第一条消息编号：重建编号就算换课，当前卡到最后一张", () => {
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) =>
+        useArticle(messages, { prefetch: false, review: false }),
+      { initialProps: { messages: messagesOf(1, 2, 3) }, wrapper: sessionWrapper(() => null, vi.fn()) },
+    );
+    act(() => result.current.show(1));
+    act(() => result.current.checks.setDraft(1, "题干", "草稿"));
+    rerender({ messages: messagesOf(1, 2, 3).map((message) => ({ ...message, id: "a2" })) });
+    expect(result.current.view?.current?.card.n).toBe(3);
+    expect(result.current.checks.get(1, "题干").draft).toBe("");
+  });
+
+  it("自动预写的下一张被撤回后不自动重发，点生成下一节能再发", () => {
+    const send = vi.fn();
+    const initial = messagesOf(1);
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      { initialProps: { messages: initial }, wrapper: sessionWrapper(() => "S1", send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    const askedNext: ChatMessage = {
+      id: "u-next",
+      role: "user",
+      markdown: "下一张",
+      streaming: false,
+      toolCalls: [],
+    };
+    const streamingReply: ChatMessage = {
+      id: "a-next",
+      role: "assistant",
+      markdown: "",
+      streaming: true,
+      toolCalls: [],
+    };
+    rerender({ messages: [...initial, askedNext, streamingReply] });
+    const back = messagesOf(1).map((message) => ({ ...message, id: "a1-rebuilt" }));
+    rerender({ messages: back });
+    expect(send).toHaveBeenCalledTimes(1);
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("下一张");
+    expect(result.current.writing).toBe(true);
+  });
+
+  it("刚发出下一张、还没回显时不误清 pending", () => {
+    const send = vi.fn();
+    const initial = messagesOf(1);
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      { initialProps: { messages: initial }, wrapper: makeWrapper(send) },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender({ messages: messagesOf(1) });
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result.current.writing).toBe(true);
+    rerender({ messages: messagesOf(1, 2) });
+    expect(result.current.view?.current?.card.n).toBe(2);
+    expect(result.current.writing).toBe(false);
+  });
+
+  it("点生成下一节发出的下一张被撤回后也能再点", () => {
+    const send = vi.fn();
+    const initial = messagesOf(1);
+    const { result, rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) =>
+        useArticle(messages, { prefetch: false, review: false }),
+      { initialProps: { messages: initial }, wrapper: sessionWrapper(() => "S1", send) },
+    );
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result.current.writing).toBe(true);
+    rerender({
+      messages: [
+        ...initial,
+        { id: "u-next", role: "user", markdown: "下一张", streaming: false, toolCalls: [] },
+      ],
+    });
+    rerender({
+      messages: [
+        ...initial,
+        { id: "u-next", role: "user", markdown: "下一张", streaming: false, toolCalls: [] },
+        { id: "a-next", role: "assistant", markdown: "", streaming: true, toolCalls: [] },
+      ],
+    });
+    rerender({ messages: messagesOf(1).map((message) => ({ ...message, id: "a1-rebuilt" })) });
+    expect(result.current.writing).toBe(false);
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(result.current.writing).toBe(true);
+  });
+
+  it("最后一条回答带 errorMessage 时不自动预写，重试答好以后恢复", () => {
+    const send = vi.fn();
+    const question = (id: string): ChatMessage => ({
+      id,
+      role: "user",
+      markdown: "为什么？",
+      streaming: false,
+      toolCalls: [],
+    });
+    const error = (id: string): ChatMessage => ({
+      id,
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [],
+      errorMessage: "模型返回错误",
+    });
+    const failed = [...messagesOf(1), question("u1"), error("a2")];
+    const { rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      { initialProps: { messages: failed }, wrapper: sessionWrapper(() => "S1", send) },
+    );
+    expect(send).not.toHaveBeenCalled();
+    const rebuilt = failed.map((message, index) => ({ ...message, id: `${message.id}-${index}` }));
+    rerender({ messages: rebuilt });
+    expect(send).not.toHaveBeenCalled();
+    const good: ChatMessage[] = [
+      ...messagesOf(1),
+      question("u2"),
+      { id: "a3", role: "assistant", markdown: "答好了", streaming: false, toolCalls: [] },
+    ];
+    rerender({ messages: good });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+  });
+
+  it("提问出错后翻到最后一张再重试：退回重发的空当里不自动预写，答好才预写", () => {
+    const send = vi.fn();
+    const question: ChatMessage = { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [] };
+    const answer = (extra: Partial<ChatMessage>): ChatMessage => ({
+      id: "a2",
+      role: "assistant",
+      markdown: "",
+      streaming: false,
+      toolCalls: [],
+      ...extra,
+    });
+    const { rerender } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) => useArticle(messages, { review: false }),
+      {
+        initialProps: { messages: [...messagesOf(1, 2), question, answer({ errorMessage: "模型返回错误" })] },
+        wrapper: sessionWrapper(() => "S1", send),
+      },
+    );
+    rerender({ messages: [...messagesOf(1, 2), question] });
+    expect(send).not.toHaveBeenCalled();
+    rerender({ messages: [...messagesOf(1, 2), question, answer({ streaming: true })] });
+    expect(send).not.toHaveBeenCalled();
+    rerender({ messages: [...messagesOf(1, 2), question, answer({ markdown: "答好了" })] });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("最后一条出错时自己点生成下一节照发", () => {
+    const send = vi.fn();
+    const failed: ChatMessage[] = [
+      ...messagesOf(1),
+      { id: "u1", role: "user", markdown: "为什么？", streaming: false, toolCalls: [] },
+      { id: "a2", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+    ];
+    const { result } = renderHook(
+      ({ messages }: { messages: ChatMessage[] }) =>
+        useArticle(messages, { prefetch: false, review: false }),
+      { initialProps: { messages: failed }, wrapper: sessionWrapper(() => "S1", send) },
+    );
+    act(() => result.current.next());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith("下一张");
+  });
+});

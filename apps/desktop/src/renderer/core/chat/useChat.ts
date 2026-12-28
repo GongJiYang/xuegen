@@ -19,6 +19,7 @@ import { resetScrollMemory } from "./use-scroll-memory.js";
 import { threadNotes } from "./context-usage.js";
 import { askAnswerText } from "./ask.js";
 import { readAskedCardN } from "../lesson-article/asked-card.js";
+import { readUserMessage } from "./user-message.js";
 import { articleStrings } from "../lesson-article/strings.js";
 import { useTrackPendingAsk } from "./pending-asks.js";
 import { useAskNotify } from "./use-ask-notify.js";
@@ -131,7 +132,10 @@ export function useChat(
   useEffect(() => {
     const unsubscribe = client.subscribe((event: AgentToHostMessage) => {
       dispatch({ kind: "agent-event", event });
-      if (event.type === "retracted") setRetractedDraft(event.text);
+      if (event.type === "retracted") {
+        const { action, body } = readUserMessage(event.text);
+        setRetractedDraft(action === null ? body : null);
+      }
       if (event.type === "state" || event.type === "ready") {
         const streaming = event.state.streaming;
         // Pi takes queued messages in order, so the ones it has started are at the front.
@@ -279,13 +283,17 @@ export function useChat(
     const lastMessage = state.messages.at(-1);
     const lastUser = [...state.messages].reverse().find((message) => message.role === "user");
     const retry = (): void => {
-      if (lastUser)
-        client.send({
-          type: "prompt",
-          text: lastUser.markdown,
-          sessionId: sessionIdRef.current,
-          ...(lastUser.askedCardN !== undefined ? { cardN: lastUser.askedCardN } : {}),
-        });
+      if (streamingRef.current) return;
+      if (!lastUser) return;
+      const failedLast =
+        lastMessage !== undefined && lastMessage.role === "assistant" && lastMessage.errorMessage !== undefined;
+      client.send({
+        type: "prompt",
+        text: lastUser.markdown,
+        sessionId: sessionIdRef.current,
+        ...(lastUser.askedCardN !== undefined ? { cardN: lastUser.askedCardN } : {}),
+        ...(failedLast ? { retryAskId: lastUser.askId ?? lastUser.id } : {}),
+      });
     };
     return {
       messages: state.messages,

@@ -17,7 +17,7 @@ import type { Reviews, ReviewState } from "../../core/lesson-article/use-reviews
 import { LessonViewContext, type LessonViewControl } from "../../core/lesson-views/context.js";
 import { readLessonViewPrefs } from "../../core/lesson-views/registry.js";
 import { canvasStrings } from "../../core/lesson-canvas/strings.js";
-import { useComposerNote } from "../../core/lesson-canvas/composer-note.js";
+import { clearComposerNote, publishComposerNote, useComposerNote } from "../../core/lesson-canvas/composer-note.js";
 import { useCanvasBar } from "../../core/lesson-canvas/canvas-bar.js";
 import { AskContext, type AskScopeValue } from "../../core/chat/ask-context.js";
 import { strings } from "../../core/strings.js";
@@ -36,6 +36,7 @@ const h = vi.hoisted(() => ({
   nodeRendersById: {} as Record<string, number>,
   version: 0,
   listeners: new Set<() => void>(),
+  storeArgs: null as { sessionKey: string | null; enabled: boolean; sessionId: string | null } | null,
 }));
 
 vi.mock("../../core/lesson-canvas/use-canvas-state.js", async () => {
@@ -48,8 +49,9 @@ vi.mock("../../core/lesson-canvas/use-canvas-state.js", async () => {
   };
   const snapshot = () => h.version;
   return {
-    useCanvasState: () => {
+    useCanvasState: (sessionKey: string | null, enabled: boolean, sessionId: string | null) => {
       React.useSyncExternalStore(subscribe, snapshot);
+      h.storeArgs = { sessionKey, enabled, sessionId };
       return {
         state: h.state,
         ready: true,
@@ -3011,5 +3013,133 @@ describe("CanvasView 提问收成小标记 (#636)", () => {
     expect(container.querySelector('[data-node-slot^="ask:"]')).toBeNull();
     expect(container.querySelector('[data-node-slot^="q:"]')).toBeNull();
     expect(container.querySelector<HTMLElement>('[data-node-slot="card:2"]')?.style.top).toBe("388px");
+  });
+});
+
+describe("CanvasView 回答时按 Esc 撤回 (#647)", () => {
+  let published: ReturnType<typeof publishComposerNote> | null = null;
+
+  afterEach(() => {
+    if (published !== null) {
+      const note = published;
+      act(() => {
+        clearComposerNote(note);
+      });
+      published = null;
+    }
+  });
+
+  function publishCanvasNote(): void {
+    published = publishComposerNote("贴在第 1 节旁", false);
+  }
+
+  function sceneView(article: ArticleState, props: Partial<ComposerProps>) {
+    return (
+      <div className="bear-column">
+        <CanvasView article={article} renderMessage={() => null} />
+        <Composer {...composerProps(props)} />
+      </div>
+    );
+  }
+
+  function askArticle(): ArticleState {
+    const ask: ParagraphAsk = { paragraph: 0, question: "为什么", answer: "因为", error: null, at: "t" };
+    return articleOf([1], 1, { asks: asksByCard({ 1: [ask] }) });
+  }
+
+  it("用户点开的提问小卡挡第一下 Esc，它关掉后第二下才撤回", () => {
+    publishCanvasNote();
+    const onRetract = vi.fn(() => null);
+    const { container } = render(sceneView(askArticle(), { streaming: true, onRetract }));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    expect(canvas.hasAttribute("data-asks-open")).toBe(false);
+    fireEvent.click(container.querySelector<HTMLElement>(".bear-node-p-mark")!);
+    expect(canvas.getAttribute("data-asks-open")).toBe("user");
+    expect(container.querySelector('[data-node-slot="ask:1:0"]')).not.toBeNull();
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-node-slot="ask:1:0"]')).toBeNull();
+    expect(canvas.hasAttribute("data-asks-open")).toBe(false);
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("开着选中文字的浮条时第一下 Esc 先关浮条，第二下才撤回", async () => {
+    publishCanvasNote();
+    const onRetract = vi.fn(() => null);
+    const { container } = render(sceneView(articleOf([1], 1), { streaming: true, onRetract }));
+    const canvas = container.querySelector<HTMLElement>(".bear-canvas")!;
+    const paragraph = container.querySelector<HTMLElement>('.bear-node[data-kind="card"] [data-para="0"]')!;
+    window.getSelection()!.selectAllChildren(paragraph);
+    fireEvent.mouseUp(paragraph);
+    await waitFor(() => expect(container.querySelector(".bear-canvas-sel-tool")).not.toBeNull());
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(container.querySelector(".bear-canvas-sel-tool")).toBeNull();
+    expect(onRetract).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("新发出的提问自动展开为 auto，第一下 Esc 就撤回", () => {
+    publishCanvasNote();
+    const onRetract = vi.fn(() => null);
+    const base = articleOf([1], 1);
+    const scene = render(sceneView(base, { streaming: true, onRetract }));
+    const canvas = scene.container.querySelector<HTMLElement>(".bear-canvas")!;
+    const next: ArticleState = {
+      ...base,
+      asks: asksByCard({
+        1: [{ paragraph: 0, question: "为什么", answer: null, error: null, at: "t1" }],
+      }),
+    };
+    scene.rerender(sceneView(next, { streaming: true, onRetract }));
+    expect(canvas.getAttribute("data-asks-open")).toBe("auto");
+    expect(scene.container.querySelector('[data-node-slot="ask:1:0"]')).not.toBeNull();
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("焦点在段落的提问框里时按 Esc 不撤回", () => {
+    publishCanvasNote();
+    const onRetract = vi.fn(() => null);
+    const base = articleOf([1], 1);
+    const scene = render(sceneView(base, { streaming: true, onRetract }));
+    const next: ArticleState = {
+      ...base,
+      asks: asksByCard({
+        1: [{ paragraph: 0, question: "为什么", answer: null, error: null, at: "t1" }],
+      }),
+    };
+    scene.rerender(sceneView(next, { streaming: true, onRetract }));
+    const area = scene.container.querySelector<HTMLTextAreaElement>(
+      '[data-node-slot="ask:1:0"] textarea',
+    )!;
+    area.focus();
+    fireEvent.keyDown(area, { key: "Escape" });
+    expect(onRetract).not.toHaveBeenCalled();
+  });
+});
+
+describe("CanvasView 会话键先看会话编号 (#647)", () => {
+  it("同一会话编号下消息编号换新时键不变；没有编号时按第一条消息编号", () => {
+    const storeKey = (): string | null =>
+      (h.storeArgs as { sessionKey: string | null } | null)?.sessionKey ?? null;
+    const askView = (messages: ChatMessage[], sessionId: string | null) => (
+      <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), sessionId }}>
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+      </AskContext.Provider>
+    );
+    const first = messagesOf(cardView(1));
+    const { rerender } = render(askView(first, "S1"));
+    expect(storeKey()).toBe("S1");
+    rerender(askView(first.map((message) => ({ ...message, id: "a1-rebuilt" })), "S1"));
+    expect(storeKey()).toBe("S1");
+    rerender(askView(first, null));
+    expect(storeKey()).toBe(first[0]?.id ?? null);
+    rerender(askView(first.map((message) => ({ ...message, id: "a1-next" })), null));
+    expect(storeKey()).toBe("a1-next");
   });
 });

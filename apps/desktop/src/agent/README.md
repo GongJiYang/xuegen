@@ -12,11 +12,12 @@
 - `skill-paths.ts`：建会话时决定加载哪些技能目录。`readDisabledSkills(home)` 只读 `desktop.json` 的 `disabledSkills`（文件缺/坏按「没有关掉的」算）；`enabledSkillDirs(root, disabled, keep?)` 列出 `root` 下含 `SKILL.md`、没被关掉且通过 `keep` 角色过滤的子目录。**关掉的技能不加载**（12-01 定），不只是不出现在 `/` 菜单。
 - `event-mapper.ts`：纯函数 `mapPiEvent(state, event, nextId)`，把 Pi 事件映射为协议消息；工具调用归属到「最近一条助手消息」，因此 `message_end` 清空流式 id 后工具事件仍能定位；`auto_retry_start` / `auto_retry_end` 给失败的那条消息打 `retry` 标记（重试中／已恢复）。
 - `history.ts`：纯函数 `historyFromEntries()` / `historyFromMessages()`；还原旧会话时，失败消息后面紧跟一条正常回答就标 `retry = "recovered"`，并按 `entryId` 把 `xuegen.lesson-asked` 读回用户消息的 `askedCardN` 和 `askId`（有记录的 `askId` 用它，旧条目用 `entryId`；同一条多行取最后一行，坏数据忽略）。
-- `asked-card.ts`：每个会话（`Entry`）各一个记录器，按提问次序记下每轮发的 `askId` 和 `cardN`（没有 `cardN` 也占位），收到该会话用户消息的 `message_end` 后在下个事件把分支上最后一条用户消息的 `entryId` 和票据的 `askId`、`cardN` 写成 `xuegen.lesson-asked` 自定义条目；后台会话也写，写失败不打断回答；停止 / 撤回清队列时从队尾拿掉同样个数。
+- `asked-card.ts`：每个会话（`Entry`）各一个记录器，按提问次序记下每轮发的 `askId` 和 `cardN`（没有 `cardN` 也占位；重试时标记保留 `askId`，即使没有 `cardN` 也写），收到该会话用户消息的 `message_end` 后在下个事件把分支上最后一条用户消息的 `entryId` 和票据的 `askId`、`cardN` 写成 `xuegen.lesson-asked` 自定义条目；后台会话也写，写失败不打断回答；停止 / 撤回清队列时从队尾拿掉同样个数。
 - `index.ts`：只剩进程通信与会话驱动；保存最新快照，收到 `init` 时完整重发；`list-commands` 返回 `/` 菜单条目；`ready`/`state` 带当前会话 `role`（总控 / 课程 / 自由）与 `sessionId`。会话由会话池（`pool.ts`）管：切会话不打断正在回答的会话，最多 4 个同时回答，只转发当前会话的事件，`busy-sessions` 报正在回答的会话文件。
 - `snapshot.ts`：纯函数 `sessionState()`，Pi 会话（可为 null）+ 外壳状态 → `SessionStatePayload`，不依赖 SDK 即可测。
 - `session-request.ts`：`withSessionId()`（给每条发出的消息盖章）与 `isStaleRequest()`（判断请求是否属于当前会话）。
-- `turn.ts`：`prompt` / `compact` / `abort` / `retract` 四条会话内请求的执行与错误上报；先做陈旧校验，不通过就回 `error`、不碰会话；撤回时把画布摆放带到新分支。
+- `turn.ts`：`prompt` / `compact` / `abort` / `retract` 四条会话内请求的执行与错误上报；先做陈旧校验，不通过就回 `error`、不碰会话；撤回和带 `retryAskId` 的重试先退回最后一条提问之前（重试沿用原编号，失败未写进分支时把原话放回输入框）；撤回和重试各防连点。
+- `rewind.ts`：退回最后一条提问之前；把画布摆放和提问之后的段落小问答、核对记录带到新分支。
 - `turn-deps.ts`：把 `index.ts` 的会话、传输与转写缓存组装成 `TurnDeps`，含撤回/停止后同步缓存与重发 `history` 的接线。
 - `exercise.ts`：答题栏的批改 / 提示 / 追问，一次单独的模型调用，不进会话。
 - `guard/`：工具层权限拦截（路线阶段 2，见 `guard/README.md`）。`session.ts` 把它注册为第一个 extension；角色由 `new-session`/`open-session` 消息带来，缺省或恢复的会话从转录文件开头的开课标记与 `desktop.json` 映射推断，推不出按 `free`。阶段 4a 起，被放行的 `bash` 调用还把命令改写成沙盒包装形式（`sandbox/`），被沙盒拦下的 stderr 经 `tool_result` 补回原因。

@@ -17,7 +17,7 @@ export interface TurnDepsHost {
   post(event: AgentToHostEvent): void;
   nextId(prefix: string): string;
   emitState(): void;
-  refreshHistory(): void;
+  refreshHistory(tail?: readonly ChatMessage[]): void;
   /** Snapshot of the transcript cache's messages. */
   historyMessages(): ChatMessage[];
   /** Replace the transcript cache's messages, keeping its notes. */

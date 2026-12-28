@@ -1,5 +1,5 @@
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import type { SessionRole } from "../shared/protocol.js";
+import type { ChatMessage, SessionRole } from "../shared/protocol.js";
 import { createAskedCardRecorder, type AskedCardRecorder } from "./asked-card.js";
 import { createEventMapperState, type EventMapperState } from "./event-mapper.js";
 import { historyFromEntries, withQueued, withStreamingAssistant, type HistoryReplay } from "./history.js";
@@ -35,12 +35,17 @@ export function createEntry(
   return entry;
 }
 
-export function refreshEntryHistory(entry: Entry, nextId: (prefix: string) => string): void {
+export function refreshEntryHistory(
+  entry: Entry,
+  nextId: (prefix: string) => string,
+  tail: readonly ChatMessage[] = [],
+): void {
   const rebuilt = historyFromEntries(entry.session.sessionManager.getBranch(), nextId("session"));
-  entry.history = withQueued(
+  const history = withQueued(
     withStreamingAssistant(rebuilt, entry.mapperState),
     entry.mapperState.queuedTexts,
     nextId,
     entry.asked.queuedAsks(),
   );
+  entry.history = { ...history, messages: [...history.messages, ...tail] };
 }
