@@ -50,6 +50,8 @@ function baseModel(over: Partial<ComposerModel> = {}): ComposerModel {
     models: MODELS,
     current: MODELS[0] ?? null,
     onSelect: vi.fn(),
+    menuRequest: 0,
+    requestMenu: vi.fn(),
     ...over,
   };
 }
@@ -124,6 +126,22 @@ describe("ModelChip", () => {
     renderChip(baseModel());
     await openMenu();
     expect(screen.queryByRole("menuitem", { name: keysStrings.menuManage })).toBeNull();
+  });
+
+  it("opens when menuRequest increases from 0 to 1", async () => {
+    const { rerender } = renderChip(baseModel({ menuRequest: 0 }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    rerender(
+      <ComposerModelContext.Provider value={baseModel({ menuRequest: 1 })}>
+        <ModelChip />
+      </ComposerModelContext.Provider>,
+    );
+    expect(await screen.findByRole("menu")).toBeTruthy();
+  });
+
+  it("does not open on mount when menuRequest is already 1", () => {
+    renderChip(baseModel({ menuRequest: 1 }));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("shows the manage entry even when there are no models", async () => {

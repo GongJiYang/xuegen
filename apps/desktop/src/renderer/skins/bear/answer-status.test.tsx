@@ -6,14 +6,50 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AnswerStatus } from "./answer-status.js";
 import { AssistantMessage } from "./slots.js";
 import type { AssistantMessageProps } from "../contract.js";
+import { ComposerModelContext, type ComposerModel } from "./composer-model.js";
+import { ShellNavContext } from "./tiles-context.js";
 import { MODEL_ERROR_SUMMARIES } from "../../core/chat/model-error.js";
 import { strings } from "../../core/strings.js";
 
 afterEach(cleanup);
+
+function modelContext(over: Partial<ComposerModel> = {}): ComposerModel {
+  return {
+    models: [],
+    current: null,
+    onSelect: vi.fn(),
+    menuRequest: 0,
+    requestMenu: vi.fn(),
+    ...over,
+  };
+}
+
+function renderWithContexts(raw: string, provider?: string) {
+  const openKeys = vi.fn();
+  const requestMenu = vi.fn();
+  const view = render(
+    <ShellNavContext.Provider value={{ openSubject: vi.fn(), openChat: vi.fn(), openKeys }}>
+      <ComposerModelContext.Provider value={modelContext({ requestMenu })}>
+        <AnswerStatus raw={raw} provider={provider} hasText onRetry={vi.fn()} />
+      </ComposerModelContext.Provider>
+    </ShellNavContext.Provider>,
+  );
+  return { ...view, openKeys, requestMenu };
+}
+
+function buttonNames(): string[] {
+  return within(screen.getByRole("alert"))
+    .getAllByRole("button")
+    .map((button) =>
+      button.getAttribute("aria-expanded") !== null
+        ? strings.chat.errorDetail
+        : (button.textContent ?? "").trim(),
+    );
+}
 
 describe("AnswerStatus", () => {
   it("renders a stop with an answer above as one line with 重新回答", () => {
@@ -104,6 +140,61 @@ describe("AnswerStatus", () => {
     expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "详情" })).toBeNull();
   });
+
+  it("shows the action buttons in the table order for each kind", () => {
+    const cases: [string, string[]][] = [
+      ["401 invalid x-api-key", [strings.chat.fixKeys, strings.chat.retry, strings.chat.errorDetail]],
+      ["402 Insufficient Balance", [strings.chat.changeModel, strings.chat.retry, strings.chat.errorDetail]],
+      ["429 Too Many Requests", [strings.chat.retry, strings.chat.changeModel, strings.chat.errorDetail]],
+      ["fetch failed", [strings.chat.retry, strings.chat.errorDetail]],
+      ["boom", [strings.chat.retry, strings.chat.changeModel, strings.chat.errorDetail]],
+    ];
+    for (const [raw, expected] of cases) {
+      const view = renderWithContexts(raw, "deepseek");
+      expect(buttonNames()).toEqual(expected);
+      view.unmount();
+    }
+  });
+
+  it("calls openKeys with the provider id from 去改密钥", () => {
+    const { openKeys } = renderWithContexts("401 invalid x-api-key", "deepseek");
+    fireEvent.click(screen.getByRole("button", { name: strings.chat.fixKeys }));
+    expect(openKeys).toHaveBeenCalledWith("deepseek");
+  });
+
+  it("opens the model menu from 换个模型", () => {
+    const { requestMenu } = renderWithContexts("402 Insufficient Balance", "deepseek");
+    fireEvent.click(screen.getByRole("button", { name: strings.chat.changeModel }));
+    expect(requestMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves only 重试 and 详情 without the nav and model contexts", () => {
+    render(<AnswerStatus raw="402 Insufficient Balance" hasText onRetry={vi.fn()} />);
+    expect(buttonNames()).toEqual([strings.chat.retry, strings.chat.errorDetail]);
+  });
+
+  it("keeps the detail collapsed, then shows the raw text and a copy button", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const raw = '402 {"message":"Insufficient Balance"}';
+    const { container } = renderWithContexts(raw, "deepseek");
+    const detail = screen.getByRole("button", { name: strings.chat.errorDetail });
+    expect(detail.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("pre")).toBeNull();
+    fireEvent.click(detail);
+    expect(detail.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector("pre")?.textContent).toBe(raw);
+    const copy = screen.getByRole("button", { name: strings.chat.copyError });
+    fireEvent.click(copy);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(raw));
+    expect(await screen.findByRole("button", { name: strings.chat.copied })).toBeTruthy();
+  });
+
+  it("treats ECONNABORTED as a network error, not a manual stop", () => {
+    const { container } = render(<AnswerStatus raw="ECONNABORTED" hasText onRetry={vi.fn()} />);
+    const root = container.querySelector(".bear-answer-status") as HTMLElement;
+    expect(root.getAttribute("data-kind")).toBe("error");
+  });
 });
 
 function retryProps(): AssistantMessageProps {
@@ -144,5 +235,20 @@ describe("AssistantMessage status line", () => {
 
     fireEvent.click(screen.getByRole("button", { name: strings.chat.retract }));
     expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the source name of a failed answer", async () => {
+    const props = retryProps();
+    render(
+      <AssistantMessage
+        {...props}
+        message={{
+          ...props.message,
+          provider: "deepseek",
+          errorMessage: "401 invalid x-api-key",
+        }}
+      />,
+    );
+    expect(await screen.findByText("「DeepSeek 官方」没有接受这个密钥")).toBeTruthy();
   });
 });

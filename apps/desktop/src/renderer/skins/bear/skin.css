@@ -398,8 +398,9 @@
 }
 [data-skin="bear"] .bear-answer-status-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px 12px;
   margin: 0;
 }
 [data-skin="bear"] .bear-answer-status-mark {
@@ -411,19 +412,42 @@
 [data-skin="bear"] .bear-answer-status-sep {
   color: var(--gray-8);
 }
-[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-mark,
-[data-skin="bear"] .bear-answer-status-msg {
+[data-skin="bear"] .bear-answer-status[data-kind="error"] .bear-answer-status-mark {
   color: var(--danger);
 }
+[data-skin="bear"] .bear-answer-status-msg {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink);
+}
 [data-skin="bear"] .bear-answer-status-actions {
-  padding-left: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+[data-skin="bear"] .bear-answer-status-link {
+  min-height: 24px;
 }
 [data-skin="bear"] .bear-answer-status-detail {
-  margin: 4px 0 0 24px;
+  margin: 8px 0 0 20px;
+  padding: 8px 12px;
+  border-radius: var(--r-2);
+  background: var(--pane-2);
+  color: var(--soft);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-skin="bear"] .bear-answer-status-detail pre {
+  margin: 0 0 8px;
+  max-height: 96px;
+  overflow: auto;
   font-family: var(--font-mono);
   font-size: var(--fs-1);
   line-height: var(--lh-1);
-  color: var(--gray-11);
   white-space: pre-wrap;
   word-break: break-word;
 }

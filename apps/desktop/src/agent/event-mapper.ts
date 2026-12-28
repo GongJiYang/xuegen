@@ -207,6 +207,9 @@ export function mapPiEvent(
         toolCalls: next.toolCalls,
       };
       if (errorMessage) finalMessage.errorMessage = errorMessage;
+      if (errorMessage && message.stopReason !== "aborted" && message.provider) {
+        finalMessage.provider = message.provider;
+      }
       // A failure that lands while a retry round is already running is another
       // attempt at the same answer: only the round's first failure shows a line,
       // so this one is marked `"superseded"` (the renderer drops it) and the

@@ -17,6 +17,7 @@ import { AskContext } from "./ask-context.js";
 import { actionLabel, legacyCommandLabel } from "./action-marker.js";
 import { readUserMessage, type UserMessage } from "./user-message.js";
 import { useSmoothText } from "./use-smooth-text.js";
+import { copyText } from "./clipboard.js";
 import { domainQuestion } from "../board/domain.js";
 import { bookQuestion } from "../shelf-book/book.js";
 import type { ContentNode } from "../content/nodes.js";
@@ -124,7 +125,7 @@ export function MessageRenderer({
     askScope !== null && askCard !== null ? { card: askCard, onPick: askScope.answer, onSend: askScope.send } : null;
 
   const onCopy = (): void => {
-    void copyMarkdown(message.markdown, () => {
+    void copyText(message.markdown, () => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     });
@@ -219,15 +220,4 @@ export function MessageRenderer({
     </TermPlanContext.Provider>
     </ContentActionsContext.Provider>
   );
-}
-
-/** Copy text to the clipboard, tolerating a denied permission or a missing API. */
-function copyMarkdown(markdown: string, onDone: () => void): Promise<void> {
-  if (!navigator.clipboard) return Promise.resolve();
-  return navigator.clipboard
-    .writeText(markdown)
-    .then(onDone)
-    .catch(() => {
-      // Clipboard access can be denied; leave the button usable for a retry.
-    });
 }

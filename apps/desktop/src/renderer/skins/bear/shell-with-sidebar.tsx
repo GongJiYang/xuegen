@@ -46,7 +46,9 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const [tiles, setTiles] = useState<PanelTile[]>([]);
   const [domains, setDomains] = useState<DomainsSink | null>(null);
   const [studySlot, setStudySlot] = useState<HTMLDivElement | null>(null);
-  const { keysFocus, openKeys } = useKeysFocus(props.onOpenTool);
+  const [menuRequest, setMenuRequest] = useState(0);
+  const requestMenu = useCallback(() => setMenuRequest((count) => count + 1), []);
+  const { keysFocus, keysFocusSource, openKeys } = useKeysFocus(props.onOpenTool);
   const [studyRequest, setStudyRequest] = useState<StudyTabRequest | null>(null);
   const customApi = useCustomFolders();
   const trash = useTrash(props.sessions.current ?? null);
@@ -89,15 +91,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             })),
         );
   const openTool = props.onOpenTool;
-  const model = useMemo(
-    () => ({
-      models: props.models,
-      current: props.currentModel,
-      onSelect: props.onSelectModel,
-      onManage: () => openTool("skills"),
-    }),
-    [props.models, props.currentModel, props.onSelectModel, openTool],
-  );
+  const model = useMemo(() => ({
+    models: props.models, current: props.currentModel, onSelect: props.onSelectModel,
+    onManage: () => openTool("skills"), menuRequest, requestMenu,
+  }), [props.models, props.currentModel, props.onSelectModel, openTool, menuRequest, requestMenu]);
   const pickSession = props.sessions.onPick;
   const tabsOnPick = props.tabs?.onPick;
   const goPage = useCallback(
@@ -148,7 +145,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     [studyRequest],
   );
   const wrap = (node: ReactElement): ReactElement => (
-    <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus}>
+    <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus} keysFocusSource={keysFocusSource}>
       {node}
     </ShellProviders>
   );

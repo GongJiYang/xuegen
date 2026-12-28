@@ -378,7 +378,7 @@ describe("Bear composer", () => {
   it("keeps ＋, the lesson chips, the model chip and 发送 in that order on the button row", () => {
     const run = vi.fn();
     const { container } = render(
-      <ComposerModelContext.Provider value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn() }}>
+      <ComposerModelContext.Provider value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect: vi.fn(), menuRequest: 0, requestMenu: vi.fn() }}>
         <Composer {...baseProps({ lessonActions: [{ label: "总结", hint: "总结这一节", run, options: [] }] })} />
       </ComposerModelContext.Provider>,
     );
@@ -437,7 +437,7 @@ describe("Bear composer", () => {
   it("draws the current model chip and switches models from it", async () => {
     const onSelect = vi.fn();
     render(
-      <ComposerModelContext.Provider value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect }}>
+      <ComposerModelContext.Provider value={{ models: SAMPLE_MODELS, current: SAMPLE_MODELS[0] ?? null, onSelect, menuRequest: 0, requestMenu: vi.fn() }}>
         <Composer {...baseProps()} />
       </ComposerModelContext.Provider>,
     );

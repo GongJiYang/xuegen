@@ -291,7 +291,7 @@ describe("mapPiEvent messages", () => {
     expect(end?.message.streaming).toBe(false);
   });
 
-  it("reports an error stop reason and clears the streaming id", () => {
+  it("reports an error stop reason, its provider, and clears the streaming id", () => {
     const { messages, state } = run([
       assistantStart(),
       assistantEnd({ stopReason: "error", errorMessage: "boom", content: [] }),
@@ -302,14 +302,24 @@ describe("mapPiEvent messages", () => {
       (entry): entry is Extract<AgentToHostMessage, { type: "message-end" }> => entry.type === "message-end",
     );
     expect(end?.message.errorMessage).toBe("boom");
+    expect(end?.message.provider).toBe("anthropic");
   });
 
-  it("reports an abort with the Chinese fallback text", () => {
+  it("does not attach a provider to a normal answer", () => {
+    const { messages } = run([assistantStart(), assistantEnd()]);
+    const end = messages.find(
+      (entry): entry is Extract<AgentToHostMessage, { type: "message-end" }> => entry.type === "message-end",
+    );
+    expect(end?.message.provider).toBeUndefined();
+  });
+
+  it("reports an abort with the Chinese fallback text and no provider", () => {
     const { messages } = run([assistantStart(), assistantEnd({ stopReason: "aborted", content: [] })]);
     const end = messages.find(
       (entry): entry is Extract<AgentToHostMessage, { type: "message-end" }> => entry.type === "message-end",
     );
     expect(end?.message.errorMessage).toBe("已中止");
+    expect(end?.message.provider).toBeUndefined();
   });
 
   it("ignores user message events", () => {
@@ -430,6 +440,7 @@ describe("mapPiEvent automatic retry", () => {
 
     expect(failed?.errorMessage).toBe("terminated");
     expect(failed?.retry).toEqual({ attempt: 1, maxAttempts: 3 });
+    expect(failed?.provider).toBe("anthropic");
   });
 
   it("marks the failed answer recovered when the retry produced an answer", () => {
@@ -440,6 +451,7 @@ describe("mapPiEvent automatic retry", () => {
     expect(failed?.retryCount).toBe(1);
     // The error stays on the message; only the display changes.
     expect(failed?.errorMessage).toBe("terminated");
+    expect(failed?.provider).toBe("anthropic");
   });
 
   it("keeps one line for a round that dropped twice before it answered", () => {

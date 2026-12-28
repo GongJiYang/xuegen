@@ -94,6 +94,7 @@ export interface ChatMessage {
   streaming: boolean;
   /** Tool calls made by this assistant message, in emission order. */
   toolCalls: ToolCallView[];
+  provider?: string;
   /** Stop reason when the assistant message ended abnormally. */
   errorMessage?: string;
   /**

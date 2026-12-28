@@ -1,31 +1,41 @@
-/**
- * Stop / error status at the end of an answer (retry-line mockup, user 11-16).
- *
- * A user stop reads as one thin line with the next steps; a real failure shows
- * the translated summary, a 重试 link and an expandable raw detail. Text comes
- * from `core/strings.ts`; only markup and class names live here.
- */
-
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { JSX } from "react";
-import { isAborted, translateModelError } from "../../core/chat/model-error.js";
+import { copyText } from "../../core/chat/clipboard.js";
+import {
+  modelErrorActions,
+  modelErrorKind,
+  translateModelError,
+  type ModelErrorAction,
+} from "../../core/chat/model-error.js";
+import { useSourceName } from "../../core/keys/use-source-name.js";
 import { strings } from "../../core/strings.js";
+import { ComposerModelContext } from "./composer-model.js";
+import { ShellNavContext } from "./tiles-context.js";
 
 export interface AnswerStatusProps {
-  /** The message's errorMessage. */
   raw: string;
-  /** Whether the answer has any text above (draws the divider). */
   hasText: boolean;
   onRetry(): void;
-  /** 「撤回这句」, only on the last answer. */
   onRetract?: (() => void) | undefined;
+  provider?: string | undefined;
 }
 
-export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusProps): JSX.Element {
-  const { summary, detail } = translateModelError(raw);
+export function AnswerStatus({
+  raw,
+  hasText,
+  onRetry,
+  onRetract,
+  provider,
+}: AnswerStatusProps): JSX.Element {
+  const nav = useContext(ShellNavContext);
+  const model = useContext(ComposerModelContext);
+  const source = useSourceName(provider);
+  const kind = modelErrorKind(raw);
+  const { summary, detail } = translateModelError(raw, source);
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  if (isAborted(raw)) {
+  if (kind === "aborted") {
     return (
       <div
         className="bear-answer-status"
@@ -73,6 +83,29 @@ export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusP
     );
   }
 
+  const actions = modelErrorActions(kind).filter((action) => {
+    if (action === "keys") return nav?.openKeys !== undefined;
+    if (action === "model") return model !== null;
+    return true;
+  });
+  const labelOf = (action: ModelErrorAction): string => {
+    if (action === "keys") return strings.chat.fixKeys;
+    if (action === "model") return strings.chat.changeModel;
+    return strings.chat.retry;
+  };
+  const run = (action: ModelErrorAction): void => {
+    if (action === "keys") nav?.openKeys?.(provider);
+    else if (action === "model") model?.requestMenu();
+    else onRetry();
+  };
+  const onCopy = (): void => {
+    if (!detail) return;
+    void copyText(detail, () => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
   return (
     <div
       className="bear-answer-status"
@@ -81,37 +114,48 @@ export function AnswerStatus({ raw, hasText, onRetry, onRetract }: AnswerStatusP
       role="alert"
     >
       <p className="bear-answer-status-row">
-        <span className="bear-answer-status-mark" aria-hidden="true">
-          !
+        <span className="bear-answer-status-msg">
+          <span className="bear-answer-status-mark" aria-hidden="true">
+            !
+          </span>
+          <span>{summary}</span>
         </span>
-        <span className="bear-answer-status-msg">{summary}</span>
-      </p>
-      <p className="bear-answer-status-row bear-answer-status-actions bear-answer-status-act">
-        <button
-          type="button"
-          className="bear-link bear-link--md bear-answer-status-link"
-          title={strings.chat.retryTitle}
-          onClick={onRetry}
-        >
-          {strings.chat.retry}
-        </button>
-        {detail && (
-          <>
-            <span className="bear-answer-status-sep" aria-hidden="true">
-              ·
-            </span>
+        <span className="bear-answer-status-actions bear-answer-status-act">
+          {actions.map((action) => (
             <button
+              key={action}
               type="button"
               className="bear-link bear-link--md bear-answer-status-link"
+              title={action === "retry" ? strings.chat.retryTitle : undefined}
+              onClick={() => run(action)}
+            >
+              {labelOf(action)}
+            </button>
+          ))}
+          {detail && (
+            <button
+              type="button"
+              className="bear-link bear-link--md bear-link--soft bear-answer-status-link"
               aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
+              onClick={() => setOpen((value) => !value)}
             >
               {strings.chat.errorDetail} <span aria-hidden="true">{open ? "▾" : "▸"}</span>
             </button>
-          </>
-        )}
+          )}
+        </span>
       </p>
-      {open && detail && <pre className="bear-answer-status-detail">{detail}</pre>}
+      {open && detail && (
+        <div className="bear-answer-status-detail">
+          <pre>{detail}</pre>
+          <button
+            type="button"
+            className="bear-link bear-link--md bear-answer-status-link"
+            onClick={onCopy}
+          >
+            {copied ? strings.chat.copied : strings.chat.copyError}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

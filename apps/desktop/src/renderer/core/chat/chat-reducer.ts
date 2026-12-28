@@ -21,7 +21,7 @@ import type {
 } from "@shared/protocol.js";
 import { assertNever, withValidRetry } from "@shared/protocol.js";
 import { strings } from "../strings.js";
-import { MODEL_ERROR_SUMMARIES, translateModelError } from "./model-error.js";
+import { modelErrorKind } from "./model-error.js";
 import { retryDisplayOf } from "./retry-state.js";
 
 export interface ChatState {
@@ -84,10 +84,9 @@ function applyModels(state: ChatState, payload: ModelListPayload): ChatState {
   return { ...state, models: payload.models, modelsReason: payload.reason ?? null };
 }
 
-/** Same kind of model error (rate limit, balance…), or the same raw text when unrecognised. */
 function errorKey(error: string): string {
-  const { summary } = translateModelError(error);
-  return summary === MODEL_ERROR_SUMMARIES.generic ? error.trim() : summary;
+  const kind = modelErrorKind(error);
+  return kind === "generic" ? error.trim() : kind;
 }
 
 /** Add an error; a repeat of one already shown replaces it, so each shows once (with the latest detail). */

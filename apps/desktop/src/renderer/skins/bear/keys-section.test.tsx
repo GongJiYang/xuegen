@@ -7,7 +7,7 @@ import { keysStrings } from "../../core/keys/strings.js";
 import { rowMeta } from "../../core/keys/view.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { KeysSection } from "./keys-section.js";
-import { KeysFocusContext } from "./tiles-context.js";
+import { KeysFocusContext, KeysFocusSourceContext } from "./tiles-context.js";
 
 const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
 vi.mock("../../core/client.js", () => ({ data: clientMock.data }));
@@ -71,7 +71,9 @@ function renderSection(model?: {
     model === undefined ? (
       content
     ) : (
-      <ComposerModelContext.Provider value={model}>{content}</ComposerModelContext.Provider>
+      <ComposerModelContext.Provider value={{ ...model, menuRequest: 0, requestMenu: vi.fn() }}>
+        {content}
+      </ComposerModelContext.Provider>
     ),
   );
 }
@@ -285,6 +287,32 @@ describe("KeysSection", () => {
     await userEvent.click(screen.getByRole("button", { name: keysStrings.cancel }));
     expect(screen.queryByLabelText(keysStrings.formName)).toBeNull();
     expect(document.querySelector(`.bear-keys-row[data-test="ok"]`)).not.toBeNull();
+  });
+
+  it("给出 source id 时滚到那一行并把焦点放到它的改按钮", async () => {
+    clientMock.data.mockImplementation((request: KeysRequest) =>
+      request.kind === "keys.overview" ? ok(OVERVIEW) : Promise.resolve({ ok: false, code: "x", error: "x" }),
+    );
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scroll,
+    });
+    const { container } = render(
+      <KeysFocusContext.Provider value={1}>
+        <KeysFocusSourceContext.Provider value="gateway">
+          <KeysSection />
+        </KeysFocusSourceContext.Provider>
+      </KeysFocusContext.Provider>,
+    );
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-keys-row="gateway"]');
+      if (found === null) throw new Error("no gateway row");
+      return found;
+    });
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    const edit = within(row).getByRole("button", { name: keysStrings.edit });
+    expect(document.activeElement).toBe(edit);
   });
 
   it("从找资料小卡点去填密钥时滚到 Exa 一行", async () => {

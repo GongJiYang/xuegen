@@ -25,12 +25,14 @@ export interface ShellNav {
   /** 书房「打开 →」：打开这本书一直用的会话（shelf-1206 ①）。 */
   openBook?(slug: string, short: string): void;
   openLearning?(): void;
-  openKeys?(): void;
+  openKeys?(sourceId?: string): void;
 }
 
 export const ShellNavContext = createContext<ShellNav | null>(null);
 
 export const KeysFocusContext = createContext(0);
+
+export const KeysFocusSourceContext = createContext<string | null>(null);
 
 export const CourseSubjectContext = createContext<{ id: string; title: string } | null>(null);
 

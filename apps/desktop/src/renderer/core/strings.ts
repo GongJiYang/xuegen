@@ -85,6 +85,9 @@ export const strings = {
     /** One line standing for all of an answer's tool steps (click to show them). */
     toolSteps: (n: number): string => `学根做了 ${n} 步操作`,
     errorDetail: "详情",
+    fixKeys: "去改密钥",
+    changeModel: "换个模型",
+    copyError: "复制",
     retry: "重试",
     retryTitle: "重发上一条提问",
     answerAgain: "重新回答",

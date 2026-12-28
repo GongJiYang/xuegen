@@ -76,7 +76,7 @@ export function AssistantMessage({
         <div key={index}>{renderContent(node, streaming)}</div>
       ))}
       {message.errorMessage && <RetryLine message={message} />}
-      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} hasText={nodes.length > 0} onRetry={onRetry} onRetract={onRetract} />}
+      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} provider={message.provider} hasText={nodes.length > 0} onRetry={onRetry} onRetract={onRetract} />}
       {ask && <AskCard slot={ask} />}
     </article>
   );
