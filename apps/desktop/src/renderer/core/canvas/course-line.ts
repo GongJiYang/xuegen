@@ -11,6 +11,10 @@ export type CourseLineMark = "done" | "partial" | "todo";
 export type CourseLineStatus = "next" | "done" | "all-done";
 
 export const courseLineStrings = {
+  label: "课程进度",
+  next: "下一节",
+  switchLesson: "换一节",
+  studyLesson: "学这节",
   partial: "学了一半",
   today: "今天",
   scheduled: (monthDay: string): string => `排在 ${monthDay}`,
@@ -21,6 +25,8 @@ export const courseLineStrings = {
   unlearnedGroup: "没学的",
   learnedGroup: "学过的",
   allDone: "这门课学完了",
+  loadFailed: "课程进度没读出来",
+  retry: "再试一次",
 } as const;
 
 export interface CourseLineLesson {

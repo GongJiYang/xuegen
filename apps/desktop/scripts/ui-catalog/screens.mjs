@@ -14,6 +14,8 @@ const TABLE = {
   "ask-intro.tsx": "课程会话对话区",
   "book-panel.tsx": "学习栏",
   "calendar-panel.tsx": "总控今日卡",
+  "canvas-course-line.tsx": "科目页",
+  "canvas-course-menu.tsx": "弹框",
   "canvas-edges.tsx": "上课画布",
   "canvas-link-tool.tsx": "上课画布",
   "canvas-node-tool.tsx": "上课画布",

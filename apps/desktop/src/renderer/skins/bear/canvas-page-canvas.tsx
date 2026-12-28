@@ -16,6 +16,7 @@ import { useCanvasPageCanvasSetup } from "./canvas-page-canvas-setup.js";
 import { CANVAS_PAGE_SCALE_MIN } from "../../core/lesson-canvas/viewport.js";
 import { useCanvasLinkDrag } from "./canvas-link-drag.js";
 import { useCanvasWheel } from "./canvas-view-hooks.js";
+import { useCanvasCourseLineOffset } from "./canvas-page-course-line-offset.js";
 
 
 export function CanvasPageCanvas({
@@ -28,6 +29,7 @@ export function CanvasPageCanvas({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  hasCourseLine = false,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -38,6 +40,7 @@ export function CanvasPageCanvas({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  hasCourseLine?: boolean | undefined;
 }): JSX.Element {
   const viewOnly = useViewMode("page");
   const toggleView = useCallback((): void => toggleViewMode("page"), []);
@@ -59,6 +62,7 @@ export function CanvasPageCanvas({
     zoomBy, resetZoom, fitAllNodes, material, learning, teach,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
   } = setup;
+  useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
   useViewModeShortcut("page", true, viewportRef);
 
   const { ask, createNoteFromQuote, pointer, onSlotClick, onFocus, onEditNote, expandStackTop, linkView, find } =
@@ -132,6 +136,7 @@ export function CanvasPageCanvas({
     <div
       className="bear-canvas"
       data-canvas-mode="page"
+      data-course-line={hasCourseLine ? "" : undefined}
       data-view-only={viewOnly ? "" : undefined}
       data-far={far ? "" : undefined}
       data-far-tiny={far && displayView.scale <= 0.2 ? "" : undefined}

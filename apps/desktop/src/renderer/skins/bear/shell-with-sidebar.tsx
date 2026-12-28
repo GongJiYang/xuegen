@@ -99,6 +99,10 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
     pickSession(file);
   }, [goPage, pickSession]);
   const canvas = useShellCanvas(canvases, page, goPage);
+  const onStudyLesson = (slug: string, id: string): void => {
+    props.panels.today.onStudyCourse(slug, id);
+    setPage("session");
+  };
   const nav = useMemo<ShellNav>(
     () => ({
       openSubject: (id, tab) => {
@@ -240,7 +244,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                       props.sessions.onOpenCourse(slug);
                       setPage("session");
                     }}
-                    onStudyLesson={(slug, id) => { props.panels.today.onStudyCourse(slug, id); setPage("session"); }}
+                    onStudyLesson={onStudyLesson}
                     agentReady={props.panels.today.agentReady}
                     onLectureNotes={(slug, text) => {
                       props.sessions.onCourseRequest?.(slug, text);
@@ -272,7 +276,9 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                 ) : page === "learning" ? (
                   <LearningPage />
                 ) : page === "canvas" ? (
-                  <CanvasPage {...canvas.page} sessionGroups={props.sessions.groups} onOpenSession={openSession} />
+                  <CanvasPage {...canvas.page}
+                    sessionGroups={props.sessions.groups} onOpenSession={openSession}
+                    onStudyCourse={onStudyLesson} agentReady={props.panels.today.agentReady} />
                 ) : view.todayActive ? (
                   props.planbook
                 ) : (

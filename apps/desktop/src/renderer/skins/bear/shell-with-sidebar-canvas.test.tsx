@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useContext, useEffect, type JSX } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +21,10 @@ import { learningStrings } from "../../core/learning/strings.js";
 import { subjectStrings } from "../../core/subject/strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { navStrings } from "../../core/nav/strings.js";
+import { courseLineStrings } from "../../core/canvas/course-line.js";
+import type { CourseToday } from "@shared/course-today.js";
+import type { SubjectOutline } from "@shared/subject-outline.js";
+import { todayKey } from "../../core/today.js";
 import { SAMPLE_PANELS } from "../../test-fixtures/panel-samples.js";
 import { SAMPLE_MODELS } from "../../test-fixtures/samples.js";
 import { useVaultReloadAll, VaultReloadProvider } from "../../core/board/reload-registry.js";
@@ -48,6 +52,8 @@ let trashSuffix: string;
 let restoreAs: string | null;
 let readErrors: Map<string, string>;
 let trashedDocs: Map<string, CanvasDoc>;
+let subjectOutline: SubjectOutline;
+let subjectToday: CourseToday[];
 
 function makeDoc(title = "画布", text = ""): CanvasDoc {
   const doc = emptyCanvasDoc({ title, subject: null, now: NOW });
@@ -109,11 +115,15 @@ beforeEach(() => {
   restoreAs = null;
   readErrors = new Map();
   trashedDocs = new Map();
+  subjectOutline = { subject: { id: "empty", title: "空" }, courses: [], concepts: [] };
+  subjectToday = [];
   window.localStorage.clear();
   clientMock.data.mockReset();
   clientMock.data.mockImplementation((request: Record<string, unknown>) => {
     const kind = request.kind as string;
     if (kind === "canvas.list") return Promise.resolve({ ok: true, data: listItems });
+    if (kind === "subject.outline") return Promise.resolve({ ok: true, data: subjectOutline });
+    if (kind === "course.today") return Promise.resolve({ ok: true, data: subjectToday });
     if (kind === "canvas.read") {
       const id = request.id as string;
       const error = readErrors.get(id);
@@ -571,6 +581,70 @@ describe("ShellWithSidebar 画布页", () => {
     expect(container.querySelector('.bear-side-canvas[data-key="sub-1"]')).toBeNull();
     expect(container.querySelector('.bear-side-canvas[data-key="orphan-1"]')).not.toBeNull();
     expect(container.querySelector('.bear-side-folder[data-key="subject:discrete-math"]')).not.toBeNull();
+  });
+
+  it("科目画布的下一节那一行接到 onStudyCourse，点了切到会话", async () => {
+    const today = todayKey();
+    subjectOutline = {
+      subject: { id: "discrete-math", title: "离散数学" },
+      courses: [
+        {
+          slug: "math",
+          title: "离散数学",
+          book: null,
+          lessons: [
+            { id: "D9", date: today, plannedDate: today, done: false, content: "Ch5 §5.4：强归纳与良序原理" },
+          ],
+          overview: null,
+          skips: [],
+        },
+      ],
+      concepts: [],
+    };
+    const current = {
+      id: "D9",
+      date: today,
+      plannedDate: today,
+      kind: "new" as const,
+      content: "Ch5 §5.4：强归纳与良序原理",
+      material: "书",
+      doneWhen: "能讲",
+      done: false,
+    };
+    subjectToday = [
+      {
+        slug: "math",
+        title: "离散数学",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: current,
+        nextLesson: current,
+        defaultLesson: current,
+        upcoming: null,
+        plannedToday: [],
+        overdue: [],
+      },
+    ];
+    const home = makeDoc("画布");
+    docs.set("home-1", { ...home, xuegen: { ...home.xuegen, subject: "discrete-math", home: true } });
+    listItems = [
+      { id: "home-1", title: "画布", subject: "discrete-math", created: NOW, updated: NOW, nodes: 0, home: true },
+    ];
+    window.localStorage.setItem("xuegen.nav.page", "canvas");
+    window.localStorage.setItem("xuegen.canvas.current", "home-1");
+    const onStudyCourse = vi.fn();
+    const base = props();
+    const panels = {
+      ...base.panels,
+      today: { ...base.panels.today, onStudyCourse, agentReady: true },
+    };
+    const { container } = render(<ShellWithSidebar {...props({ panels })} />);
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain("D9");
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.studyLesson }));
+    expect(onStudyCourse).toHaveBeenCalledTimes(1);
+    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
+    await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
   });
 
   it("科目清单还没读到时科目画布先不列", async () => {
