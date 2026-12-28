@@ -8,6 +8,7 @@
 
 - `environment.ts`：环境隔离与 `findRepoRoot()`（main 也 import 这一份，避免重复实现）；`stableRoot(home)` 把 `<home>/app` 指到当前安装根，让 Pi 写进系统提示的技能路径不随版本/安装位置变化。
 - `session.ts`：`createXuegenSession()`、模型列举与查找、`skillPaths()`、`readInstructions(home)`、`listCommands()`（按 `disabledSkills` 过滤 `/` 菜单）。Pi 的**值**导入必须保持动态（`applyXuegenEnvironment()` 之后）；顶层 `import type` 会被擦除，不违反该约束。
+- `start-gate.ts`：启动完成前收到的请求先排队，免得回一个空的「准备好了」。
 - `resume-session.ts`：解析 `XUEGEN_RESUME_SESSION`（校验格式、角色与会话目录，读完从环境里删掉）。`start-session.ts`：启动时按它打开原会话和角色，打不开或没有就退回最近的会话。
 - `role-skills.ts`：技能按角色加载的固定表（`ROLE_SKILLS`，总控 / 课程 / 领域 / 自由各一组；用户自装的技能不在此表、所有角色都加载），以及追加在 `instructions.md` 之后的一句角色说明 `rolePrompt(role)`。
 - `skill-paths.ts`：建会话时决定加载哪些技能目录。`readDisabledSkills(home)` 只读 `desktop.json` 的 `disabledSkills`（文件缺/坏按「没有关掉的」算）；`enabledSkillDirs(root, disabled, keep?)` 列出 `root` 下含 `SKILL.md`、没被关掉且通过 `keep` 角色过滤的子目录。**关掉的技能不加载**（12-01 定），不只是不出现在 `/` 菜单。

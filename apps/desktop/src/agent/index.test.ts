@@ -59,7 +59,7 @@ describe("agent entry: 密钥更新不重启就生效", () => {
     const tail = source.slice(source.indexOf('process.parentPort.on("message"'));
     const reloadCatchStart = tail.indexOf("host.reloadKeys(event.data.env).catch(");
     const handleStart = tail.indexOf("host.handle(event.data).catch(");
-    const startCatch = tail.indexOf("host.start().catch(");
+    const startCatch = tail.indexOf("host.start().then(gate.open).catch(");
     const uncaught = tail.indexOf('process.on("uncaughtException"');
     expect(reloadCatchStart).toBeGreaterThan(-1);
     expect(handleStart).toBeGreaterThan(reloadCatchStart);
@@ -74,6 +74,13 @@ describe("agent entry: 密钥更新不重启就生效", () => {
       expect(block).not.toContain('type: "fatal"');
     }
     expect(startBlock).toContain('type: "fatal"');
+  });
+
+  it("启动完成前的请求先排队，回「会话已打开」时只报自己打开的那个", () => {
+    const tail = source.slice(source.indexOf('process.parentPort.on("message"'));
+    expect(tail.indexOf("gate.run(")).toBeLessThan(tail.indexOf("host.handle("));
+    expect(classBody()).toContain("sessionFile: opened");
+    expect(restartBody()).toContain("return session.sessionFile ?? null");
   });
 
   it("setModel 委托给 model-control 的 applyModel", () => {

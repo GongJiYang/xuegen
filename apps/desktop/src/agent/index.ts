@@ -19,6 +19,7 @@ import { assertNever, sessionRoleOrFree } from "../shared/protocol.js";
 import { isSetKeysMessage, type SetKeysMessage } from "../shared/model-sources.js";
 import { createXuegenSession, listCommands } from "./session.js";
 import { startAgentSession } from "./start-session.js";
+import { createStartGate } from "./start-gate.js";
 import { applyKeyEnv, reloadModelRuntimes } from "./keys-env.js";
 import {
   applyModel,
@@ -197,7 +198,7 @@ class AgentHost {
       case "open-session": {
         // An absent role is not passed down: the guard then infers the role
         // from the session file's own hints (opening marker, remembered maps).
-        await this.restart(
+        const opened = await this.restart(
           message.sessionFile
             ? { continueRecent: false, sessionFile: message.sessionFile, role: message.role }
             : { continueRecent: false, role: message.role },
@@ -205,7 +206,7 @@ class AgentHost {
         this.post({
           type: "session-opened",
           requestId: message.requestId,
-          sessionFile: this.pool.active?.session.sessionFile ?? null,
+          sessionFile: opened,
         });
         return;
       }
@@ -287,7 +288,7 @@ class AgentHost {
     continueRecent: boolean;
     sessionFile?: string;
     role?: SessionRole | undefined;
-  }): Promise<void> {
+  }): Promise<string | null> {
     const pooled =
       options.sessionFile === undefined ? undefined : this.pool.findByFile(options.sessionFile);
     if (pooled) {
@@ -295,7 +296,7 @@ class AgentHost {
       this.refreshHistory();
       this.broadcast();
       this.emitContextUsage();
-      return;
+      return pooled.session.sessionFile ?? null;
     }
 
     const { session, cwd, role } = await createXuegenSession({
@@ -311,6 +312,7 @@ class AgentHost {
     this.refreshHistory();
     this.broadcast();
     this.emitContextUsage();
+    return session.sessionFile ?? null;
   }
 
   dispose(): void {
@@ -319,20 +321,23 @@ class AgentHost {
 }
 
 const host = new AgentHost();
+const gate = createStartGate();
 
 process.parentPort.on("message", (event) => {
-  if (isSetKeysMessage(event.data)) {
-    void host.reloadKeys(event.data.env).catch((error) => {
+  gate.run(() => {
+    if (isSetKeysMessage(event.data)) {
+      void host.reloadKeys(event.data.env).catch((error) => {
+        post({ type: "error", error: error instanceof Error ? error.message : String(error) });
+      });
+      return;
+    }
+    void host.handle(event.data).catch((error) => {
       post({ type: "error", error: error instanceof Error ? error.message : String(error) });
     });
-    return;
-  }
-  void host.handle(event.data).catch((error) => {
-    post({ type: "error", error: error instanceof Error ? error.message : String(error) });
   });
 });
 
-host.start().catch((error) => {
+host.start().then(gate.open).catch((error) => {
   post({ type: "fatal", error: error instanceof Error ? error.message : String(error) });
 });
 
