@@ -33,6 +33,7 @@ export interface CanvasState {
   links: CanvasLink[];
 }
 
+export const LESSON_CANVAS_CUSTOM_TYPE = "xuegen.lesson-canvas";
 export const CANVAS_COLORS: readonly CanvasColor[] = ["1", "2", "3", "4", "5", "6"];
 export const CANVAS_NOTE_MAX = 2000;
 export const CANVAS_QUOTE_MAX = 600;

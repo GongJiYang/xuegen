@@ -1,5 +1,10 @@
 import { clip } from "./clip.js";
-import { canvasStateFrom, emptyCanvasState, type CanvasState } from "./lesson-canvas.js";
+import {
+  canvasStateFrom,
+  emptyCanvasState,
+  LESSON_CANVAS_CUSTOM_TYPE,
+  type CanvasState,
+} from "./lesson-canvas.js";
 
 export const LESSON_QUESTION_MAX = 300;
 export const LESSON_ANSWER_MAX = 1200;
@@ -192,7 +197,7 @@ export function canvasStateFromEntries(entries: readonly unknown[]): CanvasState
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index];
     if (!isRecord(entry)) continue;
-    if (entry.type !== "custom" || entry.customType !== "xuegen.lesson-canvas") continue;
+    if (entry.type !== "custom" || entry.customType !== LESSON_CANVAS_CUSTOM_TYPE) continue;
     const data = isRecord(entry.data) ? entry.data : null;
     return canvasStateFrom(data?.state);
   }

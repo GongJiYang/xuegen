@@ -16,7 +16,7 @@
 - `index.ts`：只剩进程通信与会话驱动；保存最新快照，收到 `init` 时完整重发；`list-commands` 返回 `/` 菜单条目；`ready`/`state` 带当前会话 `role`（总控 / 课程 / 自由）与 `sessionId`。会话由会话池（`pool.ts`）管：切会话不打断正在回答的会话，最多 4 个同时回答，只转发当前会话的事件，`busy-sessions` 报正在回答的会话文件。
 - `snapshot.ts`：纯函数 `sessionState()`，Pi 会话（可为 null）+ 外壳状态 → `SessionStatePayload`，不依赖 SDK 即可测。
 - `session-request.ts`：`withSessionId()`（给每条发出的消息盖章）与 `isStaleRequest()`（判断请求是否属于当前会话）。
-- `turn.ts`：`prompt` / `compact` / `abort` / `retract` 四条会话内请求的执行与错误上报；先做陈旧校验，不通过就回 `error`、不碰会话。
+- `turn.ts`：`prompt` / `compact` / `abort` / `retract` 四条会话内请求的执行与错误上报；先做陈旧校验，不通过就回 `error`、不碰会话；撤回时把画布摆放带到新分支。
 - `turn-deps.ts`：把 `index.ts` 的会话、传输与转写缓存组装成 `TurnDeps`，含撤回/停止后同步缓存与重发 `history` 的接线。
 - `exercise.ts`：答题栏的批改 / 提示 / 追问，一次单独的模型调用，不进会话。
 - `guard/`：工具层权限拦截（路线阶段 2，见 `guard/README.md`）。`session.ts` 把它注册为第一个 extension；角色由 `new-session`/`open-session` 消息带来，缺省或恢复的会话从转录文件开头的开课标记与 `desktop.json` 映射推断，推不出按 `free`。阶段 4a 起，被放行的 `bash` 调用还把命令改写成沙盒包装形式（`sandbox/`），被沙盒拦下的 stderr 经 `tool_result` 补回原因。

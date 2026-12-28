@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { emptyCanvasState, type CanvasState } from "../shared/lesson-canvas.js";
 import type { AgentToHostMessage, ChatMessage } from "../shared/protocol.js";
 import { AskedCardRecorder } from "./asked-card.js";
 import { STALE_REQUEST_ERROR, withSessionId } from "./session-request.js";
@@ -22,6 +23,10 @@ interface Harness {
     clearQueue: ReturnType<typeof vi.fn>;
     navigateTree: ReturnType<typeof vi.fn>;
     getUserMessagesForForking: ReturnType<typeof vi.fn>;
+    sessionManager: {
+      getBranch: ReturnType<typeof vi.fn>;
+      appendCustomEntry: ReturnType<typeof vi.fn>;
+    };
   };
   removed: ReturnType<typeof vi.fn>;
   asked: AskedCardRecorder;
@@ -36,6 +41,10 @@ function queuedIds(count: number): string[] {
 
 function harness(options: { sessionId?: string | null; isStreaming?: boolean } = {}): Harness {
   const sessionId = options.sessionId === undefined ? "S1" : options.sessionId;
+  const sessionManager = {
+    getBranch: vi.fn(() => [] as unknown[]),
+    appendCustomEntry: vi.fn(),
+  };
   const session = {
     sessionId: sessionId ?? "",
     isStreaming: options.isStreaming ?? false,
@@ -45,6 +54,7 @@ function harness(options: { sessionId?: string | null; isStreaming?: boolean } =
     clearQueue: vi.fn(() => ({ steering: [] as string[], followUp: [] as string[] })),
     navigateTree: vi.fn(async () => ({ editorText: "原文", cancelled: false })),
     getUserMessagesForForking: vi.fn(() => [{ entryId: "entry-1", text: "原文" }]),
+    sessionManager,
   };
   const posted: AgentToHostMessage[] = [];
   const appended: ChatMessage[] = [];
@@ -89,6 +99,11 @@ function eventsOfType<T extends AgentToHostMessage["type"]>(
     AgentToHostMessage,
     { type: T }
   >[];
+}
+
+function canvasEntry(color: "2"): unknown {
+  const state: CanvasState = { ...emptyCanvasState(), colors: { "card:1": color } };
+  return { type: "custom", customType: "xuegen.lesson-canvas", data: { state } };
 }
 
 describe("runSessionRequest: stale session ids", () => {
@@ -261,6 +276,38 @@ describe("runSessionRequest: retract returns the last question", () => {
     expect(eventsOfType(h.posted, "retracted")).toEqual([
       expect.objectContaining({ text: "原文" }),
     ]);
+  });
+
+  it("does not write a canvas entry when navigation is cancelled", async () => {
+    const h = harness();
+    h.session.sessionManager.getBranch
+      .mockReturnValueOnce([canvasEntry("2")])
+      .mockReturnValue([]);
+    h.session.navigateTree.mockResolvedValueOnce({ editorText: "原文", cancelled: true });
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.session.sessionManager.appendCustomEntry).not.toHaveBeenCalled();
+  });
+
+  it("keeps retracting and reports the text when restoring the canvas fails", async () => {
+    const h = harness();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    h.session.sessionManager.getBranch
+      .mockReturnValueOnce([canvasEntry("2")])
+      .mockReturnValue([]);
+    h.session.sessionManager.appendCustomEntry.mockImplementationOnce(() => {
+      throw new Error("disk full");
+    });
+    await runSessionRequest(h.deps, { type: "retract" });
+    expect(h.session.sessionManager.appendCustomEntry).toHaveBeenCalledWith("xuegen.lesson-canvas", {
+      state: { ...emptyCanvasState(), colors: { "card:1": "2" } },
+    });
+    expect(h.refreshed()).toBe(1);
+    expect(eventsOfType(h.posted, "retracted")).toEqual([
+      expect.objectContaining({ text: "原文" }),
+    ]);
+    expect(eventsOfType(h.posted, "error")).toEqual([]);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 
