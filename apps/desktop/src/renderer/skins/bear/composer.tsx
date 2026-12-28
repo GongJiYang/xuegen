@@ -12,7 +12,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEven
 import type { ComposerProps } from "../contract.js";
 import { strings } from "../../core/strings.js";
 import { isUnknownCommand } from "../../core/commands/commands.js";
-import { AskContext } from "../../core/chat/ask-context.js";
+import { AskContext, sessionKeyOf } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
 import { SlashMenu } from "./slash-menu.js";
 import { CompactDialog } from "./compact-dialog.js";
@@ -62,7 +62,7 @@ export function Composer({
   const foldEnabled = composerNote !== null;
   const waiting = askScope !== null && waitingAsk(askScope.messages) !== null;
   const forced = waiting || commandsOpen || Boolean(lessonError) || unknownCommand;
-  const resetKey = askScope?.sessionId ?? askScope?.messages[0]?.id ?? null;
+  const resetKey = sessionKeyOf(askScope);
   const hasText = value.trim().length > 0;
   const { rootRef, expanded, expand, fold, rememberSelection, clearSelection } = useComposerFold({
     enabled: foldEnabled,

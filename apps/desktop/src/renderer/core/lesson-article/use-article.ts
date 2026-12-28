@@ -1,7 +1,8 @@
+/* eslint-disable react-hooks/refs */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@shared/protocol.js";
 import { withActionMarker } from "../chat/action-marker.js";
-import { AskContext } from "../chat/ask-context.js";
+import { AskContext, sessionKeyOf } from "../chat/ask-context.js";
 import { waitingAsk } from "../chat/ask.js";
 import { usePublishAskedCardN } from "./asked-card.js";
 import { articleCards, articleView, nextCardN, type ArticleView } from "./cards.js";
@@ -49,15 +50,22 @@ export function useArticle(
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [prefetched, setPrefetched] = useState<number[]>([]);
   const [autoSendN, setAutoSendN] = useState<number | null>(null);
+  const [sentSeen, setSentSeen] = useState(false);
   const sentKey = useRef<string | null>(null);
+  const previousMessages = useRef(messages);
   const ask = useContext(AskContext);
-  const sessionKey = messages[0]?.id ?? null;
   const sessionId = ask?.sessionId ?? null;
+  const sessionKey = sessionKeyOf({ messages, sessionId });
   const checks = useCardChecks(sessionKey);
   const asks = useLessonAsks(sessionKey, sessionId);
   const reviews = useReviews(cards, sessionKey, sessionId, options?.review !== false);
   const stack = useStack(sessionKey);
   const [lastSessionKey, setLastSessionKey] = useState<string | null>(sessionKey);
+  const [awaitingMessages, setAwaitingMessages] = useState(false);
+  const messagesChanged = previousMessages.current !== messages;
+  useEffect(() => {
+    previousMessages.current = messages;
+  }, [messages]);
   const switched = lastSessionKey !== sessionKey;
 
   const view = useMemo(
@@ -70,20 +78,27 @@ export function useArticle(
 
   if (switched) {
     setLastSessionKey(sessionKey);
-    setCurrentN(cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null);
+    setCurrentN(
+      messagesChanged && cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null,
+    );
     setFocusN(null);
     setPending(false);
     setWantNext(false);
     setSentAt(null);
     setPrefetched([]);
     setAutoSendN(null);
+    setSentSeen(false);
+    setAwaitingMessages(!messagesChanged);
+  } else if (awaitingMessages && messagesChanged) {
+    setAwaitingMessages(false);
+    setCurrentN(cards.length > 0 ? (cards[cards.length - 1]?.card.n ?? null) : null);
   }
 
-  if (!switched && cards.length > 0 && currentN === null) {
+  if (!switched && !awaitingMessages && cards.length > 0 && currentN === null) {
     setCurrentN(cards[cards.length - 1]?.card.n ?? null);
   }
 
-  if (!switched && pending && currentCardN !== null) {
+  if (!switched && !awaitingMessages && pending && currentCardN !== null) {
     const nextEntry = cards.find((entry) => entry.card.n > currentCardN);
     if (nextEntry !== undefined) {
       if (wantNext) {
@@ -94,12 +109,22 @@ export function useArticle(
       setPending(false);
       setSentAt(null);
       setAutoSendN(null);
+      setSentSeen(false);
     } else if (sentAt !== null) {
       if (messages.length > sentAt + 1 && lastMessage?.role === "assistant" && !lastMessage.streaming) {
         setPending(false);
         setWantNext(false);
         setSentAt(null);
         setAutoSendN(null);
+        setSentSeen(false);
+      } else if (messages.length > sentAt) {
+        if (!sentSeen) setSentSeen(true);
+      } else if (sentSeen) {
+        setPending(false);
+        setWantNext(false);
+        setSentAt(null);
+        setAutoSendN(null);
+        setSentSeen(false);
       }
     }
   }
@@ -114,7 +139,9 @@ export function useArticle(
     !asking &&
     !busy &&
     layout.ending === null &&
+    layout.failure === null &&
     !switched &&
+    !awaitingMessages &&
     view !== null &&
     ask !== null &&
     view.ahead === 0 &&
@@ -129,6 +156,7 @@ export function useArticle(
       previous.includes(currentCardN) ? previous : [...previous, currentCardN],
     );
     setAutoSendN(currentCardN);
+    setSentSeen(false);
   }
 
   const requestKey = autoSendN === null ? null : `${sessionKey ?? ""}:${autoSendN}`;
@@ -157,8 +185,14 @@ export function useArticle(
     setWantNext(true);
     setSentAt(messages.length);
     setAutoSendN(null);
+    setSentSeen(false);
+    setPrefetched((previous) =>
+      currentCardN !== null && !previous.includes(currentCardN)
+        ? [...previous, currentCardN]
+        : previous,
+    );
     ask.send(nextMessage(checks));
-  }, [ask, asking, checks, messages.length, pending, view]);
+  }, [ask, asking, checks, currentCardN, messages.length, pending, view]);
 
   const show = useCallback(
     (n: number): void => {

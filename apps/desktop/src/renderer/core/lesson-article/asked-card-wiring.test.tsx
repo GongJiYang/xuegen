@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
-import type { ChatMessage, HostToAgentMessage } from "@shared/protocol.js";
+import type { AgentToHostMessage, ChatMessage, HostToAgentMessage } from "@shared/protocol.js";
 import { AskContext, type AskScopeValue } from "../chat/ask-context.js";
 import { useChat } from "../chat/useChat.js";
 import { withActionMarker } from "../chat/action-marker.js";
@@ -100,5 +100,81 @@ describe("useArticle publishes the viewed section for useChat", () => {
     rerender(<Harness messages={[]} />);
     act(() => controller?.send("为什么？"));
     expect(prompts(send).at(-1)).not.toHaveProperty("cardN");
+  });
+});
+
+function PrefetchProbe({ messages }: { messages: ChatMessage[] }) {
+  useArticle(messages, { prefetch: true, review: false });
+  return null;
+}
+
+function PrefetchHarness() {
+  const chat = useChat();
+  useEffect(() => {
+    controller = chat;
+  });
+  const ask = useMemo<AskScopeValue>(
+    () => ({
+      messages: chat.messages,
+      answer: vi.fn(),
+      send: chat.send,
+      sessionId: chat.sessionId,
+      streaming: chat.streaming,
+    }),
+    [chat.messages, chat.sessionId, chat.send, chat.streaming],
+  );
+  return (
+    <AskContext.Provider value={ask}>
+      <PrefetchProbe messages={chat.messages} />
+    </AskContext.Provider>
+  );
+}
+
+describe("提问失败后重试又失败不自动预写下一张 (#647)", () => {
+  it("历史重建两次，发出去的只有用户的重试，没有下一张", () => {
+    const send = vi.spyOn(client, "send").mockImplementation(() => undefined);
+    let listener: ((event: AgentToHostMessage) => void) | null = null;
+    vi.spyOn(client, "subscribe").mockImplementation((next) => {
+      listener = next;
+      return () => {
+        listener = null;
+      };
+    });
+    render(<PrefetchHarness />);
+    const emit = (event: AgentToHostMessage): void => {
+      act(() => {
+        listener?.(event);
+      });
+    };
+    emit({
+      type: "state",
+      state: {
+        cwd: "/tmp",
+        model: null,
+        sessionFile: null,
+        sessionId: "S1",
+        streaming: false,
+        queuedFollowUps: 0,
+        thinkingLevel: null,
+        thinkingLevels: [],
+        role: { kind: "free" },
+      },
+    });
+    const failed = (prefix: string): ChatMessage[] => [
+      { id: `${prefix}-a1`, role: "assistant", markdown: "", streaming: false, toolCalls: messagesOf([1])[0]!.toolCalls },
+      { id: `${prefix}-u1`, role: "user", markdown: "为什么？", streaming: false, toolCalls: [], askedCardN: 1 },
+      { id: `${prefix}-e1`, role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+    ];
+    emit({ type: "history", messages: failed("h1") });
+    expect(prompts(send)).toHaveLength(0);
+    act(() => controller?.retry());
+    expect(prompts(send)).toHaveLength(1);
+    emit({ type: "history", messages: failed("h2") });
+    expect(prompts(send)).toHaveLength(1);
+    act(() => controller?.retry());
+    expect(prompts(send)).toHaveLength(2);
+    emit({ type: "history", messages: failed("h3") });
+    expect(prompts(send)).toHaveLength(2);
+    for (const message of prompts(send)) expect(message.text).toBe("为什么？");
   });
 });

@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type JSX } from "reac
 import { ArticleContext } from "../../core/lesson-article/article-context.js";
 import { useCourseSlug } from "../../core/lesson-article/course-context.js";
 import type { ArticleState } from "../../core/lesson-article/use-article.js";
-import { AskContext } from "../../core/chat/ask-context.js";
+import { AskContext, sessionKeyOf } from "../../core/chat/ask-context.js";
 import { waitingAsk } from "../../core/chat/ask.js";
 import { cardNodeId } from "../../core/lesson-canvas/graph.js";
 import { CanvasOutline, useOutlineOpen } from "./canvas-outline.js";
@@ -51,7 +51,7 @@ export function CanvasView({
 }): JSX.Element | null {
   const ask = useContext(AskContext);
   const course = useCourseSlug();
-  const sessionKey = ask?.messages[0]?.id ?? null;
+  const sessionKey = sessionKeyOf(ask);
   const sessionId = ask?.sessionId ?? null;
   const store = useCanvasState(sessionKey, true, sessionId);
   const live = useLiveView({ x: 0, y: 0, scale: 1 });
@@ -71,9 +71,7 @@ export function CanvasView({
   });
   const firstCard = article.view?.cards[0];
   const lessonKey =
-    sessionId ??
-    sessionKey ??
-    (firstCard === undefined ? null : `${firstCard.messageId}:${firstCard.toolCallId}`);
+    sessionKey ?? (firstCard === undefined ? null : `${firstCard.messageId}:${firstCard.toolCallId}`);
   useEffect(() => {
     closeOutline();
   }, [lessonKey, closeOutline]);

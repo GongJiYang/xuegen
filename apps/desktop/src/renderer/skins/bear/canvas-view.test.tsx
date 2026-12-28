@@ -36,6 +36,7 @@ const h = vi.hoisted(() => ({
   nodeRendersById: {} as Record<string, number>,
   version: 0,
   listeners: new Set<() => void>(),
+  storeArgs: null as { sessionKey: string | null; enabled: boolean; sessionId: string | null } | null,
 }));
 
 vi.mock("../../core/lesson-canvas/use-canvas-state.js", async () => {
@@ -48,8 +49,9 @@ vi.mock("../../core/lesson-canvas/use-canvas-state.js", async () => {
   };
   const snapshot = () => h.version;
   return {
-    useCanvasState: () => {
+    useCanvasState: (sessionKey: string | null, enabled: boolean, sessionId: string | null) => {
       React.useSyncExternalStore(subscribe, snapshot);
+      h.storeArgs = { sessionKey, enabled, sessionId };
       return {
         state: h.state,
         ready: true,
@@ -3101,5 +3103,26 @@ describe("CanvasView 回答时按 Esc 撤回 (#647)", () => {
     area.focus();
     fireEvent.keyDown(area, { key: "Escape" });
     expect(onRetract).not.toHaveBeenCalled();
+  });
+});
+
+describe("CanvasView 会话键先看会话编号 (#647)", () => {
+  it("同一会话编号下消息编号换新时键不变；没有编号时按第一条消息编号", () => {
+    const storeKey = (): string | null =>
+      (h.storeArgs as { sessionKey: string | null } | null)?.sessionKey ?? null;
+    const askView = (messages: ChatMessage[], sessionId: string | null) => (
+      <AskContext.Provider value={{ messages, answer: vi.fn(), send: vi.fn(), sessionId }}>
+        <CanvasView article={articleOf([1], 1)} renderMessage={() => null} />
+      </AskContext.Provider>
+    );
+    const first = messagesOf(cardView(1));
+    const { rerender } = render(askView(first, "S1"));
+    expect(storeKey()).toBe("S1");
+    rerender(askView(first.map((message) => ({ ...message, id: "a1-rebuilt" })), "S1"));
+    expect(storeKey()).toBe("S1");
+    rerender(askView(first, null));
+    expect(storeKey()).toBe(first[0]?.id ?? null);
+    rerender(askView(first.map((message) => ({ ...message, id: "a1-next" })), null));
+    expect(storeKey()).toBe("a1-next");
   });
 });
