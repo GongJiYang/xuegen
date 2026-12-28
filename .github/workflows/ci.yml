@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm test
@@ -19,10 +19,6 @@ jobs:
 
   desktop:
     runs-on: ubuntu-latest
-    # The build bundles renderer/main/preload and never launches Electron, so the
-    # binary download is unnecessary CI weight.
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     defaults:
       run:
         working-directory: apps/desktop
@@ -32,7 +28,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
@@ -52,7 +48,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: |
             docs/wiki/package-lock.json

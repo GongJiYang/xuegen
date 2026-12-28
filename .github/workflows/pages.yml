@@ -33,7 +33,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       # 看板：understand-anything 2.9.8 的演示模式（静态、无密钥）。
       # 提交钉死，升级看板要同时改这里和本机插件版本。
