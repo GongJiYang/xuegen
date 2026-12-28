@@ -22,6 +22,7 @@ const BACK_RE = /^Back:\s*/;
 // 页头关键字：`TARGET DECK` / `FILE TAGS` 的取值不能是这些行本身。
 const CONTROL_LINES = new Set(["TARGET DECK", "FILE TAGS", "START", "END"]);
 const DEFAULT_URL = "http://127.0.0.1:8765";
+const LOCAL_ANKI_URL = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 const ANKI_TIMEOUT_MS = 10_000;
 // 牌组以此前缀开头时，把它们设到预设「书房」上（该预设挂在同名牌组下）。
 const STUDY_PREFIX = "书房::";
@@ -30,6 +31,20 @@ const STUDY_PRESET_DECK = "书房";
 function fail(message) {
   process.stderr.write(`anki-sync: ${message}\n`);
   process.exit(1);
+}
+
+export function resolveAnkiUrl(urlOption, env) {
+  const override = env.XUEGEN_ANKI_URL;
+  if (override === undefined || override === "") {
+    return typeof urlOption === "string" ? urlOption : DEFAULT_URL;
+  }
+  if (!LOCAL_ANKI_URL.test(override)) {
+    throw new Error("XUEGEN_ANKI_URL 不是本机地址（要写成 http://127.0.0.1:<端口>），没有同步");
+  }
+  if (typeof urlOption === "string" && urlOption !== override) {
+    throw new Error("已设 XUEGEN_ANKI_URL，--url 不能指向别的地址，没有同步");
+  }
+  return override;
 }
 
 function parseArgs(argv) {
@@ -410,7 +425,7 @@ async function setupStudyPreset(url, decks) {
 }
 
 async function commandPush(vault, options) {
-  const url = typeof options.url === "string" ? options.url : DEFAULT_URL;
+  const url = resolveAnkiUrl(options.url, process.env);
   const dryRun = options["dry-run"] === true;
 
   const files = await walkMarkdown(join(knowledgeDir(vault), "flashcards"));
@@ -677,6 +692,7 @@ function usage() {
     "      块缺 END（下一个 START 前或文件末尾没 END）不进 Anki，列进 failed（错误为「缺少 END」）。",
     "      写回 ID 的卡片页各记一笔 jj（库是 jj 仓库时），失败不阻断。",
     "--dry-run 只列出要同步的卡，不连 Anki、不写文件。",
+    "设了 XUEGEN_ANKI_URL（仅本机 http://127.0.0.1:<端口> 或 http://localhost:<端口>）就只连它，--url 指向别处或地址不合法会报错退出。",
   ].join("\n");
 }
 

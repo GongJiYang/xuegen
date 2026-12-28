@@ -12,7 +12,7 @@ import { assertNever } from "../../shared/protocol.js";
 import { readSettings } from "../settings.js";
 import { runScript, withToday } from "./scripts.js";
 import { readVaultRoot } from "./vault.js";
-import { ankiUrlOverride, fetchAnkiStatus } from "./anki.js";
+import { fetchAnkiStatus } from "./anki.js";
 import { skillsRequest } from "./handler-skills.js";
 import { bookPageText } from "./book-page.js";
 import { listReadingSources } from "./sources.js";
@@ -143,11 +143,7 @@ async function handleScriptRequest(request: ScriptRequest): Promise<DataResponse
     case "course.afterDone":
       return courseAfterDone(vault.vault, own);
     case "cards.sync": {
-      // 直连 AnkiConnect 把未同步卡片写进 Anki 并回填 <!--ID:-->；dryRun 只扫描。
-      // 测试窗口设 XUEGEN_ANKI_URL 时把脚本指向假 AnkiConnect；不设时参数不变。
       const args = ["push", vault.vault, "--json"];
-      const ankiUrl = ankiUrlOverride();
-      if (ankiUrl !== null) args.push("--url", ankiUrl);
       if (own.dryRun) args.push("--dry-run");
       return runScript("wiki-save/anki-sync.mjs", args, { timeoutMs: CARDS_SYNC_TIMEOUT_MS });
     }
