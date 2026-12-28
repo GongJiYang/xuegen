@@ -60,6 +60,7 @@ function fakeController(overrides: Partial<ChatController> = {}) {
     openedHistory: () => [],
     sendCommand: vi.fn(),
     setPreface: vi.fn(),
+    disabled: false,
     openSession: vi.fn((file: string | null) => Promise.resolve(file ?? "/sessions/new.jsonl")),
     // The guard passes the switch straight through unless a test replaces it.
     guardSwitch: vi.fn((run: () => void) => run()),
@@ -181,6 +182,20 @@ describe("useControlSession — sendInControl", () => {
     act(() => captured?.sendInControl("x"));
     expect(controller.sendCommand).toHaveBeenCalledWith("x");
     expect(controller.openSession).not.toHaveBeenCalled();
+  });
+
+  it("does not switch sessions when sending is disabled", async () => {
+    const settings: DesktopSettings = {
+      ...DEFAULT_DESKTOP_SETTINGS,
+      controlSessions: { C1: "/sessions/c1.jsonl" },
+    };
+    const controller = fakeController({ sessionFile: "/sessions/course.jsonl", disabled: true });
+    render(<Harness controller={controller} settings={settings} cycleId="C1" ready={false} />);
+    await act(async () => {
+      captured?.sendInControl("x");
+    });
+    expect(controller.openSession).not.toHaveBeenCalled();
+    expect(controller.sendCommand).not.toHaveBeenCalled();
   });
 
   it("opens the 总控 session first when another session is open", async () => {

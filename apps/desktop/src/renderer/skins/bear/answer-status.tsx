@@ -7,6 +7,7 @@ export interface AnswerStatusProps {
   onRetry(): void;
   onRetract?: (() => void) | undefined;
   provider?: string | undefined;
+  disabled?: boolean | undefined;
 }
 
 export function AnswerStatus({
@@ -15,6 +16,7 @@ export function AnswerStatus({
   onRetry,
   onRetract,
   provider,
+  disabled,
 }: AnswerStatusProps): JSX.Element {
   return (
     <ModelErrorStatus
@@ -23,6 +25,7 @@ export function AnswerStatus({
       onRetry={onRetry}
       onRetract={onRetract}
       provider={provider}
+      disabled={disabled}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { keysStrings } from "../../core/keys/strings.js";
 
 export interface KeysWebRowProps {
@@ -10,23 +10,12 @@ export interface KeysWebRowProps {
   fill: string;
   onSave: (apiKey: string) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
-  focusRequest?: number | undefined;
   dataKeys?: string | undefined;
 }
 
 export function KeysWebRow(props: KeysWebRowProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
-  const rowRef = useRef<HTMLLIElement | null>(null);
-
-  useEffect(() => {
-    if ((props.focusRequest ?? 0) <= 0) return;
-    const row = rowRef.current;
-    if (row === null) return;
-    if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
-    const button = row.querySelector("button");
-    if (button instanceof HTMLElement) button.focus();
-  }, [props.focusRequest]);
 
   const close = (): void => {
     setOpen(false);
@@ -41,7 +30,7 @@ export function KeysWebRow(props: KeysWebRowProps): ReactElement {
   };
 
   return (
-    <li className="bear-keys-row" ref={rowRef} data-keys-row={props.dataKeys}>
+    <li className="bear-keys-row" data-keys-row={props.dataKeys}>
       <div className="bear-keys-name">
         {props.name}
         <i className="bear-keys-tag">{props.tag}</i>

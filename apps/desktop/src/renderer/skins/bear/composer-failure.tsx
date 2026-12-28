@@ -30,9 +30,11 @@ export function CanvasFailurePublisher({
 export function CanvasFailureNotice({
   onRetry,
   onRetract,
+  disabled,
 }: {
   onRetry?: (() => void) | undefined;
   onRetract?: (() => void) | undefined;
+  disabled?: boolean | undefined;
 }): ReactElement | null {
   const info = useComposerFailure();
   if (info === null) return null;
@@ -76,6 +78,7 @@ export function CanvasFailureNotice({
         text={text}
         title={question}
         detailPrefix={info.partial}
+        disabled={disabled}
       />
     </div>
   );

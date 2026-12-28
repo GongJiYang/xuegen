@@ -168,6 +168,17 @@ describe("上课画布出错提示", () => {
     expect(await screen.findByText("和模型的连接断了")).toBeTruthy();
   });
 
+  it("Connection error. 写成和来源的连接断了", async () => {
+    const failure = failed("Connection error.", { provider: "deepseek" });
+    render(
+      <Scene
+        layout={layoutOf(failure)}
+        messages={[cardMessage(), user(withActionMarker("收课", "close")), failure]}
+      />,
+    );
+    expect(await screen.findByText("和「DeepSeek 官方」的连接断了")).toBeTruthy();
+  });
+
   it("手动停止内容和原来一样，放在同一个位置", async () => {
     const failure = failed("Request was aborted");
     render(<Scene layout={layoutOf(failure)} messages={[cardMessage(), user("为什么？"), failure]} />);

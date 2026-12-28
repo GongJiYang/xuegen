@@ -14,6 +14,7 @@ import { Thread } from "./slots.js";
 import { Composer } from "./composer.js";
 import { ComposerModelContext } from "./composer-model.js";
 import { ShellNavContext } from "./tiles-context.js";
+import type { KeysTarget } from "./use-keys-focus.js";
 
 afterEach(() => {
   cleanup();
@@ -109,7 +110,7 @@ interface BearWindowProps {
   notices?: ShellProps["notices"];
   onDismissNotice?: (index: number) => void;
   onSend?: (text: string) => void;
-  openKeys?: (sourceId?: string) => void;
+  openKeys?: (target?: KeysTarget) => void;
   requestMenu?: () => void;
 }
 
@@ -253,6 +254,7 @@ describe("Bear 窗口里问不了时的提示", () => {
     const first = render(<BearWindow state={noModels} openKeys={openKeys} />);
     await userEvent.click(screen.getByRole("button", { name: "去填密钥" }));
     expect(openKeys).toHaveBeenCalledTimes(1);
+    expect(openKeys).toHaveBeenCalledWith({ kind: "models" });
     first.unmount();
     render(<BearWindow state={chatState({ swapped: true })} requestMenu={requestMenu} />);
     await userEvent.click(screen.getByRole("button", { name: "换个模型" }));

@@ -28,6 +28,21 @@ describe("Bear CourseIntroCard start button", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("disables the start button when disabled and enables it again", () => {
+    const run = vi.fn();
+    const { rerender } = render(
+      <CourseIntroCard card={CARD} start={{ label: "开始上课", run, disabled: true }} />,
+    );
+    const button = screen.getByRole("button", { name: "开始上课" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(run).not.toHaveBeenCalled();
+    rerender(<CourseIntroCard card={CARD} start={{ label: "开始上课", run, disabled: false }} />);
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("shows no start button without a staged preface", () => {
     render(<CourseIntroCard card={CARD} start={null} />);
     expect(screen.queryByRole("button")).toBeNull();

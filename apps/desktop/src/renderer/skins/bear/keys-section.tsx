@@ -10,7 +10,7 @@ import {
   KeysFocusContext,
   KeysFocusHandledContext,
   KeysFocusMarkHandledContext,
-  KeysFocusSourceContext,
+  KeysFocusTargetContext,
 } from "./tiles-context.js";
 
 export function KeysSection(): ReactElement {
@@ -21,24 +21,45 @@ export function KeysSection(): ReactElement {
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
   const [migrateHidden, setMigrateHidden] = useState(false);
   const keysFocus = useContext(KeysFocusContext);
-  const keysFocusSource = useContext(KeysFocusSourceContext);
+  const keysFocusTarget = useContext(KeysFocusTargetContext);
   const keysFocusHandled = useContext(KeysFocusHandledContext);
   const markKeysFocusHandled = useContext(KeysFocusMarkHandledContext);
   const sectionRef = useRef<HTMLElement | null>(null);
   const handledFocusRef = useRef<number | null>(null);
-  const sourceTargetFound =
-    keysFocusSource !== null && overview?.sources.some((row) => row.id === keysFocusSource) === true;
   useEffect(() => {
-    if (keysFocus <= 0 || keysFocusSource === null || overview === null) return;
+    if (keysFocus <= 0 || keysFocusTarget === null || overview === null) return;
     if (keysFocusHandled || handledFocusRef.current === keysFocus) return;
-    const rows = sectionRef.current?.querySelectorAll<HTMLElement>("[data-keys-row]") ?? [];
-    const row = [...rows].find((element) => element.getAttribute("data-keys-row") === keysFocusSource);
-    if (!row) return;
-    if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
-    row.querySelector<HTMLElement>('[data-keys-action="edit"]')?.focus();
+    const section = sectionRef.current;
+    if (section === null) return;
+    const rows = [...section.querySelectorAll<HTMLElement>("[data-keys-row]")];
+    const scrollTo = (element: HTMLElement, block: ScrollLogicalPosition): void => {
+      if (typeof element.scrollIntoView === "function") element.scrollIntoView({ block });
+    };
+    const focusModels = (): void => {
+      scrollTo(section, "start");
+      const add = section.querySelector<HTMLButtonElement>("button.bear-keys-add");
+      if (add !== null && !add.disabled) add.focus();
+    };
+    if (keysFocusTarget.kind === "models") {
+      focusModels();
+    } else if (keysFocusTarget.kind === "exa") {
+      const row = rows.find((element) => element.getAttribute("data-keys-row") === "exa");
+      if (row === undefined) return;
+      scrollTo(row, "center");
+      const button = row.querySelector("button");
+      if (button instanceof HTMLElement) button.focus();
+    } else {
+      const row = rows.find((element) => element.getAttribute("data-keys-row") === keysFocusTarget.id);
+      if (row === undefined) {
+        focusModels();
+      } else {
+        scrollTo(row, "center");
+        row.querySelector<HTMLElement>('[data-keys-action="edit"]')?.focus();
+      }
+    }
     handledFocusRef.current = keysFocus;
     markKeysFocusHandled(keysFocus);
-  }, [keysFocus, keysFocusSource, overview, keysFocusHandled, markKeysFocusHandled]);
+  }, [keysFocus, keysFocusTarget, overview, keysFocusHandled, markKeysFocusHandled]);
 
   const onSave = async (draft: SourceDraft, probe: ProbeResult | null): Promise<boolean> => {
     const test = probe !== null && probe.state !== "untested" ? probe : undefined;
@@ -218,7 +239,6 @@ export function KeysSection(): ReactElement {
               fill={keysStrings.exaFill}
               onSave={(value) => setExa(value)}
               onRemove={() => setExa(null)}
-              focusRequest={sourceTargetFound ? 0 : keysFocus}
               dataKeys="exa"
             />
             <li className="bear-keys-row">

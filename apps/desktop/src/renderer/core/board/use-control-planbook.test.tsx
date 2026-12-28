@@ -175,6 +175,7 @@ function input(overrides: Partial<ControlPlanbookInput> = {}): ControlPlanbookIn
     },
     controller: {
       streaming: false,
+      disabled: false,
       messages: [],
       systemNotes: [],
       send: vi.fn(),
@@ -646,5 +647,30 @@ describe("useControlPlanbook — 学习设定 weekly", () => {
     const hook = render(input({ learning: { weekly: false } }));
     await settle();
     expect(hook.current().panelProps.week?.weekly).toBe(false);
+  });
+});
+
+describe("useControlPlanbook — disabled", () => {
+  beforeEach(() => {
+    setTodayOverride(TODAY);
+    mockClient();
+  });
+  afterEach(() => {
+    setTodayOverride(null);
+    clientMock.data.mockReset();
+  });
+
+  it("controller.disabled 时今日卡和面板都 busy", async () => {
+    const controller = {
+      streaming: false,
+      disabled: true,
+      messages: [],
+      systemNotes: [],
+      send: vi.fn(),
+    } as unknown as ControlPlanbookInput["controller"];
+    const hook = render(input({ controller }));
+    await settle();
+    expect(hook.current().card?.busy).toBe(true);
+    expect(hook.current().panelProps.busy).toBe(true);
   });
 });

@@ -77,6 +77,7 @@ function input(overrides: Partial<ControlCardInput> = {}): ControlCardInput {
       reload: vi.fn(),
     },
     streaming: false,
+    disabled: false,
     onStudy: vi.fn(),
     courses: resource([]),
     onVerify: vi.fn(),
@@ -681,5 +682,17 @@ describe("useControlCard 陪读行", () => {
     act(() => captured?.onAction({ ...row, action: side.action }));
     expect(onAccompany).toHaveBeenCalledTimes(1);
     expect(onAccompany.mock.calls[0]?.[1]).toEqual({ slug: "epp", short: "Epp" });
+  });
+});
+
+describe("useControlCard — disabled", () => {
+  it("is busy while sending is disabled and ready again after", async () => {
+    const base = input({ disabled: true });
+    const view = render(<Harness props={base} />);
+    await act(async () => {});
+    expect(captured?.busy).toBe(true);
+    view.rerender(<Harness props={{ ...base, disabled: false }} />);
+    await act(async () => {});
+    expect(captured?.busy).toBe(false);
   });
 });

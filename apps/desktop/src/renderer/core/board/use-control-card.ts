@@ -41,6 +41,7 @@ export interface ControlCardInput {
   courses: BoardResource<CourseSummary[]>;
   /** `controller.streaming`: an answer disables every button. */
   streaming: boolean;
+  disabled?: boolean;
   /** The 今天 window's own handlers. */
   onStudy(slug: string, lesson?: string): void;
   onVerify(slug: string): void;
@@ -281,7 +282,7 @@ export function useControlCard(input: ControlCardInput): Omit<ControlCardProps, 
     lessonMenu,
     onAction,
     onAskBrief: input.onAskBrief,
-    busy: input.streaming || writing || saving,
+    busy: input.streaming || input.disabled === true || writing || saving,
     error,
     extract,
   };

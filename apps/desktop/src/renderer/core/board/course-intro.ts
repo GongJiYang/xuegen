@@ -28,7 +28,7 @@ export interface CourseIntroState {
   card: CourseIntro;
   beforeIndex: number;
   /** The main button shown while an opening preface is staged, or null. */
-  start?: { label: string; run: () => void } | null;
+  start?: { label: string; run: () => void; disabled?: boolean } | null;
 }
 
 /** The three copy lines both skins render, so the fallbacks live in one place. */

@@ -73,7 +73,7 @@ export function Composer({
     waiting,
     fieldRef,
   });
-  const notice = useComposerNotice(foldEnabled, foldEnabled && !expanded, expand, onRetry, onRetract);
+  const notice = useComposerNotice(foldEnabled, foldEnabled && !expanded, expand, onRetry, onRetract, disabled);
 
   // Focus the field whenever core asks (「我来回答」 on an 「检查理解」 box). The
   // counter changes on every request, so a repeat request still focuses.

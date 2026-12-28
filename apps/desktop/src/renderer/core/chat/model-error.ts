@@ -35,7 +35,7 @@ function isBalance(text: string): boolean {
 }
 
 function isNetwork(text: string): boolean {
-  return /ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ECONNABORTED|EPIPE|terminated|premature close|other side closed|fetch failed|network|socket hang up|timed? out/i.test(
+  return /ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ECONNABORTED|EPIPE|terminated|premature close|other side closed|fetch failed|network|socket hang up|timed? out|connection[\s_-]*(?:error|closed|refused|reset|timeout)/i.test(
     text,
   );
 }

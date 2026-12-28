@@ -14,6 +14,7 @@ import { ComposerModelContext, type ComposerModel } from "./composer-model.js";
 import { ShellNavContext } from "./tiles-context.js";
 import { MODEL_ERROR_SUMMARIES } from "../../core/chat/model-error.js";
 import { strings } from "../../core/strings.js";
+import { AskDisabledContext } from "../../core/lesson-canvas/ask-availability.js";
 
 afterEach(cleanup);
 
@@ -160,7 +161,13 @@ describe("AnswerStatus", () => {
   it("calls openKeys with the provider id from 去改密钥", () => {
     const { openKeys } = renderWithContexts("401 invalid x-api-key", "deepseek");
     fireEvent.click(screen.getByRole("button", { name: strings.chat.fixKeys }));
-    expect(openKeys).toHaveBeenCalledWith("deepseek");
+    expect(openKeys).toHaveBeenCalledWith({ kind: "source", id: "deepseek" });
+  });
+
+  it("calls openKeys for the models section when 去改密钥 has no provider", () => {
+    const { openKeys } = renderWithContexts("401 invalid x-api-key");
+    fireEvent.click(screen.getByRole("button", { name: strings.chat.fixKeys }));
+    expect(openKeys).toHaveBeenCalledWith({ kind: "models" });
   });
 
   it("opens the model menu from 换个模型", () => {
@@ -195,6 +202,38 @@ describe("AnswerStatus", () => {
     const { container } = render(<AnswerStatus raw="ECONNABORTED" hasText onRetry={vi.fn()} />);
     const root = container.querySelector(".bear-answer-status") as HTMLElement;
     expect(root.getAttribute("data-kind")).toBe("error");
+  });
+
+  it("treats Connection error. as a dropped connection with the source name", () => {
+    renderWithContexts("Connection error.", "deepseek");
+    expect(screen.getByRole("alert").textContent).toContain("和「DeepSeek 官方」的连接断了");
+    expect(buttonNames()).toEqual([strings.chat.retry, strings.chat.errorDetail]);
+  });
+
+  it("greys 重试 and 重新回答 while disabled and enables them again", () => {
+    const onRetry = vi.fn();
+    const view = render(<AnswerStatus raw="401 invalid x-api-key" hasText onRetry={onRetry} disabled />);
+    const retry = screen.getByRole("button", { name: strings.chat.retry }) as HTMLButtonElement;
+    expect(retry.disabled).toBe(true);
+    fireEvent.click(retry);
+    expect(onRetry).not.toHaveBeenCalled();
+    view.rerender(<AnswerStatus raw="401 invalid x-api-key" hasText onRetry={onRetry} disabled={false} />);
+    expect(retry.disabled).toBe(false);
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    view.unmount();
+
+    const stopped = render(<AnswerStatus raw="Request was aborted" hasText onRetry={onRetry} disabled />);
+    const again = screen.getByRole("button", { name: strings.chat.answerAgain }) as HTMLButtonElement;
+    expect(again.disabled).toBe(true);
+    stopped.rerender(<AnswerStatus raw="Request was aborted" hasText onRetry={onRetry} disabled={false} />);
+    expect(again.disabled).toBe(false);
+  });
+
+  it("keeps Request was aborted as a manual stop", () => {
+    const { container } = render(<AnswerStatus raw="Request was aborted" hasText onRetry={vi.fn()} />);
+    const root = container.querySelector(".bear-answer-status") as HTMLElement;
+    expect(root.getAttribute("data-kind")).toBe("stopped");
   });
 });
 
@@ -236,6 +275,15 @@ describe("AssistantMessage status line", () => {
 
     fireEvent.click(screen.getByRole("button", { name: strings.chat.retract }));
     expect(onRetract).toHaveBeenCalledTimes(1);
+  });
+
+  it("greys retry from the thread's disabled context", () => {
+    render(
+      <AskDisabledContext.Provider value={true}>
+        <AssistantMessage {...retryProps()} />
+      </AskDisabledContext.Provider>,
+    );
+    expect((screen.getByRole("button", { name: strings.chat.answerAgain }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("shows the source name of a failed answer", async () => {

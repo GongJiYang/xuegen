@@ -15,6 +15,8 @@ import type { AgentToHostMessage, HostToAgentMessage, SessionStatePayload } from
 import { useChat } from "./useChat.js";
 import * as client from "../client.js";
 
+const MODEL = { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek V4" };
+
 let captured: ReturnType<typeof useChat> | null = null;
 
 function Harness() {
@@ -110,7 +112,7 @@ describe("useChat stamps requests with the session id", () => {
   it("sends a prompt with the id from `ready`", () => {
     const bridge = setUp();
     act(() => {
-      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [] } });
+      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [MODEL] } });
     });
     act(() => {
       bridge.controller().send("你好");
@@ -121,7 +123,7 @@ describe("useChat stamps requests with the session id", () => {
   it("sends a prompt with the id from a new `state`, without waiting for an effect", () => {
     const bridge = setUp();
     act(() => {
-      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [] } });
+      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [MODEL] } });
     });
     // Session switch: the snapshot names B, and a send in the same turn must
     // already target B, or the agent would treat it as a stale request.
@@ -135,7 +137,7 @@ describe("useChat stamps requests with the session id", () => {
   it("sends a command prompt with the current id", () => {
     const bridge = setUp();
     act(() => {
-      bridge.emit({ type: "state", state: stateWith("B") });
+      bridge.emit({ type: "ready", state: stateWith("B"), models: { models: [MODEL] } });
     });
     act(() => {
       bridge.controller().sendCommand("把这次学到的内容起草成卡片");
@@ -159,7 +161,7 @@ describe("useChat stamps requests with the session id", () => {
   it("sends the new id on the first prompt after an `open-session` switch", async () => {
     const bridge = setUp();
     act(() => {
-      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [] } });
+      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [MODEL] } });
     });
     let switched: Promise<string | null> = Promise.resolve(null);
     act(() => {
@@ -186,6 +188,7 @@ describe("useChat stamps requests with the session id", () => {
   it("stamps a retry with the id current at retry time, not at send time", () => {
     const bridge = setUp();
     act(() => {
+      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [MODEL] } });
       bridge.emit({
         type: "message-end",
         message: { id: "u1", role: "user", markdown: "你好", streaming: false, toolCalls: [] },
@@ -203,8 +206,11 @@ describe("useChat stamps requests with the session id", () => {
     expect(lastIdFor(bridge.sent, "prompt")).toBe("B");
   });
 
-  it("sends no id before any snapshot arrives: the agent then uses whatever is active", () => {
+  it("sends no id when the snapshot reports no session: the agent then uses whatever is active", () => {
     const bridge = setUp();
+    act(() => {
+      bridge.emit({ type: "ready", state: stateWith(null), models: { models: [MODEL] } });
+    });
     act(() => {
       bridge.controller().send("你好");
     });
@@ -214,7 +220,7 @@ describe("useChat stamps requests with the session id", () => {
   it("drops back to no id when a snapshot reports no session", () => {
     const bridge = setUp();
     act(() => {
-      bridge.emit({ type: "state", state: stateWith("A") });
+      bridge.emit({ type: "ready", state: stateWith("A"), models: { models: [MODEL] } });
     });
     act(() => {
       bridge.emit({ type: "state", state: stateWith(null) });

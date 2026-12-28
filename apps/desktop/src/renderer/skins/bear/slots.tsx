@@ -249,7 +249,7 @@ export function CourseIntroCard({ card, start }: CourseIntroCardProps) {
         <InlineText text={lines.next} />
       </p>
       <p>{lines.week}</p>
-      {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" onClick={start.run}>{start.label}</button>}
+      {start && <button type="button" className="bear-btn bear-btn-primary bear-btn--md bear-intro-start" disabled={start.disabled === true} onClick={start.run}>{start.label}</button>}
     </section>
   );
 }

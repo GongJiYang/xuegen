@@ -47,6 +47,11 @@ describe("translateModelError", () => {
       "other side closed",
       "ECONNABORTED",
       "read EPIPE",
+      "Connection error.",
+      "Connection closed",
+      "connection refused",
+      "connection reset",
+      "connection timeout",
     ]) {
       expect(translateModelError(raw).summary).toBe(MODEL_ERROR_SUMMARIES.network);
     }
@@ -87,6 +92,7 @@ describe("modelErrorKind", () => {
       ["connect ECONNREFUSED 127.0.0.1:443", "network"],
       ["terminated", "network"],
       ["ECONNABORTED", "network"],
+      ["Connection error.", "network"],
       ["已中止", "aborted"],
       ["Request was aborted", "aborted"],
       ["model returned an unexpected stop reason", "generic"],

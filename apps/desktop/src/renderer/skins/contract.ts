@@ -371,7 +371,7 @@ export interface PlanChangesView {
   onUndo(): void;
 }
 
-export interface CourseIntroCardProps { card: CourseIntro; start?: { label: string; run: () => void } | null; }
+export interface CourseIntroCardProps { card: CourseIntro; start?: { label: string; run: () => void; disabled?: boolean } | null; }
 
 import type { AssistantMessageProps, UserMessageProps } from "./contract-messages.js";
 

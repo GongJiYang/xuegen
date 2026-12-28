@@ -155,6 +155,7 @@ export function useCourseSessions(
       lessonId: string | null = null,
     ) => {
       const lessonDay = startedOn ?? todayKey();
+      if (controller.disabled) return;
       // A click while this course's session is still opening starts no second
       // session: nothing is sent and no card is shown for the dropped click.
       if (opening.current.has(slug)) return;
@@ -251,6 +252,7 @@ export function useCourseSessions(
       fallbackText: string | null = retryText,
       options?: { file?: string | null; lesson?: { id: string; day: string } | null },
     ) => {
+      if (controller.disabled && (retryText !== null || fallbackText !== null)) return;
       const known = options?.file ?? settings.courseSessions[slug] ?? null;
       const lesson = options?.lesson ?? null;
       // No remembered file: nothing switches, the open session just becomes
@@ -327,6 +329,7 @@ export function useCourseSessions(
 
   const handleNewCourse = useCallback(
     (request: NewCourseRequest) => {
+      if (controller.disabled) return;
       // Without a loaded list there is no "before" to compare with; claiming
       // would mistake an existing course for the new one, so skip the claim.
       const before =
@@ -390,9 +393,10 @@ export function useCourseSessions(
                       controller.sendPreface();
                       rememberPendingCourse();
                     },
+                    disabled: controller.disabled,
                   },
           },
-    [intro, controller.preface, controller.sendPreface, rememberPendingCourse],
+    [intro, controller, rememberPendingCourse],
   );
 
   return {

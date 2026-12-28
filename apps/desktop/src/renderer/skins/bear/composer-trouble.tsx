@@ -61,7 +61,7 @@ function ComposerTroubleNotice({
     }
   };
   const run = (button: NoticeButton): void => {
-    if (button.kind === "keys") nav?.openKeys?.();
+    if (button.kind === "keys") nav?.openKeys?.({ kind: "models" });
     else if (button.kind === "model") model?.requestMenu();
     else if (button.kind === "dismiss") onDismissNotice(index);
     else if (button.kind === "restart") void restart();

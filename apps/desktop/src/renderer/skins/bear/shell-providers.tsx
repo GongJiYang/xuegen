@@ -5,15 +5,16 @@ import {
   KeysFocusContext,
   KeysFocusHandledContext,
   KeysFocusMarkHandledContext,
-  KeysFocusSourceContext,
+  KeysFocusTargetContext,
 } from "./tiles-context.js";
+import type { KeysTarget } from "./use-keys-focus.js";
 
 export function ShellProviders({
   model,
   studySlot,
   studySwitch,
   keysFocus,
-  keysFocusSource,
+  keysFocusTarget,
   keysFocusHandled,
   markKeysFocusHandled,
   children,
@@ -22,14 +23,14 @@ export function ShellProviders({
   studySlot: HTMLDivElement | null;
   studySwitch: StudyTabSwitch;
   keysFocus: number;
-  keysFocusSource: string | null;
+  keysFocusTarget: KeysTarget | null;
   keysFocusHandled: boolean;
   markKeysFocusHandled: (request: number) => void;
   children: ReactNode;
 }): ReactElement {
   return (
     <KeysFocusContext.Provider value={keysFocus}>
-      <KeysFocusSourceContext.Provider value={keysFocusSource}>
+      <KeysFocusTargetContext.Provider value={keysFocusTarget}>
         <KeysFocusHandledContext.Provider value={keysFocusHandled}>
           <KeysFocusMarkHandledContext.Provider value={markKeysFocusHandled}>
             <ComposerModelContext.Provider value={model}>
@@ -39,7 +40,7 @@ export function ShellProviders({
             </ComposerModelContext.Provider>
           </KeysFocusMarkHandledContext.Provider>
         </KeysFocusHandledContext.Provider>
-      </KeysFocusSourceContext.Provider>
+      </KeysFocusTargetContext.Provider>
     </KeysFocusContext.Provider>
   );
 }

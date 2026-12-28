@@ -27,6 +27,7 @@ export interface ModelErrorStatusProps {
   linkClassName?: string | undefined;
   dataKind?: string | undefined;
   dataHasText?: boolean | undefined;
+  disabled?: boolean | undefined;
 }
 
 export function ModelErrorStatus({
@@ -43,6 +44,7 @@ export function ModelErrorStatus({
   linkClassName = "bear-answer-status-link",
   dataKind = "error",
   dataHasText,
+  disabled = false,
 }: ModelErrorStatusProps): JSX.Element {
   const nav = useContext(ShellNavContext);
   const model = useContext(ComposerModelContext);
@@ -70,7 +72,10 @@ export function ModelErrorStatus({
             type="button"
             className="bear-link bear-link--md bear-answer-status-link bear-answer-status-act"
             title={strings.chat.retryTitle}
-            onClick={onRetry}
+            disabled={disabled}
+            onClick={() => {
+              if (!disabled) onRetry();
+            }}
           >
             {strings.chat.answerAgain}
           </button>
@@ -109,9 +114,9 @@ export function ModelErrorStatus({
     return strings.chat.retry;
   };
   const run = (action: ModelErrorAction): void => {
-    if (action === "keys") nav?.openKeys?.(provider);
+    if (action === "keys") nav?.openKeys?.(provider === undefined ? { kind: "models" } : { kind: "source", id: provider });
     else if (action === "model") model?.requestMenu();
-    else onRetry();
+    else if (!disabled) onRetry();
   };
   const prefix = detailPrefix?.trim() ?? "";
   const fullDetail = prefix === "" ? detail : detail === null ? prefix : `${prefix}\n\n${detail}`;
@@ -134,6 +139,7 @@ export function ModelErrorStatus({
           type="button"
           className={`bear-link bear-link--md ${linkClassName}`}
           title={action === "retry" ? strings.chat.retryTitle : undefined}
+          disabled={action === "retry" && disabled}
           onClick={() => run(action)}
         >
           {labelOf(action)}

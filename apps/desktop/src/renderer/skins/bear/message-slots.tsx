@@ -14,6 +14,7 @@ import { AnswerStatus } from "./answer-status.js";
 import { AskCard } from "./ask-card.js";
 import { EndCard } from "./end-card.js";
 import { bearMotion } from "./motion.js";
+import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
 
 /** The one soft line an automatic retry leaves behind, or null when the error block applies. */
 export function RetryLine({ message }: { message: ChatMessage }) {
@@ -65,6 +66,7 @@ export function AssistantMessage({
   renderToolCall,
   ask,
 }: AssistantMessageProps) {
+  const disabled = useAskDisabled();
   const ref = useRef<HTMLElement | null>(null);
   useMotion(bearMotion, "appear", ref, [message.id]);
   return (
@@ -76,7 +78,7 @@ export function AssistantMessage({
         <div key={index}>{renderContent(node, streaming)}</div>
       ))}
       {message.errorMessage && <RetryLine message={message} />}
-      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} provider={message.provider} hasText={nodes.length > 0} onRetry={onRetry} onRetract={onRetract} />}
+      {showsError(message) && <AnswerStatus raw={message.errorMessage ?? ""} provider={message.provider} hasText={nodes.length > 0} onRetry={onRetry} onRetract={onRetract} disabled={disabled} />}
       {ask && <AskCard slot={ask} />}
     </article>
   );

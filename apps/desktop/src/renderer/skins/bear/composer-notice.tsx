@@ -13,6 +13,7 @@ export function useComposerNotice(
   onExpand: () => void,
   onRetry?: (() => void) | undefined,
   onRetract?: (() => void) | undefined,
+  disabled = false,
 ): ReactElement | null {
   const inline = useContext(ComposerNoticeContext);
   const failure = useComposerFailure();
@@ -36,7 +37,7 @@ export function useComposerNotice(
     );
   }
   if (!enabled || failure === null) return null;
-  return <CanvasFailureNotice onRetry={onRetry} onRetract={onRetract} />;
+  return <CanvasFailureNotice onRetry={onRetry} onRetract={onRetract} disabled={disabled} />;
 }
 
 export function ComposerFoldedNotice({
