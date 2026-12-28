@@ -6,7 +6,7 @@
 - `material.ts`：纯函数 `attachMaterialSections()`：资料节点的小节和 structure 的小节先按 `§4.1` / `4.1` 编号对，对不上再按页码范围对。
 - `layout.ts`：纯函数 `layoutCourseCards()`：资料卡在最左，每组一个 `pill` 小标题笔记（宽 480，和概念卡一样），下面按小节顺序排概念卡（宽 480、收起高 260），一列最多 4 张，卡隔 48、列隔 96、组隔 160；组按原顺序可换行，行间隔 160，同一行顶边对齐，选换行位置让整张画布（含资料卡）的宽高比最接近 1.6；同组相邻两张连 `flow` 线。
 - `plan.ts`：纯函数 `planNewCanvas()` / `planSupplementCanvas()`：新建画布的全部节点；已有这门课的画布只补没放过的页，接在对应组最后（没有那组就在最右边加一组），`xuegen.placed` 记放过的页，删掉的卡不再补。
-- `home.ts`：选画布的规则：已有同科 `home` 取 `created` 最早，旧画布按同科或这一科任意课程的知识点卡最多、`updated` 最新选且跳过别科 `home`，`existingCanvasOf` 先找这一科的科目画布；`run.ts` 的 `openSubject()` 按「已有科目画布 → 旧画布备份后补 `home` 和 `subject` → 新建带 `home` 的科目画布」打开科目画布，同一科目的并发请求由主进程合并。
+- `home.ts`：选画布的规则：已有同科 `home` 取 `created` 最早，旧画布按这一科的知识点卡最多、`updated` 最新选，跳过 `subject` 写着别科的，`existingCanvasOf` 先找这一科的科目画布；`run.ts` 的 `openSubject()` 按「已有科目画布 → 旧画布备份后补 `home` 和 `subject` → 新建带 `home` 的科目画布」打开科目画布，同一科目的并发请求由主进程合并。
 - `run.ts`：`fromCourse()` / `fromCoursePreview()` / `openSubject()`；新建失败清掉半张画布，补页或采用旧画布前备份到 `<XUEGEN_HOME>/backups/canvases/<id>-<时间>.canvas`（每张留最近 5 份），没有要补的就不碰文件。
 - `io.ts`：真实文件接线（画布读写、`addMaterial({ shelf })`、备份、读概念页）；`index.ts` 统一导出。
 

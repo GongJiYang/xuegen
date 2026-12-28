@@ -53,16 +53,15 @@ export function pickLegacySubjectCanvas(
   let best: { entry: CanvasEntry; count: number } | null = null;
   for (const entry of entries) {
     const doc = entry.doc;
-    if (doc.xuegen.home === true) continue;
-    const hasSubject = doc.xuegen.subject === subject;
-    const hasCourseCards = doc.nodes.some(
+    const owner = doc.xuegen.subject;
+    if (doc.xuegen.home === true || (owner !== null && owner !== subject)) continue;
+    const count = doc.nodes.filter(
       (node) =>
         isConceptNode(node) &&
         typeof node.xuegen.course === "string" &&
         slugs.has(node.xuegen.course),
-    );
-    if (!hasSubject && !hasCourseCards) continue;
-    const count = doc.nodes.filter((node) => isConceptNode(node)).length;
+    ).length;
+    if (owner !== subject && count === 0) continue;
     if (best === null) {
       best = { entry, count };
       continue;

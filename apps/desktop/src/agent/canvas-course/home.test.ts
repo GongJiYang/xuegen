@@ -273,6 +273,24 @@ describe("openSubject", () => {
     expect(onlyHome.docs.get("other-home")?.xuegen.subject).toBe("cooking");
   });
 
+  it("never adopts another subject's canvas, and counts only this subject's cards", async () => {
+    const other = subjectDoc("别科的", { subject: "cooking" });
+    other.nodes = [conceptNode("o1", "orbits"), conceptNode("o2", "orbits"), conceptNode("o3", "knife")];
+    const mixed = subjectDoc("混着放的", {});
+    mixed.nodes = [conceptNode("m1", "orbits"), ...["k1", "k2", "k3"].map((id) => conceptNode(id, "knife"))];
+    const own = subjectDoc("本科的", {});
+    own.nodes = [conceptNode("w1", "orbits"), conceptNode("w2", "orbits")];
+    const fake = fakeDeps([
+      ["other-old", other],
+      ["mixed-old", mixed],
+      ["own-old", own],
+    ]);
+    expect((await openSubject(input(), fake.deps)).canvasId).toBe("own-old");
+    const only = fakeDeps([["other-old", other]]);
+    expect((await openSubject(input(), only.deps)).created).toBe(true);
+    expect(only.docs.get("other-old")).toBe(other);
+  });
+
   it("creates a new home canvas with material and concept cards, and reopens the same one", async () => {
     const fake = fakeDeps();
     const first = await openSubject(input(), fake.deps);
