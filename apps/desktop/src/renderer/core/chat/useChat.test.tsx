@@ -1037,6 +1037,106 @@ describe("useChat retry after a failed answer", () => {
     act(() => captured?.retry());
     expect(send).not.toHaveBeenCalled();
   });
+
+  const opening = withActionMarker("开始今天的离散数学", "open", { slug: "epp", title: "离散数学" });
+
+  function showFailedOpening(bridge: ReturnType<typeof stubBridge>, markdown = opening): void {
+    bridge.emit({
+      type: "history",
+      messages: [
+        { id: "u1", role: "user", markdown, streaming: false, toolCalls: [] },
+        { id: "a1", role: "assistant", markdown: "", streaming: false, toolCalls: [], errorMessage: "模型返回错误" },
+      ],
+    });
+  }
+
+  it("clears a matching staged opening when retrying the failed opening", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      showFailedOpening(bridge);
+    });
+    act(() => {
+      captured?.setPreface(opening);
+    });
+    expect(captured?.preface).toBe(opening);
+    act(() => {
+      captured?.retry();
+    });
+    expect(lastPrompt(send).text).toBe(opening);
+    expect(captured?.preface).toBeNull();
+    act(() => {
+      captured?.send("下一张");
+    });
+    expect(lastPrompt(send).text).toBe("下一张");
+    expect(lastPrompt(send).text).not.toContain("开始今天的离散数学");
+  });
+
+  it("keeps a staged opening for another course when retrying a failed opening", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      showFailedOpening(bridge);
+    });
+    const otherCourse = withActionMarker("开始今天的计算理论", "open", { slug: "ctm", title: "计算理论" });
+    act(() => {
+      captured?.setPreface(otherCourse);
+    });
+    act(() => {
+      captured?.retry();
+    });
+    expect(lastPrompt(send).text).toBe(opening);
+    expect(captured?.preface).toBe(otherCourse);
+  });
+
+  it("keeps a staged opening when retrying an ordinary question", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    act(() => {
+      bridge.emit(readyEvent());
+    });
+    send.mockClear();
+    act(() => {
+      showFailedOpening(bridge, "为什么？");
+    });
+    act(() => {
+      captured?.setPreface(opening);
+    });
+    act(() => {
+      captured?.retry();
+    });
+    expect(lastPrompt(send).text).toBe("为什么？");
+    expect(captured?.preface).toBe(opening);
+  });
+
+  it("keeps a matching staged opening when retry returns early while disabled", () => {
+    const bridge = stubBridge();
+    const send = vi.mocked(client.send);
+    render(<ActionsHarness />);
+    send.mockClear();
+    act(() => {
+      showFailedOpening(bridge);
+    });
+    act(() => {
+      captured?.setPreface(opening);
+    });
+    act(() => {
+      captured?.retry();
+    });
+    expect(send.mock.calls.filter(([message]) => message.type === "prompt")).toHaveLength(0);
+    expect(captured?.preface).toBe(opening);
+  });
 });
 
 describe("useChat cannot send while disabled", () => {

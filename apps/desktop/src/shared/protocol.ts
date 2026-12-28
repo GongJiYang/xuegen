@@ -114,6 +114,7 @@ export interface ChatMessage {
   at?: string;
   askedCardN?: number | undefined;
   askId?: string | undefined;
+  unanswered?: true;
 }
 
 /**

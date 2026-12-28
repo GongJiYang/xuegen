@@ -40,7 +40,11 @@ export function refreshEntryHistory(
   nextId: (prefix: string) => string,
   tail: readonly ChatMessage[] = [],
 ): void {
-  const rebuilt = historyFromEntries(entry.session.sessionManager.getBranch(), nextId("session"));
+  const rebuilt = historyFromEntries(
+    entry.session.sessionManager.getBranch(),
+    nextId("session"),
+    entry.session.isStreaming,
+  );
   const history = withQueued(
     withStreamingAssistant(rebuilt, entry.mapperState),
     entry.mapperState.queuedTexts,
