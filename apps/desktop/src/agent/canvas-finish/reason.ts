@@ -1,8 +1,14 @@
 const ABS_PATH = /(?:^|[\s（(：:])(?:~\/|\/)[^\s，。；：:)）]*/g;
 const REL_PATH = /\b(?:wiki|skills|raw|\.close)\/[^\s，。；：:)）]*/g;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+const TAINT_FAILURE = "写的时候读了外来资料，按安全规则没有写库";
+
+function isTaintRejection(text: string): boolean {
+  return text.includes("读了外来资料") && text.includes("不写库");
+}
 
 export function cleanReason(input: string): string {
+  if (isTaintRejection(input)) return TAINT_FAILURE;
   const lines = input
     .replace(ANSI, "")
     .split(/\r?\n/)
@@ -62,6 +68,7 @@ function firstProblem(text: string): string | null {
 export function reasonFromToolError(result: unknown): string | null {
   const text = toolResultText(result);
   if (text.trim() === "") return null;
+  if (isTaintRejection(text)) return TAINT_FAILURE;
   const problem = firstProblem(text);
   if (problem !== null) return problem;
   const clean = cleanReason(text);

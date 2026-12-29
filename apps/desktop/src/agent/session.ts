@@ -225,7 +225,6 @@ export async function createXuegenSession(
             finish: options.background,
           }),
         },
-        { name: "book-pages", factory: createBookPagesExtension({ home }) },
       ]
     : [
         { name: "guard", factory: guard },

@@ -103,7 +103,6 @@ describe("createXuegenSession: background sessions", () => {
     expect(session.sessionFile).toBeUndefined();
     expect(session.getAllTools().map((tool) => tool.name).sort()).toEqual([
       "bash",
-      "book_pages",
       "course_close",
       "edit",
       "find",
@@ -113,6 +112,7 @@ describe("createXuegenSession: background sessions", () => {
       "read",
       "write",
     ]);
+    expect(session.getAllTools().map((tool) => tool.name)).not.toContain("book_pages");
     expect(loadedSkills(session)).toEqual(["course", "diagram", "lecture-notes", "teach", "wiki-save"]);
     expect(session.systemPrompt).toContain("本会话是课程会话（课程 ctm）");
     expect(existsSync(sessions) ? readdirSync(sessions) : []).toEqual([]);
@@ -124,6 +124,7 @@ describe("createXuegenSession: background sessions", () => {
     const before = existsSync(sessions) ? readdirSync(sessions).sort() : [];
     const fileBefore = foreground.session.sessionFile;
     const toolsBefore = foreground.session.getAllTools().map((tool) => tool.name).sort();
+    expect(toolsBefore).toContain("book_pages");
     const background = await createXuegenSession({
       background: { slug: "ctm", record: "2026-12-29-01", lectureText: "这一节的材料" },
     });

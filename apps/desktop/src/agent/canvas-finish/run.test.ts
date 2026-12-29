@@ -17,6 +17,10 @@ import { canvasFinishDeps } from "./io.js";
 import { lessonMaterialMarkdown } from "./material.js";
 import { FINISH_TIMEOUT_MS, runCanvasFinish } from "./run.js";
 import { createCanvas, patchCanvas, readCanvas } from "../canvas-store.js";
+import { createGuardExtension } from "../guard/extension.js";
+import { guardRoots, nodePathFacts } from "../guard/facts.js";
+import { createTaint } from "../guard/taint.js";
+import { createUntrustedExtension } from "../guard/untrusted.js";
 import { canvasLectureRawMarkdown } from "../lecture-raw.js";
 import {
   createCourseCloseExtension,
@@ -106,7 +110,7 @@ function coursePage(rows: Row[], record = ""): string {
   ].join("\n");
 }
 
-function materialNode(sections: CanvasLessonSection[]): CanvasDocNode {
+function materialNode(sections: CanvasLessonSection[], teach?: Record<string, unknown>): CanvasDocNode {
   return {
     id: "m1",
     type: "text",
@@ -122,6 +126,7 @@ function materialNode(sections: CanvasLessonSection[]): CanvasDocNode {
       file: "raw/books/epp.md",
       status: "ready",
       sections,
+      ...(teach !== undefined ? { teach } : {}),
     },
   };
 }
@@ -138,7 +143,7 @@ async function initJj(root: string, vault: string): Promise<{ config: string; en
 }
 
 async function makeFixture(
-  options: { rows?: Row[]; lessonId?: string; book?: boolean } = {},
+  options: { rows?: Row[]; lessonId?: string; book?: boolean; unfinished?: boolean } = {},
 ): Promise<Fixture> {
   const rows = options.rows ?? [
     { id: "D10", date: DAY, content: "第 10 课" },
@@ -161,8 +166,22 @@ async function makeFixture(
   const key = `${SLUG}/${lessonId}`;
   const canvas = createCanvas(vault, { title: "画布", subject: SUBJECT, today: DAY, now: "2026-12-29T09:00:00.000Z" }, home);
   const book = options.book !== false;
-  const sections: CanvasLessonSection[] = book ? [{ material: "m1", section: "s1", label: "§5.1" }] : [];
-  const nodes: CanvasDocNode[] = book ? [materialNode(sections)] : [];
+  const unfinished = options.unfinished === true;
+  const sections: CanvasLessonSection[] = book
+    ? unfinished
+      ? [
+          { material: "m1", section: "s1", label: "§5.1" },
+          { material: "m1", section: "s2", label: "§5.2" },
+        ]
+      : [{ material: "m1", section: "s1", label: "§5.1" }]
+    : [];
+  const teach = unfinished
+    ? {
+        s1: { status: "done", plan: [{ title: "一", from: 1, to: 1 }], cards: ["c1"] },
+        s2: { status: "teaching", plan: [{ title: "二", from: 2, to: 2 }], cards: [] },
+      }
+    : undefined;
+  const nodes: CanvasDocNode[] = book ? [materialNode(sections, teach)] : [];
   nodes.push(
     buildTeachCardNode({
       id: "c1",
@@ -1081,4 +1100,131 @@ describe("canvas-finish background write", () => {
       expect(isLessonKey(fixture.key), item.name).toBe(true);
     }
   }, 30000);
+
+  it("keeps the taint rule with real guard and untrusted extensions and reports the background reason", async () => {
+    const fixture = await makeFixture();
+    const finished = await finishLesson(fixture, "D10");
+    const rawDir = join(fixture.vault, "raw", "books");
+    await mkdir(rawDir, { recursive: true });
+    const rawFile = join(rawDir, "epp.md");
+    await writeFile(rawFile, "原书文字");
+    const before = await vaultState(fixture.vault);
+    const taint = createTaint();
+    const facts = nodePathFacts();
+    const roots = guardRoots(fixture.home, fixture.ws, facts);
+    const handlers = new Map<string, Array<(event: unknown) => unknown>>();
+    const pi = {
+      on(name: string, callback: (event: unknown) => unknown) {
+        const list = handlers.get(name) ?? [];
+        list.push(callback);
+        handlers.set(name, list);
+        return () => {};
+      },
+      registerTool() {},
+    } as unknown as Parameters<ReturnType<typeof createGuardExtension>>[0];
+    const guard = createGuardExtension({
+      role: () => ({ kind: "course", slug: SLUG }),
+      sessionId: () => "bg-test",
+      roots,
+      home: fixture.home,
+      cwd: fixture.ws,
+      facts,
+      taint,
+    });
+    const untrusted = createUntrustedExtension(taint);
+    guard(pi);
+    untrusted(pi);
+    const emit = async (
+      name: string,
+      event: unknown,
+    ): Promise<{ block?: boolean; reason?: string } | undefined> => {
+      let verdict: { block?: boolean; reason?: string } | undefined;
+      for (const handler of handlers.get(name) ?? []) {
+        const value = (await handler(event)) as { block?: boolean; reason?: string } | undefined;
+        if (value !== undefined) {
+          verdict = value;
+          if (value.block === true) break;
+        }
+      }
+      return verdict;
+    };
+    const deps = makeDeps(fixture, async (session) => {
+      const rawInput = { path: rawFile };
+      const read = await emit("tool_call", {
+        type: "tool_call",
+        toolCallId: "t1",
+        toolName: "read",
+        input: rawInput,
+      });
+      if (read?.block === true) throw new Error("read blocked");
+      await emit("tool_result", {
+        type: "tool_result",
+        toolCallId: "t1",
+        toolName: "read",
+        input: rawInput,
+        content: [{ type: "text", text: "原书文字" }],
+        isError: false,
+      });
+      const blocked = await emit("tool_call", {
+        type: "tool_call",
+        toolCallId: "t2",
+        toolName: "course_close",
+        input: { action: "stage", slug: SLUG },
+      });
+      if (blocked?.block !== true) throw new Error("course_close should be blocked");
+      expect(blocked.reason).toContain("ask_user");
+      session.emit({
+        type: "tool_execution_end",
+        toolCallId: "t2",
+        toolName: "course_close",
+        args: { action: "stage", slug: SLUG },
+        result: { content: [{ type: "text", text: blocked.reason ?? "" }] },
+        isError: true,
+      });
+    });
+    const reply = await runCanvasFinish(request(fixture, finished.record), deps);
+    expect(reply).toEqual({
+      type: "canvas-finish-reply",
+      requestId: "r1",
+      ok: false,
+      error: "写的时候读了外来资料，按安全规则没有写库",
+    });
+    expect(taint.marked).not.toBeNull();
+    expect(await vaultState(fixture.vault)).toEqual(before);
+    expect(await markedStaging(fixture)).toEqual([]);
+  });
+
+  it("writes 讲完了 when 完成 is present even though some sections are unfinished", async () => {
+    const fixture = await makeFixture({ unfinished: true });
+    const finished = await finishLesson(fixture, "D10");
+    const deps = makeDeps(fixture, async (session, input) => {
+      const tool = await toolForSession(fixture, input);
+      const staged = await callTool(session, tool, { action: "stage" });
+      if (staged.isError) return;
+      const staging = parseStaging(staged.text);
+      const pageFile = join(staging, "wiki", "courses", `${SLUG}.md`);
+      const original = await readFile(pageFile, "utf8");
+      const formal = [
+        `### ${input.record}（收课：D10 · 归纳法）`,
+        "",
+        "完成：D10",
+        "",
+        "- 学到哪：讲完了 · 只讲了 §5.1",
+        "- 还差什么：§5.2 还没讲完",
+        "- 下次从哪开始：接着讲 §5.2",
+      ].join("\n");
+      await writeFile(pageFile, replaceRecordBlock(original, input.record, formal));
+      const checked = await callTool(session, tool, { action: "check", staging });
+      if (checked.isError) return;
+      await callTool(session, tool, { action: "commit", staging });
+    });
+    const reply = await runCanvasFinish(request(fixture, finished.record), deps);
+    expect(reply).toEqual({ type: "canvas-finish-reply", requestId: "r1", ok: true, state: "written" });
+    expect(deps.opened[0]?.lectureText).toContain("还没讲完的小节：§5.2");
+    const block = recordBlockOf(await readFile(fixture.page, "utf8"), finished.record) ?? "";
+    expect(block).toContain("完成：D10");
+    expect(block).toContain("- 学到哪：讲完了 · 只讲了 §5.1");
+    expect(block).toContain("- 还差什么：§5.2 还没讲完");
+    expect(block).not.toContain("没讲完 ·");
+  });
 });
