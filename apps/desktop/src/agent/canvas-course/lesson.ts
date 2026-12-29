@@ -150,6 +150,7 @@ export async function startLesson(
     missing: matched.missing,
     at: previous?.at ?? deps.now(),
   };
+  if (previous?.finish?.partial === true) delete entry.finish;
   const { patch, changed } = entryPatch(ensured.doc, key, entry);
   if (changed) deps.patchCanvas(input.id, patch, deps.now());
   return {

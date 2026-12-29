@@ -21,7 +21,7 @@ export interface SectionLessonsInput {
 }
 
 function emptyResult(): CanvasSectionLessonsResult {
-  return { exact: null, options: [] };
+  return { learned: false, exact: null, options: [] };
 }
 
 function sectionIdsOf(
@@ -84,11 +84,13 @@ export async function sectionLessons(
   const includes: CanvasSectionLessonOption[] = [];
   const exactCandidates: Array<{ course: string; lesson: string }> = [];
   const all: CanvasSectionLessonOption[] = [];
+  const containing: SubjectOutlineLesson[] = [];
   for (const course of courses) {
     for (const lesson of course.lessons) {
+      const ids = sectionIdsOf(course, lesson.id, material.sections);
+      if (ids.includes(input.section)) containing.push(lesson);
       if (lesson.done) continue;
       all.push(optionOf(course, lesson));
-      const ids = sectionIdsOf(course, lesson.id, material.sections);
       if (!ids.includes(input.section)) continue;
       includes.push(optionOf(course, lesson));
       if (ids.length === 1 && ids[0] === input.section) {
@@ -96,8 +98,12 @@ export async function sectionLessons(
       }
     }
   }
+  if (containing.length > 0 && containing.every((lesson) => lesson.done)) {
+    return { learned: true, exact: null, options: [] };
+  }
   const options = (includes.length > 0 ? includes : all).sort(byDate);
   return {
+    learned: false,
     exact: exactCandidates.length === 1 ? exactCandidates[0]! : null,
     options,
   };

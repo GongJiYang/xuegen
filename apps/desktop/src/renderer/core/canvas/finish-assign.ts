@@ -1,16 +1,22 @@
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
+import type { CanvasLessonEntry } from "@shared/canvas-doc.js";
 import {
   cardsOfFree,
-  deleteAssignContext,
   getFinishState,
   reasonOf,
-  setAssignContext,
   setPhase,
   startWrite,
   stateKey,
   type AssignUndoContext,
   type FinishDeps,
 } from "./finish-core.js";
+
+function withoutFinish(entry: CanvasLessonEntry | null): CanvasLessonEntry | null {
+  if (entry === null || entry.finish === undefined) return entry;
+  const next = { ...entry };
+  delete next.finish;
+  return next;
+}
 
 async function rollbackAssignment(
   canvasId: string,
@@ -59,7 +65,7 @@ export async function assignAndFinish(
       return;
     }
     const oldLearning = before.xuegen.learning ?? null;
-    const oldPrevious = before.xuegen.lessons?.[key] ?? null;
+    const oldPrevious = withoutFinish(before.xuegen.lessons?.[key] ?? null);
     const oldCards = cardsOfFree(before, free);
     const result = await deps.assignSection({ canvasId, course, lesson });
     if (!result.ok) {
@@ -73,7 +79,6 @@ export async function assignAndFinish(
       previous: oldPrevious,
       cards: oldCards,
     };
-    setAssignContext(sk, assigned);
     const doc = await deps.readDoc(canvasId);
     const content = lessonContentOf(doc, key);
     const left = content.left.length > 0 ? content.left.join("、") : undefined;
@@ -87,7 +92,6 @@ export async function assignAndFinish(
       deps.notify(finished.error);
       await rollbackAssignment(canvasId, course, lesson, assigned, deps);
       assigned = null;
-      deleteAssignContext(sk);
       setPhase(sk, "none", null);
       return;
     }
@@ -100,6 +104,15 @@ export async function assignAndFinish(
         undoable: finished.undoable,
         from: assigned === null ? result.from : assigned.from,
         ...(left === undefined ? {} : { partial: true as const }),
+        ...(assigned === null
+          ? {}
+          : {
+              assign: {
+                learning: assigned.learning,
+                previous: assigned.previous,
+                cards: assigned.cards,
+              },
+            }),
       },
     }));
     finishStored = true;
@@ -107,7 +120,6 @@ export async function assignAndFinish(
   } catch (error) {
     if (assigned !== null && !finishStored) {
       await rollbackAssignment(canvasId, course, lesson, assigned, deps);
-      deleteAssignContext(sk);
     }
     deps.notify(reasonOf(error));
     setPhase(sk, "none", null);

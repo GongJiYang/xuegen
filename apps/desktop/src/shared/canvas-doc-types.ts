@@ -52,6 +52,12 @@ export interface CanvasFreeSection {
   at: string;
 }
 
+export interface CanvasLessonAssign {
+  learning: string | null;
+  previous: CanvasLessonEntry | null;
+  cards: string[];
+}
+
 export interface CanvasLessonFinish {
   record: string;
   at: string;
@@ -59,6 +65,7 @@ export interface CanvasLessonFinish {
   error?: string;
   from?: CanvasFreeSection;
   partial?: true;
+  assign?: CanvasLessonAssign;
 }
 
 export interface CanvasLessonEntry {

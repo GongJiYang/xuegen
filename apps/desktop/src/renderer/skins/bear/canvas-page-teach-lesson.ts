@@ -162,6 +162,10 @@ export function useTeachLessonActions({
       setTeachPlaceholder({ canvasId, materialId, sectionId, ahead: aheadRef.current, canLink });
       panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
       void choiceForSection(canvasId, materialId, sectionId).then((choice) => {
+        if (choice !== null && choice.learned) {
+          teachNormal(false);
+          return;
+        }
         if (choice === null || choice.exact === null) {
           teachNormal(true);
           return;

@@ -210,7 +210,7 @@ describe("sectionLessons", () => {
         ],
         [
           { label: "§5.4", title: "归纳", from: 40, to: 49, lessons: ["D9"] },
-          { label: "§5.5", title: "算法正确性", from: 50, to: 59, lessons: ["D9"] },
+          { label: "§5.5", title: "算法正确性", from: 50, to: 59, lessons: [] },
           { label: "§5.6", title: "终止性", from: 60, to: 69, lessons: ["D10", "D11"] },
         ],
       ),
@@ -233,7 +233,7 @@ describe("sectionLessons", () => {
         { id: "c1", material: "m1", section: "s5", today: "2026-12-22" },
         depsOf(doc, otherBook),
       ),
-    ).toEqual({ exact: null, options: [] });
+    ).toEqual({ learned: false, exact: null, options: [] });
 
     const noSubject = docOf(MATERIAL, { subject: null });
     expect(
@@ -241,7 +241,7 @@ describe("sectionLessons", () => {
         { id: "c1", material: "m1", section: "s5", today: "2026-12-22" },
         depsOf(noSubject, otherBook),
       ),
-    ).toEqual({ exact: null, options: [] });
+    ).toEqual({ learned: false, exact: null, options: [] });
 
     const noCourses = outlineOf([]);
     expect(
@@ -249,7 +249,7 @@ describe("sectionLessons", () => {
         { id: "c1", material: "m1", section: "s5", today: "2026-12-22" },
         depsOf(doc, noCourses),
       ),
-    ).toEqual({ exact: null, options: [] });
+    ).toEqual({ learned: false, exact: null, options: [] });
 
     const noBook = outlineOf([courseOf("nobook", [lesson("D10", "2026-12-22")], SECTIONS, null)]);
     expect(
@@ -257,7 +257,7 @@ describe("sectionLessons", () => {
         { id: "c1", material: "m1", section: "s5", today: "2026-12-22" },
         depsOf(doc, noBook),
       ),
-    ).toEqual({ exact: null, options: [] });
+    ).toEqual({ learned: false, exact: null, options: [] });
   });
 
   it("一科两门课都共用这本书时，按日期给出课次并标清课程", async () => {
@@ -291,6 +291,35 @@ describe("sectionLessons", () => {
       },
     ]);
   });
+  it("包含这一小节的课次都学完了：learned 为 true，不给 exact 和 options", async () => {
+    const doc = docOf(MATERIAL);
+    const outline = outlineOf([
+      courseOf(
+        "orbits",
+        [
+          lesson("D9", "2026-12-19", true),
+          lesson("D10", "2026-12-22", true),
+          lesson("D11", "2026-12-25"),
+        ],
+        [
+          { label: "§5.5", title: "算法正确性", from: 50, to: 59, lessons: ["D9", "D10"] },
+          { label: "§5.6", title: "终止性", from: 60, to: 69, lessons: ["D11"] },
+        ],
+      ),
+    ]);
+    const learned = await sectionLessons(
+      { id: "c1", material: "m1", section: "s5", today: "2026-12-22" },
+      depsOf(doc, outline),
+    );
+    expect(learned).toEqual({ learned: true, exact: null, options: [] });
+
+    const active = await sectionLessons(
+      { id: "c1", material: "m1", section: "s6", today: "2026-12-22" },
+      depsOf(doc, outline),
+    );
+    expect(active.learned).toBe(false);
+  });
+
   it("换一种课次编号也认得", async () => {
     const doc = docOf(MATERIAL);
     const outline = outlineOf([

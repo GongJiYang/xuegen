@@ -216,6 +216,24 @@ describe("startLesson patch shape", () => {
     expect(patches[0]?.lessons?.["orbits/D9"]?.finish).toEqual(finish);
   });
 
+  it("clears a partial finish when the lesson starts again", async () => {
+    const doc = docWithLearning();
+    const entry = doc.xuegen.lessons!["orbits/D9"]!;
+    const finish = {
+      record: "2026-12-20-01",
+      at: "2026-12-20T09:00:00.000Z",
+      undoable: true,
+      partial: true as const,
+    };
+    doc.xuegen.lessons!["orbits/D9"] = { ...entry, finish };
+    const patches: CanvasPatch[] = [];
+    await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      depsOf(doc, patches),
+    );
+    expect(patches[0]?.lessons?.["orbits/D9"]?.finish).toBeUndefined();
+  });
+
   it("only patches learning when the lesson entry is unchanged", async () => {
     const patches: CanvasPatch[] = [];
     const result = await startLesson(

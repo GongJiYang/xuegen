@@ -1,11 +1,8 @@
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
 import {
-  cardsOfFree,
   clearErrorChange,
-  deleteAssignContext,
   errorMessageChange,
-  getAssignContext,
   getFinishState,
   patchQuietly,
   partsOf,
@@ -14,7 +11,6 @@ import {
   setPhase,
   startWrite,
   stateKey,
-  type AssignUndoContext,
   type FinishDeps,
 } from "./finish-core.js";
 
@@ -118,22 +114,16 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
     undone = { ok: false, error: reasonOf(error) };
   }
   if (undone.ok) {
-    if (from !== undefined && deps.unassignSection !== undefined) {
-      const context = getAssignContext(sk);
-      const rollback: AssignUndoContext = context ?? {
-        from,
-        learning: null,
-        previous: null,
-        cards: cardsOfFree(doc, from),
-      };
+    const assign = finish?.assign;
+    if (from !== undefined && deps.unassignSection !== undefined && assign !== undefined) {
       const result = await deps.unassignSection({
         canvasId,
         course: slug,
         lesson,
         from,
-        learning: rollback.learning,
-        previous: rollback.previous,
-        cards: rollback.cards,
+        learning: assign.learning,
+        previous: assign.previous,
+        cards: assign.cards,
       });
       if (!result.ok) deps.notify(result.error);
     } else {
@@ -144,7 +134,6 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
         return next;
       }, deps);
     }
-    deleteAssignContext(sk);
     setPhase(sk, "none", null);
     return;
   }

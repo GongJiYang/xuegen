@@ -652,6 +652,16 @@ describe("finish-store", () => {
       undoable: true,
       from: free,
       partial: true,
+      assign: {
+        learning: "epp/D9",
+        previous: entryOf(key, {
+          sections: [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ],
+        }),
+        cards: ["c2"],
+      },
     });
     expect(env.docs.get("a")?.xuegen.free).toBeUndefined();
     expect(env.docs.get("a")?.nodes.find((node) => node.id === "c2")?.xuegen.lesson).toBe(key);
@@ -696,6 +706,16 @@ describe("finish-store", () => {
       at: "2026-12-14T10:00:00.000Z",
       undoable: true,
       from: free,
+      assign: {
+        learning: "epp/D9",
+        previous: entryOf(key, {
+          sections: [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ],
+        }),
+        cards: ["c2"],
+      },
     });
   });
 
@@ -747,6 +767,74 @@ describe("finish-store", () => {
     expect(JSON.stringify(env.docs.get("a"))).toBe(before);
     expect(env.calls).toContain("unfinish");
     expect(env.calls).toContain("unassignSection");
+  });
+
+
+  it("重开应用后撤销：assign 在画布上，清掉内存状态也能回到点之前", async () => {
+    const free = { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-14T09:00:00.000Z" };
+    const key = "epp/D10";
+    const baseDoc = docOf(
+      { "epp/D8": entryOf("epp/D8") },
+      [{
+        id: "c1",
+        type: "text",
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 80,
+        xuegen: {
+          kind: "card",
+          card: { n: 1, total: 1, title: "c1", covers: [], paragraphs: ["正文"], terms: [] },
+          source: { material: "m1", section: "s2", title: "s2" },
+          summary: "小结",
+          at: "2026-12-01T00:00:00.000Z",
+        },
+      }],
+    );
+    baseDoc.xuegen.learning = "epp/D8";
+    baseDoc.xuegen.free = free;
+    const before = JSON.stringify(baseDoc);
+    const env = fakeEnv({
+      docs: { a: structuredClone(baseDoc) },
+      finish: async () => ({ ok: true, record: "2026-12-14-01", undoable: true }),
+    });
+    await assignAndFinish("a", "epp", "D10", () => undefined, env.deps);
+    await flush();
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish?.assign).toEqual({
+      learning: "epp/D8",
+      previous: null,
+      cards: ["c1"],
+    });
+    resetFinishStore();
+    await checkFinish("a", key, env.deps);
+    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null });
+    await undoFinish("a", key, env.deps);
+    expect(JSON.stringify(env.docs.get("a"))).toBe(before);
+    expect(getFinishState("a", key)).toEqual({ phase: "none", error: null });
+  });
+
+  it("有 from 没有 assign 时撤销只去掉 finish，别的不动", async () => {
+    const key = "epp/D8";
+    const free = { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-14T09:00:00.000Z" };
+    const doc = docOf({
+      [key]: entryOf(key, {
+        finish: {
+          record: "2026-12-14-01",
+          at: "2026-12-14T10:00:00.000Z",
+          undoable: true,
+          from: free,
+        },
+      }),
+    });
+    doc.xuegen.learning = key;
+    const env = fakeEnv({ docs: { a: doc } });
+    await checkFinish("a", key, env.deps);
+    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null });
+    await undoFinish("a", key, env.deps);
+    expect(env.calls).not.toContain("unassignSection");
+    expect(env.docs.get("a")?.xuegen.learning).toBe(key);
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]).toEqual(entryOf(key));
+    expect(env.docs.get("a")?.xuegen.free).toBeUndefined();
   });
 
   it("skipFree：只清掉 free，别的不动，也不调库", async () => {

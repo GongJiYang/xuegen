@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from "react";
-import type { CanvasDoc, CanvasFreeSection, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type {
+  CanvasDoc,
+  CanvasFreeSection,
+  CanvasLessonAssign,
+  CanvasLessonEntry,
+} from "@shared/canvas-doc.js";
 
 export type FinishPhase = "none" | "starting" | "writing" | "written" | "failed" | "undoing";
 
@@ -9,11 +14,8 @@ export interface FinishState {
   retryable?: boolean;
 }
 
-export interface AssignUndoContext {
+export interface AssignUndoContext extends CanvasLessonAssign {
   from: CanvasFreeSection;
-  learning: string | null;
-  previous: CanvasLessonEntry | null;
-  cards: string[];
 }
 
 export interface FinishDeps {
@@ -66,7 +68,6 @@ export const EMPTY_STATE: FinishState = { phase: "none", error: null };
 
 const states = new Map<string, FinishState>();
 const listeners = new Set<() => void>();
-const contexts = new Map<string, AssignUndoContext>();
 
 export function stateKey(canvasId: string, key: string): string {
   return `${canvasId}\u0000${key}`;
@@ -172,21 +173,8 @@ export async function startWrite(
   await patchQuietly(canvasId, key, errorMessageChange(reply.error), deps);
 }
 
-export function setAssignContext(sk: string, context: AssignUndoContext): void {
-  contexts.set(sk, context);
-}
-
-export function getAssignContext(sk: string): AssignUndoContext | undefined {
-  return contexts.get(sk);
-}
-
-export function deleteAssignContext(sk: string): void {
-  contexts.delete(sk);
-}
-
 export function resetFinishCore(): void {
   states.clear();
-  contexts.clear();
   emit();
 }
 

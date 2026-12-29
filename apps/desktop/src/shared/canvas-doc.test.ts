@@ -895,6 +895,58 @@ describe("lessons / learning", () => {
     }
   });
 
+  it("round-trips finish.assign and drops only a broken assign", () => {
+    const free = {
+      material: "m1",
+      section: "s2",
+      label: "§5.2",
+      at: "2026-12-22T10:00:00.000Z",
+    };
+    const previous = { ...lessonEntry(), sections: [] };
+    const finish = {
+      record: "2026-12-22-01",
+      at: "2026-12-22T10:00:00.000Z",
+      undoable: true,
+      from: free,
+      assign: { learning: "orbits/D8", previous, cards: ["c1"] },
+    };
+    const doc = docWith();
+    doc.xuegen.lessons = { "orbits/D9": lessonEntry({ finish }) };
+    const parsed = parseCanvasDoc(serializeCanvasDoc(doc));
+    expect(parsed).toEqual({ ok: true, doc });
+
+    const badAssigns: unknown[] = [
+      "bad",
+      { learning: null, previous: null, cards: ["c1"], extra: 1 },
+      { learning: "bad key", previous: null, cards: [] },
+      { learning: null, previous: lessonEntry({ lesson: "D8" }), cards: [] },
+      { learning: null, previous: null, cards: [1] },
+    ];
+    for (const assign of badAssigns) {
+      const bad = { ...finish, assign };
+      const raw = JSON.stringify({
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          lessons: { "orbits/D9": lessonEntry({ finish: bad }) },
+        },
+      });
+      const result = parseCanvasDoc(raw);
+      expect(result.ok, JSON.stringify(assign)).toBe(true);
+      if (!result.ok) continue;
+      const got = result.doc.xuegen.lessons?.["orbits/D9"]?.finish;
+      expect(got, JSON.stringify(assign)).toBeDefined();
+      expect(got).not.toHaveProperty("assign");
+      expect(got?.record).toBe("2026-12-22-01");
+      expect(serializeCanvasDoc(result.doc)).not.toContain('"assign"');
+    }
+  });
+
   it("keeps old lesson entries without courseTitle/teach byte for byte and round-trips teach", () => {
     const oldText = JSON.stringify(
       {

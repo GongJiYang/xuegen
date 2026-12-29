@@ -110,6 +110,7 @@ export interface CanvasSectionLessonOption {
 }
 
 export interface CanvasSectionLessonsResult {
+  learned: boolean;
   exact: { course: string; lesson: string } | null;
   options: CanvasSectionLessonOption[];
 }

@@ -9,13 +9,15 @@ import {
   isNonEmptyString,
   isRecord,
   type CanvasFreeSection,
+  type CanvasLessonAssign,
   type CanvasLessonEntry,
   type CanvasLessonFinish,
   type CanvasLessonSection,
 } from "./canvas-doc-types.js";
 
 export const CANVAS_LESSON_KEYS = ["course", "lesson", "courseTitle", "topic", "sections", "missing", "at", "teach", "finish"];
-export const CANVAS_LESSON_FINISH_KEYS = ["record", "at", "undoable", "error", "from", "partial"];
+export const CANVAS_LESSON_FINISH_KEYS = ["record", "at", "undoable", "error", "from", "partial", "assign"];
+export const CANVAS_LESSON_ASSIGN_KEYS = ["learning", "previous", "cards"];
 export const CANVAS_LESSON_SECTION_KEYS = ["material", "section", "label"];
 export const CANVAS_FREE_KEYS = ["material", "section", "label", "at"];
 
@@ -46,7 +48,28 @@ function isLessonRecordId(value: string): boolean {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
-export function isCanvasLessonFinish(value: unknown): value is CanvasLessonFinish {
+export function isCanvasLessonAssign(
+  value: unknown,
+  course?: string,
+  lesson?: string,
+): value is CanvasLessonAssign {
+  if (!isRecord(value) || !hasOnlyKeys(value, CANVAS_LESSON_ASSIGN_KEYS)) return false;
+  if (value.learning !== null && !isLessonKey(value.learning)) return false;
+  if (value.previous !== null) {
+    if (!isCanvasLessonEntry(value.previous)) return false;
+    if (
+      course !== undefined &&
+      lesson !== undefined &&
+      (value.previous.course !== course || value.previous.lesson !== lesson)
+    ) {
+      return false;
+    }
+  }
+  if (!Array.isArray(value.cards) || value.cards.length > CANVAS_NODE_LIMIT) return false;
+  return value.cards.every((item) => isNonEmptyString(item) && item.length <= 200);
+}
+
+export function isCanvasLessonFinishBase(value: unknown): value is CanvasLessonFinish {
   if (!isRecord(value) || !hasOnlyKeys(value, CANVAS_LESSON_FINISH_KEYS)) return false;
   if (typeof value.record !== "string" || !isLessonRecordId(value.record)) return false;
   if (typeof value.at !== "string" || value.at.length === 0 || Number.isNaN(Date.parse(value.at))) return false;
@@ -56,6 +79,12 @@ export function isCanvasLessonFinish(value: unknown): value is CanvasLessonFinis
   }
   if (value.from !== undefined && !isCanvasFreeSection(value.from)) return false;
   if (value.partial !== undefined && value.partial !== true) return false;
+  return true;
+}
+
+export function isCanvasLessonFinish(value: unknown): value is CanvasLessonFinish {
+  if (!isCanvasLessonFinishBase(value)) return false;
+  if (value.assign !== undefined && !isCanvasLessonAssign(value.assign)) return false;
   return true;
 }
 
@@ -110,13 +139,26 @@ export function parseCanvasLessons(value: unknown): Record<string, CanvasLessonE
     if (!hasOnlyKeys(raw, CANVAS_LESSON_KEYS) || !isCanvasLessonEntryBase(raw)) return null;
     const base = raw as unknown as CanvasLessonEntry;
     if (!matchesLessonKey(key, base)) return null;
-    if (raw.finish === undefined || isCanvasLessonFinish(raw.finish)) {
+    if (raw.finish === undefined) {
       parsed[key] = base;
       continue;
     }
-    const rest = { ...raw };
-    delete rest.finish;
-    parsed[key] = rest as unknown as CanvasLessonEntry;
+    if (!isCanvasLessonFinishBase(raw.finish)) {
+      const rest = { ...raw };
+      delete rest.finish;
+      parsed[key] = rest as unknown as CanvasLessonEntry;
+      continue;
+    }
+    if (
+      raw.finish.assign === undefined ||
+      isCanvasLessonAssign(raw.finish.assign, base.course, base.lesson)
+    ) {
+      parsed[key] = base;
+      continue;
+    }
+    const finish = { ...raw.finish };
+    delete finish.assign;
+    parsed[key] = { ...base, finish } as CanvasLessonEntry;
   }
   return parsed;
 }
