@@ -5,7 +5,7 @@ import { parseNextTeach } from "../canvas-teach/parse.js";
 function preserveFields(card: TeachCard, old: TeachCard): TeachCard {
   const covers = old.covers.length > 0 ? old.covers : card.covers;
   const terms = old.terms.length > 0 ? old.terms : card.terms;
-  const check = card.check ?? old.check;
+  const check = old.check;
   const pages = old.pages ?? card.pages;
   return {
     n: card.n,
