@@ -166,13 +166,16 @@ export function useCanvasPageLesson({
   useEffect(() => {
     if (request === null || handledRequestRef.current === request.nonce) return;
     if (doc.xuegen.subject !== request.subjectId) return;
-    handledRequestRef.current = request.nonce;
-    consumeRequest?.(request.nonce);
-    if (!teachOn) {
-      showToast(courseLineStrings.teachOffHint);
-      return;
-    }
-    onStudyLesson(request.course, request.lesson);
+    const timer = setTimeout(() => {
+      handledRequestRef.current = request.nonce;
+      consumeRequest?.(request.nonce);
+      if (!teachOn) {
+        showToast(courseLineStrings.teachOffHint);
+        return;
+      }
+      onStudyLesson(request.course, request.lesson);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [request, doc.xuegen.subject, teachOn, onStudyLesson, showToast, consumeRequest]);
 
   const onStopLesson = useCallback((): void => {

@@ -1,4 +1,4 @@
-import { useContext, useEffect, type ReactNode } from "react";
+import { Fragment, StrictMode, useContext, useEffect, type ReactNode } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -430,7 +430,7 @@ function teachNextCalls() {
 }
 
 describe("总控、计划本、科目资料、辅助课的「学这节」", () => {
-  it("今日卡主课点「学这节 →」打开画布并讲一次，旧的 studyCourse 没被调", async () => {
+  it.each([["一遍", Fragment], ["两遍", StrictMode]])("今日卡主课点「学这节 →」打开画布并讲一次，旧的 studyCourse 没被调（启动动作执行%s）", async (_name, Mode) => {
     listItems = [homeItem("discrete-math")];
     docs.set("home-discrete-math", makeDoc("discrete-math", [materialNode()]));
     startSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.2" }];
@@ -439,7 +439,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     const onAction = vi.fn();
     const domains = DOMAINS;
     const { container } = render(
-      <ShellWithSidebar
+      <Mode><ShellWithSidebar
         {...baseProps({
           panels: {
             ...baseProps().panels,
@@ -451,7 +451,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
             </Sink>
           ),
         })}
-      />,
+      /></Mode>,
     );
     const button = await screen.findByRole("button", { name: "学这节 →" });
     await userEvent.click(button);
@@ -463,13 +463,13 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it("还没有这科画布时先建再讲，只讲一次", async () => {
+  it.each([["一遍", Fragment], ["两遍", StrictMode]])("还没有这科画布时先建再讲，只讲一次（启动动作执行%s）", async (_name, Mode) => {
     subjectOutline = outline([courseOutline("math", "离散数学", "D9")]);
     subjectToday = [courseToday("math", "离散数学", "D9")];
     startSections["math/D9"] = [];
     const domains = DOMAINS;
     render(
-      <ShellWithSidebar
+      <Mode><ShellWithSidebar
         {...baseProps({
           panels: {
             ...baseProps().panels,
@@ -481,7 +481,7 @@ describe("总控、计划本、科目资料、辅助课的「学这节」", () =
             </Sink>
           ),
         })}
-      />,
+      /></Mode>,
     );
     await userEvent.click(await screen.findByRole("button", { name: "学这节 →" }));
     await waitFor(() =>
