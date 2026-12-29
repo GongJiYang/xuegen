@@ -668,8 +668,9 @@ describe("canvas-finish background write", () => {
     const doc = readCanvas(fixture.vault, fixture.canvasId);
     const entry = doc.xuegen.lessons?.[fixture.key];
     if (entry === undefined) throw new Error("lesson missing");
-    const material = lessonMaterialMarkdown(lessonContentOf(doc, fixture.key), entry);
+    const material = lessonMaterialMarkdown(lessonContentOf(doc, fixture.key), entry, finished.record.slice(0, 10));
     expect(input.lectureText).toBe(material);
+    expect(material.startsWith(`学完日期：${DAY}\n`)).toBe(true);
     const prompt = deps.sessions[0]?.prompts[0] ?? "";
     expect(prompt).toContain(`补写学习记录 ${finished.record}（离散数学 · D10）。`);
     expect(prompt).toContain("先读 course 技能目录的 references/canvas-finish.md，照它做。");
@@ -1192,6 +1193,82 @@ describe("canvas-finish background write", () => {
     expect(taint.marked).not.toBeNull();
     expect(await vaultState(fixture.vault)).toEqual(before);
     expect(await markedStaging(fixture)).toEqual([]);
+  });
+
+  it("takes 学完日期 from the record id, not the schedule date", async () => {
+    const rows: Row[] = [
+      { id: "D10", date: "2026-12-21", content: "第 10 课" },
+      { id: "D11", date: "2026-12-30", content: "第 11 课" },
+    ];
+    const fixture = await makeFixture({ rows });
+    const finished = await finishLesson(fixture, "D10");
+    expect(finished.record).toBe(`${DAY}-01`);
+    const deps = makeDeps(fixture, successScript(fixture));
+    const reply = await runCanvasFinish(request(fixture, finished.record), deps);
+    expect(reply).toEqual({ type: "canvas-finish-reply", requestId: "r1", ok: true, state: "written" });
+    const material = deps.opened[0]?.lectureText ?? "";
+    expect(material.startsWith(`学完日期：${DAY}\n`)).toBe(true);
+    expect(material).not.toContain("学完日期：2026-12-21");
+  });
+
+  it("records real tokens, retries and tools from the background session events", async () => {
+    const fixture = await makeFixture();
+    const finished = await finishLesson(fixture, "D10");
+    const deps = makeDeps(fixture, async (session, input) => {
+      session.emit({ type: "agent_start" });
+      session.emit({
+        type: "message_start",
+        message: { role: "user", content: "补写" },
+      });
+      session.emit({
+        type: "tool_execution_start",
+        toolCallId: "t1",
+        toolName: "read",
+        args: { path: "/x/skills/course/references/canvas-finish.md" },
+      });
+      session.emit({
+        type: "tool_execution_end",
+        toolCallId: "t1",
+        toolName: "read",
+        result: { content: [] },
+        isError: false,
+      });
+      session.emit({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          stopReason: "toolUse",
+          usage: { input: 10, output: 2, cacheRead: 1, cacheWrite: 0, totalTokens: 13 },
+        },
+      });
+      session.emit({
+        type: "tool_execution_start",
+        toolCallId: "t2",
+        toolName: "course_close",
+        args: { action: "stage" },
+      });
+      await runScript(fixture, session, input, {});
+      session.emit({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          stopReason: "stop",
+          usage: { input: 5, output: 3, cacheRead: 0, cacheWrite: 0, totalTokens: 8 },
+        },
+      });
+      session.emit({ type: "agent_settled", aborted: false });
+    });
+    const reply = await runCanvasFinish(request(fixture, finished.record), deps);
+    expect(reply).toEqual({ type: "canvas-finish-reply", requestId: "r1", ok: true, state: "written" });
+    const records = await runLogRecords(fixture);
+    const record = records[records.length - 1] as {
+      tokens: Record<string, number>;
+      retries: number;
+      tools: Record<string, number>;
+    };
+    expect(record.tokens).toEqual({ input: 15, output: 5, cacheRead: 1, cacheWrite: 0, total: 21 });
+    expect(record.retries).toBe(0);
+    expect(Object.keys(record.tools).sort()).toEqual(["course_close", "read"]);
   });
 
   it("writes 讲完了 when 完成 is present even though some sections are unfinished", async () => {

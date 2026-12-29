@@ -62,12 +62,20 @@ export interface LessonCardContent {
   asks: LessonAskContent[];
 }
 
+export interface LessonSectionProgress {
+  label: string;
+  done: boolean;
+  cards: number;
+  planned: number;
+}
+
 export interface LessonContent {
   cards: LessonCardContent[];
   nodeIds: string[];
   answered: boolean;
   left: string[];
   missing: string[];
+  sections?: LessonSectionProgress[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -232,14 +240,49 @@ function asksOf(doc: CanvasDoc, cardId: string): LessonAskContent[] {
   return out;
 }
 
-function leftOf(doc: CanvasDoc, key: string, entry: CanvasLessonEntry): string[] {
+function bookSectionProgress(doc: CanvasDoc, section: CanvasLessonSection): LessonSectionProgress {
+  const node = doc.nodes.find((item) => item.id === section.material && isMaterialNode(item));
+  if (node === undefined) return { label: section.label, done: false, cards: 0, planned: 0 };
+  const progress = sectionProgress(doc, node, section.section);
+  const cards = sectionCards(doc, node.id, section.section).length;
+  return { label: section.label, done: progress.done, cards, planned: progress.total };
+}
+
+function noBookSectionProgress(
+  doc: CanvasDoc,
+  key: string,
+  entry: CanvasLessonEntry,
+): LessonSectionProgress {
+  const nodes = doc.nodes.filter((node) => lessonCardMatchesKey(node, key));
+  const cards = nodes.length;
+  const plan = entry.teach?.plan.length ?? 0;
+  const planned = Math.max(plan, maxCardTotal(nodes), cards);
+  return {
+    label: entry.topic.trim() !== "" ? entry.topic : entry.lesson,
+    done: noBookLessonDone(entry.teach, cards),
+    cards,
+    planned,
+  };
+}
+
+function sectionProgressOf(
+  doc: CanvasDoc,
+  key: string,
+  entry: CanvasLessonEntry,
+): LessonSectionProgress[] {
+  if (entry.sections.length > 0) return entry.sections.map((section) => bookSectionProgress(doc, section));
+  return [noBookSectionProgress(doc, key, entry)];
+}
+
+function leftOf(
+  key: string,
+  entry: CanvasLessonEntry,
+  sections: readonly LessonSectionProgress[],
+): string[] {
   if (entry.sections.length > 0) {
-    return entry.sections
-      .filter((section) => !lessonSectionDone(doc, section))
-      .map((section) => section.label);
+    return sections.filter((section) => !section.done).map((section) => section.label);
   }
-  const done = noBookLessonDone(entry.teach, lessonCardCount(doc, key));
-  if (done) return [];
+  if (sections[0]?.done === true) return [];
   return [entry.topic.trim() !== "" ? entry.topic : key];
 }
 
@@ -265,11 +308,13 @@ export function lessonContentOf(
     nodeIds.push(card.nodeId);
     for (const ask of card.asks) nodeIds.push(ask.nodeId);
   }
+  const sections = sectionProgressOf(doc, key, entry);
   return {
     cards,
     nodeIds,
     answered: cards.some((card) => card.tries.length > 0),
-    left: leftOf(doc, key, entry),
+    left: leftOf(key, entry, sections),
     missing: [...entry.missing],
+    sections,
   };
 }

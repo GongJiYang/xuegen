@@ -10,11 +10,11 @@ export interface FinishMaterial {
   material: string;
 }
 
-export function finishMaterialOf(doc: CanvasDoc, lessonKey: string): FinishMaterial {
+export function finishMaterialOf(doc: CanvasDoc, lessonKey: string, finishedOn?: string): FinishMaterial {
   const entry = doc.xuegen.lessons?.[lessonKey];
   if (entry === undefined) throw new Error("画布上找不到这一节。");
   const content = lessonContentOf(doc, lessonKey);
-  const material = lessonMaterialMarkdown(content, entry);
+  const material = lessonMaterialMarkdown(content, entry, finishedOn);
   return {
     slug: entry.course,
     courseName: entry.courseTitle ?? entry.course,

@@ -283,7 +283,90 @@ describe("lessonMaterialMarkdown", () => {
     );
     const silentText = materialOf(silentDoc, KEY, silentLesson);
     expect(silentText).toContain("这一节没有答题");
-    expect(silentText).not.toContain("#### 作答");
+    expect(silentText).not.toContain("#### 用户的作答");
+  });
+
+  it("distinguishes 用户的提问（学根回答的，不是答题） from 用户的作答", () => {
+    const tries = [{ answer: "下标从 0 开始也可以", verdict: "right", text: "对", at: NOW }];
+    const lesson = entry(KEY, SECTIONS.slice(0, 1));
+    const doc = docWith(
+      [
+        materialNode(SECTIONS.slice(0, 1)),
+        cardNode("c1", { check: "想一想", tries }),
+        answerNode("a1", "c1", {
+          question: "下标一定要从 1 开始吗？",
+          title: "不一定",
+          paragraphs: ["下标可以从 0 或 1 开始。"],
+        }),
+      ],
+      { [KEY]: lesson },
+      [edge("e1", "c1", "a1")],
+    );
+    const text = materialOf(doc, KEY, lesson);
+    expect(text).toContain("#### 用户的作答");
+    expect(text).toContain("#### 用户的提问（学根回答的，不是答题）");
+    expect(text).toContain("用户问：下标一定要从 1 开始吗？");
+    expect(text).toContain("学根答：不一定");
+    expect(text).not.toMatch(/^问：/m);
+    expect(text).not.toMatch(/^答：/m);
+  });
+
+  it("writes done, half-taught and not-taught sections with counts from the progress data", () => {
+    const lesson = entry(KEY, SECTIONS);
+    const plan = Array.from({ length: 18 }, (_, index) => ({ title: `点 ${index + 1}` }));
+    const doc = docWith(
+      [
+        materialNode(SECTIONS, {
+          s1: { status: "done", plan: [{ title: "一" }], cards: ["c1"] },
+          s2: { status: "teaching", plan, cards: ["c2"] },
+          s3: { status: "teaching", plan: [{ title: "三" }], cards: [] },
+        }),
+        cardNode("c1", { section: "s1" }),
+        cardNode("c2", { section: "s2" }),
+      ],
+      { [KEY]: lesson },
+    );
+    const content = lessonContentOf(doc, KEY);
+    expect(content.left).toEqual(["§5.2", "§5.3"]);
+    const text = materialOf(doc, KEY, lesson);
+    expect(text).toContain("讲了的小节：§5.1、§5.2（讲了 1 张，计划 18 张）、§5.3（没讲）");
+    expect(text).toContain("还没讲完的小节：§5.2、§5.3");
+  });
+
+  it("writes no-book lesson progress the same way and puts the finish date first", () => {
+    const key = "physics/W3-2";
+    const plan = Array.from({ length: 18 }, (_, index) => ({ title: `点 ${index + 1}` }));
+    const lesson = entry(key, [], {
+      topic: "热学复习",
+      teach: { status: "teaching", plan, cards: ["n1"] },
+    });
+    const doc = docWith(
+      [
+        cardNode("n1", {
+          lesson: key,
+          material: LESSON_TARGET,
+          section: key,
+          n: 1,
+          title: "温度卡",
+          paragraphs: ["温度是平均动能。"],
+        }),
+      ],
+      { [key]: lesson },
+    );
+    const content = lessonContentOf(doc, key);
+    expect(content.left).toEqual(["热学复习"]);
+    const text = lessonMaterialMarkdown(content, lesson, DATE);
+    expect(text.startsWith("学完日期：2026-12-29\n课次：W3-2\n")).toBe(true);
+    expect(text).toContain("讲了的小节：热学复习（讲了 1 张，计划 18 张）");
+    expect(text).toContain("还没讲完的小节：热学复习");
+
+    const zero = entry("math/W9", SECTIONS.slice(2), { topic: "还没开始" });
+    const zeroDoc = docWith(
+      [materialNode(SECTIONS.slice(2))],
+      { "math/W9": zero },
+    );
+    const zeroText = materialOf(zeroDoc, "math/W9", zero);
+    expect(zeroText).toContain("讲了的小节：§5.3（没讲）");
   });
 
   it("lists left and missing sections in the header, never putting missing into left", () => {

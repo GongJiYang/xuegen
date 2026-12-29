@@ -3,6 +3,8 @@ import type {
   CanvasFinishRequest,
   CanvasFinishState,
 } from "../../shared/canvas-finish.js";
+import type { RunRecord } from "../run-log.js";
+import { runContextOf } from "../run-log-file.js";
 import type { BackgroundSession, CanvasFinishDeps } from "./deps.js";
 import { finishMaterialOf, finishPrompt } from "./prompt.js";
 import { cleanReason } from "./reason.js";
@@ -33,6 +35,11 @@ interface RunMeta {
   sessionId?: string | undefined;
   model?: { provider: string; id: string } | null | undefined;
   calls: number;
+  tokens: RunRecord["tokens"];
+  tools: Record<string, number>;
+  toolErrors: number;
+  skills: string[];
+  retries: number;
 }
 
 const jobs = new Map<string, Job>();
@@ -96,7 +103,7 @@ async function runOne(
   if (!status.pending) return { state: "written" };
   if (job.stopRequested) return { state: "error", error: "已停下" };
   const doc = deps.readDoc(request.canvasId);
-  const material = finishMaterialOf(doc, request.lesson);
+  const material = finishMaterialOf(doc, request.lesson, request.record.slice(0, 10));
   if (job.stopRequested) return { state: "error", error: "已停下" };
   deps.cleanupStaging(slug, { includeCommitted: false });
   const prompt = finishPrompt(request.record, material);
@@ -118,10 +125,20 @@ async function runOne(
       const driven = await driveBackgroundSession(session, prompt, {
         timeoutMs: FINISH_TIMEOUT_MS,
         setTimer: deps.setTimer,
+        now: deps.now,
+        context: runContextOf(
+          { sessionId: session.sessionId, model: session.model },
+          { kind: "course", slug: material.slug },
+        ),
       });
       timedOut = driven.timedOut;
       lastError = driven.lastError;
-      meta.calls = driven.calls;
+      meta.calls = driven.record.llmCalls;
+      meta.tokens = driven.record.tokens;
+      meta.tools = driven.record.tools;
+      meta.toolErrors = driven.record.toolErrors;
+      meta.skills = driven.record.skills;
+      meta.retries = driven.record.retries;
     }
   } catch (error) {
     const reason = cleanReason(error instanceof Error ? error.message : String(error));
@@ -156,7 +173,14 @@ async function runOne(
 async function runJob(job: Job, deps: CanvasFinishDeps): Promise<JobOutcome> {
   const started = deps.now();
   const slug = job.request.lesson.slice(0, job.request.lesson.indexOf("/"));
-  const meta: RunMeta = { calls: 0 };
+  const meta: RunMeta = {
+    calls: 0,
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    tools: {},
+    toolErrors: 0,
+    skills: [],
+    retries: 0,
+  };
   let outcome: JobOutcome;
   try {
     outcome = await runOne(job, deps, meta);
@@ -180,6 +204,11 @@ async function runJob(job: Job, deps: CanvasFinishDeps): Promise<JobOutcome> {
       model: meta.model,
       calls: meta.calls,
       ok: outcome.state === "written",
+      tokens: meta.tokens,
+      tools: meta.tools,
+      toolErrors: meta.toolErrors,
+      skills: meta.skills,
+      retries: meta.retries,
       ...(outcome.state === "error" ? { error: outcome.error } : {}),
     });
   } catch {

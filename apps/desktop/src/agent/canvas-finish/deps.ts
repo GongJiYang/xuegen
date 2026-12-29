@@ -1,5 +1,6 @@
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { CanvasDoc } from "../../shared/canvas-doc.js";
+import type { RunTokens } from "../run-log.js";
 
 export interface RecordStatus {
   exists: boolean;
@@ -29,6 +30,11 @@ export interface RunRecordInput {
   calls: number;
   ok: boolean;
   error?: string | undefined;
+  tokens?: RunTokens | undefined;
+  tools?: Record<string, number> | undefined;
+  toolErrors?: number | undefined;
+  skills?: string[] | undefined;
+  retries?: number | undefined;
 }
 
 export interface CanvasFinishDeps {

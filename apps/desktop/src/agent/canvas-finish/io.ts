@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { readCanvas } from "../canvas-store.js";
 import { createXuegenSession } from "../session.js";
-import { appendSideCallRun } from "../side-call-log.js";
+import { roleId } from "../guard/roles.js";
+import { appendRunRecord } from "../run-log-file.js";
 import { runScript, type RunExecFile } from "../tools/run-script.js";
 import type { BackgroundSession, CanvasFinishDeps, RecordStatus, BackgroundSessionInput } from "./deps.js";
 import { cleanupFinishStaging } from "./staging.js";
@@ -70,15 +71,20 @@ export function canvasFinishDeps(options: CanvasFinishIoOptions): CanvasFinishDe
     },
     openSession: options.openSession ?? defaultOpenSession,
     recordRun: (input) => {
-      appendSideCallRun({
-        home: options.home,
-        sessionId: input.sessionId,
-        model: input.model,
-        role: { kind: "course", slug: input.slug },
-        started: input.started,
-        calls: input.calls,
-        ok: input.ok,
-        ...(input.error !== undefined ? { error: input.error } : {}),
+      appendRunRecord(options.home, {
+        start: new Date(input.started).toISOString(),
+        durationMs: Date.now() - input.started,
+        session: input.sessionId ?? "",
+        role: roleId({ kind: "course", slug: input.slug }),
+        model: input.model ? `${input.model.provider}/${input.model.id}` : "",
+        llmCalls: input.calls,
+        tokens: input.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        tools: input.tools ?? {},
+        toolErrors: input.toolErrors ?? 0,
+        skills: input.skills ?? [],
+        retries: input.retries ?? 0,
+        outcome: input.ok ? "ok" : "error",
+        ...(input.ok ? {} : { error: (input.error ?? "").slice(0, 200) }),
       });
     },
     now: options.now ?? Date.now,

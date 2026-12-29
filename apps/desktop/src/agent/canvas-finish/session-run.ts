@@ -1,15 +1,26 @@
+import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import {
+  createRunState,
+  finalizeRunRecord,
+  foldRunEvent,
+  type RunContext,
+  type RunRecord,
+} from "../run-log.js";
 import type { BackgroundSession } from "./deps.js";
 import { cleanReason, reasonFromAssistantError, reasonFromToolError } from "./reason.js";
 
 export interface DriveOptions {
   timeoutMs: number;
   setTimer: (ms: number, fn: () => void) => () => void;
+  now: () => number;
+  context: RunContext;
 }
 
 export interface DriveResult {
   timedOut: boolean;
   lastError: string | null;
   calls: number;
+  record: RunRecord;
 }
 
 export async function driveBackgroundSession(
@@ -18,9 +29,23 @@ export async function driveBackgroundSession(
   options: DriveOptions,
 ): Promise<DriveResult> {
   let lastError: string | null = null;
-  let calls = 0;
   let timedOut = false;
+  let state = createRunState();
+  let settled: RunRecord | null = null;
+  const foldedStart = foldRunEvent(
+    state,
+    { type: "agent_start" } as AgentSessionEvent,
+    options.now(),
+    options.context,
+  );
+  state = foldedStart.state;
+  const fold = (event: unknown): void => {
+    const folded = foldRunEvent(state, event as AgentSessionEvent, options.now(), options.context);
+    state = folded.state;
+    if (folded.record !== null) settled = folded.record;
+  };
   const unsubscribe = session.subscribe((event) => {
+    fold(event);
     const entry = event as {
       type?: string;
       message?: unknown;
@@ -30,12 +55,9 @@ export async function driveBackgroundSession(
     };
     if (entry.type === "message_end") {
       const message = entry.message as { role?: unknown; stopReason?: unknown } | null | undefined;
-      if (message?.role === "assistant") {
-        calls += 1;
-        if (message.stopReason === "error") {
-          const reason = reasonFromAssistantError(message);
-          if (reason !== null) lastError = reason;
-        }
+      if (message?.role === "assistant" && message.stopReason === "error") {
+        const reason = reasonFromAssistantError(message);
+        if (reason !== null) lastError = reason;
       }
       return;
     }
@@ -58,5 +80,6 @@ export async function driveBackgroundSession(
     stopTimer();
     unsubscribe();
   }
-  return { timedOut, lastError, calls };
+  const record = settled ?? finalizeRunRecord(state, timedOut, options.now(), options.context);
+  return { timedOut, lastError, calls: record.llmCalls, record };
 }

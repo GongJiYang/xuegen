@@ -6,6 +6,7 @@ import type {
   LessonAskContent,
   LessonCardContent,
   LessonContent,
+  LessonSectionProgress,
 } from "../../shared/canvas-lesson-content.js";
 import { cardMarkdown } from "../lecture-raw.js";
 
@@ -73,7 +74,7 @@ function cardViewOf(card: LessonCardContent): LessonCardView {
 
 function triesMarkdown(tries: readonly CardTry[]): string | null {
   if (tries.length === 0) return null;
-  const lines = ["#### 作答", ""];
+  const lines = ["#### 用户的作答", ""];
   tries.forEach((item, index) => {
     if (index > 0) lines.push("");
     lines.push(`**第 ${index + 1} 次 · ${VERDICT_LABEL[item.verdict]}**`);
@@ -88,8 +89,8 @@ function askMarkdown(ask: LessonAskContent, cardId: string): string[] {
   if (ask.answer.quote !== undefined) {
     lines.push(`引用：${indentContinuation(cleanBlock(ask.answer.quote), "  ")}`);
   }
-  lines.push(`问：${indentContinuation(cleanInline(ask.answer.question), "  ")}`);
-  lines.push(`答：${cleanInline(ask.answer.title)}`);
+  lines.push(`用户问：${indentContinuation(cleanInline(ask.answer.question), "  ")}`);
+  lines.push(`学根答：${cleanInline(ask.answer.title)}`);
   for (const paragraph of ask.answer.paragraphs) {
     lines.push(indentContinuation(cleanBlock(paragraph), "  "));
   }
@@ -99,7 +100,7 @@ function askMarkdown(ask: LessonAskContent, cardId: string): string[] {
 function asksMarkdown(asks: readonly LessonAskContent[], cardId: string): string | null {
   if (asks.length === 0) return null;
   const blocks = asks.map((ask) => askMarkdown(ask, cardId).join("\n"));
-  return ["#### 提问", "", blocks.join("\n\n")].join("\n");
+  return ["#### 用户的提问（学根回答的，不是答题）", "", blocks.join("\n\n")].join("\n");
 }
 
 function cardBlockOf(card: LessonCardContent): string {
@@ -154,7 +155,15 @@ function cardGroupsOf(content: LessonContent, entry: CanvasLessonEntry): CardGro
   return groups;
 }
 
+function progressLabel(progress: LessonSectionProgress): string {
+  const label = cleanInline(progress.label);
+  if (progress.done) return label;
+  if (progress.cards === 0) return `${label}（没讲）`;
+  return `${label}（讲了 ${progress.cards} 张，计划 ${progress.planned} 张）`;
+}
+
 function taughtLabels(content: LessonContent, entry: CanvasLessonEntry): string[] {
+  if (content.sections !== undefined) return content.sections.map(progressLabel);
   if (entry.sections.length === 0) {
     if (content.left.length > 0) return [];
     const label = entry.topic.trim() !== "" ? entry.topic : entry.lesson;
@@ -165,11 +174,12 @@ function taughtLabels(content: LessonContent, entry: CanvasLessonEntry): string[
     .map((section) => cleanInline(section.label));
 }
 
-function introMarkdown(content: LessonContent, entry: CanvasLessonEntry): string {
+function introMarkdown(content: LessonContent, entry: CanvasLessonEntry, finishedOn: string | undefined): string {
   const taught = taughtLabels(content, entry);
   const left = content.left.map(cleanInline);
   const missing = content.missing.map(cleanInline);
   const lines = [
+    ...(finishedOn !== undefined && finishedOn.trim() !== "" ? [`学完日期：${cleanInline(finishedOn)}`] : []),
     `课次：${cleanInline(entry.lesson)}`,
     `主题：${cleanInline(entry.topic)}`,
     `讲了的小节：${taught.length > 0 ? taught.join("、") : "无"}`,
@@ -180,8 +190,12 @@ function introMarkdown(content: LessonContent, entry: CanvasLessonEntry): string
   return lines.join("\n");
 }
 
-export function lessonMaterialMarkdown(content: LessonContent, entry: CanvasLessonEntry): string {
-  const blocks = [introMarkdown(content, entry)];
+export function lessonMaterialMarkdown(
+  content: LessonContent,
+  entry: CanvasLessonEntry,
+  finishedOn?: string,
+): string {
+  const blocks = [introMarkdown(content, entry, finishedOn)];
   for (const group of cardGroupsOf(content, entry)) {
     blocks.push(`## ${group.title}`);
     for (const card of group.cards) blocks.push(cardBlockOf(card));
