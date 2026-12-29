@@ -255,4 +255,92 @@ describe("finish-deps", () => {
     await expect(stop).resolves.toEqual({ ok: false, error: "学根中途关掉了" });
     expect(clientMock.listeners).toHaveLength(0);
   });
+  it("assignSection / unassignSection / clearFree 接对；finish 带 left 和 partial", async () => {
+    const from = { material: "m1", section: "s2", label: "§5.2", at: "2026-12-14T09:00:00.000Z" };
+    const previous = entryOf("epp/D8");
+    clientMock.data.mockImplementation(async (request: { kind: string }) => {
+      switch (request.kind) {
+        case "course.finish":
+          return {
+            ok: true,
+            data: {
+              slug: "epp",
+              record: "2026-12-14-01",
+              heading: "第 8 课",
+              lesson: { id: "D8", content: "行星轨道" },
+              done: false,
+              next: null,
+              existing: false,
+              undoable: true,
+            },
+          };
+        case "canvas.assignSection":
+          return { ok: true, data: { key: "epp/D8", from } };
+        case "canvas.unassignSection":
+          return { ok: true, data: { key: "epp/D8" } };
+        case "canvas.patch":
+          return { ok: true, data: { doc: docOf({}), changed: true } };
+        default:
+          throw new Error(`unexpected ${request.kind}`);
+      }
+    });
+    const deps = createFinishDeps();
+    await expect(
+      deps.finish({
+        slug: "epp",
+        lesson: "D8",
+        unanswered: false,
+        left: "§5.1、§5.2",
+        partial: true,
+      }),
+    ).resolves.toEqual({ ok: true, record: "2026-12-14-01", undoable: true });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "course.finish",
+      slug: "epp",
+      lesson: "D8",
+      today: "2026-12-14",
+      unanswered: false,
+      left: "§5.1、§5.2",
+      partial: true,
+    });
+    await expect(deps.assignSection!({ canvasId: "a", course: "epp", lesson: "D8" })).resolves.toEqual({
+      ok: true,
+      key: "epp/D8",
+      from,
+    });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "canvas.assignSection",
+      id: "a",
+      course: "epp",
+      lesson: "D8",
+      today: "2026-12-14",
+    });
+    await expect(
+      deps.unassignSection!({
+        canvasId: "a",
+        course: "epp",
+        lesson: "D8",
+        from,
+        learning: "epp/D9",
+        previous,
+        cards: ["c1", "c2"],
+      }),
+    ).resolves.toEqual({ ok: true });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "canvas.unassignSection",
+      id: "a",
+      course: "epp",
+      lesson: "D8",
+      from,
+      learning: "epp/D9",
+      previous,
+      cards: ["c1", "c2"],
+    });
+    await expect(deps.clearFree!("a")).resolves.toEqual({ ok: true });
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "canvas.patch",
+      id: "a",
+      patch: { free: null },
+    });
+  });
 });

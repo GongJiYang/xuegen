@@ -124,6 +124,7 @@ export function startTeachNext(input: {
     ahead: input.ahead,
     pendingNext: true,
     skeleton: input.skeleton,
+    placeholder: false,
     phase: input.skeleton ? "reading" : null,
     error: null,
     nextRequestId: requestId,
@@ -153,6 +154,38 @@ export function startTeachNext(input: {
     ...(lesson === undefined ? {} : { lesson }),
   };
   sendTeachRequest(request, (reply) => handleNextReply(key, requestId, reply, input.skeleton));
+}
+
+export function setTeachPlaceholder(input: {
+  canvasId: string;
+  materialId: string;
+  sectionId: string;
+  ahead: boolean;
+  canLink?: (() => boolean) | undefined;
+}): void {
+  const key = teachKey(input.canvasId, input.materialId, input.sectionId);
+  const state = ensureState(input.canvasId, input.materialId, input.sectionId, input.ahead);
+  if (input.canLink !== undefined) state.canLink = input.canLink;
+  if (state.pendingNext || state.placeholder) return;
+  updateState(key, {
+    lesson: undefined,
+    ahead: input.ahead,
+    pendingNext: false,
+    skeleton: true,
+    placeholder: true,
+    phase: "reading",
+    error: null,
+    pendingN: null,
+  });
+  emit();
+}
+
+export function clearTeachPlaceholder(canvasId: string, materialId: string, sectionId: string): void {
+  const key = teachKey(canvasId, materialId, sectionId);
+  const current = stateOf(key);
+  if (current === undefined || !current.placeholder) return;
+  updateState(key, { skeleton: false, placeholder: false, phase: null, error: null });
+  emit();
 }
 
 export function startTeachPrepare(input: {

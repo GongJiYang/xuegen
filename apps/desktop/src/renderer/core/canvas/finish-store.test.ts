@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { emptyRest, type CanvasDoc, type CanvasDocNode, type CanvasLessonEntry } from "@shared/canvas-doc.js";
 import {
+  assignAndFinish,
   checkFinish,
   finishLesson,
+  skipFree,
   getFinishState,
   resetFinishStore,
   retryFinish,
@@ -78,10 +80,52 @@ function answeredNode(key: string): CanvasDocNode {
 interface FakeOptions {
   docs?: Record<string, CanvasDoc>;
   readDoc?: FinishDeps["readDoc"];
+  assignSection?: NonNullable<FinishDeps["assignSection"]>;
+  unassignSection?: NonNullable<FinishDeps["unassignSection"]>;
+  clearFree?: NonNullable<FinishDeps["clearFree"]>;
   finish?: FinishDeps["finish"];
   unfinish?: FinishDeps["unfinish"];
   recordStatus?: FinishDeps["recordStatus"];
   background?: FinishDeps["background"];
+}
+
+function assignDefault(docs: Map<string, CanvasDoc>, input: {
+  canvasId: string;
+  course: string;
+  lesson: string;
+}): { ok: true; key: string; from: NonNullable<CanvasDoc["xuegen"]["free"]> } | { ok: false; error: string } {
+  const doc = docs.get(input.canvasId);
+  const free = doc?.xuegen.free;
+  if (doc === undefined || free === undefined) return { ok: false, error: "这一小节已经不在了" };
+  const key = `${input.course}/${input.lesson}`;
+  const previous = doc.xuegen.lessons?.[key];
+  const sections = previous?.sections ?? [];
+  const nextSections = sections.some((item) => item.material === free.material && item.section === free.section)
+    ? sections
+    : [...sections, { material: free.material, section: free.section, label: free.label }];
+  doc.xuegen.lessons = {
+    ...(doc.xuegen.lessons ?? {}),
+    [key]: {
+      ...(previous ?? {
+        course: input.course,
+        lesson: input.lesson,
+        topic: "课",
+        sections: nextSections,
+        missing: [],
+        at: "2026-12-01T00:00:00.000Z",
+      }),
+      sections: nextSections,
+    },
+  };
+  doc.xuegen.learning = key;
+  delete doc.xuegen.free;
+  for (const node of doc.nodes) {
+    const source = node.xuegen.source as { material?: string; section?: string } | undefined;
+    if (node.xuegen.kind === "card" && source?.material === free.material && source?.section === free.section && node.xuegen.lesson === undefined) {
+      node.xuegen.lesson = key;
+    }
+  }
+  return { ok: true, key, from: free };
 }
 
 function fakeEnv(options: FakeOptions = {}) {
@@ -107,6 +151,40 @@ function fakeEnv(options: FakeOptions = {}) {
       if (next === entry) return;
       if (doc.xuegen.lessons === undefined) doc.xuegen.lessons = {};
       doc.xuegen.lessons[key] = next;
+    },
+    async assignSection(input) {
+      calls.push("assignSection");
+      if (options.assignSection !== undefined) return options.assignSection(input);
+      return assignDefault(docs, input);
+    },
+    async unassignSection(input) {
+      calls.push("unassignSection");
+      if (options.unassignSection !== undefined) return options.unassignSection(input);
+      const doc = docs.get(input.canvasId);
+      if (doc === undefined) return { ok: false, error: "画布不在了" };
+      const key = `${input.course}/${input.lesson}`;
+      doc.xuegen.free = input.from;
+      if (input.learning === null) delete doc.xuegen.learning;
+      else doc.xuegen.learning = input.learning;
+      if (input.previous === null) {
+        if (doc.xuegen.lessons !== undefined) delete doc.xuegen.lessons[key];
+      } else {
+        if (doc.xuegen.lessons === undefined) doc.xuegen.lessons = {};
+        doc.xuegen.lessons[key] = input.previous;
+      }
+      const cards = new Set(input.cards);
+      for (const node of doc.nodes) {
+        if (cards.has(node.id) && node.xuegen.lesson === key) delete node.xuegen.lesson;
+      }
+      return { ok: true };
+    },
+    async clearFree(canvasId) {
+      calls.push("clearFree");
+      if (options.clearFree !== undefined) return options.clearFree(canvasId);
+      const doc = docs.get(canvasId);
+      if (doc === undefined) return { ok: false, error: "画布不在了" };
+      delete doc.xuegen.free;
+      return { ok: true };
     },
     async finish(input) {
       calls.push("finish");
@@ -493,5 +571,194 @@ describe("finish-store", () => {
     expect(env.docs.get("a")?.xuegen.lessons?.[k9]?.finish).toBeUndefined();
     expect(env.docs.get("a")?.xuegen.lessons?.[k8]?.finish?.error).toBe("a8 写不动");
     expect(env.docs.get("b")?.xuegen.lessons?.[k8]?.finish?.record).toBe("2026-12-14-01");
+  });
+  it("assignAndFinish：没讲完就带 left 和 partial，存下 from；都讲完了不带 left", async () => {
+    const free = { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-14T09:00:00.000Z" };
+    const material = {
+      id: "m1",
+      type: "text" as const,
+      x: 0,
+      y: 0,
+      width: 320,
+      height: 200,
+      text: "# Stars",
+      xuegen: {
+        kind: "material" as const,
+        format: "pdf",
+        title: "Stars",
+        file: "raw/books/stars.md",
+        shelf: "stars",
+        pages: 100,
+        status: "ready",
+        sections: [
+          { id: "s1", level: 2, title: "5.1 甲", from: 1, to: 20 },
+          { id: "s2", level: 2, title: "5.2 乙", from: 21, to: 40 },
+        ],
+        teach: {
+          s1: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] },
+        },
+      },
+    };
+    const card = (id: string, section: string): CanvasDocNode => ({
+      id,
+      type: "text",
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 80,
+      xuegen: {
+        kind: "card",
+        card: { n: 1, total: 1, title: id, covers: [], paragraphs: ["正文"], terms: [] },
+        source: { material: "m1", section, title: section },
+        summary: "小结",
+        at: "2026-12-01T00:00:00.000Z",
+      },
+    });
+    const key = "epp/D10";
+    const partialDoc = docOf(
+      {
+        [key]: entryOf(key, {
+          sections: [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ],
+        }),
+      },
+      [material, card("c1", "s1"), card("c2", "s2")],
+    );
+    partialDoc.xuegen.learning = "epp/D9";
+    partialDoc.xuegen.lessons!["epp/D9"] = entryOf("epp/D9");
+    partialDoc.xuegen.free = free;
+    const finishInputs: Parameters<FinishDeps["finish"]>[0][] = [];
+    const env = fakeEnv({
+      docs: { a: partialDoc },
+      finish: async (input) => {
+        finishInputs.push(input);
+        return { ok: true, record: "2026-12-14-01", undoable: true };
+      },
+    });
+    await assignAndFinish("a", "epp", "D10", () => undefined, env.deps);
+    await flush();
+    expect(finishInputs[0]).toEqual({
+      slug: "epp",
+      lesson: "D10",
+      unanswered: true,
+      left: "§5.2",
+      partial: true,
+    });
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish).toEqual({
+      record: "2026-12-14-01",
+      at: "2026-12-14T10:00:00.000Z",
+      undoable: true,
+      from: free,
+      partial: true,
+    });
+    expect(env.docs.get("a")?.xuegen.free).toBeUndefined();
+    expect(env.docs.get("a")?.nodes.find((node) => node.id === "c2")?.xuegen.lesson).toBe(key);
+
+    const doneMaterial = {
+      ...material,
+      xuegen: {
+        ...material.xuegen,
+        teach: {
+          s1: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] },
+          s2: { status: "done", plan: [{ title: "乙" }], cards: ["c2"] },
+        },
+      },
+    };
+    const doneDoc = docOf(
+      {
+        [key]: entryOf(key, {
+          sections: [
+            { material: "m1", section: "s1", label: "§5.1" },
+            { material: "m1", section: "s2", label: "§5.2" },
+          ],
+        }),
+      },
+      [doneMaterial, card("c1", "s1"), card("c2", "s2")],
+    );
+    doneDoc.xuegen.learning = "epp/D9";
+    doneDoc.xuegen.lessons!["epp/D9"] = entryOf("epp/D9");
+    doneDoc.xuegen.free = free;
+    const doneInputs: Parameters<FinishDeps["finish"]>[0][] = [];
+    const doneEnv = fakeEnv({
+      docs: { a: doneDoc },
+      finish: async (input) => {
+        doneInputs.push(input);
+        return { ok: true, record: "2026-12-14-02", undoable: true };
+      },
+    });
+    await assignAndFinish("a", "epp", "D10", () => undefined, doneEnv.deps);
+    await flush();
+    expect(doneInputs[0]).toEqual({ slug: "epp", lesson: "D10", unanswered: true });
+    expect(doneEnv.docs.get("a")?.xuegen.lessons?.[key]?.finish).toEqual({
+      record: "2026-12-14-02",
+      at: "2026-12-14T10:00:00.000Z",
+      undoable: true,
+      from: free,
+    });
+  });
+
+  it("assignAndFinish 的 course.finish 失败就退回点之前；撤销也回到点之前", async () => {
+    const free = { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-14T09:00:00.000Z" };
+    const key = "epp/D10";
+    const baseDoc = docOf(
+      { "epp/D8": entryOf("epp/D8") },
+      [{
+        id: "c1",
+        type: "text",
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 80,
+        xuegen: {
+          kind: "card",
+          card: { n: 1, total: 1, title: "c1", covers: [], paragraphs: ["正文"], terms: [] },
+          source: { material: "m1", section: "s2", title: "s2" },
+          summary: "小结",
+          at: "2026-12-01T00:00:00.000Z",
+        },
+      }],
+    );
+    baseDoc.xuegen.learning = "epp/D8";
+    baseDoc.xuegen.free = free;
+    const before = JSON.stringify(baseDoc);
+
+    const failing = fakeEnv({
+      docs: { a: structuredClone(baseDoc) },
+      finish: async () => ({ ok: false, error: "这门课不在计划里" }),
+    });
+    await assignAndFinish("a", "epp", "D10", () => undefined, failing.deps);
+    await flush();
+    expect(JSON.stringify(failing.docs.get("a"))).toBe(before);
+    expect(failing.notifications).toEqual(["这门课不在计划里"]);
+    expect(getFinishState("a", key)).toEqual({ phase: "none", error: null });
+    expect(failing.calls).toContain("unassignSection");
+
+    const env = fakeEnv({
+      docs: { a: structuredClone(baseDoc) },
+      finish: async () => ({ ok: true, record: "2026-12-14-01", undoable: true }),
+    });
+    await assignAndFinish("a", "epp", "D10", () => undefined, env.deps);
+    await flush();
+    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null });
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish?.from).toEqual(free);
+    await undoFinish("a", key, env.deps);
+    expect(JSON.stringify(env.docs.get("a"))).toBe(before);
+    expect(env.calls).toContain("unfinish");
+    expect(env.calls).toContain("unassignSection");
+  });
+
+  it("skipFree：只清掉 free，别的不动，也不调库", async () => {
+    const key = "epp/D8";
+    const doc = docOf({ [key]: entryOf(key) });
+    doc.xuegen.learning = key;
+    doc.xuegen.free = { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-01T00:00:00.000Z" };
+    const env = fakeEnv({ docs: { a: doc } });
+    await skipFree("a", env.deps);
+    expect(env.docs.get("a")?.xuegen.free).toBeUndefined();
+    expect(env.docs.get("a")?.xuegen.learning).toBe(key);
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]).toEqual(entryOf(key));
+    expect(env.calls).toEqual(["clearFree"]);
   });
 });

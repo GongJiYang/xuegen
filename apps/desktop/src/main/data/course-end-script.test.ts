@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -175,5 +175,45 @@ describe.skipIf(!hasJj)("course.finish / unfinish / recordStatus with real scrip
       code: "script-failed",
       error: "这条记录不在了，可能已经撤销过",
     });
+  });
+  it("finish 带 left 时只记学了一半不打勾；不带 left 才算学完打勾", async () => {
+    const partial = await handleDataRequest({
+      kind: "course.finish",
+      slug: "epp",
+      lesson: "D10",
+      today: "2026-12-29",
+      unanswered: false,
+      left: "§5.1、§5.2",
+      partial: true,
+    });
+    expect(partial.ok).toBe(true);
+    if (!partial.ok) return;
+    const partialData = partial.data as { record: string; done: boolean };
+    expect(partialData.done).toBe(false);
+    const partialText = readFileSync(join(vault, "wiki/courses/epp.md"), "utf8");
+    expect(partialText).toContain("- 只学了一半：还没讲完 §5.1、§5.2");
+    expect(partialText).not.toContain("完成：D10");
+    const status = await handleDataRequest({
+      kind: "course.recordStatus",
+      slug: "epp",
+      record: partialData.record,
+    });
+    expect(status.ok).toBe(true);
+    if (status.ok) {
+      expect((status.data as { done: boolean }).done).toBe(false);
+    }
+
+    const done = await handleDataRequest({
+      kind: "course.finish",
+      slug: "epp",
+      lesson: "D11",
+      today: "2026-12-29",
+      unanswered: false,
+    });
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect((done.data as { done: boolean }).done).toBe(true);
+    const doneText = readFileSync(join(vault, "wiki/courses/epp.md"), "utf8");
+    expect(doneText).toContain("完成：D11");
   });
 });

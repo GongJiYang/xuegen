@@ -46,6 +46,7 @@ export function courseFinishArgs(
   today: string,
   workspace: string,
   unanswered: boolean,
+  left?: string,
 ): string[] {
   const args = [
     "finish",
@@ -56,6 +57,7 @@ export function courseFinishArgs(
     "--lesson",
     lesson,
     ...(unanswered ? ["--unanswered"] : []),
+    ...(left === undefined ? [] : ["--left", left]),
     "--json",
   ];
   return withToday(args, today);
@@ -131,10 +133,19 @@ export async function courseFinishRun(vault: string, request: {
   lesson: string;
   today: string;
   unanswered: boolean;
+  left?: string;
 }): Promise<DataResponse> {
   const result = await runScript(
     "course/course-close.mjs",
-    courseFinishArgs(vault, request.slug, request.lesson, request.today, resolveWorkspace(), request.unanswered),
+    courseFinishArgs(
+      vault,
+      request.slug,
+      request.lesson,
+      request.today,
+      resolveWorkspace(),
+      request.unanswered,
+      request.left,
+    ),
   );
   if (!result.ok) return { ...result, error: courseCloseReason(result.error) };
   return { ok: true, data: courseFinishOf(result.data, request.slug) };

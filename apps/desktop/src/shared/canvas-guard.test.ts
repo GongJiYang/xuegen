@@ -179,6 +179,31 @@ describe("isDataRequest — canvas.startLesson / lessons / learning", () => {
       },
       { kind: "canvas.patch", id: "my-canvas", patch: { learning: "orbits/D9" } },
       { kind: "canvas.patch", id: "my-canvas", patch: { learning: null } },
+      {
+        kind: "canvas.patch",
+        id: "my-canvas",
+        patch: {
+          free: { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-22T09:00:00.000Z" },
+        },
+      },
+      { kind: "canvas.patch", id: "my-canvas", patch: { free: null } },
+      {
+        kind: "canvas.patch",
+        id: "my-canvas",
+        patch: {
+          lessons: {
+            "orbits/D9": lesson({
+              finish: {
+                record: "2026-12-22-01",
+                at: "2026-12-22T09:30:00.000Z",
+                undoable: true,
+                from: { material: "m1", section: "s2", label: "§5.2 乙", at: "2026-12-22T09:00:00.000Z" },
+                partial: true,
+              },
+            }),
+          },
+        },
+      },
     ];
     for (const request of valid) {
       expect(isDataRequest(request), JSON.stringify(request)).toBe(true);
@@ -224,6 +249,40 @@ describe("isDataRequest — canvas.startLesson / lessons / learning", () => {
       { kind: "canvas.patch", id: "my-canvas", patch: { learning: "" } },
       { kind: "canvas.patch", id: "my-canvas", patch: { learning: 1 } },
       { kind: "canvas.patch", id: "my-canvas", patch: { learning: "orbits/D9", extra: 1 } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { free: { material: "m1", section: "s2" } } },
+      { kind: "canvas.patch", id: "my-canvas", patch: { free: "x" } },
+      {
+        kind: "canvas.patch",
+        id: "my-canvas",
+        patch: {
+          lessons: {
+            "orbits/D9": lesson({
+              finish: {
+                record: "2026-12-22-01",
+                at: "2026-12-22T09:30:00.000Z",
+                undoable: true,
+                from: { material: "m1", section: "s2", label: "§5.2 乙", at: "bad" },
+              },
+            }),
+          },
+        },
+      },
+      {
+        kind: "canvas.patch",
+        id: "my-canvas",
+        patch: {
+          lessons: {
+            "orbits/D9": lesson({
+              finish: {
+                record: "2026-12-22-01",
+                at: "2026-12-22T09:30:00.000Z",
+                undoable: true,
+                partial: false,
+              },
+            }),
+          },
+        },
+      },
     ];
     for (const request of invalid) {
       expect(isDataRequest(request), JSON.stringify(request)).toBe(false);

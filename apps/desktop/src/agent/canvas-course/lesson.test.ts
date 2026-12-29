@@ -287,4 +287,19 @@ describe("startLesson patch shape", () => {
     expect(result.sections.map((item) => item.label)).toEqual(["§5.2", "§5.3"]);
     expect(result.missing).toEqual([]);
   });
+  it("starts the lesson and clears free in the same patch", async () => {
+    const doc = docWithLearning();
+    doc.xuegen.free = {
+      material: "m1",
+      section: "s3",
+      label: "§5.3 Moons",
+      at: "2026-12-22T09:00:00.000Z",
+    };
+    const patches: CanvasPatch[] = [];
+    await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      depsOf(doc, patches),
+    );
+    expect(patches).toEqual([{ learning: "orbits/D9", free: null }]);
+  });
 });

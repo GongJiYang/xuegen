@@ -1046,4 +1046,64 @@ describe("lessons / learning", () => {
     expect(setDangling.doc.xuegen.learning).toBeUndefined();
     expect(setDangling.changed).toBe(false);
   });
+  it("free 存一次再读一样；坏掉只丢它；补丁设 null 删掉；finish.from 原样往返", () => {
+    const free = {
+      material: "m1",
+      section: "s5",
+      label: "§5.5 算法正确性",
+      at: "2026-12-22T09:00:00.000Z",
+    };
+    const finish = {
+      record: "2026-12-22-01",
+      at: "2026-12-22T09:30:00.000Z",
+      undoable: true,
+      from: free,
+      partial: true as const,
+    };
+    const doc = docWith();
+    doc.xuegen.free = free;
+    doc.xuegen.lessons = {
+      "orbits/D9": lessonEntry({ finish }),
+    };
+    const text = serializeCanvasDoc(doc);
+    const parsed = parseCanvasDoc(text);
+    expect(parsed).toEqual({ ok: true, doc });
+    if (!parsed.ok) return;
+    expect(parsed.doc.xuegen.free).toEqual(free);
+    expect(parsed.doc.xuegen.lessons?.["orbits/D9"]?.finish).toEqual(finish);
+
+    for (const bad of [
+      "x",
+      { material: "m1", section: "s5", label: "§5.5" },
+      { material: "m1", section: "s5", label: "§5.5", at: "bad" },
+      { material: "", section: "s5", label: "§5.5", at: free.at },
+      { material: "m1", section: "s5", label: "§5.5", at: free.at, extra: 1 },
+    ]) {
+      const broken = parseCanvasDoc(
+        JSON.stringify({
+          nodes: [],
+          edges: [],
+          xuegen: { version: 1, title: "T", subject: null, created: "c", updated: "u", free: bad },
+        }),
+      );
+      expect(broken.ok).toBe(true);
+      if (!broken.ok) continue;
+      expect(broken.doc.xuegen.free).toBeUndefined();
+      expect(broken.doc.rest.xuegen.free).toBeUndefined();
+      expect(serializeCanvasDoc(broken.doc)).not.toContain('"free"');
+    }
+
+    const base = docWith();
+    const set = applyCanvasPatch(base, { free }, "2026-12-22T10:00:00.000Z");
+    expect(set.ok && set.changed).toBe(true);
+    if (!set.ok) return;
+    expect(set.doc.xuegen.free).toEqual(free);
+    const same = applyCanvasPatch(set.doc, { free }, "2026-12-22T10:00:01.000Z");
+    expect(same.ok && same.changed).toBe(false);
+    const cleared = applyCanvasPatch(set.doc, { free: null }, "2026-12-22T10:00:02.000Z");
+    expect(cleared.ok && cleared.changed).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.doc.xuegen.free).toBeUndefined();
+    expect(serializeCanvasDoc(cleared.doc)).not.toContain('"free"');
+  });
 });

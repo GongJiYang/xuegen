@@ -1,70 +1,22 @@
 import { useCallback, type RefObject } from "react";
-import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasPatch } from "@shared/canvas-doc.js";
+import * as client from "../../core/client.js";
+import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
+import { todayKey } from "../../core/today.js";
 import { isLessonTarget, TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import {
   getTeachRequest,
   retryTeachNext,
+  setTeachPlaceholder,
   startTeachNext,
   teachKey,
 } from "../../core/canvas/teach-store.js";
 import { sectionCards } from "../../core/canvas/teach-view.js";
-import {
-  teachPlacementForLessonTarget,
-  teachPlacementForSection,
-  type TeachPlacement,
-} from "../../core/canvas/teach-placement.js";
 import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
 import { materialNodeById } from "./canvas-page-teach-helpers.js";
-
-function lessonContainsSection(doc: CanvasDoc, key: string, materialId: string, sectionId: string): boolean {
-  const entry = doc.xuegen.lessons?.[key];
-  if (entry === undefined) return false;
-  return entry.sections.some(
-    (section) => section.material === materialId && section.section === sectionId,
-  );
-}
-
-function placementOf(
-  doc: CanvasDoc,
-  materialId: string,
-  sectionId: string,
-  nextN: number,
-): TeachPlacement | null {
-  if (isLessonTarget(materialId, sectionId, sectionId)) {
-    return teachPlacementForLessonTarget(doc, sectionId, nextN);
-  }
-  const materialNode = materialNodeById(doc, materialId);
-  if (materialNode === undefined) return null;
-  return teachPlacementForSection(doc, materialNode, sectionId, nextN);
-}
-
-function lessonKeyForSection(
-  doc: CanvasDoc,
-  materialId: string,
-  sectionId: string,
-): string | undefined {
-  if (isLessonTarget(materialId, sectionId, sectionId)) {
-    return doc.xuegen.lessons?.[sectionId] === undefined ? undefined : sectionId;
-  }
-  const learningKey = doc.xuegen.learning;
-  if (
-    learningKey !== undefined &&
-    lessonContainsSection(doc, learningKey, materialId, sectionId)
-  ) {
-    return learningKey;
-  }
-  const cards = sectionCards(doc, materialId, sectionId);
-  const last = cards[cards.length - 1];
-  const lastKey = last === undefined ? undefined : last.xuegen.lesson;
-  if (
-    typeof lastKey === "string" &&
-    lessonContainsSection(doc, lastKey, materialId, sectionId)
-  ) {
-    return lastKey;
-  }
-  return undefined;
-}
+import { choiceForSection, freeSectionOf } from "./canvas-page-teach-free.js";
+import { lessonKeyForSection, placementOf } from "./canvas-page-teach-lesson-target.js";
 
 export function useTeachLessonActions({
   canvasId,
@@ -75,6 +27,9 @@ export function useTeachLessonActions({
   panRect,
   farRef,
   trackTyping,
+  apply,
+  reload,
+  showToast,
 }: {
   canvasId: string;
   docRef: RefObject<CanvasDoc>;
@@ -84,6 +39,9 @@ export function useTeachLessonActions({
   panRect: (rect: { x: number; y: number; w: number; h: number }, zoomTo100?: boolean) => boolean;
   farRef: RefObject<boolean>;
   trackTyping: (key: string, afterPan?: boolean) => () => void;
+  apply: (patch: CanvasPatch) => void;
+  reload: () => void;
+  showToast: (message: string) => void;
 }): {
   startLessonSection: (
     materialId: string,
@@ -145,13 +103,15 @@ export function useTeachLessonActions({
     [panRect, farRef, docRef, sizesRef],
   );
 
+  const courseOn = useCanvasPlugin("course");
   const onTeachSection = useCallback(
     (materialId: string, sectionId: string): void => {
-      const placement = placementOf(docRef.current, materialId, sectionId, sectionCards(docRef.current, materialId, sectionId).length + 1);
+      const currentDoc = docRef.current;
+      const placement = placementOf(currentDoc, materialId, sectionId, sectionCards(currentDoc, materialId, sectionId).length + 1);
       if (placement === null) return;
-      const cards = sectionCards(docRef.current, materialId, sectionId);
+      const cards = sectionCards(currentDoc, materialId, sectionId);
       const key = teachKey(canvasId, materialId, sectionId);
-      const lesson = lessonKeyForSection(docRef.current, materialId, sectionId);
+      const lesson = lessonKeyForSection(currentDoc, materialId, sectionId);
       if (cards.length > 0) {
         if (getTeachRequest(key).pendingNext) return;
         trackTyping(key);
@@ -167,19 +127,79 @@ export function useTeachLessonActions({
         });
         return;
       }
-      startTeachNext({
-        canvasId,
-        materialId,
-        sectionId,
-        skeleton: true,
-        ahead: aheadRef.current,
-        canLink,
-        ...(lesson === undefined ? {} : { lesson }),
-        n: cards.length + 1,
-      });
+      const subject = currentDoc.xuegen.subject;
+      const ask = courseOn && lesson === undefined && subject !== null && subject !== "";
+      if (!ask) {
+        startTeachNext({
+          canvasId,
+          materialId,
+          sectionId,
+          skeleton: true,
+          ahead: aheadRef.current,
+          canLink,
+          ...(lesson === undefined ? {} : { lesson }),
+          n: cards.length + 1,
+        });
+        panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
+        return;
+      }
+      if (getTeachRequest(key).placeholder || getTeachRequest(key).pendingNext) return;
+      const n = cards.length + 1;
+      const teachNormal = (withFree: boolean): void => {
+        startTeachNext({
+          canvasId,
+          materialId,
+          sectionId,
+          skeleton: true,
+          ahead: aheadRef.current,
+          canLink,
+          n,
+        });
+        if (!withFree) return;
+        const free = freeSectionOf(docRef.current, materialId, sectionId);
+        if (free !== null) apply({ free });
+      };
+      setTeachPlaceholder({ canvasId, materialId, sectionId, ahead: aheadRef.current, canLink });
       panRect({ x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height });
+      void choiceForSection(canvasId, materialId, sectionId).then((choice) => {
+        if (choice === null || choice.exact === null) {
+          teachNormal(true);
+          return;
+        }
+        const exact = choice.exact;
+        void client
+          .data({
+            kind: "canvas.startLesson",
+            id: canvasId,
+            course: exact.course,
+            lesson: exact.lesson,
+            today: todayKey(),
+          })
+          .then((result) => {
+            if (!result.ok) {
+              showToast(result.error);
+              teachNormal(true);
+              return;
+            }
+            reload();
+            startTeachNext({
+              canvasId,
+              materialId,
+              sectionId,
+              skeleton: true,
+              ahead: aheadRef.current,
+              canLink,
+              lesson: `${exact.course}/${exact.lesson}`,
+              n,
+            });
+          })
+          .catch((error: unknown) => {
+            showToast(error instanceof Error ? error.message : String(error));
+            teachNormal(true);
+          });
+      });
     },
-    [canvasId, panRect, trackTyping, aheadRef, canLink, docRef],
+    [canvasId, panRect, trackTyping, aheadRef, canLink, docRef, courseOn, apply, reload, showToast],
   );
 
   const onNextCard = useCallback(

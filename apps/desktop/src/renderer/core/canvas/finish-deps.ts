@@ -71,6 +71,38 @@ export function createFinishDeps(
       });
       if (!result.ok) throw new Error(result.error);
     },
+    async assignSection(input) {
+      const result = await client.data({
+        kind: "canvas.assignSection",
+        id: input.canvasId,
+        course: input.course,
+        lesson: input.lesson,
+        today: todayKey(),
+      });
+      if (!result.ok) return { ok: false, error: result.error };
+      return { ok: true, key: result.data.key, from: result.data.from };
+    },
+    async unassignSection(input) {
+      const result = await client.data({
+        kind: "canvas.unassignSection",
+        id: input.canvasId,
+        course: input.course,
+        lesson: input.lesson,
+        from: input.from,
+        learning: input.learning,
+        previous: input.previous,
+        cards: [...input.cards],
+      });
+      return result.ok ? { ok: true } : { ok: false, error: result.error };
+    },
+    async clearFree(canvasId) {
+      const result = await client.data({
+        kind: "canvas.patch",
+        id: canvasId,
+        patch: { free: null },
+      });
+      return result.ok ? { ok: true } : { ok: false, error: result.error };
+    },
     async finish(input) {
       const result = await client.data({
         kind: "course.finish",
@@ -78,6 +110,8 @@ export function createFinishDeps(
         lesson: input.lesson,
         today: todayKey(),
         unanswered: input.unanswered,
+        ...(input.left === undefined ? {} : { left: input.left }),
+        ...(input.partial === undefined ? {} : { partial: input.partial }),
       });
       if (!result.ok) return { ok: false, error: result.error };
       return { ok: true, record: result.data.record, undoable: result.data.undoable };

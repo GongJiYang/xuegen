@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasPatch } from "@shared/canvas-doc.js";
 import { TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
@@ -63,6 +63,7 @@ export function useCanvasPageTeach({
   reload,
   ahead,
   showToast,
+  apply,
   recordLearned,
   displayView,
   visibleInsets,
@@ -78,6 +79,7 @@ export function useCanvasPageTeach({
   reload: () => void;
   ahead: boolean;
   showToast: (message: string) => void;
+  apply: (patch: CanvasPatch) => void;
   recordLearned: (nodeId: string) => void;
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
@@ -251,6 +253,9 @@ export function useCanvasPageTeach({
     panRect,
     farRef,
     trackTyping,
+    apply,
+    reload,
+    showToast,
   });
 
   const onShowSection = useCallback(

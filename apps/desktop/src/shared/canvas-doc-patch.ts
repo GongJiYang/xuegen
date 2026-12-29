@@ -198,6 +198,17 @@ export function applyCanvasPatch(
       }
     }
   }
+  if (patch.free !== undefined) {
+    if (patch.free === null) {
+      if (w.xuegen.free !== undefined) {
+        delete editXuegen(w).free;
+        w.changed = true;
+      }
+    } else if (!sameValue(w.xuegen.free, patch.free)) {
+      editXuegen(w).free = cloneValue(patch.free);
+      w.changed = true;
+    }
+  }
   if (w.xuegen.learning !== undefined) {
     const lessons = w.xuegen.lessons;
     if (lessons === undefined || !Object.hasOwn(lessons, w.xuegen.learning)) {

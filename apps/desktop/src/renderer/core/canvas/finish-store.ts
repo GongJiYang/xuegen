@@ -1,155 +1,32 @@
-import { useSyncExternalStore } from "react";
-import type { CanvasDoc, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
+import {
+  cardsOfFree,
+  clearErrorChange,
+  deleteAssignContext,
+  errorMessageChange,
+  getAssignContext,
+  getFinishState,
+  patchQuietly,
+  partsOf,
+  reasonOf,
+  resetFinishCore,
+  setPhase,
+  startWrite,
+  stateKey,
+  type AssignUndoContext,
+  type FinishDeps,
+} from "./finish-core.js";
 
-export type FinishPhase = "none" | "starting" | "writing" | "written" | "failed" | "undoing";
-
-export interface FinishState {
-  phase: FinishPhase;
-  error: string | null;
-  retryable?: boolean;
-}
-
-export interface FinishDeps {
-  readDoc(canvasId: string): Promise<CanvasDoc>;
-  patchLesson(
-    canvasId: string,
-    key: string,
-    change: (entry: CanvasLessonEntry) => CanvasLessonEntry,
-  ): Promise<void>;
-  finish(input: {
-    slug: string;
-    lesson: string;
-    unanswered: boolean;
-  }): Promise<{ ok: true; record: string; undoable: boolean } | { ok: false; error: string }>;
-  unfinish(input: { slug: string; record: string }): Promise<{ ok: true } | { ok: false; error: string }>;
-  recordStatus(input: {
-    slug: string;
-    record: string;
-  }): Promise<{ ok: true; exists: boolean; pending: boolean } | { ok: false; error: string }>;
-  background(input: {
-    canvasId: string;
-    key: string;
-    record: string;
-    action: "write" | "stop" | "status";
-  }): Promise<{ ok: true; state: "written" | "writing" | "idle" } | { ok: false; error: string }>;
-  notify(message: string): void;
-  now(): string;
-}
+export type { FinishDeps, FinishState, FinishPhase } from "./finish-core.js";
+export { getFinishState, useFinishState } from "./finish-core.js";
+export { assignAndFinish, skipFree } from "./finish-assign.js";
 
 type BackgroundReply = Awaited<ReturnType<FinishDeps["background"]>>;
 type UnfinishReply = Awaited<ReturnType<FinishDeps["unfinish"]>>;
 type RecordStatusReply = Awaited<ReturnType<FinishDeps["recordStatus"]>>;
 
-const EMPTY_STATE: FinishState = { phase: "none", error: null };
-
-const states = new Map<string, FinishState>();
-const listeners = new Set<() => void>();
 const checking = new Map<string, Promise<void>>();
-
-function stateKey(canvasId: string, key: string): string {
-  return `${canvasId}\u0000${key}`;
-}
-
-function emit(): void {
-  for (const listener of [...listeners]) listener();
-}
-
-function subscribeFinish(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function getFinishState(canvasId: string, key: string): FinishState {
-  return states.get(stateKey(canvasId, key)) ?? EMPTY_STATE;
-}
-
-export function useFinishState(canvasId: string, key: string): FinishState {
-  return useSyncExternalStore(
-    subscribeFinish,
-    () => getFinishState(canvasId, key),
-    () => getFinishState(canvasId, key),
-  );
-}
-
-function setPhase(
-  sk: string,
-  phase: FinishPhase,
-  error: string | null,
-  retryable?: boolean,
-): void {
-  states.set(sk, retryable === undefined ? { phase, error } : { phase, error, retryable });
-  emit();
-}
-
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function partsOf(key: string): { slug: string; lesson: string } {
-  const at = key.indexOf("/");
-  return { slug: key.slice(0, at), lesson: key.slice(at + 1) };
-}
-
-function clearErrorChange(entry: CanvasLessonEntry): CanvasLessonEntry {
-  if (entry.finish === undefined || entry.finish.error === undefined) return entry;
-  const finish = { ...entry.finish };
-  delete finish.error;
-  return { ...entry, finish };
-}
-
-function removeFinishChange(entry: CanvasLessonEntry): CanvasLessonEntry {
-  if (entry.finish === undefined) return entry;
-  const next = { ...entry };
-  delete next.finish;
-  return next;
-}
-
-function errorMessageChange(reason: string): (entry: CanvasLessonEntry) => CanvasLessonEntry {
-  return (entry) => {
-    if (entry.finish === undefined) return entry;
-    return { ...entry, finish: { ...entry.finish, error: reason } };
-  };
-}
-
-async function patchQuietly(
-  canvasId: string,
-  key: string,
-  change: (entry: CanvasLessonEntry) => CanvasLessonEntry,
-  deps: FinishDeps,
-): Promise<void> {
-  try {
-    await deps.patchLesson(canvasId, key, change);
-  } catch (error) {
-    deps.notify(reasonOf(error));
-  }
-}
-
-async function startWrite(
-  canvasId: string,
-  key: string,
-  record: string,
-  deps: FinishDeps,
-): Promise<void> {
-  const sk = stateKey(canvasId, key);
-  setPhase(sk, "writing", null);
-  let reply: BackgroundReply;
-  try {
-    reply = await deps.background({ canvasId, key, record, action: "write" });
-  } catch (error) {
-    reply = { ok: false, error: reasonOf(error) };
-  }
-  if (getFinishState(canvasId, key).phase !== "writing") return;
-  if (reply.ok) {
-    setPhase(sk, "written", null);
-    await patchQuietly(canvasId, key, clearErrorChange, deps);
-    return;
-  }
-  setPhase(sk, "failed", reply.error);
-  await patchQuietly(canvasId, key, errorMessageChange(reply.error), deps);
-}
 
 export async function finishLesson(
   canvasId: string,
@@ -220,12 +97,14 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
     deps.notify(reasonOf(error));
     return;
   }
-  const record = doc.xuegen.lessons?.[key]?.finish?.record;
+  const finish = doc.xuegen.lessons?.[key]?.finish;
+  const record = finish?.record;
   if (record === undefined) return;
+  const from = finish?.from;
   const again = getFinishState(canvasId, key);
   if (again.phase !== "writing" && again.phase !== "written" && again.phase !== "failed") return;
   setPhase(sk, "undoing", null, current.phase === "failed");
-  const { slug } = partsOf(key);
+  const { slug, lesson } = partsOf(key);
   let stop: BackgroundReply;
   try {
     stop = await deps.background({ canvasId, key, record, action: "stop" });
@@ -239,7 +118,33 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
     undone = { ok: false, error: reasonOf(error) };
   }
   if (undone.ok) {
-    await patchQuietly(canvasId, key, removeFinishChange, deps);
+    if (from !== undefined && deps.unassignSection !== undefined) {
+      const context = getAssignContext(sk);
+      const rollback: AssignUndoContext = context ?? {
+        from,
+        learning: null,
+        previous: null,
+        cards: cardsOfFree(doc, from),
+      };
+      const result = await deps.unassignSection({
+        canvasId,
+        course: slug,
+        lesson,
+        from,
+        learning: rollback.learning,
+        previous: rollback.previous,
+        cards: rollback.cards,
+      });
+      if (!result.ok) deps.notify(result.error);
+    } else {
+      await patchQuietly(canvasId, key, (entry) => {
+        if (entry.finish === undefined) return entry;
+        const next = { ...entry };
+        delete next.finish;
+        return next;
+      }, deps);
+    }
+    deleteAssignContext(sk);
     setPhase(sk, "none", null);
     return;
   }
@@ -273,7 +178,12 @@ async function runCheck(canvasId: string, key: string, deps: FinishDeps): Promis
   }
   if (!status.ok) return;
   if (!status.exists) {
-    await patchQuietly(canvasId, key, removeFinishChange, deps);
+    await patchQuietly(canvasId, key, (entry) => {
+      if (entry.finish === undefined) return entry;
+      const next = { ...entry };
+      delete next.finish;
+      return next;
+    }, deps);
     return;
   }
   if (!status.pending) {
@@ -312,7 +222,6 @@ export function checkFinish(canvasId: string, key: string, deps: FinishDeps): Pr
 }
 
 export function resetFinishStore(): void {
-  states.clear();
   checking.clear();
-  emit();
+  resetFinishCore();
 }

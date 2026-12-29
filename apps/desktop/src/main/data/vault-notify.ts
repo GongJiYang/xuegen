@@ -4,6 +4,7 @@ import { handleDataRequest } from "./handler.js";
 const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
   "calendar.write",
   "canvas.addMaterial",
+  "canvas.assignSection",
   "canvas.create",
   "canvas.fromCourse",
   "canvas.openSubject",
@@ -11,6 +12,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "canvas.restore",
   "canvas.startLesson",
   "canvas.trash",
+  "canvas.unassignSection",
   "cards.add",
   "cards.sync",
   "course.afterDone",
@@ -47,6 +49,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
 ]);
 
 const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest["kind"]>([
+  "canvas.assignSection",
   "canvas.create",
   "canvas.fromCourse",
   "canvas.openSubject",
@@ -54,6 +57,7 @@ const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest
   "canvas.restore",
   "canvas.startLesson",
   "canvas.trash",
+  "canvas.unassignSection",
 ]);
 
 export function writesVault(kind: DataRequest["kind"]): boolean {

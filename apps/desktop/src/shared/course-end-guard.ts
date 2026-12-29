@@ -32,7 +32,7 @@ export function isCourseEndRequest(value: Record<string, unknown>): boolean {
       );
     case "course.finish":
       return (
-        hasExactKeys(value, ["kind", "slug", "lesson", "today", "unanswered"]) &&
+        hasExactKeys(value, ["kind", "slug", "lesson", "today", "unanswered", "left", "partial"]) &&
         typeof value.slug === "string" &&
         /^[a-z0-9][a-z0-9-]*$/.test(value.slug) &&
         typeof value.lesson === "string" &&
@@ -41,7 +41,13 @@ export function isCourseEndRequest(value: Record<string, unknown>): boolean {
         !/[\r\n]/.test(value.lesson) &&
         typeof value.today === "string" &&
         isIsoDate(value.today) &&
-        typeof value.unanswered === "boolean"
+        typeof value.unanswered === "boolean" &&
+        (value.left === undefined ||
+          (typeof value.left === "string" &&
+            value.left.trim().length > 0 &&
+            value.left.length <= 2000 &&
+            !/[\r\n]/.test(value.left))) &&
+        (value.partial === undefined || value.partial === true)
       );
     case "course.unfinish":
     case "course.recordStatus":

@@ -1,11 +1,11 @@
 import {
   CANVAS_XUEGEN_KEYS,
   isLessonKey,
-  parseCanvasLessons,
   isRecord,
   type CanvasDocRest,
   type CanvasDocXuegen,
 } from "./canvas-doc-types.js";
+import { isCanvasFreeSection, parseCanvasLessons } from "./canvas-doc-lesson.js";
 
 export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocRest): CanvasDocXuegen {
   const xuegen: CanvasDocXuegen = {
@@ -30,6 +30,7 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
   if (rawXuegen.home === true) xuegen.home = true;
   const lessons = parseCanvasLessons(rawXuegen.lessons);
   if (lessons !== null) xuegen.lessons = lessons;
+  if (isCanvasFreeSection(rawXuegen.free)) xuegen.free = rawXuegen.free;
   if (
     typeof rawXuegen.learning === "string" &&
     isLessonKey(rawXuegen.learning) &&
@@ -45,6 +46,7 @@ export function parseXuegen(rawXuegen: Record<string, unknown>, rest: CanvasDocR
     else if (key === "home" && xuegen.home === undefined) rest.xuegen[key] = value;
     else if (key === "lessons" && xuegen.lessons === undefined) rest.xuegen[key] = value;
     else if (key === "learning" && xuegen.learning === undefined) rest.xuegen[key] = value;
+    else if (key === "free") continue;
   }
   return xuegen;
 }
@@ -66,6 +68,7 @@ export function xuegenRecord(xuegen: CanvasDocXuegen, restXuegen: Record<string,
     out.lessons = xuegen.lessons;
   }
   if (xuegen.learning !== undefined) out.learning = xuegen.learning;
+  if (xuegen.free !== undefined) out.free = xuegen.free;
   for (const [key, value] of Object.entries(restXuegen)) {
     if (!(key in out)) out[key] = value;
   }

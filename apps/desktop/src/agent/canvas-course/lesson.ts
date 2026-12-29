@@ -40,7 +40,7 @@ function materialPosition(doc: CanvasDoc): { x: number; y: number } {
   return { x: Math.round(minX - MATERIAL_WIDTH - COURSE_GROUP_GAP), y: Math.round(minY) };
 }
 
-function matchSections(input: {
+export function matchSections(input: {
   doc: CanvasDoc;
   bookSections: ReturnType<typeof sectionsForLesson>;
   material: ReturnType<typeof materialNodeOf>;
@@ -103,10 +103,14 @@ function entryPatch(
     patch.lessons = { [key]: entry };
   }
   if (doc.xuegen.learning !== key) patch.learning = key;
-  return { patch, changed: patch.lessons !== undefined || patch.learning !== undefined };
+  if (doc.xuegen.free !== undefined) patch.free = null;
+  return {
+    patch,
+    changed: patch.lessons !== undefined || patch.learning !== undefined || patch.free !== undefined,
+  };
 }
 
-function findCourse(
+export function findCourse(
   outline: SubjectOutline,
   courseSlug: string,
 ): SubjectOutlineCourse {

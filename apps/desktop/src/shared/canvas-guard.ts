@@ -11,10 +11,8 @@ import {
   CANVAS_TITLE_LIMIT,
   isCanvasId,
 } from "./canvas-doc.js";
-import {
-  isCanvasLessonEntry,
-  isLessonKey,
-} from "./canvas-doc-types.js";
+import { isLessonKey } from "./canvas-doc-types.js";
+import { isCanvasFreeSection, isCanvasLessonEntry } from "./canvas-doc-lesson.js";
 
 const NODE_KINDS = ["material", "card", "answer", "note", "concept"];
 const EDGE_BYS = ["flow", "ai", "user"];
@@ -218,6 +216,7 @@ function isCanvasPatch(value: unknown): boolean {
   if (value.home !== undefined && value.home !== true) return false;
   if (value.lessons !== undefined && !isLessonsPatch(value.lessons)) return false;
   if (value.learning !== undefined && !isLearningPatch(value.learning)) return false;
+  if (value.free !== undefined && value.free !== null && !isCanvasFreeSection(value.free)) return false;
   return true;
 }
 
@@ -248,6 +247,9 @@ export function isCanvasRequest(value: Record<string, unknown>): boolean {
     case "canvas.fromCoursePreview":
     case "canvas.openSubject":
     case "canvas.startLesson":
+    case "canvas.sectionLessons":
+    case "canvas.assignSection":
+    case "canvas.unassignSection":
       return isCanvasCourseRequest(value);
     default:
       return false;

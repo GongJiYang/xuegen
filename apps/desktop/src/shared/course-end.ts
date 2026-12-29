@@ -47,7 +47,7 @@ export interface CourseRecordStatus {
 export type CourseEndRequest =
   | { kind: "course.end"; slug: string; today: string; lesson?: string }
   | { kind: "course.record"; slug: string; id: string }
-  | { kind: "course.finish"; slug: string; lesson: string; today: string; unanswered: boolean }
+  | { kind: "course.finish"; slug: string; lesson: string; today: string; unanswered: boolean; left?: string; partial?: true }
   | { kind: "course.unfinish"; slug: string; record: string }
   | { kind: "course.recordStatus"; slug: string; record: string };
 

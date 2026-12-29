@@ -31,6 +31,7 @@ export type {
   CanvasDocRest,
   CanvasDocXuegen,
   CanvasEdgeBy,
+  CanvasFreeSection,
   CanvasEdgePatch,
   CanvasEdgeXuegen,
   CanvasLessonEntry,
@@ -55,10 +56,23 @@ export {
   CANVAS_PATCH_KEYS,
   CANVAS_TEXT_LIMIT,
   CANVAS_TITLE_LIMIT,
+  CANVAS_XUEGEN_KEYS,
 } from "./canvas-doc-types.js";
+export {
+  CANVAS_FREE_KEYS,
+  CANVAS_LESSON_FINISH_KEYS,
+  CANVAS_LESSON_KEYS,
+  CANVAS_LESSON_SECTION_KEYS,
+  isCanvasLessonEntry,
+  isCanvasLessonFinish,
+  isCanvasLessonSection,
+  isCanvasLessons,
+  parseCanvasLessons,
+} from "./canvas-doc-lesson.js";
 export { applyCanvasPatch } from "./canvas-doc-patch.js";
 export { reuseNodes } from "./canvas-doc-reuse.js";
 export { emptyRest } from "./canvas-doc-types.js";
+export { isCanvasFreeSection } from "./canvas-doc-lesson.js";
 
 export function emptyCanvasDoc(input: { title: string; subject: string | null; now: string }): CanvasDoc {
   return {

@@ -118,6 +118,7 @@ export function useCanvasPageCanvasSetup({
     reload,
     ahead,
     showToast,
+    apply: store.apply,
     recordLearned: learning.recordLearned,
     displayView,
     visibleInsets,
