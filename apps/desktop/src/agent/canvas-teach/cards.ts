@@ -3,7 +3,6 @@ import { isLessonKey } from "../../shared/canvas-doc-types.js";
 import type { PlacementRect } from "../../shared/canvas-placement.js";
 import type {
   TeachCard,
-  TeachPlanItem,
   TeachSectionState,
   TeachState,
 } from "../../shared/canvas-teach.js";
@@ -87,7 +86,7 @@ export function linkedCardsFrom(doc: CanvasDoc, state: TeachSectionState): Linke
 export function cardRange(
   material: MaterialXuegen,
   section: MaterialSection,
-  item: TeachPlanItem,
+  item: { from?: number; to?: number },
 ): { from?: number; to?: number } | undefined {
   return cardPageRange(material, section, item);
 }

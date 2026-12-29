@@ -7032,6 +7032,12 @@
 [data-skin="bear"] .bear-lesson-check-label { display:block; margin-bottom:2px; color:var(--soft); font-size:var(--fs-1); line-height:var(--lh-1); font-weight:600; }
 [data-skin="bear"] .bear-lesson-foot { display:flex; align-items:center; gap:12px; margin:14px 40px 16px; }
 [data-skin="bear"] .bear-lesson-foot-gap { flex:1; }
+[data-skin="bear"] .bear-lesson-review { display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:none; color:var(--soft); font-family:var(--font-ui); font-size:var(--fs-1); line-height:var(--lh-1); cursor:default; }
+[data-skin="bear"] button.bear-lesson-review { cursor:pointer; }
+[data-skin="bear"] .bear-lesson-review[data-state="ok"] { color:var(--done-11); }
+[data-skin="bear"] .bear-lesson-review[data-state="doubt"] { color:var(--warn-text); }
+[data-skin="bear"] .bear-lesson-review[data-state="failed"] { color:var(--danger); }
+[data-skin="bear"] .bear-lesson-doubt { margin:0 40px 16px; padding:12px 14px; border:1px solid var(--rule); border-radius:var(--r-2); background:var(--warn-bg, var(--pane-2)); }
 [data-skin="bear"] .bear-lesson-done { color:var(--soft); font-size:var(--fs-1); line-height:var(--lh-1); }
 [data-skin="bear"] .bear-lesson-label { display:flex; align-items:baseline; min-width:0; white-space:nowrap; }
 [data-skin="bear"] .bear-lesson-label-fixed { flex:none; white-space:pre; }

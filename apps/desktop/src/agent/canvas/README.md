@@ -1,6 +1,6 @@
 # agent/canvas — 画布相关的共用件
 
-给 `canvas-teach`、`canvas-ask`、`canvas-grade` 共用：读原文、连线卡、JSON 与 LaTeX 修复、文字规整、并发上限、画布节点小工具。
+给 `canvas-teach`、`canvas-ask`、`canvas-grade`、`canvas-review` 共用：读原文、连线卡、JSON 与 LaTeX 修复、文字规整、并发上限、画布节点小工具。
 
 - `read-section.ts`：读资料原文（PDF / md / epub），`cardPageRange` 算卡片前后各一页的页段。
 - `json.ts`：修 JSON 里未转义的 LaTeX 反斜杠与字面 `\n`，解析 JSON。

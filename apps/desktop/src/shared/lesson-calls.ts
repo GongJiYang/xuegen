@@ -35,6 +35,7 @@ export interface LessonReview {
   verdict: "ok" | "doubt" | "unchecked";
   issues: LessonReviewIssue[];
   reason?: string;
+  kept?: boolean;
   model: string;
   same: boolean;
 }
@@ -132,11 +133,13 @@ export function lessonReviewFrom(value: unknown): LessonReview | null {
   if (issues === null) return null;
   if (typeof value.model !== "string" || typeof value.same !== "boolean") return null;
   if (value.reason !== undefined && typeof value.reason !== "string") return null;
+  if (value.kept !== undefined && typeof value.kept !== "boolean") return null;
   const normalized = verdict === "doubt" && issues.length === 0 ? "ok" : verdict;
   return {
     verdict: normalized,
     issues,
     ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
+    ...(typeof value.kept === "boolean" ? { kept: value.kept } : {}),
     model: value.model,
     same: value.same,
   };

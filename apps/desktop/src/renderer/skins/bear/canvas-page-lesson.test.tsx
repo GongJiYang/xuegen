@@ -21,9 +21,11 @@ import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { resetLinkStore } from "../../core/canvas/link-store.js";
 import { resetAskStore } from "../../core/canvas/ask-store.js";
 import { resetGradeStore } from "../../core/canvas/grade-store.js";
+import { resetReviewStore } from "../../core/canvas/review-store.js";
 import { setTodayOverride, todayKey } from "../../core/today.js";
 import { LearningProvider } from "../../core/settings/learning-context.js";
 import { CanvasPage, type CanvasPageProps } from "./canvas-page.js";
+import { articleStrings } from "../../core/lesson-article/strings.js";
 
 const TODAY = "2026-12-28";
 const NOW = "2026-12-28T09:00:00.000Z";
@@ -302,6 +304,7 @@ beforeEach(() => {
   resetAskStore();
   resetGradeStore();
   resetLinkStore();
+  resetReviewStore();
   docs = new Map();
   lessonSections = {};
   lessonTopics = {};
@@ -350,10 +353,14 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function pageElement(id: string, overrides: Partial<CanvasPageProps> = {}) {
+function pageElement(
+  id: string,
+  overrides: Partial<CanvasPageProps> = {},
+  learning: { ahead?: boolean; review?: boolean } = { ahead: false },
+) {
   const doc = docs.get(id);
   return (
-    <LearningProvider settings={{ ahead: false }} update={() => undefined}>
+    <LearningProvider settings={learning} update={() => undefined}>
       <CanvasPage
         canvasId={id}
         items={doc === undefined ? [] : [listItem(id, doc)]}
@@ -368,8 +375,12 @@ function pageElement(id: string, overrides: Partial<CanvasPageProps> = {}) {
   );
 }
 
-function renderPage(id: string, overrides: Partial<CanvasPageProps> = {}) {
-  return render(pageElement(id, overrides));
+function renderPage(
+  id: string,
+  overrides: Partial<CanvasPageProps> = {},
+  learning: { ahead?: boolean; review?: boolean } = { ahead: false },
+) {
+  return render(pageElement(id, overrides, learning));
 }
 
 function lineGroup(): HTMLElement {
@@ -397,6 +408,59 @@ function replyTeach(
     for (const listener of [...clientMock.listeners]) {
       listener({ type: "canvas-teach-reply", requestId, ...reply });
     }
+  });
+}
+
+interface ReviewCall {
+  type: "canvas-review";
+  requestId: string;
+  canvasId: string;
+  nodeId: string;
+  action: "check" | "fix" | "keep";
+}
+
+function reviewCalls(): ReviewCall[] {
+  return clientMock.send.mock.calls
+    .map((call) => call[0] as Record<string, unknown>)
+    .filter((message) => message?.type === "canvas-review")
+    .map((message) => message as unknown as ReviewCall);
+}
+
+function replyReview(
+  requestId: string,
+  reply:
+    | { ok: true; review?: unknown; before?: unknown }
+    | { ok: false; error: string },
+): void {
+  act(() => {
+    for (const listener of [...clientMock.listeners]) {
+      listener({ type: "canvas-review-reply", requestId, ...reply });
+    }
+  });
+}
+
+function reviewOf(
+  verdict: "ok" | "doubt" | "unchecked",
+  over: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    verdict,
+    issues: verdict === "doubt" ? [{ claim: "卡里那句", book: "原书写法", fix: "改成原书" }] : [],
+    model: "m",
+    same: false,
+    ...over,
+  };
+}
+
+function withReview(id: string, cardId: string, review: unknown): void {
+  const doc = docs.get(id)!;
+  docs.set(id, {
+    ...doc,
+    nodes: doc.nodes.map((node) =>
+      node.id === cardId
+        ? { ...node, xuegen: { ...node.xuegen, review } }
+        : node,
+    ),
   });
 }
 
@@ -1367,5 +1431,432 @@ describe("CanvasPage 学这节在画布上讲", () => {
     expect(study.getAttribute("title")).toBe("先在插件里打开讲课");
     fireEvent.click(study);
     expect(startCalls()).toHaveLength(0);
+  });
+});
+
+describe("CanvasPage 讲完的卡对照原书", () => {
+  const key = "math/D9";
+
+  function lessonDoc(over: {
+    nodes: CanvasDocNode[];
+    learning?: string;
+    lessons?: Record<string, CanvasLessonEntry>;
+  }): CanvasDoc {
+    return courseDoc({
+      nodes: over.nodes,
+      learning: over.learning ?? key,
+      lessons: over.lessons ?? {
+        [key]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]),
+      },
+    });
+  }
+
+  function slotOf(container: HTMLElement, id: string): HTMLElement {
+    return container.querySelector<HTMLElement>(`[data-node-slot="${id}"]`)!;
+  }
+
+  async function releaseNextCard(
+    container: HTMLElement,
+    options: { done?: boolean; card?: CanvasDocNode; teach?: Record<string, unknown> } = {},
+  ): Promise<{ next: TeachCall; card: CanvasDocNode }> {
+    await screen.findByText("卡c1");
+    await userEvent.click(within(slotOf(container, "c1")).getByRole("button", { name: "讲下一张" }));
+    const next = teachCalls().filter((call) => call.action === "next").at(-1)!;
+    const card =
+      options.card ??
+      lessonCard("c2", "s1", { lesson: key, n: 2, total: 2, at: "2026-12-28T09:03:00.000Z" });
+    addCard(
+      "a",
+      card,
+      options.teach ?? {
+        s1: {
+          status: "teaching",
+          plan: [{ title: "A" }, { title: "B" }],
+          cards: ["c1", card.id],
+        },
+      },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: card.id, done: options.done ?? true });
+    return { next, card };
+  }
+
+  it("讲出一张带课次的卡自动发一次 check，审完在卡底写已对照，讲下一张不等审稿", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode({
+            s1: {
+              status: "teaching",
+              plan: [{ title: "A" }, { title: "B" }, { title: "C" }],
+              cards: ["c1"],
+            },
+          }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 3 }),
+        ],
+      }),
+    );
+    const { container } = renderPage("a", {}, { ahead: true });
+    await screen.findByText("卡c1");
+    await userEvent.click(within(slotOf(container, "c1")).getByRole("button", { name: "讲下一张" }));
+    const next = teachCalls().filter((call) => call.action === "next").at(-1)!;
+    const card = lessonCard("c2", "s1", { lesson: key, n: 2, total: 3 });
+    addCard(
+      "a",
+      card,
+      { s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1", "c2"] } },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: "c2", done: false });
+    await waitFor(() => expect(reviewCalls()).toHaveLength(1));
+    expect(reviewCalls()[0]).toMatchObject({ canvasId: "a", nodeId: "c2", action: "check" });
+    await waitFor(() => expect(slotOf(container, "c2").textContent).toContain(articleStrings.reviewing));
+    const prepare = teachCalls().find((call) => call.action === "prepare");
+    expect(prepare).toBeTruthy();
+    replyTeach(prepare!.requestId, { ok: true, done: false });
+    expect(reviewCalls()).toHaveLength(1);
+    const nextButton = within(slotOf(container, "c2")).getByRole("button", { name: "讲下一张" }) as HTMLButtonElement;
+    expect(nextButton.disabled).toBe(false);
+    await userEvent.click(nextButton);
+    expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(2);
+    const ok = reviewOf("ok");
+    withReview("a", "c2", ok);
+    replyReview(reviewCalls()[0]!.requestId, { ok: true, review: ok });
+    await waitFor(() => expect(slotOf(container, "c2").textContent).toContain(articleStrings.reviewOk));
+  });
+
+  it("开关关着、没有课次、没有书的卡都不发 check", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode({
+            s1: {
+              status: "teaching",
+              plan: [{ title: "A" }, { title: "B" }],
+              cards: ["c1"],
+            },
+          }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+        ],
+      }),
+    );
+    const off = renderPage("a", {}, { ahead: false, review: false });
+    const offCard = lessonCard("c2", "s1", { lesson: key, n: 2, total: 2 });
+    await releaseNextCard(off.container, { card: offCard });
+    await screen.findByText("卡c2");
+    expect(reviewCalls()).toHaveLength(0);
+    off.unmount();
+    cleanup();
+    resetTeachStore();
+    clientMock.send.mockClear();
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode({
+            s1: {
+              status: "teaching",
+              plan: [{ title: "A" }, { title: "B" }],
+              cards: ["c1"],
+            },
+          }),
+          lessonCard("c1", "s1", { n: 1, total: 2 }),
+        ],
+      }),
+    );
+    const plain = renderPage("a");
+    const noLesson = lessonCard("c2", "s1", { n: 2, total: 2 });
+    await releaseNextCard(plain.container, { card: noLesson });
+    await screen.findByText("卡c2");
+    expect(reviewCalls()).toHaveLength(0);
+  });
+
+  it("没有书的课次讲出来的卡不发 check", async () => {
+    const noBookKey = "math/D2";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [targetCard("c1", noBookKey, { n: 1, total: 2, topic: "环形队列" })],
+        learning: noBookKey,
+        lessons: {
+          [noBookKey]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: {
+              status: "teaching",
+              plan: [{ title: "A" }, { title: "B" }],
+              cards: ["c1"],
+              tone: 1,
+            },
+          },
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    await userEvent.click(within(slotOf(container, "c1")).getByRole("button", { name: "讲下一张" }));
+    const next = teachCalls().filter((call) => call.action === "next").at(-1)!;
+    const card = targetCard("c2", noBookKey, { n: 2, total: 2, topic: "环形队列" });
+    addLessonCard("a", card, noBookKey, {
+      status: "done",
+      plan: [{ title: "A" }, { title: "B" }],
+      cards: ["c1", "c2"],
+      tone: 1,
+    });
+    replyTeach(next.requestId, { ok: true, nodeId: "c2", done: true });
+    await screen.findByText("卡c2");
+    expect(reviewCalls()).toHaveLength(0);
+    expect(slotOf(container, "c2").textContent).not.toContain(articleStrings.reviewFailed);
+  });
+
+  it("卡底按结果写已对照、存疑点开、没对照原书带原因；远看不显示", async () => {
+    const doubt = reviewOf("doubt", {
+      issues: [
+        { claim: "第一句", book: "原书一", fix: "改一" },
+        { claim: "第二句", book: "原书二", fix: "改二" },
+      ],
+    });
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode(),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 4 }),
+          lessonCard("c2", "s1", { lesson: key, n: 2, total: 4 }),
+          lessonCard("c3", "s1", { lesson: key, n: 3, total: 4 }),
+          lessonCard("c4", "s1", { lesson: key, n: 4, total: 4, title: "没审卡" }),
+        ],
+      }),
+    );
+    withReview("a", "c1", reviewOf("ok"));
+    withReview("a", "c2", doubt);
+    withReview("a", "c3", reviewOf("unchecked", { reason: "读不了原文" }));
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(slotOf(container, "c1").textContent).toContain(articleStrings.reviewOk);
+
+    const doubtSlot = slotOf(container, "c2");
+    expect(doubtSlot.textContent).toContain(articleStrings.reviewDoubt(2));
+    const doubtButton = within(doubtSlot).getByRole("button", { name: articleStrings.reviewDoubt(2) });
+    await userEvent.click(doubtButton);
+    expect(doubtSlot.textContent).toContain(articleStrings.doubtTitle);
+    expect(doubtSlot.textContent).toContain("第一句");
+    expect(doubtSlot.textContent).toContain("原书一");
+    expect(doubtSlot.textContent).toContain("改一");
+    expect(doubtSlot.textContent).toContain(articleStrings.bookSays);
+    expect(doubtSlot.textContent).toContain(articleStrings.suggest);
+    expect(within(doubtSlot).getByRole("button", { name: articleStrings.fix })).toBeTruthy();
+    expect(within(doubtSlot).getByRole("button", { name: articleStrings.keep })).toBeTruthy();
+    await userEvent.click(doubtButton);
+    expect(doubtSlot.textContent).not.toContain(articleStrings.doubtTitle);
+
+    const unchecked = slotOf(container, "c3").querySelector<HTMLElement>(".bear-lesson-review")!;
+    expect(unchecked.textContent).toBe(articleStrings.reviewSkipped);
+    expect(unchecked.getAttribute("title")).toBe("读不了原文");
+    expect(slotOf(container, "c4").querySelector(".bear-lesson-review")).toBeNull();
+
+    setView("a", { x: 0, y: 0, scale: 0.3 });
+    cleanup();
+    const far = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(far.container.querySelector(".bear-lesson-review")).toBeNull();
+  });
+
+  it("没审成显示按钮，点了重审；中途最小化再开不转也不重审", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+          }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+        ],
+      }),
+    );
+    const first = renderPage("a", {}, { ahead: false });
+    await releaseNextCard(first.container);
+    await waitFor(() => expect(reviewCalls()).toHaveLength(1));
+    replyReview(reviewCalls()[0]!.requestId, { ok: false, error: "模型坏了" });
+    const failed = await waitFor(() => {
+      const button = within(slotOf(first.container, "c2")).getByRole("button", {
+        name: articleStrings.reviewFailed,
+      });
+      return button;
+    });
+    expect(failed.getAttribute("title")).toBe(articleStrings.reviewFailedTitle);
+    await userEvent.click(failed);
+    expect(reviewCalls()).toHaveLength(2);
+    expect(reviewCalls()[1]).toMatchObject({ action: "check", nodeId: "c2" });
+    await waitFor(() =>
+      expect(slotOf(first.container, "c2").textContent).toContain(articleStrings.reviewing),
+    );
+    first.unmount();
+    cleanup();
+    clientMock.send.mockClear();
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+          }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+          lessonCard("c2", "s1", { lesson: key, n: 2, total: 2 }),
+        ],
+      }),
+    );
+    resetTeachStore();
+    const second = renderPage("a");
+    await screen.findByText("卡c2");
+    expect(reviewCalls()).toHaveLength(0);
+    expect(slotOf(second.container, "c2").textContent).not.toContain(articleStrings.reviewing);
+  });
+
+  it("关掉再开结果还在，不重审", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode(),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1 }),
+        ],
+      }),
+    );
+    withReview("a", "c1", reviewOf("ok"));
+    const first = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(slotOf(first.container, "c1").textContent).toContain(articleStrings.reviewOk);
+    expect(reviewCalls()).toHaveLength(0);
+    first.unmount();
+    cleanup();
+    const second = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(slotOf(second.container, "c1").textContent).toContain(articleStrings.reviewOk);
+    expect(reviewCalls()).toHaveLength(0);
+  });
+
+  it("fix 改卡后自动再审一次，撤销回到改之前，covers 和 terms 与其它字段还在", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode({ s1: { status: "teaching", plan: [{ title: "A", from: 1, to: 2 }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1, title: "旧卡" }),
+        ],
+      }),
+    );
+    const doc = docs.get("a")!;
+    const oldNode = doc.nodes.find((node) => node.id === "c1")!;
+    const oldCard = oldNode.xuegen.card as Record<string, unknown>;
+    const oldReview = reviewOf("doubt", {
+      issues: [{ claim: "旧说法", book: "原书说法", fix: "新说法" }],
+    });
+    docs.set("a", {
+      ...doc,
+      nodes: doc.nodes.map((node) =>
+        node.id === "c1"
+          ? {
+              ...node,
+              color: "3",
+              x: 555,
+              y: 333,
+              xuegen: {
+                ...node.xuegen,
+                card: { ...oldCard, covers: ["定义"], terms: ["术语"] },
+                tries: [{ answer: "答", verdict: "right", text: "对", at: NOW }],
+                review: oldReview,
+              },
+            }
+          : node,
+      ),
+    });
+    const { container } = renderPage("a");
+    await screen.findByText("旧卡");
+    await userEvent.click(
+      within(slotOf(container, "c1")).getByRole("button", { name: articleStrings.reviewDoubt(1) }),
+    );
+    const fixButton = within(slotOf(container, "c1")).getByRole("button", { name: articleStrings.fix });
+    await userEvent.click(fixButton);
+    const fixCall = reviewCalls()[0]!;
+    expect(fixCall).toMatchObject({ canvasId: "a", nodeId: "c1", action: "fix" });
+    await waitFor(() => expect(slotOf(container, "c1").textContent).toContain(articleStrings.fixing));
+    const fixedCard = { ...oldCard, title: "新卡", paragraphs: ["新正文"], covers: ["定义"], terms: ["术语"] };
+    const fixedReview = reviewOf("ok", { issues: [] });
+    docs.set("a", {
+      ...docs.get("a")!,
+      nodes: docs.get("a")!.nodes.map((node) =>
+        node.id === "c1"
+          ? {
+              ...node,
+              text: "## 第 1 张 · 新卡\n\n新正文",
+              xuegen: {
+                ...node.xuegen,
+                card: fixedCard,
+                summary: "新小结",
+                review: fixedReview,
+              },
+            }
+          : node,
+      ),
+    });
+    replyReview(fixCall.requestId, {
+      ok: true,
+      review: fixedReview,
+      before: {
+        card: { ...oldCard, covers: ["定义"], terms: ["术语"] },
+        text: oldNode.text,
+        summary: oldNode.xuegen.summary,
+        review: oldReview,
+      },
+    });
+    await screen.findByText("新卡");
+    expect(slotOf(container, "c1").textContent).toContain(articleStrings.reviewOk);
+    const undo = await screen.findByRole("button", { name: canvasStrings.undo });
+    await userEvent.click(undo);
+    await waitFor(() => expect(docs.get("a")!.nodes.find((node) => node.id === "c1")?.text).toBe(oldNode.text));
+    const restored = docs.get("a")!.nodes.find((node) => node.id === "c1")!;
+    expect(restored).toMatchObject({ x: 555, y: 333, color: "3" });
+    expect(restored.xuegen.card).toMatchObject({ title: "旧卡", covers: ["定义"], terms: ["术语"] });
+    expect(restored.xuegen.summary).toBe(oldNode.xuegen.summary);
+    expect(restored.xuegen.tries).toHaveLength(1);
+    expect(restored.xuegen.review).toMatchObject({ verdict: "doubt", issues: [{ claim: "旧说法" }] });
+  });
+
+  it("keep 记住不再提示，重开还是", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode(),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1 }),
+        ],
+      }),
+    );
+    const doubt = reviewOf("doubt", {
+      issues: [{ claim: "旧说法", book: "原书说法", fix: "新说法" }],
+    });
+    withReview("a", "c1", doubt);
+    const first = renderPage("a");
+    await screen.findByText("卡c1");
+    await userEvent.click(
+      within(slotOf(first.container, "c1")).getByRole("button", { name: articleStrings.reviewDoubt(1) }),
+    );
+    await userEvent.click(
+      within(slotOf(first.container, "c1")).getByRole("button", { name: articleStrings.keep }),
+    );
+    expect(reviewCalls()[0]).toMatchObject({ action: "keep", nodeId: "c1" });
+    const kept = { ...doubt, kept: true };
+    withReview("a", "c1", kept);
+    replyReview(reviewCalls()[0]!.requestId, { ok: true, review: kept });
+    await waitFor(() =>
+      expect(slotOf(first.container, "c1").textContent).toContain(articleStrings.reviewOk),
+    );
+    expect(slotOf(first.container, "c1").textContent).not.toContain(articleStrings.reviewDoubt(1));
+    first.unmount();
+    cleanup();
+    const second = renderPage("a");
+    await screen.findByText("卡c1");
+    expect(slotOf(second.container, "c1").textContent).toContain(articleStrings.reviewOk);
+    expect(reviewCalls()).toHaveLength(1);
   });
 });

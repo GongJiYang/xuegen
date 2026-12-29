@@ -43,6 +43,7 @@ function handlePrepareReply(key: string): void {
   updateState(key, {
     pendingPrepare: false,
     replySeq: current.replySeq + 1,
+    lastReply: { action: "prepare", ok: true },
   });
   emit();
 }

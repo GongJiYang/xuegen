@@ -12,6 +12,7 @@ const DOUBT_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease:
 const OK_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 
 function reviewLabel(review: LessonReview): string {
+  if (review.kept === true) return articleStrings.reviewOk;
   switch (review.verdict) {
     case "ok":
       return articleStrings.reviewOk;
@@ -41,7 +42,7 @@ export function ReviewBadge({ state }: { state: ReviewState }): JSX.Element | nu
     );
   }
   const label = reviewLabel(state.review);
-  if (state.review.verdict === "ok") {
+  if (state.review.verdict === "ok" || state.review.kept === true) {
     return (
       <motion.span
         className="bear-article-review"

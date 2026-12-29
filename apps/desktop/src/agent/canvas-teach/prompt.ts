@@ -158,6 +158,10 @@ function lessonTopicLine(input: LessonPromptBaseInput): string {
 const LESSON_PROMPT_RULE =
   "不要写页码，不要写 from/to；不说「原书」「书里」；不确定的地方写「这一点我不确定」。";
 
+export function canvasBookTeachSystemPrompt(settings: LearningSettings): string {
+  return systemPrompt(settings, CANVAS_TEACH_SYSTEM_PROMPT);
+}
+
 export function firstTeachPrompt(input: FirstTeachPromptInput): { systemPrompt: string; user: string } {
   const think = thinkEnabled(input.settings);
   const card = cardSchema(think);

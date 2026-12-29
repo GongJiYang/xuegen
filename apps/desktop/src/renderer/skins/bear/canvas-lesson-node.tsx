@@ -14,6 +14,11 @@ import { CardLinkBadge } from "./canvas-card-link.js";
 import { Markdown } from "./content.js";
 import { InlineText } from "./inline-text.js";
 import { plainMath } from "@shared/math-text.js";
+import {
+  LessonReviewBadge,
+  LessonReviewDoubt,
+  useLessonReview,
+} from "./canvas-lesson-review.js";
 
 export interface LessonNodeProps {
   canvasId: string;
@@ -73,6 +78,12 @@ function LessonNodeView({
   const showSectionDone =
     meta.isNewest && meta.sectionDone && !meta.lessonDone && (!lessonNext || !teachOn);
   const summary = lessonFarSummary(data.summary, card.paragraphs);
+  const reviewUi = useLessonReview(canvasId, node.id, data.review, {
+    card,
+    ...(node.text === undefined ? {} : { text: node.text }),
+    summary: data.summary,
+    ...(data.review === undefined ? {} : { review: data.review }),
+  });
   const titleLines = farTitleLines ?? 3;
   const summaryLines = farSummaryLines ?? 3;
   return (
@@ -159,6 +170,7 @@ function LessonNodeView({
               {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
             </button>
           )}
+          {!far && <LessonReviewBadge canvasId={canvasId} nodeId={node.id} ui={reviewUi} />}
           <span className="bear-lesson-foot-gap" />
           {showNext && (
             <button
@@ -186,6 +198,7 @@ function LessonNodeView({
             <span className="bear-lesson-done">{canvasStrings.teachSectionDone}</span>
           )}
         </div>
+        {!far && <LessonReviewDoubt canvasId={canvasId} nodeId={node.id} ui={reviewUi} />}
       </div>
     </NodeFrame>
   );

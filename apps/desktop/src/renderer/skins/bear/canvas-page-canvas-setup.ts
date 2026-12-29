@@ -12,6 +12,7 @@ import { useCanvasPageStackActions } from "./canvas-page-stack.js";
 import { useCanvasPageLive } from "./canvas-page-view.js";
 import { useCanvasPageViewport } from "./canvas-page-viewport.js";
 import { useCanvasPageTeach } from "./canvas-page-teach.js";
+import { useCanvasPageReviews } from "./canvas-page-reviews.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
 import { useCanvasPageLearning } from "./canvas-page-learning.js";
 import { useCanvasPageLesson } from "./canvas-page-lesson.js";
@@ -97,6 +98,15 @@ export function useCanvasPageCanvasSetup({
     setSelected,
     visibleInsets,
   });
+  const reviews = useCanvasPageReviews({
+    canvasId,
+    doc,
+    learningSettings,
+    apply: store.apply,
+    reload,
+    showToast,
+    clearToast,
+  });
   const teach = useCanvasPageTeach({
     canvasId,
     doc,
@@ -111,6 +121,7 @@ export function useCanvasPageCanvasSetup({
     displayView,
     visibleInsets,
     far,
+    onNextReleased: reviews.noteNextReleased,
   });
   const lesson = useCanvasPageLesson({
     canvasId,

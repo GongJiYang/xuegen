@@ -7,6 +7,8 @@ import {
   type TeachSectionState,
 } from "@shared/canvas-teach.js";
 import { cardFromArgs } from "@shared/lesson-card.js";
+import type { LessonReview } from "@shared/lesson-calls.js";
+import { canvasNodeReviewFrom } from "@shared/canvas-review.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
 import { sectionToneMap, type SectionTone } from "@shared/canvas-tone.js";
 import { materialKindOf, materialOf, sectionRange, type MaterialKind } from "./material-view.js";
@@ -22,6 +24,7 @@ export interface LessonCardData {
   source: LessonCardSource;
   summary: string;
   at: string;
+  review?: LessonReview | undefined;
 }
 
 export interface SectionProgress {
@@ -77,6 +80,7 @@ export function lessonCardOf(node: CanvasDocNode): LessonCardData | null {
     ...(view.pages !== undefined ? { pages: view.pages } : {}),
   };
   const sourceRaw = isRecord(raw.source) ? raw.source : {};
+  const review = canvasNodeReviewFrom(raw.review);
   return {
     card,
     source: {
@@ -86,6 +90,7 @@ export function lessonCardOf(node: CanvasDocNode): LessonCardData | null {
     },
     summary: stringField(raw, "summary"),
     at: stringField(raw, "at"),
+    ...(review === null ? {} : { review }),
   };
 }
 

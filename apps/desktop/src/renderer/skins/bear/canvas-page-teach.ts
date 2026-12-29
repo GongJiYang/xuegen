@@ -67,6 +67,7 @@ export function useCanvasPageTeach({
   displayView,
   visibleInsets,
   far,
+  onNextReleased,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -81,6 +82,7 @@ export function useCanvasPageTeach({
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
   far: boolean;
+  onNextReleased?: ((nodeId: string) => void) | undefined;
 }): CanvasPageTeach {
   const { aheadRef, canLink } = useCanvasPageTeachPlugins(canvasId, ahead);
   const teachVersion = useTeachRequestsVersion();
@@ -122,10 +124,12 @@ export function useCanvasPageTeach({
   const waitingReadyRef = useRef<string | null>(null);
   const reloadRef = useRef(reload);
   const showToastRef = useRef(showToast);
+  const onNextReleasedRef = useRef(onNextReleased);
   useEffect(() => {
     reloadRef.current = reload;
     showToastRef.current = showToast;
-  }, [reload, showToast]);
+    onNextReleasedRef.current = onNextReleased;
+  }, [reload, showToast, onNextReleased]);
 
   const { panRect, panTarget } = useTeachPan({ liveRef, viewportRefLatest, setView, visibleInsets });
 
@@ -179,6 +183,7 @@ export function useCanvasPageTeach({
         if (reply.nodeId !== undefined) {
           recordLearned(reply.nodeId);
           handleArrival(entry.key, reply.nodeId);
+          onNextReleasedRef.current?.(reply.nodeId);
         }
       } else if (!entry.state.skeleton) {
         showToastRef.current(reply.error ?? canvasStrings.teachFailed);
