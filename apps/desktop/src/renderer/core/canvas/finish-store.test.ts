@@ -335,6 +335,18 @@ describe("finish-store", () => {
     expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish).toBeUndefined();
   });
 
+  it("撤销被拒时提示用 unfinish 的原因，不用 stop 的", async () => {
+    const key = "epp/D8";
+    const env = fakeEnv({
+      docs: { a: docOf({ [key]: entryOf(key) }) },
+      background: async (input) => (input.action === "write" ? bgOk("written") : { ok: false, error: "停不下" }),
+      unfinish: async () => ({ ok: false, error: "已经写好，不能撤销" }),
+    });
+    await finishLesson("a", key, () => undefined, env.deps);
+    await undoFinish("a", key, env.deps);
+    expect(env.notifications).toEqual(["已经写好，不能撤销"]);
+  });
+
   it("checkFinish：没有 finish 或状态不是 none 就什么都不查", async () => {
     const key = "epp/D8";
     const env = fakeEnv({ docs: { a: docOf({ [key]: entryOf(key) }) } });

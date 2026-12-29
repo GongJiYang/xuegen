@@ -26,9 +26,15 @@ function backgroundOf(
       unsubscribe();
     };
     unsubscribe = client.subscribe((event) => {
-      if (event.type !== "canvas-finish-reply" || event.requestId !== requestId) return;
-      cleanup();
-      resolve(event.ok ? { ok: true, state: event.state } : { ok: false, error: event.error });
+      if (event.type === "canvas-finish-reply" && event.requestId === requestId) {
+        cleanup();
+        resolve(event.ok ? { ok: true, state: event.state } : { ok: false, error: event.error });
+        return;
+      }
+      if (event.type === "fatal" || (event.type === "agent-status" && event.status !== "ready")) {
+        cleanup();
+        resolve({ ok: false, error: "学根中途关掉了" });
+      }
     });
     client.send({
       type: "canvas-finish",

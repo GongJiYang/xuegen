@@ -237,7 +237,7 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
     setPhase(sk, "none", null);
     return;
   }
-  deps.notify(stop.ok ? undone.error : stop.error);
+  deps.notify(undone.error);
   if (wasWritten || (stop.ok && stop.state === "written")) {
     setPhase(sk, "written", null);
     return;

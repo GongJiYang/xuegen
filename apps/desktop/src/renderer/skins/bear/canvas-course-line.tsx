@@ -9,12 +9,18 @@ import type { CourseLessonSessions } from "@shared/protocol.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { useViewMode } from "../../core/canvas/view-mode.js";
 import { useCourseLine } from "../../core/canvas/use-course-line.js";
-import { courseLineStrings, type CourseLine } from "../../core/canvas/course-line.js";
+import {
+  courseLineStrings,
+  finishedPartOf,
+  type CourseLine,
+} from "../../core/canvas/course-line.js";
+import type { FinishState } from "../../core/canvas/finish-store.js";
 import type { CanvasPageLessonState } from "./canvas-page-lesson.js";
 import { CourseSwitchMenu } from "./canvas-course-menu.js";
+import { CourseLineFinishedPart } from "./canvas-course-line-finished.js";
 import { InlineText } from "./inline-text.js";
 
-function LessonLine({
+function LessonLineContent({
   line,
   suffix,
 }: {
@@ -25,14 +31,10 @@ function LessonLine({
   const done = line.status === "done";
   const learning = line.status === "learning";
   if (line.status === "all-done" || lesson === null) {
-    return (
-      <p className="bear-course-line-text">
-        <span className="bear-course-line-label">{courseLineStrings.allDone}</span>
-      </p>
-    );
+    return <span className="bear-course-line-label">{courseLineStrings.allDone}</span>;
   }
   return (
-    <p className="bear-course-line-text">
+    <>
       {learning ? (
         <span className="bear-course-line-label">{courseLineStrings.learning}</span>
       ) : done ? (
@@ -62,7 +64,7 @@ function LessonLine({
           <span className="bear-course-line-date">· {suffix}</span>
         </>
       )}
-    </p>
+    </>
   );
 }
 
@@ -80,6 +82,10 @@ export function CanvasCourseLine({
   startingLesson = false,
   onStartLesson,
   onStopLesson,
+  finishState,
+  onFinish,
+  onRetry,
+  onUndo,
 }: {
   subject: string | null;
   enabled?: boolean | undefined;
@@ -94,6 +100,10 @@ export function CanvasCourseLine({
   startingLesson?: boolean | undefined;
   onStartLesson?: ((courseSlug: string, lessonId: string) => void) | undefined;
   onStopLesson?: (() => void) | undefined;
+  finishState?: FinishState | null | undefined;
+  onFinish?: (() => void) | undefined;
+  onRetry?: (() => void) | undefined;
+  onUndo?: (() => void) | undefined;
 }): JSX.Element | null {
   const courseOn = useCanvasPlugin("course");
   const teachOn = useCanvasPlugin("teach");
@@ -134,16 +144,19 @@ export function CanvasCourseLine({
   }
   if (shownLine === null) return null;
   const lesson = shownLine.lesson;
-  const isLearning = shownLine.status === "learning";
+  const learningKey =
+    learning === null || learning === undefined ? null : `${learning.course}/${learning.lesson}`;
+  const finishedPart = finishedPartOf(learningKey, lessons, finishState);
+  const isLearning = finishedPart === null && shownLine.status === "learning";
   const cards = isLearning ? (lessonState?.cards ?? 0) : 0;
   const writing = isLearning ? (lessonState?.writing ?? null) : null;
-  const finished = isLearning && lessonState?.finished === true;
+  const allTaught = isLearning && lessonState?.finished === true;
   const suffix =
     !isLearning || lessonState === null || lessonState === undefined
       ? null
       : writing !== null
         ? courseLineStrings.writingCount(writing)
-        : finished
+        : allTaught
           ? courseLineStrings.finished
           : cards > 0
             ? courseLineStrings.cardCount(cards)
@@ -151,7 +164,15 @@ export function CanvasCourseLine({
   const showStop = isLearning && lesson !== null && writing !== null;
   const canStudy =
     lesson !== null &&
-    (shownLine.canStudy || (isLearning && !finished && writing === null && cards === 0));
+    (shownLine.canStudy || (isLearning && !allTaught && writing === null && cards === 0));
+  const showFinish = finishedPart === null && isLearning && lesson !== null && cards > 0;
+  const finishStarting = finishState?.phase === "starting";
+  const finishUndoing = finishedPart?.phase === "undoing";
+  const showFinishRetry =
+    finishedPart !== null &&
+    (finishedPart.phase === "failed" || finishedPart.phase === "undoing");
+  const showFinishUndo =
+    finishedPart !== null && finishedPart.phase !== "none" && finishedPart.undoable;
   const busy = startingLesson || studying;
   const studyDisabled = !agentReady || onStudyCourse === undefined || busy || !teachOn;
   const study = (): void => {
@@ -165,10 +186,48 @@ export function CanvasCourseLine({
     setStudying(true);
     onStudyCourse?.(shownLine.course.slug, lesson.id);
   };
+  const finish = (): void => {
+    if (finishStarting || onFinish === undefined) return;
+    onFinish();
+  };
   return (
     <div className="bear-course-line" role="group" aria-label={courseLineStrings.label}>
-      <LessonLine line={shownLine} suffix={suffix} />
+      <p className="bear-course-line-text">
+        {finishedPart !== null ? (
+          <>
+            <CourseLineFinishedPart finished={finishedPart} />
+            {" "}
+            <span className="bear-course-line-sep">{courseLineStrings.separator}</span>
+            {" "}
+            <span className="bear-course-line-next">
+              <LessonLineContent line={shownLine} suffix={null} />
+            </span>
+          </>
+        ) : (
+          <LessonLineContent line={shownLine} suffix={suffix} />
+        )}
+      </p>
       <div className="bear-course-line-actions">
+        {showFinishRetry && (
+          <button
+            type="button"
+            className="bear-btn bear-btn-secondary"
+            disabled={finishUndoing}
+            onClick={onRetry}
+          >
+            {courseLineStrings.retry}
+          </button>
+        )}
+        {showFinishUndo && (
+          <button
+            type="button"
+            className="bear-btn bear-btn-secondary"
+            disabled={finishUndoing}
+            onClick={onUndo}
+          >
+            {courseLineStrings.undo}
+          </button>
+        )}
         <CourseSwitchMenu
           line={shownLine}
           onSelectCourse={selectCourse}
@@ -177,6 +236,16 @@ export function CanvasCourseLine({
         {showStop && (
           <button type="button" className="bear-btn bear-btn-secondary" onClick={onStopLesson}>
             {courseLineStrings.stop}
+          </button>
+        )}
+        {showFinish && (
+          <button
+            type="button"
+            className={`bear-btn ${allTaught ? "bear-btn-primary" : "bear-btn-secondary"}`}
+            disabled={finishStarting || onFinish === undefined}
+            onClick={finish}
+          >
+            {courseLineStrings.finish}
           </button>
         )}
         {canStudy && (

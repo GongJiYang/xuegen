@@ -10,6 +10,7 @@ import {
   statusForRow,
   type ActiveCourse,
 } from "./course-line-rows.js";
+import type { FinishState } from "./finish-store.js";
 
 export type CourseLineMark = "done" | "partial" | "todo";
 export type CourseLineStatus = "next" | "learning" | "done" | "all-done";
@@ -37,6 +38,12 @@ export const courseLineStrings = {
   allDone: "这门课学完了",
   loadFailed: "课程进度没读出来",
   retry: "再试一次",
+  finish: "学完了",
+  undo: "撤销",
+  finishWriting: "正在写学习记录",
+  finishFailedPrefix: "学习记录没写成：",
+  dot: "·",
+  separator: "｜",
 } as const;
 
 export interface CourseLineLesson {
@@ -64,6 +71,15 @@ export interface CourseLine {
   dateText: string;
   canStudy: boolean;
   menu: readonly CourseLineMenuCourse[];
+}
+
+export type CourseLineFinishedPhase = "none" | "writing" | "written" | "failed" | "undoing";
+
+export interface CourseLineFinished {
+  id: string;
+  phase: CourseLineFinishedPhase;
+  error: string | null;
+  undoable: boolean;
 }
 
 export interface CourseLineSelection {
@@ -152,6 +168,29 @@ function dateTextOf(
   if (lesson.date === todayDate) return courseLineStrings.today;
   if (lesson.date !== "") return courseLineStrings.scheduled(lesson.date.slice(5));
   return "";
+}
+
+export function finishedPartOf(
+  learningKey: string | null | undefined,
+  lessons: Readonly<Record<string, CanvasLessonEntry>> | null | undefined,
+  state: FinishState | null | undefined,
+): CourseLineFinished | null {
+  if (learningKey === null || learningKey === undefined || learningKey === "") return null;
+  const at = learningKey.indexOf("/");
+  if (at <= 0 || at === learningKey.length - 1) return null;
+  const finish = lessons?.[learningKey]?.finish;
+  const raw = state?.phase ?? "none";
+  const active = raw === "writing" || raw === "written" || raw === "failed" || raw === "undoing";
+  if (finish === undefined && !active) return null;
+  const phase: CourseLineFinishedPhase = active ? raw : "none";
+  const error =
+    phase === "failed" || phase === "undoing" ? (state?.error ?? finish?.error ?? null) : null;
+  return {
+    id: learningKey.slice(at + 1),
+    phase,
+    error,
+    undoable: finish?.undoable !== false,
+  };
 }
 
 export function courseLineOf(

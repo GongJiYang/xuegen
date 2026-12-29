@@ -16,6 +16,7 @@ import { useCanvasPageReviews } from "./canvas-page-reviews.js";
 import { useCanvasPageModel } from "./canvas-page-model.js";
 import { useCanvasPageLearning } from "./canvas-page-learning.js";
 import { useCanvasPageLesson } from "./canvas-page-lesson.js";
+import { useCanvasPageFinish } from "./canvas-page-finish.js";
 import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
 import { useCanvasSizing } from "./canvas-view-hooks.js";
 
@@ -133,6 +134,12 @@ export function useCanvasPageCanvasSetup({
     startSection: teach.startLessonSection,
     focusCard: teach.focusLessonCard,
   });
+  const finish = useCanvasPageFinish({
+    canvasId,
+    doc,
+    onStopLesson: lesson.onStopLesson,
+    showToast,
+  });
   useCanvasPageCardHeight({ doc, sizes, apply: store.apply, far });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
@@ -164,7 +171,7 @@ export function useCanvasPageCanvasSetup({
     toast, showToast, clearToast,
     focusTextarea, setFocusTextarea, setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
-    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
   };
 }

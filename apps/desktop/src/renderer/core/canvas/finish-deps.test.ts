@@ -220,4 +220,39 @@ describe("finish-deps", () => {
     await expect(failing).resolves.toEqual({ ok: false, error: "没在写" });
     expect(clientMock.listeners).toHaveLength(0);
   });
+
+  it("后台进程中途没了：正在等的 write / stop 当作失败并取消监听", async () => {
+    const deps = createFinishDeps();
+    const write = deps.background({
+      canvasId: "a",
+      key: "epp/D8",
+      record: "2026-12-14-01",
+      action: "write",
+    });
+    expect(clientMock.listeners).toHaveLength(1);
+    reply("other-id", { ok: true, state: "written" });
+    for (const listener of [...clientMock.listeners]) {
+      listener({ type: "agent-status", status: "ready" });
+    }
+    expect(clientMock.listeners).toHaveLength(1);
+    for (const listener of [...clientMock.listeners]) {
+      listener({ type: "agent-status", status: "crashed" });
+    }
+    await expect(write).resolves.toEqual({ ok: false, error: "学根中途关掉了" });
+    expect(clientMock.listeners).toHaveLength(0);
+
+    clientMock.send.mockClear();
+    const stop = deps.background({
+      canvasId: "a",
+      key: "epp/D8",
+      record: "2026-12-14-01",
+      action: "stop",
+    });
+    expect(clientMock.listeners).toHaveLength(1);
+    for (const listener of [...clientMock.listeners]) {
+      listener({ type: "fatal", error: "崩了", gaveUp: true });
+    }
+    await expect(stop).resolves.toEqual({ ok: false, error: "学根中途关掉了" });
+    expect(clientMock.listeners).toHaveLength(0);
+  });
 });

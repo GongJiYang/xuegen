@@ -81,7 +81,7 @@ export function CanvasPageCanvas({
     toast, showToast, clearToast,
     focusTextarea, setFocusTextarea, setAskBoxHeight,
     visibleInsets, nodes, edges, links, state, positions, reload,
-    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson,
+    zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
   } = setup;
   useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
@@ -178,6 +178,10 @@ export function CanvasPageCanvas({
         startingLesson={lesson.starting}
         onStartLesson={lesson.onStudyLesson}
         onStopLesson={lesson.onStopLesson}
+        finishState={finish.state}
+        onFinish={finish.onFinish}
+        onRetry={finish.onRetry}
+        onUndo={finish.onUndo}
       />
     <div
       className="bear-canvas"
