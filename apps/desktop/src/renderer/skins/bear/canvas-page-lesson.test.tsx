@@ -13,7 +13,9 @@ import {
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
 import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
+import { LESSON_TARGET } from "@shared/canvas-teach.js";
 import type { SubjectOutline, SubjectOutlineCourse, SubjectOutlineLesson } from "@shared/subject-outline.js";
+import { canvasStrings } from "../../core/canvas/strings.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
 import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { resetLinkStore } from "../../core/canvas/link-store.js";
@@ -162,7 +164,28 @@ function entry(
   sections: CanvasLessonSection[],
   topic = `${lesson} 主题`,
 ): CanvasLessonEntry {
-  return { course, lesson, topic, sections, missing: [], at: NOW };
+  return { course, lesson, courseTitle: "离散数学", topic, sections, missing: [], at: NOW };
+}
+
+function targetCard(
+  id: string,
+  key: string,
+  over: {
+    n?: number;
+    total?: number;
+    title?: string;
+    topic?: string;
+    at?: string;
+    x?: number;
+    y?: number;
+  } = {},
+): CanvasDocNode {
+  return lessonCard(id, key, {
+    material: LESSON_TARGET,
+    lesson: key,
+    sourceTitle: over.topic ?? "环形队列",
+    ...over,
+  });
 }
 
 function courseDoc(over: {
@@ -201,6 +224,7 @@ let docs: Map<string, CanvasDoc>;
 let outline: SubjectOutline;
 let todayData: CourseToday[];
 let lessonSections: Record<string, CanvasLessonSection[]>;
+let lessonTopics: Record<string, string>;
 let startLessonImpl: ((request: Record<string, unknown>) => Promise<unknown>) | null;
 
 function setupCourse(ids: string[] = ["D9", "D10"], current = "D9"): void {
@@ -256,7 +280,7 @@ function startLessonDefault(request: Record<string, unknown>): Promise<unknown> 
   const key = `${course}/${lesson}`;
   const previous = current.xuegen.lessons?.[key];
   const sections = previous?.sections ?? lessonSections[key] ?? [];
-  const topic = previous?.topic ?? `${lesson} 主题`;
+  const topic = previous?.topic ?? lessonTopics[key] ?? `${lesson} 主题`;
   const nextEntry = previous ?? entry(course, lesson, sections, topic);
   docs.set(id, {
     ...current,
@@ -280,6 +304,7 @@ beforeEach(() => {
   resetLinkStore();
   docs = new Map();
   lessonSections = {};
+  lessonTopics = {};
   startLessonImpl = null;
   window.localStorage.clear();
   setupCourse();
@@ -394,6 +419,26 @@ function addCard(id: string, card: CanvasDocNode, materialTeach?: Record<string,
     ? nodes
     : nodes.map((node) => (node.id === "m1" ? { ...node, xuegen: { ...node.xuegen, teach: materialTeach } } : node));
   docs.set(id, { ...doc, nodes: nextNodes });
+}
+function addLessonCard(
+  id: string,
+  card: CanvasDocNode,
+  key: string,
+  teach?: CanvasLessonEntry["teach"],
+): void {
+  const doc = docs.get(id)!;
+  const nodes = [...doc.nodes.filter((node) => node.id !== card.id), card];
+  const entry = doc.xuegen.lessons?.[key];
+  docs.set(id, {
+    ...doc,
+    nodes,
+    xuegen: {
+      ...doc.xuegen,
+      ...(entry !== undefined && teach !== undefined
+        ? { lessons: { ...doc.xuegen.lessons, [key]: { ...entry, teach } } }
+        : {}),
+    },
+  });
 }
 
 async function clickStudy(): Promise<void> {
@@ -617,14 +662,314 @@ describe("CanvasPage 学这节在画布上讲", () => {
     expect(within(second.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!).getByRole("button", { name: "讲下一张" })).toBeTruthy();
   });
 
-  it("sections 为空时照旧进旧上课，用对的课和课次调一次 onStudyCourse", async () => {
-    lessonSections["math/D9"] = [];
-    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+  it("没有书的课点学这节按主题讲：发目标课次的 next，不进旧上课，占位和卡头卡底都写没有对上原书", async () => {
+    setupCourse(["D2"], "D2");
+    lessonTopics["math/D2"] = "环形队列";
+    lessonSections["math/D2"] = [];
+    docs.set("a", courseDoc({ nodes: [] }));
     const onStudyCourse = vi.fn();
-    renderPage("a", { onStudyCourse });
+    const { container } = renderPage("a", { onStudyCourse });
     await clickStudy();
-    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
-    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    const next = teachCalls().find((call) => call.action === "next")!;
+    expect(next).toMatchObject({
+      canvasId: "a",
+      materialId: LESSON_TARGET,
+      sectionId: "math/D2",
+      lesson: "math/D2",
+      action: "next",
+    });
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    await waitFor(() => expect(lineGroup().textContent).toContain("在写第 1 张"));
+    const skeleton = container.querySelector<HTMLElement>("[data-teach-slot]");
+    expect(skeleton?.textContent).toContain("D2 · 在写第 1 张…");
+    addLessonCard(
+      "a",
+      targetCard("c1", "math/D2", { n: 1, total: 2, topic: "环形队列", at: "2026-12-28T09:01:00.000Z" }),
+      "math/D2",
+      { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"], tone: 1 },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: "c1", done: false });
+    await waitFor(() => expect(container.querySelector('[data-node-slot="c1"]')).not.toBeNull());
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe(
+      "D2 · 环形队列 · 第 1 / 2 张 · 没有对上原书",
+    );
+    expect(slot.textContent).toContain("按这节的主题讲的，没有原书可以核对");
+    expect(slot.textContent).not.toContain("看原书");
+    expect(slot.textContent).not.toContain("p.");
+    expect(lineGroup().textContent).toContain("第 1 张");
+  });
+
+  it("讲到第 2 张换一节再回来点学这节，只移到第 2 张不再发请求；开始重写这个键进度还在", async () => {
+    const key = "math/D2";
+    setupCourse(["D2", "D3"], "D2");
+    lessonTopics[key] = "环形队列";
+    lessonTopics["math/D3"] = "链表";
+    lessonSections[key] = [];
+    lessonSections["math/D3"] = [];
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          targetCard("c1", key, { n: 1, total: 3, topic: "环形队列", at: "2026-12-28T09:00:00.000Z", x: 0, y: 0 }),
+          targetCard("c2", key, { n: 2, total: 3, topic: "环形队列", at: "2026-12-28T09:01:00.000Z", x: 0, y: 300 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1", "c2"], tone: 1 },
+          },
+          "math/D3": entry("math", "D3", [], "链表"),
+        },
+      }),
+    );
+    setView("a", { x: 0, y: 0, scale: 1 });
+    const { container } = renderPage("a");
+    await screen.findByText("卡c2");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(lineGroup().textContent).toContain("第 2 张");
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu1 = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu1).getByRole("button", { name: /D3/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    await waitFor(() => expect(teachCalls().find((call) => call.sectionId === "math/D3")).toBeTruthy());
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu2 = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu2).getByRole("button", { name: /D2/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(2));
+    await waitFor(() => expect(lineGroup().textContent).toContain("第 2 张"));
+    expect(teachCalls().filter((call) => call.action === "next" && call.lesson === key)).toHaveLength(0);
+    expect(docs.get("a")?.xuegen.lessons?.[key]?.teach?.cards).toEqual(["c1", "c2"]);
+    expect(container.querySelector('[data-node-slot="c1"]')).not.toBeNull();
+    expect(container.querySelector('[data-node-slot="c2"]')).not.toBeNull();
+  });
+
+  it("没有书的课讲完，最近一张卡底写课次讲完了", async () => {
+    const key = "math/D2";
+    setupCourse(["D2"], "D2");
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          targetCard("c1", key, { n: 1, total: 2, topic: "环形队列", at: "2026-12-28T09:00:00.000Z", x: 0, y: 0 }),
+          targetCard("c2", key, { n: 2, total: 2, topic: "环形队列", at: "2026-12-28T09:01:00.000Z", x: 0, y: 300 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: { status: "done", plan: [{ title: "A" }, { title: "B" }], cards: ["c1", "c2"], tone: 1 },
+          },
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c2");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(lineGroup().textContent).toContain("讲完了");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
+    expect(slot.textContent).toContain("D2 讲完了");
+    expect(slot.textContent).not.toContain("讲下一张");
+    expect(container.querySelector<HTMLElement>('[data-node-slot="c1"]')?.textContent).not.toContain("D2 讲完了");
+  });
+
+  it("没有书的课停下：发带课次的 stop，收掉占位和再写", async () => {
+    const key = "math/D2";
+    setupCourse(["D2"], "D2");
+    lessonTopics[key] = "环形队列";
+    lessonSections[key] = [];
+    docs.set("a", courseDoc({ nodes: [] }));
+    const { container } = renderPage("a");
+    await clickStudy();
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    await waitFor(() => expect(lineGroup().textContent).toContain("在写第 1 张"));
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.stop }));
+    const stop = teachCalls().find((call) => call.action === "stop");
+    expect(stop).toMatchObject({ materialId: LESSON_TARGET, sectionId: key, lesson: key });
+    expect(container.querySelector("[data-teach-slot]")).toBeNull();
+    expect(lineGroup().textContent).not.toContain("在写");
+  });
+
+  it("书只对上一部分，讲完对上的小节后最近那张卡底写清没讲的小节", async () => {
+    const key = "math/D9";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({ s1: { status: "done", plan: [{ title: "A" }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: {
+            ...entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.2" }]),
+            missing: ["§5.3"],
+          },
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(slot.textContent).toContain("D9 讲完了 · §5.3 没对上原书，没讲");
+  });
+
+  it("后来课程补上了书，再点学这节走有书的路，之前按主题讲的卡还在", async () => {
+    const key = "math/D2";
+    setupCourse(["D2"], "D2");
+    lessonTopics[key] = "环形队列";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode(),
+          targetCard("cold", key, { n: 1, total: 1, topic: "环形队列", at: "2026-12-28T09:00:00.000Z", x: 516, y: 0 }),
+        ],
+        lessons: {
+          [key]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: { status: "done", plan: [{ title: "A" }], cards: ["cold"], tone: 1 },
+          },
+        },
+      }),
+    );
+    startLessonImpl = (request) => {
+      const id = request.id as string;
+      const current = docs.get(id)!;
+      const sections = [{ material: "m1", section: "s1", label: "§5.2" }];
+      const previous = current.xuegen.lessons?.[key];
+      docs.set(id, {
+        ...current,
+        xuegen: {
+          ...current.xuegen,
+          learning: key,
+          lessons: {
+            ...current.xuegen.lessons,
+            [key]: { ...(previous ?? entry("math", "D2", sections, "环形队列")), sections },
+          },
+        },
+      });
+      return Promise.resolve({
+        ok: true,
+        data: { course: "math", lesson: "D2", topic: "环形队列", sections, missing: [] },
+      });
+    };
+    const { container } = renderPage("a");
+    await screen.findByText("卡cold");
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
+    const next = teachCalls().find((call) => call.action === "next")!;
+    expect(next).toMatchObject({ materialId: "m1", sectionId: "s1", lesson: key });
+    expect(container.querySelector('[data-node-slot="cold"]')).not.toBeNull();
+  });
+
+  it("没有资料节点的卡删掉再撤销，讲课进度跟着改回，再点讲下一张不重不漏", async () => {
+    const key = "math/D2";
+    setupCourse(["D2"], "D2");
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          targetCard("c1", key, { n: 1, total: 3, topic: "环形队列", at: "2026-12-28T09:00:00.000Z", x: 0, y: 0 }),
+          targetCard("c2", key, { n: 2, total: 3, topic: "环形队列", at: "2026-12-28T09:01:00.000Z", x: 0, y: 300 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: { status: "teaching", plan: [{ title: "A" }, { title: "B" }, { title: "C" }], cards: ["c1", "c2"], tone: 1 },
+          },
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c2");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    fireEvent.click(container.querySelector<HTMLElement>('[data-node-slot="c2"] .bear-node-head')!);
+    fireEvent.keyDown(container.querySelector<HTMLElement>(".bear-canvas")!, { key: "Delete" });
+    await waitFor(() => expect(docs.get("a")?.nodes.some((node) => node.id === "c2")).toBe(false));
+    expect(docs.get("a")?.xuegen.lessons?.[key]?.teach?.cards).toEqual(["c1"]);
+    fireEvent.click(await screen.findByRole("button", { name: canvasStrings.undo }));
+    await waitFor(() => expect(docs.get("a")?.nodes.some((node) => node.id === "c2")).toBe(true));
+    expect(docs.get("a")?.xuegen.lessons?.[key]?.teach?.cards).toEqual(["c1", "c2"]);
+    await screen.findByText("卡c2");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
+    await userEvent.click(within(slot).getByRole("button", { name: "讲下一张" }));
+    const next = teachCalls().find((call) => call.action === "next");
+    expect(next).toMatchObject({ materialId: LESSON_TARGET, sectionId: key, lesson: key, action: "next" });
+    expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1);
+    expect(docs.get("a")?.xuegen.lessons?.[key]?.teach?.cards).toEqual(["c1", "c2"]);
+  });
+
+  it("没有资料节点的卡远看照样显示标题和小结", async () => {
+    const key = "math/D2";
+    setupCourse(["D2"], "D2");
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          targetCard("c1", key, { n: 1, total: 1, topic: "环形队列", title: "数组首尾相接", at: "2026-12-28T09:00:00.000Z", y: 0 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: { status: "done", plan: [{ title: "A" }], cards: ["c1"], tone: 1 },
+          },
+        },
+      }),
+    );
+    setView("a", { x: 0, y: 0, scale: 0.29 });
+    const { container } = renderPage("a");
+    await screen.findByText("数组首尾相接");
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(slot.querySelector(".bear-lesson-far-title")?.getAttribute("data-title")).toBe("数组首尾相接");
+    expect(slot.querySelector(".bear-lesson-far-summary")?.textContent).toContain("小结");
+    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe(
+      "D2 · 环形队列 · 第 1 / 1 张 · 没有对上原书",
+    );
+  });
+
+  it("没有资料节点的卡也能整理重叠的卡", async () => {
+    const key = "math/D2";
+    setupCourse(["D2"], "D2");
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          targetCard("c1", key, { n: 1, total: 2, x: 0, y: 0, at: "2026-12-28T09:00:00.000Z" }),
+          targetCard("c2", key, { n: 2, total: 2, x: 0, y: 40, at: "2026-12-28T09:01:00.000Z" }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: {
+            ...entry("math", "D2", [], "环形队列"),
+            teach: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1", "c2"], tone: 1 },
+          },
+        },
+      }),
+    );
+    setView("a", { x: 0, y: 0, scale: 1 });
+    renderPage("a");
+    await screen.findByText("卡c2");
+    const tidy = screen.getByRole("button", { name: canvasStrings.tidy }) as HTMLButtonElement;
+    expect(tidy.disabled).toBe(false);
+    await userEvent.click(tidy);
+    await waitFor(() => {
+      const nodes = docs.get("a")!.nodes;
+      const first = nodes.find((node) => node.id === "c1")!;
+      const second = nodes.find((node) => node.id === "c2")!;
+      expect(first.y !== second.y || first.x !== second.x).toBe(true);
+    });
   });
 
   it("startLesson 失败显示原因还在下一节，再点重发；连点两下只发一次", async () => {

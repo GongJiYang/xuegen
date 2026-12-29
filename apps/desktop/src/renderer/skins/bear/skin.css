@@ -7033,6 +7033,10 @@
 [data-skin="bear"] .bear-lesson-foot { display:flex; align-items:center; gap:12px; margin:14px 40px 16px; }
 [data-skin="bear"] .bear-lesson-foot-gap { flex:1; }
 [data-skin="bear"] .bear-lesson-done { color:var(--soft); font-size:var(--fs-1); line-height:var(--lh-1); }
+[data-skin="bear"] .bear-lesson-label { display:flex; align-items:baseline; min-width:0; white-space:nowrap; }
+[data-skin="bear"] .bear-lesson-label-fixed { flex:none; }
+[data-skin="bear"] .bear-lesson-label-topic { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+[data-skin="bear"] .bear-lesson-note { color:var(--soft); font-size:var(--fs-1); line-height:var(--lh-1); }
 [data-skin="bear"] .bear-lesson-skeleton .bear-mat-error { margin:0 40px 12px; }
 [data-skin="bear"] .bear-lesson-skeleton-actions { display:flex; gap:8px; margin:0 40px 16px; }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"][data-far] {

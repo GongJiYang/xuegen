@@ -1,4 +1,6 @@
 import type { CanvasColor } from "./lesson-canvas.js";
+import { isTeachSectionState } from "./canvas-teach-state.js";
+import type { TeachSectionState } from "./canvas-teach-state.js";
 
 export type CanvasNodeKind = "material" | "card" | "answer" | "note" | "concept";
 export type CanvasNodeType = "text" | "file" | "link";
@@ -47,10 +49,12 @@ export interface CanvasLessonSection {
 export interface CanvasLessonEntry {
   course: string;
   lesson: string;
+  courseTitle?: string;
   topic: string;
   sections: CanvasLessonSection[];
   missing: string[];
   at: string;
+  teach?: TeachSectionState;
 }
 
 export interface CanvasLearningRef {
@@ -165,7 +169,7 @@ export const CANVAS_XUEGEN_KEYS = ["version", "title", "subject", "created", "up
 export const CANVAS_NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
 export const CANVAS_EDGE_KEYS = ["id", "fromNode", "toNode", "label", "color", "xuegen"];
 export const CANVAS_PATCH_KEYS = ["addNodes", "setNodes", "removeNodes", "raiseNodes", "addEdges", "setEdges", "removeEdges", "title", "subject", "placed", "plugins", "home", "lessons", "learning"];
-export const CANVAS_LESSON_KEYS = ["course", "lesson", "topic", "sections", "missing", "at"];
+export const CANVAS_LESSON_KEYS = ["course", "lesson", "courseTitle", "topic", "sections", "missing", "at", "teach"];
 export const CANVAS_LESSON_SECTION_KEYS = ["material", "section", "label"];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -224,11 +228,17 @@ export function isCanvasLessonSection(value: unknown): value is CanvasLessonSect
 export function isCanvasLessonEntry(value: unknown): value is CanvasLessonEntry {
   if (!isRecord(value) || !hasOnlyKeys(value, CANVAS_LESSON_KEYS)) return false;
   if (!isLessonCourseSlug(value.course) || !isLessonId(value.lesson)) return false;
+  if (value.courseTitle !== undefined) {
+    if (typeof value.courseTitle !== "string" || value.courseTitle.trim() === "" || value.courseTitle.length > 500) {
+      return false;
+    }
+  }
   if (typeof value.topic !== "string" || value.topic.length > 4000) return false;
   if (!Array.isArray(value.sections) || value.sections.length > CANVAS_NODE_LIMIT) return false;
   if (!value.sections.every((item) => isCanvasLessonSection(item))) return false;
   if (!Array.isArray(value.missing) || value.missing.length > CANVAS_NODE_LIMIT) return false;
   if (!value.missing.every((item) => isNonEmptyString(item) && item.length <= 500)) return false;
+  if (value.teach !== undefined && !isTeachSectionState(value.teach)) return false;
   return (
     typeof value.at === "string" &&
     value.at.length > 0 &&

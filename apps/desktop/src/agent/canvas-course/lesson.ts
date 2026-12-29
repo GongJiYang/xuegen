@@ -133,8 +133,10 @@ export async function startLesson(
     previous,
   });
   const entry: CanvasLessonEntry = {
+    ...(previous ?? {}),
     course: course.slug,
     lesson: lesson.id,
+    courseTitle: course.title,
     topic: lesson.content,
     sections: matched.sections,
     missing: matched.missing,

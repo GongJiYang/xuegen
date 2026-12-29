@@ -38,6 +38,8 @@ export function sameMeta(left: LessonCardMeta, right: LessonCardMeta): boolean {
     left.lessonLabel === right.lessonLabel &&
     left.lessonLast === right.lessonLast &&
     left.lessonDone === right.lessonDone &&
+    left.lessonNoBook === right.lessonNoBook &&
+    left.lessonMissing.join("\u0000") === right.lessonMissing.join("\u0000") &&
     ((leftTarget === null && rightTarget === null) ||
       (leftTarget !== null &&
         rightTarget !== null &&

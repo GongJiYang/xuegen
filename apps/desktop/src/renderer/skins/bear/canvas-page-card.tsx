@@ -3,6 +3,7 @@ import type { CanvasDocNode } from "@shared/canvas-doc.js";
 import { answerXuegenFrom } from "@shared/canvas-ask.js";
 import { CONCEPT_WIDTH } from "@shared/canvas-concept.js";
 import type { CanvasColor } from "@shared/lesson-canvas.js";
+import { isLessonTarget } from "@shared/canvas-teach.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import type { MaterialKind } from "../../core/canvas/material-view.js";
 import { conceptOf } from "../../core/canvas/concept-view.js";
@@ -90,6 +91,8 @@ function fallbackMeta(node: CanvasDocNode, data: NonNullable<ReturnType<typeof l
     lessonLabel: null,
     lessonLast: false,
     lessonDone: false,
+    lessonMissing: [],
+    lessonNoBook: isLessonTarget(data.source.material, data.source.section, data.source.section),
     lessonNextTarget: null,
   };
 }

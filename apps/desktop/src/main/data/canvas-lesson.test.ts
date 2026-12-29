@@ -332,6 +332,7 @@ describe("canvas.startLesson", () => {
     expect(doc.xuegen.lessons?.["orbits/D9"]).toEqual({
       course: "orbits",
       lesson: "D9",
+      courseTitle: "轨道力学",
       topic: result.topic,
       sections: result.sections,
       missing: [],
@@ -352,6 +353,32 @@ describe("canvas.startLesson", () => {
     const sameBytes = readFileSync(canvasFile(id), "utf8");
     await start(id, "orbits", "D9");
     expect(readFileSync(canvasFile(id), "utf8")).toBe(sameBytes);
+  });
+
+  it("keeps the lesson teach progress when startLesson rewrites the entry", async () => {
+    const id = await createCanvas("astronomy");
+    await start(id, "orbits", "D9");
+    const before = readDoc(id);
+    const entry = before.xuegen.lessons?.["orbits/D9"];
+    expect(entry).toBeDefined();
+    if (entry === undefined) return;
+    const teach = {
+      status: "teaching" as const,
+      plan: [{ title: "定义" }, { title: "例子" }],
+      cards: ["c1"],
+      tone: 1 as const,
+    };
+    const patched = await handleDataRequest({
+      kind: "canvas.patch",
+      id,
+      patch: { lessons: { "orbits/D9": { ...entry, teach } } },
+    });
+    expect(patched.ok).toBe(true);
+    const again = await start(id, "orbits", "D9");
+    expect(again.sections.length).toBeGreaterThan(0);
+    const after = readDoc(id).xuegen.lessons?.["orbits/D9"];
+    expect(after?.teach).toEqual(teach);
+    expect(after?.courseTitle).toBe("轨道力学");
   });
 
   it("uses the second course's own book and sections", async () => {

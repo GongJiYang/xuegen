@@ -1,8 +1,22 @@
 import { isCanvasId } from "./canvas-doc.js";
 import { isLessonKey } from "./canvas-doc-types.js";
 import type { CanvasDocNode } from "./canvas-doc-types.js";
-import { cardFromArgs } from "./lesson-card.js";
-import type { SectionTone } from "./canvas-tone.js";
+import type { TeachCard } from "./canvas-teach-state.js";
+
+export { teachStateFrom, isTeachSectionState, LESSON_TEACH_PLAN_MAX, TEACH_PLAN_MAX } from "./canvas-teach-state.js";
+export type {
+  TeachCard,
+  TeachPlanItem,
+  TeachReadyCard,
+  TeachSectionState,
+  TeachState,
+} from "./canvas-teach-state.js";
+
+export const LESSON_TARGET = "@lesson";
+
+export function isLessonTarget(materialId: string, sectionId: string, lesson?: string): boolean {
+  return materialId === LESSON_TARGET && isLessonKey(sectionId) && sectionId === lesson;
+}
 
 export type CanvasTeachAction = "next" | "prepare" | "stop";
 
@@ -19,40 +33,6 @@ export interface CanvasTeachRequest {
 export type CanvasTeachReply =
   | { type: "canvas-teach-reply"; requestId: string; ok: true; nodeId?: string; done: boolean }
   | { type: "canvas-teach-reply"; requestId: string; ok: false; error: string };
-
-export const TEACH_PLAN_MAX = 20;
-
-export interface TeachPlanItem {
-  title: string;
-  from?: number;
-  to?: number;
-}
-
-export interface TeachCard {
-  n: number;
-  total?: number;
-  title: string;
-  covers: string[];
-  paragraphs: string[];
-  check?: string;
-  terms: string[];
-  pages?: { from: number; to: number };
-}
-
-export interface TeachReadyCard {
-  card: TeachCard;
-  summary: string;
-}
-
-export interface TeachSectionState {
-  status: "teaching" | "done";
-  plan: TeachPlanItem[];
-  cards: string[];
-  tone?: SectionTone;
-  ready?: TeachReadyCard;
-}
-
-export type TeachState = Record<string, TeachSectionState>;
 
 export interface TeachCardSource {
   material: string;
@@ -77,78 +57,18 @@ export function isCanvasTeachRequest(value: Record<string, unknown>): boolean {
   if (typeof value.requestId !== "string" || value.requestId.trim() === "") return false;
   if (typeof value.canvasId !== "string" || !isCanvasId(value.canvasId)) return false;
   if (!isShortId(value.materialId) || !isShortId(value.sectionId)) return false;
-  if (value.lesson !== undefined && !isLessonKey(value.lesson)) return false;
+  if (value.materialId === LESSON_TARGET) {
+    if (typeof value.lesson !== "string" || !isLessonTarget(value.materialId, value.sectionId, value.lesson)) {
+      return false;
+    }
+  } else if (value.lesson !== undefined && !isLessonKey(value.lesson)) {
+    return false;
+  }
   return value.action === "next" || value.action === "prepare" || value.action === "stop";
 }
 
 export function isCanvasTeachRequestRecord(value: unknown): value is CanvasTeachRequest {
   return isRecord(value) && isCanvasTeachRequest(value);
-}
-
-function planItemFrom(value: unknown): TeachPlanItem | null {
-  if (!isRecord(value) || typeof value.title !== "string" || value.title.trim() === "") return null;
-  const item: TeachPlanItem = { title: value.title.trim() };
-  if (value.from !== undefined) {
-    if (typeof value.from !== "number" || !Number.isInteger(value.from)) return null;
-    item.from = value.from;
-  }
-  if (value.to !== undefined) {
-    if (typeof value.to !== "number" || !Number.isInteger(value.to)) return null;
-    item.to = value.to;
-  }
-  return item;
-}
-
-function teachCardFrom(value: unknown): TeachCard | null {
-  if (!isRecord(value)) return null;
-  const view = cardFromArgs(value);
-  if (view === null) return null;
-  const card: TeachCard = {
-    n: view.n,
-    ...(view.total !== undefined ? { total: view.total } : {}),
-    title: view.title,
-    covers: view.covers,
-    paragraphs: view.paragraphs,
-    ...(view.check !== undefined ? { check: view.check } : {}),
-    terms: view.terms,
-    ...(view.pages !== undefined ? { pages: view.pages } : {}),
-  };
-  return card;
-}
-
-function readyFrom(value: unknown): TeachReadyCard | null {
-  if (!isRecord(value) || typeof value.summary !== "string") return null;
-  const card = teachCardFrom(value.card);
-  if (card === null) return null;
-  return { card, summary: value.summary };
-}
-
-function sectionStateFrom(value: unknown): TeachSectionState | null {
-  if (!isRecord(value)) return null;
-  if (value.status !== "teaching" && value.status !== "done") return null;
-  if (!Array.isArray(value.plan) || !Array.isArray(value.cards)) return null;
-  const plan: TeachPlanItem[] = [];
-  for (const raw of value.plan) {
-    const item = planItemFrom(raw);
-    if (item === null) return null;
-    plan.push(item);
-  }
-  const cards = value.cards.filter((id): id is string => typeof id === "string" && id !== "");
-  const state: TeachSectionState = { status: value.status, plan, cards };
-  if (value.tone === 1 || value.tone === 2 || value.tone === 3 || value.tone === 4) state.tone = value.tone;
-  const ready = readyFrom(value.ready);
-  if (ready !== null) state.ready = ready;
-  return state;
-}
-
-export function teachStateFrom(value: unknown): TeachState {
-  if (!isRecord(value)) return {};
-  const state: TeachState = {};
-  for (const [sectionId, raw] of Object.entries(value)) {
-    const parsed = sectionStateFrom(raw);
-    if (parsed !== null) state[sectionId] = parsed;
-  }
-  return state;
 }
 
 export function teachCardMarkdown(card: TeachCard): string {

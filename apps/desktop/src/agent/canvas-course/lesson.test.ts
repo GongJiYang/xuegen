@@ -122,6 +122,7 @@ function docWithLearning(): CanvasDoc {
     "orbits/D9": {
       course: "orbits",
       lesson: "D9",
+      courseTitle: "轨道力学",
       topic: "Ch5 §5.2–5.3：行星轨道",
       sections: [
         { material: "m1", section: "s2", label: "§5.2" },
@@ -133,6 +134,7 @@ function docWithLearning(): CanvasDoc {
     "orbits/D10": {
       course: "orbits",
       lesson: "D10",
+      courseTitle: "轨道力学",
       topic: "Ch5 §5.2：再讲轨道",
       sections: [{ material: "m1", section: "s2", label: "§5.2" }],
       missing: [],

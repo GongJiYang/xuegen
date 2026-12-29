@@ -66,6 +66,7 @@ function LessonNodeView({
         ? `${meta.lessonId} · ${meta.lessonLabel}`
         : meta.lessonId;
   const headTitle = lessonHead ?? meta.sectionTitle;
+  const topicLabel = meta.lessonLabel ?? meta.sectionTitle;
   const lessonNext = meta.lessonNextTarget !== null;
   const showNext =
     teachOn && meta.isNewest && (!meta.sectionDone || lessonNext) && !meta.lessonDone;
@@ -85,7 +86,18 @@ function LessonNodeView({
       head={
         <>
           <span className="bear-lesson-label">
-            {canvasStrings.teachCardHead(headTitle, card.n, total)}
+            {meta.lessonNoBook && meta.lessonId !== null ? (
+              <>
+                <span className="bear-lesson-label-fixed">{meta.lessonId}</span>
+                <span className="bear-lesson-label-fixed">{" · "}</span>
+                <span className="bear-lesson-label-topic">{topicLabel}</span>
+                <span className="bear-lesson-label-fixed">
+                  {` · 第 ${card.n} / ${total} 张 · ${canvasStrings.teachNoBook}`}
+                </span>
+              </>
+            ) : (
+              canvasStrings.teachCardHead(headTitle, card.n, total)
+            )}
           </span>
           {link !== undefined && (
             <CardLinkBadge
@@ -132,17 +144,21 @@ function LessonNodeView({
           </div>
         )}
         <div className="bear-lesson-foot">
-          <button
-            type="button"
-            className="bear-link"
-            title={canvasStrings.teachOpenTitle(meta.pagesLabel)}
-            disabled={meta.materialFile === null}
-            onClick={() => {
-              if (meta.materialFile !== null) onOpen(meta.materialFile);
-            }}
-          >
-            {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
-          </button>
+          {meta.lessonNoBook ? (
+            <span className="bear-lesson-note">{canvasStrings.teachNoBookFoot}</span>
+          ) : (
+            <button
+              type="button"
+              className="bear-link"
+              title={canvasStrings.teachOpenTitle(meta.pagesLabel)}
+              disabled={meta.materialFile === null}
+              onClick={() => {
+                if (meta.materialFile !== null) onOpen(meta.materialFile);
+              }}
+            >
+              {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
+            </button>
+          )}
           <span className="bear-lesson-foot-gap" />
           {showNext && (
             <button
@@ -163,7 +179,7 @@ function LessonNodeView({
           )}
           {meta.isNewest && meta.lessonDone && (
             <span className="bear-lesson-done">
-              {canvasStrings.teachLessonDone(meta.lessonId ?? "")}
+              {canvasStrings.teachLessonDoneMissing(meta.lessonId ?? "", meta.lessonMissing)}
             </span>
           )}
           {showSectionDone && (
@@ -208,6 +224,8 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
     left.meta.lessonLabel === right.meta.lessonLabel &&
     left.meta.lessonLast === right.meta.lessonLast &&
     left.meta.lessonDone === right.meta.lessonDone &&
+    left.meta.lessonNoBook === right.meta.lessonNoBook &&
+    left.meta.lessonMissing.join("\u0000") === right.meta.lessonMissing.join("\u0000") &&
     ((left.meta.lessonNextTarget === null && right.meta.lessonNextTarget === null) ||
       (left.meta.lessonNextTarget !== null &&
         right.meta.lessonNextTarget !== null &&

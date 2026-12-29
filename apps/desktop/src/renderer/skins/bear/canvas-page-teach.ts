@@ -10,10 +10,10 @@ import {
   lessonCardMetaMap,
   materialSectionProgress,
   sectionCards,
-  teachPlacementForSection,
   type LessonCardMeta,
   type SectionProgress,
 } from "../../core/canvas/teach-view.js";
+import { teachPlacementForSection } from "../../core/canvas/teach-placement.js";
 import {
   dismissTeachSkeleton,
   getAllTeachRequests,

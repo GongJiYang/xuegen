@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
+import { LESSON_TARGET } from "@shared/canvas-teach.js";
 import * as client from "../../core/client.js";
 import { todayKey } from "../../core/today.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
@@ -30,7 +31,6 @@ export function useCanvasPageLesson({
   doc,
   reload,
   showToast,
-  onStudyCourse,
   onCanvasChanged,
   startSection,
   focusCard,
@@ -73,9 +73,12 @@ export function useCanvasPageLesson({
   const progress = lessonKey === null ? null : lessonProgressOf(doc, lessonKey);
   const writing =
     lessonEntry !== undefined &&
-    lessonEntry.sections.some((section) =>
-      getTeachRequest(teachKey(canvasId, section.material, section.section)).pendingNext,
-    );
+    (lessonEntry.sections.length > 0
+      ? lessonEntry.sections.some((section) =>
+          getTeachRequest(teachKey(canvasId, section.material, section.section)).pendingNext,
+        )
+      : lessonKey !== null &&
+        getTeachRequest(teachKey(canvasId, LESSON_TARGET, lessonKey)).pendingNext);
   const state: CanvasPageLessonState | null =
     progress === null
       ? null
@@ -107,10 +110,6 @@ export function useCanvasPageLesson({
           onCanvasChanged?.();
           const fresh = await reload();
           if (ticketRef.current !== ticket || canvasIdRef.current !== id) return;
-          if (data.sections.length === 0) {
-            onStudyCourse?.(data.course, data.lesson);
-            return;
-          }
           const currentDoc = fresh ?? docRef.current;
           if (currentDoc === null) return;
           const key = `${data.course}/${data.lesson}`;
@@ -137,7 +136,7 @@ export function useCanvasPageLesson({
         }
       })();
     },
-    [teachOn, onCanvasChanged, reload, onStudyCourse, startSection, focusCard, showToast],
+    [teachOn, onCanvasChanged, reload, startSection, focusCard, showToast],
   );
 
   const onStopLesson = useCallback((): void => {
@@ -153,6 +152,12 @@ export function useCanvasPageLesson({
         materialId: section.material,
         sectionId: section.section,
       });
+    }
+    if (key !== null && entry.sections.length === 0) {
+      const requestKey = teachKey(canvasId, LESSON_TARGET, key);
+      if (getTeachRequest(requestKey).pendingNext) {
+        stopTeachNext({ canvasId, materialId: LESSON_TARGET, sectionId: key, lesson: key });
+      }
     }
   }, [canvasId]);
 

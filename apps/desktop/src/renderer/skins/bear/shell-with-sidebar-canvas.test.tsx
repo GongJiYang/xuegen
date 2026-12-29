@@ -38,10 +38,11 @@ import { useVaultReloadAll, VaultReloadProvider } from "../../core/board/reload-
 import { DomainsSinkContext, TilesSinkContext, type DomainsSink } from "./tiles-context.js";
 
 const NOW = "2026-12-22T09:00:00.000Z";
-const clientMock = vi.hoisted(() => ({ data: vi.fn() }));
+const clientMock = vi.hoisted(() => ({ data: vi.fn(), send: vi.fn() }));
 
 vi.mock("../../core/client.js", () => ({
   data: clientMock.data,
+  send: clientMock.send,
   subscribe: () => () => undefined,
 }));
 
@@ -637,7 +638,7 @@ describe("ShellWithSidebar 画布页", () => {
     expect(container.querySelector('.bear-side-folder[data-key="subject:discrete-math"]')).not.toBeNull();
   });
 
-  it("科目画布的下一节那一行接到 onStudyCourse，点了切到会话", async () => {
+  it("科目画布的下一节那一行点学这节在画布上开讲，不进旧上课也不切页", async () => {
     const today = todayKey();
     subjectOutline = {
       subject: { id: "discrete-math", title: "离散数学" },
@@ -696,9 +697,18 @@ describe("ShellWithSidebar 画布页", () => {
     const group = await screen.findByRole("group", { name: courseLineStrings.label });
     expect(group.textContent).toContain("D9");
     await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.studyLesson }));
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
-    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
-    await waitFor(() => expect(container.querySelector(".bear-app")?.hasAttribute("data-page")).toBe(false));
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.some((call: unknown[]) =>
+        (call[0] as Record<string, unknown>).kind === "canvas.startLesson",
+      )).toBe(true),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(clientMock.send.mock.calls.some((call: unknown[]) =>
+        (call[0] as Record<string, unknown>).type === "canvas-teach",
+      )).toBe(true),
+    );
+    expect(container.querySelector(".bear-app")?.getAttribute("data-page")).toBe("canvas");
   });
 
   it("科目清单还没读到时科目画布先不列", async () => {

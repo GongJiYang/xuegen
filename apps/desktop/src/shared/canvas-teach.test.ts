@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { isHostToAgentMessage } from "./protocol.js";
-import { buildTeachCardNode, isCanvasTeachRequest, teachCardMarkdown, type TeachCard } from "./canvas-teach.js";
+import {
+  buildTeachCardNode,
+  isCanvasTeachRequest,
+  isLessonTarget,
+  LESSON_TARGET,
+  teachCardMarkdown,
+  type TeachCard,
+} from "./canvas-teach.js";
 import { estimateTeachCardHeight, placeTeachCard } from "./canvas-teach-placement.js";
 
 const valid = {
@@ -268,5 +275,32 @@ describe("placeTeachCard with answer cards", () => {
     });
     expect(placed.x).toBe(1044 + 340 + 96);
     expect(placed.y).toBe(200);
+  });
+});
+
+describe("lesson target requests", () => {
+  it("accepts @lesson only when sectionId is the same lesson key and lesson is present", () => {
+    const target = { ...valid, materialId: LESSON_TARGET, sectionId: "ds/L03", lesson: "ds/L03" };
+    expect(isLessonTarget(LESSON_TARGET, "ds/L03", "ds/L03")).toBe(true);
+    expect(isCanvasTeachRequest(target)).toBe(true);
+    expect(isCanvasTeachRequest({ ...target, lesson: "ds/第 3 讲", sectionId: "ds/第 3 讲" })).toBe(true);
+    expect(isHostToAgentMessage({ ...target, action: "prepare" })).toBe(true);
+    expect(isHostToAgentMessage({ ...target, action: "stop" })).toBe(true);
+  });
+
+  it("rejects @lesson paired with another section, a missing lesson, or a non-lesson section", () => {
+    const base = { ...valid, materialId: LESSON_TARGET };
+    const invalid: unknown[] = [
+      { ...base, sectionId: "s1", lesson: "s1" },
+      { ...base, sectionId: "ds/L03" },
+      { ...base, sectionId: "ds/L03", lesson: "ds/L04" },
+      { ...base, sectionId: "L03", lesson: "L03" },
+      { ...base, sectionId: "Bad/D3", lesson: "Bad/D3" },
+    ];
+    for (const item of invalid) {
+      expect(isCanvasTeachRequest(item as Record<string, unknown>), JSON.stringify(item)).toBe(false);
+    }
+    expect(isLessonTarget(LESSON_TARGET, "ds/D9", "ds/D10")).toBe(false);
+    expect(isCanvasTeachRequest({ ...valid, materialId: "m1", sectionId: "s1", lesson: "ds/D9" })).toBe(true);
   });
 });

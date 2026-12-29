@@ -35,6 +35,7 @@ export interface InternalState extends TeachRequestState {
   canvasId: string;
   materialId: string;
   sectionId: string;
+  lesson: string | undefined;
   ahead: boolean;
   canLink: () => boolean;
   nextRequestId: string | null;
@@ -111,6 +112,7 @@ export function ensureState(
     canvasId,
     materialId,
     sectionId,
+    lesson: undefined,
     ahead,
     canLink: ALWAYS_LINK,
     nextRequestId: null,

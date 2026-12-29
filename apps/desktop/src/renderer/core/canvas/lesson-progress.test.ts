@@ -134,7 +134,7 @@ describe("lessonProgressOf", () => {
     });
   });
 
-  it("is not finished and has no last card when sections are empty", () => {
+  it("teaches the lesson topic when sections are empty, counting only cards stamped for the lesson", () => {
     const doc = docWith(
       [
         materialNode({
@@ -146,7 +146,7 @@ describe("lessonProgressOf", () => {
     );
     expect(lessonProgressOf(doc, KEY)).toEqual({
       cards: 0,
-      next: null,
+      next: { material: "@lesson", section: KEY, label: "D9 主题" },
       last: null,
       finished: false,
     });

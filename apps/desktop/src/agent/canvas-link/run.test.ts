@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasDocNode } from "../../shared/canvas-doc.js";
 import type { CanvasLinkRequest } from "../../shared/canvas-link.js";
+import { LESSON_TARGET } from "../../shared/canvas-teach.js";
 import { normalizeLearning, type LearningSettings } from "../../shared/learning-flow/settings.js";
 import { createCanvas, patchCanvas, readCanvas } from "../canvas-store.js";
 import type { CanvasLinkDeps } from "./deps.js";
@@ -290,6 +291,19 @@ describe("runCanvasLink", () => {
     const doc = readCanvas(f.vault, f.canvasId);
     expect(doc.edges).toHaveLength(1);
     expect(doc.edges[0]?.xuegen.by).toBe("user");
+  });
+
+  it("links cards taught by lesson topic without a material node", async () => {
+    const old = cardNode("old", LESSON_TARGET, "ds/D1", "2026-12-20T10:00:00.000Z");
+    old.xuegen.source = { material: LESSON_TARGET, section: "ds/D1", title: "数组" };
+    const fresh = cardNode("new", LESSON_TARGET, "ds/D2", NOW);
+    fresh.xuegen.source = { material: LESSON_TARGET, section: "ds/D2", title: "环形队列" };
+    const f = setup([old, fresh]);
+    const complete = vi.fn().mockResolvedValue(linkResponse());
+    const reply = await runCanvasLink(request(f), makeDeps(f, complete));
+    expect(reply).toEqual({ type: "canvas-link-reply", requestId: "r1", ok: true, edgeId: "e1" });
+    const user = complete.mock.calls[0]?.[1] as string;
+    expect(user).toContain("数组");
   });
 
   it("runs only one link request at a time", async () => {

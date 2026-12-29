@@ -8,7 +8,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { lessonCardOf } from "../../core/canvas/teach-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
-import { teachStateFrom, type TeachSectionState, type TeachState } from "@shared/canvas-teach.js";
+import { isLessonTarget, teachStateFrom, type TeachSectionState, type TeachState } from "@shared/canvas-teach.js";
 
 function sizeExtra(
   action: CanvasAction,
@@ -102,6 +102,44 @@ export function useCanvasPageActions({
       const current = docRef.current;
       const node = current.nodes.find((item) => item.id === id);
       const lesson = node === undefined ? null : lessonCardOf(node);
+      if (node !== undefined && lesson !== null && isLessonTarget(lesson.source.material, lesson.source.section, lesson.source.section)) {
+        const key = lesson.source.section;
+        const entry = current.xuegen.lessons?.[key];
+        if (entry !== undefined) {
+          const previousTeach = entry.teach;
+          let nextTeach: TeachSectionState | undefined;
+          let changed = false;
+          if (previousTeach !== undefined) {
+            const rest: TeachSectionState = { ...previousTeach };
+            delete rest.ready;
+            const cards = previousTeach.cards.filter((cardId) => cardId !== id);
+            nextTeach = {
+              ...rest,
+              status: cards.length > 0 && cards.length >= previousTeach.plan.length ? "done" : "teaching",
+              cards,
+            };
+            changed = JSON.stringify(previousTeach) !== JSON.stringify(nextTeach);
+          }
+          const removePatch = {
+            removeNodes: [id],
+            ...(changed && nextTeach !== undefined
+              ? { lessons: { [key]: { ...entry, teach: nextTeach } } }
+              : {}),
+          };
+          const restore = restorePatch(current, id);
+          applyRef.current(removePatch);
+          showToast(canvasStrings.deletedNode, () => {
+            applyRef.current({
+              ...restore,
+              ...(changed && previousTeach !== undefined
+                ? { lessons: { [key]: { ...entry, teach: previousTeach } } }
+                : {}),
+            });
+            clearToast();
+          });
+          return;
+        }
+      }
       const material =
         lesson === null
           ? undefined

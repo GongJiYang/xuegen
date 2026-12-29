@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasGradeRequest } from "../../shared/canvas-ask.js";
+import { LESSON_TARGET } from "../../shared/canvas-teach.js";
 import { createCanvas, patchCanvas, readCanvas } from "../canvas-store.js";
 import { readSectionText } from "../canvas/read-section.js";
 import { runCanvasGrade } from "./run.js";
@@ -165,6 +166,36 @@ describe("runCanvasGrade", () => {
     });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(readCanvas(f.vault, f.canvasId))).toBe(before);
+  });
+
+  it("grades a lesson-topic card with no material node and says there is no original text", async () => {
+    const f = setup();
+    patchCanvas(
+      f.vault,
+      f.canvasId,
+      {
+        removeNodes: ["m1"],
+        setNodes: [
+          {
+            id: "c1",
+            xuegen: {
+              source: { material: LESSON_TARGET, section: "ds/D2", title: "环形队列" },
+              lesson: "ds/D2",
+            },
+          },
+        ],
+      },
+      NOW,
+    );
+    const complete = vi.fn().mockResolvedValue(JSON.stringify({ verdict: "right", text: "抓住了关键。" }));
+    const reply = await runCanvasGrade(request(f), deps(f, complete));
+    expect(reply).toMatchObject({ ok: true, verdict: "right" });
+    const user = complete.mock.calls[0]?.[1] as string;
+    expect(user).toContain("CARD_FULL");
+    expect(user).toContain("这次没有原文");
+    const card = readCanvas(f.vault, f.canvasId).nodes.find((item) => item.id === "c1");
+    const tries = card?.xuegen.tries as Array<Record<string, unknown>>;
+    expect(tries?.at(-1)).toMatchObject({ answer: "我的答案", verdict: "right" });
   });
 
   it("rejects cards without a check or missing node without calling the model", async () => {

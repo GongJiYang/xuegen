@@ -1,6 +1,6 @@
 import { useCallback, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
-import { TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
+import { isLessonTarget, TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import {
   getTeachRequest,
@@ -8,10 +8,12 @@ import {
   startTeachNext,
   teachKey,
 } from "../../core/canvas/teach-store.js";
+import { sectionCards } from "../../core/canvas/teach-view.js";
 import {
-  sectionCards,
+  teachPlacementForLessonTarget,
   teachPlacementForSection,
-} from "../../core/canvas/teach-view.js";
+  type TeachPlacement,
+} from "../../core/canvas/teach-placement.js";
 import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
 import { materialNodeById } from "./canvas-page-teach-helpers.js";
 
@@ -23,11 +25,28 @@ function lessonContainsSection(doc: CanvasDoc, key: string, materialId: string, 
   );
 }
 
+function placementOf(
+  doc: CanvasDoc,
+  materialId: string,
+  sectionId: string,
+  nextN: number,
+): TeachPlacement | null {
+  if (isLessonTarget(materialId, sectionId, sectionId)) {
+    return teachPlacementForLessonTarget(doc, sectionId, nextN);
+  }
+  const materialNode = materialNodeById(doc, materialId);
+  if (materialNode === undefined) return null;
+  return teachPlacementForSection(doc, materialNode, sectionId, nextN);
+}
+
 function lessonKeyForSection(
   doc: CanvasDoc,
   materialId: string,
   sectionId: string,
 ): string | undefined {
+  if (isLessonTarget(materialId, sectionId, sectionId)) {
+    return doc.xuegen.lessons?.[sectionId] === undefined ? undefined : sectionId;
+  }
   const learningKey = doc.xuegen.learning;
   if (
     learningKey !== undefined &&
@@ -85,12 +104,14 @@ export function useTeachLessonActions({
       sourceDoc?: CanvasDoc,
     ): void => {
       const currentDoc = sourceDoc ?? docRef.current;
-      const materialNode = materialNodeById(currentDoc, materialId);
-      if (materialNode === undefined) return;
+      if (!isLessonTarget(materialId, sectionId, sectionId) && materialNodeById(currentDoc, materialId) === undefined) {
+        return;
+      }
       const key = teachKey(canvasId, materialId, sectionId);
       if (getTeachRequest(key).pendingNext) return;
       const cards = sectionCards(currentDoc, materialId, sectionId);
-      const placement = teachPlacementForSection(currentDoc, materialNode, sectionId, cards.length + 1);
+      const placement = placementOf(currentDoc, materialId, sectionId, cards.length + 1);
+      if (placement === null) return;
       startTeachNext({
         canvasId,
         materialId,
@@ -124,10 +145,9 @@ export function useTeachLessonActions({
 
   const onTeachSection = useCallback(
     (materialId: string, sectionId: string): void => {
-      const materialNode = materialNodeById(docRef.current, materialId);
-      if (materialNode === undefined) return;
+      const placement = placementOf(docRef.current, materialId, sectionId, sectionCards(docRef.current, materialId, sectionId).length + 1);
+      if (placement === null) return;
       const cards = sectionCards(docRef.current, materialId, sectionId);
-      const placement = teachPlacementForSection(docRef.current, materialNode, sectionId, cards.length + 1);
       const key = teachKey(canvasId, materialId, sectionId);
       const lesson = lessonKeyForSection(docRef.current, materialId, sectionId);
       if (cards.length > 0) {

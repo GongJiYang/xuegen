@@ -851,6 +851,47 @@ describe("lessons / learning", () => {
     expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
   });
 
+  it("keeps old lesson entries without courseTitle/teach byte for byte and round-trips teach", () => {
+    const oldText = JSON.stringify(
+      {
+        nodes: [],
+        edges: [],
+        xuegen: {
+          version: 1,
+          title: "T",
+          subject: null,
+          created: "c",
+          updated: "u",
+          lessons: { "orbits/D9": lessonEntry() },
+        },
+      },
+      null,
+      2,
+    ) + "\n";
+    const parsedOld = parseCanvasDoc(oldText);
+    expect(parsedOld.ok).toBe(true);
+    if (!parsedOld.ok) return;
+    expect(parsedOld.doc.xuegen.lessons?.["orbits/D9"]).not.toHaveProperty("courseTitle");
+    expect(parsedOld.doc.xuegen.lessons?.["orbits/D9"]).not.toHaveProperty("teach");
+    expect(serializeCanvasDoc(parsedOld.doc)).toBe(oldText);
+
+    const doc = docWith();
+    doc.xuegen.lessons = {
+      "orbits/D9": lessonEntry({
+        courseTitle: "轨道力学",
+        teach: {
+          status: "teaching",
+          plan: [{ title: "定义" }],
+          cards: ["c1"],
+          tone: 2,
+          ready: { card: { n: 2, total: 2, title: "例子", covers: [], paragraphs: ["正文"], terms: [] }, summary: "小结" },
+        },
+      }),
+    };
+    const text = serializeCanvasDoc(doc);
+    expect(parseCanvasDoc(text)).toEqual({ ok: true, doc });
+  });
+
   it("keeps malformed lessons and dangling learning in rest", () => {
     const badLessons: unknown[] = [
       "x",

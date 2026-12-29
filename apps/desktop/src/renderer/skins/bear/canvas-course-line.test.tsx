@@ -14,6 +14,7 @@ import {
 import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 import type { SubjectOutline, SubjectOutlineCourse, SubjectOutlineLesson } from "@shared/subject-outline.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
 import { pluginsStrings } from "../../core/canvas/plugins-strings.js";
 import { setTodayOverride } from "../../core/today.js";
@@ -187,6 +188,7 @@ function setupMath(): void {
 
 beforeEach(() => {
   setTodayOverride(TODAY);
+  resetTeachStore();
   docs = new Map();
   patchCalls = [];
   failRead = false;
@@ -264,6 +266,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetTeachStore();
   vi.restoreAllMocks();
   setTodayOverride(null);
   window.localStorage.clear();
@@ -404,8 +407,19 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     expect(updated.textContent).toContain("D9");
     expect(updated.textContent).toContain("· 排在 12-25");
     await userEvent.click(within(updated).getByRole("button", { name: courseLineStrings.studyLesson }));
-    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
-    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.some((call: unknown[]) => {
+        const request = call[0] as { kind: string; course?: string; lesson?: string };
+        return request.kind === "canvas.startLesson" && request.course === "math" && request.lesson === "D9";
+      })).toBe(true),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(clientMock.send.mock.calls.some((call: unknown[]) => {
+        const request = call[0] as { type: string; materialId?: string; sectionId?: string; lesson?: string };
+        return request.type === "canvas-teach" && request.materialId === "@lesson" && request.sectionId === "math/D9" && request.lesson === "math/D9";
+      })).toBe(true),
+    );
   });
 
   it("连点两下只调一次；agentReady 为假时不能点", async () => {
@@ -416,10 +430,13 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     const study = within(group).getByRole("button", { name: courseLineStrings.studyLesson });
     fireEvent.click(study);
     fireEvent.click(study);
-    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
-    expect(onStudyCourse).toHaveBeenCalledWith("math", "D10");
-    expect(clientMock.data.mock.calls.filter((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.startLesson")).toHaveLength(1);
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.filter((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.startLesson")).toHaveLength(1),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    expect(clientMock.send.mock.calls.filter((call: unknown[]) => (call[0] as { type: string }).type === "canvas-teach")).toHaveLength(1);
     first.unmount();
+    resetTeachStore();
     const notReady = vi.fn();
     renderPage({ onStudyCourse: notReady, agentReady: false });
     const groupAgain = await screen.findByRole("group", { name: courseLineStrings.label });
@@ -461,8 +478,13 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
     await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson }));
-    await waitFor(() => expect(onStudyCourse).toHaveBeenCalledTimes(1));
-    expect(onStudyCourse).toHaveBeenCalledWith("first", "A1");
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.some((call: unknown[]) => {
+        const request = call[0] as { kind: string; course?: string; lesson?: string };
+        return request.kind === "canvas.startLesson" && request.course === "first" && request.lesson === "A1";
+      })).toBe(true),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
   });
 
   it("选学过的只显示学过了，没有学这节；全学完写这门课学完了；没有课整行不出现；取数失败能再试一次", async () => {
