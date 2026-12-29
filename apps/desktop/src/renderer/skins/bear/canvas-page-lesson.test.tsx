@@ -473,6 +473,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     const { container } = renderPage("a");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     expect(lineGroup().textContent).toContain("第 1 张");
     expect(container.textContent).not.toContain("这一节讲完了");
     const slot1 = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
@@ -490,6 +491,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     replyTeach(next.requestId, { ok: true, nodeId: "c2", done: true });
     await screen.findByText("卡c2");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     expect(lineGroup().textContent).toContain("讲完了");
     const slot2 = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
     expect(slot2.textContent).toContain("D9 讲完了");
@@ -521,6 +523,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     setView("a", { x: 0, y: 0, scale: 1 });
     const { container } = renderPage("a");
     await screen.findByText("卡c3");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
     const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
     await userEvent.click(within(menu).getByRole("button", { name: /D9/ }));
@@ -550,6 +553,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     const first = renderPage("a");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     const topBefore = lineGroup().textContent;
     const headBefore = first.container.querySelector('[data-node-slot="c1"] .bear-lesson-label')?.textContent;
     expect(topBefore).toContain("第 1 张");
@@ -558,6 +562,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     clientMock.send.mockClear();
     renderPage("a");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     expect(lineGroup().textContent).toBe(topBefore);
     expect(screen.getByText(headBefore!)).toBeTruthy();
     expect(teachCalls()).toHaveLength(0);
@@ -603,6 +608,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     const second = renderPage("b");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     await userEvent.click(within(second.container.querySelector<HTMLElement>('[data-node-slot="c1"]')!).getByRole("button", { name: "讲下一张" }));
     await waitFor(() => expect(lineGroup().textContent).toContain("在写第 2 张"));
     await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.stop }));
@@ -721,6 +727,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     const { container } = renderPage("a");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     expect(lineGroup().textContent).toContain("第 1 张");
     const row = Array.from(container.querySelectorAll<HTMLElement>(".bear-mat-sec")).find(
       (item) => item.querySelector(".bear-mat-sec-title")?.textContent === "§5.2",
@@ -739,6 +746,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     replyTeach(request.requestId, { ok: true, nodeId: "c2", done: false });
     await screen.findByText("卡c2");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     const slot = container.querySelector<HTMLElement>('[data-node-slot="c2"]')!;
     expect(slot.textContent).toContain("§5.2 · 第 1 / 2 张");
     expect(slot.textContent).not.toContain("D9 ·");
@@ -799,6 +807,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     const { container } = renderPage("a");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     expect(container.querySelector(".bear-lesson-label")?.textContent).toBe(`${lessonId} · §5.2 · 第 1 / 2 张`);
     expect(lineGroup().textContent).toContain(lessonId);
     expect(lineGroup().textContent).toContain("第 1 张");
@@ -850,6 +859,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     );
     const { container } = renderPage("a");
     await screen.findByText("卡c1");
+    await screen.findByRole("group", { name: courseLineStrings.label });
     await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
     const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
     await userEvent.click(within(menu).getByRole("button", { name: /D10/ }));
