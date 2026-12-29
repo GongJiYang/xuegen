@@ -1,4 +1,5 @@
 import type { CanvasDoc, CanvasDocEdge, CanvasDocNode } from "../../shared/canvas-doc.js";
+import { isLessonKey } from "../../shared/canvas-doc-types.js";
 import type { PlacementRect } from "../../shared/canvas-placement.js";
 import type {
   TeachCard,
@@ -91,6 +92,21 @@ export function cardRange(
   return cardPageRange(material, section, item);
 }
 
+function lessonOnCard(
+  doc: CanvasDoc,
+  materialNode: CanvasDocNode,
+  section: MaterialSection,
+  lesson: string | undefined,
+): string | undefined {
+  if (lesson === undefined || !isLessonKey(lesson)) return undefined;
+  const entry = doc.xuegen.lessons?.[lesson];
+  if (entry === undefined) return undefined;
+  const inside = entry.sections.some(
+    (item) => item.material === materialNode.id && item.section === section.id,
+  );
+  return inside ? lesson : undefined;
+}
+
 export interface ReleaseInput {
   canvasId: string;
   doc: CanvasDoc;
@@ -100,6 +116,7 @@ export interface ReleaseInput {
   state: TeachSectionState;
   card: TeachCard;
   summary: string;
+  lesson?: string | undefined;
   deps: CanvasTeachDeps;
 }
 
@@ -128,6 +145,7 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
   });
   const nodeId = uniqueId(deps, doc, "c");
   const at = deps.now();
+  const lesson = lessonOnCard(doc, materialNode, section, input.lesson);
   const node = buildTeachCardNode({
     id: nodeId,
     x: placement.x,
@@ -137,6 +155,7 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
     summary: input.summary,
     source: { material: materialNode.id, section: section.id, title: section.title },
     at,
+    lesson,
   });
   const edge: CanvasDocEdge = {
     id: uniqueId(deps, doc, "e"),

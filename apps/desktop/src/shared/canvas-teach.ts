@@ -1,9 +1,10 @@
 import { isCanvasId } from "./canvas-doc.js";
+import { isLessonKey } from "./canvas-doc-types.js";
 import type { CanvasDocNode } from "./canvas-doc-types.js";
 import { cardFromArgs } from "./lesson-card.js";
 import type { SectionTone } from "./canvas-tone.js";
 
-export type CanvasTeachAction = "next" | "prepare";
+export type CanvasTeachAction = "next" | "prepare" | "stop";
 
 export interface CanvasTeachRequest {
   type: "canvas-teach";
@@ -12,6 +13,7 @@ export interface CanvasTeachRequest {
   materialId: string;
   sectionId: string;
   action: CanvasTeachAction;
+  lesson?: string;
 }
 
 export type CanvasTeachReply =
@@ -70,12 +72,13 @@ function isShortId(value: unknown): value is string {
 
 export function isCanvasTeachRequest(value: Record<string, unknown>): boolean {
   if (!isRecord(value) || value.type !== "canvas-teach") return false;
-  const keys = ["type", "requestId", "canvasId", "materialId", "sectionId", "action"];
+  const keys = ["type", "requestId", "canvasId", "materialId", "sectionId", "action", "lesson"];
   if (!Object.keys(value).every((key) => keys.includes(key))) return false;
   if (typeof value.requestId !== "string" || value.requestId.trim() === "") return false;
   if (typeof value.canvasId !== "string" || !isCanvasId(value.canvasId)) return false;
   if (!isShortId(value.materialId) || !isShortId(value.sectionId)) return false;
-  return value.action === "next" || value.action === "prepare";
+  if (value.lesson !== undefined && !isLessonKey(value.lesson)) return false;
+  return value.action === "next" || value.action === "prepare" || value.action === "stop";
 }
 
 export function isCanvasTeachRequestRecord(value: unknown): value is CanvasTeachRequest {
@@ -165,6 +168,7 @@ export function buildTeachCardNode(input: {
   summary: string;
   source: TeachCardSource;
   at: string;
+  lesson?: string | undefined;
 }): CanvasDocNode {
   return {
     id: input.id,
@@ -180,6 +184,7 @@ export function buildTeachCardNode(input: {
       summary: input.summary,
       source: input.source,
       at: input.at,
+      ...(input.lesson !== undefined ? { lesson: input.lesson } : {}),
     },
   };
 }

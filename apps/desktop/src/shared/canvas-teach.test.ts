@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isHostToAgentMessage } from "./protocol.js";
-import { isCanvasTeachRequest, teachCardMarkdown, type TeachCard } from "./canvas-teach.js";
+import { buildTeachCardNode, isCanvasTeachRequest, teachCardMarkdown, type TeachCard } from "./canvas-teach.js";
 import { estimateTeachCardHeight, placeTeachCard } from "./canvas-teach-placement.js";
 
 const valid = {
@@ -13,10 +13,14 @@ const valid = {
 };
 
 describe("isCanvasTeachRequest", () => {
-  it("accepts valid next and prepare requests", () => {
+  it("accepts valid next, prepare and stop requests with an optional lesson", () => {
     expect(isCanvasTeachRequest(valid)).toBe(true);
     expect(isCanvasTeachRequest({ ...valid, action: "prepare" })).toBe(true);
+    expect(isCanvasTeachRequest({ ...valid, action: "stop" })).toBe(true);
+    expect(isCanvasTeachRequest({ ...valid, lesson: "orbits/D9" })).toBe(true);
+    expect(isCanvasTeachRequest({ ...valid, action: "stop", lesson: "orbits/D15" })).toBe(true);
     expect(isHostToAgentMessage(valid)).toBe(true);
+    expect(isHostToAgentMessage({ ...valid, action: "stop" })).toBe(true);
   });
 
   it("rejects malformed, extra and unknown fields", () => {
@@ -30,6 +34,12 @@ describe("isCanvasTeachRequest", () => {
       { ...valid, sectionId: "" },
       { ...valid, sectionId: "x".repeat(201) },
       { ...valid, action: "other" },
+      { ...valid, lesson: "" },
+      { ...valid, lesson: "D9" },
+      { ...valid, lesson: "orbits/" },
+      { ...valid, lesson: "Orbits/D9" },
+      { ...valid, lesson: 9 },
+      { ...valid, lesson: null },
       { ...valid, extra: true },
       { ...valid, type: "other" },
     ];
@@ -37,6 +47,25 @@ describe("isCanvasTeachRequest", () => {
       expect(isCanvasTeachRequest(item as Record<string, unknown>), JSON.stringify(item)).toBe(false);
       expect(isHostToAgentMessage(item), JSON.stringify(item)).toBe(false);
     }
+  });
+});
+
+describe("buildTeachCardNode", () => {
+  const card: TeachCard = { n: 1, title: "定义", covers: [], paragraphs: ["正文"], terms: [] };
+  const base = {
+    id: "c1",
+    x: 0,
+    y: 0,
+    height: 100,
+    card,
+    summary: "小结",
+    source: { material: "m1", section: "s1", title: "第一节" },
+    at: "2026-12-22T10:00:00.000Z",
+  };
+
+  it("writes xuegen.lesson only when given", () => {
+    expect(buildTeachCardNode(base).xuegen).not.toHaveProperty("lesson");
+    expect(buildTeachCardNode({ ...base, lesson: "orbits/D9" }).xuegen.lesson).toBe("orbits/D9");
   });
 });
 
