@@ -83,7 +83,7 @@ export function useTeachLessonActions({
   canLink: () => boolean;
   panRect: (rect: { x: number; y: number; w: number; h: number }, zoomTo100?: boolean) => boolean;
   farRef: RefObject<boolean>;
-  trackTyping: (key: string) => () => void;
+  trackTyping: (key: string, afterPan?: boolean) => () => void;
 }): {
   startLessonSection: (
     materialId: string,
@@ -125,8 +125,9 @@ export function useTeachLessonActions({
         { x: placement.x, y: placement.y, w: TEACH_CARD_WIDTH, h: placement.height },
         farRef.current,
       );
+      trackTyping(key, true);
     },
-    [canvasId, panRect, aheadRef, canLink, farRef, docRef],
+    [canvasId, panRect, aheadRef, canLink, farRef, docRef, trackTyping],
   );
 
   const focusLessonCard = useCallback(

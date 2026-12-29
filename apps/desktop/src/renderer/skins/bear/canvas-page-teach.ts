@@ -3,7 +3,7 @@ import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
-import { reveal, type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
+import { type CanvasInsets, type CanvasView } from "../../core/lesson-canvas/viewport.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { materialOf } from "../../core/canvas/material-view.js";
 import {
@@ -20,8 +20,7 @@ import {
   useTeachRequestsVersion,
 } from "../../core/canvas/teach-store.js";
 import { enrichLessonCards } from "../../core/canvas/lesson-progress.js";
-import { focusRectAt100 } from "./canvas-page-focus.js";
-import { viewportSize } from "./canvas-view-parts.js";
+import { useTeachPan } from "./canvas-page-teach-pan.js";
 import { buildTeachSkeletons, type TeachSkeletonView } from "./canvas-page-teach-skeletons.js";
 import {
   materialNodeById,
@@ -128,24 +127,7 @@ export function useCanvasPageTeach({
     showToastRef.current = showToast;
   }, [reload, showToast]);
 
-  const panRect = useCallback(
-    (rect: { x: number; y: number; w: number; h: number }, zoomTo100 = false): boolean => {
-      if (zoomTo100) {
-        return focusRectAt100({
-          rect,
-          viewportRef: viewportRefLatest.current,
-          live: liveRef.current,
-        });
-      }
-      const viewport = viewportSize(viewportRefLatest.current.current);
-      if (viewport.w <= 0 || viewport.h <= 0) return false;
-      const current = liveRef.current.get();
-      const next = reveal(current, rect, viewport, visibleInsets);
-      if (!sameView(next, current)) setView(next);
-      return true;
-    },
-    [setView, visibleInsets],
-  );
+  const { panRect, panTarget } = useTeachPan({ liveRef, viewportRefLatest, setView, visibleInsets });
 
   const panToNode = useCallback(
     (nodeId: string): boolean => {
@@ -242,8 +224,11 @@ export function useCanvasPageTeach({
   const skeletons: readonly TeachSkeletonView[] = buildTeachSkeletons(doc, canvasId);
 
   const trackTyping = useCallback(
-    (key: string): (() => void) => trackTypingRecord(recordsRef.current, key, liveRef.current.get()),
-    [],
+    (key: string, afterPan = false): (() => void) => {
+      const view = (afterPan ? panTarget() : null) ?? liveRef.current.get();
+      return trackTypingRecord(recordsRef.current, key, view);
+    },
+    [panTarget],
   );
 
   const {

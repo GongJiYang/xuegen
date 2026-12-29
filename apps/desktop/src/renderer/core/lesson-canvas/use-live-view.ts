@@ -141,7 +141,7 @@ export function useLiveView(initial: CanvasView, settleMs = VIEW_SETTLE_MS): Liv
         const now = typeof timestamp === "number" ? timestamp : performance.now();
         if (now < start) start = now;
         const t = Math.min(1, (now - start) / VIEW_ANIMATION_MS);
-        currentRef.current = eased(from, target, t);
+        currentRef.current = t < 1 ? eased(from, target, t) : target;
         writeNow();
         if (t < 1) {
           animationFrameRef.current = requestAnimationFrame(step);

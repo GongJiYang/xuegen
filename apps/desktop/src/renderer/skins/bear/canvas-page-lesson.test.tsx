@@ -1098,6 +1098,35 @@ describe("CanvasPage 学这节在画布上讲", () => {
     expect(lineGroup().textContent).toContain("第 1 张");
   });
 
+  it.each([false, true])("写好的卡落在占位卡以外的地方，画面跟过去；用户动过画布就只提示（动过：%s）", async (moved) => {
+    lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
+    lessonSections["math/D10"] = [];
+    docs.set("a", courseDoc({ nodes: [materialNode()] }));
+    setView("a", { x: 0, y: 0, scale: 0.17 });
+    const { container } = renderPage("a");
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await clickStudy();
+    const world = container.querySelector<HTMLElement>(".bear-canvas-world")!;
+    await waitFor(() => expect(world.style.transform).toContain("scale(1)"));
+    const next = teachCalls().find((call) => call.action === "next")!;
+    if (moved) fireEvent.wheel(container.querySelector(".bear-canvas")!, { deltaY: 40 });
+    if (moved) await waitFor(() => expect(savedView("a").y).toBeLessThan(64));
+    const before = savedView("a").y;
+    addCard(
+      "a",
+      lessonCard("c1", "s1", { lesson: "math/D9", y: 3000 }),
+      { s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } },
+    );
+    replyTeach(next.requestId, { ok: true, nodeId: "c1", done: false });
+    await screen.findByText("卡c1");
+    if (moved) {
+      await screen.findByText(canvasStrings.teachNextReady);
+      expect(savedView("a").y).toBe(before);
+    } else {
+      await waitFor(() => expect(savedView("a").y).toBeLessThan(-2000));
+    }
+  });
+
   it("画布缩到 17% 时点学这节放大到 100%，80% 时缩放不变", async () => {
     lessonSections["math/D9"] = [{ material: "m1", section: "s1", label: "§5.1" }];
     lessonSections["math/D10"] = [];
@@ -1134,6 +1163,9 @@ describe("CanvasPage 学这节在画布上讲", () => {
     await clickStudy();
     await waitFor(() => expect(teachCalls().filter((call) => call.action === "next")).toHaveLength(1));
     expect(savedView("b").scale).toBe(0.8);
+    const slot = document.querySelector<HTMLElement>("[data-teach-slot]");
+    const top = Number.parseFloat(slot?.style.top ?? "NaN");
+    await waitFor(() => expect(savedView("b").y + top * 0.8).toBeCloseTo(64, 0));
   });
 
   it.each(["L03", "第 3 讲"])("换课次编号 %s 时卡头和顶上都写对", async (lessonId) => {

@@ -70,12 +70,16 @@ export function centerShift(previousWidth: number, nextWidth: number): number {
   return nextWidth / 2 - previousWidth / 2;
 }
 
-export function focusCardAt100(rect: CanvasRect, viewport: CanvasSize, top = 64): CanvasView {
+export function focusCardAt(rect: CanvasRect, viewport: CanvasSize, scale: number, top = 64): CanvasView {
   return {
-    x: viewport.w / 2 - (rect.x + rect.w / 2),
-    y: top - rect.y,
-    scale: 1,
+    x: viewport.w / 2 - (rect.x + rect.w / 2) * scale,
+    y: top - rect.y * scale,
+    scale,
   };
+}
+
+export function focusCardAt100(rect: CanvasRect, viewport: CanvasSize, top = 64): CanvasView {
+  return focusCardAt(rect, viewport, 1, top);
 }
 
 export function focusOn(
