@@ -12,6 +12,20 @@ export interface CompleteOptions {
   maxTokens?: number;
 }
 
+const ERROR_LINE_MAX = 200;
+
+function redactSecrets(text: string): string {
+  return text
+    .replace(/Bearer\s+\S+/gi, "Bearer [已隐藏]")
+    .replace(/\bsk-[A-Za-z0-9._-]+/gi, "[已隐藏]");
+}
+
+function modelErrorLine(message: string | undefined): string {
+  const first = (message ?? "").split(/\r?\n/, 1)[0]?.trim() ?? "";
+  const redacted = redactSecrets(first);
+  return [...redacted].slice(0, ERROR_LINE_MAX).join("");
+}
+
 export function modelComplete(
   session: AgentSession,
   model: NonNullable<AgentSession["model"]> | undefined,
@@ -41,6 +55,10 @@ export function modelComplete(
         ...(headers !== undefined ? { headers } : {}),
       },
     );
+    if (result.stopReason === "error") {
+      const line = modelErrorLine(result.errorMessage);
+      throw new Error(line === "" ? "模型返回错误" : line);
+    }
     return result.content
       .filter((block) => block.type === "text")
       .map((block) => (block.type === "text" ? block.text : ""))

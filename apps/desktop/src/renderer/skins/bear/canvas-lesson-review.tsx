@@ -2,6 +2,7 @@ import { useState, type JSX } from "react";
 import type { CanvasReviewBefore } from "@shared/canvas-review.js";
 import type { LessonReview } from "@shared/lesson-calls.js";
 import { articleStrings } from "../../core/lesson-article/strings.js";
+import { InlineMarkdown } from "./inline-text.js";
 import { reviewViewOf, type LessonReviewView } from "../../core/canvas/review-view.js";
 import {
   getReviewState,
@@ -56,12 +57,15 @@ export function LessonReviewBadge({
     );
   }
   if (view.kind === "failed") {
+    const reason = view.error.trim();
+    const title =
+      reason === "" ? articleStrings.reviewFailedTitle : `${reason} · ${articleStrings.reviewFailedTitle}`;
     return (
       <button
         type="button"
         className="bear-lesson-review"
         data-state="failed"
-        title={articleStrings.reviewFailedTitle}
+        title={title}
         onClick={() => startReview({ canvasId, nodeId, action: "check" })}
       >
         {articleStrings.reviewFailed}
@@ -114,17 +118,23 @@ export function LessonReviewDoubt({
   const fixing = pending === "fix";
   return (
     <div className="bear-article-doubt bear-lesson-doubt" role="note">
-      {view.review.issues.map((item, index) => (
-        <div className="bear-article-doubt-item" key={index}>
-          <b>{articleStrings.doubtTitle}</b>：「{item.claim}」
-          <div>
-            {articleStrings.bookSays}：{item.book}
+      {view.review.issues.map((item, index) => {
+        const bookLabel = `${articleStrings.bookSays}：`;
+        const bookHasLabel =
+          item.book.trimStart().startsWith(bookLabel) || item.book.trimStart().startsWith("原书:");
+        return (
+          <div className="bear-article-doubt-item" key={index}>
+            <b>{articleStrings.doubtTitle}</b>：「<InlineMarkdown markdown={item.claim} />」
+            <div>
+              {bookHasLabel ? null : `${articleStrings.bookSays}：`}
+              <InlineMarkdown markdown={item.book} />
+            </div>
+            <div>
+              {articleStrings.suggest}：<InlineMarkdown markdown={item.fix} />
+            </div>
           </div>
-          <div>
-            {articleStrings.suggest}：{item.fix}
-          </div>
-        </div>
-      ))}
+        );
+      })}
       <div className="bear-article-doubt-actions">
         <button
           type="button"

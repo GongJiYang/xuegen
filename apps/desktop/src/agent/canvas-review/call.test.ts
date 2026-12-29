@@ -8,6 +8,7 @@ import type { AgentToHostEvent } from "../../shared/protocol.js";
 import { createCanvas, patchCanvas, readCanvas } from "../canvas-store.js";
 import type { SideCallContext } from "../side-calls.js";
 import { canvasReviewCall } from "./call.js";
+import { resetReviewModelFailures } from "../lesson-review-call.js";
 
 const { completeSimple } = vi.hoisted(() => ({ completeSimple: vi.fn() }));
 
@@ -18,6 +19,7 @@ let home: string;
 let vault: string;
 
 beforeEach(() => {
+  resetReviewModelFailures();
   completeSimple.mockReset();
   base = mkdtempSync(join(tmpdir(), "xuegen-canvas-review-call-"));
   home = join(base, "home");
@@ -196,5 +198,135 @@ describe("canvasReviewCall", () => {
     expect(missing).toEqual([
       { type: "canvas-review-reply", requestId: "r4", ok: false, error: "会话尚未就绪" },
     ]);
+  });
+});
+
+function clearReview(canvasId: string): void {
+  patchCanvas(vault, canvasId, { setNodes: [{ id: "c1", xuegen: { review: undefined } }] }, "2026-12-22T00:00:00.000Z");
+}
+
+function errorResult(message: string): Record<string, unknown> {
+  return { content: [], stopReason: "error", errorMessage: message };
+}
+
+function okResult(): Record<string, unknown> {
+  return { content: [{ type: "text", text: JSON.stringify({ verdict: "ok", issues: [] }) }] };
+}
+
+function reviewCheck(canvasId: string, requestId = "r-check"): {
+  type: "canvas-review";
+  requestId: string;
+  canvasId: string;
+  nodeId: string;
+  action: "check";
+} {
+  return { type: "canvas-review", requestId, canvasId, nodeId: "c1", action: "check" };
+}
+
+describe("canvasReviewCall review model fallback", () => {
+  it("falls back to the teaching model when the picked review source errors", async () => {
+    const canvasId = setupCanvas();
+    clearReview(canvasId);
+    completeSimple.mockImplementation((model: { id: string }) =>
+      Promise.resolve(model.id === "haiku-review" ? errorResult("401 bad key") : okResult()),
+    );
+    const posted: AgentToHostEvent[] = [];
+    const session = fakeSession();
+    await canvasReviewCall(reviewCheck(canvasId), context(session, posted));
+    expect(posted[0]).toMatchObject({
+      type: "canvas-review-reply",
+      requestId: "r-check",
+      ok: true,
+      review: { verdict: "ok", model: "chat-model", same: true },
+    });
+    expect(completeSimple.mock.calls.map((call) => call[0].id)).toEqual(["haiku-review", "chat-model"]);
+    const node = readCanvas(vault, canvasId).nodes.find((item) => item.id === "c1")!;
+    expect(node.xuegen.review).toMatchObject({ model: "chat-model", same: true });
+  });
+
+  it("uses the teaching model directly on later cards after a review source errored", async () => {
+    const canvasId = setupCanvas();
+    clearReview(canvasId);
+    let failed = false;
+    completeSimple.mockImplementation((model: { id: string }) => {
+      if (model.id === "haiku-review" && !failed) {
+        failed = true;
+        return Promise.resolve(errorResult("401 bad key"));
+      }
+      return Promise.resolve(okResult());
+    });
+    const session = fakeSession();
+    const posted: AgentToHostEvent[] = [];
+    await canvasReviewCall(reviewCheck(canvasId, "r1"), context(session, posted));
+    clearReview(canvasId);
+    await canvasReviewCall(reviewCheck(canvasId, "r2"), context(session, posted));
+    expect(completeSimple.mock.calls.map((call) => call[0].id)).toEqual([
+      "haiku-review",
+      "chat-model",
+      "chat-model",
+    ]);
+    expect(posted[1]).toMatchObject({ ok: true, review: { model: "chat-model", same: true } });
+  });
+
+  it("fails with the real error when both the review and teaching models error", async () => {
+    const canvasId = setupCanvas();
+    clearReview(canvasId);
+    completeSimple.mockImplementation((model: { id: string }) =>
+      Promise.resolve(
+        model.id === "haiku-review"
+          ? errorResult("review source down\nsecond line")
+          : errorResult("teaching source down\nsecond line"),
+      ),
+    );
+    const posted: AgentToHostEvent[] = [];
+    await canvasReviewCall(reviewCheck(canvasId), context(fakeSession(), posted));
+    expect(posted).toEqual([
+      {
+        type: "canvas-review-reply",
+        requestId: "r-check",
+        ok: false,
+        error: "teaching source down",
+      },
+    ]);
+  });
+
+  it("does not swap models when the reply is unreadable, and retries the same one once", async () => {
+    const canvasId = setupCanvas();
+    clearReview(canvasId);
+    completeSimple.mockResolvedValue({
+      content: [{ type: "text", text: "{}" }],
+    });
+    const posted: AgentToHostEvent[] = [];
+    await canvasReviewCall(reviewCheck(canvasId), context(fakeSession(), posted));
+    expect(posted).toEqual([
+      {
+        type: "canvas-review-reply",
+        requestId: "r-check",
+        ok: false,
+        error: "审核结果看不懂",
+      },
+    ]);
+    expect(completeSimple.mock.calls.map((call) => call[0].id)).toEqual([
+      "haiku-review",
+      "haiku-review",
+    ]);
+  });
+
+  it("strips secrets from the failure reason", async () => {
+    const canvasId = setupCanvas();
+    clearReview(canvasId);
+    completeSimple.mockImplementation((model: { id: string }) =>
+      Promise.resolve(
+        model.id === "haiku-review"
+          ? errorResult("bad sk-review-secret")
+          : errorResult("bad Bearer teach-secret-9"),
+      ),
+    );
+    const posted: AgentToHostEvent[] = [];
+    await canvasReviewCall(reviewCheck(canvasId), context(fakeSession(), posted));
+    const reply = posted[0] as { ok: false; error: string };
+    expect(reply.ok).toBe(false);
+    expect(reply.error).not.toContain("sk-review-secret");
+    expect(reply.error).not.toContain("teach-secret-9");
   });
 });

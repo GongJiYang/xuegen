@@ -7,7 +7,7 @@ import { lessonCardOf } from "./teach-view.js";
 
 export type LessonReviewView =
   | { kind: "checking" }
-  | { kind: "failed" }
+  | { kind: "failed"; error: string }
   | { kind: "ok" }
   | { kind: "unchecked"; reason: string }
   | { kind: "doubt"; review: LessonReview };
@@ -35,7 +35,7 @@ export function reviewViewOf(
   state: ReviewCardState,
 ): LessonReviewView | null {
   if (state.pending === "check") return { kind: "checking" };
-  if (state.failed !== null && review === undefined) return { kind: "failed" };
+  if (state.failed !== null && review === undefined) return { kind: "failed", error: state.failed };
   if (review === undefined) return null;
   if (review.verdict === "unchecked") {
     return { kind: "unchecked", reason: review.reason ?? "" };

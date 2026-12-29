@@ -1661,6 +1661,42 @@ describe("CanvasPage 讲完的卡对照原书", () => {
     expect(far.container.querySelector(".bear-lesson-review")).toBeNull();
   });
 
+  it("存疑里的反引号和公式排版，原书自己带前缀时不重复", async () => {
+    docs.set(
+      "a",
+      lessonDoc({
+        nodes: [
+          materialNode(),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 1 }),
+        ],
+      }),
+    );
+    withReview(
+      "a",
+      "c1",
+      reviewOf("doubt", {
+        issues: [
+          {
+            claim: "看 `FailedValue X Y` 和 $a^2$",
+            book: "原书：`FailedValue` 是 $x+1$",
+            fix: "改成 `foo` 和 $y$",
+          },
+        ],
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    await userEvent.click(
+      within(slotOf(container, "c1")).getByRole("button", { name: articleStrings.reviewDoubt(1) }),
+    );
+    const item = slotOf(container, "c1").querySelector(".bear-article-doubt-item")!;
+    expect(item.querySelectorAll("code").length).toBeGreaterThanOrEqual(3);
+    expect(item.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(3);
+    expect(item.textContent).not.toContain("`");
+    expect(item.textContent).not.toContain("$");
+    expect(item.textContent).not.toContain("原书：原书：");
+  });
+
   it("没审成显示按钮，点了重审；中途最小化再开不转也不重审", async () => {
     docs.set(
       "a",
@@ -1683,7 +1719,8 @@ describe("CanvasPage 讲完的卡对照原书", () => {
       });
       return button;
     });
-    expect(failed.getAttribute("title")).toBe(articleStrings.reviewFailedTitle);
+    expect(failed.getAttribute("title")).toContain("模型坏了");
+    expect(failed.getAttribute("title")).toContain(articleStrings.reviewFailedTitle);
     await userEvent.click(failed);
     expect(reviewCalls()).toHaveLength(2);
     expect(reviewCalls()[1]).toMatchObject({ action: "check", nodeId: "c2" });

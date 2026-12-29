@@ -7,6 +7,7 @@ import type { NodeArticle } from "../../core/lesson-article/use-article.js";
 import type { ReviewState } from "../../core/lesson-article/use-reviews.js";
 import { DUR, EASE_EM } from "./motion-tokens.js";
 import { useAskDisabled } from "../../core/lesson-canvas/ask-availability.js";
+import { InlineMarkdown } from "./inline-text.js";
 
 const DOUBT_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
 const OK_TRANSITION: Transition = { type: "tween", duration: DUR.enter, ease: EASE_EM };
@@ -36,7 +37,7 @@ export function ReviewBadge({ state }: { state: ReviewState }): JSX.Element | nu
   }
   if (state.status === "failed") {
     return (
-      <span className="bear-article-review" data-state="failed">
+      <span className="bear-article-review" data-state="failed" title={state.error}>
         {articleStrings.reviewFailed}
       </span>
     );
@@ -92,17 +93,23 @@ export function DoubtBox({ article, card }: { article: NodeArticle; card: Articl
               : { height: 0, opacity: 0, transition: DOUBT_TRANSITION }
           }
         >
-          {doubt.issues.map((item, index) => (
-            <div className="bear-article-doubt-item" key={index}>
-              <b>{articleStrings.doubtTitle}</b>：「{item.claim}」
-              <div>
-                {articleStrings.bookSays}：{item.book}
+          {doubt.issues.map((item, index) => {
+            const bookLabel = `${articleStrings.bookSays}：`;
+            const bookHasLabel =
+              item.book.trimStart().startsWith(bookLabel) || item.book.trimStart().startsWith("原书:");
+            return (
+              <div className="bear-article-doubt-item" key={index}>
+                <b>{articleStrings.doubtTitle}</b>：「<InlineMarkdown markdown={item.claim} />」
+                <div>
+                  {bookHasLabel ? null : `${articleStrings.bookSays}：`}
+                  <InlineMarkdown markdown={item.book} />
+                </div>
+                <div>
+                  {articleStrings.suggest}：<InlineMarkdown markdown={item.fix} />
+                </div>
               </div>
-              <div>
-                {articleStrings.suggest}：{item.fix}
-              </div>
-            </div>
-          ))}
+            );
+          })}
           <div className="bear-article-doubt-actions">
             <button
               type="button"

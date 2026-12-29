@@ -326,6 +326,25 @@ describe("ArticleBlock", () => {
     expect(items[0]?.textContent).toContain("建议：三条都用同一组");
   });
 
+  it("存疑里的反引号和公式排版，原书自己带前缀时不重复", () => {
+    const entry = card(1, {
+      review: review("doubt", [
+        {
+          claim: "看 `FailedValue X Y` 和 $a^2$",
+          book: "原书：`FailedValue` 是 $x+1$",
+          fix: "改成 `foo` 和 $y$",
+        },
+      ]),
+    });
+    const { container } = render(<ArticleBlock article={stateOf(messagesOf(entry), 1)} />);
+    const item = container.querySelector(".bear-article-doubt-item")!;
+    expect(item.querySelectorAll("code").length).toBeGreaterThanOrEqual(3);
+    expect(item.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(3);
+    expect(item.textContent).not.toContain("`");
+    expect(item.textContent).not.toContain("$");
+    expect(item.textContent).not.toContain("原书：原书：");
+  });
+
   it("checking 显示在对照原书和转圈", () => {
     const article = stateOf(messagesOf(card(1)), 1, {
       reviews: reviewsOf({ stateOf: () => ({ status: "checking" }) }),

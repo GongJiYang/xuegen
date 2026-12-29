@@ -15,11 +15,11 @@ import type { MaterialSplitRequest } from "../shared/material-split.js";
 import type { CanvasTeachRequest } from "../shared/canvas-teach.js";
 import { bookText as readBookText, type BookTextResult } from "./book-text.js";
 import { runExercise } from "./exercise.js";
-import { modelComplete, sessionComplete } from "./exercise-complete.js";
+import { sessionComplete } from "./exercise-complete.js";
 import { readVaultRoot } from "./guard/facts.js";
 import { runLessonAsk } from "./lesson-ask.js";
 import { runLessonReview } from "./lesson-review.js";
-import { pickReviewModel, readReviewModel } from "./lesson-review-model.js";
+import { prepareLessonReviewCall } from "./lesson-review-call.js";
 import { runRouteRead } from "./route-read.js";
 import { routeReadDeps } from "./route-read-io.js";
 import { runMaterialSplit } from "./material/split.js";
@@ -28,7 +28,6 @@ import { canvasTeachDeps } from "./canvas-teach/io.js";
 import { runCanvasTeach } from "./canvas-teach/run.js";
 import { appendRunRecord } from "./run-log-file.js";
 import { roleId } from "./guard/roles.js";
-import { findModel, listAvailableModels } from "./session.js";
 
 export interface SideCallContext {
   session: AgentSession | null;
@@ -260,32 +259,23 @@ export async function lessonCall(request: LessonCallRequest, ctx: SideCallContex
     ctx.post(reply);
     return;
   }
-  let modelInfo: { id: string; same: boolean };
-  let complete: (systemPrompt: string, user: string) => Promise<string>;
+  let caller: Awaited<ReturnType<typeof prepareLessonReviewCall>>;
   try {
-    const { models } = await listAvailableModels(session);
-    const picked = pickReviewModel(models, session.model, readReviewModel(ctx.home));
-    if (picked === null) {
-      fail("没有可用的审核模型");
-      return;
-    }
-    const model = findModel(session, picked.provider, picked.id);
-    if (model === undefined) {
-      fail(`找不到审核模型 ${picked.provider}/${picked.id}`);
-      return;
-    }
-    modelInfo = { id: picked.id, same: picked.same };
-    complete = modelComplete(session, model);
+    caller = await prepareLessonReviewCall(session, ctx.home);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  if (!caller.ok) {
+    fail(caller.error);
     return;
   }
   const reply = await runLessonReview(request, {
     findCard: (toolCallId) => findLessonCard(session, toolCallId),
     courseText: () => course,
     bookText,
-    complete,
-    model: modelInfo,
+    complete: caller.caller.complete,
+    model: caller.caller.model,
     save: (review) => {
       session.sessionManager.appendCustomEntry("xuegen.lesson-review", {
         toolCallId: request.toolCallId,

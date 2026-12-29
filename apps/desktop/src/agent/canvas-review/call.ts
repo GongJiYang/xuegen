@@ -1,11 +1,10 @@
 import type { CanvasReviewRequest } from "../../shared/canvas-review.js";
-import { modelComplete, sessionComplete } from "../exercise-complete.js";
+import { sessionComplete } from "../exercise-complete.js";
 import { readVaultRoot } from "../guard/facts.js";
 import type { SideCallContext } from "../side-calls.js";
 import { appendSideCallRun } from "../side-call-log.js";
-import { pickReviewModel, readReviewModel } from "../lesson-review-model.js";
+import { prepareLessonReviewCall } from "../lesson-review-call.js";
 import type { ReviewModelInfo } from "../lesson-review-core.js";
-import { findModel, listAvailableModels } from "../session.js";
 import { canvasReviewDeps } from "./io.js";
 import { runCanvasReview } from "./run.js";
 
@@ -31,19 +30,13 @@ export async function canvasReviewCall(request: CanvasReviewRequest, ctx: SideCa
   };
   if (request.action !== "keep") {
     try {
-      const { models } = await listAvailableModels(session);
-      const picked = pickReviewModel(models, session.model, readReviewModel(ctx.home));
-      if (picked === null) {
-        fail("没有可用的审核模型");
+      const prepared = await prepareLessonReviewCall(session, ctx.home);
+      if (!prepared.ok) {
+        fail(prepared.error);
         return;
       }
-      const model = findModel(session, picked.provider, picked.id);
-      if (model === undefined) {
-        fail(`找不到审核模型 ${picked.provider}/${picked.id}`);
-        return;
-      }
-      reviewModel = { id: picked.id, same: picked.same };
-      const base = modelComplete(session, model);
+      reviewModel = prepared.caller.model;
+      const base = prepared.caller.complete;
       completeReview = async (systemPrompt: string, user: string) => {
         calls += 1;
         return base(systemPrompt, user);
