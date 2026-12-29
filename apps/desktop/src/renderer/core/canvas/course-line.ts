@@ -80,6 +80,7 @@ export interface CourseLineFinished {
   phase: CourseLineFinishedPhase;
   error: string | null;
   undoable: boolean;
+  retryable: boolean;
 }
 
 export interface CourseLineSelection {
@@ -185,11 +186,13 @@ export function finishedPartOf(
   const phase: CourseLineFinishedPhase = active ? raw : "none";
   const error =
     phase === "failed" || phase === "undoing" ? (state?.error ?? finish?.error ?? null) : null;
+  const retryable = phase === "failed" || (phase === "undoing" && state?.retryable === true);
   return {
     id: learningKey.slice(at + 1),
     phase,
     error,
     undoable: finish?.undoable !== false,
+    retryable,
   };
 }
 

@@ -550,30 +550,44 @@ describe("finishedPartOf：学完了那一段", () => {
       phase: "none",
       error: null,
       undoable: false,
+      retryable: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "writing", error: null })).toEqual({
       id: "D10",
       phase: "writing",
       error: null,
       undoable: false,
+      retryable: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "written", error: null })).toEqual({
       id: "D10",
       phase: "written",
       error: null,
       undoable: false,
+      retryable: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "failed", error: "连不上模型" })).toEqual({
       id: "D10",
       phase: "failed",
       error: "连不上模型",
       undoable: false,
+      retryable: true,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "undoing", error: null })).toEqual({
       id: "D10",
       phase: "undoing",
       error: null,
       undoable: false,
+      retryable: false,
+    });
+    expect(
+      finishedPartOf("math/D10", lessons, { phase: "undoing", error: null, retryable: true }),
+    ).toEqual({
+      id: "D10",
+      phase: "undoing",
+      error: null,
+      undoable: false,
+      retryable: true,
     });
   });
 
@@ -583,18 +597,21 @@ describe("finishedPartOf：学完了那一段", () => {
       phase: "writing",
       error: null,
       undoable: true,
+      retryable: false,
     });
     expect(finishedPartOf("other/第2讲", { "other/第2讲": entry({ lesson: "第2讲" }) }, { phase: "failed", error: null })).toEqual({
       id: "第2讲",
       phase: "failed",
       error: null,
       undoable: true,
+      retryable: true,
     });
     expect(finishedPartOf("math/D10", undefined, { phase: "written", error: null })).toEqual({
       id: "D10",
       phase: "written",
       error: null,
       undoable: true,
+      retryable: false,
     });
   });
 });

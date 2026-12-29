@@ -162,15 +162,21 @@ export function CanvasCourseLine({
             ? courseLineStrings.cardCount(cards)
             : null;
   const showStop = isLearning && lesson !== null && writing !== null;
+  const sameLesson =
+    finishedPart !== null &&
+    lesson !== null &&
+    lesson.id === finishedPart.id &&
+    learning !== null &&
+    learning !== undefined &&
+    learning.course === shownLine.course.slug;
   const canStudy =
     lesson !== null &&
+    !sameLesson &&
     (shownLine.canStudy || (isLearning && !allTaught && writing === null && cards === 0));
   const showFinish = finishedPart === null && isLearning && lesson !== null && cards > 0;
   const finishStarting = finishState?.phase === "starting";
   const finishUndoing = finishedPart?.phase === "undoing";
-  const showFinishRetry =
-    finishedPart !== null &&
-    (finishedPart.phase === "failed" || finishedPart.phase === "undoing");
+  const showFinishRetry = finishedPart !== null && finishedPart.retryable;
   const showFinishUndo =
     finishedPart !== null && finishedPart.phase !== "none" && finishedPart.undoable;
   const busy = startingLesson || studying;
@@ -196,12 +202,16 @@ export function CanvasCourseLine({
         {finishedPart !== null ? (
           <>
             <CourseLineFinishedPart finished={finishedPart} />
-            {" "}
-            <span className="bear-course-line-sep">{courseLineStrings.separator}</span>
-            {" "}
-            <span className="bear-course-line-next">
-              <LessonLineContent line={shownLine} suffix={null} />
-            </span>
+            {!sameLesson && (
+              <>
+                {" "}
+                <span className="bear-course-line-sep">{courseLineStrings.separator}</span>
+                {" "}
+                <span className="bear-course-line-next">
+                  <LessonLineContent line={shownLine} suffix={null} />
+                </span>
+              </>
+            )}
           </>
         ) : (
           <LessonLineContent line={shownLine} suffix={suffix} />

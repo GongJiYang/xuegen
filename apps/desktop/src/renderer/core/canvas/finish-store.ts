@@ -7,6 +7,7 @@ export type FinishPhase = "none" | "starting" | "writing" | "written" | "failed"
 export interface FinishState {
   phase: FinishPhase;
   error: string | null;
+  retryable?: boolean;
 }
 
 export interface FinishDeps {
@@ -73,8 +74,13 @@ export function useFinishState(canvasId: string, key: string): FinishState {
   );
 }
 
-function setPhase(sk: string, phase: FinishPhase, error: string | null): void {
-  states.set(sk, { phase, error });
+function setPhase(
+  sk: string,
+  phase: FinishPhase,
+  error: string | null,
+  retryable?: boolean,
+): void {
+  states.set(sk, retryable === undefined ? { phase, error } : { phase, error, retryable });
   emit();
 }
 
@@ -218,7 +224,7 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
   if (record === undefined) return;
   const again = getFinishState(canvasId, key);
   if (again.phase !== "writing" && again.phase !== "written" && again.phase !== "failed") return;
-  setPhase(sk, "undoing", null);
+  setPhase(sk, "undoing", null, current.phase === "failed");
   const { slug } = partsOf(key);
   let stop: BackgroundReply;
   try {

@@ -594,6 +594,52 @@ describe("顶上那一行：学完了各时刻", () => {
     ]);
     expect(within(group).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
   });
+
+  it("刚点完课程进度还没重读：右边是同一节时先不显示右边和分隔线，也没有学这节", async () => {
+    const doc = learningDoc("D10", 2);
+    const entry = doc.xuegen.lessons!["math/D10"]!;
+    doc.xuegen.lessons!["math/D10"] = {
+      ...entry,
+      finish: { record: "2026-12-28-01", at: NOW, undoable: true },
+    };
+    docs.set("a", doc);
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain("✓ D10 学完了");
+    expect(group.textContent).not.toContain(courseLineStrings.learning);
+    expect(group.textContent).not.toContain(courseLineStrings.separator);
+    expect(group.querySelector(".bear-course-line-sep")).toBeNull();
+    expect(within(group).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
+  });
+
+  it("写到一半点撤销：撤销进行中不冒再试一次", async () => {
+    docs.set("a", learningDoc("D10", 2));
+    writeMode = "hold";
+    renderPage();
+    await screen.findByRole("group", { name: courseLineStrings.label });
+    await clickFinish();
+    await waitFor(() => {
+      expect(lineGroup().textContent).toContain("正在写学习记录");
+    });
+    stopMode = "hold";
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.undo }));
+    await waitFor(() => {
+      const undoAgain = within(lineGroup()).getByRole("button", { name: courseLineStrings.undo }) as HTMLButtonElement;
+      expect(undoAgain.disabled).toBe(true);
+    });
+    expect(within(lineGroup()).queryByRole("button", { name: courseLineStrings.retry })).toBeNull();
+    const stop = backgroundRequests.find((request) => request.action === "stop");
+    expect(stop).toBeDefined();
+    const requestId = stop?.requestId as string;
+    heldReplies.delete(requestId);
+    act(() => replyBackground(requestId, { state: "idle" }));
+    await waitFor(
+      () => {
+        expect(lineGroup().textContent).toContain("在学 D10");
+      },
+      { timeout: 2500 },
+    );
+  });
 });
 
 describe("顶上那一行：点按钮和换节", () => {
