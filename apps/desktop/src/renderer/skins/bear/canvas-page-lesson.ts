@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CanvasDoc } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasLessonEntry } from "@shared/canvas-doc.js";
 import { LESSON_TARGET } from "@shared/canvas-teach.js";
 import * as client from "../../core/client.js";
 import { todayKey } from "../../core/today.js";
@@ -12,6 +12,8 @@ import {
 } from "../../core/canvas/teach-store.js";
 import { sectionCards } from "../../core/canvas/teach-view.js";
 import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
+import { courseLineStrings } from "../../core/canvas/course-line.js";
+import { useStudyRouteView } from "./study-route.js";
 
 export interface CanvasPageLessonState {
   cards: number;
@@ -50,11 +52,15 @@ export function useCanvasPageLesson({
   focusCard: (nodeId: string, sourceDoc: CanvasDoc) => void;
 }): CanvasPageLesson {
   const teachOn = useCanvasPlugin("teach");
+  const studyRoute = useStudyRouteView();
+  const request = studyRoute?.pending ?? null;
+  const consumeRequest = studyRoute?.consume;
   const [starting, setStarting] = useState(false);
   const docRef = useRef(doc);
   const canvasIdRef = useRef(canvasId);
   const ticketRef = useRef(0);
   const busyRef = useRef(false);
+  const handledRequestRef = useRef<number | null>(null);
   useEffect(() => {
     docRef.current = doc;
     canvasIdRef.current = canvasId;
@@ -110,9 +116,27 @@ export function useCanvasPageLesson({
           onCanvasChanged?.();
           const fresh = await reload();
           if (ticketRef.current !== ticket || canvasIdRef.current !== id) return;
-          const currentDoc = fresh ?? docRef.current;
+          let currentDoc = fresh ?? docRef.current;
           if (currentDoc === null) return;
           const key = `${data.course}/${data.lesson}`;
+          if (currentDoc.xuegen.lessons?.[key] === undefined) {
+            const entry: CanvasLessonEntry = {
+              course: data.course,
+              lesson: data.lesson,
+              topic: data.topic,
+              sections: data.sections,
+              missing: data.missing,
+              at: currentDoc.xuegen.updated,
+            };
+            currentDoc = {
+              ...currentDoc,
+              xuegen: {
+                ...currentDoc.xuegen,
+                learning: key,
+                lessons: { ...(currentDoc.xuegen.lessons ?? {}), [key]: entry },
+              },
+            };
+          }
           const progress = lessonProgressOf(currentDoc, key);
           if (progress.finished || progress.next === null) {
             if (progress.last !== null) focusCard(progress.last, currentDoc);
@@ -138,6 +162,18 @@ export function useCanvasPageLesson({
     },
     [teachOn, onCanvasChanged, reload, startSection, focusCard, showToast],
   );
+
+  useEffect(() => {
+    if (request === null || handledRequestRef.current === request.nonce) return;
+    if (doc.xuegen.subject !== request.subjectId) return;
+    handledRequestRef.current = request.nonce;
+    consumeRequest?.(request.nonce);
+    if (!teachOn) {
+      showToast(courseLineStrings.teachOffHint);
+      return;
+    }
+    onStudyLesson(request.course, request.lesson);
+  }, [request, doc.xuegen.subject, teachOn, onStudyLesson, showToast, consumeRequest]);
 
   const onStopLesson = useCallback((): void => {
     const currentDoc = docRef.current;

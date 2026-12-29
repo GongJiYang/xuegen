@@ -17,6 +17,7 @@ import { strings } from "../../core/strings.js";
 import { CycleLine, RouteCard } from "./plan-top.js";
 import { MARKS, Materials, Section } from "./progress-groups.js";
 import { Rich } from "./rich.js";
+import { useStudyRouteView } from "./study-route.js";
 
 interface CardProps {
   card: CourseCard;
@@ -29,6 +30,9 @@ interface CardProps {
 
 function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const studyRoute = useStudyRouteView();
+  const originalLabel = started ? strings.progress.backToCourse : strings.cycle.start;
+  const studyLabel = studyRoute?.labelOf(card.slug, undefined, originalLabel) ?? originalLabel;
   const [all, setAll] = useState(false);
   const [change, setChange] = useState<string | null>(null);
   const shown = all ? card.lessons : card.lessons.filter((lesson) => !lesson.done).slice(0, 3);
@@ -100,7 +104,7 @@ function Card({ card, course, started, defaultOpen, onStudy, onEditPlan }: CardP
             </button>
             {course && (
               <button type="button" className="bear-link" onClick={() => onStudy(course)}>
-                {started ? strings.progress.backToCourse : strings.cycle.start}
+                {studyLabel}
               </button>
             )}
           </div>

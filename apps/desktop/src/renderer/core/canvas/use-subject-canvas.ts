@@ -21,6 +21,7 @@ export interface SubjectCanvasController {
   open(subjectId: string): void;
   cancel(): void;
   opened: { canvasId: string; subject: string } | null;
+  failure: { subject: string; nonce: number } | null;
 }
 
 export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasController {
@@ -28,7 +29,14 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
   const { items, reload } = canvases;
   const tokenRef = useRef(0);
   const pendingRef = useRef<string | null>(null);
+  const failureRef = useRef(0);
   const [opened, setOpened] = useState<{ canvasId: string; subject: string } | null>(null);
+  const [failure, setFailure] = useState<{ subject: string; nonce: number } | null>(null);
+
+  const fail = useCallback((subjectId: string): void => {
+    failureRef.current += 1;
+    setFailure({ subject: subjectId, nonce: failureRef.current });
+  }, []);
 
   useEffect(() => {
     tokenRef.current += 1;
@@ -67,6 +75,7 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
           if (token !== tokenRef.current) return;
           pendingRef.current = null;
           if (!result.ok) {
+            fail(subjectId);
             showToast(canvasStrings.subjectOpenFailed(result.error));
             return;
           }
@@ -77,11 +86,12 @@ export function useSubjectCanvas(options: SubjectCanvasOptions): SubjectCanvasCo
         .catch((reason: unknown) => {
           if (token !== tokenRef.current) return;
           pendingRef.current = null;
+          fail(subjectId);
           showToast(canvasStrings.subjectOpenFailed(reasonOf(reason)));
         });
     },
-    [items, openCanvas, reload, showToast],
+    [items, openCanvas, reload, showToast, fail],
   );
 
-  return { open, cancel, opened };
+  return { open, cancel, opened, failure };
 }

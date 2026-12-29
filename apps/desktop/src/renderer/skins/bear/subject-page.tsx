@@ -20,6 +20,8 @@ import { SubjectStructureTab } from "./subject-structure-tab.js";
 import { LecturesTab } from "./subject-lectures.js";
 import { SubjectCanvasAction } from "./subject-canvas-action.js";
 import type { CanvasFromCourseResult } from "@shared/canvas-course.js";
+import { studyRouteStrings } from "../../core/board/study-route.js";
+import { useStudyRouteView } from "./study-route.js";
 
 type Tab = "chapters" | "concepts" | "structure" | "lectures" | "ask" | "materials";
 
@@ -146,9 +148,20 @@ function MaterialsTab(props: {
 export function SubjectPage(props: SubjectPageProps): ReactElement {
   const resource = useSubjectOutline(props.subjectId);
   const domain = useDomain(props.subjectId);
+  const studyRoute = useStudyRouteView();
   const [tab, setTab] = useState<Tab>(props.startTab ?? "chapters");
   const view = resource.state.status === "ready" ? resource.state.value : null;
   const course = view?.courses[0];
+  const headerRoute = course === undefined || studyRoute === null ? null : studyRoute.routeOf(course.slug);
+  const continueLesson = headerRoute?.kind === "canvas" ? headerRoute.lessonId : (course?.next?.id ?? null);
+  const continueLabel =
+    headerRoute?.kind === "canvas"
+      ? headerRoute.studying
+        ? studyRouteStrings.subjectContinueAgain(headerRoute.lessonId)
+        : studyRouteStrings.subjectContinue(headerRoute.lessonId)
+      : continueLesson === null
+        ? null
+        : `${subjectStrings.continue} ${continueLesson} →`;
   const glossary = domain?.glossary ?? null;
   const suggestions =
     glossary === null || glossary === "failed" ? [] : askSuggestions(glossaryTerms(glossary));
@@ -242,9 +255,9 @@ export function SubjectPage(props: SubjectPageProps): ReactElement {
         <header className="bear-sp-head">
           <b>{props.title}</b>
           {course !== undefined && <span className="bear-sp-sub">{course.title}</span>}
-          {course?.next != null && (
+          {course !== undefined && continueLesson !== null && continueLabel !== null && (
             <button type="button" className="bear-link bear-link--md bear-sp-continue" onClick={() => props.onContinue(course.slug)}>
-              {`${subjectStrings.continue} ${course.next.id} →`}
+              {continueLabel}
             </button>
           )}
           <SubjectCanvasAction
