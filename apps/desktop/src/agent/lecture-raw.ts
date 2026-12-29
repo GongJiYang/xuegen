@@ -25,6 +25,13 @@ export interface LectureRawInput {
   sessionId: string;
 }
 
+export interface CanvasLectureRawInput {
+  slug: string;
+  date: string;
+  id: string;
+  body: string;
+}
+
 interface Section {
   role: "user" | "assistant";
   text: string;
@@ -88,21 +95,30 @@ function toSections(messages: readonly ChatMessage[]): Section[] {
   return sections;
 }
 
-/** The lesson transcript as Markdown, with a small frontmatter block. */
-export function lectureRawMarkdown(input: LectureRawInput): string {
-  const header = [
+function lectureHeader(slug: string, date: string, sessionId: string): string {
+  return [
     "---",
     "kind: lecture-raw",
-    `course: ${input.slug}`,
-    `date: ${input.date}`,
-    `session: ${input.sessionId}`,
+    `course: ${slug}`,
+    `date: ${date}`,
+    `session: ${sessionId}`,
     "---",
     "",
-    `# ${input.slug} · ${input.date} 上课原文`,
+    `# ${slug} · ${date} 上课原文`,
     "",
   ].join("\n");
+}
+
+export function lectureRawMarkdown(input: LectureRawInput): string {
+  const header = lectureHeader(input.slug, input.date, input.sessionId);
   const body = toSections(input.messages)
     .map((section) => `## ${section.role === "user" ? "你" : "学根"}\n\n${section.text}`)
     .join("\n\n");
+  return body === "" ? header : `${header}\n${body}\n`;
+}
+
+export function canvasLectureRawMarkdown(input: CanvasLectureRawInput): string {
+  const header = lectureHeader(input.slug, input.date, input.id);
+  const body = input.body.trim();
   return body === "" ? header : `${header}\n${body}\n`;
 }
