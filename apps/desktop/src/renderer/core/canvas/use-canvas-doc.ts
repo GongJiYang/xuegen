@@ -35,11 +35,13 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const sessionRef = useRef<Session | null>(null);
   const ticketRef = useRef(0);
   const pumpRef = useRef<(session: Session) => void>(() => undefined);
+  const reloadRef = useRef<(session: Session, force: boolean) => Promise<CanvasDoc | null>>(() => Promise.resolve(null));
 
   const reloadDoc = useCallback((session: Session, force = false): Promise<CanvasDoc | null> => {
     const ticket = session.ticket;
     session.readSeq += 1;
     const readSeq = session.readSeq;
+    const savedSeq = session.savedSeq;
     return client
       .data({ kind: "canvas.read", id: session.id })
       .then((result) => {
@@ -50,6 +52,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
           if (force) session.reloadPendingForce = true;
           return null;
         }
+        if (savedSeq !== session.savedSeq) return reloadRef.current(session, force);
         const current = docRef.current;
         if (!result.ok) {
           if (current === null) {
@@ -123,6 +126,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
           return;
         }
         session.failed = false;
+        session.savedSeq += 1;
         const remaining = session.waiting.map((entry) => entry.patch);
         const currentDoc = docRef.current;
         const serverDoc = currentDoc === null ? result.data.doc : reuseNodes(currentDoc, result.data.doc);
@@ -159,7 +163,8 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
 
   useEffect(() => {
     pumpRef.current = pump;
-  }, [pump]);
+    reloadRef.current = reloadDoc;
+  }, [pump, reloadDoc]);
 
   const flushSession = useCallback(
     (session: Session): void => {
@@ -259,6 +264,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       skipOwnReload: false,
       lastChangeAt: 0,
       readSeq: 0,
+      savedSeq: 0,
     };
     sessionRef.current = session;
     void reloadDoc(session, true);

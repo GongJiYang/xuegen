@@ -31,6 +31,10 @@ describe("selfCorrectionProblem", () => {
     "这一步没有算错的话，结果成立。",
     "条件不对时返回空值。",
     "书上写着「不对」两个字，意思是错误。",
+    "左右互换以后，不对称的情形就露出来了。",
+    "两边个数不同，不对应的元素要单独看。",
+    "把 k 换成 k+1，重新算左边，得到下一行。",
+    "先固定 x，重算一次总和。",
   ])("does not flag normal wording: %s", (text) => {
     expect(selfCorrectionProblem(text)).toBeNull();
   });

@@ -295,4 +295,28 @@ describe("规则 3：同一张卡真的只有一张", () => {
     });
     expect(serverDoc.nodes.filter((item) => item.id === "c1")).toHaveLength(1);
   });
+
+  it("读的途中改了一处而且已经存完，晚到的旧内容不把界面退回去", async () => {
+    const hook = renderDoc("a");
+    await settle();
+    const stale = serverDoc;
+    const slow = deferred();
+    readHandler = () => slow.promise;
+    emitVaultChanged();
+    act(() => hook.result.current.apply({ setNodes: [{ id: "a", x: 500 }] }));
+    await settle();
+    await settle();
+    expect(serverDoc.nodes.find((item) => item.id === "a")?.x).toBe(500);
+    readHandler = () => Promise.resolve({ ok: true, data: serverDoc });
+    const seen: number[] = [];
+    await act(async () => {
+      slow.resolve({ ok: true, data: { ...stale, xuegen: { ...stale.xuegen, updated: "u-old" } } });
+      await slow.promise;
+      seen.push(hook.result.current.doc?.nodes.find((item) => item.id === "a")?.x ?? -1);
+    });
+    await settle();
+    seen.push(hook.result.current.doc?.nodes.find((item) => item.id === "a")?.x ?? -1);
+    expect(seen).toEqual([500, 500]);
+    expect(calls("canvas.read").length).toBeGreaterThanOrEqual(3);
+  });
 });

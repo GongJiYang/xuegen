@@ -16,6 +16,7 @@ export interface Session {
   skipOwnReload: boolean;
   lastChangeAt: number;
   readSeq: number;
+  savedSeq: number;
 }
 
 function clearTimer(session: Session): void {
