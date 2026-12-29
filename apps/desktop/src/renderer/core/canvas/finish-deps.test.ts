@@ -174,6 +174,39 @@ describe("finish-deps", () => {
     });
   });
 
+  it("patchLesson 把 fold 一起写进同一次 canvas.patch", async () => {
+    const key = "epp/D8";
+    const doc = docOf({ [key]: entryOf(key) });
+    clientMock.data.mockImplementation(async (request: { kind: string; patch?: unknown }) => {
+      if (request.kind === "canvas.read") return { ok: true, data: doc };
+      if (request.kind === "canvas.patch") return { ok: true, data: { doc, changed: true } };
+      throw new Error(`unexpected ${request.kind}`);
+    });
+    const deps = createFinishDeps();
+    const finish = { record: "2026-12-14-01", at: "2026-12-14T10:00:00.000Z", undoable: true };
+    const fold = {
+      id: "fold:1",
+      type: "text" as const,
+      x: 0,
+      y: 0,
+      width: 480,
+      height: 148,
+      text: "D8 学的 · 主题",
+      xuegen: { kind: "fold" as const, lesson: key, open: false, at: finish.at },
+    };
+    await deps.patchLesson(
+      "a",
+      key,
+      (entry) => ({ ...entry, finish }),
+      () => ({ addNodes: [fold] }),
+    );
+    expect(clientMock.data).toHaveBeenLastCalledWith({
+      kind: "canvas.patch",
+      id: "a",
+      patch: { addNodes: [fold], lessons: { [key]: { ...entryOf(key), finish } } },
+    });
+  });
+
   it("background 发 canvas-finish 请求，别的 requestId 的回复不会认错", async () => {
     const deps = createFinishDeps();
     let settled: unknown = null;

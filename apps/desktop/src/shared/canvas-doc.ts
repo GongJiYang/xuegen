@@ -23,6 +23,7 @@ import {
   type CanvasNodeXuegen,
 } from "./canvas-doc-types.js";
 import { parseXuegen, xuegenRecord } from "./canvas-doc-xuegen.js";
+import { isFoldXuegen } from "./canvas-fold.js";
 
 export type {
   CanvasDoc,
@@ -126,9 +127,10 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
       continue;
     }
     const rawNodeXuegen = isRecord(item.xuegen) ? item.xuegen : {};
-    const kind = typeof rawNodeXuegen.kind === "string" && CANVAS_NODE_KINDS.includes(rawNodeXuegen.kind)
+    const picked = typeof rawNodeXuegen.kind === "string" && CANVAS_NODE_KINDS.includes(rawNodeXuegen.kind)
       ? rawNodeXuegen.kind as CanvasNodeKind
       : item.type === "file" ? "material" : "note";
+    const kind = picked === "fold" && !isFoldXuegen(rawNodeXuegen) ? "note" : picked;
     const nodeXuegen: CanvasNodeXuegen = { kind };
     for (const [key, value] of Object.entries(rawNodeXuegen)) {
       if (key !== "kind") nodeXuegen[key] = value;

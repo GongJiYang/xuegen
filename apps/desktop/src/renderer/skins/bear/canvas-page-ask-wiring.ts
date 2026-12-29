@@ -51,6 +51,7 @@ export function useCanvasPageAskWiring({
   moveNode,
   stackActions,
   material,
+  revealNode,
   viewOnly = false,
 }: {
   canvasId: string;
@@ -76,6 +77,7 @@ export function useCanvasPageAskWiring({
   moveNode: (id: string, to: CanvasPoint) => void;
   stackActions: CanvasPageStackActions;
   material: MaterialAddController;
+  revealNode: (nodeId: string) => boolean;
   viewOnly?: boolean | undefined;
 }): CanvasPageAskWiring {
   const find = useCanvasPageFind({
@@ -85,11 +87,11 @@ export function useCanvasPageAskWiring({
     live,
     viewportRef,
     setView,
-    setSelected,
     visibleInsets,
     apply: applyPatch,
     placeSourceAt: material.placeSourceAt,
     openDialog: material.openDialog,
+    revealNode,
   });
   useCanvasPageGradeReload(reload);
   const ask = useCanvasPageAsk({
@@ -108,6 +110,7 @@ export function useCanvasPageAskWiring({
     displayView,
     visibleInsets,
     onFind: find.startForText,
+    revealNode,
   });
   const createNoteFromQuote = useCanvasPageQuoteNote({
     doc,

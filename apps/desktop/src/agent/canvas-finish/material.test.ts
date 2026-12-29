@@ -12,6 +12,7 @@ import {
 import { LESSON_TARGET, buildTeachCardNode } from "../../shared/canvas-teach.js";
 import { lessonContentOf } from "../../shared/canvas-lesson-content.js";
 import { canvasLectureRawMarkdown } from "../lecture-raw.js";
+import { buildFoldNode } from "../../shared/canvas-fold.js";
 import { lessonMaterialMarkdown } from "./material.js";
 
 const NOW = "2026-12-29T09:00:00.000Z";
@@ -519,6 +520,29 @@ describe("canvasLectureRawMarkdown", () => {
         `# ${SLUG} · ${DATE} 上课原文`,
         "",
       ].join("\n"),
+    );
+  });
+});
+
+describe("lessonMaterialMarkdown fold card", () => {
+  it("收起来的卡不影响后台材料内容", () => {
+    const lesson = entry(KEY, SECTIONS.slice(0, 1));
+    const doc = docWith(
+      [materialNode(SECTIONS.slice(0, 1)), cardNode("c1")],
+      { [KEY]: lesson },
+    );
+    const fold = buildFoldNode({
+      id: "fold:1",
+      lesson: KEY,
+      topic: lesson.topic,
+      open: false,
+      at: NOW,
+      x: 0,
+      y: 0,
+    });
+    const withFold = { ...doc, nodes: [fold, ...doc.nodes] };
+    expect(lessonMaterialMarkdown(lessonContentOf(withFold, KEY), lesson, DATE)).toBe(
+      lessonMaterialMarkdown(lessonContentOf(doc, KEY), lesson, DATE),
     );
   });
 });

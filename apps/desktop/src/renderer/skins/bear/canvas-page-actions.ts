@@ -219,6 +219,14 @@ export function useCanvasPageActions({
       }
       const patch = restorePatch(current, id);
       const kind = node?.xuegen.kind;
+      if (kind === "fold") {
+        dispatch({ type: "remove", id });
+        showToast(canvasStrings.foldRemoved, () => {
+          applyRef.current(patch);
+          clearToast();
+        });
+        return;
+      }
       if (kind === "concept") {
         dispatch({ type: "remove", id });
         showToast(conceptStrings.removedToast, () => {

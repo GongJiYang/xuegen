@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { emptyRest, type CanvasDoc, type CanvasDocNode, type CanvasLessonEntry } from "@shared/canvas-doc.js";
+import {
+  emptyRest,
+  type CanvasDoc,
+  type CanvasDocNode,
+  type CanvasLessonEntry,
+  type CanvasPatch,
+} from "@shared/canvas-doc.js";
+import { isFoldNode } from "@shared/canvas-fold.js";
 import {
   assignAndFinish,
   checkFinish,
@@ -133,6 +140,7 @@ function fakeEnv(options: FakeOptions = {}) {
   for (const [id, doc] of Object.entries(options.docs ?? {})) docs.set(id, doc);
   const calls: string[] = [];
   const notifications: string[] = [];
+  const patches: CanvasPatch[] = [];
   const deps: FinishDeps = {
     async readDoc(canvasId) {
       calls.push("readDoc");
@@ -141,7 +149,7 @@ function fakeEnv(options: FakeOptions = {}) {
       if (doc === undefined) throw new Error("画布不在了");
       return doc;
     },
-    async patchLesson(canvasId, key, change) {
+    async patchLesson(canvasId, key, change, extra) {
       calls.push("patchLesson");
       const doc = docs.get(canvasId);
       if (doc === undefined) return;
@@ -149,6 +157,32 @@ function fakeEnv(options: FakeOptions = {}) {
       if (entry === undefined) return;
       const next = change(entry);
       if (next === entry) return;
+      const extraPatch = extra === undefined ? null : extra(doc, next);
+      const full: CanvasPatch = { ...(extraPatch ?? {}), lessons: { [key]: next } };
+      patches.push(full);
+      if (full.addNodes !== undefined) {
+        doc.nodes = [...doc.nodes, ...full.addNodes.map((node) => structuredClone(node))];
+      }
+      for (const fields of full.setNodes ?? []) {
+        const index = doc.nodes.findIndex((node) => node.id === fields.id);
+        const node = doc.nodes[index];
+        if (node === undefined) continue;
+        const copy = structuredClone(node) as CanvasDocNode & Record<string, unknown>;
+        for (const [field, value] of Object.entries(fields)) {
+          if (field === "id" || value === undefined) continue;
+          if (field === "xuegen" && typeof value === "object" && value !== null) {
+            copy.xuegen = { ...copy.xuegen, ...(value as Record<string, unknown>) };
+          } else {
+            copy[field] = value;
+          }
+        }
+        doc.nodes = [...doc.nodes];
+        doc.nodes[index] = copy;
+      }
+      for (const id of full.removeNodes ?? []) {
+        doc.nodes = doc.nodes.filter((node) => node.id !== id);
+        doc.edges = doc.edges.filter((edge) => edge.fromNode !== id && edge.toNode !== id);
+      }
       if (doc.xuegen.lessons === undefined) doc.xuegen.lessons = {};
       doc.xuegen.lessons[key] = next;
     },
@@ -175,6 +209,12 @@ function fakeEnv(options: FakeOptions = {}) {
       const cards = new Set(input.cards);
       for (const node of doc.nodes) {
         if (cards.has(node.id) && node.xuegen.lesson === key) delete node.xuegen.lesson;
+      }
+      const folds = doc.nodes.filter((node) => isFoldNode(node) && node.xuegen.lesson === key);
+      if (folds.length > 0) {
+        const ids = new Set(folds.map((node) => node.id));
+        doc.nodes = doc.nodes.filter((node) => !ids.has(node.id));
+        doc.edges = doc.edges.filter((edge) => !ids.has(edge.fromNode) && !ids.has(edge.toNode));
       }
       return { ok: true };
     },
@@ -211,7 +251,7 @@ function fakeEnv(options: FakeOptions = {}) {
     },
     now: () => "2026-12-14T10:00:00.000Z",
   };
-  return { deps, docs, calls, notifications };
+  return { deps, docs, calls, notifications, patches };
 }
 
 beforeEach(() => {
@@ -647,6 +687,8 @@ describe("finish-store", () => {
       partial: true,
     });
     expect(getFinishState("a", key)).toEqual({ phase: "written", error: null, partial: true });
+    expect(env.patches[0]?.addNodes).toBeUndefined();
+    expect(env.docs.get("a")?.nodes.some((node) => isFoldNode(node))).toBe(false);
     expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish).toEqual({
       record: "2026-12-14-01",
       at: "2026-12-14T10:00:00.000Z",
@@ -718,6 +760,83 @@ describe("finish-store", () => {
         cards: ["c2"],
       },
     });
+  });
+
+  it("学完了：一次 patch 里写 finish 和 fold；没卡不建；撤销去掉 fold，别的节点不变", async () => {
+    const key = "epp/D10";
+    const card = (id: string, n: number): CanvasDocNode => ({
+      id,
+      type: "text",
+      x: 100 * n,
+      y: 200 * n,
+      width: 640,
+      height: 200,
+      xuegen: {
+        kind: "card",
+        lesson: key,
+        card: { n, total: 2, title: `卡 ${n}`, paragraphs: ["正文"] },
+        source: { material: "m1", section: "s1", title: "节" },
+        summary: "小结",
+        at: "2026-12-01T00:00:00.000Z",
+      },
+    });
+    const c1 = card("c1", 1);
+    const c2 = card("c2", 2);
+    const baseDoc = docOf(
+      {
+        [key]: entryOf(key, {
+          topic: "强归纳",
+          sections: [{ material: "m1", section: "s1", label: "§5.4" }],
+        }),
+      },
+      [c1, c2],
+    );
+    const cardBefore = JSON.stringify(c1);
+    const otherBefore = JSON.stringify(c2);
+    const env = fakeEnv({ docs: { a: structuredClone(baseDoc) } });
+    await finishLesson("a", key, () => undefined, env.deps);
+    await flush();
+    expect(env.patches).toHaveLength(1);
+    expect(env.patches[0]?.lessons?.[key]?.finish).toEqual({
+      record: "2026-12-14-01",
+      at: "2026-12-14T10:00:00.000Z",
+      undoable: true,
+    });
+    expect(env.patches[0]?.addNodes).toHaveLength(1);
+    const fold = env.docs.get("a")?.nodes.find((node) => isFoldNode(node));
+    expect(fold).toBeDefined();
+    expect(fold).toMatchObject({
+      type: "text",
+      width: 480,
+      height: 148,
+      text: "D10 学的 · 强归纳",
+      x: 100,
+      y: 200 - 148 - 48,
+      xuegen: { kind: "fold", lesson: key, open: false, at: "2026-12-14T10:00:00.000Z" },
+    });
+    expect(JSON.stringify(env.docs.get("a")?.nodes.find((node) => node.id === "c1"))).toBe(cardBefore);
+    expect(JSON.stringify(env.docs.get("a")?.nodes.find((node) => node.id === "c2"))).toBe(otherBefore);
+
+    await undoFinish("a", key, env.deps);
+    expect(env.docs.get("a")?.nodes.find((node) => isFoldNode(node))).toBeUndefined();
+    expect(env.docs.get("a")?.xuegen.lessons?.[key]?.finish).toBeUndefined();
+    expect(JSON.stringify(env.docs.get("a")?.nodes.find((node) => node.id === "c1"))).toBe(cardBefore);
+    expect(JSON.stringify(env.docs.get("a")?.nodes.find((node) => node.id === "c2"))).toBe(otherBefore);
+    expect(env.patches.at(-1)?.removeNodes).toEqual([fold?.id]);
+    expect(env.patches.at(-1)?.lessons?.[key]?.finish).toBeUndefined();
+  });
+
+  it("学完了：这一节一张卡都没有就不建 fold", async () => {
+    const key = "epp/D10";
+    const env = fakeEnv({
+      docs: { a: docOf({ [key]: entryOf(key, { topic: "空课" }) }) },
+    });
+    await finishLesson("a", key, () => undefined, env.deps);
+    await flush();
+    expect(getFinishState("a", key)).toEqual({ phase: "written", error: null });
+    expect(env.patches).toHaveLength(1);
+    expect(env.patches[0]?.addNodes).toBeUndefined();
+    expect(env.docs.get("a")?.nodes.some((node) => isFoldNode(node))).toBe(false);
   });
 
   it("assignAndFinish 的 course.finish 失败就退回点之前；撤销也回到点之前", async () => {

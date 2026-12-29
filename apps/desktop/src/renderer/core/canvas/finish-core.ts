@@ -4,6 +4,7 @@ import type {
   CanvasFreeSection,
   CanvasLessonAssign,
   CanvasLessonEntry,
+  CanvasPatch,
 } from "@shared/canvas-doc.js";
 
 export type FinishPhase = "none" | "starting" | "writing" | "written" | "failed" | "undoing";
@@ -25,6 +26,7 @@ export interface FinishDeps {
     canvasId: string,
     key: string,
     change: (entry: CanvasLessonEntry) => CanvasLessonEntry,
+    extra?: (doc: CanvasDoc, next: CanvasLessonEntry) => Partial<CanvasPatch> | null,
   ): Promise<void>;
   assignSection?(input: {
     canvasId: string;
@@ -154,9 +156,10 @@ export async function patchQuietly(
   key: string,
   change: (entry: CanvasLessonEntry) => CanvasLessonEntry,
   deps: FinishDeps,
+  extra?: (doc: CanvasDoc, next: CanvasLessonEntry) => Partial<CanvasPatch> | null,
 ): Promise<void> {
   try {
-    await deps.patchLesson(canvasId, key, change);
+    await deps.patchLesson(canvasId, key, change, extra);
   } catch (error) {
     deps.notify(reasonOf(error));
   }

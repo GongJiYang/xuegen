@@ -157,4 +157,10 @@ export const canvasStrings = {
   thinkVerdict: { right: "对", partial: "部分对", wrong: "再想想" },
   backTo: (title: string): string => `↩ 回到 ${title}`,
   backClose: "先不回去",
+  foldLearned: "学的",
+  foldCards: (count: number): string => `${count} 张卡`,
+  foldAsked: (count: number): string => `问过 ${count} 次`,
+  foldExpand: (count: number): string => `展开 ${count} 张`,
+  foldCollapse: "收起",
+  foldRemoved: "收起来的卡都放回画布了",
 } as const;

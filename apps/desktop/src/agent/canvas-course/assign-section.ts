@@ -6,6 +6,7 @@ import type {
   CanvasPatch,
 } from "../../shared/canvas-doc.js";
 import type { CanvasAssignSectionResult } from "../../shared/canvas-course.js";
+import { isFoldNode } from "../../shared/canvas-fold.js";
 import { lessonCardOf } from "../../shared/canvas-lesson-content.js";
 import { sectionsForLesson } from "../../shared/lesson-sections.js";
 import type { SubjectOutlineCourse, SubjectOutlineLesson } from "../../shared/subject-outline.js";
@@ -131,11 +132,15 @@ export async function unassignSection(
     if (!cards.has(node.id) || node.xuegen.lesson !== key) continue;
     setNodes.push({ id: node.id, xuegen: { lesson: null } });
   }
+  const removeNodes = doc.nodes
+    .filter((node) => isFoldNode(node) && node.xuegen.lesson === key)
+    .map((node) => node.id);
   const patch: CanvasPatch = {
     free: input.from,
     learning: input.learning,
     lessons: { [key]: input.previous },
     ...(setNodes.length === 0 ? {} : { setNodes }),
+    ...(removeNodes.length === 0 ? {} : { removeNodes }),
   };
   deps.patchCanvas(input.id, patch, deps.now());
   return { key };

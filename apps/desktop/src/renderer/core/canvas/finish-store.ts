@@ -1,5 +1,6 @@
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
+import { foldPatchForFinish, removeFoldPatch } from "@shared/canvas-fold.js";
 import {
   clearErrorChange,
   errorMessageChange,
@@ -49,10 +50,15 @@ export async function finishLesson(
       return;
     }
     const at = deps.now();
-    await deps.patchLesson(canvasId, key, (entry) => ({
-      ...entry,
-      finish: { record: result.record, at, undoable: result.undoable },
-    }));
+    await deps.patchLesson(
+      canvasId,
+      key,
+      (entry) => ({
+        ...entry,
+        finish: { record: result.record, at, undoable: result.undoable },
+      }),
+      (currentDoc) => foldPatchForFinish(currentDoc, key, at),
+    );
     await startWrite(canvasId, key, result.record, deps);
   } catch (error) {
     deps.notify(reasonOf(error));
@@ -127,12 +133,18 @@ export async function undoFinish(canvasId: string, key: string, deps: FinishDeps
       });
       if (!result.ok) deps.notify(result.error);
     } else {
-      await patchQuietly(canvasId, key, (entry) => {
-        if (entry.finish === undefined) return entry;
-        const next = { ...entry };
-        delete next.finish;
-        return next;
-      }, deps);
+      await patchQuietly(
+        canvasId,
+        key,
+        (entry) => {
+          if (entry.finish === undefined) return entry;
+          const next = { ...entry };
+          delete next.finish;
+          return next;
+        },
+        deps,
+        (currentDoc) => removeFoldPatch(currentDoc, key),
+      );
     }
     setPhase(sk, "none", null);
     return;

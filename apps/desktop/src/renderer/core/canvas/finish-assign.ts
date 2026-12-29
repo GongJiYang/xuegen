@@ -1,3 +1,4 @@
+import { foldPatchForFinish } from "@shared/canvas-fold.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
 import type { CanvasLessonEntry } from "@shared/canvas-doc.js";
 import {
@@ -98,25 +99,30 @@ export async function assignAndFinish(
       return;
     }
     const at = deps.now();
-    await deps.patchLesson(canvasId, key, (entry) => ({
-      ...entry,
-      finish: {
-        record: finished.record,
-        at,
-        undoable: finished.undoable,
-        from: assigned === null ? result.from : assigned.from,
-        ...(left === undefined ? {} : { partial: true as const }),
-        ...(assigned === null
-          ? {}
-          : {
-              assign: {
-                learning: assigned.learning,
-                previous: assigned.previous,
-                cards: assigned.cards,
-              },
-            }),
-      },
-    }));
+    await deps.patchLesson(
+      canvasId,
+      key,
+      (entry) => ({
+        ...entry,
+        finish: {
+          record: finished.record,
+          at,
+          undoable: finished.undoable,
+          from: assigned === null ? result.from : assigned.from,
+          ...(left === undefined ? {} : { partial: true as const }),
+          ...(assigned === null
+            ? {}
+            : {
+                assign: {
+                  learning: assigned.learning,
+                  previous: assigned.previous,
+                  cards: assigned.cards,
+                },
+              }),
+        },
+      }),
+      left === undefined ? (currentDoc) => foldPatchForFinish(currentDoc, key, at) : undefined,
+    );
     finishStored = true;
     await startWrite(canvasId, key, finished.record, deps);
   } catch (error) {

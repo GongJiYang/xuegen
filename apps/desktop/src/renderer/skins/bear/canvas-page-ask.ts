@@ -65,6 +65,7 @@ export function useCanvasPageAsk({
   displayView,
   visibleInsets,
   onFind,
+  revealNode,
 }: {
   canvasId: string;
   doc: CanvasDoc;
@@ -81,6 +82,7 @@ export function useCanvasPageAsk({
   displayView: CanvasView;
   visibleInsets: CanvasInsets;
   onFind: (text: string, nodeId: string | null) => void;
+  revealNode: (nodeId: string) => boolean;
 }): CanvasPageAsk {
   const linkOn = useCanvasPlugin("link");
   const linkRef = useRef(linkOn);
@@ -256,20 +258,10 @@ export function useCanvasPageAsk({
 
   const onGoAnswerReady = useCallback((): void => {
     if (answerReadyNodeId === null) return;
-    const node = doc.nodes.find((entry) => entry.id === answerReadyNodeId);
+    const nodeId = answerReadyNodeId;
     setAnswerReadyNodeId(null);
-    if (node === undefined) return;
-    const viewport = viewportSize(viewportRef.current);
-    if (viewport.w <= 0 || viewport.h <= 0) return;
-    const size = sizes.get(node.id);
-    const rect = {
-      x: node.x,
-      y: node.y,
-      w: size?.w ?? node.width,
-      h: size?.h ?? node.height,
-    };
-    setView(reveal(live.get(), rect, viewport, visibleInsets));
-  }, [answerReadyNodeId, doc, sizes, viewportRef, setView, live, visibleInsets]);
+    revealNode(nodeId);
+  }, [answerReadyNodeId, revealNode]);
 
   return {
     context,

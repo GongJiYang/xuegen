@@ -3,6 +3,7 @@ import type { CanvasDoc, CanvasPatch } from "@shared/canvas-doc.js";
 import * as client from "../../core/client.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { todayKey } from "../../core/today.js";
+import { expandFoldForNodePatch } from "@shared/canvas-fold.js";
 import { isLessonTarget, TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import {
@@ -94,13 +95,15 @@ export function useTeachLessonActions({
       const currentDoc = sourceDoc ?? docRef.current;
       const node = currentDoc.nodes.find((entry) => entry.id === nodeId);
       if (node === undefined) return;
+      const expand = expandFoldForNodePatch(docRef.current, nodeId);
+      if (expand !== null) apply(expand);
       const size = sizesRef.current.get(nodeId);
       panRect(
         { x: node.x, y: node.y, w: node.width, h: size?.h ?? node.height },
         farRef.current,
       );
     },
-    [panRect, farRef, docRef, sizesRef],
+    [panRect, farRef, docRef, sizesRef, apply],
   );
 
   const courseOn = useCanvasPlugin("course");

@@ -1,7 +1,7 @@
 import type { CanvasColor } from "./lesson-canvas.js";
 import type { TeachSectionState } from "./canvas-teach-state.js";
 
-export type CanvasNodeKind = "material" | "card" | "answer" | "note" | "concept";
+export type CanvasNodeKind = "material" | "card" | "answer" | "note" | "concept" | "fold";
 export type CanvasNodeType = "text" | "file" | "link";
 export type CanvasEdgeBy = "flow" | "ai" | "user";
 
@@ -186,7 +186,7 @@ export const CANVAS_TITLE_LIMIT = 80;
 export const CANVAS_LESSON_LIMIT = 500;
 
 export const CANVAS_COLORS_LIST: readonly string[] = ["1", "2", "3", "4", "5", "6"];
-export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer", "note", "concept"];
+export const CANVAS_NODE_KINDS: readonly string[] = ["material", "card", "answer", "note", "concept", "fold"];
 export const CANVAS_EDGE_BYS: readonly string[] = ["flow", "ai", "user"];
 export const CANVAS_NODE_TYPES: readonly string[] = ["text", "file", "link"];
 export const CANVAS_TOP_KEYS = ["nodes", "edges", "xuegen"];

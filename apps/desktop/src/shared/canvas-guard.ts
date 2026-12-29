@@ -13,8 +13,9 @@ import {
 } from "./canvas-doc.js";
 import { isLessonKey } from "./canvas-doc-types.js";
 import { isCanvasFreeSection, isCanvasLessonEntry } from "./canvas-doc-lesson.js";
+import { isFoldXuegen } from "./canvas-fold.js";
 
-const NODE_KINDS = ["material", "card", "answer", "note", "concept"];
+const NODE_KINDS = ["material", "card", "answer", "note", "concept", "fold"];
 const EDGE_BYS = ["flow", "ai", "user"];
 const NODE_TYPES = ["text", "file", "link"];
 const NODE_KEYS = ["id", "type", "x", "y", "width", "height", "color", "text", "file", "url", "xuegen"];
@@ -53,6 +54,7 @@ function isNodeXuegen(value: unknown): boolean {
   if (typeof value.kind !== "string" || !NODE_KINDS.includes(value.kind)) return false;
   if (value.kind === "answer" && !isAnswerXuegen(value)) return false;
   if (value.kind === "concept" && !isConceptXuegen(value)) return false;
+  if (value.kind === "fold" && !isFoldXuegen(value)) return false;
   return Object.entries(value).every(([key, item]) => key === "kind" || isJsonValue(item));
 }
 
@@ -70,6 +72,7 @@ function isNodeXuegenPatch(value: unknown): boolean {
   }
   if (value.kind === "answer" && !isAnswerXuegen(value)) return false;
   if (value.kind === "concept" && !isConceptXuegen(value)) return false;
+  if (value.kind === "fold" && !isFoldXuegen(value)) return false;
   if (value.open !== undefined && typeof value.open !== "boolean") return false;
   return Object.entries(value).every(([key, item]) => key === "kind" || isJsonValue(item));
 }

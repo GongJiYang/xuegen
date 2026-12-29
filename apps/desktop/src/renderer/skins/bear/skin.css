@@ -6341,7 +6341,8 @@
 [data-skin="bear"] .bear-node[data-tone="2"], [data-skin="bear"] .bear-mat-sec-dot[data-tone="2"] { --tone: var(--series-2); }
 [data-skin="bear"] .bear-node[data-tone="3"], [data-skin="bear"] .bear-mat-sec-dot[data-tone="3"] { --tone: var(--series-3); }
 [data-skin="bear"] .bear-node[data-tone="4"], [data-skin="bear"] .bear-mat-sec-dot[data-tone="4"] { --tone: var(--series-4); }
-[data-skin="bear"] .bear-node[data-kind="card"]::before {
+[data-skin="bear"] .bear-node[data-kind="card"]::before,
+[data-skin="bear"] .bear-node[data-kind="fold"]::before {
   content: "";
   position: absolute;
   left: 0;
@@ -6350,6 +6351,19 @@
   height: 3px;
   border-radius: 0;
   background: var(--nc, var(--tone, transparent));
+}
+[data-skin="bear"] .bear-node[data-kind="fold"] .bear-node-head {
+  padding: 18px 24px 4px;
+}
+[data-skin="bear"] .bear-fold-title {
+  margin: 4px 24px 10px;
+  font-size: var(--fs-4);
+  line-height: var(--lh-4);
+}
+[data-skin="bear"] .bear-fold-foot {
+  display: flex;
+  align-items: center;
+  margin: 0 24px 16px;
 }
 [data-skin="bear"] .bear-canvas[data-canvas-mode="page"] .bear-node[data-kind="card"] {
   overflow: hidden;

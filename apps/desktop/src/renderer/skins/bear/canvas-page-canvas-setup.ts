@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
-import { canvasPageVisibleInsets } from "../../core/lesson-canvas/viewport.js";
+import { expandFoldForNodePatch, foldedDoc, isFoldNode } from "@shared/canvas-fold.js";
+import { lessonContentOf } from "@shared/canvas-lesson-content.js";
+import { canvasPageVisibleInsets, focusCardAt } from "../../core/lesson-canvas/viewport.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
 import { useLearning } from "../../core/settings/learning-context.js";
 import { learningValue, normalizeLearning } from "@shared/learning-flow/settings.js";
@@ -19,6 +21,8 @@ import { useCanvasPageLesson } from "./canvas-page-lesson.js";
 import { useCanvasPageFinish } from "./canvas-page-finish.js";
 import { pageLayoutSizes, useCanvasPageCardHeight, useCanvasPageLayoutDoc } from "./canvas-page-height.js";
 import { useCanvasSizing } from "./canvas-view-hooks.js";
+import { viewportSize } from "./canvas-view-parts.js";
+import { foldCardInfosOf } from "../../core/canvas/fold-view.js";
 
 export function useCanvasPageCanvasSetup({
   canvasId,
@@ -44,10 +48,12 @@ export function useCanvasPageCanvasSetup({
   const far = displayView.scale <= 0.4;
   const [everFar, setEverFar] = useState(far);
   if (far && !everFar) setEverFar(true);
+  const folded = useMemo(() => foldedDoc(doc), [doc]);
+  const foldInfos = useMemo(() => foldCardInfosOf(doc), [doc]);
   const { sizes: measuredSizes, paragraphTops, measure } = useCanvasSizing();
   const sizes = useMemo(
-    () => pageLayoutSizes(far || everFar, measuredSizes, doc.nodes),
-    [far, everFar, measuredSizes, doc.nodes],
+    () => pageLayoutSizes(far || everFar, measuredSizes, folded.nodes),
+    [far, everFar, measuredSizes, folded.nodes],
   );
   const { selected, setSelected, selectedLink, setSelectedLink } = useCanvasSelection();
   useEffect(() => {
@@ -62,8 +68,8 @@ export function useCanvasPageCanvasSetup({
   const learningSettings = useLearning();
   const ahead = learningValue(normalizeLearning(learningSettings), "ahead");
 
-  const layoutDoc = useCanvasPageLayoutDoc(doc, measuredSizes, far);
-  const { nodes, edges, links, state, positions, obstacles } = useCanvasPageModel(layoutDoc);
+  const layoutDoc = useCanvasPageLayoutDoc(folded, measuredSizes, far);
+  const { nodes, edges, links, state, positions } = useCanvasPageModel(layoutDoc);
 
   const { zoomBy, resetZoom, fitAllNodes } = useCanvasPageViewport({
     nodes,
@@ -76,6 +82,34 @@ export function useCanvasPageCanvasSetup({
     fitRequest: fitAllRequest?.id === canvasId ? fitAllRequest.nonce : null,
   });
   const reload = store.reload;
+  const apply = store.apply;
+  const revealNode = useCallback(
+    (nodeId: string): boolean => {
+      const node = doc.nodes.find((entry) => entry.id === nodeId);
+      if (node === undefined) return false;
+      const expand = expandFoldForNodePatch(doc, nodeId);
+      if (expand !== null) apply(expand);
+      const viewport = viewportSize(viewportRef.current);
+      if (viewport.w > 0 && viewport.h > 0) {
+        const size = sizes.get(nodeId);
+        const rect = { x: node.x, y: node.y, w: node.width, h: size?.h ?? node.height };
+        const current = live.get();
+        if (far) {
+          live.animateTo(focusCardAt(rect, viewport, 1));
+        } else {
+          const next = focusCardAt(rect, viewport, current.scale);
+          if (next !== current) setView(next);
+        }
+      }
+      setSelected(nodeId);
+      return true;
+    },
+    [doc, apply, sizes, viewportRef, live, far, setView, setSelected],
+  );
+  const placementObstacles = useMemo(
+    () => doc.nodes.map((node) => ({ x: node.x, y: node.y, w: node.width, h: node.height })),
+    [doc],
+  );
   const material = useCanvasPageMaterial({
     canvasId,
     viewportRef,
@@ -83,7 +117,7 @@ export function useCanvasPageCanvasSetup({
     setView,
     reload,
     showToast,
-    obstacles,
+    obstacles: placementObstacles,
     visibleInsets,
     viewOnly,
   });
@@ -95,9 +129,8 @@ export function useCanvasPageCanvasSetup({
     displayView,
     viewportRef,
     far,
-    setView,
-    setSelected,
     visibleInsets,
+    revealNode,
   });
   const reviews = useCanvasPageReviews({
     canvasId,
@@ -118,7 +151,7 @@ export function useCanvasPageCanvasSetup({
     reload,
     ahead,
     showToast,
-    apply: store.apply,
+    apply,
     recordLearned: learning.recordLearned,
     displayView,
     visibleInsets,
@@ -141,12 +174,12 @@ export function useCanvasPageCanvasSetup({
     onStopLesson: lesson.onStopLesson,
     showToast,
   });
-  useCanvasPageCardHeight({ doc, sizes, apply: store.apply, far });
+  useCanvasPageCardHeight({ doc: folded, sizes, apply, far });
 
   const { title, dispatch, moveNode, removeNode, onNewNote, saveTitle } = useCanvasPageActions({
     canvasId,
-    doc,
-    apply: store.apply,
+    doc: folded,
+    apply,
     sizes,
     setSelected,
     setFocusTextarea,
@@ -155,8 +188,8 @@ export function useCanvasPageCanvasSetup({
     rename,
   });
   const stackActions = useCanvasPageStackActions({
-    doc,
-    apply: store.apply,
+    doc: folded,
+    apply,
     sizes,
     showToast,
     clearToast,
@@ -164,6 +197,26 @@ export function useCanvasPageCanvasSetup({
     setView,
     viewportRef,
   });
+
+  const toggleFold = useCallback(
+    (id: string, open: boolean): void => {
+      const node = doc.nodes.find((entry) => entry.id === id);
+      if (node === undefined || !isFoldNode(node)) return;
+      if (open) {
+        const first = lessonContentOf(doc, node.xuegen.lesson).cards[0]?.nodeId;
+        if (first !== undefined) {
+          revealNode(first);
+          return;
+        }
+        apply({ setNodes: [{ id, xuegen: { open: true } }] });
+        revealNode(id);
+        return;
+      }
+      apply({ setNodes: [{ id, xuegen: { open: false } }] });
+      revealNode(id);
+    },
+    [doc, apply, revealNode],
+  );
 
   return {
     live, displayView, viewportRef, attachViewport, attachWorld, setView,
@@ -174,5 +227,6 @@ export function useCanvasPageCanvasSetup({
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+    foldInfos, toggleFold, revealNode,
   };
 }

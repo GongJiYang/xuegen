@@ -83,6 +83,7 @@ export function CanvasPageCanvas({
     visibleInsets, nodes, edges, links, state, positions, reload,
     zoomBy, resetZoom, fitAllNodes, material, learning, teach, lesson, finish,
     title, dispatch, moveNode, removeNode, onNewNote, saveTitle, stackActions,
+    foldInfos, toggleFold, revealNode,
   } = setup;
   useCanvasCourseLineOffset({ viewportRef, hasCourseLine, live });
   useCanvasPageWidthRoom({ viewportRef, live });
@@ -113,6 +114,7 @@ export function CanvasPageCanvas({
       moveNode,
       stackActions,
       material,
+      revealNode,
       viewOnly,
     });
   const concepts = useCanvasPageConcepts({
@@ -159,7 +161,7 @@ export function CanvasPageCanvas({
     doc,
     courseOn,
     viewOnly,
-    focusLessonCard: teach.focusLessonCard,
+    focusLessonCard: revealNode,
     revealAnswerBlock,
   });
 
@@ -240,6 +242,7 @@ export function CanvasPageCanvas({
         onSelectLink={linkView.selectLink}
         concepts={concepts}
         onShowConcept={find.goToNode}
+        fold={{ foldInfos, onToggleFold: toggleFold }}
         viewOnly={viewOnly}
       />
       <CanvasPageOverlays

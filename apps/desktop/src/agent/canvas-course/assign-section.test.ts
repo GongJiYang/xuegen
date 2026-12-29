@@ -292,6 +292,24 @@ describe("assignSection / unassignSection", () => {
     const afterAssign = applyCanvasPatch(doc, assignedPatch, NOW);
     expect(afterAssign.ok).toBe(true);
     if (!afterAssign.ok) return;
+    const fold = {
+      id: "fold:1",
+      type: "text" as const,
+      x: 0,
+      y: 0,
+      width: 480,
+      height: 148,
+      text: "D8 学的 · 主题",
+      xuegen: { kind: "fold" as const, lesson: "math/D8", open: false, at: NOW },
+    };
+    const withFold: CanvasDoc = {
+      ...afterAssign.doc,
+      nodes: [...afterAssign.doc.nodes, fold],
+      edges: [
+        ...afterAssign.doc.edges,
+        { id: "edge-fold", fromNode: "c1", toNode: "fold:1", xuegen: { by: "user" as const } },
+      ],
+    };
     const patches: CanvasPatch[] = [];
     const undone = await unassignSection(
       {
@@ -303,11 +321,12 @@ describe("assignSection / unassignSection", () => {
         previous,
         cards: ["c1", "c2"],
       },
-      depsOf(afterAssign.doc, patches),
+      depsOf(withFold, patches),
     );
     expect(undone.key).toBe("math/D8");
     expect(patches).toHaveLength(1);
-    const restored = applyCanvasPatch(afterAssign.doc, patches[0]!, NOW);
+    expect(patches[0]?.removeNodes).toEqual(["fold:1"]);
+    const restored = applyCanvasPatch(withFold, patches[0]!, NOW);
     expect(restored.ok).toBe(true);
     if (!restored.ok) return;
     expect(restored.doc.xuegen.free).toEqual(from);
@@ -317,6 +336,8 @@ describe("assignSection / unassignSection", () => {
     expect(restored.doc.nodes.find((node) => node.id === "c2")?.xuegen.lesson).toBeUndefined();
     expect(restored.doc.nodes.find((node) => node.id === "c3")?.xuegen.lesson).toBe("math/D8");
     expect(restored.doc.nodes.find((node) => node.id === "c5")?.xuegen.lesson).toBe("math/D8");
+    expect(restored.doc.nodes.some((node) => node.id === "fold:1")).toBe(false);
+    expect(restored.doc.edges.some((edge) => edge.id === "edge-fold")).toBe(false);
   });
   it("换一种课次编号、一科两门课都写对课次键", async () => {
     const doc = baseDoc();

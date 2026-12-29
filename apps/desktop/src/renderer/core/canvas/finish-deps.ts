@@ -1,4 +1,4 @@
-import type { CanvasDoc, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { now, todayKey } from "../today.js";
 import * as client from "../client.js";
 import type { FinishDeps } from "./finish-store.js";
@@ -54,20 +54,17 @@ export function createFinishDeps(
     async readDoc(canvasId: string): Promise<CanvasDoc> {
       return readCanvas(canvasId);
     },
-    async patchLesson(
-      canvasId: string,
-      key: string,
-      change: (entry: CanvasLessonEntry) => CanvasLessonEntry,
-    ): Promise<void> {
+    async patchLesson(canvasId, key, change, extra) {
       const doc = await readCanvas(canvasId);
       const entry = doc.xuegen.lessons?.[key];
       if (entry === undefined) return;
       const next = change(entry);
       if (next === entry) return;
+      const extraPatch = extra === undefined ? null : extra(doc, next);
       const result = await client.data({
         kind: "canvas.patch",
         id: canvasId,
-        patch: { lessons: { [key]: next } },
+        patch: { ...(extraPatch ?? {}), lessons: { [key]: next } },
       });
       if (!result.ok) throw new Error(result.error);
     },

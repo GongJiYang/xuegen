@@ -16,6 +16,7 @@ import type { CanvasPageAsk } from "./canvas-page-ask.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import type { MaterialSplitOutcome } from "./material-node.js";
 import type { CanvasPageConcepts } from "./canvas-page-concepts.js";
+import type { FoldBinding } from "../../core/canvas/fold-view.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 
 export function CanvasPageWorld({
@@ -52,6 +53,7 @@ export function CanvasPageWorld({
   onSelectLink,
   concepts,
   onShowConcept,
+  fold,
   viewOnly = false,
 }: {
   worldRef: Ref<HTMLDivElement>;
@@ -87,6 +89,7 @@ export function CanvasPageWorld({
   onSelectLink: (linkId: string | null, originNodeId?: string | null) => void;
   concepts: CanvasPageConcepts;
   onShowConcept: (nodeId: string) => void;
+  fold?: FoldBinding | undefined;
   viewOnly?: boolean | undefined;
 }): JSX.Element {
   const findOn = useCanvasPlugin("find");
@@ -148,6 +151,7 @@ export function CanvasPageWorld({
         onSelectLink={viewOnly ? undefined : onSelectLink}
         concepts={concepts}
         onShowConcept={onShowConcept}
+        fold={fold}
         viewOnly={viewOnly}
       />
       {findOn && (
