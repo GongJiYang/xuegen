@@ -1159,3 +1159,34 @@ describe("lessons / learning", () => {
     expect(serializeCanvasDoc(cleared.doc)).not.toContain('"free"');
   });
 });
+
+describe("applyNodeSet 清掉 xuegen 键", () => {
+  it("xuegen 里的 null 和 undefined 都删掉这个键", () => {
+    const base = docWith([
+      {
+        id: "n1",
+        type: "text",
+        x: 0,
+        y: 0,
+        width: 120,
+        height: 60,
+        text: "笔记",
+        xuegen: { kind: "note", review: { verdict: "doubt" }, keep: "1" },
+      },
+    ]);
+    const viaNull = applyCanvasPatch(base, { setNodes: [{ id: "n1", xuegen: { review: null } }] }, NOW);
+    expect(viaNull.ok && viaNull.changed).toBe(true);
+    if (!viaNull.ok) return;
+    expect(viaNull.doc.nodes[0]?.xuegen).toEqual({ kind: "note", keep: "1" });
+
+    const viaUndefined = applyCanvasPatch(
+      base,
+      { setNodes: [{ id: "n1", xuegen: { review: undefined } }] },
+      NOW,
+    );
+    expect(viaUndefined.ok && viaUndefined.changed).toBe(true);
+    if (!viaUndefined.ok) return;
+    expect(viaUndefined.doc.nodes[0]?.xuegen).toEqual({ kind: "note", keep: "1" });
+    expect(Object.hasOwn(viaUndefined.doc.nodes[0]?.xuegen ?? {}, "review")).toBe(false);
+  });
+});

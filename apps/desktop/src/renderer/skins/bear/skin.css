@@ -6341,7 +6341,16 @@
 [data-skin="bear"] .bear-node[data-tone="2"], [data-skin="bear"] .bear-mat-sec-dot[data-tone="2"] { --tone: var(--series-2); }
 [data-skin="bear"] .bear-node[data-tone="3"], [data-skin="bear"] .bear-mat-sec-dot[data-tone="3"] { --tone: var(--series-3); }
 [data-skin="bear"] .bear-node[data-tone="4"], [data-skin="bear"] .bear-mat-sec-dot[data-tone="4"] { --tone: var(--series-4); }
-[data-skin="bear"] .bear-node[data-kind="card"]::before,
+[data-skin="bear"] .bear-node[data-kind="card"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  border-radius: 0;
+  background: var(--nc, var(--tone, transparent));
+}
 [data-skin="bear"] .bear-node[data-kind="fold"]::before {
   content: "";
   position: absolute;

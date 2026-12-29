@@ -1592,8 +1592,10 @@ describe("学完收成一张卡：fold", () => {
     expect(within(container.querySelector('.bear-node[data-kind="fold"]') as HTMLElement).getByRole("button", { name: "收起" }).getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(container.querySelector('[data-node-slot="fold-1"]')!);
-    await waitFor(() => expect(container.querySelector(".bear-canvas-node-tool")).not.toBeNull());
-    fireEvent.click(within(container.querySelector(".bear-canvas-node-tool") as HTMLElement).getByRole("button", { name: canvasStrings.remove }));
+    await waitFor(() =>
+      expect(container.querySelector('[data-node-slot="fold-1"]')?.hasAttribute("data-selected")).toBe(true),
+    );
+    fireEvent.keyDown(container.querySelector(".bear-canvas")!, { key: "Delete" });
     await waitFor(() => expect(container.querySelector('.bear-node[data-node="fold-1"]')).toBeNull());
     expect(container.querySelector('.bear-node[data-node="c1"]')).not.toBeNull();
     expect(container.querySelector('.bear-node[data-node="c2"]')).not.toBeNull();

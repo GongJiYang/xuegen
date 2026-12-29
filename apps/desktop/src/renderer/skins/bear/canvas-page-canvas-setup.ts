@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { expandFoldForNodePatch, foldedDoc, isFoldNode } from "@shared/canvas-fold.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
@@ -83,28 +83,33 @@ export function useCanvasPageCanvasSetup({
   });
   const reload = store.reload;
   const apply = store.apply;
+  const latestRef = useRef({ doc, sizes, far, apply, live, setView, setSelected });
+  useEffect(() => {
+    latestRef.current = { doc, sizes, far, apply, live, setView, setSelected };
+  }, [doc, sizes, far, apply, live, setView, setSelected]);
   const revealNode = useCallback(
     (nodeId: string): boolean => {
-      const node = doc.nodes.find((entry) => entry.id === nodeId);
+      const latest = latestRef.current;
+      const node = latest.doc.nodes.find((entry) => entry.id === nodeId);
       if (node === undefined) return false;
-      const expand = expandFoldForNodePatch(doc, nodeId);
-      if (expand !== null) apply(expand);
+      const expand = expandFoldForNodePatch(latest.doc, nodeId);
+      if (expand !== null) latest.apply(expand);
       const viewport = viewportSize(viewportRef.current);
       if (viewport.w > 0 && viewport.h > 0) {
-        const size = sizes.get(nodeId);
+        const size = latest.sizes.get(nodeId);
         const rect = { x: node.x, y: node.y, w: node.width, h: size?.h ?? node.height };
-        const current = live.get();
-        if (far) {
-          live.animateTo(focusCardAt(rect, viewport, 1));
+        const current = latest.live.get();
+        if (latest.far) {
+          latest.live.animateTo(focusCardAt(rect, viewport, 1));
         } else {
           const next = focusCardAt(rect, viewport, current.scale);
-          if (next !== current) setView(next);
+          if (next !== current) latest.setView(next);
         }
       }
-      setSelected(nodeId);
+      latest.setSelected(nodeId);
       return true;
     },
-    [doc, apply, sizes, viewportRef, live, far, setView, setSelected],
+    [viewportRef],
   );
   const placementObstacles = useMemo(
     () => doc.nodes.map((node) => ({ x: node.x, y: node.y, w: node.width, h: node.height })),
@@ -200,22 +205,23 @@ export function useCanvasPageCanvasSetup({
 
   const toggleFold = useCallback(
     (id: string, open: boolean): void => {
-      const node = doc.nodes.find((entry) => entry.id === id);
+      const latest = latestRef.current;
+      const node = latest.doc.nodes.find((entry) => entry.id === id);
       if (node === undefined || !isFoldNode(node)) return;
       if (open) {
-        const first = lessonContentOf(doc, node.xuegen.lesson).cards[0]?.nodeId;
+        const first = lessonContentOf(latest.doc, node.xuegen.lesson).cards[0]?.nodeId;
         if (first !== undefined) {
           revealNode(first);
           return;
         }
-        apply({ setNodes: [{ id, xuegen: { open: true } }] });
+        latest.apply({ setNodes: [{ id, xuegen: { open: true } }] });
         revealNode(id);
         return;
       }
-      apply({ setNodes: [{ id, xuegen: { open: false } }] });
+      latest.apply({ setNodes: [{ id, xuegen: { open: false } }] });
       revealNode(id);
     },
-    [doc, apply, revealNode],
+    [revealNode],
   );
 
   return {
