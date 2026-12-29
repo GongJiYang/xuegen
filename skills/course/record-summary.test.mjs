@@ -241,6 +241,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
       verified: true,
       left: null,
       summary: null,
+      text: "完成：D1\n\n- 课次：D1（第 1 课）。14:05 点了学完了；小结和仍待验证由学根补写。",
     });
     const written = await status("2026-11-07-02");
     assert.equal(written.exists, true);
@@ -249,6 +250,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
     assert.equal(written.verified, true);
     assert.equal(written.left, null);
     assert.equal(written.summary.state, "done");
+    assert.equal(written.text, ["完成：D1", ...SUMMARY].join("\n"));
     assert.deepEqual(await status("2026-11-07-03"), {
       exists: true,
       pending: true,
@@ -256,6 +258,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
       verified: true,
       left: "还没讲完 §5.2",
       summary: null,
+      text: "- 课次：D2（第 2 课）。\n- 只学了一半：还没讲完 §5.2",
     });
     const unanswered = await status("2026-11-07-04");
     assert.equal(unanswered.exists, true);
@@ -264,6 +267,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
     assert.equal(unanswered.verified, false);
     assert.equal(unanswered.left, null);
     assert.equal(unanswered.summary.verified, false);
+    assert.equal(unanswered.text, ["完成：D3", "- 作答：没有，还没验证", ...SUMMARY].join("\n"));
     assert.deepEqual(await status("2026-11-09-01"), {
       exists: false,
       pending: false,
@@ -271,6 +275,7 @@ test("CLI --status：待写、已写、学了一半、没答题、不存在", as
       verified: false,
       left: null,
       summary: null,
+      text: null,
     });
   });
 });
@@ -283,4 +288,42 @@ test("summaryOf：冒号写在加粗里也认；开头不是两种之一就当�
   const ids = new Set(["第3讲"]);
   assert.equal(summaryOf(block("讲完了 · 都讲了"), ids)?.state, "done");
   assert.equal(summaryOf(block("前三段"), ids), null);
+});
+
+test("CLI --status：text 读课程页和归档里的正文，去掉首尾空行", async () => {
+  const body = ["完成：D1", "", "还有一句。"];
+  const pageText = page([
+    "### 2026-11-07-01（收课：D1）",
+    "",
+    "",
+    ...body,
+    "",
+    "",
+    record("2026-11-07-02（收课：D2）", ["完成：D2", ...SUMMARY]),
+  ].join("\n"));
+  const archived = `# 记录\n\n### 2026-10-07-01（收课：D1）\n\n${body.join("\n")}\n\n`;
+  await withVault(
+    {
+      "wiki/courses/epp.md": pageText,
+      "wiki/courses/epp/records/2026-10.md": archived,
+    },
+    async (vault) => {
+      const status = async (id) => {
+        const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", id, "--status", "--json"]);
+        return JSON.parse(stdout);
+      };
+      assert.equal((await status("2026-11-07-01")).text, body.join("\n"));
+      assert.equal((await status("2026-10-07-01")).text, body.join("\n"));
+      assert.equal((await status("2026-11-09-01")).text, null);
+      const { stdout } = await cli(["--vault", vault, "--slug", "epp", "--id", "2026-11-07-02", "--json"]);
+      assert.deepEqual(JSON.parse(stdout), {
+        lesson: "D2",
+        state: "done",
+        reached: "两条定理都讲了，三道题答对",
+        left: "没有",
+        next: "先回扣定义，再讲下一节",
+        verified: true,
+      });
+    },
+  );
 });

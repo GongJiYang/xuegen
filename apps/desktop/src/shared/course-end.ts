@@ -42,6 +42,7 @@ export interface CourseRecordStatus {
   verified: boolean;
   left: string | null;
   summary: CourseRecordSummary | null;
+  text: string | null;
 }
 
 export type CourseEndRequest =

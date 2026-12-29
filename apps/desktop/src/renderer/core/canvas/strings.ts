@@ -163,4 +163,12 @@ export const canvasStrings = {
   foldExpand: (count: number): string => `展开 ${count} 张`,
   foldCollapse: "收起",
   foldRemoved: "收起来的卡都放回画布了",
+  foldVerified: "学完了",
+  foldUnverified: "学完了，还没验证",
+  foldWriting: "学习记录写好后，这里会写学到哪、还差什么。",
+  foldWriteFailed: (reason: string): string => `学习记录没写成：${reason}`,
+  foldRecordReadFailed: "学习记录没读出来",
+  foldRecordShow: "看学习记录",
+  foldRecordHide: "收起学习记录",
+  foldSummaryLabels: { reached: "学到哪", left: "还差什么", next: "下次从哪开始" },
 } as const;

@@ -119,6 +119,7 @@ export function courseRecordStatusOf(data: unknown): CourseRecordStatus {
     verified: payload?.verified === true,
     left: typeof payload?.left === "string" ? payload.left : null,
     summary: summary === undefined || summary === null ? null : summary,
+    text: typeof payload?.text === "string" ? payload.text : null,
   };
 }
 

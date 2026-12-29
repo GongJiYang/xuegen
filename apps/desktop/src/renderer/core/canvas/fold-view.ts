@@ -2,12 +2,18 @@ import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import { isFoldNode, lessonLabelOf, type FoldXuegen } from "@shared/canvas-fold.js";
 import { lessonContentOf } from "@shared/canvas-lesson-content.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
+import type { CanvasSize } from "../lesson-canvas/layout-scroll.js";
+import type { CanvasInsets, CanvasView } from "../lesson-canvas/viewport.js";
+import { rectIntersectsArea } from "./ask-view.js";
 import { canvasStrings } from "./strings.js";
 import { lessonCardMetaMap } from "./teach-view.js";
 
 export interface FoldBinding {
   foldInfos?: ReadonlyMap<string, FoldCardInfo> | undefined;
   onToggleFold?: ((id: string, open: boolean) => void) | undefined;
+  visibleIds?: ReadonlySet<string> | undefined;
+  onRetryFold?: ((key: string) => Promise<void> | void) | undefined;
+  onCheckFold?: ((key: string) => void) | undefined;
 }
 
 export interface FoldCardInfo {
@@ -17,6 +23,31 @@ export interface FoldCardInfo {
   asked: number;
   open: boolean;
   tone: SectionTone;
+  lessonKey: string;
+  slug: string;
+  record: string | null;
+}
+
+export function visibleFoldIdsOf(
+  nodes: readonly CanvasDocNode[],
+  sizes: ReadonlyMap<string, CanvasSize>,
+  view: CanvasView,
+  viewport: CanvasSize,
+  insets: CanvasInsets,
+): Set<string> {
+  const out = new Set<string>();
+  for (const node of nodes) {
+    if (!isFoldNode(node)) continue;
+    const size = sizes.get(node.id);
+    const rect = {
+      x: node.x,
+      y: node.y,
+      w: size?.w ?? node.width,
+      h: size?.h ?? node.height,
+    };
+    if (rectIntersectsArea(rect, view, viewport, insets)) out.add(node.id);
+  }
+  return out;
 }
 
 export function foldDateText(at: string): string {
@@ -43,6 +74,7 @@ function infoOf(
     date,
     count,
   ].filter((part) => part !== "").join(" · ");
+  const at = fold.xuegen.lesson.indexOf("/");
   return {
     head,
     title: entry?.topic ?? "",
@@ -50,6 +82,9 @@ function infoOf(
     asked,
     open: fold.xuegen.open,
     tone,
+    lessonKey: fold.xuegen.lesson,
+    slug: at < 0 ? fold.xuegen.lesson : fold.xuegen.lesson.slice(0, at),
+    record: entry?.finish?.record ?? null,
   };
 }
 

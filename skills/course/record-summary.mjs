@@ -243,9 +243,17 @@ function findRecordBlock(text, recordsDir, id) {
   return null;
 }
 
+function blockText(block) {
+  if (block === null || block === undefined) return null;
+  const lines = [...blockLines(block)];
+  while (lines.length > 0 && lines[0].trim() === "") lines.shift();
+  while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+  return lines.join("\n");
+}
+
 export function recordStatusOf(block, knownIds = null) {
   if (block === null || block === undefined) {
-    return { exists: false, pending: false, done: false, verified: false, left: null };
+    return { exists: false, pending: false, done: false, verified: false, left: null, text: null };
   }
   const lines = blockLines(block);
   const heading = blockHeading(block);
@@ -257,6 +265,7 @@ export function recordStatusOf(block, knownIds = null) {
     done: doneIdsOf(lines, lesson, ids),
     verified: !lines.some(isUnansweredLine),
     left: halfLearnedValueOf(lines),
+    text: blockText(block),
   };
 }
 

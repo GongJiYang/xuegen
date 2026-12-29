@@ -128,6 +128,7 @@ describe.skipIf(!hasJj)("course.finish / unfinish / recordStatus with real scrip
         verified: false,
         left: null,
         summary: null,
+        text: expect.stringContaining("完成：D10"),
       },
     });
 
@@ -151,6 +152,7 @@ describe.skipIf(!hasJj)("course.finish / unfinish / recordStatus with real scrip
         verified: false,
         left: null,
         summary: null,
+        text: null,
       },
     });
   });
@@ -200,7 +202,8 @@ describe.skipIf(!hasJj)("course.finish / unfinish / recordStatus with real scrip
     });
     expect(status.ok).toBe(true);
     if (status.ok) {
-      expect((status.data as { done: boolean }).done).toBe(false);
+      expect((status.data as { done: boolean; text: string }).done).toBe(false);
+      expect((status.data as { text: string }).text).toContain("只学了一半：还没讲完 §5.1、§5.2");
     }
 
     const done = await handleDataRequest({
