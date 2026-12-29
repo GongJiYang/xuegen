@@ -1140,6 +1140,7 @@ describe("规则 4：后台只改自己那几张卡", () => {
         removeCanvas: () => undefined,
         readConceptPage: () => "",
         findShelfFile: () => null,
+        readShelfPageOffset: () => undefined,
         newId: (prefix) => `${prefix}1`,
         loadOutline: async () => {
           patchCanvas(f.vault, f.canvasId, { setNodes: [{ id: "n1", text: "加载大纲时用户改的" }] }, NOW);

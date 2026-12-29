@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type JSX } from "react";
 import type { MaterialSection } from "@shared/material.js";
 import type { CanvasDocNode } from "@shared/canvas-doc.js";
+import { isBodySection } from "@shared/section-body.js";
 import type { SectionTone } from "@shared/canvas-tone.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
@@ -55,6 +56,7 @@ function SectionRow({
   const pending = request !== undefined && (request.pendingNext || request.skeleton);
   const status = pending && state.status === "none" ? "teaching" : state.status;
   const canTeach = !hasChildren;
+  const body = isBodySection(section.title);
   return (
     <div className="bear-mat-sec" data-level={String(section.level)}>
       {hasChildren ? (
@@ -92,7 +94,7 @@ function SectionRow({
             <span className="bear-mat-act-hover">{canvasStrings.teachGo}</span>
           </button>
         </span>
-      ) : canTeach && concept !== undefined ? (
+      ) : canTeach && body && concept !== undefined ? (
         <span className="bear-mat-end bear-mat-end--multi" data-teach-off={teachOn ? undefined : ""}>
           {range !== null && <span className="bear-mat-range">{range}</span>}
           <button
@@ -115,7 +117,7 @@ function SectionRow({
             </button>
           )}
         </span>
-      ) : canTeach && status === "none" ? (
+      ) : canTeach && body && status === "none" ? (
         <span className="bear-mat-end" data-teach-off={teachOn ? undefined : ""}>
           {range !== null && <span className="bear-mat-range">{range}</span>}
           {teachOn && (

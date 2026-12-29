@@ -162,6 +162,7 @@ function fakeDeps(initial: Array<[string, CanvasDoc]> = []) {
     },
     readConceptPage: () => "# 概念\n",
     findShelfFile: () => "raw/books/stars.md",
+    readShelfPageOffset: () => 0,
     newId: (prefix) => `${prefix}${++newIdCounter}`,
   };
   return {

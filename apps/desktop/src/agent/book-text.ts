@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { toPdfRange } from "../shared/book-pages.js";
 import type { RunExecFile } from "./tools/run-script.js";
 
 const BOOK_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -71,7 +72,8 @@ export function bookPagesPlan(frontmatter: ShelfFrontmatter, params: BookPagesPa
   }
 
   const offset = pdfPage === true ? 0 : (frontmatter.page_offset ?? 0);
-  return { pdf: file, first: from + offset, last: to + offset };
+  const range = toPdfRange({ from, to }, offset);
+  return { pdf: file, first: range.from, last: range.to };
 }
 
 export function courseBook(courseText: string): string | null {

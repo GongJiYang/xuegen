@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyCanvasDoc, type CanvasDoc, type CanvasPatch } from "../../shared/canvas-doc.js";
 import type { ShelfOverview } from "../../shared/shelf-overview.js";
 import type { SubjectOutline } from "../../shared/subject-outline.js";
+import { materialOf } from "../canvas/nodes.js";
 import { startLesson, type LessonDeps } from "./lesson.js";
 
 const NOW = "2026-12-22T10:00:00.000Z";
@@ -163,6 +164,7 @@ function depsOf(doc: CanvasDoc, patches: CanvasPatch[]): LessonDeps {
     removeCanvas: () => undefined,
     readConceptPage: () => "",
     findShelfFile: () => null,
+    readShelfPageOffset: () => undefined,
     newId: (prefix) => `${prefix}1`,
     loadOutline: async () => outline(),
   };
@@ -209,5 +211,56 @@ describe("startLesson patch shape", () => {
       depsOf(doc, patches),
     );
     expect(patches).toEqual([]);
+  });
+
+  it("skips non-body sections when starting a lesson", async () => {
+    const doc = docWithLearning();
+    const materialNode = doc.nodes.find((node) => node.xuegen.kind === "material");
+    const material = materialNode === undefined ? null : materialOf(materialNode);
+    if (material !== null) {
+      material.sections = [
+        { id: "s0", level: 1, title: "Preface", from: 41, to: 50 },
+        ...material.sections,
+      ];
+    }
+    const data = outline();
+    const course = data.courses[0]!;
+    course.overview = {
+      ...course.overview!,
+      sections: [
+        {
+          index: 0,
+          title: "Preface",
+          from: 1,
+          to: 10,
+          lessons: [
+            {
+              course: "orbits",
+              id: "D9",
+              date: "2026-12-20",
+              plannedDate: "2026-12-20",
+              done: false,
+              skim: false,
+            },
+          ],
+          afterReads: [],
+          blocks: { total: 0, read: 0, first: null, last: null, today: null },
+        },
+        ...course.overview!.sections,
+      ],
+      toc: [
+        { label: "Preface", title: "", from: 1, to: 10, sections: [] },
+        ...course.overview!.toc,
+      ],
+    };
+    const patches: CanvasPatch[] = [];
+    const deps = depsOf(doc, patches);
+    deps.loadOutline = async () => data;
+    const result = await startLesson(
+      { id: "c1", course: "orbits", lesson: "D9", today: "2026-12-22" },
+      deps,
+    );
+    expect(result.sections.map((item) => item.label)).toEqual(["§5.2", "§5.3"]);
+    expect(result.missing).toEqual([]);
   });
 });

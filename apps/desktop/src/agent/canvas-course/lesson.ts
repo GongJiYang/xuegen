@@ -8,6 +8,7 @@ import { sameValue } from "../../shared/canvas-doc-types.js";
 import type { CanvasStartLessonResult } from "../../shared/canvas-course.js";
 import { sectionsForLesson } from "../../shared/lesson-sections.js";
 import { MATERIAL_WIDTH } from "../../shared/material.js";
+import { isBodySection } from "../../shared/section-body.js";
 import type { SubjectOutline, SubjectOutlineCourse } from "../../shared/subject-outline.js";
 import { materialOf } from "../canvas/nodes.js";
 import { COURSE_GROUP_GAP } from "./layout.js";
@@ -49,13 +50,16 @@ function matchSections(input: {
   const sections: CanvasLessonSection[] = [];
   const missing: string[] = [];
   for (const section of input.bookSections) {
+    if (!isBodySection(`${section.label} ${section.title}`)) continue;
     const old = input.previous?.sections.find((item) => item.label === section.label);
     if (old !== undefined && sectionExists(input.doc, old.material, old.section)) {
       sections.push(old);
       continue;
     }
     const number = labelNumber(section.label);
-    const matched = materialSections.find((item) => extractSectionNumber(item.title) === number);
+    const matched = materialSections.find(
+      (item) => isBodySection(item.title) && extractSectionNumber(item.title) === number,
+    );
     if (matched === undefined || input.material === null) {
       missing.push(section.label);
       continue;

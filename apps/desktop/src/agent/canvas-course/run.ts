@@ -46,6 +46,7 @@ export interface CourseCanvasDeps {
   removeCanvas(id: string): void;
   readConceptPage(path: string): string;
   findShelfFile(shelf: string): string | null;
+  readShelfPageOffset(shelf: string): number | undefined;
   newId(prefix: string): string;
 }
 
@@ -117,6 +118,10 @@ export function materialNodeOf(
   return null;
 }
 
+function bookPageOffset(course: CourseInfo, deps: CourseCanvasDeps): number | undefined {
+  return course.book === null ? undefined : deps.readShelfPageOffset(course.book);
+}
+
 function patchOf(result: ReturnType<typeof planNewCanvas>): CanvasPatch {
   return {
     ...(result.addNodes.length === 0 ? {} : { addNodes: result.addNodes }),
@@ -181,7 +186,7 @@ async function createCourseCanvas(
     }
     const material = materialId === null ? null : materialNodeOf(deps.readCanvas(created.id), course.book, deps);
     const sections = material?.sections?.sections ?? [];
-    const attached = attachMaterialSections(cards, materialId, sections);
+    const attached = attachMaterialSections(cards, materialId, sections, bookPageOffset(course, deps));
     const groups = attached === cards
       ? structureGroups
       : groupCourseCards(attached, input.structure, input.vault);
@@ -221,7 +226,12 @@ export async function fromCourse(
   }
   const material = materialNodeOf(existing.doc, course.book, deps);
   const sections = material?.sections?.sections ?? [];
-  const attached = attachMaterialSections(cards, material?.id ?? null, sections);
+  const attached = attachMaterialSections(
+    cards,
+    material?.id ?? null,
+    sections,
+    bookPageOffset(course, deps),
+  );
   const attachedGroups =
     attached === cards ? groups : groupCourseCards(attached, input.structure, input.vault);
   const plan = planSupplementCanvas({

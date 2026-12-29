@@ -99,6 +99,7 @@ export function courseCanvasDeps(
       const page = readShelfPage(vault, shelf);
       return page === null || page.file === "" ? null : page.file;
     },
+    readShelfPageOffset: (shelf) => readShelfPage(vault, shelf)?.pageOffset,
     newId: (prefix) => `${prefix}${randomUUID().replaceAll("-", "").slice(0, 8)}`,
   };
 }
