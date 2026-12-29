@@ -12,6 +12,8 @@ import type { ControlCardExtract, ControlCardProps, ControlLessonMenu } from "..
 import type { ControlCardGroup, ControlCardMark, ControlCardRow } from "../../core/board/control-card.js";
 import { strings } from "../../core/strings.js";
 import { routineStrings } from "../../core/board/routine-strings.js";
+import { studyRouteStrings } from "../../core/board/study-route.js";
+import { useStudyRouteView } from "./study-route.js";
 import { LessonMenuButton } from "./lesson-menu.js";
 import { publishTodayView, clearTodayView } from "./today-strip-store.js";
 import { InlineText } from "./inline-text.js";
@@ -130,10 +132,19 @@ function Row({
   extract: ControlCardProps["extract"];
 }) {
   const check = checkState(row);
+  const studyRoute = useStudyRouteView();
   const undo =
     row.action?.kind === "undoRead" ||
     row.action?.kind === "undoShelf" ||
     row.action?.kind === "routineUncheck";
+  const buttonText =
+    row.button !== null && row.action?.kind === "study" && studyRoute !== null
+      ? studyRoute.labelOf(row.action.slug, row.action.lesson, row.button)
+      : row.button;
+  const act = (): void => {
+    if (row.action?.kind === "study" && studyRoute?.study(row.action.slug, row.action.lesson) === true) return;
+    onAction(row);
+  };
   return (
     <>
       <li data-mark={row.mark} data-group={row.group}>
@@ -183,9 +194,9 @@ function Row({
               className="bear-cc-btn"
               disabled={busy}
               title={row.hint ?? undefined}
-              onClick={() => onAction(row)}
+              onClick={act}
             >
-              {row.button}
+              {buttonText}
             </button>
           )}
           {menu && row.group === "lesson" && (
@@ -253,7 +264,7 @@ export function ControlCard({
               <Fragment key={group}>
                 <li className="bear-cc-gh">
                   <b>{head.title}</b>
-                  <span>{head.note}</span>
+                  <span>{group === "lesson" ? studyRouteStrings.lessonGroupNote : head.note}</span>
                 </li>
                 {shown.map((row, index) => (
                   <Row

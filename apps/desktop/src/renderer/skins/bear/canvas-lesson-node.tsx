@@ -14,6 +14,11 @@ import { CardLinkBadge } from "./canvas-card-link.js";
 import { Markdown } from "./content.js";
 import { InlineText } from "./inline-text.js";
 import { plainMath } from "@shared/math-text.js";
+import {
+  LessonReviewBadge,
+  LessonReviewDoubt,
+  useLessonReview,
+} from "./canvas-lesson-review.js";
 
 export interface LessonNodeProps {
   canvasId: string;
@@ -59,7 +64,26 @@ function LessonNodeView({
   const teachOn = useCanvasPlugin("teach");
   const card = data.card;
   const total = meta.total;
+  const lessonHead =
+    meta.lessonId === null
+      ? null
+      : meta.lessonLabel !== null && meta.lessonLabel !== ""
+        ? `${meta.lessonId} · ${meta.lessonLabel}`
+        : meta.lessonId;
+  const headTitle = lessonHead ?? meta.sectionTitle;
+  const topicLabel = meta.lessonLabel ?? meta.sectionTitle;
+  const lessonNext = meta.lessonNextTarget !== null;
+  const showNext =
+    teachOn && meta.isNewest && (!meta.sectionDone || lessonNext) && !meta.lessonDone;
+  const showSectionDone =
+    meta.isNewest && meta.sectionDone && !meta.lessonDone && (!lessonNext || !teachOn);
   const summary = lessonFarSummary(data.summary, card.paragraphs);
+  const reviewUi = useLessonReview(canvasId, node.id, data.review, {
+    card,
+    ...(node.text === undefined ? {} : { text: node.text }),
+    summary: data.summary,
+    ...(data.review === undefined ? {} : { review: data.review }),
+  });
   const titleLines = farTitleLines ?? 3;
   const summaryLines = farSummaryLines ?? 3;
   return (
@@ -73,7 +97,18 @@ function LessonNodeView({
       head={
         <>
           <span className="bear-lesson-label">
-            {canvasStrings.teachCardHead(meta.sectionTitle, card.n, total)}
+            {meta.lessonNoBook && meta.lessonId !== null ? (
+              <>
+                <span className="bear-lesson-label-fixed">{meta.lessonId}</span>
+                <span className="bear-lesson-label-fixed">{" · "}</span>
+                <span className="bear-lesson-label-topic">{topicLabel}</span>
+                <span className="bear-lesson-label-fixed">
+                  {` · 第 ${card.n} / ${total} 张 · ${canvasStrings.teachNoBook}`}
+                </span>
+              </>
+            ) : (
+              canvasStrings.teachCardHead(headTitle, card.n, total)
+            )}
           </span>
           {link !== undefined && (
             <CardLinkBadge
@@ -120,19 +155,24 @@ function LessonNodeView({
           </div>
         )}
         <div className="bear-lesson-foot">
-          <button
-            type="button"
-            className="bear-link"
-            title={canvasStrings.teachOpenTitle(meta.pagesLabel)}
-            disabled={meta.materialFile === null}
-            onClick={() => {
-              if (meta.materialFile !== null) onOpen(meta.materialFile);
-            }}
-          >
-            {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
-          </button>
+          {meta.lessonNoBook ? (
+            <span className="bear-lesson-note">{canvasStrings.teachNoBookFoot}</span>
+          ) : (
+            <button
+              type="button"
+              className="bear-link"
+              title={canvasStrings.teachOpenTitle(meta.pagesLabel)}
+              disabled={meta.materialFile === null}
+              onClick={() => {
+                if (meta.materialFile !== null) onOpen(meta.materialFile);
+              }}
+            >
+              {canvasStrings.teachOpenOriginal(meta.pagesLabel, meta.materialKind)}
+            </button>
+          )}
+          {!far && <LessonReviewBadge canvasId={canvasId} nodeId={node.id} ui={reviewUi} />}
           <span className="bear-lesson-foot-gap" />
-          {teachOn && meta.isNewest && !meta.sectionDone && (
+          {showNext && (
             <button
               type="button"
               className="bear-btn bear-btn-primary"
@@ -149,10 +189,16 @@ function LessonNodeView({
               )}
             </button>
           )}
-          {meta.isNewest && meta.sectionDone && (
+          {meta.isNewest && meta.lessonDone && (
+            <span className="bear-lesson-done">
+              {canvasStrings.teachLessonDoneMissing(meta.lessonId ?? "", meta.lessonMissing)}
+            </span>
+          )}
+          {showSectionDone && (
             <span className="bear-lesson-done">{canvasStrings.teachSectionDone}</span>
           )}
         </div>
+        {!far && <LessonReviewDoubt canvasId={canvasId} nodeId={node.id} ui={reviewUi} />}
       </div>
     </NodeFrame>
   );
@@ -185,7 +231,19 @@ export function lessonNodePropsEqual(left: LessonNodeProps, right: LessonNodePro
     left.meta.total === right.meta.total &&
     left.meta.materialFile === right.meta.materialFile &&
     left.meta.pagesLabel === right.meta.pagesLabel &&
-    left.meta.materialKind === right.meta.materialKind
+    left.meta.materialKind === right.meta.materialKind &&
+    left.meta.lessonKey === right.meta.lessonKey &&
+    left.meta.lessonId === right.meta.lessonId &&
+    left.meta.lessonLabel === right.meta.lessonLabel &&
+    left.meta.lessonLast === right.meta.lessonLast &&
+    left.meta.lessonDone === right.meta.lessonDone &&
+    left.meta.lessonNoBook === right.meta.lessonNoBook &&
+    left.meta.lessonMissing.join("\u0000") === right.meta.lessonMissing.join("\u0000") &&
+    ((left.meta.lessonNextTarget === null && right.meta.lessonNextTarget === null) ||
+      (left.meta.lessonNextTarget !== null &&
+        right.meta.lessonNextTarget !== null &&
+        left.meta.lessonNextTarget.material === right.meta.lessonNextTarget.material &&
+        left.meta.lessonNextTarget.section === right.meta.lessonNextTarget.section))
   );
 }
 

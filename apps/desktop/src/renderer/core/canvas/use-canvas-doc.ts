@@ -6,13 +6,13 @@ import { useVaultReload } from "../board/reload-registry.js";
 import { realNowIso } from "../today.js";
 import { isMissingCanvasError, reasonOf } from "./doc-error.js";
 import {
-  TEXT_PATCH_DELAY_MS,
+  applyPendingPatches,
   classifyPatch,
   enqueuePatch,
   prependPatch,
   replayPatches,
-  type QueuedPatch,
 } from "./patch-queue.js";
+import { armSession, type Session } from "./canvas-doc-session.js";
 
 export type CanvasDocStatus = "idle" | "loading" | "ready" | "missing" | "error";
 
@@ -23,48 +23,7 @@ export interface CanvasDocStore {
   apply(patch: CanvasPatch): void;
   retry(): void;
   flush(): void;
-  reload(): void;
-}
-
-interface Session {
-  id: string;
-  ticket: number;
-  waiting: QueuedPatch[];
-  inFlight: QueuedPatch | null;
-  timer: ReturnType<typeof setTimeout> | null;
-  forceAll: boolean;
-  forceHead: boolean;
-  failed: boolean;
-  reloadPending: boolean;
-  reloadPendingForce: boolean;
-  skipOwnReload: boolean;
-  lastChangeAt: number;
-}
-
-function clearTimer(session: Session): void {
-  if (session.timer === null) return;
-  clearTimeout(session.timer);
-  session.timer = null;
-}
-
-function armSession(session: Session, pump: (session: Session) => void, immediate: boolean): void {
-  clearTimer(session);
-  if (session.inFlight !== null || session.waiting.length === 0) return;
-  const head = session.waiting[0];
-  if (head === undefined) return;
-  const bypass = immediate || session.forceAll || session.forceHead;
-  if (head.kind === "text" && !bypass) {
-    const wait = TEXT_PATCH_DELAY_MS - (Date.now() - session.lastChangeAt);
-    if (wait > 0) {
-      session.timer = setTimeout(() => {
-        session.timer = null;
-        pump(session);
-      }, wait);
-      return;
-    }
-  }
-  session.forceHead = false;
-  pump(session);
+  reload(): Promise<CanvasDoc | null>;
 }
 
 export function useCanvasDoc(id: string | null): CanvasDocStore {
@@ -75,38 +34,73 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const docRef = useRef<CanvasDoc | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const ticketRef = useRef(0);
+  const pumpRef = useRef<(session: Session) => void>(() => undefined);
+  const reloadRef = useRef<(session: Session, force: boolean) => Promise<CanvasDoc | null>>(() => Promise.resolve(null));
 
-  const reloadDoc = useCallback((session: Session, force = false): void => {
+  const reloadDoc = useCallback((session: Session, force = false): Promise<CanvasDoc | null> => {
     const ticket = session.ticket;
-    void client
+    session.readSeq += 1;
+    const readSeq = session.readSeq;
+    const savedSeq = session.savedSeq;
+    return client
       .data({ kind: "canvas.read", id: session.id })
       .then((result) => {
-        if (ticket !== ticketRef.current || sessionRef.current !== session) return;
+        if (ticket !== ticketRef.current || sessionRef.current !== session) return null;
+        if (readSeq !== session.readSeq) return null;
         if (session.inFlight !== null || session.waiting.length > 0) {
           session.reloadPending = true;
           if (force) session.reloadPendingForce = true;
-          return;
+          return null;
         }
+        if (savedSeq !== session.savedSeq) return reloadRef.current(session, force);
+        const current = docRef.current;
         if (!result.ok) {
-          if (isMissingCanvasError(result.error)) {
+          if (current === null) {
+            if (isMissingCanvasError(result.error)) {
+              docRef.current = null;
+              setDoc(null);
+              setStatus("missing");
+            } else {
+              setStatus("error");
+            }
+          } else if (isMissingCanvasError(result.error)) {
             docRef.current = null;
             setDoc(null);
             setStatus("missing");
           }
           setError(result.error);
-          return;
+          return null;
         }
-        const current = docRef.current;
-        if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return;
-        const nextDoc = current === null ? result.data : reuseNodes(current, result.data);
+        if (!force && current !== null && result.data.xuegen.updated === current.xuegen.updated) return current;
+        let nextDoc: CanvasDoc;
+        let problem: string | null = null;
+        if (current === null) {
+          const applied = applyPendingPatches(result.data, session.pending, realNowIso());
+          session.pending = [];
+          nextDoc = applied.doc;
+          problem = applied.problem;
+          for (const entry of applied.accepted) {
+            session.lastChangeAt = Date.now();
+            session.waiting = enqueuePatch(session.waiting, entry.patch);
+            if (session.failed || entry.kind !== "text") session.forceHead = true;
+            session.failed = false;
+          }
+        } else {
+          nextDoc = reuseNodes(current, result.data);
+        }
         docRef.current = nextDoc;
         setDoc(nextDoc);
         setStatus("ready");
-        setError(null);
+        setError(problem);
+        if (session.waiting.length > 0) armSession(session, pumpRef.current, true);
+        return nextDoc;
       })
       .catch((reason: unknown) => {
-        if (ticket !== ticketRef.current || sessionRef.current !== session) return;
+        if (ticket !== ticketRef.current || sessionRef.current !== session) return null;
+        if (readSeq !== session.readSeq) return null;
+        if (docRef.current === null) setStatus("error");
         setError(reasonOf(reason));
+        return null;
       });
   }, []);
 
@@ -132,6 +126,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
           return;
         }
         session.failed = false;
+        session.savedSeq += 1;
         const remaining = session.waiting.map((entry) => entry.patch);
         const currentDoc = docRef.current;
         const serverDoc = currentDoc === null ? result.data.doc : reuseNodes(currentDoc, result.data.doc);
@@ -166,6 +161,11 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     [reloadDoc],
   );
 
+  useEffect(() => {
+    pumpRef.current = pump;
+    reloadRef.current = reloadDoc;
+  }, [pump, reloadDoc]);
+
   const flushSession = useCallback(
     (session: Session): void => {
       session.forceAll = true;
@@ -177,8 +177,12 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
   const apply = useCallback(
     (patch: CanvasPatch): void => {
       const session = sessionRef.current;
+      if (session === null) return;
       const current = docRef.current;
-      if (session === null || current === null) return;
+      if (current === null) {
+        session.pending.push(patch);
+        return;
+      }
       const result = applyCanvasPatch(current, patch, realNowIso());
       if (!result.ok) {
         setError(result.reason);
@@ -217,16 +221,16 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
     flushSession(session);
   }, [flushSession]);
 
-  const reload = useCallback((): void => {
+  const reload = useCallback((): Promise<CanvasDoc | null> => {
     const session = sessionRef.current;
-    if (session === null) return;
+    if (session === null) return Promise.resolve(null);
     session.skipOwnReload = false;
     if (session.inFlight !== null || session.waiting.length > 0) {
       session.reloadPending = true;
       session.reloadPendingForce = true;
-      return;
+      return Promise.resolve(docRef.current);
     }
-    reloadDoc(session, true);
+    return reloadDoc(session, true);
   }, [reloadDoc]);
 
   useEffect(() => {
@@ -249,6 +253,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       id,
       ticket,
       waiting: [],
+      pending: [],
       inFlight: null,
       timer: null,
       forceAll: false,
@@ -258,27 +263,11 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
       reloadPendingForce: false,
       skipOwnReload: false,
       lastChangeAt: 0,
+      readSeq: 0,
+      savedSeq: 0,
     };
     sessionRef.current = session;
-    void client
-      .data({ kind: "canvas.read", id })
-      .then((result) => {
-        if (ticket !== ticketRef.current) return;
-        if (!result.ok) {
-          setStatus(isMissingCanvasError(result.error) ? "missing" : "error");
-          setError(result.error);
-          return;
-        }
-        docRef.current = result.data;
-        setDoc(result.data);
-        setStatus("ready");
-        setError(null);
-      })
-      .catch((reason: unknown) => {
-        if (ticket !== ticketRef.current) return;
-        setStatus("error");
-        setError(reasonOf(reason));
-      });
+    void reloadDoc(session, true);
     return () => {
       ticketRef.current += 1;
       const current = sessionRef.current;
@@ -287,7 +276,7 @@ export function useCanvasDoc(id: string | null): CanvasDocStore {
         sessionRef.current = null;
       }
     };
-  }, [id, attempt, flushSession]);
+  }, [id, attempt, flushSession, reloadDoc]);
 
   const onVaultReload = useCallback((scope?: "canvas"): void => {
     const session = sessionRef.current;

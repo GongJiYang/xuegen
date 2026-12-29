@@ -8,7 +8,7 @@ import { canvasStrings } from "../../core/canvas/strings.js";
 import { conceptStrings } from "../../core/canvas/concept-strings.js";
 import { lessonCardOf } from "../../core/canvas/teach-view.js";
 import type { CanvasDocStore } from "../../core/canvas/use-canvas-doc.js";
-import { teachStateFrom, type TeachSectionState, type TeachState } from "@shared/canvas-teach.js";
+import { isLessonTarget, teachStateFrom, type TeachSectionState, type TeachState } from "@shared/canvas-teach.js";
 
 function sizeExtra(
   action: CanvasAction,
@@ -19,6 +19,24 @@ function sizeExtra(
   }
   const size = sizes.get(action.id);
   return size === undefined ? {} : { size: { w: size.w, h: size.h } };
+}
+
+function mergeTeachCard(
+  current: TeachSectionState,
+  previous: TeachSectionState | undefined,
+  id: string,
+): TeachSectionState {
+  const cards = [...current.cards];
+  if (!cards.includes(id)) {
+    const position = previous?.cards.indexOf(id) ?? -1;
+    const at = position < 0 ? cards.length : Math.min(position, cards.length);
+    cards.splice(at, 0, id);
+  }
+  return {
+    ...current,
+    cards,
+    status: cards.length > 0 && cards.length >= current.plan.length ? "done" : "teaching",
+  };
 }
 
 export function useCanvasPageActions({
@@ -102,6 +120,52 @@ export function useCanvasPageActions({
       const current = docRef.current;
       const node = current.nodes.find((item) => item.id === id);
       const lesson = node === undefined ? null : lessonCardOf(node);
+      if (node !== undefined && lesson !== null && isLessonTarget(lesson.source.material, lesson.source.section, lesson.source.section)) {
+        const key = lesson.source.section;
+        const entry = current.xuegen.lessons?.[key];
+        if (entry !== undefined) {
+          const previousTeach = entry.teach;
+          let nextTeach: TeachSectionState | undefined;
+          let changed = false;
+          if (previousTeach !== undefined) {
+            const rest: TeachSectionState = { ...previousTeach };
+            delete rest.ready;
+            const cards = previousTeach.cards.filter((cardId) => cardId !== id);
+            nextTeach = {
+              ...rest,
+              status: cards.length > 0 && cards.length >= previousTeach.plan.length ? "done" : "teaching",
+              cards,
+            };
+            changed = JSON.stringify(previousTeach) !== JSON.stringify(nextTeach);
+          }
+          const removePatch = {
+            removeNodes: [id],
+            ...(changed && nextTeach !== undefined
+              ? { lessons: { [key]: { ...entry, teach: nextTeach } } }
+              : {}),
+          };
+          const restore = restorePatch(current, id);
+          applyRef.current(removePatch);
+          showToast(canvasStrings.deletedNode, () => {
+            const latestEntry = docRef.current.xuegen.lessons?.[key];
+            const latestTeach = latestEntry?.teach ?? previousTeach;
+            const nextEntry =
+              latestEntry === undefined || latestTeach === undefined
+                ? undefined
+                : { ...latestEntry, teach: mergeTeachCard(latestTeach, previousTeach, id) };
+            applyRef.current({
+              ...restore,
+              ...(nextEntry === undefined
+                ? changed && previousTeach !== undefined && entry !== undefined
+                  ? { lessons: { [key]: { ...entry, teach: previousTeach } } }
+                  : {}
+                : { lessons: { [key]: nextEntry } }),
+            });
+            clearToast();
+          });
+          return;
+        }
+      }
       const material =
         lesson === null
           ? undefined
@@ -129,9 +193,25 @@ export function useCanvasPageActions({
         const restore = restorePatch(current, id);
         applyRef.current(removePatch);
         showToast(canvasStrings.deletedNode, () => {
+          const latestMaterial = docRef.current.nodes.find((item) => item.id === material.id);
+          const latestTeach =
+            latestMaterial === undefined
+              ? previousTeach
+              : teachStateFrom(latestMaterial.xuegen.teach);
+          const latestState = latestTeach[lesson.source.section];
+          const nextState =
+            latestState === undefined
+              ? state === undefined
+                ? undefined
+                : mergeTeachCard(state, state, id)
+              : mergeTeachCard(latestState, state, id);
+          const nextTeach =
+            nextState === undefined ? latestTeach : { ...latestTeach, [lesson.source.section]: nextState };
           applyRef.current({
             ...restore,
-            ...(changed ? { setNodes: [{ id: material.id, xuegen: { teach: previousTeach } }] } : {}),
+            ...(changed || latestMaterial !== undefined
+              ? { setNodes: [{ id: material.id, xuegen: { teach: nextTeach } }] }
+              : {}),
           });
           clearToast();
         });

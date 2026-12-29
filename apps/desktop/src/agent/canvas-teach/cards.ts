@@ -1,19 +1,19 @@
 import type { CanvasDoc, CanvasDocEdge, CanvasDocNode } from "../../shared/canvas-doc.js";
+import { isLessonKey } from "../../shared/canvas-doc-types.js";
 import type { PlacementRect } from "../../shared/canvas-placement.js";
 import type {
   TeachCard,
-  TeachPlanItem,
   TeachSectionState,
   TeachState,
 } from "../../shared/canvas-teach.js";
-import { buildTeachCardNode } from "../../shared/canvas-teach.js";
-import { sectionReleaseTone } from "../../shared/canvas-tone.js";
-import { placeTeachCard, type TeachCardRect } from "../../shared/canvas-teach-placement.js";
+import { buildTeachCardNode, isLessonTarget, LESSON_TARGET } from "../../shared/canvas-teach.js";
+import { placeTeachCard, firstLessonCardPoint, type TeachCardRect } from "../../shared/canvas-teach-placement.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
 import { answerRectsFor, isRecord, rectOf, uniqueId } from "../canvas/nodes.js";
 import type { CanvasTeachDeps } from "./deps.js";
 import { cardPageRange } from "../canvas/read-section.js";
 import { linkedCardsFor, linkedNotesFor, type LinkedCardText } from "../canvas/linked.js";
+import { progressPatch, targetTone, type TeachTarget } from "./target.js";
 import type { PriorCardSummary } from "./prompt.js";
 
 function sectionCardRects(doc: CanvasDoc, state: TeachSectionState): TeachCardRect[] {
@@ -86,48 +86,135 @@ export function linkedCardsFrom(doc: CanvasDoc, state: TeachSectionState): Linke
 export function cardRange(
   material: MaterialXuegen,
   section: MaterialSection,
-  item: TeachPlanItem,
+  item: { from?: number; to?: number },
 ): { from?: number; to?: number } | undefined {
   return cardPageRange(material, section, item);
 }
 
+function lessonOnCard(
+  doc: CanvasDoc,
+  materialNode: CanvasDocNode,
+  section: MaterialSection,
+  lesson: string | undefined,
+): string | undefined {
+  if (lesson === undefined || !isLessonKey(lesson)) return undefined;
+  const entry = doc.xuegen.lessons?.[lesson];
+  if (entry === undefined) return undefined;
+  const inside = entry.sections.some(
+    (item) => item.material === materialNode.id && item.section === section.id,
+  );
+  return inside ? lesson : undefined;
+}
+
 export interface ReleaseInput {
   canvasId: string;
-  doc: CanvasDoc;
-  materialNode: CanvasDocNode;
-  section: MaterialSection;
-  teach: TeachState;
+  target: TeachTarget;
   state: TeachSectionState;
   card: TeachCard;
   summary: string;
+  lesson?: string | undefined;
   deps: CanvasTeachDeps;
 }
 
-export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolean } {
-  const { doc, materialNode, section, teach, state, deps } = input;
+function lessonCardRects(doc: CanvasDoc, key: string, state: TeachSectionState): PlacementRect[] {
+  const ids = new Set<string>(state.cards);
+  for (const node of doc.nodes) {
+    if (node.xuegen.kind !== "card") continue;
+    const source = node.xuegen.source;
+    if (!isRecord(source)) continue;
+    if (typeof source.material !== "string" || typeof source.section !== "string") continue;
+    if (isLessonTarget(source.material, source.section, key)) ids.add(node.id);
+  }
+  return doc.nodes.filter((node) => ids.has(node.id)).map(rectOf);
+}
+
+function previousCardOf(doc: CanvasDoc, state: TeachSectionState): CanvasDocNode | undefined {
   const previousId = state.cards[state.cards.length - 1];
-  const previousNode =
-    previousId === undefined
-      ? undefined
-      : doc.nodes.find((node) => node.id === previousId && node.xuegen.kind === "card");
-  const placement = placeTeachCard({
+  return previousId === undefined
+    ? undefined
+    : doc.nodes.find((node) => node.id === previousId && node.xuegen.kind === "card");
+}
+
+function placeForRelease(input: ReleaseInput, previousNode: CanvasDocNode | undefined): { x: number; y: number; height: number } {
+  const { target, state } = input;
+  const doc = target.doc;
+  const sectionCards = sectionCardRects(doc, state);
+  const obstacles = doc.nodes.map(rectOf);
+  if (target.kind === "lesson") {
+    return placeTeachCard({
+      start: firstLessonCardPoint(obstacles),
+      previous: previousNode === undefined ? null : rectOf(previousNode),
+      sectionHasCards: state.cards.length > 0,
+      materialCards: lessonCardRects(doc, target.lessonKey, state),
+      obstacles,
+      sectionCards,
+      answerCards: answerRectsFor(doc, LESSON_TARGET, target.lessonKey),
+      materialAnswerCards: answerRectsFor(doc, LESSON_TARGET, target.lessonKey),
+      card: input.card,
+    });
+  }
+  return placeTeachCard({
     material: {
-      x: materialNode.x,
-      y: materialNode.y,
-      width: materialNode.width,
-      height: materialNode.height,
+      x: target.materialNode.x,
+      y: target.materialNode.y,
+      width: target.materialNode.width,
+      height: target.materialNode.height,
     },
     previous: previousNode === undefined ? null : rectOf(previousNode),
     sectionHasCards: state.cards.length > 0,
-    materialCards: materialCardRects(doc, materialNode.id, teach),
-    obstacles: doc.nodes.map(rectOf),
-    sectionCards: sectionCardRects(doc, state),
-    answerCards: answerRectsFor(doc, materialNode.id, section.id),
-    materialAnswerCards: answerRectsFor(doc, materialNode.id),
+    materialCards: materialCardRects(doc, target.materialNode.id, target.teach),
+    obstacles,
+    sectionCards,
+    answerCards: answerRectsFor(doc, target.materialNode.id, target.section.id),
+    materialAnswerCards: answerRectsFor(doc, target.materialNode.id),
     card: input.card,
   });
-  const nodeId = uniqueId(deps, doc, "c");
+}
+
+function sourceAndLesson(
+  input: ReleaseInput,
+  target: TeachTarget,
+): { source: { material: string; section: string; title: string }; lesson: string | undefined } {
+  if (target.kind === "lesson") {
+    return {
+      source: { material: LESSON_TARGET, section: target.lessonKey, title: target.topic },
+      lesson: target.lessonKey,
+    };
+  }
+  return {
+    source: {
+      material: target.materialNode.id,
+      section: target.section.id,
+      title: target.section.title,
+    },
+    lesson: lessonOnCard(target.doc, target.materialNode, target.section, input.lesson),
+  };
+}
+
+function edgeFor(
+  doc: CanvasDoc,
+  target: TeachTarget,
+  previousNode: CanvasDocNode | undefined,
+  nodeId: string,
+  deps: CanvasTeachDeps,
+): CanvasDocEdge | null {
+  const fromNode = previousNode?.id ?? (target.kind === "material" ? target.materialNode.id : null);
+  if (fromNode === null) return null;
+  return {
+    id: uniqueId(deps, doc, "e"),
+    fromNode,
+    toNode: nodeId,
+    xuegen: { by: "flow" },
+  };
+}
+
+export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolean } {
+  const { target, state, deps } = input;
+  const previousNode = previousCardOf(target.doc, state);
+  const placement = placeForRelease(input, previousNode);
+  const nodeId = uniqueId(deps, target.doc, "c");
   const at = deps.now();
+  const { source, lesson } = sourceAndLesson(input, target);
   const node = buildTeachCardNode({
     id: nodeId,
     x: placement.x,
@@ -135,30 +222,25 @@ export function releaseCard(input: ReleaseInput): { nodeId: string; done: boolea
     height: placement.height,
     card: input.card,
     summary: input.summary,
-    source: { material: materialNode.id, section: section.id, title: section.title },
+    source,
     at,
+    lesson,
   });
-  const edge: CanvasDocEdge = {
-    id: uniqueId(deps, doc, "e"),
-    fromNode: previousNode === undefined ? materialNode.id : previousNode.id,
-    toNode: nodeId,
-    xuegen: { by: "flow" },
-  };
+  const edge = edgeFor(target.doc, target, previousNode, nodeId, deps);
   const cards = [...state.cards, nodeId];
   const done = cards.length >= state.plan.length;
-  const nextSection: TeachSectionState = {
+  const nextState: TeachSectionState = {
     status: done ? "done" : "teaching",
     plan: state.plan,
     cards,
-    tone: state.tone ?? sectionReleaseTone(teach, section.id),
+    tone: state.tone ?? targetTone(target),
   };
-  const nextTeach: TeachState = { ...teach, [section.id]: nextSection };
   deps.patchDoc(
     input.canvasId,
     {
       addNodes: [node],
-      addEdges: [edge],
-      setNodes: [{ id: materialNode.id, xuegen: { teach: nextTeach } }],
+      ...(edge === null ? {} : { addEdges: [edge] }),
+      ...progressPatch(target, nextState),
     },
     at,
   );

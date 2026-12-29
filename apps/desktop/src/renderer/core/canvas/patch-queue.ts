@@ -77,3 +77,30 @@ export function replayPatches(doc: CanvasDoc, patches: readonly CanvasPatch[], n
   }
   return current;
 }
+
+export interface PendingPatchesResult {
+  doc: CanvasDoc;
+  accepted: QueuedPatch[];
+  problem: string | null;
+}
+
+export function applyPendingPatches(
+  doc: CanvasDoc,
+  patches: readonly CanvasPatch[],
+  now: string,
+): PendingPatchesResult {
+  let current = doc;
+  const accepted: QueuedPatch[] = [];
+  let problem: string | null = null;
+  for (const patch of patches) {
+    const result = applyCanvasPatch(current, patch, now);
+    if (!result.ok) {
+      problem = result.reason;
+      continue;
+    }
+    if (!result.changed) continue;
+    current = result.doc;
+    accepted.push({ patch, kind: classifyPatch(patch) });
+  }
+  return { doc: current, accepted, problem };
+}

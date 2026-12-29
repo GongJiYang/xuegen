@@ -7,12 +7,14 @@ import {
   emptyRest,
   type CanvasDoc,
   type CanvasDocNode,
+  type CanvasLessonEntry,
   type CanvasListItem,
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
 import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
 import type { SubjectOutline, SubjectOutlineCourse, SubjectOutlineLesson } from "@shared/subject-outline.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
+import { resetTeachStore } from "../../core/canvas/teach-store.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
 import { pluginsStrings } from "../../core/canvas/plugins-strings.js";
 import { setTodayOverride } from "../../core/today.js";
@@ -186,6 +188,7 @@ function setupMath(): void {
 
 beforeEach(() => {
   setTodayOverride(TODAY);
+  resetTeachStore();
   docs = new Map();
   patchCalls = [];
   failRead = false;
@@ -215,6 +218,35 @@ beforeEach(() => {
       docs.set(id, result.doc);
       return Promise.resolve({ ok: true, data: { doc: result.doc, changed: result.changed } });
     }
+    if (kind === "canvas.startLesson") {
+      const id = request.id as string;
+      const current = docs.get(id);
+      if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+      const course = request.course as string;
+      const lesson = request.lesson as string;
+      const key = `${course}/${lesson}`;
+      const existing = current.xuegen.lessons?.[key];
+      const entry: CanvasLessonEntry = existing ?? {
+        course,
+        lesson,
+        topic: `${lesson} 主题`,
+        sections: [],
+        missing: [],
+        at: NOW,
+      };
+      docs.set(id, {
+        ...current,
+        xuegen: {
+          ...current.xuegen,
+          learning: key,
+          lessons: { ...(current.xuegen.lessons ?? {}), [key]: entry },
+        },
+      });
+      return Promise.resolve({
+        ok: true,
+        data: { course, lesson, topic: entry.topic, sections: entry.sections, missing: entry.missing },
+      });
+    }
     if (kind === "subject.outline") {
       if (failRead) return Promise.resolve({ ok: false, code: "script-failed", error: "课程页读不到" });
       if (deferredOutline !== null) return deferredOutline.promise;
@@ -234,6 +266,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetTeachStore();
   vi.restoreAllMocks();
   setTodayOverride(null);
   window.localStorage.clear();
@@ -374,8 +407,19 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     expect(updated.textContent).toContain("D9");
     expect(updated.textContent).toContain("· 排在 12-25");
     await userEvent.click(within(updated).getByRole("button", { name: courseLineStrings.studyLesson }));
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
-    expect(onStudyCourse).toHaveBeenCalledWith("math", "D9");
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.some((call: unknown[]) => {
+        const request = call[0] as { kind: string; course?: string; lesson?: string };
+        return request.kind === "canvas.startLesson" && request.course === "math" && request.lesson === "D9";
+      })).toBe(true),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(clientMock.send.mock.calls.some((call: unknown[]) => {
+        const request = call[0] as { type: string; materialId?: string; sectionId?: string; lesson?: string };
+        return request.type === "canvas-teach" && request.materialId === "@lesson" && request.sectionId === "math/D9" && request.lesson === "math/D9";
+      })).toBe(true),
+    );
   });
 
   it("连点两下只调一次；agentReady 为假时不能点", async () => {
@@ -386,9 +430,13 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     const study = within(group).getByRole("button", { name: courseLineStrings.studyLesson });
     fireEvent.click(study);
     fireEvent.click(study);
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
-    expect(onStudyCourse).toHaveBeenCalledWith("math", "D10");
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.filter((call: unknown[]) => (call[0] as { kind: string }).kind === "canvas.startLesson")).toHaveLength(1),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
+    expect(clientMock.send.mock.calls.filter((call: unknown[]) => (call[0] as { type: string }).type === "canvas-teach")).toHaveLength(1);
     first.unmount();
+    resetTeachStore();
     const notReady = vi.fn();
     renderPage({ onStudyCourse: notReady, agentReady: false });
     const groupAgain = await screen.findByRole("group", { name: courseLineStrings.label });
@@ -430,8 +478,13 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
     await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson }));
-    expect(onStudyCourse).toHaveBeenCalledTimes(1);
-    expect(onStudyCourse).toHaveBeenCalledWith("first", "A1");
+    await waitFor(() =>
+      expect(clientMock.data.mock.calls.some((call: unknown[]) => {
+        const request = call[0] as { kind: string; course?: string; lesson?: string };
+        return request.kind === "canvas.startLesson" && request.course === "first" && request.lesson === "A1";
+      })).toBe(true),
+    );
+    expect(onStudyCourse).not.toHaveBeenCalled();
   });
 
   it("选学过的只显示学过了，没有学这节；全学完写这门课学完了；没有课整行不出现；取数失败能再试一次", async () => {
@@ -553,5 +606,146 @@ describe("CanvasCourseLine 换一节和学这节", () => {
     const group = await screen.findByRole("group", { name: courseLineStrings.label });
     expect(group.querySelector(".katex")).not.toBeNull();
     expect(group.textContent).not.toContain("$");
+  });
+});
+
+describe("CanvasCourseLine 在学和旧的上课", () => {
+  function entry(course: string, lesson: string): CanvasLessonEntry {
+    return {
+      course,
+      lesson,
+      topic: `${lesson} 主题`,
+      sections: [],
+      missing: [],
+      at: NOW,
+    };
+  }
+
+  function docWith(
+    learning: string | undefined,
+    lessons: Record<string, CanvasLessonEntry>,
+  ): CanvasDoc {
+    const doc = makeDoc("subject-a", true);
+    return {
+      ...doc,
+      xuegen: {
+        ...doc.xuegen,
+        ...(learning === undefined ? {} : { learning }),
+        lessons,
+      },
+    };
+  }
+
+  it("画布文档里的 learning 写「在学」，右边只有换一节；菜单里在学和 lessons 里的课次是 ◐，日期照旧", async () => {
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9"), "math/D10": entry("math", "D10") }));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain(courseLineStrings.learning);
+    expect(group.textContent).toContain("D9");
+    expect(group.textContent).toContain("D9 主题");
+    expect(group.querySelector(".bear-course-line-date")).toBeNull();
+    expect(within(group).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
+    expect(within(group).getByRole("button", { name: courseLineStrings.switchLesson })).toBeTruthy();
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    const d9 = within(menu).getByRole("button", { name: /D9/ });
+    const d10 = within(menu).getByRole("button", { name: /D10/ });
+    expect(d9.querySelector(".bear-course-menu-mark")?.textContent).toBe("◐");
+    expect(d9.querySelector(".bear-course-menu-date")?.textContent).toBe("12-25");
+    expect(d10.querySelector(".bear-course-menu-mark")?.textContent).toBe("◐");
+    expect(d10.querySelector(".bear-course-menu-date")?.textContent).toBe(courseLineStrings.today);
+  });
+
+  it("换一节选别的写下一节和学这节，选回在学的那节写回在学", async () => {
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu).getByRole("button", { name: /D10/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    expect(lineGroup().textContent).toContain(courseLineStrings.next);
+    expect(lineGroup().textContent).toContain("D10");
+    expect(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const again = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(again).getByRole("button", { name: /D9/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    expect(lineGroup().textContent).toContain(courseLineStrings.learning);
+    expect(lineGroup().textContent).not.toContain(courseLineStrings.next);
+    expect(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
+  });
+
+  it("在学的那节在课程页打了勾就不再写在学", async () => {
+    outline = {
+      subject: { id: "subject-a", title: "离散数学" },
+      courses: [
+        outlineCourse("math", "离散数学", [
+          outlineLesson("D9", "2026-12-25", { done: true }),
+          outlineLesson("D10", TODAY),
+        ]),
+      ],
+      concepts: [],
+    };
+    const current = todayLesson("D10", TODAY);
+    todayData = [
+      todayCourse("math", "离散数学", {
+        todayLesson: current,
+        nextLesson: current,
+        defaultLesson: current,
+        doneLessons: ["D9"],
+      }),
+    ];
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).not.toContain(courseLineStrings.learning);
+    expect(group.textContent).toContain(courseLineStrings.next);
+    expect(group.textContent).toContain("D10");
+  });
+
+  it("今天开过的旧上课是 D9 时顶上默认 D9，learning 的课优先", async () => {
+    const outlineWithTwo = {
+      subject: { id: "subject-a", title: "离散数学" },
+      courses: [
+        outlineCourse("first", "第一门", [outlineLesson("A1", "2026-12-30")]),
+        outlineCourse("math", "离散数学", [
+          outlineLesson("D8", "2026-12-20"),
+          outlineLesson("D9", "2026-12-25"),
+        ]),
+      ],
+      concepts: [],
+    };
+    outline = outlineWithTwo;
+    todayData = [
+      todayCourse("first", "第一门", {
+        todayLesson: todayLesson("A1", "2026-12-30"),
+        nextLesson: todayLesson("A1", "2026-12-30"),
+        defaultLesson: todayLesson("A1", "2026-12-30"),
+      }),
+      todayCourse("math", "离散数学", {
+        nextLesson: todayLesson("D8", "2026-12-20"),
+        defaultLesson: todayLesson("D8", "2026-12-20"),
+      }),
+    ];
+    docs.set("a", docWith(undefined, {}));
+    const opened = renderPage({
+      courseFiles: { math: "today-d9" },
+      courseLessonSessions: { math: { day: TODAY, lessons: { D9: "today-d9" } } },
+    });
+    let group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("D9"));
+    expect(group.textContent).toContain("排在 12-25");
+    expect(group.textContent).toContain(courseLineStrings.studyLesson);
+    opened.unmount();
+
+    docs.set("a", docWith("math/D9", { "math/D9": entry("math", "D9") }));
+    renderPage({
+      courseFiles: { math: "today-d10" },
+      courseLessonSessions: { math: { day: TODAY, lessons: { D10: "today-d10" } } },
+    });
+    group = await screen.findByRole("group", { name: courseLineStrings.label });
+    expect(group.textContent).toContain(courseLineStrings.learning);
+    expect(group.textContent).toContain("D9");
   });
 });

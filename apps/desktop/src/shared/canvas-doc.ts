@@ -6,7 +6,6 @@ import {
   CANVAS_NODE_KINDS,
   CANVAS_NODE_TYPES,
   CANVAS_TOP_KEYS,
-  CANVAS_XUEGEN_KEYS,
   emptyRest,
   isCanvasColor,
   isFiniteNumber,
@@ -17,13 +16,13 @@ import {
   type CanvasDocEdge,
   type CanvasDocNode,
   type CanvasDocRest,
-  type CanvasDocXuegen,
   type CanvasEdgeBy,
   type CanvasEdgeXuegen,
   type CanvasNodeKind,
   type CanvasNodeType,
   type CanvasNodeXuegen,
 } from "./canvas-doc-types.js";
+import { parseXuegen, xuegenRecord } from "./canvas-doc-xuegen.js";
 
 export type {
   CanvasDoc,
@@ -34,6 +33,9 @@ export type {
   CanvasEdgeBy,
   CanvasEdgePatch,
   CanvasEdgeXuegen,
+  CanvasLessonEntry,
+  CanvasLessonSection,
+  CanvasLearningRef,
   CanvasListItem,
   CanvasNodeKind,
   CanvasNodePatch,
@@ -47,6 +49,7 @@ export type {
 } from "./canvas-doc-types.js";
 export {
   CANVAS_EDGE_LIMIT,
+  CANVAS_LESSON_LIMIT,
   CANVAS_NODE_LIMIT,
   CANVAS_PATCH_KEYS,
   CANVAS_TEXT_LIMIT,
@@ -86,32 +89,7 @@ export function parseCanvasDoc(text: string): { ok: true; doc: CanvasDoc } | { o
     if (!CANVAS_TOP_KEYS.includes(key)) rest.top[key] = value;
   }
   const rawXuegen = isRecord(raw.xuegen) ? raw.xuegen : {};
-  const xuegen: CanvasDocXuegen = {
-    version: 1,
-    title: typeof rawXuegen.title === "string" ? rawXuegen.title : "",
-    subject: typeof rawXuegen.subject === "string" ? rawXuegen.subject : null,
-    created: typeof rawXuegen.created === "string" ? rawXuegen.created : "",
-    updated: typeof rawXuegen.updated === "string" ? rawXuegen.updated : "",
-  };
-  if (
-    Array.isArray(rawXuegen.placed) &&
-    rawXuegen.placed.every((item) => typeof item === "string" && item.length > 0)
-  ) {
-    xuegen.placed = rawXuegen.placed as string[];
-  }
-  if (
-    isRecord(rawXuegen.plugins) &&
-    Object.values(rawXuegen.plugins).every((item) => typeof item === "boolean")
-  ) {
-    xuegen.plugins = rawXuegen.plugins as Record<string, boolean>;
-  }
-  if (rawXuegen.home === true) xuegen.home = true;
-  for (const [key, value] of Object.entries(rawXuegen)) {
-    if (!CANVAS_XUEGEN_KEYS.includes(key)) rest.xuegen[key] = value;
-    else if (key === "placed" && xuegen.placed === undefined) rest.xuegen[key] = value;
-    else if (key === "plugins" && xuegen.plugins === undefined) rest.xuegen[key] = value;
-    else if (key === "home" && xuegen.home === undefined) rest.xuegen[key] = value;
-  }
+  const xuegen = parseXuegen(rawXuegen, rest);
   const nodes: CanvasDocNode[] = [];
   for (const item of raw.nodes) {
     if (!isRecord(item)) continue;
@@ -257,21 +235,7 @@ export function serializeCanvasDoc(doc: CanvasDoc): string {
   }
   const edges = doc.edges.map((edge) => serializeEdge(edge, rest.edgeFields[edge.id]));
   for (const raw of rest.rawEdges ?? []) edges.push(raw);
-  const xuegen: Record<string, unknown> = {
-    version: 1,
-    title: doc.xuegen.title,
-    subject: doc.xuegen.subject,
-    created: doc.xuegen.created,
-    updated: doc.xuegen.updated,
-  };
-  if (doc.xuegen.placed !== undefined) xuegen.placed = doc.xuegen.placed;
-  if (doc.xuegen.plugins !== undefined && Object.keys(doc.xuegen.plugins).length > 0) {
-    xuegen.plugins = doc.xuegen.plugins;
-  }
-  if (doc.xuegen.home === true) xuegen.home = true;
-  for (const [key, value] of Object.entries(rest.xuegen ?? {})) {
-    if (!(key in xuegen)) xuegen[key] = value;
-  }
+  const xuegen = xuegenRecord(doc.xuegen, rest.xuegen ?? {});
   const out: Record<string, unknown> = { nodes, edges, xuegen };
   for (const [key, value] of Object.entries(rest.top ?? {})) {
     if (!(key in out)) out[key] = value;

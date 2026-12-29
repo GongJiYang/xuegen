@@ -6,10 +6,9 @@ import type { CanvasPageNode } from "../../core/canvas/page-model.js";
 import type { CanvasStack } from "../../core/canvas/stack.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import { farOverlayForNode } from "../../core/canvas/page-far.js";
-import { getTeachRequest, teachKey } from "../../core/canvas/teach-store.js";
 import type { LessonCardMeta, SectionProgress } from "../../core/canvas/teach-view.js";
 import type { AiLinkInfo } from "../../core/canvas/link-view.js";
-import { sameMeta, sameProgress, stableLink } from "./canvas-page-node-cache.js";
+import { cardPendingNext, sameMeta, sameProgress, stableLink } from "./canvas-page-node-cache.js";
 import type { MaterialPlaceholder } from "./canvas-material-add.js";
 import { MaterialPlaceholderCard } from "./canvas-material-parts.js";
 import type { MaterialListStore, MaterialListUiState } from "./material-sections.js";
@@ -193,10 +192,7 @@ export function CanvasPageNodeList({
           else metaCache.current.set(entry.id, nextMeta);
         }
         const link = stableLink(linkCache.current, entry.id, aiLinks.get(entry.id));
-        const pendingNext =
-          meta === undefined
-            ? false
-            : getTeachRequest(teachKey(canvasId, meta.materialId, meta.sectionId)).pendingNext;
+        const pendingNext = cardPendingNext(canvasId, meta);
         let farTitleLines: number | undefined;
         let farTitleSmall: boolean | undefined;
         let farBodyLines: number | undefined;

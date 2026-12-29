@@ -1,7 +1,10 @@
 import { useCallback, useRef, useState, type JSX, type ReactNode } from "react";
-import type { CanvasListItem } from "@shared/canvas-doc.js";
+import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
+import type { CanvasLearningRef, CanvasListItem } from "@shared/canvas-doc.js";
 import type { CanvasesResource } from "../../core/canvas/use-canvases.js";
+import type { SessionsView } from "../contract.js";
 import { useCanvasTrash, type CanvasTrashView } from "../../core/canvas/use-canvas-trash.js";
+import { useSubjectCanvas, type SubjectCanvasController } from "../../core/canvas/use-subject-canvas.js";
 import { recentCanvasId, resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
@@ -41,13 +44,22 @@ export function ShellCanvasToast({
   return <CanvasPageToast message={toast.message} onUndo={toast.undo} undoLabel={toast.undoLabel} onClose={onClose} />;
 }
 
+export interface ShellCanvasFoldersInput {
+  canvasSubjects: string[];
+  canvasLearning: Record<string, CanvasLearningRef | null>;
+  openSubjectCanvas: (subjectId: string) => void;
+}
+
 export function useShellCanvas(
   canvases: CanvasesResource,
   page: NavPage,
   goPage: (page: NavPage) => void,
+  sessions?: Pick<SessionsView, "courseFiles" | "courseLessonSessions"> | undefined,
 ): {
   sidebar: ShellCanvasSidebar;
   page: CanvasPageProps;
+  foldersInput: ShellCanvasFoldersInput;
+  subjectOpen: SubjectCanvasController;
   trash: CanvasTrashView;
   trashCount: number;
   toast: { message: string; undo?: (() => void) | undefined; undoLabel?: string | undefined } | null;
@@ -78,6 +90,13 @@ export function useShellCanvas(
     },
     [goPage],
   );
+
+  const subjectOpen = useSubjectCanvas({
+    canvases,
+    page,
+    openCanvas,
+    showToast,
+  });
 
   const createCanvas = useCallback((): void => {
     if (creatingRef.current) return;
@@ -132,6 +151,15 @@ export function useShellCanvas(
     setFocusId(null);
   }, []);
 
+  const canvasSubjects = [...new Set(items.flatMap((item) => item.broken !== true && item.home === true && item.subject !== null ? [item.subject] : []))];
+  const canvasLearning: Record<string, CanvasLearningRef | null> = {};
+  for (const subject of canvasSubjects) canvasLearning[subject] = pickSubjectHomeCanvas(items, subject)?.learning ?? null;
+  const foldersInput: ShellCanvasFoldersInput = {
+    canvasSubjects,
+    canvasLearning,
+    openSubjectCanvas: subjectOpen.open,
+  };
+
   return {
     sidebar: {
       canvases: items,
@@ -141,12 +169,16 @@ export function useShellCanvas(
       onRenameCanvas: renameCanvas,
       onTrashCanvas: trashFromSidebar,
     },
+    foldersInput,
+    subjectOpen,
     page: {
       canvasId,
       items,
       create,
       rename,
       onOpen,
+      courseFiles: sessions?.courseFiles,
+      courseLessonSessions: sessions?.courseLessonSessions,
       itemsLoading: status === "loading",
       autoFocusTitle: focusId !== null && focusId === canvasId,
       onAutoFocusHandled,

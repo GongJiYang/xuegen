@@ -10,6 +10,7 @@ import type {
   OutlineChapter,
   OutlineSection,
 } from "../../core/subject/outline-view.js";
+import { useStudyRouteView } from "./study-route.js";
 
 function chapterKey(course: CourseOutline, chapter: OutlineChapter): string {
   return `${course.slug}|${chapter.label}`;
@@ -52,9 +53,11 @@ function LessonMarkView(props: {
   onStudyLesson?: ((slug: string, lessonId: string) => void) | undefined;
 }): ReactElement {
   const { mark, course, agentReady, onStudyLesson } = props;
+  const studyRoute = useStudyRouteView();
   if (mark.state === "done" || course.archived === true) {
     return <span className={`bear-sp-mark is-${mark.state}`}>{markText(mark)}</span>;
   }
+  const label = studyRoute?.labelOf(course.slug, mark.id, subjectStrings.studyLesson) ?? subjectStrings.studyLesson;
   return (
     <button
       type="button"
@@ -63,7 +66,7 @@ function LessonMarkView(props: {
       onClick={() => onStudyLesson?.(course.slug, mark.id)}
     >
       <span className={`bear-sp-mark is-${mark.state}`}>{markText(mark)}</span>
-      <span className="bear-sp-go">{subjectStrings.studyLesson}</span>
+      <span className="bear-sp-go">{label}</span>
     </button>
   );
 }

@@ -93,7 +93,7 @@ function courseCardsOf(
   };
 }
 
-function materialNodeOf(
+export function materialNodeOf(
   doc: CanvasDoc,
   book: string | null,
   deps: CourseCanvasDeps,

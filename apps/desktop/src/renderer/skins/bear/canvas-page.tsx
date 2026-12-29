@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import type { CanvasListItem } from "@shared/canvas-doc.js";
+import type { CourseLessonSessions } from "@shared/protocol.js";
 import type { SessionGroup } from "../../core/board/session-list.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { resolveCurrentCanvasId, writeCurrentCanvasId } from "../../core/canvas/current.js";
 import { useCanvasDoc } from "../../core/canvas/use-canvas-doc.js";
-import { CanvasPluginsProvider, useCanvasPlugin } from "../../core/canvas/plugins-context.js";
-import { useViewMode } from "../../core/canvas/view-mode.js";
+import { CanvasPluginsProvider } from "../../core/canvas/plugins-context.js";
 import { CanvasPageCanvas } from "./canvas-page-canvas.js";
-import { CanvasCourseLine } from "./canvas-course-line.js";
 import { CanvasPageError, CanvasPageNoCanvas } from "./canvas-page-parts.js";
 
 export interface CanvasPageProps {
@@ -22,9 +21,12 @@ export interface CanvasPageProps {
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
+  onCanvasChanged?: (() => void) | undefined;
 }
 
 function CanvasPageReady({
@@ -37,9 +39,12 @@ function CanvasPageReady({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady,
   hideTitle = false,
+  onCanvasChanged,
 }: {
   canvasId: string;
   doc: NonNullable<ReturnType<typeof useCanvasDoc>["doc"]>;
@@ -50,36 +55,31 @@ function CanvasPageReady({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
+  onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
-  const viewOnly = useViewMode("page");
-  const courseOn = useCanvasPlugin("course");
-  const lineEnabled = courseOn && doc.xuegen.subject !== null && !viewOnly;
-  const [hasCourseLine, setHasCourseLine] = useState(lineEnabled);
   return (
-    <>
-      <CanvasCourseLine
-        subject={doc.xuegen.subject}
-        onStudyCourse={onStudyCourse}
-        agentReady={agentReady}
-        onPresentChange={setHasCourseLine}
-      />
-      <CanvasPageCanvas
-        canvasId={canvasId}
-        doc={doc}
-        store={store}
-        autoFocusTitle={autoFocusTitle}
-        onTitleFocusHandled={onTitleFocusHandled}
-        rename={rename}
-        fitAllRequest={fitAllRequest}
-        sessionGroups={sessionGroups}
-        onOpenSession={onOpenSession}
-        hasCourseLine={hasCourseLine}
-        hideTitle={hideTitle}
-      />
-    </>
+    <CanvasPageCanvas
+      canvasId={canvasId}
+      doc={doc}
+      store={store}
+      autoFocusTitle={autoFocusTitle}
+      onTitleFocusHandled={onTitleFocusHandled}
+      rename={rename}
+      fitAllRequest={fitAllRequest}
+      sessionGroups={sessionGroups}
+      onOpenSession={onOpenSession}
+      courseFiles={courseFiles}
+      courseLessonSessions={courseLessonSessions}
+      onStudyCourse={onStudyCourse}
+      agentReady={agentReady}
+      hideTitle={hideTitle}
+      onCanvasChanged={onCanvasChanged}
+    />
   );
 }
 
@@ -91,9 +91,12 @@ function CanvasPageBody({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady,
   hideTitle = false,
+  onCanvasChanged,
 }: {
   canvasId: string;
   autoFocusTitle: boolean;
@@ -102,9 +105,12 @@ function CanvasPageBody({
   fitAllRequest?: { id: string; nonce: number } | null | undefined;
   sessionGroups?: readonly SessionGroup[] | undefined;
   onOpenSession?: ((file: string) => void) | undefined;
+  courseFiles?: Readonly<Record<string, string>> | undefined;
+  courseLessonSessions?: Readonly<Record<string, CourseLessonSessions>> | undefined;
   onStudyCourse?: ((courseSlug: string, lessonId: string) => void) | undefined;
   agentReady?: boolean | undefined;
   hideTitle?: boolean | undefined;
+  onCanvasChanged?: (() => void) | undefined;
 }): JSX.Element {
   const store = useCanvasDoc(canvasId);
   const [showLoading, setShowLoading] = useState(false);
@@ -128,9 +134,12 @@ function CanvasPageBody({
           fitAllRequest={fitAllRequest}
           sessionGroups={sessionGroups}
           onOpenSession={onOpenSession}
+          courseFiles={courseFiles}
+          courseLessonSessions={courseLessonSessions}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
           hideTitle={hideTitle}
+          onCanvasChanged={onCanvasChanged}
         />
       </CanvasPluginsProvider>
     );
@@ -168,9 +177,12 @@ export function CanvasPage({
   fitAllRequest,
   sessionGroups,
   onOpenSession,
+  courseFiles,
+  courseLessonSessions,
   onStudyCourse,
   agentReady,
   hideTitle = false,
+  onCanvasChanged,
 }: CanvasPageProps): JSX.Element {
   const [creating, setCreating] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
@@ -222,9 +234,12 @@ export function CanvasPage({
           fitAllRequest={fitAllRequest}
           sessionGroups={sessionGroups}
           onOpenSession={onOpenSession}
+          courseFiles={courseFiles}
+          courseLessonSessions={courseLessonSessions}
           onStudyCourse={onStudyCourse}
           agentReady={agentReady}
           hideTitle={hideTitle}
+          onCanvasChanged={onCanvasChanged}
         />
       )}
     </div>

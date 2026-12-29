@@ -28,7 +28,7 @@ export interface TermsTabView {
 }
 
 /** Split 「闭包（closure）」 into its Chinese term and its English name. */
-function splitEnglish(term: string): { term: string; en: string | null } {
+export function splitEnglish(term: string): { term: string; en: string | null } {
   const match = /^(.*?)[（(]([^（）()]*)[）)]\s*$/.exec(term);
   if (!match) return { term: term.trim(), en: null };
   const en = (match[2] ?? "").trim();

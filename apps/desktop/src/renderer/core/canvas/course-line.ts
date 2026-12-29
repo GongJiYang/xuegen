@@ -1,27 +1,37 @@
-import type { CourseToday, CourseTodayLesson } from "@shared/course-today.js";
-import type {
-  SubjectOutline,
-  SubjectOutlineCourse,
-  SubjectOutlineLesson,
-} from "@shared/subject-outline.js";
-import { compareText } from "@shared/text-order.js";
-import { shortTopic } from "../board/course-today.js";
+import type { CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type { CourseToday } from "@shared/course-today.js";
+import type { SubjectOutline } from "@shared/subject-outline.js";
+import { currentLessonOf } from "../board/current-lesson.js";
+import { courseTodayBySlug, lessonDoneOf, type CourseTodayMap } from "../board/course-today.js";
+import {
+  activeCoursesOf,
+  courseLineMarks,
+  rowForLesson,
+  statusForRow,
+  type ActiveCourse,
+} from "./course-line-rows.js";
 
 export type CourseLineMark = "done" | "partial" | "todo";
-export type CourseLineStatus = "next" | "done" | "all-done";
+export type CourseLineStatus = "next" | "learning" | "done" | "all-done";
 
 export const courseLineStrings = {
   label: "课程进度",
   next: "下一节",
+  learning: "在学",
   switchLesson: "换一节",
   studyLesson: "学这节",
+  stop: "停下",
+  cardCount: (n: number): string => `第 ${n} 张`,
+  writingCount: (n: number): string => `在写第 ${n} 张`,
+  finished: "讲完了",
+  teachOffHint: "先在插件里打开讲课",
   partial: "学了一半",
   today: "今天",
   scheduled: (monthDay: string): string => `排在 ${monthDay}`,
   learned: "学过了",
-  markDone: "✓",
-  markPartial: "◐",
-  markTodo: "○",
+  markDone: courseLineMarks.done,
+  markPartial: courseLineMarks.partial,
+  markTodo: courseLineMarks.todo,
   unlearnedGroup: "没学的",
   learnedGroup: "学过的",
   allDone: "这门课学完了",
@@ -61,96 +71,34 @@ export interface CourseLineSelection {
   lessonId?: string | null | undefined;
 }
 
-interface ActiveCourse {
-  outline: SubjectOutlineCourse;
-  today: CourseToday;
-  rows: CourseLineLesson[];
-  unlearned: CourseLineLesson[];
-  learned: CourseLineLesson[];
+export interface CourseLineContext {
+  learning?: CanvasLearningRef | null | undefined;
+  lessons?: Readonly<Record<string, CanvasLessonEntry>> | null | undefined;
+  opened?: Readonly<Record<string, string | null>> | null | undefined;
 }
 
-function dateLabelOf(date: string, today: string): string {
-  if (date === "") return "";
-  return date === today ? courseLineStrings.today : date.slice(5);
-}
-
-function markOf(lesson: SubjectOutlineLesson): CourseLineMark {
-  if (lesson.done) return "done";
-  if (lesson.partial === true) return "partial";
-  return "todo";
-}
-
-function symbolOf(mark: CourseLineMark): string {
-  if (mark === "done") return courseLineStrings.markDone;
-  if (mark === "partial") return courseLineStrings.markPartial;
-  return courseLineStrings.markTodo;
-}
-
-function rowOf(lesson: SubjectOutlineLesson, today: string): CourseLineLesson {
-  const mark = markOf(lesson);
-  const date = lesson.date ?? "";
-  return {
-    id: lesson.id,
-    topic: shortTopic(lesson.content ?? ""),
-    date,
-    dateLabel: dateLabelOf(date, today),
-    mark,
-    symbol: symbolOf(mark),
-    done: mark === "done",
-    partial: mark === "partial",
-  };
-}
-
-function todayRowOf(lesson: CourseTodayLesson, today: string): CourseLineLesson {
-  const date = lesson.date ?? "";
-  const done = lesson.done === true;
-  const mark: CourseLineMark = done ? "done" : "todo";
-  return {
-    id: lesson.id,
-    topic: shortTopic(lesson.content ?? ""),
-    date,
-    dateLabel: dateLabelOf(date, today),
-    mark,
-    symbol: symbolOf(mark),
-    done,
-    partial: false,
-  };
-}
-
-function byLessonOrder(left: CourseLineLesson, right: CourseLineLesson): number {
-  return compareText(left.date, right.date) || compareText(left.id, right.id);
-}
-
-function activeCourseOf(
-  outline: SubjectOutlineCourse,
-  today: CourseToday | undefined,
-  todayDate: string,
-): ActiveCourse | null {
-  if (today === undefined) return null;
-  if (today.archived || outline.archived === true) return null;
-  if (!today.hasSchedule) return null;
-  const rows = outline.lessons.map((lesson) => rowOf(lesson, todayDate));
-  const unlearned = rows.filter((row) => !row.done).sort(byLessonOrder);
-  const learned = rows.filter((row) => row.done).sort(byLessonOrder);
-  return { outline, today, rows, unlearned, learned };
-}
-
-function activeCoursesOf(
-  outline: SubjectOutline,
-  courseToday: readonly CourseToday[],
-  todayDate: string,
-): ActiveCourse[] {
-  const bySlug = new Map<string, CourseToday>();
-  for (const course of courseToday) bySlug.set(course.slug, course);
-  const active: ActiveCourse[] = [];
-  for (const course of outline.courses) {
-    const item = activeCourseOf(course, bySlug.get(course.slug), todayDate);
-    if (item !== null) active.push(item);
+function defaultCourseOf(
+  courses: readonly ActiveCourse[],
+  context: CourseLineContext | null | undefined,
+  courseToday: CourseTodayMap,
+): ActiveCourse {
+  const learning = context?.learning ?? null;
+  if (learning !== null && learning !== undefined) {
+    const match = courses.find(
+      (course) =>
+        course.outline.slug === learning.course &&
+        lessonDoneOf(courseToday, learning.course, learning.lesson) !== true,
+    );
+    if (match !== undefined) return match;
   }
-  return active;
-}
-
-function defaultCourseOf(courses: readonly ActiveCourse[]): ActiveCourse {
+  const opened = context?.opened ?? null;
+  if (opened !== null && opened !== undefined) {
+    const match = courses.find((course) => {
+      const id = opened[course.outline.slug] ?? null;
+      return id !== null && lessonDoneOf(courseToday, course.outline.slug, id) !== true;
+    });
+    if (match !== undefined) return match;
+  }
   return (
     courses.find((course) => course.today.todayLesson !== null) ??
     courses.find((course) => course.today.defaultLesson !== null) ??
@@ -172,19 +120,24 @@ function resolveLesson(
   course: ActiveCourse,
   selection: CourseLineSelection | null | undefined,
   todayDate: string,
+  context: CourseLineContext | null | undefined,
+  courseToday: CourseTodayMap,
 ): { status: CourseLineStatus; lesson: CourseLineLesson | null } {
   const pickedId = selection?.lessonId ?? null;
   if (pickedId !== null) {
-    const picked = course.rows.find((row) => row.id === pickedId);
-    if (picked !== undefined) {
-      return { status: picked.done ? "done" : "next", lesson: picked };
-    }
+    const picked = rowForLesson(course, pickedId, todayDate, context);
+    if (picked !== null) return statusForRow(picked, course.outline.slug, context);
   }
-  const defaultToday = course.today.defaultLesson;
-  if (defaultToday === null) return { status: "all-done", lesson: null };
-  const found = course.rows.find((row) => row.id === defaultToday.id);
-  const lesson = found ?? todayRowOf(defaultToday, todayDate);
-  return { status: lesson.done ? "done" : "next", lesson };
+  const current = currentLessonOf({
+    slug: course.outline.slug,
+    learning: context?.learning ?? null,
+    opened: context?.opened?.[course.outline.slug] ?? null,
+    courseToday,
+  });
+  if (current === null) return { status: "all-done", lesson: null };
+  const row = rowForLesson(course, current.id, todayDate, context);
+  if (row === null) return { status: "all-done", lesson: null };
+  return statusForRow(row, course.outline.slug, context);
 }
 
 function dateTextOf(
@@ -192,6 +145,7 @@ function dateTextOf(
   lesson: CourseLineLesson | null,
   todayDate: string,
 ): string {
+  if (status === "learning") return "";
   if (status === "done") return courseLineStrings.learned;
   if (status === "all-done" || lesson === null) return "";
   if (lesson.partial) return courseLineStrings.partial;
@@ -205,13 +159,15 @@ export function courseLineOf(
   courseToday: readonly CourseToday[] | null | undefined,
   todayDate: string,
   selection?: CourseLineSelection | null,
+  context?: CourseLineContext | null,
 ): CourseLine | null {
   if (outline === null || outline === undefined) return null;
-  const active = activeCoursesOf(outline, courseToday ?? [], todayDate);
+  const todayMap = courseTodayBySlug(courseToday ?? []);
+  const active = activeCoursesOf(outline, courseToday ?? [], todayDate, context);
   if (active.length === 0) return null;
-  const fallback = defaultCourseOf(active);
+  const fallback = defaultCourseOf(active, context, todayMap);
   const course = chosenCourseOf(active, fallback, selection);
-  const { status, lesson } = resolveLesson(course, selection, todayDate);
+  const { status, lesson } = resolveLesson(course, selection, todayDate, context, todayMap);
   return {
     status,
     course: { slug: course.outline.slug, title: course.outline.title },

@@ -1,5 +1,10 @@
 import { clip } from "../../shared/clip.js";
-import { TEACH_PLAN_MAX, type TeachCard, type TeachPlanItem } from "../../shared/canvas-teach.js";
+import {
+  LESSON_TEACH_PLAN_MAX,
+  TEACH_PLAN_MAX,
+  type TeachCard,
+  type TeachPlanItem,
+} from "../../shared/canvas-teach.js";
 import { cardFromArgs } from "../../shared/lesson-card.js";
 import { fixLiteralNewlines, parseRepairedJson, repairLatexJson } from "../canvas/json.js";
 import {
@@ -23,10 +28,10 @@ export function parseTeachJson(raw: string): { ok: true; value: unknown } | { ok
   return parseRepairedJson(raw);
 }
 
-function parsePlan(value: unknown): { ok: true; plan: TeachPlanItem[] } | { ok: false; reason: string } {
+function parsePlan(value: unknown, max: number): { ok: true; plan: TeachPlanItem[] } | { ok: false; reason: string } {
   if (!Array.isArray(value)) return { ok: false, reason: "计划不是数组" };
   if (value.length === 0) return { ok: false, reason: "计划是空的" };
-  if (value.length > TEACH_PLAN_MAX) return { ok: false, reason: `计划最多 ${TEACH_PLAN_MAX} 张` };
+  if (value.length > max) return { ok: false, reason: `计划最多 ${max} 张` };
   const plan: TeachPlanItem[] = [];
   for (const [index, raw] of value.entries()) {
     const position = index + 1;
@@ -74,6 +79,7 @@ function parseCard(
   expectedN: number,
   total: number,
   think: boolean,
+  keepPages = true,
 ): { ok: true; card: TeachCard; lengthProblem?: string } | { ok: false; reason: string } {
   const view = cardFromArgs(value);
   if (view === null) return { ok: false, reason: "卡片格式不对" };
@@ -95,7 +101,7 @@ function parseCard(
     paragraphs: normalizedParagraphs,
     ...(check !== undefined ? { check } : {}),
     terms: view.terms,
-    ...(view.pages !== undefined ? { pages: view.pages } : {}),
+    ...(keepPages && view.pages !== undefined ? { pages: view.pages } : {}),
   };
   const lengthProblem = cardLengthProblem(rawParagraphs(value));
   return lengthProblem === null ? { ok: true, card } : { ok: true, card, lengthProblem };
@@ -109,7 +115,7 @@ export function parseFirstTeach(raw: string, think: boolean): FirstTeachResult {
   const parsed = parseTeachJson(raw);
   if (!parsed.ok) return parsed;
   if (!isRecord(parsed.value)) return { ok: false, reason: "输出不是对象" };
-  const plan = parsePlan(parsed.value.plan);
+  const plan = parsePlan(parsed.value.plan, TEACH_PLAN_MAX);
   if (!plan.ok) return plan;
   const card = parseCard(parsed.value.card, 1, plan.plan.length, think);
   if (!card.ok) return card;
@@ -141,5 +147,84 @@ export function parseNextTeach(raw: string, expectedN: number, total: number, th
     card: card.card,
     summary: summary.summary,
     ...(card.lengthProblem === undefined ? {} : { lengthProblem: card.lengthProblem }),
+  };
+}
+
+const FABRICATED_SOURCE = /原书|书里|原文|pp?\.\s*\d+|第\s*\d+\s*页/i;
+
+function citationProblem(card: TeachCard, summary: string): string | null {
+  const texts = [card.title, ...card.paragraphs, card.check ?? "", summary];
+  if (!texts.some((text) => FABRICATED_SOURCE.test(text))) return null;
+  return "不要写页码，也不要说「原书」「书里」；不确定的地方写「这一点我不确定」";
+}
+
+function parseLessonPlan(value: unknown): { ok: true; plan: TeachPlanItem[] } | { ok: false; reason: string } {
+  const parsed = parsePlan(value, LESSON_TEACH_PLAN_MAX);
+  if (!parsed.ok) return parsed;
+  return { ok: true, plan: parsed.plan.map((item) => ({ title: item.title })) };
+}
+
+export type FirstLessonTeachResult =
+  | {
+      ok: true;
+      plan: TeachPlanItem[];
+      card: TeachCard;
+      summary: string;
+      lengthProblem?: string;
+      citationProblem?: string;
+    }
+  | { ok: false; reason: string };
+
+export function parseFirstLessonTeach(raw: string, think: boolean): FirstLessonTeachResult {
+  const parsed = parseTeachJson(raw);
+  if (!parsed.ok) return parsed;
+  if (!isRecord(parsed.value)) return { ok: false, reason: "输出不是对象" };
+  const plan = parseLessonPlan(parsed.value.plan);
+  if (!plan.ok) return plan;
+  const card = parseCard(parsed.value.card, 1, plan.plan.length, think, false);
+  if (!card.ok) return card;
+  const summary = parseSummary(parsed.value.summary);
+  if (!summary.ok) return summary;
+  const citation = citationProblem(card.card, summary.summary);
+  return {
+    ok: true,
+    plan: plan.plan,
+    card: card.card,
+    summary: summary.summary,
+    ...(card.lengthProblem === undefined ? {} : { lengthProblem: card.lengthProblem }),
+    ...(citation === null ? {} : { citationProblem: citation }),
+  };
+}
+
+export type NextLessonTeachResult =
+  | {
+      ok: true;
+      card: TeachCard;
+      summary: string;
+      lengthProblem?: string;
+      citationProblem?: string;
+    }
+  | { ok: false; reason: string };
+
+export function parseNextLessonTeach(
+  raw: string,
+  expectedN: number,
+  total: number,
+  think: boolean,
+): NextLessonTeachResult {
+  const parsed = parseTeachJson(raw);
+  if (!parsed.ok) return parsed;
+  if (!isRecord(parsed.value)) return { ok: false, reason: "输出不是对象" };
+  const card = parseCard(parsed.value.card, expectedN, total, think, false);
+  if (!card.ok) return card;
+  const summary = parseSummary(parsed.value.summary);
+  if (!summary.ok) return summary;
+  const citation = citationProblem(card.card, summary.summary);
+  return {
+    ok: true,
+    card: card.card,
+    summary: summary.summary,
+    ...(card.lengthProblem === undefined ? {} : { lengthProblem: card.lengthProblem }),
+    ...(citation === null ? {} : { citationProblem: citation }),
   };
 }

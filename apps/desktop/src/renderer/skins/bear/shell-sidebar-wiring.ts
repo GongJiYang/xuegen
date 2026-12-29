@@ -1,6 +1,4 @@
 import { pickSubjectHomeCanvas } from "@shared/canvas-home.js";
-import type { CanvasesResource } from "../../core/canvas/use-canvases.js";
-import { useSubjectCanvas } from "../../core/canvas/use-subject-canvas.js";
 import type { Folder } from "../../core/nav/folders.js";
 import type { SidebarView } from "../../core/nav/sidebar-view.js";
 import type { NavPage } from "../../core/nav/use-nav-page.js";
@@ -30,7 +28,6 @@ export interface ShellSidebarWiringInput {
   subjectId: string | null;
   trashCount: number;
   canvas: ReturnType<typeof useShellCanvas>;
-  canvases: CanvasesResource;
   domains: DomainsSink | null;
 }
 
@@ -41,13 +38,8 @@ export interface ShellSidebarWiringResult {
 }
 
 export function useShellSidebarWiring(input: ShellSidebarWiringInput): ShellSidebarWiringResult {
-  const { canvas, canvases, domains, folders, page } = input;
-  const subjectOpen = useSubjectCanvas({
-    canvases,
-    page,
-    openCanvas: canvas.sidebar.onOpenCanvas,
-    showToast: canvas.showToast,
-  });
+  const { canvas, domains, folders, page } = input;
+  const subjectOpen = canvas.subjectOpen;
   const subjectRows =
     domains === null
       ? null

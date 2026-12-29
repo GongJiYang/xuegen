@@ -6,7 +6,7 @@ import { navStrings } from "../../core/nav/strings.js";
 function tileTitle(folder: Folder): string {
   if (folder.today === null) return folder.name;
   const { when, date, label } = folder.today;
-  const prefix = when === "today" ? navStrings.todayRow : when === "tomorrow" ? navStrings.tomorrowRow : (date ?? "").slice(5);
+  const prefix = when === "today" ? navStrings.todayRow : when === "tomorrow" ? navStrings.tomorrowRow : when === "learning" ? navStrings.learningRow : (date ?? "").slice(5);
   return `${folder.name} · ${[prefix, label].filter((part) => part !== "").join(" ")}`;
 }
 

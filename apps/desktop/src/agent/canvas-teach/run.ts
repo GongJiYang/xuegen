@@ -1,12 +1,15 @@
-import type { CanvasTeachAction, CanvasTeachReply, CanvasTeachRequest } from "../../shared/canvas-teach.js";
+import type { CanvasTeachReply, CanvasTeachRequest } from "../../shared/canvas-teach.js";
 import type { CanvasTeachDeps } from "./deps.js";
 import { runOperation } from "./operation.js";
 
 export type { CanvasTeachDeps } from "./deps.js";
 
+type WorkAction = "next" | "prepare";
+
 interface ActiveEntry {
-  kind: CanvasTeachAction;
+  kind: WorkAction;
   promise: Promise<CanvasTeachReply>;
+  stopRequested: boolean;
 }
 
 const activeByKey = new Map<string, ActiveEntry>();
@@ -18,6 +21,7 @@ function joinActive(
 ): Promise<CanvasTeachReply> {
   return existing.promise.then((active) => {
     if (request.action === "next" && existing.kind === "prepare") {
+      if (existing.stopRequested) return stopReply(request);
       return runCanvasTeach({ ...request, action: "next" }, deps);
     }
     if (active.ok) {
@@ -36,24 +40,37 @@ function joinActive(
   });
 }
 
+function stopReply(request: CanvasTeachRequest): CanvasTeachReply {
+  return { type: "canvas-teach-reply", requestId: request.requestId, ok: true, done: false };
+}
+
 export async function runCanvasTeach(
   request: CanvasTeachRequest,
   deps: CanvasTeachDeps,
 ): Promise<CanvasTeachReply> {
   const key = `${request.canvasId}\u0000${request.materialId}\u0000${request.sectionId}`;
+  if (request.action === "stop") {
+    const active = activeByKey.get(key);
+    if (active !== undefined) active.stopRequested = true;
+    return stopReply(request);
+  }
   const existing = activeByKey.get(key);
-  if (existing !== undefined) return joinActive(request, existing, deps);
+  if (existing !== undefined) {
+    if (request.action === "next") existing.stopRequested = false;
+    return joinActive(request, existing, deps);
+  }
   let resolveEntry: (reply: CanvasTeachReply) => void = () => {};
   const entry: ActiveEntry = {
     kind: request.action,
     promise: new Promise<CanvasTeachReply>((resolvePromise) => {
       resolveEntry = resolvePromise;
     }),
+    stopRequested: false,
   };
   activeByKey.set(key, entry);
   let reply: CanvasTeachReply;
   try {
-    reply = await runOperation(request, deps);
+    reply = await runOperation(request, deps, { stopped: () => entry.stopRequested });
   } catch (error) {
     reply = {
       type: "canvas-teach-reply",

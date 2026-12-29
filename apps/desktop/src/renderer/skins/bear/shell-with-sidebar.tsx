@@ -35,6 +35,8 @@ import { subjectAskSessions, subjectTitleOf, useShellSidebarWiring } from "./she
 import type { StudyTabRequest, StudyTabSwitch } from "./study-slot.js";
 import { courseSlugOf, PAGE_TITLES } from "./shell-page-titles.js";
 import { useComposerMenuRequest } from "./use-composer-menu-request.js";
+import { StudyRouteContext, useShellStudyRoute, withStudyCancel, withStudyCancelSessions } from "./study-route.js";
+import { shellNavOf } from "./shell-nav.js";
 
 /** 总控改版的 Bear 外壳：在现有 Shell 外多一条可收起的侧栏，并把侧栏页铺满中间。 */
 export function ShellWithSidebar(props: ShellProps): ReactElement {
@@ -55,25 +57,8 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const trash = useTrash(props.sessions.current ?? null);
   const pending = usePendingAsks();
   const busyFiles = useBusySessions();
-  const view = sidebarView(props.tabs, props.sessions, pending);
+  const todayActive = props.tabs?.items.find((tab) => tab.key === "control")?.active ?? false;
   const canvases = useCanvases();
-  useFollowSession(view.todayActive, page, setPage);
-  const showSidebarKeeper = useSidebarDataKeeper(page, view.todayActive, props.planbook, tiles.length === 0 || domains === null);
-  const folders = buildFolders({
-    canvasSubjects: canvases.items.flatMap((item) => (item.broken !== true && item.home === true && item.subject !== null ? [item.subject] : [])),
-    groups: props.sessions.groups,
-    courses: view.courses,
-    courseRows: props.sessions.courses ?? [],
-    domains,
-    custom: customApi.folders,
-    today: todayKey(),
-    pending,
-    busyFiles,
-    ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
-    courseLessonSessions: props.sessions.courseLessonSessions,
-    courseToday: props.panels.today.courseToday ?? null,
-    ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
-  });
   const subjectTitle = subjectTitleOf(domains, subjectId);
   // The subject shown as a page (not just the one the sidebar last named).
   const onSubject = page === "subject" ? subjectId : null;
@@ -88,48 +73,48 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   const tabsOnPick = props.tabs?.onPick;
   const goPage = useCallback(
     (next: NavPage): void => {
-      if (next !== "session" && next !== "learning" && next !== "canvas" && !view.todayActive)
+      if (next !== "session" && next !== "learning" && next !== "canvas" && !todayActive)
         tabsOnPick?.("control");
       setPage(next);
     },
-    [view.todayActive, tabsOnPick, setPage],
+    [todayActive, tabsOnPick, setPage],
   );
   const openSession = useCallback((file: string): void => {
     goPage("session");
     pickSession(file);
   }, [goPage, pickSession]);
-  const canvas = useShellCanvas(canvases, page, goPage);
+  const canvas = useShellCanvas(canvases, page, goPage, props.sessions);
+  const study = useShellStudyRoute({ props, page, domains, canvas });
+  const canvasView = withStudyCancel(canvas, study.cancel);
+  const shellProps = withStudyCancelSessions(props, canvasView.subjectOpen.cancel);
+  const view = sidebarView(props.tabs, shellProps.sessions, pending);
+  useFollowSession(view.todayActive, page, setPage);
+  const showSidebarKeeper = useSidebarDataKeeper(page, view.todayActive, props.planbook, tiles.length === 0 || domains === null);
+  const folders = buildFolders({
+    ...canvasView.foldersInput,
+    groups: props.sessions.groups,
+    courses: view.courses,
+    courseRows: props.sessions.courses ?? [],
+    domains,
+    custom: customApi.folders,
+    today: todayKey(),
+    pending,
+    busyFiles,
+    ...(props.sessions.courseFiles === undefined ? {} : { courseFiles: props.sessions.courseFiles }),
+    courseLessonSessions: props.sessions.courseLessonSessions,
+    courseToday: props.panels.today.courseToday ?? null,
+    ...(domains?.bookSubjects === undefined ? {} : { bookSubjects: domains.bookSubjects }),
+  });
   const onStudyLesson = (slug: string, id: string): void => {
+    if (study.study(slug, id)) return;
     props.panels.today.onStudyCourse(slug, id);
     setPage("session");
   };
   const nav = useMemo<ShellNav>(
-    () => ({
-      openSubject: (id, tab) => {
-        setSubjectId(id);
-        setSubjectTab(tab);
-        setSubjectNonce((count) => count + 1);
-        goPage("subject");
-      },
-      openChat: () => goPage("session"),
-      openLearning: () => goPage("learning"),
-      openKeys,
-      askControl: (text: string) => {
-        goPage("session");
-        props.onPrompt(text);
-      },
-      ...(props.onOpenBook === undefined
-        ? {}
-        : {
-            openBook: (slug: string, short: string) => {
-              props.onOpenBook!(slug, short);
-              goPage("session");
-            },
-          }),
-    }),
+    () => shellNavOf({ goPage, setSubjectId, setSubjectTab, setSubjectNonce, openKeys, onOpenBook: props.onOpenBook, onPrompt: props.onPrompt }),
     [goPage, openKeys, props.onOpenBook, props.onPrompt],
   );
-  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvas.trashCount, canvas, canvases, domains });
+  const sidebar = useShellSidebarWiring({ view, page, collapsed, floating, onToggle: toggle, collapse, onPage: goPage, onOpenTool: props.onOpenTool, tiles, folders, customApi, onPickSession: props.sessions.onPick, subjectId, trashCount: trash.entries.length + canvasView.trashCount, canvas: canvasView, domains });
   const canvasSubjectId = sidebar.subjectCanvasId;
   const studySwitch = useMemo<StudyTabSwitch>(
     () => ({
@@ -140,13 +125,13 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
   );
   const wrap = (node: ReactElement): ReactElement => (
     <ShellProviders model={model} studySlot={studySlot} studySwitch={studySwitch} keysFocus={keysFocus} keysFocusTarget={keysFocusTarget} keysFocusHandled={keysFocusHandled} markKeysFocusHandled={markKeysFocusHandled}>
-      {node}
+      <StudyRouteContext.Provider value={study.view}>{node}</StudyRouteContext.Provider>
     </ShellProviders>
   );
   if (props.focusMode) {
     return wrap(
       <DomainsSinkContext.Provider value={setDomains}>
-        <Shell {...props} />
+        <Shell {...shellProps} />
       </DomainsSinkContext.Provider>,
     );
   }
@@ -168,7 +153,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
             <NavSectionContext.Provider value={view.todayActive ? "today" : "all"}>
               <ShellNavContext.Provider value={nav}>
                 <Shell
-                  {...props}
+                  {...shellProps}
                   tabs={null}
                   control={null}
                   sessionTitle={view.todayActive ? navStrings.today : props.sessionTitle}
@@ -194,7 +179,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
         <NavSectionContext.Provider value={page}>
           <ShellNavContext.Provider value={nav}>
             <Shell
-            {...props}
+            {...shellProps}
             tabs={null}
             control={null}
             sessionTitle={page === "subject" ? subjectStrings.materialsTitle(subjectTitle) : page === "canvas" && canvasSubjectId !== null ? sidebar.subjectCanvasTitle : PAGE_TITLES[page]}
@@ -240,6 +225,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                     askSessions={askSessions}
                     onPickSession={openSession}
                     onContinue={(slug) => {
+                      if (study.study(slug)) return;
                       if (props.sessions.onOpenCourse === undefined) return;
                       props.sessions.onOpenCourse(slug);
                       setPage("session");
@@ -279,6 +265,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
                   <CanvasPage {...canvas.page}
                     sessionGroups={props.sessions.groups} onOpenSession={openSession}
                     onStudyCourse={onStudyLesson} agentReady={props.panels.today.agentReady}
+                    onCanvasChanged={canvases.reload}
                     hideTitle={canvasSubjectId !== null} />
                 ) : view.todayActive ? (
                   props.planbook
@@ -296,7 +283,7 @@ export function ShellWithSidebar(props: ShellProps): ReactElement {
           )}
         </NavSectionContext.Provider>
       </TilesSinkContext.Provider>
-      <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning" || page === "canvas"} />
+      <div className="bear-study-slot" ref={setStudySlot} hidden={page === "learning"} />
       <ShellCanvasToast key={page} toast={canvas.toast} onClose={canvas.clearToast} />
     </div>
     </DomainsSinkContext.Provider>,

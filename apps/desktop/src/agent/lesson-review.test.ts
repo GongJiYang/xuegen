@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LessonCallRequest, LessonReview } from "../shared/lesson-calls.js";
 import type { LessonCardView } from "../shared/lesson-card.js";
 import { runLessonReview, type LessonReviewDeps } from "./lesson-review.js";
+import { LESSON_REVIEW_SYSTEM_PROMPT } from "./lesson-review-core.js";
 
 const request: LessonCallRequest = {
   type: "lesson-call",
@@ -111,7 +112,7 @@ describe("runLessonReview", () => {
     expect(complete).toHaveBeenCalledTimes(1);
     const [systemPrompt, user] = complete.mock.calls[0] ?? [];
     expect(systemPrompt).toBe(
-      '你是审稿人，只做一件事：对照给你的原书文字，检查学习卡里的事实性说法——定义、定理的条件和结论、公式、例题和定理的编号、页码。讲法、详略、顺序、比喻都不评价。原书没写到的引申说法不算错，除非和原书矛盾。只输出一个 JSON：{"verdict":"ok"|"doubt","issues":[{"claim":"卡里那句原话","book":"原书怎么写（引原文）","fix":"建议改成什么"}]}。没有问题时 verdict 为 ok、issues 为空数组。',
+      LESSON_REVIEW_SYSTEM_PROMPT,
     );
     expect(user).toContain("### 第 1 张 · 乘积记号（§5.1 · 原书 pp.264–265）");
     expect(user).toContain("乘积记号的上下限和求和一样。");

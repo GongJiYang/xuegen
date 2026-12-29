@@ -2,8 +2,26 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import type { CanvasSize } from "../../core/lesson-canvas/layout-scroll.js";
 import type { LiveView } from "../../core/lesson-canvas/use-live-view.js";
-import { focusCardAt100 } from "../../core/lesson-canvas/viewport.js";
+import {
+  focusCardAt100,
+  type CanvasRect,
+} from "../../core/lesson-canvas/viewport.js";
 import { viewportSize } from "./canvas-view-parts.js";
+
+export function focusRectAt100({
+  rect,
+  viewportRef,
+  live,
+}: {
+  rect: CanvasRect;
+  viewportRef: RefObject<HTMLDivElement | null>;
+  live: LiveView;
+}): boolean {
+  const viewport = viewportSize(viewportRef.current);
+  if (viewport.w <= 0 || viewport.h <= 0) return false;
+  live.animateTo(focusCardAt100(rect, viewport));
+  return true;
+}
 
 export function useCanvasPageFocusCard({
   doc,
@@ -36,11 +54,9 @@ export function useCanvasPageFocusCard({
     (id: string): void => {
       const node = docRef.current.nodes.find((entry) => entry.id === id);
       if (node === undefined) return;
-      const viewport = viewportSize(viewportRef.current);
-      if (viewport.w <= 0 || viewport.h <= 0) return;
       const size = sizesRef.current.get(id);
       const rect = { x: node.x, y: node.y, w: node.width, h: size?.h ?? node.height };
-      liveRef.current.animateTo(focusCardAt100(rect, viewport));
+      focusRectAt100({ rect, viewportRef, live: liveRef.current });
     },
     [viewportRef],
   );

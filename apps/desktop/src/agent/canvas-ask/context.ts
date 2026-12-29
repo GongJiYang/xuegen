@@ -3,7 +3,7 @@ import {
   answerXuegenFrom,
   type AnswerSource,
 } from "../../shared/canvas-ask.js";
-import { teachStateFrom } from "../../shared/canvas-teach.js";
+import { isLessonTarget, teachStateFrom } from "../../shared/canvas-teach.js";
 import { sectionReleaseTone, type SectionTone } from "../../shared/canvas-tone.js";
 import { cardFromArgs } from "../../shared/lesson-card.js";
 import type { MaterialSection, MaterialXuegen } from "../../shared/material.js";
@@ -98,6 +98,10 @@ export function answerToneFor(doc: CanvasDoc, node: CanvasDocNode | null): Secti
       ? conceptSourceOf(root)
       : cardSourceOf(root);
   if (source === null || source.material === undefined || source.section === undefined) return undefined;
+  if (isLessonTarget(source.material, source.section, source.section)) {
+    const state = doc.xuegen.lessons?.[source.section]?.teach;
+    return state === undefined ? undefined : (state.tone ?? 1);
+  }
   const materialNode = findMaterialNode(doc, source.material);
   if (materialNode === null) return undefined;
   const teach = teachStateFrom(materialNode.xuegen.teach);

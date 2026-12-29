@@ -21,7 +21,7 @@
 - `canvas-link.ts`：学根自己连线的请求 / 回复类型与守卫（`canvas-link` / `canvas-link-reply`），标签、理由、每节上限、上下文上限和 `ai` 连线颜色常量（#571）。
 - `canvas-find.ts`：画布「找资料」的请求 / 回复类型与守卫（`canvas-find` / `canvas-find-reply`），条目上限、理由字数上限和 `cleanFindItems()` 清洗（丢掉没标题、网址不合法、不能加又没有链接的条目，去重，截到 3 份，`why` 截到 60 字；#571）。
 - `canvas-concept.ts`：概念卡节点类型与守卫（`kind: "concept"`、`type: "file"`、`file` / `xuegen.path` 只在 `wiki/knowledge/concepts/` 下的 `.md`，宽 480、收起高 260），`isCardKind()` / `isCardNode()` 统一认得 `card` / `answer` / `concept`，以及 `parsePagesLabel()`、`conceptBodyFromMarkdown()`（#571）。
-- `canvas-course.ts`：`canvas.fromCourse` / `canvas.fromCoursePreview` / `canvas.openSubject` 请求、结果类型与守卫（#571、#623）。
+- `canvas-course.ts`：`canvas.fromCourse` / `canvas.fromCoursePreview` / `canvas.openSubject` / `canvas.startLesson` 请求、结果类型与守卫；`lesson-sections.ts`：`sectionsForLesson()` 与 `overlappingSources()`，按书的目录和课次分段页码找出一节课覆盖的书里小节，科目页和画布「学这节」共用（#571、#623）。
 - `canvas-home.ts`：`pickSubjectHomeCanvas()` 从画布列表（或 agent 的 `CanvasEntry`）里选一科的科目画布：只看 `home: true` 且 `subject` 对的，坏文件不参与，取 `created` 最早、再按 id；agent 的 `canvas.openSubject` 和界面共用这一处规则（#623）。
 - `learning-flow/flow.ts`：学习流程数据（`flow.json`）的类型、`parseFlow()` 校验与 `LEARNING_FLOW`（#570）；文档站的技能地图和学习框架页读同一份数据。
 

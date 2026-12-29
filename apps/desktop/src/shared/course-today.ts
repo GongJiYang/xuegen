@@ -43,6 +43,7 @@ export interface CourseToday {
   plannedToday: CourseTodayLesson[];
   /** 原排日在今天之前、还没学的新课（按原排日升序）。 */
   overdue: CourseTodayLesson[];
+  doneLessons?: string[];
   week?: CourseTodayWeek | null;
 }
 

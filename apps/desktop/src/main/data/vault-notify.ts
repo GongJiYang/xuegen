@@ -9,6 +9,7 @@ const VAULT_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest[
   "canvas.openSubject",
   "canvas.patch",
   "canvas.restore",
+  "canvas.startLesson",
   "canvas.trash",
   "cards.add",
   "cards.sync",
@@ -49,6 +50,7 @@ const CANVAS_WRITE_KINDS: ReadonlySet<DataRequest["kind"]> = new Set<DataRequest
   "canvas.openSubject",
   "canvas.patch",
   "canvas.restore",
+  "canvas.startLesson",
   "canvas.trash",
 ]);
 

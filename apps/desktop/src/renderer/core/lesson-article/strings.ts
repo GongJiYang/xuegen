@@ -18,6 +18,8 @@ export const articleStrings = {
   reviewDoubt: (n: number) => `${n} 处存疑`,
   reviewSkipped: "没对照原书",
   reviewFailed: "没对照成",
+  reviewFailedTitle: "点一下再对照一次",
+  reviewFixed: "按原书改好了",
   doubtTitle: "对不上",
   bookSays: "原书",
   noCourse: "没认出这是哪门课，读不到原书",

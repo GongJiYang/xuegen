@@ -5,6 +5,7 @@ import {
   canvasFindCall,
   canvasGradeCall,
   canvasLinkCall,
+  canvasReviewCall,
   canvasTeachCall,
   exerciseCall,
   lessonCall,
@@ -24,6 +25,7 @@ type SideCallMessage = Extract<
       | "canvas-ask"
       | "canvas-grade"
       | "canvas-link"
+      | "canvas-review"
       | "canvas-find"
       | "lesson-call";
   }
@@ -38,6 +40,7 @@ export function isSideCallMessage(message: HostToAgentMessage): message is SideC
     case "canvas-ask":
     case "canvas-grade":
     case "canvas-link":
+    case "canvas-review":
     case "canvas-find":
     case "lesson-call":
       return true;
@@ -68,6 +71,9 @@ export function runSideCall(message: SideCallMessage, ctx: SideCallContext): voi
       return;
     case "canvas-link":
       void canvasLinkCall(message, ctx);
+      return;
+    case "canvas-review":
+      void canvasReviewCall(message, ctx);
       return;
     case "canvas-find":
       void canvasFindCall(message, ctx);

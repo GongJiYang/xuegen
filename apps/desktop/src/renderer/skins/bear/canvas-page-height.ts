@@ -33,6 +33,7 @@ function heightSignature(node: CanvasDocNode): string {
     node.xuegen.summary ?? null,
     node.xuegen.tries ?? null,
     node.xuegen.source ?? null,
+    node.xuegen.review ?? null,
   ]);
 }
 

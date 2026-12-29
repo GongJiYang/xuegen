@@ -558,6 +558,35 @@ describe("BearSidebar 改版 2/3", () => {
     expect(allKeys).toEqual(["subject:discrete", "past-control", "other"]);
   });
 
+  it("在学行：前缀写「在学」，右边写「接着学」，点了打开画布不切会话", async () => {
+    const open = vi.fn();
+    const onPage = vi.fn();
+    const { container } = renderSidebar({
+      onPage,
+      folders: [
+        folder({
+          today: {
+            label: "D9",
+            full: "离散 D9",
+            topic: "强归纳",
+            busy: false,
+            active: false,
+            started: true,
+            when: "learning",
+            date: null,
+            open,
+          },
+        }),
+      ],
+    });
+    const today = container.querySelector(".bear-side-today");
+    expect(today?.querySelector(".bear-side-when")?.textContent).toBe(navStrings.learningRow);
+    expect(today?.querySelector(".bear-side-go")?.textContent).toBe(navStrings.continueLearning);
+    await userEvent.click(today as HTMLElement);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(onPage).not.toHaveBeenCalled();
+  });
+
   it("今日行：.bear-side-when 是「今天」，主题带 is-today", () => {
     const { container } = renderSidebar({
       folders: [
@@ -890,6 +919,30 @@ describe("BearSidebar 改版 3/3", () => {
   it("展开时没有科目方块", () => {
     const { container } = renderSidebar({ folders: [subjectTileFolder()] });
     expect(container.querySelector(".bear-side-subtile")).toBeNull();
+  });
+
+  it("收起时在学方块的提示写「科目 · 在学 D9」", () => {
+    renderSidebar({
+      collapsed: true,
+      folders: [
+        subjectTileFolder({
+          key: "subject:discrete",
+          name: "离散数学",
+          today: {
+            label: "D9",
+            full: "离散 D9",
+            topic: "强归纳",
+            busy: false,
+            active: false,
+            started: true,
+            when: "learning",
+            date: null,
+            open: vi.fn(),
+          },
+        }),
+      ],
+    });
+    expect(screen.getByRole("button", { name: "离散数学 · 在学 D9" })).toBeTruthy();
   });
 
   it("明天有课的今日行标「明天」", () => {

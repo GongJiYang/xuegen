@@ -132,3 +132,60 @@ describe("modelComplete", () => {
     expect(requestOptions).toMatchObject({ reasoning: "low", maxTokens: 8192 });
   });
 });
+
+describe("modelComplete stopReason errors", () => {
+  it("throws the first line of errorMessage and drops later lines", async () => {
+    completeSimple.mockResolvedValue({
+      content: [],
+      stopReason: "error",
+      errorMessage: "第一行出错了\n第二行不要\n第三行",
+    });
+    const session = fakeSession();
+    await expect(sessionComplete(session)("系统提示", "学生的话")).rejects.toThrow("第一行出错了");
+    try {
+      await sessionComplete(session)("系统提示", "学生的话");
+    } catch (error) {
+      expect((error as Error).message).toBe("第一行出错了");
+    }
+  });
+
+  it("truncates the line to 200 characters", async () => {
+    completeSimple.mockResolvedValue({
+      content: [],
+      stopReason: "error",
+      errorMessage: "错".repeat(260),
+    });
+    const session = fakeSession();
+    try {
+      await sessionComplete(session)("系统提示", "学生的话");
+      throw new Error("expected throw");
+    } catch (error) {
+      expect([...(error as Error).message]).toHaveLength(200);
+    }
+  });
+
+  it("removes sk- tokens and everything after Bearer", async () => {
+    completeSimple.mockResolvedValue({
+      content: [],
+      stopReason: "error",
+      errorMessage: "Incorrect key sk-secret-123; Authorization: Bearer tok_abc.def — failed",
+    });
+    const session = fakeSession();
+    try {
+      await sessionComplete(session)("系统提示", "学生的话");
+      throw new Error("expected throw");
+    } catch (error) {
+      const message = (error as Error).message;
+      expect(message).not.toContain("sk-secret-123");
+      expect(message).not.toContain("sk-");
+      expect(message).not.toContain("tok_abc.def");
+      expect(message).toContain("Incorrect key");
+    }
+  });
+
+  it("does not throw for ordinary responses without error stopReason", async () => {
+    completeSimple.mockResolvedValue({ content: [{ type: "text", text: "好" }], stopReason: "stop" });
+    const session = fakeSession();
+    await expect(sessionComplete(session)("系统提示", "学生的话")).resolves.toBe("好");
+  });
+});

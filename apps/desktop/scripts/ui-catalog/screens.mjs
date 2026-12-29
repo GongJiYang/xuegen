@@ -22,6 +22,7 @@ const TABLE = {
   "canvas-nodes.tsx": "上课画布",
   "canvas-outline.tsx": "上课画布",
   "canvas-selection-tool.tsx": "上课画布",
+  "canvas-study-panel.tsx": "学习栏",
   "canvas-think.tsx": "上课画布",
   "canvas-view-parts.tsx": "上课画布",
   "canvas-view.tsx": "上课画布",

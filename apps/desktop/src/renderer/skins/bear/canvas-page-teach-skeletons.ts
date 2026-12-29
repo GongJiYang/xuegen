@@ -1,11 +1,12 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
-import { TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
+import { isLessonTarget, TEACH_CARD_WIDTH } from "@shared/canvas-teach.js";
 import { canvasStrings } from "../../core/canvas/strings.js";
 import { materialKindOf, materialOf, sectionRange } from "../../core/canvas/material-view.js";
+import { lessonCardOf, sectionCards } from "../../core/canvas/teach-view.js";
 import {
-  sectionCards,
+  teachPlacementForLessonTarget,
   teachPlacementForSection,
-} from "../../core/canvas/teach-view.js";
+} from "../../core/canvas/teach-placement.js";
 import {
   getAllTeachRequests,
   teachKeyParts,
@@ -28,6 +29,13 @@ function materialNodeById(doc: CanvasDoc, id: string): CanvasDocNode | undefined
   return doc.nodes.find((node) => node.id === id && materialOf(node) !== null);
 }
 
+function cardArrived(cards: readonly CanvasDocNode[], state: TeachSkeletonState): boolean {
+  if (!state.pendingNext || state.pendingN === null) return false;
+  return cards.some((card) => lessonCardOf(card)?.card.n === state.pendingN);
+}
+
+type TeachSkeletonState = ReturnType<typeof getAllTeachRequests>[number]["state"];
+
 export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkeletonView[] {
   const out: TeachSkeletonView[] = [];
   for (const entry of getAllTeachRequests()) {
@@ -36,6 +44,27 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
     if (!state.pendingNext && state.error === null) continue;
     const parts = teachKeyParts(entry.key);
     if (parts === null || parts.canvasId !== canvasId) continue;
+    if (isLessonTarget(parts.materialId, parts.sectionId, parts.sectionId)) {
+      const lesson = doc.xuegen.lessons?.[parts.sectionId];
+      if (lesson === undefined) continue;
+      const cards = sectionCards(doc, parts.materialId, parts.sectionId);
+      if (cardArrived(cards, state)) continue;
+      const n = cards.length + 1;
+      const placement = teachPlacementForLessonTarget(doc, parts.sectionId, n);
+      out.push({
+        key: entry.key,
+        materialId: parts.materialId,
+        sectionId: parts.sectionId,
+        sectionTitle: lesson.topic,
+        x: placement.x,
+        y: placement.y,
+        width: TEACH_CARD_WIDTH,
+        n,
+        phaseText: state.error !== null ? null : `${lesson.lesson} · ${canvasStrings.teachWriting(n)}`,
+        error: state.error,
+      });
+      continue;
+    }
     const materialNode = materialNodeById(doc, parts.materialId);
     if (materialNode === undefined) continue;
     const material = materialOf(materialNode);
@@ -43,6 +72,7 @@ export function buildTeachSkeletons(doc: CanvasDoc, canvasId: string): TeachSkel
     const section = material.sections.find((item) => item.id === parts.sectionId);
     if (section === undefined) continue;
     const cards = sectionCards(doc, parts.materialId, parts.sectionId);
+    if (cardArrived(cards, state)) continue;
     const n = cards.length + 1;
     const placement = teachPlacementForSection(doc, materialNode, parts.sectionId, n);
     const range = sectionRange(section, material.format);

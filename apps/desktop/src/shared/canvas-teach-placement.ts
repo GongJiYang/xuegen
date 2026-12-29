@@ -19,8 +19,14 @@ export interface TeachCardRect extends PlacementRect {
   moved?: boolean;
 }
 
+export interface TeachStartPoint {
+  x: number;
+  y: number;
+}
+
 export interface TeachCardPlacementInput {
-  material: TeachMaterialRect;
+  material?: TeachMaterialRect | null;
+  start?: TeachStartPoint | null;
   previous: PlacementRect | null;
   sectionHasCards: boolean;
   materialCards: readonly PlacementRect[];
@@ -54,7 +60,14 @@ function rightOf(rects: readonly PlacementRect[]): number {
 }
 
 function firstColumnPoint(input: TeachCardPlacementInput): { x: number; y: number } {
+  if (input.start !== null && input.start !== undefined) {
+    return { x: input.start.x, y: input.start.y };
+  }
   const all = [...input.materialCards, ...(input.materialAnswerCards ?? input.answerCards ?? [])];
+  if (input.material === null || input.material === undefined) {
+    const top = Math.min(...all.map((rect) => rect.y));
+    return { x: rightOf(all) + CARD_GAP_X, y: Number.isFinite(top) ? top : 0 };
+  }
   if (input.materialCards.length === 0) {
     return {
       x: input.material.x + input.material.width + CARD_GAP_X,
@@ -62,6 +75,17 @@ function firstColumnPoint(input: TeachCardPlacementInput): { x: number; y: numbe
     };
   }
   return { x: rightOf(all) + CARD_GAP_X, y: input.material.y };
+}
+
+export function firstLessonCardPoint(obstacles: readonly PlacementRect[]): TeachStartPoint {
+  if (obstacles.length === 0) return { x: 0, y: 0 };
+  let right = Number.NEGATIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  for (const rect of obstacles) {
+    right = Math.max(right, rect.x + rect.w);
+    top = Math.min(top, rect.y);
+  }
+  return { x: right + CARD_GAP_X, y: top };
 }
 
 const CARDS_PER_COLUMN = 3;

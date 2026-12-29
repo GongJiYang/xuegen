@@ -10,6 +10,7 @@ import type { AsyncState } from "../../core/board/state.js";
 import { ankiDueCount, weekChecks, type CycleTodayView } from "../../core/board/cycle-today.js";
 import { strings } from "../../core/strings.js";
 import { Rich } from "./rich.js";
+import { useStudyRouteView } from "./study-route.js";
 
 interface FocusProps {
   view: CycleTodayView;
@@ -21,6 +22,7 @@ interface FocusProps {
 }
 
 function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }: FocusProps) {
+  const studyRoute = useStudyRouteView();
   const focus = view.focus;
   switch (focus.kind) {
     case "lesson": {
@@ -42,7 +44,10 @@ function Focus({ view, day, courses, agentReady, onStudyCourse, onVerifyCourse }
             disabled={!agentReady}
             onClick={() => onStudyCourse(focus.lesson.course, focus.lesson.id)}
           >
-            {done ? strings.today.backToCourse : strings.cycle.start}
+            {done
+              ? strings.today.backToCourse
+              : (studyRoute?.labelOf(focus.lesson.course, focus.lesson.id, strings.cycle.start) ??
+                strings.cycle.start)}
           </button>
         </div>
       );
@@ -100,6 +105,12 @@ export interface CycleTodayProps extends FocusProps {
 }
 
 export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse, onVerifyCourse, onOpenControl }: CycleTodayProps) {
+  const studyRoute = useStudyRouteView();
+  const start = (slug: string, lesson?: string): void => {
+    if (studyRoute?.study(slug, lesson) === true) return;
+    if (lesson === undefined) onStudyCourse(slug);
+    else onStudyCourse(slug, lesson);
+  };
   const due = anki.status === "ready" ? ankiDueCount(anki.value) : null;
   const ankiMeta = anki.status !== "ready" ? "—" : due === null ? strings.cycle.ankiOff : strings.cycle.ankiDue(due);
   const aux = view.aux;
@@ -120,7 +131,7 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
         day={day}
         courses={courses}
         agentReady={agentReady}
-        onStudyCourse={onStudyCourse}
+        onStudyCourse={start}
         onVerifyCourse={onVerifyCourse}
       />
       {aux && (
@@ -138,9 +149,12 @@ export function CycleToday({ view, day, courses, anki, agentReady, onStudyCourse
               type="button"
               className="bear-link"
               disabled={!agentReady}
-              onClick={() => onStudyCourse(aux.lesson.course)}
+              onClick={() => start(aux.lesson.course)}
             >
-              {auxDone ? strings.today.backToCourse : strings.cycle.start}
+              {auxDone
+                ? strings.today.backToCourse
+                : (studyRoute?.labelOf(aux.lesson.course, undefined, strings.cycle.start) ??
+                  strings.cycle.start)}
             </button>
           </li>
         </ul>

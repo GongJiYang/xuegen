@@ -25,25 +25,7 @@ import { structureStrings } from "../../core/structure/strings.js";
 import { useLessonView } from "../../core/lesson-views/context.js";
 import { activeLessonView } from "../../core/lesson-views/registry.js";
 import { articleCards } from "../../core/lesson-article/cards.js";
-
-const NARROW_QUERY = "(max-width: 1099px)";
-
-function useNarrowWindow(): boolean {
-  const [narrow, setNarrow] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(NARROW_QUERY).matches,
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(NARROW_QUERY);
-    const onChange = (event: MediaQueryListEvent): void => setNarrow(event.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-  return narrow;
-}
+import { useNarrowWindow } from "./narrow-window.js";
 
 function firstLine(text: string): string {
   return text.split("\n")[0]?.trim() ?? "";

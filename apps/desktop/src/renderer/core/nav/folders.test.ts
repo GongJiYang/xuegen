@@ -1282,3 +1282,214 @@ describe("buildFolders：今天开过的每一节都留着（#562）", () => {
     expect(ctm.rows).toEqual([]);
   });
 });
+
+describe("buildFolders：在学那一行", () => {
+  const TODAY = "2026-12-29";
+
+  function lesson(id: string, date: string, content = `Ch5 §5.2：${id} 主题`, done = false) {
+    return {
+      id,
+      date,
+      plannedDate: date,
+      kind: "new" as const,
+      content,
+      material: "书",
+      doneWhen: "能讲",
+      done,
+    };
+  }
+
+  function ctmToday(overrides: Record<string, unknown> = {}) {
+    const d9 = lesson("D9", "2026-12-23");
+    return {
+      ctm: {
+        slug: "ctm",
+        title: "编程范式",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: null,
+        nextLesson: d9,
+        defaultLesson: d9,
+        upcoming: null,
+        plannedToday: [],
+        overdue: [],
+        ...overrides,
+      },
+    };
+  }
+
+  function build(overrides: {
+    learning?: { course: string; lesson: string; topic?: string } | null;
+    openSubjectCanvas?: ReturnType<typeof vi.fn>;
+    courseToday?: Record<string, unknown>;
+    label?: string;
+    courses?: SidebarCourse[];
+    line?: { when: "today" | "tomorrow" | "date" | "none"; date: string | null; label: string; topic: string };
+    groups?: ReturnType<typeof groups>;
+  } = {}) {
+    const open = vi.fn();
+    const courseRows = [
+      { slug: "ctm", label: "编程范式（CTM）", ...(overrides.line === undefined ? {} : { line: overrides.line }) },
+    ];
+    const folders = buildFolders({
+      groups: overrides.groups ?? [],
+      courses: overrides.courses ?? [
+        { key: "course:ctm", label: overrides.label ?? "编程范式 D9", active: true, busy: false, open },
+      ],
+      courseRows,
+      domains: domains(),
+      custom: [],
+      today: TODAY,
+      courseToday: (overrides.courseToday ?? ctmToday()) as never,
+      ...(overrides.learning === undefined
+        ? {}
+        : {
+            canvasLearning: {
+              "ctm-subject":
+                overrides.learning === null
+                  ? null
+                  : {
+                      course: overrides.learning.course,
+                      lesson: overrides.learning.lesson,
+                      topic: overrides.learning.topic ?? "",
+                    },
+            },
+          }),
+      ...(overrides.openSubjectCanvas === undefined
+        ? {}
+        : { openSubjectCanvas: overrides.openSubjectCanvas }),
+    });
+    return { folders, open };
+  }
+
+  it("learning 写「在学」和主题，点了只开科目画布，不开旧的上课", () => {
+    const openSubjectCanvas = vi.fn();
+    const { folders, open } = build({
+      learning: { course: "ctm", lesson: "D9" },
+      openSubjectCanvas,
+    });
+    const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
+    expect(ctm.today).toMatchObject({
+      label: "D9",
+      full: "编程范式 D9",
+      topic: "D9 主题",
+      when: "learning",
+      started: true,
+    });
+    expect(ctm.dot).toBe("none");
+    ctm.today!.open();
+    expect(openSubjectCanvas).toHaveBeenCalledWith("ctm-subject");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("蓝点只看今天有没有排着还没学的课，不因为在学就亮", () => {
+    const scheduled = build({
+      learning: { course: "ctm", lesson: "D9" },
+      courseToday: ctmToday({ todayLesson: lesson("D10", TODAY), plannedToday: [lesson("D10", TODAY)] }),
+    });
+    expect(scheduled.folders.find((folder) => folder.key === "subject:ctm-subject")?.dot).toBe("today");
+    const idle = build({ learning: { course: "ctm", lesson: "D9" } });
+    expect(idle.folders.find((folder) => folder.key === "subject:ctm-subject")?.dot).toBe("none");
+  });
+
+  it("昨天开始、今天没碰仍写在学；在学那节学完就不再写在学", () => {
+    const yesterday = build({ learning: { course: "ctm", lesson: "D9" } });
+    expect(yesterday.folders.find((folder) => folder.key === "subject:ctm-subject")?.today?.when).toBe("learning");
+    const done = build({
+      learning: { course: "ctm", lesson: "D9" },
+      courseToday: ctmToday({
+        defaultLesson: lesson("D10", "2026-12-30"),
+        nextLesson: lesson("D10", "2026-12-30"),
+        plannedToday: [],
+        doneLessons: ["D9"],
+      }),
+    });
+    const ctm = done.folders.find((folder) => folder.key === "subject:ctm-subject")!;
+    expect(ctm.today?.when).not.toBe("learning");
+    expect(ctm.today?.label).toBe("D9");
+  });
+
+  it("一科两门课：learning 只影响它那门课；L03、第 3 讲也一样", () => {
+    const courseToday = {
+      ...ctmToday(),
+      other: {
+        slug: "other",
+        title: "另一门",
+        hasSchedule: true,
+        archived: false,
+        todayLesson: lesson("第 3 讲", TODAY),
+        nextLesson: lesson("第 3 讲", TODAY),
+        defaultLesson: lesson("第 3 讲", TODAY),
+        upcoming: null,
+        plannedToday: [lesson("第 3 讲", TODAY)],
+        overdue: [],
+      },
+    };
+    const folders = buildFolders({
+      groups: [],
+      courses: [
+        { key: "course:ctm", label: "编程范式 L03", active: false, busy: false, open: vi.fn() },
+        { key: "open:other", label: "另一门 第 3 讲", active: false, busy: false, open: vi.fn() },
+      ],
+      courseRows: [
+        {
+          slug: "ctm",
+          label: "编程范式（CTM）",
+          line: { when: "today", date: TODAY, label: "L03", topic: "主题 L03" },
+        },
+        {
+          slug: "other",
+          label: "编程范式（另一门）",
+          line: { when: "today", date: TODAY, label: "第 3 讲", topic: "主题 第 3 讲" },
+        },
+      ],
+      domains: domains(),
+      custom: [],
+      today: TODAY,
+      courseToday: courseToday as never,
+      canvasLearning: { "ctm-subject": { course: "other", lesson: "第 3 讲", topic: "第 3 讲 主题" } },
+      openSubjectCanvas: vi.fn(),
+    });
+    const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
+    expect(ctm.todayRows?.map((row) => [row.when, row.label])).toEqual([
+      ["today", "L03"],
+      ["learning", "第 3 讲"],
+    ]);
+  });
+
+  it("提前学下个月的 D20：课程数据里没有，主题用画布 learning 带的 topic", () => {
+    const { folders } = build({
+      learning: { course: "ctm", lesson: "D20", topic: "Ch5 §5.5：D20 主题" },
+      courseToday: ctmToday({
+        defaultLesson: lesson("D8", "2026-12-20"),
+        nextLesson: lesson("D8", "2026-12-20"),
+      }),
+    });
+    const ctm = folders.find((folder) => folder.key === "subject:ctm-subject")!;
+    expect(ctm.today).toMatchObject({
+      label: "D20",
+      topic: "D20 主题",
+      when: "learning",
+    });
+  });
+
+  it("停用的课、没有 learning 时和原来一样", () => {
+    const archived = ctmToday({ archived: true });
+    const without = build({ courseToday: archived });
+    const withLearning = build({
+      courseToday: archived,
+      learning: { course: "ctm", lesson: "D9" },
+      openSubjectCanvas: vi.fn(),
+    });
+    const first = without.folders.find((folder) => folder.key === "subject:ctm-subject")!.today;
+    const second = withLearning.folders.find((folder) => folder.key === "subject:ctm-subject")!.today;
+    expect(second?.when).not.toBe("learning");
+    expect(second).toMatchObject({
+      label: first?.label,
+      full: first?.full,
+      topic: first?.topic,
+      when: first?.when,
+      started: first?.started,
+    });
+  });
+});

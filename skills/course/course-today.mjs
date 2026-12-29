@@ -17,6 +17,7 @@ const EMPTY = {
   upcoming: null,
   week: null,
   hasSchedule: false,
+  doneLessons: [],
 };
 
 const DAY_MS = 86_400_000;
@@ -81,7 +82,7 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
   const rows = project(schedule, completed);
   const week = weekOf(rows, date, { cycleStart });
   if (archived) {
-    return { rows, nextLesson: null, todayLesson: null, defaultLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true };
+    return { rows, nextLesson: null, todayLesson: null, defaultLesson: null, plannedToday: [], overdue: [], upcoming: null, week, hasSchedule: true, doneLessons: [] };
   }
   const open = chronological(rows.filter((row) => row.kind === "new" && !row.done));
   const partialOpen = [...partial]
@@ -106,6 +107,7 @@ export function lessonToday(schedule, done, today = null, { partial = new Set(),
     upcoming,
     week,
     hasSchedule: true,
+    doneLessons: rows.filter((row) => row.kind === "new" && row.done).map((row) => row.id),
   };
 }
 
@@ -191,6 +193,7 @@ async function vaultToday(vault, today, cycleStart = null) {
       plannedToday: result.plannedToday,
       overdue: result.overdue,
       week: result.week,
+      doneLessons: result.doneLessons,
     });
   }
   return out;

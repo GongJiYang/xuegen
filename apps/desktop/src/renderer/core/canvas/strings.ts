@@ -107,6 +107,13 @@ export const canvasStrings = {
   teachNext: "讲下一张",
   teachWritingNext: "在写…",
   teachSectionDone: "这一节讲完了",
+  teachLessonDone: (lessonId: string): string => `${lessonId} 讲完了`,
+  teachLessonDoneMissing: (lessonId: string, missing: readonly string[]): string =>
+    missing.length === 0
+      ? `${lessonId} 讲完了`
+      : `${lessonId} 讲完了 · ${missing.join("、")} 没对上原书，没讲`,
+  teachNoBook: "没有对上原书",
+  teachNoBookFoot: "按这节的主题讲的，没有原书可以核对",
   teachThink: "想一想",
   teachOpenOriginal: (range: string | null, kind?: "book" | "paper" | "web" | "article" | null): string => {
     const word = kind === "book" ? "原书" : "原文";

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyCanvasDoc, type CanvasDoc } from "../../shared/canvas-doc.js";
 import type { CanvasFindRequest } from "../../shared/canvas-find.js";
+import { LESSON_TARGET } from "../../shared/canvas-teach.js";
 import type { CanvasFindDeps } from "./deps.js";
 import type { FindInput, FindProvider } from "./provider.js";
 import { runCanvasFind } from "./run.js";
@@ -153,6 +154,30 @@ describe("runCanvasFind", () => {
       { nodeId: "m1", title: "书", file: "raw/a.md" },
       { nodeId: "n1", title: "卡片", url: "https://example.com/x" },
     ]);
+  });
+
+  it("finds material from a lesson-topic card without a material node", async () => {
+    const doc = docOf();
+    doc.nodes = doc.nodes
+      .filter((node) => node.id !== "m1")
+      .map((node) =>
+        node.id === "c1"
+          ? { ...node, xuegen: { ...node.xuegen, source: { material: LESSON_TARGET, section: "ds/D2", title: "环形队列" } } }
+          : node,
+      );
+    const seen: FindInput[] = [];
+    const reply = await runCanvasFind(
+      request(),
+      depsOf({
+        readDoc: () => doc,
+        provider: providerOf({ direction: "article", note: "", items: [] }, (input) => {
+          seen.push(input);
+        }),
+      }),
+    );
+    expect(reply).toMatchObject({ ok: true });
+    expect(seen[0]).toMatchObject({ title: "闭包", body: "闭包的正文" });
+    expect(seen[0]?.onCanvas?.map((item) => item.title)).toEqual(["闭包", "卡片"]);
   });
 
   it("returns ok with empty items and allows nodeId null with text", async () => {

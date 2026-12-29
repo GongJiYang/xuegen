@@ -7,6 +7,7 @@ import {
   emptyRest,
   sameValue,
   type CanvasDoc,
+  type CanvasLessonEntry,
   type CanvasPatch,
 } from "./canvas-doc-types.js";
 import {
@@ -157,6 +158,52 @@ export function applyCanvasPatch(
   if (patch.home === true && w.xuegen.home !== true) {
     editXuegen(w).home = true;
     w.changed = true;
+  }
+  if (patch.lessons !== undefined) {
+    const current = w.xuegen.lessons;
+    const merged: Record<string, CanvasLessonEntry> = { ...(current ?? {}) };
+    let touched = false;
+    for (const [key, value] of Object.entries(patch.lessons)) {
+      if (value === null) {
+        if (Object.hasOwn(merged, key)) {
+          delete merged[key];
+          touched = true;
+        }
+      } else if (!sameValue(merged[key], value)) {
+        merged[key] = value;
+        touched = true;
+      }
+    }
+    const next = Object.keys(merged).length > 0 ? merged : undefined;
+    if (touched || !sameValue(current, next)) {
+      if (next === undefined) delete editXuegen(w).lessons;
+      else editXuegen(w).lessons = next;
+      w.changed = true;
+    }
+  }
+  if (patch.learning !== undefined) {
+    if (patch.learning === null) {
+      if (w.xuegen.learning !== undefined) {
+        delete editXuegen(w).learning;
+        w.changed = true;
+      }
+    } else if (w.xuegen.learning !== patch.learning) {
+      const lessons = w.xuegen.lessons;
+      if (lessons !== undefined && Object.hasOwn(lessons, patch.learning)) {
+        editXuegen(w).learning = patch.learning;
+        w.changed = true;
+      } else if (w.xuegen.learning !== undefined) {
+        delete editXuegen(w).learning;
+        w.changed = true;
+      }
+    }
+  }
+  if (w.xuegen.learning !== undefined) {
+    const lessons = w.xuegen.lessons;
+    if (lessons === undefined || !Object.hasOwn(lessons, w.xuegen.learning)) {
+      delete editXuegen(w).learning;
+      w.changed = true;
+    }
   }
   const rawCount = w.order.filter((entry) => entry.kind === "raw").length;
   if (w.nodes.length + rawCount > CANVAS_NODE_LIMIT) {

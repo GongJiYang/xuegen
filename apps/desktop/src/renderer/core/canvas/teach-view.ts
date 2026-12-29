@@ -1,13 +1,14 @@
 import type { CanvasDoc, CanvasDocNode } from "@shared/canvas-doc.js";
 import {
+  isLessonTarget,
   teachStateFrom,
   type TeachCard,
   type TeachPlanItem,
   type TeachSectionState,
 } from "@shared/canvas-teach.js";
-import { placeTeachCard } from "@shared/canvas-teach-placement.js";
-import { answerRectsFor } from "@shared/canvas-ask.js";
 import { cardFromArgs } from "@shared/lesson-card.js";
+import type { LessonReview } from "@shared/lesson-calls.js";
+import { canvasNodeReviewFrom } from "@shared/canvas-review.js";
 import type { MaterialFormat, MaterialSection, MaterialXuegen } from "@shared/material.js";
 import { sectionToneMap, type SectionTone } from "@shared/canvas-tone.js";
 import { materialKindOf, materialOf, sectionRange, type MaterialKind } from "./material-view.js";
@@ -23,6 +24,7 @@ export interface LessonCardData {
   source: LessonCardSource;
   summary: string;
   at: string;
+  review?: LessonReview | undefined;
 }
 
 export interface SectionProgress {
@@ -43,12 +45,14 @@ export interface LessonCardMeta {
   pagesLabel: string | null;
   materialKind: MaterialKind | null;
   tone: SectionTone;
-}
-
-export interface TeachPlacement {
-  x: number;
-  y: number;
-  height: number;
+  lessonKey: string | null;
+  lessonId: string | null;
+  lessonLabel: string | null;
+  lessonLast: boolean;
+  lessonDone: boolean;
+  lessonMissing: readonly string[];
+  lessonNoBook: boolean;
+  lessonNextTarget: { material: string; section: string } | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,6 +80,7 @@ export function lessonCardOf(node: CanvasDocNode): LessonCardData | null {
     ...(view.pages !== undefined ? { pages: view.pages } : {}),
   };
   const sourceRaw = isRecord(raw.source) ? raw.source : {};
+  const review = canvasNodeReviewFrom(raw.review);
   return {
     card,
     source: {
@@ -85,6 +90,7 @@ export function lessonCardOf(node: CanvasDocNode): LessonCardData | null {
     },
     summary: stringField(raw, "summary"),
     at: stringField(raw, "at"),
+    ...(review === null ? {} : { review }),
   };
 }
 
@@ -164,7 +170,9 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
   const out = new Map<string, LessonCardMeta>();
   for (const [key, list] of bySection) {
     const [materialId = "", sectionId = ""] = key.split("\u0000");
-    const materialNode = materialById.get(materialId);
+    const noBook = isLessonTarget(materialId, sectionId, sectionId);
+    const entry = noBook ? doc.xuegen.lessons?.[sectionId] : undefined;
+    const materialNode = noBook ? undefined : materialById.get(materialId);
     const material = materialNode === undefined ? null : materialOf(materialNode);
     if (materialNode !== undefined && material !== null && !toneByMaterial.has(materialId)) {
       toneByMaterial.set(
@@ -172,16 +180,37 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
         sectionToneMap(material.sections, materialNode.xuegen.teach, activeByMaterial.get(materialId) ?? []),
       );
     }
-    const tone = toneByMaterial.get(materialId)?.get(sectionId) ?? 1;
-    const section = material?.sections.find((item) => item.id === sectionId);
     const ordered = sectionCards(doc, materialId, sectionId);
-    const state = materialNode === undefined ? undefined : teachStateFrom(materialNode.xuegen.teach)[sectionId];
-    const progress = materialNode === undefined
-      ? { status: "teaching" as const, lastCardId: ordered[ordered.length - 1]?.id ?? null, done: false, total: list.length }
-      : sectionProgress(doc, materialNode, sectionId);
+    const state = noBook
+      ? entry?.teach
+      : materialNode === undefined
+        ? undefined
+        : teachStateFrom(materialNode.xuegen.teach)[sectionId];
+    const tone = noBook
+      ? (state?.tone ?? 1)
+      : (toneByMaterial.get(materialId)?.get(sectionId) ?? 1);
+    const section = material?.sections.find((item) => item.id === sectionId);
+    const planLength = state?.plan.length ?? 0;
+    const progress = noBook
+      ? {
+          status: "teaching" as const,
+          lastCardId: ordered[ordered.length - 1]?.id ?? null,
+          done: planLength > 0 ? ordered.length >= planLength : state?.status === "done" && ordered.length > 0,
+          total: Math.max(planLength, maxCardTotal(ordered), ordered.length),
+        }
+      : materialNode === undefined
+        ? { status: "teaching" as const, lastCardId: ordered[ordered.length - 1]?.id ?? null, done: false, total: list.length }
+        : sectionProgress(doc, materialNode, sectionId);
+    const slash = sectionId.indexOf("/");
+    const keyLessonId = slash > 0 ? sectionId.slice(slash + 1) : sectionId;
     for (const [index, node] of ordered.entries()) {
       const data = lessonCardOf(node);
       if (data === null) continue;
+      const entryByNode =
+        typeof node.xuegen.lesson === "string" ? doc.xuegen.lessons?.[node.xuegen.lesson] : undefined;
+      const matched = entryByNode?.sections.find(
+        (item) => item.material === materialId && item.section === sectionId,
+      );
       out.set(node.id, {
         isNewest: index === ordered.length - 1,
         sectionDone: progress.done,
@@ -196,42 +225,18 @@ export function lessonCardMetaMap(doc: CanvasDoc): Map<string, LessonCardMeta> {
             ? null
             : lessonCardPagesLabel(data.card, section, material.format),
         tone,
+        lessonKey: typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : noBook ? sectionId : null,
+        lessonId: entry?.lesson ?? entryByNode?.lesson ?? (noBook ? keyLessonId : null),
+        lessonLabel: noBook ? (entry?.topic ?? data.source.title) : (matched?.label ?? null),
+        lessonLast: false,
+        lessonDone: false,
+        lessonMissing: [],
+        lessonNoBook: noBook,
+        lessonNextTarget: null,
       });
     }
   }
   return out;
-}
-
-function rectOf(node: CanvasDocNode): { x: number; y: number; w: number; h: number } {
-  return { x: node.x, y: node.y, w: node.width, h: node.height };
-}
-
-export function teachPlacementForSection(
-  doc: CanvasDoc,
-  materialNode: CanvasDocNode,
-  sectionId: string,
-  nextN: number,
-): TeachPlacement {
-  const cards = sectionCards(doc, materialNode.id, sectionId);
-  const previous = cards[cards.length - 1];
-  const materialCards = doc.nodes
-    .filter((node) => {
-      const data = lessonCardOf(node);
-      return data !== null && data.source.material === materialNode.id;
-    })
-    .map(rectOf);
-  const card: TeachCard = { n: nextN, title: "", covers: [], paragraphs: [], terms: [] };
-  return placeTeachCard({
-    material: { x: materialNode.x, y: materialNode.y, width: materialNode.width, height: materialNode.height },
-    previous: previous === undefined ? null : rectOf(previous),
-    sectionHasCards: cards.length > 0,
-    materialCards,
-    obstacles: doc.nodes.map(rectOf),
-    sectionCards: cards.map((node) => ({ ...rectOf(node), moved: node.xuegen.moved === true })),
-    answerCards: answerRectsFor(doc, materialNode.id, sectionId),
-    materialAnswerCards: answerRectsFor(doc, materialNode.id),
-    card,
-  });
 }
 
 export function lessonCardPagesLabel(

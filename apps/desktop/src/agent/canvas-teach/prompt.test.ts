@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLearning } from "../../shared/learning-flow/settings.js";
-import { CANVAS_TEACH_SYSTEM_PROMPT, firstTeachPrompt, nextTeachPrompt } from "./prompt.js";
+import { CANVAS_LESSON_TEACH_SYSTEM_PROMPT, CANVAS_TEACH_SYSTEM_PROMPT, firstTeachPrompt, nextTeachPrompt } from "./prompt.js";
 
 const baseSettings = normalizeLearning({});
 
@@ -20,6 +20,7 @@ describe("canvas teach system prompt", () => {
       "绝不把代码写进 $…$",
       "\\texttt",
       "【想一想】check",
+      "先算清楚再写。发现写错了就直接写对的，不留改口：不写「不对」「等等」「说错了」「重新算」。",
       "summary：不超过 60 字",
       "只输出 JSON",
     ]) {
@@ -32,6 +33,12 @@ describe("canvas teach system prompt", () => {
       String.raw`数学一律用 $…$；重要的式子单独占一段，用 $$…$$。不用 \( \) 和 \[ \]。`,
     );
     expect(CANVAS_TEACH_SYSTEM_PROMPT).toContain("重要的式子单独占一段");
+  });
+
+  it("uses the same no-self-correction rule without a book", () => {
+    expect(CANVAS_LESSON_TEACH_SYSTEM_PROMPT).toContain(
+      "先算清楚再写。发现写错了就直接写对的，不留改口：不写「不对」「等等」「说错了」「重新算」。",
+    );
   });
 
   it("drops the think paragraph and check field when think is off", () => {
