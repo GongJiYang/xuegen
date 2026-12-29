@@ -8097,6 +8097,14 @@
   line-height: var(--lh-1);
   color: var(--soft);
 }
+[data-skin="bear"] .bear-course-menu-status {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--soft);
+  font-family: var(--font-ui);
+  font-size: var(--fs-1b);
+  line-height: var(--lh-1b);
+}
 [data-skin="bear"] .bear-course-menu-item {
   display: grid;
   grid-template-columns: 16px 36px minmax(0, 1fr) auto;

@@ -17,13 +17,18 @@ export function CourseLineFinishedPart({
       : `${courseLineStrings.finishFailedPrefix}${failure}`;
   return (
     <span className="bear-course-line-finished">
-      <span className="bear-course-line-finished-mark" data-mark="done">
-        {courseLineStrings.markDone}
+      <span
+        className="bear-course-line-finished-mark"
+        data-mark={finished.partial ? "partial" : "done"}
+      >
+        {finished.partial ? courseLineStrings.markPartial : courseLineStrings.markDone}
       </span>
       {" "}
       <span className="bear-course-line-finished-id">{finished.id}</span>
       {" "}
-      <span className="bear-course-line-finished-label">{courseLineStrings.finish}</span>
+      <span className="bear-course-line-finished-label">
+        {finished.partial ? courseLineStrings.partial : courseLineStrings.finish}
+      </span>
       {finished.phase === "writing" && (
         <>
           {" "}

@@ -195,7 +195,8 @@ export function statusForRow(
     learning !== null &&
     learning !== undefined &&
     learning.course === courseSlug &&
-    learning.lesson === row.id
+    learning.lesson === row.id &&
+    context?.lessons?.[`${courseSlug}/${row.id}`]?.finish?.partial !== true
   ) {
     return {
       status: "learning",

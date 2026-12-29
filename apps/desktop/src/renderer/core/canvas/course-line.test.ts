@@ -551,6 +551,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: false,
       retryable: false,
+      partial: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "writing", error: null })).toEqual({
       id: "D10",
@@ -558,6 +559,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: false,
       retryable: false,
+      partial: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "written", error: null })).toEqual({
       id: "D10",
@@ -565,6 +567,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: false,
       retryable: false,
+      partial: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "failed", error: "连不上模型" })).toEqual({
       id: "D10",
@@ -572,6 +575,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: "连不上模型",
       undoable: false,
       retryable: true,
+      partial: false,
     });
     expect(finishedPartOf("math/D10", lessons, { phase: "undoing", error: null })).toEqual({
       id: "D10",
@@ -579,6 +583,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: false,
       retryable: false,
+      partial: false,
     });
     expect(
       finishedPartOf("math/D10", lessons, { phase: "undoing", error: null, retryable: true }),
@@ -588,6 +593,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: false,
       retryable: true,
+      partial: false,
     });
   });
 
@@ -598,6 +604,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: true,
       retryable: false,
+      partial: false,
     });
     expect(finishedPartOf("other/第2讲", { "other/第2讲": entry({ lesson: "第2讲" }) }, { phase: "failed", error: null })).toEqual({
       id: "第2讲",
@@ -605,6 +612,7 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: true,
       retryable: true,
+      partial: false,
     });
     expect(finishedPartOf("math/D10", undefined, { phase: "written", error: null })).toEqual({
       id: "D10",
@@ -612,6 +620,14 @@ describe("finishedPartOf：学完了那一段", () => {
       error: null,
       undoable: true,
       retryable: false,
+      partial: false,
     });
+    expect(
+      finishedPartOf(
+        "math/D12",
+        { "math/D12": entry({ lesson: "D12", finish: { ...finish, partial: true } }) },
+        { phase: "writing", error: null },
+      ),
+    ).toMatchObject({ id: "D12", phase: "writing", partial: true, undoable: true });
   });
 });

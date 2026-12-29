@@ -4,7 +4,7 @@ import {
   useState,
   type JSX,
 } from "react";
-import type { CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type { CanvasDoc, CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js";
 import type { CourseLessonSessions } from "@shared/protocol.js";
 import { useCanvasPlugin } from "../../core/canvas/plugins-context.js";
 import { useViewMode } from "../../core/canvas/view-mode.js";
@@ -12,64 +12,20 @@ import { useCourseLine } from "../../core/canvas/use-course-line.js";
 import {
   courseLineStrings,
   finishedPartOf,
-  type CourseLine,
+  freePartOf,
 } from "../../core/canvas/course-line.js";
 import type { FinishState } from "../../core/canvas/finish-store.js";
+import { getTeachRequest, teachKey, useTeachRequestsVersion } from "../../core/canvas/teach-store.js";
 import type { CanvasPageLessonState } from "./canvas-page-lesson.js";
 import { CourseSwitchMenu } from "./canvas-course-menu.js";
 import { CourseLineFinishedPart } from "./canvas-course-line-finished.js";
-import { InlineText } from "./inline-text.js";
-
-function LessonLineContent({
-  line,
-  suffix,
-}: {
-  line: CourseLine;
-  suffix: string | null;
-}): JSX.Element {
-  const lesson = line.lesson;
-  const done = line.status === "done";
-  const learning = line.status === "learning";
-  if (line.status === "all-done" || lesson === null) {
-    return <span className="bear-course-line-label">{courseLineStrings.allDone}</span>;
-  }
-  return (
-    <>
-      {learning ? (
-        <span className="bear-course-line-label">{courseLineStrings.learning}</span>
-      ) : done ? (
-        <span className="bear-course-line-mark" data-mark={lesson.mark}>
-          {lesson.symbol}
-        </span>
-      ) : (
-        <span className="bear-course-line-label">{courseLineStrings.next}</span>
-      )}
-      {" "}
-      <span className="bear-course-line-main">
-        <span className="bear-course-line-id">{lesson.id}</span>
-        {" "}
-        <span className="bear-course-line-topic">
-          <InlineText text={lesson.topic} />
-        </span>
-      </span>
-      {line.dateText !== "" && (
-        <>
-          {" "}
-          <span className="bear-course-line-date">· {line.dateText}</span>
-        </>
-      )}
-      {suffix !== null && (
-        <>
-          {" "}
-          <span className="bear-course-line-date">· {suffix}</span>
-        </>
-      )}
-    </>
-  );
-}
+import { CourseLineFreeRow } from "./canvas-course-line-free.js";
+import { LessonLineContent } from "./canvas-course-line-lesson.js";
 
 export function CanvasCourseLine({
   subject,
+  canvasId,
+  doc,
   enabled = true,
   learning,
   lessons,
@@ -86,8 +42,12 @@ export function CanvasCourseLine({
   onFinish,
   onRetry,
   onUndo,
+  onAssign,
+  onSkip,
 }: {
   subject: string | null;
+  canvasId?: string | undefined;
+  doc?: CanvasDoc | null | undefined;
   enabled?: boolean | undefined;
   learning?: CanvasLearningRef | null | undefined;
   lessons?: Readonly<Record<string, CanvasLessonEntry>> | null | undefined;
@@ -104,7 +64,10 @@ export function CanvasCourseLine({
   onFinish?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
   onUndo?: (() => void) | undefined;
+  onAssign?: ((course: string, lesson: string) => void) | undefined;
+  onSkip?: (() => void) | undefined;
 }): JSX.Element | null {
+  useTeachRequestsVersion();
   const courseOn = useCanvasPlugin("course");
   const teachOn = useCanvasPlugin("teach");
   const viewOnly = useViewMode("page");
@@ -118,7 +81,17 @@ export function CanvasCourseLine({
   const pending = active && state.status === "loading";
   const failed = active && state.status === "error";
   const shownLine = active && state.status === "ready" ? line : null;
-  const present = pending || failed || shownLine !== null;
+  const free = doc?.xuegen.free;
+  const freeInfo = free === undefined ? null : freePartOf(free, doc);
+  const freeKey =
+    free === undefined || canvasId === undefined
+      ? null
+      : teachKey(canvasId, free.material, free.section);
+  const freeWriting = freeKey !== null && getTeachRequest(freeKey).pendingNext;
+  const freeShown = freeInfo !== null && free !== undefined && (freeInfo.cards > 0 || freeWriting);
+  const present = pending || failed || shownLine !== null || freeShown;
+  const learningKey =
+    learning === null || learning === undefined ? null : `${learning.course}/${learning.lesson}`;
   const studyingRef = useRef(false);
   const [studying, setStudying] = useState(false);
   useLayoutEffect(() => {
@@ -142,10 +115,26 @@ export function CanvasCourseLine({
       </div>
     );
   }
+  if (freeShown && free !== undefined && freeInfo !== null && shownLine !== null) {
+    return (
+      <CourseLineFreeRow
+        line={shownLine}
+        free={free}
+        info={freeInfo}
+        writing={freeWriting}
+        learningKey={learningKey}
+        lessons={lessons}
+        canvasId={canvasId}
+        onSelectCourse={selectCourse}
+        onSelectLesson={selectLesson}
+        onStopLesson={onStopLesson}
+        onAssign={onAssign}
+        onSkip={onSkip}
+      />
+    );
+  }
   if (shownLine === null) return null;
   const lesson = shownLine.lesson;
-  const learningKey =
-    learning === null || learning === undefined ? null : `${learning.course}/${learning.lesson}`;
   const finishedPart = finishedPartOf(learningKey, lessons, finishState);
   const isLearning = finishedPart === null && shownLine.status === "learning";
   const cards = isLearning ? (lessonState?.cards ?? 0) : 0;
@@ -164,6 +153,7 @@ export function CanvasCourseLine({
   const showStop = isLearning && lesson !== null && writing !== null;
   const sameLesson =
     finishedPart !== null &&
+    !finishedPart.partial &&
     lesson !== null &&
     lesson.id === finishedPart.id &&
     learning !== null &&
@@ -172,7 +162,9 @@ export function CanvasCourseLine({
   const canStudy =
     lesson !== null &&
     !sameLesson &&
-    (shownLine.canStudy || (isLearning && !allTaught && writing === null && cards === 0));
+    (shownLine.canStudy ||
+      finishedPart?.partial === true ||
+      (isLearning && !allTaught && writing === null && cards === 0));
   const showFinish = finishedPart === null && isLearning && lesson !== null && cards > 0;
   const finishStarting = finishState?.phase === "starting";
   const finishUndoing = finishedPart?.phase === "undoing";

@@ -210,6 +210,10 @@ export function checkFinish(canvasId: string, key: string, deps: FinishDeps): Pr
   return task;
 }
 
+export function clearFinishState(canvasId: string, key: string): void {
+  setPhase(stateKey(canvasId, key), "none", null);
+}
+
 export function resetFinishStore(): void {
   checking.clear();
   resetFinishCore();

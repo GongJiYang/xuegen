@@ -1,4 +1,10 @@
-import type { CanvasLearningRef, CanvasLessonEntry } from "@shared/canvas-doc.js";
+import type {
+  CanvasDoc,
+  CanvasFreeSection,
+  CanvasLearningRef,
+  CanvasLessonEntry,
+} from "@shared/canvas-doc.js";
+import { sectionCards, sectionProgress } from "@shared/canvas-lesson-content.js";
 import type { CourseToday } from "@shared/course-today.js";
 import type { SubjectOutline } from "@shared/subject-outline.js";
 import { currentLessonOf } from "../board/current-lesson.js";
@@ -11,6 +17,7 @@ import {
   type ActiveCourse,
 } from "./course-line-rows.js";
 import type { FinishState } from "./finish-store.js";
+import { materialOf } from "./material-view.js";
 
 export type CourseLineMark = "done" | "partial" | "todo";
 export type CourseLineStatus = "next" | "learning" | "done" | "all-done";
@@ -44,6 +51,11 @@ export const courseLineStrings = {
   finishFailedPrefix: "学习记录没写成：",
   dot: "·",
   separator: "｜",
+  notInLesson: "不在课次里",
+  assignWhich: "算进哪一节",
+  assignNone: "不算进课次",
+  progressUnchanged: "进度不变",
+  findingLesson: "在找是哪一节…",
 } as const;
 
 export interface CourseLineLesson {
@@ -81,6 +93,13 @@ export interface CourseLineFinished {
   error: string | null;
   undoable: boolean;
   retryable: boolean;
+  partial: boolean;
+}
+
+export interface CourseLineFree {
+  label: string;
+  cards: number;
+  done: boolean;
 }
 
 export interface CourseLineSelection {
@@ -193,6 +212,20 @@ export function finishedPartOf(
     error,
     undoable: finish?.undoable !== false,
     retryable,
+    partial: finish?.partial === true,
+  };
+}
+
+export function freePartOf(
+  free: CanvasFreeSection | null | undefined,
+  doc: CanvasDoc | null | undefined,
+): CourseLineFree | null {
+  if (free === null || free === undefined || doc === null || doc === undefined) return null;
+  const materialNode = doc.nodes.find((node) => node.id === free.material && materialOf(node) !== null);
+  return {
+    label: free.label,
+    cards: sectionCards(doc, free.material, free.section).length,
+    done: materialNode !== undefined && sectionProgress(doc, materialNode, free.section).done,
   };
 }
 

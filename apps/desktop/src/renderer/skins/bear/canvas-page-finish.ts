@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasDoc } from "@shared/canvas-doc.js";
 import { createFinishDeps } from "../../core/canvas/finish-deps.js";
 import {
+  assignAndFinish,
   checkFinish,
   finishLesson,
   retryFinish,
+  skipFree,
   undoFinish,
   useFinishState,
   type FinishState,
@@ -13,6 +15,8 @@ import {
 export interface CanvasPageFinish {
   state: FinishState;
   onFinish: () => void;
+  onAssign: (course: string, lesson: string) => void;
+  onSkip: () => void;
   onRetry: () => void;
   onUndo: () => void;
 }
@@ -29,7 +33,10 @@ export function useCanvasPageFinish({
   showToast: (message: string) => void;
 }): CanvasPageFinish {
   const deps = useMemo(() => createFinishDeps(showToast), [showToast]);
-  const learningKey = doc.xuegen.learning ?? null;
+  const [assignedKey, setAssignedKey] = useState<string | null>(null);
+  const docLearningKey = doc.xuegen.learning ?? null;
+  const learningKey =
+    doc.xuegen.free !== undefined && assignedKey !== null ? assignedKey : docLearningKey;
   const state = useFinishState(canvasId, learningKey ?? "");
   const stopRef = useRef(onStopLesson);
   useEffect(() => {
@@ -46,6 +53,18 @@ export function useCanvasPageFinish({
     if (learningKey === null) return;
     void finishLesson(canvasId, learningKey, () => stopRef.current(), deps);
   }, [canvasId, learningKey, deps]);
+  const onAssign = useCallback(
+    (course: string, lesson: string): void => {
+      const key = `${course}/${lesson}`;
+      setAssignedKey(key);
+      void assignAndFinish(canvasId, course, lesson, () => stopRef.current(), deps);
+    },
+    [canvasId, deps],
+  );
+  const onSkip = useCallback((): void => {
+    setAssignedKey(null);
+    void skipFree(canvasId, deps);
+  }, [canvasId, deps]);
   const onRetry = useCallback((): void => {
     if (learningKey === null) return;
     void retryFinish(canvasId, learningKey, deps);
@@ -54,5 +73,5 @@ export function useCanvasPageFinish({
     if (learningKey === null) return;
     void undoFinish(canvasId, learningKey, deps);
   }, [canvasId, learningKey, deps]);
-  return { state, onFinish, onRetry, onUndo };
+  return { state, onFinish, onAssign, onSkip, onRetry, onUndo };
 }

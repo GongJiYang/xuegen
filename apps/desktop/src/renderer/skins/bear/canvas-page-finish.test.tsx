@@ -7,7 +7,9 @@ import {
   emptyRest,
   type CanvasDoc,
   type CanvasDocNode,
+  type CanvasFreeSection,
   type CanvasLessonEntry,
+  type CanvasLessonSection,
   type CanvasListItem,
   type CanvasPatch,
 } from "@shared/canvas-doc.js";
@@ -143,6 +145,14 @@ let backgroundRequests: Array<Record<string, unknown>>;
 let heldReplies: Map<string, Record<string, unknown>>;
 let finishSnapshot: { outline: SubjectOutline; todayData: CourseToday[] } | null;
 let patchSeq: number;
+let sectionLessonsImpl: ((request: Record<string, unknown>) => Promise<unknown>) | null;
+let assignSectionsImpl:
+  | ((course: string, lesson: string, free: CanvasFreeSection) => CanvasLessonSection[])
+  | null;
+let finishRequests: Array<Record<string, unknown>>;
+let assignCalls: Array<{ course: string; lesson: string }>;
+let unassignCalls: Array<Record<string, unknown>>;
+let recordSeq: number;
 
 function emitVaultChanged(scope?: "canvas"): void {
   const event = scope === undefined ? { type: "vault-changed" } : { type: "vault-changed", scope };
@@ -291,6 +301,12 @@ beforeEach(() => {
   heldReplies = new Map();
   finishSnapshot = null;
   patchSeq = 0;
+  sectionLessonsImpl = null;
+  assignSectionsImpl = null;
+  finishRequests = [];
+  assignCalls = [];
+  unassignCalls = [];
+  recordSeq = 0;
   setupMath();
   window.localStorage.clear();
   clientMock.pathForFile.mockReset();
@@ -332,7 +348,12 @@ beforeEach(() => {
       const lesson = request.lesson as string;
       const key = `${course}/${lesson}`;
       const existing = current.xuegen.lessons?.[key];
-      const entry = existing ?? entryOf(course, lesson);
+      let entry = existing ?? entryOf(course, lesson);
+      if (entry.finish?.partial === true) {
+        const next = { ...entry };
+        delete next.finish;
+        entry = next;
+      }
       docs.set(id, {
         ...current,
         xuegen: {
@@ -346,21 +367,109 @@ beforeEach(() => {
         data: { course, lesson, topic: entry.topic, sections: entry.sections, missing: entry.missing },
       });
     }
+    if (kind === "canvas.sectionLessons") {
+      if (sectionLessonsImpl !== null) return sectionLessonsImpl(request);
+      return Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [] } });
+    }
+    if (kind === "canvas.assignSection") {
+      const id = request.id as string;
+      const course = request.course as string;
+      const lesson = request.lesson as string;
+      const current = docs.get(id);
+      const free = current?.xuegen.free;
+      if (current === undefined || free === undefined) {
+        return Promise.resolve({ ok: false, code: "invalid-request", error: "这一小节已经不在了" });
+      }
+      assignCalls.push({ course, lesson });
+      const key = `${course}/${lesson}`;
+      const previous = current.xuegen.lessons?.[key];
+      const courseOutline = outline.courses.find((item) => item.slug === course);
+      const lessonOutline = courseOutline?.lessons.find((item) => item.id === lesson);
+      const sections =
+        assignSectionsImpl !== null
+          ? assignSectionsImpl(course, lesson, free)
+          : previous?.sections.length
+            ? previous.sections
+            : [{ material: free.material, section: free.section, label: free.label }];
+      const entry: CanvasLessonEntry = {
+        ...(previous ?? entryOf(course, lesson)),
+        course,
+        lesson,
+        ...(courseOutline === undefined ? {} : { courseTitle: courseOutline.title }),
+        topic: lessonOutline?.content ?? previous?.topic ?? `${lesson} 主题`,
+        sections,
+        missing: [],
+        at: previous?.at ?? NOW,
+      };
+      const setNodes = current.nodes
+        .filter((node) => {
+          const source = node.xuegen.source as { material?: string; section?: string } | undefined;
+          return (
+            node.xuegen.kind === "card" &&
+            source?.material === free.material &&
+            source?.section === free.section &&
+            (node.xuegen.lesson === undefined || node.xuegen.lesson === "")
+          );
+        })
+        .map((node) => ({ id: node.id, xuegen: { lesson: key } }));
+      const patched = applyCanvasPatch(
+        current,
+        { lessons: { [key]: entry }, learning: key, free: null, ...(setNodes.length === 0 ? {} : { setNodes }) },
+        PATCH_NOW,
+      );
+      if (!patched.ok) return Promise.resolve({ ok: false, code: "invalid-request", error: patched.reason });
+      docs.set(id, patched.doc);
+      setTimeout(() => emitVaultChanged("canvas"), 0);
+      return Promise.resolve({ ok: true, data: { key, from: free } });
+    }
+    if (kind === "canvas.unassignSection") {
+      const id = request.id as string;
+      const course = request.course as string;
+      const lesson = request.lesson as string;
+      const current = docs.get(id);
+      if (current === undefined) return Promise.resolve({ ok: false, code: "invalid-request", error: "找不到画布。" });
+      unassignCalls.push(request);
+      const key = `${course}/${lesson}`;
+      const cards = new Set(request.cards as string[]);
+      const setNodes = current.nodes
+        .filter((node) => cards.has(node.id) && node.xuegen.lesson === key)
+        .map((node) => ({ id: node.id, xuegen: { lesson: null } }));
+      const patched = applyCanvasPatch(
+        current,
+        {
+          free: request.from as CanvasFreeSection,
+          learning: request.learning as string | null,
+          lessons: { [key]: request.previous as CanvasLessonEntry | null },
+          ...(setNodes.length === 0 ? {} : { setNodes }),
+        },
+        PATCH_NOW,
+      );
+      if (!patched.ok) return Promise.resolve({ ok: false, code: "invalid-request", error: patched.reason });
+      docs.set(id, patched.doc);
+      setTimeout(() => emitVaultChanged("canvas"), 0);
+      return Promise.resolve({ ok: true, data: { key } });
+    }
     if (kind === "subject.outline") return Promise.resolve({ ok: true, data: outline });
     if (kind === "course.today") return Promise.resolve({ ok: true, data: todayData });
     if (kind === "course.finish") {
       if (finishFailure !== null) {
         return Promise.resolve({ ok: false, code: "script-failed", error: finishFailure });
       }
+      finishRequests.push(request);
       const slug = request.slug as string;
       const lesson = request.lesson as string;
-      applyFinish(slug, lesson);
+      if (request.partial === true) {
+        finishSnapshot = { outline: clone(outline), todayData: clone(todayData) };
+      } else {
+        applyFinish(slug, lesson);
+      }
       setTimeout(() => emitVaultChanged(), 0);
+      recordSeq += 1;
       return Promise.resolve({
         ok: true,
         data: {
           slug,
-          record: "2026-12-28-01",
+          record: `2026-12-28-${String(recordSeq).padStart(2, "0")}`,
           heading: "课",
           lesson: { id: lesson, content: "" },
           done: true,
@@ -947,5 +1056,413 @@ describe("顶上那一行：点按钮和换节", () => {
     await waitFor(() => {
       expect(lineGroup().textContent).toContain("✓ D10 学完了");
     });
+  });
+});
+
+describe("直接点小节讲：学完了时算进哪一节", () => {
+  const FREE: CanvasFreeSection = {
+    material: "m1",
+    section: "s2",
+    label: "§5.5 算法正确性",
+    at: TODAY + "T08:00:00.000Z",
+  };
+
+  function bookMaterial(teach: Record<string, unknown> = {}): CanvasDocNode {
+    return {
+      id: "m1",
+      type: "text",
+      x: 0,
+      y: 0,
+      width: 320,
+      height: 80,
+      text: "# Stars",
+      xuegen: {
+        kind: "material",
+        format: "pdf",
+        title: "Stars",
+        file: "raw/books/stars.md",
+        shelf: "stars",
+        pages: 100,
+        status: "ready",
+        sections: [
+          { id: "s2", level: 2, title: "5.5 算法正确性", from: 50, to: 59 },
+          { id: "s3", level: 2, title: "5.6 终止性", from: 60, to: 69 },
+        ],
+        teach,
+      },
+    };
+  }
+
+  function freeCard(id: string, section = "s2", n = 1): CanvasDocNode {
+    return {
+      id,
+      type: "text",
+      x: 480,
+      y: 0,
+      width: 480,
+      height: 80,
+      text: `## 卡 ${n}`,
+      xuegen: {
+        kind: "card",
+        card: { n, total: 1, title: `卡 ${n}`, covers: [], paragraphs: ["正文"], terms: [] },
+        summary: "小结",
+        source: { material: "m1", section, title: section },
+        at: NOW,
+      },
+    };
+  }
+
+  function freeDoc(over: {
+    label?: string;
+    cards?: number;
+    teach?: Record<string, unknown>;
+    lessons?: Record<string, CanvasLessonEntry>;
+    learning?: string;
+  } = {}): CanvasDoc {
+    const nodes: CanvasDocNode[] = [bookMaterial(over.teach)];
+    for (let index = 0; index < (over.cards ?? 1); index += 1) {
+      nodes.push(freeCard(`c${index + 1}`, "s2", index + 1));
+    }
+    const doc = makeDoc(over.learning, over.lessons, nodes);
+    doc.xuegen.free = { ...FREE, label: over.label ?? FREE.label };
+    return doc;
+  }
+
+  function setupD12(lessons = ["D12"]): void {
+    outline = {
+      subject: { id: "subject-a", title: "离散数学" },
+      courses: [
+        outlineCourse(
+          "math",
+          "离散数学",
+          lessons.map((id) => outlineLesson(id, id === "D12" ? "2026-12-25" : TODAY)),
+        ),
+      ],
+      concepts: [],
+    };
+    const current = todayLesson("D12", "2026-12-25");
+    todayData = [
+      todayCourse("math", "离散数学", {
+        nextLesson: current,
+        defaultLesson: current,
+      }),
+    ];
+  }
+
+  function option(lesson: string, course = "math", over: Partial<Record<string, string>> = {}) {
+    return {
+      course,
+      courseTitle: over.courseTitle ?? "离散数学",
+      lesson,
+      topic: over.topic ?? `${lesson} 主题`,
+      date: over.date ?? "2026-12-25",
+    };
+  }
+
+  it("free 有一张卡：写不在课次里和按钮，清掉、关插件都不显示", async () => {
+    docs.set("a", freeDoc());
+    renderPage();
+    let group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("在学 §5.5 算法正确性 · 不在课次里"));
+    expect(within(group).queryByRole("button", { name: courseLineStrings.studyLesson })).toBeNull();
+    expect(within(group).queryByRole("button", { name: courseLineStrings.stop })).toBeNull();
+    expect(within(group).getByRole("button", { name: courseLineStrings.switchLesson })).toBeTruthy();
+    const finishButton = within(group).getByRole("button", { name: courseLineStrings.finish });
+    expect(finishButton.className).toContain("bear-btn-secondary");
+
+    await userEvent.click(screen.getByRole("button", { name: pluginsStrings.button }));
+    await userEvent.click(screen.getByRole("switch", { name: "课程进度" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: courseLineStrings.label })).toBeNull());
+    await userEvent.click(screen.getByRole("switch", { name: "课程进度" }));
+    group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    const doc = docs.get("a")!;
+    delete doc.xuegen.free;
+    act(() => emitVaultChanged("canvas"));
+    await waitFor(
+      () => {
+        expect(lineGroup().textContent).toContain(courseLineStrings.next);
+        expect(lineGroup().textContent).not.toContain("不在课次里");
+      },
+      { timeout: 2500 },
+    );
+  });
+
+  it("菜单：等待、失败再试、没有可选课次也一直能点不算进课次", async () => {
+    docs.set("a", freeDoc());
+    let resolveFirst: ((value: unknown) => void) | null = null;
+    sectionLessonsImpl = () =>
+      new Promise((resolve) => {
+        resolveFirst = resolve;
+      });
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.finish }));
+    const menu = await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    expect(within(menu).getByText("§5.5 算进哪一节")).toBeTruthy();
+    expect(within(menu).getByText("在找是哪一节…")).toBeTruthy();
+    const skipWhileLoading = within(menu).getByRole("button", { name: /不算进课次/ }) as HTMLButtonElement;
+    expect(skipWhileLoading.disabled).toBe(false);
+    act(() => resolveFirst?.({ ok: false, code: "script-failed", error: "读不到" }));
+    await within(menu).findByText("读不到");
+    expect(within(menu).getByRole("button", { name: "再试一次" })).toBeTruthy();
+    expect((within(menu).getByRole("button", { name: /不算进课次/ }) as HTMLButtonElement).disabled).toBe(false);
+
+    sectionLessonsImpl = () => Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [] } });
+    await userEvent.click(within(menu).getByRole("button", { name: "再试一次" }));
+    await waitFor(() => expect(within(menu).queryByText(courseLineStrings.findingLesson)).toBeNull());
+    expect(within(menu).getAllByRole("button")).toHaveLength(1);
+    expect(within(menu).getByRole("button", { name: /不算进课次/ })).toBeTruthy();
+  });
+
+  it("两门课按课程分组；方向键、Home、End、Esc 都能用；Esc 后画布没变", async () => {
+    docs.set("a", freeDoc());
+    sectionLessonsImpl = () =>
+      Promise.resolve({
+        ok: true,
+        data: {
+          learned: false,
+          exact: null,
+          options: [
+            option("A1", "first", { courseTitle: "第一门", topic: "主题甲", date: "2026-12-21" }),
+            option("B1", "second", { courseTitle: "第二门", topic: "主题乙", date: TODAY }),
+          ],
+        },
+      });
+    const before = JSON.stringify(docs.get("a"));
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    const trigger = within(group).getByRole("button", { name: courseLineStrings.finish });
+    await userEvent.click(trigger);
+    const menu = await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    const firstGroup = await within(menu).findByRole("group", { name: "第一门" });
+    expect(within(firstGroup).getByText("第一门")).toBeTruthy();
+    expect(within(firstGroup).getByRole("button", { name: /A1/ })).toBeTruthy();
+    const secondGroup = within(menu).getByRole("group", { name: "第二门" });
+    expect(within(secondGroup).getByRole("button", { name: /B1/ })).toBeTruthy();
+    expect(within(secondGroup).getByText(courseLineStrings.today)).toBeTruthy();
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.tagName).toBe("BUTTON");
+    fireEvent.keyDown(focused, { key: "End" });
+    expect(document.activeElement?.textContent).toContain("不算进课次");
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(document.activeElement?.textContent).toContain("A1");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement?.textContent).toContain("B1");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "§5.5 算进哪一节" })).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+    await userEvent.click(trigger);
+    await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    await userEvent.click(document.body);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "§5.5 算进哪一节" })).toBeNull());
+    expect(JSON.stringify(docs.get("a"))).toBe(before);
+    expect(patchCalls).toHaveLength(0);
+    expect(assignCalls).toHaveLength(0);
+    expect(finishRequests).toHaveLength(0);
+  });
+
+  it("选 D12 还有别的小节没讲：算学了一半，能撤销回不在课次里", async () => {
+    setupD12();
+    docs.set(
+      "a",
+      freeDoc({
+        teach: { s2: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] } },
+        cards: 1,
+      }),
+    );
+    assignSectionsImpl = () => [
+      { material: "m1", section: "s2", label: "§5.5" },
+      { material: "m1", section: "s3", label: "§5.6" },
+    ];
+    sectionLessonsImpl = () =>
+      Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [option("D12")] } });
+    writeMode = "hold";
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.finish }));
+    const menu = await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    await userEvent.click(await within(menu).findByRole("button", { name: /D12/ }));
+    await waitFor(() => {
+      expect(lineGroup().textContent).toContain("◐ D12 学了一半 · 正在写学习记录 ｜ 下一节 D12");
+    });
+    expect(finishRequests[0]).toMatchObject({ partial: true, left: "§5.6" });
+    expect(within(lineGroup()).getByRole("button", { name: courseLineStrings.undo })).toBeTruthy();
+    expect(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson })).toBeTruthy();
+
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.undo }));
+    await waitFor(() => {
+      expect(lineGroup().textContent).toContain("在学 §5.5 算法正确性 · 不在课次里");
+    });
+    expect(unassignCalls[0]).toMatchObject({
+      course: "math",
+      lesson: "D12",
+      learning: null,
+      previous: null,
+      cards: ["c1"],
+    });
+    expect(docs.get("a")?.xuegen.lessons?.["math/D12"]).toBeUndefined();
+    const held = [...heldReplies.entries()][0];
+    if (held !== undefined) {
+      heldReplies.delete(held[0]);
+      act(() => replyFailure(held[0], "已停下"));
+    }
+  });
+
+  it("选的那节正好都讲完：写 ✓ D12 学完了", async () => {
+    setupD12();
+    docs.set(
+      "a",
+      freeDoc({
+        teach: { s2: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] } },
+        cards: 1,
+      }),
+    );
+    assignSectionsImpl = () => [{ material: "m1", section: "s2", label: "§5.5" }];
+    sectionLessonsImpl = () =>
+      Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [option("D12")] } });
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    const doneFinish = within(group).getByRole("button", { name: courseLineStrings.finish });
+    expect(doneFinish.className).toContain("bear-btn-primary");
+    await userEvent.click(doneFinish);
+    const menu = await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    await userEvent.click(await within(menu).findByRole("button", { name: /D12/ }));
+    await waitFor(() => {
+      expect(lineGroup().textContent).toContain("✓ D12 学完了");
+    });
+    expect(finishRequests[0]).not.toHaveProperty("partial");
+  });
+
+  it("不算进课次：那一行变回原来的，不写课程页", async () => {
+    setupD12();
+    docs.set("a", freeDoc());
+    sectionLessonsImpl = () =>
+      Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [option("D12")] } });
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.finish }));
+    const menu = await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    await userEvent.click(within(menu).getByRole("button", { name: /不算进课次/ }));
+    await waitFor(() => {
+      expect(lineGroup().textContent).toContain(courseLineStrings.next);
+      expect(lineGroup().textContent).not.toContain("不在课次里");
+    });
+    expect(docs.get("a")?.xuegen.free).toBeUndefined();
+    expect(finishRequests).toHaveLength(0);
+    expect(assignCalls).toHaveLength(0);
+    expect(unassignCalls).toHaveLength(0);
+    expect(patchCalls).toEqual([{ id: "a", patch: { free: null } }]);
+  });
+
+  it("没有小节号、换一种课次编号也认得", async () => {
+    outline = {
+      subject: { id: "subject-a", title: "离散数学" },
+      courses: [
+        outlineCourse("math", "离散数学", [outlineLesson("第 3 讲", "2026-12-25", { content: "第 3 讲 主题" })]),
+      ],
+      concepts: [],
+    };
+    const current = todayLesson("第 3 讲", "2026-12-25", { content: "第 3 讲 主题" });
+    todayData = [
+      todayCourse("math", "离散数学", {
+        nextLesson: current,
+        defaultLesson: current,
+      }),
+    ];
+    docs.set(
+      "a",
+      freeDoc({
+        label: "算法正确性",
+        teach: { s2: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] } },
+      }),
+    );
+    assignSectionsImpl = () => [{ material: "m1", section: "s2", label: "算法正确性" }];
+    sectionLessonsImpl = () =>
+      Promise.resolve({
+        ok: true,
+        data: { learned: false, exact: null, options: [option("第 3 讲", "math", { topic: "第 3 讲 主题" })] },
+      });
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("在学 算法正确性 · 不在课次里"));
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.finish }));
+    const menu = await screen.findByRole("dialog", { name: "算法正确性 算进哪一节" });
+    expect(within(menu).getByText("算法正确性 算进哪一节")).toBeTruthy();
+    await userEvent.click(await within(menu).findByRole("button", { name: /第 3 讲/ }));
+    await waitFor(() => expect(assignCalls).toHaveLength(1));
+    expect(assignCalls[0]).toEqual({ course: "math", lesson: "第 3 讲" });
+  });
+
+  it("学一半后点学这节接着学完，能再点学完了，课程页两条记录", async () => {
+    setupD12();
+    docs.set(
+      "a",
+      freeDoc({
+        teach: { s2: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] } },
+        cards: 1,
+      }),
+    );
+    assignSectionsImpl = () => [
+      { material: "m1", section: "s2", label: "§5.5" },
+      { material: "m1", section: "s3", label: "§5.6" },
+    ];
+    sectionLessonsImpl = () =>
+      Promise.resolve({ ok: true, data: { learned: false, exact: null, options: [option("D12")] } });
+    renderPage();
+    const group = await screen.findByRole("group", { name: courseLineStrings.label });
+    await waitFor(() => expect(group.textContent).toContain("不在课次里"));
+    await userEvent.click(within(group).getByRole("button", { name: courseLineStrings.finish }));
+    const menu = await screen.findByRole("dialog", { name: "§5.5 算进哪一节" });
+    await userEvent.click(await within(menu).findByRole("button", { name: /D12/ }));
+    await waitFor(() => expect(lineGroup().textContent).toContain("◐ D12 学了一半"));
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.studyLesson }));
+    await waitFor(() => {
+      expect(lineGroup().textContent).toContain("在学 D12");
+      expect(lineGroup().textContent).not.toContain("学了一半");
+    });
+    expect(docs.get("a")?.xuegen.lessons?.["math/D12"]?.finish).toBeUndefined();
+
+    const baseCard = freeCard("c3", "s3", 1);
+    await act(async () => {
+      await clientMock.data({
+        kind: "canvas.patch",
+        id: "a",
+        patch: {
+          addNodes: [{ ...baseCard, xuegen: { ...baseCard.xuegen, lesson: "math/D12" } }],
+          setNodes: [
+            {
+              id: "m1",
+              xuegen: {
+                teach: {
+                  s2: { status: "done", plan: [{ title: "甲" }], cards: ["c1"] },
+                  s3: { status: "done", plan: [{ title: "乙" }], cards: ["c3"] },
+                },
+              },
+            },
+          ],
+        },
+      });
+    });
+    const stop = within(lineGroup()).queryByRole("button", { name: courseLineStrings.stop });
+    if (stop !== null) await userEvent.click(stop);
+    await waitFor(() => expect(lineGroup().textContent).toContain(courseLineStrings.finished), {
+      timeout: 2500,
+    });
+    const finishButton = within(lineGroup()).getByRole("button", { name: courseLineStrings.finish });
+    expect(finishButton.className).toContain("bear-btn-primary");
+    await userEvent.click(finishButton);
+    await waitFor(() => expect(lineGroup().textContent).toContain("✓ D12 学完了"));
+    expect(finishRequests).toHaveLength(2);
+    expect(finishRequests[0]).toMatchObject({ partial: true, left: "§5.6" });
+    expect(finishRequests[1]).not.toHaveProperty("partial");
+    expect(docs.get("a")?.xuegen.lessons?.["math/D12"]?.finish?.record).toBe("2026-12-28-02");
   });
 });

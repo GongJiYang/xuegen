@@ -12,6 +12,7 @@ import {
 } from "../../core/canvas/teach-store.js";
 import { sectionCards } from "../../core/canvas/teach-view.js";
 import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
+import { clearFinishState } from "../../core/canvas/finish-store.js";
 import { courseLineStrings } from "../../core/canvas/course-line.js";
 import { useStudyRouteView } from "./study-route.js";
 
@@ -119,6 +120,9 @@ export function useCanvasPageLesson({
           let currentDoc = fresh ?? docRef.current;
           if (currentDoc === null) return;
           const key = `${data.course}/${data.lesson}`;
+          if (currentDoc.xuegen.lessons?.[key]?.finish === undefined) {
+            clearFinishState(id, key);
+          }
           if (currentDoc.xuegen.lessons?.[key] === undefined) {
             const entry: CanvasLessonEntry = {
               course: data.course,
@@ -180,6 +184,13 @@ export function useCanvasPageLesson({
 
   const onStopLesson = useCallback((): void => {
     const currentDoc = docRef.current;
+    const free = currentDoc.xuegen.free;
+    if (free !== undefined) {
+      const freeKey = teachKey(canvasId, free.material, free.section);
+      if (getTeachRequest(freeKey).pendingNext) {
+        stopTeachNext({ canvasId, materialId: free.material, sectionId: free.section });
+      }
+    }
     const key = currentDoc.xuegen.learning ?? null;
     const entry = key === null ? undefined : currentDoc.xuegen.lessons?.[key];
     if (entry === undefined) return;

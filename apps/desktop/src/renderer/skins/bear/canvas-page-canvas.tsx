@@ -167,6 +167,8 @@ export function CanvasPageCanvas({
     <>
       <CanvasCourseLine
         subject={doc.xuegen.subject}
+        canvasId={canvasId}
+        doc={doc}
         learning={learningRef}
         lessons={doc.xuegen.lessons ?? null}
         courseFiles={courseFiles}
@@ -180,6 +182,8 @@ export function CanvasPageCanvas({
         onStopLesson={lesson.onStopLesson}
         finishState={finish.state}
         onFinish={finish.onFinish}
+        onAssign={finish.onAssign}
+        onSkip={finish.onSkip}
         onRetry={finish.onRetry}
         onUndo={finish.onUndo}
       />
