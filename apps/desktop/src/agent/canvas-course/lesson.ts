@@ -82,7 +82,7 @@ async function ensureMaterial(
       y: position.y,
     });
   } catch {
-    return { doc, material: null };
+    return { doc: deps.readCanvas(input.id), material: null };
   }
   const fresh = deps.readCanvas(input.id);
   return { doc: fresh, material: materialNodeOf(fresh, book, deps) };
@@ -122,7 +122,7 @@ export async function startLesson(
   const course = findCourse(outline, input.course);
   const lesson = course.lessons.find((item) => item.id === input.lesson);
   if (lesson === undefined) throw new Error("课程里没有这一节");
-  const ensured = await ensureMaterial(input, course.book, initial, deps);
+  const ensured = await ensureMaterial(input, course.book, deps.readCanvas(input.id), deps);
   const key = `${course.slug}/${lesson.id}`;
   const previous = ensured.doc.xuegen.lessons?.[key];
   const bookSections = sectionsForLesson(course, lesson.id);
