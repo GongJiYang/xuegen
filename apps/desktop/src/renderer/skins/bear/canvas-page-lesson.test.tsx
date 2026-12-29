@@ -804,7 +804,7 @@ describe("CanvasPage 学这节在画布上讲", () => {
     expect(lineGroup().textContent).toContain("第 1 张");
   });
 
-  it("不属于在学课次的卡一点不变", async () => {
+  it("不属于在学课次的卡仍按课次写卡头，但讲完了和跨小节只看在学的那节", async () => {
     const key = "math/D10";
     docs.set(
       "a",
@@ -825,9 +825,105 @@ describe("CanvasPage 学这节在画布上讲", () => {
     const { container } = renderPage("a");
     await screen.findByText("卡c10");
     const slot = container.querySelector<HTMLElement>('[data-node-slot="c10"]')!;
-    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe("§5.2 · 第 1 / 1 张");
+    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe("D10 · §5.2 · 第 1 / 1 张");
     expect(slot.textContent).toContain("这一节讲完了");
-    expect(slot.textContent).not.toContain("D10");
+    expect(slot.textContent).not.toContain("D10 讲完了");
+  });
+
+  it("学 D9 后换 D10，D9 的卡头仍是 D9 · §5.2", async () => {
+    const key = "math/D9";
+    lessonSections[key] = [{ material: "m1", section: "s1", label: "§5.2" }];
+    lessonSections["math/D10"] = [];
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({ s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] } }),
+          lessonCard("c1", "s1", { lesson: key, n: 1, total: 2 }),
+        ],
+        learning: key,
+        lessons: {
+          [key]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.2" }]),
+          "math/D10": entry("math", "D10", []),
+        },
+      }),
+    );
+    const { container } = renderPage("a");
+    await screen.findByText("卡c1");
+    await userEvent.click(within(lineGroup()).getByRole("button", { name: courseLineStrings.switchLesson }));
+    const menu = await screen.findByRole("dialog", { name: courseLineStrings.switchLesson });
+    await userEvent.click(within(menu).getByRole("button", { name: /D10/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: courseLineStrings.switchLesson })).toBeNull());
+    await clickStudy();
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startCalls()[0]).toMatchObject({ course: "math", lesson: "D10" });
+    await waitFor(() => expect(lineGroup().textContent).toContain("D10"));
+    const slot = container.querySelector<HTMLElement>('[data-node-slot="c1"]')!;
+    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe("D9 · §5.2 · 第 1 / 2 张");
+  });
+
+  it("在学 D9 时点 D10 卡上的讲下一张，请求带 D10 的键；没有课次的卡请求不带", async () => {
+    const d9 = "math/D9";
+    const d10 = "math/D10";
+    docs.set(
+      "a",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+            s2: { status: "teaching", plan: [{ title: "C" }, { title: "D" }], cards: ["c10"] },
+          }),
+          lessonCard("c1", "s1", { lesson: d9, n: 1, total: 2 }),
+          lessonCard("c10", "s2", { lesson: d10, n: 1, total: 2 }),
+        ],
+        learning: d9,
+        lessons: {
+          [d9]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]),
+          [d10]: entry("math", "D10", [{ material: "m1", section: "s2", label: "§5.2" }]),
+        },
+      }),
+    );
+    const first = renderPage("a");
+    await screen.findByText("卡c10");
+    await userEvent.click(
+      within(first.container.querySelector<HTMLElement>('[data-node-slot="c10"]')!).getByRole("button", {
+        name: "讲下一张",
+      }),
+    );
+    expect(teachCalls().find((call) => call.action === "next")).toMatchObject({
+      sectionId: "s2",
+      lesson: d10,
+    });
+    first.unmount();
+    cleanup();
+    resetTeachStore();
+    clientMock.send.mockClear();
+    docs.set(
+      "b",
+      courseDoc({
+        nodes: [
+          materialNode({
+            s1: { status: "teaching", plan: [{ title: "A" }, { title: "B" }], cards: ["c1"] },
+            s2: { status: "teaching", plan: [{ title: "C" }, { title: "D" }], cards: ["c20"] },
+          }),
+          lessonCard("c1", "s1", { lesson: d9, n: 1, total: 2 }),
+          lessonCard("c20", "s2", { n: 1, total: 2, sourceTitle: "§5.2" }),
+        ],
+        learning: d9,
+        lessons: {
+          [d9]: entry("math", "D9", [{ material: "m1", section: "s1", label: "§5.1" }]),
+          [d10]: entry("math", "D10", [{ material: "m1", section: "s2", label: "§5.2" }]),
+        },
+      }),
+    );
+    const second = renderPage("b");
+    await screen.findByText("卡c20");
+    const slot = second.container.querySelector<HTMLElement>('[data-node-slot="c20"]')!;
+    expect(slot.querySelector(".bear-lesson-label")?.textContent).toBe("§5.2 · 第 1 / 2 张");
+    await userEvent.click(within(slot).getByRole("button", { name: "讲下一张" }));
+    const plain = teachCalls().find((call) => call.action === "next")!;
+    expect(plain.sectionId).toBe("s2");
+    expect(plain).not.toHaveProperty("lesson");
   });
 
   it("关掉课程进度插件，顶上没有但卡上照样把课讲完；关掉讲课插件，顶上按钮不能点并说明原因", async () => {

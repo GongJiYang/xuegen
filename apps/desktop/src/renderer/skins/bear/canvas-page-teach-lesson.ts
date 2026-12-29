@@ -15,19 +15,36 @@ import {
 import { lessonProgressOf } from "../../core/canvas/lesson-progress.js";
 import { materialNodeById } from "./canvas-page-teach-helpers.js";
 
+function lessonContainsSection(doc: CanvasDoc, key: string, materialId: string, sectionId: string): boolean {
+  const entry = doc.xuegen.lessons?.[key];
+  if (entry === undefined) return false;
+  return entry.sections.some(
+    (section) => section.material === materialId && section.section === sectionId,
+  );
+}
+
 function lessonKeyForSection(
   doc: CanvasDoc,
   materialId: string,
   sectionId: string,
 ): string | undefined {
-  const key = doc.xuegen.learning;
-  if (key === undefined) return undefined;
-  const entry = doc.xuegen.lessons?.[key];
-  if (entry === undefined) return undefined;
-  const inside = entry.sections.some(
-    (section) => section.material === materialId && section.section === sectionId,
-  );
-  return inside ? key : undefined;
+  const learningKey = doc.xuegen.learning;
+  if (
+    learningKey !== undefined &&
+    lessonContainsSection(doc, learningKey, materialId, sectionId)
+  ) {
+    return learningKey;
+  }
+  const cards = sectionCards(doc, materialId, sectionId);
+  const last = cards[cards.length - 1];
+  const lastKey = last === undefined ? undefined : last.xuegen.lesson;
+  if (
+    typeof lastKey === "string" &&
+    lessonContainsSection(doc, lastKey, materialId, sectionId)
+  ) {
+    return lastKey;
+  }
+  return undefined;
 }
 
 export function useTeachLessonActions({

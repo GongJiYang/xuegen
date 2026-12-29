@@ -69,21 +69,6 @@ export function lessonProgressOf(doc: CanvasDoc, key: string): LessonProgress {
   };
 }
 
-function lessonHeaderOf(
-  doc: CanvasDoc,
-  node: CanvasDocNode,
-  meta: LessonCardMeta,
-): { lessonId: string | null; lessonLabel: string | null } {
-  const raw = node.xuegen.lesson;
-  if (typeof raw !== "string") return { lessonId: null, lessonLabel: null };
-  const entry = doc.xuegen.lessons?.[raw];
-  if (entry === undefined) return { lessonId: null, lessonLabel: null };
-  const matched = entry.sections.find(
-    (section) => section.material === meta.materialId && section.section === meta.sectionId,
-  );
-  return { lessonId: entry.lesson, lessonLabel: matched?.label ?? null };
-}
-
 export function enrichLessonCards(
   doc: CanvasDoc,
   base: ReadonlyMap<string, LessonCardMeta>,
@@ -94,8 +79,7 @@ export function enrichLessonCards(
   for (const node of doc.nodes) {
     const meta = base.get(node.id);
     if (meta === undefined) continue;
-    const raw = typeof node.xuegen.lesson === "string" ? node.xuegen.lesson : null;
-    const header = lessonHeaderOf(doc, node, meta);
+    const raw = meta.lessonKey;
     let lessonLast = false;
     let lessonDone = false;
     let lessonNextTarget: LessonCardMeta["lessonNextTarget"] = null;
@@ -118,12 +102,8 @@ export function enrichLessonCards(
         };
       }
     }
-    const inLearning = learningKey !== null && raw === learningKey;
     out.set(node.id, {
       ...meta,
-      lessonKey: raw,
-      lessonId: inLearning ? header.lessonId : null,
-      lessonLabel: inLearning ? header.lessonLabel : null,
       lessonLast,
       lessonDone,
       lessonNextTarget,
